@@ -109,6 +109,9 @@ services:
       - /proc:/proc
       # Stacks are cloned under here; the path must be the same inside and outside the container.
       - ${PERIPHERY_ROOT_DIRECTORY:-/etc/komodo}:${PERIPHERY_ROOT_DIRECTORY:-/etc/komodo}
+      # Stacks Komodo runs as "Files on Server" from a folder outside /etc/komodo. Same path inside and
+      # outside too: compose resolves relative paths like ./config before the host's docker sees them.
+      - ${PERIPHERY_HOST_STACKS_DIR:?set in compose.env}:${PERIPHERY_HOST_STACKS_DIR}
 
 volumes:
   postgres-data:

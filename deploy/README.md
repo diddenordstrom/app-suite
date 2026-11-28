@@ -76,6 +76,16 @@ For a marvin where cloudflared already runs in another Compose stack. A tunnel a
 4. Remove cloudflared (and its `TUNNEL_TOKEN`) from the old stack and run `docker compose up -d --remove-orphans` there.
 5. Check every hostname again.
 
+## Other stacks on marvin in Komodo
+
+A Compose stack started by hand elsewhere on marvin can be taken over by Komodo without moving it:
+
+1. Its folder must be under `PERIPHERY_HOST_STACKS_DIR` in `compose.env`, which is mounted into Periphery at the same path. Without it Komodo reports "Failed to read compose file contents".
+2. Create a Stack: server `marvin`, mode **Files on Server**, Run Directory the stack's folder, File Paths its compose file.
+3. Set **Project Name** to the stack's current Compose project (`docker inspect <container> --format '{{index .Config.Labels "com.docker.compose.project"}}'`). Otherwise Komodo starts a second copy, which clashes with fixed `container_name`s.
+
+New stacks can instead be **UI Defined**: paste the compose file into Komodo, no ssh.
+
 ## Day to day
 
 - **Status and logs:** in Komodo, open the `app-suite` stack (per-service logs, terminal, stats).
