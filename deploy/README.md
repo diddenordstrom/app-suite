@@ -72,7 +72,7 @@ For a marvin where cloudflared already runs in another Compose stack. A tunnel a
 
 1. In the Cloudflare dashboard, list the tunnel's public hostnames. Each service URL must be reachable from the `proxy` network: `http://traefik:80`, or a container name on `proxy`. A URL that names a container only on the old stack's own network stops working once the old connector is gone; put that container on `proxy` (as an external network) or point the hostname at `http://<marvin's LAN IP>:<port>`.
 2. Copy the new [komodo/compose.yaml](komodo/compose.yaml) to `/etc/komodo/setup/`, add `TUNNEL_TOKEN=` from the old stack's `.env` to `compose.env`, and run `up -d` there.
-3. Check that the tunnel shows two connectors in the dashboard and that `docker logs cloudflared` says "Registered tunnel connection".
+3. Check that the tunnel shows two connectors in the dashboard and that `docker logs komodo-cloudflared-1` says "Registered tunnel connection".
 4. Remove cloudflared (and its `TUNNEL_TOKEN`) from the old stack and run `docker compose up -d --remove-orphans` there.
 5. Check every hostname again.
 

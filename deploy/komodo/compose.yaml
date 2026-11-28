@@ -15,7 +15,8 @@ services:
   # reaches services by container name on the proxy network (e.g. http://traefik:80).
   cloudflared:
     image: cloudflare/cloudflared:latest
-    container_name: cloudflared
+    # No container_name: it runs as komodo-cloudflared-1, so it can start next to an old container
+    # called cloudflared while the tunnel moves over. Nothing connects to it by name.
     labels:
       komodo.skip: # keep the tunnel up when Komodo stops all containers
     restart: unless-stopped
