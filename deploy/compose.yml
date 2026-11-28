@@ -2,7 +2,7 @@
 # Komodo clones this repo, writes .env next to this file from deploy/komodo/app-suite.toml
 # (secrets come from Komodo variables) and runs `docker compose up -d`. See README.md.
 #
-# Routing: Cloudflare Tunnel sends *.${DOMAIN} and ${DOMAIN} to Traefik (in komodo/compose.yaml),
+# Routing: Cloudflare Tunnel sends *.${DOMAIN} and ${DOMAIN} to Traefik (both in komodo/compose.yaml),
 # and Traefik picks the app from the hostname in its labels. A new app needs only a service block here.
 # Each app keeps its SQLite database (and etapp its photos) in ${DATA_DIR}/<app>.
 

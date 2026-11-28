@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-11-28 · decision · cloudflared joins the infrastructure stack ([log/2026-11.md](log/2026-11.md))
 - 2026-11-27 · decision · Fartlek Trender view built, /trends redirects ([log/2026-11.md](log/2026-11.md))
 - 2026-11-27 · decision · Fartlek Statistik and Trender become one page with two views ([log/2026-11.md](log/2026-11.md))
 - 2026-11-27 · decision · Fartlek plan calendar: one calmer view, no read mode ([log/2026-11.md](log/2026-11.md))
@@ -11,7 +12,6 @@
 - 2026-11-26 · decision · Fartlek zones from threshold HR put the threshold in zone 4 ([log/2026-11.md](log/2026-11.md))
 - 2026-11-26 · decision · Fartlek Statistik timeline frame can be dragged ([log/2026-11.md](log/2026-11.md))
 - 2026-11-26 · decision · Fartlek Statistik shows totals first, comparison behind a switch ([log/2026-11.md](log/2026-11.md))
-- 2026-11-26 · decision · Kvitt: add a member without the app ([log/2026-11.md](log/2026-11.md))
 
 ## Pages
 
@@ -25,7 +25,7 @@
 - [CI starts every app's image on pull requests](decisions/ci-image-smoke.md): A smoke job builds each image and waits for /api/health, because tests run the source and never the production bundle _(decision · accepted · 2026-11-22)_
 - [Demo mode with a throwaway database per visitor](decisions/demo-mode.md): Portfolio visitors without an account try runplan, shopsplit and Etapp through /demo, each in their own capped, short-lived SQLite file _(decision · accepted · 2026-11-10)_
 - [Dependabot auto-merge when the checks pass](decisions/dependabot-automerge.md): How non-major Dependabot PRs merge themselves, and the repo settings the workflow depends on _(decision · accepted · 2026-11-23)_
-- [Komodo deploys the stack from git; Traefik and a wildcard tunnel route the hostnames](decisions/deploy-komodo.md): Why a new app is now only a pull request (no ssh, no Cloudflare change), what replaced watchtower, and where secrets live _(decision · accepted · 2026-11-11)_
+- [Komodo deploys the stack from git; Traefik and a wildcard tunnel route the hostnames](decisions/deploy-komodo.md): Why a new app is now only a pull request (no ssh, no Cloudflare change), what replaced watchtower, and where secrets live _(decision · accepted · 2026-11-28)_
 - [The wiki lives in docs/ of the monorepo](decisions/docs-wiki-in-monorepo.md): Why notes and decisions are kept in this repo, how index and log work, and when to split them out _(decision · accepted · 2026-11-09)_
 - [Etapp day view: read first, live editing, vias, idea bank](decisions/etapp-day-view.md): Why Etapp's day became a read-mode timeline with live editing, vias, an idea bank, discover links, stop photos and a typed-in drive time _(decision · accepted · 2026-11-22)_
 - [Etapp sharing model: admins sign in, travellers join by invite link](decisions/etapp-sharing-model.md): Admins use OIDC and create trips; travel companions join with just a name via a link, no account _(decision · accepted · 2026-11-09)_

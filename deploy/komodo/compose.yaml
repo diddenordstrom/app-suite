@@ -1,5 +1,6 @@
-# Infrastructure on marvin, started by hand: Traefik (routes every hostname the tunnel sends it)
-# and Komodo: Core (web UI + API), Periphery (the agent that runs docker) and its database.
+# Infrastructure on marvin, started by hand: cloudflared (the Cloudflare Tunnel connector), Traefik
+# (routes every hostname the tunnel sends it) and Komodo: Core (web UI + API), Periphery (the agent
+# that runs docker) and its database. Everything else on marvin is reached through these.
 # Adapted from Komodo's ferretdb.compose.yaml (v2.3.3): FerretDB on Postgres instead of MongoDB,
 # because recent MongoDB does not run on every ARM board. Core is reached through Traefik at
 # komodo.${DOMAIN}, which also lets GitHub and CI call its webhook listener.
@@ -9,6 +10,20 @@
 # (copy this file and compose.env.example there first; see ../README.md)
 
 services:
+  # The tunnel lives here, not in a stack Komodo deploys: taking that stack down would cut off every
+  # hostname, Komodo's UI included. Its public hostnames are set in the Cloudflare dashboard, and it
+  # reaches services by container name on the proxy network (e.g. http://traefik:80).
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    labels:
+      komodo.skip: # keep the tunnel up when Komodo stops all containers
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    networks: [proxy]
+
   traefik:
     image: traefik:v3
     container_name: traefik
