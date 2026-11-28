@@ -3,11 +3,11 @@
 Two Compose stacks run on marvin:
 
 - **The apps** ([compose.yml](compose.yml)). [Komodo](https://komo.do) deploys them from `main`, so adding or changing an app is a pull request.
-- **The infrastructure** ([komodo/compose.yaml](komodo/compose.yaml)): Traefik and Komodo. It is started by hand and rarely changes.
+- **The infrastructure** ([komodo/compose.yaml](komodo/compose.yaml)): cloudflared, Traefik and Komodo. It is started by hand and rarely changes. Komodo does not deploy it, because everything else (Komodo's own UI included) is reached through it.
 
 How it fits together:
 
-- **Hostnames.** Cloudflare Tunnel sends `*.didrik.dev` and `didrik.dev` to Traefik, and Traefik routes by the `Host(...)` label on each service. A new app needs no Cloudflare change.
+- **Hostnames.** cloudflared (in the infrastructure stack) connects marvin to Cloudflare Tunnel. The tunnel sends `*.didrik.dev` and `didrik.dev` to Traefik, and Traefik routes by the `Host(...)` label on each service. A new app needs no Cloudflare change.
 - **Deploys.** After a green push to `main`, CI pushes the changed images and then calls Komodo's deploy webhook (the `deploy` job in `.github/workflows/ci.yml`). Komodo pulls the repo, writes `deploy/.env` and runs `docker compose pull && up -d`. Komodo's daily Global Auto Update is the fallback.
 - **Komodo's own config.** [komodo/app-suite.toml](komodo/app-suite.toml) is a resource sync: the stack's settings live in git and apply on push. The sync never deploys the app stack itself, because it runs before CI has built the images; the CI webhook does.
 - **Secrets.** Secrets are Komodo variables marked secret, referenced in that file as `[[NAME]]`. They are stored in Komodo's database, never in git.
@@ -17,13 +17,13 @@ How it fits together:
 
 Do these once, in this order. The current stack keeps running until step 8 takes it over.
 
-1. **Network.** Make sure the shared network exists: `docker network create proxy` (skip if it already does). cloudflared must be on it.
+1. **Network.** Make sure the shared network exists: `docker network create proxy` (skip if it already does).
 2. **Traefik and Komodo.**
    - `sudo mkdir -p /etc/komodo/setup`.
    - Copy [komodo/compose.yaml](komodo/compose.yaml) there, and copy [komodo/compose.env.example](komodo/compose.env.example) there as `compose.env`.
-   - Fill in the empty values. Generate each with `openssl rand -hex 32`.
+   - Fill in the empty values. Generate each secret with `openssl rand -hex 32`; `TUNNEL_TOKEN` comes from the Cloudflare dashboard (see the comment above it).
    - Start it: `cd /etc/komodo/setup && docker compose -p komodo --env-file compose.env up -d`.
-   - Check that `docker compose -p komodo ps` shows five running services (Traefik, Postgres, FerretDB, Core, Periphery). FerretDB is used instead of MongoDB because recent MongoDB does not run on every ARM board.
+   - Check that `docker compose -p komodo ps` shows six running services (cloudflared, Traefik, Postgres, FerretDB, Core, Periphery). FerretDB is used instead of MongoDB because recent MongoDB does not run on every ARM board.
 3. **Cloudflare Tunnel** (Zero Trust → Networks → Tunnels → your tunnel → Public hostnames):
    - Add `*.didrik.dev` → `http://traefik:80` as the **last** rule. Rules match top to bottom, so the existing per-app hostnames, `sso` and `blog` keep working, and `komodo.didrik.dev` now reaches Komodo.
    - Check that DNS has a `*` CNAME to the tunnel, and add it if the dashboard did not create it.
@@ -66,6 +66,26 @@ Do these once, in this order. The current stack keeps running until step 8 takes
 3. If it signs in with Pocket ID, create its OIDC client with callback `https://<app>.didrik.dev/api/auth/callback`.
 4. Merge. The sync updates the stack, CI builds the image and triggers the deploy.
 
+## Moving cloudflared into the infrastructure stack
+
+For a marvin where cloudflared already runs in another Compose stack. A tunnel accepts several connectors with the same token, so the new one comes up before the old one goes and nothing goes offline.
+
+1. In the Cloudflare dashboard, list the tunnel's public hostnames. Each service URL must be reachable from the `proxy` network: `http://traefik:80`, or a container name on `proxy`. A URL that names a container only on the old stack's own network stops working once the old connector is gone; put that container on `proxy` (as an external network) or point the hostname at `http://<marvin's LAN IP>:<port>`.
+2. Copy the new [komodo/compose.yaml](komodo/compose.yaml) to `/etc/komodo/setup/`, add `TUNNEL_TOKEN=` from the old stack's `.env` to `compose.env`, and run `up -d` there.
+3. Check that the tunnel shows two connectors in the dashboard and that `docker logs komodo-cloudflared-1` says "Registered tunnel connection".
+4. Remove cloudflared (and its `TUNNEL_TOKEN`) from the old stack and run `docker compose up -d --remove-orphans` there.
+5. Check every hostname again.
+
+## Other stacks on marvin in Komodo
+
+A Compose stack started by hand elsewhere on marvin can be taken over by Komodo without moving it:
+
+1. Its folder must be under `PERIPHERY_HOST_STACKS_DIR` in `compose.env`, which is mounted into Periphery at the same path. Without it Komodo reports "Failed to read compose file contents".
+2. Create a Stack: server `marvin`, mode **Files on Server**, Run Directory the stack's folder, File Paths its compose file.
+3. Set **Project Name** to the stack's current Compose project (`docker inspect <container> --format '{{index .Config.Labels "com.docker.compose.project"}}'`). Otherwise Komodo starts a second copy, which clashes with fixed `container_name`s.
+
+New stacks can instead be **UI Defined**: paste the compose file into Komodo, no ssh.
+
 ## Day to day
 
 - **Status and logs:** in Komodo, open the `app-suite` stack (per-service logs, terminal, stats).
@@ -79,4 +99,4 @@ Do these once, in this order. The current stack keeps running until step 8 takes
   1. Stop the service in Komodo.
   2. Copy `backups/<date>/<app>.db` to `<data>/<app>/app.db`, and delete any `app.db-wal`/`-shm`.
   3. Start the service.
-- **Update Traefik and Komodo:** `cd /etc/komodo/setup && docker compose -p komodo --env-file compose.env pull && docker compose -p komodo --env-file compose.env up -d`. Upgrade FerretDB and its Postgres image together, following FerretDB's notes.
+- **Update cloudflared, Traefik and Komodo:** `cd /etc/komodo/setup && docker compose -p komodo --env-file compose.env pull && docker compose -p komodo --env-file compose.env up -d`. Upgrade FerretDB and its Postgres image together, following FerretDB's notes.

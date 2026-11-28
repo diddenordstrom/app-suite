@@ -3,7 +3,7 @@ title: Komodo deploys the stack from git; Traefik and a wildcard tunnel route th
 summary: Why a new app is now only a pull request (no ssh, no Cloudflare change), what replaced watchtower, and where secrets live
 type: decision
 status: accepted
-updated: 2026-11-11
+updated: 2026-11-28
 ---
 
 # Deploying with Komodo
@@ -23,7 +23,7 @@ updated: 2026-11-11
   - Hostnames outside the stack (`sso`, `blog`) stay as explicit rules above the wildcard.
 - **Two stacks:**
   - The apps, deployed by Komodo.
-  - The infrastructure: Traefik and Komodo itself, in [deploy/komodo/compose.yaml](../../deploy/komodo/compose.yaml), started by hand once. Traefik lives there because Komodo's UI and webhook need it before Komodo can deploy anything.
+  - The infrastructure: cloudflared, Traefik and Komodo itself, in [deploy/komodo/compose.yaml](../../deploy/komodo/compose.yaml), started by hand once. Traefik and cloudflared live there because Komodo's UI and webhook need them before Komodo can deploy anything. cloudflared moved in on 2026-11-28: in a stack Komodo deploys, taking that stack down cut off every hostname, Komodo's own included.
 - **Komodo is also the Docker UI.** No Portainer next to it: it would show the same containers and stacks twice and take memory on a small board.
 
 The one-time steps and the "adding an app" recipe are in [deploy/README.md](../../deploy/README.md).
