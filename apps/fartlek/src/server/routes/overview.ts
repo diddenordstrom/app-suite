@@ -3,7 +3,7 @@ import type { Db } from "../db";
 import * as t from "../db/schema";
 import * as repo from "../repo";
 import { ctxFor, loadSeries, planEnd, runMetrics, stepRefs, weekSummaries, weekSummariesWithHistory, type Ctx } from "../analysis";
-import { blockOn } from "../../shared/blocks";
+import { blockEnd, blockOn } from "../../shared/blocks";
 import { addDays, monthEnd, monthStart, range, daysBetween } from "../../shared/dates";
 import { summarizeMonth } from "../../shared/compliance";
 import { countdown, goalPace, neededThreshold, painTrends, readiness } from "../../shared/recovery";
@@ -17,6 +17,27 @@ import { hardSession, keyFixes, lowFormPlan, missedSessions, movePlan, rebalance
 import { activityLoad, plannedLoad } from "../../shared/load";
 import { router } from "./util";
 import { bestEffortsView, perfData, racePrediction, racePredictions, vo2maxView } from "../performance";
+
+/** Longest window the trend curves keep one point a day for. */
+export const TRENDS_DAILY_DAYS = 550;
+
+/** Wellness thinned to one row a week (ending on today's weekday): the mean HRV and resting HR of the seven days. */
+export function thinWellness<W extends { date: string; hrvWeeklyAvg: number | null; restingHr: number | null; hrvBaselineLow: number | null }>(days: W[], today: string): W[] {
+  const out: W[] = [];
+  let bucket: W[] = [];
+  const mean = (vs: (number | null)[]) => {
+    const v = vs.filter((x): x is number => x != null);
+    return v.length ? Math.round((v.reduce((a, x) => a + x, 0) / v.length) * 10) / 10 : null;
+  };
+  for (const d of days) {
+    bucket.push(d);
+    if (daysBetween(d.date, today) % 7 === 0) {
+      out.push({ ...d, hrvWeeklyAvg: mean(bucket.map((x) => x.hrvWeeklyAvg)), restingHr: mean(bucket.map((x) => x.restingHr)), hrvBaselineLow: bucket.findLast((x) => x.hrvBaselineLow != null)?.hrvBaselineLow ?? null });
+      bucket = [];
+    }
+  }
+  return out;
+}
 
 export function readinessFor(ctx: Ctx) {
   const runs = repo.listActivities(ctx.db, ctx.userId, { from: addDays(ctx.today, -60) }).filter((a) => a.isRun);
@@ -147,12 +168,19 @@ export function overviewRoutes(db: Db) {
 
   r.get("/trends", (c) => {
     const ctx = ctxFor(db, uid(c));
-    // The window the curves cover, in weeks back from today (Statistik picks it from the chosen period).
+    // The window the curves cover: Utveckling's range (6 months, a year, or everything from the first
+    // activity), else `weeks` back from today as before.
     const nWeeks = Math.min(Math.max(Number(c.req.query("weeks")) || 12, 4), 104);
-    const span = Math.max(90, nWeeks * 7);
+    const win = c.req.query("range");
+    const first = repo.firstActivityDate(db, ctx.userId);
+    const span = win === "6m" ? 183 : win === "1y" ? 365
+      : win === "all" ? Math.max(90, first ? daysBetween(first, ctx.today) + 1 : 0)
+      : Math.max(90, nWeeks * 7);
     const from = addDays(ctx.today, -(span - 1));
+    // Past a year and a half the daily curves are thinned to one point a week.
+    const weekly = span > TRENDS_DAILY_DAYS;
 
-    // Km per week is on Statistik's period view now; the portfolio's Fartlek landing still draws it from here.
+    // Km per week is on Statistik's period view; the portfolio's Fartlek landing still draws it from here.
     const weeks = weekSummaries(ctx, addDays(ctx.today, -(nWeeks * 7 - 1)), addDays(ctx.today, 28));
 
     const acts = repo.listActivities(db, ctx.userId, { from });
@@ -171,7 +199,8 @@ export function overviewRoutes(db: Db) {
 
     const nextA = repo.listRaces(db, ctx.userId).find((x) => x.date > ctx.today && x.priority === "A" && daysBetween(ctx.today, x.date) <= 200);
     const end = planEnd(ctx);
-    const pmcSeries = loadSeries(ctx, span, end ?? undefined);
+    const pmcFull = loadSeries(ctx, span, end ?? undefined);
+    const pmcSeries = weekly ? pmcFull.filter((p, i) => p.projected || i === pmcFull.length - 1 || daysBetween(p.date, ctx.today) % 7 === 0) : pmcFull;
 
     const logs = repo.logsFor(db, ctx.userId, acts.map((a) => a.id));
     const fuel = acts.flatMap((a) => {
@@ -203,6 +232,18 @@ export function overviewRoutes(db: Db) {
     const wellnessByDay = new Map(repo.listWellness(db, ctx.userId, from).map((w) => [w.date, w]));
     const points = thresholdPoints(ctx);
     const current = thresholdOn(ctx.thresholds, ctx.today);
+    const emptyDay = (d: string) => ({ date: d, hrvWeeklyAvg: null, hrvLastNight: null, hrvBaselineLow: null, restingHr: null, bodyBatteryMax: null, sleepScore: null });
+    const days = range(from, ctx.today).map((d) => wellnessByDay.get(d) ?? emptyDay(d));
+    const wellness = weekly ? thinWellness(days, ctx.today) : days;
+
+    // Km per calendar month over the window, the current month marked as still running.
+    const monthKm = new Map<string, number>();
+    for (const a of runsInWindow) monthKm.set(monthStart(a.date), (monthKm.get(monthStart(a.date)) ?? 0) + a.distanceM / 1000);
+    const monthly: { month: string; km: number; partial: boolean }[] = [];
+    for (let m = monthStart(from); m <= ctx.today; m = monthStart(addDays(monthEnd(m), 1))) {
+      monthly.push({ month: m, km: Math.round((monthKm.get(m) ?? 0) * 10) / 10, partial: monthEnd(m) > ctx.today });
+    }
+    const until = end && end > ctx.today ? end : ctx.today;
 
     return c.json({
       today: ctx.today,
@@ -216,8 +257,12 @@ export function overviewRoutes(db: Db) {
       best: { pending: best.pending, allTime: best.allTime, block: best.block, rolling: best.rolling, gapShare: best.gapShare },
       log: { fuel, fuelAdvice: fuelAdvice(fuel.map((f) => ({ date: f.date, gPerH: f.gPerH, gi: f.gi }))), srpe, durability: durable },
       pain: { trends, entries: repo.listPain(db, ctx.userId, addDays(ctx.today, -90)) },
-      wellness: range(from, ctx.today).map((d) => wellnessByDay.get(d) ?? { date: d, hrvWeeklyAvg: null, hrvLastNight: null, hrvBaselineLow: null, restingHr: null, bodyBatteryMax: null, sleepScore: null }),
+      wellness,
       checkins,
+      monthly,
+      // Blocks and races over the window (and the plan ahead), for the bands and markers on every curve.
+      blocks: repo.listBlocks(db, ctx.userId).filter((b) => b.startWeek <= until && blockEnd(b) >= from).sort((x, y) => x.startWeek.localeCompare(y.startWeek)),
+      races: repo.listRaces(db, ctx.userId).filter((x) => x.date >= from && x.date <= until).map((x) => ({ id: x.id, name: x.name, date: x.date, priority: x.priority })),
     });
   });
 

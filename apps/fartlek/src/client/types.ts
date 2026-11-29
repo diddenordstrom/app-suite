@@ -122,8 +122,14 @@ export interface TrendsData {
   vo2max: Vo2maxData;
   log: { fuel: FuelRow[]; fuelAdvice: FuelAdvice; srpe: SrpeRow[]; durability: DurabilityRow[] };
   pain: { trends: AreaTrend[]; entries: PainEntry[] };
+  /** Daily, or one row a week (the week's mean) when the window is longer than a year and a half. */
   wellness: Wellness[];
   checkins: Checkin[];
+  /** Run km per calendar month over the window; the current month is `partial`. */
+  monthly: { month: string; km: number; partial: boolean }[];
+  /** Blocks over the window and the plan ahead, for the bands behind the curves. */
+  blocks: Block[];
+  races: { id: number; name: string; date: string; priority: Race["priority"] }[];
 }
 
 export interface HomePrediction { seconds: number | null; trendPerWeek: number | null }

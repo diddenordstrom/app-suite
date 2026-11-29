@@ -12,7 +12,8 @@ import { getTableName, is } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import * as schema from "./db/schema";
 import * as repo from "./repo";
-import { addDays, todayIn, weekStartOf } from "../shared/dates";
+import { addDays, range, todayIn, weekStartOf } from "../shared/dates";
+import { thinWellness } from "./routes/overview";
 import { daysFor } from "../shared/nextweek";
 
 const ORIGIN = "http://localhost:5173";
@@ -243,6 +244,16 @@ describe("api", () => {
     const year = await get<{ from: string; wellness: unknown[] }>("/api/trends?weeks=52");
     expect(year.wellness).toHaveLength(364);
     expect(year.from < trends.from).toBe(true);
+    // Utveckling's "Allt": back to the first activity, km per month from there, blocks and races to mark.
+    const all = await get<{ from: string; monthly: { month: string; km: number; partial: boolean }[]; blocks: { name: string }[]; races: { date: string }[] }>("/api/trends?range=all");
+    expect(all.from <= trends.from).toBe(true);
+    expect(all.monthly[0]!.month).toBe(`${all.from.slice(0, 7)}-01`);
+    expect(all.monthly.at(-1)!.partial).toBe(true);
+    expect(all.monthly.reduce((x, m) => x + m.km, 0)).toBeGreaterThan(50);
+    expect(all.blocks.map((b) => b.name)).toEqual(["Base", "Build", "Marathon-specific", "Taper"]);
+    expect(all.races.length).toBeGreaterThan(0);
+    const half = await get<{ from: string }>("/api/trends?range=6m");
+    expect(half.from).toBe(addDays(todayIn("UTC"), -182));
     expect(trends.easy.length).toBeGreaterThan(5);
     expect(trends.load.series.some((p) => p.projected)).toBe(true);
     // The projection ends where the plan ends (the taper block's last day), not later.
@@ -1262,11 +1273,15 @@ describe("period stats", () => {
     expect(s.runs.map((r) => [r.id, r.kind])).toEqual([["r:new", "threshold"]]);
     expect(s.runsB.map((r) => r.id)).toEqual(["r:old"]);
     expect(s.a.plan).toMatchObject({ sessions: 2, doneSessions: 1, key: 2, doneKey: 1, long: 1, doneLong: 0, km: 22 });
-    // Monday weeks back from the latest, covering both periods, oldest first.
-    expect(s.weeks.length).toBeGreaterThanOrEqual(12);
-    expect(s.weeks[0].weekStart <= addDays(old, -3)).toBe(true);
+    // The weekly chart: at least 8 weeks up to this one (nothing planned ahead), oldest first.
+    expect(s.weeks.length).toBe(8);
+    expect(s.weeks.at(-1)).toMatchObject({ weekStart: weekStartOf(today, "monday"), current: true, future: false });
     expect(s.weeks.every((w, i) => i === 0 || w.weekStart > s.weeks[i - 1].weekStart)).toBe(true);
-    expect(s.weeks.reduce((x, w) => x + w.km, 0)).toBeCloseTo(4.2, 5);
+    expect(s.weeks.reduce((x, w) => x + w.km, 0)).toBeCloseTo(2.1, 5);
+    expect(s.weeks.reduce((x, w) => Math.max(x, w.longestKm), 0)).toBeCloseTo(2.1, 5);
+    const wk = s.weeks.find((w) => w.km > 0)!;
+    expect(wk.intensity.low + wk.intensity.mid + wk.intensity.high).toBeGreaterThan(0);
+    expect(s.a.form).toMatchObject({ date: today });
 
     // A new goal moves today's target: every run's target time is computed again, the threshold bands stay.
     await a.request(`/api/races/${race.id}`, json({ name: "Goal race", date: addDays(today, 40), distanceKm: 42.195, goalSeconds: 11400, priority: "A" }, "PUT"));
@@ -1287,6 +1302,35 @@ describe("period stats", () => {
     expect(s3.b.targetS).toBe(0);
   });
 
+  it("thins long wellness windows to weekly means ending today", () => {
+    const today = "2026-11-29";
+    const days = range("2026-11-09", today).map((d, i) => ({ date: d, hrvWeeklyAvg: i < 7 ? 50 : 60, restingHr: i % 2 ? 50 : null, hrvBaselineLow: 40 }));
+    const weeks = thinWellness(days, today);
+    expect(weeks.map((w) => w.date)).toEqual(["2026-11-15", "2026-11-22", "2026-11-29"]);
+    expect(weeks[0]).toMatchObject({ hrvWeeklyAvg: 50, restingHr: 50, hrvBaselineLow: 40 });
+    expect(weeks[1]!.hrvWeeklyAvg).toBe(60);
+  });
+
+  it("adds the planned weeks ahead when the period reaches this week, and flags a ramp", async () => {
+    const a = createApp(createDb(":memory:"), config);
+    await a.request("/api/settings");
+    const today = todayIn("UTC");
+    const ws = weekStartOf(today, "monday");
+    const plan = async (week: number, km: number) => a.request("/api/workouts", json({ date: addDays(ws, 7 * week + 6), type: "long", distanceKm: km }));
+    await plan(-2, 20); await plan(-1, 20); await plan(0, 20); await plan(1, 20); await plan(2, 30); await plan(6, 10);
+    const s = await (await a.request(`/api/stats?from=${ws}&to=${today}`)).json() as Stats;
+    // This week, then planned weeks up to four ahead; the plan six weeks out is past the window.
+    expect(s.weeks.at(-1)!.weekStart).toBe(addDays(ws, 14));
+    expect(s.weeks.filter((w) => w.future).map((w) => w.plannedKm)).toEqual([20, 30]);
+    expect(s.weeks.find((w) => w.current)).toMatchObject({ plannedKm: 20, ramp: null });
+    // 30 km after two weeks of 20: +50 %, over the 10 % rule.
+    expect(s.weeks.at(-1)!.ramp).toBe(0.5);
+    expect(s.weeks.length).toBe(8);
+    // A past period gets no weeks ahead.
+    const past = await (await a.request(`/api/stats?from=${addDays(ws, -14)}&to=${addDays(ws, -8)}`)).json() as Stats;
+    expect(past.weeks.some((w) => w.future)).toBe(false);
+  });
+
   it("validates the periods and defaults to this month against the same days of last month", async () => {
     const a = createApp(createDb(":memory:"), config);
     await a.request("/api/settings");
@@ -1303,10 +1347,11 @@ describe("period stats", () => {
     // Only A: compared with as many days just before it.
     const one = await (await a.request("/api/stats?from=2026-11-08&to=2026-11-14")).json() as Stats;
     expect(one.b.period).toEqual({ from: "2026-11-01", to: "2026-11-07" });
-    // An old period still gets a timeline up to this week, so it can be dragged forward again.
+    // A past period shows its own weeks, padded back to eight, and nothing ahead.
     const old = await (await a.request(`/api/stats?from=${addDays(today, -200)}&to=${addDays(today, -190)}`)).json() as Stats;
-    expect(old.weeks.at(-1)!.weekStart).toBe(weekStartOf(today, "monday"));
-    expect(old.weeks[0]!.weekStart <= addDays(today, -211)).toBe(true);
+    expect(old.weeks.at(-1)!.weekStart).toBe(weekStartOf(addDays(today, -190), "monday"));
+    expect(old.weeks).toHaveLength(8);
+    expect(old.weeks.some((w) => w.future || w.current)).toBe(false);
   });
 
   it("the demo has stats: bands for every run, a threshold and a target", async () => {

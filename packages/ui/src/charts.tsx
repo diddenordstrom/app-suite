@@ -115,8 +115,11 @@ export function LineChart({
   refLines?: { y: number; label: string }[];
   /** Vertical markers (events on the x axis), labelled at the top. Dashed and muted unless given a colour ("idag" in signature). */
   xLines?: { x: number; label: string; color?: string }[];
-  /** Shaded x ranges behind the lines (a chosen period), clipped to the data and labelled at the top left. Muted unless given a colour. */
-  xBands?: { from: number; to: number; label?: string; color?: string }[];
+  /**
+   * Shaded x ranges behind the lines (a chosen period, a training block), clipped to the data and labelled at
+   * the top left. Muted unless given a colour; `opacity` overrides the fill's strength, `onClick` makes it a button.
+   */
+  xBands?: { from: number; to: number; label?: string; color?: string; opacity?: number; onClick?: () => void }[];
   /** Shaded y ranges behind the lines (a goal zone), named in the legend. */
   bands?: { from: number; to: number; color: string; label?: string }[];
   legend?: boolean;
@@ -215,9 +218,12 @@ export function LineChart({
               const lo = Math.max(Math.min(b.from, b.to), geo.x0), hi = Math.min(Math.max(b.from, b.to), geo.x1);
               if (lo > hi) return null;
               const x = geo.sx(lo), w = Math.max(geo.sx(hi) - x, 2);
+              const click = b.onClick;
               return (
-                <g key={`${b.from}-${b.to}`}>
-                  <rect x={x} y={m.t} width={w} height={height - m.t - m.b} fill={b.color ?? "var(--foreground)"} fillOpacity={b.color ? 0.14 : 0.06} />
+                <g key={`${b.from}-${b.to}`} onClick={click} className={click ? "cursor-pointer" : undefined}
+                  role={click ? "button" : undefined} aria-label={click ? b.label : undefined} tabIndex={click ? 0 : undefined}
+                  onKeyDown={click ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); click(); } } : undefined}>
+                  <rect x={x} y={m.t} width={w} height={height - m.t - m.b} fill={b.color ?? "var(--foreground)"} fillOpacity={b.opacity ?? (b.color ? 0.14 : 0.06)} />
                   {b.label && w > 40 && <text x={x + 4} y={m.t + 10} fontSize={10} fill={AXIS}>{b.label}</text>}
                 </g>
               );
@@ -233,11 +239,13 @@ export function LineChart({
             ))}
             {xLines.filter((l) => l.x >= geo.x0 && l.x <= geo.x1).map((l, i) => {
               const x = geo.sx(l.x);
+              // Below the band labels, which sit on the first line.
+              const y = m.t + 10 + (xBands.some((b) => b.label) ? 13 : 0) + i * 13;
               const right = x > width - m.r - 90;
               return (
                 <g key={`${l.label}-${l.x}`}>
                   <line x1={x} x2={x} y1={m.t} y2={height - m.b} stroke={l.color ?? AXIS} strokeDasharray={l.color ? undefined : "4 3"} strokeWidth={l.color ? 1.5 : 1} />
-                  <text x={right ? x - 4 : x + 4} y={m.t + 10 + i * 13} textAnchor={right ? "end" : "start"} fontSize={10} fontWeight={l.color ? 600 : undefined} fill={l.color ?? "var(--foreground)"}>{l.label}</text>
+                  <text x={right ? x - 4 : x + 4} y={y} textAnchor={right ? "end" : "start"} fontSize={10} fontWeight={l.color ? 600 : undefined} fill={l.color ?? "var(--foreground)"}>{l.label}</text>
                 </g>
               );
             })}

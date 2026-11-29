@@ -1,33 +1,38 @@
 /**
- * Statistik (docs/decisions/fartlek-period-stats.md): how the time of a chosen period (A) was spent,
- * as plain totals. "Jämför" adds another period (B) to the same cards: a thin lavender bar and a
- * difference chip beside each figure, in neutral colours (the page shows change, it does not judge it).
+ * Statistik (docs/decisions/fartlek-period-stats.md), two tabs that answer two questions:
+ * Period ("Vad gjorde jag?") sums a chosen period, stepped through with ‹ ›; Utveckling ("Blir jag
+ * bättre?", pages/StatsTrends.tsx) draws the curves over months with its own range. "Jämför" adds
+ * another period (B) to the Period cards: a thin lavender bar and a difference chip beside each figure,
+ * in neutral colours (the page shows change, it does not judge it).
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
 import { StatsSkeleton } from "../skeletons";
-import { Button, Card, EmptyState, ErrorText, Field, Input, SegmentedControl, Spinner, cn, useTour } from "../ui";
+import { BarChart, Button, Card, EmptyState, ErrorText, Field, InfoTip, Input, SegmentedControl, Spinner, StackedBars, cn, useTour } from "../ui";
 import { trendsTour } from "../guide";
-import { TrendsView } from "./StatsTrends";
+import { ProgressView, type ProgressRange } from "./StatsTrends";
+import { KmWeeksChart, KmWeeksLegend } from "../kmweeks";
 import { blockName, fmtDay } from "../bits";
 import { locale, t, tm, tn } from "../i18n";
 import type { BlocksData } from "../types";
-import { addDays, daysBetween, toDate, todayIn, type ISODate } from "@/shared/dates";
+import { addDays, toDate, todayIn, type ISODate } from "@/shared/dates";
 import { fmtClock } from "@/shared/format";
-import { comparePeriods, presetAvailable, PRESETS, type Choice, type Comparison, type PeriodBlock, type PeriodContext, type PeriodLabel, type Preset } from "@/shared/periods";
-import { BAND_SHARE, type BandSecs, type Period, type RunRow, type StatsResponse } from "@/shared/periodstats";
+import { formState } from "@/shared/load";
+import { comparePeriods, presetAvailable, presetOf, PRESETS, stepChoice, type Choice, type Comparison, type PeriodBlock, type PeriodContext, type PeriodLabel, type Preset } from "@/shared/periods";
+import { BAND_SHARE, RAMP_LIMIT, type BandSecs, type Period, type RunRow, type StatsResponse, type StatsWeek } from "@/shared/periodstats";
 
 export type ColorMode = "zone" | "band";
-/** Period: how the time of the period was spent. Trender: curves over months with the period shaded. */
-export type View = "period" | "trends";
+/** Period: how the time of the period was spent. Utveckling: curves over months, with its own range. */
+export type View = "period" | "progress";
 type Filter = "all" | "thr" | "mp" | "over";
 
 const DEFAULT_CHOICE: Choice = { kind: "preset", preset: "month" };
 const STORE = "fartlek.stats";
 /** At least this much at threshold for the "≥ 10 min in threshold" filter. */
 const THR_FILTER_S = 600;
+const RANGES: ProgressRange[] = ["6m", "1y", "all"];
 
 /** The choice and colour mode survive moving between pages (per browser; nothing depends on it). */
 interface Prefs { choice: Choice; mode: ColorMode; compare: boolean }
@@ -44,23 +49,63 @@ function savePrefs(p: Prefs) {
 
 export function Stats() {
   const { settings, loaded } = useSettings();
-  // The view lives in the URL, so /trends (redirected here) and links to a Trender card land on it.
+  // The view lives in the URL, so /trends, old ?view=trends links and links to a card land on Utveckling.
   const [params, setParams] = useSearchParams();
-  const view: View = params.get("view") === "trends" ? "trends" : "period";
+  const rawView = params.get("view");
+  const view: View = rawView === "progress" || rawView === "trends" ? "progress" : "period";
+  const range: ProgressRange = RANGES.includes(params.get("range") as ProgressRange) ? params.get("range") as ProgressRange : "all";
   const today = todayIn(settings.timezone);
   const [prefs, setPrefs] = useState(loadPrefs);
   useEffect(() => savePrefs(prefs), [prefs]);
+
+  // ?block=ID (a band tapped on Utveckling) opens the Period tab on that block; ?view=trends is renamed.
+  const blockParam = Number(params.get("block")) || null;
+  useEffect(() => {
+    if (!blockParam && rawView !== "trends") return;
+    if (blockParam) setPrefs((p) => ({ ...p, choice: { kind: "block", id: blockParam } }));
+    const next = new URLSearchParams(params);
+    next.delete("block");
+    if (rawView === "trends") next.set("view", "progress");
+    setParams(next, { replace: true });
+  }, [blockParam, rawView, params, setParams]);
+
+  const onView = (v: View) => setParams(v === "progress" ? { view: "progress", ...(range !== "all" ? { range } : {}) } : {}, { replace: true });
+  if (view === "progress") {
+    return (
+      <ProgressPage onView={onView} range={range} today={today}
+        onRange={(r) => setParams(r === "all" ? { view: "progress" } : { view: "progress", range: r }, { replace: true })}
+        onBlock={(id) => setParams({ block: String(id) })} />
+    );
+  }
+  return <PeriodPage prefs={prefs} setPrefs={setPrefs} today={today} loaded={loaded && !blockParam} weekStart={settings.weekStart} onView={onView} />;
+}
+
+function ProgressPage({ onView, range, onRange, onBlock, today }: { onView: (v: View) => void; range: ProgressRange; onRange: (r: ProgressRange) => void; onBlock: (id: number) => void; today: ISODate }) {
+  const tour = useTour();
+  return (
+    <div className="mx-auto max-w-6xl space-y-5">
+      <StatsHeader title={t("stats.view.progress")} question={t("stats.q.progress")} view="progress" onView={onView}
+        extra={<Button variant="ghost" className="h-9 px-3 text-muted-foreground" onClick={() => tour.start(trendsTour())}>{t("tour.replay")}</Button>} />
+      <ProgressView range={range} onRange={onRange} onBlock={onBlock} today={today} />
+    </div>
+  );
+}
+
+function PeriodPage({ prefs, setPrefs, today, loaded, weekStart, onView }: {
+  prefs: Prefs; setPrefs: (f: (p: Prefs) => Prefs) => void; today: ISODate; loaded: boolean; weekStart: PeriodContext["weekStart"]; onView: (v: View) => void;
+}) {
   const blocksApi = useApi<BlocksData>("/blocks");
   const blocks = useMemo<PeriodBlock[]>(() => (blocksApi.data?.blocks ?? []).map((b) => ({ id: b.id, name: blockName(b), startWeek: b.startWeek, weeks: b.weeks })), [blocksApi.data]);
-  const ctx: PeriodContext = { today, weekStart: settings.weekStart, blocks };
+  const ctx: PeriodContext = { today, weekStart, blocks };
 
   // Wait for the settings (today's date, week start) and, for a block choice, the blocks.
-  const needsBlocks = prefs.choice.kind === "block" || (prefs.choice.kind === "preset" && (prefs.choice.preset === "block" || prefs.choice.preset === "lastBlock"));
+  const needsBlocks = presetOf(prefs.choice) === "block";
   const ready = loaded && !(needsBlocks && blocksApi.loading);
   const resolved = ready ? comparePeriods(prefs.choice, ctx) : null;
   const choice = resolved ? prefs.choice : DEFAULT_CHOICE;
   const cmp = resolved ?? comparePeriods(DEFAULT_CHOICE, ctx)!;
-  const path = ready ? `/stats?from=${cmp.a.from}&to=${cmp.a.to}&cmpFrom=${cmp.b.from}&cmpTo=${cmp.b.to}` : null;
+  const ahead = presetOf(choice) === "block" ? "&ahead=block" : "";
+  const path = ready ? `/stats?from=${cmp.a.from}&to=${cmp.a.to}&cmpFrom=${cmp.b.from}&cmpTo=${cmp.b.to}${ahead}` : null;
   const { data, error, loading, reload } = useApi<StatsResponse>(path);
 
   // Bands still being computed: say so and look again shortly.
@@ -73,8 +118,7 @@ export function Stats() {
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!data) return <StatsSkeleton />;
   return (
-    <StatsView data={data} cmp={cmp} choice={choice} ctx={ctx} mode={prefs.mode} compare={prefs.compare} loading={loading} view={view}
-      onView={(v) => setParams(v === "trends" ? { view: "trends" } : {}, { replace: true })}
+    <StatsView data={data} cmp={cmp} choice={choice} ctx={ctx} mode={prefs.mode} compare={prefs.compare} loading={loading} onView={onView}
       onMode={(mode) => setPrefs((p) => ({ ...p, mode }))}
       onCompare={(compare) => setPrefs((p) => ({ ...p, compare }))}
       onChoose={(c) => setPrefs((p) => ({ ...p, choice: c }))} />
@@ -99,6 +143,7 @@ function labelText(l: PeriodLabel, today: ISODate, short = false): string {
     case "week": return short ? t("stats.weekShort", { week: l.week }) : t("stats.week", { week: l.week });
     case "month": return short ? monthName(l.month, "short", today) : cap(monthName(l.month, "long", today));
     case "block": return l.name;
+    case "weeks": return short ? t("stats.weeksShort", { from: l.from, to: l.to }) : t("stats.weeks", { from: l.from, to: l.to });
     case "range": return rangeText(l);
   }
 }
@@ -110,6 +155,7 @@ const hm = (s: number) => {
 /** A time difference: minutes below an hour, else `h:mm h`. */
 const hmDelta = (s: number) => (s < 3600 ? t("stats.min", { n: Math.round(s / 60) }) : `${hm(s)} h`);
 const pctOf = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+const signedInt = (v: number) => Math.round(v).toLocaleString(locale, { signDisplay: "exceptZero" });
 
 // ---- Shared pieces ---------------------------------------------------------------------------
 
@@ -148,6 +194,19 @@ function Weave({ parts, className, style, vertical, reverse, title }: { parts: P
 
 const Eyebrow = ({ children, className, style }: { children: ReactNode; className?: string; style?: CSSProperties }) =>
   <span className={cn("text-[11px] font-medium uppercase leading-4 tracking-[0.08em] text-muted-foreground", className)} style={style}>{children}</span>;
+
+/** A card title with an ⓘ saying how to read the chart (docs/decisions/metric-info-tips.md). */
+function CardHead({ title, info, sub, action }: { title: string; info?: string; sub?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h2 className="flex items-center gap-1 text-sm font-semibold">{title}{info && <InfoTip label={title}>{info}</InfoTip>}</h2>
+        {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
+      </div>
+      {action}
+    </div>
+  );
+}
 
 /** One mirrored measure: B and A and how to print them. */
 interface Measure {
@@ -195,7 +254,24 @@ function DiffChip({ m, name }: { m: Measure; name: string }) {
 
 // ---- The page --------------------------------------------------------------------------------
 
-export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loading, view = "period", onView, onMode, onCompare, onChoose }: {
+function StatsHeader({ title, question, view, onView, sub, extra }: { title: string; question: string; view: View; onView?: (v: View) => void; sub?: ReactNode; extra?: ReactNode }) {
+  return (
+    <header className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SegmentedControl aria-label={t("stats.view")} value={view} onChange={(v) => onView?.(v)}
+          options={[{ value: "period", label: t("stats.view.period") }, { value: "progress", label: t("stats.view.progress") }]} />
+        <div className="flex flex-wrap items-center gap-2">{extra}</div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <Eyebrow>{t("nav.stats")} · {question}</Eyebrow>
+        <h1 className="max-w-full truncate font-display text-3xl tracking-tight sm:text-[40px] sm:leading-[44px]">{title}</h1>
+        {sub}
+      </div>
+    </header>
+  );
+}
+
+export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loading, onView, onMode, onCompare, onChoose }: {
   data: StatsResponse;
   cmp: Comparison;
   choice: Choice;
@@ -204,7 +280,6 @@ export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loadi
   /** Show period B beside A on every card. */
   compare?: boolean;
   loading?: boolean;
-  view?: View;
   onView?: (v: View) => void;
   onMode: (m: ColorMode) => void;
   onCompare?: (on: boolean) => void;
@@ -215,14 +290,22 @@ export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loadi
   const shortA = labelText(cmp.labelA, today, true), shortB = labelText(cmp.labelB, today, true);
   const sides = { nameA, nameB, shortA, shortB, compare };
   const empty = data.a.runs === 0 && (!compare || data.b.runs === 0);
-  const tour = useTour();
+  const anyPlan = data.a.plan.sessions > 0 || (compare && data.b.plan.sessions > 0);
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <Eyebrow>{t("nav.stats")}</Eyebrow>
-          <h1 className="max-w-full truncate font-display text-3xl tracking-tight sm:text-[40px] sm:leading-[44px]">{nameA}</h1>
+      <StatsHeader title={nameA} question={t("stats.q.period")} view="period" onView={onView}
+        extra={
+          <button type="button" role="switch" aria-checked={compare} onClick={() => onCompare?.(!compare)}
+            className={cn("inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[13px] font-medium transition",
+              compare ? "border-ring bg-accent text-accent-foreground" : "border-border bg-card text-foreground hover:bg-accent")}>
+            <span aria-hidden className={cn("relative h-4 w-7 rounded-full transition", compare ? "bg-primary" : "bg-muted")}>
+              <span className={cn("absolute top-0.5 size-3 rounded-full bg-card shadow-control transition-all", compare ? "left-[14px]" : "left-0.5")} />
+            </span>
+            {t("stats.compare", { name: shortB })}
+          </button>
+        }
+        sub={
           <span className="flex flex-wrap items-center gap-x-2 text-xs tabular-nums text-muted-foreground">
             <span>{rangeText(cmp.a)} · {tn("stats.runs", data.a.runs)}</span>
             {compare && (
@@ -233,40 +316,33 @@ export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loadi
             )}
             {loading && <Spinner className="size-3" />}
           </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-        {view === "trends" && <Button variant="ghost" className="h-9 px-3 text-muted-foreground" onClick={() => tour.start(trendsTour())}>{t("tour.replay")}</Button>}
-        <SegmentedControl aria-label={t("stats.view")} value={view} onChange={(v) => onView?.(v)}
-          options={[{ value: "period", label: t("stats.view.period") }, { value: "trends", label: t("nav.trends") }]} />
-        <button type="button" role="switch" aria-checked={compare} onClick={() => onCompare?.(!compare)}
-          className={cn("inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[13px] font-medium transition",
-            compare ? "border-ring bg-accent text-accent-foreground" : "border-border bg-card text-foreground hover:bg-accent")}>
-          <span aria-hidden className={cn("relative h-4 w-7 rounded-full transition", compare ? "bg-primary" : "bg-muted")}>
-            <span className={cn("absolute top-0.5 size-3 rounded-full bg-card shadow-control transition-all", compare ? "left-[14px]" : "left-0.5")} />
-          </span>
-          {t("stats.compare", { name: shortB })}
-        </button>
-        </div>
-      </header>
+        } />
 
-      {view === "period" && data.pending > 0 && (
+      {data.pending > 0 && (
         <Card className="flex items-center gap-2 py-3 text-sm text-muted-foreground" role="status"><Spinner /> {tn("stats.pending", data.pending)}</Card>
       )}
 
       <PeriodCard data={data} cmp={cmp} choice={choice} ctx={ctx} mode={mode} sides={sides} onChoose={onChoose} />
 
-      {view === "trends" ? <TrendsView today={today} sides={{ a: cmp.a, b: compare ? cmp.b : null, shortA, shortB }} />
-        : empty ? <EmptyState title={t(compare ? "stats.emptyTitle" : "stats.emptyTitleOne")}>{t("stats.emptyText")}</EmptyState> : (
+      {empty ? (
+        <>
+          <EmptyState title={t(compare ? "stats.emptyTitle" : "stats.emptyTitleOne")}>{t("stats.emptyText")}</EmptyState>
+          <KmWeeksCard data={data} cmp={cmp} ctx={ctx} onChoose={onChoose} />
+        </>
+      ) : (
         <>
           <Kpis data={data} sides={sides} />
+          <KmWeeksCard data={data} cmp={cmp} ctx={ctx} onChoose={onChoose} />
+          <LongestCard data={data} />
           <div className="grid gap-4 lg:grid-cols-2">
             <ZoneCard data={data} sides={sides} />
             <BandCard data={data} sides={sides} />
           </div>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <DayByDay data={data} cmp={cmp} mode={mode} sides={sides} onMode={onMode} />
-            <PlanCard data={data} sides={sides} />
+          <div className={cn("grid gap-4", anyPlan && "lg:grid-cols-2")}>
+            <IntensityCard data={data} />
+            {anyPlan && <PlanCard data={data} sides={sides} />}
           </div>
+          <DayByDay data={data} cmp={cmp} mode={mode} sides={sides} onMode={onMode} />
           <RunsTable data={data} mode={mode} />
         </>
       )}
@@ -276,107 +352,30 @@ export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loadi
 
 type Sides = { nameA: string; nameB: string; shortA: string; shortB: string; compare: boolean };
 
-// ---- Period card: presets, the weave, the timeline -------------------------------------------
+// ---- Period card: presets, the arrows, the weave ---------------------------------------------
 
 const PRESET_LABEL: Record<Preset, string> = {
-  today: "stats.preset.today", week: "stats.preset.week", lastWeek: "stats.preset.lastWeek", month: "stats.preset.month",
-  lastMonth: "stats.preset.lastMonth", block: "stats.preset.block", lastBlock: "stats.preset.lastBlock", custom: "stats.preset.custom",
+  week: "stats.preset.week", month: "stats.preset.month", block: "stats.preset.block", weeks12: "stats.preset.weeks12", custom: "stats.preset.custom",
 };
 
-const overlaps = (from: ISODate, to: ISODate, p: Period) => from <= p.to && to >= p.from;
-/** Week columns of the timeline, first and last inclusive. */
-type Span = { start: number; end: number };
-type DragKind = "move" | "start" | "end" | "draw";
+const Chevron = ({ dir }: { dir: -1 | 1 }) => (
+  <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d={dir < 0 ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"} />
+  </svg>
+);
 
 function PeriodCard({ data, cmp, choice, ctx, mode, sides, onChoose }: { data: StatsResponse; cmp: Comparison; choice: Choice; ctx: PeriodContext; mode: ColorMode; sides: Sides; onChoose: (c: Choice) => void }) {
   const fmt = useFmt();
   const { today } = ctx;
-  const active: Preset | null = choice.kind === "preset" ? choice.preset : choice.kind === "custom" ? "custom" : null;
+  const active = presetOf(choice);
   const pickPreset = (p: Preset) => onChoose(p === "custom" ? { kind: "custom", from: cmp.a.from, to: cmp.a.to } : { kind: "preset", preset: p });
-
-  // Timeline: a column per week, brackets over the weeks A and B touch.
-  const weeks = data.weeks;
-  const n = weeks.length;
-  const maxKm = Math.max(1, ...weeks.map((w) => w.km));
-  const cols = { gridTemplateColumns: `repeat(${Math.max(n, 1)}, minmax(0, 1fr))` };
-  const bracket = (p: Period) => {
-    const idx = weeks.map((w, i) => (overlaps(w.weekStart, addDays(w.weekStart, 6), p) ? i : -1)).filter((i) => i >= 0);
-    return idx.length ? `${idx[0]! + 1} / span ${idx.at(-1)! - idx[0]! + 1}` : null;
-  };
-  const colB = sides.compare ? bracket(cmp.b) : null;
-
-  // Dragging A's bracket: the body moves it, the edges stretch it, a drag over the weeks draws a new one.
-  // It snaps to whole weeks and never past this week; B follows the usual rule once it is let go.
-  const gridRef = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<Span | null>(null);
-  const lastIdx = weeks.reduce((m, w, i) => (w.weekStart <= today ? i : m), 0);
-  const spanOf = (p: Period): Span | null => {
-    const idx = weeks.map((w, i) => (overlaps(w.weekStart, addDays(w.weekStart, 6), p) ? i : -1)).filter((i) => i >= 0);
-    return idx.length ? { start: idx[0]!, end: idx.at(-1)! } : null;
-  };
-  const spanA = drag ?? spanOf(cmp.a);
-  const colA = spanA ? `${spanA.start + 1} / span ${spanA.end - spanA.start + 1}` : null;
-  const commit = (sp: Span) => {
-    const from = weeks[sp.start]!.weekStart, end = addDays(weeks[sp.end]!.weekStart, 6);
-    onChoose(sp.start === sp.end ? { kind: "week", weekStart: from } : { kind: "custom", from, to: end > today ? today : end });
-  };
-  const idxAt = (x: number) => {
-    const r = gridRef.current!.getBoundingClientRect();
-    return Math.max(0, Math.min(lastIdx, Math.floor(((x - r.left) / r.width) * n)));
-  };
-  const startDrag = (e: ReactPointerEvent, kind: DragKind) => {
-    if (e.button !== 0 || !gridRef.current) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const at0 = idxAt(e.clientX);
-    const base = spanOf(cmp.a) ?? { start: at0, end: at0 };
-    let cur: Span = kind === "draw" ? { start: at0, end: at0 } : base;
-    let moved = false;
-    const move = (ev: PointerEvent) => {
-      const at = idxAt(ev.clientX);
-      if (at !== at0) moved = true;
-      if (kind === "move") {
-        const len = base.end - base.start;
-        const st = Math.max(0, Math.min(lastIdx - len, base.start + at - at0));
-        cur = { start: st, end: st + len };
-      } else if (kind === "start") cur = { start: Math.min(at, base.end), end: base.end };
-      else if (kind === "end") cur = { start: base.start, end: Math.max(at, base.start) };
-      else cur = { start: Math.min(at0, at), end: Math.max(at0, at) };
-      setDrag(cur);
-    };
-    const stop = (ev: PointerEvent) => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", stop);
-      window.removeEventListener("pointercancel", stop);
-      setDrag(null);
-      // A plain click on a week picks that week; a click on the bracket changes nothing; a cancelled
-      // pointer (the phone took over to scroll the timeline) picks nothing.
-      if (ev.type === "pointerup" && (moved || kind === "draw")) commit(cur);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", stop);
-    window.addEventListener("pointercancel", stop);
-  };
-  /** Arrows move the bracket a week; with Shift they stretch or shrink its end. */
-  const onBracketKey = (e: KeyboardEvent) => {
-    const sp = spanOf(cmp.a);
-    if (!sp || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
-    e.preventDefault();
-    const d = e.key === "ArrowLeft" ? -1 : 1;
-    if (e.shiftKey) commit({ start: sp.start, end: Math.max(sp.start, Math.min(lastIdx, sp.end + d)) });
-    else if (sp.start + d >= 0 && sp.end + d <= lastIdx) commit({ start: sp.start + d, end: sp.end + d });
-  };
-  const blockCols = n ? data.blocks.map((b) => {
-    const start = Math.round(daysBetween(weeks[0]!.weekStart, b.startWeek) / 7);
-    const s = Math.max(0, start), e = Math.min(n - 1, start + b.weeks - 1);
-    const end = addDays(b.startWeek, b.weeks * 7 - 1);
-    return e < s ? null : { ...b, col: `${s + 1} / span ${e - s + 1}`, ongoing: b.startWeek <= today && end >= today, known: ctx.blocks?.some((x) => x.id === b.id) };
-  }).filter((b) => !!b) : [];
+  const prev = stepChoice(choice, -1, ctx), next = stepChoice(choice, 1, ctx);
 
   // The weave: each run a segment as long as the run; B's ribbon as long as B's time against A's.
   const runsA = [...data.runs].reverse(), runsB = [...data.runsB].reverse();
   const totA = duration(runsA), totB = sides.compare ? duration(runsB) : 0;
   const max = Math.max(totA, totB, 1);
+  const arrow = "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-accent disabled:opacity-35 disabled:hover:bg-card";
 
   return (
     <Card className="space-y-3.5 px-4 pb-3 pt-3.5" aria-label={t("stats.period")} role="region">
@@ -405,6 +404,15 @@ function PeriodCard({ data, cmp, choice, ctx, mode, sides, onChoose }: { data: S
         </div>
       </div>
 
+      <div className="flex items-center gap-2">
+        <button type="button" className={arrow} disabled={!prev} onClick={() => prev && onChoose(prev)} aria-label={t("stats.prev")} title={t("stats.prev")}><Chevron dir={-1} /></button>
+        <div className="flex min-w-0 flex-1 flex-col items-center text-center">
+          <span className="max-w-full truncate text-sm font-semibold">{sides.nameA}</span>
+          <span className="text-xs tabular-nums text-muted-foreground">{rangeText(cmp.a)}</span>
+        </div>
+        <button type="button" className={arrow} disabled={!next} onClick={() => next && onChoose(next)} aria-label={t("stats.next")} title={t("stats.next")}><Chevron dir={1} /></button>
+      </div>
+
       {choice.kind === "custom" && (
         <div className="flex flex-wrap items-end gap-3">
           <Field label={t("common.from")} className="w-44">
@@ -427,64 +435,6 @@ function PeriodCard({ data, cmp, choice, ctx, mode, sides, onChoose }: { data: S
         <span className="text-right text-xs font-semibold tabular-nums">{hm(totA)}</span>
       </div>
 
-      {n > 0 && (
-        <div className="-mx-1 overflow-x-auto px-1">
-          <div className="flex min-w-[620px] flex-col gap-1">
-            <div ref={gridRef} className="relative grid h-16 touch-pan-x select-none gap-1.5" style={cols} onPointerDown={(e) => startDrag(e, "draw")}>
-              <div className="pointer-events-none absolute -bottom-0.5 -top-[3px] inset-x-0 z-10 grid gap-1.5" style={cols}>
-                {colB && <div aria-hidden className="rounded-[7px] border-[1.5px]" style={{ gridRow: 1, gridColumn: colB, borderColor: "var(--stats-b)", background: "color-mix(in oklab, var(--stats-b) 10%, transparent)" }} />}
-                {colA && (
-                  <div role="group" tabIndex={0} aria-label={t("stats.dragLabel")} onKeyDown={onBracketKey}
-                    onPointerDown={(e) => startDrag(e, "move")}
-                    className={cn("group pointer-events-auto relative touch-none rounded-[7px] border-[1.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      drag ? "cursor-grabbing" : "cursor-grab")}
-                    style={{ gridRow: 1, gridColumn: colA, borderColor: "var(--stats-a)", background: `color-mix(in oklab, var(--stats-a) ${drag ? 18 : 10}%, transparent)` }}>
-                    {(["start", "end"] as const).map((side) => (
-                      <span key={side} aria-hidden onPointerDown={(e) => startDrag(e, side)}
-                        className={cn("absolute inset-y-0 flex w-3 cursor-ew-resize touch-none items-center justify-center", side === "start" ? "-left-1.5" : "-right-1.5")}>
-                        <span className="h-6 w-1.5 rounded-full opacity-70 transition group-hover:opacity-100" style={{ background: "var(--stats-a)" }} />
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-              {weeks.map((w, i) => {
-                const end = addDays(w.weekStart, 6);
-                // While dragging, the bars inside the bracket follow it; B shows again once it is let go.
-                const inA = spanA ? i >= spanA.start && i <= spanA.end : false;
-                const color = inA ? "var(--stats-a)" : sides.compare && !drag && overlaps(w.weekStart, end, cmp.b) ? "var(--stats-b)" : "var(--border)";
-                return (
-                  <button key={w.weekStart} type="button" disabled={w.weekStart > today} aria-label={t("stats.pickWeek", { week: w.week })}
-                    // Pointer clicks are handled by the drag above (a click without moving picks the week); this is the keyboard's way.
-                    onClick={(e) => e.detail === 0 && onChoose({ kind: "week", weekStart: w.weekStart })}
-                    className="flex h-full flex-col items-center justify-end rounded-md hover:bg-accent disabled:cursor-default">
-                    <span className="w-2/5 rounded-t-[3px]" style={{ height: `${(w.km / maxKm) * 100}%`, background: color }} />
-                  </button>
-                );
-              })}
-            </div>
-            <div className="grid gap-1.5" style={cols}>
-              {weeks.map((w) => (
-                <span key={w.weekStart} className="text-center text-[11px] tabular-nums text-muted-foreground">
-                  {t("stats.weekShort", { week: w.week })} · <span className="text-foreground">{fmt.num(w.km)}{addDays(w.weekStart, 6) > today ? "…" : ""}</span>
-                </span>
-              ))}
-            </div>
-            {blockCols.length > 0 && (
-              <div className="grid gap-1.5" style={cols}>
-                {blockCols.map((b) => (
-                  <button key={b.id} type="button" disabled={!b.known} style={{ gridColumn: b.col }} onClick={() => onChoose({ kind: "block", id: b.id })}
-                    className="truncate border-t border-border pt-[3px] text-left text-[11px] text-muted-foreground hover:border-ring hover:text-foreground disabled:hover:border-border disabled:hover:text-muted-foreground">
-                    {b.ongoing ? t("stats.blockOngoing", { name: b.name }) : b.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {n > 0 && <p className="text-xs text-muted-foreground">{t("stats.dragHint")}</p>}
       {sides.compare && <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <svg viewBox="0 0 24 24" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></svg>
         {tm(cmp.note)}
@@ -509,24 +459,105 @@ function Ribbon({ runs, mode, width }: { runs: RunRow[]; mode: ColorMode; width:
 function Kpis({ data, sides }: { data: StatsResponse; sides: Sides }) {
   const fmt = useFmt();
   const { a, b } = data;
-  const kpis: (Measure & { accent?: string })[] = [
-    { label: t("stats.kpi.time"), a: a.durationS, b: b.durationS, fmt: (v) => `${hm(v)} h`, fmtDelta: hmDelta },
-    { label: t("stats.kpi.distance"), a: a.distanceKm, b: b.distanceKm, fmt: (v) => fmt.dist(v) },
-    { label: t("stats.kpi.runs"), a: a.runs, b: b.runs, fmt: String },
-    { label: t("stats.kpi.longest"), a: a.longestKm, b: b.longestKm, fmt: (v) => fmt.dist(v) },
-    ...(data.threshold ? [{ label: t("stats.bands.at"), a: a.atS, b: b.atS, fmt: (v: number) => `${hm(v)} h`, fmtDelta: hmDelta, accent: BAND_COLORS.thr }] : []),
-    ...(data.target ? [{ label: t("stats.bands.atTarget"), a: a.targetS, b: b.targetS, fmt: (v: number) => `${hm(v)} h`, fmtDelta: hmDelta, accent: BAND_COLORS.mp }] : []),
+  const planPct = (p: typeof a.plan) => (p.sessions > 0 ? Math.round((p.doneSessions / p.sessions) * 100) : null);
+  const form = a.form;
+  const state = form ? formState(form.tsb, form.ctl) : null;
+  const kpis: (Measure & { sub?: ReactNode; tone?: string })[] = [
+    { label: t("stats.kpi.distance"), a: a.distanceKm, b: b.distanceKm, fmt: (v) => fmt.dist(v), sub: a.plan.km > 0 ? t("stats.kpi.distanceOf", { km: fmt.dist(a.plan.km) }) : undefined },
+    { label: t("stats.kpi.time"), a: a.durationS, b: b.durationS, fmt: (v) => `${hm(v)} h`, fmtDelta: hmDelta, sub: tn("stats.runs", a.runs) },
+    { label: t("stats.kpi.plan"), a: planPct(a.plan), b: planPct(b.plan), fmt: (v) => `${v} %`, fmtDelta: (v) => t("stats.pp", { n: Math.round(v) }),
+      sub: a.plan.sessions > 0 ? t("stats.kpi.planOf", { done: a.plan.doneSessions, count: a.plan.sessions }) : t("stats.kpi.noPlan") },
+    { label: t("stats.kpi.form"), a: form?.formPct ?? null, b: b.form?.formPct ?? null, fmt: (v) => `${signedInt(v)} %`, fmtDelta: (v) => t("stats.pp", { n: Math.round(v) }),
+      sub: form && state ? `${t(`load.state.${state}`)} · ${dayMonth(form.date)}` : undefined, tone: state === "heavy" ? "text-danger" : undefined },
   ];
   return (
-    <section aria-label={t("stats.kpis")} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <section aria-label={t("stats.kpis")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {kpis.map((k) => (
-        <Card key={k.label} className="flex flex-col gap-1.5 px-3.5 py-3" style={k.accent ? { boxShadow: `inset 0 3px 0 ${k.accent}` } : undefined}>
+        <Card key={k.label} className="flex min-w-0 flex-col gap-1 px-3.5 py-3">
           <Eyebrow>{k.label}</Eyebrow>
-          <span className="font-display text-[26px] font-medium leading-[30px] tabular-nums">{k.a == null ? "–" : k.fmt(k.a)}</span>
+          <span className={cn("font-display text-[26px] font-medium leading-[30px] tabular-nums", k.tone)}>{k.a == null ? "–" : k.fmt(k.a)}</span>
+          {k.sub && <span className="truncate text-xs text-muted-foreground">{k.sub}</span>}
           {sides.compare && <DiffChip m={k} name={sides.shortB} />}
         </Card>
       ))}
     </section>
+  );
+}
+
+// ---- Weeks: km, longest run, intensity -------------------------------------------------------
+
+function KmWeeksCard({ data, cmp, ctx, onChoose }: { data: StatsResponse; cmp: Comparison; ctx: PeriodContext; onChoose: (c: Choice) => void }) {
+  const fmt = useFmt();
+  const weeks = data.weeks;
+  if (!weeks.length) return null;
+  const inA = (w: StatsWeek) => w.weekStart <= cmp.a.to && addDays(w.weekStart, 6) >= cmp.a.from;
+  const own = weeks.filter(inA);
+  const done = own.filter((w) => !w.current);
+  const forMean = done.length ? done : own;
+  const mean = forMean.length ? forMean.reduce((s, w) => s + w.km, 0) / forMean.length : 0;
+  const biggest = own.reduce<StatsWeek | null>((m, w) => (!m || w.km > m.km ? w : m), null);
+  const ahead = weeks.filter((w) => w.future).at(-1);
+  const sub = [
+    t("stats.weeks.mean", { km: fmt.dist(mean) }),
+    biggest && biggest.km > 0 ? t("stats.weeks.biggest", { km: fmt.dist(biggest.km), week: biggest.week }) : null,
+    ahead ? t("stats.weeks.plannedTo", { week: ahead.week }) : null,
+  ].filter(Boolean).join(" · ");
+  const ramps = weeks.filter((w) => w.ramp != null);
+  const known = new Set((ctx.blocks ?? []).map((b) => b.id));
+  const blocks = data.blocks.map((b) => ({
+    ...b, known: known.has(b.id), ongoing: b.startWeek <= ctx.today && addDays(b.startWeek, b.weeks * 7 - 1) >= ctx.today,
+  }));
+  return (
+    <Card className="flex flex-col gap-3 px-4 py-4 sm:px-5" data-tour="stats-weeks">
+      <CardHead title={t("stats.weeks.title")} info={t("chartInfo.kmWeeks", { limit: Math.round(RAMP_LIMIT * 100) })} sub={sub} />
+      <KmWeeksLegend weeks={weeks} period={cmp.a} />
+      <KmWeeksChart weeks={weeks} period={cmp.a} blocks={blocks} onBlock={(id) => onChoose({ kind: "block", id })} />
+      {ramps.length > 0 && (
+        <ul className="flex flex-col gap-0.5 text-xs text-warning">
+          {ramps.map((w) => (
+            <li key={w.weekStart}>▲ {t("stats.weeks.ramp", { week: w.week, pct: Math.round(w.ramp! * 100), limit: Math.round(RAMP_LIMIT * 100) })}</li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function LongestCard({ data }: { data: StatsResponse }) {
+  const fmt = useFmt();
+  const weeks = data.weeks.filter((w) => !w.future);
+  const top = weeks.reduce<StatsWeek | null>((m, w) => (!m || w.longestKm > m.longestKm ? w : m), null);
+  if (!top || top.longestKm <= 0) return null;
+  return (
+    <Card className="flex flex-col gap-2 px-4 py-4 sm:px-5">
+      <CardHead title={t("stats.longest.title")} info={t("chartInfo.longestWeeks")} sub={t("stats.longest.sub", { km: fmt.dist(top.longestKm), week: top.week })} />
+      <BarChart height={120} color="var(--chart-4)" yFormat={(v) => `${Math.round(v)}`}
+        bars={weeks.map((w) => ({
+          key: w.weekStart, label: t("plan.weekShort", { week: w.week }), value: fmt.distNum(w.longestKm), current: false,
+          tip: <><div className="font-medium">{t("plan.weekOf", { week: w.week })}</div><div>{w.longestKm > 0 ? fmt.dist(w.longestKm) : t("stats.rest")}</div></>,
+        }))} />
+    </Card>
+  );
+}
+
+function IntensityCard({ data }: { data: StatsResponse }) {
+  const weeks = data.weeks.filter((w) => !w.future);
+  const pct = (v: number, of: number) => (of ? Math.round((v / of) * 100) : 0);
+  return (
+    <Card className="flex flex-col gap-2 px-4 py-4 sm:px-5" data-tour="stats-intensity">
+      <CardHead title={t("stats.intensity.title")} info={t("chartInfo.intensityWeeks")} sub={t("stats.intensity.sub")} />
+      <StackedBars height={150}
+        parts={[{ label: t("stats.intensity.low"), color: "var(--seq-1)" }, { label: t("stats.intensity.mid"), color: "var(--seq-2)" }, { label: t("stats.intensity.high"), color: "var(--seq-3)" }]}
+        bars={weeks.map((w) => {
+          const { low, mid, high } = w.intensity;
+          const tot = low + mid + high;
+          return {
+            key: w.weekStart, label: t("plan.weekShort", { week: w.week }), values: [low, mid, high],
+            tip: <><div className="font-medium">{t("plan.weekOf", { week: w.week })}</div>
+              <div>{tot ? t("stats.intensity.tip", { low: pct(low, tot), mid: pct(mid, tot), high: pct(high, tot) }) : t("stats.intensity.noHr")}</div></>,
+          };
+        })} />
+    </Card>
   );
 }
 

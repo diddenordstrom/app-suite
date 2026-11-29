@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { TrendsCards } from "./StatsTrends";
+import { ProgressCards } from "./StatsTrends";
 import type { TrendsData } from "../types";
 import { addDays, range } from "@/shared/dates";
 
@@ -29,32 +29,46 @@ const data = {
   pain: { trends: [], entries: [] },
   wellness: days.map((d) => ({ date: d, hrvWeeklyAvg: d >= "2026-11-01" ? 62 : 58, hrvLastNight: null, hrvBaselineLow: 50, restingHr: d >= "2026-11-01" ? 48 : 50, bodyBatteryMax: null, sleepScore: null })),
   checkins: [],
+  monthly: [{ month: "2026-09-01", km: 150, partial: false }, { month: "2026-10-01", km: 170, partial: false }, { month: "2026-11-01", km: 120, partial: true }],
+  blocks: [
+    { id: 1, kind: "base", name: "Base", startWeek: "2026-09-07", weeks: 8, note: null },
+    { id: 2, kind: "build", name: "Build", startWeek: "2026-11-02", weeks: 6, note: null },
+  ],
+  races: [{ id: 1, name: "Autumn 10k", date: "2026-10-18", priority: "B" }],
 } as unknown as TrendsData;
 
-const nov = { from: "2026-11-01", to: "2026-11-30" };
-const oct = { from: "2026-10-01", to: "2026-10-30" };
-const render = (b: typeof oct | null) => renderToStaticMarkup(
-  <MemoryRouter><TrendsCards data={data} sides={{ a: nov, b, shortA: "nov.", shortB: "okt." }} /></MemoryRouter>,
+const render = (onBlock?: (id: number) => void) => renderToStaticMarkup(
+  <MemoryRouter><ProgressCards data={data} onBlock={onBlock} /></MemoryRouter>,
 );
 
-describe("Statistik, Trender view", () => {
-  it("puts the period's figures on top: form today, HRV and resting HR means, threshold movement", () => {
-    const html = render(null);
-    expect(html).toMatch(/Form (idag|today)/);
-    expect(html).toMatch(/(Snitt|Mean) nov\./);
-    expect(html).toContain(">62<");
-    expect(html).toContain(">48<");
-    // The estimate moved from 4:50 to 4:44 during November.
-    expect(html).toMatch(/↑ 6 s/);
-    expect(html).toMatch(/(under|during) nov\./);
-    // Kilometres per week and intensity are on the Period view now.
-    expect(html).not.toMatch(/Kilometer per vecka|Kilometers per week|Intensitetsfördelning|Intensity distribution/);
+describe("Statistik, Utveckling tab", () => {
+  it("groups the cards and puts km per month first", () => {
+    const html = render();
+    const order = ["Volym|Volume", "Belastning och form|Load and form", "Prestation|Performance", "Återhämtning|Recovery", "Löpekonomi och bränsle|Running economy and fuel"]
+      .map((re) => html.search(new RegExp(`>(${re})<`)));
+    expect(order.every((x) => x >= 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
+    expect(html).toMatch(/Km per månad|Km per month/);
+    expect(html.search(/Km per månad|Km per month/)).toBeLessThan(html.search(/Belastning|Load/));
+    // The mean counts whole months only; the running month is named.
+    expect(html).toContain(">160<");
+    expect(html).toMatch(/(november pågår|November is still running)/i);
   });
 
-  it("compares the means with the other period when comparing", () => {
-    const html = render(oct);
-    expect(html).toMatch(/\+4 (mot|vs) okt\./);
-    expect(html).toMatch(/−2 (mot|vs) okt\.|-2 (mot|vs) okt\./);
-    expect(html).toMatch(/(Tröskel|Threshold) okt\./);
+  it("shows the value now and the change since the window's start, coloured by which way is better", () => {
+    const html = render();
+    expect(html).toMatch(/Form (idag|today)/);
+    // HRV rose 58 → 62 (better), resting HR fell 50 → 48 (better): both green.
+    expect(html).toMatch(/text-success[^"]*">\+4 (sedan|since)/);
+    expect(html).toMatch(/text-success[^"]*">−2 (sedan|since)/);
+    // Threshold 4:50 → 4:44: six seconds faster, better.
+    expect(html).toMatch(/text-success[^"]*">−6 s (sedan|since)/);
+    // Every existing card is still there.
+    for (const re of [/Kritisk fart|Critical speed/, /VO2max/, /Lugna pass|Easy runs/, /Uthållighet|Durability/, /Smärta|Pain/, /Upplevd|Felt effort/]) expect(html).toMatch(re);
+  });
+
+  it("says the block bands open on the Period tab only when they can", () => {
+    expect(render(() => {})).toMatch(/(Banden bakom kurvorna|The bands behind the curves)/);
+    expect(render()).not.toMatch(/(Banden bakom kurvorna|The bands behind the curves)/);
   });
 });
