@@ -1,4 +1,4 @@
-/** Activities, the activity page with its log, and Trends. */
+/** Activities, the activity page with its log, and the Progress tab of Stats. */
 export const en = {
   "activities.emptyTitle": "No activities yet",
   "activities.emptyText": "Connect Garmin in Settings and press Sync, or load demo data.",
@@ -236,7 +236,7 @@ export const en = {
   "chartInfo.thresholdPace": "Pace on your threshold intervals (laps of 3+ minutes within 5 % of the fastest), one dot per session. The axis is flipped: up is faster. Faster at the same heart rate (next chart) is progress.",
   "chartInfo.thresholdHr": "Heart rate on the same intervals. Steady heart rate while the pace gets faster is progress; rising heart rate at the same pace can be fatigue or heat.",
   "chartInfo.easyPace": "Your pace on easy running at the same effort. The axis is flipped: up is faster for the same effort, which means better aerobic fitness.",
-  "chartInfo.easyPaceBand": "Pace over the minutes your heart rate sat in your easy band ({low}–{high} bpm), last 90 days, one dot per run. The axis is flipped: up is faster at the same effort, which means better aerobic fitness.",
+  "chartInfo.easyPaceBand": "Pace over the minutes your heart rate sat in your easy band ({low}–{high} bpm), one dot per run. The axis is flipped: up is faster at the same effort, which means better aerobic fitness.",
   "chartInfo.easyScore": "How much of each easy run you spent at easy effort ({range}). {good} % or more is good, {ok}–{good} % OK, below that the run wasn't really easy.",
   "chartInfo.hrv": "Garmin's 7-day average of overnight HRV. Above the baseline-low line is normal; below it for a while points to fatigue or illness. Today's form uses the last {nights} nights, which react faster.",
   "chartInfo.rhr": "Morning resting heart rate from Garmin. It drifts down slowly as fitness grows; a few beats above your usual several days running points to fatigue or illness. Today's form takes off {per} per beat above the 28-day average.",
@@ -546,7 +546,7 @@ export const sv: Record<keyof typeof en, string> = {
   "chartInfo.thresholdPace": "Tempot på dina tröskelintervaller (varv på 3+ minuter inom 5 % av det snabbaste), en punkt per pass. Axeln är vänd: uppåt är snabbare. Snabbare på samma puls (grafen bredvid) är framsteg.",
   "chartInfo.thresholdHr": "Pulsen på samma intervaller. Stabil puls medan tempot blir snabbare är framsteg; stigande puls på samma tempo kan vara trötthet eller värme.",
   "chartInfo.easyPace": "Ditt tempo på lugn löpning vid samma ansträngning. Axeln är vänd: uppåt är snabbare på samma ansträngning, alltså bättre aerob form.",
-  "chartInfo.easyPaceBand": "Tempo under minuterna då pulsen låg i ditt lugna intervall ({low}–{high} bpm), senaste 90 dagarna, en punkt per pass. Axeln är vänd: uppåt är snabbare på samma ansträngning, alltså bättre aerob form.",
+  "chartInfo.easyPaceBand": "Tempo under minuterna då pulsen låg i ditt lugna intervall ({low}–{high} bpm), en punkt per pass. Axeln är vänd: uppåt är snabbare på samma ansträngning, alltså bättre aerob form.",
   "chartInfo.easyScore": "Hur stor del av varje lugnt pass du låg på lugn ansträngning ({range}). {good} % eller mer är bra, {ok}–{good} % okej, under det var passet inte riktigt lugnt.",
   "chartInfo.hrv": "Garmins 7-dagarssnitt av nattlig HRV. Över linjen för baslinjens nedre gräns är normalt; under den ett tag tyder på trötthet eller sjukdom. Dagsformen tittar på de {nights} senaste nätterna, som reagerar snabbare.",
   "chartInfo.rhr": "Morgonvilopuls från Garmin. Sjunker långsamt när konditionen ökar; några slag över det vanliga flera dagar i rad tyder på trötthet eller sjukdom. Dagsformen drar av {per} per slag över 28-dagarssnittet.",

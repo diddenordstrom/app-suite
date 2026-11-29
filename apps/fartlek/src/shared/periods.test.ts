@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comparePeriods, presetAvailable, type PeriodBlock } from "./periods";
+import { comparePeriods, presetAvailable, presetOf, stepChoice, type Choice, type PeriodBlock } from "./periods";
 
 const today = "2026-11-26"; // a Thursday in week 48
 const blocks: PeriodBlock[] = [
@@ -10,6 +10,7 @@ const blocks: PeriodBlock[] = [
 const ctx = { today, blocks };
 const pick = (preset: Parameters<typeof presetAvailable>[0]) =>
   preset === "custom" ? null : comparePeriods({ kind: "preset", preset }, ctx);
+const step = (c: Choice, dir: -1 | 1, x = ctx) => stepChoice(c, dir, x);
 
 describe("period presets", () => {
   it("today is compared with the same weekday last week", () => {
@@ -87,9 +88,10 @@ describe("period presets", () => {
     expect(presetAvailable("lastBlock", { today })).toBe(false);
     expect(presetAvailable("block", ctx)).toBe(true);
     expect(comparePeriods({ kind: "preset", preset: "block" }, { today })).toBeNull();
-    // After the last block ends, "last block" is that one and there is no current block.
+    // After the last block ends, "last block" is that one, and the Block pill shows it too.
     const later = { today: "2026-12-20", blocks };
-    expect(presetAvailable("block", later)).toBe(false);
+    expect(presetAvailable("block", later)).toBe(true);
+    expect(comparePeriods({ kind: "preset", preset: "block" }, later)).toMatchObject({ a: { from: "2026-11-09" }, blockId: 3 });
     expect(comparePeriods({ kind: "preset", preset: "lastBlock" }, later)).toMatchObject({ a: { from: "2026-11-09", to: "2026-12-06" }, note: { key: "stats.note.unevenBlocks" } });
   });
 });
@@ -114,5 +116,47 @@ describe("picked periods", () => {
   it("a block on the timeline is that block against the block before", () => {
     expect(comparePeriods({ kind: "block", id: 2 }, ctx)).toMatchObject({ a: { from: "2026-10-05" }, b: { from: "2026-09-07" } });
     expect(comparePeriods({ kind: "block", id: 9 }, ctx)).toBeNull();
+  });
+});
+
+describe("12 weeks", () => {
+  it("runs to today and is compared with as many days of the twelve weeks before", () => {
+    const r = pick("weeks12")!;
+    expect(r.a).toEqual({ from: "2026-09-07", to: today });
+    expect(r.b).toEqual({ from: "2026-06-15", to: "2026-09-03" });
+    expect(r.labelA).toEqual({ kind: "weeks", from: 37, to: 48 });
+    expect(r.note.key).toBe("stats.note.weeksOngoing");
+  });
+});
+
+describe("stepping with the arrows", () => {
+  it("steps a week back and forward, never past this week", () => {
+    const back = step({ kind: "preset", preset: "week" }, -1)!;
+    expect(back).toEqual({ kind: "week", weekStart: "2026-11-16" });
+    expect(step(back, 1)).toEqual({ kind: "week", weekStart: "2026-11-23" });
+    expect(step({ kind: "preset", preset: "week" }, 1)).toBeNull();
+    expect(presetOf(back)).toBe("week");
+  });
+
+  it("steps whole months and twelve weeks", () => {
+    const m = step({ kind: "preset", preset: "month" }, -1)!;
+    expect(m).toEqual({ kind: "month", month: "2026-10-01" });
+    expect(comparePeriods(m, ctx)!.labelA).toEqual({ kind: "month", month: "2026-10-01" });
+    expect(step({ kind: "preset", preset: "month" }, 1)).toBeNull();
+    const w = step({ kind: "preset", preset: "weeks12" }, -1)!;
+    expect(w).toEqual({ kind: "weeks12", lastWeek: "2026-08-31" });
+    expect(comparePeriods(w, ctx)!.a).toEqual({ from: "2026-06-15", to: "2026-09-06" });
+    expect(presetOf(w)).toBe("weeks12");
+  });
+
+  it("steps through the blocks that have started", () => {
+    expect(step({ kind: "preset", preset: "block" }, -1)).toEqual({ kind: "block", id: 2 });
+    expect(step({ kind: "block", id: 1 }, -1)).toBeNull();
+    expect(step({ kind: "preset", preset: "block" }, 1)).toBeNull();
+  });
+
+  it("shifts a custom range by its length, cut at today", () => {
+    expect(step({ kind: "custom", from: "2026-11-01", to: "2026-11-10" }, 1)).toEqual({ kind: "custom", from: "2026-11-11", to: "2026-11-20" });
+    expect(step({ kind: "custom", from: "2026-11-11", to: "2026-11-20" }, 1)).toEqual({ kind: "custom", from: "2026-11-21", to: today });
   });
 });

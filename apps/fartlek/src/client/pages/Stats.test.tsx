@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { StatsView, runFilters } from "./Stats";
 import { comparePeriods } from "@/shared/periods";
+import { addDays } from "@/shared/dates";
 import type { BandSecs, PeriodTotals, RunRow, StatsResponse } from "@/shared/periodstats";
 
 const today = "2026-11-26";
@@ -22,6 +23,7 @@ const totals = (period: { from: string; to: string }, runs: RunRow[]): PeriodTot
     belowS: runs.reduce((x, r) => x + r.bands.belowS, 0), atS: runs.reduce((x, r) => x + r.bands.atS, 0),
     overS: runs.reduce((x, r) => x + r.bands.overS, 0), targetS: runs.reduce((x, r) => x + r.bands.targetS, 0),
     plan: { km: 40, doneKm: 30, sessions: 4, doneSessions: 3, key: 2, doneKey: 1, long: 1, doneLong: 0 },
+    form: { date: period.to, ctl: 50, atl: 55, tsb: -6, formPct: -12 },
   };
 };
 
@@ -32,8 +34,16 @@ const data: StatsResponse = {
   threshold: { pace: 285, low: 275, high: 295 },
   target: { pace: 306, low: 296, high: 317, raceName: "Marathon", distanceKm: 42.195, goalSeconds: 12900 },
   runs: runsA, runsB,
-  weeks: Array.from({ length: 12 }, (_, i) => ({ weekStart: `2026-${i < 6 ? "09" : "10"}-01`, week: 37 + i, km: 40 + i })),
-  blocks: [],
+  // Eight weeks to week 48 (this one), then two planned ahead; the last grows 25 % on the two before.
+  weeks: Array.from({ length: 10 }, (_, i) => {
+    const weekStart = addDays("2026-10-05", 7 * i);
+    const future = i > 7, current = i === 7;
+    return {
+      weekStart, week: 41 + i, km: future ? 0 : current ? 20 : 40 + i, plannedKm: i >= 4 ? (i === 9 ? 50 : 40) : null, current, future,
+      longestKm: future ? 0 : 16 + i, intensity: future ? { low: 0, mid: 0, high: 0 } : { low: 3600 * 4, mid: 1800, high: 900 }, ramp: i === 9 ? 0.25 : null,
+    };
+  }),
+  blocks: [{ id: 3, name: "Build", startWeek: "2026-11-09", weeks: 6 }],
   pending: 0,
 };
 
@@ -59,10 +69,31 @@ describe("Statistik page", () => {
     expect(empty).toMatch(/Inga pass i någon av perioderna|No runs in either period/);
   });
 
+  it("shows the key figures: distance against plan, time and runs, plan followed and form at the end", () => {
+    const html = render(data);
+    expect(html).toMatch(/av 40,0 km planerade|of 40.0 km planned/);
+    expect(html).toMatch(/1:55 h/);
+    expect(html).toMatch(/75 %/);
+    expect(html).toMatch(/3 av 4 pass|3 of 4 sessions/);
+    expect(html).toMatch(/−12 %|-12 %/);
+    // Arrows: back is possible, forward is not (this week).
+    expect(html).toMatch(/aria-label="(Föregående period|Previous period)"/);
+    expect(html).toMatch(/disabled="" aria-label="(Nästa period|Next period)"/);
+  });
+
+  it("draws km per week with the planned weeks ahead, a ramp warning and the blocks, plus the weekly cards", () => {
+    const html = render(data);
+    expect(html).toMatch(/Km per vecka|Km per week/);
+    expect(html).toMatch(/planerat till v50|planned to w50/);
+    expect(html).toMatch(/v50: planen växer 25 %|w50: the plan grows 25 %/);
+    expect(html).toMatch(/Build · (pågår|ongoing)/);
+    expect(html).toMatch(/Längsta pass per vecka|Longest run per week/);
+    expect(html).toMatch(/Fördelning per vecka|Split per week/);
+    expect(html).toMatch(/Lätt \(Z1–2\)|Easy \(Z1–2\)/);
+  });
+
   it("shows plain totals by default and adds the other period only when comparing", () => {
     const one = render(data);
-    // Time at threshold is a headline figure: 30 min in the run.
-    expect(one).toContain("0:30 h");
     expect(one).not.toMatch(/Dag mot dag|mirrored below/);
     expect(one).toMatch(/Dag för dag|Day by day/);
     expect(one).toContain('aria-checked="false"');
@@ -71,8 +102,8 @@ describe("Statistik page", () => {
     expect(both).toContain('aria-checked="true"');
     expect(both).toMatch(/Dag mot dag|mirrored below/);
     expect(both).toContain("▼");
-    // A difference chip: 30 min at threshold against 5.
-    expect(both).toMatch(/\+25 min/);
+    // A difference chip: 1:55 h run against 1:00 h.
+    expect(both).toMatch(/\+55 min/);
   });
 
   it("says when nothing was run in a single period", () => {

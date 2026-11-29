@@ -1,19 +1,19 @@
 import type { Db } from "../db";
 import * as repo from "../repo";
-import { ctxFor, weekSummaries, type Ctx } from "../analysis";
+import { ctxFor, loadSeries, weekSummaries, type Ctx } from "../analysis";
 import { backfillUserBands, ensureBands, rowsOf, toBands } from "../bands";
 import { easyShareOf, paceBand, sumBands, targetRace } from "../../shared/bands";
-import { addDays, addMonths, daysBetween, isoWeek, monthEnd, monthStart, weekStartOf, type ISODate } from "../../shared/dates";
+import { addDays, addMonths, daysBetween, monthEnd, monthStart, weekNumber, weekStartOf, type ISODate } from "../../shared/dates";
+import { blockEnd, blockOn } from "../../shared/blocks";
 import { plannedKmOf } from "../../shared/compliance";
 import { thresholdOn } from "../../shared/threshold";
 import { KEY_TYPES, RUN_WORKOUT_TYPES, type Activity } from "../../shared/types";
-import type { BandSecs, Period, PeriodTotals, RunRow, StatsResponse } from "../../shared/periodstats";
+import { AHEAD_WEEKS, MIN_WEEKS, rampOver, type BandSecs, type Period, type PeriodTotals, type RunRow, type StatsResponse, type StatsWeek } from "../../shared/periodstats";
 import { BadRequest, isDate, router } from "./util";
 
 /** Longest period accepted, in days. */
 export const MAX_PERIOD_DAYS = 400;
-/** Weeks the timeline shows at least, and the longest span it covers. */
-export const TIMELINE_WEEKS = 12;
+/** The longest span the two periods may cover together. */
 export const MAX_TIMELINE_DAYS = 3 * 366;
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -73,7 +73,58 @@ function planOf(ctx: Ctx, p: Period): { plan: PeriodTotals["plan"]; kinds: Map<s
   return { plan: { ...plan, km: round1(plan.km), doneKm: round1(plan.doneKm) }, kinds };
 }
 
-export function statsFor(db: Db, userId: number, q: Parameters<typeof parsePeriods>[0]): StatsResponse {
+/**
+ * The weeks of the "Km per vecka" chart (docs/decisions/fartlek-period-stats.md): from A's first week,
+ * padded back to MIN_WEEKS bars; when A reaches this week, planned weeks ahead (to the end of the ongoing
+ * block with `ahead=block`, else AHEAD_WEEKS), dropping those at the end that have no plan.
+ */
+export function weekWindow(ctx: Ctx, a: Period, ahead: "block" | "weeks", blocks: { startWeek: ISODate; weeks: number }[]): { first: ISODate; last: ISODate } {
+  const ws = (d: ISODate) => weekStartOf(d, ctx.settings.weekStart);
+  const thisWeek = ws(ctx.today);
+  let last = ws(a.to);
+  if (last >= thisWeek) {
+    const blk = ahead === "block" ? blockOn(ctx.today, blocks) : null;
+    last = blk ? ws(blockEnd(blk)) : addDays(thisWeek, 7 * AHEAD_WEEKS);
+    if (last > thisWeek) {
+      // Weeks ahead only as far as there is a plan.
+      const ahead = weekSummaries(ctx, addDays(thisWeek, 7), addDays(last, 6));
+      last = ahead.findLast((w) => w.targetKm != null)?.weekStart ?? thisWeek;
+    }
+  }
+  let first = ws(a.from);
+  const minFirst = addDays(last, -7 * (MIN_WEEKS - 1));
+  if (minFirst < first) first = minFirst;
+  return { first, last };
+}
+
+function weeksOf(ctx: Ctx, a: Period, ahead: "block" | "weeks", bandsOf: (x: Activity) => BandSecs): StatsWeek[] {
+  const blocks = repo.listBlocks(ctx.db, ctx.userId);
+  const { first, last } = weekWindow(ctx, a, ahead, blocks);
+  // Two weeks before the first are read for the ramp rule.
+  const sums = weekSummaries(ctx, addDays(first, -14), addDays(last, 6));
+  const runs = repo.listActivities(ctx.db, ctx.userId, { from: first, to: addDays(last, 6) }).filter((x) => x.isRun);
+  const thisWeek = weekStartOf(ctx.today, ctx.settings.weekStart);
+  return sums.flatMap((w, i) => {
+    if (w.weekStart < first || w.weekStart > last) return [];
+    const end = addDays(w.weekStart, 6);
+    const inWeek = runs.filter((x) => x.date >= w.weekStart && x.date <= end);
+    const intensity = { low: 0, mid: 0, high: 0 };
+    for (const x of inWeek) {
+      const z = bandsOf(x).zones;
+      intensity.low += z[0] + z[1]; intensity.mid += z[2]; intensity.high += z[3] + z[4];
+    }
+    const future = w.weekStart > thisWeek, current = w.weekStart === thisWeek;
+    return [{
+      weekStart: w.weekStart, week: weekNumber(w.weekStart),
+      km: future ? 0 : round1(w.actualKm), plannedKm: w.targetKm != null ? round1(w.targetKm) : null, current, future,
+      longestKm: round1(Math.max(0, ...inWeek.map((x) => x.distanceM)) / 1000),
+      intensity: { low: Math.round(intensity.low), mid: Math.round(intensity.mid), high: Math.round(intensity.high) },
+      ramp: future || current ? rampOver(w.targetKm, [sums[i - 1]?.targetKm ?? null, sums[i - 2]?.targetKm ?? null]) : null,
+    }];
+  });
+}
+
+export function statsFor(db: Db, userId: number, q: Parameters<typeof parsePeriods>[0] & { ahead?: string }): StatsResponse {
   const ctx = ctxFor(db, userId);
   const { a, b } = parsePeriods(q, ctx.today);
   const inA = within(a), inB = within(b);
@@ -84,6 +135,15 @@ export function statsFor(db: Db, userId: number, q: Parameters<typeof parsePerio
   const bandsOf = (x: Activity): BandSecs => {
     const r = rows.get(x.id);
     return r ? toBands(r) : { totalS: x.durationS, zones: x.zoneSecs ?? [0, 0, 0, 0, 0], belowS: 0, atS: 0, overS: 0, targetS: 0 };
+  };
+
+  // Fitness and form on each period's last day (today while it runs).
+  const earliest = a.from < b.from ? a.from : b.from;
+  const pmc = loadSeries(ctx, Math.max(1, daysBetween(earliest, ctx.today) + 1));
+  const formOn = (p: Period): PeriodTotals["form"] => {
+    const end = p.to > ctx.today ? ctx.today : p.to;
+    const pt = pmc.findLast((x) => x.date <= end);
+    return pt && pt.ctl > 0 ? { date: pt.date, ctl: round1(pt.ctl), atl: round1(pt.atl), tsb: round1(pt.tsb), formPct: Math.round(pt.formPct) } : null;
   };
 
   const side = (p: Period) => {
@@ -99,27 +159,14 @@ export function statsFor(db: Db, userId: number, q: Parameters<typeof parsePerio
       durationS: Math.round(runs.reduce((s, x) => s + x.durationS, 0)),
       distanceKm: round1(runs.reduce((s, x) => s + x.distanceM, 0) / 1000),
       longestKm: round1(Math.max(0, ...runs.map((x) => x.distanceM)) / 1000),
-      easyShare: easyShareOf(sum), plan,
+      easyShare: easyShareOf(sum), plan, form: formOn(p),
     };
     return { totals, list };
   };
   const A = side(a), B = side(b);
 
-  // Timeline: Monday weeks over both periods and up to this week (so a period dragged back can be dragged
-  // forward again), at least TIMELINE_WEEKS back from the latest one.
-  const latest = [a.to, b.to, ctx.today].reduce((x, y) => (y > x ? y : x));
-  const last = weekStartOf(latest, "monday");
-  const lo = weekStartOf(a.from < b.from ? a.from : b.from, "monday");
-  const firstWeek = addDays(last, -7 * (TIMELINE_WEEKS - 1)) < lo ? addDays(last, -7 * (TIMELINE_WEEKS - 1)) : lo;
-  const end = addDays(last, 6);
-  const km = new Map<ISODate, number>();
-  for (const x of repo.listActivities(db, userId, { from: firstWeek, to: end })) {
-    if (!x.isRun) continue;
-    const w = weekStartOf(x.date, "monday");
-    km.set(w, (km.get(w) ?? 0) + x.distanceM / 1000);
-  }
-  const weeks: StatsResponse["weeks"] = [];
-  for (let w = firstWeek; w <= last; w = addDays(w, 7)) weeks.push({ weekStart: w, week: isoWeek(w), km: round1(km.get(w) ?? 0) });
+  const weeks = weeksOf(ctx, a, q.ahead === "block" ? "block" : "weeks", bandsOf);
+  const firstWeek = weeks[0]?.weekStart ?? a.from, end = addDays(weeks.at(-1)?.weekStart ?? a.to, 6);
   const blocks = repo.listBlocks(db, userId)
     .filter((bl) => bl.startWeek <= end && addDays(bl.startWeek, bl.weeks * 7 - 1) >= firstWeek)
     .sort((x, y) => x.startWeek.localeCompare(y.startWeek))

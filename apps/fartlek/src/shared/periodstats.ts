@@ -6,6 +6,9 @@ import type { ISODate } from "./dates";
 
 /** Half-width of the "at threshold" and "at target pace" bands, as a share of the pace (±3.5 %). */
 export const BAND_SHARE = 0.035;
+/** Bars the weekly chart shows at least, and planned weeks ahead it adds when the period reaches this week. */
+export const MIN_WEEKS = 8;
+export const AHEAD_WEEKS = 4;
 
 /** Seconds a run spent in each measure. Pace bands are judged on GAP, pace when the stream has none. */
 export interface BandSecs {
@@ -35,6 +38,36 @@ export interface PeriodTotals extends BandSecs {
   easyShare: number | null;
   /** Planned and done for the period, from the plan (workouts). */
   plan: { km: number; doneKm: number; sessions: number; doneSessions: number; key: number; doneKey: number; long: number; doneLong: number };
+  /** Fitness, fatigue and form on the period's last day (today while it runs); null without any load. */
+  form: { date: ISODate; ctl: number; atl: number; tsb: number; formPct: number } | null;
+}
+
+/** A planned week may grow at most this share over the larger of the two weeks before it (the old Trends rule). */
+export const RAMP_LIMIT = 0.1;
+
+/** How much a planned week grows over the larger plan of the two weeks before, when that is over `RAMP_LIMIT`; else null. */
+export function rampOver(planned: number | null, prev: (number | null)[]): number | null {
+  const base = Math.max(0, ...prev.map((p) => p ?? 0));
+  if (!planned || base <= 0) return null;
+  const grow = planned / base - 1;
+  return grow > RAMP_LIMIT + 1e-9 ? Math.round(grow * 100) / 100 : null;
+}
+
+/** One week of the "Km per vecka" chart. */
+export interface StatsWeek {
+  weekStart: ISODate;
+  week: number;
+  /** Run km done (so far, for the current week; 0 ahead). */
+  km: number;
+  /** The week's plan: its km target, else the planned sessions' km; null without a plan. */
+  plannedKm: number | null;
+  current: boolean;
+  future: boolean;
+  longestKm: number;
+  /** Seconds in zones 1–2, 3 and 4–5 over the week's runs. */
+  intensity: { low: number; mid: number; high: number };
+  /** Growth over the two weeks before when a planned (current or future) week breaks `RAMP_LIMIT`, else null. */
+  ramp: number | null;
 }
 
 export interface RunRow {
@@ -61,9 +94,13 @@ export interface StatsResponse {
   runs: RunRow[];
   /** Runs in period B, newest first (for "Dag mot dag" and the B ribbon). */
   runsB: RunRow[];
-  /** Weekly run km around both periods, for the timeline (Monday weeks, oldest first). */
-  weeks: { weekStart: ISODate; week: number; km: number }[];
-  /** Blocks overlapping the timeline. */
+  /**
+   * The weeks of the "Km per vecka" chart, oldest first: from period A's first week, padded back to at
+   * least `MIN_WEEKS`; when A reaches this week, the planned weeks ahead (to the block's end with
+   * `ahead=block`, else `AHEAD_WEEKS`), as far as a plan exists.
+   */
+  weeks: StatsWeek[];
+  /** Blocks overlapping those weeks. */
   blocks: { id: number; name: string; startWeek: ISODate; weeks: number }[];
   /** Runs whose bands are still being computed (the page can say "räknar…" and reload). */
   pending: number;
