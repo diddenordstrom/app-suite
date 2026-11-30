@@ -241,7 +241,7 @@ export function overviewRoutes(db: Db) {
     for (const a of runsInWindow) monthKm.set(monthStart(a.date), (monthKm.get(monthStart(a.date)) ?? 0) + a.distanceM / 1000);
     const monthly: { month: string; km: number; partial: boolean }[] = [];
     for (let m = monthStart(from); m <= ctx.today; m = monthStart(addDays(monthEnd(m), 1))) {
-      monthly.push({ month: m, km: Math.round((monthKm.get(m) ?? 0) * 10) / 10, partial: monthEnd(m) > ctx.today });
+      monthly.push({ month: m, km: Math.round((monthKm.get(m) ?? 0) * 10) / 10, partial: monthEnd(m) >= ctx.today });
     }
     const until = end && end > ctx.today ? end : ctx.today;
 
