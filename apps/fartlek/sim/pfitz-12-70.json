@@ -1,0 +1,11 @@
+{
+  "note": "The runner Pfitzinger's 12/70 assumes: about 90 km (55-57 miles) a week on six days going in, a marathon 12 weeks out, aiming just under 3:00 (threshold about 3:55/km).",
+  "history": [86, 88, 90, 84, 88, 90, 92, 86, 88, 90, 92, 90],
+  "runDays": [1, 2, 3, 5, 6, 0],
+  "longRunDay": 0,
+  "threshold": { "pace": 235, "hr": 172 },
+  "maxHr": 190,
+  "race": { "inWeeks": 12, "distanceKm": 42.195, "goalSeconds": 10740 },
+  "racePace": "goal",
+  "start": "2027-01-04"
+}
