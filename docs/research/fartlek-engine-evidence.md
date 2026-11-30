@@ -2,7 +2,7 @@
 title: What Fartlek's planning engine rests on (research, convention, our own choice)
 summary: Every rule and number of the block and week engine, with its source and how strong that is, so a tweak knows whether it touches research or a rule of thumb; the engine's goal outside a race block in one line
 type: research
-updated: 2026-11-25
+updated: 2026-11-30
 ---
 
 # What Fartlek's planning engine rests on
@@ -29,6 +29,7 @@ Outside a race block: **as much aerobic fitness and weekly volume as possible, a
 | A week grows at most 10 % above that (`COACH.weekGrowth`) | `COACH.weekGrowth` | **Convention** | The "10 % rule"; see Buist 2008 above for how little it rests on. Kept as a careful default. |
 | Block ramp: build weeks at 100 → 110 % of the proven load, then a lighter week | `TUNE.ramp` | **Our choice**, convention in shape | Progressive overload with planned unloading is standard coaching; the 10 % per block is ours. Re-entry to a load already run (up to +30 %, `NEXT.reentryGrowth`) follows the idea that tolerated load is the safe reference (Gabbett, BJSM 2016), not a measured number. |
 | 3:1 rhythm, lighter week at 70 % | `TUNE.lighter` | **Convention** | Common in coaching and published plans; no study fixes 3:1 or 70 %. |
+| A lighter week ends at −10 % form or lighter, down to 40 % | `BLOCK.recover`, `FORM.building` | **Our choice** | The top of the build window ([form window](../decisions/fartlek-form-window.md)); 0 or −10 % has no research behind it. |
 | Km ramp limit (week against the mean of four weeks, `COACH.rampCap`, `COACH.rampRisk`) | `COACH` | **Convention, contested** | The acute:chronic workload ratio (Gabbett 2016) was widely used; Impellizzeri et al., IJSPP 2020, showed conceptual and statistical problems with it. Kept as a soft brake, not trusted as a risk measure. |
 | Form (fitness − fatigue) as a brake, bands as a share of fitness | `FORM`, `COACH.floor`, `COACH.goal` | **Model, bands are convention** | Banister's impulse-response model (1975) describes fatigue and performance, not injury. The bands follow intervals.icu's convention. Good for "too much fatigue piling up", not a validated injury threshold. |
 | Load per session: run by pace against threshold pace (rTSS), else heart rate (hrTSS), else time | `activityLoad` in `shared/load.ts` | **Convention** | TrainingPeaks-style TSS. Consistent within the app, not a measure of tissue stress. Session RPE × minutes (Foster et al., JSCR 2001) is a validated alternative for internal load; the app logs sRPE but does not use it for load yet. |

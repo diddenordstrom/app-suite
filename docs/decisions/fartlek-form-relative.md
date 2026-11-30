@@ -3,7 +3,7 @@ title: Fartlek judges form as a share of fitness, and as a guard rather than a t
 summary: Form bands (fresh, building, heavy) are judged on (fitness − fatigue) / fitness, as intervals.icu does, instead of Friel's absolute TSB; a week above the build band is "calm" and fine, and the engines no longer add load to reach it
 type: decision
 status: accepted
-updated: 2026-11-13
+updated: 2026-11-30
 ---
 
 # Fartlek judges form as a share of fitness, and as a guard rather than a target
@@ -20,10 +20,10 @@ Sources read: intervals.icu shows form as a share of fitness by default for new 
 
 ## Decided
 
-- **Form is judged as a share of fitness:** `formPct = (fitness − fatigue) × 100 / max(fitness, 40)`. The bands keep their numbers, now in %: fresh above +5 %, building −10 % to −25 %, too hard under −30 % (`COACH.floor`), race day +5 % to +20 % (was +15, absolute).
+- **Form is judged as a share of fitness:** `formPct = (fitness − fatigue) × 100 / max(fitness, 40)`. The bands keep their numbers, now in %: fresh above +5 %, building −10 % to −25 %, too hard under −30 % (`COACH.floor`) *(2026-11-30: building is −10 % to −30 %, one window for charts and guards; see [form window](fartlek-form-window.md))*, race day +5 % to +20 % (was +15, absolute).
 - **Up to a fitness of 40 the share is taken of 40.** The first version used a floor of 20, and the user's next try overcorrected ("Överkompenserar vi inte nu? 😅"): at his fitness of 23, a normal week at −7.6 became −33 %, "För hårt", and the block cut zone 2 to almost nothing. That is intervals.icu's known weak spot with percentages: at low fitness the bands get so tight that they "seriously slow down your initial fitness building". With 40, low fitness gets the bands of a fitness of 40: building −4 to −10, too hard under −12. −7.6 on 23 is −19 %, building; −0.7 is calm. At fitness 40 and above it is the pure share.
 - **Form is a guard, not a target.** "Too hard" still backs off: a rung down, fewer zone 2 km, no threshold session. A week above the build band is **calm** ("Lugn vecka", "Lugnt") and fine. The week and block suggestions then only try a faster finish on the long run; a second threshold session and other sports are no longer added to reach the band. The block coach still offers its "more" tips for a calm block, worded as optional.
-- **Shown both ways.** The number stays fitness − fatigue (as on the watch); the label, colours, bands and charts go by the share. On Home the number has the label and the share under it ("bygger · −22 %"). The form charts in the week and block dialogs and the block coach plot the share, with the band in %. The Idag score's form signal slides from −25 % to −40 %.
+- **Shown both ways.** The number stays fitness − fatigue (as on the watch); the label, colours, bands and charts go by the share. On Home the number has the label and the share under it ("bygger · −22 %"). The form charts in the week and block dialogs and the block coach plot the share, with the band in %. The Idag score's form signal slides from −25 % to −40 % *(from −30 % since 2026-11-30)*.
 
 ## Passed over
 
