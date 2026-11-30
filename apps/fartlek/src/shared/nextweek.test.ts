@@ -162,7 +162,7 @@ describe("rungBefore", () => {
 });
 
 describe("formHeavy", () => {
-  it("is form under −25 % of fitness (fitness under 40 counts as 40): tired, whatever the km rhythm says", () => {
+  it("is form within NEXT.startRoom of FORM.heavy (under −25 % of fitness; fitness under 40 counts as 40): tired, whatever the km rhythm says", () => {
     expect(formHeavy(50, 62)).toBe(false); // −24 %
     expect(formHeavy(50, 63)).toBe(true); // −26 %
     expect(formHeavy(20, 30)).toBe(false); // −10 on 40: −25 %, not under

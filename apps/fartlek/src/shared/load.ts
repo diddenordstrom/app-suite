@@ -156,7 +156,7 @@ const round = (n: number) => Math.round(n * 10) / 10;
  * fitness − fatigue as such, because the absolute −10 to −30 (Joe Friel's TSB zones, from cyclists near a
  * fitness of 100) is a third of a club runner's fitness of 30: only reachable by load the safe-volume rules forbid.
  */
-export const FORM = { fresh: 5, building: -10, heavy: -25, minFitness: 40 } as const;
+export const FORM = { fresh: 5, building: -10, heavy: -30, minFitness: 40 } as const;
 export type FormState = "fresh" | "balanced" | "building" | "heavy";
 
 /**

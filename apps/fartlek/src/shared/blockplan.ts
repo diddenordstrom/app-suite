@@ -6,7 +6,7 @@ import type { Threshold } from "./types";
 import { tune } from "./tuning";
 import { blueprintById, blueprintTag, compileSlot, phaseWeekFor, type BlueprintId, type PhaseSlot } from "./blueprints";
 import { phaseWarnings, RACE_PHASE, type PhaseSeed, type PhaseWarnings } from "./racephase";
-import { formPct, plusLoad, stepLoad } from "./load";
+import { FORM, formPct, plusLoad, stepLoad } from "./load";
 import { inTrackSpan, lighterWip, longTrack, offTrackBase, railLong, RACE_PLAN, trackLong, wipOf, type LongTrack, type OtherRun } from "./raceplan";
 
 /*
@@ -41,6 +41,12 @@ export const BLOCK = {
    * than where they start before a block counts as too hard; see `floorFor`.
    */
   fit: { minScale: 0.5, stuckScale: 0.75, steps: 12, slack: 5 },
+  /**
+   * A lighter week recovers (docs/decisions/fartlek-form-window.md): it ends with form back at the top of the build band
+   * (`FORM.building`, −10 % of fitness). When `TUNE.lighter.volume` of the week before doesn't get there, the week is made
+   * lighter, by bisection, down to `minShare` of the week before; never heavier than the share.
+   */
+  recover: { minShare: 0.4 },
 } as const;
 
 export interface Tolerance {
@@ -259,7 +265,7 @@ export interface BlockEval {
   race: { date: ISODate; form: number; formPct: number } | null;
 }
 
-export type BlockTryId = "read" | "start" | "volume" | "goal" | "lighter" | "tempo" | "second" | "cross" | "taper" | "deep";
+export type BlockTryId = "read" | "start" | "volume" | "goal" | "lighter" | "tempo" | "second" | "cross" | "taper" | "deep" | "recover";
 export interface BlockTry { id: BlockTryId; form: number | null; state: WeekState | "skip" | "info"; params: Record<string, number | string> }
 export interface BlockSuggestion {
   weeks: PlannedWeek[];
@@ -743,7 +749,8 @@ export function suggestBlock(seed: BlockSeed): BlockSuggestion {
     tries.push({ id, form: e.deepest?.form ?? null, state: e.state, params: { km: e.km, weeks: e.weeks.map((w) => w.km).join(" → "), ...params } });
     return { weeks, e, shape };
   };
-  const finish = (id: BlockTryId, chosen: { weeks: PlannedWeek[]; e: BlockEval; shape: Shape }): BlockSuggestion => {
+  const finish = (id: BlockTryId, planned: { weeks: PlannedWeek[]; e: BlockEval; shape: Shape }): BlockSuggestion => {
+    const chosen = recover(planned);
     // The last two build weeks may aim deep inside the form band; if race-day form then leaves its window, the plain weeks stay.
     const deep = deepen(chosen);
     if (deep) {
@@ -753,6 +760,32 @@ export function suggestBlock(seed: BlockSeed): BlockSuggestion {
       if (f != null && f >= COACH.race.low && f <= COACH.race.high) return finished(id, fit);
     }
     return finished(id, taperFit(chosen));
+  };
+  /**
+   * Lighter weeks that recover (`BLOCK.recover`): each lighter week whose form at its end is under `FORM.building` gets the
+   * largest km, between `minShare` of the week before and what it had, that brings form back there; the lowest when none does.
+   * The weeks around it keep their km. Weeks the runner fixed are left alone.
+   */
+  const recover = (r: { weeks: PlannedWeek[]; e: BlockEval; shape: Shape }) => {
+    const kms = r.weeks.map((w) => (w.role === "build" || w.role === "lighter" ? w.targetKm : undefined)) as number[];
+    let cur = r;
+    for (let i = 0; i < r.weeks.length; i++) {
+      if (r.weeks[i].role !== "lighter" || seed.fixedKm?.[i] != null || cur.e.weeks[i].formPct >= FORM.building) continue;
+      const at = (km: number) => {
+        const weeks = weeksFor(seed, r.shape, kms.map((k, j) => (j === i ? km : k)));
+        return { weeks, e: evalOf(seed, weeks), shape: r.shape };
+      };
+      const recovers = (km: number) => at(km).e.weeks[i].formPct >= FORM.building;
+      const before = i > 0 ? kms[i - 1] ?? r.weeks[i - 1].targetKm : seed.kmBefore.at(-1) ?? kms[i];
+      let lo = Math.min(kms[i], before * BLOCK.recover.minShare), hi = kms[i];
+      if (recovers(lo)) for (let k = 0; k < BLOCK.fit.steps; k++) { const mid = (lo + hi) / 2; if (recovers(mid)) lo = mid; else hi = mid; }
+      kms[i] = floorHalf(lo);
+      cur = at(kms[i]);
+      const w = cur.e.weeks[i];
+      tries.push({ id: "recover", form: Math.round(w.formPct), state: w.formPct >= FORM.building ? "ok" : "over",
+        params: { km: cur.e.km, weeks: cur.e.weeks.map((x) => x.km).join(" → "), pct: before > 0 ? Math.round((1 - kms[i] / before) * 100) : 0 } });
+    }
+    return cur;
   };
   /**
    * The race phase's deep aim (docs/decisions/fartlek-race-specific-phase.md): the two build weeks right before the first taper
@@ -889,13 +922,13 @@ export function asWeekSuggestion(seed: WeekSeed, s: BlockSuggestion, clipped?: {
   // A faster finish the long run is too short for changes nothing: shown as skipped, as the week dialog always did.
   const longItem = w.items.find((it) => it.type === "long");
   const tempoUsed = !!longItem?.steps;
-  const tries: Try[] = s.tries.filter((tr) => tr.id !== "read").map((tr) => {
+  const tries: Try[] = s.tries.filter((tr) => tr.id !== "read" && tr.id !== "recover").map((tr) => {
     const km = typeof tr.params.km === "number" ? tr.params.km : w.targetKm;
     const id = idOf(tr.id);
     if (id === "tempo" && !tempoUsed) return { id, km, form: null, state: "skip" as const, params: { why: longItem ? "short" : "noLong" } };
     const params: Try["params"] = id === "tempo" ? { pace: tr.params.pace ?? 0 }
       : id === "lighter" ? { pct: tr.params.pct ?? 0 }
-      : id === "backoff" ? { pct: Math.round((1 - tune().lighter.volume) * 100), why: seed.backoffWhy ?? "form", formPct: Math.round(formPct(seed.ctl - seed.atl, seed.ctl)) }
+      : id === "backoff" ? { pct: seed.kmBefore.at(-1) ? Math.round((1 - w.targetKm / seed.kmBefore.at(-1)!) * 100) : Math.round((1 - tune().lighter.volume) * 100), why: seed.backoffWhy ?? "form", formPct: Math.round(formPct(seed.ctl - seed.atl, seed.ctl)) }
       : { pct: gb ? Math.round((km / gb - 1) * 100) : 0 };
     return { id, km, form: tr.form ?? e.low, state: tr.state === "info" ? "ok" : tr.state, params };
   });

@@ -27,6 +27,11 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 export type Thr = { reps: number; min: number; rest: number };
 
 export const NEXT = {
+  /**
+   * A week or block that starts with less room than this (points of form, % of fitness) over `FORM.heavy` starts lighter:
+   * it has nowhere left to build (docs/decisions/fartlek-form-window.md). The same room `BLOCK.fit.slack` gives a tired start.
+   */
+  startRoom: 5,
   /** Long run share of the week when there is no run in the last 30 days to step up from. */
   longShare: 0.28,
   /**
@@ -303,12 +308,12 @@ export interface WeekEval {
 /**
  * Why a week (or a block's first week) is lighter: the runner asked for it, the rhythm (three build weeks at a new
  * high: tendons and bones need a lighter week to adapt, however fresh the runner feels), or form (heavy: fatigue
- * well above fitness, `FORM.heavy`). Only "form" means the runner is tired.
+ * well above fitness, near `FORM.heavy`). Only "form" means the runner is tired.
  */
 export type BackoffWhy = "asked" | "form";
 
-/** Form is heavy (under `FORM.heavy` as a share of fitness): the week starts lighter whatever the km say. */
-export const formHeavy = (ctl: number, atl: number) => ctl > 0 && formPct(ctl - atl, ctl) < FORM.heavy;
+/** Form is heavy (within `NEXT.startRoom` of `FORM.heavy`, as a share of fitness): the week starts lighter whatever the km say. */
+export const formHeavy = (ctl: number, atl: number) => ctl > 0 && formPct(ctl - atl, ctl) < FORM.heavy + NEXT.startRoom;
 
 export type TryId = "volume" | "shorter" | "tempo" | "second" | "cross" | "lighter" | "easier" | "backoff" | "target" | "start";
 export interface Try { id: TryId; km: number; form: number | null; state: WeekState | "skip"; params: Record<string, number | string> }
