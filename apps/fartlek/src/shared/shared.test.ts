@@ -4,7 +4,7 @@ import { fmtPace, fmtDuration, parseGoalTime, parsePace, fmtDist, fmtNum } from 
 import { parseWeekLine, parseBlock, placeSessions } from "./parser";
 import { matchWeek } from "./matching";
 import { summarizeWeek, summarizeMonth } from "./compliance";
-import { activityLoad, edwardsTrimp, formPct, formState, pmc, plannedLoad } from "./load";
+import { activityLoad, edwardsTrimp, formPct, formState, plannedDayLoad, pmc, plannedLoad, sportOf } from "./load";
 import { easyScore, gradeEasy, zoneOf, zoneSecsFromStream, zonesFromLthr, zonesFromMaxHr, paceInBand, intensityDistribution } from "./zones";
 import { intervalLaps, rangeCheck, thresholdOn, sessionPoint, proposeThreshold } from "./threshold";
 import { painTrends, trendOf, readiness, goalPace, neededThreshold, countdown, type ReadinessInput } from "./recovery";
@@ -138,18 +138,36 @@ describe("compliance", () => {
 
 describe("load", () => {
   it("rTSS at threshold pace for an hour is 100", () => {
-    expect(activityLoad({ typeKey: "running", isRun: true, distanceM: 12000, durationS: 3600, avgHr: 170 }, { id: 1, effectiveDate: "2026-01-01", paceSecPerKm: 300, hr: 170 })).toEqual({ load: 100, method: "rTSS" });
+    expect(activityLoad({ typeKey: "running", isRun: true, distanceM: 12000, durationS: 3600, avgHr: 170 }, { id: 1, effectiveDate: "2026-01-01", paceSecPerKm: 300, hr: 170 })).toMatchObject({ load: 100, method: "rTSS", fitness: 100, fatigue: 100 });
     expect(activityLoad({ typeKey: "treadmill_running", isRun: true, distanceM: 12000, durationS: 3600, avgHr: 170 }, { id: 1, effectiveDate: "2026-01-01", paceSecPerKm: 300, hr: 170 }).method).toBe("hrTSS");
-    expect(activityLoad({ typeKey: "running", isRun: true, distanceM: 12000, durationS: 3600, avgHr: null }, null)).toEqual({ load: 55, method: "duration" });
+    expect(activityLoad({ typeKey: "running", isRun: true, distanceM: 12000, durationS: 3600, avgHr: null }, null)).toMatchObject({ load: 55, method: "duration" });
+  });
+  it("heart-rate load is judged on heart-rate reserve, so resting heart rate adds nothing", () => {
+    const thr = { id: 1, effectiveDate: "2026-01-01", paceSecPerKm: 300, hr: 182 };
+    const sit = { typeKey: "other", isRun: false, distanceM: 0, durationS: 3600, avgHr: 50 };
+    expect(activityLoad(sit, thr, 50).load).toBe(0);
+    // An hour at threshold heart rate is 100 whatever the resting heart rate.
+    expect(activityLoad({ typeKey: "treadmill_running", isRun: true, distanceM: 12000, durationS: 3600, avgHr: 182 }, thr, 45).load).toBe(100);
+    // The 9-hour hike that gave 352 on avg / threshold: about 211 on reserve, 105 towards fitness, 148 towards fatigue.
+    const hike = activityLoad({ typeKey: "hiking", isRun: false, distanceM: 23920, durationS: 8 * 3600 + 59 * 60, avgHr: 114 }, thr, 50);
+    expect(hike).toMatchObject({ load: 211, method: "hrTSS", sport: "hike", fitness: 106, fatigue: 148 });
+  });
+  it("sorts Garmin's activity types into sports", () => {
+    expect(["trail_running", "road_biking", "indoor_cycling", "virtual_ride", "hiking", "casual_walking", "strength_training", "lap_swimming"].map(sportOf))
+      .toEqual(["run", "bike", "bike", "bike", "hike", "walk", "strength", "other"]);
+    expect(activityLoad({ typeKey: "casual_walking", isRun: false, distanceM: 5000, durationS: 3600, avgHr: 100 }, { id: 1, effectiveDate: "2026-01-01", paceSecPerKm: 300, hr: 182 }, 50).fitness).toBe(0);
   });
   it("pmc", () => {
-    const series = pmc(new Map([["2026-11-01", 100]]), "2026-11-01", "2026-11-03");
+    const series = pmc(new Map([["2026-11-01", { fitness: 100, fatigue: 100 }]]), "2026-11-01", "2026-11-03");
     expect(series[0]).toMatchObject({ ctl: 2.4, atl: 14.3, tsb: 0 });
     expect(series[1].tsb).toBeCloseTo(2.4 - 14.3, 0);
+    // Fitness and fatigue take their own share of the day.
+    expect(pmc(new Map([["2026-11-01", { fitness: 0, fatigue: 70 }]]), "2026-11-01", "2026-11-01")[0]).toMatchObject({ ctl: 0, atl: 10 });
   });
   it("planned load", () => {
     expect(plannedLoad(wo({ id: 1, date: "2026-11-01", type: "rest" }), null)).toBe(0);
     expect(plannedLoad(wo({ id: 1, date: "2026-11-01", durationMin: 60, type: "threshold" }), null)).toBe(81);
+    expect(plannedDayLoad(wo({ id: 1, date: "2026-11-01", durationMin: 60, type: "strength" }), null)).toMatchObject({ fitness: 0 });
   });
 });
 

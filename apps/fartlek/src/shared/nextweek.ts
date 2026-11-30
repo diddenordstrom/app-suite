@@ -1,7 +1,7 @@
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import type { PhaseSeed } from "./racephase";
 import type { RecoveryRace } from "./blockplan";
-import { FORM, formPct } from "./load";
+import { FORM, formPct, plusLoad, stepLoad } from "./load";
 import { COACH, crossLoadPerDay, itemLoad } from "./coach";
 import { stepTotals, stridesRepeat, THRESHOLD_WARM_COOL_MIN, withStrides, type StepRefs, type WorkoutSteps } from "./steps";
 import type { SessionView } from "./compliance";
@@ -446,11 +446,10 @@ export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
   let ctl = seed.ctl, atl = seed.atl, low = ctl - atl, lowPct = formPct(ctl - atl, ctl);
   const cross = crossLoadPerDay(seed.crossMin);
   for (const d of days) {
-    const load = items.filter((it) => it.date === d).reduce((s, it) => s + itemLoad({ type: it.type, km: it.km, durationMin: it.durationMin, steps: it.steps }, seed.threshold), 0) + cross;
+    const load = items.filter((it) => it.date === d).reduce((s, it) => plusLoad(s, itemLoad({ type: it.type, km: it.km, durationMin: it.durationMin, steps: it.steps }, seed.threshold)), cross);
     low = Math.min(low, ctl - atl);
     lowPct = Math.min(lowPct, formPct(ctl - atl, ctl));
-    ctl += (load - ctl) / 42;
-    atl += (load - atl) / 7;
+    ({ ctl, atl } = stepLoad(ctl, atl, load));
   }
   low = Math.min(low, ctl - atl);
   lowPct = Math.min(lowPct, formPct(ctl - atl, ctl));

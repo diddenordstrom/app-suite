@@ -9,7 +9,7 @@ Self-hosted, multi-user training planner for self-coached runners: a TrainingPea
 - **Flexible matching**: runs match the week's sessions by closest distance; threshold runs take threshold sessions; manual link and unlink available.
 - **On track** per week and month, with reasons. Within about 15% counts as on track, and one missed session never makes a week behind.
 - **Races** with A/B/C priority, goal pace and needed threshold, a taper suggestion for A races and volume / longest-run hints for halves and marathons.
-- **Load** (rTSS, else hrTSS, else duration) with fitness, fatigue and form, projected to race day from the plan.
+- **Load** (rTSS, else hrTSS on heart-rate reserve, else duration; other sports count by a factor per sport) with fitness, fatigue and form, projected to race day from the plan.
 - **Thresholds** with history, interval detection, range check and proposals. **Zones** come from the watch or your own settings, plus a custom easy band.
 - **Trends**: weekly volume, threshold pace and HR, easy pace at the same HR, easy score, intensity distribution, pain, HRV and resting HR.
 - **Recovery**: pain log per area with trend, daily check-in, and readiness advice. Advice never edits the plan.

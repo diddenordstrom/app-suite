@@ -6,7 +6,7 @@ import type { Threshold } from "./types";
 import { tune } from "./tuning";
 import { blueprintById, blueprintTag, compileSlot, phaseWeekFor, type BlueprintId, type PhaseSlot } from "./blueprints";
 import { phaseWarnings, RACE_PHASE, type PhaseSeed, type PhaseWarnings } from "./racephase";
-import { formPct } from "./load";
+import { formPct, plusLoad, stepLoad } from "./load";
 import { inTrackSpan, lighterWip, longTrack, offTrackBase, railLong, RACE_PLAN, trackLong, wipOf, type LongTrack, type OtherRun } from "./raceplan";
 
 /*
@@ -387,9 +387,8 @@ function raceDayForm(seed: BlockSeed, weeks: SuggestItem[][], ev: BlockWeekEval[
   const ws = addDays(seed.startWeek, i * 7);
   const cross = crossLoadPerDay(seed.crossMin);
   for (let d = ws; d < race.date; d = addDays(d, 1)) {
-    const load = weeks[i].filter((it) => it.date === d).reduce((s, it) => s + itemLoad({ type: it.type, km: it.km, durationMin: it.durationMin, steps: it.steps }, seed.threshold), 0) + cross;
-    ctl += (load - ctl) / 42;
-    atl += (load - atl) / 7;
+    const load = weeks[i].filter((it) => it.date === d).reduce((s, it) => plusLoad(s, itemLoad({ type: it.type, km: it.km, durationMin: it.durationMin, steps: it.steps }, seed.threshold)), cross);
+    ({ ctl, atl } = stepLoad(ctl, atl, load));
   }
   const form = ctl - atl;
   return { date: race.date, form: r1(form), formPct: r1(ctl > 0 ? (form / ctl) * 100 : 0) };

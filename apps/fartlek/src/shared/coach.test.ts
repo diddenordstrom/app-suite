@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, range } from "./dates";
 import { COACH, project, suggest, type CoachInput, type CoachWeekIn } from "./coach";
-import { plannedLoad, stepsLoad } from "./load";
+import { plannedLoad, stepsLoad, type DayLoad } from "./load";
 import { parseWeekLine, splitSessions } from "./parser";
 import { parseSteps, type StepRefs } from "./steps";
 import type { PlanItem } from "./blocktext";
@@ -29,13 +29,13 @@ function week(weekStart: string, long: number, easy = 8, opts: Partial<CoachWeek
 }
 
 /** Ten months of the same 44 km week, so fitness has settled. */
-function history(): Map<string, number> {
-  const m = new Map<string, number>();
+function history(): Map<string, DayLoad> {
+  const m = new Map<string, DayLoad>();
   const w = week("2026-01-05", 18);
   const loads = [0, plannedLoad({ type: "threshold", status: "planned", distanceKm: null, durationMin: null, steps: w.plan[0].steps }, THR), 0, 41, 0, 96, 41];
   for (const d of range("2026-01-05", TODAY)) {
     const dow = (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7;
-    if (loads[dow]) m.set(d, loads[dow]);
+    if (loads[dow]) m.set(d, { fitness: loads[dow], fatigue: loads[dow] });
   }
   return m;
 }
