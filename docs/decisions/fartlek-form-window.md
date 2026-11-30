@@ -21,7 +21,8 @@ Settled in a chat on 2026-11-30, after comparing a 16-week sub-3 marathon plan f
 1. **One build window, −10 % to −30 %.** `FORM.heavy` is −30 (was −25), and `COACH.floor` is `FORM.heavy`, so the charts' band, the labels and the engine's guard are the same numbers. The Idag score's form deduction now starts at −30 %.
 2. **The shape of a 3:1 block:** build weeks get deeper (about −15, −20, −25 to −30 at their deepest day), and the **lighter week ends at −10 %**, the top of the window, not at 0. The runner stays in the window the whole time.
 3. **A lighter week recovers, it isn't only "30 % less".** `TUNE.lighter.volume` (70 % of the week before) stays the starting point. When form the day after the lighter week is still under −10 %, the week is made lighter by bisection, down to `BLOCK.recover.minShare` (40 %) of the week before, until it gets there; it is never made heavier than 70 %. Shown in the block dialog as its own line ("En lättare vecka som återhämtar …"); the week dialog's back-off line shows the share actually taken.
-4. **A tired start still starts lighter.** A week or block that starts within `NEXT.startRoom` (5 points) of the floor, under −25 %, starts with a lighter week: it has no room left to build. This is the old `formHeavy` threshold, kept on purpose when the band moved to −30. A block that starts deeper than −10 % for any other reason simply has less room before the floor, so it comes out smaller.
+4. **The floor reads the start the same way as everything else.** `floorFor` judged the start as a raw share of fitness while the rest of the engine uses `formPct` (fitness under 40 counts as 40), so a runner with a fitness of 30 got a floor of about −38 % instead of −30 %. Fixed.
+5. **A tired start still starts lighter.** A week or block that starts within `NEXT.startRoom` (5 points) of the floor, under −25 %, starts with a lighter week: it has no room left to build. This is the old `formHeavy` threshold, kept on purpose when the band moved to −30. A block that starts deeper than −10 % for any other reason simply has less room before the floor, so it comes out smaller.
 
 ## Why
 
@@ -32,7 +33,7 @@ Settled in a chat on 2026-11-30, after comparing a 16-week sub-3 marathon plan f
 
 - Made the simulator self-consistent first: every simulated run now takes the time that gives it the load the planner counted on, so simulated form is planned form. The numbers barely moved, so the earlier caveat that the simulator digs deeper than plans was not a pace mismatch. The table gained an `end` column (form the day after each week).
 - A runner without gym (about 50 km a week, six days, marathon in 16 weeks): the 70 % lighter weeks already end at about −2 % to +2 %, so the new rule changes nothing there.
-- A runner with one gym session a week sits at the floor every build week and gains almost no fitness in 16 weeks (CTL 34 → 37). The lighter weeks there come out at about 60 % to land at −10 %. See [open](#open).
+- A runner with one gym session a week sits at the floor every build week and gains almost no fitness in 16 weeks (CTL 34 → 37). The lighter weeks there came out at about 60 % to land at −10 %. Settled under [open](#open); with gym at a fixed load in both, the same runner reaches 46 in fitness, 51 km weeks and a 24.5 km long run.
 
 ## Agreed, not built yet
 
@@ -53,5 +54,5 @@ From the same chat, to build next and check on the simulator:
 
 ## Open
 
-- **Gym only as fatigue makes a permanent form offset.** With `SPORT_FACTORS.strength` at 0 / 1 ([load from other sports](fartlek-load-other-sports.md)), a weekly gym session keeps fatigue above fitness for as long as the runner keeps going to the gym, not only for a few days: about −10 % of fitness from one hour a week. That uses half the build window before a single run. Options: equal factors for gym (fitness = fatigue, for example 0.5 / 0.5), or leaving strength out of form and relying on the day-after-gym rule for the legs. Waits on the runner.
+- ~~Gym only as fatigue makes a permanent form offset.~~ Settled the same day: gym has a fixed load (30 an hour) that counts the same in fitness and fatigue, as in TrainingPeaks; see [load from other sports](fartlek-load-other-sports.md).
 - Whether −10 % at the end of the lighter week should move once real blocks have run on it.

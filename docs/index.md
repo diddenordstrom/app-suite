@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-11-30 · decision · Fartlek counts gym as a fixed load in both fitness and fatigue ([log/2026-11.md](log/2026-11.md))
 - 2026-11-30 · decision · Fartlek keeps form in one build window, lighter weeks recover to its top ([log/2026-11.md](log/2026-11.md))
 - 2026-11-30 · decision · Fartlek: heart-rate load on reserve, factors for other sports ([log/2026-11.md](log/2026-11.md))
 - 2026-11-29 · decision · Fartlek Statistik: Period and Utveckling tabs with their own pickers ([log/2026-11.md](log/2026-11.md))
@@ -11,7 +12,6 @@
 - 2026-11-27 · decision · Fartlek Trender view built, /trends redirects ([log/2026-11.md](log/2026-11.md))
 - 2026-11-27 · decision · Fartlek Statistik and Trender become one page with two views ([log/2026-11.md](log/2026-11.md))
 - 2026-11-27 · decision · Fartlek plan calendar: one calmer view, no read mode ([log/2026-11.md](log/2026-11.md))
-- 2026-11-26 · decision · Fartlek reads the watch's HR zones from FIT files ([log/2026-11.md](log/2026-11.md))
 
 ## Pages
 
@@ -44,7 +44,7 @@
 - [Fartlek finds interval laps against the threshold estimate](decisions/fartlek-interval-laps.md): Interval laps are ≥ 3 min and at most 10 % slower than the threshold estimate; without one, near the median of the work laps instead of the fastest lap _(decision · accepted · 2026-11-11)_
 - [Fartlek plans the key sessions first, with the long run on a 30-day ladder](decisions/fartlek-key-sessions-first.md): Week and block suggestions place the long run (longest run of 30 days + 1 km, never more than 10 % over it), then the next threshold rung, then fill with zone 2; one dial; the 35 % long-run share is gone; Home offers to fix a key session ahead after a missed one _(decision · accepted · 2026-11-14)_
 - [Fartlek gets its own landing page on the portfolio, built from live components](decisions/fartlek-landing-page.md): /fartlek on the portfolio renders Fartlek's real components on hand-tuned demo data (no screenshots), with a theme toggle; the Fartlek card says "Läs mer" instead of "Öppna appen"; "öppen källkod" (present tense) without a GitHub link; about/contact waits for the owner _(decision · accepted · 2026-11-23)_
-- [Fartlek's heart-rate load uses heart-rate reserve, and other sports count by a factor](decisions/fartlek-load-other-sports.md): The heart-rate load (hrTSS) is judged on (avg − resting) / (threshold − resting) so resting heart rate adds nothing; each sport has its own share towards fitness and towards fatigue (bike 0.7/0.7, hike 0.5/0.7, walk 0/0.3, gym 0/1, other 0.7/0.7); planned load follows the same table _(decision · accepted · 2026-11-30)_
+- [Fartlek's heart-rate load uses heart-rate reserve, and other sports count by a factor](decisions/fartlek-load-other-sports.md): The heart-rate load (hrTSS) is judged on (avg − resting) / (threshold − resting) so resting heart rate adds nothing; each sport has its own share towards fitness and towards fatigue (bike 0.7/0.7, hike 0.5/0.7, walk 0/0.3, gym a fixed 30 an hour in both, other 0.7/0.7); planned load follows the same table _(decision · accepted · 2026-11-30)_
 - [Fartlek's long-run ceiling and a race's cap on the biggest week](decisions/fartlek-long-run-ceiling.md): Each race can carry a km cap on its build weeks (suggested 1.5 × proven peak for a half, 1.75 × for a marathon); outside the marathon long-run track the long run takes up to 40 % of a marathon plan's build weeks; the 30 / 32 km split and 3 h limit are replaced by one 32 km ceiling (3.5 h for a marathon) _(decision · accepted · 2026-11-25)_
 - [Fartlek lets a low-volume runner grow by km, not only by per cent](decisions/fartlek-low-volume-growth.md): A build week may always grow 2.5 km (not only 10 %), and a block under 40 km climbs 2.5 km a build week from the tolerated load; the spike rule, the km-ramp limit and the form guard stay _(decision · accepted · 2026-11-26)_
 - [Fartlek marathon plan for a low-volume runner: long runs over 30 km need their own track](decisions/fartlek-marathon-long-run-plan.md): Why a marathon plan for a runner with a 35 km proven peak week never gets a long run past about 21 km, and what was decided: five long runs (three 30+ km, two 26–30 km) on a long-run track planned back from the race, 30 km as the target and 32 only when the cap allows, 55–60 km weeks with up to 50 % long run, a hard cap at 1.75 × proven peak that follows the proven peak as it grows _(decision · accepted · 2026-11-25)_
