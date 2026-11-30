@@ -20,7 +20,7 @@ export const COACH = {
    * is fine: form is a guard against too much, not a target to reach.
    */
   goal: FORM.building,
-  floor: -30,
+  floor: FORM.heavy,
   /** Weekly km ramp (week / mean of it and the 3 before): volume tips stay under `rampCap`, above `rampRisk` is flagged. */
   rampCap: READINESS.km.from,
   rampRisk: 1.4,

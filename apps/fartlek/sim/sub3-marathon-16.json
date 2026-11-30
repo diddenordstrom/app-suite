@@ -1,0 +1,10 @@
+{
+  "note": "A runner at the entry level of a typical 16-week sub-3 marathon plan: about 50 km a week on six days, threshold about 4:05/km, a marathon 16 weeks out with a 2:59 goal. The plan's numbers to compare with are in docs/decisions/fartlek-form-window.md.",
+  "history": [48, 50, 52, 50, 48, 50, 52, 50, 51, 50, 52, 50],
+  "runDays": [1, 2, 3, 4, 6, 0],
+  "longRunDay": 0,
+  "threshold": { "pace": 245, "hr": 172 },
+  "maxHr": 190,
+  "race": { "inWeeks": 16, "distanceKm": 42.195, "goalSeconds": 10740 },
+  "start": "2027-01-04"
+}

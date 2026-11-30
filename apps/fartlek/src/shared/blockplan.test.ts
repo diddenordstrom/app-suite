@@ -8,7 +8,7 @@ import { planRange } from "./planrange";
 import { stridesOf, withStrides } from "./steps";
 import type { PhaseSeed } from "./racephase";
 const floorHalf = (n: number) => Math.floor(n * 2) / 2;
-import { longShareAt, tune } from "./tuning";
+import { longShareAt, tune, withTuning } from "./tuning";
 import type { StepRefs } from "./steps";
 
 const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 135, easyHigh: 150, zones: null, easyPace: 330 };
@@ -802,5 +802,32 @@ describe("markDoubles", () => {
     expect(markDoubles([run, gym])).toEqual([gym, { ...run, double: true }]);
     // Alone on its day, a run is never a double.
     expect(markDoubles([{ ...run, double: true }])).toEqual([run]);
+  });
+});
+
+describe("lighter weeks that recover (docs/decisions/fartlek-form-window.md)", () => {
+  const roles: WeekRole[] = ["build", "build", "build", "lighter"];
+  const cases: [string, Partial<BlockSeed>][] = [
+    ["fresh", { ctl: 30, atl: 30 }],
+    ["tired", { ctl: 40, atl: 50, kmBefore: [40, 42, 44], tolerance: { km: 44, peakKm: 44, peakWeek: "2026-11-09", weeksAgo: 1 }, runDays: [1, 2, 4, 6, 0], longestKm: 18 }],
+    ["tired, gym twice a week", { ctl: 30, atl: 40, kmBefore: [40, 42, 44], tolerance: { km: 44, peakKm: 44, peakWeek: "2026-11-09", weeksAgo: 1 }, runDays: [1, 2, 4, 6, 0], longestKm: 18, extra: { gym: [3, 5], cross: [] } }],
+  ];
+  it.each(cases)("ends the lighter week at the top of the build band, or as light as it may get (%s)", (_, over) => {
+    const s = suggestBlock(seed({ roles, ...over }));
+    const i = s.weeks.findIndex((w) => w.role === "lighter");
+    const before = s.weeks[i - 1].targetKm;
+    const end = s.eval.weeks[i].formPct;
+    // Never heavier than the usual share; lighter only as far as it takes, never past the minimum share.
+    expect(s.weeks[i].targetKm).toBeLessThanOrEqual(floorHalf(before * tune().lighter.volume) + 0.5);
+    expect(s.weeks[i].targetKm).toBeGreaterThanOrEqual(floorHalf(before * BLOCK.recover.minShare));
+    if (end < -10) expect(s.weeks[i].targetKm).toBeLessThanOrEqual(floorHalf(before * BLOCK.recover.minShare) + 0.5);
+  });
+  it("makes the lighter week lighter than the usual share when that share doesn't recover, and says so", () => {
+    // A lighter week at 90 % of the week before doesn't bring a tired runner back to −10 %.
+    const s = withTuning({ lighter: { volume: 0.9 } }, () => suggestBlock(seed({ roles, ...cases[1][1], ctl: 30, atl: 40 })));
+    const i = s.weeks.findIndex((w) => w.role === "lighter");
+    expect(s.tries.some((t) => t.id === "recover")).toBe(true);
+    expect(s.weeks[i].targetKm).toBeLessThan(floorHalf(s.weeks[i - 1].targetKm * 0.9));
+    expect(s.eval.weeks[i].formPct).toBeGreaterThanOrEqual(-10);
   });
 });

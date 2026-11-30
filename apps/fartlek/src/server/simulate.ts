@@ -12,6 +12,7 @@ import { createDb } from "./db";
 import { pinToday } from "./analysis";
 import { addDays, daysBetween, todayIn, weekday, weekStartOf, type ISODate } from "../shared/dates";
 import { thresholdReps, type SuggestItem } from "../shared/nextweek";
+import { plannedLoad } from "../shared/load";
 import type { BlockSuggestion, WeekRole } from "../shared/blockplan";
 import type { RaceRoad } from "../shared/raceplan";
 import type { CrossDay } from "../shared/types";
@@ -49,8 +50,8 @@ export interface SimWeek {
   km: number; longKm: number | null;
   /** The sessions as short codes: E8 easy, L21 long, T9 threshold [reps], G60 gym, X45 cross-training, ² a double. */
   sessions: string;
-  /** The deepest daily form in the week as a share of fitness, and fitness at its end. */
-  formPct: number; ctl: number;
+  /** The deepest daily form in the week and the form the day after it, as shares of fitness, and fitness at its end. */
+  formPct: number; endPct: number; ctl: number;
 }
 export interface SimResult {
   start: ISODate; race: { date: ISODate; distanceKm: number } | null;
@@ -124,8 +125,14 @@ export async function simulate(input: SimInput): Promise<SimResult> {
   await send("/api/settings", { ...settings, runDays, longRunDay, gymDays: input.gymDays ?? [], crossDays: input.crossDays ?? [], doubles: input.doubles ?? "off", maxHr: input.maxHr ?? null }, "PUT");
   if (input.tuning) await send("/api/admin/tuning", { values: input.tuning }, "PUT");
   await send("/api/thresholds", { effectiveDate: addDays(start, -400), paceSecPerKm: thr.pace, hr: thr.hr });
-  const pace = { easy: thr.pace + 80, long: thr.pace + 85, threshold: thr.pace + 30 };
   const hr = { easy: thr.hr - 24, long: thr.hr - 22, threshold: thr.hr - 6 };
+  // Every run takes the time that gives it the load the planner counted on (rTSS from pace), so the simulated form
+  // is the planned form: hours × (threshold / pace)² × 100 = load, with hours = km × pace / 3600.
+  const thrRow = { id: 0, effectiveDate: addDays(start, -400), paceSecPerKm: thr.pace, hr: thr.hr };
+  const secsFor = (it: Pick<SuggestItem, "type" | "km" | "steps">) => {
+    const load = plannedLoad({ type: it.type, status: "planned", distanceKm: it.km, durationMin: null, steps: it.steps ?? null }, thrRow);
+    return load > 0 ? (it.km * it.km * 100 * thr.pace ** 2) / (3600 * load) : it.km * (thr.pace + 80);
+  };
 
   // The history: every week before the start run on the run days.
   const hist = input.history.slice(-26);
@@ -133,7 +140,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
     const ws = addDays(start, -7 * (hist.length - i));
     const days = Array.from({ length: 7 }, (_, d) => addDays(ws, d)).filter((d) => runDays.includes(weekday(d)));
     const longDay = days.find((d) => weekday(d) === longRunDay) ?? days.at(-1)!;
-    for (const r of runsOf(km, days, longDay)) run(r.date, r.kind, r.km, r.km * pace[r.kind], hr[r.kind]);
+    for (const r of runsOf(km, days, longDay)) run(r.date, r.kind, r.km, secsFor({ type: r.kind, km: r.km, steps: null }), hr[r.kind]);
   });
 
   let race: { id: number; date: ISODate; distanceKm: number } | null = null;
@@ -193,7 +200,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
         weekStart: w.weekStart, block: names[i] ?? "", role: w.role,
         phase: road?.weeks.find((x) => x.weekStart === w.weekStart)?.phase ?? null,
         km: r1(runs.reduce((a, it) => a + it.km, 0)), longKm: runs.filter((it) => it.type === "long").reduce<number | null>((m, it) => Math.max(m ?? 0, it.km), null),
-        sessions: w.items.map(code).join(" "), formPct: e ? Math.round(e.lowPct) : 0, ctl: e ? r1(e.ctl) : 0,
+        sessions: w.items.map(code).join(" "), formPct: e ? Math.round(e.lowPct) : 0, endPct: e ? Math.round(e.formPct) : 0, ctl: e ? r1(e.ctl) : 0,
       });
     });
     if (s.suggestion.eval.race) raceForm = s.suggestion.eval.race.form;
@@ -208,7 +215,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
       else if (it.type === "cross") other(it.date, "lap_swimming", it.durationMin ?? 45);
       else if (it.km > 0) {
         const kind = it.type === "long" ? "long" : it.type === "threshold" ? "threshold" : "easy";
-        run(it.date, kind, it.km, it.km * pace[kind], hr[kind]);
+        run(it.date, kind, it.km, secsFor(it), hr[kind]);
       }
     }
     if (race && race.date >= blockStart && race.date <= last) {
@@ -223,8 +230,8 @@ export async function simulate(input: SimInput): Promise<SimResult> {
 /** The result as a table for the terminal. */
 export function simText(r: SimResult, verbose = false): string {
   const pad = (s: string | number, n: number) => String(s).padEnd(n);
-  const head = `${pad("week", 11)}${pad("block", 10)}${pad("role", 9)}${pad("phase", 9)}${pad("km", 7)}${pad("long", 6)}${pad("form", 6)}${pad("ctl", 6)}sessions`;
-  const lines = r.weeks.map((w) => `${pad(w.weekStart, 11)}${pad(w.block.slice(0, 9), 10)}${pad(w.role, 9)}${pad(w.phase ?? "", 9)}${pad(w.km, 7)}${pad(w.longKm ?? "–", 6)}${pad(`${w.formPct}%`, 6)}${pad(w.ctl, 6)}${w.sessions}`);
+  const head = `${pad("week", 11)}${pad("block", 10)}${pad("role", 9)}${pad("phase", 9)}${pad("km", 7)}${pad("long", 6)}${pad("form", 6)}${pad("end", 6)}${pad("ctl", 6)}sessions`;
+  const lines = r.weeks.map((w) => `${pad(w.weekStart, 11)}${pad(w.block.slice(0, 9), 10)}${pad(w.role, 9)}${pad(w.phase ?? "", 9)}${pad(w.km, 7)}${pad(w.longKm ?? "–", 6)}${pad(`${w.formPct}%`, 6)}${pad(`${w.endPct}%`, 6)}${pad(w.ctl, 6)}${w.sessions}`);
   const total = r1(r.weeks.reduce((a, w) => a + w.km, 0));
   const peak = Math.max(0, ...r.weeks.map((w) => w.km));
   const longest = Math.max(0, ...r.weeks.map((w) => w.longKm ?? 0));

@@ -50,7 +50,7 @@ export const READINESS = {
   /** Pain at `level` or more in the last `days` days (the day it was logged counts) caps the score at `cap` and says rest. */
   painVeto: { level: 8, days: 3, cap: 2 },
   /** Form (TSB) from the load model: from the "heavy" edge down to `to`. */
-  /** Form in % of fitness: from overload (−25 %) down to −40 % the score loses up to 1.5. */
+  /** Form in % of fitness: from overload (−30 %) down to −40 % the score loses up to 1.5. */
   form: { from: FORM.heavy, to: -40, max: 1.5 },
   /** Garmin's sleep score for the latest night (today or yesterday). */
   sleep: { from: 70, to: 40, max: 1.5 },

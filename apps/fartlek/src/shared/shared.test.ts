@@ -167,7 +167,8 @@ describe("load", () => {
   it("planned load", () => {
     expect(plannedLoad(wo({ id: 1, date: "2026-11-01", type: "rest" }), null)).toBe(0);
     expect(plannedLoad(wo({ id: 1, date: "2026-11-01", durationMin: 60, type: "threshold" }), null)).toBe(81);
-    expect(plannedDayLoad(wo({ id: 1, date: "2026-11-01", durationMin: 60, type: "strength" }), null)).toMatchObject({ fitness: 0 });
+    // Gym: a fixed load per hour, the same in fitness and fatigue.
+    expect(plannedDayLoad(wo({ id: 1, date: "2026-11-01", durationMin: 60, type: "strength" }), null)).toEqual({ fitness: 30, fatigue: 30 });
   });
 });
 
@@ -294,9 +295,9 @@ describe("recovery + races", () => {
       expect(pts({ checkins: [c("2026-11-07", 4), c(today, 2)] }, "soreness")).toBe(0); // today's replaces yesterday's
       expect(pts({ checkins: [c("2026-11-06", 5)] }, "soreness")).toBe(0);
     });
-    it("form below −25 costs up to 1.5", () => {
+    it("form below −30 costs up to 1.5", () => {
       expect(pts({ tsb: -20 }, "form")).toBe(0);
-      expect(pts({ tsb: -34 }, "form")).toBe(1); // 9 of 15 points below −25
+      expect(pts({ tsb: -36 }, "form")).toBe(1); // 6 of 10 points below −30
       expect(pts({ tsb: -50 }, "form")).toBe(1.5);
     });
     it("pain: 8+ means rest for 3 days, then it's an ordinary deduction", () => {
@@ -335,14 +336,14 @@ describe("edwardsTrimp", () => {
 describe("form state", () => {
   it("uses the FORM bands as a share of fitness, edges included", () => {
     // Fitness 100: the share is the number itself.
-    expect([6, 5, -10, -11, -25, -26].map((f) => formState(f, 100))).toEqual(["fresh", "balanced", "balanced", "building", "building", "heavy"]);
-    // Fitness 60: −9 is −15 %, building; −16 is −27 %, heavy.
+    expect([6, 5, -10, -11, -30, -31].map((f) => formState(f, 100))).toEqual(["fresh", "balanced", "balanced", "building", "building", "heavy"]);
+    // Fitness 60: −9 is −15 %, building; −19 is −32 %, heavy.
     expect(formState(-9, 60)).toBe("building");
-    expect(formState(-16, 60)).toBe("heavy");
+    expect(formState(-19, 60)).toBe("heavy");
     // Up to a fitness of 40 the share is taken of 40: −7.6 on 23 is −19 %, building (a pure share would say −33 %).
     expect(formPct(-7.6, 23)).toBeCloseTo(-19, 0);
     expect(formState(-7.6, 23)).toBe("building");
     expect(formState(-0.7, 23)).toBe("balanced");
-    expect(formState(-11, 23)).toBe("heavy");
+    expect(formState(-13, 23)).toBe("heavy");
   });
 });
