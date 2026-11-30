@@ -8,7 +8,7 @@ import { planRange } from "./planrange";
 import { stridesOf, withStrides } from "./steps";
 import type { PhaseSeed } from "./racephase";
 const floorHalf = (n: number) => Math.floor(n * 2) / 2;
-import { longShareAt, tune } from "./tuning";
+import { longShareAt, tune, withTuning } from "./tuning";
 import type { StepRefs } from "./steps";
 
 const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 135, easyHigh: 150, zones: null, easyPace: 330 };
@@ -823,10 +823,11 @@ describe("lighter weeks that recover (docs/decisions/fartlek-form-window.md)", (
     if (end < -10) expect(s.weeks[i].targetKm).toBeLessThanOrEqual(floorHalf(before * BLOCK.recover.minShare) + 0.5);
   });
   it("makes the lighter week lighter than the usual share when that share doesn't recover, and says so", () => {
-    const s = suggestBlock(seed({ roles, ...cases[2][1] }));
+    // A lighter week at 90 % of the week before doesn't bring a tired runner back to −10 %.
+    const s = withTuning({ lighter: { volume: 0.9 } }, () => suggestBlock(seed({ roles, ...cases[1][1], ctl: 30, atl: 40 })));
     const i = s.weeks.findIndex((w) => w.role === "lighter");
     expect(s.tries.some((t) => t.id === "recover")).toBe(true);
-    expect(s.weeks[i].targetKm).toBeLessThan(floorHalf(s.weeks[i - 1].targetKm * tune().lighter.volume));
+    expect(s.weeks[i].targetKm).toBeLessThan(floorHalf(s.weeks[i - 1].targetKm * 0.9));
     expect(s.eval.weeks[i].formPct).toBeGreaterThanOrEqual(-10);
   });
 });

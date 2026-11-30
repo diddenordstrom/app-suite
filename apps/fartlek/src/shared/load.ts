@@ -23,14 +23,16 @@ export interface ActivityLoad extends DayLoad { load: number; method: LoadMethod
 /**
  * How much of each sport's load counts towards a runner's fitness and fatigue. Other sports build the engine but
  * not running economy, tendons or speed, while the legs still get tired: a hike counts half towards fitness and
- * 70 % towards fatigue. Strength counts only as fatigue, as intervals.icu does by default.
+ * 70 % towards fatigue. Strength has a fixed load per minute (`STRENGTH_PER_HOUR`) that counts the same in both, as
+ * in TrainingPeaks: a sport done every week that counts only as fatigue would keep form below zero for as long as the
+ * runner keeps doing it (docs/decisions/fartlek-load-other-sports.md).
  */
 export const SPORT_FACTORS = {
   run: { fitness: 1, fatigue: 1 },
   bike: { fitness: 0.7, fatigue: 0.7 },
   hike: { fitness: 0.5, fatigue: 0.7 },
   walk: { fitness: 0, fatigue: 0.3 },
-  strength: { fitness: 0, fatigue: 1 },
+  strength: { fitness: 1, fatigue: 1 },
   other: { fitness: 0.7, fatigue: 0.7 },
 } as const satisfies Record<string, DayLoad>;
 export type Sport = keyof typeof SPORT_FACTORS;
@@ -43,6 +45,9 @@ export function sportOf(typeKey: string): Sport {
   if (/cycl|bik|ride/.test(typeKey)) return "bike";
   return "other";
 }
+
+/** A gym session's load per hour, whatever the heart rate (it says little in the gym); a planned one has the same. */
+export const STRENGTH_PER_HOUR = 30;
 
 /** Resting heart rate assumed when none is known (no Garmin wellness on or before the day). */
 export const REST_HR_DEFAULT = 50;
@@ -64,6 +69,7 @@ export function activityLoad(a: Pick<Activity, "typeKey" | "isRun" | "distanceM"
     const l = split(load, sport);
     return { load, method, sport, fitness: Math.round(l.fitness), fatigue: Math.round(l.fatigue) };
   };
+  if (sport === "strength") return out(Math.round(hours * STRENGTH_PER_HOUR), "duration");
   if (a.isRun && !NO_PACE_TYPES.includes(a.typeKey) && a.distanceM > 0 && a.durationS > 0 && t?.paceSecPerKm) {
     const pace = a.durationS / (a.distanceM / 1000);
     return out(Math.round(tss(hours, t.paceSecPerKm / pace)), "rTSS");
@@ -104,6 +110,7 @@ export function stepsLoad(s: WorkoutSteps, t: Threshold | null): number {
 export function plannedLoad(w: Pick<Workout, "type" | "status" | "distanceKm" | "durationMin" | "steps">, t: Threshold | null): number {
   if (w.type === "rest" || w.status === "dropped") return 0;
   if (w.steps) return stepsLoad(w.steps, t);
+  if (w.type === "strength") return Math.round(((w.durationMin ?? 60) / 60) * STRENGTH_PER_HOUR);
   const intensity = PLAN_IF[w.type];
   const thrPace = t?.paceSecPerKm ?? 300;
   const hours = w.durationMin != null ? w.durationMin / 60 : (plannedKmOf(w as Workout) * (thrPace / intensity)) / 3600;

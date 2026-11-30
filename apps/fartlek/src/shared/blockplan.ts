@@ -351,7 +351,8 @@ export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = fal
  * for someone already tired from the week before: a block that digs 3 points deeper would be cut to key sessions only.
  */
 export const floorFor = (seed: Pick<BlockSeed, "ctl" | "atl">) => {
-  const start = seed.ctl > 0 ? ((seed.ctl - seed.atl) / seed.ctl) * 100 : 0;
+  // The same share as everywhere else (`formPct`: fitness under 40 counts as 40), or a low fitness reads as a deep start.
+  const start = seed.ctl > 0 ? formPct(seed.ctl - seed.atl, seed.ctl) : 0;
   return Math.min(COACH.floor, start - BLOCK.fit.slack);
 };
 

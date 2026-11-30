@@ -167,7 +167,8 @@ describe("load", () => {
   it("planned load", () => {
     expect(plannedLoad(wo({ id: 1, date: "2026-11-01", type: "rest" }), null)).toBe(0);
     expect(plannedLoad(wo({ id: 1, date: "2026-11-01", durationMin: 60, type: "threshold" }), null)).toBe(81);
-    expect(plannedDayLoad(wo({ id: 1, date: "2026-11-01", durationMin: 60, type: "strength" }), null)).toMatchObject({ fitness: 0 });
+    // Gym: a fixed load per hour, the same in fitness and fatigue.
+    expect(plannedDayLoad(wo({ id: 1, date: "2026-11-01", durationMin: 60, type: "strength" }), null)).toEqual({ fitness: 30, fatigue: 30 });
   });
 });
 
