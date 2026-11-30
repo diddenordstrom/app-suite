@@ -3,7 +3,7 @@ import * as repo from "./repo";
 import { addDays, range, todayIn, weekStartOf, type ISODate } from "../shared/dates";
 import { summarizeWeek, type WeekSummary } from "../shared/compliance";
 import { blockEnd, markSpikes, runPoints, type RunPoint } from "../shared/blocks";
-import { activityLoad, edwardsTrimp, pmc, plannedLoad, type ActivityLoad, type PmcPoint } from "../shared/load";
+import { activityLoad, addLoad, edwardsTrimp, NO_LOAD, plannedDayLoad, pmc, type ActivityLoad, type DayLoad, type PmcPoint } from "../shared/load";
 import { thresholdOn } from "../shared/threshold";
 import { easyScore, zoneSecsFor, type ZoneSecs } from "../shared/zones";
 import { isStrengthType, type Activity, type Settings, type Threshold, type Workout } from "../shared/types";
@@ -137,12 +137,34 @@ export function runMetrics(ctx: Ctx, a: Activity): RunMetrics {
   return {
     zoneSecs: zs,
     easyScore: a.isRun ? easyScore(zs, stream, ctx.settings) : null,
-    load: activityLoad(a, thresholdOn(ctx.thresholds, a.date)),
+    load: loadOf(ctx, a),
     trimp: edwardsTrimp(zs),
   };
 }
 
-/** Daily load over all activities (CTL needs the full history). */
+const restCache = new WeakMap<Ctx, (date: ISODate) => number | null>();
+
+/**
+ * Resting heart rate on a day: the median of Garmin's daily values over the 30 days up to it, so one odd night
+ * doesn't move a run's load. Null without wellness data (the load then assumes `REST_HR_DEFAULT`).
+ */
+export function restingHrOn(ctx: Ctx): (date: ISODate) => number | null {
+  let f = restCache.get(ctx);
+  if (!f) {
+    const rows = repo.listWellness(ctx.db, ctx.userId, "0000-01-01").filter((w) => w.restingHr != null);
+    f = (date) => {
+      const from = addDays(date, -29);
+      const v = rows.filter((w) => w.date >= from && w.date <= date).map((w) => w.restingHr!).sort((a, b) => a - b);
+      return v.length ? v[Math.floor(v.length / 2)] : null;
+    };
+    restCache.set(ctx, f);
+  }
+  return f;
+}
+
+/** An activity's load against the threshold and resting heart rate of its day. */
+export const loadOf = (ctx: Ctx, a: Activity): ActivityLoad => activityLoad(a, thresholdOn(ctx.thresholds, a.date), restingHrOn(ctx)(a.date));
+
 /**
  * Today's planned sessions that haven't been run yet: a run session while no run is synced today, other
  * sports while no other activity is. Projections treat today as history and start the plan tomorrow, so
@@ -156,20 +178,17 @@ export function openToday(ctx: Ctx): Workout[] {
 }
 
 /** Actual load per day, with today's not-yet-run sessions counted as planned (see openToday). */
-export function loadsWithToday(ctx: Ctx): Map<ISODate, number> {
+export function loadsWithToday(ctx: Ctx): Map<ISODate, DayLoad> {
   const m = dailyLoads(ctx);
   const thr = thresholdOn(ctx.thresholds, ctx.today);
-  const open = openToday(ctx).reduce((s, w) => s + plannedLoad(w, thr), 0);
-  if (open) m.set(ctx.today, (m.get(ctx.today) ?? 0) + open);
+  for (const w of openToday(ctx)) addLoad(m, ctx.today, plannedDayLoad(w, thr));
   return m;
 }
 
-export function dailyLoads(ctx: Ctx): Map<ISODate, number> {
-  const m = new Map<ISODate, number>();
-  for (const a of repo.listActivities(ctx.db, ctx.userId)) {
-    const l = activityLoad(a, thresholdOn(ctx.thresholds, a.date)).load;
-    m.set(a.date, (m.get(a.date) ?? 0) + l);
-  }
+/** Daily load over all activities (CTL needs the full history), split into fitness and fatigue by sport. */
+export function dailyLoads(ctx: Ctx): Map<ISODate, DayLoad> {
+  const m = new Map<ISODate, DayLoad>();
+  for (const a of repo.listActivities(ctx.db, ctx.userId)) addLoad(m, a.date, loadOf(ctx, a));
   return m;
 }
 
@@ -177,13 +196,11 @@ export function dailyLoads(ctx: Ctx): Map<ISODate, number> {
 export function loadSeries(ctx: Ctx, days: number, until?: ISODate): PmcPoint[] {
   const loads = dailyLoads(ctx);
   const from = addDays(ctx.today, -(days - 1));
-  let future: Map<ISODate, number> | undefined;
+  let future: Map<ISODate, DayLoad> | undefined;
   if (until && until > ctx.today) {
-    future = new Map(range(addDays(ctx.today, 1), until).map((d) => [d, 0]));
+    future = new Map(range(addDays(ctx.today, 1), until).map((d) => [d, NO_LOAD]));
     const current = thresholdOn(ctx.thresholds, ctx.today);
-    for (const w of repo.listWorkouts(ctx.db, ctx.userId, addDays(ctx.today, 1), until)) {
-      future.set(w.date, (future.get(w.date) ?? 0) + plannedLoad(w, current));
-    }
+    for (const w of repo.listWorkouts(ctx.db, ctx.userId, addDays(ctx.today, 1), until)) addLoad(future, w.date, plannedDayLoad(w, current));
   }
   return pmc(loads, from, ctx.today, future);
 }

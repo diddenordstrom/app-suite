@@ -1,7 +1,7 @@
 import { addDays, range, type ISODate } from "./dates";
 import { blockWord, sessionText, type PlanItem } from "./blocktext";
 import { fromUserDist, toUserDist, type Units } from "./format";
-import { FORM, plannedLoad, pmc } from "./load";
+import { FORM, NO_LOAD, plannedDayLoad, plusLoad, pmc, SPORT_FACTORS, type DayLoad } from "./load";
 import { parseWeekLine, splitSessions, type ParsedSession } from "./parser";
 import { READINESS } from "./recovery";
 import { parseSteps, plannedFromSteps, THRESHOLD_WARM_COOL_MIN, type StepItem, type StepLang, type StepRefs, type WorkoutSteps } from "./steps";
@@ -37,7 +37,10 @@ export const COACH = {
 } as const;
 
 /** Load of `min` minutes a week of other sports, per day. */
-export const crossLoadPerDay = (min: number) => ((min / 60) * COACH.cross.intensity ** 2 * 100) / 7;
+export const crossLoadPerDay = (min: number): DayLoad => {
+  const load = ((min / 60) * COACH.cross.intensity ** 2 * 100) / 7;
+  return { fitness: load * SPORT_FACTORS.other.fitness, fatigue: load * SPORT_FACTORS.other.fatigue };
+};
 
 /* ---------- Projection ---------- */
 
@@ -45,9 +48,9 @@ export interface CoachWeekIn { weekStart: ISODate; backoff: boolean; locked: boo
 export interface CoachInput {
   today: ISODate;
   /** Actual load per day (all history: CTL needs it). */
-  history: Map<ISODate, number>;
+  history: Map<ISODate, DayLoad>;
   /** Planned load on days after today outside the block (planned workouts there). */
-  outside: Map<ISODate, number>;
+  outside: Map<ISODate, DayLoad>;
   weeks: CoachWeekIn[];
   /** Run km of the 3 weeks before the block, oldest first (actual, or planned for days ahead). */
   kmBefore: number[];
@@ -94,8 +97,8 @@ export interface CoachResult {
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export function itemLoad(p: Pick<PlanItem, "type" | "km" | "durationMin" | "steps">, t: Threshold | null): number {
-  return plannedLoad({ type: p.type, status: "planned", distanceKm: p.durationMin != null ? null : p.km, durationMin: p.durationMin, steps: p.steps }, t);
+export function itemLoad(p: Pick<PlanItem, "type" | "km" | "durationMin" | "steps">, t: Threshold | null): DayLoad {
+  return plannedDayLoad({ type: p.type, status: "planned", distanceKm: p.durationMin != null ? null : p.km, durationMin: p.durationMin, steps: p.steps }, t);
 }
 
 export function project(input: CoachInput): CoachResult {
@@ -106,14 +109,14 @@ export function project(input: CoachInput): CoachResult {
   const blockEnd = addDays(weeks.at(-1)!.weekStart, 6);
   const end = input.race && input.race.date > blockEnd ? input.race.date : blockEnd;
 
-  const future = new Map<ISODate, number>();
+  const future = new Map<ISODate, DayLoad>();
   if (end > today) {
     for (const d of range(addDays(today, 1), end)) {
       const inBlock = d >= start && d <= blockEnd;
-      future.set(d, (inBlock ? 0 : input.outside.get(d) ?? 0) + crossLoadPerDay(inBlock ? input.crossMin : input.crossOutsideMin));
+      future.set(d, plusLoad(inBlock ? NO_LOAD : input.outside.get(d) ?? NO_LOAD, crossLoadPerDay(inBlock ? input.crossMin : input.crossOutsideMin)));
     }
     for (const w of weeks) for (const p of w.plan) {
-      if (p.date > today && p.open && future.has(p.date)) future.set(p.date, future.get(p.date)! + itemLoad(p, input.threshold));
+      if (p.date > today && p.open && future.has(p.date)) future.set(p.date, plusLoad(future.get(p.date)!, itemLoad(p, input.threshold)));
     }
   }
   const from = addDays(start, -14);

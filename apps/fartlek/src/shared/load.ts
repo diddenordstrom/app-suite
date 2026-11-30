@@ -1,27 +1,75 @@
 import { range, type ISODate } from "./dates";
 import { plannedKmOf } from "./compliance";
-import type { Activity, Threshold, Workout, WorkoutType } from "./types";
+import { isRunType, isStrengthType, type Activity, type Threshold, type Workout, type WorkoutType } from "./types";
 import type { ZoneSecs } from "./zones";
 import { flattenSteps, type StepTarget, type WorkoutSteps } from "./steps";
 
+const NO_PACE_TYPES = ["trail_running", "treadmill_running", "indoor_running", "virtual_run"];
+
 /**
  * Load per activity, best available (D12): rTSS (pace vs threshold pace) for road runs,
- * else hrTSS (HR vs threshold HR), else a duration fallback. Labelled "Load" in the UI.
+ * else a heart-rate load, else a duration fallback. Labelled "Load" in the UI.
+ *
+ * The heart-rate load ("hrTSS") is judged on heart-rate reserve: (avg − resting) / (threshold − resting),
+ * squared, × 100 per hour. Plain avg / threshold gave resting heart rate a load of its own (about 9 an hour
+ * at 55 bpm), which a 9-hour hike turned into a week's worth (docs/decisions/fartlek-load-other-sports.md).
  */
 export type LoadMethod = "rTSS" | "hrTSS" | "duration";
-export interface ActivityLoad { load: number; method: LoadMethod }
+/** How a day's load feeds fitness (CTL) and fatigue (ATL); the two differ for other sports. */
+export interface DayLoad { fitness: number; fatigue: number }
+/** `load` is the activity's own load; `fitness` and `fatigue` are what it adds to the two after its sport's factors. */
+export interface ActivityLoad extends DayLoad { load: number; method: LoadMethod; sport: Sport }
 
-const NO_PACE_TYPES = ["trail_running", "treadmill_running", "indoor_running", "virtual_run"];
+/**
+ * How much of each sport's load counts towards a runner's fitness and fatigue. Other sports build the engine but
+ * not running economy, tendons or speed, while the legs still get tired: a hike counts half towards fitness and
+ * 70 % towards fatigue. Strength counts only as fatigue, as intervals.icu does by default.
+ */
+export const SPORT_FACTORS = {
+  run: { fitness: 1, fatigue: 1 },
+  bike: { fitness: 0.7, fatigue: 0.7 },
+  hike: { fitness: 0.5, fatigue: 0.7 },
+  walk: { fitness: 0, fatigue: 0.3 },
+  strength: { fitness: 0, fatigue: 1 },
+  other: { fitness: 0.7, fatigue: 0.7 },
+} as const satisfies Record<string, DayLoad>;
+export type Sport = keyof typeof SPORT_FACTORS;
+
+export function sportOf(typeKey: string): Sport {
+  if (isRunType(typeKey)) return "run";
+  if (isStrengthType(typeKey)) return "strength";
+  if (/walk/.test(typeKey)) return "walk";
+  if (/hik|mountaineer/.test(typeKey)) return "hike";
+  if (/cycl|bik|ride/.test(typeKey)) return "bike";
+  return "other";
+}
+
+/** Resting heart rate assumed when none is known (no Garmin wellness on or before the day). */
+export const REST_HR_DEFAULT = 50;
+
 const tss = (hours: number, intensity: number) => hours * Math.min(intensity, 1.2) ** 2 * 100;
+const split = (load: number, sport: Sport): DayLoad => ({ fitness: load * SPORT_FACTORS[sport].fitness, fatigue: load * SPORT_FACTORS[sport].fatigue });
 
-export function activityLoad(a: Pick<Activity, "typeKey" | "isRun" | "distanceM" | "durationS" | "avgHr">, t: Threshold | null): ActivityLoad {
+/** Intensity of a heart rate against threshold, on heart-rate reserve: resting is 0, threshold is 1. */
+export function hrIntensity(hr: number, thresholdHr: number, restingHr: number | null): number {
+  const rest = restingHr ?? REST_HR_DEFAULT;
+  if (thresholdHr <= rest) return hr / thresholdHr;
+  return Math.max(0, (hr - rest) / (thresholdHr - rest));
+}
+
+export function activityLoad(a: Pick<Activity, "typeKey" | "isRun" | "distanceM" | "durationS" | "avgHr">, t: Threshold | null, restingHr: number | null = null): ActivityLoad {
   const hours = a.durationS / 3600;
+  const sport: Sport = a.isRun ? "run" : sportOf(a.typeKey);
+  const out = (load: number, method: LoadMethod): ActivityLoad => {
+    const l = split(load, sport);
+    return { load, method, sport, fitness: Math.round(l.fitness), fatigue: Math.round(l.fatigue) };
+  };
   if (a.isRun && !NO_PACE_TYPES.includes(a.typeKey) && a.distanceM > 0 && a.durationS > 0 && t?.paceSecPerKm) {
     const pace = a.durationS / (a.distanceM / 1000);
-    return { load: Math.round(tss(hours, t.paceSecPerKm / pace)), method: "rTSS" };
+    return out(Math.round(tss(hours, t.paceSecPerKm / pace)), "rTSS");
   }
-  if (a.avgHr && t?.hr) return { load: Math.round(tss(hours, a.avgHr / t.hr)), method: "hrTSS" };
-  return { load: Math.round(hours * (a.isRun ? 55 : 40)), method: "duration" };
+  if (a.avgHr && t?.hr) return out(Math.round(tss(hours, hrIntensity(a.avgHr, t.hr, restingHr))), "hrTSS");
+  return out(Math.round(hours * (a.isRun ? 55 : 40)), "duration");
 }
 
 const PLAN_IF: Record<WorkoutType, number> = { easy: 0.72, long: 0.75, threshold: 0.9, intervals: 0.92, race: 1.0, cross: 0.6, strength: 0.55, rest: 0 };
@@ -35,7 +83,7 @@ export function stepIntensity(target: StepTarget | null, t: Threshold | null): n
     case "zone": return [0.65, 0.75, 0.85, 0.95, 1.05][target.zone - 1] ?? 0.75;
     case "pct": return target.pct / 100;
     case "pace": return (t?.paceSecPerKm ?? 300) / target.secPerKm;
-    case "hr": return t?.hr ? target.bpm / t.hr : 0.8;
+    case "hr": return t?.hr ? hrIntensity(target.bpm, t.hr, null) : 0.8;
     default: return PLAN_IF.easy;
   }
 }
@@ -62,11 +110,29 @@ export function plannedLoad(w: Pick<Workout, "type" | "status" | "distanceKm" | 
   return Math.round(tss(hours, intensity));
 }
 
-/** `formPct`: form as a share of fitness (see `formPct`), the scale the form bands are judged on. */
+const WORKOUT_SPORT: Partial<Record<WorkoutType, Sport>> = { cross: "other", strength: "strength" };
+
+/** A planned workout's load split into fitness and fatigue by its sport (cross-training as "other"). */
+export function plannedDayLoad(w: Pick<Workout, "type" | "status" | "distanceKm" | "durationMin" | "steps">, t: Threshold | null): DayLoad {
+  return split(plannedLoad(w, t), WORKOUT_SPORT[w.type] ?? "run");
+}
+
+export const NO_LOAD: DayLoad = { fitness: 0, fatigue: 0 };
+export const plusLoad = (a: DayLoad, b: DayLoad): DayLoad => ({ fitness: a.fitness + b.fitness, fatigue: a.fatigue + b.fatigue });
+/** Adds `l` to the day's load in `m`. */
+export function addLoad(m: Map<ISODate, DayLoad>, d: ISODate, l: DayLoad) {
+  m.set(d, plusLoad(m.get(d) ?? NO_LOAD, l));
+}
+/** One day of the fitness (42 d) and fatigue (7 d) averages. */
+export function stepLoad(ctl: number, atl: number, l: DayLoad): { ctl: number; atl: number } {
+  return { ctl: ctl + (l.fitness - ctl) / 42, atl: atl + (l.fatigue - atl) / 7 };
+}
+
+/** `formPct`: form as a share of fitness (see `formPct`). `load` is what the day added to fatigue. */
 export interface PmcPoint { date: ISODate; load: number; ctl: number; atl: number; tsb: number; formPct: number; projected?: boolean }
 
 /** CTL (42 d) / ATL (7 d) / TSB = yesterday's CTL − ATL. Starts from 0 at the first load. */
-export function pmc(loads: Map<ISODate, number>, from: ISODate, to: ISODate, future?: Map<ISODate, number>): PmcPoint[] {
+export function pmc(loads: Map<ISODate, DayLoad>, from: ISODate, to: ISODate, future?: Map<ISODate, DayLoad>): PmcPoint[] {
   const dates = [...loads.keys()].sort();
   const start = dates[0] && dates[0] < from ? dates[0] : from;
   let ctl = 0, atl = 0;
@@ -74,11 +140,10 @@ export function pmc(loads: Map<ISODate, number>, from: ISODate, to: ISODate, fut
   const end = future?.size ? [...future.keys()].sort().pop()! : to;
   for (const d of range(start, end > to ? end : to)) {
     const projected = d > to;
-    const load = projected ? future?.get(d) ?? 0 : loads.get(d) ?? 0;
+    const load = (projected ? future?.get(d) : loads.get(d)) ?? NO_LOAD;
     const tsb = ctl - atl, pct = formPct(tsb, ctl);
-    ctl += (load - ctl) / 42;
-    atl += (load - atl) / 7;
-    if (d >= from) out.push({ date: d, load, ctl: round(ctl), atl: round(atl), tsb: round(tsb), formPct: round(pct), ...(projected ? { projected } : {}) });
+    ({ ctl, atl } = stepLoad(ctl, atl, load));
+    if (d >= from) out.push({ date: d, load: Math.round(load.fatigue), ctl: round(ctl), atl: round(atl), tsb: round(tsb), formPct: round(pct), ...(projected ? { projected } : {}) });
   }
   return out;
 }

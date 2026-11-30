@@ -174,6 +174,7 @@ export const en = {
   "load.method.rTSS": "pace (rTSS)",
   "load.method.hrTSS": "heart rate (hrTSS)",
   "load.method.duration": "duration",
+  "load.counts": "counts {fit} % to fitness, {fat} % to fatigue",
 
   "threshold.title": "Threshold",
   "threshold.since": "since {date}",
@@ -453,6 +454,7 @@ export const sv: Record<keyof typeof en, string> = {
   "load.method.rTSS": "tempo (rTSS)",
   "load.method.hrTSS": "puls (hrTSS)",
   "load.method.duration": "tid",
+  "load.counts": "räknas {fit} % i kondition, {fat} % i trötthet",
 
   "threshold.title": "Tröskel",
   "threshold.since": "sedan {date}",

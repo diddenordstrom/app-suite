@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import * as t from "../db/schema";
 import * as repo from "../repo";
-import { ctxFor, loadSeries, planEnd, runMetrics, stepRefs, weekSummaries, weekSummariesWithHistory, type Ctx } from "../analysis";
+import { ctxFor, loadOf, loadSeries, planEnd, runMetrics, stepRefs, weekSummaries, weekSummariesWithHistory, type Ctx } from "../analysis";
 import { blockEnd, blockOn } from "../../shared/blocks";
 import { addDays, monthEnd, monthStart, range, daysBetween } from "../../shared/dates";
 import { summarizeMonth } from "../../shared/compliance";
@@ -14,7 +14,7 @@ import { carbsPerHour, durability, fuelAdvice, giScore, srpeLoad } from "../../s
 import { longestStep } from "../../shared/blocks";
 import { longRunCatchUp, reviewWeek } from "../../shared/weekreview";
 import { hardSession, keyFixes, lowFormPlan, missedSessions, movePlan, rebalance, todaySessions, tooFastEasy, tooHardPlan, TODAY } from "../../shared/today";
-import { activityLoad, plannedLoad } from "../../shared/load";
+import { plannedLoad } from "../../shared/load";
 import { router } from "./util";
 import { bestEffortsView, perfData, racePrediction, racePredictions, vo2maxView } from "../performance";
 
@@ -100,7 +100,7 @@ export function overviewRoutes(db: Db) {
     const block = blockOn(ctx.today, repo.listBlocks(db, ctx.userId));
     // A session much harder than planned in the last days: the first step of the dial (docs/decisions/fartlek-adaptive-engine.md).
     const recent = sw.all.flatMap((w) => w.sessions).filter((x) => x.activity && (x.outcome === "done" || x.outcome === "short"));
-    const hard = hardSession(recent.map((x) => ({ workout: x.workout, actual: activityLoad(x.activity!, thresholdOn(ctx.thresholds, x.workout.date)).load, planned: plannedLoad(x.workout, thresholdOn(ctx.thresholds, x.workout.date)) })), ctx.today);
+    const hard = hardSession(recent.map((x) => ({ workout: x.workout, actual: loadOf(ctx, x.activity!).load, planned: plannedLoad(x.workout, thresholdOn(ctx.thresholds, x.workout.date)) })), ctx.today);
     const tooHard = hard ? tooHardPlan(hard, week.sessions, ctx.today, weekEnd, runDays, { score: ready.score, units: ctx.settings.units }) : null;
     // Monday's check-in: how last week went (the card shows it through the first days of the week, docs/decisions/fartlek-adaptive-engine.md).
     const prevWeek = weeks.find((w) => w.weekStart === addDays(week.weekStart, -7));

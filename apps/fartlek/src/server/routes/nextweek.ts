@@ -8,7 +8,7 @@ import { BLOCK, tolerance } from "../../shared/blockplan";
 import { addDays, weekStartOf, type ISODate } from "../../shared/dates";
 import { blockOn } from "../../shared/blocks";
 import { crossLoadPerDay } from "../../shared/coach";
-import { plannedLoad, pmc } from "../../shared/load";
+import { addLoad, plannedDayLoad, pmc, type DayLoad } from "../../shared/load";
 import { asWeekSuggestion, suggestWeek, weekAsBlock } from "../../shared/blockplan";
 import { planRange } from "../../shared/planrange";
 import { daysAdvice, extraDaysOf, formHeavy, isTimed, NEXT, rungBefore, type BackoffWhy, type ExtraDays, type PastWeek, type SuggestItem, type SuggestType, type WeekSeed } from "../../shared/nextweek";
@@ -64,10 +64,10 @@ export function seedFor(ctx: Ctx, weekStart: ISODate, o: { formOverTarget?: bool
   const dayBefore = addDays(weekStart, -1);
 
   // Planned load (and the other-sports habit) from tomorrow up to the week, like the block coach projects it.
-  const future = new Map<ISODate, number>();
+  const future = new Map<ISODate, DayLoad>();
   for (let d = addDays(ctx.today, 1); d <= dayBefore; d = addDays(d, 1)) future.set(d, crossLoadPerDay(crossMin));
   for (const w of repo.listWorkouts(ctx.db, ctx.userId, addDays(ctx.today, 1), dayBefore)) {
-    if (future.has(w.date)) future.set(w.date, future.get(w.date)! + plannedLoad(w, thr));
+    if (future.has(w.date)) addLoad(future, w.date, plannedDayLoad(w, thr));
   }
   const from = addDays(weekStart, -7 * PAST_WEEKS);
   const points = new Map(pmc(loadsWithToday(ctx), from < ctx.today ? from : ctx.today, ctx.today, future).map((p) => [p.date, p]));

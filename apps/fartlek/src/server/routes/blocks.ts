@@ -7,7 +7,7 @@ import { ctxFor, loadSeries, loadsWithToday, openToday, stepRefs, weekSummariesW
 import { addDays, daysBetween, weekStartOf, type ISODate } from "../../shared/dates";
 import { COACH, project, suggest, type CoachInput } from "../../shared/coach";
 import { plannedKmOf } from "../../shared/compliance";
-import { plannedLoad } from "../../shared/load";
+import { addLoad, plannedDayLoad, sportOf, type DayLoad } from "../../shared/load";
 import type { StepLang, StepRefs } from "../../shared/steps";
 import { thresholdOn } from "../../shared/threshold";
 import { blockEnd, checkEdges, raceHints, runPoints, spikeOf, summarizeBlock, type Push, type RunPoint } from "../../shared/blocks";
@@ -98,7 +98,7 @@ function planText(ctx: Ctx, existing: Block | null, startWeek: string, text: str
 export function crossHabit(ctx: Ctx): number {
   const days = COACH.cross.historyWeeks * 7;
   const secs = repo.listActivities(ctx.db, ctx.userId, { from: addDays(ctx.today, -(days - 1)), to: ctx.today })
-    .filter((a) => !a.isRun).reduce((s, a) => s + a.durationS, 0);
+    .filter((a) => !a.isRun && sportOf(a.typeKey) !== "walk").reduce((s, a) => s + a.durationS, 0);
   return Math.round(secs / 60 / COACH.cross.historyWeeks / 5) * 5;
 }
 
@@ -196,11 +196,11 @@ function coachInputs(ctx: Ctx, startWeek: ISODate, plan: TextPlan, crossMin: num
     .find((r) => (r.priority === "A" || r.priority === "B") && r.date > ctx.today && r.date >= startWeek && r.date <= addDays(blockEnd, COACH.race.afterDays)) ?? null;
   const end = race && race.date > blockEnd ? race.date : blockEnd;
   const thr = thresholdOn(ctx.thresholds, ctx.today);
-  const outside = new Map<ISODate, number>();
+  const outside = new Map<ISODate, DayLoad>();
   if (end > ctx.today) {
     for (const w of repo.listWorkouts(ctx.db, ctx.userId, addDays(ctx.today, 1), end)) {
       if (w.date >= startWeek && w.date <= blockEnd) continue;
-      outside.set(w.date, (outside.get(w.date) ?? 0) + plannedLoad(w, thr));
+      addLoad(outside, w.date, plannedDayLoad(w, thr));
     }
   }
   const before = kmByDay(ctx, addDays(startWeek, -21), addDays(startWeek, -1));

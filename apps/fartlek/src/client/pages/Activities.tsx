@@ -14,6 +14,17 @@ import { PlannedCard, stepBands } from "../stepresults";
 import { fmtDuration } from "@/shared/format";
 import { PAIN_AREAS, type PainEntry } from "@/shared/types";
 import { DRIFT, type ActivityLog } from "@/shared/activitylog";
+import { SPORT_FACTORS, type ActivityLoad } from "@/shared/load";
+
+/** How the load was measured, and for other sports how much of it counts towards fitness and fatigue. */
+function loadSub(l: ActivityLoad, trimp: number | null): string {
+  const f = SPORT_FACTORS[l.sport];
+  return [
+    t(`load.method.${l.method}`),
+    trimp != null ? `TRIMP ${trimp}` : null,
+    l.sport !== "run" ? t("load.counts", { fit: Math.round(f.fitness * 100), fat: Math.round(f.fatigue * 100) }) : null,
+  ].filter(Boolean).join(" · ");
+}
 
 function PainChips({ pain }: { pain: PainEntry[] }) {
   return <>{pain.map((p) => <Badge key={p.id} tone={p.level >= 5 ? "danger" : "warning"} >{painArea(p.area)} {p.level}/10</Badge>)}</>;
@@ -125,7 +136,7 @@ export function ActivityPage() {
         <Stat label={t("stat.pace")} value={a.isRun ? fmt.pace(pace) : "–"}
           sub={data.avgCadence != null ? t("activity.cadenceSub", { spm: data.avgCadence }) : undefined} />
         <Stat label={t("stat.avgMaxHr")} value={a.avgHr ? `${Math.round(a.avgHr)} / ${a.maxHr ? Math.round(a.maxHr) : "–"}` : "–"} />
-        <Stat label={t("load.title")} value={data.metrics.load.load} sub={data.metrics.trimp != null ? `${t(`load.method.${data.metrics.load.method}`)} · TRIMP ${data.metrics.trimp}` : t(`load.method.${data.metrics.load.method}`)} />
+        <Stat label={t("load.title")} value={data.metrics.load.load} sub={loadSub(data.metrics.load, data.metrics.trimp)} />
         <Stat label={t("easy.score")} value={data.metrics.easyScore != null && !a.thresholdFlag ? `${Math.round(data.metrics.easyScore * 100)}%` : "–"}
           sub={settings.easyHigh ? t("easy.atOrBelow", { hr: settings.easyHigh }) : t("easy.zones12")} />
       </Card>
