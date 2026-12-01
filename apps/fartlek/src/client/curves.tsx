@@ -1,4 +1,4 @@
-import { useMemo, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useState, type PointerEvent } from "react";
 import { niceTicks } from "@homelab/ui";
 import { fmtDuration } from "../shared/format";
 import type { ActivityDetail } from "./types";
@@ -9,12 +9,17 @@ import { useFmt } from "./prefs";
  * The activity's curves as stacked panels on one time axis (docs/decisions/fartlek-structured-workouts.md):
  * pace with elevation shaded behind it (elevation is what explains a slow stretch), heart rate, and
  * cadence. Each panel stays readable on its own; one crosshair runs through all of them, and the line
- * above reads out every value at that moment.
+ * above reads out every value at that moment. The time axis can be zoomed (drag a stretch with the
+ * mouse, or use the buttons, which also work on touch); each panel then rescales to what is in view,
+ * so a stride or the last kilometres of a marathon fill the panel instead of a sliver of it.
  */
 
 type Point = ActivityDetail["series"][number];
 type Key = "pace" | "hr" | "cad";
 
+/** Shortest stretch the zoom can show, in seconds. */
+const MIN_SPAN = 20;
+const ZOOM_BTN = "inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-border px-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground";
 const H = 100; // viewBox height of every panel; the box itself sets the drawn height
 /** Label column beside each panel: narrower on phones. */
 const COLS = "grid grid-cols-[3.25rem_minmax(0,1fr)] sm:grid-cols-[4.5rem_minmax(0,1fr)]";
@@ -45,19 +50,34 @@ function linePath(series: Point[], x: (t: number) => number, val: (p: Point) => 
   return d.trim();
 }
 
-export function Curves({ series, bands: bandsIn = [] }: { series: Point[]; bands?: CurveBand[] }) {
+/** Index of the first point at or after time `tt` (series is ordered by time). */
+function lowerBound(series: Point[], tt: number): number {
+  let lo = 0, hi = series.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (series[mid].t < tt) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+
+export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Point[]; bands?: CurveBand[] }) {
   // The caller builds bands on every render; keep the same array while they are the same, so the
   // paths aren't rebuilt on every pointer move.
   const bandsKey = JSON.stringify(bandsIn);
   const bands = useMemo(() => JSON.parse(bandsKey) as CurveBand[], [bandsKey]);
   const fmt = useFmt();
   const [hover, setHover] = useState<number | null>(null);
+  // Zoom window in activity seconds (null = whole activity) and a drag selection in progress (fractions of the view).
+  const [win, setWin] = useState<[number, number] | null>(null);
+  const [drag, setDrag] = useState<[number, number] | null>(null);
+  useEffect(() => { setWin(null); setDrag(null); }, [seriesAll]);
+  const T0 = seriesAll[0]?.t ?? 0, T1 = seriesAll.at(-1)?.t ?? 1;
+  const w0 = win?.[0] ?? T0, w1 = win?.[1] ?? T1;
   const imperial = fmt.units === "imperial";
   const elev = (m: number) => `${Math.round(imperial ? m * 3.28084 : m)} ${imperial ? "ft" : "m"}`;
   const paceOf = (p: Point) => (p.pace && p.pace < 900 ? p.pace : null);
 
   const view = useMemo(() => {
-    const t0 = series[0]?.t ?? 0, t1 = series.at(-1)?.t ?? 1;
+    const t0 = w0, t1 = w1;
+    // Only what is in view, plus one point either side so lines run to the edges.
+    const series = seriesAll.slice(Math.max(0, lowerBound(seriesAll, t0) - 1), lowerBound(seriesAll, t1 + 1e-6) + 1);
     const x = (tt: number) => ((tt - t0) / Math.max(1, t1 - t0)) * 1000;
     const scale = ([lo, hi]: [number, number], invert: boolean) => (v: number) => Math.min(H, Math.max(0, (invert ? (v - lo) / (hi - lo) : 1 - (v - lo) / (hi - lo)) * H));
     const panels: Panel[] = [];
@@ -96,19 +116,53 @@ export function Curves({ series, bands: bandsIn = [] }: { series: Point[]; bands
       panels.push({ key: "cad", label: t("stat.cadence"), color: "var(--chart-4)", height: 72, invert: false,
         top: String(Math.round(dom[1])), bottom: String(Math.round(dom[0])), d: linePath(series, x, cadOf, scale(dom, false)), area: null, targets: [] });
     }
-    const ticks = niceTicks(0, (t1 - t0) / 60, 5).filter((m) => m * 60 <= t1 - t0).map((m) => ({ left: (x(t0 + m * 60) / 10), label: fmtDuration(m * 60) }));
+    const ticks = niceTicks(t0 / 60, t1 / 60, 5).map((m) => ({ left: (x(m * 60) / 10), label: fmtDuration(m * 60) }));
     const spans = bands.map((b) => ({ x: x(b.from), w: x(b.to) - x(b.from) }));
     return { panels, ticks, spans, hasAlt: panels[0]?.area != null };
-  }, [series, fmt, bands]);
+  }, [seriesAll, fmt, bands, w0, w1]);
 
   if (!view.panels.length) return null;
 
-  const onMove = (e: PointerEvent<HTMLDivElement>) => {
+  const full = T1 - T0, span = w1 - w0, zoomed = win != null;
+  const timeAt = (f: number) => w0 + f * span;
+  const fracOf = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    setHover(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)));
+    return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
   };
-  const idx = hover == null ? null : Math.round(hover * (series.length - 1));
-  const p = idx == null ? null : series[idx];
+  /** Show [a, b] (seconds), kept inside the activity and no tighter than MIN_SPAN; the whole activity clears the zoom. */
+  const zoomTo = (a: number, b: number) => {
+    const sp = Math.min(full, Math.max(MIN_SPAN, b - a));
+    if (sp >= full - 0.5) { setWin(null); return; }
+    const lo = Math.min(T1 - sp, Math.max(T0, (a + b) / 2 - sp / 2));
+    setWin([lo, lo + sp]);
+  };
+  const mid = (w0 + w1) / 2;
+  const canZoomIn = span > MIN_SPAN + 0.5;
+  const reset = () => { setWin(null); setDrag(null); };
+
+  // A mouse (or pen) drag selects a stretch to zoom into; a finger keeps scrubbing, and zooms with the buttons.
+  const onDown = (e: PointerEvent<HTMLDivElement>) => {
+    const f = fracOf(e);
+    setHover(f);
+    if (e.pointerType === "touch" || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag([f, f]);
+  };
+  const onMove = (e: PointerEvent<HTMLDivElement>) => {
+    const f = fracOf(e);
+    setHover(f);
+    setDrag((d) => (d ? [d[0], f] : d));
+  };
+  const onUp = () => {
+    if (!drag) return;
+    const [a, b] = [Math.min(...drag), Math.max(...drag)];
+    setDrag(null);
+    // Ignore a plain click or a sliver.
+    if ((b - a) * span >= 3 && b - a > 0.01) zoomTo(timeAt(a), timeAt(b));
+  };
+
+  const idx = hover == null ? null : Math.min(seriesAll.length - 1, lowerBound(seriesAll, timeAt(hover)));
+  const p = idx == null ? null : seriesAll[idx];
   const readout = p ? [
     fmtDuration(p.t),
     paceOf(p) != null ? `${t("stat.pace").toLowerCase()} ${fmt.pace(paceOf(p))}` : null,
@@ -119,10 +173,17 @@ export function Curves({ series, bands: bandsIn = [] }: { series: Point[]; bands
 
   return (
     <div className="space-y-1.5">
-      <div className="text-xs sm:text-sm">
+      <div className="flex items-start justify-between gap-2 text-xs sm:text-sm">
         <span aria-live="polite" className={`block min-h-5 tabular-nums ${readout ? "" : "text-muted-foreground"}`}>
-          {readout ?? [t("activity.curvesHint"), view.hasAlt ? t("activity.elevationBehind") : null, bands.length ? t("pva.bandsLegend") : null].filter(Boolean).join(" ")}
+          {readout ?? [t("activity.curvesHint"), t("activity.zoomHint"), view.hasAlt ? t("activity.elevationBehind") : null, bands.length ? t("pva.bandsLegend") : null].filter(Boolean).join(" ")}
         </span>
+        <div className="flex shrink-0 gap-1" role="group" aria-label={t("activity.zoom")}>
+          {zoomed && <button type="button" className={ZOOM_BTN} aria-label={t("activity.panLeft")} disabled={w0 <= T0 + 0.5} onClick={() => zoomTo(w0 - span / 2, w1 - span / 2)}>‹</button>}
+          {zoomed && <button type="button" className={ZOOM_BTN} aria-label={t("activity.panRight")} disabled={w1 >= T1 - 0.5} onClick={() => zoomTo(w0 + span / 2, w1 + span / 2)}>›</button>}
+          <button type="button" className={ZOOM_BTN} aria-label={t("activity.zoomIn")} disabled={!canZoomIn} onClick={() => zoomTo(mid - span / 4, mid + span / 4)}>+</button>
+          <button type="button" className={ZOOM_BTN} aria-label={t("activity.zoomOut")} disabled={!zoomed} onClick={() => zoomTo(mid - span, mid + span)}>−</button>
+          {zoomed && <button type="button" className={`${ZOOM_BTN} px-2`} onClick={reset}>{t("activity.zoomReset")}</button>}
+        </div>
       </div>
       {view.panels.map((pn) => (
         <div key={pn.key} className={`${COLS} gap-2`}>
@@ -131,14 +192,16 @@ export function Curves({ series, bands: bandsIn = [] }: { series: Point[]; bands
             <span className="text-xs font-semibold" style={{ color: pn.color }}>{pn.label}</span>
             <span>{pn.bottom}</span>
           </div>
-          <div className="relative cursor-crosshair touch-pan-y border-b border-border" style={{ height: pn.height }}
-            onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
+          <div className="relative cursor-crosshair touch-pan-y select-none border-b border-border" style={{ height: pn.height }}
+            onPointerMove={onMove} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={() => setDrag(null)} onDoubleClick={reset}
+            onPointerLeave={() => { if (!drag) setHover(null); }}>
             <svg role="img" aria-label={t("activity.curveOver", { metric: pn.label })} viewBox={`0 0 1000 ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
               {view.spans.map((b, k) => <rect key={k} x={b.x} y={0} width={b.w} height={H} fill="var(--signature)" opacity={0.08} />)}
               {pn.area && <path d={pn.area} fill="var(--muted-foreground)" opacity={0.16} />}
               {pn.targets.map((b, k) => <rect key={k} x={b.x} y={b.y} width={b.w} height={b.h} fill="var(--signature)" opacity={0.22} />)}
               <path d={pn.d} fill="none" stroke={pn.color} strokeWidth={1.6} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </svg>
+            {drag && <div aria-hidden className="pointer-events-none absolute inset-y-0 bg-foreground/10" style={{ left: `${Math.min(...drag) * 100}%`, width: `${Math.abs(drag[1] - drag[0]) * 100}%` }} />}
             {hover != null && <div aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-foreground/60" style={{ left: `${hover * 100}%` }} />}
           </div>
         </div>
