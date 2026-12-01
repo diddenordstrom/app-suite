@@ -3,7 +3,7 @@ title: Fartlek keeps form in one build window, and lighter weeks recover to its 
 summary: The build band is −10 % to −30 % of fitness everywhere (charts and guards); a lighter week ends back at −10 %, made lighter than 70 % when that doesn't get there; a block that starts within 5 points of −30 % starts lighter; plus what was agreed for the long-term marathon engine and not built yet
 type: decision
 status: accepted
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Fartlek keeps form in one build window, and lighter weeks recover to its top
@@ -37,14 +37,14 @@ Settled in a chat on 2026-11-30, after comparing a 16-week sub-3 marathon plan f
 
 ## Agreed, not built yet
 
-From the same chat, to build next and check on the simulator:
+From the same chat, to build next and check on the simulator. Gone through again on 2026-12-01; what was built then is marked.
 
-- **Reference plans in `apps/fartlek/sim/`** with their key numbers (peak week, long runs of 29 km or more, km at marathon pace, quality sessions a week), so every engine change can be compared with them. The first runner is in place ([`sub3-marathon-16.json`](../../apps/fartlek/sim/sub3-marathon-16.json)); the plan it stands for: about 63 → 100 km a week, seven long runs of 29–35 km, 2–3 quality sessions a week, a three-week taper. The engine for the same runner: 52 → 69.5 km, two runs of 30 km, race-day form +12.
-- **Both 10 % rules kept apart:** weekly growth may be looser in a marathon block (about +15–20 % a build week, under 30 % over two weeks); the 30-day session rule stays.
-- **The long-run ladder steps 10 %** (was 8 %, `TUNE.long.stepShare`), and the long run's share of the week is not what holds it back; grow the week instead of letting the long run take more of it.
-- **A second threshold session, just under threshold** (6 × 1 km, 5 × 2 km, 3 × 3 km), when the runner has five or more run days. Variety by rep length, not by going faster.
-- **A floor for easy runs** of about 35–40 minutes: a week that can't fill its days at that length drops a day or merges two easy runs into a medium-long run, instead of many 3.5 km runs.
-- **The peak week 4–5 weeks out**, and the week 3 weeks out at about 90 % of it; the taper stays two weeks (Bosquet 2007).
+- **Reference plans in `apps/fartlek/sim/`** with their key numbers (peak week, long runs of 29 km or more, km at marathon pace, quality sessions a week), so every engine change can be compared with them. The first runners are in place ([`sub3-marathon-16.json`](../../apps/fartlek/sim/sub3-marathon-16.json), [`intermediate-marathon-12.json`](../../apps/fartlek/sim/intermediate-marathon-12.json)); the plan the first stands for: about 63 → 100 km a week, seven long runs of 29–35 km, 2–3 quality sessions a week, a three-week taper. *Later (2026-12-01): more plans have to be collected first.*
+- **Both 10 % rules kept apart** (built 2026-12-01): weekly growth is looser in an A marathon's build and specific weeks; the 30-day session rule stays. See [marathon weekly growth](fartlek-marathon-weekly-growth.md).
+- **The long-run ladder steps 10 %** (built 2026-12-01; was 8 %, `TUNE.long.stepShare`), and the long run's share of the week is not what holds it back; grow the week instead of letting the long run take more of it. The step now meets the spike rule, so the ladder climbs as fast as the 30-day rule allows.
+- **A second threshold session, just under threshold** (6 × 1 km, 5 × 2 km, 3 × 3 km), when the runner has five or more run days. Variety by rep length, not by going faster. *Confirmed 2026-12-01, not built yet.*
+- **A floor for easy runs** (built 2026-12-01): 30 minutes at easy pace (`NEXT.easyFloorMin`; 5 km without an easy pace). A day goes when its easy runs would be under it, as long as the days left can carry the rest; so a week merges two short runs into a medium-long one instead of many 3.5 km runs. The other sessions keep the 3 km minimum (`NEXT.easyMinKm`).
+- **The peak week 4–5 weeks out**, and the week 3 weeks out at about 90 % of it; the taper stays two weeks (Bosquet 2007). *Confirmed 2026-12-01, not built yet.*
 
 ## Passed over
 

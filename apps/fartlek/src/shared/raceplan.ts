@@ -103,7 +103,7 @@ export const lighterWip = (w: number) => w >= 5 && w % 4 === 1;
 
 /**
  * The long-run track of a marathon, from the week the race is in (`raceWeek`) and the other races on the road: the targets of
- * `RACE_PLAN.track`, and before each the rungs counted back with the long run's growth rule (+8 %, at least 1 km, never 10 %
+ * `RACE_PLAN.track`, and before each the rungs counted back with the long run's growth rule (`TUNE.long.stepShare`, at least 1 km, never 10 %
  * over the longest of 30 days), skipping lighter weeks and the weeks of a B race and its recovery, down to `chainFloorKm`.
  * No 30 km+ run within `bNear` weeks of a B race (a B race counts as a run of its distance, which `longestKm` carries).
  * Pure and cheap: the engine asks for it per block and per skeleton.

@@ -8,7 +8,7 @@
  *
  * Deliberately NOT here, because a bad value can hurt the runner. They stay constants where they are:
  *  - the spike rule, no session more than 10 % over the longest run of 30 days (`NEXT.spike`, `NEXT.spikeDays`)
- *  - the weekly growth, +10 % (`COACH.weekGrowth`), the km-ramp limits (`COACH.rampCap`, `COACH.rampRisk`)
+ *  - the weekly growth, +10 % (`COACH.weekGrowth`; +17.5 % in a marathon plan's build weeks, `COACH.marathonGrowth`), the km-ramp limits (`COACH.rampCap`, `COACH.rampRisk`)
  *    and the re-entry growth (`NEXT.reentryGrowth`) and tolerance fade (`BLOCK.tolerance`)
  *  - the form bands that decide a block is too hard or too easy (`COACH.floor`, `COACH.goal`)
  *  - the share of threshold work (`NEXT.qualityMax`), the threshold ladder and the long-run ceiling in km and minutes
@@ -30,7 +30,7 @@ export const TUNE = {
    * week's long run is held to it. The ladder steps by `stepShare` of the longest run, at least `stepMinKm`,
    * and never past the spike rule.
    */
-  long: { floorShare: 0.3, extraShare: 0.2, kmScale: 40, maxShare: 0.6, stepShare: 0.08, stepMinKm: 1 },
+  long: { floorShare: 0.3, extraShare: 0.2, kmScale: 40, maxShare: 0.6, stepShare: 0.1, stepMinKm: 1 },
   /** An easy run is at most this share of the long run, so what is left after the long run and threshold is split into as many as that takes. */
   easy: { ofLong: 0.5 },
   /**

@@ -98,13 +98,13 @@ describe("projectSkeleton", () => {
     expect(got).toEqual([
       // The long run follows the marathon's track (docs/decisions/fartlek-marathon-long-run-plan.md): 27 km at wip 12, the rung
       // before 30 at wip 11 and 30+ at 10, 6 and 4 (32 where the week carries it at half), 27 at wip 3, 40 % of the week between.
-      "16 b 45 19.5", "15 b 49.5 21", "14 b 54 22.5", "13 l 37.5 15.5", "12 b 54 24.5", "11 b 57.5 26.5", "10 b 60 28.5", "9 l 42 17.5",
-      "8 b 58 23", "7 b 63 25", "6 b 66 31", "5 l 46 18.5", "4 b 66 31", "3 b 72.5 27", "2 taper 50.5 20", "1 race 36 null",
+      "16 b 45 20", "15 b 49.5 22", "14 b 54 24", "13 l 37.5 16", "12 b 54 26.5", "11 b 57.5 27.5", "10 b 60 30", "9 l 42 17.5",
+      "8 b 58 23", "7 b 63 25", "6 b 66 32", "5 l 46 18.5", "4 b 66 32", "3 b 72.5 27", "2 taper 50.5 20", "1 race 36 null",
       "rec recovery 10.5 3", "rec recovery 32.5 9.5", "rec recovery 47 14", "rec recovery 58 16",
     ]);
     expect(sk.weeks.map((w) => w.phase)).toEqual([...Array(4).fill("base"), ...Array(6).fill("build"), ...Array(4).fill("specific"), "taper", "race", ...Array(4).fill("recovery")]);
     expect(sk.peakKm).toBe(72.5);
-    expect(sk.longPeak).toEqual({ weekStart: "2027-02-08", km: 31, wip: 6 });
+    expect(sk.longPeak).toEqual({ weekStart: "2027-02-08", km: 32, wip: 6 });
   });
 
   it("holds the long run in the weeks before the taper", () => {
@@ -222,11 +222,11 @@ describe("the marathon's long-run track (docs/decisions/fartlek-marathon-long-ru
 
   it("counts the rungs back with the long run's growth rule, skipping lighter weeks", () => {
     const t = longTrack(RACE_WEEK, []);
-    // 30 km needs 28 the week before it (+8 %), 28 needs 26, and so on down to the floor of the rungs; wip 13 is a lighter week.
-    expect(t.stepNeed(11)).toBe(28);
-    expect(t.stepNeed(14)).toBe(25);
+    // 30 km needs 27.5 the week before it (+10 %), 27 needs 24.5, and so on down to the floor of the rungs; wip 13 is a lighter week.
+    expect(t.stepNeed(11)).toBe(27.5);
+    expect(t.stepNeed(14)).toBe(24.5);
     expect(t.stepNeed(13)).toBe(0);
-    expect(t.stepNeed(15)).toBe(23);
+    expect(t.stepNeed(15)).toBe(22.5);
     // Weeks far out have no rung: the base's own ladder serves.
     expect(t.stepNeed(30)).toBe(0);
   });
@@ -252,7 +252,7 @@ describe("the marathon's long-run track (docs/decisions/fartlek-marathon-long-ru
     // A B half in wip 15's week (the week of 2026-12-07), one recovery week (wip 14): wip 13 is not lighter, wip 17 and 9 still are.
     const t = longTrack(RACE_WEEK, [{ date: "2026-12-12", distanceKm: 21.1 }]);
     expect([17, 13, 9].map((w) => t.lighter(w))).toEqual([true, false, true]);
-    expect(t.stepNeed(13)).toBe(25);
+    expect(t.stepNeed(13)).toBe(24.5);
     expect(t.stepNeed(14)).toBe(0);
     expect(longTrack(RACE_WEEK, []).lighter(13)).toBe(true);
   });

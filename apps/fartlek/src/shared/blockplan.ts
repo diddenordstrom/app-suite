@@ -1,6 +1,6 @@
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import { COACH, crossLoadPerDay, itemLoad } from "./coach";
-import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, evaluate, growthBase, longFor, longRun, NEXT, weekCapWith, rung, spikeMax, thresholdReps, whyOf, withinQuality, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
+import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, evaluate, growthBase, longFor, longRun, NEXT, weekCapWith, marathonWeekCap, rung, spikeMax, thresholdReps, whyOf, withinQuality, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
 import { stridesOf, type StepRefs } from "./steps";
 import type { Threshold } from "./types";
 import { tune } from "./tuning";
@@ -464,7 +464,11 @@ function volumes(seed: BlockSeed, scale: number, given: number[] = []): Volume[]
       const prev = out.at(-1)?.km ?? window.at(-1) ?? 0;
       v = { km: fixed[i] ?? floorHalf(prev * tune().lighter.volume), cap: prev, reentry: false, lighter, role };
     } else {
-      const grown = noHistory && !out.length ? { cap: NEXT.startKm, reentry: false } : blockWeekCap(window, Math.max(seed.tolerance.km, backToKm));
+      // A build or specific week of an A marathon's plan grows faster (docs/decisions/fartlek-marathon-weekly-growth.md): its
+      // looser cap is also its aim, so the block climbs every build week instead of 10 % over the whole block. Base weeks don't.
+      const marathonBuild = !!seed.track && !!seed.longShareFrom && addDays(seed.startWeek, i * 7) >= seed.longShareFrom;
+      const tolKm = Math.max(seed.tolerance.km, backToKm);
+      const grown = noHistory && !out.length ? { cap: NEXT.startKm, reentry: false } : marathonBuild ? marathonWeekCap(window, tolKm) : blockWeekCap(window, tolKm);
       // A marathon's week at a long-run target may go back to the level it had before a lighter week (no more than that): the mean of
       // the three weeks would otherwise keep it a little under, and the long run it carries a little short of its target.
       const wip = seed.track ? wipOf(addDays(seed.startWeek, i * 7), seed.track.raceDate) : 0;
@@ -476,7 +480,7 @@ function volumes(seed: BlockSeed, scale: number, given: number[] = []): Volume[]
       // A marathon's week on the track grows toward the km that carry its long run (and the runs after it), never past the caps below.
       // At low volume the ramp's 5–10 % is a km or two: each build week may climb `NEXT.lowStepKm` instead (docs/decisions/fartlek-low-volume-growth.md).
       const step = anchor < NEXT.lowVolumeKm ? anchor + NEXT.lowStepKm * built : 0;
-      const aim = Math.max(anchor * (tune().ramp.from + (tune().ramp.to - tune().ramp.from) * at), carry, step) * scale;
+      const aim = Math.max(marathonBuild ? cap : anchor * (tune().ramp.from + (tune().ramp.to - tune().ramp.from) * at), carry, step) * scale;
       // The first week is never bigger than the week button's suggestion: after a jump that one backs off.
       const first = (i === 0 ? Math.min(seed.firstWeekMax ?? Infinity, seed.backKm ?? Infinity) : Infinity);
       // The runner's own cap for the race holds every build week (a lower ceiling, never a higher one).
@@ -512,7 +516,8 @@ interface Shape { scale: number; tempo: boolean; second: number; crossMin: numbe
  * build week; the lighter week has 70 % of both.
  */
 function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] {
-  const vols = volumes(seed, shape.scale).map((v, i) => (kms?.[i] == null ? v : { ...v, km: kms[i] }));
+  // Given km (a fitted or deepened week) feed the weeks after them, so a taper is a share of the peak that is planned.
+  const vols = volumes(seed, shape.scale, kms ?? []);
   const buildIdx = vols.map((v, i) => (v.lighter ? -1 : vols.slice(0, i + 1).filter((x) => !x.lighter).length - 1));
   const builds = buildIdx.filter((b) => b >= 0).length;
   // The long run steps up from the longest long run before it; the 30-day rule counts any run.

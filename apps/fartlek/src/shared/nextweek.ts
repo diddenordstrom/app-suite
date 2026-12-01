@@ -56,8 +56,15 @@ export const NEXT = {
   /** With fewer run days than this and a week of at least `moreDaysKm`, the dialog suggests another run day. */
   moreDays: 4,
   moreDaysKm: 30,
-  /** Easy runs shorter than this are folded into the others. */
+  /** No session is planned shorter than this (a long run, a recovery week's long run, a double). */
   easyMinKm: 3,
+  /**
+   * An easy run is at least this many minutes at easy pace (`easyFloorKm`), or `easyFloorFallbackKm` without one: a week
+   * that can't fill its run days at that length leaves a day free, so the others grow towards medium-long runs instead of
+   * many 3.5 km runs (docs/decisions/fartlek-form-window.md).
+   */
+  easyFloorMin: 30,
+  easyFloorFallbackKm: 5,
   /** Run days a week's volume calls for: from this many km a week, this many days. */
   /** A week that falls this many km short of its target on the days it has needs another day. */
   /** A week for someone with no run history. */
@@ -524,6 +531,21 @@ export function weekCapWith(kmBefore: number[], tolKm: number): { cap: number; r
   return { cap: normal, reentry: false };
 }
 
+/**
+ * Most km a build or specific week of an A marathon's plan can have: `COACH.marathonGrowth` on the growth base, at most
+ * `COACH.marathonTwoWeeks` over the growth base a week earlier, inside the km ramp; never under the careful cap (`weekCapWith`).
+ */
+export function marathonWeekCap(kmBefore: number[], tolKm: number): { cap: number; reentry: boolean } {
+  const careful = weekCapWith(kmBefore, tolKm);
+  const last3 = kmBefore.slice(-3);
+  const s3 = last3.reduce((a, b) => a + b, 0);
+  // Two weeks back on the same growth base (a lighter week there is lifted by the mean, as in `growthBase`).
+  const twoAgo = kmBefore.length > 1 ? growthBase(kmBefore.slice(0, -1)).base : 0;
+  const ramp = last3.some((k) => k <= 0) ? Infinity : (COACH.rampCap * s3) / (4 - COACH.rampCap);
+  const loose = Math.min(growthBase(kmBefore).base * COACH.marathonGrowth, twoAgo > 0 ? twoAgo * COACH.marathonTwoWeeks : Infinity, ramp);
+  return loose > careful.cap ? { cap: loose, reentry: false } : careful;
+}
+
 /** Most km at threshold a week may have: `qualityMax` of its run km, never less than the first rung. */
 export function qualityCapKm(km: number, refs: StepRefs): number {
   const first = NEXT.ladder[0];
@@ -614,6 +636,11 @@ export function build(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay
   return items.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** The shortest easy run worth a day: `NEXT.easyFloorMin` minutes at easy pace, in half km. */
+export function easyFloorKm(refs: Pick<StepRefs, "easyPace">): number {
+  return refs.easyPace ? half((NEXT.easyFloorMin * 60) / refs.easyPace) : NEXT.easyFloorFallbackKm;
+}
+
 function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" | "refs" | "extra">, shape: Shape): SuggestItem[] {
   const { days, slots, longDay } = daysOf(seed);
   const items: SuggestItem[] = [];
@@ -665,14 +692,17 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
   // the last ones stay free.
   let easyDays = others.filter((d) => !thrDays.includes(d));
   let rest = total - used;
-  const easyMax = Math.max(NEXT.easyMinKm, tune().easy.ofLong * items[0].km);
+  const floor = easyFloorKm(seed.refs);
+  const easyMax = Math.max(floor, tune().easy.ofLong * items[0].km);
   // As many easy runs as keep each under its share of the long run, and at least as many as the week's volume
   // calls for (`daysFor`: 5 run days from 50 km): otherwise a growing long run lets the easy runs grow with it,
   // a free day never changes the plan, and the week is never offered the day it needs.
   const want = Math.max(1, Math.ceil(rest / easyMax - 1e-9), daysFor(total) - 1 - thr.length);
-  while (easyDays.length && (easyDays.length > want || rest / easyDays.length < NEXT.easyMinKm)) easyDays = easyDays.slice(0, -1);
   // An easy run stays shorter than a long run on its ladder (a long run from a share of the week leaves them be).
   const most = shape.longKm == null ? Infinity : Math.max(NEXT.easyMinKm, longKm - 1);
+  // A day goes when its runs would be under the floor, as long as the days left can still carry the rest under `most`.
+  const thin = (n: number) => n > 1 && rest / n < floor && rest / (n - 1) <= most;
+  while (easyDays.length && (easyDays.length > want || thin(easyDays.length) || rest < NEXT.easyMinKm)) easyDays = easyDays.slice(0, -1);
   // Doubles (docs/decisions/fartlek-gym-cross-days.md): when the week wants more runs than its run days hold, or its easy runs
   // can't carry the rest, a short easy run goes after gym (or cross-training, when allowed), never the day before the long run.
   const dbl = doubleDays(seed, days, longDay);

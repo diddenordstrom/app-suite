@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe as group, expect, it, vi } from "vitest";
 import { describe, runScenario, SCENARIOS, type ScenarioResult } from "./scenarios";
+import { weekKm } from "../shared/blockplan";
+import { RACE_PHASE } from "../shared/racephase";
 
 // Real-looking histories through the real app: what "Föreslå veckan" and "Föreslå block" make of them.
 // Run `npm run scenarios -w apps/fartlek` to print them all.
@@ -152,7 +154,10 @@ group("planning scenarios", () => {
       expect(tagged(x).flat().length, describe(x)).toBeGreaterThan(6);
     }
     const ladder = (x: ScenarioResult) => x.race!.weeks.filter((w) => w.role === "build").map((w) => w.items.filter((it) => it.type === "threshold" && !it.blueprint).length);
-    expect(ladder(r("marathon in 8 at 45")).every((n) => n === 0), describe(r("marathon in 8 at 45"))).toBe(true);
+    // The ladder stays as a third session only in a build week of `RACE_PHASE.highKm` or more.
+    const low = r("marathon in 8 at 45").race!.weeks.filter((w) => w.role === "build" && weekKm(w.items) < RACE_PHASE.highKm);
+    expect(low.length).toBeGreaterThan(0);
+    expect(low.every((w) => !w.items.some((it) => it.type === "threshold" && !it.blueprint)), describe(r("marathon in 8 at 45"))).toBe(true);
     expect(ladder(r("marathon in 8 at 70")).some((n) => n === 1), describe(r("marathon in 8 at 70"))).toBe(true);
     // A marathon's dress rehearsal sits 9–13 days before the race (the race is on a Saturday here).
     const x = r("marathon in 8 at 45").race!;
@@ -232,6 +237,6 @@ group("planning scenarios", () => {
     expect(h.warnings).not.toContain("longTrackShort");
     expect(h.trackShort).toEqual([]);
     expect(h.longPeak!.km).toBe(18);
-    expect(h.weeks.filter((w) => w.wip >= 3 && w.wip <= 8).map((w) => w.longKm)).toEqual([16, 17.5, 18, 12.5, 18, 18]);
+    expect(h.weeks.filter((w) => w.wip >= 3 && w.wip <= 8).map((w) => w.longKm)).toEqual([16.5, 17.5, 18, 12.5, 18, 18]);
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays, weekday } from "./dates";
 import { COACH } from "./coach";
 import { tune } from "./tuning";
-import { build, daysAdvice, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
+import { build, daysAdvice, easyFloorKm, marathonWeekCap, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
 import { suggestWeek } from "./blockplan";
 import { placeSessions, parseWeekLine } from "./parser";
 import { stepsText, type StepRefs } from "./steps";
@@ -119,7 +119,7 @@ describe("the long run's ladder", () => {
 
   it("is 70 % in a lighter week, and stops at 32 km for every long run, or 3 hours (3.5 in a marathon plan)", () => {
     expect(longRun(10, true, 330)).toMatchObject({ km: 7, why: "lighter" });
-    expect(longRun(29.5, false, 330)).toMatchObject({ km: 32, why: "step" });
+    expect(longRun(29, false, 330)).toMatchObject({ km: 32, why: "step" });
     expect(longRun(31.5, false, 330)).toMatchObject({ km: 32, why: "ceiling" });
     // 3 hours at 6:40/km is 27 km, 3.5 hours 31.5.
     expect(longRun(30, false, 400)).toMatchObject({ km: 27, why: "ceiling" });
@@ -254,7 +254,7 @@ describe("easy runs follow the week's size, and the days it needs", () => {
 
   it("splits what the long run and threshold leave into as few easy runs as keep each under half the long run", () => {
     const days = { runDays: [1, 2, 3, 4, 5, 6, 0] };
-    for (const km of [34, 38, 46, 60]) {
+    for (const km of [38, 46, 60]) {
       const items = build(seed(days), shape({ km, longKm: 15 }));
       const long = items.find((i) => i.type === "long")!.km;
       const easy = items.filter((i) => i.type === "easy");
@@ -264,16 +264,25 @@ describe("easy runs follow the week's size, and the days it needs", () => {
     }
   });
 
+  it("merges easy runs that would be under 30 minutes into fewer, longer ones", () => {
+    // A 34 km week with a 15 km long run and a threshold session leaves about 9 km: two runs of 4.5 would be under the
+    // floor (30 minutes at easy pace), so it is one medium-long run instead.
+    const items = build(seed({ runDays: [1, 2, 3, 4, 5, 6, 0] }), shape({ km: 34, longKm: 15 }));
+    const easy = items.filter((i) => i.type === "easy");
+    expect(easy).toHaveLength(1);
+    expect(easy[0].km).toBeGreaterThanOrEqual(easyFloorKm(seed({}).refs));
+  });
+
   it("gives a long run of 15 and 14 km left two easy runs of 7", () => {
     // Long 15, threshold 3 × 8 at 255 s/km, a 38 km week: what is left is split over two runs, not squeezed into one.
     const items = build(seed({ runDays: [2, 3, 4, 5, 0] }), shape({ km: 38, longKm: 15 }));
     expect(items.filter((i) => i.type === "easy")).toHaveLength(2);
   });
 
-  it("steps the long run by 8 % of the longest, at least 1 km, never past the spike rule", () => {
+  it("steps the long run by 10 % of the longest, at least 1 km, never past the spike rule", () => {
     expect(longRun(10, false, 330)!.km).toBe(11);
-    expect(longRun(20, false, 330)!.km).toBe(21.5);
-    expect(longRun(25, false, 330)!.km).toBe(27);
+    expect(longRun(20, false, 330)!.km).toBe(22);
+    expect(longRun(25, false, 330)!.km).toBe(27.5);
     expect(longRun(24, true, 330)!.km).toBe(17);
   });
 
@@ -344,5 +353,16 @@ describe("daysAdvice with a trial plan", () => {
   it("does not ask when no free day would change the plan (the shortfall is not about days)", () => {
     const base = [week(34, 4)];
     expect(daysAdvice([2, 3, 5, 0], 0, base, () => base)).toBeNull();
+  });
+});
+
+describe("a marathon plan's weekly growth (docs/decisions/fartlek-marathon-weekly-growth.md)", () => {
+  it("lets a build week grow 17.5 % on the growth base, never 30 % over a week earlier, and never under the careful cap", () => {
+    // 50, 50, 50: +17.5 % is 58.75, the km ramp (1.3 on the mean of four weeks) 72.
+    expect(marathonWeekCap([50, 50, 50], 50).cap).toBeCloseTo(58.75, 2);
+    // After 50 → 58.75 the next may not pass 1.3 × the growth base a week earlier (50 → 65), though +17.5 % would give 69.
+    expect(marathonWeekCap([50, 50, 58.75], 50).cap).toBeCloseTo(65, 2);
+    // A lighter week in between is lifted by the mean, as the careful cap does.
+    expect(marathonWeekCap([60, 62, 43], 60).cap).toBeGreaterThan(weekCap([60, 62, 43]));
   });
 });

@@ -282,9 +282,12 @@ describe("block progression", () => {
     expect(s.tries.find((t) => t.id === "volume")!.state).toBe("over");
     expect(s.chosen).toBe("lighter");
     expect(s.eval.state).not.toBe("over");
-    // Starting at the tolerated load, the first weeks meet their caps sooner; the block still never falls back and ends higher.
+    // Starting at the tolerated load, the first weeks meet their caps sooner; the block never falls back, and its load still
+    // rises: with the long run's 10 % step the week may hold while the long run climbs.
     expect(km[1]).toBeGreaterThanOrEqual(km[0]);
-    expect(km[2]).toBeGreaterThan(km[0]);
+    expect(km[2]).toBeGreaterThanOrEqual(km[1]);
+    const longs = s.weeks.slice(0, 3).map((w) => w.items.find((it) => it.type === "long")!.km);
+    expect(longs[2]).toBeGreaterThan(longs[0]);
   });
 
   it("stops the long run's ladder at its share of the week once the runner has run that far", () => {
@@ -582,7 +585,8 @@ describe("long-run ceiling and the peak-week cap (docs/decisions/fartlek-long-ru
     const plain = suggestBlock(seed({ ...big, weeks: 1, fixedKm: [76], longestKm: 28 }));
     const plan = suggestBlock(seed({ ...big, weeks: 1, fixedKm: [76], longestKm: 28, longShareFrom: MONDAY }));
     expect(longOf(plain.weeks[0].items)).toBeLessThan(30);
-    expect(longOf(plan.weeks[0].items)).toBe(30);
+    // 40 % of 76 km, to the half km.
+    expect(longOf(plan.weeks[0].items)).toBe(30.5);
   });
 
   it("lets a marathon long blueprint week reach 32 km", () => {
@@ -607,8 +611,8 @@ describe("long-run ceiling and the peak-week cap (docs/decisions/fartlek-long-ru
       expect(week(10, 60, 28)).toBe(30);
       // A week that can not carry 30 km gives the run half of it, and the target is not reached.
       expect(week(10, 52, 28)).toBe(26);
-      // The ladder leads when the run is not that far: +8 % on 24 km, not 30.
-      expect(week(10, 60, 24)).toBe(26);
+      // The ladder leads when the run is not that far: +10 % on 24 km, not 30.
+      expect(week(10, 60, 24)).toBe(26.5);
     });
 
     it("reaches 32 km only in a week that carries it at half, at the two stretch targets", () => {
