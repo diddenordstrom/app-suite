@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-01 · decision · Fartlek: Utveckling answers four questions ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · decision · Fartlek: Utveckling opens on 6 months, all curves on one time axis ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · decision · Fartlek: a B race on the way to a marathon no longer costs the long runs ([log/2026-12.md](log/2026-12.md))
 - 2026-11-30 · decision · Fartlek counts gym as a fixed load in both fitness and fatigue ([log/2026-11.md](log/2026-11.md))
@@ -11,7 +12,6 @@
 - 2026-11-30 · decision · Fartlek: heart-rate load on reserve, factors for other sports ([log/2026-11.md](log/2026-11.md))
 - 2026-11-29 · decision · Fartlek Statistik: Period and Utveckling tabs with their own pickers ([log/2026-11.md](log/2026-11.md))
 - 2026-11-28 · decision · cloudflared joins the infrastructure stack ([log/2026-11.md](log/2026-11.md))
-- 2026-11-27 · decision · Fartlek Trender view built, /trends redirects ([log/2026-11.md](log/2026-11.md))
 
 ## Pages
 

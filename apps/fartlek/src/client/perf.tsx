@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { Link } from "react-router-dom";
 import { Badge, LineChart, SegmentedControl, Stat, type LineSeries } from "./ui";
 import { fmtDay } from "./bits";
@@ -12,6 +12,7 @@ import type { Estimate } from "@/shared/bestefforts";
 /* Best efforts, automatic critical speed and the race prediction (docs/decisions/fartlek-best-efforts.md). */
 
 type Fmt = ReturnType<typeof useFmt>;
+type LineChartProps = ComponentProps<typeof LineChart>;
 
 /** "1 min", "20 min", "1 h", "1 h 30" for a duration in seconds. */
 export function durationLabel(s: number): string {
@@ -27,6 +28,70 @@ function periodName(c: CurveCompare, which: "current" | "previous"): string {
   const name = which === "current" ? c.currentName : c.previousName;
   const kind = which === "current" ? c.currentKind : c.previousKind;
   return name || (kind ? t(`block.kind.${kind}` as never) : which === "current" ? t("best.thisBlock") : t("best.prevBlock"));
+}
+
+/** The best-effort durations shown as tiles on Utveckling's speed card. */
+const TILE_DURATIONS = [60, 300, 1200, 3600];
+
+/**
+ * Critical speed counts as a key figure only when it rests on something: a test, or hard efforts that span
+ * enough (D′ at least LOW_D_PRIME_M) and fit the model well. Otherwise it is a line saying what would sharpen it.
+ */
+export const csReliable = (cs: CsView | null) => !!cs && (cs.source === "test" || (!!cs.auto && cs.auto.dPrimeM >= LOW_D_PRIME_M && (cs.auto.r2 ?? 0) >= 0.9));
+
+/**
+ * Utveckling's "Fart och bästa insatser": best pace at a few durations in the current block (or 6 weeks)
+ * against the one before, critical speed when it can be trusted, and the full curve, table and the critical
+ * speed details behind one button (docs/decisions/fartlek-period-stats.md).
+ */
+export function SpeedCard({ best, cs, olderTest, thresholdPace }: { best: BestEffortsData; cs: CsView | null; olderTest: CsTest | null; thresholdPace: number | null | undefined }) {
+  const fmt = useFmt();
+  const [open, setOpen] = useState(false);
+  const cmp = best.block ?? best.rolling;
+  const at = (c: CurvePoint[], d: number) => c.find((p) => p.durationS === d) ?? null;
+  const reliable = csReliable(cs);
+  const tiles = TILE_DURATIONS.map((d) => ({ d, cur: at(cmp.currentCurve, d), prev: at(cmp.previousCurve, d) })).filter((x) => x.cur || x.prev);
+  return (
+    <>
+      <p className="mb-3 text-xs text-muted-foreground">{t("speed.sub", { current: periodName(cmp, "current"), previous: periodName(cmp, "previous") })}</p>
+      {tiles.length ? (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {tiles.map(({ d, cur, prev }) => {
+            const diff = cur && prev ? cur.paceSecPerKm - prev.paceSecPerKm : null;
+            return (
+              <div key={d} className="rounded-md border border-border px-3 py-2">
+                <div className="text-xs text-muted-foreground">{durationLabel(d)}</div>
+                <div className="text-lg font-semibold tabular-nums">
+                  {cur ? <Link className="hover:underline" to={`/activities/${encodeURIComponent(cur.activityId)}`} title={fmtDay(cur.date)}>{paceOnly(fmt, cur.paceSecPerKm)}</Link> : "–"}
+                  <span className="ml-0.5 text-xs font-normal text-muted-foreground">/{fmt.unit}</span>
+                </div>
+                <div className={`text-xs tabular-nums ${diff == null || diff === 0 ? "text-muted-foreground" : diff < 0 ? "text-success" : "text-warning"}`}>
+                  {diff == null ? (cur ? t("speed.noPrev") : t("speed.noCur")) : `${diff > 0 ? "+" : diff < 0 ? "−" : "±"}${Math.abs(diff)} s`}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : <p className="py-4 text-center text-sm text-muted-foreground">{best.pending ? t("best.extracting") : t("best.empty")}</p>}
+      <div className="mt-3 border-t border-border pt-3">
+        {reliable && cs ? (
+          <div className="grid grid-cols-2 gap-4">
+            <Stat label={t("cs.title")} value={fmt.pace(cs.paceSecPerKm)} sub={`D′ ${Math.round(cs.dPrimeM)} m`} />
+            <Stat label={t("cs.window")} value={<span className="whitespace-nowrap">{paceOnly(fmt, cs.zones.firstThreshold.pace)}<span className="mx-0.5 text-muted-foreground">→</span>{paceOnly(fmt, cs.zones.cs)}</span>} sub={t("cs.windowSub")} />
+          </div>
+        ) : <p className="text-sm text-muted-foreground">{t("speed.csUnsure")}</p>}
+      </div>
+      <button type="button" className="mt-3 inline-flex h-9 items-center rounded-full border border-border px-3 text-sm hover:bg-muted" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? t("speed.less") : t("speed.more")}
+      </button>
+      {open && (
+        <div className="mt-4 space-y-6">
+          <BestPaceCard best={best} />
+          {cs ? <CsBody cs={cs} olderTest={olderTest} thresholdPace={thresholdPace} /> : <p className="text-sm text-muted-foreground">{t("cs.emptyAuto")}</p>}
+        </div>
+      )}
+    </>
+  );
 }
 
 export function BestPaceCard({ best }: { best: BestEffortsData }) {
@@ -214,7 +279,7 @@ function Estimates({ estimates, chosen }: { estimates: Estimate[]; chosen: numbe
 }
 
 /** Garmin's running VO2max: the latest value, its change over 8 weeks and a year's trend. */
-export function Vo2maxBody({ data }: { data: Vo2maxData }) {
+export function Vo2maxBody({ data, chart }: { data: Vo2maxData; chart?: Pick<LineChartProps, "xDomain" | "xBands" | "xLines" | "xFormat"> }) {
   if (!data.latest) return <p className="py-6 text-center text-sm text-muted-foreground">{t("vo2.empty")}</p>;
   const ms = (d: string) => new Date(`${d}T00:00:00Z`).getTime();
   const c = data.change8w;
@@ -225,7 +290,7 @@ export function Vo2maxBody({ data }: { data: Vo2maxData }) {
         {c != null && <Stat label={t("vo2.change")} value={`${c > 0 ? "+" : c < 0 ? "−" : "±"}${Math.abs(c).toLocaleString(locale, { maximumFractionDigits: 1 })}`} sub={t("vo2.changeSub")} />}
       </div>
       {data.points.length > 1 && (
-        <LineChart height={140} directLabels={false} xFormat={(x) => new Date(x).toLocaleDateString(locale, { month: "short", timeZone: "UTC" })} yFormat={(v) => v.toLocaleString(locale, { maximumFractionDigits: 1 })}
+        <LineChart height={140} directLabels={false} xFormat={(x) => new Date(x).toLocaleDateString(locale, { month: "short", timeZone: "UTC" })} {...chart} yFormat={(v) => v.toLocaleString(locale, { maximumFractionDigits: 1 })}
           series={[{ key: "vo2", label: "VO2max", color: "var(--chart-1)", points: data.points.map((p) => ({ x: ms(p.date), y: p.value })) }]} />
       )}
     </>

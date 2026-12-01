@@ -81,9 +81,17 @@ A new page, built beside Trends first. Trends stays until the new page covers wh
    - **Pace axes** step in whole seconds and minutes (5 s, 10 s, 30 s, 1 min …), not 100 s (`yTime`), and best pace per duration no longer labels 1 h 59.6 min as "1 h 60".
    - **Fixed:** fuel, felt effort and durability came newest first from the server, so the fuel card called its oldest run "latest" and counted the change backwards.
 
+8. **Utveckling grouped by question, with an overview on top** (settled and built 2026-12-01). Which tab a card belongs on follows one rule: **Period sums a chosen stretch of time** ("what did I do?"), **Utveckling draws a measure changing over months** ("is it working?"). Both look back, so they stay one page with two tabs, and the phone menu keeps its four places; a separate Utveckling page in the menu was drawn as version B of the mock and passed over.
+   - **Four questions as the sections:** *Tränar jag lagom?* (km per month, load), *Blir jag snabbare?* (threshold, VO2max, speed and best efforts), *Tål kroppen det?* (HRV, resting HR, pain), *Håller jag längre?* (easy runs, durability, fuel, same session over time).
+   - **The overview** above them answers each question in a word ("Lagom"/the form state, "Ja", "Står still", "Inte just nu", "Håll koll", "Snart"), a number and the curve's shape; a tap scrolls to the section. The words come from the same numbers as the cards: the form state, the threshold estimate's change over the range (±1 s), resting HR over the first and last seven days (+3 bpm or rising pain is "Håll koll"), and easy pace (±2 s, at least three runs).
+   - **Threshold pace and HR in one card**, pace on top and HR under it on the same time axis, the HR in the headline's label.
+   - **Critical speed and best pace per duration became one card**, "Fart och bästa insatser": best pace at 1 min, 5 min, 20 min and 1 h this block (or 6 weeks) against the one before, critical speed as a key figure only when it rests on a test or on efforts with D′ ≥ 100 m and R² ≥ 0.9, otherwise one line saying what would give a value; the curve, the table and the critical speed details behind "Visa kurvan och detaljer". The key figure was mostly "not enough data" for a runner whose hard running is threshold intervals, and the curve was rarely read.
+   - **Felt effort (sRPE against measured load) is gone** from Utveckling; it was rarely read. The API still returns it.
+   - **Cards waiting for data** (durability and fuel under two runs in the range, same session under its minimum) are rows in one "Kommer när det finns data" card, each with a count and what to do, and become full cards once they have it. They matter later in a marathon build.
+   - **VO2max** now shares the range's time axis too.
+
 ## Open
 
 - The exact "at" width (3 % or 5 %; 3.5 % for now), tuned on real runs.
 - Easy pace and durability stay curves on Utveckling; whether either later gets a period figure on the Period tab.
-- Whether Utveckling should drop cards that need hand-logged data (felt effort, fuel) when there is too little of it in the range, instead of an empty card.
 - A whole month or block is still cut to the length of the one before it (the equal-length rule), also when the comparison is off; whether the Period tab should sum the whole period when not comparing.
