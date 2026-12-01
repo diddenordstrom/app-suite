@@ -254,6 +254,10 @@ describe("api", () => {
     expect(all.races.length).toBeGreaterThan(0);
     const half = await get<{ from: string }>("/api/trends?range=6m");
     expect(half.from).toBe(addDays(todayIn("UTC"), -182));
+    // Cadence on the easy runs, from the demo's laps, in a runner's range.
+    const cad = (await get<{ easy: { cadence: number | null }[] }>("/api/trends?range=6m")).easy.flatMap((r) => (r.cadence == null ? [] : [r.cadence]));
+    expect(cad.length).toBeGreaterThan(5);
+    expect(cad.every((c) => c > 140 && c < 200)).toBe(true);
     const quarter = await get<{ from: string }>("/api/trends?range=3m");
     expect(quarter.from).toBe(addDays(todayIn("UTC"), -90));
     // The logged series come oldest first like every other curve, so the headline's "latest" is the newest run.

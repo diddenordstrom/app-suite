@@ -21,6 +21,16 @@ import { bestEffortsView, perfData, racePrediction, racePredictions, vo2maxView 
 /** Longest window the trend curves keep one point a day for. */
 export const TRENDS_DAILY_DAYS = 550;
 
+/**
+ * A run's cadence from its stored laps: weighted by lap time, leaving out laps under 100 spm (walking or
+ * standing), so a walk break does not pull it down. Null when the watch gave no cadence.
+ */
+export function lapCadence(laps: { durationS: number; cadence?: number | null }[]): number | null {
+  let sum = 0, secs = 0;
+  for (const l of laps) if (l.cadence != null && l.cadence > 100 && l.durationS > 0) { sum += l.cadence * l.durationS; secs += l.durationS; }
+  return secs ? Math.round(sum / secs) : null;
+}
+
 /** Wellness thinned to one row a week (ending on today's weekday): the mean HRV and resting HR of the seven days. */
 export function thinWellness<W extends { date: string; hrvWeeklyAvg: number | null; restingHr: number | null; hrvBaselineLow: number | null }>(days: W[], today: string): W[] {
   const out: W[] = [];
@@ -187,6 +197,8 @@ export function overviewRoutes(db: Db) {
     const metrics = new Map(acts.map((a) => [a.id, runMetrics(ctx, a)]));
     const runsInWindow = acts.filter((a) => a.isRun);
     const s = ctx.settings;
+    // Cadence comes from the stored laps; it rises with pace, so it is only compared across easy runs.
+    const lapsOf = repo.lapsByActivity(db, ctx.userId);
     const easyRuns = runsInWindow.filter((a) => !a.thresholdFlag).map((a) => {
       const m = metrics.get(a.id)!;
       const stream = s.easyLow && s.easyHigh && a.hasDetail ? repo.getStream(db, ctx.userId, a.id) : null;
@@ -194,6 +206,7 @@ export function overviewRoutes(db: Db) {
       return {
         id: a.id, date: a.date, km: a.distanceM / 1000, hr: a.avgHr, pace: a.distanceM ? a.durationS / (a.distanceM / 1000) : null,
         score: m.easyScore, grade: m.easyScore == null ? null : gradeEasy(m.easyScore), bandPace: band?.pace ?? null, bandHr: band ? Math.round(band.hr) : null,
+        cadence: lapCadence(lapsOf.get(a.id) ?? []),
       };
     }).reverse();
 

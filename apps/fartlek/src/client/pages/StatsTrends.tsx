@@ -228,6 +228,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
   const band = data.easy.filter((r) => r.bandPace);
   const easyPts = (settings.easyLow && settings.easyHigh ? band.map((r) => ({ date: r.date, value: r.bandPace })) : easyGood.map((r) => ({ date: r.date, value: r.pace })));
   const easyEnds = ends(easyPts);
+  const cadPts = easyGood.filter((r) => r.cadence != null).map((r) => ({ date: r.date, value: r.cadence }));
   const scorePts = data.easy.filter((r) => r.score != null).map((r) => ({ date: r.date, value: r.score }));
   // Every curve shares the window's time axis, so the blocks line up from card to card and a shorter range
   // really zooms in; a measure that only started later shows as a line starting partway along.
@@ -392,7 +393,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
 
       <Section q="long">
         <div className="grid gap-4 lg:grid-cols-2">
-          <ChartCard title={t("easy.title")} className={durRows < MIN_ROWS ? "lg:col-span-2" : undefined}
+          <ChartCard title={t("easy.title")}
             info={easyTab === "score"
               ? t("chartInfo.easyScore", { good: EASY_GRADE.good * 100, ok: EASY_GRADE.ok * 100, range: settings.easyHigh ? `≤ ${settings.easyHigh} bpm` : t("easy.zones12") })
               : t(settings.easyLow && settings.easyHigh ? "chartInfo.easyPaceBand" : "chartInfo.easyPace", { low: settings.easyLow ?? "", high: settings.easyHigh ?? "" })}
@@ -412,7 +413,12 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
             )}
             {easyTab === "pace" && !settings.easyHigh && <p className="mt-2 text-xs text-muted-foreground">{t("easy.setBand")} <Link className="underline" to="/settings">{t("nav.settings")}</Link>.</p>}
           </ChartCard>
-          {durRows >= MIN_ROWS && <DurabilityCard rows={data.log.durability} info={t("chartInfo.durability")} />}
+          <ChartCard title={t("cadence.title")} sub={t("cadence.sub")} info={t("cadence.info")}
+            headline={seriesHead(cadPts, null, whole, whole, t("cadence.unit"))}>
+            <LineChart height={190} {...chart} yFormat={(v) => `${Math.round(v)}`} emptyText={t("cadence.empty")}
+              series={[{ key: "cad", label: t("cadence.title"), color: "var(--chart-4)", dots: true, points: cadPts.map((p) => ({ x: ms(p.date), y: p.value })) }]} />
+          </ChartCard>
+          {durRows >= MIN_ROWS && <DurabilityCard rows={data.log.durability} info={t("chartInfo.durability")} className="lg:col-span-2" />}
         </div>
         {fuelRows >= MIN_ROWS && (
           <ChartCard title={t("fuel.title")} info={t("chartInfo.fuel")}

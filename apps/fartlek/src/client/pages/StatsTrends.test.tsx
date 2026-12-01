@@ -80,7 +80,7 @@ describe("Statistik, Utveckling tab", () => {
     // Threshold 4:50 → 4:44: six seconds faster, better.
     expect(html).toMatch(/text-success[^"]*">−6 s (sedan|since)/);
     // Every existing card is still there.
-    for (const re of [/Fart och bästa insatser|Speed and best efforts/, /VO2max/, /Lugna pass|Easy runs/, /Uthållighet|Durability/, /Smärta|Pain/, /Energi och mage|Fueling and stomach/]) expect(html).toMatch(re);
+    for (const re of [/Fart och bästa insatser|Speed and best efforts/, /VO2max/, /Lugna pass|Easy runs/, /Uthållighet|Durability/, /Smärta|Pain/, /Energi och mage|Fueling and stomach/, />(Kadens|Cadence)</]) expect(html).toMatch(re);
   });
 
   it("says the block bands open on the Period tab only when they can", () => {
