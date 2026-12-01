@@ -376,7 +376,8 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   const [zone2, setZone2] = useState(workout?.zone2 ?? false);
   const [notes, setNotes] = useState(workout?.notes ?? "");
   const [day, setDay] = useState(workout?.date ?? date);
-  const [copyTo, setCopyTo] = useState("");
+  // Same weekday next week, since that is the usual target.
+  const [copyTo, setCopyTo] = useState(workout ? addDays(workout.date, 7) : "");
   const [skipReason, setSkipReason] = useState(workout?.skipReason ?? "");
   const initialSteps = stepsTextFor(workout?.steps ?? null, fmt.units);
   const [stepsTxt, setStepsTxt] = useState(initialSteps);
@@ -453,7 +454,10 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
             <div className="flex items-center gap-2 text-sm">
               <OutcomeBadge outcome={session.outcome} />
               {session.activity
-                ? <span className="text-muted-foreground">{t("session.counts", { name: session.activity.name, dist: fmt.dist(session.activity.distanceM / 1000), how: t(`matchedBy.${session.match!.matchedBy}`) })}</span>
+                ? <>
+                  <span className="text-muted-foreground">{t("session.counts", { name: session.activity.name, dist: fmt.dist(session.activity.distanceM / 1000), how: t(`matchedBy.${session.match!.matchedBy}`) })}</span>
+                  <Link to={`/activities/${encodeURIComponent(session.activity.id)}`} className="whitespace-nowrap text-primary hover:underline">{t("session.openActivity")} →</Link>
+                </>
                 : <span className="text-muted-foreground">{t("session.noRunLinked")}</span>}
             </div>
 
