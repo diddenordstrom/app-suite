@@ -63,7 +63,9 @@ export function RaceRoad({ road, compact, onChanged }: { road: Road; compact?: b
           ))}
           {road.warnings.includes("longShort") && road.longPeak && <p className="text-warning">{t("road.longShort", { km: fmt.dist(road.longPeak.km) })}</p>}
           {road.warnings.includes("longTrackShort") && road.trackShort[0] && (
-            <p className="text-warning">{t("road.longTrackShort", { km: fmt.dist(Math.min(...road.trackShort.map((x) => x.reached))), target: fmt.dist(Math.max(...road.trackShort.map((x) => x.target)), 0) })}</p>
+            <p className="text-warning">{t(road.trackShortRace ? "road.longTrackShortRace" : road.cap.km != null ? "road.longTrackShortCap" : "road.longTrackShort", {
+              race: road.trackShortRace ?? "", km: fmt.dist(Math.min(...road.trackShort.map((x) => x.reached))), target: fmt.dist(Math.max(...road.trackShort.map((x) => x.target)), 0),
+            })}</p>
           )}
         </div>
       )}

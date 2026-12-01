@@ -28,6 +28,8 @@ export interface Scenario {
   race?: { inWeeks: number; priority: "A" | "B"; /** Default 21.1 (a half). */ distanceKm?: number; goalSeconds?: number; /** The runner's cap on a build week (`races.peak_km`); none by default. */ capKm?: number };
   /** A race run this many days before the block's start (a race-list row and a run that day): the block starts with recovery weeks. */
   raceAgo?: { days: number; priority: "A" | "B"; distanceKm: number };
+  /** Another race on the road, this many weeks from the block's start (1 = its first week), on Saturday: a B race on the way to `race`. */
+  other?: { inWeeks: number; priority: "A" | "B"; distanceKm: number };
   /** "Skapa block" from today, in the running week (its days before today are over), instead of from next week. */
   fromToday?: boolean;
   /** The days of the running week before today: run as planned (default), or nothing run. */
@@ -174,6 +176,24 @@ export const SCENARIOS: Scenario[] = [
       race: { inWeeks, priority: "A" as const, distanceKm: 42.195, goalSeconds: 3 * 3600 + 40 * 60, capKm: 70 },
     },
   ] satisfies Scenario[]),
+  // A half marathon as a B race on the way (docs/decisions/fartlek-marathon-long-run-plan.md): the race and its recovery are the
+  // easing, no lighter week right after them, and the weeks after go back to the level before the race.
+  {
+    name: "marathon in 38 from 25, half in 24",
+    note: "back to 25 km after a 35 km peak two months ago, an A marathon 38 weeks out, no cap, and a B half 15 weeks before it",
+    weeks: [30, 33, 35, 32, 28, 20, 18, 22, 24, 25, 25, 25],
+    runDays: [2, 4, 6, 0], longRunDay: 0, threshold: { pace: 280, hr: 170 }, maxHr: 190,
+    race: { inWeeks: 38, priority: "A", distanceKm: 42.195, goalSeconds: 4 * 3600 + 15 * 60 },
+    other: { inWeeks: 24, priority: "B", distanceKm: 21.0975 },
+  },
+  {
+    name: "marathon in 24 from 25, half in 10",
+    note: "the same runner with the marathon 24 weeks out: the half and its recovery come right before the first long-run targets",
+    weeks: [30, 33, 35, 32, 28, 20, 18, 22, 24, 25, 25, 25],
+    runDays: [2, 4, 6, 0], longRunDay: 0, threshold: { pace: 280, hr: 170 }, maxHr: 190,
+    race: { inWeeks: 24, priority: "A", distanceKm: 42.195, goalSeconds: 4 * 3600 + 15 * 60 },
+    other: { inWeeks: 10, priority: "B", distanceKm: 21.0975 },
+  },
   // A block started in the running week, from today (docs/decisions/fartlek-skapa-block.md): the days that are over are the easing.
   {
     name: "from today, heavy",
@@ -278,6 +298,7 @@ export async function runScenario(sc: Scenario, today: ISODate = todayIn("Europe
   const blocks: ScenarioResult["blocks"] = [];
   let race: ScenarioResult["race"] = null;
   if (sc.race || sc.raceAgo) {
+    if (sc.other) await app.request("/api/races", json({ name: "Halvan", date: addDays(blockStart, (sc.other.inWeeks - 1) * 7 + 5), priority: sc.other.priority, distanceKm: sc.other.distanceKm }));
     if (sc.race) {
       const date = addDays(blockStart, (sc.race.inWeeks - 1) * 7 + 5);
       await app.request("/api/races", json({ name: "Testloppet", date, priority: sc.race.priority, distanceKm: sc.race.distanceKm ?? 21.1, ...(sc.race.goalSeconds ? { goalSeconds: sc.race.goalSeconds } : {}), ...(sc.race.capKm ? { peakKm: sc.race.capKm } : {}) }));

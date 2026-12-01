@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-01 · decision · Fartlek: a B race on the way to a marathon no longer costs the long runs ([log/2026-12.md](log/2026-12.md))
 - 2026-11-30 · decision · Fartlek counts gym as a fixed load in both fitness and fatigue ([log/2026-11.md](log/2026-11.md))
 - 2026-11-30 · decision · Fartlek keeps form in one build window, lighter weeks recover to its top ([log/2026-11.md](log/2026-11.md))
 - 2026-11-30 · decision · Fartlek: heart-rate load on reserve, factors for other sports ([log/2026-11.md](log/2026-11.md))
@@ -11,7 +12,6 @@
 - 2026-11-28 · decision · cloudflared joins the infrastructure stack ([log/2026-11.md](log/2026-11.md))
 - 2026-11-27 · decision · Fartlek Trender view built, /trends redirects ([log/2026-11.md](log/2026-11.md))
 - 2026-11-27 · decision · Fartlek Statistik and Trender become one page with two views ([log/2026-11.md](log/2026-11.md))
-- 2026-11-27 · decision · Fartlek plan calendar: one calmer view, no read mode ([log/2026-11.md](log/2026-11.md))
 
 ## Pages
 
@@ -47,7 +47,7 @@
 - [Fartlek's heart-rate load uses heart-rate reserve, and other sports count by a factor](decisions/fartlek-load-other-sports.md): The heart-rate load (hrTSS) is judged on (avg − resting) / (threshold − resting) so resting heart rate adds nothing; each sport has its own share towards fitness and towards fatigue (bike 0.7/0.7, hike 0.5/0.7, walk 0/0.3, gym a fixed 30 an hour in both, other 0.7/0.7); planned load follows the same table _(decision · accepted · 2026-11-30)_
 - [Fartlek's long-run ceiling and a race's cap on the biggest week](decisions/fartlek-long-run-ceiling.md): Each race can carry a km cap on its build weeks (suggested 1.5 × proven peak for a half, 1.75 × for a marathon); outside the marathon long-run track the long run takes up to 40 % of a marathon plan's build weeks; the 30 / 32 km split and 3 h limit are replaced by one 32 km ceiling (3.5 h for a marathon) _(decision · accepted · 2026-11-25)_
 - [Fartlek lets a low-volume runner grow by km, not only by per cent](decisions/fartlek-low-volume-growth.md): A build week may always grow 2.5 km (not only 10 %), and a block under 40 km climbs 2.5 km a build week from the tolerated load; the spike rule, the km-ramp limit and the form guard stay _(decision · accepted · 2026-11-26)_
-- [Fartlek marathon plan for a low-volume runner: long runs over 30 km need their own track](decisions/fartlek-marathon-long-run-plan.md): Why a marathon plan for a runner with a 35 km proven peak week never gets a long run past about 21 km, and what was decided: five long runs (three 30+ km, two 26–30 km) on a long-run track planned back from the race, 30 km as the target and 32 only when the cap allows, 55–60 km weeks with up to 50 % long run, a hard cap at 1.75 × proven peak that follows the proven peak as it grows _(decision · accepted · 2026-11-25)_
+- [Fartlek marathon plan for a low-volume runner: long runs over 30 km need their own track](decisions/fartlek-marathon-long-run-plan.md): Why a marathon plan for a runner with a 35 km proven peak week never gets a long run past about 21 km, and what was decided: five long runs (three 30+ km, two 26–30 km) on a long-run track planned back from the race, 30 km as the target and 32 only when the cap allows, 55–60 km weeks with up to 50 % long run, a hard cap at 1.75 × proven peak that follows the proven peak as it grows _(decision · accepted · 2026-12-01)_
 - [Fartlek's morning notification: today's session and today's form](decisions/fartlek-morning-push.md): A push at a time the runner picks with today's sessions and form score; with Garmin it syncs first and waits up to two hours for last night's HRV or sleep _(decision · accepted · 2026-11-20)_
 - [Fartlek period stats: time in zone, threshold and target pace over any period](decisions/fartlek-period-stats.md): Statistik with two tabs and their own pickers. Period ("Vad gjorde jag?") sums a week, month, block, 12 weeks or custom range, stepped with arrows (km per week with plan and weeks ahead, time in HR zone and against threshold and target pace on grade-adjusted pace, weekly split, plan against actual); Utveckling ("Blir jag bättre?") draws every trend curve over 6 months, a year or everything _(decision · accepted · 2026-11-29)_
 - [Fartlek's plan calendar is one calmer view, with no separate read mode](decisions/fartlek-plan-calendar.md): Vecka and Månad keep one view; the week header becomes a slim left column, week actions move behind ⋯, sessions keep their type colour when done (dot and ✓ as a bullet column), linked runs merge into the session and activity types get Swedish names; includes the build plan _(decision · accepted · 2026-11-27)_

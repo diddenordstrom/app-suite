@@ -209,6 +209,24 @@ group("planning scenarios", () => {
     }
   });
 
+  it("lets a B half on the way to a marathon ease the build without costing the long runs", () => {
+    // The half and its recovery week are the easing: no lighter week right after them, and the week after goes back to the
+    // level before the race (re-entry), so the long runs still reach their targets.
+    const t = track("marathon in 38 from 25, half in 24");
+    const i = t.weeks.findIndex((w) => w.role === "race" && w.wip > 1);
+    const [before, race, rec, after] = t.weeks.slice(i - 1, i + 3);
+    expect([race.role, rec.role, after.role], describe(t.x)).toEqual(["race", "recovery", "build"]);
+    expect(after.km!, describe(t.x)).toBeGreaterThanOrEqual(before.km! - 0.5);
+    expect(t.x.road!.warnings, describe(t.x)).not.toContain("longTrackShort");
+    expect(t.x.road!.trackShortRace).toBeNull();
+    expect(t.km(30).length, describe(t.x)).toBeGreaterThanOrEqual(3);
+    expect(t.km(26).length, describe(t.x)).toBeGreaterThanOrEqual(5);
+    // Closer to the marathon the half lands right before the first targets: the warning names it, not the road or a cap.
+    const near = r("marathon in 24 from 25, half in 10").road!;
+    expect(near.warnings, describe(r("marathon in 24 from 25, half in 10"))).toContain("longTrackShort");
+    expect(near.trackShortRace).toBe("Halvan");
+  });
+
   it("leaves a half marathon's road as it was: the long run stays short of the marathon track", () => {
     const h = r("half in 12").road!;
     expect(h.warnings).not.toContain("longTrackShort");

@@ -7,7 +7,7 @@ import { tune } from "./tuning";
 import { blueprintById, blueprintTag, compileSlot, phaseWeekFor, type BlueprintId, type PhaseSlot } from "./blueprints";
 import { phaseWarnings, RACE_PHASE, type PhaseSeed, type PhaseWarnings } from "./racephase";
 import { FORM, formPct, plusLoad, stepLoad } from "./load";
-import { inTrackSpan, lighterWip, longTrack, offTrackBase, railLong, RACE_PLAN, trackLong, wipOf, type LongTrack, type OtherRun } from "./raceplan";
+import { inTrackSpan, longTrack, offTrackBase, railLong, RACE_PLAN, trackLong, wipOf, type LongTrack, type OtherRun } from "./raceplan";
 
 /*
  * "Föreslå block" (docs/decisions/fartlek-block-goals.md): plan a 2–4 week block as a whole, with a km goal,
@@ -250,6 +250,17 @@ export function withRecovery(roles: WeekRole[] | null, rec: (WeekRole | null)[])
   });
 }
 
+/**
+ * No lighter week right after a race week or a recovery week (docs/decisions/fartlek-marathon-long-run-plan.md): the race and its
+ * recovery were the easing, and a third easy week in a row only takes from the build. `before` is the role of the week before the first.
+ */
+export function noLighterAfterRace(roles: WeekRole[], before: WeekRole | null = null): WeekRole[] {
+  return roles.map((r, i) => {
+    const prev = i > 0 ? roles[i - 1] : before;
+    return r === "lighter" && (prev === "race" || prev === "recovery") ? "build" : r;
+  });
+}
+
 export interface PlannedWeek { weekStart: ISODate; lighter: boolean; role: WeekRole; reentry: boolean; cap: number; /** The km the week was asked to have (its sessions may add up to less when the days can't hold them). */ targetKm: number; items: SuggestItem[] }
 export interface BlockWeekEval extends WeekEval { weekStart: ISODate; lighter: boolean; role: WeekRole }
 export interface BlockEval {
@@ -422,6 +433,9 @@ function volumes(seed: BlockSeed, scale: number, given: number[] = []): Volume[]
   const out: Volume[] = [];
   const track = trackOf(seed);
   let built = 0;
+  // After a B race's recovery a build week may return to the level before the race as re-entry (+30 %, the ramp guard), not at
+  // the careful +10 % from the recovery weeks (docs/decisions/fartlek-marathon-long-run-plan.md). 0 = no such recovery behind.
+  let backToKm = 0;
   for (let i = 0; i < seed.weeks; i++) {
     const role = roleOf(seed, i);
     const lighter = role !== "build";
@@ -445,16 +459,17 @@ function volumes(seed: BlockSeed, scale: number, given: number[] = []): Volume[]
       const plannedPeak = Math.max(0, ...out.filter((x) => x.role === "build").map((x) => x.km));
       const peak = plannedPeak || seed.recovery.peakKm || seed.tolerance.peakKm || Math.max(0, ...window.slice(-3));
       v = { km: fixed[i] ?? floorHalf(peak * row.volume[k]), cap: peak, reentry: false, lighter, role };
+      if (seed.recovery.priority === "B") backToKm = peak;
     } else if (lighter) {
       const prev = out.at(-1)?.km ?? window.at(-1) ?? 0;
       v = { km: fixed[i] ?? floorHalf(prev * tune().lighter.volume), cap: prev, reentry: false, lighter, role };
     } else {
-      const grown = noHistory && !out.length ? { cap: NEXT.startKm, reentry: false } : blockWeekCap(window, seed.tolerance.km);
+      const grown = noHistory && !out.length ? { cap: NEXT.startKm, reentry: false } : blockWeekCap(window, Math.max(seed.tolerance.km, backToKm));
       // A marathon's week at a long-run target may go back to the level it had before a lighter week (no more than that): the mean of
       // the three weeks would otherwise keep it a little under, and the long run it carries a little short of its target.
       const wip = seed.track ? wipOf(addDays(seed.startWeek, i * 7), seed.track.raceDate) : 0;
       const carry = track ? track.carryKm(wip) : 0;
-      const back = track?.at(wip) && lighterWip(wip + 1) ? window.at(-2) ?? 0 : 0;
+      const back = track?.at(wip) && track.lighter(wip + 1) ? window.at(-2) ?? 0 : 0;
       const { cap, reentry } = back > grown.cap ? { cap: back, reentry: grown.reentry } : grown;
       // Where this build week sits on the ramp: 0 = first, 1 = last (a lone build week sits in the middle).
       const at = buildWeeks > 1 ? built / (buildWeeks - 1) : 0.5;

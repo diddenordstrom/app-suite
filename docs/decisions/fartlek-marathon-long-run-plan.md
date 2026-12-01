@@ -3,7 +3,7 @@ title: Fartlek marathon plan for a low-volume runner: long runs over 30 km need 
 summary: Why a marathon plan for a runner with a 35 km proven peak week never gets a long run past about 21 km, and what was decided: five long runs (three 30+ km, two 26–30 km) on a long-run track planned back from the race, 30 km as the target and 32 only when the cap allows, 55–60 km weeks with up to 50 % long run, a hard cap at 1.75 × proven peak that follows the proven peak as it grows
 type: decision
 status: accepted
-updated: 2026-11-25
+updated: 2026-12-01
 ---
 
 # Fartlek marathon plan for a low-volume runner: long runs over 30 km need their own track
@@ -48,12 +48,24 @@ Settled with the user on 2026-11-25; built the same day.
 8. **A half marathon on the way is a B race and a hard session**, counts as a 21 km step on the ladder, and no 30+ run is placed within two weeks of it.
 9. **Taper unchanged:** two weeks, last long run (MP) three weeks out.
 
+## Revised 2026-12-01: a B race on the way
+
+A runner back to about 25 km a week after a 35 km peak, a marathon 38 weeks out and a B half about 15 weeks before it was told the road was too short to reach the long runs (about 23 of 30 km). Without the half the same road reached all five. The half, its recovery week and the lighter week due right after made three easy weeks in a row, and the weeks after grew from the recovery level at the careful +10 %, so 12 and 10 weeks out the week could not carry 27 and 30 km at half of it. The warning then blamed the road's length and a cap that was not set. Settled with the user the same day:
+
+1. **No lighter week right after a race week or a recovery week.** The race and its recovery are the easing; the lighter week due then becomes a build week (`noLighterAfterRace` in [blockplan.ts](../../apps/fartlek/src/shared/blockplan.ts)). The rhythm is otherwise unchanged: the next lighter week stays on its usual place. The long-run track counts that week as a rung (`LongTrack.lighter`).
+2. **After a B race's recovery the weeks may go back to the level before the race** as re-entry (up to +30 % and the ramp guard, as toward a proven level), not at +10 % from the recovery weeks. Only a B race; after an A race the recovery rows stay as decided in [post-race recovery](fartlek-post-race-recovery.md).
+3. **The warning names what took the weeks.** When an other race lies within four weeks before a missed target, it says that race and its recovery take weeks from the build. Otherwise it says the road is too short, and suggests a bigger cap only when a cap is set.
+
+With these the runner above gets 27, 28 and 30 km 12 to 10 weeks out and 32 km at 6 and 4. Point 8 above stands: a half on the way is still a B race and a 21 km step on the ladder.
+
 ## Passed over (so far)
 
 - **Just raising `marathonLongShare`.** It fixes the symptom but makes every week lean on one run and gives no schedule of how many long runs the plan reaches.
 - **Doubling the peak cap.** Volume alone does not guarantee the long runs; they need a target of their own.
 - **Raising the share to about 55 % to reach 32 km.** Two extra km are not worth leaning a week that hard on one run; 32 comes only with a bigger week.
 - **A cap fixed at the proven peak from the day the plan was made.** Too strict months later, once bigger weeks are proven.
+- **Letting the projection's tolerance grow with every planned week** (2026-12-01), so any dip is re-entry. It would loosen the careful growth everywhere, not only after a race.
+- **Dropping the lighter week whenever a race was among the three weeks before it** (2026-12-01). It gives five or more build weeks in a row after a race with one recovery week; only the week right after is dropped.
 
 ## Where it would be built
 

@@ -6,7 +6,7 @@ import { stepRefs, type Ctx } from "./analysis";
 import { breakBefore, longestRun, weeksBefore } from "./routes/blocks";
 import { perfData, racePrediction } from "./performance";
 import { addDays, daysBetween, weekStartOf, type ISODate } from "../shared/dates";
-import { BLOCK, tolerance, withRecovery, recoveryRoles, recoveryRow, RECOVERY, type WeekRole } from "../shared/blockplan";
+import { BLOCK, noLighterAfterRace, tolerance, withRecovery, recoveryRoles, recoveryRow, RECOVERY, type WeekRole } from "../shared/blockplan";
 import { NEXT } from "../shared/nextweek";
 import { RACE_PHASE } from "../shared/racephase";
 import {
@@ -150,7 +150,7 @@ export function otherRacesInBlock(ctx: Ctx, pr: { race: Race }, startWeek: ISODa
   const rec = recoveryRow({ distanceKm: longest.distanceKm, priority: "B" })
     ? { date: longest.date, distanceKm: longest.distanceKm, priority: "B" as const, peakKm: null } : null;
   const rr = rec ? recoveryRoles(rec, startWeek, weeks).map((r, i) => (r && out[i] !== "taper" && out[i] !== "race" ? r : null)) : [];
-  return { roles: withRecovery(out, rr) ?? out, otherRaces: inside.map((o) => ({ date: o.date, distanceKm: o.distanceKm })), recovery: rec };
+  return { roles: noLighterAfterRace(withRecovery(out, rr) ?? out), otherRaces: inside.map((o) => ({ date: o.date, distanceKm: o.distanceKm })), recovery: rec };
 }
 
 /** The road shown in the dialog and the plan view. */
@@ -191,6 +191,12 @@ export function roadFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, o: { planS
   }
   const { close } = otherRacesIn(o.others, pr.race.date, [o.planStart]);
   const trackShort = pr.kind === "marathon" ? trackShortOf(weeks, o.others) : [];
+  // An other race just before a missed target took the weeks, not the road's length (docs/decisions/fartlek-marathon-long-run-plan.md).
+  const wipOfDay = (d: ISODate) => weeks.find((w) => d >= w.weekStart && d <= addDays(w.weekStart, 6))?.wip ?? null;
+  const trackShortRace = o.others.find((x) => {
+    const at = wipOfDay(x.date);
+    return at != null && trackShort.some((s) => at > s.wip && at <= s.wip + RACE_PLAN.track.raceBeforeWeeks);
+  })?.name ?? null;
   const provenKm = tolerance(weeksBefore(ctx, addDays(running, 7), BLOCK.tolerance.lookbackWeeks, { planned: false })).peakKm;
   const computed = rows.map((r) => r.computedOn).sort().at(-1) ?? null;
   return {
@@ -201,7 +207,7 @@ export function roadFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, o: { planS
       ...(pr.kind === "marathon" && longPeak && longPeak.km < RACE_PHASE.warn.longKm ? ["longShort" as const] : []),
       ...(trackShort.length ? ["longTrackShort" as const] : []),
     ],
-    trackShort,
+    trackShort, trackShortRace,
     others: o.others.map((x) => ({ name: x.name, date: x.date, close: close.includes(x) })),
     cap: { km: pr.race.peakKm, suggestedKm: suggestedCap(provenKm, pr.kind), provenKm, factor: RACE_PLAN.capSuggest[pr.kind] },
     stored: o.stored, computedOn: o.stored ? computed : null,
