@@ -248,6 +248,15 @@ describe("the marathon's long-run track (docs/decisions/fartlek-marathon-long-ru
     expect(two.at(4)?.km).toBe(30);
   });
 
+  it("makes the lighter week right after a B race and its recovery a build week, with a rung of its own", () => {
+    // A B half in wip 15's week (the week of 2026-12-07), one recovery week (wip 14): wip 13 is not lighter, wip 17 and 9 still are.
+    const t = longTrack(RACE_WEEK, [{ date: "2026-12-12", distanceKm: 21.1 }]);
+    expect([17, 13, 9].map((w) => t.lighter(w))).toEqual([true, false, true]);
+    expect(t.stepNeed(13)).toBe(25);
+    expect(t.stepNeed(14)).toBe(0);
+    expect(longTrack(RACE_WEEK, []).lighter(13)).toBe(true);
+  });
+
   it("reports the targets a road falls short of", () => {
     const weeks = (long6: number) => [
       { weekStart: "2027-02-08", wip: 6, role: "build", source: "skeleton", longKm: long6 },

@@ -1,5 +1,5 @@
 import { addDays, daysBetween, type ISODate } from "./dates";
-import { projectVolumes, raceChunks, RECOVERY, recoveryRoles, recoveryRow, withRecovery, type BlockSeed, type RecoveryRace, type Tolerance, type WeekRole } from "./blockplan";
+import { noLighterAfterRace, projectVolumes, raceChunks, RECOVERY, recoveryRoles, recoveryRow, withRecovery, type BlockSeed, type RecoveryRace, type Tolerance, type WeekRole } from "./blockplan";
 import { longFor, longRun, NEXT } from "./nextweek";
 import { TAPER_WEEKS } from "./blocks";
 import { RACE_PHASE, wipOf } from "./racephase";
@@ -45,13 +45,14 @@ export const RACE_PLAN = {
    * target are counted back (the growth rule of `longRun`) down to this; under it the base's own ladder serves. `bNear`/`bNearKm`: no
    * 30 km+ run within `bNear` weeks of a B race, so a target there is `bNearKm` at most. `carryGrowth`: how fast a week is planned
    * to grow toward the km that carry a later run (a little under the +10 % a careful week may grow, for a lighter week on the way).
+   * `raceBeforeWeeks`: an other race this many weeks or fewer before a missed target is named as what took the weeks.
    */
   track: {
     targets: [
       { wip: 12, km: 27, min: 26, stretch: false }, { wip: 10, km: 30, min: 30, stretch: false }, { wip: 6, km: 30, min: 30, stretch: true },
       { wip: 4, km: 30, min: 30, stretch: true }, { wip: 3, km: 27, min: 26, stretch: false },
     ] as readonly { wip: number; km: number; min: number; stretch: boolean }[],
-    share: 0.5, stretchKm: 32, chainFloorKm: 20, windowWeeks: 4, bNear: 2, bNearKm: 28, carryGrowth: 1.035,
+    share: 0.5, raceBeforeWeeks: 4, stretchKm: 32, chainFloorKm: 20, windowWeeks: 4, bNear: 2, bNearKm: 28, carryGrowth: 1.035,
   },
 } as const;
 
@@ -91,6 +92,8 @@ export interface LongTrack {
   stepNeed(wip: number): number;
   /** Km a week should have to carry the track's runs from it on (its own at `share`, the later ones grown back); 0 = none. */
   carryKm(wip: number): number;
+  /** Whether the week is a lighter week: every fourth from the fifth (`lighterWip`), unless right after a B race or its recovery. */
+  lighter(wip: number): boolean;
   /** The earliest target's week: from it to the taper a build week off a target has no hold on the longest run. */
   spanFrom: number;
 }
@@ -109,7 +112,10 @@ export function longTrack(raceWeek: ISODate, others: OtherRun[]): LongTrack {
   const T = RACE_PLAN.track;
   const wipOfDate = (d: ISODate) => (d >= raceWeek ? 1 : 1 + Math.ceil(daysBetween(d, raceWeek) / 7));
   const bs = others.map((o) => ({ wip: wipOfDate(o.date), rec: recoveryRow({ distanceKm: o.distanceKm, priority: "B" })?.weeks ?? 0 }));
-  const skipped = (w: number) => w < 3 || lighterWip(w) || bs.some((b) => w <= b.wip && w >= b.wip - b.rec);
+  const raceOrRec = (w: number) => bs.some((b) => w <= b.wip && w >= b.wip - b.rec);
+  // A lighter week right after a B race or its recovery is a build week (`noLighterAfterRace`).
+  const lighter = (w: number) => lighterWip(w) && !raceOrRec(w + 1);
+  const skipped = (w: number) => w < 3 || lighter(w) || raceOrRec(w);
   const targets = new Map<number, TrackWeek>();
   for (const t of T.targets) {
     if (skipped(t.wip)) continue;
@@ -136,7 +142,7 @@ export function longTrack(raceWeek: ISODate, others: OtherRun[]): LongTrack {
     nextCarry = Math.max(own / T.share, nextCarry / T.carryGrowth);
     carry.set(w, nextCarry);
   }
-  return { at: (wip) => targets.get(wip) ?? null, stepNeed: (wip) => need.get(wip) ?? 0, carryKm: (wip) => carry.get(wip) ?? 0, spanFrom: Math.max(0, ...T.targets.map((t) => t.wip)) };
+  return { at: (wip) => targets.get(wip) ?? null, lighter, stepNeed: (wip) => need.get(wip) ?? 0, carryKm: (wip) => carry.get(wip) ?? 0, spanFrom: Math.max(0, ...T.targets.map((t) => t.wip)) };
 }
 
 /**
@@ -338,6 +344,7 @@ export function projectSkeleton(input: SkeletonInput): Skeleton {
         const rr = rec.rr.map((r, i) => (r && planRole(i) !== "taper" && planRole(i) !== "race" && roles[i] !== "race" ? r : null));
         roles = withRecovery(roles, rr) ?? roles;
       }
+      roles = noLighterAfterRace(roles, weeks.at(-1)?.role ?? null);
       const holdsPlanRace = race.date >= cs && race.date <= end;
       const recovery: RecoveryRace | null = rec ? { date: rec.o.date, distanceKm: rec.o.distanceKm, priority: "B", peakKm: peak > 0 ? peak : null } : null;
       const seed = chunkSeed({
@@ -417,6 +424,8 @@ export interface RaceRoad {
   warnings: ("longShort" | "longTrackShort")[];
   /** A marathon's long-run track (RACE_PLAN.track): the targets the road's long runs fall short of, the biggest target first; empty when it reaches them. */
   trackShort: { wip: number; target: number; reached: number }[];
+  /** The other race whose week lies within `RACE_PLAN.track.raceBeforeWeeks` before a missed target: the race and its recovery took the weeks (the warning names it); null = none. */
+  trackShortRace: string | null;
   /** The peak-week cap: the runner's (`races.peak_km`), the suggestion (RACE_PLAN.capSuggest[kind] × the proven peak week) and that peak. */
   cap: { km: number | null; suggestedKm: number | null; provenKm: number; factor: number };
   /** Every other race in the plan (all are honoured); `close` = inside the plan race's peak block or taper, shown with `rp.otherClose`. */

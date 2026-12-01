@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween, weekday } from "./dates";
 import { COACH } from "./coach";
-import { BLOCK, blockDaysAdvice, blockWeekCap, evaluateBlock, floorFor, gateAfterRace, projectVolumes, raceChunks, raceRoles, RECOVERY, recoveryBucket, recoveryRoles, recoveryRow, recoveryWeekOf, suggestBlock, suggestWeek, tolerance, weekKm, withRecovery, type BlockSeed, type RecoveryRace, type WeekRole } from "./blockplan";
+import { BLOCK, blockDaysAdvice, blockWeekCap, evaluateBlock, floorFor, gateAfterRace, projectVolumes, raceChunks, raceRoles, RECOVERY, recoveryBucket, recoveryRoles, recoveryRow, recoveryWeekOf, suggestBlock, suggestWeek, tolerance, weekKm, withRecovery, noLighterAfterRace, type BlockSeed, type RecoveryRace, type WeekRole } from "./blockplan";
 import { COACH as COACH_RACE } from "./coach";
 import { markDoubles, NEXT, spikeMax, thresholdReps, weekCap, type SuggestItem } from "./nextweek";
 import { planRange } from "./planrange";
@@ -436,6 +436,14 @@ describe("post-race recovery (docs/decisions/fartlek-post-race-recovery.md)", ()
     expect(withRecovery(["build", "taper"], ["recovery", "recovery"])).toEqual(["recovery", "recovery"]);
     expect(withRecovery(null, [null, null])).toBeNull();
     expect(withRecovery(["build", "lighter"], [null, null])).toEqual(["build", "lighter"]);
+  });
+
+  it("makes a lighter week right after a race or recovery week a build week: the race was the easing", () => {
+    expect(noLighterAfterRace(["build", "race", "recovery", "lighter"])).toEqual(["build", "race", "recovery", "build"]);
+    expect(noLighterAfterRace(["race", "lighter", "build", "lighter"])).toEqual(["race", "build", "build", "lighter"]);
+    expect(noLighterAfterRace(["lighter", "build"], "recovery")).toEqual(["build", "build"]);
+    expect(noLighterAfterRace(["lighter", "build"], "build")).toEqual(["lighter", "build"]);
+    expect(noLighterAfterRace(["build", "build", "build", "lighter"])).toEqual(["build", "build", "build", "lighter"]);
   });
 
   it("sizes recovery weeks as shares of the pre-race peak, then re-enters", () => {
