@@ -171,12 +171,16 @@ export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Poi
     p.alt != null ? `${t("stat.elevation").toLowerCase()} ${elev(p.alt)}` : null,
   ].filter(Boolean).join(" · ") : null;
 
+  const hint = [t("activity.curvesHint"), t("activity.zoomHint"), view.hasAlt ? t("activity.elevationBehind") : null, bands.length ? t("pva.bandsLegend") : null].filter(Boolean).join(" ");
+
   return (
     <div className="space-y-1.5">
       <div className="flex items-start justify-between gap-2 text-xs sm:text-sm">
-        <span aria-live="polite" className={`block min-h-5 tabular-nums ${readout ? "" : "text-muted-foreground"}`}>
-          {readout ?? [t("activity.curvesHint"), t("activity.zoomHint"), view.hasAlt ? t("activity.elevationBehind") : null, bands.length ? t("pva.bandsLegend") : null].filter(Boolean).join(" ")}
-        </span>
+        {/* Hint and readout share one cell, so the header keeps the taller of the two and the charts never jump on hover. */}
+        <div aria-live="polite" className="grid min-w-0 flex-1 tabular-nums">
+          <span className={`col-start-1 row-start-1 text-muted-foreground ${readout ? "invisible" : ""}`} aria-hidden={readout ? true : undefined}>{hint}</span>
+          <span className={`col-start-1 row-start-1 ${readout ? "" : "invisible"}`}>{readout}</span>
+        </div>
         <div className="flex shrink-0 gap-1" role="group" aria-label={t("activity.zoom")}>
           {zoomed && <button type="button" className={ZOOM_BTN} aria-label={t("activity.panLeft")} disabled={w0 <= T0 + 0.5} onClick={() => zoomTo(w0 - span / 2, w1 - span / 2)}>‹</button>}
           {zoomed && <button type="button" className={ZOOM_BTN} aria-label={t("activity.panRight")} disabled={w1 >= T1 - 0.5} onClick={() => zoomTo(w0 + span / 2, w1 + span / 2)}>›</button>}
