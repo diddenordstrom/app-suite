@@ -16,7 +16,8 @@ type Fmt = ReturnType<typeof useFmt>;
 /** "1 min", "20 min", "1 h", "1 h 30" for a duration in seconds. */
 export function durationLabel(s: number): string {
   if (s < 3600) return t("best.min", { n: Math.round(s / 60) });
-  const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  // Round to whole minutes first, so 1 h 59.6 min reads "2 h", not "1 h 60".
+  const mins = Math.round(s / 60), h = Math.floor(mins / 60), m = mins % 60;
   return m ? t("best.hMin", { h, m }) : t("best.h", { h });
 }
 const paceOnly = (fmt: Fmt, s: number | null | undefined) => fmt.pace(s).split("/")[0];
@@ -58,7 +59,7 @@ export function BestPaceCard({ best }: { best: BestEffortsData }) {
       </div>
       {best.allTime.length ? (
         <>
-          <LineChart height={200} invert directLabels={false} xFormat={(x) => durationLabel(Math.exp(x))} yFormat={(v) => paceOnly(fmt, v)} series={series} />
+          <LineChart height={200} invert yTime directLabels={false} xFormat={(x) => durationLabel(Math.exp(x))} yFormat={(v) => paceOnly(fmt, v)} series={series} />
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-sm tabular-nums">
               <thead>
@@ -110,10 +111,11 @@ export function CsBody({ cs, olderTest, thresholdPace }: { cs: CsView; olderTest
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Badge>{cs.source === "auto" ? t("cs.auto") : t("cs.fromTest")}</Badge>
       </div>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      {/* Two columns: the card sits in half the page on Utveckling, where four paces side by side collide. */}
+      <div className="grid grid-cols-2 gap-4">
         <Stat label={t("cs.title")} value={fmt.pace(cs.paceSecPerKm)} sub={`D′ ${Math.round(cs.dPrimeM)} m`} />
         <Stat label={t("cs.firstThreshold")} value={fmt.pace(cs.zones.firstThreshold.pace)} sub={`${paceOnly(fmt, cs.zones.firstThreshold.paceFast)}–${paceOnly(fmt, cs.zones.firstThreshold.paceSlow)}`} />
-        <Stat label={t("cs.window")} value={`${paceOnly(fmt, cs.zones.firstThreshold.pace)} → ${paceOnly(fmt, cs.zones.cs)}`} sub={t("cs.windowSub")} />
+        <Stat label={t("cs.window")} value={<span className="whitespace-nowrap">{paceOnly(fmt, cs.zones.firstThreshold.pace)}<span className="mx-0.5 text-muted-foreground">→</span>{paceOnly(fmt, cs.zones.cs)}</span>} sub={t("cs.windowSub")} />
         {cs.before
           ? <Stat label={t("cs.before")} value={fmt.pace(cs.before.paceSecPerKm)} sub={since ? t("cs.sinceThen", { s: `${since < 0 ? "−" : "+"}${Math.abs(since)}` }) : t("cs.unchanged")} />
           : cs.testDate && <Stat label={t("cs.tested")} value={fmtDay(cs.testDate, { day: "numeric", month: "short" })} sub={t("cs.testWins")} />}

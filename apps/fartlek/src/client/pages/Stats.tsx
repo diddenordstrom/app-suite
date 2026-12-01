@@ -32,7 +32,13 @@ const DEFAULT_CHOICE: Choice = { kind: "preset", preset: "month" };
 const STORE = "fartlek.stats";
 /** At least this much at threshold for the "≥ 10 min in threshold" filter. */
 const THR_FILTER_S = 600;
-const RANGES: ProgressRange[] = ["6m", "1y", "all"];
+const RANGES: ProgressRange[] = ["3m", "6m", "1y", "all"];
+/** Utveckling opens on half a year: "Allt" can be a decade of watch data, too long to read a curve from. */
+const DEFAULT_RANGE: ProgressRange = "6m";
+const RANGE_KEY = "fartlek.progressRange";
+const storedRange = (): ProgressRange => {
+  try { const v = localStorage.getItem(RANGE_KEY) as ProgressRange | null; return v && RANGES.includes(v) ? v : DEFAULT_RANGE; } catch { return DEFAULT_RANGE; }
+};
 
 /** The choice and colour mode survive moving between pages (per browser; nothing depends on it). */
 interface Prefs { choice: Choice; mode: ColorMode; compare: boolean }
@@ -53,7 +59,7 @@ export function Stats() {
   const [params, setParams] = useSearchParams();
   const rawView = params.get("view");
   const view: View = rawView === "progress" || rawView === "trends" ? "progress" : "period";
-  const range: ProgressRange = RANGES.includes(params.get("range") as ProgressRange) ? params.get("range") as ProgressRange : "all";
+  const range: ProgressRange = RANGES.includes(params.get("range") as ProgressRange) ? params.get("range") as ProgressRange : storedRange();
   const today = todayIn(settings.timezone);
   const [prefs, setPrefs] = useState(loadPrefs);
   useEffect(() => savePrefs(prefs), [prefs]);
@@ -69,11 +75,15 @@ export function Stats() {
     setParams(next, { replace: true });
   }, [blockParam, rawView, params, setParams]);
 
-  const onView = (v: View) => setParams(v === "progress" ? { view: "progress", ...(range !== "all" ? { range } : {}) } : {}, { replace: true });
+  const onView = (v: View) => setParams(v === "progress" ? { view: "progress", ...(range !== storedRange() ? { range } : {}) } : {}, { replace: true });
   if (view === "progress") {
     return (
       <ProgressPage onView={onView} range={range} today={today}
-        onRange={(r) => setParams(r === "all" ? { view: "progress" } : { view: "progress", range: r }, { replace: true })}
+        onRange={(r) => {
+          // The chosen range is remembered per browser, so the tab opens where it was left.
+          try { localStorage.setItem(RANGE_KEY, r); } catch { /* private mode: the URL still carries it */ }
+          setParams({ view: "progress" }, { replace: true });
+        }}
         onBlock={(id) => setParams({ block: String(id) })} />
     );
   }

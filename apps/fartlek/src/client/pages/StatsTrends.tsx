@@ -24,7 +24,7 @@ import { FORM, formState } from "@/shared/load";
 import { READINESS } from "@/shared/recovery";
 import { EASY_GRADE } from "@/shared/zones";
 
-export type ProgressRange = "6m" | "1y" | "all";
+export type ProgressRange = "3m" | "6m" | "1y" | "all";
 
 const ms = (d: string) => toDate(d).getTime();
 const dayLabel = (x: number) => new Date(x).toLocaleDateString(locale, { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" });
@@ -96,8 +96,8 @@ export function ProgressView({ range, onRange, onBlock, today }: { range: Progre
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl aria-label={t("progress.range")} value={range} onChange={onRange}
-          options={[{ value: "6m", label: t("progress.6m") }, { value: "1y", label: t("progress.1y") }, { value: "all", label: t("progress.all") }]} />
-        {data && <span className="text-xs text-muted-foreground">{t("progress.window", { date: dayMonth(data.from) })}</span>}
+          options={[{ value: "3m", label: t("progress.3m") }, { value: "6m", label: t("progress.6m") }, { value: "1y", label: t("progress.1y") }, { value: "all", label: t("progress.all") }]} />
+        {data && <span className="text-xs text-muted-foreground">{t("progress.window", { date: fmtDay(data.from, { day: "numeric", month: "short", ...(data.from.slice(0, 4) !== data.today.slice(0, 4) ? { year: "numeric" } : {}) }) })}</span>}
       </div>
       {error ? <ErrorText>{error}</ErrorText> : !data ? <TrendsSkeleton /> : <ProgressCards data={data} onBlock={onBlock} today={today} />}
     </div>
@@ -169,7 +169,10 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
   const band = data.easy.filter((r) => r.bandPace);
   const easyPts = (settings.easyLow && settings.easyHigh ? band.map((r) => ({ date: r.date, value: r.bandPace })) : easyGood.map((r) => ({ date: r.date, value: r.pace })));
   const scorePts = data.easy.filter((r) => r.score != null).map((r) => ({ date: r.date, value: r.score }));
-  const chart = { xFormat: dayLabel, xBands, xLines: raceLines };
+  // Every curve shares the window's time axis, so the blocks line up from card to card and a shorter range
+  // really zooms in; a measure that only started later shows as a line starting partway along.
+  const xDomain: [number, number] = [ms(data.from), ms(today)];
+  const chart = { xFormat: dayLabel, xBands, xLines: raceLines, xDomain };
 
   return (
     <div className="space-y-4">
@@ -201,7 +204,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
             { label: t("load.fitness"), value: Math.round(now.ctl), sub: fit && fit.first.date !== fit.last.date ? <Change from={fit.first.value} to={fit.last.value} better="up" fmt={whole} since={fit.first.date} /> : undefined },
             ...(endPoint ? [{ label: showRace ? data.load.race!.name : t("trends.planEnd"), value: `${Math.round(endPoint.ctl)} · ${signedInt(endPoint.formPct)} %`, sub: t("trends.fitForm") }] : []),
           ] : undefined}>
-          <LineChart height={220} {...chart} yFormat={(v) => `${Math.round(v)}`}
+          <LineChart height={220} {...chart} xDomain={[ms(data.from), Math.max(ms(today), ms(series.at(-1)?.date ?? today))]} yFormat={(v) => `${Math.round(v)}`}
             bands={[{ from: FORM.heavy, to: FORM.building, color: "var(--success)", label: t("trends.buildZone", { heavy: FORM.heavy, building: FORM.building }) }]}
             xLines={[...(projFrom ? [{ x: ms(data.today), label: t("trends.today"), color: "var(--signature)" }] : []), ...raceLines]}
             series={[
@@ -236,7 +239,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
               ...(thr.current?.hr ? [{ label: t("threshold.hrStat"), value: `${thr.current.hr} bpm` }] : []),
               { label: t("threshold.basis"), value: t("threshold.sessions", { n: thrPoints.length }) },
             ]}>
-            <LineChart height={190} invert {...chart} yFormat={(v) => bare(v)} emptyText={t("threshold.paceEmpty")}
+            <LineChart height={190} invert yTime {...chart} yFormat={(v) => bare(v)} emptyText={t("threshold.paceEmpty")}
               refLines={thrNow ? [{ y: thrNow, label: t("threshold.estimate", { pace: fmt.pace(thrNow) }) }] : []}
               series={[{ key: "pace", label: t("threshold.intervalPace"), color: "var(--chart-1)", dots: true, points: thrPoints.map((p) => ({ x: ms(p.date), y: p.pace })) }]} />
           </ChartCard>
@@ -310,10 +313,10 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
                 refLines={[{ y: EASY_GRADE.good, label: pct(EASY_GRADE.good) }]}
                 series={[{ key: "score", label: t("easy.score"), color: "var(--chart-1)", dots: true, points: data.easy.filter((r) => r.score != null).map((r) => ({ x: ms(r.date), y: r.score })) }]} />
             ) : settings.easyLow && settings.easyHigh ? (
-              <LineChart height={190} invert {...chart} yFormat={(v) => bare(v)} emptyText={t("easy.bandEmpty")}
+              <LineChart height={190} invert yTime {...chart} yFormat={(v) => bare(v)} emptyText={t("easy.bandEmpty")}
                 series={[{ key: "band", label: t("easy.paceInBandShort"), color: "var(--chart-3)", dots: true, points: band.map((r) => ({ x: ms(r.date), y: r.bandPace })) }]} />
             ) : (
-              <LineChart height={190} invert {...chart} yFormat={(v) => bare(v)} emptyText={t("easy.paceEmpty")}
+              <LineChart height={190} invert yTime {...chart} yFormat={(v) => bare(v)} emptyText={t("easy.paceEmpty")}
                 series={[{ key: "pace", label: t("easy.pace"), color: "var(--chart-3)", dots: true, points: easyGood.map((r) => ({ x: ms(r.date), y: r.pace })) }]} />
             )}
             {easyTab === "pace" && !settings.easyHigh && <p className="mt-2 text-xs text-muted-foreground">{t("easy.setBand")} <Link className="underline" to="/settings">{t("nav.settings")}</Link>.</p>}

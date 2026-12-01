@@ -20,12 +20,16 @@ export function useWidth<T extends HTMLElement>() {
   return [ref, w] as const;
 }
 
-export function niceTicks(min: number, max: number, count = 4): number[] {
+/** Steps for an axis in seconds (pace, duration): whole 5 s, 10 s, 15 s, 30 s, minutes … rather than 100 s. */
+const TIME_STEPS = [1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600, 900, 1800, 3600];
+
+export function niceTicks(min: number, max: number, count = 4, time = false): number[] {
   if (min === max) { min -= 1; max += 1; }
   const span = max - min;
   const step0 = span / count;
   const mag = 10 ** Math.floor(Math.log10(step0));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= step0) ?? step0;
+  const step = (time ? TIME_STEPS.find((s) => s >= step0) : undefined)
+    ?? [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= step0) ?? step0;
   const out: number[] = [];
   for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6);
   return out;
@@ -103,7 +107,7 @@ export interface LineSeries {
 }
 
 export function LineChart({
-  series, height = 200, xFormat, yFormat, invert = false, yPad = 0.08, refLines = [], xLines = [], xBands = [], bands = [], legend, directLabels = false, emptyText = tShared("chart.notEnough"),
+  series, height = 200, xFormat, yFormat, invert = false, yPad = 0.08, yTime = false, xDomain, refLines = [], xLines = [], xBands = [], bands = [], legend, directLabels = false, emptyText = tShared("chart.notEnough"),
 }: {
   series: LineSeries[];
   height?: number;
@@ -112,6 +116,13 @@ export function LineChart({
   /** Lower values at the top (pace: faster is higher). */
   invert?: boolean;
   yPad?: number;
+  /** The y values are seconds (pace): ticks fall on whole 10 s, 30 s, minutes. */
+  yTime?: boolean;
+  /**
+   * A fixed x range instead of the data's own, so charts stacked on one page share their time axis (a window of
+   * months). Points outside it are dropped and the x labels are spread evenly across it.
+   */
+  xDomain?: [number, number];
   refLines?: { y: number; label: string }[];
   /** Vertical markers (events on the x axis), labelled at the top. Dashed and muted unless given a colour ("idag" in signature). */
   xLines?: { x: number; label: string; color?: string }[];
@@ -130,6 +141,8 @@ export function LineChart({
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const areaId = svgId(useId());
+  const inDomain = (x: number) => !xDomain || (x >= xDomain[0] && x <= xDomain[1]);
+  if (xDomain) series = series.map((s) => ({ ...s, points: s.points.filter((p) => inDomain(p.x)) }));
   const all = series.flatMap((s) => s.points.filter((p) => p.y != null)) as { x: number; y: number }[];
   const xs = [...new Set(series.flatMap((s) => s.points.map((p) => p.x)))].sort((a, b) => a - b);
   const m = { l: 44, r: series.length > 1 && directLabels ? 52 : 12, t: 8, b: 22 };
@@ -139,18 +152,19 @@ export function LineChart({
     let lo = Math.min(...ys), hi = Math.max(...ys);
     const pad = (hi - lo || Math.abs(hi) || 1) * yPad;
     lo -= pad; hi += pad;
-    const ticks = niceTicks(lo, hi);
+    const ticks = niceTicks(lo, hi, 4, yTime);
     lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks.at(-1)!);
-    const x0 = xs[0], x1 = xs.at(-1)!;
+    const x0 = xDomain ? xDomain[0] : xs[0], x1 = xDomain ? xDomain[1] : xs.at(-1)!;
     const iw = Math.max(width - m.l - m.r, 10), ih = height - m.t - m.b;
     const sx = (x: number) => m.l + (x1 === x0 ? iw / 2 : ((x - x0) / (x1 - x0)) * iw);
     const sy = (y: number) => m.t + (invert ? (y - lo) / (hi - lo) : 1 - (y - lo) / (hi - lo)) * ih;
     return { sx, sy, ticks, iw, x0, x1 };
-  }, [all, xs, width, height, invert, yPad, refLines, bands, m.l, m.r, m.t, m.b]);
+  }, [all, xs, width, height, invert, yPad, yTime, xDomain, refLines, bands, m.l, m.r, m.t, m.b]);
 
-  if (!all.length || (all.length < 2 && xs.length < 2)) return <p className="py-8 text-center text-sm text-muted-foreground">{emptyText}</p>;
+  if (!all.length || (all.length < 2 && xs.length < 2 && !xDomain)) return <p className="py-8 text-center text-sm text-muted-foreground">{emptyText}</p>;
   const showLegend = legend ?? series.length > 1;
-  const wantTicks = xs.length <= 6 ? xs : [...new Set([0, 0.25, 0.5, 0.75, 1].map((f) => xs[Math.round(f * (xs.length - 1))]))];
+  const wantTicks = xDomain ? [0, 0.25, 0.5, 0.75, 1].map((f) => xDomain[0] + f * (xDomain[1] - xDomain[0]))
+    : xs.length <= 6 ? xs : [...new Set([0, 0.25, 0.5, 0.75, 1].map((f) => xs[Math.round(f * (xs.length - 1))]))];
   // Drop x labels that would overlap a neighbour (data can be unevenly spaced). First and last win.
   const xTicks = (() => {
     if (!geo || wantTicks.length < 3) return wantTicks;

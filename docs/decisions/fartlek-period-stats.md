@@ -1,9 +1,9 @@
 ---
 title: Fartlek period stats: time in zone, threshold and target pace over any period
-summary: Statistik with two tabs and their own pickers. Period ("Vad gjorde jag?") sums a week, month, block, 12 weeks or custom range, stepped with arrows (km per week with plan and weeks ahead, time in HR zone and against threshold and target pace on grade-adjusted pace, weekly split, plan against actual); Utveckling ("Blir jag bättre?") draws every trend curve over 6 months, a year or everything
+summary: Statistik with two tabs and their own pickers. Period ("Vad gjorde jag?") sums a week, month, block, 12 weeks or custom range, stepped with arrows (km per week with plan and weeks ahead, time in HR zone and against threshold and target pace on grade-adjusted pace, weekly split, plan against actual); Utveckling ("Blir jag bättre?") draws every trend curve over 3 or 6 months (the default), a year or everything, on one shared time axis
 type: decision
 status: accepted
-updated: 2026-11-29
+updated: 2026-12-01
 ---
 
 # Fartlek period stats: time in zone, threshold and target pace over any period
@@ -75,8 +75,15 @@ A new page, built beside Trends first. Trends stays until the new page covers wh
    - **Utveckling, "Blir jag bättre?"** (English "Progress") replaces the Trender view; `?view=progress`, and `?view=trends` and `/trends` land on it. Its own range, 6 mån | 1 år | Allt, default Allt from the first activity, not tied to the Period tab (`GET /api/trends?range=6m|1y|all`; `weeks=` still works for the portfolio's landing, which reads `weekly`). Past about a year and a half the daily curves (load, HRV, resting HR) are thinned to one point a week, wellness as weekly means. Every card from Trends stays, grouped under Volym (new **Km per månad**, the running month marked), Belastning och form, Prestation, Återhämtning, and Löpekonomi och bränsle. Every curve has its value now on top and the change since the window's start, green when better and in the warning colour when worse (lower is better for pace and resting HR; threshold HR has no better direction; HRV and resting HR compare the first and last seven values). Blocks lie behind every curve as faint bands, the ongoing one tinted in the signature colour; a tap opens the Period tab on that block (`/stats?block=ID`). Races are dashed markers.
    - **Terminology.** In Swedish, GAP is "Lutningsjusterat tempo (GAP)" everywhere in Fartlek; English keeps "grade-adjusted pace (GAP)".
 
+7. **Utveckling opens on 6 months, and every curve shares the range's time axis** (settled and built 2026-12-01, after using step 6 with years of watch data).
+   - **Range.** 3 mån | 6 mån | 1 år | Allt, default 6 mån, the choice remembered per browser (`?range=` still works). Allt as the default reached back to the first activity, which for someone who has worn the watch for years is a decade: the load curve went flat, km per month became slivers, and curves that only have a few months of data (threshold, fuel) looked unrelated to the rest. 3 mån is about one block. The "Från …" line names the year when it is not this year.
+   - **One x-axis per range.** Each curve used to fit its own data, so with "6 mån" the threshold curve still showed only its last two months while HRV showed six, the block bands did not line up from card to card, and changing the range did nothing to most cards. Now every curve spans the window (`xDomain` on `LineChart`); the load curve runs on to the plan's end. A measure that only started later is a line that starts partway along, which is the honest picture, and its change reads "since" its first point.
+   - **Pace axes** step in whole seconds and minutes (5 s, 10 s, 30 s, 1 min …), not 100 s (`yTime`), and best pace per duration no longer labels 1 h 59.6 min as "1 h 60".
+   - **Fixed:** fuel, felt effort and durability came newest first from the server, so the fuel card called its oldest run "latest" and counted the change backwards.
+
 ## Open
 
 - The exact "at" width (3 % or 5 %; 3.5 % for now), tuned on real runs.
 - Easy pace and durability stay curves on Utveckling; whether either later gets a period figure on the Period tab.
+- Whether Utveckling should drop cards that need hand-logged data (felt effort, fuel) when there is too little of it in the range, instead of an empty card.
 - A whole month or block is still cut to the length of the one before it (the equal-length rule), also when the comparison is off; whether the Period tab should sum the whole period when not comparing.

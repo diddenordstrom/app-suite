@@ -168,12 +168,12 @@ export function overviewRoutes(db: Db) {
 
   r.get("/trends", (c) => {
     const ctx = ctxFor(db, uid(c));
-    // The window the curves cover: Utveckling's range (6 months, a year, or everything from the first
+    // The window the curves cover: Utveckling's range (3 or 6 months, a year, or everything from the first
     // activity), else `weeks` back from today as before.
     const nWeeks = Math.min(Math.max(Number(c.req.query("weeks")) || 12, 4), 104);
     const win = c.req.query("range");
     const first = repo.firstActivityDate(db, ctx.userId);
-    const span = win === "6m" ? 183 : win === "1y" ? 365
+    const span = win === "3m" ? 91 : win === "6m" ? 183 : win === "1y" ? 365
       : win === "all" ? Math.max(90, first ? daysBetween(first, ctx.today) + 1 : 0)
       : Math.max(90, nWeeks * 7);
     const from = addDays(ctx.today, -(span - 1));
@@ -203,18 +203,20 @@ export function overviewRoutes(db: Db) {
     const pmcSeries = weekly ? pmcFull.filter((p, i) => p.projected || i === pmcFull.length - 1 || daysBetween(p.date, ctx.today) % 7 === 0) : pmcFull;
 
     const logs = repo.logsFor(db, ctx.userId, acts.map((a) => a.id));
-    const fuel = acts.flatMap((a) => {
+    // Oldest first, like every other series: the headline reads the last one as "latest".
+    const oldestFirst = [...acts].reverse();
+    const fuel = oldestFirst.flatMap((a) => {
       const l = logs.get(a.id);
       const gPerH = l ? carbsPerHour(l.carbsG, a.durationS) : null;
       if (!l || gPerH == null) return [];
       return [{ id: a.id, date: a.date, name: a.name, minutes: Math.round(a.durationS / 60), carbsG: l.carbsG!, gPerH, gi: giScore(l), nausea: l.nausea, bloating: l.bloating, cramps: l.cramps, feel: l.feel }];
     });
-    const srpe = acts.flatMap((a) => {
+    const srpe = oldestFirst.flatMap((a) => {
       const l = logs.get(a.id);
       const load = l ? srpeLoad(l.rpe, a.durationS) : null;
       return load == null ? [] : [{ id: a.id, date: a.date, name: a.name, rpe: l!.rpe!, srpe: load, load: metrics.get(a.id)!.load.load, method: metrics.get(a.id)!.load.method, trimp: metrics.get(a.id)!.trimp }];
     });
-    const durable = acts.filter((a) => a.isRun && a.hasDetail && a.durationS >= 75 * 60).flatMap((a) => {
+    const durable = oldestFirst.filter((a) => a.isRun && a.hasDetail && a.durationS >= 75 * 60).flatMap((a) => {
       const d = durability(repo.getStream(db, ctx.userId, a.id));
       return d ? [{ id: a.id, date: a.date, name: a.name, km: a.distanceM / 1000, driftPct: d.driftPct, thirds: d.thirds }] : [];
     });
