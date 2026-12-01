@@ -1,4 +1,4 @@
-import { BLOG_URL, demoUrl } from "@/shared/apps";
+import { BLOG_URL, demoUrl, REPO_URL } from "@/shared/apps";
 import { t } from "../../i18n";
 import { ButtonLink } from "../ButtonLink";
 import { ArrowUpRight } from "../icons";
@@ -21,13 +21,16 @@ export function CtaBand() {
   );
 }
 
-/** About me / contact. Deliberately empty for now: no email or source links (docs/decisions/open-source.md, portfolio-app.md). */
+/** About / contact: no name or email (the repo is public), questions and ideas as GitHub issues (docs/decisions/fartlek-landing-page.md). */
 export function About() {
   return (
     <section id="kontakt" aria-labelledby="fartlek-about-title" className="mx-auto max-w-[760px] px-6 pt-[72px]">
       <h2 id="fartlek-about-title" className="mb-2 text-[1.5rem] font-extrabold">{t("fartlek.landing.about.title")}</h2>
-      {/* TODO: about me and contact, once decided. */}
       <p className="text-base text-muted-foreground">{t("fartlek.landing.about.text")}</p>
+      <a href={REPO_URL} className="mt-3 inline-flex items-center gap-1 font-bold text-primary underline">
+        {t("fartlek.landing.about.link")}
+        <ArrowUpRight className="size-4" />
+      </a>
     </section>
   );
 }

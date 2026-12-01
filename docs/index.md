@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-01 · decision · Portfolio may link to the code; Fartlek's about section is written ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · note · Fartlek gym: equally hard every session, features wait ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · decision · Fartlek: faster weekly growth in a marathon plan, 10 % long-run step, 30-minute easy runs ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · decision · Fartlek: cadence on Utveckling ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-01 · decision · Fartlek: Utveckling opens on 6 months, all curves on one time axis ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · decision · Fartlek: a B race on the way to a marathon no longer costs the long runs ([log/2026-12.md](log/2026-12.md))
 - 2026-11-30 · decision · Fartlek counts gym as a fixed load in both fitness and fatigue ([log/2026-11.md](log/2026-11.md))
-- 2026-11-30 · decision · Fartlek keeps form in one build window, lighter weeks recover to its top ([log/2026-11.md](log/2026-11.md))
 
 ## Pages
 
@@ -43,7 +43,7 @@
 - [Fartlek's five HR zones put threshold HR in zone 4](decisions/fartlek-hr-zones.md): Zones from threshold HR are 80 / 89 / 95 / 102 % (recovery, easy, tempo, threshold, over), replacing Friel's 84 / 89 / 94 / 99 %, which put the threshold in zone 5 once his seven zones were cut to five _(decision · accepted · 2026-11-26)_
 - [Fartlek finds interval laps against the threshold estimate](decisions/fartlek-interval-laps.md): Interval laps are ≥ 3 min and at most 10 % slower than the threshold estimate; without one, near the median of the work laps instead of the fastest lap _(decision · accepted · 2026-11-11)_
 - [Fartlek plans the key sessions first, with the long run on a 30-day ladder](decisions/fartlek-key-sessions-first.md): Week and block suggestions place the long run (longest run of 30 days + 1 km, never more than 10 % over it), then the next threshold rung, then fill with zone 2; one dial; the 35 % long-run share is gone; Home offers to fix a key session ahead after a missed one _(decision · accepted · 2026-11-14)_
-- [Fartlek gets its own landing page on the portfolio, built from live components](decisions/fartlek-landing-page.md): /fartlek on the portfolio renders Fartlek's real components on hand-tuned demo data (no screenshots), with a theme toggle; the Fartlek card says "Läs mer" instead of "Öppna appen"; "öppen källkod" (present tense) without a GitHub link; about/contact waits for the owner _(decision · accepted · 2026-11-23)_
+- [Fartlek gets its own landing page on the portfolio, built from live components](decisions/fartlek-landing-page.md): /fartlek on the portfolio renders Fartlek's real components on hand-tuned demo data (no screenshots), with a theme toggle; the Fartlek card says "Läs mer" instead of "Öppna appen"; "öppen källkod" (present tense); an anonymous about/contact with a link to GitHub for questions and ideas _(decision · accepted · 2026-12-01)_
 - [Fartlek's heart-rate load uses heart-rate reserve, and other sports count by a factor](decisions/fartlek-load-other-sports.md): The heart-rate load (hrTSS) is judged on (avg − resting) / (threshold − resting) so resting heart rate adds nothing; each sport has its own share towards fitness and towards fatigue (bike 0.7/0.7, hike 0.5/0.7, walk 0/0.3, gym a fixed 30 an hour in both, other 0.7/0.7); planned load follows the same table _(decision · accepted · 2026-11-30)_
 - [Fartlek's long-run ceiling and a race's cap on the biggest week](decisions/fartlek-long-run-ceiling.md): Each race can carry a km cap on its build weeks (suggested 1.5 × proven peak for a half, 1.75 × for a marathon); outside the marathon long-run track the long run takes up to 40 % of a marathon plan's build weeks; the 30 / 32 km split and 3 h limit are replaced by one 32 km ceiling (3.5 h for a marathon) _(decision · accepted · 2026-11-25)_
 - [Fartlek lets a low-volume runner grow by km, not only by per cent](decisions/fartlek-low-volume-growth.md): A build week may always grow 2.5 km (not only 10 %), and a block under 40 km climbs 2.5 km a build week from the tolerated load; the spike rule, the km-ramp limit and the form guard stay _(decision · accepted · 2026-11-26)_
@@ -78,8 +78,8 @@
 - [Kvitt never shows an empty list](decisions/kvitt-no-empty-lists.md): A list with nothing left to buy goes away: archived (soft-deleted) when trip history needs it, deleted otherwise _(decision · accepted · 2026-11-10)_
 - [Kvitt: plånböcker and bilutgifter for trips with friends](decisions/kvitt-wallets-and-car.md): How a couple counts as one in balances (plånbok), and how the car calculator in the expense form works, with what was passed over _(decision · accepted · 2026-11-22)_
 - [Metric explanations live in ⓘ tips, not in the tours](decisions/metric-info-tips.md): Values like CTL/ATL/TSB get a short ⓘ explanation next to them; tours only point to the ⓘ; no separate glossary page _(decision · accepted · 2026-11-14)_
-- [app-suite is open source under MIT, with the wiki included](decisions/open-source.md): Why the repo went public, what was scrubbed first (home coordinates, homelab services outside the suite), why docs/ stays in the repo, and what stays private _(decision · accepted · 2026-11-13)_
-- [Portfolio is a static app in the suite](decisions/portfolio-app.md): apps/portfolio presents the apps and links to <app>.didrik.dev and blog.didrik.dev; it shows the apps, not the source _(decision · accepted · 2026-11-20)_
+- [app-suite is open source under MIT, with the wiki included](decisions/open-source.md): Why the repo went public, what was scrubbed first (home coordinates, homelab services outside the suite), why docs/ stays in the repo, and what stays private _(decision · accepted · 2026-12-01)_
+- [Portfolio is a static app in the suite](decisions/portfolio-app.md): apps/portfolio presents the apps and links to <app>.didrik.dev and blog.didrik.dev; it shows the apps, not the source _(decision · accepted · 2026-12-01)_
 - [Test the release, not only the code, before it reaches main](decisions/release-testing.md): Proposed CI gates now that Dependabot merges weekly and the apps have real users - image smoke test on PRs, checked deploys, E2E smoke per app, migrations against old data _(decision · open · 2026-11-11)_
 - [runplan plans in training blocks](decisions/runplan-training-blocks.md): Blocks replace phases; the plan is written, edited as text and judged per block; races are reminders with taper suggestions _(decision · accepted · 2026-11-24)_
 - [Skymning depth: soft cards and controls, big shadow only for floating things](decisions/skymning-depth.md): The suite look: soft depth, Geist + Newsreader, the dusk horizon in a few places, chart areas and paper grain _(decision · accepted · 2026-11-22)_
