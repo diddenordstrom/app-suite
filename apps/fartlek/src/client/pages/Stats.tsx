@@ -6,7 +6,7 @@
  * in neutral colours (the page shows change, it does not judge it).
  */
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
 import { StatsSkeleton } from "../skeletons";
@@ -776,6 +776,7 @@ export const runFilters: Record<Filter, (r: RunRow) => boolean> = {
 
 function RunsTable({ data, mode }: { data: StatsResponse; mode: ColorMode }) {
   const fmt = useFmt();
+  const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>("all");
   const hasThr = !!data.threshold, hasTarget = !!data.target;
   const filters = (["all", "thr", "mp", "over"] as const).filter((f) => (f === "mp" ? hasTarget : f === "all" ? true : hasThr));
@@ -823,7 +824,12 @@ function RunsTable({ data, mode }: { data: StatsResponse; mode: ColorMode }) {
             </thead>
             <tbody>
               {runs.map((r) => (
-                <tr key={r.id} className="hover:bg-accent">
+                <tr key={r.id} className="cursor-pointer hover:bg-accent"
+                  onClick={(e) => {
+                    // Let real links and modified clicks (new tab etc.) behave natively.
+                    if ((e.target as HTMLElement).closest("a") || e.metaKey || e.ctrlKey || e.shiftKey) return;
+                    navigate(`/activities/${encodeURIComponent(r.id)}`);
+                  }}>
                   <td className={cn(td, "pl-5 text-left text-muted-foreground")}>{fmtDay(r.date)}</td>
                   <td className={cn(td, "text-left")}><Link to={`/activities/${encodeURIComponent(r.id)}`} className="font-medium hover:underline">{r.name}</Link></td>
                   <td className={cn(td, "text-left")}><Weave parts={partsOf(r.bands, mode)} className="h-2.5 rounded-[3px]" style={{ width: `${(r.durationS / maxDur) * 100}%` }} /></td>
