@@ -254,6 +254,17 @@ describe("api", () => {
     expect(all.races.length).toBeGreaterThan(0);
     const half = await get<{ from: string }>("/api/trends?range=6m");
     expect(half.from).toBe(addDays(todayIn("UTC"), -182));
+    // Cadence on the easy runs, from the demo's laps, in a runner's range.
+    const cad = (await get<{ easy: { cadence: number | null }[] }>("/api/trends?range=6m")).easy.flatMap((r) => (r.cadence == null ? [] : [r.cadence]));
+    expect(cad.length).toBeGreaterThan(5);
+    expect(cad.every((c) => c > 140 && c < 200)).toBe(true);
+    const quarter = await get<{ from: string }>("/api/trends?range=3m");
+    expect(quarter.from).toBe(addDays(todayIn("UTC"), -90));
+    // The logged series come oldest first like every other curve, so the headline's "latest" is the newest run.
+    const logged = await get<{ log: { fuel: { date: string }[]; srpe: { date: string }[]; durability: { date: string }[] } }>("/api/trends?range=all");
+    for (const rows of [logged.log.fuel, logged.log.srpe, logged.log.durability]) {
+      expect(rows.map((r) => r.date)).toEqual(rows.map((r) => r.date).sort());
+    }
     expect(trends.easy.length).toBeGreaterThan(5);
     expect(trends.load.series.some((p) => p.projected)).toBe(true);
     // The projection ends where the plan ends (the taper block's last day), not later.

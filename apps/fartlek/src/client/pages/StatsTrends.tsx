@@ -12,9 +12,9 @@ import { useFmt, useSettings } from "../prefs";
 import { TrendsSkeleton } from "../skeletons";
 import { Badge, BarChart, Card, CardTitle, ChartCard, ErrorText, InfoTip, LineChart, SegmentedControl, Sparkline, cn, useAutoTour, type ChartHeadline } from "../ui";
 import { trendsTour } from "../guide";
-import { SameSessionTrends } from "../samesession";
+import { SameSessionTrends, outlineLabel, sameSessionProgress, useSameSessions } from "../samesession";
 import { DurabilityCard } from "../durabilitycard";
-import { BestPaceCard, CsBody, Vo2maxBody } from "../perf";
+import { SpeedCard, Vo2maxBody } from "../perf";
 import { blockName, fmtDay, painArea } from "../bits";
 import { locale, t, tm } from "../i18n";
 import type { TrendsData } from "../types";
@@ -24,17 +24,12 @@ import { FORM, formState } from "@/shared/load";
 import { READINESS } from "@/shared/recovery";
 import { EASY_GRADE } from "@/shared/zones";
 
-export type ProgressRange = "6m" | "1y" | "all";
+export type ProgressRange = "3m" | "6m" | "1y" | "all";
 
 const ms = (d: string) => toDate(d).getTime();
 const dayLabel = (x: number) => new Date(x).toLocaleDateString(locale, { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" });
 const dayMonth = (d: ISODate) => fmtDay(d, { day: "numeric", month: "short" });
 const monthLabel = (m: ISODate, long = false) => toDate(m).toLocaleDateString(locale, { month: long ? "long" : "short", ...(long ? {} : { year: "2-digit" }), timeZone: "UTC" });
-/** Scale a series so its mean is 100, which makes two different units comparable. */
-const indexed = (pts: { x: number; y: number }[]) => {
-  const mean = pts.length ? pts.reduce((a, p) => a + p.y, 0) / pts.length : 0;
-  return pts.map((p) => ({ x: p.x, y: mean ? (p.y / mean) * 100 : null }));
-};
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const signedInt = (v: number) => Math.round(v).toLocaleString(locale, { signDisplay: "exceptZero" });
 const FORM_BADGE = { fresh: "neutral", balanced: "neutral", building: "neutral", heavy: "danger" } as const;
@@ -84,6 +79,15 @@ function seriesHead(points: Pt[], better: Better, show: (v: number) => string, d
   };
 }
 
+/** The change between the mean of the first and the last `n` values, so one noisy morning does not decide it. */
+function smoothedChange(points: Pt[], n: number) {
+  const v = points.filter((p): p is { date: ISODate; value: number } => p.value != null);
+  if (v.length < 2) return null;
+  const k = Math.max(1, Math.min(n, Math.floor(v.length / 2)));
+  const mean = (xs: { value: number }[]) => xs.reduce((a, x) => a + x.value, 0) / xs.length;
+  return { d: mean(v.slice(-k)) - mean(v.slice(0, k)), since: v[0]!.date };
+}
+
 export function ProgressView({ range, onRange, onBlock, today }: { range: ProgressRange; onRange: (r: ProgressRange) => void; onBlock?: (id: number) => void; today: ISODate }) {
   const { data, error } = useApi<TrendsData>(`/trends?range=${range}`);
   useAutoTour(data ? trendsTour() : null, { after: "onboarding" });
@@ -96,31 +100,81 @@ export function ProgressView({ range, onRange, onBlock, today }: { range: Progre
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl aria-label={t("progress.range")} value={range} onChange={onRange}
-          options={[{ value: "6m", label: t("progress.6m") }, { value: "1y", label: t("progress.1y") }, { value: "all", label: t("progress.all") }]} />
-        {data && <span className="text-xs text-muted-foreground">{t("progress.window", { date: dayMonth(data.from) })}</span>}
+          options={[{ value: "3m", label: t("progress.3m") }, { value: "6m", label: t("progress.6m") }, { value: "1y", label: t("progress.1y") }, { value: "all", label: t("progress.all") }]} />
+        {data && <span className="text-xs text-muted-foreground">{t("progress.window", { date: fmtDay(data.from, { day: "numeric", month: "short", ...(data.from.slice(0, 4) !== data.today.slice(0, 4) ? { year: "numeric" } : {}) }) })}</span>}
       </div>
       {error ? <ErrorText>{error}</ErrorText> : !data ? <TrendsSkeleton /> : <ProgressCards data={data} onBlock={onBlock} today={today} />}
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+type Question = "load" | "speed" | "body" | "long";
+
+/** A section of Utveckling, titled by the question it answers; the overview tiles jump to it by id. */
+function Section({ q, children }: { q: Question; children: ReactNode }) {
   return (
-    <section className="space-y-3" aria-label={title}>
-      <h2 className="pt-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{title}</h2>
+    <section id={`q-${q}`} className="scroll-mt-4 space-y-3" aria-labelledby={`q-${q}-title`}>
+      <div className="pt-3">
+        <h2 id={`q-${q}-title`} className="font-display text-xl font-medium">{t(`progress.q.${q}`)}</h2>
+        <p className="text-xs text-muted-foreground">{t(`progress.q.${q}Sub`)}</p>
+      </div>
       {children}
     </section>
   );
 }
 
+/** A small line of a series' shape for an overview tile, scaled to its own range (lower values up with `invert`). */
+function Trend({ values, invert = false, color }: { values: number[]; invert?: boolean; color: string }) {
+  if (values.length < 2) return <div className="h-7" />;
+  const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1;
+  const pts = values.map((v, i) => `${((i / (values.length - 1)) * 100).toFixed(1)},${(invert ? ((v - lo) / span) * 26 + 2 : 28 - ((v - lo) / span) * 26).toFixed(1)}`).join(" ");
+  return (
+    <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden className="h-7 w-full overflow-visible">
+      <polyline points={pts} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+type Tile = { q: Question; verdict: string; tone: "good" | "warn" | null; value: string; trend: number[]; invert?: boolean; color: string };
+
+/** The four questions answered in one word each, a number and the shape of the curve behind it; a tap jumps to the section. */
+function Overview({ tiles }: { tiles: Tile[] }) {
+  return (
+    <section aria-labelledby="ov-title" className="space-y-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="ov-title" className="text-sm font-medium">{t("progress.ov.title")}</h2>
+        <span className="text-xs text-muted-foreground">{t("progress.ov.hint")}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {tiles.map((x) => (
+          <button key={x.q} type="button" onClick={() => document.getElementById(`q-${x.q}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="flex flex-col gap-1 rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-muted">
+            <span className="text-xs text-muted-foreground">{t(`progress.q.${x.q}`)}</span>
+            <span className={cn("text-lg font-semibold leading-tight", x.tone === "good" ? "text-success" : x.tone === "warn" ? "text-warning" : undefined)}>{x.verdict}</span>
+            <span className="text-xs tabular-nums text-muted-foreground">{x.value}</span>
+            <Trend values={x.trend} invert={x.invert} color={x.color} />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Fewer than this many runs in the range and the card waits in "Kommer när det finns data" (the cards' own minimum). */
+const MIN_ROWS = 2;
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export function ProgressCards({ data, onBlock, today = data.today }: { data: TrendsData; onBlock?: (id: number) => void; today?: ISODate }) {
   const fmt = useFmt();
   const { settings } = useSettings();
   const [easyTab, setEasyTab] = useState<"pace" | "score">("pace");
+  const sameData = useSameSessions();
+  const same = sameSessionProgress(sameData);
   const bare = (s: number) => fmt.pace(s).split("/")[0]!;
   const perKm = (s: number) => `/${fmt.pace(s).split("/")[1]}`;
   const secs = (d: number) => t("progress.s", { n: Math.round(d) });
   const whole = (d: number) => `${Math.round(d)}`;
+  const signed = (d: number, unit = "") => `${Math.round(d) === 0 ? "±0" : `${d > 0 ? "+" : "−"}${Math.abs(Math.round(d))}`}${unit}`;
 
   // Behind every curve: the blocks as faint bands (alternating, the ongoing one in the signature colour)
   // and the races as dashed markers.
@@ -145,18 +199,24 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
   const now = done.at(-1);
   const fit = ends(done.map((p) => ({ date: p.date, value: p.ctl })));
 
-  // ---- Threshold: the estimate now against the one at the window's start.
+  // ---- Threshold: the estimate now against the one at the window's start, pace and HR on one time axis.
   const thr = data.threshold;
   const thrPoints = thr.points.filter((p) => p.date >= data.from);
   const thrNow = thr.current?.paceSecPerKm ?? null;
   const thrStart = [...thr.estimates].filter((e) => e.effectiveDate <= data.from).sort((x, y) => x.effectiveDate.localeCompare(y.effectiveDate)).at(-1)
     ?? [...thr.estimates].sort((x, y) => x.effectiveDate.localeCompare(y.effectiveDate))[0];
   const thrLast = thrPoints.at(-1);
+  const thrChanged = !!(thrStart?.paceSecPerKm && thrNow && thrStart.id !== thr.current?.id);
+  const thrDelta = thrChanged ? thrNow! - thrStart!.paceSecPerKm! : 0;
+  const thrHr = thr.current?.hr ?? thrLast?.hr ?? null;
+  const hrEnds = ends(thrPoints.map((p) => ({ date: p.date, value: p.hr })));
 
   // ---- HRV and resting HR.
   const wellness = data.wellness;
   const hrvPts = wellness.map((w) => ({ date: w.date, value: w.hrvWeeklyAvg }));
   const rhrPts = wellness.map((w) => ({ date: w.date, value: w.restingHr }));
+  const rhrMoved = smoothedChange(rhrPts, 7);
+  const painRising = data.pain.trends.some((p) => p.trend === "rising");
 
   // ---- Km per month.
   // Whole months only: not the running one, nor a first month the window starts inside.
@@ -164,18 +224,66 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
   const monthMean = full.length ? full.reduce((s, m) => s + m.km, 0) / full.length : null;
   const thisMonth = data.monthly.find((m) => m.partial);
 
-  const cs = data.cs.latest;
   const easyGood = data.easy.filter((r) => r.score != null && r.score >= 0.9 && r.pace);
   const band = data.easy.filter((r) => r.bandPace);
   const easyPts = (settings.easyLow && settings.easyHigh ? band.map((r) => ({ date: r.date, value: r.bandPace })) : easyGood.map((r) => ({ date: r.date, value: r.pace })));
+  const easyEnds = ends(easyPts);
+  const cadPts = easyGood.filter((r) => r.cadence != null).map((r) => ({ date: r.date, value: r.cadence }));
   const scorePts = data.easy.filter((r) => r.score != null).map((r) => ({ date: r.date, value: r.score }));
-  const chart = { xFormat: dayLabel, xBands, xLines: raceLines };
+  // Every curve shares the window's time axis, so the blocks line up from card to card and a shorter range
+  // really zooms in; a measure that only started later shows as a line starting partway along.
+  const xDomain: [number, number] = [ms(data.from), ms(today)];
+  const chart = { xFormat: dayLabel, xBands, xLines: raceLines, xDomain };
+
+  // ---- The overview: one answer per question, from the same numbers as the cards below.
+  const state = now ? formState(now.tsb, now.ctl) : null;
+  const easyD = easyEnds && easyPts.filter((p) => p.value != null).length >= 3 ? easyEnds.last.value - easyEnds.first.value : null;
+  const tiles: Tile[] = [
+    {
+      q: "load", verdict: state ? cap(t(`load.state.${state}`)) : "–", tone: state === "heavy" ? "warn" : null,
+      value: now ? t("progress.ov.form", { form: signedInt(now.formPct), ctl: Math.round(now.ctl) }) : "",
+      trend: done.map((p) => p.ctl), color: "var(--chart-1)",
+    },
+    {
+      q: "speed",
+      verdict: !thrNow ? t("progress.v.soon") : thrDelta <= -1 ? t("progress.v.yes") : thrDelta >= 1 ? t("progress.v.notNow") : t("progress.v.flat"),
+      tone: thrDelta <= -1 ? "good" : thrDelta >= 1 ? "warn" : null,
+      value: thrNow ? t("progress.ov.thr", { change: signed(thrDelta, " s") }) : t("progress.ov.noThr"),
+      trend: thrPoints.map((p) => p.pace), invert: true, color: "var(--chart-1)",
+    },
+    {
+      q: "body",
+      verdict: painRising || (rhrMoved?.d ?? 0) >= 3 ? t("progress.v.watch") : t("progress.v.yes"),
+      tone: painRising || (rhrMoved?.d ?? 0) >= 3 ? "warn" : "good",
+      value: [rhrMoved ? t("progress.ov.rhr", { change: signed(rhrMoved.d) }) : null, t(painRising ? "progress.ov.painRising" : "progress.ov.painOk")].filter(Boolean).join(" · "),
+      trend: rhrPts.flatMap((p) => (p.value == null ? [] : [p.value])), invert: true, color: "var(--chart-2)",
+    },
+    {
+      q: "long",
+      verdict: easyD == null ? t("progress.v.soon") : easyD <= -2 ? t("progress.v.yes") : easyD >= 2 ? t("progress.v.notNow") : t("progress.v.flat"),
+      tone: easyD == null ? null : easyD <= -2 ? "good" : easyD >= 2 ? "warn" : null,
+      value: easyD == null ? t("progress.ov.noEasy") : t("progress.ov.easy", { change: signed(easyD, " s") }),
+      trend: easyPts.flatMap((p) => (p.value == null ? [] : [p.value])), invert: true, color: "var(--chart-3)",
+    },
+  ];
+
+  // ---- What waits for data: a card shows once it has its minimum, until then it is a row with a count.
+  const durRows = data.log.durability.length, fuelRows = data.log.fuel.length;
+  const waiting = [
+    durRows < MIN_ROWS && { key: "durability", title: t("durability.title"), n: durRows, of: MIN_ROWS, text: t("progress.wait.durability", { left: MIN_ROWS - durRows }) },
+    fuelRows < MIN_ROWS && { key: "fuel", title: t("fuel.title"), n: fuelRows, of: MIN_ROWS, text: t("progress.wait.fuel", { left: MIN_ROWS - fuelRows, g: data.log.fuelAdvice.gPerH }) },
+    sameData && !same?.enough && {
+      key: "same", title: t("same.title"), n: same?.n ?? 0, of: same?.of ?? sameData.minTimes,
+      text: same ? `${outlineLabel(same.outline.work, fmt.units)}: ${t("same.tooEarlyTrends", { left: same.of - same.n })}` : t("same.none"),
+    },
+  ].filter((x): x is { key: string; title: string; n: number; of: number; text: string } => !!x);
 
   return (
     <div className="space-y-4">
+      <Overview tiles={tiles} />
       {xBands.some((b) => b.onClick) && <p className="text-xs text-muted-foreground">{t("progress.blockHint")}</p>}
 
-      <Section title={t("progress.sec.volume")}>
+      <Section q="load">
         <ChartCard data-tour="trends-months" title={t("progress.months.title")} info={t("chartInfo.kmMonths")}
           sub={thisMonth ? t("progress.months.partial", { month: monthLabel(thisMonth.month, true), km: fmt.dist(thisMonth.km) }) : undefined}
           headline={monthMean != null ? { label: t("progress.months.mean"), value: fmt.num(monthMean), unit: fmt.unit } : undefined}>
@@ -185,9 +293,6 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
               tip: <><div className="font-medium">{monthLabel(m.month, true)} {m.month.slice(0, 4)}</div><div>{fmt.dist(m.km)}{m.partial ? ` · ${t("progress.months.soFar")}` : ""}</div></>,
             }))} />
         </ChartCard>
-      </Section>
-
-      <Section title={t("progress.sec.load")}>
         <ChartCard data-tour="trends-load" title={t("trends.loadTitle")} sub={t("trends.loadSub")}
           info={t("chartInfo.load", { building: FORM.building, heavy: FORM.heavy, fresh: FORM.fresh })}
           headline={now ? {
@@ -201,7 +306,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
             { label: t("load.fitness"), value: Math.round(now.ctl), sub: fit && fit.first.date !== fit.last.date ? <Change from={fit.first.value} to={fit.last.value} better="up" fmt={whole} since={fit.first.date} /> : undefined },
             ...(endPoint ? [{ label: showRace ? data.load.race!.name : t("trends.planEnd"), value: `${Math.round(endPoint.ctl)} · ${signedInt(endPoint.formPct)} %`, sub: t("trends.fitForm") }] : []),
           ] : undefined}>
-          <LineChart height={220} {...chart} yFormat={(v) => `${Math.round(v)}`}
+          <LineChart height={220} {...chart} xDomain={[ms(data.from), Math.max(ms(today), ms(series.at(-1)?.date ?? today))]} yFormat={(v) => `${Math.round(v)}`}
             bands={[{ from: FORM.heavy, to: FORM.building, color: "var(--success)", label: t("trends.buildZone", { heavy: FORM.heavy, building: FORM.building }) }]}
             xLines={[...(projFrom ? [{ x: ms(data.today), label: t("trends.today"), color: "var(--signature)" }] : []), ...raceLines]}
             series={[
@@ -210,62 +315,52 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
               { key: "form", label: t("trends.formPct"), color: "var(--chart-3)", points: series.map((p) => ({ x: ms(p.date), y: p.formPct })), dashedFrom: projFrom },
             ]} />
         </ChartCard>
-        <ChartCard title={t("srpe.title")} info={t("chartInfo.srpe")}>
-          <LineChart height={190} {...chart} yFormat={(v) => `${Math.round(v)}`} emptyText={t("srpe.empty")}
-            series={[
-              { key: "srpe", label: t("srpe.felt"), color: "var(--chart-1)", dots: true, points: indexed(data.log.srpe.map((r) => ({ x: ms(r.date), y: r.srpe }))) },
-              { key: "load", label: t("srpe.measured"), color: "var(--chart-2)", dots: true, points: indexed(data.log.srpe.map((r) => ({ x: ms(r.date), y: r.load }))) },
-              { key: "trimp", label: t("srpe.trimp"), color: "var(--chart-3)", dots: true, points: indexed(data.log.srpe.flatMap((r) => (r.trimp == null ? [] : [{ x: ms(r.date), y: r.trimp }]))) },
-            ]} />
-        </ChartCard>
       </Section>
 
-      <Section title={t("progress.sec.performance")}>
+      <Section q="speed">
         <div className="grid gap-4 lg:grid-cols-2">
-          <ChartCard data-tour="trends-threshold" title={t("threshold.pace")} info={t("chartInfo.thresholdPace")} sub={t("threshold.sub")}
+          <ChartCard data-tour="trends-threshold" title={t("progress.thr.title")} info={`${t("chartInfo.thresholdPace")} ${t("chartInfo.thresholdHr")}`} sub={t("threshold.sub")}
             headline={thrNow ? {
-              label: t("threshold.estimated"),
+              // The HR rides in the label: two big numbers side by side wrap in a half-width card.
+              label: thrHr ? `${t("threshold.estimated")} · ${thrHr} bpm` : t("threshold.estimated"),
               value: bare(thrNow),
               unit: perKm(thrNow),
-              context: thrStart?.paceSecPerKm && thrStart.id !== thr.current?.id
-                ? <Change from={thrStart.paceSecPerKm} to={thrNow} better="down" fmt={secs} since={thrStart.effectiveDate < data.from ? data.from : thrStart.effectiveDate} />
-                : thr.current ? t("threshold.since", { date: dayMonth(thr.current.effectiveDate) }) : undefined,
+              context: (
+                <>
+                  {thrChanged
+                    ? <Change from={thrStart!.paceSecPerKm!} to={thrNow} better="down" fmt={secs} since={thrStart!.effectiveDate < data.from ? data.from : thrStart!.effectiveDate} />
+                    : thr.current ? t("threshold.since", { date: dayMonth(thr.current.effectiveDate) }) : null}
+                  {hrEnds && hrEnds.first.date !== hrEnds.last.date && <Change from={hrEnds.first.value} to={hrEnds.last.value} better={null} fmt={(d) => `${Math.round(d)} bpm`} since={hrEnds.first.date} />}
+                </>
+              ),
             } : undefined}
             stats={[
               ...(thrLast ? [{ label: t("threshold.lastSession"), value: bare(thrLast.pace), sub: <Link className="hover:underline" to={`/activities/${encodeURIComponent(thrLast.activityId)}`}>{dayMonth(thrLast.date)}{thrLast.hr && ` · ${thrLast.hr} bpm`}</Link> }] : []),
-              ...(thr.current?.hr ? [{ label: t("threshold.hrStat"), value: `${thr.current.hr} bpm` }] : []),
+              ...(thrLast?.inRange != null && thrLast.intervals ? [{ label: t("progress.thr.inBand"), value: t("progress.thr.inBandValue", { n: thrLast.inRange, of: thrLast.intervals }) }] : []),
               { label: t("threshold.basis"), value: t("threshold.sessions", { n: thrPoints.length }) },
             ]}>
-            <LineChart height={190} invert {...chart} yFormat={(v) => bare(v)} emptyText={t("threshold.paceEmpty")}
-              refLines={thrNow ? [{ y: thrNow, label: t("threshold.estimate", { pace: fmt.pace(thrNow) }) }] : []}
-              series={[{ key: "pace", label: t("threshold.intervalPace"), color: "var(--chart-1)", dots: true, points: thrPoints.map((p) => ({ x: ms(p.date), y: p.pace })) }]} />
+            <div>
+              <div className="text-xs text-muted-foreground">{t("progress.thr.pace")}</div>
+              <LineChart height={150} invert yTime {...chart} yFormat={(v) => bare(v)} emptyText={t("threshold.paceEmpty")}
+                refLines={thrNow ? [{ y: thrNow, label: t("threshold.estimate", { pace: fmt.pace(thrNow) }) }] : []}
+                series={[{ key: "pace", label: t("threshold.intervalPace"), color: "var(--chart-1)", dots: true, points: thrPoints.map((p) => ({ x: ms(p.date), y: p.pace })) }]} />
+              <div className="mt-2 text-xs text-muted-foreground">{t("progress.thr.hr")}</div>
+              <LineChart height={110} {...chart} xBands={xBands.map((b) => ({ ...b, label: undefined }))} xLines={[]} yFormat={(v) => `${Math.round(v)}`} emptyText={t("threshold.hrEmpty")}
+                series={[{ key: "hr", label: t("threshold.intervalHr"), color: "var(--chart-2)", dots: true, points: thrPoints.map((p) => ({ x: ms(p.date), y: p.hr })) }]} />
+            </div>
           </ChartCard>
-          <ChartCard title={t("threshold.hrTitle")} info={t("chartInfo.thresholdHr")}
-            headline={seriesHead(thrPoints.map((p) => ({ date: p.date, value: p.hr })), null, whole, whole, "bpm")}>
-            <LineChart height={190} {...chart} yFormat={(v) => `${Math.round(v)}`} emptyText={t("threshold.hrEmpty")}
-              series={[{ key: "hr", label: t("threshold.intervalHr"), color: "var(--chart-2)", dots: true, points: thrPoints.map((p) => ({ x: ms(p.date), y: p.hr })) }]} />
-          </ChartCard>
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card data-tour="trends-cs">
-            <CardTitle><Titled title={t("cs.title")} info={t("chartInfo.cs")} /></CardTitle>
-            {cs
-              ? <CsBody cs={cs} olderTest={data.cs.olderTest} thresholdPace={data.threshold.current?.paceSecPerKm} />
-              : <p className="py-6 text-center text-sm text-muted-foreground">{t("cs.emptyAuto")}</p>}
-          </Card>
           <Card data-tour="trends-vo2">
             <CardTitle><Titled title={t("vo2.title")} info={t("chartInfo.vo2")} /></CardTitle>
-            <Vo2maxBody data={data.vo2max} />
+            <Vo2maxBody data={data.vo2max} chart={chart} />
           </Card>
         </div>
         <Card data-tour="trends-best">
-          <CardTitle><Titled title={t("best.title")} info={t("chartInfo.best")} /></CardTitle>
-          <BestPaceCard best={data.best} />
+          <CardTitle><Titled title={t("speed.title")} info={`${t("chartInfo.best")} ${t("chartInfo.cs")}`} /></CardTitle>
+          <SpeedCard best={data.best} cs={data.cs.latest} olderTest={data.cs.olderTest} thresholdPace={data.threshold.current?.paceSecPerKm} />
         </Card>
-        <SameSessionTrends />
       </Section>
 
-      <Section title={t("progress.sec.recovery")}>
+      <Section q="body">
         <div className="grid gap-4 lg:grid-cols-2">
           <ChartCard data-tour="trends-hrv" title={t("hrv.title")} info={t("chartInfo.hrv", { nights: READINESS.hrv.nights })}
             headline={seriesHead(hrvPts, "up", whole, whole, "ms", 7)}>
@@ -296,7 +391,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
         </Card>
       </Section>
 
-      <Section title={t("progress.sec.economy")}>
+      <Section q="long">
         <div className="grid gap-4 lg:grid-cols-2">
           <ChartCard title={t("easy.title")}
             info={easyTab === "score"
@@ -310,24 +405,29 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
                 refLines={[{ y: EASY_GRADE.good, label: pct(EASY_GRADE.good) }]}
                 series={[{ key: "score", label: t("easy.score"), color: "var(--chart-1)", dots: true, points: data.easy.filter((r) => r.score != null).map((r) => ({ x: ms(r.date), y: r.score })) }]} />
             ) : settings.easyLow && settings.easyHigh ? (
-              <LineChart height={190} invert {...chart} yFormat={(v) => bare(v)} emptyText={t("easy.bandEmpty")}
+              <LineChart height={190} invert yTime {...chart} yFormat={(v) => bare(v)} emptyText={t("easy.bandEmpty")}
                 series={[{ key: "band", label: t("easy.paceInBandShort"), color: "var(--chart-3)", dots: true, points: band.map((r) => ({ x: ms(r.date), y: r.bandPace })) }]} />
             ) : (
-              <LineChart height={190} invert {...chart} yFormat={(v) => bare(v)} emptyText={t("easy.paceEmpty")}
+              <LineChart height={190} invert yTime {...chart} yFormat={(v) => bare(v)} emptyText={t("easy.paceEmpty")}
                 series={[{ key: "pace", label: t("easy.pace"), color: "var(--chart-3)", dots: true, points: easyGood.map((r) => ({ x: ms(r.date), y: r.pace })) }]} />
             )}
             {easyTab === "pace" && !settings.easyHigh && <p className="mt-2 text-xs text-muted-foreground">{t("easy.setBand")} <Link className="underline" to="/settings">{t("nav.settings")}</Link>.</p>}
           </ChartCard>
-          <DurabilityCard rows={data.log.durability} info={t("chartInfo.durability")} />
+          <ChartCard title={t("cadence.title")} sub={t("cadence.sub")} info={t("cadence.info")}
+            headline={seriesHead(cadPts, null, whole, whole, t("cadence.unit"))}>
+            <LineChart height={190} {...chart} yFormat={(v) => `${Math.round(v)}`} emptyText={t("cadence.empty")}
+              series={[{ key: "cad", label: t("cadence.title"), color: "var(--chart-4)", dots: true, points: cadPts.map((p) => ({ x: ms(p.date), y: p.value })) }]} />
+          </ChartCard>
+          {durRows >= MIN_ROWS && <DurabilityCard rows={data.log.durability} info={t("chartInfo.durability")} className="lg:col-span-2" />}
         </div>
-        <ChartCard title={t("fuel.title")} info={t("chartInfo.fuel")}
-          headline={seriesHead(data.log.fuel.map((f) => ({ date: f.date, value: f.gPerH })), "up", whole, whole, "g/h")}>
-          <LineChart height={190} {...chart} yFormat={(v) => `${Math.round(v)}`} emptyText={t("fuel.empty")}
-            series={[{ key: "gph", label: t("fuel.carbsGh"), color: "var(--chart-1)", dots: true, points: data.log.fuel.map((f) => ({ x: ms(f.date), y: f.gPerH })) }]} />
-          <p className="mt-2 text-sm">
-            <b>{t("fuel.next", { g: data.log.fuelAdvice.gPerH })}</b> <span className="text-muted-foreground">{tm(data.log.fuelAdvice.reason)}</span>
-          </p>
-          {data.log.fuel.length > 0 && (
+        {fuelRows >= MIN_ROWS && (
+          <ChartCard title={t("fuel.title")} info={t("chartInfo.fuel")}
+            headline={seriesHead(data.log.fuel.map((f) => ({ date: f.date, value: f.gPerH })), "up", whole, whole, "g/h")}>
+            <LineChart height={190} {...chart} yFormat={(v) => `${Math.round(v)}`} emptyText={t("fuel.empty")}
+              series={[{ key: "gph", label: t("fuel.carbsGh"), color: "var(--chart-1)", dots: true, points: data.log.fuel.map((f) => ({ x: ms(f.date), y: f.gPerH })) }]} />
+            <p className="mt-2 text-sm">
+              <b>{t("fuel.next", { g: data.log.fuelAdvice.gPerH })}</b> <span className="text-muted-foreground">{tm(data.log.fuelAdvice.reason)}</span>
+            </p>
             <ul className="mt-2 space-y-1 text-xs">
               {data.log.fuel.slice(-5).reverse().map((f) => (
                 <li key={f.id} className="flex items-center justify-between gap-2">
@@ -339,8 +439,28 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
                 </li>
               ))}
             </ul>
-          )}
-        </ChartCard>
+          </ChartCard>
+        )}
+        {same?.enough && <SameSessionTrends data={sameData} />}
+        {waiting.length > 0 && (
+          <Card id={same?.enough ? undefined : "same"}>
+            <CardTitle>{t("progress.wait.title")}</CardTitle>
+            <ul className="divide-y divide-border">
+              {waiting.map((w) => (
+                <li key={w.key} className="space-y-1.5 py-3 first:pt-0 last:pb-0">
+                  <div className="flex items-baseline justify-between gap-2 text-sm">
+                    <span className="font-medium">{w.title}</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">{t("progress.wait.count", { n: w.n, of: w.of })}</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-chart-1" style={{ width: `${Math.min(100, (w.n / w.of) * 100)}%` }} />
+                  </div>
+                  <p className="text-xs text-muted-foreground">{w.text}</p>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
       </Section>
     </div>
   );

@@ -1,9 +1,9 @@
 ---
 title: Fartlek period stats: time in zone, threshold and target pace over any period
-summary: Statistik with two tabs and their own pickers. Period ("Vad gjorde jag?") sums a week, month, block, 12 weeks or custom range, stepped with arrows (km per week with plan and weeks ahead, time in HR zone and against threshold and target pace on grade-adjusted pace, weekly split, plan against actual); Utveckling ("Blir jag bättre?") draws every trend curve over 6 months, a year or everything
+summary: Statistik with two tabs and their own pickers. Period ("Vad gjorde jag?") sums a week, month, block, 12 weeks or custom range, stepped with arrows (km per week with plan and weeks ahead, time in HR zone and against threshold and target pace on grade-adjusted pace, weekly split, plan against actual); Utveckling ("Blir jag bättre?") draws every trend curve over 3 or 6 months (the default), a year or everything, on one shared time axis
 type: decision
 status: accepted
-updated: 2026-11-29
+updated: 2026-12-01
 ---
 
 # Fartlek period stats: time in zone, threshold and target pace over any period
@@ -74,6 +74,22 @@ A new page, built beside Trends first. Trends stays until the new page covers wh
    - **`GET /api/stats`** gains `ahead=block`, and per week of that window: done and planned km, `current` / `future`, the longest run, the seconds in zones 1–2 / 3 / 4–5 (from the stored bands) and the ramp. Each period's totals gain fitness and form on its last day.
    - **Utveckling, "Blir jag bättre?"** (English "Progress") replaces the Trender view; `?view=progress`, and `?view=trends` and `/trends` land on it. Its own range, 6 mån | 1 år | Allt, default Allt from the first activity, not tied to the Period tab (`GET /api/trends?range=6m|1y|all`; `weeks=` still works for the portfolio's landing, which reads `weekly`). Past about a year and a half the daily curves (load, HRV, resting HR) are thinned to one point a week, wellness as weekly means. Every card from Trends stays, grouped under Volym (new **Km per månad**, the running month marked), Belastning och form, Prestation, Återhämtning, and Löpekonomi och bränsle. Every curve has its value now on top and the change since the window's start, green when better and in the warning colour when worse (lower is better for pace and resting HR; threshold HR has no better direction; HRV and resting HR compare the first and last seven values). Blocks lie behind every curve as faint bands, the ongoing one tinted in the signature colour; a tap opens the Period tab on that block (`/stats?block=ID`). Races are dashed markers.
    - **Terminology.** In Swedish, GAP is "Lutningsjusterat tempo (GAP)" everywhere in Fartlek; English keeps "grade-adjusted pace (GAP)".
+
+7. **Utveckling opens on 6 months, and every curve shares the range's time axis** (settled and built 2026-12-01, after using step 6 with years of watch data).
+   - **Range.** 3 mån | 6 mån | 1 år | Allt, default 6 mån, the choice remembered per browser (`?range=` still works). Allt as the default reached back to the first activity, which for someone who has worn the watch for years is a decade: the load curve went flat, km per month became slivers, and curves that only have a few months of data (threshold, fuel) looked unrelated to the rest. 3 mån is about one block. The "Från …" line names the year when it is not this year.
+   - **One x-axis per range.** Each curve used to fit its own data, so with "6 mån" the threshold curve still showed only its last two months while HRV showed six, the block bands did not line up from card to card, and changing the range did nothing to most cards. Now every curve spans the window (`xDomain` on `LineChart`); the load curve runs on to the plan's end. A measure that only started later is a line that starts partway along, which is the honest picture, and its change reads "since" its first point.
+   - **Pace axes** step in whole seconds and minutes (5 s, 10 s, 30 s, 1 min …), not 100 s (`yTime`), and best pace per duration no longer labels 1 h 59.6 min as "1 h 60".
+   - **Fixed:** fuel, felt effort and durability came newest first from the server, so the fuel card called its oldest run "latest" and counted the change backwards.
+
+8. **Utveckling grouped by question, with an overview on top** (settled and built 2026-12-01). Which tab a card belongs on follows one rule: **Period sums a chosen stretch of time** ("what did I do?"), **Utveckling draws a measure changing over months** ("is it working?"). Both look back, so they stay one page with two tabs, and the phone menu keeps its four places; a separate Utveckling page in the menu was drawn as version B of the mock and passed over.
+   - **Four questions as the sections:** *Tränar jag lagom?* (km per month, load), *Blir jag snabbare?* (threshold, VO2max, speed and best efforts), *Tål kroppen det?* (HRV, resting HR, pain), *Håller jag längre?* (easy runs, cadence, durability, fuel, same session over time).
+   - **The overview** above them answers each question in a word ("Lagom"/the form state, "Ja", "Står still", "Inte just nu", "Håll koll", "Snart"), a number and the curve's shape; a tap scrolls to the section. The words come from the same numbers as the cards: the form state, the threshold estimate's change over the range (±1 s), resting HR over the first and last seven days (+3 bpm or rising pain is "Håll koll"), and easy pace (±2 s, at least three runs).
+   - **Threshold pace and HR in one card**, pace on top and HR under it on the same time axis, the HR in the headline's label.
+   - **Critical speed and best pace per duration became one card**, "Fart och bästa insatser": best pace at 1 min, 5 min, 20 min and 1 h this block (or 6 weeks) against the one before, critical speed as a key figure only when it rests on a test or on efforts with D′ ≥ 100 m and R² ≥ 0.9, otherwise one line saying what would give a value; the curve, the table and the critical speed details behind "Visa kurvan och detaljer". The key figure was mostly "not enough data" for a runner whose hard running is threshold intervals, and the curve was rarely read.
+   - **Felt effort (sRPE against measured load) is gone** from Utveckling; it was rarely read. The API still returns it.
+   - **Cards waiting for data** (durability and fuel under two runs in the range, same session under its minimum) are rows in one "Kommer när det finns data" card, each with a count and what to do, and become full cards once they have it. They matter later in a marathon build.
+   - **VO2max** now shares the range's time axis too.
+   - **Cadence** (added the same day): a curve under *Håller jag längre?*, beside easy runs. Neither tab had it. It is the easy runs' cadence only, from the stored laps weighted by time with laps under 100 spm (walking) left out (`lapCadence`), since cadence rises with pace and only easy runs are run at a comparable pace. No better direction, so the change is not coloured.
 
 ## Open
 

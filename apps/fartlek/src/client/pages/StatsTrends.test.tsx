@@ -42,17 +42,33 @@ const render = (onBlock?: (id: number) => void) => renderToStaticMarkup(
 );
 
 describe("Statistik, Utveckling tab", () => {
-  it("groups the cards and puts km per month first", () => {
+  it("opens on the four questions and groups the cards under them, km per month first", () => {
     const html = render();
-    const order = ["Volym|Volume", "Belastning och form|Load and form", "Prestation|Performance", "Återhämtning|Recovery", "Löpekonomi och bränsle|Running economy and fuel"]
-      .map((re) => html.search(new RegExp(`>(${re})<`)));
+    const order = ["Tränar jag lagom\\?|Am I training the right amount\\?", "Blir jag snabbare\\?|Am I getting faster\\?", "Tål kroppen det\\?|Is my body coping\\?", "Håller jag längre\\?|Am I lasting longer\\?"]
+      .map((re) => html.search(new RegExp(`<h2[^>]*>(${re})<`)));
     expect(order.every((x) => x >= 0)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
+    // The overview tiles come before the sections and jump to them.
+    expect(html.search(/>(Läget|Where you stand)</)).toBeLessThan(order[0]!);
+    expect(html).toContain('id="q-speed"');
     expect(html).toMatch(/Km per månad|Km per month/);
-    expect(html.search(/Km per månad|Km per month/)).toBeLessThan(html.search(/Belastning|Load/));
+    expect(html.search(/Km per månad|Km per month/)).toBeLessThan(html.search(/>(Belastning|Load)</));
     // The mean counts whole months only; the running month is named.
     expect(html).toContain(">160<");
     expect(html).toMatch(/(november pågår|November is still running)/i);
+  });
+
+  it("puts threshold pace and HR in one card and keeps cards without data as rows that wait", () => {
+    const html = render();
+    expect(html).toMatch(/>(Tröskel|Threshold)</);
+    expect(html).toMatch(/>(Tempo|Pace)</);
+    expect(html).toMatch(/>(Puls|Heart rate)</);
+    // No durability or fuel logged: they wait with a count instead of an empty chart.
+    expect(html).toMatch(/(Kommer när det finns data|Coming once there is data)/);
+    expect(html).toMatch(/0 (av|of) 2/);
+    // Felt effort is gone; critical speed is a line saying what it needs when it can't be trusted.
+    expect(html).not.toMatch(/Upplevd ansträngning|Felt effort/);
+    expect(html).toMatch(/(Kritisk fart: för få|Critical speed: too few)/);
   });
 
   it("shows the value now and the change since the window's start, coloured by which way is better", () => {
@@ -64,7 +80,7 @@ describe("Statistik, Utveckling tab", () => {
     // Threshold 4:50 → 4:44: six seconds faster, better.
     expect(html).toMatch(/text-success[^"]*">−6 s (sedan|since)/);
     // Every existing card is still there.
-    for (const re of [/Kritisk fart|Critical speed/, /VO2max/, /Lugna pass|Easy runs/, /Uthållighet|Durability/, /Smärta|Pain/, /Upplevd|Felt effort/]) expect(html).toMatch(re);
+    for (const re of [/Fart och bästa insatser|Speed and best efforts/, /VO2max/, /Lugna pass|Easy runs/, /Uthållighet|Durability/, /Smärta|Pain/, /Energi och mage|Fueling and stomach/, />(Kadens|Cadence)</]) expect(html).toMatch(re);
   });
 
   it("says the block bands open on the Period tab only when they can", () => {

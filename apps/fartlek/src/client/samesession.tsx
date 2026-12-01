@@ -203,10 +203,20 @@ function Figure({ label, value, unit, note, tone, info }: { label: string; value
 
 type View = "both" | "eff";
 
-export function SameSessionTrends() {
+export type SameSessions = { outlines: Outline[]; minTimes: number };
+export const useSameSessions = () => useApi<SameSessions>("/trends/same-sessions").data;
+
+/** The outline closest to a chart: the one run most often, and how many more runs it needs. */
+export function sameSessionProgress(data: SameSessions | null) {
+  const o = data?.outlines[0];
+  if (!data || !o) return null;
+  return { outline: o, n: o.points.length, of: data.minTimes, enough: o.points.length >= data.minTimes };
+}
+
+/** Same session over time, from data the page fetched with `useSameSessions`. */
+export function SameSessionTrends({ data }: { data: SameSessions | null }) {
   const fmt = useFmt();
   const pace = useOutlinePace();
-  const { data } = useApi<{ outlines: Outline[]; minTimes: number }>("/trends/same-sessions");
   const [sig, setSig] = useState<string | null>(null);
   const [view, setView] = useState<View>("both");
   const list = data?.outlines ?? [];

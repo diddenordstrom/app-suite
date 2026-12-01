@@ -21,6 +21,16 @@ import { bestEffortsView, perfData, racePrediction, racePredictions, vo2maxView 
 /** Longest window the trend curves keep one point a day for. */
 export const TRENDS_DAILY_DAYS = 550;
 
+/**
+ * A run's cadence from its stored laps: weighted by lap time, leaving out laps under 100 spm (walking or
+ * standing), so a walk break does not pull it down. Null when the watch gave no cadence.
+ */
+export function lapCadence(laps: { durationS: number; cadence?: number | null }[]): number | null {
+  let sum = 0, secs = 0;
+  for (const l of laps) if (l.cadence != null && l.cadence > 100 && l.durationS > 0) { sum += l.cadence * l.durationS; secs += l.durationS; }
+  return secs ? Math.round(sum / secs) : null;
+}
+
 /** Wellness thinned to one row a week (ending on today's weekday): the mean HRV and resting HR of the seven days. */
 export function thinWellness<W extends { date: string; hrvWeeklyAvg: number | null; restingHr: number | null; hrvBaselineLow: number | null }>(days: W[], today: string): W[] {
   const out: W[] = [];
@@ -168,12 +178,12 @@ export function overviewRoutes(db: Db) {
 
   r.get("/trends", (c) => {
     const ctx = ctxFor(db, uid(c));
-    // The window the curves cover: Utveckling's range (6 months, a year, or everything from the first
+    // The window the curves cover: Utveckling's range (3 or 6 months, a year, or everything from the first
     // activity), else `weeks` back from today as before.
     const nWeeks = Math.min(Math.max(Number(c.req.query("weeks")) || 12, 4), 104);
     const win = c.req.query("range");
     const first = repo.firstActivityDate(db, ctx.userId);
-    const span = win === "6m" ? 183 : win === "1y" ? 365
+    const span = win === "3m" ? 91 : win === "6m" ? 183 : win === "1y" ? 365
       : win === "all" ? Math.max(90, first ? daysBetween(first, ctx.today) + 1 : 0)
       : Math.max(90, nWeeks * 7);
     const from = addDays(ctx.today, -(span - 1));
@@ -187,6 +197,8 @@ export function overviewRoutes(db: Db) {
     const metrics = new Map(acts.map((a) => [a.id, runMetrics(ctx, a)]));
     const runsInWindow = acts.filter((a) => a.isRun);
     const s = ctx.settings;
+    // Cadence comes from the stored laps; it rises with pace, so it is only compared across easy runs.
+    const lapsOf = repo.lapsByActivity(db, ctx.userId);
     const easyRuns = runsInWindow.filter((a) => !a.thresholdFlag).map((a) => {
       const m = metrics.get(a.id)!;
       const stream = s.easyLow && s.easyHigh && a.hasDetail ? repo.getStream(db, ctx.userId, a.id) : null;
@@ -194,6 +206,7 @@ export function overviewRoutes(db: Db) {
       return {
         id: a.id, date: a.date, km: a.distanceM / 1000, hr: a.avgHr, pace: a.distanceM ? a.durationS / (a.distanceM / 1000) : null,
         score: m.easyScore, grade: m.easyScore == null ? null : gradeEasy(m.easyScore), bandPace: band?.pace ?? null, bandHr: band ? Math.round(band.hr) : null,
+        cadence: lapCadence(lapsOf.get(a.id) ?? []),
       };
     }).reverse();
 
@@ -203,18 +216,20 @@ export function overviewRoutes(db: Db) {
     const pmcSeries = weekly ? pmcFull.filter((p, i) => p.projected || i === pmcFull.length - 1 || daysBetween(p.date, ctx.today) % 7 === 0) : pmcFull;
 
     const logs = repo.logsFor(db, ctx.userId, acts.map((a) => a.id));
-    const fuel = acts.flatMap((a) => {
+    // Oldest first, like every other series: the headline reads the last one as "latest".
+    const oldestFirst = [...acts].reverse();
+    const fuel = oldestFirst.flatMap((a) => {
       const l = logs.get(a.id);
       const gPerH = l ? carbsPerHour(l.carbsG, a.durationS) : null;
       if (!l || gPerH == null) return [];
       return [{ id: a.id, date: a.date, name: a.name, minutes: Math.round(a.durationS / 60), carbsG: l.carbsG!, gPerH, gi: giScore(l), nausea: l.nausea, bloating: l.bloating, cramps: l.cramps, feel: l.feel }];
     });
-    const srpe = acts.flatMap((a) => {
+    const srpe = oldestFirst.flatMap((a) => {
       const l = logs.get(a.id);
       const load = l ? srpeLoad(l.rpe, a.durationS) : null;
       return load == null ? [] : [{ id: a.id, date: a.date, name: a.name, rpe: l!.rpe!, srpe: load, load: metrics.get(a.id)!.load.load, method: metrics.get(a.id)!.load.method, trimp: metrics.get(a.id)!.trimp }];
     });
-    const durable = acts.filter((a) => a.isRun && a.hasDetail && a.durationS >= 75 * 60).flatMap((a) => {
+    const durable = oldestFirst.filter((a) => a.isRun && a.hasDetail && a.durationS >= 75 * 60).flatMap((a) => {
       const d = durability(repo.getStream(db, ctx.userId, a.id));
       return d ? [{ id: a.id, date: a.date, name: a.name, km: a.distanceM / 1000, driftPct: d.driftPct, thirds: d.thirds }] : [];
     });
