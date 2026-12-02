@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays, weekday } from "./dates";
 import { COACH } from "./coach";
 import { tune } from "./tuning";
-import { build, daysAdvice, easyFloorKm, subRung, subRungBefore, subSteps, secondFromKm, twoQuality, marathonWeekCap, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
+import { build, daysAdvice, easyFloorKm, easyMaxKm, subRung, shortRung, subRungBefore, shortRungBefore, subSteps, secondFromKm, thirdFromKm, threeQuality, twoQuality, marathonWeekCap, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
 import { suggestWeek } from "./blockplan";
 import { placeSessions, parseWeekLine } from "./parser";
 import { stepsText, type StepRefs } from "./steps";
@@ -202,6 +202,48 @@ describe("undertröskel (docs/decisions/fartlek-second-threshold.md)", () => {
       shape({ km: 72, longKm: 28.5, sub: subRung(0) }));
     const hard = items.filter((i) => i.type === "threshold" || i.type === "long").map((i) => dayOf(i.date));
     expect(hard).toEqual([2, 4, 0]);
+  });
+
+  it("step 3: a third session of short reps fits in 25 % from six run days, and never pushes the second one down", () => {
+    const refs = { ...REFS, thresholdPace: 285 };
+    expect(thirdFromKm(refs)).toBe(77);
+    expect(threeQuality(0, 3, 0, 76, refs)).toBeNull();
+    expect(threeQuality(0, 3, 0, 77, refs)).toMatchObject({ main: rung(0), sub: subRung(3), short: shortRung(0) });
+    // The second session still climbing holds the short reps on their first rung and the threshold session on 3 × 8.
+    expect(threeQuality(2, 1, 2, 90, refs)).toMatchObject({ mainAt: 0, subAt: 1, shortAt: 0 });
+    // Short reps climbing hold the threshold session; at their top it climbs, and it steps down first when the week is too small.
+    expect(threeQuality(2, 3, 2, 90, refs)).toMatchObject({ mainAt: 0, subAt: 3, shortAt: 2 });
+    expect(threeQuality(2, 3, 3, 95, refs)).toMatchObject({ mainAt: 2, subAt: 3, shortAt: 3 });
+    expect(threeQuality(2, 3, 3, 84, refs)).toMatchObject({ mainAt: 0, subAt: 3, shortAt: 2 });
+    // A week that can't hold the second session where it is keeps two sessions: the third waits.
+    expect(threeQuality(0, 3, 0, 72, refs)).toBeNull();
+  });
+
+  it("step 3: short and long undertröskel reps climb their own ladders", () => {
+    const sess = (date: string, s: ReturnType<typeof subRung>) => ({
+      workout: { id: 3, date, type: "threshold" as const, distanceKm: null, durationMin: null, zone2: false, notes: null, status: "planned" as const,
+        skipReason: null, manualActivityId: null, manualUnlinked: false, steps: subSteps(s), blueprint: null },
+      outcome: "done" as const, match: null, activity: null,
+    });
+    const history = [sess("2026-11-17", subRung(3)), sess("2026-11-19", shortRung(1))];
+    expect(subRungBefore("2026-11-30", history, 285)).toBe(3);
+    expect(shortRungBefore("2026-11-30", history, 285)).toBe(2);
+  });
+
+  it("step 3: threshold away from the long run, an undertröskel session may be the day before it, the long run all easy", () => {
+    const items = build(seed({ runDays: [1, 2, 3, 4, 5, 6, 0], extra: { gym: [3], cross: [], doubles: "off" } }),
+      shape({ km: 80, longKm: 30, sub: subRung(3), short: shortRung(0) }));
+    const at = (kind: "threshold" | "sub") => items.filter((i) => i.type === "threshold" && i.steps?.items.some((x) => x.kind === "repeat" && x.work.target?.kind === kind)).map((i) => dayOf(i.date));
+    expect(at("threshold")).toEqual([2]);
+    expect(at("sub")).toEqual([4, 6]);
+    expect(items.find((i) => i.type === "long")!.steps).toBeNull();
+    expect(evaluate(seed({ runDays: [1, 2, 3, 4, 5, 6, 0] }), items).adjacent).toBe(false);
+  });
+
+  it("keeps easy runs under 75 minutes: what doesn't fit is the week's shortfall, not a 20 km easy run", () => {
+    const items = build(seed({ runDays: [1, 2, 4, 6, 0] }), shape({ km: 95, longKm: 32 }));
+    for (const e of items.filter((i) => i.type === "easy")) expect(e.km).toBeLessThanOrEqual(easyMaxKm(REFS));
+    expect(easyMaxKm(REFS)).toBe(13.5);
   });
 
   it("comes into a week with five run days that holds it, and not with four", () => {

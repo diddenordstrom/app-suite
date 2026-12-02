@@ -30,7 +30,7 @@ const data = {
   wellness: days.map((d) => ({ date: d, hrvWeeklyAvg: d >= "2026-11-01" ? 62 : 58, hrvLastNight: null, hrvBaselineLow: 50, restingHr: d >= "2026-11-01" ? 48 : 50, bodyBatteryMax: null, sleepScore: null })),
   checkins: [],
   monthly: [{ month: "2026-09-01", km: 150, partial: false }, { month: "2026-10-01", km: 170, partial: false }, { month: "2026-11-01", km: 120, partial: true }],
-  quality: { fromKm: 56, needDays: 5, week: { weekStart: "2026-11-16", km: 26.5, days: 4, sessions: 1, share: 0.18 }, sub: null, forecast: { weekStart: "2027-07-05", km: 57, race: "Vårmaran" } },
+  quality: { fromKm: 56, needDays: 5, week: { weekStart: "2026-11-16", km: 26.5, days: 4, sessions: 1, share: 0.18 }, sub: null, thirdFromKm: 77, thirdDays: 6, short: null, forecast: { weekStart: "2027-07-05", km: 57, race: "Vårmaran" } },
   blocks: [
     { id: 1, kind: "base", name: "Base", startWeek: "2026-09-07", weeks: 8, note: null },
     { id: 2, kind: "build", name: "Build", startWeek: "2026-11-02", weeks: 6, note: null },
@@ -65,6 +65,14 @@ describe("Statistik, Utveckling tab", () => {
     expect(html.search(/Kvalitetspass i veckan|Quality sessions a week/)).toBeLessThan(html.search(/id="q-speed"/));
     expect(html).toMatch(/(när du når 56 km i veckan och har 5 löpdagar|when you reach 56 km a week and have 5 run days)/);
     expect(html).toMatch(/(Planen mot Vårmaran når 56 km vecka 27|The plan to Vårmaran reaches 56 km in week 27)/);
+  });
+
+  it("with two sessions shows undertröskel's rungs and what brings a third one in", () => {
+    const two = { ...data, quality: { ...data.quality, week: { ...data.quality.week, km: 66, days: 6, sessions: 2, share: 0.19 }, sub: { at: 1, of: 4 }, forecast: null } };
+    const html = renderToStaticMarkup(<MemoryRouter><ProgressCards data={two} /></MemoryRouter>);
+    expect(html).toMatch(/6×5 min[\s\S]*4×8 min[\s\S]*3×12 min/);
+    expect(html).toMatch(/(när du når 77 km i veckan och har 6 löpdagar|when you reach 77 km a week and have 6 run days)/);
+    expect(html).toMatch(/19 % (av högst|of at most) 20 %/);
   });
 
   it("puts threshold pace and HR in one card and keeps cards without data as rows that wait", () => {

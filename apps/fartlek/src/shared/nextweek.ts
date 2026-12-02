@@ -59,6 +59,12 @@ export const NEXT = {
    * fits more of them in. At a threshold of 4:45/km, 3 × 8 and 6 × 5 min undertröskel fit from about 56 km a week.
    */
   qualityMaxTwo: 0.2,
+  /**
+   * With three sessions (threshold and two undertröskel), the quality reps may take this share: the Norwegian amateur model
+   * runs at 20–25 % under threshold. Experience rather than studies; the runner chose the upper end. At 4:45/km 3 × 8, 6 × 5
+   * and 10 × 3 min fit from about 69 km a week (docs/decisions/fartlek-second-threshold.md, step 3).
+   */
+  qualityMaxThree: 0.25,
   /** With fewer run days than this and a week of at least `moreDaysKm`, the dialog suggests another run day. */
   moreDays: 4,
   moreDaysKm: 30,
@@ -106,6 +112,24 @@ export const NEXT = {
     { reps: 6, min: 5, rest: 1 }, { reps: 4, min: 8, rest: 1 }, { reps: 3, min: 12, rest: 1.5 }, { reps: 5, min: 8, rest: 1 },
   ] as const satisfies readonly Thr[],
   secondMinDays: 5,
+  /**
+   * Step 3: a third quality session, short undertröskel reps with a ladder of their own, from this many run days and when the
+   * week holds all three (`qualityMaxThree`). It climbs once the second session is on its last rung; the threshold session
+   * climbs once both are. One of the undertröskel sessions may be the day before the long run, which is then all easy.
+   */
+  shortLadder: [
+    { reps: 10, min: 3, rest: 1 }, { reps: 12, min: 3, rest: 1 }, { reps: 8, min: 4, rest: 1 }, { reps: 10, min: 4, rest: 1 },
+  ] as const satisfies readonly Thr[],
+  thirdMinDays: 6,
+  /** Undertröskel reps this long or shorter are the third session's (short reps); longer ones the second's. */
+  shortRepMaxMin: 4,
+  /**
+   * An easy run is at most this many minutes at easy pace (`easyMaxFallbackKm` without one). A week whose easy runs can't carry
+   * the rest under it falls short, and the run-day advice offers another day or doubles: at 100 km a week that is six or seven
+   * runs, not five with 25 km easy runs.
+   */
+  easyMaxMin: 75,
+  easyMaxFallbackKm: 15,
   /**
    * The faster finish of a long run: a quarter of it, 3–5 km, from long runs of 8 km. At threshold pace
    * + 20 s/km (about marathon effort), or goal pace + 10 s/km within 16 weeks of an A race with a goal time.
@@ -180,12 +204,23 @@ export function rungBefore(date: ISODate, sessions: SessionView[], pace: number 
  * (the last rung repeats); a session off the ladder counts as the first rung with more minutes. None yet: the first rung.
  */
 export function subRungBefore(date: ISODate, sessions: SessionView[], pace: number | null): number {
+  return undertroskelRungBefore(date, sessions, pace, false);
+}
+
+/** The same for the third session's short undertröskel reps (`NEXT.shortLadder`). */
+export function shortRungBefore(date: ISODate, sessions: SessionView[], pace: number | null): number {
+  return undertroskelRungBefore(date, sessions, pace, true);
+}
+
+function undertroskelRungBefore(date: ISODate, sessions: SessionView[], pace: number | null, short: boolean): number {
+  const subPace = pace ? pace / SUB_SHARE : null;
   const last = sessions
     .filter((s) => s.workout.type === "threshold" && !s.workout.blueprint && s.workout.steps && hasReps(s.workout.steps, "sub") && s.workout.date < date && RAN.has(s.outcome))
+    .filter((s) => { const r = repsAt(s.workout.steps, "sub", subPace); return !!r && (r.min <= NEXT.shortRepMaxMin + 1e-9) === short; })
     .sort((a, b) => b.workout.date.localeCompare(a.workout.date))[0];
-  const r = last ? repsAt(last.workout.steps, "sub", pace ? pace / SUB_SHARE : null) : null;
+  const r = last ? repsAt(last.workout.steps, "sub", subPace) : null;
   if (!r) return 0;
-  const L = NEXT.subLadder, top = L.length - 1;
+  const L = short ? NEXT.shortLadder : NEXT.subLadder, top = L.length - 1;
   const at = L.findIndex((x) => x.reps === r.reps && x.min === r.min);
   if (at >= 0) return Math.min(at + 1, top);
   const more = L.findIndex((x) => x.reps * x.min > r.reps * r.min);
@@ -313,6 +348,8 @@ export interface WeekSeed {
   rung: number;
   /** The undertröskel ladder's rung (`subRungBefore`); 0 or left out = none yet. */
   subRung?: number;
+  /** Step 3's short undertröskel ladder's rung (`shortRungBefore`); 0 or left out = none yet. */
+  shortRung?: number;
   /** Pace (s/km) of a long run's faster finish: goal pace + 10 s near an A race, else threshold + 20 s; null without. */
   tempoPace: number | null;
   /** The load already handled (the block's tolerance: the best recent week, faded with time); 0 = none. */
@@ -376,7 +413,7 @@ export interface Why { long: LongPlan | null; thr: Thr | null; rung: number | nu
    * One or two quality sessions (docs/decisions/fartlek-second-threshold.md): the week's km and run days, from what km two fit
    * (null without a threshold pace) and the share of the week in quality. Left out in lighter and race-phase weeks.
    */
-  second?: { on: boolean; km: number; days: number; fromKm: number | null; needDays: number; share: number } | null;
+  second?: { on: boolean; three: boolean; km: number; days: number; fromKm: number | null; needDays: number; thirdFromKm: number | null; thirdDays: number; share: number } | null;
   /** The week climbs back to a load already handled (km), so it may grow more than +10 %. */
   reentryKm?: number | null }
 export interface Suggestion { items: SuggestItem[]; targetKm: number; eval: WeekEval; tries: Try[]; chosen: TryId; before: { km: number; tsb: number }; why: Why }
@@ -500,6 +537,9 @@ export function daysOf(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDa
 }
 
 const isHard = (it: SuggestItem | undefined) => !!it && (it.type === "threshold" || it.type === "long");
+/** An undertröskel session the day before an all-easy long run: allowed with three quality sessions (step 3). */
+const easyBefore = (day: SuggestItem, before: SuggestItem) =>
+  day.type === "long" && !day.steps && before.type === "threshold" && !!before.steps && hasReps(before.steps, "sub") && !hasReps(before.steps, "threshold");
 
 /** Km run at or just under threshold in a session's reps: minutes at the target's pace, or the reps' own km. */
 function workKm(it: SuggestItem, refs: StepRefs): number {
@@ -538,6 +578,7 @@ export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
   const chronic = win.reduce((a, b) => a + b, 0) / win.length;
   const longKm = r1(runs.filter((it) => it.type === "long").reduce((s, it) => s + it.km, 0));
   const byDay = days.map((d) => items.find((it) => it.date === d && isHard(it)));
+  const hardCount = runs.filter((it) => it.type === "threshold").length;
   const thrKm = runs.filter((it) => it.type === "threshold").reduce((s, it) => s + workKm(it, seed.refs), 0);
   const acwr = chronic > 0 && seed.kmBefore.some((k) => k > 0) ? r2(km / chronic) : null;
   const max = seed.longestKm > 0 ? spikeMax(seed.longestKm) : null;
@@ -553,9 +594,9 @@ export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
     longKm, longShare: km ? r2(longKm / km) : 0, longestKm: seed.longestKm, spikeMax: max,
     spike: max != null && top && top.km > max + 0.05 ? { km: top.km, date: top.date } : null,
     qualityShare: km ? r2(thrKm / km) : 0,
-    qualityOver: thrKm > qualityCapKm(km, seed.refs, runs.filter((it) => it.type === "threshold").length > 1) + 0.05,
+    qualityOver: thrKm > qualityCapKm(km, seed.refs, runs.filter((it) => it.type === "threshold").length) + 0.05,
     hard: runs.filter((it) => it.type === "threshold").length,
-    adjacent: byDay.some((h, i) => (i > 0 ? !!h && !!byDay[i - 1] : !!h && !!seed.hardBefore)), state,
+    adjacent: byDay.some((h, i) => (i > 0 ? !!h && !!byDay[i - 1] && !(easyBefore(h, byDay[i - 1]!) && hardCount >= 3) : !!h && !!seed.hardBefore)), state,
   };
 }
 
@@ -613,10 +654,10 @@ export function marathonWeekCap(kmBefore: number[], tolKm: number): { cap: numbe
 }
 
 /** Most km at threshold a week may have: `qualityMax` of its run km (`qualityMaxTwo` with two sessions), never less than the first rung. */
-export function qualityCapKm(km: number, refs: StepRefs, two = false): number {
+export function qualityCapKm(km: number, refs: StepRefs, sessions = 1): number {
   const first = NEXT.ladder[0];
   const floor = refs.thresholdPace ? (first.reps * first.min * 60) / refs.thresholdPace : 0;
-  return Math.max((two ? NEXT.qualityMaxTwo : NEXT.qualityMax) * km, floor);
+  return Math.max((sessions >= 3 ? NEXT.qualityMaxThree : sessions === 2 ? NEXT.qualityMaxTwo : NEXT.qualityMax) * km, floor);
 }
 
 /** Km of quality work in a threshold session and an undertröskel session at the threshold pace `pace`. */
@@ -631,15 +672,28 @@ export interface QualityView {
   week: { weekStart: ISODate; km: number | null; days: number; sessions: number; share: number | null };
   /** The undertröskel session's rung this week (0-based) and how many there are; null without one. */
   sub: { at: number; of: number } | null;
-  /** The first week ahead in the plan to the next A race that reaches `fromKm` (only with enough run days); null when none does. */
+  /** Step 3: from what km (at the second session's rung now, else its last) and run days a third session comes in; its rung when planned. */
+  thirdFromKm: number | null;
+  thirdDays: number;
+  short: { at: number; of: number } | null;
+  /** The first week ahead in the plan to the next A race that reaches the next step's km (`fromKm`, or `thirdFromKm` with two sessions), with enough run days; null when none does. */
   forecast: { weekStart: ISODate; km: number; race: string } | null;
 }
 
 /** Where an undertröskel session sits on its ladder (index), or null when it has none or is off the ladder. */
 export function subRungOf(steps: WorkoutSteps | null): number | null {
+  return ladderAt(steps, NEXT.subLadder);
+}
+
+/** Where a short-rep undertröskel session (step 3) sits on its ladder, or null. */
+export function shortRungOf(steps: WorkoutSteps | null): number | null {
+  return ladderAt(steps, NEXT.shortLadder);
+}
+
+function ladderAt(steps: WorkoutSteps | null, L: readonly Thr[]): number | null {
   const r = steps?.items.find((x) => x.kind === "repeat" && x.work.target?.kind === "sub");
   if (!r || r.kind !== "repeat" || r.work.min == null) return null;
-  const at = NEXT.subLadder.findIndex((x) => x.reps === r.times && x.min === r.work.min);
+  const at = L.findIndex((x) => x.reps === r.times && x.min === r.work.min);
   return at >= 0 ? at : null;
 }
 
@@ -658,13 +712,52 @@ export function twoQuality(mainAt: number, subAt: number, km: number, refs: Step
   const top = NEXT.subLadder.length - 1;
   let s = Math.max(0, Math.min(subAt, top));
   let m = s < top ? 0 : Math.max(0, Math.min(mainAt, NEXT.ladder.length - 1));
-  const cap = qualityCapKm(km, refs, true) + 0.05;
+  const cap = qualityCapKm(km, refs, 2) + 0.05;
   for (;;) {
     if (twoWorkKm(rung(m), subRung(s), pace) <= cap) return { main: rung(m), sub: subRung(s), mainAt: m, subAt: s };
     if (m > 0) m--;
     else if (s > 0) s--;
     else return null;
   }
+}
+
+/** The short undertröskel ladder's rung `i` (the last one repeats). */
+export const shortRung = (i: number): Thr => ({ ...NEXT.shortLadder[Math.max(0, Math.min(i, NEXT.shortLadder.length - 1))] });
+
+/**
+ * Step 3: a week of three quality sessions, or null when it can't hold them in `qualityMaxThree`. The second session climbs
+ * first, then the short reps, then the threshold session; one still climbing holds the ones after it on their first rung.
+ * Over the cap the threshold session steps down first, then the short reps. The second session never steps down to make room:
+ * a third session that doesn't fit beside it waits, and the week keeps two.
+ */
+export function threeQuality(mainAt: number, subAt: number, shortAt: number, km: number, refs: StepRefs):
+  { main: Thr; sub: Thr; short: Thr; mainAt: number; subAt: number; shortAt: number } | null {
+  const pace = refs.thresholdPace;
+  if (!pace) return null;
+  const topS = NEXT.subLadder.length - 1, topX = NEXT.shortLadder.length - 1;
+  const s = Math.max(0, Math.min(subAt, topS));
+  let x = s < topS ? 0 : Math.max(0, Math.min(shortAt, topX));
+  let m = s < topS || x < topX ? 0 : Math.max(0, Math.min(mainAt, NEXT.ladder.length - 1));
+  const cap = qualityCapKm(km, refs, 3) + 0.05;
+  const work = () => twoWorkKm(rung(m), subRung(s), pace) + (shortRung(x).reps * shortRung(x).min * 60 * SUB_SHARE) / pace;
+  for (;;) {
+    if (work() <= cap) return { main: rung(m), sub: subRung(s), short: shortRung(x), mainAt: m, subAt: s, shortAt: x };
+    if (m > 0) m--;
+    else if (x > 0) x--;
+    else return null;
+  }
+}
+
+/**
+ * The week's km from which three quality sessions fit at the refs' threshold pace: 3 × 8, the second session where it stands
+ * (`subAt`, by default its last rung, where it is by the time a week is that big; it never steps down for the third) and the
+ * short reps' first rung.
+ */
+export function thirdFromKm(refs: Pick<StepRefs, "thresholdPace">, subAt = NEXT.subLadder.length - 1): number | null {
+  const pace = refs.thresholdPace;
+  if (!pace) return null;
+  const x = shortRung(0);
+  return Math.ceil((twoWorkKm(rung(0), subRung(subAt), pace) + (x.reps * x.min * 60 * SUB_SHARE) / pace) / NEXT.qualityMaxThree);
 }
 
 /** The week's km from which two quality sessions fit (the threshold session's first rung and undertröskel's), at the refs' threshold pace. */
@@ -706,6 +799,8 @@ export interface Shape {
   thr: Thr[];
   /** The undertröskel session, placed after the threshold ones; null or left out = none. */
   sub?: Thr | null;
+  /** Step 3's short undertröskel reps, placed last; null or left out = none. */
+  short?: Thr | null;
   crossMin: number;
   /** Most km any session may have (the 30-day rule); null = no limit. */
   maxKm?: number | null;
@@ -759,6 +854,11 @@ export function build(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay
   return items.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** The longest easy run: `NEXT.easyMaxMin` minutes at easy pace, in half km. */
+export function easyMaxKm(refs: Pick<StepRefs, "easyPace">): number {
+  return refs.easyPace ? half((NEXT.easyMaxMin * 60) / refs.easyPace) : NEXT.easyMaxFallbackKm;
+}
+
 /** The shortest easy run worth a day: `NEXT.easyFloorMin` minutes at easy pace, in half km. */
 export function easyFloorKm(refs: Pick<StepRefs, "easyPace">): number {
   return refs.easyPace ? half((NEXT.easyFloorMin * 60) / refs.easyPace) : NEXT.easyFloorFallbackKm;
@@ -779,6 +879,7 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
     ...(shape.phase?.quality ?? []),
     ...shape.thr.map((s) => ({ steps: thresholdFor(s, seed.refs, shape.maxKm), blueprint: "" })),
     ...(shape.sub ? [{ steps: thresholdFor(shape.sub, seed.refs, shape.maxKm, true), blueprint: "" }] : []),
+    ...(shape.short ? [{ steps: thresholdFor(shape.short, seed.refs, shape.maxKm, true), blueprint: "" }] : []),
   ].slice(0, Math.max(0, slots.length - 1));
   const thr = quals;
   const others = slots.filter((d) => d !== longDay);
@@ -797,20 +898,30 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
   for (const d of placed) if (d) hardDays.push(d);
   const open = others.filter((d) => !placed.includes(d));
   if (free.length >= 2) {
-    // Two or more: the set of days with the widest smallest gap between all the hard days (so tue/thu/sun rather than
-    // wed and then the day after the long run), fewer days after gym on a tie, earlier days on a tie after that.
+    // Two or more: the days (and which session on which) with the widest smallest gap between all the hard days (so
+    // tue/thu/sun rather than wed and then the day after the long run), fewer days after gym on a tie, earlier on a tie after
+    // that. With three, an undertröskel session the day before the long run doesn't count as a gap (step 3: the long run is all easy).
+    const subOnly = (k: number) => hasReps(thr[k].steps, "sub") && !hasReps(thr[k].steps, "threshold");
+    const easyNextToLong = free.length >= 3;
     let best: { days: ISODate[]; gap: number; gym: number } | null = null;
-    const pick = (from: number, chosen: ISODate[]) => {
+    const pick = (chosen: ISODate[]) => {
       if (chosen.length === free.length) {
-        const all = [...hardDays, ...chosen];
-        const gap = Math.min(...chosen.flatMap((d) => all.filter((h) => h !== d).map((h) => apart(h, d))));
+        const fixed = hardDays.map((d) => ({ d, k: -1, long: d === longDay }));
+        const mine = chosen.map((d, j) => ({ d, k: free[j], long: false }));
+        const all = [...fixed, ...mine];
+        let gap = Infinity;
+        for (const a of mine) for (const b of all) {
+          // Only the day before the long run: the day after it is for recovering.
+          if (a === b || (easyNextToLong && b.long && subOnly(a.k) && a.d === addDays(longDay, -1))) continue;
+          gap = Math.min(gap, apart(a.d, b.d));
+        }
         const gym = chosen.filter(afterGym).length;
         if (!best || gap > best.gap || (gap === best.gap && gym < best.gym)) best = { days: [...chosen], gap, gym };
         return;
       }
-      for (let i = from; i < open.length; i++) pick(i + 1, [...chosen, open[i]]);
+      for (const d of open) if (!chosen.includes(d)) pick([...chosen, d]);
     };
-    pick(0, []);
+    pick([]);
     const chosen = (best as { days: ISODate[] } | null)?.days ?? open.slice(0, free.length);
     free.forEach((k, j) => { placed[k] = chosen[j]; hardDays.push(chosen[j]); });
   } else for (const k of free) {
@@ -843,8 +954,9 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
   // calls for (`daysFor`: 5 run days from 50 km): otherwise a growing long run lets the easy runs grow with it,
   // a free day never changes the plan, and the week is never offered the day it needs.
   const want = Math.max(1, Math.ceil(rest / easyMax - 1e-9), daysFor(total) - 1 - thr.length);
-  // An easy run stays shorter than a long run on its ladder (a long run from a share of the week leaves them be).
-  const most = shape.longKm == null ? Infinity : Math.max(NEXT.easyMinKm, longKm - 1);
+  // An easy run stays shorter than a long run on its ladder (a long run from a share of the week leaves them be), and
+  // under `NEXT.easyMaxMin`: what doesn't fit is the week's shortfall, which the run-day advice answers with a day or doubles.
+  const most = Math.max(NEXT.easyMinKm, Math.min(shape.longKm == null ? Infinity : longKm - 1, easyMaxKm(seed.refs)));
   // A day goes when its runs would be under the floor, as long as the days left can still carry the rest under `most`.
   const thin = (n: number) => n > 1 && rest / n < floor && rest / (n - 1) <= most;
   while (easyDays.length && (easyDays.length > want || thin(easyDays.length) || rest < NEXT.easyMinKm)) easyDays = easyDays.slice(0, -1);

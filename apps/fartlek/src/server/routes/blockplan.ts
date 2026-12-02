@@ -114,7 +114,7 @@ function blockSeedFor(ctx: Ctx, startWeek: ISODate, weeks: number, o: { goalKm: 
     // starts from today in the running week: the days already over are the easing, so that week keeps its role (docs/decisions/fartlek-skapa-block.md).
     lighterFirst: !!o.light || (o.buildWeeksDone === 0 && w.backoff && !o.done),
     lighterFirstWhy: o.light ? "light" : o.buildWeeksDone === 0 && w.backoff && !o.done ? w.backoffWhy ?? "form" : null,
-    longestKm: w.longestKm, rung: w.rung, subRung: w.subRung, tempoPace: w.tempoPace,
+    longestKm: w.longestKm, rung: w.rung, subRung: w.subRung, shortRung: w.shortRung, tempoPace: w.tempoPace,
     ...(w.phase ? { phase: w.phase } : {}),
     ...(o.lighterWeeks ? { lighterWeeks: o.lighterWeeks } : {}),
     ...(o.race ? { race: o.race } : {}),

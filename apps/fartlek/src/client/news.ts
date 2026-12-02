@@ -15,6 +15,7 @@ export const NEWS: NewsEntry[] = [
     title: "Nytt i Fartlek: gympass och ett andra kvalitetspass",
     items: [
       "Från fem löpdagar och när veckan bär det föreslås ett andra pass: undertröskel, i ungefär halvmarafart. Det får längre intervaller steg för steg (6×5, 4×8, 3×12, 5×8 min) medan tröskelpasset står på 3×8.",
+      "Vid högre volym och sex löpdagar kommer ett tredje pass med korta intervaller undertröskel (10×3 min och uppåt). Ett lugnt pass blir högst 75 minuter; behövs mer föreslås en löpdag till.",
       "Kortet Kvalitetspass i veckan under Statistik → Utveckling visar vid hur många km och löpdagar det kommer in, och när planen mot ditt lopp når dit.",
       "Tröskeltrappan börjar inte längre om på 3×8 efter en lättare vecka.",
       "Tryck Öppna pass på dagens gympass i Idag-kortet. Fartlek föreslår pass A (ben och skydd), B (överkropp) eller C (skonsamt) utifrån löpveckan, till exempel överkropp dagen före tröskeln.",
