@@ -12,9 +12,15 @@ updated: 2026-12-02
 
 - Fartlek serves a **read-only MCP endpoint** (`POST /mcp`, Streamable HTTP) and a small **OAuth 2.1 authorization server** (`/oauth/register`, `/oauth/authorize`, `/oauth/token`, discovery under `/.well-known/`). Claude adds it as a custom connector at `https://<host>/mcp` and signs in the way the app always does, through Pocket ID.
 - The code is generic and lives in `packages/server-kit` (`oauth.ts`, `mcp.ts`); Fartlek only lists its tools in [`mcp.ts`](../../apps/fartlek/src/server/mcp.ts). Another app can connect the same way by adding the three OAuth tables and its own tool list.
-- Tools are calls to the app's own GET routes with the connected user: `get_today`, `list_activities`, `get_activity`, `get_stats`, `get_trends`, `get_plan`, `get_races`, `get_profile`. Nothing writes, and the Garmin and intervals.icu keys are not reachable.
+- Tools are calls to the app's own GET routes with the connected user: `get_methodology`, `get_today`, `list_activities`, `get_activity`, `get_stats`, `get_trends`, `get_plan`, `get_races`, `get_profile`. Nothing writes, and the Garmin and intervals.icu keys are not reachable.
 - **Each user reaches only their own data.** A token belongs to exactly one user (the one who pressed Allow), and every tool runs the app's own routes as that user, so another user's connection sees only theirs and an activity id from someone else is simply "not found". `mcp.test.ts` checks this with two users, including concurrent calls.
 - **Off in production unless `MCP_ENABLED=true`**, and never in demo mode.
+
+## The methodology tool
+
+`get_methodology` returns a fixed text from [`methodology.ts`](../../apps/fartlek/src/server/methodology.ts): what easy score, load, fitness and form mean, the plan's rules (spike, ramp, post-race recovery, week-level adaptation), how readiness is built and how to read one run. It is the same for every user and holds no personal data. Its job is to let a model judge sessions with the app's yardsticks instead of generic ones; the server's `instructions` tell the client to read it first. It is hand-kept next to the constants it names, so a change to those rules should update it.
+
+What stays out of the repo: a runner's goals, injuries and preferences. Those go in the client's own prompt (a Claude project) or, later, in per-user coaching notes in the database.
 
 ## How a connection works
 
@@ -32,4 +38,5 @@ updated: 2026-12-02
 ## Open
 
 - A Settings section listing connections with a revoke button (the endpoints exist).
+- Per-user coaching notes in the database (goals, injury history), which needs a write scope.
 - Whether to add write tools later (move a workout, mark a session skipped). Not before reading has proved useful; they would need their own scope.

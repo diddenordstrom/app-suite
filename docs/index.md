@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-02 · note · get_methodology tells Claude how Fartlek reads training ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek gets a read-only MCP endpoint with its own OAuth server ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · What's new entries need the owner's yes first ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek: step 3, a third quality session of short undertröskel reps ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-01 · decision · Portfolio may link to the code; Fartlek's about section is written ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · note · Fartlek gym: equally hard every session, features wait ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · decision · Fartlek: faster weekly growth in a marathon plan, 10 % long-run step, 30-minute easy runs ([log/2026-12.md](log/2026-12.md))
-- 2026-12-01 · decision · Fartlek: cadence on Utveckling ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

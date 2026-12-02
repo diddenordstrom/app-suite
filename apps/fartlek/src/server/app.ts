@@ -80,7 +80,7 @@ export function createApp(db: Db, config: Config, deps: { fetch?: typeof fetch; 
   if (config.mcpEnabled) {
     const oauth = createOAuth(db, config, auth, { users, oauthClients, oauthCodes, oauthTokens }, { appName: "Fartlek" });
     app.route("/", oauth.routes());
-    app.route("/", createMcp(oauth, { name: "fartlek", version: "1.0.0", instructions: "Fartlek holds one runner's training: activities, plan, races and stats. Read-only. Start with get_today or get_stats, then list_activities and get_activity for detail." }, mcpTools(db, config, services)).routes());
+    app.route("/", createMcp(oauth, { name: "fartlek", version: "1.0.0", instructions: "Fartlek holds one runner's training: activities, plan, races and stats. Read-only. Call get_methodology first to learn how the numbers are read, then get_stats and get_trends for the big picture, and list_activities and get_activity for single runs." }, mcpTools(db, config, services)).routes());
     // Which clients the signed-in user has connected, and a way to end one.
     authed.get("/mcp/connections", (c) => c.json(oauth.connectionsOf(c.get("user").id)));
     authed.delete("/mcp/connections/:clientId", (c) => { oauth.revoke(c.get("user").id, c.req.param("clientId")); return c.json({ ok: true }); });

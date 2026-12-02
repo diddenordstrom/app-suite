@@ -8,6 +8,7 @@ import { planRoutes } from "./routes/plan";
 import { settingsRoutes } from "./routes/settings";
 import { statsRoutes } from "./routes/stats";
 import type { Services } from "./app";
+import { METHODOLOGY } from "./methodology";
 
 /**
  * What Claude can read over MCP: a handful of GET routes of the app itself, called with the connected user
@@ -38,6 +39,12 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
   const schema = (properties: Record<string, unknown> = {}, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
 
   return [
+    {
+      name: "get_methodology",
+      description: "How Fartlek reads training: what easy score, load, fitness and form mean, the plan's rules and how to read one run. Read this first, before judging sessions.",
+      inputSchema: schema(),
+      run: () => METHODOLOGY,
+    },
     {
       name: "get_today",
       description: "The home view: today's planned session, this week, readiness, load and form, and what the coach is flagging.",
