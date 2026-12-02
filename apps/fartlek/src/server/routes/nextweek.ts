@@ -11,7 +11,7 @@ import { crossLoadPerDay } from "../../shared/coach";
 import { addLoad, plannedDayLoad, pmc, type DayLoad } from "../../shared/load";
 import { asWeekSuggestion, suggestWeek, weekAsBlock } from "../../shared/blockplan";
 import { planRange } from "../../shared/planrange";
-import { daysAdvice, extraDaysOf, formHeavy, isTimed, NEXT, rungBefore, type BackoffWhy, type ExtraDays, type PastWeek, type SuggestItem, type SuggestType, type WeekSeed } from "../../shared/nextweek";
+import { daysAdvice, extraDaysOf, formHeavy, isTimed, NEXT, rungBefore, subRungBefore, shortRungBefore, type BackoffWhy, type ExtraDays, type PastWeek, type SuggestItem, type SuggestType, type WeekSeed } from "../../shared/nextweek";
 import { backOffNow, injuryNow, phaseRaceIn, phaseView, racePaceGate, racePaceView } from "../racephase";
 import { BLUEPRINTS, entryStep, parseBlueprintTag, stepFor } from "../../shared/blueprints";
 import type { PhaseSeed } from "../../shared/racephase";
@@ -125,7 +125,7 @@ export function runDaysOf(s: Settings): number[] {
  * after the last threshold session before it that was run or is still to run (`rungBefore`), and the
  * faster finish's pace.
  */
-export function keySessionSeed(ctx: Ctx, weekStart: ISODate, o: { weeks?: number; toleranceKm?: number } = {}): Pick<WeekSeed, "longestKm" | "rung" | "tempoPace" | "phase"> {
+export function keySessionSeed(ctx: Ctx, weekStart: ISODate, o: { weeks?: number; toleranceKm?: number } = {}): Pick<WeekSeed, "longestKm" | "rung" | "subRung" | "shortRung" | "tempoPace" | "phase"> {
   const dayBefore = addDays(weekStart, -1);
   const sessions = weekSummaries(ctx, addDays(weekStart, -7 * PAST_WEEKS), dayBefore).flatMap((w) => w.sessions);
   const T = NEXT.tempo;
@@ -143,7 +143,7 @@ export function keySessionSeed(ctx: Ctx, weekStart: ISODate, o: { weeks?: number
       .map((b) => [b.id, stepFor(sessions, b.id, weekStart, entryStep(b, o.toleranceKm ?? 0))])) as PhaseSeed["steps"];
     phase = { race: { date: ph.race.date, kind: ph.kind }, paces: { mp: paces.mp, hmp: paces.hmp }, paceSource: paces.source, steps, backOff: backOffNow(ctx, sessions), injury: injuryNow(ctx) != null };
   }
-  return { longestKm: longestRun(ctx, addDays(weekStart, -NEXT.spikeDays), dayBefore), rung: rungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), tempoPace, ...(phase ? { phase } : {}) };
+  return { longestKm: longestRun(ctx, addDays(weekStart, -NEXT.spikeDays), dayBefore), rung: rungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), subRung: subRungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), shortRung: shortRungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), tempoPace, ...(phase ? { phase } : {}) };
 }
 
 const HARD = new Set(["threshold", "intervals", "long", "race"]);

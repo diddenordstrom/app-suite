@@ -3,7 +3,7 @@ title: app-suite is open source under MIT, with the wiki included
 summary: Why the repo went public, what was scrubbed first (home coordinates, homelab services outside the suite), why docs/ stays in the repo, and what stays private
 type: decision
 status: accepted
-updated: 2026-11-13
+updated: 2026-12-01
 ---
 
 # app-suite is open source under MIT, with the wiki included
@@ -12,7 +12,7 @@ updated: 2026-11-13
 
 - The whole monorepo is public under the **MIT licence** (root `LICENSE`, same terms Autarki already had in `apps/garden/LICENSE`).
 - **docs/ stays in the repo.** The decisions, research and log are about the apps, not about the owner, and they explain why the code looks the way it does. Public decision records are a plus for a portfolio project.
-- The portfolio still has no GitHub or source links: it shows the apps, not the code (see [portfolio-app](portfolio-app.md)).
+- The portfolio may link to the code since 2026-12-01; the Fartlek page does (see [portfolio-app](portfolio-app.md)).
 
 ## Scrubbed before going public
 

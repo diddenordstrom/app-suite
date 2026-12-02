@@ -476,6 +476,11 @@ function WhyLine({ why }: { why: Why }) {
     <div className="space-y-1 text-sm text-muted-foreground">
       <p>{whyText(why, fmt)} <SpikeInfo longestKm={why.long?.longestKm ?? 0} /></p>
       {why.moreDays && <p>{t("next.why.moreDays", { n: NEXT.moreDays })}</p>}
+      {why.second && why.second.fromKm != null && <p>{why.second.three
+        ? t("next.why.thirdOn", { dist: fmt.dist(why.second.km), days: why.second.days, pct: Math.round(why.second.share * 100), max: Math.round(NEXT.qualityMaxThree * 100) })
+        : why.second.on
+        ? `${t("next.why.secondOn", { dist: fmt.dist(why.second.km), days: why.second.days, pct: Math.round(why.second.share * 100), max: Math.round(NEXT.qualityMaxTwo * 100) })}${why.second.thirdFromKm != null ? ` ${t("next.why.thirdOff", { from: fmt.dist(why.second.thirdFromKm, 0), need: why.second.thirdDays })}` : ""}`
+        : t("next.why.secondOff", { from: fmt.dist(why.second.fromKm, 0), need: why.second.needDays, dist: fmt.dist(why.second.km), days: why.second.days })}</p>}
     </div>
   );
 }

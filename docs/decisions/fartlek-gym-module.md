@@ -3,7 +3,7 @@ title: Fartlek gym module: log sets in the gym, suggest sessions that suit the r
 summary: A gym logger inside Fartlek (sets with last time's weight, swap or add an exercise in one tap, offline, Bolt import) and a rule-based choice of template from the run week; why it lives in Fartlek, how it compares with the gym apps that exist, what is built and what is left
 type: note
 status: open
-updated: 2026-11-24
+updated: 2026-12-01
 ---
 
 # Fartlek gym module
@@ -89,8 +89,8 @@ Asked for by the user: a swap made in one session was gone the next time, becaus
 ## Left to build
 
 - The "Annat pass" sheet on Home (free session and moving today's session); a free session is reached from the history for now.
-- "A lighter run week gives a lighter gym week" (the suggester only picks the template).
-- A rest timer that counts down and notifies; the planner placing gym days ([gym and cross days](fartlek-gym-cross-days.md)).
+- ~~"A lighter run week gives a lighter gym week".~~ Dropped 2026-12-01: gym is kept equally hard every session, so a lighter run week leaves the gym session as it is.
+- A rest timer that counts down and notifies (a maybe); the planner placing gym days ([gym and cross days](fartlek-gym-cross-days.md)).
 - Matching a logged session to its planned workout without a Garmin activity (today the plan shows a gym session as done only when Garmin syncs one).
 
 ## The plan as first written
@@ -120,6 +120,8 @@ Rules and data, not an adaptive model:
 - No Apple Health from a PWA. Garmin covers the activity itself.
 
 ## Open questions
+
+- **What it lacks next to Fitbod** (asked 2026-12-01): suggested weight and reps from history (progression, estimated 1RM), sessions generated from per-muscle recovery, a rest timer, exercise videos and instructions, equipment per gym, strength graphs, supersets and warm-up sets. The runner handles most of progression by hand; nothing is locked until the module has been used more.
 
 
 - When the rest timer comes: push or screen awake?

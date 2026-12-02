@@ -241,6 +241,11 @@ describe("api", () => {
     expect(trends.weekly.length).toBeGreaterThanOrEqual(12);
     // The window covers at least 90 days, wellness a row per day of it.
     expect(trends.wellness.length).toBeGreaterThanOrEqual(90);
+    // "Kvalitetspass i veckan": the week as planned and from what km a second session comes in.
+    const q = (await get<{ quality: { fromKm: number | null; needDays: number; week: { sessions: number; days: number } } }>("/api/trends")).quality;
+    expect(q.needDays).toBe(5);
+    expect(q.fromKm).toBeGreaterThan(30);
+    expect(q.week.days).toBeGreaterThan(0);
     const year = await get<{ from: string; wellness: unknown[] }>("/api/trends?weeks=52");
     expect(year.wellness).toHaveLength(364);
     expect(year.from < trends.from).toBe(true);

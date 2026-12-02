@@ -42,8 +42,8 @@ export function withAmount<T extends StepDef>(def: T, a: Amount, units: Units): 
 
 /* ---------- Targets ---------- */
 
-export type TargetChoice = "easy" | "jog" | "threshold" | "strides" | "z1" | "z2" | "z3" | "z4" | "z5" | "pct" | "pace" | "hr" | "none";
-export const TARGET_CHOICES: TargetChoice[] = ["easy", "jog", "threshold", "strides", "z1", "z2", "z3", "z4", "z5", "pct", "pace", "hr", "none"];
+export type TargetChoice = "easy" | "jog" | "threshold" | "sub" | "strides" | "z1" | "z2" | "z3" | "z4" | "z5" | "pct" | "pace" | "hr" | "none";
+export const TARGET_CHOICES: TargetChoice[] = ["easy", "jog", "threshold", "sub", "strides", "z1", "z2", "z3", "z4", "z5", "pct", "pace", "hr", "none"];
 /** Choices that need a number beside them, with what the number starts at. */
 export const TARGET_VALUE: Partial<Record<TargetChoice, number>> = { pct: 90, pace: 300, hr: 150 };
 

@@ -26,6 +26,13 @@ export const COACH = {
   rampRisk: 1.4,
   /** Volume tips add at most this much on the week before. */
   weekGrowth: 1.1,
+  /**
+   * A build or specific week of an A marathon's plan may grow this much on the growth base, and no more than
+   * `marathonTwoWeeks` over the week two before it (docs/decisions/fartlek-marathon-weekly-growth.md). The spike rule
+   * on single sessions, the km ramp and the form guard stay as they are.
+   */
+  marathonGrowth: 1.175,
+  marathonTwoWeeks: 1.3,
   /** Race mode: an A or B race inside the block or up to `afterDays` after it; race-day form goal (% of fitness). */
   race: { low: FORM.fresh, high: 20, afterDays: 28 },
   /** Other sports: intensity of the weekly habit, weeks of history it is prefilled from, minutes a tip adds. */

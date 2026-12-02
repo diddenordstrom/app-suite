@@ -28,6 +28,7 @@ export const SAME = {
 function quality(t: StepTarget | null): string | null {
   switch (t?.kind) {
     case "threshold": return "thr";
+    case "sub": return "sub";
     case "pct": return "pct";
     case "pace": return "pace";
     case "hr": return "hr";

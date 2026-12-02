@@ -1,6 +1,6 @@
 /**
  * Strings for the Fartlek landing page (/fartlek), spread into `en` / `sv` in ./strings.ts.
- * Texts starting with "PLACEHOLDER" are waiting for final copy. `*.label` names a live
+ * `*.label` names a live
  * Fartlek screen for screen readers (aria-label of its frame). Formulas (`*.expr`) are real:
  * they restate apps/fartlek/src/shared (load.ts, activitylog.ts, criticalspeed.ts, bestefforts.ts,
  * racemodels.ts, nextweek.ts) and must change with them.
@@ -123,7 +123,8 @@ export const en = {
   "fartlek.landing.cta.text": "18 weeks of training and two races to aim for are already in there. Click around as much as you like.",
 
   "fartlek.landing.about.title": "About me / Contact",
-  "fartlek.landing.about.text": "PLACEHOLDER TODO",
+  "fartlek.landing.about.text": "Built by a runner who wanted to know why. Questions and ideas are welcome as issues on GitHub, where the code is too.",
+  "fartlek.landing.about.link": "Fartlek on GitHub",
 
   "fartlek.landing.footer.text": "Fartlek is part of App-suite.",
 
@@ -257,7 +258,8 @@ export const sv: Record<keyof typeof en, string> = {
   "fartlek.landing.cta.text": "18 veckors träning och två lopp att sikta mot ligger redan inlagda. Klicka runt hur mycket du vill.",
 
   "fartlek.landing.about.title": "Om mig / Kontakt",
-  "fartlek.landing.about.text": "PLACEHOLDER TODO",
+  "fartlek.landing.about.text": "Byggd av en löpare som ville förstå varför. Frågor och idéer tas gärna emot som issues på GitHub, där koden också finns.",
+  "fartlek.landing.about.link": "Fartlek på GitHub",
 
   "fartlek.landing.footer.text": "Fartlek är en del av App-suite.",
 

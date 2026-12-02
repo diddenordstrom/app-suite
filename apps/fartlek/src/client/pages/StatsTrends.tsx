@@ -6,6 +6,7 @@
  * one in the signature colour, a tap opens it on the Period tab) and races as dashed markers.
  */
 import { useEffect, useState, type ReactNode } from "react";
+import { QualityCard } from "../qualitycard";
 import { Link, useLocation } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
@@ -315,6 +316,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
               { key: "form", label: t("trends.formPct"), color: "var(--chart-3)", points: series.map((p) => ({ x: ms(p.date), y: p.formPct })), dashedFrom: projFrom },
             ]} />
         </ChartCard>
+        <QualityCard q={data.quality} thresholdPace={data.threshold.current?.paceSecPerKm ?? null} />
       </Section>
 
       <Section q="speed">

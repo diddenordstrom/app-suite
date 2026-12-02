@@ -3,7 +3,7 @@ title: Portfolio is a static app in the suite
 summary: apps/portfolio presents the apps and links to <app>.didrik.dev and blog.didrik.dev; it shows the apps, not the source
 type: decision
 status: accepted
-updated: 2026-11-20
+updated: 2026-12-01
 ---
 
 # Portfolio is a static app in the suite
@@ -14,7 +14,7 @@ updated: 2026-11-20
 
 ## Reasons
 
-- The page has no GitHub or source links: it is about using the apps, not reading their code. This was first because the apps were closed source; they are [open source now](open-source.md), and the page still leaves the code out.
+- ~~The page has no GitHub or source links.~~ *Changed 2026-12-01:* that came from when the apps were closed source. The repo is public now, so the page may link to the code; the Fartlek page links to it for questions and ideas ([landing page](fartlek-landing-page.md)).
 - Self-hosting at home is a cost choice (cheapest), but the apps are built for several people to use. The page highlights self-hosting and the push-to-live release pipeline (CI, ghcr.io image, Komodo; Watchtower until [deploy-komodo](deploy-komodo.md)).
 - Autarki's logo was redrawn as a sprout on the suite's lavender brand tile so it fits next to the other marks.
 
