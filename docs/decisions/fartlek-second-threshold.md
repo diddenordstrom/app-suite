@@ -1,6 +1,6 @@
 ---
-title: Fartlek adds a second quality session, undertröskel, with a ladder of its own
-summary: From five run days and when all quality fits in 20 % of the week's km, a second session just under threshold ("undertröskel", about half-marathon pace) comes in; it climbs 6×5 → 4×8 → 3×12 → 5×8 min while the threshold session stays on 3×8, then the threshold session climbs on; a card on Utveckling and a line in the week suggestion say when it comes; a lighter week no longer resets the threshold ladder
+title: Fartlek adds a second and a third quality session, undertröskel, each with a ladder of its own
+summary: From five run days and 20 % of the week's km a second session just under threshold ("undertröskel", about half-marathon pace) climbs 6×5 → 4×8 → 3×12 → 5×8 min while threshold stays on 3×8; from six run days and 25 % a third, short undertröskel reps (10×3 → 12×3 → 8×4 → 10×4), may sit the day before an all-easy long run; easy runs stay under 75 minutes; a card on Utveckling and a line in the week suggestion say when each comes; a lighter week no longer resets the threshold ladder
 type: decision
 status: accepted
 updated: 2026-12-02
@@ -19,6 +19,18 @@ Settled in a chat on 2026-12-02 and built the same day. It builds the item "a se
 5. **Gym has no rule of its own.** It already counts in fitness and fatigue ([load from other sports](fartlek-load-other-sports.md)), so a heavy week loses the second session through the form guard; gym is a complement to the running.
 6. **Shown:** a card "Kvalitetspass i veckan" under "Tränar jag lagom?" on Utveckling (`server/quality.ts`, `client/qualitycard.tsx`): one session, the sentence "Ett andra tröskelpass, undertröskel, föreslås när du når N km i veckan och har 5 löpdagar", meters for the *planned* week's km and the run days, and when a plan to an A race exists, the week it reaches N km. With two: undertröskel's previous, current and next rung, its pace and the quality share against 20 %. The week suggestion's "Varför" gets one line saying the same. No level labels on the runner ("nybörjare", "elit"): the card describes the week, not the person.
 7. **Bug fixed:** the threshold ladder started over at 3×8 after every lighter week, because the next rung was read from the last session (the lighter week's 3×6). Sessions with less time at threshold than the first rung (3×6, the race week's 4×3, a small week's) and undertröskel sessions no longer move the ladder (`rungBefore`).
+
+## Step 3: a third session (built 2026-12-02)
+
+Planned and built in the same chat, right after the second session.
+
+1. **What:** short undertröskel reps with a ladder of their own, 10×3 → 12×3 → 8×4 → 10×4 min with 1 min jog (`NEXT.shortLadder`). The "Norwegian singles" week has medium (5–6 min), long (10 min) and short (3 min) reps under threshold; the first two were already there.
+2. **When:** six run days (`NEXT.thirdMinDays`) and all three sessions within **25 %** of the week's km (`NEXT.qualityMaxThree`). The runner chose 25 % over 20 %: the Norwegian amateur model runs at 20–25 % under threshold, from experience rather than studies. Because the second session never steps down to make room, step 3 in practice comes in with it on 5×8: about 77 km a week at a threshold of 4:45/km (`thirdFromKm`). Two sessions keep 20 %, one keeps 15 %.
+3. **Progression:** the second session climbs first, then the short reps, then the threshold session; one still climbing holds the ones after it on their first rung (`threeQuality`). Over the cap the threshold session steps down first, then the short reps. **The second session never steps down for the third:** a week that can't hold all three at its rung keeps two. Short and long undertröskel sessions are told apart by rep length (`NEXT.shortRepMaxMin`, 4 min), so each ladder reads its own history (`shortRungBefore`).
+4. **Placement:** with three sessions an undertröskel session may be the **day before** the long run (not the day after), and the long run is then all easy (no faster finish in a week with undertröskel). The threshold session stays away from the long run. Six run days with gym on Wednesday give tue threshold, thu undertröskel, sat short reps, sun long. The week's "two hard days in a row" warning leaves that pair out.
+5. **Easy runs under 75 minutes** (`NEXT.easyMaxMin`, 15 km without an easy pace): what the easy runs can't carry is the week's shortfall, and the run-day advice offers another day or doubles. Found on the simulator: a runner on five runs at 80–110 km got easy runs of 17–25 km. That runner now stops near 80 km until a day is added; a runner at the volumes this plan reaches below that sees no change.
+6. **Shown:** with two sessions the card adds "Ett tredje pass … föreslås när du når N km i veckan och har 6 löpdagar", the run days and the forecast; with three it shows both undertröskel ladders and the share against 25 %. The week suggestion's line says the same.
+7. **Not changed:** the race phase (its race-pace sessions and the threshold session from 60 km); no double threshold days.
 
 ## Why
 
@@ -39,6 +51,6 @@ From plans and experience rather than controlled studies: one quality session an
 
 ## Open
 
-- **Step 3**, a third session under threshold at higher volume: to be planned next.
-- **More, shorter easy runs at high volume.** A simulated 80–110 km runner on six run days gets five runs, with easy runs of 17–25 km; at that volume there should be 6–7 runs or doubles.
+- **Step 4, double threshold days** (from about 110 km with doubles): not planned.
+- Whether 25 % holds up once real weeks have run on it, and whether 75 minutes is the right cap for easy runs at 100 km and more (Pfitzinger's general aerobic runs are 13–16 km, with one medium-long run of 18–24 km a week that this cap doesn't allow yet).
 - **Parked: "your limiter" from data.** A quiz-based app diagnoses a limiter (for example durability); Fartlek could diagnose it from data it already has (drift on long runs, the best-effort curve from short to long, volume) and let it pick undertröskel's rep lengths. A strong feature, waiting until the second session has been used.

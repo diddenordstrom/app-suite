@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-02 · decision · Fartlek: step 3, a third quality session of short undertröskel reps ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek: a second quality session, undertröskel, with its own ladder ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · decision · Portfolio may link to the code; Fartlek's about section is written ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · note · Fartlek gym: equally hard every session, features wait ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-01 · decision · Fartlek: cadence on Utveckling ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · decision · Fartlek: Utveckling answers four questions ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · decision · Fartlek: Utveckling opens on 6 months, all curves on one time axis ([log/2026-12.md](log/2026-12.md))
-- 2026-12-01 · decision · Fartlek: a B race on the way to a marathon no longer costs the long runs ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -61,7 +61,7 @@
 - [Fartlek roadmap: progress graphs for data nerds, today first](decisions/fartlek-roadmap.md): Who Fartlek is for (self-coached, data-loving marathon runners), what it won't try to be, and the build order from late 2026 to the 2028 triathlon _(decision · accepted · 2026-11-30)_
 - [Fartlek's engine sizes easy runs from the week and asks for another run day](decisions/fartlek-run-days.md): Easy runs are a share of the week's km (so fewer, longer ones as volume grows), and a suggested week or new block that needs more run days than the runner has asks which day to add, then simulates again; nothing is locked _(decision · accepted · 2026-11-25)_
 - [Fartlek compares the same session over time](decisions/fartlek-same-session.md): Runs of a structured session are grouped by the fingerprint of their quality work (reps × length × target kind, rest ignored) and compared on GAP pace, HR and efficiency, on the activity page and on Trends, from the third run on _(decision · accepted · 2026-11-13)_
-- [Fartlek adds a second quality session, undertröskel, with a ladder of its own](decisions/fartlek-second-threshold.md): From five run days and when all quality fits in 20 % of the week's km, a second session just under threshold ("undertröskel", about half-marathon pace) comes in; it climbs 6×5 → 4×8 → 3×12 → 5×8 min while the threshold session stays on 3×8, then the threshold session climbs on; a card on Utveckling and a line in the week suggestion say when it comes; a lighter week no longer resets the threshold ladder _(decision · accepted · 2026-12-02)_
+- [Fartlek adds a second and a third quality session, undertröskel, each with a ladder of its own](decisions/fartlek-second-threshold.md): From five run days and 20 % of the week's km a second session just under threshold ("undertröskel", about half-marathon pace) climbs 6×5 → 4×8 → 3×12 → 5×8 min while threshold stays on 3×8; from six run days and 25 % a third, short undertröskel reps (10×3 → 12×3 → 8×4 → 10×4), may sit the day before an all-easy long run; easy runs stay under 75 minutes; a card on Utveckling and a line in the week suggestion say when each comes; a lighter week no longer resets the threshold ladder _(decision · accepted · 2026-12-02)_
 - [Fartlek session builder, strides and own templates](decisions/fartlek-session-builder.md): Sessions are built row by row in one shared builder (workout dialog, week and block suggestions, block editor); strides as a step target and `+ strides` in block text; the week engine puts strides on two easy runs; own templates saved from the builder _(decision · accepted · 2026-11-13)_
 - [Fartlek session library (deferred)](decisions/fartlek-session-library.md): A library of saved sessions was mocked and then put off, because today's plan has too little variety for it to pay; what would make it worth building and the smallest version _(decision · superseded · 2026-11-13)_
 - [Fartlek's plan simulator runs the whole road for a made-up runner](decisions/fartlek-simulator.md): npm run sim" and POST /api/sim put a runner described in JSON into an in-memory database and run Skapa block block after block up to the race through the real app, every session run as planned, to compare the engine with other plans without touching the code; a first comparison with a free 12-week intermediate marathon plan _(decision · accepted · 2026-11-30)_
