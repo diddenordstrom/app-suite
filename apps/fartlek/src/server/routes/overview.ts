@@ -16,6 +16,7 @@ import { longRunCatchUp, reviewWeek } from "../../shared/weekreview";
 import { hardSession, keyFixes, lowFormPlan, missedSessions, movePlan, rebalance, todaySessions, tooFastEasy, tooHardPlan, TODAY } from "../../shared/today";
 import { plannedLoad } from "../../shared/load";
 import { router } from "./util";
+import { qualityView } from "../quality";
 import { bestEffortsView, perfData, racePrediction, racePredictions, vo2maxView } from "../performance";
 
 /** Longest window the trend curves keep one point a day for. */
@@ -275,6 +276,7 @@ export function overviewRoutes(db: Db) {
       wellness,
       checkins,
       monthly,
+      quality: qualityView(ctx),
       // Blocks and races over the window (and the plan ahead), for the bands and markers on every curve.
       blocks: repo.listBlocks(db, ctx.userId).filter((b) => b.startWeek <= until && blockEnd(b) >= from).sort((x, y) => x.startWeek.localeCompare(y.startWeek)),
       races: repo.listRaces(db, ctx.userId).filter((x) => x.date >= from && x.date <= until).map((x) => ({ id: x.id, name: x.name, date: x.date, priority: x.priority })),

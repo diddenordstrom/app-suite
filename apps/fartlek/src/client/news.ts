@@ -9,11 +9,14 @@ import { api } from "./http";
  */
 export const NEWS: NewsEntry[] = [
   {
-    // Its own note, not part of the November one.
-    id: "2026-12-gym",
+    // Its own note, not part of the November one. Grew with undertröskel: a new id so everyone sees it once more.
+    id: "2026-12-december",
     date: "december 2026",
-    title: "Nytt i Fartlek: logga gympassen",
+    title: "Nytt i Fartlek: gympass och ett andra kvalitetspass",
     items: [
+      "Från fem löpdagar och när veckan bär det föreslås ett andra pass: undertröskel, i ungefär halvmarafart. Det får längre intervaller steg för steg (6×5, 4×8, 3×12, 5×8 min) medan tröskelpasset står på 3×8.",
+      "Kortet Kvalitetspass i veckan under Statistik → Utveckling visar vid hur många km och löpdagar det kommer in, och när planen mot ditt lopp når dit.",
+      "Tröskeltrappan börjar inte längre om på 3×8 efter en lättare vecka.",
       "Tryck Öppna pass på dagens gympass i Idag-kortet. Fartlek föreslår pass A (ben och skydd), B (överkropp) eller C (skonsamt) utifrån löpveckan, till exempel överkropp dagen före tröskeln.",
       "Varje set är ifyllt med förra gångens vikt och reps. Klarade du toppen av intervallet i alla set föreslås nästa steg upp.",
       "Byt en övning med ett tryck om maskinen är upptagen, eller lägg till en egen. Historiken följer övningen.",

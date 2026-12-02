@@ -85,6 +85,7 @@ export function stepIntensity(target: StepTarget | null, t: Threshold | null): n
   switch (target?.kind) {
     case "jog": return 0.65;
     case "threshold": return 1.0;
+    case "sub": return 0.96;
     case "strides": return 1.1;
     case "zone": return [0.65, 0.75, 0.85, 0.95, 1.05][target.zone - 1] ?? 0.75;
     case "pct": return target.pct / 100;

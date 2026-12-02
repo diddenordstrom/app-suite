@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays, weekday } from "./dates";
 import { COACH } from "./coach";
 import { tune } from "./tuning";
-import { build, daysAdvice, easyFloorKm, marathonWeekCap, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
+import { build, daysAdvice, easyFloorKm, subRung, subRungBefore, subSteps, secondFromKm, twoQuality, marathonWeekCap, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
 import { suggestWeek } from "./blockplan";
 import { placeSessions, parseWeekLine } from "./parser";
 import { stepsText, type StepRefs } from "./steps";
@@ -159,6 +159,59 @@ describe("rungBefore", () => {
     expect(rungBefore("2026-11-23", [thr("2026-11-03", 3, 8, "done"), thr("2026-11-17", 3, 10, "upcoming")], 255)).toBe(2);
     expect(rungBefore("2026-11-23", [], 255)).toBe(0);
   });
+
+  it("goes on past a lighter week's 3 × 6 and an undertröskel session instead of starting over", () => {
+    const sub = { ...thr("2026-11-19", 6, 5, "done"), workout: { ...thr("2026-11-19", 6, 5, "done").workout, steps: subSteps(subRung(0)) } };
+    expect(rungBefore("2026-11-30", [thr("2026-11-10", 3, 12, "done"), thr("2026-11-17", 3, 6, "done")], 255)).toBe(3);
+    expect(rungBefore("2026-11-30", [thr("2026-11-10", 3, 12, "done"), sub], 255)).toBe(3);
+    // A small week's session under the first rung is no step either; with nothing before it the ladder starts at the first rung.
+    expect(rungBefore("2026-11-30", [thr("2026-11-17", 2, 6, "done")], 255)).toBe(0);
+  });
+});
+
+describe("undertröskel (docs/decisions/fartlek-second-threshold.md)", () => {
+  const session = (date: string, s: ReturnType<typeof subRung>, outcome: "done" | "missed") => ({
+    workout: { id: 2, date, type: "threshold" as const, distanceKm: null, durationMin: null, zone2: false, notes: null, status: "planned" as const,
+      skipReason: null, manualActivityId: null, manualUnlinked: false, steps: subSteps(s), blueprint: null },
+    outcome, match: null, activity: null,
+  });
+
+  it("climbs its own ladder from the last session run, and repeats its last rung", () => {
+    expect(subRungBefore("2026-11-30", [], 285)).toBe(0);
+    expect(subRungBefore("2026-11-30", [session("2026-11-19", subRung(0), "done")], 285)).toBe(1);
+    expect(subRungBefore("2026-11-30", [session("2026-11-12", subRung(0), "done"), session("2026-11-19", subRung(1), "missed")], 285)).toBe(1);
+    expect(subRungBefore("2026-11-30", [session("2026-11-19", subRung(3), "done")], 285)).toBe(3);
+    expect(stepsText(subSteps(subRung(1)), "sv", "metric")).toBe("10 min lugnt, 4x8 min @undertröskel / 1 min jogg, 10 min lugnt");
+  });
+
+  it("fits two sessions in 20 % of the week: undertröskel climbs first with the threshold session on its first rung", () => {
+    const refs = { ...REFS, thresholdPace: 285 };
+    expect(secondFromKm(refs)).toBe(56);
+    expect(twoQuality(3, 0, 55, refs)).toBeNull();
+    expect(twoQuality(3, 0, 56, refs)).toMatchObject({ main: rung(0), sub: subRung(0) });
+    // Below the last undertröskel rung the threshold session is held, whatever its own ladder says.
+    expect(twoQuality(3, 2, 80, refs)).toMatchObject({ main: rung(0), sub: subRung(2), subAt: 2 });
+    // From the last rung the threshold session climbs, and steps down first when the week can't hold it.
+    expect(twoQuality(2, 3, 80, refs)).toMatchObject({ main: rung(2), mainAt: 2, subAt: 3 });
+    expect(twoQuality(2, 3, 70, refs)).toMatchObject({ mainAt: 0, subAt: 3 });
+    expect(twoQuality(0, 3, 60, refs)).toMatchObject({ mainAt: 0, subAt: 1 });
+  });
+
+  it("puts two quality sessions and the long run a day apart (tue, thu, sun), not the day after the long run", () => {
+    const items = build(seed({ runDays: [1, 2, 3, 4, 6, 0], extra: { gym: [3], cross: [], doubles: "off" } }),
+      shape({ km: 72, longKm: 28.5, sub: subRung(0) }));
+    const hard = items.filter((i) => i.type === "threshold" || i.type === "long").map((i) => dayOf(i.date));
+    expect(hard).toEqual([2, 4, 0]);
+  });
+
+  it("comes into a week with five run days that holds it, and not with four", () => {
+    const big = { kmBefore: [60, 62, 64], longestKm: 22, ctl: 60, atl: 62, toleranceKm: 66 };
+    const kinds = (s: ReturnType<typeof suggestWeek>) => s.items.filter((i) => i.type === "threshold")
+      .map((i) => i.steps?.items.find((x) => x.kind === "repeat" && x.work.target?.kind !== "strides"))
+      .map((r) => (r?.kind === "repeat" ? r.work.target?.kind : null));
+    expect(kinds(suggestWeek(seed({ ...big, runDays: [1, 2, 4, 6, 0] })))).toEqual(["threshold", "sub"]);
+    expect(kinds(suggestWeek(seed({ ...big })))).toEqual(["threshold"]);
+  });
 });
 
 describe("formHeavy", () => {
@@ -181,7 +234,7 @@ describe("build", () => {
     // The week-47 review: 28.5 km on Tue, Wed, Fri and Sun came out at 28.1.
     const items = build(seed({ runDays: [2, 3, 5, 0] }), shape({ km: 28.5, longKm: 10 }));
     expect(Math.abs(runKm(items) - 28.5)).toBeLessThan(0.15);
-    const two = build(seed(), shape({ km: 41.5, thr: [rung(0), NEXT.second] }));
+    const two = build(seed(), shape({ km: 41.5, thr: [rung(0)], sub: subRung(0) }));
     expect(Math.abs(runKm(two) - 41.5)).toBeLessThan(0.15);
   });
 

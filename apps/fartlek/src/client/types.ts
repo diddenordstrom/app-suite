@@ -10,6 +10,7 @@ import type { ActivityLog, Durability, FuelAdvice } from "@/shared/activitylog";
 import type { CsZones, ThresholdComparison } from "@/shared/criticalspeed";
 import type { Activity, Block, Checkin, Lap, Msg, PainEntry, Race, Threshold, Wellness, Workout } from "@/shared/types";
 import type { BlockSummary, Push, RaceHints } from "@/shared/blocks";
+import type { QualityView } from "@/shared/nextweek";
 import type { WeekPreview } from "@/shared/blocktext";
 import type { CoachResult, CoachState, Tip } from "@/shared/coach";
 import type { StepMatchResult } from "@/shared/stepmatch";
@@ -127,6 +128,8 @@ export interface TrendsData {
   checkins: Checkin[];
   /** Run km per calendar month over the window; the current month is `partial`. */
   monthly: { month: string; km: number; partial: boolean }[];
+  /** "Kvalitetspass i veckan" (server/quality.ts). */
+  quality: QualityView;
   /** Blocks over the window and the plan ahead, for the bands behind the curves. */
   blocks: Block[];
   races: { id: number; name: string; date: string; priority: Race["priority"] }[];

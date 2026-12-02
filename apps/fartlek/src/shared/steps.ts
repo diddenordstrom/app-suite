@@ -20,6 +20,8 @@ export type StepTarget =
   | { kind: "easy" }
   | { kind: "jog" }
   | { kind: "threshold" }
+  /** Just under threshold, about half-marathon pace: the second quality session (docs/decisions/fartlek-second-threshold.md). */
+  | { kind: "sub" }
   /** Short relaxed sprints (~20 s): never judged, GPS can't keep up with them. */
   | { kind: "strides" }
   | { kind: "zone"; zone: number }
@@ -36,10 +38,11 @@ export interface WorkoutSteps { v: 1; items: StepItem[] }
 
 export type StepLang = "sv" | "en";
 
-const WORDS: Record<"easy" | "jog" | "threshold" | "strides", { sv: string; en: string; read: string[] }> = {
+const WORDS: Record<"easy" | "jog" | "threshold" | "sub" | "strides", { sv: string; en: string; read: string[] }> = {
   easy: { sv: "lugnt", en: "easy", read: ["lugnt", "lugn", "lätt", "latt", "easy"] },
   jog: { sv: "jogg", en: "jog", read: ["jogg", "jog", "joggning", "vila", "rest", "gång", "walk"] },
   threshold: { sv: "tröskel", en: "threshold", read: ["tröskel", "troskel", "threshold", "thr", "tempo"] },
+  sub: { sv: "undertröskel", en: "subthreshold", read: ["undertröskel", "undertroskel", "subthreshold", "sub-threshold", "sub"] },
   strides: { sv: "strides", en: "strides", read: ["strides", "stride", "stegring", "stegringar", "stegringslopp"] },
 };
 const JUDGE_WORDS: Record<Judge, { sv: string; en: string; read: string[] }> = {
@@ -52,6 +55,9 @@ export const LIMITS = { items: 30, times: 50, km: 100, min: 600 };
 
 /** The easy jog before and after a threshold session's reps, in minutes (a time, not a distance: the runner thinks in minutes). */
 export const THRESHOLD_WARM_COOL_MIN = 10;
+
+/** "Undertröskel" as a share of threshold speed: 96 %, about half-marathon pace (the HMP the race phase uses, threshold / 0.96). */
+export const SUB_SHARE = 0.96;
 
 const num = (s: string) => Number(s.replace(",", "."));
 
@@ -174,7 +180,7 @@ export function parseSteps(text: string, units: Units, lang: StepLang = "en"): P
 /** What a target is judged on when the runner hasn't said: pace for hard efforts (HR lags), HR for easy running. */
 export function defaultJudge(target: StepTarget | null): Judge | null {
   if (!target || target.kind === "jog" || target.kind === "strides") return null;
-  return target.kind === "threshold" || target.kind === "pct" || target.kind === "pace" ? "pace" : "hr";
+  return target.kind === "threshold" || target.kind === "sub" || target.kind === "pct" || target.kind === "pace" ? "pace" : "hr";
 }
 
 const trim = (n: number, d = 2) => String(Math.round(n * 10 ** d) / 10 ** d);
@@ -194,7 +200,7 @@ export function targetText(t: StepTarget | null, lang: StepLang, units: Units): 
   if (!t) return "";
   switch (t.kind) {
     case "easy": case "jog": case "strides": return WORDS[t.kind][lang];
-    case "threshold": return `@${WORDS.threshold[lang]}`;
+    case "threshold": case "sub": return `@${WORDS[t.kind][lang]}`;
     case "zone": return `@z${t.zone}`;
     case "pct": return `@${t.pct}%`;
     case "pace": return `@${mmss(units === "imperial" ? t.secPerKm * KM_PER_MI : t.secPerKm)}`;
@@ -233,7 +239,7 @@ export function stepsSummary(s: WorkoutSteps | null, lang: StepLang, units: Unit
 export type StepRole = "warmup" | "run" | "work" | "recovery" | "cooldown";
 export interface FlatStep { item: number; role: StepRole; def: StepDef; rep: number | null; of: number | null }
 
-const hard = (t: StepTarget | null) => !!t && (t.kind === "threshold" || t.kind === "pct" || t.kind === "pace" || (t.kind === "zone" && t.zone >= 4));
+const hard = (t: StepTarget | null) => !!t && (t.kind === "threshold" || t.kind === "sub" || t.kind === "pct" || t.kind === "pace" || (t.kind === "zone" && t.zone >= 4));
 
 /** Every step in running order (repeats expanded, rest between reps), with its role. */
 export function flattenSteps(s: WorkoutSteps): FlatStep[] {
@@ -292,6 +298,10 @@ export function resolveTarget(def: StepDef, refs: StepRefs): ResolvedTarget {
   } else if (t?.kind === "threshold") {
     if (tp) pace = [tp - 15, tp + 20];
     if (refs.thresholdHr) { hr = [refs.thresholdHr - 5, refs.thresholdHr + 5]; hrRef = refs.thresholdHr; }
+  } else if (t?.kind === "sub") {
+    // Half-marathon pace (threshold speed × SUB_SHARE) ± 10 s/km; HR a little under threshold HR.
+    if (tp) { const c = tp / SUB_SHARE; pace = [Math.round(c - 10), Math.round(c + 10)]; }
+    if (refs.thresholdHr) { hr = [refs.thresholdHr - 12, refs.thresholdHr - 3]; hrRef = refs.thresholdHr; }
   } else if (t?.kind === "pct") {
     if (tp) { const c = (tp * 100) / t.pct; pace = [Math.round(c - 10), Math.round(c + 10)]; }
   } else if (t?.kind === "zone") {

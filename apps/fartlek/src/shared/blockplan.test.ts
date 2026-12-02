@@ -843,3 +843,18 @@ describe("lighter weeks that recover (docs/decisions/fartlek-form-window.md)", (
     expect(s.eval.weeks[i].formPct).toBeGreaterThanOrEqual(-10);
   });
 });
+
+describe("two quality sessions in a block (docs/decisions/fartlek-second-threshold.md)", () => {
+  it("climbs undertröskel week by week with the threshold session on 3 × 8, and keeps the ladder after the lighter week", () => {
+    const s = suggestBlock(seed({
+      weeks: 4, ctl: 60, atl: 62, kmBefore: [64, 66, 68], tolerance: { km: 70, peakKm: 70, peakWeek: "2026-10-26", weeksAgo: 3 },
+      runDays: [1, 2, 4, 6, 0], longestKm: 24, rung: 3, subRung: 0,
+    }));
+    const reps = (w: (typeof s.weeks)[number], kind: "threshold" | "sub") => w.items.flatMap((it) => it.steps?.items ?? [])
+      .filter((x) => x.kind === "repeat" && x.work.target?.kind === kind).map((x) => (x.kind === "repeat" ? `${x.times}x${x.work.min}` : ""));
+    const build = s.weeks.filter((w) => !w.lighter);
+    expect(build.map((w) => reps(w, "sub"))).toEqual([["6x5"], ["4x8"], ["3x12"]]);
+    expect(build.map((w) => reps(w, "threshold"))).toEqual([["3x8"], ["3x8"], ["3x8"]]);
+    expect(reps(s.weeks.find((w) => w.lighter)!, "sub")).toEqual([]);
+  });
+});

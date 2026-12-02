@@ -1,6 +1,6 @@
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import { COACH, crossLoadPerDay, itemLoad } from "./coach";
-import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, evaluate, growthBase, longFor, longRun, NEXT, weekCapWith, marathonWeekCap, rung, spikeMax, thresholdReps, whyOf, withinQuality, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
+import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, evaluate, growthBase, longFor, longRun, NEXT, weekCapWith, marathonWeekCap, rung, spikeMax, thresholdReps, whyOf, withinQuality, twoQuality, secondFromKm, subRungOf, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
 import { stridesOf, type StepRefs } from "./steps";
 import type { Threshold } from "./types";
 import { tune } from "./tuning";
@@ -108,6 +108,8 @@ export interface BlockSeed {
   /** As in the week seed: the longest run of the 30 days before `startWeek`, the threshold rung, the faster finish's pace. */
   longestKm: number;
   rung: number;
+  /** The undertröskel ladder's rung (after the last undertröskel session that wasn't skipped); 0 = none yet. */
+  subRung?: number;
   tempoPace: number | null;
   /** Most km the first week may have: what the same engine plans for that week alone (set by `suggestBlock`). */
   firstWeekMax?: number | null;
@@ -300,7 +302,7 @@ function weekSeedOf(seed: BlockSeed, i: number, ctl: number, atl: number, kmBefo
     weekStart: addDays(seed.startWeek, i * 7), ctl, atl, kmBefore: kmBefore.slice(-3), past: [],
     runDays: seed.runDays, longRunDay: seed.longRunDay, threshold: seed.threshold, refs: seed.refs,
     crossMin: seed.crossMin, extra: seed.extra ?? null, targetKm: null, backoff: false, hardBefore,
-    longestKm, rung: seed.rung, tempoPace: seed.tempoPace, toleranceKm: seed.tolerance.km,
+    longestKm, rung: seed.rung, subRung: seed.subRung, tempoPace: seed.tempoPace, toleranceKm: seed.tolerance.km,
     ...(seed.phase ? { phase: seed.phase } : {}),
   };
 }
@@ -508,7 +510,7 @@ function scaleFor(seed: BlockSeed, goal: number): number {
   return lo;
 }
 
-interface Shape { scale: number; tempo: boolean; second: number; crossMin: number }
+interface Shape { scale: number; tempo: boolean; crossMin: number }
 
 /**
  * Concrete weeks for a shape: volumes, then the key sessions week by week. The long run steps up from the
@@ -518,14 +520,14 @@ interface Shape { scale: number; tempo: boolean; second: number; crossMin: numbe
 function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] {
   // Given km (a fitted or deepened week) feed the weeks after them, so a taper is a share of the peak that is planned.
   const vols = volumes(seed, shape.scale, kms ?? []);
-  const buildIdx = vols.map((v, i) => (v.lighter ? -1 : vols.slice(0, i + 1).filter((x) => !x.lighter).length - 1));
-  const builds = buildIdx.filter((b) => b >= 0).length;
   // The long run steps up from the longest long run before it; the 30-day rule counts any run.
   let longest = seed.longestKm, any = Math.max(seed.longestKm, ...(seed.done?.items ?? []).filter(isRun).map((it) => it.km));
   // The race phase's blueprints step on along the plan: one step each time a full session is planned (a held one never advances).
   const steps: Record<string, number> = { ...(seed.phase?.steps ?? {}) };
   // The next rung: phase weeks go on from where the build weeks before the phase left the ladder.
   let ladderNext = 0;
+  // Where the threshold ladder counts from (1 after a week that held it on its first rung) and the undertröskel rungs climbed.
+  let mainBase = seed.rung, subNext = 0;
   // Post-race recovery (docs/decisions/fartlek-post-race-recovery.md): the days after a race of 10 km+ are gated by days since it.
   const rec = seed.recovery ?? null;
   const row = rec ? recoveryRow(rec) : null;
@@ -565,6 +567,7 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     // The phase's sessions: a held one (a share of the step) only in a lighter or taper week; where the week or the day can't hold the
     // blueprint (or its fallback) the plain session of the week stays instead, so the runner always gets a week.
     let thr: Thr[];
+    let sub: Thr | null = null;
     let phased: WeekShape["phase"];
     if (thrGated) thr = dayOf(last) >= row!.thresholdShort ? [{ ...NEXT.lighterThr }] : [];
     else if (phase && seed.phase) {
@@ -582,22 +585,33 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
       phased = { long: l ? item(l) : null, quality: q ? [{ ...item(q), ...(qSlot?.day ? { date: qSlot.day } : {}) }] : [] };
       // A quality session of the phase takes the threshold session's place, the ladder stays as a third from `highKm` a week.
       const third = v.role === "build" && v.km >= RACE_PHASE.highKm && daysOf(ws).slots.length >= NEXT.secondMinDays;
-      if (q || !qSlot && !phase.quality) thr = third ? [rung(seed.rung + ladderNext++)] : [];
-      else thr = v.lighter ? [{ ...NEXT.lighterThr }] : [rung(seed.rung + ladderNext++)];
+      if (q || !qSlot && !phase.quality) thr = third ? [rung(mainBase + ladderNext++)] : [];
+      else thr = v.lighter ? [{ ...NEXT.lighterThr }] : [rung(mainBase + ladderNext++)];
     } else if (v.role === "race") thr = [{ ...RACE_SHARPEN }];
     else if (v.lighter) thr = [{ ...NEXT.lighterThr }];
     else {
-      const main = rung(seed.rung + buildIdx[i]);
-      ladderNext = buildIdx[i] + 1;
-      // A second session in the last `second` build weeks, deepest first.
-      thr = buildIdx[i] >= builds - shape.second ? [main, { ...NEXT.second }] : [main];
+      // Two quality sessions when the week has the run days and holds both; else the threshold ladder alone
+      // (docs/decisions/fartlek-second-threshold.md). A rung only counts as climbed when the week got it, not a step down.
+      const wantSub = (seed.subRung ?? 0) + subNext, wantMain = Math.min(mainBase + ladderNext, NEXT.ladder.length - 1);
+      const two = daysOf(ws).slots.length >= NEXT.secondMinDays ? twoQuality(wantMain, wantSub, v.km, seed.refs) : null;
+      if (two) {
+        thr = [two.main];
+        sub = two.sub;
+        if (wantSub < NEXT.subLadder.length - 1) {
+          if (two.subAt === wantSub) subNext++;
+          // The threshold session is held on its first rung while undertröskel climbs: it goes on from there afterwards.
+          mainBase = 1; ladderNext = 0;
+        } else if (two.mainAt === wantMain) ladderNext++;
+      } else thr = [rung(mainBase + ladderNext++)];
     }
-    const tempo = shape.tempo && !v.lighter && thr.length === 1 && !phase ? seed.tempoPace : null;
     const strides = afterRace && dayOf(ws.weekStart) > 0 && dayOf(last) < row!.strides ? { strides: 0 } : {};
     // The rest days after the race are not run days, so the week's runs land on the days left (gateAfterRace still drops any).
     const restDays = afterRace && row!.restDays > 0 ? Array.from({ length: 7 }, (_, k) => addDays(ws.weekStart, k)).filter((d) => dayOf(d) >= 1 && dayOf(d) <= row!.restDays).map(weekday) : [];
     const runDays = restDays.length && seed.runDays.some((x) => !restDays.includes(x)) ? seed.runDays.filter((x) => !restDays.includes(x)) : seed.runDays;
-    const shapeOf = (km: number, long: number | null, q: Thr[]): WeekShape => ({ km, longKm: long, tempo, thr: withinQuality(q, v.km, seed.refs), crossMin: v.lighter ? 0 : shape.crossMin,
+    const fitted = sub ? { thr, sub } : { thr: withinQuality(thr, v.km, seed.refs), sub: null };
+    const tempo = shape.tempo && !v.lighter && thr.length === 1 && !fitted.sub && !phase ? seed.tempoPace : null;
+    const shapeOf = (km: number, long: number | null, q: Thr[]): WeekShape => ({ km, longKm: long, tempo,
+      ...(q.length ? fitted : { thr: [], sub: null }), crossMin: v.lighter ? 0 : shape.crossMin,
       maxKm, ...strides, ...(phased && !thrGated ? { phase: phased } : {}) });
     const whole = build(runDays === seed.runDays ? ws : { ...ws, runDays }, shapeOf(v.km, longKm, thr));
     let built = whole;
@@ -763,7 +777,7 @@ export function suggestBlock(seed: BlockSeed): BlockSuggestion {
 
   const maxKm = volumes(seed, 1).reduce((s, v) => s + v.km, 0);
   const goalAsked = seed.goalKm;
-  const base: Shape = { scale: goalAsked != null && goalAsked < maxKm ? scaleFor(seed, goalAsked) : 1, tempo: false, second: 0, crossMin: 0 };
+  const base: Shape = { scale: goalAsked != null && goalAsked < maxKm ? scaleFor(seed, goalAsked) : 1, tempo: false, crossMin: 0 };
   const run = (id: BlockTryId, shape: Shape, params: BlockTry["params"] = {}, kms?: number[]) => {
     const weeks = weeksFor(seed, shape, kms);
     const e = evalOf(seed, weeks);
@@ -917,7 +931,7 @@ export function weekAsBlock(seed: WeekSeed): BlockSeed {
     runDays: seed.runDays, longRunDay: seed.longRunDay, threshold: seed.threshold, refs: seed.refs, crossMin: seed.crossMin,
     ...(seed.extra ? { extra: seed.extra } : {}),
     lighterLast: false, goalKm: null, lighterFirst: !!seed.backoff, lighterFirstWhy: seed.backoffWhy ?? null, buildWeeksDone: 0, hardBefore: !!seed.hardBefore,
-    longestKm: seed.longestKm, rung: seed.rung, tempoPace: seed.tempoPace ?? null, firstWeekMax: null,
+    longestKm: seed.longestKm, rung: seed.rung, subRung: seed.subRung, tempoPace: seed.tempoPace ?? null, firstWeekMax: null,
     fixedKm: [seed.targetKm ?? null],
     ...(seed.phase ? { phase: seed.phase } : {}),
     // A recovery week due takes over from a lighter week due (docs/decisions/fartlek-post-race-recovery.md).
@@ -954,13 +968,17 @@ export function asWeekSuggestion(seed: WeekSeed, s: BlockSuggestion, clipped?: {
     return { id, km, form: tr.form ?? e.low, state: tr.state === "info" ? "ok" : tr.state, params };
   });
   // The ladder session, not a race-phase one (tagged, typed threshold, placed first).
-  const thrItem = w.items.find((it) => it.type === "threshold" && !it.blueprint);
+  const thrItem = w.items.find((it) => it.type === "threshold" && !it.blueprint && !!thresholdReps(it.steps));
   const reps = thrItem ? thresholdReps(thrItem.steps) : null;
   const thr: Thr | null = reps ? { reps: reps.reps, min: Math.round(reps.min), rest: 2 } : null;
   const at = !lighter && thr ? NEXT.ladder.findIndex((x) => x.reps === thr.reps && x.min === thr.min) : -1;
   const why = whyOf(w.items, longRun(seed.longestKm, lighter, seed.refs.easyPace), thr, at >= 0 ? at : null);
   why.moreDays = daysOf(seed).slots.length < NEXT.moreDays && e.km >= NEXT.moreDaysKm;
   why.reentryKm = w.reentry ? seed.toleranceKm ?? null : null;
+  if (!lighter && thr && !w.items.some((it) => it.blueprint)) {
+    const two = w.items.some((it) => it.type === "threshold" && subRungOf(it.steps) != null);
+    why.second = { on: two, km: e.km, days: daysOf(seed).slots.length, fromKm: secondFromKm(seed.refs), needDays: NEXT.secondMinDays, share: e.qualityShare };
+  }
   return {
     items: w.items, targetKm: w.targetKm, eval: e, tries, chosen: s.chosen === "tempo" && !tempoUsed ? idOf("volume") : idOf(s.chosen),
     before: { km: r1(seed.kmBefore.at(-1) ?? 0), tsb: r1(seed.ctl - seed.atl) }, why,
