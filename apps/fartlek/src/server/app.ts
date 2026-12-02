@@ -3,8 +3,8 @@ import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import type { Config } from "./config";
 import type { Db } from "./db";
-import { createAuth, createCipher, createPush, type AuthEnv } from "@homelab/server-kit";
-import { pushKeys, pushSubscriptions, sessions, users } from "./db/schema";
+import { createAuth, createCipher, createMcp, createOAuth, createPush, type AuthEnv } from "@homelab/server-kit";
+import { oauthClients, oauthCodes, oauthTokens, pushKeys, pushSubscriptions, sessions, users } from "./db/schema";
 import { settingsRoutes } from "./routes/settings";
 import { planRoutes } from "./routes/plan";
 import { blockRoutes } from "./routes/blocks";
@@ -22,6 +22,7 @@ import { gymRoutes } from "./routes/gym";
 import { statsRoutes } from "./routes/stats";
 import { createIntervalsPusher, type IntervalsPusher } from "./intervals";
 import { createMorning } from "./morning";
+import { mcpTools } from "./mcp";
 
 /** The long-lived pieces the routes share with the background jobs in index.ts (the morning notification). */
 export function createServices(db: Db, config: Config, deps: { fetch?: typeof fetch; pusher?: IntervalsPusher } = {}) {
@@ -75,6 +76,16 @@ export function createApp(db: Db, config: Config, deps: { fetch?: typeof fetch; 
   authed.route("/", simRoutes());
   authed.route("/", push.routes());
   authed.route("/", morning.routes());
+  // Claude connects here: OAuth (signing in through the same provider) and a read-only MCP endpoint.
+  if (config.mcpEnabled) {
+    const oauth = createOAuth(db, config, auth, { users, oauthClients, oauthCodes, oauthTokens }, { appName: "Fartlek" });
+    app.route("/", oauth.routes());
+    app.route("/", createMcp(oauth, { name: "fartlek", version: "1.0.0", instructions: "Fartlek holds one runner's training: activities, plan, races and stats. Read-only. Start with get_today or get_stats, then list_activities and get_activity for detail." }, mcpTools(db, config, services)).routes());
+    // Which clients the signed-in user has connected, and a way to end one.
+    authed.get("/mcp/connections", (c) => c.json(oauth.connectionsOf(c.get("user").id)));
+    authed.delete("/mcp/connections/:clientId", (c) => { oauth.revoke(c.get("user").id, c.req.param("clientId")); return c.json({ ok: true }); });
+  }
+
   api.route("/", authed);
 
   app.route("/api", api);
