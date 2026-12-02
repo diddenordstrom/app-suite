@@ -14,7 +14,7 @@ updated: 2026-12-02
 - The code is generic and lives in `packages/server-kit` (`oauth.ts`, `mcp.ts`); Fartlek only lists its tools in [`mcp.ts`](../../apps/fartlek/src/server/mcp.ts). Another app can connect the same way by adding the three OAuth tables and its own tool list.
 - Tools are calls to the app's own GET routes with the connected user: `get_methodology`, `get_today`, `list_activities`, `get_activity`, `get_stats`, `get_trends`, `get_plan`, `get_races`, `get_profile`. Nothing writes, and the Garmin and intervals.icu keys are not reachable.
 - **Each user reaches only their own data.** A token belongs to exactly one user (the one who pressed Allow), and every tool runs the app's own routes as that user, so another user's connection sees only theirs and an activity id from someone else is simply "not found". `mcp.test.ts` checks this with two users, including concurrent calls.
-- **Off in production unless `MCP_ENABLED=true`**, and never in demo mode.
+- **Off in production unless `MCP_ENABLED=true`**, and never in demo mode. The deployed Fartlek has it set as a plain line in [deploy/compose.yml](../../deploy/compose.yml) (not a Komodo variable: it is no secret); `PUBLIC_URL` there must be the public origin, as the OAuth URLs derive from it.
 
 ## The methodology tool
 
