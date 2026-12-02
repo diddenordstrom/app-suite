@@ -3,7 +3,7 @@ title: Fartlek plans the key sessions first, with the long run on a 30-day ladde
 summary: Week and block suggestions place the long run (longest run of 30 days + 1 km, never more than 10 % over it), then the next threshold rung, then fill with zone 2; one dial; the 35 % long-run share is gone; Home offers to fix a key session ahead after a missed one
 type: decision
 status: accepted
-updated: 2026-11-14
+updated: 2026-12-02
 ---
 
 # Fartlek plans the key sessions first, with the long run on a 30-day ladder
@@ -33,7 +33,7 @@ Week 47–48 suggested through both buttons showed the problem. The long run was
 
 **Lighter weeks.** Every fourth week: after three build weeks in a row (`lighterDue`: none empty or more than 15 % under the week before, and all at 90 % or more of the tolerated load, as in the block; weeks climbing back up to it are re-entry and don't count, added the same evening after the user's 10.9 → 20.2 → 23.3 km comeback got a lighter week), "Föreslå veckan" makes a lighter week, 70 % of the km, of the longest run and with a 3×6 threshold session. The ladder goes on afterwards from where it was (10 → 7 → 11 km), because the longest run of 30 days still holds the 10. A week noted "backoff" is lighter too. Blocks keep their own rule (3+ weeks end lighter). (Superseded 2026-11-16: the km rule `lighterDue` is gone; a lighter week now comes from heavy form or from asking, see [Skapa block](fartlek-skapa-block.md).)
 
-**Intensity ceiling:** two threshold sessions, a faster long run finish and strides at most. The faster finish only in a week with one threshold session; a second threshold session only with five run days, so most runs stay easy (was four).
+**Intensity ceiling:** two threshold sessions, a faster long run finish and strides at most. The faster finish only in a week with one threshold session; a second threshold session only with five run days, so most runs stay easy (was four). *Since 2026-12-02 the second session is undertröskel, planned in every build week that holds it ([second threshold session](fartlek-second-threshold.md)).*
 
 **The faster finish** (`tempoLong`): the last quarter of a long run of 8 km or more, 3–5 km. Far from a race it runs at threshold pace + 20 s/km (about marathon effort, a starting value to tune); within 16 weeks of an A race with a goal time at goal pace + 10 s/km. The user: "it's so long to my races, maybe better to just grind threshold? But you need to get the body used to race pace too".
 
