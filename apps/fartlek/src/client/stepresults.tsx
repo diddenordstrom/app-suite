@@ -64,6 +64,11 @@ function StatusBadge({ r }: { r: StepResult }) {
   return <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[r.status]}`}>{t(`pva.status.${r.status}`)}</span>;
 }
 
+/** The grade-adjusted pace of a step judged on pace, when the hills move it by 2 s/km or more. */
+function gapOf(r: StepResult): number | null {
+  return r.judge === "pace" && r.pace != null && r.gapPace != null && Math.abs(r.gapPace - r.pace) >= 2 ? r.gapPace : null;
+}
+
 /** Work steps as time bands with their pace target, for the curves. */
 export function stepBands(match: StepMatchResult | null | undefined) {
   if (!match?.ok) return [];
@@ -137,6 +142,7 @@ export function PlannedCard({ activityId, planned, lapStarts, onChange }: {
                     {r.durationS == null ? t("pva.status.missing") : [
                       fmtDuration(r.durationS),
                       r.pace != null ? fmt.pace(r.pace) : null,
+                      gapOf(r) != null ? t("pva.gap", { pace: fmt.pace(gapOf(r)!) }) : null,
                       r.hr != null ? `${t("stat.hr").toLowerCase()} ${r.hr}` : null,
                     ].filter(Boolean).join(" · ")}
                     {why(r) && ` · ${why(r)}`}
@@ -173,6 +179,7 @@ export function PlannedCard({ activityId, planned, lapStarts, onChange }: {
                     </td>
                     <td className="py-2 pr-3">
                       <div className={r.judge === "pace" && !muted(r.flat.role) ? "font-semibold" : ""}>{r.pace != null ? fmt.pace(r.pace) : "–"}</div>
+                      {gapOf(r) != null && !muted(r.flat.role) && <div className="text-xs font-medium">{t("pva.gap", { pace: fmt.pace(gapOf(r)!) })}</div>}
                       {r.judge === "pace" && !muted(r.flat.role) && <div className="text-xs text-muted-foreground">{range(r, "pace")}</div>}
                     </td>
                     <td className="py-2 pr-3">

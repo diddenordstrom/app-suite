@@ -1,6 +1,7 @@
 import type { Lap, Stream } from "./types";
 import { flattenSteps, resolveTarget, type FlatStep, type StepRefs, type WorkoutSteps } from "./steps";
 import { matchSteps, type StepMatch, type StepMatchResult } from "./stepmatch";
+import { gradeFactor } from "./gap";
 
 /*
  * Structured workouts, phase 2: find the steps' boundaries in the stream when the laps don't fit
@@ -51,11 +52,7 @@ export interface StepCuts {
   cuts: number[];
 }
 
-/** Grade-adjusted speed factor from a grade, shaped like Garmin's (≈ +3 % per 1 % up, a floor near −9 % down). */
-export function gradeFactor(grade: number): number {
-  const g = Math.max(-0.3, Math.min(0.3, grade));
-  return g >= 0 ? 1 + 3 * g : Math.max(0.91, 1 + 1.6 * g);
-}
+export { gradeFactor };
 
 const isHard = (f: FlatStep) => f.role === "work";
 

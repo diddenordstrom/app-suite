@@ -3,7 +3,7 @@ title: Fartlek structured workouts and planned vs actual
 summary: Planned sessions get optional steps with pace/HR targets; laps are matched to the steps and each step is judged in target / near / off, with a lap split for forgotten presses and step changes found in the stream (built); the session library put off
 type: decision
 status: accepted
-updated: 2026-11-24
+updated: 2026-12-02
 ---
 
 # Fartlek structured workouts and planned vs actual
@@ -59,6 +59,7 @@ The proposal below was mocked as a Claude Design canvas ("Fartlek – strukturer
 - **Matching** (`shared/stepmatch.ts`): laps become segments. Auto-laps (distance, time, position) are merged into one step, and a manual lap or the end closes it. An auto-lap followed by a lap whose pace differs by more than 12 % also closes it, because a warm-up that ends exactly on an auto-lap must not swallow the first rep (found in the demo data). Laps fetched before triggers were stored count as manual. Segments pair with the steps in order.
 - **A forgotten lap press** shows up as a segment that fits a step plus the next better than the step alone, with fewer segments than steps left. The step is marked "Varv N?", the next one "Inget varv", and the card offers **Dela varv N vid m:ss**. The default is where the plan says the step ends: its time, or where its distance is reached in the stream. Splits are stored per activity (`activity_splits`), can be undone, and never change the Garmin laps. A split part gets its distance by the stream's speed and its HR and cadence from the stream.
 - **Judging**: in target, near (≤ 5 s/km or 5 bpm outside) or off. Reps' HR leaves out the first 90 s when the stream has it. Recoveries aren't judged. The summary "N av M drag i mål" is green only when every rep is in target. HR drift (last rep minus first) is mentioned from 3 bpm. Targets resolve with the refs on the workout's date.
+- **Pace is judged on grade-adjusted pace (GAP)** when the stream has altitude, else on raw pace (`StepResult.gapPace`, the same number the [same-session](fartlek-same-session.md) cards show; `shared/gap.ts`). Targets and thresholds are flat-ground paces, so a rep up a hill is not "too slow" for the hill: a 3 % climb is worth about 25 s/km. The raw pace is still shown, with the GAP under it when the hills move it by 2 s/km or more. Easy HR and the 90 s trim are unchanged.
 - **Where it shows**:
   - **Activity page:** a "Plan mot utfört" card (a table on wider screens, a list on phones) under the stats; the curves shade the reps and draw the pace target band.
   - **Week chips:** the reps result.
@@ -117,6 +118,7 @@ What the session judging and the planned charts need that isn't stored today:
 ## Open
 
 - **Cadence target.** Don't flag below 180: that figure comes from watching elite runners at race pace, and good cadence is individual and rises with speed. Track cadence at a given pace over time instead (like easy pace at the same HR). A 180 reference line is possible if the user wants it.
+- **GAP everywhere (the rule is: fartlek judges pace on GAP).** Still on raw pace, to move one by one because each shifts old numbers: the threshold laps (`threshold.ts`: which laps are work, the in-range check, the threshold chart and the proposal), rTSS in `load.ts` (a run's average pace, so hilly runs are under-scored and fitness and form move), and the easy-pace-at-easy-HR chart in `routes/overview.ts`.
 - Whether threshold proposals should use the judged reps of structured threshold sessions instead of `intervalLaps`.
 - **Cadence trend in Trends** (cadence at a given pace over time) waits until most streams have been refreshed with cadence.
 - **Block text in the UI language** (see Language above).

@@ -1,5 +1,5 @@
 import type { ISODate } from "./dates";
-import { gradeFactor } from "./streamsteps";
+import { GRADE_WINDOW_M, gapMetres } from "./gap";
 import type { StepMatch, StepResult } from "./stepmatch";
 import type { StepDef, StepItem, StepTarget, WorkoutSteps } from "./steps";
 import type { Stream } from "./types";
@@ -21,7 +21,7 @@ export const SAME = {
   /** Share of the reps that must have been matched to a lap for a session to count. */
   minMatched: 0.5,
   /** Distance either side (m) over which the grade of a sample is taken. */
-  gradeWindowM: 25,
+  gradeWindowM: GRADE_WINDOW_M,
 } as const;
 
 /** Targets that make a step quality work; easy, jog, strides and none don't. */
@@ -75,29 +75,7 @@ export interface SessionNumbers {
 
 const isQualityRep = (r: StepResult) => r.flat.role === "work" && !!quality(r.flat.def.target);
 
-/** Grade-adjusted metres run between two activity seconds, from the stream's speed and altitude. */
-export function gapMetres(stream: Stream, from: number, to: number): number | null {
-  const { t, speed, alt } = stream;
-  if (!t.length || !alt.some((x) => x != null)) return null;
-  // Distance along the stream, to take each sample's grade over a fixed distance rather than a fixed time.
-  const d: number[] = new Array(t.length).fill(0);
-  for (let i = 1; i < t.length; i++) d[i] = d[i - 1] + (speed[i] ?? 0) * Math.max(0, t[i] - t[i - 1]);
-  let lo = 0, hi = 0, out = 0, any = false;
-  for (let i = 1; i < t.length; i++) {
-    if (t[i] <= from || t[i - 1] >= to) continue;
-    const dt = Math.min(t[i], to) - Math.max(t[i - 1], from);
-    const v = speed[i];
-    if (v == null || dt <= 0) continue;
-    while (lo < i && d[i] - d[lo] > SAME.gradeWindowM) lo++;
-    if (hi < i) hi = i;
-    while (hi < t.length - 1 && d[hi] - d[i] < SAME.gradeWindowM) hi++;
-    const a0 = alt[lo], a1 = alt[hi], run = d[hi] - d[lo];
-    const grade = a0 != null && a1 != null && run > 5 ? (a1 - a0) / run : 0;
-    out += v * dt * gradeFactor(grade);
-    any = true;
-  }
-  return any ? out : null;
-}
+export { gapMetres };
 
 /** The numbers of one run of an outline from its step match, or null when too few reps were matched. */
 export function sessionNumbers(m: StepMatch, stream: Stream | null): SessionNumbers | null {
