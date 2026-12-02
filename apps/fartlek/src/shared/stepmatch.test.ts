@@ -89,6 +89,42 @@ describe("matching laps to steps", () => {
     expect(m.steps[1]).toMatchObject({ hr: 168, hrTrimmed: true });
   });
 
+  describe("grade-adjusted pace", () => {
+    /** One sample per 5 s with each lap's own speed; altitude climbs 3 % over [climbFrom, climbTo) and is flat elsewhere. */
+    function hillStream(climbFrom: number, climbTo: number, withAlt = true): Stream {
+      const ls = laps(session);
+      const t: number[] = [], speed: number[] = [], alt: (number | null)[] = [];
+      let h = 10;
+      for (let s = 0; s < 3100; s += 5) {
+        const lap = ls.find((l) => s >= l.startS! && s < l.startS! + l.durationS) ?? ls.at(-1)!;
+        const v = lap.distanceM / lap.durationS;
+        if (s >= climbFrom && s < climbTo) h += 0.03 * v * 5;
+        t.push(s); speed.push(v); alt.push(withAlt ? h : null);
+      }
+      return { t, hr: t.map(() => 165), speed, alt };
+    }
+
+    it("judges a rep up a hill on the flat pace it was worth, not on the raw pace", () => {
+      // Rep 3 runs 4:38/km raw, 3 s/km outside the band, uphill at 3 %: worth about 4:15 on the flat.
+      const m = matchSteps(steps, laps(session), hillStream(1912, 2390), refs) as StepMatch;
+      expect(m.steps[5].pace).toBeCloseTo(478 / 1.72, 0);
+      expect(m.steps[5].gapPace!).toBeLessThan(m.steps[5].pace! - 15);
+      expect(status(m)[5]).toBe("work3:in");
+      expect(m.workIn).toBe(3);
+    });
+
+    it("leaves flat reps as they were, and falls back to raw pace without altitude", () => {
+      const flat = matchSteps(steps, laps(session), hillStream(1e9, 1e9), refs) as StepMatch;
+      expect(status(flat)[1]).toBe("work1:in");
+      expect(Math.abs(flat.steps[1].gapPace! - flat.steps[1].pace!)).toBeLessThan(1);
+      expect(flat.steps[5].status).toBe("near");
+
+      const noAlt = matchSteps(steps, laps(session), hillStream(1912, 2390, false), refs) as StepMatch;
+      expect(noAlt.steps[5].gapPace).toBeNull();
+      expect(status(noAlt)[5]).toBe("work3:near+3");
+    });
+  });
+
   it("says so when there is nothing to match", () => {
     expect(matchSteps(steps, [], null, refs)).toEqual({ ok: false, reason: "noLaps" });
     const auto = laps(Array.from({ length: 10 }, () => [300, 1000, 150, "distance"] as [number, number, number, LapTrigger]));
