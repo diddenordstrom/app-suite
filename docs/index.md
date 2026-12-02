@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-02 · decision · What's new entries need the owner's yes first ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek: step 3, a third quality session of short undertröskel reps ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek: a second quality session, undertröskel, with its own ladder ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · decision · Portfolio may link to the code; Fartlek's about section is written ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-01 · decision · Fartlek: faster weekly growth in a marathon plan, 10 % long-run step, 30-minute easy runs ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · decision · Fartlek: cadence on Utveckling ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · decision · Fartlek: Utveckling answers four questions ([log/2026-12.md](log/2026-12.md))
-- 2026-12-01 · decision · Fartlek: Utveckling opens on 6 months, all curves on one time axis ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -85,7 +85,7 @@
 - [runplan plans in training blocks](decisions/runplan-training-blocks.md): Blocks replace phases; the plan is written, edited as text and judged per block; races are reminders with taper suggestions _(decision · accepted · 2026-11-24)_
 - [Skymning depth: soft cards and controls, big shadow only for floating things](decisions/skymning-depth.md): The suite look: soft depth, Geist + Newsreader, the dusk horizon in a few places, chart areas and paper grain _(decision · accepted · 2026-11-22)_
 - [Web Push is shared: server-kit sends, packages/ui subscribes](decisions/web-push.md): How every app can send notifications to the installed PWA (iOS home screen included): VAPID keys made on first use, one subscription per device, the app decides what and when _(decision · accepted · 2026-11-20)_
-- [What's new popup and "Show me" tours](decisions/whats-new.md): A short Swedish note shown once after a release that changes how an app is used, with an optional spotlight tour behind "Visa mig"; stored like tours, shared by all apps _(decision · accepted · 2026-11-11)_
+- [What's new popup and "Show me" tours](decisions/whats-new.md): A short Swedish note shown once after a release that changes how an app is used, with an optional spotlight tour behind "Visa mig"; stored like tours, shared by all apps _(decision · accepted · 2026-12-02)_
 
 ### research
 
