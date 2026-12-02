@@ -1,4 +1,5 @@
 import type { Lap, Stream } from "./types";
+import { gapMetres } from "./gap";
 import { flattenSteps, resolveTarget, type FlatStep, type Judge, type ResolvedTarget, type StepRefs, type WorkoutSteps } from "./steps";
 
 /*
@@ -14,6 +15,8 @@ import { flattenSteps, resolveTarget, type FlatStep, type Judge, type ResolvedTa
  *    press) is flagged with where to split it; the step after it has no lap.
  * 4. Each step is judged on its judged target: in target, near (within NEAR_PACE s/km or NEAR_HR
  *    bpm) or off. Easy HR is a ceiling: below the band is in target. HR on reps leaves out the first HR_SKIP_S seconds, while HR is still climbing.
+ *    Pace targets are flat-ground paces, so a step is judged on its grade-adjusted pace (GAP) when the
+ *    stream has altitude, else on its raw pace. A rep up a hill is not "too slow" for the hill.
  */
 
 export const NEAR_PACE = 5;
@@ -41,7 +44,10 @@ export interface StepResult {
   endS: number | null;
   durationS: number | null;
   distanceM: number | null;
+  /** Raw pace (s/km). */
   pace: number | null;
+  /** Grade-adjusted pace (s/km), what pace targets are judged on; null without altitude (then `pace` is judged). */
+  gapPace: number | null;
   hr: number | null;
   /** True when `hr` leaves out the first HR_SKIP_S seconds of the step. */
   hrTrimmed: boolean;
@@ -233,7 +239,7 @@ export function matchSteps(steps: WorkoutSteps, rawLaps: Lap[], stream: Stream |
   const results: StepResult[] = flat.map((f, k) => {
     const { seg, merged } = pairs[k];
     const target = resolveTarget(f.def, refs);
-    if (!seg) return { flat: f, laps: [], startS: null, endS: null, durationS: null, distanceM: null, pace: null, hr: null, hrTrimmed: false, cadence: null, target, judge: target.judge, status: "missing", delta: null, merged: null };
+    if (!seg) return { flat: f, laps: [], startS: null, endS: null, durationS: null, distanceM: null, pace: null, gapPace: null, hr: null, hrTrimmed: false, cadence: null, target, judge: target.judge, status: "missing", delta: null, merged: null };
     let hr = seg.hrSecs ? seg.hrWeighted / seg.hrSecs : null;
     let hrTrimmed = false;
     if (f.role === "work" && seg.startS != null && seg.endS != null && seg.endS - seg.startS > HR_SKIP_S * 2) {
@@ -241,10 +247,13 @@ export function matchSteps(steps: WorkoutSteps, rawLaps: Lap[], stream: Stream |
       if (tail.length >= 6) { hr = mean(tail); hrTrimmed = true; }
     }
     const pace = seg.distanceM > 0 ? seg.durationS / (seg.distanceM / 1000) : null;
+    // Same number as the same-session cards: the segment's time over its grade-adjusted metres.
+    const gapM = pace != null && stream && seg.startS != null && seg.endS != null ? gapMetres(stream, seg.startS, seg.endS) : null;
+    const gapPace = gapM != null && gapM > 0 ? seg.durationS / (gapM / 1000) : null;
     const judged = f.role === "recovery" || merged ? null : target.judge;
-    const j2 = judged === "pace" ? judge(pace, target.pace, NEAR_PACE) : judged === "hr" ? judge(hr, target.hr, NEAR_HR, target.hrCeiling) : { status: "unjudged" as const, delta: null };
+    const j2 = judged === "pace" ? judge(gapPace ?? pace, target.pace, NEAR_PACE) : judged === "hr" ? judge(hr, target.hr, NEAR_HR, target.hrCeiling) : { status: "unjudged" as const, delta: null };
     return {
-      flat: f, laps: seg.laps, startS: seg.startS, endS: seg.endS, durationS: seg.durationS, distanceM: seg.distanceM, pace, hr: hr == null ? null : Math.round(hr), hrTrimmed,
+      flat: f, laps: seg.laps, startS: seg.startS, endS: seg.endS, durationS: seg.durationS, distanceM: seg.distanceM, pace, gapPace, hr: hr == null ? null : Math.round(hr), hrTrimmed,
       cadence: seg.cadSecs ? Math.round(seg.cadWeighted / seg.cadSecs) : null, target, judge: target.judge, status: j2.status, delta: j2.delta, merged,
     };
   });
