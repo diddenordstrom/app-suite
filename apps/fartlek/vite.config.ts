@@ -28,7 +28,7 @@ export default defineConfig({
           { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
         ],
       },
-      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/demo$/], importScripts: [PUSH_SW] },
+      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/demo$/, /^\/oauth\//, /^\/mcp$/, /^\/\.well-known\//], importScripts: [PUSH_SW] },
     }),
   ],
   build: { outDir: path.resolve(__dirname, "dist/client"), emptyOutDir: true },
