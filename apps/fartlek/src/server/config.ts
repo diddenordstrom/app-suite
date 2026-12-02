@@ -11,6 +11,8 @@ export interface Config extends AuthConfig {
   masterKey: string;
   garminBaseUrl: string;
   intervalsBaseUrl: string;
+  /** The MCP endpoint and its OAuth server, for connecting Claude (read-only). Off by default in production. */
+  mcpEnabled: boolean;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -23,6 +25,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databasePath,
     masterKey: readSecret(env, "RUNPLAN_MASTER_KEY") ?? "",
     garminBaseUrl: (env.GARMIN_BASE_URL ?? "https://personal.connectapi.garmin.com").replace(/\/$/, ""),
+    mcpEnabled: auth.authMode !== "demo" && (env.MCP_ENABLED ? env.MCP_ENABLED === "true" : !production),
     intervalsBaseUrl: (env.INTERVALS_BASE_URL ?? "https://intervals.icu").replace(/\/$/, ""),
   };
   if (!cfg.masterKey) {

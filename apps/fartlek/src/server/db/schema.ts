@@ -1,9 +1,11 @@
 import { blob, integer, primaryKey, real, sqliteTable, text, uniqueIndex, index } from "drizzle-orm/sqlite-core";
-import { authTables, pushTables } from "@homelab/server-kit";
+import { authTables, oauthTables, pushTables } from "@homelab/server-kit";
 
 export const { users, sessions } = authTables();
 /** Web Push devices and the VAPID keys (server-kit, docs/decisions/web-push.md). */
 export const { pushSubscriptions, pushKeys } = pushTables(users);
+/** Clients, codes and tokens of the MCP connection (docs/decisions/fartlek-mcp.md). */
+export const { oauthClients, oauthCodes, oauthTokens } = oauthTables(users);
 
 const userRef = () => integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" });
 

@@ -28,6 +28,9 @@ npm run dev        # API :3000 + Vite :5173, dev mode auto-logs in a fake user
 ## Deploy
 See `compose.example.yml`. Production requires `SESSION_SECRET`, `RUNPLAN_MASTER_KEY` (≥ 32 chars, or `RUNPLAN_MASTER_KEY_FILE`), `PUBLIC_URL`, and an OIDC client (redirect `https://<host>/api/auth/callback`). Migrations run at startup. Back up the SQLite file in `/data`.
 
+### Connecting Claude
+Set `MCP_ENABLED=true` and add `https://<host>/mcp` as a custom connector in Claude; sign in with Pocket ID and press Allow. Claude can then read your activities, plan and stats (read-only). See `docs/decisions/fartlek-mcp.md`.
+
 ## Layout
 - `src/server`: Hono API (`routes/`), Garmin and demo providers (`providers/`), sync, encryption, Drizzle schema.
 - `src/client`: React PWA pages on the shared UI kit (`ui/`, including hand-rolled SVG charts).

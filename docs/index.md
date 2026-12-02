@@ -5,13 +5,13 @@
 ## Recent activity
 
 - 2026-12-02 · decision · Fartlek judges pace on GAP ([log/2026-12.md](log/2026-12.md))
+- 2026-12-02 · note · get_methodology tells Claude how Fartlek reads training ([log/2026-12.md](log/2026-12.md))
+- 2026-12-02 · decision · Fartlek gets a read-only MCP endpoint with its own OAuth server ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · What's new entries need the owner's yes first ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek: step 3, a third quality session of short undertröskel reps ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek: a second quality session, undertröskel, with its own ladder ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · decision · Portfolio may link to the code; Fartlek's about section is written ([log/2026-12.md](log/2026-12.md))
 - 2026-12-01 · note · Fartlek gym: equally hard every session, features wait ([log/2026-12.md](log/2026-12.md))
-- 2026-12-01 · decision · Fartlek: faster weekly growth in a marathon plan, 10 % long-run step, 30-minute easy runs ([log/2026-12.md](log/2026-12.md))
-- 2026-12-01 · decision · Fartlek: cadence on Utveckling ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -49,6 +49,7 @@
 - [Fartlek lets a low-volume runner grow by km, not only by per cent](decisions/fartlek-low-volume-growth.md): A build week may always grow 2.5 km (not only 10 %), and a block under 40 km climbs 2.5 km a build week from the tolerated load; the spike rule, the km-ramp limit and the form guard stay _(decision · accepted · 2026-11-26)_
 - [Fartlek marathon plan for a low-volume runner: long runs over 30 km need their own track](decisions/fartlek-marathon-long-run-plan.md): Why a marathon plan for a runner with a 35 km proven peak week never gets a long run past about 21 km, and what was decided: five long runs (three 30+ km, two 26–30 km) on a long-run track planned back from the race, 30 km as the target and 32 only when the cap allows, 55–60 km weeks with up to 50 % long run, a hard cap at 1.75 × proven peak that follows the proven peak as it grows _(decision · accepted · 2026-12-01)_
 - [Fartlek lets an A marathon's build weeks grow faster, and plans a second marathon of the season as a short road](decisions/fartlek-marathon-weekly-growth.md): In the build and specific weeks of an A marathon's plan a week may grow 17.5 % on the growth base (at most 30 % over two weeks, inside the km ramp); base weeks, halves and blocks outside a plan keep +10 %; the 30-day session rule and the form guard stay; the skeleton keeps the careful projection; a marathon soon after another gets three recovery weeks and no base (agreed, not built) _(decision · accepted · 2026-12-01)_
+- [Fartlek over MCP, so Claude can read the training data](decisions/fartlek-mcp.md): Why Fartlek has its own small OAuth server and a read-only MCP endpoint instead of handing Claude Pocket ID tokens or an API key, what it exposes, and how to connect and revoke _(decision · accepted · 2026-12-02)_
 - [Fartlek's morning notification: today's session and today's form](decisions/fartlek-morning-push.md): A push at a time the runner picks with today's sessions and form score; with Garmin it syncs first and waits up to two hours for last night's HRV or sleep _(decision · accepted · 2026-11-20)_
 - [Fartlek period stats: time in zone, threshold and target pace over any period](decisions/fartlek-period-stats.md): Statistik with two tabs and their own pickers. Period ("Vad gjorde jag?") sums a week, month, block, 12 weeks or custom range, stepped with arrows (km per week with plan and weeks ahead, time in HR zone and against threshold and target pace on grade-adjusted pace, weekly split, plan against actual); Utveckling ("Blir jag bättre?") draws every trend curve over 3 or 6 months (the default), a year or everything, on one shared time axis _(decision · accepted · 2026-12-01)_
 - [Fartlek's plan calendar is one calmer view, with no separate read mode](decisions/fartlek-plan-calendar.md): Vecka and Månad keep one view; the week header becomes a slim left column, week actions move behind ⋯, sessions keep their type colour when done (dot and ✓ as a bullet column), linked runs merge into the session and activity types get Swedish names; includes the build plan _(decision · accepted · 2026-11-27)_
