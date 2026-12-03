@@ -88,8 +88,11 @@ export interface ThresholdProposal { paceSecPerKm: number; hr: number | null; ba
  * Proposal from the last 3 threshold sessions within 6 weeks (D16), on their grade-adjusted pace. Offered only when the
  * pace differs from the current estimate by ≥ 5 s/km; the runner accepts or ignores it.
  */
+/** How far back (days) the threshold proposal looks. */
+export const PROPOSAL_DAYS = 42;
+
 export function proposeThreshold(points: ThresholdPoint[], current: Threshold | null, today: ISODate): ThresholdProposal | null {
-  const recent = points.filter((p) => daysBetween(p.date, today) <= 42).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+  const recent = points.filter((p) => daysBetween(p.date, today) <= PROPOSAL_DAYS).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   if (recent.length < 2) return null;
   const pace = Math.round(recent.reduce((a, p) => a + p.pace, 0) / recent.length);
   const hrs = recent.filter((p) => p.hr != null);

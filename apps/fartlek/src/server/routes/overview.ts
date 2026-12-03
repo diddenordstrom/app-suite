@@ -7,7 +7,7 @@ import { blockEnd, blockOn } from "../../shared/blocks";
 import { addDays, monthEnd, monthStart, range, daysBetween } from "../../shared/dates";
 import { summarizeMonth } from "../../shared/compliance";
 import { countdown, goalPace, neededThreshold, painTrends, readiness } from "../../shared/recovery";
-import { proposeThreshold, rangeCheck, sessionPoint, thresholdOn, intervalLaps, judgedPace, withGap } from "../../shared/threshold";
+import { PROPOSAL_DAYS, proposeThreshold, rangeCheck, sessionPoint, thresholdOn, intervalLaps, judgedPace, withGap } from "../../shared/threshold";
 import { gradeEasy, paceInBand } from "../../shared/zones";
 import { trustedRatio } from "../../shared/gap";
 import { compareWithThreshold, csZones } from "../../shared/criticalspeed";
@@ -64,8 +64,9 @@ export function readinessFor(ctx: Ctx) {
   return { readiness: ready, trends, wellness, checkins };
 }
 
-function thresholdPoints(ctx: Ctx) {
-  const flagged = repo.listActivities(ctx.db, ctx.userId).filter((a) => a.thresholdFlag);
+/** Threshold sessions as chart points. Each reads its stream for the laps' GAP, so `from` keeps Home to the proposal's window. */
+function thresholdPoints(ctx: Ctx, from?: string) {
+  const flagged = repo.listActivities(ctx.db, ctx.userId, { from }).filter((a) => a.thresholdFlag);
   const lapMap = repo.lapsByActivity(ctx.db, ctx.userId);
   return flagged.map((a) => {
     const est = thresholdOn(ctx.thresholds, a.date);
@@ -155,7 +156,7 @@ export function overviewRoutes(db: Db) {
         };
       }),
       threshold: current,
-      proposal: proposeThreshold(thresholdPoints(ctx), current, ctx.today),
+      proposal: proposeThreshold(thresholdPoints(ctx, addDays(ctx.today, -PROPOSAL_DAYS)), current, ctx.today),
       lastRun: lastRunA ? { ...lastRunA, ...runMetrics(ctx, lastRunA) } : null,
       fitness: series.at(-1) ?? null,
       loadTrend: series.map((p) => ({ date: p.date, ctl: p.ctl, atl: p.atl })),
