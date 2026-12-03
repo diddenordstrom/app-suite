@@ -45,10 +45,10 @@ export function TrendsSkeleton() {
 }
 
 /** One activity: title, a row of stats, then a chart. */
-export function ActivitySkeleton() {
+export function ActivitySkeleton({ header = true }: { header?: boolean }) {
   return (
     <SkeletonPage className="space-y-4">
-      <SkeletonHeader />
+      {header && <SkeletonHeader />}
       <SkeletonCard>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="space-y-2"><Skeleton className="h-3 w-16" /><Skeleton className="h-7 w-20" /></div>)}</div>
       </SkeletonCard>

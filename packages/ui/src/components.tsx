@@ -14,16 +14,16 @@ const variants: Record<Variant, string> = {
 export function Button({ variant = "primary", className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
   return (
     <button
-      className={cn("inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50", variants[variant], className)}
+      className={cn("inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition duration-100 motion-safe:enabled:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50", variants[variant], className)}
       {...p}
     />
   );
 }
 
 export function Card({ className, horizon, ...p }: HTMLAttributes<HTMLDivElement> & { /** A thin dusk line along the top: for the page's one hero card. */ horizon?: boolean }) {
-  // A clickable card lifts on hover, so the shadow hints that it can be pressed.
+  // A clickable card lifts on hover, so the shadow hints that it can be pressed, and gives a little when pressed.
   return (
-    <div className={cn("rounded-lg border border-card-edge bg-card p-4 shadow-card", p.onClick && "cursor-pointer transition-shadow hover:shadow-card-hover",
+    <div className={cn("rounded-lg border border-card-edge bg-card p-4 shadow-card", p.onClick && "cursor-pointer transition-[box-shadow,transform] duration-100 hover:shadow-card-hover motion-safe:active:scale-[0.99]",
       horizon && "relative overflow-hidden before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:[background:var(--horizon)]", className)} {...p} />
   );
 }

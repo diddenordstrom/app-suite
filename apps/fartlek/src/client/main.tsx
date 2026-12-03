@@ -1,21 +1,18 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { registerSW } from "virtual:pwa-register";
-import { AuthProvider } from "./auth";
-import { App } from "./App";
+import { routes } from "./App";
 import { initTheme } from "@homelab/ui";
 import "./index.css";
 
 registerSW({ immediate: true });
 initTheme();
 
+const router = createBrowserRouter(routes);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </BrowserRouter>
+    <RouterProvider router={router} />
   </StrictMode>,
 );

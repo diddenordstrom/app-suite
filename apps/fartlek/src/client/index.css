@@ -14,3 +14,69 @@
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
+
+/* ---- Motion (docs/decisions/fartlek-transitions.md) -------------------------------------------
+   View transitions: nav links and Back crossfade the page, an activity's title morphs into its
+   page header, ‹ › slide the weeks. All of it short and ease-out, and none of it with reduced motion. */
+
+/* The shell stands still: its parts are their own groups, shown live (the tab line glides on). */
+.app-tabbar { view-transition-name: app-tabbar; }
+.app-topbar { view-transition-name: app-topbar; }
+.app-sidebar { view-transition-name: app-sidebar; }
+::view-transition-group(app-tabbar),
+::view-transition-group(app-topbar),
+::view-transition-group(app-sidebar),
+::view-transition-new(app-tabbar),
+::view-transition-new(app-topbar),
+::view-transition-new(app-sidebar) { animation: none; }
+::view-transition-old(app-tabbar),
+::view-transition-old(app-topbar),
+::view-transition-old(app-sidebar) { display: none; }
+
+/* The page itself: a short crossfade. */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 150ms; animation-timing-function: ease-out; }
+::view-transition-group(root) { animation-duration: 150ms; }
+
+/* An activity's title (list row, Plan chip) and its page header: one shape that moves and grows. */
+::view-transition-group(activity-title) { animation-duration: 200ms; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+::view-transition-old(activity-title),
+::view-transition-new(activity-title) { animation-duration: 200ms; animation-timing-function: ease-out; }
+
+/* Stepping through time: the marked parts slide out and in from the side of travel. */
+html[data-slide] [data-slide="title"] { view-transition-name: slide-title; }
+html[data-slide] [data-slide="body"] { view-transition-name: slide-body; }
+html[data-slide] [data-slide="rest"] { view-transition-name: slide-rest; }
+::view-transition-group(slide-title),
+::view-transition-group(slide-body),
+::view-transition-group(slide-rest) { animation-duration: 220ms; animation-timing-function: ease-out; }
+::view-transition-old(slide-title),
+::view-transition-old(slide-body),
+::view-transition-old(slide-rest) { animation: 220ms ease-out both vt-out-left; }
+::view-transition-new(slide-title),
+::view-transition-new(slide-body),
+::view-transition-new(slide-rest) { animation: 220ms ease-out both vt-in-right; }
+html[data-slide="prev"]::view-transition-old(slide-title),
+html[data-slide="prev"]::view-transition-old(slide-body),
+html[data-slide="prev"]::view-transition-old(slide-rest) { animation-name: vt-out-right; }
+html[data-slide="prev"]::view-transition-new(slide-title),
+html[data-slide="prev"]::view-transition-new(slide-body),
+html[data-slide="prev"]::view-transition-new(slide-rest) { animation-name: vt-in-left; }
+/* The old view is gone before the new one shows much, so the two never read as one smudge. */
+@keyframes vt-out-left { 55%, to { opacity: 0; } to { transform: translateX(-48px); } }
+@keyframes vt-out-right { 55%, to { opacity: 0; } to { transform: translateX(48px); } }
+@keyframes vt-in-right { from, 35% { opacity: 0; } from { transform: translateX(48px); } }
+@keyframes vt-in-left { from, 35% { opacity: 0; } from { transform: translateX(-48px); } }
+
+/* Press feedback on tappable rows, chips and round buttons (Button and friends have it in @homelab/ui). */
+.press { transition: transform 100ms ease-out, color 150ms, background-color 150ms, opacity 150ms; }
+@media (prefers-reduced-motion: no-preference) {
+  .press:active:not(:disabled) { transform: scale(0.98); }
+}
+
+/* Reduced motion: transitions still swap the page, at once. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}

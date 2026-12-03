@@ -1,7 +1,7 @@
 import { SameSessionCard } from "../samesession";
 import { RaceBadge, RaceQuestion } from "../raceresults";
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useState, type ReactNode } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { api, useAction, useApi, useCached } from "../http";
 import { peek, setData } from "../cache";
 import { useFmt, useSettings } from "../prefs";
@@ -16,6 +16,7 @@ import { fmtDuration } from "@/shared/format";
 import { PAIN_AREAS, type PainEntry } from "@/shared/types";
 import { DRIFT, type ActivityLog } from "@/shared/activitylog";
 import { SPORT_FACTORS, type ActivityLoad } from "@/shared/load";
+import { ActivityLink, ActivityTitle, morphStyle, useActivityMorph, type ActivityHint } from "../transitions";
 
 /** How the load was measured, and for other sports how much of it counts towards fitness and fatigue. */
 function loadSub(l: ActivityLoad, trimp: number | null): string {
@@ -75,10 +76,11 @@ export function Activities() {
           <ul className="divide-y divide-border">
             {items.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
-                <Link to={`/activities/${encodeURIComponent(a.id)}`} className="min-w-0 basis-full hover:underline sm:flex-1 sm:basis-0">
-                  <div className="truncate font-medium">{a.name}</div>
+                <ActivityLink id={a.id} hint={{ name: a.name, date: a.date, typeKey: a.typeKey }} morph={false}
+                  className="press min-w-0 basis-full hover:underline sm:flex-1 sm:basis-0">
+                  <ActivityTitle id={a.id} className="w-fit max-w-full truncate font-medium">{a.name}</ActivityTitle>
                   <div className="text-xs text-muted-foreground">{fmtDay(a.date)} · {activityTypeName(a.typeKey)}</div>
-                </Link>
+                </ActivityLink>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
                   {a.isRun && <span className="w-16 text-right">{fmt.dist(a.distanceM / 1000)}</span>}
                   <span className="w-12 text-right text-muted-foreground">{fmtDuration(a.durationS)}</span>
@@ -110,15 +112,45 @@ export function Activities() {
 export function ActivityPage() {
   const { id = "" } = useParams();
   const { data, error, reload } = useApi<ActivityDetail>(`/activities/${encodeURIComponent(id)}`);
-  const fmt = useFmt();
-  const { settings } = useSettings();
   const flag = useAction((f: boolean) => api(`/activities/${encodeURIComponent(id)}/flag`, { body: { flag: f } }), reload);
-  const retry = useAction(() => api(`/activities/${encodeURIComponent(id)}/detail`, { method: "POST" }), reload);
-  const delPain = useAction((pid: number) => api(`/pain/${pid}`, { method: "DELETE" }), reload);
+  const morph = useActivityMorph(id);
+  // Not loaded yet: the header from what the link knew (or the list has), so the title morphs into place at
+  // once. The header stays the same element when the data comes, which a running transition needs.
+  const hint = (useLocation().state as { activity?: ActivityHint } | null)?.activity
+    ?? peek<ActivityList>(LIST_KEY)?.data?.items.find((x) => x.id === id);
 
   if (error) return <ErrorText>{error}</ErrorText>;
-  if (!data) return <ActivitySkeleton />;
+  if (!data && !hint) return <ActivitySkeleton />;
+  const a = data?.activity;
+  const head = a ?? hint!;
+  const sub = [fmtDay(head.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }), a?.startTimeLocal.slice(11, 16), activityTypeName(head.typeKey)]
+    .filter(Boolean).join(" · ");
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-4">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <ActivityHeader name={head.name} morph={morph} sub={sub}>
+          {data?.race && <div className="mt-1.5"><RaceBadge race={data.race} /></div>}
+        </ActivityHeader>
+        {data && a?.isRun && (
+          <BusyButton variant={a.thresholdFlag ? "ghost" : "outline"} busy={flag.busy} busyLabel={`${t("activity.fetchingLaps")}…`} onClick={() => flag.run(!a.thresholdFlag)}>
+            {a.thresholdFlag ? t("activity.unflag") : data.suggestedThreshold ? t("activity.flagSuggested") : t("activity.flag")}
+          </BusyButton>
+        )}
+      </header>
+      {data ? <ActivityBody data={data} reload={reload} flagError={flag.error} /> : <ActivitySkeleton header={false} />}
+    </div>
+  );
+}
+
+/** Everything under the header, once the activity is loaded. */
+function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reload: () => Promise<void>; flagError: string | null }) {
+  const fmt = useFmt();
+  const { settings } = useSettings();
   const a = data.activity;
+  const id = a.id;
+  const retry = useAction(() => api(`/activities/${encodeURIComponent(id)}/detail`, { method: "POST" }), reload);
+  const delPain = useAction((pid: number) => api(`/pain/${pid}`, { method: "DELETE" }), reload);
   const pace = a.distanceM > 0 ? a.durationS / (a.distanceM / 1000) : null;
   const zs = data.metrics.zoneSecs;
   const zTotal = zs ? zs.reduce((x, y) => x + y, 0) : 0;
@@ -128,21 +160,8 @@ export function ActivityPage() {
   const lapElev = data.laps.some((l) => l.elevGain != null || l.elevLoss != null);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Link to="/activities" className="text-sm text-muted-foreground hover:underline">← {t("nav.activities")}</Link>
-          <h1 className="text-2xl font-semibold">{a.name}</h1>
-          <p className="text-sm text-muted-foreground">{fmtDay(a.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · {a.startTimeLocal.slice(11, 16)} · {activityTypeName(a.typeKey)}</p>
-          {data.race && <div className="mt-1.5"><RaceBadge race={data.race} /></div>}
-        </div>
-        {a.isRun && (
-          <BusyButton variant={a.thresholdFlag ? "ghost" : "outline"} busy={flag.busy} busyLabel={`${t("activity.fetchingLaps")}…`} onClick={() => flag.run(!a.thresholdFlag)}>
-            {a.thresholdFlag ? t("activity.unflag") : data.suggestedThreshold ? t("activity.flagSuggested") : t("activity.flag")}
-          </BusyButton>
-        )}
-      </header>
-      <ErrorText>{flag.error ?? retry.error ?? delPain.error}</ErrorText>
+    <>
+      <ErrorText>{flagError ?? retry.error ?? delPain.error}</ErrorText>
       {data.candidate && <RaceQuestion activityId={a.id} candidate={data.candidate} avgHr={a.avgHr} thresholdHr={data.estimate?.hr ?? null} onDone={reload} />}
 
       <Card className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
@@ -272,6 +291,18 @@ export function ActivityPage() {
           <PainForm activityId={a.id} date={a.date} onSaved={reload} />
         </Card>
       )}
+    </>
+  );
+}
+
+/** The page's title block; the title is what a tapped row's title morphs into. */
+function ActivityHeader({ name, sub, morph, children }: { name: string; sub: string; morph: boolean; children?: ReactNode }) {
+  return (
+    <div>
+      <Link to="/activities" viewTransition className="text-sm text-muted-foreground hover:underline">← {t("nav.activities")}</Link>
+      <h1 className="w-fit text-2xl font-semibold" style={morphStyle(morph)}>{name}</h1>
+      <p className="text-sm text-muted-foreground">{sub}</p>
+      {children}
     </div>
   );
 }

@@ -121,3 +121,8 @@ export function clearCache() {
     if (s.fetcher) void fetchInto(key, s.fetcher, true);
   }
 }
+
+/** Settles when every fetch running now has (for a transition that waits for the new data before it shows it). */
+export function pendingFetches(): Promise<void> {
+  return Promise.all([...slots.values()].flatMap((s) => (s.inflight ? [s.inflight.p] : []))).then(() => undefined);
+}
