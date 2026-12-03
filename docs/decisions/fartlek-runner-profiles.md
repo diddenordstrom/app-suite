@@ -67,6 +67,31 @@ An injury can strike a robust runner too. Varsam can be picked **for a period**,
 - `injuryStop` today only holds the race phase. Varsam needs it to hold progression in every block ([race-specific phase](fartlek-race-specific-phase.md) says the planners read pain only through it).
 - The simulator can run the same runner with each profile, so the cost of Varsam (lower peak week, slower long-run ladder) is shown before release.
 
+## Simulator: Varsam against Standard (2026-12-03)
+
+The runner in [`sim/careful-half-20.json`](../../apps/fartlek/sim/careful-half-20.json): about 25 km a week on four days with a gym day, a half marathon 20 weeks out. Varsam was run by changing its numbers by hand for the run (week growth, low-volume step, long-run ceiling, the 3×6 rung and `ramp.to` through the simulator's `tuning`), not by a built profile.
+
+| | Standard | Varsam |
+|---|---|---|
+| Total km, 20 weeks | 640 | 582 (−9 %) |
+| Peak week | 43 km | 37.5 km |
+| Longest run | 17 km | 16 km |
+| Race-day form | +8.9 | +8.3 |
+| Threshold ladder | 3×8 from the start, 3×10 by week 11 | 3×6 for five weeks, then 3×8 |
+
+- **Varsam costs little for a half.** About 6 km off the peak week and 1 km off the longest run, and race-day form is almost the same. The long-run ceiling (24 km / 150 min) never binds for a half; it matters for a marathon.
+- **Race mode ignored the 2:1 rhythm.** The simulator asked for 2:1, but a race road decides its own rhythm and stayed 3:1. Varsam has to reach the race road's skeleton too, or 2:1 only applies outside a race.
+- Read as a lower bound, as always with the simulator: its made-up runs dig form deeper than real ones.
+
+## Beginners and age (decided 2026-12-03)
+
+- **No beginner profile for now.** A beginner gets Varsam plus the engine's no-history start, and run-walk once it exists (below). A profile of its own only if that turns out not to be enough.
+- **Age is not asked.** The injury questions say what matters; age alone would brake runners who are robust.
+
+## Uphill intervals and run-walk (decided 2026-12-03)
+
+Both become session types, for every runner and as Varsam's natural tools: uphill reps as quality that spares the knee, run-walk in place of an easy (zone 2) run. How they are dosed waits on more research; the first pass is in [uphill intervals and run-walk](../research/fartlek-hills-run-walk.md).
+
 ## Passed over
 
 - **A free slider for growth (5–10 %)**: this leaves the other guards at robust values, and it is a number a non-nerd can't judge.
@@ -76,7 +101,6 @@ An injury can strike a robust runner too. Varsam can be picked **for a period**,
 
 - **Should an injury stop suggest Varsam for 8 weeks?** It would be the natural place for the offer; the runner still chooses.
 
-- **A beginner profile.** A new runner differs from an injury-prone experienced one: they need run-walk and time-based sessions more than low pain limits. Until run-walk is a session type, a beginner gets Varsam plus the engine's no-history start.
-- **Age.** Older runners recover more slowly, which speaks for 2:1. Ask for an age band, or leave it to the injury questions?
-- **Uphill quality and run-walk as session types** for Varsam: worth building, or later?
-- **The cost of Varsam** in peak week and long-run ladder should be checked in the simulator before building, and the values set against [the engine's evidence](../research/fartlek-engine-evidence.md).
+- **2:1 on a race road**: Varsam's rhythm has to reach the race plan's skeleton (see the simulator run above).
+- **Doses for uphill reps and run-walk**: see the open points in [uphill intervals and run-walk](../research/fartlek-hills-run-walk.md).
+- **A marathon on Varsam**: the half costs little (above); run a marathon runner too, where the 24 km ceiling binds.

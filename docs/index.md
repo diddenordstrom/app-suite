@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-03 · decision · Fartlek: Varsam simulated, uphill intervals and run-walk become session types ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek: Varsam's values settled, pain question for everyone ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek: runner profiles from a welcome wizard (proposal) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek: readiness count-up on Home, taps kept during tab fades ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-03 · decision · Fartlek tab switches render from a cache ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek judges threshold laps, rTSS and easy pace on GAP ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek judges pace on GAP ([log/2026-12.md](log/2026-12.md))
-- 2026-12-02 · note · get_methodology tells Claude how Fartlek reads training ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -94,6 +94,7 @@
 ### research
 
 - [What Fartlek's planning engine rests on (research, convention, our own choice)](research/fartlek-engine-evidence.md): Every rule and number of the block and week engine, with its source and how strong that is, so a tweak knows whether it touches research or a rule of thumb; the engine's goal outside a race block in one line _(research · 2026-11-30)_
+- [Uphill intervals and run-walk as Fartlek session types (first research)](research/fartlek-hills-run-walk.md): What a first look at the research says about uphill intervals (fitness gains like level intervals, no more knee load than level running, downhill is the knee's problem) and run-walk (similar marathon times with less muscle pain), and what that suggests for the session types; enough to decide that both come in, not yet how they are dosed _(research · 2026-12-03)_
 - [Fartlek vs intervals.icu and TrainingPeaks (research)](research/fartlek-vs-intervals-trainingpeaks.md): Where Fartlek stands against intervals.icu and TrainingPeaks (Nov 2026), whether to keep building it, and what that means for the roadmap _(research · 2026-11-12)_
 - [How marathon and half-marathon methods shape the last weeks, and what studies say](research/marathon-specific-phase.md): Phases, key sessions, long-run counts and caps, taper and pace setting in Pfitzinger, Daniels, Hansons, Canova, Norwegian-style and app plans (Runna, Garmin, Higdon), plus the studies on long runs, critical speed, overreaching before a taper and injury risk _(research · 2026-11-24)_
 - [Training blocks for runplan (research)](research/training-blocks.md): What the evidence says about blocks, intensity distribution, long runs, injury spikes and tapering, and what runplan should do with it _(research · 2026-11-09)_

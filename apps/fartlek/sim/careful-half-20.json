@@ -1,0 +1,11 @@
+{
+  "note": "An experienced hobby runner who now gets injured easily: about 25 km a week on four days, a half marathon 20 weeks out. Run once as is and once with Varsam's numbers (docs/decisions/fartlek-runner-profiles.md).",
+  "history": [22, 24, 26, 24, 22, 25, 26, 24, 25, 26, 24, 25],
+  "runDays": [2, 4, 6, 0],
+  "longRunDay": 0,
+  "gymDays": [1],
+  "threshold": { "pace": 320, "hr": 158 },
+  "maxHr": 172,
+  "race": { "inWeeks": 20, "distanceKm": 21.0975, "goalSeconds": 7200 },
+  "start": "2027-01-04"
+}
