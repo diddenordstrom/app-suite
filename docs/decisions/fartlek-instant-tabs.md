@@ -25,4 +25,4 @@ On a phone, every switch between the bottom tabs (Hem, Plan, Aktiviteter, Statis
 
 - **TanStack Query / SWR.** Do the job, but a dependency and a new API for every page; the needs here (one user, a handful of GET endpoints, coarse invalidation) fit in a small module.
 - **Fine-grained invalidation per endpoint.** Would need a map of which write touches which read; marking all stale costs only a background refetch per mount.
-- **Keeping routes mounted (hidden tabs).** Keeps state without a cache, but every tab's effects and tours would keep running, and it fights React Router's `viewTransition`, which a later task may want for page transitions.
+- **Keeping routes mounted (hidden tabs).** Keeps state without a cache, but every tab's effects and tours would keep running, and it fights React Router's `viewTransition`, which the page transitions now use ([fartlek-transitions.md](fartlek-transitions.md)).
