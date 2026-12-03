@@ -3,7 +3,7 @@ title: Fartlek finds interval laps against the threshold estimate
 summary: Interval laps are ≥ 3 min and at most 10 % slower than the threshold estimate; without one, near the median of the work laps instead of the fastest lap
 type: decision
 status: accepted
-updated: 2026-11-11
+updated: 2026-12-03
 ---
 
 # Fartlek finds interval laps against the threshold estimate
@@ -17,6 +17,8 @@ Garmin leaves lap intensity empty, so Fartlek decides which laps of a flagged th
 - **Without one, or if the estimate finds nothing** (an estimate far too fast must not lock the session out of correcting it): take the laps within 10 % of the fastest as the work group, and count laps within 5 % of that group's median pace.
 
 The same laps feed the activity's lap list, the threshold chart and the threshold proposal.
+
+**Pace here is grade-adjusted (GAP)** when the stored stream has altitude, else raw (since 2026-12-03; `withGap` and `judgedPace` in threshold.ts, see [structured workouts](fartlek-structured-workouts.md)): which laps are work, the in-range label, the chart's dots and the proposal all use it, so a rep up a hill neither drops out nor reads "too slow". The lap list keeps the raw pace with GAP under it on interval laps.
 
 ## Reasons
 
