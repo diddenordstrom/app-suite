@@ -42,4 +42,4 @@ Same-document view transitions are in Chrome 111+ and Safari 18+ (iOS 18 home-sc
 
 - **E. "Idag" count-up** (numbers counting up on Home) was not part of this round and is not done.
 - **iOS Safari** was not tested on a device: fixed and sticky shell parts during a transition, the backdrop blur of the tab bar while it is its own group, and how the morph looks there.
-- While a transition runs (up to about a quarter second, or the 450 ms data wait in C) taps go to the transition, not the page.
+- While a transition runs (up to about a quarter second) taps land on `<html>`, not the page (`pointer-events: none` on `::view-transition` does not change that in Chrome). For C, where tapping › several times quickly is normal, `slide()` ends the running slide on such a tap and passes the click to the element under it; a tab tapped mid-crossfade is still lost.

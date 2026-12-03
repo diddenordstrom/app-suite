@@ -32,7 +32,20 @@ export function slide(dir: "prev" | "next", update: () => void) {
     flushSync(update);
     await Promise.race([pendingFetches(), new Promise((r) => setTimeout(r, WAIT_MS))]);
   });
-  void vt.finished.finally(() => { if (n === slides) delete root.dataset.slide; });
+  // While it runs, the page under the animation is not hit (a tap lands on <html>), so a quick second ›
+  // would be lost: end the slide at once and hand the tap to what is under it.
+  const forward = (e: MouseEvent) => {
+    if (e.target !== root) return;
+    vt.skipTransition();
+    let el = document.elementFromPoint(e.clientX, e.clientY);
+    while (el && !(el instanceof HTMLElement)) el = el.parentElement; // an icon's <path> → its button
+    if (el && el !== root) { e.stopPropagation(); el.click(); }
+  };
+  root.addEventListener("click", forward, true);
+  void vt.finished.finally(() => {
+    root.removeEventListener("click", forward, true);
+    if (n === slides) delete root.dataset.slide;
+  });
 }
 
 /** The path of an activity's page. */
