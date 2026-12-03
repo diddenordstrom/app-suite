@@ -1,3 +1,4 @@
+import type { AwayKind, AwayPeriod } from "../shared/away";
 import zlib from "node:zlib";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import type { Db } from "./db";
@@ -270,7 +271,7 @@ export function saveLog(db: Db, userId: number, activityId: string, log: Activit
 export const TRAINING_TABLES = [
   t.laps, t.streams, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.bestEfforts, t.activityBands, t.vo2max, t.activities, t.workouts,
   t.weekTargets, t.races, t.blocks, t.thresholds, t.painEntries, t.checkins, t.wellness, t.sessionTemplates, t.raceChecks,
-  t.gymSets, t.gymSessions, t.racePlanWeeks,
+  t.gymSets, t.gymSessions, t.racePlanWeeks, t.awayPeriods,
 ];
 
 /** Deletes training data but keeps the account, settings and Garmin connection. */
@@ -303,4 +304,10 @@ export function listPlanWeeks(db: Db, userId: number, from: ISODate, to: ISODate
 export function planWeeksOf(db: Db, userId: number, raceId: number): PlanWeekRow[] {
   return db.select().from(t.racePlanWeeks).where(and(eq(t.racePlanWeeks.userId, userId), eq(t.racePlanWeeks.raceId, raceId)))
     .orderBy(asc(t.racePlanWeeks.weekStart)).all();
+}
+
+/** Known absence (docs/decisions/fartlek-life-calendar.md), oldest first. */
+export function listAway(db: Db, userId: number): AwayPeriod[] {
+  return db.select().from(t.awayPeriods).where(eq(t.awayPeriods.userId, userId)).orderBy(asc(t.awayPeriods.fromDate)).all()
+    .map((r) => ({ id: r.id, from: r.fromDate, to: r.toDate, kind: r.kind as AwayKind, runs: r.runs, label: r.label }));
 }

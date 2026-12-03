@@ -1,5 +1,6 @@
 import { simulate, simText, type SimInput } from "../simulate";
 import { parseTuning } from "../../shared/tuning";
+import { validAway, type AwayPeriod } from "../../shared/away";
 import { body, date, num, oneOf, router, BadRequest } from "./util";
 
 /*
@@ -49,6 +50,14 @@ export function parseSimInput(b: Record<string, unknown>): SimInput {
     const t = parseTuning(b.tuning);
     if (!t) throw new BadRequest("invalid tuning");
     out.tuning = t;
+  }
+  if (b.away !== undefined) {
+    if (!Array.isArray(b.away) || b.away.length > 20) throw new BadRequest("away must be up to 20 periods");
+    out.away = b.away.map((x: Record<string, unknown>, i) => {
+      const p = { from: x?.from, to: x?.to, kind: x?.kind, runs: x?.kind === "easy" && x?.runs != null ? x.runs : null } as Partial<AwayPeriod>;
+      if (!validAway(p)) throw new BadRequest(`away[${i}] must have from, to (from <= to), kind (off, easy, nolong) and runs (0–7)`);
+      return p;
+    });
   }
   if (b.start !== undefined) {
     out.start = date(b.start, "start");

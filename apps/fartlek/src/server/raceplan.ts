@@ -14,6 +14,21 @@ import {
   type OtherRace, type PlanPhase, type RaceKind, type RaceRoad, type RoadWeek, type Skeleton, type SkeletonInput,
 } from "../shared/raceplan";
 import type { Race } from "../shared/types";
+import { awayWeek, type AwayWeek } from "../shared/away";
+import { runDaysOf } from "./routes/nextweek";
+
+/** Known absence (docs/decisions/fartlek-life-calendar.md): what each week can hold, with the runner's run days. */
+export function awayAtFor(ctx: Ctx): (weekStart: ISODate) => AwayWeek | null {
+  const periods = repo.listAway(ctx.db, ctx.userId);
+  const runDays = runDaysOf(ctx.settings);
+  return (ws) => (periods.length ? awayWeek(periods, ws, runDays, ctx.settings.longRunDay, RACE_PLAN.back.absorbDays) : null);
+}
+
+/** The heavy weeks (the lighter weeks of known absence) from `from` to the race week: the long-run track reads them. */
+export function heavyWeeksFor(ctx: Ctx, from: ISODate, raceDate: ISODate): ISODate[] {
+  const at = awayAtFor(ctx);
+  return Array.from({ length: Math.max(0, wipOf(from, raceDate)) }, (_, k) => addDays(from, k * 7)).filter((ws) => at(ws)?.heavy);
+}
 
 /*
  * The race plan's server side (docs/decisions/fartlek-race-plan-skeleton.md): which race has a plan, the projection's inputs from
@@ -86,15 +101,16 @@ export function skeletonInputs(ctx: Ctx, pr: { race: Race; kind: RaceKind }, fir
     longestKm, easyPace: stepRefs(ctx, ctx.today).easyPace, others: honoured,
     backDays: breakBefore(ctx, blockWeeks[0]?.weekStart ?? firstWeek),
     capKm: pr.race.peakKm,
+    awayAt: awayAtFor(ctx),
   };
 }
 
 /** A marathon plan's long-run track for the block seed (RACE_PLAN.track): the race and the other races on its road; undefined for a half. */
-export function trackSeedFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, startWeek: ISODate): { raceDate: ISODate; others: { date: ISODate; distanceKm: number }[] } | undefined {
+export function trackSeedFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, startWeek: ISODate): { raceDate: ISODate; others: { date: ISODate; distanceKm: number }[]; heavy: ISODate[] } | undefined {
   if (pr.kind !== "marathon") return undefined;
   const planStart = planStartOf(ctx, pr, startWeek);
   const { honoured } = otherRacesIn(othersOf(ctx, pr, planStart), pr.race.date, [planStart]);
-  return { raceDate: pr.race.date, others: honoured.map((o) => ({ date: o.date, distanceKm: o.distanceKm })) };
+  return { raceDate: pr.race.date, others: honoured.map((o) => ({ date: o.date, distanceKm: o.distanceKm })), heavy: heavyWeeksFor(ctx, planStart, pr.race.date) };
 }
 
 /** The first week of a marathon plan's build phase (RACE_PLAN.marathonLongShare applies from it); null for a half. */
@@ -190,7 +206,13 @@ export function roadFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, o: { planS
     short = { minWeeks, goalSeconds: pr.race.goalSeconds, suggestedSeconds: up != null && (pr.race.goalSeconds == null || up > pr.race.goalSeconds) ? up : null };
   }
   const { close } = otherRacesIn(o.others, pr.race.date, [o.planStart]);
-  const trackShort = pr.kind === "marathon" ? trackShortOf(weeks, o.others) : [];
+  const trackShort = pr.kind === "marathon" ? trackShortOf(weeks, o.others, heavyWeeksFor(ctx, o.planStart, pr.race.date)) : [];
+  // Known absence in the taper or the race week (docs/decisions/fartlek-life-calendar.md): warned, never moved.
+  const awayAt = awayAtFor(ctx);
+  const awayTaper = weeks.some((w) => {
+    const a = w.wip >= 1 && w.wip <= RACE_PLAN.taperWeeks && w.source !== "done" ? awayAt(w.weekStart) : null;
+    return !!a && (a.heavy || a.offDays.length > 0);
+  });
   // An other race just before a missed target took the weeks, not the road's length (docs/decisions/fartlek-marathon-long-run-plan.md).
   const wipOfDay = (d: ISODate) => weeks.find((w) => d >= w.weekStart && d <= addDays(w.weekStart, 6))?.wip ?? null;
   const trackShortRace = o.others.find((x) => {
@@ -206,6 +228,7 @@ export function roadFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, o: { planS
     warnings: [
       ...(pr.kind === "marathon" && longPeak && longPeak.km < RACE_PHASE.warn.longKm ? ["longShort" as const] : []),
       ...(trackShort.length ? ["longTrackShort" as const] : []),
+      ...(awayTaper ? ["awayTaper" as const] : []),
     ],
     trackShort, trackShortRace,
     others: o.others.map((x) => ({ name: x.name, date: x.date, close: close.includes(x) })),

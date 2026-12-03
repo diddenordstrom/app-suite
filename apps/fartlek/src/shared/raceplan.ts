@@ -6,6 +6,7 @@ import { RACE_PHASE, wipOf } from "./racephase";
 import { HALF_M, MARATHON_M } from "./racemodels";
 import type { BlockKind } from "./types";
 import type { StepRefs } from "./steps";
+import { awayRoles, type AwayWeek } from "./away";
 
 /*
  * The race plan (docs/decisions/fartlek-race-plan-skeleton.md): for an A marathon or half, a skeleton of typed weeks with a km
@@ -96,6 +97,8 @@ export interface LongTrack {
   lighter(wip: number): boolean;
   /** The earliest target's week: from it to the taper a build week off a target has no hold on the longest run. */
   spanFrom: number;
+  /** Targets dropped because their week was heavy and neither week beside it was free (docs/decisions/fartlek-life-calendar.md). */
+  dropped: { wip: number; km: number }[];
 }
 
 /** A marathon plan's lighter week by weeks to the race: every fourth from the fifth. */
@@ -108,20 +111,28 @@ export const lighterWip = (w: number) => w >= 5 && w % 4 === 1;
  * No 30 km+ run within `bNear` weeks of a B race (a B race counts as a run of its distance, which `longestKm` carries).
  * Pure and cheap: the engine asks for it per block and per skeleton.
  */
-export function longTrack(raceWeek: ISODate, others: OtherRun[]): LongTrack {
+export function longTrack(raceWeek: ISODate, others: OtherRun[], heavyWeeks: ISODate[] = []): LongTrack {
   const T = RACE_PLAN.track;
   const wipOfDate = (d: ISODate) => (d >= raceWeek ? 1 : 1 + Math.ceil(daysBetween(d, raceWeek) / 7));
   const bs = others.map((o) => ({ wip: wipOfDate(o.date), rec: recoveryRow({ distanceKm: o.distanceKm, priority: "B" })?.weeks ?? 0 }));
   const raceOrRec = (w: number) => bs.some((b) => w <= b.wip && w >= b.wip - b.rec);
-  // A lighter week right after a B race or its recovery is a build week (`noLighterAfterRace`).
-  const lighter = (w: number) => lighterWip(w) && !raceOrRec(w + 1);
+  // A lighter week right after a B race or its recovery is a build week (`noLighterAfterRace`). Known absence
+  // (docs/decisions/fartlek-life-calendar.md): a heavy build or lighter week is lighter, and the lighter week right after it a build week (`awayRoles`).
+  const heavy = new Set(heavyWeeks.map(wipOfDate));
+  const heavyL = (w: number) => heavy.has(w) && w >= 3 && !raceOrRec(w);
+  const lighter = (w: number) => heavyL(w) || (lighterWip(w) && !raceOrRec(w + 1) && !heavyL(w + 1));
   const skipped = (w: number) => w < 3 || lighter(w) || raceOrRec(w);
   const targets = new Map<number, TrackWeek>();
+  const dropped: { wip: number; km: number }[] = [];
   for (const t of T.targets) {
-    if (skipped(t.wip)) continue;
-    const near = bs.some((b) => Math.abs(b.wip - t.wip) <= T.bNear);
+    // A target in a heavy week moves a week earlier, else a week later, else it is dropped.
+    const free = (x: number) => x >= 3 && !skipped(x) && !targets.has(x) && !T.targets.some((o) => o.wip === x);
+    const wip = heavyL(t.wip) ? [t.wip + 1, t.wip - 1].find(free) ?? 0 : t.wip;
+    if (!wip) { dropped.push({ wip: t.wip, km: t.km }); continue; }
+    if (skipped(wip)) continue;
+    const near = bs.some((b) => Math.abs(b.wip - wip) <= T.bNear);
     const km = near ? Math.min(t.km, T.bNearKm) : t.km;
-    targets.set(t.wip, { km, minKm: Math.min(t.min, km), stretchKm: t.stretch && !near ? T.stretchKm : null });
+    targets.set(wip, { km, minKm: Math.min(t.min, km), stretchKm: t.stretch && !near ? T.stretchKm : null });
   }
   // The smallest run that steps up to `k` on the ladder.
   const back = (k: number) => {
@@ -142,7 +153,7 @@ export function longTrack(raceWeek: ISODate, others: OtherRun[]): LongTrack {
     nextCarry = Math.max(own / T.share, nextCarry / T.carryGrowth);
     carry.set(w, nextCarry);
   }
-  return { at: (wip) => targets.get(wip) ?? null, lighter, stepNeed: (wip) => need.get(wip) ?? 0, carryKm: (wip) => carry.get(wip) ?? 0, spanFrom: Math.max(0, ...T.targets.map((t) => t.wip)) };
+  return { at: (wip) => targets.get(wip) ?? null, lighter, stepNeed: (wip) => need.get(wip) ?? 0, carryKm: (wip) => carry.get(wip) ?? 0, spanFrom: Math.max(0, ...T.targets.map((t) => t.wip)), dropped };
 }
 
 /**
@@ -173,16 +184,20 @@ export const offTrackBase = (ladderKm: number, weekKm: number, longestKm: number
 export const inTrackSpan = (track: LongTrack, wip: number) => wip >= 3 && wip <= track.spanFrom;
 
 /** Targets the road's weeks fall short of: a build week, not done, at a target's place with a long run under its `minKm`. */
-export function trackShortOf(weeks: { weekStart: ISODate; wip: number; role: string; source: string; longKm: number | null }[], others: OtherRun[]): { wip: number; target: number; reached: number }[] {
+export function trackShortOf(weeks: { weekStart: ISODate; wip: number; role: string; source: string; longKm: number | null }[], others: OtherRun[], heavyWeeks: ISODate[] = []): { wip: number; target: number; reached: number }[] {
   const any = weeks.find((w) => w.wip >= 1);
   if (!any) return [];
-  const track = longTrack(addDays(any.weekStart, (any.wip - 1) * 7), others);
+  const track = longTrack(addDays(any.weekStart, (any.wip - 1) * 7), others, heavyWeeks);
   const out: { wip: number; target: number; reached: number }[] = [];
-  for (const t of RACE_PLAN.track.targets) {
-    const e = track.at(t.wip), w = weeks.find((x) => x.wip === t.wip);
-    if (e && w && w.source !== "done" && w.role === "build" && w.longKm != null && w.longKm < e.minKm) out.push({ wip: t.wip, target: e.km, reached: w.longKm });
+  for (const w of weeks) {
+    const e = track.at(w.wip);
+    if (e && w.source !== "done" && w.role === "build" && w.longKm != null && w.longKm < e.minKm) out.push({ wip: w.wip, target: e.km, reached: w.longKm });
   }
-  return out;
+  for (const d of track.dropped) {
+    const w = weeks.find((x) => x.wip === d.wip);
+    if (w && w.source !== "done") out.push({ wip: d.wip, target: d.km, reached: w.longKm ?? 0 });
+  }
+  return out.sort((a, b) => b.wip - a.wip);
 }
 
 export interface PhaseLengths { base: number; build: number; specific: number; taper: number }
@@ -264,12 +279,14 @@ export interface SkeletonInput {
   backDays?: number;
   /** The runner's cap on a build week's km for this race (`races.peak_km`); null = none. */
   capKm?: number | null;
+  /** Known absence (docs/decisions/fartlek-life-calendar.md): what the week from `weekStart` can hold; null = nothing away. */
+  awayAt?: (weekStart: ISODate) => AwayWeek | null;
 }
 export interface SkeletonWeek { weekStart: ISODate; wip: number; phase: PlanPhase; role: WeekRole; km: number; longKm: number | null; chunk: number }
 export interface Skeleton { lengths: PhaseLengths; weeks: SkeletonWeek[]; peakKm: number; longPeak: { weekStart: ISODate; km: number; wip: number } | null }
 
 /** A seed with only what `volumes()` reads; the rest zero or default. */
-function chunkSeed(o: Pick<BlockSeed, "startWeek" | "weeks" | "kmBefore" | "tolerance" | "roles" | "anchorKm" | "race" | "recovery" | "backKm" | "otherRaces" | "longestKm"> & { capKm?: number | null; track?: BlockSeed["track"] }): BlockSeed {
+function chunkSeed(o: Pick<BlockSeed, "startWeek" | "weeks" | "kmBefore" | "tolerance" | "roles" | "anchorKm" | "race" | "recovery" | "backKm" | "otherRaces" | "longestKm" | "away"> & { capKm?: number | null; track?: BlockSeed["track"] }): BlockSeed {
   return {
     ...o, ctl: 0, atl: 0, past: [], runDays: [], longRunDay: 0, threshold: null, refs: {} as StepRefs, crossMin: 0,
     lighterLast: false, goalKm: null, buildWeeksDone: 0, hardBefore: false, rung: 0, tempoPace: null, firstWeekMax: null,
@@ -292,8 +309,10 @@ export function projectSkeleton(input: SkeletonInput): Skeleton {
   const hold = RACE_PLAN.longPeak[kind];
   const marathon = kind === "marathon";
   // A marathon's track (RACE_PLAN.track) and its 30-day window on the longest run: what was run (planned) falls out of the window.
-  const track = marathon ? longTrack(raceWeek, input.others) : null;
-  const trackSeed = marathon ? { raceDate: race.date, others: input.others.map((o) => ({ date: o.date, distanceKm: o.distanceKm })) } : undefined;
+  const awayAt = (ws: ISODate) => input.awayAt?.(ws) ?? null;
+  const heavy = Array.from({ length: Math.max(0, wipOf(input.firstWeek, race.date)) }, (_, k) => addDays(input.firstWeek, k * 7)).filter((ws) => awayAt(ws)?.heavy);
+  const track = marathon ? longTrack(raceWeek, input.others, heavy) : null;
+  const trackSeed = marathon ? { raceDate: race.date, others: input.others.map((o) => ({ date: o.date, distanceKm: o.distanceKm })), heavy } : undefined;
   const runs: { ws: ISODate; km: number }[] = [];
   const longestAt = (ws: ISODate) => {
     if (!marathon) return longest;
@@ -303,6 +322,8 @@ export function projectSkeleton(input: SkeletonInput): Skeleton {
 
   const longOf = (role: WeekRole, km: number, wip: number, phase: PlanPhase, ws: ISODate): number | null => {
     if (role === "race") return null;
+    const away = awayAt(ws);
+    if (away && away.longRunDay == null) return null;
     if (role === "recovery") return recoveryLong(km);
     const lighter = role !== "build";
     const longestNow = longestAt(ws);
@@ -345,6 +366,10 @@ export function projectSkeleton(input: SkeletonInput): Skeleton {
         roles = withRecovery(roles, rr) ?? roles;
       }
       roles = noLighterAfterRace(roles, weeks.at(-1)?.role ?? null);
+      // Known absence: a heavy week is the lighter week (docs/decisions/fartlek-life-calendar.md).
+      const away = Array.from({ length: c.weeks }, (_, i) => awayAt(addDays(cs, i * 7)));
+      const prev = weeks.at(-1);
+      roles = awayRoles(roles, away.map((a) => !!a?.heavy), !!prev && prev.role === "lighter" && !!awayAt(prev.weekStart)?.heavy);
       const holdsPlanRace = race.date >= cs && race.date <= end;
       const recovery: RecoveryRace | null = rec ? { date: rec.o.date, distanceKm: rec.o.distanceKm, priority: "B", peakKm: peak > 0 ? peak : null } : null;
       const seed = chunkSeed({
@@ -352,6 +377,7 @@ export function projectSkeleton(input: SkeletonInput): Skeleton {
         race: holdsPlanRace ? { date: race.date, priority: "A" } : null, recovery,
         backKm: ci === 0 && (input.backDays ?? 0) > RACE_PLAN.back.absorbDays ? floorHalf(RACE_PLAN.back.share * anchor) : null,
         otherRaces: inChunk.map((o) => ({ date: o.date, distanceKm: o.distanceKm })), track: trackSeed,
+        ...(away.some(Boolean) ? { away } : {}),
       });
       const vols = projectVolumes(seed);
       vols.forEach((v, i) => {
@@ -421,7 +447,7 @@ export interface RaceRoad {
   longPeak: { weekStart: ISODate; km: number; wip: number } | null;
   /** Under RACE_PLAN.phases[kind].minWeeks at the plan's start; `suggestedSeconds` = today's prediction, rounded up to the minute, when slower than the goal (or no goal). */
   short: { minWeeks: number; goalSeconds: number | null; suggestedSeconds: number | null } | null;
-  warnings: ("longShort" | "longTrackShort")[];
+  warnings: ("longShort" | "longTrackShort" | "awayTaper")[];
   /** A marathon's long-run track (RACE_PLAN.track): the targets the road's long runs fall short of, the biggest target first; empty when it reaches them. */
   trackShort: { wip: number; target: number; reached: number }[];
   /** The other race whose week lies within `RACE_PLAN.track.raceBeforeWeeks` before a missed target: the race and its recovery took the weeks (the warning names it); null = none. */

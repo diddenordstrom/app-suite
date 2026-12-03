@@ -7,6 +7,7 @@ import { tune } from "./tuning";
 import { blueprintById, blueprintTag, compileSlot, phaseWeekFor, type BlueprintId, type PhaseSlot } from "./blueprints";
 import { phaseWarnings, RACE_PHASE, type PhaseSeed, type PhaseWarnings } from "./racephase";
 import { FORM, formPct, plusLoad, stepLoad } from "./load";
+import { awayKm, awayRoles, type AwayWeek } from "./away";
 import { inTrackSpan, longTrack, offTrackBase, railLong, RACE_PLAN, trackLong, wipOf, type LongTrack, type OtherRun } from "./raceplan";
 
 /*
@@ -139,7 +140,7 @@ export interface BlockSeed {
    * A marathon plan's long-run track (RACE_PLAN.track): the race and the other races on its road, so each week knows whether it
    * is on the track, what its long run is aimed at and how many km carry it. Absent: no track (a half, a block outside a plan).
    */
-  track?: { raceDate: ISODate; others: OtherRun[] } | null;
+  track?: { raceDate: ISODate; others: OtherRun[]; heavy?: ISODate[] } | null;
   /** A marathon plan's build phase starts this week: build weeks from it may give the long run RACE_PLAN.marathonLongShare. */
   longShareFrom?: ISODate | null;
   /** The runner's cap on a build week's km for the race the weeks lead to (docs/decisions/fartlek-long-run-ceiling.md). */
@@ -152,6 +153,19 @@ export interface BlockSeed {
    * weeks after it grow from (set by `suggestBlock`; null = its target).
    */
   done?: { before: ISODate; items: SuggestItem[]; weekKm?: number | null } | null;
+  /** Known absence per week (docs/decisions/fartlek-life-calendar.md): what each week can hold; null where nothing is away. Set with `withAway`. */
+  away?: (AwayWeek | null)[];
+}
+
+/**
+ * Known absence in the seed's weeks (docs/decisions/fartlek-life-calendar.md): the weeks, and the roles moved around heavy weeks
+ * (`awayRoles`). `heavyBefore`: the week before the first was a heavy week that was lighter.
+ */
+export function withAway(seed: BlockSeed, away: (AwayWeek | null)[], heavyBefore = false): BlockSeed {
+  if (!away.some(Boolean) && !heavyBefore) return seed;
+  const roles = Array.from({ length: seed.weeks }, (_, i) => roleOf(seed, i));
+  const moved = awayRoles(roles, away.map((a) => !!a?.heavy), heavyBefore);
+  return { ...seed, away, ...(moved.some((r, i) => r !== roles[i]) || seed.roles ? { roles: moved } : {}) };
 }
 
 /** Run km already run in the first week of a block started from today. */
@@ -418,7 +432,7 @@ function raceDayForm(seed: BlockSeed, weeks: SuggestItem[][], ev: BlockWeekEval[
 
 /** The marathon long-run track of the seed's weeks (RACE_PLAN.track); null without one. */
 const trackOf = (seed: Pick<BlockSeed, "track" | "startWeek">): LongTrack | null =>
-  seed.track ? longTrack(addDays(seed.startWeek, (wipOf(seed.startWeek, seed.track.raceDate) - 1) * 7), seed.track.others) : null;
+  seed.track ? longTrack(addDays(seed.startWeek, (wipOf(seed.startWeek, seed.track.raceDate) - 1) * 7), seed.track.others, seed.track.heavy ?? []) : null;
 
 export interface Volume { km: number; cap: number; reentry: boolean; lighter: boolean; role: WeekRole }
 
@@ -440,6 +454,8 @@ function volumes(seed: BlockSeed, scale: number, given: number[] = []): Volume[]
   // After a B race's recovery a build week may return to the level before the race as re-entry (+30 %, the ramp guard), not at
   // the careful +10 % from the recovery weeks (docs/decisions/fartlek-marathon-long-run-plan.md). 0 = no such recovery behind.
   let backToKm = 0;
+  // The last week with nothing away: what a heavy week is a share of (docs/decisions/fartlek-life-calendar.md).
+  let level = window.at(-1) ?? 0;
   for (let i = 0; i < seed.weeks; i++) {
     const role = roleOf(seed, i);
     const lighter = role !== "build";
@@ -487,11 +503,16 @@ function volumes(seed: BlockSeed, scale: number, given: number[] = []): Volume[]
       const aim = Math.max(marathonBuild ? cap : anchor * (tune().ramp.from + (tune().ramp.to - tune().ramp.from) * at), carry, step) * scale;
       // The first week is never bigger than the week button's suggestion: after a jump that one backs off.
       const first = (i === 0 ? Math.min(seed.firstWeekMax ?? Infinity, seed.backKm ?? Infinity) : Infinity);
+      // Back after a known stop of more than a week (docs/decisions/fartlek-life-calendar.md): as after a break.
+      const backAway = seed.away?.[i]?.back ? floorHalf(RACE_PLAN.back.share * anchor) : Infinity;
       // The runner's own cap for the race holds every build week (a lower ceiling, never a higher one).
-      const top = Math.min(first, seed.capKm ?? Infinity);
+      const top = Math.min(first, backAway, seed.capKm ?? Infinity);
       v = { km: fixed[i] ?? floorHalf(Math.min(cap, aim, top)), cap: r1(Math.min(cap, top)), reentry, lighter, role };
       built++;
     }
+    // A week with known absence holds no more than its share (docs/decisions/fartlek-life-calendar.md).
+    if (fixed[i] == null && seed.away?.[i]) v = { ...v, km: awayKm(v.km, role, level, seed.away[i], tune().lighter.volume) };
+    else level = v.km;
     out.push(v);
     // The weeks after a first week started from today grow from what that week comes to, not from its target.
     window.push(i === 0 && seed.done?.weekKm != null ? seed.done.weekKm : v.km);
@@ -538,13 +559,16 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
   let recStarted = false;
   return vols.map((v, i) => {
     const plain = weekSeedOf(seed, i, 0, 0, [], false);
+    // Known absence (docs/decisions/fartlek-life-calendar.md): the week's run days and long-run day as the periods leave them.
+    const aw = seed.away?.[i] ?? null;
+    const days = aw ? { ...plain, runDays: aw.runDays, longRunDay: aw.longRunDay ?? plain.longRunDay } : plain;
     // Doubles only in build weeks: a lighter, taper, race or recovery week is where the body rests.
-    const ws = v.role !== "build" && plain.extra?.doubles && plain.extra.doubles !== "off" ? { ...plain, extra: { ...plain.extra, doubles: "off" as const } } : plain;
+    const ws = v.role !== "build" && days.extra?.doubles && days.extra.doubles !== "off" ? { ...days, extra: { ...days.extra, doubles: "off" as const } } : days;
     const last = addDays(ws.weekStart, 6);
     const recWeek = v.role === "recovery";
     // The weeks after recovery step up from what recovery planned, not from the race or the long runs before it.
     if (recWeek && !recStarted) { longest = 0; any = 0; recStarted = true; }
-    const phase = seed.phase && v.role !== "race" && !recWeek ? phaseWeekFor(seed.phase, ws.weekStart, seed.runDays, seed.longRunDay) : null;
+    const phase = seed.phase && v.role !== "race" && !recWeek ? phaseWeekFor(seed.phase, ws.weekStart, ws.runDays, ws.longRunDay) : null;
     // A marathon plan's build and race-phase weeks may give the long run more of the week (docs/decisions/fartlek-long-run-ceiling.md);
     // a week on its long-run track takes the track's run, up to half of the week (docs/decisions/fartlek-marathon-long-run-plan.md).
     const marathon = seed.phase?.race.kind === "marathon" || !!seed.track;
@@ -562,6 +586,7 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
       const w = wipOf(ws.weekStart, seed.phase.race.date), h = RACE_PLAN.longPeak[seed.phase.race.kind];
       if (w >= h.holdTo && w <= h.holdFrom) longKm = Math.min(longKm, longest);
     }
+    if (aw && aw.longRunDay == null) longKm = null;
     const maxKm = any > 0 ? spikeMax(any) : null;
     // After the race: until the full threshold gate only the short session, and none before the short gate.
     const afterRace = !!row && v.role !== "race" && dayOf(last) > 0;
@@ -618,16 +643,19 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
         } else if (two.mainAt === wantMain) ladderNext++;
       } else thr = [rung(mainBase + ladderNext++)];
     }
+    // A week away with no room for quality: easy runs (and the long run, when it fits) only.
+    if (aw && !aw.quality) { thr = []; sub = null; short = null; if (phased) phased = { long: phased.long, quality: [] }; }
+    if (aw && aw.longRunDay == null && phased) phased = { ...phased, long: null };
     const strides = afterRace && dayOf(ws.weekStart) > 0 && dayOf(last) < row!.strides ? { strides: 0 } : {};
     // The rest days after the race are not run days, so the week's runs land on the days left (gateAfterRace still drops any).
     const restDays = afterRace && row!.restDays > 0 ? Array.from({ length: 7 }, (_, k) => addDays(ws.weekStart, k)).filter((d) => dayOf(d) >= 1 && dayOf(d) <= row!.restDays).map(weekday) : [];
-    const runDays = restDays.length && seed.runDays.some((x) => !restDays.includes(x)) ? seed.runDays.filter((x) => !restDays.includes(x)) : seed.runDays;
+    const runDays = restDays.length && ws.runDays.some((x) => !restDays.includes(x)) ? ws.runDays.filter((x) => !restDays.includes(x)) : ws.runDays;
     const fitted = sub ? { thr, sub, short } : { thr: withinQuality(thr, v.km, seed.refs), sub: null, short: null };
     const tempo = shape.tempo && !v.lighter && thr.length === 1 && !fitted.sub && !phase ? seed.tempoPace : null;
     const shapeOf = (km: number, long: number | null, q: Thr[]): WeekShape => ({ km, longKm: long, tempo,
       ...(q.length ? fitted : { thr: [], sub: null, short: null }), crossMin: v.lighter ? 0 : shape.crossMin,
       maxKm, ...strides, ...(phased && !thrGated ? { phase: phased } : {}) });
-    const whole = build(runDays === seed.runDays ? ws : { ...ws, runDays }, shapeOf(v.km, longKm, thr));
+    const whole = aw && (!aw.runDays.length || v.km <= 0) ? [] : awayFit(build(runDays === ws.runDays ? ws : { ...ws, runDays }, shapeOf(v.km, longKm, thr)), aw);
     let built = whole;
     if (i === 0 && seed.done) {
       // Started from today (docs/decisions/fartlek-skapa-block.md): the week as planned whole, its days that are over
@@ -654,6 +682,24 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     if (track) for (const o of seed.otherRaces ?? []) if (o.distanceKm != null && o.date >= ws.weekStart && o.date <= last) { longest = Math.max(longest, o.distanceKm); any = Math.max(any, o.distanceKm); }
     return { weekStart: ws.weekStart, lighter: v.lighter, role: v.role, reentry: v.reentry, cap: v.cap, targetKm: v.km, items };
   });
+}
+
+/**
+ * A built week fitted to its absence (docs/decisions/fartlek-life-calendar.md): nothing on an off day, and a quality session on an
+ * easy-only day swaps days with an easy run on a day that allows it (else it becomes an easy run of its km).
+ */
+function awayFit(items: SuggestItem[], aw: AwayWeek | null): SuggestItem[] {
+  if (!aw) return items;
+  const off = new Set(aw.offDays);
+  const out = items.filter((it) => !off.has(it.date)).map((it) => ({ ...it }));
+  const easyOnly = (d: ISODate) => aw.easyDays.includes(weekday(d));
+  for (const it of out) {
+    if (!easyOnly(it.date) || (it.type !== "threshold" && it.type !== "long")) continue;
+    const swap = out.find((o) => o.type === "easy" && !easyOnly(o.date) && !out.some((x) => x !== o && x.date === o.date && !isTimed(x.type)));
+    if (swap) { const d = it.date; it.date = swap.date; swap.date = d; }
+    else { it.type = "easy"; it.steps = null; it.blueprint = null; }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** The race week's one quality session: a few short reps that keep the legs sharp without tiring them. */

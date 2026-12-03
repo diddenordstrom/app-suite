@@ -1,0 +1,58 @@
+{
+  "note": "The sub-3 runner of sub3-marathon-16.json with known absence (docs/decisions/fartlek-life-calendar.md): a week's trip without running in week 6, a holiday with easy running only (three runs a week) in weeks 10–11, and a weekend away without a long run in week 13.",
+  "history": [
+    48,
+    50,
+    52,
+    50,
+    48,
+    50,
+    52,
+    50,
+    51,
+    50,
+    52,
+    50
+  ],
+  "runDays": [
+    1,
+    2,
+    3,
+    4,
+    6,
+    0
+  ],
+  "longRunDay": 0,
+  "threshold": {
+    "pace": 245,
+    "hr": 172
+  },
+  "maxHr": 190,
+  "race": {
+    "inWeeks": 16,
+    "distanceKm": 42.195,
+    "goalSeconds": 10740
+  },
+  "start": "2027-01-04",
+  "away": [
+    {
+      "from": "2027-02-08",
+      "to": "2027-02-14",
+      "kind": "off",
+      "label": "resa"
+    },
+    {
+      "from": "2027-03-08",
+      "to": "2027-03-21",
+      "kind": "easy",
+      "runs": 3,
+      "label": "semester"
+    },
+    {
+      "from": "2027-04-03",
+      "to": "2027-04-04",
+      "kind": "nolong",
+      "label": "bortrest"
+    }
+  ]
+}

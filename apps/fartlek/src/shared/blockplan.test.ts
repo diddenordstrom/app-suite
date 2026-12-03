@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween, weekday } from "./dates";
 import { COACH } from "./coach";
-import { BLOCK, blockDaysAdvice, blockWeekCap, evaluateBlock, floorFor, gateAfterRace, projectVolumes, raceChunks, raceRoles, RECOVERY, recoveryBucket, recoveryRoles, recoveryRow, recoveryWeekOf, suggestBlock, suggestWeek, tolerance, weekKm, withRecovery, noLighterAfterRace, type BlockSeed, type RecoveryRace, type WeekRole } from "./blockplan";
+import { BLOCK, blockDaysAdvice, blockWeekCap, evaluateBlock, floorFor, gateAfterRace, projectVolumes, raceChunks, raceRoles, RECOVERY, recoveryBucket, recoveryRoles, recoveryRow, recoveryWeekOf, suggestBlock, suggestWeek, tolerance, weekKm, withAway, withRecovery, noLighterAfterRace, type BlockSeed, type RecoveryRace, type WeekRole } from "./blockplan";
 import { COACH as COACH_RACE } from "./coach";
 import { markDoubles, NEXT, spikeMax, thresholdReps, weekCap, type SuggestItem } from "./nextweek";
 import { planRange } from "./planrange";
+import { awayWeek } from "./away";
 import { stridesOf, withStrides } from "./steps";
 import type { PhaseSeed } from "./racephase";
 const floorHalf = (n: number) => Math.floor(n * 2) / 2;
@@ -856,5 +857,30 @@ describe("two quality sessions in a block (docs/decisions/fartlek-second-thresho
     expect(build.map((w) => reps(w, "sub"))).toEqual([["6x5"], ["4x8"], ["3x12"]]);
     expect(build.map((w) => reps(w, "threshold"))).toEqual([["3x8"], ["3x8"], ["3x8"]]);
     expect(reps(s.weeks.find((w) => w.lighter)!, "sub")).toEqual([]);
+  });
+});
+
+describe("known absence in a block (docs/decisions/fartlek-life-calendar.md)", () => {
+  const off = awayWeek([{ from: addDays(MONDAY, 7), to: addDays(MONDAY, 13), kind: "off" }], addDays(MONDAY, 7), [2, 5, 0], 0);
+  const easy = awayWeek([{ from: addDays(MONDAY, 14), to: addDays(MONDAY, 20), kind: "easy" }], addDays(MONDAY, 14), [2, 5, 0], 0);
+
+  it("plans nothing in a week off and makes it the lighter week", () => {
+    const s = suggestBlock(withAway(seed(), [null, off, null, null]));
+    expect(s.weeks.map((w) => w.role)).toEqual(["build", "lighter", "build", "lighter"]);
+    expect(s.weeks[1].items).toEqual([]);
+    expect(s.weeks[1].targetKm).toBe(0);
+  });
+
+  it("plans only easy runs in an easy-only week, and moves the lighter week onto it", () => {
+    const s = suggestBlock(withAway(seed(), [null, null, easy, null]));
+    expect(s.weeks.map((w) => w.role)).toEqual(["build", "build", "lighter", "build"]);
+    expect(s.weeks[2].items.length).toBeGreaterThan(0);
+    expect(s.weeks[2].items.every((it) => it.type === "easy" && !thresholdReps(it.steps))).toBe(true);
+    // The week holds a share of the last week with nothing away, not of a lighter week's.
+    expect(s.weeks[2].targetKm).toBeLessThanOrEqual(s.weeks[1].targetKm);
+  });
+
+  it("changes nothing without absence", () => {
+    expect(withAway(seed(), [null, null, null, null])).toEqual(seed());
   });
 });

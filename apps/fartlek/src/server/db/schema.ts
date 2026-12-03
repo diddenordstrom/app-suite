@@ -324,6 +324,19 @@ export const sessionTemplates = sqliteTable("session_templates", {
   createdAt: integer("created_at").notNull(),
 }, (t) => [index("session_templates_user").on(t.userId)]);
 
+/** Known absence marked in advance (docs/decisions/fartlek-life-calendar.md): days, and what can be run on them. */
+export const awayPeriods = sqliteTable("away_periods", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: userRef(),
+  fromDate: text("from_date").notNull(),
+  toDate: text("to_date").notNull(),
+  /** off | easy | nolong (shared/away.ts). */
+  kind: text("kind").notNull(),
+  /** `easy` only: at most this many runs a week on the days; null = every run day. */
+  runs: integer("runs"),
+  label: text("label"),
+}, (t) => [index("away_periods_user").on(t.userId, t.fromDate)]);
+
 /** What the runner writes down per activity. Kept apart from `activities` so a Garmin re-sync never touches it. */
 export const activityLogs = sqliteTable("activity_logs", {
   userId: userRef(),
