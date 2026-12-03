@@ -1,0 +1,1 @@
+ALTER TABLE `activities` ADD `gap_ratio` real;

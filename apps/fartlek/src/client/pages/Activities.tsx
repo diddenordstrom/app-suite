@@ -20,7 +20,7 @@ import { SPORT_FACTORS, type ActivityLoad } from "@/shared/load";
 function loadSub(l: ActivityLoad, trimp: number | null): string {
   const f = SPORT_FACTORS[l.sport];
   return [
-    t(`load.method.${l.method}`),
+    t(l.gap ? "load.method.rTSSgap" : `load.method.${l.method}`),
     trimp != null ? `TRIMP ${trimp}` : null,
     l.sport !== "run" ? t("load.counts", { fit: Math.round(f.fitness * 100), fat: Math.round(f.fatigue * 100) }) : null,
   ].filter(Boolean).join(" · ");
@@ -72,7 +72,7 @@ export function Activities() {
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {a.isRun && !a.thresholdFlag && <EasyBadge score={a.easyScore} />}
-                  <Badge title={t("load.by", { method: t(`load.method.${a.load.method}`) })}>{t("load.badge", { load: a.load.load })}</Badge>
+                  <Badge title={t("load.by", { method: t(a.load.gap ? "load.method.rTSSgap" : `load.method.${a.load.method}`) })}>{t("load.badge", { load: a.load.load })}</Badge>
                   <PainChips pain={a.pain} />
                   {a.isRun && (
                     a.thresholdFlag
@@ -172,7 +172,7 @@ export function ActivityPage() {
               }))} />
             {data.bandPace && (
               <p className="mt-2 text-xs text-muted-foreground">
-                {t("activity.inBand", { low: settings.easyLow ?? "", high: settings.easyHigh ?? "", time: fmtDuration(data.bandPace.secs), pace: fmt.pace(data.bandPace.pace), hr: Math.round(data.bandPace.hr) })}
+                {t("activity.inBand", { low: settings.easyLow ?? "", high: settings.easyHigh ?? "", time: fmtDuration(data.bandPace.secs), pace: data.bandPace.gapPace != null && Math.abs(data.bandPace.gapPace - data.bandPace.pace) >= 2 ? `${fmt.pace(data.bandPace.pace)} (${t("pva.gap", { pace: fmt.pace(data.bandPace.gapPace) })})` : fmt.pace(data.bandPace.pace), hr: Math.round(data.bandPace.hr) })}
               </p>
             )}
           </Card>
@@ -207,7 +207,7 @@ export function ActivityPage() {
                   <td className="py-1 pr-3">{l.index + 1}</td>
                   <td className="pr-3">{fmt.dist(l.distanceM / 1000, 2)}</td>
                   <td className="pr-3">{fmtDuration(l.durationS)}</td>
-                  <td className="pr-3">{fmt.pace(l.pace)}</td>
+                  <td className="pr-3">{fmt.pace(l.pace)}{l.isInterval && l.pace != null && l.gapPace != null && Math.abs(l.gapPace - l.pace) >= 2 && <div className="text-xs font-normal text-muted-foreground">{t("pva.gap", { pace: fmt.pace(l.gapPace) })}</div>}</td>
                   <td className="pr-3">{l.avgHr ? Math.round(l.avgHr) : "–"}</td>
                   {lapCad && <td className="pr-3">{l.cadence ?? "–"}</td>}
                   {lapElev && <td className="whitespace-nowrap pr-3">{l.elevGain != null || l.elevLoss != null ? `+${Math.round(toElev(l.elevGain ?? 0))} / −${elevText(l.elevLoss ?? 0)}` : "–"}</td>}

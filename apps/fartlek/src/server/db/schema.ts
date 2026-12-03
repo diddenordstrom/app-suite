@@ -91,6 +91,8 @@ export const activities = sqliteTable("activities", {
   effortsVersion: integer("efforts_version").notNull().default(0),
   /** Heart-rate-to-speed decoupling of a steady long run (shared/racemodels.ts), extracted with the efforts; null otherwise. */
   decoupling: real("decoupling"),
+  /** Grade-adjusted metres per metre of the whole run (shared/gap.ts), extracted with the efforts; null without altitude or GAP. rTSS divides the pace by it. */
+  gapRatio: real("gap_ratio"),
   /** Garmin's event type (`race`, `training`, `uncategorized`…), null before it was synced. */
   eventType: text("event_type"),
   /** The runner answered "no" to "Was this a race?" (docs/decisions/fartlek-race-results.md). */

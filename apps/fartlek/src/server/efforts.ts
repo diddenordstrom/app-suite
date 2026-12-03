@@ -5,6 +5,7 @@ import * as repo from "./repo";
 import { parseFit } from "./providers/fit";
 import { extractEfforts, type DatedEffort, type RunEfforts, type RunSummary } from "../shared/bestefforts";
 import { longRunDecoupling } from "../shared/racemodels";
+import { gapRatio } from "../shared/gap";
 import type { Stream } from "../shared/types";
 
 /**
@@ -12,8 +13,9 @@ import type { Stream } from "../shared/types";
  * already kept (FIT file or stream), never from Garmin.
  * 1: moving-time windows, GAP from the kept FIT file at 1 s, raw speed from the stored stream otherwise.
  * 2: also the long run's heart-rate-to-speed decoupling.
+ * 3: also the run's grade-adjusted ratio (`gapRatio`), which rTSS is judged on; bumping it recomputes every run's load.
  */
-export const EFFORTS_VERSION = 2;
+export const EFFORTS_VERSION = 3;
 
 /** The run's best stream: the kept FIT file at 1 s with grade-adjusted speed, else the stored ~5 s stream. */
 export function streamOf(db: Db, userId: number, activityId: string): Stream | null {
@@ -27,19 +29,19 @@ export function streamOf(db: Db, userId: number, activityId: string): Stream | n
   return repo.getStream(db, userId, activityId);
 }
 
-/** Efforts and long-run decoupling of one run, from one read of its stream. */
-export function effortsOf(db: Db, userId: number, activityId: string): RunEfforts & { decoupling: number | null } {
+/** Efforts, long-run decoupling and grade-adjusted ratio of one run, from one read of its stream. */
+export function effortsOf(db: Db, userId: number, activityId: string): RunEfforts & { decoupling: number | null; gapRatio: number | null } {
   const s = streamOf(db, userId, activityId);
-  return { ...extractEfforts(s), decoupling: longRunDecoupling(s) };
+  return { ...extractEfforts(s), decoupling: longRunDecoupling(s), gapRatio: s ? gapRatio(s) : null };
 }
 
 /** Extract and store one run's efforts, replacing what it had. */
 export function saveEfforts(db: Db, userId: number, activityId: string, date: string) {
-  const { efforts, gap, decoupling } = effortsOf(db, userId, activityId);
+  const { efforts, gap, decoupling, gapRatio } = effortsOf(db, userId, activityId);
   db.transaction((tx) => {
     tx.delete(t.bestEfforts).where(and(eq(t.bestEfforts.userId, userId), eq(t.bestEfforts.activityId, activityId))).run();
     for (const e of efforts) tx.insert(t.bestEfforts).values({ userId, activityId, date, durationS: e.durationS, distanceM: e.distanceM, startS: e.startS, gap }).run();
-    tx.update(t.activities).set({ effortsVersion: EFFORTS_VERSION, decoupling }).where(and(eq(t.activities.userId, userId), eq(t.activities.id, activityId))).run();
+    tx.update(t.activities).set({ effortsVersion: EFFORTS_VERSION, decoupling, gapRatio }).where(and(eq(t.activities.userId, userId), eq(t.activities.id, activityId))).run();
   });
 }
 

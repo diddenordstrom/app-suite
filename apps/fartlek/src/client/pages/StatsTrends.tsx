@@ -337,7 +337,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
               ),
             } : undefined}
             stats={[
-              ...(thrLast ? [{ label: t("threshold.lastSession"), value: bare(thrLast.pace), sub: <Link className="hover:underline" to={`/activities/${encodeURIComponent(thrLast.activityId)}`}>{dayMonth(thrLast.date)}{thrLast.hr && ` · ${thrLast.hr} bpm`}</Link> }] : []),
+              ...(thrLast ? [{ label: t("threshold.lastSession"), value: bare(thrLast.pace), sub: <Link className="hover:underline" to={`/activities/${encodeURIComponent(thrLast.activityId)}`}>{dayMonth(thrLast.date)}{Math.abs(thrLast.rawPace - thrLast.pace) >= 2 && ` · ${t("threshold.rawPace", { pace: bare(thrLast.rawPace) })}`}{thrLast.hr && ` · ${thrLast.hr} bpm`}</Link> }] : []),
               ...(thrLast?.inRange != null && thrLast.intervals ? [{ label: t("progress.thr.inBand"), value: t("progress.thr.inBandValue", { n: thrLast.inRange, of: thrLast.intervals }) }] : []),
               { label: t("threshold.basis"), value: t("threshold.sessions", { n: thrPoints.length }) },
             ]}>

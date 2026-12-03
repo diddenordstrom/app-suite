@@ -1,4 +1,5 @@
 import type { Activity, Settings, Stream, ZoneBounds } from "./types";
+import { gapSpeeds } from "./gap";
 
 export type ZoneSecs = [number, number, number, number, number];
 
@@ -75,19 +76,25 @@ export function hrHistogram(s: Stream, bin = 5): { bpm: number; secs: number }[]
   return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([bpm, secs]) => ({ bpm, secs }));
 }
 
-/** Average pace (s/km) over the samples whose HR sits inside the band; null with < 5 min of such samples. */
-export function paceInBand(s: Stream, low: number, high: number): { pace: number; hr: number; secs: number } | null {
-  let secs = 0, dist = 0, hrSum = 0;
+/**
+ * Average pace (s/km) over the samples whose HR sits inside the band; null with < 5 min of such samples.
+ * `pace` is raw; `gapPace` is grade-adjusted (shared/gap.ts), null without altitude. The easy-pace trend uses
+ * `gapPace ?? pace`, so a hilly route doesn't look like lost fitness.
+ */
+export function paceInBand(s: Stream, low: number, high: number): { pace: number; gapPace: number | null; hr: number; secs: number } | null {
+  const gs = gapSpeeds(s);
+  let secs = 0, dist = 0, gapDist = 0, hrSum = 0;
   s.hr.forEach((hr, i) => {
     const v = s.speed[i];
     if (hr == null || v == null || v < 1 || hr < low || hr > high) return;
     const dt = sampleSecs(s.t, i);
     secs += dt;
     dist += v * dt;
+    gapDist += (gs?.[i] ?? v) * dt;
     hrSum += hr * dt;
   });
   if (secs < 300 || dist <= 0) return null;
-  return { pace: secs / (dist / 1000), hr: hrSum / secs, secs };
+  return { pace: secs / (dist / 1000), gapPace: gs && gapDist > 0 ? secs / (gapDist / 1000) : null, hr: hrSum / secs, secs };
 }
 
 export interface Distribution { low: number; mid: number; high: number; total: number }

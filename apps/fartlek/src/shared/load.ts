@@ -3,12 +3,16 @@ import { plannedKmOf } from "./compliance";
 import { isRunType, isStrengthType, type Activity, type Threshold, type Workout, type WorkoutType } from "./types";
 import type { ZoneSecs } from "./zones";
 import { flattenSteps, type StepTarget, type WorkoutSteps } from "./steps";
+import { trustedRatio } from "./gap";
 
 const NO_PACE_TYPES = ["trail_running", "treadmill_running", "indoor_running", "virtual_run"];
 
 /**
  * Load per activity, best available (D12): rTSS (pace vs threshold pace) for road runs,
  * else a heart-rate load, else a duration fallback. Labelled "Load" in the UI.
+ *
+ * rTSS is judged on grade-adjusted pace (GAP) when the run has altitude: the average pace divided by the run's
+ * `gapRatio` (shared/gap.ts), so a hilly run scores what it was worth on the flat. Without one it is raw pace.
  *
  * The heart-rate load ("hrTSS") is judged on heart-rate reserve: (avg − resting) / (threshold − resting),
  * squared, × 100 per hour. Plain avg / threshold gave resting heart rate a load of its own (about 9 an hour
@@ -17,8 +21,11 @@ const NO_PACE_TYPES = ["trail_running", "treadmill_running", "indoor_running", "
 export type LoadMethod = "rTSS" | "hrTSS" | "duration";
 /** How a day's load feeds fitness (CTL) and fatigue (ATL); the two differ for other sports. */
 export interface DayLoad { fitness: number; fatigue: number }
-/** `load` is the activity's own load; `fitness` and `fatigue` are what it adds to the two after its sport's factors. */
-export interface ActivityLoad extends DayLoad { load: number; method: LoadMethod; sport: Sport }
+/**
+ * `load` is the activity's own load; `fitness` and `fatigue` are what it adds to the two after its sport's factors.
+ * `gap`: rTSS was judged on grade-adjusted pace.
+ */
+export interface ActivityLoad extends DayLoad { load: number; method: LoadMethod; sport: Sport; gap?: boolean }
 
 /**
  * How much of each sport's load counts towards a runner's fitness and fatigue. Other sports build the engine but
@@ -62,7 +69,7 @@ export function hrIntensity(hr: number, thresholdHr: number, restingHr: number |
   return Math.max(0, (hr - rest) / (thresholdHr - rest));
 }
 
-export function activityLoad(a: Pick<Activity, "typeKey" | "isRun" | "distanceM" | "durationS" | "avgHr">, t: Threshold | null, restingHr: number | null = null): ActivityLoad {
+export function activityLoad(a: Pick<Activity, "typeKey" | "isRun" | "distanceM" | "durationS" | "avgHr" | "gapRatio">, t: Threshold | null, restingHr: number | null = null): ActivityLoad {
   const hours = a.durationS / 3600;
   const sport: Sport = a.isRun ? "run" : sportOf(a.typeKey);
   const out = (load: number, method: LoadMethod): ActivityLoad => {
@@ -71,8 +78,9 @@ export function activityLoad(a: Pick<Activity, "typeKey" | "isRun" | "distanceM"
   };
   if (sport === "strength") return out(Math.round(hours * STRENGTH_PER_HOUR), "duration");
   if (a.isRun && !NO_PACE_TYPES.includes(a.typeKey) && a.distanceM > 0 && a.durationS > 0 && t?.paceSecPerKm) {
-    const pace = a.durationS / (a.distanceM / 1000);
-    return out(Math.round(tss(hours, t.paceSecPerKm / pace)), "rTSS");
+    const r = trustedRatio(a.gapRatio);
+    const pace = a.durationS / ((a.distanceM * (r ?? 1)) / 1000);
+    return { ...out(Math.round(tss(hours, t.paceSecPerKm / pace)), "rTSS"), ...(r != null ? { gap: true } : {}) };
   }
   if (a.avgHr && t?.hr) return out(Math.round(tss(hours, hrIntensity(a.avgHr, t.hr, restingHr))), "hrTSS");
   return out(Math.round(hours * (a.isRun ? 55 : 40)), "duration");

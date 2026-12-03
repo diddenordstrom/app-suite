@@ -7,8 +7,9 @@ import { blockEnd, blockOn } from "../../shared/blocks";
 import { addDays, monthEnd, monthStart, range, daysBetween } from "../../shared/dates";
 import { summarizeMonth } from "../../shared/compliance";
 import { countdown, goalPace, neededThreshold, painTrends, readiness } from "../../shared/recovery";
-import { proposeThreshold, rangeCheck, sessionPoint, thresholdOn, intervalLaps, lapPace } from "../../shared/threshold";
+import { PROPOSAL_DAYS, proposeThreshold, rangeCheck, sessionPoint, thresholdOn, intervalLaps, judgedPace, withGap } from "../../shared/threshold";
 import { gradeEasy, paceInBand } from "../../shared/zones";
+import { trustedRatio } from "../../shared/gap";
 import { compareWithThreshold, csZones } from "../../shared/criticalspeed";
 import { carbsPerHour, durability, fuelAdvice, giScore, srpeLoad } from "../../shared/activitylog";
 import { longestStep } from "../../shared/blocks";
@@ -63,15 +64,19 @@ export function readinessFor(ctx: Ctx) {
   return { readiness: ready, trends, wellness, checkins };
 }
 
-function thresholdPoints(ctx: Ctx) {
-  const flagged = repo.listActivities(ctx.db, ctx.userId).filter((a) => a.thresholdFlag);
+/** Threshold sessions as chart points. Each reads its stream for the laps' GAP, so `from` keeps Home to the proposal's window. */
+function thresholdPoints(ctx: Ctx, from?: string) {
+  const flagged = repo.listActivities(ctx.db, ctx.userId, { from }).filter((a) => a.thresholdFlag);
   const lapMap = repo.lapsByActivity(ctx.db, ctx.userId);
   return flagged.map((a) => {
     const est = thresholdOn(ctx.thresholds, a.date);
-    const p = sessionPoint({ date: a.date, laps: lapMap.get(a.id) ?? [] }, est?.paceSecPerKm);
+    // Judged on grade-adjusted pace when the stream has altitude (shared/gap.ts), else on raw pace.
+    const raw = lapMap.get(a.id) ?? [];
+    const laps = raw.length && a.hasDetail ? withGap(raw, repo.getStream(ctx.db, ctx.userId, a.id)) : raw;
+    const p = sessionPoint({ date: a.date, laps }, est?.paceSecPerKm);
     if (!p) return null;
-    const iv = intervalLaps(lapMap.get(a.id) ?? [], est?.paceSecPerKm);
-    const inRange = est?.paceSecPerKm ? iv.filter((l) => rangeCheck(lapPace(l), est.paceSecPerKm!) === "in").length : null;
+    const iv = intervalLaps(laps, est?.paceSecPerKm);
+    const inRange = est?.paceSecPerKm ? iv.filter((l) => rangeCheck(judgedPace(l), est.paceSecPerKm!) === "in").length : null;
     return { ...p, activityId: a.id, name: a.name, inRange };
   }).filter((p): p is NonNullable<typeof p> => !!p).sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -151,7 +156,7 @@ export function overviewRoutes(db: Db) {
         };
       }),
       threshold: current,
-      proposal: proposeThreshold(thresholdPoints(ctx), current, ctx.today),
+      proposal: proposeThreshold(thresholdPoints(ctx, addDays(ctx.today, -PROPOSAL_DAYS)), current, ctx.today),
       lastRun: lastRunA ? { ...lastRunA, ...runMetrics(ctx, lastRunA) } : null,
       fitness: series.at(-1) ?? null,
       loadTrend: series.map((p) => ({ date: p.date, ctl: p.ctl, atl: p.atl })),
@@ -204,9 +209,14 @@ export function overviewRoutes(db: Db) {
       const m = metrics.get(a.id)!;
       const stream = s.easyLow && s.easyHigh && a.hasDetail ? repo.getStream(db, ctx.userId, a.id) : null;
       const band = stream ? paceInBand(stream, s.easyLow!, s.easyHigh!) : null;
+      // Easy pace is grade-adjusted when the run has altitude (shared/gap.ts), so a hilly route isn't read as lost
+      // fitness; `rawPace` and `bandRawPace` keep the plain pace.
+      const rawPace = a.distanceM ? a.durationS / (a.distanceM / 1000) : null;
+      const ratio = trustedRatio(a.gapRatio);
       return {
-        id: a.id, date: a.date, km: a.distanceM / 1000, hr: a.avgHr, pace: a.distanceM ? a.durationS / (a.distanceM / 1000) : null,
-        score: m.easyScore, grade: m.easyScore == null ? null : gradeEasy(m.easyScore), bandPace: band?.pace ?? null, bandHr: band ? Math.round(band.hr) : null,
+        id: a.id, date: a.date, km: a.distanceM / 1000, hr: a.avgHr, pace: rawPace != null && ratio != null ? rawPace / ratio : rawPace, rawPace,
+        score: m.easyScore, grade: m.easyScore == null ? null : gradeEasy(m.easyScore),
+        bandPace: band ? band.gapPace ?? band.pace : null, bandRawPace: band?.pace ?? null, bandHr: band ? Math.round(band.hr) : null,
         cadence: lapCadence(lapsOf.get(a.id) ?? []),
       };
     }).reverse();
