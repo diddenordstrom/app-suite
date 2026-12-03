@@ -3,7 +3,7 @@ title: Fartlek "Mål till plan": from a goal to a plan in two minutes, on Garmin
 summary: Plan for the first screen a new runner meets (race or time goal, date, run days), built on Garmin history: phases with the first block concrete, beside "Skapa block"
 type: decision
 status: accepted
-updated: 2026-11-24
+updated: 2026-12-03
 ---
 
 # Mål till plan
@@ -29,6 +29,8 @@ One dialog, four short steps, phone first; every step has a sensible default so 
 2. **Var du står nu**: read from Garmin and shown to confirm (km per week lately, longest run in 30 days, form, best efforts and the predicted time). A recent race not in Garmin can be added here.
 3. **Mål-tid**: the goal time, with Fartlek's realism check beside it ("Med dina siffror: ungefär 1:52. 1:45 kräver tröskel 4:40/km, i dag ungefär 4:55"). "Bara ta mig i mål" is a choice.
 4. **Veckan**: run days and long-run day (today's settings), gym yes or no.
+
+*Proposed 2026-12-03:* a step "Kroppen" between 2 and 3 asks about injuries and recurring areas and suggests a runner profile (Varsam or Standard); see [runner profiles](fartlek-runner-profiles.md).
 
 Then **the plan**: the whole road to the race as phases on one screen (in fas → uppbyggnad → formtopp, with weeks and km per phase), the first block with real sessions, and "Starta". The later blocks are made when the one before ends, as today, so the runner follows one block at a time.
 
