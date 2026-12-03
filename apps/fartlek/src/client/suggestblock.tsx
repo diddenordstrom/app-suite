@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { PhaseWarningsNote, RacePaceCard, RacePaceNote } from "./racepace";
 import { phaseWarnings, type RacePaceView } from "@/shared/racephase";
-import { api, useApi } from "./http";
+import { api, useFreshApi } from "./http";
 import { lang, t, tn, WEEKDAY_LONG } from "./i18n";
 import { useFmt, useSettings } from "./prefs";
 import { Badge, Button, Dialog, ErrorText, Field, Input, Select, Spinner, cn } from "./ui";
@@ -71,7 +71,7 @@ export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void;
   const [rev, setRev] = useState(0);
   const [step, setStep] = useState<"start" | "extra" | "sim" | "days" | "edit">("start");
   const weeks = buildOf(rhythm) + 1 + extra;
-  const { data, error, loading } = useApi<SugRes>(`/plan/block-suggest?weeks=${weeks}&rhythm=${rhythm}${start ? `&startWeek=${start}` : ""}&r=${rev}`);
+  const { data, error, loading } = useFreshApi<SugRes>(`/plan/block-suggest?weeks=${weeks}&rhythm=${rhythm}${start ? `&startWeek=${start}` : ""}&r=${rev}`);
   const ok = data?.ok ? (data as SugOk) : null;
   const rp = ok?.racePlan ?? null;
   const nowChunks = rp ? rp.chunks.slice(0, rp.now) : [];
@@ -654,7 +654,7 @@ export function ReplanDialog({ block, options = {}, startWith = "engine", onClos
   const edit = startWith === "plan";
   const q = [options.extend ? `extend=${options.extend}` : "", options.thisWeek ? "thisWeek=1" : "", options.light ? "light=1" : "", edit ? "edit=1" : ""].filter(Boolean).join("&");
   const [rev, setRev] = useState(0);
-  const { data, error } = useApi<RpRes>(`/blocks/${block.id}/replan?${q}${q ? "&" : ""}r=${rev}`);
+  const { data, error } = useFreshApi<RpRes>(`/blocks/${block.id}/replan?${q}${q ? "&" : ""}r=${rev}`);
   const [phase, setPhase] = useState<"sim" | "edit">(startWith === "plan" ? "edit" : "sim");
   return (
     <Dialog open onClose={onClose} title={t(startWith === "plan" ? "be.editTitle" : "rp.title", { name: blockName(block) })} className="sm:max-w-[min(100rem,96vw)]">

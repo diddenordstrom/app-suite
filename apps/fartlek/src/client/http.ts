@@ -50,6 +50,33 @@ export function useApi<T>(path: string | null) {
   return useCached<T>(path, getJson);
 }
 
+/**
+ * Load a GET endpoint past the cache: no copy from an earlier mount, a fetch on every mount and key.
+ * For data that seeds an editor or a draft once (a suggested week or block, a re-plan, the gym draft):
+ * a stale copy there would be edited and written back over newer changes.
+ */
+export function useFreshApi<T>(path: string | null) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(!!path);
+  const seq = useRef(0);
+  const load = useCallback(async () => {
+    if (!path) return;
+    const n = ++seq.current;
+    setLoading(true);
+    try {
+      const d = await api<T>(path);
+      if (n === seq.current) { setData(d); setError(null); }
+    } catch (e) {
+      if (n === seq.current) setError((e as Error).message);
+    } finally {
+      if (n === seq.current) setLoading(false);
+    }
+  }, [path]);
+  useEffect(() => { void load(); }, [load]);
+  return { data, error, loading, reload: load };
+}
+
 /** Wrap an async action with busy + error state, for buttons (old D44: busy label, disabled while working). */
 export function useAction<A extends unknown[]>(fn: (...args: A) => Promise<unknown>, onDone?: () => void) {
   const [busy, setBusy] = useState(false);

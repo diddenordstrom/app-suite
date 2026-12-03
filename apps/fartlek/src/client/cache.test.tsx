@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FRESH_MS, clearCache, fetchInto, markAllStale, peek, revalidate, setData, subscribe } from "./cache";
-import { api, useApi } from "./http";
+import { api, useApi, useFreshApi } from "./http";
 
 /** A fetch stub answering GET /api/<path> from `answers`, counting calls. */
 function stubFetch(answers: Record<string, unknown>) {
@@ -29,6 +29,16 @@ beforeEach(() => clearCache());
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("api cache", () => {
+  it("useFreshApi never shows a cached copy (editors seeded from it would write stale data back)", async () => {
+    stubFetch({ "/home": { name: "Today" } });
+    await fetchInto("/home", (p) => api(p), false);
+    function Editor() {
+      const { data, loading } = useFreshApi<{ name: string }>("/home");
+      return <p>{loading ? "loading" : data?.name}</p>;
+    }
+    expect(renderToStaticMarkup(<Editor />)).toBe("<p>loading</p>");
+  });
+
   it("renders a page seen before at once on remount, and a new one as loading", async () => {
     expect(renderToStaticMarkup(<Page />)).toBe("<p>skeleton</p>");
     stubFetch({ "/home": { name: "Today" } });
