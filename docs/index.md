@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-03 · decision · Fartlek: readiness count-up on Home, taps kept during tab fades ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek moves between screens with view transitions ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek tab switches render from a cache ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek judges threshold laps, rTSS and easy pace on GAP ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-02 · note · get_methodology tells Claude how Fartlek reads training ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek gets a read-only MCP endpoint with its own OAuth server ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · What's new entries need the owner's yes first ([log/2026-12.md](log/2026-12.md))
-- 2026-12-02 · decision · Fartlek: step 3, a third quality session of short undertröskel reps ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -73,7 +73,7 @@
 - [Fartlek structured workouts and planned vs actual](decisions/fartlek-structured-workouts.md): Planned sessions get optional steps with pace/HR targets; laps are matched to the steps and each step is judged in target / near / off, with a lap split for forgotten presses and step changes found in the stream (built); the session library put off _(decision · accepted · 2026-12-03)_
 - [Fartlek suggests a week the runner then edits freely](decisions/fartlek-suggest-week.md): Föreslå veckan" builds one week that hasn't started from the coach's limits (form band, km ramp, one long run, at least one threshold session), shows what it tried, and hands over an editable week with live numbers; nothing is locked, the long run day is a setting _(decision · accepted · 2026-11-13)_
 - [Fartlek Home starts with "Idag", and suggests only when something happened](decisions/fartlek-today.md): Today's form and today's session in one card with the reasons behind ⓘ; a missed run can be moved or struck (and its km spread); low form on a key session asks how the body feels; week ring and list merged _(decision · accepted · 2026-11-12)_
-- [Fartlek moves between screens with view transitions](decisions/fartlek-transitions.md): Which transitions Fartlek has (tab crossfade, activity title morph, sliding weeks, gliding pill, press feedback), how they are built, and why they stay short and switch off with reduced motion _(decision · accepted · 2026-12-03)_
+- [Fartlek moves between screens with view transitions](decisions/fartlek-transitions.md): Which transitions Fartlek has (tab crossfade, activity title morph, sliding weeks, gliding pill, readiness count-up, press feedback), how they are built, how taps during a transition are kept, and why they stay short and switch off with reduced motion _(decision · accepted · 2026-12-03)_
 - [Fartlek workouts to the watch via intervals.icu](decisions/fartlek-watch-push.md): Structured workouts reach the Garmin watch through intervals.icu (API key now, OAuth later), not a .FIT download; how the push works and what it needs on the intervals.icu side _(decision · accepted · 2026-11-13)_
 - [Brygga, the FIRE calculator: a login-free app that keeps everything in the browser](decisions/fire-calculator.md): Plan for moving the FIRE/bridge calculator (draft 4) into the suite: no server data, single/duo mode, ISK and pension tax in the simulation, build order _(decision · accepted · 2026-11-09)_
 - [Kvitt: bjudningar, gäster och en grön zon](decisions/kvitt-bjudningar.md): How treats (bjudningar) stay out of the ledger, how an anonymous guest and a green zone work, the data and API changes, and build order _(decision · accepted · 2026-11-10)_
