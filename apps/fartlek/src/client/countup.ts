@@ -10,18 +10,23 @@ const COUNT_MS = 600;
 const easeOut = (p: number) => 1 - (1 - p) ** 2;
 
 /**
- * A number that counts up from 0 to `target` (ease-out, 600 ms) the first time it is shown in this
- * app session; after that, and under reduced motion, it is `target` at once. Fractional while it runs.
+ * A number that counts up from 0 to `target` (ease-out, 600 ms) the first time a real value is shown
+ * in this app session; after that, and under reduced motion, it is `target` at once. While `target`
+ * is null (no score yet) nothing is spent, so the first real score still counts up. Fractional while
+ * it runs; a later change of `target` (a sync) shows at once.
  */
-export function useCountUp(target: number): number {
-  const [run] = useState(() => !countedUp && !reducedMotion() && typeof requestAnimationFrame === "function");
-  const [value, setValue] = useState(run ? 0 : target);
-  const [done, setDone] = useState(!run);
-  const goal = useRef(target);
-  goal.current = target;
+export function useCountUp(target: number | null): number {
+  const [done, setDone] = useState(() => countedUp || reducedMotion() || typeof requestAnimationFrame !== "function");
+  const [value, setValue] = useState(0);
+  const goal = useRef(target ?? 0);
+  goal.current = target ?? 0;
+  const mine = useRef(false); // this instance holds the run (StrictMode runs the effect twice)
+  const ready = target != null;
   useEffect(() => {
-    if (!run) return;
+    if (done || !ready) return;
+    if (countedUp && !mine.current) { setDone(true); return; }
     countedUp = true;
+    mine.current = true;
     let frame = 0;
     const t0 = performance.now();
     const tick = (now: number) => {
@@ -32,6 +37,6 @@ export function useCountUp(target: number): number {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [run]);
-  return done ? target : value;
+  }, [done, ready]);
+  return done ? (target ?? 0) : value;
 }

@@ -62,8 +62,8 @@ export function TodayCard({ data, onChanged, signals, checkin }: { data: HomeDat
 /** The score, the verdict and its advice; what took the score down is behind ⓘ, only when asked. */
 export function Score({ data }: { data: HomeData }) {
   const { score, verdict, signals, uncertain, veto } = data.readiness;
-  // Counts up from 0 the first time the card shows in this app session; the bar fills along with it.
-  const shown = useCountUp(score ?? 0);
+  // Counts up from 0 the first time a score shows in this app session; the bar fills along with it.
+  const shown = useCountUp(score);
   if (score == null) return <p className="text-sm text-muted-foreground">{t("form.noData")}</p>;
   const tone = uncertain ? "text-muted-foreground" : verdict === "fine" ? "text-success" : verdict === "stop" ? "text-danger" : "text-warning";
   const bar = uncertain ? "bg-muted-foreground" : verdict === "fine" ? "bg-success" : verdict === "stop" ? "bg-danger" : "bg-warning";
