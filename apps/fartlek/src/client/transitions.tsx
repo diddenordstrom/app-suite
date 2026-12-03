@@ -29,6 +29,9 @@ let running: ViewTransition | null = null;
  */
 export function keepTapsDuringTransitions() {
   if (typeof document === "undefined" || typeof document.startViewTransition !== "function") return;
+  const flagged = document as { keepTaps?: boolean };
+  if (flagged.keepTaps) return; // a second call (hot reload) would wrap the wrapper and add a second listener
+  flagged.keepTaps = true;
   const start = document.startViewTransition.bind(document) as (arg?: unknown) => ViewTransition;
   // Wrapped once: the original stays callable with whatever arguments the caller passes.
   (document as { startViewTransition: unknown }).startViewTransition = (arg?: unknown) => {
@@ -44,7 +47,11 @@ export function keepTapsDuringTransitions() {
     running = null;
     let el = document.elementFromPoint(e.clientX, e.clientY);
     while (el && !(el instanceof HTMLElement)) el = el.parentElement;
-    if (el && el !== root && el !== document.body) { e.stopPropagation(); el.click(); }
+    if (!el || el === root || el === document.body) return;
+    e.stopPropagation();
+    // A synthetic click does not focus; a field tapped mid-transition should still take the caret.
+    if (el.matches("input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, select")) el.focus();
+    el.click();
   }, true);
 }
 
