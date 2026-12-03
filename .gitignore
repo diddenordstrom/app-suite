@@ -6,3 +6,6 @@ data
 *.db-*
 # The Fartlek landing page's demo snapshot is source, not app data
 !apps/portfolio/src/client/components/fartlek/data/
+
+# Agent worktrees (Claude Code)
+.claude/worktrees/
