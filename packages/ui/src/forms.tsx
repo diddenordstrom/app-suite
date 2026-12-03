@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { cn } from "./cn";
+import { Glider } from "./glider";
 import { tShared } from "@homelab/i18n";
 
 const field = "w-full rounded-md border border-border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50";
@@ -29,15 +30,20 @@ export function IconButton({ className, label, ...p }: ButtonHTMLAttributes<HTML
       type="button"
       aria-label={label}
       title={label}
-      className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50", className)}
+      className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition duration-100 motion-safe:enabled:active:scale-[0.94] hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50", className)}
       {...p}
     />
   );
 }
 
-export function SegmentedControl<T extends string>({ value, options, onChange, className, "aria-label": ariaLabel }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; className?: string; "aria-label"?: string }) {
+/**
+ * A row of options, one chosen. The chosen one's pill glides to it (glider.tsx). `id`: a name for the
+ * control, so one that mounts anew (a page that swaps its whole header) glides from where the last stood.
+ */
+export function SegmentedControl<T extends string>({ value, options, onChange, className, id, "aria-label": ariaLabel }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; className?: string; id?: string; "aria-label"?: string }) {
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className={cn("inline-flex rounded-md bg-muted p-1", className)}>
+    <div role="radiogroup" aria-label={ariaLabel} className={cn("relative inline-flex rounded-md bg-muted p-1", className)}>
+      <Glider selector='[aria-checked="true"]' watch={value} remember={id} className="rounded bg-control shadow-control" />
       {options.map((o) => (
         <button
           key={o.value}
@@ -45,7 +51,7 @@ export function SegmentedControl<T extends string>({ value, options, onChange, c
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cn("flex-1 whitespace-nowrap rounded px-3 py-1.5 text-sm font-medium transition", value === o.value ? "bg-control text-foreground shadow-control" : "text-muted-foreground hover:text-foreground")}
+          className={cn("relative flex-1 whitespace-nowrap rounded px-3 py-1.5 text-sm font-medium transition duration-100 motion-safe:active:scale-[0.96]", value === o.value ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
         >
           {o.label}
         </button>

@@ -6,6 +6,7 @@ export { ChartCard, type ChartHeadline, type KeyStat } from "./chartcard";
 export { Dialog } from "./Dialog";
 export { InfoTip } from "./InfoTip";
 export { cn } from "./cn";
+export { Glider } from "./glider";
 export { ThemeField, ThemePicker, getTheme, setTheme, initTheme, type ThemeMode } from "./theme";
 export { DemoBanner, DemoSignIn } from "./demo";
 export { SuiteLink, SUITE_URL } from "./SuiteLink";

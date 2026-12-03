@@ -1,7 +1,8 @@
 import { useSyncExternalStore, type ComponentType, type ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "./cn";
 import { SuiteLink } from "./SuiteLink";
+import { Glider } from "./glider";
 
 export interface NavItem { to: string; label: string; icon: ReactNode; /** Hidden from the phone tab bar (reach it from the header instead). */ desktopOnly?: boolean; /** `data-tour` id, so a guided tour can point at this item. */ tour?: string; /** A short tag after the label in the sidebar, e.g. "New". */ badge?: string }
 const desktopQuery = "(min-width: 48rem)";
@@ -19,8 +20,10 @@ export interface ShellAction { label: string; icon: ReactNode; onClick: () => vo
  * Sidebar on md+ screens, bottom tab bar on phones. `header` renders next to the title (switcher, status).
  * `header` is mounted once, in whichever of the two is showing.
  * `action` is the primary global action: a raised button in the middle of the phone tab bar, a button atop the sidebar.
+ * The tab bar's active line glides to the new tab. `viewTransition`: nav links navigate with a view
+ * transition (the app styles it; the shell parts are `.app-sidebar`, `.app-topbar`, `.app-tabbar`).
  */
-export function AppShell({ title, logo: Logo, nav, header, footer, action, mainClassName, children }: {
+export function AppShell({ title, logo: Logo, nav, header, footer, action, mainClassName, viewTransition, children }: {
   title: string;
   /** The app's mark; rendered at sidebar and header size. */
   logo: ComponentType<{ className?: string }>;
@@ -30,20 +33,23 @@ export function AppShell({ title, logo: Logo, nav, header, footer, action, mainC
   action?: ShellAction;
   /** Overrides on <main>, e.g. a wider max width for data-heavy apps. */
   mainClassName?: string;
+  /** Navigate between the nav items with a view transition (see docs/decisions/fartlek-transitions.md). */
+  viewTransition?: boolean;
   children: ReactNode;
 }) {
   const link = ({ isActive }: { isActive: boolean }) =>
     cn("flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium", isActive ? "relative bg-accent text-accent-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:[background:var(--horizon-v)]" : "text-muted-foreground hover:bg-accent");
   const tab = ({ isActive }: { isActive: boolean }) =>
-    cn("relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] leading-tight font-medium", isActive ? "text-primary before:absolute before:top-0 before:h-0.5 before:w-6 before:rounded-full before:bg-signature" : "text-muted-foreground");
+    cn("relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] leading-tight font-medium transition-[color,transform] duration-100 motion-safe:active:scale-95", isActive ? "text-primary" : "text-muted-foreground");
   const desktop = useDesktop();
+  const { pathname } = useLocation();
   const mobileNav = nav.filter((n) => !n.desktopOnly);
   const half = Math.ceil(mobileNav.length / 2);
-  const tabs = (items: NavItem[]) => items.map((n) => <NavLink key={n.to} to={n.to} end={n.to === "/"} className={tab} data-tour={n.tour}>{n.icon}{n.label}</NavLink>);
+  const tabs = (items: NavItem[]) => items.map((n) => <NavLink key={n.to} to={n.to} end={n.to === "/"} className={tab} data-tour={n.tour} viewTransition={viewTransition}>{n.icon}{n.label}</NavLink>);
 
   return (
     <div className="flex min-h-dvh flex-col md:grid md:grid-cols-[15rem_1fr]">
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-4 border-r border-border p-4 md:flex">
+      <aside className="app-sidebar sticky top-0 hidden h-dvh flex-col gap-4 border-r border-border p-4 md:flex">
         <div className="flex items-center gap-2 font-semibold"><Logo className="size-7" />{title}</div>
         {desktop && header && <div className="space-y-2">{header}</div>}
         {action && (
@@ -52,7 +58,7 @@ export function AppShell({ title, logo: Logo, nav, header, footer, action, mainC
           </button>
         )}
         <nav className="flex flex-1 flex-col gap-1" data-testid="sidebar-nav">
-          {nav.map((n) => <NavLink key={n.to} to={n.to} end={n.to === "/"} className={link} data-tour={n.tour}>{n.icon}{n.label}{n.badge && <span className="ml-auto rounded-full bg-signature-soft px-1.5 py-0.5 text-[10px] font-semibold leading-[14px] text-signature-foreground">{n.badge}</span>}</NavLink>)}
+          {nav.map((n) => <NavLink key={n.to} to={n.to} end={n.to === "/"} className={link} data-tour={n.tour} viewTransition={viewTransition}>{n.icon}{n.label}{n.badge && <span className="ml-auto rounded-full bg-signature-soft px-1.5 py-0.5 text-[10px] font-semibold leading-[14px] text-signature-foreground">{n.badge}</span>}</NavLink>)}
         </nav>
         {footer}
         <SuiteLink className="px-1" />
@@ -67,7 +73,9 @@ export function AppShell({ title, logo: Logo, nav, header, footer, action, mainC
         <div className="flex-1">{children}</div>
         <div className="mt-10 flex justify-center md:hidden"><SuiteLink /></div>
       </main>
-      <nav data-testid="bottom-nav" className="fixed inset-x-0 bottom-0 z-30 flex items-end justify-around bg-background/95 shadow-[0_-1px_0_var(--border)] pb-[max(0px,calc(env(safe-area-inset-bottom)-0.5rem))] backdrop-blur md:hidden">
+      <nav data-testid="bottom-nav" className="app-tabbar fixed inset-x-0 bottom-0 z-30 flex items-end justify-around bg-background/95 shadow-[0_-1px_0_var(--border)] pb-[max(0px,calc(env(safe-area-inset-bottom)-0.5rem))] backdrop-blur md:hidden">
+        {/* The active tab's line: one element that glides from tab to tab. */}
+        <Glider selector='[aria-current="page"]' watch={pathname} fill={false} className="h-0.5 w-6 rounded-full bg-signature" />
         {tabs(mobileNav.slice(0, half))}
         {action && (
           <div className="flex flex-1 justify-center">
