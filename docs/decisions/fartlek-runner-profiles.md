@@ -1,14 +1,14 @@
 ---
 title: Fartlek runner profiles: a welcome wizard asks about the body, and "Varsam" tightens the guards
-summary: Proposal for a few questions in Mål till plan that pick a runner profile (Varsam or Standard); a profile is a preset of the engine's numbers and may only tighten its injury guards, never loosen them; experience is read from Garmin, not asked; a one-tap pain question for the area that keeps coming back
+summary: A few questions in Mål till plan suggest a runner profile (Varsam or Standard); a profile is a preset of the engine's numbers and may only tighten its injury guards, never loosen them; Varsam grows 5 %, runs 2:1 blocks, caps the long run at 24 km / 150 min, keeps long run plus threshold (from 3×6) and holds progression at lower pain; it can be picked for a while (8 weeks) after an injury; every runner gets a one-tap pain question
 type: decision
-status: open
+status: accepted
 updated: 2026-12-03
 ---
 
 # Fartlek runner profiles
 
-Discussed in a chat on 2026-12-03. The question was how Fartlek should serve **an experienced hobby runner who now gets injured easily** (a knee that keeps coming back) training for a half marathon, next to the data-loving marathon runner it is built for ([roadmap](fartlek-roadmap.md)). Today every number in the engine is global. Status open: the shape below is agreed in principle, the values and questions are a first proposal, nothing is built.
+Discussed in a chat on 2026-12-03. The question was how Fartlek should serve **an experienced hobby runner who now gets injured easily** (a knee that keeps coming back) training for a half marathon, next to the data-loving marathon runner it is built for ([roadmap](fartlek-roadmap.md)). Today every number in the engine is global. The shape was agreed the same day and the Varsam values settled in a second round ("Decided" below); the wizard questions are still a proposal. Nothing is built.
 
 ## The decision in short
 
@@ -28,7 +28,7 @@ Between "Var du står nu" and "Mål-tid" in [Mål till plan](fartlek-goal-to-pla
 
 Varsam is suggested when the runner has run for under a year, was stopped by injury more than once, has a recurring area, or picked "försiktigt". The wizard says why in one line ("Varsam, eftersom knät brukar säga ifrån") and the runner can pick the other. The profile can be changed later in Inställningar, and an ⓘ lists the numbers it changes.
 
-## What Varsam changes (first proposal)
+## What Varsam changes (decided 2026-12-03)
 
 | Number | Standard (today) | Varsam |
 |---|---|---|
@@ -36,18 +36,29 @@ Varsam is suggested when the runner has run for under a year, was stopped by inj
 | Week growth, `COACH.weekGrowth` | +10 % | +5 % |
 | A marathon's build weeks, `COACH.marathonGrowth` | +17.5 % | not used (+5 %) |
 | Low-volume step, `NEXT.lowStepKm` | 2.5 km | 1.5 km |
-| Block length, `BLOCK.maxWeeks` | 4 (3:1) | 3 (2:1) |
+| Block rhythm | 3:1 | 2:1 by default; the runner can still make a 3:1 block |
 | Long-run ceiling, `NEXT.longCeiling` | 32 km / 180 min | 24 km / 150 min |
-| Quality sessions | up to three ([second threshold](fartlek-second-threshold.md)) | one |
+| Quality sessions | long run, threshold and up to two undertröskel ([second threshold](fartlek-second-threshold.md)) | long run and threshold; no undertröskel sessions |
+| Threshold ladder's first rung | 3×8 min | 3×6 min, then the normal ladder from 3×8 |
 | Pain that holds progression, `injuryStop` | 8+, or 5+ on 3 days in 7; race phase only | 5+, or 3+ on 2 days in 7; every block |
-| Pain veto, `READINESS.painVeto.level` | 8 | 6 |
-| Pain deduction, `READINESS.pain.level` | 5 | 3 |
+| Pain veto, `READINESS.painVeto.level` | 8 | 6 (proposal) |
+| Pain deduction, `READINESS.pain.level` | 5 | 3 (proposal) |
+
+Decided with the user:
+
+- **+5 %, 2:1 and the 24 km / 150 min ceiling** as above. 2:1 is the default a block suggestion uses, not a lock.
+- **The threshold session stays.** Varsam is not "long run and zone 2": a runner who only runs easy stops improving, and a controlled threshold session is the cheapest quality there is. What goes are the extra undertröskel sessions. The ladder starts one rung lower, at 3×6 min, so the first weeks ask less of a body that is coming back.
+- **The pain limits hold progression in every block**: 5 or more once, or 3 or more on two days within 7. The veto and readiness deductions are still a proposal.
 
 The spike rule (10 % over the longest run in 30 days) is already strict and stays. The pain limits follow the pain-monitoring model used in knee and Achilles rehab: pain up to about 3/10 during a run is acceptable if it has settled by the next morning.
 
-## The one-tap pain question
+## The one-tap pain question (decided 2026-12-03: for every runner)
 
-The guards above only work if pain is logged, and a runner who mostly follows Garmin will not open the pain log. For Varsam, Fartlek asks about the recurring area in one tap: "Knät idag? 0–10" in the morning notification and after a synced run. A higher number than yesterday's counts as a rising area (already a readiness deduction).
+The guards above only work if pain is logged, and a runner who mostly follows Garmin will not open the pain log. Fartlek asks about the area in one tap: "Knät idag? 0–10" in the morning notification and after a synced run. It is not tied to Varsam: **every runner** with a recurring area (from the wizard, or from pain logged lately) gets it. A higher number than yesterday's counts as a rising area (already a readiness deduction).
+
+## Varsam for a while (decided 2026-12-03)
+
+An injury can strike a robust runner too. Varsam can be picked **for a period**, 8 weeks by default, from Inställningar or from the pain card. When it ends Fartlek asks whether to go back to Standard; it never switches back by itself. The next block planned after the switch uses the new numbers; a running block is changed only through the existing re-plan.
 
 ## How it fits the code
 
@@ -63,7 +74,9 @@ The guards above only work if pain is logged, and a runner who mostly follows Ga
 
 ## Open questions
 
+- **Should an injury stop suggest Varsam for 8 weeks?** It would be the natural place for the offer; the runner still chooses.
+
 - **A beginner profile.** A new runner differs from an injury-prone experienced one: they need run-walk and time-based sessions more than low pain limits. Until run-walk is a session type, a beginner gets Varsam plus the engine's no-history start.
 - **Age.** Older runners recover more slowly, which speaks for 2:1. Ask for an age band, or leave it to the injury questions?
 - **Uphill quality and run-walk as session types** for Varsam: worth building, or later?
-- **The values in the table** are a first proposal and should be checked against the simulator and [the engine's evidence](../research/fartlek-engine-evidence.md) before building.
+- **The cost of Varsam** in peak week and long-run ladder should be checked in the simulator before building, and the values set against [the engine's evidence](../research/fartlek-engine-evidence.md).

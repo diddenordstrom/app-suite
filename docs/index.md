@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-03 · decision · Fartlek: Varsam's values settled, pain question for everyone ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek: runner profiles from a welcome wizard (proposal) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek: readiness count-up on Home, taps kept during tab fades ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek moves between screens with view transitions ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-03 · decision · Fartlek judges threshold laps, rTSS and easy pace on GAP ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek judges pace on GAP ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · note · get_methodology tells Claude how Fartlek reads training ([log/2026-12.md](log/2026-12.md))
-- 2026-12-02 · decision · Fartlek gets a read-only MCP endpoint with its own OAuth server ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -62,7 +62,7 @@
 - [Fartlek's today's form is 10 minus a list of deductions](decisions/fartlek-readiness.md): Dagsform is built from sliding, weighted deductions (HRV, soreness, km ACWR, resting HR, pain, form, sleep); the verdict follows the score; pain 8+ vetoes for 3 days; mood and Body Battery are out _(decision · accepted · 2026-11-11)_
 - [Fartlek roadmap: progress graphs for data nerds, today first](decisions/fartlek-roadmap.md): Who Fartlek is for (self-coached, data-loving marathon runners), what it won't try to be, and the build order from late 2026 to the 2028 triathlon _(decision · accepted · 2026-11-30)_
 - [Fartlek's engine sizes easy runs from the week and asks for another run day](decisions/fartlek-run-days.md): Easy runs are a share of the week's km (so fewer, longer ones as volume grows), and a suggested week or new block that needs more run days than the runner has asks which day to add, then simulates again; nothing is locked _(decision · accepted · 2026-11-25)_
-- [Fartlek runner profiles: a welcome wizard asks about the body, and "Varsam" tightens the guards](decisions/fartlek-runner-profiles.md): Proposal for a few questions in Mål till plan that pick a runner profile (Varsam or Standard); a profile is a preset of the engine's numbers and may only tighten its injury guards, never loosen them; experience is read from Garmin, not asked; a one-tap pain question for the area that keeps coming back _(decision · open · 2026-12-03)_
+- [Fartlek runner profiles: a welcome wizard asks about the body, and "Varsam" tightens the guards](decisions/fartlek-runner-profiles.md): A few questions in Mål till plan suggest a runner profile (Varsam or Standard); a profile is a preset of the engine's numbers and may only tighten its injury guards, never loosen them; Varsam grows 5 %, runs 2:1 blocks, caps the long run at 24 km / 150 min, keeps long run plus threshold (from 3×6) and holds progression at lower pain; it can be picked for a while (8 weeks) after an injury; every runner gets a one-tap pain question _(decision · accepted · 2026-12-03)_
 - [Fartlek compares the same session over time](decisions/fartlek-same-session.md): Runs of a structured session are grouped by the fingerprint of their quality work (reps × length × target kind, rest ignored) and compared on GAP pace, HR and efficiency, on the activity page and on Trends, from the third run on _(decision · accepted · 2026-11-13)_
 - [Fartlek adds a second and a third quality session, undertröskel, each with a ladder of its own](decisions/fartlek-second-threshold.md): From five run days and 20 % of the week's km a second session just under threshold ("undertröskel", about half-marathon pace) climbs 6×5 → 4×8 → 3×12 → 5×8 min while threshold stays on 3×8; from six run days and 25 % a third, short undertröskel reps (10×3 → 12×3 → 8×4 → 10×4), may sit the day before an all-easy long run; easy runs stay under 75 minutes; a card on Utveckling and a line in the week suggestion say when each comes; a lighter week no longer resets the threshold ladder _(decision · accepted · 2026-12-02)_
 - [Fartlek session builder, strides and own templates](decisions/fartlek-session-builder.md): Sessions are built row by row in one shared builder (workout dialog, week and block suggestions, block editor); strides as a step target and `+ strides` in block text; the week engine puts strides on two easy runs; own templates saved from the builder _(decision · accepted · 2026-11-13)_
