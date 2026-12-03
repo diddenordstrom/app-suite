@@ -19,6 +19,7 @@ import { ToWatch, WatchAddOnHint } from "../watch";
 import { PUSH_DAYS } from "@/shared/intervalsdoc";
 import { CreateBlockDialog, type BlockApplied } from "../suggestblock";
 import { MoreMenu } from "../moremenu";
+import { PlanSkeleton } from "../skeletons";
 
 type Dialog =
   | { kind: "workout"; workout: Workout | null; date: string; week: WeekSummary }
@@ -130,6 +131,7 @@ export function Plan() {
       <DragHint />
       <ErrorText>{error ?? dragError}</ErrorText>
 
+      {!data && !error && <PlanSkeleton weeks={view === "week" ? 1 : 5} />}
       {data && (
         <div className="space-y-3">
           <div className="hidden gap-1 px-1 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[10rem_repeat(7,minmax(0,1fr))]">
