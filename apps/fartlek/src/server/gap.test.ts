@@ -10,7 +10,8 @@ import type { ActivityLoad } from "../shared/load";
 
 /*
  * Grade-adjusted pace on the server: a run's GAP ratio is extracted with its efforts (and re-extracted for runs
- * stored with an older EFFORTS_VERSION, which the startup backfill does), and rTSS reads it from the activity row.
+ * stored with an older EFFORTS_VERSION, which the startup backfill does), and rTSS and the easy-pace trend read it from
+ * the activity row.
  */
 
 const ORIGIN = "http://localhost:5173";
@@ -73,5 +74,31 @@ describe("rTSS on grade-adjusted pace, stored with the efforts", () => {
     expect(repo.getActivity(db, 1, "r:old")!.gapRatio).toBeNull();
     expect(ensureEfforts(db, 1, 10_000)).toBe(0);
     expect(repo.getActivity(db, 1, "r:old")!.gapRatio).toBeCloseTo(ratio, 9);
+  });
+});
+
+describe("easy pace at easy heart rate on grade-adjusted pace", () => {
+  type Easy = { id: string; pace: number; rawPace: number; bandPace: number | null; bandRawPace: number | null };
+
+  it("the trend reads a hilly easy run on GAP, keeps the raw pace beside it, and leaves a flat run as it was", async () => {
+    const { db, app, today } = await setup();
+    const settings = await (await app.request("/api/settings")).json() as Record<string, unknown>;
+    expect((await app.request("/api/settings", json({ ...settings, easyLow: 130, easyHigh: 150 }, "PUT"))).status).toBe(200);
+    addRun(db, "e:hilly", addDays(today, -3), { secs: 2400, pace: 360, hr: 140, grade: 0.05 });
+    addRun(db, "e:flat", addDays(today, -2), { secs: 2400, pace: 360, hr: 140, grade: 0 });
+    addRun(db, "e:noalt", addDays(today, -1), { secs: 2400, pace: 360, hr: 140, grade: null });
+    ensureEfforts(db, 1, 10_000);
+
+    const easy = ((await (await app.request("/api/trends?range=3m")).json()) as { easy: Easy[] }).easy;
+    const of = (id: string) => easy.find((e) => e.id === id)!;
+    // The band pace: up a 5 % hill and down again is worth more than the raw 6:00/km.
+    expect(of("e:hilly").bandRawPace).toBeCloseTo(360, 0);
+    expect(of("e:hilly").bandPace!).toBeLessThan(of("e:hilly").bandRawPace! - 5);
+    // The run's pace (the chart without an easy band) moves the same way, from the stored GAP ratio.
+    expect(of("e:hilly").pace).toBeLessThan(of("e:hilly").rawPace - 5);
+    for (const id of ["e:flat", "e:noalt"]) {
+      expect(of(id).bandPace!).toBeCloseTo(of(id).bandRawPace!, 6);
+      expect(of(id).pace).toBeCloseTo(of(id).rawPace, 6);
+    }
   });
 });

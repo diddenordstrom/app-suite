@@ -9,6 +9,7 @@ import { summarizeMonth } from "../../shared/compliance";
 import { countdown, goalPace, neededThreshold, painTrends, readiness } from "../../shared/recovery";
 import { proposeThreshold, rangeCheck, sessionPoint, thresholdOn, intervalLaps, judgedPace, withGap } from "../../shared/threshold";
 import { gradeEasy, paceInBand } from "../../shared/zones";
+import { trustedRatio } from "../../shared/gap";
 import { compareWithThreshold, csZones } from "../../shared/criticalspeed";
 import { carbsPerHour, durability, fuelAdvice, giScore, srpeLoad } from "../../shared/activitylog";
 import { longestStep } from "../../shared/blocks";
@@ -207,9 +208,14 @@ export function overviewRoutes(db: Db) {
       const m = metrics.get(a.id)!;
       const stream = s.easyLow && s.easyHigh && a.hasDetail ? repo.getStream(db, ctx.userId, a.id) : null;
       const band = stream ? paceInBand(stream, s.easyLow!, s.easyHigh!) : null;
+      // Easy pace is grade-adjusted when the run has altitude (shared/gap.ts), so a hilly route isn't read as lost
+      // fitness; `rawPace` and `bandRawPace` keep the plain pace.
+      const rawPace = a.distanceM ? a.durationS / (a.distanceM / 1000) : null;
+      const ratio = trustedRatio(a.gapRatio);
       return {
-        id: a.id, date: a.date, km: a.distanceM / 1000, hr: a.avgHr, pace: a.distanceM ? a.durationS / (a.distanceM / 1000) : null,
-        score: m.easyScore, grade: m.easyScore == null ? null : gradeEasy(m.easyScore), bandPace: band?.pace ?? null, bandHr: band ? Math.round(band.hr) : null,
+        id: a.id, date: a.date, km: a.distanceM / 1000, hr: a.avgHr, pace: rawPace != null && ratio != null ? rawPace / ratio : rawPace, rawPace,
+        score: m.easyScore, grade: m.easyScore == null ? null : gradeEasy(m.easyScore),
+        bandPace: band ? band.gapPace ?? band.pace : null, bandRawPace: band?.pace ?? null, bandHr: band ? Math.round(band.hr) : null,
         cadence: lapCadence(lapsOf.get(a.id) ?? []),
       };
     }).reverse();

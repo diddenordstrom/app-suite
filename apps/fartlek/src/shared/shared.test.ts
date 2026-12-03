@@ -194,6 +194,17 @@ describe("zones + threshold", () => {
     expect(paceInBand(stream, 120, 160)).toBeNull();
     const long = { t: Array.from({ length: 80 }, (_, i) => i * 5), hr: Array(80).fill(145), speed: Array(80).fill(3.333), alt: Array(80).fill(null) };
     expect(Math.round(paceInBand(long, 140, 150)!.pace)).toBe(300);
+    expect(paceInBand(long, 140, 150)!.gapPace).toBeNull();
+  });
+  it("pace in the easy band is grade-adjusted with altitude, as it was on the flat", () => {
+    // 400 s at 3 m/s: up 5 % for the first half, down for the second.
+    const t = Array.from({ length: 81 }, (_, i) => i * 5);
+    const alt = (grade: number) => t.map((x) => 50 + 3 * grade * (x <= 200 ? x : 400 - x));
+    const s = (grade: number) => ({ t, hr: t.map(() => 145), speed: t.map(() => 3), alt: alt(grade) });
+    const hilly = paceInBand(s(0.05), 140, 150)!;
+    expect(hilly.pace).toBeCloseTo(1000 / 3, 6);
+    expect(hilly.gapPace!).toBeLessThan(hilly.pace - 5);
+    expect(paceInBand(s(0), 140, 150)!.gapPace).toBeCloseTo(1000 / 3, 6);
   });
   it("distribution", () => {
     expect(intensityDistribution([[50, 30, 10, 5, 5]]).low).toBeCloseTo(0.8);

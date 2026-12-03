@@ -172,7 +172,7 @@ export function ActivityPage() {
               }))} />
             {data.bandPace && (
               <p className="mt-2 text-xs text-muted-foreground">
-                {t("activity.inBand", { low: settings.easyLow ?? "", high: settings.easyHigh ?? "", time: fmtDuration(data.bandPace.secs), pace: fmt.pace(data.bandPace.pace), hr: Math.round(data.bandPace.hr) })}
+                {t("activity.inBand", { low: settings.easyLow ?? "", high: settings.easyHigh ?? "", time: fmtDuration(data.bandPace.secs), pace: data.bandPace.gapPace != null && Math.abs(data.bandPace.gapPace - data.bandPace.pace) >= 2 ? `${fmt.pace(data.bandPace.pace)} (${t("pva.gap", { pace: fmt.pace(data.bandPace.gapPace) })})` : fmt.pace(data.bandPace.pace), hr: Math.round(data.bandPace.hr) })}
               </p>
             )}
           </Card>

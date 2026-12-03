@@ -37,7 +37,8 @@ A score out of 10 for "is the body up for today's session?", 10 minus deductions
 
 ## Reading a single run (get_activity)
 - planned shows the session the run counts for and, for structured sessions, how each step went (in target, too fast, too slow). Judge reps by the steps and the laps, not by the run's average pace.
-- The heart-rate histogram and bandPace show where the run was spent; durability and cadence are in the detail.
+- The heart-rate histogram and bandPace show where the run was spent (bandPace.pace is raw, bandPace.gapPace grade-adjusted); durability and cadence are in the detail.
+- In get_trends, easy pace (easy[].pace, and bandPace at easy heart rate) is grade-adjusted where the run has altitude; rawPace and bandRawPace are the plain pace.
 - log holds the runner's own rating (RPE 1–10), carbs per hour, stomach symptoms and a free note; pain holds logged pain by area. Weigh these against the numbers: a run that looked fine but was rated very hard, or pain that rises over several runs, matters more than one pace.
 
 ## Giving feedback with this
