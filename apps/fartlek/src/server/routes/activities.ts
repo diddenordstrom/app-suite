@@ -7,7 +7,7 @@ import { ctxFor, runMetrics, sessionForActivity, stepMatchWithStream, weekSummar
 import { addDays } from "../../shared/dates";
 import { DETAIL_VERSION, garminProviderFor } from "../sync";
 import { afterResult, raceCandidate } from "../races";
-import { thresholdOn, intervalLaps, lapPace, rangeCheck } from "../../shared/threshold";
+import { thresholdOn, intervalLaps, judgedPace, lapPace, rangeCheck, withGap } from "../../shared/threshold";
 import { hrHistogram, paceInBand } from "../../shared/zones";
 import { looksLikeThreshold } from "../../shared/matching";
 import { PAIN_AREAS, type Activity, type Stream } from "../../shared/types";
@@ -63,10 +63,11 @@ export function activityRoutes(db: Db, config: Config) {
     const a = repo.getActivity(db, ctx.userId, c.req.param("id"));
     if (!a) return c.json({ error: "not found" }, 404);
     const m = runMetrics(ctx, a);
-    const laps = repo.getLaps(db, ctx.userId, a.id);
+    const stream = a.hasDetail ? repo.getStream(db, ctx.userId, a.id) : null;
+    // Threshold laps are judged on grade-adjusted pace when the stream has altitude, else on raw pace.
+    const laps = withGap(repo.getLaps(db, ctx.userId, a.id), stream);
     const est = thresholdOn(ctx.thresholds, a.date);
     const ivIdx = new Set(intervalLaps(laps, est?.paceSecPerKm).map((l) => l.index));
-    const stream = a.hasDetail ? repo.getStream(db, ctx.userId, a.id) : null;
     const log = repo.getLog(db, ctx.userId, a.id);
     const step = stream ? Math.max(1, Math.ceil(stream.t.length / 400)) : 1;
     const row = db.select({ s: t.activities.detailStatus, e: t.activities.detailError }).from(t.activities).where(and(eq(t.activities.userId, ctx.userId), eq(t.activities.id, a.id))).get();
@@ -76,7 +77,8 @@ export function activityRoutes(db: Db, config: Config) {
       detailStatus: row?.s, detailError: row?.e,
       laps: laps.map((l) => {
         const isInterval = a.thresholdFlag && ivIdx.has(l.index);
-        return { ...l, pace: l.distanceM > 0 ? lapPace(l) : null, isInterval, range: isInterval && est?.paceSecPerKm ? rangeCheck(lapPace(l), est.paceSecPerKm) : null };
+        const gapPace = l.gapM != null && l.gapM > 0 ? judgedPace(l) : null;
+        return { ...l, pace: l.distanceM > 0 ? lapPace(l) : null, gapPace, isInterval, range: isInterval && est?.paceSecPerKm ? rangeCheck(judgedPace(l), est.paceSecPerKm) : null };
       }),
       estimate: est,
       histogram: stream ? hrHistogram(stream) : [],

@@ -85,7 +85,7 @@ export interface ActivityDetail {
   metrics: { zoneSecs: ZoneSecs | null; easyScore: number | null; load: ActivityLoad; trimp: number | null };
   detailStatus: string;
   detailError: string | null;
-  laps: (Lap & { pace: number | null; isInterval: boolean; range: "in" | "above" | "below" | null })[];
+  laps: (Lap & { pace: number | null; gapPace: number | null; isInterval: boolean; range: "in" | "above" | "below" | null })[];
   estimate: Threshold | null;
   histogram: { bpm: number; secs: number }[];
   bandPace: { pace: number; hr: number; secs: number } | null;

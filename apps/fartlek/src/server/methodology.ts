@@ -18,7 +18,7 @@ Five heart-rate zones from the runner's max heart rate (get_profile shows maxHr,
 - Intensity distribution is meant to be about 80 % easy by time over a block (get_stats shows easyShare and time in zones). Most gains come from keeping easy days easy so the hard days can be hard.
 
 ## Pace
-Threshold pace is the runner's own estimate, kept as a history with dates (get_profile, thresholds). A threshold session's reps are judged against it. Undertröskel (sub-threshold) reps are a little slower than threshold pace: they tire less and let a second quality session fit in. Pace bands for steps come from the threshold and the race goal.
+Threshold pace is the runner's own estimate, kept as a history with dates (get_profile, thresholds). Pace targets and threshold pace are flat-ground paces, so Fartlek judges pace on grade-adjusted pace (GAP) when the run has altitude, else on raw pace. A threshold session's reps (which laps count as work, whether they were in range, the threshold trend and the proposed new estimate) are judged against it on GAP; laps show raw pace with gapPace beside it. Undertröskel (sub-threshold) reps are a little slower than threshold pace: they tire less and let a second quality session fit in. Pace bands for steps come from the threshold and the race goal.
 
 ## Load, fitness, fatigue and form
 - Load per activity: rTSS from pace against threshold pace for road runs (about 100 for an hour at threshold), else a heart-rate load, else duration. Other sports count partly: a hike half towards fitness and 70 % towards fatigue, a bike 70 %, strength a fixed amount per minute.

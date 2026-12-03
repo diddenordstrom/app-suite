@@ -207,7 +207,7 @@ export function ActivityPage() {
                   <td className="py-1 pr-3">{l.index + 1}</td>
                   <td className="pr-3">{fmt.dist(l.distanceM / 1000, 2)}</td>
                   <td className="pr-3">{fmtDuration(l.durationS)}</td>
-                  <td className="pr-3">{fmt.pace(l.pace)}</td>
+                  <td className="pr-3">{fmt.pace(l.pace)}{l.isInterval && l.pace != null && l.gapPace != null && Math.abs(l.gapPace - l.pace) >= 2 && <div className="text-xs font-normal text-muted-foreground">{t("pva.gap", { pace: fmt.pace(l.gapPace) })}</div>}</td>
                   <td className="pr-3">{l.avgHr ? Math.round(l.avgHr) : "–"}</td>
                   {lapCad && <td className="pr-3">{l.cadence ?? "–"}</td>}
                   {lapElev && <td className="whitespace-nowrap pr-3">{l.elevGain != null || l.elevLoss != null ? `+${Math.round(toElev(l.elevGain ?? 0))} / −${elevText(l.elevLoss ?? 0)}` : "–"}</td>}

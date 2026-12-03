@@ -7,7 +7,7 @@ import { blockEnd, blockOn } from "../../shared/blocks";
 import { addDays, monthEnd, monthStart, range, daysBetween } from "../../shared/dates";
 import { summarizeMonth } from "../../shared/compliance";
 import { countdown, goalPace, neededThreshold, painTrends, readiness } from "../../shared/recovery";
-import { proposeThreshold, rangeCheck, sessionPoint, thresholdOn, intervalLaps, lapPace } from "../../shared/threshold";
+import { proposeThreshold, rangeCheck, sessionPoint, thresholdOn, intervalLaps, judgedPace, withGap } from "../../shared/threshold";
 import { gradeEasy, paceInBand } from "../../shared/zones";
 import { compareWithThreshold, csZones } from "../../shared/criticalspeed";
 import { carbsPerHour, durability, fuelAdvice, giScore, srpeLoad } from "../../shared/activitylog";
@@ -68,10 +68,13 @@ function thresholdPoints(ctx: Ctx) {
   const lapMap = repo.lapsByActivity(ctx.db, ctx.userId);
   return flagged.map((a) => {
     const est = thresholdOn(ctx.thresholds, a.date);
-    const p = sessionPoint({ date: a.date, laps: lapMap.get(a.id) ?? [] }, est?.paceSecPerKm);
+    // Judged on grade-adjusted pace when the stream has altitude (shared/gap.ts), else on raw pace.
+    const raw = lapMap.get(a.id) ?? [];
+    const laps = raw.length && a.hasDetail ? withGap(raw, repo.getStream(ctx.db, ctx.userId, a.id)) : raw;
+    const p = sessionPoint({ date: a.date, laps }, est?.paceSecPerKm);
     if (!p) return null;
-    const iv = intervalLaps(lapMap.get(a.id) ?? [], est?.paceSecPerKm);
-    const inRange = est?.paceSecPerKm ? iv.filter((l) => rangeCheck(lapPace(l), est.paceSecPerKm!) === "in").length : null;
+    const iv = intervalLaps(laps, est?.paceSecPerKm);
+    const inRange = est?.paceSecPerKm ? iv.filter((l) => rangeCheck(judgedPace(l), est.paceSecPerKm!) === "in").length : null;
     return { ...p, activityId: a.id, name: a.name, inRange };
   }).filter((p): p is NonNullable<typeof p> => !!p).sort((a, b) => a.date.localeCompare(b.date));
 }
