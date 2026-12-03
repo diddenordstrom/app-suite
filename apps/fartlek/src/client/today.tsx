@@ -13,6 +13,7 @@ import { FEELS, type Feel, type KeyFix, type Rebalance, type TooHard } from "@/s
 import { STUDY_URL } from "./suggestweek";
 import { plannedKmOf } from "@/shared/compliance";
 import { KEY_SIGNALS } from "@/shared/recovery";
+import { useCountUp } from "./countup";
 import { KEY_TYPES, type Workout } from "@/shared/types";
 
 /*
@@ -61,6 +62,8 @@ export function TodayCard({ data, onChanged, signals, checkin }: { data: HomeDat
 /** The score, the verdict and its advice; what took the score down is behind ⓘ, only when asked. */
 export function Score({ data }: { data: HomeData }) {
   const { score, verdict, signals, uncertain, veto } = data.readiness;
+  // Counts up from 0 the first time a score shows in this app session; the bar fills along with it.
+  const shown = useCountUp(score);
   if (score == null) return <p className="text-sm text-muted-foreground">{t("form.noData")}</p>;
   const tone = uncertain ? "text-muted-foreground" : verdict === "fine" ? "text-success" : verdict === "stop" ? "text-danger" : "text-warning";
   const bar = uncertain ? "bg-muted-foreground" : verdict === "fine" ? "bg-success" : verdict === "stop" ? "bg-danger" : "bg-warning";
@@ -70,7 +73,14 @@ export function Score({ data }: { data: HomeData }) {
   return (
     <div className="space-y-2">
       <div className="flex items-baseline gap-3">
-        <span className={`font-display text-6xl leading-none font-medium tracking-tight tabular-nums ${uncertain ? "text-muted-foreground" : ""}`}>{score}{uncertain && "*"}<span className="text-lg font-normal text-muted-foreground">{t("form.outOf")}</span></span>
+        <span className={`font-display text-6xl leading-none font-medium tracking-tight tabular-nums ${uncertain ? "text-muted-foreground" : ""}`}>
+          <span className="sr-only">{score}{uncertain && "*"}{t("form.outOf")}</span>
+          <span aria-hidden>
+            {/* The final number holds the width while the counting one sits on top of it, so nothing moves. */}
+            <span className="inline-grid text-right"><span className="invisible col-start-1 row-start-1">{score}</span><span className="col-start-1 row-start-1">{Math.round(shown)}</span></span>
+            {uncertain && "*"}<span className="text-lg font-normal text-muted-foreground">{t("form.outOf")}</span>
+          </span>
+        </span>
         <span className={`font-display text-2xl italic ${tone}`}>{t(`form.${verdict}`)}</span>
         <span className="ml-auto self-center">
           <InfoTip label={t("today.why", { score })}>
@@ -81,7 +91,11 @@ export function Score({ data }: { data: HomeData }) {
         </span>
       </div>
       <div className="flex gap-1" role="img" aria-label={`${score}${t("form.outOf")}`}>
-        {Array.from({ length: 10 }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < score ? bar : "bg-muted"}`} />)}
+        {Array.from({ length: 10 }, (_, i) => (
+          <span key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+            <span className={`block h-full w-full origin-left rounded-full ${bar}`} style={{ transform: `scaleX(${Math.min(1, Math.max(0, shown - i))})` }} />
+          </span>
+        ))}
       </div>
       {veto && <p className="text-sm font-medium">{t("form.veto", { level: painLevel })}</p>}
       <p className={`text-sm ${verdict === "fine" ? "text-muted-foreground" : "font-medium"}`}>{verdict === "fine" ? t("form.allGood") : t(`verdict.${verdict}`)}</p>
