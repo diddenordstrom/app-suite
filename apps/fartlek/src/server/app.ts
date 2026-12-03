@@ -75,7 +75,7 @@ export function createApp(db: Db, config: Config, deps: { fetch?: typeof fetch; 
   authed.route("/", tuningRoutes(db, auth.requireAdmin));
   authed.route("/", gymRoutes(db));
   authed.route("/", statsRoutes(db));
-  authed.route("/", simRoutes());
+  authed.route("/", simRoutes(db));
   authed.route("/", push.routes());
   authed.route("/", morning.routes());
   // Claude connects here: OAuth (signing in through the same provider) and a read-only MCP endpoint.

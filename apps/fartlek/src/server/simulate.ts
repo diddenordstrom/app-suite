@@ -31,7 +31,9 @@ export interface SimInput {
   threshold?: { pace: number; hr: number };
   maxHr?: number;
   /** The race the plan leads to: in its `inWeeks`th week from the start, on `day` (weekday, 0 = Sunday, the default). */
-  race?: { inWeeks: number; distanceKm?: number; goalSeconds?: number; priority?: "A" | "B"; day?: number };
+  race?: { inWeeks: number; distanceKm?: number; goalSeconds?: number; priority?: "A" | "B"; day?: number;
+    /** The runner's cap on a build week's km (`races.peak_km`, docs/decisions/fartlek-long-run-ceiling.md); none by default. */
+    peakKm?: number };
   /** Weeks to plan without a race (default 12). */
   weeks?: number;
   /** The rhythm asked for where no race decides it. */
@@ -51,6 +53,8 @@ export interface SimInput {
 export interface SimWeek {
   weekStart: ISODate; block: string; role: WeekRole; phase: string | null;
   km: number; longKm: number | null;
+  /** The planned time of the week's runs (seconds), each at the time that gives its planned load: km ÷ this is the mean planned pace. */
+  runSecs: number;
   /** The sessions as short codes: E8 easy, L21 long, T9 threshold [reps], G60 gym, X45 cross-training, ² a double. */
   sessions: string;
   /** The deepest daily form in the week and the form the day after it, as shares of fitness, and fitness at its end. */
@@ -154,7 +158,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
     const day = input.race.day ?? 0;
     const date = addDays(start, (input.race.inWeeks - 1) * 7 + ((day + 6) % 7));
     const distanceKm = input.race.distanceKm ?? 42.195;
-    const r = await send("/api/races", { name: "Simulated race", date, priority: input.race.priority ?? "A", distanceKm, ...(input.race.goalSeconds ? { goalSeconds: input.race.goalSeconds } : {}) });
+    const r = await send("/api/races", { name: "Simulated race", date, priority: input.race.priority ?? "A", distanceKm, ...(input.race.goalSeconds ? { goalSeconds: input.race.goalSeconds } : {}), ...(input.race.peakKm ? { peakKm: input.race.peakKm } : {}) });
     race = { id: Number((r as { id?: number }).id ?? (await get<{ id: number }[]>("/api/races"))[0].id), date, distanceKm };
   }
   const end = race ? addDays(weekStartOf(race.date, "monday"), 6) : addDays(start, (Math.min(MAX_WEEKS, input.weeks ?? 12)) * 7 - 1);
@@ -206,6 +210,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
         weekStart: w.weekStart, block: names[i] ?? "", role: w.role,
         phase: road?.weeks.find((x) => x.weekStart === w.weekStart)?.phase ?? null,
         km: r1(runs.reduce((a, it) => a + it.km, 0)), longKm: runs.filter((it) => it.type === "long").reduce<number | null>((m, it) => Math.max(m ?? 0, it.km), null),
+        runSecs: Math.round(runs.filter((it) => it.km > 0).reduce((a, it) => a + secsFor(it), 0)),
         sessions: w.items.map(code).join(" "), away: awayCode(input.away ?? [], w.weekStart), formPct: e ? Math.round(e.lowPct) : 0, endPct: e ? Math.round(e.formPct) : 0, ctl: e ? r1(e.ctl) : 0,
       });
     });
