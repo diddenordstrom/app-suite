@@ -50,7 +50,7 @@ Marking a period doesn't re-plan blocks already made: their sessions stay until 
 
 1. **Engine (built 2026-12-03):** `away_periods` table and `GET/POST/DELETE /api/away`, `AwayWeek` in `BlockSeed`, the skeleton and the track, the check-in filter, and `away` in the [simulator](fartlek-simulator.md)'s input (`sim/marathon-holiday.json`).
 2. **Scenarios** use the same input: "what does the holiday in week 29 cost?" ([fartlek-scenarios.md](fartlek-scenarios.md)).
-3. **UI:** periods in the [plan calendar](fartlek-plan-calendar.md) (select days, pick a kind), shown on the road, and a re-plan offer when a period touches a block already made.
+3. **UI:** periods in the [plan calendar](fartlek-plan-calendar.md). Built 2026-12-03: "Markera frånvaro…" in the page's and each week's ⋯ menu (from, to, kind, runs a week for `easy`, a label); away days are hatched with the period's label and kind on its first day in the row, which opens it to remove (no editing: remove and mark again); the road shows `awayTaper`. Left: a re-plan offer when a period touches a block already made.
 
 ## Open questions
 
