@@ -67,6 +67,12 @@ export function gapMetres(stream: Stream, from: number, to: number): number | nu
   return gs ? metres(stream, gs, from, to)?.gap ?? null : null;
 }
 
+/** A whole run's GAP ratio is believed within these bounds (outside them is a bad altitude trace, and raw pace stands). */
+export const GAP_RATIO = { min: 0.8, max: 1.6 } as const;
+
+/** A run's stored GAP ratio when it can be believed, else null (then raw pace stands). */
+export const trustedRatio = (r: number | null | undefined): number | null => (r != null && r >= GAP_RATIO.min && r <= GAP_RATIO.max ? r : null);
+
 /**
  * Grade-adjusted metres per metre run between two activity seconds (the whole stream by default):
  * above 1 when the hills made it harder, 1 on the flat. Multiply a distance by it, or divide a pace,

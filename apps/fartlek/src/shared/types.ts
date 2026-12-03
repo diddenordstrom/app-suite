@@ -115,6 +115,8 @@ export interface Activity {
   isRun: boolean;
   thresholdFlag: boolean;
   hasDetail: boolean;
+  /** Grade-adjusted metres per metre of the run (shared/gap.ts): above 1 on a hilly run; null or missing without altitude, then raw pace stands. */
+  gapRatio?: number | null;
 }
 
 export const WORKOUT_TYPES = ["easy", "long", "threshold", "intervals", "race", "cross", "strength", "rest"] as const;

@@ -20,7 +20,7 @@ import { SPORT_FACTORS, type ActivityLoad } from "@/shared/load";
 function loadSub(l: ActivityLoad, trimp: number | null): string {
   const f = SPORT_FACTORS[l.sport];
   return [
-    t(`load.method.${l.method}`),
+    t(l.gap ? "load.method.rTSSgap" : `load.method.${l.method}`),
     trimp != null ? `TRIMP ${trimp}` : null,
     l.sport !== "run" ? t("load.counts", { fit: Math.round(f.fitness * 100), fat: Math.round(f.fatigue * 100) }) : null,
   ].filter(Boolean).join(" · ");
@@ -72,7 +72,7 @@ export function Activities() {
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {a.isRun && !a.thresholdFlag && <EasyBadge score={a.easyScore} />}
-                  <Badge title={t("load.by", { method: t(`load.method.${a.load.method}`) })}>{t("load.badge", { load: a.load.load })}</Badge>
+                  <Badge title={t("load.by", { method: t(a.load.gap ? "load.method.rTSSgap" : `load.method.${a.load.method}`) })}>{t("load.badge", { load: a.load.load })}</Badge>
                   <PainChips pain={a.pain} />
                   {a.isRun && (
                     a.thresholdFlag

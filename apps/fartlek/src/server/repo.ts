@@ -64,7 +64,7 @@ export function toActivity(r: ActivityRow): Activity {
     id: r.id, name: r.name, typeKey: r.typeKey, startTimeLocal: r.startTimeLocal, date: r.date,
     distanceM: r.distanceM, durationS: r.durationS, avgHr: r.avgHr, maxHr: r.maxHr, elevationGain: r.elevationGain,
     zoneSecs: z.every((v) => v == null) ? null : (z.map((v) => v ?? 0) as Activity["zoneSecs"]),
-    isRun: r.isRun, thresholdFlag: r.thresholdFlag, hasDetail: r.detailStatus === "done",
+    isRun: r.isRun, thresholdFlag: r.thresholdFlag, hasDetail: r.detailStatus === "done", gapRatio: r.gapRatio,
   };
 }
 
