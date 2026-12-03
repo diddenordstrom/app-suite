@@ -20,6 +20,7 @@ import { PUSH_DAYS } from "@/shared/intervalsdoc";
 import { CreateBlockDialog, type BlockApplied } from "../suggestblock";
 import { MoreMenu } from "../moremenu";
 import { PlanSkeleton } from "../skeletons";
+import { ActivityLink, slide } from "../transitions";
 
 type Dialog =
   | { kind: "workout"; workout: Workout | null; date: string; week: WeekSummary }
@@ -79,7 +80,13 @@ export function Plan() {
     void reload();
   };
 
-  const move = (n: number) => setAnchor(view === "week" ? addDays(anchor, n * 7) : addMonths(anchor, n));
+  /** Step to another week or month; the weeks slide in from the side of travel (nothing slides when the period stays). */
+  const goTo = (next: string) => {
+    const start = (d: string) => (view === "week" ? weekStartOf(d, ws) : monthStart(d));
+    if (start(next) === start(anchor)) { setAnchor(next); return; }
+    slide(start(next) < start(anchor) ? "prev" : "next", () => setAnchor(next));
+  };
+  const move = (n: number) => goTo(view === "week" ? addDays(anchor, n * 7) : addMonths(anchor, n));
   const title = view === "week"
     ? `${fmtDay(from, { day: "numeric", month: "short" })} – ${fmtDay(to, { day: "numeric", month: "short", year: "numeric" })}`
     : fmtDay(monthStart(anchor), { month: "long", year: "numeric" });
@@ -123,17 +130,17 @@ export function Plan() {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <Button variant="ghost" className="h-8 px-2" aria-label={t("plan.previous")} onClick={() => move(-1)}>←</Button>
-          <Button variant="ghost" className="h-8 px-2" onClick={() => setAnchor(todayIn(settings.timezone))}>{t("plan.today")}</Button>
+          <Button variant="ghost" className="h-8 px-2" onClick={() => goTo(todayIn(settings.timezone))}>{t("plan.today")}</Button>
           <Button variant="ghost" className="h-8 px-2" aria-label={t("plan.next")} onClick={() => move(1)}>→</Button>
         </div>
-        <div className="text-sm font-medium">{title}</div>
+        <div className="text-sm font-medium" data-slide="title">{title}</div>
       </div>
       <DragHint />
       <ErrorText>{error ?? dragError}</ErrorText>
 
       {!data && !error && <PlanSkeleton weeks={view === "week" ? 1 : 5} />}
       {data && (
-        <div className="space-y-3">
+        <div className="space-y-3" data-slide="body">
           <div className="hidden gap-1 px-1 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[10rem_repeat(7,minmax(0,1fr))]">
             <div />
             {Array.from({ length: 7 }, (_, i) => <div key={i}>{WEEKDAY_SHORT[weekday(addDays(from, i))]}</div>)}
@@ -293,11 +300,11 @@ function WeekRow({ week, data, compact, month, onOpen, onDrop, onCopy, onTarget,
                 {races.map((r) => <RaceChip key={r.id} race={r} />)}
                 {sessions.map((s) => <SessionChip key={s.workout.id} s={s} compact={compact} tourPick={s.workout.id === tourSessionId(data)} onOpen={() => onOpen(s.workout, d)} />)}
                 {acts.filter((a) => !linked.has(a.id)).map((a) => (
-                  <Link key={a.id} to={`/activities/${encodeURIComponent(a.id)}`}
-                    className="block truncate rounded pl-[1.125rem] text-xs text-muted-foreground hover:bg-accent"
+                  <ActivityLink key={a.id} id={a.id} hint={{ name: a.name, date: a.date, typeKey: a.typeKey }}
+                    className="press block w-fit max-w-full truncate rounded pl-[1.125rem] pr-1 text-xs text-muted-foreground hover:bg-accent"
                     title={t("plan.extraActivity")}>
                     + {a.isRun ? fmt.dist(a.distanceM / 1000) : activityTypeName(a.typeKey)}{!compact && ` · ${fmtDuration(a.durationS)}`}
-                  </Link>
+                  </ActivityLink>
                 ))}
                 {!sessions.length && !acts.length && !races.length && (
                   <button onClick={() => onOpen(null, d)} className="text-xs text-muted-foreground md:hidden">+ {t("plan.add")}</button>
@@ -356,7 +363,7 @@ function SessionChip({ s, compact, tourPick, onOpen }: { s: SessionView; compact
     <button draggable onDragStart={(e) => { e.dataTransfer.setData("text/workout", String(s.workout.id)); e.dataTransfer.effectAllowed = "copyMove"; }}
       onClick={onOpen}
       data-tour={tourPick ? "plan-session" : undefined}
-      className="-mx-1.5 grid w-full cursor-grab grid-cols-[0.75rem_minmax(0,1fr)] items-center gap-x-1.5 rounded px-1.5 py-1 text-left text-xs hover:bg-accent active:cursor-grabbing">
+      className="press -mx-1.5 grid w-full cursor-grab grid-cols-[0.75rem_minmax(0,1fr)] items-center gap-x-1.5 rounded px-1.5 py-1 text-left text-xs hover:bg-accent active:cursor-grabbing">
       <span className="size-[7px] justify-self-center rounded-full" style={{ background: TYPE_COLOR[s.workout.type] }} />
       <span className={cn("truncate font-medium", struck && "text-muted-foreground line-through")}>
         {s.spike && <span className="mr-1 text-warning" title={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })} aria-label={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })}>▲</span>}
@@ -458,7 +465,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
               {session.activity
                 ? <>
                   <span className="text-muted-foreground">{t("session.counts", { name: session.activity.name, dist: fmt.dist(session.activity.distanceM / 1000), how: t(`matchedBy.${session.match!.matchedBy}`) })}</span>
-                  <Link to={`/activities/${encodeURIComponent(session.activity.id)}`} className="whitespace-nowrap text-primary hover:underline">{t("session.openActivity")} →</Link>
+                  <ActivityLink id={session.activity.id} hint={{ name: session.activity.name, date: session.activity.date, typeKey: session.activity.typeKey }} className="whitespace-nowrap text-primary hover:underline">{t("session.openActivity")} →</ActivityLink>
                 </>
                 : <span className="text-muted-foreground">{t("session.noRunLinked")}</span>}
             </div>

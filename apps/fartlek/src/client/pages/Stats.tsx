@@ -10,7 +10,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
 import { StatsSkeleton } from "../skeletons";
-import { BarChart, Button, Card, EmptyState, ErrorText, Field, InfoTip, Input, SegmentedControl, Spinner, StackedBars, cn, useTour } from "../ui";
+import { BarChart, Button, Card, EmptyState, ErrorText, Field, Glider, InfoTip, Input, SegmentedControl, Spinner, StackedBars, cn, useTour } from "../ui";
+import { slide } from "../transitions";
 import { trendsTour } from "../guide";
 import { ProgressView, type ProgressRange } from "./StatsTrends";
 import { KmWeeksChart, KmWeeksLegend } from "../kmweeks";
@@ -141,7 +142,8 @@ function PeriodPage({ prefs, setPrefs, today, loaded, weekStart, onView }: {
     <StatsView data={data} cmp={cmp} choice={choice} ctx={ctx} mode={prefs.mode} compare={prefs.compare} loading={loading} onView={onView}
       onMode={(mode) => setPrefs((p) => ({ ...p, mode }))}
       onCompare={(compare) => setPrefs((p) => ({ ...p, compare }))}
-      onChoose={(c) => setPrefs((p) => ({ ...p, choice: c }))} />
+      onChoose={(c) => setPrefs((p) => ({ ...p, choice: c }))}
+      onStep={(c, dir) => slide(dir, () => setPrefs((p) => ({ ...p, choice: c })))} />
   );
 }
 
@@ -291,7 +293,7 @@ function StatsHeader({ title, question, view, onView, sub, extra }: { title: str
   return (
     <header className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <SegmentedControl aria-label={t("stats.view")} value={view} onChange={(v) => onView?.(v)}
+        <SegmentedControl id="stats-view" aria-label={t("stats.view")} value={view} onChange={(v) => onView?.(v)}
           options={[{ value: "period", label: t("stats.view.period") }, { value: "progress", label: t("stats.view.progress") }]} />
         <div className="flex flex-wrap items-center gap-2">{extra}</div>
       </div>
@@ -304,7 +306,7 @@ function StatsHeader({ title, question, view, onView, sub, extra }: { title: str
   );
 }
 
-export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loading, onView, onMode, onCompare, onChoose }: {
+export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loading, onView, onMode, onCompare, onChoose, onStep }: {
   data: StatsResponse;
   cmp: Comparison;
   choice: Choice;
@@ -317,6 +319,8 @@ export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loadi
   onMode: (m: ColorMode) => void;
   onCompare?: (on: boolean) => void;
   onChoose: (c: Choice) => void;
+  /** The ‹ › arrows: a step back or on in time (slides); without it they choose like any other control. */
+  onStep?: (c: Choice, dir: "prev" | "next") => void;
 }) {
   const { today } = ctx;
   const nameA = labelText(cmp.labelA, today), nameB = labelText(cmp.labelB, today);
@@ -346,8 +350,9 @@ export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loadi
         <Card className="flex items-center gap-2 py-3 text-sm text-muted-foreground" role="status"><Spinner /> {tn("stats.pending", data.pending)}</Card>
       )}
 
-      <PeriodCard data={data} cmp={cmp} choice={choice} ctx={ctx} mode={mode} sides={sides} onChoose={onChoose} />
+      <PeriodCard data={data} cmp={cmp} choice={choice} ctx={ctx} mode={mode} sides={sides} onChoose={onChoose} onStep={onStep ?? ((c) => onChoose(c))} />
 
+      <div className="space-y-5" data-slide="rest">
       {empty ? (
         <>
           <EmptyState title={t(compare ? "stats.emptyTitle" : "stats.emptyTitleOne")}>{t("stats.emptyText")}</EmptyState>
@@ -370,6 +375,7 @@ export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loadi
           <RunsTable data={data} mode={mode} />
         </>
       )}
+      </div>
     </div>
   );
 }
@@ -388,7 +394,9 @@ const Chevron = ({ dir }: { dir: -1 | 1 }) => (
   </svg>
 );
 
-function PeriodCard({ data, cmp, choice, ctx, mode, sides, onChoose }: { data: StatsResponse; cmp: Comparison; choice: Choice; ctx: PeriodContext; mode: ColorMode; sides: Sides; onChoose: (c: Choice) => void }) {
+function PeriodCard({ data, cmp, choice, ctx, mode, sides, onChoose, onStep }: {
+  data: StatsResponse; cmp: Comparison; choice: Choice; ctx: PeriodContext; mode: ColorMode; sides: Sides; onChoose: (c: Choice) => void; onStep: (c: Choice, dir: "prev" | "next") => void;
+}) {
   const fmt = useFmt();
   const { today } = ctx;
   const active = presetOf(choice);
@@ -399,20 +407,21 @@ function PeriodCard({ data, cmp, choice, ctx, mode, sides, onChoose }: { data: S
   const runsA = [...data.runs].reverse(), runsB = [...data.runsB].reverse();
   const totA = duration(runsA), totB = sides.compare ? duration(runsB) : 0;
   const max = Math.max(totA, totB, 1);
-  const arrow = "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-accent disabled:opacity-35 disabled:hover:bg-card";
+  const arrow = "press inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-accent disabled:opacity-35 disabled:hover:bg-card";
 
   return (
     <Card className="space-y-3.5 px-4 pb-3 pt-3.5" aria-label={t("stats.period")} role="region">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-muted p-1" role="group" aria-label={t("stats.period")}>
+        <div className="relative flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-muted p-1" role="group" aria-label={t("stats.period")}>
+          <Glider selector='[aria-pressed="true"]' watch={active} className="rounded-full bg-control shadow-control" />
           {PRESETS.map((p) => {
             const on = active === p;
             const ok = presetAvailable(p, ctx);
             return (
               <button key={p} type="button" aria-pressed={on} disabled={!ok} onClick={() => pickPreset(p)}
                 title={ok ? undefined : t("stats.noBlock")}
-                className={cn("h-[30px] whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition disabled:opacity-40",
-                  on ? "bg-control text-foreground shadow-control" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("press relative h-[30px] whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition disabled:opacity-40",
+                  on ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
                 {t(PRESET_LABEL[p] as Parameters<typeof t>[0])}
               </button>
             );
@@ -429,12 +438,12 @@ function PeriodCard({ data, cmp, choice, ctx, mode, sides, onChoose }: { data: S
       </div>
 
       <div className="flex items-center gap-2">
-        <button type="button" className={arrow} disabled={!prev} onClick={() => prev && onChoose(prev)} aria-label={t("stats.prev")} title={t("stats.prev")}><Chevron dir={-1} /></button>
-        <div className="flex min-w-0 flex-1 flex-col items-center text-center">
+        <button type="button" className={arrow} disabled={!prev} onClick={() => prev && onStep(prev, "prev")} aria-label={t("stats.prev")} title={t("stats.prev")}><Chevron dir={-1} /></button>
+        <div className="flex min-w-0 flex-1 flex-col items-center text-center" data-slide="title">
           <span className="max-w-full truncate text-sm font-semibold">{sides.nameA}</span>
           <span className="text-xs tabular-nums text-muted-foreground">{rangeText(cmp.a)}</span>
         </div>
-        <button type="button" className={arrow} disabled={!next} onClick={() => next && onChoose(next)} aria-label={t("stats.next")} title={t("stats.next")}><Chevron dir={1} /></button>
+        <button type="button" className={arrow} disabled={!next} onClick={() => next && onStep(next, "next")} aria-label={t("stats.next")} title={t("stats.next")}><Chevron dir={1} /></button>
       </div>
 
       {choice.kind === "custom" && (
@@ -448,6 +457,7 @@ function PeriodCard({ data, cmp, choice, ctx, mode, sides, onChoose }: { data: S
         </div>
       )}
 
+      <div className="space-y-3.5" data-slide="body">
       <div className="grid grid-cols-[minmax(2rem,max-content)_minmax(0,1fr)_3rem] items-center gap-x-2.5 gap-y-1.5">
         {sides.compare && <>
           <span className="max-w-24 truncate text-[11px] font-semibold" style={{ color: B_FG }}>{sides.shortB}</span>
@@ -463,6 +473,7 @@ function PeriodCard({ data, cmp, choice, ctx, mode, sides, onChoose }: { data: S
         <svg viewBox="0 0 24 24" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></svg>
         {tm(cmp.note)}
       </p>}
+      </div>
     </Card>
   );
 }

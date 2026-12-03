@@ -1,6 +1,6 @@
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Outlet, useLocation, type RouteObject } from "react-router-dom";
 import { AppShell, Badge, Button, Card, DemoBanner, DemoSignIn, Logo, WhatsNew, type NavItem } from "./ui";
-import { useAuth } from "./auth";
+import { AuthProvider, useAuth } from "./auth";
 import { t } from "./i18n";
 import { SettingsProvider } from "./prefs";
 import { SyncProvider } from "./garminSync";
@@ -36,6 +36,27 @@ const nav = (): NavItem[] => [
   { to: "/settings", tour: "nav-settings", label: t("nav.settings"), icon: <GearIcon className="size-5" />, desktopOnly: true },
 ];
 
+/**
+ * The app's routes, for a data router (main.tsx): only a data router runs navigations as view
+ * transitions, Back included (docs/decisions/fartlek-transitions.md). App is the layout around them.
+ */
+export const routes: RouteObject[] = [{
+  element: <AuthProvider><App /></AuthProvider>,
+  children: [
+    { path: "/", element: <Home /> },
+    { path: "/plan", element: <Plan /> },
+    { path: "/plan/races", element: <Races /> },
+    { path: "/activities", element: <Activities /> },
+    { path: "/activities/:id", element: <ActivityPage /> },
+    { path: "/stats", element: <Stats /> },
+    { path: "/trends", element: <TrendsRedirect /> },
+    { path: "/settings", element: <Settings /> },
+    { path: "/gym", element: <Gym /> },
+    { path: "/gym/history", element: <GymHistory /> },
+    { path: "*", element: <NotFound /> },
+  ],
+}];
+
 export function App() {
   const { user, loading, devMode, demoMode, logout } = useAuth();
   if (loading) return null; // a split second before sign-in is known; the page skeletons take over after
@@ -51,6 +72,7 @@ export function App() {
         logo={Logo}
         nav={nav()}
         mainClassName="max-w-7xl"
+        viewTransition
         footer={
           <div className="space-y-2 text-xs text-muted-foreground">
             {devMode && <Badge tone="warning">{t("shell.devMode")}</Badge>}
@@ -61,24 +83,16 @@ export function App() {
       >
         <ScrollMemory />
         {demoMode && <DemoBanner onEnd={logout} />}
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/plan" element={<Plan />} />
-          <Route path="/plan/races" element={<Races />} />
-          <Route path="/activities" element={<Activities />} />
-          <Route path="/activities/:id" element={<ActivityPage />} />
-          <Route path="/stats" element={<Stats />} />
-          <Route path="/trends" element={<TrendsRedirect />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/gym" element={<Gym />} />
-          <Route path="/gym/history" element={<GymHistory />} />
-          <Route path="*" element={<p className="text-muted-foreground">{t("app.notFound")}</p>} />
-        </Routes>
+        <Outlet />
       </AppShell>
     </FartlekTours>
     </SyncProvider>
     </SettingsProvider>
   );
+}
+
+function NotFound() {
+  return <p className="text-muted-foreground">{t("app.notFound")}</p>;
 }
 
 function SignIn() {
