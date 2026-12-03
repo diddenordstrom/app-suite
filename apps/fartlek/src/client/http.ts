@@ -1,13 +1,15 @@
 import { t } from "./i18n";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { cacheGeneration, fetchInto, markAllStale, peek, revalidate, subscribe } from "./cache";
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly data: unknown = null) { super(message); }
 }
 
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+  const method = opts.method ?? (opts.body !== undefined ? "POST" : "GET");
   const r = await fetch(`/api${path}`, {
-    method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"),
+    method,
     headers: opts.body !== undefined ? { "content-type": "application/json" } : undefined,
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
@@ -17,11 +19,43 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     const msg = data?.errors?.join("\n") ?? data?.error ?? t("error.requestFailed", { status: r.status });
     throw new ApiError(msg, r.status, data);
   }
+  if (method !== "GET") markAllStale(); // a write: every cached copy may be out of date now
   return data as T;
 }
 
-/** Load a GET endpoint; `reload()` refetches, keeping the old data visible meanwhile. */
+const getJson = <T>(path: string) => api<T>(path);
+
+/**
+ * Data for `key` from the shared cache (./cache.ts): a copy seen before renders at once and is
+ * refreshed in the background; the first load shows `loading`. `fetcher` must be stable (module level).
+ * When the key changes, the previous key's data stays visible until the new one arrives.
+ * `reload()` refetches and keeps the current data visible meanwhile.
+ */
+export function useCached<T>(key: string | null, fetcher: (key: string) => Promise<T>) {
+  const sub = useCallback((fn: () => void) => (key ? subscribe(key, fn) : () => {}), [key]);
+  const snap = () => (key ? peek<T>(key) : undefined);
+  const entry = useSyncExternalStore(sub, snap, snap);
+  useEffect(() => { if (key) void revalidate(key, fetcher); }, [key, fetcher]);
+  const reload = useCallback(() => (key ? fetchInto(key, fetcher, true) : Promise.resolve()), [key, fetcher]);
+  const last = useRef<{ data: T; gen: number } | null>(null);
+  const gen = cacheGeneration();
+  if (entry?.data !== undefined) last.current = { data: entry.data, gen };
+  const data = entry?.data ?? (key && last.current?.gen === gen ? last.current.data : null) ?? null;
+  const loading = !!key && (entry ? entry.loading || (entry.data === undefined && !entry.error) : true);
+  return { data, error: entry?.error ?? null, loading, reload };
+}
+
+/** Load a GET endpoint through the cache; `reload()` refetches, keeping the old data visible meanwhile. */
 export function useApi<T>(path: string | null) {
+  return useCached<T>(path, getJson);
+}
+
+/**
+ * Load a GET endpoint past the cache: no copy from an earlier mount, a fetch on every mount and key.
+ * For data that seeds an editor or a draft once (a suggested week or block, a re-plan, the gym draft):
+ * a stale copy there would be edited and written back over newer changes.
+ */
+export function useFreshApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!!path);

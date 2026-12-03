@@ -1,8 +1,9 @@
 import { SameSessionCard } from "../samesession";
 import { RaceBadge, RaceQuestion } from "../raceresults";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, useAction, useApi } from "../http";
+import { api, useAction, useApi, useCached } from "../http";
+import { peek, setData } from "../cache";
 import { useFmt, useSettings } from "../prefs";
 import { ActivityListSkeleton, ActivitySkeleton } from "../skeletons";
 import { Badge, BarChart, BusyButton, Button, Card, CardTitle, EmptyState, ErrorText, Field, Input, Select, Spinner, Stat, Textarea } from "../ui";
@@ -30,22 +31,36 @@ function PainChips({ pain }: { pain: PainEntry[] }) {
   return <>{pain.map((p) => <Badge key={p.id} tone={p.level >= 5 ? "danger" : "warning"} >{painArea(p.area)} {p.level}/10</Badge>)}</>;
 }
 
+interface ActivityList { items: ActivityRow[]; more: boolean }
+const LIST_KEY = "activities:list";
+const PAGE = 30;
+
+/** The list as far as it was paged, refetched in one go (at most 200 per request), so coming back keeps it. */
+async function fetchList(key: string): Promise<ActivityList> {
+  const want = Math.max(PAGE, peek<ActivityList>(key)?.data?.items.length ?? 0);
+  const items: ActivityRow[] = [];
+  let more = true;
+  while (more && items.length < want) {
+    const r = await api<ActivityList>(`/activities?limit=${Math.min(200, want - items.length)}&offset=${items.length}`);
+    items.push(...r.items);
+    more = r.more && r.items.length > 0;
+  }
+  return { items, more };
+}
+
 export function Activities() {
   const fmt = useFmt();
-  const [items, setItems] = useState<ActivityRow[]>([]);
-  const [more, setMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const load = async (offset: number) => {
-    setLoading(true);
-    try {
-      const r = await api<{ items: ActivityRow[]; more: boolean }>(`/activities?limit=30&offset=${offset}`);
-      setItems((prev) => (offset ? [...prev, ...r.items] : r.items));
-      setMore(r.more);
-    } catch (e) { setError((e as Error).message); } finally { setLoading(false); }
-  };
-  useEffect(() => { void load(0); }, []);
-  const flag = useAction((id: string, f: boolean) => api(`/activities/${encodeURIComponent(id)}/flag`, { body: { flag: f } }), () => load(0));
+  const { data, error, loading, reload } = useCached(LIST_KEY, fetchList);
+  const items = data?.items ?? [];
+  const more = data?.more ?? false;
+  const page = useAction(async () => {
+    const r = await api<ActivityList>(`/activities?limit=${PAGE}&offset=${items.length}`);
+    setData<ActivityList>(LIST_KEY, (prev) => {
+      const seen = new Set(prev?.items.map((a) => a.id));
+      return { items: [...(prev?.items ?? []), ...r.items.filter((a) => !seen.has(a.id))], more: r.more };
+    });
+  });
+  const flag = useAction((id: string, f: boolean) => api(`/activities/${encodeURIComponent(id)}/flag`, { body: { flag: f } }), () => void reload());
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -53,8 +68,8 @@ export function Activities() {
         <h1 className="text-2xl font-semibold">{t("nav.activities")}</h1>
         <Link to="/gym/history" className="text-sm text-primary hover:underline">{t("gym.history")} →</Link>
       </div>
-      <ErrorText>{error ?? flag.error}</ErrorText>
-      {!loading && !items.length && <EmptyState title={t("activities.emptyTitle")}>{t("activities.emptyText")}</EmptyState>}
+      <ErrorText>{error ?? flag.error ?? page.error}</ErrorText>
+      {data && !items.length && <EmptyState title={t("activities.emptyTitle")}>{t("activities.emptyText")}</EmptyState>}
       {items.length > 0 && (
         <Card className="p-0">
           <ul className="divide-y divide-border">
@@ -85,8 +100,9 @@ export function Activities() {
           </ul>
         </Card>
       )}
-      {loading && (items.length ? <div className="flex items-center gap-2 text-muted-foreground"><Spinner /> {t("common.loading")}…</div> : <ActivityListSkeleton />)}
-      {more && !loading && <Button variant="outline" onClick={() => load(items.length)}>{t("activities.loadMore")}</Button>}
+      {!data && !error && <ActivityListSkeleton />}
+      {(page.busy || (loading && data)) && <div className="flex items-center gap-2 text-muted-foreground"><Spinner /> {t("common.loading")}…</div>}
+      {more && !page.busy && !loading && <Button variant="outline" onClick={() => page.run()}>{t("activities.loadMore")}</Button>}
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { Stats } from "./pages/Stats";
 import { Settings } from "./pages/Settings";
 import { Gym } from "./pages/Gym";
 import { GymHistory } from "./pages/GymHistory";
+import { ScrollMemory } from "./scrollmemory";
 
 const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
@@ -58,6 +59,7 @@ export function App() {
           </div>
         }
       >
+        <ScrollMemory />
         {demoMode && <DemoBanner onEnd={logout} />}
         <Routes>
           <Route path="/" element={<Home />} />

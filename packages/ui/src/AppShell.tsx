@@ -42,7 +42,7 @@ export function AppShell({ title, logo: Logo, nav, header, footer, action, mainC
   const tabs = (items: NavItem[]) => items.map((n) => <NavLink key={n.to} to={n.to} end={n.to === "/"} className={tab} data-tour={n.tour}>{n.icon}{n.label}</NavLink>);
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
+    <div className="flex min-h-dvh flex-col md:grid md:grid-cols-[15rem_1fr]">
       <aside className="sticky top-0 hidden h-dvh flex-col gap-4 border-r border-border p-4 md:flex">
         <div className="flex items-center gap-2 font-semibold"><Logo className="size-7" />{title}</div>
         {desktop && header && <div className="space-y-2">{header}</div>}
@@ -62,8 +62,9 @@ export function AppShell({ title, logo: Logo, nav, header, footer, action, mainC
         <span className="font-semibold">{title}</span>
         <div className="ml-auto flex min-w-0 items-center gap-2">{!desktop && header}</div>
       </header>
-      <main className={cn("app-main mx-auto w-full max-w-5xl min-w-0 p-4 pb-28 md:p-8", mainClassName)}>
-        {children}
+      {/* main fills the screen and the suite link sits at its foot, so it never rides up into an empty page while one loads. */}
+      <main className={cn("app-main mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col p-4 pb-28 md:p-8", mainClassName)}>
+        <div className="flex-1">{children}</div>
         <div className="mt-10 flex justify-center md:hidden"><SuiteLink /></div>
       </main>
       <nav data-testid="bottom-nav" className="fixed inset-x-0 bottom-0 z-30 flex items-end justify-around bg-background/95 shadow-[0_-1px_0_var(--border)] pb-[max(0px,calc(env(safe-area-inset-bottom)-0.5rem))] backdrop-blur md:hidden">

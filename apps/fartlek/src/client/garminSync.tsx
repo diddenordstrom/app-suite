@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "./http";
+import { markAllStale } from "./cache";
 import type { GarminInfo } from "./types";
 
 export interface SyncResult { added: number; details: number; moreDetails: number }
@@ -33,11 +34,13 @@ export function SyncProvider({ enabled, children }: { enabled: boolean; children
     setError(null);
     const p = api<SyncResult | { skipped: true }>(`/sync${auto ? "?auto=1" : ""}`, { method: "POST" })
       .then((r) => {
+        markAllStale(); // new activities touch every page: no cached copy is trusted without a refetch
         if ("skipped" in r) return;
         setResult(r);
         setVersion((v) => v + 1);
       })
       .catch((e: Error) => {
+        markAllStale();
         setError(e.message);
         setVersion((v) => v + 1); // lastError on the server changed
       })

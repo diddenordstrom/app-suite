@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api, useApi } from "../http";
+import { api, useFreshApi } from "../http";
 import { useSettings } from "../prefs";
 import { Button, Card, CardTitle, Dialog, ErrorText, IconButton, Input, SegmentedControl, Spinner } from "../ui";
 import { fmtDay } from "../bits";
@@ -35,7 +35,7 @@ export function Gym() {
   const [params] = useSearchParams();
   const { settings } = useSettings();
   const date = params.get("date") ?? todayIn(settings.timezone);
-  const { data, error, reload } = useApi<GymDay>(`/gym?date=${date}`);
+  const { data, error, reload } = useFreshApi<GymDay>(`/gym?date=${date}`);
   const [draft, setDraftState] = useState<Draft | null>(() => {
     const d = loadDraft();
     // A session already started is picked up whatever day it is; one not started is for its day only.

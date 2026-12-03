@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { TodayCard } from "../today";
 import { WeekReviewCard } from "../weekreview";
 import { Link } from "react-router-dom";
 import { api, useAction, useApi } from "../http";
 import { useReloadOnSync, useSync } from "../garminSync";
-import { useFmt } from "../prefs";
+import { useFmt, useSettings } from "../prefs";
 import { HomeSkeleton } from "../skeletons";
 import { Badge, BusyButton, Button, Card, CardTitle, Dialog, EmptyState, ErrorText, InfoTip, LineChart, Ring, SegmentedControl, Stat, Sparkline } from "../ui";
 import { EasyBadge, GearIcon, OutcomeBadge, StatusBadge, SyncIcon, fmtAgo, fmtCountdown, fmtDay, workoutText, painArea } from "../bits";
@@ -12,7 +12,7 @@ import { locale, t, tm, tn } from "../i18n";
 import type { HomeData } from "../types";
 import { fmtClock, fmtDuration } from "@/shared/format";
 import { KEY_TYPES, type Msg } from "@/shared/types";
-import { toDate, weekNumber } from "@/shared/dates";
+import { toDate, todayIn, weekNumber, weekStartOf } from "@/shared/dates";
 import { FORM, formState } from "@/shared/load";
 import { READINESS, type Signal, type SignalKey } from "@/shared/recovery";
 
@@ -24,38 +24,56 @@ function useReason() {
     : tm(r);
 }
 
+function HomeHeader({ today, weekStart, block, children }: { today: string; weekStart: string; block?: string | null; children?: ReactNode }) {
+  return (
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold first-letter:uppercase">{fmtDay(today, { weekday: "long", day: "numeric", month: "long" })}</h1>
+        <p className="text-sm text-muted-foreground">
+          {t("plan.weekShort", { week: weekNumber(weekStart) })}
+          {block && <> · {t("home.block", { name: block })}</>}
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        {children}
+        <Link to="/settings" aria-label={t("nav.settings")} data-tour="nav-settings" className="inline-flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-accent md:hidden"><GearIcon /></Link>
+      </div>
+    </header>
+  );
+}
+
 export function Home() {
   const reason = useReason();
   const { data, error, reload } = useApi<HomeData>("/home");
   const fmt = useFmt();
+  const { settings } = useSettings();
   const [view, setView] = useState<"week" | "month">("week");
   const sync = useSync();
   useReloadOnSync(reload);
   const demo = useAction(() => api("/demo", { method: "POST" }), () => location.reload());
 
-  if (error) return <ErrorText>{error}</ErrorText>;
-  if (!data) return <HomeSkeleton />;
+  // The date line and the settings link stand from the first frame; only the cards below wait for data.
+  if (!data) {
+    const today = todayIn(settings.timezone);
+    return (
+      <div className="mx-auto max-w-6xl space-y-4">
+        <HomeHeader today={today} weekStart={weekStartOf(today, settings.weekStart)} />
+        {error ? <ErrorText>{error}</ErrorText> : <HomeSkeleton header={false} />}
+      </div>
+    );
+  }
   const { week, garmin } = data;
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold first-letter:uppercase">{fmtDay(data.today, { weekday: "long", day: "numeric", month: "long" })}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("plan.weekShort", { week: weekNumber(week.weekStart) })}
-            {data.block && <> · {t("home.block", { name: data.block.name ?? t(`block.kind.${data.block.kind}`) })}</>}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      <HomeHeader today={data.today} weekStart={week.weekStart} block={data.block ? data.block.name ?? t(`block.kind.${data.block.kind}`) : null}>
         {garmin.connected && (
           <BusyButton data-tour="home-sync" variant="outline" busy={sync.busy} busyLabel={`${t("garmin.syncing")}…`} onClick={() => sync.run()} title={t("garmin.lastSync", { ago: fmtAgo(garmin.lastSyncAt) })}>
             <SyncIcon />{t("garmin.syncButton")}
           </BusyButton>
         )}
-        <Link to="/settings" aria-label={t("nav.settings")} data-tour="nav-settings" className="inline-flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-accent md:hidden"><GearIcon /></Link>
-        </div>
-      </header>
+      </HomeHeader>
+      <ErrorText>{error}</ErrorText>
       <ErrorText>{sync.error}</ErrorText>
       {garmin.connected && garmin.daysLeft != null && garmin.daysLeft <= 7 && (
         <Card className="border-warning/40 bg-warning/10 text-sm">

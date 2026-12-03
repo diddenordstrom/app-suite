@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-03 · decision · Fartlek tab switches render from a cache ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek judges threshold laps, rTSS and easy pace on GAP ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek judges pace on GAP ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · note · get_methodology tells Claude how Fartlek reads training ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-02 · decision · What's new entries need the owner's yes first ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek: step 3, a third quality session of short undertröskel reps ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek: a second quality session, undertröskel, with its own ladder ([log/2026-12.md](log/2026-12.md))
-- 2026-12-01 · decision · Portfolio may link to the code; Fartlek's about section is written ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -41,6 +41,7 @@
 - [Fartlek gym module: log sets in the gym, suggest sessions that suit the run week](decisions/fartlek-gym-module.md): A gym logger inside Fartlek (sets with last time's weight, swap or add an exercise in one tap, offline, Bolt import) and a rule-based choice of template from the run week; why it lives in Fartlek, how it compares with the gym apps that exist, what is built and what is left _(note · open · 2026-12-01)_
 - [Fartlek plans gym as its own session type, apart from cross-training](decisions/fartlek-gym-sessions.md): A planned "Gym" (strength) session matches only gym activities, and cross-train sessions never take a gym activity, so gym on Monday and swimming on Thursday each fill their own day _(decision · accepted · 2026-11-25)_
 - [Fartlek's five HR zones put threshold HR in zone 4](decisions/fartlek-hr-zones.md): Zones from threshold HR are 80 / 89 / 95 / 102 % (recovery, easy, tempo, threshold, over), replacing Friel's 84 / 89 / 94 / 99 %, which put the threshold in zone 5 once his seven zones were cut to five _(decision · accepted · 2026-11-26)_
+- [Fartlek tab switches are instant (cached data, steady page frame)](decisions/fartlek-instant-tabs.md): Why Fartlek keeps GET data in a small in-house stale-while-revalidate cache, how it is invalidated, and why page headers and the footer no longer wait for data _(decision · accepted · 2026-12-03)_
 - [Fartlek finds interval laps against the threshold estimate](decisions/fartlek-interval-laps.md): Interval laps are ≥ 3 min and at most 10 % slower than the threshold estimate; without one, near the median of the work laps instead of the fastest lap _(decision · accepted · 2026-12-03)_
 - [Fartlek plans the key sessions first, with the long run on a 30-day ladder](decisions/fartlek-key-sessions-first.md): Week and block suggestions place the long run (longest run of 30 days + 1 km, never more than 10 % over it), then the next threshold rung, then fill with zone 2; one dial; the 35 % long-run share is gone; Home offers to fix a key session ahead after a missed one _(decision · accepted · 2026-12-02)_
 - [Fartlek gets its own landing page on the portfolio, built from live components](decisions/fartlek-landing-page.md): /fartlek on the portfolio renders Fartlek's real components on hand-tuned demo data (no screenshots), with a theme toggle; the Fartlek card says "Läs mer" instead of "Öppna appen"; "öppen källkod" (present tense); an anonymous about/contact with a link to GitHub for questions and ideas _(decision · accepted · 2026-12-01)_

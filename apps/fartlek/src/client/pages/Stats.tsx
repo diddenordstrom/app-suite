@@ -125,8 +125,18 @@ function PeriodPage({ prefs, setPrefs, today, loaded, weekStart, onView }: {
     return () => clearTimeout(id);
   }, [data, reload]);
 
-  if (error) return <ErrorText>{error}</ErrorText>;
-  if (!data) return <StatsSkeleton />;
+  // Before the first answer the header, the view switch and the compare switch stand already; only the cards wait.
+  if (!data) {
+    const today = ctx.today;
+    return (
+      <div className="mx-auto max-w-6xl space-y-5">
+        <StatsHeader title={labelText(cmp.labelA, today)} question={t("stats.q.period")} view="period" onView={onView}
+          extra={<CompareSwitch on={prefs.compare} name={labelText(cmp.labelB, today, true)} onChange={(compare) => setPrefs((p) => ({ ...p, compare }))} />}
+          sub={<span className="text-xs tabular-nums text-muted-foreground">{rangeText(cmp.a)}</span>} />
+        {error ? <ErrorText>{error}</ErrorText> : <StatsSkeleton header={false} />}
+      </div>
+    );
+  }
   return (
     <StatsView data={data} cmp={cmp} choice={choice} ctx={ctx} mode={prefs.mode} compare={prefs.compare} loading={loading} onView={onView}
       onMode={(mode) => setPrefs((p) => ({ ...p, mode }))}
@@ -264,6 +274,19 @@ function DiffChip({ m, name }: { m: Measure; name: string }) {
 
 // ---- The page --------------------------------------------------------------------------------
 
+function CompareSwitch({ on, name, onChange }: { on: boolean; name: string; onChange: (on: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)}
+      className={cn("inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[13px] font-medium transition",
+        on ? "border-ring bg-accent text-accent-foreground" : "border-border bg-card text-foreground hover:bg-accent")}>
+      <span aria-hidden className={cn("relative h-4 w-7 rounded-full transition", on ? "bg-primary" : "bg-muted")}>
+        <span className={cn("absolute top-0.5 size-3 rounded-full bg-card shadow-control transition-all", on ? "left-[14px]" : "left-0.5")} />
+      </span>
+      {t("stats.compare", { name })}
+    </button>
+  );
+}
+
 function StatsHeader({ title, question, view, onView, sub, extra }: { title: string; question: string; view: View; onView?: (v: View) => void; sub?: ReactNode; extra?: ReactNode }) {
   return (
     <header className="flex flex-col gap-3">
@@ -305,16 +328,7 @@ export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loadi
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <StatsHeader title={nameA} question={t("stats.q.period")} view="period" onView={onView}
-        extra={
-          <button type="button" role="switch" aria-checked={compare} onClick={() => onCompare?.(!compare)}
-            className={cn("inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[13px] font-medium transition",
-              compare ? "border-ring bg-accent text-accent-foreground" : "border-border bg-card text-foreground hover:bg-accent")}>
-            <span aria-hidden className={cn("relative h-4 w-7 rounded-full transition", compare ? "bg-primary" : "bg-muted")}>
-              <span className={cn("absolute top-0.5 size-3 rounded-full bg-card shadow-control transition-all", compare ? "left-[14px]" : "left-0.5")} />
-            </span>
-            {t("stats.compare", { name: shortB })}
-          </button>
-        }
+        extra={<CompareSwitch on={compare} name={shortB} onChange={(on) => onCompare?.(on)} />}
         sub={
           <span className="flex flex-wrap items-center gap-x-2 text-xs tabular-nums text-muted-foreground">
             <span>{rangeText(cmp.a)} · {tn("stats.runs", data.a.runs)}</span>

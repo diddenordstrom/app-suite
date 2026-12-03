@@ -2,10 +2,10 @@ import { Skeleton, SkeletonCard, SkeletonHeader, SkeletonPage, SkeletonRows } fr
 
 /* Placeholders shaped like each page's real layout, so nothing jumps when the data arrives. */
 
-export function HomeSkeleton() {
+export function HomeSkeleton({ header = true }: { header?: boolean }) {
   return (
     <SkeletonPage className="mx-auto max-w-6xl space-y-4">
-      <SkeletonHeader />
+      {header && <SkeletonHeader />}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
         <SkeletonCard className="md:col-span-2 lg:col-span-3">
           <div className="flex items-end gap-3"><Skeleton className="h-14 w-24" /><Skeleton className="h-7 w-28" /></div>
@@ -73,19 +73,30 @@ export function BlocksSkeleton() {
 }
 
 /** Statistik: the mirrored header, the period card, the key figures and two mirror cards. */
-export function StatsSkeleton() {
+export function StatsSkeleton({ header = true }: { header?: boolean }) {
   return (
     <SkeletonPage className="mx-auto max-w-6xl space-y-5">
-      <div className="grid grid-cols-[minmax(0,1fr)_4rem_minmax(0,1fr)] items-end">
-        <div className="flex flex-col items-end gap-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-9 w-36" /></div>
-        <span />
-        <div className="space-y-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-9 w-36" /></div>
-      </div>
+      {header && (
+        <div className="grid grid-cols-[minmax(0,1fr)_4rem_minmax(0,1fr)] items-end">
+          <div className="flex flex-col items-end gap-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-9 w-36" /></div>
+          <span />
+          <div className="space-y-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-9 w-36" /></div>
+        </div>
+      )}
       <SkeletonCard lines={4} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {Array.from({ length: 6 }, (_, i) => <SkeletonCard key={i} lines={2} />)}
       </div>
       <div className="grid gap-4 lg:grid-cols-2"><SkeletonCard lines={5} /><SkeletonCard lines={4} /></div>
+    </SkeletonPage>
+  );
+}
+
+/** Plan: a few week rows under the page's own header and week switcher. */
+export function PlanSkeleton({ weeks = 1 }: { weeks?: number }) {
+  return (
+    <SkeletonPage className="space-y-3">
+      {Array.from({ length: weeks }, (_, i) => <SkeletonCard key={i} lines={weeks > 1 ? 2 : 7} />)}
     </SkeletonPage>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { api, useApi } from "./http";
+import { api, useFreshApi } from "./http";
 import { lang, locale, t, tn, WEEKDAY_LONG, WEEKDAY_SHORT } from "./i18n";
 import { useFmt, useSettings } from "./prefs";
 import { Button, Dialog, ErrorText, InfoTip, Spinner, cn } from "./ui";
@@ -40,7 +40,7 @@ const byDay = (weekStart: ISODate, items: SuggestItem[]) =>
 export function SuggestWeekDialog({ weekStart, light, onClose, onApplied }: { weekStart: ISODate; /** Build the week lighter (Monday's check-in after stress or tiredness). */ light?: boolean; onClose: () => void; onApplied: (a: Applied) => void }) {
   // `rev` makes a new request after a run day was added, so the simulation is run again with it.
   const [rev, setRev] = useState(0);
-  const { data, error, loading } = useApi<Res>(`/plan/next-week?weekStart=${weekStart}${light ? "&light=1" : ""}&r=${rev}`);
+  const { data, error, loading } = useFreshApi<Res>(`/plan/next-week?weekStart=${weekStart}${light ? "&light=1" : ""}&r=${rev}`);
   const [phase, setPhase] = useState<"sim" | "days" | "edit">("sim");
   const ready = data && !loading;
   return (
