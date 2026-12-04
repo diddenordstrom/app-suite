@@ -104,11 +104,20 @@ Asked for by the user: a session logged in Fartlek didn't count in the plan unti
 - **Links both ways.** The plan's "Open activity" on a stand-in opens the session in the gym history. A Garmin gym activity's page shows the logged sets, and the session in the history links to the Garmin activity.
 - **Load is unchanged.** Training load still comes only from Garmin (heart rate). Today's planned gym session keeps counting as planned load until Garmin syncs, since a logged session alone has no heart rate.
 
+## Rest timer (2026-12-04)
+
+Asked for by the user, with Bolt's rest timer as the example. Not Bolt's large panel, which covers the next exercise: a thin bar in the session's sticky header fills from the last ticked set towards a target, then turns green and counts on past it ("+0:22"), since rests in the gym often run long.
+
+- **Target:** two minutes after a work set when the exercise's range starts under six reps, else one minute (warm-ups included). For reference, 60–90 s is the usual rest for 3×10 bench press and 2–3 min for 3×5.
+- **−15 / +15** change the target, remembered per exercise on the phone. A tap on the bar skips the rest.
+- **No sound and no lock-screen notification** (the user's choice). The screen is kept awake during a session, so the bar stays visible.
+- Garmin can't fill in the sets: the user starts a strength activity on the watch and lets it run the whole session without logging sets, so it holds one long "set".
+
 ## Left to build
 
 - The "Annat pass" sheet on Home (free session and moving today's session); a free session is reached from the history for now.
 - ~~"A lighter run week gives a lighter gym week".~~ Dropped 2026-12-01: gym is kept equally hard every session, so a lighter run week leaves the gym session as it is.
-- A rest timer that counts down and notifies (a maybe); the planner placing gym days ([gym and cross days](fartlek-gym-cross-days.md)).
+- ~~A rest timer that counts down and notifies.~~ A rest bar since 2026-12-04, without notification (above). The planner placing gym days ([gym and cross days](fartlek-gym-cross-days.md)).
 - ~~Matching a logged session to its planned workout without a Garmin activity.~~ Done 2026-12-04, see below.
 
 ## The plan as first written
@@ -134,7 +143,7 @@ Rules and data, not an adaptive model:
 
 ## Known limits
 
-- A PWA can't run a rest timer while the phone is locked on iOS. Options: a web push from the server when rest is over (Fartlek already has web-push), or keeping the screen awake. Undecided.
+- A PWA can't run a rest timer while the phone is locked on iOS. Options: a web push from the server when rest is over (Fartlek already has web-push), or keeping the screen awake. Screen awake, without push, since 2026-12-04.
 - No Apple Health from a PWA. Garmin covers the activity itself.
 
 ## Open questions
@@ -142,7 +151,7 @@ Rules and data, not an adaptive model:
 - **What it lacks next to Fitbod** (asked 2026-12-01): suggested weight and reps from history (progression, estimated 1RM), sessions generated from per-muscle recovery, a rest timer, exercise videos and instructions, equipment per gym, strength graphs and supersets (warm-up sets came 2026-12-04). The runner handles most of progression by hand; nothing is locked until the module has been used more.
 
 
-- When the rest timer comes: push or screen awake?
-- Does a Garmin `strength_training` FIT file carry sets, reps and weights that could pre-fill the log? Check one real file before relying on it.
+- ~~When the rest timer comes: push or screen awake?~~ Screen awake, no push (2026-12-04).
+- ~~Does a Garmin `strength_training` FIT file carry sets, reps and weights that could pre-fill the log?~~ Not for this runner: the watch only runs the strength activity for the whole session (2026-12-04).
 - Templates in block text (like the run sessions) or only in the UI?
 - How much of the catalogue ships with the app versus what the runner adds.
