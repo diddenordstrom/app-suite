@@ -50,8 +50,21 @@ function write(key: string, v: unknown) {
   } catch { /* private mode or full storage: the session then lives only in memory */ }
 }
 
+const DRAFT_EVENT = "fartlek:gymdraft";
 export const loadDraft = () => read<Draft>(DRAFT_KEY);
-export const saveDraft = (d: Draft | null) => write(DRAFT_KEY, d);
+export const saveDraft = (d: Draft | null) => { write(DRAFT_KEY, d); window.dispatchEvent(new Event(DRAFT_EVENT)); };
+
+/** The session in progress (started, not finished), kept up to date as it changes in this tab or another. */
+export function useActiveDraft(): Draft | null {
+  const [d, setD] = useState(() => loadDraft());
+  useEffect(() => {
+    const on = () => setD(loadDraft());
+    window.addEventListener(DRAFT_EVENT, on);
+    window.addEventListener("storage", on);
+    return () => { window.removeEventListener(DRAFT_EVENT, on); window.removeEventListener("storage", on); };
+  }, []);
+  return d?.startedAt ? d : null;
+}
 
 /**
  * The rest to aim for after a set: what the runner set for the exercise last, else two minutes for heavy

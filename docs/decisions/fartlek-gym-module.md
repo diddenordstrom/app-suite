@@ -69,7 +69,7 @@ Hardly any, and no model to train:
 - **Catalogue and templates** in [`shared/gym.ts`](../../apps/fartlek/src/shared/gym.ts): about 60 exercises with pattern, load kind (kg, body weight, held), purpose and weight step, plus the names other apps export (Bolt) as aliases. Templates A, B and C as slots with ranked choices. Names are i18n keys `ex.<id>`; an exercise the catalogue doesn't know is stored as `x:<name>` and keeps its name.
 - **Logic** in [`shared/gymplan.ts`](../../apps/fartlek/src/shared/gymplan.ts): double progression (every work set at the top of the range: one step up and back to the bottom; else repeat last time set by set; body weight +1 rep, holds +5 s), the template for the day (F when the week has one planned gym session; C only by hand; B the day before a threshold, interval, long run or race; else A and B take turns, legs first), improvements over last time, and a check of what the client sends. Warm-up, cool-down and drop sets are stored but never count as "last time", volume or progress.
 - **Storage**: `gym_sessions` and `gym_sets` (migration `0022_gym`), part of "delete training data". A session is saved once per `clientId` made on the phone, so a resend is harmless. Routes in [`routes/gym.ts`](../../apps/fartlek/src/server/routes/gym.ts): `GET /gym?date=` (planned session, suggested template with its reason, last time per exercise, sessions logged that day, done/planned the last four weeks), `POST /gym/sessions`, list, one, delete, and `POST /gym/import` for a Bolt CSV (sessions already imported are skipped).
-- **Pages**: `/gym` (session page, session in progress, done) and `/gym/history` (sessions, detail, Bolt import). Reached from "Öppna pass" on today's gym session in the Idag card, "Nytt pass" in the history, and a link from Activities. No tab.
+- **Pages**: `/gym` (session page, session in progress, done) and `/gym/history` (sessions, detail, Bolt import). Reached from "Öppna pass" on today's gym session in the Idag card, "Nytt pass" in the history, and a link from Activities. No tab (more ways in since 2026-12-04, below).
 - **Order and search**: a handle on each row of the session page reorders the exercises (drag with touch or mouse, or arrow keys). During a session, up and down buttons next to "Byt" on each exercise card move it one place (added 2026-12-04); the open set follows its exercise. The exercise search covers both languages and export names.
 - **On the gym floor**: steppers and a typed value for kg, reps and seconds, the next open set focused after each tick, a count-up rest clock since the last set, the screen kept awake (Wake Lock) where the browser allows it.
 - **Offline**: the session in progress is kept in the browser's `localStorage`, not IndexedDB as first planned (one small JSON object is all it needs). A finished session that can't be sent waits in an outbox and is sent when the gym pages open or the phone comes online.
@@ -112,6 +112,15 @@ Asked for by the user, with Bolt's rest timer as the example. Not Bolt's large p
 - **−15 / +15** change the target, remembered per exercise on the phone. A tap on the bar skips the rest.
 - **No sound and no lock-screen notification** (the user's choice). The screen is kept awake during a session, so the bar stays visible.
 - Garmin can't fill in the sets: the user starts a strength activity on the watch and lets it run the whole session without logging sets, so it holds one long "set".
+
+## Ways in (2026-12-04)
+
+Asked for by the user: starting a session meant Activities → gym history → New session. Gym stays without a tab of its own (Fartlek is a running app and gym is one or two days a week), but it is reachable where it is needed:
+
+- **Idag card:** when today has no gym session, the week's planned gym session not done yet shows as "Planned Monday · Start session", startable today; otherwise, for a runner with gym days or gym in the week, a small "Start a gym session" link.
+- **Plan:** the dialog of a planned gym session not done has "Start session".
+- **Activities:** "Start a gym session" next to the gym history link.
+- **A session in progress** shows as a bar above the tab bar (bottom right on a wide screen) on every page but the session itself, with the session clock and the rest, so a look at the plan mid-session is one tap from getting back.
 
 ## Left to build
 

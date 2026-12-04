@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, useAction } from "./http";
 import { useSync } from "./garminSync";
-import { useFmt } from "./prefs";
+import { useFmt, useSettings } from "./prefs";
 import { Badge, BusyButton, Button, Card, CardTitle, ErrorText, InfoTip } from "./ui";
 import { fmtDay } from "./bits";
 import { stepsSummaryFor } from "./steps";
@@ -103,9 +103,40 @@ export function Score({ data }: { data: HomeData }) {
   );
 }
 
+/**
+ * The gym on the Idag card when today has no gym session (docs/decisions/fartlek-gym-module.md): the week's
+ * planned gym session not done yet, startable today; else, for a runner who does gym, a small link.
+ */
+function GymRow({ data }: { data: HomeData }) {
+  const { settings } = useSettings();
+  if (data.todaySessions.some((s) => s.workout.type === "strength")) return null;
+  const open = data.week.sessions.find((s) => s.workout.type === "strength" && s.workout.status === "planned" && s.outcome !== "done" && s.outcome !== "short");
+  if (open) {
+    return (
+      <li className="flex items-center gap-3 rounded-md bg-muted px-3 py-2.5">
+        <span className="w-1 self-stretch rounded-full bg-chart-1" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs">{t("workout.strength")}</span>
+          <span className="block font-semibold">{t("gym.plannedOn", { day: weekdayOf(open.workout.date) })}</span>
+        </span>
+        <Link to="/gym" className="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.start")}</Link>
+      </li>
+    );
+  }
+  if (!settings.gymDays.length && !data.week.sessions.some((s) => s.workout.type === "strength")) return null;
+  return <li className="px-1"><Link to="/gym" className="text-sm font-semibold text-primary hover:underline">{t("gym.startAny")} →</Link></li>;
+}
+
 export function Sessions({ data }: { data: HomeData }) {
   const fmt = useFmt();
-  if (!data.todaySessions.length) return <p className="rounded-md bg-muted px-3 py-2.5 text-sm text-muted-foreground">{t("today.rest")}</p>;
+  if (!data.todaySessions.length) {
+    return (
+      <ul className="space-y-2">
+        <li className="rounded-md bg-muted px-3 py-2.5 text-sm text-muted-foreground">{t("today.rest")}</li>
+        <GymRow data={data} />
+      </ul>
+    );
+  }
   return (
     <ul className="space-y-2">
       {data.todaySessions.map((s) => {
@@ -125,6 +156,7 @@ export function Sessions({ data }: { data: HomeData }) {
           </li>
         );
       })}
+      <GymRow data={data} />
       {!data.watch && data.todaySessions.some((s) => s.workout.steps && s.workout.status === "planned" && s.outcome !== "done" && s.outcome !== "short") && <li className="px-1"><WatchAddOnHint /></li>}
     </ul>
   );
