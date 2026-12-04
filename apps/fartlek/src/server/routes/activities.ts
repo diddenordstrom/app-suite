@@ -165,7 +165,7 @@ export function activityRoutes(db: Db, config: Config) {
           const d = await provider.detail(a.id);
           repo.saveDetail(db, userId, a.id, d, DETAIL_VERSION);
         } catch (e) {
-          return c.json({ error: `Could not download laps: ${(e as Error).message}` }, 502);
+          return c.json({ error: `Could not download laps: ${(e as Error).message}` }, 424);
         }
       }
     }
@@ -184,7 +184,7 @@ export function activityRoutes(db: Db, config: Config) {
       repo.saveDetail(db, userId, a.id, d, DETAIL_VERSION);
       return c.json({ ok: true });
     } catch (e) {
-      return c.json({ error: (e as Error).message }, 502);
+      return c.json({ error: (e as Error).message }, 424);
     }
   });
 
