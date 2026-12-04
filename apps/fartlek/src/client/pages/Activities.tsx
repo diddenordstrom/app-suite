@@ -11,6 +11,7 @@ import { EasyBadge, activityTypeName, fmtDay, painArea } from "../bits";
 import { t } from "../i18n";
 import type { ActivityDetail, ActivityRow } from "../types";
 import { Curves } from "../curves";
+import { exName, setsText } from "../gymlog";
 import { PlannedCard, stepBands } from "../stepresults";
 import { fmtDuration } from "@/shared/format";
 import { PAIN_AREAS, type PainEntry } from "@/shared/types";
@@ -188,6 +189,7 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
         <PlannedCard activityId={a.id} planned={data.planned} lapStarts={data.laps.map((l) => l.startS ?? null)} onChange={reload} />
       )}
       {data.planned?.match?.ok && <SameSessionCard activityId={a.id} />}
+      {data.gymSession && <GymSessionCard session={data.gymSession} />}
 
       {data.series.length > 0 && (
         <Card data-tour="activity-curves">
@@ -376,5 +378,22 @@ function PainForm({ activityId, date, onSaved }: { activityId: string; date: str
       </div>
       <ErrorText>{save.error}</ErrorText>
     </div>
+  );
+}
+
+/** The sets logged in Fartlek for a Garmin gym activity (the same session, shared/gymlink.ts). */
+function GymSessionCard({ session }: { session: NonNullable<ActivityDetail["gymSession"]> }) {
+  return (
+    <Card className="space-y-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <CardTitle>{session.template ? t(`gym.template.${session.template}`) : session.name ?? t("gym.free")}</CardTitle>
+        <Link to={`/gym/history?open=${session.id}`} className="text-sm text-primary hover:underline">{t("gym.history")} →</Link>
+      </div>
+      <ul className="space-y-1 text-sm">
+        {session.entries.map((e, i) => (
+          <li key={i} className="flex justify-between gap-3"><span>{exName(e.exercise)}</span><span className="text-right text-muted-foreground tabular-nums">{setsText(e.sets)}</span></li>
+        ))}
+      </ul>
+    </Card>
   );
 }

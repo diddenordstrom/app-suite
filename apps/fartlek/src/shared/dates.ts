@@ -69,6 +69,15 @@ export function todayIn(timeZone: string, now = new Date()): ISODate {
   }
 }
 
+/** A moment as a Garmin-style local timestamp, `2026-11-08 07:12:00`, in the given time zone. */
+export function localTimeIn(timeZone: string, ms: number): string {
+  try {
+    return new Intl.DateTimeFormat("sv-SE", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date(ms));
+  } catch {
+    return new Date(ms).toISOString().slice(0, 19).replace("T", " ");
+  }
+}
+
 /** Date part of a Garmin local timestamp like `2026-11-08 07:12:00`. */
 export function localDate(startTimeLocal: string): ISODate {
   return startTimeLocal.slice(0, 10);

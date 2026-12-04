@@ -6,7 +6,8 @@ import { isStrengthType, type Activity, type Workout } from "./types";
  * 1. Manual links win; manually unlinked workouts are left alone.
  * 2. Threshold-like runs (flagged, or named so) take threshold/interval workouts, longest first.
  * 3. Remaining runs take remaining run workouts by smallest distance gap (date only breaks ties).
- * 4. Gym activities fill strength workouts; other non-run activities fill cross-train workouts, never a gym one.
+ * 4. Gym activities (and gym sessions logged in Fartlek, shared/gymlink.ts) fill strength workouts, the one a
+ *    session was started from first, else the nearest day; other non-run activities fill cross-train workouts, never a gym one.
  * No long-run floor: closest gap wins (D10).
  */
 export type MatchedBy = "manual" | "threshold" | "closest" | "cross";
@@ -69,7 +70,16 @@ export function matchWeek(workouts: Workout[], activities: Activity[]): Match[] 
   }
 
   const gyms = activities.filter((a) => isStrengthType(a.typeKey) && !usedA.has(a.id));
-  for (const w of open.filter((w) => w.type === "strength" && !usedW.has(w.id))) {
+  const gymW = open.filter((w) => w.type === "strength" && !usedW.has(w.id));
+  // A gym session started from a planned one fills that one first.
+  for (const g of gyms) {
+    const w = gymW.find((x) => x.id === g.forWorkout && !usedW.has(x.id));
+    if (!w) continue;
+    matches.push({ workoutId: w.id, activityId: g.id, matchedBy: "cross" });
+    usedA.add(g.id);
+    usedW.add(w.id);
+  }
+  for (const w of gymW.filter((x) => !usedW.has(x.id))) {
     const cands = gyms.filter((g) => !usedA.has(g.id));
     if (!cands.length) break;
     cands.sort((x, y) => Math.abs(daysBetween(w.date, x.date)) - Math.abs(daysBetween(w.date, y.date)));

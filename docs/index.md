@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-04 · decision · Fartlek gym: a logged session counts in the plan and is tied to Garmin's ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Fartlek gym: move exercises up and down during a session ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Fartlek gym: warm-up and cool-down sets, "Kör igen" from the history ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Apps never answer 502 behind Cloudflare ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-03 · decision · Fartlek moves between screens with view transitions ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek tab switches render from a cache ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek judges threshold laps, rTSS and easy pace on GAP ([log/2026-12.md](log/2026-12.md))
-- 2026-12-02 · decision · Fartlek judges pace on GAP ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -39,7 +39,7 @@
 - [Fartlek "Mål till plan": from a goal to a plan in two minutes, on Garmin history](decisions/fartlek-goal-to-plan.md): Plan for the first screen a new runner meets (race or time goal, date, run days), built on Garmin history: phases with the first block concrete, beside "Skapa block _(decision · accepted · 2026-11-24)_
 - [Fartlek asks which days gym and cross-training go on, and plans runs around them](decisions/fartlek-gym-cross-days.md): Skapa block has a step between the rhythm and the simulation that asks for gym days and cross-training days with minutes; the engine puts those sessions there, plans no run on them, keeps the quality session off the day after gym when another day will do, and never offers them as extra run days _(decision · accepted · 2026-11-25)_
 - [Fartlek gym module: log sets in the gym, suggest sessions that suit the run week](decisions/fartlek-gym-module.md): A gym logger inside Fartlek (sets with last time's weight, swap or add an exercise in one tap, offline, Bolt import) and a rule-based choice of template from the run week; why it lives in Fartlek, how it compares with the gym apps that exist, what is built and what is left _(note · open · 2026-12-04)_
-- [Fartlek plans gym as its own session type, apart from cross-training](decisions/fartlek-gym-sessions.md): A planned "Gym" (strength) session matches only gym activities, and cross-train sessions never take a gym activity, so gym on Monday and swimming on Thursday each fill their own day _(decision · accepted · 2026-11-25)_
+- [Fartlek plans gym as its own session type, apart from cross-training](decisions/fartlek-gym-sessions.md): A planned "Gym" (strength) session matches only gym activities, and cross-train sessions never take a gym activity, so gym on Monday and swimming on Thursday each fill their own day _(decision · accepted · 2026-12-04)_
 - [Fartlek's five HR zones put threshold HR in zone 4](decisions/fartlek-hr-zones.md): Zones from threshold HR are 80 / 89 / 95 / 102 % (recovery, easy, tempo, threshold, over), replacing Friel's 84 / 89 / 94 / 99 %, which put the threshold in zone 5 once his seven zones were cut to five _(decision · accepted · 2026-11-26)_
 - [Fartlek tab switches are instant (cached data, steady page frame)](decisions/fartlek-instant-tabs.md): Why Fartlek keeps GET data in a small in-house stale-while-revalidate cache, how it is invalidated, and why page headers and the footer no longer wait for data _(decision · accepted · 2026-12-03)_
 - [Fartlek finds interval laps against the threshold estimate](decisions/fartlek-interval-laps.md): Interval laps are ≥ 3 min and at most 10 % slower than the threshold estimate; without one, near the median of the work laps instead of the fastest lap _(decision · accepted · 2026-12-03)_

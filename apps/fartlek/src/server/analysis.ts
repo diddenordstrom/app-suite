@@ -1,5 +1,6 @@
 import type { Db } from "./db";
 import * as repo from "./repo";
+import { gymLinks } from "./gym";
 import { addDays, range, todayIn, weekStartOf, type ISODate } from "../shared/dates";
 import { summarizeWeek, type WeekSummary } from "../shared/compliance";
 import { blockEnd, markSpikes, runPoints, type RunPoint } from "../shared/blocks";
@@ -103,7 +104,8 @@ export function weekSummariesWithHistory(ctx: Ctx, from: ISODate, to: ISODate): 
   const all = weekStarts(ctx, addDays(starts[0], -35), to);
   const end = addDays(starts.at(-1)!, 6);
   const workouts = repo.listWorkouts(ctx.db, ctx.userId, all[0], end);
-  const acts = repo.listActivities(ctx.db, ctx.userId, { from: all[0], to: end });
+  // Gym sessions logged in Fartlek fill planned gym sessions too, as the Garmin activity of the same day or a stand-in for it.
+  const acts = gymLinks(ctx.db, ctx.userId, all[0], end, repo.listActivities(ctx.db, ctx.userId, { from: all[0], to: end })).activities;
   const targets = repo.getTargets(ctx.db, ctx.userId, all[0], end);
   const weeks = all.map((ws) => {
     const we = addDays(ws, 6);

@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { gymSessionForActivity } from "../gym";
 import type { Config } from "../config";
 import type { Db } from "../db";
 import * as t from "../db/schema";
@@ -74,6 +75,7 @@ export function activityRoutes(db: Db, config: Config) {
     return c.json({
       activity: a,
       metrics: m,
+      gymSession: gymSessionForActivity(db, ctx.userId, a),
       detailStatus: row?.s, detailError: row?.e,
       laps: laps.map((l) => {
         const isInterval = a.thresholdFlag && ivIdx.has(l.index);
