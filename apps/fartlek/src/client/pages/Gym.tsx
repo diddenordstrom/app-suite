@@ -237,7 +237,8 @@ function Active({ day, draft, setDraft, onFinished }: { day: GymDay; draft: Draf
 
   return (
     <div className="mx-auto max-w-xl space-y-3">
-      <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-background/95 px-4 py-2 backdrop-blur">
+      {/* Sticks under the top bar or the status bar (--app-sticky-top, AppShell); the strip above it is filled so nothing shows through there. */}
+      <div className="sticky top-[var(--app-sticky-top,0px)] z-10 -mx-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-background px-4 py-2 before:absolute before:inset-x-0 before:bottom-full before:h-[var(--app-sticky-top,0px)] before:bg-background">
         <div className="min-w-0 flex-1">
           <div className="font-semibold">{draft.template ? t(`gym.template.${draft.template}`) : t("gym.free")}</div>
           <div className="text-xs text-muted-foreground tabular-nums">
