@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "./cn";
 import { SuiteLink } from "./SuiteLink";
@@ -23,6 +23,28 @@ export interface ShellAction { label: string; icon: ReactNode; onClick: () => vo
  * The tab bar's active line glides to the new tab. `viewTransition`: nav links navigate with a view
  * transition (the app styles it; the shell parts are `.app-sidebar`, `.app-topbar`, `.app-tabbar`).
  */
+/**
+ * Keeps `--app-sticky-top` on <html> at the height of what covers the top of the screen: the phone's top
+ * bar while it shows, else the status bar's safe area (an installed app), else nothing (wide screens).
+ * A page's own sticky header uses it as its `top`, so it neither slides under the top bar nor under the
+ * status bar, where iOS fades and blurs what it covers.
+ */
+function useStickyTop() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const root = document.documentElement.style;
+    const set = () => root.setProperty("--app-sticky-top", el.offsetHeight ? `${el.offsetHeight}px` : "env(safe-area-inset-top, 0px)");
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    window.addEventListener("resize", set);
+    return () => { ro.disconnect(); window.removeEventListener("resize", set); };
+  }, []);
+  return ref;
+}
+
 export function AppShell({ title, logo: Logo, nav, header, footer, action, mainClassName, viewTransition, children }: {
   title: string;
   /** The app's mark; rendered at sidebar and header size. */
@@ -43,6 +65,7 @@ export function AppShell({ title, logo: Logo, nav, header, footer, action, mainC
     cn("relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] leading-tight font-medium transition-[color,transform] duration-100 motion-safe:active:scale-95", isActive ? "text-primary" : "text-muted-foreground");
   const desktop = useDesktop();
   const { pathname } = useLocation();
+  const topbar = useStickyTop();
   const mobileNav = nav.filter((n) => !n.desktopOnly);
   const half = Math.ceil(mobileNav.length / 2);
   const tabs = (items: NavItem[]) => items.map((n) => <NavLink key={n.to} to={n.to} end={n.to === "/"} className={tab} data-tour={n.tour} viewTransition={viewTransition}>{n.icon}{n.label}</NavLink>);
@@ -63,7 +86,7 @@ export function AppShell({ title, logo: Logo, nav, header, footer, action, mainC
         {footer}
         <SuiteLink className="px-1" />
       </aside>
-      <header data-bare={!header || undefined} className="app-topbar sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-background/90 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur md:hidden">
+      <header ref={topbar} data-bare={!header || undefined} className="app-topbar sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-background/90 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur md:hidden">
         <Logo className="size-6 shrink-0" />
         <span className="font-semibold">{title}</span>
         <div className="ml-auto flex min-w-0 items-center gap-2">{!desktop && header}</div>

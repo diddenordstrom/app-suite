@@ -69,7 +69,7 @@ Hardly any, and no model to train:
 - **Catalogue and templates** in [`shared/gym.ts`](../../apps/fartlek/src/shared/gym.ts): about 60 exercises with pattern, load kind (kg, body weight, held), purpose and weight step, plus the names other apps export (Bolt) as aliases. Templates A, B and C as slots with ranked choices. Names are i18n keys `ex.<id>`; an exercise the catalogue doesn't know is stored as `x:<name>` and keeps its name.
 - **Logic** in [`shared/gymplan.ts`](../../apps/fartlek/src/shared/gymplan.ts): double progression (every work set at the top of the range: one step up and back to the bottom; else repeat last time set by set; body weight +1 rep, holds +5 s), the template for the day (F when the week has one planned gym session; C only by hand; B the day before a threshold, interval, long run or race; else A and B take turns, legs first), improvements over last time, and a check of what the client sends. Warm-up, cool-down and drop sets are stored but never count as "last time", volume or progress.
 - **Storage**: `gym_sessions` and `gym_sets` (migration `0022_gym`), part of "delete training data". A session is saved once per `clientId` made on the phone, so a resend is harmless. Routes in [`routes/gym.ts`](../../apps/fartlek/src/server/routes/gym.ts): `GET /gym?date=` (planned session, suggested template with its reason, last time per exercise, sessions logged that day, done/planned the last four weeks), `POST /gym/sessions`, list, one, delete, and `POST /gym/import` for a Bolt CSV (sessions already imported are skipped).
-- **Pages**: `/gym` (session page, session in progress, done) and `/gym/history` (sessions, detail, Bolt import). Reached from "Öppna pass" on today's gym session in the Idag card, "Nytt pass" in the history, and a link from Activities. No tab.
+- **Pages**: `/gym` (session page, session in progress, done) and `/gym/history` (sessions, detail, Bolt import). Reached from "Öppna pass" on today's gym session in the Idag card, "Nytt pass" in the history, and a link from Activities. No tab (more ways in since 2026-12-04, below).
 - **Order and search**: a handle on each row of the session page reorders the exercises (drag with touch or mouse, or arrow keys). During a session, up and down buttons next to "Byt" on each exercise card move it one place (added 2026-12-04); the open set follows its exercise. The exercise search covers both languages and export names.
 - **On the gym floor**: steppers and a typed value for kg, reps and seconds, the next open set focused after each tick, a count-up rest clock since the last set, the screen kept awake (Wake Lock) where the browser allows it.
 - **Offline**: the session in progress is kept in the browser's `localStorage`, not IndexedDB as first planned (one small JSON object is all it needs). A finished session that can't be sent waits in an outbox and is sent when the gym pages open or the phone comes online.
@@ -104,11 +104,29 @@ Asked for by the user: a session logged in Fartlek didn't count in the plan unti
 - **Links both ways.** The plan's "Open activity" on a stand-in opens the session in the gym history. A Garmin gym activity's page shows the logged sets, and the session in the history links to the Garmin activity.
 - **Load is unchanged.** Training load still comes only from Garmin (heart rate). Today's planned gym session keeps counting as planned load until Garmin syncs, since a logged session alone has no heart rate.
 
+## Rest timer (2026-12-04)
+
+Asked for by the user, with Bolt's rest timer as the example. Not Bolt's large panel, which covers the next exercise: a thin bar in the session's sticky header fills from the last ticked set towards a target, then turns green and counts on past it ("+0:22"), since rests in the gym often run long.
+
+- **Target:** two minutes after a work set when the exercise's range starts under six reps, else one minute (warm-ups included). For reference, 60–90 s is the usual rest for 3×10 bench press and 2–3 min for 3×5.
+- **−15 / +15** change the target, remembered per exercise on the phone. A tap on the bar skips the rest.
+- **No sound and no lock-screen notification** (the user's choice). The screen is kept awake during a session, so the bar stays visible.
+- Garmin can't fill in the sets: the user starts a strength activity on the watch and lets it run the whole session without logging sets, so it holds one long "set".
+
+## Ways in (2026-12-04)
+
+Asked for by the user: starting a session meant Activities → gym history → New session. Gym stays without a tab of its own (Fartlek is a running app and gym is one or two days a week), but it is reachable where it is needed:
+
+- **Idag card:** when today has no gym session, the week's planned gym session not done yet shows as "Planned Monday · Start session", startable today; otherwise, for a runner with gym days or gym in the week, a small "Start a gym session" link.
+- **Plan:** the dialog of a planned gym session not done has "Start session".
+- **Activities:** "Start a gym session" next to the gym history link.
+- **A session in progress** shows as a bar above the tab bar (bottom right on a wide screen) on every page but the session itself, with the session clock and the rest, so a look at the plan mid-session is one tap from getting back.
+
 ## Left to build
 
 - The "Annat pass" sheet on Home (free session and moving today's session); a free session is reached from the history for now.
 - ~~"A lighter run week gives a lighter gym week".~~ Dropped 2026-12-01: gym is kept equally hard every session, so a lighter run week leaves the gym session as it is.
-- A rest timer that counts down and notifies (a maybe); the planner placing gym days ([gym and cross days](fartlek-gym-cross-days.md)).
+- ~~A rest timer that counts down and notifies.~~ A rest bar since 2026-12-04, without notification (above). The planner placing gym days ([gym and cross days](fartlek-gym-cross-days.md)).
 - ~~Matching a logged session to its planned workout without a Garmin activity.~~ Done 2026-12-04, see below.
 
 ## The plan as first written
@@ -134,7 +152,7 @@ Rules and data, not an adaptive model:
 
 ## Known limits
 
-- A PWA can't run a rest timer while the phone is locked on iOS. Options: a web push from the server when rest is over (Fartlek already has web-push), or keeping the screen awake. Undecided.
+- A PWA can't run a rest timer while the phone is locked on iOS. Options: a web push from the server when rest is over (Fartlek already has web-push), or keeping the screen awake. Screen awake, without push, since 2026-12-04.
 - No Apple Health from a PWA. Garmin covers the activity itself.
 
 ## Open questions
@@ -142,7 +160,7 @@ Rules and data, not an adaptive model:
 - **What it lacks next to Fitbod** (asked 2026-12-01): suggested weight and reps from history (progression, estimated 1RM), sessions generated from per-muscle recovery, a rest timer, exercise videos and instructions, equipment per gym, strength graphs and supersets (warm-up sets came 2026-12-04). The runner handles most of progression by hand; nothing is locked until the module has been used more.
 
 
-- When the rest timer comes: push or screen awake?
-- Does a Garmin `strength_training` FIT file carry sets, reps and weights that could pre-fill the log? Check one real file before relying on it.
+- ~~When the rest timer comes: push or screen awake?~~ Screen awake, no push (2026-12-04).
+- ~~Does a Garmin `strength_training` FIT file carry sets, reps and weights that could pre-fill the log?~~ Not for this runner: the watch only runs the strength activity for the whole session (2026-12-04).
 - Templates in block text (like the run sessions) or only in the UI?
 - How much of the catalogue ships with the app versus what the runner adds.

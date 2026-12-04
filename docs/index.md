@@ -4,14 +4,14 @@
 
 ## Recent activity
 
+- 2026-12-04 · note · A page's sticky header sticks under the top bar or the status bar ([log/2026-12.md](log/2026-12.md))
+- 2026-12-04 · decision · Fartlek gym: easier to start, and a bar for the session in progress ([log/2026-12.md](log/2026-12.md))
+- 2026-12-04 · decision · Fartlek gym: a rest bar in the session header ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Fartlek gym: a logged session counts in the plan and is tied to Garmin's ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Fartlek gym: move exercises up and down during a session ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Fartlek gym: warm-up and cool-down sets, "Kör igen" from the history ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Apps never answer 502 behind Cloudflare ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Fartlek scenario comparison: the view ([log/2026-12.md](log/2026-12.md))
-- 2026-12-04 · decision · Fartlek: "Bara nyckelpass" as a kind of absence ([log/2026-12.md](log/2026-12.md))
-- 2026-12-03 · decision · Fartlek scenario comparison: the server side ([log/2026-12.md](log/2026-12.md))
-- 2026-12-03 · decision · Fartlek shows known absence in the plan calendar ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation, type RouteObject } from "react-router-dom";
+import { ActiveGymBar } from "./gympill";
 import { AppShell, Badge, Button, Card, DemoBanner, DemoSignIn, Logo, WhatsNew, type NavItem } from "./ui";
 import { AuthProvider, useAuth } from "./auth";
 import { t } from "./i18n";
@@ -86,6 +87,7 @@ export function App() {
         <ScrollMemory />
         {demoMode && <DemoBanner onEnd={logout} />}
         <Outlet />
+        <ActiveGymBar />
       </AppShell>
     </FartlekTours>
     </SyncProvider>

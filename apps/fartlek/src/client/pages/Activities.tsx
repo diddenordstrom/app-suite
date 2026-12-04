@@ -68,7 +68,10 @@ export function Activities() {
     <div className="mx-auto max-w-5xl space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t("nav.activities")}</h1>
-        <Link to="/gym/history" className="text-sm text-primary hover:underline">{t("gym.history")} →</Link>
+        <div className="flex items-center gap-3">
+          <Link to="/gym/history" className="text-sm text-primary hover:underline">{t("gym.history")}</Link>
+          <Link to="/gym" className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.startAny")}</Link>
+        </div>
       </div>
       <ErrorText>{error ?? flag.error ?? page.error}</ErrorText>
       {data && !items.length && <EmptyState title={t("activities.emptyTitle")}>{t("activities.emptyText")}</EmptyState>}

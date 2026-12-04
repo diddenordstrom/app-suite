@@ -29,11 +29,14 @@ export interface Draft {
   repeatFrom?: ISODate | null;
   /** When the last set was ticked, for the rest clock. */
   lastSetAt: number | null;
+  /** The rest after the last set ticked: its exercise and the target in seconds; null once skipped. */
+  rest?: { exercise: string; target: number } | null;
   entries: DraftEntry[];
 }
 
 const DRAFT_KEY = "fartlek.gym.draft";
 const OUTBOX_KEY = "fartlek.gym.outbox";
+const REST_KEY = "fartlek.gym.rest";
 
 function read<T>(key: string): T | null {
   try {
@@ -47,8 +50,35 @@ function write(key: string, v: unknown) {
   } catch { /* private mode or full storage: the session then lives only in memory */ }
 }
 
+const DRAFT_EVENT = "fartlek:gymdraft";
 export const loadDraft = () => read<Draft>(DRAFT_KEY);
-export const saveDraft = (d: Draft | null) => write(DRAFT_KEY, d);
+export const saveDraft = (d: Draft | null) => { write(DRAFT_KEY, d); window.dispatchEvent(new Event(DRAFT_EVENT)); };
+
+/** The session in progress (started, not finished), kept up to date as it changes in this tab or another. */
+export function useActiveDraft(): Draft | null {
+  const [d, setD] = useState(() => loadDraft());
+  useEffect(() => {
+    const on = () => setD(loadDraft());
+    window.addEventListener(DRAFT_EVENT, on);
+    window.addEventListener("storage", on);
+    return () => { window.removeEventListener(DRAFT_EVENT, on); window.removeEventListener("storage", on); };
+  }, []);
+  return d?.startedAt ? d : null;
+}
+
+/**
+ * The rest to aim for after a set: what the runner set for the exercise last, else two minutes for heavy
+ * work (a range starting under six reps) and one minute for everything else, warm-ups included.
+ */
+export function restTarget(e: Pick<DraftEntry, "exercise" | "scheme">, kind: SetKind): number {
+  const own = read<Record<string, number>>(REST_KEY)?.[e.exercise];
+  if (own) return own;
+  return kind === "work" && e.scheme.low < 6 ? 120 : 60;
+}
+/** Remembers the runner's rest for an exercise (the −15/+15 buttons). */
+export function saveRest(exercise: string, seconds: number) {
+  write(REST_KEY, { ...read<Record<string, number>>(REST_KEY), [exercise]: seconds });
+}
 
 export const newClientId = () => `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 

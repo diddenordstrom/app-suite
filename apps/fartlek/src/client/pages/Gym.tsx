@@ -5,7 +5,7 @@ import { useSettings } from "../prefs";
 import { Button, Card, CardTitle, Dialog, ErrorText, IconButton, Input, SegmentedControl, Spinner } from "../ui";
 import { fmtDay } from "../bits";
 import { locale, t, tm, type MsgKey } from "../i18n";
-import { addWorkSet, clock, entryFor, matchesSearch, moveItem, exName, fmtKg, loadDraft, newClientId, patchSet, patternName, planText, queue, saveDraft, setsText, toInput, useOutbox, workNumber, type Draft, type DraftEntry } from "../gymlog";
+import { addWorkSet, clock, entryFor, restTarget, saveRest, matchesSearch, moveItem, exName, fmtKg, loadDraft, newClientId, patchSet, patternName, planText, queue, saveDraft, setsText, toInput, useOutbox, workNumber, type Draft, type DraftEntry } from "../gymlog";
 import { alternatives, customId, exercise, EXERCISES, known, TEMPLATE_IDS, TEMPLATES, type TemplateId } from "@/shared/gym";
 import { repeatEntries, startEntries, suggestSets, volume, workSetCount, type GymDay, type GymSessionFull, type SetKind, type GymSessionInput, type Improvement, type LastTime } from "@/shared/gymplan";
 import { todayIn } from "@/shared/dates";
@@ -210,7 +210,8 @@ function Active({ day, draft, setDraft, onFinished }: { day: GymDay; draft: Draf
   const tick = (i: number, j: number) => {
     const wasDone = draft.entries[i].sets[j].done;
     const entries = draft.entries.map((x, k) => (k === i ? { ...x, sets: x.sets.map((s, m) => (m === j ? { ...s, done: !s.done } : s)) } : x));
-    setDraft({ ...draft, entries, lastSetAt: wasDone ? draft.lastSetAt : Date.now() });
+    const set = draft.entries[i].sets[j];
+    setDraft(wasDone ? { ...draft, entries } : { ...draft, entries, lastSetAt: Date.now(), rest: { exercise: draft.entries[i].exercise, target: restTarget(draft.entries[i], set.kind) } });
     if (!wasDone) {
       // Move on to the next open set: later in this exercise, else the next exercise with one.
       let next: { e: number; s: number } | null = null;
@@ -236,15 +237,20 @@ function Active({ day, draft, setDraft, onFinished }: { day: GymDay; draft: Draf
 
   return (
     <div className="mx-auto max-w-xl space-y-3">
-      <div className="sticky top-0 z-10 -mx-4 flex items-center gap-3 border-b border-border bg-background/95 px-4 py-2 backdrop-blur">
+      {/* Sticks under the top bar or the status bar (--app-sticky-top, AppShell); the strip above it is filled so nothing shows through there. */}
+      <div className="sticky top-[var(--app-sticky-top,0px)] z-10 -mx-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-background px-4 py-2 before:absolute before:inset-x-0 before:bottom-full before:h-[var(--app-sticky-top,0px)] before:bg-background">
         <div className="min-w-0 flex-1">
           <div className="font-semibold">{draft.template ? t(`gym.template.${draft.template}`) : t("gym.free")}</div>
           <div className="text-xs text-muted-foreground tabular-nums">
             {clock(now - (draft.startedAt ?? now))} · {t("gym.exerciseOf", { n: current, total: draft.entries.length })}
-            {draft.lastSetAt && focus && <> · {t("gym.rest", { time: clock(now - draft.lastSetAt) })}</>}
           </div>
         </div>
         <Button variant="outline" className="h-10" disabled={saving} onClick={() => void finish()}>{t("gym.finish")}</Button>
+        {draft.lastSetAt && draft.rest && focus && (
+          <RestBar since={draft.lastSetAt} target={draft.rest.target} now={now}
+            onSkip={() => setDraft({ ...draft, rest: null })}
+            onAdjust={(by) => { const target = Math.max(15, draft.rest!.target + by); saveRest(draft.rest!.exercise, target); setDraft({ ...draft, rest: { ...draft.rest!, target } }); }} />
+        )}
       </div>
 
       {draft.entries.map((e, i) => (
@@ -352,6 +358,33 @@ export function ExerciseCard({ entry, last, focus, onFocus, onTick, onChange, on
       </ol>
       <button type="button" onClick={onAddSet} className="text-sm font-semibold text-primary">{t("gym.addSet")}</button>
     </Card>
+  );
+}
+
+/**
+ * The rest since the last set: a bar that fills towards the target, then turns green and counts on past it
+ * ("+0:20"). −15/+15 change the target (remembered per exercise); a tap on the bar skips the rest.
+ */
+function RestBar({ since, target, now, onSkip, onAdjust }: { since: number; target: number; now: number; onSkip: () => void; onAdjust: (by: number) => void }) {
+  const secs = Math.max(0, Math.floor((now - since) / 1000));
+  const over = secs >= target;
+  const fill = Math.min(1, secs / target);
+  const adjust = "h-7 rounded-md border border-border px-2 text-xs font-semibold tabular-nums text-muted-foreground";
+  // The controls sit on the left, clear of "Finish" above on the right.
+  return (
+    <div className="w-full space-y-1.5">
+      <div className="flex items-center gap-2 text-xs tabular-nums">
+        <span className={`font-semibold ${over ? "text-success" : ""}`}>{over ? t("gym.restDone", { over: clock((secs - target) * 1000) }) : t("gym.rest", { time: clock(secs * 1000) })}</span>
+        <span className="text-muted-foreground">/ {clock(target * 1000)}</span>
+        <button type="button" onClick={() => onAdjust(-15)} aria-label={t("gym.restLess")} className={adjust}>−15</button>
+        <button type="button" onClick={() => onAdjust(15)} aria-label={t("gym.restMore")} className={adjust}>+15</button>
+      </div>
+      <button type="button" onClick={onSkip} aria-label={t("gym.restSkip")} className="block w-full py-1">
+        <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
+          <span className={`block h-full rounded-full transition-[width] duration-1000 ease-linear motion-reduce:transition-none ${over ? "bg-success" : "bg-primary"}`} style={{ width: `${fill * 100}%` }} />
+        </span>
+      </button>
+    </div>
   );
 }
 
