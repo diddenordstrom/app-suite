@@ -2,10 +2,12 @@ import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import * as repo from "./repo";
-import { addDays, weekStartOf, type ISODate } from "../shared/dates";
+import { addDays, localTimeIn, weekStartOf, type ISODate } from "../shared/dates";
 import { chooseTemplate, latestByExercise, volume, workSetCount, type GymDay, type GymEntry, type GymSessionFull, type GymSessionInput, type GymSummary, type JointFeel, type LastTime, type LayoutEntry, type SetAmount, type SetKind, type TemplateLayout } from "../shared/gymplan";
 import type { Pattern, TemplateId } from "../shared/gym";
 import type { ImportedSession } from "../shared/boltcsv";
+import { linkGym, type GymLinks, type GymSessionRef } from "../shared/gymlink";
+import { isStrengthType, type Activity } from "../shared/types";
 
 /*
  * Storage for the gym module (docs/decisions/fartlek-gym-module.md): sessions and their sets, the latest
@@ -115,7 +117,13 @@ export function listSessions(db: Db, userId: number, opts: { limit?: number; fro
   const where = opts.from ? and(eq(t.gymSessions.userId, userId), gte(t.gymSessions.date, opts.from)) : eq(t.gymSessions.userId, userId);
   const rows = db.select().from(t.gymSessions).where(where).orderBy(desc(t.gymSessions.date), desc(t.gymSessions.id)).limit(opts.limit ?? 50).all();
   const sets = setsFor(db, userId, rows.map((r) => r.id));
-  return rows.map((r) => summary(r, entriesOf(sets.filter((x) => x.sessionId === r.id))));
+  const garmin = rows.length ? garminOf(db, userId, rows.at(-1)!.date, rows[0].date) : new Map<number, string>();
+  return rows.map((r) => ({ ...summary(r, entriesOf(sets.filter((x) => x.sessionId === r.id))), activityId: garmin.get(r.id) ?? null }));
+}
+
+/** Logged session id → the Garmin gym activity it is the same session as, for sessions in [from, to]. */
+function garminOf(db: Db, userId: number, from: ISODate, to: ISODate): Map<number, string> {
+  return gymLinks(db, userId, from, to, repo.listActivities(db, userId, { from, to })).activityOf;
 }
 
 export function getSession(db: Db, userId: number, id: number): GymSessionFull | null {
@@ -123,9 +131,29 @@ export function getSession(db: Db, userId: number, id: number): GymSessionFull |
   if (!s) return null;
   const entries = entriesOf(setsFor(db, userId, [id]));
   const layout = s.layout ? parseLayout(s.layout) : [];
-  return { ...summary(s, entries), feel: (s.feel as JointFeel | null) ?? null, startedAt: s.startedAt, finishedAt: s.finishedAt, entries, layout: layout.length ? layout : null };
+  return { ...summary(s, entries), activityId: garminOf(db, userId, s.date, s.date).get(s.id) ?? null, feel: (s.feel as JointFeel | null) ?? null, startedAt: s.startedAt, finishedAt: s.finishedAt, entries, layout: layout.length ? layout : null };
 }
 
 export function deleteSession(db: Db, userId: number, id: number): void {
   db.delete(t.gymSessions).where(and(eq(t.gymSessions.userId, userId), eq(t.gymSessions.id, id))).run();
+}
+
+/** Logged gym sessions in [from, to], for the plan (shared/gymlink.ts). */
+export function gymRefs(db: Db, userId: number, from: ISODate, to: ISODate): GymSessionRef[] {
+  return db.select().from(t.gymSessions).where(and(eq(t.gymSessions.userId, userId), gte(t.gymSessions.date, from), lte(t.gymSessions.date, to))).all()
+    .map((s) => ({ id: s.id, date: s.date, startedAt: s.startedAt, finishedAt: s.finishedAt, workoutId: s.workoutId, name: s.name ?? "Gym" }));
+}
+
+/** Logged gym sessions tied to Garmin's activities in [from, to], with stand-ins for those Garmin hasn't got. */
+export function gymLinks(db: Db, userId: number, from: ISODate, to: ISODate, activities: Activity[]): GymLinks {
+  const tz = repo.getSettings(db, userId).timezone;
+  return linkGym(gymRefs(db, userId, from, to), activities, (ms) => localTimeIn(tz, ms));
+}
+
+/** The logged session that is the same as a Garmin gym activity, if any. */
+export function gymSessionForActivity(db: Db, userId: number, a: Activity): GymSessionFull | null {
+  if (!isStrengthType(a.typeKey)) return null;
+  const day = repo.listActivities(db, userId, { from: a.date, to: a.date });
+  const id = gymLinks(db, userId, a.date, a.date, day).sessionOf.get(a.id);
+  return id == null ? null : getSession(db, userId, id);
 }

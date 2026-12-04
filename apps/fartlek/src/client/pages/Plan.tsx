@@ -476,7 +476,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
               <OutcomeBadge outcome={session.outcome} />
               {session.activity
                 ? <>
-                  <span className="text-muted-foreground">{t("session.counts", { name: session.activity.name, dist: fmt.dist(session.activity.distanceM / 1000), how: t(`matchedBy.${session.match!.matchedBy}`) })}</span>
+                  <span className="text-muted-foreground">{t("session.counts", { name: session.activity.name, dist: session.activity.isRun ? fmt.dist(session.activity.distanceM / 1000) : fmtDuration(session.activity.durationS), how: t(`matchedBy.${session.match!.matchedBy}`) })}</span>
                   <ActivityLink id={session.activity.id} hint={{ name: session.activity.name, date: session.activity.date, typeKey: session.activity.typeKey }} className="whitespace-nowrap text-primary hover:underline">{t("session.openActivity")} →</ActivityLink>
                 </>
                 : <span className="text-muted-foreground">{t("session.noRunLinked")}</span>}

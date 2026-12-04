@@ -3,6 +3,7 @@
  * Where the browser has no view transitions, or the user asks for reduced motion, every change
  * simply happens at once. The animations themselves are in index.css.
  */
+import { gymSessionIdOf } from "@/shared/gymlink";
 import { useContext, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Link, matchPath, UNSAFE_ViewTransitionContext, type LinkProps } from "react-router-dom";
@@ -77,8 +78,11 @@ export function slide(dir: "prev" | "next", update: () => void) {
   void vt.finished.finally(() => { if (n === slides) delete root.dataset.slide; });
 }
 
-/** The path of an activity's page. */
-export const activityPath = (id: string) => `/activities/${encodeURIComponent(id)}`;
+/** The path of an activity's page; a gym session logged in Fartlek standing in for one (shared/gymlink.ts) opens in the gym history. */
+export const activityPath = (id: string) => {
+  const gym = gymSessionIdOf(id);
+  return gym != null ? `/gym/history?open=${gym}` : `/activities/${encodeURIComponent(id)}`;
+};
 
 /** What a link to an activity already knows, so its page can show the header before the data is in. */
 export interface ActivityHint { name: string; date: string; typeKey: string }

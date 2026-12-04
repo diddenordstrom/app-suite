@@ -223,7 +223,11 @@ export interface GymDay {
   recent: { done: number; planned: number };
 }
 
-export interface GymSummary { id: number; date: ISODate; template: TemplateId | null; name: string | null; source: string; exercises: string[]; sets: number; volume: number }
+export interface GymSummary {
+  id: number; date: ISODate; template: TemplateId | null; name: string | null; source: string; exercises: string[]; sets: number; volume: number;
+  /** The Garmin gym activity that is the same session (shared/gymlink.ts); not filled for the sessions of a day. */
+  activityId?: string | null;
+}
 export interface GymSessionFull extends GymSummary { feel: JointFeel | null; startedAt: number | null; finishedAt: number | null; entries: GymEntry[]; layout: LayoutEntry[] | null }
 
 const amount = (x: GymSet): SetAmount => ({ kg: x.kg, reps: x.reps, seconds: x.seconds });

@@ -117,6 +117,8 @@ export interface Activity {
   hasDetail: boolean;
   /** Grade-adjusted metres per metre of the run (shared/gap.ts): above 1 on a hilly run; null or missing without altitude, then raw pace stands. */
   gapRatio?: number | null;
+  /** A gym activity's planned workout, from the session logged in Fartlek (shared/gymlink.ts); matched to it first. */
+  forWorkout?: number | null;
 }
 
 export const WORKOUT_TYPES = ["easy", "long", "threshold", "intervals", "race", "cross", "strength", "rest"] as const;

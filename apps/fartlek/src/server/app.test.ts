@@ -786,7 +786,8 @@ describe("api", () => {
   });
 
   it("gym: suggested template from the run week, save once per client id, last time, improvements, Bolt import", async () => {
-    const a = createApp(createDb(":memory:"), config);
+    const db = createDb(":memory:");
+    const a = createApp(db, config);
     await a.request("/api/settings");
     const day = "2026-11-23";
     await a.request("/api/workouts", json({ date: day, type: "strength" }));
@@ -807,7 +808,8 @@ describe("api", () => {
     expect(first.status).toBe(201);
     const again = await a.request("/api/gym/sessions", json(session));
     expect(again.status).toBe(200);
-    expect((await again.json() as { id: number }).id).toBe((await first.json() as { id: number }).id);
+    const firstId = (await first.json() as { id: number }).id;
+    expect((await again.json() as { id: number }).id).toBe(firstId);
     expect((await a.request("/api/gym/sessions", json({ ...session, clientId: "x" }))).status).toBe(400);
 
     const d1 = await (await a.request(`/api/gym?date=${day}`)).json() as Day;
@@ -840,6 +842,23 @@ describe("api", () => {
     expect((await (await a.request("/api/gym?date=2026-12-07")).json() as Day).last.single_leg_rdl.sets).toEqual([{ kind: "work", kg: 30, reps: 8, seconds: null }]);
     expect((await (await a.request("/api/gym?date=2026-12-07")).json() as Layouts).layouts).toEqual(own);
     await a.request(`/api/gym/sessions/${(s5 as unknown as { id: number }).id}`, { method: "DELETE", headers: { origin: ORIGIN } });
+
+    // A logged session fills the planned gym session of its week until Garmin syncs; then the Garmin activity does, tied to it.
+    type Plan = { weeks: { sessions: { workout: { type: string }; outcome: string; activity: { id: string } | null }[]; extras: { id: string }[] }[] };
+    const gymWeek = async () => (await (await a.request("/api/plan?from=2026-11-23&to=2026-11-29")).json() as Plan).weeks[0];
+    const wk = await gymWeek();
+    const gymSessions = wk.sessions.filter((x) => x.workout.type === "strength");
+    expect(gymSessions.map((x) => x.outcome)).toEqual(["done", "missed"]);
+    expect(gymSessions[0].activity?.id).toBe(`gym:${firstId}`);
+    db.insert(schema.activities).values({ userId: 1, id: "garmin-gym", name: "Strength", typeKey: "strength_training", startTimeLocal: `${day} 18:00:00`, date: day, durationS: 3000, isRun: false }).run();
+    const wk2 = await gymWeek();
+    expect(wk2.sessions.filter((x) => x.workout.type === "strength").map((x) => x.activity?.id)).toContain("garmin-gym");
+    expect(wk2.extras).toEqual([]);
+    const garminDetail = await (await a.request("/api/activities/garmin-gym")).json() as { gymSession: { date: string; entries: unknown[] } | null };
+    expect(garminDetail.gymSession).toMatchObject({ date: day, entries: [expect.anything()] });
+    const firstListed = (await (await a.request("/api/gym/sessions")).json() as { date: string; activityId: string | null }[]).find((x) => x.date === day);
+    expect(firstListed?.activityId).toBe("garmin-gym");
+    db.delete(schema.activities).run();
 
     const csv = 'Date,Workout Name,Exercise Name,Set,Weight,Reps,Distance,Duration,Level,Notes\n"2026-01-05 12:00:00","Upper","Bench Press (Barbell)","1","62,5","6","0","0","0",""\n"2026-01-05 12:00:00","Upper","Odd Machine","1","20","12","0","0","0",""';
     const imp = await (await a.request("/api/gym/import", json({ csv }))).json();

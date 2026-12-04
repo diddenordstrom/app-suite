@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, useAction, useApi } from "../http";
 import { BusyButton, Button, Card, CardTitle, EmptyState, ErrorText, IconButton, Spinner } from "../ui";
 import { fmtDay } from "../bits";
@@ -13,7 +13,9 @@ const cap = (x: string) => x.charAt(0).toLocaleUpperCase(locale) + x.slice(1);
 export function GymHistory() {
   const { data, error, reload } = useApi<GymSummary[]>("/gym/sessions?limit=100");
   const waiting = useOutbox(reload);
-  const [open, setOpen] = useState<number | null>(null);
+  const [params] = useSearchParams();
+  // ?open=<id>: a link from the plan or a Garmin activity opens that session.
+  const [open, setOpen] = useState<number | null>(() => Number(params.get("open")) || null);
   const del = useAction((id: number) => api(`/gym/sessions/${id}`, { method: "DELETE" }), reload);
 
   return (
@@ -73,7 +75,10 @@ function SessionDetail({ id }: { id: number }) {
           );
         })}
       </ul>
-      <Button variant="outline" className="h-10 w-full" onClick={again}>{t("gym.repeat")}</Button>
+      <div className="flex gap-2">
+        <Button variant="outline" className="h-10 flex-1" onClick={again}>{t("gym.repeat")}</Button>
+        {data.activityId && <Link to={`/activities/${encodeURIComponent(data.activityId)}`} className="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm">{t("gym.garminActivity")} →</Link>}
+      </div>
     </div>
   );
 }
