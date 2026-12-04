@@ -447,7 +447,7 @@ export interface RaceRoad {
   longPeak: { weekStart: ISODate; km: number; wip: number } | null;
   /** Under RACE_PLAN.phases[kind].minWeeks at the plan's start; `suggestedSeconds` = today's prediction, rounded up to the minute, when slower than the goal (or no goal). */
   short: { minWeeks: number; goalSeconds: number | null; suggestedSeconds: number | null } | null;
-  warnings: ("longShort" | "longTrackShort" | "awayTaper")[];
+  warnings: ("longShort" | "longTrackShort" | "awayTaper" | "awayKeyLong")[];
   /** A marathon's long-run track (RACE_PLAN.track): the targets the road's long runs fall short of, the biggest target first; empty when it reaches them. */
   trackShort: { wip: number; target: number; reached: number }[];
   /** The other race whose week lies within `RACE_PLAN.track.raceBeforeWeeks` before a missed target: the race and its recovery took the weeks (the warning names it); null = none. */

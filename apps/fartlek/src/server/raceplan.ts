@@ -14,7 +14,7 @@ import {
   type OtherRace, type PlanPhase, type RaceKind, type RaceRoad, type RoadWeek, type Skeleton, type SkeletonInput,
 } from "../shared/raceplan";
 import type { Race } from "../shared/types";
-import { awayWeek, type AwayWeek } from "../shared/away";
+import { AWAY, awayWeek, type AwayWeek } from "../shared/away";
 import { runDaysOf } from "./routes/nextweek";
 
 /** Known absence (docs/decisions/fartlek-life-calendar.md): what each week can hold, with the runner's run days. */
@@ -213,6 +213,13 @@ export function roadFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, o: { planS
     const a = w.wip >= 1 && w.wip <= RACE_PLAN.taperWeeks && w.source !== "done" ? awayAt(w.weekStart) : null;
     return !!a && (a.heavy || a.offDays.length > 0);
   });
+  // Key sessions only for too long (docs/decisions/fartlek-life-calendar.md): more weeks in a row than AWAY.keyWarnWeeks, or than
+  // AWAY.keyWarnSpecific in the race-specific phase, where the volume carries the marathon.
+  let keyRun = 0;
+  const awayKeyLong = weeks.some((w) => {
+    keyRun = w.source !== "done" && awayAt(w.weekStart)?.keyOnly ? keyRun + 1 : 0;
+    return keyRun > (w.phase === "specific" ? AWAY.keyWarnSpecific : AWAY.keyWarnWeeks);
+  });
   // An other race just before a missed target took the weeks, not the road's length (docs/decisions/fartlek-marathon-long-run-plan.md).
   const wipOfDay = (d: ISODate) => weeks.find((w) => d >= w.weekStart && d <= addDays(w.weekStart, 6))?.wip ?? null;
   const trackShortRace = o.others.find((x) => {
@@ -229,6 +236,7 @@ export function roadFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, o: { planS
       ...(pr.kind === "marathon" && longPeak && longPeak.km < RACE_PHASE.warn.longKm ? ["longShort" as const] : []),
       ...(trackShort.length ? ["longTrackShort" as const] : []),
       ...(awayTaper ? ["awayTaper" as const] : []),
+      ...(awayKeyLong ? ["awayKeyLong" as const] : []),
     ],
     trackShort, trackShortRace,
     others: o.others.map((x) => ({ name: x.name, date: x.date, close: close.includes(x) })),

@@ -880,6 +880,19 @@ describe("known absence in a block (docs/decisions/fartlek-life-calendar.md)", (
     expect(s.weeks[2].targetKm).toBeLessThanOrEqual(s.weeks[1].targetKm);
   });
 
+  it("plans the long run and one quality session in a key-sessions week, and keeps it a build week", () => {
+    const key = awayWeek([{ from: addDays(MONDAY, 7), to: addDays(MONDAY, 13), kind: "key" }], addDays(MONDAY, 7), [2, 4, 5, 0], 0);
+    const plain = suggestBlock(seed({ runDays: [2, 4, 5, 0] }));
+    const s = suggestBlock(withAway(seed({ runDays: [2, 4, 5, 0] }), [null, key, null, null]));
+    expect(s.weeks[1].role).toBe("build");
+    const types = s.weeks[1].items.map((it) => it.type).sort();
+    expect(types).toEqual(["long", "threshold"]);
+    // The long run is sized from the week it would have been, not from the two sessions.
+    const long = (w: typeof s.weeks[number]) => w.items.find((it) => it.type === "long")!.km;
+    expect(long(s.weeks[1])).toBeGreaterThanOrEqual(long(plain.weeks[1]) - 0.5);
+    expect(s.weeks[1].targetKm).toBeLessThan(plain.weeks[1].targetKm);
+  });
+
   it("changes nothing without absence", () => {
     expect(withAway(seed(), [null, null, null, null])).toEqual(seed());
   });

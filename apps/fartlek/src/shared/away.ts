@@ -7,8 +7,11 @@ import type { WeekRole } from "./blockplan";
  * block engine, the skeleton and the long-run track read the weeks.
  */
 
-export const AWAY_KINDS = ["off", "easy", "nolong"] as const;
-/** off: no running (nor gym or other sport); easy: easy runs only, at most `runs` a week; nolong: no long run on the days. */
+export const AWAY_KINDS = ["off", "easy", "key", "nolong"] as const;
+/**
+ * off: no running (nor gym or other sport); easy: easy runs only, at most `runs` a week; key: the key sessions only (the long run
+ * and one quality session, no easy runs); nolong: no long run on the days.
+ */
 export type AwayKind = (typeof AWAY_KINDS)[number];
 
 export interface AwayPeriod {
@@ -26,6 +29,12 @@ export const AWAY = {
   heavyShare: 0.8,
   /** A quality session needs this many run days left that are not `easy`. */
   qualityDays: 2,
+  /** A week with this many `key` days or more is a key-sessions week: the long run and one quality session, nothing else. */
+  keyWeekDays: 4,
+  /** A key-sessions week's km as a share of what the week would have been (the long run and the quality session, about 0.6). */
+  keyShare: 0.6,
+  /** Key-sessions weeks in a row before the road warns: in the race-specific phase `keyWarnSpecific`. */
+  keyWarnWeeks: 2, keyWarnSpecific: 1,
 } as const;
 
 /** What a plan week can hold. */
@@ -47,6 +56,11 @@ export interface AwayWeek {
   heavy: boolean;
   /** More than `absorbDays` off days in a row end the day before: the week is capped as after a break. */
   back: boolean;
+  /**
+   * The key sessions only (a `key` period over `AWAY.keyWeekDays` days or more): the long run and one quality session at least a
+   * day apart from it, no easy runs. Not a lighter week: the body works as hard on fewer days.
+   */
+  keyOnly: boolean;
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -54,7 +68,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 /** The periods' kind of a day (the strictest when periods overlap: off, then easy, then nolong), with the period. */
 function kindOn(periods: AwayPeriod[], d: ISODate): AwayPeriod | null {
   const on = periods.filter((p) => p.from <= d && d <= p.to);
-  return on.find((p) => p.kind === "off") ?? on.find((p) => p.kind === "easy") ?? on.find((p) => p.kind === "nolong") ?? null;
+  return on.find((p) => p.kind === "off") ?? on.find((p) => p.kind === "easy") ?? on.find((p) => p.kind === "key") ?? on.find((p) => p.kind === "nolong") ?? null;
 }
 
 /** Off days in a row ending the day before `d` (at most `max`). */
@@ -83,7 +97,7 @@ export function awayWeek(periods: AwayPeriod[], weekStart: ISODate, runDays: num
     const allowed = Math.round((p.runs ?? 0) * inWeek / 7);
     runOn.filter((x) => x.p === p).slice(allowed).forEach((x) => dropped.add(x.d));
   }
-  const left = runOn.filter((x) => !dropped.has(x.d));
+  let left = runOn.filter((x) => !dropped.has(x.d));
   const easyDays = left.filter((x) => x.p?.kind === "easy").map((x) => x.wd);
   const longOk = left.filter((x) => !x.p || x.p.kind !== "easy" && x.p.kind !== "nolong");
   // The long run on its day, else the nearest allowed run day (later first: it is usually the weekend).
@@ -91,11 +105,25 @@ export function awayWeek(periods: AwayPeriod[], weekStart: ISODate, runDays: num
   const home = at(longRunDay);
   const longDay = longOk.find((x) => x.wd === longRunDay)
     ?? [...longOk].sort((a, b) => Math.abs(at(a.wd) - home) - Math.abs(at(b.wd) - home) || at(b.wd) - at(a.wd))[0] ?? null;
+  // Key sessions only: over most of the week, the long run and one quality session as far from it as the week allows (never the day
+  // before or after it, counted round the week's edge); on a few key days, those days hold no easy run (the long run stays).
+  const keyDays = on.filter((x) => x.p?.kind === "key").length;
+  const keyOnly = keyDays >= AWAY.keyWeekDays;
+  if (keyOnly) {
+    const gap = (x: { wd: number }) => (longDay ? Math.min(Math.abs(at(x.wd) - at(longDay.wd)), 7 - Math.abs(at(x.wd) - at(longDay.wd))) : 7);
+    const q = left.filter((x) => x !== longDay && x.p?.kind !== "easy" && gap(x) >= 2).sort((a, b) => gap(b) - gap(a) || at(a.wd) - at(b.wd))[0] ?? null;
+    left = left.filter((x) => x === longDay || x === q);
+    return {
+      weekStart, runDays: left.map((x) => x.wd), easyDays: [], offDays, longRunDay: longDay?.wd ?? null,
+      quality: !!q, share: 1, heavy: false, back, keyOnly: true,
+    };
+  }
+  left = left.filter((x) => x.p?.kind !== "key" || x === longDay);
   const share = r2((left.length + (longDay ? 1 : 0)) / (normal.length + 1));
   return {
     weekStart, runDays: left.map((x) => x.wd), easyDays, offDays, longRunDay: longDay?.wd ?? null,
     quality: left.length - easyDays.length >= AWAY.qualityDays, share,
-    heavy: share < AWAY.heavyShare || !longDay, back,
+    heavy: share < AWAY.heavyShare || !longDay, back, keyOnly: false,
   };
 }
 
@@ -124,6 +152,7 @@ export function awayRoles(roles: WeekRole[], heavy: boolean[], heavyBefore = fal
 export function awayKm(km: number, role: WeekRole, levelKm: number, a: AwayWeek | null | undefined, lighterShare: number): number {
   if (!a) return km;
   const floorHalf = (n: number) => Math.floor(n * 2) / 2 + 0;
+  if (a.keyOnly) return floorHalf(km * AWAY.keyShare);
   if (a.heavy && role === "lighter") return floorHalf(levelKm * Math.min(a.share, lighterShare));
   return Math.min(km, floorHalf(km * a.share));
 }

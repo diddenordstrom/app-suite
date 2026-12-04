@@ -55,6 +55,7 @@ export function AwayDialog({ period, from: f, onClose, onSaved }: { period: Away
           )}
         </Field>
         <p className="text-sm text-muted-foreground">{t(`away.hint.${kind}`)}</p>
+        {kind === "key" && from && to && (Date.parse(to) - Date.parse(from)) / 86400000 + 1 > 14 && <p className="text-sm text-warning">{t("away.keyLong")}</p>}
         {!readOnly && (
           <div className="grid grid-cols-2 gap-3">
             {kind === "easy" && (

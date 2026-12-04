@@ -3,7 +3,7 @@ title: Fartlek plans around known absence: days marked in advance, converted to 
 summary: Holiday, travel and heavy work days are marked ahead as periods (no running, easy only, no long run); the engine turns the days into each week's capacity, makes a heavy week the lighter week, moves a long-run target off it, caps the week back after a long stop, and the Monday check-in leaves the days alone
 type: decision
 status: accepted
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Fartlek's life calendar: absence marked in advance
@@ -18,6 +18,7 @@ A period is **from–to (days)** and **one kind**:
 |---|---|---|
 | `off` — Ingen löpning | No run, gym or other sport on them. | Travel, a trip with no time |
 | `easy` — Bara lugnt | Easy runs only: no long run, no quality session. Optionally at most `runs` runs a week on the period's days. | Holiday with a pair of shoes in the bag |
+| `key` — Bara nyckelpass | The long run and one quality session, at least a day apart, no easy runs. | A busy week with time for two sessions |
 | `nolong` — Inget långpass | Normal days, but the long run can't be on them. Quality stays. | A heavy work week, a weekend away |
 
 A free-text **label** (semester, resa, jobb) is shown, never read by the engine: the engine needs capacity, not the reason. The reasons of the Monday check-in stay for what was not planned.
@@ -29,6 +30,16 @@ A free-text **label** (semester, resa, jobb) is shown, never read by the engine:
 - whether a quality session fits: at least two run days left that are not `easy`;
 - **share**: (run days left + 1 if the long run fits) / (normal run days + 1). The long run counts double because it is about a third of the week;
 - **heavy**: share under 0.8, or no long run. A five-day runner losing one easy day is not heavy (0.83); losing two days or the long run is.
+
+## Key sessions only (added 2026-12-04)
+
+Asked for by the user: "only key sessions, skip all zone 2 — is that even recommended?" For a week or two, yes: fitness is kept by intensity far better than by volume, so a short busy stretch is better spent on the long run and one quality session than on a little of everything. Longer, it costs: the easy volume is the aerobic base that carries a marathon and makes the long runs tolerable, and the same hard work on fewer days is where injuries come from.
+
+- **A key-sessions week** is one with 4 or more `key` days (`AWAY.keyWeekDays`): run days are the long-run day (moved as for any absence) and one quality day as far from it as the week allows, never the day before or after it counted round the week's edge. Fewer `key` days only drop the easy runs on those days.
+- **Not a lighter week** (not heavy): the work stays. The long run and the quality session are sized from the km the week would have had (`Volume.fullKm`), so the long-run ladder and the track go on; the week's km are what the two sessions come to (about `AWAY.keyShare`, 0.6, of the week). The weeks after measure from the week it would have been, and the 25 % quality cap reads that week too.
+- **The road warns** (`awayKeyLong`) after more than two key-sessions weeks in a row (`AWAY.keyWarnWeeks`), or more than one in the race-specific phase (`keyWarnSpecific`); the dialog warns when a `key` period is longer than 14 days.
+- Simulated (the sub-3 runner with weeks 6–7 as key sessions only): those weeks were a threshold session and a 27.5 and 30 km long run (41–42 km), the long-run ladder went on, and the road ended at 845 km with a 30 km longest run and race-day form +9.9, against 941.5 km, 32 km and +11.1 without.
+- Passed over for now: **shorter runs** (a time cap per day) — maybe the better fit for a heavy work week, where the limit is time per day rather than sessions; next if asked.
 
 ## What the engine does
 

@@ -55,6 +55,23 @@ describe("awayWeek", () => {
     expect(a.quality).toBe(true);
   });
 
+  it("keeps the long run and one quality session apart in a key-sessions week", () => {
+    const a = awayWeek([p(MON, addDays(MON, 6), "key")], MON, [1, 2, 3, 5, 6, 0], 0)!;
+    expect(a.keyOnly).toBe(true);
+    expect(a.longRunDay).toBe(0);
+    // Wednesday: three days from Sunday's long run either way round the week.
+    expect(a.runDays).toEqual([3, 0]);
+    expect(a.quality).toBe(true);
+    expect(a.heavy).toBe(false);
+  });
+
+  it("drops only the easy runs on a few key days", () => {
+    const a = awayWeek([p("2027-02-12", "2027-02-14", "key")], MON, [1, 2, 3, 5, 6, 0], 0)!;
+    expect(a.keyOnly).toBe(false);
+    expect(a.runDays).toEqual([1, 2, 3, 0]);
+    expect(a.longRunDay).toBe(0);
+  });
+
   it("caps the week after more than a week off", () => {
     const periods = [p("2027-01-29", "2027-02-07", "off")];
     expect(offStreakBefore(periods, MON)).toBe(10);
@@ -81,7 +98,7 @@ describe("awayRoles", () => {
 });
 
 describe("awayKm", () => {
-  const a = (share: number, heavy: boolean) => ({ weekStart: MON, runDays: [], easyDays: [], offDays: [], longRunDay: null, quality: false, share, heavy, back: false });
+  const a = (share: number, heavy: boolean) => ({ weekStart: MON, runDays: [], easyDays: [], offDays: [], longRunDay: null, quality: false, share, heavy, back: false, keyOnly: false });
   it("makes a heavy lighter week a share of the level, never more than a lighter week", () => {
     expect(awayKm(30, "lighter", 60, a(0.5, true), 0.7)).toBe(30);
     expect(awayKm(30, "lighter", 60, a(0.9, true), 0.7)).toBe(42);
