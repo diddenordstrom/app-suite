@@ -159,7 +159,8 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
     const running = syncer.run(userId);
     if (!running) throw new BadRequest("Connect Garmin in Settings first");
     const out = await running;
-    return out.ok ? c.json(out.result) : c.json({ error: out.error }, 502);
+    // Not 502: Cloudflare swaps an origin 502 for its own HTML page and the message is lost.
+    return out.ok ? c.json(out.result) : c.json({ error: out.error }, 424);
   });
 
   /** Fill the account with generated training, a plan and races so the app can be tried without Garmin. */

@@ -14,7 +14,11 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
   const text = await r.text();
-  const data = text ? JSON.parse(text) : null;
+  // A proxy in front of the app (a timeout, a restart) answers with an HTML page, not JSON.
+  let data: { errors?: string[]; error?: string } | null;
+  try { data = text ? JSON.parse(text) : null; } catch {
+    throw new ApiError(t("error.requestFailed", { status: r.status }), r.status);
+  }
   if (!r.ok) {
     const msg = data?.errors?.join("\n") ?? data?.error ?? t("error.requestFailed", { status: r.status });
     throw new ApiError(msg, r.status, data);
