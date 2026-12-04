@@ -3,7 +3,7 @@ import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
 import { createCipher } from "@homelab/server-kit";
-import { createGarminProvider, dateChunks, mapActivity, mapVo2max, maxBodyBattery, TOKEN_PATH } from "./providers/garmin";
+import { createGarminProvider, dateChunks, exchangeKey, mapActivity, mapVo2max, maxBodyBattery, TOKEN_PATH } from "./providers/garmin";
 import { AUTO_SYNC_AFTER_MS, DETAIL_VERSION, createSyncRunner, syncProvider, syncVo2max } from "./sync";
 import { Encoder, Profile } from "@garmin/fitsdk";
 import { zipSync } from "fflate";
@@ -1009,6 +1009,12 @@ function makeFit(zones?: { bounds: number[]; maxHr: number; thresholdHr: number 
 }
 
 describe("garmin provider", () => {
+  it("says Garmin is refusing the server when the token request gets a 5xx", async () => {
+    const answer = (status: number) => (async () => new Response("", { status })) as unknown as typeof fetch;
+    await expect(exchangeKey("https://g", "key-12345", answer(500))).rejects.toThrow(/refusing this server/);
+    await expect(exchangeKey("https://g", "key-12345", answer(401))).rejects.toThrow(/rejected the API key/);
+  });
+
   it("maps list items and body battery", () => {
     const a = mapActivity({ activityId: 42, activityName: "Tröskel", startTimeLocal: "2026-11-01 07:00:00", activityType: { typeKey: "running" }, distance: 10000, duration: 2900, averageHR: 160, hrTimeInZone_1: 10, hrTimeInZone_4: 1000 });
     expect(a).toMatchObject({ id: "garmin:42", distanceM: 10000, durationS: 2900, zoneSecs: [10, 0, 0, 1000, 0] });

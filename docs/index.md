@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-04 · decision · Apps never answer 502 behind Cloudflare ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek: readiness count-up on Home, taps kept during tab fades ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek moves between screens with view transitions ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek tab switches render from a cache ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-02 · decision · Fartlek judges pace on GAP ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · note · get_methodology tells Claude how Fartlek reads training ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek gets a read-only MCP endpoint with its own OAuth server ([log/2026-12.md](log/2026-12.md))
-- 2026-12-02 · decision · What's new entries need the owner's yes first ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -82,6 +82,7 @@
 - [Kvitt never shows an empty list](decisions/kvitt-no-empty-lists.md): A list with nothing left to buy goes away: archived (soft-deleted) when trip history needs it, deleted otherwise _(decision · accepted · 2026-11-10)_
 - [Kvitt: plånböcker and bilutgifter for trips with friends](decisions/kvitt-wallets-and-car.md): How a couple counts as one in balances (plånbok), and how the car calculator in the expense form works, with what was passed over _(decision · accepted · 2026-11-22)_
 - [Metric explanations live in ⓘ tips, not in the tours](decisions/metric-info-tips.md): Values like CTL/ATL/TSB get a short ⓘ explanation next to them; tours only point to the ⓘ; no separate glossary page _(decision · accepted · 2026-11-14)_
+- [Apps never answer 502 or 504 themselves](decisions/no-502-behind-cloudflare.md): Cloudflare replaces an origin 502/504 with its own HTML page, so upstream failures use 424 and the client tolerates non-JSON answers _(decision · accepted · 2026-12-04)_
 - [app-suite is open source under MIT, with the wiki included](decisions/open-source.md): Why the repo went public, what was scrubbed first (home coordinates, homelab services outside the suite), why docs/ stays in the repo, and what stays private _(decision · accepted · 2026-12-01)_
 - [Portfolio is a static app in the suite](decisions/portfolio-app.md): apps/portfolio presents the apps and links to <app>.didrik.dev and blog.didrik.dev; it shows the apps, not the source _(decision · accepted · 2026-12-01)_
 - [Test the release, not only the code, before it reaches main](decisions/release-testing.md): Proposed CI gates now that Dependabot merges weekly and the apps have real users - image smoke test on PRs, checked deploys, E2E smoke per app, migrations against old data _(decision · open · 2026-11-11)_
