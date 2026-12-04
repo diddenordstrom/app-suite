@@ -10,6 +10,7 @@ import { NEWS } from "./news";
 import { Home } from "./pages/Home";
 import { Plan } from "./pages/Plan";
 import { Races } from "./pages/Races";
+import { Compare } from "./pages/Compare";
 import { Activities, ActivityPage } from "./pages/Activities";
 import { Stats } from "./pages/Stats";
 import { Settings } from "./pages/Settings";
@@ -46,6 +47,7 @@ export const routes: RouteObject[] = [{
     { path: "/", element: <Home /> },
     { path: "/plan", element: <Plan /> },
     { path: "/plan/races", element: <Races /> },
+    { path: "/plan/compare", element: <Compare /> },
     { path: "/activities", element: <Activities /> },
     { path: "/activities/:id", element: <ActivityPage /> },
     { path: "/stats", element: <Stats /> },

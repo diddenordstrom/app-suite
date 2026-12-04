@@ -3,12 +3,12 @@ title: Fartlek compares plan scenarios side by side before the runner commits
 summary: The simulator, run from the runner's own history, plays variants of the road (run days, start week, peak cap, rhythm, absence) to the race and shows them as columns; the goal time is a row (prediction against goal), not a knob, because it doesn't change the volume
 type: decision
 status: accepted
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Fartlek's scenario comparison
 
-Chosen on 2026-12-03, with the [life calendar](fartlek-life-calendar.md), as what makes planning a marathon block in Fartlek better than buying a plan: a runner sits down and asks "4 or 5 run days?", "start now or in four weeks?", "what does the holiday cost?". A bought plan can't answer; Fartlek's [simulator](fartlek-simulator.md) already plays the whole road through the real engine. The server side is built (2026-12-03, step 2 after the life calendar's engine); the view is not.
+Chosen on 2026-12-03, with the [life calendar](fartlek-life-calendar.md), as what makes planning a marathon block in Fartlek better than buying a plan: a runner sits down and asks "4 or 5 run days?", "start now or in four weeks?", "what does the holiday cost?". A bought plan can't answer; Fartlek's [simulator](fartlek-simulator.md) already plays the whole road through the real engine. The server side was built on 2026-12-03 (step 2 after the life calendar's engine), the view on 2026-12-04.
 
 ## Decisions
 
@@ -20,7 +20,7 @@ Chosen on 2026-12-03, with the [life calendar](fartlek-life-calendar.md), as wha
 - **Read differences, not absolutes.** Simulated form runs deeper than real form (see the simulator's caveat); every column shares the bias, so the comparison holds where the numbers alone don't. The view says so.
 - **Rows:** total km, peak week, longest long run, runs of 30 km or more, long-run track targets missed (`trackShort`), lighter weeks, race-day form, prediction against goal, what the planner would have asked; a small km-per-week chart per column.
 - **"Välj det här"** saves the settings (run days, cap, start, absence), never the simulated sessions: they are made one block at a time anyway, so a scenario promises the road, not the workouts.
-- **Where:** a "Jämför" button on the race road.
+- **Where:** a "Jämför scenarier" link on the race road.
 
 ## What is built (server, 2026-12-03)
 
@@ -36,6 +36,14 @@ Decisions taken while building:
 - **A comparison holds the simulator's lock for all its columns** (shared with `/api/sim`, 429 while busy), so its columns are never interleaved with another run. Five 16-week columns take seconds, so a queue isn't needed yet.
 - **The prediction is for a marathon only** (within 2 %, scaled like `predictRace`): Tanda and Vickers are marathon models. Tanda uses the mean weekly km and mean planned pace of the 8 weeks before the race week (history km fill a road shorter than 8 weeks). Vickers needs a Riegel time: it uses the runner's real best efforts of the last 84 days (the simulation never changes them) with the column's weekly km, and is left out without one. `low`/`high` is the range of the two; the goal is returned beside it.
 - **Not carried over:** other races on the way (B races and their recovery weeks), blocks and sessions already planned, the developer tuning (the simulator uses the defaults), easy band and zones. The simulated paces come from the threshold, and the made-up runs' mean pace is slower than a real runner's often is, so Tanda tends to read slow: compare columns, not the number.
+
+## The view (built 2026-12-04)
+
+[`client/pages/Compare.tsx`](../../apps/fartlek/src/client/pages/Compare.tsx) at `/plan/compare` (`?race=id`, else the next A race), reached from "Jämför scenarier →" on the race road and the plan's ⋯ menu.
+
+- **"Som nu" plus up to three columns**, each one change: run days (weekday toggles and long-run day), start later (1–8 weeks), peak cap (km, or empty for none), without my absence (removes every period), or one added absence period (from, to, kind). One change per column keeps the difference readable; the API's combined changes are not offered in the view yet.
+- **One table**, a column per scenario, with each variant's difference from "Som nu" beside the number, green where it is better and amber where worse (form, total, longest run, 30 km runs, missed targets, prediction); peak week and lighter weeks have no better direction and stay neutral. The km-per-week bars share one scale across columns and a later start leaves its first weeks empty, so the roads line up by date.
+- **"Välj det här"** saves the change: run days to settings, the cap to the race, absence added or removed. A later start has nothing to save; the column says which week to make the first block from instead.
 
 ## Open questions
 

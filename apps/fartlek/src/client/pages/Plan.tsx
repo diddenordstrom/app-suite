@@ -123,6 +123,7 @@ export function Plan() {
           <Button className="h-8 gap-1 px-3" onClick={() => setDialog({ kind: "suggestBlock" })}>+ {t("be.title")}</Button>
           <MoreMenu items={[
             { label: t("races.title"), to: "/plan/races" },
+            { label: t("cmp.open"), to: "/plan/compare" },
             { label: `${t("away.mark")}…`, onClick: () => setDialog({ kind: "away", period: null, from: weekStartOf(addDays(todayIn(settings.timezone), 7), ws) }) },
             { label: `${t("plan.clear")}…`, onClick: () => setDialog({ kind: "clear" }) },
             { label: t("be.asText"), onClick: () => { setView("block"); setCreating(true); } },

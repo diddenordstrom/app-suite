@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "./http";
 import { locale, t, tn } from "./i18n";
 import { useFmt } from "./prefs";
@@ -30,7 +31,10 @@ export function RaceRoad({ road, compact, onChanged }: { road: Road; compact?: b
   const dist = t(road.race.kind === "marathon" ? "road.dist.marathon" : "road.dist.half");
   return (
     <section className="space-y-3" aria-label={t("road.title", { race: road.race.name })}>
-      <div className="text-sm font-medium">{t("road.title", { race: road.race.name })}</div>
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="text-sm font-medium">{t("road.title", { race: road.race.name })}</div>
+        {!compact && <Link to={`/plan/compare?race=${road.race.id}`} className="text-xs text-primary hover:underline">{t("cmp.open")} →</Link>}
+      </div>
       {road.short && !compact && <ShortNote road={road} dist={dist} onChanged={onChanged} />}
       {!compact && <CapRow road={road} onChanged={onChanged} />}
       <PhaseStrip road={road} />
