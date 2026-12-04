@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-04 · decision · Fartlek gym: move exercises up and down during a session ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Fartlek gym: warm-up and cool-down sets, "Kör igen" from the history ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Apps never answer 502 behind Cloudflare ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek: readiness count-up on Home, taps kept during tab fades ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-03 · decision · Fartlek tab switches render from a cache ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek judges threshold laps, rTSS and easy pace on GAP ([log/2026-12.md](log/2026-12.md))
 - 2026-12-02 · decision · Fartlek judges pace on GAP ([log/2026-12.md](log/2026-12.md))
-- 2026-12-02 · note · get_methodology tells Claude how Fartlek reads training ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

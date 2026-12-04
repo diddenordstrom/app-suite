@@ -199,6 +199,14 @@ function Active({ day, draft, setDraft, onFinished }: { day: GymDay; draft: Draf
   const doneCount = draft.entries.filter((e) => e.sets.length && e.sets.every((s) => s.done)).length;
   const current = Math.min(draft.entries.length, doneCount + 1);
 
+  // Move an exercise one place up or down mid-session; the open set follows its exercise, and the card stays in view.
+  const moveEntry = (i: number, to: number) => {
+    if (to < 0 || to >= draft.entries.length) return;
+    setDraft({ ...draft, entries: moveItem(draft.entries, i, to) });
+    setFocus((f) => (!f ? f : f.e === i ? { ...f, e: to } : f.e === to ? { ...f, e: i } : f));
+    requestAnimationFrame(() => document.querySelectorAll("[data-entry]")[to]?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  };
+
   const tick = (i: number, j: number) => {
     const wasDone = draft.entries[i].sets[j].done;
     const entries = draft.entries.map((x, k) => (k === i ? { ...x, sets: x.sets.map((s, m) => (m === j ? { ...s, done: !s.done } : s)) } : x));
@@ -242,6 +250,7 @@ function Active({ day, draft, setDraft, onFinished }: { day: GymDay; draft: Draf
       {draft.entries.map((e, i) => (
         <ExerciseCard key={e.uid ?? `${e.exercise}-${i}`} entry={e} last={day.last[e.exercise]} focus={focus?.e === i ? focus.s : null}
           onFocus={(s) => setFocus({ e: i, s })} onTick={(s) => tick(i, s)} onSwap={() => setSwapAt(i)}
+          onMoveUp={i > 0 ? () => moveEntry(i, i - 1) : undefined} onMoveDown={i < draft.entries.length - 1 ? () => moveEntry(i, i + 1) : undefined}
           onChange={(s, patch) => update(i, (x) => ({ ...x, sets: patchSet(x.sets, s, patch) }))}
           onNote={(note) => update(i, (x) => ({ ...x, note }))}
           onRemoveSet={(s) => {
@@ -262,9 +271,11 @@ function Active({ day, draft, setDraft, onFinished }: { day: GymDay; draft: Draf
   );
 }
 
-export function ExerciseCard({ entry, last, focus, onFocus, onTick, onChange, onSwap, onAddSet, onRemoveSet, onNote }: {
+export function ExerciseCard({ entry, last, focus, onFocus, onTick, onChange, onSwap, onAddSet, onRemoveSet, onNote, onMoveUp, onMoveDown }: {
   entry: DraftEntry; last: LastTime | undefined; focus: number | null;
   onFocus: (s: number) => void; onTick: (s: number) => void; onChange: (s: number, patch: Partial<DraftEntry["sets"][number]>) => void; onSwap: () => void; onAddSet: () => void; onRemoveSet?: (s: number) => void; onNote?: (note: string) => void;
+  /** Move the exercise one place; left out at the top or bottom (the button is then disabled). */
+  onMoveUp?: () => void; onMoveDown?: () => void;
 }) {
   const ex = exercise(entry.exercise);
   const sug = useMemo(() => suggestSets(entry.exercise, entry.scheme, last), [entry.exercise, entry.scheme, last]);
@@ -281,13 +292,17 @@ export function ExerciseCard({ entry, last, focus, onFocus, onTick, onChange, on
   };
 
   return (
-    <Card className={`space-y-3 ${allDone ? "opacity-80" : ""}`}>
+    <Card data-entry className={`space-y-3 ${allDone ? "opacity-80" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{patternName(entry.exercise, entry.slot)}</div>
           <h2 className="font-display text-2xl font-medium">{exName(entry.exercise)}</h2>
         </div>
-        <Button variant="outline" className="h-9 shrink-0" onClick={onSwap}><SwapIcon /> {t("gym.swap")}</Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <IconButton className="size-9 border border-border" label={t("gym.moveUp", { name: exName(entry.exercise) })} disabled={!onMoveUp} onClick={onMoveUp}><ChevronIcon up /></IconButton>
+          <IconButton className="size-9 border border-border" label={t("gym.moveDown", { name: exName(entry.exercise) })} disabled={!onMoveDown} onClick={onMoveDown}><ChevronIcon /></IconButton>
+          <Button variant="outline" className="h-9" onClick={onSwap}><SwapIcon /> {t("gym.swap")}</Button>
+        </div>
       </div>
       <p className="rounded-md bg-signature-soft px-3 py-1.5 text-sm text-signature-foreground">
         {last ? <>{t("gym.lastTime", { date: fmtDay(last.date, { day: "numeric", month: "short" }), sets: setsText(last.sets) })}{upText && <> · {upText}</>}</> : t("gym.never")}
@@ -497,6 +512,7 @@ function Done({ f }: { f: Finished }) {
 }
 
 const SwapIcon = () => <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" /></svg>;
+const ChevronIcon = ({ up }: { up?: boolean }) => <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={up ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} /></svg>;
 const GripIcon = () => <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>;
 const XIcon = () => <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>;
 const CheckIcon = () => <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg>;
