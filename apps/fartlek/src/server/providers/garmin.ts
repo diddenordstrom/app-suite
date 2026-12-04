@@ -34,6 +34,9 @@ export function jwtExp(token: string): number {
 export async function exchangeKey(baseUrl: string, apiKey: string, fetchFn: FetchFn = fetch): Promise<{ token: string; exp: number }> {
   const r = await fetchFn(baseUrl + TOKEN_PATH, { method: "POST", headers: { Accept: "*/*", Authorization: `ApiKey ${apiKey}` } });
   if (r.status === 401 || r.status === 403) throw new GarminError("Garmin rejected the API key. It may be wrong, deleted or expired.", r.status);
+  // Garmin answers a blocked or rate-limited caller with an empty 5xx, not 403/429: the same key
+  // can work from another network. Nothing to fix here; it usually lifts within a day.
+  if (r.status >= 500) throw new GarminError(`Garmin is refusing this server's token requests (HTTP ${r.status}). The key is fine; this is on Garmin's side and usually lifts within a day.`, r.status);
   if (!r.ok) throw new GarminError(`Garmin token request failed (HTTP ${r.status})`, r.status);
   const token = (await r.text()).trim().replace(/^"|"$/g, "");
   if (!token) throw new GarminError("Garmin returned an empty token");

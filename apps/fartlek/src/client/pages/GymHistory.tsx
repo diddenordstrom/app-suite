@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api, useAction, useApi } from "../http";
-import { BusyButton, Card, CardTitle, EmptyState, ErrorText, IconButton, Spinner } from "../ui";
+import { BusyButton, Button, Card, CardTitle, EmptyState, ErrorText, IconButton, Spinner } from "../ui";
 import { fmtDay } from "../bits";
 import { locale, t } from "../i18n";
-import { exName, setsText, useOutbox } from "../gymlog";
+import { exName, loadDraft, saveDraft, setsText, useOutbox } from "../gymlog";
 import type { GymSessionFull, GymSummary } from "@/shared/gymplan";
 
 const cap = (x: string) => x.charAt(0).toLocaleUpperCase(locale) + x.slice(1);
@@ -54,13 +54,27 @@ export function GymHistory() {
 
 function SessionDetail({ id }: { id: number }) {
   const { data } = useApi<GymSessionFull>(`/gym/sessions/${id}`);
+  const navigate = useNavigate();
   if (!data) return <div className="px-4 pb-3"><Spinner /></div>;
+  // "Run again": the session as today's plan. A session in progress is only thrown away after asking.
+  const again = () => {
+    if (loadDraft()?.startedAt && !window.confirm(t("gym.repeatConfirm"))) return;
+    saveDraft(null);
+    navigate(`/gym?repeat=${data.id}`);
+  };
   return (
-    <ul className="space-y-1 px-4 pb-3 text-sm">
-      {data.entries.map((e, i) => (
-        <li key={i} className="flex justify-between gap-3"><span>{exName(e.exercise)}</span><span className="text-right text-muted-foreground tabular-nums">{setsText(e.sets)}</span></li>
-      ))}
-    </ul>
+    <div className="space-y-3 px-4 pb-3">
+      <ul className="space-y-1 text-sm">
+        {data.entries.map((e, i) => {
+          const extra = e.sets.filter((x) => x.kind === "warmup" || x.kind === "cooldown").length;
+          return (
+            <li key={i} className="flex justify-between gap-3"><span>{exName(e.exercise)}</span>
+              <span className="text-right text-muted-foreground tabular-nums">{setsText(e.sets)}{extra > 0 && <span className="block text-xs">{t("gym.extraCount", { n: extra })}</span>}</span></li>
+          );
+        })}
+      </ul>
+      <Button variant="outline" className="h-10 w-full" onClick={again}>{t("gym.repeat")}</Button>
+    </div>
   );
 }
 

@@ -3,7 +3,7 @@ import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
 import { createCipher } from "@homelab/server-kit";
-import { createGarminProvider, dateChunks, mapActivity, mapVo2max, maxBodyBattery, TOKEN_PATH } from "./providers/garmin";
+import { createGarminProvider, dateChunks, exchangeKey, mapActivity, mapVo2max, maxBodyBattery, TOKEN_PATH } from "./providers/garmin";
 import { AUTO_SYNC_AFTER_MS, DETAIL_VERSION, createSyncRunner, syncProvider, syncVo2max } from "./sync";
 import { Encoder, Profile } from "@garmin/fitsdk";
 import { zipSync } from "fflate";
@@ -828,6 +828,18 @@ describe("api", () => {
     expect((await a.request("/api/gym/sessions", json({ ...session, clientId: "test-session-4", layout: [{ exercise: "x", scheme: { sets: -1 } }] }))).status).toBe(400);
     const own = (await (await a.request("/api/gym?date=2026-12-07")).json() as Layouts).layouts;
     expect(own).toEqual({ A: { date: "2026-12-02", entries: layout } });
+    // Warm-up and cool-down sets: stored with the session and its layout, never counted as last time.
+    const withExtras = [{ ...layout[0], warmup: [{ kg: 20, reps: 10, seconds: null }], cooldown: [{ kg: 10, reps: 15, seconds: null }] }];
+    const res5 = await a.request("/api/gym/sessions", json({ ...session, clientId: "test-session-5", template: null, date: "2026-12-03", layout: withExtras, entries: [
+      { exercise: "single_leg_rdl", slot: "hinge", sets: [{ kind: "warmup", kg: 20, reps: 10, seconds: null }, { kind: "work", kg: 30, reps: 8, seconds: null }, { kind: "cooldown", kg: 10, reps: 15, seconds: null }] },
+    ] }));
+    expect(res5.status).toBe(201);
+    const s5 = await (await a.request(`/api/gym/sessions/${(await res5.json() as { id: number }).id}`)).json() as { layout: unknown; entries: { sets: { kind: string }[] }[] };
+    expect(s5.layout).toEqual(withExtras);
+    expect(s5.entries[0].sets.map((x) => x.kind)).toEqual(["warmup", "work", "cooldown"]);
+    expect((await (await a.request("/api/gym?date=2026-12-07")).json() as Day).last.single_leg_rdl.sets).toEqual([{ kind: "work", kg: 30, reps: 8, seconds: null }]);
+    expect((await (await a.request("/api/gym?date=2026-12-07")).json() as Layouts).layouts).toEqual(own);
+    await a.request(`/api/gym/sessions/${(s5 as unknown as { id: number }).id}`, { method: "DELETE", headers: { origin: ORIGIN } });
 
     const csv = 'Date,Workout Name,Exercise Name,Set,Weight,Reps,Distance,Duration,Level,Notes\n"2026-01-05 12:00:00","Upper","Bench Press (Barbell)","1","62,5","6","0","0","0",""\n"2026-01-05 12:00:00","Upper","Odd Machine","1","20","12","0","0","0",""';
     const imp = await (await a.request("/api/gym/import", json({ csv }))).json();
@@ -1009,6 +1021,12 @@ function makeFit(zones?: { bounds: number[]; maxHr: number; thresholdHr: number 
 }
 
 describe("garmin provider", () => {
+  it("says Garmin is refusing the server when the token request gets a 5xx", async () => {
+    const answer = (status: number) => (async () => new Response("", { status })) as unknown as typeof fetch;
+    await expect(exchangeKey("https://g", "key-12345", answer(500))).rejects.toThrow(/refusing this server/);
+    await expect(exchangeKey("https://g", "key-12345", answer(401))).rejects.toThrow(/rejected the API key/);
+  });
+
   it("maps list items and body battery", () => {
     const a = mapActivity({ activityId: 42, activityName: "Tröskel", startTimeLocal: "2026-11-01 07:00:00", activityType: { typeKey: "running" }, distance: 10000, duration: 2900, averageHR: 160, hrTimeInZone_1: 10, hrTimeInZone_4: 1000 });
     expect(a).toMatchObject({ id: "garmin:42", distanceM: 10000, durationS: 2900, zoneSecs: [10, 0, 0, 1000, 0] });

@@ -3,7 +3,7 @@ import type { Db } from "./db";
 import * as t from "./db/schema";
 import * as repo from "./repo";
 import { addDays, weekStartOf, type ISODate } from "../shared/dates";
-import { chooseTemplate, latestByExercise, volume, workSetCount, type GymDay, type GymEntry, type GymSessionFull, type GymSessionInput, type GymSummary, type JointFeel, type LastTime, type LayoutEntry, type SetKind, type TemplateLayout } from "../shared/gymplan";
+import { chooseTemplate, latestByExercise, volume, workSetCount, type GymDay, type GymEntry, type GymSessionFull, type GymSessionInput, type GymSummary, type JointFeel, type LastTime, type LayoutEntry, type SetAmount, type SetKind, type TemplateLayout } from "../shared/gymplan";
 import type { Pattern, TemplateId } from "../shared/gym";
 import type { ImportedSession } from "../shared/boltcsv";
 
@@ -83,6 +83,12 @@ function parseLayout(json: string): LayoutEntry[] {
   } catch { return []; }
 }
 
+const amounts = (xs: SetAmount[] | undefined) => xs?.length ? xs.map((x) => ({ kg: x.kg ?? null, reps: x.reps ?? null, seconds: x.seconds ?? null })) : undefined;
+const layoutRow = (e: LayoutEntry): LayoutEntry => ({
+  exercise: e.exercise.trim(), slot: e.slot ?? null, scheme: { sets: e.scheme.sets, low: e.scheme.low, high: e.scheme.high },
+  warmup: amounts(e.warmup), cooldown: amounts(e.cooldown),
+});
+
 /** Saves a session once per client id; a resend of the same session returns the stored one. */
 export function saveSession(db: Db, userId: number, s: GymSessionInput | (ImportedSession & { source: "bolt" })): { id: number; created: boolean } {
   const existing = db.select({ id: t.gymSessions.id }).from(t.gymSessions).where(and(eq(t.gymSessions.userId, userId), eq(t.gymSessions.clientId, s.clientId))).get();
@@ -93,7 +99,7 @@ export function saveSession(db: Db, userId: number, s: GymSessionInput | (Import
       userId, clientId: s.clientId, date: s.date, startedAt: s.startedAt,
       finishedAt: imported ? null : s.finishedAt, template: imported ? null : s.template, name: imported ? s.name || null : null,
       feel: imported ? null : s.feel, workoutId: imported ? null : s.workoutId, source: imported ? s.source : "fartlek",
-      layout: !imported && s.template && s.layout?.length ? JSON.stringify(s.layout.map((e) => ({ exercise: e.exercise.trim(), slot: e.slot ?? null, scheme: { sets: e.scheme.sets, low: e.scheme.low, high: e.scheme.high } }))) : null,
+      layout: !imported && s.layout?.length ? JSON.stringify(s.layout.map(layoutRow)) : null,
     }).returning({ id: t.gymSessions.id }).get();
     const values = s.entries.flatMap((e, position) => e.sets.map((x, setIndex) => ({
       userId, sessionId: row.id, position, setIndex, exercise: e.exercise.trim(), slot: e.slot, kind: x.kind,
@@ -116,7 +122,8 @@ export function getSession(db: Db, userId: number, id: number): GymSessionFull |
   const s = db.select().from(t.gymSessions).where(and(eq(t.gymSessions.userId, userId), eq(t.gymSessions.id, id))).get();
   if (!s) return null;
   const entries = entriesOf(setsFor(db, userId, [id]));
-  return { ...summary(s, entries), feel: (s.feel as JointFeel | null) ?? null, startedAt: s.startedAt, finishedAt: s.finishedAt, entries };
+  const layout = s.layout ? parseLayout(s.layout) : [];
+  return { ...summary(s, entries), feel: (s.feel as JointFeel | null) ?? null, startedAt: s.startedAt, finishedAt: s.finishedAt, entries, layout: layout.length ? layout : null };
 }
 
 export function deleteSession(db: Db, userId: number, id: number): void {

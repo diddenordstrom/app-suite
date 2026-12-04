@@ -4,14 +4,14 @@
 
 ## Recent activity
 
+- 2026-12-04 · decision · Fartlek gym: move exercises up and down during a session ([log/2026-12.md](log/2026-12.md))
+- 2026-12-04 · decision · Fartlek gym: warm-up and cool-down sets, "Kör igen" from the history ([log/2026-12.md](log/2026-12.md))
+- 2026-12-04 · decision · Apps never answer 502 behind Cloudflare ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Fartlek scenario comparison: the view ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Fartlek: "Bara nyckelpass" as a kind of absence ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek scenario comparison: the server side ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek shows known absence in the plan calendar ([log/2026-12.md](log/2026-12.md))
 - 2026-12-03 · decision · Fartlek plans around known absence; scenario comparison decided ([log/2026-12.md](log/2026-12.md))
-- 2026-12-03 · decision · Fartlek: readiness count-up on Home, taps kept during tab fades ([log/2026-12.md](log/2026-12.md))
-- 2026-12-03 · decision · Fartlek moves between screens with view transitions ([log/2026-12.md](log/2026-12.md))
-- 2026-12-03 · decision · Fartlek tab switches render from a cache ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -38,7 +38,7 @@
 - [Fartlek keeps form in one build window, and lighter weeks recover to its top](decisions/fartlek-form-window.md): The build band is −10 % to −30 % of fitness everywhere (charts and guards); a lighter week ends back at −10 %, made lighter than 70 % when that doesn't get there; a block that starts within 5 points of −30 % starts lighter; plus what was agreed for the long-term marathon engine and not built yet _(decision · accepted · 2026-12-02)_
 - [Fartlek "Mål till plan": from a goal to a plan in two minutes, on Garmin history](decisions/fartlek-goal-to-plan.md): Plan for the first screen a new runner meets (race or time goal, date, run days), built on Garmin history: phases with the first block concrete, beside "Skapa block _(decision · accepted · 2026-11-24)_
 - [Fartlek asks which days gym and cross-training go on, and plans runs around them](decisions/fartlek-gym-cross-days.md): Skapa block has a step between the rhythm and the simulation that asks for gym days and cross-training days with minutes; the engine puts those sessions there, plans no run on them, keeps the quality session off the day after gym when another day will do, and never offers them as extra run days _(decision · accepted · 2026-11-25)_
-- [Fartlek gym module: log sets in the gym, suggest sessions that suit the run week](decisions/fartlek-gym-module.md): A gym logger inside Fartlek (sets with last time's weight, swap or add an exercise in one tap, offline, Bolt import) and a rule-based choice of template from the run week; why it lives in Fartlek, how it compares with the gym apps that exist, what is built and what is left _(note · open · 2026-12-01)_
+- [Fartlek gym module: log sets in the gym, suggest sessions that suit the run week](decisions/fartlek-gym-module.md): A gym logger inside Fartlek (sets with last time's weight, swap or add an exercise in one tap, offline, Bolt import) and a rule-based choice of template from the run week; why it lives in Fartlek, how it compares with the gym apps that exist, what is built and what is left _(note · open · 2026-12-04)_
 - [Fartlek plans gym as its own session type, apart from cross-training](decisions/fartlek-gym-sessions.md): A planned "Gym" (strength) session matches only gym activities, and cross-train sessions never take a gym activity, so gym on Monday and swimming on Thursday each fill their own day _(decision · accepted · 2026-11-25)_
 - [Fartlek's five HR zones put threshold HR in zone 4](decisions/fartlek-hr-zones.md): Zones from threshold HR are 80 / 89 / 95 / 102 % (recovery, easy, tempo, threshold, over), replacing Friel's 84 / 89 / 94 / 99 %, which put the threshold in zone 5 once his seven zones were cut to five _(decision · accepted · 2026-11-26)_
 - [Fartlek tab switches are instant (cached data, steady page frame)](decisions/fartlek-instant-tabs.md): Why Fartlek keeps GET data in a small in-house stale-while-revalidate cache, how it is invalidated, and why page headers and the footer no longer wait for data _(decision · accepted · 2026-12-03)_
@@ -84,6 +84,7 @@
 - [Kvitt never shows an empty list](decisions/kvitt-no-empty-lists.md): A list with nothing left to buy goes away: archived (soft-deleted) when trip history needs it, deleted otherwise _(decision · accepted · 2026-11-10)_
 - [Kvitt: plånböcker and bilutgifter for trips with friends](decisions/kvitt-wallets-and-car.md): How a couple counts as one in balances (plånbok), and how the car calculator in the expense form works, with what was passed over _(decision · accepted · 2026-11-22)_
 - [Metric explanations live in ⓘ tips, not in the tours](decisions/metric-info-tips.md): Values like CTL/ATL/TSB get a short ⓘ explanation next to them; tours only point to the ⓘ; no separate glossary page _(decision · accepted · 2026-11-14)_
+- [Apps never answer 502 or 504 themselves](decisions/no-502-behind-cloudflare.md): Cloudflare replaces an origin 502/504 with its own HTML page, so upstream failures use 424 and the client tolerates non-JSON answers _(decision · accepted · 2026-12-04)_
 - [app-suite is open source under MIT, with the wiki included](decisions/open-source.md): Why the repo went public, what was scrubbed first (home coordinates, homelab services outside the suite), why docs/ stays in the repo, and what stays private _(decision · accepted · 2026-12-01)_
 - [Portfolio is a static app in the suite](decisions/portfolio-app.md): apps/portfolio presents the apps and links to <app>.didrik.dev and blog.didrik.dev; it shows the apps, not the source _(decision · accepted · 2026-12-01)_
 - [Test the release, not only the code, before it reaches main](decisions/release-testing.md): Proposed CI gates now that Dependabot merges weekly and the apps have real users - image smoke test on PRs, checked deploys, E2E smoke per app, migrations against old data _(decision · open · 2026-11-11)_
