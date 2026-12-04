@@ -63,9 +63,10 @@ export interface WeekReview {
   kind: "quiet" | "small" | "ask";
 }
 
-/** Last week's review; null when it had no planned runs (nothing to say). Only for a week that is over. */
-export function reviewWeek(week: { weekStart: ISODate; sessions: SessionView[]; actualKm: number }, today: ISODate): WeekReview | null {
-  const runs = week.sessions.filter((s) => isRun(s.workout) && s.workout.type !== "race").sort((a, b) => a.workout.date.localeCompare(b.workout.date));
+/** Last week's review; null when it had no planned runs (nothing to say). Only for a week that is over. `offDays`: days marked off ahead. */
+export function reviewWeek(week: { weekStart: ISODate; sessions: SessionView[]; actualKm: number }, today: ISODate, offDays: ISODate[] = []): WeekReview | null {
+  // Sessions on days marked as known absence (docs/decisions/fartlek-life-calendar.md) are no misses: the runner said so ahead.
+  const runs = week.sessions.filter((s) => isRun(s.workout) && s.workout.type !== "race" && !offDays.includes(s.workout.date)).sort((a, b) => a.workout.date.localeCompare(b.workout.date));
   if (!runs.length) return null;
   const over = runs.filter((s) => s.workout.date < today);
   if (!over.length) return null;

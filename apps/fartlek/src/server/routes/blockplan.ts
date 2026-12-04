@@ -4,7 +4,7 @@ import * as t from "../db/schema";
 import * as repo from "../repo";
 import { ctxFor, type Ctx } from "../analysis";
 import { breakBefore, kmByDay, longestRun, recoveryRaceFor, weeksBefore } from "./blocks";
-import { activePlanRace, buildPhaseFrom, farRaceFor, otherRacesInBlock, phaseAtFor, planRaceFor, planRows, planStartOf, roadFor, roadOthers, skeletonInputs, trackSeedFor, writePlan, type BlockWeek, type PlanRace } from "../raceplan";
+import { activePlanRace, awayAtFor, buildPhaseFrom, farRaceFor, otherRacesInBlock, phaseAtFor, planRaceFor, planRows, planStartOf, roadFor, roadOthers, skeletonInputs, trackSeedFor, writePlan, type BlockWeek, type PlanRace } from "../raceplan";
 import { chunkKind, PLAN_PHASES, projectSkeleton, RACE_PLAN, type RaceRoad } from "../../shared/raceplan";
 import { hardOn, insertItems, parseItems, restoreRows, runUndo, seedFor } from "./nextweek";
 import { phaseView, racePaceGate } from "../racephase";
@@ -12,7 +12,7 @@ import { addDays, daysBetween, weekStartOf, type ISODate } from "../../shared/da
 import { blockEnd, checkEdges } from "../../shared/blocks";
 import { diffPlans, planRange, rangeWeeks, workoutWeeks } from "../../shared/planrange";
 import { COACH } from "../../shared/coach";
-import { BLOCK, blockDaysAdvice, doneKmOf, raceChunks, raceRoles, RECOVERY, recoveryRoles, recoveryRow, tolerance, weekKm, withRecovery, type BlockSeed, type RaceChunk, type RecoveryRace, type WeekRole } from "../../shared/blockplan";
+import { BLOCK, blockDaysAdvice, withAway, doneKmOf, raceChunks, raceRoles, RECOVERY, recoveryRoles, recoveryRow, tolerance, weekKm, withRecovery, type BlockSeed, type RaceChunk, type RecoveryRace, type WeekRole } from "../../shared/blockplan";
 import { NEXT, type SuggestItem } from "../../shared/nextweek";
 import type { PlanPhase } from "../../shared/raceplan";
 import { BLOCK_KINDS, type Block, type Race, type Workout } from "../../shared/types";
@@ -135,7 +135,10 @@ function blockSeedFor(ctx: Ctx, startWeek: ISODate, weeks: number, o: { goalKm: 
     if (seed.lighterFirst && roles[0] === "build") { roles[0] = "lighter"; if (roles[1] === "lighter") roles[1] = "build"; }
     seed.roles = roles;
   }
-  return seed;
+  // Known absence (docs/decisions/fartlek-life-calendar.md): what each week can hold, the lighter week moved onto a heavy one.
+  const awayAt = awayAtFor(ctx);
+  const away = Array.from({ length: weeks }, (_, i) => awayAt(addDays(startWeek, i * 7)));
+  return withAway(seed, away, !!awayAt(addDays(startWeek, -7))?.heavy);
 }
 
 /** The days of the running week before `from` (today) and the km run on them, as easy runs: null for a week not started. */

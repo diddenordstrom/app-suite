@@ -10,6 +10,7 @@ import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
 import { pinToday } from "./analysis";
+import type { AwayPeriod } from "../shared/away";
 import { addDays, daysBetween, todayIn, weekday, weekStartOf, type ISODate } from "../shared/dates";
 import { thresholdReps, type SuggestItem } from "../shared/nextweek";
 import { plannedLoad } from "../shared/load";
@@ -30,7 +31,9 @@ export interface SimInput {
   threshold?: { pace: number; hr: number };
   maxHr?: number;
   /** The race the plan leads to: in its `inWeeks`th week from the start, on `day` (weekday, 0 = Sunday, the default). */
-  race?: { inWeeks: number; distanceKm?: number; goalSeconds?: number; priority?: "A" | "B"; day?: number };
+  race?: { inWeeks: number; distanceKm?: number; goalSeconds?: number; priority?: "A" | "B"; day?: number;
+    /** The runner's cap on a build week's km (`races.peak_km`, docs/decisions/fartlek-long-run-ceiling.md); none by default. */
+    peakKm?: number };
   /** Weeks to plan without a race (default 12). */
   weeks?: number;
   /** The rhythm asked for where no race decides it. */
@@ -43,15 +46,21 @@ export interface SimInput {
   start?: ISODate;
   /** Engine tuning overrides, as an admin saves them in the developer settings (shared/tuning.ts). */
   tuning?: TuningOverrides;
+  /** Known absence marked ahead (docs/decisions/fartlek-life-calendar.md): periods of days, as `POST /api/away` takes them. */
+  away?: AwayPeriod[];
 }
 
 export interface SimWeek {
   weekStart: ISODate; block: string; role: WeekRole; phase: string | null;
   km: number; longKm: number | null;
+  /** The planned time of the week's runs (seconds), each at the time that gives its planned load: km ÷ this is the mean planned pace. */
+  runSecs: number;
   /** The sessions as short codes: E8 easy, L21 long, T9 threshold [reps], G60 gym, X45 cross-training, ² a double. */
   sessions: string;
   /** The deepest daily form in the week and the form the day after it, as shares of fitness, and fitness at its end. */
   formPct: number; endPct: number; ctl: number;
+  /** Known absence in the week: each period's kind and its days in the week ("off4 easy3"); null = none. */
+  away: string | null;
 }
 export interface SimResult {
   start: ISODate; race: { date: ISODate; distanceKm: number } | null;
@@ -123,6 +132,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
   const thr = input.threshold ?? { pace: 270, hr: 170 };
   const settings = await get<Record<string, unknown>>("/api/settings");
   await send("/api/settings", { ...settings, runDays, longRunDay, gymDays: input.gymDays ?? [], crossDays: input.crossDays ?? [], doubles: input.doubles ?? "off", maxHr: input.maxHr ?? null }, "PUT");
+  for (const p of input.away ?? []) await send("/api/away", p);
   if (input.tuning) await send("/api/admin/tuning", { values: input.tuning }, "PUT");
   await send("/api/thresholds", { effectiveDate: addDays(start, -400), paceSecPerKm: thr.pace, hr: thr.hr });
   const hr = { easy: thr.hr - 24, long: thr.hr - 22, threshold: thr.hr - 6 };
@@ -148,7 +158,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
     const day = input.race.day ?? 0;
     const date = addDays(start, (input.race.inWeeks - 1) * 7 + ((day + 6) % 7));
     const distanceKm = input.race.distanceKm ?? 42.195;
-    const r = await send("/api/races", { name: "Simulated race", date, priority: input.race.priority ?? "A", distanceKm, ...(input.race.goalSeconds ? { goalSeconds: input.race.goalSeconds } : {}) });
+    const r = await send("/api/races", { name: "Simulated race", date, priority: input.race.priority ?? "A", distanceKm, ...(input.race.goalSeconds ? { goalSeconds: input.race.goalSeconds } : {}), ...(input.race.peakKm ? { peakKm: input.race.peakKm } : {}) });
     race = { id: Number((r as { id?: number }).id ?? (await get<{ id: number }[]>("/api/races"))[0].id), date, distanceKm };
   }
   const end = race ? addDays(weekStartOf(race.date, "monday"), 6) : addDays(start, (Math.min(MAX_WEEKS, input.weeks ?? 12)) * 7 - 1);
@@ -200,7 +210,8 @@ export async function simulate(input: SimInput): Promise<SimResult> {
         weekStart: w.weekStart, block: names[i] ?? "", role: w.role,
         phase: road?.weeks.find((x) => x.weekStart === w.weekStart)?.phase ?? null,
         km: r1(runs.reduce((a, it) => a + it.km, 0)), longKm: runs.filter((it) => it.type === "long").reduce<number | null>((m, it) => Math.max(m ?? 0, it.km), null),
-        sessions: w.items.map(code).join(" "), formPct: e ? Math.round(e.lowPct) : 0, endPct: e ? Math.round(e.formPct) : 0, ctl: e ? r1(e.ctl) : 0,
+        runSecs: Math.round(runs.filter((it) => it.km > 0).reduce((a, it) => a + secsFor(it), 0)),
+        sessions: w.items.map(code).join(" "), away: awayCode(input.away ?? [], w.weekStart), formPct: e ? Math.round(e.lowPct) : 0, endPct: e ? Math.round(e.formPct) : 0, ctl: e ? r1(e.ctl) : 0,
       });
     });
     if (s.suggestion.eval.race) raceForm = s.suggestion.eval.race.form;
@@ -227,11 +238,19 @@ export async function simulate(input: SimInput): Promise<SimResult> {
   return { start, race: race && { date: race.date, distanceKm: race.distanceKm }, weeks, raceForm, notes, road, blocks };
 }
 
+/** A week's absence as short codes: each period's kind and how many of its days fall in the week. */
+function awayCode(periods: AwayPeriod[], ws: ISODate): string | null {
+  const end = addDays(ws, 6);
+  const parts = periods.filter((p) => p.from <= end && p.to >= ws)
+    .map((p) => `${p.kind}${daysBetween(p.from > ws ? p.from : ws, p.to < end ? p.to : end) + 1}`);
+  return parts.length ? parts.join(" ") : null;
+}
+
 /** The result as a table for the terminal. */
 export function simText(r: SimResult, verbose = false): string {
   const pad = (s: string | number, n: number) => String(s).padEnd(n);
-  const head = `${pad("week", 11)}${pad("block", 10)}${pad("role", 9)}${pad("phase", 9)}${pad("km", 7)}${pad("long", 6)}${pad("form", 6)}${pad("end", 6)}${pad("ctl", 6)}sessions`;
-  const lines = r.weeks.map((w) => `${pad(w.weekStart, 11)}${pad(w.block.slice(0, 9), 10)}${pad(w.role, 9)}${pad(w.phase ?? "", 9)}${pad(w.km, 7)}${pad(w.longKm ?? "–", 6)}${pad(`${w.formPct}%`, 6)}${pad(`${w.endPct}%`, 6)}${pad(w.ctl, 6)}${w.sessions}`);
+  const head = `${pad("week", 11)}${pad("block", 10)}${pad("role", 9)}${pad("phase", 9)}${pad("km", 7)}${pad("long", 6)}${pad("form", 6)}${pad("end", 6)}${pad("ctl", 6)}${pad("away", 9)}sessions`;
+  const lines = r.weeks.map((w) => `${pad(w.weekStart, 11)}${pad(w.block.slice(0, 9), 10)}${pad(w.role, 9)}${pad(w.phase ?? "", 9)}${pad(w.km, 7)}${pad(w.longKm ?? "–", 6)}${pad(`${w.formPct}%`, 6)}${pad(`${w.endPct}%`, 6)}${pad(w.ctl, 6)}${pad(w.away ?? "", 9)}${w.sessions}`);
   const total = r1(r.weeks.reduce((a, w) => a + w.km, 0));
   const peak = Math.max(0, ...r.weeks.map((w) => w.km));
   const longest = Math.max(0, ...r.weeks.map((w) => w.longKm ?? 0));

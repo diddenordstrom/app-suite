@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "./http";
 import { locale, t, tn } from "./i18n";
 import { useFmt } from "./prefs";
@@ -30,7 +31,10 @@ export function RaceRoad({ road, compact, onChanged }: { road: Road; compact?: b
   const dist = t(road.race.kind === "marathon" ? "road.dist.marathon" : "road.dist.half");
   return (
     <section className="space-y-3" aria-label={t("road.title", { race: road.race.name })}>
-      <div className="text-sm font-medium">{t("road.title", { race: road.race.name })}</div>
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="text-sm font-medium">{t("road.title", { race: road.race.name })}</div>
+        {!compact && <Link to={`/plan/compare?race=${road.race.id}`} className="text-xs text-primary hover:underline">{t("cmp.open")} →</Link>}
+      </div>
       {road.short && !compact && <ShortNote road={road} dist={dist} onChanged={onChanged} />}
       {!compact && <CapRow road={road} onChanged={onChanged} />}
       <PhaseStrip road={road} />
@@ -62,6 +66,8 @@ export function RaceRoad({ road, compact, onChanged }: { road: Road; compact?: b
             </p>
           ))}
           {road.warnings.includes("longShort") && road.longPeak && <p className="text-warning">{t("road.longShort", { km: fmt.dist(road.longPeak.km) })}</p>}
+          {road.warnings.includes("awayTaper") && <p className="text-warning">{t("road.awayTaper")}</p>}
+          {road.warnings.includes("awayKeyLong") && <p className="text-warning">{t("road.awayKeyLong")}</p>}
           {road.warnings.includes("longTrackShort") && road.trackShort[0] && (
             <p className="text-warning">{t(road.trackShortRace ? "road.longTrackShortRace" : road.cap.km != null ? "road.longTrackShortCap" : "road.longTrackShort", {
               race: road.trackShortRace ?? "", km: fmt.dist(Math.min(...road.trackShort.map((x) => x.reached))), target: fmt.dist(Math.max(...road.trackShort.map((x) => x.target)), 0),

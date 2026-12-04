@@ -3,7 +3,7 @@ title: Fartlek's plan simulator runs the whole road for a made-up runner
 summary: "npm run sim" and POST /api/sim put a runner described in JSON into an in-memory database and run Skapa block block after block up to the race through the real app, every session run as planned, to compare the engine with other plans without touching the code; a first comparison with a free 12-week intermediate marathon plan
 type: decision
 status: accepted
-updated: 2026-11-30
+updated: 2026-12-03
 ---
 
 # Fartlek's plan simulator
@@ -12,7 +12,7 @@ Asked for by the user on 2026-11-25, to compare the engine with other plans "wit
 
 ## How it works
 
-- **Input:** a runner in JSON (`SimInput` in [`server/simulate.ts`](../../apps/fartlek/src/server/simulate.ts)): km per week before the start, run days, long-run day, gym and cross-training days, doubles, threshold pace and heart rate, an optional race (weeks out, distance, goal time), the rhythm, the answer to the race-pace question, whether to say yes to "add a run day", and engine tuning overrides (`tuning`, as in the developer settings). Examples live in [`apps/fartlek/sim/`](../../apps/fartlek/sim).
+- **Input:** a runner in JSON (`SimInput` in [`server/simulate.ts`](../../apps/fartlek/src/server/simulate.ts)): km per week before the start, run days, long-run day, gym and cross-training days, doubles, threshold pace and heart rate, an optional race (weeks out, distance, goal time), the rhythm, the answer to the race-pace question, whether to say yes to "add a run day", engine tuning overrides (`tuning`, as in the developer settings), and known absence (`away`, periods of days as in [fartlek-life-calendar.md](fartlek-life-calendar.md); the table shows them in an `away` column). Examples live in [`apps/fartlek/sim/`](../../apps/fartlek/sim).
 - **Run:** a fresh in-memory database and the real app. The clock is pinned to that database only (`pinToday` in `analysis.ts`), so the simulator never moves the date for real users. Each round sets today to the day before the next block, calls `GET /plan/block-suggest`, answers the race-pace question if asked, writes the block with `POST /plan/block-suggest`, then "runs" every planned session as planned (runs at easy, long or threshold pace by type, gym and cross-training as their own activities, the race at the goal time) and moves on to the next block, up to the race week.
 - **Runs at the planned load** (since 2026-11-30): each simulated run takes the time that gives it the load the planner counted on, so simulated form is planned form; the table shows the deepest form of each week and its form at the end (`end`). See [form window](fartlek-form-window.md).
 - **Caveat: form runs deeper than in real data.** The made-up runs get a fixed heart rate per session type, and their load digs form deeper (about −30 % in build weeks) than real runs of the same km often do, so the form guard brakes the simulated plan earlier than the real one. Read volume and long runs as a lower bound.

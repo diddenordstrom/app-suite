@@ -26,6 +26,30 @@ describe("simulate", () => {
     expect(r.race).toBeNull();
   }, 30_000);
 
+  it("plans around known absence (docs/decisions/fartlek-life-calendar.md)", async () => {
+    const base = { history: [40, 40, 42, 40, 42, 44, 42, 40], runDays: [2, 4, 6, 0], weeks: 8, start: "2027-01-04" };
+    const r = await simulate({ ...base, away: [{ from: "2027-01-18", to: "2027-01-24", kind: "off" }, { from: "2027-02-08", to: "2027-02-14", kind: "easy" }] });
+    const w = (ws: string) => r.weeks.find((x) => x.weekStart === ws)!;
+    expect(w("2027-01-18")).toMatchObject({ km: 0, role: "lighter", away: "off7", sessions: "" });
+    expect(w("2027-02-08").role).toBe("lighter");
+    expect(w("2027-02-08").longKm).toBeNull();
+    expect(w("2027-02-08").sessions).not.toMatch(/[LT]/);
+    expect(w("2027-01-04").away).toBeNull();
+  }, 30_000);
+
+  it("manages absence periods at /api/away", async () => {
+    const app = createApp(createDb(":memory:"), loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv));
+    const req = (p: string, method = "GET", b?: unknown) => app.request(`/api${p}`, { method, ...(b ? { body: JSON.stringify(b) } : {}), headers: { "content-type": "application/json", origin: "http://localhost:5173" } });
+    expect((await req("/away", "POST", { from: "2027-01-10", to: "2027-01-05", kind: "off" })).status).toBe(400);
+    expect((await req("/away", "POST", { from: "2027-01-01", to: "2027-06-01", kind: "off" })).status).toBe(400);
+    const made = await req("/away", "POST", { from: "2027-01-05", to: "2027-01-10", kind: "easy", runs: 3, label: "semester" });
+    expect(made.status).toBe(201);
+    const { id } = await made.json() as { id: number };
+    expect(await (await req("/away")).json()).toEqual([{ id, from: "2027-01-05", to: "2027-01-10", kind: "easy", runs: 3, label: "semester" }]);
+    expect((await req(`/away/${id}`, "DELETE")).status).toBe(200);
+    expect(await (await req("/away")).json()).toEqual([]);
+  });
+
   it("is served at POST /api/sim, with the input checked", async () => {
     const app = createApp(createDb(":memory:"), loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv));
     const post = (b: unknown, q = "") => app.request(`/api/sim${q}`, { method: "POST", body: JSON.stringify(b), headers: { "content-type": "application/json", origin: "http://localhost:5173" } });

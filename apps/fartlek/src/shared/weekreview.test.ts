@@ -34,6 +34,14 @@ describe("reviewWeek", () => {
     expect(r.wholeWeek).toBe(false);
   });
 
+  it("leaves out sessions on days marked off ahead (docs/decisions/fartlek-life-calendar.md)", () => {
+    const sessions = () => [s("2026-11-10", "easy", 8, "done"), s("2026-11-12", "easy", 6, "missed"), s("2026-11-14", "threshold", 9, "missed"), s("2026-11-15", "long", 16, "done")];
+    expect(reviewWeek(week(sessions()), TODAY)!.kind).toBe("ask");
+    const r = reviewWeek(week(sessions()), TODAY, ["2026-11-12", "2026-11-13", "2026-11-14"])!;
+    expect(r.kind).toBe("quiet");
+    expect(r.plannedRuns).toBe(2);
+  });
+
   it("two misses apart are not a stretch", () => {
     const r = reviewWeek(week([s("2026-11-10", "easy", 8, "missed"), s("2026-11-12", "easy", 6, "done"), s("2026-11-15", "long", 16, "missed")]), TODAY)!;
     expect(r.kind).toBe("small");

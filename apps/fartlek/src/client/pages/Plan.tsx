@@ -21,6 +21,8 @@ import { CreateBlockDialog, type BlockApplied } from "../suggestblock";
 import { MoreMenu } from "../moremenu";
 import { PlanSkeleton } from "../skeletons";
 import { ActivityLink, slide } from "../transitions";
+import { AwayDialog, AwayMark, awayOn } from "../away";
+import type { AwayPeriod } from "@/shared/away";
 
 type Dialog =
   | { kind: "workout"; workout: Workout | null; date: string; week: WeekSummary }
@@ -28,7 +30,8 @@ type Dialog =
   | { kind: "copyWeek"; weekStart: string }
   | { kind: "target"; week: WeekSummary }
   | { kind: "suggest"; weekStart: string }
-  | { kind: "suggestBlock" };
+  | { kind: "suggestBlock" }
+  | { kind: "away"; period: AwayPeriod | null; from: string };
 
 export function Plan() {
   const { settings } = useSettings();
@@ -40,6 +43,7 @@ export function Plan() {
   const from = view === "week" ? weekStartOf(anchor, ws) : weekStartOf(monthStart(anchor), ws);
   const to = view === "week" ? addDays(from, 6) : addDays(weekStartOf(monthEnd(anchor), ws), 6);
   const { data, error, reload, loading } = useApi<PlanData>(view === "block" ? null : `/plan?from=${from}&to=${to}`);
+  const away = useApi<AwayPeriod[]>("/away");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [dragError, setDragError] = useState<string | null>(null);
   const [applied, setApplied] = useState<(Applied & { weekStart: string }) | null>(null);
@@ -119,6 +123,8 @@ export function Plan() {
           <Button className="h-8 gap-1 px-3" onClick={() => setDialog({ kind: "suggestBlock" })}>+ {t("be.title")}</Button>
           <MoreMenu items={[
             { label: t("races.title"), to: "/plan/races" },
+            { label: t("cmp.open"), to: "/plan/compare" },
+            { label: `${t("away.mark")}…`, onClick: () => setDialog({ kind: "away", period: null, from: weekStartOf(addDays(todayIn(settings.timezone), 7), ws) }) },
             { label: `${t("plan.clear")}…`, onClick: () => setDialog({ kind: "clear" }) },
             { label: t("be.asText"), onClick: () => { setView("block"); setCreating(true); } },
           ]} />
@@ -146,7 +152,7 @@ export function Plan() {
             {Array.from({ length: 7 }, (_, i) => <div key={i}>{WEEKDAY_SHORT[weekday(addDays(from, i))]}</div>)}
           </div>
           {data.weeks.map((w) => (
-            <WeekRow key={w.weekStart} week={w} data={data} compact={view === "month"} month={view === "month" ? anchor.slice(0, 7) : null}
+            <WeekRow key={w.weekStart} week={w} data={data} away={away.data} onAway={(period, from) => setDialog({ kind: "away", period, from })} compact={view === "month"} month={view === "month" ? anchor.slice(0, 7) : null}
               onOpen={(workout, date) => setDialog({ kind: "workout", workout, date, week: w })}
               onDrop={onDrop}
               onCopy={() => setDialog({ kind: "copyWeek", weekStart: w.weekStart })}
@@ -159,6 +165,7 @@ export function Plan() {
       </>)}
 
       {dialog?.kind === "workout" && <WorkoutDialog {...dialog} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void reload(); }} />}
+      {dialog?.kind === "away" && <AwayDialog period={dialog.period} from={dialog.from} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void away.reload(); void reload(); }} />}
       {dialog?.kind === "clear" && <ClearDialog from={from} to={to} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); setBlockKey((k) => k + 1); void reload(); }} />}
       {dialog?.kind === "copyWeek" && <CopyWeekDialog weekStart={dialog.weekStart} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void reload(); }} />}
       {dialog?.kind === "target" && <TargetDialog week={dialog.week} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void reload(); }} />}
@@ -220,8 +227,8 @@ function Check({ className, label }: { className: string; label?: string }) {
   );
 }
 
-function WeekRow({ week, data, compact, month, onOpen, onDrop, onCopy, onTarget, onSuggest }: {
-  week: WeekSummary; data: PlanData; compact: boolean; month: string | null;
+function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onCopy, onTarget, onSuggest }: {
+  week: WeekSummary; data: PlanData; away: AwayPeriod[] | null | undefined; onAway: (period: AwayPeriod | null, from: string) => void; compact: boolean; month: string | null;
   onOpen: (w: Workout | null, date: string) => void; onDrop: (e: DragEvent, date: string) => void; onCopy: () => void; onTarget: () => void; onSuggest: () => void;
 }) {
   // Any week that isn't over can be suggested (the running week from today on), its planned sessions replaced; race weeks are left alone (shared/nextweek.ts).
@@ -249,6 +256,7 @@ function WeekRow({ week, data, compact, month, onOpen, onDrop, onCopy, onTarget,
               ...(canSuggest ? [{ label: t("next.button"), onClick: onSuggest }] : []),
               { label: t("plan.target"), onClick: onTarget },
               { label: t("common.copy"), onClick: onCopy },
+              { label: `${t("away.mark")}…`, onClick: () => onAway(null, week.weekStart) },
             ]} />
           </div>
           <div className="tabular-nums">
@@ -285,10 +293,13 @@ function WeekRow({ week, data, compact, month, onOpen, onDrop, onCopy, onTarget,
           const acts = activities.filter((a) => a.date === d);
           const races = data.races.filter((r) => r.date === d);
           const out = month && d.slice(0, 7) !== month;
+          // Known absence (docs/decisions/fartlek-life-calendar.md): a tinted day, the period's text on its first day in the row.
+          const gone = awayOn(away, d);
+          const firstGone = !!gone && (d === days[0] || awayOn(away, addDays(d, -1)) !== gone);
           return (
             <div key={d} onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e, d)}
               className={cn("group flex min-h-12 gap-2 border-b border-border p-1.5 last:rounded-b-lg last:border-b-0 md:block md:min-h-28 md:border-b-0 md:last:rounded-bl-none md:last:rounded-tr-lg",
-                out && "bg-muted/40", d === data.today && "bg-signature-soft/60")}>
+                out && "bg-muted/40", gone && "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)]", d === data.today && "bg-signature-soft/60")}>
               <div className="flex w-14 shrink-0 items-start justify-between md:mb-1 md:w-auto">
                 <span className={cn("text-xs", d === data.today ? "font-semibold text-signature-foreground" : "text-muted-foreground")}>
                   <span className="md:hidden">{WEEKDAY_SHORT[weekday(d)]} </span>{Number(d.slice(8))}
@@ -297,6 +308,7 @@ function WeekRow({ week, data, compact, month, onOpen, onDrop, onCopy, onTarget,
                   className="hidden rounded px-1 text-xs text-muted-foreground hover:bg-accent group-hover:inline md:inline md:opacity-0 md:group-hover:opacity-100">+</button>
               </div>
               <div className="min-w-0 flex-1 space-y-1">
+                {gone && <AwayMark period={gone} first={firstGone} onOpen={() => onAway(gone, d)} />}
                 {races.map((r) => <RaceChip key={r.id} race={r} />)}
                 {sessions.map((s) => <SessionChip key={s.workout.id} s={s} compact={compact} tourPick={s.workout.id === tourSessionId(data)} onOpen={() => onOpen(s.workout, d)} />)}
                 {acts.filter((a) => !linked.has(a.id)).map((a) => (
@@ -306,7 +318,7 @@ function WeekRow({ week, data, compact, month, onOpen, onDrop, onCopy, onTarget,
                     + {a.isRun ? fmt.dist(a.distanceM / 1000) : activityTypeName(a.typeKey)}{!compact && ` · ${fmtDuration(a.durationS)}`}
                   </ActivityLink>
                 ))}
-                {!sessions.length && !acts.length && !races.length && (
+                {!sessions.length && !acts.length && !races.length && !gone && (
                   <button onClick={() => onOpen(null, d)} className="text-xs text-muted-foreground md:hidden">+ {t("plan.add")}</button>
                 )}
               </div>

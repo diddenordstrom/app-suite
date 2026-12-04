@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import * as t from "../db/schema";
+import { awayAtFor } from "../raceplan";
 import * as repo from "../repo";
 import { ctxFor, loadOf, loadSeries, planEnd, runMetrics, stepRefs, weekSummaries, weekSummariesWithHistory, type Ctx } from "../analysis";
 import { blockEnd, blockOn } from "../../shared/blocks";
@@ -120,7 +121,7 @@ export function overviewRoutes(db: Db) {
     const tooHard = hard ? tooHardPlan(hard, week.sessions, ctx.today, weekEnd, runDays, { score: ready.score, units: ctx.settings.units }) : null;
     // Monday's check-in: how last week went (the card shows it through the first days of the week, docs/decisions/fartlek-adaptive-engine.md).
     const prevWeek = weeks.find((w) => w.weekStart === addDays(week.weekStart, -7));
-    const review = prevWeek ? reviewWeek(prevWeek, ctx.today) : null;
+    const review = prevWeek ? reviewWeek(prevWeek, ctx.today, awayAtFor(ctx)(prevWeek.weekStart)?.offDays ?? []) : null;
     const longRun = week.sessions.find((x) => x.workout.type === "long" && x.workout.status === "planned" && (x.outcome === "to_do" || x.outcome === "upcoming"))?.workout ?? null;
     const longest = longRun?.distanceKm ? longestStep(longRun.date, longRun.distanceKm, sw.history)?.refKm ?? 0 : 0;
     const catchUp = review && review.kind === "small" ? longRunCatchUp(review, longRun, longest) : null;
