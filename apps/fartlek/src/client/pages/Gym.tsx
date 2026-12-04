@@ -7,7 +7,7 @@ import { fmtDay } from "../bits";
 import { locale, t, tm, type MsgKey } from "../i18n";
 import { addWorkSet, clock, entryFor, matchesSearch, moveItem, exName, fmtKg, loadDraft, newClientId, patchSet, patternName, planText, queue, saveDraft, setsText, toInput, useOutbox, workNumber, type Draft, type DraftEntry } from "../gymlog";
 import { alternatives, customId, exercise, EXERCISES, known, TEMPLATE_IDS, TEMPLATES, type TemplateId } from "@/shared/gym";
-import { repeatEntries, startEntries, suggestSets, volume, workSetCount, type GymDay, type GymSessionFull, type GymSessionInput, type Improvement, type LastTime } from "@/shared/gymplan";
+import { repeatEntries, startEntries, suggestSets, volume, workSetCount, type GymDay, type GymSessionFull, type SetKind, type GymSessionInput, type Improvement, type LastTime } from "@/shared/gymplan";
 import { todayIn } from "@/shared/dates";
 
 /*
@@ -312,7 +312,8 @@ export function ExerciseCard({ entry, last, focus, onFocus, onTick, onChange, on
       <ol className="space-y-1.5">
         {entry.sets.map((s, j) => focus === j && !s.done ? (
           <li key={j} className="space-y-2 rounded-md bg-accent p-2.5 text-accent-foreground">
-            <div className="flex items-center justify-between text-sm"><span className="font-semibold">{s.kind === "work" ? `${t("gym.set")} ${workNumber(entry.sets, j)}` : t(`gym.kind.${s.kind}`)}</span>
+            <div className="flex items-center justify-between text-sm"><button type="button" onClick={() => onChange(j, { kind: nextKind(s.kind) })} aria-label={t("gym.toggleKind", { kind: kindLabel(entry.sets, j) })}
+                className="-my-2 -ml-1 rounded-md px-1 py-2 font-semibold">{kindLabel(entry.sets, j)}</button>
               <span className="flex items-center gap-1">{s.kind === "work" && <>{t("gym.last")} {lastOf(j)}</>}
                 {onRemoveSet && <button type="button" aria-label={t("gym.removeSet", { n: j + 1 })} onClick={() => onRemoveSet(j)} className="-my-2 -mr-1.5 grid size-9 place-items-center rounded-md"><XIcon /></button>}
               </span></div>
@@ -326,21 +327,18 @@ export function ExerciseCard({ entry, last, focus, onFocus, onTick, onChange, on
                 </>
               )}
             </div>
-            {s.kind !== "drop" && (
-              <SegmentedControl aria-label={t("gym.setKind")} className="w-full [&>button]:px-1.5 [&>button]:text-xs" value={s.kind}
-                options={(["warmup", "work", "cooldown"] as const).map((k) => ({ value: k, label: t(`gym.kind.${k}`) }))}
-                onChange={(kind) => onChange(j, { kind })} />
-            )}
             <button type="button" onClick={() => onTick(j)} className="flex h-11 w-full items-center justify-center gap-2 rounded-md bg-primary font-semibold text-primary-foreground"><CheckIcon /> {t("gym.doneSet")}</button>
           </li>
         ) : (
           <SwipeRow key={j} label={t("gym.remove")} onDelete={onRemoveSet && (() => onRemoveSet(j))}>
-            <div className="flex items-center gap-2 px-1">
-              <button type="button" onClick={() => onFocus(j)} className="flex min-h-10 flex-1 items-center gap-3 text-left">
-                {s.kind === "work" ? <>
-                  <span className="w-5 shrink-0 text-sm font-semibold tabular-nums">{workNumber(entry.sets, j)}</span>
-                  <span className="w-16 shrink-0 text-xs text-muted-foreground tabular-nums">{lastOf(j)}</span>
-                </> : <span className="w-24 shrink-0 text-xs font-semibold text-muted-foreground">{t(`gym.kind.${s.kind}`)}</span>}
+            <div className="flex items-center gap-2 pr-1">
+              {/* Tapping the number cycles the kind of set: 1 → W → C → 1. */}
+              <button type="button" onClick={() => onChange(j, { kind: nextKind(s.kind) })} aria-label={t("gym.toggleKind", { kind: kindLabel(entry.sets, j) })}
+                className={`grid h-10 w-8 shrink-0 place-items-center rounded-md text-sm font-semibold tabular-nums ${s.kind === "work" ? "" : "bg-muted text-muted-foreground"}`}>
+                {s.kind === "work" ? workNumber(entry.sets, j) : t(`gym.kindShort.${s.kind}`)}
+              </button>
+              <button type="button" onClick={() => onFocus(j)} className="flex min-h-10 flex-1 items-center gap-2 text-left">
+                <span className="w-20 shrink-0 truncate text-xs text-muted-foreground tabular-nums">{s.kind === "work" ? lastOf(j) : t(`gym.kind.${s.kind}`)}</span>
                 <span className={`whitespace-nowrap tabular-nums ${s.done && s.kind === "work" ? "font-semibold" : "text-muted-foreground"}`}>{amountOf(s)}</span>
               </button>
               {/* On a touch screen the row is swiped away instead. */}
@@ -356,6 +354,11 @@ export function ExerciseCard({ entry, last, focus, onFocus, onTick, onChange, on
     </Card>
   );
 }
+
+const KIND_CYCLE: Record<SetKind, SetKind> = { work: "warmup", warmup: "cooldown", cooldown: "work", drop: "work" };
+const nextKind = (k: SetKind) => KIND_CYCLE[k];
+/** "Set 2", or the kind for a warm-up, cool-down or drop set. */
+const kindLabel = (sets: DraftEntry["sets"], j: number) => sets[j].kind === "work" ? `${t("gym.set")} ${workNumber(sets, j)}` : t(`gym.kind.${sets[j].kind}`);
 
 const SWIPE_OPEN = 88;
 
