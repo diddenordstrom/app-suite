@@ -828,6 +828,18 @@ describe("api", () => {
     expect((await a.request("/api/gym/sessions", json({ ...session, clientId: "test-session-4", layout: [{ exercise: "x", scheme: { sets: -1 } }] }))).status).toBe(400);
     const own = (await (await a.request("/api/gym?date=2026-12-07")).json() as Layouts).layouts;
     expect(own).toEqual({ A: { date: "2026-12-02", entries: layout } });
+    // Warm-up and cool-down sets: stored with the session and its layout, never counted as last time.
+    const withExtras = [{ ...layout[0], warmup: [{ kg: 20, reps: 10, seconds: null }], cooldown: [{ kg: 10, reps: 15, seconds: null }] }];
+    const res5 = await a.request("/api/gym/sessions", json({ ...session, clientId: "test-session-5", template: null, date: "2026-12-03", layout: withExtras, entries: [
+      { exercise: "single_leg_rdl", slot: "hinge", sets: [{ kind: "warmup", kg: 20, reps: 10, seconds: null }, { kind: "work", kg: 30, reps: 8, seconds: null }, { kind: "cooldown", kg: 10, reps: 15, seconds: null }] },
+    ] }));
+    expect(res5.status).toBe(201);
+    const s5 = await (await a.request(`/api/gym/sessions/${(await res5.json() as { id: number }).id}`)).json() as { layout: unknown; entries: { sets: { kind: string }[] }[] };
+    expect(s5.layout).toEqual(withExtras);
+    expect(s5.entries[0].sets.map((x) => x.kind)).toEqual(["warmup", "work", "cooldown"]);
+    expect((await (await a.request("/api/gym?date=2026-12-07")).json() as Day).last.single_leg_rdl.sets).toEqual([{ kind: "work", kg: 30, reps: 8, seconds: null }]);
+    expect((await (await a.request("/api/gym?date=2026-12-07")).json() as Layouts).layouts).toEqual(own);
+    await a.request(`/api/gym/sessions/${(s5 as unknown as { id: number }).id}`, { method: "DELETE", headers: { origin: ORIGIN } });
 
     const csv = 'Date,Workout Name,Exercise Name,Set,Weight,Reps,Distance,Duration,Level,Notes\n"2026-01-05 12:00:00","Upper","Bench Press (Barbell)","1","62,5","6","0","0","0",""\n"2026-01-05 12:00:00","Upper","Odd Machine","1","20","12","0","0","0",""';
     const imp = await (await a.request("/api/gym/import", json({ csv }))).json();

@@ -5,9 +5,9 @@ import { useSettings } from "../prefs";
 import { Button, Card, CardTitle, Dialog, ErrorText, IconButton, Input, SegmentedControl, Spinner } from "../ui";
 import { fmtDay } from "../bits";
 import { locale, t, tm, type MsgKey } from "../i18n";
-import { clock, entryFor, matchesSearch, moveItem, exName, fmtKg, loadDraft, newClientId, patchSet, patternName, planText, queue, saveDraft, setsText, toInput, useOutbox, type Draft, type DraftEntry } from "../gymlog";
+import { addWorkSet, clock, entryFor, matchesSearch, moveItem, exName, fmtKg, loadDraft, newClientId, patchSet, patternName, planText, queue, saveDraft, setsText, toInput, useOutbox, workNumber, type Draft, type DraftEntry } from "../gymlog";
 import { alternatives, customId, exercise, EXERCISES, known, TEMPLATE_IDS, TEMPLATES, type TemplateId } from "@/shared/gym";
-import { startEntries, suggestSets, volume, workSetCount, type GymDay, type GymSessionInput, type Improvement, type LastTime } from "@/shared/gymplan";
+import { repeatEntries, startEntries, suggestSets, volume, workSetCount, type GymDay, type GymSessionFull, type GymSessionInput, type Improvement, type LastTime } from "@/shared/gymplan";
 import { todayIn } from "@/shared/dates";
 
 /*
@@ -24,7 +24,16 @@ function build(day: GymDay, tpl: TemplateId, fresh = false): Draft {
   return {
     clientId: newClientId(), date: day.date, template: tpl, feel: null, workoutId: day.planned?.id ?? null, startedAt: null, lastSetAt: null,
     ownFrom: own?.date ?? null,
-    entries: entries.map((e) => entryFor(e.exercise, e.slot, e.scheme, day.last[e.exercise])),
+    entries: entries.map((e) => entryFor(e.exercise, e.slot, e.scheme, day.last[e.exercise], e)),
+  };
+}
+
+/** "Run again": a session from the history as the plan for today, work sets from last time as usual. */
+function buildRepeat(day: GymDay, s: GymSessionFull): Draft {
+  return {
+    clientId: newClientId(), date: day.date, template: s.template, feel: null, workoutId: day.planned?.id ?? null, startedAt: null, lastSetAt: null,
+    ownFrom: null, repeatFrom: s.date,
+    entries: repeatEntries(s).map((e) => entryFor(e.exercise, e.slot, e.scheme, day.last[e.exercise], e)),
   };
 }
 
@@ -32,7 +41,8 @@ function build(day: GymDay, tpl: TemplateId, fresh = false): Draft {
 const whyText = (m: GymDay["suggested"]["why"]) => tm({ key: m.key, params: m.params?.type ? { ...m.params, type: t(`workout.${m.params.type}` as MsgKey) } : m.params });
 
 export function Gym() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const repeat = params.get("repeat");
   const { settings } = useSettings();
   const date = params.get("date") ?? todayIn(settings.timezone);
   const { data, error, reload } = useFreshApi<GymDay>(`/gym?date=${date}`);
@@ -46,10 +56,23 @@ export function Gym() {
   const setDraft = (d: Draft | null) => { saveDraft(d); setDraftState(d); };
 
   useEffect(() => {
-    if (data && !draft && !finished) setDraft(build(data, data.suggested.id));
-  }, [data, draft, finished]);
+    if (data && !draft && !finished && !repeat) setDraft(build(data, data.suggested.id));
+  }, [data, draft, finished, repeat]);
+  // "Run again" from the history (which has already asked before throwing away a session in progress).
+  const [repeatError, setRepeatError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!data || !repeat) return;
+    let live = true;
+    api<GymSessionFull>(`/gym/sessions/${encodeURIComponent(repeat)}`).then((s) => {
+      if (!live) return;
+      setFinished(null);
+      setDraft(buildRepeat(data, s));
+      setParams((p) => { p.delete("repeat"); return p; }, { replace: true });
+    }).catch((e: unknown) => { if (live) { setRepeatError(e instanceof Error ? e.message : String(e)); setParams((p) => { p.delete("repeat"); return p; }, { replace: true }); } });
+    return () => { live = false; };
+  }, [data, repeat, setParams]);
 
-  if (error) return <ErrorText>{error}</ErrorText>;
+  if (error ?? repeatError) return <ErrorText>{error ?? repeatError}</ErrorText>;
   if (finished) return <Done f={finished} />;
   if (!data || !draft) return <div className="grid place-items-center py-16"><Spinner /></div>;
   return draft.startedAt
@@ -59,7 +82,7 @@ export function Gym() {
 
 function Setup({ day, draft, setDraft, rebuild }: { day: GymDay; draft: Draft; setDraft: (d: Draft | null) => void; rebuild: (tpl: TemplateId, fresh?: boolean) => void }) {
   const tpl = draft.template ?? "A";
-  const own = day.layouts?.[tpl];
+  const own = draft.template ? day.layouts?.[tpl] : undefined;
   const [swapAt, setSwapAt] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const minutes = TEMPLATES[tpl].minutes;
@@ -91,14 +114,16 @@ function Setup({ day, draft, setDraft, rebuild }: { day: GymDay; draft: Draft; s
     <div className="mx-auto max-w-xl space-y-4">
       <Link to="/" className="text-sm text-muted-foreground hover:underline">← {fmtDay(day.date, { weekday: "long", day: "numeric", month: "long" })}</Link>
       <div className="space-y-1">
-        <h1 className="font-display text-3xl font-medium">{t("gym.title")} · {t(`gym.template.${tpl}`)}</h1>
-        <p className="text-sm text-muted-foreground">{t(`gym.templateAbout.${tpl}`)} · {t("gym.meta", { n: draft.entries.length, min: minutes })}</p>
+        <h1 className="font-display text-3xl font-medium">{t("gym.title")} · {draft.template ? t(`gym.template.${tpl}`) : t("gym.free")}</h1>
+        <p className="text-sm text-muted-foreground">{draft.template && <>{t(`gym.templateAbout.${tpl}`)} · </>}{t("gym.meta", { n: draft.entries.length, min: draft.template ? minutes : Math.max(10, Math.round(draft.entries.length * 7.5 / 5) * 5) })}</p>
       </div>
-      <SegmentedControl aria-label={t("gym.chooseTemplate")} className="w-full [&>button]:px-1.5" value={tpl}
+      <SegmentedControl aria-label={t("gym.chooseTemplate")} className="w-full [&>button]:px-1.5" value={(draft.template ?? "") as TemplateId}
         options={TEMPLATE_IDS.map((v) => ({ value: v, label: t(`gym.templateShort.${v}`) }))}
         onChange={(v) => rebuild(v)} />
-      {tpl === day.suggested.id && <p className="rounded-md bg-accent px-3 py-2.5 text-sm text-accent-foreground">{whyText(day.suggested.why)}</p>}
-      {draft.ownFrom
+      {draft.template === day.suggested.id && !draft.repeatFrom && <p className="rounded-md bg-accent px-3 py-2.5 text-sm text-accent-foreground">{whyText(day.suggested.why)}</p>}
+      {draft.repeatFrom
+        ? <p className="text-sm text-muted-foreground">{t("gym.repeatFrom", { date: fmtDay(draft.repeatFrom, { day: "numeric", month: "short" }) })}{draft.template && <> · <button type="button" className="underline" onClick={() => rebuild(tpl)}>{own ? t("gym.useOwn") : t("gym.reset")}</button></>}</p>
+        : draft.ownFrom
         ? <p className="text-sm text-muted-foreground">{t("gym.own", { date: fmtDay(draft.ownFrom, { day: "numeric", month: "short" }) })} · <button type="button" className="underline" onClick={() => rebuild(tpl, true)}>{t("gym.reset")}</button></p>
         : own
           ? <p className="text-sm"><button type="button" className="text-muted-foreground underline" onClick={() => rebuild(tpl)}>{t("gym.useOwn")}</button></p>
@@ -224,7 +249,7 @@ function Active({ day, draft, setDraft, onFinished }: { day: GymDay; draft: Draf
             setDraft({ ...draft, entries });
             setFocus(firstOpenIn(entries));
           }}
-          onAddSet={() => { update(i, (x) => ({ ...x, sets: [...x.sets, { ...(x.sets[x.sets.length - 1] ?? { kind: "work", kg: null, reps: x.scheme.low, seconds: null }), done: false }] })); setFocus({ e: i, s: e.sets.length }); }} />
+          onAddSet={() => { const { sets, at } = addWorkSet(e); update(i, (x) => ({ ...x, sets })); setFocus({ e: i, s: at }); }} />
       ))}
 
       <Button variant="outline" className="h-11 w-full" onClick={() => setAdding(true)}>+ {t("gym.add")}</Button>
@@ -248,7 +273,9 @@ export function ExerciseCard({ entry, last, focus, onFocus, onTick, onChange, on
   const upText = sug.change !== "up" ? null : ex.load === "time" ? t("gym.upSeconds") : sug.sets[0].kg && last?.sets.some((s) => s.kg) ? t("gym.up", { kg: fmtKg(ex.step) }) : t("gym.upReps");
   const amountOf = (s: DraftEntry["sets"][number]) => ex.load === "time" ? `${s.seconds ?? "–"} ${t("gym.sec")}` : s.kg ? `${fmtKg(s.kg)} ${t("gym.kg")} × ${s.reps ?? "–"}` : `${s.reps ?? "–"} ${t("gym.reps")}`;
   const lastOf = (j: number) => {
-    const l = lastSets[Math.min(j, lastSets.length - 1)];
+    const n = workNumber(entry.sets, j);
+    if (n == null) return "";
+    const l = lastSets[Math.min(n - 1, lastSets.length - 1)];
     if (!l) return "–";
     return ex.load === "time" ? `${l.seconds ?? "–"} s` : l.kg ? `${fmtKg(l.kg)} × ${l.reps ?? "–"}` : `${l.reps ?? "–"}`;
   };
@@ -270,8 +297,8 @@ export function ExerciseCard({ entry, last, focus, onFocus, onTick, onChange, on
       <ol className="space-y-1.5">
         {entry.sets.map((s, j) => focus === j && !s.done ? (
           <li key={j} className="space-y-2 rounded-md bg-accent p-2.5 text-accent-foreground">
-            <div className="flex items-center justify-between text-sm"><span className="font-semibold">{t("gym.set")} {j + 1}</span>
-              <span className="flex items-center gap-1">{t("gym.last")} {lastOf(j)}
+            <div className="flex items-center justify-between text-sm"><span className="font-semibold">{s.kind === "work" ? `${t("gym.set")} ${workNumber(entry.sets, j)}` : t(`gym.kind.${s.kind}`)}</span>
+              <span className="flex items-center gap-1">{s.kind === "work" && <>{t("gym.last")} {lastOf(j)}</>}
                 {onRemoveSet && <button type="button" aria-label={t("gym.removeSet", { n: j + 1 })} onClick={() => onRemoveSet(j)} className="-my-2 -mr-1.5 grid size-9 place-items-center rounded-md"><XIcon /></button>}
               </span></div>
             <div className="flex items-center gap-2">
@@ -284,15 +311,22 @@ export function ExerciseCard({ entry, last, focus, onFocus, onTick, onChange, on
                 </>
               )}
             </div>
+            {s.kind !== "drop" && (
+              <SegmentedControl aria-label={t("gym.setKind")} className="w-full [&>button]:px-1.5 [&>button]:text-xs" value={s.kind}
+                options={(["warmup", "work", "cooldown"] as const).map((k) => ({ value: k, label: t(`gym.kind.${k}`) }))}
+                onChange={(kind) => onChange(j, { kind })} />
+            )}
             <button type="button" onClick={() => onTick(j)} className="flex h-11 w-full items-center justify-center gap-2 rounded-md bg-primary font-semibold text-primary-foreground"><CheckIcon /> {t("gym.doneSet")}</button>
           </li>
         ) : (
           <SwipeRow key={j} label={t("gym.remove")} onDelete={onRemoveSet && (() => onRemoveSet(j))}>
             <div className="flex items-center gap-2 px-1">
               <button type="button" onClick={() => onFocus(j)} className="flex min-h-10 flex-1 items-center gap-3 text-left">
-                <span className="w-5 shrink-0 text-sm font-semibold tabular-nums">{j + 1}</span>
-                <span className="w-16 shrink-0 text-xs text-muted-foreground tabular-nums">{lastOf(j)}</span>
-                <span className={`whitespace-nowrap tabular-nums ${s.done ? "font-semibold" : "text-muted-foreground"}`}>{amountOf(s)}</span>
+                {s.kind === "work" ? <>
+                  <span className="w-5 shrink-0 text-sm font-semibold tabular-nums">{workNumber(entry.sets, j)}</span>
+                  <span className="w-16 shrink-0 text-xs text-muted-foreground tabular-nums">{lastOf(j)}</span>
+                </> : <span className="w-24 shrink-0 text-xs font-semibold text-muted-foreground">{t(`gym.kind.${s.kind}`)}</span>}
+                <span className={`whitespace-nowrap tabular-nums ${s.done && s.kind === "work" ? "font-semibold" : "text-muted-foreground"}`}>{amountOf(s)}</span>
               </button>
               {/* On a touch screen the row is swiped away instead. */}
               {onRemoveSet && <button type="button" aria-label={t("gym.removeSet", { n: j + 1 })} onClick={() => onRemoveSet(j)} className="grid size-8 place-items-center rounded-md text-muted-foreground pointer-coarse:hidden"><XIcon /></button>}
