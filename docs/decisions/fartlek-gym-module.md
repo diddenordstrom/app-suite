@@ -3,7 +3,7 @@ title: Fartlek gym module: log sets in the gym, suggest sessions that suit the r
 summary: A gym logger inside Fartlek (sets with last time's weight, swap or add an exercise in one tap, offline, Bolt import) and a rule-based choice of template from the run week; why it lives in Fartlek, how it compares with the gym apps that exist, what is built and what is left
 type: note
 status: open
-updated: 2026-12-01
+updated: 2026-12-04
 ---
 
 # Fartlek gym module
@@ -67,10 +67,10 @@ Hardly any, and no model to train:
 ## Built (first version, 2026-11-23)
 
 - **Catalogue and templates** in [`shared/gym.ts`](../../apps/fartlek/src/shared/gym.ts): about 60 exercises with pattern, load kind (kg, body weight, held), purpose and weight step, plus the names other apps export (Bolt) as aliases. Templates A, B and C as slots with ranked choices. Names are i18n keys `ex.<id>`; an exercise the catalogue doesn't know is stored as `x:<name>` and keeps its name.
-- **Logic** in [`shared/gymplan.ts`](../../apps/fartlek/src/shared/gymplan.ts): double progression (every work set at the top of the range: one step up and back to the bottom; else repeat last time set by set; body weight +1 rep, holds +5 s), the template for the day (F when the week has one planned gym session; C only by hand; B the day before a threshold, interval, long run or race; else A and B take turns, legs first), improvements over last time, and a check of what the client sends. Warm-up and drop sets are stored but never count as "last time" or volume.
+- **Logic** in [`shared/gymplan.ts`](../../apps/fartlek/src/shared/gymplan.ts): double progression (every work set at the top of the range: one step up and back to the bottom; else repeat last time set by set; body weight +1 rep, holds +5 s), the template for the day (F when the week has one planned gym session; C only by hand; B the day before a threshold, interval, long run or race; else A and B take turns, legs first), improvements over last time, and a check of what the client sends. Warm-up, cool-down and drop sets are stored but never count as "last time", volume or progress.
 - **Storage**: `gym_sessions` and `gym_sets` (migration `0022_gym`), part of "delete training data". A session is saved once per `clientId` made on the phone, so a resend is harmless. Routes in [`routes/gym.ts`](../../apps/fartlek/src/server/routes/gym.ts): `GET /gym?date=` (planned session, suggested template with its reason, last time per exercise, sessions logged that day, done/planned the last four weeks), `POST /gym/sessions`, list, one, delete, and `POST /gym/import` for a Bolt CSV (sessions already imported are skipped).
 - **Pages**: `/gym` (session page, session in progress, done) and `/gym/history` (sessions, detail, Bolt import). Reached from "Öppna pass" on today's gym session in the Idag card, "Nytt pass" in the history, and a link from Activities. No tab.
-- **Order and search**: a handle on each row of the session page reorders the exercises (drag with touch or mouse, or arrow keys). The exercise search covers both languages and export names.
+- **Order and search**: a handle on each row of the session page reorders the exercises (drag with touch or mouse, or arrow keys). During a session, up and down buttons next to "Byt" on each exercise card move it one place (added 2026-12-04); the open set follows its exercise. The exercise search covers both languages and export names.
 - **On the gym floor**: steppers and a typed value for kg, reps and seconds, the next open set focused after each tick, a count-up rest clock since the last set, the screen kept awake (Wake Lock) where the browser allows it.
 - **Offline**: the session in progress is kept in the browser's `localStorage`, not IndexedDB as first planned (one small JSON object is all it needs). A finished session that can't be sent waits in an outbox and is sent when the gym pages open or the phone comes online.
 - **News and landing page**: its own "what's new" note (December 2026, not part of the November one) and a gym section with a FAQ entry on the [Fartlek landing page](fartlek-landing-page.md).
@@ -85,6 +85,15 @@ Asked for by the user: a swap made in one session was gone the next time, becaus
 - **No setup step first.** A blank routine builder is heavy before the runner has stood in the gym, and the suggested templates are the part that knows the run week. With this rule the templates become the runner's own after a few sessions anyway. Runna, for comparison, has fixed strength sessions that can't be edited.
 - **On the session page:** while the runner has no version of any template, one line says the session is a suggestion and that what they finish becomes their session next time. With their own version it says "Your version from 17 Nov · Reset to the suggestion"; after a reset, "Use your version" brings it back. The reset only changes that session; finishing it makes the suggestion the new version.
 - **Later, if missed:** editing the templates at rest under Plan, and routines of their own next to A/B/C/F ("Save as routine"). Own routines would need a tag (legs, upper, full body) to take part in the suggestion from the run week.
+
+## Warm-up and cool-down sets, and "Run again" (settled 2026-12-04)
+
+Asked for by the user: marking sets as warm-up or cool-down, and repeating a session from the history instead of building it again.
+
+- **Set kinds.** A set is work, warm-up or cool-down (drop sets come only from imports). Tapping a set's number cycles it 1 → U (warm-up) → N (cool-down) → 1, done sets included (a three-way switch in the open set was tried first and dropped as slower); the row then shows the kind instead of a number, and work sets are numbered among themselves, so "Förra" lines up with last time's work sets. A new weight on a warm-up set never spreads to the work sets, and "+ Set" adds a work set before any cool-down.
+- **They stick.** The layout stores each exercise's warm-up and cool-down sets (kg, reps, seconds) next to the number of work sets, so your own version of a template brings them back. Work sets still get the progression; warm-ups come back as they were.
+- **Run again.** A session in the history has "Kör igen": its exercises in order, its set counts and its warm-ups and cool-downs become today's plan on the session page (skipped exercises too, when it has a layout; an imported session is rebuilt from its sets). Work sets come from last time with the usual progression. It keeps the session's template, so finishing it also makes it your version of that template; a session in progress is thrown away only after asking.
+- **Free sessions keep a layout now**, so a repeated free (or imported) session can be repeated again. Templates still only come from sessions on them.
 
 ## Left to build
 
@@ -121,7 +130,7 @@ Rules and data, not an adaptive model:
 
 ## Open questions
 
-- **What it lacks next to Fitbod** (asked 2026-12-01): suggested weight and reps from history (progression, estimated 1RM), sessions generated from per-muscle recovery, a rest timer, exercise videos and instructions, equipment per gym, strength graphs, supersets and warm-up sets. The runner handles most of progression by hand; nothing is locked until the module has been used more.
+- **What it lacks next to Fitbod** (asked 2026-12-01): suggested weight and reps from history (progression, estimated 1RM), sessions generated from per-muscle recovery, a rest timer, exercise videos and instructions, equipment per gym, strength graphs and supersets (warm-up sets came 2026-12-04). The runner handles most of progression by hand; nothing is locked until the module has been used more.
 
 
 - When the rest timer comes: push or screen awake?

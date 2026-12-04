@@ -3,7 +3,7 @@ import { api, ApiError } from "./http";
 import { locale, t, type MsgKey } from "./i18n";
 import { customName, exercise, isCustom, schemeFor, type Pattern, type Scheme, type TemplateId } from "@/shared/gym";
 import { en as gymEn, sv as gymSv } from "./i18n/gym";
-import { suggestSets, workSets, type GymSet, type GymSessionInput, type JointFeel, type LastTime, type LayoutEntry } from "@/shared/gymplan";
+import { suggestSets, workSets, type GymSet, type SetAmount, type SetKind, type GymSessionInput, type JointFeel, type LastTime, type LayoutEntry } from "@/shared/gymplan";
 import type { ISODate } from "@/shared/dates";
 
 /*
@@ -25,6 +25,8 @@ export interface Draft {
   startedAt: number | null;
   /** The date of the runner's own version this session started from, or null when it started from the suggestion. */
   ownFrom?: ISODate | null;
+  /** The date of the session from the history this one repeats ("Run again"). */
+  repeatFrom?: ISODate | null;
   /** When the last set was ticked, for the rest clock. */
   lastSetAt: number | null;
   entries: DraftEntry[];
@@ -50,21 +52,40 @@ export const saveDraft = (d: Draft | null) => write(DRAFT_KEY, d);
 
 export const newClientId = () => `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-/** A new entry for an exercise, its sets filled in from last time. */
-export function entryFor(id: string, slot: Pattern | null, scheme: Scheme | null, last: LastTime | undefined): DraftEntry {
+/** A new entry for an exercise, its work sets filled in from last time, between the planned warm-up and cool-down sets. */
+export function entryFor(id: string, slot: Pattern | null, scheme: Scheme | null, last: LastTime | undefined, extra: Pick<LayoutEntry, "warmup" | "cooldown"> = {}): DraftEntry {
   const sch = scheme ?? schemeFor(id);
-  return { uid: Math.random().toString(36).slice(2, 10), exercise: id, slot, scheme: sch, note: last?.note ?? "", sets: suggestSets(id, sch, last).sets.map((s) => ({ ...s, done: false })) };
+  const work = sch.sets > 0 ? suggestSets(id, sch, last).sets : [];
+  const as = (kind: SetKind) => (x: SetAmount): GymSet => ({ kind, kg: x.kg, reps: x.reps, seconds: x.seconds });
+  const sets = [...(extra.warmup ?? []).map(as("warmup")), ...work, ...(extra.cooldown ?? []).map(as("cooldown"))];
+  return { uid: Math.random().toString(36).slice(2, 10), exercise: id, slot, scheme: sch, note: last?.note ?? "", sets: sets.map((s) => ({ ...s, done: false })) };
+}
+
+/** A new work set for an exercise: like its last work set, put after the work sets and before any cool-down. */
+export function addWorkSet(e: DraftEntry): { sets: DraftSet[]; at: number } {
+  const lastWork = [...e.sets].reverse().find((s) => s.kind === "work");
+  const set: DraftSet = { ...(lastWork ?? e.sets[e.sets.length - 1] ?? { kg: null, reps: e.scheme.low, seconds: null }), kind: "work", done: false };
+  let at = e.sets.length;
+  while (at > 0 && e.sets[at - 1].kind === "cooldown") at--;
+  return { sets: [...e.sets.slice(0, at), set, ...e.sets.slice(at)], at };
+}
+
+/** Set number among the work sets (1, 2, 3), or null for a warm-up, cool-down or drop set. */
+export function workNumber(sets: GymSet[], j: number): number | null {
+  return sets[j]?.kind === "work" ? sets.slice(0, j + 1).filter((s) => s.kind === "work").length : null;
 }
 
 /**
  * The session as it stands, for the next session on the same template: every exercise still in it, skipped
  * ones included, with the number of sets planned. An exercise whose sets were all removed is left out.
  */
-export function layoutOf(d: Draft): LayoutEntry[] | null {
-  if (!d.template) return null;
+export function layoutOf(d: Draft): LayoutEntry[] {
   return d.entries.flatMap((e) => {
     const sets = workSets(e.sets).length;
-    return sets ? [{ exercise: e.exercise, slot: e.slot, scheme: { ...e.scheme, sets } }] : [];
+    const of = (kind: SetKind) => e.sets.filter((s) => s.kind === kind).map((s) => ({ kg: s.kg, reps: s.reps, seconds: s.seconds }));
+    const warmup = of("warmup"), cooldown = of("cooldown");
+    if (!sets) return [];
+    return [{ exercise: e.exercise, slot: e.slot, scheme: { ...e.scheme, sets }, ...(warmup.length ? { warmup } : {}), ...(cooldown.length ? { cooldown } : {}) }];
   });
 }
 
@@ -77,14 +98,16 @@ export function toInput(d: Draft): GymSessionInput {
 }
 
 /**
- * Changes set `j` of an exercise. A new weight also goes to the sets below that are not done and still had
- * the old weight, so 10 kg typed on the first set is suggested on the rest (one a runner set by hand stays).
+ * Changes set `j` of an exercise. A new weight also goes to the sets below of the same kind that are not done
+ * and still had the old weight, so 10 kg typed on the first set is suggested on the rest (one a runner set by
+ * hand stays, and a warm-up weight never spills into the work sets).
  */
 export function patchSet(sets: DraftSet[], j: number, patch: Partial<DraftSet>): DraftSet[] {
   const old = sets[j]?.kg ?? null;
+  const kind = sets[j]?.kind;
   return sets.map((s, m) => {
     if (m === j) return { ...s, ...patch };
-    if ("kg" in patch && m > j && !s.done && (s.kg ?? null) === old) return { ...s, kg: patch.kg ?? null };
+    if ("kg" in patch && m > j && !s.done && s.kind === kind && (s.kg ?? null) === old) return { ...s, kg: patch.kg ?? null };
     return s;
   });
 }
@@ -174,8 +197,9 @@ export function setsText(sets: GymSet[]): string {
 export function planText(e: DraftEntry): string {
   const ex = exercise(e.exercise);
   const range = e.scheme.low === e.scheme.high ? `${e.scheme.low}` : `${e.scheme.low}–${e.scheme.high}`;
-  const kg = e.sets.find((s) => s.kg)?.kg;
-  const amount = ex.load === "time" ? `${e.sets.length} × ${range} ${t("gym.sec")}` : `${e.sets.length} × ${range}`;
+  const work = workSets(e.sets);
+  const kg = work.find((s) => s.kg)?.kg;
+  const amount = ex.load === "time" ? `${work.length} × ${range} ${t("gym.sec")}` : `${work.length} × ${range}`;
   return kg ? `${amount} · ${fmtKg(kg)} ${t("gym.kg")}` : ex.load === "bw" ? `${amount} · ${t("gym.bodyweight")}` : amount;
 }
 

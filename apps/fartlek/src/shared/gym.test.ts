@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { alternatives, EXERCISES, exercise, fromExportName, PATTERNS, TEMPLATES } from "./gym";
-import { bestSet, checkSession, chooseTemplate, improvements, latestByExercise, suggestSets, volume, type GymSet } from "./gymplan";
+import { alternatives, EXERCISES, exercise, fromExportName, PATTERNS, schemeFor, TEMPLATES } from "./gym";
+import { bestSet, checkSession, chooseTemplate, improvements, latestByExercise, repeatEntries, suggestSets, volume, type GymSet } from "./gymplan";
 import { parseBoltCsv, parseCsv } from "./boltcsv";
 import type { Workout } from "./types";
 
@@ -145,5 +145,28 @@ describe("Bolt import", () => {
   it("parses quoted fields with commas and doubled quotes, and refuses other files", () => {
     expect(parseCsv('a,"b, c","d ""e"""\n')).toEqual([["a", "b, c", 'd "e"']]);
     expect(parseBoltCsv("name,value\nx,1").errors[0]).toMatch(/not a Bolt export/);
+  });
+});
+
+describe("run again", () => {
+  const w = (kg: number) => ({ kind: "work" as const, kg, reps: 8, seconds: null });
+  it("rebuilds an imported session from its sets, warm-ups and cool-downs included", () => {
+    const entries = [
+      { exercise: "bench_press", slot: null, sets: [{ kind: "warmup" as const, kg: 20, reps: 10, seconds: null }, w(40), w(40), { kind: "cooldown" as const, kg: 15, reps: 15, seconds: null }] },
+      { exercise: "x:Odd Machine", slot: null, sets: [w(20)] },
+      { exercise: "push_up", slot: null, sets: [{ kind: "drop" as const, kg: null, reps: 5, seconds: null }] },
+    ];
+    expect(repeatEntries({ entries, layout: null })).toEqual([
+      { exercise: "bench_press", slot: null, scheme: { ...schemeFor("bench_press"), sets: 2 }, warmup: [{ kg: 20, reps: 10, seconds: null }], cooldown: [{ kg: 15, reps: 15, seconds: null }] },
+      { exercise: "x:Odd Machine", slot: null, scheme: { ...schemeFor("x:Odd Machine"), sets: 1 }, warmup: [], cooldown: [] },
+    ]);
+  });
+  it("uses the layout when there is one, skipped exercises included", () => {
+    const layout = [{ exercise: "bench_press", slot: "push" as const, scheme: { sets: 3, low: 5, high: 8 } }, { exercise: "seated_row", slot: "pull_h" as const, scheme: { sets: 3, low: 8, high: 12 } }];
+    const entries = [{ exercise: "bench_press", slot: "push" as const, sets: [{ kind: "warmup" as const, kg: 20, reps: 10, seconds: null }, w(40)] }];
+    expect(repeatEntries({ entries, layout })).toEqual([
+      { ...layout[0], warmup: [{ kg: 20, reps: 10, seconds: null }], cooldown: [] },
+      { ...layout[1], warmup: [], cooldown: [] },
+    ]);
   });
 });

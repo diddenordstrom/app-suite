@@ -8,10 +8,12 @@ import { KEY_TYPES, type Msg, type Workout } from "./types";
  * server share it.
  */
 
-export const SET_KINDS = ["work", "warmup", "drop"] as const;
+/** Warm-up and cool-down sets (and drop sets, from imports) are logged but never count as last time, volume or progress. */
+export const SET_KINDS = ["work", "warmup", "cooldown", "drop"] as const;
 export type SetKind = (typeof SET_KINDS)[number];
 
 export interface GymSet { kind: SetKind; kg: number | null; reps: number | null; seconds: number | null }
+export type SetAmount = Omit<GymSet, "kind">;
 /** `note` is the runner's comment on the exercise ("left leg first"); it comes back next time. */
 export interface GymEntry { exercise: string; slot: Pattern | null; note?: string | null; sets: GymSet[] }
 
@@ -38,7 +40,11 @@ export interface GymSessionInput {
  * planned. An exercise in the layout but with nothing ticked was skipped and comes back next time; one
  * removed (or with every set removed) is not in it and stays gone.
  */
-export interface LayoutEntry { exercise: string; slot: Pattern | null; scheme: Scheme }
+export interface LayoutEntry {
+  exercise: string; slot: Pattern | null; scheme: Scheme;
+  /** Warm-up sets before the work sets and cool-down sets after them, as planned (layouts from before these have none). */
+  warmup?: SetAmount[]; cooldown?: SetAmount[];
+}
 
 /** The latest finished layout of a template, for the session page. */
 export interface TemplateLayout { date: ISODate; entries: LayoutEntry[] }
@@ -179,16 +185,17 @@ export function checkSession(s: unknown): string[] {
   if (x.feel != null && !JOINT_FEELS.includes(x.feel as JointFeel)) errs.push("feel must be none, some or pain");
   for (const k of ["startedAt", "finishedAt", "workoutId"] as const) if (x[k] != null && (typeof x[k] !== "number" || !Number.isFinite(x[k]))) errs.push(`${k} must be a number`);
   if (!Array.isArray(x.entries) || x.entries.length > 40) return [...errs, "entries must be a list of at most 40"];
+  const okNum = (v: unknown, max: number) => v == null || (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max);
   if (x.layout != null) {
     const okInt = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
     if (!Array.isArray(x.layout) || x.layout.length > 40) errs.push("layout must be a list of at most 40");
     else x.layout.forEach((e, i) => {
       const en = e as Record<string, unknown>, sc = en?.scheme as Record<string, unknown> | undefined;
       if (typeof en?.exercise !== "string" || !en.exercise.trim() || en.exercise.length > 80 || (en.slot != null && typeof en.slot !== "string")
-        || !sc || !okInt(sc.sets, 30) || !okInt(sc.low, 36000) || !okInt(sc.high, 36000)) errs.push(`layout ${i + 1} is invalid`);
+        || !sc || !okInt(sc.sets, 30) || !okInt(sc.low, 36000) || !okInt(sc.high, 36000)
+        || [en.warmup, en.cooldown].some((xs) => xs != null && (!Array.isArray(xs) || xs.length > 10 || (xs as Record<string, unknown>[]).some((st) => !okNum(st?.kg, 1000) || !okNum(st?.reps, 1000) || !okNum(st?.seconds, 36000))))) errs.push(`layout ${i + 1} is invalid`);
     });
   }
-  const okNum = (v: unknown, max: number) => v == null || (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max);
   x.entries.forEach((e, i) => {
     const en = e as Record<string, unknown>;
     if (typeof en?.exercise !== "string" || !en.exercise.trim() || en.exercise.length > 80) errs.push(`entry ${i + 1}: exercise is required`);
@@ -217,4 +224,25 @@ export interface GymDay {
 }
 
 export interface GymSummary { id: number; date: ISODate; template: TemplateId | null; name: string | null; source: string; exercises: string[]; sets: number; volume: number }
-export interface GymSessionFull extends GymSummary { feel: JointFeel | null; startedAt: number | null; finishedAt: number | null; entries: GymEntry[] }
+export interface GymSessionFull extends GymSummary { feel: JointFeel | null; startedAt: number | null; finishedAt: number | null; entries: GymEntry[]; layout: LayoutEntry[] | null }
+
+const amount = (x: GymSet): SetAmount => ({ kg: x.kg, reps: x.reps, seconds: x.seconds });
+
+/**
+ * "Run again" from the history: the session's exercises in order, the number of work sets each had, and its
+ * warm-up and cool-down sets as they were. The layout is used when the session has one, so skipped
+ * exercises and the rep ranges come back too; an imported session is rebuilt from its sets.
+ */
+export function repeatEntries(s: Pick<GymSessionFull, "entries" | "layout">): LayoutEntry[] {
+  const extras = (exercise: string) => {
+    const sets = s.entries.find((e) => e.exercise === exercise)?.sets ?? [];
+    return { warmup: sets.filter((x) => x.kind === "warmup").map(amount), cooldown: sets.filter((x) => x.kind === "cooldown").map(amount) };
+  };
+  if (s.layout?.length) return s.layout.map((e) => (e.warmup || e.cooldown ? e : { ...e, ...extras(e.exercise) }));
+  return s.entries.flatMap((e) => {
+    const n = workSets(e.sets).length;
+    const own = schemeFor(e.exercise);
+    const x = extras(e.exercise);
+    return n ? [{ exercise: e.exercise, slot: e.slot, scheme: { ...own, sets: n }, ...x }] : [];
+  });
+}
