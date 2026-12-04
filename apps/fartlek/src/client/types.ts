@@ -1,3 +1,4 @@
+import type { GymSessionFull } from "@/shared/gymplan";
 import type { Feel, KeyFix, LowFormPlan, MovePlan, TooHard } from "@/shared/today";
 import type { InjuryStop } from "@/shared/recovery";
 import type { CatchUp, WeekReview } from "@/shared/weekreview";
@@ -82,6 +83,8 @@ export type ActivityRow = Activity & { easyScore: number | null; load: ActivityL
 
 export interface ActivityDetail {
   activity: Activity;
+  /** The gym session logged in Fartlek that is this Garmin gym activity. */
+  gymSession: GymSessionFull | null;
   metrics: { zoneSecs: ZoneSecs | null; easyScore: number | null; load: ActivityLoad; trimp: number | null };
   detailStatus: string;
   detailError: string | null;

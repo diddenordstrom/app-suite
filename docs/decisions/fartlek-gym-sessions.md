@@ -3,7 +3,7 @@ title: Fartlek plans gym as its own session type, apart from cross-training
 summary: A planned "Gym" (strength) session matches only gym activities, and cross-train sessions never take a gym activity, so gym on Monday and swimming on Thursday each fill their own day
 type: decision
 status: accepted
-updated: 2026-11-25
+updated: 2026-12-04
 ---
 
 # Fartlek plans gym as its own session type, apart from cross-training
@@ -17,7 +17,7 @@ Cross-train sessions took the first non-run activity of the week (`matchWeek`, s
 ## Decided
 
 - New workout type `strength` (label "Gym" in both languages; block text `gym`, `styrka` and `styrketräning` also parse to it). `swim`, `bike` and the rest stay `cross`.
-- **Matching:** `strength` sessions take Garmin `strength_training` activities (nearest day first); `cross` sessions take any other non-run activity and never a gym one. Manual links still win.
+- **Matching:** `strength` sessions take Garmin `strength_training` activities, or a gym session logged in Fartlek before Garmin has it ([gym module](fartlek-gym-module.md), 2026-12-04), nearest day first; `cross` sessions take any other non-run activity and never a gym one. Manual links still win.
 - A gym session counts for no km and stays out of the suggestion engine and plan replacement (`workoutWeeks` skips it like rest and races), so "Föreslå vecka" never rewrites or drops it. Planned load uses an intensity factor of 0.55.
 - Today's open sessions: a gym session counts as open until a gym activity is synced, a cross session until some other non-run, non-gym activity is.
 

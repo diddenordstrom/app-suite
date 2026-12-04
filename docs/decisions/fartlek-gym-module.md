@@ -95,12 +95,21 @@ Asked for by the user: marking sets as warm-up or cool-down, and repeating a ses
 - **Run again.** A session in the history has "Kör igen": its exercises in order, its set counts and its warm-ups and cool-downs become today's plan on the session page (skipped exercises too, when it has a layout; an imported session is rebuilt from its sets). Work sets come from last time with the usual progression. It keeps the session's template, so finishing it also makes it your version of that template; a session in progress is thrown away only after asking.
 - **Free sessions keep a layout now**, so a repeated free (or imported) session can be repeated again. Templates still only come from sessions on them.
 
+## A logged session fills the plan, and is the Garmin activity of its day (settled 2026-12-04)
+
+Asked for by the user: a session logged in Fartlek didn't count in the plan until Garmin synced, and Garmin's gym activity and the logged sets were two separate things.
+
+- **One session, three views.** A logged session and a Garmin gym activity on the same day are the same session (several on a day pair in the order they started). Code: [`shared/gymlink.ts`](../../apps/fartlek/src/shared/gymlink.ts), used by the week summaries in `server/analysis.ts`.
+- **The plan counts the logged session.** Until Garmin has it (or if it never does), the logged session stands in for the activity in week matching, with the id `gym:<session id>`, so it fills a planned gym session like a Garmin gym activity would: nearest day in the week, so Friday's session counts for Saturday's plan. A session started from a planned session fills that one first. Once Garmin syncs, its activity takes the stand-in's place and nothing counts twice.
+- **Links both ways.** The plan's "Open activity" on a stand-in opens the session in the gym history. A Garmin gym activity's page shows the logged sets, and the session in the history links to the Garmin activity.
+- **Load is unchanged.** Training load still comes only from Garmin (heart rate). Today's planned gym session keeps counting as planned load until Garmin syncs, since a logged session alone has no heart rate.
+
 ## Left to build
 
 - The "Annat pass" sheet on Home (free session and moving today's session); a free session is reached from the history for now.
 - ~~"A lighter run week gives a lighter gym week".~~ Dropped 2026-12-01: gym is kept equally hard every session, so a lighter run week leaves the gym session as it is.
 - A rest timer that counts down and notifies (a maybe); the planner placing gym days ([gym and cross days](fartlek-gym-cross-days.md)).
-- Matching a logged session to its planned workout without a Garmin activity (today the plan shows a gym session as done only when Garmin syncs one).
+- ~~Matching a logged session to its planned workout without a Garmin activity.~~ Done 2026-12-04, see below.
 
 ## The plan as first written
 
