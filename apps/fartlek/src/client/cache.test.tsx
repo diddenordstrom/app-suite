@@ -130,3 +130,11 @@ describe("api cache", () => {
     expect(peek("/list")?.data).toEqual([1, 2]);
   });
 });
+
+describe("api", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("reports the status, not a JSON parse error, when a proxy answers with HTML", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 524, text: async () => "<!DOCTYPE html><html>timeout</html>" }) as unknown as Response));
+    await expect(api("/sync", { method: "POST" })).rejects.toMatchObject({ status: 524, message: expect.stringContaining("524") });
+  });
+});
