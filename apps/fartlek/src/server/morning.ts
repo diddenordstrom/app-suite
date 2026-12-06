@@ -62,7 +62,7 @@ const prefsOf = (db: Db, userId: number) => db.select().from(t.morningPush).wher
 
 export function createMorning(db: Db, push: Push, syncer: SyncRunner, now: () => Date = () => new Date()) {
   const lastTry = new Map<number, number>();
-  const garmin = (userId: number) => !!db.select({ u: t.garminAccounts.userId }).from(t.garminAccounts).where(eq(t.garminAccounts.userId, userId)).get();
+  const garmin = (userId: number) => !!syncer.source(userId);
 
   async function tick() {
     for (const userId of push.subscribedUsers()) {

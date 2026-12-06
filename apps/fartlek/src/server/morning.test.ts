@@ -31,7 +31,9 @@ describe("morning notification", () => {
     const sent: PushMessage[] = [];
     const push = { subscribedUsers: () => [1], sendTo: async (_u: number, m: (l: PushLang) => PushMessage) => { sent.push(m("sv")); return { sent: 1, removed: 0, failed: 0 }; } } as unknown as Push;
     let syncs = 0;
-    const syncer = { run: async () => { syncs++; return null; } } as unknown as SyncRunner;
+    // A source when Garmin is connected, as the real runner decides.
+    const source = () => (db.select().from(t.garminAccounts).get() ? { name: "garmin" } : null);
+    const syncer = { run: async () => { syncs++; return null; }, source } as unknown as SyncRunner;
     const morning = createMorning(db, push, syncer, () => clock);
 
     db.insert(t.morningPush).values({ userId: 1, time: "07:00", sentOn: null }).run();

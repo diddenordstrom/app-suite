@@ -285,6 +285,7 @@ function GarminCard() {
   return (
     <Card data-tour="settings-garmin" className="space-y-3">
       <CardTitle action={data?.connected && <Badge tone="success">{t("garmin.connected")}</Badge>}>Garmin</CardTitle>
+      {data?.source === "intervals" && <p className="text-sm text-muted-foreground">{t("garmin.viaIntervals")}</p>}
       {data?.connected ? (
         <>
           <div className="text-sm text-muted-foreground">
@@ -316,7 +317,7 @@ function GarminCard() {
   );
 }
 
-interface IntervalsInfo { connected: boolean; athleteName?: string | null; lastPushAt?: number | null; lastError?: string | null; warnings?: string[]; sent?: number }
+interface IntervalsInfo { connected: boolean; athleteName?: string | null; lastPushAt?: number | null; lastError?: string | null; warnings?: string[]; sent?: number; pull?: boolean; lastSyncAt?: number | null; syncError?: string | null }
 interface PushResult { sent: number; deleted: number; unchanged: number }
 
 /**
@@ -353,6 +354,12 @@ function IntervalsAddOn() {
     setResult(r.result);
   }, reload);
   const disconnect = useAction(() => api("/intervals", { method: "DELETE" }), () => { setResult(null); setOpen(false); reload(); });
+  const sync = useSync();
+  useReloadOnSync(reload);
+  const setPull = useAction(async (pull: boolean) => {
+    await api("/intervals/pull", { method: "PUT", body: { pull } });
+    if (pull) void sync.run(); // the first pull starts right away
+  }, reload);
   useEffect(() => {
     if (location.hash === "#addon-intervals") document.getElementById("addon-intervals")?.scrollIntoView({ block: "start" });
   }, []);
@@ -365,7 +372,7 @@ function IntervalsAddOn() {
     </form>
   );
   const connected = !!data?.connected;
-  const attention = connected && (!!data.lastError || !!data.warnings?.length);
+  const attention = connected && (!!data.lastError || !!data.warnings?.length || (!!data.pull && !!data.syncError));
 
   return (
     <Card id="addon-intervals" className="space-y-3 scroll-mt-4">
@@ -381,6 +388,7 @@ function IntervalsAddOn() {
             <p className="mt-1 text-sm">
               {data.athleteName && <>{t("intervals.connectedAs", { name: data.athleteName })} </>}
               {data.lastPushAt ? t("intervals.status", { count: data.sent ?? 0, ago: fmtAgo(data.lastPushAt) }) : t("intervals.never")}
+              {data.pull && <> {t("intervals.pullStatus", { ago: fmtAgo(data.lastSyncAt ?? null) })}</>}
             </p>
           )}
         </div>
@@ -393,6 +401,7 @@ function IntervalsAddOn() {
         <>
           {data.warnings?.map((w) => <p key={w} className="text-sm text-warning">{t(w as Parameters<typeof t>[0])}</p>)}
           {data.lastError && <ErrorText>{t("intervals.lastError", { error: data.lastError })}</ErrorText>}
+          {data.pull && data.syncError && <ErrorText>{t("garmin.lastError", { error: data.syncError })}</ErrorText>}
         </>
       )}
 
@@ -409,6 +418,22 @@ function IntervalsAddOn() {
               </div>
               {result && <p className="text-sm text-muted-foreground">{t("intervals.result", { sent: result.sent, deleted: result.deleted, unchanged: result.unchanged })}</p>}
               <ErrorText>{push.error ?? disconnect.error}</ErrorText>
+              <div className="space-y-2 border-t border-border pt-3">
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1" checked={!!data.pull} disabled={setPull.busy} onChange={(e) => void setPull.run(e.target.checked)} />
+                  <span>{t("intervals.pull")}<span className="block text-xs text-muted-foreground">{t("intervals.pullHint")}</span></span>
+                </label>
+                {data.pull && (
+                  <>
+                    <p className="text-sm text-muted-foreground">{t("garmin.lastSync", { ago: fmtAgo(data.lastSyncAt ?? null) })}.</p>
+                    {data.syncError && <ErrorText>{t("garmin.lastError", { error: data.syncError })}</ErrorText>}
+                    <BusyButton variant="outline" busy={sync.busy} busyLabel={`${t("garmin.syncing")}…`} onClick={() => sync.run()}><SyncIcon />{t("garmin.syncNow")}</BusyButton>
+                    {sync.result && <p className="text-sm text-muted-foreground">{t("garmin.syncResult", { added: sync.result.added, details: sync.result.details })}</p>}
+                    <ErrorText>{sync.error}</ErrorText>
+                  </>
+                )}
+                <ErrorText>{setPull.error}</ErrorText>
+              </div>
               <details className="text-sm">
                 <summary className="cursor-pointer text-muted-foreground">{t("intervals.replaceKey")}</summary>
                 <div className="mt-2">{form}</div>
@@ -459,7 +484,7 @@ function DataCard() {
   const replay = useAction(async () => {
     const g = demoMode ? null : await api<GarminInfo>("/garmin");
     await api("/tours", { method: "DELETE" });
-    tour.start(onboardingTour({ needsGarmin: !!g && !g.connected }));
+    tour.start(onboardingTour({ needsGarmin: !!g && !g.source }));
   });
   return (
     <Card className="space-y-3">

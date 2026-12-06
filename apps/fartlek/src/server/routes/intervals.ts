@@ -15,7 +15,8 @@ export function intervalsRoutes(db: Db, config: Config, pusher: IntervalsPusher)
     if (!a) return { connected: false as const };
     const sentIds = db.select({ id: t.intervalsEvents.workoutId }).from(t.intervalsEvents).where(eq(t.intervalsEvents.userId, userId)).all().map((r) => r.id);
     return { connected: true as const, athleteName: a.athleteName, connectedAt: a.connectedAt, lastPushAt: a.lastPushAt, lastError: a.lastError,
-      warnings: a.warnings ? a.warnings.split(",") : [], sent: sentIds.length, sentIds };
+      warnings: a.warnings ? a.warnings.split(",") : [], sent: sentIds.length, sentIds,
+      pull: a.pull, lastSyncAt: a.lastSyncAt, syncError: a.syncError };
   };
 
   r.get("/intervals", (c) => c.json(status(uid(c))));
@@ -38,6 +39,18 @@ export function intervalsRoutes(db: Db, config: Config, pusher: IntervalsPusher)
     // A new key may be another athlete: send everything again.
     db.delete(t.intervalsEvents).where(eq(t.intervalsEvents.userId, uid(c))).run();
     await pusher.push(uid(c)).catch(() => {});
+    return c.json(status(uid(c)));
+  });
+
+  /**
+   * Fetch runs and recovery from intervals.icu instead of Garmin (docs/decisions/fartlek-connectors.md).
+   * Garmin stays connected and takes over again when this is turned off.
+   */
+  r.put("/intervals/pull", async (c) => {
+    if (config.authMode === "demo") return c.json({ error: "Not available in the demo" }, 403);
+    const pull = !!(await body(c)).pull;
+    const res = db.update(t.intervalsAccounts).set({ pull, syncError: null }).where(eq(t.intervalsAccounts.userId, uid(c))).run();
+    if (!res.changes) return c.json({ error: "not connected" }, 404);
     return c.json(status(uid(c)));
   });
 

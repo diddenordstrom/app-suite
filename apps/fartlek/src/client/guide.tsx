@@ -60,7 +60,7 @@ export function OnboardingAuto({ demo }: { demo: boolean }) {
     if (!pending || tour) return;
     if (demo) { setTour(onboardingTour({ needsGarmin: false })); return; }
     api<GarminInfo>("/garmin")
-      .then((g) => setTour(onboardingTour({ needsGarmin: !g.connected })))
+      .then((g) => setTour(onboardingTour({ needsGarmin: !g.source })))
       .catch(() => setTour(onboardingTour({ needsGarmin: false })));
   }, [pending, tour, demo]);
   useAutoTour(tour);
