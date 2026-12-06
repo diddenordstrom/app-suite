@@ -109,6 +109,21 @@ button, nav, [role="tab"], [role="button"], summary {
   .app-topbar[data-bare] ~ .app-main { padding-top: calc(1rem + env(safe-area-inset-top)); }
 }
 
+/* Installed on a phone, iOS fades and blurs whatever scrolls under the status bar. A solid strip over
+   that area keeps the page from showing through, so the bar reads crisp. */
+@media (display-mode: standalone) and (max-width: 47.99rem) {
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--background);
+    z-index: 35;
+    pointer-events: none;
+  }
+  .app-topbar { backdrop-filter: none; background: var(--background); }
+}
+
 /* iOS Safari zooms in on focus of any field under 16px and never zooms back out.
    Unlayered, so it beats Tailwind's text-sm/text-xs utilities on touch screens only. */
 @media (hover: none) and (pointer: coarse) {
