@@ -3,14 +3,15 @@ import { Link } from "react-router-dom";
 import { api, useAction, useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
 import { BusyButton, Button, Card, ErrorText, Field, Input, Dialog, SegmentedControl, Select, Spinner, cn } from "../ui";
-import { BLOCK_COLOR, OutcomeBadge, TYPE_COLOR, activityTypeName, blockName, fmtDay, skipReason, workoutText } from "../bits";
+import { BLOCK_COLOR, OutcomeBadge, activityTypeName, blockName, fmtDay, skipReason, workoutText } from "../bits";
 import { BlockView } from "./Blocks";
+import { TypeIcon, workoutIconKey } from "../typeicon";
 import { blockOn } from "@/shared/blocks";
 import { EASY_SHARE_FLAG } from "@/shared/compliance";
 import type { PlanData, SessionView, WeekSummary } from "../types";
 import { addDays, addMonths, monthEnd, monthStart, todayIn, weekNumber, weekStartOf, weekday } from "@/shared/dates";
 import { t, tn, WEEKDAY_SHORT } from "../i18n";
-import { RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type Activity, type Race, type Workout, type WorkoutType } from "@/shared/types";
+import { CROSS_SPORTS, RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type Activity, type CrossSport, type Race, type Workout, type WorkoutType } from "@/shared/types";
 import { stepsSummaryFor, stepsTextFor, useParsedSteps } from "../steps";
 import { SessionBuilder, TypeChips } from "../sessionbuilder";
 import { fmtDuration } from "@/shared/format";
@@ -375,8 +376,8 @@ function SessionChip({ s, compact, tourPick, onOpen }: { s: SessionView; compact
     <button draggable onDragStart={(e) => { e.dataTransfer.setData("text/workout", String(s.workout.id)); e.dataTransfer.effectAllowed = "copyMove"; }}
       onClick={onOpen}
       data-tour={tourPick ? "plan-session" : undefined}
-      className="press -mx-1.5 grid w-full cursor-grab grid-cols-[0.75rem_minmax(0,1fr)] items-center gap-x-1.5 rounded px-1.5 py-1 text-left text-xs hover:bg-accent active:cursor-grabbing">
-      <span className="size-[7px] justify-self-center rounded-full" style={{ background: TYPE_COLOR[s.workout.type] }} />
+      className="press -mx-1.5 grid w-full cursor-grab grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-1.5 rounded px-1.5 py-1 text-left text-xs hover:bg-accent active:cursor-grabbing">
+      <TypeIcon icon={workoutIconKey(s.workout)} className="size-3.5 justify-self-center" />
       <span className={cn("truncate font-medium", struck && "text-muted-foreground line-through")}>
         {s.spike && <span className="mr-1 text-warning" title={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })} aria-label={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })}>▲</span>}
         {title}
@@ -395,6 +396,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   const [dist, setDist] = useState(workout?.distanceKm != null ? String(fmt.distNum(workout.distanceKm)) : "");
   const [dur, setDur] = useState(workout?.durationMin != null ? String(workout.durationMin) : "");
   const [zone2, setZone2] = useState(workout?.zone2 ?? false);
+  const [sport, setSport] = useState<CrossSport | null>(workout?.sport ?? null);
   const [notes, setNotes] = useState(workout?.notes ?? "");
   const [day, setDay] = useState(workout?.date ?? date);
   // Same weekday next week, since that is the usual target.
@@ -417,7 +419,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
 
   const save = useAction(async () => {
     const body: Record<string, unknown> = {
-      date: day, type, zone2: type === "long" && zone2, notes: notes || null,
+      date: day, type, zone2: type === "long" && zone2, sport: type === "cross" ? sport : null, notes: notes || null,
       distanceKm: dist ? fmt.fromUser(Number(dist.replace(",", "."))) : null, durationMin: dur ? Number(dur) : null,
     };
     // The server derives the amount from the steps; only send them when they changed or must go.
@@ -458,6 +460,11 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
             <SessionBuilder text={stepsTxt} onText={setStepsTxt} date={day} type={type}
               onType={setType} />
           </div>
+        )}
+        {type === "cross" && (
+          <Field label={t("sport.label")} hint={sport === "yoga" ? t("sport.yogaHint") : undefined}>
+            <SportChips value={sport} onChange={setSport} />
+          </Field>
         )}
         {type === "long" && (
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={zone2} onChange={(e) => setZone2(e.target.checked)} /> {t("session.zone2")}</label>
@@ -614,5 +621,21 @@ function ClearDialog({ from: f, to: toDate, onClose, onSaved }: { from: string; 
         </div>
       )}
     </Dialog>
+  );
+}
+
+/** What a cross session is (docs/decisions/fartlek-cross-sports.md); tapping the chosen one again clears it. */
+function SportChips({ value, onChange }: { value: CrossSport | null; onChange: (s: CrossSport | null) => void }) {
+  return (
+    <div role="radiogroup" aria-label={t("sport.label")} className="flex flex-wrap gap-1.5">
+      {CROSS_SPORTS.map((x) => (
+        <button key={x} type="button" role="radio" aria-checked={value === x} onClick={() => onChange(value === x ? null : x)}
+          className={cn("inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
+            value === x ? "border-primary bg-accent text-accent-foreground" : "border-border bg-card hover:bg-accent")}>
+          <TypeIcon icon={x} className="size-4" />
+          {t(`sport.${x}`)}
+        </button>
+      ))}
+    </div>
   );
 }

@@ -125,7 +125,7 @@ describe("compileBlueprint", () => {
 });
 
 const sess = (date: string, blueprint: string | null, outcome: SessionView["outcome"], type: "long" | "threshold" = "long"): SessionView => ({
-  workout: { id: 1, date, type, distanceKm: 20, durationMin: null, zone2: false, notes: null, status: "planned", skipReason: null, manualActivityId: null,
+  workout: { id: 1, date, type, distanceKm: 20, durationMin: null, zone2: false, sport: null, notes: null, status: "planned", skipReason: null, manualActivityId: null,
     manualUnlinked: false, steps: type === "threshold" ? thresholdSteps(3, 8) : null, blueprint },
   outcome, match: null, activity: null,
 });

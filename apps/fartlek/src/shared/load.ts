@@ -1,6 +1,6 @@
 import { range, type ISODate } from "./dates";
 import { plannedKmOf } from "./compliance";
-import { isRunType, isStrengthType, type Activity, type Threshold, type Workout, type WorkoutType } from "./types";
+import { crossSportOf, isRunType, isStrengthType, type Activity, type CrossSport, type Threshold, type Workout, type WorkoutType } from "./types";
 import type { ZoneSecs } from "./zones";
 import { flattenSteps, type StepTarget, type WorkoutSteps } from "./steps";
 import { trustedRatio } from "./gap";
@@ -32,13 +32,15 @@ export interface ActivityLoad extends DayLoad { load: number; method: LoadMethod
  * not running economy, tendons or speed, while the legs still get tired: a hike counts half towards fitness and
  * 70 % towards fatigue. Strength has a fixed load per minute (`STRENGTH_PER_HOUR`) that counts the same in both, as
  * in TrainingPeaks: a sport done every week that counts only as fatigue would keep form below zero for as long as the
- * runner keeps doing it (docs/decisions/fartlek-load-other-sports.md).
+ * runner keeps doing it (docs/decisions/fartlek-load-other-sports.md). Yoga, pilates and stretching ("mobility") count
+ * nothing: they are recovery, not training load (docs/decisions/fartlek-cross-sports.md).
  */
 export const SPORT_FACTORS = {
   run: { fitness: 1, fatigue: 1 },
   bike: { fitness: 0.7, fatigue: 0.7 },
   hike: { fitness: 0.5, fatigue: 0.7 },
   walk: { fitness: 0, fatigue: 0.3 },
+  mobility: { fitness: 0, fatigue: 0 },
   strength: { fitness: 1, fatigue: 1 },
   other: { fitness: 0.7, fatigue: 0.7 },
 } as const satisfies Record<string, DayLoad>;
@@ -48,6 +50,7 @@ export function sportOf(typeKey: string): Sport {
   if (isRunType(typeKey)) return "run";
   if (isStrengthType(typeKey)) return "strength";
   if (/walk/.test(typeKey)) return "walk";
+  if (crossSportOf(typeKey) === "yoga") return "mobility";
   if (/hik|mountaineer/.test(typeKey)) return "hike";
   if (/cycl|bik|ride/.test(typeKey)) return "bike";
   return "other";
@@ -115,9 +118,12 @@ export function stepsLoad(s: WorkoutSteps, t: Threshold | null): number {
   return Math.round(load);
 }
 
+/** A planned workout as the load needs it; `sport` only matters for a cross session (yoga carries none). */
+export type PlannedLoadInput = Pick<Workout, "type" | "status" | "distanceKm" | "durationMin" | "steps"> & { sport?: CrossSport | null };
+
 /** Expected load of a planned workout, for projecting fitness to race day. A workout with steps is loaded per step. */
-export function plannedLoad(w: Pick<Workout, "type" | "status" | "distanceKm" | "durationMin" | "steps">, t: Threshold | null): number {
-  if (w.type === "rest" || w.status === "dropped") return 0;
+export function plannedLoad(w: PlannedLoadInput, t: Threshold | null): number {
+  if (w.type === "rest" || w.status === "dropped" || (w.type === "cross" && w.sport === "yoga")) return 0;
   if (w.steps) return stepsLoad(w.steps, t);
   if (w.type === "strength") return Math.round(((w.durationMin ?? 60) / 60) * STRENGTH_PER_HOUR);
   const intensity = PLAN_IF[w.type];
@@ -129,7 +135,7 @@ export function plannedLoad(w: Pick<Workout, "type" | "status" | "distanceKm" | 
 const WORKOUT_SPORT: Partial<Record<WorkoutType, Sport>> = { cross: "other", strength: "strength" };
 
 /** A planned workout's load split into fitness and fatigue by its sport (cross-training as "other"). */
-export function plannedDayLoad(w: Pick<Workout, "type" | "status" | "distanceKm" | "durationMin" | "steps">, t: Threshold | null): DayLoad {
+export function plannedDayLoad(w: PlannedLoadInput, t: Threshold | null): DayLoad {
   return split(plannedLoad(w, t), WORKOUT_SPORT[w.type] ?? "run");
 }
 

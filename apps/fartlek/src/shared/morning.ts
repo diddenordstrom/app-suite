@@ -1,7 +1,7 @@
 import type { Readiness } from "./recovery";
 import type { SessionView } from "./compliance";
 import { plannedKmOf } from "./compliance";
-import type { WorkoutType } from "./types";
+import type { CrossSport, WorkoutType } from "./types";
 
 /*
  * The morning notification (docs/decisions/fartlek-morning-push.md): today's session and today's form, the
@@ -18,7 +18,7 @@ export const MORNING = {
 } as const;
 
 export interface MorningParts {
-  sessions: { type: WorkoutType; km: number | null }[];
+  sessions: { type: WorkoutType; km: number | null; sport?: CrossSport | null }[];
   score: number | null;
   verdict: Readiness["verdict"];
   uncertain: boolean;
@@ -29,7 +29,7 @@ export interface MorningParts {
 /** What the notification says, from what Home would show. Sessions already run today are left out. */
 export function morningParts(r: Readiness, today: SessionView[], suggestion: boolean): MorningParts {
   return {
-    sessions: today.filter((s) => s.outcome !== "done" && s.outcome !== "short").map((s) => ({ type: s.workout.type, km: plannedKmOf(s.workout) || null })),
+    sessions: today.filter((s) => s.outcome !== "done" && s.outcome !== "short").map((s) => ({ type: s.workout.type, km: plannedKmOf(s.workout) || null, sport: s.workout.sport })),
     score: r.score, verdict: r.verdict, uncertain: r.uncertain, suggestion,
   };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityLoad } from "./load";
+import { activityLoad, plannedDayLoad, sportOf } from "./load";
 import { GAP_RATIO, gapRatio } from "./gap";
 import type { Stream } from "./types";
 
@@ -50,5 +50,19 @@ describe("rTSS on grade-adjusted pace", () => {
     const s = loop(0);
     expect(gapRatio({ ...s, gap: s.speed.map((v) => v! * 1.1) })).toBeCloseTo(1.1, 9);
     expect(activityLoad({ ...run, gapRatio: GAP_RATIO.max + 0.5 }, thr)).toEqual(activityLoad(run, thr));
+  });
+});
+
+describe("yoga carries no load", () => {
+  it("a yoga or pilates activity adds nothing to fitness or fatigue", () => {
+    expect(sportOf("yoga")).toBe("mobility");
+    expect(sportOf("pilates")).toBe("mobility");
+    const l = activityLoad({ typeKey: "yoga", isRun: false, distanceM: 0, durationS: 3600, avgHr: 110 }, { paceSecPerKm: 270, hr: 170 } as never);
+    expect([l.fitness, l.fatigue]).toEqual([0, 0]);
+  });
+  it("a planned yoga session has no load; a planned swim does", () => {
+    const w = { type: "cross" as const, status: "planned" as const, distanceKm: null, durationMin: 45, steps: null };
+    expect(plannedDayLoad({ ...w, sport: "yoga" }, null)).toEqual({ fitness: 0, fatigue: 0 });
+    expect(plannedDayLoad({ ...w, sport: "swim" }, null).fatigue).toBeGreaterThan(0);
   });
 });

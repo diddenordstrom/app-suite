@@ -15,7 +15,7 @@ const act = (p: Partial<Activity> & { id: string; date: string; km?: number }): 
   avgHr: 140, maxHr: 160, elevationGain: null, zoneSecs: null, isRun: true, thresholdFlag: false, hasDetail: false, ...p,
 });
 const wo = (p: Partial<Workout> & { id: number; date: string }): Workout => ({
-  type: "easy", distanceKm: null, durationMin: null, zone2: false, notes: null, status: "planned", skipReason: null,
+  type: "easy", distanceKm: null, durationMin: null, zone2: false, sport: null, notes: null, status: "planned", skipReason: null,
   manualActivityId: null, manualUnlinked: false, steps: null, blueprint: null, ...p,
 });
 
@@ -105,6 +105,19 @@ describe("matching", () => {
     expect(matchWeek(ws, [gym, swim])).toEqual([{ workoutId: 1, activityId: "g", matchedBy: "cross" }, { workoutId: 2, activityId: "s", matchedBy: "cross" }]);
     expect(matchWeek([ws[1]], [gym])).toEqual([]);
     expect(matchWeek([ws[0]], [swim])).toEqual([]);
+  });
+  it("a cross session with a sport takes that sport, nearest day first; yoga only fills yoga", () => {
+    const swimW = wo({ id: 1, date: "2026-11-03", type: "cross", sport: "swim", durationMin: 30 });
+    const anyW = wo({ id: 2, date: "2026-11-03", type: "cross", durationMin: 30 });
+    const yogaW = wo({ id: 3, date: "2026-11-06", type: "cross", sport: "yoga", durationMin: 45 });
+    const bike = act({ id: "b", date: "2026-11-03", typeKey: "cycling", isRun: false, durationS: 1800 });
+    const swim1 = act({ id: "s1", date: "2026-11-02", typeKey: "lap_swimming", isRun: false, durationS: 1800 });
+    const swim2 = act({ id: "s2", date: "2026-11-04", typeKey: "lap_swimming", isRun: false, durationS: 1800 });
+    const yoga = act({ id: "y", date: "2026-11-03", typeKey: "yoga", isRun: false, durationS: 2700 });
+    const m = matchWeek([anyW, swimW, yogaW], [bike, yoga, swim2, swim1]);
+    expect(Object.fromEntries(m.map((x) => [x.workoutId, x.activityId]))).toEqual({ 1: "s2", 2: "b", 3: "y" });
+    expect(matchWeek([anyW], [yoga])).toEqual([]);
+    expect(matchWeek([swimW], [bike])).toEqual([]);
   });
   it("manual link and unlink win", () => {
     const ws = [wo({ id: 1, date: "2026-11-03", distanceKm: 6, manualActivityId: "b" }), wo({ id: 2, date: "2026-11-05", distanceKm: 6, manualUnlinked: true })];

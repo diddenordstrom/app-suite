@@ -12,7 +12,7 @@ const act = (p: Partial<Activity> & { id: string; date: string; km?: number }): 
 });
 let nextId = 1;
 const wo = (p: Partial<Workout> & { date: string }): Workout => ({
-  id: nextId++, type: "easy", distanceKm: null, durationMin: null, zone2: false, notes: null, status: "planned", skipReason: null,
+  id: nextId++, type: "easy", distanceKm: null, durationMin: null, zone2: false, sport: null, notes: null, status: "planned", skipReason: null,
   manualActivityId: null, manualUnlinked: false, steps: null, blueprint: null, ...p,
 });
 const block = (p: Partial<Block> & { id: number; startWeek: string; weeks: number }): Block => ({ kind: "base", name: null, note: null, crossMin: null, goalKm: null, ...p });
@@ -110,6 +110,17 @@ describe("block text", () => {
       { op: "update", id: long.id, distanceKm: 13, durationMin: null, zone2: false },
     ]);
     expect(r.weeks[1]).toMatchObject({ beforeKm: 26, afterKm: 29 });
+  });
+
+  it("writes and reads a cross session's sport; a line that names none keeps it", () => {
+    const swim = wo({ date: addDays(monday(2), 3), type: "cross", sport: "swim", durationMin: 30 });
+    const weeks = [state(monday(2), [swim], today)];
+    expect(blockText(weeks, "metric", "sv")).toBe("30min simning");
+    expect(parseWeekLine("45min yoga, sim").sessions).toMatchObject([{ type: "cross", durationMin: 45, sport: "yoga" }, { type: "cross", sport: "swim" }]);
+    expect(applyBlockText(weeks, 1, "30min annat", [2, 4, 0], "metric").ops).toEqual([]);
+    expect(applyBlockText(weeks, 1, "30min cykel", [2, 4, 0], "metric").ops).toEqual([
+      { op: "update", id: swim.id, distanceKm: null, durationMin: 30, zone2: false, sport: "bike" },
+    ]);
   });
 
   it("places new sessions on free run days and only deletes planned, unlinked ones", () => {

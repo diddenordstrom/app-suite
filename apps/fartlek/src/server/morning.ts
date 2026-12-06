@@ -26,6 +26,7 @@ const TEXT = {
     suggestion: " Det finns ett förslag i appen.",
     verdict: { fine: "kör på!", trim: "ta det lite lugnare", backOff: "dra ner", stop: "vila" },
     type: { easy: "lugnt", long: "långpass", threshold: "tröskel", intervals: "intervaller", race: "lopp", cross: "alternativträning", strength: "gym", rest: "vila" },
+    sport: { swim: "simning", bike: "cykling", elliptical: "crosstrainer", row: "rodd", ski: "längdskidor", yoga: "yoga", other: "alternativträning" },
   },
   en: {
     title: "Today: {sessions}", rest: "Rest day", and: " + ",
@@ -33,12 +34,13 @@ const TEXT = {
     suggestion: " There's a suggestion in the app.",
     verdict: { fine: "go for it!", trim: "take it a bit easier", backOff: "back off", stop: "rest" },
     type: { easy: "easy", long: "long run", threshold: "threshold", intervals: "intervals", race: "race", cross: "cross-train", strength: "gym", rest: "rest" },
+    sport: { swim: "swim", bike: "bike", elliptical: "elliptical", row: "row", ski: "ski", yoga: "yoga", other: "cross-train" },
   },
 } as const;
 
 export function morningText(p: MorningParts, lang: PushLang, units: Units): PushMessage {
   const d = TEXT[lang];
-  const list = p.sessions.map((s) => [d.type[s.type], s.km ? fmtDist(s.km, units, s.km % 1 ? 1 : 0) : null].filter(Boolean).join(" ")).join(d.and);
+  const list = p.sessions.map((s) => [s.type === "cross" && s.sport ? d.sport[s.sport] : d.type[s.type], s.km ? fmtDist(s.km, units, s.km % 1 ? 1 : 0) : null].filter(Boolean).join(" ")).join(d.and);
   const title = list ? d.title.replace("{sessions}", list) : d.rest;
   const body = p.score == null ? d.noForm
     : d.form.replace("{score}", String(p.score)).replace("{verdict}", d.verdict[p.verdict]) + (p.uncertain ? d.uncertain : "") + (p.suggestion ? d.suggestion : "");

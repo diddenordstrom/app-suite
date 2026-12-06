@@ -15,6 +15,7 @@ import { sessionText } from "../shared/blocktext";
 import { parseWeekLine } from "../shared/parser";
 import type { WorkoutType } from "../shared/types";
 import { TYPE_COLOR } from "./bits";
+import { TypeIcon, workoutIconKey } from "./typeicon";
 import { api, useApi } from "./http";
 import { lang, t, tm, type MsgKey } from "./i18n";
 import { useFmt } from "./prefs";
@@ -552,7 +553,7 @@ export function TypeChips({ value, types, onChange }: { value: WorkoutType; type
         <button key={x} type="button" role="radio" aria-checked={value === x} onClick={() => onChange(x)}
           className={cn("inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
             value === x ? "border-primary bg-accent text-accent-foreground" : "border-border bg-card hover:bg-accent")}>
-          <span aria-hidden className="size-2 rounded-full" style={{ background: TYPE_COLOR[x] }} />
+          <TypeIcon icon={workoutIconKey({ type: x, sport: null })} className="size-4" />
           {t(`workout.${x}` as MsgKey)}
         </button>
       ))}

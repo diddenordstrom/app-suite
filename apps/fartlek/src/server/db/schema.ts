@@ -194,6 +194,8 @@ export const workouts = sqliteTable("workouts", {
   distanceKm: real("distance_km"),
   durationMin: real("duration_min"),
   zone2: integer("zone2", { mode: "boolean" }).notNull().default(false),
+  /** A cross session's sport (shared/types.ts `CROSS_SPORTS`); null on other types and older cross sessions. */
+  sport: text("sport"),
   notes: text("notes"),
   status: text("status").notNull().default("planned"),
   skipReason: text("skip_reason"),

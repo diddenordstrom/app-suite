@@ -9,7 +9,7 @@ const act = (id: string, date: string, time: string, typeKey = "strength_trainin
 });
 const sess = (id: number, date: string, startedAt: number | null = null, workoutId: number | null = null): GymSessionRef => ({ id, date, startedAt, finishedAt: startedAt && startedAt + 45 * 60_000, workoutId, name: "Gym B" });
 const timeOf = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
-const wo = (id: number, date: string): Workout => ({ id, date, type: "strength", distanceKm: null, durationMin: 30, zone2: false, notes: null, status: "planned", skipReason: null, manualActivityId: null, manualUnlinked: false, steps: null, blueprint: null });
+const wo = (id: number, date: string): Workout => ({ id, date, type: "strength", distanceKm: null, durationMin: 30, zone2: false, sport: null, notes: null, status: "planned", skipReason: null, manualActivityId: null, manualUnlinked: false, steps: null, blueprint: null });
 
 describe("gym sessions logged in Fartlek and Garmin", () => {
   it("a session is the Garmin gym activity of the same day; one without stands in for it", () => {
