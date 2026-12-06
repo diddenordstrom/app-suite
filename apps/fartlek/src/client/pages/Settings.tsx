@@ -7,6 +7,7 @@ import { Badge, BusyButton, Button, Card, CardTitle, ErrorText, Field, Input, Se
 import { PushSettings } from "@homelab/ui";
 import { onboardingTour } from "../guide";
 import { DeveloperCard } from "../devsettings";
+import { FitUploadCard } from "../fitupload";
 import { WeekDaysEditor, weekDaysValid } from "../weekdays";
 import { NEWS } from "../news";
 import { tShared } from "@homelab/i18n";
@@ -27,7 +28,7 @@ export function Settings() {
     <div className="mx-auto max-w-3xl space-y-4">
       <h1 className="text-2xl font-semibold">{t("settings.title")}</h1>
       <AppearanceCard />
-      {demoMode ? <Card><CardTitle>Garmin</CardTitle><p className="text-sm text-muted-foreground">{t("demo.noGarmin")}</p></Card> : <><GarminCard /><AddOns /></>}
+      {demoMode ? <Card><CardTitle>Garmin</CardTitle><p className="text-sm text-muted-foreground">{t("demo.noGarmin")}</p></Card> : <Connections />}
       {!demoMode && <NotificationsCard />}
       <PreferencesCard />
       <HeartRateCard />
@@ -319,17 +320,18 @@ interface IntervalsInfo { connected: boolean; athleteName?: string | null; lastP
 interface PushResult { sent: number; deleted: number; unchanged: number }
 
 /**
- * Add-ons: optional links to other services, apart from Garmin (which every user needs). Each one is
- * a compact card that opens its setup on "Koppla"; links elsewhere point at #addon-<id>
- * (docs/decisions/fartlek-watch-push.md).
+ * Connections: where runs come from (Garmin, FIT files) and where workouts go (intervals.icu), in one
+ * section (docs/decisions/fartlek-connectors.md). Each is a compact card; links elsewhere point at #addon-<id>.
  */
-function AddOns() {
+function Connections() {
   return (
     <section className="space-y-2" aria-labelledby="addons-title">
       <div className="px-1">
         <h2 id="addons-title" className="text-lg font-semibold">{t("addons.title")}</h2>
         <p className="text-sm text-muted-foreground">{t("addons.intro")}</p>
       </div>
+      <GarminCard />
+      <FitUploadCard />
       <IntervalsAddOn />
     </section>
   );

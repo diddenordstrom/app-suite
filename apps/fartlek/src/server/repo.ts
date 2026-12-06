@@ -1,6 +1,6 @@
 import type { AwayKind, AwayPeriod } from "../shared/away";
 import zlib from "node:zlib";
-import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, like, lte, sql } from "drizzle-orm";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import {
@@ -8,7 +8,7 @@ import {
   type Settings, type Stream, type Threshold, type Wellness, type Workout, type WorkoutStatus, type WorkoutType, type ZoneBounds,
 } from "../shared/types";
 import type { WeekTarget } from "../shared/compliance";
-import type { ISODate } from "../shared/dates";
+import { localDate, type ISODate } from "../shared/dates";
 import { EMPTY_LOG, type ActivityLog } from "../shared/activitylog";
 import { readSteps } from "../shared/steps";
 import { parseTuning, withTuning, type TuningOverrides } from "../shared/tuning";
@@ -310,4 +310,41 @@ export function planWeeksOf(db: Db, userId: number, raceId: number): PlanWeekRow
 export function listAway(db: Db, userId: number): AwayPeriod[] {
   return db.select().from(t.awayPeriods).where(eq(t.awayPeriods.userId, userId)).orderBy(asc(t.awayPeriods.fromDate)).all()
     .map((r) => ({ id: r.id, from: r.fromDate, to: r.toDate, kind: r.kind as AwayKind, runs: r.runs, label: r.label }));
+}
+
+/** Two activities this close at the start are the same one (an upload and the synced copy). */
+const SAME_START_S = 120;
+
+/** Seconds between two Garmin-style local timestamps (`2026-11-01 07:00:00`). */
+function secsBetween(a: string, b: string): number {
+  const ms = (s: string) => Date.parse(`${s.replace(" ", "T")}Z`);
+  return Math.abs(ms(a) - ms(b)) / 1000;
+}
+
+/** An activity of the user's that starts within SAME_START_S of `startTimeLocal`, optionally only ids with a prefix. */
+export function sameStart(db: Db, userId: number, startTimeLocal: string, idPrefix?: string) {
+  const rows = db.select().from(t.activities)
+    .where(and(eq(t.activities.userId, userId), eq(t.activities.date, localDate(startTimeLocal)), idPrefix ? like(t.activities.id, `${idPrefix}%`) : undefined)).all();
+  return rows.find((r) => secsBetween(r.startTimeLocal, startTimeLocal) <= SAME_START_S) ?? null;
+}
+
+/**
+ * Give an activity a new id, with everything written about it (laps, files, notes, pain, races, splits).
+ * The sync uses it to turn an uploaded run into the synced one instead of adding it twice.
+ */
+export function renameActivity(db: Db, userId: number, from: string, to: string) {
+  db.transaction((tx) => {
+    const set = { activityId: to };
+    tx.update(t.laps).set(set).where(and(eq(t.laps.userId, userId), eq(t.laps.activityId, from))).run();
+    tx.update(t.streams).set(set).where(and(eq(t.streams.userId, userId), eq(t.streams.activityId, from))).run();
+    tx.update(t.activityFiles).set(set).where(and(eq(t.activityFiles.userId, userId), eq(t.activityFiles.activityId, from))).run();
+    tx.update(t.bestEfforts).set(set).where(and(eq(t.bestEfforts.userId, userId), eq(t.bestEfforts.activityId, from))).run();
+    tx.update(t.activityBands).set(set).where(and(eq(t.activityBands.userId, userId), eq(t.activityBands.activityId, from))).run();
+    tx.update(t.activitySplits).set(set).where(and(eq(t.activitySplits.userId, userId), eq(t.activitySplits.activityId, from))).run();
+    tx.update(t.activityLogs).set(set).where(and(eq(t.activityLogs.userId, userId), eq(t.activityLogs.activityId, from))).run();
+    tx.update(t.painEntries).set(set).where(and(eq(t.painEntries.userId, userId), eq(t.painEntries.activityId, from))).run();
+    tx.update(t.races).set(set).where(and(eq(t.races.userId, userId), eq(t.races.activityId, from))).run();
+    tx.update(t.workouts).set({ manualActivityId: to }).where(and(eq(t.workouts.userId, userId), eq(t.workouts.manualActivityId, from))).run();
+    tx.update(t.activities).set({ id: to }).where(and(eq(t.activities.userId, userId), eq(t.activities.id, from))).run();
+  });
 }
