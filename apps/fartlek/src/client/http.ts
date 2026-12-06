@@ -6,12 +6,13 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly data: unknown = null) { super(message); }
 }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
-  const method = opts.method ?? (opts.body !== undefined ? "POST" : "GET");
+/** `body` is sent as JSON; `file` as raw bytes (a FIT upload). */
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; file?: Blob } = {}): Promise<T> {
+  const method = opts.method ?? (opts.body !== undefined || opts.file ? "POST" : "GET");
   const r = await fetch(`/api${path}`, {
     method,
-    headers: opts.body !== undefined ? { "content-type": "application/json" } : undefined,
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    headers: opts.file ? { "content-type": "application/octet-stream" } : opts.body !== undefined ? { "content-type": "application/json" } : undefined,
+    body: opts.file ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
   });
   const text = await r.text();
   // A proxy in front of the app (a timeout, a restart) answers with an HTML page, not JSON.

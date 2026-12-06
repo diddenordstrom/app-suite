@@ -7,13 +7,14 @@ import * as repo from "../repo";
 import { ctxFor, runMetrics, sessionForActivity, stepMatchWithStream, weekSummaries, type Ctx } from "../analysis";
 import { addDays } from "../../shared/dates";
 import { DETAIL_VERSION, garminProviderFor } from "../sync";
+import { importFit, MAX_FIT_BYTES } from "../fitimport";
 import { afterResult, raceCandidate } from "../races";
 import { thresholdOn, intervalLaps, judgedPace, lapPace, rangeCheck, withGap } from "../../shared/threshold";
 import { hrHistogram, paceInBand } from "../../shared/zones";
 import { looksLikeThreshold } from "../../shared/matching";
 import { PAIN_AREAS, type Activity, type Stream } from "../../shared/types";
 import { carbsPerHour, durability, giScore, srpeLoad, type ActivityLog } from "../../shared/activitylog";
-import { body, date, idParam, num, oneOf, optNum, optStr, router } from "./util";
+import { BadRequest, body, date, idParam, num, oneOf, optNum, optStr, router } from "./util";
 import { FEELS, type Feel } from "../../shared/today";
 
 /** Average cadence while moving (cadence above 100 spm, so standing still and walking breaks don't pull it down). */
@@ -48,6 +49,23 @@ export function activityRoutes(db: Db, config: Config) {
       }),
       more: all.length > offset + limit,
     });
+  });
+
+  /**
+   * One FIT file (raw, or the ZIP Garmin Connect exports) as the request body; `?file=` is its name and
+   * `?name=` the activity's name. Off in the demo, like every other way data comes in from outside.
+   */
+  r.post("/activities/upload", async (c) => {
+    if (config.authMode === "demo") return c.json({ error: "Not available in the demo" }, 403);
+    if (Number(c.req.header("content-length") ?? 0) > MAX_FIT_BYTES) throw new BadRequest("The file is too large");
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    if (!bytes.length) throw new BadRequest("No file");
+    if (bytes.length > MAX_FIT_BYTES) throw new BadRequest("The file is too large");
+    try {
+      return c.json(importFit(db, uid(c), bytes, { fileName: c.req.query("file") ?? "", name: c.req.query("name") }));
+    } catch (e) {
+      throw new BadRequest(`Not a readable FIT file: ${(e as Error).message}`);
+    }
   });
 
   // Before /activities/:id, which would take "latest-structured" for an id.

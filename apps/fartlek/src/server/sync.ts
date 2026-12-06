@@ -3,7 +3,7 @@ import type { Config } from "./config";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import { createCipher } from "@homelab/server-kit";
-import { getFit, getSettings, saveDetail } from "./repo";
+import { getFit, getSettings, renameActivity, sameStart, saveDetail } from "./repo";
 import { addDays, localDate, todayIn, type ISODate } from "../shared/dates";
 import { isRunType } from "../shared/types";
 import { createGarminProvider } from "./providers/garmin";
@@ -87,7 +87,14 @@ export async function syncProvider(
       if (!a.startTimeLocal) continue;
       const row = rowFrom(userId, a);
       const existing = db.select().from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).get();
-      if (!existing) {
+      const uploaded = !existing && a.id.startsWith("garmin:") ? sameStart(db, userId, row.startTimeLocal, "fit:") : null;
+      if (uploaded) {
+        // The same run was uploaded as a FIT file: it becomes this activity, keeping its detail and notes.
+        renameActivity(db, userId, uploaded.id, a.id);
+        db.update(t.activities).set(row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
+        res.updated++;
+        changed++;
+      } else if (!existing) {
         db.insert(t.activities).values({ ...row, detailStatus: row.isRun ? "none" : "na" }).run();
         res.added++;
         changed++;

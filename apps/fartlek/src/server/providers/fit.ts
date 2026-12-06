@@ -131,3 +131,70 @@ export function watchZonesFromFit(bytes: Uint8Array): WatchZones | null {
   const hr = (v: number | undefined) => (v != null && v >= 40 && v <= 240 ? v : null);
   return { bounds, maxHr: hr(m.maxHeartRate), thresholdHr: hr(m.thresholdHeartRate) };
 }
+
+interface SessionMesg {
+  startTime?: Date; timestamp?: Date; totalTimerTime?: number; totalElapsedTime?: number; totalDistance?: number;
+  avgHeartRate?: number; maxHeartRate?: number; totalAscent?: number; sport?: string | number; subSport?: string | number;
+}
+interface ActivityMesg { timestamp?: Date; localTimestamp?: number }
+interface TimeInZoneTimesMesg { referenceMesg?: string; timeInHrZone?: number[] | number }
+
+/** Seconds between the Unix epoch and FIT's (1989-12-31T00:00:00Z); local_date_time fields count from FIT's. */
+const FIT_EPOCH_S = 631065600;
+
+/** FIT sport and sub-sport as a Garmin Connect type key, so an uploaded run is a run like a synced one. */
+export function typeKeyOf(sport: unknown, subSport: unknown): string {
+  const s = typeof sport === "string" ? sport : "other";
+  const sub = typeof subSport === "string" ? subSport : "generic";
+  if (s === "running") {
+    const runs: Record<string, string> = { trail: "trail_running", treadmill: "treadmill_running", track: "track_running", street: "street_running", indoorRunning: "indoor_running", virtualActivity: "virtual_run" };
+    return runs[sub] ?? "running";
+  }
+  if (s === "training" && sub === "strengthTraining") return "strength_training";
+  if (s === "cycling" && sub === "indoorCycling") return "indoor_cycling";
+  if (s === "swimming" && sub === "lapSwimming") return "lap_swimming";
+  if (s === "fitnessEquipment") return sub === "treadmill" ? "treadmill_running" : sub === "indoorRowing" ? "indoor_rowing" : sub === "elliptical" ? "elliptical" : "fitness_equipment";
+  return s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+}
+
+/** What an activity list row needs, read from a FIT file's session: start (UTC and, when the file says, local), totals and time in zones. */
+export interface FitSummary {
+  startMs: number;
+  /** Seconds the watch's local time was ahead of UTC at the start; null when the file has no local timestamp. */
+  utcOffsetS: number | null;
+  typeKey: string;
+  distanceM: number;
+  durationS: number;
+  avgHr: number | null;
+  maxHr: number | null;
+  elevationGain: number | null;
+  zoneSecs: [number, number, number, number, number] | null;
+}
+
+export function fitSummary(bytes: Uint8Array): FitSummary {
+  const decoder = new Decoder(FitStream.fromByteArray(Array.from(extractFit(bytes))));
+  if (!decoder.isFIT()) throw new Error("not a FIT file");
+  const { messages } = decoder.read();
+  const s = ((messages.sessionMesgs ?? []) as SessionMesg[])[0];
+  const records = ((messages.recordMesgs ?? []) as RecordMesg[]).filter((r) => r.timestamp);
+  const start = s?.startTime ?? records[0]?.timestamp;
+  if (!start) throw new Error("no start time in the FIT file");
+  const act = ((messages.activityMesgs ?? []) as ActivityMesg[])[0];
+  const offset = act?.timestamp && act.localTimestamp != null ? Math.round((act.localTimestamp + FIT_EPOCH_S - act.timestamp.getTime() / 1000) / 900) * 900 : null;
+  const tiz = ((messages.timeInZoneMesgs ?? []) as TimeInZoneTimesMesg[]).find((m) => m.referenceMesg === "session" && Array.isArray(m.timeInHrZone));
+  // timeInHrZone runs from zone 0 (below zone 1) up, like the boundaries above.
+  const tz = tiz?.timeInHrZone as number[] | undefined;
+  const zoneSecs = tz && tz.length >= 6 ? (tz.slice(1, 6).map((v) => Math.round(v ?? 0)) as FitSummary["zoneSecs"]) : null;
+  const lastT = records.at(-1)?.timestamp?.getTime();
+  return {
+    startMs: start.getTime(),
+    utcOffsetS: offset != null && Math.abs(offset) <= 14 * 3600 ? offset : null,
+    typeKey: typeKeyOf(s?.sport, s?.subSport),
+    distanceM: s?.totalDistance ?? 0,
+    durationS: s?.totalTimerTime ?? s?.totalElapsedTime ?? (lastT ? (lastT - start.getTime()) / 1000 : 0),
+    avgHr: s?.avgHeartRate ?? null,
+    maxHr: s?.maxHeartRate ?? null,
+    elevationGain: round(s?.totalAscent),
+    zoneSecs,
+  };
+}
