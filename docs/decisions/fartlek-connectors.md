@@ -1,6 +1,6 @@
 ---
 title: Fartlek connections, FIT upload and data sources beyond Garmin
-summary: Settings has one Connections section for Garmin, FIT upload and intervals.icu; how an uploaded FIT file becomes an activity and merges with Garmin's copy; what comes next (intervals.icu as a source, Strava, Apple Health)
+summary: Settings has one Connections section for Garmin, FIT upload and intervals.icu; how an uploaded FIT file becomes an activity and merges with Garmin's copy; intervals.icu as a stand-in source for Garmin; Strava and Apple Health later
 type: decision
 status: accepted
 updated: 2026-12-06
@@ -26,9 +26,18 @@ Garmin, FIT upload and intervals.icu sit in one **Connections** section in Setti
 
 Passed over: multipart form upload (a raw body needs no parser and passes the CSRF check as it is); uploading wellness (a FIT activity file has none, so HRV, sleep and resting heart rate still need a provider).
 
-## Next: intervals.icu as a source (planned)
+## intervals.icu as a source
 
-intervals.icu gets its Garmin data through its own partner access, not the personal API key, so the token block does not reach it. The intervals.icu key Fartlek already stores for the watch push can read activities (with their original FIT files) and wellness. It becomes a second provider, picked in the Garmin card or its own card. Still to check against the API: whether an activity carries Garmin's activity id (needed to keep `garmin:<id>` and avoid copies), and which wellness fields come through (nightly HRV, resting heart rate and sleep score probably; Body Battery and Garmin's HRV baseline probably not).
+intervals.icu gets its Garmin data through its own partner access, not the personal API key, so the token block does not reach it. The intervals.icu card has a switch, "Hämta pass och återhämtning från intervals.icu i stället för Garmin", that uses the key already stored for the watch push ([providers/intervalsicu.ts](../../apps/fartlek/src/server/providers/intervalsicu.ts)).
+
+- **One source at a time.** When the switch is on, the sync (button, visit, morning notification) uses intervals.icu; when it is off, Garmin again. Garmin stays connected meanwhile. Each source keeps its own last sync and error.
+- **Add-only.** intervals.icu never changes activities already stored, so switching source does not rewrite Garmin's history with intervals.icu's slightly different numbers (moving time, distance). Zones are not taken from it either: its zones are its own, not the watch's.
+- **Ids.** An activity that came from Garmin Connect carries Garmin's activity id as `external_id` and gets `garmin:<id>`, the same id the Garmin sync uses. Others get `icu:<id>`. One that starts within two minutes of a stored activity is the same one: a `garmin:` id takes over an upload or an `icu:` row, and an `icu:` one is skipped.
+- **Pages.** intervals.icu lists by date, so a page is a 28-day window, newest first. The sync stops at the first window with nothing new. A first pull after a break of more than four weeks therefore stops at the break; a FIT upload or a later Garmin sync fills in the rest.
+- **Detail.** The original file (`/activity/{id}/file`, plain, gzipped or zipped) is parsed like Garmin's download. A run whose detail comes in a later sync is found again by listing its date.
+- **Wellness.** Nightly HRV (`hrv`), resting heart rate (`restingHR`), sleep score (`sleepScore`) and VO2max (`vo2max`). The weekly HRV is the mean of the last seven nights. Body Battery and Garmin's HRV baseline do not come through, so those parts of readiness are missing while intervals.icu is the source.
+
+**Not yet tried against a real account** (built from the API docs). To check on the first real pull: that Garmin activities really carry Garmin's id in `external_id` with a `source` containing "GARMIN" (otherwise every run comes in as `icu:` and is merged only by start time), that `/activity/{id}/file` gives the original FIT, that `moving_time` matches Garmin's duration closely enough, and the wellness field names.
 
 ## Later
 

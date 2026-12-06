@@ -20,7 +20,7 @@ import type { CurvePoint, Estimate, Period, TrainingContext } from "@/shared/bes
 
 export type { WeekSummary, SessionView };
 
-export interface GarminInfo { connected: boolean; lastSyncAt?: number | null; lastError?: string | null; daysLeft?: number | null; keyExpiresOn?: string | null; connectedAt?: number; syncing?: boolean; autoSyncDue?: boolean }
+export interface GarminInfo { connected: boolean; source?: "garmin" | "intervals" | null; lastSyncAt?: number | null; lastError?: string | null; daysLeft?: number | null; keyExpiresOn?: string | null; connectedAt?: number; syncing?: boolean; autoSyncDue?: boolean }
 
 export interface HomeData {
   today: string;

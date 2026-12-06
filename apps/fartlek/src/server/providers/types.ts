@@ -27,6 +27,11 @@ export interface Provider {
   activities(page: number): Promise<ProviderActivity[]>;
   detail(id: string): Promise<ProviderDetail>;
   wellness(dates: ISODate[]): Promise<Wellness[]>;
+  /**
+   * Only add activities, never change ones already stored: for a fallback source (intervals.icu) whose
+   * numbers differ a little from Garmin's own, so switching source doesn't rewrite history.
+   */
+  addOnly?: boolean;
   /** Running VO2max per day, when the provider estimates it. */
   vo2max?(from: ISODate, to: ISODate): Promise<DayVo2max[]>;
 }

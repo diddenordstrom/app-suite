@@ -18,7 +18,7 @@ interface SyncState {
 const Ctx = createContext<SyncState>({ busy: false, error: null, result: null, version: 0, run: async () => {} });
 
 /**
- * One Garmin sync state for the whole app. On load it asks the server whether a sync is running
+ * One sync state for the whole app (Garmin, or intervals.icu standing in for it). On load it asks the server whether a sync is running
  * or due (last one over an hour ago); if so it starts or joins it. No polling.
  */
 export function SyncProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
@@ -55,7 +55,7 @@ export function SyncProvider({ enabled, children }: { enabled: boolean; children
   useEffect(() => {
     if (!enabled) return;
     api<GarminInfo>("/garmin")
-      .then((g) => { if (g.connected && (g.syncing || g.autoSyncDue)) void start(true); })
+      .then((g) => { if (g.source && (g.syncing || g.autoSyncDue)) void start(true); })
       .catch(() => {}); // the pages show their own load errors
   }, [enabled, start]);
 

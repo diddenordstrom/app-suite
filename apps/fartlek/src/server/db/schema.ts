@@ -57,6 +57,10 @@ export const intervalsAccounts = sqliteTable("intervals_accounts", {
   lastError: text("last_error"),
   /** Message keys (comma-separated) about the intervals.icu account, e.g. no threshold pace set. */
   warnings: text("warnings").notNull().default(""),
+  /** Runs and recovery are fetched from intervals.icu instead of Garmin (docs/decisions/fartlek-connectors.md). */
+  pull: integer("pull", { mode: "boolean" }).notNull().default(false),
+  lastSyncAt: integer("last_sync_at"),
+  syncError: text("sync_error"),
 });
 
 /** Workouts sent to intervals.icu: what was sent, so unchanged ones aren't resent and removed ones can be deleted there. */

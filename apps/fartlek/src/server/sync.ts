@@ -7,6 +7,7 @@ import { getFit, getSettings, renameActivity, sameStart, saveDetail } from "./re
 import { addDays, localDate, todayIn, type ISODate } from "../shared/dates";
 import { isRunType } from "../shared/types";
 import { createGarminProvider } from "./providers/garmin";
+import { createIntervalsProvider } from "./providers/intervalsicu";
 import { parseFit } from "./providers/fit";
 import type { Provider, ProviderActivity, ProviderDetail } from "./providers/types";
 import { ensureEfforts } from "./efforts";
@@ -87,17 +88,25 @@ export async function syncProvider(
       if (!a.startTimeLocal) continue;
       const row = rowFrom(userId, a);
       const existing = db.select().from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).get();
-      const uploaded = !existing && a.id.startsWith("garmin:") ? sameStart(db, userId, row.startTimeLocal, "fit:") : null;
-      if (uploaded) {
-        // The same run was uploaded as a FIT file: it becomes this activity, keeping its detail and notes.
-        renameActivity(db, userId, uploaded.id, a.id);
-        db.update(t.activities).set(row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
-        res.updated++;
-        changed++;
-      } else if (!existing) {
-        db.insert(t.activities).values({ ...row, detailStatus: row.isRun ? "none" : "na" }).run();
-        res.added++;
-        changed++;
+      if (!existing) {
+        const twin = sameStart(db, userId, row.startTimeLocal);
+        const synced = (id: string) => id.startsWith("garmin:");
+        if (twin && synced(a.id) && !synced(twin.id)) {
+          // The same run came in another way first (a FIT upload, intervals.icu): it becomes this
+          // activity, keeping its detail and notes.
+          renameActivity(db, userId, twin.id, a.id);
+          db.update(t.activities).set(row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
+          res.updated++;
+          changed++;
+        } else if (twin && !synced(a.id)) {
+          continue; // already here under another id
+        } else {
+          db.insert(t.activities).values({ ...row, detailStatus: row.isRun ? "none" : "na" }).run();
+          res.added++;
+          changed++;
+        }
+      } else if (provider.addOnly) {
+        continue;
       } else if (SAME_KEYS.some((k) => existing[k] !== row[k])) {
         db.update(t.activities).set(row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
         res.updated++;
@@ -180,43 +189,79 @@ export const AUTO_SYNC_AFTER_MS = 60 * 60 * 1000;
 
 export type SyncOutcome = { ok: true; result: SyncResult } | { ok: false; error: string };
 
+/** Where a user's runs come from: intervals.icu when its pull is on, else Garmin, else nowhere. */
+export type SourceName = "garmin" | "intervals";
+
+/** The user's intervals.icu provider when the pull is on. */
+export function intervalsProviderFor(db: Db, config: Config, userId: number): Provider | null {
+  const acc = db.select().from(t.intervalsAccounts).where(eq(t.intervalsAccounts.userId, userId)).get();
+  if (!acc?.pull) return null;
+  return createIntervalsProvider({
+    baseUrl: config.intervalsBaseUrl,
+    apiKey: createCipher(config.masterKey).decrypt(acc.keyEnc),
+    athleteId: acc.athleteId,
+    today: todayIn(getSettings(db, userId).timezone),
+    dateOf: (id) => db.select({ date: t.activities.date }).from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).get()?.date ?? null,
+  });
+}
+
 /**
  * Runs syncs so a user never has two going at once: a second request (another tab, the auto sync
  * and the button) joins the one in flight. Also decides whether a visit is due an automatic sync;
- * attempts are remembered in memory, so a failing Garmin isn't retried on every page view.
+ * attempts are remembered in memory, so a failing source isn't retried on every page view.
+ * The source is intervals.icu when its pull is on, else Garmin (docs/decisions/fartlek-connectors.md).
  */
 export function createSyncRunner(db: Db, config: Config, now: () => number = Date.now) {
   const inFlight = new Map<number, Promise<SyncOutcome>>();
   const lastAttempt = new Map<number, number>();
 
-  const account = (userId: number) => db.select().from(t.garminAccounts).where(eq(t.garminAccounts.userId, userId)).get();
+  /** The active source and its bookkeeping, or null when nothing is connected. */
+  function source(userId: number): { name: SourceName; lastSyncAt: number | null; lastError: string | null } | null {
+    const icu = db.select().from(t.intervalsAccounts).where(eq(t.intervalsAccounts.userId, userId)).get();
+    if (icu?.pull) return { name: "intervals", lastSyncAt: icu.lastSyncAt, lastError: icu.syncError };
+    const g = db.select().from(t.garminAccounts).where(eq(t.garminAccounts.userId, userId)).get();
+    return g ? { name: "garmin", lastSyncAt: g.lastSyncAt, lastError: g.lastError } : null;
+  }
+
+  function mark(userId: number, name: SourceName, ok: boolean, error: string | null) {
+    if (name === "intervals") {
+      db.update(t.intervalsAccounts).set(ok ? { lastSyncAt: now(), syncError: null } : { syncError: error }).where(eq(t.intervalsAccounts.userId, userId)).run();
+    } else {
+      db.update(t.garminAccounts).set(ok ? { lastSyncAt: now(), lastError: null } : { lastError: error }).where(eq(t.garminAccounts.userId, userId)).run();
+    }
+  }
 
   function isSyncing(userId: number) { return inFlight.has(userId); }
 
   function autoDue(userId: number) {
-    const acc = account(userId);
-    if (!acc || inFlight.has(userId)) return false;
-    const last = Math.max(acc.lastSyncAt ?? 0, lastAttempt.get(userId) ?? 0);
+    const src = source(userId);
+    if (!src || inFlight.has(userId)) return false;
+    const last = Math.max(src.lastSyncAt ?? 0, lastAttempt.get(userId) ?? 0);
     return now() - last > AUTO_SYNC_AFTER_MS;
   }
 
-  /** Start a sync, or join the one already running. Null when Garmin isn't connected. */
-  function run(userId: number, provider: Provider | null = garminProviderFor(db, config, userId)): Promise<SyncOutcome> | null {
+  /** Start a sync, or join the one already running. Null when no source is connected. */
+  function run(userId: number, given?: Provider | null): Promise<SyncOutcome> | null {
     const running = inFlight.get(userId);
     if (running) return running;
+    const src = source(userId);
+    const provider = given !== undefined ? given
+      : src?.name === "intervals" ? intervalsProviderFor(db, config, userId)
+      : src?.name === "garmin" ? garminProviderFor(db, config, userId) : null;
     if (!provider) return null;
+    const name: SourceName = src?.name ?? "garmin";
     lastAttempt.set(userId, now());
     const p = (async (): Promise<SyncOutcome> => {
       await Promise.resolve(); // so `inFlight.set` below always happens before the `finally`
       try {
         const result = await syncProvider(db, userId, provider, { today: todayIn(getSettings(db, userId).timezone) });
-        db.update(t.garminAccounts).set({ lastSyncAt: now(), lastError: null }).where(eq(t.garminAccounts.userId, userId)).run();
+        mark(userId, name, true, null);
         ensureEfforts(db, userId, 3000);
         ensureBands(db, userId, 3000);
         return { ok: true, result };
       } catch (e) {
         const error = (e as Error).message;
-        db.update(t.garminAccounts).set({ lastError: error }).where(eq(t.garminAccounts.userId, userId)).run();
+        mark(userId, name, false, error);
         return { ok: false, error };
       } finally {
         inFlight.delete(userId);
@@ -226,6 +271,6 @@ export function createSyncRunner(db: Db, config: Config, now: () => number = Dat
     return p;
   }
 
-  return { run, isSyncing, autoDue };
+  return { run, isSyncing, autoDue, source };
 }
 export type SyncRunner = ReturnType<typeof createSyncRunner>;

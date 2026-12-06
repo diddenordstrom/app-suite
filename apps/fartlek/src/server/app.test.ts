@@ -992,7 +992,7 @@ describe("api", () => {
   });
 
   it("garmin status never exposes the key", async () => {
-    expect(await get("/api/garmin")).toEqual({ connected: false });
+    expect(await get("/api/garmin")).toEqual({ connected: false, source: null, syncing: false, autoSyncDue: false });
     expect((await app.request("/api/sync", json({}))).status).toBe(400);
   });
 

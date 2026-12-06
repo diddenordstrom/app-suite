@@ -117,11 +117,12 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
 
   const garminStatus = (userId: number) => {
     const a = db.select().from(t.garminAccounts).where(eq(t.garminAccounts.userId, userId)).get();
-    if (!a) return { connected: false as const };
+    // `source` is where runs come from now: intervals.icu can stand in for Garmin (docs/decisions/fartlek-connectors.md).
+    const sync = { source: syncer.source(userId)?.name ?? null, syncing: syncer.isSyncing(userId), autoSyncDue: syncer.autoDue(userId) };
+    if (!a) return { connected: false as const, ...sync };
     const today = todayIn(repo.getSettings(db, userId).timezone);
     const daysLeft = a.keyExpiresOn ? daysBetween(today, a.keyExpiresOn) : null;
-    return { connected: true as const, keyExpiresOn: a.keyExpiresOn, daysLeft, lastSyncAt: a.lastSyncAt, lastError: a.lastError, connectedAt: a.connectedAt,
-      syncing: syncer.isSyncing(userId), autoSyncDue: syncer.autoDue(userId) };
+    return { connected: true as const, keyExpiresOn: a.keyExpiresOn, daysLeft, lastSyncAt: a.lastSyncAt, lastError: a.lastError, connectedAt: a.connectedAt, ...sync };
   };
 
   r.get("/garmin", (c) => c.json(garminStatus(uid(c))));
@@ -157,7 +158,7 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
     const auto = c.req.query("auto") === "1";
     if (auto && !syncer.isSyncing(userId) && !syncer.autoDue(userId)) return c.json({ skipped: true });
     const running = syncer.run(userId);
-    if (!running) throw new BadRequest("Connect Garmin in Settings first");
+    if (!running) throw new BadRequest("Connect Garmin or intervals.icu in Settings first");
     const out = await running;
     // Not 502: Cloudflare swaps an origin 502 for its own HTML page and the message is lost.
     return out.ok ? c.json(out.result) : c.json({ error: out.error }, 424);
