@@ -68,6 +68,12 @@ describe("summarizeScenario", () => {
     expect(s.kmPerWeek).toEqual(weeks.map((w) => w.km));
   });
 
+  it("counts the weeks with two threshold or undertröskel sessions (a long or easy run, gym or cross-training doesn't count)", () => {
+    const sessions = ["G60 T8.6[3x8] X30 E6s L14", "G60 E5s T8.7[3x8] X30 T9.9 E6s L14", "G60 T9[mp-tempo#0] X30 T10[3x10] L26", "G60 E6s T6.6[4x3] X30", undefined];
+    const s = summarizeScenario(sim(sessions.map((x, i) => wk(i, 50, x ? { sessions: x } : {}))), [40]);
+    expect(s.twoQualityWeeks).toBe(2);
+  });
+
   it("predicts a marathon from the 8 weeks before the race week: Tanda, and Vickers with a Riegel time", () => {
     const p = scenarioPrediction(sim(weeks), [], { goalSeconds: 3 * 3600 + 15 * 60, riegelMarathonS: 3 * 3600 + 10 * 60 })!;
     const km = [45, 62, 66, 70, 50, 72, 75, 78, 55, 55, 40].slice(3, 11);

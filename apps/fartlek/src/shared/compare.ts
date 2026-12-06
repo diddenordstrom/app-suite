@@ -87,7 +87,11 @@ export function applyChange<T extends ScenarioInput>(input: T, change: ScenarioC
 }
 
 /** A simulated week, as the summary reads it (`SimWeek` in server/simulate.ts). */
-export interface ScenarioWeek { weekStart: ISODate; role: string; km: number; longKm: number | null; runSecs: number }
+export interface ScenarioWeek {
+  weekStart: ISODate; role: string; km: number; longKm: number | null; runSecs: number;
+  /** The sessions as short codes (`SimWeek.sessions`): T8.6[3x8] is a threshold or undertröskel session. */
+  sessions?: string;
+}
 /** A simulated road, as the summary reads it (`SimResult`). */
 export interface ScenarioSim {
   weeks: ScenarioWeek[];
@@ -120,6 +124,8 @@ export interface ScenarioSummary {
   /** The marathon long-run track's targets the road falls short of (`RaceRoad.trackShort`). */
   trackShort: { wip: number; target: number; reached: number }[];
   lighterWeeks: number;
+  /** Weeks with two or more threshold or undertröskel sessions (five run days and up give a second one, docs/decisions/fartlek-second-threshold.md): what a volume row can't show. */
+  twoQualityWeeks: number;
   raceForm: number | null;
   notes: string[];
   kmPerWeek: number[];
@@ -168,6 +174,7 @@ export function summarizeScenario(sim: ScenarioSim, history: number[], o: { goal
     longRuns30: longs.filter((k) => k >= COMPARE.longKm).length,
     trackShort: sim.road?.trackShort ?? [],
     lighterWeeks: sim.weeks.filter((w) => w.role === "lighter").length,
+    twoQualityWeeks: sim.weeks.filter((w) => (w.sessions?.match(/(^| )T\d/g)?.length ?? 0) >= 2).length,
     raceForm: sim.raceForm,
     notes: sim.notes,
     kmPerWeek: sim.weeks.map((w) => w.km),

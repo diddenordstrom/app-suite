@@ -3,7 +3,7 @@ title: Fartlek compares plan scenarios side by side before the runner commits
 summary: The simulator, run from the runner's own history, plays variants of the road (run days, start week, peak cap, rhythm, absence) to the race and shows them as columns; the goal time is a row (prediction against goal), not a knob, because it doesn't change the volume
 type: decision
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-06
 ---
 
 # Fartlek's scenario comparison
@@ -43,9 +43,13 @@ Decisions taken while building:
 
 - **"Som nu" plus up to three columns**, each one change: run days (weekday toggles and long-run day), start later (1–8 weeks), peak cap (km, or empty for none), without my absence (removes every period), or one added absence period (from, to, kind). One change per column keeps the difference readable; the API's combined changes are not offered in the view yet.
 - **One table**, a column per scenario, with each variant's difference from "Som nu" beside the number, green where it is better and amber where worse (form, total, longest run, 30 km runs, missed targets, prediction); peak week and lighter weeks have no better direction and stay neutral. The km-per-week bars share one scale across columns and a later start leaves its first weeks empty, so the roads line up by date.
+- **A row for quality sessions (2026-12-06):** "Veckor med två kvalitetspass" counts the weeks with two or more threshold or undertröskel sessions (`twoQualityWeeks`, read off the simulated weeks' session codes). Why: a runner who compared 4 run days with 5 or 6 saw less total km, a shorter longest run and fewer 30 km runs for the extra days, with nothing in the table saying why. The reason is [the second quality session](fartlek-second-threshold.md): from five run days (and about 56 km a week) the planner adds it, form sits at its floor, and the week's km and the long run give way. The row is neutral (no better direction); it makes the trade visible.
 - **"Välj det här"** saves the change: run days to settings, the cap to the race, absence added or removed. A later start has nothing to save; the column says which week to make the first block from instead.
 
 ## Open questions
+
+- **Form-guard cliffs in the block search.** Played on a real history (4 → 5 run days), a few points of form decided a block's try: "volume" was over the form limit, "lighter" was taken and its third week came out 6 km lower (37.5 → 31). Small input differences flip a block's choice and the cut is large. Not a bug, but the comparison's totals inherit it; a smoother search (a smaller step down before changing rhythm) is worth a look.
+- **The same week reads deeper form with another run-day layout.** A week with identical sessions and km showed form −33 % with four run days and −37 % with five, so the day the sessions land on matters; not traced to its cause yet.
 
 - The prediction for a half (and other distances): Riegel down from the marathon models, or a model of its own?
 - Should B races on the way be carried into the simulation (their recovery weeks change the road)?

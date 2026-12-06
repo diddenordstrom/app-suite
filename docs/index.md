@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-06 · decision · Scenario comparison shows quality sessions ([log/2026-12.md](log/2026-12.md))
 - 2026-12-06 · decision · Fartlek: intervals.icu can stand in for Garmin as the source ([log/2026-12.md](log/2026-12.md))
 - 2026-12-06 · decision · Fartlek: cross sessions name their sport, yoga carries no load, icons per session type ([log/2026-12.md](log/2026-12.md))
 - 2026-12-06 · decision · Fartlek: FIT upload and a Connections section in Settings ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-04 · decision · Fartlek gym: easier to start, and a bar for the session in progress ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Fartlek gym: a rest bar in the session header ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Fartlek gym: a logged session counts in the plan and is tied to Garmin's ([log/2026-12.md](log/2026-12.md))
-- 2026-12-04 · decision · Fartlek gym: move exercises up and down during a session ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -66,7 +66,7 @@
 - [Fartlek roadmap: progress graphs for data nerds, today first](decisions/fartlek-roadmap.md): Who Fartlek is for (self-coached, data-loving marathon runners), what it won't try to be, and the build order from late 2026 to the 2028 triathlon _(decision · accepted · 2026-11-30)_
 - [Fartlek's engine sizes easy runs from the week and asks for another run day](decisions/fartlek-run-days.md): Easy runs are a share of the week's km (so fewer, longer ones as volume grows), and a suggested week or new block that needs more run days than the runner has asks which day to add, then simulates again; nothing is locked _(decision · accepted · 2026-11-25)_
 - [Fartlek compares the same session over time](decisions/fartlek-same-session.md): Runs of a structured session are grouped by the fingerprint of their quality work (reps × length × target kind, rest ignored) and compared on GAP pace, HR and efficiency, on the activity page and on Trends, from the third run on _(decision · accepted · 2026-11-13)_
-- [Fartlek compares plan scenarios side by side before the runner commits](decisions/fartlek-scenarios.md): The simulator, run from the runner's own history, plays variants of the road (run days, start week, peak cap, rhythm, absence) to the race and shows them as columns; the goal time is a row (prediction against goal), not a knob, because it doesn't change the volume _(decision · accepted · 2026-12-04)_
+- [Fartlek compares plan scenarios side by side before the runner commits](decisions/fartlek-scenarios.md): The simulator, run from the runner's own history, plays variants of the road (run days, start week, peak cap, rhythm, absence) to the race and shows them as columns; the goal time is a row (prediction against goal), not a knob, because it doesn't change the volume _(decision · accepted · 2026-12-06)_
 - [Fartlek adds a second and a third quality session, undertröskel, each with a ladder of its own](decisions/fartlek-second-threshold.md): From five run days and 20 % of the week's km a second session just under threshold ("undertröskel", about half-marathon pace) climbs 6×5 → 4×8 → 3×12 → 5×8 min while threshold stays on 3×8; from six run days and 25 % a third, short undertröskel reps (10×3 → 12×3 → 8×4 → 10×4), may sit the day before an all-easy long run; easy runs stay under 75 minutes; a card on Utveckling and a line in the week suggestion say when each comes; a lighter week no longer resets the threshold ladder _(decision · accepted · 2026-12-02)_
 - [Fartlek session builder, strides and own templates](decisions/fartlek-session-builder.md): Sessions are built row by row in one shared builder (workout dialog, week and block suggestions, block editor); strides as a step target and `+ strides` in block text; the week engine puts strides on two easy runs; own templates saved from the builder _(decision · accepted · 2026-11-13)_
 - [Fartlek session library (deferred)](decisions/fartlek-session-library.md): A library of saved sessions was mocked and then put off, because today's plan has too little variety for it to pay; what would make it worth building and the smallest version _(decision · superseded · 2026-11-13)_

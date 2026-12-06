@@ -213,6 +213,7 @@ function Results({ result, variants, race, away, onChosen, saveSettings }: {
     { key: "runs30", label: t("cmp.row.runs30"), cell: (s, i) => num(i, s.longRuns30, (n) => String(n), base.longRuns30, "up") },
     { key: "short", label: t("cmp.row.trackShort"), cell: (s, i) => num(i, s.trackShort.length, (n) => String(n), base.trackShort.length, "down") },
     { key: "lighter", label: t("cmp.row.lighter"), cell: (s) => <span className="tabular-nums">{s.lighterWeeks}</span> },
+    { key: "quality", label: t("cmp.row.quality"), cell: (s, i) => num(i, s.twoQualityWeeks, (n) => String(n), base.twoQualityWeeks) },
     { key: "days", label: t("cmp.row.moreDays"), cell: (s) => (s.notes.some((n) => /asked for (another run day|doubles)/.test(n)) ? t("cmp.yes") : "–") },
   ];
   return (
