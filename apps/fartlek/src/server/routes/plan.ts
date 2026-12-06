@@ -11,7 +11,7 @@ import { stepSummary } from "../../shared/stepmatch";
 import { parseSteps, plannedFromSteps, readSteps, type WorkoutSteps } from "../../shared/steps";
 import { addDays, weekStartOf } from "../../shared/dates";
 import { fromUserDist } from "../../shared/format";
-import { RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type WorkoutType } from "../../shared/types";
+import { CROSS_SPORTS, RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type WorkoutType } from "../../shared/types";
 import { body, date, idParam, oneOf, optNum, optStr, router, BadRequest, isDate } from "./util";
 
 export function planRoutes(db: Db) {
@@ -52,6 +52,9 @@ export function planRoutes(db: Db) {
     if (b.distanceKm !== undefined) out.distanceKm = optNum(b.distanceKm, "distance", 0, 500);
     if (b.durationMin !== undefined) out.durationMin = optNum(b.durationMin, "duration", 0, 1440);
     if (b.zone2 !== undefined) out.zone2 = !!b.zone2;
+    if (b.sport !== undefined) out.sport = b.sport === null ? null : oneOf(b.sport, CROSS_SPORTS, "sport");
+    // Only a cross session has a sport (docs/decisions/fartlek-cross-sports.md).
+    if (out.type !== undefined && out.type !== "cross") out.sport = null;
     if (b.notes !== undefined) out.notes = optStr(b.notes, "notes", 500);
     if (b.status !== undefined) out.status = oneOf(b.status, ["planned", "skipped", "dropped"] as const, "status");
     if (b.skipReason !== undefined) out.skipReason = b.skipReason === null ? null : oneOf(b.skipReason, SKIP_REASONS, "skipReason");
@@ -137,7 +140,7 @@ export function planRoutes(db: Db) {
     const to = date((await body(c)).date);
     const src = db.select().from(t.workouts).where(own(t.workouts, uid(c), idParam(c.req.param("id")))).get();
     if (!src) return c.json({ error: "not found" }, 404);
-    const row = db.insert(t.workouts).values({ userId: src.userId, date: to, type: src.type, distanceKm: src.distanceKm, durationMin: src.durationMin, zone2: src.zone2, notes: src.notes, steps: src.steps, blueprint: src.blueprint }).returning().get();
+    const row = db.insert(t.workouts).values({ userId: src.userId, date: to, type: src.type, distanceKm: src.distanceKm, durationMin: src.durationMin, zone2: src.zone2, sport: src.sport, notes: src.notes, steps: src.steps, blueprint: src.blueprint }).returning().get();
     return c.json(repo.toWorkout(row));
   });
 
@@ -155,7 +158,7 @@ export function planRoutes(db: Db) {
     db.transaction((tx) => {
       for (const w of src) {
         tx.insert(t.workouts).values({
-          userId: ctx.userId, date: addDays(w.date, shift), type: w.type, distanceKm: w.distanceKm, durationMin: w.durationMin, zone2: w.zone2, notes: w.notes,
+          userId: ctx.userId, date: addDays(w.date, shift), type: w.type, distanceKm: w.distanceKm, durationMin: w.durationMin, zone2: w.zone2, sport: w.sport, notes: w.notes,
           steps: w.steps ? JSON.stringify(w.steps) : null, blueprint: w.blueprint,
         }).run();
       }

@@ -18,7 +18,7 @@ import type { PhaseSeed } from "../../shared/racephase";
 import { parseSteps, plannedFromSteps, stepsText, type WorkoutSteps } from "../../shared/steps";
 import { goalPace } from "../../shared/recovery";
 import { thresholdOn } from "../../shared/threshold";
-import { WORKOUT_STATUSES, WORKOUT_TYPES, type Settings, type Workout } from "../../shared/types";
+import { CROSS_SPORTS, WORKOUT_STATUSES, WORKOUT_TYPES, type Settings, type Workout } from "../../shared/types";
 import { body, date, num, oneOf, optNum, optStr, router, BadRequest } from "./util";
 
 /*
@@ -203,9 +203,10 @@ export function restoreRows(ctx: Ctx, raw: unknown, from: ISODate, to: ISODate) 
     if (!w || typeof w !== "object") throw new BadRequest(`restore[${i}] must be an object`);
     const d = date(w.date, `restore[${i}].date`);
     if (d < from || d > to) throw new BadRequest(`restore[${i}].date must be in the range`);
+    const type = oneOf(w.type, WORKOUT_TYPES, `restore[${i}].type`);
     return {
       id: Number.isInteger(w.id) ? (w.id as number) : undefined,
-      date: d, type: oneOf(w.type, WORKOUT_TYPES, `restore[${i}].type`),
+      date: d, type, sport: type === "cross" && w.sport != null ? oneOf(w.sport, CROSS_SPORTS, `restore[${i}].sport`) : null,
       distanceKm: optNum(w.distanceKm, `restore[${i}].distanceKm`, 0, 500), durationMin: optNum(w.durationMin, `restore[${i}].durationMin`, 0, 1440),
       zone2: w.zone2 === true, notes: optStr(w.notes, `restore[${i}].notes`, 2000),
       status: oneOf(w.status ?? "planned", WORKOUT_STATUSES, `restore[${i}].status`), skipReason: optStr(w.skipReason, `restore[${i}].skipReason`, 60),

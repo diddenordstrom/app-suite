@@ -17,6 +17,7 @@ import { fmtDuration } from "@/shared/format";
 import { PAIN_AREAS, type PainEntry } from "@/shared/types";
 import { DRIFT, type ActivityLog } from "@/shared/activitylog";
 import { SPORT_FACTORS, type ActivityLoad } from "@/shared/load";
+import { activityIconKey, TypeTile } from "../typeicon";
 import { ActivityLink, ActivityTitle, morphStyle, useActivityMorph, type ActivityHint } from "../transitions";
 
 /** How the load was measured, and for other sports how much of it counts towards fitness and fatigue. */
@@ -81,19 +82,23 @@ export function Activities() {
             {items.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
                 <ActivityLink id={a.id} hint={{ name: a.name, date: a.date, typeKey: a.typeKey }} morph={false}
-                  className="press min-w-0 basis-full hover:underline sm:flex-1 sm:basis-0">
-                  <ActivityTitle id={a.id} className="w-fit max-w-full truncate font-medium">{a.name}</ActivityTitle>
-                  <div className="text-xs text-muted-foreground">{fmtDay(a.date)} · {activityTypeName(a.typeKey)}</div>
+                  className="press flex min-w-0 basis-full items-center gap-3 hover:underline sm:flex-1 sm:basis-0">
+                  <TypeTile icon={activityIconKey(a, a.planned)} />
+                  <div className="min-w-0">
+                    <ActivityTitle id={a.id} className="w-fit max-w-full truncate font-medium">{a.name}</ActivityTitle>
+                    <div className="text-xs text-muted-foreground">{fmtDay(a.date)} · {activityTypeName(a.typeKey)}</div>
+                  </div>
                 </ActivityLink>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
-                  {a.isRun && <span className="w-16 text-right">{fmt.dist(a.distanceM / 1000)}</span>}
-                  <span className="w-12 text-right text-muted-foreground">{fmtDuration(a.durationS)}</span>
-                  {a.isRun && <span className="w-20 text-right text-muted-foreground">{fmt.pace(a.durationS / (a.distanceM / 1000))}</span>}
-                  <span className="w-14 text-right text-muted-foreground">{a.avgHr ? `${Math.round(a.avgHr)} bpm` : ""}</span>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-12 tabular-nums sm:pl-0">
+                  {a.isRun && <span className="text-right sm:w-16">{fmt.dist(a.distanceM / 1000)}</span>}
+                  <span className="text-right text-muted-foreground sm:w-12">{fmtDuration(a.durationS)}</span>
+                  {a.isRun && <span className="text-right text-muted-foreground sm:w-20">{fmt.pace(a.durationS / (a.distanceM / 1000))}</span>}
+                  <span className="whitespace-nowrap text-right text-muted-foreground sm:w-14">{a.avgHr ? `${Math.round(a.avgHr)} bpm` : ""}</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 pl-12 sm:pl-0">
                   {a.isRun && !a.thresholdFlag && <EasyBadge score={a.easyScore} />}
-                  <Badge title={t("load.by", { method: t(a.load.gap ? "load.method.rTSSgap" : `load.method.${a.load.method}`) })}>{t("load.badge", { load: a.load.load })}</Badge>
+                  {/* Yoga and the like carry no load: no "load 0" (docs/decisions/fartlek-cross-sports.md). */}
+                  {a.load.sport !== "mobility" && <Badge title={t("load.by", { method: t(a.load.gap ? "load.method.rTSSgap" : `load.method.${a.load.method}`) })}>{t("load.badge", { load: a.load.load })}</Badge>}
                   <PainChips pain={a.pain} />
                   {a.isRun && (
                     a.thresholdFlag

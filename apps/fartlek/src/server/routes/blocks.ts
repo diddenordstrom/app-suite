@@ -98,7 +98,7 @@ function planText(ctx: Ctx, existing: Block | null, startWeek: string, text: str
 export function crossHabit(ctx: Ctx): number {
   const days = COACH.cross.historyWeeks * 7;
   const secs = repo.listActivities(ctx.db, ctx.userId, { from: addDays(ctx.today, -(days - 1)), to: ctx.today })
-    .filter((a) => !a.isRun && sportOf(a.typeKey) !== "walk").reduce((s, a) => s + a.durationS, 0);
+    .filter((a) => !a.isRun && sportOf(a.typeKey) !== "walk" && sportOf(a.typeKey) !== "mobility").reduce((s, a) => s + a.durationS, 0);
   return Math.round(secs / 60 / COACH.cross.historyWeeks / 5) * 5;
 }
 
@@ -260,10 +260,10 @@ function runOps(tx: Tx, userId: number, result: ApplyResult) {
   for (const op of result.ops) {
     if (op.op === "update") {
       const steps = op.steps !== undefined ? { steps: op.steps } : op.dropSteps ? { steps: null } : {};
-      tx.update(t.workouts).set({ distanceKm: op.distanceKm, durationMin: op.durationMin, zone2: op.zone2, ...steps })
+      tx.update(t.workouts).set({ distanceKm: op.distanceKm, durationMin: op.durationMin, zone2: op.zone2, ...steps, ...(op.sport ? { sport: op.sport } : {}) })
         .where(and(eq(t.workouts.userId, userId), eq(t.workouts.id, op.id))).run();
     } else if (op.op === "create") {
-      tx.insert(t.workouts).values({ userId, date: op.date, type: op.type, distanceKm: op.distanceKm, durationMin: op.durationMin, zone2: op.zone2, steps: op.steps ?? null }).run();
+      tx.insert(t.workouts).values({ userId, date: op.date, type: op.type, distanceKm: op.distanceKm, durationMin: op.durationMin, zone2: op.zone2, steps: op.steps ?? null, sport: op.sport ?? null }).run();
     } else if (op.op === "delete") {
       tx.delete(t.workouts).where(and(eq(t.workouts.userId, userId), eq(t.workouts.id, op.id), eq(t.workouts.status, "planned"))).run();
     } else if (op.target) {

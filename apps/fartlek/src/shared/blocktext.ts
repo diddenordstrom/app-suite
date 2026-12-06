@@ -3,7 +3,7 @@ import { plannedKmOf, type SessionView, type Spike, type WeekTarget } from "./co
 import { fromUserDist, toUserDist, type Units } from "./format";
 import { blockLines, parseWeekLine, placeSessions, type ParsedSession, type ParsedWeek } from "./parser";
 import { STRIDES, parseSteps, plannedFromSteps, stepsText, stridesOf, type StepLang, type StepRefs, type WorkoutSteps } from "./steps";
-import type { Msg, Workout, WorkoutType } from "./types";
+import type { CrossSport, Msg, Workout, WorkoutType } from "./types";
 
 /*
  * The quick-add text as a two-way view of a block (docs/decisions/runplan-training-blocks.md).
@@ -22,16 +22,21 @@ const WORDS: Record<StepLang, Record<WorkoutType | "longZone2" | "backoff", stri
   en: { easy: "easy", long: "long run", longZone2: "long run zone 2", threshold: "threshold", intervals: "intervals", race: "race", cross: "cross", strength: "gym", rest: "rest", backoff: "backoff" },
   sv: { easy: "lugnt", long: "långpass", longZone2: "långpass zon 2", threshold: "tröskel", intervals: "intervaller", race: "lopp", cross: "annat", strength: "gym", rest: "vila", backoff: "avlastning" },
 };
+/** A cross session of a named sport is written as its sport; "other" and none as the plain cross word. */
+const SPORT_WORDS: Record<StepLang, Record<Exclude<CrossSport, "other">, string>> = {
+  en: { swim: "swim", bike: "bike", elliptical: "elliptical", row: "row", ski: "ski", yoga: "yoga" },
+  sv: { swim: "simning", bike: "cykling", elliptical: "crosstrainer", row: "rodd", ski: "längdskidor", yoga: "yoga" },
+};
 export const blockWord = (key: WorkoutType | "longZone2" | "backoff", lang: StepLang = "en") => WORDS[lang][key];
 
 const numText = (n: number) => String(Math.round(n * 10) / 10);
 const RUNS_NOTE = /^(\d+) runs\b/;
 
-type Amount = Pick<Workout, "type" | "distanceKm" | "durationMin" | "zone2"> & { steps?: Workout["steps"] };
+type Amount = Pick<Workout, "type" | "distanceKm" | "durationMin" | "zone2"> & { steps?: Workout["steps"]; sport?: CrossSport | null };
 
 /** One session as block text. A workout with steps carries them in parentheses; its amount comes from them. */
 export function sessionText(w: Amount, units: Units, lang: StepLang = "en"): string {
-  const word = blockWord(w.type === "long" && w.zone2 ? "longZone2" : w.type, lang);
+  const word = w.type === "cross" && w.sport && w.sport !== "other" ? SPORT_WORDS[lang][w.sport] : blockWord(w.type === "long" && w.zone2 ? "longZone2" : w.type, lang);
   // An easy run with strides reads as `8 lugnt + strides`: the number is the run before them.
   const st = stridesOf(w.steps ?? null);
   if (st) {
@@ -75,8 +80,8 @@ export interface Change {
 }
 export type Op =
   /** `dropSteps`: a new amount on a workout with steps replaces the steps (they no longer add up to it). */
-  | { op: "update"; id: number; distanceKm: number | null; durationMin: number | null; zone2: boolean; dropSteps?: boolean; steps?: string | null }
-  | { op: "create"; date: ISODate; type: WorkoutType; distanceKm: number | null; durationMin: number | null; zone2: boolean; steps?: string | null }
+  | { op: "update"; id: number; distanceKm: number | null; durationMin: number | null; zone2: boolean; dropSteps?: boolean; steps?: string | null; sport?: CrossSport }
+  | { op: "create"; date: ISODate; type: WorkoutType; distanceKm: number | null; durationMin: number | null; zone2: boolean; steps?: string | null; sport?: CrossSport }
   | { op: "delete"; id: number }
   | { op: "target"; weekStart: ISODate; target: WeekTarget | null };
 
@@ -222,13 +227,15 @@ export function applyBlockText(weeks: WeekState[], oldLength: number, text: stri
               changes.push({ op: "update", type, zone2, date: w.date, before: amountOf(w, units), after: amountOf(next, units) });
             }
           } else {
-            next = { type, distanceKm: kmOfParsed(p, units), durationMin: p.distance != null ? null : p.durationMin, zone2, steps: want === undefined ? w.steps : null };
+            // A cross line that names no sport keeps the session's own.
+            const sport = p.sport ?? w.sport;
+            next = { type, distanceKm: kmOfParsed(p, units), durationMin: p.distance != null ? null : p.durationMin, zone2, steps: want === undefined ? w.steps : null, sport };
             const amountChanged = sessionText({ ...w, steps: null }, units) !== sessionText({ ...next, steps: null }, units);
             // No steps on the line (and no `*`): writing the session without its parentheses drops them.
             const dropSteps = !!w.steps && (amountChanged || want === null);
             if (dropSteps) next.steps = null;
             if (amountChanged || dropSteps) {
-              weekOps.push({ op: "update", id: w.id, distanceKm: next.distanceKm, durationMin: next.durationMin, zone2, ...(dropSteps ? { dropSteps } : {}) });
+              weekOps.push({ op: "update", id: w.id, distanceKm: next.distanceKm, durationMin: next.durationMin, zone2, ...(dropSteps ? { dropSteps } : {}), ...(p.sport ? { sport: p.sport } : {}) });
               changes.push({ op: "update", type, zone2, date: w.date, before: amountOf(w, units), after: parsedAmount(p) });
               if (dropSteps) stepWarnings.push({ key: "bt.stepsDropped", params: { type, date: w.date } });
             }
@@ -250,7 +257,7 @@ export function applyBlockText(weeks: WeekState[], oldLength: number, text: stri
       const zone2 = p.type === "long" && p.zone2;
       const steps = stepsOf.get(p) ?? null;
       const amount = steps ? amountFromSteps(steps, days[j], p) : { distanceKm: kmOfParsed(p, units), durationMin: p.distance != null ? null : p.durationMin };
-      weekOps.push({ op: "create", date: days[j], type: p.type, ...amount, zone2, ...(steps ? { steps: JSON.stringify(steps) } : {}) });
+      weekOps.push({ op: "create", date: days[j], type: p.type, ...amount, zone2, ...(steps ? { steps: JSON.stringify(steps) } : {}), ...(p.sport ? { sport: p.sport } : {}) });
       changes.push({ op: "create", type: p.type, zone2, date: days[j], before: null, after: steps ? amountOf(amount, units) : parsedAmount(p) });
       final.push(item({ date: days[j], type: p.type, ...amount, zone2, steps } as Workout, true));
     });

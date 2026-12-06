@@ -1,5 +1,5 @@
 import { daysBetween } from "./dates";
-import { isStrengthType, type Activity, type Workout } from "./types";
+import { crossSportOf, isStrengthType, type Activity, type Workout } from "./types";
 
 /**
  * Auto-match runs to planned workouts within one week, with manual overrides (D10, D11).
@@ -7,7 +7,8 @@ import { isStrengthType, type Activity, type Workout } from "./types";
  * 2. Threshold-like runs (flagged, or named so) take threshold/interval workouts, longest first.
  * 3. Remaining runs take remaining run workouts by smallest distance gap (date only breaks ties).
  * 4. Gym activities (and gym sessions logged in Fartlek, shared/gymlink.ts) fill strength workouts, the one a
- *    session was started from first, else the nearest day; other non-run activities fill cross-train workouts, never a gym one.
+ *    session was started from first, else the nearest day; other non-run activities fill cross-train workouts, never a gym one:
+ *    one of the session's sport when it has one (yoga only ever fills yoga), the nearest day first.
  * No long-run floor: closest gap wins (D10).
  */
 export type MatchedBy = "manual" | "threshold" | "closest" | "cross";
@@ -89,9 +90,16 @@ export function matchWeek(workouts: Workout[], activities: Activity[]): Match[] 
   }
 
   const others = activities.filter((a) => !a.isRun && !isStrengthType(a.typeKey) && !usedA.has(a.id));
-  for (const w of open.filter((w) => w.type === "cross" && !usedW.has(w.id))) {
-    const a = others.find((o) => !usedA.has(o.id));
-    if (!a) break;
+  // Sessions with a named sport first, so an unnamed one doesn't take the swim a planned swim wanted.
+  const crossW = open.filter((w) => w.type === "cross" && !usedW.has(w.id)).sort((x, y) => Number(!x.sport || x.sport === "other") - Number(!y.sport || y.sport === "other"));
+  for (const w of crossW) {
+    const fits = (o: Activity) => {
+      const s = crossSportOf(o.typeKey);
+      return w.sport && w.sport !== "other" ? s === w.sport : s !== "yoga";
+    };
+    const a = others.filter((o) => !usedA.has(o.id) && fits(o))
+      .sort((x, y) => Math.abs(daysBetween(w.date, x.date)) - Math.abs(daysBetween(w.date, y.date)))[0];
+    if (!a) continue;
     matches.push({ workoutId: w.id, activityId: a.id, matchedBy: "cross" });
     usedA.add(a.id);
     usedW.add(w.id);

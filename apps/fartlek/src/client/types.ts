@@ -79,7 +79,8 @@ export type CoachTip = Tip & { before: number | null; after: number | null; afte
 export type CoachData = CoachResult & { tips: CoachTip[]; habitMin: number; crossMin: number; crossSet: boolean };
 export interface RaceHintsData { today: string; hints: Record<string, RaceHints> }
 
-export type ActivityRow = Activity & { easyScore: number | null; load: ActivityLoad; suggestedThreshold: boolean; pain: PainEntry[] };
+/** `planned`: the planned session the activity filled, for its icon; null when it filled none. */
+export type ActivityRow = Activity & { easyScore: number | null; load: ActivityLoad; suggestedThreshold: boolean; pain: PainEntry[]; planned: Pick<Workout, "type" | "sport"> | null };
 
 export interface ActivityDetail {
   activity: Activity;

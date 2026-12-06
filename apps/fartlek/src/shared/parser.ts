@@ -1,6 +1,6 @@
 import { addDays, weekday, type ISODate } from "./dates";
 import { STRIDES } from "./steps";
-import type { Msg, WorkoutType } from "./types";
+import type { CrossSport, Msg, WorkoutType } from "./types";
 
 /**
  * Block text, the old quick-add syntax kept (D8): one line per week.
@@ -10,6 +10,7 @@ import type { Msg, WorkoutType } from "./types";
  *   `4 20`                                totals only: 4 runs, 20 km (weekly target)
  *   `9.8 tröskel (3x8 min @tröskel / 2 min jogg)`  steps inline (shared/steps.ts); the amount comes from them
  *   `8 easy + strides`, `8 lugnt + 8 strides`  an easy run with strides at the end (default 6 × 20 s / 1 min jog)
+ *   `30min sim`, `45min yoga`             cross-training of a named sport (`annat` / `cross` names none)
  *   `... backoff` / `avlastning`          backoff week
  *   `-` (or an empty line)                a week with nothing planned
  * Distances are in the user's unit; decimal comma allowed. A leading `✓` marks a finished week.
@@ -19,6 +20,8 @@ export interface ParsedSession {
   distance: number | null;
   durationMin: number | null;
   zone2: boolean;
+  /** A cross session's sport, when the text names one. */
+  sport?: CrossSport;
   /** The step text inside `( … )` after the session (shared/steps.ts grammar), when written inline. */
   stepsText?: string;
   /** A trailing `*`: keep the workout's steps as they are. */
@@ -33,7 +36,7 @@ const ALIASES: [RegExp, WorkoutType, boolean?][] = [
   [/^(long run|long|lång|långpass|langpass|lr)$/, "long"],
   [/^(intervals?|intervall(er)?|int|vo2|fartlek)$/, "intervals"],
   [/^(race|lopp|tävling)$/, "race"],
-  [/^(cross|cross-?train(ing)?|other|bike|cykel|cykling|swim|sim|simning|annat|annan träning)$/, "cross"],
+  [/^(cross|cross-?train(ing)?|other|annat|annan träning|alternativ(träning)?)$/, "cross"],
   [/^(strength|styrka|gym|styrketräning)$/, "strength"],
   [/^(rest|vila)$/, "rest"],
 ];
@@ -55,10 +58,21 @@ export function splitSessions(text: string): string[] {
   return parts.map((p) => p.trim()).filter(Boolean);
 }
 
-function parseType(s: string): { type: WorkoutType; zone2: boolean } | null {
+/** Words for a cross session of a named sport (docs/decisions/fartlek-cross-sports.md). */
+const CROSS_WORDS: [RegExp, CrossSport][] = [
+  [/^(swim|swimming|sim|simning)$/, "swim"],
+  [/^(bike|biking|cycling|cykel|cykling)$/, "bike"],
+  [/^(elliptical|crosstrainer)$/, "elliptical"],
+  [/^(row|rowing|rodd)$/, "row"],
+  [/^(ski|skiing|skidor|längdskidor|langdskidor)$/, "ski"],
+  [/^(yoga|pilates|stretch|stretching|mobility|rörlighet)$/, "yoga"],
+];
+
+function parseType(s: string): { type: WorkoutType; zone2: boolean; sport?: CrossSport } | null {
   const t = s.trim().toLowerCase().replace(/\s+/g, " ");
   if (!t) return { type: "easy", zone2: false };
   for (const [re, type, z2] of ALIASES) if (re.test(t)) return { type, zone2: !!z2 };
+  for (const [re, sport] of CROSS_WORDS) if (re.test(t)) return { type: "cross", zone2: false, sport };
   return null;
 }
 
@@ -110,17 +124,17 @@ export function parseWeekLine(line: string): ParsedWeek {
     if (stepsText) {
       const t = parseType(dur ? dur[3] : dist ? dist[3] : part);
       if (!t) { out.errors.push({ key: "parse.unknownType", params: { text: part } }); continue; }
-      out.sessions.push({ type: t.type, distance: !dur && dist ? num(dist[1]) : null, durationMin: dur ? num(dur[1]) : null, zone2: t.zone2, ...extra });
+      out.sessions.push({ type: t.type, distance: !dur && dist ? num(dist[1]) : null, durationMin: dur ? num(dur[1]) : null, zone2: t.zone2, ...(t.sport ? { sport: t.sport } : {}), ...extra });
     } else if (dur) {
       const t = parseType(dur[3]);
       if (!t) { out.errors.push({ key: "parse.unknownType", params: { text: dur[3] } }); continue; }
-      out.sessions.push({ type: t.type, distance: null, durationMin: num(dur[1]), zone2: t.zone2, ...extra });
+      out.sessions.push({ type: t.type, distance: null, durationMin: num(dur[1]), zone2: t.zone2, ...(t.sport ? { sport: t.sport } : {}), ...extra });
     } else if (dist) {
       const t = parseType(dist[3]);
       if (!t) { out.errors.push({ key: "parse.unknownType", params: { text: dist[3] } }); continue; }
-      out.sessions.push({ type: t.type, distance: num(dist[1]), durationMin: null, zone2: t.zone2, ...extra });
+      out.sessions.push({ type: t.type, distance: num(dist[1]), durationMin: null, zone2: t.zone2, ...(t.sport ? { sport: t.sport } : {}), ...extra });
     } else if (bare && (bare.type === "rest" || bare.type === "cross" || bare.type === "strength")) {
-      out.sessions.push({ type: bare.type, distance: null, durationMin: null, zone2: false });
+      out.sessions.push({ type: bare.type, distance: null, durationMin: null, zone2: false, ...(bare.sport ? { sport: bare.sport } : {}) });
     } else {
       out.errors.push({ key: "parse.cantRead", params: { text: part } });
     }

@@ -123,6 +123,24 @@ export interface Activity {
 
 export const WORKOUT_TYPES = ["easy", "long", "threshold", "intervals", "race", "cross", "strength", "rest"] as const;
 export type WorkoutType = (typeof WORKOUT_TYPES)[number];
+/**
+ * What a cross-training session is (docs/decisions/fartlek-cross-sports.md): only a label and icon, except yoga, which
+ * carries no load. Null on any other workout type, and on a cross session saved before the choice existed.
+ */
+export const CROSS_SPORTS = ["swim", "bike", "elliptical", "row", "ski", "yoga", "other"] as const;
+export type CrossSport = (typeof CROSS_SPORTS)[number];
+
+/** The cross sport of a watch activity type, so a planned swim takes a swim and yoga only yoga. */
+export function crossSportOf(typeKey: string): CrossSport {
+  if (/swim/.test(typeKey)) return "swim";
+  if (/yoga|pilates|stretch|breath|meditat|mobility/.test(typeKey)) return "yoga";
+  if (/elliptical/.test(typeKey)) return "elliptical";
+  if (/row/.test(typeKey)) return "row";
+  if (/ski/.test(typeKey)) return "ski";
+  if (/cycl|bik|ride/.test(typeKey)) return "bike";
+  return "other";
+}
+
 export const KEY_TYPES: WorkoutType[] = ["long", "threshold", "intervals", "race"];
 export const RUN_WORKOUT_TYPES: WorkoutType[] = ["easy", "long", "threshold", "intervals", "race"];
 
@@ -141,6 +159,8 @@ export interface Workout {
   durationMin: number | null;
   /** Long run that should be scored as easy/zone 2. */
   zone2: boolean;
+  /** A cross session's sport; null on every other type. */
+  sport: CrossSport | null;
   notes: string | null;
   status: WorkoutStatus;
   skipReason: string | null;

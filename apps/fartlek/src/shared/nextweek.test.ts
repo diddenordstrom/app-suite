@@ -149,7 +149,7 @@ describe("the threshold ladder", () => {
 
 describe("rungBefore", () => {
   const thr = (date: string, reps: number, min: number, outcome: "done" | "missed" | "skipped" | "upcoming" | "to_do") => ({
-    workout: { id: 1, date, type: "threshold" as const, distanceKm: null, durationMin: null, zone2: false, notes: null, status: "planned" as const,
+    workout: { id: 1, date, type: "threshold" as const, distanceKm: null, durationMin: null, zone2: false, sport: null, notes: null, status: "planned" as const,
       skipReason: null, manualActivityId: null, manualUnlinked: false, steps: thresholdSteps(reps, min), blueprint: null },
     outcome, match: null, activity: null,
   });
@@ -171,7 +171,7 @@ describe("rungBefore", () => {
 
 describe("undertröskel (docs/decisions/fartlek-second-threshold.md)", () => {
   const session = (date: string, s: ReturnType<typeof subRung>, outcome: "done" | "missed") => ({
-    workout: { id: 2, date, type: "threshold" as const, distanceKm: null, durationMin: null, zone2: false, notes: null, status: "planned" as const,
+    workout: { id: 2, date, type: "threshold" as const, distanceKm: null, durationMin: null, zone2: false, sport: null, notes: null, status: "planned" as const,
       skipReason: null, manualActivityId: null, manualUnlinked: false, steps: subSteps(s), blueprint: null },
     outcome, match: null, activity: null,
   });
@@ -221,7 +221,7 @@ describe("undertröskel (docs/decisions/fartlek-second-threshold.md)", () => {
 
   it("step 3: short and long undertröskel reps climb their own ladders", () => {
     const sess = (date: string, s: ReturnType<typeof subRung>) => ({
-      workout: { id: 3, date, type: "threshold" as const, distanceKm: null, durationMin: null, zone2: false, notes: null, status: "planned" as const,
+      workout: { id: 3, date, type: "threshold" as const, distanceKm: null, durationMin: null, zone2: false, sport: null, notes: null, status: "planned" as const,
         skipReason: null, manualActivityId: null, manualUnlinked: false, steps: subSteps(s), blueprint: null },
       outcome: "done" as const, match: null, activity: null,
     });

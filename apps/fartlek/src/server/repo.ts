@@ -4,7 +4,7 @@ import { and, asc, desc, eq, gte, like, lte, sql } from "drizzle-orm";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import {
-  DEFAULT_SETTINGS, type Activity, type Checkin, type Lap, type LapTrigger, type PainEntry, type Block, type BlockKind, type Race,
+  CROSS_SPORTS, DEFAULT_SETTINGS, type Activity, type CrossSport, type Checkin, type Lap, type LapTrigger, type PainEntry, type Block, type BlockKind, type Race,
   type Settings, type Stream, type Threshold, type Wellness, type Workout, type WorkoutStatus, type WorkoutType, type ZoneBounds,
 } from "../shared/types";
 import type { WeekTarget } from "../shared/compliance";
@@ -176,6 +176,7 @@ type WorkoutRow = typeof t.workouts.$inferSelect;
 export function toWorkout(r: WorkoutRow): Workout {
   return {
     id: r.id, date: r.date, type: r.type as WorkoutType, distanceKm: r.distanceKm, durationMin: r.durationMin, zone2: r.zone2,
+    sport: r.type === "cross" && (CROSS_SPORTS as readonly string[]).includes(r.sport ?? "") ? r.sport as CrossSport : null,
     notes: r.notes, status: r.status as WorkoutStatus, skipReason: r.skipReason, manualActivityId: r.manualActivityId, manualUnlinked: r.manualUnlinked,
     steps: readSteps(r.steps), blueprint: r.blueprint,
   };

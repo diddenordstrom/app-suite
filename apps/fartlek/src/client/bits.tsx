@@ -40,8 +40,14 @@ export const BLOCK_COLOR: Record<Block["kind"], string> = {
 
 export const blockName = (b: Pick<Block, "name" | "kind">) => b.name || t(`block.kind.${b.kind}`);
 
+/** A session's name: its sport for cross-training with one named ("Simning"), else its type. */
+export function workoutName(w: Pick<Workout, "type" | "zone2" | "sport">): string {
+  if (w.type === "cross" && w.sport && w.sport !== "other") return t(`sport.${w.sport}`);
+  return w.type === "long" && w.zone2 ? t("workout.longEasy") : t(`workout.${w.type}`);
+}
+
 export function workoutText(w: Workout, dist: (km: number) => string): string {
-  const parts = [w.type === "long" && w.zone2 ? t("workout.longEasy") : t(`workout.${w.type}`)];
+  const parts = [workoutName(w)];
   if (w.distanceKm != null) parts.push(dist(w.distanceKm));
   if (w.durationMin != null) parts.push(fmtDuration(w.durationMin * 60));
   return parts.join(" · ");

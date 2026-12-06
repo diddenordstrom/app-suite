@@ -4,7 +4,7 @@ import { api, useAction } from "./http";
 import { useSync } from "./garminSync";
 import { useFmt, useSettings } from "./prefs";
 import { Badge, BusyButton, Button, Card, CardTitle, ErrorText, InfoTip } from "./ui";
-import { fmtDay } from "./bits";
+import { fmtDay, workoutName } from "./bits";
 import { stepsSummaryFor } from "./steps";
 import { ToWatch, WatchAddOnHint } from "./watch";
 import { locale, t } from "./i18n";
@@ -30,7 +30,7 @@ function useLabel() {
   const fmt = useFmt();
   return (w: Workout) => {
     const km = plannedKmOf(w);
-    return [t(`workout.${w.type}`), km ? fmt.dist(km) : null].filter(Boolean).join(" ").toLocaleLowerCase(locale);
+    return [workoutName(w), km ? fmt.dist(km) : null].filter(Boolean).join(" ").toLocaleLowerCase(locale);
   };
 }
 
@@ -148,8 +148,8 @@ export function Sessions({ data }: { data: HomeData }) {
           <li key={s.workout.id} className={`flex items-center gap-3 rounded-md px-3 py-2.5 ${key ? "bg-signature-soft text-signature-foreground" : "bg-muted"}`}>
             <span className={`w-1 self-stretch rounded-full ${key ? "bg-signature" : "bg-chart-1"}`} aria-hidden />
             <span className="min-w-0 flex-1">
-              <span className="block text-xs">{t(`workout.${s.workout.type}`)}{key && ` · ${t("home.keySession")}`}</span>
-              <span className="block font-semibold">{[km ? fmt.dist(km) : null, steps].filter(Boolean).join(" · ") || t(`workout.${s.workout.type}`)}</span>
+              <span className="block text-xs">{workoutName(s.workout)}{key && ` · ${t("home.keySession")}`}</span>
+              <span className="block font-semibold">{[km ? fmt.dist(km) : null, steps].filter(Boolean).join(" · ") || workoutName(s.workout)}</span>
             </span>
             {s.workout.type === "strength" && !done && <Link to={`/gym?date=${s.workout.date}`} className="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.openSession")}</Link>}
             {done ? <Badge>{t("today.done")}</Badge> : data.watch && s.workout.steps && <ToWatch id={s.workout.id} sent={data.watch.sent.includes(s.workout.id)} />}

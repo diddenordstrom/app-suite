@@ -12,7 +12,7 @@ import { afterResult, raceCandidate } from "../races";
 import { thresholdOn, intervalLaps, judgedPace, lapPace, rangeCheck, withGap } from "../../shared/threshold";
 import { hrHistogram, paceInBand } from "../../shared/zones";
 import { looksLikeThreshold } from "../../shared/matching";
-import { PAIN_AREAS, type Activity, type Stream } from "../../shared/types";
+import { PAIN_AREAS, type Activity, type Stream, type Workout } from "../../shared/types";
 import { carbsPerHour, durability, giScore, srpeLoad, type ActivityLog } from "../../shared/activitylog";
 import { BadRequest, body, date, idParam, num, oneOf, optNum, optStr, router } from "./util";
 import { FEELS, type Feel } from "../../shared/today";
@@ -42,10 +42,20 @@ export function activityRoutes(db: Db, config: Config) {
     const all = repo.listActivities(db, ctx.userId, { limit: limit + offset + 1 });
     const page = all.slice(offset, offset + limit);
     const pain = repo.listPain(db, ctx.userId, page.at(-1)?.date);
+    // The planned session each activity filled, for its icon (docs/decisions/fartlek-cross-sports.md).
+    const planned = new Map<string, Pick<Workout, "type" | "sport">>();
+    if (page.length) {
+      for (const w of weekSummaries(ctx, page.at(-1)!.date, page[0].date)) {
+        for (const s of w.sessions) if (s.activity) planned.set(s.activity.id, { type: s.workout.type, sport: s.workout.sport });
+      }
+    }
     return c.json({
       items: page.map((a) => {
         const m = runMetrics(ctx, a);
-        return { ...a, easyScore: m.easyScore, load: m.load, suggestedThreshold: !a.thresholdFlag && looksLikeThreshold(a), pain: pain.filter((p) => p.activityId === a.id) };
+        return {
+          ...a, easyScore: m.easyScore, load: m.load, suggestedThreshold: !a.thresholdFlag && looksLikeThreshold(a), pain: pain.filter((p) => p.activityId === a.id),
+          planned: planned.get(a.id) ?? null,
+        };
       }),
       more: all.length > offset + limit,
     });
