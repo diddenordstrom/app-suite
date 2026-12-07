@@ -1,6 +1,6 @@
 ---
 title: Fartlek connections, FIT upload and data sources beyond Garmin
-summary: Settings has one Connections section for Garmin, FIT upload and intervals.icu; how an uploaded FIT file becomes an activity and merges with Garmin's copy; intervals.icu as a stand-in source for Garmin; Strava and Apple Health later
+summary: Settings has one Connections section, one row per service in two groups (runs in, workouts out); how an uploaded FIT file becomes an activity and merges with Garmin's copy; intervals.icu as a stand-in source for Garmin; Strava and Apple Health later
 type: decision
 status: accepted
 updated: 2026-12-07
@@ -26,7 +26,11 @@ A new key got the same 500 from the server, but a token fetched from another net
 
 ## Connections in Settings
 
-Garmin, FIT upload and intervals.icu sit in one **Connections** section in Settings ("Kopplingar"), each as its own card. The old "Add-ons" section became this one. Links elsewhere still point at `#addon-<id>`.
+Settings has one **Connections** section ("Kopplingar") in two groups: **runs and recovery in** (Garmin, intervals.icu as a stand-in, FIT file) and **workouts to the watch** (intervals.icu). intervals.icu shows up in both because it does both jobs, so it is clear that one service can be the backup source and also send workouts.
+
+Every connection is the same row ([connectionrow.tsx](../../apps/fartlek/src/client/connectionrow.tsx)): an icon tile, the name with a status badge, one line on how it is doing, the action used most (Synka nu, Välj filer, Skicka nu, Använd som källa) and a chevron that opens the rest (replace key, disconnect, longer explanations). The service that runs come from right now carries a **källa** badge in the signature colour; that replaced the checkbox inside the intervals.icu card. When Garmin refuses the server it shows **nekas** and when it will try again. A sync result or an error shows under the row whether it is open or not. Garmin starts open when it isn't connected, so the first-login tour finds the key form.
+
+Passed over: real logos for Garmin, intervals.icu, Strava and Apple Health. Each brand has its own usage rules (Strava requires its own "Connect with Strava" button, Apple allows the Health icon only in HealthKit apps), so line icons for now. Links elsewhere still point at `#addon-<id>`.
 
 ## FIT upload
 
