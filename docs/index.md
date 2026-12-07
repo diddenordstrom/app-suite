@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-07 · decision · Pil: solo against your own ghost ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Pil: Cricket in the statistics ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Pil: a manual dart scorer with statistics per group ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: one easy rule, zones 1–2 at 80 % ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-07 · decision · Fartlek: Garmin's token request through a relay ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: back off Garmin's token requests after a refusal ([log/2026-12.md](log/2026-12.md))
 - 2026-12-06 · decision · Fartlek: intervals.icu can stand in for Garmin as the source ([log/2026-12.md](log/2026-12.md))
-- 2026-12-06 · decision · Fartlek: cross sessions name their sport, yoga carries no load, icons per session type ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

@@ -36,6 +36,15 @@ The design is settled in a clickable mock first. Nothing is built until the mock
 - **Legs:** first to 1, 2, 3 or 5. The starting player rotates each leg.
 - **Who starts:** the list's order, random, or a bull throw: each player throws one dart at the bull and the scorer taps the players closest first; the last one is filled in.
 
+## Solo against your ghost
+
+A player alone in 301/501 can play against their **ghost**: an opponent that throws like the player's own recent form, so practice has something to beat.
+
+- Choices in setup when one saved player is picked: "Bara jag" (alone, darts per leg only), "Mot spöket" (the player's average and checkout rate over the last 30 days) or "Spöket i toppform" (their best month).
+- The ghost plays a whole turn at once right after the player's turn: a score drawn around the average and, when a finish is on, a checkout with the player's chance at that range. Its turns are seeded by the turn's place in the match, so undo replays the same ghost turns.
+- It shows as a player card with a dashed border ("Kastar på 54,9") and in the previous-turn line ("Förra: Spöket 53", or the route it went out on).
+- Guests have no statistics and so no ghost. Cricket has no ghost yet.
+
 ## Entering darts
 
 Two input modes, switchable during a match:
@@ -98,3 +107,4 @@ Skymning like the rest of the suite, with a brass-gold signature (the colour of 
 
 - Whether to add a demo mode with a made-up group, like the other apps with data.
 - Changing or revoking a group's code.
+- A ghost for Cricket (throwing at the player's MPR), and whether ghost matches count in the statistics or show apart as practice.
