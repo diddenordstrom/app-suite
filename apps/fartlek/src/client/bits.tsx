@@ -1,6 +1,6 @@
 import { Badge } from "./ui";
 import type { MonthStatus, SessionOutcome, WeekStatus } from "@/shared/compliance";
-import { gradeEasy } from "@/shared/zones";
+import { countsAsEasy } from "@/shared/zones";
 import type { Block, Workout } from "@/shared/types";
 import { fmtDuration } from "@/shared/format";
 import { toDate } from "@/shared/dates";
@@ -24,8 +24,8 @@ export function OutcomeBadge({ outcome }: { outcome: SessionOutcome }) {
 
 export function EasyBadge({ score }: { score: number | null }) {
   if (score == null) return null;
-  const g = gradeEasy(score);
-  return <Badge tone={g === "good" ? "success" : g === "ok" ? "warning" : "danger"} title={t("easy.title")}>{t("easy.badge", { pct: Math.round(score * 100) })}</Badge>;
+  const easy = countsAsEasy(score);
+  return <Badge tone={easy ? "success" : "neutral"} title={t("easy.title")}>{t(easy ? "easy.badge" : "easy.badgeNot", { pct: Math.round(score * 100) })}</Badge>;
 }
 
 export const TYPE_COLOR: Record<Workout["type"], string> = {

@@ -3,7 +3,7 @@ title: Fartlek's five HR zones put threshold HR in zone 4
 summary: Zones from threshold HR are 80 / 89 / 95 / 102 % (recovery, easy, tempo, threshold, over), replacing Friel's 84 / 89 / 94 / 99 %, which put the threshold in zone 5 once his seven zones were cut to five
 type: decision
 status: accepted
-updated: 2026-11-26
+updated: 2026-12-07
 ---
 
 # Fartlek's five HR zones put threshold HR in zone 4
@@ -37,3 +37,12 @@ Garmin's activity list gives only time per zone, not the bounds, but each kept F
 - Saved zones are the runner's own numbers and do not change by themselves. Settings says when the latest threshold HR falls outside zone 4 with the saved zones and suggests pressing "From threshold HR".
 - Time in zone per run is recomputed from the streams when the zones change ([period stats](fartlek-period-stats.md), stale detection on the zones used).
 - The demo runner's zones come from the same function (threshold HR 169).
+
+## What counts as an easy run (2026-12-07)
+
+Zones 1–2 are the only definition of easy. The separate "easy band" (own low and high heart rate in Settings) was removed, with its two database columns (migration 0037), the pace-in-band chart variant and the band branches in the easy score and step targets: it was a second definition of "easy" next to the zones, and the zones can already be edited by hand.
+
+- **Easy score** = share of a run's time in zones 1–2.
+- **A run counts as easy at 80 % or more** (`EASY_MIN` in `shared/zones.ts`). The old 90 % "good" tier is gone. At 80 % or more the run gets a green pill and a line saying why; under it the pill is neutral ("Inte lugnt"), not red, since a hard session is often on purpose.
+- The Easy runs charts (pace, cadence) only draw runs at 80 % or more and say so under the chart; the score chart shows every run with the 80 % line. The week-level 80 % flag (`EASY_SHARE_FLAG`) is a separate rule about the share of easy training.
+- Passed over: keeping the band for a tighter pace-at-same-HR comparison. Lost on purpose; pace on runs counting as easy is coarser but needs one setting less.
