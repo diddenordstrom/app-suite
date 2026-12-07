@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-07 · decision · What's new is never shown to new users ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: each engine rule in one place ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · lint · Fartlek cleanup: dead code and stale claims ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek drops the block text editor ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-07 · decision · Fartlek: Garmin's token request through a relay ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: back off Garmin's token requests after a refusal ([log/2026-12.md](log/2026-12.md))
 - 2026-12-06 · decision · Fartlek: intervals.icu can stand in for Garmin as the source ([log/2026-12.md](log/2026-12.md))
-- 2026-12-06 · decision · Fartlek: cross sessions name their sport, yoga carries no load, icons per session type ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -94,7 +94,7 @@
 - [runplan plans in training blocks](decisions/runplan-training-blocks.md): Blocks replace phases; the plan is judged per block (the text editor it was written in was dropped on 2026-12-07); races are reminders with taper suggestions _(decision · accepted · 2026-12-07)_
 - [Skymning depth: soft cards and controls, big shadow only for floating things](decisions/skymning-depth.md): The suite look: soft depth, Geist + Newsreader, the dusk horizon in a few places, chart areas and paper grain _(decision · accepted · 2026-11-22)_
 - [Web Push is shared: server-kit sends, packages/ui subscribes](decisions/web-push.md): How every app can send notifications to the installed PWA (iOS home screen included): VAPID keys made on first use, one subscription per device, the app decides what and when _(decision · accepted · 2026-11-20)_
-- [What's new popup and "Show me" tours](decisions/whats-new.md): A short Swedish note shown once after a release that changes how an app is used, with an optional spotlight tour behind "Visa mig"; stored like tours, shared by all apps _(decision · accepted · 2026-12-02)_
+- [What's new popup and "Show me" tours](decisions/whats-new.md): A short Swedish note shown once after a release that changes how an app is used, with an optional spotlight tour behind "Visa mig"; stored like tours, shared by all apps _(decision · accepted · 2026-12-07)_
 
 ### research
 
