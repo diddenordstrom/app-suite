@@ -106,7 +106,8 @@ A "Bli bättre" page, reached from the group's home, with two kinds of content.
 **Technique, drawn.** Short looping line drawings (thin strokes, no fills) that show how, step by step, with the current step highlighted in a list beside them. First the grip: two, three (default, the most common) or four fingers, with the thumb under the centre of gravity and a light hold. Stance and the throw (elbow still, forearm back, release, follow through) come next.
 
 - They are **animated SVG** in the app's own components, not GIFs or video: sharp at any size, a few kilobytes, drawn in the text colour so light and dark both work, and still under "reduce motion". Lottie was passed over because it needs an animation tool.
-- A realistic hand is hard to draw well in code, so the hand is stylised: outlined fingers only where they touch the dart, plus the contact points.
+- The style is a line icon: one continuous outline per part of the hand (back and index, thumb, middle finger), with knuckle creases and nails, drawn on stroke by stroke; contact points and the dart's centre of gravity in the signature colour. Thick outlined capsules for fingers were tried and read as sausages.
+- The throw, from the side: aim (eye, dart and target in line, elbow still), take the forearm back, release on the way up, and **follow through** until the hand points at the target. Stopping the arm at the release pushes the dart and widens the spread; that is the main lesson of the drawing.
 
 **Patterns from your own darts.** Because every dart is stored, the app can tell a player what they do, not just how they score. Each tip is a short card with the numbers behind it and one thing to try:
 
