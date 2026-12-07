@@ -1,5 +1,5 @@
 import type { ISODate } from "./dates";
-import { GRADE_WINDOW_M, gapMetres } from "./gap";
+import { gapMetres } from "./gap";
 import type { StepMatch, StepResult } from "./stepmatch";
 import type { StepDef, StepItem, StepTarget, WorkoutSteps } from "./steps";
 import type { Stream } from "./types";
@@ -20,8 +20,6 @@ export const SAME = {
   maxPoints: 20,
   /** Share of the reps that must have been matched to a lap for a session to count. */
   minMatched: 0.5,
-  /** Distance either side (m) over which the grade of a sample is taken. */
-  gradeWindowM: GRADE_WINDOW_M,
 } as const;
 
 /** Targets that make a step quality work; easy, jog, strides and none don't. */

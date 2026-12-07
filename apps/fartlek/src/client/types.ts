@@ -94,7 +94,6 @@ export interface ActivityDetail {
 }
 
 export interface FuelRow { id: string; date: string; name: string; minutes: number; carbsG: number; gPerH: number; gi: number | null; nausea: number | null; bloating: number | null; cramps: number | null; feel: number | null }
-export interface SrpeRow { id: string; date: string; name: string; rpe: number; srpe: number; load: number; method: string; trimp: number | null }
 export interface DurabilityRow { id: string; date: string; name: string; km: number; driftPct: number; thirds: { pace: number; hr: number }[] }
 
 export interface CsTest { id: number; date: string; kind: "trials" | "three_min"; inputs: unknown; csMps: number; dPrimeM: number; paceSecPerKm: number }
@@ -111,7 +110,7 @@ export interface TrendsData {
   cs: { tests: CsTest[]; latest: CsView | null; olderTest: CsTest | null };
   best: BestEffortsData;
   vo2max: Vo2maxData;
-  log: { fuel: FuelRow[]; fuelAdvice: FuelAdvice; srpe: SrpeRow[]; durability: DurabilityRow[] };
+  log: { fuel: FuelRow[]; fuelAdvice: FuelAdvice; durability: DurabilityRow[] };
   pain: { trends: AreaTrend[]; entries: PainEntry[] };
   /** Daily, or one row a week (the week's mean) when the window is longer than a year and a half. */
   wellness: Wellness[];

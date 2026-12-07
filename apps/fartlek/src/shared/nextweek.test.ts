@@ -20,7 +20,7 @@ function seed(over: Partial<WeekSeed> = {}): WeekSeed {
 }
 const dayOf = (d: string) => weekday(d);
 
-const shape = (over: Partial<Shape> = {}): Shape => ({ km: 40, longKm: 13, tempo: null, thr: [rung(0)], crossMin: 0, ...over });
+const shape = (over: Partial<Shape> = {}): Shape => ({ km: 40, longKm: 13, tempo: null, thr: [rung(0)], ...over });
 const runKm = (items: { type: string; km: number }[]) => items.filter((i) => i.type !== "cross").reduce((s, i) => s + i.km, 0);
 const repsOf = (steps: Parameters<typeof nextRung>[0]) => {
   const r = steps?.items.find((x) => x.kind === "repeat");
@@ -288,13 +288,6 @@ describe("build", () => {
   it("never makes a zone 2 run longer than the long run", () => {
     const items = build(seed({ runDays: [2, 0] }), shape({ km: 40, longKm: 13 }));
     for (const i of items.filter((x) => x.type === "easy")) expect(i.km).toBeLessThanOrEqual(12);
-  });
-
-  it("puts other sports on a free day", () => {
-    const items = build(seed(), shape({ crossMin: 45 }));
-    const cross = items.find((i) => i.type === "cross")!;
-    expect(cross.durationMin).toBe(45);
-    expect([2, 4, 6, 0]).not.toContain(dayOf(cross.date));
   });
 });
 

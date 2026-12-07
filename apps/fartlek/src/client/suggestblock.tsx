@@ -40,7 +40,6 @@ type SugOk = SugBase & { ok: true; seed: BlockSeed; suggestion: BlockSuggestion;
   road: Road | null; back: { days: number; km: number } | null; farRace: { name: string; date: ISODate; weeksToRace: number; planFrom: ISODate } | null };
 type SugRes = SugBase & (
   | { ok: false; reason: "block"; block: Block }
-  | { ok: false; reason: "race"; race: Race }
   | Omit<SugOk, keyof SugBase>);
 
 /** What "Använd blocket" wrote and what it replaced, for undo. */
@@ -210,8 +209,7 @@ function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, m
       <div className="space-y-3">
         {picker}
         <p className="text-sm text-muted-foreground">
-          {data.reason === "block" ? t("blk.refused.block", { name: blockName(data.block) })
-            : t("blk.refused.race", { name: data.race.name, date: fmtDay(data.race.date, { day: "numeric", month: "short", year: "numeric" }), weeks: BLOCK.raceWindowWeeks })}
+          {t("blk.refused.block", { name: blockName(data.block) })}
         </p>
         <div className="flex justify-end"><Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button></div>
       </div>
@@ -629,8 +627,6 @@ function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onClose, onRes
 
 type RpRes =
   | { ok: false; reason: "nothingLeft" }
-  | { ok: false; reason: "race"; race: Race }
-  | { ok: false; reason: "extendBlocked"; block: Block }
   | { ok: true; block: Block; seed: BlockSeed; suggestion: BlockSuggestion; replaces: Workout[]; diff: PlanDiff; extend: number; compressed: { by: "block" | "race"; name: string } | null; done: { km: number; weeks: number; sick: boolean; days: Record<ISODate, number> }; goal: number | null; before: { weekStart: ISODate; km: number }[]; today: ISODate; race: Race | null; raceDays: ISODate[]; racePace: RacePaceView | null };
 
 /** The input the engine is called with: which weeks, how many to add, lighter or not. "Räkna om resten" is the plain call. */
@@ -653,9 +649,7 @@ export function ReplanDialog({ block, options = {}, startWith = "engine", onClos
       {!data && !error && <Spinner className="text-muted-foreground" />}
       {data && !data.ok && (
         <p className="text-sm text-muted-foreground">
-          {data.reason === "nothingLeft" ? t("rp.nothingLeft")
-            : data.reason === "extendBlocked" ? t("rp.extendBlocked", { name: blockName(data.block) })
-            : t("rp.race", { name: data.race.name, date: fmtDay(data.race.date, { day: "numeric", month: "short" }) })}
+          {t("rp.nothingLeft")}
         </p>
       )}
       {data?.ok && data.racePace?.question && <RacePaceCard view={data.racePace} onAnswered={() => setRev(rev + 1)} />}

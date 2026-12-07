@@ -17,8 +17,6 @@ export const REVIEW = {
   catchUpMinKm: 4,
   /** The lift: this many km on top of the long run's step, at most. The 15 % cap is `CATCHUP_LIMIT` in blocks.ts. */
   catchUpKm: 1,
-  /** "Lighter" repeats the week at about this share. */
-  lighterShare: 0.8,
 } as const;
 
 /** The reasons offered, in chip order. Every one is also a skip reason stored on the missed sessions. */
@@ -33,9 +31,6 @@ export function recommend(reasons: Reason[]): Recommendation {
   if (reasons.includes("stress") || reasons.includes("tired")) return "light";
   return "repeat";
 }
-
-/** Anything but an unexplained miss: nothing is caught up. */
-export const explainsMiss = (reasons: Reason[]) => reasons.some((r) => r !== "other");
 
 /** The one reason stored on each missed session when several are picked: the most serious first. */
 const SEVERITY: Reason[] = ["sick", "injury", "stress", "tired", "travel", "time", "other"];

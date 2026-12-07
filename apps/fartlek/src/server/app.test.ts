@@ -274,8 +274,8 @@ describe("api", () => {
     const quarter = await get<{ from: string }>("/api/trends?range=3m");
     expect(quarter.from).toBe(addDays(todayIn("UTC"), -90));
     // The logged series come oldest first like every other curve, so the headline's "latest" is the newest run.
-    const logged = await get<{ log: { fuel: { date: string }[]; srpe: { date: string }[]; durability: { date: string }[] } }>("/api/trends?range=all");
-    for (const rows of [logged.log.fuel, logged.log.srpe, logged.log.durability]) {
+    const logged = await get<{ log: { fuel: { date: string }[]; durability: { date: string }[] } }>("/api/trends?range=all");
+    for (const rows of [logged.log.fuel, logged.log.durability]) {
       expect(rows.map((r) => r.date)).toEqual(rows.map((r) => r.date).sort());
     }
     expect(trends.easy.length).toBeGreaterThan(5);
@@ -598,10 +598,6 @@ describe("api", () => {
     const rows = repo.planWeeksOf(db, 1, race.id);
     expect(rows).toHaveLength(20);
     expect(rows.slice(0, 4).every((x) => x.km == null)).toBe(true);
-    const plan = await g<{ ok: boolean; road: Road }>(a, "/api/plan/race-plan");
-    expect(plan.ok).toBe(true);
-    expect(plan.road.stored).toBe(true);
-    expect(plan.road.weeks.slice(0, 4).map((w) => w.source)).toEqual(["block", "block", "block", "block"]);
     const targets = repo.getTargets(db, 1, S, addDays(S, 21));
     expect(targets.get(w2)?.note).not.toBe("old");
     expect(targets.get(w2)?.km).not.toBe(99);
@@ -848,7 +844,7 @@ describe("api", () => {
     expect(perUser.filter((n) => !keep.has(n) && !wiped.has(n))).toEqual([]);
   });
 
-  it("activity log: save, derive sRPE and g/h, validate, clear, and feed trends", async () => {
+  it("activity log: save, derive sRPE and g/h, validate, clear, and feed the fuel trend", async () => {
     const list = await get<{ items: { id: string; isRun: boolean; durationS: number }[] }>("/api/activities?limit=50");
     const long = list.items.find((a) => a.isRun && a.durationS >= 75 * 60) ?? list.items.find((a) => a.isRun && a.durationS >= 30 * 60)!;
     const url = `/api/activities/${encodeURIComponent(long.id)}`;
@@ -863,9 +859,9 @@ describe("api", () => {
     expect(d.log).toMatchObject({ note: "Felt good", rpe: 6 });
     expect(d.logMetrics).toEqual({ srpe: Math.round(6 * (long.durationS / 60)), gPerH: Math.round(120 / hours), gi: 4 });
 
-    const trends = await get<{ log: { fuel: { id: string; gi: number }[]; fuelAdvice: { action: string }; srpe: { id: string }[] } }>("/api/trends");
+    const trends = await get<{ log: { fuel: { id: string; gi: number }[]; fuelAdvice: { action: string }; srpe?: unknown } }>("/api/trends");
     expect(trends.log.fuel.find((f) => f.id === long.id)?.gi).toBe(4);
-    expect(trends.log.srpe.some((s) => s.id === long.id)).toBe(true);
+    expect(trends.log.srpe).toBeUndefined();
     expect(trends.log.fuelAdvice.action).toBe("hold");
 
     expect((await app.request(`${url}/log`, json({}, "PUT"))).status).toBe(200);

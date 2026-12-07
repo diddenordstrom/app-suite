@@ -32,7 +32,6 @@ export const en = {
   "wr.effect.noBlock": "You are not in a block, so only the week changes.",
   "wr.effect.plan": "You see the planned week before anything is saved.",
   "wr.nothing": "Nothing changes until you accept.",
-  "wr.reasons.saved": "The reasons are saved on the missed sessions.",
   "wr.unadjusted": "The week is unadjusted. Adjust?",
   "wr.adjust": "Adjust",
 } as const;
@@ -70,7 +69,6 @@ export const sv: Record<keyof typeof en, string> = {
   "wr.effect.noBlock": "Du är inte i något block, så bara veckan ändras.",
   "wr.effect.plan": "Du ser den planerade veckan innan något sparas.",
   "wr.nothing": "Inget ändras förrän du accepterar.",
-  "wr.reasons.saved": "Orsakerna sparas på de missade passen.",
   "wr.unadjusted": "Veckan är ojusterad. Vill du justera?",
   "wr.adjust": "Justera",
 };

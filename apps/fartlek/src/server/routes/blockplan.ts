@@ -4,7 +4,7 @@ import * as t from "../db/schema";
 import * as repo from "../repo";
 import { ctxFor, type Ctx } from "../analysis";
 import { breakBefore, kmByDay, longestRun, recoveryRaceFor, weeksBefore } from "./blocks";
-import { activePlanRace, awayAtFor, buildPhaseFrom, farRaceFor, otherRacesInBlock, phaseAtFor, planRaceFor, planRows, planStartOf, roadFor, roadOthers, skeletonInputs, trackSeedFor, writePlan, type BlockWeek, type PlanRace } from "../raceplan";
+import { awayAtFor, buildPhaseFrom, farRaceFor, otherRacesInBlock, phaseAtFor, planRaceFor, planRows, planStartOf, roadFor, roadOthers, skeletonInputs, trackSeedFor, writePlan, type BlockWeek, type PlanRace } from "../raceplan";
 import { chunkKind, PLAN_PHASES, projectSkeleton, RACE_PLAN, type RaceRoad } from "../../shared/raceplan";
 import { hardOn, insertItems, parseItems, restoreRows, runUndo, seedFor } from "./nextweek";
 import { phaseView, racePaceGate } from "../racephase";
@@ -314,7 +314,7 @@ export function blockPlanRoutes(db: Db) {
     const startWeek = startParam(ctx, c.req.query("startWeek"), blocks);
     const asked = weeksParam(c.req.query("weeks"));
     // An A or B race ahead decides the weeks and their roles; the rhythm asked for applies only without one.
-    // An A marathon or half up to 30 (half 20) weeks out decides them through its race plan (docs/decisions/fartlek-race-plan-skeleton.md).
+    // An A marathon or half up to 40 (half 20) weeks out decides them through its race plan (docs/decisions/fartlek-race-plan-skeleton.md).
     const pr = planRaceFor(ctx, startWeek);
     const raceAhead = pr ? pr.race : raceNear(ctx, startWeek, repo.listWorkouts(db, ctx.userId, startWeek, addDays(startWeek, BLOCK.raceWindowWeeks * 7)), addDays(startWeek, asked * 7 - 1));
     const rp = racePlanFor(raceAhead, startWeek, asked);
@@ -567,26 +567,6 @@ export function blockPlanRoutes(db: Db) {
     });
     gate.done();
     return c.json({ ids, goalKm });
-  });
-
-  /** The road to the earliest A marathon or half whose recovery has not ended (docs/decisions/fartlek-race-plan-skeleton.md). */
-  r.get("/plan/race-plan", (c) => {
-    const ctx = ctxFor(db, uid(c));
-    const pr = activePlanRace(ctx);
-    if (!pr) return c.json({ ok: false, reason: "noRace" });
-    const rows = repo.planWeeksOf(db, ctx.userId, pr.race.id);
-    if (rows.length) {
-      const planStart = rows[0].weekStart;
-      return c.json({ ok: true, road: roadFor(ctx, pr, { planStart, skeleton: null, stored: true, others: roadOthers(ctx, pr, planStart) }) });
-    }
-    const next = startWeeks(ctx, repo.listBlocks(db, ctx.userId)).byDefault;
-    if (!planRaceFor(ctx, next)) {
-      const f = farRaceFor(ctx, next);
-      const race = { id: pr.race.id, name: pr.race.name, date: pr.race.date, distanceKm: pr.race.distanceKm };
-      return f ? c.json({ ok: false, reason: "far", race, weeksToRace: f.weeksToRace, planFrom: f.planFrom }) : c.json({ ok: false, reason: "noRace" });
-    }
-    const input = skeletonInputs(ctx, pr, next, []);
-    return c.json({ ok: true, road: roadFor(ctx, pr, { planStart: input.planStart, skeleton: projectSkeleton(input), stored: false, others: roadOthers(ctx, pr, input.planStart) }) });
   });
 
   return r;

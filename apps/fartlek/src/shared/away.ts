@@ -127,10 +127,6 @@ export function awayWeek(periods: AwayPeriod[], weekStart: ISODate, runDays: num
   };
 }
 
-/** Every week of `weeks` from `startWeek`, null where nothing is away. */
-export const awayWeeks = (periods: AwayPeriod[], startWeek: ISODate, weeks: number, runDays: number[], longRunDay: number, absorbDays = 7) =>
-  Array.from({ length: weeks }, (_, i) => awayWeek(periods, addDays(startWeek, i * 7), runDays, longRunDay, absorbDays));
-
 /**
  * Roles around heavy weeks: a heavy build week becomes the lighter week, and a lighter week right after a heavy lighter week
  * becomes a build week (the holiday was the easing). Taper, race and recovery weeks keep their role. `heavyBefore`: the

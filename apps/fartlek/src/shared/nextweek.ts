@@ -77,8 +77,6 @@ export const NEXT = {
    */
   easyFloorMin: 30,
   easyFloorFallbackKm: 5,
-  /** Run days a week's volume calls for: from this many km a week, this many days. */
-  /** A week that falls this many km short of its target on the days it has needs another day. */
   /** A week for someone with no run history. */
   startKm: 15,
   /**
@@ -90,9 +88,6 @@ export const NEXT = {
   lowStepKm: 2.5,
   /** A block's ramp climbs `lowStepKm` a build week only while the load it starts from is under this; above it the ramp's shares rule. */
   lowVolumeKm: 40,
-  /** A lighter week keeps this share of the week before, and of the longest run. */
-  /** Lighter variants when even the base week is too hard: shares of the base km. */
-  lighter: [0.9, 0.8] as const,
   /**
    * The threshold ladder: reps × minutes with minutes of jog between, one rung a week. At most 20 min a rep
    * and 40 min at threshold a session; at 2 × 20 it starts over with one rep more. The last rung repeats.
@@ -139,8 +134,6 @@ export const NEXT = {
   reentryGrowth: 1.3,
   /** Weeks under this km keep their threshold session shorter than the ladder's first rung (a new runner's small weeks). */
   floorFromKm: 20,
-  /** Other sports: at most this many minutes a week from the engine. */
-  crossMaxMin: 120,
   /** Easy runs a week that end with strides (6 × 20 s): speed and economy for almost no load. */
   stridesPerWeek: 2,
 } as const;
@@ -801,7 +794,6 @@ export interface Shape {
   sub?: Thr | null;
   /** Step 3's short undertröskel reps, placed last; null or left out = none. */
   short?: Thr | null;
-  crossMin: number;
   /** Most km any session may have (the 30-day rule); null = no limit. */
   maxKm?: number | null;
   /** Easy runs with strides this week; default NEXT.stridesPerWeek (0 in the first days after a race, docs/decisions/fartlek-post-race-recovery.md). */
@@ -847,9 +839,6 @@ export function build(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay
       const c = seed.extra.cross.find((x) => x.day === wd);
       if (c && c.min > 0) items.push({ date: d, type: "cross", km: 0, durationMin: c.min, steps: null });
     }
-  } else if (shape.crossMin > 0) {
-    const free = days.find((d) => !items.some((it) => it.date === d));
-    if (free) items.push({ date: free, type: "cross", km: 0, durationMin: shape.crossMin, steps: null });
   }
   return items.sort((a, b) => a.date.localeCompare(b.date));
 }

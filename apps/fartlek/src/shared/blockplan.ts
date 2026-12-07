@@ -27,8 +27,6 @@ export const BLOCK = {
   maxEditWeeks: 6,
   /** Proven tolerance: the biggest run week of the last `lookbackWeeks`; counts in full for `fullWeeks`, then fades. */
   tolerance: { lookbackWeeks: 26, fullWeeks: 6, fadePerWeek: 0.02, floor: 0.6 },
-  /** Re-entry, below the tolerated peak: a week may grow this much, with the ramp up to COACH.rampRisk. */
-  reentryGrowth: NEXT.reentryGrowth,
   /** An A or B race within this many weeks of the block's start: planned with race mode instead. */
   raceWindowWeeks: 16,
   /** A block can start in the running week, from today, while this many of its days are left (Monday–Thursday). */
@@ -540,7 +538,7 @@ function scaleFor(seed: BlockSeed, goal: number): number {
   return lo;
 }
 
-interface Shape { scale: number; tempo: boolean; crossMin: number }
+interface Shape { scale: number; tempo: boolean }
 
 /**
  * Concrete weeks for a shape: volumes, then the key sessions week by week. The long run steps up from the
@@ -662,7 +660,7 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     const fitted = sub ? { thr, sub, short } : { thr: withinQuality(thr, fullKm, seed.refs), sub: null, short: null };
     const tempo = shape.tempo && !v.lighter && thr.length === 1 && !fitted.sub && !phase ? seed.tempoPace : null;
     const shapeOf = (km: number, long: number | null, q: Thr[]): WeekShape => ({ km, longKm: long, tempo,
-      ...(q.length ? fitted : { thr: [], sub: null, short: null }), crossMin: v.lighter ? 0 : shape.crossMin,
+      ...(q.length ? fitted : { thr: [], sub: null, short: null }),
       maxKm, ...strides, ...(phased && !thrGated ? { phase: phased } : {}) });
     const whole = aw && (!aw.runDays.length || v.km <= 0) ? [] : awayFit(build(runDays === ws.runDays ? ws : { ...ws, runDays }, shapeOf(v.km, longKm, thr)), aw);
     let built = whole;
@@ -847,7 +845,7 @@ export function suggestBlock(seed: BlockSeed): BlockSuggestion {
 
   const maxKm = volumes(seed, 1).reduce((s, v) => s + v.km, 0);
   const goalAsked = seed.goalKm;
-  const base: Shape = { scale: goalAsked != null && goalAsked < maxKm ? scaleFor(seed, goalAsked) : 1, tempo: false, crossMin: 0 };
+  const base: Shape = { scale: goalAsked != null && goalAsked < maxKm ? scaleFor(seed, goalAsked) : 1, tempo: false };
   const run = (id: BlockTryId, shape: Shape, params: BlockTry["params"] = {}, kms?: number[]) => {
     const weeks = weeksFor(seed, shape, kms);
     const e = evalOf(seed, weeks);

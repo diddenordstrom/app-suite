@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { plannedLoad } from "./load";
 import { addStrides, NEXT, type SuggestItem, type WeekSeed } from "./nextweek";
 import { suggestWeek } from "./blockplan";
-import { flattenSteps, hasStrides, parseSteps, resolveTarget, STRIDES, stepsText, stridesOf, withStrides, type StepRefs } from "./steps";
+import { flattenSteps, parseSteps, resolveTarget, STRIDES, stepsText, stridesOf, withStrides, type StepRefs, type WorkoutSteps } from "./steps";
+
+/** Whether any step is strides. */
+const hasStrides = (s: WorkoutSteps | null) => !!s?.items.some((it) => it.kind === "repeat" && it.work.target?.kind === "strides");
 import { intervalsDoc } from "./intervalsdoc";
 
 const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 135, easyHigh: 150, zones: null, easyPace: 330 };

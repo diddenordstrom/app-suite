@@ -39,7 +39,7 @@ async function api(p, init = {}) {
 }
 
 /**
- * The demo seed has no activity logs, so the fuel and sRPE charts would be empty. Log RPE on every run of
+ * The demo seed has no activity logs, so the fuel chart and the activity's effort would be empty. Log RPE on every run of
  * the last ~6 weeks and carbs on the long runs (45 → 65 g/h, one 2/10 bloating), as a runner would.
  */
 async function logSessions(runs) {
@@ -102,7 +102,7 @@ async function main() {
     settings,
     // Home: TodayCard/Score (readiness), week ring, next race, load card. Full HomeData.
     today: { home: { ...home, feel: null } },
-    // Trends: load (fitness/fatigue/form + dashed forecast + race), fuel, sRPE, best pace, critical speed.
+    // Trends: load (fitness/fatigue/form + dashed forecast + race), fuel, best pace, critical speed.
     load: { today: trends.today, load: trends.load, weekly: trends.weekly },
     pace: { today: trends.today, best: trends.best, cs: trends.cs, threshold: { current: trends.threshold.current } },
     fuel: { today: trends.today, log: trends.log },

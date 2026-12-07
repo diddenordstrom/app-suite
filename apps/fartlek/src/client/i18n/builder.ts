@@ -57,13 +57,9 @@ export const en = {
   "builder.editing": "Steps · {day}",
   "builder.done": "Done",
   "lib.save": "Save as template",
-  "lib.saveTitle": "Save as template",
   "lib.name": "Name",
-  "lib.saved": "Saved to your templates.",
   "lib.mine": "Mine",
   "lib.remove": "Remove template {name}",
-  "lib.manage": "Your templates",
-  "lib.none": "No templates of your own yet. Build a session and pick Save as template.",
 };
 
 export const sv: Record<keyof typeof en, string> = {
@@ -124,11 +120,7 @@ export const sv: Record<keyof typeof en, string> = {
   "builder.editing": "Steg · {day}",
   "builder.done": "Klar",
   "lib.save": "Spara som mall",
-  "lib.saveTitle": "Spara som mall",
   "lib.name": "Namn",
-  "lib.saved": "Sparad bland dina mallar.",
   "lib.mine": "Mina",
   "lib.remove": "Ta bort mallen {name}",
-  "lib.manage": "Dina mallar",
-  "lib.none": "Inga egna mallar än. Bygg ett pass och välj Spara som mall.",
 };

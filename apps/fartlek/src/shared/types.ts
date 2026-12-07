@@ -9,10 +9,6 @@ export interface User {
   name: string | null;
 }
 
-export function displayName(u: Pick<User, "name" | "email" | "sub">): string {
-  return u.name || u.email || u.sub;
-}
-
 /** HR zone upper bounds in bpm for zones 1–4 (zone 5 is everything above). */
 export type ZoneBounds = [number, number, number, number];
 
@@ -207,7 +203,7 @@ export interface Threshold { id: number; effectiveDate: ISODate; paceSecPerKm: n
 export const PAIN_AREAS = ["calf", "knee", "shin", "foot", "hip", "achilles", "hamstring", "back", "other"] as const;
 export interface PainEntry { id: number; date: ISODate; activityId: string | null; area: string; level: number; note: string | null }
 
-/** The daily check-in. Only soreness feeds today's form; old sleep and mood columns stay in the database unused. */
+/** The daily check-in. Only soreness feeds today's form; sleep comes from Garmin (`Wellness.sleepScore`). */
 export interface Checkin { date: ISODate; soreness: number | null; feel: "fresh" | "normal" | "heavy" | null; note: string | null }
 
 export interface Wellness {

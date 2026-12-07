@@ -361,9 +361,7 @@ export const activityLogs = sqliteTable("activity_logs", {
 export const checkins = sqliteTable("checkins", {
   userId: userRef(),
   date: text("date").notNull(),
-  sleep: integer("sleep"),
   soreness: integer("soreness"),
-  mood: integer("mood"),
   /** How the body feels before a key session on a low-form day: fresh / normal / heavy (decision fartlek-today). */
   feel: text("feel"),
   note: text("note"),

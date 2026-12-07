@@ -7,7 +7,7 @@ import { activityLoad, edwardsTrimp, formPct, formState, plannedDayLoad, pmc, pl
 import { easyScore, gradeEasy, zoneOf, zoneSecsFromStream, zonesFromLthr, zonesFromMaxHr, paceInBand, intensityDistribution } from "./zones";
 import { intervalLaps, rangeCheck, thresholdOn, sessionPoint, proposeThreshold } from "./threshold";
 import { painTrends, trendOf, readiness, goalPace, neededThreshold, countdown, type ReadinessInput } from "./recovery";
-import { displayName, parseSettings, DEFAULT_SETTINGS, type Activity, type Workout, type Wellness } from "./types";
+import { parseSettings, DEFAULT_SETTINGS, type Activity, type Workout, type Wellness } from "./types";
 
 const act = (p: Partial<Activity> & { id: string; date: string; km?: number }): Activity => ({
   name: "Run", typeKey: "running", startTimeLocal: `${p.date} 07:00:00`, distanceM: (p.km ?? 0) * 1000, durationS: (p.km ?? 0) * 330,
@@ -32,10 +32,6 @@ describe("week numbers", () => {
 });
 
 describe("types", () => {
-  it("displayName falls back", () => {
-    expect(displayName({ name: null, email: "a@b", sub: "x" })).toBe("a@b");
-    expect(displayName({ name: null, email: null, sub: "x" })).toBe("x");
-  });
   it("settings validation", () => {
     expect(parseSettings({ ...DEFAULT_SETTINGS, zones: [120, 140, 155, 170] })).not.toBeNull();
     expect(parseSettings({ ...DEFAULT_SETTINGS, zones: [140, 120, 155, 170] })).toBeNull();

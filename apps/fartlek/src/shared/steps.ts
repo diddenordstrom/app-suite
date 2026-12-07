@@ -394,6 +394,3 @@ export function stridesOf(s: WorkoutSteps | null): { base: StepDef; reps: number
   if (b.rest?.target?.kind !== "jog" || b.rest.min !== STRIDES.restMin) return null;
   return { base: a.step, reps: b.times };
 }
-
-/** Whether any step is strides (the week chips' "+ strides"). */
-export const hasStrides = (s: WorkoutSteps | null) => !!s?.items.some((it) => it.kind === "repeat" && it.work.target?.kind === "strides");

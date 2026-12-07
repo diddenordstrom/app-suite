@@ -59,12 +59,7 @@ function useNarrow(): boolean {
 
 /* ---------- Profile bar ---------- */
 
-/** The session's shape: width by time, height by intensity. Used in the builder and on session chips. */
-export function StepProfile({ steps, refs, className, height = 48 }: { steps: WorkoutSteps; refs: StepRefs; className?: string; height?: number }) {
-  const segs = useMemo(() => profile(steps, refs), [steps, refs]);
-  return <ProfileBars segs={segs} className={className} height={height} />;
-}
-
+/** The session's shape: width by time, height by intensity. */
 function ProfileBars({ segs, className, height }: { segs: Segment[]; className?: string; height: number }) {
   return (
     <div aria-hidden className={cn("flex items-end gap-px", className)} style={{ height }}>
