@@ -65,7 +65,7 @@ export const en = {
   "easy.pace": "Easy pace",
   "easy.title": "Easy runs",
   "easy.bandEmpty": "Needs two easy runs with heart rate detail",
-  "easy.paceEmpty": "Needs two runs scored ≥ 90% easy",
+  "easy.paceEmpty": "Needs two runs scored ≥ 80% easy",
   "easy.setBand": "Set an easy band to compare pace at the same heart rate:",
 
   "durability.title": "Durability",
@@ -384,7 +384,7 @@ export const sv: Record<keyof typeof en, string> = {
   "easy.pace": "Lugnt tempo",
   "easy.title": "Lugna pass",
   "easy.bandEmpty": "Kräver två lugna pass med pulsdetaljer",
-  "easy.paceEmpty": "Kräver två pass med minst 90 % lugnt",
+  "easy.paceEmpty": "Kräver två pass med minst 80 % lugnt",
   "easy.setBand": "Ställ in ett lugnt pulsintervall för att jämföra tempo på samma puls:",
 
   "durability.title": "Uthållighet",

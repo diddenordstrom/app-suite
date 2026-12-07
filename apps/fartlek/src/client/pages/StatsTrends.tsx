@@ -225,7 +225,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
   const monthMean = full.length ? full.reduce((s, m) => s + m.km, 0) / full.length : null;
   const thisMonth = data.monthly.find((m) => m.partial);
 
-  const easyGood = data.easy.filter((r) => r.score != null && r.score >= 0.9 && r.pace);
+  const easyGood = data.easy.filter((r) => r.score != null && r.score >= EASY_GRADE.ok && r.pace);
   const band = data.easy.filter((r) => r.bandPace);
   const easyPts = (settings.easyLow && settings.easyHigh ? band.map((r) => ({ date: r.date, value: r.bandPace })) : easyGood.map((r) => ({ date: r.date, value: r.pace })));
   const easyEnds = ends(easyPts);
