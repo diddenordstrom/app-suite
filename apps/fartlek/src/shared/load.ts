@@ -93,7 +93,8 @@ export function activityLoad(a: Pick<Activity, "typeKey" | "isRun" | "distanceM"
 /** Threshold pace (sec/km, 5:00/km) a planned load assumes when the runner has none set yet. */
 export const FALLBACK_THRESHOLD_PACE = 300;
 
-const PLAN_IF: Record<WorkoutType, number> = { easy: 0.72, long: 0.75, threshold: 0.9, intervals: 0.92, race: 1.0, cross: 0.6, strength: 0.55, rest: 0 };
+/** Intensity (share of threshold) a planned session of each type is loaded at; `cross` also loads the weekly other-sports habit. */
+export const PLAN_IF: Record<WorkoutType, number> = { easy: 0.72, long: 0.75, threshold: 0.9, intervals: 0.92, race: 1.0, cross: 0.6, strength: 0.55, rest: 0 };
 
 /** Intensity of one step's target relative to threshold (1.0 = threshold), for planned load. */
 export function stepIntensity(target: StepTarget | null, t: Threshold | null): number {

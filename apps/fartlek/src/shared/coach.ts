@@ -1,4 +1,4 @@
-import { FORM, plannedDayLoad, SPORT_FACTORS, type DayLoad } from "./load";
+import { FORM, PLAN_IF, plannedDayLoad, SPORT_FACTORS, type DayLoad } from "./load";
 import type { WorkoutSteps } from "./steps";
 import type { Threshold, WorkoutType } from "./types";
 
@@ -34,13 +34,13 @@ export const COACH = {
   marathonTwoWeeks: 1.3,
   /** Race mode: an A or B race inside the block or up to `afterDays` after it; race-day form goal (% of fitness). */
   race: { low: FORM.fresh, high: 20, afterDays: 28 },
-  /** Other sports: intensity of the weekly habit, and the weeks of history the habit is the mean of. */
-  cross: { intensity: 0.65, historyWeeks: 6 },
+  /** Other sports: the weeks of history the weekly habit is the mean of. It is loaded as a planned cross session (`PLAN_IF.cross`). */
+  cross: { historyWeeks: 6 },
 } as const;
 
-/** Load of `min` minutes a week of other sports, per day. */
+/** Load of `min` minutes a week of other sports, per day: at a planned cross session's intensity, as "other". */
 export const crossLoadPerDay = (min: number): DayLoad => {
-  const load = ((min / 60) * COACH.cross.intensity ** 2 * 100) / 7;
+  const load = ((min / 60) * PLAN_IF.cross ** 2 * 100) / 7;
   return { fitness: load * SPORT_FACTORS.other.fitness, fatigue: load * SPORT_FACTORS.other.fatigue };
 };
 
