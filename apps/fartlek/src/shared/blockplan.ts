@@ -75,6 +75,20 @@ export function tolerance(weeks: { weekStart: ISODate; km: number }[]): Toleranc
 /** Most km a week can have, with re-entry up to the tolerated load (`weekCapWith` in nextweek.ts). */
 export const blockWeekCap = (kmBefore: number[], tolKm: number) => weekCapWith(kmBefore, tolKm);
 
+/**
+ * The most km the engine's growth rules give a week, for the ▲ on Statistik (docs/decisions/fartlek-period-stats.md): `before` is
+ * the run km of the weeks before it (up to `BLOCK.tolerance.lookbackWeeks`, oldest first; planned km where not yet run, as the
+ * engine reads them). The cap with re-entry up to the tolerated load (`weekCapWith`, which holds the low-volume step), or in a
+ * build or specific week of an A marathon's plan `marathonWeekCap`, which may also go back to the level before a lighter week.
+ * Null with nothing run or planned in the three weeks before: there is nothing to grow from.
+ */
+export function engineWeekCap(before: { weekStart: ISODate; km: number }[], marathonBuild: boolean): number | null {
+  const kmBefore = before.map((w) => w.km);
+  if (!kmBefore.slice(-3).some((k) => k > 0)) return null;
+  const tolKm = tolerance(before).km;
+  return marathonBuild ? Math.max(marathonWeekCap(kmBefore, tolKm).cap, kmBefore.at(-2) ?? 0) : blockWeekCap(kmBefore, tolKm).cap;
+}
+
 export interface BlockSeed {
   /** The first week to plan: the block's start, or the first week not started when re-planning. */
   startWeek: ISODate;

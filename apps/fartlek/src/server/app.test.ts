@@ -1334,9 +1334,10 @@ describe("period stats", () => {
     // This week, then planned weeks up to four ahead; the plan six weeks out is past the window.
     expect(s.weeks.at(-1)!.weekStart).toBe(addDays(ws, 14));
     expect(s.weeks.filter((w) => w.future).map((w) => w.plannedKm)).toEqual([20, 30]);
-    expect(s.weeks.find((w) => w.current)).toMatchObject({ plannedKm: 20, ramp: null });
-    // 30 km after two weeks of 20: +50 %, over the 10 % rule.
-    expect(s.weeks.at(-1)!.ramp).toBe(0.5);
+    expect(s.weeks.find((w) => w.current)).toMatchObject({ plannedKm: 20, overCap: null });
+    expect(s.weeks.find((w) => w.future)).toMatchObject({ plannedKm: 20, overCap: null });
+    // 30 km after two weeks of 20 (and nothing run before): over what the engine would plan, which holds the level of 20.
+    expect(s.weeks.at(-1)!.overCap).toBe(20);
     expect(s.weeks.length).toBe(8);
     // A past period gets no weeks ahead.
     const past = await (await a.request(`/api/stats?from=${addDays(ws, -14)}&to=${addDays(ws, -8)}`)).json() as Stats;

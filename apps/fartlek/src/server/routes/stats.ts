@@ -8,9 +8,12 @@ import { blockEnd, blockOn } from "../../shared/blocks";
 import { plannedKmOf } from "../../shared/compliance";
 import { thresholdOn } from "../../shared/threshold";
 import { KEY_TYPES, RUN_WORKOUT_TYPES, type Activity } from "../../shared/types";
-import { AHEAD_WEEKS, MIN_WEEKS, rampOver, type BandSecs, type Period, type PeriodTotals, type RunRow, type StatsResponse, type StatsWeek } from "../../shared/periodstats";
+import { AHEAD_WEEKS, MIN_WEEKS, overCap, type BandSecs, type Period, type PeriodTotals, type RunRow, type StatsResponse, type StatsWeek } from "../../shared/periodstats";
 import { BadRequest, isDate, router } from "./util";
 import { r1, r2 } from "../../shared/num";
+import { BLOCK, engineWeekCap } from "../../shared/blockplan";
+import { buildPhaseFrom, planRaceFor } from "../raceplan";
+import { kmByDay } from "./blocks";
 
 /** Longest period accepted, in days. */
 export const MAX_PERIOD_DAYS = 400;
@@ -96,14 +99,39 @@ export function weekWindow(ctx: Ctx, a: Period, ahead: "block" | "weeks", blocks
   return { first, last };
 }
 
+/**
+ * The engine's cap (`engineWeekCap`) on each week from `from` to `last`, read as the engine reads the weeks before one: run km up to
+ * today, planned km after; in an A marathon plan's build and specific weeks the marathon's cap.
+ */
+function engineCaps(ctx: Ctx, from: ISODate, last: ISODate, blocks: { startWeek: ISODate; weeks: number }[]): Map<ISODate, number | null> {
+  const caps = new Map<ISODate, number | null>();
+  if (from > last) return caps;
+  const L = BLOCK.tolerance.lookbackWeeks, start = addDays(from, -7 * L);
+  const km = kmByDay(ctx, start, addDays(last, -1));
+  const weeks = Array.from({ length: daysBetween(start, last) / 7 }, (_, i) => {
+    const ws = addDays(start, 7 * i);
+    let sum = 0;
+    for (let d = 0; d < 7; d++) sum += km.get(addDays(ws, d)) ?? 0;
+    return { weekStart: ws, km: r1(sum) };
+  });
+  for (let ws = from; ws <= last; ws = addDays(ws, 7)) {
+    const j = daysBetween(start, ws) / 7;
+    const pr = planRaceFor(ctx, ws);
+    const buildFrom = pr?.kind === "marathon" ? buildPhaseFrom(ctx, pr, blockOn(ws, blocks)?.startWeek ?? ws) : null;
+    caps.set(ws, engineWeekCap(weeks.slice(j - L, j), buildFrom != null && ws >= buildFrom));
+  }
+  return caps;
+}
+
 function weeksOf(ctx: Ctx, a: Period, ahead: "block" | "weeks", bandsOf: (x: Activity) => BandSecs): StatsWeek[] {
   const blocks = repo.listBlocks(ctx.db, ctx.userId);
   const { first, last } = weekWindow(ctx, a, ahead, blocks);
-  // Two weeks before the first are read for the ramp rule.
-  const sums = weekSummaries(ctx, addDays(first, -14), addDays(last, 6));
+  const sums = weekSummaries(ctx, first, addDays(last, 6));
   const runs = repo.listActivities(ctx.db, ctx.userId, { from: first, to: addDays(last, 6) }).filter((x) => x.isRun);
   const thisWeek = weekStartOf(ctx.today, ctx.settings.weekStart);
-  return sums.flatMap((w, i) => {
+  // A planned week is flagged past the engine's own cap, so the ▲ never marks a week the engine would plan.
+  const caps = engineCaps(ctx, first > thisWeek ? first : thisWeek, last, blocks);
+  return sums.flatMap((w) => {
     if (w.weekStart < first || w.weekStart > last) return [];
     const end = addDays(w.weekStart, 6);
     const inWeek = runs.filter((x) => x.date >= w.weekStart && x.date <= end);
@@ -118,7 +146,7 @@ function weeksOf(ctx: Ctx, a: Period, ahead: "block" | "weeks", bandsOf: (x: Act
       km: future ? 0 : r1(w.actualKm), plannedKm: w.targetKm != null ? r1(w.targetKm) : null, current, future,
       longestKm: r1(Math.max(0, ...inWeek.map((x) => x.distanceM)) / 1000),
       intensity: { low: Math.round(intensity.low), mid: Math.round(intensity.mid), high: Math.round(intensity.high) },
-      ramp: future || current ? rampOver(w.targetKm, [sums[i - 1]?.targetKm ?? null, sums[i - 2]?.targetKm ?? null]) : null,
+      overCap: future || current ? overCap(w.targetKm, caps.get(w.weekStart) ?? null) : null,
     }];
   });
 }
