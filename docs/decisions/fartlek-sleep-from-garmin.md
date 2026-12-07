@@ -1,9 +1,9 @@
 ---
 title: Fartlek takes sleep from Garmin, not from the check-in
-summary: Today's form uses Garmin's sleep score (under 60 is poor); the sleep question is gone from the daily check-in; old manual values are only a fallback
+summary: Today's form uses Garmin's sleep score (under 60 is poor); the sleep question is gone from the daily check-in, and the old manual sleep values were dropped
 type: decision
 status: accepted
-updated: 2026-11-11
+updated: 2026-12-07
 ---
 
 # Fartlek takes sleep from Garmin, not from the check-in
@@ -16,6 +16,7 @@ updated: 2026-11-11
 - In the form score, a sleep score under `POOR_SLEEP_SCORE` (60, Garmin's "poor" band) costs 1 point. Only the latest night within today or yesterday counts.
 - The daily check-in no longer asks about sleep. Soreness and mood stay manual, since the watch can't know them.
 - Check-ins saved before this change keep their sleep value and still count (1 point off for ≤ 2/5), but only when Garmin has no score for those days.
+  *Corrected 2026-12-07:* the code no longer read those values (nor mood) at all; the unused `checkins.sleep` and `checkins.mood` columns were dropped in migration `0038_drop_checkin_sleep_mood`. The check-in keeps soreness, feel and a note.
 - Sleep only affects the form score, not the verdict, as before. Home shows the score as its own row.
 - The last 7 days are refetched on sync while a day has no sleep score, so older rows fill in once and watches that don't track sleep cost a few extra calls per sync.
 

@@ -3,7 +3,7 @@ title: Fartlek adapts at week level: Monday check-in, reasons for misses, pause 
 summary: How the block engine reacts to struck, moved, short and too-hard sessions: evaluate per week not per day, ask why after two misses in a row, a pause repeats the week and shifts the block, a skipped easy run may lift the long run slightly past the 30-day rule
 type: decision
 status: accepted
-updated: 2026-11-24
+updated: 2026-12-07
 ---
 
 # Fartlek adapts at week level: Monday check-in, reasons for misses, pause by repeating the week
@@ -33,6 +33,7 @@ Mocked in the Claude Design canvas **"Fartlek – Måndagscheck-in"**: a normal 
 - **Missed week: ask first, recommend after.** The card shows only the question and the reason chips. Picking a reason expands the card with a short transition (reduced motion respected) into the recommendation, the block diff, the effect and Acceptera / Ignorera. More chips can be picked and the recommendation follows them, with a line saying what it is based on ("utifrån sjuk, stressad"):
   - sjuk or ont/skada: pause a week (repeat the week as re-entry, the block grows by a week)
   - stressad or trött: the same week again, lighter (about 80 %), nothing caught up
+    *Corrected 2026-12-07:* the code never used "about 80 %" (the unused `REVIEW.lighterShare` is gone). The lighter answer re-plans with `light`, so the week follows the lighter-week rule of [one build window](fartlek-form-window.md): it starts at `TUNE.lighter.volume` (70 % of the week before) and is made lighter, down to `BLOCK.recover.minShare` (40 %), until form at the week's end is back at the top of the build band (−10 %). That rule is the intended one.
   - only resa, ingen tid or annat: the week again as planned
   Skada adds "where does it hurt?"; sjuk with stress adds that nothing is caught up. "Justera själv i stället" is always there.
 - **The long-run extra km is not explained by default.** The card shows only "16 km → 17 km" and a small "Varför?". It unfolds a box: the skipped run and being rested, the 10 % rule and its study, that up to 15 % after an unexplained miss is Fartlek's own judgement and not the study's, that it is never done after illness, pain or stress, and "Behåll 16 km". The same fact would otherwise crowd the card on every normal Monday.

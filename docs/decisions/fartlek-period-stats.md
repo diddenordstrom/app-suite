@@ -3,7 +3,7 @@ title: Fartlek period stats: time in zone, threshold and target pace over any pe
 summary: Statistik with two tabs and their own pickers. Period ("Vad gjorde jag?") sums a week, month, block, 12 weeks or custom range, stepped with arrows (km per week with plan and weeks ahead, time in HR zone and against threshold and target pace on grade-adjusted pace, weekly split, plan against actual); Utveckling ("Blir jag bättre?") draws every trend curve over 3 or 6 months (the default), a year or everything, on one shared time axis
 type: decision
 status: accepted
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # Fartlek period stats: time in zone, threshold and target pace over any period
@@ -86,7 +86,7 @@ A new page, built beside Trends first. Trends stays until the new page covers wh
    - **The overview** above them answers each question in a word ("Lagom"/the form state, "Ja", "Står still", "Inte just nu", "Håll koll", "Snart"), a number and the curve's shape; a tap scrolls to the section. The words come from the same numbers as the cards: the form state, the threshold estimate's change over the range (±1 s), resting HR over the first and last seven days (+3 bpm or rising pain is "Håll koll"), and easy pace (±2 s, at least three runs).
    - **Threshold pace and HR in one card**, pace on top and HR under it on the same time axis, the HR in the headline's label.
    - **Critical speed and best pace per duration became one card**, "Fart och bästa insatser": best pace at 1 min, 5 min, 20 min and 1 h this block (or 6 weeks) against the one before, critical speed as a key figure only when it rests on a test or on efforts with D′ ≥ 100 m and R² ≥ 0.9, otherwise one line saying what would give a value; the curve, the table and the critical speed details behind "Visa kurvan och detaljer". The key figure was mostly "not enough data" for a runner whose hard running is threshold intervals, and the curve was rarely read.
-   - **Felt effort (sRPE against measured load) is gone** from Utveckling; it was rarely read. The API still returns it.
+   - **Felt effort (sRPE against measured load) is gone** from Utveckling; it was rarely read. The API still returns it. *Corrected 2026-12-07:* it no longer does; the `srpe` series is gone from `GET /api/trends` (and so from the MCP's `get_trends`), and the portfolio's Fartlek landing no longer shows its copy of the card. The per-activity sRPE on the activity page stays.
    - **Cards waiting for data** (durability and fuel under two runs in the range, same session under its minimum) are rows in one "Kommer när det finns data" card, each with a count and what to do, and become full cards once they have it. They matter later in a marathon build.
    - **VO2max** now shares the range's time axis too.
    - **Cadence** (added the same day): a curve under *Håller jag längre?*, beside easy runs. Neither tab had it. It is the easy runs' cadence only, from the stored laps weighted by time with laps under 100 spm (walking) left out (`lapCadence`), since cadence rises with pace and only easy runs are run at a comparable pace. No better direction, so the change is not coloured.
