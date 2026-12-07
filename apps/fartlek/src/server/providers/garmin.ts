@@ -26,9 +26,10 @@ export interface TokenStore {
 /**
  * A token lasts a day, so one request a day is all a working key needs. After Garmin answers a token
  * request with a 5xx (it refuses a key from a server it has flagged, docs/decisions/fartlek-connectors.md),
- * every retry keeps the flag alive: no new request for `ms`, and "Synka nu" gets one try per `manualMs`.
+ * every retry keeps the flag alive: no new request for `ms`, "Synka nu" included. Saving a new key is the
+ * only way past it (routes/settings.ts).
  */
-export const TOKEN_BACKOFF = { ms: 24 * 3600_000, manualMs: 3600_000 };
+export const TOKEN_BACKOFF = { ms: 24 * 3600_000 };
 
 type FetchFn = typeof fetch;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -125,8 +126,6 @@ export function dateChunks(sorted: ISODate[], size = 7): [ISODate, ISODate][] {
 
 export function createGarminProvider(opts: {
   baseUrl: string; apiKey: string; tokens: TokenStore; fetchFn?: FetchFn;
-  /** The runner pressed "Synka nu": during a back-off one try an hour is allowed. */
-  manual?: boolean;
   now?: () => number;
 }): Provider {
   const fetchFn = opts.fetchFn ?? fetch;
@@ -136,7 +135,7 @@ export function createGarminProvider(opts: {
     if (cached && cached.exp - now() > 3600_000) return cached.token;
     const b = opts.tokens.backoff?.() ?? { blockedUntil: null, triedAt: null };
     const t = now();
-    if (b.blockedUntil && t < b.blockedUntil && !(opts.manual && t - (b.triedAt ?? 0) >= TOKEN_BACKOFF.manualMs)) {
+    if (b.blockedUntil && t < b.blockedUntil) {
       throw new GarminError("Garmin refused this server's token requests, so Fartlek waits before asking again.", 503);
     }
     opts.tokens.setBackoff?.({ triedAt: t });

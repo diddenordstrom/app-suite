@@ -18,7 +18,7 @@ function memoryStore(): TokenStore & { state: { blockedUntil: number | null; tri
 }
 
 describe("Garmin token back-off", () => {
-  it("after a 5xx sends no token request for a day; Sync now gets one try an hour; a token clears it", async () => {
+  it("after a 5xx sends no token request for a day, Sync now included; a token after that clears it", async () => {
     let clock = 1_000_000_000_000;
     let answer = 500;
     let tokenCalls = 0;
@@ -33,29 +33,22 @@ describe("Garmin token back-off", () => {
       return Response.json([]);
     }) as typeof fetch;
     const tokens = memoryStore();
-    const provider = (manual = false) => createGarminProvider({ baseUrl: "https://g.test", apiKey: "k", tokens, fetchFn, manual, now: () => clock });
+    const provider = () => createGarminProvider({ baseUrl: "https://g.test", apiKey: "k", tokens, fetchFn, now: () => clock });
 
     await expect(provider().activities(0)).rejects.toThrow(/refusing this server/);
     expect(tokenCalls).toBe(1);
     expect(tokens.state.blockedUntil).toBe(clock + TOKEN_BACKOFF.ms);
 
-    // Automatic syncs and an early "Sync now" don't reach Garmin.
-    clock += 10 * 60_000;
+    // Any sync during the day doesn't reach Garmin.
+    clock += 23 * 3600_000;
     await expect(provider().activities(0)).rejects.toThrow(/waits before asking again/);
-    await expect(provider(true).activities(0)).rejects.toThrow(/waits before asking again/);
     expect(tokenCalls).toBe(1);
 
-    // An hour after the last try, "Sync now" may try; another refusal starts a new day of waiting.
-    clock += TOKEN_BACKOFF.manualMs;
-    await expect(provider(true).activities(0)).rejects.toThrow(/refusing this server/);
-    expect(tokenCalls).toBe(2);
-    expect(tokens.state.blockedUntil).toBe(clock + TOKEN_BACKOFF.ms);
-
-    // After the day, the automatic sync tries again, and a token ends the back-off.
-    clock += TOKEN_BACKOFF.ms + 1;
+    // After the day it tries again; a token ends the back-off.
+    clock += 3600_000 + 1;
     answer = 200;
     expect(await provider().activities(0)).toEqual([]);
-    expect(tokenCalls).toBe(3);
+    expect(tokenCalls).toBe(2);
     expect(tokens.state.blockedUntil).toBeNull();
   });
 

@@ -164,14 +164,13 @@ export async function syncProvider(
 }
 
 /** The user's Garmin provider, with the short-lived token cached encrypted in the DB. */
-export function garminProviderFor(db: Db, config: Config, userId: number, opts: { manual?: boolean } = {}): Provider | null {
+export function garminProviderFor(db: Db, config: Config, userId: number): Provider | null {
   const acc = db.select().from(t.garminAccounts).where(eq(t.garminAccounts.userId, userId)).get();
   if (!acc) return null;
   const cipher = createCipher(config.masterKey);
   return createGarminProvider({
     baseUrl: config.garminBaseUrl,
     apiKey: cipher.decrypt(acc.keyEnc),
-    manual: opts.manual,
     tokens: {
       get() {
         const a = db.select().from(t.garminAccounts).where(eq(t.garminAccounts.userId, userId)).get();
@@ -252,14 +251,13 @@ export function createSyncRunner(db: Db, config: Config, now: () => number = Dat
   }
 
   /** Start a sync, or join the one already running. Null when no source is connected. */
-  /** `manual`: "Synka nu", which may try Garmin once an hour during a token back-off. */
-  function run(userId: number, given?: Provider | null, opts: { manual?: boolean } = {}): Promise<SyncOutcome> | null {
+  function run(userId: number, given?: Provider | null): Promise<SyncOutcome> | null {
     const running = inFlight.get(userId);
     if (running) return running;
     const src = source(userId);
     const provider = given !== undefined ? given
       : src?.name === "intervals" ? intervalsProviderFor(db, config, userId)
-      : src?.name === "garmin" ? garminProviderFor(db, config, userId, opts) : null;
+      : src?.name === "garmin" ? garminProviderFor(db, config, userId) : null;
     if (!provider) return null;
     const name: SourceName = src?.name ?? "garmin";
     lastAttempt.set(userId, now());

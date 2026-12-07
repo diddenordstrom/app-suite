@@ -160,7 +160,7 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
     const userId = uid(c);
     const auto = c.req.query("auto") === "1";
     if (auto && !syncer.isSyncing(userId) && !syncer.autoDue(userId)) return c.json({ skipped: true });
-    const running = syncer.run(userId, undefined, { manual: !auto });
+    const running = syncer.run(userId);
     if (!running) throw new BadRequest("Connect Garmin or intervals.icu in Settings first");
     const out = await running;
     // Not 502: Cloudflare swaps an origin 502 for its own HTML page and the message is lost.

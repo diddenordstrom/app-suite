@@ -18,7 +18,7 @@ Tested from the server and from another network in December 2026: a made-up key 
 
 A token lasts a day, so a working key needs one token request a day. While the exchange failed, Fartlek asked again on every visit (hourly), every "Synka nu" and every 15 minutes for two hours each morning, which likely kept the flag alive. Now ([garmin.ts](../../apps/fartlek/src/server/providers/garmin.ts) `TOKEN_BACKOFF`):
 
-- After a 5xx on the token request, no new request for 24 hours. "Synka nu" may try once an hour; a new refusal starts a new day. The Garmin card says when the next try is.
+- After a 5xx on the token request, no new request for 24 hours, "Synka nu" included: at most one try a day. The Garmin card says when the next try is.
 - A wrong key (401/403) starts no back-off, and saving a new key clears it.
 - The morning notification goes out at once when the sync fails, instead of waiting two hours for a night that won't come.
 
