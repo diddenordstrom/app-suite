@@ -23,7 +23,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@vitest/coverage-v8": "^5.1.0",
     "drizzle-kit": "^0.31.11",
@@ -46,7 +46,7 @@
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
     "rrule": "^2.8.1",
-    "sharp": "^0.35.5",
-    "tailwind-merge": "^3.7.1"
+    "sharp": "^0.35.6",
+    "tailwind-merge": "^3.7.3"
   }
 }
