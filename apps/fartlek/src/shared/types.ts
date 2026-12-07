@@ -197,6 +197,8 @@ export interface Block {
 /** Sessions a block's "key sessions" count (races are reminders, not part of a block's plan). */
 export const BLOCK_KEY_TYPES: WorkoutType[] = ["long", "threshold", "intervals"];
 
+/** One weigh-in. */
+export interface BodyWeight { date: ISODate; kg: number }
 export interface Threshold { id: number; effectiveDate: ISODate; paceSecPerKm: number | null; hr: number | null }
 
 export const PAIN_AREAS = ["calf", "knee", "shin", "foot", "hip", "achilles", "hamstring", "back", "other"] as const;

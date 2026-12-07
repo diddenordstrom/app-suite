@@ -6,10 +6,11 @@ import { api, useAction, useApi } from "../http";
 import { useReloadOnSync, useSync } from "../garminSync";
 import { useFmt, useSettings } from "../prefs";
 import { HomeSkeleton } from "../skeletons";
-import { Badge, BusyButton, Button, Card, CardTitle, Dialog, EmptyState, ErrorText, InfoTip, LineChart, Ring, SegmentedControl, Stat, Sparkline } from "../ui";
+import { Badge, BusyButton, Button, Card, CardTitle, Dialog, EmptyState, ErrorText, InfoTip, Input, LineChart, Ring, SegmentedControl, Stat, Sparkline } from "../ui";
 import { EasyBadge, GearIcon, OutcomeBadge, StatusBadge, SyncIcon, fmtAgo, fmtCountdown, fmtDay, workoutText, painArea } from "../bits";
 import { locale, t, tm, tn } from "../i18n";
 import type { HomeData } from "../types";
+import type { BodyWeight } from "@/shared/types";
 import { fmtClock, fmtDuration } from "@/shared/format";
 import { KEY_TYPES, type Msg } from "@/shared/types";
 import { toDate, todayIn, weekNumber, weekStartOf } from "@/shared/dates";
@@ -387,7 +388,15 @@ function ThresholdBox({ data, onSaved }: { data: HomeData; onSaved: () => void }
 
 function CheckinForm({ today, onSaved }: { today: string; onSaved: () => void }) {
   const [v, setV] = useState<{ soreness?: number }>({});
-  const save = useAction(() => api(`/checkins/${today}`, { method: "PUT", body: v }), onSaved);
+  const [kg, setKg] = useState("");
+  const weights = useApi<BodyWeight[]>("/weights");
+  const last = weights.data?.at(-1);
+  const save = useAction(async () => {
+    const w = kg.trim() === "" ? null : Number(kg.replace(",", "."));
+    if (w != null && !(w >= 30 && w <= 250)) throw new Error(t("weight.invalid"));
+    if (Object.keys(v).length) await api(`/checkins/${today}`, { method: "PUT", body: v });
+    if (w != null) await api(`/weights/${today}`, { method: "PUT", body: { kg: w } });
+  }, onSaved);
   const scale = (k: "soreness", label: string, hint: string) => (
     <div className="flex items-center justify-between gap-2">
       <span className="text-sm"><span className="block">{label}</span><span className="block text-xs text-muted-foreground">{hint}</span></span>
@@ -402,8 +411,12 @@ function CheckinForm({ today, onSaved }: { today: string; onSaved: () => void })
   return (
     <div className="space-y-3">
       {scale("soreness", t("checkin.soreness"), t("checkin.sorenessHint"))}
+      <label className="flex items-center justify-between gap-2 text-sm">
+        <span>{t("weight.checkin")}</span>
+        <Input className="w-24 text-right" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} placeholder={last ? String(last.kg) : ""} />
+      </label>
       <div className="flex items-center gap-2 pt-1">
-        <BusyButton busy={save.busy} disabled={!Object.keys(v).length} onClick={() => save.run()}>{t("checkin.save")}</BusyButton>
+        <BusyButton busy={save.busy} disabled={!Object.keys(v).length && !kg.trim()} onClick={() => save.run()}>{t("checkin.save")}</BusyButton>
         <ErrorText>{save.error}</ErrorText>
       </div>
     </div>

@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-07 · decision · Fartlek: body weight history and kcal per run ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Pil: a manual dart scorer with statistics per group ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: one easy rule, zones 1–2 at 80 % ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: Connections as one kind of row in two groups ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-07 · decision · Fartlek: back off Garmin's token requests after a refusal ([log/2026-12.md](log/2026-12.md))
 - 2026-12-06 · decision · Fartlek: intervals.icu can stand in for Garmin as the source ([log/2026-12.md](log/2026-12.md))
 - 2026-12-06 · decision · Fartlek: cross sessions name their sport, yoga carries no load, icons per session type ([log/2026-12.md](log/2026-12.md))
-- 2026-12-06 · decision · Fartlek: FIT upload and a Connections section in Settings ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -34,6 +34,7 @@
 - [Fartlek's block editor coaches on form and km ramp before saving](decisions/fartlek-block-coach.md): The block editor projects form (TSB) and the weekly km ramp (ACWR) for the text being typed and suggests changes in a fixed order; other sports count as a weekly habit; quick-add, a list view and a week calendar sit beside the text, which can hold steps inline _(decision · accepted · 2026-11-12)_
 - [Fartlek plans in goal-driven blocks, re-simulated week by week](decisions/fartlek-block-goals.md): Föreslå block" plans a 2–4 week block as a whole with a km goal, capped by proven tolerance instead of a flat +10 %; "Räkna om resten" re-plans the weeks not started toward the goal; no build block near a race or just after one _(decision · accepted · 2026-11-24)_
 - [Fartlek blocks rise through the block and are scaled by bisection, and extra run days are offered only when they change the plan](decisions/fartlek-block-progression.md): Build weeks follow a ramp of the proven load (100 % → 105 % → 110 %) before a lighter week; a too-hard block is scaled down by bisection so it keeps rising; the long run is a share of the week that falls with volume; easy runs are at most half the long run; the tweakable values live in one table and the injury guards stay outside it; "add a run day" is asked only when a trial plan shows a free day helps _(decision · accepted · 2026-11-25)_
+- [Fartlek body weight and kcal per run](decisions/fartlek-body-weight.md): Weight is a history of weigh-ins (one per day, entered in the Home check-in or Settings); it drives a kcal estimate per run and a weight curve on Utveckling next to blocks and races _(decision · accepted · 2026-12-07)_
 - [Fartlek connections, FIT upload and data sources beyond Garmin](decisions/fartlek-connectors.md): Settings has one Connections section, one row per service in two groups (runs in, workouts out); how an uploaded FIT file becomes an activity and merges with Garmin's copy; intervals.icu as a stand-in source for Garmin; Strava and Apple Health later _(decision · accepted · 2026-12-07)_
 - [Fartlek's cross-training sessions name their sport, and every session type has an icon](decisions/fartlek-cross-sports.md): A planned cross session can be swim, bike, elliptical, row, ski, yoga or other; it is only a label and icon except yoga, which carries no load; plan and activity lists show a line icon in the type's colour instead of a dot _(decision · accepted · 2026-12-06)_
 - [Fartlek judges form as a share of fitness, and as a guard rather than a target](decisions/fartlek-form-relative.md): Form bands (fresh, building, heavy) are judged on (fitness − fatigue) / fitness, as intervals.icu does, instead of Friel's absolute TSB; a week above the build band is "calm" and fine, and the engines no longer add load to reach it _(decision · accepted · 2026-11-30)_

@@ -179,13 +179,14 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
       <ErrorText>{flagError ?? retry.error ?? delPain.error}</ErrorText>
       {data.candidate && <RaceQuestion activityId={a.id} candidate={data.candidate} avgHr={a.avgHr} thresholdHr={data.estimate?.hr ?? null} onDone={reload} />}
 
-      <Card className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <Card className={cn("grid grid-cols-2 gap-4 sm:grid-cols-3", data.kcal != null ? "lg:grid-cols-7" : "lg:grid-cols-6")}>
         <Stat label={t("stat.distance")} value={a.distanceM ? fmt.dist(a.distanceM / 1000, 2) : "–"}
           sub={a.elevationGain != null ? t("activity.elevSub", { elev: elevText(a.elevationGain) }) : undefined} />
         <Stat label={t("stat.time")} value={fmtDuration(a.durationS)} />
         <Stat label={t("stat.pace")} value={a.isRun ? fmt.pace(pace) : "–"}
           sub={data.avgCadence != null ? t("activity.cadenceSub", { spm: data.avgCadence }) : undefined} />
         <Stat label={t("stat.avgMaxHr")} value={a.avgHr ? `${Math.round(a.avgHr)} / ${a.maxHr ? Math.round(a.maxHr) : "–"}` : "–"} />
+        {data.kcal != null && <Stat label={t("stat.kcal")} value={t("activity.kcalValue", { kcal: data.kcal })} />}
         <Stat label={t("load.title")} value={data.metrics.load.load} sub={loadSub(data.metrics.load, data.metrics.trimp)} />
         <Stat label={t("easy.score")} value={data.metrics.easyScore != null && !a.thresholdFlag ? `${Math.round(data.metrics.easyScore * 100)}%` : "–"}
           sub={t("easy.zones12")} />

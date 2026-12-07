@@ -57,6 +57,9 @@ export function seedDemoPlan(db: Db, userId: number, today: ISODate) {
       tx.insert(t.thresholds).values({ userId, effectiveDate: addDays(today, -18 * 7), paceSecPerKm: 295, hr: 168 }).run();
       tx.insert(t.thresholds).values({ userId, effectiveDate: addDays(today, -6 * 7), paceSecPerKm: 287, hr: 169 }).run();
     }
+    if (!tx.select().from(t.bodyWeights).where(eq(t.bodyWeights.userId, userId)).limit(1).get()) {
+      [[-18 * 7, 78.2], [-12 * 7, 77.4], [-6 * 7, 76.6], [-7, 75.9]].forEach(([d, kg]) => tx.insert(t.bodyWeights).values({ userId, date: addDays(today, d!), kg: kg! }).run());
+    }
     if (!count(db, t.painEntries, userId)) {
       const longRuns = repo.listActivities(db, userId, { from: addDays(today, -40) }).filter((a) => a.name === "Long run").slice(0, 3).reverse();
       longRuns.forEach((a, i) => tx.insert(t.painEntries).values({ userId, date: a.date, activityId: a.id, area: "knee", level: i + 1, note: i === 2 ? "after the hills" : null }).run());

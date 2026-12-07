@@ -9,7 +9,7 @@ import type { ThresholdPoint, ThresholdProposal } from "@/shared/threshold";
 import type { ZoneSecs } from "@/shared/zones";
 import type { ActivityLog, Durability, FuelAdvice } from "@/shared/activitylog";
 import type { CsZones, ThresholdComparison } from "@/shared/criticalspeed";
-import type { Activity, Block, Checkin, Lap, Msg, PainEntry, Race, Threshold, Wellness, Workout } from "@/shared/types";
+import type { Activity, BodyWeight, Block, Checkin, Lap, Msg, PainEntry, Race, Threshold, Wellness, Workout } from "@/shared/types";
 import type { BlockSummary, Push, RaceHints } from "@/shared/blocks";
 import type { QualityView } from "@/shared/nextweek";
 import type { WeekPreview } from "@/shared/blocktext";
@@ -80,12 +80,14 @@ export type CoachData = CoachResult & { tips: CoachTip[]; habitMin: number; cros
 export interface RaceHintsData { today: string; hints: Record<string, RaceHints> }
 
 /** `planned`: the planned session the activity filled, for its icon; null when it filled none. */
-export type ActivityRow = Activity & { easyScore: number | null; load: ActivityLoad; suggestedThreshold: boolean; pain: PainEntry[]; planned: Pick<Workout, "type" | "sport"> | null };
+export type ActivityRow = Activity & { kcal: number | null; easyScore: number | null; load: ActivityLoad; suggestedThreshold: boolean; pain: PainEntry[]; planned: Pick<Workout, "type" | "sport"> | null };
 
 export interface ActivityDetail {
   activity: Activity;
   /** The gym session logged in Fartlek that is this Garmin gym activity. */
   gymSession: GymSessionFull | null;
+  /** Estimated kcal of a run from the weight on its day; null for other sports or without a weigh-in. */
+  kcal: number | null;
   metrics: { zoneSecs: ZoneSecs | null; easyScore: number | null; load: ActivityLoad; trimp: number | null };
   detailStatus: string;
   detailError: string | null;
@@ -129,6 +131,8 @@ export interface TrendsData {
   /** Daily, or one row a week (the week's mean) when the window is longer than a year and a half. */
   wellness: Wellness[];
   checkins: Checkin[];
+  /** Weigh-ins over the window. */
+  weights: BodyWeight[];
   /** Run km per calendar month over the window; the current month is `partial`. */
   monthly: { month: string; km: number; partial: boolean }[];
   /** "Kvalitetspass i veckan" (server/quality.ts). */

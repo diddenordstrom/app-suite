@@ -985,6 +985,19 @@ describe("api", () => {
     expect((await app.request("/api/checkins/2030-01-01", json({ soreness: 2 }, "PUT"))).status).toBe(200);
   });
 
+  it("weigh-ins: one per day, validated, and a run's kcal follows the weight on its day", async () => {
+    const today = todayIn("UTC");
+    expect((await app.request(`/api/weights/${today}`, json({ kg: 10 }, "PUT"))).status).toBe(400);
+    expect((await app.request(`/api/weights/${addDays(today, 3)}`, json({ kg: 75 }, "PUT"))).status).toBe(400);
+    await app.request(`/api/weights/${addDays(today, -30)}`, json({ kg: 82.04 }, "PUT"));
+    await app.request(`/api/weights/${addDays(today, -30)}`, json({ kg: 81.5 }, "PUT"));
+    const mine = (l: { date: string }[]) => l.filter((w) => w.date === today || w.date === addDays(today, -30));
+    const list = await (await app.request(`/api/weights/${today}`, json({ kg: 73 }, "PUT"))).json();
+    expect(mine(list)).toEqual([{ date: addDays(today, -30), kg: 81.5 }, { date: today, kg: 73 }]);
+    const after = await (await app.request(`/api/weights/${today}`, { method: "DELETE", headers: { origin: ORIGIN } })).json();
+    expect(mine(after)).toEqual([{ date: addDays(today, -30), kg: 81.5 }]);
+  });
+
   it("cross-site writes are blocked", async () => {
     // A "simple" cross-site request (no preflight) must be refused before the body is read.
     const r = await app.request("/api/workouts", { method: "POST", body: '{"date":"2030-01-01","type":"easy"}', headers: { "content-type": "text/plain", origin: "https://evil.example" } });
