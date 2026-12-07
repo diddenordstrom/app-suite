@@ -163,18 +163,14 @@ function HeartRateCard() {
     setFromWatch(true);
   };
   const [zones, setZones] = useState<string[]>(["", "", "", ""]);
-  const [easyLow, setEasyLow] = useState("");
-  const [easyHigh, setEasyHigh] = useState("");
   useEffect(() => {
     setMaxHr(settings.maxHr?.toString() ?? "");
     setZones(settings.zones ? settings.zones.map(String) : ["", "", "", ""]);
-    setEasyLow(settings.easyLow?.toString() ?? "");
-    setEasyHigh(settings.easyHigh?.toString() ?? "");
     setFromWatch(false);
   }, [settings]);
   const custom = zones.every((z) => z.trim() !== "");
   const onSave = (useWatch = false) => save({
-    ...settings, maxHr: numOrNull(maxHr), easyLow: numOrNull(easyLow), easyHigh: numOrNull(easyHigh),
+    ...settings, maxHr: numOrNull(maxHr),
     zones: custom && !useWatch ? (zones.map(Number) as ZoneBounds) : null,
   });
   return (
@@ -182,8 +178,6 @@ function HeartRateCard() {
       <CardTitle>{t("stat.heartRate")}</CardTitle>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label={t("hr.max")}><Input inputMode="numeric" value={maxHr} onChange={(e) => setMaxHr(e.target.value)} placeholder="190" /></Field>
-        <Field label={t("hr.bandFrom")} hint={t("hr.bandHint")}><Input inputMode="numeric" value={easyLow} onChange={(e) => setEasyLow(e.target.value)} placeholder="135" /></Field>
-        <Field label={t("hr.bandTo")}><Input inputMode="numeric" value={easyHigh} onChange={(e) => setEasyHigh(e.target.value)} placeholder="150" /></Field>
       </div>
       <div>
         <div className="mb-1 text-sm font-medium">{t("hr.zones")}</div>

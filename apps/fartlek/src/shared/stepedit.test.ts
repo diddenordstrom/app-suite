@@ -4,7 +4,7 @@ import {
 } from "./stepedit";
 import { parseSteps, stepsSummary, stepsText, withStrides, type StepRefs } from "./steps";
 
-const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 135, easyHigh: 150, zones: [130, 148, 160, 172], easyPace: 330 };
+const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: [130, 148, 160, 172], easyPace: 330 };
 
 describe("session builder edits", () => {
   it("shows amounts the way a runner types them", () => {

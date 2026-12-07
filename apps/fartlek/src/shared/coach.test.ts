@@ -8,7 +8,7 @@ import type { PlanItem } from "./blocktext";
 import type { Threshold, WorkoutType } from "./types";
 
 const THR: Threshold = { id: 1, effectiveDate: "2026-01-01", paceSecPerKm: 255, hr: 169 };
-const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 135, easyHigh: 150, zones: null, easyPace: 330 };
+const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
 const ctx = { units: "metric" as const, lang: "sv" as const, refsFor: () => REFS };
 const TODAY = "2026-11-11"; // a Wednesday; the block starts next Monday
 const START = "2026-11-16";

@@ -11,10 +11,10 @@ Use these definitions when judging a runner's sessions. The numbers come from th
 ## Session types
 Planned run sessions are easy, long, threshold, intervals and race. Long, threshold, intervals and race are the key sessions; the rest of the week is easy running and, for some runners, gym or other sport. Fartlek advises and never forces: a missed or changed session is data, not a failure.
 
-## Heart-rate zones and the easy band
-Five heart-rate zones from the runner's max heart rate (get_profile shows maxHr, zones and the easy band). The easy band is an upper heart-rate limit (easyHigh) for easy running.
-- Easy score: the share of a run's time at or below the easy band's top (below easy counts as fine). Without a band it is the share in zones 1–2.
-- Grade: 0.90 or more is good, 0.80–0.89 is ok, under 0.80 is off. An easy or recovery run graded off was run too hard. For threshold, interval and race sessions the easy score is expected to be low; judge those by their steps instead.
+## Heart-rate zones and the easy score
+Five heart-rate zones from the runner's max heart rate (get_profile shows maxHr and zones).
+- Easy score: the share of a run's time in zones 1–2.
+- A run counts as easy at 0.80 or more; under that it does not count and stays out of the easy-run trends. An easy or recovery run under 0.80 was run too hard. For threshold, interval and race sessions the easy score is expected to be low; judge those by their steps instead.
 - Intensity distribution is meant to be about 80 % easy by time over a block (get_stats shows easyShare and time in zones). Most gains come from keeping easy days easy so the hard days can be hard.
 
 ## Pace
@@ -37,8 +37,8 @@ A score out of 10 for "is the body up for today's session?", 10 minus deductions
 
 ## Reading a single run (get_activity)
 - planned shows the session the run counts for and, for structured sessions, how each step went (in target, too fast, too slow). Judge reps by the steps and the laps, not by the run's average pace.
-- The heart-rate histogram and bandPace show where the run was spent (bandPace.pace is raw, bandPace.gapPace grade-adjusted); durability and cadence are in the detail.
-- In get_trends, easy pace (easy[].pace, and bandPace at easy heart rate) is grade-adjusted where the run has altitude; rawPace and bandRawPace are the plain pace.
+- The heart-rate histogram shows where the run was spent; durability and cadence are in the detail.
+- In get_trends, easy pace (easy[].pace, runs counting as easy only) is grade-adjusted where the run has altitude; rawPace is the plain pace.
 - log holds the runner's own rating (RPE 1–10), carbs per hour, stomach symptoms and a free note; pain holds logged pain by area. Weigh these against the numbers: a run that looked fine but was rated very hard, or pain that rises over several runs, matters more than one pace.
 
 ## Giving feedback with this

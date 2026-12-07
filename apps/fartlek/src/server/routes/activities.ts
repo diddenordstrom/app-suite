@@ -10,7 +10,7 @@ import { DETAIL_VERSION, garminProviderFor } from "../sync";
 import { importFit, MAX_FIT_BYTES } from "../fitimport";
 import { afterResult, raceCandidate } from "../races";
 import { thresholdOn, intervalLaps, judgedPace, lapPace, rangeCheck, withGap } from "../../shared/threshold";
-import { hrHistogram, paceInBand } from "../../shared/zones";
+import { hrHistogram } from "../../shared/zones";
 import { looksLikeThreshold } from "../../shared/matching";
 import { PAIN_AREAS, type Activity, type Stream, type Workout } from "../../shared/types";
 import { carbsPerHour, durability, giScore, srpeLoad, type ActivityLog } from "../../shared/activitylog";
@@ -112,7 +112,6 @@ export function activityRoutes(db: Db, config: Config) {
       }),
       estimate: est,
       histogram: stream ? hrHistogram(stream) : [],
-      bandPace: stream && ctx.settings.easyLow && ctx.settings.easyHigh ? paceInBand(stream, ctx.settings.easyLow, ctx.settings.easyHigh) : null,
       series: stream ? stream.t.filter((_, i) => i % step === 0).map((tt, j) => {
         const i = j * step;
         return { t: tt, hr: stream.hr[i], pace: stream.speed[i] && stream.speed[i]! > 0.5 ? 1000 / stream.speed[i]! : null, alt: stream.alt[i], cad: stream.cad?.[i] ?? null };

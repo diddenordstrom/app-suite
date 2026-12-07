@@ -12,7 +12,7 @@ import tempoHill from "./fixtures/tempo-hill.json";
  * synthetic streams for the hard cases the real runs don't cover.
  */
 
-const refs: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 130, easyHigh: 148, zones: [140, 155, 165, 175], easyPace: 350 };
+const refs: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: [140, 155, 165, 175], easyPace: 350 };
 const flat = (text: string) => flattenSteps(parseSteps(text, "metric", "sv").steps!);
 const steps = (text: string) => parseSteps(text, "metric", "sv").steps!;
 const hill = { laps: hillReps.laps as Lap[], stream: hillReps.stream as Stream };
