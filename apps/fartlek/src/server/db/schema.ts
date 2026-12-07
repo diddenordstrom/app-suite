@@ -39,6 +39,10 @@ export const garminAccounts = sqliteTable("garmin_accounts", {
   connectedAt: integer("connected_at").notNull(),
   lastSyncAt: integer("last_sync_at"),
   lastError: text("last_error"),
+  /** After Garmin refuses a token request (5xx), no new one is sent before this (TOKEN_BACKOFF in providers/garmin.ts). */
+  tokenBlockedUntil: integer("token_blocked_until"),
+  /** When the last token request was sent (for troubleshooting a back-off). */
+  tokenTriedAt: integer("token_tried_at"),
 });
 
 /**

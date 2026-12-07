@@ -18,7 +18,18 @@ export class GarminError extends Error {
 export interface TokenStore {
   get(): { token: string; exp: number } | null;
   set(token: string, exp: number): void;
+  /** Back-off after Garmin refused a token request; optional so tests and tools can leave it out. */
+  backoff?(): { blockedUntil: number | null; triedAt: number | null };
+  setBackoff?(v: { blockedUntil?: number | null; triedAt?: number }): void;
 }
+
+/**
+ * A token lasts a day, so one request a day is all a working key needs. After Garmin answers a token
+ * request with a 5xx (it refuses a key from a server it has flagged, docs/decisions/fartlek-connectors.md),
+ * every retry keeps the flag alive: no new request for `ms`, "Synka nu" included. Saving a new key is the
+ * only way past it (routes/settings.ts).
+ */
+export const TOKEN_BACKOFF = { ms: 24 * 3600_000 };
 
 type FetchFn = typeof fetch;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -31,12 +42,19 @@ export function jwtExp(token: string): number {
   return Date.now() + 23 * 3600 * 1000;
 }
 
-export async function exchangeKey(baseUrl: string, apiKey: string, fetchFn: FetchFn = fetch): Promise<{ token: string; exp: number }> {
-  const r = await fetchFn(baseUrl + TOKEN_PATH, { method: "POST", headers: { Accept: "*/*", Authorization: `ApiKey ${apiKey}` } });
+/** A relay that sends the token request from another address (deploy/garmin-token-relay/). */
+export interface TokenRelay { url: string; secret: string | null }
+
+export async function exchangeKey(baseUrl: string, apiKey: string, fetchFn: FetchFn = fetch, relay: TokenRelay | null = null): Promise<{ token: string; exp: number }> {
+  const headers: Record<string, string> = { Accept: "*/*", Authorization: `ApiKey ${apiKey}` };
+  if (relay?.secret) headers["X-Relay-Secret"] = relay.secret;
+  const r = await fetchFn(relay?.url ?? baseUrl + TOKEN_PATH, { method: "POST", headers });
+  // The relay answers 407 when it doesn't know Fartlek's secret, so it isn't taken for a bad key.
+  if (r.status === 407) throw new GarminError("The Garmin token relay refused Fartlek. Check GARMIN_RELAY_SECRET.", r.status);
   if (r.status === 401 || r.status === 403) throw new GarminError("Garmin rejected the API key. It may be wrong, deleted or expired.", r.status);
-  // Garmin answers a blocked or rate-limited caller with an empty 5xx, not 403/429: the same key
-  // can work from another network. Nothing to fix here; it usually lifts within a day.
-  if (r.status >= 500) throw new GarminError(`Garmin is refusing this server's token requests (HTTP ${r.status}). The key is fine; this is on Garmin's side and usually lifts within a day.`, r.status);
+  // Garmin answers a flagged key with an empty 5xx, not 403/429: the same key works from another
+  // network, and a wrong key still gets 401 from this one. See TOKEN_BACKOFF.
+  if (r.status >= 500) throw new GarminError(`Garmin is refusing this server's token requests (HTTP ${r.status}). The key itself works; Garmin has flagged it from this server, so Fartlek waits a day before asking again.`, r.status);
   if (!r.ok) throw new GarminError(`Garmin token request failed (HTTP ${r.status})`, r.status);
   const token = (await r.text()).trim().replace(/^"|"$/g, "");
   if (!token) throw new GarminError("Garmin returned an empty token");
@@ -113,12 +131,31 @@ export function dateChunks(sorted: ISODate[], size = 7): [ISODate, ISODate][] {
   return out;
 }
 
-export function createGarminProvider(opts: { baseUrl: string; apiKey: string; tokens: TokenStore; fetchFn?: FetchFn }): Provider {
+export function createGarminProvider(opts: {
+  baseUrl: string; apiKey: string; tokens: TokenStore; fetchFn?: FetchFn;
+  /** Send the token request through this relay instead of straight to Garmin. */
+  relay?: TokenRelay | null;
+  now?: () => number;
+}): Provider {
   const fetchFn = opts.fetchFn ?? fetch;
+  const now = opts.now ?? Date.now;
   async function token(): Promise<string> {
     const cached = opts.tokens.get();
-    if (cached && cached.exp - Date.now() > 3600_000) return cached.token;
-    const fresh = await exchangeKey(opts.baseUrl, opts.apiKey, fetchFn);
+    if (cached && cached.exp - now() > 3600_000) return cached.token;
+    const b = opts.tokens.backoff?.() ?? { blockedUntil: null, triedAt: null };
+    const t = now();
+    if (b.blockedUntil && t < b.blockedUntil) {
+      throw new GarminError("Garmin refused this server's token requests, so Fartlek waits before asking again.", 503);
+    }
+    opts.tokens.setBackoff?.({ triedAt: t });
+    let fresh;
+    try {
+      fresh = await exchangeKey(opts.baseUrl, opts.apiKey, fetchFn, opts.relay ?? null);
+    } catch (e) {
+      if (e instanceof GarminError && (e.status ?? 0) >= 500) opts.tokens.setBackoff?.({ blockedUntil: t + TOKEN_BACKOFF.ms });
+      throw e;
+    }
+    opts.tokens.setBackoff?.({ blockedUntil: null });
     opts.tokens.set(fresh.token, fresh.exp);
     return fresh.token;
   }

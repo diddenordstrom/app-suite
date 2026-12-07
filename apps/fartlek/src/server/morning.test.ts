@@ -33,7 +33,8 @@ describe("morning notification", () => {
     let syncs = 0;
     // A source when Garmin is connected, as the real runner decides.
     const source = () => (db.select().from(t.garminAccounts).get() ? { name: "garmin" } : null);
-    const syncer = { run: async () => { syncs++; return null; }, source } as unknown as SyncRunner;
+    let syncFails = false;
+    const syncer = { run: async () => { syncs++; return syncFails ? { ok: false, error: "refused" } : null; }, source } as unknown as SyncRunner;
     const morning = createMorning(db, push, syncer, () => clock);
 
     db.insert(t.morningPush).values({ userId: 1, time: "07:00", sentOn: null }).run();
@@ -59,6 +60,14 @@ describe("morning notification", () => {
     clock = new Date(clock.getTime() + 15 * 60_000);
     await morning.tick();
     expect([sent.length, syncs]).toEqual([2, 2]);
+
+    // A sync that fails (Garmin refusing the server) won't bring last night later: no two hours of waiting.
+    db.update(t.morningPush).set({ sentOn: null }).run();
+    db.delete(t.wellness).run();
+    syncFails = true;
+    clock = new Date(clock.getTime() + 15 * 60_000);
+    await morning.tick();
+    expect([sent.length, syncs]).toEqual([3, 3]);
   });
 
   it("stores the time, and a time already passed today waits for tomorrow", async () => {

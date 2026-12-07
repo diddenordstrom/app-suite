@@ -10,6 +10,13 @@ export interface Config extends AuthConfig {
    */
   masterKey: string;
   garminBaseUrl: string;
+  /**
+   * Where the daily token request goes instead of Garmin, when Garmin refuses it from this server
+   * (docs/decisions/fartlek-connectors.md). Only that request; the data calls still go to garminBaseUrl.
+   */
+  garminTokenUrl: string | null;
+  /** Sent to the token relay as `X-Relay-Secret`, so only Fartlek can use it. */
+  garminRelaySecret: string | null;
   intervalsBaseUrl: string;
   /** The MCP endpoint and its OAuth server, for connecting Claude (read-only). Off by default in production. */
   mcpEnabled: boolean;
@@ -25,6 +32,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databasePath,
     masterKey: readSecret(env, "RUNPLAN_MASTER_KEY") ?? "",
     garminBaseUrl: (env.GARMIN_BASE_URL ?? "https://personal.connectapi.garmin.com").replace(/\/$/, ""),
+    garminTokenUrl: env.GARMIN_TOKEN_URL?.trim() || null,
+    garminRelaySecret: readSecret(env, "GARMIN_RELAY_SECRET") || null,
     mcpEnabled: auth.authMode !== "demo" && (env.MCP_ENABLED ? env.MCP_ENABLED === "true" : !production),
     intervalsBaseUrl: (env.INTERVALS_BASE_URL ?? "https://intervals.icu").replace(/\/$/, ""),
   };

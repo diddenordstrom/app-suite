@@ -14,11 +14,14 @@ import { tShared } from "@homelab/i18n";
 import { SyncIcon, fmtAgo, fmtDay } from "../bits";
 import type { CsTest, GarminInfo } from "../types";
 import { addDays, todayIn } from "@/shared/dates";
-import { lang, LANGS, setLang, t, tn, type Lang } from "../i18n";
+import { lang, LANGS, locale, setLang, t, tn, type Lang } from "../i18n";
 import { parsePace } from "@/shared/format";
 import { parseClock } from "@/shared/criticalspeed";
 import { zoneOf, zonesFromLthr, zonesFromMaxHr } from "@/shared/zones";
 import type { Settings as SettingsT, Threshold, ZoneBounds } from "@/shared/types";
+
+/** A moment within the next day or so, as weekday and time in the UI's language. */
+const fmtWhen = (ms: number) => new Date(ms).toLocaleString(locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
 const numOrNull = (s: string) => (s.trim() === "" ? null : Math.round(Number(s)));
 
@@ -293,6 +296,7 @@ function GarminCard() {
             {data.keyExpiresOn && <> {t("garmin.keyExpiresOn", { date: fmtDay(data.keyExpiresOn, { day: "numeric", month: "short", year: "numeric" }) })}{data.daysLeft != null && data.daysLeft <= 7 && <span className="text-warning"> ({data.daysLeft < 0 ? t("garmin.expired") : tn("garmin.daysLeft", data.daysLeft)})</span>}.</>}
           </div>
           {data.lastError && <ErrorText>{t("garmin.lastError", { error: data.lastError })}</ErrorText>}
+          {data.retryAt && <p className="text-sm text-muted-foreground">{t("garmin.retryAt", { time: fmtWhen(data.retryAt) })}</p>}
           <div className="flex flex-wrap items-center gap-2">
             <BusyButton data-tour="settings-sync" busy={sync.busy} busyLabel={`${t("garmin.syncing")}…`} onClick={() => sync.run()}><SyncIcon />{t("garmin.syncNow")}</BusyButton>
             <Button variant="ghost" onClick={() => disconnect.run()}>{t("garmin.disconnect")}</Button>

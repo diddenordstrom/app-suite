@@ -3,7 +3,7 @@ title: Fartlek connections, FIT upload and data sources beyond Garmin
 summary: Settings has one Connections section for Garmin, FIT upload and intervals.icu; how an uploaded FIT file becomes an activity and merges with Garmin's copy; intervals.icu as a stand-in source for Garmin; Strava and Apple Health later
 type: decision
 status: accepted
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 # Fartlek connections and data sources
@@ -11,6 +11,18 @@ updated: 2026-12-06
 ## Why
 
 In December 2026 Garmin started answering the personal API's token exchange from some servers with an empty HTTP 500, for valid keys and for days at a time (see [no-502-behind-cloudflare](no-502-behind-cloudflare.md)). With Garmin as the only way in, no runs arrived at all. Ingestion already sat behind a `Provider` interface ([providers/types.ts](../../apps/fartlek/src/server/providers/types.ts)), so other ways in can be added without touching the analysis.
+
+## What Garmin's 500 turned out to be
+
+Tested from the server and from another network in December 2026: a made-up key gets 401 from both, and the real key gets a token from the other network but an empty 500 from the server. So the server's address isn't blocked as such, and neither is the key: Garmin has flagged that key from that address. A browser User-Agent and IPv4 vs IPv6 made no difference.
+
+A token lasts a day, so a working key needs one token request a day. While the exchange failed, Fartlek asked again on every visit (hourly), every "Synka nu" and every 15 minutes for two hours each morning, which likely kept the flag alive. Now ([garmin.ts](../../apps/fartlek/src/server/providers/garmin.ts) `TOKEN_BACKOFF`):
+
+- After a 5xx on the token request, no new request for 24 hours, "Synka nu" included: at most one try a day. The Garmin card says when the next try is.
+- A wrong key (401/403) starts no back-off, and saving a new key clears it.
+- The morning notification goes out at once when the sync fails, instead of waiting two hours for a night that won't come.
+
+A new key got the same 500 from the server, but a token fetched from another network worked from the server for the data calls. So only the token request needs another address, once a day. `GARMIN_TOKEN_URL` sends it through a relay instead: a Cloudflare Worker ([deploy/garmin-token-relay](../../deploy/garmin-token-relay/README.md)) that only calls Garmin's token endpoint and only for a caller with `GARMIN_RELAY_SECRET`. The data calls still go straight from the server. Whether Garmin accepts Cloudflare's addresses is untested; any relay that forwards the same request works, for example one on a computer on another home network. intervals.icu stays the source until Garmin works again.
 
 ## Connections in Settings
 
