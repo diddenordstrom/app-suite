@@ -3,7 +3,7 @@ import { parseSteps, type StepRefs } from "./steps";
 import { applySplits, matchSteps, type StepMatch } from "./stepmatch";
 import type { Lap, LapTrigger, Stream } from "./types";
 
-const refs: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 130, easyHigh: 148, zones: null, easyPace: 350 };
+const refs: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: [129, 148, 160, 172], easyPace: 350 };
 const steps = parseSteps("2 km lugnt, 3x8 min @tröskel / 2 min jogg, 1.5 km lugnt", "metric").steps!;
 
 /** [durationS, distanceM, avgHr, trigger] in running order; start offsets follow. */

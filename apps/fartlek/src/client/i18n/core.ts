@@ -98,7 +98,8 @@ export const en = {
 
 
   "easy.title": "Share of time at easy effort",
-  "easy.badge": "easy {pct}%",
+  "easy.badge": "✓ Easy run · {pct}%",
+  "easy.badgeNot": "Not easy · {pct}%",
 
   "ago.never": "never",
   "ago.now": "just now",
@@ -384,7 +385,8 @@ export const sv: Record<keyof typeof en, string> = {
 
 
   "easy.title": "Andel tid på lugn ansträngning",
-  "easy.badge": "lugnt {pct} %",
+  "easy.badge": "✓ Lugnt pass · {pct} %",
+  "easy.badgeNot": "Inte lugnt · {pct} %",
 
   "ago.never": "aldrig",
   "ago.now": "nyss",

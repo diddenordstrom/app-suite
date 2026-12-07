@@ -13,9 +13,6 @@ export const en = {
   "prefs.useDeviceTz": "Use this device's timezone",
 
   "hr.max": "Max HR",
-  "hr.bandFrom": "Easy band from",
-  "hr.bandHint": "Your own easy range, separate from watch zones",
-  "hr.bandTo": "Easy band to",
   "hr.zones": "Zones",
   "hr.zonesHint": "Leave empty to use the zones from your watch. Set your own to recompute time in zone from each run's heart rate.",
   "hr.zoneTop": "Z{n} top",
@@ -147,9 +144,6 @@ export const sv: Record<keyof typeof en, string> = {
   "prefs.useDeviceTz": "Använd den här enhetens tidszon",
 
   "hr.max": "Maxpuls",
-  "hr.bandFrom": "Lugnt intervall från",
-  "hr.bandHint": "Ditt eget lugna spann, skilt från klockans zoner",
-  "hr.bandTo": "Lugnt intervall till",
   "hr.zones": "Zoner",
   "hr.zonesHint": "Lämna tomt för att använda zonerna från klockan. Ställ in egna för att räkna om tid i zon från varje pass puls.",
   "hr.zoneTop": "Z{n} övre",

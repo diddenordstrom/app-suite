@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "af8019fd-bcbe-470f-88cf-8bac26858337",
+  "id": "6b922908-f7a9-40f4-9f0a-793f99122467",
   "prevId": "0d65c175-8277-48b3-8e83-f2bd438453b7",
   "tables": {
     "activities": {
@@ -840,6 +840,13 @@
         "note": {
           "name": "note",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cross_min": {
+          "name": "cross_min",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -2817,20 +2824,6 @@
         "zones": {
           "name": "zones",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "easy_low": {
-          "name": "easy_low",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "easy_high": {
-          "name": "easy_high",
-          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

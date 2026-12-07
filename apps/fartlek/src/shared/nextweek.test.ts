@@ -6,7 +6,7 @@ import { build, daysAdvice, easyFloorKm, easyMaxKm, subRung, shortRung, subRungB
 import { suggestWeek } from "./blockplan";
 import { stepsText, type StepRefs } from "./steps";
 
-const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 135, easyHigh: 150, zones: null, easyPace: 330 };
+const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
 const MONDAY = "2026-11-16";
 
 /** A runner like the mock's: 34, 36, 38 km weeks, four run days (Tue, Thu, Sat, Sun), a 12 km longest run. */

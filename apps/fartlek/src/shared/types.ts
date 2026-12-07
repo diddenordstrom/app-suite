@@ -29,8 +29,6 @@ export interface Settings {
   maxHr: number | null;
   /** Custom zones; null = use the watch's zones from Garmin. */
   zones: ZoneBounds | null;
-  easyLow: number | null;
-  easyHigh: number | null;
 }
 
 export interface CrossDay { day: number; min: number }
@@ -46,8 +44,6 @@ export const DEFAULT_SETTINGS: Settings = {
   doubles: "off",
   maxHr: null,
   zones: null,
-  easyLow: null,
-  easyHigh: null,
 };
 
 const isDay = (d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6;
@@ -66,12 +62,11 @@ export function parseSettings(input: unknown): Settings | null {
   if (!Array.isArray(s.crossDays) || !s.crossDays.every((c) => c && typeof c === "object" && isDay(c.day) && Number.isInteger(c.min) && c.min >= 5 && c.min <= 600)) return null;
   if (s.doubles !== "off" && s.doubles !== "gym" && s.doubles !== "all") return null;
   const cross = new Map((s.crossDays as CrossDay[]).map((c) => [c.day, { day: c.day, min: c.min }]));
-  for (const k of ["maxHr", "easyLow", "easyHigh"] as const) if (s[k] !== null && !isHr(s[k])) return null;
+  for (const k of ["maxHr"] as const) if (s[k] !== null && !isHr(s[k])) return null;
   if (s.zones !== null) {
     const z = s.zones;
     if (!Array.isArray(z) || z.length !== 4 || !z.every(isHr) || !z.every((v, i) => i === 0 || v > z[i - 1])) return null;
   }
-  if (s.easyLow !== null && s.easyHigh !== null && (s.easyLow as number) >= (s.easyHigh as number)) return null;
   return {
     units: s.units,
     weekStart: s.weekStart,
@@ -83,8 +78,6 @@ export function parseSettings(input: unknown): Settings | null {
     doubles: s.doubles,
     maxHr: s.maxHr as number | null,
     zones: s.zones as ZoneBounds | null,
-    easyLow: s.easyLow as number | null,
-    easyHigh: s.easyHigh as number | null,
   };
 }
 

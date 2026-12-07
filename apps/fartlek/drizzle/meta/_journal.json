@@ -264,15 +264,22 @@
     {
       "idx": 37,
       "version": "6",
-      "when": 1796656252996,
-      "tag": "0037_drop_block_cross_min",
+      "when": 1796653091830,
+      "tag": "0037_drop_easy_band",
       "breakpoints": true
     },
     {
       "idx": 38,
       "version": "6",
-      "when": 1796657063378,
-      "tag": "0038_drop_checkin_sleep_mood",
+      "when": 1796671495165,
+      "tag": "0038_drop_block_cross_min",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1796671496000,
+      "tag": "0039_drop_checkin_sleep_mood",
       "breakpoints": true
     }
   ]

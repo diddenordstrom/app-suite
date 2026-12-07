@@ -12,7 +12,7 @@ import { NEXT } from "../shared/nextweek";
 import { READINESS } from "../shared/recovery";
 import { TUNE } from "../shared/tuning";
 import { REVIEW } from "../shared/weekreview";
-import { EASY_GRADE } from "../shared/zones";
+import { EASY_MIN } from "../shared/zones";
 
 /** A share as a percentage: 0.1 → "10", 1.175 (a factor) → "17.5" with `grow`. */
 const pct = (x: number) => String(Math.round(x * 1000) / 10);
@@ -26,10 +26,10 @@ Use these definitions when judging a runner's sessions. The numbers come from th
 ## Session types
 Planned run sessions are easy, long, threshold, intervals and race. Long, threshold, intervals and race are the key sessions; the rest of the week is easy running and, for some runners, gym or other sport. Fartlek advises and never forces: a missed or changed session is data, not a failure.
 
-## Heart-rate zones and the easy band
-Five heart-rate zones from the runner's max heart rate (get_profile shows maxHr, zones and the easy band). The easy band is an upper heart-rate limit (easyHigh) for easy running.
-- Easy score: the share of a run's time at or below the easy band's top (below easy counts as fine). Without a band it is the share in zones 1–2.
-- Grade: ${EASY_GRADE.good.toFixed(2)} or more is good, ${EASY_GRADE.ok.toFixed(2)}–${(EASY_GRADE.good - 0.01).toFixed(2)} is ok, under ${EASY_GRADE.ok.toFixed(2)} is off. An easy or recovery run graded off was run too hard. For threshold, interval and race sessions the easy score is expected to be low; judge those by their steps instead.
+## Heart-rate zones and the easy score
+Five heart-rate zones from the runner's max heart rate (get_profile shows maxHr and zones).
+- Easy score: the share of a run's time in zones 1–2.
+- A run counts as easy at ${EASY_MIN.toFixed(2)} or more; under that it does not count and stays out of the easy-run trends. An easy or recovery run under ${EASY_MIN.toFixed(2)} was run too hard. For threshold, interval and race sessions the easy score is expected to be low; judge those by their steps instead.
 - Intensity distribution is meant to be about ${pct(EASY_SHARE_FLAG)} % easy by time over a block (get_stats shows easyShare and time in zones). Most gains come from keeping easy days easy so the hard days can be hard.
 
 ## Pace
@@ -52,8 +52,8 @@ A score out of 10 for "is the body up for today's session?", 10 minus deductions
 
 ## Reading a single run (get_activity)
 - planned shows the session the run counts for and, for structured sessions, how each step went (in target, too fast, too slow). Judge reps by the steps and the laps, not by the run's average pace.
-- The heart-rate histogram and bandPace show where the run was spent (bandPace.pace is raw, bandPace.gapPace grade-adjusted); durability and cadence are in the detail.
-- In get_trends, easy pace (easy[].pace, and bandPace at easy heart rate) is grade-adjusted where the run has altitude; rawPace and bandRawPace are the plain pace.
+- The heart-rate histogram shows where the run was spent; durability and cadence are in the detail.
+- In get_trends, easy pace (easy[].pace, runs counting as easy only) is grade-adjusted where the run has altitude; rawPace is the plain pace.
 - log holds the runner's own rating (RPE 1–10), carbs per hour, stomach symptoms and a free note; pain holds logged pain by area. Weigh these against the numbers: a run that looked fine but was rated very hard, or pain that rises over several runs, matters more than one pace.
 
 ## Giving feedback with this

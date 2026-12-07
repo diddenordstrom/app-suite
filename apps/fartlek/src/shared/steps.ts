@@ -265,8 +265,6 @@ export function flattenSteps(s: WorkoutSteps): FlatStep[] {
 export interface StepRefs {
   thresholdPace: number | null;
   thresholdHr: number | null;
-  easyLow: number | null;
-  easyHigh: number | null;
   zones: ZoneBounds | null;
   /** Typical easy pace, only to estimate distance from time (and back). */
   easyPace: number | null;
@@ -297,8 +295,7 @@ export function resolveTarget(def: StepDef, refs: StepRefs): ResolvedTarget {
   const hrCeiling = t?.kind === "easy";
   const tp = refs.thresholdPace;
   if (t?.kind === "easy") {
-    if (refs.easyLow && refs.easyHigh) hr = [refs.easyLow, refs.easyHigh];
-    else if (refs.zones) hr = [refs.zones[0] + 1, refs.zones[1]];
+    if (refs.zones) hr = [refs.zones[0] + 1, refs.zones[1]];
   } else if (t?.kind === "threshold") {
     if (tp) pace = [tp - 15, tp + 20];
     if (refs.thresholdHr) { hr = [refs.thresholdHr - 5, refs.thresholdHr + 5]; hrRef = refs.thresholdHr; }

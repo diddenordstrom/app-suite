@@ -6,7 +6,7 @@ import { api, useAction, useApi, useCached } from "../http";
 import { peek, setData } from "../cache";
 import { useFmt, useSettings } from "../prefs";
 import { ActivityListSkeleton, ActivitySkeleton } from "../skeletons";
-import { Badge, BarChart, BusyButton, Button, Card, CardTitle, EmptyState, ErrorText, Field, Input, Select, Spinner, Stat, Textarea } from "../ui";
+import { Badge, BarChart, BusyButton, Button, Card, cn, CardTitle, EmptyState, ErrorText, Field, Input, Select, Spinner, Stat, Textarea } from "../ui";
 import { EasyBadge, activityTypeName, fmtDay, painArea } from "../bits";
 import { t } from "../i18n";
 import type { ActivityDetail, ActivityRow } from "../types";
@@ -14,6 +14,7 @@ import { Curves } from "../curves";
 import { exName, setsText } from "../gymlog";
 import { PlannedCard, stepBands } from "../stepresults";
 import { fmtDuration } from "@/shared/format";
+import { EASY_MIN, countsAsEasy } from "@/shared/zones";
 import { PAIN_AREAS, type PainEntry } from "@/shared/types";
 import { DRIFT, type ActivityLog } from "@/shared/activitylog";
 import { SPORT_FACTORS, type ActivityLoad } from "@/shared/load";
@@ -168,6 +169,11 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
   const lapCad = data.laps.some((l) => l.cadence != null);
   const lapElev = data.laps.some((l) => l.elevGain != null || l.elevLoss != null);
 
+  const score = data.metrics.easyScore;
+  const easyVerdict = a.isRun && !a.thresholdFlag && score != null
+    ? { yes: countsAsEasy(score), pct: Math.round(score * 100), where: t("easy.inZones12") }
+    : null;
+
   return (
     <>
       <ErrorText>{flagError ?? retry.error ?? delPain.error}</ErrorText>
@@ -182,8 +188,14 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
         <Stat label={t("stat.avgMaxHr")} value={a.avgHr ? `${Math.round(a.avgHr)} / ${a.maxHr ? Math.round(a.maxHr) : "–"}` : "–"} />
         <Stat label={t("load.title")} value={data.metrics.load.load} sub={loadSub(data.metrics.load, data.metrics.trimp)} />
         <Stat label={t("easy.score")} value={data.metrics.easyScore != null && !a.thresholdFlag ? `${Math.round(data.metrics.easyScore * 100)}%` : "–"}
-          sub={settings.easyHigh ? t("easy.atOrBelow", { hr: settings.easyHigh }) : t("easy.zones12")} />
+          sub={t("easy.zones12")} />
       </Card>
+
+      {easyVerdict && (
+        <p className={cn("text-sm", easyVerdict.yes ? "font-medium text-success" : "text-muted-foreground")}>
+          {t(easyVerdict.yes ? "easy.countsYes" : "easy.countsNo", { pct: easyVerdict.pct, min: EASY_MIN * 100, where: easyVerdict.where })}
+        </p>
+      )}
 
       {data.detailStatus === "failed" && (
         <Card className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -215,11 +227,6 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
                 key: String(h.bpm), label: String(h.bpm), value: h.secs / 60,
                 tip: <><div className="font-medium">{h.bpm}–{h.bpm + 4} bpm</div><div>{fmtDuration(h.secs)}</div></>,
               }))} />
-            {data.bandPace && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t("activity.inBand", { low: settings.easyLow ?? "", high: settings.easyHigh ?? "", time: fmtDuration(data.bandPace.secs), pace: data.bandPace.gapPace != null && Math.abs(data.bandPace.gapPace - data.bandPace.pace) >= 2 ? `${fmt.pace(data.bandPace.pace)} (${t("pva.gap", { pace: fmt.pace(data.bandPace.gapPace) })})` : fmt.pace(data.bandPace.pace), hr: Math.round(data.bandPace.hr) })}
-              </p>
-            )}
           </Card>
         )}
         {zs && zTotal > 0 && (
@@ -234,6 +241,7 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
                 </li>
               ))}
             </ul>
+            {easyVerdict && <div className="mt-3"><EasyBadge score={score} /></div>}
           </Card>
         )}
       </div>

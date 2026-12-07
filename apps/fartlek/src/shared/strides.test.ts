@@ -8,7 +8,7 @@ import { flattenSteps, parseSteps, resolveTarget, STRIDES, stepsText, stridesOf,
 const hasStrides = (s: WorkoutSteps | null) => !!s?.items.some((it) => it.kind === "repeat" && it.work.target?.kind === "strides");
 import { intervalsDoc } from "./intervalsdoc";
 
-const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 135, easyHigh: 150, zones: null, easyPace: 330 };
+const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
 const THR = { id: 1, effectiveDate: "2026-01-01", paceSecPerKm: 255, hr: 169 };
 
 describe("strides in step text", () => {

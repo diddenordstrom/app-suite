@@ -4,7 +4,7 @@ import {
   type StepRefs, type WorkoutSteps,
 } from "./steps";
 
-const refs: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 130, easyHigh: 148, zones: [130, 148, 160, 172], easyPace: 350 };
+const refs: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: [130, 148, 160, 172], easyPace: 350 };
 const ok = (text: string, units: "metric" | "imperial" = "metric") => {
   const p = parseSteps(text, units);
   expect(p.errors).toEqual([]);
@@ -71,7 +71,7 @@ describe("steps in order", () => {
 describe("targets", () => {
   const step = (text: string) => flattenSteps(ok(text))[0].def;
   it("resolves against the numbers Fartlek has and judges hard efforts on pace, easy on HR", () => {
-    expect(resolveTarget(step("2 km lugnt"), refs)).toEqual({ pace: null, hr: [130, 148], hrRef: null, hrCeiling: true, judge: "hr" });
+    expect(resolveTarget(step("2 km lugnt"), refs)).toEqual({ pace: null, hr: [131, 148], hrRef: null, hrCeiling: true, judge: "hr" });
     expect(resolveTarget(step("8 min @tröskel"), refs)).toEqual({ pace: [240, 275], hr: [164, 174], hrRef: 169, hrCeiling: false, judge: "pace" });
     expect(resolveTarget(step("8 min @tröskel:puls"), refs).judge).toBe("hr");
     expect(resolveTarget(step("20 min @z2"), refs).hr).toEqual([131, 148]);
@@ -81,7 +81,7 @@ describe("targets", () => {
   it("falls back to what can be judged when the chosen target is unknown", () => {
     const none = { ...refs, thresholdPace: null };
     expect(resolveTarget(step("8 min @tröskel"), none)).toMatchObject({ pace: null, judge: "hr" });
-    expect(resolveTarget(step("2 km lugnt"), { ...refs, easyLow: null, easyHigh: null, zones: null }).judge).toBeNull();
+    expect(resolveTarget(step("2 km lugnt"), { ...refs, zones: null }).judge).toBeNull();
   });
 
   it("toggles the judged target, writing an override only when it differs from the default", () => {

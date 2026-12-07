@@ -17,7 +17,7 @@ const count = (db: Db, tbl: typeof t.workouts | typeof t.races | typeof t.blocks
   db.select({ n: sql<number>`count(*)` }).from(tbl).where(eq(tbl.userId, userId)).get()?.n ?? 0;
 
 const DEMO_THRESHOLD_STEPS = parseSteps("2 km easy, 3x2 km @threshold / 400 m jog, 2 km easy", "metric").steps!;
-const DEMO_REFS: StepRefs = { thresholdPace: 287, thresholdHr: 169, easyLow: 135, easyHigh: 150, zones: null, easyPace: 345 };
+const DEMO_REFS: StepRefs = { thresholdPace: 287, thresholdHr: 169, zones: null, easyPace: 345 };
 
 /** Demo plan around the generated history: 8 weeks back, 11 ahead, a half and a full marathon. Only fills what is empty. */
 export function seedDemoPlan(db: Db, userId: number, today: ISODate) {
@@ -69,7 +69,7 @@ export function seedDemoPlan(db: Db, userId: number, today: ISODate) {
 
   const s = repo.getSettings(db, userId);
   // Zones of the runner's own, from the demo threshold HR, so easy runs read as zones 1–2 (the watch's default zones put them in 3).
-  if (s.maxHr == null && s.easyHigh == null) repo.saveSettings(db, userId, { ...s, maxHr: 190, easyLow: 135, easyHigh: 150, zones: s.zones ?? zonesFromLthr(169) });
+  if (s.maxHr == null) repo.saveSettings(db, userId, { ...s, maxHr: 190, zones: s.zones ?? zonesFromLthr(169) });
 }
 
 /** Generated history, a plan and races for one account (Settings → Load demo data, and every demo visitor). Only fills what is empty. */

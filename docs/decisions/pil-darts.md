@@ -1,0 +1,88 @@
+---
+title: Pil, a manual dart scorer with shared statistics per group
+summary: Spec for the darts app: groups joined by code instead of login, tap-the-board input, X01 and Cricket rules, every dart stored, statistics; mock first
+type: decision
+status: accepted
+updated: 2026-12-07
+---
+
+# Pil: manual dart scoring
+
+Electronic dartboards that score by themselves cost a lot, and scoring apps are full of accounts, ads and online play. Pil does what those boards do for an ordinary bristle board: one phone at the board, the darts entered by hand, and statistics for the group that plays together. It replaces the pen and paper.
+
+The app is called **Pil** (`apps/pil`, `ghcr.io/<owner>/pil`, `pil.didrik.dev`), after the Swedish word for dart, in line with the suite's Swedish names ([app-names.md](app-names.md)).
+
+## Process
+
+The design is settled in a clickable mock first. Nothing is built until the mock is signed off. The mock covers four phone screens: start (join or create a group), the group's home, a match (setup, bull throw, play, leg won) and statistics.
+
+## Groups instead of login
+
+- **No sign-in.** Everything belongs to a **group** ("gäng"). Creating one gives it a name and a 5-character join code; a QR code and a link carry the same code.
+- **The code is the key.** Anyone with it can play, record matches and see the group's statistics. That is fine for a group of friends, but the code is not secret. Changing the code is a later addition.
+- The phone remembers the groups it has joined, so the code is typed once. A phone can belong to several groups.
+- **One phone is enough to play a match.** Other phones are only needed to look at the statistics.
+- Data is on the server (SQLite, like the other apps), so it survives a new phone and is the same on every phone. Keeping everything in the browser, as Brygga does, was passed over because statistics would be lost with the browser data and seen on one phone only.
+
+## Players
+
+- Players are **saved profiles in the group**, so statistics follow a person across matches. Setup picks players from the group in throwing order; new members can be added.
+- **Guests** play along without a profile and are left out of the statistics.
+
+## Match setup
+
+- **Game:** 501, 301 or Cricket.
+- **Out rule (X01):** single out (any dart reaching exactly zero), double out (last dart a double or the bull) or master out (a double, a treble or the bull).
+- **Legs:** first to 1, 2, 3 or 5. The starting player rotates each leg.
+- **Who starts:** the list's order, random, or a bull throw: each player throws one dart at the bull and the scorer taps the players closest first; the last one is filled in.
+
+## Entering darts
+
+Two input modes, switchable during a match:
+
+- **Board (default):** a drawn dartboard. Tap where the dart sits, drag to correct, release to record. One touch per dart, so a turn is three quick taps after walking up to the board. While pressing, the segment under the finger lights up and a large label shows it ("T20 · 60"). A tap outside the double ring is a miss; there is also a Miss button for darts off the board.
+  - **The board is not to scale.** On a real board the treble and double rings are 8 mm wide; at phone size that is about 1.5 mm, far too thin for a finger. Pil's rings are 3 to 4 times wider than real so they can be hit, and the board still reads as a dartboard.
+  - The darts of the current turn are marked 1, 2, 3 on the board.
+- **Keys:** Double and Treble toggles plus 1–20, 25, Bull and Miss. A single is one tap, a double or treble two. The toggle resets after each dart. In Cricket only 15–20 are shown.
+
+**Every dart is stored** (segment, multiplier and, from the board, the tap position), not just turn totals. All statistics derive from the darts, including ones not thought of yet.
+
+## Turn flow
+
+- A turn ends by itself after three darts or on a bust. "Byt spelare" ends a turn early.
+- **Undo** removes the last dart, across turn boundaries and also right after a leg is won.
+- **X01 bust:** below zero, exactly 1 left with double or master out, or reaching zero with a dart the out rule does not allow. The turn's score is reverted.
+- **Checkout suggestion:** with a finish possible in the darts left, the shortest route is shown, preferring treble 20 and common doubles (170 → T20 T20 Bull).
+- **Cricket:** 15–20 and the bull, three marks to close each (a double counts two, the inner bull two marks of 25). Marks on a number you have closed score its value while any opponent has it open. You win with everything closed and at least as many points as everyone else.
+
+## Match screen
+
+- X01 shows a card per player: remaining score, 3-dart average, legs won. The current player's card is highlighted, and with three or more players the row scrolls so the current player stays centred.
+- Cricket shows a table of marks (/, X, ⊗) per number and player, plus points; numbers closed by everyone are struck through, and the board dims numbers that do not count.
+- Under the scoreboard: the turn's three darts, its total, the previous turn ("Förra: … 60 (T20, 20, 20)" or bust) and the checkout suggestion.
+- A won leg opens a sheet with legs, average (or MPR) and best turn per player, then Nästa leg, or Revansch and Till gänget when the match is over. A finished match is saved to the group.
+
+## Statistics
+
+Per player, for a chosen period (30 days, 90 days, all):
+
+- 3-dart average, and the average of the first nine darts.
+- Wins and losses, and head to head against each opponent.
+- Darts per won leg (average and best leg).
+- Checkout percentage (doubles hit over attempts) and highest checkout.
+- Number of 180s, 140+ and 100+.
+- Favourite double and its hit rate.
+- A line chart of average per match over time, with the group's average as a dashed reference line; tapping shows that match.
+- The player's latest matches.
+
+The group's home shows a top list (average over 30 days, wins–losses) and the latest matches.
+
+## Look
+
+Skymning like the rest of the suite, with a brass-gold signature (the colour of a dart barrel), Nunito, light and dark. The board itself keeps a dartboard's colours in both modes.
+
+## Open questions
+
+- Cricket in the statistics: marks per round (MPR) over time, probably behind an X01 / Cricket switch on the statistics page.
+- Whether to add a demo mode with a made-up group, like the other apps with data.
+- Changing or revoking a group's code.

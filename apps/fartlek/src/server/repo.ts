@@ -29,8 +29,6 @@ export function getSettings(db: Db, userId: number): Settings {
     doubles: r.doubles === "gym" || r.doubles === "all" ? r.doubles : "off",
     maxHr: r.maxHr,
     zones: r.zones ? (JSON.parse(r.zones) as ZoneBounds) : null,
-    easyLow: r.easyLow,
-    easyHigh: r.easyHigh,
   };
 }
 

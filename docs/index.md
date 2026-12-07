@@ -8,10 +8,10 @@
 - 2026-12-07 · decision · Fartlek: each engine rule in one place ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · lint · Fartlek cleanup: dead code and stale claims ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek drops the block text editor ([log/2026-12.md](log/2026-12.md))
+- 2026-12-07 · decision · Pil: a manual dart scorer with statistics per group ([log/2026-12.md](log/2026-12.md))
+- 2026-12-07 · decision · Fartlek: one easy rule, zones 1–2 at 80 % ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: Connections as one kind of row in two groups ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: Garmin's token request through a relay ([log/2026-12.md](log/2026-12.md))
-- 2026-12-07 · decision · Fartlek: back off Garmin's token requests after a refusal ([log/2026-12.md](log/2026-12.md))
-- 2026-12-06 · decision · Fartlek: intervals.icu can stand in for Garmin as the source ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -42,7 +42,7 @@
 - [Fartlek asks which days gym and cross-training go on, and plans runs around them](decisions/fartlek-gym-cross-days.md): Skapa block has a step between the rhythm and the simulation that asks for gym days and cross-training days with minutes; the engine puts those sessions there, plans no run on them, keeps the quality session off the day after gym when another day will do, and never offers them as extra run days _(decision · accepted · 2026-11-25)_
 - [Fartlek gym module: log sets in the gym, suggest sessions that suit the run week](decisions/fartlek-gym-module.md): A gym logger inside Fartlek (sets with last time's weight, swap or add an exercise in one tap, offline, Bolt import) and a rule-based choice of template from the run week; why it lives in Fartlek, how it compares with the gym apps that exist, what is built and what is left _(note · open · 2026-12-04)_
 - [Fartlek plans gym as its own session type, apart from cross-training](decisions/fartlek-gym-sessions.md): A planned "Gym" (strength) session matches only gym activities, and cross-train sessions never take a gym activity, so gym on Monday and swimming on Thursday each fill their own day _(decision · accepted · 2026-12-04)_
-- [Fartlek's five HR zones put threshold HR in zone 4](decisions/fartlek-hr-zones.md): Zones from threshold HR are 80 / 89 / 95 / 102 % (recovery, easy, tempo, threshold, over), replacing Friel's 84 / 89 / 94 / 99 %, which put the threshold in zone 5 once his seven zones were cut to five _(decision · accepted · 2026-11-26)_
+- [Fartlek's five HR zones put threshold HR in zone 4](decisions/fartlek-hr-zones.md): Zones from threshold HR are 80 / 89 / 95 / 102 % (recovery, easy, tempo, threshold, over), replacing Friel's 84 / 89 / 94 / 99 %, which put the threshold in zone 5 once his seven zones were cut to five _(decision · accepted · 2026-12-07)_
 - [Fartlek tab switches are instant (cached data, steady page frame)](decisions/fartlek-instant-tabs.md): Why Fartlek keeps GET data in a small in-house stale-while-revalidate cache, how it is invalidated, and why page headers and the footer no longer wait for data _(decision · accepted · 2026-12-03)_
 - [Fartlek finds interval laps against the threshold estimate](decisions/fartlek-interval-laps.md): Interval laps are ≥ 3 min and at most 10 % slower than the threshold estimate; without one, near the median of the work laps instead of the fastest lap _(decision · accepted · 2026-12-03)_
 - [Fartlek plans the key sessions first, with the long run on a 30-day ladder](decisions/fartlek-key-sessions-first.md): Week and block suggestions place the long run (longest run of 30 days + 1 km, never more than 10 % over it), then the next threshold rung, then fill with zone 2; one dial; the 35 % long-run share is gone; Home offers to fix a key session ahead after a missed one _(decision · accepted · 2026-12-07)_
@@ -89,6 +89,7 @@
 - [Metric explanations live in ⓘ tips, not in the tours](decisions/metric-info-tips.md): Values like CTL/ATL/TSB get a short ⓘ explanation next to them; tours only point to the ⓘ; no separate glossary page _(decision · accepted · 2026-11-14)_
 - [Apps never answer 502 or 504 themselves](decisions/no-502-behind-cloudflare.md): Cloudflare replaces an origin 502/504 with its own HTML page, so upstream failures use 424 and the client tolerates non-JSON answers _(decision · accepted · 2026-12-04)_
 - [app-suite is open source under MIT, with the wiki included](decisions/open-source.md): Why the repo went public, what was scrubbed first (home coordinates, homelab services outside the suite), why docs/ stays in the repo, and what stays private _(decision · accepted · 2026-12-01)_
+- [Pil, a manual dart scorer with shared statistics per group](decisions/pil-darts.md): Spec for the darts app: groups joined by code instead of login, tap-the-board input, X01 and Cricket rules, every dart stored, statistics; mock first _(decision · accepted · 2026-12-07)_
 - [Portfolio is a static app in the suite](decisions/portfolio-app.md): apps/portfolio presents the apps and links to <app>.didrik.dev and blog.didrik.dev; it shows the apps, not the source _(decision · accepted · 2026-12-01)_
 - [Test the release, not only the code, before it reaches main](decisions/release-testing.md): Proposed CI gates now that Dependabot merges weekly and the apps have real users - image smoke test on PRs, checked deploys, E2E smoke per app, migrations against old data _(decision · open · 2026-11-11)_
 - [runplan plans in training blocks](decisions/runplan-training-blocks.md): Blocks replace phases; the plan is judged per block (the text editor it was written in was dropped on 2026-12-07); races are reminders with taper suggestions _(decision · accepted · 2026-12-07)_

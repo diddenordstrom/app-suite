@@ -8,7 +8,7 @@ import { RACE_PHASE, type PhaseSeed } from "./racephase";
 import type { StepRefs } from "./steps";
 
 // The race phase in the planner (docs/decisions/fartlek-race-specific-phase.md, build plan step 4).
-const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 135, easyHigh: 150, zones: null, easyPace: 330 };
+const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
 const MONDAY = "2026-11-16";
 
 const phase = (race: string, kind: "marathon" | "half" = "marathon", over: Partial<PhaseSeed> = {}, step = 0): PhaseSeed => ({

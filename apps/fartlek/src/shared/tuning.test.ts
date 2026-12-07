@@ -83,7 +83,7 @@ describe("overrides", () => {
   it("changes the plans the engine makes", () => {
     expect(daysFor(30)).toBe(4);
     expect(withTuning({ daysFromKm: { d4: 35 } }, () => daysFor(30))).toBe(3);
-    const REFS = { thresholdPace: 255, thresholdHr: 169, easyLow: 135, easyHigh: 150, zones: null, easyPace: 330 };
+    const REFS = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
     const seed = { weekStart: "2026-11-16", runDays: [1, 2, 3, 4, 5, 6, 0], longRunDay: 0, refs: REFS } as unknown as WeekSeed;
     const shape = { km: 50, longKm: 15, tempo: null, thr: [{ reps: 3, min: 8, rest: 2 }] } as unknown as Shape;
     const easyRuns = () => build(seed, shape).filter((i) => i.type === "easy").length;

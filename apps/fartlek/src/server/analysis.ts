@@ -38,8 +38,6 @@ export function stepRefs(ctx: Ctx, date: ISODate): StepRefs {
   return {
     thresholdPace: thr?.paceSecPerKm ?? null,
     thresholdHr: thr?.hr ?? null,
-    easyLow: ctx.settings.easyLow,
-    easyHigh: ctx.settings.easyHigh,
     zones: ctx.settings.zones,
     easyPace: recent.length ? Math.round(recent[Math.floor(recent.length / 2)]) : null,
   };
@@ -138,7 +136,7 @@ export function runMetrics(ctx: Ctx, a: Activity): RunMetrics {
   const zs = zoneSecsFor(a, stream, ctx.settings);
   return {
     zoneSecs: zs,
-    easyScore: a.isRun ? easyScore(zs, stream, ctx.settings) : null,
+    easyScore: a.isRun ? easyScore(zs) : null,
     load: loadOf(ctx, a),
     trimp: edwardsTrimp(zs),
   };

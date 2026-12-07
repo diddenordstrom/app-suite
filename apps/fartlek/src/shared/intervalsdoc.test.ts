@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { intervalsDoc } from "./intervalsdoc";
 import { parseSteps, type StepRefs } from "./steps";
 
-const refs: StepRefs = { thresholdPace: 250, thresholdHr: 170, easyLow: 130, easyHigh: 145, zones: [130, 145, 158, 170], easyPace: 330 };
+const refs: StepRefs = { thresholdPace: 250, thresholdHr: 170, zones: [129, 145, 158, 170], easyPace: 330 };
 const doc = (text: string, lthr: number | null = 170) => intervalsDoc(parseSteps(text, "metric", "sv").steps!, refs, lthr);
 
 describe("intervals.icu workout text", () => {

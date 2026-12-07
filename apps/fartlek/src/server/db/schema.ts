@@ -23,8 +23,6 @@ export const userSettings = sqliteTable("user_settings", {
   doubles: text("doubles").notNull().default("off"),
   maxHr: integer("max_hr"),
   zones: text("zones"),
-  easyLow: integer("easy_low"),
-  easyHigh: integer("easy_high"),
   /** Guided tours this user has finished or closed, comma-separated ids. */
   toursSeen: text("tours_seen").notNull().default(""),
 });

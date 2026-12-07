@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7a680648-b195-4380-9cf5-ae0e034dba18",
-  "prevId": "af8019fd-bcbe-470f-88cf-8bac26858337",
+  "id": "4fa42f5a-fe83-4730-bc0a-19fc79ebe6e5",
+  "prevId": "6b922908-f7a9-40f4-9f0a-793f99122467",
   "tables": {
     "activities": {
       "name": "activities",
@@ -898,8 +898,22 @@
           "notNull": true,
           "autoincrement": false
         },
+        "sleep": {
+          "name": "sleep",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "soreness": {
           "name": "soreness",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "mood": {
+          "name": "mood",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
@@ -2803,20 +2817,6 @@
         "zones": {
           "name": "zones",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "easy_low": {
-          "name": "easy_low",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "easy_high": {
-          "name": "easy_high",
-          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
