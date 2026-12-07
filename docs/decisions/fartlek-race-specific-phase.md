@@ -3,7 +3,7 @@ title: Fartlek gets a race-specific phase for the marathon and half, built from 
 summary: The last 8 weeks before an A-race marathon or half replace generic quality with race-pace sessions from a catalogue of blueprints in the repo, scaled to the runner; MP comes from today's prediction and is locked for the phase; the last build weeks may aim deep in the existing form band; real injury stops progression; no guard is loosened
 type: decision
 status: accepted
-updated: 2026-11-24
+updated: 2026-12-07
 ---
 
 # Fartlek gets a race-specific phase for the marathon and half, built from blueprints that scale per runner
@@ -23,14 +23,14 @@ Settled with the user on 2026-11-24. Built in six steps on 2026-11-24; the [buil
 - **Marathon pace from today's form, not the goal.** MP (and HMP) come from the race prediction (`predictRace`), which carries the least injury risk; Runna does the same and takes no goal time at all. MP is capped at 94 % of critical speed (Smyth & Muniz-Pumares 2020: going out above it predicted the biggest second-half slowdown). The cap applies to the prediction; when the runner explicitly picks a goal MP faster than the cap, their choice wins and the engine warns. When goal and prediction differ by more than 3 %, the engine **always asks** which to train for; it never switches by itself.
 - **MP is locked when the phase starts.** Little fitness is built in 8 weeks, and a target that moves every week makes each MP session a moving goal. It is recalculated only after a B race inside the phase, and then the engine asks first.
 - **The last build weeks may aim deep, inside the existing band.** In the two build weeks before the taper the engine aims at the deep end of the form band (−20 to −30 %) instead of only staying above the floor, so the taper has more to bring back. No guard changes: the floor, ramp caps, ACWR and spike rule stay. Aubry 2014 is why it stops there: acute fatigue without a drop in performance gave the biggest taper gain, while real overreaching blunted it. The engine backs off when the runner reports pain (level 5 or more within 7 days) or missed the paces of a key session: under half of the judged work reps in target in either of the last two tagged sessions.
-- **Real injury, not daily form, stops the block.** Pain at level 8 or more, or level 5 or more on 3 different days within 7 days (the `READINESS.pain` limits Idag already uses), stops the phase's progression and offers a re-plan, which the runner chooses. A bad day never re-plans the block: daily form is for the day, not the month.
+- **Real injury, not daily form, stops the block.** Pain at level 8 or more, or level 5 or more on 3 different days within 7 days (the `READINESS.pain` limits Idag already uses; *since 2026-12-07 `RACE_PHASE.injury` reads them from `READINESS` instead of repeating them, and `injuryStop` lives in racephase.ts*), stops the phase's progression and offers a re-plan, which the runner chooses. A bad day never re-plans the block: daily form is for the day, not the month.
 
 ## Passed over
 
 - **Admin-authored templates in the database.** One admin who deploys anyway gains little from an editing UI, and the blueprint language is needed either way.
 - **Fixed sessions** ("15 km easy + 15 km MP"). They fit one runner; a blueprint is sized per runner.
 - **Training at goal pace when it is faster than the prediction**, and switching to a faster prediction silently. An optimistic marathon prediction (about 7.7 % error) would put eight weeks of MP sessions too fast.
-- **MP as a fixed share of threshold** (today's 88 % in the builder template) or "99 % of CS then 94 %". Recreational runners race at 79–93 % of CS depending on level, so the prediction is the better source and 94 % is only the cap.
+- **MP as a fixed share of threshold** (today's 88 % in the builder template; *90 % since 2026-12-07, the threshold fallback below*) or "99 % of CS then 94 %". Recreational runners race at 79–93 % of CS depending on level, so the prediction is the better source and 94 % is only the cap.
 - **3–4 runs over 32 km inside the phase.** At 50 km a week a 32 km run is two thirds of the week; the methods that do it (Pfitzinger) run 90+ km.
 - **A peak mode that lifts the guards**, as already passed over in [race blocks](fartlek-race-blocks.md).
 

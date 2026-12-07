@@ -3,7 +3,7 @@ title: Fartlek plans the key sessions first, with the long run on a 30-day ladde
 summary: Week and block suggestions place the long run (longest run of 30 days + 1 km, never more than 10 % over it), then the next threshold rung, then fill with zone 2; one dial; the 35 % long-run share is gone; Home offers to fix a key session ahead after a missed one
 type: decision
 status: accepted
-updated: 2026-12-02
+updated: 2026-12-07
 ---
 
 # Fartlek plans the key sessions first, with the long run on a 30-day ladder
@@ -35,7 +35,7 @@ Week 47–48 suggested through both buttons showed the problem. The long run was
 
 **Intensity ceiling:** two threshold sessions, a faster long run finish and strides at most. The faster finish only in a week with one threshold session; a second threshold session only with five run days, so most runs stay easy (was four). *Since 2026-12-02 the second session is undertröskel, planned in every build week that holds it ([second threshold session](fartlek-second-threshold.md)).*
 
-**The faster finish** (`tempoLong`): the last quarter of a long run of 8 km or more, 3–5 km. Far from a race it runs at threshold pace + 20 s/km (about marathon effort, a starting value to tune); within 16 weeks of an A race with a goal time at goal pace + 10 s/km. The user: "it's so long to my races, maybe better to just grind threshold? But you need to get the body used to race pace too".
+**The faster finish** (`tempoLong`): the last quarter of a long run of 8 km or more, 3–5 km. Far from a race it runs at threshold pace + 20 s/km (about marathon effort, a starting value to tune); within 16 weeks of an A race with a goal time at goal pace + 10 s/km. *Amended 2026-12-07:* far from a race it now runs at marathon pace from threshold, `mpFromThreshold` (threshold / 0.9) in [`shared/distances.ts`](../../apps/fartlek/src/shared/distances.ts), the same rule the race phase uses for MP without a goal or prediction and the long-run template uses; the +20 s was a second, faster guess at the same pace (at a 4:15 threshold the finish moves from 4:35 to 4:43 /km). Goal pace + 10 s/km near a race stays. The user: "it's so long to my races, maybe better to just grind threshold? But you need to get the body used to race pace too".
 
 **Few run days:** zone 2 goes first. With two days, the long run and the threshold session. With fewer than four run days and a week of 30 km or more, the dialog suggests another run day (the user's run days are a setting the engine doesn't change).
 

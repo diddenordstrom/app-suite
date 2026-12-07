@@ -42,7 +42,7 @@ Settled with the user on 2026-11-24, as a spec for a build session. It decides i
 
 ## Open
 
-- **Research whether the marathon taper should be 3 weeks** (todo). Pfitzinger and Higdon taper 3 weeks, Hansons about 10 days, Bosquet 2007 found 8–14 days best across sports. No change now; if it changes, `TAPER_WEEKS`, `raceChunks` (the peak block would be 1:3 or 2:3), `RACE_PLAN.taperWeeks` and the `PHASE_SCHEDULE` rows move together.
+- **Research whether the marathon taper should be 3 weeks** (todo). Pfitzinger and Higdon taper 3 weeks, Hansons about 10 days, Bosquet 2007 found 8–14 days best across sports. No change now; if it changes, `TAPER_WEEKS` (`TAPER.weeks` in shared/tuning.ts since 2026-12-07), `raceChunks` (the peak block would be 1:3 or 2:3), `RACE_PLAN.taperWeeks` and the `PHASE_SCHEDULE` rows move together.
 - **The specific phase and the race-specific phase window differ for marathon plans of 12–23 weeks.** The skeleton's `specific` phase is 4 weeks there (the template), but `RACE_PHASE.weeks` (8, so 6 weeks before the taper) puts race-pace blueprints in the last two `build` weeks as well. Kept on purpose (the decision says the race phase stays as it is); the road marks where race pace starts. Whether the two should be one number is open.
 - **Base and build differ only in name and block kind** in v1: the same engine makes their sessions. The general build with faster sessions (todo 2 in [race-specific phase](fartlek-race-specific-phase.md)) would give `build` its own content.
 - **Fitness on race day for the whole road.** The skeleton has km, not sessions, so the fitness projection still ends where the planned sessions end (`planEnd`, capped at 200 days). A km-to-load estimate could extend it later.

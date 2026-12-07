@@ -22,7 +22,7 @@ Mocked on 2026-11-13 in the Claude Design canvas **"Fartlek – bygg pass"**. Tw
 - Roles (warm-up, run, rep, cool-down) are derived as before, not picked.
 - A profile bar (width by time, height by planned intensity) and totals: distance, time, load and **quality** (minutes at threshold or harder, strides left out).
 - Phones: rows fold to a one-line summary and one row opens at a time (the dialog is already a bottom sheet).
-- Built-in templates: Tröskel 3×8, Lugnt + strides, Progressivt, Långpass med MP (MP as 88 % of threshold speed, with a note to change it to your own pace), Tomt pass.
+- Built-in templates: Tröskel 3×8, Lugnt + strides, Progressivt, Långpass med MP (MP as 88 % of threshold speed, with a note to change it to your own pace), Tomt pass. *Amended 2026-12-07:* MP is 90 % of threshold speed, from `mpFromThreshold` in [`shared/distances.ts`](../../apps/fartlek/src/shared/distances.ts), so the template, the race phase and the long run's faster finish give one marathon pace for one threshold.
 
 ## Strides
 
