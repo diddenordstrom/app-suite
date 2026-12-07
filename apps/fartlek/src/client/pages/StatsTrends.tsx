@@ -23,7 +23,7 @@ import { blockEnd } from "@/shared/blocks";
 import { toDate, type ISODate } from "@/shared/dates";
 import { FORM, formState } from "@/shared/load";
 import { READINESS } from "@/shared/recovery";
-import { EASY_GRADE } from "@/shared/zones";
+import { EASY_MIN } from "@/shared/zones";
 
 export type ProgressRange = "3m" | "6m" | "1y" | "all";
 
@@ -225,7 +225,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
   const monthMean = full.length ? full.reduce((s, m) => s + m.km, 0) / full.length : null;
   const thisMonth = data.monthly.find((m) => m.partial);
 
-  const easyGood = data.easy.filter((r) => r.score != null && r.score >= EASY_GRADE.ok && r.pace);
+  const easyGood = data.easy.filter((r) => r.score != null && r.score >= EASY_MIN && r.pace);
   const band = data.easy.filter((r) => r.bandPace);
   const easyPts = (settings.easyLow && settings.easyHigh ? band.map((r) => ({ date: r.date, value: r.bandPace })) : easyGood.map((r) => ({ date: r.date, value: r.pace })));
   const easyEnds = ends(easyPts);
@@ -397,14 +397,14 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
         <div className="grid gap-4 lg:grid-cols-2">
           <ChartCard title={t("easy.title")}
             info={easyTab === "score"
-              ? t("chartInfo.easyScore", { good: EASY_GRADE.good * 100, ok: EASY_GRADE.ok * 100, range: settings.easyHigh ? `≤ ${settings.easyHigh} bpm` : t("easy.zones12") })
+              ? t("chartInfo.easyScore", { min: EASY_MIN * 100, range: settings.easyHigh ? `≤ ${settings.easyHigh} bpm` : t("easy.zones12") })
               : t(settings.easyLow && settings.easyHigh ? "chartInfo.easyPaceBand" : "chartInfo.easyPace", { low: settings.easyLow ?? "", high: settings.easyHigh ?? "" })}
             action={<SegmentedControl aria-label={t("easy.title")} value={easyTab} onChange={setEasyTab} options={[{ value: "pace", label: t("stat.pace") }, { value: "score", label: t("easy.score") }]} />}
             headline={easyTab === "score" ? seriesHead(scorePts, "up", pct, (d) => t("stats.pp", { n: Math.round(d * 100) }))
               : seriesHead(easyPts, "down", bare, secs, easyPts.length ? perKm(easyPts.at(-1)!.value ?? 0) : undefined)}>
             {easyTab === "score" ? (
               <LineChart height={190} {...chart} yFormat={pct} yPad={0.02}
-                refLines={[{ y: EASY_GRADE.good, label: pct(EASY_GRADE.good) }]}
+                refLines={[{ y: EASY_MIN, label: pct(EASY_MIN) }]}
                 series={[{ key: "score", label: t("easy.score"), color: "var(--chart-1)", dots: true, points: data.easy.filter((r) => r.score != null).map((r) => ({ x: ms(r.date), y: r.score })) }]} />
             ) : settings.easyLow && settings.easyHigh ? (
               <LineChart height={190} invert yTime {...chart} yFormat={(v) => bare(v)} emptyText={t("easy.bandEmpty")}
@@ -413,6 +413,10 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
               <LineChart height={190} invert yTime {...chart} yFormat={(v) => bare(v)} emptyText={t("easy.paceEmpty")}
                 series={[{ key: "pace", label: t("easy.pace"), color: "var(--chart-3)", dots: true, points: easyGood.map((r) => ({ x: ms(r.date), y: r.pace })) }]} />
             )}
+            {easyTab === "pace" && !(settings.easyLow && settings.easyHigh) && <p className="mt-2 text-xs text-muted-foreground">
+              {t("easy.chartRule", { min: EASY_MIN * 100, where: settings.easyHigh ? t("easy.atOrBelow", { hr: settings.easyHigh }) : t("easy.inZones12") })}
+              {" "}{t("easy.chartCount", { n: data.easy.filter((r) => r.score != null && r.score >= EASY_MIN).length, total: data.easy.filter((r) => r.score != null).length })}
+            </p>}
             {easyTab === "pace" && !settings.easyHigh && <p className="mt-2 text-xs text-muted-foreground">{t("easy.setBand")} <Link className="underline" to="/settings">{t("nav.settings")}</Link>.</p>}
           </ChartCard>
           <ChartCard title={t("cadence.title")} sub={t("cadence.sub")} info={t("cadence.info")}

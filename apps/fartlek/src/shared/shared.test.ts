@@ -5,7 +5,7 @@ import { parseWeekLine, parseBlock, placeSessions } from "./parser";
 import { matchWeek } from "./matching";
 import { summarizeWeek, summarizeMonth } from "./compliance";
 import { activityLoad, edwardsTrimp, formPct, formState, plannedDayLoad, pmc, plannedLoad, sportOf } from "./load";
-import { easyScore, gradeEasy, zoneOf, zoneSecsFromStream, zonesFromLthr, zonesFromMaxHr, paceInBand, intensityDistribution } from "./zones";
+import { easyScore, countsAsEasy, zoneOf, zoneSecsFromStream, zonesFromLthr, zonesFromMaxHr, paceInBand, intensityDistribution } from "./zones";
 import { intervalLaps, rangeCheck, thresholdOn, sessionPoint, proposeThreshold } from "./threshold";
 import { painTrends, trendOf, readiness, goalPace, neededThreshold, countdown, type ReadinessInput } from "./recovery";
 import { displayName, parseSettings, DEFAULT_SETTINGS, type Activity, type Workout, type Wellness } from "./types";
@@ -201,7 +201,8 @@ describe("zones + threshold", () => {
     expect(zoneSecsFromStream(stream, zonesFromMaxHr(200))).toEqual([0, 5, 5, 5, 0]);
     expect(easyScore(null, stream, { easyHigh: 155 })).toBeCloseTo(2 / 3);
     expect(easyScore([600, 300, 100, 0, 0], null, { easyHigh: null })).toBe(0.9);
-    expect(gradeEasy(0.85)).toBe("ok");
+    expect(countsAsEasy(0.8)).toBe(true);
+    expect(countsAsEasy(0.79)).toBe(false);
   });
   it("pace in band needs 5 minutes", () => {
     expect(paceInBand(stream, 120, 160)).toBeNull();

@@ -9,7 +9,7 @@ import { addDays, monthEnd, monthStart, range, daysBetween } from "../../shared/
 import { summarizeMonth } from "../../shared/compliance";
 import { countdown, goalPace, neededThreshold, painTrends, readiness } from "../../shared/recovery";
 import { PROPOSAL_DAYS, proposeThreshold, rangeCheck, sessionPoint, thresholdOn, intervalLaps, judgedPace, withGap } from "../../shared/threshold";
-import { gradeEasy, paceInBand } from "../../shared/zones";
+import { paceInBand } from "../../shared/zones";
 import { trustedRatio } from "../../shared/gap";
 import { compareWithThreshold, csZones } from "../../shared/criticalspeed";
 import { carbsPerHour, durability, fuelAdvice, giScore, srpeLoad } from "../../shared/activitylog";
@@ -219,7 +219,7 @@ export function overviewRoutes(db: Db) {
       const ratio = trustedRatio(a.gapRatio);
       return {
         id: a.id, date: a.date, km: a.distanceM / 1000, hr: a.avgHr, pace: rawPace != null && ratio != null ? rawPace / ratio : rawPace, rawPace,
-        score: m.easyScore, grade: m.easyScore == null ? null : gradeEasy(m.easyScore),
+        score: m.easyScore,
         bandPace: band ? band.gapPace ?? band.pace : null, bandRawPace: band?.pace ?? null, bandHr: band ? Math.round(band.hr) : null,
         cadence: lapCadence(lapsOf.get(a.id) ?? []),
       };

@@ -1,6 +1,6 @@
 import { addDays, range, weekday, type ISODate } from "./dates";
 import { plannedKmOf, type SessionView } from "./compliance";
-import { gradeEasy } from "./zones";
+import { countsAsEasy } from "./zones";
 import { KEY_TYPES, RUN_WORKOUT_TYPES, type Activity, type Workout } from "./types";
 import type { Verdict } from "./recovery";
 import { longestStep, spikeLimitOf, type RunPoint } from "./blocks";
@@ -264,7 +264,7 @@ export function tooHardPlan(hard: LoadedSession, sessions: SessionView[], today:
 }
 
 /**
- * Easy or long runs in the last days that weren't easy by the app's own easy grade ("off", under 80 % at or below the easy
+ * Easy or long runs in the last days that weren't easy by the app's own easy limit (under 80 % at or below the easy
  * band): said, never a change to the plan. `scoreOf` is the easy score the rest of the app shows (`easyScore`); without
  * it, the share of zones 1–2.
  */
@@ -272,6 +272,6 @@ const zoneShare = (a: Activity) => { const z = a.zoneSecs; const all = z ? z.red
 export function tooFastEasy(sessions: SessionView[], today: ISODate, scoreOf: (a: Activity) => number | null = zoneShare): Workout[] {
   const from = addDays(today, -HARD.lookBack);
   return sessions.filter((s) => (s.workout.type === "easy" || s.workout.type === "long") && s.activity && s.workout.date >= from && s.workout.date <= today)
-    .filter((s) => { const v = scoreOf(s.activity!); return v != null && gradeEasy(v) === "off"; })
+    .filter((s) => { const v = scoreOf(s.activity!); return v != null && !countsAsEasy(v); })
     .map((s) => s.workout);
 }

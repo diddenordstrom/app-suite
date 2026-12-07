@@ -39,12 +39,9 @@ export function zonesFromLthr(lthr: number): ZoneBounds {
   return LTHR_ZONE_SHARES.map((p) => Math.round(lthr * p)) as ZoneBounds;
 }
 
-export type EasyGrade = "good" | "ok" | "off";
-/** Share of a run at easy effort that counts as a good / an OK easy run. */
-export const EASY_GRADE = { good: 0.9, ok: 0.8 } as const;
-export function gradeEasy(score: number): EasyGrade {
-  return score >= EASY_GRADE.good ? "good" : score >= EASY_GRADE.ok ? "ok" : "off";
-}
+/** Share of a run at easy effort that makes it count as an easy run (badge, Easy runs charts, "too fast" notes). */
+export const EASY_MIN = 0.8;
+export const countsAsEasy = (score: number) => score >= EASY_MIN;
 
 /**
  * Easy score (old "zone 2 score", D26): share of time at or below the easy band's top,
