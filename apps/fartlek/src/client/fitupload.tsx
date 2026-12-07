@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "./http";
-import { Button, Card } from "./ui";
+import { Button } from "./ui";
+import { ConnectionRow, FileIcon } from "./connectionrow";
 import { fmtDay } from "./bits";
 import { t } from "./i18n";
 
@@ -15,7 +16,8 @@ export function nameFromFile(file: string): string | null {
 }
 
 /** FIT files in by hand, one request per file (docs/decisions/fartlek-connectors.md). */
-export function FitUploadCard() {
+export function FitUploadRow() {
+  const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<{ n: number; total: number } | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
@@ -38,23 +40,17 @@ export function FitUploadCard() {
   }
 
   return (
-    <Card id="addon-upload" className="space-y-3 scroll-mt-4">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold">{t("upload.title")}</h3>
-          <p className="text-sm text-muted-foreground">{t("upload.what")}</p>
-        </div>
-        <Button variant="outline" className="h-8 shrink-0 text-xs" disabled={!!progress} onClick={() => input.current?.click()}>
+    <ConnectionRow
+      id="addon-upload" icon={<FileIcon />} title={t("upload.title")} summary={t("upload.what")}
+      action={<>
+        <Button variant="outline" className="h-9 text-xs" disabled={!!progress} onClick={() => input.current?.click()}>
           {progress ? `${t("upload.uploading", progress)}…` : t("upload.choose")}
         </Button>
         <input ref={input} type="file" accept=".fit,.zip,application/zip,application/octet-stream" multiple hidden
           onChange={(e) => { const fs = [...(e.target.files ?? [])]; if (fs.length) void send(fs); }} />
-      </div>
-      <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground">{t("upload.howTitle")}</summary>
-        <p className="mt-1 text-muted-foreground">{t("upload.how")}</p>
-      </details>
-      {rows.length > 0 && (
+      </>}
+      open={open} onToggle={() => setOpen((o) => !o)}
+      notice={rows.length > 0 && (
         <ul className="space-y-1 text-sm" aria-live="polite">
           {rows.map((r, i) => (
             <li key={i} className="flex flex-wrap gap-x-2">
@@ -68,6 +64,8 @@ export function FitUploadCard() {
           ))}
         </ul>
       )}
-    </Card>
+    >
+      <p className="text-sm text-muted-foreground">{t("upload.how")}</p>
+    </ConnectionRow>
   );
 }
