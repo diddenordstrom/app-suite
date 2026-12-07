@@ -6,7 +6,7 @@ import { createCipher } from "@homelab/server-kit";
 import { getFit, getSettings, renameActivity, sameStart, saveDetail } from "./repo";
 import { addDays, localDate, todayIn, type ISODate } from "../shared/dates";
 import { isRunType } from "../shared/types";
-import { createGarminProvider } from "./providers/garmin";
+import { createGarminProvider, type TokenRelay } from "./providers/garmin";
 import { createIntervalsProvider } from "./providers/intervalsicu";
 import { parseFit } from "./providers/fit";
 import type { Provider, ProviderActivity, ProviderDetail } from "./providers/types";
@@ -163,6 +163,10 @@ export async function syncProvider(
   return res;
 }
 
+/** The token relay from the config, when GARMIN_TOKEN_URL is set. */
+export const garminRelay = (config: Config): TokenRelay | null =>
+  config.garminTokenUrl ? { url: config.garminTokenUrl, secret: config.garminRelaySecret } : null;
+
 /** The user's Garmin provider, with the short-lived token cached encrypted in the DB. */
 export function garminProviderFor(db: Db, config: Config, userId: number): Provider | null {
   const acc = db.select().from(t.garminAccounts).where(eq(t.garminAccounts.userId, userId)).get();
@@ -171,6 +175,7 @@ export function garminProviderFor(db: Db, config: Config, userId: number): Provi
   return createGarminProvider({
     baseUrl: config.garminBaseUrl,
     apiKey: cipher.decrypt(acc.keyEnc),
+    relay: garminRelay(config),
     tokens: {
       get() {
         const a = db.select().from(t.garminAccounts).where(eq(t.garminAccounts.userId, userId)).get();

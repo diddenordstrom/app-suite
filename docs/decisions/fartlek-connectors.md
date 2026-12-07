@@ -22,7 +22,7 @@ A token lasts a day, so a working key needs one token request a day. While the e
 - A wrong key (401/403) starts no back-off, and saving a new key clears it.
 - The morning notification goes out at once when the sync fails, instead of waiting two hours for a night that won't come.
 
-Next step when it happens: create a new key in Garmin Connect, test it from the server with a one-off token request before saving it in Fartlek, and keep intervals.icu as the source meanwhile.
+A new key got the same 500 from the server, but a token fetched from another network worked from the server for the data calls. So only the token request needs another address, once a day. `GARMIN_TOKEN_URL` sends it through a relay instead: a Cloudflare Worker ([deploy/garmin-token-relay](../../deploy/garmin-token-relay/README.md)) that only calls Garmin's token endpoint and only for a caller with `GARMIN_RELAY_SECRET`. The data calls still go straight from the server. Whether Garmin accepts Cloudflare's addresses is untested; any relay that forwards the same request works, for example one on a computer on another home network. intervals.icu stays the source until Garmin works again.
 
 ## Connections in Settings
 

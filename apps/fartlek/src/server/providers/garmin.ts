@@ -42,8 +42,15 @@ export function jwtExp(token: string): number {
   return Date.now() + 23 * 3600 * 1000;
 }
 
-export async function exchangeKey(baseUrl: string, apiKey: string, fetchFn: FetchFn = fetch): Promise<{ token: string; exp: number }> {
-  const r = await fetchFn(baseUrl + TOKEN_PATH, { method: "POST", headers: { Accept: "*/*", Authorization: `ApiKey ${apiKey}` } });
+/** A relay that sends the token request from another address (deploy/garmin-token-relay/). */
+export interface TokenRelay { url: string; secret: string | null }
+
+export async function exchangeKey(baseUrl: string, apiKey: string, fetchFn: FetchFn = fetch, relay: TokenRelay | null = null): Promise<{ token: string; exp: number }> {
+  const headers: Record<string, string> = { Accept: "*/*", Authorization: `ApiKey ${apiKey}` };
+  if (relay?.secret) headers["X-Relay-Secret"] = relay.secret;
+  const r = await fetchFn(relay?.url ?? baseUrl + TOKEN_PATH, { method: "POST", headers });
+  // The relay answers 407 when it doesn't know Fartlek's secret, so it isn't taken for a bad key.
+  if (r.status === 407) throw new GarminError("The Garmin token relay refused Fartlek. Check GARMIN_RELAY_SECRET.", r.status);
   if (r.status === 401 || r.status === 403) throw new GarminError("Garmin rejected the API key. It may be wrong, deleted or expired.", r.status);
   // Garmin answers a flagged key with an empty 5xx, not 403/429: the same key works from another
   // network, and a wrong key still gets 401 from this one. See TOKEN_BACKOFF.
@@ -126,6 +133,8 @@ export function dateChunks(sorted: ISODate[], size = 7): [ISODate, ISODate][] {
 
 export function createGarminProvider(opts: {
   baseUrl: string; apiKey: string; tokens: TokenStore; fetchFn?: FetchFn;
+  /** Send the token request through this relay instead of straight to Garmin. */
+  relay?: TokenRelay | null;
   now?: () => number;
 }): Provider {
   const fetchFn = opts.fetchFn ?? fetch;
@@ -141,7 +150,7 @@ export function createGarminProvider(opts: {
     opts.tokens.setBackoff?.({ triedAt: t });
     let fresh;
     try {
-      fresh = await exchangeKey(opts.baseUrl, opts.apiKey, fetchFn);
+      fresh = await exchangeKey(opts.baseUrl, opts.apiKey, fetchFn, opts.relay ?? null);
     } catch (e) {
       if (e instanceof GarminError && (e.status ?? 0) >= 500) opts.tokens.setBackoff?.({ blockedUntil: t + TOKEN_BACKOFF.ms });
       throw e;

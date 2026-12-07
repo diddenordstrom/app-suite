@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGarminProvider, TOKEN_BACKOFF, TOKEN_PATH, type TokenStore } from "./providers/garmin";
+import { createGarminProvider, exchangeKey, TOKEN_BACKOFF, TOKEN_PATH, type TokenStore } from "./providers/garmin";
 
 /** A token store in memory, back-off included. */
 function memoryStore(): TokenStore & { state: { blockedUntil: number | null; triedAt: number | null } } {
@@ -57,5 +57,18 @@ describe("Garmin token back-off", () => {
     const fetchFn = (async () => new Response("", { status: 401 })) as unknown as typeof fetch;
     await expect(createGarminProvider({ baseUrl: "https://g.test", apiKey: "k", tokens, fetchFn }).activities(0)).rejects.toThrow(/rejected the API key/);
     expect(tokens.state.blockedUntil).toBeNull();
+  });
+
+  it("sends the token request through the relay when one is set, with its secret", async () => {
+    const seen: { url: string; secret: string | null; auth: string | null }[] = [];
+    const fetchFn = (async (url: string | URL, init?: RequestInit) => {
+      const h = new Headers(init?.headers);
+      seen.push({ url: String(url), secret: h.get("x-relay-secret"), auth: h.get("authorization") });
+      return h.get("x-relay-secret") === "s3cret" ? new Response('"x.e30.y"') : new Response("", { status: 407 });
+    }) as typeof fetch;
+    const relay = { url: "https://relay.test/", secret: "s3cret" };
+    expect((await exchangeKey("https://g.test", "k-1", fetchFn, relay)).token).toBe("x.e30.y");
+    expect(seen[0]).toEqual({ url: "https://relay.test/", secret: "s3cret", auth: "ApiKey k-1" });
+    await expect(exchangeKey("https://g.test", "k-1", fetchFn, { ...relay, secret: "wrong" })).rejects.toThrow(/relay refused Fartlek/);
   });
 });

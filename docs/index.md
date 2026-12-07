@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-07 · decision · Fartlek: Garmin's token request through a relay ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: back off Garmin's token requests after a refusal ([log/2026-12.md](log/2026-12.md))
 - 2026-12-06 · decision · Fartlek: intervals.icu can stand in for Garmin as the source ([log/2026-12.md](log/2026-12.md))
 - 2026-12-06 · decision · Fartlek: cross sessions name their sport, yoga carries no load, icons per session type ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-04 · note · A page's sticky header sticks under the top bar or the status bar ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Fartlek gym: easier to start, and a bar for the session in progress ([log/2026-12.md](log/2026-12.md))
 - 2026-12-04 · decision · Fartlek gym: a rest bar in the session header ([log/2026-12.md](log/2026-12.md))
-- 2026-12-04 · decision · Fartlek gym: a logged session counts in the plan and is tied to Garmin's ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

@@ -6,7 +6,7 @@ import * as repo from "../repo";
 import { createCipher } from "@homelab/server-kit";
 import { exchangeKey, GarminError } from "../providers/garmin";
 import { watchZonesFromFit } from "../providers/fit";
-import type { SyncRunner } from "../sync";
+import { garminRelay, type SyncRunner } from "../sync";
 import { loadDemoData } from "../seed";
 import { parseSettings } from "../../shared/types";
 import { daysBetween, todayIn } from "../../shared/dates";
@@ -137,7 +137,7 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
     const keyExpiresOn = b.keyExpiresOn ? date(b.keyExpiresOn, "keyExpiresOn") : null;
     let token;
     try {
-      token = await exchangeKey(config.garminBaseUrl, apiKey);
+      token = await exchangeKey(config.garminBaseUrl, apiKey, fetch, garminRelay(config));
     } catch (e) {
       throw new BadRequest(e instanceof GarminError ? e.message : `Could not reach Garmin: ${(e as Error).message}`);
     }
