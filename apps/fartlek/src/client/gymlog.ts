@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "./http";
 import { locale, t, type MsgKey } from "./i18n";
-import { customName, exercise, isCustom, schemeFor, type Pattern, type Scheme, type TemplateId } from "@/shared/gym";
+import { customName, describedOwn, exercise, isCustom, schemeFor, type Pattern, type Scheme, type TemplateId } from "@/shared/gym";
 import { en as gymEn, sv as gymSv } from "./i18n/gym";
 import { suggestSets, workSets, type GymSet, type SetAmount, type SetKind, type GymSessionInput, type JointFeel, type LastTime, type LayoutEntry } from "@/shared/gymplan";
 import type { ISODate } from "@/shared/dates";
@@ -27,6 +27,9 @@ export interface Draft {
   ownFrom?: ISODate | null;
   /** The date of the session from the history this one repeats ("Run again"). */
   repeatFrom?: ISODate | null;
+  /** The runner's own routine it was started from (finishing it updates the routine), and its name. */
+  routineId?: number | null;
+  routineName?: string | null;
   /** When the last set was ticked, for the rest clock. */
   lastSetAt: number | null;
   /** The rest after the last set ticked: its exercise and the target in seconds; null once skipped. */
@@ -35,6 +38,7 @@ export interface Draft {
 }
 
 const DRAFT_KEY = "fartlek.gym.draft";
+const USED_KEY = "fartlek.gym.used";
 const OUTBOX_KEY = "fartlek.gym.outbox";
 const REST_KEY = "fartlek.gym.rest";
 
@@ -80,6 +84,26 @@ export function saveRest(exercise: string, seconds: number) {
   write(REST_KEY, { ...read<Record<string, number>>(REST_KEY), [exercise]: seconds });
 }
 
+/** Remembers on this phone that the runner uses the gym, so the gym tab shows without asking the server again. */
+export const markGymUsed = () => write(USED_KEY, true);
+
+/**
+ * Whether the gym tab shows: for a runner with gym days, a session in progress, or any logged session (asked
+ * once per app start until one is found, then remembered). A runner who never lifts keeps four tabs.
+ */
+export function useGymUser(gymDays: number[], settingsLoaded: boolean): boolean {
+  const draft = useActiveDraft();
+  const [used, setUsed] = useState(() => read<boolean>(USED_KEY) === true);
+  const known = used || gymDays.length > 0 || !!draft;
+  useEffect(() => {
+    if (known || !settingsLoaded) return;
+    let live = true;
+    api<unknown[]>("/gym/sessions?limit=1").then((xs) => { if (live && xs.length) { markGymUsed(); setUsed(true); } }).catch(() => {});
+    return () => { live = false; };
+  }, [known, settingsLoaded]);
+  return known;
+}
+
 export const newClientId = () => `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 /** A new entry for an exercise, its work sets filled in from last time, between the planned warm-up and cool-down sets. */
@@ -122,7 +146,7 @@ export function layoutOf(d: Draft): LayoutEntry[] {
 export function toInput(d: Draft): GymSessionInput {
   return {
     clientId: d.clientId, date: d.date, startedAt: d.startedAt, finishedAt: Date.now(), template: d.template, feel: d.feel, workoutId: d.workoutId,
-    layout: layoutOf(d),
+    layout: layoutOf(d), routineId: d.routineId ?? null,
     entries: d.entries.map((e) => ({ exercise: e.exercise, slot: e.slot, note: e.note?.trim() || null, sets: e.sets.filter((s) => s.done).map((s) => ({ kind: s.kind, kg: s.kg, reps: s.reps, seconds: s.seconds })) })).filter((e) => e.sets.length),
   };
 }
@@ -205,7 +229,7 @@ export function matchesSearch(id: string, query: string): boolean {
   return terms.some((x) => x && normalize(x).includes(q));
 }
 
-export const patternName = (id: string, slot: Pattern | null) => isCustom(id) && !slot ? t("gym.pattern.custom") : t(`gym.pattern.${slot ?? exercise(id).pattern}` as MsgKey);
+export const patternName = (id: string, slot: Pattern | null) => isCustom(id) && !slot && !describedOwn(id) ? t("gym.pattern.custom") : t(`gym.pattern.${slot ?? exercise(id).pattern}` as MsgKey);
 
 export const fmtKg = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 });
 
