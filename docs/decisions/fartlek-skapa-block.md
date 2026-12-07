@@ -3,12 +3,14 @@ title: Fartlek "Skapa block": one entry, two steps, one editor
 summary: Why the plan has one "Skapa block" button, what step 1 asks, and why the block editor shows the weeks as columns with the numbers beside them
 type: decision
 status: accepted
-updated: 2026-11-25
+updated: 2026-12-07
 ---
 
 ## Decision
 
-The plan page's header had six actions (Vecka/Månad/Block, Föreslå block, Nytt block, Rensa, Lopp). It now has the view switch, one primary **Skapa block** and a **⋯** menu (Lopp, Rensa…, Nytt block som text). Skapa block opens a dialog in two steps:
+*Since 2026-12-07 Skapa block is the only way to make and change a block: the text editor was removed, see [Fartlek drops the block text editor](fartlek-no-block-text.md).*
+
+The plan page's header had six actions (Vecka/Månad/Block, Föreslå block, Nytt block, Rensa, Lopp). It now has the view switch, one primary **Skapa block** and a **⋯** menu (Lopp, Rensa…; "Nytt block som text" was removed on 2026-12-07, see [Fartlek drops the block text editor](fartlek-no-block-text.md)). Skapa block opens a dialog in two steps:
 
 1. **Utgångsläge.** What the coach reads from the seed (form today, average of the last weeks, peak week, next race) and its conclusion: no A/B race inside the race window, so the block builds volume, or the runner is tired and the block starts with a lighter week. The runner names the block, picks the start week and the **rhythm**, then chooses **Låt coachen föreslå** or **Bygg själv**.
 2. **Planera veckorna.** One editor for both choices: the coach's weeks filled in, or the same weeks empty. Every edit re-evaluates the block (form, km, warnings, charts), as before.
@@ -35,13 +37,13 @@ In a test runner of this kind the first week went from 19.5 km planned (lighter,
 
 **Weeks as columns, days as rows** on wider screens, the numbers in a column beside them. The same weekday lines up across weeks, so the block's progression reads left to right like the volume chart (the long run growing Sunday by Sunday). Passed over: one row per week as in Vecka/Månad, which needs seven narrow cells per row and makes comparing the same day across weeks a jump between rows. Past five or six weeks the columns scroll sideways. On phones the editor shows one week at a time behind tabs that double as a small volume chart, with a bar of the main numbers at the bottom.
 
-**Quick-add buttons** (Lugnt, Lugnt + strides, Tröskel, Långpass, Annan träning) put a session on the first free day that suits it in the chosen week, as the text editor's do.
+**Quick-add buttons** (Lugnt, Lugnt + strides, Tröskel, Långpass, Annan träning) put a session on the first free day that suits it in the chosen week (as the text editor's did before it was removed).
 
 "Räkna om resten" uses the same editor layout (its length and lighter weeks stay the engine's).
 
 ## Changing a block uses the same editor
 
-**Ändra block** opens the editor on what is planned now, from the running week to the block's end (`GET /blocks/:id/replan?thisWeek=1&edit=1`). Days that are over are locked and show what was run; a race in those weeks stays as it is and its day is locked, so a race is never replaced. (Re-planning those weeks was race mode's job until [race blocks](fartlek-race-blocks.md) were built; now "Räkna om resten" tapers toward the race.) **Räkna om resten** is a button in the same editor: it loads the engine's re-plan and its reasons, with the diff against the current plan as before. From the block card both open this dialog; the Monday check-in's pause still opens it on the re-plan. The block's length stays with its settings (now "Blockinställningar" behind ⋯, with "Redigera som text"); the editor only switches weeks between build and lighter.
+**Ändra block** opens the editor on what is planned now, from the running week to the block's end (`GET /blocks/:id/replan?thisWeek=1&edit=1`). Days that are over are locked and show what was run; a race in those weeks stays as it is and its day is locked, so a race is never replaced. (Re-planning those weeks was race mode's job until [race blocks](fartlek-race-blocks.md) were built; now "Räkna om resten" tapers toward the race.) **Räkna om resten** is a button in the same editor: it loads the engine's re-plan and its reasons, with the diff against the current plan as before. From the block card both open this dialog; the Monday check-in's pause still opens it on the re-plan. The block's length stays with its settings (now "Blockinställningar" behind ⋯; "Redigera som text" beside it was removed on 2026-12-07); the editor only switches weeks between build and lighter.
 
 **A finished block** shows a one- or two-sentence summary from its own numbers (volume against plan, key sessions, the share of easy runs in Z1–2), its form going in and coming out (TSB on the start day and the day after the end), and no edit buttons. A running block shows its form at the start and now.
 

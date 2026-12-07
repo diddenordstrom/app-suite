@@ -3,7 +3,7 @@ title: Fartlek suggests a week the runner then edits freely
 summary: "Föreslå veckan" builds one week that hasn't started from the coach's limits (form band, km ramp, one long run, at least one threshold session), shows what it tried, and hands over an editable week with live numbers; nothing is locked, the long run day is a setting
 type: decision
 status: accepted
-updated: 2026-11-13
+updated: 2026-12-07
 ---
 
 # Fartlek suggests a week the runner then edits freely
@@ -34,8 +34,8 @@ With the real load model, one week capped at +10 % rarely moves form from around
 
 ## Open
 
-- A "Föreslå veckan" entry in the block editor, writing the week's line into the block text. Block text has no days, so the dragged days would need the sessions saved directly, as here.
+- ~~A "Föreslå veckan" entry in the block editor, writing the week's line into the block text.~~ Moot since 2026-12-07: the block text was removed ([Fartlek drops the block text editor](fartlek-no-block-text.md)). Block text has no days, so the dragged days would need the sessions saved directly, as here.
 - Whether to suggest around sessions the runner wants to keep (today a suggestion replaces the whole week).
-- Whether the block coach should also judge on end-of-week form (see above).
+- ~~Whether the block coach should also judge on end-of-week form (see above).~~ Moot since 2026-12-07: the block coach was removed ([Fartlek drops the block text editor](fartlek-no-block-text.md)).
 - Whether a week that can't reach the band should say so before the user presses the button.
 - Judging one week at a time is the next thing to change: see [fartlek-block-goals.md](fartlek-block-goals.md) (2026-11-13).

@@ -1,14 +1,16 @@
 ---
 title: runplan plans in training blocks
-summary: Blocks replace phases; the plan is written, edited as text and judged per block; races are reminders with taper suggestions
+summary: Blocks replace phases; the plan is judged per block (the text editor it was written in was dropped on 2026-12-07); races are reminders with taper suggestions
 type: decision
 status: accepted
-updated: 2026-11-24
+updated: 2026-12-07
 ---
 
 # runplan plans in training blocks
 
-*Partly superseded on 2026-11-24:* the "no cycle level above blocks" rule, by [race plan skeleton](fartlek-race-plan-skeleton.md). The rest stands.
+*Partly superseded on 2026-11-24:* the "no cycle level above blocks" rule, by [race plan skeleton](fartlek-race-plan-skeleton.md).
+
+*Partly superseded on 2026-12-07:* the text round-trip ("Edit as text", sketch C, "New block" as text, build step 5) is gone; blocks are made and changed in [Skapa block](fartlek-skapa-block.md). See [Fartlek drops the block text editor](fartlek-no-block-text.md). The rest stands.
 
 Settled in a design interview (Nov 2026). Evidence behind it: [research/training-blocks.md](../research/training-blocks.md).
 
@@ -22,7 +24,7 @@ The plan page has three parts that don't know about each other: `phases` only co
 - **Blocks replace phases.** A block has a kind (base, build, specific/peak, taper, recovery), a free length and a name; hierarchy is block → weeks → workouts. ~~No extra "cycle" level above blocks.~~ *Partly superseded on 2026-11-24 by [race plan skeleton](fartlek-race-plan-skeleton.md):* before an A marathon or half a race plan (a skeleton of phases with a km target per week) sits above the blocks; blocks stay the unit sessions are made and judged in.
 - **Workouts belong to a block by date**, not by foreign key. Moving a workout to another date moves it to whichever block covers that date.
 - **Races are not linked to blocks.** A race is a reminder; the user plans blocks toward it, and the app suggests (e.g. taper 2 weeks before an A race: volume −40–60 %, keep intensity and frequency).
-- **The quick-add text is a two-way view of the block.** Opening it renders the block's workouts back as one line per week (same grammar as quick-add). Saving it applies the difference:
+- ~~**The quick-add text is a two-way view of the block.**~~ *Removed on 2026-12-07, see [Fartlek drops the block text editor](fartlek-no-block-text.md).* Opening it renders the block's workouts back as one line per week (same grammar as quick-add). Saving it applies the difference:
   - Unchanged lines are not touched.
   - In a changed week, old and new sessions are paired by type in order. A paired workout keeps its day, notes and activity link and only gets the new distance/duration. New sessions go on free usual run days. Removed sessions are deleted only if planned and not linked to an activity.
   - Finished weeks are shown but locked (e.g. `✓` prefix); edits there are ignored with a warning, so text never rewrites history.

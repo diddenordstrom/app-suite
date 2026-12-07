@@ -3,10 +3,12 @@ title: Fartlek plans the weeks up to an A or B race backwards (peak builds, then
 summary: Spec for race-mode block planning: from the race date, two taper weeks, up to three build weeks before them, a lighter week ahead of those, and the base engine's guards kept; replaces the "race within 16 weeks refuses" rule
 type: decision
 status: accepted
-updated: 2026-11-24
+updated: 2026-12-07
 ---
 
 # Fartlek plans the weeks up to an A or B race backwards
+
+*Partly superseded on 2026-12-07:* the block coach's race mode and its tips (`COACH.taper`) were removed with the text editor, so the "manual route" and "Judging stays in the coach" below no longer hold; the planner's race-day form window `COACH.race` stays. See [Fartlek drops the block text editor](fartlek-no-block-text.md). The rest stands.
 
 Agreed in a chat with the user on 2026-11-16, as a spec for a build session; built the same day (see "Built" below). It fills the gap named as open in [goal-driven blocks](fartlek-block-goals.md) ("race-specific blocks … are not generated") and in [block progression](fartlek-block-progression.md) ("a pre-race phase"). Distance-specific training (10k versus marathon: session mix, long-run share) is **out of scope** on purpose and waits until the base engine has run on real histories.
 
