@@ -365,6 +365,13 @@ export const checkins = sqliteTable("checkins", {
   note: text("note"),
 }, (t) => [primaryKey({ columns: [t.userId, t.date] })]);
 
+/** Body weight, one row per day it was entered (docs/decisions/fartlek-body-weight.md). Newest on or before a date is the weight on that date. */
+export const bodyWeights = sqliteTable("body_weights", {
+  userId: userRef(),
+  date: text("date").notNull(),
+  kg: real("kg").notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.date] })]);
+
 export const wellness = sqliteTable("wellness", {
   userId: userRef(),
   date: text("date").notNull(),

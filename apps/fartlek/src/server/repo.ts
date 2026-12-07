@@ -5,7 +5,7 @@ import type { Db } from "./db";
 import * as t from "./db/schema";
 import {
   CROSS_SPORTS, DEFAULT_SETTINGS, type Activity, type CrossSport, type Checkin, type Lap, type LapTrigger, type PainEntry, type Block, type BlockKind, type Race,
-  type Settings, type Stream, type Threshold, type Wellness, type Workout, type WorkoutStatus, type WorkoutType, type ZoneBounds,
+  type BodyWeight, type Settings, type Stream, type Threshold, type Wellness, type Workout, type WorkoutStatus, type WorkoutType, type ZoneBounds,
 } from "../shared/types";
 import type { WeekTarget } from "../shared/compliance";
 import { localDate, type ISODate } from "../shared/dates";
@@ -195,6 +195,10 @@ export function listThresholds(db: Db, userId: number): Threshold[] {
     .map((r) => ({ id: r.id, effectiveDate: r.effectiveDate, paceSecPerKm: r.paceSecPerKm, hr: r.hr }));
 }
 
+export function listWeights(db: Db, userId: number): BodyWeight[] {
+  return db.select({ date: t.bodyWeights.date, kg: t.bodyWeights.kg }).from(t.bodyWeights).where(eq(t.bodyWeights.userId, userId)).orderBy(asc(t.bodyWeights.date)).all();
+}
+
 export function listRaces(db: Db, userId: number): Race[] {
   return db.select().from(t.races).where(eq(t.races.userId, userId)).orderBy(asc(t.races.date)).all()
     .map((r) => ({ id: r.id, name: r.name, date: r.date, distanceKm: r.distanceKm, goalSeconds: r.goalSeconds, priority: r.priority as Race["priority"], resultSeconds: r.resultSeconds, activityId: r.activityId,
@@ -269,7 +273,7 @@ export function saveLog(db: Db, userId: number, activityId: string, log: Activit
 /** Every per-user table that holds training data (not the account, settings or Garmin connection). */
 export const TRAINING_TABLES = [
   t.laps, t.streams, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.bestEfforts, t.activityBands, t.vo2max, t.activities, t.workouts,
-  t.weekTargets, t.races, t.blocks, t.thresholds, t.painEntries, t.checkins, t.wellness, t.sessionTemplates, t.raceChecks,
+  t.weekTargets, t.races, t.blocks, t.thresholds, t.painEntries, t.checkins, t.bodyWeights, t.wellness, t.sessionTemplates, t.raceChecks,
   t.gymSets, t.gymSessions, t.gymRoutines, t.gymExercises, t.racePlanWeeks, t.awayPeriods,
 ];
 

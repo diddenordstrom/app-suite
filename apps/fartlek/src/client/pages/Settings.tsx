@@ -15,9 +15,10 @@ import type { CsTest, GarminInfo } from "../types";
 import { todayIn } from "@/shared/dates";
 import { lang, LANGS, setLang, t, type Lang } from "../i18n";
 import { parsePace } from "@/shared/format";
+import { fmtKg } from "../gymlog";
 import { parseClock } from "@/shared/criticalspeed";
 import { zoneOf, zonesFromLthr, zonesFromMaxHr } from "@/shared/zones";
-import type { Settings as SettingsT, Threshold, ZoneBounds } from "@/shared/types";
+import type { BodyWeight, Settings as SettingsT, Threshold, ZoneBounds } from "@/shared/types";
 
 const numOrNull = (s: string) => (s.trim() === "" ? null : Math.round(Number(s)));
 
@@ -31,6 +32,7 @@ export function Settings() {
       {!demoMode && <NotificationsCard />}
       <PreferencesCard />
       <HeartRateCard />
+      <WeightCard />
       <ThresholdCard />
       <CriticalSpeedCard />
       <DataCard />
@@ -216,6 +218,44 @@ function HeartRateCard() {
         {saved && <Badge tone="success">{t("common.saved")}</Badge>}
       </div>
       <ErrorText>{error && t("hr.invalid")}</ErrorText>
+    </Card>
+  );
+}
+
+/** Weight history: entering a weight adds a row for its day (today by default). */
+function WeightCard() {
+  const { settings } = useSettings();
+  const { data, reload } = useApi<BodyWeight[]>("/weights");
+  const today = todayIn(settings.timezone);
+  const [date, setDate] = useState(today);
+  const [kg, setKg] = useState("");
+  const add = useAction(async () => {
+    const v = Number(kg.replace(",", "."));
+    if (!(v >= 30 && v <= 250)) throw new Error(t("weight.invalid"));
+    await api(`/weights/${date}`, { method: "PUT", body: { kg: v } });
+    setKg("");
+  }, reload);
+  const del = useAction((d: string) => api(`/weights/${d}`, { method: "DELETE" }), reload);
+  return (
+    <Card id="weight" className="space-y-3">
+      <CardTitle>{t("weight.title")}</CardTitle>
+      <p className="text-xs text-muted-foreground">{t("weight.hint")}</p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:items-end">
+        <Field label={t("common.from")}><Input type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label={t("weight.label")}><Input inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} placeholder={data?.at(-1) ? fmtKg(data.at(-1)!.kg) : "75"} /></Field>
+        <BusyButton variant="outline" busy={add.busy} disabled={!kg || !date} onClick={() => add.run()}>{t("common.add")}</BusyButton>
+      </div>
+      <ErrorText>{add.error ?? del.error}</ErrorText>
+      {data && data.length > 0 && (
+        <ul className="divide-y divide-border text-sm">
+          {[...data].reverse().slice(0, 30).map((w) => (
+            <li key={w.date} className="flex items-center justify-between py-1.5">
+              <span>{fmtDay(w.date, { day: "numeric", month: "short", year: "numeric" })} · {t("weight.row", { kg: fmtKg(w.kg) })}</span>
+              <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => del.run(w.date)}>{t("common.remove")}</Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }

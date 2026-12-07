@@ -279,6 +279,7 @@ export function overviewRoutes(db: Db) {
       pain: { trends, entries: repo.listPain(db, ctx.userId, addDays(ctx.today, -90)) },
       wellness,
       checkins,
+      weights: repo.listWeights(db, ctx.userId).filter((w) => w.date >= from),
       monthly,
       quality: qualityView(ctx),
       // Blocks and races over the window (and the plan ahead), for the bands and markers on every curve.
