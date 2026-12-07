@@ -9,7 +9,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { QualityCard } from "../qualitycard";
 import { Link, useLocation } from "react-router-dom";
 import { useApi } from "../http";
-import { useFmt, useSettings } from "../prefs";
+import { useFmt } from "../prefs";
 import { TrendsSkeleton } from "../skeletons";
 import { Badge, BarChart, Card, CardTitle, ChartCard, ErrorText, InfoTip, LineChart, SegmentedControl, Sparkline, cn, useAutoTour, type ChartHeadline } from "../ui";
 import { trendsTour } from "../guide";
@@ -167,7 +167,6 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function ProgressCards({ data, onBlock, today = data.today }: { data: TrendsData; onBlock?: (id: number) => void; today?: ISODate }) {
   const fmt = useFmt();
-  const { settings } = useSettings();
   const [easyTab, setEasyTab] = useState<"pace" | "score">("pace");
   const sameData = useSameSessions();
   const same = sameSessionProgress(sameData);
@@ -226,8 +225,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
   const thisMonth = data.monthly.find((m) => m.partial);
 
   const easyGood = data.easy.filter((r) => r.score != null && r.score >= EASY_MIN && r.pace);
-  const band = data.easy.filter((r) => r.bandPace);
-  const easyPts = (settings.easyLow && settings.easyHigh ? band.map((r) => ({ date: r.date, value: r.bandPace })) : easyGood.map((r) => ({ date: r.date, value: r.pace })));
+  const easyPts = easyGood.map((r) => ({ date: r.date, value: r.pace }));
   const easyEnds = ends(easyPts);
   const cadPts = easyGood.filter((r) => r.cadence != null).map((r) => ({ date: r.date, value: r.cadence }));
   const scorePts = data.easy.filter((r) => r.score != null).map((r) => ({ date: r.date, value: r.score }));
@@ -397,8 +395,8 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
         <div className="grid gap-4 lg:grid-cols-2">
           <ChartCard title={t("easy.title")}
             info={easyTab === "score"
-              ? t("chartInfo.easyScore", { min: EASY_MIN * 100, range: settings.easyHigh ? `≤ ${settings.easyHigh} bpm` : t("easy.zones12") })
-              : t(settings.easyLow && settings.easyHigh ? "chartInfo.easyPaceBand" : "chartInfo.easyPace", { low: settings.easyLow ?? "", high: settings.easyHigh ?? "" })}
+              ? t("chartInfo.easyScore", { min: EASY_MIN * 100, range: t("easy.zones12") })
+              : t("chartInfo.easyPace")}
             action={<SegmentedControl aria-label={t("easy.title")} value={easyTab} onChange={setEasyTab} options={[{ value: "pace", label: t("stat.pace") }, { value: "score", label: t("easy.score") }]} />}
             headline={easyTab === "score" ? seriesHead(scorePts, "up", pct, (d) => t("stats.pp", { n: Math.round(d * 100) }))
               : seriesHead(easyPts, "down", bare, secs, easyPts.length ? perKm(easyPts.at(-1)!.value ?? 0) : undefined)}>
@@ -406,18 +404,14 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
               <LineChart height={190} {...chart} yFormat={pct} yPad={0.02}
                 refLines={[{ y: EASY_MIN, label: pct(EASY_MIN) }]}
                 series={[{ key: "score", label: t("easy.score"), color: "var(--chart-1)", dots: true, points: data.easy.filter((r) => r.score != null).map((r) => ({ x: ms(r.date), y: r.score })) }]} />
-            ) : settings.easyLow && settings.easyHigh ? (
-              <LineChart height={190} invert yTime {...chart} yFormat={(v) => bare(v)} emptyText={t("easy.bandEmpty")}
-                series={[{ key: "band", label: t("easy.paceInBandShort"), color: "var(--chart-3)", dots: true, points: band.map((r) => ({ x: ms(r.date), y: r.bandPace })) }]} />
             ) : (
               <LineChart height={190} invert yTime {...chart} yFormat={(v) => bare(v)} emptyText={t("easy.paceEmpty")}
                 series={[{ key: "pace", label: t("easy.pace"), color: "var(--chart-3)", dots: true, points: easyGood.map((r) => ({ x: ms(r.date), y: r.pace })) }]} />
             )}
-            {easyTab === "pace" && !(settings.easyLow && settings.easyHigh) && <p className="mt-2 text-xs text-muted-foreground">
-              {t("easy.chartRule", { min: EASY_MIN * 100, where: settings.easyHigh ? t("easy.atOrBelow", { hr: settings.easyHigh }) : t("easy.inZones12") })}
+            {easyTab === "pace" && <p className="mt-2 text-xs text-muted-foreground">
+              {t("easy.chartRule", { min: EASY_MIN * 100, where: t("easy.inZones12") })}
               {" "}{t("easy.chartCount", { n: data.easy.filter((r) => r.score != null && r.score >= EASY_MIN).length, total: data.easy.filter((r) => r.score != null).length })}
             </p>}
-            {easyTab === "pace" && !settings.easyHigh && <p className="mt-2 text-xs text-muted-foreground">{t("easy.setBand")} <Link className="underline" to="/settings">{t("nav.settings")}</Link>.</p>}
           </ChartCard>
           <ChartCard title={t("cadence.title")} sub={t("cadence.sub")} info={t("cadence.info")}
             headline={seriesHead(cadPts, null, whole, whole, t("cadence.unit"))}>

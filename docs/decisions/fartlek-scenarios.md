@@ -35,7 +35,7 @@ Decisions taken while building:
 - **A later start fills the weeks in between with the mean of the last four weeks**, and the race comes that many weeks closer. The runner keeps training as now until the plan starts; nothing else is known about those weeks.
 - **A comparison holds the simulator's lock for all its columns** (shared with `/api/sim`, 429 while busy), so its columns are never interleaved with another run. Five 16-week columns take seconds, so a queue isn't needed yet.
 - **The prediction is for a marathon only** (within 2 %, scaled like `predictRace`): Tanda and Vickers are marathon models. Tanda uses the mean weekly km and mean planned pace of the 8 weeks before the race week (history km fill a road shorter than 8 weeks). Vickers needs a Riegel time: it uses the runner's real best efforts of the last 84 days (the simulation never changes them) with the column's weekly km, and is left out without one. `low`/`high` is the range of the two; the goal is returned beside it.
-- **Not carried over:** other races on the way (B races and their recovery weeks), blocks and sessions already planned, the developer tuning (the simulator uses the defaults), easy band and zones. The simulated paces come from the threshold, and the made-up runs' mean pace is slower than a real runner's often is, so Tanda tends to read slow: compare columns, not the number.
+- **Not carried over:** other races on the way (B races and their recovery weeks), blocks and sessions already planned, the developer tuning (the simulator uses the defaults), zones. The simulated paces come from the threshold, and the made-up runs' mean pace is slower than a real runner's often is, so Tanda tends to read slow: compare columns, not the number.
 
 ## The view (built 2026-12-04)
 

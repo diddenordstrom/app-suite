@@ -1,5 +1,4 @@
 import type { Activity, Settings, Stream, ZoneBounds } from "./types";
-import { gapSpeeds } from "./gap";
 
 export type ZoneSecs = [number, number, number, number, number];
 
@@ -44,20 +43,9 @@ export const EASY_MIN = 0.8;
 export const countsAsEasy = (score: number) => score >= EASY_MIN;
 
 /**
- * Easy score (old "zone 2 score", D26): share of time at or below the easy band's top,
- * or in zones 1–2 when no band or no stream. Below easy counts as fine.
+ * Easy score (old "zone 2 score", D26): share of time in zones 1–2. Below easy counts as fine.
  */
-export function easyScore(zs: ZoneSecs | null, stream: Stream | null, settings: Pick<Settings, "easyHigh">): number | null {
-  if (stream && settings.easyHigh) {
-    let ok = 0, all = 0;
-    stream.hr.forEach((hr, i) => {
-      if (hr == null) return;
-      const s = sampleSecs(stream.t, i);
-      all += s;
-      if (hr <= settings.easyHigh!) ok += s;
-    });
-    return all ? ok / all : null;
-  }
+export function easyScore(zs: ZoneSecs | null): number | null {
   if (!zs) return null;
   const total = zs.reduce((a, b) => a + b, 0);
   return total ? (zs[0] + zs[1]) / total : null;
@@ -71,27 +59,6 @@ export function hrHistogram(s: Stream, bin = 5): { bpm: number; secs: number }[]
     m.set(k, (m.get(k) ?? 0) + sampleSecs(s.t, i));
   });
   return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([bpm, secs]) => ({ bpm, secs }));
-}
-
-/**
- * Average pace (s/km) over the samples whose HR sits inside the band; null with < 5 min of such samples.
- * `pace` is raw; `gapPace` is grade-adjusted (shared/gap.ts), null without altitude. The easy-pace trend uses
- * `gapPace ?? pace`, so a hilly route doesn't look like lost fitness.
- */
-export function paceInBand(s: Stream, low: number, high: number): { pace: number; gapPace: number | null; hr: number; secs: number } | null {
-  const gs = gapSpeeds(s);
-  let secs = 0, dist = 0, gapDist = 0, hrSum = 0;
-  s.hr.forEach((hr, i) => {
-    const v = s.speed[i];
-    if (hr == null || v == null || v < 1 || hr < low || hr > high) return;
-    const dt = sampleSecs(s.t, i);
-    secs += dt;
-    dist += v * dt;
-    gapDist += (gs?.[i] ?? v) * dt;
-    hrSum += hr * dt;
-  });
-  if (secs < 300 || dist <= 0) return null;
-  return { pace: secs / (dist / 1000), gapPace: gs && gapDist > 0 ? secs / (gapDist / 1000) : null, hr: hrSum / secs, secs };
 }
 
 export interface Distribution { low: number; mid: number; high: number; total: number }

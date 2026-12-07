@@ -5,7 +5,7 @@ import { parseWeekLine, parseBlock, placeSessions } from "./parser";
 import { matchWeek } from "./matching";
 import { summarizeWeek, summarizeMonth } from "./compliance";
 import { activityLoad, edwardsTrimp, formPct, formState, plannedDayLoad, pmc, plannedLoad, sportOf } from "./load";
-import { easyScore, countsAsEasy, zoneOf, zoneSecsFromStream, zonesFromLthr, zonesFromMaxHr, paceInBand, intensityDistribution } from "./zones";
+import { easyScore, countsAsEasy, zoneOf, zoneSecsFromStream, zonesFromLthr, zonesFromMaxHr, intensityDistribution } from "./zones";
 import { intervalLaps, rangeCheck, thresholdOn, sessionPoint, proposeThreshold } from "./threshold";
 import { painTrends, trendOf, readiness, goalPace, neededThreshold, countdown, type ReadinessInput } from "./recovery";
 import { displayName, parseSettings, DEFAULT_SETTINGS, type Activity, type Workout, type Wellness } from "./types";
@@ -40,7 +40,6 @@ describe("types", () => {
   it("settings validation", () => {
     expect(parseSettings({ ...DEFAULT_SETTINGS, zones: [120, 140, 155, 170] })).not.toBeNull();
     expect(parseSettings({ ...DEFAULT_SETTINGS, zones: [140, 120, 155, 170] })).toBeNull();
-    expect(parseSettings({ ...DEFAULT_SETTINGS, easyLow: 150, easyHigh: 140 })).toBeNull();
     expect(parseSettings({ ...DEFAULT_SETTINGS, timezone: "Mars/Base" })).toBeNull();
   });
 });
@@ -199,26 +198,10 @@ describe("zones + threshold", () => {
 
   it("zones from stream and easy score", () => {
     expect(zoneSecsFromStream(stream, zonesFromMaxHr(200))).toEqual([0, 5, 5, 5, 0]);
-    expect(easyScore(null, stream, { easyHigh: 155 })).toBeCloseTo(2 / 3);
-    expect(easyScore([600, 300, 100, 0, 0], null, { easyHigh: null })).toBe(0.9);
+    expect(easyScore([600, 300, 100, 0, 0])).toBe(0.9);
+    expect(easyScore(null)).toBeNull();
     expect(countsAsEasy(0.8)).toBe(true);
     expect(countsAsEasy(0.79)).toBe(false);
-  });
-  it("pace in band needs 5 minutes", () => {
-    expect(paceInBand(stream, 120, 160)).toBeNull();
-    const long = { t: Array.from({ length: 80 }, (_, i) => i * 5), hr: Array(80).fill(145), speed: Array(80).fill(3.333), alt: Array(80).fill(null) };
-    expect(Math.round(paceInBand(long, 140, 150)!.pace)).toBe(300);
-    expect(paceInBand(long, 140, 150)!.gapPace).toBeNull();
-  });
-  it("pace in the easy band is grade-adjusted with altitude, as it was on the flat", () => {
-    // 400 s at 3 m/s: up 5 % for the first half, down for the second.
-    const t = Array.from({ length: 81 }, (_, i) => i * 5);
-    const alt = (grade: number) => t.map((x) => 50 + 3 * grade * (x <= 200 ? x : 400 - x));
-    const s = (grade: number) => ({ t, hr: t.map(() => 145), speed: t.map(() => 3), alt: alt(grade) });
-    const hilly = paceInBand(s(0.05), 140, 150)!;
-    expect(hilly.pace).toBeCloseTo(1000 / 3, 6);
-    expect(hilly.gapPace!).toBeLessThan(hilly.pace - 5);
-    expect(paceInBand(s(0), 140, 150)!.gapPace).toBeCloseTo(1000 / 3, 6);
   });
   it("distribution", () => {
     expect(intensityDistribution([[50, 30, 10, 5, 5]]).low).toBeCloseTo(0.8);

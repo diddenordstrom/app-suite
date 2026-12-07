@@ -5,7 +5,7 @@ import { clipWeeks, diffPlans, planRange, rangeWeeks, workoutWeeks } from "./pla
 import type { StepRefs } from "./steps";
 import type { Workout } from "./types";
 
-const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 135, easyHigh: 150, zones: null, easyPace: 330 };
+const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
 const MONDAY = "2026-11-16";
 
 function seed(over: Partial<BlockSeed> = {}): BlockSeed {

@@ -92,7 +92,6 @@ export interface ActivityDetail {
   laps: (Lap & { pace: number | null; gapPace: number | null; isInterval: boolean; range: "in" | "above" | "below" | null })[];
   estimate: Threshold | null;
   histogram: { bpm: number; secs: number }[];
-  bandPace: { pace: number; gapPace: number | null; hr: number; secs: number } | null;
   series: { t: number; hr: number | null; pace: number | null; alt: number | null; cad: number | null }[];
   avgCadence: number | null;
   pain: PainEntry[];
@@ -120,7 +119,7 @@ export interface TrendsData {
   /** Km per week; not on Fartlek's pages any more, kept for the portfolio's Fartlek landing. */
   weekly: { weekStart: string; actualKm: number; plannedKm: number | null; runs: number; minutes: number; status: WeekStatus; future: boolean }[];
   load: { series: PmcPoint[]; race: Race | null; planEnd: string | null };
-  easy: { id: string; date: string; km: number; hr: number | null; pace: number | null; rawPace: number | null; score: number | null; bandPace: number | null; bandRawPace: number | null; bandHr: number | null; cadence: number | null }[];
+  easy: { id: string; date: string; km: number; hr: number | null; pace: number | null; rawPace: number | null; score: number | null; cadence: number | null }[];
   threshold: { points: (ThresholdPoint & { activityId: string; name: string; inRange: number | null })[]; estimates: Threshold[]; current: Threshold | null; proposal: ThresholdProposal | null };
   cs: { tests: CsTest[]; latest: CsView | null; olderTest: CsTest | null };
   best: BestEffortsData;

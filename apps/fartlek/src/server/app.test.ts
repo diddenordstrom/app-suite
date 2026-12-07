@@ -199,9 +199,9 @@ describe("api", () => {
   it("settings default, update, validate", async () => {
     const s = await get("/api/settings");
     expect(s).toMatchObject({ units: "metric", weekStart: "monday" });
-    const next = { ...s, units: "imperial", timezone: "Europe/Stockholm", easyLow: 135, easyHigh: 150 };
+    const next = { ...s, units: "imperial", timezone: "Europe/Stockholm" };
     expect((await app.request("/api/settings", json(next, "PUT"))).status).toBe(200);
-    expect(await get("/api/settings")).toMatchObject({ units: "imperial", easyHigh: 150 });
+    expect(await get("/api/settings")).toMatchObject({ units: "imperial", timezone: "Europe/Stockholm" });
     expect((await app.request("/api/settings", json({ ...next, timezone: "Not/AZone" }, "PUT"))).status).toBe(400);
     await app.request("/api/settings", json({ ...next, units: "metric" }, "PUT"));
   });

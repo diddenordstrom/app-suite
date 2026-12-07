@@ -260,6 +260,13 @@
       "when": 1796630634468,
       "tag": "0036_garmin_token_backoff",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1796653091830,
+      "tag": "0037_drop_easy_band",
+      "breakpoints": true
     }
   ]
 }

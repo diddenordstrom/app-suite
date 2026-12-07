@@ -171,7 +171,7 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
 
   const score = data.metrics.easyScore;
   const easyVerdict = a.isRun && !a.thresholdFlag && score != null
-    ? { yes: countsAsEasy(score), pct: Math.round(score * 100), where: settings.easyHigh ? t("easy.atOrBelow", { hr: settings.easyHigh }) : t("easy.inZones12") }
+    ? { yes: countsAsEasy(score), pct: Math.round(score * 100), where: t("easy.inZones12") }
     : null;
 
   return (
@@ -188,7 +188,7 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
         <Stat label={t("stat.avgMaxHr")} value={a.avgHr ? `${Math.round(a.avgHr)} / ${a.maxHr ? Math.round(a.maxHr) : "–"}` : "–"} />
         <Stat label={t("load.title")} value={data.metrics.load.load} sub={loadSub(data.metrics.load, data.metrics.trimp)} />
         <Stat label={t("easy.score")} value={data.metrics.easyScore != null && !a.thresholdFlag ? `${Math.round(data.metrics.easyScore * 100)}%` : "–"}
-          sub={settings.easyHigh ? t("easy.atOrBelow", { hr: settings.easyHigh }) : t("easy.zones12")} />
+          sub={t("easy.zones12")} />
       </Card>
 
       {easyVerdict && (
@@ -227,11 +227,6 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
                 key: String(h.bpm), label: String(h.bpm), value: h.secs / 60,
                 tip: <><div className="font-medium">{h.bpm}–{h.bpm + 4} bpm</div><div>{fmtDuration(h.secs)}</div></>,
               }))} />
-            {data.bandPace && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t("activity.inBand", { low: settings.easyLow ?? "", high: settings.easyHigh ?? "", time: fmtDuration(data.bandPace.secs), pace: data.bandPace.gapPace != null && Math.abs(data.bandPace.gapPace - data.bandPace.pace) >= 2 ? `${fmt.pace(data.bandPace.pace)} (${t("pva.gap", { pace: fmt.pace(data.bandPace.gapPace) })})` : fmt.pace(data.bandPace.pace), hr: Math.round(data.bandPace.hr) })}
-              </p>
-            )}
           </Card>
         )}
         {zs && zTotal > 0 && (

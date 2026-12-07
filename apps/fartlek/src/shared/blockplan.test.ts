@@ -12,7 +12,7 @@ const floorHalf = (n: number) => Math.floor(n * 2) / 2;
 import { longShareAt, tune, withTuning } from "./tuning";
 import type { StepRefs } from "./steps";
 
-const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 135, easyHigh: 150, zones: null, easyPace: 330 };
+const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
 const MONDAY = "2026-11-16";
 
 /** The runner from the week-47 review: 10.8, 20.2, 22.8 km, a 31 km week six weeks back, runs Tue, Fri and Sun. */
