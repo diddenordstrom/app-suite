@@ -64,7 +64,7 @@ describe("MCP connection", () => {
     const call = await (await rpc(tok.access_token, { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "list_activities", arguments: { limit: 5 } } })).json() as { result: { content: { text: string }[]; isError?: boolean } };
     expect(call.result.isError).toBeUndefined();
     expect(JSON.parse(call.result.content[0]!.text)).toMatchObject({ items: [], more: false });
-    for (const name of ["get_methodology", "get_today", "get_stats", "get_trends", "get_plan", "get_races", "get_profile"]) {
+    for (const name of ["get_methodology", "get_today", "get_stats", "get_trends", "get_plan", "get_races", "get_profile", "get_gym"]) {
       const r = await (await rpc(tok.access_token, { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name, arguments: {} } })).json() as { result: { isError?: boolean; content: { text: string }[] } };
       expect(r.result.isError, `${name}: ${r.result.content[0]?.text}`).toBeUndefined();
     }

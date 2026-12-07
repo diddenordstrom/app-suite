@@ -399,6 +399,30 @@ export const morningPush = sqliteTable("morning_push", {
 });
 
 /**
+ * A routine of the runner's own next to Fartlek's templates (docs/decisions/fartlek-gym-module.md). `tag` says
+ * what it trains (legs, upper, full, other), so the run week can tell when legs are a bad idea.
+ */
+export const gymRoutines = sqliteTable("gym_routines", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: userRef(),
+  name: text("name").notNull(),
+  tag: text("tag").notNull().default("other"),
+  /** JSON `LayoutEntry[]` (shared/gymplan.ts). */
+  layout: text("layout").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, (t) => [index("gym_routines_user").on(t.userId)]);
+
+/** How the runner's own exercise (`x:<name>`) is loaded and trained, so progression and stats treat it right. */
+export const gymExercises = sqliteTable("gym_exercises", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: userRef(),
+  name: text("name").notNull(),
+  load: text("load").notNull(),
+  pattern: text("pattern").notNull(),
+  step: real("step").notNull(),
+}, (t) => [uniqueIndex("gym_exercises_user_name").on(t.userId, t.name)]);
+
+/**
  * A gym session logged in Fartlek or imported (docs/decisions/fartlek-gym-module.md). `clientId` is made on
  * the phone when the session starts (or `bolt:<stamp>` for an import), so a resend saves it once.
  */
@@ -420,6 +444,8 @@ export const gymSessions = sqliteTable("gym_sessions", {
   source: text("source").notNull().default("fartlek"),
   /** JSON `LayoutEntry[]`: the session as it stood when finished, skipped exercises included (shared/gymplan.ts). */
   layout: text("layout"),
+  /** The runner's own routine it was started from; finishing the session makes its layout the routine's. */
+  routineId: integer("routine_id").references(() => gymRoutines.id, { onDelete: "set null" }),
 }, (t) => [uniqueIndex("gym_sessions_client").on(t.userId, t.clientId), index("gym_sessions_user_date").on(t.userId, t.date)]);
 
 /** One set of a gym session. `exercise` is a catalogue id (shared/gym.ts) or `x:<name>`. */
