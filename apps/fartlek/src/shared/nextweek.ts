@@ -427,7 +427,7 @@ export function subSteps(s: Thr, cool = THRESHOLD_WARM_COOL_MIN, warm = THRESHOL
   ] };
 }
 
-/** The threshold template the quick-add uses: 10 min easy, reps × min at threshold with jog between, 10 min easy. */
+/** The threshold session the engine and the builder start from: 10 min easy, reps × min at threshold with jog between, 10 min easy. */
 export function thresholdSteps(reps: number, min: number, rest = 2, cool = THRESHOLD_WARM_COOL_MIN, warm = THRESHOLD_WARM_COOL_MIN): WorkoutSteps {
   return { v: 1, items: [
     { kind: "step", step: { min: warm, target: { kind: "easy" } } },

@@ -205,7 +205,7 @@ export function listRaces(db: Db, userId: number): Race[] {
 
 export function listBlocks(db: Db, userId: number): Block[] {
   return db.select().from(t.blocks).where(eq(t.blocks.userId, userId)).orderBy(asc(t.blocks.startWeek)).all()
-    .map((r) => ({ id: r.id, kind: r.kind as BlockKind, name: r.name, startWeek: r.startWeek, weeks: r.weeks, note: r.note, crossMin: r.crossMin, goalKm: r.goalKm }));
+    .map((r) => ({ id: r.id, kind: r.kind as BlockKind, name: r.name, startWeek: r.startWeek, weeks: r.weeks, note: r.note, goalKm: r.goalKm }));
 }
 
 /** Date of the last planned (not dropped) workout, or null. */

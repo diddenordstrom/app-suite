@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { PhaseWarningsNote, RacePaceCard, RacePaceNote } from "./racepace";
 import { phaseWarnings, type RacePaceView } from "@/shared/racephase";
 import { api, useFreshApi } from "./http";
-import { lang, t, tn, WEEKDAY_LONG } from "./i18n";
+import { t, tn, WEEKDAY_LONG } from "./i18n";
 import { useFmt, useSettings } from "./prefs";
 import { Badge, Button, Dialog, ErrorText, Field, Input, Select, Spinner, cn } from "./ui";
 import { blockName, fmtDay } from "./bits";
@@ -11,8 +11,6 @@ import { BlockWarnings, useBlockWeeks, WeekEditor } from "./blockeditor";
 import { RaceRoad } from "./raceroad";
 import type { RaceRoad as Road } from "@/shared/raceplan";
 import { addDays, weekNumber, weekday, type ISODate } from "@/shared/dates";
-import { sessionText } from "@/shared/blocktext";
-import { isTimed } from "@/shared/nextweek";
 import { BLOCK, evaluateBlock, weekKm, type BlockEval, type BlockSeed, type BlockSuggestion, type BlockTry, type RaceChunk, type WeekRole } from "@/shared/blockplan";
 import { diffPlans, workoutWeeks, type DayChange, type PlanDiff } from "@/shared/planrange";
 import { COACH } from "@/shared/coach";
@@ -48,7 +46,6 @@ type SugRes = SugBase & (
 /** What "Använd blocket" wrote and what it replaced, for undo. */
 export interface BlockApplied { id: number; blockIds?: number[]; ids: number[]; removed: Workout[]; targetsBefore: unknown[]; planBefore?: unknown[]; from: ISODate; to: ISODate }
 
-const stepLang = lang === "sv" ? "sv" : "en";
 const growthPct = Math.round((COACH.weekGrowth - 1) * 100);
 const pctText = (g: number | null) => (g == null ? "" : `${signedInt(g * 100)} %`);
 const lastWeekOf = (seed: Pick<BlockSeed, "startWeek" | "weeks">) => addDays(seed.startWeek, (seed.weeks - 1) * 7);
@@ -601,22 +598,16 @@ function BlockCharts({ seed, ev, stacked }: { seed: BlockSeed; ev: BlockEval; st
   );
 }
 
-/* ---------- Footer: block text, how it chose, buttons ---------- */
+/* ---------- Footer: how it chose, buttons ---------- */
 
 function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onClose, onReset, onApply, applyLabel }: {
   seed: BlockSeed; s: BlockSuggestion; weeks: SuggestItem[][]; edited: boolean; busy: boolean; replaces: number;
   onBack?: () => void; onClose: () => void; onReset: () => void; onApply: () => void; applyLabel: string;
 }) {
-  const fmt = useFmt();
   const lines = useSimLines(seed, s);
-  const text = weeks.map((items, i) => `${t("plan.weekShort", { week: weekNumber(addDays(seed.startWeek, i * 7)) })}: ${items.map((x) => sessionText({ type: x.type, distanceKm: isTimed(x.type) ? null : x.km, durationMin: x.durationMin, zone2: false, steps: x.steps }, fmt.units, stepLang)).join(", ") || "–"}`).join("\n");
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-2 text-sm">
-        <details className="min-w-0">
-          <summary className="cursor-pointer text-primary">{t("next.blockText")}</summary>
-          <pre className="mt-2 whitespace-pre-wrap rounded-md border border-border bg-muted px-3 py-2 font-mono text-xs">{text}</pre>
-        </details>
         <details className="min-w-0">
           <summary className="cursor-pointer text-primary">{t("next.how")}</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">

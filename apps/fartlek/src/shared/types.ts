@@ -20,7 +20,7 @@ export interface Settings {
   units: Units;
   weekStart: WeekStart;
   timezone: string;
-  /** Days the runner usually trains, 0 = Sunday. Used to place quick-add and suggested sessions. */
+  /** Days the runner usually trains, 0 = Sunday. Used to place suggested sessions. */
   runDays: number[];
   /** Day the long run goes on, 0 = Sunday. A preference: when it isn't a run day, the last run day is used. */
   longRunDay: number;
@@ -196,8 +196,6 @@ export type BlockKind = (typeof BLOCK_KINDS)[number];
 /** A training block: `weeks` whole weeks from `startWeek` (a week start). Workouts belong to it by date. */
 export interface Block {
   id: number; kind: BlockKind; name: string | null; startWeek: ISODate; weeks: number; note: string | null;
-  /** Minutes a week of other sports the coach counts; null = the mean of the last weeks (shared/coach.ts). */
-  crossMin: number | null;
   /** Run km the block aims at over all its weeks; null = none set (docs/decisions/fartlek-block-goals.md). */
   goalKm: number | null;
 }

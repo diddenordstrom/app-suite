@@ -10,10 +10,8 @@ import type { EasyGrade, ZoneSecs } from "@/shared/zones";
 import type { ActivityLog, Durability, FuelAdvice } from "@/shared/activitylog";
 import type { CsZones, ThresholdComparison } from "@/shared/criticalspeed";
 import type { Activity, Block, Checkin, Lap, Msg, PainEntry, Race, Threshold, Wellness, Workout } from "@/shared/types";
-import type { BlockSummary, Push, RaceHints } from "@/shared/blocks";
+import type { BlockSummary, RaceHints } from "@/shared/blocks";
 import type { QualityView } from "@/shared/nextweek";
-import type { WeekPreview } from "@/shared/blocktext";
-import type { CoachResult, CoachState, Tip } from "@/shared/coach";
 import type { StepMatchResult } from "@/shared/stepmatch";
 import type { StreamSuggestion } from "@/shared/streamsteps";
 import type { CurvePoint, Estimate, Period, TrainingContext } from "@/shared/bestefforts";
@@ -65,18 +63,6 @@ export interface PlanData { today: string; weeks: WeekSummary[]; races: Race[]; 
 export interface FormPoint { value: number; pct: number }
 export type BlockWithSummary = Block & { summary: BlockSummary; form: { start: FormPoint | null; end: FormPoint | null; running: boolean } | null };
 export interface BlocksData { today: string; blocks: BlockWithSummary[]; races: Race[]; /** Real injury while an A race's phase is on (shared/recovery.ts `injuryStop`); null otherwise. */ injury: InjuryStop | null }
-export interface BlockPreview {
-  weeks: WeekPreview[];
-  errors: Msg[];
-  length: number;
-  oldLength: number;
-  pushes: Push[];
-  conflict: { reason: "overlap" | "started"; block: Block } | null;
-  /** The coach's verdict and suggestions; null while the text has errors. */
-  coach: CoachData | null;
-}
-export type CoachTip = Tip & { before: number | null; after: number | null; afterState: CoachState };
-export type CoachData = CoachResult & { tips: CoachTip[]; habitMin: number; crossMin: number; crossSet: boolean };
 export interface RaceHintsData { today: string; hints: Record<string, RaceHints> }
 
 /** `planned`: the planned session the activity filled, for its icon; null when it filled none. */

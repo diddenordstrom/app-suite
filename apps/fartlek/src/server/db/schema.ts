@@ -288,8 +288,6 @@ export const blocks = sqliteTable("blocks", {
   startWeek: text("start_week").notNull(),
   weeks: integer("weeks").notNull(),
   note: text("note"),
-  /** Minutes a week of other sports the coach counts in this block; null = the mean of the last weeks. */
-  crossMin: integer("cross_min"),
   /** Run km the block aims at over all its weeks (docs/decisions/fartlek-block-goals.md); null = no goal set. */
   goalKm: real("goal_km"),
 }, (t) => [index("blocks_user_start").on(t.userId, t.startWeek)]);

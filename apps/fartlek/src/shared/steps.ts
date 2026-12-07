@@ -13,7 +13,7 @@ import type { Msg, ZoneBounds } from "./types";
  * speed), `@4:40` (pace in the user's unit) or `@165` (bpm). `:puls`/`:hr` or `:tempo`/`:pace` after
  * a target overrides what the step is judged on.
  * The parser reads Swedish and English alike; stepsText writes the language the user reads.
- * This is syntax, like the block text, so its words live here rather than in the i18n dictionaries.
+ * This is syntax, so its words live here rather than in the i18n dictionaries.
  */
 
 export type StepTarget =
@@ -385,7 +385,7 @@ export function withStrides(base: Pick<StepDef, "km" | "min">, reps: number = ST
   return { v: 1, items: [{ kind: "step", step: run }, stridesRepeat(reps)] };
 }
 
-/** The easy run and rep count when the steps are exactly "easy run + strides" (the block text's `+ strides`), else null. */
+/** The easy run and rep count when the steps are exactly "easy run + strides", else null. */
 export function stridesOf(s: WorkoutSteps | null): { base: StepDef; reps: number } | null {
   if (!s || s.items.length !== 2) return null;
   const [a, b] = s.items;

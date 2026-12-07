@@ -1,39 +1,33 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, api, useAction, useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
 import { BlocksSkeleton } from "../skeletons";
-import { Badge, BusyButton, Button, Card, ErrorText, Field, Input, Dialog, SegmentedControl, Select, Spinner, Textarea, cn } from "../ui";
+import { Badge, BusyButton, Button, Card, ErrorText, Field, Input, Dialog, Select, Spinner, cn } from "../ui";
 import { BLOCK_COLOR, StatusBadge, blockName, fmtDay } from "../bits";
 import { t, tm, tn } from "../i18n";
-import type { BlockPreview, BlocksData, BlockWithSummary, CoachTip } from "../types";
-import { CoachPanel, CrossHabit, ListEditor, QuickAdd, WeekCalendar, wk } from "../blockcoach";
+import type { BlocksData, BlockWithSummary } from "../types";
 import { ReplanDialog } from "../suggestblock";
 import { InjuryOffer } from "../racepace";
 import { MoreMenu } from "../moremenu";
 import { labelRight, raceLabels } from "../seasonlabels";
-import { lang } from "../i18n";
-import { withPart, withoutPart, withPartAt, type TipId } from "@/shared/coach";
 import { addDays, addMonths, daysBetween, weekStartOf } from "@/shared/dates";
 import { blockEnd, type Push } from "@/shared/blocks";
 import { EASY_SHARE_FLAG } from "@/shared/compliance";
-import type { AmountView, Change, WeekPreview } from "@/shared/blocktext";
-import { BLOCK_KINDS, type Block, type BlockKind, type Race, type WorkoutType } from "@/shared/types";
+import { BLOCK_KINDS, type Block, type BlockKind, type Race } from "@/shared/types";
 
 /*
- * The plan's Block view (decision: sketch A) and the block text editor (sketch C).
+ * The plan's Block view (decision: sketch A). Blocks are made and changed in Skapa block (suggestblock.tsx).
  * Blocks are judged on volume and key sessions only; easy-session intensity is shown beside, never in the status.
  */
 
 const pct = (x: number) => Math.round(x * 100);
 const signedForm = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v))}`;
-const stepLang = lang === "sv" ? "sv" : "en";
 const short = (d: string) => fmtDay(d, { day: "numeric", month: "short" });
 
-export function BlockView({ onOpenWeek, creating, onCreatingDone, initialSelected = null }: { onOpenWeek: (weekStart: string) => void; creating: boolean; onCreatingDone: () => void; initialSelected?: number | null }) {
+export function BlockView({ onOpenWeek, initialSelected = null }: { onOpenWeek: (weekStart: string) => void; initialSelected?: number | null }) {
   const { data, error, reload, loading } = useApi<BlocksData>("/blocks");
   const [selected, setSelected] = useState<number | null>(initialSelected);
   const [replanning, setReplanning] = useState<{ block: BlockWithSummary; startWith: "plan" | "engine"; light?: boolean } | null>(null);
-  const [editing, setEditing] = useState<BlockWithSummary | null>(null);
   const [changing, setChanging] = useState<BlockWithSummary | null>(null);
 
   const current = useMemo(() => {
@@ -47,8 +41,6 @@ export function BlockView({ onOpenWeek, creating, onCreatingDone, initialSelecte
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!data) return <BlocksSkeleton />;
 
-  const done = (id?: number) => { setEditing(null); onCreatingDone(); if (id) setSelected(id); void reload(); };
-
   return (
     <div className="space-y-4">
       {loading && <Spinner className="text-muted-foreground" />}
@@ -56,13 +48,11 @@ export function BlockView({ onOpenWeek, creating, onCreatingDone, initialSelecte
         <InjuryOffer injury={data.injury}
           onReplan={(() => { const run = data.blocks.find((b) => b.summary.start <= data.today && b.summary.end >= data.today); return run ? () => setReplanning({ block: run, startWith: "engine", light: true }) : null; })()} />
       )}
-      {data.blocks.length > 0 && <SeasonStrip data={data} selected={current?.id ?? null} onSelect={(id) => { setSelected(id); setEditing(null); }} />}
+      {data.blocks.length > 0 && <SeasonStrip data={data} selected={current?.id ?? null} onSelect={setSelected} />}
 
-      {creating || editing ? (
-        <BlockEditor key={editing?.id ?? "new"} block={editing} blocks={data.blocks} today={data.today} onDone={done} onCancel={() => { setEditing(null); onCreatingDone(); }} />
-      ) : current ? (
+      {current ? (
         <>
-          <BlockCard block={current} today={data.today} onEdit={() => setEditing(current)} onChange={() => setChanging(current)}
+          <BlockCard block={current} today={data.today} onChange={() => setChanging(current)}
             onReplan={() => setReplanning({ block: current, startWith: "engine" })} onWeeks={() => setReplanning({ block: current, startWith: "plan" })} />
           <WeekRows block={current} onOpenWeek={onOpenWeek} />
         </>
@@ -152,7 +142,7 @@ export function SeasonStrip({ data, selected, onSelect }: { data: BlocksData; se
 
 /* ---------- The selected block ---------- */
 
-function BlockCard({ block, today, onEdit, onChange, onReplan, onWeeks }: { block: BlockWithSummary; today: string; onEdit: () => void; onChange: () => void; onReplan: () => void; onWeeks: () => void }) {
+function BlockCard({ block, today, onChange, onReplan, onWeeks }: { block: BlockWithSummary; today: string; onChange: () => void; onReplan: () => void; onWeeks: () => void }) {
   const fmt = useFmt();
   const s = block.summary;
   // Weeks not started can be re-planned toward the goal; offered more loudly once a finished week is off its target.
@@ -190,7 +180,7 @@ function BlockCard({ block, today, onEdit, onChange, onReplan, onWeeks }: { bloc
         <div className="flex flex-wrap items-center gap-2">
           {canReplan && <Button variant={offTarget ? "primary" : "outline"} className="h-9" onClick={onReplan}>{t("rp.button")}</Button>}
           {!finished && <Button variant={offTarget ? "outline" : "primary"} className="h-9" onClick={onWeeks}>{t("block.change")}</Button>}
-          <MoreMenu className="h-9 w-9" items={[{ label: t("block.editText"), onClick: onEdit }, { label: t("block.settings"), onClick: onChange }]} />
+          <MoreMenu className="h-9 w-9" items={[{ label: t("block.settings"), onClick: onChange }]} />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -278,205 +268,6 @@ function WeekRows({ block, onOpenWeek }: { block: BlockWithSummary; onOpenWeek: 
       <p className="text-xs text-muted-foreground">{t("block.clickWeek")}</p>
     </div>
   );
-}
-
-/* ---------- Block editor: text or list, quick-add, coach (docs/decisions/fartlek-block-coach.md) ---------- */
-
-function BlockEditor({ block, blocks, today, onDone, onCancel }: { block: BlockWithSummary | null; blocks: Block[]; today: string; onDone: (id?: number) => void; onCancel: () => void }) {
-  const { settings } = useSettings();
-  const ws = settings.weekStart;
-  const thisWeek = weekStartOf(today, ws);
-  const defaultStart = () => {
-    const lastEnd = blocks.map(blockEnd).sort().at(-1);
-    return lastEnd && lastEnd >= thisWeek ? addDays(lastEnd, 1) : thisWeek;
-  };
-  const [name, setName] = useState(block?.name ?? "");
-  const [kind, setKind] = useState<BlockKind>(block?.kind ?? "base");
-  const [start, setStart] = useState(block?.startWeek ?? defaultStart());
-  const [text, setText] = useState("");
-  const [touched, setTouched] = useState(false);
-  const [loaded, setLoaded] = useState(!block);
-  const [preview, setPreview] = useState<BlockPreview | null>(null);
-  const [previewing, setPreviewing] = useState(false);
-  const [view, setView] = useState<"text" | "list">("text");
-  const [sel, setSel] = useState<number | null>(null);
-  /** Minutes a week of other sports: undefined = as stored on the block (or the history mean), null = back to the mean. */
-  const [cross, setCross] = useState<number | null | undefined>(undefined);
-  const [undo, setUndo] = useState<{ id: TipId; text: string; value: number | null } | null>(null);
-  const seq = useRef(0);
-
-  // Starting text: the block as it stands, or for a new block starting in the past, its finished weeks.
-  useEffect(() => {
-    const weeks = block ? block.weeks : start < thisWeek ? Math.min(52, Math.round(daysBetween(start, thisWeek) / 7)) : 0;
-    if (!block && touched) return;
-    if (!weeks) { setText(""); return; }
-    let live = true;
-    void api<{ text: string }>(`/blocks/text?start=${start}&weeks=${weeks}&lang=${stepLang}`).then((r) => {
-      if (!live) return;
-      setText(block ? r.text : `${r.text}\n`);
-      setLoaded(true);
-    });
-    return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [block?.id, start]);
-
-  useEffect(() => {
-    if (!loaded) return;
-    const n = ++seq.current;
-    setPreviewing(true);
-    const timer = setTimeout(() => {
-      const body = { ...(block ? { id: block.id } : { startWeek: start }), text, lang: stepLang, ...(cross !== undefined ? { crossMin: cross } : {}) };
-      api<BlockPreview>("/blocks/preview", { body })
-        .then((p) => { if (n === seq.current) setPreview(p); })
-        .catch(() => { if (n === seq.current) setPreview(null); })
-        .finally(() => { if (n === seq.current) setPreviewing(false); });
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [text, start, loaded, block, cross]);
-
-  const savedId = useRef<number | undefined>(block?.id);
-  const save = useAction(async (pushNext: boolean) => {
-    const body = { text, pushNext, lang: stepLang, ...(cross !== undefined ? { crossMin: cross } : {}) };
-    if (block) await api(`/blocks/${block.id}/text`, { method: "PUT", body });
-    else savedId.current = (await api<{ id: number }>("/blocks", { body: { ...body, name: name || null, kind, startWeek: start } })).id;
-  }, () => onDone(savedId.current));
-  const submit = (pushNext: boolean) => void save.run(pushNext);
-
-  const lines = text.split("\n");
-  const rows = Math.max(6, lines.length + 1);
-  const blocked = !preview || preview.errors.length > 0 || !!preview.conflict || !text.trim();
-  const pushes = preview?.pushes ?? [];
-  const firstOpen = Math.max(0, lines.findIndex((l) => !l.trim().startsWith("✓")));
-  const target = sel ?? firstOpen;
-  const edit = (next: string) => { setText(next); setTouched(true); setUndo(null); };
-  const lineAtCaret = (el: HTMLTextAreaElement) => setSel(el.value.slice(0, el.selectionStart).split("\n").length - 1);
-  const setLine = (i: number, f: (line: string) => string) => {
-    const ls = [...lines];
-    while (ls.length <= i) ls.push("-");
-    ls[i] = f(ls[i] ?? "");
-    edit(ls.join("\n").replace(/\n+$/, (m) => (m.length > 1 ? "\n" : m)));
-  };
-  const applyTip = (tip: CoachTip) => { setUndo({ id: tip.id, text, value: preview?.coach?.value ?? null }); setText(tip.text); setTouched(true); };
-
-  return (
-    <Card className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">{block ? blockName(block) : t("block.new")}</h2>
-        {block && <span className="text-sm text-muted-foreground">{t(`block.kind.${block.kind}`)} · {wk(block.startWeek)}–{wk(addDays(block.startWeek, (block.weeks - 1) * 7))} · {tn("block.weeks", block.weeks)}</span>}
-      </div>
-      {!block && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={t("settings.name")}><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder={t(`block.kind.${kind}`)} /></Field>
-          <Field label={t("block.kindLabel")}>
-            <Select value={kind} onChange={(e) => setKind(e.target.value as BlockKind)}>{BLOCK_KINDS.map((k) => <option key={k} value={k}>{t(`block.kind.${k}`)}</option>)}</Select>
-          </Field>
-          <Field label={t("block.startWeek")}><Input type="date" value={start} onChange={(e) => e.target.value && setStart(weekStartOf(e.target.value, ws))} /></Field>
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-start gap-5">
-        <div className="min-w-0 flex-[1_1_26rem] space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="block-text" className="text-sm font-medium">{t("block.text")}</label>
-            <SegmentedControl aria-label={t("edit.as")} value={view} onChange={setView} options={[{ value: "text", label: t("edit.text") }, { value: "list", label: t("edit.list") }]} />
-          </div>
-          <QuickAdd weekLabel={wk(addDays(start, target * 7))} onAdd={(part) => setLine(target, (l) => withPart(l, part))} />
-
-          {view === "text" ? (
-            <>
-              <div className="flex overflow-hidden rounded-md border border-border bg-background focus-within:outline-2 focus-within:outline-ring">
-                <div className="shrink-0 select-none border-r border-border bg-muted/50 py-2 font-mono text-xs leading-7">
-                  {Array.from({ length: rows }, (_, i) => (i < lines.length || i === 0 ? (
-                    <button key={i} type="button" tabIndex={-1} aria-label={t("edit.pick", { week: wk(addDays(start, i * 7)) })} onClick={() => setSel(i)}
-                      className={cn("block w-full pl-3 pr-2 text-right", i === target ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground")}>
-                      {wk(addDays(start, i * 7))}
-                    </button>
-                  ) : <div key={i} aria-hidden>&nbsp;</div>))}
-                </div>
-                <Textarea id="block-text" rows={rows} spellCheck={false} wrap="off" value={text}
-                  onChange={(e) => { edit(e.target.value); lineAtCaret(e.currentTarget); }} onKeyUp={(e) => lineAtCaret(e.currentTarget)} onClick={(e) => lineAtCaret(e.currentTarget)}
-                  className="min-h-0 resize-none overflow-x-auto overflow-y-hidden whitespace-pre rounded-none border-0 py-2 font-mono text-sm leading-7 focus-visible:outline-0"
-                  placeholder={stepLang === "sv" ? "6 lugnt, 9 tröskel, 12 långpass\n6 lugnt, 10 tröskel, 13 långpass\n5 lugnt, 8 tröskel, 10 långpass avlastning" : "6 easy, 9 threshold, 12 long run\n6 easy, 10 threshold, 13 long run\n5 easy, 8 threshold, 10 long run backoff"} />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {t("block.textHint")} <code>6 zone 2, 9 tröskel, 15 long run</code> · <code>15 long run zone 2</code> · <code>45min easy</code> · <code>4 20</code> · <code>backoff</code> · <code>-</code>
-              </p>
-              <p className="text-xs text-muted-foreground">{t("block.stepsHint", { example: "9 tröskel (2 km lugnt, 3x8 min @tröskel / 2 min jogg, 1.5 km lugnt)" })}</p>
-            </>
-          ) : (
-            <ListEditor lines={lines.filter((l, i) => l.trim() || i < lines.length - 1)} start={start} sel={target} onSel={setSel} onRemove={(i, k) => setLine(i, (l) => withoutPart(l, k))}
-              onEdit={(i, k, part) => setLine(i, (l) => withPartAt(l, k, part))} />
-          )}
-
-          {preview?.coach && <CrossHabit coach={preview.coach} onChange={setCross} />}
-          {preview && text.trim() && <WeekCalendar weeks={preview.weeks} crossMin={preview.coach?.crossMin ?? null} />}
-        </div>
-
-        <div className="min-w-0 flex-[1_1_30rem] space-y-3">
-          <div className="flex items-center gap-2 text-sm font-medium">{t("block.preview")}{previewing && <Spinner className="text-muted-foreground" />}</div>
-          {!preview || !text.trim() ? <p className="text-sm text-muted-foreground">{t("block.previewEmpty")}</p> : (
-            <>
-              {preview.coach && <CoachPanel coach={preview.coach} baseValue={undo?.value ?? null} onApply={applyTip} undo={undo?.id ?? null} onUndo={() => { if (undo) setText(undo.text); setUndo(null); }} />}
-              <WeekNotices weeks={preview.weeks} />
-              {preview.length !== preview.oldLength && block && (
-                <p className="text-xs text-muted-foreground">{t("block.lengthChange", { from: preview.oldLength, to: preview.length })}</p>
-              )}
-              {preview.errors.map((e, i) => <p key={i} className="text-sm text-danger">{tm(e)}</p>)}
-              {preview.conflict && (
-                <p className="text-sm text-danger">{t(preview.conflict.reason === "started" ? "block.started" : "block.overlap", { name: blockName(preview.conflict.block) })}</p>
-              )}
-              {pushes.map((p: Push) => <p key={p.id} className="text-sm text-warning">{tn("block.push", p.weeks, { name: blockName(p) })}</p>)}
-            </>
-          )}
-          <div className="flex flex-wrap gap-2 pt-1">
-            {pushes.length > 0
-              ? <BusyButton busy={save.busy} disabled={blocked} onClick={() => submit(true)}>{t("block.pushYes")}</BusyButton>
-              : <BusyButton busy={save.busy} disabled={blocked} onClick={() => submit(false)}>{block ? t("block.save") : t("block.create")}</BusyButton>}
-            <Button variant="ghost" onClick={onCancel}>{t("common.cancel")}</Button>
-          </div>
-          <ErrorText>{save.error}</ErrorText>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-/** What the week calendar doesn't show: sessions that stay or leave, dropped steps and long-run spikes. */
-function WeekNotices({ weeks }: { weeks: WeekPreview[] }) {
-  const fmt = useFmt();
-  const items = weeks.flatMap((w) => [
-    ...(w.state === "removed" && w.leaving > 0 ? [{ key: `${w.weekStart}-l`, warn: false, text: `${wk(w.weekStart)}: ${tn("block.leaving", w.leaving)}` }] : []),
-    ...w.changes.filter((c) => c.op === "keep").map((c, i) => ({ key: `${w.weekStart}-k${i}`, warn: true, text: changeText(c, fmt.unit) })),
-    ...w.warnings.map((x, i) => ({
-      key: `${w.weekStart}-w${i}`, warn: true,
-      text: x.key === "bt.stepsDropped"
-        ? t("bt.stepsDropped", { type: t(`workout.${x.params!.type as WorkoutType}`), day: fmtDay(String(x.params!.date), { weekday: "short" }) })
-        : tm(x),
-    })),
-    ...w.spikes.map((s) => ({
-      key: `${w.weekStart}-s${s.date}`, warn: true,
-      text: `▲ ${t("block.spikeWarn", { type: t(`workout.${s.type}`), day: fmtDay(s.date, { weekday: "short" }), km: fmt.dist(s.km), pct: pct(s.pct), ref: fmt.dist(s.refKm) })}`,
-    })),
-  ]);
-  if (!items.length) return null;
-  return (
-    <ul className="space-y-1">
-      {items.map((x) => <li key={x.key} className={cn("rounded px-2 py-1 text-xs", x.warn ? "bg-warning/15 text-warning" : "text-muted-foreground")}>{x.text}</li>)}
-    </ul>
-  );
-}
-
-function amountText(a: AmountView | null, unit: string) {
-  if (!a) return "";
-  if (a.distance != null) return `${a.distance} ${unit}`;
-  if (a.durationMin != null) return `${a.durationMin} min`;
-  return "";
-}
-
-function changeText(c: Change, unit: string) {
-  const type = c.type === "long" && c.zone2 ? t("workout.longEasy") : t(`workout.${c.type}`);
-  const day = fmtDay(c.date, { weekday: "short" });
-  return t(`block.ch.${c.op}`, { type, from: amountText(c.before, unit), to: amountText(c.after, unit), day });
 }
 
 /* ---------- Change or delete a block ---------- */

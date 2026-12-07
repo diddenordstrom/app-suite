@@ -7,7 +7,7 @@ import type { Threshold, WorkoutType } from "./types";
 /*
  * Edits for the session builder (docs/decisions/fartlek-session-builder.md): the rows the runner
  * clicks together, as plain functions on WorkoutSteps. The builder writes the result back as step
- * text, so the text, the block text and the server keep one grammar.
+ * text, so the text and the server keep one grammar.
  */
 
 /* ---------- Amounts ---------- */

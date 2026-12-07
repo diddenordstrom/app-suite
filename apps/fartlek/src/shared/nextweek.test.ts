@@ -4,7 +4,6 @@ import { COACH } from "./coach";
 import { tune } from "./tuning";
 import { build, daysAdvice, easyFloorKm, easyMaxKm, subRung, shortRung, subRungBefore, shortRungBefore, subSteps, secondFromKm, thirdFromKm, threeQuality, twoQuality, marathonWeekCap, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
 import { suggestWeek } from "./blockplan";
-import { placeSessions, parseWeekLine } from "./parser";
 import { stepsText, type StepRefs } from "./steps";
 
 const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, easyLow: 135, easyHigh: 150, zones: null, easyPace: 330 };
@@ -317,14 +316,6 @@ describe("evaluate", () => {
     expect(at(11.5)).toBeNull();
     expect(at(12.5)).toMatchObject({ km: 12.5 });
     expect(evaluate(s, []).spikeMax).toBe(11.5);
-  });
-});
-
-describe("placeSessions", () => {
-  it("puts the long run on the long-run day when it is a run day", () => {
-    const days = placeSessions(MONDAY, parseWeekLine("6 easy, 15 long").sessions, [2, 4, 6], [], 4);
-    expect(dayOf(days[1])).toBe(4);
-    expect(dayOf(placeSessions(MONDAY, parseWeekLine("15 long").sessions, [2, 4, 6], [], 0)[0])).toBe(6);
   });
 });
 

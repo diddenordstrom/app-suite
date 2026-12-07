@@ -396,7 +396,7 @@ export function blockPlanRoutes(db: Db) {
       let at = 0;
       for (const p of parts) {
         const goalKm = r1(weeks.slice(at, at + p.weeks).reduce((s, w) => s + weekKm(w), 0) + (at === 0 ? doneKm : 0));
-        blockIds.push(tx.insert(t.blocks).values({ userId: ctx.userId, kind: p.kind, name: p.name, note: null, startWeek: addDays(startWeek, at * 7), weeks: p.weeks, crossMin: null, goalKm }).returning().get().id);
+        blockIds.push(tx.insert(t.blocks).values({ userId: ctx.userId, kind: p.kind, name: p.name, note: null, startWeek: addDays(startWeek, at * 7), weeks: p.weeks, goalKm }).returning().get().id);
         at += p.weeks;
       }
       ids = weeks.flatMap((items) => insertItems(tx, ctx, items));

@@ -22,8 +22,16 @@ const json = (body: unknown, method = "POST") => ({ method, body: JSON.stringify
 describe("api", () => {
   const config = loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv);
   let app: ReturnType<typeof createApp>;
+  let db: ReturnType<typeof createDb>;
   const get = async <T = Record<string, unknown>>(p: string) => (await app.request(p)).json() as Promise<T>;
-  beforeAll(() => { app = createApp(createDb(":memory:"), config); });
+  beforeAll(() => { db = createDb(":memory:"); app = createApp(db, config); });
+  /** A block written straight to the database (the app makes blocks in Skapa block), with its sessions planned through the API. */
+  const makeBlock = async (b: { kind: string; name?: string; startWeek: string; weeks: number }, sessions: Record<string, unknown>[] = []) => {
+    await app.request("/api/settings");
+    const id = db.insert(schema.blocks).values({ userId: 1, kind: b.kind, name: b.name ?? null, startWeek: b.startWeek, weeks: b.weeks }).returning().get().id;
+    for (const w of sessions) expect((await app.request("/api/workouts", json(w))).status).toBe(200);
+    return { id };
+  };
 
   it("Monday's check-in: asks why after two missed runs in a row, lifts the long run after one unexplained miss, and re-plans the running week", async () => {
     const today = todayIn("Europe/Stockholm");
@@ -293,12 +301,11 @@ describe("api", () => {
     expect(detail.histogram.length).toBeGreaterThan(2);
   });
 
-  it("plan: new block, move, skip, link, copy week, targets", async () => {
-    const r = await app.request("/api/blocks", json({ kind: "base", name: "Base 1", startWeek: "2030-01-07", text: "6 zone 2, 9 tröskel, 15 long run\n4 20 backoff" }));
-    expect(r.status).toBe(200);
-    expect((await app.request("/api/blocks", json({ kind: "base", startWeek: "2030-01-28", text: "6 nonsense" }))).status).toBe(400);
-    expect((await app.request("/api/blocks", json({ kind: "base", startWeek: "2030-01-29", text: "6 easy" }))).status).toBe(400);
-    const { id: blockId } = await r.json() as { id: number };
+  it("plan: block, move, skip, link, copy week, targets", async () => {
+    const { id: blockId } = await makeBlock({ kind: "base", name: "Base 1", startWeek: "2030-01-07", weeks: 2 }, [
+      { date: "2030-01-08", type: "easy", distanceKm: 6 }, { date: "2030-01-10", type: "threshold", distanceKm: 9 }, { date: "2030-01-13", type: "long", distanceKm: 15 },
+    ]);
+    expect((await app.request("/api/targets/2030-01-14", json({ km: 20, note: "backoff" }, "PUT"))).status).toBe(200);
 
     const plan = await get<{ weeks: { weekStart: string; targetKm: number | null; backoff: boolean; sessions: { workout: { id: number; type: string; date: string } }[] }[] }>("/api/plan?from=2030-01-07&to=2030-01-20");
     expect(plan.weeks).toHaveLength(2);
@@ -323,32 +330,28 @@ describe("api", () => {
     expect((await app.request(`/api/blocks/${blockId}`, { method: "DELETE", headers: { origin: ORIGIN } })).status).toBe(200);
   });
 
-  it("blocks: text round-trip, preview, push the next block on, delete", async () => {
-    const make = async (b: Record<string, unknown>) => app.request("/api/blocks", json(b));
-    const a = await (await make({ kind: "build", name: "Build", startWeek: "2031-03-03", text: "6 easy, 9 threshold, 12 long run\n6 easy, 10 threshold, 13 long run" })).json() as { id: number };
-    const b = await (await make({ kind: "specific", startWeek: "2031-03-17", text: "8 easy, 10 intervals, 16 long run" })).json() as { id: number };
-    expect((await make({ kind: "base", startWeek: "2031-03-10", text: "5 easy" })).status).toBe(409);
+  it("blocks: push the next block on, overlap refused, delete", async () => {
+    const a = await makeBlock({ kind: "build", name: "Build", startWeek: "2031-03-03", weeks: 2 }, [
+      { date: "2031-03-04", type: "easy", distanceKm: 6 }, { date: "2031-03-06", type: "threshold", distanceKm: 9 }, { date: "2031-03-09", type: "long", distanceKm: 12 },
+      { date: "2031-03-11", type: "easy", distanceKm: 6 }, { date: "2031-03-13", type: "threshold", distanceKm: 11, notes: "3×10 min" }, { date: "2031-03-16", type: "long", distanceKm: 13 },
+    ]);
+    const b = await makeBlock({ kind: "specific", startWeek: "2031-03-17", weeks: 1 }, [
+      { date: "2031-03-18", type: "easy", distanceKm: 8 }, { date: "2031-03-20", type: "intervals", distanceKm: 10 }, { date: "2031-03-23", type: "long", distanceKm: 16 },
+    ]);
+    expect((await app.request(`/api/blocks/${b.id}`, json({ startWeek: "2031-03-10" }, "PATCH"))).status).toBe(409);
 
-    const { text } = await get<{ text: string }>("/api/blocks/text?start=2031-03-03&weeks=2");
-    expect(text).toBe("6 easy, 9 threshold, 12 long run\n6 easy, 10 threshold, 13 long run");
-    const plan = await get<{ weeks: { sessions: { workout: { id: number; type: string; notes: string | null; date: string } }[] }[] }>("/api/plan?from=2031-03-03&to=2031-03-16");
-    const thr = plan.weeks[1].sessions.find((s) => s.workout.type === "threshold")!.workout;
-    await app.request(`/api/workouts/${thr.id}`, json({ notes: "3×10 min", date: "2031-03-13" }, "PATCH"));
-
-    const next = "6 easy, 9 threshold, 12 long run\n6 easy, 11 threshold, 13 long run\n7 easy, 14 long run";
-    const preview = await (await app.request("/api/blocks/preview", json({ id: a.id, text: next }))).json() as { weeks: { state: string; spikes: unknown[] }[]; pushes: { id: number; weeks: number }[] };
-    expect(preview.weeks.map((w) => w.state)).toEqual(["unchanged", "changed", "added"]);
-    expect(preview.pushes).toEqual([{ id: b.id, name: null, kind: "specific", weeks: 1 }]);
-    const refused = await app.request(`/api/blocks/${a.id}/text`, json({ text: next }, "PUT"));
+    // A longer block runs into the next one: refused until the runner agrees to push it on, sessions and all.
+    const refused = await app.request(`/api/blocks/${a.id}`, json({ weeks: 3 }, "PATCH"));
     expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({ conflict: "push" });
-    expect((await app.request(`/api/blocks/${a.id}/text`, json({ text: next, pushNext: true }, "PUT"))).status).toBe(200);
+    expect(await refused.json()).toMatchObject({ conflict: "push", pushes: [{ id: b.id, weeks: 1 }] });
+    expect((await app.request(`/api/blocks/${a.id}`, json({ weeks: 3, pushNext: true }, "PATCH"))).status).toBe(200);
+    for (const w of [{ date: "2031-03-18", type: "easy", distanceKm: 7 }, { date: "2031-03-23", type: "long", distanceKm: 14 }]) await app.request("/api/workouts", json(w));
 
     const list = await get<{ blocks: { id: number; startWeek: string; weeks: number; summary: { status: string; volume: { totalKm: number } } }[] }>("/api/blocks");
     expect(list.blocks.find((x) => x.id === a.id)).toMatchObject({ weeks: 3, summary: { status: "upcoming", volume: { totalKm: 78 } } });
     expect(list.blocks.find((x) => x.id === b.id)?.startWeek).toBe("2031-03-24");
     const moved = await get<{ weeks: { sessions: { workout: { id: number; distanceKm: number; notes: string | null; date: string } }[] }[] }>("/api/plan?from=2031-03-10&to=2031-03-30");
-    expect(moved.weeks[0].sessions.find((s) => s.workout.id === thr.id)?.workout).toMatchObject({ distanceKm: 11, notes: "3×10 min", date: "2031-03-13" });
+    expect(moved.weeks[0].sessions.find((s) => s.workout.notes)?.workout).toMatchObject({ distanceKm: 11, notes: "3×10 min", date: "2031-03-13" });
     expect(moved.weeks[2].sessions.map((s) => s.workout.distanceKm).sort()).toEqual([10, 16, 8]);
 
     expect((await app.request(`/api/blocks/${a.id}`, json({ name: "Build 1", weeks: 2 }, "PATCH"))).status).toBe(200);
@@ -363,30 +366,6 @@ describe("api", () => {
     expect(kept.weeks[0].sessions).toHaveLength(2);
     expect(kept.blocks.map((x) => x.id)).toContain(a.id);
     expect(kept.blocks.map((x) => x.id)).not.toContain(b.id);
-  });
-
-  it("block coach: projection, suggestions with their effect, other sports per block", async () => {
-    type Coach = { mode: string; state: string; value: number | null; weeks: { km: number; judged: boolean }[]; series: unknown[]; crossMin: number; habitMin: number; crossSet: boolean;
-      tips: { id: string; text: string; before: number | null; after: number | null }[] };
-    const text = "8 lugnt, 10 tröskel, 14 långpass\n8 lugnt, 10 tröskel, 14 långpass\n6 lugnt, 10 långpass avlastning";
-    const p = await (await app.request("/api/blocks/preview", json({ startWeek: "2033-01-03", text, lang: "sv" }))).json() as { coach: Coach };
-    expect(p.coach).toMatchObject({ mode: "base", crossSet: false });
-    expect(p.coach.crossMin).toBe(p.coach.habitMin);
-    expect(p.coach.weeks.map((w) => w.judged)).toEqual([true, true, false]);
-    expect(p.coach.series.length).toBeGreaterThan(21);
-    for (const tip of p.coach.tips) {
-      const again = await (await app.request("/api/blocks/preview", json({ startWeek: "2033-01-03", text: tip.text, lang: "sv" }))).json() as { errors: unknown[]; coach: Coach };
-      expect(again.errors).toEqual([]);
-      expect(again.coach.value).toBe(tip.after);
-    }
-    const withCross = await (await app.request("/api/blocks/preview", json({ startWeek: "2033-01-03", text, crossMin: 120 }))).json() as { coach: Coach };
-    expect(withCross.coach).toMatchObject({ crossMin: 120, crossSet: true });
-    const { id } = await (await app.request("/api/blocks", json({ kind: "base", startWeek: "2033-01-03", text, crossMin: 90 }))).json() as { id: number };
-    const list = await get<{ blocks: { id: number; crossMin: number | null }[] }>("/api/blocks");
-    expect(list.blocks.find((b) => b.id === id)?.crossMin).toBe(90);
-    const kept = await (await app.request("/api/blocks/preview", json({ id, text }))).json() as { coach: Coach };
-    expect(kept.coach.crossMin).toBe(90);
-    expect((await app.request("/api/blocks/preview", json({ id, text, crossMin: -5 }))).status).toBe(400);
   });
 
   it("suggest a week: engine suggestion, edited sessions written on their days, replacing the planned ones, undo puts them back", async () => {
@@ -553,7 +532,9 @@ describe("api", () => {
     expect(longer.status).toBe(200);
     expect((await get<{ blocks: { id: number; weeks: number }[] }>("/api/blocks")).blocks.find((b) => b.id === again.id)!.weeks).toBe(4);
     // The next block right after it: a pause can't grow the block, so the rest is compressed into the weeks left, and it says so.
-    const nextBlock = await (await app.request("/api/blocks", json({ kind: "base", name: "Next", startWeek: "2035-04-02", text: "6 easy, 10 long run\n6 easy, 10 long run" }))).json() as { id: number };
+    const nextBlock = await makeBlock({ kind: "base", name: "Next", startWeek: "2035-04-02", weeks: 2 }, [
+      { date: "2035-04-03", type: "easy", distanceKm: 6 }, { date: "2035-04-08", type: "long", distanceKm: 10 }, { date: "2035-04-10", type: "easy", distanceKm: 6 }, { date: "2035-04-15", type: "long", distanceKm: 10 },
+    ]);
     const comp = await get<Ext & { compressed: { by: string; name: string } | null }>(`/api/blocks/${again.id}/replan?extend=1`);
     expect(comp).toMatchObject({ ok: true, extend: 0, compressed: { by: "block", name: "Next" } });
     expect(comp.suggestion.weeks).toHaveLength(4);
@@ -676,7 +657,11 @@ describe("api", () => {
   });
 
   it("re-plans the weeks after an A half inside a block as recovery, not lighter (docs/decisions/fartlek-post-race-recovery.md)", async () => {
-    const made = await (await app.request("/api/blocks", json({ kind: "base", name: "Half block", startWeek: "2037-01-05", text: "6 zone 2, 9 tröskel, 15 long run\n6 zone 2, 9 tröskel, 15 long run\n6 zone 2\n6 zone 2" }))).json() as { id: number };
+    const made = await makeBlock({ kind: "base", name: "Half block", startWeek: "2037-01-05", weeks: 4 }, [
+      { date: "2037-01-06", type: "easy", distanceKm: 6 }, { date: "2037-01-08", type: "threshold", distanceKm: 9 }, { date: "2037-01-10", type: "long", distanceKm: 15 },
+      { date: "2037-01-13", type: "easy", distanceKm: 6 }, { date: "2037-01-15", type: "threshold", distanceKm: 9 }, { date: "2037-01-17", type: "long", distanceKm: 15 },
+      { date: "2037-01-20", type: "easy", distanceKm: 6 }, { date: "2037-01-27", type: "easy", distanceKm: 6 },
+    ]);
     const race = await (await app.request("/api/races", json({ date: "2037-01-18", name: "Test half", distanceKm: 21.1, priority: "A" }))).json() as { id: number };
     const re = await get<{ ok: boolean; suggestion: { weeks: { role: string }[] } }>(`/api/blocks/${made.id}/replan`);
     expect(re.ok).toBe(true);
@@ -698,7 +683,7 @@ describe("api", () => {
     await app.request(`/api/workouts/${w.id}`, { method: "DELETE", headers: { origin: ORIGIN } });
   });
 
-  it("workout steps: stored, amount derived, star in the block text, dropped by a new amount or a non-running type", async () => {
+  it("workout steps: stored, amount derived, dropped by a non-running type", async () => {
     type W = { id: number; distanceKm: number | null; durationMin: number | null; steps: { items: unknown[] } | null };
     await app.request("/api/thresholds", json({ effectiveDate: "2032-01-01", paceSecPerKm: 255, hr: 169 }));
     const refs = await get<{ thresholdPace: number }>("/api/workouts/step-refs?date=2032-02-03");
@@ -710,27 +695,6 @@ describe("api", () => {
     expect(w.steps?.items).toHaveLength(3);
     expect(w.distanceKm).toBeGreaterThan(9); // derived from the steps, not the 5 sent
     expect(w.durationMin).toBeNull();
-
-    const { text } = await get<{ text: string }>("/api/blocks/text?start=2032-02-02&weeks=1");
-    expect(text).toBe(`${w.distanceKm} threshold (2 km easy, 3x8 min @threshold / 2 min jog, 1.5 km easy)`);
-    const { text: sv } = await get<{ text: string }>("/api/blocks/text?start=2032-02-02&weeks=1&lang=sv");
-    expect(sv).toBe(`${w.distanceKm} tröskel (2 km lugnt, 3x8 min @tröskel / 2 min jogg, 1.5 km lugnt)`);
-    // Unchanged text (inline steps, either language, or the old star) keeps the steps; a new amount drops them, with a warning first.
-    for (const t of [text, sv, `${w.distanceKm} threshold*`]) {
-      const same = await (await app.request("/api/blocks/preview", json({ startWeek: "2032-02-02", text: t }))).json() as { weeks: { changes: unknown[]; warnings: unknown[] }[]; errors: unknown[] };
-      expect(same.errors).toEqual([]);
-      expect(same.weeks[0]).toMatchObject({ changes: [], warnings: [] });
-    }
-    // Changing the steps inline rewrites the amount from them.
-    const longer = await (await app.request("/api/blocks/preview", json({ startWeek: "2032-02-02", text: "tröskel (2 km lugnt, 3x10 min @tröskel / 2 min jogg, 1.5 km lugnt)" }))).json() as { weeks: { afterKm: number; changes: { op: string }[] }[] };
-    expect(longer.weeks[0].changes).toMatchObject([{ op: "update" }]);
-    expect(longer.weeks[0].afterKm).toBeGreaterThan(w.distanceKm!);
-    const changed = await (await app.request("/api/blocks/preview", json({ startWeek: "2032-02-02", text: "12 threshold" }))).json() as { weeks: { warnings: { key: string }[] }[] };
-    expect(changed.weeks[0].warnings).toEqual([{ key: "bt.stepsDropped", params: { type: "threshold", date: "2032-02-03" } }]);
-    const blk = await (await app.request("/api/blocks", json({ kind: "build", startWeek: "2032-02-02", text: "12 threshold" }))).json() as { id: number };
-    expect(blk.id).toBeGreaterThan(0);
-    const after = await get<{ weeks: { sessions: { workout: W }[] }[] }>("/api/plan?from=2032-02-02&to=2032-02-08");
-    expect(after.weeks[0].sessions[0].workout).toMatchObject({ id: w.id, distanceKm: 12, steps: null });
 
     // Steps again, then a copy keeps them and a type without running drops them.
     const again = await (await app.request(`/api/workouts/${w.id}`, json({ stepsText: "20 min lugnt, 20 min @tröskel" }, "PATCH"))).json() as W;
@@ -978,7 +942,6 @@ describe("api", () => {
   it("races, blocks, thresholds, pain, check-ins validate input", async () => {
     expect((await app.request("/api/races", json({ name: "X", date: "2030-05-01", distanceKm: 21.0975, goalSeconds: 5700, priority: "B" }))).status).toBe(200);
     expect((await app.request("/api/races", json({ name: "", date: "2030-05-01" }))).status).toBe(400);
-    expect((await app.request("/api/blocks", json({ kind: "peak", startWeek: "2030-02-04", text: "5 easy" }))).status).toBe(400);
     expect((await app.request("/api/thresholds", json({ effectiveDate: "2030-01-01", paceSecPerKm: 281, hr: 170 }))).status).toBe(200);
     expect((await app.request("/api/pain", json({ date: "2030-01-01", area: "knee", level: 11 }))).status).toBe(400);
     expect((await app.request("/api/pain", json({ date: "2030-01-01", area: "knee", level: 3 }))).status).toBe(200);

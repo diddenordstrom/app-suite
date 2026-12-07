@@ -6,7 +6,6 @@ import { ctxFor, loadsWithToday, stepRefs, weekSummaries, type Ctx } from "../an
 import { crossHabit, kmByDay, longestRun, recoveryRaceFor, weeksBefore } from "./blocks";
 import { BLOCK, tolerance } from "../../shared/blockplan";
 import { addDays, weekStartOf, type ISODate } from "../../shared/dates";
-import { blockOn } from "../../shared/blocks";
 import { crossLoadPerDay } from "../../shared/coach";
 import { addLoad, plannedDayLoad, pmc, type DayLoad } from "../../shared/load";
 import { asWeekSuggestion, suggestWeek, weekAsBlock } from "../../shared/blockplan";
@@ -56,14 +55,13 @@ function weekParam(ctx: Ctx, v: unknown): ISODate {
  */
 export function seedFor(ctx: Ctx, weekStart: ISODate, o: { formOverTarget?: boolean; /** Weeks planned from `weekStart` (a block); the race phase may start in any of them. */ weeks?: number } = {}): WeekSeed {
   const thr = thresholdOn(ctx.thresholds, ctx.today);
-  const block = blockOn(weekStart, repo.listBlocks(ctx.db, ctx.userId));
   const habit = crossHabit(ctx);
   // Gym and other-sport days the runner gave are planned as sessions, so their load is not also counted as a habit.
   const extra = extraOf(ctx.settings);
-  const crossMin = extra ? 0 : block?.crossMin ?? habit;
+  const crossMin = extra ? 0 : habit;
   const dayBefore = addDays(weekStart, -1);
 
-  // Planned load (and the other-sports habit) from tomorrow up to the week, like the block coach projects it.
+  // Planned load (and the other-sports habit) from tomorrow up to the week.
   const future = new Map<ISODate, DayLoad>();
   for (let d = addDays(ctx.today, 1); d <= dayBefore; d = addDays(d, 1)) future.set(d, crossLoadPerDay(crossMin));
   for (const w of repo.listWorkouts(ctx.db, ctx.userId, addDays(ctx.today, 1), dayBefore)) {

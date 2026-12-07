@@ -10,9 +10,7 @@ import {
   type Judge, type StepDef, type StepItem, type StepRefs, type StepRole, type WorkoutSteps,
 } from "../shared/steps";
 import { stepsKm, type SuggestItem } from "../shared/nextweek";
-import { parseSteps, plannedFromSteps } from "../shared/steps";
-import { sessionText } from "../shared/blocktext";
-import { parseWeekLine } from "../shared/parser";
+import { parseSteps } from "../shared/steps";
 import type { WorkoutType } from "../shared/types";
 import { TYPE_COLOR } from "./bits";
 import { TypeIcon, workoutIconKey } from "./typeicon";
@@ -20,14 +18,14 @@ import { api, useApi } from "./http";
 import { lang, t, tm, type MsgKey } from "./i18n";
 import { useFmt } from "./prefs";
 import { useParsedSteps } from "./steps";
-import { Button, Dialog, Input, Textarea, cn } from "./ui";
+import { Button, Input, Textarea, cn } from "./ui";
 
 /*
  * The session builder (docs/decisions/fartlek-session-builder.md): a session as rows, one step at a
  * time (amount, unit, intensity), with repeats as their own group, a profile bar and the totals.
  * The step text stays the one source of truth: every edit is written back with stepsText and parsed
- * again, so the text view, the block text and the server read the same thing. The same builder is
- * used by the workout dialog, the week suggestion and the block editor.
+ * again, so the text view and the server read the same thing. The same builder is used by the
+ * workout dialog, the week suggestion and Skapa block.
  */
 
 const stepLang = lang === "sv" ? "sv" : "en";
@@ -522,29 +520,6 @@ function SaveTemplate({ text, type, onClose, onSaved }: { text: string; type: Wo
   );
 }
 
-/* ---------- A builder in its own dialog (block editor, week suggestion) ---------- */
-
-export function BuilderDialog({ title, type, text, date, types, onClose, onDone, doneLabel }: {
-  title: string; type: WorkoutType; text: string; date?: string; types: WorkoutType[];
-  onClose: () => void; onDone: (type: WorkoutType, text: string) => void; doneLabel: string;
-}) {
-  const [kind, setKind] = useState<WorkoutType>(type);
-  const [txt, setTxt] = useState(text);
-  const parsed = useParsedSteps(txt);
-  return (
-    <Dialog open onClose={onClose} title={title} className="sm:max-w-2xl">
-      <div className="space-y-4">
-        <TypeChips value={kind} types={types} onChange={setKind} />
-        <SessionBuilder text={txt} onText={setTxt} date={date} onType={(x) => types.includes(x) && setKind(x)} type={kind} />
-        <div className="flex gap-2 border-t border-border pt-3">
-          <Button disabled={parsed.errors.length > 0 || !parsed.steps} onClick={() => onDone(kind, txt)}>{doneLabel}</Button>
-          <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
-        </div>
-      </div>
-    </Dialog>
-  );
-}
-
 /** The session type as chips with its colour dot (the mocks' "Typ" row). */
 export function TypeChips({ value, types, onChange }: { value: WorkoutType; types: WorkoutType[]; onChange: (t: WorkoutType) => void }) {
   return (
@@ -585,24 +560,4 @@ export function StepsPanel({ item, title, refs, onChange, onClose }: { item: Sug
       <SessionBuilder text={text} onText={set} date={item.date} type={item.type === "cross" ? "easy" : item.type} />
     </section>
   );
-}
-
-/* ---------- Block text parts ---------- */
-
-/** A built session as one part of a block line (`9.8 tröskel (…)`, `8 lugnt + strides`). */
-export function partFor(type: WorkoutType, text: string, refs: StepRefs, units: "metric" | "imperial"): string | null {
-  const p = parseSteps(text, units, stepLang);
-  if (p.errors.length || !p.steps) return null;
-  const amount = plannedFromSteps(p.steps, refs);
-  return sessionText({ type, zone2: false, steps: p.steps, ...amount }, units, stepLang);
-}
-
-/** What the builder opens with for a part of a block line: its type and its steps as text ("" when it has none). */
-export function builderStart(part: string): { type: WorkoutType; text: string } | null {
-  const w = parseWeekLine(part);
-  const s = w.sessions[0];
-  if (w.errors.length || w.sessions.length !== 1 || !s || s.type === "cross" || s.type === "rest" || s.type === "race") return null;
-  // A plain run opens as one step of its amount, ready to build on.
-  const plain = s.durationMin != null ? `${s.durationMin} min easy` : s.distance != null ? `${s.distance} easy` : "";
-  return { type: s.type, text: s.stepsText ?? (s.type === "easy" || s.type === "long" ? plain : "") };
 }

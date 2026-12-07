@@ -14,7 +14,7 @@ import { inTrackSpan, longTrack, offTrackBase, railLong, RACE_PLAN, trackLong, w
  * "Föreslå block" (docs/decisions/fartlek-block-goals.md): plan a 2–4 week block as a whole, with a km goal,
  * and re-plan what is left of it toward the goal after a week went differently. The weekly cap comes from
  * what the runner has shown they tolerate (re-entry up to a recent peak week is faster than +10 %), and the
- * block is judged on its deepest build week, like the block coach. Weeks are built with the week engine
+ * block is judged on its deepest build week. Weeks are built with the week engine
  * (nextweek.ts), key sessions first, and evaluated in a chain, each week starting where the one before ended:
  * the long run steps up from the longest run before it and the threshold session climbs its ladder.
  * Pure: the server gathers the seed, the client evaluates edits live from it.
