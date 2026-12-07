@@ -1,9 +1,24 @@
 /**
  * How Fartlek reads training, as text for the MCP tool `get_methodology`: what the numbers in the other tools
- * mean and the rules the plan follows, so a model judging a session uses the app's own yardsticks. Keep it short
- * and in step with the constants it names (shared/zones.ts, load.ts, periodstats.ts, recovery.ts, compliance.ts)
- * and the pages in docs/decisions/fartlek-*; it holds no personal data, as the repo is public.
+ * mean and the rules the plan follows, so a model judging a session uses the app's own yardsticks. Keep it short and in
+ * step with the pages in docs/decisions/fartlek-*; its numbers are read from the constants, so they can't drift from the
+ * engine. It holds no personal data, as the repo is public.
  */
+import { RECOVERY, BLOCK } from "../shared/blockplan";
+import { COACH } from "../shared/coach";
+import { EASY_SHARE_FLAG, OVERREACH, TOLERANCE } from "../shared/compliance";
+import { FORM, SPORT_FACTORS } from "../shared/load";
+import { NEXT } from "../shared/nextweek";
+import { READINESS } from "../shared/recovery";
+import { TUNE } from "../shared/tuning";
+import { REVIEW } from "../shared/weekreview";
+import { EASY_MIN } from "../shared/zones";
+
+/** A share as a percentage: 0.1 → "10", 1.175 (a factor) → "17.5" with `grow`. */
+const pct = (x: number) => String(Math.round(x * 1000) / 10);
+const grow = (f: number) => pct(f - 1);
+const S = SPORT_FACTORS;
+
 export const METHODOLOGY = `# How Fartlek reads training
 
 Use these definitions when judging a runner's sessions. The numbers come from the other tools; this explains what they mean.
@@ -14,26 +29,26 @@ Planned run sessions are easy, long, threshold, intervals and race. Long, thresh
 ## Heart-rate zones and the easy score
 Five heart-rate zones from the runner's max heart rate (get_profile shows maxHr and zones).
 - Easy score: the share of a run's time in zones 1–2.
-- A run counts as easy at 0.80 or more; under that it does not count and stays out of the easy-run trends. An easy or recovery run under 0.80 was run too hard. For threshold, interval and race sessions the easy score is expected to be low; judge those by their steps instead.
-- Intensity distribution is meant to be about 80 % easy by time over a block (get_stats shows easyShare and time in zones). Most gains come from keeping easy days easy so the hard days can be hard.
+- A run counts as easy at ${EASY_MIN.toFixed(2)} or more; under that it does not count and stays out of the easy-run trends. An easy or recovery run under ${EASY_MIN.toFixed(2)} was run too hard. For threshold, interval and race sessions the easy score is expected to be low; judge those by their steps instead.
+- Intensity distribution is meant to be about ${pct(EASY_SHARE_FLAG)} % easy by time over a block (get_stats shows easyShare and time in zones). Most gains come from keeping easy days easy so the hard days can be hard.
 
 ## Pace
 Threshold pace is the runner's own estimate, kept as a history with dates (get_profile, thresholds). Pace targets and threshold pace are flat-ground paces, so Fartlek judges pace on grade-adjusted pace (GAP) when the run has altitude, else on raw pace. A threshold session's reps (which laps count as work, whether they were in range, the threshold trend and the proposed new estimate) are judged against it on GAP; laps show raw pace with gapPace beside it. Undertröskel (sub-threshold) reps are a little slower than threshold pace: they tire less and let a second quality session fit in. Pace bands for steps come from the threshold and the race goal.
 
 ## Load, fitness, fatigue and form
-- Load per activity: rTSS from pace against threshold pace for road runs (about 100 for an hour at threshold), judged on the run's grade-adjusted pace (GAP) when it has altitude so a hilly run scores what it was worth on the flat (load.gap is true then), else on raw pace; else a heart-rate load (trail and treadmill runs), else duration. Other sports count partly: a hike half towards fitness and 70 % towards fatigue, a bike 70 %, strength a fixed amount per minute.
+- Load per activity: rTSS from pace against threshold pace for road runs (about 100 for an hour at threshold), judged on the run's grade-adjusted pace (GAP) when it has altitude so a hilly run scores what it was worth on the flat (load.gap is true then), else on raw pace; else a heart-rate load (trail and treadmill runs), else duration. Other sports count partly: a hike ${pct(S.hike.fitness)} % towards fitness and ${pct(S.hike.fatigue)} % towards fatigue, a bike ${pct(S.bike.fitness)} %, a walk only ${pct(S.walk.fatigue)} % towards fatigue, strength a fixed amount per minute.
 - Fitness (CTL) is a 42-day average of load, fatigue (ATL) a 7-day average. Form (TSB) is fitness minus fatigue.
-- formPct is form as a share of fitness (with fitness under 40 counted as 40). Above +5 the runner is fresh, +5 to -10 is normal or building, -10 to -30 is a heavy block, under -30 is overload. A negative form in a build week is normal and intended, not a warning.
+- formPct is form as a share of fitness (with fitness under ${FORM.minFitness} counted as ${FORM.minFitness}). Above +${FORM.fresh} the runner is fresh, +${FORM.fresh} to ${FORM.building} is normal or building, ${FORM.building} to ${FORM.heavy} is a heavy block, under ${FORM.heavy} is overload. A negative form in a build week is normal and intended, not a warning.
 
 ## The plan's rules
-- A run more than 10 % longer than the longest run of the previous 30 days is flagged as a spike (injury risk follows single long jumps more than hard-session counts).
-- A planned week should grow at most about 10 % over the larger of the two weeks before it (ramp). Build weeks follow roughly 100 % → 105 % → 110 % of proven load before a lighter week.
-- Training comes in blocks toward a goal race. After an A or B race of 10 km or longer the next block starts with recovery weeks at a share of the pre-race volume, and quality returns in the order strides, threshold, intervals. Do not read the reduced load after a race as lost fitness.
-- The engine adapts by week, not by day: it checks Monday how the week went, asks why after two missed sessions in a row, and a pause repeats the week and shifts the block. One missed session never alone makes a week behind.
-- A week is on track within about 15 % of its planned km; over about 25 % is overreaching. Unmatched past sessions are neutral "missed", unmatched runs are extras.
+- A run more than ${pct(NEXT.spike)} % longer than the longest run of the previous ${NEXT.spikeDays} days is flagged as a spike (injury risk follows single long jumps more than hard-session counts).
+- A planned week grows at most ${grow(COACH.weekGrowth)} % on the week before, or on the mean of the three before when that is higher (at least +${NEXT.lowStepKm} km at low volume), and stays under a km ramp of ${COACH.rampCap} (the week over the mean of it and the three before). Back toward a load the runner has already handled in the last ${BLOCK.tolerance.lookbackWeeks} weeks it may grow up to ${grow(NEXT.reentryGrowth)} %, and in the build weeks of an A marathon's plan up to ${grow(COACH.marathonGrowth)} % (at most ${grow(COACH.marathonTwoWeeks)} % over two weeks). A block's build weeks aim from ${pct(TUNE.ramp.from)} % to ${pct(TUNE.ramp.to)} % of the proven load before a lighter week. Statistik's ▲ marks a planned week over these caps.
+- Training comes in blocks toward a goal race. After an A or B race of ${RECOVERY.minKm} km or longer the next block starts with recovery weeks at a share of the pre-race volume, and quality returns in the order strides, threshold, intervals. Do not read the reduced load after a race as lost fitness.
+- The engine adapts by week, not by day: it checks Monday how the week went, asks why after ${REVIEW.askAfter} missed sessions in a row, and a pause repeats the week and shifts the block. One missed session never alone makes a week behind.
+- A week is on track within about ${pct(TOLERANCE)} % of its planned km; over about ${pct(OVERREACH)} % is overreaching. Unmatched past sessions are neutral "missed", unmatched runs are extras.
 
 ## Today's form (readiness)
-A score out of 10 for "is the body up for today's session?", 10 minus deductions: HRV against baseline, soreness check-in, last 7 days' km against the 28-day average, resting heart rate, pain logged in the last 7 days, form, and sleep. Pain of 8 or more stops hard sessions for three days. It never looks at the plan, so a low score after a hard stretch means the plan may be too much.
+A score out of 10 for "is the body up for today's session?", 10 minus deductions: HRV against baseline, soreness check-in, last 7 days' km against the 28-day average, resting heart rate, pain logged in the last ${READINESS.pain.days} days, form, and sleep. Pain of ${READINESS.painVeto.level} or more stops hard sessions for ${READINESS.painVeto.days} days. It never looks at the plan, so a low score after a hard stretch means the plan may be too much.
 
 ## Reading a single run (get_activity)
 - planned shows the session the run counts for and, for structured sessions, how each step went (in target, too fast, too slow). Judge reps by the steps and the laps, not by the run's average pace.

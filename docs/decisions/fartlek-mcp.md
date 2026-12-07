@@ -3,7 +3,7 @@ title: Fartlek over MCP, so Claude can read the training data
 summary: Why Fartlek has its own small OAuth server and a read-only MCP endpoint instead of handing Claude Pocket ID tokens or an API key, what it exposes, and how to connect and revoke
 type: decision
 status: accepted
-updated: 2026-12-02
+updated: 2026-12-07
 ---
 
 # Fartlek over MCP, so Claude can read the training data
@@ -18,7 +18,7 @@ updated: 2026-12-02
 
 ## The methodology tool
 
-`get_methodology` returns a fixed text from [`methodology.ts`](../../apps/fartlek/src/server/methodology.ts): what easy score, load, fitness and form mean, the plan's rules (spike, ramp, post-race recovery, week-level adaptation), how readiness is built and how to read one run. It is the same for every user and holds no personal data. Its job is to let a model judge sessions with the app's yardsticks instead of generic ones; the server's `instructions` tell the client to read it first. It is hand-kept next to the constants it names, so a change to those rules should update it.
+`get_methodology` returns a fixed text from [`methodology.ts`](../../apps/fartlek/src/server/methodology.ts): what easy score, load, fitness and form mean, the plan's rules (spike, ramp, post-race recovery, week-level adaptation), how readiness is built and how to read one run. It is the same for every user and holds no personal data. Its job is to let a model judge sessions with the app's yardsticks instead of generic ones; the server's `instructions` tell the client to read it first. It is hand-kept next to the constants it names, so a change to those rules should update it. *Amended 2026-12-07:* its numbers (spike, growth, form bands, sport factors, on-track share, readiness pain limits and more) are read from the constants in a template literal, so they can't drift; and the growth sentence, which said 10 % over the two weeks before and a 100 → 110 % ramp, now states the engine's rule (+10 % on the week or the three-week mean, +2.5 km at low volume, the 1.3 km ramp, re-entry up to +30 %, +17.5 % in an A marathon's build weeks).
 
 What stays out of the repo: a runner's goals, injuries and preferences. Those go in the client's own prompt (a Claude project) or, later, in per-user coaching notes in the database.
 

@@ -1,7 +1,11 @@
 import { addDays, daysBetween, type ISODate } from "./dates";
 import { plannedKmOf, summarizeMonth, type SessionView, type Spike, type WeekStatus, type WeekSummary } from "./compliance";
 import { intensityDistribution, type Distribution, type ZoneSecs } from "./zones";
+import { raceKindOf } from "./distances";
+import { NEXT, spikeMax } from "./nextweek";
+import { TAPER } from "./tuning";
 import { BLOCK_KEY_TYPES, RUN_WORKOUT_TYPES, type Activity, type Block, type Msg, type Race } from "./types";
+import { r1 } from "./num";
 
 /*
  * Training blocks (docs/decisions/runplan-training-blocks.md). A block is start week + number of weeks;
@@ -44,15 +48,16 @@ export function checkEdges(candidate: { id?: number; startWeek: ISODate; weeks: 
 /* ---------- Long-run step (spike) check ---------- */
 
 export interface RunPoint { date: ISODate; km: number }
-export const SPIKE_LIMIT = 0.1;
+/** The engine's spike rule (`NEXT.spike`, `NEXT.spikeDays`), so the plan flags exactly what the engine refuses. */
+export const SPIKE_LIMIT: number = NEXT.spike;
 /** A long run lifted after an unexplained miss (docs/decisions/fartlek-adaptive-engine.md) carries this tag in its notes and may go this far over. */
 export const CATCHUP_TAG = "[catch-up]";
 export const CATCHUP_LIMIT = 0.15;
 export const spikeLimitOf = (w: { notes: string | null }) => (w.notes?.includes(CATCHUP_TAG) ? CATCHUP_LIMIT : SPIKE_LIMIT);
 
-/** Longest run in the 30 days before `date` and how much longer `km` is. */
+/** Longest run in the `NEXT.spikeDays` (30) days before `date` and how much longer `km` is. */
 export function longestStep(date: ISODate, km: number, history: RunPoint[]): { refKm: number; pct: number } | null {
-  const from = addDays(date, -30);
+  const from = addDays(date, -NEXT.spikeDays);
   let ref = 0;
   for (const p of history) if (p.date >= from && p.date < date && p.km > ref) ref = p.km;
   return ref > 0 ? { refKm: Math.round(ref * 10) / 10, pct: km / ref - 1 } : null;
@@ -64,7 +69,7 @@ export function longestStep(date: ISODate, km: number, history: RunPoint[]): { r
  */
 export function spikeOf(date: ISODate, km: number, history: RunPoint[], limit = SPIKE_LIMIT): Spike | null {
   const s = longestStep(date, km, history);
-  const max = s ? Math.round(s.refKm * (1 + limit) * 2) / 2 : 0;
+  const max = s ? spikeMax(s.refKm, limit) : 0;
   return s && s.pct > limit && km > max + 0.05 ? { km, refKm: s.refKm, pct: Math.round(s.pct * 100) / 100 } : null;
 }
 
@@ -148,7 +153,6 @@ export function summarizeBlock(
   const sessions = inBlock.flatMap((w) => w.sessions);
   const finishedSessions = finished.flatMap((w) => w.sessions);
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-  const r1 = (n: number) => Math.round(n * 10) / 10;
 
   const targetKm = r1(sum(finished.map((w) => w.targetKm ?? 0)));
   const actualKm = r1(sum(finished.map((w) => w.actualKm)));
@@ -221,15 +225,13 @@ export function summarizeBlock(
 
 /* ---------- Races: taper suggestion and volume / long-run hints ---------- */
 
-export const TAPER_WEEKS = 2;
-export const TAPER_CUT = [0.4, 0.6] as const;
-
 export type RaceDistance = "half" | "marathon" | "other";
-export const raceDistance = (km: number): RaceDistance => (Math.abs(km - 21.1) < 0.6 ? "half" : Math.abs(km - 42.2) < 1 ? "marathon" : "other");
+/** The race plan's classification (`raceKindOf`), "other" for any other distance. */
+export const raceDistance = (km: number): RaceDistance => raceKindOf(km) ?? "other";
 
 export type Band = "low" | "mid" | "ok" | "high";
 export interface RaceHints {
-  /** Taper suggestion for A races: two weeks before, volume −40–60 %, keep intensity and frequency. */
+  /** Taper suggestion for A races: two weeks before (`TAPER.weeks`), volume −40–60 % (`TAPER.cut`), keep intensity and frequency. */
   taper: { from: ISODate; to: ISODate; baseKm: number | null; lowKm: number | null; highKm: number | null } | null;
   /** Average weekly km and longest run 6–2 weeks before the race (run where past, planned where ahead), with the band it falls in. */
   build: { from: ISODate; to: ISODate; weeklyKm: number | null; longestKm: number | null; volume: Band | null; long: Band | null; kind: "half" | "marathon" } | null;
@@ -243,7 +245,7 @@ export interface RaceHints {
  */
 export function raceHints(race: Pick<Race, "date" | "distanceKm" | "priority">, weeks: WeekSummary[], weekStart: (d: ISODate) => ISODate): RaceHints {
   const raceWeek = weekStart(race.date);
-  const taperFrom = addDays(raceWeek, -7 * (TAPER_WEEKS - 1));
+  const taperFrom = addDays(raceWeek, -7 * (TAPER.weeks - 1));
   const buildFrom = addDays(raceWeek, -7 * 6), buildTo = addDays(taperFrom, -1);
   const buildWeeks = weeks.filter((w) => w.weekStart >= buildFrom && w.weekStart <= buildTo);
   const volumeOf = (w: WeekSummary) => (w.status === "upcoming" || w.status === "in_progress" ? Math.max(w.actualKm, w.targetKm ?? 0) : w.actualKm);
@@ -256,7 +258,7 @@ export function raceHints(race: Pick<Race, "date" | "distanceKm" | "priority">, 
   let taper: RaceHints["taper"] = null;
   if (race.priority === "A") {
     const base = weeklyKm || null;
-    taper = { from: taperFrom, to: addDays(race.date, -1), baseKm: base, lowKm: base ? Math.round(base * (1 - TAPER_CUT[1])) : null, highKm: base ? Math.round(base * (1 - TAPER_CUT[0])) : null };
+    taper = { from: taperFrom, to: addDays(race.date, -1), baseKm: base, lowKm: base ? Math.round(base * (1 - TAPER.cut[1])) : null, highKm: base ? Math.round(base * (1 - TAPER.cut[0])) : null };
   }
   const kind = raceDistance(race.distanceKm);
   let build: RaceHints["build"] = null;

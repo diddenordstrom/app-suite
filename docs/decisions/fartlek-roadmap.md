@@ -3,7 +3,7 @@ title: Fartlek roadmap: progress graphs for data nerds, today first
 summary: Who Fartlek is for (self-coached, data-loving marathon runners), what it won't try to be, and the build order from late 2026 to the 2028 triathlon
 type: decision
 status: accepted
-updated: 2026-11-30
+updated: 2026-12-07
 ---
 
 # Fartlek roadmap: progress graphs for data nerds, today first
@@ -49,7 +49,7 @@ Trends already has threshold pace, threshold HR, easy pace in an HR band (pace a
 5. **Multi-sport foundation, during 2027** (ahead of a half or full Ironman in 2028), so there is a year of per-sport data when the push starts:
    - Today other sports count as hrTSS against the *running* threshold HR, which is wrong (bike HR runs lower, swim HR is its own thing). *Softened 2026-11-30:* heart-rate load is judged on heart-rate reserve and each sport counts by a factor towards fitness and fatigue ([load from other sports](fartlek-load-other-sports.md)).
    - Thresholds per sport (FTP, swim CSS, run threshold), power-based TSS for the bike and sTSS for the swim, fitness per sport plus total, zones per sport. Roughly 1–2 weeks of evenings.
-   - Then: a bike power curve (same code as item 2), sport per session in the block text, race mode with three sports.
+   - Then: a bike power curve (same code as item 2), sport per session ~~in the block text~~ (the block text was removed on 2026-12-07, [Fartlek drops the block text editor](fartlek-no-block-text.md)), race mode with three sports.
 
 ## Next (added 2026-11-20)
 

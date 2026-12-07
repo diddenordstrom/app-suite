@@ -60,7 +60,7 @@ describe("blockWeekCap", () => {
     expect(blockWeekCap([0, 0, 15], 0).cap).toBeGreaterThanOrEqual(15);
     const re = blockWeekCap([0, 0, 15], 61);
     expect(re.reentry).toBe(true);
-    expect(re.cap).toBeCloseTo(15 * BLOCK.reentryGrowth, 1);
+    expect(re.cap).toBeCloseTo(15 * NEXT.reentryGrowth, 1);
   });
 
   it("keeps the careful cap above the peak, or without one", () => {

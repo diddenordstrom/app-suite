@@ -3,18 +3,19 @@
  * below / at / over threshold pace and at the target pace. Pure: the server stores one row per run.
  */
 import { BAND_SHARE, type BandSecs, type PaceBand } from "./periodstats";
+import { raceKindOf } from "./distances";
 import { goalPace } from "./recovery";
 import { sampleSecs, zoneSecsFor } from "./zones";
 import type { ISODate } from "./dates";
 import type { Activity, Race, Settings, Stream } from "./types";
+import { r1 } from "./num";
 
 /** Below this speed (m/s, slower than 16:40 /km) a sample is standing still: it counts in no pace band. */
 export const MIN_SPEED = 1;
 
 /** Pace ± `share`; `low` is the fast end (fewer seconds per km), `high` the slow end. */
 export function paceBand(pace: number, share = BAND_SHARE): PaceBand {
-  const r = (n: number) => Math.round(n * 10) / 10;
-  return { pace: r(pace), low: r(pace * (1 - share)), high: r(pace * (1 + share)) };
+  return { pace: r1(pace), low: r1(pace * (1 - share)), high: r1(pace * (1 + share)) };
 }
 
 /** Grade-adjusted speed when at least half the samples have it (as best efforts do), else raw speed. */
@@ -71,7 +72,7 @@ export function targetRace(races: Race[], today: ISODate): { race: Race; pace: n
   const ahead = races.filter((r) => r.priority === "A" && r.date >= today).sort((x, y) => x.date.localeCompare(y.date));
   for (const r of ahead) {
     if (r.goalSeconds && r.distanceKm > 0) return { race: r, pace: Math.round(goalPace(r.goalSeconds, r.distanceKm) * 100) / 100 };
-    const half = Math.abs(r.distanceKm - 21.0975) <= 1;
+    const half = raceKindOf(r.distanceKm) === "half";
     const locked = half ? r.hmpSec ?? r.mpSec : r.mpSec ?? r.hmpSec;
     if (locked) return { race: r, pace: locked };
   }

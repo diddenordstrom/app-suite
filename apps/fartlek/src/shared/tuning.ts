@@ -45,6 +45,20 @@ export const TUNE = {
   shortKm: 1,
 };
 
+/**
+ * The taper's fixed parts, not tunable (`TUNE.taper` holds the tunable defaults). `weeks`: the taper week and the race
+ * week. `cut`: how much the volume drops, from Bosquet 2007 (−40 to −60 %); the Races page suggests that range.
+ * `depths`: what the engine tries before an A race, shallow to deep, as [taper week, race week] shares of the peak week:
+ * the race week walks the same cut range in `stepPct` steps (one step past its deep end), the taper week `gapPct` above it.
+ */
+export const TAPER = (() => {
+  const weeks = 2, cut = [0.4, 0.6] as const, stepPct = 5, gapPct = 20;
+  const depths: [number, number][] = [];
+  // In whole percent, so the shares are exactly 0.8, 0.6 … and not 0.6000000000000001.
+  for (let race = Math.round((1 - cut[0]) * 100); race >= Math.round((1 - cut[1]) * 100) - stepPct; race -= stepPct) depths.push([(race + gapPct) / 100, race / 100]);
+  return { weeks, cut, depths };
+})();
+
 type Numbers<T> = { [K in keyof T]: T[K] extends number ? number : Numbers<T[K]> };
 type Partials<T> = { [K in keyof T]?: T[K] extends number ? number : Partials<T[K]> };
 export type Tuning = Numbers<typeof TUNE>;

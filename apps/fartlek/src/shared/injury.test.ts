@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { injuryStop } from "./recovery";
+import { injuryStop } from "./racephase";
 import type { PainEntry } from "./types";
 
 const TODAY = "2026-11-25";

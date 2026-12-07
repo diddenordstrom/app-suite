@@ -7,7 +7,7 @@ import { fmtDay } from "../bits";
 import { t, tm, type MsgKey } from "../i18n";
 import { exName, markGymUsed, patternName, useActiveDraft } from "../gymlog";
 import { GymHeader, RoutineDialog } from "../gymroutine";
-import { customId, customName, isCustom, LOADS, PATTERNS, setOwnExercises, TEMPLATE_IDS, TEMPLATES, type Load, type OwnExercise, type Pattern } from "@/shared/gym";
+import { customId, customName, isCustom, LOADS, PATTERNS, setOwnExercises, TEMPLATE_IDS, GYM_TEMPLATES, type Load, type OwnExercise, type Pattern } from "@/shared/gym";
 import { legsTag, startEntries, type GymDay, type GymRoutine, type RoutineTag } from "@/shared/gymplan";
 import { todayIn } from "@/shared/dates";
 
@@ -52,7 +52,7 @@ export function GymRoutines() {
               const { own, entries } = startEntries(id, data.layouts);
               return <Row key={id} to={`/gym/session?template=${id}`} title={`${t(`gym.template.${id}`)} · ${t(`gym.templateAbout.${id}`)}`}
                 sub={own ? t("gym.hub.ownVersion", { n: entries.length, date: short(own.date) }) : t("gym.hub.suggestion", { n: entries.length })}
-                right={`~${TEMPLATES[id].minutes} min`} />;
+                right={`~${GYM_TEMPLATES[id].minutes} min`} />;
             })}
           </ul></Card>
         </Section>

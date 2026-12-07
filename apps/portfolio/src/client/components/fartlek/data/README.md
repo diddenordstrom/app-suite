@@ -28,7 +28,7 @@ node apps/portfolio/scripts/fartlek-snapshot.mjs            # or pass a base URL
 
 The script starts a demo session (`GET /demo`, at most 5 per IP per hour; set `DEMO_SID=<cookie>` to reuse one) and refuses to run unless `/api/auth/me` says `authMode: "demo"`. It then:
 
-- logs RPE on every run in the last 6 weeks and carbs/stomach on the long runs (45 → 65 g/h, one 2/10 bloating). **The seed has no activity logs**, so the fuel and sRPE data comes from these script entries, not from the seed.
+- logs RPE on every run in the last 6 weeks and carbs/stomach on the long runs (45 → 65 g/h, one 2/10 bloating). **The seed has no activity logs**, so the fuel data and the activity's effort (sRPE) come from these script entries, not from the seed.
 - drops `sub`, `email`, `userId`, `user` keys and any free-text `note`.
 
 Dates are relative to the day it was run (`_meta.generatedFor`). If you regenerate, the numbers change slightly, so check the copy.
@@ -41,7 +41,7 @@ Dates are relative to the day it was run (`_meta.generatedFor`). If you regenera
 | `today.home` | `TodayCard` + `Score` in `today.tsx` (readiness, missed-session card); week ring/`WeekList`, `NextRace` and load card in `pages/Home.tsx` | `TodayCard({ data: HomeData, onChanged, signals: ReactNode, checkin: ReactNode })`, `Score({ data: HomeData })`; `HomeData` in `types.ts` (`GET /api/home`) |
 | `load` | Load card inline in `pages/StatsTrends.tsx` (Statistik's Trender view; was `pages/Trends.tsx`): `LineChart` from `@homelab/ui` with `ctl`/`atl`/`tsb` series, `dashedFrom` = first `projected` point | `{ today, load: { series: {date, load, ctl, atl, tsb, formPct, projected?}[], race, planEnd }, weekly }` = `TrendsData["load"]` (`GET /api/trends?weeks=12`) |
 | `pace` | `BestPaceCard({ best: BestEffortsData })`, `CsBody({ cs: CsView, olderTest: CsTest \| null, thresholdPace })` in `perf.tsx` | `best`, `cs` (`latest`, `tests`, `olderTest`), `threshold.current.paceSecPerKm` from `TrendsData` |
-| `fuel` | Fuel and sRPE cards inline in `pages/StatsTrends.tsx`, `LineChart` | `TrendsData["log"]`: `fuel[] {id,date,name,gPerH,gi}`, `fuelAdvice {gPerH, action, reason{key,params}}`, `srpe[] {date,srpe,load,trimp}`, `durability[]` |
+| `fuel` | Fuel card inline in `pages/StatsTrends.tsx`, `LineChart` | `TrendsData["log"]`: `fuel[] {id,date,name,gPerH,gi}`, `fuelAdvice {gPerH, action, reason{key,params}}`, `durability[]` |
 | `race` | `PredictionBody({ pred: RacePredictionData, goalSeconds, distanceKm })` in `perf.tsx`; list/`Hints` in `pages/Races.tsx` | `races: Race[]` (from `GET /api/plan`), `predictions: RacePredictionData[]` (`GET /api/races/predictions`, match on `raceId`), `hints: Record<raceId, RaceHints>` |
 | `week` | `SuggestWeekDialog` in `suggestweek.tsx` (fetches itself); inner `Simulation`/`SimLines`, `Editor({ seed, s, replaces, … })`, `Stats({ seed, ev })`, `Charts({ seed, ev })`, `MoreDays({ advice })`. Only `SimLines`, `MoreDays`, `DayCell`, `Warnings` are exported. | `response` = `GET /api/plan/next-week?weekStart=…`: `{ ok, seed: WeekSeed, suggestion: Suggestion, replaces: Workout[], advice: DaysAdvice \| null }` (types in `shared/nextweek.ts`) |
 | `block` | `SeasonStrip({ data: BlocksData, selected, onSelect })` in `pages/Blocks.tsx`; `BlockCard` same file | `BlocksData` = `{ today, blocks: BlockWithSummary[], races }` (`GET /api/blocks`) |

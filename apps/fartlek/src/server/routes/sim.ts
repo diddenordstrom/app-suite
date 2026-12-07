@@ -1,4 +1,6 @@
+import type { MiddlewareHandler } from "hono";
 import type { Db } from "../db";
+import type { Config } from "../config";
 import { ctxFor } from "../analysis";
 import { simulate, simText, type SimInput } from "../simulate";
 import { compareRace, riegelMarathonOf, runColumns, simInputFromUser } from "../compare";
@@ -11,7 +13,8 @@ import { body, date, idParam, num, oneOf, optStr, router, BadRequest } from "./u
 /*
  * POST /api/sim: the plan simulator (docs/decisions/fartlek-simulator.md) for a made-up runner, in its own in-memory
  * database; nothing of the caller's is read or written. One simulation at a time per server: a long road is a few
- * seconds of CPU. `?format=text` answers with the terminal table instead of JSON.
+ * seconds of CPU. Admin only and never in the demo: no screen uses it, and any signed-in visitor could keep the CPU busy.
+ * `?format=text` answers with the terminal table instead of JSON.
  *
  * POST /api/scenarios: the scenario comparison (docs/decisions/fartlek-scenarios.md) from the caller's own data (read,
  * never written): the baseline and up to four changes, simulated one after another under the same lock as /sim.
@@ -103,11 +106,14 @@ export function parseSimInput(b: Record<string, unknown>): SimInput {
   return out;
 }
 
-export function simRoutes(db: Db) {
+export function simRoutes(db: Db, config: Config, requireAdmin: MiddlewareHandler) {
   const r = router();
   // One simulation at a time per server, shared by /sim and /scenarios; a comparison holds it for all its columns.
   let busy = false;
-  r.post("/sim", async (c) => {
+  r.post("/sim", async (c, next) => {
+    if (config.authMode === "demo") return c.json({ error: "Not available in the demo" }, 403);
+    await next();
+  }, requireAdmin, async (c) => {
     const input = parseSimInput(await body(c));
     if (busy) return c.json({ error: "a simulation is already running, try again in a moment" }, 429);
     busy = true;

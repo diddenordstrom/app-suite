@@ -13,7 +13,7 @@ import type { Msg, ZoneBounds } from "./types";
  * speed), `@4:40` (pace in the user's unit) or `@165` (bpm). `:puls`/`:hr` or `:tempo`/`:pace` after
  * a target overrides what the step is judged on.
  * The parser reads Swedish and English alike; stepsText writes the language the user reads.
- * This is syntax, like the block text, so its words live here rather than in the i18n dictionaries.
+ * This is syntax, so its words live here rather than in the i18n dictionaries.
  */
 
 export type StepTarget =
@@ -270,6 +270,10 @@ export interface StepRefs {
   easyPace: number | null;
 }
 
+/** The easy pace (sec/km) to estimate with: the runner's typical one, else 25 % slower than threshold, else 6:00/km. */
+export const easyPaceOf = (refs: Pick<StepRefs, "easyPace" | "thresholdPace">): number =>
+  refs.easyPace ?? (refs.thresholdPace ? refs.thresholdPace * 1.25 : 360);
+
 export interface ResolvedTarget {
   /** Seconds per km, fast end first. */
   pace: [number, number] | null;
@@ -319,7 +323,7 @@ export function resolveTarget(def: StepDef, refs: StepRefs): ResolvedTarget {
 function estimatePace(def: StepDef, refs: StepRefs): number {
   const r = resolveTarget(def, refs);
   if (r.pace) return (r.pace[0] + r.pace[1]) / 2;
-  const easy = refs.easyPace ?? (refs.thresholdPace ? refs.thresholdPace * 1.25 : 360);
+  const easy = easyPaceOf(refs);
   return def.target?.kind === "jog" ? easy + 20 : easy;
 }
 
@@ -382,7 +386,7 @@ export function withStrides(base: Pick<StepDef, "km" | "min">, reps: number = ST
   return { v: 1, items: [{ kind: "step", step: run }, stridesRepeat(reps)] };
 }
 
-/** The easy run and rep count when the steps are exactly "easy run + strides" (the block text's `+ strides`), else null. */
+/** The easy run and rep count when the steps are exactly "easy run + strides", else null. */
 export function stridesOf(s: WorkoutSteps | null): { base: StepDef; reps: number } | null {
   if (!s || s.items.length !== 2) return null;
   const [a, b] = s.items;
@@ -391,6 +395,3 @@ export function stridesOf(s: WorkoutSteps | null): { base: StepDef; reps: number
   if (b.rest?.target?.kind !== "jog" || b.rest.min !== STRIDES.restMin) return null;
   return { base: a.step, reps: b.times };
 }
-
-/** Whether any step is strides (the week chips' "+ strides"). */
-export const hasStrides = (s: WorkoutSteps | null) => !!s?.items.some((it) => it.kind === "repeat" && it.work.target?.kind === "strides");

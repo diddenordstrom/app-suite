@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { activityLoad, plannedDayLoad, sportOf } from "./load";
+import { activityLoad, plannedDayLoad, plannedLoad, sportOf, stepsLoad } from "./load";
 import { GAP_RATIO, gapRatio } from "./gap";
+import { parseSteps } from "./steps";
 import type { Stream } from "./types";
 
 /*
@@ -64,5 +65,18 @@ describe("yoga carries no load", () => {
     const w = { type: "cross" as const, status: "planned" as const, distanceKm: null, durationMin: 45, steps: null };
     expect(plannedDayLoad({ ...w, sport: "yoga" }, null)).toEqual({ fitness: 0, fatigue: 0 });
     expect(plannedDayLoad({ ...w, sport: "swim" }, null).fatigue).toBeGreaterThan(0);
+  });
+});
+
+describe("planned load", () => {
+  const THR = { id: 1, effectiveDate: "2026-01-01", paceSecPerKm: 255, hr: 169 };
+  const steps = (text: string) => parseSteps(text, "metric", "sv").steps!;
+  it("loads a structured session step by step", () => {
+    const s = steps("2 km lugnt, 3x8 min @tröskel / 2 min jogg, 1.5 km lugnt");
+    const flat = plannedLoad({ type: "threshold", status: "planned", distanceKm: 9.8, durationMin: null, steps: null }, THR);
+    const perStep = stepsLoad(s, THR);
+    expect(perStep).toBeGreaterThan(40);
+    expect(Math.abs(perStep - flat)).toBeLessThan(15);
+    expect(stepsLoad(steps("2 km lugnt, 3x10 min @tröskel / 2 min jogg, 1.5 km lugnt"), THR)).toBeGreaterThan(perStep);
   });
 });

@@ -1,7 +1,8 @@
 import { addDays, daysBetween, range, type ISODate } from "./dates";
+import { raceKindOf, THRESHOLD_SHARE } from "./distances";
 import { FORM } from "./load";
-import { RACE_PHASE } from "./racephase";
 import type { Checkin, Msg, PainEntry, Wellness } from "./types";
+import { half, r1 } from "./num";
 
 /* ---------- Pain (old 3.12) ---------- */
 
@@ -93,29 +94,11 @@ export interface ReadinessInput {
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 /** Linear from 0 at `from` to `max` at `to` (either direction), rounded to half points. */
-const slide = (v: number, from: number, to: number, max: number) => halves(clamp01((v - from) / (to - from)) * max);
-const halves = (x: number) => Math.round(x * 2) / 2;
+const slide = (v: number, from: number, to: number, max: number) => half(clamp01((v - from) / (to - from)) * max);
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-const round1 = (x: number) => Math.round(x * 10) / 10;
 /** Is `d` within the last `days` days, today included? */
-const within = (d: ISODate, today: ISODate, days: number) => d <= today && daysBetween(d, today) < days;
+export const within = (d: ISODate, today: ISODate, days: number) => d <= today && daysBetween(d, today) < days;
 const missing = (key: SignalKey, detail: Msg = { key: "detail.noData" }): Signal => ({ key, points: 0, value: null, partial: false, detail });
-
-/**
- * Real injury, not daily form (docs/decisions/fartlek-race-specific-phase.md): pain at `RACE_PHASE.injury.level` or more
- * in the last `windowDays` days (today included), or at `repeatLevel` or more on `repeatDays` different days of them. It
- * holds the race phase's progression and offers a re-plan; a bad day on its own never does.
- */
-export interface InjuryStop { reason: "severe" | "repeated"; /** The highest level that counted. */ level: number; dates: ISODate[] }
-export function injuryStop(pain: PainEntry[], today: ISODate): InjuryStop | null {
-  const L = RACE_PHASE.injury;
-  const recent = pain.filter((p) => within(p.date, today, L.windowDays));
-  const severe = recent.filter((p) => p.level >= L.level);
-  if (severe.length) return { reason: "severe", level: Math.max(...severe.map((p) => p.level)), dates: [...new Set(severe.map((p) => p.date))].sort() };
-  const some = recent.filter((p) => p.level >= L.repeatLevel);
-  const dates = [...new Set(some.map((p) => p.date))].sort();
-  return dates.length >= L.repeatDays ? { reason: "repeated", level: Math.max(...some.map((p) => p.level)), dates } : null;
-}
 
 /** Advice only, never edits the plan (D15), and doesn't look at the plan at all: is the body up for today's session? */
 export function readiness(i: ReadinessInput): Readiness {
@@ -162,7 +145,7 @@ function kmSignal(i: ReadinessInput): Signal {
   // The 28 days include the last 7, so no km at all is the only way to get here.
   if (chronicWeek <= 0) return missing("km", { key: "detail.noRuns" });
   const ratio = Math.round((acute / chronicWeek) * 100) / 100;
-  return { key: "km", points: slide(ratio, c.from, c.to, c.max), value: ratio, partial: false, detail: { key: "detail.acwr", params: { km: round1(acute), avg: round1(chronicWeek) } } };
+  return { key: "km", points: slide(ratio, c.from, c.to, c.max), value: ratio, partial: false, detail: { key: "detail.acwr", params: { km: r1(acute), avg: r1(chronicWeek) } } };
 }
 
 function rhrSignal(i: ReadinessInput): Signal {
@@ -173,7 +156,7 @@ function rhrSignal(i: ReadinessInput): Signal {
   const now = mean(last.map((w) => w.restingHr!)), avg = mean(month.map((w) => w.restingHr!));
   const diff = now - avg;
   return {
-    key: "rhr", points: halves(Math.min(c.max, Math.max(0, diff * c.perBeat))), value: Math.round(now), partial: last.length < c.days,
+    key: "rhr", points: half(Math.min(c.max, Math.max(0, diff * c.perBeat))), value: Math.round(now), partial: last.length < c.days,
     detail: { key: "detail.rhr", params: { avg: Math.round(avg), diff: `${diff >= 0 ? "+" : "−"}${Math.abs(Math.round(diff))}`, days: last.length } },
   };
 }
@@ -213,8 +196,8 @@ export function goalPace(goalSeconds: number, distanceKm: number): number {
 
 /** Threshold pace needed for a goal: goal pace × typical share of threshold speed. */
 export function neededThreshold(goalPaceSec: number, distanceKm: number): number {
-  const share = Math.abs(distanceKm - 21.0975) <= 1 ? 0.96 : Math.abs(distanceKm - 42.195) <= 1 ? 0.9 : 0.93;
-  return goalPaceSec * share;
+  const kind = raceKindOf(distanceKm);
+  return goalPaceSec * THRESHOLD_SHARE[kind ?? "other"];
 }
 
 /** Days until a date, split into whole weeks and leftover days (the client words it). */

@@ -286,8 +286,6 @@ export const blocks = sqliteTable("blocks", {
   startWeek: text("start_week").notNull(),
   weeks: integer("weeks").notNull(),
   note: text("note"),
-  /** Minutes a week of other sports the coach counts in this block; null = the mean of the last weeks. */
-  crossMin: integer("cross_min"),
   /** Run km the block aims at over all its weeks (docs/decisions/fartlek-block-goals.md); null = no goal set. */
   goalKm: real("goal_km"),
 }, (t) => [index("blocks_user_start").on(t.userId, t.startWeek)]);
@@ -361,9 +359,7 @@ export const activityLogs = sqliteTable("activity_logs", {
 export const checkins = sqliteTable("checkins", {
   userId: userRef(),
   date: text("date").notNull(),
-  sleep: integer("sleep"),
   soreness: integer("soreness"),
-  mood: integer("mood"),
   /** How the body feels before a key session on a low-form day: fresh / normal / heavy (decision fartlek-today). */
   feel: text("feel"),
   note: text("note"),
