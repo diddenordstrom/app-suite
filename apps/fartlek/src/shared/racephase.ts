@@ -21,8 +21,6 @@ export const RACE_PHASE = {
   mpCapOfCs: 0.94,
   /** Goal and prediction further apart than this share make the engine ask which to train for. */
   askPct: 0.03,
-  /** Within this many days of the race no long run is moved; a missed one is dropped. */
-  noMoveDays: 21,
   /** Form (%) the two build weeks before the taper aim at. */
   deepAim: -25,
   /** Under this share of judged work reps in target in a key session counts as missed paces. */

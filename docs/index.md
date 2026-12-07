@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-07 · decision · Fartlek: no 3-week long-run rule before a race ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · What's new is never shown to new users ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: each engine rule in one place ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · lint · Fartlek cleanup: dead code and stale claims ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-07 · decision · Pil: a manual dart scorer with statistics per group ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: one easy rule, zones 1–2 at 80 % ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: Connections as one kind of row in two groups ([log/2026-12.md](log/2026-12.md))
-- 2026-12-07 · decision · Fartlek: Garmin's token request through a relay ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
