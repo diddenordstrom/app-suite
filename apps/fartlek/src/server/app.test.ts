@@ -745,6 +745,60 @@ describe("api", () => {
     expect(taken.planned.match.workJudged).toBe(3);
   });
 
+  it("gym: own routines follow their last session, own exercises, statistics against the run week", async () => {
+    const db = createDb(":memory:");
+    const a = createApp(db, config);
+    await a.request("/api/settings");
+    const layout = [{ exercise: "bench_press", slot: "push", scheme: { sets: 3, low: 5, high: 8 } }, { exercise: "x:Sled push", slot: null, scheme: { sets: 2, low: 20, high: 30 } }];
+    type Routine = { id: number; name: string; tag: string; entries: { exercise: string; scheme: { sets: number } }[] };
+    // A routine needs a name and a valid layout; the tag says what it trains.
+    expect((await a.request("/api/gym/routines", json({ name: "", entries: layout }))).status).toBe(400);
+    expect((await a.request("/api/gym/routines", json({ name: "Push", tag: "arms", entries: layout }))).status).toBe(400);
+    const made = await a.request("/api/gym/routines", json({ name: "Push day", tag: "upper", entries: layout }));
+    expect(made.status).toBe(201);
+    const r = await made.json() as Routine;
+    expect(r).toMatchObject({ name: "Push day", tag: "upper", entries: [{ exercise: "bench_press" }, { exercise: "x:Sled push" }] });
+    // Renamed and retagged without touching the layout.
+    expect(await (await a.request(`/api/gym/routines/${r.id}`, json({ name: "Push", tag: "full" }, "PUT"))).json()).toMatchObject({ name: "Push", tag: "full", entries: [{}, {}] });
+    expect((await a.request("/api/gym/routines/999", json({ name: "Nope" }, "PUT"))).status).toBe(404);
+
+    // A session started from the routine makes its layout the routine's, and the history names the routine.
+    const session = { clientId: "routine-session-1", date: "2026-11-30", startedAt: Date.parse("2026-11-30T17:00:00Z"), finishedAt: Date.parse("2026-11-30T17:50:00Z"), template: null, feel: null, workoutId: null, routineId: r.id,
+      layout: [{ ...layout[0], scheme: { sets: 4, low: 5, high: 8 } }],
+      entries: [{ exercise: "bench_press", slot: "push", sets: [{ kind: "work", kg: 60, reps: 6, seconds: null }, { kind: "work", kg: 60, reps: 6, seconds: null }] }] };
+    expect((await a.request("/api/gym/sessions", json(session))).status).toBe(201);
+    const [after] = await (await a.request("/api/gym/routines")).json() as Routine[];
+    expect(after.entries).toEqual([{ exercise: "bench_press", slot: "push", scheme: { sets: 4, low: 5, high: 8 } }]);
+    const [listed] = await (await a.request("/api/gym/sessions")).json() as { routineId: number; routineName: string }[];
+    expect(listed).toMatchObject({ routineId: r.id, routineName: "Push" });
+    type Day = { routines: Routine[]; own: unknown[]; keyTomorrow: string | null };
+    expect((await (await a.request("/api/gym?date=2026-11-30")).json() as Day).routines.map((x) => x.name)).toEqual(["Push"]);
+
+    // Own exercises: described by name, replaced when described again; a bad one is refused.
+    expect((await a.request("/api/gym/exercises", json({ name: "Sled push", load: "lbs", pattern: "push", step: 5 }, "PUT"))).status).toBe(400);
+    await a.request("/api/gym/exercises", json({ name: "Sled push", load: "kg", pattern: "knee_double", step: 10 }, "PUT"));
+    await a.request("/api/gym/exercises", json({ name: "  Sled   push ", load: "kg", pattern: "knee_double", step: 5 }, "PUT"));
+    expect(await (await a.request("/api/gym/exercises")).json()).toEqual([{ name: "Sled push", load: "kg", pattern: "knee_double", step: 5 }]);
+    expect((await (await a.request("/api/gym?date=2026-11-30")).json() as Day).own).toHaveLength(1);
+
+    // Statistics: a heavy leg session the day before a threshold session is counted; the own exercise counts as legs now.
+    await a.request("/api/workouts", json({ date: "2026-12-03", type: "threshold", distanceKm: 9 }));
+    await a.request("/api/workouts", json({ date: "2026-12-02", type: "strength" }));
+    await a.request("/api/gym/sessions", json({ ...session, clientId: "routine-session-2", date: "2026-12-02", routineId: null, layout: null,
+      entries: [{ exercise: "x:Sled push", slot: null, sets: [{ kind: "work", kg: 80, reps: 20, seconds: null }] }, { exercise: "bench_press", slot: "push", sets: [{ kind: "work", kg: 62.5, reps: 5, seconds: null }] }] }));
+    expect((await (await a.request("/api/gym?date=2026-12-02")).json() as Day).keyTomorrow).toBe("threshold");
+    type Stats = { sessions: number; planned: number; minutes: number; legSessions: number; legsBeforeKey: number; easyAfter: number; weeks: { start: string; done: number; planned: number }[]; lifts: { exercise: string; first: number; last: number }[] };
+    const st = await (await a.request("/api/gym/stats?to=2026-12-06&weeks=2")).json() as Stats;
+    expect(st).toMatchObject({ sessions: 2, planned: 2, minutes: 50, legSessions: 1, legsBeforeKey: 1, easyAfter: 1 });
+    expect(st.weeks.map((w) => [w.start, w.done, w.planned])).toEqual([["2026-11-23", 0, 0], ["2026-11-30", 2, 2]]);
+    expect(st.lifts).toEqual([expect.objectContaining({ exercise: "bench_press", first: 60, last: 62.5 })]);
+
+    // Deleting the routine keeps its sessions.
+    await a.request(`/api/gym/routines/${r.id}`, { method: "DELETE", headers: { origin: ORIGIN } });
+    expect(await (await a.request("/api/gym/routines")).json()).toEqual([]);
+    expect(((await (await a.request("/api/gym/sessions")).json()) as unknown[])).toHaveLength(2);
+  });
+
   it("gym: suggested template from the run week, save once per client id, last time, improvements, Bolt import", async () => {
     const db = createDb(":memory:");
     const a = createApp(db, config);

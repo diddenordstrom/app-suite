@@ -1,5 +1,5 @@
 import { addDays, daysBetween, type ISODate } from "./dates";
-import { exercise, schemeFor, TEMPLATE_IDS, GYM_TEMPLATES, type Pattern, type Scheme, type TemplateId } from "./gym";
+import { exercise, schemeFor, TEMPLATE_IDS, GYM_TEMPLATES, type OwnExercise, type Pattern, type Scheme, type TemplateId } from "./gym";
 import { KEY_TYPES, type Msg, type Workout } from "./types";
 import { r2 } from "./num";
 
@@ -34,7 +34,16 @@ export interface GymSessionInput {
   entries: GymEntry[];
   /** The session as it stood when finished, skipped exercises included; the next session on the template starts from it. */
   layout?: LayoutEntry[] | null;
+  /** The runner's own routine it was started from; finishing it makes the layout the routine's. */
+  routineId?: number | null;
 }
+
+/** What a routine of the runner's own trains: legs ones are flagged the day before a key session. */
+export const ROUTINE_TAGS = ["legs", "upper", "full", "other"] as const;
+export type RoutineTag = (typeof ROUTINE_TAGS)[number];
+export interface GymRoutine { id: number; name: string; tag: RoutineTag; entries: LayoutEntry[]; updatedAt: number }
+/** Whether a routine loads the legs, so it is a bad idea the day before a key session. */
+export const legsTag = (tag: RoutineTag) => tag === "legs" || tag === "full";
 
 /**
  * One exercise of a session's layout: what it was, in which slot, and how many sets of which range were
@@ -174,6 +183,33 @@ export function improvements(entries: GymEntry[], last: Record<string, LastTime>
   });
 }
 
+const okNum = (v: unknown, max: number) => v == null || (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max);
+
+/** Checks a layout (a session's or a routine's); returns what is wrong. */
+export function checkLayout(layout: unknown): string[] {
+  const okInt = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
+  if (!Array.isArray(layout) || layout.length > 40) return ["layout must be a list of at most 40"];
+  const errs: string[] = [];
+  layout.forEach((e, i) => {
+    const en = e as Record<string, unknown>, sc = en?.scheme as Record<string, unknown> | undefined;
+    if (typeof en?.exercise !== "string" || !en.exercise.trim() || en.exercise.length > 80 || (en.slot != null && typeof en.slot !== "string")
+      || !sc || !okInt(sc.sets, 30) || !okInt(sc.low, 36000) || !okInt(sc.high, 36000)
+      || [en.warmup, en.cooldown].some((xs) => xs != null && (!Array.isArray(xs) || xs.length > 10 || (xs as Record<string, unknown>[]).some((st) => !okNum(st?.kg, 1000) || !okNum(st?.reps, 1000) || !okNum(st?.seconds, 36000))))) errs.push(`layout ${i + 1} is invalid`);
+  });
+  return errs;
+}
+
+/** Checks a routine sent by the client (name, tag and, when given, its layout). */
+export function checkRoutine(x: unknown, needLayout: boolean): string[] {
+  const o = x as Record<string, unknown> | null;
+  if (!o || typeof o !== "object") return ["routine must be an object"];
+  const errs: string[] = [];
+  if (o.name !== undefined || needLayout) if (typeof o.name !== "string" || !o.name.trim() || o.name.length > 60) errs.push("name is required (at most 60 characters)");
+  if (o.tag !== undefined && !ROUTINE_TAGS.includes(o.tag as RoutineTag)) errs.push("tag must be legs, upper, full or other");
+  if (o.entries !== undefined || needLayout) errs.push(...checkLayout(o.entries));
+  return errs;
+}
+
 /** Checks a session sent by the client; returns what is wrong (empty when fine). */
 export function checkSession(s: unknown): string[] {
   const errs: string[] = [];
@@ -183,19 +219,9 @@ export function checkSession(s: unknown): string[] {
   if (typeof x.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) errs.push("date must be YYYY-MM-DD");
   if (x.template != null && !TEMPLATE_IDS.includes(x.template as TemplateId)) errs.push("template must be A, B, C or F");
   if (x.feel != null && !JOINT_FEELS.includes(x.feel as JointFeel)) errs.push("feel must be none, some or pain");
-  for (const k of ["startedAt", "finishedAt", "workoutId"] as const) if (x[k] != null && (typeof x[k] !== "number" || !Number.isFinite(x[k]))) errs.push(`${k} must be a number`);
+  for (const k of ["startedAt", "finishedAt", "workoutId", "routineId"] as const) if (x[k] != null && (typeof x[k] !== "number" || !Number.isFinite(x[k]))) errs.push(`${k} must be a number`);
   if (!Array.isArray(x.entries) || x.entries.length > 40) return [...errs, "entries must be a list of at most 40"];
-  const okNum = (v: unknown, max: number) => v == null || (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max);
-  if (x.layout != null) {
-    const okInt = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
-    if (!Array.isArray(x.layout) || x.layout.length > 40) errs.push("layout must be a list of at most 40");
-    else x.layout.forEach((e, i) => {
-      const en = e as Record<string, unknown>, sc = en?.scheme as Record<string, unknown> | undefined;
-      if (typeof en?.exercise !== "string" || !en.exercise.trim() || en.exercise.length > 80 || (en.slot != null && typeof en.slot !== "string")
-        || !sc || !okInt(sc.sets, 30) || !okInt(sc.low, 36000) || !okInt(sc.high, 36000)
-        || [en.warmup, en.cooldown].some((xs) => xs != null && (!Array.isArray(xs) || xs.length > 10 || (xs as Record<string, unknown>[]).some((st) => !okNum(st?.kg, 1000) || !okNum(st?.reps, 1000) || !okNum(st?.seconds, 36000))))) errs.push(`layout ${i + 1} is invalid`);
-    });
-  }
+  if (x.layout != null) errs.push(...checkLayout(x.layout));
   x.entries.forEach((e, i) => {
     const en = e as Record<string, unknown>;
     if (typeof en?.exercise !== "string" || !en.exercise.trim() || en.exercise.length > 80) errs.push(`entry ${i + 1}: exercise is required`);
@@ -221,12 +247,20 @@ export interface GymDay {
   logged: GymSummary[];
   /** Gym sessions done and planned in the last four weeks, for "7 of 8". */
   recent: { done: number; planned: number };
+  /** The runner's own routines, newest first. */
+  routines: GymRoutine[];
+  /** How the runner described their own exercises. */
+  own: OwnExercise[];
+  /** The key session tomorrow, if any: a routine for the legs is flagged then. */
+  keyTomorrow: Workout["type"] | null;
 }
 
 export interface GymSummary {
   id: number; date: ISODate; template: TemplateId | null; name: string | null; source: string; exercises: string[]; sets: number; volume: number;
   /** The Garmin gym activity that is the same session (shared/gymlink.ts); not filled for the sessions of a day. */
   activityId?: string | null;
+  /** The runner's own routine it was started from, and its name. */
+  routineId?: number | null; routineName?: string | null;
 }
 export interface GymSessionFull extends GymSummary { feel: JointFeel | null; startedAt: number | null; finishedAt: number | null; entries: GymEntry[]; layout: LayoutEntry[] | null }
 

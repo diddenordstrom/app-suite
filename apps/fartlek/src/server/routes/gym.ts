@@ -1,6 +1,7 @@
 import type { Db } from "../db";
 import * as repo from "../repo";
-import { deleteSession, getSession, gymDay, lastTimes, listSessions, saveSession } from "../gym";
+import { deleteOwnExercise, deleteRoutine, deleteSession, getSession, gymDay, gymStatsFor, lastTimes, listOwnExercises, listRoutines, listSessions, saveOwnExercise, saveRoutine, saveSession } from "../gym";
+import { checkOwnExercise } from "../../shared/gym";
 import { checkSession, improvements, type GymSessionInput } from "../../shared/gymplan";
 import { parseBoltCsv } from "../../shared/boltcsv";
 import { todayIn } from "../../shared/dates";
@@ -44,6 +45,41 @@ export function gymRoutes(db: Db) {
 
   r.delete("/gym/sessions/:id", (c) => {
     deleteSession(db, uid(c), idParam(c.req.param("id")));
+    return c.json({ ok: true });
+  });
+
+  /** Gym statistics: the run-week part first, then strength per exercise (shared/gymstats.ts). */
+  r.get("/gym/stats", (c) => {
+    const weeks = Math.min(52, Math.max(1, Number(c.req.query("weeks")) || 8));
+    const q = c.req.query("to");
+    const to = q ? date(q) : todayIn(repo.getSettings(db, uid(c)).timezone);
+    return c.json(gymStatsFor(db, uid(c), to, weeks));
+  });
+
+  r.get("/gym/routines", (c) => c.json(listRoutines(db, uid(c))));
+  r.post("/gym/routines", async (c) => {
+    const res = saveRoutine(db, uid(c), null, await body(c));
+    return "errors" in res ? c.json(res, 400) : c.json(res, 201);
+  });
+  r.put("/gym/routines/:id", async (c) => {
+    const res = saveRoutine(db, uid(c), idParam(c.req.param("id")), await body(c));
+    if ("errors" in res) return c.json(res, res.errors[0] === "not found" ? 404 : 400);
+    return c.json(res);
+  });
+  r.delete("/gym/routines/:id", (c) => {
+    deleteRoutine(db, uid(c), idParam(c.req.param("id")));
+    return c.json({ ok: true });
+  });
+
+  r.get("/gym/exercises", (c) => c.json(listOwnExercises(db, uid(c))));
+  /** Describes an own exercise by name (created or replaced). */
+  r.put("/gym/exercises", async (c) => {
+    const o = checkOwnExercise(await body(c));
+    if (!o) throw new BadRequest("name, load (kg, bw, time), pattern and step are required");
+    return c.json(saveOwnExercise(db, uid(c), o));
+  });
+  r.delete("/gym/exercises/:name", (c) => {
+    deleteOwnExercise(db, uid(c), c.req.param("name"));
     return c.json({ ok: true });
   });
 

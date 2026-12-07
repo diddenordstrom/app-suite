@@ -1,1 +1,0 @@
-ALTER TABLE `blocks` DROP COLUMN `cross_min`;

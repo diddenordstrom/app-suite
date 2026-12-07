@@ -1,9 +1,9 @@
 ---
 title: Fartlek gym module: log sets in the gym, suggest sessions that suit the run week
-summary: A gym logger inside Fartlek (sets with last time's weight, swap or add an exercise in one tap, offline, Bolt import) and a rule-based choice of template from the run week; why it lives in Fartlek, how it compares with the gym apps that exist, what is built and what is left
+summary: A gym logger inside Fartlek (sets with last time's weight, swap or add an exercise in one tap, offline, Bolt import), a rule-based choice of template from the run week, and since 2026-12-07 a gym tab with own routines, own exercises and statistics; why it lives in Fartlek, how it compares with the gym apps that exist, what is built and what is left
 type: note
 status: open
-updated: 2026-12-04
+updated: 2026-12-07
 ---
 
 # Fartlek gym module
@@ -50,7 +50,7 @@ Drawn in a private mock with six phone screens. Runna works the same way: streng
 4. **In the session**: set rows with steppers, swap per slot, rest after each set.
 5. **Done**: time, sets, volume, what beat last time, the Garmin activity matched, and the next gym session with its reason.
 
-- **No gym tab at first.** Templates and the exercise catalogue live under Plan, gym history under Activities next to the runs. A fifth tab fits on a phone and can come later if a shortcut is missed; a tab is easy to add and hard to take away.
+- **No gym tab at first** (changed 2026-12-07, see "Gym tab" below). Templates and the exercise catalogue live under Plan, gym history under Activities next to the runs. A fifth tab fits on a phone and can come later if a shortcut is missed; a tab is easy to add and hard to take away.
 - **No joint check-in in the first version** (dropped 2026-11-23, after first planning three buttons *Inget · Lite · Ont* where "Ont" offered C). The runner picks A, B or C on the session page; the suggestion only preselects one. The `feel` column stays so the question can come back without a migration.
 - **Rest timer**: nice to have, not needed for the first version.
 - **One gym session a week gets the full-body template F** (settled 2026-11-23): legs and prevention first (single leg, hinge, calves, outer hip), then a press and a row. With A and B in turns the legs would only come every other week, and they are what protects the running. Chosen when the week holds exactly one planned gym session; two or more go back to A/B.
@@ -84,7 +84,7 @@ Asked for by the user: a swap made in one session was gone the next time, becaus
 - **Skipped is not removed.** An exercise with no set ticked (time ran out) stays in the template; one removed with the cross, or whose sets were all removed, is gone. So the session stores its layout (`gym_sessions.layout`, JSON: exercise, slot, sets and rep range), not only the sets logged. Sessions from before this have no layout and start from the suggestion.
 - **No setup step first.** A blank routine builder is heavy before the runner has stood in the gym, and the suggested templates are the part that knows the run week. With this rule the templates become the runner's own after a few sessions anyway. Runna, for comparison, has fixed strength sessions that can't be edited.
 - **On the session page:** while the runner has no version of any template, one line says the session is a suggestion and that what they finish becomes their session next time. With their own version it says "Your version from 17 Nov · Reset to the suggestion"; after a reset, "Use your version" brings it back. The reset only changes that session; finishing it makes the suggestion the new version.
-- **Later, if missed:** editing the templates at rest under Plan, and routines of their own next to A/B/C/F ("Save as routine"). Own routines would need a tag (legs, upper, full body) to take part in the suggestion from the run week.
+- **Later, if missed:** editing the templates at rest under Plan. Routines of their own next to A/B/C/F came 2026-12-07 ("Gym tab" below).
 
 ## Warm-up and cool-down sets, and "Run again" (settled 2026-12-04)
 
@@ -122,6 +122,21 @@ Asked for by the user: starting a session meant Activities → gym history → N
 - **Activities:** "Start a gym session" next to the gym history link.
 - **A session in progress** shows as a bar above the tab bar (bottom right on a wide screen) on every page but the session itself, with the session clock and the rest, so a look at the plan mid-session is one tap from getting back.
 
+## Gym tab: own routines, own exercises, statistics (settled 2026-12-07)
+
+Asked for by the user, after comparing with Fitbod, Runna and Bolt. Two mocks were drawn: gym cards at the bottom of Statistik (rutiner under Plan, history under Activities) against a tab of its own. **A tab of its own was chosen**: in Statistik the gym ends up in three places and the strength card is a thin list at the bottom, which is what made the gym feel hidden.
+
+- **A fifth tab, Gym**, between Activities and Statistics, with three views: **Routines** (`/gym`), **History** (`/gym/history`) and **Statistics** (`/gym/stats`). The session page moved to `/gym/session` (old `/gym?date=` links land on Routines). The ways in from the Idag card, the plan and Activities stay.
+- **Only for a runner who uses the gym**: gym days in Settings, a session in progress, or any logged session (asked once per app start until one is found, then remembered on the phone). A runner who never lifts keeps four tabs.
+- **Routines view**: today's suggestion with its reason and "Start session" (or "Continue" for a session in progress), Fartlek's templates A/B/C/F with "your version from …", the runner's own routines, and their own exercises.
+- **Own routines** (`gym_routines`): saved from the session page or the done page ("Save as routine"), or built from "New routine" (an empty session). Each has a name and a tag: legs, upper body, full body or other. **They follow the template rule**: the last finished session on a routine becomes the routine. A routine tagged legs or full body is flagged "spare the legs" the day before a key session (threshold, intervals, long run, race); the suggestion itself still picks among A/B/C/F. Deleting a routine keeps its sessions. At most 50 per runner.
+- **Own exercises described** (`gym_exercises`): a name typed in a session is still added at once (fast on the gym floor) and counted in kg; under "My exercises" the runner can describe it with a load (weight, body weight, held), a movement pattern and a weight step, so the suggestion, rest and statistics treat it right. History stays keyed by `x:<name>`, so a description can't rename one.
+- **Statistics lead with the run week, not the kilos.** A runner cares about the race time, not the leg press. Order: sessions done of planned, per week, minutes per session; regularity per week against the plan; "Gym and the run week" (heavy legs the day before a key session, no key session the day after, share of sessions with heavy legs); then strength per exercise (best set per session, in kg, else reps or seconds; shown once done twice in the period) and volume per week. "Heavy legs" means a work set on a knee, hinge, hamstring or quad pattern that isn't a hold. Code: [`shared/gymstats.ts`](../../apps/fartlek/src/shared/gymstats.ts).
+- **MCP**: a `get_gym` tool returns the statistics, recent sessions (optionally with sets), routines and own exercises ([MCP](fartlek-mcp.md)).
+- **No "what's new" entry** for this (the user's choice).
+- **Next: supersets** (two exercises in pairs with a shared rest). No new table: a group mark per exercise in the layout and a column on `gym_sets`; the work is on the gym floor (the next set alternates, the rest starts after the second exercise of a round).
+- **Skipped: exercise instructions and videos.** Not worth it for now.
+
 ## Left to build
 
 - The "Annat pass" sheet on Home (free session and moving today's session); a free session is reached from the history for now.
@@ -157,10 +172,10 @@ Rules and data, not an adaptive model:
 
 ## Open questions
 
-- **What it lacks next to Fitbod** (asked 2026-12-01): suggested weight and reps from history (progression, estimated 1RM), sessions generated from per-muscle recovery, a rest timer, exercise videos and instructions, equipment per gym, strength graphs and supersets (warm-up sets came 2026-12-04). The runner handles most of progression by hand; nothing is locked until the module has been used more.
+- **What it lacks next to Fitbod** (asked 2026-12-01, revisited 2026-12-07): strength graphs, own routines and described own exercises came with the gym tab; supersets are next; instructions and videos are skipped; sessions generated from per-muscle recovery and equipment per gym are left out, since the templates from the run week do that job better for a runner and swapping takes one tap.
 
 
 - ~~When the rest timer comes: push or screen awake?~~ Screen awake, no push (2026-12-04).
 - ~~Does a Garmin `strength_training` FIT file carry sets, reps and weights that could pre-fill the log?~~ Not for this runner: the watch only runs the strength activity for the whole session (2026-12-04).
 - Templates in block text (like the run sessions) or only in the UI?
-- How much of the catalogue ships with the app versus what the runner adds.
+- ~~How much of the catalogue ships with the app versus what the runner adds.~~ The catalogue ships; the runner adds and describes their own (2026-12-07).

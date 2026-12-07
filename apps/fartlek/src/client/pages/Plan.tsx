@@ -487,7 +487,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
                 : <span className="text-muted-foreground">{t("session.noRunLinked")}</span>}
             </div>
             {workout.type === "strength" && workout.status === "planned" && !session.activity && (
-              <Link to={workout.date === todayDate ? `/gym?date=${workout.date}` : "/gym"} className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{t("gym.start")}</Link>
+              <Link to={workout.date === todayDate ? `/gym/session?date=${workout.date}` : "/gym/session"} className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{t("gym.start")}</Link>
             )}
 
             <div className="flex flex-wrap gap-2">

@@ -72,7 +72,7 @@ export function Activities() {
         <h1 className="text-2xl font-semibold">{t("nav.activities")}</h1>
         <div className="flex items-center gap-3">
           <Link to="/gym/history" className="text-sm text-primary hover:underline">{t("gym.history")}</Link>
-          <Link to="/gym" className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.startAny")}</Link>
+          <Link to="/gym/session" className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.startAny")}</Link>
         </div>
       </div>
       <ErrorText>{error ?? flag.error ?? page.error}</ErrorText>

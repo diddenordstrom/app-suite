@@ -271,15 +271,15 @@
     {
       "idx": 38,
       "version": "6",
-      "when": 1796671495165,
-      "tag": "0038_drop_block_cross_min",
+      "when": 1796673198978,
+      "tag": "0038_gym_routines",
       "breakpoints": true
     },
     {
       "idx": 39,
       "version": "6",
-      "when": 1796671496000,
-      "tag": "0039_drop_checkin_sleep_mood",
+      "when": 1796675115831,
+      "tag": "0039_drop_block_cross_min_checkin_sleep_mood",
       "breakpoints": true
     }
   ]
