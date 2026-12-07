@@ -1,5 +1,5 @@
 import { addDays, daysBetween, range, type ISODate } from "./dates";
-import { raceKindOf } from "./distances";
+import { raceKindOf, THRESHOLD_SHARE } from "./distances";
 import { FORM } from "./load";
 import type { Checkin, Msg, PainEntry, Wellness } from "./types";
 import { half, r1 } from "./num";
@@ -197,8 +197,7 @@ export function goalPace(goalSeconds: number, distanceKm: number): number {
 /** Threshold pace needed for a goal: goal pace × typical share of threshold speed. */
 export function neededThreshold(goalPaceSec: number, distanceKm: number): number {
   const kind = raceKindOf(distanceKm);
-  const share = kind === "half" ? 0.96 : kind === "marathon" ? 0.9 : 0.93;
-  return goalPaceSec * share;
+  return goalPaceSec * THRESHOLD_SHARE[kind ?? "other"];
 }
 
 /** Days until a date, split into whole weeks and leftover days (the client words it). */

@@ -123,10 +123,10 @@ export const NEXT = {
   easyMaxMin: 75,
   easyMaxFallbackKm: 15,
   /**
-   * The faster finish of a long run: a quarter of it, 3–5 km, from long runs of 8 km. At threshold pace
-   * + 20 s/km (about marathon effort), or goal pace + 10 s/km within 16 weeks of an A race with a goal time.
+   * The faster finish of a long run: a quarter of it, 3–5 km, from long runs of 8 km. At marathon pace from threshold
+   * (`mpFromThreshold`), or goal pace + 10 s/km within 16 weeks of an A race with a goal time.
    */
-  tempo: { share: 0.25, minKm: 3, maxKm: 5, fromKm: 8, thrPlus: 20, racePlus: 10, raceWeeks: 16 },
+  tempo: { share: 0.25, minKm: 3, maxKm: 5, fromKm: 8, racePlus: 10, raceWeeks: 16 },
   /** Re-entry, up to a load already handled (the tolerance): at most this on the growth base a week. */
   reentryGrowth: 1.3,
   /** Weeks under this km keep their threshold session shorter than the ladder's first rung (a new runner's small weeks). */

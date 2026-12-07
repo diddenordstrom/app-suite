@@ -1,7 +1,7 @@
 import { riegel } from "./bestefforts";
 import { daysBetween, type ISODate } from "./dates";
 import type { BlueprintId } from "./blueprints";
-import { HALF_KM, MARATHON_KM, raceKindOf } from "./distances";
+import { HALF_KM, hmpFromThreshold, MARATHON_KM, mpFromThreshold, raceKindOf } from "./distances";
 import { READINESS, within } from "./recovery";
 import type { PainEntry } from "./types";
 
@@ -87,7 +87,7 @@ const scaleTo = (paceSec: number, fromKm: number, toKm: number) => riegel(paceSe
 /**
  * The paces the race phase trains at. Prediction first (it carries the least injury risk): MP is held to
  * `mpCapOfCs` of CS, HMP is not. A goal the runner picked wins over the cap and sets `overCap`; with no prediction
- * the goal is used, then threshold (MP = thr / 0.9, HMP = thr / 0.96, the inverse of `neededThreshold`), then none.
+ * the goal is used, then threshold (`mpFromThreshold`, `hmpFromThreshold`: the inverse of `neededThreshold`), then none.
  * Goal and prediction more than `askPct` apart set `ask` until the runner has chosen.
  */
 export function racePace(i: RacePaceInput): RacePaceResult {
@@ -112,7 +112,7 @@ export function racePace(i: RacePaceInput): RacePaceResult {
     return { mp: round(mp), hmp: round(hmp), source, ask, overCap: false };
   }
   if (goal) return fromGoal();
-  if (i.thresholdPace) return { mp: round(i.thresholdPace / 0.9), hmp: round(i.thresholdPace / 0.96), source: "threshold", ask: false, overCap: false };
+  if (i.thresholdPace) return { mp: round(mpFromThreshold(i.thresholdPace)), hmp: round(hmpFromThreshold(i.thresholdPace)), source: "threshold", ask: false, overCap: false };
   return { mp: null, hmp: null, source: "none", ask: false, overCap: false };
 }
 

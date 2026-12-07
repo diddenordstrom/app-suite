@@ -1,4 +1,5 @@
 import { KM_PER_MI, fromUserDist, toUserDist, type Units } from "./format";
+import { THRESHOLD_SHARE } from "./distances";
 import { stepIntensity } from "./load";
 import { thresholdSteps } from "./nextweek";
 import { easyPaceOf, flattenSteps, resolveTarget, stridesRepeat, withStrides, type StepDef, type StepItem, type StepRefs, type StepRole, type StepTarget, type WorkoutSteps } from "./steps";
@@ -132,8 +133,8 @@ export function duplicateItem(s: WorkoutSteps, i: number): WorkoutSteps {
 export type TemplateId = "threshold" | "strides" | "progressive" | "longMp";
 export interface Template { id: TemplateId; type: WorkoutType; steps: WorkoutSteps }
 
-/** Marathon pace as a share of threshold speed in the long-run template; the runner changes it to their own. */
-export const MP_PCT = 88;
+/** Marathon pace as a share of threshold speed in the long-run template (`mpFromThreshold`); the runner changes it to their own. */
+export const MP_PCT = Math.round(THRESHOLD_SHARE.marathon * 100);
 
 export const TEMPLATES: Template[] = [
   { id: "threshold", type: "threshold", steps: thresholdSteps(3, 8) },

@@ -6,6 +6,7 @@ import { ctxFor, loadsWithToday, stepRefs, weekSummaries, type Ctx } from "../an
 import { crossHabit, kmByDay, longestRun, recoveryRaceFor, weeksBefore } from "./blocks";
 import { BLOCK, tolerance } from "../../shared/blockplan";
 import { addDays, weekStartOf, type ISODate } from "../../shared/dates";
+import { mpFromThreshold } from "../../shared/distances";
 import { crossLoadPerDay } from "../../shared/coach";
 import { addLoad, plannedDayLoad, pmc, type DayLoad } from "../../shared/load";
 import { asWeekSuggestion, suggestWeek, weekAsBlock } from "../../shared/blockplan";
@@ -131,7 +132,7 @@ export function keySessionSeed(ctx: Ctx, weekStart: ISODate, o: { weeks?: number
     .filter((r) => r.priority === "A" && r.goalSeconds != null && r.date > weekStart && r.date <= addDays(weekStart, 7 * T.raceWeeks))
     .sort((a, b) => a.date.localeCompare(b.date))[0];
   const thr = thresholdOn(ctx.thresholds, ctx.today);
-  const tempoPace = race ? goalPace(race.goalSeconds!, race.distanceKm) + T.racePlus : thr?.paceSecPerKm != null ? thr.paceSecPerKm + T.thrPlus : null;
+  const tempoPace = race ? goalPace(race.goalSeconds!, race.distanceKm) + T.racePlus : thr?.paceSecPerKm != null ? mpFromThreshold(thr.paceSecPerKm) : null;
   // The race-specific phase: the paces and where each blueprint stands, from what was done before the week.
   const ph = phaseRaceIn(ctx, weekStart, o.weeks ?? 1);
   let phase: PhaseSeed | undefined;
