@@ -6,10 +6,10 @@ A Cloudflare Worker that makes Fartlek's daily Garmin token request from another
 
 1. Cloudflare → Workers & Pages → Create → "Hello World" Worker, named e.g. `garmin-token-relay`. Replace its code with [worker.js](worker.js) and deploy.
 2. Make a secret: `openssl rand -hex 32`. On the Worker, Settings → Variables and Secrets → add `RELAY_SECRET` (type Secret) with it.
-3. In Komodo, add two variables: `GARMIN_RELAY_SECRET` (secret, the same value) and `GARMIN_TOKEN_URL` (the Worker's URL, `https://garmin-token-relay.<account>.workers.dev`). Then uncomment the two lines for them in [app-suite.toml](../komodo/app-suite.toml) and redeploy.
+3. In Komodo, add two variables: `GARMIN_RELAY_SECRET` (secret, the same value) and `GARMIN_TOKEN_URL` (the Worker's URL, `https://garmin-token-relay.<account>.workers.dev`). [app-suite.toml](../komodo/app-suite.toml) passes them to Fartlek; redeploy.
 4. In Fartlek, save the Garmin key again (Settings → Garmin → Replace API key): that request goes through the relay, and clears any back-off.
 
-To stop using it, comment the two lines out again and redeploy.
+To stop using it, comment the two lines out in app-suite.toml and redeploy.
 
 ## Check it
 
