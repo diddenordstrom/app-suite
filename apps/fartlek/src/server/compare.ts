@@ -16,13 +16,13 @@ import { AUTO_WINDOW_DAYS, bestCurve, riegelFromCurve } from "../shared/besteffo
 import { MARATHON_M } from "../shared/racemodels";
 import { summarizeScenario, type ScenarioChange, type ScenarioSummary } from "../shared/compare";
 import type { Race } from "../shared/types";
+import { clamp } from "../shared/num";
 
 /** The simulator's limits (parseSimInput): weeks of history, weeks to the race, absence periods. */
 const HISTORY_WEEKS = 26, MAX_RACE_WEEKS = 40, MAX_AWAY = 20;
 /** Weeks played to without a race. */
 export const NO_RACE_WEEKS = 16;
 
-const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 /** The race a comparison leads to: `raceId`, or the next A race from the plan's start. */
 export function compareRace(ctx: Ctx, start: string, raceId?: number): Race | null {

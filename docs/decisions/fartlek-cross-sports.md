@@ -3,10 +3,12 @@ title: Fartlek's cross-training sessions name their sport, and every session typ
 summary: A planned cross session can be swim, bike, elliptical, row, ski, yoga or other; it is only a label and icon except yoga, which carries no load; plan and activity lists show a line icon in the type's colour instead of a dot
 type: decision
 status: accepted
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 # Cross sports and session icons
+
+*Partly superseded on 2026-12-07:* the block text, and with it "Block text reads and writes it" below, was removed. See [Fartlek drops the block text editor](fartlek-no-block-text.md). The rest stands.
 
 Settled in a chat on 2026-12-06. The plan said "Alternativträning" for every cross session, even when the runner knew it would be a swim.
 
@@ -16,7 +18,7 @@ Settled in a chat on 2026-12-06. The plan said "Alternativträning" for every cr
 - **Only a label and an icon.** The plan shows "Simning · 30:00" instead of "Alternativträning · 30:00". Load, the planner and the coach treat every sport as before: cross-training counts as "other" ([load of other sports](fartlek-load-other-sports.md)).
 - **Except yoga, which counts nothing.** Yoga is recovery, not training load, so it should not lower form. A yoga, pilates or stretching activity is the "mobility" sport, 0 towards fitness and fatigue. A planned yoga session has no planned load, and mobility is left out of the weekly other-sports habit. The activity list shows no load badge on it. Passed over: a small factor such as walking's 0/0.3. The runner asked for none, and hot or power yoga is rare enough not to design for.
 - **Matching follows the sport.** A planned swim takes a swim, the nearest day first. A session with no sport or "other" takes any non-run, non-gym activity except yoga, and yoga only ever fills a planned yoga session ([matching.ts](../../apps/fartlek/src/shared/matching.ts)).
-- **Block text reads and writes it**: `30min sim`, `45min yoga`, `cykel`. A line that names no sport (`annat`, `cross`) keeps the session's own, so the text round-trips. Writing a sport there can't clear one; the session dialog can.
+- ~~**Block text reads and writes it**~~ *(block text removed 2026-12-07)*: `30min sim`, `45min yoga`, `cykel`. A line that names no sport (`annat`, `cross`) keeps the session's own, so the text round-trips. Writing a sport there can't clear one; the session dialog can.
 - The planner's cross-training days (gym and cross days in [gym and cross days](fartlek-gym-cross-days.md)) still make plain cross sessions. The runner names the sport on the session.
 
 ## Icons per session type

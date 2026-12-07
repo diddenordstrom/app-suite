@@ -25,7 +25,7 @@ const data = {
   cs: { tests: [], latest: null, olderTest: null },
   best: { pending: 0, allTime: [], block: null, rolling, gapShare: null },
   vo2max: { points: [], latest: null, change8w: null },
-  log: { fuel: [], fuelAdvice: { gPerH: 60, reason: { key: "fuel.reason.start" } }, srpe: [], durability: [] },
+  log: { fuel: [], fuelAdvice: { gPerH: 60, reason: { key: "fuel.reason.start" } }, durability: [] },
   pain: { trends: [], entries: [] },
   wellness: days.map((d) => ({ date: d, hrvWeeklyAvg: d >= "2026-11-01" ? 62 : 58, hrvLastNight: null, hrvBaselineLow: 50, restingHr: d >= "2026-11-01" ? 48 : 50, bodyBatteryMax: null, sleepScore: null })),
   checkins: [],

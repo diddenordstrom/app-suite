@@ -1,6 +1,6 @@
 import { predictRace, riegelFromCurve, type CurvePoint, type Prediction, type TrainingContext } from "./bestefforts";
 import type { CriticalSpeed } from "./criticalspeed";
-import { MARATHON_M } from "./racemodels";
+import { HALF_KM, MARATHON_KM, MARATHON_M } from "./distances";
 
 /*
  * Races as the answer key for the predictions (docs/decisions/fartlek-race-results.md): recognising a
@@ -12,7 +12,7 @@ import { MARATHON_M } from "./racemodels";
 export const RACE_CHECK_VERSION = 1;
 
 /** Standard distances (km) a run is matched to, and how far GPS may read short or long (watches mostly read long). */
-export const STANDARD_KM = [5, 10, 21.0975, 42.195] as const;
+export const STANDARD_KM = [5, 10, HALF_KM, MARATHON_KM] as const;
 export const DIST_TOL = { short: 0.01, long: 0.03 } as const;
 
 export function standardDistance(distanceM: number): number | null {
@@ -27,7 +27,7 @@ export function standardDistance(distanceM: number): number | null {
  * Average HR as a share of threshold HR that a race at each distance reaches at least: a 5 or 10 km is
  * run around threshold or above, a half a little under, a marathon well under.
  */
-export const RACE_HR_SHARE: Record<(typeof STANDARD_KM)[number], number> = { 5: 0.97, 10: 0.96, 21.0975: 0.93, 42.195: 0.86 };
+export const RACE_HR_SHARE: Record<(typeof STANDARD_KM)[number], number> = { 5: 0.97, 10: 0.96, [HALF_KM]: 0.93, [MARATHON_KM]: 0.86 };
 
 export type RaceReason = "garmin" | "effort";
 

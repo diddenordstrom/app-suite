@@ -99,9 +99,36 @@ export const isCustom = (id: string) => id.startsWith(CUSTOM_PREFIX);
 export const customName = (id: string) => id.slice(CUSTOM_PREFIX.length);
 export const customId = (name: string) => CUSTOM_PREFIX + name.trim().replace(/\s+/g, " ").slice(0, 60);
 
-/** The catalogue entry, or a stand-in for an exercise the catalogue doesn't know (counted in kg). */
+/** How the runner described one of their own exercises (`x:<name>`); stored per user (gym_exercises). */
+export interface OwnExercise { name: string; load: Load; pattern: Pattern; step: number }
+export const LOADS: Load[] = ["kg", "bw", "time"];
+
+/**
+ * The runner's own exercises, for the browser only: the client holds one runner, so it registers them once
+ * fetched and `exercise()` then knows how they are loaded. The server serves many runners and never calls this.
+ */
+const OWN = new Map<string, Exercise>();
+export function setOwnExercises(list: OwnExercise[]) {
+  OWN.clear();
+  for (const o of list) OWN.set(customId(o.name), ownToExercise(o));
+}
+/** Whether the runner has described this own exercise (browser only, see `setOwnExercises`). */
+export const describedOwn = (id: string) => OWN.has(id);
+export const ownToExercise = (o: OwnExercise): Exercise => ({ id: customId(o.name), pattern: o.pattern, load: o.load, purpose: "hyp", step: o.load === "time" ? 0 : o.step });
+
+/** The catalogue entry, the runner's own description of it, or a stand-in for an exercise nobody described (counted in kg). */
 export function exercise(id: string): Exercise {
-  return BY_ID.get(id) ?? { id, pattern: "push", load: "kg", purpose: "hyp", step: 2.5 };
+  return BY_ID.get(id) ?? OWN.get(id) ?? { id, pattern: "push", load: "kg", purpose: "hyp", step: 2.5 };
+}
+
+/** Checks an own exercise sent by the client; returns it cleaned, or null. */
+export function checkOwnExercise(x: unknown): OwnExercise | null {
+  const o = x as Record<string, unknown> | null;
+  if (!o || typeof o.name !== "string" || !o.name.trim() || o.name.length > 60) return null;
+  if (!LOADS.includes(o.load as Load) || !PATTERNS.includes(o.pattern as Pattern)) return null;
+  const step = Number(o.step ?? 0);
+  if (!Number.isFinite(step) || step < 0 || step > 50) return null;
+  return { name: customName(customId(o.name)), load: o.load as Load, pattern: o.pattern as Pattern, step };
 }
 export const known = (id: string) => BY_ID.has(id);
 
@@ -134,7 +161,7 @@ const s = (pattern: Pattern, sets: number, low: number, high: number, choices: s
  * B: upper body. C: gentle, for a day with a niggle (slow step-downs, holds, no heavy load on the knee).
  * F: full body, for a week with one gym session: legs and prevention first, then a press and a row.
  */
-export const TEMPLATES: Record<TemplateId, Template> = {
+export const GYM_TEMPLATES: Record<TemplateId, Template> = {
   A: {
     id: "A", minutes: 45, extras: ["leg_extension", "tibialis_raise", "copenhagen_plank"], slots: [
       s("knee_single", 3, 8, 10, ["bulgarian_split_squat", "step_up", "single_leg_press"]),
@@ -180,7 +207,7 @@ export const TEMPLATES: Record<TemplateId, Template> = {
 /** The scheme for an exercise outside a slot (added by hand): what its pattern gets in a template, else 3 × 8–12. */
 export function schemeFor(id: string): Scheme {
   const e = exercise(id);
-  for (const tpl of Object.values(TEMPLATES)) {
+  for (const tpl of Object.values(GYM_TEMPLATES)) {
     const slot = tpl.slots.find((x) => x.pattern === e.pattern);
     if (slot) return e.load === "time" ? { sets: 3, low: 20, high: 45 } : slot.scheme.low >= 20 ? { sets: 3, low: 10, high: 15 } : slot.scheme;
   }

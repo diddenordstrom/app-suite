@@ -1,7 +1,9 @@
 import { riegel } from "./bestefforts";
 import { daysBetween, type ISODate } from "./dates";
 import type { BlueprintId } from "./blueprints";
-import type { InjuryStop } from "./recovery";
+import { HALF_KM, hmpFromThreshold, MARATHON_KM, mpFromThreshold, raceKindOf } from "./distances";
+import { READINESS, within } from "./recovery";
+import type { PainEntry } from "./types";
 
 /*
  * The race-specific phase before an A-race marathon or half (docs/decisions/fartlek-race-specific-phase.md).
@@ -19,22 +21,38 @@ export const RACE_PHASE = {
   mpCapOfCs: 0.94,
   /** Goal and prediction further apart than this share make the engine ask which to train for. */
   askPct: 0.03,
-  /** Within this many days of the race no long run is moved; a missed one is dropped. */
-  noMoveDays: 21,
   /** Form (%) the two build weeks before the taper aim at. */
   deepAim: -25,
   /** Under this share of judged work reps in target in a key session counts as missed paces. */
   paceMissShare: 0.5,
-  /** The `READINESS.pain` limits Idag already uses: pain that stops the phase's progression. */
-  injury: { level: 8, repeatLevel: 5, repeatDays: 3, windowDays: 7 },
+  /**
+   * Pain that stops the phase's progression, on the limits Idag already uses: the veto level (`READINESS.painVeto`) once in
+   * `windowDays`, or `READINESS.pain.level` on `repeatDays` different days of them (the days a pain counts for Idag).
+   */
+  injury: { level: READINESS.painVeto.level, repeatLevel: READINESS.pain.level, repeatDays: 3, windowDays: READINESS.pain.days },
 } as const;
+
+/**
+ * Real injury, not daily form (docs/decisions/fartlek-race-specific-phase.md): pain at `RACE_PHASE.injury.level` or more
+ * in the last `windowDays` days (today included), or at `repeatLevel` or more on `repeatDays` different days of them. It
+ * holds the race phase's progression and offers a re-plan; a bad day on its own never does.
+ */
+export interface InjuryStop { reason: "severe" | "repeated"; /** The highest level that counted. */ level: number; dates: ISODate[] }
+export function injuryStop(pain: PainEntry[], today: ISODate): InjuryStop | null {
+  const L = RACE_PHASE.injury;
+  const recent = pain.filter((p) => within(p.date, today, L.windowDays));
+  const severe = recent.filter((p) => p.level >= L.level);
+  if (severe.length) return { reason: "severe", level: Math.max(...severe.map((p) => p.level)), dates: [...new Set(severe.map((p) => p.date))].sort() };
+  const some = recent.filter((p) => p.level >= L.repeatLevel);
+  const dates = [...new Set(some.map((p) => p.date))].sort();
+  return dates.length >= L.repeatDays ? { reason: "repeated", level: Math.max(...some.map((p) => p.level)), dates } : null;
+}
 
 /** The paces (sec/km) the phase trains at; null when no source gives one (targets then fall back to zones). */
 export interface RacePaces { mp: number | null; hmp: number | null }
 
 /* ---------- Marathon pace ---------- */
 
-const HALF_KM = 21.0975, MARATHON_KM = 42.195;
 
 export type PaceSource = "prediction" | "capped" | "goal" | "threshold" | "none";
 export type PaceChoice = "prediction" | "goal";
@@ -67,11 +85,11 @@ const scaleTo = (paceSec: number, fromKm: number, toKm: number) => riegel(paceSe
 /**
  * The paces the race phase trains at. Prediction first (it carries the least injury risk): MP is held to
  * `mpCapOfCs` of CS, HMP is not. A goal the runner picked wins over the cap and sets `overCap`; with no prediction
- * the goal is used, then threshold (MP = thr / 0.9, HMP = thr / 0.96, the inverse of `neededThreshold`), then none.
+ * the goal is used, then threshold (`mpFromThreshold`, `hmpFromThreshold`: the inverse of `neededThreshold`), then none.
  * Goal and prediction more than `askPct` apart set `ask` until the runner has chosen.
  */
 export function racePace(i: RacePaceInput): RacePaceResult {
-  const marathon = Math.abs(i.distanceKm - MARATHON_KM) <= 1;
+  const marathon = raceKindOf(i.distanceKm) === "marathon";
   const goal = i.goalSeconds ? i.goalSeconds / i.distanceKm : null;
   const cap = i.csMps ? 1000 / (RACE_PHASE.mpCapOfCs * i.csMps) : null;
   const round = (x: number | null) => (x == null ? null : Math.round(x));
@@ -92,7 +110,7 @@ export function racePace(i: RacePaceInput): RacePaceResult {
     return { mp: round(mp), hmp: round(hmp), source, ask, overCap: false };
   }
   if (goal) return fromGoal();
-  if (i.thresholdPace) return { mp: round(i.thresholdPace / 0.9), hmp: round(i.thresholdPace / 0.96), source: "threshold", ask: false, overCap: false };
+  if (i.thresholdPace) return { mp: round(mpFromThreshold(i.thresholdPace)), hmp: round(hmpFromThreshold(i.thresholdPace)), source: "threshold", ask: false, overCap: false };
   return { mp: null, hmp: null, source: "none", ask: false, overCap: false };
 }
 

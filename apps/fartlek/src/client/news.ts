@@ -22,11 +22,11 @@ export const NEWS: NewsEntry[] = [
     ],
   },
   {
-    // One note for the whole November release (steps, planned vs actual, the block coach): only the newest entry is shown.
+    // One note for the whole November release (steps, planned vs actual, suggested weeks): only the newest entry is shown.
     // A new id when the note grows, so everyone sees it once more (seen notes are stored by id).
     id: "2026-11-november-4",
     date: "november 2026",
-    title: "Nytt i Fartlek: pass med steg, en coach i blocket och föreslagna veckor",
+    title: "Nytt i Fartlek: pass med steg och föreslagna veckor",
     items: [
       "Morgonnotis med dagens pass och dagsformen: slå på under Inställningar → Notiser. På iPhone behöver Fartlek ligga på hemskärmen.",
       "Föreslå veckan: på en vecka som inte har börjat testar Fartlek olika upplägg och föreslår en vecka med långpass och tröskel inom km-ökningen. Ändra, flytta och dra passen som du vill, formen räknas om medan du ändrar.",
@@ -34,9 +34,7 @@ export const NEWS: NewsEntry[] = [
       "Passen kan ha steg, som 3x8 min @tröskel / 2 min jogg, och efteråt ser du hur varje steg gick: I mål, Nära eller Utanför. Tryck varv när ett steg byts.",
       "Glömt ett varvtryck? Dela varvet på aktiviteten. Garmin-datan ändras inte.",
       "Bara autovarv, eller varv som inte stämmer med stegen? Fartlek letar upp stegen i tempot och föreslår var de byts. Du väljer själv om du vill använda förslaget.",
-      "Blockredigeraren räknar ut formen och km-ökningen medan du skriver, och föreslår ändringar om blocket blir för snällt, för hårt eller för tungt inför ett lopp. Lägg in skriver om texten åt dig.",
-      "Cyklar eller simmar du? Ange annan träning per vecka i blocket. Den räknas i formen men inte i km-ökningen.",
-      "Nya snabbknappar, en listvy och en liten veckokalender bredvid blocktexten.",
+      "Cyklar eller simmar du? Annan träning räknas i formen men inte i km-ökningen.",
       "Ny inställning: långpassdag. Långpasset hamnar där, söndag om du inte väljer något annat.",
     ],
     // Opens the user's latest run with steps; without one, a card says what will appear.
@@ -75,7 +73,7 @@ export const NEWS: NewsEntry[] = [
       id: "news-steps-tour",
       steps: [
         { route: "/plan", target: "plan-session", advance: "click", optional: true, title: "Öppna ett pass", body: "Stegen skrivs på passet. Tryck på ett löppass i veckan." },
-        { target: "session-steps", optional: true, title: "Skriv stegen", body: "Till exempel 2 km lugnt, 3x8 min @tröskel / 2 min jogg, 1.5 km lugnt. Mängden räknas fram ur stegen, och i blocktexten står stegen inom parentes." },
+        { target: "session-steps", optional: true, title: "Skriv stegen", body: "Till exempel 2 km lugnt, 3x8 min @tröskel / 2 min jogg, 1.5 km lugnt. Mängden räknas fram ur stegen." },
         { target: "session-steps-preview", optional: true, title: "Så tolkas det", body: "Lugna steg bedöms på ditt pulsband, tröskeldrag på tempo. Tryck på ”Bedöms på …” för att byta." },
         { title: "Kurvor på aktiviteterna", body: "Öppna en aktivitet så ser du tempo med höjden bakom, puls och kadens på samma tidslinje. Peka i en graf för att läsa av alla på en gång." },
       ],

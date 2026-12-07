@@ -3,10 +3,12 @@ title: Fartlek structured workouts and planned vs actual
 summary: Planned sessions get optional steps with pace/HR targets; laps are matched to the steps and each step is judged in target / near / off, with a lap split for forgotten presses and step changes found in the stream (built); the session library put off
 type: decision
 status: accepted
-updated: 2026-12-03
+updated: 2026-12-07
 ---
 
 # Fartlek structured workouts and planned vs actual
+
+*Partly superseded on 2026-12-07:* everything about the block text below (the `*` marker, steps inline, block text in the UI language) is history: the block text was removed. Steps are written per workout and in Skapa block. See [Fartlek drops the block text editor](fartlek-no-block-text.md). The rest stands.
 
 Settled in a chat with the user (Nov 2026) while comparing Fartlek with TrainingPeaks. Structured workouts were the gap with the most value; planned vs actual depends on them, so both live on this page.
 

@@ -3,18 +3,13 @@ import type { Db } from "../db";
 import * as t from "../db/schema";
 import * as repo from "../repo";
 import { injuryNow, phaseRace } from "../racephase";
-import { ctxFor, loadSeries, loadsWithToday, openToday, stepRefs, weekSummariesWithHistory, type Ctx } from "../analysis";
+import { ctxFor, loadSeries, openToday, weekSummariesWithHistory, type Ctx } from "../analysis";
 import { addDays, daysBetween, weekStartOf, type ISODate } from "../../shared/dates";
-import { COACH, project, suggest, type CoachInput } from "../../shared/coach";
+import { COACH } from "../../shared/coach";
 import { plannedKmOf } from "../../shared/compliance";
-import { addLoad, plannedDayLoad, sportOf, type DayLoad } from "../../shared/load";
-import type { StepLang, StepRefs } from "../../shared/steps";
-import { thresholdOn } from "../../shared/threshold";
-import { blockEnd, checkEdges, raceHints, runPoints, spikeOf, summarizeBlock, type Push, type RunPoint } from "../../shared/blocks";
-import { applyBlockText, blockText, type ApplyOptions, type ApplyResult, type WeekState } from "../../shared/blocktext";
-import type { Msg } from "../../shared/types";
+import { sportOf } from "../../shared/load";
+import { blockEnd, checkEdges, raceHints, summarizeBlock, type Push } from "../../shared/blocks";
 import { RECOVERY, recoveryRoles, recoveryRow, type RecoveryRace } from "../../shared/blockplan";
-import { blockLines } from "../../shared/parser";
 import { BLOCK_KINDS, type Block } from "../../shared/types";
 import { body, date, idParam, num, oneOf, optStr, router, BadRequest } from "./util";
 
@@ -27,74 +22,7 @@ function weekStartParam(ctx: Ctx, v: unknown, name = "startWeek") {
   return d;
 }
 
-/** Week states for `weeks` weeks from `start`, leaving out what belongs to blocks about to be pushed on (it moves away). */
-function weekStates(ctx: Ctx, start: string, weeks: number, moving: { from: string; to: string }[]) {
-  const s = weekSummariesWithHistory(ctx, start, addDays(start, weeks * 7 - 1));
-  const targets = repo.getTargets(ctx.db, ctx.userId, start, addDays(start, weeks * 7 - 1));
-  const moves = (d: string) => moving.some((m) => d >= m.from && d <= m.to);
-  const states: WeekState[] = s.weeks.map((w) => ({
-    weekStart: w.weekStart,
-    finished: addDays(w.weekStart, 6) < ctx.today,
-    sessions: w.sessions.filter((x) => x.workout.status !== "dropped" && !moves(x.workout.date)),
-    target: moves(w.weekStart) ? null : targets.get(w.weekStart) ?? null,
-  }));
-  return { states, summaries: s };
-}
-
-interface TextPlan {
-  result: ApplyResult; pushes: Push[]; conflict: { reason: "overlap" | "started"; block: Block } | null; length: number;
-  /** What the text was applied to, so the coach can try its suggestions on the same weeks. */
-  states: WeekState[]; oldLength: number; opts: ApplyOptions;
-}
-
-const langParam = (v: unknown): StepLang => (v === "sv" ? "sv" : "en");
-
-/** Step targets per date (the threshold valid that day), looked up once per date. */
-function refsLookup(ctx: Ctx): (date: ISODate) => StepRefs {
-  const cache = new Map<ISODate, StepRefs>();
-  return (d) => {
-    const key = d > ctx.today ? ctx.today : d;
-    if (!cache.has(key)) cache.set(key, stepRefs(ctx, key));
-    return cache.get(key)!;
-  };
-}
-
-/** Everything saving `text` for a block would do, without writing. */
-function planText(ctx: Ctx, existing: Block | null, startWeek: string, text: string, lang: StepLang = "en"): TextPlan {
-  const blocks = repo.listBlocks(ctx.db, ctx.userId);
-  const length = blockLines(text).length;
-  const edge = checkEdges({ id: existing?.id, startWeek, weeks: Math.max(length, 1) }, blocks, ctx.today);
-  const pushes = edge.ok ? edge.pushes : [];
-  const moving = pushes.map((p) => { const b = blocks.find((x) => x.id === p.id)!; return { from: b.startWeek, to: blockEnd(b) }; });
-  const oldLength = existing && existing.startWeek === startWeek ? existing.weeks : 0;
-  const n = Math.max(length, oldLength, 1);
-  const { states, summaries } = weekStates(ctx, startWeek, n, moving);
-  const opts: ApplyOptions = { lang, refsFor: refsLookup(ctx), longRunDay: ctx.settings.longRunDay };
-  const result = applyBlockText(states, oldLength, text, ctx.settings.runDays, ctx.settings.units, opts);
-
-  // Long-run step check on what would be planned: runs outside the range as they are, runs inside as done + new plan.
-  const rangeEnd = addDays(startWeek, n * 7 - 1);
-  const inRange = (ws: string) => ws >= startWeek && ws <= rangeEnd;
-  const history: RunPoint[] = [
-    ...runPoints(summaries.all.filter((w) => !inRange(w.weekStart))),
-    ...summaries.weeks.filter((w) => inRange(w.weekStart)).flatMap((w) =>
-      [...w.sessions.flatMap((s) => (s.activity ? [s.activity] : [])), ...w.extras].filter((a) => a.isRun).map((a) => ({ date: a.date, km: a.distanceM / 1000 }))),
-    ...result.weeks.flatMap((w) => w.ahead),
-  ];
-  for (const w of result.weeks) {
-    if (w.state === "locked" || w.state === "removed") continue;
-    for (const a of w.ahead) {
-      if (a.type === "race") continue;
-      const sp = spikeOf(a.date, a.km, history);
-      if (sp) w.spikes.push({ ...sp, date: a.date, type: a.type });
-    }
-  }
-  return { result, pushes, conflict: edge.ok ? null : { reason: edge.reason, block: edge.block }, length, states, oldLength, opts };
-}
-
-/* ---------- Coach (docs/decisions/fartlek-block-coach.md) ---------- */
-
-/** Mean minutes a week of other sports over the coach's history window, to the nearest 5. */
+/** Mean minutes a week of other sports over the last `COACH.cross.historyWeeks` weeks, to the nearest 5 (the week and block plans count it). */
 export function crossHabit(ctx: Ctx): number {
   const days = COACH.cross.historyWeeks * 7;
   const secs = repo.listActivities(ctx.db, ctx.userId, { from: addDays(ctx.today, -(days - 1)), to: ctx.today })
@@ -189,55 +117,6 @@ export function recoveryRaceFor(ctx: Ctx, startWeek: ISODate): (RecoveryRace & {
   return { ...r, peakKm };
 }
 
-function coachInputs(ctx: Ctx, startWeek: ISODate, plan: TextPlan, crossMin: number) {
-  const n = Math.max(plan.length, 1);
-  const blockEnd = addDays(startWeek, n * 7 - 1);
-  const race = repo.listRaces(ctx.db, ctx.userId)
-    .find((r) => (r.priority === "A" || r.priority === "B") && r.date > ctx.today && r.date >= startWeek && r.date <= addDays(blockEnd, COACH.race.afterDays)) ?? null;
-  const end = race && race.date > blockEnd ? race.date : blockEnd;
-  const thr = thresholdOn(ctx.thresholds, ctx.today);
-  const outside = new Map<ISODate, DayLoad>();
-  if (end > ctx.today) {
-    for (const w of repo.listWorkouts(ctx.db, ctx.userId, addDays(ctx.today, 1), end)) {
-      if (w.date >= startWeek && w.date <= blockEnd) continue;
-      addLoad(outside, w.date, plannedDayLoad(w, thr));
-    }
-  }
-  const before = kmByDay(ctx, addDays(startWeek, -21), addDays(startWeek, -1));
-  const kmBefore = [3, 2, 1].map((k) => {
-    let km = 0;
-    for (let d = 0; d < 7; d++) km += before.get(addDays(startWeek, -7 * k + d)) ?? 0;
-    return Math.round(km * 10) / 10;
-  });
-  const base: Omit<CoachInput, "weeks"> = {
-    today: ctx.today, history: loadsWithToday(ctx), outside, kmBefore, crossMin, crossOutsideMin: crossHabit(ctx),
-    race: race ? { date: race.date, name: race.name } : null, threshold: thr,
-  };
-  const weeksOf = (r: ApplyResult): CoachInput["weeks"] => r.weeks.slice(0, n).map((w) => ({
-    weekStart: w.weekStart, backoff: w.backoff, locked: w.state === "locked", km: w.afterKm, plan: w.plan,
-  }));
-  return { base, weeksOf };
-}
-
-/** The coach's verdict on `text`, with each suggestion's text and what it would do to the verdict. */
-function coachFor(ctx: Ctx, startWeek: ISODate, plan: TextPlan, text: string, lang: StepLang, crossMin: number | null) {
-  const habitMin = crossHabit(ctx);
-  const cross = crossMin ?? habitMin;
-  if (plan.result.errors.length || !plan.length) return null;
-  const { base, weeksOf } = coachInputs(ctx, startWeek, plan, cross);
-  const result = project({ ...base, weeks: weeksOf(plan.result) });
-  const lines = blockLines(text);
-  const tips = suggest(result, lines, base.kmBefore, { units: ctx.settings.units, lang, refsFor: plan.opts.refsFor! }).flatMap((tip) => {
-    const r = applyBlockText(plan.states, plan.oldLength, tip.text, ctx.settings.runDays, ctx.settings.units, plan.opts);
-    if (r.errors.length) return [];
-    const after = project({ ...base, weeks: weeksOf(r) });
-    return [{ ...tip, before: result.value, after: after.value, afterState: after.state }];
-  });
-  return { ...result, tips, habitMin, crossMin: cross, crossSet: crossMin != null };
-}
-
-const crossParam = (v: unknown) => (v === undefined ? undefined : v === null ? null : Math.round(num(v, "crossMin", 0, 1500)));
-
 /** Push blocks on (later) with their sessions and weekly targets, last first so nothing collides. */
 function runPushes(tx: Tx, userId: number, blocks: Block[], pushes: Push[]) {
   for (const p of [...pushes].reverse()) {
@@ -256,30 +135,8 @@ function runPushes(tx: Tx, userId: number, blocks: Block[], pushes: Push[]) {
   }
 }
 
-function runOps(tx: Tx, userId: number, result: ApplyResult) {
-  for (const op of result.ops) {
-    if (op.op === "update") {
-      const steps = op.steps !== undefined ? { steps: op.steps } : op.dropSteps ? { steps: null } : {};
-      tx.update(t.workouts).set({ distanceKm: op.distanceKm, durationMin: op.durationMin, zone2: op.zone2, ...steps, ...(op.sport ? { sport: op.sport } : {}) })
-        .where(and(eq(t.workouts.userId, userId), eq(t.workouts.id, op.id))).run();
-    } else if (op.op === "create") {
-      tx.insert(t.workouts).values({ userId, date: op.date, type: op.type, distanceKm: op.distanceKm, durationMin: op.durationMin, zone2: op.zone2, steps: op.steps ?? null, sport: op.sport ?? null }).run();
-    } else if (op.op === "delete") {
-      tx.delete(t.workouts).where(and(eq(t.workouts.userId, userId), eq(t.workouts.id, op.id), eq(t.workouts.status, "planned"))).run();
-    } else if (op.target) {
-      tx.insert(t.weekTargets).values({ userId, weekStart: op.weekStart, ...op.target })
-        .onConflictDoUpdate({ target: [t.weekTargets.userId, t.weekTargets.weekStart], set: op.target }).run();
-    } else {
-      tx.delete(t.weekTargets).where(and(eq(t.weekTargets.userId, userId), eq(t.weekTargets.weekStart, op.weekStart))).run();
-    }
-  }
-}
-
 /** Refuse a save that runs into another block, unless the user agreed to push the next one(s) on. */
-/** Plain-text errors for API callers; the app shows the translated preview instead. */
-const errorText = (errors: Msg[]) => errors.map((e) => e.params?.week ? `Week ${e.params.week}: can't read "${e.params.text}"` : e.key);
-
-function edgeResponse(plan: Pick<TextPlan, "conflict" | "pushes">, pushNext: boolean) {
+function edgeResponse(plan: { conflict: { reason: "overlap" | "started"; block: Block } | null; pushes: Push[] }, pushNext: boolean) {
   if (plan.conflict) return { error: plan.conflict.reason === "started" ? "the next block has already started" : "overlaps another block", conflict: plan.conflict.reason, block: plan.conflict.block };
   if (plan.pushes.length && !pushNext) return { error: "would run into the next block", conflict: "push" as const, pushes: plan.pushes };
   return null;
@@ -295,10 +152,6 @@ export function blockRoutes(db: Db) {
     name: optStr(b.name, "name", 60),
     note: optStr(b.note, "note", 200),
   });
-  const textOf = (b: Record<string, unknown>) => {
-    if (typeof b.text !== "string" || b.text.length > 10000) throw new BadRequest("text required");
-    return b.text;
-  };
 
   /**
    * Form (TSB: yesterday's fitness − fatigue) going into a block and coming out of it, or today while it runs;
@@ -342,73 +195,6 @@ export function blockRoutes(db: Db) {
     const s = weekSummariesWithHistory(ctx, addDays(races[0].date, -7 * 7), races.at(-1)!.date);
     const ws = (d: string) => weekStartOf(d, ctx.settings.weekStart);
     return c.json({ today: ctx.today, hints: Object.fromEntries(races.map((x) => [x.id, raceHints(x, s.weeks, ws)])) });
-  });
-
-  /** A range of weeks as block text (finished weeks marked ✓): the text editor's starting point. */
-  r.get("/blocks/text", (c) => {
-    const ctx = ctxFor(db, uid(c));
-    const start = weekStartParam(ctx, c.req.query("start"), "start");
-    const weeks = Number(c.req.query("weeks") ?? 0);
-    if (!Number.isInteger(weeks) || weeks < 0 || weeks > MAX_WEEKS) throw new BadRequest("weeks must be 0–52");
-    if (!weeks) return c.json({ text: "" });
-    const { states } = weekStates(ctx, start, weeks, []);
-    return c.json({ text: blockText(states, ctx.settings.units, langParam(c.req.query("lang"))) });
-  });
-
-  /** What saving this text would change, week by week. `id` = the block being edited, absent for a new one. */
-  r.post("/blocks/preview", async (c) => {
-    const b = await body(c);
-    const ctx = ctxFor(db, uid(c));
-    const existing = b.id == null ? null : find(ctx, idParam(String(b.id)));
-    if (b.id != null && !existing) return c.json({ error: "not found" }, 404);
-    const start = existing ? existing.startWeek : weekStartParam(ctx, b.startWeek);
-    const lang = langParam(b.lang);
-    const text = textOf(b);
-    const plan = planText(ctx, existing, start, text, lang);
-    const cross = crossParam(b.crossMin);
-    const coach = coachFor(ctx, start, plan, text, lang, cross === undefined ? existing?.crossMin ?? null : cross);
-    return c.json({ weeks: plan.result.weeks, errors: plan.result.errors, length: plan.length, oldLength: existing?.weeks ?? 0, pushes: plan.pushes, conflict: plan.conflict, coach });
-  });
-
-  /** New block: name, kind, start week and its text. */
-  r.post("/blocks", async (c) => {
-    const b = await body(c);
-    const ctx = ctxFor(db, uid(c));
-    const f = fields(b);
-    const start = weekStartParam(ctx, b.startWeek);
-    const plan = planText(ctx, null, start, textOf(b), langParam(b.lang));
-    const crossMin = crossParam(b.crossMin) ?? null;
-    if (plan.result.errors.length) return c.json({ errors: errorText(plan.result.errors) }, 400);
-    const refused = edgeResponse(plan, !!b.pushNext);
-    if (refused) return c.json(refused, 409);
-    const blocks = repo.listBlocks(db, ctx.userId);
-    let id = 0;
-    db.transaction((tx) => {
-      runPushes(tx, ctx.userId, blocks, plan.pushes);
-      id = tx.insert(t.blocks).values({ userId: ctx.userId, ...f, startWeek: start, weeks: plan.length, crossMin }).returning().get().id;
-      runOps(tx, ctx.userId, plan.result);
-    });
-    return c.json({ id, ops: plan.result.ops.length });
-  });
-
-  /** Save a block's text: applies the difference and sets its length to the number of lines. */
-  r.put("/blocks/:id/text", async (c) => {
-    const b = await body(c);
-    const ctx = ctxFor(db, uid(c));
-    const existing = find(ctx, idParam(c.req.param("id")));
-    if (!existing) return c.json({ error: "not found" }, 404);
-    const plan = planText(ctx, existing, existing.startWeek, textOf(b), langParam(b.lang));
-    if (plan.result.errors.length) return c.json({ errors: errorText(plan.result.errors) }, 400);
-    const refused = edgeResponse(plan, !!b.pushNext);
-    if (refused) return c.json(refused, 409);
-    const blocks = repo.listBlocks(db, ctx.userId);
-    const cross = crossParam(b.crossMin);
-    db.transaction((tx) => {
-      runPushes(tx, ctx.userId, blocks, plan.pushes);
-      tx.update(t.blocks).set({ weeks: plan.length, ...(cross === undefined ? {} : { crossMin: cross }) }).where(and(eq(t.blocks.userId, ctx.userId), eq(t.blocks.id, existing.id))).run();
-      runOps(tx, ctx.userId, plan.result);
-    });
-    return c.json({ id: existing.id, ops: plan.result.ops.length });
   });
 
   /** Change name, kind, note, start or length. Sessions stay where they are (they belong by date). */

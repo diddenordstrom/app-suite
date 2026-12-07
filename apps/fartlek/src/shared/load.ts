@@ -4,6 +4,7 @@ import { crossSportOf, isRunType, isStrengthType, type Activity, type CrossSport
 import type { ZoneSecs } from "./zones";
 import { flattenSteps, type StepTarget, type WorkoutSteps } from "./steps";
 import { trustedRatio } from "./gap";
+import { r1 } from "./num";
 
 const NO_PACE_TYPES = ["trail_running", "treadmill_running", "indoor_running", "virtual_run"];
 
@@ -89,7 +90,11 @@ export function activityLoad(a: Pick<Activity, "typeKey" | "isRun" | "distanceM"
   return out(Math.round(hours * (a.isRun ? 55 : 40)), "duration");
 }
 
-const PLAN_IF: Record<WorkoutType, number> = { easy: 0.72, long: 0.75, threshold: 0.9, intervals: 0.92, race: 1.0, cross: 0.6, strength: 0.55, rest: 0 };
+/** Threshold pace (sec/km, 5:00/km) a planned load assumes when the runner has none set yet. */
+export const FALLBACK_THRESHOLD_PACE = 300;
+
+/** Intensity (share of threshold) a planned session of each type is loaded at; `cross` also loads the weekly other-sports habit. */
+export const PLAN_IF: Record<WorkoutType, number> = { easy: 0.72, long: 0.75, threshold: 0.9, intervals: 0.92, race: 1.0, cross: 0.6, strength: 0.55, rest: 0 };
 
 /** Intensity of one step's target relative to threshold (1.0 = threshold), for planned load. */
 export function stepIntensity(target: StepTarget | null, t: Threshold | null): number {
@@ -100,7 +105,7 @@ export function stepIntensity(target: StepTarget | null, t: Threshold | null): n
     case "strides": return 1.1;
     case "zone": return [0.65, 0.75, 0.85, 0.95, 1.05][target.zone - 1] ?? 0.75;
     case "pct": return target.pct / 100;
-    case "pace": return (t?.paceSecPerKm ?? 300) / target.secPerKm;
+    case "pace": return (t?.paceSecPerKm ?? FALLBACK_THRESHOLD_PACE) / target.secPerKm;
     case "hr": return t?.hr ? hrIntensity(target.bpm, t.hr, null) : 0.8;
     default: return PLAN_IF.easy;
   }
@@ -108,7 +113,7 @@ export function stepIntensity(target: StepTarget | null, t: Threshold | null): n
 
 /** Load of a structured workout, step by step: warm-up and jog at their own intensity, reps at theirs. */
 export function stepsLoad(s: WorkoutSteps, t: Threshold | null): number {
-  const thrPace = t?.paceSecPerKm ?? 300;
+  const thrPace = t?.paceSecPerKm ?? FALLBACK_THRESHOLD_PACE;
   let load = 0;
   for (const f of flattenSteps(s)) {
     const intensity = stepIntensity(f.def.target, t);
@@ -127,7 +132,7 @@ export function plannedLoad(w: PlannedLoadInput, t: Threshold | null): number {
   if (w.steps) return stepsLoad(w.steps, t);
   if (w.type === "strength") return Math.round(((w.durationMin ?? 60) / 60) * STRENGTH_PER_HOUR);
   const intensity = PLAN_IF[w.type];
-  const thrPace = t?.paceSecPerKm ?? 300;
+  const thrPace = t?.paceSecPerKm ?? FALLBACK_THRESHOLD_PACE;
   const hours = w.durationMin != null ? w.durationMin / 60 : (plannedKmOf(w as Workout) * (thrPace / intensity)) / 3600;
   return Math.round(tss(hours, intensity));
 }
@@ -165,12 +170,11 @@ export function pmc(loads: Map<ISODate, DayLoad>, from: ISODate, to: ISODate, fu
     const load = (projected ? future?.get(d) : loads.get(d)) ?? NO_LOAD;
     const tsb = ctl - atl, pct = formPct(tsb, ctl);
     ({ ctl, atl } = stepLoad(ctl, atl, load));
-    if (d >= from) out.push({ date: d, load: Math.round(load.fatigue), ctl: round(ctl), atl: round(atl), tsb: round(tsb), formPct: round(pct), ...(projected ? { projected } : {}) });
+    if (d >= from) out.push({ date: d, load: Math.round(load.fatigue), ctl: r1(ctl), atl: r1(atl), tsb: r1(tsb), formPct: r1(pct), ...(projected ? { projected } : {}) });
   }
   return out;
 }
 
-const round = (n: number) => Math.round(n * 10) / 10;
 
 /**
  * Form bands, in % of fitness (`formPct`): above `fresh` is rested, down to `building` is normal training,

@@ -3,7 +3,7 @@ title: Fartlek's heart-rate load uses heart-rate reserve, and other sports count
 summary: The heart-rate load (hrTSS) is judged on (avg − resting) / (threshold − resting) so resting heart rate adds nothing; each sport has its own share towards fitness and towards fatigue (bike 0.7/0.7, hike 0.5/0.7, walk 0/0.3, yoga and other mobility 0/0, gym a fixed 30 an hour in both, other 0.7/0.7); planned load follows the same table
 type: decision
 status: accepted
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 # Heart-rate load on reserve, and factors for other sports
@@ -37,7 +37,7 @@ Fatigue is above fitness for a hike because hours on the feet tire the legs even
 
 **Gym has a fixed load and counts the same in both** *(changed later on 2026-11-30)*. A gym session is 30 an hour whatever the heart rate (`STRENGTH_PER_HOUR`), planned or done, and counts in full towards fitness and fatigue, as TrainingPeaks does with the TSS the athlete enters for strength. The first version (0 / 1, intervals.icu's default) made a lasting form offset: a sport done every week that only adds fatigue keeps fatigue above fitness for as long as the runner keeps it up, about −10 % of fitness for one hour a week, half the build window ([form window](fartlek-form-window.md)). In the simulator a runner with one gym hour a week went from 34 to 37 in fitness over a 16-week marathon road with the old factors and from 34 to 46 with the new ones (peak week 45 → 51 km, longest run 21.5 → 24.5 km). Heart rate in the gym says little about the load, so it isn't used. The legs the day after gym are the job of the rule that keeps the quality session off that day ([gym and cross days](fartlek-gym-cross-days.md)).
 
-**Planned load follows the same table**: a planned cross session counts as "other", a planned gym session at its fixed load, and the weekly other-sports habit as "other". Walks are left out of that habit, and so is mobility. A planned yoga session has no load ([cross sports](fartlek-cross-sports.md)).
+**Planned load follows the same table**: a planned cross session counts as "other", a planned gym session at its fixed load, and the weekly other-sports habit as "other". *Amended 2026-12-07:* the habit was loaded at intensity 0.65 (`COACH.cross.intensity`) and a planned cross session at 0.6 (`PLAN_IF.cross`); `crossLoadPerDay` now reads `PLAN_IF.cross` from [load.ts](../../apps/fartlek/src/shared/load.ts), so an hour a week of other sports projects 36 load, not 42. Neither number has a source; one value keeps the habit and a planned session of the same length equal. Walks are left out of that habit, and so is mobility. A planned yoga session has no load ([cross sports](fartlek-cross-sports.md)).
 
 ## Sources and how firm the numbers are
 

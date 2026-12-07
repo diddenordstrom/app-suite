@@ -2,6 +2,7 @@ import { addDays, type ISODate } from "./dates";
 import type { AwayPeriod } from "./away";
 import { TRAINING_WEEKS } from "./bestefforts";
 import { MARATHON_M, TANDA_VALID_S, tandaMarathon, vickersMarathon } from "./racemodels";
+import { r1 } from "./num";
 
 /*
  * The scenario comparison (docs/decisions/fartlek-scenarios.md): the runner's own simulator input plus one change per
@@ -50,7 +51,6 @@ export const COMPARE = {
   longKm: 30,
 } as const;
 
-const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
  * The input with the change applied. A long-run day that is no longer a run day moves to Sunday, else to the last run day

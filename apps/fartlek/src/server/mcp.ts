@@ -3,6 +3,7 @@ import type { AuthEnv, AuthUser, McpTool } from "@homelab/server-kit";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import { activityRoutes } from "./routes/activities";
+import { gymRoutes } from "./routes/gym";
 import { overviewRoutes } from "./routes/overview";
 import { planRoutes } from "./routes/plan";
 import { settingsRoutes } from "./routes/settings";
@@ -23,6 +24,7 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
   inner.route("/", planRoutes(db));
   inner.route("/", settingsRoutes(db, config, services.syncer));
   inner.route("/", statsRoutes(db));
+  inner.route("/", gymRoutes(db));
 
   async function get(user: AuthUser, path: string, query: Record<string, unknown> = {}) {
     const qs = new URLSearchParams();
@@ -90,6 +92,21 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
       description: "Planned and past races, and the results with what they predict.",
       inputSchema: schema(),
       run: async (u) => ({ races: await get(u, "/races"), results: await get(u, "/races/results"), predictions: await get(u, "/races/predictions") }),
+    },
+    {
+      name: "get_gym",
+      description: "The gym: how it fits the run week (sessions done against planned week by week, heavy leg sessions the day before a key run, sessions followed by a day without a key run), strength per exercise (best set per session: kg, else reps or seconds held) and volume, plus the latest sessions and the runner's own routines. Exercise ids are Fartlek's catalogue ids; `x:<name>` is the runner's own exercise. Set include_sets for the sets of the latest sessions.",
+      inputSchema: schema({ weeks: num("Weeks back for the statistics, 1–52 (default 8)"), limit: num("How many recent sessions, up to 50 (default 10)"), include_sets: { type: "boolean" } }),
+      run: async (u, a) => {
+        const limit = Math.min(50, Math.max(1, Number(a.limit) || 10));
+        const sessions = await get(u, "/gym/sessions", { limit }) as { id: number }[];
+        return {
+          stats: await get(u, "/gym/stats", { weeks: a.weeks }),
+          sessions: a.include_sets === true ? await Promise.all(sessions.map((s) => get(u, `/gym/sessions/${s.id}`))) : sessions,
+          routines: await get(u, "/gym/routines"),
+          ownExercises: await get(u, "/gym/exercises"),
+        };
+      },
     },
     {
       name: "get_profile",

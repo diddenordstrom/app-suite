@@ -9,6 +9,7 @@ import { addDays, daysBetween, weekNumber, weekday, type ISODate } from "@/share
 import { BLOCK, doneKmOf, type BlockEval, type BlockSeed, type PlannedWeek, type WeekRole } from "@/shared/blockplan";
 import { withStrides } from "@/shared/steps";
 import { isTimed, markDoubles, type SuggestItem, type SuggestType } from "@/shared/nextweek";
+import { half } from "@/shared/num";
 
 /*
  * The block editor shared by "Skapa block" and "Räkna om resten": the weeks as columns with the days as rows
@@ -16,7 +17,6 @@ import { isTimed, markDoubles, type SuggestItem, type SuggestType } from "@/shar
  * at a time on phones. The numbers beside it are the caller's; this file only edits the weeks.
  */
 
-const half = (n: number) => Math.round(n * 2) / 2;
 /** A lighter week keeps this share of the build week's run km when a week's type is switched by hand. */
 const LIGHTER_SHARE = 0.7;
 /** A week added by hand copies the build week before it, this much bigger. */

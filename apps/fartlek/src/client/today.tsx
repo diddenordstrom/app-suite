@@ -119,12 +119,12 @@ function GymRow({ data }: { data: HomeData }) {
           <span className="block text-xs">{t("workout.strength")}</span>
           <span className="block font-semibold">{t("gym.plannedOn", { day: weekdayOf(open.workout.date) })}</span>
         </span>
-        <Link to="/gym" className="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.start")}</Link>
+        <Link to="/gym/session" className="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.start")}</Link>
       </li>
     );
   }
   if (!settings.gymDays.length && !data.week.sessions.some((s) => s.workout.type === "strength")) return null;
-  return <li className="px-1"><Link to="/gym" className="text-sm font-semibold text-primary hover:underline">{t("gym.startAny")} →</Link></li>;
+  return <li className="px-1"><Link to="/gym/session" className="text-sm font-semibold text-primary hover:underline">{t("gym.startAny")} →</Link></li>;
 }
 
 export function Sessions({ data }: { data: HomeData }) {
@@ -151,7 +151,7 @@ export function Sessions({ data }: { data: HomeData }) {
               <span className="block text-xs">{workoutName(s.workout)}{key && ` · ${t("home.keySession")}`}</span>
               <span className="block font-semibold">{[km ? fmt.dist(km) : null, steps].filter(Boolean).join(" · ") || workoutName(s.workout)}</span>
             </span>
-            {s.workout.type === "strength" && !done && <Link to={`/gym?date=${s.workout.date}`} className="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.openSession")}</Link>}
+            {s.workout.type === "strength" && !done && <Link to={`/gym/session?date=${s.workout.date}`} className="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.openSession")}</Link>}
             {done ? <Badge>{t("today.done")}</Badge> : data.watch && s.workout.steps && <ToWatch id={s.workout.id} sent={data.watch.sent.includes(s.workout.id)} />}
           </li>
         );

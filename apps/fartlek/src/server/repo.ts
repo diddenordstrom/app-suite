@@ -207,7 +207,7 @@ export function listRaces(db: Db, userId: number): Race[] {
 
 export function listBlocks(db: Db, userId: number): Block[] {
   return db.select().from(t.blocks).where(eq(t.blocks.userId, userId)).orderBy(asc(t.blocks.startWeek)).all()
-    .map((r) => ({ id: r.id, kind: r.kind as BlockKind, name: r.name, startWeek: r.startWeek, weeks: r.weeks, note: r.note, crossMin: r.crossMin, goalKm: r.goalKm }));
+    .map((r) => ({ id: r.id, kind: r.kind as BlockKind, name: r.name, startWeek: r.startWeek, weeks: r.weeks, note: r.note, goalKm: r.goalKm }));
 }
 
 /** Date of the last planned (not dropped) workout, or null. */
@@ -274,7 +274,7 @@ export function saveLog(db: Db, userId: number, activityId: string, log: Activit
 export const TRAINING_TABLES = [
   t.laps, t.streams, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.bestEfforts, t.activityBands, t.vo2max, t.activities, t.workouts,
   t.weekTargets, t.races, t.blocks, t.thresholds, t.painEntries, t.checkins, t.bodyWeights, t.wellness, t.sessionTemplates, t.raceChecks,
-  t.gymSets, t.gymSessions, t.racePlanWeeks, t.awayPeriods,
+  t.gymSets, t.gymSessions, t.gymRoutines, t.gymExercises, t.racePlanWeeks, t.awayPeriods,
 ];
 
 /** Deletes training data but keeps the account, settings and Garmin connection. */

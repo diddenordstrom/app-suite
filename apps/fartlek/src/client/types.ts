@@ -1,6 +1,6 @@
 import type { GymSessionFull } from "@/shared/gymplan";
 import type { Feel, KeyFix, LowFormPlan, MovePlan, TooHard } from "@/shared/today";
-import type { InjuryStop } from "@/shared/recovery";
+import type { InjuryStop } from "@/shared/racephase";
 import type { CatchUp, WeekReview } from "@/shared/weekreview";
 import type { MonthStatus, SessionView, WeekStatus, WeekSummary } from "@/shared/compliance";
 import type { ActivityLoad, PmcPoint } from "@/shared/load";
@@ -10,10 +10,8 @@ import type { ZoneSecs } from "@/shared/zones";
 import type { ActivityLog, Durability, FuelAdvice } from "@/shared/activitylog";
 import type { CsZones, ThresholdComparison } from "@/shared/criticalspeed";
 import type { Activity, BodyWeight, Block, Checkin, Lap, Msg, PainEntry, Race, Threshold, Wellness, Workout } from "@/shared/types";
-import type { BlockSummary, Push, RaceHints } from "@/shared/blocks";
+import type { BlockSummary, RaceHints } from "@/shared/blocks";
 import type { QualityView } from "@/shared/nextweek";
-import type { WeekPreview } from "@/shared/blocktext";
-import type { CoachResult, CoachState, Tip } from "@/shared/coach";
 import type { StepMatchResult } from "@/shared/stepmatch";
 import type { StreamSuggestion } from "@/shared/streamsteps";
 import type { CurvePoint, Estimate, Period, TrainingContext } from "@/shared/bestefforts";
@@ -65,18 +63,6 @@ export interface PlanData { today: string; weeks: WeekSummary[]; races: Race[]; 
 export interface FormPoint { value: number; pct: number }
 export type BlockWithSummary = Block & { summary: BlockSummary; form: { start: FormPoint | null; end: FormPoint | null; running: boolean } | null };
 export interface BlocksData { today: string; blocks: BlockWithSummary[]; races: Race[]; /** Real injury while an A race's phase is on (shared/recovery.ts `injuryStop`); null otherwise. */ injury: InjuryStop | null }
-export interface BlockPreview {
-  weeks: WeekPreview[];
-  errors: Msg[];
-  length: number;
-  oldLength: number;
-  pushes: Push[];
-  conflict: { reason: "overlap" | "started"; block: Block } | null;
-  /** The coach's verdict and suggestions; null while the text has errors. */
-  coach: CoachData | null;
-}
-export type CoachTip = Tip & { before: number | null; after: number | null; afterState: CoachState };
-export type CoachData = CoachResult & { tips: CoachTip[]; habitMin: number; crossMin: number; crossSet: boolean };
 export interface RaceHintsData { today: string; hints: Record<string, RaceHints> }
 
 /** `planned`: the planned session the activity filled, for its icon; null when it filled none. */
@@ -111,7 +97,6 @@ export interface ActivityDetail {
 }
 
 export interface FuelRow { id: string; date: string; name: string; minutes: number; carbsG: number; gPerH: number; gi: number | null; nausea: number | null; bloating: number | null; cramps: number | null; feel: number | null }
-export interface SrpeRow { id: string; date: string; name: string; rpe: number; srpe: number; load: number; method: string; trimp: number | null }
 export interface DurabilityRow { id: string; date: string; name: string; km: number; driftPct: number; thirds: { pace: number; hr: number }[] }
 
 export interface CsTest { id: number; date: string; kind: "trials" | "three_min"; inputs: unknown; csMps: number; dPrimeM: number; paceSecPerKm: number }
@@ -128,7 +113,7 @@ export interface TrendsData {
   cs: { tests: CsTest[]; latest: CsView | null; olderTest: CsTest | null };
   best: BestEffortsData;
   vo2max: Vo2maxData;
-  log: { fuel: FuelRow[]; fuelAdvice: FuelAdvice; srpe: SrpeRow[]; durability: DurabilityRow[] };
+  log: { fuel: FuelRow[]; fuelAdvice: FuelAdvice; durability: DurabilityRow[] };
   pain: { trends: AreaTrend[]; entries: PainEntry[] };
   /** Daily, or one row a week (the week's mean) when the window is longer than a year and a half. */
   wellness: Wellness[];

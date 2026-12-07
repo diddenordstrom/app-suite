@@ -4,8 +4,7 @@ import { t } from "./i18n";
 import { useFmt } from "./prefs";
 import { Button, ErrorText } from "./ui";
 import { weekNumber } from "@/shared/dates";
-import type { PaceView, PhaseWarnings, RacePaceView } from "@/shared/racephase";
-import type { InjuryStop } from "@/shared/recovery";
+import type { InjuryStop, PaceView, PhaseWarnings, RacePaceView } from "@/shared/racephase";
 
 /*
  * The paces of the race phase (docs/decisions/fartlek-race-specific-phase.md): a card that asks which pace to train

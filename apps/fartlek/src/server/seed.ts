@@ -8,7 +8,7 @@ import { syncProvider } from "./sync";
 import { ctxFor } from "./analysis";
 import { ensureBands } from "./bands";
 import { parseSteps, plannedFromSteps, type StepRefs } from "../shared/steps";
-import { saveSession } from "./gym";
+import { saveOwnExercise, saveRoutine, saveSession } from "./gym";
 import { templateEntries } from "../shared/gymplan";
 import { exercise } from "../shared/gym";
 import { zonesFromLthr } from "../shared/zones";
@@ -118,4 +118,11 @@ export function seedDemoGym(db: Db, userId: number, today: ISODate) {
       });
     }
   }
+  // One routine of the demo runner's own and one own exercise, so the gym tab shows both kinds.
+  saveOwnExercise(db, userId, { name: "Sled push", load: "kg", pattern: "knee_double", step: 10 });
+  saveRoutine(db, userId, null, { name: "Upper body, short", tag: "upper", entries: [
+    { exercise: "bench_press", slot: "push", scheme: { sets: 3, low: 5, high: 8 } },
+    { exercise: "seated_row", slot: "pull_h", scheme: { sets: 3, low: 8, high: 12 } },
+    { exercise: "face_pull", slot: "rear_delt", scheme: { sets: 2, low: 12, high: 15 } },
+  ] });
 }

@@ -5,7 +5,6 @@ import { useFmt, useSettings } from "./prefs";
 import { Button, Dialog, ErrorText, InfoTip, Spinner, cn } from "./ui";
 import { TYPE_COLOR } from "./bits";
 import { addDays, weekNumber, weekday, type ISODate } from "@/shared/dates";
-import { sessionText } from "@/shared/blocktext";
 import { COACH } from "@/shared/coach";
 import { FORM, formPct } from "@/shared/load";
 import { DOUBLE, evaluate, GYM_MIN, growthBase, isTimed, markDoubles, NEXT, type DaysAdvice, spikeMax, stepsKm, thresholdSteps, type SuggestItem, type SuggestType, type Suggestion, type Try, type WeekEval, type WeekSeed, type Why } from "@/shared/nextweek";
@@ -250,7 +249,6 @@ function Editor({ seed, s, replaces, onClose, onApplied }: { seed: WeekSeed; s: 
   };
 
   const drag = useDayDrag((from, to) => swap(from, to));
-  const blockText = items.map((x) => sessionText({ type: x.type, distanceKm: isTimed(x.type) ? null : x.km, durationMin: x.durationMin, zone2: false, steps: x.steps }, fmt.units, stepLang)).join(", ");
 
   return (
     <div className="space-y-4">
@@ -283,10 +281,6 @@ function Editor({ seed, s, replaces, onClose, onApplied }: { seed: WeekSeed; s: 
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-2 text-sm">
-          <details className="min-w-0">
-            <summary className="cursor-pointer text-primary">{t("next.blockText")}</summary>
-            <pre className="mt-2 whitespace-pre-wrap rounded-md border border-border bg-muted px-3 py-2 font-mono text-xs">{blockText || "-"}</pre>
-          </details>
           <details className="min-w-0">
             <summary className="cursor-pointer text-primary">{t("next.how")}</summary>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">

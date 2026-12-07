@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SessionView } from "./compliance";
 import type { Workout } from "./types";
-import { explainsMiss, longRunCatchUp, primaryReason, recommend, reviewWeek } from "./weekreview";
+import { longRunCatchUp, primaryReason, recommend, reviewWeek } from "./weekreview";
 
 // Last week: Mon 9 – Sun 15 Nov 2026; "today" is Monday the 16th.
 const TODAY = "2026-11-16";
@@ -74,11 +74,6 @@ describe("reasons", () => {
     expect(primaryReason(["time", "stress", "sick"])).toBe("sick");
     expect(primaryReason(["travel", "time"])).toBe("travel");
     expect(primaryReason([])).toBeNull();
-  });
-
-  it("only 'other' leaves a miss unexplained", () => {
-    expect(explainsMiss(["other"])).toBe(false);
-    expect(explainsMiss(["time"])).toBe(true);
   });
 });
 
