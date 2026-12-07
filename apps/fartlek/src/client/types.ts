@@ -88,6 +88,8 @@ export interface ActivityDetail {
   gymSession: GymSessionFull | null;
   /** Estimated kcal of a run from the weight on its day; null for other sports or without a weigh-in. */
   kcal: number | null;
+  /** The weight the kcal estimate used. */
+  kcalKg: number | null;
   metrics: { zoneSecs: ZoneSecs | null; easyScore: number | null; load: ActivityLoad; trimp: number | null };
   detailStatus: string;
   detailError: string | null;

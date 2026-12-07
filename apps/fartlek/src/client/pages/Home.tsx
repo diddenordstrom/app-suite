@@ -7,6 +7,7 @@ import { useReloadOnSync, useSync } from "../garminSync";
 import { useFmt, useSettings } from "../prefs";
 import { HomeSkeleton } from "../skeletons";
 import { Badge, BusyButton, Button, Card, CardTitle, Dialog, EmptyState, ErrorText, InfoTip, Input, LineChart, Ring, SegmentedControl, Stat, Sparkline } from "../ui";
+import { fmtKg } from "../gymlog";
 import { EasyBadge, GearIcon, OutcomeBadge, StatusBadge, SyncIcon, fmtAgo, fmtCountdown, fmtDay, workoutText, painArea } from "../bits";
 import { locale, t, tm, tn } from "../i18n";
 import type { HomeData } from "../types";
@@ -413,7 +414,7 @@ function CheckinForm({ today, onSaved }: { today: string; onSaved: () => void })
       {scale("soreness", t("checkin.soreness"), t("checkin.sorenessHint"))}
       <label className="flex items-center justify-between gap-2 text-sm">
         <span>{t("weight.checkin")}</span>
-        <Input className="w-24 text-right" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} placeholder={last ? String(last.kg) : ""} />
+        <Input className="w-24 text-right" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} placeholder={last ? fmtKg(last.kg) : ""} />
       </label>
       <div className="flex items-center gap-2 pt-1">
         <BusyButton busy={save.busy} disabled={!Object.keys(v).length && !kg.trim()} onClick={() => save.run()}>{t("checkin.save")}</BusyButton>

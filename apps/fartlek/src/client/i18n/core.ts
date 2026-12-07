@@ -181,8 +181,8 @@ export const en = {
   "weight.chartInfo": "Your weigh-ins, with the blocks and races behind them. The line is the weigh-ins joined, not a smoothed trend.",
   "weight.empty": "No weigh-ins yet. Add one in the check-in on Home or in Settings.",
   "stat.kcal": "Energy",
-  "activity.kcalValue": "≈ {kcal} kcal",
-  "activity.kcalSub": "estimate at {kg} kg",
+  "activity.kcalValue": "≈ {kcal}",
+  "activity.kcalSub": "kcal at {kg} kg",
 
   "load.title": "Load",
   "load.fitness": "Fitness",
@@ -485,8 +485,8 @@ export const sv: Record<keyof typeof en, string> = {
   "weight.chartInfo": "Dina invägningar, med block och lopp bakom. Linjen binder ihop invägningarna, det är ingen utjämnad trend.",
   "weight.empty": "Inga invägningar än. Lägg till en i incheckningen på Hem eller i Inställningar.",
   "stat.kcal": "Energi",
-  "activity.kcalValue": "≈ {kcal} kcal",
-  "activity.kcalSub": "uppskattning vid {kg} kg",
+  "activity.kcalValue": "≈ {kcal}",
+  "activity.kcalSub": "kcal vid {kg} kg",
 
   "load.title": "Belastning",
   "load.fitness": "Kondition",

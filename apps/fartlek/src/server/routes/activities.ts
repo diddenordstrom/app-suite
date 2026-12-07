@@ -106,11 +106,13 @@ export function activityRoutes(db: Db, config: Config) {
     const est = thresholdOn(ctx.thresholds, a.date);
     const ivIdx = new Set(intervalLaps(laps, est?.paceSecPerKm).map((l) => l.index));
     const log = repo.getLog(db, ctx.userId, a.id);
+    const weights = repo.listWeights(db, ctx.userId);
     const step = stream ? Math.max(1, Math.ceil(stream.t.length / 400)) : 1;
     const row = db.select({ s: t.activities.detailStatus, e: t.activities.detailError }).from(t.activities).where(and(eq(t.activities.userId, ctx.userId), eq(t.activities.id, a.id))).get();
     return c.json({
       activity: a,
-      kcal: kcalOf(repo.listWeights(db, ctx.userId), a),
+      kcal: kcalOf(weights, a),
+      kcalKg: a.isRun ? weightOn(weights, a.date) : null,
       metrics: m,
       gymSession: gymSessionForActivity(db, ctx.userId, a),
       detailStatus: row?.s, detailError: row?.e,
