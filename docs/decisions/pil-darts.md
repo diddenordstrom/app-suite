@@ -99,6 +99,23 @@ Per player, for a chosen period (30 days, 90 days, all) and game (301/501 or Cri
 
 The group's home shows a top list (average over 30 days, wins–losses) and the latest matches.
 
+## Getting better (tips)
+
+A "Bli bättre" page, reached from the group's home, with two kinds of content.
+
+**Technique, drawn.** Short looping line drawings (thin strokes, no fills) that show how, step by step, with the current step highlighted in a list beside them. First the grip: two, three (default, the most common) or four fingers, with the thumb under the centre of gravity and a light hold. Stance and the throw (elbow still, forearm back, release, follow through) come next.
+
+- They are **animated SVG** in the app's own components, not GIFs or video: sharp at any size, a few kilobytes, drawn in the text colour so light and dark both work, and still under "reduce motion". Lottie was passed over because it needs an animation tool.
+- A realistic hand is hard to draw well in code, so the hand is stylised: outlined fingers only where they touch the dart, plus the contact points.
+
+**Patterns from your own darts.** Because every dart is stored, the app can tell a player what they do, not just how they score. Each tip is a short card with the numbers behind it and one thing to try:
+
+- **Spread around the target.** With more than 170 left nearly everyone aims at treble 20, so darts thrown then show a left or right pull (for example 1 taking 27 % against 5's 18 %). Aim is otherwise unknown; on checkout darts the suggested route gives it.
+- **Doubles:** hit rate per double, and which leave to set up ("leave 32 rather than 40").
+- **Dart by dart:** a weaker third dart, a slower start in the first rounds, and so on.
+
+Tips need enough darts behind them and show the period they are based on.
+
 ## Look
 
 Skymning like the rest of the suite, with a brass-gold signature (the colour of a dart barrel), Nunito, light and dark. The board itself keeps a dartboard's colours in both modes.
