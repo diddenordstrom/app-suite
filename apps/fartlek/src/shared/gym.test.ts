@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternatives, EXERCISES, exercise, fromExportName, PATTERNS, schemeFor, TEMPLATES } from "./gym";
+import { alternatives, EXERCISES, exercise, fromExportName, PATTERNS, schemeFor, GYM_TEMPLATES } from "./gym";
 import { bestSet, checkSession, chooseTemplate, improvements, latestByExercise, repeatEntries, suggestSets, volume, type GymSet } from "./gymplan";
 import { parseBoltCsv, parseCsv } from "./boltcsv";
 import type { Workout } from "./types";
@@ -14,7 +14,7 @@ describe("gym catalogue", () => {
     const aliases = EXERCISES.flatMap((e) => (e.aliases ?? []).map((a) => a.toLowerCase()));
     expect(new Set(aliases).size).toBe(aliases.length);
     expect(EXERCISES.every((e) => PATTERNS.includes(e.pattern))).toBe(true);
-    for (const tpl of Object.values(TEMPLATES)) {
+    for (const tpl of Object.values(GYM_TEMPLATES)) {
       for (const slot of tpl.slots) for (const c of slot.choices) expect(exercise(c).pattern, `${tpl.id} ${c}`).toBe(slot.pattern);
       for (const x of tpl.extras) expect(ids).toContain(x);
     }

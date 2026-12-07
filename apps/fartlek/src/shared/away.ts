@@ -1,5 +1,6 @@
 import { addDays, weekday, type ISODate } from "./dates";
 import type { WeekRole } from "./blockplan";
+import { floorHalf, r2 } from "./num";
 
 /*
  * Known absence (docs/decisions/fartlek-life-calendar.md): periods of days marked in advance, turned into what each plan week
@@ -63,7 +64,6 @@ export interface AwayWeek {
   keyOnly: boolean;
 }
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The periods' kind of a day (the strictest when periods overlap: off, then easy, then nolong), with the period. */
 function kindOn(periods: AwayPeriod[], d: ISODate): AwayPeriod | null {
@@ -147,7 +147,6 @@ export function awayRoles(roles: WeekRole[], heavy: boolean[], heavyBefore = fal
  */
 export function awayKm(km: number, role: WeekRole, levelKm: number, a: AwayWeek | null | undefined, lighterShare: number): number {
   if (!a) return km;
-  const floorHalf = (n: number) => Math.floor(n * 2) / 2 + 0;
   if (a.keyOnly) return floorHalf(km * AWAY.keyShare);
   if (a.heavy && role === "lighter") return floorHalf(levelKm * Math.min(a.share, lighterShare));
   return Math.min(km, floorHalf(km * a.share));

@@ -1,5 +1,4 @@
 import { FORM, plannedDayLoad, SPORT_FACTORS, type DayLoad } from "./load";
-import { READINESS } from "./recovery";
 import type { WorkoutSteps } from "./steps";
 import type { Threshold, WorkoutType } from "./types";
 
@@ -17,8 +16,12 @@ export const COACH = {
    */
   goal: FORM.building,
   floor: FORM.heavy,
-  /** Weekly km ramp (week / mean of it and the 3 before): planned weeks stay under `rampCap`, above `rampRisk` is flagged. */
-  rampCap: READINESS.km.from,
+  /**
+   * Weekly km ramp (week / mean of it and the 3 before): planned weeks stay under `rampCap`, above `rampRisk` is flagged.
+   * The same 1.3 as Dagsform's acute:chronic deduction starts at (`READINESS.km.from`), but the engine's own value:
+   * tuning Dagsform no longer moves the block's km cap.
+   */
+  rampCap: 1.3,
   rampRisk: 1.4,
   /** A planned week adds at most this much on the week before. */
   weekGrowth: 1.1,

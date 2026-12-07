@@ -1,7 +1,7 @@
 import { KM_PER_MI, fromUserDist, toUserDist, type Units } from "./format";
 import { stepIntensity } from "./load";
 import { thresholdSteps } from "./nextweek";
-import { flattenSteps, resolveTarget, stridesRepeat, withStrides, type StepDef, type StepItem, type StepRefs, type StepRole, type StepTarget, type WorkoutSteps } from "./steps";
+import { easyPaceOf, flattenSteps, resolveTarget, stridesRepeat, withStrides, type StepDef, type StepItem, type StepRefs, type StepRole, type StepTarget, type WorkoutSteps } from "./steps";
 import type { Threshold, WorkoutType } from "./types";
 
 /*
@@ -159,7 +159,7 @@ export interface Segment { min: number; intensity: number; role: StepRole; targe
 function minutesOf(def: StepDef, refs: StepRefs): number {
   if (def.min != null) return def.min;
   const r = resolveTarget(def, refs);
-  const easy = refs.easyPace ?? (refs.thresholdPace ? refs.thresholdPace * 1.25 : 360);
+  const easy = easyPaceOf(refs);
   const pace = r.pace ? (r.pace[0] + r.pace[1]) / 2 : def.target?.kind === "jog" ? easy + 20 : easy;
   return ((def.km ?? 0) * pace) / 60;
 }

@@ -1,6 +1,7 @@
 import { addDays, daysBetween, type ISODate } from "./dates";
-import { exercise, schemeFor, TEMPLATE_IDS, TEMPLATES, type Pattern, type Scheme, type TemplateId } from "./gym";
+import { exercise, schemeFor, TEMPLATE_IDS, GYM_TEMPLATES, type Pattern, type Scheme, type TemplateId } from "./gym";
 import { KEY_TYPES, type Msg, type Workout } from "./types";
+import { r2 } from "./num";
 
 /*
  * The gym module's logic (docs/decisions/fartlek-gym-module.md): what to put in each set from last time,
@@ -81,7 +82,6 @@ export function latestByExercise(rows: SetRow[]): Record<string, LastTime> {
 export type Change = "up" | "same" | "new";
 export interface Suggestion { sets: GymSet[]; change: Change }
 
-const round = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * Double progression: when every work set last time reached the top of the range, go up one step
@@ -105,7 +105,7 @@ export function suggestSets(id: string, scheme: Scheme = schemeFor(id), last: La
   const allTop = work.length >= n && work.every((x) => (x.reps ?? 0) >= scheme.high);
   if (allTop) {
     if (kg == null || e.load === "bw" && e.step === 0) return { change: "up", sets: make((i) => ({ kg, reps: (at(i).reps ?? scheme.low) + 1, seconds: null })) };
-    return { change: "up", sets: make(() => ({ kg: round(kg + e.step), reps: scheme.low, seconds: null })) };
+    return { change: "up", sets: make(() => ({ kg: r2(kg + e.step), reps: scheme.low, seconds: null })) };
   }
   return { change: "same", sets: make((i) => ({ kg, reps: at(i).kg === topKg || kg == null ? at(i).reps ?? scheme.low : scheme.low, seconds: null })) };
 }
@@ -129,7 +129,7 @@ export function chooseTemplate(date: ISODate, workouts: Workout[], lastTemplate:
 
 /** The first choice of each slot in a template, with its scheme. */
 export function templateEntries(id: TemplateId): { exercise: string; slot: Pattern; scheme: Scheme }[] {
-  return TEMPLATES[id].slots.map((s) => ({ exercise: s.choices[0], slot: s.pattern, scheme: s.scheme }));
+  return GYM_TEMPLATES[id].slots.map((s) => ({ exercise: s.choices[0], slot: s.pattern, scheme: s.scheme }));
 }
 
 /**
@@ -166,7 +166,7 @@ export function improvements(entries: GymEntry[], last: Record<string, LastTime>
     const now = bestSet(e.sets);
     const prev = last[e.exercise] ? bestSet(last[e.exercise].sets) : null;
     if (!now || !prev) return [];
-    const kg = round((now.kg ?? 0) - (prev.kg ?? 0));
+    const kg = r2((now.kg ?? 0) - (prev.kg ?? 0));
     const reps = (now.reps ?? 0) - (prev.reps ?? 0);
     const seconds = (now.seconds ?? 0) - (prev.seconds ?? 0);
     const better = kg > 0 || (kg === 0 && (reps > 0 || seconds > 0));

@@ -6,7 +6,7 @@ import { Button, Card, CardTitle, Dialog, ErrorText, IconButton, Input, Segmente
 import { fmtDay } from "../bits";
 import { locale, t, tm, type MsgKey } from "../i18n";
 import { addWorkSet, clock, entryFor, restTarget, saveRest, matchesSearch, moveItem, exName, fmtKg, loadDraft, newClientId, patchSet, patternName, planText, queue, saveDraft, setsText, toInput, useOutbox, workNumber, type Draft, type DraftEntry } from "../gymlog";
-import { alternatives, customId, exercise, EXERCISES, known, TEMPLATE_IDS, TEMPLATES, type TemplateId } from "@/shared/gym";
+import { alternatives, customId, exercise, EXERCISES, known, TEMPLATE_IDS, GYM_TEMPLATES, type TemplateId } from "@/shared/gym";
 import { repeatEntries, startEntries, suggestSets, volume, workSetCount, type GymDay, type GymSessionFull, type SetKind, type GymSessionInput, type Improvement, type LastTime } from "@/shared/gymplan";
 import { todayIn } from "@/shared/dates";
 
@@ -85,7 +85,7 @@ function Setup({ day, draft, setDraft, rebuild }: { day: GymDay; draft: Draft; s
   const own = draft.template ? day.layouts?.[tpl] : undefined;
   const [swapAt, setSwapAt] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
-  const minutes = TEMPLATES[tpl].minutes;
+  const minutes = GYM_TEMPLATES[tpl].minutes;
   const replace = (i: number, e: DraftEntry) => setDraft({ ...draft, entries: draft.entries.map((x, j) => (j === i ? e : x)) });
   // Reordering: drag a row by its handle (pointer events, so touch works too), or arrow keys on the handle.
   const listRef = useRef<HTMLUListElement>(null);
@@ -158,7 +158,7 @@ function Setup({ day, draft, setDraft, rebuild }: { day: GymDay; draft: Draft; s
       </p>
 
       <SwapDialog day={day} draft={draft} at={swapAt} onClose={() => setSwapAt(null)} onPick={(i, e) => { replace(i, e); setSwapAt(null); }} />
-      <PickDialog open={adding} title={t("gym.addTitle")} day={day} suggestions={TEMPLATES[tpl].extras} onClose={() => setAdding(false)}
+      <PickDialog open={adding} title={t("gym.addTitle")} day={day} suggestions={GYM_TEMPLATES[tpl].extras} onClose={() => setAdding(false)}
         onPick={(id) => { setDraft({ ...draft, entries: [...draft.entries, entryFor(id, null, null, day.last[id])] }); setAdding(false); }} />
     </div>
   );
@@ -271,7 +271,7 @@ function Active({ day, draft, setDraft, onFinished }: { day: GymDay; draft: Draf
       <button type="button" className="w-full py-2 text-sm text-muted-foreground underline" onClick={() => { if (window.confirm(t("gym.discardConfirm"))) setDraft(null); }}>{t("gym.discard")}</button>
 
       <SwapDialog day={day} draft={draft} at={swapAt} onClose={() => setSwapAt(null)} onPick={(i, ne) => { update(i, () => ne); setSwapAt(null); setFocus({ e: i, s: 0 }); }} />
-      <PickDialog open={adding} title={t("gym.addTitle")} day={day} suggestions={draft.template ? TEMPLATES[draft.template].extras : []} onClose={() => setAdding(false)}
+      <PickDialog open={adding} title={t("gym.addTitle")} day={day} suggestions={draft.template ? GYM_TEMPLATES[draft.template].extras : []} onClose={() => setAdding(false)}
         onPick={(id) => { setDraft({ ...draft, entries: [...draft.entries, entryFor(id, null, null, day.last[id])] }); setFocus({ e: draft.entries.length, s: 0 }); setAdding(false); }} />
     </div>
   );
@@ -455,7 +455,7 @@ function Stepper({ what, value, step, decimals, onChange, className }: { what: s
 
 function SwapDialog({ day, draft, at, onClose, onPick }: { day: GymDay; draft: Draft; at: number | null; onClose: () => void; onPick: (i: number, e: DraftEntry) => void }) {
   const e = at == null ? null : draft.entries[at];
-  const ranked = e && draft.template ? TEMPLATES[draft.template].slots.find((s) => s.pattern === e.slot)?.choices ?? [] : [];
+  const ranked = e && draft.template ? GYM_TEMPLATES[draft.template].slots.find((s) => s.pattern === e.slot)?.choices ?? [] : [];
   const options = e ? alternatives(e.exercise, ranked) : [];
   return (
     <PickDialog open={e != null} title={t("gym.swapTitle")} intro={t("gym.swapBody")} day={day} suggestions={options} onClose={onClose}

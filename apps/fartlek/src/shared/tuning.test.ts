@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { build, daysFor, type Shape, type WeekSeed } from "./nextweek";
-import { longShareAt, parseTuning, resolveTuning, TUNE, TUNE_FIELDS, TUNE_RANGE, tune, withTuning } from "./tuning";
+import { longShareAt, parseTuning, resolveTuning, TAPER, TUNE, TUNE_FIELDS, TUNE_RANGE, tune, withTuning } from "./tuning";
 
 type Range = { min: number; max: number; step: number };
 type Tree = { [k: string]: number | Range | Tree };
@@ -15,6 +15,11 @@ function inside(values: Tree, range: Tree, path = ""): string[] {
 }
 
 describe("tuning", () => {
+  it("tries taper depths that walk the Races page's cut range, the taper week 20 points above the race week", () => {
+    expect(TAPER.depths).toEqual([[0.8, 0.6], [0.75, 0.55], [0.7, 0.5], [0.65, 0.45], [0.6, 0.4], [0.55, 0.35]]);
+    expect(1 - TAPER.depths[0][1]).toBeCloseTo(TAPER.cut[0]);
+    expect(1 - TAPER.depths.at(-2)![1]).toBeCloseTo(TAPER.cut[1]);
+  });
   it("keeps every default inside its range", () => {
     expect(inside(TUNE as unknown as Tree, TUNE_RANGE as unknown as Tree)).toEqual([]);
   });

@@ -272,6 +272,10 @@ export interface StepRefs {
   easyPace: number | null;
 }
 
+/** The easy pace (sec/km) to estimate with: the runner's typical one, else 25 % slower than threshold, else 6:00/km. */
+export const easyPaceOf = (refs: Pick<StepRefs, "easyPace" | "thresholdPace">): number =>
+  refs.easyPace ?? (refs.thresholdPace ? refs.thresholdPace * 1.25 : 360);
+
 export interface ResolvedTarget {
   /** Seconds per km, fast end first. */
   pace: [number, number] | null;
@@ -322,7 +326,7 @@ export function resolveTarget(def: StepDef, refs: StepRefs): ResolvedTarget {
 function estimatePace(def: StepDef, refs: StepRefs): number {
   const r = resolveTarget(def, refs);
   if (r.pace) return (r.pace[0] + r.pace[1]) / 2;
-  const easy = refs.easyPace ?? (refs.thresholdPace ? refs.thresholdPace * 1.25 : 360);
+  const easy = easyPaceOf(refs);
   return def.target?.kind === "jog" ? easy + 20 : easy;
 }
 

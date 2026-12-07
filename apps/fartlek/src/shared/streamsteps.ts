@@ -1,5 +1,5 @@
 import type { Lap, Stream } from "./types";
-import { flattenSteps, resolveTarget, type FlatStep, type StepRefs, type WorkoutSteps } from "./steps";
+import { easyPaceOf, flattenSteps, resolveTarget, type FlatStep, type StepRefs, type WorkoutSteps } from "./steps";
 import { matchSteps, type StepMatch, type StepMatchResult } from "./stepmatch";
 import { gradeFactor } from "./gap";
 
@@ -147,7 +147,7 @@ interface Plan { hard: boolean; byDistance: boolean; amount: number; expS: numbe
 function planOf(flat: FlatStep[], refs: StepRefs): Plan[] {
   return flat.map((f) => {
     const r = resolveTarget(f.def, refs);
-    const easy = refs.easyPace ?? (refs.thresholdPace ? refs.thresholdPace * 1.25 : 360);
+    const easy = easyPaceOf(refs);
     const pace = r.pace ? (r.pace[0] + r.pace[1]) / 2 : f.def.target?.kind === "jog" ? easy + 20 : easy;
     const byDistance = f.def.min == null;
     const amount = byDistance ? (f.def.km ?? 0) * 1000 : f.def.min! * 60;

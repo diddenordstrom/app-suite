@@ -17,6 +17,7 @@ import { NEXT, type SuggestItem } from "../../shared/nextweek";
 import type { PlanPhase } from "../../shared/raceplan";
 import { BLOCK_KINDS, type Block, type Race, type Workout } from "../../shared/types";
 import { body, date, idParam, num, optStr, router, BadRequest } from "./util";
+import { r1 } from "../../shared/num";
 
 /*
  * "Föreslå block" and "Räkna om resten" (docs/decisions/fartlek-block-goals.md).
@@ -26,7 +27,6 @@ import { body, date, idParam, num, optStr, router, BadRequest } from "./util";
  * GET /blocks/:id/replan re-plans the weeks of a running block that haven't started toward its goal; POST writes it.
  */
 
-const r1 = (n: number) => Math.round(n * 10) / 10;
 const BACKOFF_NOTE = "backoff";
 const TAPER_NOTE = "taper";
 const RECOVERY_NOTE = "recovery";

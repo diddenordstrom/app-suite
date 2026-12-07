@@ -109,7 +109,8 @@ export interface Durability {
 }
 
 const WARMUP_S = 5 * 60;
-const MIN_DURABILITY_S = 75 * 60;
+/** Runs shorter than this (75 min) have no durability read: too short to drift. */
+export const MIN_DURABILITY_S = 75 * 60;
 const MIN_SAMPLES_PER_THIRD = 60;
 
 /**

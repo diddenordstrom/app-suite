@@ -1,6 +1,6 @@
 import type { GymSessionFull } from "@/shared/gymplan";
 import type { Feel, KeyFix, LowFormPlan, MovePlan, TooHard } from "@/shared/today";
-import type { InjuryStop } from "@/shared/recovery";
+import type { InjuryStop } from "@/shared/racephase";
 import type { CatchUp, WeekReview } from "@/shared/weekreview";
 import type { MonthStatus, SessionView, WeekStatus, WeekSummary } from "@/shared/compliance";
 import type { ActivityLoad, PmcPoint } from "@/shared/load";

@@ -10,14 +10,13 @@ import { thresholdOn } from "../../shared/threshold";
 import { KEY_TYPES, RUN_WORKOUT_TYPES, type Activity } from "../../shared/types";
 import { AHEAD_WEEKS, MIN_WEEKS, rampOver, type BandSecs, type Period, type PeriodTotals, type RunRow, type StatsResponse, type StatsWeek } from "../../shared/periodstats";
 import { BadRequest, isDate, router } from "./util";
+import { r1, r2 } from "../../shared/num";
 
 /** Longest period accepted, in days. */
 export const MAX_PERIOD_DAYS = 400;
 /** The longest span the two periods may cover together. */
 export const MAX_TIMELINE_DAYS = 3 * 366;
 
-const round1 = (n: number) => Math.round(n * 10) / 10;
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** This month from day 1 to today, against the same day numbers of last month. */
 export function defaultPeriods(today: ISODate): { a: Period; b: Period } {
@@ -70,7 +69,7 @@ function planOf(ctx: Ctx, p: Period): { plan: PeriodTotals["plan"]; kinds: Map<s
       if (wo.type === "long") { plan.long++; if (done) plan.doneLong++; }
     }
   }
-  return { plan: { ...plan, km: round1(plan.km), doneKm: round1(plan.doneKm) }, kinds };
+  return { plan: { ...plan, km: r1(plan.km), doneKm: r1(plan.doneKm) }, kinds };
 }
 
 /**
@@ -116,8 +115,8 @@ function weeksOf(ctx: Ctx, a: Period, ahead: "block" | "weeks", bandsOf: (x: Act
     const future = w.weekStart > thisWeek, current = w.weekStart === thisWeek;
     return [{
       weekStart: w.weekStart, week: weekNumber(w.weekStart),
-      km: future ? 0 : round1(w.actualKm), plannedKm: w.targetKm != null ? round1(w.targetKm) : null, current, future,
-      longestKm: round1(Math.max(0, ...inWeek.map((x) => x.distanceM)) / 1000),
+      km: future ? 0 : r1(w.actualKm), plannedKm: w.targetKm != null ? r1(w.targetKm) : null, current, future,
+      longestKm: r1(Math.max(0, ...inWeek.map((x) => x.distanceM)) / 1000),
       intensity: { low: Math.round(intensity.low), mid: Math.round(intensity.mid), high: Math.round(intensity.high) },
       ramp: future || current ? rampOver(w.targetKm, [sums[i - 1]?.targetKm ?? null, sums[i - 2]?.targetKm ?? null]) : null,
     }];
@@ -143,7 +142,7 @@ export function statsFor(db: Db, userId: number, q: Parameters<typeof parsePerio
   const formOn = (p: Period): PeriodTotals["form"] => {
     const end = p.to > ctx.today ? ctx.today : p.to;
     const pt = pmc.findLast((x) => x.date <= end);
-    return pt && pt.ctl > 0 ? { date: pt.date, ctl: round1(pt.ctl), atl: round1(pt.atl), tsb: round1(pt.tsb), formPct: Math.round(pt.formPct) } : null;
+    return pt && pt.ctl > 0 ? { date: pt.date, ctl: r1(pt.ctl), atl: r1(pt.atl), tsb: r1(pt.tsb), formPct: Math.round(pt.formPct) } : null;
   };
 
   const side = (p: Period) => {
@@ -151,14 +150,14 @@ export function statsFor(db: Db, userId: number, q: Parameters<typeof parsePerio
       .sort((x, y) => y.startTimeLocal.localeCompare(x.startTimeLocal));
     const { plan, kinds } = planOf(ctx, p);
     const list: RunRow[] = runs.map((x) => ({
-      id: x.id, date: x.date, name: x.name, distanceKm: round2(x.distanceM / 1000), durationS: x.durationS, kind: kinds.get(x.id) ?? null, bands: bandsOf(x),
+      id: x.id, date: x.date, name: x.name, distanceKm: r2(x.distanceM / 1000), durationS: x.durationS, kind: kinds.get(x.id) ?? null, bands: bandsOf(x),
     }));
     const sum = sumBands(list.map((r) => r.bands));
     const totals: PeriodTotals = {
       ...sum, period: p, runs: runs.length,
       durationS: Math.round(runs.reduce((s, x) => s + x.durationS, 0)),
-      distanceKm: round1(runs.reduce((s, x) => s + x.distanceM, 0) / 1000),
-      longestKm: round1(Math.max(0, ...runs.map((x) => x.distanceM)) / 1000),
+      distanceKm: r1(runs.reduce((s, x) => s + x.distanceM, 0) / 1000),
+      longestKm: r1(Math.max(0, ...runs.map((x) => x.distanceM)) / 1000),
       easyShare: easyShareOf(sum), plan, form: formOn(p),
     };
     return { totals, list };

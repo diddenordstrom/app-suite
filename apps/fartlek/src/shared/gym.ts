@@ -134,7 +134,7 @@ const s = (pattern: Pattern, sets: number, low: number, high: number, choices: s
  * B: upper body. C: gentle, for a day with a niggle (slow step-downs, holds, no heavy load on the knee).
  * F: full body, for a week with one gym session: legs and prevention first, then a press and a row.
  */
-export const TEMPLATES: Record<TemplateId, Template> = {
+export const GYM_TEMPLATES: Record<TemplateId, Template> = {
   A: {
     id: "A", minutes: 45, extras: ["leg_extension", "tibialis_raise", "copenhagen_plank"], slots: [
       s("knee_single", 3, 8, 10, ["bulgarian_split_squat", "step_up", "single_leg_press"]),
@@ -180,7 +180,7 @@ export const TEMPLATES: Record<TemplateId, Template> = {
 /** The scheme for an exercise outside a slot (added by hand): what its pattern gets in a template, else 3 × 8–12. */
 export function schemeFor(id: string): Scheme {
   const e = exercise(id);
-  for (const tpl of Object.values(TEMPLATES)) {
+  for (const tpl of Object.values(GYM_TEMPLATES)) {
     const slot = tpl.slots.find((x) => x.pattern === e.pattern);
     if (slot) return e.load === "time" ? { sets: 3, low: 20, high: 45 } : slot.scheme.low >= 20 ? { sets: 3, low: 10, high: 15 } : slot.scheme;
   }

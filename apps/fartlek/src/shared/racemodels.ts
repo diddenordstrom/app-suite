@@ -6,8 +6,9 @@
  */
 import type { Stream } from "./types";
 
-export const HALF_M = 21097.5;
-export const MARATHON_M = 42195;
+import { MARATHON_M } from "./distances";
+
+export { HALF_M, MARATHON_M } from "./distances";
 const MILE_M = 1609.344;
 
 /**

@@ -12,7 +12,7 @@ import { PROPOSAL_DAYS, proposeThreshold, rangeCheck, sessionPoint, thresholdOn,
 import { gradeEasy, paceInBand } from "../../shared/zones";
 import { trustedRatio } from "../../shared/gap";
 import { compareWithThreshold, csZones } from "../../shared/criticalspeed";
-import { carbsPerHour, durability, fuelAdvice, giScore } from "../../shared/activitylog";
+import { carbsPerHour, durability, fuelAdvice, giScore, MIN_DURABILITY_S } from "../../shared/activitylog";
 import { longestStep } from "../../shared/blocks";
 import { longRunCatchUp, reviewWeek } from "../../shared/weekreview";
 import { hardSession, keyFixes, lowFormPlan, missedSessions, movePlan, rebalance, todaySessions, tooFastEasy, tooHardPlan, TODAY } from "../../shared/today";
@@ -239,7 +239,7 @@ export function overviewRoutes(db: Db) {
       if (!l || gPerH == null) return [];
       return [{ id: a.id, date: a.date, name: a.name, minutes: Math.round(a.durationS / 60), carbsG: l.carbsG!, gPerH, gi: giScore(l), nausea: l.nausea, bloating: l.bloating, cramps: l.cramps, feel: l.feel }];
     });
-    const durable = oldestFirst.filter((a) => a.isRun && a.hasDetail && a.durationS >= 75 * 60).flatMap((a) => {
+    const durable = oldestFirst.filter((a) => a.isRun && a.hasDetail && a.durationS >= MIN_DURABILITY_S).flatMap((a) => {
       const d = durability(repo.getStream(db, ctx.userId, a.id));
       return d ? [{ id: a.id, date: a.date, name: a.name, km: a.distanceM / 1000, driftPct: d.driftPct, thirds: d.thirds }] : [];
     });

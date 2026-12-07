@@ -7,11 +7,8 @@ import { stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_MIN, withStri
 import type { SessionView } from "./compliance";
 import type { Threshold } from "./types";
 import { longShareAt, tune } from "./tuning";
+import { floorHalf, half, r1, r2 } from "./num";
 
-const half = (n: number) => Math.round(n * 2) / 2;
-const floorHalf = (n: number) => Math.floor(n * 2) / 2;
-const r1 = (n: number) => Math.round(n * 10) / 10;
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /*
  * "Suggest next week" (docs/decisions/fartlek-suggest-week.md, fartlek-key-sessions-first.md): the key
