@@ -1,6 +1,6 @@
 ---
 title: Pil, a manual dart scorer with shared statistics per group
-summary: Spec for the darts app: groups joined by code instead of login, tap-the-board input, X01 and Cricket rules, every dart stored, statistics; mock first
+summary: Spec for the darts app: groups joined by code instead of login, tap-the-board input, X01 and Cricket rules, every dart stored, statistics for both games; mock first
 type: decision
 status: accepted
 updated: 2026-12-07
@@ -64,16 +64,29 @@ Two input modes, switchable during a match:
 
 ## Statistics
 
-Per player, for a chosen period (30 days, 90 days, all):
+Per player, for a chosen period (30 days, 90 days, all) and game (301/501 or Cricket, a switch on the page). The two games are kept apart because their numbers do not compare.
+
+**301 / 501:**
 
 - 3-dart average, and the average of the first nine darts.
-- Wins and losses, and head to head against each opponent.
+- Wins and losses.
 - Darts per won leg (average and best leg).
 - Checkout percentage (doubles hit over attempts) and highest checkout.
 - Number of 180s, 140+ and 100+.
 - Favourite double and its hit rate.
-- A line chart of average per match over time, with the group's average as a dashed reference line; tapping shows that match.
-- The player's latest matches.
+- A line chart of average per match over time.
+
+**Cricket:**
+
+- Marks per round (MPR): marks on 15–20 and the bull per round of three darts (a treble is three marks, the inner bull two). Also the MPR of the first three rounds.
+- Wins and losses.
+- Rounds per won leg (average and best leg).
+- Points per leg, scored on numbers the player closed first.
+- Rounds with 5, 7 and 9 marks.
+- Favourite number (most marks) and its share of all marks.
+- A line chart of MPR per match over time.
+
+**Both:** the chart has the group's figure for the same game and period as a dashed reference line, a trend against the first half of the period, and tapping shows that match. Below it come head to head against each opponent and the player's latest matches in that game.
 
 The group's home shows a top list (average over 30 days, wins–losses) and the latest matches.
 
@@ -83,6 +96,5 @@ Skymning like the rest of the suite, with a brass-gold signature (the colour of 
 
 ## Open questions
 
-- Cricket in the statistics: marks per round (MPR) over time, probably behind an X01 / Cricket switch on the statistics page.
 - Whether to add a demo mode with a made-up group, like the other apps with data.
 - Changing or revoking a group's code.

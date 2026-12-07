@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-07 · decision · Pil: Cricket in the statistics ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Pil: a manual dart scorer with statistics per group ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: one easy rule, zones 1–2 at 80 % ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Fartlek: Connections as one kind of row in two groups ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-07 · decision · Fartlek: back off Garmin's token requests after a refusal ([log/2026-12.md](log/2026-12.md))
 - 2026-12-06 · decision · Fartlek: intervals.icu can stand in for Garmin as the source ([log/2026-12.md](log/2026-12.md))
 - 2026-12-06 · decision · Fartlek: cross sessions name their sport, yoga carries no load, icons per session type ([log/2026-12.md](log/2026-12.md))
-- 2026-12-06 · decision · Fartlek: FIT upload and a Connections section in Settings ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -88,7 +88,7 @@
 - [Metric explanations live in ⓘ tips, not in the tours](decisions/metric-info-tips.md): Values like CTL/ATL/TSB get a short ⓘ explanation next to them; tours only point to the ⓘ; no separate glossary page _(decision · accepted · 2026-11-14)_
 - [Apps never answer 502 or 504 themselves](decisions/no-502-behind-cloudflare.md): Cloudflare replaces an origin 502/504 with its own HTML page, so upstream failures use 424 and the client tolerates non-JSON answers _(decision · accepted · 2026-12-04)_
 - [app-suite is open source under MIT, with the wiki included](decisions/open-source.md): Why the repo went public, what was scrubbed first (home coordinates, homelab services outside the suite), why docs/ stays in the repo, and what stays private _(decision · accepted · 2026-12-01)_
-- [Pil, a manual dart scorer with shared statistics per group](decisions/pil-darts.md): Spec for the darts app: groups joined by code instead of login, tap-the-board input, X01 and Cricket rules, every dart stored, statistics; mock first _(decision · accepted · 2026-12-07)_
+- [Pil, a manual dart scorer with shared statistics per group](decisions/pil-darts.md): Spec for the darts app: groups joined by code instead of login, tap-the-board input, X01 and Cricket rules, every dart stored, statistics for both games; mock first _(decision · accepted · 2026-12-07)_
 - [Portfolio is a static app in the suite](decisions/portfolio-app.md): apps/portfolio presents the apps and links to <app>.didrik.dev and blog.didrik.dev; it shows the apps, not the source _(decision · accepted · 2026-12-01)_
 - [Test the release, not only the code, before it reaches main](decisions/release-testing.md): Proposed CI gates now that Dependabot merges weekly and the apps have real users - image smoke test on PRs, checked deploys, E2E smoke per app, migrations against old data _(decision · open · 2026-11-11)_
 - [runplan plans in training blocks](decisions/runplan-training-blocks.md): Blocks replace phases; the plan is written, edited as text and judged per block; races are reminders with taper suggestions _(decision · accepted · 2026-11-24)_
