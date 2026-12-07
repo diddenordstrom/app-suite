@@ -1,0 +1,11 @@
+/*
+ * Pil's look on top of the suite palette (@homelab/ui/skymning.css): brass gold as its
+ * signature, for the board and the scoreboard. Components reference only semantic token names.
+ */
+@import "@homelab/ui/skymning.css";
+
+:root {
+  --signature: light-dark(#a06d0b, #d9a441);
+  --signature-soft: light-dark(#f8ebcb, #3a2c12);
+  --signature-foreground: light-dark(#6a4806, #f3d58c);
+}

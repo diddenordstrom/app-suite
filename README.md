@@ -13,6 +13,7 @@ Every app is a PWA in Swedish and English and stores its data in a single SQLite
 | [Etapp](apps/etapp) | Roadtrip planner: days, stops and nights, shared by invite link | [try it](https://etapp.didrik.dev/demo) |
 | [Autarki](apps/garden) | Self-sufficiency garden planner with calorie accounting and succession planting | |
 | [Brygga](apps/brygga) | FIRE / bridge calculator: when can you stop working? No login, numbers stay in the browser | |
+| [Pil](apps/pil) | Manual darts scorer with statistics per gang (group); join with a code, no login | |
 | [Portfolio](apps/portfolio) | Static showcase of the apps above | |
 
 The demos give each visitor a throwaway account, so no sign-up is needed.
@@ -56,6 +57,7 @@ Dev mode signs you in automatically, so no identity provider is needed. Several 
 | `npm run dev:etapp` | Etapp | 3200 | 5190 |
 | `npm run dev:portfolio` | Portfolio | 3300 | 5200 |
 | `npm run dev:brygga` | Brygga | 3400 | 5210 |
+| `npm run dev:pil` | Pil | 3600 | 5220 |
 | `npm run dev:garden` | Autarki | 3500 | 4200 |
 
 Open the web port in a browser. Each app has its own `.env.example` with the settings it reads.

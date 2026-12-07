@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import { MARKS, cn } from "../ui";
 import { ButtonLink } from "./ButtonLink";
 import { ArrowUpRight, Check } from "./icons";
-import { BryggaPreview, EtappPreview, GardenPreview, FartlekPreview, KvittPreview } from "./previews";
+import { BryggaPreview, EtappPreview, GardenPreview, FartlekPreview, KvittPreview, PilPreview } from "./previews";
 
 const PREVIEWS: Record<AppId, ComponentType> = {
   etapp: EtappPreview,
@@ -12,6 +12,7 @@ const PREVIEWS: Record<AppId, ComponentType> = {
   kvitt: KvittPreview,
   garden: GardenPreview,
   brygga: BryggaPreview,
+  pil: PilPreview,
 };
 
 const FEATURES = ["f1", "f2", "f3"] as const;

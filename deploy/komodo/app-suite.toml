@@ -140,6 +140,18 @@ build_args = "APP=brygga"
 image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
 webhook_enabled = false # only the release procedure builds
 
+[[build]]
+name = "pil"
+description = "ghcr.io/diddenordstrom/pil, built from the root Dockerfile"
+[build.config]
+builder = "marvin"
+git_account = "diddenordstrom"
+repo = "diddenordstrom/app-suite"
+branch = "main"
+build_args = "APP=pil"
+image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
+webhook_enabled = false # only the release procedure builds
+
 # One app per stage, so marvin builds one image at a time next to the running apps.
 [[procedure]]
 name = "release"
@@ -167,6 +179,10 @@ executions = [{ execution.type = "RunBuild", execution.params.build = "portfolio
 [[procedure.config.stage]]
 name = "Build brygga"
 executions = [{ execution.type = "RunBuild", execution.params.build = "brygga", enabled = true }]
+
+[[procedure.config.stage]]
+name = "Build pil"
+executions = [{ execution.type = "RunBuild", execution.params.build = "pil", enabled = true }]
 
 [[procedure.config.stage]]
 name = "Deploy"

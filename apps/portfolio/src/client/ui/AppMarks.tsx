@@ -64,10 +64,25 @@ export function BryggaMark({ className }: Props) {
   );
 }
 
+/** Pil: a dart in its signature colour. */
+export function PilMark({ className }: Props) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+      <MarkTile rx={9} accent="var(--sg)" />
+      <g fill="none" stroke="var(--brand-foreground)" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M9 23 L23 9" strokeWidth="3.2" />
+        <path d="M23 9 L27 5" strokeWidth="1.8" />
+        <path d="M9 23 L5 27 M9 23 L5 19 M9 23 L13 27" strokeWidth="1.8" />
+      </g>
+    </svg>
+  );
+}
+
 export const MARKS: Record<AppId, ComponentType<Props>> = {
   etapp: EtappMark,
   fartlek: FartlekMark,
   kvitt: KvittMark,
   garden: GardenMark,
   brygga: BryggaMark,
+  pil: PilMark,
 };

@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [fartlek, kvitt, etapp, garden, portfolio, brygga]
+        app: [fartlek, kvitt, etapp, garden, portfolio, brygga, pil]
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -97,7 +97,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [fartlek, kvitt, etapp, garden, portfolio, brygga]
+        app: [fartlek, kvitt, etapp, garden, portfolio, brygga, pil]
     steps:
       - uses: actions/checkout@v7
       # Only rebuild an app's image when it, a shared package, or the build setup changed.

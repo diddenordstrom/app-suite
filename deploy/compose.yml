@@ -124,6 +124,16 @@ services:
       traefik.http.routers.brygga.rule: Host(`brygga.${DOMAIN}`)
       traefik.http.services.brygga.loadbalancer.server.port: "3000"
 
+  pil:
+    <<: *app
+    image: ghcr.io/diddenordstrom/pil:latest
+    container_name: pil
+    volumes: ["${DATA_DIR}/pil:/data"] # app.db, once Pil has a database
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.pil.rule: Host(`pil.${DOMAIN}`)
+      traefik.http.services.pil.loadbalancer.server.port: "3000"
+
 networks:
   proxy:
     external: true # shared with cloudflared, Traefik and Komodo (`docker network create proxy` if it doesn't exist)

@@ -26,6 +26,7 @@
 .app-fartlek { --sg: light-dark(#e05a44, #ff8b77); --sg-soft: light-dark(#fcdcd5, #5a2a24); --sg-fg: light-dark(#962f20, #ffc2b6); }
 .app-kvitt { --sg: light-dark(#2f9a6d, #6fd3a5); --sg-soft: light-dark(#d3efe2, #1e4436); --sg-fg: light-dark(#1b6346, #aeead0); }
 .app-brygga { --sg: light-dark(#2f6fa8, #7fb3e3); --sg-soft: light-dark(#d9e8f6, #213a55); --sg-fg: light-dark(#1f5482, #bcdaf5); }
+.app-pil { --sg: light-dark(#a06d0b, #d9a441); --sg-soft: light-dark(#f8ebcb, #3a2c12); --sg-fg: light-dark(#6a4806, #f3d58c); }
 .app-garden { --sg: light-dark(#3d8a2f, #7cc66e); --sg-soft: light-dark(#dff0da, #1f3a1a); --sg-fg: light-dark(#1f5a1a, #b5e5ac); }
 
 /*
