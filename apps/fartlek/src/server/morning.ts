@@ -72,12 +72,15 @@ export function createMorning(db: Db, push: Push, syncer: SyncRunner, now: () =>
       if (!due.due) continue;
       if (garmin(userId)) {
         // Wait for last night: ask Garmin at most every `retryMin`, until it's in or the wait is over.
+        // A sync that fails (Garmin refusing the server's token requests) won't bring last night later either: send now.
         const at = lastTry.get(userId) ?? 0;
+        let failed = false;
         if (now().getTime() - at >= MORNING.retryMin * 60_000) {
           lastTry.set(userId, now().getTime());
-          await syncer.run(userId);
+          const out = await syncer.run(userId);
+          failed = !!out && !out.ok;
         }
-        if (!morningFor(db, userId).lastNight && due.lateMin < MORNING.waitForNightMin) continue;
+        if (!failed && !morningFor(db, userId).lastNight && due.lateMin < MORNING.waitForNightMin) continue;
       }
       const m = morningFor(db, userId);
       db.update(t.morningPush).set({ sentOn: due.date }).where(eq(t.morningPush.userId, userId)).run();

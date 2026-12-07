@@ -122,7 +122,9 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
     if (!a) return { connected: false as const, ...sync };
     const today = todayIn(repo.getSettings(db, userId).timezone);
     const daysLeft = a.keyExpiresOn ? daysBetween(today, a.keyExpiresOn) : null;
-    return { connected: true as const, keyExpiresOn: a.keyExpiresOn, daysLeft, lastSyncAt: a.lastSyncAt, lastError: a.lastError, connectedAt: a.connectedAt, ...sync };
+    // While Garmin's token requests are backed off: when the next automatic try is.
+    const retryAt = a.tokenBlockedUntil && a.tokenBlockedUntil > Date.now() ? a.tokenBlockedUntil : null;
+    return { connected: true as const, keyExpiresOn: a.keyExpiresOn, daysLeft, lastSyncAt: a.lastSyncAt, lastError: a.lastError, connectedAt: a.connectedAt, retryAt, ...sync };
   };
 
   r.get("/garmin", (c) => c.json(garminStatus(uid(c))));
@@ -140,7 +142,8 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
       throw new BadRequest(e instanceof GarminError ? e.message : `Could not reach Garmin: ${(e as Error).message}`);
     }
     const cipher = createCipher(config.masterKey);
-    const vals = { keyEnc: cipher.encrypt(apiKey), keyExpiresOn, tokenEnc: cipher.encrypt(token.token), tokenExp: token.exp, connectedAt: Date.now(), lastError: null };
+    // A new key that got a token starts with no back-off.
+    const vals = { keyEnc: cipher.encrypt(apiKey), keyExpiresOn, tokenEnc: cipher.encrypt(token.token), tokenExp: token.exp, connectedAt: Date.now(), lastError: null, tokenBlockedUntil: null, tokenTriedAt: Date.now() };
     db.insert(t.garminAccounts).values({ userId: uid(c), ...vals }).onConflictDoUpdate({ target: t.garminAccounts.userId, set: vals }).run();
     return c.json(garminStatus(uid(c)));
   });
@@ -157,7 +160,7 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
     const userId = uid(c);
     const auto = c.req.query("auto") === "1";
     if (auto && !syncer.isSyncing(userId) && !syncer.autoDue(userId)) return c.json({ skipped: true });
-    const running = syncer.run(userId);
+    const running = syncer.run(userId, undefined, { manual: !auto });
     if (!running) throw new BadRequest("Connect Garmin or intervals.icu in Settings first");
     const out = await running;
     // Not 502: Cloudflare swaps an origin 502 for its own HTML page and the message is lost.
