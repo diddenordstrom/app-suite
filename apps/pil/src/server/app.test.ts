@@ -1,17 +1,35 @@
 import { randomUUID } from "node:crypto";
+import { Hono } from "hono";
+import { setSignedCookie } from "hono/cookie";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, CHANGE_CODE_LIMIT, CREATE_GANG_LIMIT, MAX_BODY_BYTES, UNKNOWN_CODE_LIMIT } from "./app";
 import { CODE_ALPHABET } from "./codes";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
-import { gangs, matches, players, trainings } from "./db/schema";
+import { gangs, matches, players, sessions, trainings, users } from "./db/schema";
 
 let t = 1_000_000;
 let app: ReturnType<typeof createApp>;
-/** Dev mode signs in "dev@example.com", who is the admin here; `ANON` acts signed out and OTHER is a signed-in non-admin. */
-const adminConfig = loadConfig({ PIL_ADMIN_EMAILS: " Dev@Example.com , other-admin@example.com" } as NodeJS.ProcessEnv);
+/** Dev mode signs in a user who is always an admin; `ANON` acts signed out. `signedInApp` is oidc mode with a signed-in user outside the admin group. */
+const devConfig = loadConfig({} as NodeJS.ProcessEnv);
 const ANON = "dev_anon=1";
-const makeApp = (config = adminConfig) => createApp(createDb(":memory:"), config, { now: () => (t += 10) });
+const makeApp = (config = devConfig) => createApp(createDb(":memory:"), config, { now: () => (t += 10) });
+
+const oidcConfig = loadConfig({ AUTH_MODE: "oidc", OIDC_ISSUER: "https://i", OIDC_CLIENT_ID: "c", SESSION_SECRET: "x".repeat(32) } as NodeJS.ProcessEnv);
+/** A cookie signed like server-kit signs its own, for the session row and the groups claim planted below. */
+async function signedCookie(name: string, value: string) {
+  const a = new Hono();
+  a.get("/", async (c) => { await setSignedCookie(c, name, value, oidcConfig.sessionSecret); return c.text("ok"); });
+  return (await a.request("/")).headers.get("set-cookie")!.split(";")[0];
+}
+/** An oidc-mode app and the cookie of a user signed in with the given groups (as Pocket ID would have sent them at sign-in). */
+async function signedInApp(groups: string[]) {
+  const db = createDb(":memory:");
+  const user = db.insert(users).values({ sub: "someone", email: "someone@example.com", name: "Someone", createdAt: 0 }).returning().get();
+  db.insert(sessions).values({ id: "sid-1", userId: user.id, expiresAt: Date.now() + 3_600_000 }).run();
+  const cookie = `${await signedCookie("sid", "sid-1")}; ${await signedCookie("grp", JSON.stringify({ sub: "someone", groups }))}`;
+  return { app: createApp(db, oidcConfig, { now: () => (t += 10) }), cookie };
+}
 beforeEach(() => {
   t = 1_000_000;
   app = makeApp();
@@ -52,13 +70,13 @@ describe("server", () => {
 
   it("reads its settings from the environment and rejects nonsense", () => {
     const c = loadConfig({} as NodeJS.ProcessEnv);
-    expect(c).toMatchObject({ port: 3600, databasePath: "./data/app.db", adminEmails: [], authMode: "dev" });
+    expect(c).toMatchObject({ port: 3600, databasePath: "./data/app.db", adminGroup: "admin", authMode: "dev" });
     expect(loadConfig({ PORT: "3000", DATABASE_PATH: "/x.db", PUBLIC_URL: "https://p" } as NodeJS.ProcessEnv)).toMatchObject({ port: 3000, databasePath: "/x.db", publicUrl: "https://p" });
     expect(() => loadConfig({ PORT: "abc" } as NodeJS.ProcessEnv)).toThrow();
   });
 
-  it("reads the admin e-mails trimmed and in lower case, skipping empty entries", () => {
-    expect(loadConfig({ PIL_ADMIN_EMAILS: " A@Example.com, b@example.com ,," } as NodeJS.ProcessEnv).adminEmails).toEqual(["a@example.com", "b@example.com"]);
+  it("reads the admin group from ADMIN_GROUP, default admin", () => {
+    expect(loadConfig({ ADMIN_GROUP: " owners " } as NodeJS.ProcessEnv).adminGroup).toBe("owners");
   });
 
   it("needs a long session secret in production now that it signs sign-in cookies", () => {
@@ -462,18 +480,23 @@ describe("trainings", () => {
 });
 
 describe("who may create and manage gangs", () => {
-  const other = () => makeApp(loadConfig({ PIL_ADMIN_EMAILS: "someone-else@example.com" } as NodeJS.ProcessEnv));
-
   it("tells the client who is signed in and whether they are an admin", async () => {
     expect(await json(await call("GET", "/me"))).toEqual({ user: { name: "Dev User", email: "dev@example.com" }, admin: true, authMode: "dev" });
     expect(await json(await call("GET", "/me", undefined, "1.1.1.1", ANON))).toEqual({ user: null, admin: false, authMode: "dev" });
-    expect(await json(await call("GET", "/me", undefined, "1.1.1.1", undefined, other()))).toMatchObject({ user: { email: "dev@example.com" }, admin: false });
+    const plain = await signedInApp(["users"]);
+    expect(await json(await call("GET", "/me", undefined, "1.1.1.1", plain.cookie, plain.app))).toEqual({ user: { name: "Someone", email: "someone@example.com" }, admin: false, authMode: "oidc" });
+    const boss = await signedInApp(["users", "admin"]);
+    expect(await json(await call("GET", "/me", undefined, "1.1.1.1", boss.cookie, boss.app))).toMatchObject({ admin: true, authMode: "oidc" });
   });
 
   it("answers 401 to an anonymous visitor, 403 to a signed-in non-admin and 201 to an admin when creating a gang", async () => {
     expect((await call("POST", "/gangs", { name: "Pub" }, "1.1.1.1", ANON)).status).toBe(401);
-    expect((await call("POST", "/gangs", { name: "Pub" }, "1.1.1.1", undefined, other())).status).toBe(403);
+    const plain = await signedInApp(["users"]);
+    expect((await call("POST", "/gangs", { name: "Pub" }, "1.1.1.1", plain.cookie, plain.app)).status).toBe(403);
+    expect((await call("POST", "/gangs", { name: "Pub" }, "1.1.1.1", undefined, makeApp(oidcConfig))).status).toBe(401);
     expect((await call("POST", "/gangs", { name: "Pub" })).status).toBe(201);
+    const boss = await signedInApp(["admin"]);
+    expect((await call("POST", "/gangs", { name: "Pub" }, "1.1.1.1", boss.cookie, boss.app)).status).toBe(201);
   });
 
   it("lets anyone with the code join and play without an account", async () => {
@@ -500,10 +523,10 @@ describe("admin routes", () => {
   it("is closed to anonymous visitors and non-admins", async () => {
     const code = await newGang();
     const [g] = await list();
-    const nobody = makeApp(loadConfig({ PIL_ADMIN_EMAILS: "x@example.com" } as NodeJS.ProcessEnv));
+    const nobody = await signedInApp(["users"]);
     for (const [method, path, body] of [["GET", "/admin/gangs"], ["PATCH", `/admin/gangs/${g.id}`, { name: "X" }], ["POST", `/admin/gangs/${g.id}/code`], ["DELETE", `/admin/gangs/${g.id}`]] as const) {
       expect((await call(method, path, body, "1.1.1.1", ANON)).status, `${method} ${path} anonymous`).toBe(401);
-      expect((await call(method, path, body, "1.1.1.1", undefined, nobody)).status, `${method} ${path} non-admin`).toBe(403);
+      expect((await call(method, path, body, "1.1.1.1", nobody.cookie, nobody.app)).status, `${method} ${path} non-admin`).toBe(403);
     }
     expect((await call("GET", `/gangs/${code}`)).status).toBe(200);
   });
@@ -567,4 +590,4 @@ describe("admin routes", () => {
   });
 });
 
-const makeApp2 = (db: ReturnType<typeof createDb>) => createApp(db, adminConfig, { now: () => (t += 10) });
+const makeApp2 = (db: ReturnType<typeof createDb>) => createApp(db, devConfig, { now: () => (t += 10) });

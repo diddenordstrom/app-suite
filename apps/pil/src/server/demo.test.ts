@@ -102,7 +102,7 @@ describe("pil demo route", () => {
   function setup() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pil-demo-"));
     dirs.push(dir);
-    const config = loadConfig({ DATABASE_PATH: path.join(dir, "app.db") } as NodeJS.ProcessEnv);
+    const config = loadConfig({ DATABASE_PATH: path.join(dir, "app.db"), AUTH_MODE: "oidc", OIDC_ISSUER: "https://i", OIDC_CLIENT_ID: "c" } as NodeJS.ProcessEnv);
     const realDb = createDb(":memory:");
     const app = new Hono();
     createDemo({ dir: path.join(dir, "demo"), secret: config.sessionSecret, secure: false, landing: `/g/${DEMO_CODE}`, open: (file, fresh) => openDemo(file, fresh, config) }).mount(app);
@@ -142,8 +142,8 @@ describe("pil demo route", () => {
     const demoGang = list.find((g) => g.name === "Torsdagsgänget")!;
     expect(demoGang.players).toBe(4);
     expect((await api("DELETE", `/admin/gangs/${demoGang.id}`, undefined, cookie)).status).toBe(204);
-    // outside the demo, the same calls are for the real app's admins only
-    expect((await api("GET", "/admin/gangs")).status).toBe(403);
+    // outside the demo, the same calls are for the real app's admins only (the real app signs in with oidc here)
+    expect((await api("GET", "/admin/gangs")).status).toBe(401);
   });
 
   it("refuses to change the demo gang's code, and ending the demo deletes the file", async () => {

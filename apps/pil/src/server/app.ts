@@ -103,7 +103,7 @@ function replaceCode(db: Db, gangId: string): string {
 
 /**
  * `demo` marks the instance serving one demo visitor's own database (see demo.ts): the client reads it from /api/health.
- * Pil has no accounts for playing; sign-in (server-kit) is only for the admins in `config.adminEmails`, who create and manage gangs.
+ * Pil has no accounts for playing; sign-in (server-kit) is only for the admins (members of the `config.adminGroup` Pocket ID group, see server-kit), who create and manage gangs.
  */
 export function createApp(db: Db, config: Config, opts: { now?: () => number; demo?: boolean } = {}) {
   const demo = opts.demo === true;
@@ -114,13 +114,12 @@ export function createApp(db: Db, config: Config, opts: { now?: () => number; de
   const creations = createRateLimiter(CREATE_GANG_LIMIT);
   const codeChanges = createRateLimiter(CHANGE_CODE_LIMIT);
   const auth = createAuth(db, config, { users, sessions });
-  const adminEmails = new Set(config.adminEmails.map((e) => e.trim().toLowerCase()));
 
-  /** The signed-in user if they are an admin: in the demo instance the demo user is, otherwise the e-mail must be in `adminEmails`. */
+  /** Whether the signed-in user is an admin: the suite's admin group (dev mode always); in the demo instance the demo user is, in their own throwaway database. */
   async function isAdmin(c: Context): Promise<boolean> {
     const user = await auth.currentUser(c);
     if (!user) return false;
-    return config.authMode === "demo" || (!!user.email && adminEmails.has(user.email.trim().toLowerCase()));
+    return config.authMode === "demo" || (await auth.isAdmin(c, user));
   }
   /** 401 without a signed-in user, 403 for a signed-in user who is not an admin. */
   const requireAdmin: MiddlewareHandler = async (c, next) => {
