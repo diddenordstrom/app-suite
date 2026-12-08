@@ -1,4 +1,4 @@
-import type { Gang, Player } from "@/shared/api";
+import type { Gang, MatchConfig, Player } from "@/shared/api";
 import { t } from "./i18n";
 
 export type { Gang, Player };
@@ -44,3 +44,4 @@ export const renameGang = (code: string, name: string) => call<Gang>("PATCH", ga
 export const addPlayer = (code: string, name: string) => call<Player>("POST", `${gangPath(code)}/players`, { name });
 export const updatePlayer = (code: string, id: string, patch: { name?: string; archived?: boolean }) =>
   call<Player>("PATCH", `${gangPath(code)}/players/${encodeURIComponent(id)}`, patch);
+export const putMatch = (code: string, m: MatchConfig) => call<unknown>("PUT", `${gangPath(code)}/matches/${encodeURIComponent(m.id)}`, m);

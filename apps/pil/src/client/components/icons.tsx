@@ -12,3 +12,7 @@ export const ChevronIcon = ({ open }: { open: boolean }) => <Icon className={`si
 export const QrIcon = () => (
   <Icon className="size-[18px]"><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2" /></Icon>
 );
+export const ArrowUpIcon = () => <Icon><path d="M12 19V5M6 11l6-6 6 6" /></Icon>;
+export const ArrowDownIcon = () => <Icon><path d="M12 5v14M6 13l6 6 6-6" /></Icon>;
+export const CloseIcon = () => <Icon><path d="M6 6l12 12M18 6L6 18" /></Icon>;
+export const BackIcon = () => <Icon className="size-[18px]"><path d="M15 6l-6 6 6 6" /></Icon>;

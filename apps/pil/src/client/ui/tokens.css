@@ -19,4 +19,15 @@
   /* Brass buttons with white text: 5.1:1 on both paper and twilight. */
   --primary: #946408;
   --primary-foreground: #ffffff;
+
+  /* The suite's lavender accents become brass: focus ring, hover/active tints, brand and chart/sequence hues. */
+  --ring: light-dark(#946408, #d9a441);
+  --accent: light-dark(#f6ecd6, #3a2c12);
+  --accent-foreground: light-dark(#5a3d05, #f3d58c);
+  --brand: light-dark(#c8923a, #d9a441);
+  --chart-1: light-dark(#a06d0b, #e0b45a);
+  --seq-1: light-dark(#f1dfb4, #4a3a17);
+  --seq-2: light-dark(#d4a23f, #a77d2a);
+  --seq-3: light-dark(#7a5207, #f0cf85);
+  --shade-primary: light-dark(rgb(106 72 6 / 0.3), rgb(8 6 14 / 0.5));
 }
