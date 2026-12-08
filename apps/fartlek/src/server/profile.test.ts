@@ -4,6 +4,7 @@ import { loadConfig } from "./config";
 import { createDb } from "./db";
 import { raceChunks, raceRoles } from "../shared/blockplan";
 import { DEFAULT_SETTINGS, parseSettings } from "../shared/types";
+import { addDays } from "../shared/dates";
 
 const ORIGIN = "http://localhost:5173";
 const config = loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv);
@@ -34,5 +35,17 @@ describe("runner profile", () => {
     expect(await target(null)).toBe(15);
     expect(await target("beginner")).toBe(8);
     expect(await target("experienced")).toBe(30);
+  });
+
+  it("saves a race plan's one-week front block (13 weeks out = 1 + 4 + 4 + 4)", async () => {
+    type Sug = { startWeek: string; suggestion: { weeks: { items: unknown[] }[] }; replaces: { id: number }[]; racePlan: { chunks: { weeks: number }[] } | null };
+    const app = createApp(createDb(":memory:"), config);
+    const start = (await (await app.request("/api/plan/block-suggest?weeks=4")).json() as Sug).startWeek;
+    await app.request("/api/races", send({ name: "Halvmaran", date: addDays(start, 12 * 7 + 5), distanceKm: 21.0975, priority: "A" }));
+    const s = await (await app.request("/api/plan/block-suggest?weeks=4")).json() as Sug;
+    expect(s.racePlan?.chunks.map((c) => c.weeks)).toEqual([1, 4, 4, 4]);
+    expect(s.suggestion.weeks).toHaveLength(1);
+    const r = await app.request("/api/plan/block-suggest", send({ startWeek: s.startWeek, weeks: s.suggestion.weeks.map((w) => w.items), roles: ["build"], blocks: [{ weeks: 1, kind: "base", name: "I fas" }], name: "I fas", replace: s.replaces.map((x) => x.id) }));
+    expect(r.status).toBe(200);
   });
 });
