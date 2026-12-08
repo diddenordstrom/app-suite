@@ -3,7 +3,7 @@ title: Fartlek gym module: log sets in the gym, suggest sessions that suit the r
 summary: A gym logger inside Fartlek (sets with last time's weight, swap or add an exercise in one tap, offline, Bolt import), a rule-based choice of template from the run week, and since 2026-12-07 a gym tab with own routines, own exercises and statistics; why it lives in Fartlek, how it compares with the gym apps that exist, what is built and what is left
 type: note
 status: open
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # Fartlek gym module
@@ -136,6 +136,15 @@ Asked for by the user, after comparing with Fitbod, Runna and Bolt. Two mocks we
 - **No "what's new" entry** for this (the user's choice).
 - **Next: supersets** (two exercises in pairs with a shared rest). No new table: a group mark per exercise in the layout and a column on `gym_sets`; the work is on the gym floor (the next set alternates, the rest starts after the second exercise of a round).
 - **Skipped: exercise instructions and videos.** Not worth it for now.
+
+## Weight increases: no weekly cap (settled 2026-12-08)
+
+Asked by the user: with the same lift twice a week, should the weight only go up on the week's first session, and should "10, 10, 8" wait for "10, 10, 10" before adding 2.5 kg?
+
+- **The gate already exists.** Double progression only adds weight once every work set reaches the top of the range, so a missed rep keeps the weight.
+- **No cap of one increase a week, for now.** Someone returning to lifting after a break gets strength back fast, and the gate already stops premature jumps; a weekly cap would slow progress in that phase. With two planned gym sessions the templates alternate A (legs) and B (upper body), so an upper-body lift like bench press comes once a week anyway.
+- **If it comes back:** "at most one increase per exercise per calendar week" in `suggestSets`, for a runner who does the same exercise twice a week (own routine, or F twice). A fixed target per exercise (3×10 → +2.5 kg → 3×10) instead of a range was weighed and passed over.
+- **Known gap:** "last time" is the latest session with the exercise whatever the template, so an exercise with different ranges in two templates (bench press 5–8 in B, 6–10 in F) swings between them.
 
 ## Left to build
 
