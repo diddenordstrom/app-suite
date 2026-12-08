@@ -8,6 +8,8 @@ import { t } from "../i18n";
 import { InlineEdit } from "../components/InlineEdit";
 import { InviteDialog } from "../components/InviteDialog";
 import { PlayerList } from "../components/PlayerList";
+import { readActive } from "../activeMatch";
+import { scoreSummary } from "../match/play";
 import { PencilIcon, PlusIcon, QrIcon } from "../components/icons";
 
 export function Gang() {
@@ -33,6 +35,7 @@ export function Gang() {
   if (!gang) return <div className="grid min-h-dvh place-items-center text-muted-foreground"><Spinner className="size-6" /></div>;
 
   const count = gang.players.filter((p) => !p.archived).length;
+  const active = readActive(code);
   const others = readGangs().filter((g) => g.code !== code);
 
   async function rename(name: string) {
@@ -66,6 +69,13 @@ export function Gang() {
         )}
         <Button variant="outline" onClick={() => setInviting(true)} className="h-10 shrink-0 rounded-[14px] px-3 font-bold"><QrIcon />{t("gang.invite")}</Button>
       </div>
+
+      {active && (
+        <Link to={`/g/${code}/match/${active.id}`} className="flex flex-col gap-0.5 rounded-2xl border border-signature bg-signature-soft px-4 py-3 text-signature-foreground">
+          <span className="text-[15px] font-black">{t("match.continue")} · {active.game === "cricket" ? t("newMatch.cricket") : active.game}</span>
+          <span className="truncate text-sm font-bold">{scoreSummary(active, active.players.map((p, i) => ("guest" in p ? p.guest : (gang.players.find((x) => x.id === p.playerId)?.name ?? t("match.player", { n: i + 1 })))))}</span>
+        </Link>
+      )}
 
       <Link to={`/g/${code}/ny`} className="inline-flex h-14 items-center justify-center gap-2 rounded-[14px] bg-primary text-lg font-bold text-primary-foreground shadow-primary hover:opacity-90"><PlusIcon />{t("gang.newMatch")}</Link>
 

@@ -1,48 +1,220 @@
-import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
-import { Card, Spinner } from "../ui";
-import { getGang, type Gang as GangData } from "../api";
-import { readActive } from "../activeMatch";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import type { MatchConfig } from "@/shared/api";
+import { dartLabel, type Dart } from "@/shared/dart";
+import { suggestCheckout } from "@/shared/checkout";
+import { CRICKET_TARGETS } from "@/shared/cricket";
+import { undo } from "@/shared/match";
+import { Button, Dialog, Spinner } from "../ui";
+import { ApiError, deleteMatch, getGang, putMatch, type Gang as GangData } from "../api";
+import { clearActive, readActive, saveActive } from "../activeMatch";
 import { normalizeCode } from "../codes";
 import { t } from "../i18n";
 import { BackIcon } from "../components/icons";
+import { useMatchSync } from "../useMatchSync";
+import { KeyPad } from "../match/KeyPad";
+import { LegSheet } from "../match/LegSheet";
+import { CricketTable, X01Cards, type Seat } from "../match/Scoreboards";
+import { lastLine, legStats, routeText, turnTotal } from "../match/format";
+import { playMatch } from "../match/play";
 
-/** Placeholder for the match screen: shows the chosen config until the scoring UI lands. */
+/** Loads the active match and the gang's names, then hands over to the running screen. */
 export function Match() {
   const code = normalizeCode(useParams().code ?? "");
   const { id } = useParams();
   const unsynced = (useLocation().state as { unsynced?: string } | null)?.unsynced;
+  const [initial] = useState(() => readActive(code));
   const [gang, setGang] = useState<GangData | null>(null);
-  const match = readActive(code);
+  const [gangFailed, setGangFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
-    getGang(code).then((g) => { if (live) setGang(g); }, () => {});
+    getGang(code).then((g) => { if (live) setGang(g); }, () => { if (live) setGangFailed(true); });
     return () => { live = false; };
   }, [code]);
 
-  const shell = (children: React.ReactNode) => (
-    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-5 pb-8">
-      <Link to={`/g/${code}`} className="inline-flex min-h-8 items-center gap-1 self-start text-sm font-bold text-muted-foreground"><BackIcon />{t("match.toGang")}</Link>
-      <h1 className="text-[26px] leading-8 font-black">{t("match.title")}</h1>
-      {children}
-    </main>
+  if (!initial || initial.id !== id) {
+    return (
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-5 pb-8">
+        <Link to={`/g/${code}`} className="inline-flex min-h-8 items-center gap-1 self-start text-sm font-bold text-muted-foreground"><BackIcon />{t("match.toGang")}</Link>
+        <h1 className="text-[26px] leading-8 font-black">{t("match.title")}</h1>
+        <p className="text-muted-foreground">{t("match.notFound")}</p>
+      </main>
+    );
+  }
+  if (!gang && !gangFailed) return <div className="grid min-h-dvh place-items-center text-muted-foreground"><Spinner className="size-6" /></div>;
+  return <MatchScreen key={initial.id} code={code} initial={initial} gang={gang} initiallyFailed={!!unsynced} />;
+}
+
+function seatsOf(match: MatchConfig, gang: GangData | null): Seat[] {
+  return match.players.map((p, i) =>
+    "guest" in p
+      ? { name: p.guest, guest: true }
+      : { name: gang?.players.find((x) => x.id === p.playerId)?.name ?? t("match.player", { n: i + 1 }), guest: false },
   );
+}
 
-  if (!match || match.id !== id) return shell(<p className="text-muted-foreground">{t("match.notFound")}</p>);
-  if (!gang) return <div className="grid min-h-dvh place-items-center text-muted-foreground"><Spinner className="size-6" /></div>;
+const isDartEvent = (e: MatchConfig["events"][number]) => e.type === "dart";
 
-  const names = match.players.map((p) => ("guest" in p ? p.guest : (gang.players.find((x) => x.id === p.playerId)?.name ?? "?")));
-  const title = match.game === "cricket" ? t("newMatch.cricket") : `${match.game} · ${t(`newMatch.out.${match.out ?? "double"}`)}`;
-  return shell(
-    <>
-      <Card className="flex flex-col gap-2 rounded-2xl">
-        <div className="text-lg font-black">{title}</div>
-        <div className="text-sm text-muted-foreground">{t("match.legsTo", { count: match.legsToWin })}</div>
-        <ol className="mt-1 list-decimal pl-6 font-bold">{names.map((n, i) => <li key={i}>{n}</li>)}</ol>
-      </Card>
-      <p className="text-muted-foreground">{t("match.soon")}</p>
-      {unsynced && <p role="alert" className="text-sm font-bold text-danger">{t("match.unsynced", { reason: unsynced })}</p>}
-    </>,
+function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; initial: MatchConfig; gang: GangData | null; initiallyFailed: boolean }) {
+  const navigate = useNavigate();
+  const [match, setMatch] = useState(initial);
+  const latest = useRef(initial);
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [quitting, setQuitting] = useState(false);
+
+  const played = useMemo(() => playMatch(match), [match]);
+  const { state } = played;
+  const seats = useMemo(() => seatsOf(match, gang), [match, gang]);
+  const names = seats.map((s) => s.name);
+  const n = seats.length;
+  const cricket = played.game === "cricket";
+  const leg = state.legs[state.legIndex];
+  const legWon = leg.winner !== undefined;
+  const sheetOpen = legWon && dismissed !== state.legIndex;
+  /** The sheet is closed after a won leg: show the board as it will be for the next one. */
+  const fresh = legWon && !state.finished && !sheetOpen;
+  const urgent = state.current.dartsThrown === 0;
+
+  const { failed, discard } = useMatchSync(code, match, {
+    urgent,
+    finished: state.finished,
+    initiallyFailed,
+    onFinalSynced: () => {
+      // Only this match's own copy: a rematch may already be the active one.
+      if (readActive(code)?.id === latest.current.id) clearActive(code);
+      setSaved(true);
+    },
+  });
+
+  function commit(events: MatchConfig["events"]) {
+    const next = { ...latest.current, events };
+    latest.current = next;
+    saveActive(code, next);
+    setMatch(next);
+    setDismissed(null);
+    setSaved(false);
+  }
+
+  const addDart = (dart: Dart) => { if (!state.finished) commit([...latest.current.events, { type: "dart", dart }]); };
+  const endTurn = () => commit([...latest.current.events, { type: "endTurn" }]);
+  const undoDart = () => commit(undo(latest.current.events));
+
+  async function rematch() {
+    const next: MatchConfig = { ...match, id: crypto.randomUUID(), events: [], startedAt: Date.now() };
+    saveActive(code, next);
+    let unsynced: string | undefined;
+    try { await putMatch(code, next); } catch (e) { unsynced = e instanceof ApiError ? e.message : t("error.generic"); }
+    navigate(`/g/${code}/match/${next.id}`, { state: { unsynced }, replace: true });
+  }
+
+  async function cancelMatch() {
+    await discard();
+    try { await deleteMatch(code, match.id); } catch { /* never reached the server, or offline: the local copy is what matters */ }
+    clearActive(code);
+    navigate(`/g/${code}`);
+  }
+
+  // Display values: after a won leg whose sheet is closed, show the fresh board.
+  const x01Start = match.game === "301" ? 301 : 501;
+  const current = state.finished || sheetOpen || (legWon && !fresh) ? null : state.current.player;
+  const turnDarts = state.currentTurnDarts;
+  const round = Math.floor((fresh ? 0 : leg.turns.length) / n) + 1;
+  const legNo = state.legIndex + 1 + (fresh ? 1 : 0);
+
+  const title = cricket ? t("newMatch.cricket") : `${match.game} · ${t(`newMatch.out.${match.out ?? "double"}`)}`;
+  const subtitle = [t("match.leg", { n: legNo }), match.legsToWin > 1 ? t("match.firstTo", { count: match.legsToWin }) : null, t("match.round", { n: round })].filter(Boolean).join(" · ");
+
+  const x01 = played.game === "x01" ? played.state : null;
+  const cr = played.game === "cricket" ? played.state : null;
+  const remaining = x01 ? (fresh ? x01.remaining.map(() => x01Start) : x01.remaining) : [];
+  const route = x01 && !legWon && current !== null && match.out
+    ? suggestCheckout(remaining[current], (3 - x01.current.dartsThrown) as 1 | 2 | 3, match.out)
+    : null;
+  const lastTurn = state.lastTurn;
+  const last = lastTurn ? lastLine(names[lastTurn.player], lastTurn) : null;
+  const nowName = current === null ? "" : x01 ? t("match.left", { name: names[current], count: remaining[current] }) : names[current];
+  const total = turnTotal(turnDarts, cricket ? "cricket" : "x01");
+
+  // Sheet content for the leg just won.
+  let sheet: React.ReactNode = null;
+  if (sheetOpen && leg.winner !== undefined) {
+    const w = leg.winner;
+    const over = state.finished;
+    const main = x01
+      ? ((x01) =>  { const wt = x01.legs[x01.legIndex].turns.at(-1)!; const d = wt.darts[wt.darts.length - 1]; return t("match.sheet.outOn", { dart: dartLabel(d), score: wt.scored }); })(x01)
+      : t("match.sheet.closed", { points: cr!.points[w] });
+    const sub = !over && match.legsToWin > 1 ? `${main} · ${t("match.sheet.score", { score: state.legsWon.join("–") })}` : main;
+    sheet = (
+      <LegSheet
+        code={code} cricket={cricket} matchOver={over} legNo={state.legIndex + 1} saved={saved}
+        title={over ? t("match.sheet.wins", { name: names[w] }) : t("match.sheet.takesLeg", { name: names[w], n: state.legIndex + 1 })}
+        sub={sub} names={names} legsWon={state.legsWon} stats={legStats(leg.turns, n)}
+        canUndo onUndo={undoDart} onRematch={() => void rematch()} onNext={() => setDismissed(state.legIndex)}
+      />
+    );
+  }
+
+  const hasDarts = match.events.some(isDartEvent);
+  const btn = "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-card-edge bg-card text-[15px] font-bold shadow-control transition focus-visible:outline-2 focus-visible:outline-ring enabled:active:scale-[0.98] disabled:opacity-45";
+
+  return (
+    <div className="mx-auto flex h-dvh max-w-md flex-col">
+      <div className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
+        <button type="button" aria-label={t("match.back")} onClick={() => setQuitting(true)} className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"><svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 text-base font-black">{title}{failed && <span role="status" className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{t("match.unsynced")}</span>}</div>
+          <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
+        </div>
+        <div role="group" aria-label={t("match.input")} className="flex w-[150px] gap-0.5 rounded-full bg-muted p-[3px]">
+          <button type="button" disabled className="h-[30px] flex-1 rounded-full text-[13px] font-bold text-muted-foreground opacity-50">{t("match.board")}</button>
+          <button type="button" aria-pressed="true" className="h-[30px] flex-1 rounded-full bg-card text-[13px] font-bold shadow-control">{t("match.keys")}</button>
+        </div>
+      </div>
+
+      {x01 && <X01Cards seats={seats} remaining={remaining} average={x01.average} legsWon={x01.legsWon} showLegs={match.legsToWin > 1} current={current} />}
+      {cr && (
+        <CricketTable
+          seats={seats} marks={fresh ? cr.marks.map(() => Object.fromEntries(CRICKET_TARGETS.map((c) => [c, 0]))) : cr.marks}
+          points={fresh ? cr.points.map(() => 0) : cr.points} mpr={cr.mpr} legsWon={cr.legsWon} showLegs={match.legsToWin > 1}
+          closedByAll={fresh ? [] : cr.closedByAll} current={current}
+        />
+      )}
+
+      <div className="flex flex-col gap-1.5 px-3 pt-2">
+        <div className="flex items-center gap-1.5">
+          <span className="min-w-0 flex-1 truncate text-sm font-extrabold">{nowName}</span>
+          {[0, 1, 2].map((i) => {
+            const d = turnDarts[i];
+            return <span key={i} className={`inline-flex h-[30px] min-w-[46px] items-center justify-center rounded-[10px] px-1.5 text-sm font-extrabold ${d ? "bg-signature-soft text-signature-foreground" : "bg-muted text-muted-foreground"}`}>{d ? dartLabel(d) : "–"}</span>;
+          })}
+          <span className="w-11 text-right text-lg font-black tabular-nums">{turnDarts.length ? (cricket ? t("match.marksShort", { count: total }) : total) : ""}</span>
+        </div>
+        <div className="flex min-h-[22px] items-center justify-between gap-2 text-xs">
+          <span className="text-muted-foreground">{last ? t(last.key, last.params) : t("match.firstThrow")}</span>
+          {route && <span className="rounded-full bg-accent px-2.5 py-0.5 font-extrabold whitespace-nowrap text-accent-foreground">{t("match.checkout", { route: routeText(route) })}</span>}
+        </div>
+      </div>
+
+      <KeyPad cricket={cricket} disabled={state.finished || sheetOpen} onDart={addDart} />
+
+      <div className="flex gap-2 px-3 pt-2 pb-4">
+        <button type="button" onClick={undoDart} disabled={!hasDarts} className={btn}>
+          <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>{t("match.undo")}
+        </button>
+        <button type="button" onClick={endTurn} disabled={legWon || state.current.dartsThrown === 0} className={btn}>{t("match.endTurn")}</button>
+      </div>
+
+      {sheet}
+
+      <Dialog open={quitting} onClose={() => setQuitting(false)} title={t("match.quit.title")}>
+        <p className="mb-4 text-sm text-muted-foreground">{t("match.quit.text")}</p>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => navigate(`/g/${code}`)} className="h-11 flex-1 rounded-[14px] font-bold">{t("match.quit.later")}</Button>
+          <Button variant="outline" onClick={() => void cancelMatch()} className="h-11 flex-1 rounded-[14px] font-bold text-danger">{t("match.quit.cancel")}</Button>
+        </div>
+      </Dialog>
+    </div>
   );
 }

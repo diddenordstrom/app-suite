@@ -45,3 +45,4 @@ export const addPlayer = (code: string, name: string) => call<Player>("POST", `$
 export const updatePlayer = (code: string, id: string, patch: { name?: string; archived?: boolean }) =>
   call<Player>("PATCH", `${gangPath(code)}/players/${encodeURIComponent(id)}`, patch);
 export const putMatch = (code: string, m: MatchConfig) => call<unknown>("PUT", `${gangPath(code)}/matches/${encodeURIComponent(m.id)}`, m);
+export const deleteMatch = (code: string, id: string) => call<unknown>("DELETE", `${gangPath(code)}/matches/${encodeURIComponent(id)}`);
