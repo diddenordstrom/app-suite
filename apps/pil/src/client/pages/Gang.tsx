@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, IconButton, Logo, Spinner } from "../ui";
 import { ApiError, getGang, renameGang, type Gang as GangData } from "../api";
 import { normalizeCode } from "../codes";
-import { forgetGang, readGangs, rememberGang } from "../gangs";
+import { forgetGang, migrateGangCode, readGangs, rememberGang } from "../gangs";
 import { t } from "../i18n";
 import { InlineEdit } from "../components/InlineEdit";
 import { InviteDialog } from "../components/InviteDialog";
@@ -122,20 +122,32 @@ export function Gang() {
         <p className="max-w-xs text-xs text-muted-foreground">{t("gang.leaveHint")}</p>
       </div>
 
-      <InviteDialog open={inviting} onClose={() => setInviting(false)} code={code} name={gang.name} />
+      <InviteDialog open={inviting} onClose={() => setInviting(false)} code={code} name={gang.name} onCodeChanged={(next) => { migrateGangCode(code, next); navigate(`/g/${next}`, { replace: true }); }} />
     </main>
   );
 }
 
-/** Unknown code (or a failed load): a friendly message and a way back. */
+/** Unknown code (or a failed load): a friendly message and a way back. A remembered code may just have been changed. */
 function NotFound({ code, error }: { code: string; error: ApiError }) {
+  const navigate = useNavigate();
   const unknown = error.status === 404;
+  const remembered = unknown && readGangs().some((g) => g.code === code);
+  const linkClass = "inline-flex h-12 items-center rounded-[14px] bg-primary px-6 text-base font-bold text-primary-foreground";
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
       <Logo className="size-16" />
       <h1 className="text-2xl font-black">{unknown ? t("gang.notFoundTitle") : t("error.generic")}</h1>
       <p className="text-muted-foreground">{unknown ? t("gang.notFoundText", { code }) : error.message}</p>
-      <Link to="/start" className="inline-flex h-12 items-center rounded-[14px] bg-primary px-6 text-base font-bold text-primary-foreground">{t("gang.backToStart")}</Link>
+      {unknown ? (
+        <>
+          <Link to="/start" className={linkClass}>{t("gang.joinNewCode")}</Link>
+          {remembered && (
+            <Button variant="ghost" onClick={() => { const rest = forgetGang(code); navigate(rest[0] ? `/g/${rest[0].code}` : "/start"); }} className="font-bold text-danger">{t("gang.forget")}</Button>
+          )}
+        </>
+      ) : (
+        <Link to="/start" className={linkClass}>{t("gang.backToStart")}</Link>
+      )}
     </main>
   );
 }

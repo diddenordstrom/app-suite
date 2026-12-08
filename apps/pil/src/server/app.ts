@@ -18,6 +18,8 @@ export const MAX_BODY_BYTES = 256 * 1024;
 /** Requests for a code that does not exist, per IP: the brute-force guard on the 5-character code. */
 export const UNKNOWN_CODE_LIMIT = { max: 20, windowMs: 10 * 60_000 };
 export const CREATE_GANG_LIMIT = { max: 10, windowMs: 60 * 60_000 };
+/** Replacing a gang's code, per IP: same budget as creating a gang. */
+export const CHANGE_CODE_LIMIT = CREATE_GANG_LIMIT;
 
 type Gang = typeof gangs.$inferSelect;
 type Env = { Variables: { gang: Gang } };
@@ -80,6 +82,7 @@ export function createApp(db: Db, opts: { now?: () => number } = {}) {
   const api = new Hono<Env>();
   const unknownCodes = createCounter(UNKNOWN_CODE_LIMIT);
   const creations = createRateLimiter(CREATE_GANG_LIMIT);
+  const codeChanges = createRateLimiter(CHANGE_CODE_LIMIT);
 
   api.onError((err, c) => {
     if (err instanceof ApiError) return c.json({ error: err.message }, err.status);
@@ -131,6 +134,21 @@ export function createApp(db: Db, opts: { now?: () => number } = {}) {
     const gangName = name((await jsonBody(c)).name, "name", MAX_GANG_NAME);
     db.update(gangs).set({ name: gangName }).where(eq(gangs.id, g.id)).run();
     return c.json(gangView({ ...g, name: gangName }));
+  });
+
+  // Replaces the code: the old one stops working at once (changing and revoking are the same thing).
+  api.post("/gangs/:code/code", (c) => {
+    const g = c.get("gang");
+    if (!codeChanges.hit(clientIp(c), now())) throw new ApiError(429, "too many code changes, try again later");
+    for (;;) {
+      const code = randomCode();
+      try {
+        db.update(gangs).set({ code }).where(eq(gangs.id, g.id)).run();
+        return c.json({ code });
+      } catch (e) {
+        if (!isUniqueViolation(e)) throw e;
+      }
+    }
   });
 
   const nameTaken = (gangId: string, n: string, exceptId?: string) =>

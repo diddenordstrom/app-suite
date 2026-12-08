@@ -32,3 +32,28 @@ export function rememberGang(g: Remembered, store: Store | undefined = defaultSt
 export function forgetGang(code: string, store: Store | undefined = defaultStore()): Remembered[] {
   return write(readGangs(store).filter((x) => x.code !== code), store);
 }
+
+/** Every localStorage key that is namespaced by a gang code, as a prefix before the code. */
+const CODE_KEY_PREFIXES = ["pil.active.", "pil.setup.", "pil.training.active.", "pil.training.setup.", "pil.matches.", "pil.trainings.", "pil.statPlayer."];
+
+type MoveStore = Store & Pick<Storage, "removeItem">;
+
+/**
+ * The gang's code was replaced on the server: swap it in the remembered list (same name, same place) and move
+ * everything stored under the old code to the new one.
+ */
+export function migrateGangCode(oldCode: string, newCode: string, store: MoveStore | undefined = typeof localStorage === "undefined" ? undefined : localStorage): Remembered[] {
+  if (oldCode === newCode) return readGangs(store);
+  for (const prefix of CODE_KEY_PREFIXES) {
+    try {
+      const v = store?.getItem(prefix + oldCode);
+      if (v === null || v === undefined) continue;
+      store?.setItem(prefix + newCode, v);
+      store?.removeItem(prefix + oldCode);
+    } catch { /* storage full or blocked: not fatal */ }
+  }
+  const list = readGangs(store);
+  const mine = list.find((g) => g.code === oldCode);
+  if (!mine) return list;
+  return write(list.filter((g) => g.code !== newCode).map((g) => (g.code === oldCode ? { ...g, code: newCode } : g)), store);
+}

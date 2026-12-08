@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createApp, CREATE_GANG_LIMIT, MAX_BODY_BYTES, UNKNOWN_CODE_LIMIT } from "./app";
+import { createApp, CHANGE_CODE_LIMIT, CREATE_GANG_LIMIT, MAX_BODY_BYTES, UNKNOWN_CODE_LIMIT } from "./app";
 import { CODE_ALPHABET } from "./codes";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
@@ -383,5 +383,31 @@ describe("trainings", () => {
   it("refuses a body over the size limit", async () => {
     const code = await newGang();
     expect((await call("PUT", url(code), { pad: "x".repeat(MAX_BODY_BYTES) })).status).toBe(413);
+  });
+
+  it("replaces a gang's code: the new one works, the old one is gone", async () => {
+    const old = await newGang();
+    const id = await addPlayer(old, "Ann");
+    const r = await call("POST", `/gangs/${old}/code`);
+    expect(r.status).toBe(200);
+    const { code } = await json<{ code: string }>(r);
+    expect(code).toMatch(new RegExp(`^[${CODE_ALPHABET}]{5}$`));
+    expect(code).not.toBe(old);
+    const g = await json(await call("GET", `/gangs/${code}`));
+    expect(g.name).toBe("Pub");
+    expect(g.players.map((p: { id: string }) => p.id)).toEqual([id]);
+    expect((await call("GET", `/gangs/${old}`)).status).toBe(404);
+    expect((await call("POST", `/gangs/${old}/code`)).status).toBe(404);
+  });
+
+  it("limits code changes per IP", async () => {
+    let code = await newGang();
+    for (let i = 0; i < CHANGE_CODE_LIMIT.max; i++) {
+      const r = await call("POST", `/gangs/${code}/code`, undefined, "5.5.5.5");
+      expect(r.status).toBe(200);
+      code = (await json<{ code: string }>(r)).code;
+    }
+    expect((await call("POST", `/gangs/${code}/code`, undefined, "5.5.5.5")).status).toBe(429);
+    expect((await call("POST", `/gangs/${code}/code`, undefined, "6.6.6.6")).status).toBe(200);
   });
 });

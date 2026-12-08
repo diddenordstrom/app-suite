@@ -44,6 +44,7 @@ const gangPath = (code: string) => `/gangs/${encodeURIComponent(code)}`;
 export const createGang = (name: string) => call<Gang>("POST", "/gangs", { name });
 export const getGang = (code: string) => call<Gang>("GET", gangPath(code));
 export const renameGang = (code: string, name: string) => call<Gang>("PATCH", gangPath(code), { name });
+export const changeGangCode = (code: string) => call<{ code: string }>("POST", `${gangPath(code)}/code`);
 export const addPlayer = (code: string, name: string) => call<Player>("POST", `${gangPath(code)}/players`, { name });
 export const updatePlayer = (code: string, id: string, patch: { name?: string; archived?: boolean }) =>
   call<Player>("PATCH", `${gangPath(code)}/players/${encodeURIComponent(id)}`, patch);
