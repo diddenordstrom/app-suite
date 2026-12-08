@@ -8,7 +8,10 @@ import { BackIcon } from "../components/icons";
 import { StatChart, type ChartPoint } from "../components/StatChart";
 import { gameLabel, outText, whenText } from "../matchText";
 import { ghostName, legsWon, fmtDelta, fmtNum, ownScore, participantNames, sharePct, shortDate } from "../statsFormat";
+import { TrainingSummaryTable } from "../components/TrainingSummary";
 import { useGangMatches } from "../useGangMatches";
+import { useGangTrainings } from "../useGangTrainings";
+import { trainingSummary } from "@/shared/training";
 import { cricketStats, groupAverage, headToHead, playedBy, trend, x01Stats, type Played, type StatGame } from "@/shared/stats";
 
 type PeriodKey = "30" | "90" | "all";
@@ -28,6 +31,7 @@ export function Statistik() {
   const [gang, setGang] = useState<Gang | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const { matches, loading, failed } = useGangMatches(code);
+  const { trainings } = useGangTrainings(code);
   const [period, setPeriod] = useState<PeriodKey>("90");
   const [game, setGame] = useState<StatGame>("x01");
   const [now] = useState(() => Date.now());
@@ -55,6 +59,8 @@ export function Statistik() {
     const change = first === undefined ? null : trend(perMatch, from ?? first, from === undefined ? perMatch[perMatch.length - 1].startedAt : now);
     return { played, raw, perMatch, change, group: groupAverage(matches, game, range), h2h: headToHead(matches, selectedId, game, range) };
   }, [matches, selectedId, game, from, now]);
+
+  const trainRows = useMemo(() => (selectedId ? trainingSummary(trainings, selectedId, { from }) : []), [trainings, selectedId, from]);
 
   if (error) return <Shell code={code} title={t("stats.title")}><ErrorText>{error.message}</ErrorText></Shell>;
   if (!gang || loading) return <div className="grid min-h-dvh place-items-center text-muted-foreground"><Spinner className="size-6" /></div>;
@@ -167,6 +173,17 @@ export function Statistik() {
               </section>
             </>
           )}
+
+          <section className="rounded-2xl border border-card-edge bg-card px-4 pt-3.5 pb-2 shadow-card" aria-labelledby="train-title">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 id="train-title" className="text-[15px] font-extrabold">{t("training.title")}</h2>
+              <Link to={`/g/${code}/traning`} className="text-xs font-bold text-primary">{t("training.statsOpen")}</Link>
+            </div>
+            <p className="mt-1 mb-1.5 text-xs text-muted-foreground">{t("training.statsNote")}</p>
+            {trainRows.length === 0
+              ? <p className="border-t border-border py-3 text-sm text-muted-foreground">{t("training.statsEmpty", { name: selected.name })}</p>
+              : <TrainingSummaryTable rows={trainRows} />}
+          </section>
         </>
       )}
     </Shell>

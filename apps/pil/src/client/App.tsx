@@ -4,6 +4,8 @@ import { Match } from "./pages/Match";
 import { NewMatch } from "./pages/NewMatch";
 import { Statistik } from "./pages/Statistik";
 import { Home, Start } from "./pages/Start";
+import { Training } from "./pages/Training";
+import { TrainingSessionPage } from "./pages/TrainingSession";
 
 export function App() {
   return (
@@ -14,6 +16,8 @@ export function App() {
       <Route path="/g/:code/ny" element={<NewMatch />} />
       <Route path="/g/:code/statistik/:playerId?" element={<Statistik />} />
       <Route path="/g/:code/match/:id" element={<Match />} />
+      <Route path="/g/:code/traning" element={<Training />} />
+      <Route path="/g/:code/traning/:id" element={<TrainingSessionPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

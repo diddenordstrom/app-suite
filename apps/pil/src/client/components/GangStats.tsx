@@ -6,7 +6,7 @@ import { gameLabel, outText, whenText } from "../matchText";
 import type { GangMatch } from "../matchCache";
 import { fmtNum, headline, legsWon, participantNames, recentFinished, scoreLine } from "../statsFormat";
 import { topList } from "@/shared/stats";
-import { ChevronIcon } from "./icons";
+import { ChevronIcon, TrainingIcon } from "./icons";
 
 const DAY_MS = 86_400_000;
 const card = "rounded-2xl border border-card-edge bg-card px-4 pt-3.5 pb-1.5 shadow-card";
@@ -46,6 +46,20 @@ export function StatsLink({ code }: { code: string }) {
       <span className="inline-flex items-center gap-2">
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6" /></svg>
         {t("stats.link")}
+      </span>
+      <ChevronIcon open={false} />
+    </Link>
+  );
+}
+
+/** The way into training: a row under "New match", as quiet as the statistics link. */
+export function TrainingLink({ code }: { code: string }) {
+  return (
+    <Link to={`/g/${code}/traning`} className="flex h-12 items-center justify-between rounded-[14px] border border-border bg-card px-3.5 font-bold">
+      <span className="inline-flex items-center gap-2">
+        <TrainingIcon />
+        {t("training.link")}
+        <span className="text-xs font-semibold whitespace-nowrap text-muted-foreground">{t("training.linkSub")}</span>
       </span>
       <ChevronIcon open={false} />
     </Link>

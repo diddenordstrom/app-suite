@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import {
-  BANDS, INNER_BULL, NUMBERS_RING, OUTER_BULL, SEGMENT_ANGLE, SEGMENT_ORDER, hitTest, polar,
+  BANDS, DOUBLE_RING, INNER_BULL, NUMBERS_RING, OUTER_BULL, SEGMENT_ANGLE, SEGMENT_ORDER, hitTest, polar,
 } from "@/shared/board";
 import { CRICKET_TARGETS } from "@/shared/cricket";
 import { dartLabel, dartScore, type Dart } from "@/shared/dart";
@@ -32,6 +32,20 @@ function highlight(d: Dart) {
   return <path d={sector(r0, r1, i * SEGMENT_ANGLE - SEGMENT_ANGLE / 2, i * SEGMENT_ANGLE + SEGMENT_ANGLE / 2)} />;
 }
 
+/** Training: the target to aim at. `multiplier` left out means any ring of the number; `dim` fades everything else. */
+export interface BoardHighlight { segment: number; multiplier?: 1 | 2 | 3; dim?: boolean }
+
+const isLit = (h: BoardHighlight | null | undefined, segment: number, multiplier: number) =>
+  !h?.dim || (h.segment === segment && (h.multiplier === undefined || h.multiplier === multiplier));
+
+/** The gold outline around the target. */
+function outline(h: BoardHighlight) {
+  if (h.segment === 25) return <circle r={(h.multiplier === 2 ? INNER_BULL : OUTER_BULL) * U} />;
+  const i = SEGMENT_ORDER.indexOf(h.segment as (typeof SEGMENT_ORDER)[number]);
+  const [r0, r1] = h.multiplier ? BANDS.find((b) => b[2] === h.multiplier)! : [OUTER_BULL, DOUBLE_RING];
+  return <path d={sector(r0, r1, i * SEGMENT_ANGLE - SEGMENT_ANGLE / 2, i * SEGMENT_ANGLE + SEGMENT_ANGLE / 2)} />;
+}
+
 function pressLabel(d: Dart, cricket: boolean): string {
   if (d.multiplier === 0) return t("match.miss");
   if (!cricket) return `${dartLabel(d)} · ${dartScore(d)}`;
@@ -42,7 +56,7 @@ function pressLabel(d: Dart, cricket: boolean): string {
  * Board input: press shows the segment under the finger and a label above the board, drag to correct,
  * release records the dart. The drawing is built from the same constants as hitTest.
  */
-export function Board({ cricket, disabled, turnDarts, onDart }: { cricket: boolean; disabled?: boolean; turnDarts: Dart[]; onDart: (d: Dart) => void }) {
+export function Board({ cricket, disabled, turnDarts, onDart, highlight: target }: { cricket: boolean; disabled?: boolean; turnDarts: Dart[]; onDart: (d: Dart) => void; highlight?: BoardHighlight | null }) {
   const [press, setPress] = useState<Dart | null>(null);
   const ref = useRef<SVGSVGElement>(null);
 
@@ -78,16 +92,17 @@ export function Board({ cricket, disabled, turnDarts, onDart }: { cricket: boole
         >
           <circle r={VIEW - 1} fill="var(--board-rim)" />
           {SEGMENTS.map((s, k) => (
-            <path key={k} d={s.d} fill={s.fill} stroke="var(--board-wire)" strokeWidth={0.5} opacity={counts(s.n, cricket) ? 1 : 0.3} />
+            <path key={k} d={s.d} fill={s.fill} stroke="var(--board-wire)" strokeWidth={0.5} opacity={(counts(s.n, cricket) ? 1 : 0.3) * (isLit(target, s.n, s.mult) ? 1 : 0.28)} />
           ))}
-          <circle r={OUTER_BULL * U} fill="var(--board-green)" stroke="var(--board-wire)" strokeWidth={0.5} />
-          <circle r={INNER_BULL * U} fill="var(--board-red)" stroke="var(--board-wire)" strokeWidth={0.5} />
+          <circle r={OUTER_BULL * U} fill="var(--board-green)" stroke="var(--board-wire)" strokeWidth={0.5} opacity={isLit(target, 25, 1) ? 1 : 0.28} />
+          <circle r={INNER_BULL * U} fill="var(--board-red)" stroke="var(--board-wire)" strokeWidth={0.5} opacity={isLit(target, 25, 2) ? 1 : 0.28} />
           {SEGMENT_ORDER.map((n, i) => {
             const p = polar(NUMBERS_RING * U, i * SEGMENT_ANGLE);
             return (
-              <text key={n} x={p.x} y={p.y} textAnchor="middle" dominantBaseline="central" fontSize={11} fontWeight={800} fill="var(--board-number)" opacity={counts(n, cricket) ? 1 : 0.4}>{n}</text>
+              <text key={n} x={p.x} y={p.y} textAnchor="middle" dominantBaseline="central" fontWeight={800} fill={target?.dim && target.segment === n ? "var(--board-highlight)" : "var(--board-number)"} fontSize={target?.dim && target.segment === n ? 15 : 11} opacity={(counts(n, cricket) ? 1 : 0.4) * (!target?.dim || target.segment === n ? 1 : 0.5)}>{n}</text>
             );
           })}
+          {target && <g fill="none" stroke="var(--board-highlight)" strokeWidth={2.5} strokeLinejoin="round" pointerEvents="none">{outline(target)}</g>}
           {press && press.multiplier > 0 && (
             <g fill="var(--board-highlight)" fillOpacity={0.85} stroke="#fff" strokeWidth={1.5}>{highlight(press)}</g>
           )}

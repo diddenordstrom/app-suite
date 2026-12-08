@@ -9,9 +9,12 @@ import { InlineEdit } from "../components/InlineEdit";
 import { InviteDialog } from "../components/InviteDialog";
 import { PlayerList } from "../components/PlayerList";
 import { readActive } from "../activeMatch";
+import { readActiveTraining } from "../activeTraining";
+import { isUnfinished } from "../training/play";
+import { modeName } from "../training/text";
 import { scoreSummary } from "../match/play";
 import { participantNames } from "../statsFormat";
-import { RecentMatches, StatsLink, TopList } from "../components/GangStats";
+import { RecentMatches, StatsLink, TopList, TrainingLink } from "../components/GangStats";
 import { useGangMatches } from "../useGangMatches";
 import { PencilIcon, PlusIcon, QrIcon } from "../components/icons";
 
@@ -41,6 +44,8 @@ export function Gang() {
 
   const count = gang.players.filter((p) => !p.archived).length;
   const active = readActive(code);
+  const training = readActiveTraining(code);
+  const trainingOn = training && isUnfinished(training) && training.events.length > 0 ? training : null;
   const others = readGangs().filter((g) => g.code !== code);
 
   async function rename(name: string) {
@@ -83,6 +88,15 @@ export function Gang() {
       )}
 
       <Link to={`/g/${code}/ny`} className="inline-flex h-14 items-center justify-center gap-2 rounded-[14px] bg-primary text-lg font-bold text-primary-foreground shadow-primary hover:opacity-90"><PlusIcon />{t("gang.newMatch")}</Link>
+
+      {trainingOn && (
+        <Link to={`/g/${code}/traning/${trainingOn.id}`} className="flex flex-col gap-0.5 rounded-2xl border border-signature bg-signature-soft px-4 py-3 text-signature-foreground">
+          <span className="text-[15px] font-black">{t("training.continue")} · {modeName(trainingOn.mode)}</span>
+          <span className="truncate text-sm font-bold">{gang.players.find((x) => x.id === trainingOn.playerId)?.name}</span>
+        </Link>
+      )}
+
+      <TrainingLink code={code} />
 
       <TopList code={code} players={gang.players} matches={matches} now={now} />
       <StatsLink code={code} />

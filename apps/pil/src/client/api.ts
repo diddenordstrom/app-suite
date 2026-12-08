@@ -1,4 +1,6 @@
 import type { Gang, MatchConfig, Player } from "@/shared/api";
+import type { TrainingMode, TrainingOptions } from "@/shared/training";
+import type { MatchEvent } from "@/shared/match";
 import { t } from "./i18n";
 import type { GangMatch } from "./matchCache";
 
@@ -49,3 +51,20 @@ export const putMatch = (code: string, m: MatchConfig) => call<unknown>("PUT", `
 export const deleteMatch = (code: string, id: string) => call<unknown>("DELETE", `${gangPath(code)}/matches/${encodeURIComponent(id)}`);
 export const getMatches = (code: string, since?: number) =>
   call<GangMatch[]>("GET", `${gangPath(code)}/matches${since === undefined ? "" : `?since=${since}`}`);
+
+/** A training session as the client keeps it and the server's PUT /gangs/:code/trainings/:id takes it. */
+export interface TrainingConfig {
+  id: string;
+  playerId: string;
+  mode: TrainingMode;
+  options: TrainingOptions;
+  events: MatchEvent[];
+  startedAt: number;
+}
+export type GangTraining = TrainingConfig & { updatedAt: number; finishedAt: number | null; score: number | null };
+
+export const putTraining = (code: string, s: TrainingConfig) =>
+  call<unknown>("PUT", `${gangPath(code)}/trainings/${encodeURIComponent(s.id)}`, { playerId: s.playerId, mode: s.mode, options: s.options, events: s.events, startedAt: s.startedAt });
+export const deleteTraining = (code: string, id: string) => call<unknown>("DELETE", `${gangPath(code)}/trainings/${encodeURIComponent(id)}`);
+export const getTrainings = (code: string, since?: number) =>
+  call<GangTraining[]>("GET", `${gangPath(code)}/trainings${since === undefined ? "" : `?since=${since}`}`);
