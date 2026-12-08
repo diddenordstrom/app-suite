@@ -64,21 +64,21 @@ export function BryggaMark({ className }: Props) {
   );
 }
 
-/** Pil: the dart from the grip drawing (apps/pil Logo.tsx), simplified, on the brand tile. */
+/** Pil: the dart from the grip drawing (the bold variant of apps/pil Logo.tsx), on the brand tile. */
 export function PilMark({ className }: Props) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
       <MarkTile rx={9} accent="var(--sg)" />
       <g color="var(--brand-foreground)" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-        <g transform="translate(16 16) rotate(-40) scale(0.1) translate(-165 -112)" strokeWidth={14}>
-          <path d="M78 112 L54 84 L34 84 L52 112 L34 140 L54 140 Z" />
-          <path d="M78 112 H134" />
-          <g fill="currentColor" strokeWidth={4}>
-            <rect x={138} y={99} width={20} height={26} rx={4} />
-            <rect x={166} y={99} width={20} height={26} rx={4} />
-            <rect x={194} y={99} width={18} height={26} rx={4} />
+        <g transform="translate(16 16) rotate(-45) scale(0.11) translate(-165 -112)" strokeWidth={12}>
+          <path d="M80 112 L54 82 L34 82 L52 112 L34 142 L54 142 Z" />
+          <path d="M80 112 H136" />
+          <g fill="currentColor" strokeWidth={0}>
+            <rect x={134} y={98} width={26} height={28} rx={6} />
+            <rect x={166} y={98} width={20} height={28} rx={5} />
+            <rect x={192} y={98} width={24} height={28} rx={8} />
           </g>
-          <path d="M214 112 H296" />
+          <path d="M216 112 H296" strokeWidth={9} />
         </g>
       </g>
     </svg>
