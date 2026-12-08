@@ -44,6 +44,18 @@ const gangPath = (code: string) => `/gangs/${encodeURIComponent(code)}`;
 /** Whether this visitor is in the demo (served from their own throwaway database). */
 export const getDemo = () => call<{ demo: boolean }>("GET", "/health").then((h) => h.demo === true);
 export const endDemoOnServer = () => call<unknown>("POST", "/auth/logout");
+
+export interface Me { user: { name: string | null; email: string | null } | null; admin: boolean; authMode: "dev" | "oidc" | "demo" | null }
+export const getMe = () => call<unknown>("GET", "/me");
+/** What the admin list shows per gang. */
+export interface AdminGang { id: string; name: string; code: string; createdAt: number; players: number; matches: number; lastActive: number }
+export const adminGangs = () => call<AdminGang[]>("GET", "/admin/gangs");
+const adminPath = (id: string) => `/admin/gangs/${encodeURIComponent(id)}`;
+export const adminRenameGang = (id: string, name: string) => call<{ id: string; name: string; code: string }>("PATCH", adminPath(id), { name });
+export const adminChangeCode = (id: string) => call<{ code: string }>("POST", `${adminPath(id)}/code`);
+export const adminDeleteGang = (id: string) => call<unknown>("DELETE", adminPath(id));
+export const signOutOnServer = () => call<unknown>("POST", "/auth/logout");
+
 export const createGang = (name: string) => call<Gang>("POST", "/gangs", { name });
 export const getGang = (code: string) => call<Gang>("GET", gangPath(code));
 export const renameGang = (code: string, name: string) => call<Gang>("PATCH", gangPath(code), { name });

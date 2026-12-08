@@ -5,6 +5,7 @@ import { ApiError, getGang, renameGang, type Gang as GangData } from "../api";
 import { normalizeCode } from "../codes";
 import { forgetGang, migrateGangCode, readGangs, rememberGang } from "../gangs";
 import { useDemo } from "../demo";
+import { useSession } from "../SessionGate";
 import { t } from "../i18n";
 import { InlineEdit } from "../components/InlineEdit";
 import { InviteDialog } from "../components/InviteDialog";
@@ -23,6 +24,7 @@ export function Gang() {
   const code = normalizeCode(useParams().code ?? "");
   const navigate = useNavigate();
   const demo = useDemo();
+  const me = useSession();
   const [gang, setGang] = useState<GangData | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [renaming, setRenaming] = useState(false);
@@ -118,6 +120,7 @@ export function Gang() {
         </nav>
       )}
       <Link to="/start" className="text-center text-sm font-bold text-muted-foreground underline underline-offset-4">{t("start.join")} / {t("start.create")}</Link>
+      {me.admin && <Link to="/admin" className="text-center text-sm font-bold text-muted-foreground underline underline-offset-4">{t("start.manage")}</Link>}
 
       {!demo && (
         <div className="flex flex-col items-center gap-1 pt-2 text-center">

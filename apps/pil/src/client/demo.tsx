@@ -11,7 +11,7 @@ const DemoContext = createContext(false);
 export const useDemo = () => useContext(DemoContext);
 
 /** Ending deletes the visitor's demo database (server-kit) and what this device cached about the demo gang. */
-async function endDemo() {
+export async function endDemo() {
   try { await endDemoOnServer(); } catch { /* the demo expires on its own */ }
   forgetGang(DEMO_CODE);
   forgetGangData(DEMO_CODE);
