@@ -8,27 +8,30 @@ ALL.push({ segment: 25, multiplier: 1 }, { segment: 25, multiplier: 2 });
 
 const legalFinish = (out: OutRule, d: Dart): boolean => out === "single" || isDouble(d) || (out === "master" && isTreble(d));
 
-const PREFERRED_DOUBLES = [20, 16, 8, 18, 12, 10, 4, 6, 2, 14, 25, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1];
+/** Cost of finishing on a double (lower is better): D20, D16, D8 are the doubles to leave. */
+const DOUBLE_COST: Record<number, number> = { 20: 0, 16: 1, 8: 2, 18: 4, 12: 4, 10: 2.5, 4: 6, 6: 7, 2: 8, 25: 10 };
 
-/** Lower is better. Double/master: fixed finishing order; single: biggest score, then single < double < treble. */
+/** Lower is better. Double/master: finishing double cost; single: biggest score, then single < double < treble. */
 function finishRank(out: OutRule, d: Dart): number {
   if (out === "single") return -dartScore(d) * 4 + d.multiplier;
-  if (isDouble(d)) return PREFERRED_DOUBLES.indexOf(d.segment);
+  if (isDouble(d)) return DOUBLE_COST[d.segment] ?? 9 + (20 - d.segment) / 20;
   return 100 + (20 - d.segment);
 }
 
-/** Lower is better: T20..T10, singles 20..1, outer bull, doubles, small trebles, inner bull last. */
+/** Lower is better: T20..T10, then outer bull and singles, doubles, small trebles, inner bull last. */
 function setupRank(d: Dart): number {
-  if (d.segment === 25) return d.multiplier === 2 ? 100 : 31;
-  if (d.multiplier === 3) return d.segment >= 10 ? 20 - d.segment : 60 + (9 - d.segment);
-  return (d.multiplier === 1 ? 11 : 40) + (20 - d.segment);
+  if (d.segment === 25) return d.multiplier === 2 ? 14 : 6;
+  if (d.multiplier === 3) return d.segment >= 10 ? (20 - d.segment) / 2 : 12 + (9 - d.segment);
+  if (d.multiplier === 1) return 5 + Math.abs(d.segment - 10) / 5;
+  return 10 + (20 - d.segment) / 10;
 }
 
-/** Sort key: fewer darts, finishing dart, total setup cost, then setup ranks in throwing order. */
+/** Sort key: fewer darts, finishing double and setup darts weighed together, then finishing double, then setup ranks. */
 function routeKey(route: Dart[], out: OutRule): number[] {
   const setup = route.slice(0, -1);
   const ranks = setup.map(setupRank);
-  return [route.length, finishRank(out, route[route.length - 1]), ranks.reduce((a, b) => a + b, 0), ...ranks];
+  const fin = finishRank(out, route[route.length - 1]);
+  return [route.length, fin + ranks.reduce((a, b) => a + b, 0), fin, ...ranks];
 }
 
 const cmp = (a: number[], b: number[]): number => {

@@ -160,6 +160,5 @@ Skymning like the rest of the suite, with a raspberry signature, Nunito, light a
 - **Changing or revoking a group's code.**
 - **Offline queue:** ids and upserts are ready, the queue that holds saves until there is a connection is not built.
 - **Animations** for the drawings in "Getting better". They are static for now.
-- **Checkout routes** sometimes differ from common charts: 61 is T7 D20 here and T15 D8 on many charts, because the finishing double is ranked before the setup dart (see [`checkout.ts`](../../apps/pil/src/shared/checkout.ts)). Open whether to follow the charts instead.
 
 Settled since the first draft: ghost matches are kept out of the statistics and count as practice, shown apart (see "Solo against your ghost").

@@ -37,6 +37,17 @@ describe("suggestCheckout", () => {
     expect(suggestCheckout(3, 2, "double")).toEqual([parseDart("1"), parseDart("D1")]);
   });
 
+  it("follows common chart routes", () => {
+    const chart: [number, string][] = [
+      [141, "T20 T19 D12"], [121, "T20 T15 D8"], [101, "T17 Bull"], [99, "T19 10 D16"], [98, "T20 D19"],
+      [97, "T19 D20"], [96, "T20 D18"], [82, "T14 D20"], [81, "T19 D12"], [80, "T20 D10"], [70, "T18 D8"],
+      [61, "T15 D8"], [60, "20 D20"], [36, "D18"], [24, "D12"], [16, "D8"], [8, "D4"],
+      [37, "5 D16"], [35, "3 D16"], [33, "1 D16"], [31, "11 D10"],
+    ];
+    for (const [n, route] of chart) expect(labels(suggestCheckout(n, 3, "double"))).toBe(route);
+    expect(labels(suggestCheckout(50, 3, "double"))).toBe("Bull");
+  });
+
   it("returns null when impossible", () => {
     expect(suggestCheckout(1, 3, "double")).toBeNull();
     expect(suggestCheckout(3, 1, "double")).toBeNull();
