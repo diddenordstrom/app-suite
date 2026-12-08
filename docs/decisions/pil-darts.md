@@ -148,7 +148,7 @@ Decisions behind this:
 
 ## Look
 
-Skymning like the rest of the suite, with a brass-gold signature (the colour of a dart barrel), Nunito, light and dark. The board itself keeps a dartboard's colours in both modes.
+Skymning like the rest of the suite, with a raspberry signature, Nunito, light and dark. Brass was the first choice, but it read as brown and sat too close to Etapp's orange. Raspberry is free in the suite. The board itself keeps a dartboard's colours in both modes, and its highlight stays gold, which reads best on red and green.
 
 ## Open questions
 

@@ -20,7 +20,7 @@ export default defineConfig({
         start_url: "/",
         display: "standalone",
         background_color: "#fbf7f2",
-        theme_color: "#a06d0b",
+        theme_color: "#c2185b",
         icons: [
           { src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" },
           { src: "apple-touch-icon.png", sizes: "180x180", type: "image/png" },
