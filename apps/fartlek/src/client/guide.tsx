@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { TourProvider, useAutoTour, useTour, type Tour, type TourStep } from "./ui";
+import { TourProvider, useTour, type Tour, type TourStep } from "./ui";
 import { api } from "./http";
 import { t } from "./i18n";
 import { StartWizard } from "./startwizard";
@@ -52,17 +52,10 @@ export const trendsTour = (): Tour => ({
   ],
 });
 
-/** The first login: the start wizard for a new account, the tour in the demo. */
-export function OnboardingAuto({ demo }: { demo: boolean }) {
+/** The first login, in the demo too: the start wizard, which ends by starting the tour or skipping it. */
+export function OnboardingAuto() {
   const { seen, markSeen } = useTour();
-  const [tour, setTour] = useState<Tour | null>(null);
-  const pending = seen != null && !seen.includes("onboarding");
-  useEffect(() => {
-    if (!pending || tour || !demo) return;
-    setTour(onboardingTour({ needsGarmin: false }));
-  }, [pending, tour, demo]);
-  useAutoTour(tour);
-  // A new account gets the start wizard instead (docs/decisions/fartlek-light-mode.md); finishing it counts as the tour seen.
-  if (pending && !demo) return <StartWizard onDone={() => markSeen("onboarding")} />;
+  // Finishing the wizard counts as the tour seen (docs/decisions/fartlek-light-mode.md).
+  if (seen != null && !seen.includes("onboarding")) return <StartWizard onDone={() => markSeen("onboarding")} />;
   return null;
 }

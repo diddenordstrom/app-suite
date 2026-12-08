@@ -29,7 +29,7 @@ export function Settings() {
     <div className="mx-auto max-w-3xl space-y-4">
       <h1 className="text-2xl font-semibold">{t("settings.title")}</h1>
       <AppearanceCard />
-      {demoMode ? <Card><CardTitle>Garmin</CardTitle><p className="text-sm text-muted-foreground">{t("demo.noGarmin")}</p></Card> : <Connections />}
+      {demoMode ? <Card data-tour="settings-garmin"><CardTitle>Garmin</CardTitle><p className="text-sm text-muted-foreground">{t("demo.noGarmin")}</p></Card> : <Connections />}
       {!demoMode && <NotificationsCard />}
       <PreferencesCard />
       <HeartRateCard />
@@ -332,12 +332,10 @@ function DataCard() {
         <summary className="cursor-pointer font-medium">{tShared("news.list")}</summary>
         <div className="pt-3"><NewsList entries={NEWS} /></div>
       </details>
-      {!demoMode && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => setWizard(true)}>{t("wizard.restart")}</Button>
-          <span className="text-xs text-muted-foreground">{t("wizard.restartHint")}</span>
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" onClick={() => setWizard(true)}>{t("wizard.restart")}</Button>
+        <span className="text-xs text-muted-foreground">{t("wizard.restartHint")}</span>
+      </div>
       {wizard && <StartWizard onDone={() => setWizard(false)} onClose={() => setWizard(false)} />}
       <div className="flex flex-wrap items-center gap-2">
         <BusyButton variant="outline" busy={replay.busy} onClick={() => replay.run()}>{t("tour.replay")}</BusyButton>

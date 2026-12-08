@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-08 · decision · Fartlek demo: the start wizard instead of the tour ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek wizard: a gym page when no gym day is picked ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek wizard: gym is opt-in, routines not asked ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek wizard ends by asking about the tour ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-08 · decision · Fartlek wizard levels describe how you run now ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek start wizard: one question per step ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek start wizard built; the runner profile sets the start without history ([log/2026-12.md](log/2026-12.md))
-- 2026-12-08 · decision · Backups run as a service in the stack, not host cron ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
