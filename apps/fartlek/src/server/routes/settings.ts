@@ -134,7 +134,10 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
   const garminStatus = (userId: number) => {
     const a = db.select().from(t.garminAccounts).where(eq(t.garminAccounts.userId, userId)).get();
     // `source` is where runs come from now: intervals.icu can stand in for Garmin (docs/decisions/fartlek-connectors.md).
-    const sync = { source: syncer.source(userId)?.name ?? null, syncing: syncer.isSyncing(userId), autoSyncDue: syncer.autoDue(userId) };
+    const source = syncer.source(userId)?.name ?? null;
+    // Light mode (docs/decisions/fartlek-light-mode.md): no watch connected and nothing ever came from one.
+    const light = !source && !repo.hasWatchData(db, userId);
+    const sync = { source, light, syncing: syncer.isSyncing(userId), autoSyncDue: syncer.autoDue(userId) };
     if (!a) return { connected: false as const, ...sync };
     const today = todayIn(repo.getSettings(db, userId).timezone);
     const daysLeft = a.keyExpiresOn ? daysBetween(today, a.keyExpiresOn) : null;

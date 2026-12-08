@@ -345,6 +345,12 @@ export function sameStart(db: Db, userId: number, startTimeLocal: string, idPref
 export const MANUAL_PREFIX = "manual:";
 export const isManualId = (id: string) => id.startsWith(MANUAL_PREFIX);
 
+/** Whether any activity came from a watch (synced or uploaded), i.e. is not logged by hand. */
+export function hasWatchData(db: Db, userId: number): boolean {
+  return !!db.select({ id: t.activities.id }).from(t.activities)
+    .where(and(eq(t.activities.userId, userId), sql`${t.activities.id} not like ${`${MANUAL_PREFIX}%`}`)).limit(1).get();
+}
+
 /**
  * A hand-logged activity on `date` of the same sport, which a synced or uploaded one takes over: the
  * watch wins, and the log, plan link and notes move to it (`renameActivity`). The earliest one when

@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-08 · decision · Fartlek light mode built; the start wizard gets a week step ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek: runs logged by hand; the watch takes over the same day and sport ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Nightly backups to a separate disk, one folder per app ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek works without a watch; start wizard with profiles ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-08 · decision · Pil's checkout routes weigh setup and double together ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil gets a demo gang ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil's ghost plays Cricket too ([log/2026-12.md](log/2026-12.md))
-- 2026-12-08 · decision · Pil's signature colour is raspberry ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

@@ -1,3 +1,5 @@
+import { useLightMode, LightModeNote } from "../lightmode";
+import { ManualLogDialog } from "../manuallog";
 import { useState, type ReactNode } from "react";
 import { TodayCard } from "../today";
 import { WeekReviewCard } from "../weekreview";
@@ -53,6 +55,8 @@ export function Home() {
   const sync = useSync();
   useReloadOnSync(reload);
   const demo = useAction(() => api("/demo", { method: "POST" }), () => location.reload());
+  const light = useLightMode();
+  const [logging, setLogging] = useState(false);
 
   // The date line and the settings link stand from the first frame; only the cards below wait for data.
   if (!data) {
@@ -89,16 +93,20 @@ export function Home() {
         <EmptyState title={t("home.emptyTitle")}>
           <p>{t("home.emptyText")}</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Link to="/settings"><Button>{t("garmin.connect")}</Button></Link>
+            <Link to="/settings"><Button>{t("light.connect")}</Button></Link>
+            <Button variant="outline" onClick={() => setLogging(true)}>{t("manual.add")}</Button>
             <BusyButton variant="outline" busy={demo.busy} busyLabel={`${t("demo.generating")}…`} onClick={() => demo.run()}>{t("demo.load")}</BusyButton>
           </div>
           <ErrorText>{demo.error}</ErrorText>
         </EmptyState>
       )}
 
+      {light && data.hasData && <LightModeNote />}
+      {logging && <ManualLogDialog onClose={() => setLogging(false)} onSaved={() => { setLogging(false); void reload(); }} />}
+
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
         <div className="empty:hidden md:col-span-2 lg:col-span-6"><WeekReviewCard data={data} onChanged={reload} /></div>
-        <TodayCard data={data} onChanged={reload} signals={<SignalList data={data} />} checkin={<CheckinRow data={data} onSaved={reload} />} />
+        <TodayCard data={data} onChanged={reload} signals={<SignalList data={data} light={light} />} checkin={<CheckinRow data={data} onSaved={reload} />} />
 
         <Card data-tour="home-week" className="flex flex-col gap-3 md:col-span-2 lg:col-span-3">
           <CardTitle action={<SegmentedControl value={view} onChange={setView} options={[{ value: "week", label: t("view.week") }, { value: "month", label: t("view.month") }]} />}>
@@ -316,7 +324,10 @@ function signalValue(s: Signal): string | null {
  * there's no fresh data, an asterisk when the value rests on fewer days than its window.
  * Body Battery sits at the end as a plain Garmin figure that takes nothing off.
  */
-export function SignalList({ data }: { data: HomeData }) {
+/** Signals only a watch measures; in light mode they say so instead of "no data". */
+const WATCH_SIGNALS: readonly (SignalKey | "bodyBattery")[] = ["hrv", "rhr", "sleep", "bodyBattery"];
+
+export function SignalList({ data, light = false }: { data: HomeData; light?: boolean }) {
   const detail = useDetail();
   const bb = data.bodyBattery?.bodyBatteryMax ?? null;
   const rows = [
@@ -334,7 +345,7 @@ export function SignalList({ data }: { data: HomeData }) {
           <span className="flex flex-1 items-center gap-1 text-xs text-muted-foreground">{r.label}<InfoTip label={r.label}>{signalInfo(r.key)}</InfoTip></span>
           {r.points > 0 && <span className="text-xs font-medium tabular-nums text-warning">−{num(r.points)}</span>}
           <span className={`text-sm font-semibold tabular-nums ${r.tone === "warning" ? "text-warning" : ""}`} title={r.sub}>
-            {r.value == null ? <span className="font-normal text-muted-foreground">{t("detail.noData")}</span> : <>{r.value}{r.partial && <span className="text-muted-foreground">*</span>}</>}
+            {r.value == null ? <span className="font-normal text-muted-foreground">{light && WATCH_SIGNALS.includes(r.key) ? t("light.needsWatch") : t("detail.noData")}</span> : <>{r.value}{r.partial && <span className="text-muted-foreground">*</span>}</>}
           </span>
         </li>
       ))}

@@ -16,6 +16,7 @@ This reverses "Garmin is required" in [Mål till plan](fartlek-goal-to-plan.md).
 
 - Without a connection (Garmin or intervals.icu), Fartlek still plans, shows the plan and counts load from what is logged.
 - Values that need a watch (Dagsform's HRV and sleep parts, threshold estimates, best efforts and their curve, the race prediction from them, durability) are **greyed out, not hidden**, under one line: "Fartlek fungerar bäst kopplad till en klocka. Utan den ser vi inte de värden som visar hur kroppen tar belastningen." with a link to Connections. Greyed out shows what a watch would add; hidden would make the app look smaller than it is.
+- *Built 2026-12-08:* light mode is on when no source is connected and no activity came from a watch (`light` on `GET /api/garmin`), so the demo and a runner who only uploads FIT files are not greyed out. The note is on Home and Utveckling; greyed out there are threshold, VO2max, best efforts, HRV and resting heart rate ([lightmode.tsx](../../apps/fartlek/src/client/lightmode.tsx)), and Dagsform's list says "Kräver klocka" for HRV, resting heart rate, sleep and Body Battery.
 - Load without pace against a threshold or a heart rate comes from the session RPE the activity log already stores: RPE sets the intensity (0.5 + 0.06 × RPE, so 3 ≈ easy, 8 ≈ threshold) in the same TSS formula as the rest, so it adds up with synced runs. Only without an RPE too does the duration fallback apply ([load.ts](../../apps/fartlek/src/shared/load.ts) `rpeIntensity`).
 
 ## The start wizard
@@ -50,4 +51,4 @@ When a synced or uploaded activity (Garmin, intervals.icu or a FIT file) lands o
 
 ## Open
 
-- Light mode's greying out of watch values and the start wizard are not built yet.
+- The start wizard is not built yet. Its steps grew to four on 2026-12-08: profile (level and approach), race, the week (run days, long-run day, gym yes or no and its days, filled from the level), data source.

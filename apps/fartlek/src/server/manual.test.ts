@@ -85,6 +85,18 @@ describe("activities logged by hand", () => {
   });
 });
 
+describe("light mode", () => {
+  it("is on without a watch until something comes from one", async () => {
+    const { db, app } = await setup();
+    const light = async () => ((await (await app.request("/api/garmin")).json()) as { light: boolean }).light;
+    expect(await light()).toBe(true);
+    await app.request("/api/activities/manual", send({ date: "2026-11-03", sport: "run", durationMin: 40 }));
+    expect(await light()).toBe(true);
+    await syncProvider(db, 1, syncing([garminRun("garmin:7", "2026-11-04 07:00:00")]), { today: "2026-11-05", wellnessDays: 0 });
+    expect(await light()).toBe(false);
+  });
+});
+
 describe("load from session RPE", () => {
   it("is used without pace against a threshold or a heart rate, and grows with the RPE", () => {
     const run = { typeKey: "running", isRun: true, distanceM: 8000, durationS: 3600, avgHr: null, gapRatio: null };
