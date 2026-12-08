@@ -7,11 +7,11 @@ import type { Level, Settings } from "./types";
  */
 export const PROFILES: Record<Level, { startKm: number; longKm: number; runDays: number[]; longRunDay: number; gymDays: number[] }> = {
   // 0–1 runs a week, up to about 5 km: three short runs to start.
-  beginner: { startKm: 8, longKm: 4, runDays: [2, 4, 0], longRunDay: 0, gymDays: [3] },
+  beginner: { startKm: 8, longKm: 4, runDays: [2, 4, 0], longRunDay: 0, gymDays: [] },
   // 2–3 runs a week, about 15–20 km: about where they are.
-  medium: { startKm: 15, longKm: 8, runDays: [2, 4, 0], longRunDay: 0, gymDays: [3] },
+  medium: { startKm: 15, longKm: 8, runDays: [2, 4, 0], longRunDay: 0, gymDays: [] },
   // 4 runs or more, 30–40 km a week.
-  experienced: { startKm: 30, longKm: 14, runDays: [2, 4, 6, 0], longRunDay: 0, gymDays: [3] },
+  experienced: { startKm: 30, longKm: 14, runDays: [2, 4, 6, 0], longRunDay: 0, gymDays: [] },
 };
 
 /** The profile's start when there is no history to start from; null without a profile (the engine's own default). */
