@@ -17,6 +17,7 @@
     "check": "npm run typecheck && npm test"
   },
   "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.1",
     "@homelab/i18n": "*",
     "@homelab/server-kit": "*",
     "@homelab/ui": "*",
@@ -28,6 +29,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
-    "tailwind-merge": "^3.7.3"
+    "tailwind-merge": "^3.7.3",
+    "uqr": "^0.1.3"
   }
 }

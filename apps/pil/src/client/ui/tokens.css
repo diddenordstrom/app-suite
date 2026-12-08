@@ -3,9 +3,20 @@
  * signature, for the board and the scoreboard. Components reference only semantic token names.
  */
 @import "@homelab/ui/skymning.css";
+@import "@fontsource-variable/nunito";
 
 :root {
   --signature: light-dark(#a06d0b, #d9a441);
   --signature-soft: light-dark(#f8ebcb, #3a2c12);
   --signature-foreground: light-dark(#6a4806, #f3d58c);
+}
+
+/* Nunito instead of the suite's Geist/Newsreader, for Pil only. */
+:root {
+  --font-sans: "Nunito Variable", system-ui, sans-serif;
+  --font-display: "Nunito Variable", system-ui, sans-serif;
+
+  /* Brass buttons with white text: 5.1:1 on both paper and twilight. */
+  --primary: #946408;
+  --primary-foreground: #ffffff;
 }

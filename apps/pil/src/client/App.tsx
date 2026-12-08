@@ -1,17 +1,16 @@
-import { t } from "./i18n";
-import { Header } from "./components/Header";
-import { SuiteLink } from "./ui";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { Gang } from "./pages/Gang";
+import { NewMatch } from "./pages/NewMatch";
+import { Home, Start } from "./pages/Start";
 
 export function App() {
   return (
-    <div className="min-h-dvh pb-10">
-      <Header />
-      <main className="mx-auto max-w-[1180px] px-4 pt-10 sm:px-6">
-        <p className="text-lg text-muted-foreground">{t("app.soon")}</p>
-      </main>
-      <footer className="mx-auto mt-8 flex max-w-[1180px] justify-center px-4 sm:px-6">
-        <SuiteLink />
-      </footer>
-    </div>
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/start" element={<Start />} />
+      <Route path="/g/:code" element={<Gang />} />
+      <Route path="/g/:code/ny" element={<NewMatch />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

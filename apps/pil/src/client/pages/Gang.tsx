@@ -1,0 +1,107 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Button, IconButton, Logo, Spinner } from "../ui";
+import { ApiError, getGang, renameGang, type Gang as GangData } from "../api";
+import { normalizeCode } from "../codes";
+import { forgetGang, readGangs, rememberGang } from "../gangs";
+import { t } from "../i18n";
+import { InlineEdit } from "../components/InlineEdit";
+import { InviteDialog } from "../components/InviteDialog";
+import { PlayerList } from "../components/PlayerList";
+import { PencilIcon, PlusIcon, QrIcon } from "../components/icons";
+
+export function Gang() {
+  const code = normalizeCode(useParams().code ?? "");
+  const navigate = useNavigate();
+  const [gang, setGang] = useState<GangData | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [inviting, setInviting] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setGang(null);
+    setError(null);
+    getGang(code).then(
+      (g) => { if (live) { setGang(g); rememberGang({ code: g.code, name: g.name }); } },
+      (e) => { if (live) setError(e instanceof ApiError ? e : new ApiError(t("error.generic"), 0)); },
+    );
+    return () => { live = false; };
+  }, [code]);
+
+  if (error) return <NotFound code={code} error={error} />;
+  if (!gang) return <div className="grid min-h-dvh place-items-center text-muted-foreground"><Spinner className="size-6" /></div>;
+
+  const count = gang.players.filter((p) => !p.archived).length;
+  const others = readGangs().filter((g) => g.code !== code);
+
+  async function rename(name: string) {
+    try {
+      const g = await renameGang(code, name);
+      setGang((cur) => cur && { ...cur, name: g.name });
+      rememberGang({ code, name: g.name });
+    } catch { /* keep the old name */ }
+    setRenaming(false);
+  }
+
+  function leave() {
+    const rest = forgetGang(code);
+    navigate(rest[0] ? `/g/${rest[0].code}` : "/start");
+  }
+
+  return (
+    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-5 pb-8">
+      <div className="flex items-center gap-3">
+        <Logo className="size-11 shrink-0" />
+        {renaming ? (
+          <InlineEdit value={gang.name} label={t("gang.rename")} maxLength={60} onSave={(n) => void rename(n)} onCancel={() => setRenaming(false)} />
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-0.5">
+            <div className="min-w-0">
+              <h1 className="truncate text-[26px] leading-[30px] font-black">{gang.name}</h1>
+              <p className="text-[13px] text-muted-foreground">{count === 1 ? t("gang.playerCount.one") : t("gang.playerCount", { count })}</p>
+            </div>
+            <IconButton label={t("gang.rename")} onClick={() => setRenaming(true)}><PencilIcon /></IconButton>
+          </div>
+        )}
+        <Button variant="outline" onClick={() => setInviting(true)} className="h-10 shrink-0 rounded-[14px] px-3 font-bold"><QrIcon />{t("gang.invite")}</Button>
+      </div>
+
+      <Link to={`/g/${code}/ny`} className="inline-flex h-14 items-center justify-center gap-2 rounded-[14px] bg-primary text-lg font-bold text-primary-foreground shadow-primary hover:opacity-90"><PlusIcon />{t("gang.newMatch")}</Link>
+
+      <PlayerList code={code} players={gang.players} onChange={(players) => setGang({ ...gang, players })} />
+
+      {others.length > 0 && (
+        <nav aria-label={t("gang.switch")} className="rounded-2xl border border-card-edge bg-card p-4 shadow-card">
+          <h2 className="mb-1 text-[15px] font-extrabold">{t("gang.switch")}</h2>
+          <ul>
+            {others.map((g) => (
+              <li key={g.code} className="border-t border-border first:border-t-0"><Link to={`/g/${g.code}`} className="flex min-h-11 items-center justify-between font-bold">{g.name}<span className="text-sm tracking-widest text-muted-foreground">{g.code}</span></Link></li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      <Link to="/start" className="text-center text-sm font-bold text-muted-foreground underline underline-offset-4">{t("start.join")} / {t("start.create")}</Link>
+
+      <div className="flex flex-col items-center gap-1 pt-2 text-center">
+        <Button variant="ghost" onClick={leave} className="font-bold text-danger">{t("gang.leave")}</Button>
+        <p className="max-w-xs text-xs text-muted-foreground">{t("gang.leaveHint")}</p>
+      </div>
+
+      <InviteDialog open={inviting} onClose={() => setInviting(false)} code={code} name={gang.name} />
+    </main>
+  );
+}
+
+/** Unknown code (or a failed load): a friendly message and a way back. */
+function NotFound({ code, error }: { code: string; error: ApiError }) {
+  const unknown = error.status === 404;
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
+      <Logo className="size-16" />
+      <h1 className="text-2xl font-black">{unknown ? t("gang.notFoundTitle") : t("error.generic")}</h1>
+      <p className="text-muted-foreground">{unknown ? t("gang.notFoundText", { code }) : error.message}</p>
+      <Link to="/start" className="inline-flex h-12 items-center rounded-[14px] bg-primary px-6 text-base font-bold text-primary-foreground">{t("gang.backToStart")}</Link>
+    </main>
+  );
+}
