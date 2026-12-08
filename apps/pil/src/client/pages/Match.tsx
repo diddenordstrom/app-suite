@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import type { MatchConfig } from "@/shared/api";
-import { dartLabel, type Dart } from "@/shared/dart";
+import { dartLabel, MISS, type Dart } from "@/shared/dart";
 import { suggestCheckout } from "@/shared/checkout";
 import { CRICKET_TARGETS } from "@/shared/cricket";
 import { undo } from "@/shared/match";
@@ -12,6 +12,8 @@ import { normalizeCode } from "../codes";
 import { t } from "../i18n";
 import { BackIcon } from "../components/icons";
 import { useMatchSync } from "../useMatchSync";
+import { Board } from "../match/Board";
+import { useInputMode } from "../match/inputMode";
 import { KeyPad } from "../match/KeyPad";
 import { LegSheet } from "../match/LegSheet";
 import { CricketTable, X01Cards, type Seat } from "../match/Scoreboards";
@@ -63,6 +65,7 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
   const [quitting, setQuitting] = useState(false);
+  const [input, setInput] = useInputMode();
 
   const played = useMemo(() => playMatch(match), [match]);
   const { state } = played;
@@ -168,8 +171,9 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
           <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
         </div>
         <div role="group" aria-label={t("match.input")} className="flex w-[150px] gap-0.5 rounded-full bg-muted p-[3px]">
-          <button type="button" disabled className="h-[30px] flex-1 rounded-full text-[13px] font-bold text-muted-foreground opacity-50">{t("match.board")}</button>
-          <button type="button" aria-pressed="true" className="h-[30px] flex-1 rounded-full bg-card text-[13px] font-bold shadow-control">{t("match.keys")}</button>
+          {(["board", "keys"] as const).map((m) => (
+            <button key={m} type="button" aria-pressed={input === m} onClick={() => setInput(m)} className={`h-[30px] flex-1 rounded-full text-[13px] font-bold ${input === m ? "bg-card shadow-control" : "text-muted-foreground"}`}>{t(`match.${m}`)}</button>
+          ))}
         </div>
       </div>
 
@@ -197,12 +201,15 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
         </div>
       </div>
 
-      <KeyPad cricket={cricket} disabled={state.finished || sheetOpen} onDart={addDart} />
+      {input === "board"
+        ? <Board cricket={cricket} disabled={state.finished || sheetOpen} turnDarts={turnDarts} onDart={addDart} />
+        : <KeyPad cricket={cricket} disabled={state.finished || sheetOpen} onDart={addDart} />}
 
       <div className="flex gap-2 px-3 pt-2 pb-4">
         <button type="button" onClick={undoDart} disabled={!hasDarts} className={btn}>
           <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>{t("match.undo")}
         </button>
+        {input === "board" && <button type="button" onClick={() => addDart({ ...MISS })} disabled={state.finished || sheetOpen} className={btn}>{t("match.miss")}</button>}
         <button type="button" onClick={endTurn} disabled={legWon || state.current.dartsThrown === 0} className={btn}>{t("match.endTurn")}</button>
       </div>
 

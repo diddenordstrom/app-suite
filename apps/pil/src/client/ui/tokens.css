@@ -31,3 +31,16 @@
   --seq-3: light-dark(#7a5207, #f0cf85);
   --shade-primary: light-dark(rgb(106 72 6 / 0.3), rgb(8 6 14 / 0.5));
 }
+
+/* The dartboard drawing, the same in both modes: it is a board, not a theme. */
+:root {
+  --board-rim: #26212c;
+  --board-dark: #26212c;
+  --board-light: #efe3c8;
+  --board-red: #c43d3d;
+  --board-green: #2e7d4f;
+  --board-wire: #8d8576;
+  --board-number: #efe3c8;
+  --board-highlight: #e9be5c;
+  --board-mark: #ffffff;
+}
