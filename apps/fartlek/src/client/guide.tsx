@@ -25,10 +25,11 @@ const s = (target: string | undefined, key: string, extra: Partial<TourStep> = {
  * Settings, waits for the key (GarminCard signals "garmin-connected") and shows the sync that then
  * starts by itself; those steps replace the tour of the week, since setting up comes first.
  */
-export function onboardingTour({ needsGarmin }: { needsGarmin: boolean }): Tour {
+export function onboardingTour({ needsGarmin, welcome = true }: { needsGarmin: boolean; welcome?: boolean }): Tour {
   const home = { route: "/" };
   const steps: TourStep[] = [
-    s(undefined, "welcome", home),
+    // After the start wizard, which already said welcome, the tour goes straight to the app.
+    ...(welcome ? [s(undefined, "welcome", home)] : []),
     s("home-form", "form", home),
     ...(needsGarmin
       ? [

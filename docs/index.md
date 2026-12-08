@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-08 · decision · Fartlek wizard ends by asking about the tour ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek wizard: a welcome page, levels by runs a week, start 8 / 15 / 30 km ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek wizard levels describe how you run now ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek start wizard: one question per step ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-08 · decision · Backups run as a service in the stack, not host cron ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek light mode built; the start wizard gets a week step ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek: runs logged by hand; the watch takes over the same day and sport ([log/2026-12.md](log/2026-12.md))
-- 2026-12-08 · decision · Nightly backups to a separate disk, one folder per app ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

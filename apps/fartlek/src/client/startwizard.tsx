@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { BusyButton, Button, Dialog, ErrorText, Field, FieldGroup, Input, cn } from "./ui";
+import { BusyButton, Button, Dialog, ErrorText, Field, FieldGroup, Input, cn, useTour } from "./ui";
+import { onboardingTour } from "./guide";
 import { api, useAction } from "./http";
 import { useSettings } from "./prefs";
 import { t } from "./i18n";
@@ -10,8 +11,9 @@ import { LEVELS, type Approach, type Level, type Settings } from "@/shared/types
 
 type Source = "garmin" | "intervals" | "self";
 /** A welcome page first, then one question per page. */
-const STEPS = ["welcome", "level", "approach", "race", "week", "data"] as const;
-const QUESTIONS = STEPS.length - 1;
+const STEPS = ["welcome", "level", "approach", "race", "week", "data", "done"] as const;
+/** The pages with a question: all but the welcome and the last, which only asks about the tour. */
+const QUESTIONS = STEPS.length - 2;
 const DISTANCES = [5, 10, 21.0975, 42.195];
 
 const daysOf = (level: Level, s: Settings): WeekDays => ({
@@ -40,7 +42,8 @@ function Choice<T extends string>({ value, options, onChange, label }: { value: 
  * anyone can start it again from Settings (`dismissable`).
  */
 export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?: () => void }) {
-  const { settings } = useSettings();
+  const { settings, setSettings } = useSettings();
+  const tour = useTour();
   const [step, setStep] = useState(0);
   const [level, setLevel] = useState<Level>(settings.level ?? "medium");
   const [approach, setApproach] = useState<Approach>(settings.approach);
@@ -56,14 +59,20 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
   const kind = STEPS[step];
   const canNext = kind === "race" ? noRace || raceDate > today : kind === "week" ? days.runDays.length > 0 && weekDaysValid(days) : true;
 
-  const finish = useAction(async () => {
-    await api<Settings>("/settings", { method: "PUT", body: { ...settings, ...days, level, approach } });
+  const finish = useAction(async (showMe: boolean) => {
+    const saved = await api<Settings>("/settings", { method: "PUT", body: { ...settings, ...days, level, approach } });
     if (!noRace && raceDate) {
       await api("/races", { body: { name: raceName.trim() || t("wizard.raceName", { dist: distLabel(distance) }), date: raceDate, distanceKm: distance, priority: "A" } });
     }
     // Stored before the page changes (a fire-and-forget request could be cut off by the load below).
     await api("/tours/onboarding", { method: "PUT" });
     onDone();
+    if (showMe) {
+      // The tour runs in this page, so it gets the new settings here instead of from a reload.
+      setSettings(saved);
+      tour.start(onboardingTour({ needsGarmin: source === "garmin", welcome: false }));
+      return;
+    }
     // A full load, so every page reads the new settings; Settings opens on the watch connections.
     location.assign(source === "self" ? "/plan?create=1" : "/settings");
   });
@@ -72,8 +81,8 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
     <Dialog open dismissable={!!onClose} onClose={onClose ?? (() => {})} title={t(`wizard.${kind}.title`)}>
       <div className="space-y-4">
         {kind === "welcome" ? <p className="text-base">{t("wizard.welcome")}</p> : (
-          <div className="flex gap-1" aria-label={t("wizard.stepOf", { n: step, of: QUESTIONS })}>
-            {STEPS.slice(1).map((s, i) => <span key={s} className={cn("h-1.5 flex-1 rounded-full", i < step ? "bg-primary" : "bg-muted")} />)}
+          <div className="flex gap-1" aria-label={t("wizard.stepOf", { n: Math.min(step, QUESTIONS), of: QUESTIONS })}>
+            {STEPS.slice(1, -1).map((s, i) => <span key={s} className={cn("h-1.5 flex-1 rounded-full", i < step ? "bg-primary" : "bg-muted")} />)}
           </div>
         )}
 
@@ -130,11 +139,16 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
           </>
         )}
 
+        {kind === "done" && <p className="text-sm text-muted-foreground">{t("wizard.done.text")}</p>}
+
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          {step < STEPS.length - 1
+          {kind !== "done"
             ? <Button disabled={!canNext} onClick={() => setStep(step + 1)}>{t(kind === "welcome" ? "wizard.start" : "wizard.next")}</Button>
-            : <BusyButton busy={finish.busy} onClick={() => finish.run()}>{t(source === "self" ? "wizard.toPlan" : "wizard.toConnect")}</BusyButton>}
-          {step > 0 && <Button variant="ghost" onClick={() => setStep(step - 1)}>{t("wizard.back")}</Button>}
+            : <>
+              <BusyButton busy={finish.busy} onClick={() => finish.run(true)}>{t("wizard.showMe")}</BusyButton>
+              <Button variant="outline" disabled={finish.busy} onClick={() => finish.run(false)}>{t(source === "self" ? "wizard.toPlan" : "wizard.toConnect")}</Button>
+            </>}
+          {step > 0 && <Button variant="ghost" disabled={finish.busy} onClick={() => setStep(step - 1)}>{t("wizard.back")}</Button>}
         </div>
         <ErrorText>{finish.error}</ErrorText>
       </div>
