@@ -21,7 +21,17 @@ This reverses "Garmin is required" in [Mål till plan](fartlek-goal-to-plan.md).
 
 ## The start wizard
 
-Replaces the first-login tour. Three short steps in a dialog with no close button: the runner can't click it away by mistake, but every step has a default, so "Nästa" all the way works.
+*Built 2026-12-08* ([startwizard.tsx](../../apps/fartlek/src/client/startwizard.tsx), profiles in [profile.ts](../../apps/fartlek/src/shared/profile.ts)). A new account gets it instead of the first-login tour (the demo keeps the tour); finishing marks the tour seen, so accounts that already saw the tour never get it. Anyone can start it again under Settings → "Starta guiden igen", and there it can be closed. Four steps: profile, race, **the week** (run days, long-run day, gym and other days, with the same day editor as Settings, filled from the level), data source. "Jag loggar själv" ends in Plan with Skapa block open; Garmin and intervals.icu end in Settings. The race step needs a date or "Inget lopp än".
+
+| Level | Start km/week | Longest run | Run days |
+|---|---|---|---|
+| Nybörjare | 10 | 5 km | 3 |
+| Medel | 25 | 10 km | 4 |
+| Van | 40 | 16 km | 5 |
+
+The level only matters without history: the block engine starts from its km (`BlockSeed.startKm`, instead of `NEXT.startKm`) and its longest run. Once runs come in, history decides as before. Varsam makes race blocks 2:1 (`raceChunks(weeks, careful)`) and Skapa block's rhythm start at 2:1; its smaller weekly steps are not built (the 2:1 rhythm gives more lighter weeks).
+
+Originally planned as three short steps in a dialog with no close button: the runner can't click it away by mistake, but every step has a default, so "Nästa" all the way works.
 
 1. **Profil**: two choices on one screen.
    - **Level**: *Nybörjare*, *Medel* or *Van löpare*. Sets the starting volume (km a week, longest run) and the run days the engine starts from when there is no history. All editable later.
@@ -51,4 +61,4 @@ When a synced or uploaded activity (Garmin, intervals.icu or a FIT file) lands o
 
 ## Open
 
-- The start wizard is not built yet. Its steps grew to four on 2026-12-08: profile (level and approach), race, the week (run days, long-run day, gym yes or no and its days, filled from the level), data source.
+- Varsam's smaller weekly steps (a lower ramp), beyond the 2:1 rhythm.

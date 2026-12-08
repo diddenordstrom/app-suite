@@ -45,7 +45,8 @@ export function Plan() {
   const to = view === "week" ? addDays(from, 6) : addDays(weekStartOf(monthEnd(anchor), ws), 6);
   const { data, error, reload, loading } = useApi<PlanData>(view === "block" ? null : `/plan?from=${from}&to=${to}`);
   const away = useApi<AwayPeriod[]>("/away");
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  // From the start wizard: straight to "Skapa block" (docs/decisions/fartlek-light-mode.md).
+  const [dialog, setDialog] = useState<Dialog | null>(() => (new URLSearchParams(location.search).get("create") ? { kind: "suggestBlock" } : null));
   const [dragError, setDragError] = useState<string | null>(null);
   const [applied, setApplied] = useState<(Applied & { weekStart: string }) | null>(null);
   const [blockApplied, setBlockApplied] = useState<BlockApplied | null>(null);

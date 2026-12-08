@@ -4,7 +4,7 @@ import { and, asc, desc, eq, gte, like, lte, sql } from "drizzle-orm";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import {
-  CROSS_SPORTS, DEFAULT_SETTINGS, type Activity, type CrossSport, type Checkin, type Lap, type LapTrigger, type PainEntry, type Block, type BlockKind, type Race,
+  CROSS_SPORTS, DEFAULT_SETTINGS, LEVELS, type Level, type Activity, type CrossSport, type Checkin, type Lap, type LapTrigger, type PainEntry, type Block, type BlockKind, type Race,
   type BodyWeight, type Settings, type Stream, type Threshold, type Wellness, type Workout, type WorkoutStatus, type WorkoutType, type ZoneBounds,
 } from "../shared/types";
 import type { WeekTarget } from "../shared/compliance";
@@ -30,6 +30,8 @@ export function getSettings(db: Db, userId: number): Settings {
     doubles: r.doubles === "gym" || r.doubles === "all" ? r.doubles : "off",
     maxHr: r.maxHr,
     zones: r.zones ? (JSON.parse(r.zones) as ZoneBounds) : null,
+    level: (LEVELS as readonly string[]).includes(r.level ?? "") ? r.level as Level : null,
+    approach: r.approach === "careful" ? "careful" : "normal",
   };
 }
 

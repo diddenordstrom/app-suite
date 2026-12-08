@@ -252,6 +252,8 @@ export function otherRacesIn(others: OtherRace[], raceDate: ISODate, chunkStarts
 
 export interface SkeletonInput {
   kind: RaceKind;
+  /** Build in 2:1 blocks instead of 3:1 (shared/profile.ts). */
+  careful?: boolean;
   race: { date: ISODate; distanceKm: number };
   /** The plan's first week (stored, or the first week projected when there is no plan yet): fixes the phase lengths. */
   planStart: ISODate;
@@ -338,7 +340,7 @@ export function projectSkeleton(input: SkeletonInput): Skeleton {
 
   const n = wipOf(input.firstWeek, race.date);
   if (n >= 1) {
-    const chunks = raceChunks(n);
+    const chunks = raceChunks(n, input.careful);
     let cs = input.firstWeek;
     chunks.forEach((c, ci) => {
       const end = addDays(cs, c.weeks * 7 - 1);

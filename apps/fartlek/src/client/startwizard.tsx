@@ -1,0 +1,146 @@
+import { useState } from "react";
+import { BusyButton, Button, Dialog, ErrorText, Field, FieldGroup, Input, cn } from "./ui";
+import { api, useAction } from "./http";
+import { useSettings } from "./prefs";
+import { t } from "./i18n";
+import { WeekDaysEditor, weekDaysValid, type WeekDays } from "./weekdays";
+import { PROFILES } from "@/shared/profile";
+import { addDays, todayIn } from "@/shared/dates";
+import { LEVELS, type Approach, type Level, type Settings } from "@/shared/types";
+
+type Source = "garmin" | "intervals" | "self";
+const STEPS = ["profile", "race", "week", "data"] as const;
+const DISTANCES = [5, 10, 21.0975, 42.195];
+
+const daysOf = (level: Level, s: Settings): WeekDays => ({
+  runDays: PROFILES[level].runDays, longRunDay: PROFILES[level].longRunDay, gymDays: PROFILES[level].gymDays, crossDays: [], doubles: s.doubles,
+});
+
+/** A row of choices, one picked: big tap targets with a line of explanation each. */
+function Choice<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; title: string; text: string }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid gap-2">
+      {options.map((o) => (
+        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
+          className={cn("rounded-lg border p-3 text-left focus-visible:outline-2 focus-visible:outline-ring",
+            value === o.value ? "border-primary bg-accent" : "border-border bg-card hover:bg-accent")}>
+          <span className="block font-semibold">{o.title}</span>
+          <span className="block text-sm text-muted-foreground">{o.text}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The start wizard (docs/decisions/fartlek-light-mode.md): profile, race, the week and where runs come from, in four
+ * short steps with a default on each, so "Nästa" all the way works. New accounts get it once and can't click it away;
+ * anyone can start it again from Settings (`dismissable`).
+ */
+export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?: () => void }) {
+  const { settings } = useSettings();
+  const [step, setStep] = useState(0);
+  const [level, setLevel] = useState<Level>(settings.level ?? "medium");
+  const [approach, setApproach] = useState<Approach>(settings.approach);
+  const [noRace, setNoRace] = useState(false);
+  const [raceName, setRaceName] = useState("");
+  const [distance, setDistance] = useState(21.0975);
+  const [raceDate, setRaceDate] = useState("");
+  const [days, setDays] = useState<WeekDays>(settings.level ? settings : daysOf(level, settings));
+  const [source, setSource] = useState<Source>("self");
+  const today = todayIn(settings.timezone);
+
+  const pickLevel = (l: Level) => { setLevel(l); setDays(daysOf(l, settings)); };
+  const kind = STEPS[step];
+  const canNext = kind === "race" ? noRace || raceDate > today : kind === "week" ? days.runDays.length > 0 && weekDaysValid(days) : true;
+
+  const finish = useAction(async () => {
+    await api<Settings>("/settings", { method: "PUT", body: { ...settings, ...days, level, approach } });
+    if (!noRace && raceDate) {
+      await api("/races", { body: { name: raceName.trim() || t("wizard.raceName", { dist: distLabel(distance) }), date: raceDate, distanceKm: distance, priority: "A" } });
+    }
+    // Stored before the page changes (a fire-and-forget request could be cut off by the load below).
+    await api("/tours/onboarding", { method: "PUT" });
+    onDone();
+    // A full load, so every page reads the new settings; Settings opens on the watch connections.
+    location.assign(source === "self" ? "/plan?create=1" : "/settings");
+  });
+
+  return (
+    <Dialog open dismissable={!!onClose} onClose={onClose ?? (() => {})} title={t(`wizard.${kind}.title`)}>
+      <div className="space-y-4">
+        <div className="flex gap-1" aria-label={t("wizard.stepOf", { n: step + 1, of: STEPS.length })}>
+          {STEPS.map((s, i) => <span key={s} className={cn("h-1.5 flex-1 rounded-full", i <= step ? "bg-primary" : "bg-muted")} />)}
+        </div>
+        {step === 0 && <p className="text-sm text-muted-foreground">{t("wizard.welcome")}</p>}
+
+        {kind === "profile" && (
+          <>
+            <FieldGroup label={t("wizard.level")}>
+              <Choice label={t("wizard.level")} value={level} onChange={pickLevel}
+                options={LEVELS.map((l) => ({ value: l, title: t(`wizard.level.${l}`), text: t(`wizard.level.${l}Text`, { km: PROFILES[l].startKm, long: PROFILES[l].longKm }) }))} />
+            </FieldGroup>
+            <FieldGroup label={t("wizard.approach")}>
+              <Choice label={t("wizard.approach")} value={approach} onChange={setApproach}
+                options={(["careful", "normal"] as const).map((a) => ({ value: a, title: t(`wizard.approach.${a}`), text: t(`wizard.approach.${a}Text`) }))} />
+            </FieldGroup>
+          </>
+        )}
+
+        {kind === "race" && (
+          <>
+            <p className="text-sm text-muted-foreground">{t("wizard.race.text")}</p>
+            {!noRace && (
+              <>
+                <FieldGroup label={t("wizard.distance")}>
+                  <div role="radiogroup" aria-label={t("wizard.distance")} className="flex flex-wrap gap-1.5">
+                    {DISTANCES.map((d) => (
+                      <button key={d} type="button" role="radio" aria-checked={distance === d} onClick={() => setDistance(d)}
+                        className={cn("min-h-9 rounded-full border px-3 text-sm font-medium", distance === d ? "border-primary bg-accent" : "border-border bg-card hover:bg-accent")}>
+                        {distLabel(d)}
+                      </button>
+                    ))}
+                  </div>
+                </FieldGroup>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label={t("wizard.date")}><Input type="date" min={addDays(today, 1)} value={raceDate} onChange={(e) => setRaceDate(e.target.value)} /></Field>
+                  <Field label={t("wizard.raceNameLabel")} hint={t("common.optional")}><Input value={raceName} maxLength={80} onChange={(e) => setRaceName(e.target.value)} /></Field>
+                </div>
+              </>
+            )}
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={noRace} onChange={(e) => setNoRace(e.target.checked)} /> {t("wizard.noRace")}</label>
+          </>
+        )}
+
+        {kind === "week" && (
+          <>
+            <p className="text-sm text-muted-foreground">{t("wizard.week.text")}</p>
+            <WeekDaysEditor value={days} onChange={setDays} weekStart={settings.weekStart} />
+          </>
+        )}
+
+        {kind === "data" && (
+          <>
+            <p className="text-sm text-muted-foreground">{t("wizard.data.text")}</p>
+            <Choice label={t("wizard.data.title")} value={source} onChange={setSource}
+              options={(["garmin", "intervals", "self"] as const).map((s) => ({ value: s, title: t(`wizard.data.${s}`), text: t(`wizard.data.${s}Text`) }))} />
+          </>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          {step < STEPS.length - 1
+            ? <Button disabled={!canNext} onClick={() => setStep(step + 1)}>{t("wizard.next")}</Button>
+            : <BusyButton busy={finish.busy} onClick={() => finish.run()}>{t(source === "self" ? "wizard.toPlan" : "wizard.toConnect")}</BusyButton>}
+          {step > 0 && <Button variant="ghost" onClick={() => setStep(step - 1)}>{t("wizard.back")}</Button>}
+        </div>
+        <ErrorText>{finish.error}</ErrorText>
+      </div>
+    </Dialog>
+  );
+}
+
+function distLabel(km: number): string {
+  if (km === 21.0975) return t("wizard.half");
+  if (km === 42.195) return t("wizard.marathon");
+  return `${km} km`;
+}

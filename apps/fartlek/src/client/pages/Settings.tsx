@@ -5,6 +5,7 @@ import { useFmt, useSettings } from "../prefs";
 import { Badge, BusyButton, Button, Card, CardTitle, ErrorText, Field, Input, Select, SegmentedControl, NewsList, ThemeField, useTour } from "../ui";
 import { PushSettings } from "@homelab/ui";
 import { onboardingTour } from "../guide";
+import { StartWizard } from "../startwizard";
 import { DeveloperCard } from "../devsettings";
 import { Connections } from "../connections";
 import { WeekDaysEditor, weekDaysValid } from "../weekdays";
@@ -302,6 +303,7 @@ function ThresholdCard() {
 function DataCard() {
   const demo = useAction(() => api("/demo", { method: "POST" }), () => location.assign("/"));
   const [confirm, setConfirm] = useState(false);
+  const [wizard, setWizard] = useState(false);
   const wipe = useAction(() => api("/data", { method: "DELETE" }), () => location.assign("/"));
   const tour = useTour();
   const { demoMode } = useAuth();
@@ -330,6 +332,13 @@ function DataCard() {
         <summary className="cursor-pointer font-medium">{tShared("news.list")}</summary>
         <div className="pt-3"><NewsList entries={NEWS} /></div>
       </details>
+      {!demoMode && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => setWizard(true)}>{t("wizard.restart")}</Button>
+          <span className="text-xs text-muted-foreground">{t("wizard.restartHint")}</span>
+        </div>
+      )}
+      {wizard && <StartWizard onDone={() => setWizard(false)} onClose={() => setWizard(false)} />}
       <div className="flex flex-wrap items-center gap-2">
         <BusyButton variant="outline" busy={replay.busy} onClick={() => replay.run()}>{t("tour.replay")}</BusyButton>
         <span className="text-xs text-muted-foreground">{t("tour.replayHint")}</span>

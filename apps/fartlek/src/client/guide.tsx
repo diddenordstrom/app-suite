@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { TourProvider, useAutoTour, useTour, type Tour, type TourStep } from "./ui";
 import { api } from "./http";
 import { t } from "./i18n";
-import type { GarminInfo } from "./types";
+import { StartWizard } from "./startwizard";
 
 /** Which tours the user has seen live on the server, so they don't come back on a new phone. */
 export function FartlekTours({ children }: { children: ReactNode }) {
@@ -51,18 +51,17 @@ export const trendsTour = (): Tour => ({
   ],
 });
 
-/** Starts the first-login tour once, for anyone who hasn't seen it. */
+/** The first login: the start wizard for a new account, the tour in the demo. */
 export function OnboardingAuto({ demo }: { demo: boolean }) {
-  const { seen } = useTour();
+  const { seen, markSeen } = useTour();
   const [tour, setTour] = useState<Tour | null>(null);
   const pending = seen != null && !seen.includes("onboarding");
   useEffect(() => {
-    if (!pending || tour) return;
-    if (demo) { setTour(onboardingTour({ needsGarmin: false })); return; }
-    api<GarminInfo>("/garmin")
-      .then((g) => setTour(onboardingTour({ needsGarmin: !g.source })))
-      .catch(() => setTour(onboardingTour({ needsGarmin: false })));
+    if (!pending || tour || !demo) return;
+    setTour(onboardingTour({ needsGarmin: false }));
   }, [pending, tour, demo]);
   useAutoTour(tour);
+  // A new account gets the start wizard instead (docs/decisions/fartlek-light-mode.md); finishing it counts as the tour seen.
+  if (pending && !demo) return <StartWizard onDone={() => markSeen("onboarding")} />;
   return null;
 }

@@ -23,6 +23,9 @@ export const userSettings = sqliteTable("user_settings", {
   doubles: text("doubles").notNull().default("off"),
   maxHr: integer("max_hr"),
   zones: text("zones"),
+  /** Runner profile from the start wizard: beginner / medium / experienced, null = never chosen; approach careful (2:1) or normal (3:1). */
+  level: text("level"),
+  approach: text("approach").notNull().default("normal"),
   /** Guided tours this user has finished or closed, comma-separated ids. */
   toursSeen: text("tours_seen").notNull().default(""),
 });

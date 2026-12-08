@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BusyButton, Button, Dialog, ErrorText, Field, Input, Select, Textarea, cn } from "./ui";
+import { BusyButton, Button, Dialog, ErrorText, Field, FieldGroup, Input, Select, Textarea, cn } from "./ui";
 import { api, useAction } from "./http";
 import { useFmt, useSettings } from "./prefs";
 import { t } from "./i18n";
@@ -61,7 +61,7 @@ export function ManualLogDialog({ workout, date, onClose, onSaved }: {
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">{t("manual.intro")}</p>
         {!workout && (
-          <Field label={t("sport.label")}>
+          <FieldGroup label={t("sport.label")}>
             <div role="radiogroup" aria-label={t("sport.label")} className="flex flex-wrap gap-1.5">
               {MANUAL_SPORTS.map((x) => (
                 <button key={x} type="button" role="radio" aria-checked={sport === x} onClick={() => setSport(x)}
@@ -72,7 +72,7 @@ export function ManualLogDialog({ workout, date, onClose, onSaved }: {
                 </button>
               ))}
             </div>
-          </Field>
+          </FieldGroup>
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("session.day")}><Input type="date" value={day} onChange={(e) => setDay(e.target.value)} /></Field>

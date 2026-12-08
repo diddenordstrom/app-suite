@@ -1,3 +1,4 @@
+import { careful, profileStart } from "../../shared/profile";
 import { and, eq, gte, lte } from "drizzle-orm";
 import type { Db } from "../db";
 import * as t from "../db/schema";
@@ -43,34 +44,34 @@ const replacedBy = (ctx: Ctx, from: ISODate, to: ISODate) => plannedIn(ctx, from
  * block (which puts the runner in phase). A B race inside the block's weeks: the block ends with its race week.
  */
 type RacePlan = { race: { name: string; date: ISODate; priority: "A" | "B" }; weeksToRace: number; chunks: (RaceChunk & { blockKind?: Block["kind"] })[]; now: number };
-function racePlanFor(race: { name: string; date: ISODate; priority?: string } | null, startWeek: ISODate, weeks: number): { plan: RacePlan; weeks: number; roles: WeekRole[] | null } | null {
+function racePlanFor(race: { name: string; date: ISODate; priority?: string } | null, startWeek: ISODate, weeks: number, careful = false): { plan: RacePlan; weeks: number; roles: WeekRole[] | null } | null {
   if (!race || race.date < startWeek) return null;
   const priority: "A" | "B" = race.priority === "A" ? "A" : "B";
   const weeksToRace = Math.floor(daysBetween(startWeek, race.date) / 7) + 1;
   const r = { name: race.name, date: race.date, priority };
   if (priority === "B") {
     if (weeksToRace > weeks) return null;
-    const roles = raceRoles(weeksToRace, "B");
+    const roles = raceRoles(weeksToRace, "B", false, careful);
     return { plan: { race: r, weeksToRace, chunks: [{ weeks: weeksToRace, kind: "build", roles }], now: 1 }, weeks: weeksToRace, roles };
   }
-  const chunks = raceChunks(weeksToRace);
+  const chunks = raceChunks(weeksToRace, careful);
   const near = weeksToRace <= RACE_TOGETHER_WEEKS;
   const now = near ? chunks.length : 1;
   const planWeeks = chunks.slice(0, now).reduce((a, c) => a + c.weeks, 0);
-  return { plan: { race: r, weeksToRace, chunks, now }, weeks: planWeeks, roles: near ? raceRoles(weeksToRace, "A") : chunks[0].roles };
+  return { plan: { race: r, weeksToRace, chunks, now }, weeks: planWeeks, roles: near ? raceRoles(weeksToRace, "A", false, careful) : chunks[0].roles };
 }
 /**
  * The roles of a re-plan's weeks when a race is in them: counted back from the race; the weeks after it recovery weeks
  * for a race of 10 km+ (docs/decisions/fartlek-post-race-recovery.md), else build.
  */
-function replanRace(race: { date: ISODate; priority?: string; distanceKm: number }, startWeek: ISODate, weeks: number): { roles: WeekRole[]; race: { date: ISODate; priority: "A" | "B" }; recovery: RecoveryRace | null } | null {
+function replanRace(race: { date: ISODate; priority?: string; distanceKm: number }, startWeek: ISODate, weeks: number, careful = false): { roles: WeekRole[]; race: { date: ISODate; priority: "A" | "B" }; recovery: RecoveryRace | null } | null {
   const at = Math.floor(daysBetween(startWeek, race.date) / 7);
   if (at < 0 || at >= weeks) return null;
   const priority: "A" | "B" = race.priority === "A" ? "A" : "B";
   const recovery: RecoveryRace = { date: race.date, distanceKm: race.distanceKm, priority, peakKm: null };
   // A C race gets no recovery weeks (recoveryRow is null for it).
   const rec = recoveryRoles({ ...recovery, priority: race.priority ?? priority }, startWeek, weeks);
-  const roles: WeekRole[] = [...raceRoles(at + 1, priority), ...Array.from({ length: weeks - at - 1 }, (_, k) => rec[at + 1 + k] ?? "build")];
+  const roles: WeekRole[] = [...raceRoles(at + 1, priority, false, careful), ...Array.from({ length: weeks - at - 1 }, (_, k) => rec[at + 1 + k] ?? "build")];
   return { roles, race: { date: race.date, priority }, recovery: recoveryRow({ distanceKm: race.distanceKm, priority: race.priority ?? priority }) ? recovery : null };
 }
 
@@ -105,7 +106,10 @@ function blockSeedFor(ctx: Ctx, startWeek: ISODate, weeks: number, o: { goalKm: 
   /** A block started from today in the running week: the days that are over and what was run on them (see `doneOf`). */
   done?: BlockSeed["done"] }): BlockSeed {
   const w = seedFor(ctx, startWeek, { formOverTarget: true, weeks });
+  const start = profileStart(ctx.settings);
+  const noHistory = !w.kmBefore.some((k) => k > 0);
   const seed: BlockSeed = {
+    ...(start ? { startKm: start.km } : {}),
     startWeek, weeks, ctl: w.ctl, atl: w.atl, kmBefore: w.kmBefore, past: w.past,
     tolerance: tolerance(weeksBefore(ctx, startWeek, BLOCK.tolerance.lookbackWeeks)),
     runDays: w.runDays, longRunDay: w.longRunDay, threshold: w.threshold, refs: w.refs, crossMin: w.crossMin, ...(w.extra ? { extra: w.extra } : {}),
@@ -114,7 +118,8 @@ function blockSeedFor(ctx: Ctx, startWeek: ISODate, weeks: number, o: { goalKm: 
     // starts from today in the running week: the days already over are the easing, so that week keeps its role (docs/decisions/fartlek-skapa-block.md).
     lighterFirst: !!o.light || (o.buildWeeksDone === 0 && w.backoff && !o.done),
     lighterFirstWhy: o.light ? "light" : o.buildWeeksDone === 0 && w.backoff && !o.done ? w.backoffWhy ?? "form" : null,
-    longestKm: w.longestKm, rung: w.rung, subRung: w.subRung, shortRung: w.shortRung, tempoPace: w.tempoPace,
+    // Without any history the runner profile sets the start (shared/profile.ts): its weekly km and longest run.
+    longestKm: noHistory && start ? Math.max(w.longestKm, start.longKm) : w.longestKm, rung: w.rung, subRung: w.subRung, shortRung: w.shortRung, tempoPace: w.tempoPace,
     ...(w.phase ? { phase: w.phase } : {}),
     ...(o.lighterWeeks ? { lighterWeeks: o.lighterWeeks } : {}),
     ...(o.race ? { race: o.race } : {}),
@@ -317,7 +322,7 @@ export function blockPlanRoutes(db: Db) {
     // An A marathon or half up to 40 (half 20) weeks out decides them through its race plan (docs/decisions/fartlek-race-plan-skeleton.md).
     const pr = planRaceFor(ctx, startWeek);
     const raceAhead = pr ? pr.race : raceNear(ctx, startWeek, repo.listWorkouts(db, ctx.userId, startWeek, addDays(startWeek, BLOCK.raceWindowWeeks * 7)), addDays(startWeek, asked * 7 - 1));
-    const rp = racePlanFor(raceAhead, startWeek, asked);
+    const rp = racePlanFor(raceAhead, startWeek, asked, careful(ctx.settings));
     if (rp && pr) withBlockKinds(rp.plan, phaseAtFor(planStartOf(ctx, pr, startWeek), pr.race, pr.kind), startWeek);
     const weeks = rp ? rp.weeks : asked;
     // "1:1" (the rhythm picked in "Skapa block"): two weeks, the second lighter. The engine's own rule has no lighter week under three.
@@ -513,7 +518,7 @@ export function blockPlanRoutes(db: Db) {
     const from = st.first > ctx.today ? st.first : ctx.today;
     const rw = rangeWeeks({ from, to: st.newEnd }, ctx.settings.weekStart);
     // A race in the weeks left: they are planned toward it, counted back from the race (docs/decisions/fartlek-race-blocks.md).
-    const rr = race ? replanRace(race, rw.startWeek, rw.weeks) : null;
+    const rr = race ? replanRace(race, rw.startWeek, rw.weeks, careful(ctx.settings)) : null;
     // Without a race in the weeks left, a block that began with recovery gets the same recovery back (the gates are by date).
     const rec = rr ? null : recoveryRaceFor(ctx, rw.startWeek);
     const recRoles = rec ? recoveryRoles(rec, rw.startWeek, rw.weeks) : [];
