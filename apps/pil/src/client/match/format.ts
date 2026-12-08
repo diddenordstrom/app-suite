@@ -1,5 +1,5 @@
 import { type Dart, dartLabel, dartScore } from "@/shared/dart";
-import { marksOf, type CricketTurn } from "@/shared/cricket";
+import { CRICKET_TARGETS, marksOf, type CricketTurn } from "@/shared/cricket";
 import type { X01Turn } from "@/shared/x01";
 
 /** "T20, 20, 20" */
@@ -18,6 +18,9 @@ export function formatDecimal(n: number, hasData = true, locale = "en-GB"): stri
 export function markSymbol(marks: number): string {
   return ["", "/", "X", "⊗"][Math.max(0, Math.min(3, Math.floor(marks)))];
 }
+
+/** The Cricket targets a player has closed (three marks or more), in board order 20 to 15, then bull. */
+export const closedTargets = (marks: Record<number, number>): number[] => CRICKET_TARGETS.filter((t) => (marks[t] ?? 0) >= 3);
 
 /** Points scored by a turn so far in X01, or marks landed in Cricket. */
 export const turnTotal = (darts: readonly Dart[], game: "x01" | "cricket"): number =>

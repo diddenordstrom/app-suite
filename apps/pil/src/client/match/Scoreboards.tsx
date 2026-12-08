@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { CRICKET_TARGETS } from "@/shared/cricket";
 import { locale, t } from "../i18n";
-import { formatDecimal, markSymbol } from "./format";
+import { closedTargets, formatDecimal, markSymbol } from "./format";
 
 /** `ghost` is what the ghost throws at, its 3-dart average (X01) or MPR (Cricket): its card or column is dashed and says so. */
 export interface Seat { name: string; guest: boolean; ghost?: number }
@@ -35,30 +35,62 @@ export function X01Cards({ seats, remaining, average, legsWon, showLegs, current
   );
 }
 
-/** Marks per target and player, points and MPR; targets everyone has closed are struck through. */
-export function CricketTable({ seats, marks, points, mpr, legsWon, showLegs, closedByAll, current }: {
-  seats: Seat[]; marks: Record<number, number>[]; points: number[]; mpr: number[]; legsWon: number[]; showLegs: boolean; closedByAll: number[]; current: number | null;
+const markCell = (m: number, closedAll: boolean) =>
+  `${closedAll ? "line-through opacity-35" : m >= 3 ? "font-black" : m > 0 ? "font-bold opacity-70" : "opacity-30"}`;
+
+/**
+ * Cricket scoreboard in little height: the player to throw in full (marks per number in one row, points, MPR),
+ * the others as a row of small cards that scrolls sideways when it does not fit. Numbers everyone has closed
+ * are struck through. `focus` is the player shown in full; `current` the one whose turn it is (null between legs).
+ */
+export function CricketScore({ seats, marks, points, mpr, legsWon, showLegs, closedByAll, focus, current }: {
+  seats: Seat[]; marks: Record<number, number>[]; points: number[]; mpr: number[]; legsWon: number[]; showLegs: boolean; closedByAll: number[]; focus: number; current: number | null;
 }) {
-  const col = (i: number) => `${current === i ? "bg-signature-soft text-signature-foreground" : ""} ${seats[i].ghost !== undefined ? "border-x border-dashed border-card-edge" : ""}`;
+  const tone = (i: number) => `${seats[i].ghost !== undefined ? "border-dashed" : ""} ${current === i ? "border-signature bg-signature-soft text-signature-foreground" : "border-card-edge bg-card"}`;
+  const nameOf = (i: number) => (
+    <span className="flex min-w-0 items-center gap-1">
+      <span className="truncate">{seats[i].name}</span>
+      {seats[i].guest && <span className="shrink-0 rounded-full bg-muted px-1.5 text-[10px] font-extrabold text-muted-foreground">{t("newMatch.guest")}</span>}
+      {showLegs && <span className="shrink-0 font-bold opacity-80">{t("match.legsShort", { count: legsWon[i] })}</span>}
+    </span>
+  );
+  const others = seats.map((_, i) => i).filter((i) => i !== focus);
   return (
-    <div className="px-3 py-1">
-      <div className="grid overflow-hidden rounded-[14px] border border-card-edge bg-card text-center tabular-nums" style={{ gridTemplateColumns: `44px repeat(${seats.length}, minmax(0, 1fr))` }}>
-        <div />
-        {seats.map((s, i) => (
-          <div key={i} aria-current={current === i} className={`truncate px-1 pt-1.5 text-[13px] font-extrabold ${col(i)}`}>{s.name}{showLegs && <span className="ml-1 font-bold opacity-80">{t("match.legsShort", { count: legsWon[i] })}</span>}{s.ghost !== undefined && <div className="truncate text-[10px] leading-3 font-bold opacity-80">{t("match.ghost.throwsMpr", { value: formatDecimal(s.ghost, true, locale) })}</div>}</div>
-        ))}
-        <div className="self-center px-1 pb-1.5 text-left text-[11px] text-muted-foreground">{t("match.points")}</div>
-        {points.map((p, i) => <div key={i} className={`px-0.5 pb-0.5 text-xl font-black ${col(i)}`}>{p}</div>)}
-        <div className="self-center border-b border-border px-1 pb-1.5 text-left text-[11px] text-muted-foreground">MPR</div>
-        {mpr.map((m, i) => <div key={i} className={`border-b border-border px-0.5 pb-1.5 text-[11px] text-muted-foreground ${col(i)}`}>{formatDecimal(m, m > 0, locale)}</div>)}
-        {CRICKET_TARGETS.map((target) => {
-          const closed = closedByAll.includes(target);
-          return [
-            <div key={`l${target}`} className={`py-1 text-[13px] text-muted-foreground ${closed ? "line-through" : ""}`}>{targetLabel(target)}</div>,
-            ...marks.map((m, i) => <div key={`${target}-${i}`} className={`py-1 text-base leading-[18px] font-black ${col(i)} ${closed ? "opacity-35" : ""}`}>{markSymbol(m[target])}</div>),
-          ];
-        })}
+    <div className="flex flex-col gap-1.5 px-3 py-1">
+      <div aria-current={current === focus} className={`rounded-[14px] border px-2.5 py-1.5 tabular-nums ${tone(focus)}`}>
+        <div className="flex items-baseline gap-2">
+          <span className="min-w-0 flex-1 text-[15px] font-extrabold">{nameOf(focus)}</span>
+          {seats[focus].ghost !== undefined && <span className="truncate text-[10px] font-bold opacity-80">{t("match.ghost.throwsMpr", { value: formatDecimal(seats[focus].ghost!, true, locale) })}</span>}
+          <span className="text-[11px] opacity-80">MPR {formatDecimal(mpr[focus], mpr[focus] > 0, locale)}</span>
+          <span className="text-2xl leading-7 font-black">{points[focus]}</span>
+          <span className="sr-only">{t("match.points")}</span>
+        </div>
+        <div className="grid grid-cols-7 text-center">
+          {CRICKET_TARGETS.map((target) => {
+            const closed = closedByAll.includes(target);
+            return (
+              <div key={target} className={closed ? "opacity-35" : ""}>
+                <div className={`text-xs opacity-80 ${closed ? "line-through" : ""}`}>{targetLabel(target)}</div>
+                <div className="h-7 text-xl leading-7 font-black">{markSymbol(marks[focus][target])}</div>
+              </div>
+            );
+          })}
+        </div>
       </div>
+      {others.length > 0 && (
+        <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+          {others.map((i) => (
+            <div key={i} aria-current={current === i} title={t("match.closedList", { numbers: closedTargets(marks[i]).map(targetLabel).join(", ") || "–" })} className={`min-w-[104px] flex-1 rounded-xl border px-2 py-1 tabular-nums ${tone(i)}`}>
+              <div className="flex items-baseline justify-between gap-1 text-xs font-extrabold">{nameOf(i)}<span className="text-base leading-5 font-black">{points[i]}</span></div>
+              <div className="grid grid-cols-7 text-center text-[10px] leading-4 tracking-tighter">
+                {CRICKET_TARGETS.map((target) => (
+                  <span key={target} className={markCell(marks[i][target], closedByAll.includes(target))}>{target === 25 ? "B" : target}</span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

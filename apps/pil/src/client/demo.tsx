@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DemoBanner, Spinner } from "./ui";
 import { endDemoOnServer, getDemo } from "./api";
 import { forgetGang, forgetGangData } from "./gangs";
@@ -22,10 +22,21 @@ async function endDemo() {
 export function DemoGate({ children }: { children: ReactNode }) {
   const [demo, setDemo] = useState<boolean | null>(null);
   useEffect(() => { getDemo().then(setDemo, () => setDemo(false)); }, []);
+  const banner = useRef<HTMLDivElement>(null);
+  // The match screen fills the viewport exactly; it needs to know how much the banner takes (--demo-h).
+  useLayoutEffect(() => {
+    const el = banner.current;
+    const root = document.documentElement.style;
+    if (!el) { root.removeProperty("--demo-h"); return; }
+    const ro = new ResizeObserver(() => root.setProperty("--demo-h", `${el.offsetHeight}px`));
+    ro.observe(el);
+    root.setProperty("--demo-h", `${el.offsetHeight}px`);
+    return () => { ro.disconnect(); root.removeProperty("--demo-h"); };
+  }, [demo]);
   if (demo === null) return <div className="grid min-h-dvh place-items-center text-muted-foreground"><Spinner className="size-6" /></div>;
   return (
     <DemoContext.Provider value={demo}>
-      {demo && <div className="mx-auto max-w-md px-4 pt-4"><DemoBanner onEnd={() => void endDemo()} /></div>}
+      {demo && <div ref={banner} className="mx-auto flow-root max-w-md px-4 pt-4"><DemoBanner onEnd={() => void endDemo()} /></div>}
       {children}
     </DemoContext.Provider>
   );

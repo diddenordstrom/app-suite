@@ -77,7 +77,7 @@ export function Board({ cricket, disabled, turnDarts, onDart, highlight: target 
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center gap-1.5 px-3 py-1">
+    <div className="flex min-h-0 flex-1 flex-col items-center gap-1 px-1.5 py-1">
       <div className="flex h-[34px] shrink-0 items-center justify-center" aria-live="off">
         {press
           ? <span className="rounded-full bg-signature-soft px-3.5 text-[22px] leading-[34px] font-black text-signature-foreground">{pressLabel(press, cricket)}</span>
