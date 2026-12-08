@@ -124,6 +124,20 @@ services:
       traefik.http.routers.brygga.rule: Host(`brygga.${DOMAIN}`)
       traefik.http.services.brygga.loadbalancer.server.port: "3000"
 
+  pil:
+    <<: *app
+    image: ghcr.io/diddenordstrom/pil:latest
+    container_name: pil
+    volumes: ["${DATA_DIR}/pil:/data"] # app.db
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.pil.rule: Host(`pil.${DOMAIN}`)
+      traefik.http.services.pil.loadbalancer.server.port: "3000"
+    environment:
+      SESSION_SECRET: ${PIL_SESSION_SECRET} # signs the demo cookie; Pil has no sign-in
+      # /demo gives each visitor a throwaway database in /data/demo/ (max 100, 2 h idle); never touches app.db.
+      DEMO_ENABLED: "true"
+
 networks:
   proxy:
     external: true # shared with cloudflared, Traefik and Komodo (`docker network create proxy` if it doesn't exist)

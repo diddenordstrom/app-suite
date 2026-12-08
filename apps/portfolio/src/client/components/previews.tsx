@@ -184,3 +184,27 @@ export function BryggaPreview() {
     </>
   );
 }
+
+/** Pil: a match on a shared scoreboard, with the group's averages. No real numbers. */
+export function PilPreview() {
+  const rows = [t("preview.pil.avg"), t("preview.pil.checkouts")];
+  return (
+    <>
+      <div className="flex items-center justify-between">
+        <div className="text-[15px] font-extrabold">{t("preview.pil.title")}</div>
+        <span className="rounded-full bg-sg-soft px-2.5 py-0.5 text-xs font-extrabold text-sg-fg">{t("preview.pil.code")}</span>
+      </div>
+      <div className="flex items-center justify-center rounded-md bg-sg-soft py-3 text-lg font-extrabold text-sg-fg" aria-label={t("preview.pil.alt")}>
+        {t("preview.pil.score")}
+      </div>
+      <ul className="flex flex-col gap-1.5 text-[13px]">
+        {rows.map((r) => (
+          <li key={r} className="flex items-center gap-2">
+            <span className="inline-flex size-5 items-center justify-center rounded-full bg-success/15 text-success"><Check className="size-3" /></span>
+            {r}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

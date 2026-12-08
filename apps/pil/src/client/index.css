@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@import "@homelab/ui/theme.css";
+@import "./ui/tokens.css";
+
+/* The ghost's turn lands a moment after the player's: its "Last:" line slides in. Never blocks input. */
+@keyframes ghost-turn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.ghost-turn { animation: ghost-turn 600ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .ghost-turn { animation: none; } }

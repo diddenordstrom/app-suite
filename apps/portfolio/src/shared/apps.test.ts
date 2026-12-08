@@ -11,7 +11,7 @@ describe("apps", () => {
 
   it("links the demos of the apps that have one", () => {
     expect(demoUrl("fartlek")).toBe("https://fartlek.didrik.dev/demo");
-    expect(APPS.filter((a) => a.demo).map((a) => a.id)).toEqual(["fartlek", "kvitt", "etapp"]);
+    expect(APPS.filter((a) => a.demo).map((a) => a.id)).toEqual(["fartlek", "kvitt", "etapp", "pil"]);
   });
 
   it("gives Fartlek and Kvitt their own pages", () => {

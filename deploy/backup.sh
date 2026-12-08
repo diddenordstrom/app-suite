@@ -15,7 +15,7 @@ TARGET="$DEST/$STAMP"
 
 mkdir -p "$TARGET"
 # Data folders, not app names: Fartlek and Kvitt still keep theirs in runplan/ and shopsplit/.
-for app in runplan shopsplit etapp garden; do
+for app in runplan shopsplit etapp garden pil; do
   # Only app.db: demo/ holds visitors' throwaway demo databases and is left out on purpose.
   db="$DATA_DIR/$app/app.db"
   [ -f "$db" ] || { echo "skip $app (no database yet)"; continue; }

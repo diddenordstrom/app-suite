@@ -64,10 +64,29 @@ export function BryggaMark({ className }: Props) {
   );
 }
 
+/** Pil: the dart from the grip drawing (the outlined dart of apps/pil Logo.tsx), on the brand tile. */
+export function PilMark({ className }: Props) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+      <MarkTile rx={9} accent="var(--sg)" />
+      <g color="var(--brand-foreground)" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+        <g transform="translate(16.3 15.7) rotate(-45) scale(0.115) translate(-165 -112)" strokeWidth={9}>
+          <path d="M78 112 L54 86 L34 86 L52 112 L34 138 L54 138 Z" />
+          <path d="M78 112 H136" strokeWidth={7} />
+          <rect x={136} y={102} width={78} height={20} rx={9} />
+          <path d="M158 102v20M176 102v20M194 102v20" strokeWidth={6} />
+          <path d="M214 107 L294 112 L214 117 Z" fill="currentColor" strokeWidth={4} />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
 export const MARKS: Record<AppId, ComponentType<Props>> = {
   etapp: EtappMark,
   fartlek: FartlekMark,
   kvitt: KvittMark,
   garden: GardenMark,
   brygga: BryggaMark,
+  pil: PilMark,
 };

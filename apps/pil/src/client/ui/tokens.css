@@ -1,0 +1,47 @@
+/*
+ * Pil's look on top of the suite palette (@homelab/ui/skymning.css): raspberry as its
+ * signature, for the scoreboard and the marks. The board keeps its own gold highlight.
+ * Components reference only semantic token names.
+ */
+@import "@homelab/ui/skymning.css";
+@import "@fontsource-variable/nunito";
+
+:root {
+  --signature: light-dark(#c2185b, #f06292);
+  --signature-soft: light-dark(#fbe0ea, #4a1a2c);
+  --signature-foreground: light-dark(#8a0f3f, #ffc1d6);
+}
+
+/* Nunito instead of the suite's Geist/Newsreader, for Pil only. */
+:root {
+  --font-sans: "Nunito Variable", system-ui, sans-serif;
+  --font-display: "Nunito Variable", system-ui, sans-serif;
+
+  /* Raspberry buttons with white text: about 5.9:1 on paper and twilight. */
+  --primary: #c2185b;
+  --primary-foreground: #ffffff;
+
+  /* The suite's lavender accents become raspberry: focus ring, hover/active tints, brand and chart/sequence hues. */
+  --ring: light-dark(#c2185b, #f06292);
+  --accent: light-dark(#fbe0ea, #4a1a2c);
+  --accent-foreground: light-dark(#8a0f3f, #ffc1d6);
+  --brand: light-dark(#d63a76, #f06292);
+  --chart-1: light-dark(#c2185b, #f48fb1);
+  --seq-1: light-dark(#f8d3e1, #5a2236);
+  --seq-2: light-dark(#ec6fa3, #b8457a);
+  --seq-3: light-dark(#9a1349, #f8bcd4);
+  --shade-primary: light-dark(rgb(194 24 91 / 0.3), rgb(8 6 14 / 0.5));
+}
+
+/* The dartboard drawing, the same in both modes: it is a board, not a theme. */
+:root {
+  --board-rim: light-dark(#26212c, #3a3342);
+  --board-dark: #26212c;
+  --board-light: #efe3c8;
+  --board-red: #c43d3d;
+  --board-green: #2e7d4f;
+  --board-wire: #8d8576;
+  --board-number: #efe3c8;
+  --board-highlight: #e9be5c;
+  --board-mark: #ffffff;
+}

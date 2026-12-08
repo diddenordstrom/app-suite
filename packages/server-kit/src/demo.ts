@@ -32,6 +32,8 @@ export interface DemoOptions {
   secret: string;
   /** Secure cookie (production). */
   secure: boolean;
+  /** Where a visitor lands after /demo. Default "/"; an app without a home screen of its own points at the demo data. */
+  landing?: string;
   /** At most this many demos at once. */
   maxAccounts?: number;
   /** A demo is deleted this long after its last request. */
@@ -164,7 +166,7 @@ export function createDemo(opts: DemoOptions) {
       starting--;
     }
     await setSignedCookie(c, DEMO_COOKIE, sid, opts.secret, { httpOnly: true, sameSite: "Lax", secure: opts.secure, path: "/" });
-    return c.redirect("/");
+    return c.redirect(opts.landing ?? "/");
   }
 
   /** /api middleware: demo requests go to the visitor's instance; ending the demo and signing in are handled here. */

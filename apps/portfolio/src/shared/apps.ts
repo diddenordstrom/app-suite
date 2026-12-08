@@ -1,7 +1,7 @@
 /** The apps the portfolio links to, in the order shown: roughly by complexity. Copy for each one lives in the i18n dictionaries under `app.<id>.*`. */
 export const DOMAIN = "didrik.dev";
 
-export type AppId = "etapp" | "fartlek" | "kvitt" | "garden" | "brygga";
+export type AppId = "etapp" | "fartlek" | "kvitt" | "garden" | "brygga" | "pil";
 
 export interface AppInfo {
   id: AppId;
@@ -19,6 +19,7 @@ export const APPS: readonly AppInfo[] = [
   { id: "garden", name: "Autarki" },
   { id: "etapp", name: "Etapp", demo: true },
   { id: "brygga", name: "Brygga" },
+  { id: "pil", name: "Pil", demo: true },
 ];
 
 /** Every app lives at <id>.<domain>. */

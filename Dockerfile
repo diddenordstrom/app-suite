@@ -15,6 +15,7 @@ COPY apps/etapp/package.json apps/etapp/
 COPY apps/garden/package.json apps/garden/
 COPY apps/portfolio/package.json apps/portfolio/
 COPY apps/brygga/package.json apps/brygga/
+COPY apps/pil/package.json apps/pil/
 RUN npm ci
 COPY . .
 # Apps without a database (portfolio, brygga) have no drizzle/ folder.
