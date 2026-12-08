@@ -5,7 +5,7 @@
  *   and a tapering point.
  * - Below 32 px: bolder strokes and a filled barrel with two gaps, so it still reads at 24 px.
  * The switch is a container query on the wrapper, so it follows whatever size `className` gives it.
- * Keep in sync with PilMark in apps/portfolio and public/icon.svg.
+ * Keep in sync with PilMark in apps/portfolio and public/icon.svg (both use the outlined dart).
  */
 const SVG = { viewBox: "0 0 32 32", fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, className: "size-full" } as const;
 const TURN = "translate(16.5 15) rotate(-45) scale(0.14) translate(-165 -112)";
