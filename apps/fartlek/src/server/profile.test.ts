@@ -32,7 +32,7 @@ describe("runner profile", () => {
       return r.suggestion.weeks[0].targetKm;
     };
     expect(await target(null)).toBe(15);
-    expect(await target("beginner")).toBe(10);
-    expect(await target("experienced")).toBe(40);
+    expect(await target("beginner")).toBe(8);
+    expect(await target("experienced")).toBe(30);
   });
 });

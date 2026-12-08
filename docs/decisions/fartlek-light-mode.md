@@ -21,15 +21,15 @@ This reverses "Garmin is required" in [Mål till plan](fartlek-goal-to-plan.md).
 
 ## The start wizard
 
-*Built 2026-12-08* ([startwizard.tsx](../../apps/fartlek/src/client/startwizard.tsx), profiles in [profile.ts](../../apps/fartlek/src/shared/profile.ts)). A new account gets it instead of the first-login tour (the demo keeps the tour); finishing marks the tour seen, so accounts that already saw the tour never get it. Anyone can start it again under Settings → "Starta guiden igen", and there it can be closed. One question per step (decided 2026-12-08), five steps: level ("Var står du nu?"), approach ("Ska vi ta det varsamt?": injury-prone, injured before or wants to build slower), race, **the week** (run days, long-run day, gym and other days, with the same day editor as Settings, filled from the level), data source. Only the approach is stored, never why it was chosen. "Jag loggar själv" ends in Plan with Skapa block open; Garmin and intervals.icu end in Settings. The race step needs a date or "Inget lopp än".
+*Built 2026-12-08* ([startwizard.tsx](../../apps/fartlek/src/client/startwizard.tsx), profiles in [profile.ts](../../apps/fartlek/src/shared/profile.ts)). A new account gets it instead of the first-login tour (the demo keeps the tour); finishing marks the tour seen, so accounts that already saw the tour never get it. Anyone can start it again under Settings → "Starta guiden igen", and there it can be closed. A welcome page without a question ("Fem snabba frågor, sedan är du igång"), then one question per page (decided 2026-12-08), five of them: level ("Var står du nu?"), approach ("Ska vi ta det varsamt?": injury-prone, injured before or wants to build slower), race, **the week** (run days, long-run day, gym and other days, with the same day editor as Settings, filled from the level), data source. Only the approach is stored, never why it was chosen. "Jag loggar själv" ends in Plan with Skapa block open; Garmin and intervals.icu end in Settings. The race step needs a date or "Inget lopp än".
 
-| Level | Start km/week | Longest run | Run days |
-|---|---|---|---|
-| Nybörjare (new, or less than weekly) | 10 | 5 km | 3 |
-| Springer då och då (1–3 runs a week) | 25 | 10 km | 4 |
-| Springer mycket redan (4+ runs, ~40 km every week) | 40 | 16 km | 5 |
+| Level | Runs now | Start km/week | Longest run | Run days |
+|---|---|---|---|---|
+| Nybörjare | 0–1 times a week, up to ~5 km | 8 | 4 km | 3 |
+| Springer då och då | 2–3 times a week, ~15–20 km | 15 | 8 km | 3 |
+| Springer mycket redan | 4+ times a week, 30–40 km | 30 | 14 km | 4 |
 
-Each level says how the runner runs **now**, and the top one names its volume, so someone running 5 km once a week doesn't pick it.
+Each level says how often and how much the runner runs **now**, so someone at one 5 km run a week doesn't pick the top one. The start is at or a little under what they run: 5 km spread over three run days would be runs under 2 km, so beginners start at 8 (decided 2026-12-08, replacing 10 / 25 / 40).
 
 The level only matters without history: the block engine starts from its km (`BlockSeed.startKm`, instead of `NEXT.startKm`) and its longest run. Once runs come in, history decides as before. Varsam makes race blocks 2:1 (`raceChunks(weeks, careful)`) and Skapa block's rhythm start at 2:1; its smaller weekly steps are not built (the 2:1 rhythm gives more lighter weeks).
 
@@ -64,4 +64,3 @@ When a synced or uploaded activity (Garmin, intervals.icu or a FIT file) lands o
 ## Open
 
 - Varsam's smaller weekly steps (a lower ramp), beyond the 2:1 rhythm.
-- The middle level's start: 25 km is a big step for someone at one 5 km run a week, who now fits "Springer då och då". Proposed 15 km (longest 8 km), waiting on the owner.

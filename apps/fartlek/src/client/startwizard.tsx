@@ -9,7 +9,9 @@ import { addDays, todayIn } from "@/shared/dates";
 import { LEVELS, type Approach, type Level, type Settings } from "@/shared/types";
 
 type Source = "garmin" | "intervals" | "self";
-const STEPS = ["level", "approach", "race", "week", "data"] as const;
+/** A welcome page first, then one question per page. */
+const STEPS = ["welcome", "level", "approach", "race", "week", "data"] as const;
+const QUESTIONS = STEPS.length - 1;
 const DISTANCES = [5, 10, 21.0975, 42.195];
 
 const daysOf = (level: Level, s: Settings): WeekDays => ({
@@ -69,10 +71,11 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
   return (
     <Dialog open dismissable={!!onClose} onClose={onClose ?? (() => {})} title={t(`wizard.${kind}.title`)}>
       <div className="space-y-4">
-        <div className="flex gap-1" aria-label={t("wizard.stepOf", { n: step + 1, of: STEPS.length })}>
-          {STEPS.map((s, i) => <span key={s} className={cn("h-1.5 flex-1 rounded-full", i <= step ? "bg-primary" : "bg-muted")} />)}
-        </div>
-        {step === 0 && <p className="text-sm text-muted-foreground">{t("wizard.welcome")}</p>}
+        {kind === "welcome" ? <p className="text-base">{t("wizard.welcome")}</p> : (
+          <div className="flex gap-1" aria-label={t("wizard.stepOf", { n: step, of: QUESTIONS })}>
+            {STEPS.slice(1).map((s, i) => <span key={s} className={cn("h-1.5 flex-1 rounded-full", i < step ? "bg-primary" : "bg-muted")} />)}
+          </div>
+        )}
 
         {kind === "level" && (
           <Choice label={t("wizard.level.title")} value={level} onChange={pickLevel}
@@ -129,7 +132,7 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {step < STEPS.length - 1
-            ? <Button disabled={!canNext} onClick={() => setStep(step + 1)}>{t("wizard.next")}</Button>
+            ? <Button disabled={!canNext} onClick={() => setStep(step + 1)}>{t(kind === "welcome" ? "wizard.start" : "wizard.next")}</Button>
             : <BusyButton busy={finish.busy} onClick={() => finish.run()}>{t(source === "self" ? "wizard.toPlan" : "wizard.toConnect")}</BusyButton>}
           {step > 0 && <Button variant="ghost" onClick={() => setStep(step - 1)}>{t("wizard.back")}</Button>}
         </div>

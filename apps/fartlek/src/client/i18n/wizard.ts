@@ -1,7 +1,9 @@
 /** The start wizard (docs/decisions/fartlek-light-mode.md). */
 export const en = {
-  "wizard.welcome": "Welcome to Fartlek! Five quick questions and you have a plan.",
+  "wizard.welcome": "Five quick questions and you're ready to go.",
   "wizard.stepOf": "Step {n} of {of}",
+  "wizard.welcome.title": "Welcome to Fartlek",
+  "wizard.start": "Let's go",
   "wizard.next": "Next",
   "wizard.back": "Back",
   "wizard.toPlan": "Show my plan",
@@ -11,11 +13,11 @@ export const en = {
 
   "wizard.level.title": "Where are you now?",
   "wizard.level.beginner": "Beginner",
-  "wizard.level.beginnerText": "New to running, or run less than every week. The plan starts around {km} km a week.",
+  "wizard.level.beginnerText": "0–1 times a week, up to about 5 km. The plan starts around {km} km a week.",
   "wizard.level.medium": "Run now and then",
-  "wizard.level.mediumText": "1–3 times a week, maybe a race at some point. The plan starts around {km} km a week.",
+  "wizard.level.mediumText": "2–3 times a week, about 15–20 km. The plan starts around {km} km a week.",
   "wizard.level.experienced": "Already run a lot",
-  "wizard.level.experiencedText": "4 runs or more and around {km} km every week, longest run {long} km or more.",
+  "wizard.level.experiencedText": "4 times or more, 30–40 km a week. The plan starts around {km} km a week.",
   "wizard.approach.title": "Should we take it carefully?",
   "wizard.approach.text": "Are you prone to injury, have you been injured before, or would you rather build a little slower?",
   "wizard.approach.careful": "Yes, carefully",
@@ -47,8 +49,10 @@ export const en = {
 };
 
 export const sv: Record<keyof typeof en, string> = {
-  "wizard.welcome": "Välkommen till Fartlek! Fem snabba frågor, sedan har du en plan.",
+  "wizard.welcome": "Fem snabba frågor, sedan är du igång.",
   "wizard.stepOf": "Steg {n} av {of}",
+  "wizard.welcome.title": "Välkommen till Fartlek",
+  "wizard.start": "Kör igång",
   "wizard.next": "Nästa",
   "wizard.back": "Tillbaka",
   "wizard.toPlan": "Visa min plan",
@@ -58,11 +62,11 @@ export const sv: Record<keyof typeof en, string> = {
 
   "wizard.level.title": "Var står du nu?",
   "wizard.level.beginner": "Nybörjare",
-  "wizard.level.beginnerText": "Ny på att springa, eller springer mer sällan än varje vecka. Planen börjar runt {km} km i veckan.",
+  "wizard.level.beginnerText": "0–1 gånger i veckan, upp till runt 5 km. Planen börjar runt {km} km i veckan.",
   "wizard.level.medium": "Springer då och då",
-  "wizard.level.mediumText": "1–3 gånger i veckan, kanske ett lopp någon gång. Planen börjar runt {km} km i veckan.",
+  "wizard.level.mediumText": "2–3 gånger i veckan, runt 15–20 km. Planen börjar runt {km} km i veckan.",
   "wizard.level.experienced": "Springer mycket redan",
-  "wizard.level.experiencedText": "4 pass eller fler och runt {km} km varje vecka, längsta pass {long} km eller mer.",
+  "wizard.level.experiencedText": "4 gånger eller fler, 30–40 km i veckan. Planen börjar runt {km} km i veckan.",
   "wizard.approach.title": "Ska vi ta det varsamt?",
   "wizard.approach.text": "Är du skadebenägen, har haft skador tidigare eller vill bygga lite långsammare?",
   "wizard.approach.careful": "Ja, varsamt",
