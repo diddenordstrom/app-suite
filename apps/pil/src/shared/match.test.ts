@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseDart } from "./dart";
-import { legStarter, type MatchEvent, orderByBull, orderPlayers, undo } from "./match";
+import { legStarter, type MatchEvent, orderByBull, orderPlayers, tapBull, undo } from "./match";
 
 const dart = (l: string): MatchEvent => ({ type: "dart", dart: parseDart(l) });
 const end: MatchEvent = { type: "endTurn" };
@@ -55,5 +55,30 @@ describe("orderByBull", () => {
     expect(orderByBull(["a", "b", "c", "d"], ["c", "a", "d"])).toEqual(["c", "a", "d", "b"]);
     expect(orderByBull(["a", "b"], ["b"])).toEqual(["b", "a"]);
     expect(orderByBull(["a", "b"], [])).toEqual(["a", "b"]);
+  });
+});
+
+describe("tapBull", () => {
+  const run = (players: string[], taps: string[]) => taps.reduce<string[]>((t, p) => tapBull(players, t, p), []);
+
+  it("completes the order after players-1 taps (2 players)", () => {
+    expect(run(["a", "b"], ["b"])).toEqual(["b", "a"]);
+  });
+  it("completes the order after players-1 taps (3 players)", () => {
+    expect(run(["a", "b", "c"], ["c"])).toEqual(["c"]);
+    expect(run(["a", "b", "c"], ["c", "a"])).toEqual(["c", "a", "b"]);
+  });
+  it("completes the order after players-1 taps (4 players)", () => {
+    expect(run(["a", "b", "c", "d"], ["c", "a"])).toEqual(["c", "a"]);
+    expect(run(["a", "b", "c", "d"], ["c", "a", "d"])).toEqual(["c", "a", "d", "b"]);
+  });
+  it("ignores a tap on an already ranked player", () => {
+    const part = run(["a", "b", "c", "d"], ["c", "a"]);
+    expect(tapBull(["a", "b", "c", "d"], part, "c")).toBe(part);
+  });
+  it("ignores any tap once the order is complete, including the auto-filled last player", () => {
+    const full = run(["a", "b", "c", "d"], ["c", "a", "d"]);
+    expect(tapBull(["a", "b", "c", "d"], full, "b")).toBe(full);
+    expect(tapBull(["a", "b", "c", "d"], full, "c")).toBe(full);
   });
 });

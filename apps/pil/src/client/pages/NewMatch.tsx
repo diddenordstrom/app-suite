@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { BusyButton, Button, Card, ErrorText, IconButton, Input, SegmentedControl, Spinner } from "../ui";
 import { ApiError, addPlayer, getGang, putMatch, type Gang as GangData } from "../api";
 import { readSetup, saveActive, saveSetup, type StartMode } from "../activeMatch";
 import { normalizeCode } from "../codes";
 import { locale, t } from "../i18n";
-import { orderByBull, orderPlayers } from "@/shared/match";
+import { orderPlayers, tapBull } from "@/shared/match";
 import { ghostProfile } from "@/shared/stats";
 import { useGangMatches } from "../useGangMatches";
 import { formatDecimal } from "../match/format";
@@ -128,7 +128,10 @@ function Setup({ code, gang, onGang }: { code: string; gang: GangData; onGang: (
     }
   }
 
+  const beginning = useRef(false);
   async function begin(order: Entry[]) {
+    if (beginning.current) return; // the auto start and the Start button must not both fire
+    beginning.current = true;
     saveSetup(code, { playerIds: entries.flatMap((e) => (e.id ? [e.id] : [])), game, out, legs, start });
     const match: MatchConfig = {
       id: crypto.randomUUID(),
@@ -153,13 +156,17 @@ function Setup({ code, gang, onGang }: { code: string; gang: GangData; onGang: (
     void begin(multi && start === "random" ? orderPlayers(entries, "random", Math.random) : entries);
   }
 
+  // Once everyone is ranked, start the match after a moment to glance at the order. Back and Start over cancel it.
+  const bullDone = !!bull && bull.length === entries.length;
+  useEffect(() => {
+    if (!bull || !bullDone) return;
+    const id = setTimeout(() => void begin(bull), 350);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bull, bullDone]);
+
   if (bull) {
-    const tap = (e: Entry) => {
-      if (bull.includes(e)) return;
-      let next = [...bull, e];
-      if (next.length === entries.length - 1) next = orderByBull(entries, next); // the last one is filled in
-      setBull(next);
-    };
+    const tap = (e: Entry) => setBull(tapBull(entries, bull, e));
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pt-5 pb-6">
         <Button variant="ghost" onClick={() => setBull(null)} className="h-9 self-start px-0 font-bold text-muted-foreground hover:bg-transparent"><BackIcon />{t("back")}</Button>
