@@ -1,6 +1,13 @@
 import type { GhostSpec, MatchPlayer as ApiMatchPlayer } from "../shared/api";
 import type { Dart } from "../shared/dart";
 import type { LegsToWin, MatchEvent } from "../shared/match";
+import {
+  type CheckoutOptions,
+  isValidFixedTarget,
+  TRAINING_MODES,
+  type TrainingMode,
+  type TrainingOptions,
+} from "../shared/training";
 import { badRequest } from "./http";
 
 export type Body = Record<string, unknown>;
@@ -104,6 +111,43 @@ export function parseMatch(b: Body): MatchInput {
     out,
     legsToWin: b.legsToWin as LegsToWin,
     players,
+    events: parseEvents(b.events),
+    startedAt: int(b.startedAt, "startedAt"),
+  };
+}
+
+export function parseTrainingOptions(mode: TrainingMode, v: unknown): TrainingOptions {
+  if (!isObject(v)) throw badRequest("options must be an object");
+  if (mode === "clock") {
+    if (v.ring !== "single" && v.ring !== "double" && v.ring !== "treble") throw badRequest("ring must be single, double or treble");
+    return { ring: v.ring };
+  }
+  if (mode === "bobs27") return {};
+  const { range, dartsPerAttempt } = v;
+  if (dartsPerAttempt !== 3 && dartsPerAttempt !== 9) throw badRequest("dartsPerAttempt must be 3 or 9");
+  let r: CheckoutOptions["range"];
+  if (range === "41-100" || range === "61-121" || range === "2-170") r = range;
+  else if (isObject(range) && isValidFixedTarget(range.fixed)) r = { fixed: range.fixed };
+  else throw badRequest("range must be 41-100, 61-121, 2-170 or { fixed } with a finishable score");
+  return { range: r, dartsPerAttempt };
+}
+
+export interface TrainingInput {
+  playerId: string;
+  mode: TrainingMode;
+  options: TrainingOptions;
+  events: MatchEvent[];
+  startedAt: number;
+}
+
+export function parseTraining(b: Body): TrainingInput {
+  const mode = TRAINING_MODES.find((m) => m === b.mode);
+  if (!mode) throw badRequest("mode must be clock, bobs27 or checkout");
+  if (typeof b.playerId !== "string" || !b.playerId) throw badRequest("playerId must be a string");
+  return {
+    playerId: b.playerId,
+    mode,
+    options: parseTrainingOptions(mode, b.options),
     events: parseEvents(b.events),
     startedAt: int(b.startedAt, "startedAt"),
   };

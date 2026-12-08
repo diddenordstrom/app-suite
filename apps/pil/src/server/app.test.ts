@@ -289,3 +289,99 @@ describe("matches", () => {
     expect(r.status).toBe(413);
   });
 });
+
+describe("trainings", () => {
+  const D20 = { type: "dart", dart: { segment: 20, multiplier: 2 } };
+  const body = (playerId: string, over: Record<string, unknown> = {}) => ({
+    playerId,
+    mode: "checkout",
+    options: { range: { fixed: 40 }, dartsPerAttempt: 3 },
+    events: [D20],
+    startedAt: 7000,
+    ...over,
+  });
+  const url = (code: string, id: string = randomUUID()) => `/gangs/${code}/trainings/${id}`;
+
+  it("stores an unfinished session without a score", async () => {
+    const code = await newGang();
+    const p = await addPlayer(code, "Anna");
+    const r = await call("PUT", url(code), body(p, { finishedAt: 1, score: 99 }));
+    expect(r.status).toBe(200);
+    expect(await json(r)).toMatchObject({ playerId: p, mode: "checkout", finishedAt: null, score: null, startedAt: 7000 });
+  });
+
+  it("derives finishedAt and score by replay and keeps finishedAt on later saves", async () => {
+    const code = await newGang();
+    const p = await addPlayer(code, "Anna");
+    const id = randomUUID();
+    const events = Array.from({ length: 10 }, () => D20);
+    const done = await json(await call("PUT", url(code, id), body(p, { events })));
+    expect(done.score).toBe(10);
+    expect(done.finishedAt).toEqual(done.updatedAt);
+    const again = await json(await call("PUT", url(code, id), body(p, { events })));
+    expect(again.finishedAt).toBe(done.finishedAt);
+    expect(again.updatedAt).toBeGreaterThan(done.updatedAt);
+    const clock = await json(await call("PUT", url(code), { playerId: p, mode: "clock", options: { ring: "single" }, events: [], startedAt: 1 }));
+    expect(clock).toMatchObject({ score: null, options: { ring: "single" } });
+    const bob = await json(await call("PUT", url(code), { playerId: p, mode: "bobs27", options: {}, events: [], startedAt: 1 }));
+    expect(bob.finishedAt).toBeNull();
+  });
+
+  it("lists, filters by since and deletes", async () => {
+    const code = await newGang();
+    const p = await addPlayer(code, "Anna");
+    const ids = [randomUUID(), randomUUID()];
+    const stamps: number[] = [];
+    for (const id of ids) stamps.push((await json(await call("PUT", url(code, id), body(p)))).updatedAt);
+    const all = await json(await call("GET", `/gangs/${code}/trainings`));
+    expect(all.map((x: { id: string }) => x.id)).toEqual([ids[1], ids[0]]);
+    expect((await json(await call("GET", `/gangs/${code}/trainings?since=${stamps[0]}`))).map((x: { id: string }) => x.id)).toEqual([ids[1]]);
+    expect((await call("GET", `/gangs/${code}/trainings?since=abc`)).status).toBe(400);
+    expect((await call("DELETE", url(code, ids[0]))).status).toBe(204);
+    expect((await call("DELETE", url(code, ids[0]))).status).toBe(404);
+    expect(await json(await call("GET", `/gangs/${code}/trainings`))).toHaveLength(1);
+  });
+
+  it("rejects invalid sessions with 400", async () => {
+    const code = await newGang();
+    const p = await addPlayer(code, "Anna");
+    const put = (b: unknown, id: string = randomUUID()) => call("PUT", url(code, id), b);
+    expect((await put(body(p), "not-a-uuid")).status).toBe(400);
+    expect((await put(body(p, { mode: "golf" }))).status).toBe(400);
+    expect((await put(body(p, { options: { range: "41-100", dartsPerAttempt: 5 } }))).status).toBe(400);
+    expect((await put(body(p, { options: { range: { fixed: 159 }, dartsPerAttempt: 3 } }))).status).toBe(400);
+    expect((await put(body(p, { options: { range: "9-10", dartsPerAttempt: 3 } }))).status).toBe(400);
+    expect((await put({ playerId: p, mode: "clock", options: { ring: "quad" }, events: [], startedAt: 1 })).status).toBe(400);
+    expect((await put(body(p, { events: [{ type: "dart", dart: { segment: 21, multiplier: 1 } }] }))).status).toBe(400);
+    expect((await put(body(p, { events: "x" }))).status).toBe(400);
+    expect((await put(body(p, { startedAt: -1 }))).status).toBe(400);
+    expect((await put(body(p, { options: null }))).status).toBe(400);
+  });
+
+  it("rejects an unknown player or one from another gang", async () => {
+    const a = await newGang("A");
+    const b = await newGang("B");
+    const pa = await addPlayer(a, "Anna");
+    expect((await call("PUT", url(a), body(randomUUID()))).status).toBe(400);
+    expect((await call("PUT", url(b), body(pa))).status).toBe(400);
+  });
+
+  it("keeps trainings private to their gang", async () => {
+    const a = await newGang("A");
+    const b = await newGang("B");
+    const pa = await addPlayer(a, "Anna");
+    const pb = await addPlayer(b, "Bo");
+    const id = randomUUID();
+    await call("PUT", url(a, id), body(pa));
+    expect(await json(await call("GET", `/gangs/${b}/trainings`))).toEqual([]);
+    expect((await call("PUT", url(b, id), body(pb))).status).toBe(404);
+    expect((await call("DELETE", url(b, id))).status).toBe(404);
+    expect(await json(await call("GET", `/gangs/${a}/trainings`))).toHaveLength(1);
+    expect((await call("GET", "/gangs/ZZZZZ/trainings")).status).toBe(404);
+  });
+
+  it("refuses a body over the size limit", async () => {
+    const code = await newGang();
+    expect((await call("PUT", url(code), { pad: "x".repeat(MAX_BODY_BYTES) })).status).toBe(413);
+  });
+});

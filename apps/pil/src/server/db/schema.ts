@@ -42,3 +42,26 @@ export const matches = sqliteTable(
   },
   (t) => [index("matches_gang_updated").on(t.gangId, t.updatedAt)],
 );
+
+/**
+ * A training session (Runt klockan, Bob's 27, Utgångsträning) of one saved player. Client-made id like matches;
+ * the id is also the seed of the checkout targets. `score` and `finishedAt` are derived by replay on the server.
+ */
+export const trainings = sqliteTable(
+  "trainings",
+  {
+    id: text("id").primaryKey(),
+    gangId: text("gang_id").notNull().references(() => gangs.id, { onDelete: "cascade" }),
+    playerId: text("player_id").notNull().references(() => players.id),
+    mode: text("mode", { enum: ["clock", "bobs27", "checkout"] }).notNull(),
+    /** JSON: `{ ring }`, `{}` or `{ range, dartsPerAttempt }`. */
+    options: text("options").notNull(),
+    /** JSON: the MatchEvent[] list. */
+    events: text("events").notNull(),
+    startedAt: integer("started_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+    finishedAt: integer("finished_at"),
+    score: integer("score"),
+  },
+  (t) => [index("trainings_gang_updated").on(t.gangId, t.updatedAt)],
+);

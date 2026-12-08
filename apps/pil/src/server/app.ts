@@ -9,9 +9,10 @@ import type { PlayerRef } from "../shared/match";
 import { playerRefs, replayX01 } from "../shared/ghost";
 import { randomCode, normalizeCode, isCode } from "./codes";
 import type { Db } from "./db";
-import { gangs, matches, players } from "./db/schema";
+import { gangs, matches, players, trainings } from "./db/schema";
 import { ApiError, badRequest, conflict, createCounter, notFound } from "./http";
-import { isObject, isUuid, MAX_GANG_NAME, name, parseMatch, type Body, type MatchPlayer } from "./validate";
+import { playTraining, trainingConfig } from "../shared/training";
+import { isObject, isUuid, MAX_GANG_NAME, name, parseMatch, parseTraining, type Body, type MatchPlayer } from "./validate";
 
 export const MAX_BODY_BYTES = 256 * 1024;
 /** Requests for a code that does not exist, per IP: the brute-force guard on the 5-character code. */
@@ -36,6 +37,28 @@ function matchJson(m: typeof matches.$inferSelect) {
     finishedAt: m.finishedAt,
     winnerIndex: m.winnerIndex,
   };
+}
+
+function trainingJson(t: typeof trainings.$inferSelect) {
+  return {
+    id: t.id,
+    playerId: t.playerId,
+    mode: t.mode,
+    options: JSON.parse(t.options) as unknown,
+    events: JSON.parse(t.events) as unknown[],
+    startedAt: t.startedAt,
+    updatedAt: t.updatedAt,
+    finishedAt: t.finishedAt,
+    score: t.score,
+  };
+}
+
+/** The `since` query: a number, or absent. */
+function sinceParam(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const since = Number(raw);
+  if (raw === "" || !Number.isFinite(since)) throw badRequest("since must be a number");
+  return since;
 }
 
 async function jsonBody(c: { req: { json: () => Promise<unknown> } }): Promise<Body> {
@@ -153,12 +176,7 @@ export function createApp(db: Db, opts: { now?: () => number } = {}) {
 
   api.get("/gangs/:code/matches", (c) => {
     const g = c.get("gang");
-    const raw = c.req.query("since");
-    let since: number | undefined;
-    if (raw !== undefined) {
-      since = Number(raw);
-      if (raw === "" || !Number.isFinite(since)) throw badRequest("since must be a number");
-    }
+    const since = sinceParam(c.req.query("since"));
     const rows = db.select().from(matches)
       .where(since === undefined ? eq(matches.gangId, g.id) : and(eq(matches.gangId, g.id), gt(matches.updatedAt, since)))
       .orderBy(sql`${matches.updatedAt} desc`, sql`${matches.startedAt} desc`).all();
@@ -210,6 +228,56 @@ export function createApp(db: Db, opts: { now?: () => number } = {}) {
     const g = c.get("gang");
     const res = db.delete(matches).where(and(eq(matches.id, c.req.param("id")), eq(matches.gangId, g.id))).run();
     if (!res.changes) throw notFound("unknown match");
+    return c.body(null, 204);
+  });
+
+  api.get("/gangs/:code/trainings", (c) => {
+    const g = c.get("gang");
+    const since = sinceParam(c.req.query("since"));
+    const rows = db.select().from(trainings)
+      .where(since === undefined ? eq(trainings.gangId, g.id) : and(eq(trainings.gangId, g.id), gt(trainings.updatedAt, since)))
+      .orderBy(sql`${trainings.updatedAt} desc`, sql`${trainings.startedAt} desc`).all();
+    return c.json(rows.map(trainingJson));
+  });
+
+  // The server replays the events: finishedAt and score are derived, never taken from the client.
+  api.put("/gangs/:code/trainings/:id", async (c) => {
+    const g = c.get("gang");
+    const id = c.req.param("id");
+    if (!isUuid(id)) throw badRequest("training id must be a uuid");
+    const input = parseTraining(await jsonBody(c));
+    if (!gangPlayers(g.id).some((p) => p.id === input.playerId)) throw badRequest("player does not belong to this group");
+
+    let state;
+    try {
+      state = playTraining(trainingConfig(input.mode, input.options, id), input.events);
+    } catch (e) {
+      throw badRequest(e instanceof Error ? e.message : "invalid events");
+    }
+
+    const existing = db.select().from(trainings).where(eq(trainings.id, id)).get();
+    if (existing && existing.gangId !== g.id) throw notFound("unknown training");
+    const t = now();
+    const row = {
+      id,
+      gangId: g.id,
+      playerId: input.playerId,
+      mode: input.mode,
+      options: JSON.stringify(input.options),
+      events: JSON.stringify(input.events),
+      startedAt: input.startedAt,
+      updatedAt: t,
+      finishedAt: state.finished ? (existing?.finishedAt ?? t) : null,
+      score: state.finished ? state.score : null,
+    };
+    db.insert(trainings).values(row).onConflictDoUpdate({ target: trainings.id, set: { ...row, id: undefined, gangId: undefined } }).run();
+    return c.json(trainingJson(row));
+  });
+
+  api.delete("/gangs/:code/trainings/:id", (c) => {
+    const g = c.get("gang");
+    const res = db.delete(trainings).where(and(eq(trainings.id, c.req.param("id")), eq(trainings.gangId, g.id))).run();
+    if (!res.changes) throw notFound("unknown training");
     return c.body(null, 204);
   });
 
