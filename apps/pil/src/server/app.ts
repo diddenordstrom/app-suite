@@ -309,10 +309,15 @@ export function createApp(db: Db, config: Config, opts: { now?: () => number; de
 
   /**
    * Server-Sent Events for phones following a match: the match now, then again after every change, how many
-   * phones follow it, and `deleted` when it is cancelled.
+   * phones follow it and which players they belong to, and `deleted` when it is cancelled.
    */
   api.get("/gangs/:code/matches/:id/live", (c) => {
-    const m = gangMatch(c.get("gang").id, c.req.param("id"));
+    const g = c.get("gang");
+    const m = gangMatch(g.id, c.req.param("id"));
+    // `?player=` is who this phone says it is: a saved player of the gang, or nobody. Not checked beyond that,
+    // since anyone with the code may play; it only drives the "on a phone" mark.
+    const asked = c.req.query("player");
+    const player = asked && gangPlayers(g.id).some((p) => p.id === asked) ? asked : null;
     const heartbeatMs = opts.heartbeatMs ?? LIVE_HEARTBEAT_MS;
     c.header("X-Accel-Buffering", "no");
     return streamSSE(c, async (stream) => {
@@ -323,9 +328,9 @@ export function createApp(db: Db, config: Config, opts: { now?: () => number; de
       // The match as it is now, then the subscription (whose follower count reaches everyone, this phone too).
       // Nothing awaits in between, so no change can slip past.
       const current = db.select().from(matches).where(eq(matches.id, m.id)).get();
-      if (current) send({ type: "match", match: matchJson(current), viewers: live.viewers(m.id) + 1 });
+      if (current) send({ type: "match", match: matchJson(current), ...live.presence(m.id, { player }) });
       else send({ type: "deleted" });
-      const off = live.subscribe(m.id, (msg) => { send(msg); if (msg.type === "deleted") ended(); });
+      const off = live.subscribe(m.id, player, (msg) => { send(msg); if (msg.type === "deleted") ended(); });
       try {
         while (!stream.aborted && !stream.closed) {
           let timer: ReturnType<typeof setTimeout> | undefined;
@@ -389,7 +394,7 @@ export function createApp(db: Db, config: Config, opts: { now?: () => number; de
     };
     db.insert(matches).values(row).onConflictDoUpdate({ target: matches.id, set: { ...row, id: undefined, gangId: undefined } }).run();
     const json = matchJson(row);
-    live.emit(id, { type: "match", match: json, viewers: live.viewers(id) });
+    live.emit(id, { type: "match", match: json, ...live.presence(id) });
     return c.json(json);
   });
 

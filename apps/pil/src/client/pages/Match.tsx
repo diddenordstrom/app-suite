@@ -10,6 +10,8 @@ import { Button, Dialog, Spinner } from "../ui";
 import { ApiError, deleteMatch, getGang, getMatch, putMatch, type Gang as GangData } from "../api";
 import type { GangMatch } from "../matchCache";
 import { useLiveMatch, type LiveMessage } from "../useLiveMatch";
+import { mePlayer, readMe, shouldAsk } from "../me";
+import { WhoAreYou } from "../components/WhoAreYou";
 import { clearActive, readActive, saveActive } from "../activeMatch";
 import { normalizeCode } from "../codes";
 import { t } from "../i18n";
@@ -77,13 +79,14 @@ export function Match() {
 /** The match as this phone keeps it, with the server revision it last saw (absent until the first answer). */
 type LiveMatchConfig = MatchConfig & { rev?: number };
 
-function seatsOf(match: MatchConfig, gang: GangData | null): Seat[] {
+/** `online`: saved players following the match on a phone of their own right now. */
+function seatsOf(match: MatchConfig, gang: GangData | null, online: readonly string[] = []): Seat[] {
   return match.players.map((p, i) =>
     "guest" in p
       ? { name: p.guest, guest: true }
       : "ghost" in p
         ? { name: ghostName(p.ghost), guest: false, ghost: p.ghost.game === "cricket" ? p.ghost.mpr : p.ghost.average }
-        : { name: gang?.players.find((x) => x.id === p.playerId)?.name ?? t("match.player", { n: i + 1 }), guest: false },
+        : { name: gang?.players.find((x) => x.id === p.playerId)?.name ?? t("match.player", { n: i + 1 }), guest: false, online: online.includes(p.playerId) },
   );
 }
 
@@ -97,6 +100,12 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
   const rev = useRef(initial.rev);
   /** Phones following the match, this one included; with more than one, every change is sent at once. */
   const [viewers, setViewers] = useState(1);
+  const [online, setOnline] = useState<string[]>([]);
+  /** Who this phone is ("Vem är du?"), asked once per gang when a match opens; ghost matches are one player's practice. */
+  const [me, setMe] = useState(() => readMe(code));
+  const [askClosed, setAskClosed] = useState(false);
+  const asking = !!gang && !askClosed && !ghostOf(initial.players) && shouldAsk(me, gang.players);
+  const mePlayerId = gang ? mePlayer(me, gang.players)?.id ?? null : null;
   const [notice, setNotice] = useState<string | null>(null);
   const [cancelled, setCancelled] = useState(false);
   const [dismissed, setDismissed] = useState<number | null>(null);
@@ -106,7 +115,7 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
 
   const played = useMemo(() => playMatch(match), [match]);
   const { state } = played;
-  const seats = useMemo(() => seatsOf(match, gang), [match, gang]);
+  const seats = useMemo(() => seatsOf(match, gang, online), [match, gang, online]);
   const names = seats.map((s) => s.name);
   const n = seats.length;
   const cricket = played.game === "cricket";
@@ -163,7 +172,7 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
     } else saveActive(code, next);
   }
 
-  useLiveMatch(code, initial.id, (msg: LiveMessage) => {
+  useLiveMatch(code, initial.id, mePlayerId, (msg: LiveMessage) => {
     if (msg.type === "deleted") {
       if (readActive(code)?.id === latest.current.id) clearActive(code);
       void discard();
@@ -171,6 +180,7 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
       return;
     }
     setViewers(msg.viewers);
+    setOnline(msg.players);
     if (msg.type !== "match") return;
     // A change of this phone is on its way: the answer to that save decides (a 409 brings the server's copy).
     if (pending(latest.current.events)) return;
@@ -329,6 +339,8 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
       </div>
 
       {sheet}
+
+      {gang && <WhoAreYou open={asking} code={code} players={gang.players} onClose={() => { setMe(readMe(code)); setAskClosed(true); }} />}
 
       <Dialog open={quitting} onClose={() => setQuitting(false)} title={t("match.quit.title")}>
         <p className="mb-4 text-sm text-muted-foreground">{t("match.quit.text")}</p>

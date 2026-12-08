@@ -18,7 +18,9 @@ import { scoreSummary } from "../match/play";
 import { participantNames } from "../statsFormat";
 import { RecentMatches, StatsLink, TipsLink, TopList, TrainingLink } from "../components/GangStats";
 import { useGangMatches } from "../useGangMatches";
-import { PencilIcon, PlusIcon, QrIcon } from "../components/icons";
+import { PencilIcon, PhoneIcon, PlusIcon, QrIcon } from "../components/icons";
+import { WhoAreYou } from "../components/WhoAreYou";
+import { mePlayer, readMe } from "../me";
 
 /** A match left unfinished longer than this is an abandoned one, not one to join. */
 const LIVE_WINDOW_MS = 6 * 3_600_000;
@@ -32,6 +34,8 @@ export function Gang() {
   const [error, setError] = useState<ApiError | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [inviting, setInviting] = useState(false);
+  const [phoneMe, setPhoneMe] = useState(() => readMe(code));
+  const [choosingMe, setChoosingMe] = useState(false);
   const { matches } = useGangMatches(code);
   const [now] = useState(() => Date.now());
 
@@ -135,6 +139,13 @@ export function Gang() {
       <RecentMatches players={gang.players} matches={matches} now={now} />
 
       <PlayerList code={code} players={gang.players} onChange={(players) => setGang({ ...gang, players })} />
+
+      <div className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
+        <PhoneIcon className="size-4" />
+        <span>{mePlayer(phoneMe, gang.players) ? t("me.this", { name: mePlayer(phoneMe, gang.players)!.name }) : t("me.nobody")}</span>
+        <button type="button" onClick={() => setChoosingMe(true)} className="font-bold underline underline-offset-4">{t("me.change")}</button>
+      </div>
+      <WhoAreYou open={choosingMe} code={code} players={gang.players} current={phoneMe} onPlayersChange={(players) => setGang({ ...gang, players })} onClose={() => { setPhoneMe(readMe(code)); setChoosingMe(false); }} />
 
       {others.length > 0 && (
         <nav aria-label={t("gang.switch")} className="rounded-2xl border border-card-edge bg-card p-4 shadow-card">
