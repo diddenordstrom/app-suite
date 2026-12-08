@@ -310,6 +310,9 @@ function planBeforeParam(ctx: Ctx, raw: unknown, from: ISODate) {
 
 export function blockPlanRoutes(db: Db) {
   const r = router();
+  /** The race that decides a block of `asked` weeks from `startWeek`: the plan race, else an A or B race near. */
+  const raceAheadOf = (ctx: Ctx, startWeek: ISODate, asked: number, pr = planRaceFor(ctx, startWeek)) =>
+    pr ? pr.race : raceNear(ctx, startWeek, repo.listWorkouts(db, ctx.userId, startWeek, addDays(startWeek, BLOCK.raceWindowWeeks * 7)), addDays(startWeek, asked * 7 - 1));
   const uid = (c: { get: (k: "user") => { id: number } }) => c.get("user").id;
 
   r.get("/plan/block-suggest", (c) => {
@@ -321,7 +324,7 @@ export function blockPlanRoutes(db: Db) {
     // An A or B race ahead decides the weeks and their roles; the rhythm asked for applies only without one.
     // An A marathon or half up to 40 (half 20) weeks out decides them through its race plan (docs/decisions/fartlek-race-plan-skeleton.md).
     const pr = planRaceFor(ctx, startWeek);
-    const raceAhead = pr ? pr.race : raceNear(ctx, startWeek, repo.listWorkouts(db, ctx.userId, startWeek, addDays(startWeek, BLOCK.raceWindowWeeks * 7)), addDays(startWeek, asked * 7 - 1));
+    const raceAhead = raceAheadOf(ctx, startWeek, asked, pr);
     const rp = racePlanFor(raceAhead, startWeek, asked, careful(ctx.settings));
     if (rp && pr) withBlockKinds(rp.plan, phaseAtFor(planStartOf(ctx, pr, startWeek), pr.race, pr.kind), startWeek);
     const weeks = rp ? rp.weeks : asked;
@@ -374,7 +377,9 @@ export function blockPlanRoutes(db: Db) {
     const allRecovery = n > 0 && Array.isArray(b.roles) && b.roles.length === n && b.roles.every((x: unknown) => x === "recovery");
     const parts = blockParts(b.blocks, n, optStr(b.name, "name", 60), allRecovery);
     const raceWeek = Array.isArray(b.roles) && b.roles.includes("race");
-    if (n < (raceWeek ? 1 : BLOCK.minWeeks) || parts.some((p) => p.weeks > BLOCK.maxEditWeeks) || n > RACE_TOGETHER_WEEKS) throw new BadRequest(`weeks must hold ${BLOCK.minWeeks}–${BLOCK.maxEditWeeks} weeks a block`);
+    // A race plan whose front block is a single base week (raceChunks: 13 weeks out = 1 + 4 + 4 + 4) saves that week alone.
+    const oneWeekFront = n === 1 && racePlanFor(raceAheadOf(ctx, startWeek, BLOCK.raceWindowWeeks), startWeek, BLOCK.raceWindowWeeks, careful(ctx.settings))?.plan.chunks[0].weeks === 1;
+    if (n < (raceWeek || oneWeekFront ? 1 : BLOCK.minWeeks) || parts.some((p) => p.weeks > BLOCK.maxEditWeeks) || n > RACE_TOGETHER_WEEKS) throw new BadRequest(`weeks must hold ${BLOCK.minWeeks}–${BLOCK.maxEditWeeks} weeks a block`);
     const weeks = parseWeeks(ctx, b.weeks, startWeek, n);
     if (!weeks.some((w) => w.length)) throw new BadRequest("the block has no sessions");
     if (weeks.flat().some((it) => it.date < ctx.today)) throw new BadRequest("sessions can't be planned on a day that is over");
