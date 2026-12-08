@@ -8,6 +8,7 @@ import {
   groupAverage,
   headToHead,
   type StatMatch,
+  ghostProfile,
   topList,
   trend,
   x01Stats,
@@ -78,7 +79,8 @@ describe("x01Stats", () => {
     expect(s.first9Average).toBeCloseTo(167.0, 1);
     expect(s).toMatchObject({
       matchesPlayed: 1,
-      wins: 1,
+      // Alone is practice: in the averages, but neither a win nor a loss.
+      wins: 0,
       losses: 0,
       legsWon: 1,
       counts: { s180: 2, s140: 1, s100: 0 },
@@ -268,7 +270,7 @@ describe("group figures", () => {
       {},
     );
     expect(list.map((r) => r.playerId)).toEqual(["fast", "slow"]);
-    expect(list[0]).toMatchObject({ wins: 1, losses: 1 });
+    expect(list[0]).toMatchObject({ wins: 0, losses: 1 });
     expect(list[1]).toMatchObject({ wins: 1, losses: 0 });
     expect(topList([slow], [{ id: "fast" }], { from: 100 })).toEqual([]);
   });
@@ -287,5 +289,57 @@ describe("trend", () => {
   it("is null when a half is empty", () => {
     expect(trend(pts, 0, 1000)).toBeNull();
     expect(trend([], 0, 100)).toBeNull();
+  });
+});
+
+const GHOST: MatchPlayer = { ghost: { average: 50, checkout: 0.3, label: "form" } };
+const DAY = 86_400_000;
+
+describe("ghost matches", () => {
+  const ghostMatch = (startedAt: number) => ({ ...mk([A("a"), GHOST], NINE, { startedAt, force: 0 }) });
+
+  it("are left out of every statistic", () => {
+    const g = ghostMatch(10);
+    expect(x01Stats([g], "a", {}).matchesPlayed).toBe(0);
+    expect(topList([g], [{ id: "a" }], {})).toEqual([]);
+    expect(groupAverage([g], "x01", {})).toBe(0);
+    expect(headToHead([g], "a", "x01", {})).toEqual([]);
+    const real = mk([A("a")], NINE, { startedAt: 20 });
+    expect(x01Stats([g, real], "a", {}).matchesPlayed).toBe(1);
+  });
+});
+
+describe("ghostProfile", () => {
+  const NOW = new Date(2026, 5, 20, 12).getTime();
+  const solo = (startedAt: number, darts = NINE) => mk([A("a")], darts, { startedAt, id: `m${startedAt}` });
+
+  it("form is the last 30 days, null without data", () => {
+    expect(ghostProfile([], "a", NOW, "form")).toBeNull();
+    expect(ghostProfile([solo(NOW - 40 * DAY)], "a", NOW, "form")).toBeNull();
+    const p = ghostProfile([solo(NOW - 40 * DAY), solo(NOW - 2 * DAY)], "a", NOW, "form");
+    expect(p?.average).toBeCloseTo(167, 0);
+    expect(p?.checkout).toBe(1);
+    expect(ghostProfile([solo(NOW - DAY)], "someone-else", NOW, "form")).toBeNull();
+  });
+
+  it("best is the highest-average month with at least 3 matches", () => {
+    const slow = `${"20 ".repeat(15)}1`;
+    const month = (m: number, n: number, darts: string) =>
+      Array.from({ length: n }, (_, i) => {
+        const startedAt = new Date(2026, m, 3 + i, 12).getTime();
+        return darts === slow ? mk([A("a")], darts, { game: "301", out: "single", startedAt, id: `s${startedAt}` }) : solo(startedAt, darts);
+      });
+    const matches = [...month(0, 3, slow), ...month(1, 2, NINE), ...month(2, 3, NINE)];
+    // February has the best average but only two matches; March qualifies.
+    const best = ghostProfile(matches, "a", NOW, "best");
+    expect(best?.average).toBeCloseTo(167, 0);
+    expect(ghostProfile(month(1, 2, NINE), "a", NOW, "best")).toBeNull();
+    const jan = ghostProfile(month(0, 3, slow), "a", NOW, "best");
+    expect(jan?.average).toBeLessThan(100);
+  });
+
+  it("ignores ghost matches", () => {
+    const g = mk([A("a"), GHOST], NINE, { startedAt: NOW - DAY, force: 0 });
+    expect(ghostProfile([g], "a", NOW, "form")).toBeNull();
   });
 });

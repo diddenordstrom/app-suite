@@ -7,7 +7,7 @@ import { locale, t } from "../i18n";
 import { BackIcon } from "../components/icons";
 import { StatChart, type ChartPoint } from "../components/StatChart";
 import { gameLabel, outText, whenText } from "../matchText";
-import { legsWon, fmtDelta, fmtNum, ownScore, participantNames, sharePct, shortDate } from "../statsFormat";
+import { ghostName, legsWon, fmtDelta, fmtNum, ownScore, participantNames, sharePct, shortDate } from "../statsFormat";
 import { useGangMatches } from "../useGangMatches";
 import { cricketStats, groupAverage, headToHead, playedBy, trend, x01Stats, type Played, type StatGame } from "@/shared/stats";
 
@@ -133,9 +133,9 @@ export function Statistik() {
               <section className="flex flex-col gap-2.5 rounded-2xl border border-card-edge bg-card px-4 py-3.5 shadow-card">
                 <h2 className="text-[15px] font-extrabold">{t("stats.h2h")}</h2>
                 {data.h2h.map((h) => (
-                  <div key={"playerId" in h.opponent ? h.opponent.playerId : `g:${h.opponent.guest}`} className="flex flex-col gap-1">
+                  <div key={"playerId" in h.opponent ? h.opponent.playerId : `g:${"guest" in h.opponent ? h.opponent.guest : "ghost"}`} className="flex flex-col gap-1">
                     <div className="flex justify-between gap-2 text-sm">
-                      <span className="truncate font-extrabold">{t("stats.vs", { name: "playerId" in h.opponent ? (nameOf(h.opponent.playerId) ?? "?") : h.opponent.guest })}</span>
+                      <span className="truncate font-extrabold">{t("stats.vs", { name: "playerId" in h.opponent ? (nameOf(h.opponent.playerId) ?? "?") : "guest" in h.opponent ? h.opponent.guest : ghostName(h.opponent.ghost) })}</span>
                       <span className="shrink-0 tabular-nums">{t("stats.h2hLine", { wins: h.wins, losses: h.losses })}</span>
                     </div>
                     <div className="flex h-2.5 gap-0.5" aria-hidden="true">

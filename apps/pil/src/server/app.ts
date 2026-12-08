@@ -6,7 +6,7 @@ import { HTTPException } from "hono/http-exception";
 import { clientIp, createRateLimiter } from "@homelab/server-kit";
 import { playCricket } from "../shared/cricket";
 import type { PlayerRef } from "../shared/match";
-import { playX01 } from "../shared/x01";
+import { playerRefs, replayX01 } from "../shared/ghost";
 import { randomCode, normalizeCode, isCode } from "./codes";
 import type { Db } from "./db";
 import { gangs, matches, players } from "./db/schema";
@@ -172,18 +172,15 @@ export function createApp(db: Db, opts: { now?: () => number } = {}) {
     const input = parseMatch(await jsonBody(c));
 
     const known = new Set(gangPlayers(g.id).map((p) => p.id));
-    const refs: PlayerRef[] = input.players.map((p, i) => {
-      if ("guest" in p) return { id: `guest:${i}`, guest: true };
-      if (!known.has(p.playerId)) throw badRequest("player does not belong to this group");
-      return { id: p.playerId };
-    });
+    for (const p of input.players) if ("playerId" in p && !known.has(p.playerId)) throw badRequest("player does not belong to this group");
+    const refs: PlayerRef[] = playerRefs(input.players);
 
     let matchWinner: number | undefined;
     let finished: boolean;
     try {
       const state = input.game === "cricket"
         ? playCricket({ legsToWin: input.legsToWin, players: refs }, input.events)
-        : playX01({ start: input.game === "501" ? 501 : 301, out: input.out!, legsToWin: input.legsToWin, players: refs }, input.events);
+        : replayX01({ id, game: input.game, out: input.out, legsToWin: input.legsToWin, players: input.players, events: input.events });
       ({ matchWinner, finished } = state);
     } catch (e) {
       throw badRequest(e instanceof Error ? e.message : "invalid events");

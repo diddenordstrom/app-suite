@@ -4,8 +4,11 @@ import { BusyButton, Button, Card, ErrorText, IconButton, Input, SegmentedContro
 import { ApiError, addPlayer, getGang, putMatch, type Gang as GangData } from "../api";
 import { readSetup, saveActive, saveSetup, type StartMode } from "../activeMatch";
 import { normalizeCode } from "../codes";
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
 import { orderByBull, orderPlayers } from "@/shared/match";
+import { ghostProfile } from "@/shared/stats";
+import { useGangMatches } from "../useGangMatches";
+import { formatDecimal } from "../match/format";
 import type { Game, MatchConfig, MatchPlayer, OutRule } from "@/shared/api";
 import { ArrowDownIcon, ArrowUpIcon, BackIcon, CloseIcon, PlusIcon } from "../components/icons";
 
@@ -61,6 +64,7 @@ function Setup({ code, gang, onGang }: { code: string; gang: GangData; onGang: (
   const [legs, setLegs] = useState<1 | 2 | 3 | 5>(saved.legs);
   const [start, setStart] = useState<StartMode>(saved.start);
   const [name, setName] = useState("");
+  const [solo, setSolo] = useState<"alone" | "form" | "best">("alone");
   const [bull, setBull] = useState<Entry[] | null>(null); // tapped so far; null = not on the bull screen
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -69,6 +73,17 @@ function Setup({ code, gang, onGang }: { code: string; gang: GangData; onGang: (
   const bench = members.filter((p) => !inList.has(`m:${p.id}`));
   const full = entries.length >= MAX_PLAYERS;
   const multi = entries.length > 1;
+
+  // Solo choices: one saved player in 301/501. The ghost's profile comes from the gang's matches.
+  const { matches } = useGangMatches(code);
+  const only = entries.length === 1 ? entries[0] : null;
+  const soloOn = !!only && game !== "cricket";
+  const profiles = useMemo(() => {
+    if (!only?.id) return { form: null, best: null };
+    const now = Date.now();
+    return { form: ghostProfile(matches, only.id, now, "form"), best: ghostProfile(matches, only.id, now, "best") };
+  }, [matches, only?.id]);
+  const soloPick = soloOn && only?.id && solo !== "alone" && profiles[solo] ? solo : "alone";
 
   const add = (e: Entry) => { setError(""); setEntries((cur) => (cur.length >= MAX_PLAYERS ? cur : [...cur, e])); };
   const remove = (key: string) => setEntries((cur) => cur.filter((e) => e.key !== key));
@@ -109,7 +124,7 @@ function Setup({ code, gang, onGang }: { code: string; gang: GangData; onGang: (
       game,
       out: game === "cricket" ? null : out,
       legsToWin: legs,
-      players: order.map(toMatchPlayer),
+      players: [...order.map(toMatchPlayer), ...(soloPick !== "alone" ? [{ ghost: { ...profiles[soloPick]!, label: soloPick } }] : [])],
       events: [],
       startedAt: Date.now(),
     };
@@ -213,7 +228,26 @@ function Setup({ code, gang, onGang }: { code: string; gang: GangData; onGang: (
             <p className={hint}>{outHint}</p>
           </div>
         )}
-        {/* Solo choices (alone / against the ghost) slot in here when exactly one saved player is picked. */}
+        {soloOn && (
+          <div className="flex flex-col gap-1.5">
+            <h2 className={heading}>{t("newMatch.solo")}</h2>
+            {only.id ? (
+              <>
+                <SegmentedControl id="solo" aria-label={t("newMatch.solo")} className={optionRow} value={soloPick} onChange={setSolo}
+                  options={[
+                    { value: "alone", label: t("newMatch.solo.alone") },
+                    { value: "form", label: t("newMatch.solo.form"), disabled: !profiles.form },
+                    { value: "best", label: t("newMatch.solo.best"), disabled: !profiles.best },
+                  ]} />
+                <p className={hint}>
+                  {soloPick === "alone" ? t("newMatch.solo.alone.hint")
+                    : t(`newMatch.solo.${soloPick}.hint`, { value: formatDecimal(profiles[soloPick]!.average, true, locale) })}
+                  {(!profiles.form || !profiles.best) && ` ${t("newMatch.solo.noData")}`}
+                </p>
+              </>
+            ) : <p className={hint}>{t("newMatch.solo.guest")}</p>}
+          </div>
+        )}
         <div className="flex flex-col gap-1.5">
           <h2 className={heading}>{t("newMatch.legs")}</h2>
           <SegmentedControl id="legs" aria-label={t("newMatch.legs")} className={optionRow} value={String(legs)} onChange={(v) => setLegs(Number(v) as 1 | 2 | 3 | 5)}

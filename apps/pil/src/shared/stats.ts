@@ -1,4 +1,5 @@
 import type { MatchConfig, MatchPlayer, Player } from "./api";
+import { ghostOf } from "./ghost";
 import { type CricketStats, cricketRaw, cricketStatsOf } from "./stats-cricket";
 import { type X01Stats, x01Raw, x01StatsOf } from "./stats-x01";
 
@@ -27,7 +28,11 @@ export type StatGame = "x01" | "cricket";
 const isGame = (m: StatMatch, g: StatGame): boolean =>
   g === "cricket" ? m.game === "cricket" : m.game !== "cricket";
 
-/** Finished matches in the period and game that the player played, in time order. Unfinished matches are ignored. */
+/**
+ * Finished matches in the period and game that the player played, in time order. Unfinished matches are ignored,
+ * and so are ghost matches: they are training and left out of every statistic (topList, groupAverage and
+ * headToHead go through here too).
+ */
 export function playedBy(
   matches: readonly StatMatch[],
   playerId: string,
@@ -38,6 +43,7 @@ export function playedBy(
   for (const match of matches) {
     if (
       match.finishedAt === null ||
+      ghostOf(match.players) ||
       !isGame(match, game) ||
       match.startedAt < (period.from ?? -Infinity)
     )
@@ -110,7 +116,9 @@ export function headToHead(
       const key =
         "playerId" in opponent
           ? `p:${opponent.playerId}`
-          : `g:${opponent.guest}`;
+          : "guest" in opponent
+            ? `g:${opponent.guest}`
+            : "ghost";
       const row = rows.get(key) ?? { opponent, played: 0, wins: 0, losses: 0 };
       row.played++;
       if (won) row.wins++;
@@ -164,4 +172,50 @@ export function trend(
   return first.length && second.length
     ? { delta: avg(second) - avg(first) }
     : null;
+}
+
+const DAY = 86_400_000;
+/** Checkout rate a ghost gets from a player with no checkout attempts yet. */
+export const DEFAULT_GHOST_CHECKOUT = 0.2;
+
+const month = (ts: number): string => {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${d.getMonth()}`;
+};
+
+const round = (n: number, places: number): number => Math.round(n * 10 ** places) / 10 ** places;
+
+function profileOf(played: Played[]): { average: number; checkout: number } | null {
+  const s = x01StatsOf(played);
+  if (!played.length || s.average <= 0) return null;
+  return {
+    average: Math.min(180, Math.max(1, round(s.average, 1))),
+    checkout: s.checkout.attempts ? round(Math.min(1, s.checkout.hits / s.checkout.attempts), 2) : DEFAULT_GHOST_CHECKOUT,
+  };
+}
+
+/**
+ * What a ghost throws from: "form" is the player's x01 stats over the last 30 days, "best" the calendar month
+ * (local time) with the highest average among months with at least 3 finished x01 matches. Null without data.
+ * Practice matches count; ghost matches don't (see playedBy).
+ */
+export function ghostProfile(
+  matches: readonly StatMatch[],
+  playerId: string,
+  now: number,
+  kind: "form" | "best",
+): { average: number; checkout: number } | null {
+  if (kind === "form") return profileOf(playedBy(matches, playerId, "x01", { from: now - 30 * DAY }));
+  const byMonth = new Map<string, Played[]>();
+  for (const p of playedBy(matches, playerId, "x01", {})) {
+    const key = month(p.match.startedAt);
+    byMonth.set(key, [...(byMonth.get(key) ?? []), p]);
+  }
+  let best: { average: number; checkout: number } | null = null;
+  for (const played of byMonth.values()) {
+    if (played.length < 3) continue;
+    const prof = profileOf(played);
+    if (prof && (!best || prof.average > best.average)) best = prof;
+  }
+  return best;
 }

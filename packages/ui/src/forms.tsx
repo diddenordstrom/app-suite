@@ -40,7 +40,7 @@ export function IconButton({ className, label, ...p }: ButtonHTMLAttributes<HTML
  * A row of options, one chosen. The chosen one's pill glides to it (glider.tsx). `id`: a name for the
  * control, so one that mounts anew (a page that swaps its whole header) glides from where the last stood.
  */
-export function SegmentedControl<T extends string>({ value, options, onChange, className, id, "aria-label": ariaLabel }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; className?: string; id?: string; "aria-label"?: string }) {
+export function SegmentedControl<T extends string>({ value, options, onChange, className, id, "aria-label": ariaLabel }: { value: T; options: { value: T; label: ReactNode; disabled?: boolean }[]; onChange: (v: T) => void; className?: string; id?: string; "aria-label"?: string }) {
   return (
     <div role="radiogroup" aria-label={ariaLabel} className={cn("relative inline-flex rounded-md bg-muted p-1", className)}>
       <Glider selector='[aria-checked="true"]' watch={value} remember={id} className="rounded bg-control shadow-control" />
@@ -50,8 +50,9 @@ export function SegmentedControl<T extends string>({ value, options, onChange, c
           type="button"
           role="radio"
           aria-checked={value === o.value}
+          disabled={o.disabled}
           onClick={() => onChange(o.value)}
-          className={cn("relative flex-1 whitespace-nowrap rounded px-3 py-1.5 text-sm font-medium transition duration-100 motion-safe:active:scale-[0.96]", value === o.value ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+          className={cn("relative flex-1 whitespace-nowrap rounded px-3 py-1.5 text-sm font-medium transition duration-100 motion-safe:active:scale-[0.96] disabled:opacity-45", value === o.value ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
         >
           {o.label}
         </button>

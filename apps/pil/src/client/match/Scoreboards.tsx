@@ -3,7 +3,8 @@ import { CRICKET_TARGETS } from "@/shared/cricket";
 import { locale, t } from "../i18n";
 import { formatDecimal, markSymbol } from "./format";
 
-export interface Seat { name: string; guest: boolean }
+/** `ghost` is the ghost's 3-dart average: its card is dashed and says what it throws at. */
+export interface Seat { name: string; guest: boolean; ghost?: number }
 
 const targetLabel = (n: number) => (n === 25 ? t("match.bull") : String(n));
 
@@ -21,13 +22,13 @@ export function X01Cards({ seats, remaining, average, legsWon, showLegs, current
   return (
     <div ref={row} className="flex gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none]" style={many ? { paddingInline: "calc(50% - 58px)" } : undefined}>
       {seats.map((s, i) => (
-        <div key={i} aria-current={current === i} className={`rounded-[14px] border px-2.5 py-2 ${many ? "w-[116px] shrink-0" : "min-w-[100px] flex-1"} ${current === i ? "border-signature bg-signature-soft text-signature-foreground" : "border-card-edge bg-card"}`}>
+        <div key={i} aria-current={current === i} className={`rounded-[14px] border ${s.ghost !== undefined ? "border-dashed" : ""} px-2.5 py-2 ${many ? "w-[116px] shrink-0" : "min-w-[100px] flex-1"} ${current === i ? "border-signature bg-signature-soft text-signature-foreground" : "border-card-edge bg-card"}`}>
           <div className="flex items-center justify-between gap-1 text-[13px] font-extrabold">
             <span className="flex min-w-0 items-center gap-1"><span className="truncate">{s.name}</span>{s.guest && <span className="shrink-0 rounded-full bg-muted px-1.5 text-[10px] font-extrabold text-muted-foreground">{t("newMatch.guest")}</span>}</span>
             {showLegs && <span className="shrink-0">{t("match.legsShort", { count: legsWon[i] })}</span>}
           </div>
           <div className="text-[34px] leading-10 font-black tabular-nums">{remaining[i]}</div>
-          <div className="text-xs opacity-80">{t("match.average", { value: formatDecimal(average[i], average[i] > 0, locale) })}</div>
+          <div className="text-xs opacity-80">{s.ghost !== undefined ? t("match.ghost.throws", { value: formatDecimal(s.ghost, true, locale) }) : t("match.average", { value: formatDecimal(average[i], average[i] > 0, locale) })}</div>
         </div>
       ))}
     </div>

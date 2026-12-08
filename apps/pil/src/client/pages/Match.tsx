@@ -4,7 +4,8 @@ import type { MatchConfig } from "@/shared/api";
 import { dartLabel, MISS, type Dart } from "@/shared/dart";
 import { suggestCheckout } from "@/shared/checkout";
 import { CRICKET_TARGETS } from "@/shared/cricket";
-import { undo } from "@/shared/match";
+import { ghostOf } from "@/shared/ghost";
+import { legStarter, undo } from "@/shared/match";
 import { Button, Dialog, Spinner } from "../ui";
 import { ApiError, deleteMatch, getGang, putMatch, type Gang as GangData } from "../api";
 import { clearActive, readActive, saveActive } from "../activeMatch";
@@ -19,6 +20,7 @@ import { LegSheet } from "../match/LegSheet";
 import { CricketTable, X01Cards, type Seat } from "../match/Scoreboards";
 import { lastLine, legStats, routeText, turnTotal } from "../match/format";
 import { playMatch } from "../match/play";
+import { ghostName } from "../statsFormat";
 
 /** Loads the active match and the gang's names, then hands over to the running screen. */
 export function Match() {
@@ -52,7 +54,9 @@ function seatsOf(match: MatchConfig, gang: GangData | null): Seat[] {
   return match.players.map((p, i) =>
     "guest" in p
       ? { name: p.guest, guest: true }
-      : { name: gang?.players.find((x) => x.id === p.playerId)?.name ?? t("match.player", { n: i + 1 }), guest: false },
+      : "ghost" in p
+        ? { name: ghostName(p.ghost), guest: false, ghost: p.ghost.average }
+        : { name: gang?.players.find((x) => x.id === p.playerId)?.name ?? t("match.player", { n: i + 1 }), guest: false },
   );
 }
 
@@ -79,6 +83,9 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
   /** The sheet is closed after a won leg: show the board as it will be for the next one. */
   const fresh = legWon && !state.finished && !sheetOpen;
   const urgent = state.current.dartsThrown === 0;
+  const ghostSeat = ghostOf(match.players)?.index ?? -1;
+  /** The ghost's turns are played for it the moment they come up, so this is only true while a leg sheet is open. */
+  const ghostToMove = ghostSeat >= 0 && !state.finished && state.current.player === ghostSeat;
 
   const { failed, discard } = useMatchSync(code, match, {
     urgent,
@@ -100,8 +107,13 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
     setSaved(false);
   }
 
-  const addDart = (dart: Dart) => { if (!state.finished) commit([...latest.current.events, { type: "dart", dart }]); };
-  const endTurn = () => commit([...latest.current.events, { type: "endTurn" }]);
+  const addDart = (dart: Dart) => { if (!state.finished && !ghostToMove) commit([...latest.current.events, { type: "dart", dart }]); };
+  const endTurn = () => { if (!ghostToMove) commit([...latest.current.events, { type: "endTurn" }]); };
+  /** "Next leg": when the ghost starts it, an end-turn tells it to go ahead (the stored list never holds its darts). */
+  const nextLeg = () => {
+    if (ghostSeat >= 0 && !state.finished && legStarter(state.legIndex + 1, n) === ghostSeat) commit([...latest.current.events, { type: "endTurn" }]);
+    else setDismissed(state.legIndex);
+  };
   const undoDart = () => commit(undo(latest.current.events));
 
   async function rematch() {
@@ -136,7 +148,7 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
     ? suggestCheckout(remaining[current], (3 - x01.current.dartsThrown) as 1 | 2 | 3, match.out)
     : null;
   const lastTurn = state.lastTurn;
-  const last = lastTurn ? lastLine(names[lastTurn.player], lastTurn) : null;
+  const last = lastTurn ? lastLine(names[lastTurn.player], lastTurn, lastTurn.player === ghostSeat) : null;
   const nowName = current === null ? "" : x01 ? t("match.left", { name: names[current], count: remaining[current] }) : names[current];
   const total = turnTotal(turnDarts, cricket ? "cricket" : "x01");
 
@@ -154,7 +166,7 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
         code={code} cricket={cricket} matchOver={over} legNo={state.legIndex + 1} saved={saved}
         title={over ? t("match.sheet.wins", { name: names[w] }) : t("match.sheet.takesLeg", { name: names[w], n: state.legIndex + 1 })}
         sub={sub} names={names} legsWon={state.legsWon} stats={legStats(leg.turns, n)}
-        canUndo onUndo={undoDart} onRematch={() => void rematch()} onNext={() => setDismissed(state.legIndex)}
+        canUndo onUndo={undoDart} onRematch={() => void rematch()} onNext={nextLeg}
       />
     );
   }
@@ -196,20 +208,20 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
           <span className="w-11 text-right text-lg font-black tabular-nums">{turnDarts.length ? (cricket ? t("match.marksShort", { count: total }) : total) : ""}</span>
         </div>
         <div className="flex min-h-[22px] items-center justify-between gap-2 text-xs">
-          <span className="text-muted-foreground">{last ? t(last.key, last.params) : t("match.firstThrow")}</span>
+          <span key={lastTurn ? `${state.legIndex}:${leg.turns.length}` : "first"} className={`text-muted-foreground ${lastTurn?.player === ghostSeat ? "ghost-turn" : ""}`}>{last ? t(last.key, last.params) : t("match.firstThrow")}</span>
           {route && <span className="rounded-full bg-accent px-2.5 py-0.5 font-extrabold whitespace-nowrap text-accent-foreground">{t("match.checkout", { route: routeText(route) })}</span>}
         </div>
       </div>
 
       {input === "board"
-        ? <Board cricket={cricket} disabled={state.finished || sheetOpen} turnDarts={turnDarts} onDart={addDart} />
-        : <KeyPad cricket={cricket} disabled={state.finished || sheetOpen} onDart={addDart} />}
+        ? <Board cricket={cricket} disabled={state.finished || sheetOpen || ghostToMove} turnDarts={turnDarts} onDart={addDart} />
+        : <KeyPad cricket={cricket} disabled={state.finished || sheetOpen || ghostToMove} onDart={addDart} />}
 
       <div className="flex gap-2 px-3 pt-2 pb-4">
         <button type="button" onClick={undoDart} disabled={!hasDarts} className={btn}>
           <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>{t("match.undo")}
         </button>
-        {input === "board" && <button type="button" onClick={() => addDart({ ...MISS })} disabled={state.finished || sheetOpen} className={btn}>{t("match.miss")}</button>}
+        {input === "board" && <button type="button" onClick={() => addDart({ ...MISS })} disabled={state.finished || sheetOpen || ghostToMove} className={btn}>{t("match.miss")}</button>}
         <button type="button" onClick={endTurn} disabled={legWon || state.current.dartsThrown === 0} className={btn}>{t("match.endTurn")}</button>
       </div>
 

@@ -23,11 +23,16 @@ export function markSymbol(marks: number): string {
 export const turnTotal = (darts: readonly Dart[], game: "x01" | "cricket"): number =>
   game === "x01" ? darts.reduce((s, d) => s + dartScore(d), 0) : darts.reduce((s, d) => s + (marksOf(d)?.marks ?? 0), 0);
 
-export type LastKey = "match.last.score" | "match.last.bust" | "match.last.marks" | "match.last.marksPts" | "match.last.none";
+export type LastKey = "match.last.ghost" | "match.last.ghostOut" | "match.last.score" | "match.last.bust" | "match.last.marks" | "match.last.marksPts" | "match.last.none";
 export interface LastLine { key: LastKey; params: Record<string, string | number> }
 
-/** Message key and params for the "Förra: …" line. */
-export function lastLine(name: string, turn: X01Turn | CricketTurn): LastLine {
+/** Message key and params for the "Förra: …" line. A ghost's turn shows the score, or the route it went out on. */
+export function lastLine(name: string, turn: X01Turn | CricketTurn, ghost = false): LastLine {
+  if (ghost && "checkout" in turn) {
+    return turn.checkout
+      ? { key: "match.last.ghostOut", params: { name, route: routeText(turn.darts) } }
+      : { key: "match.last.ghost", params: { name, score: turn.scored } };
+  }
   const darts = dartsText(turn.darts);
   if (turn.darts.length === 0) return { key: "match.last.none", params: { name } };
   if ("bust" in turn) {

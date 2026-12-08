@@ -43,6 +43,7 @@ A player alone in 301/501 can play against their **ghost**: an opponent that thr
 - Choices in setup when one saved player is picked: "Bara jag" (alone, darts per leg only), "Mot spöket" (the player's average and checkout rate over the last 30 days) or "Spöket i toppform" (their best month).
 - The ghost plays a whole turn at once right after the player's turn: a score drawn around the average and, when a finish is on, a checkout with the player's chance at that range. Its turns are seeded by the turn's place in the match, so undo replays the same ghost turns.
 - It shows as a player card with a dashed border ("Kastar på 54,9") and in the previous-turn line ("Förra: Spöket 53", or the route it went out on).
+- Ghost matches are training and left out of every statistic. A match alone is practice too: it counts in averages but is neither a win nor a loss. The ghost's darts are not stored; every replay (client, stats, server) regenerates them from the match id and turn number.
 - Guests have no statistics and so no ghost. Cricket has no ghost yet.
 
 ## Entering darts

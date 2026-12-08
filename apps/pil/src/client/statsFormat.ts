@@ -1,6 +1,7 @@
-import type { MatchConfig } from "@/shared/api";
+import type { GhostSpec, MatchConfig } from "@/shared/api";
 import type { StatMatch } from "@/shared/stats";
 import { playMatch } from "./match/play";
+import { t } from "./i18n";
 
 /** A number with fixed decimals and the locale's separator ("47,3"). */
 export const fmtNum = (n: number, digits: number, locale: string): string =>
@@ -68,9 +69,12 @@ export function shortDate(ts: number, now: number, locale: string): string {
     .replace(/\./g, "");
 }
 
+/** "Spöket" or "Spöket i toppform". */
+export const ghostName = (g: Pick<GhostSpec, "label">): string => t(g.label === "best" ? "match.ghost.best" : "match.ghost");
+
 /** Names of every participant in match order; guests by their own name. */
 export const participantNames = (m: Pick<MatchConfig, "players">, nameOf: (playerId: string) => string | undefined, fallback: (n: number) => string): string[] =>
-  m.players.map((p, i) => ("guest" in p ? p.guest : (nameOf(p.playerId) ?? fallback(i + 1))));
+  m.players.map((p, i) => ("guest" in p ? p.guest : "ghost" in p ? ghostName(p.ghost) : (nameOf(p.playerId) ?? fallback(i + 1))));
 
 /** Legs won per player (replayed from the events). */
 export function legsWon(m: MatchConfig): number[] {

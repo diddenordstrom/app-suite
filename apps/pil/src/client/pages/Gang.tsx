@@ -10,6 +10,7 @@ import { InviteDialog } from "../components/InviteDialog";
 import { PlayerList } from "../components/PlayerList";
 import { readActive } from "../activeMatch";
 import { scoreSummary } from "../match/play";
+import { participantNames } from "../statsFormat";
 import { RecentMatches, StatsLink, TopList } from "../components/GangStats";
 import { useGangMatches } from "../useGangMatches";
 import { PencilIcon, PlusIcon, QrIcon } from "../components/icons";
@@ -77,7 +78,7 @@ export function Gang() {
       {active && (
         <Link to={`/g/${code}/match/${active.id}`} className="flex flex-col gap-0.5 rounded-2xl border border-signature bg-signature-soft px-4 py-3 text-signature-foreground">
           <span className="text-[15px] font-black">{t("match.continue")} · {active.game === "cricket" ? t("newMatch.cricket") : active.game}</span>
-          <span className="truncate text-sm font-bold">{scoreSummary(active, active.players.map((p, i) => ("guest" in p ? p.guest : (gang.players.find((x) => x.id === p.playerId)?.name ?? t("match.player", { n: i + 1 })))))}</span>
+          <span className="truncate text-sm font-bold">{scoreSummary(active, participantNames(active, (id) => gang.players.find((x) => x.id === id)?.name, (n) => t("match.player", { n })))}</span>
         </Link>
       )}
 

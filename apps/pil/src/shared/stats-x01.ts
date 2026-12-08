@@ -1,7 +1,8 @@
 import { type Dart, dartLabel, dartScore } from "./dart";
 import { isFinishable } from "./checkout";
 import type { Played } from "./stats";
-import { playX01, type X01State } from "./x01";
+import { replayX01 } from "./ghost";
+import type { X01State } from "./x01";
 
 export interface X01Stats {
   /** 3-dart average over all darts, busts included. */
@@ -25,19 +26,7 @@ export interface X01Stats {
   perMatch: { matchId: string; startedAt: number; average: number }[];
 }
 
-export function replayX01({ match }: Played): X01State {
-  return playX01(
-    {
-      start: match.game === "301" ? 301 : 501,
-      out: match.out ?? "double",
-      legsToWin: match.legsToWin,
-      players: match.players.map((p, i) => ({
-        id: "playerId" in p ? p.playerId : `guest${i}`,
-      })),
-    },
-    match.events,
-  );
-}
+export const replayPlayed = ({ match }: Played): X01State => replayX01(match);
 
 const countDarts = (turns: { darts: Dart[] }[]) =>
   turns.reduce((n, t) => n + t.darts.length, 0);
@@ -47,7 +36,7 @@ export function x01Raw(played: Played[]): { points: number; darts: number } {
   let points = 0;
   let darts = 0;
   for (const p of played) {
-    const turns = replayX01(p).legs.flatMap((l) =>
+    const turns = replayPlayed(p).legs.flatMap((l) =>
       l.turns.filter((t) => t.player === p.index),
     );
     points += turns.reduce((n, t) => n + t.scored, 0);
@@ -68,6 +57,7 @@ export function x01StatsOf(played: Played[]): X01Stats {
     f9Points = 0,
     f9Darts = 0,
     wins = 0,
+    decided = 0,
     legsWon = 0;
   const counts = { s180: 0, s140: 0, s100: 0 };
   const co = { attempts: 0, hits: 0, pct: 0, highest: 0 };
@@ -77,9 +67,13 @@ export function x01StatsOf(played: Played[]): X01Stats {
 
   for (const p of played) {
     const { match, index } = p;
-    const state = replayX01(p);
+    const state = replayPlayed(p);
     const out = match.out ?? "double";
-    if (match.winnerIndex === index) wins++;
+    // A match alone has no opponent: it is practice, so it counts in averages but not as a win or a loss.
+    if (match.players.length > 1) {
+      decided++;
+      if (match.winnerIndex === index) wins++;
+    }
     legsWon += state.legsWon[index];
     perMatch.push({
       matchId: match.id,
@@ -140,7 +134,7 @@ export function x01StatsOf(played: Played[]): X01Stats {
     first9Average: f9Darts ? (f9Points / f9Darts) * 3 : 0,
     matchesPlayed: played.length,
     wins,
-    losses: played.length - wins,
+    losses: decided - wins,
     legsWon,
     dartsPerWonLeg: wonLegDarts.length
       ? {

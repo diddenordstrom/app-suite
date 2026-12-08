@@ -1,9 +1,10 @@
+import type { GhostSpec, MatchPlayer as ApiMatchPlayer } from "../shared/api";
 import type { Dart } from "../shared/dart";
 import type { LegsToWin, MatchEvent } from "../shared/match";
 import { badRequest } from "./http";
 
 export type Body = Record<string, unknown>;
-export type MatchPlayer = { playerId: string } | { guest: string };
+export type MatchPlayer = ApiMatchPlayer;
 
 export const MAX_EVENTS = 5000;
 export const MAX_PLAYERS = 8;
@@ -26,6 +27,15 @@ function int(v: unknown, field: string): number {
   return v;
 }
 
+function parseGhost(v: unknown): GhostSpec {
+  if (!isObject(v)) throw badRequest("invalid ghost");
+  const { average, checkout, label } = v;
+  if (typeof average !== "number" || !(average >= 1 && average <= 180)) throw badRequest("ghost average must be 1-180");
+  if (typeof checkout !== "number" || !(checkout >= 0 && checkout <= 1)) throw badRequest("ghost checkout must be 0-1");
+  if (label !== "form" && label !== "best") throw badRequest("ghost label must be form or best");
+  return { average, checkout, label };
+}
+
 export function parsePlayers(v: unknown): MatchPlayer[] {
   if (!Array.isArray(v) || v.length < 1 || v.length > MAX_PLAYERS) throw badRequest(`players must have 1-${MAX_PLAYERS} entries`);
   const seen = new Set<string>();
@@ -36,8 +46,9 @@ export function parsePlayers(v: unknown): MatchPlayer[] {
       seen.add(p.playerId);
       return { playerId: p.playerId };
     }
+    if (p.ghost !== undefined && p.playerId === undefined && p.guest === undefined) return { ghost: parseGhost(p.ghost) };
     if (p.guest !== undefined && p.playerId === undefined) return { guest: name(p.guest, "guest") };
-    throw badRequest("a player is { playerId } or { guest }");
+    throw badRequest("a player is { playerId }, { guest } or { ghost }");
   });
 }
 
@@ -82,11 +93,17 @@ export function parseMatch(b: Body): MatchInput {
     out = b.out;
   } else if (b.out !== undefined && b.out !== null) throw badRequest("cricket has no out rule");
   if (![1, 2, 3, 5].includes(b.legsToWin as number)) throw badRequest("legsToWin must be 1, 2, 3 or 5");
+  const players = parsePlayers(b.players);
+  // A ghost only plays X01 against exactly one saved player, who throws first.
+  if (players.some((p) => "ghost" in p)) {
+    if (game === "cricket") throw badRequest("a ghost only plays 301 or 501");
+    if (players.length !== 2 || !("playerId" in players[0]) || !("ghost" in players[1])) throw badRequest("a ghost plays against exactly one saved player, who goes first");
+  }
   return {
     game,
     out,
     legsToWin: b.legsToWin as LegsToWin,
-    players: parsePlayers(b.players),
+    players,
     events: parseEvents(b.events),
     startedAt: int(b.startedAt, "startedAt"),
   };
