@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-08 · decision · Pil: only admins create groups ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil's checkout routes weigh setup and double together ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil gets a demo gang ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil's ghost plays Cricket too ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-08 · decision · Pil built: data model, training, ghost and tips ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek gym: no weekly cap on weight increases ([log/2026-12.md](log/2026-12.md))
 - 2026-12-07 · decision · Pil: a "get better" page with drawn technique and tips from your darts ([log/2026-12.md](log/2026-12.md))
-- 2026-12-07 · decision · Pil: solo against your own ghost ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
