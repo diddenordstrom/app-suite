@@ -64,7 +64,7 @@ Two input modes, switchable during a match:
 - A turn ends by itself after three darts or on a bust. "Byt spelare" ends a turn early.
 - **Undo** removes the last dart, across turn boundaries and also right after a leg is won.
 - **X01 bust:** below zero, exactly 1 left with double or master out, or reaching zero with a dart the out rule does not allow. The turn's score is reverted.
-- **Checkout suggestion:** with a finish possible in the darts left, the shortest route is shown, preferring treble 20 and common doubles (170 → T20 T20 Bull).
+- **Checkout suggestion:** with a finish possible in the darts left, the shortest route is shown, preferring treble 20 and common doubles (170 → T20 T20 Bull). With single out no double is needed, so the route prefers plain singles, the widest targets (37 → 17 20, not 1 D18); fewest darts still comes first, so 40 is D20. A double that matches the score finishes in single out too: D3 on 6 left wins the leg.
 - **Cricket:** 15–20 and the bull, three marks to close each (a double counts two, the inner bull two marks of 25). Marks on a number you have closed score its value while any opponent has it open. You win with everything closed and at least as many points as everyone else.
 
 ## Match screen
@@ -72,6 +72,7 @@ Two input modes, switchable during a match:
 - X01 shows a card per player: remaining score, 3-dart average, legs won. The current player's card is highlighted, and with three or more players the row scrolls so the current player stays centred.
 - Cricket shows a table of marks (/, X, ⊗) per number and player, plus points; numbers closed by everyone are struck through, and the board dims numbers that do not count.
 - Under the scoreboard: the turn's three darts, its total, the previous turn ("Förra: … 60 (T20, 20, 20)" or bust) and the checkout suggestion.
+- **Landscape:** the scoreboard, the turn and the buttons move to a side column and the board takes the full height beside it. Upright, everything stays in one column.
 - A won leg opens a sheet with legs, average (or MPR) and best turn per player, then Nästa leg, or Revansch and Till gänget when the match is over. A finished match is saved to the group.
 
 ## Statistics
@@ -159,6 +160,7 @@ Skymning like the rest of the suite, with a raspberry signature, Nunito, light a
 ## Open questions
 
 - **Changing or revoking a group's code.**
+- **Several phones on one match:** friends join the running match from their own phones and score in turn. Possible since the server already holds the event list; it needs live updates (SSE or polling) and a rule for two phones adding a dart at the same moment.
 - **Offline queue:** ids and upserts are ready, the queue that holds saves until there is a connection is not built.
 - **Animations** for the drawings in "Getting better". They are static for now.
 
