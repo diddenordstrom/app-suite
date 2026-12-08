@@ -3,8 +3,9 @@ services:
     image: ghcr.io/diddenordstrom/pil:latest  # built from the app-suite monorepo
     container_name: pil
     restart: unless-stopped
+    volumes: ["./data:/data"]
     networks: [proxy]  # cloudflared reaches it at http://pil:3000, so no published port
 networks:
   proxy:
     external: true
-# No database and no secrets yet. Cloudflare Tunnel: public hostname pil.didrik.dev -> http://pil:3000
+# Gangs, players and matches live in SQLite (/data/app.db). No secrets. Cloudflare Tunnel: public hostname pil.didrik.dev -> http://pil:3000

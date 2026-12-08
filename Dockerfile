@@ -18,7 +18,7 @@ COPY apps/brygga/package.json apps/brygga/
 COPY apps/pil/package.json apps/pil/
 RUN npm ci
 COPY . .
-# Apps without a database (portfolio, brygga, pil for now) have no drizzle/ folder.
+# Apps without a database (portfolio, brygga) have no drizzle/ folder.
 RUN npm run build -w apps/$APP && mkdir -p apps/$APP/drizzle && npm prune --omit=dev
 
 FROM node:26-slim

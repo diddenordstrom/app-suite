@@ -13,6 +13,7 @@
     "start": "node dist/server/index.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
     "check": "npm run typecheck && npm test"
   },
   "dependencies": {

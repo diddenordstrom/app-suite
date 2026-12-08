@@ -1,8 +1,221 @@
-import { Hono } from "hono";
+import { randomUUID } from "node:crypto";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { Hono, type MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { HTTPException } from "hono/http-exception";
+import { clientIp, createRateLimiter } from "@homelab/server-kit";
+import { playCricket } from "../shared/cricket";
+import type { PlayerRef } from "../shared/match";
+import { playX01 } from "../shared/x01";
+import { randomCode, normalizeCode, isCode } from "./codes";
+import type { Db } from "./db";
+import { gangs, matches, players } from "./db/schema";
+import { ApiError, badRequest, conflict, createCounter, notFound } from "./http";
+import { isObject, isUuid, MAX_GANG_NAME, name, parseMatch, type Body, type MatchPlayer } from "./validate";
 
-/** Pil's API so far: only a health check. index.ts adds the built client. */
-export function createApp() {
+export const MAX_BODY_BYTES = 256 * 1024;
+/** Requests for a code that does not exist, per IP: the brute-force guard on the 5-character code. */
+export const UNKNOWN_CODE_LIMIT = { max: 20, windowMs: 10 * 60_000 };
+export const CREATE_GANG_LIMIT = { max: 10, windowMs: 60 * 60_000 };
+
+type Gang = typeof gangs.$inferSelect;
+type Env = { Variables: { gang: Gang } };
+
+const playerJson = (p: typeof players.$inferSelect) => ({ id: p.id, name: p.name, archived: p.archived });
+
+function matchJson(m: typeof matches.$inferSelect) {
+  return {
+    id: m.id,
+    game: m.game,
+    out: m.out,
+    legsToWin: m.legsToWin,
+    players: JSON.parse(m.players) as MatchPlayer[],
+    events: JSON.parse(m.events) as unknown[],
+    startedAt: m.startedAt,
+    updatedAt: m.updatedAt,
+    finishedAt: m.finishedAt,
+    winnerIndex: m.winnerIndex,
+  };
+}
+
+async function jsonBody(c: { req: { json: () => Promise<unknown> } }): Promise<Body> {
+  let v: unknown;
+  try {
+    v = await c.req.json();
+  } catch {
+    throw badRequest("invalid JSON body");
+  }
+  if (!isObject(v)) throw badRequest("body must be an object");
+  return v;
+}
+
+const isUniqueViolation = (e: unknown) => /UNIQUE constraint failed/.test(String((e as Error)?.message ?? e));
+
+export function createApp(db: Db, opts: { now?: () => number } = {}) {
+  const now = opts.now ?? Date.now;
   const app = new Hono();
-  app.get("/api/health", (c) => c.json({ ok: true }));
+  const api = new Hono<Env>();
+  const unknownCodes = createCounter(UNKNOWN_CODE_LIMIT);
+  const creations = createRateLimiter(CREATE_GANG_LIMIT);
+
+  api.onError((err, c) => {
+    if (err instanceof ApiError) return c.json({ error: err.message }, err.status);
+    if (err instanceof HTTPException) return err.getResponse();
+    console.error(err);
+    return c.json({ error: "internal error" }, 500);
+  });
+
+  api.use("*", bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "body too large" }, 413) }));
+  api.get("/health", (c) => c.json({ ok: true }));
+
+  api.post("/gangs", async (c) => {
+    if (!creations.hit(clientIp(c), now())) throw new ApiError(429, "too many groups created, try again later");
+    const gangName = name((await jsonBody(c)).name, "name", MAX_GANG_NAME);
+    for (;;) {
+      const code = randomCode();
+      try {
+        db.insert(gangs).values({ id: randomUUID(), code, name: gangName, createdAt: now() }).run();
+        return c.json({ code, name: gangName, players: [] }, 201);
+      } catch (e) {
+        if (!isUniqueViolation(e)) throw e;
+      }
+    }
+  });
+
+  // Everything under /gangs/:code needs a known code. Misses count against the caller's IP.
+  const byCode: MiddlewareHandler<Env> = async (c, next) => {
+    const ip = clientIp(c);
+    if (unknownCodes.blocked(ip, now())) throw new ApiError(429, "too many unknown codes, try again later");
+    const code = normalizeCode(c.req.param("code") ?? "");
+    const gang = isCode(code) ? db.select().from(gangs).where(eq(gangs.code, code)).get() : undefined;
+    if (!gang) {
+      unknownCodes.record(ip, now());
+      throw notFound("unknown code");
+    }
+    c.set("gang", gang);
+    await next();
+  };
+  api.use("/gangs/:code", byCode);
+  api.use("/gangs/:code/*", byCode);
+
+  const gangPlayers = (gangId: string) => db.select().from(players).where(eq(players.gangId, gangId)).orderBy(asc(players.createdAt), asc(players.name)).all();
+  const gangView = (g: Gang) => ({ code: g.code, name: g.name, players: gangPlayers(g.id).map(playerJson) });
+
+  api.get("/gangs/:code", (c) => c.json(gangView(c.get("gang"))));
+
+  api.patch("/gangs/:code", async (c) => {
+    const g = c.get("gang");
+    const gangName = name((await jsonBody(c)).name, "name", MAX_GANG_NAME);
+    db.update(gangs).set({ name: gangName }).where(eq(gangs.id, g.id)).run();
+    return c.json(gangView({ ...g, name: gangName }));
+  });
+
+  const nameTaken = (gangId: string, n: string, exceptId?: string) =>
+    !!db.select({ id: players.id }).from(players)
+      .where(and(eq(players.gangId, gangId), sql`lower(${players.name}) = lower(${n})`))
+      .all().some((p) => p.id !== exceptId);
+
+  api.post("/gangs/:code/players", async (c) => {
+    const g = c.get("gang");
+    const playerName = name((await jsonBody(c)).name);
+    if (nameTaken(g.id, playerName)) throw conflict("a player with that name already exists");
+    const row = { id: randomUUID(), gangId: g.id, name: playerName, createdAt: now(), archived: false };
+    try {
+      db.insert(players).values(row).run();
+    } catch (e) {
+      if (isUniqueViolation(e)) throw conflict("a player with that name already exists");
+      throw e;
+    }
+    return c.json(playerJson(row), 201);
+  });
+
+  api.patch("/gangs/:code/players/:id", async (c) => {
+    const g = c.get("gang");
+    const p = db.select().from(players).where(and(eq(players.id, c.req.param("id")), eq(players.gangId, g.id))).get();
+    if (!p) throw notFound("unknown player");
+    const b = await jsonBody(c);
+    const patch: Partial<typeof players.$inferInsert> = {};
+    if (b.name !== undefined) patch.name = name(b.name);
+    if (b.archived !== undefined) {
+      if (typeof b.archived !== "boolean") throw badRequest("archived must be a boolean");
+      patch.archived = b.archived;
+    }
+    if (!Object.keys(patch).length) throw badRequest("nothing to change");
+    if (patch.name && nameTaken(g.id, patch.name, p.id)) throw conflict("a player with that name already exists");
+    try {
+      db.update(players).set(patch).where(eq(players.id, p.id)).run();
+    } catch (e) {
+      if (isUniqueViolation(e)) throw conflict("a player with that name already exists");
+      throw e;
+    }
+    return c.json(playerJson({ ...p, ...patch }));
+  });
+
+  api.get("/gangs/:code/matches", (c) => {
+    const g = c.get("gang");
+    const raw = c.req.query("since");
+    let since: number | undefined;
+    if (raw !== undefined) {
+      since = Number(raw);
+      if (raw === "" || !Number.isFinite(since)) throw badRequest("since must be a number");
+    }
+    const rows = db.select().from(matches)
+      .where(since === undefined ? eq(matches.gangId, g.id) : and(eq(matches.gangId, g.id), gt(matches.updatedAt, since)))
+      .orderBy(sql`${matches.updatedAt} desc`, sql`${matches.startedAt} desc`).all();
+    return c.json(rows.map(matchJson));
+  });
+
+  api.put("/gangs/:code/matches/:id", async (c) => {
+    const g = c.get("gang");
+    const id = c.req.param("id");
+    if (!isUuid(id)) throw badRequest("match id must be a uuid");
+    const input = parseMatch(await jsonBody(c));
+
+    const known = new Set(gangPlayers(g.id).map((p) => p.id));
+    const refs: PlayerRef[] = input.players.map((p, i) => {
+      if ("guest" in p) return { id: `guest:${i}`, guest: true };
+      if (!known.has(p.playerId)) throw badRequest("player does not belong to this group");
+      return { id: p.playerId };
+    });
+
+    let matchWinner: number | undefined;
+    let finished: boolean;
+    try {
+      const state = input.game === "cricket"
+        ? playCricket({ legsToWin: input.legsToWin, players: refs }, input.events)
+        : playX01({ start: input.game === "501" ? 501 : 301, out: input.out!, legsToWin: input.legsToWin, players: refs }, input.events);
+      ({ matchWinner, finished } = state);
+    } catch (e) {
+      throw badRequest(e instanceof Error ? e.message : "invalid events");
+    }
+
+    const existing = db.select().from(matches).where(eq(matches.id, id)).get();
+    if (existing && existing.gangId !== g.id) throw notFound("unknown match");
+    const t = now();
+    const row = {
+      id,
+      gangId: g.id,
+      game: input.game,
+      out: input.out,
+      legsToWin: input.legsToWin,
+      players: JSON.stringify(input.players),
+      events: JSON.stringify(input.events),
+      startedAt: input.startedAt,
+      updatedAt: t,
+      finishedAt: finished ? (existing?.finishedAt ?? t) : null,
+      winnerIndex: finished ? (matchWinner ?? null) : null,
+    };
+    db.insert(matches).values(row).onConflictDoUpdate({ target: matches.id, set: { ...row, id: undefined, gangId: undefined } }).run();
+    return c.json(matchJson(row));
+  });
+
+  api.delete("/gangs/:code/matches/:id", (c) => {
+    const g = c.get("gang");
+    const res = db.delete(matches).where(and(eq(matches.id, c.req.param("id")), eq(matches.gangId, g.id))).run();
+    if (!res.changes) throw notFound("unknown match");
+    return c.body(null, 204);
+  });
+
+  app.route("/api", api);
   return app;
 }

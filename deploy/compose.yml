@@ -128,7 +128,7 @@ services:
     <<: *app
     image: ghcr.io/diddenordstrom/pil:latest
     container_name: pil
-    volumes: ["${DATA_DIR}/pil:/data"] # app.db, once Pil has a database
+    volumes: ["${DATA_DIR}/pil:/data"] # app.db
     labels:
       traefik.enable: "true"
       traefik.http.routers.pil.rule: Host(`pil.${DOMAIN}`)

@@ -3,9 +3,10 @@ import { serve } from "@hono/node-server";
 import { serveClient } from "@homelab/server-kit";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
+import { createDb } from "./db";
 
 const config = loadConfig();
-const app = createApp();
+const app = createApp(createDb(config.databasePath));
 
 // In production the server also serves the built page.
 if (fs.existsSync("dist/client")) {
