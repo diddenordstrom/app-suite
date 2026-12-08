@@ -17,3 +17,9 @@ export const ArrowDownIcon = () => <Icon><path d="M12 5v14M6 13l6 6 6-6" /></Ico
 export const CloseIcon = () => <Icon><path d="M6 6l12 12M18 6L6 18" /></Icon>;
 export const BackIcon = () => <Icon className="size-[18px]"><path d="M15 6l-6 6 6 6" /></Icon>;
 export const TrainingIcon = () => <Icon><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7" /><path d="M20 4v4.7h-4.7" /><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.3" /><path d="M4 20v-4.7h4.7" /></Icon>;
+/** A small phone: a player following the match on their own phone. */
+export const PhoneIcon = ({ className = "size-4" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="6.5" y="2.5" width="11" height="19" rx="3" fill="currentColor" fillOpacity="0.2" /><path d="M10.5 18h3" />
+  </svg>
+);

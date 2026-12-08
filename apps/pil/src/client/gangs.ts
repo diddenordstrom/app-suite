@@ -34,7 +34,7 @@ export function forgetGang(code: string, store: Store | undefined = defaultStore
 }
 
 /** Every localStorage key that is namespaced by a gang code, as a prefix before the code. */
-const CODE_KEY_PREFIXES = ["pil.active.", "pil.setup.", "pil.training.active.", "pil.training.setup.", "pil.matches.", "pil.trainings.", "pil.statPlayer."];
+const CODE_KEY_PREFIXES = ["pil.active.", "pil.setup.", "pil.training.active.", "pil.training.setup.", "pil.matches.", "pil.trainings.", "pil.statPlayer.", "pil.me."];
 
 type MoveStore = Store & Pick<Storage, "removeItem">;
 

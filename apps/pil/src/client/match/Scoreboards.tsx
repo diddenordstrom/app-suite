@@ -2,9 +2,15 @@ import { useEffect, useRef } from "react";
 import { CRICKET_TARGETS } from "@/shared/cricket";
 import { locale, t } from "../i18n";
 import { closedTargets, formatDecimal, markSymbol } from "./format";
+import { PhoneIcon } from "../components/icons";
 
-/** `ghost` is what the ghost throws at, its 3-dart average (X01) or MPR (Cricket): its card or column is dashed and says so. */
-export interface Seat { name: string; guest: boolean; ghost?: number }
+/**
+ * `ghost` is what the ghost throws at, its 3-dart average (X01) or MPR (Cricket): its card or column is dashed and says so.
+ * `online`: the player follows the match on their own phone right now (a small green phone by the name).
+ */
+export interface Seat { name: string; guest: boolean; ghost?: number; online?: boolean }
+
+const OnPhone = () => <span className="inline-flex shrink-0 text-success" title={t("match.live.onPhone")}><PhoneIcon /><span className="sr-only">{t("match.live.onPhone")}</span></span>;
 
 const targetLabel = (n: number) => (n === 25 ? t("match.bull") : String(n));
 
@@ -24,7 +30,7 @@ export function X01Cards({ seats, remaining, average, legsWon, showLegs, current
       {seats.map((s, i) => (
         <div key={i} aria-current={current === i} className={`rounded-[14px] border ${s.ghost !== undefined ? "border-dashed" : ""} px-2.5 py-2 ${many ? "w-[116px] shrink-0" : "min-w-[100px] flex-1"} ${current === i ? "border-signature bg-signature-soft text-signature-foreground" : "border-card-edge bg-card"}`}>
           <div className="flex items-center justify-between gap-1 text-[13px] font-extrabold">
-            <span className="flex min-w-0 items-center gap-1"><span className="truncate">{s.name}</span>{s.guest && <span className="shrink-0 rounded-full bg-muted px-1.5 text-[10px] font-extrabold text-muted-foreground">{t("newMatch.guest")}</span>}</span>
+            <span className="flex min-w-0 items-center gap-1"><span className="truncate">{s.name}</span>{s.online && <OnPhone />}{s.guest && <span className="shrink-0 rounded-full bg-muted px-1.5 text-[10px] font-extrabold text-muted-foreground">{t("newMatch.guest")}</span>}</span>
             {showLegs && <span className="shrink-0">{t("match.legsShort", { count: legsWon[i] })}</span>}
           </div>
           <div className="text-[34px] leading-10 font-black tabular-nums">{remaining[i]}</div>
@@ -50,6 +56,7 @@ export function CricketScore({ seats, marks, points, mpr, legsWon, showLegs, clo
   const nameOf = (i: number) => (
     <span className="flex min-w-0 items-center gap-1">
       <span className="truncate">{seats[i].name}</span>
+      {seats[i].online && <OnPhone />}
       {seats[i].guest && <span className="shrink-0 rounded-full bg-muted px-1.5 text-[10px] font-extrabold text-muted-foreground">{t("newMatch.guest")}</span>}
       {showLegs && <span className="shrink-0 font-bold opacity-80">{t("match.legsShort", { count: legsWon[i] })}</span>}
     </span>

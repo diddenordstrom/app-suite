@@ -11,11 +11,19 @@ const legalFinish = (out: OutRule, d: Dart): boolean => out === "single" || isDo
 /** Cost of finishing on a double (lower is better): D20, D16, D8 are the doubles to leave. */
 const DOUBLE_COST: Record<number, number> = { 20: 0, 16: 1, 8: 2, 18: 4, 12: 4, 10: 2.5, 4: 6, 6: 7, 2: 8, 25: 10 };
 
-/** Lower is better. Double/master: finishing double cost; single: biggest score, then single < double < treble. */
+/** Lower is better. Double/master: finishing double cost. Single: a plain single (the widest target), then 25, trebles, doubles, bull. */
 function finishRank(out: OutRule, d: Dart): number {
-  if (out === "single") return -dartScore(d) * 4 + d.multiplier;
+  if (out === "single") return singleOutRank(d) - 1;
   if (isDouble(d)) return DOUBLE_COST[d.segment] ?? 9 + (20 - d.segment) / 20;
   return 100 + (20 - d.segment);
+}
+
+/** Single out needs no double, so the wide single beds come first: 20 is the home segment, then down. */
+function singleOutRank(d: Dart): number {
+  if (d.segment === 25) return d.multiplier === 2 ? 9 : 4;
+  if (d.multiplier === 1) return 1 + (20 - d.segment) / 10;
+  if (d.multiplier === 3) return 5 + (20 - d.segment) / 2;
+  return 6 + (20 - d.segment) / 2;
 }
 
 /** Lower is better: T20..T10, then outer bull and singles, doubles, small trebles, inner bull last. */
@@ -29,7 +37,7 @@ function setupRank(d: Dart): number {
 /** Sort key: fewer darts, finishing double and setup darts weighed together, then finishing double, then setup ranks. */
 function routeKey(route: Dart[], out: OutRule): number[] {
   const setup = route.slice(0, -1);
-  const ranks = setup.map(setupRank);
+  const ranks = setup.map(out === "single" ? singleOutRank : setupRank);
   const fin = finishRank(out, route[route.length - 1]);
   return [route.length, fin + ranks.reduce((a, b) => a + b, 0), fin, ...ranks];
 }
@@ -48,7 +56,8 @@ function search(remaining: number, len: number, out: OutRule): Dart[] | null {
     if (setup.length === len - 1) {
       for (const d of ALL) {
         if (dartScore(d) !== left || !legalFinish(out, d)) continue;
-        const sorted = [...setup].sort((a, b) => dartScore(b) - dartScore(a) || setupRank(a) - setupRank(b));
+        const rank = out === "single" ? singleOutRank : setupRank;
+        const sorted = [...setup].sort((a, b) => dartScore(b) - dartScore(a) || rank(a) - rank(b));
         const route = [...sorted, d];
         const key = routeKey(route, out);
         if (!best || cmp(key, bestKey) < 0) [best, bestKey] = [route, key];
