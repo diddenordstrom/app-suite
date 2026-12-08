@@ -57,7 +57,10 @@ Do these once, in this order. The current stack keeps running until step 8 takes
      - `KOMODO_DEPLOY_URL` = `https://komodo.didrik.dev/listener/github/stack/app-suite/deploy`.
      - `KOMODO_WEBHOOK_SECRET` = the same secret as above.
      - The `deploy` CI job skips itself until these are set.
-10. **Backups.** Point cron at the copy Komodo keeps checked out (see the header of [backup.sh](backup.sh)), with `DATA_DIR` set to the same path as `APP_SUITE_DATA_DIR`. Komodo backs up its own database to `/etc/komodo/backups` every night.
+10. **Backups.** Every night to the 4 TB disk under `/media`, one folder per app (`/media/backup/fartlek/…`), 14 days kept. Komodo backs up its own database to `/etc/komodo/backups` every night.
+    1. `sudo apt install sqlite3`, then `sudo mkdir -p /media/backup && sudo chown "$USER" /media/backup` on the mounted disk. The script refuses to run when the folder is missing, so an unmounted disk never fills the system disk.
+    2. `crontab -e` and add the line from the header of [backup.sh](backup.sh), with `DATA_DIR` set to the same path as `APP_SUITE_DATA_DIR`.
+    3. Run that line once by hand and check that `/media/backup/<app>/` gets a `.db` per app.
 
 ## Adding an app
 
@@ -97,6 +100,6 @@ New stacks can instead be **UI Defined**: paste the compose file into Komodo, no
   3. Switch back to `:latest` once a fix has shipped.
 - **Restore a database:**
   1. Stop the service in Komodo.
-  2. Copy `backups/<date>/<app>.db` to `<data>/<app>/app.db`, and delete any `app.db-wal`/`-shm`.
+  2. Copy `/media/backup/<app>/<date>_<time>.db` to `<data>/<folder>/app.db` (Fartlek's folder is `runplan`, Kvitt's `shopsplit`), and delete any `app.db-wal`/`-shm`.
   3. Start the service.
 - **Update cloudflared, Traefik and Komodo:** `cd /etc/komodo/setup && docker compose -p komodo --env-file compose.env pull && docker compose -p komodo --env-file compose.env up -d`. Upgrade FerretDB and its Postgres image together, following FerretDB's notes.
