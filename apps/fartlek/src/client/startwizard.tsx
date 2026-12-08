@@ -178,7 +178,7 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
             ? <Button disabled={!canNext} onClick={next}>{t(kind === "welcome" ? "wizard.start" : "wizard.next")}</Button>
             : <>
               <BusyButton busy={finish.busy} onClick={() => finish.run(true)}>{t("wizard.showMe")}</BusyButton>
-              <Button variant="outline" disabled={finish.busy} onClick={() => finish.run(false)}>{t(source === "self" ? "wizard.toPlan" : "wizard.toConnect")}</Button>
+              <Button variant="outline" disabled={finish.busy} onClick={() => finish.run(false)}>{t("wizard.findMyself")}</Button>
             </>}
           {step > 0 && <Button variant="ghost" disabled={finish.busy} onClick={back}>{t("wizard.back")}</Button>}
         </div>
