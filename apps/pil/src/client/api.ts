@@ -41,6 +41,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 const gangPath = (code: string) => `/gangs/${encodeURIComponent(code)}`;
 
+/** Whether this visitor is in the demo (served from their own throwaway database). */
+export const getDemo = () => call<{ demo: boolean }>("GET", "/health").then((h) => h.demo === true);
+export const endDemoOnServer = () => call<unknown>("POST", "/auth/logout");
 export const createGang = (name: string) => call<Gang>("POST", "/gangs", { name });
 export const getGang = (code: string) => call<Gang>("GET", gangPath(code));
 export const renameGang = (code: string, name: string) => call<Gang>("PATCH", gangPath(code), { name });

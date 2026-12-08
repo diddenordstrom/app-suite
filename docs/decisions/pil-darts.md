@@ -151,9 +151,12 @@ Decisions behind this:
 
 Skymning like the rest of the suite, with a raspberry signature, Nunito, light and dark. Brass was the first choice, but it read as brown and sat too close to Etapp's orange. Raspberry is free in the suite. The board itself keeps a dartboard's colours in both modes, and its highlight stays gold, which reads best on red and green.
 
+## Demo
+
+`pil.<domain>/demo` follows [demo mode](demo-mode.md): a throwaway SQLite file per visitor via `createDemo`, with the cookie set and the visitor sent to `/g/DARTS` (`landing` in the kit). Pil has no users, so the demo is the gang itself: "Torsdagsgänget" with four players, about 25 finished matches over 60 days (501, 301, Cricket, two against the ghost, a few guests) and eight training sessions. The events come from a seeded simulation that reuses the ghost's dart generator, and go in through the API's own handlers, so every match replays; the same moment gives the same demo. One player pulls darts to the 1 so "Bli bättre" has a tip to show. The client learns it is a demo from `/api/health`, shows `DemoBanner`, does not add the gang to the remembered list, and cannot change its code. Nothing in Pil leaves the database file, so nothing else is turned off. The code is `DARTS` because the code alphabet has no O.
+
 ## Open questions
 
-- **Demo mode** with a made-up group, like the other apps with data.
 - **Changing or revoking a group's code.**
 - **Offline queue:** ids and upserts are ready, the queue that holds saves until there is a connection is not built.
 - **Animations** for the drawings in "Getting better". They are static for now.

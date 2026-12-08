@@ -65,6 +65,11 @@ describe("demoConfig", () => {
 });
 
 describe("demo", () => {
+  it("sends the visitor to the landing page when the app has one", async () => {
+    const { start } = setup({ landing: "/g/DEMOS" });
+    expect((await start()).location).toBe("/g/DEMOS");
+  });
+
   it("gives each visitor their own filled file and keeps everyone else on the real app", async () => {
     const { app, start, files } = setup();
     const a = await start("1.0.0.1");

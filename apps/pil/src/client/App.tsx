@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { DemoGate } from "./demo";
 import { Gang } from "./pages/Gang";
 import { Tips } from "./pages/Tips";
 import { Match } from "./pages/Match";
@@ -10,6 +11,7 @@ import { TrainingSessionPage } from "./pages/TrainingSession";
 
 export function App() {
   return (
+    <DemoGate>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/start" element={<Start />} />
@@ -22,5 +24,6 @@ export function App() {
       <Route path="/g/:code/traning/:id" element={<TrainingSessionPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </DemoGate>
   );
 }

@@ -4,6 +4,7 @@ import { Button, IconButton, Logo, Spinner } from "../ui";
 import { ApiError, getGang, renameGang, type Gang as GangData } from "../api";
 import { normalizeCode } from "../codes";
 import { forgetGang, migrateGangCode, readGangs, rememberGang } from "../gangs";
+import { useDemo } from "../demo";
 import { t } from "../i18n";
 import { InlineEdit } from "../components/InlineEdit";
 import { InviteDialog } from "../components/InviteDialog";
@@ -21,6 +22,7 @@ import { PencilIcon, PlusIcon, QrIcon } from "../components/icons";
 export function Gang() {
   const code = normalizeCode(useParams().code ?? "");
   const navigate = useNavigate();
+  const demo = useDemo();
   const [gang, setGang] = useState<GangData | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [renaming, setRenaming] = useState(false);
@@ -33,11 +35,11 @@ export function Gang() {
     setGang(null);
     setError(null);
     getGang(code).then(
-      (g) => { if (live) { setGang(g); rememberGang({ code: g.code, name: g.name }); } },
+      (g) => { if (live) { setGang(g); if (!demo) rememberGang({ code: g.code, name: g.name }); } },
       (e) => { if (live) setError(e instanceof ApiError ? e : new ApiError(t("error.generic"), 0)); },
     );
     return () => { live = false; };
-  }, [code]);
+  }, [code, demo]);
 
   if (error) return <NotFound code={code} error={error} />;
   if (!gang) return <div className="grid min-h-dvh place-items-center text-muted-foreground"><Spinner className="size-6" /></div>;
@@ -46,13 +48,13 @@ export function Gang() {
   const active = readActive(code);
   const training = readActiveTraining(code);
   const trainingOn = training && isUnfinished(training) && training.events.length > 0 ? training : null;
-  const others = readGangs().filter((g) => g.code !== code);
+  const others = demo ? [] : readGangs().filter((g) => g.code !== code);
 
   async function rename(name: string) {
     try {
       const g = await renameGang(code, name);
       setGang((cur) => cur && { ...cur, name: g.name });
-      rememberGang({ code, name: g.name });
+      if (!demo) rememberGang({ code, name: g.name });
     } catch { /* keep the old name */ }
     setRenaming(false);
   }
@@ -117,12 +119,14 @@ export function Gang() {
       )}
       <Link to="/start" className="text-center text-sm font-bold text-muted-foreground underline underline-offset-4">{t("start.join")} / {t("start.create")}</Link>
 
-      <div className="flex flex-col items-center gap-1 pt-2 text-center">
-        <Button variant="ghost" onClick={leave} className="font-bold text-danger">{t("gang.leave")}</Button>
-        <p className="max-w-xs text-xs text-muted-foreground">{t("gang.leaveHint")}</p>
-      </div>
+      {!demo && (
+        <div className="flex flex-col items-center gap-1 pt-2 text-center">
+          <Button variant="ghost" onClick={leave} className="font-bold text-danger">{t("gang.leave")}</Button>
+          <p className="max-w-xs text-xs text-muted-foreground">{t("gang.leaveHint")}</p>
+        </div>
+      )}
 
-      <InviteDialog open={inviting} onClose={() => setInviting(false)} code={code} name={gang.name} onCodeChanged={(next) => { migrateGangCode(code, next); navigate(`/g/${next}`, { replace: true }); }} />
+      <InviteDialog open={inviting} onClose={() => setInviting(false)} code={code} name={gang.name} canChangeCode={!demo} onCodeChanged={(next) => { migrateGangCode(code, next); navigate(`/g/${next}`, { replace: true }); }} />
     </main>
   );
 }

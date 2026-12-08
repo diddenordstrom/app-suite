@@ -26,11 +26,11 @@ export default defineConfig({
           { src: "apple-touch-icon.png", sizes: "180x180", type: "image/png" },
         ],
       },
-      workbox: { navigateFallbackDenylist: [/^\/api\//] },
+      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/demo$/] },
     }),
   ],
   build: { outDir: path.resolve(__dirname, "dist/client"), emptyOutDir: true },
-  server: { port: 5220, strictPort: true, proxy: { "/api/": "http://localhost:3600" } },
+  server: { port: 5220, strictPort: true, proxy: { "/api/": "http://localhost:3600", "^/demo$": "http://localhost:3600" } },
   test: {
     root: __dirname,
     include: ["src/**/*.test.{ts,tsx}"],

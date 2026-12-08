@@ -14,7 +14,7 @@ function Qr({ text }: { text: string }) {
   );
 }
 
-export function InviteDialog({ open, onClose, code, name, onCodeChanged }: { open: boolean; onClose: () => void; code: string; name: string; onCodeChanged: (newCode: string) => void }) {
+export function InviteDialog({ open, onClose, code, name, onCodeChanged, canChangeCode = true }: { open: boolean; onClose: () => void; code: string; name: string; onCodeChanged: (newCode: string) => void; canChangeCode?: boolean }) {
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -69,7 +69,7 @@ export function InviteDialog({ open, onClose, code, name, onCodeChanged }: { ope
           <Button onClick={() => void copy()} className="h-12 flex-1 rounded-[14px] text-base font-bold">{copied ? t("common.copied") : t("gang.copyLink")}</Button>
           {canShare && <Button variant="outline" onClick={() => void share()} className="h-12 flex-1 rounded-[14px] text-base font-bold">{t("gang.share")}</Button>}
         </div>
-        <Button variant="ghost" onClick={() => { setFailure(null); setConfirming(true); }} className="font-bold text-muted-foreground">{t("gang.changeCode")}</Button>
+        {canChangeCode && <Button variant="ghost" onClick={() => { setFailure(null); setConfirming(true); }} className="font-bold text-muted-foreground">{t("gang.changeCode")}</Button>}
       </div>
     </Dialog>
   );

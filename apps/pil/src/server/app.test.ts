@@ -42,7 +42,7 @@ const matchBody = (playerId: string, over: Record<string, unknown> = {}) => ({
 
 describe("server", () => {
   it("answers the health check", async () => {
-    expect(await json(await call("GET", "/health"))).toEqual({ ok: true });
+    expect(await json(await call("GET", "/health"))).toEqual({ ok: true, demo: false });
   });
 
   it("reads its settings from the environment and rejects nonsense", () => {

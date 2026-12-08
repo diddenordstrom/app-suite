@@ -57,3 +57,10 @@ export function migrateGangCode(oldCode: string, newCode: string, store: MoveSto
   if (!mine) return list;
   return write(list.filter((g) => g.code !== newCode).map((g) => (g.code === oldCode ? { ...g, code: newCode } : g)), store);
 }
+
+/** Drops everything this device keeps for a gang code (the demo gang's cached matches and so on). */
+export function forgetGangData(code: string, store: MoveStore | undefined = typeof localStorage === "undefined" ? undefined : localStorage): void {
+  for (const prefix of CODE_KEY_PREFIXES) {
+    try { store?.removeItem(prefix + code); } catch { /* storage blocked: not fatal */ }
+  }
+}

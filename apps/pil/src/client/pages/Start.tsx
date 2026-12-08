@@ -1,19 +1,24 @@
 import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
-import { BusyButton, Card, ErrorText, Field, Input, Logo } from "../ui";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { BusyButton, Card, DemoSignIn, ErrorText, Field, Input, Logo } from "../ui";
 import { ApiError, createGang, getGang } from "../api";
 import { isCode, normalizeCode } from "../codes";
 import { readGangs, rememberGang } from "../gangs";
+import { DEMO_CODE, useDemo } from "../demo";
 import { t } from "../i18n";
 
-/** "/" goes straight to the latest gang; "/start" is always the start screen. */
+/** "/" goes straight to the latest gang; "/start" is always the start screen. In the demo it is the demo gang; a refused /demo (?demo=full) shows the start screen with why. */
 export function Home() {
+  const demo = useDemo();
+  const [params] = useSearchParams();
   const [latest] = readGangs();
-  return latest ? <Navigate to={`/g/${latest.code}`} replace /> : <Start />;
+  if (demo) return <Navigate to={`/g/${DEMO_CODE}`} replace />;
+  return latest && !params.has("demo") ? <Navigate to={`/g/${latest.code}`} replace /> : <Start />;
 }
 
 export function Start() {
   const navigate = useNavigate();
+  const demo = useDemo();
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState<"join" | "create" | null>(null);
@@ -24,7 +29,7 @@ export function Start() {
     setError(null);
     try {
       const g = await action();
-      rememberGang({ code: g.code, name: g.name });
+      if (!demo) rememberGang({ code: g.code, name: g.name });
       navigate(`/g/${g.code}`);
     } catch (e) {
       setError({ on, text: e instanceof ApiError ? e.message : t("error.generic") });
@@ -78,6 +83,7 @@ export function Start() {
       </Card>
 
       <p className="text-center text-[13px] text-muted-foreground">{t("start.noSignIn")}</p>
+      {!demo && <DemoSignIn />}
     </main>
   );
 }

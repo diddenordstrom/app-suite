@@ -74,7 +74,9 @@ async function jsonBody(c: { req: { json: () => Promise<unknown> } }): Promise<B
 
 const isUniqueViolation = (e: unknown) => /UNIQUE constraint failed/.test(String((e as Error)?.message ?? e));
 
-export function createApp(db: Db, opts: { now?: () => number } = {}) {
+/** `demo` marks the instance serving one demo visitor's own database (see demo.ts): the client reads it from /api/health. */
+export function createApp(db: Db, opts: { now?: () => number; demo?: boolean } = {}) {
+  const demo = opts.demo === true;
   const now = opts.now ?? Date.now;
   const app = new Hono();
   const api = new Hono<Env>();
@@ -90,7 +92,7 @@ export function createApp(db: Db, opts: { now?: () => number } = {}) {
   });
 
   api.use("*", bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "body too large" }, 413) }));
-  api.get("/health", (c) => c.json({ ok: true }));
+  api.get("/health", (c) => c.json({ ok: true, demo }));
 
   api.post("/gangs", async (c) => {
     if (!creations.hit(clientIp(c), now())) throw new ApiError(429, "too many groups created, try again later");
@@ -137,6 +139,7 @@ export function createApp(db: Db, opts: { now?: () => number } = {}) {
   // Replaces the code: the old one stops working at once (changing and revoking are the same thing).
   api.post("/gangs/:code/code", (c) => {
     const g = c.get("gang");
+    if (demo) throw new ApiError(403, "the code of the demo gang can't be changed");
     if (!codeChanges.hit(clientIp(c), now())) throw new ApiError(429, "too many code changes, try again later");
     for (;;) {
       const code = randomCode();

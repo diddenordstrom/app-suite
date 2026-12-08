@@ -19,7 +19,7 @@ export const APPS: readonly AppInfo[] = [
   { id: "garden", name: "Autarki" },
   { id: "etapp", name: "Etapp", demo: true },
   { id: "brygga", name: "Brygga" },
-  { id: "pil", name: "Pil" },
+  { id: "pil", name: "Pil", demo: true },
 ];
 
 /** Every app lives at <id>.<domain>. */

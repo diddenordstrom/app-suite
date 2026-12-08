@@ -55,6 +55,9 @@ ETAPP_SESSION_SECRET=[[ETAPP_SESSION_SECRET]]
 GARDEN_OIDC_CLIENT_ID=[[GARDEN_OIDC_CLIENT_ID]]
 GARDEN_OIDC_CLIENT_SECRET=[[GARDEN_OIDC_CLIENT_SECRET]]
 GARDEN_SESSION_SECRET=[[GARDEN_SESSION_SECRET]]
+
+# Pil has no sign-in; the secret only signs its demo cookie.
+PIL_SESSION_SECRET=[[PIL_SESSION_SECRET]]
 """
 
 # Images built by Komodo on marvin instead of GitHub Actions: run the procedure "release" (or point a
