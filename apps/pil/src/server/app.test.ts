@@ -1,21 +1,44 @@
 import { randomUUID } from "node:crypto";
+import { Hono } from "hono";
+import { setSignedCookie } from "hono/cookie";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, CHANGE_CODE_LIMIT, CREATE_GANG_LIMIT, MAX_BODY_BYTES, UNKNOWN_CODE_LIMIT } from "./app";
 import { CODE_ALPHABET } from "./codes";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
+import { gangs, matches, players, sessions, trainings, users } from "./db/schema";
 
 let t = 1_000_000;
 let app: ReturnType<typeof createApp>;
+/** Dev mode signs in a user who is always an admin; `ANON` acts signed out. `signedInApp` is oidc mode with a signed-in user outside the admin group. */
+const devConfig = loadConfig({} as NodeJS.ProcessEnv);
+const ANON = "dev_anon=1";
+const makeApp = (config = devConfig) => createApp(createDb(":memory:"), config, { now: () => (t += 10) });
+
+const oidcConfig = loadConfig({ AUTH_MODE: "oidc", OIDC_ISSUER: "https://i", OIDC_CLIENT_ID: "c", SESSION_SECRET: "x".repeat(32) } as NodeJS.ProcessEnv);
+/** A cookie signed like server-kit signs its own, for the session row and the groups claim planted below. */
+async function signedCookie(name: string, value: string) {
+  const a = new Hono();
+  a.get("/", async (c) => { await setSignedCookie(c, name, value, oidcConfig.sessionSecret); return c.text("ok"); });
+  return (await a.request("/")).headers.get("set-cookie")!.split(";")[0];
+}
+/** An oidc-mode app and the cookie of a user signed in with the given groups (as Pocket ID would have sent them at sign-in). */
+async function signedInApp(groups: string[]) {
+  const db = createDb(":memory:");
+  const user = db.insert(users).values({ sub: "someone", email: "someone@example.com", name: "Someone", createdAt: 0 }).returning().get();
+  db.insert(sessions).values({ id: "sid-1", userId: user.id, expiresAt: Date.now() + 3_600_000 }).run();
+  const cookie = `${await signedCookie("sid", "sid-1")}; ${await signedCookie("grp", JSON.stringify({ sub: "someone", groups }))}`;
+  return { app: createApp(db, oidcConfig, { now: () => (t += 10) }), cookie };
+}
 beforeEach(() => {
   t = 1_000_000;
-  app = createApp(createDb(":memory:"), { now: () => (t += 10) });
+  app = makeApp();
 });
 
-const call = (method: string, path: string, body?: unknown, ip = "1.1.1.1") =>
-  app.request(`/api${path}`, {
+const call = (method: string, path: string, body?: unknown, ip = "1.1.1.1", cookie?: string, target = app) =>
+  target.request(`/api${path}`, {
     method,
-    headers: { "content-type": "application/json", "cf-connecting-ip": ip },
+    headers: { "content-type": "application/json", "cf-connecting-ip": ip, ...(cookie ? { cookie } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 const json = async <T = any>(r: Response): Promise<T> => r.json() as Promise<T>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -47,9 +70,19 @@ describe("server", () => {
 
   it("reads its settings from the environment and rejects nonsense", () => {
     const c = loadConfig({} as NodeJS.ProcessEnv);
-    expect(c).toMatchObject({ port: 3600, databasePath: "./data/app.db" });
+    expect(c).toMatchObject({ port: 3600, databasePath: "./data/app.db", adminGroup: "admin", authMode: "dev" });
     expect(loadConfig({ PORT: "3000", DATABASE_PATH: "/x.db", PUBLIC_URL: "https://p" } as NodeJS.ProcessEnv)).toMatchObject({ port: 3000, databasePath: "/x.db", publicUrl: "https://p" });
     expect(() => loadConfig({ PORT: "abc" } as NodeJS.ProcessEnv)).toThrow();
+  });
+
+  it("reads the admin group from ADMIN_GROUP, default admin", () => {
+    expect(loadConfig({ ADMIN_GROUP: " owners " } as NodeJS.ProcessEnv).adminGroup).toBe("owners");
+  });
+
+  it("needs a long session secret in production now that it signs sign-in cookies", () => {
+    const prod = { NODE_ENV: "production", AUTH_MODE: "oidc", OIDC_ISSUER: "https://i", OIDC_CLIENT_ID: "c" };
+    expect(() => loadConfig({ ...prod, SESSION_SECRET: "short" } as NodeJS.ProcessEnv)).toThrow(/SESSION_SECRET/);
+    expect(loadConfig({ ...prod, SESSION_SECRET: "x".repeat(32) } as NodeJS.ProcessEnv).authMode).toBe("oidc");
   });
 });
 
@@ -445,3 +478,116 @@ describe("trainings", () => {
     expect((await call("POST", `/gangs/${code}/code`, undefined, "6.6.6.6")).status).toBe(200);
   });
 });
+
+describe("who may create and manage gangs", () => {
+  it("tells the client who is signed in and whether they are an admin", async () => {
+    expect(await json(await call("GET", "/me"))).toEqual({ user: { name: "Dev User", email: "dev@example.com" }, admin: true, authMode: "dev" });
+    expect(await json(await call("GET", "/me", undefined, "1.1.1.1", ANON))).toEqual({ user: null, admin: false, authMode: "dev" });
+    const plain = await signedInApp(["users"]);
+    expect(await json(await call("GET", "/me", undefined, "1.1.1.1", plain.cookie, plain.app))).toEqual({ user: { name: "Someone", email: "someone@example.com" }, admin: false, authMode: "oidc" });
+    const boss = await signedInApp(["users", "admin"]);
+    expect(await json(await call("GET", "/me", undefined, "1.1.1.1", boss.cookie, boss.app))).toMatchObject({ admin: true, authMode: "oidc" });
+  });
+
+  it("answers 401 to an anonymous visitor, 403 to a signed-in non-admin and 201 to an admin when creating a gang", async () => {
+    expect((await call("POST", "/gangs", { name: "Pub" }, "1.1.1.1", ANON)).status).toBe(401);
+    const plain = await signedInApp(["users"]);
+    expect((await call("POST", "/gangs", { name: "Pub" }, "1.1.1.1", plain.cookie, plain.app)).status).toBe(403);
+    expect((await call("POST", "/gangs", { name: "Pub" }, "1.1.1.1", undefined, makeApp(oidcConfig))).status).toBe(401);
+    expect((await call("POST", "/gangs", { name: "Pub" })).status).toBe(201);
+    const boss = await signedInApp(["admin"]);
+    expect((await call("POST", "/gangs", { name: "Pub" }, "1.1.1.1", boss.cookie, boss.app)).status).toBe(201);
+  });
+
+  it("lets anyone with the code join and play without an account", async () => {
+    const code = await newGang();
+    const anon = (method: string, path: string, body?: unknown) => call(method, path, body, "9.9.9.9", ANON);
+    expect(await json(await anon("GET", `/gangs/${code}`))).toMatchObject({ code, name: "Pub", players: [] });
+    const p = await anon("POST", `/gangs/${code}/players`, { name: "Alex" });
+    expect(p.status).toBe(201);
+    const id = (await json<{ id: string }>(p)).id;
+    expect((await anon("PUT", `/gangs/${code}/matches/${randomUUID()}`, matchBody(id))).status).toBe(200);
+    expect((await anon("POST", `/gangs/${code}/code`)).status).toBe(200);
+  });
+
+  it("keeps the per-IP limit on creating gangs for admins", async () => {
+    for (let i = 0; i < CREATE_GANG_LIMIT.max; i++) expect((await call("POST", "/gangs", { name: "g" }, "7.7.7.7")).status).toBe(201);
+    expect((await call("POST", "/gangs", { name: "g" }, "7.7.7.7")).status).toBe(429);
+  });
+});
+
+describe("admin routes", () => {
+  type Row = { id: string; name: string; code: string; createdAt: number; players: number; matches: number; lastActive: number };
+  const list = async () => json<Row[]>(await call("GET", "/admin/gangs"));
+
+  it("is closed to anonymous visitors and non-admins", async () => {
+    const code = await newGang();
+    const [g] = await list();
+    const nobody = await signedInApp(["users"]);
+    for (const [method, path, body] of [["GET", "/admin/gangs"], ["PATCH", `/admin/gangs/${g.id}`, { name: "X" }], ["POST", `/admin/gangs/${g.id}/code`], ["DELETE", `/admin/gangs/${g.id}`]] as const) {
+      expect((await call(method, path, body, "1.1.1.1", ANON)).status, `${method} ${path} anonymous`).toBe(401);
+      expect((await call(method, path, body, "1.1.1.1", nobody.cookie, nobody.app)).status, `${method} ${path} non-admin`).toBe(403);
+    }
+    expect((await call("GET", `/gangs/${code}`)).status).toBe(200);
+  });
+
+  it("lists gangs with counts, newest activity first", async () => {
+    const quiet = await newGang("Quiet");
+    const busy = await newGang("Busy");
+    const alex = await addPlayer(busy, "Alex");
+    await addPlayer(busy, "Sam");
+    expect((await call("PUT", `/gangs/${busy}/matches/${randomUUID()}`, matchBody(alex))).status).toBe(200);
+    expect((await call("PUT", `/gangs/${busy}/trainings/${randomUUID()}`, { playerId: alex, mode: "bobs27", options: {}, events: [], startedAt: 1 })).status).toBe(200);
+    const rows = await list();
+    expect(rows.map((r) => r.name)).toEqual(["Busy", "Quiet"]);
+    expect(rows[0]).toMatchObject({ code: busy, players: 2, matches: 1 });
+    expect(rows[1]).toMatchObject({ code: quiet, players: 0, matches: 0, lastActive: rows[1].createdAt });
+    expect(rows[0].lastActive).toBeGreaterThan(rows[0].createdAt);
+  });
+
+  it("renames a gang with the same checks as the gang's own rename", async () => {
+    const code = await newGang();
+    const [g] = await list();
+    expect((await call("PATCH", `/admin/gangs/${g.id}`, { name: "  Nytt namn " })).status).toBe(200);
+    expect(await json(await call("GET", `/gangs/${code}`))).toMatchObject({ name: "Nytt namn" });
+    expect((await call("PATCH", `/admin/gangs/${g.id}`, { name: " " })).status).toBe(400);
+    expect((await call("PATCH", "/admin/gangs/nope", { name: "X" })).status).toBe(404);
+  });
+
+  it("gives a gang a new code and the old one stops working", async () => {
+    const old = await newGang();
+    const [g] = await list();
+    const r = await call("POST", `/admin/gangs/${g.id}/code`);
+    expect(r.status).toBe(200);
+    const { code } = await json<{ code: string }>(r);
+    expect(code).not.toBe(old);
+    expect((await call("GET", `/gangs/${old}`)).status).toBe(404);
+    expect((await call("GET", `/gangs/${code}`)).status).toBe(200);
+    expect((await call("POST", "/admin/gangs/nope/code")).status).toBe(404);
+  });
+
+  it("deletes a gang with its players, matches and trainings, and leaves other gangs alone", async () => {
+    const db = createDb(":memory:");
+    const a = makeApp2(db);
+    const make = async (name: string) => {
+      const code = (await json<{ code: string }>(await call("POST", "/gangs", { name }, "5.5.5.5", undefined, a))).code;
+      const pid = (await json<{ id: string }>(await call("POST", `/gangs/${code}/players`, { name: "P" }, "1.1.1.1", undefined, a))).id;
+      await call("PUT", `/gangs/${code}/matches/${randomUUID()}`, matchBody(pid), "1.1.1.1", undefined, a);
+      await call("PUT", `/gangs/${code}/trainings/${randomUUID()}`, { playerId: pid, mode: "bobs27", options: {}, events: [], startedAt: 1 }, "1.1.1.1", undefined, a);
+      return code;
+    };
+    const doomed = await make("Doomed");
+    const kept = await make("Kept");
+    const rows = await json<Row[]>(await call("GET", "/admin/gangs", undefined, "1.1.1.1", undefined, a));
+    const gone = rows.find((r) => r.code === doomed)!;
+    expect((await call("DELETE", `/admin/gangs/${gone.id}`, undefined, "1.1.1.1", undefined, a)).status).toBe(204);
+    expect((await call("GET", `/gangs/${doomed}`, undefined, "1.1.1.1", undefined, a)).status).toBe(404);
+    expect(db.select().from(gangs).all().map((g) => g.code)).toEqual([kept]);
+    expect(db.select().from(players).all()).toHaveLength(1);
+    expect(db.select().from(matches).all()).toHaveLength(1);
+    expect(db.select().from(trainings).all()).toHaveLength(1);
+    expect((await call("DELETE", `/admin/gangs/${gone.id}`, undefined, "1.1.1.1", undefined, a)).status).toBe(404);
+  });
+});
+
+const makeApp2 = (db: ReturnType<typeof createDb>) => createApp(db, devConfig, { now: () => (t += 10) });

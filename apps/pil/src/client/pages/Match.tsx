@@ -17,7 +17,7 @@ import { Board } from "../match/Board";
 import { useInputMode } from "../match/inputMode";
 import { KeyPad } from "../match/KeyPad";
 import { LegSheet } from "../match/LegSheet";
-import { CricketTable, X01Cards, type Seat } from "../match/Scoreboards";
+import { CricketScore, X01Cards, type Seat } from "../match/Scoreboards";
 import { lastLine, legStats, routeText, turnTotal } from "../match/format";
 import { playMatch } from "../match/play";
 import { ghostName } from "../statsFormat";
@@ -175,7 +175,7 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
   const btn = "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-card-edge bg-card text-[15px] font-bold shadow-control transition focus-visible:outline-2 focus-visible:outline-ring enabled:active:scale-[0.98] disabled:opacity-45";
 
   return (
-    <div className="mx-auto flex h-dvh max-w-md flex-col">
+    <div className="mx-auto flex h-[calc(100dvh-var(--demo-h,0px))] max-w-md flex-col">
       <div className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
         <button type="button" aria-label={t("match.back")} onClick={() => setQuitting(true)} className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"><svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
         <div className="min-w-0 flex-1">
@@ -191,10 +191,10 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
 
       {x01 && <X01Cards seats={seats} remaining={remaining} average={x01.average} legsWon={x01.legsWon} showLegs={match.legsToWin > 1} current={current} />}
       {cr && (
-        <CricketTable
+        <CricketScore
           seats={seats} marks={fresh ? cr.marks.map(() => Object.fromEntries(CRICKET_TARGETS.map((c) => [c, 0]))) : cr.marks}
           points={fresh ? cr.points.map(() => 0) : cr.points} mpr={cr.mpr} legsWon={cr.legsWon} showLegs={match.legsToWin > 1}
-          closedByAll={fresh ? [] : cr.closedByAll} current={current}
+          closedByAll={fresh ? [] : cr.closedByAll} current={current} focus={current ?? lastTurn?.player ?? 0}
         />
       )}
 

@@ -8,6 +8,7 @@ import type { MatchEvent } from "../shared/match";
 import { type CheckoutOptions, type ClockRing, playTraining, type TrainingMode, type TrainingOptions, trainingConfig } from "../shared/training";
 import { playX01 } from "../shared/x01";
 import { createApp } from "./app";
+import { type Config, loadConfig } from "./config";
 import { createDb, type Db } from "./db";
 import { gangs, players } from "./db/schema";
 
@@ -139,7 +140,7 @@ function nights(now: number): number[] {
 export async function seedPilDemo(db: Db, now = Date.now()): Promise<void> {
   const rng = mulberry32(hashString(SEED));
   let clock = now;
-  const api = createApp(db, { now: () => clock });
+  const api = createApp(db, { ...loadConfig({}), authMode: "demo" }, { now: () => clock });
   const put = async (path: string, body: unknown) => {
     const res = await api.request(`/api/gangs/${DEMO_CODE}${path}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     if (!res.ok) throw new Error(`demo seed: PUT ${path} gave ${res.status} ${await res.text()}`);
@@ -218,8 +219,8 @@ export async function seedPilDemo(db: Db, now = Date.now()): Promise<void> {
   }
 }
 
-/** Pil on one demo visitor's own database file (server-kit `createDemo` decides which). Pil has no users: the gang is the demo. */
-export async function openDemo(file: string, fresh: boolean): Promise<DemoInstance> {
+/** Pil on one demo visitor's own database file (server-kit `createDemo` decides which). The demo user counts as admin here (app.ts), so visitors can try creating, renaming and deleting groups. */
+export async function openDemo(file: string, fresh: boolean, config: Config): Promise<DemoInstance> {
   const db = createDb(file);
   if (fresh) {
     await seedPilDemo(db);
@@ -227,6 +228,6 @@ export async function openDemo(file: string, fresh: boolean): Promise<DemoInstan
     db.$client.pragma("wal_checkpoint(TRUNCATE)");
   }
   // Nothing in Pil leaves the database file (no uploads, outside APIs or keys), so there is nothing else to turn off.
-  const app = createApp(db, { demo: true });
+  const app = createApp(db, { ...config, authMode: "demo" }, { demo: true });
   return { fetch: app.fetch, close: () => db.$client.close() };
 }

@@ -1,5 +1,9 @@
 import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { authTables } from "@homelab/server-kit";
+
+/** Signed-in users: only the admins who create and manage groups. Playing needs no account. */
+export const { users, sessions } = authTables();
 
 /** A group of friends ("gäng"). The 5-character code is the only key to it. */
 export const gangs = sqliteTable("gangs", {

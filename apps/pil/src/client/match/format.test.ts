@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MISS } from "@/shared/dart";
 import type { X01Turn } from "@/shared/x01";
 import type { CricketTurn } from "@/shared/cricket";
-import { dartsText, formatDecimal, lastLine, legStats, markSymbol, routeText, turnTotal } from "./format";
+import { closedTargets, dartsText, formatDecimal, lastLine, legStats, markSymbol, routeText, turnTotal } from "./format";
 
 const T20 = { segment: 20, multiplier: 3 } as const;
 const S20 = { segment: 20, multiplier: 1 } as const;
@@ -22,6 +22,11 @@ describe("format", () => {
 
   it("caps cricket symbols at three marks", () => {
     expect([0, 1, 2, 3, 5].map(markSymbol)).toEqual(["", "/", "X", "⊗", "⊗"]);
+  });
+
+  it("lists the targets a player has closed", () => {
+    expect(closedTargets({ 20: 3, 19: 2, 18: 4, 17: 0, 16: 0, 15: 1, 25: 3 })).toEqual([20, 18, 25]);
+    expect(closedTargets({})).toEqual([]);
   });
 
   it("totals a turn", () => {

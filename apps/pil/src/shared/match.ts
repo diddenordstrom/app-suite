@@ -32,3 +32,14 @@ export function orderPlayers<T>(players: T[], how: "list" | "random", rng: () =>
 export function orderByBull<T>(players: T[], closestFirst: T[]): T[] {
   return [...closestFirst, ...players.filter((p) => !closestFirst.includes(p))];
 }
+
+/**
+ * One tap on the bull screen. `tapped` is who has been ranked so far (closest first); returns the new ranking.
+ * Once all but one are ranked the last is filled in, so the ranking is complete (`length === players.length`)
+ * after players-1 taps. A player already ranked, or any tap after completion, changes nothing.
+ */
+export function tapBull<T>(players: T[], tapped: T[], tap: T): T[] {
+  if (tapped.length >= players.length || tapped.includes(tap) || !players.includes(tap)) return tapped;
+  const next = [...tapped, tap];
+  return next.length >= players.length - 1 ? orderByBull(players, next) : next;
+}

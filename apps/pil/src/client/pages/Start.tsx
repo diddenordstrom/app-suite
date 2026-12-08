@@ -1,7 +1,11 @@
 import { useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { BusyButton, Card, DemoSignIn, ErrorText, Field, Input, Logo } from "../ui";
-import { ApiError, createGang, getGang } from "../api";
+import { ApiError, getGang } from "../api";
+import { CreateGangForm } from "../components/CreateGangForm";
+import { SignOutButton } from "../components/SignOutButton";
+import { loginHref } from "../session";
+import { useSession } from "../SessionGate";
 import { isCode, normalizeCode } from "../codes";
 import { readGangs, rememberGang } from "../gangs";
 import { DEMO_CODE, useDemo } from "../demo";
@@ -19,26 +23,27 @@ export function Home() {
 export function Start() {
   const navigate = useNavigate();
   const demo = useDemo();
+  const me = useSession();
   const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState<"join" | "create" | null>(null);
-  const [error, setError] = useState<{ on: "join" | "create"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  async function run(on: "join" | "create", action: () => Promise<{ code: string; name: string }>) {
-    setBusy(on);
+  async function join() {
+    setBusy(true);
     setError(null);
     try {
-      const g = await action();
+      const g = await getGang(code);
       if (!demo) rememberGang({ code: g.code, name: g.name });
       navigate(`/g/${g.code}`);
     } catch (e) {
-      setError({ on, text: e instanceof ApiError ? e.message : t("error.generic") });
-      setBusy(null);
+      setError(e instanceof ApiError ? e.message : t("error.generic"));
+      setBusy(false);
     }
   }
 
   const joinable = isCode(code);
   const label = "flex flex-col gap-1.5 text-[13px] font-bold text-muted-foreground";
+  const textLink = "inline-flex min-h-11 items-center justify-center text-sm font-bold underline underline-offset-4";
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pt-12 pb-6">
       <div className="flex flex-col items-center gap-2.5 pb-2 text-center">
@@ -48,7 +53,7 @@ export function Start() {
       </div>
 
       <Card className="flex flex-col gap-2.5 rounded-2xl">
-        <form className="flex flex-col gap-2.5" onSubmit={(e) => { e.preventDefault(); if (joinable) void run("join", () => getGang(code)); }}>
+        <form className="flex flex-col gap-2.5" onSubmit={(e) => { e.preventDefault(); if (joinable) void join(); }}>
           <h2 className="text-base font-extrabold">{t("start.join")}</h2>
           <Field label={t("start.code")} className={label}>
             <Input
@@ -62,28 +67,32 @@ export function Start() {
               className="h-12 rounded-[14px] text-center text-[26px] font-black tracking-[0.4em] uppercase"
             />
           </Field>
-          {error?.on === "join" && <ErrorText>{error.text}</ErrorText>}
-          <BusyButton type="submit" busy={busy === "join"} disabled={!joinable} className="h-12 rounded-[14px] text-base font-bold">{t("start.joinButton")}</BusyButton>
+          {error && <ErrorText>{error}</ErrorText>}
+          <BusyButton type="submit" busy={busy} disabled={!joinable} className="h-12 rounded-[14px] text-base font-bold">{t("start.joinButton")}</BusyButton>
         </form>
       </Card>
 
-      <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground" aria-hidden="true">
-        <span className="h-px flex-1 bg-border" />{t("start.or")}<span className="h-px flex-1 bg-border" />
-      </div>
-
-      <Card className="rounded-2xl">
-        <form className="flex flex-col gap-2.5" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void run("create", () => createGang(name.trim())); }}>
-          <h2 className="text-base font-extrabold">{t("start.create")}</h2>
-          <Field label={t("start.name")} className={label}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("start.namePlaceholder")} maxLength={60} className="h-12 rounded-[14px] text-base font-bold" />
-          </Field>
-          {error?.on === "create" && <ErrorText>{error.text}</ErrorText>}
-          <BusyButton type="submit" variant="outline" busy={busy === "create"} disabled={!name.trim()} className="h-12 rounded-[14px] text-base font-bold">{t("start.createButton")}</BusyButton>
-        </form>
-      </Card>
+      {me.admin && (
+        <>
+          <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground" aria-hidden="true">
+            <span className="h-px flex-1 bg-border" />{t("start.or")}<span className="h-px flex-1 bg-border" />
+          </div>
+          <Card className="rounded-2xl">
+            <CreateGangForm onCreated={(g) => { if (!demo) rememberGang({ code: g.code, name: g.name }); navigate(`/g/${g.code}`); }} />
+          </Card>
+          <Link to="/admin" className={`${textLink} text-foreground`}>{t("start.manage")}</Link>
+        </>
+      )}
 
       <p className="text-center text-[13px] text-muted-foreground">{t("start.noSignIn")}</p>
+      {!me.admin && me.user && (
+        <div role="note" className="flex flex-col items-center gap-1 rounded-2xl border border-border px-4 py-3 text-center text-[13px] text-muted-foreground">
+          <p>{t("start.notAdmin")}</p>
+          <SignOutButton />
+        </div>
+      )}
       {!demo && <DemoSignIn />}
+      {!me.user && <a href={loginHref("/admin")} className={`${textLink} text-muted-foreground`}>{t("start.adminSignIn")}</a>}
     </main>
   );
 }
