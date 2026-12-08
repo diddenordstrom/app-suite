@@ -73,7 +73,7 @@ export function Gang() {
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-0.5">
             <div className="min-w-0">
-              <h1 className="truncate text-[26px] leading-[30px] font-black">{gang.name}</h1>
+              <h1 className={`line-clamp-2 break-words font-black ${gang.name.length > 12 ? "text-[19px] leading-[22px]" : "text-[26px] leading-[30px]"}`}>{gang.name}</h1>
               <p className="text-[13px] text-muted-foreground">{count === 1 ? t("gang.playerCount.one") : t("gang.playerCount", { count })}</p>
             </div>
             <IconButton label={t("gang.rename")} onClick={() => setRenaming(true)}><PencilIcon /></IconButton>
