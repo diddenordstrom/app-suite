@@ -25,9 +25,11 @@ This reverses "Garmin is required" in [Mål till plan](fartlek-goal-to-plan.md).
 
 | Level | Start km/week | Longest run | Run days |
 |---|---|---|---|
-| Nybörjare | 10 | 5 km | 3 |
-| Medel | 25 | 10 km | 4 |
-| Van | 40 | 16 km | 5 |
+| Nybörjare (new, or less than weekly) | 10 | 5 km | 3 |
+| Springer då och då (1–3 runs a week) | 25 | 10 km | 4 |
+| Springer mycket redan (4+ runs, ~40 km every week) | 40 | 16 km | 5 |
+
+Each level says how the runner runs **now**, and the top one names its volume, so someone running 5 km once a week doesn't pick it.
 
 The level only matters without history: the block engine starts from its km (`BlockSeed.startKm`, instead of `NEXT.startKm`) and its longest run. Once runs come in, history decides as before. Varsam makes race blocks 2:1 (`raceChunks(weeks, careful)`) and Skapa block's rhythm start at 2:1; its smaller weekly steps are not built (the 2:1 rhythm gives more lighter weeks).
 
@@ -62,3 +64,4 @@ When a synced or uploaded activity (Garmin, intervals.icu or a FIT file) lands o
 ## Open
 
 - Varsam's smaller weekly steps (a lower ramp), beyond the 2:1 rhythm.
+- The middle level's start: 25 km is a big step for someone at one 5 km run a week, who now fits "Springer då och då". Proposed 15 km (longest 8 km), waiting on the owner.

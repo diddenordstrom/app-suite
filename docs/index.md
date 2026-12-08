@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-08 · decision · Fartlek wizard levels describe how you run now ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek start wizard: one question per step ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek start wizard built; the runner profile sets the start without history ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Backups run as a service in the stack, not host cron ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-08 · decision · Fartlek: runs logged by hand; the watch takes over the same day and sport ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Nightly backups to a separate disk, one folder per app ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek works without a watch; start wizard with profiles ([log/2026-12.md](log/2026-12.md))
-- 2026-12-08 · decision · Pil: only admins create groups ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
