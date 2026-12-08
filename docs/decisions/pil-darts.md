@@ -22,7 +22,7 @@ The design was settled in a clickable mock first, and the app was built from it.
 - **The code is the key.** Anyone with it can play, record matches and see the group's statistics. That is fine for a group of friends, but the code is not secret. Changing the code is a later addition.
 - **Only admins sign in.** Creating a group needs an account: the standard sign-in of the suite, with admins being the members of the Pocket ID group `admin` (`ADMIN_GROUP`), the same mechanism as Fartlek; groups are read at sign-in. This stops strangers from filling the database with groups. Joining, playing and changing a group's code stay open to anyone with the code. Admins get an overview of all groups (members, matches, last activity) and can rename a group, give it a new code or delete it with everything in it. In the demo the demo user is an admin of the visitor's own throwaway database.
 - The phone remembers the groups it has joined, so the code is typed once. A phone can belong to several groups.
-- **One phone is enough to play a match.** Other phones are only needed to look at the statistics.
+- **One phone is enough to play a match**, and more can join it: see "Several phones on one match".
 - Data is on the server (SQLite, like the other apps), so it survives a new phone and is the same on every phone. Keeping everything in the browser, as Brygga does, was passed over because statistics would be lost with the browser data and seen on one phone only.
 
 ## Players
@@ -135,6 +135,15 @@ Tips need enough darts behind them and show the period they are based on. The th
 - The active match lives in localStorage and syncs after changes: debounced while darts go in, immediately when a turn ends. A failed save retries at the next change or when the browser is back online.
 - **Gang codes** use 31 characters that cannot be misread (no 0/O, 1/I or L). Lookups of unknown codes are rate-limited per IP (20 in 10 minutes), so codes cannot be guessed at scale.
 
+## Several phones on one match
+
+One phone was meant to be enough, but at the board it is handier when whoever stands closest can score. So anyone in the gang can join a running match from their own phone, follow it live and enter darts too.
+
+- **Joining:** the gang's home lists matches started on other phones that are unfinished and changed in the last 6 hours ("Pågår nu", with Anslut). Ghost matches are left out, as one player's practice. Joining makes the match this phone's active match.
+- **Live updates:** each phone on the match screen follows it over Server-Sent Events (`GET …/matches/:id/live`), the way Kvitt and Etapp push changes: the match on connect and after every change, the number of phones following ("2 telefoner" under the title) and `deleted` when the match is cancelled. With more than one phone following, every dart is saved at once instead of after a pause.
+- **Two phones at the same moment:** every match has a revision (`rev`) that goes up with each change, and a save carries the revision it is based on (`baseRev`). A save based on an older one is refused with 409 and the current match, which the phone then shows with "En annan telefon registrerade samtidigt. Kolla pilarna." The other phone's darts win and this phone's are dropped. Merging both was passed over: two friends scoring the same dart would count it twice. Repeating a save that is already stored is never a conflict, and a save without `baseRev` (an older client) still overwrites.
+- The bus is in memory in the one server process, as in Kvitt, so no broker is needed.
+
 ## Training
 
 Practice modes sit beside matches. Each is a replay of a stored event list, like a match, with its own rules (`apps/pil/src/shared/training.ts`):
@@ -160,7 +169,6 @@ Skymning like the rest of the suite, with a raspberry signature, Nunito, light a
 ## Open questions
 
 - **Changing or revoking a group's code.**
-- **Several phones on one match:** friends join the running match from their own phones and score in turn. Possible since the server already holds the event list; it needs live updates (SSE or polling) and a rule for two phones adding a dart at the same moment.
 - **Offline queue:** ids and upserts are ready, the queue that holds saves until there is a connection is not built.
 - **Animations** for the drawings in "Getting better". They are static for now.
 
