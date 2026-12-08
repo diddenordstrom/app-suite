@@ -15,6 +15,13 @@
       "when": 1796722526625,
       "tag": "0001_keen_nitro",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796735437676,
+      "tag": "0002_nappy_iceman",
+      "breakpoints": true
     }
   ]
 }

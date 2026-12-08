@@ -105,8 +105,8 @@ describe("pil demo route", () => {
     const config = loadConfig({ DATABASE_PATH: path.join(dir, "app.db") } as NodeJS.ProcessEnv);
     const realDb = createDb(":memory:");
     const app = new Hono();
-    createDemo({ dir: path.join(dir, "demo"), secret: config.sessionSecret, secure: false, landing: `/g/${DEMO_CODE}`, open: (file, fresh) => openDemo(file, fresh) }).mount(app);
-    app.route("/", createApp(realDb));
+    createDemo({ dir: path.join(dir, "demo"), secret: config.sessionSecret, secure: false, landing: `/g/${DEMO_CODE}`, open: (file, fresh) => openDemo(file, fresh, config) }).mount(app);
+    app.route("/", createApp(realDb, config));
     return { app, realDb, dir };
   }
 
@@ -126,6 +126,24 @@ describe("pil demo route", () => {
     expect(await (await app.request("/api/health")).json()).toEqual({ ok: true, demo: false });
     expect((await app.request(`/api/gangs/${DEMO_CODE}`)).status).toBe(404);
     expect(realDb.select().from(gangs).all()).toHaveLength(0);
+  });
+
+  it("treats the demo user as an admin of their own throwaway database only", async () => {
+    const { app } = setup();
+    const r = await app.request("/demo", { headers: { "cf-connecting-ip": "9.9.9.7" } });
+    const cookie = r.headers.get("set-cookie")!.split(";")[0];
+    const api = (method: string, path: string, body?: unknown, c?: string) =>
+      app.request(`/api${path}`, { method, headers: { "content-type": "application/json", ...(c ? { cookie: c } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    expect(await (await api("GET", "/me", undefined, cookie)).json()).toEqual({ user: { name: "Demo", email: null }, admin: true, authMode: "demo" });
+    const made = await api("POST", "/gangs", { name: "Mitt gäng" }, cookie);
+    expect(made.status).toBe(201);
+    const list = (await (await api("GET", "/admin/gangs", undefined, cookie)).json()) as { id: string; name: string; players: number }[];
+    expect(list.map((g) => g.name).sort()).toEqual(["Mitt gäng", "Torsdagsgänget"]);
+    const demoGang = list.find((g) => g.name === "Torsdagsgänget")!;
+    expect(demoGang.players).toBe(4);
+    expect((await api("DELETE", `/admin/gangs/${demoGang.id}`, undefined, cookie)).status).toBe(204);
+    // outside the demo, the same calls are for the real app's admins only
+    expect((await api("GET", "/admin/gangs")).status).toBe(403);
   });
 
   it("refuses to change the demo gang's code, and ending the demo deletes the file", async () => {

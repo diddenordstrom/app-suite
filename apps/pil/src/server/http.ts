@@ -1,6 +1,6 @@
 /** Thrown from handlers; the app's onError turns it into `{ error }` with the status. */
 export class ApiError extends Error {
-  constructor(public status: 400 | 403 | 404 | 409 | 413 | 429, message: string) {
+  constructor(public status: 400 | 401 | 403 | 404 | 409 | 413 | 429, message: string) {
     super(message);
   }
 }

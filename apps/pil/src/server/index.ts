@@ -8,12 +8,12 @@ import { createDb } from "./db";
 import { DEMO_CODE, openDemo } from "./demo";
 
 const config = loadConfig();
-const api = createApp(createDb(config.databasePath));
+const api = createApp(createDb(config.databasePath), config);
 
 const app = new Hono();
 // Demo routing goes first, so demo visitors never reach the real app or database.
 if (config.demo.enabled) {
-  createDemo({ dir: config.demo.dir, secret: config.sessionSecret, secure: config.production, landing: `/g/${DEMO_CODE}`, open: (file, fresh) => openDemo(file, fresh) })
+  createDemo({ dir: config.demo.dir, secret: config.sessionSecret, secure: config.production, landing: `/g/${DEMO_CODE}`, open: (file, fresh) => openDemo(file, fresh, config) })
     .mount(app).startSweeper();
 }
 app.route("/", api);
@@ -23,4 +23,4 @@ if (fs.existsSync("dist/client")) {
   serveClient(app);
 }
 
-serve({ fetch: app.fetch, port: config.port }, (i) => console.log(`listening on :${i.port} (demo=${config.demo.enabled ? "on" : "off"})`));
+serve({ fetch: app.fetch, port: config.port }, (i) => console.log(`listening on :${i.port} (auth=${config.authMode}, demo=${config.demo.enabled ? "on" : "off"})`));

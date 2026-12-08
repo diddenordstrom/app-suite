@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
-import { Hono, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
-import { clientIp, createRateLimiter } from "@homelab/server-kit";
+import { clientIp, createAuth, createRateLimiter } from "@homelab/server-kit";
 import { replayCricket, replayX01 } from "../shared/ghost";
 import { randomCode, normalizeCode, isCode } from "./codes";
 import type { Db } from "./db";
-import { gangs, matches, players, trainings } from "./db/schema";
+import type { Config } from "./config";
+import { gangs, matches, players, sessions, trainings, users } from "./db/schema";
 import { ApiError, badRequest, conflict, createCounter, notFound } from "./http";
 import { playTraining, trainingConfig } from "../shared/training";
 import { isObject, isUuid, MAX_GANG_NAME, name, parseMatch, parseTraining, type Body, type MatchPlayer } from "./validate";
@@ -74,8 +75,37 @@ async function jsonBody(c: { req: { json: () => Promise<unknown> } }): Promise<B
 
 const isUniqueViolation = (e: unknown) => /UNIQUE constraint failed/.test(String((e as Error)?.message ?? e));
 
-/** `demo` marks the instance serving one demo visitor's own database (see demo.ts): the client reads it from /api/health. */
-export function createApp(db: Db, opts: { now?: () => number; demo?: boolean } = {}) {
+/** Creates a gang with a fresh code, retrying on the rare clash with an existing one. */
+function insertGang(db: Db, gangName: string, createdAt: number): string {
+  for (;;) {
+    const code = randomCode();
+    try {
+      db.insert(gangs).values({ id: randomUUID(), code, name: gangName, createdAt }).run();
+      return code;
+    } catch (e) {
+      if (!isUniqueViolation(e)) throw e;
+    }
+  }
+}
+
+/** Gives the gang a new random code, retrying on a clash, and returns it. */
+function replaceCode(db: Db, gangId: string): string {
+  for (;;) {
+    const code = randomCode();
+    try {
+      db.update(gangs).set({ code }).where(eq(gangs.id, gangId)).run();
+      return code;
+    } catch (e) {
+      if (!isUniqueViolation(e)) throw e;
+    }
+  }
+}
+
+/**
+ * `demo` marks the instance serving one demo visitor's own database (see demo.ts): the client reads it from /api/health.
+ * Pil has no accounts for playing; sign-in (server-kit) is only for the admins in `config.adminEmails`, who create and manage gangs.
+ */
+export function createApp(db: Db, config: Config, opts: { now?: () => number; demo?: boolean } = {}) {
   const demo = opts.demo === true;
   const now = opts.now ?? Date.now;
   const app = new Hono();
@@ -83,6 +113,21 @@ export function createApp(db: Db, opts: { now?: () => number; demo?: boolean } =
   const unknownCodes = createCounter(UNKNOWN_CODE_LIMIT);
   const creations = createRateLimiter(CREATE_GANG_LIMIT);
   const codeChanges = createRateLimiter(CHANGE_CODE_LIMIT);
+  const auth = createAuth(db, config, { users, sessions });
+  const adminEmails = new Set(config.adminEmails.map((e) => e.trim().toLowerCase()));
+
+  /** The signed-in user if they are an admin: in the demo instance the demo user is, otherwise the e-mail must be in `adminEmails`. */
+  async function isAdmin(c: Context): Promise<boolean> {
+    const user = await auth.currentUser(c);
+    if (!user) return false;
+    return config.authMode === "demo" || (!!user.email && adminEmails.has(user.email.trim().toLowerCase()));
+  }
+  /** 401 without a signed-in user, 403 for a signed-in user who is not an admin. */
+  const requireAdmin: MiddlewareHandler = async (c, next) => {
+    if (!(await auth.currentUser(c))) throw new ApiError(401, "sign in required");
+    if (!(await isAdmin(c))) throw new ApiError(403, "admin only");
+    await next();
+  };
 
   api.onError((err, c) => {
     if (err instanceof ApiError) return c.json({ error: err.message }, err.status);
@@ -91,22 +136,77 @@ export function createApp(db: Db, opts: { now?: () => number; demo?: boolean } =
     return c.json({ error: "internal error" }, 500);
   });
 
+  api.route("/auth", auth.routes());
   api.use("*", bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "body too large" }, 413) }));
   api.get("/health", (c) => c.json({ ok: true, demo }));
 
-  api.post("/gangs", async (c) => {
+  /** Who is signed in and whether they may create and manage gangs. The client reads this on start. */
+  api.get("/me", async (c) => {
+    const user = await auth.currentUser(c);
+    return c.json({ user: user ? { name: user.name, email: user.email } : null, admin: await isAdmin(c), authMode: config.authMode });
+  });
+
+  // Creating a gang is for admins: 401 when not signed in, 403 when signed in but not an admin. Joining by code needs no account.
+  api.post("/gangs", requireAdmin, async (c) => {
     if (!creations.hit(clientIp(c), now())) throw new ApiError(429, "too many groups created, try again later");
     const gangName = name((await jsonBody(c)).name, "name", MAX_GANG_NAME);
-    for (;;) {
-      const code = randomCode();
-      try {
-        db.insert(gangs).values({ id: randomUUID(), code, name: gangName, createdAt: now() }).run();
-        return c.json({ code, name: gangName, players: [] }, 201);
-      } catch (e) {
-        if (!isUniqueViolation(e)) throw e;
-      }
-    }
+    const code = insertGang(db, gangName, now());
+    return c.json({ code, name: gangName, players: [] }, 201);
   });
+
+  // --- admin: all gangs, whatever their code ----------------------------------------------------
+  const admin = new Hono<Env>();
+  admin.use("*", requireAdmin);
+
+  admin.get("/gangs", (c) => {
+    const rows = db.select({
+      id: gangs.id,
+      name: gangs.name,
+      code: gangs.code,
+      createdAt: gangs.createdAt,
+      players: sql<number>`(select count(*) from players p where p.gang_id = gangs.id)`,
+      matches: sql<number>`(select count(*) from matches m where m.gang_id = gangs.id)`,
+      lastMatch: sql<number | null>`(select max(m.updated_at) from matches m where m.gang_id = gangs.id)`,
+      lastTraining: sql<number | null>`(select max(t.updated_at) from trainings t where t.gang_id = gangs.id)`,
+    }).from(gangs).all();
+    return c.json(rows
+      .map((g) => ({
+        id: g.id, name: g.name, code: g.code, createdAt: g.createdAt, players: g.players, matches: g.matches,
+        lastActive: Math.max(g.createdAt, g.lastMatch ?? 0, g.lastTraining ?? 0),
+      }))
+      .sort((a, b) => b.lastActive - a.lastActive || a.name.localeCompare(b.name)));
+  });
+
+  const adminGang = (id: string) => {
+    const g = db.select().from(gangs).where(eq(gangs.id, id)).get();
+    if (!g) throw notFound("unknown group");
+    return g;
+  };
+
+  admin.patch("/gangs/:id", async (c) => {
+    const g = adminGang(c.req.param("id"));
+    const gangName = name((await jsonBody(c)).name, "name", MAX_GANG_NAME);
+    db.update(gangs).set({ name: gangName }).where(eq(gangs.id, g.id)).run();
+    return c.json({ id: g.id, name: gangName, code: g.code });
+  });
+
+  admin.post("/gangs/:id/code", (c) => {
+    const g = adminGang(c.req.param("id"));
+    return c.json({ code: replaceCode(db, g.id) });
+  });
+
+  // Foreign keys cascade, but everything is deleted explicitly (children first) so it does not depend on the pragma.
+  admin.delete("/gangs/:id", (c) => {
+    const g = adminGang(c.req.param("id"));
+    db.transaction((tx) => {
+      tx.delete(trainings).where(eq(trainings.gangId, g.id)).run();
+      tx.delete(matches).where(eq(matches.gangId, g.id)).run();
+      tx.delete(players).where(eq(players.gangId, g.id)).run();
+      tx.delete(gangs).where(eq(gangs.id, g.id)).run();
+    });
+    return c.body(null, 204);
+  });
+  api.route("/admin", admin);
 
   // Everything under /gangs/:code needs a known code. Misses count against the caller's IP.
   const byCode: MiddlewareHandler<Env> = async (c, next) => {
@@ -141,15 +241,7 @@ export function createApp(db: Db, opts: { now?: () => number; demo?: boolean } =
     const g = c.get("gang");
     if (demo) throw new ApiError(403, "the code of the demo gang can't be changed");
     if (!codeChanges.hit(clientIp(c), now())) throw new ApiError(429, "too many code changes, try again later");
-    for (;;) {
-      const code = randomCode();
-      try {
-        db.update(gangs).set({ code }).where(eq(gangs.id, g.id)).run();
-        return c.json({ code });
-      } catch (e) {
-        if (!isUniqueViolation(e)) throw e;
-      }
-    }
+    return c.json({ code: replaceCode(db, g.id) });
   });
 
   const nameTaken = (gangId: string, n: string, exceptId?: string) =>

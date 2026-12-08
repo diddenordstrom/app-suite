@@ -134,7 +134,13 @@ services:
       traefik.http.routers.pil.rule: Host(`pil.${DOMAIN}`)
       traefik.http.services.pil.loadbalancer.server.port: "3000"
     environment:
-      SESSION_SECRET: ${PIL_SESSION_SECRET} # signs the demo cookie; Pil has no sign-in
+      AUTH_MODE: oidc # sign-in is only for the admins who create and manage groups; playing needs no account
+      PUBLIC_URL: https://pil.${DOMAIN}
+      OIDC_ISSUER: ${OIDC_ISSUER}
+      OIDC_CLIENT_ID: ${PIL_OIDC_CLIENT_ID}
+      OIDC_CLIENT_SECRET: ${PIL_OIDC_CLIENT_SECRET}
+      SESSION_SECRET: ${PIL_SESSION_SECRET}
+      PIL_ADMIN_EMAILS: ${PIL_ADMIN_EMAILS} # comma-separated e-mail addresses of the admins
       # /demo gives each visitor a throwaway database in /data/demo/ (max 100, 2 h idle); never touches app.db.
       DEMO_ENABLED: "true"
 
