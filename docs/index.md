@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-08 · decision · Pil: "Vem är du?" and the phone by the name ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil: several phones on one match ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil: landscape layout and single-out routes ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil: only admins create groups ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-08 · decision · Pil gets a demo gang ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil's ghost plays Cricket too ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil's signature colour is raspberry ([log/2026-12.md](log/2026-12.md))
-- 2026-12-08 · decision · Pil built: data model, training, ghost and tips ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
