@@ -2,11 +2,13 @@
 title: Fartlek's block editor coaches on form and km ramp before saving
 summary: The block editor projects form (TSB) and the weekly km ramp (ACWR) for the text being typed and suggests changes in a fixed order; other sports count as a weekly habit; quick-add, a list view and a week calendar sit beside the text, which can hold steps inline
 type: decision
-status: accepted
-updated: 2026-11-12
+status: superseded
+updated: 2026-12-07
 ---
 
 # Fartlek's block editor coaches on form and km ramp before saving
+
+*Superseded on 2026-12-07:* the block text editor, its coach and tips, the quick-add chips, list view and week calendar beside the text, and the per-block other-sports habit (`cross_min`) were removed. See [Fartlek drops the block text editor](fartlek-no-block-text.md). The `COACH` limits stay in `shared/coach.ts` for the week and block engines.
 
 ## Problem
 

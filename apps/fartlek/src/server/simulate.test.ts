@@ -1,3 +1,5 @@
+import { Hono } from "hono";
+import { setSignedCookie } from "hono/cookie";
 import { describe, expect, it } from "vitest";
 import { simulate } from "./simulate";
 import { createApp } from "./app";
@@ -59,4 +61,26 @@ describe("simulate", () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toMatch(/^start 2027-01-04/);
   }, 30_000);
+
+  it("refuses POST /api/sim to a signed-in user who is not an admin, and always in the demo", async () => {
+    const input = { history: [30, 30, 30, 30], weeks: 4, start: "2027-01-04" };
+    const post = (app: ReturnType<typeof createApp>, cookie = "") =>
+      app.request("/api/sim", { method: "POST", body: JSON.stringify(input), headers: { "content-type": "application/json", origin: "http://localhost:5173", cookie } });
+    const demo = createApp(createDb(":memory:"), { ...loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv), authMode: "demo" });
+    expect((await post(demo)).status).toBe(403);
+
+    // A real sign-in (oidc) whose identity provider sent no admin group.
+    const config = loadConfig({ AUTH_MODE: "oidc", OIDC_ISSUER: "https://i", OIDC_CLIENT_ID: "c" } as NodeJS.ProcessEnv);
+    const db = createDb(":memory:");
+    const app = createApp(db, config);
+    db.$client.exec(`insert into users (id, sub, created_at) values (1, 'runner', 0); insert into sessions (id, user_id, expires_at) values ('s', 1, ${Date.now() + 1e6});`);
+    const signed = async (name: string, value: string) => {
+      const a = new Hono();
+      a.get("/", async (c) => { await setSignedCookie(c, name, value, config.sessionSecret); return c.text("ok"); });
+      return (await a.request("/")).headers.get("set-cookie")!.split(";")[0];
+    };
+    const cookie = `${await signed("sid", "s")}; ${await signed("grp", JSON.stringify({ sub: "runner", groups: [] }))}`;
+    expect((await app.request("/api/settings", { headers: { cookie } })).status).toBe(200);
+    expect((await post(app, cookie)).status).toBe(403);
+  });
 });

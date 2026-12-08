@@ -4,7 +4,6 @@ import { COACH } from "./coach";
 import { tune } from "./tuning";
 import { build, daysAdvice, easyFloorKm, easyMaxKm, subRung, shortRung, subRungBefore, shortRungBefore, subSteps, secondFromKm, thirdFromKm, threeQuality, twoQuality, marathonWeekCap, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
 import { suggestWeek } from "./blockplan";
-import { placeSessions, parseWeekLine } from "./parser";
 import { stepsText, type StepRefs } from "./steps";
 
 const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
@@ -21,7 +20,7 @@ function seed(over: Partial<WeekSeed> = {}): WeekSeed {
 }
 const dayOf = (d: string) => weekday(d);
 
-const shape = (over: Partial<Shape> = {}): Shape => ({ km: 40, longKm: 13, tempo: null, thr: [rung(0)], crossMin: 0, ...over });
+const shape = (over: Partial<Shape> = {}): Shape => ({ km: 40, longKm: 13, tempo: null, thr: [rung(0)], ...over });
 const runKm = (items: { type: string; km: number }[]) => items.filter((i) => i.type !== "cross").reduce((s, i) => s + i.km, 0);
 const repsOf = (steps: Parameters<typeof nextRung>[0]) => {
   const r = steps?.items.find((x) => x.kind === "repeat");
@@ -290,13 +289,6 @@ describe("build", () => {
     const items = build(seed({ runDays: [2, 0] }), shape({ km: 40, longKm: 13 }));
     for (const i of items.filter((x) => x.type === "easy")) expect(i.km).toBeLessThanOrEqual(12);
   });
-
-  it("puts other sports on a free day", () => {
-    const items = build(seed(), shape({ crossMin: 45 }));
-    const cross = items.find((i) => i.type === "cross")!;
-    expect(cross.durationMin).toBe(45);
-    expect([2, 4, 6, 0]).not.toContain(dayOf(cross.date));
-  });
 });
 
 describe("evaluate", () => {
@@ -317,14 +309,6 @@ describe("evaluate", () => {
     expect(at(11.5)).toBeNull();
     expect(at(12.5)).toMatchObject({ km: 12.5 });
     expect(evaluate(s, []).spikeMax).toBe(11.5);
-  });
-});
-
-describe("placeSessions", () => {
-  it("puts the long run on the long-run day when it is a run day", () => {
-    const days = placeSessions(MONDAY, parseWeekLine("6 easy, 15 long").sessions, [2, 4, 6], [], 4);
-    expect(dayOf(days[1])).toBe(4);
-    expect(dayOf(placeSessions(MONDAY, parseWeekLine("15 long").sessions, [2, 4, 6], [], 0)[0])).toBe(6);
   });
 });
 

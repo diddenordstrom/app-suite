@@ -11,7 +11,7 @@ import { countdown, goalPace, neededThreshold, painTrends, readiness } from "../
 import { PROPOSAL_DAYS, proposeThreshold, rangeCheck, sessionPoint, thresholdOn, intervalLaps, judgedPace, withGap } from "../../shared/threshold";
 import { trustedRatio } from "../../shared/gap";
 import { compareWithThreshold, csZones } from "../../shared/criticalspeed";
-import { carbsPerHour, durability, fuelAdvice, giScore, srpeLoad } from "../../shared/activitylog";
+import { carbsPerHour, durability, fuelAdvice, giScore, MIN_DURABILITY_S } from "../../shared/activitylog";
 import { longestStep } from "../../shared/blocks";
 import { longRunCatchUp, reviewWeek } from "../../shared/weekreview";
 import { hardSession, keyFixes, lowFormPlan, missedSessions, movePlan, rebalance, todaySessions, tooFastEasy, tooHardPlan, TODAY } from "../../shared/today";
@@ -234,12 +234,7 @@ export function overviewRoutes(db: Db) {
       if (!l || gPerH == null) return [];
       return [{ id: a.id, date: a.date, name: a.name, minutes: Math.round(a.durationS / 60), carbsG: l.carbsG!, gPerH, gi: giScore(l), nausea: l.nausea, bloating: l.bloating, cramps: l.cramps, feel: l.feel }];
     });
-    const srpe = oldestFirst.flatMap((a) => {
-      const l = logs.get(a.id);
-      const load = l ? srpeLoad(l.rpe, a.durationS) : null;
-      return load == null ? [] : [{ id: a.id, date: a.date, name: a.name, rpe: l!.rpe!, srpe: load, load: metrics.get(a.id)!.load.load, method: metrics.get(a.id)!.load.method, trimp: metrics.get(a.id)!.trimp }];
-    });
-    const durable = oldestFirst.filter((a) => a.isRun && a.hasDetail && a.durationS >= 75 * 60).flatMap((a) => {
+    const durable = oldestFirst.filter((a) => a.isRun && a.hasDetail && a.durationS >= MIN_DURABILITY_S).flatMap((a) => {
       const d = durability(repo.getStream(db, ctx.userId, a.id));
       return d ? [{ id: a.id, date: a.date, name: a.name, km: a.distanceM / 1000, driftPct: d.driftPct, thirds: d.thirds }] : [];
     });
@@ -280,10 +275,11 @@ export function overviewRoutes(db: Db) {
       cs: { tests: csTests, latest: cs ?? null, olderTest: best.olderTest },
       vo2max: vo2maxView(ctx),
       best: { pending: best.pending, allTime: best.allTime, block: best.block, rolling: best.rolling, gapShare: best.gapShare },
-      log: { fuel, fuelAdvice: fuelAdvice(fuel.map((f) => ({ date: f.date, gPerH: f.gPerH, gi: f.gi }))), srpe, durability: durable },
+      log: { fuel, fuelAdvice: fuelAdvice(fuel.map((f) => ({ date: f.date, gPerH: f.gPerH, gi: f.gi }))), durability: durable },
       pain: { trends, entries: repo.listPain(db, ctx.userId, addDays(ctx.today, -90)) },
       wellness,
       checkins,
+      weights: repo.listWeights(db, ctx.userId).filter((w) => w.date >= from),
       monthly,
       quality: qualityView(ctx),
       // Blocks and races over the window (and the plan ahead), for the bands and markers on every curve.

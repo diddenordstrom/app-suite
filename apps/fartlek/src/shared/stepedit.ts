@@ -1,13 +1,14 @@
 import { KM_PER_MI, fromUserDist, toUserDist, type Units } from "./format";
+import { THRESHOLD_SHARE } from "./distances";
 import { stepIntensity } from "./load";
 import { thresholdSteps } from "./nextweek";
-import { flattenSteps, resolveTarget, stridesRepeat, withStrides, type StepDef, type StepItem, type StepRefs, type StepRole, type StepTarget, type WorkoutSteps } from "./steps";
+import { easyPaceOf, flattenSteps, resolveTarget, stridesRepeat, withStrides, type StepDef, type StepItem, type StepRefs, type StepRole, type StepTarget, type WorkoutSteps } from "./steps";
 import type { Threshold, WorkoutType } from "./types";
 
 /*
  * Edits for the session builder (docs/decisions/fartlek-session-builder.md): the rows the runner
  * clicks together, as plain functions on WorkoutSteps. The builder writes the result back as step
- * text, so the text, the block text and the server keep one grammar.
+ * text, so the text and the server keep one grammar.
  */
 
 /* ---------- Amounts ---------- */
@@ -132,8 +133,8 @@ export function duplicateItem(s: WorkoutSteps, i: number): WorkoutSteps {
 export type TemplateId = "threshold" | "strides" | "progressive" | "longMp";
 export interface Template { id: TemplateId; type: WorkoutType; steps: WorkoutSteps }
 
-/** Marathon pace as a share of threshold speed in the long-run template; the runner changes it to their own. */
-export const MP_PCT = 88;
+/** Marathon pace as a share of threshold speed in the long-run template (`mpFromThreshold`); the runner changes it to their own. */
+export const MP_PCT = Math.round(THRESHOLD_SHARE.marathon * 100);
 
 export const TEMPLATES: Template[] = [
   { id: "threshold", type: "threshold", steps: thresholdSteps(3, 8) },
@@ -159,7 +160,7 @@ export interface Segment { min: number; intensity: number; role: StepRole; targe
 function minutesOf(def: StepDef, refs: StepRefs): number {
   if (def.min != null) return def.min;
   const r = resolveTarget(def, refs);
-  const easy = refs.easyPace ?? (refs.thresholdPace ? refs.thresholdPace * 1.25 : 360);
+  const easy = easyPaceOf(refs);
   const pace = r.pace ? (r.pace[0] + r.pace[1]) / 2 : def.target?.kind === "jog" ? easy + 20 : easy;
   return ((def.km ?? 0) * pace) / 60;
 }

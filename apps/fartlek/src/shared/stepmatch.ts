@@ -1,6 +1,6 @@
 import type { Lap, Stream } from "./types";
 import { gapMetres } from "./gap";
-import { flattenSteps, resolveTarget, type FlatStep, type Judge, type ResolvedTarget, type StepRefs, type WorkoutSteps } from "./steps";
+import { easyPaceOf, flattenSteps, resolveTarget, type FlatStep, type Judge, type ResolvedTarget, type StepRefs, type WorkoutSteps } from "./steps";
 
 /*
  * Planned vs actual per step, phase 1: laps (docs/decisions/fartlek-structured-workouts.md).
@@ -179,7 +179,7 @@ function segments(laps: Lap[], edges: number[] | null = null): { segs: Seg[]; au
 function expectedS(f: FlatStep, refs: StepRefs): number {
   if (f.def.min != null) return f.def.min * 60;
   const r = resolveTarget(f.def, refs);
-  const pace = r.pace ? (r.pace[0] + r.pace[1]) / 2 : refs.easyPace ?? (refs.thresholdPace ? refs.thresholdPace * 1.25 : 360);
+  const pace = r.pace ? (r.pace[0] + r.pace[1]) / 2 : easyPaceOf(refs);
   return (f.def.km ?? 0) * pace;
 }
 

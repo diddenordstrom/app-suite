@@ -267,6 +267,27 @@
       "when": 1796653091830,
       "tag": "0037_drop_easy_band",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1796673198978,
+      "tag": "0038_gym_routines",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1796675115831,
+      "tag": "0039_drop_block_cross_min_checkin_sleep_mood",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1796676268822,
+      "tag": "0040_body_weight",
+      "breakpoints": true
     }
   ]
 }

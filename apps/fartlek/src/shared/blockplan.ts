@@ -3,18 +3,19 @@ import { COACH, crossLoadPerDay, itemLoad } from "./coach";
 import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, evaluate, growthBase, longFor, longRun, NEXT, weekCapWith, marathonWeekCap, rung, spikeMax, thresholdReps, whyOf, withinQuality, twoQuality, threeQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
 import { stridesOf, type StepRefs } from "./steps";
 import type { Threshold } from "./types";
-import { tune } from "./tuning";
+import { TAPER, tune } from "./tuning";
 import { blueprintById, blueprintTag, compileSlot, phaseWeekFor, type BlueprintId, type PhaseSlot } from "./blueprints";
 import { phaseWarnings, RACE_PHASE, type PhaseSeed, type PhaseWarnings } from "./racephase";
 import { FORM, formPct, plusLoad, stepLoad } from "./load";
 import { AWAY, awayKm, awayRoles, type AwayWeek } from "./away";
 import { inTrackSpan, longTrack, offTrackBase, railLong, RACE_PLAN, trackLong, wipOf, type LongTrack, type OtherRun } from "./raceplan";
+import { floorHalf, r1 } from "./num";
 
 /*
  * "Föreslå block" (docs/decisions/fartlek-block-goals.md): plan a 2–4 week block as a whole, with a km goal,
  * and re-plan what is left of it toward the goal after a week went differently. The weekly cap comes from
  * what the runner has shown they tolerate (re-entry up to a recent peak week is faster than +10 %), and the
- * block is judged on its deepest build week, like the block coach. Weeks are built with the week engine
+ * block is judged on its deepest build week. Weeks are built with the week engine
  * (nextweek.ts), key sessions first, and evaluated in a chain, each week starting where the one before ended:
  * the long run steps up from the longest run before it and the threshold session climbs its ladder.
  * Pure: the server gathers the seed, the client evaluates edits live from it.
@@ -27,8 +28,6 @@ export const BLOCK = {
   maxEditWeeks: 6,
   /** Proven tolerance: the biggest run week of the last `lookbackWeeks`; counts in full for `fullWeeks`, then fades. */
   tolerance: { lookbackWeeks: 26, fullWeeks: 6, fadePerWeek: 0.02, floor: 0.6 },
-  /** Re-entry, below the tolerated peak: a week may grow this much, with the ramp up to COACH.rampRisk. */
-  reentryGrowth: NEXT.reentryGrowth,
   /** An A or B race within this many weeks of the block's start: planned with race mode instead. */
   raceWindowWeeks: 16,
   /** A block can start in the running week, from today, while this many of its days are left (Monday–Thursday). */
@@ -75,6 +74,20 @@ export function tolerance(weeks: { weekStart: ISODate; km: number }[]): Toleranc
 
 /** Most km a week can have, with re-entry up to the tolerated load (`weekCapWith` in nextweek.ts). */
 export const blockWeekCap = (kmBefore: number[], tolKm: number) => weekCapWith(kmBefore, tolKm);
+
+/**
+ * The most km the engine's growth rules give a week, for the ▲ on Statistik (docs/decisions/fartlek-period-stats.md): `before` is
+ * the run km of the weeks before it (up to `BLOCK.tolerance.lookbackWeeks`, oldest first; planned km where not yet run, as the
+ * engine reads them). The cap with re-entry up to the tolerated load (`weekCapWith`, which holds the low-volume step), or in a
+ * build or specific week of an A marathon's plan `marathonWeekCap`, which may also go back to the level before a lighter week.
+ * Null with nothing run or planned in the three weeks before: there is nothing to grow from.
+ */
+export function engineWeekCap(before: { weekStart: ISODate; km: number }[], marathonBuild: boolean): number | null {
+  const kmBefore = before.map((w) => w.km);
+  if (!kmBefore.slice(-3).some((k) => k > 0)) return null;
+  const tolKm = tolerance(before).km;
+  return marathonBuild ? Math.max(marathonWeekCap(kmBefore, tolKm).cap, kmBefore.at(-2) ?? 0) : blockWeekCap(kmBefore, tolKm).cap;
+}
 
 export interface BlockSeed {
   /** The first week to plan: the block's start, or the first week not started when re-planning. */
@@ -308,8 +321,6 @@ export interface BlockSuggestion {
   phaseWarnings: PhaseWarnings | null;
 }
 
-const r1 = (n: number) => Math.round(n * 10) / 10;
-const floorHalf = (n: number) => Math.floor(n * 2) / 2 + 0;
 const isRun = (it: SuggestItem) => !isTimed(it.type);
 
 /** The week engine's seed for week `i`, starting from where the weeks before it ended. */
@@ -540,7 +551,7 @@ function scaleFor(seed: BlockSeed, goal: number): number {
   return lo;
 }
 
-interface Shape { scale: number; tempo: boolean; crossMin: number }
+interface Shape { scale: number; tempo: boolean }
 
 /**
  * Concrete weeks for a shape: volumes, then the key sessions week by week. The long run steps up from the
@@ -662,7 +673,7 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     const fitted = sub ? { thr, sub, short } : { thr: withinQuality(thr, fullKm, seed.refs), sub: null, short: null };
     const tempo = shape.tempo && !v.lighter && thr.length === 1 && !fitted.sub && !phase ? seed.tempoPace : null;
     const shapeOf = (km: number, long: number | null, q: Thr[]): WeekShape => ({ km, longKm: long, tempo,
-      ...(q.length ? fitted : { thr: [], sub: null, short: null }), crossMin: v.lighter ? 0 : shape.crossMin,
+      ...(q.length ? fitted : { thr: [], sub: null, short: null }),
       maxKm, ...strides, ...(phased && !thrGated ? { phase: phased } : {}) });
     const whole = aw && (!aw.runDays.length || v.km <= 0) ? [] : awayFit(build(runDays === ws.runDays ? ws : { ...ws, runDays }, shapeOf(v.km, longKm, thr)), aw);
     let built = whole;
@@ -778,9 +789,6 @@ export function gateAfterRace(items: SuggestItem[], rec: Pick<RecoveryRace, "dat
 
 const evalOf = (seed: BlockSeed, weeks: PlannedWeek[]) => evaluateBlock(seed, weeks.map((w) => w.items));
 
-/** Taper depths tried before an A race, shallow to deep: shares of the peak week for the taper week and the race week. */
-const TAPER_DEPTHS: [number, number][] = [[0.8, 0.6], [0.75, 0.55], [0.7, 0.5], [0.65, 0.45], [0.6, 0.4], [0.55, 0.35]];
-
 /** A build week is too hard: its deepest form is under the floor, or its km ramp is risky above what the runner has tolerated. */
 const tooHard = (seed: BlockSeed, w: BlockWeekEval) =>
   w.lowPct < floorFor(seed) || ((w.acwr ?? 0) > COACH.rampRisk + 0.005 && w.km > seed.tolerance.km + 0.05);
@@ -847,7 +855,7 @@ export function suggestBlock(seed: BlockSeed): BlockSuggestion {
 
   const maxKm = volumes(seed, 1).reduce((s, v) => s + v.km, 0);
   const goalAsked = seed.goalKm;
-  const base: Shape = { scale: goalAsked != null && goalAsked < maxKm ? scaleFor(seed, goalAsked) : 1, tempo: false, crossMin: 0 };
+  const base: Shape = { scale: goalAsked != null && goalAsked < maxKm ? scaleFor(seed, goalAsked) : 1, tempo: false };
   const run = (id: BlockTryId, shape: Shape, params: BlockTry["params"] = {}, kms?: number[]) => {
     const weeks = weeksFor(seed, shape, kms);
     const e = evalOf(seed, weeks);
@@ -922,7 +930,7 @@ export function suggestBlock(seed: BlockSeed): BlockSuggestion {
   };
   /**
    * Before an A race: the taper's depth that lands race-day form in `COACH.race`, tried from shallow to deep on the
-   * chosen build weeks (the Bosquet range, about −40 to −60 % over the two weeks); the closest when none does, and the
+   * chosen build weeks (`TAPER.depths`, the Bosquet range the Races page suggests); the closest when none does, and the
    * `TUNE.taper` shares when race-day form can't be simulated.
    */
   const taperFit = (r: { weeks: PlannedWeek[]; e: BlockEval; shape: Shape }) => {
@@ -936,7 +944,7 @@ export function suggestBlock(seed: BlockSeed): BlockSuggestion {
     // How far a race-day form is from the window (0 inside it).
     const miss = (f: number) => (f < COACH.race.low ? COACH.race.low - f : f > COACH.race.high ? f - COACH.race.high : 0);
     let closest: { x: ReturnType<typeof at>; miss: number } | null = null;
-    for (const [first, race] of TAPER_DEPTHS) {
+    for (const [first, race] of TAPER.depths) {
       const x = at(first, race);
       const f = x.e.race?.form;
       if (f == null) break;

@@ -78,7 +78,7 @@ export function KmWeeksChart({ weeks, period, blocks, height = 200, onBlock }: {
                   {!w.future && !w.current && plan != null && plan > 0 && (
                     <line x1={x - 2} x2={x + bw + 2} y1={sy(plan)} y2={sy(plan)} stroke="var(--foreground)" strokeWidth={2} strokeLinecap="round" />
                   )}
-                  {w.ramp != null && plan != null && (
+                  {w.overCap != null && plan != null && (
                     <text x={cx} y={sy(Math.max(plan, km)) - 4} textAnchor="middle" fontSize={11} fill="var(--warning)" aria-hidden>▲</text>
                   )}
                   {i % every === 0 && (
@@ -98,7 +98,7 @@ export function KmWeeksChart({ weeks, period, blocks, height = 200, onBlock }: {
             {!h.future && <div>{t("stats.weeks.tipDone", { km: fmt.dist(h.km) })}</div>}
             {h.plannedKm != null && <div className="text-muted-foreground">{t("stats.weeks.tipPlan", { km: fmt.dist(h.plannedKm) })}</div>}
             {h.longestKm > 0 && <div className="text-muted-foreground">{t("stats.weeks.tipLongest", { km: fmt.dist(h.longestKm) })}</div>}
-            {h.ramp != null && <div className="text-warning">▲ +{Math.round(h.ramp * 100)} %</div>}
+            {h.overCap != null && <div className="text-warning">▲ {t("stats.weeks.tipCap", { km: fmt.dist(h.overCap) })}</div>}
           </div>
         )}
       </div>
@@ -126,7 +126,7 @@ export function KmWeeksLegend({ weeks, period }: { weeks: StatsWeek[]; period: P
     { key: "context", show: weeks.some((w) => !inPeriod(w) && !w.future && !w.current), mark: <span className="inline-block size-2.5 rounded-sm" style={{ background: CONTEXT }} />, label: t("stats.weeks.context") },
     { key: "plan", show: weeks.some((w) => !w.future && !w.current && w.plannedKm), mark: <span className="inline-block h-0.5 w-3 bg-foreground" />, label: t("stats.weeks.plan") },
     { key: "ahead", show: weeks.some((w) => (w.future || w.current) && (w.plannedKm ?? 0) > w.km), mark: <span className="inline-block h-2.5 w-2.5 rounded-sm border-[1.5px] border-dashed border-signature" />, label: t("stats.weeks.ahead") },
-    { key: "ramp", show: weeks.some((w) => w.ramp != null), mark: <span className="text-warning">▲</span>, label: t("stats.weeks.rampLegend") },
+    { key: "ramp", show: weeks.some((w) => w.overCap != null), mark: <span className="text-warning">▲</span>, label: t("stats.weeks.rampLegend") },
   ];
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">

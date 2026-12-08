@@ -26,11 +26,6 @@ import type { LastTime } from "@fartlek/shared/gymplan";
 
 const ms = (d: string) => toDate(d).getTime();
 const dayLabel = (x: number) => new Date(x).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" });
-/** Trends.tsx `indexed`: scale a series so its mean is 100. */
-const indexed = (pts: { x: number; y: number }[]) => {
-  const mean = pts.length ? pts.reduce((a, p) => a + p.y, 0) / pts.length : 0;
-  return pts.map((p) => ({ x: p.x, y: mean ? (p.y / mean) * 100 : null }));
-};
 
 /** Trends.tsx `Titled`. */
 function Titled({ title, info }: { title: string; info: string }) {
@@ -213,42 +208,31 @@ export function ActivityScreen() {
   );
 }
 
-/** Trends' fuelling card and felt-vs-measured card. */
+/** Trends' fuelling card. */
 export function FuelScreen() {
   const { log } = SNAPSHOT.fuel;
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
-      <Card>
-        <CardTitle><Titled title={ft("fuel.title")} info={ft("chartInfo.fuel")} /></CardTitle>
-        <LineChart height={190} xFormat={dayLabel} yFormat={(v) => `${Math.round(v)}`} emptyText={ft("fuel.empty")}
-          series={[{ key: "gph", label: ft("fuel.carbsGh"), color: "var(--chart-1)", dots: true, points: log.fuel.map((f) => ({ x: ms(f.date), y: f.gPerH })) }]} />
-        <p className="mt-2 text-sm">
-          <b>{ft("fuel.next", { g: log.fuelAdvice.gPerH })}</b> <span className="text-muted-foreground">{tm(log.fuelAdvice.reason)}</span>
-        </p>
-        {log.fuel.length > 0 && (
-          <ul className="mt-2 space-y-1 text-xs">
-            {log.fuel.slice(-5).reverse().map((f) => (
-              <li key={f.id} className="flex items-center justify-between gap-2">
-                <span className="truncate">{fmtDay(f.date, { day: "numeric", month: "short" })} · {f.name}</span>
-                <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
-                  {f.gPerH} g/h
-                  {f.gi != null && <Badge tone={f.gi >= 6 ? "danger" : f.gi > 3 ? "warning" : "success"}>{ft("fuel.stomach", { gi: f.gi })}</Badge>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-      <Card>
-        <CardTitle><Titled title={ft("srpe.title")} info={ft("chartInfo.srpe")} /></CardTitle>
-        <LineChart height={190} xFormat={dayLabel} yFormat={(v) => `${Math.round(v)}`} emptyText={ft("srpe.empty")}
-          series={[
-            { key: "srpe", label: ft("srpe.felt"), color: "var(--chart-1)", dots: true, points: indexed(log.srpe.map((r) => ({ x: ms(r.date), y: r.srpe }))) },
-            { key: "load", label: ft("srpe.measured"), color: "var(--chart-2)", dots: true, points: indexed(log.srpe.map((r) => ({ x: ms(r.date), y: r.load }))) },
-            { key: "trimp", label: ft("srpe.trimp"), color: "var(--chart-3)", dots: true, points: indexed(log.srpe.flatMap((r) => (r.trimp == null ? [] : [{ x: ms(r.date), y: r.trimp }]))) },
-          ]} />
-      </Card>
-    </div>
+    <Card>
+      <CardTitle><Titled title={ft("fuel.title")} info={ft("chartInfo.fuel")} /></CardTitle>
+      <LineChart height={190} xFormat={dayLabel} yFormat={(v) => `${Math.round(v)}`} emptyText={ft("fuel.empty")}
+        series={[{ key: "gph", label: ft("fuel.carbsGh"), color: "var(--chart-1)", dots: true, points: log.fuel.map((f) => ({ x: ms(f.date), y: f.gPerH })) }]} />
+      <p className="mt-2 text-sm">
+        <b>{ft("fuel.next", { g: log.fuelAdvice.gPerH })}</b> <span className="text-muted-foreground">{tm(log.fuelAdvice.reason)}</span>
+      </p>
+      {log.fuel.length > 0 && (
+        <ul className="mt-2 space-y-1 text-xs">
+          {log.fuel.slice(-5).reverse().map((f) => (
+            <li key={f.id} className="flex items-center justify-between gap-2">
+              <span className="truncate">{fmtDay(f.date, { day: "numeric", month: "short" })} · {f.name}</span>
+              <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
+                {f.gPerH} g/h
+                {f.gi != null && <Badge tone={f.gi >= 6 ? "danger" : f.gi > 3 ? "warning" : "success"}>{ft("fuel.stomach", { gi: f.gi })}</Badge>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

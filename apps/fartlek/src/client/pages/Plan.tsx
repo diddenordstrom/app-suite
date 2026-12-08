@@ -37,7 +37,6 @@ type Dialog =
 export function Plan() {
   const { settings } = useSettings();
   const [view, setView] = useState<"week" | "month" | "block">(() => (window.innerWidth < 768 ? "week" : "month"));
-  const [creating, setCreating] = useState(false);
   const [blockKey, setBlockKey] = useState(0);
   const [anchor, setAnchor] = useState(() => todayIn(settings.timezone));
   const ws = settings.weekStart;
@@ -120,19 +119,18 @@ export function Plan() {
           {loading && <Spinner className="text-muted-foreground" />}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <SegmentedControl value={view} onChange={(v) => { setView(v); setCreating(false); }} options={[{ value: "week", label: t("view.week") }, { value: "month", label: t("view.month") }, { value: "block", label: t("view.block") }]} />
+          <SegmentedControl value={view} onChange={setView} options={[{ value: "week", label: t("view.week") }, { value: "month", label: t("view.month") }, { value: "block", label: t("view.block") }]} />
           <Button className="h-8 gap-1 px-3" onClick={() => setDialog({ kind: "suggestBlock" })}>+ {t("be.title")}</Button>
           <MoreMenu items={[
             { label: t("races.title"), to: "/plan/races" },
             { label: t("cmp.open"), to: "/plan/compare" },
             { label: `${t("away.mark")}…`, onClick: () => setDialog({ kind: "away", period: null, from: weekStartOf(addDays(todayIn(settings.timezone), 7), ws) }) },
             { label: `${t("plan.clear")}…`, onClick: () => setDialog({ kind: "clear" }) },
-            { label: t("be.asText"), onClick: () => { setView("block"); setCreating(true); } },
           ]} />
         </div>
       </header>
       {view === "block" ? (
-        <BlockView key={blockKey} initialSelected={selectBlock} creating={creating} onCreatingDone={() => setCreating(false)} onOpenWeek={(ws) => { setAnchor(ws); setView("week"); }} />
+        <BlockView key={blockKey} initialSelected={selectBlock} onOpenWeek={(ws) => { setAnchor(ws); setView("week"); }} />
       ) : (<>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
@@ -176,7 +174,7 @@ export function Plan() {
       )}
       {dialog?.kind === "suggestBlock" && (
         <CreateBlockDialog onClose={() => setDialog(null)}
-          onApplied={(a) => { setBlockApplied(a); setDialog(null); setSelectBlock(a.id); setView("block"); setCreating(false); setBlockKey((k) => k + 1); void reload(); }} />
+          onApplied={(a) => { setBlockApplied(a); setDialog(null); setSelectBlock(a.id); setView("block"); setBlockKey((k) => k + 1); void reload(); }} />
       )}
       {blockApplied && (
         <div role="status" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-lg bg-foreground px-4 py-3 text-sm text-background md:bottom-6">
@@ -489,7 +487,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
                 : <span className="text-muted-foreground">{t("session.noRunLinked")}</span>}
             </div>
             {workout.type === "strength" && workout.status === "planned" && !session.activity && (
-              <Link to={workout.date === todayDate ? `/gym?date=${workout.date}` : "/gym"} className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{t("gym.start")}</Link>
+              <Link to={workout.date === todayDate ? `/gym/session?date=${workout.date}` : "/gym/session"} className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{t("gym.start")}</Link>
             )}
 
             <div className="flex flex-wrap gap-2">

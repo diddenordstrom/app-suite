@@ -1,9 +1,9 @@
 ---
 title: Fartlek plans the whole road to an A marathon or half as a skeleton of phases, with sessions one block at a time
-summary: An A marathon or half up to 30 (half 20) weeks out gets a race plan, a skeleton of typed weeks (base, build, specific, taper, race, recovery) with a km target for every week to the end of post-race recovery; sessions are still made for the next block only; phase lengths are a function of the weeks to the race; skeleton targets live in their own table and never count as tolerance; built 2026-11-24 from the step-by-step build plan
+summary: An A marathon or half up to 40 (half 20) weeks out gets a race plan, a skeleton of typed weeks (base, build, specific, taper, race, recovery) with a km target for every week to the end of post-race recovery; sessions are still made for the next block only; phase lengths are a function of the weeks to the race; skeleton targets live in their own table and never count as tolerance; built 2026-11-24 from the step-by-step build plan
 type: decision
 status: accepted
-updated: 2026-11-24
+updated: 2026-12-07
 ---
 
 # Fartlek plans the whole road to an A marathon or half as a skeleton of phases, with sessions one block at a time
@@ -42,7 +42,7 @@ Settled with the user on 2026-11-24, as a spec for a build session. It decides i
 
 ## Open
 
-- **Research whether the marathon taper should be 3 weeks** (todo). Pfitzinger and Higdon taper 3 weeks, Hansons about 10 days, Bosquet 2007 found 8–14 days best across sports. No change now; if it changes, `TAPER_WEEKS`, `raceChunks` (the peak block would be 1:3 or 2:3), `RACE_PLAN.taperWeeks` and the `PHASE_SCHEDULE` rows move together.
+- **Research whether the marathon taper should be 3 weeks** (todo). Pfitzinger and Higdon taper 3 weeks, Hansons about 10 days, Bosquet 2007 found 8–14 days best across sports. No change now; if it changes, `TAPER_WEEKS` (`TAPER.weeks` in shared/tuning.ts since 2026-12-07), `raceChunks` (the peak block would be 1:3 or 2:3), `RACE_PLAN.taperWeeks` and the `PHASE_SCHEDULE` rows move together.
 - **The specific phase and the race-specific phase window differ for marathon plans of 12–23 weeks.** The skeleton's `specific` phase is 4 weeks there (the template), but `RACE_PHASE.weeks` (8, so 6 weeks before the taper) puts race-pace blueprints in the last two `build` weeks as well. Kept on purpose (the decision says the race phase stays as it is); the road marks where race pace starts. Whether the two should be one number is open.
 - **Base and build differ only in name and block kind** in v1: the same engine makes their sessions. The general build with faster sessions (todo 2 in [race-specific phase](fartlek-race-specific-phase.md)) would give `build` its own content.
 - **Fitness on race day for the whole road.** The skeleton has km, not sessions, so the fitness projection still ends where the planned sessions end (`planEnd`, capped at 200 days). A km-to-load estimate could extend it later.
@@ -344,7 +344,7 @@ CREATE INDEX `race_plan_weeks_race` ON `race_plan_weeks` (`user_id`,`race_id`);
 4. **`POST /plan/block-suggest`**: in `blockParts`, accept a `BlockKind` as `kind` (`BLOCK_KINDS.includes(p.kind) ? p.kind : BLOCK_KIND_OF[p.kind] ?? "base"`); the client sends `blockKind`. When `pr` is set, inside the same `db.transaction`, after `writeTargets`: compute the skeleton from the **posted** weeks (`blockWeeks` from `weeks` and `roles`), then `writePlan(tx, ctx.userId, pr.race.id, startWeek, rows, ctx.today)` with rows for the block's weeks (`phase` from the skeleton's phases, `role` from `roles`, `km: null`, `longKm: null`) and for every skeleton week (`km`, `longKm`). Before the transaction, read `planBefore = listPlanWeeks(db, ctx.userId, startWeek, '9999-12-31')` and return it in the response with `blockIds`, `ids`, `removed`, `targetsBefore`.
 5. **`POST /plan/block-suggest/undo`**: accept `planBefore` (at most 60 rows, each validated: `weekStart` a date ≥ `from`, `phase` and `role` from their lists, `km`/`longKm` numbers or null, `raceId` an integer of one of the user's races); in the transaction, delete the user's `race_plan_weeks` from `from` on and insert `planBefore`.
 6. **Re-plan (`GET`/`POST /blocks/:id/replan`)**: with `pr` set, the GET returns the road after the re-planned weeks (as in 3, `firstWeek = addDays(st.newEnd, 1)`), and the POST rewrites the plan rows from `s.first` the same way in its transaction (the block's weeks `km: null`; the skeleton after `newEnd` recomputed). The re-plan's own goal logic (remaining km of the block's goal) is unchanged; it never reaches into skeleton weeks.
-7. **`GET /plan/race-plan`** (new, same router):
+7. **`GET /plan/race-plan`** (new, same router). *Removed 2026-12-07:* no screen ever called it (the road comes with `GET /plan/block-suggest`, and the season timeline item below was not built), so it went in a dead-code cleanup.
 
    ```ts
    type RacePlanRes =

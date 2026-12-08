@@ -42,15 +42,12 @@ export interface PeriodTotals extends BandSecs {
   form: { date: ISODate; ctl: number; atl: number; tsb: number; formPct: number } | null;
 }
 
-/** A planned week may grow at most this share over the larger of the two weeks before it (the old Trends rule). */
-export const RAMP_LIMIT = 0.1;
-
-/** How much a planned week grows over the larger plan of the two weeks before, when that is over `RAMP_LIMIT`; else null. */
-export function rampOver(planned: number | null, prev: (number | null)[]): number | null {
-  const base = Math.max(0, ...prev.map((p) => p ?? 0));
-  if (!planned || base <= 0) return null;
-  const grow = planned / base - 1;
-  return grow > RAMP_LIMIT + 1e-9 ? Math.round(grow * 100) / 100 : null;
+/**
+ * The engine's cap (km, `engineWeekCap` in blockplan.ts) when a planned week's km goes past it, else null. Half a km of slack:
+ * the engine rounds weeks to the half km and the weeks before are summed from sessions.
+ */
+export function overCap(planned: number | null, cap: number | null): number | null {
+  return planned && cap != null && planned > cap + 0.5 ? Math.round(cap * 10) / 10 : null;
 }
 
 /** One week of the "Km per vecka" chart. */
@@ -66,8 +63,8 @@ export interface StatsWeek {
   longestKm: number;
   /** Seconds in zones 1–2, 3 and 4–5 over the week's runs. */
   intensity: { low: number; mid: number; high: number };
-  /** Growth over the two weeks before when a planned (current or future) week breaks `RAMP_LIMIT`, else null. */
-  ramp: number | null;
+  /** The engine's cap on a planned (current or future) week when its plan goes past it (`overCap`), else null. */
+  overCap: number | null;
 }
 
 export interface RunRow {

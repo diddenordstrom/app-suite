@@ -7,11 +7,8 @@ import { stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_MIN, withStri
 import type { SessionView } from "./compliance";
 import type { Threshold } from "./types";
 import { longShareAt, tune } from "./tuning";
+import { floorHalf, half, r1, r2 } from "./num";
 
-const half = (n: number) => Math.round(n * 2) / 2;
-const floorHalf = (n: number) => Math.floor(n * 2) / 2;
-const r1 = (n: number) => Math.round(n * 10) / 10;
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /*
  * "Suggest next week" (docs/decisions/fartlek-suggest-week.md, fartlek-key-sessions-first.md): the key
@@ -77,8 +74,6 @@ export const NEXT = {
    */
   easyFloorMin: 30,
   easyFloorFallbackKm: 5,
-  /** Run days a week's volume calls for: from this many km a week, this many days. */
-  /** A week that falls this many km short of its target on the days it has needs another day. */
   /** A week for someone with no run history. */
   startKm: 15,
   /**
@@ -90,9 +85,6 @@ export const NEXT = {
   lowStepKm: 2.5,
   /** A block's ramp climbs `lowStepKm` a build week only while the load it starts from is under this; above it the ramp's shares rule. */
   lowVolumeKm: 40,
-  /** A lighter week keeps this share of the week before, and of the longest run. */
-  /** Lighter variants when even the base week is too hard: shares of the base km. */
-  lighter: [0.9, 0.8] as const,
   /**
    * The threshold ladder: reps × minutes with minutes of jog between, one rung a week. At most 20 min a rep
    * and 40 min at threshold a session; at 2 × 20 it starts over with one rep more. The last rung repeats.
@@ -131,16 +123,14 @@ export const NEXT = {
   easyMaxMin: 75,
   easyMaxFallbackKm: 15,
   /**
-   * The faster finish of a long run: a quarter of it, 3–5 km, from long runs of 8 km. At threshold pace
-   * + 20 s/km (about marathon effort), or goal pace + 10 s/km within 16 weeks of an A race with a goal time.
+   * The faster finish of a long run: a quarter of it, 3–5 km, from long runs of 8 km. At marathon pace from threshold
+   * (`mpFromThreshold`), or goal pace + 10 s/km within 16 weeks of an A race with a goal time.
    */
-  tempo: { share: 0.25, minKm: 3, maxKm: 5, fromKm: 8, thrPlus: 20, racePlus: 10, raceWeeks: 16 },
+  tempo: { share: 0.25, minKm: 3, maxKm: 5, fromKm: 8, racePlus: 10, raceWeeks: 16 },
   /** Re-entry, up to a load already handled (the tolerance): at most this on the growth base a week. */
   reentryGrowth: 1.3,
   /** Weeks under this km keep their threshold session shorter than the ladder's first rung (a new runner's small weeks). */
   floorFromKm: 20,
-  /** Other sports: at most this many minutes a week from the engine. */
-  crossMaxMin: 120,
   /** Easy runs a week that end with strides (6 × 20 s): speed and economy for almost no load. */
   stridesPerWeek: 2,
 } as const;
@@ -427,7 +417,7 @@ export function subSteps(s: Thr, cool = THRESHOLD_WARM_COOL_MIN, warm = THRESHOL
   ] };
 }
 
-/** The threshold template the quick-add uses: 10 min easy, reps × min at threshold with jog between, 10 min easy. */
+/** The threshold session the engine and the builder start from: 10 min easy, reps × min at threshold with jog between, 10 min easy. */
 export function thresholdSteps(reps: number, min: number, rest = 2, cool = THRESHOLD_WARM_COOL_MIN, warm = THRESHOLD_WARM_COOL_MIN): WorkoutSteps {
   return { v: 1, items: [
     { kind: "step", step: { min: warm, target: { kind: "easy" } } },
@@ -801,7 +791,6 @@ export interface Shape {
   sub?: Thr | null;
   /** Step 3's short undertröskel reps, placed last; null or left out = none. */
   short?: Thr | null;
-  crossMin: number;
   /** Most km any session may have (the 30-day rule); null = no limit. */
   maxKm?: number | null;
   /** Easy runs with strides this week; default NEXT.stridesPerWeek (0 in the first days after a race, docs/decisions/fartlek-post-race-recovery.md). */
@@ -847,9 +836,6 @@ export function build(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay
       const c = seed.extra.cross.find((x) => x.day === wd);
       if (c && c.min > 0) items.push({ date: d, type: "cross", km: 0, durationMin: c.min, steps: null });
     }
-  } else if (shape.crossMin > 0) {
-    const free = days.find((d) => !items.some((it) => it.date === d));
-    if (free) items.push({ date: free, type: "cross", km: 0, durationMin: shape.crossMin, steps: null });
   }
   return items.sort((a, b) => a.date.localeCompare(b.date));
 }

@@ -1,4 +1,3 @@
-import { raceKindOf } from "../shared/raceplan";
 import { and, eq } from "drizzle-orm";
 import * as t from "./db/schema";
 import * as repo from "./repo";
@@ -6,10 +5,9 @@ import { stepMatchFor, type Ctx } from "./analysis";
 import { perfData } from "./performance";
 import { addDays, daysBetween, type ISODate } from "../shared/dates";
 import { AUTO_WINDOW_DAYS, autoCriticalSpeed, bestCurve, chooseCs, predictRace, trainingContext } from "../shared/bestefforts";
-import { HALF_M, MARATHON_M } from "../shared/racemodels";
-import { RACE_PHASE, racePace, type PaceChoice, type PaceSource, type PaceView, type RacePaceResult, type RacePaceView } from "../shared/racephase";
+import { HALF_M, MARATHON_M, raceKindOf } from "../shared/distances";
+import { injuryStop, RACE_PHASE, racePace, type InjuryStop, type PaceChoice, type PaceSource, type PaceView, type RacePaceResult, type RacePaceView } from "../shared/racephase";
 import type { SessionView } from "../shared/compliance";
-import { injuryStop, type InjuryStop } from "../shared/recovery";
 import { stepSummary } from "../shared/stepmatch";
 import { thresholdOn } from "../shared/threshold";
 import type { Race } from "../shared/types";
@@ -21,12 +19,10 @@ import type { Race } from "../shared/types";
 
 export interface PhaseRace { race: Race; kind: "marathon" | "half"; /** Weeks in phase: the race week is 1. */ wip: number }
 
-const kindOf = raceKindOf;
-
 /** The next A race on or after the week, when it is a marathon or half and the week is inside its last 8 weeks. */
 export function phaseRace(ctx: Ctx, weekStart: ISODate): PhaseRace | null {
   const race = repo.listRaces(ctx.db, ctx.userId).find((r) => r.priority === "A" && r.date >= weekStart);
-  const kind = race && kindOf(race.distanceKm);
+  const kind = race && raceKindOf(race.distanceKm);
   if (!race || !kind) return null;
   const wip = Math.floor(daysBetween(weekStart, race.date) / 7) + 1;
   return wip <= RACE_PHASE.weeks ? { race, kind, wip } : null;

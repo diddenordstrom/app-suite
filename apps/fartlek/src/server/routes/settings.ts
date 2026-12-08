@@ -84,6 +84,22 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
     return c.json(repo.listThresholds(db, uid(c)));
   });
 
+  /** Body weight history: one weigh-in per day, entering a day again replaces it (docs/decisions/fartlek-body-weight.md). */
+  r.get("/weights", (c) => c.json(repo.listWeights(db, uid(c))));
+  r.put("/weights/:date", async (c) => {
+    const b = await body(c);
+    const d = date(c.req.param("date"));
+    if (d > todayIn(repo.getSettings(db, uid(c)).timezone)) throw new BadRequest("A weigh-in can't be in the future");
+    const kg = Math.round(num(b.kg, "weight", 30, 250) * 10) / 10;
+    db.insert(t.bodyWeights).values({ userId: uid(c), date: d, kg })
+      .onConflictDoUpdate({ target: [t.bodyWeights.userId, t.bodyWeights.date], set: { kg } }).run();
+    return c.json(repo.listWeights(db, uid(c)));
+  });
+  r.delete("/weights/:date", (c) => {
+    db.delete(t.bodyWeights).where(and(eq(t.bodyWeights.userId, uid(c)), eq(t.bodyWeights.date, date(c.req.param("date"))))).run();
+    return c.json(repo.listWeights(db, uid(c)));
+  });
+
   r.get("/cs-tests", (c) => c.json(repo.listCsTests(db, uid(c))));
   /** Maximal efforts (kind "trials": efforts[] of distanceM + durationS) or the 3-minute test (kind "three_min": totalM + last30M). */
   r.post("/cs-tests", async (c) => {

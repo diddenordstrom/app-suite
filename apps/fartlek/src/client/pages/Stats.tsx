@@ -20,9 +20,11 @@ import { locale, t, tm, tn } from "../i18n";
 import type { BlocksData } from "../types";
 import { addDays, toDate, todayIn, type ISODate } from "@/shared/dates";
 import { fmtClock } from "@/shared/format";
+import { COACH } from "@/shared/coach";
 import { formState } from "@/shared/load";
+import { NEXT } from "@/shared/nextweek";
 import { comparePeriods, presetAvailable, presetOf, PRESETS, stepChoice, type Choice, type Comparison, type PeriodBlock, type PeriodContext, type PeriodLabel, type Preset } from "@/shared/periods";
-import { BAND_SHARE, RAMP_LIMIT, type BandSecs, type Period, type RunRow, type StatsResponse, type StatsWeek } from "@/shared/periodstats";
+import { BAND_SHARE, type BandSecs, type Period, type RunRow, type StatsResponse, type StatsWeek } from "@/shared/periodstats";
 
 export type ColorMode = "zone" | "band";
 /** Period: how the time of the period was spent. Utveckling: curves over months, with its own range. */
@@ -537,20 +539,23 @@ function KmWeeksCard({ data, cmp, ctx, onChoose }: { data: StatsResponse; cmp: C
     biggest && biggest.km > 0 ? t("stats.weeks.biggest", { km: fmt.dist(biggest.km), week: biggest.week }) : null,
     ahead ? t("stats.weeks.plannedTo", { week: ahead.week }) : null,
   ].filter(Boolean).join(" · ");
-  const ramps = weeks.filter((w) => w.ramp != null);
+  const ramps = weeks.filter((w) => w.overCap != null);
+  // The engine's growth rules the ▲ checks against (`engineWeekCap`), from its own constants.
+  const growPct = (f: number) => Math.round((f - 1) * 1000) / 10;
+  const rules = { growth: growPct(COACH.weekGrowth), low: fmt.dist(NEXT.lowStepKm), reentry: growPct(NEXT.reentryGrowth), marathon: growPct(COACH.marathonGrowth) };
   const known = new Set((ctx.blocks ?? []).map((b) => b.id));
   const blocks = data.blocks.map((b) => ({
     ...b, known: known.has(b.id), ongoing: b.startWeek <= ctx.today && addDays(b.startWeek, b.weeks * 7 - 1) >= ctx.today,
   }));
   return (
     <Card className="flex flex-col gap-3 px-4 py-4 sm:px-5" data-tour="stats-weeks">
-      <CardHead title={t("stats.weeks.title")} info={t("chartInfo.kmWeeks", { limit: Math.round(RAMP_LIMIT * 100) })} sub={sub} />
+      <CardHead title={t("stats.weeks.title")} info={t("chartInfo.kmWeeks", rules)} sub={sub} />
       <KmWeeksLegend weeks={weeks} period={cmp.a} />
       <KmWeeksChart weeks={weeks} period={cmp.a} blocks={blocks} onBlock={(id) => onChoose({ kind: "block", id })} />
       {ramps.length > 0 && (
         <ul className="flex flex-col gap-0.5 text-xs text-warning">
           {ramps.map((w) => (
-            <li key={w.weekStart}>▲ {t("stats.weeks.ramp", { week: w.week, pct: Math.round(w.ramp! * 100), limit: Math.round(RAMP_LIMIT * 100) })}</li>
+            <li key={w.weekStart}>▲ {t("stats.weeks.ramp", { week: w.week, km: fmt.dist(w.plannedKm ?? 0), cap: fmt.dist(w.overCap!) })}</li>
           ))}
         </ul>
       )}

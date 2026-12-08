@@ -6,13 +6,14 @@ import * as t from "../db/schema";
 import * as repo from "../repo";
 import { ctxFor, runMetrics, sessionForActivity, stepMatchWithStream, weekSummaries, type Ctx } from "../analysis";
 import { addDays } from "../../shared/dates";
+import { runKcal, weightOn } from "../../shared/kcal";
 import { DETAIL_VERSION, garminProviderFor } from "../sync";
 import { importFit, MAX_FIT_BYTES } from "../fitimport";
 import { afterResult, raceCandidate } from "../races";
 import { thresholdOn, intervalLaps, judgedPace, lapPace, rangeCheck, withGap } from "../../shared/threshold";
 import { hrHistogram } from "../../shared/zones";
 import { looksLikeThreshold } from "../../shared/matching";
-import { PAIN_AREAS, type Activity, type Stream, type Workout } from "../../shared/types";
+import { PAIN_AREAS, type Activity, type BodyWeight, type Stream, type Workout } from "../../shared/types";
 import { carbsPerHour, durability, giScore, srpeLoad, type ActivityLog } from "../../shared/activitylog";
 import { BadRequest, body, date, idParam, num, oneOf, optNum, optStr, router } from "./util";
 import { FEELS, type Feel } from "../../shared/today";
@@ -21,6 +22,12 @@ import { FEELS, type Feel } from "../../shared/today";
 export function avgCadence(stream: Stream | null): number | null {
   const xs = (stream?.cad ?? []).filter((c): c is number => c != null && c > 100);
   return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
+}
+
+/** Estimated kcal of a run from the weight on its day (shared/kcal.ts); null for other sports or without a weigh-in. */
+function kcalOf(weights: BodyWeight[], a: Activity): number | null {
+  const kg = a.isRun ? weightOn(weights, a.date) : null;
+  return kg != null && a.distanceM > 0 ? runKcal(a.distanceM, kg) : null;
 }
 
 /** The workout this run counts for and, when it has steps, how each step went. */
@@ -49,11 +56,12 @@ export function activityRoutes(db: Db, config: Config) {
         for (const s of w.sessions) if (s.activity) planned.set(s.activity.id, { type: s.workout.type, sport: s.workout.sport });
       }
     }
+    const weights = repo.listWeights(db, ctx.userId);
     return c.json({
       items: page.map((a) => {
         const m = runMetrics(ctx, a);
         return {
-          ...a, easyScore: m.easyScore, load: m.load, suggestedThreshold: !a.thresholdFlag && looksLikeThreshold(a), pain: pain.filter((p) => p.activityId === a.id),
+          ...a, kcal: kcalOf(weights, a), easyScore: m.easyScore, load: m.load, suggestedThreshold: !a.thresholdFlag && looksLikeThreshold(a), pain: pain.filter((p) => p.activityId === a.id),
           planned: planned.get(a.id) ?? null,
         };
       }),
@@ -98,10 +106,13 @@ export function activityRoutes(db: Db, config: Config) {
     const est = thresholdOn(ctx.thresholds, a.date);
     const ivIdx = new Set(intervalLaps(laps, est?.paceSecPerKm).map((l) => l.index));
     const log = repo.getLog(db, ctx.userId, a.id);
+    const weights = repo.listWeights(db, ctx.userId);
     const step = stream ? Math.max(1, Math.ceil(stream.t.length / 400)) : 1;
     const row = db.select({ s: t.activities.detailStatus, e: t.activities.detailError }).from(t.activities).where(and(eq(t.activities.userId, ctx.userId), eq(t.activities.id, a.id))).get();
     return c.json({
       activity: a,
+      kcal: kcalOf(weights, a),
+      kcalKg: a.isRun ? weightOn(weights, a.date) : null,
       metrics: m,
       gymSession: gymSessionForActivity(db, ctx.userId, a),
       detailStatus: row?.s, detailError: row?.e,

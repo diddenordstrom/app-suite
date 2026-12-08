@@ -5,9 +5,10 @@ import { useSettings } from "../prefs";
 import { Button, Card, CardTitle, Dialog, ErrorText, IconButton, Input, SegmentedControl, Spinner } from "../ui";
 import { fmtDay } from "../bits";
 import { locale, t, tm, type MsgKey } from "../i18n";
-import { addWorkSet, clock, entryFor, restTarget, saveRest, matchesSearch, moveItem, exName, fmtKg, loadDraft, newClientId, patchSet, patternName, planText, queue, saveDraft, setsText, toInput, useOutbox, workNumber, type Draft, type DraftEntry } from "../gymlog";
-import { alternatives, customId, exercise, EXERCISES, known, TEMPLATE_IDS, TEMPLATES, type TemplateId } from "@/shared/gym";
-import { repeatEntries, startEntries, suggestSets, volume, workSetCount, type GymDay, type GymSessionFull, type SetKind, type GymSessionInput, type Improvement, type LastTime } from "@/shared/gymplan";
+import { addWorkSet, clock, entryFor, layoutOf, markGymUsed, restTarget, saveRest, matchesSearch, moveItem, exName, fmtKg, loadDraft, newClientId, patchSet, patternName, planText, queue, saveDraft, setsText, toInput, useOutbox, workNumber, type Draft, type DraftEntry } from "../gymlog";
+import { RoutineDialog } from "../gymroutine";
+import { alternatives, customId, exercise, EXERCISES, known, setOwnExercises, TEMPLATE_IDS, GYM_TEMPLATES, type TemplateId } from "@/shared/gym";
+import { repeatEntries, startEntries, suggestSets, volume, workSetCount, type GymDay, type GymRoutine, type GymSessionFull, type SetKind, type GymSessionInput, type Improvement, type LastTime, type LayoutEntry, type RoutineTag } from "@/shared/gymplan";
 import { todayIn } from "@/shared/dates";
 
 /*
@@ -28,6 +29,21 @@ function build(day: GymDay, tpl: TemplateId, fresh = false): Draft {
   };
 }
 
+/** A session from one of the runner's own routines; `null` starts an empty one, to build a new routine from. */
+function buildRoutine(day: GymDay, r: GymRoutine | null): Draft {
+  return {
+    clientId: newClientId(), date: day.date, template: null, feel: null, workoutId: day.planned?.id ?? null, startedAt: null, lastSetAt: null,
+    ownFrom: null, routineId: r?.id ?? null, routineName: r?.name ?? null,
+    entries: (r?.entries ?? []).map((e) => entryFor(e.exercise, e.slot, e.scheme, day.last[e.exercise], e)),
+  };
+}
+
+/** Saves the layout as a new routine; the session in progress then belongs to it. */
+async function saveAsRoutine(name: string, tag: RoutineTag, entries: LayoutEntry[]): Promise<GymRoutine> {
+  markGymUsed();
+  return api<GymRoutine>("/gym/routines", { body: { name, tag, entries } });
+}
+
 /** "Run again": a session from the history as the plan for today, work sets from last time as usual. */
 function buildRepeat(day: GymDay, s: GymSessionFull): Draft {
   return {
@@ -46,6 +62,8 @@ export function Gym() {
   const { settings } = useSettings();
   const date = params.get("date") ?? todayIn(settings.timezone);
   const { data, error, reload } = useFreshApi<GymDay>(`/gym?date=${date}`);
+  // The runner's own exercises, so the weight steps and kinds are right before anything renders.
+  if (data) setOwnExercises(data.own ?? []);
   const [draft, setDraftState] = useState<Draft | null>(() => {
     const d = loadDraft();
     // A session already started is picked up whatever day it is; one not started is for its day only.
@@ -55,9 +73,31 @@ export function Gym() {
   useOutbox(reload);
   const setDraft = (d: Draft | null) => { saveDraft(d); setDraftState(d); };
 
+  // ?template=A or ?routine=<id|new> from the gym tab: honoured unless a session is already under way.
+  const wantTemplate = params.get("template") as TemplateId | null;
+  const wantRoutine = params.get("routine");
+  const [routineGone, setRoutineGone] = useState(false);
+  // The request in the address is handled once; the address is cleared after a navigation, so the effect
+  // can run again before it is, and would otherwise build a new draft each time.
+  const handled = useRef<string | null>(null);
   useEffect(() => {
-    if (data && !draft && !finished && !repeat) setDraft(build(data, data.suggested.id));
-  }, [data, draft, finished, repeat]);
+    if (!data || finished || repeat) return;
+    if (wantTemplate || wantRoutine) {
+      const key = `${wantTemplate ?? ""}|${wantRoutine ?? ""}`;
+      if (handled.current === key) return;
+      handled.current = key;
+      if (!draft?.startedAt) {
+        const r = wantRoutine && wantRoutine !== "new" ? data.routines.find((x) => String(x.id) === wantRoutine) : undefined;
+        if (wantRoutine && wantRoutine !== "new" && !r) setRoutineGone(true);
+        setDraft(wantRoutine === "new" ? buildRoutine(data, null) : r ? buildRoutine(data, r)
+          : build(data, wantTemplate && TEMPLATE_IDS.includes(wantTemplate) ? wantTemplate : data.suggested.id));
+      }
+      setParams((p) => { p.delete("template"); p.delete("routine"); return p; }, { replace: true });
+      return;
+    }
+    handled.current = null;
+    if (!draft) setDraft(build(data, data.suggested.id));
+  }, [data, draft, finished, repeat, wantTemplate, wantRoutine, setParams]);
   // "Run again" from the history (which has already asked before throwing away a session in progress).
   const [repeatError, setRepeatError] = useState<string | null>(null);
   useEffect(() => {
@@ -77,15 +117,19 @@ export function Gym() {
   if (!data || !draft) return <div className="grid place-items-center py-16"><Spinner /></div>;
   return draft.startedAt
     ? <Active day={data} draft={draft} setDraft={setDraft} onFinished={(f) => { setDraft(null); setFinished(f); window.scrollTo(0, 0); }} />
-    : <Setup day={data} draft={draft} setDraft={setDraft} rebuild={(tpl, fresh) => setDraft(build(data, tpl, fresh))} />;
+    : <Setup day={data} draft={draft} setDraft={setDraft} routineGone={routineGone} rebuild={(tpl, fresh) => { setRoutineGone(false); setDraft(build(data, tpl, fresh)); }} />;
 }
 
-function Setup({ day, draft, setDraft, rebuild }: { day: GymDay; draft: Draft; setDraft: (d: Draft | null) => void; rebuild: (tpl: TemplateId, fresh?: boolean) => void }) {
+function Setup({ day, draft, setDraft, rebuild, routineGone }: { day: GymDay; draft: Draft; setDraft: (d: Draft | null) => void; rebuild: (tpl: TemplateId, fresh?: boolean) => void; routineGone?: boolean }) {
   const tpl = draft.template ?? "A";
   const own = draft.template ? day.layouts?.[tpl] : undefined;
   const [swapAt, setSwapAt] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
-  const minutes = TEMPLATES[tpl].minutes;
+  const [naming, setNaming] = useState(false);
+  const [savedAs, setSavedAs] = useState<string | null>(null);
+  const onRoutine = draft.routineId != null;
+  const heading = onRoutine ? draft.routineName ?? t("gym.routine.title") : draft.template ? t(`gym.template.${tpl}`) : t("gym.free");
+  const minutes = GYM_TEMPLATES[tpl].minutes;
   const replace = (i: number, e: DraftEntry) => setDraft({ ...draft, entries: draft.entries.map((x, j) => (j === i ? e : x)) });
   // Reordering: drag a row by its handle (pointer events, so touch works too), or arrow keys on the handle.
   const listRef = useRef<HTMLUListElement>(null);
@@ -114,12 +158,16 @@ function Setup({ day, draft, setDraft, rebuild }: { day: GymDay; draft: Draft; s
     <div className="mx-auto max-w-xl space-y-4">
       <Link to="/" className="text-sm text-muted-foreground hover:underline">← {fmtDay(day.date, { weekday: "long", day: "numeric", month: "long" })}</Link>
       <div className="space-y-1">
-        <h1 className="font-display text-3xl font-medium">{t("gym.title")} · {draft.template ? t(`gym.template.${tpl}`) : t("gym.free")}</h1>
+        <h1 className="font-display text-3xl font-medium">{t("gym.title")} · {heading}</h1>
         <p className="text-sm text-muted-foreground">{draft.template && <>{t(`gym.templateAbout.${tpl}`)} · </>}{t("gym.meta", { n: draft.entries.length, min: draft.template ? minutes : Math.max(10, Math.round(draft.entries.length * 7.5 / 5) * 5) })}</p>
       </div>
       <SegmentedControl aria-label={t("gym.chooseTemplate")} className="w-full [&>button]:px-1.5" value={(draft.template ?? "") as TemplateId}
         options={TEMPLATE_IDS.map((v) => ({ value: v, label: t(`gym.templateShort.${v}`) }))}
         onChange={(v) => rebuild(v)} />
+      {routineGone && <p className="rounded-md bg-signature-soft px-3 py-2.5 text-sm text-signature-foreground">{t("gym.routine.gone")}</p>}
+      {onRoutine && <p className="text-sm text-muted-foreground">{t("gym.routine.about")}</p>}
+      {!draft.template && !onRoutine && !draft.repeatFrom && !draft.entries.length && <p className="text-sm text-muted-foreground">{t("gym.routine.newHint")}</p>}
+      {savedAs && <p role="status" className="rounded-md bg-accent px-3 py-2.5 text-sm text-accent-foreground">{t("gym.routine.saved", { name: savedAs })}</p>}
       {draft.template === day.suggested.id && !draft.repeatFrom && <p className="rounded-md bg-accent px-3 py-2.5 text-sm text-accent-foreground">{whyText(day.suggested.why)}</p>}
       {draft.repeatFrom
         ? <p className="text-sm text-muted-foreground">{t("gym.repeatFrom", { date: fmtDay(draft.repeatFrom, { day: "numeric", month: "short" }) })}{draft.template && <> · <button type="button" className="underline" onClick={() => rebuild(tpl)}>{own ? t("gym.useOwn") : t("gym.reset")}</button></>}</p>
@@ -127,7 +175,7 @@ function Setup({ day, draft, setDraft, rebuild }: { day: GymDay; draft: Draft; s
         ? <p className="text-sm text-muted-foreground">{t("gym.own", { date: fmtDay(draft.ownFrom, { day: "numeric", month: "short" }) })} · <button type="button" className="underline" onClick={() => rebuild(tpl, true)}>{t("gym.reset")}</button></p>
         : own
           ? <p className="text-sm"><button type="button" className="text-muted-foreground underline" onClick={() => rebuild(tpl)}>{t("gym.useOwn")}</button></p>
-          : !Object.keys(day.layouts ?? {}).length && <p className="text-sm text-muted-foreground">{t("gym.ownHint")}</p>}
+          : draft.template && !Object.keys(day.layouts ?? {}).length && <p className="text-sm text-muted-foreground">{t("gym.ownHint")}</p>}
       {day.logged.length > 0 && <p className="text-sm text-muted-foreground">{t("gym.loggedToday")} <Link to="/gym/history" className="underline">{t("gym.history")}</Link></p>}
 
       <Card className="p-0">
@@ -153,12 +201,19 @@ function Setup({ day, draft, setDraft, rebuild }: { day: GymDay; draft: Draft; s
       </Card>
 
       <Button className="h-12 w-full text-base" disabled={!draft.entries.length} onClick={() => { setDraft({ ...draft, startedAt: Date.now() }); window.scrollTo(0, 0); }}>{t("gym.start")}</Button>
+      {!onRoutine && draft.entries.length > 0 && <Button variant="outline" className="h-11 w-full" onClick={() => setNaming(true)}>{t("gym.routine.saveAs")}</Button>}
       <p className="text-center text-sm text-muted-foreground">
         {t("gym.recent")}: {t("gym.recentCount", { done: day.recent.done, planned: Math.max(day.recent.planned, day.recent.done) })} · <Link to="/gym/history" className="underline">{t("gym.history")}</Link>
       </p>
 
+      <RoutineDialog open={naming} title={t("gym.routine.saveAs")} onClose={() => setNaming(false)}
+        onSave={async (name, tag) => {
+          const r = await saveAsRoutine(name, tag, layoutOf(draft));
+          setDraft({ ...draft, template: null, ownFrom: null, repeatFrom: null, routineId: r.id, routineName: r.name });
+          setSavedAs(r.name); setNaming(false);
+        }} />
       <SwapDialog day={day} draft={draft} at={swapAt} onClose={() => setSwapAt(null)} onPick={(i, e) => { replace(i, e); setSwapAt(null); }} />
-      <PickDialog open={adding} title={t("gym.addTitle")} day={day} suggestions={TEMPLATES[tpl].extras} onClose={() => setAdding(false)}
+      <PickDialog open={adding} title={t("gym.addTitle")} day={day} suggestions={draft.template ? GYM_TEMPLATES[tpl].extras : []} onClose={() => setAdding(false)}
         onPick={(id) => { setDraft({ ...draft, entries: [...draft.entries, entryFor(id, null, null, day.last[id])] }); setAdding(false); }} />
     </div>
   );
@@ -225,6 +280,7 @@ function Active({ day, draft, setDraft, onFinished }: { day: GymDay; draft: Draf
     if (open && !window.confirm(t("gym.finishConfirm"))) return;
     const input = toInput(draft);
     if (!input.entries.length) { setDraft(null); return; }
+    markGymUsed();
     setSaving(true);
     try {
       const res = await api<{ improvements: Improvement[] }>("/gym/sessions", { body: input });
@@ -240,7 +296,7 @@ function Active({ day, draft, setDraft, onFinished }: { day: GymDay; draft: Draf
       {/* Sticks under the top bar or the status bar (--app-sticky-top, AppShell); the strip above it is filled so nothing shows through there. */}
       <div className="sticky top-[var(--app-sticky-top,0px)] z-10 -mx-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-background px-4 py-2 before:absolute before:inset-x-0 before:bottom-full before:h-[var(--app-sticky-top,0px)] before:bg-background">
         <div className="min-w-0 flex-1">
-          <div className="font-semibold">{draft.template ? t(`gym.template.${draft.template}`) : t("gym.free")}</div>
+          <div className="font-semibold">{draft.routineName ?? (draft.template ? t(`gym.template.${draft.template}`) : t("gym.free"))}</div>
           <div className="text-xs text-muted-foreground tabular-nums">
             {clock(now - (draft.startedAt ?? now))} · {t("gym.exerciseOf", { n: current, total: draft.entries.length })}
           </div>
@@ -271,7 +327,7 @@ function Active({ day, draft, setDraft, onFinished }: { day: GymDay; draft: Draf
       <button type="button" className="w-full py-2 text-sm text-muted-foreground underline" onClick={() => { if (window.confirm(t("gym.discardConfirm"))) setDraft(null); }}>{t("gym.discard")}</button>
 
       <SwapDialog day={day} draft={draft} at={swapAt} onClose={() => setSwapAt(null)} onPick={(i, ne) => { update(i, () => ne); setSwapAt(null); setFocus({ e: i, s: 0 }); }} />
-      <PickDialog open={adding} title={t("gym.addTitle")} day={day} suggestions={draft.template ? TEMPLATES[draft.template].extras : []} onClose={() => setAdding(false)}
+      <PickDialog open={adding} title={t("gym.addTitle")} day={day} suggestions={draft.template ? GYM_TEMPLATES[draft.template].extras : []} onClose={() => setAdding(false)}
         onPick={(id) => { setDraft({ ...draft, entries: [...draft.entries, entryFor(id, null, null, day.last[id])] }); setFocus({ e: draft.entries.length, s: 0 }); setAdding(false); }} />
     </div>
   );
@@ -455,7 +511,7 @@ function Stepper({ what, value, step, decimals, onChange, className }: { what: s
 
 function SwapDialog({ day, draft, at, onClose, onPick }: { day: GymDay; draft: Draft; at: number | null; onClose: () => void; onPick: (i: number, e: DraftEntry) => void }) {
   const e = at == null ? null : draft.entries[at];
-  const ranked = e && draft.template ? TEMPLATES[draft.template].slots.find((s) => s.pattern === e.slot)?.choices ?? [] : [];
+  const ranked = e && draft.template ? GYM_TEMPLATES[draft.template].slots.find((s) => s.pattern === e.slot)?.choices ?? [] : [];
   const options = e ? alternatives(e.exercise, ranked) : [];
   return (
     <PickDialog open={e != null} title={t("gym.swapTitle")} intro={t("gym.swapBody")} day={day} suggestions={options} onClose={onClose}
@@ -473,7 +529,7 @@ function SwapDialog({ day, draft, at, onClose, onPick }: { day: GymDay; draft: D
 function PickDialog({ open, title, intro, day, suggestions, onClose, onPick }: { open: boolean; title: string; intro?: string; day: GymDay; suggestions: string[]; onClose: () => void; onPick: (id: string) => void }) {
   const [q, setQ] = useState("");
   useEffect(() => { if (open) setQ(""); }, [open]);
-  const own = Object.keys(day.last).filter((id) => id.startsWith("x:"));
+  const own = [...new Set([...Object.keys(day.last).filter((id) => id.startsWith("x:")), ...(day.own ?? []).map((o) => customId(o.name))])];
   const all = [...EXERCISES.map((e) => e.id), ...own];
   const query = q.trim().toLocaleLowerCase();
   const list = query ? all.filter((id) => matchesSearch(id, q)).slice(0, 30) : suggestions;
@@ -508,6 +564,9 @@ function PickDialog({ open, title, intro, day, suggestions, onClose, onPick }: {
 
 function Done({ f }: { f: Finished }) {
   const navigate = useNavigate();
+  const [naming, setNaming] = useState(false);
+  const [savedAs, setSavedAs] = useState<string | null>(null);
+  const canSave = !f.input.routineId && !!f.input.layout?.length && !savedAs;
   const minutes = f.input.startedAt && f.input.finishedAt ? Math.round((f.input.finishedAt - f.input.startedAt) / 60000) : null;
   const tons = volume(f.input.entries) / 1000;
   const first = !f.input.entries.some((e) => f.last[e.exercise]);
@@ -539,10 +598,14 @@ function Done({ f }: { f: Finished }) {
           ) : <p className="text-sm text-muted-foreground">{first ? t("gym.firstTime") : t("gym.noBetter")}</p>}
         </Card>
       )}
+      {savedAs && <p role="status" className="rounded-md bg-accent px-3 py-2.5 text-sm text-accent-foreground">{t("gym.routine.saved", { name: savedAs })}</p>}
       <div className="flex gap-2">
         <Button className="h-12 flex-1" onClick={() => navigate("/")}>{t("gym.done")}</Button>
         <Link to="/gym/history" className="inline-flex h-12 items-center rounded-md border border-border px-4 text-sm">{t("gym.history")}</Link>
       </div>
+      {canSave && <Button variant="outline" className="h-11 w-full" onClick={() => setNaming(true)}>{t("gym.routine.saveAs")}</Button>}
+      <RoutineDialog open={naming} title={t("gym.routine.saveAs")} onClose={() => setNaming(false)}
+        onSave={async (name, tag) => { const r = await saveAsRoutine(name, tag, f.input.layout ?? []); setSavedAs(r.name); setNaming(false); }} />
     </div>
   );
 }

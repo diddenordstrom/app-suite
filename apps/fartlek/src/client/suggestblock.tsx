@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { PhaseWarningsNote, RacePaceCard, RacePaceNote } from "./racepace";
 import { phaseWarnings, type RacePaceView } from "@/shared/racephase";
 import { api, useFreshApi } from "./http";
-import { lang, t, tn, WEEKDAY_LONG } from "./i18n";
+import { t, tn, WEEKDAY_LONG } from "./i18n";
 import { useFmt, useSettings } from "./prefs";
 import { Badge, Button, Dialog, ErrorText, Field, Input, Select, Spinner, cn } from "./ui";
 import { blockName, fmtDay } from "./bits";
@@ -11,8 +11,6 @@ import { BlockWarnings, useBlockWeeks, WeekEditor } from "./blockeditor";
 import { RaceRoad } from "./raceroad";
 import type { RaceRoad as Road } from "@/shared/raceplan";
 import { addDays, weekNumber, weekday, type ISODate } from "@/shared/dates";
-import { sessionText } from "@/shared/blocktext";
-import { isTimed } from "@/shared/nextweek";
 import { BLOCK, evaluateBlock, weekKm, type BlockEval, type BlockSeed, type BlockSuggestion, type BlockTry, type RaceChunk, type WeekRole } from "@/shared/blockplan";
 import { diffPlans, workoutWeeks, type DayChange, type PlanDiff } from "@/shared/planrange";
 import { COACH } from "@/shared/coach";
@@ -42,13 +40,11 @@ type SugOk = SugBase & { ok: true; seed: BlockSeed; suggestion: BlockSuggestion;
   road: Road | null; back: { days: number; km: number } | null; farRace: { name: string; date: ISODate; weeksToRace: number; planFrom: ISODate } | null };
 type SugRes = SugBase & (
   | { ok: false; reason: "block"; block: Block }
-  | { ok: false; reason: "race"; race: Race }
   | Omit<SugOk, keyof SugBase>);
 
 /** What "Använd blocket" wrote and what it replaced, for undo. */
 export interface BlockApplied { id: number; blockIds?: number[]; ids: number[]; removed: Workout[]; targetsBefore: unknown[]; planBefore?: unknown[]; from: ISODate; to: ISODate }
 
-const stepLang = lang === "sv" ? "sv" : "en";
 const growthPct = Math.round((COACH.weekGrowth - 1) * 100);
 const pctText = (g: number | null) => (g == null ? "" : `${signedInt(g * 100)} %`);
 const lastWeekOf = (seed: Pick<BlockSeed, "startWeek" | "weeks">) => addDays(seed.startWeek, (seed.weeks - 1) * 7);
@@ -213,8 +209,7 @@ function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, m
       <div className="space-y-3">
         {picker}
         <p className="text-sm text-muted-foreground">
-          {data.reason === "block" ? t("blk.refused.block", { name: blockName(data.block) })
-            : t("blk.refused.race", { name: data.race.name, date: fmtDay(data.race.date, { day: "numeric", month: "short", year: "numeric" }), weeks: BLOCK.raceWindowWeeks })}
+          {t("blk.refused.block", { name: blockName(data.block) })}
         </p>
         <div className="flex justify-end"><Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button></div>
       </div>
@@ -601,22 +596,16 @@ function BlockCharts({ seed, ev, stacked }: { seed: BlockSeed; ev: BlockEval; st
   );
 }
 
-/* ---------- Footer: block text, how it chose, buttons ---------- */
+/* ---------- Footer: how it chose, buttons ---------- */
 
 function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onClose, onReset, onApply, applyLabel }: {
   seed: BlockSeed; s: BlockSuggestion; weeks: SuggestItem[][]; edited: boolean; busy: boolean; replaces: number;
   onBack?: () => void; onClose: () => void; onReset: () => void; onApply: () => void; applyLabel: string;
 }) {
-  const fmt = useFmt();
   const lines = useSimLines(seed, s);
-  const text = weeks.map((items, i) => `${t("plan.weekShort", { week: weekNumber(addDays(seed.startWeek, i * 7)) })}: ${items.map((x) => sessionText({ type: x.type, distanceKm: isTimed(x.type) ? null : x.km, durationMin: x.durationMin, zone2: false, steps: x.steps }, fmt.units, stepLang)).join(", ") || "–"}`).join("\n");
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-2 text-sm">
-        <details className="min-w-0">
-          <summary className="cursor-pointer text-primary">{t("next.blockText")}</summary>
-          <pre className="mt-2 whitespace-pre-wrap rounded-md border border-border bg-muted px-3 py-2 font-mono text-xs">{text}</pre>
-        </details>
         <details className="min-w-0">
           <summary className="cursor-pointer text-primary">{t("next.how")}</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
@@ -638,8 +627,6 @@ function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onClose, onRes
 
 type RpRes =
   | { ok: false; reason: "nothingLeft" }
-  | { ok: false; reason: "race"; race: Race }
-  | { ok: false; reason: "extendBlocked"; block: Block }
   | { ok: true; block: Block; seed: BlockSeed; suggestion: BlockSuggestion; replaces: Workout[]; diff: PlanDiff; extend: number; compressed: { by: "block" | "race"; name: string } | null; done: { km: number; weeks: number; sick: boolean; days: Record<ISODate, number> }; goal: number | null; before: { weekStart: ISODate; km: number }[]; today: ISODate; race: Race | null; raceDays: ISODate[]; racePace: RacePaceView | null };
 
 /** The input the engine is called with: which weeks, how many to add, lighter or not. "Räkna om resten" is the plain call. */
@@ -662,9 +649,7 @@ export function ReplanDialog({ block, options = {}, startWith = "engine", onClos
       {!data && !error && <Spinner className="text-muted-foreground" />}
       {data && !data.ok && (
         <p className="text-sm text-muted-foreground">
-          {data.reason === "nothingLeft" ? t("rp.nothingLeft")
-            : data.reason === "extendBlocked" ? t("rp.extendBlocked", { name: blockName(data.block) })
-            : t("rp.race", { name: data.race.name, date: fmtDay(data.race.date, { day: "numeric", month: "short" }) })}
+          {t("rp.nothingLeft")}
         </p>
       )}
       {data?.ok && data.racePace?.question && <RacePaceCard view={data.racePace} onAnswered={() => setRev(rev + 1)} />}

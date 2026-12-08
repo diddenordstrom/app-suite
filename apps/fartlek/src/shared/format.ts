@@ -72,6 +72,3 @@ export function parsePace(s: string, units: Units): number | null {
   return units === "imperial" ? sec / KM_PER_MI : sec;
 }
 
-export function paceFromSpeed(metersPerSec: number | null | undefined): number | null {
-  return metersPerSec && metersPerSec > 0 ? 1000 / metersPerSec : null;
-}

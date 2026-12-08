@@ -18,6 +18,7 @@ import type { BlockSuggestion, WeekRole } from "../shared/blockplan";
 import type { RaceRoad } from "../shared/raceplan";
 import type { CrossDay } from "../shared/types";
 import type { TuningOverrides } from "../shared/tuning";
+import { r1 } from "../shared/num";
 
 export interface SimInput {
   /** Run km per week before the plan starts, oldest first (the last one is the week before). Up to 26 weeks. */
@@ -75,7 +76,6 @@ export interface SimResult {
 
 const ORIGIN = "http://localhost:5173";
 const MAX_WEEKS = 40;
-const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** A week's km over its run days: the long run about a third, one faster run, the rest easy. */
 export function runsOf(km: number, days: ISODate[], longDay: ISODate) {

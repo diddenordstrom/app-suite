@@ -1,12 +1,13 @@
 import { addDays, daysBetween, type ISODate } from "./dates";
 import { noLighterAfterRace, projectVolumes, raceChunks, RECOVERY, recoveryRoles, recoveryRow, withRecovery, type BlockSeed, type RecoveryRace, type Tolerance, type WeekRole } from "./blockplan";
 import { longFor, longRun, NEXT } from "./nextweek";
-import { TAPER_WEEKS } from "./blocks";
 import { RACE_PHASE, wipOf } from "./racephase";
-import { HALF_M, MARATHON_M } from "./racemodels";
+import { type RaceKind } from "./distances";
 import type { BlockKind } from "./types";
 import type { StepRefs } from "./steps";
 import { awayRoles, type AwayWeek } from "./away";
+import { TAPER } from "./tuning";
+import { clamp, floorHalf } from "./num";
 
 /*
  * The race plan (docs/decisions/fartlek-race-plan-skeleton.md): for an A marathon or half, a skeleton of typed weeks with a km
@@ -14,7 +15,7 @@ import { awayRoles, type AwayWeek } from "./away";
  * ladder per week, never `suggestBlock`, `weeksFor`, `evaluateBlock` or `fitWeeks`. Sessions are still made one block at a time.
  */
 
-export type RaceKind = "marathon" | "half";
+export { raceKindOf, type RaceKind } from "./distances";
 export type PlanPhase = "base" | "build" | "specific" | "taper" | "race" | "recovery";
 export const PLAN_PHASES: readonly PlanPhase[] = ["base", "build", "specific", "taper", "race", "recovery"];
 
@@ -23,7 +24,7 @@ export const RACE_PLAN = {
   /** An A race of this kind this many weeks away (race week included) or closer gets a plan. */
   windowWeeks: { marathon: 40, half: 20 } as Record<RaceKind, number>,
   /** The taper week and the race week. */
-  taperWeeks: TAPER_WEEKS,
+  taperWeeks: TAPER.weeks,
   phases: {
     marathon: { anchor: 20, specific: [4, 6], build: [6, 8], baseMin: 2, minWeeks: 12, ideal: [16, 18] },
     half: { anchor: 8, specific: [2, 4], build: [3, 5], baseMin: 1, minWeeks: 8, ideal: [10, 12] },
@@ -61,15 +62,9 @@ export const RACE_PLAN = {
 export const suggestedCap = (provenKm: number, kind: RaceKind = "marathon") =>
   provenKm > 0 ? Math.floor((provenKm * RACE_PLAN.capSuggest[kind]) / RACE_PLAN.capRoundKm + 1e-9) * RACE_PLAN.capRoundKm : null;
 
-/** Marathon or half within 1 km; null for any other distance. */
-export const raceKindOf = (km: number): RaceKind | null =>
-  Math.abs(km - MARATHON_M / 1000) <= 1 ? "marathon" : Math.abs(km - HALF_M / 1000) <= 1 ? "half" : null;
-
 /** Weeks to the race from `weekStart`, the race week being 1 (as `racePlanFor` and the race phase count). After the race: 0, −1, … */
 export { wipOf };
 
-const floorHalf = (n: number) => Math.floor(n * 2) / 2 + 0;
-const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 
 /* ---------- The marathon's long-run track (docs/decisions/fartlek-marathon-long-run-plan.md) ---------- */
 

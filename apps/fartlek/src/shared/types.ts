@@ -9,10 +9,6 @@ export interface User {
   name: string | null;
 }
 
-export function displayName(u: Pick<User, "name" | "email" | "sub">): string {
-  return u.name || u.email || u.sub;
-}
-
 /** HR zone upper bounds in bpm for zones 1–4 (zone 5 is everything above). */
 export type ZoneBounds = [number, number, number, number];
 
@@ -20,7 +16,7 @@ export interface Settings {
   units: Units;
   weekStart: WeekStart;
   timezone: string;
-  /** Days the runner usually trains, 0 = Sunday. Used to place quick-add and suggested sessions. */
+  /** Days the runner usually trains, 0 = Sunday. Used to place suggested sessions. */
   runDays: number[];
   /** Day the long run goes on, 0 = Sunday. A preference: when it isn't a run day, the last run day is used. */
   longRunDay: number;
@@ -189,20 +185,20 @@ export type BlockKind = (typeof BLOCK_KINDS)[number];
 /** A training block: `weeks` whole weeks from `startWeek` (a week start). Workouts belong to it by date. */
 export interface Block {
   id: number; kind: BlockKind; name: string | null; startWeek: ISODate; weeks: number; note: string | null;
-  /** Minutes a week of other sports the coach counts; null = the mean of the last weeks (shared/coach.ts). */
-  crossMin: number | null;
   /** Run km the block aims at over all its weeks; null = none set (docs/decisions/fartlek-block-goals.md). */
   goalKm: number | null;
 }
 /** Sessions a block's "key sessions" count (races are reminders, not part of a block's plan). */
 export const BLOCK_KEY_TYPES: WorkoutType[] = ["long", "threshold", "intervals"];
 
+/** One weigh-in. */
+export interface BodyWeight { date: ISODate; kg: number }
 export interface Threshold { id: number; effectiveDate: ISODate; paceSecPerKm: number | null; hr: number | null }
 
 export const PAIN_AREAS = ["calf", "knee", "shin", "foot", "hip", "achilles", "hamstring", "back", "other"] as const;
 export interface PainEntry { id: number; date: ISODate; activityId: string | null; area: string; level: number; note: string | null }
 
-/** The daily check-in. Only soreness feeds today's form; old sleep and mood columns stay in the database unused. */
+/** The daily check-in. Only soreness feeds today's form; sleep comes from Garmin (`Wellness.sleepScore`). */
 export interface Checkin { date: ISODate; soreness: number | null; feel: "fresh" | "normal" | "heavy" | null; note: string | null }
 
 export interface Wellness {

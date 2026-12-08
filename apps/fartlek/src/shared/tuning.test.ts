@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { build, daysFor, type Shape, type WeekSeed } from "./nextweek";
-import { longShareAt, parseTuning, resolveTuning, TUNE, TUNE_FIELDS, TUNE_RANGE, tune, withTuning } from "./tuning";
+import { longShareAt, parseTuning, resolveTuning, TAPER, TUNE, TUNE_FIELDS, TUNE_RANGE, tune, withTuning } from "./tuning";
 
 type Range = { min: number; max: number; step: number };
 type Tree = { [k: string]: number | Range | Tree };
@@ -15,6 +15,11 @@ function inside(values: Tree, range: Tree, path = ""): string[] {
 }
 
 describe("tuning", () => {
+  it("tries taper depths that walk the Races page's cut range, the taper week 20 points above the race week", () => {
+    expect(TAPER.depths).toEqual([[0.8, 0.6], [0.75, 0.55], [0.7, 0.5], [0.65, 0.45], [0.6, 0.4], [0.55, 0.35]]);
+    expect(1 - TAPER.depths[0][1]).toBeCloseTo(TAPER.cut[0]);
+    expect(1 - TAPER.depths.at(-2)![1]).toBeCloseTo(TAPER.cut[1]);
+  });
   it("keeps every default inside its range", () => {
     expect(inside(TUNE as unknown as Tree, TUNE_RANGE as unknown as Tree)).toEqual([]);
   });
@@ -80,7 +85,7 @@ describe("overrides", () => {
     expect(withTuning({ daysFromKm: { d4: 35 } }, () => daysFor(30))).toBe(3);
     const REFS = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
     const seed = { weekStart: "2026-11-16", runDays: [1, 2, 3, 4, 5, 6, 0], longRunDay: 0, refs: REFS } as unknown as WeekSeed;
-    const shape = { km: 50, longKm: 15, tempo: null, thr: [{ reps: 3, min: 8, rest: 2 }], crossMin: 0 } as unknown as Shape;
+    const shape = { km: 50, longKm: 15, tempo: null, thr: [{ reps: 3, min: 8, rest: 2 }] } as unknown as Shape;
     const easyRuns = () => build(seed, shape).filter((i) => i.type === "easy").length;
     expect(withTuning({ easy: { ofLong: 0.8 } }, easyRuns)).toBeLessThan(withTuning({ easy: { ofLong: 0.3 } }, easyRuns));
   });

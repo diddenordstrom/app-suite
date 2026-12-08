@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween, isoWeek, range, weekNumber, weekStartOf, monthEnd } from "./dates";
 import { fmtPace, fmtDuration, parseGoalTime, parsePace, fmtDist, fmtNum } from "./format";
-import { parseWeekLine, parseBlock, placeSessions } from "./parser";
 import { matchWeek } from "./matching";
 import { summarizeWeek, summarizeMonth } from "./compliance";
 import { activityLoad, edwardsTrimp, formPct, formState, plannedDayLoad, pmc, plannedLoad, sportOf } from "./load";
 import { easyScore, countsAsEasy, zoneOf, zoneSecsFromStream, zonesFromLthr, zonesFromMaxHr, intensityDistribution } from "./zones";
 import { intervalLaps, rangeCheck, thresholdOn, sessionPoint, proposeThreshold } from "./threshold";
 import { painTrends, trendOf, readiness, goalPace, neededThreshold, countdown, type ReadinessInput } from "./recovery";
-import { displayName, parseSettings, DEFAULT_SETTINGS, type Activity, type Workout, type Wellness } from "./types";
+import { parseSettings, DEFAULT_SETTINGS, type Activity, type Workout, type Wellness } from "./types";
 
 const act = (p: Partial<Activity> & { id: string; date: string; km?: number }): Activity => ({
   name: "Run", typeKey: "running", startTimeLocal: `${p.date} 07:00:00`, distanceM: (p.km ?? 0) * 1000, durationS: (p.km ?? 0) * 330,
@@ -33,10 +32,6 @@ describe("week numbers", () => {
 });
 
 describe("types", () => {
-  it("displayName falls back", () => {
-    expect(displayName({ name: null, email: "a@b", sub: "x" })).toBe("a@b");
-    expect(displayName({ name: null, email: null, sub: "x" })).toBe("x");
-  });
   it("settings validation", () => {
     expect(parseSettings({ ...DEFAULT_SETTINGS, zones: [120, 140, 155, 170] })).not.toBeNull();
     expect(parseSettings({ ...DEFAULT_SETTINGS, zones: [140, 120, 155, 170] })).toBeNull();
@@ -63,30 +58,6 @@ describe("dates + format", () => {
     expect(fmtDist(1234.5, "metric", 1, "en-GB")).toBe("1234.5 km");
     expect(fmtNum(12, 0, 1, "sv-SE")).toBe("12");
     expect(fmtNum(12.4, 0, 1, "sv-SE")).toBe("12,4");
-  });
-});
-
-describe("quick-add parser", () => {
-  it("old syntax", () => {
-    const w = parseWeekLine("6 zone 2, 9 tröskel; 15 long run");
-    expect(w.sessions.map((s) => [s.type, s.distance])).toEqual([["easy", 6], ["threshold", 9], ["long", 15]]);
-  });
-  it("long run zone 2, decimals, durations, totals, backoff", () => {
-    expect(parseWeekLine("15 long run zone 2").sessions[0]).toMatchObject({ type: "long", zone2: true });
-    expect(parseWeekLine("6,5 easy").sessions[0].distance).toBe(6.5);
-    expect(parseWeekLine("45min easy").sessions[0]).toMatchObject({ durationMin: 45, distance: null });
-    expect(parseWeekLine("4 20").totals).toEqual({ runs: 4, distance: 20 });
-    const b = parseWeekLine("5 easy, 10 lång ... backoff");
-    expect(b.backoff).toBe(true);
-    expect(b.sessions).toHaveLength(2);
-    expect(parseWeekLine("6 wibble").errors).toHaveLength(1);
-  });
-  it("blocks are one line per week", () => {
-    expect(parseBlock("6 easy\n8 easy, 12 long\n")).toHaveLength(2);
-  });
-  it("places long run on last usual day", () => {
-    const days = placeSessions("2026-11-02", parseWeekLine("6 easy, 9 threshold, 15 long").sessions, [2, 4, 0]);
-    expect(days).toEqual(["2026-11-03", "2026-11-05", "2026-11-08"]);
   });
 });
 

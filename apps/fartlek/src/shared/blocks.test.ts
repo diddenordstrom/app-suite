@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { summarizeWeek, type WeekSummary } from "./compliance";
 import { blockEnd, blockOn, CATCHUP_TAG, checkEdges, longestStep, markSpikes, raceHints, spikeLimitOf, spikeOf, summarizeBlock } from "./blocks";
-import { applyBlockText, blockText, weekText, type WeekState } from "./blocktext";
-import { parseWeekLine } from "./parser";
 import { addDays, weekStartOf } from "./dates";
 import type { Activity, Block, Workout } from "./types";
 
@@ -15,11 +13,7 @@ const wo = (p: Partial<Workout> & { date: string }): Workout => ({
   id: nextId++, type: "easy", distanceKm: null, durationMin: null, zone2: false, sport: null, notes: null, status: "planned", skipReason: null,
   manualActivityId: null, manualUnlinked: false, steps: null, blueprint: null, ...p,
 });
-const block = (p: Partial<Block> & { id: number; startWeek: string; weeks: number }): Block => ({ kind: "base", name: null, note: null, crossMin: null, goalKm: null, ...p });
-const state = (weekStart: string, workouts: Workout[], today: string, acts: Activity[] = [], target: WeekState["target"] = null): WeekState => {
-  const s = summarizeWeek(weekStart, workouts, acts, target, today);
-  return { weekStart, finished: addDays(weekStart, 6) < today, sessions: s.sessions, target };
-};
+const block = (p: Partial<Block> & { id: number; startWeek: string; weeks: number }): Block => ({ kind: "base", name: null, note: null, goalKm: null, ...p });
 
 describe("block edges", () => {
   const blocks = [block({ id: 1, startWeek: "2026-11-02", weeks: 4 }), block({ id: 2, startWeek: "2026-11-30", weeks: 2 }), block({ id: 3, startWeek: "2026-12-14", weeks: 3 }), block({ id: 4, startWeek: "2027-02-01", weeks: 2 })];
@@ -73,89 +67,6 @@ describe("long-run step", () => {
     const w3 = summarizeWeek("2026-11-09", [wo({ date: "2026-11-15", type: "long", distanceKm: 14 })], [], null, today);
     markSpikes([w1, w3]);
     expect(w3.sessions[0].spike).toEqual({ km: 14, refKm: 10, pct: 0.4 });
-  });
-});
-
-describe("block text", () => {
-  const today = "2026-11-11";
-  const monday = (n: number) => addDays("2026-11-02", n * 7);
-
-  it("serialises one line per week, ✓ on finished weeks", () => {
-    const weeks = [
-      state(monday(0), [wo({ date: monday(0), distanceKm: 6 }), wo({ date: addDays(monday(0), 3), type: "threshold", distanceKm: 9 })], today),
-      state(monday(1), [wo({ date: addDays(monday(1), 6), type: "long", distanceKm: 15, zone2: true }), wo({ date: monday(1), durationMin: 45 })], today, [], { km: null, minutes: null, note: "backoff" }),
-      state(monday(2), [], today, [], { km: 20, minutes: null, note: "4 runs" }),
-      state(monday(3), [], today),
-    ];
-    expect(blockText(weeks, "metric")).toBe("✓ 6 easy, 9 threshold\n45min easy, 15 long run zone 2 backoff\n4 20\n-");
-    expect(weekText(weeks[0], "imperial")).toBe("3.7 easy, 5.6 threshold");
-    for (const line of blockText(weeks, "metric").split("\n")) expect(parseWeekLine(line).errors).toEqual([]);
-  });
-
-  it("keeps unchanged weeks untouched and pairs changed sessions by type", () => {
-    const easy = wo({ date: addDays(monday(1), 1), distanceKm: 6, notes: "with Anna" });
-    const thr = wo({ date: addDays(monday(1), 4), type: "threshold", distanceKm: 9 });
-    const long = wo({ date: addDays(monday(1), 6), type: "long", distanceKm: 11 });
-    const weeks = [
-      state(monday(0), [wo({ date: monday(0), distanceKm: 8 })], today),
-      state(monday(1), [easy, thr, long], today),
-      state(monday(2), [wo({ date: addDays(monday(2), 1), distanceKm: 6 })], today),
-    ];
-    const text = "✓ 8 easy\n6 easy, 10 threshold, 13 long run\n6 easy";
-    const r = applyBlockText(weeks, 3, text, [2, 4, 0], "metric");
-    expect(r.errors).toEqual([]);
-    expect(r.weeks.map((w) => w.state)).toEqual(["locked", "changed", "unchanged"]);
-    expect(r.ops).toEqual([
-      { op: "update", id: thr.id, distanceKm: 10, durationMin: null, zone2: false },
-      { op: "update", id: long.id, distanceKm: 13, durationMin: null, zone2: false },
-    ]);
-    expect(r.weeks[1]).toMatchObject({ beforeKm: 26, afterKm: 29 });
-  });
-
-  it("writes and reads a cross session's sport; a line that names none keeps it", () => {
-    const swim = wo({ date: addDays(monday(2), 3), type: "cross", sport: "swim", durationMin: 30 });
-    const weeks = [state(monday(2), [swim], today)];
-    expect(blockText(weeks, "metric", "sv")).toBe("30min simning");
-    expect(parseWeekLine("45min yoga, sim").sessions).toMatchObject([{ type: "cross", durationMin: 45, sport: "yoga" }, { type: "cross", sport: "swim" }]);
-    expect(applyBlockText(weeks, 1, "30min annat", [2, 4, 0], "metric").ops).toEqual([]);
-    expect(applyBlockText(weeks, 1, "30min cykel", [2, 4, 0], "metric").ops).toEqual([
-      { op: "update", id: swim.id, distanceKm: null, durationMin: 30, zone2: false, sport: "bike" },
-    ]);
-  });
-
-  it("places new sessions on free run days and only deletes planned, unlinked ones", () => {
-    const done = wo({ date: "2026-11-10", type: "intervals", distanceKm: 8 });
-    const planned = wo({ date: "2026-11-12", type: "intervals", distanceKm: 8 });
-    const weeks = [state(monday(1), [done, planned, wo({ date: "2026-11-15", type: "long", distanceKm: 12 })], today, [act({ id: "r", date: "2026-11-10", km: 8, thresholdFlag: true })])];
-    const r = applyBlockText(weeks, 1, "12 long run, 6 easy, 5 easy", [2, 4, 0], "metric");
-    expect(r.ops).toEqual([
-      { op: "delete", id: planned.id },
-      { op: "create", date: "2026-11-12", type: "easy", distanceKm: 6, durationMin: null, zone2: false },
-      { op: "create", date: "2026-11-09", type: "easy", distanceKm: 5, durationMin: null, zone2: false },
-    ]);
-    expect(r.weeks[0].changes.find((c) => c.op === "keep")).toMatchObject({ type: "intervals", date: "2026-11-10" });
-  });
-
-  it("ignores edits to finished weeks with a warning; line count sets the length", () => {
-    const weeks = [state(monday(0), [wo({ date: monday(0), distanceKm: 8 })], today), state(monday(1), [], today), state(monday(2), [wo({ date: monday(2), distanceKm: 5 })], today)];
-    const r = applyBlockText(weeks, 2, "✓ 10 easy\n6 easy\n- backoff", [2, 4, 0], "metric");
-    expect(r.length).toBe(3);
-    expect(r.weeks[0]).toMatchObject({ state: "locked", warnings: [{ key: "bt.lockedEdit" }] });
-    expect(r.weeks[2].state).toBe("added");
-    expect(r.ops.filter((o) => o.op === "delete")).toHaveLength(1);
-    expect(r.ops).toContainEqual({ op: "target", weekStart: monday(2), target: { km: null, minutes: null, note: "backoff" } });
-    const shorter = applyBlockText(weeks, 3, "✓ 8 easy", [2], "metric");
-    expect(shorter.weeks.map((w) => w.state)).toEqual(["locked", "removed", "removed"]);
-    expect(shorter.ops).toEqual([]);
-  });
-
-  it("totals lines set the week target; parse errors block the save", () => {
-    const weeks = [state(monday(2), [], today)];
-    expect(applyBlockText(weeks, 1, "4 30", [2], "metric").ops).toEqual([{ op: "target", weekStart: monday(2), target: { km: 30, minutes: null, note: "4 runs" } }]);
-    const bad = applyBlockText(weeks, 1, "6 wibble", [2], "metric");
-    expect(bad.errors[0]).toMatchObject({ key: "bt.lineError", params: { week: 1 } });
-    expect(bad.ops).toEqual([]);
-    expect(applyBlockText(weeks, 1, "\n\n", [2], "metric").errors).toEqual([{ key: "bt.empty" }]);
   });
 });
 

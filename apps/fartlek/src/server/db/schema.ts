@@ -286,8 +286,6 @@ export const blocks = sqliteTable("blocks", {
   startWeek: text("start_week").notNull(),
   weeks: integer("weeks").notNull(),
   note: text("note"),
-  /** Minutes a week of other sports the coach counts in this block; null = the mean of the last weeks. */
-  crossMin: integer("cross_min"),
   /** Run km the block aims at over all its weeks (docs/decisions/fartlek-block-goals.md); null = no goal set. */
   goalKm: real("goal_km"),
 }, (t) => [index("blocks_user_start").on(t.userId, t.startWeek)]);
@@ -361,12 +359,17 @@ export const activityLogs = sqliteTable("activity_logs", {
 export const checkins = sqliteTable("checkins", {
   userId: userRef(),
   date: text("date").notNull(),
-  sleep: integer("sleep"),
   soreness: integer("soreness"),
-  mood: integer("mood"),
   /** How the body feels before a key session on a low-form day: fresh / normal / heavy (decision fartlek-today). */
   feel: text("feel"),
   note: text("note"),
+}, (t) => [primaryKey({ columns: [t.userId, t.date] })]);
+
+/** Body weight, one row per day it was entered (docs/decisions/fartlek-body-weight.md). Newest on or before a date is the weight on that date. */
+export const bodyWeights = sqliteTable("body_weights", {
+  userId: userRef(),
+  date: text("date").notNull(),
+  kg: real("kg").notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.date] })]);
 
 export const wellness = sqliteTable("wellness", {
@@ -399,6 +402,30 @@ export const morningPush = sqliteTable("morning_push", {
 });
 
 /**
+ * A routine of the runner's own next to Fartlek's templates (docs/decisions/fartlek-gym-module.md). `tag` says
+ * what it trains (legs, upper, full, other), so the run week can tell when legs are a bad idea.
+ */
+export const gymRoutines = sqliteTable("gym_routines", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: userRef(),
+  name: text("name").notNull(),
+  tag: text("tag").notNull().default("other"),
+  /** JSON `LayoutEntry[]` (shared/gymplan.ts). */
+  layout: text("layout").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, (t) => [index("gym_routines_user").on(t.userId)]);
+
+/** How the runner's own exercise (`x:<name>`) is loaded and trained, so progression and stats treat it right. */
+export const gymExercises = sqliteTable("gym_exercises", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: userRef(),
+  name: text("name").notNull(),
+  load: text("load").notNull(),
+  pattern: text("pattern").notNull(),
+  step: real("step").notNull(),
+}, (t) => [uniqueIndex("gym_exercises_user_name").on(t.userId, t.name)]);
+
+/**
  * A gym session logged in Fartlek or imported (docs/decisions/fartlek-gym-module.md). `clientId` is made on
  * the phone when the session starts (or `bolt:<stamp>` for an import), so a resend saves it once.
  */
@@ -420,6 +447,8 @@ export const gymSessions = sqliteTable("gym_sessions", {
   source: text("source").notNull().default("fartlek"),
   /** JSON `LayoutEntry[]`: the session as it stood when finished, skipped exercises included (shared/gymplan.ts). */
   layout: text("layout"),
+  /** The runner's own routine it was started from; finishing the session makes its layout the routine's. */
+  routineId: integer("routine_id").references(() => gymRoutines.id, { onDelete: "set null" }),
 }, (t) => [uniqueIndex("gym_sessions_client").on(t.userId, t.clientId), index("gym_sessions_user_date").on(t.userId, t.date)]);
 
 /** One set of a gym session. `exercise` is a catalogue id (shared/gym.ts) or `x:<name>`. */

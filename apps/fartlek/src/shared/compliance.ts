@@ -3,6 +3,7 @@ import { addDays, type ISODate } from "./dates";
 import { matchWeek, type Match } from "./matching";
 import { KEY_TYPES, type Activity, type Msg, type Workout } from "./types";
 import type { ZoneSecs } from "./zones";
+import { r1 } from "./num";
 
 /**
  * Week and month "on track" judgement (D11, D13). Tolerant by design:
@@ -65,7 +66,6 @@ export function easySessionShare(sessions: SessionView[], zonesOf: (a: Activity)
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export function plannedKmOf(w: Workout): number {
   if (w.distanceKm != null) return w.distanceKm;
@@ -107,10 +107,10 @@ export function summarizeWeek(
     });
 
   const active = workouts.filter((w) => w.status !== "dropped" && w.type !== "rest");
-  const plannedKm = round1(sum(active.map(plannedKmOf)));
+  const plannedKm = r1(sum(active.map(plannedKmOf)));
   const plannedMin = sum(active.map((w) => w.durationMin ?? (w.distanceKm ?? 0) * 6));
   const runs = activities.filter((a) => a.isRun);
-  const actualKm = round1(sum(runs.map((a) => a.distanceM)) / 1000);
+  const actualKm = r1(sum(runs.map((a) => a.distanceM)) / 1000);
   const actualMin = Math.round(sum(activities.map((a) => a.durationS)) / 60);
   const targetKm = target?.km ?? (plannedKm || null);
   const keyPlanned = active.filter((w) => KEY_TYPES.includes(w.type)).length;
@@ -124,7 +124,7 @@ export function summarizeWeek(
   else if (phase === "future") status = "upcoming";
   else {
     const ratio = targetKm ? actualKm / targetKm : 1;
-    if (targetKm) reasons.push({ key: "reason.kmOf", params: { actual: actualKm, target: round1(targetKm), pct: Math.round(ratio * 100) } });
+    if (targetKm) reasons.push({ key: "reason.kmOf", params: { actual: actualKm, target: r1(targetKm), pct: Math.round(ratio * 100) } });
     if (keyPlanned) reasons.push({ key: "reason.keyOf", params: { done: keyDone, planned: keyPlanned } });
     if (targetKm && ratio > 1 + OVERREACH) {
       status = "overreaching";
@@ -148,8 +148,8 @@ export interface MonthSummary { plannedKm: number; actualKm: number; runs: numbe
 
 /** Month is judged on volume across its weeks; a single behind week does not make it behind. */
 export function summarizeMonth(weeks: WeekSummary[], finished: boolean): MonthSummary {
-  const plannedKm = round1(sum(weeks.map((w) => w.targetKm ?? 0)));
-  const actualKm = round1(sum(weeks.map((w) => w.actualKm)));
+  const plannedKm = r1(sum(weeks.map((w) => w.targetKm ?? 0)));
+  const actualKm = r1(sum(weeks.map((w) => w.actualKm)));
   const runs = sum(weeks.map((w) => w.runs));
   const weeksBehind = weeks.filter((w) => w.status === "behind").length;
   const reasons: Msg[] = [];

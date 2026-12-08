@@ -5,6 +5,7 @@ import { BusyButton, Button, Card, CardTitle, EmptyState, ErrorText, IconButton,
 import { fmtDay } from "../bits";
 import { locale, t } from "../i18n";
 import { exName, loadDraft, saveDraft, setsText, useOutbox } from "../gymlog";
+import { GymHeader } from "../gymroutine";
 import type { GymSessionFull, GymSummary } from "@/shared/gymplan";
 
 const cap = (x: string) => x.charAt(0).toLocaleUpperCase(locale) + x.slice(1);
@@ -20,9 +21,10 @@ export function GymHistory() {
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
+      <GymHeader />
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{t("gym.history")}</h1>
-        <Link to="/gym" className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{t("gym.newSession")}</Link>
+        <h2 className="text-lg font-semibold">{t("gym.history")}</h2>
+        <Link to="/gym/session" className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{t("gym.newSession")}</Link>
       </div>
       {waiting > 0 && <p className="rounded-md bg-signature-soft px-3 py-2 text-sm text-signature-foreground">{t("gym.pending", { n: waiting })}</p>}
       <ErrorText>{error ?? del.error}</ErrorText>
@@ -34,7 +36,7 @@ export function GymHistory() {
                 <div className="flex items-center gap-2 py-1 pr-1 pl-4">
                   <button type="button" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} className="min-w-0 flex-1 py-2 text-left">
                     <span className="block font-medium">
-                      {cap(fmtDay(s.date, { weekday: "short", day: "numeric", month: "short" }))} · {s.template ? t(`gym.template.${s.template}`) : s.name ?? t("gym.free")}
+                      {cap(fmtDay(s.date, { weekday: "short", day: "numeric", month: "short" }))} · {s.routineName ?? (s.template ? t(`gym.template.${s.template}`) : s.name ?? t("gym.free"))}
                       {s.source === "bolt" && <span className="text-xs font-normal text-muted-foreground"> · {t("gym.source.bolt")}</span>}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">{t("gym.summary", { sets: s.sets, exercises: s.exercises.map(exName).join(", ") })}</span>
@@ -62,7 +64,7 @@ function SessionDetail({ id }: { id: number }) {
   const again = () => {
     if (loadDraft()?.startedAt && !window.confirm(t("gym.repeatConfirm"))) return;
     saveDraft(null);
-    navigate(`/gym?repeat=${data.id}`);
+    navigate(`/gym/session?repeat=${data.id}`);
   };
   return (
     <div className="space-y-3 px-4 pb-3">

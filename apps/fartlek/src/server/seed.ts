@@ -8,7 +8,7 @@ import { syncProvider } from "./sync";
 import { ctxFor } from "./analysis";
 import { ensureBands } from "./bands";
 import { parseSteps, plannedFromSteps, type StepRefs } from "../shared/steps";
-import { saveSession } from "./gym";
+import { saveOwnExercise, saveRoutine, saveSession } from "./gym";
 import { templateEntries } from "../shared/gymplan";
 import { exercise } from "../shared/gym";
 import { zonesFromLthr } from "../shared/zones";
@@ -56,6 +56,9 @@ export function seedDemoPlan(db: Db, userId: number, today: ISODate) {
     if (!count(db, t.thresholds, userId)) {
       tx.insert(t.thresholds).values({ userId, effectiveDate: addDays(today, -18 * 7), paceSecPerKm: 295, hr: 168 }).run();
       tx.insert(t.thresholds).values({ userId, effectiveDate: addDays(today, -6 * 7), paceSecPerKm: 287, hr: 169 }).run();
+    }
+    if (!tx.select().from(t.bodyWeights).where(eq(t.bodyWeights.userId, userId)).limit(1).get()) {
+      [[-18 * 7, 78.2], [-12 * 7, 77.4], [-6 * 7, 76.6], [-7, 75.9]].forEach(([d, kg]) => tx.insert(t.bodyWeights).values({ userId, date: addDays(today, d!), kg: kg! }).run());
     }
     if (!count(db, t.painEntries, userId)) {
       const longRuns = repo.listActivities(db, userId, { from: addDays(today, -40) }).filter((a) => a.name === "Long run").slice(0, 3).reverse();
@@ -115,4 +118,11 @@ export function seedDemoGym(db: Db, userId: number, today: ISODate) {
       });
     }
   }
+  // One routine of the demo runner's own and one own exercise, so the gym tab shows both kinds.
+  saveOwnExercise(db, userId, { name: "Sled push", load: "kg", pattern: "knee_double", step: 10 });
+  saveRoutine(db, userId, null, { name: "Upper body, short", tag: "upper", entries: [
+    { exercise: "bench_press", slot: "push", scheme: { sets: 3, low: 5, high: 8 } },
+    { exercise: "seated_row", slot: "pull_h", scheme: { sets: 3, low: 8, high: 12 } },
+    { exercise: "face_pull", slot: "rear_delt", scheme: { sets: 2, low: 12, high: 15 } },
+  ] });
 }

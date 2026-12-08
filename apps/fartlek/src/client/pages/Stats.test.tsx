@@ -34,13 +34,13 @@ const data: StatsResponse = {
   threshold: { pace: 285, low: 275, high: 295 },
   target: { pace: 306, low: 296, high: 317, raceName: "Marathon", distanceKm: 42.195, goalSeconds: 12900 },
   runs: runsA, runsB,
-  // Eight weeks to week 48 (this one), then two planned ahead; the last grows 25 % on the two before.
+  // Eight weeks to week 48 (this one), then two planned ahead; the last (50 km) is over the engine's cap of 44.
   weeks: Array.from({ length: 10 }, (_, i) => {
     const weekStart = addDays("2026-10-05", 7 * i);
     const future = i > 7, current = i === 7;
     return {
       weekStart, week: 41 + i, km: future ? 0 : current ? 20 : 40 + i, plannedKm: i >= 4 ? (i === 9 ? 50 : 40) : null, current, future,
-      longestKm: future ? 0 : 16 + i, intensity: future ? { low: 0, mid: 0, high: 0 } : { low: 3600 * 4, mid: 1800, high: 900 }, ramp: i === 9 ? 0.25 : null,
+      longestKm: future ? 0 : 16 + i, intensity: future ? { low: 0, mid: 0, high: 0 } : { low: 3600 * 4, mid: 1800, high: 900 }, overCap: i === 9 ? 44 : null,
     };
   }),
   blocks: [{ id: 3, name: "Build", startWeek: "2026-11-09", weeks: 6 }],
@@ -85,7 +85,7 @@ describe("Statistik page", () => {
     const html = render(data);
     expect(html).toMatch(/Km per vecka|Km per week/);
     expect(html).toMatch(/planerat till v50|planned to w50/);
-    expect(html).toMatch(/v50: planen växer 25 %|w50: the plan grows 25 %/);
+    expect(html).toMatch(/v50: planen har 50,0 km, mer än de 44,0 km|w50: the plan has 50.0 km, more than the 44.0 km/);
     expect(html).toMatch(/Build · (pågår|ongoing)/);
     expect(html).toMatch(/Längsta pass per vecka|Longest run per week/);
     expect(html).toMatch(/Fördelning per vecka|Split per week/);

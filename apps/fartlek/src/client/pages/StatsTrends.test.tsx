@@ -25,10 +25,11 @@ const data = {
   cs: { tests: [], latest: null, olderTest: null },
   best: { pending: 0, allTime: [], block: null, rolling, gapShare: null },
   vo2max: { points: [], latest: null, change8w: null },
-  log: { fuel: [], fuelAdvice: { gPerH: 60, reason: { key: "fuel.reason.start" } }, srpe: [], durability: [] },
+  log: { fuel: [], fuelAdvice: { gPerH: 60, reason: { key: "fuel.reason.start" } }, durability: [] },
   pain: { trends: [], entries: [] },
   wellness: days.map((d) => ({ date: d, hrvWeeklyAvg: d >= "2026-11-01" ? 62 : 58, hrvLastNight: null, hrvBaselineLow: 50, restingHr: d >= "2026-11-01" ? 48 : 50, bodyBatteryMax: null, sleepScore: null })),
   checkins: [],
+  weights: [],
   monthly: [{ month: "2026-09-01", km: 150, partial: false }, { month: "2026-10-01", km: 170, partial: false }, { month: "2026-11-01", km: 120, partial: true }],
   quality: { fromKm: 56, needDays: 5, week: { weekStart: "2026-11-16", km: 26.5, days: 4, sessions: 1, share: 0.18 }, sub: null, thirdFromKm: 77, thirdDays: 6, short: null, forecast: { weekStart: "2027-07-05", km: 57, race: "Vårmaran" } },
   blocks: [

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation, type RouteObject } from "react-router-dom";
 import { ActiveGymBar } from "./gympill";
 import { AppShell, Badge, Button, Card, DemoBanner, DemoSignIn, Logo, WhatsNew, type NavItem } from "./ui";
@@ -17,6 +18,10 @@ import { Stats } from "./pages/Stats";
 import { Settings } from "./pages/Settings";
 import { Gym } from "./pages/Gym";
 import { GymHistory } from "./pages/GymHistory";
+import { GymRoutines } from "./pages/GymRoutines";
+import { GymStats } from "./pages/GymStats";
+import { useSettings } from "./prefs";
+import { useGymUser } from "./gymlog";
 import { ScrollMemory } from "./scrollmemory";
 
 const Icon = ({ d }: { d: string }) => (
@@ -30,10 +35,15 @@ const RunnerIcon = () => (
   </svg>
 );
 
-const nav = (): NavItem[] => [
+/** A dumbbell: two plates each side of a bar. */
+const GymIcon = () => <Icon d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12" />;
+
+/** The gym tab sits between Activities and Statistics, only for a runner who uses the gym (gymlog.ts, useGymUser). */
+const nav = (gym: boolean): NavItem[] => [
   { to: "/", tour: "nav-home", label: t("nav.home"), icon: <Icon d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /> },
   { to: "/plan", tour: "nav-plan", label: t("nav.plan"), icon: <Icon d="M4 5h16v15H4zM4 9h16M8 3v4M16 3v4" /> },
   { to: "/activities", tour: "nav-activities", label: t("nav.activities"), icon: <RunnerIcon /> },
+  ...(gym ? [{ to: "/gym", tour: "nav-gym", label: t("nav.gym"), icon: <GymIcon /> }] : []),
   { to: "/stats", tour: "nav-stats", label: t("nav.stats"), badge: t("nav.new"), icon: <Icon d="M4 20V10M10 20V4M16 20v-7M22 20H2" /> },
   { to: "/settings", tour: "nav-settings", label: t("nav.settings"), icon: <GearIcon className="size-5" />, desktopOnly: true },
 ];
@@ -54,8 +64,10 @@ export const routes: RouteObject[] = [{
     { path: "/stats", element: <Stats /> },
     { path: "/trends", element: <TrendsRedirect /> },
     { path: "/settings", element: <Settings /> },
-    { path: "/gym", element: <Gym /> },
+    { path: "/gym", element: <GymRoutines /> },
     { path: "/gym/history", element: <GymHistory /> },
+    { path: "/gym/stats", element: <GymStats /> },
+    { path: "/gym/session", element: <Gym /> },
     { path: "*", element: <NotFound /> },
   ],
 }];
@@ -70,12 +82,7 @@ export function App() {
     <FartlekTours>
     <OnboardingAuto demo={demoMode} />
     <WhatsNew app="Fartlek" entries={NEWS} />
-      <AppShell
-        title="Fartlek"
-        logo={Logo}
-        nav={nav()}
-        mainClassName="max-w-7xl"
-        viewTransition
+      <Shell
         footer={
           <div className="space-y-2 text-xs text-muted-foreground">
             {devMode && <Badge tone="warning">{t("shell.devMode")}</Badge>}
@@ -88,11 +95,18 @@ export function App() {
         {demoMode && <DemoBanner onEnd={logout} />}
         <Outlet />
         <ActiveGymBar />
-      </AppShell>
+      </Shell>
     </FartlekTours>
     </SyncProvider>
     </SettingsProvider>
   );
+}
+
+/** The app's shell; inside the settings, which say whether the gym tab shows. */
+function Shell({ footer, children }: { footer: ReactNode; children: ReactNode }) {
+  const { settings, loaded } = useSettings();
+  const gym = useGymUser(settings.gymDays, loaded);
+  return <AppShell title="Fartlek" logo={Logo} nav={nav(gym)} mainClassName="max-w-7xl" viewTransition footer={footer}>{children}</AppShell>;
 }
 
 function NotFound() {

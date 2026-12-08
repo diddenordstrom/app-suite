@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { tShared } from "@homelab/i18n";
 import { Dialog } from "./Dialog";
 import { Button } from "./components";
@@ -26,14 +26,41 @@ export interface NewsEntry {
 export const newsSeenId = (e: NewsEntry) => `news-${e.id}`;
 
 /**
+ * A new user: the first-login tour (`after`) isn't done and no note was ever seen. Someone who pressed
+ * "Show the tour again" also lacks the tour, but keeps the notes they read, so they don't count as new.
+ */
+export const isNewUser = (seen: string[], after: string) => !seen.includes(after) && !seen.some((id) => id.startsWith("news-"));
+
+/**
+ * What the popup does with what the user has seen. Nothing while seen is loading or the first-login
+ * tour isn't done. `wasNew`: the user was new earlier in this visit and has just finished or skipped
+ * that tour; every entry there is now is marked seen instead of shown, since a new user learns the app
+ * from the tour, not from notes about changes they never lived through. Later entries show as usual.
+ * Everyone else gets the newest entry once.
+ */
+export function whatsNewFor(seen: string[] | null, entries: NewsEntry[], after: string, wasNew: boolean): { show: NewsEntry | null; markSeen: string[] } {
+  if (!seen || !seen.includes(after)) return { show: null, markSeen: [] };
+  if (wasNew) return { show: null, markSeen: entries.map(newsSeenId).filter((id) => !seen.includes(id)) };
+  const latest = entries[0];
+  return { show: latest && !seen.includes(newsSeenId(latest)) ? latest : null, markSeen: [] };
+}
+
+/**
  * Shows the newest entry once, when it hasn't been seen and no tour is running. `after`: only for
- * users who have finished that tour (a brand-new user gets the first-login tour, not release notes).
+ * users who have finished that tour; a user who was new when it ran never gets the entries there were
+ * then (see `whatsNewFor`).
  */
 export function WhatsNew({ app, entries, after = "onboarding" }: { app: string; entries: NewsEntry[]; after?: string }) {
   const { seen, active, start, markSeen } = useTour();
   const [closed, setClosed] = useState(false);
-  const latest = entries[0];
-  if (!latest || closed || !seen || active || !seen.includes(after) || seen.includes(newsSeenId(latest))) return null;
+  const [wasNew, setWasNew] = useState(false);
+  if (!wasNew && seen && isNewUser(seen, after)) setWasNew(true);
+  const { show: latest, markSeen: toMark } = whatsNewFor(seen, entries, after, wasNew);
+  const toMarkKey = toMark.join(",");
+  useEffect(() => {
+    if (toMarkKey) toMarkKey.split(",").forEach(markSeen);
+  }, [toMarkKey, markSeen]);
+  if (!latest || closed || active) return null;
 
   const close = () => { setClosed(true); markSeen(newsSeenId(latest)); };
   const showMe = () => { close(); if (latest.tour) void Promise.resolve(latest.tour()).then(start).catch(() => {}); };

@@ -14,6 +14,7 @@ import { TrendsSkeleton } from "../skeletons";
 import { Badge, BarChart, Card, CardTitle, ChartCard, ErrorText, InfoTip, LineChart, SegmentedControl, Sparkline, cn, useAutoTour, type ChartHeadline } from "../ui";
 import { trendsTour } from "../guide";
 import { SameSessionTrends, outlineLabel, sameSessionProgress, useSameSessions } from "../samesession";
+import { fmtKg } from "../gymlog";
 import { DurabilityCard } from "../durabilitycard";
 import { SpeedCard, Vo2maxBody } from "../perf";
 import { blockName, fmtDay, painArea } from "../bits";
@@ -374,6 +375,11 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
               series={[{ key: "rhr", label: t("signal.rhr"), color: "var(--chart-2)", points: wellness.map((w) => ({ x: ms(w.date), y: w.restingHr })) }]} />
           </ChartCard>
         </div>
+        <ChartCard title={t("weight.chartTitle")} info={t("weight.chartInfo")}
+          sub={data.weights.length ? t("weight.current", { kg: fmtKg(data.weights.at(-1)!.kg) }) : undefined}>
+          <LineChart height={170} {...chart} yFormat={fmtKg} emptyText={t("weight.empty")}
+            series={[{ key: "kg", label: t("weight.title"), color: "var(--chart-3)", points: data.weights.map((w) => ({ x: ms(w.date), y: w.kg })) }]} />
+        </ChartCard>
         <Card>
           <CardTitle>{t("pain.last5")}</CardTitle>
           {data.pain.trends.length ? (

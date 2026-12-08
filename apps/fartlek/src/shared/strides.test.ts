@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { sessionText } from "./blocktext";
 import { plannedLoad } from "./load";
 import { addStrides, NEXT, type SuggestItem, type WeekSeed } from "./nextweek";
 import { suggestWeek } from "./blockplan";
-import { parseWeekLine } from "./parser";
-import { flattenSteps, hasStrides, parseSteps, resolveTarget, STRIDES, stepsText, stridesOf, withStrides, type StepRefs } from "./steps";
+import { flattenSteps, parseSteps, resolveTarget, STRIDES, stepsText, stridesOf, withStrides, type StepRefs, type WorkoutSteps } from "./steps";
+
+/** Whether any step is strides. */
+const hasStrides = (s: WorkoutSteps | null) => !!s?.items.some((it) => it.kind === "repeat" && it.work.target?.kind === "strides");
 import { intervalsDoc } from "./intervalsdoc";
 
 const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
@@ -40,24 +41,6 @@ describe("strides in step text", () => {
     expect(stridesOf(withStrides({ km: 7 }, 8))).toEqual({ base: { km: 7, target: { kind: "easy" } }, reps: 8 });
     expect(stridesOf(parseSteps("7 km lugnt, 6x30 s strides / 1 min jogg", "metric").steps)).toBeNull();
     expect(hasStrides(parseSteps("7 km lugnt, 6x30 s strides / 1 min jogg", "metric").steps)).toBe(true);
-  });
-});
-
-describe("`+ strides` in the block text", () => {
-  it("turns into steps and back", () => {
-    const w = parseWeekLine("8 lugnt + strides, 9 tröskel, 16 long + 8 strides");
-    expect(w.errors).toEqual([]);
-    expect(w.sessions[0]).toMatchObject({ type: "easy", distance: 8 });
-    expect(parseSteps(w.sessions[0].stepsText!, "metric").steps).toEqual(withStrides({ km: 8 }));
-    expect(parseSteps(w.sessions[2].stepsText!, "metric").steps).toEqual(withStrides({ km: 16 }, 8));
-    expect(sessionText({ type: "easy", distanceKm: 9.3, durationMin: null, zone2: false, steps: withStrides({ km: 8 }) }, "metric", "sv")).toBe("8 lugnt + strides");
-    expect(sessionText({ type: "easy", distanceKm: 9.3, durationMin: null, zone2: false, steps: withStrides({ km: 8 }, 8) }, "metric", "en")).toBe("8 easy + 8 strides");
-    expect(parseWeekLine("45min easy + strides").sessions[0]).toMatchObject({ durationMin: 45 });
-  });
-
-  it("only goes on easy and long runs", () => {
-    expect(parseWeekLine("9 tröskel + strides").errors[0]?.key).toBe("parse.stridesOnEasy");
-    expect(parseWeekLine("8 easy + 30 strides").errors[0]?.key).toBe("parse.badStrides");
   });
 });
 

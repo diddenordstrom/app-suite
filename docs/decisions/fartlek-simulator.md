@@ -3,7 +3,7 @@ title: Fartlek's plan simulator runs the whole road for a made-up runner
 summary: "npm run sim" and POST /api/sim put a runner described in JSON into an in-memory database and run Skapa block block after block up to the race through the real app, every session run as planned, to compare the engine with other plans without touching the code; a first comparison with a free 12-week intermediate marathon plan
 type: decision
 status: accepted
-updated: 2026-12-03
+updated: 2026-12-07
 ---
 
 # Fartlek's plan simulator
@@ -17,7 +17,7 @@ Asked for by the user on 2026-11-25, to compare the engine with other plans "wit
 - **Runs at the planned load** (since 2026-11-30): each simulated run takes the time that gives it the load the planner counted on, so simulated form is planned form; the table shows the deepest form of each week and its form at the end (`end`). See [form window](fartlek-form-window.md).
 - **Caveat: form runs deeper than in real data.** The made-up runs get a fixed heart rate per session type, and their load digs form deeper (about −30 % in build weeks) than real runs of the same km often do, so the form guard brakes the simulated plan earlier than the real one. Read volume and long runs as a lower bound.
 - **Output:** every week's block, role, phase, run km, long run, sessions as short codes, the deepest form and fitness, race-day form, and what the planner asked along the way.
-- **Two doors:** `npm run sim -w apps/fartlek -- sim/<runner>.json` (add `--json` for the raw result), and `POST /api/sim` for a signed-in user (`?format=text` for the table). The endpoint reads and writes nothing of the caller's, runs one simulation at a time per server, and uses the default engine tuning, not the caller's.
+- **Two doors:** `npm run sim -w apps/fartlek -- sim/<runner>.json` (add `--json` for the raw result), and `POST /api/sim` for a signed-in user (`?format=text` for the table). *Changed 2026-12-07:* `POST /api/sim` is admin only and refused in the demo, since no screen uses it and any visitor could otherwise start a run that keeps the CPU busy; `POST /api/scenarios` (the Compare page) is unchanged. The endpoint reads and writes nothing of the caller's, runs one simulation at a time per server, and uses the default engine tuning, not the caller's.
 
 ## First comparison: a free 12-week intermediate marathon plan
 
