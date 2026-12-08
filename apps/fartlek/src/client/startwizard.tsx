@@ -9,7 +9,7 @@ import { addDays, todayIn } from "@/shared/dates";
 import { LEVELS, type Approach, type Level, type Settings } from "@/shared/types";
 
 type Source = "garmin" | "intervals" | "self";
-const STEPS = ["profile", "race", "week", "data"] as const;
+const STEPS = ["level", "approach", "race", "week", "data"] as const;
 const DISTANCES = [5, 10, 21.0975, 42.195];
 
 const daysOf = (level: Level, s: Settings): WeekDays => ({
@@ -33,8 +33,8 @@ function Choice<T extends string>({ value, options, onChange, label }: { value: 
 }
 
 /**
- * The start wizard (docs/decisions/fartlek-light-mode.md): profile, race, the week and where runs come from, in four
- * short steps with a default on each, so "Nästa" all the way works. New accounts get it once and can't click it away;
+ * The start wizard (docs/decisions/fartlek-light-mode.md): one question per step (level, approach, race, the week,
+ * where runs come from) with a default on each, so "Nästa" all the way works. New accounts get it once and can't click it away;
  * anyone can start it again from Settings (`dismissable`).
  */
 export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?: () => void }) {
@@ -74,16 +74,16 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
         </div>
         {step === 0 && <p className="text-sm text-muted-foreground">{t("wizard.welcome")}</p>}
 
-        {kind === "profile" && (
+        {kind === "level" && (
+          <Choice label={t("wizard.level.title")} value={level} onChange={pickLevel}
+            options={LEVELS.map((l) => ({ value: l, title: t(`wizard.level.${l}`), text: t(`wizard.level.${l}Text`, { km: PROFILES[l].startKm, long: PROFILES[l].longKm }) }))} />
+        )}
+
+        {kind === "approach" && (
           <>
-            <FieldGroup label={t("wizard.level")}>
-              <Choice label={t("wizard.level")} value={level} onChange={pickLevel}
-                options={LEVELS.map((l) => ({ value: l, title: t(`wizard.level.${l}`), text: t(`wizard.level.${l}Text`, { km: PROFILES[l].startKm, long: PROFILES[l].longKm }) }))} />
-            </FieldGroup>
-            <FieldGroup label={t("wizard.approach")}>
-              <Choice label={t("wizard.approach")} value={approach} onChange={setApproach}
-                options={(["careful", "normal"] as const).map((a) => ({ value: a, title: t(`wizard.approach.${a}`), text: t(`wizard.approach.${a}Text`) }))} />
-            </FieldGroup>
+            <p className="text-sm text-muted-foreground">{t("wizard.approach.text")}</p>
+            <Choice label={t("wizard.approach.title")} value={approach} onChange={setApproach}
+              options={(["careful", "normal"] as const).map((a) => ({ value: a, title: t(`wizard.approach.${a}`), text: t(`wizard.approach.${a}Text`) }))} />
           </>
         )}
 
