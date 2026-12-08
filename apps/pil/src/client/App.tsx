@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { Gang } from "./pages/Gang";
 import { Match } from "./pages/Match";
 import { NewMatch } from "./pages/NewMatch";
+import { Statistik } from "./pages/Statistik";
 import { Home, Start } from "./pages/Start";
 
 export function App() {
@@ -11,6 +12,7 @@ export function App() {
       <Route path="/start" element={<Start />} />
       <Route path="/g/:code" element={<Gang />} />
       <Route path="/g/:code/ny" element={<NewMatch />} />
+      <Route path="/g/:code/statistik/:playerId?" element={<Statistik />} />
       <Route path="/g/:code/match/:id" element={<Match />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

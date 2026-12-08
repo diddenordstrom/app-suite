@@ -1,5 +1,6 @@
 import type { Gang, MatchConfig, Player } from "@/shared/api";
 import { t } from "./i18n";
+import type { GangMatch } from "./matchCache";
 
 export type { Gang, Player };
 
@@ -46,3 +47,5 @@ export const updatePlayer = (code: string, id: string, patch: { name?: string; a
   call<Player>("PATCH", `${gangPath(code)}/players/${encodeURIComponent(id)}`, patch);
 export const putMatch = (code: string, m: MatchConfig) => call<unknown>("PUT", `${gangPath(code)}/matches/${encodeURIComponent(m.id)}`, m);
 export const deleteMatch = (code: string, id: string) => call<unknown>("DELETE", `${gangPath(code)}/matches/${encodeURIComponent(id)}`);
+export const getMatches = (code: string, since?: number) =>
+  call<GangMatch[]>("GET", `${gangPath(code)}/matches${since === undefined ? "" : `?since=${since}`}`);

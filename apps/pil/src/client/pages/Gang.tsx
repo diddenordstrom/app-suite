@@ -10,6 +10,8 @@ import { InviteDialog } from "../components/InviteDialog";
 import { PlayerList } from "../components/PlayerList";
 import { readActive } from "../activeMatch";
 import { scoreSummary } from "../match/play";
+import { RecentMatches, StatsLink, TopList } from "../components/GangStats";
+import { useGangMatches } from "../useGangMatches";
 import { PencilIcon, PlusIcon, QrIcon } from "../components/icons";
 
 export function Gang() {
@@ -19,6 +21,8 @@ export function Gang() {
   const [error, setError] = useState<ApiError | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [inviting, setInviting] = useState(false);
+  const { matches } = useGangMatches(code);
+  const [now] = useState(() => Date.now());
 
   useEffect(() => {
     let live = true;
@@ -78,6 +82,10 @@ export function Gang() {
       )}
 
       <Link to={`/g/${code}/ny`} className="inline-flex h-14 items-center justify-center gap-2 rounded-[14px] bg-primary text-lg font-bold text-primary-foreground shadow-primary hover:opacity-90"><PlusIcon />{t("gang.newMatch")}</Link>
+
+      <TopList code={code} players={gang.players} matches={matches} now={now} />
+      <StatsLink code={code} />
+      <RecentMatches players={gang.players} matches={matches} now={now} />
 
       <PlayerList code={code} players={gang.players} onChange={(players) => setGang({ ...gang, players })} />
 
