@@ -350,7 +350,7 @@ function Result({ session, state, name, others, previousBest, onUndo, onPick, on
       { label: t("training.tile.hitRate"), value: pct(CLOCK_TARGETS, state.darts), sub: t("training.tile.hitRateSub", { hits: CLOCK_TARGETS, darts: state.darts }) },
       { label: t("training.tile.perNumber"), value: fmtNum(state.darts / CLOCK_TARGETS, 1, locale), sub: t("training.tile.perNumberSub", { total: CLOCK_TARGETS }) },
       { label: t("training.tile.firstDart"), value: t("training.ofTotal", { n: state.dartsPerTarget.filter((d) => d === 1).length, total: CLOCK_TARGETS }), sub: t("training.tile.firstDartSub") },
-      { label: t("training.tile.slowest"), value: clockTarget(ring, slow), sub: t("training.tile.slowestSub", { count: state.dartsPerTarget[slow] }) },
+      { label: t("training.tile.slowest"), value: clockTarget(ring, slow), sub: state.dartsPerTarget[slow] === 1 ? t("training.tile.slowestSub.one") : t("training.tile.slowestSub", { count: state.dartsPerTarget[slow] }) },
     ];
   } else if (state.mode === "bobs27") {
     const bestRound = state.rounds.find((r) => r.target === state.bestDouble);

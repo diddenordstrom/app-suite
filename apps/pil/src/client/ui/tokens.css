@@ -34,7 +34,7 @@
 
 /* The dartboard drawing, the same in both modes: it is a board, not a theme. */
 :root {
-  --board-rim: #26212c;
+  --board-rim: light-dark(#26212c, #3a3342);
   --board-dark: #26212c;
   --board-light: #efe3c8;
   --board-red: #c43d3d;

@@ -90,7 +90,7 @@ export function Board({ cricket, disabled, turnDarts, onDart, highlight: target 
           className="block shrink-0 select-none"
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setPress(null)}
         >
-          <circle r={VIEW - 1} fill="var(--board-rim)" />
+          <circle r={VIEW - 1} fill="var(--board-rim)" stroke="var(--border)" strokeWidth={1} />
           {SEGMENTS.map((s, k) => (
             <path key={k} d={s.d} fill={s.fill} stroke="var(--board-wire)" strokeWidth={0.5} opacity={(counts(s.n, cricket) ? 1 : 0.3) * (isLit(target, s.n, s.mult) ? 1 : 0.28)} />
           ))}

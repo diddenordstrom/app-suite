@@ -49,7 +49,7 @@ export const en = {
   "app.pil.tag": "Darts scorer",
   "app.pil.lead": "Manual darts scoring for your group. Tap the board, every dart is stored and the statistics build up over time for the whole group.",
   "app.pil.f1": "Join a group with a code, no account",
-  "app.pil.f2": "Scores both 501 and cricket, one phone is enough to play",
+  "app.pil.f2": "Scores 501, 301 and Cricket, one phone is enough",
   "app.pil.f3": "Statistics per group: averages, checkouts and who is on form",
 
   "preview.etapp.trip": "Roadtrip Norway",
@@ -181,8 +181,8 @@ export const sv: Record<keyof typeof en, string> = {
   "app.pil.tag": "Dartpoäng",
   "app.pil.lead": "Manuell dartpoängräkning för ditt gäng. Tryck på tavlan, varje pil sparas och statistiken byggs upp för hela gänget.",
   "app.pil.f1": "Gå med i ett gäng med en kod, utan konto",
-  "app.pil.f2": "Spelar både 501 och cricket, en telefon räcker för att spela",
-  "app.pil.f3": "Statistik per gäng: snitt, checkouts och vem som är i form",
+  "app.pil.f2": "Räknar 501, 301 och Cricket, en telefon räcker",
+  "app.pil.f3": "Statistik per gäng: snitt, utgångar och vem som är i form",
 
   "preview.etapp.trip": "Bilresa Norge",
   "preview.etapp.days": "7 dagar",
@@ -231,7 +231,7 @@ export const sv: Record<keyof typeof en, string> = {
   "preview.pil.score": "501 · leg 3",
   "preview.pil.alt": "En pågående match på en gemensam resultattavla, med gängets statistik nedanför",
   "preview.pil.avg": "Snitt per spelare, alla matcher",
-  "preview.pil.checkouts": "Checkouts den här månaden",
+  "preview.pil.checkouts": "Utgångar den här månaden",
 
   "foundation.title": "Samma grund under alla appar",
   "foundation.lead": "Apparna delar teknik och design, så de känns som en familj. Det som skiljer dem åt är varje apps egen signaturfärg.",
