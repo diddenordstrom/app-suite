@@ -23,6 +23,7 @@ import { MoreMenu } from "../moremenu";
 import { PlanSkeleton } from "../skeletons";
 import { ActivityLink, slide } from "../transitions";
 import { AwayDialog, AwayMark, awayOn } from "../away";
+import { ManualLogDialog } from "../manuallog";
 import type { AwayPeriod } from "@/shared/away";
 
 type Dialog =
@@ -400,6 +401,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   // Same weekday next week, since that is the usual target.
   const [copyTo, setCopyTo] = useState(workout ? addDays(workout.date, 7) : "");
   const [skipReason, setSkipReason] = useState(workout?.skipReason ?? "");
+  const [logging, setLogging] = useState(false);
   const initialSteps = stepsTextFor(workout?.steps ?? null, fmt.units);
   const [stepsTxt, setStepsTxt] = useState(initialSteps);
   const parsedSteps = useParsedSteps(stepsTxt);
@@ -432,9 +434,20 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   const weekEnd = addDays(week.weekStart, 6);
   const tomorrow = addDays(date, 1);
 
+  const canLog = !!workout && !!session && !session.activity && workout.type !== "rest" && workout.status === "planned" && workout.date <= todayDate;
+  // Logging the session replaces this dialog rather than opening on top of it.
+  if (logging && workout) return <ManualLogDialog workout={workout} onClose={() => setLogging(false)} onSaved={onSaved} />;
+
   return (
     <Dialog open onClose={onClose} title={workout ? t("session.title") : t("session.new", { date: fmtDay(date) })} className="sm:max-w-2xl">
       <div className="space-y-4">
+        {/* Without a watch the run is ticked off by hand, so that comes first (docs/decisions/fartlek-light-mode.md). */}
+        {canLog && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3">
+            <span className="text-sm text-muted-foreground">{t("manual.registerHint")}</span>
+            <Button className="h-10" onClick={() => setLogging(true)}>{t("manual.register")}</Button>
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem] sm:items-end">
           <Field label={t("session.type")}>
             <TypeChips value={type} types={[...WORKOUT_TYPES]} onChange={setType} />

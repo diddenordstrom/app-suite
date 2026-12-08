@@ -10,6 +10,7 @@ import {
 import type { WeekTarget } from "../shared/compliance";
 import { localDate, type ISODate } from "../shared/dates";
 import { EMPTY_LOG, type ActivityLog } from "../shared/activitylog";
+import { sportOf } from "../shared/load";
 import { readSteps } from "../shared/steps";
 import { parseTuning, withTuning, type TuningOverrides } from "../shared/tuning";
 
@@ -259,6 +260,15 @@ export function logsFor(db: Db, userId: number, activityIds: string[]): Map<stri
   return out;
 }
 
+/** Session RPE by activity id, for every activity that has one. */
+export function rpes(db: Db, userId: number): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const r of db.select({ id: t.activityLogs.activityId, rpe: t.activityLogs.rpe }).from(t.activityLogs).where(eq(t.activityLogs.userId, userId)).all()) {
+    if (r.rpe != null) out.set(r.id, r.rpe);
+  }
+  return out;
+}
+
 /** An all-empty log is removed instead of stored. */
 export function saveLog(db: Db, userId: number, activityId: string, log: ActivityLog) {
   const where = and(eq(t.activityLogs.userId, userId), eq(t.activityLogs.activityId, activityId));
@@ -329,6 +339,34 @@ export function sameStart(db: Db, userId: number, startTimeLocal: string, idPref
   const rows = db.select().from(t.activities)
     .where(and(eq(t.activities.userId, userId), eq(t.activities.date, localDate(startTimeLocal)), idPrefix ? like(t.activities.id, `${idPrefix}%`) : undefined)).all();
   return rows.find((r) => secsBetween(r.startTimeLocal, startTimeLocal) <= SAME_START_S) ?? null;
+}
+
+/** Id prefix of an activity the runner logged by hand (docs/decisions/fartlek-light-mode.md). */
+export const MANUAL_PREFIX = "manual:";
+export const isManualId = (id: string) => id.startsWith(MANUAL_PREFIX);
+
+/**
+ * A hand-logged activity on `date` of the same sport, which a synced or uploaded one takes over: the
+ * watch wins, and the log, plan link and notes move to it (`renameActivity`). The earliest one when
+ * there are several, so a second run logged by hand on a double day stays.
+ */
+export function manualTwin(db: Db, userId: number, date: ISODate, typeKey: string, isRun: boolean) {
+  const sport = isRun ? "run" : sportOf(typeKey);
+  return db.select().from(t.activities)
+    .where(and(eq(t.activities.userId, userId), eq(t.activities.date, date), like(t.activities.id, `${MANUAL_PREFIX}%`)))
+    .orderBy(asc(t.activities.startTimeLocal)).all()
+    .find((r) => (r.isRun ? "run" : sportOf(r.typeKey)) === sport) ?? null;
+}
+
+/** Remove an activity logged by hand with what hangs off it; a planned session it ticked off is open again. */
+export function deleteManual(db: Db, userId: number, id: string) {
+  db.transaction((tx) => {
+    tx.delete(t.activityLogs).where(and(eq(t.activityLogs.userId, userId), eq(t.activityLogs.activityId, id))).run();
+    tx.update(t.painEntries).set({ activityId: null }).where(and(eq(t.painEntries.userId, userId), eq(t.painEntries.activityId, id))).run();
+    tx.update(t.races).set({ activityId: null }).where(and(eq(t.races.userId, userId), eq(t.races.activityId, id))).run();
+    tx.update(t.workouts).set({ manualActivityId: null }).where(and(eq(t.workouts.userId, userId), eq(t.workouts.manualActivityId, id))).run();
+    tx.delete(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).run();
+  });
 }
 
 /**

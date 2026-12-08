@@ -3,7 +3,7 @@ import type { Config } from "./config";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import { createCipher } from "@homelab/server-kit";
-import { getFit, getSettings, renameActivity, sameStart, saveDetail } from "./repo";
+import { getFit, getSettings, manualTwin, renameActivity, sameStart, saveDetail } from "./repo";
 import { addDays, localDate, todayIn, type ISODate } from "../shared/dates";
 import { isRunType } from "../shared/types";
 import { createGarminProvider, type TokenRelay } from "./providers/garmin";
@@ -91,7 +91,15 @@ export async function syncProvider(
       if (!existing) {
         const twin = sameStart(db, userId, row.startTimeLocal);
         const synced = (id: string) => id.startsWith("garmin:");
-        if (twin && synced(a.id) && !synced(twin.id)) {
+        const manual = manualTwin(db, userId, row.date, row.typeKey, row.isRun);
+        if (manual) {
+          // Logged by hand first: the watch's copy wins (docs/decisions/fartlek-light-mode.md).
+          renameActivity(db, userId, manual.id, a.id);
+          db.update(t.activities).set({ ...row, detailStatus: row.isRun ? "none" : "na", detailError: null })
+            .where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
+          res.updated++;
+          changed++;
+        } else if (twin && synced(a.id) && !synced(twin.id)) {
           // The same run came in another way first (a FIT upload, intervals.icu): it becomes this
           // activity, keeping its detail and notes.
           renameActivity(db, userId, twin.id, a.id);

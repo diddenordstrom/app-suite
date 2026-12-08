@@ -163,7 +163,16 @@ export function restingHrOn(ctx: Ctx): (date: ISODate) => number | null {
 }
 
 /** An activity's load against the threshold and resting heart rate of its day. */
-export const loadOf = (ctx: Ctx, a: Activity): ActivityLoad => activityLoad(a, thresholdOn(ctx.thresholds, a.date), restingHrOn(ctx)(a.date));
+const rpeCache = new WeakMap<Ctx, Map<string, number>>();
+/** Session RPE per activity id, for the load of activities with neither pace against a threshold nor a heart rate. */
+function rpesOf(ctx: Ctx): Map<string, number> {
+  let m = rpeCache.get(ctx);
+  if (!m) { m = repo.rpes(ctx.db, ctx.userId); rpeCache.set(ctx, m); }
+  return m;
+}
+
+export const loadOf = (ctx: Ctx, a: Activity): ActivityLoad =>
+  activityLoad({ ...a, rpe: rpesOf(ctx).get(a.id) ?? null }, thresholdOn(ctx.thresholds, a.date), restingHrOn(ctx)(a.date));
 
 /**
  * Today's planned sessions that haven't been run yet: a run session while no run is synced today, other

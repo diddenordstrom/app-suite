@@ -193,6 +193,7 @@ export const en = {
   "load.method.rTSS": "pace (rTSS)",
   "load.method.rTSSgap": "grade-adjusted pace (rTSS)",
   "load.method.hrTSS": "heart rate (hrTSS)",
+  "load.method.sRPE": "session RPE (sRPE)",
   "load.method.duration": "duration",
   "load.counts": "counts {fit} % to fitness, {fat} % to fatigue",
 
@@ -493,6 +494,7 @@ export const sv: Record<keyof typeof en, string> = {
   "load.method.rTSS": "tempo (rTSS)",
   "load.method.rTSSgap": "lutningsjusterat tempo (rTSS)",
   "load.method.hrTSS": "puls (hrTSS)",
+  "load.method.sRPE": "upplevd ansträngning (sRPE)",
   "load.method.duration": "tid",
   "load.counts": "räknas {fit} % i kondition, {fat} % i trötthet",
 

@@ -1,7 +1,7 @@
 /** Activities, the activity page with its log, and the Progress tab of Stats. */
 export const en = {
   "activities.emptyTitle": "No activities yet",
-  "activities.emptyText": "Connect Garmin in Settings and press Sync, or load demo data.",
+  "activities.emptyText": "Connect your watch in Settings, or log a session by hand.",
   "activities.loadMore": "Load more",
 
   "activity.flag": "Flag as threshold",
@@ -299,11 +299,25 @@ export const en = {
   "acttype.indoor_rowing": "Indoor rowing",
   "acttype.cross_country_skiing": "Cross-country skiing",
   "acttype.other": "Other",
+  "manual.title": "Log a session",
+  "manual.titleFor": "Log {name}",
+  "manual.intro": "Fill in what you know. Time is enough; distance, effort and heart rate make the numbers better.",
+  "manual.run": "Run",
+  "manual.time": "Start time",
+  "manual.avgHr": "Average heart rate",
+  "manual.note": "Note",
+  "manual.pace": "Pace {pace}",
+  "manual.save": "Save session",
+  "manual.add": "Log session",
+  "manual.register": "Log session",
+  "manual.registerHint": "Done it? Log it to tick it off.",
+  "manual.logged": "Logged by hand. A run from your watch on the same day replaces it.",
+  "manual.delete": "Delete session",
 };
 
 export const sv: Record<keyof typeof en, string> = {
   "activities.emptyTitle": "Inga aktiviteter än",
-  "activities.emptyText": "Koppla Garmin under Inställningar och tryck på Synka, eller ladda demodata.",
+  "activities.emptyText": "Koppla din klocka under Inställningar, eller registrera ett pass för hand.",
   "activities.loadMore": "Visa fler",
 
   "activity.flag": "Markera som tröskelpass",
@@ -601,4 +615,18 @@ export const sv: Record<keyof typeof en, string> = {
   "acttype.indoor_rowing": "Roddmaskin",
   "acttype.cross_country_skiing": "Längdskidor",
   "acttype.other": "Annat",
+  "manual.title": "Registrera pass",
+  "manual.titleFor": "Registrera {name}",
+  "manual.intro": "Fyll i det du vet. Tiden räcker, men sträcka, ansträngning och puls gör siffrorna bättre.",
+  "manual.run": "Löpning",
+  "manual.time": "Starttid",
+  "manual.avgHr": "Snittpuls",
+  "manual.note": "Anteckning",
+  "manual.pace": "Tempo {pace}",
+  "manual.save": "Spara pass",
+  "manual.add": "Lägg till pass",
+  "manual.register": "Registrera pass",
+  "manual.registerHint": "Kört passet? Registrera det så bockas det av.",
+  "manual.logged": "Registrerat för hand. Ett pass från klockan samma dag ersätter det.",
+  "manual.delete": "Ta bort passet",
 };

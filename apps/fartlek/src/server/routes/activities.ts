@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { gymSessionForActivity } from "../gym";
 import type { Config } from "../config";
@@ -14,7 +15,8 @@ import { thresholdOn, intervalLaps, judgedPace, lapPace, rangeCheck, withGap } f
 import { hrHistogram } from "../../shared/zones";
 import { looksLikeThreshold } from "../../shared/matching";
 import { PAIN_AREAS, type Activity, type BodyWeight, type Stream, type Workout } from "../../shared/types";
-import { carbsPerHour, durability, giScore, srpeLoad, type ActivityLog } from "../../shared/activitylog";
+import { carbsPerHour, durability, EMPTY_LOG, giScore, srpeLoad, type ActivityLog } from "../../shared/activitylog";
+import { MANUAL_SPORTS, MANUAL_TYPE_KEYS } from "../../shared/manual";
 import { BadRequest, body, date, idParam, num, oneOf, optNum, optStr, router } from "./util";
 import { FEELS, type Feel } from "../../shared/today";
 
@@ -84,6 +86,51 @@ export function activityRoutes(db: Db, config: Config) {
     } catch (e) {
       throw new BadRequest(`Not a readable FIT file: ${(e as Error).message}`);
     }
+  });
+
+  /**
+   * A run or other session logged by hand, without a watch (docs/decisions/fartlek-light-mode.md). From a planned
+   * session it is linked to it, so it is ticked off. A synced or uploaded one on the same day and sport takes it over.
+   */
+  r.post("/activities/manual", async (c) => {
+    const userId = uid(c);
+    const b = await body(c);
+    const day = date(b.date);
+    const sport = oneOf(b.sport, MANUAL_SPORTS, "sport");
+    const time = b.time == null || b.time === "" ? "12:00" : String(b.time);
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new BadRequest("time must be HH:MM");
+    const durationMin = num(b.durationMin, "durationMin", 1, 24 * 60);
+    const distanceKm = optNum(b.distanceKm, "distanceKm", 0, 500);
+    const avgHr = optNum(b.avgHr, "avgHr", 30, 250);
+    const rpe = optNum(b.rpe, "rpe", 0, 10);
+    const note = optStr(b.note, "note", 1000);
+    const workoutId = b.workoutId == null ? null : idParam(String(b.workoutId));
+    const workout = workoutId == null ? null
+      : db.select().from(t.workouts).where(and(eq(t.workouts.userId, userId), eq(t.workouts.id, workoutId))).get();
+    if (workoutId != null && !workout) return c.json({ error: "workout not found" }, 404);
+
+    const typeKey = MANUAL_TYPE_KEYS[sport];
+    const id = `${repo.MANUAL_PREFIX}${randomUUID()}`;
+    db.transaction((tx) => {
+      tx.insert(t.activities).values({
+        userId, id, name: (optStr(b.name, "name", 200) ?? sport).slice(0, 200), typeKey, startTimeLocal: `${day} ${time}:00`, date: day,
+        distanceM: distanceKm == null ? 0 : Math.round(distanceKm * 1000), durationS: Math.round(durationMin * 60),
+        avgHr: avgHr == null ? null : Math.round(avgHr), isRun: sport === "run", detailStatus: "na",
+      }).run();
+      if (workout) tx.update(t.workouts).set({ manualActivityId: id, manualUnlinked: false }).where(eq(t.workouts.id, workout.id)).run();
+    });
+    if (rpe != null || note) repo.saveLog(db, userId, id, { ...EMPTY_LOG, rpe: rpe == null ? null : Math.round(rpe), note });
+    return c.json({ id });
+  });
+
+  /** Only activities logged by hand can be deleted; synced ones come back with the next sync. */
+  r.delete("/activities/:id", (c) => {
+    const userId = uid(c);
+    const id = c.req.param("id");
+    if (!repo.isManualId(id)) return c.json({ error: "only activities logged by hand can be deleted" }, 400);
+    if (!repo.getActivity(db, userId, id)) return c.json({ error: "not found" }, 404);
+    repo.deleteManual(db, userId, id);
+    return c.json({ ok: true });
   });
 
   // Before /activities/:id, which would take "latest-structured" for an id.

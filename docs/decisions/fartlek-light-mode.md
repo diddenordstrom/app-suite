@@ -16,7 +16,7 @@ This reverses "Garmin is required" in [Mål till plan](fartlek-goal-to-plan.md).
 
 - Without a connection (Garmin or intervals.icu), Fartlek still plans, shows the plan and counts load from what is logged.
 - Values that need a watch (Dagsform's HRV and sleep parts, threshold estimates, best efforts and their curve, the race prediction from them, durability) are **greyed out, not hidden**, under one line: "Fartlek fungerar bäst kopplad till en klocka. Utan den ser vi inte de värden som visar hur kroppen tar belastningen." with a link to Connections. Greyed out shows what a watch would add; hidden would make the app look smaller than it is.
-- Load without a heart rate is sRPE × minutes, the same session-RPE the activity log already stores.
+- Load without pace against a threshold or a heart rate comes from the session RPE the activity log already stores: RPE sets the intensity (0.5 + 0.06 × RPE, so 3 ≈ easy, 8 ≈ threshold) in the same TSS formula as the rest, so it adds up with synced runs. Only without an RPE too does the duration fallback apply ([load.ts](../../apps/fartlek/src/shared/load.ts) `rpeIntensity`).
 
 ## The start wizard
 
@@ -34,11 +34,12 @@ Then the plan, straight away.
 
 - **From the plan**: tapping a planned session offers *Registrera pass*. The form starts filled from the planned session (sport, planned time or distance) and asks for time, distance (pace is worked out; easier than typing a pace), average heart rate if known, sRPE and a note. The logged run is linked to the planned one, so it is ticked off.
 - **From the activity list**: the same form under "Lägg till pass", without a planned session.
-- A manual run is an activity like any other, with its own id prefix (`manual:`), so notes, races and the plan link work as for a synced one.
+- A manual run is an activity like any other, with its own id prefix (`manual:`), so notes, races and the plan link work as for a synced one. Without a start time it is stored at 12:00. Only manual activities can be deleted; deleting one opens its planned session again.
+- *Built 2026-12-08* (`POST /api/activities/manual`, [manuallog.tsx](../../apps/fartlek/src/client/manuallog.tsx)). In the plan the session dialog opens with *Registrera pass* at the top for a planned session up to today that has no activity yet.
 
 ## Duplicates: Garmin wins
 
-When a synced activity (Garmin, or intervals.icu carrying Garmin's id) lands on the same day as a manual one, the synced one stays and the manual one goes. What only the manual log had (sRPE, note, stomach) moves to the synced run, as a FIT upload's log follows it when it is renamed to Garmin's id.
+When a synced or uploaded activity (Garmin, intervals.icu or a FIT file) lands on the same day **and sport** as a manual one, the synced one stays and the manual one goes. What only the manual log had (sRPE, note, stomach) and the plan link move to the synced run, as a FIT upload's log follows it when it is renamed to Garmin's id (`manualTwin` and `renameActivity` in [repo.ts](../../apps/fartlek/src/server/repo.ts)). With several manual runs that day the earliest is taken over, so a second run on a double day that the watch doesn't have stays.
 
 ## Order
 
@@ -49,4 +50,4 @@ When a synced activity (Garmin, or intervals.icu carrying Garmin's id) lands on 
 
 ## Open
 
-- "Same day" or "same day and same sport" for the duplicate rule. Doubles exist, so a plain same-day rule could drop a real second run when the watch only has one of the two. Leaning towards same day and same sport.
+- Light mode's greying out of watch values and the start wizard are not built yet.
