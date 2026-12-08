@@ -2,12 +2,12 @@
 # Nightly backup of every app's SQLite database (+ etapp photos), one folder per app:
 #   $BACKUP_DIR/<app>/<date>_<time>.db   (etapp also <date>_<time>-uploads.tar.gz)
 # Uses sqlite3's online .backup, which is safe while the apps are running.
-# Needs: sqlite3 on the host (apt install sqlite3).
+# Needs: sqlite3 and bash (the service installs both).
 # DATA_DIR is where the apps keep their data (the stack's APP_SUITE_DATA_DIR in Komodo).
 # BACKUP_DIR should be on another disk than DATA_DIR, and must already exist: if the disk isn't
 # mounted the folder is missing and the script stops instead of filling the system disk.
-# Cron example (03:15 every night), running the copy Komodo keeps checked out:
-#   15 3 * * * DATA_DIR=/home/didrik/stacks/app-suite/data BACKUP_DIR=/media/backup /etc/komodo/stacks/app-suite/deploy/backup.sh >> /home/didrik/stacks/app-suite/backup.log 2>&1
+# Runs every night in the `backup` service of compose.yml (DATA_DIR=/data, BACKUP_DIR=/backup there).
+# By hand on the host: DATA_DIR=<the stack's APP_SUITE_DATA_DIR> BACKUP_DIR=/media/backup ./backup.sh
 set -euo pipefail
 
 DATA_DIR="${DATA_DIR:?set DATA_DIR to the apps data folder}"

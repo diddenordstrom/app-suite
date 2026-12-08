@@ -57,10 +57,10 @@ Do these once, in this order. The current stack keeps running until step 8 takes
      - `KOMODO_DEPLOY_URL` = `https://komodo.didrik.dev/listener/github/stack/app-suite/deploy`.
      - `KOMODO_WEBHOOK_SECRET` = the same secret as above.
      - The `deploy` CI job skips itself until these are set.
-10. **Backups.** Every night to the 4 TB disk under `/media`, one folder per app (`/media/backup/fartlek/…`), 14 days kept. Komodo backs up its own database to `/etc/komodo/backups` every night.
-    1. `sudo apt install sqlite3`, then `sudo mkdir -p /media/backup && sudo chown "$USER" /media/backup` on the mounted disk. The script refuses to run when the folder is missing, so an unmounted disk never fills the system disk.
-    2. `crontab -e` and add the line from the header of [backup.sh](backup.sh), with `DATA_DIR` set to the same path as `APP_SUITE_DATA_DIR`.
-    3. Run that line once by hand and check that `/media/backup/<app>/` gets a `.db` per app.
+10. **Backups.** The `backup` service in [compose.yml](compose.yml) runs [backup.sh](backup.sh) every night at 03:15: one folder per app under `BACKUP_DIR` (`/media/backup/fartlek/…`, set in [komodo/app-suite.toml](komodo/app-suite.toml)), 14 days kept. Its log in Komodo (the `backup` container) shows each night's run. Komodo backs up its own database to `/etc/komodo/backups` every night.
+    - `BACKUP_DIR` must exist on the host, on the backup disk. The container doesn't start without it, so an unmounted disk never fills the system disk. Only that folder is mounted; nothing else on the disk is reachable.
+    - Run one now: *Terminal* on the `backup` container in Komodo, then `backup.sh`.
+    - No cron on the host is needed; remove an older `backup.sh` line from `crontab -e` if there is one.
 
 ## Adding an app
 

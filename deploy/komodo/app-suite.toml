@@ -33,6 +33,8 @@ environment = """
 DOMAIN=didrik.dev
 OIDC_ISSUER=https://sso.didrik.dev
 DATA_DIR=[[APP_SUITE_DATA_DIR]]
+# The backup service writes here, one folder per app. Must already exist on the host (on the backup disk).
+BACKUP_DIR=/media/backup
 
 # Fartlek and Kvitt kept the variables from when they were runplan and shopsplit.
 RUNPLAN_OIDC_CLIENT_ID=[[RUNPLAN_OIDC_CLIENT_ID]]
