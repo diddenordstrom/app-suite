@@ -1,6 +1,6 @@
 /** The start wizard (docs/decisions/fartlek-light-mode.md). */
 export const en = {
-  "wizard.welcome": "Five quick questions and you're ready to go.",
+  "wizard.welcome": "A few quick questions and you're ready to go.",
   "wizard.stepOf": "Step {n} of {of}",
   "wizard.welcome.title": "Welcome to Fartlek",
   "wizard.start": "Let's go",
@@ -41,6 +41,11 @@ export const en = {
   "wizard.week.title": "Your week",
   "wizard.week.text": "Which days do you run, and which day is the long run? Add gym on a day if you want to strengthen the running.",
 
+  "wizard.gym.title": "Will you do strength training too?",
+  "wizard.gym.text": "Strength once a week makes the running stronger and helps the body take the load. Fartlek suggests the session and fits it around your runs.",
+  "wizard.gym.days": "Which day?",
+  "wizard.gym.no": "No, just running",
+
   "wizard.data.title": "Your runs",
   "wizard.data.text": "Fartlek works best connected to a smartwatch, but works without one too.",
   "wizard.data.garmin": "Garmin",
@@ -52,7 +57,7 @@ export const en = {
 };
 
 export const sv: Record<keyof typeof en, string> = {
-  "wizard.welcome": "Fem snabba frågor, sedan är du igång.",
+  "wizard.welcome": "Några snabba frågor, sedan är du igång.",
   "wizard.stepOf": "Steg {n} av {of}",
   "wizard.welcome.title": "Välkommen till Fartlek",
   "wizard.start": "Kör igång",
@@ -92,6 +97,11 @@ export const sv: Record<keyof typeof en, string> = {
 
   "wizard.week.title": "Din vecka",
   "wizard.week.text": "Vilka dagar springer du, och vilken dag är långpasset? Lägg till gym en dag om du vill stärka löpningen.",
+
+  "wizard.gym.title": "Ska du gymma också?",
+  "wizard.gym.text": "Styrka en gång i veckan gör löpningen starkare och hjälper kroppen att tåla belastningen. Fartlek föreslår passet och lägger det runt löpningen.",
+  "wizard.gym.days": "Vilken dag?",
+  "wizard.gym.no": "Nej, bara löpning",
 
   "wizard.data.title": "Dina pass",
   "wizard.data.text": "Fartlek fungerar bäst kopplad till en smartklocka, men går bra utan också.",

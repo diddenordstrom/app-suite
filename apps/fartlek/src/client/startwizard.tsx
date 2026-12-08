@@ -3,15 +3,15 @@ import { BusyButton, Button, Dialog, ErrorText, Field, FieldGroup, Input, cn, us
 import { onboardingTour } from "./guide";
 import { api, useAction } from "./http";
 import { useSettings } from "./prefs";
-import { t } from "./i18n";
-import { WeekDaysEditor, weekDaysValid, type WeekDays } from "./weekdays";
+import { t, WEEKDAY_LONG } from "./i18n";
+import { WeekDaysEditor, weekDaysValid, weekOrder, type WeekDays } from "./weekdays";
 import { PROFILES } from "@/shared/profile";
 import { addDays, todayIn } from "@/shared/dates";
 import { LEVELS, type Approach, type Level, type Settings } from "@/shared/types";
 
 type Source = "garmin" | "intervals" | "self";
 /** A welcome page first, then one question per page. */
-const STEPS = ["welcome", "level", "approach", "race", "week", "data", "done"] as const;
+const STEPS = ["welcome", "level", "approach", "race", "week", "gym", "data", "done"] as const;
 /** The pages with a question: all but the welcome and the last, which only asks about the tour. */
 const QUESTIONS = STEPS.length - 2;
 const DISTANCES = [5, 10, 21.0975, 42.195];
@@ -57,6 +57,18 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
 
   const pickLevel = (l: Level) => { setLevel(l); setDays(daysOf(l, settings)); };
   const kind = STEPS[step];
+  // The gym page only asks when no gym day was picked on the week page; it starts with a day suggested.
+  const [gymAsked, setGymAsked] = useState(false);
+  const next = () => {
+    if (kind === "week") {
+      const ask = days.gymDays.length === 0;
+      setGymAsked(ask);
+      if (ask) { const d = suggestGymDay(days); if (d != null) setDays({ ...days, gymDays: [d] }); }
+      setStep(step + (ask ? 1 : 2));
+    } else setStep(step + 1);
+  };
+  const back = () => setStep(kind === "data" && !gymAsked ? step - 2 : step - 1);
+  const toggleGym = (d: number) => setDays({ ...days, gymDays: days.gymDays.includes(d) ? days.gymDays.filter((x) => x !== d) : [...days.gymDays, d].sort() });
   const canNext = kind === "race" ? noRace || raceDate > today : kind === "week" ? days.runDays.length > 0 && weekDaysValid(days) : true;
 
   const finish = useAction(async (showMe: boolean) => {
@@ -131,6 +143,26 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
           </>
         )}
 
+        {kind === "gym" && (
+          <>
+            <p className="text-sm text-muted-foreground">{t("wizard.gym.text")}</p>
+            <FieldGroup label={t("wizard.gym.days")}>
+              <div className="flex flex-wrap gap-1.5">
+                {weekOrder(settings.weekStart).filter((d) => !days.runDays.includes(d)).map((d) => (
+                  <button key={d} type="button" aria-pressed={days.gymDays.includes(d)} onClick={() => toggleGym(d)}
+                    className={cn("min-h-9 rounded-full border px-3 text-sm font-medium", days.gymDays.includes(d) ? "border-primary bg-accent" : "border-border bg-card hover:bg-accent")}>
+                    {WEEKDAY_LONG[d]}
+                  </button>
+                ))}
+              </div>
+            </FieldGroup>
+            <button type="button" aria-pressed={days.gymDays.length === 0} onClick={() => setDays({ ...days, gymDays: [] })}
+              className={cn("min-h-9 rounded-full border px-3 text-sm font-medium", days.gymDays.length === 0 ? "border-primary bg-accent" : "border-border bg-card hover:bg-accent")}>
+              {t("wizard.gym.no")}
+            </button>
+          </>
+        )}
+
         {kind === "data" && (
           <>
             <p className="text-sm text-muted-foreground">{t("wizard.data.text")}</p>
@@ -143,12 +175,12 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {kind !== "done"
-            ? <Button disabled={!canNext} onClick={() => setStep(step + 1)}>{t(kind === "welcome" ? "wizard.start" : "wizard.next")}</Button>
+            ? <Button disabled={!canNext} onClick={next}>{t(kind === "welcome" ? "wizard.start" : "wizard.next")}</Button>
             : <>
               <BusyButton busy={finish.busy} onClick={() => finish.run(true)}>{t("wizard.showMe")}</BusyButton>
               <Button variant="outline" disabled={finish.busy} onClick={() => finish.run(false)}>{t(source === "self" ? "wizard.toPlan" : "wizard.toConnect")}</Button>
             </>}
-          {step > 0 && <Button variant="ghost" disabled={finish.busy} onClick={() => setStep(step - 1)}>{t("wizard.back")}</Button>}
+          {step > 0 && <Button variant="ghost" disabled={finish.busy} onClick={back}>{t("wizard.back")}</Button>}
         </div>
         <ErrorText>{finish.error}</ErrorText>
       </div>
@@ -160,4 +192,9 @@ function distLabel(km: number): string {
   if (km === 21.0975) return t("wizard.half");
   if (km === 42.195) return t("wizard.marathon");
   return `${km} km`;
+}
+
+/** A gym day to suggest: not a run day and not the day before the long run, Wednesday first. Days: 0 = Sunday. */
+export function suggestGymDay(v: WeekDays): number | null {
+  return [3, 1, 5, 2, 4, 6, 0].find((d) => !v.runDays.includes(d) && (d + 1) % 7 !== v.longRunDay) ?? null;
 }
