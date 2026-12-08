@@ -16,9 +16,15 @@ KEEP_DAYS="${KEEP_DAYS:-14}"
 STAMP="$(date +%Y-%m-%d_%H%M)"
 
 [ -d "$BACKUP_DIR" ] || { echo "error: $BACKUP_DIR does not exist (is the backup disk mounted?)" >&2; exit 1; }
+# Never a disk's root or /media itself: the disk holds other things (films) that must never be touched.
+case "$(cd "$BACKUP_DIR" && pwd -P)" in
+  /|/media|/mnt|/home) echo "error: BACKUP_DIR must be its own folder, e.g. /media/backup" >&2; exit 1 ;;
+esac
+
+APPS="runplan:fartlek shopsplit:kvitt etapp:etapp garden:garden pil:pil"
 
 # Data folder → app name. Fartlek and Kvitt still keep their data in runplan/ and shopsplit/.
-for pair in runplan:fartlek shopsplit:kvitt etapp:etapp garden:garden pil:pil; do
+for pair in $APPS; do
   folder="${pair%%:*}" app="${pair##*:}"
   # Only app.db: demo/ holds visitors' throwaway demo databases and is left out on purpose.
   db="$DATA_DIR/$folder/app.db"
@@ -33,6 +39,11 @@ if [ -d "$DATA_DIR/etapp/uploads" ]; then
   echo "backed up etapp uploads"
 fi
 
-# Keep KEEP_DAYS days. Only files this script writes, so anything else on the disk is left alone.
-find "$BACKUP_DIR" -mindepth 2 -maxdepth 2 -type f \( -name '20*.db' -o -name '20*-uploads.tar.gz' \) -mtime +"$KEEP_DAYS" -delete
+# Keep KEEP_DAYS days. Only inside the app folders this script writes, and only its own file names:
+# nothing else under BACKUP_DIR, and nothing outside it, is ever deleted.
+for pair in $APPS; do
+  dir="$BACKUP_DIR/${pair##*:}"
+  [ -d "$dir" ] || continue
+  find "$dir" -mindepth 1 -maxdepth 1 -type f \( -name '20??-??-??_????.db' -o -name '20??-??-??_????-uploads.tar.gz' \) -mtime +"$KEEP_DAYS" -delete
+done
 echo "done: $STAMP"
