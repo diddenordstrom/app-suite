@@ -52,6 +52,20 @@ export function StatsLink({ code }: { code: string }) {
   );
 }
 
+/** The way into "Bli bättre": technique and patterns from the player's own darts. */
+export function TipsLink({ code }: { code: string }) {
+  return (
+    <Link to={`/g/${code}/bli-battre`} className="flex h-12 items-center justify-between rounded-[14px] border border-border bg-card px-3.5 font-bold">
+      <span className="inline-flex items-center gap-2">
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" /></svg>
+        {t("tips.link")}
+        <span className="text-xs font-semibold whitespace-nowrap text-muted-foreground">{t("tips.linkSub")}</span>
+      </span>
+      <ChevronIcon open={false} />
+    </Link>
+  );
+}
+
 /** The way into training: a row under "New match", as quiet as the statistics link. */
 export function TrainingLink({ code }: { code: string }) {
   return (

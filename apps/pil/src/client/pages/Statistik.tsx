@@ -4,12 +4,13 @@ import { cn, EmptyState, ErrorText, SegmentedControl, Spinner } from "../ui";
 import { ApiError, getGang, type Gang } from "../api";
 import { normalizeCode } from "../codes";
 import { locale, t } from "../i18n";
-import { BackIcon } from "../components/icons";
+import { BackIcon, ChevronIcon } from "../components/icons";
 import { StatChart, type ChartPoint } from "../components/StatChart";
 import { gameLabel, outText, whenText } from "../matchText";
 import { ghostName, legsWon, fmtDelta, fmtNum, ownScore, participantNames, sharePct, shortDate } from "../statsFormat";
 import { TrainingSummaryTable } from "../components/TrainingSummary";
 import { useGangMatches } from "../useGangMatches";
+import { readLastPlayer as readLast, writeLastPlayer as writeLast } from "../lastPlayer";
 import { useGangTrainings } from "../useGangTrainings";
 import { trainingSummary } from "@/shared/training";
 import { cricketStats, groupAverage, headToHead, playedBy, trend, x01Stats, type Played, type StatGame } from "@/shared/stats";
@@ -17,9 +18,6 @@ import { cricketStats, groupAverage, headToHead, playedBy, trend, x01Stats, type
 type PeriodKey = "30" | "90" | "all";
 const DAYS: Record<PeriodKey, number | null> = { "30": 30, "90": 90, all: null };
 const DAY_MS = 86_400_000;
-const lastKey = (code: string) => `pil.statPlayer.${code}`;
-const readLast = (code: string) => { try { return localStorage.getItem(lastKey(code)); } catch { return null; } };
-const writeLast = (code: string, id: string) => { try { localStorage.setItem(lastKey(code), id); } catch { /* not fatal */ } };
 
 interface TileData { label: string; value: string; sub: string }
 
@@ -97,6 +95,11 @@ export function Statistik() {
             options={[{ value: "30", label: t("stats.period.30") }, { value: "90", label: t("stats.period.90") }, { value: "all", label: t("stats.period.all") }]} />
           <SegmentedControl className="w-full [&>button]:flex-1" aria-label={t("stats.game")} value={game} onChange={setGame}
             options={[{ value: "x01", label: t("stats.game.x01") }, { value: "cricket", label: t("newMatch.cricket") }]} />
+
+          <Link to={`/g/${code}/bli-battre/${selected.id}`} className="flex h-12 items-center justify-between rounded-[14px] border border-border bg-card px-3.5 font-bold">
+            <span>{t("tips.statsLink")}</span>
+            <ChevronIcon open={false} />
+          </Link>
 
           {!data || data.played.length === 0 ? (
             <section className="rounded-2xl border border-card-edge bg-card p-5 text-center shadow-card">

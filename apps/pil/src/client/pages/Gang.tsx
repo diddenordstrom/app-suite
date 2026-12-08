@@ -14,7 +14,7 @@ import { isUnfinished } from "../training/play";
 import { modeName } from "../training/text";
 import { scoreSummary } from "../match/play";
 import { participantNames } from "../statsFormat";
-import { RecentMatches, StatsLink, TopList, TrainingLink } from "../components/GangStats";
+import { RecentMatches, StatsLink, TipsLink, TopList, TrainingLink } from "../components/GangStats";
 import { useGangMatches } from "../useGangMatches";
 import { PencilIcon, PlusIcon, QrIcon } from "../components/icons";
 
@@ -100,6 +100,7 @@ export function Gang() {
 
       <TopList code={code} players={gang.players} matches={matches} now={now} />
       <StatsLink code={code} />
+      <TipsLink code={code} />
       <RecentMatches players={gang.players} matches={matches} now={now} />
 
       <PlayerList code={code} players={gang.players} onChange={(players) => setGang({ ...gang, players })} />
