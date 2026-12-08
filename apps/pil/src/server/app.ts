@@ -4,9 +4,7 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { clientIp, createRateLimiter } from "@homelab/server-kit";
-import { playCricket } from "../shared/cricket";
-import type { PlayerRef } from "../shared/match";
-import { playerRefs, replayX01 } from "../shared/ghost";
+import { replayCricket, replayX01 } from "../shared/ghost";
 import { randomCode, normalizeCode, isCode } from "./codes";
 import type { Db } from "./db";
 import { gangs, matches, players, trainings } from "./db/schema";
@@ -209,13 +207,12 @@ export function createApp(db: Db, opts: { now?: () => number } = {}) {
 
     const known = new Set(gangPlayers(g.id).map((p) => p.id));
     for (const p of input.players) if ("playerId" in p && !known.has(p.playerId)) throw badRequest("player does not belong to this group");
-    const refs: PlayerRef[] = playerRefs(input.players);
 
     let matchWinner: number | undefined;
     let finished: boolean;
     try {
       const state = input.game === "cricket"
-        ? playCricket({ legsToWin: input.legsToWin, players: refs }, input.events)
+        ? replayCricket({ id, legsToWin: input.legsToWin, players: input.players, events: input.events })
         : replayX01({ id, game: input.game, out: input.out, legsToWin: input.legsToWin, players: input.players, events: input.events });
       ({ matchWinner, finished } = state);
     } catch (e) {

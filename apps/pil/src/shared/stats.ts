@@ -194,28 +194,42 @@ function profileOf(played: Played[]): { average: number; checkout: number } | nu
   };
 }
 
+type X01Profile = { average: number; checkout: number };
+type CricketProfile = { mpr: number };
+
+function cricketProfileOf(played: Played[]): CricketProfile | null {
+  const { mpr } = cricketStatsOf(played);
+  return played.length && mpr > 0 ? { mpr: Math.min(9, round(mpr, 2)) } : null;
+}
+
 /**
- * What a ghost throws from: "form" is the player's x01 stats over the last 30 days, "best" the calendar month
- * (local time) with the highest average among months with at least 3 finished x01 matches. Null without data.
- * Practice matches count; ghost matches don't (see playedBy).
+ * What a ghost throws from: "form" is the player's stats over the last 30 days, "best" the calendar month
+ * (local time) with the highest average (x01) or MPR (cricket) among months with at least 3 finished matches
+ * of that game. Null without data. Practice matches count; ghost matches don't (see playedBy).
  */
+export function ghostProfile(matches: readonly StatMatch[], playerId: string, now: number, kind: "form" | "best"): X01Profile | null;
+export function ghostProfile(matches: readonly StatMatch[], playerId: string, now: number, kind: "form" | "best", game: "x01"): X01Profile | null;
+export function ghostProfile(matches: readonly StatMatch[], playerId: string, now: number, kind: "form" | "best", game: "cricket"): CricketProfile | null;
 export function ghostProfile(
   matches: readonly StatMatch[],
   playerId: string,
   now: number,
   kind: "form" | "best",
-): { average: number; checkout: number } | null {
-  if (kind === "form") return profileOf(playedBy(matches, playerId, "x01", { from: now - 30 * DAY }));
+  game: StatGame = "x01",
+): X01Profile | CricketProfile | null {
+  const profile = (played: Played[]) => (game === "cricket" ? cricketProfileOf(played) : profileOf(played));
+  const score = (p: X01Profile | CricketProfile) => ("mpr" in p ? p.mpr : p.average);
+  if (kind === "form") return profile(playedBy(matches, playerId, game, { from: now - 30 * DAY }));
   const byMonth = new Map<string, Played[]>();
-  for (const p of playedBy(matches, playerId, "x01", {})) {
+  for (const p of playedBy(matches, playerId, game, {})) {
     const key = month(p.match.startedAt);
     byMonth.set(key, [...(byMonth.get(key) ?? []), p]);
   }
-  let best: { average: number; checkout: number } | null = null;
+  let best: X01Profile | CricketProfile | null = null;
   for (const played of byMonth.values()) {
     if (played.length < 3) continue;
-    const prof = profileOf(played);
-    if (prof && (!best || prof.average > best.average)) best = prof;
+    const prof = profile(played);
+    if (prof && (!best || score(prof) > score(best))) best = prof;
   }
   return best;
 }

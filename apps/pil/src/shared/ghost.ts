@@ -1,11 +1,14 @@
-import type { GhostSpec, MatchConfig, MatchPlayer } from "./api";
+import type { CricketGhostSpec, GhostSpec, MatchConfig, MatchPlayer, X01GhostSpec } from "./api";
 import { suggestCheckout, type OutRule } from "./checkout";
+import { CRICKET_TARGETS, type CricketConfig, type CricketState, marksOf, playCricket } from "./cricket";
 import { type Dart, dartScore, MISS } from "./dart";
 import type { MatchEvent, PlayerRef } from "./match";
 import { playX01, type X01Config, type X01State } from "./x01";
 
-/** The numbers a ghost throws from. */
-export type GhostProfile = Pick<GhostSpec, "average" | "checkout">;
+/** The numbers an X01 ghost throws from. */
+export type GhostProfile = Pick<X01GhostSpec, "average" | "checkout">;
+/** The numbers a Cricket ghost throws from. */
+export type CricketGhostProfile = Pick<CricketGhostSpec, "mpr">;
 
 export const isGhost = (p: MatchPlayer): p is { ghost: GhostSpec } => "ghost" in p;
 
@@ -143,51 +146,161 @@ export function ghostTurn(remaining: number, out: OutRule, profile: GhostProfile
   return compose(target, rng);
 }
 
-// --- replaying a match with a ghost ------------------------------------------------------------
+// --- the Cricket ghost's turn ------------------------------------------------------------------
 
-export interface GhostX01Config extends X01Config {
-  /** Seat and profile of the ghost, if any. */
-  ghost?: { index: number } & GhostProfile;
+/** What a Cricket ghost looks at: marks and points per player, as in CricketState. */
+export type CricketView = Pick<CricketState, "marks" | "points">;
+
+/** Chance that one dart lands where it was aimed: 1.45 is the mean marks of a hit (0.7 + 2 x 0.15 + 3 x 0.15). */
+export const cricketHitChance = (mpr: number): number => Math.max(0.05, Math.min(0.95, mpr / 3 / 1.45));
+
+/** The target the ghost aims at (20 to 15, 25 = bull) given the marks and points as they stand. */
+function cricketAim(view: CricketView, me: number): number {
+  const mine = view.marks[me];
+  const others = view.marks.filter((_, i) => i !== me);
+  const open = (t: number) => others.some((m) => m[t] < 3);
+  const behind = view.points[me] <= Math.max(...view.points.filter((_, i) => i !== me), 0);
+  // Closed here, still open for an opponent, and not ahead: every extra mark is points.
+  if (behind) {
+    const scoring = CRICKET_TARGETS.find((t) => mine[t] >= 3 && open(t));
+    if (scoring !== undefined) return scoring;
+  }
+  const unclosed = CRICKET_TARGETS.find((t) => mine[t] < 3);
+  if (unclosed !== undefined) return unclosed;
+  return CRICKET_TARGETS.find(open) ?? CRICKET_TARGETS[0];
+}
+
+/** A dart thrown at `aim` for a ghost with hit chance `p`; see cricketGhostTurn for the model. */
+function cricketDart(aim: number, p: number, rng: () => number): Dart {
+  if (rng() < p) {
+    const r = rng();
+    if (aim === 25) return { segment: 25, multiplier: r < 0.8 ? 1 : 2 };
+    return { segment: aim, multiplier: r < 0.7 ? 1 : r < 0.85 ? 2 : 3 };
+  }
+  // A miss lands on a neighbouring number, a bull miss on any number.
+  if (aim === 25) return { segment: 1 + Math.floor(rng() * 20), multiplier: 1 };
+  const at = BOARD.indexOf(aim);
+  return { segment: BOARD[(at + (rng() < 0.5 ? 1 : 19)) % 20], multiplier: 1 };
+}
+
+/** Applies a dart for player `me` to a copy of the marks and points; true if that wins the leg. */
+function cricketApply(view: { marks: Record<number, number>[]; points: number[] }, me: number, d: Dart): boolean {
+  const hit = marksOf(d);
+  if (hit) {
+    const before = view.marks[me][hit.target];
+    const after = (view.marks[me][hit.target] = before + hit.marks);
+    const extra = Math.max(0, after - 3) - Math.max(0, before - 3);
+    if (extra > 0 && view.marks.some((m, i) => i !== me && m[hit.target] < 3)) view.points[me] += extra * hit.target;
+  }
+  return CRICKET_TARGETS.every((t) => view.marks[me][t] >= 3) && view.points.every((pts) => view.points[me] >= pts);
 }
 
 /**
- * The event list with the ghost's turns inserted. Ghost darts are never stored: the stored list holds only
- * the human's darts and end-turns, and every replay calls this first. A turn is generated whenever it is the
- * ghost's turn and the match isn't over, seeded by hash(matchId + ":" + ghostTurnIndex), so undoing the human's
- * darts replays identical ghost turns. After a won leg the ghost waits for a stored `endTurn` (the "Next leg"
- * tap) before it starts the next one, so the leg sheet isn't skipped over. Throws if a stored dart lands on
- * the ghost's turn.
+ * One whole Cricket turn for the ghost at seat `ghostIndex`; it stops early when a dart wins the leg.
+ *
+ * Aim, per dart, from the marks and points as they stand after the darts already thrown this turn:
+ * 1. a number the ghost has closed and an opponent still has open, while the ghost is behind or level on
+ *    points: the highest such one (every further mark scores);
+ * 2. otherwise the highest number it has not closed (20, 19 ... 15, then the bull);
+ * 3. with everything closed: the highest number an opponent still has open (20 if none).
+ *
+ * Hit model: a dart lands on the aim with chance clamp((mpr / 3) / 1.45, 0.05, 0.95), where 1.45 is the mean
+ * marks of a hit, so a ghost's marks per round come out near its mpr. A hit is a single 70 %, double 15 %,
+ * treble 15 % (the bull: outer 80 %, inner 20 %). A miss lands as a single on one of the two neighbouring
+ * numbers on the board (20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5 around), which
+ * is sometimes a mark on another target; a missed bull lands on a random number. The bull gives fewer marks
+ * per hit (1.2) than numbers do.
  */
-export function expandGhost(config: GhostX01Config, events: readonly MatchEvent[], matchId: string): MatchEvent[] {
-  const ghost = config.ghost;
-  if (!ghost) return [...events];
+export function cricketGhostTurn(state: CricketView, ghostIndex: number, profile: CricketGhostProfile, rng: () => number): Dart[] {
+  const view = { marks: state.marks.map((m) => ({ ...m })), points: [...state.points] };
+  const p = cricketHitChance(profile.mpr);
+  const darts: Dart[] = [];
+  while (darts.length < 3) {
+    const dart = cricketDart(cricketAim(view, ghostIndex), p, rng);
+    darts.push(dart);
+    if (cricketApply(view, ghostIndex, dart)) break;
+  }
+  return darts;
+}
+
+// --- replaying a match with a ghost ------------------------------------------------------------
+
+interface Seated {
+  finished: boolean;
+  current: { player: number; dartsThrown: number };
+  legs: { winner?: number }[];
+  legIndex: number;
+}
+
+/**
+ * Inserts the ghost's turns into `events`. Ghost darts are never stored: the stored list holds only the
+ * humans' darts and end-turns, and every replay calls this first. A turn is generated whenever it is the
+ * ghost's turn and the match isn't over, seeded by hash(matchId + ":" + ghostTurnIndex), so undoing the
+ * human's darts replays identical ghost turns. After a won leg the ghost waits for a stored `endTurn` (the
+ * "Next leg" tap) before it starts the next one, so the leg sheet isn't skipped over. Throws if a stored dart
+ * lands on the ghost's turn. `turn` gets the state and whether the ghost is starting a fresh leg.
+ */
+function expandWith<S extends Seated>(
+  events: readonly MatchEvent[],
+  ghostIndex: number,
+  matchId: string,
+  play: (events: readonly MatchEvent[]) => S,
+  turn: (state: S, freshLeg: boolean, rng: () => number) => Dart[],
+): MatchEvent[] {
   const acc: MatchEvent[] = [];
   let turns = 0;
   const fill = (afterWin: boolean) => {
     for (let guard = 0; guard < 1000; guard++) {
-      const state = playX01(config, acc);
-      if (state.finished || state.current.player !== ghost.index || state.current.dartsThrown !== 0) return;
-      const last = state.legs[state.legIndex];
-      if (last.winner !== undefined && !afterWin) return;
-      const out = config.out;
+      const state = play(acc);
+      if (state.finished || state.current.player !== ghostIndex || state.current.dartsThrown !== 0) return;
+      const won = state.legs[state.legIndex].winner !== undefined;
+      if (won && !afterWin) return;
       const rng = mulberry32(hashString(`${matchId}:${turns++}`));
-      const startOfLeg = last.winner !== undefined ? config.start : state.remaining[ghost.index];
-      for (const dart of ghostTurn(startOfLeg, out, ghost, rng)) acc.push({ type: "dart", dart });
+      for (const dart of turn(state, won, rng)) acc.push({ type: "dart", dart });
     }
     throw new Error("ghost did not hand the turn back");
   };
   fill(false);
   for (const ev of events) {
-    const state = playX01(config, acc);
-    if (ev.type === "dart" && !state.finished && state.current.player === ghost.index)
-      throw new Error("not your turn: the ghost throws");
+    const state = play(acc);
+    if (ev.type === "dart" && !state.finished && state.current.player === ghostIndex) throw new Error("not your turn: the ghost throws");
     acc.push(ev);
     fill(ev.type === "endTurn");
   }
   return acc;
 }
 
-/** Engine config for a stored match, with the ghost's seat when there is one. */
+export interface GhostX01Config extends X01Config {
+  /** Seat and profile of the ghost, if any. */
+  ghost?: { index: number } & GhostProfile;
+}
+
+/** The X01 event list with the ghost's turns inserted; see expandWith. */
+export function expandGhost(config: GhostX01Config, events: readonly MatchEvent[], matchId: string): MatchEvent[] {
+  const ghost = config.ghost;
+  if (!ghost) return [...events];
+  return expandWith(events, ghost.index, matchId, (evs) => playX01(config, evs), (state, freshLeg, rng) =>
+    ghostTurn(freshLeg ? config.start : state.remaining[ghost.index], config.out, ghost, rng),
+  );
+}
+
+export interface GhostCricketConfig extends CricketConfig {
+  ghost?: { index: number } & CricketGhostProfile;
+}
+
+/** The Cricket event list with the ghost's turns inserted; see expandWith. */
+export function expandCricketGhost(config: GhostCricketConfig, events: readonly MatchEvent[], matchId: string): MatchEvent[] {
+  const ghost = config.ghost;
+  if (!ghost) return [...events];
+  const blank = config.players.map(() => ({ marks: Object.fromEntries(CRICKET_TARGETS.map((t) => [t, 0])) as Record<number, number>, points: 0 }));
+  return expandWith(events, ghost.index, matchId, (evs) => playCricket(config, evs), (state, freshLeg, rng) =>
+    cricketGhostTurn(freshLeg ? { marks: blank.map((b) => b.marks), points: blank.map((b) => b.points) } : state, ghost.index, ghost, rng),
+  );
+}
+
+type Stored = Pick<MatchConfig, "id" | "legsToWin" | "players" | "events">;
+
+/** Engine config for a stored X01 match, with the ghost's seat when there is one. */
 export function x01ConfigOf(match: Pick<MatchConfig, "game" | "out" | "legsToWin" | "players">): GhostX01Config {
   const g = ghostOf(match.players);
   return {
@@ -195,13 +308,29 @@ export function x01ConfigOf(match: Pick<MatchConfig, "game" | "out" | "legsToWin
     out: match.out ?? "double",
     legsToWin: match.legsToWin,
     players: playerRefs(match.players),
-    ...(g ? { ghost: { index: g.index, average: g.spec.average, checkout: g.spec.checkout } } : {}),
+    // A ghost with no `game` was stored before Cricket had one: it is an X01 ghost.
+    ...(g && g.spec.game !== "cricket" ? { ghost: { index: g.index, average: g.spec.average, checkout: g.spec.checkout } } : {}),
+  };
+}
+
+/** Engine config for a stored Cricket match, with the ghost's seat when there is one. */
+export function cricketConfigOf(match: Pick<MatchConfig, "legsToWin" | "players">): GhostCricketConfig {
+  const g = ghostOf(match.players);
+  return {
+    legsToWin: match.legsToWin,
+    players: playerRefs(match.players),
+    ...(g && g.spec.game === "cricket" ? { ghost: { index: g.index, mpr: g.spec.mpr } } : {}),
   };
 }
 
 /** Replays a stored X01 match, ghost turns included. Use this instead of playX01 on stored events. */
-export function replayX01(match: Pick<MatchConfig, "id" | "game" | "out" | "legsToWin" | "players" | "events">): X01State {
+export function replayX01(match: Stored & Pick<MatchConfig, "game" | "out">): X01State {
   const config = x01ConfigOf(match);
   return playX01(config, expandGhost(config, match.events, match.id));
 }
 
+/** Replays a stored Cricket match, ghost turns included. Use this instead of playCricket on stored events. */
+export function replayCricket(match: Stored): CricketState {
+  const config = cricketConfigOf(match);
+  return playCricket(config, expandCricketGhost(config, match.events, match.id));
+}

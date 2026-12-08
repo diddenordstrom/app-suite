@@ -55,7 +55,7 @@ function seatsOf(match: MatchConfig, gang: GangData | null): Seat[] {
     "guest" in p
       ? { name: p.guest, guest: true }
       : "ghost" in p
-        ? { name: ghostName(p.ghost), guest: false, ghost: p.ghost.average }
+        ? { name: ghostName(p.ghost), guest: false, ghost: p.ghost.game === "cricket" ? p.ghost.mpr : p.ghost.average }
         : { name: gang?.players.find((x) => x.id === p.playerId)?.name ?? t("match.player", { n: i + 1 }), guest: false },
   );
 }

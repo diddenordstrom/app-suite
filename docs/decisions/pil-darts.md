@@ -38,13 +38,14 @@ The design was settled in a clickable mock first, and the app was built from it.
 
 ## Solo against your ghost
 
-A player alone in 301/501 can play against their **ghost**: an opponent that throws like the player's own recent form, so practice has something to beat.
+A player alone can play against their **ghost**: an opponent that throws like the player's own recent form, so practice has something to beat.
 
 - Choices in setup when one saved player is picked: "Bara jag" (alone, darts per leg only), "Mot spöket" (the player's average and checkout rate over the last 30 days) or "Spöket i toppform" (their best month).
 - The ghost plays a whole turn at once right after the player's turn: a score drawn around the average and, when a finish is on, a checkout with the player's chance at that range. Its turns are seeded by the turn's place in the match, so undo replays the same ghost turns.
 - It shows as a player card with a dashed border ("Kastar på 54,9") and in the previous-turn line ("Förra: Spöket 53", or the route it went out on).
 - Ghost matches are training and left out of every statistic. A match alone is practice too: it counts in averages but is neither a win nor a loss. The ghost's darts are not stored; every replay (client, stats, server) regenerates them from the match id and the ghost's turn index.
-- Guests have no statistics and so no ghost. Cricket has no ghost yet.
+- Guests have no statistics and so no ghost.
+- **Cricket:** the same choices, with the player's MPR over the last 30 days or their best month (at least 3 finished Cricket matches). The ghost throws three darts one at a time: at a number it has closed and the opponent has open while it is behind or level on points, otherwise at the highest number it has not closed (20 to 15, then the bull), with everything closed at whatever scores. A dart hits with chance (MPR / 3) / 1.45, clamped to 5-95 % (1.45 is the mean marks of a hit): single 70 %, double 15 %, treble 15 % (bull: outer 80 %, inner 20 %). A miss lands as a single on a neighbouring board number, so it sometimes still marks another target; a missed bull lands on a random number. It stops when a dart wins the leg. The column is dashed with "Kastar på 2,4 MPR". Ghosts stored without a `game` are X01 ghosts.
 
 ## Entering darts
 
@@ -155,7 +156,6 @@ Skymning like the rest of the suite, with a raspberry signature, Nunito, light a
 - **Demo mode** with a made-up group, like the other apps with data.
 - **Changing or revoking a group's code.**
 - **Offline queue:** ids and upserts are ready, the queue that holds saves until there is a connection is not built.
-- **A ghost for Cricket** (throwing at the player's MPR).
 - **Animations** for the drawings in "Getting better". They are static for now.
 - **Checkout routes** sometimes differ from common charts: 61 is T7 D20 here and T15 D8 on many charts, because the finishing double is ranked before the setup dart (see [`checkout.ts`](../../apps/pil/src/shared/checkout.ts)). Open whether to follow the charts instead.
 

@@ -3,7 +3,7 @@ import { CRICKET_TARGETS } from "@/shared/cricket";
 import { locale, t } from "../i18n";
 import { formatDecimal, markSymbol } from "./format";
 
-/** `ghost` is the ghost's 3-dart average: its card is dashed and says what it throws at. */
+/** `ghost` is what the ghost throws at, its 3-dart average (X01) or MPR (Cricket): its card or column is dashed and says so. */
 export interface Seat { name: string; guest: boolean; ghost?: number }
 
 const targetLabel = (n: number) => (n === 25 ? t("match.bull") : String(n));
@@ -39,13 +39,13 @@ export function X01Cards({ seats, remaining, average, legsWon, showLegs, current
 export function CricketTable({ seats, marks, points, mpr, legsWon, showLegs, closedByAll, current }: {
   seats: Seat[]; marks: Record<number, number>[]; points: number[]; mpr: number[]; legsWon: number[]; showLegs: boolean; closedByAll: number[]; current: number | null;
 }) {
-  const col = (i: number) => (current === i ? "bg-signature-soft text-signature-foreground" : "");
+  const col = (i: number) => `${current === i ? "bg-signature-soft text-signature-foreground" : ""} ${seats[i].ghost !== undefined ? "border-x border-dashed border-card-edge" : ""}`;
   return (
     <div className="px-3 py-1">
       <div className="grid overflow-hidden rounded-[14px] border border-card-edge bg-card text-center tabular-nums" style={{ gridTemplateColumns: `44px repeat(${seats.length}, minmax(0, 1fr))` }}>
         <div />
         {seats.map((s, i) => (
-          <div key={i} aria-current={current === i} className={`truncate px-1 pt-1.5 text-[13px] font-extrabold ${col(i)}`}>{s.name}{showLegs && <span className="ml-1 font-bold opacity-80">{t("match.legsShort", { count: legsWon[i] })}</span>}</div>
+          <div key={i} aria-current={current === i} className={`truncate px-1 pt-1.5 text-[13px] font-extrabold ${col(i)}`}>{s.name}{showLegs && <span className="ml-1 font-bold opacity-80">{t("match.legsShort", { count: legsWon[i] })}</span>}{s.ghost !== undefined && <div className="truncate text-[10px] leading-3 font-bold opacity-80">{t("match.ghost.throwsMpr", { value: formatDecimal(s.ghost, true, locale) })}</div>}</div>
         ))}
         <div className="self-center px-1 pb-1.5 text-left text-[11px] text-muted-foreground">{t("match.points")}</div>
         {points.map((p, i) => <div key={i} className={`px-0.5 pb-0.5 text-xl font-black ${col(i)}`}>{p}</div>)}

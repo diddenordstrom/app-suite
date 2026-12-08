@@ -2,8 +2,8 @@ import {
   CRICKET_TARGETS,
   type CricketState,
   marksOf,
-  playCricket,
 } from "./cricket";
+import { replayCricket } from "./ghost";
 import type { Played } from "./stats";
 
 export interface CricketStats {
@@ -24,24 +24,15 @@ export interface CricketStats {
   perMatch: { matchId: string; startedAt: number; mpr: number }[];
 }
 
-export function replayCricket({ match }: Played): CricketState {
-  return playCricket(
-    {
-      legsToWin: match.legsToWin,
-      players: match.players.map((p, i) => ({
-        id: "playerId" in p ? p.playerId : `guest${i}`,
-      })),
-    },
-    match.events,
-  );
-}
+export const replayPlayedCricket = ({ match }: Played): CricketState =>
+  replayCricket(match);
 
 /** Raw pooled sums for MPR; groupAverage adds these up over players. */
 export function cricketRaw(played: Played[]): { marks: number; darts: number } {
   let marks = 0;
   let darts = 0;
   for (const p of played) {
-    for (const t of replayCricket(p).legs.flatMap((l) => l.turns)) {
+    for (const t of replayPlayedCricket(p).legs.flatMap((l) => l.turns)) {
       if (t.player !== p.index) continue;
       marks += t.marks;
       darts += t.darts.length;
@@ -66,7 +57,7 @@ export function cricketStatsOf(played: Played[]): CricketStats {
 
   for (const p of played) {
     const { match, index } = p;
-    const state = replayCricket(p);
+    const state = replayPlayedCricket(p);
     if (match.winnerIndex === index) wins++;
     legsWon += state.legsWon[index];
     perMatch.push({

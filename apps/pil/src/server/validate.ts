@@ -1,4 +1,4 @@
-import type { GhostSpec, MatchPlayer as ApiMatchPlayer } from "../shared/api";
+import type { CricketGhostSpec, GhostSpec, MatchPlayer as ApiMatchPlayer, X01GhostSpec } from "../shared/api";
 import type { Dart } from "../shared/dart";
 import type { LegsToWin, MatchEvent } from "../shared/match";
 import {
@@ -36,11 +36,19 @@ function int(v: unknown, field: string): number {
 
 function parseGhost(v: unknown): GhostSpec {
   if (!isObject(v)) throw badRequest("invalid ghost");
-  const { average, checkout, label } = v;
+  const { game, label } = v;
+  if (label !== "form" && label !== "best") throw badRequest("ghost label must be form or best");
+  if (game === "cricket") {
+    const { mpr } = v;
+    if (typeof mpr !== "number" || !(mpr >= 0 && mpr <= 9)) throw badRequest("ghost mpr must be 0-9");
+    return { game, mpr, label } satisfies CricketGhostSpec;
+  }
+  // A ghost with no game is an x01 ghost (stored before Cricket had one).
+  if (game !== undefined && game !== "x01") throw badRequest("ghost game must be x01 or cricket");
+  const { average, checkout } = v;
   if (typeof average !== "number" || !(average >= 1 && average <= 180)) throw badRequest("ghost average must be 1-180");
   if (typeof checkout !== "number" || !(checkout >= 0 && checkout <= 1)) throw badRequest("ghost checkout must be 0-1");
-  if (label !== "form" && label !== "best") throw badRequest("ghost label must be form or best");
-  return { average, checkout, label };
+  return { game: "x01", average, checkout, label } satisfies X01GhostSpec;
 }
 
 export function parsePlayers(v: unknown): MatchPlayer[] {
@@ -101,9 +109,10 @@ export function parseMatch(b: Body): MatchInput {
   } else if (b.out !== undefined && b.out !== null) throw badRequest("cricket has no out rule");
   if (![1, 2, 3, 5].includes(b.legsToWin as number)) throw badRequest("legsToWin must be 1, 2, 3 or 5");
   const players = parsePlayers(b.players);
-  // A ghost only plays X01 against exactly one saved player, who throws first.
-  if (players.some((p) => "ghost" in p)) {
-    if (game === "cricket") throw badRequest("a ghost only plays 301 or 501");
+  // A ghost plays against exactly one saved player, who throws first, and has the profile of the game.
+  const ghost = players.find((p) => "ghost" in p);
+  if (ghost) {
+    if (("ghost" in ghost && ghost.ghost.game === "cricket") !== (game === "cricket")) throw badRequest("the ghost's profile must be for the game played");
     if (players.length !== 2 || !("playerId" in players[0]) || !("ghost" in players[1])) throw badRequest("a ghost plays against exactly one saved player, who goes first");
   }
   return {

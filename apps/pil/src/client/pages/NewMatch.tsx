@@ -9,7 +9,7 @@ import { orderByBull, orderPlayers } from "@/shared/match";
 import { ghostProfile } from "@/shared/stats";
 import { useGangMatches } from "../useGangMatches";
 import { formatDecimal } from "../match/format";
-import type { Game, MatchConfig, MatchPlayer, OutRule } from "@/shared/api";
+import type { Game, GhostSpec, MatchConfig, MatchPlayer, OutRule } from "@/shared/api";
 import { ArrowDownIcon, ArrowUpIcon, BackIcon, CloseIcon, PlusIcon } from "../components/icons";
 
 const MAX_PLAYERS = 8;
@@ -19,6 +19,12 @@ type Entry = { key: string; id?: string; name: string; guest: boolean };
 
 const memberEntry = (p: { id: string; name: string }): Entry => ({ key: `m:${p.id}`, id: p.id, name: p.name, guest: false });
 const toMatchPlayer = (e: Entry): MatchPlayer => (e.guest ? { guest: e.name } : { playerId: e.id! });
+
+/** A ghost's numbers for the game being set up; `shown` is the one the hint quotes (average or MPR). */
+type GhostProfiles = { shown: number } & ({ game: "x01"; average: number; checkout: number } | { game: "cricket"; mpr: number });
+
+const ghostSpec = (p: GhostProfiles, label: "form" | "best"): GhostSpec =>
+  p.game === "cricket" ? { game: "cricket", mpr: p.mpr, label } : { game: "x01", average: p.average, checkout: p.checkout, label };
 
 export function NewMatch() {
   const code = normalizeCode(useParams().code ?? "");
@@ -74,15 +80,20 @@ function Setup({ code, gang, onGang }: { code: string; gang: GangData; onGang: (
   const full = entries.length >= MAX_PLAYERS;
   const multi = entries.length > 1;
 
-  // Solo choices: one saved player in 301/501. The ghost's profile comes from the gang's matches.
+  // Solo choices: one saved player. The ghost's profile (for the game picked) comes from the gang's matches.
   const { matches } = useGangMatches(code);
   const only = entries.length === 1 ? entries[0] : null;
-  const soloOn = !!only && game !== "cricket";
-  const profiles = useMemo(() => {
+  const soloOn = !!only;
+  const profiles = useMemo((): Record<"form" | "best", GhostProfiles | null> => {
     if (!only?.id) return { form: null, best: null };
     const now = Date.now();
-    return { form: ghostProfile(matches, only.id, now, "form"), best: ghostProfile(matches, only.id, now, "best") };
-  }, [matches, only?.id]);
+    if (game === "cricket") {
+      const cricket = (kind: "form" | "best") => { const p = ghostProfile(matches, only.id!, now, kind, "cricket"); return p && { game: "cricket" as const, ...p, shown: p.mpr }; };
+      return { form: cricket("form"), best: cricket("best") };
+    }
+    const x01 = (kind: "form" | "best") => { const p = ghostProfile(matches, only.id!, now, kind); return p && { game: "x01" as const, ...p, shown: p.average }; };
+    return { form: x01("form"), best: x01("best") };
+  }, [matches, only?.id, game]);
   const soloPick = soloOn && only?.id && solo !== "alone" && profiles[solo] ? solo : "alone";
 
   const add = (e: Entry) => { setError(""); setEntries((cur) => (cur.length >= MAX_PLAYERS ? cur : [...cur, e])); };
@@ -124,7 +135,7 @@ function Setup({ code, gang, onGang }: { code: string; gang: GangData; onGang: (
       game,
       out: game === "cricket" ? null : out,
       legsToWin: legs,
-      players: [...order.map(toMatchPlayer), ...(soloPick !== "alone" ? [{ ghost: { ...profiles[soloPick]!, label: soloPick } }] : [])],
+      players: [...order.map(toMatchPlayer), ...(soloPick !== "alone" ? [{ ghost: ghostSpec(profiles[soloPick]!, soloPick) }] : [])],
       events: [],
       startedAt: Date.now(),
     };
@@ -241,7 +252,7 @@ function Setup({ code, gang, onGang }: { code: string; gang: GangData; onGang: (
                   ]} />
                 <p className={hint}>
                   {soloPick === "alone" ? t("newMatch.solo.alone.hint")
-                    : t(`newMatch.solo.${soloPick}.hint`, { value: formatDecimal(profiles[soloPick]!.average, true, locale) })}
+                    : t(`newMatch.solo.${soloPick}.hint${game === "cricket" ? "Cricket" : ""}`, { value: formatDecimal(profiles[soloPick]!.shown, true, locale) })}
                   {(!profiles.form || !profiles.best) && ` ${t("newMatch.solo.noData")}`}
                 </p>
               </>

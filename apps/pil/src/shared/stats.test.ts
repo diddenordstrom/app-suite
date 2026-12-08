@@ -292,7 +292,8 @@ describe("trend", () => {
   });
 });
 
-const GHOST: MatchPlayer = { ghost: { average: 50, checkout: 0.3, label: "form" } };
+const GHOST: MatchPlayer = { ghost: { game: "x01", average: 50, checkout: 0.3, label: "form" } };
+const CGHOST: MatchPlayer = { ghost: { game: "cricket", mpr: 2, label: "form" } };
 const DAY = 86_400_000;
 
 describe("ghost matches", () => {
@@ -341,5 +342,38 @@ describe("ghostProfile", () => {
   it("ignores ghost matches", () => {
     const g = mk([A("a"), GHOST], NINE, { startedAt: NOW - DAY, force: 0 });
     expect(ghostProfile([g], "a", NOW, "form")).toBeNull();
+  });
+});
+
+describe("ghostProfile for cricket", () => {
+  const NOW = new Date(2026, 5, 20, 12).getTime();
+  // 9 marks in 9 darts = 3 MPR; the slow one has 3 marks in 9 darts = 1 MPR.
+  const FAST = "T20 T19 T18 T17 T16 T15 Bull 25 25 | Miss Miss Miss";
+  const SLOW = "20 20 20 | 1 1 1 | 1 1 1";
+  const cm = (startedAt: number, darts = FAST) => mk([A("a")], darts, { game: "cricket", startedAt, id: `c${startedAt}`, force: 0 });
+
+  it("form is the MPR of the last 30 days, null without data", () => {
+    expect(ghostProfile([], "a", NOW, "form", "cricket")).toBeNull();
+    expect(ghostProfile([cm(NOW - 40 * DAY)], "a", NOW, "form", "cricket")).toBeNull();
+    expect(ghostProfile([mk([A("a")], NINE, { startedAt: NOW - DAY })], "a", NOW, "form", "cricket")).toBeNull();
+    const p = ghostProfile([cm(NOW - 40 * DAY, SLOW), cm(NOW - DAY)], "a", NOW, "form", "cricket");
+    expect(p).toEqual({ mpr: expect.any(Number) });
+    expect(p!.mpr).toBeGreaterThan(2);
+    expect(ghostProfile([cm(NOW - DAY)], "someone-else", NOW, "form", "cricket")).toBeNull();
+  });
+
+  it("best is the highest-MPR month with at least 3 matches", () => {
+    const month = (m: number, n: number, darts: string) => Array.from({ length: n }, (_, i) => cm(new Date(2026, m, 3 + i, 12).getTime(), darts));
+    const matches = [...month(0, 3, SLOW), ...month(1, 2, FAST), ...month(2, 3, FAST)];
+    const best = ghostProfile(matches, "a", NOW, "best", "cricket");
+    const slow = ghostProfile(month(0, 3, SLOW), "a", NOW, "best", "cricket");
+    expect(best!.mpr).toBeGreaterThan(slow!.mpr);
+    expect(ghostProfile(month(1, 2, FAST), "a", NOW, "best", "cricket")).toBeNull();
+  });
+
+  it("ignores ghost matches, and x01 matches", () => {
+    const g = mk([A("a"), CGHOST], FAST, { game: "cricket", startedAt: NOW - DAY, force: 0 });
+    expect(ghostProfile([g], "a", NOW, "form", "cricket")).toBeNull();
+    expect(cricketStats([g], "a", {}).matchesPlayed).toBe(0);
   });
 });

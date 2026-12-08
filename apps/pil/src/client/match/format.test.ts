@@ -36,6 +36,8 @@ describe("format", () => {
     const ct = (points: number): CricketTurn => ({ player: 0, darts: [T20], marks: 3, points, win: false });
     expect(lastLine("Kim", ct(0)).key).toBe("match.last.marks");
     expect(lastLine("Kim", ct(40)).key).toBe("match.last.marksPts");
+    // A Cricket ghost's turn reads like any other: "Last: The ghost 4 marks (20, T20)".
+    expect(lastLine("The ghost", ct(0), true)).toEqual({ key: "match.last.marks", params: { name: "The ghost", marks: 3, darts: "T20" } });
   });
 
   it("computes the best turn and average per leg", () => {

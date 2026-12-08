@@ -204,7 +204,7 @@ describe("matches", () => {
     const r = await put(matchBody(p, { players: [{ playerId: p }, { ghost }] }));
     expect(r.status).toBe(200);
     const m = await json(r);
-    expect(m.players[1]).toEqual({ ghost });
+    expect(m.players[1]).toEqual({ ghost: { ...ghost, game: "x01" } });
     expect(m.events).toHaveLength(9);
     expect(m.winnerIndex).toBe(0);
     expect(m.finishedAt).not.toBeNull();
@@ -232,6 +232,40 @@ describe("matches", () => {
       expect((await ok([{ playerId: p }, { ghost: { ...ghost, ...bad } }])).status).toBe(400);
     // A dart on the ghost's turn (an end-turn hands it over, then a second player's dart) is refused.
     expect((await ok([{ playerId: p }, { ghost }], { events: [{ type: "endTurn" }, T20] })).status).toBe(200);
+  });
+
+  it("accepts a Cricket ghost under the same rules", async () => {
+    const code = await newGang();
+    const p = await addPlayer(code, "Anna");
+    const q = await addPlayer(code, "Ben");
+    const ghost = { game: "cricket", mpr: 2.4, label: "form" };
+    const put = (body: unknown) => call("PUT", `/gangs/${code}/matches/${randomUUID()}`, body);
+    const ok = (players: unknown[], over: Record<string, unknown> = {}) => put(matchBody(p, { game: "cricket", out: null, players, events: [], ...over }));
+    const r = await ok([{ playerId: p }, { ghost }], { events: [T20, T20, T20] });
+    expect(r.status).toBe(200);
+    const m = await json(r);
+    expect(m.players[1]).toEqual({ ghost });
+    expect(m.events).toHaveLength(3);
+    expect((await ok([{ playerId: p }, { ghost: { ...ghost, mpr: 0 } }])).status).toBe(200);
+    expect((await ok([{ playerId: p }, { ghost: { ...ghost, mpr: 9 } }])).status).toBe(200);
+    // The profile has to be for the game played, and the same seat rules apply.
+    expect((await ok([{ playerId: p }, { ghost: { average: 50, checkout: 0.2, label: "form" } }])).status).toBe(400);
+    expect((await put(matchBody(p, { players: [{ playerId: p }, { ghost }] }))).status).toBe(400);
+    expect((await ok([{ playerId: p }, { playerId: q }, { ghost }])).status).toBe(400);
+    expect((await ok([{ ghost }, { playerId: p }])).status).toBe(400);
+    expect((await ok([{ ghost }])).status).toBe(400);
+    expect((await ok([{ guest: "Gus" }, { ghost }])).status).toBe(400);
+    for (const bad of [{ mpr: -1 }, { mpr: 9.5 }, { mpr: "2" }, { mpr: undefined }, { label: "worst" }, { game: "darts" }])
+      expect((await ok([{ playerId: p }, { ghost: { ...ghost, ...bad } }])).status).toBe(400);
+  });
+
+  it("still replays an x01 ghost stored without a game", async () => {
+    const code = await newGang();
+    const p = await addPlayer(code, "Anna");
+    const ghost = { average: 1, checkout: 0, label: "form" };
+    const r = await call("PUT", `/gangs/${code}/matches/${randomUUID()}`, matchBody(p, { players: [{ playerId: p }, { ghost: { ...ghost, game: "x01" } }] }));
+    expect(r.status).toBe(200);
+    expect((await json(r)).winnerIndex).toBe(0);
   });
 
   it("rejects a player id from another gang, accepts guests", async () => {
