@@ -175,54 +175,59 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
   const btn = "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-card-edge bg-card text-[15px] font-bold shadow-control transition focus-visible:outline-2 focus-visible:outline-ring enabled:active:scale-[0.98] disabled:opacity-45";
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-var(--demo-h,0px))] max-w-md flex-col">
-      <div className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
-        <button type="button" aria-label={t("match.back")} onClick={() => setQuitting(true)} className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"><svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-base font-black">{title}{failed && <span role="status" className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{t("match.unsynced")}</span>}</div>
-          <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
+    <div className="mx-auto flex h-[calc(100dvh-var(--demo-h,0px))] max-w-md flex-col landscape:grid landscape:max-w-5xl landscape:grid-cols-[minmax(300px,2fr)_3fr] landscape:grid-rows-[minmax(0,1fr)]">
+      {/* Portrait: these sit in the page's column. Landscape: a side column, so the board gets the full height. */}
+      <div className="contents landscape:flex landscape:min-h-0 landscape:flex-col landscape:overflow-y-auto landscape:pb-2 landscape:*:shrink-0">
+        <div className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
+          <button type="button" aria-label={t("match.back")} onClick={() => setQuitting(true)} className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"><svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 text-base font-black">{title}{failed && <span role="status" className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{t("match.unsynced")}</span>}</div>
+            <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
+          </div>
+          <div role="group" aria-label={t("match.input")} className="flex w-[150px] gap-0.5 rounded-full bg-muted p-[3px]">
+            {(["board", "keys"] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={input === m} onClick={() => setInput(m)} className={`h-[30px] flex-1 rounded-full text-[13px] font-bold ${input === m ? "bg-card shadow-control" : "text-muted-foreground"}`}>{t(`match.${m}`)}</button>
+            ))}
+          </div>
         </div>
-        <div role="group" aria-label={t("match.input")} className="flex w-[150px] gap-0.5 rounded-full bg-muted p-[3px]">
-          {(["board", "keys"] as const).map((m) => (
-            <button key={m} type="button" aria-pressed={input === m} onClick={() => setInput(m)} className={`h-[30px] flex-1 rounded-full text-[13px] font-bold ${input === m ? "bg-card shadow-control" : "text-muted-foreground"}`}>{t(`match.${m}`)}</button>
-          ))}
+
+        {x01 && <X01Cards seats={seats} remaining={remaining} average={x01.average} legsWon={x01.legsWon} showLegs={match.legsToWin > 1} current={current} />}
+        {cr && (
+          <CricketScore
+            seats={seats} marks={fresh ? cr.marks.map(() => Object.fromEntries(CRICKET_TARGETS.map((c) => [c, 0]))) : cr.marks}
+            points={fresh ? cr.points.map(() => 0) : cr.points} mpr={cr.mpr} legsWon={cr.legsWon} showLegs={match.legsToWin > 1}
+            closedByAll={fresh ? [] : cr.closedByAll} current={current} focus={current ?? lastTurn?.player ?? 0}
+          />
+        )}
+
+        <div className="flex flex-col gap-1.5 px-3 pt-2">
+          <div className="flex items-center gap-1.5">
+            <span className="min-w-0 flex-1 truncate text-sm font-extrabold">{nowName}</span>
+            {[0, 1, 2].map((i) => {
+              const d = turnDarts[i];
+              return <span key={i} className={`inline-flex h-[30px] min-w-[46px] items-center justify-center rounded-[10px] px-1.5 text-sm font-extrabold ${d ? "bg-signature-soft text-signature-foreground" : "bg-muted text-muted-foreground"}`}>{d ? dartLabel(d) : "–"}</span>;
+            })}
+            <span className="w-11 text-right text-lg font-black tabular-nums">{turnDarts.length ? (cricket ? t("match.marksShort", { count: total }) : total) : ""}</span>
+          </div>
+          <div className="flex min-h-[22px] items-center justify-between gap-2 text-xs">
+            <span key={lastTurn ? `${state.legIndex}:${leg.turns.length}` : "first"} className={`text-muted-foreground ${lastTurn?.player === ghostSeat ? "ghost-turn" : ""}`}>{last ? t(last.key, last.params) : t("match.firstThrow")}</span>
+            {route && <span className="rounded-full bg-accent px-2.5 py-0.5 font-extrabold whitespace-nowrap text-accent-foreground">{t("match.checkout", { route: routeText(route) })}</span>}
+          </div>
+        </div>
+
+        <div className="order-last flex gap-2 px-3 pt-2 pb-4 landscape:mt-auto landscape:pb-1">
+          <button type="button" onClick={undoDart} disabled={!hasDarts} className={btn}>
+            <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>{t("match.undo")}
+          </button>
+          {input === "board" && <button type="button" onClick={() => addDart({ ...MISS })} disabled={state.finished || sheetOpen || ghostToMove} className={btn}>{t("match.miss")}</button>}
+          <button type="button" onClick={endTurn} disabled={legWon || state.current.dartsThrown === 0} className={btn}>{t("match.endTurn")}</button>
         </div>
       </div>
 
-      {x01 && <X01Cards seats={seats} remaining={remaining} average={x01.average} legsWon={x01.legsWon} showLegs={match.legsToWin > 1} current={current} />}
-      {cr && (
-        <CricketScore
-          seats={seats} marks={fresh ? cr.marks.map(() => Object.fromEntries(CRICKET_TARGETS.map((c) => [c, 0]))) : cr.marks}
-          points={fresh ? cr.points.map(() => 0) : cr.points} mpr={cr.mpr} legsWon={cr.legsWon} showLegs={match.legsToWin > 1}
-          closedByAll={fresh ? [] : cr.closedByAll} current={current} focus={current ?? lastTurn?.player ?? 0}
-        />
-      )}
-
-      <div className="flex flex-col gap-1.5 px-3 pt-2">
-        <div className="flex items-center gap-1.5">
-          <span className="min-w-0 flex-1 truncate text-sm font-extrabold">{nowName}</span>
-          {[0, 1, 2].map((i) => {
-            const d = turnDarts[i];
-            return <span key={i} className={`inline-flex h-[30px] min-w-[46px] items-center justify-center rounded-[10px] px-1.5 text-sm font-extrabold ${d ? "bg-signature-soft text-signature-foreground" : "bg-muted text-muted-foreground"}`}>{d ? dartLabel(d) : "–"}</span>;
-          })}
-          <span className="w-11 text-right text-lg font-black tabular-nums">{turnDarts.length ? (cricket ? t("match.marksShort", { count: total }) : total) : ""}</span>
-        </div>
-        <div className="flex min-h-[22px] items-center justify-between gap-2 text-xs">
-          <span key={lastTurn ? `${state.legIndex}:${leg.turns.length}` : "first"} className={`text-muted-foreground ${lastTurn?.player === ghostSeat ? "ghost-turn" : ""}`}>{last ? t(last.key, last.params) : t("match.firstThrow")}</span>
-          {route && <span className="rounded-full bg-accent px-2.5 py-0.5 font-extrabold whitespace-nowrap text-accent-foreground">{t("match.checkout", { route: routeText(route) })}</span>}
-        </div>
-      </div>
-
-      {input === "board"
-        ? <Board cricket={cricket} disabled={state.finished || sheetOpen || ghostToMove} turnDarts={turnDarts} onDart={addDart} />
-        : <KeyPad cricket={cricket} disabled={state.finished || sheetOpen || ghostToMove} onDart={addDart} />}
-
-      <div className="flex gap-2 px-3 pt-2 pb-4">
-        <button type="button" onClick={undoDart} disabled={!hasDarts} className={btn}>
-          <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>{t("match.undo")}
-        </button>
-        {input === "board" && <button type="button" onClick={() => addDart({ ...MISS })} disabled={state.finished || sheetOpen || ghostToMove} className={btn}>{t("match.miss")}</button>}
-        <button type="button" onClick={endTurn} disabled={legWon || state.current.dartsThrown === 0} className={btn}>{t("match.endTurn")}</button>
+      <div className="flex min-h-0 flex-1 flex-col landscape:col-start-2 landscape:row-start-1">
+        {input === "board"
+          ? <Board cricket={cricket} disabled={state.finished || sheetOpen || ghostToMove} turnDarts={turnDarts} onDart={addDart} />
+          : <KeyPad cricket={cricket} disabled={state.finished || sheetOpen || ghostToMove} onDart={addDart} />}
       </div>
 
       {sheet}

@@ -64,6 +64,13 @@ describe("suggestCheckout", () => {
     expect(suggestCheckout(1, 1, "single")).toEqual([parseDart("1")]);
   });
 
+  it("finishes single out on plain singles, not doubles", () => {
+    expect(labels(suggestCheckout(37, 3, "single"))).toBe("17 20");
+    expect(labels(suggestCheckout(61, 3, "single"))).toBe("T20 1");
+    expect(labels(suggestCheckout(6, 3, "single"))).toBe("6");
+    expect(labels(suggestCheckout(37, 3, "double"))).toBe("5 D16");
+  });
+
   it("finds a valid three-dart route for 99", () => {
     const route = suggestCheckout(99, 3, "double");
     assertValidRoute(route, 99, "double");
