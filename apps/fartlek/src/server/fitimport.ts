@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { Db } from "./db";
 import * as t from "./db/schema";
-import { getSettings, renameActivity, sameStart, saveDetail } from "./repo";
+import { getSettings, isManualId, manualTwin, renameActivity, sameStart, saveDetail } from "./repo";
 import { localDate, localTimeIn } from "../shared/dates";
 import { isRunType } from "../shared/types";
 import { fitSummary, parseFit } from "./providers/fit";
@@ -35,6 +35,7 @@ export function importFit(db: Db, userId: number, bytes: Uint8Array, opts: { fil
 
   const garminId = garminIdFromName(opts.fileName);
   let existing = sameStart(db, userId, startTimeLocal);
+  if (existing && isManualId(existing.id)) existing = null; // a run logged by hand is taken over below
   if (existing && garminId && existing.id.startsWith("fit:")) {
     renameActivity(db, userId, existing.id, garminId); // the same run again, now with its Garmin id
     existing = { ...existing, id: garminId };
@@ -52,12 +53,20 @@ export function importFit(db: Db, userId: number, bytes: Uint8Array, opts: { fil
   }
   const z = s.zoneSecs;
   const name = (opts.name?.trim() || s.typeKey.replace(/_/g, " ")).slice(0, 200);
-  db.insert(t.activities).values({
+  const values = {
     userId, id, name, typeKey: s.typeKey, startTimeLocal, date,
     distanceM: s.distanceM, durationS: s.durationS, avgHr: s.avgHr, maxHr: s.maxHr, elevationGain: s.elevationGain,
     zone1: z?.[0] ?? null, zone2: z?.[1] ?? null, zone3: z?.[2] ?? null, zone4: z?.[3] ?? null, zone5: z?.[4] ?? null,
     isRun, detailStatus: isRun ? "none" : "na",
-  }).run();
+  };
+  const manual = manualTwin(db, userId, date, s.typeKey, isRun);
+  if (manual) {
+    // The file wins over a run logged by hand on the same day (docs/decisions/fartlek-light-mode.md).
+    renameActivity(db, userId, manual.id, id);
+    db.update(t.activities).set(values).where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).run();
+  } else {
+    db.insert(t.activities).values(values).run();
+  }
   if (isRun) {
     saveDetail(db, userId, id, parseFit(bytes), DETAIL_VERSION);
     refreshDerived(db, userId);

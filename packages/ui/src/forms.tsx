@@ -24,6 +24,20 @@ export function Field({ label, hint, className, children }: { label: ReactNode; 
   );
 }
 
+/**
+ * A labelled group of buttons (chips, choice cards). Not a `<label>` like Field: a label around buttons makes all of
+ * them the first button's name, and a tap on the label text presses it.
+ */
+export function FieldGroup({ label, hint, className, children }: { label: ReactNode; hint?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("space-y-1", className)}>
+      <span className="block text-sm font-medium">{label}</span>
+      {children}
+      {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
+    </div>
+  );
+}
+
 export function IconButton({ className, label, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
     <button

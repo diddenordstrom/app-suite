@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { TourProvider, useAutoTour, useTour, type Tour, type TourStep } from "./ui";
+import { TourProvider, useTour, type Tour, type TourStep } from "./ui";
 import { api } from "./http";
 import { t } from "./i18n";
-import type { GarminInfo } from "./types";
+import { StartWizard } from "./startwizard";
 
 /** Which tours the user has seen live on the server, so they don't come back on a new phone. */
 export function FartlekTours({ children }: { children: ReactNode }) {
@@ -25,10 +25,11 @@ const s = (target: string | undefined, key: string, extra: Partial<TourStep> = {
  * Settings, waits for the key (GarminCard signals "garmin-connected") and shows the sync that then
  * starts by itself; those steps replace the tour of the week, since setting up comes first.
  */
-export function onboardingTour({ needsGarmin }: { needsGarmin: boolean }): Tour {
+export function onboardingTour({ needsGarmin, welcome = true }: { needsGarmin: boolean; welcome?: boolean }): Tour {
   const home = { route: "/" };
   const steps: TourStep[] = [
-    s(undefined, "welcome", home),
+    // After the start wizard, which already said welcome, the tour goes straight to the app.
+    ...(welcome ? [s(undefined, "welcome", home)] : []),
     s("home-form", "form", home),
     ...(needsGarmin
       ? [
@@ -51,18 +52,10 @@ export const trendsTour = (): Tour => ({
   ],
 });
 
-/** Starts the first-login tour once, for anyone who hasn't seen it. */
-export function OnboardingAuto({ demo }: { demo: boolean }) {
-  const { seen } = useTour();
-  const [tour, setTour] = useState<Tour | null>(null);
-  const pending = seen != null && !seen.includes("onboarding");
-  useEffect(() => {
-    if (!pending || tour) return;
-    if (demo) { setTour(onboardingTour({ needsGarmin: false })); return; }
-    api<GarminInfo>("/garmin")
-      .then((g) => setTour(onboardingTour({ needsGarmin: !g.source })))
-      .catch(() => setTour(onboardingTour({ needsGarmin: false })));
-  }, [pending, tour, demo]);
-  useAutoTour(tour);
+/** The first login, in the demo too: the start wizard, which ends by starting the tour or skipping it. */
+export function OnboardingAuto() {
+  const { seen, markSeen } = useTour();
+  // Finishing the wizard counts as the tour seen (docs/decisions/fartlek-light-mode.md).
+  if (seen != null && !seen.includes("onboarding")) return <StartWizard onDone={() => markSeen("onboarding")} />;
   return null;
 }

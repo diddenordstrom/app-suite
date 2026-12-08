@@ -3,7 +3,7 @@ title: Fartlek "Mål till plan": from a goal to a plan in two minutes, on Garmin
 summary: Plan for the first screen a new runner meets (race or time goal, date, run days), built on Garmin history: phases with the first block concrete, beside "Skapa block"
 type: decision
 status: accepted
-updated: 2026-11-24
+updated: 2026-12-08
 ---
 
 # Mål till plan
@@ -35,6 +35,8 @@ Then **the plan**: the whole road to the race as phases on one screen (in fas �
 Entry points: right after Garmin is connected in the first-login tour, and a "Nytt mål" button on Home and Plan. It sits **beside "Skapa block"** (decided 2026-11-20): Mål till plan sets a new goal, "Skapa block" makes the next block toward it; the same engine either way.
 
 ## Garmin is required (decided 2026-11-20)
+
+*Superseded 2026-12-08 by [Fartlek without a watch](fartlek-light-mode.md):* Mål till plan works without a connection, starting from a runner profile instead of history.
 
 The point of Fartlek is placing the runner exactly in the build from real training load; a plan on self-reported km would be the guesswork the app exists to replace. So the flow starts after Garmin is connected, and the first sync already pages back through the history. A runner with **less than about four weeks** of runs in Garmin (a new watch) gets an honest start: "Vi känner inte din träning än", a short base block from the engine's no-history start (`NEXT.startKm`) while the data comes in, and the goal plan from the first Monday check-in with enough history.
 

@@ -90,6 +90,8 @@ export function engineWeekCap(before: { weekStart: ISODate; km: number }[], mara
 }
 
 export interface BlockSeed {
+  /** Weekly km to start from without any history: the runner profile's (shared/profile.ts), else `NEXT.startKm`. */
+  startKm?: number;
   /** The first week to plan: the block's start, or the first week not started when re-planning. */
   startWeek: ISODate;
   weeks: number;
@@ -360,12 +362,14 @@ export interface RaceChunk { weeks: number; kind: "inPhase" | "build" | "peak"; 
  * the last is the form peak (2:2, or 1:2, 0:2 and the race week alone when fewer weeks are left), the ones before it
  * builds (3:1), and what is left at the front a shorter block that puts the runner in phase (2:1, 1:1, or one base week).
  */
-export function raceChunks(weeks: number): RaceChunk[] {
+export function raceChunks(weeks: number, careful = false): RaceChunk[] {
   const peakLen = Math.min(4, weeks);
   const peakRoles: WeekRole[] = [...Array<WeekRole>(Math.max(0, peakLen - 2)).fill("build"), ...(peakLen >= 2 ? ["taper", "race"] as WeekRole[] : ["race"] as WeekRole[])];
   const chunks: RaceChunk[] = [{ weeks: peakLen, kind: "peak", roles: peakRoles }];
   let left = weeks - peakLen;
-  while (left >= 4) { chunks.unshift({ weeks: 4, kind: "build", roles: ["build", "build", "build", "lighter"] }); left -= 4; }
+  // A careful runner (shared/profile.ts) builds in 2:1 blocks, everyone else in 3:1.
+  const len = careful ? 3 : 4;
+  while (left >= len) { chunks.unshift({ weeks: len, kind: "build", roles: [...Array<WeekRole>(len - 1).fill("build"), "lighter"] }); left -= len; }
   if (left > 0) {
     const roles: WeekRole[] = left === 1 ? ["build"] : [...Array<WeekRole>(left - 1).fill("build"), "lighter"];
     chunks.unshift({ weeks: left, kind: "inPhase", roles });
@@ -378,9 +382,9 @@ export function raceChunks(weeks: number): RaceChunk[] {
  * three builds) and only its own week is a race week, a mini-taper with no taper week before it. A tired start
  * makes a first build week lighter.
  */
-export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = false): WeekRole[] {
-  const roles: WeekRole[] = priority === "A" ? raceChunks(weeks).flatMap((c) => c.roles)
-    : Array.from({ length: weeks }, (_, i) => (i === weeks - 1 ? "race" : (i + 1) % 4 === 0 ? "lighter" : "build"));
+export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = false, careful = false): WeekRole[] {
+  const roles: WeekRole[] = priority === "A" ? raceChunks(weeks, careful).flatMap((c) => c.roles)
+    : Array.from({ length: weeks }, (_, i) => (i === weeks - 1 ? "race" : (i + 1) % (careful ? 3 : 4) === 0 ? "lighter" : "build"));
   if (lighterFirst && roles[0] === "build") roles[0] = "lighter";
   return roles;
 }
@@ -460,7 +464,8 @@ function volumes(seed: BlockSeed, scale: number, given: number[] = []): Volume[]
   const window = [...seed.kmBefore];
   const noHistory = !window.some((k) => k > 0);
   const buildWeeks = Array.from({ length: seed.weeks }, (_, i) => i).filter((i) => isBuild(seed, i)).length;
-  const anchor = Math.max(seed.anchorKm ?? seed.tolerance.km, NEXT.startKm);
+  const startKm = seed.startKm ?? NEXT.startKm;
+  const anchor = Math.max(seed.anchorKm ?? seed.tolerance.km, noHistory ? startKm : NEXT.startKm);
   const out: Volume[] = [];
   const track = trackOf(seed);
   let built = 0;
@@ -503,7 +508,7 @@ function volumes(seed: BlockSeed, scale: number, given: number[] = []): Volume[]
       // looser cap is also its aim, so the block climbs every build week instead of 10 % over the whole block. Base weeks don't.
       const marathonBuild = !!seed.track && !!seed.longShareFrom && addDays(seed.startWeek, i * 7) >= seed.longShareFrom;
       const tolKm = Math.max(seed.tolerance.km, backToKm);
-      const grown = noHistory && !out.length ? { cap: NEXT.startKm, reentry: false } : marathonBuild ? marathonWeekCap(window, tolKm) : blockWeekCap(window, tolKm);
+      const grown = noHistory && !out.length ? { cap: startKm, reentry: false } : marathonBuild ? marathonWeekCap(window, tolKm) : blockWeekCap(window, tolKm);
       // A marathon's week at a long-run target may go back to the level it had before a lighter week (no more than that): the mean of
       // the three weeks would otherwise keep it a little under, and the long run it carries a little short of its target.
       const wip = seed.track ? wipOf(addDays(seed.startWeek, i * 7), seed.track.raceDate) : 0;
