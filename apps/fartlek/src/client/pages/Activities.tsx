@@ -1,7 +1,8 @@
 import { SameSessionCard } from "../samesession";
 import { RaceBadge, RaceQuestion } from "../raceresults";
 import { useState, type ReactNode } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { ManualLogDialog } from "../manuallog";
 import { api, useAction, useApi, useCached } from "../http";
 import { peek, setData } from "../cache";
 import { useFmt, useSettings } from "../prefs";
@@ -66,13 +67,15 @@ export function Activities() {
     });
   });
   const flag = useAction((id: string, f: boolean) => api(`/activities/${encodeURIComponent(id)}/flag`, { body: { flag: f } }), () => void reload());
+  const [logging, setLogging] = useState(false);
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t("nav.activities")}</h1>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
           <Link to="/gym/history" className="text-sm text-primary hover:underline">{t("gym.history")}</Link>
+          <Button variant="outline" className="h-9 px-3" onClick={() => setLogging(true)}>+ {t("manual.add")}</Button>
           <Link to="/gym/session" className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.startAny")}</Link>
         </div>
       </div>
@@ -102,7 +105,7 @@ export function Activities() {
                   {/* Yoga and the like carry no load: no "load 0" (docs/decisions/fartlek-cross-sports.md). */}
                   {a.load.sport !== "mobility" && <Badge title={t("load.by", { method: t(a.load.gap ? "load.method.rTSSgap" : `load.method.${a.load.method}`) })}>{t("load.badge", { load: a.load.load })}</Badge>}
                   <PainChips pain={a.pain} />
-                  {a.isRun && (
+                  {a.isRun && !a.id.startsWith("manual:") && (
                     a.thresholdFlag
                       ? <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => flag.run(a.id, false)}>{t("threshold.title")} ✓</Button>
                       : <Button variant="outline" className="h-7 px-2 text-xs" onClick={() => flag.run(a.id, true)}>{a.suggestedThreshold ? t("activity.flagSuggested") : t("activity.flag")}</Button>
@@ -116,6 +119,7 @@ export function Activities() {
       {!data && !error && <ActivityListSkeleton />}
       {(page.busy || (loading && data)) && <div className="flex items-center gap-2 text-muted-foreground"><Spinner /> {t("common.loading")}…</div>}
       {more && !page.busy && !loading && <Button variant="outline" onClick={() => page.run()}>{t("activities.loadMore")}</Button>}
+      {logging && <ManualLogDialog onClose={() => setLogging(false)} onSaved={() => { setLogging(false); void reload(); }} />}
     </div>
   );
 }
@@ -130,6 +134,7 @@ export function ActivityPage() {
   const hint = (useLocation().state as { activity?: ActivityHint } | null)?.activity
     ?? peek<ActivityList>(LIST_KEY)?.data?.items.find((x) => x.id === id);
 
+  const isManual = id.startsWith("manual:");
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!data && !hint) return <ActivitySkeleton />;
   const a = data?.activity;
@@ -143,14 +148,31 @@ export function ActivityPage() {
         <ActivityHeader name={head.name} morph={morph} sub={sub}>
           {data?.race && <div className="mt-1.5"><RaceBadge race={data.race} /></div>}
         </ActivityHeader>
-        {data && a?.isRun && (
+        {data && a?.isRun && !isManual && (
           <BusyButton variant={a.thresholdFlag ? "ghost" : "outline"} busy={flag.busy} busyLabel={`${t("activity.fetchingLaps")}…`} onClick={() => flag.run(!a.thresholdFlag)}>
             {a.thresholdFlag ? t("activity.unflag") : data.suggestedThreshold ? t("activity.flagSuggested") : t("activity.flag")}
           </BusyButton>
         )}
       </header>
+      {data && isManual && <ManualNote id={id} />}
       {data ? <ActivityBody data={data} reload={reload} flagError={flag.error} /> : <ActivitySkeleton header={false} />}
     </div>
+  );
+}
+
+/** A session logged by hand: says the watch replaces it, and can be deleted (docs/decisions/fartlek-light-mode.md). */
+function ManualNote({ id }: { id: string }) {
+  const navigate = useNavigate();
+  const del = useAction(() => api(`/activities/${encodeURIComponent(id)}`, { method: "DELETE" }), () => {
+    setData<ActivityList>(LIST_KEY, (prev) => ({ items: (prev?.items ?? []).filter((x) => x.id !== id), more: prev?.more ?? false }));
+    navigate("/activities");
+  });
+  return (
+    <Card className="flex flex-wrap items-center justify-between gap-3 text-sm">
+      <span className="text-muted-foreground">{t("manual.logged")}</span>
+      <BusyButton variant="outline" className="h-8 text-xs" busy={del.busy} onClick={() => del.run()}>{t("manual.delete")}</BusyButton>
+      <ErrorText>{del.error}</ErrorText>
+    </Card>
   );
 }
 

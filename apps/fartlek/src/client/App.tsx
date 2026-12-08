@@ -80,7 +80,7 @@ export function App() {
     <SettingsProvider>
     <SyncProvider enabled={!demoMode}>
     <FartlekTours>
-    <OnboardingAuto demo={demoMode} />
+    <OnboardingAuto />
     <WhatsNew app="Fartlek" entries={NEWS} />
       <Shell
         footer={

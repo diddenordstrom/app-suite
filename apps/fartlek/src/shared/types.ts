@@ -29,9 +29,18 @@ export interface Settings {
   maxHr: number | null;
   /** Custom zones; null = use the watch's zones from Garmin. */
   zones: ZoneBounds | null;
+  /** The runner profile from the start wizard (shared/profile.ts); null = never chosen. Sets the start without history. */
+  level: Level | null;
+  /** "careful" builds in 2:1 blocks, "normal" in 3:1 (docs/decisions/fartlek-light-mode.md). */
+  approach: Approach;
 }
 
 export interface CrossDay { day: number; min: number }
+
+export const LEVELS = ["beginner", "medium", "experienced"] as const;
+export type Level = (typeof LEVELS)[number];
+export const APPROACHES = ["careful", "normal"] as const;
+export type Approach = (typeof APPROACHES)[number];
 
 export const DEFAULT_SETTINGS: Settings = {
   units: "metric",
@@ -44,6 +53,8 @@ export const DEFAULT_SETTINGS: Settings = {
   doubles: "off",
   maxHr: null,
   zones: null,
+  level: null,
+  approach: "normal",
 };
 
 const isDay = (d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6;
@@ -61,6 +72,8 @@ export function parseSettings(input: unknown): Settings | null {
   if (!Array.isArray(s.gymDays) || !s.gymDays.every(isDay)) return null;
   if (!Array.isArray(s.crossDays) || !s.crossDays.every((c) => c && typeof c === "object" && isDay(c.day) && Number.isInteger(c.min) && c.min >= 5 && c.min <= 600)) return null;
   if (s.doubles !== "off" && s.doubles !== "gym" && s.doubles !== "all") return null;
+  if (s.level !== null && !(LEVELS as readonly unknown[]).includes(s.level)) return null;
+  if (!(APPROACHES as readonly unknown[]).includes(s.approach)) return null;
   const cross = new Map((s.crossDays as CrossDay[]).map((c) => [c.day, { day: c.day, min: c.min }]));
   for (const k of ["maxHr"] as const) if (s[k] !== null && !isHr(s[k])) return null;
   if (s.zones !== null) {
@@ -78,6 +91,8 @@ export function parseSettings(input: unknown): Settings | null {
     doubles: s.doubles,
     maxHr: s.maxHr as number | null,
     zones: s.zones as ZoneBounds | null,
+    level: s.level as Level | null,
+    approach: s.approach as Approach,
   };
 }
 

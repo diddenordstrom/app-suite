@@ -18,8 +18,12 @@ const NO_PACE_TYPES = ["trail_running", "treadmill_running", "indoor_running", "
  * The heart-rate load ("hrTSS") is judged on heart-rate reserve: (avg − resting) / (threshold − resting),
  * squared, × 100 per hour. Plain avg / threshold gave resting heart rate a load of its own (about 9 an hour
  * at 55 bpm), which a 9-hour hike turned into a week's worth (docs/decisions/fartlek-load-other-sports.md).
+ *
+ * Without pace against a threshold or a heart rate, the session RPE the runner logged sets the intensity
+ * (`rpeIntensity`), so a run logged by hand without a watch still counts for what it was
+ * (docs/decisions/fartlek-light-mode.md). Only without that too does the duration fallback apply.
  */
-export type LoadMethod = "rTSS" | "hrTSS" | "duration";
+export type LoadMethod = "rTSS" | "hrTSS" | "sRPE" | "duration";
 /** How a day's load feeds fitness (CTL) and fatigue (ATL); the two differ for other sports. */
 export interface DayLoad { fitness: number; fatigue: number }
 /**
@@ -73,7 +77,13 @@ export function hrIntensity(hr: number, thresholdHr: number, restingHr: number |
   return Math.max(0, (hr - rest) / (thresholdHr - rest));
 }
 
-export function activityLoad(a: Pick<Activity, "typeKey" | "isRun" | "distanceM" | "durationS" | "avgHr" | "gapRatio">, t: Threshold | null, restingHr: number | null = null): ActivityLoad {
+/** Intensity (share of threshold) of a session RPE 0–10: 3 easy ≈ 0.68, 5 steady ≈ 0.80, 8 threshold ≈ 0.98, 10 = 1.1. */
+export const rpeIntensity = (rpe: number) => 0.5 + 0.06 * Math.min(Math.max(rpe, 0), 10);
+
+export function activityLoad(
+  a: Pick<Activity, "typeKey" | "isRun" | "distanceM" | "durationS" | "avgHr" | "gapRatio"> & { rpe?: number | null },
+  t: Threshold | null, restingHr: number | null = null,
+): ActivityLoad {
   const hours = a.durationS / 3600;
   const sport: Sport = a.isRun ? "run" : sportOf(a.typeKey);
   const out = (load: number, method: LoadMethod): ActivityLoad => {
@@ -87,6 +97,7 @@ export function activityLoad(a: Pick<Activity, "typeKey" | "isRun" | "distanceM"
     return { ...out(Math.round(tss(hours, t.paceSecPerKm / pace)), "rTSS"), ...(r != null ? { gap: true } : {}) };
   }
   if (a.avgHr && t?.hr) return out(Math.round(tss(hours, hrIntensity(a.avgHr, t.hr, restingHr))), "hrTSS");
+  if (a.rpe != null) return out(Math.round(tss(hours, rpeIntensity(a.rpe))), "sRPE");
   return out(Math.round(hours * (a.isRun ? 55 : 40)), "duration");
 }
 

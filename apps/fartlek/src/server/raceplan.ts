@@ -1,3 +1,4 @@
+import { careful } from "../shared/profile";
 import { and, eq, gte } from "drizzle-orm";
 import type { Db } from "./db";
 import * as t from "./db/schema";
@@ -95,7 +96,7 @@ export function skeletonInputs(ctx: Ctx, pr: { race: Race; kind: RaceKind }, fir
   );
   const { honoured } = otherRacesIn(othersOf(ctx, pr, planStart), pr.race.date, [planStart]);
   return {
-    kind: pr.kind, race: { date: pr.race.date, distanceKm: pr.race.distanceKm }, planStart, firstWeek, window, tolerance: tol,
+    kind: pr.kind, careful: careful(ctx.settings), race: { date: pr.race.date, distanceKm: pr.race.distanceKm }, planStart, firstWeek, window, tolerance: tol,
     anchorKm: builds.length ? Math.max(...builds) : tol.km,
     peakKm: Math.max(0, ...builds, ...sinceStart),
     longestKm, easyPace: stepRefs(ctx, ctx.today).easyPace, others: honoured,

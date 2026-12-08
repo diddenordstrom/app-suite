@@ -143,6 +143,25 @@ services:
       # /demo gives each visitor a throwaway database in /data/demo/ (max 100, 2 h idle); never touches app.db.
       DEMO_ENABLED: "true"
 
+  # Nightly backup of every app's database (backup.sh) at 03:15 to the backup disk; its output is in this
+  # container's log in Komodo. Only BACKUP_DIR is mounted, never the disk around it, and it must already
+  # exist on the host: an unmounted disk stops the container instead of filling the system disk.
+  backup:
+    image: alpine:3.21
+    container_name: backup
+    restart: unless-stopped
+    volumes:
+      - "${DATA_DIR}:/data"
+      - { type: bind, source: "${BACKUP_DIR}", target: /backup, bind: { create_host_path: false } }
+      - ./backup.sh:/usr/local/bin/backup.sh:ro
+    environment:
+      DATA_DIR: /data
+      BACKUP_DIR: /backup
+      TZ: Europe/Stockholm
+    entrypoint: ["/bin/sh", "-c"]
+    # sqlite and bash are installed when the container starts (it restarts only on a deploy or reboot).
+    command: ["apk add --no-cache sqlite bash tzdata >/dev/null && echo '15 3 * * * /usr/local/bin/backup.sh > /proc/1/fd/1 2>&1' > /etc/crontabs/root && echo 'backup: every night at 03:15' && exec crond -f -l 8"]
+
 networks:
   proxy:
     external: true # shared with cloudflared, Traefik and Komodo (`docker network create proxy` if it doesn't exist)

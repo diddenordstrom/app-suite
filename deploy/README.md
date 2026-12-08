@@ -57,7 +57,10 @@ Do these once, in this order. The current stack keeps running until step 8 takes
      - `KOMODO_DEPLOY_URL` = `https://komodo.didrik.dev/listener/github/stack/app-suite/deploy`.
      - `KOMODO_WEBHOOK_SECRET` = the same secret as above.
      - The `deploy` CI job skips itself until these are set.
-10. **Backups.** Point cron at the copy Komodo keeps checked out (see the header of [backup.sh](backup.sh)), with `DATA_DIR` set to the same path as `APP_SUITE_DATA_DIR`. Komodo backs up its own database to `/etc/komodo/backups` every night.
+10. **Backups.** The `backup` service in [compose.yml](compose.yml) runs [backup.sh](backup.sh) every night at 03:15: one folder per app under `BACKUP_DIR` (`/media/backup/fartlek/…`, set in [komodo/app-suite.toml](komodo/app-suite.toml)), 14 days kept. Its log in Komodo (the `backup` container) shows each night's run. Komodo backs up its own database to `/etc/komodo/backups` every night.
+    - `BACKUP_DIR` must exist on the host, on the backup disk. The container doesn't start without it, so an unmounted disk never fills the system disk. Only that folder is mounted; nothing else on the disk is reachable.
+    - Run one now: *Terminal* on the `backup` container in Komodo, then `backup.sh`.
+    - No cron on the host is needed; remove an older `backup.sh` line from `crontab -e` if there is one.
 
 ## Adding an app
 
@@ -97,6 +100,6 @@ New stacks can instead be **UI Defined**: paste the compose file into Komodo, no
   3. Switch back to `:latest` once a fix has shipped.
 - **Restore a database:**
   1. Stop the service in Komodo.
-  2. Copy `backups/<date>/<app>.db` to `<data>/<app>/app.db`, and delete any `app.db-wal`/`-shm`.
+  2. Copy `/media/backup/<app>/<date>_<time>.db` to `<data>/<folder>/app.db` (Fartlek's folder is `runplan`, Kvitt's `shopsplit`), and delete any `app.db-wal`/`-shm`.
   3. Start the service.
 - **Update cloudflared, Traefik and Komodo:** `cd /etc/komodo/setup && docker compose -p komodo --env-file compose.env pull && docker compose -p komodo --env-file compose.env up -d`. Upgrade FerretDB and its Postgres image together, following FerretDB's notes.

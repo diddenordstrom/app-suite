@@ -1,3 +1,4 @@
+import { useLightMode, LightModeNote, WatchOnly } from "../lightmode";
 /**
  * Statistik's Utveckling tab (docs/decisions/fartlek-period-stats.md): "Blir jag bättre?". Curves over
  * months with their own range (6 months, a year, or everything from the first activity), not tied to the
@@ -170,6 +171,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
   const fmt = useFmt();
   const [easyTab, setEasyTab] = useState<"pace" | "score">("pace");
   const sameData = useSameSessions();
+  const light = useLightMode();
   const same = sameSessionProgress(sameData);
   const bare = (s: number) => fmt.pace(s).split("/")[0]!;
   const perKm = (s: number) => `/${fmt.pace(s).split("/")[1]}`;
@@ -280,6 +282,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
 
   return (
     <div className="space-y-4">
+      {light && <LightModeNote />}
       <Overview tiles={tiles} />
       {xBands.some((b) => b.onClick) && <p className="text-xs text-muted-foreground">{t("progress.blockHint")}</p>}
 
@@ -320,7 +323,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
 
       <Section q="speed">
         <div className="grid gap-4 lg:grid-cols-2">
-          <ChartCard data-tour="trends-threshold" title={t("progress.thr.title")} info={`${t("chartInfo.thresholdPace")} ${t("chartInfo.thresholdHr")}`} sub={t("threshold.sub")}
+          <WatchOnly light={light}><ChartCard data-tour="trends-threshold" title={t("progress.thr.title")} info={`${t("chartInfo.thresholdPace")} ${t("chartInfo.thresholdHr")}`} sub={t("threshold.sub")}
             headline={thrNow ? {
               // The HR rides in the label: two big numbers side by side wrap in a half-width card.
               label: thrHr ? `${t("threshold.estimated")} · ${thrHr} bpm` : t("threshold.estimated"),
@@ -349,31 +352,31 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
               <LineChart height={110} {...chart} xBands={xBands.map((b) => ({ ...b, label: undefined }))} xLines={[]} yFormat={(v) => `${Math.round(v)}`} emptyText={t("threshold.hrEmpty")}
                 series={[{ key: "hr", label: t("threshold.intervalHr"), color: "var(--chart-2)", dots: true, points: thrPoints.map((p) => ({ x: ms(p.date), y: p.hr })) }]} />
             </div>
-          </ChartCard>
-          <Card data-tour="trends-vo2">
+          </ChartCard></WatchOnly>
+          <WatchOnly light={light}><Card data-tour="trends-vo2">
             <CardTitle><Titled title={t("vo2.title")} info={t("chartInfo.vo2")} /></CardTitle>
             <Vo2maxBody data={data.vo2max} chart={chart} />
-          </Card>
+          </Card></WatchOnly>
         </div>
-        <Card data-tour="trends-best">
+        <WatchOnly light={light}><Card data-tour="trends-best">
           <CardTitle><Titled title={t("speed.title")} info={`${t("chartInfo.best")} ${t("chartInfo.cs")}`} /></CardTitle>
           <SpeedCard best={data.best} cs={data.cs.latest} olderTest={data.cs.olderTest} thresholdPace={data.threshold.current?.paceSecPerKm} />
-        </Card>
+        </Card></WatchOnly>
       </Section>
 
       <Section q="body">
         <div className="grid gap-4 lg:grid-cols-2">
-          <ChartCard data-tour="trends-hrv" title={t("hrv.title")} info={t("chartInfo.hrv", { nights: READINESS.hrv.nights })}
+          <WatchOnly light={light}><ChartCard data-tour="trends-hrv" title={t("hrv.title")} info={t("chartInfo.hrv", { nights: READINESS.hrv.nights })}
             headline={seriesHead(hrvPts, "up", whole, whole, "ms", 7)}>
             <LineChart height={170} {...chart} yFormat={(v) => `${Math.round(v)}`} emptyText={t("hrv.empty")}
               refLines={wellness.findLast((w) => w.hrvBaselineLow != null) ? [{ y: wellness.findLast((w) => w.hrvBaselineLow != null)!.hrvBaselineLow!, label: t("hrv.baselineLow") }] : []}
               series={[{ key: "hrv", label: "HRV (ms)", color: "var(--chart-1)", points: wellness.map((w) => ({ x: ms(w.date), y: w.hrvWeeklyAvg })) }]} />
-          </ChartCard>
-          <ChartCard title={t("rhr.title")} info={t("chartInfo.rhr", { per: READINESS.rhr.perBeat.toLocaleString(locale) })}
+          </ChartCard></WatchOnly>
+          <WatchOnly light={light}><ChartCard title={t("rhr.title")} info={t("chartInfo.rhr", { per: READINESS.rhr.perBeat.toLocaleString(locale) })}
             headline={seriesHead(rhrPts, "down", whole, whole, "bpm", 7)}>
             <LineChart height={170} {...chart} yFormat={(v) => `${Math.round(v)}`} emptyText={t("rhr.empty")}
               series={[{ key: "rhr", label: t("signal.rhr"), color: "var(--chart-2)", points: wellness.map((w) => ({ x: ms(w.date), y: w.restingHr })) }]} />
-          </ChartCard>
+          </ChartCard></WatchOnly>
         </div>
         <ChartCard title={t("weight.chartTitle")} info={t("weight.chartInfo")}
           sub={data.weights.length ? t("weight.current", { kg: fmtKg(data.weights.at(-1)!.kg) }) : undefined}>
