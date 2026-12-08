@@ -1,7 +1,7 @@
 import type { StatMatch } from "@/shared/stats";
 
 /** A match as the matches endpoint returns it; `updatedAt` drives the incremental refresh. */
-export type GangMatch = StatMatch & { updatedAt: number };
+export type GangMatch = StatMatch & { updatedAt: number; /** Server revision; absent in caches from before it existed. */ rev?: number };
 
 /** What is kept per gang on the device. `syncedAt` is when the last full fetch happened. */
 export interface CacheEntry {

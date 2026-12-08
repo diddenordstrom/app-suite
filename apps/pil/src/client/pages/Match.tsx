@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import type { MatchConfig } from "@/shared/api";
 import { dartLabel, MISS, type Dart } from "@/shared/dart";
@@ -7,7 +7,9 @@ import { CRICKET_TARGETS } from "@/shared/cricket";
 import { ghostOf } from "@/shared/ghost";
 import { legStarter, undo } from "@/shared/match";
 import { Button, Dialog, Spinner } from "../ui";
-import { ApiError, deleteMatch, getGang, putMatch, type Gang as GangData } from "../api";
+import { ApiError, deleteMatch, getGang, getMatch, putMatch, type Gang as GangData } from "../api";
+import type { GangMatch } from "../matchCache";
+import { useLiveMatch, type LiveMessage } from "../useLiveMatch";
 import { clearActive, readActive, saveActive } from "../activeMatch";
 import { normalizeCode } from "../codes";
 import { t } from "../i18n";
@@ -27,9 +29,10 @@ export function Match() {
   const code = normalizeCode(useParams().code ?? "");
   const { id } = useParams();
   const unsynced = (useLocation().state as { unsynced?: string } | null)?.unsynced;
-  const [initial] = useState(() => readActive(code));
   const [gang, setGang] = useState<GangData | null>(null);
   const [gangFailed, setGangFailed] = useState(false);
+  // This phone's own match, or one started on another phone of the gang, fetched to join it.
+  const [loaded, setLoaded] = useState<{ id: string; match: LiveMatchConfig | null; gone?: "missing" | "over" } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -37,18 +40,42 @@ export function Match() {
     return () => { live = false; };
   }, [code]);
 
-  if (!initial || initial.id !== id) {
+  useEffect(() => {
+    if (!id) return;
+    const own = readActive(code);
+    if (own?.id === id) { setLoaded({ id, match: own }); return; }
+    let live = true;
+    setLoaded(null);
+    getMatch(code, id).then(
+      (m) => {
+        if (!live) return;
+        if (m.finishedAt !== null) { setLoaded({ id, match: null, gone: "over" }); return; }
+        const joined: LiveMatchConfig = { id: m.id, game: m.game, out: m.out, legsToWin: m.legsToWin, players: m.players, events: m.events, startedAt: m.startedAt, rev: m.rev };
+        saveActive(code, joined);
+        setLoaded({ id, match: joined });
+      },
+      () => { if (live) setLoaded({ id, match: null, gone: "missing" }); },
+    );
+    return () => { live = false; };
+  }, [code, id]);
+
+  const spinner = <div className="grid min-h-dvh place-items-center text-muted-foreground"><Spinner className="size-6" /></div>;
+  if (!loaded || loaded.id !== id) return spinner;
+  if (!loaded.match) {
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-5 pb-8">
         <Link to={`/g/${code}`} className="inline-flex min-h-8 items-center gap-1 self-start text-sm font-bold text-muted-foreground"><BackIcon />{t("match.toGang")}</Link>
         <h1 className="text-[26px] leading-8 font-black">{t("match.title")}</h1>
-        <p className="text-muted-foreground">{t("match.notFound")}</p>
+        <p className="text-muted-foreground">{loaded.gone === "over" ? t("match.live.over") : t("match.notFound")}</p>
       </main>
     );
   }
-  if (!gang && !gangFailed) return <div className="grid min-h-dvh place-items-center text-muted-foreground"><Spinner className="size-6" /></div>;
-  return <MatchScreen key={initial.id} code={code} initial={initial} gang={gang} initiallyFailed={!!unsynced} />;
+  if (!gang && !gangFailed) return spinner;
+  return <MatchScreen key={id} code={code} initial={loaded.match} gang={gang} initiallyFailed={!!unsynced} />;
 }
+
+/** The match as this phone keeps it, with the server revision it last saw (absent until the first answer). */
+type LiveMatchConfig = MatchConfig & { rev?: number };
 
 function seatsOf(match: MatchConfig, gang: GangData | null): Seat[] {
   return match.players.map((p, i) =>
@@ -62,10 +89,16 @@ function seatsOf(match: MatchConfig, gang: GangData | null): Seat[] {
 
 const isDartEvent = (e: MatchConfig["events"][number]) => e.type === "dart";
 
-function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; initial: MatchConfig; gang: GangData | null; initiallyFailed: boolean }) {
+function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; initial: LiveMatchConfig; gang: GangData | null; initiallyFailed: boolean }) {
   const navigate = useNavigate();
-  const [match, setMatch] = useState(initial);
+  const [match, setMatch] = useState<LiveMatchConfig>(initial);
   const latest = useRef(initial);
+  /** The server revision this phone's copy is based on; sent with every save so a stale one is refused. */
+  const rev = useRef(initial.rev);
+  /** Phones following the match, this one included; with more than one, every change is sent at once. */
+  const [viewers, setViewers] = useState(1);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [cancelled, setCancelled] = useState(false);
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
   const [quitting, setQuitting] = useState(false);
@@ -87,8 +120,26 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
   /** The ghost's turns are played for it the moment they come up, so this is only true while a leg sheet is open. */
   const ghostToMove = ghostSeat >= 0 && !state.finished && state.current.player === ghostSeat;
 
-  const { failed, discard } = useMatchSync(code, match, {
-    urgent,
+  /** Saves with the revision this copy is based on. A refusal means another phone got there first: its copy wins. */
+  const put = useCallback(async (c: string, m: LiveMatchConfig) => {
+    try {
+      const saved = await putMatch(c, m, rev.current);
+      if (typeof saved.rev === "number") {
+        rev.current = saved.rev;
+        // Kept with the local copy, so a reload continues from the right revision.
+        const kept: LiveMatchConfig = { ...latest.current, rev: saved.rev };
+        if (readActive(c)?.id === m.id) saveActive(c, kept);
+      }
+    } catch (e) {
+      const server = e instanceof ApiError && e.status === 409 ? (e.data as { match?: GangMatch } | undefined)?.match : undefined;
+      if (!server) throw e;
+      adopt(server);
+      setNotice(t("match.live.conflict"));
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- adopt only touches refs and setters
+
+  const { failed, discard, pending, markSynced } = useMatchSync<LiveMatchConfig>(code, match, {
+    urgent: urgent || viewers > 1,
     finished: state.finished,
     initiallyFailed,
     onFinalSynced: () => {
@@ -96,10 +147,46 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
       if (readActive(code)?.id === latest.current.id) clearActive(code);
       setSaved(true);
     },
+  }, put);
+
+  /** Takes the server's copy (another phone's darts) as this phone's own. */
+  function adopt(server: GangMatch) {
+    if (typeof server.rev === "number") rev.current = server.rev;
+    const next = { ...latest.current, events: server.events, rev: server.rev };
+    latest.current = next;
+    markSynced(server.events);
+    setMatch(next);
+    setSaved(false);
+    if (server.finishedAt !== null) {
+      if (readActive(code)?.id === next.id) clearActive(code);
+      setSaved(true);
+    } else saveActive(code, next);
+  }
+
+  useLiveMatch(code, initial.id, (msg: LiveMessage) => {
+    if (msg.type === "deleted") {
+      if (readActive(code)?.id === latest.current.id) clearActive(code);
+      void discard();
+      setCancelled(true);
+      return;
+    }
+    setViewers(msg.viewers);
+    if (msg.type !== "match") return;
+    // A change of this phone is on its way: the answer to that save decides (a 409 brings the server's copy).
+    if (pending(latest.current.events)) return;
+    if (rev.current !== undefined && msg.match.rev <= rev.current) return;
+    if (JSON.stringify(msg.match.events) === JSON.stringify(latest.current.events)) { rev.current = msg.match.rev; return; }
+    adopt(msg.match);
   });
 
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   function commit(events: MatchConfig["events"]) {
-    const next = { ...latest.current, events };
+    const next = { ...latest.current, events, rev: rev.current };
     latest.current = next;
     saveActive(code, next);
     setMatch(next);
@@ -171,6 +258,16 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
     );
   }
 
+  if (cancelled) {
+    return (
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-5 pb-8">
+        <Link to={`/g/${code}`} className="inline-flex min-h-8 items-center gap-1 self-start text-sm font-bold text-muted-foreground"><BackIcon />{t("match.toGang")}</Link>
+        <h1 className="text-[26px] leading-8 font-black">{t("match.title")}</h1>
+        <p className="text-muted-foreground">{t("match.live.deleted")}</p>
+      </main>
+    );
+  }
+
   const hasDarts = match.events.some(isDartEvent);
   const btn = "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-card-edge bg-card text-[15px] font-bold shadow-control transition focus-visible:outline-2 focus-visible:outline-ring enabled:active:scale-[0.98] disabled:opacity-45";
 
@@ -182,7 +279,7 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
           <button type="button" aria-label={t("match.back")} onClick={() => setQuitting(true)} className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"><svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-base font-black">{title}{failed && <span role="status" className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{t("match.unsynced")}</span>}</div>
-            <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="truncate">{subtitle}</span>{viewers > 1 && <span className="inline-flex shrink-0 items-center gap-1 font-bold whitespace-nowrap text-signature-foreground"><span aria-hidden="true" className="size-1.5 rounded-full bg-signature" />{t("match.live.phones", { count: viewers })}</span>}</div>
           </div>
           <div role="group" aria-label={t("match.input")} className="flex w-[150px] gap-0.5 rounded-full bg-muted p-[3px]">
             {(["board", "keys"] as const).map((m) => (
@@ -210,8 +307,9 @@ function MatchScreen({ code, initial, gang, initiallyFailed }: { code: string; i
             <span className="w-11 text-right text-lg font-black tabular-nums">{turnDarts.length ? (cricket ? t("match.marksShort", { count: total }) : total) : ""}</span>
           </div>
           <div className="flex min-h-[22px] items-center justify-between gap-2 text-xs">
-            <span key={lastTurn ? `${state.legIndex}:${leg.turns.length}` : "first"} className={`text-muted-foreground ${lastTurn?.player === ghostSeat ? "ghost-turn" : ""}`}>{last ? t(last.key, last.params) : t("match.firstThrow")}</span>
-            {route && <span className="rounded-full bg-accent px-2.5 py-0.5 font-extrabold whitespace-nowrap text-accent-foreground">{t("match.checkout", { route: routeText(route) })}</span>}
+            {notice && <span role="status" className="rounded-full bg-accent px-2.5 py-0.5 font-bold text-accent-foreground">{notice}</span>}
+          {!notice && <span key={lastTurn ? `${state.legIndex}:${leg.turns.length}` : "first"} className={`text-muted-foreground ${lastTurn?.player === ghostSeat ? "ghost-turn" : ""}`}>{last ? t(last.key, last.params) : t("match.firstThrow")}</span>}
+          {route && !notice && <span className="rounded-full bg-accent px-2.5 py-0.5 font-extrabold whitespace-nowrap text-accent-foreground">{t("match.checkout", { route: routeText(route) })}</span>}
           </div>
         </div>
 

@@ -7,7 +7,8 @@ import type { GangMatch } from "./matchCache";
 export type { Gang, Player };
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  /** `data` is the error response's body, for the callers that read more than the message (a 409 on a match carries it). */
+  constructor(message: string, readonly status: number, readonly data?: unknown) {
     super(message);
   }
 }
@@ -34,7 +35,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   const data = (await res.json().catch(() => null)) as T | { error?: unknown } | null;
   if (!res.ok) {
     const msg = (data as { error?: unknown } | null)?.error;
-    throw new ApiError(failureMessage(res.status, typeof msg === "string" ? msg : undefined), res.status);
+    throw new ApiError(failureMessage(res.status, typeof msg === "string" ? msg : undefined), res.status, data);
   }
   return data as T;
 }
@@ -63,7 +64,15 @@ export const changeGangCode = (code: string) => call<{ code: string }>("POST", `
 export const addPlayer = (code: string, name: string) => call<Player>("POST", `${gangPath(code)}/players`, { name });
 export const updatePlayer = (code: string, id: string, patch: { name?: string; archived?: boolean }) =>
   call<Player>("PATCH", `${gangPath(code)}/players/${encodeURIComponent(id)}`, patch);
-export const putMatch = (code: string, m: MatchConfig) => call<unknown>("PUT", `${gangPath(code)}/matches/${encodeURIComponent(m.id)}`, m);
+/**
+ * Saves the match. With `baseRev` (the server revision this phone last saw) the server refuses with 409 when
+ * another phone changed the match since; the error's `data.match` is then the current copy.
+ */
+export const putMatch = (code: string, m: MatchConfig, baseRev?: number) =>
+  call<GangMatch>("PUT", `${gangPath(code)}/matches/${encodeURIComponent(m.id)}`, { ...m, baseRev });
+export const getMatch = (code: string, id: string) => call<GangMatch>("GET", `${gangPath(code)}/matches/${encodeURIComponent(id)}`);
+/** Where a phone following a match gets its changes (Server-Sent Events, see the server's `/live`). */
+export const liveMatchUrl = (code: string, id: string) => `/api${gangPath(code)}/matches/${encodeURIComponent(id)}/live`;
 export const deleteMatch = (code: string, id: string) => call<unknown>("DELETE", `${gangPath(code)}/matches/${encodeURIComponent(id)}`);
 export const getMatches = (code: string, since?: number) =>
   call<GangMatch[]>("GET", `${gangPath(code)}/matches${since === undefined ? "" : `?since=${since}`}`);

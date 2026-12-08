@@ -201,6 +201,78 @@ describe("matches", () => {
     expect(list[0].events).toHaveLength(9);
   });
 
+  describe("live matches on several phones", () => {
+    const putAt = (code: string, id: string, p: string, events: unknown[], baseRev?: number) =>
+      call("PUT", `/gangs/${code}/matches/${id}`, matchBody(p, { events, ...(baseRev === undefined ? {} : { baseRev }) }));
+
+    it("bumps rev on every change, and not on a repeat", async () => {
+      const code = await newGang();
+      const p = await addPlayer(code, "Anna");
+      const id = randomUUID();
+      expect((await json(await putAt(code, id, p, []))).rev).toBe(0);
+      expect((await json(await putAt(code, id, p, [T20], 0))).rev).toBe(1);
+      const again = await json(await putAt(code, id, p, [T20], 0)); // a retry with the old base: same events, so fine
+      expect(again.rev).toBe(1);
+      expect((await json(await putAt(code, id, p, [T20, T20], 1))).rev).toBe(2);
+    });
+
+    it("refuses a write based on an older revision and sends the current match", async () => {
+      const code = await newGang();
+      const p = await addPlayer(code, "Anna");
+      const id = randomUUID();
+      await putAt(code, id, p, [], 0);
+      await putAt(code, id, p, [T20], 0); // phone A: rev 1
+      const r = await putAt(code, id, p, [T19], 0); // phone B never saw A's dart
+      expect(r.status).toBe(409);
+      const body = await json(r);
+      expect(body.match.rev).toBe(1);
+      expect(body.match.events).toEqual([T20]);
+      expect(await json(await call("GET", `/gangs/${code}/matches/${id}`))).toMatchObject({ rev: 1, events: [T20] });
+      // Without baseRev (an older client) the last write still wins.
+      expect((await putAt(code, id, p, [T19])).status).toBe(200);
+      expect((await call("PUT", `/gangs/${code}/matches/${id}`, matchBody(p, { events: [], baseRev: -1 }))).status).toBe(400);
+    });
+
+    it("serves one match only to its own gang", async () => {
+      const a = await newGang("A");
+      const b = await newGang("B", "3.3.3.3");
+      const p = await addPlayer(a, "Anna");
+      const id = randomUUID();
+      await putAt(a, id, p, []);
+      expect((await call("GET", `/gangs/${a}/matches/${id}`)).status).toBe(200);
+      expect((await call("GET", `/gangs/${b}/matches/${id}`)).status).toBe(404);
+      expect((await call("GET", `/gangs/${a}/matches/not-a-uuid`)).status).toBe(404);
+      expect((await call("GET", `/gangs/${b}/matches/${id}/live`)).status).toBe(404);
+    });
+
+    it("streams the match, every change, followers and the cancel", async () => {
+      const code = await newGang();
+      const p = await addPlayer(code, "Anna");
+      const id = randomUUID();
+      await putAt(code, id, p, []);
+      const ac = new AbortController();
+      const r = await app.request(`/api/gangs/${code}/matches/${id}/live`, { signal: ac.signal });
+      expect(r.headers.get("content-type")).toContain("text/event-stream");
+      const reader = r.body!.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      const messages = () => buf.split("\n").filter((l) => l.startsWith("data:")).map((l) => JSON.parse(l.slice(5)));
+      const until = async (n: number) => { while (messages().length < n) buf += dec.decode((await reader.read()).value); };
+      await until(1);
+      expect(messages()[0]).toMatchObject({ type: "match", viewers: 1, match: { id, rev: 0, events: [] } });
+      await until(2);
+      expect(messages()[1]).toEqual({ type: "viewers", viewers: 1 });
+      await putAt(code, id, p, [T20], 0);
+      await until(3);
+      expect(messages()[2]).toMatchObject({ type: "match", viewers: 1, match: { rev: 1, events: [T20] } });
+      await call("DELETE", `/gangs/${code}/matches/${id}`);
+      await until(4);
+      expect(messages()[3]).toEqual({ type: "deleted" });
+      ac.abort();
+      await reader.cancel().catch(() => undefined);
+    });
+  });
+
   it("scores cricket with no out rule", async () => {
     const code = await newGang();
     const p = await addPlayer(code, "Anna");

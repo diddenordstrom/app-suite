@@ -10,7 +10,7 @@ import { t } from "../i18n";
 import { InlineEdit } from "../components/InlineEdit";
 import { InviteDialog } from "../components/InviteDialog";
 import { PlayerList } from "../components/PlayerList";
-import { readActive } from "../activeMatch";
+import { clearActive, readActive } from "../activeMatch";
 import { readActiveTraining } from "../activeTraining";
 import { isUnfinished } from "../training/play";
 import { modeName } from "../training/text";
@@ -19,6 +19,9 @@ import { participantNames } from "../statsFormat";
 import { RecentMatches, StatsLink, TipsLink, TopList, TrainingLink } from "../components/GangStats";
 import { useGangMatches } from "../useGangMatches";
 import { PencilIcon, PlusIcon, QrIcon } from "../components/icons";
+
+/** A match left unfinished longer than this is an abandoned one, not one to join. */
+const LIVE_WINDOW_MS = 6 * 3_600_000;
 
 export function Gang() {
   const code = normalizeCode(useParams().code ?? "");
@@ -43,11 +46,21 @@ export function Gang() {
     return () => { live = false; };
   }, [code, demo]);
 
+  // This phone's match was finished on another phone meanwhile: nothing left to continue here.
+  useEffect(() => {
+    const mine = readActive(code);
+    if (mine && matches.some((m) => m.id === mine.id && m.finishedAt !== null)) clearActive(code);
+  }, [code, matches]);
+
   if (error) return <NotFound code={code} error={error} />;
   if (!gang) return <div className="grid min-h-dvh place-items-center text-muted-foreground"><Spinner className="size-6" /></div>;
 
   const count = gang.players.filter((p) => !p.archived).length;
-  const active = readActive(code);
+  const own = readActive(code);
+  const active = own && !matches.some((m) => m.id === own.id && m.finishedAt !== null) ? own : null;
+  const liveNames = (m: Parameters<typeof scoreSummary>[0]) => scoreSummary(m, participantNames(m, (id) => gang.players.find((x) => x.id === id)?.name, (n) => t("match.player", { n })));
+  // Started on another phone and still going: anyone in the gang can join and score from here too. Ghost matches are one player's practice.
+  const liveOthers = matches.filter((m) => m.finishedAt === null && m.id !== active?.id && now - m.updatedAt < LIVE_WINDOW_MS && !m.players.some((p) => "ghost" in p));
   const training = readActiveTraining(code);
   const trainingOn = training && isUnfinished(training) && training.events.length > 0 ? training : null;
   const others = demo ? [] : readGangs().filter((g) => g.code !== code);
@@ -87,8 +100,22 @@ export function Gang() {
       {active && (
         <Link to={`/g/${code}/match/${active.id}`} className="flex flex-col gap-0.5 rounded-2xl border border-signature bg-signature-soft px-4 py-3 text-signature-foreground">
           <span className="text-[15px] font-black">{t("match.continue")} · {active.game === "cricket" ? t("newMatch.cricket") : active.game}</span>
-          <span className="truncate text-sm font-bold">{scoreSummary(active, participantNames(active, (id) => gang.players.find((x) => x.id === id)?.name, (n) => t("match.player", { n })))}</span>
+          <span className="truncate text-sm font-bold">{liveNames(active)}</span>
         </Link>
+      )}
+
+      {liveOthers.length > 0 && (
+        <section aria-label={t("match.live.title")} className="flex flex-col gap-2">
+          {liveOthers.map((m) => (
+            <Link key={m.id} to={`/g/${code}/match/${m.id}`} className="flex items-center gap-3 rounded-2xl border border-card-edge bg-card px-4 py-3 shadow-card">
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex items-center gap-1.5 text-[15px] font-black"><span aria-hidden="true" className="size-2 rounded-full bg-signature" />{t("match.live.title")} · {m.game === "cricket" ? t("newMatch.cricket") : m.game}</span>
+                <span className="truncate text-sm font-bold text-muted-foreground">{liveNames(m)}</span>
+              </span>
+              <span className="inline-flex h-9 shrink-0 items-center rounded-xl bg-primary px-3.5 text-sm font-bold text-primary-foreground">{t("match.live.join")}</span>
+            </Link>
+          ))}
+        </section>
       )}
 
       <Link to={`/g/${code}/ny`} className="inline-flex h-14 items-center justify-center gap-2 rounded-[14px] bg-primary text-lg font-bold text-primary-foreground shadow-primary hover:opacity-90"><PlusIcon />{t("gang.newMatch")}</Link>

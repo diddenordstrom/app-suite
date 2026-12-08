@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { streamSSE } from "hono/streaming";
 import { HTTPException } from "hono/http-exception";
 import { clientIp, createAuth, createRateLimiter } from "@homelab/server-kit";
 import { replayCricket, replayX01 } from "../shared/ghost";
@@ -11,6 +12,7 @@ import type { Config } from "./config";
 import { gangs, matches, players, sessions, trainings, users } from "./db/schema";
 import { ApiError, badRequest, conflict, createCounter, notFound } from "./http";
 import { playTraining, trainingConfig } from "../shared/training";
+import { LiveBus } from "./live";
 import { isObject, isUuid, MAX_GANG_NAME, name, parseMatch, parseTraining, type Body, type MatchPlayer } from "./validate";
 
 export const MAX_BODY_BYTES = 256 * 1024;
@@ -19,6 +21,8 @@ export const UNKNOWN_CODE_LIMIT = { max: 20, windowMs: 10 * 60_000 };
 export const CREATE_GANG_LIMIT = { max: 10, windowMs: 60 * 60_000 };
 /** Replacing a gang's code, per IP: same budget as creating a gang. */
 export const CHANGE_CODE_LIMIT = CREATE_GANG_LIMIT;
+/** A comment line on the live stream this often, so proxies keep it open. */
+export const LIVE_HEARTBEAT_MS = 25_000;
 
 type Gang = typeof gangs.$inferSelect;
 type Env = { Variables: { gang: Gang } };
@@ -37,6 +41,7 @@ function matchJson(m: typeof matches.$inferSelect) {
     updatedAt: m.updatedAt,
     finishedAt: m.finishedAt,
     winnerIndex: m.winnerIndex,
+    rev: m.rev,
   };
 }
 
@@ -105,8 +110,9 @@ function replaceCode(db: Db, gangId: string): string {
  * `demo` marks the instance serving one demo visitor's own database (see demo.ts): the client reads it from /api/health.
  * Pil has no accounts for playing; sign-in (server-kit) is only for the admins (members of the `config.adminGroup` Pocket ID group, see server-kit), who create and manage gangs.
  */
-export function createApp(db: Db, config: Config, opts: { now?: () => number; demo?: boolean } = {}) {
+export function createApp(db: Db, config: Config, opts: { now?: () => number; demo?: boolean; heartbeatMs?: number } = {}) {
   const demo = opts.demo === true;
+  const live = new LiveBus();
   const now = opts.now ?? Date.now;
   const app = new Hono();
   const api = new Hono<Env>();
@@ -293,11 +299,56 @@ export function createApp(db: Db, config: Config, opts: { now?: () => number; de
     return c.json(rows.map(matchJson));
   });
 
+  const gangMatch = (gangId: string, id: string) => {
+    const m = isUuid(id) ? db.select().from(matches).where(eq(matches.id, id)).get() : undefined;
+    if (!m || m.gangId !== gangId) throw notFound("unknown match");
+    return m;
+  };
+
+  api.get("/gangs/:code/matches/:id", (c) => c.json(matchJson(gangMatch(c.get("gang").id, c.req.param("id")))));
+
+  /**
+   * Server-Sent Events for phones following a match: the match now, then again after every change, how many
+   * phones follow it, and `deleted` when it is cancelled.
+   */
+  api.get("/gangs/:code/matches/:id/live", (c) => {
+    const m = gangMatch(c.get("gang").id, c.req.param("id"));
+    const heartbeatMs = opts.heartbeatMs ?? LIVE_HEARTBEAT_MS;
+    c.header("X-Accel-Buffering", "no");
+    return streamSSE(c, async (stream) => {
+      let ended!: () => void;
+      const done = new Promise<void>((r) => (ended = r));
+      const send = (msg: unknown) => { stream.writeSSE({ data: JSON.stringify(msg) }).catch(() => ended()); };
+      stream.onAbort(() => ended());
+      // The match as it is now, then the subscription (whose follower count reaches everyone, this phone too).
+      // Nothing awaits in between, so no change can slip past.
+      const current = db.select().from(matches).where(eq(matches.id, m.id)).get();
+      if (current) send({ type: "match", match: matchJson(current), viewers: live.viewers(m.id) + 1 });
+      else send({ type: "deleted" });
+      const off = live.subscribe(m.id, (msg) => { send(msg); if (msg.type === "deleted") ended(); });
+      try {
+        while (!stream.aborted && !stream.closed) {
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const tick = new Promise<"tick">((r) => (timer = setTimeout(() => r("tick"), heartbeatMs)));
+          const res = await Promise.race([tick, done]);
+          clearTimeout(timer);
+          if (res !== "tick") break;
+          await stream.write(": ping\n\n");
+        }
+      } finally {
+        off();
+      }
+    });
+  });
+
   api.put("/gangs/:code/matches/:id", async (c) => {
     const g = c.get("gang");
     const id = c.req.param("id");
     if (!isUuid(id)) throw badRequest("match id must be a uuid");
-    const input = parseMatch(await jsonBody(c));
+    const body = await jsonBody(c);
+    const input = parseMatch(body);
+    const baseRev = body.baseRev;
+    if (baseRev !== undefined && !(Number.isInteger(baseRev) && (baseRev as number) >= 0)) throw badRequest("baseRev must be a whole number");
 
     const known = new Set(gangPlayers(g.id).map((p) => p.id));
     for (const p of input.players) if ("playerId" in p && !known.has(p.playerId)) throw badRequest("player does not belong to this group");
@@ -315,28 +366,38 @@ export function createApp(db: Db, config: Config, opts: { now?: () => number; de
 
     const existing = db.select().from(matches).where(eq(matches.id, id)).get();
     if (existing && existing.gangId !== g.id) throw notFound("unknown match");
+    const events = JSON.stringify(input.events);
+    // Nothing new (a retry, or a phone echoing what it was sent): answer with the stored copy, whatever baseRev says.
+    if (existing && existing.events === events) return c.json(matchJson(existing));
+    // A phone that saw an older revision than the stored one would overwrite darts it never saw: it gets the
+    // current match back and adopts it. Clients that send no baseRev keep the old last-write-wins.
+    if (existing && baseRev !== undefined && baseRev !== existing.rev) return c.json({ error: "the match has changed", match: matchJson(existing) }, 409);
     const t = now();
     const row = {
       id,
       gangId: g.id,
+      rev: (existing?.rev ?? -1) + 1,
       game: input.game,
       out: input.out,
       legsToWin: input.legsToWin,
       players: JSON.stringify(input.players),
-      events: JSON.stringify(input.events),
+      events,
       startedAt: input.startedAt,
       updatedAt: t,
       finishedAt: finished ? (existing?.finishedAt ?? t) : null,
       winnerIndex: finished ? (matchWinner ?? null) : null,
     };
     db.insert(matches).values(row).onConflictDoUpdate({ target: matches.id, set: { ...row, id: undefined, gangId: undefined } }).run();
-    return c.json(matchJson(row));
+    const json = matchJson(row);
+    live.emit(id, { type: "match", match: json, viewers: live.viewers(id) });
+    return c.json(json);
   });
 
   api.delete("/gangs/:code/matches/:id", (c) => {
     const g = c.get("gang");
     const res = db.delete(matches).where(and(eq(matches.id, c.req.param("id")), eq(matches.gangId, g.id))).run();
     if (!res.changes) throw notFound("unknown match");
+    live.emit(c.req.param("id"), { type: "deleted" });
     return c.body(null, 204);
   });
 

@@ -81,5 +81,10 @@ export function useMatchSync<T extends Syncable = MatchConfig>(
     await inFlight.current;
   }, []);
 
-  return { failed, discard };
+  /** Whether `events` (this phone's latest, which may not have rendered yet) has not reached the server. */
+  const pending = useCallback((events: Syncable["events"]) => sentEvents.current !== events, []);
+  /** Takes `events` as what the server has (they came from it), so they are not sent back. */
+  const markSynced = useCallback((events: Syncable["events"]) => { sentEvents.current = events; setFailed(false); }, []);
+
+  return { failed, discard, pending, markSynced };
 }

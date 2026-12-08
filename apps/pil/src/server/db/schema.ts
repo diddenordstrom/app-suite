@@ -43,6 +43,8 @@ export const matches = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
     finishedAt: integer("finished_at"),
     winnerIndex: integer("winner_index"),
+    /** Bumped on every change of the events, so phones sharing a live match can tell a stale write (PUT `baseRev`). */
+    rev: integer("rev").notNull().default(0),
   },
   (t) => [index("matches_gang_updated").on(t.gangId, t.updatedAt)],
 );
