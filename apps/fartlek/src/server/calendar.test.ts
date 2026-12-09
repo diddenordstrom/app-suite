@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
+import ICAL from "ical.js";
 import { addDays, todayIn } from "../shared/dates";
 
 const ORIGIN = "http://localhost:5173";
@@ -48,6 +49,33 @@ describe("calendar feed", () => {
     expect((await app.request("/api/calendar", { method: "DELETE", headers: { origin: ORIGIN } })).status).toBe(200);
     expect((await app.request(new URL(again.url).pathname)).status).toBe(404);
     expect((await app.request("/api/calendar/nope/fartlek.ics")).status).toBe(404);
+  });
+
+  it("ticks done sessions and races with a result, and parses as iCalendar", async () => {
+    const app = createApp(createDb(":memory:"), loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv));
+    await app.request("/api/settings");
+    const today = todayIn("UTC");
+    const past = addDays(today, -2);
+    const w = await (await app.request("/api/workouts", json({ date: past, type: "easy", distanceKm: 8 }))).json() as { id: number };
+    await app.request("/api/workouts", json({ date: addDays(today, -1), type: "long", distanceKm: 18, notes: "Långt; lugnt, med vätska" }));
+    expect((await app.request("/api/activities/manual", json({ date: past, sport: "run", durationMin: 45, distanceKm: 8.2, workoutId: w.id }))).status).toBe(200);
+    await app.request("/api/races", json({ date: addDays(today, -3), name: "Vintermilen", distanceKm: 10, priority: "C", resultSeconds: 2580 }));
+    const on = await (await app.request("/api/calendar", json({ lang: "sv" }))).json() as { url: string };
+    const ics = await (await app.request(new URL(on.url).pathname)).text();
+
+    expect(ics).toContain("SUMMARY:✓ Lugnt 8 km");
+    expect(ics).toContain("Gjort: 8\\,2 km · 45:00");
+    expect(ics).toContain("SUMMARY:Långpass 18 km"); // not run: no tick
+
+    // The same text back from a real parser: escapes and folding hold.
+    const vevents = new ICAL.Component(ICAL.parse(ics)).getAllSubcomponents("vevent").map((v) => new ICAL.Event(v));
+    const long = vevents.find((e) => e.summary.startsWith("Långpass"))!;
+    expect(long.description).toContain("Långt; lugnt, med vätska");
+    expect(long.startDate.isDate).toBe(true);
+    expect(long.startDate.toString()).toBe(addDays(today, -1));
+    const raceEv = vevents.find((e) => e.summary.includes("Vintermilen"))!;
+    expect(raceEv.summary).toBe("✓ Lopp: Vintermilen (10 km)");
+    expect(raceEv.description).toContain("Tid 43:00");
   });
 
   it("is off in the demo", async () => {

@@ -35,5 +35,8 @@
     "react-router-dom": "^7.18.7",
     "tailwind-merge": "^3.7.3",
     "web-push": "^4.0.0"
+  },
+  "devDependencies": {
+    "ical.js": "^2.2.1"
   }
 }

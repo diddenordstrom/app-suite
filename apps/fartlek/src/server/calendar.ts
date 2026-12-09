@@ -5,13 +5,13 @@ import { createCipher } from "@homelab/server-kit";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import * as t from "./db/schema";
-import * as repo from "./repo";
+import { ctxFor, weekSummaries } from "./analysis";
 import { body, router } from "./routes/util";
-import { addDays, todayIn } from "../shared/dates";
-import { fmtClock, fmtDist, type Units } from "../shared/format";
+import { addDays } from "../shared/dates";
+import { fmtClock, fmtDist, fmtDuration, type Units } from "../shared/format";
 import { buildCalendar, type DayEvent } from "../shared/ical";
 import { readSteps, stepsSummary, stepsText, type StepLang } from "../shared/steps";
-import type { CrossSport, WorkoutType } from "../shared/types";
+import type { Activity, CrossSport, WorkoutType } from "../shared/types";
 
 /*
  * The plan as a calendar subscription (docs/decisions/fartlek-calendar-feed.md): a secret link that
@@ -30,18 +30,24 @@ const SPORTS: Record<StepLang, Record<CrossSport, string>> = {
   en: { swim: "Swim", bike: "Bike", elliptical: "Elliptical", row: "Row", ski: "Ski", yoga: "Yoga", other: "Other" },
 };
 const WORDS = {
-  sv: { calendar: "Fartlek – träningsplan", goal: "Mål", open: "Öppna i Fartlek" },
-  en: { calendar: "Fartlek – training plan", goal: "Goal", open: "Open in Fartlek" },
+  sv: { calendar: "Fartlek – träningsplan", goal: "Mål", result: "Tid", done: "Gjort", open: "Öppna i Fartlek" },
+  en: { calendar: "Fartlek – training plan", goal: "Goal", result: "Time", done: "Done", open: "Open in Fartlek" },
 };
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-/** The feed's events for one user: planned sessions (not skipped or dropped, no rest days) and races. */
+/** A done session or race gets a tick in front of its title, so the calendar doubles as a log. */
+const DONE = "✓ ";
+
+/**
+ * The feed's events for one user: planned sessions (not skipped or dropped, no rest days) and races.
+ * Past sessions the plan counts as done (or short) carry a tick and what was run.
+ */
 export function feedEvents(db: Db, userId: number, lang: StepLang, publicUrl: string): DayEvent[] {
-  const settings = repo.getSettings(db, userId);
-  const units: Units = settings.units;
+  const ctx = ctxFor(db, userId);
+  const units: Units = ctx.settings.units;
   const locale = lang === "sv" ? "sv-SE" : "en-GB";
-  const today = todayIn(settings.timezone);
+  const today = ctx.today;
   const from = addDays(today, -FEED.pastDays), to = addDays(today, FEED.aheadDays);
   const host = new URL(publicUrl).host;
   const planUrl = `${publicUrl.replace(/\/$/, "")}/plan`;
@@ -51,10 +57,21 @@ export function feedEvents(db: Db, userId: number, lang: StepLang, publicUrl: st
   const raceDays = new Set(races.map((r) => r.date));
   const events: DayEvent[] = races.map((r) => ({
     uid: `race-${r.id}@${host}`, date: r.date,
-    summary: `${LABELS[lang].race}: ${r.name} (${dist(r.distanceKm)})`,
-    description: [r.goalSeconds ? `${WORDS[lang].goal} ${fmtClock(r.goalSeconds)}` : "", `${WORDS[lang].open}: ${planUrl}/races`].filter(Boolean).join("\n"),
+    summary: `${r.resultSeconds ? DONE : ""}${LABELS[lang].race}: ${r.name} (${dist(r.distanceKm)})`,
+    description: [
+      r.resultSeconds ? `${WORDS[lang].result} ${fmtClock(r.resultSeconds)}` : "",
+      r.goalSeconds ? `${WORDS[lang].goal} ${fmtClock(r.goalSeconds)}` : "",
+      `${WORDS[lang].open}: ${planUrl}/races`,
+    ].filter(Boolean).join("\n"),
     url: `${planUrl}/races`,
   }));
+
+  // What was run for each past session, as the plan page judges it.
+  const runFor = new Map<number, Activity>();
+  for (const week of weekSummaries(ctx, from, today)) {
+    for (const v of week.sessions) if (v.activity && (v.outcome === "done" || v.outcome === "short")) runFor.set(v.workout.id, v.activity);
+  }
+  const ran = (a: Activity) => `${WORDS[lang].done}: ${[a.distanceM >= 100 ? dist(Math.round(a.distanceM / 100) / 10) : "", fmtDuration(a.durationS)].filter(Boolean).join(" · ")}`;
 
   const workouts = db.select().from(t.workouts)
     .where(and(eq(t.workouts.userId, userId), gte(t.workouts.date, from), lte(t.workouts.date, to), eq(t.workouts.status, "planned"))).all();
@@ -66,10 +83,11 @@ export function feedEvents(db: Db, userId: number, lang: StepLang, publicUrl: st
     const label = type === "cross" && w.sport ? SPORTS[lang][w.sport as CrossSport] ?? LABELS[lang].cross : LABELS[lang][type] ?? w.type;
     const amount = w.distanceKm ? dist(w.distanceKm) : w.durationMin ? `${Math.round(w.durationMin)} min` : "";
     const summary = stepsSummary(steps, lang, units);
+    const done = runFor.get(w.id);
     events.push({
       uid: `workout-${w.id}@${host}`, date: w.date,
-      summary: `${label}${amount ? ` ${amount}` : ""}${summary ? ` (${summary})` : ""}`,
-      description: [stepsText(steps, lang, units), w.notes ?? "", `${WORDS[lang].open}: ${planUrl}`].filter(Boolean).join("\n\n"),
+      summary: `${done ? DONE : ""}${label}${amount ? ` ${amount}` : ""}${summary ? ` (${summary})` : ""}`,
+      description: [done ? ran(done) : "", stepsText(steps, lang, units), w.notes ?? "", `${WORDS[lang].open}: ${planUrl}`].filter(Boolean).join("\n\n"),
       url: planUrl,
     });
   }
