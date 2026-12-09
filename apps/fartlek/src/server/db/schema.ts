@@ -76,6 +76,20 @@ export const intervalsEvents = sqliteTable("intervals_events", {
   hash: text("hash").notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.workoutId] })]);
 
+/**
+ * The plan as a calendar subscription (docs/decisions/fartlek-calendar-feed.md). The feed URL carries a
+ * secret token, as calendar apps can't sign in: looked up by its SHA-256 and kept encrypted so Settings
+ * can show the link again. A new link replaces the old one.
+ */
+export const calendarFeeds = sqliteTable("calendar_feeds", {
+  userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull(),
+  tokenEnc: text("token_enc").notNull(),
+  lang: text("lang").notNull().default("sv"),
+  createdAt: integer("created_at").notNull(),
+  lastFetchAt: integer("last_fetch_at"),
+}, (t) => [uniqueIndex("calendar_feeds_token").on(t.tokenHash)]);
+
 export const activities = sqliteTable("activities", {
   userId: userRef(),
   id: text("id").notNull(),

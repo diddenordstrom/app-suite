@@ -1,0 +1,146 @@
+import { createHash, randomBytes } from "node:crypto";
+import { and, eq, gte, lte } from "drizzle-orm";
+import { Hono } from "hono";
+import { createCipher } from "@homelab/server-kit";
+import type { Config } from "./config";
+import type { Db } from "./db";
+import * as t from "./db/schema";
+import { ctxFor, weekSummaries } from "./analysis";
+import { body, router } from "./routes/util";
+import { addDays } from "../shared/dates";
+import { fmtClock, fmtDist, fmtDuration, type Units } from "../shared/format";
+import { buildCalendar, type DayEvent } from "../shared/ical";
+import { readSteps, stepsSummary, stepsText, type StepLang } from "../shared/steps";
+import type { Activity, CrossSport, WorkoutType } from "../shared/types";
+
+/*
+ * The plan as a calendar subscription (docs/decisions/fartlek-calendar-feed.md): a secret link that
+ * Apple, Google or Outlook calendars poll. Planned sessions and races as all-day events; read-only.
+ */
+
+/** How far back and ahead the feed reaches. */
+export const FEED = { pastDays: 56, aheadDays: 366 };
+
+const LABELS: Record<StepLang, Record<WorkoutType, string>> = {
+  sv: { easy: "Lugnt", long: "Långpass", threshold: "Tröskel", intervals: "Intervaller", race: "Lopp", cross: "Alternativträning", strength: "Gym", rest: "Vila" },
+  en: { easy: "Easy", long: "Long run", threshold: "Threshold", intervals: "Intervals", race: "Race", cross: "Cross-train", strength: "Gym", rest: "Rest" },
+};
+const SPORTS: Record<StepLang, Record<CrossSport, string>> = {
+  sv: { swim: "Simning", bike: "Cykling", elliptical: "Crosstrainer", row: "Rodd", ski: "Längdskidor", yoga: "Yoga", other: "Annat" },
+  en: { swim: "Swim", bike: "Bike", elliptical: "Elliptical", row: "Row", ski: "Ski", yoga: "Yoga", other: "Other" },
+};
+const WORDS = {
+  sv: { calendar: "Fartlek – träningsplan", goal: "Mål", result: "Tid", done: "Gjort", open: "Öppna i Fartlek" },
+  en: { calendar: "Fartlek – training plan", goal: "Goal", result: "Time", done: "Done", open: "Open in Fartlek" },
+};
+
+const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/** A done session or race gets a tick in front of its title, so the calendar doubles as a log. */
+const DONE = "✓ ";
+
+/**
+ * The feed's events for one user: planned sessions (not skipped or dropped, no rest days) and races.
+ * Past sessions the plan counts as done (or short) carry a tick and what was run.
+ */
+export function feedEvents(db: Db, userId: number, lang: StepLang, publicUrl: string): DayEvent[] {
+  const ctx = ctxFor(db, userId);
+  const units: Units = ctx.settings.units;
+  const locale = lang === "sv" ? "sv-SE" : "en-GB";
+  const today = ctx.today;
+  const from = addDays(today, -FEED.pastDays), to = addDays(today, FEED.aheadDays);
+  const host = new URL(publicUrl).host;
+  const planUrl = `${publicUrl.replace(/\/$/, "")}/plan`;
+  const dist = (km: number) => fmtDist(km, units, Number.isInteger(km) ? 0 : 1, locale);
+
+  const races = db.select().from(t.races).where(and(eq(t.races.userId, userId), gte(t.races.date, from), lte(t.races.date, to))).all();
+  const raceDays = new Set(races.map((r) => r.date));
+  const events: DayEvent[] = races.map((r) => ({
+    uid: `race-${r.id}@${host}`, date: r.date,
+    summary: `${r.resultSeconds ? DONE : ""}${LABELS[lang].race}: ${r.name} (${dist(r.distanceKm)})`,
+    description: [
+      r.resultSeconds ? `${WORDS[lang].result} ${fmtClock(r.resultSeconds)}` : "",
+      r.goalSeconds ? `${WORDS[lang].goal} ${fmtClock(r.goalSeconds)}` : "",
+      `${WORDS[lang].open}: ${planUrl}/races`,
+    ].filter(Boolean).join("\n"),
+    url: `${planUrl}/races`,
+  }));
+
+  // What was run for each past session, as the plan page judges it.
+  const runFor = new Map<number, Activity>();
+  for (const week of weekSummaries(ctx, from, today)) {
+    for (const v of week.sessions) if (v.activity && (v.outcome === "done" || v.outcome === "short")) runFor.set(v.workout.id, v.activity);
+  }
+  const ran = (a: Activity) => `${WORDS[lang].done}: ${[a.distanceM >= 100 ? dist(Math.round(a.distanceM / 100) / 10) : "", fmtDuration(a.durationS)].filter(Boolean).join(" · ")}`;
+
+  const workouts = db.select().from(t.workouts)
+    .where(and(eq(t.workouts.userId, userId), gte(t.workouts.date, from), lte(t.workouts.date, to), eq(t.workouts.status, "planned"))).all();
+  for (const w of workouts) {
+    const type = w.type as WorkoutType;
+    // A race session on a race's day is that race, which already has its event.
+    if (type === "rest" || (type === "race" && raceDays.has(w.date))) continue;
+    const steps = readSteps(w.steps);
+    const label = type === "cross" && w.sport ? SPORTS[lang][w.sport as CrossSport] ?? LABELS[lang].cross : LABELS[lang][type] ?? w.type;
+    const amount = w.distanceKm ? dist(w.distanceKm) : w.durationMin ? `${Math.round(w.durationMin)} min` : "";
+    const summary = stepsSummary(steps, lang, units);
+    const done = runFor.get(w.id);
+    events.push({
+      uid: `workout-${w.id}@${host}`, date: w.date,
+      summary: `${done ? DONE : ""}${label}${amount ? ` ${amount}` : ""}${summary ? ` (${summary})` : ""}`,
+      description: [done ? ran(done) : "", stepsText(steps, lang, units), w.notes ?? "", `${WORDS[lang].open}: ${planUrl}`].filter(Boolean).join("\n\n"),
+      url: planUrl,
+    });
+  }
+  return events.sort((a, b) => a.date.localeCompare(b.date) || a.uid.localeCompare(b.uid));
+}
+
+/** The public feed: no session, the token in the path is the key. */
+export function calendarFeedRoutes(db: Db, config: Config) {
+  const r = new Hono();
+  r.get("/calendar/:token/fartlek.ics", (c) => {
+    const feed = db.select().from(t.calendarFeeds).where(eq(t.calendarFeeds.tokenHash, hashToken(c.req.param("token")))).get();
+    if (!feed) return c.text("Not found", 404);
+    db.update(t.calendarFeeds).set({ lastFetchAt: Date.now() }).where(eq(t.calendarFeeds.userId, feed.userId)).run();
+    const lang: StepLang = feed.lang === "en" ? "en" : "sv";
+    const ics = buildCalendar(WORDS[lang].calendar, feedEvents(db, feed.userId, lang, config.publicUrl));
+    return c.body(ics, 200, {
+      "Content-Type": "text/calendar; charset=utf-8",
+      "Content-Disposition": 'inline; filename="fartlek.ics"',
+      "Cache-Control": "private, max-age=300",
+      "X-Robots-Tag": "noindex",
+    });
+  });
+  return r;
+}
+
+/** Settings: show, create or replace, and turn off the link. */
+export function calendarRoutes(db: Db, config: Config) {
+  const r = router();
+  const cipher = createCipher(config.masterKey);
+  const feedUrl = (token: string) => `${config.publicUrl.replace(/\/$/, "")}/api/calendar/${token}/fartlek.ics`;
+  const status = (userId: number) => {
+    const f = db.select().from(t.calendarFeeds).where(eq(t.calendarFeeds.userId, userId)).get();
+    if (!f) return { enabled: false as const };
+    return { enabled: true as const, url: feedUrl(cipher.decrypt(f.tokenEnc)), lang: f.lang, createdAt: f.createdAt, lastFetchAt: f.lastFetchAt };
+  };
+
+  r.get("/calendar", (c) => c.json(status(c.get("user").id)));
+
+  /** Turn on, or replace the link (the old one stops working at once). */
+  r.post("/calendar", async (c) => {
+    if (config.authMode === "demo") return c.json({ error: "Not available in the demo" }, 403);
+    const userId = c.get("user").id;
+    const lang = (await body(c)).lang === "en" ? "en" : "sv";
+    const token = randomBytes(24).toString("base64url");
+    const vals = { tokenHash: hashToken(token), tokenEnc: cipher.encrypt(token), lang, createdAt: Date.now(), lastFetchAt: null };
+    db.insert(t.calendarFeeds).values({ userId, ...vals }).onConflictDoUpdate({ target: t.calendarFeeds.userId, set: vals }).run();
+    return c.json(status(userId));
+  });
+
+  r.delete("/calendar", (c) => {
+    db.delete(t.calendarFeeds).where(eq(t.calendarFeeds.userId, c.get("user").id)).run();
+    return c.json({ enabled: false });
+  });
+
+  return r;
+}

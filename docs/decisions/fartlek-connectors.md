@@ -66,4 +66,4 @@ intervals.icu gets its Garmin data through its own partner access, not the perso
 ## Later
 
 - **Strava**: possible as a provider through OAuth (an app registered with Strava). Activities and streams are available, but it has no wellness data, and its API terms limit what a third-party app may do with the data.
-- **Apple Health**: has no web API. Health data leaves the phone only through a native app (HealthKit) or a Shortcuts automation that posts to Fartlek. A Shortcut that posts workouts and nightly HRV and resting heart rate to an endpoint would fit the provider model, but nothing is planned.
+- **Apple Health**: has no web API. Health data leaves the phone only through a native app (HealthKit) or a Shortcuts automation that posts to Fartlek. A Shortcut that posts workouts and nightly HRV and resting heart rate to an endpoint would fit the provider model, but nothing is planned: Shortcuts gives totals but no laps or stream. Weighed again in December 2026 against a calendar feed, which was built instead; see [fartlek-calendar-feed](fartlek-calendar-feed.md).
