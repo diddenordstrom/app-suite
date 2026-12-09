@@ -305,6 +305,8 @@ function DataCard() {
   const [confirm, setConfirm] = useState(false);
   const [wizard, setWizard] = useState(false);
   const wipe = useAction(() => api("/data", { method: "DELETE" }), () => location.assign("/"));
+  const [confirmAccount, setConfirmAccount] = useState(false);
+  const removeAccount = useAction(() => api("/account", { method: "DELETE" }), () => location.assign("/"));
   const tour = useTour();
   const { demoMode } = useAuth();
   const replay = useAction(async () => {
@@ -315,6 +317,19 @@ function DataCard() {
   return (
     <Card className="space-y-3">
       <CardTitle>{t("data.title")}</CardTitle>
+      <details id="privacy" className="text-sm">
+        <summary className="cursor-pointer font-medium">{t("privacy.title")}</summary>
+        <div className="space-y-2 pt-2 text-muted-foreground">
+          <p>{t("privacy.what")}</p>
+          <p>{t("privacy.why")}</p>
+          <p>{t("privacy.where")}</p>
+          <p>{t("privacy.rights")}</p>
+        </div>
+      </details>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" onClick={() => location.assign("/api/data/export")}>{t("data.export")}</Button>
+        <span className="text-xs text-muted-foreground">{t("data.exportHint")}</span>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <BusyButton variant="outline" busy={demo.busy} busyLabel={`${t("demo.generating")}…`} onClick={() => demo.run()}>{t("demo.load")}</BusyButton>
         <span className="text-xs text-muted-foreground">{t("demo.hint")}</span>
@@ -327,6 +342,15 @@ function DataCard() {
           </>
         ) : <Button variant="outline" onClick={() => setConfirm(true)}>{t("data.wipe")}</Button>}
         <span className="text-xs text-muted-foreground">{t("data.wipeHint")}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {confirmAccount ? (
+          <>
+            <BusyButton variant="danger" busy={removeAccount.busy} onClick={() => removeAccount.run()}>{t("data.confirmDeleteAccount")}</BusyButton>
+            <Button variant="ghost" onClick={() => setConfirmAccount(false)}>{t("common.cancel")}</Button>
+          </>
+        ) : <Button variant="outline" onClick={() => setConfirmAccount(true)}>{t("data.deleteAccount")}</Button>}
+        <span className="text-xs text-muted-foreground">{t("data.deleteAccountHint")}</span>
       </div>
       <details className="text-sm">
         <summary className="cursor-pointer font-medium">{tShared("news.list")}</summary>
@@ -341,7 +365,7 @@ function DataCard() {
         <BusyButton variant="outline" busy={replay.busy} onClick={() => replay.run()}>{t("tour.replay")}</BusyButton>
         <span className="text-xs text-muted-foreground">{t("tour.replayHint")}</span>
       </div>
-      <ErrorText>{demo.error ?? wipe.error ?? replay.error}</ErrorText>
+      <ErrorText>{demo.error ?? wipe.error ?? removeAccount.error ?? replay.error}</ErrorText>
     </Card>
   );
 }

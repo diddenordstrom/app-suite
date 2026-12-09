@@ -6,7 +6,7 @@ import { createCipher } from "@homelab/server-kit";
 import { createGarminProvider, dateChunks, exchangeKey, mapActivity, mapVo2max, maxBodyBattery, TOKEN_PATH } from "./providers/garmin";
 import { AUTO_SYNC_AFTER_MS, DETAIL_VERSION, createSyncRunner, syncProvider, syncVo2max } from "./sync";
 import { Encoder, Profile } from "@garmin/fitsdk";
-import { zipSync } from "fflate";
+import { strFromU8, unzipSync, zipSync } from "fflate";
 import { parseFit, watchZonesFromFit } from "./providers/fit";
 import { getTableName, is } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
@@ -1025,6 +1025,29 @@ describe("api", () => {
   it("delete training data", async () => {
     expect((await app.request("/api/data", { method: "DELETE", headers: { origin: ORIGIN } })).status).toBe(200);
     expect((await get<{ hasData: boolean }>("/api/home")).hasData).toBe(false);
+  });
+
+  it("exports everything as a ZIP without keys, and deleting the account removes it all", async () => {
+    const d = createDb(":memory:");
+    const a = createApp(d, config);
+    await a.request("/api/settings");
+    await a.request("/api/demo", json({}));
+    const cipher = createCipher(config.masterKey);
+    d.insert(schema.intervalsAccounts).values({ userId: 1, keyEnc: cipher.encrypt("secret-key"), athleteId: "i1", connectedAt: 1 }).run();
+    const res = await a.request("/api/data/export");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/zip");
+    const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+    const doc = JSON.parse(strFromU8(files["fartlek.json"])) as { tables: Record<string, Record<string, unknown>[]>; connections: { intervalsIcu: Record<string, unknown> } };
+    expect(doc.tables.activities.length).toBeGreaterThan(10);
+    expect(doc.tables.activities[0]).not.toHaveProperty("userId");
+    expect(doc.connections.intervalsIcu).toMatchObject({ athleteId: "i1" });
+    expect(strFromU8(files["fartlek.json"])).not.toContain("keyEnc");
+    expect(Object.keys(files).some((f) => f.startsWith("streams/") && !f.includes(":"))).toBe(true);
+
+    expect((await a.request("/api/account", { method: "DELETE", headers: { origin: ORIGIN } })).status).toBe(200);
+    expect(d.select().from(schema.activities).all()).toEqual([]);
+    expect(d.select().from(schema.intervalsAccounts).all()).toEqual([]);
   });
 });
 
