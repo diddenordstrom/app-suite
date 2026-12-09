@@ -18,6 +18,11 @@ export interface Config extends AuthConfig {
   /** Sent to the token relay as `X-Relay-Secret`, so only Fartlek can use it. */
   garminRelaySecret: string | null;
   intervalsBaseUrl: string;
+  /**
+   * Who is responsible for the users' data on this server (the GDPR controller), shown in Settings: a name and how
+   * to reach them, e.g. "Anna Svensson, anna@example.com". Null on a self-hosted copy that hasn't set it.
+   */
+  privacyController: string | null;
   /** The MCP endpoint and its OAuth server, for connecting Claude (read-only). Off by default in production. */
   mcpEnabled: boolean;
 }
@@ -35,6 +40,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     garminTokenUrl: env.GARMIN_TOKEN_URL?.trim() || null,
     garminRelaySecret: readSecret(env, "GARMIN_RELAY_SECRET") || null,
     mcpEnabled: auth.authMode !== "demo" && (env.MCP_ENABLED ? env.MCP_ENABLED === "true" : !production),
+    privacyController: env.PRIVACY_CONTROLLER?.trim() || null,
     intervalsBaseUrl: (env.INTERVALS_BASE_URL ?? "https://intervals.icu").replace(/\/$/, ""),
   };
   if (!cfg.masterKey) {

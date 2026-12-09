@@ -61,7 +61,7 @@ intervals.icu gets its Garmin data through its own partner access, not the perso
 - **Detail.** The original file (`/activity/{id}/file`, plain, gzipped or zipped) is parsed like Garmin's download. A run whose detail comes in a later sync is found again by listing its date.
 - **Wellness.** Nightly HRV (`hrv`), resting heart rate (`restingHR`), sleep score (`sleepScore`) and VO2max (`vo2max`). The weekly HRV is the mean of the last seven nights. Body Battery and Garmin's HRV baseline do not come through, so those parts of readiness are missing while intervals.icu is the source.
 
-**Not yet tried against a real account** (built from the API docs). To check on the first real pull: that Garmin activities really carry Garmin's id in `external_id` with a `source` containing "GARMIN" (otherwise every run comes in as `icu:` and is merged only by start time), that `/activity/{id}/file` gives the original FIT, that `moving_time` matches Garmin's duration closely enough, and the wellness field names.
+**In use against a real account since December 2026**, as the source while Garmin refuses the server: runs and recovery come in from it. The design above was built from the API docs; if runs ever come in twice or show up as `icu:` when they came from Garmin, look first at whether `external_id` and `source` still carry Garmin's id.
 
 ## Later
 

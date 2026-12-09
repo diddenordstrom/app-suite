@@ -36,7 +36,7 @@ export function Connections() {
     <section className="space-y-4" aria-labelledby="addons-title">
       <div className="px-1">
         <h2 id="addons-title" className="text-lg font-semibold">{t("addons.title")}</h2>
-        <p className="text-sm text-muted-foreground">{t("addons.intro")}</p>
+        <p className="text-sm text-muted-foreground">{t("addons.intro")} <a href="#privacy" className="underline underline-offset-2" onClick={() => { const d = document.getElementById("privacy"); if (d instanceof HTMLDetailsElement) d.open = true; }}>{t("privacy.link")}</a></p>
       </div>
       <ConnectionGroup title={t("conn.pullGroup")}>
         <GarminRow data={garmin.data} reload={garmin.reload} />

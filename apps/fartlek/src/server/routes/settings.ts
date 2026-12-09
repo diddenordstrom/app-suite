@@ -8,6 +8,7 @@ import { exchangeKey, GarminError } from "../providers/garmin";
 import { watchZonesFromFit } from "../providers/fit";
 import { garminRelay, type SyncRunner } from "../sync";
 import { loadDemoData } from "../seed";
+import { exportUserData } from "../export";
 import { parseSettings } from "../../shared/types";
 import { daysBetween, todayIn } from "../../shared/dates";
 import { fitCriticalSpeed, fromThreeMinute, MAX_EFFORT_S, MIN_EFFORT_S, type CriticalSpeed, type Effort } from "../../shared/criticalspeed";
@@ -193,6 +194,24 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
 
   r.delete("/data", (c) => {
     repo.deleteTrainingData(db, uid(c));
+    return c.json({ ok: true });
+  });
+
+  /** Who answers for the data on this server (docs/decisions/fartlek-privacy.md). */
+  r.get("/privacy", (c) => c.json({ controller: config.privacyController }));
+
+  /** Everything stored about the user as a ZIP (docs/decisions/fartlek-privacy.md). */
+  r.get("/data/export", (c) => {
+    const zip = exportUserData(db, uid(c));
+    c.header("content-type", "application/zip");
+    c.header("content-disposition", `attachment; filename="fartlek-${todayIn("UTC")}.zip"`);
+    c.header("cache-control", "no-store");
+    return c.body(zip.buffer as ArrayBuffer);
+  });
+
+  /** The account and everything in it, connections and keys included; signing in again starts a new, empty account. */
+  r.delete("/account", (c) => {
+    db.delete(t.users).where(eq(t.users.id, uid(c))).run();
     return c.json({ ok: true });
   });
 
