@@ -22,7 +22,15 @@ A token lasts a day, so a working key needs one token request a day. While the e
 - A wrong key (401/403) starts no back-off, and saving a new key clears it.
 - The morning notification goes out at once when the sync fails, instead of waiting two hours for a night that won't come.
 
-A new key got the same 500 from the server, but a token fetched from another network worked from the server for the data calls. So only the token request needs another address, once a day. `GARMIN_TOKEN_URL` sends it through a relay instead: a Cloudflare Worker ([deploy/garmin-token-relay](../../deploy/garmin-token-relay/README.md)) that only calls Garmin's token endpoint and only for a caller with `GARMIN_RELAY_SECRET`. The data calls still go straight from the server. Whether Garmin accepts Cloudflare's addresses is untested; any relay that forwards the same request works, for example one on a computer on another home network. intervals.icu stays the source until Garmin works again.
+A new key got the same 500 from the server, but a token fetched from another network worked from the server for the data calls. So only the token request needs another address, once a day. `GARMIN_TOKEN_URL` sends it through a relay instead: a Cloudflare Worker ([deploy/garmin-token-relay](../../deploy/garmin-token-relay/README.md)) that only calls Garmin's token endpoint and only for a caller with `GARMIN_RELAY_SECRET`. The data calls still go straight from the server. Any relay that forwards the same request works, for example one on a computer on another home network. intervals.icu stays the source until Garmin works again.
+
+### The relay in practice (December 2026)
+
+Garmin took tokens through the Worker for a few days, then a 5xx set the 24-hour back-off; the next day the same request through the Worker got a token again. Reports elsewhere describe the same empty 500 from datacentre and VPN addresses since early December, sometimes clearing after a few days, never confirmed by Garmin. A Worker has no fixed outgoing address (Cloudflare's shared pool; fixed egress is an Enterprise feature), so one refusal says little about the next try. So:
+
+- Through the relay the back-off is 3 hours (`TOKEN_BACKOFF.relayMs`); straight from the server it stays 24.
+- Every token request logs one line (`garmin token: HTTP 500 via relay (egress …, colo …)`). The Worker reports its outgoing address (from an echo service, a separate request, so not necessarily the exact one Garmin saw) and data centre in `x-relay-egress-ip` and `x-relay-colo`. The logs show whether refusals follow particular addresses.
+- If the Worker keeps getting refused, the next step is a relay on a home connection, which the reports say works.
 
 ## Connections in Settings
 

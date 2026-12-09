@@ -6,12 +6,12 @@
 
 - 2026-12-09 · decision · Fartlek calendar: done sessions get a tick ([log/2026-12.md](log/2026-12.md))
 - 2026-12-09 · decision · Fartlek: the plan as a calendar subscription ([log/2026-12.md](log/2026-12.md))
+- 2026-12-09 · decision · Fartlek: shorter Garmin back-off through the relay, and token requests logged ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil: "Vem är du?" and the phone by the name ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil: several phones on one match ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil: landscape layout and single-out routes ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek demo: the start wizard instead of the tour ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Fartlek wizard: a gym page when no gym day is picked ([log/2026-12.md](log/2026-12.md))
-- 2026-12-08 · decision · Fartlek wizard: gym is opt-in, routines not asked ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
