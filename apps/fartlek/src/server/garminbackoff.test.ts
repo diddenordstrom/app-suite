@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGarminProvider, exchangeKey, TOKEN_BACKOFF, TOKEN_PATH, type TokenStore } from "./providers/garmin";
+import { createGarminProvider, exchangeKey, TOKEN_BACKOFF, TOKEN_PATH, tokenLogLine, type TokenStore } from "./providers/garmin";
 
 /** A token store in memory, back-off included. */
 function memoryStore(): TokenStore & { state: { blockedUntil: number | null; triedAt: number | null } } {
@@ -70,5 +70,21 @@ describe("Garmin token back-off", () => {
     expect((await exchangeKey("https://g.test", "k-1", fetchFn, relay)).token).toBe("x.e30.y");
     expect(seen[0]).toEqual({ url: "https://relay.test/", secret: "s3cret", auth: "ApiKey k-1" });
     await expect(exchangeKey("https://g.test", "k-1", fetchFn, { ...relay, secret: "wrong" })).rejects.toThrow(/relay refused Fartlek/);
+  });
+  it("through the relay waits a few hours after a 5xx, not a day", async () => {
+    const tokens = memoryStore();
+    const clock = 1_000_000_000_000;
+    const fetchFn = (async () => new Response("", { status: 500 })) as unknown as typeof fetch;
+    const relay = { url: "https://relay.test/", secret: "s" };
+    await expect(createGarminProvider({ baseUrl: "https://g.test", apiKey: "k", tokens, fetchFn, relay, now: () => clock }).activities(0)).rejects.toThrow(/through the relay too/);
+    expect(tokens.state.blockedUntil).toBe(clock + TOKEN_BACKOFF.relayMs);
+    expect(TOKEN_BACKOFF.relayMs).toBeLessThan(TOKEN_BACKOFF.ms);
+  });
+
+  it("logs each token request with the relay's egress address and data centre", () => {
+    const r = new Response("", { status: 500, headers: { "x-relay-egress-ip": "203.0.113.7", "x-relay-colo": "ARN" } });
+    expect(tokenLogLine(500, true, r)).toBe("garmin token: HTTP 500 via relay (egress 203.0.113.7, colo ARN)");
+    expect(tokenLogLine(200, true, new Response(""))).toBe("garmin token: HTTP 200 via relay");
+    expect(tokenLogLine(500, false)).toBe("garmin token: HTTP 500 direct");
   });
 });
