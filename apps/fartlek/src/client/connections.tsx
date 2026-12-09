@@ -16,6 +16,9 @@ const fmtWhen = (ms: number) => new Date(ms).toLocaleString(locale, { weekday: "
 interface IntervalsInfo { connected: boolean; athleteName?: string | null; lastPushAt?: number | null; lastError?: string | null; warnings?: string[]; sent?: number; pull?: boolean; lastSyncAt?: number | null; syncError?: string | null }
 interface PushResult { sent: number; deleted: number; unchanged: number }
 
+/** A link that looks like an outline button. */
+const linkButton = "inline-flex h-10 items-center justify-center rounded-md border border-card-edge bg-control px-4 text-sm font-medium shadow-control hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring";
+
 /** The small action button at the end of a row. */
 const actionClass = "h-9 text-xs";
 
@@ -42,6 +45,9 @@ export function Connections() {
       </ConnectionGroup>
       <ConnectionGroup title={t("conn.pushGroup")}>
         <IntervalsPushRow data={intervals.data} reload={reloadBoth} />
+      </ConnectionGroup>
+      <ConnectionGroup title={t("conn.calendarGroup")}>
+        <CalendarFeedRow />
       </ConnectionGroup>
     </section>
   );
@@ -238,6 +244,54 @@ function IntervalsPushRow({ data, reload }: { data: IntervalsInfo | null | undef
             <li>{t("intervals.step3")}</li>
           </ol>
           {form}
+        </>
+      )}
+    </ConnectionRow>
+  );
+}
+
+interface CalendarInfo { enabled: boolean; url?: string; lastFetchAt?: number | null }
+
+/** The plan as a calendar subscription (docs/decisions/fartlek-calendar-feed.md). */
+function CalendarFeedRow() {
+  const feed = useApi<CalendarInfo>("/calendar");
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const enable = useAction(() => api("/calendar", { method: "POST", body: { lang } }), () => { setOpen(true); void feed.reload(); });
+  const disable = useAction(() => api("/calendar", { method: "DELETE" }), () => { setOpen(false); void feed.reload(); });
+  const data = feed.data;
+  const url = data?.enabled ? data.url! : null;
+  const copy = async () => {
+    if (!url) return;
+    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the field can be selected by hand */ }
+  };
+
+  return (
+    <ConnectionRow
+      id="addon-calendar" icon={<CalendarIcon />} title={t("cal.title")}
+      badge={url ? { tone: "success", label: t("cal.on") } : null}
+      summary={!url ? t("cal.what") : data?.lastFetchAt ? t("cal.fetched", { ago: fmtAgo(data.lastFetchAt) }) : t("cal.notFetched")}
+      action={!url && <BusyButton variant="outline" className={actionClass} busy={enable.busy} onClick={() => enable.run()}>{t("cal.enable")}</BusyButton>}
+      open={open} onToggle={url ? () => setOpen((o) => !o) : undefined}
+      notice={<><ErrorText>{enable.error}</ErrorText><ErrorText>{disable.error}</ErrorText></>}
+    >
+      {url && (
+        <>
+          <Field label={t("cal.link")}>
+            <Input readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => void copy()}>{copied ? t("cal.copied") : t("cal.copy")}</Button>
+            <a className={linkButton} href={url.replace(/^https?:/, "webcal:")}>{t("cal.openApple")}</a>
+            <a className={linkButton} target="_blank" rel="noreferrer"
+              href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(url.replace(/^https?:/, "webcal:"))}`}>{t("cal.openGoogle")}</a>
+          </div>
+          <p className="text-sm text-muted-foreground">{t("cal.hint")}</p>
+          <p className="text-sm text-muted-foreground">{t("cal.secret")}</p>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+            <BusyButton variant="ghost" busy={enable.busy} onClick={() => enable.run()}>{t("cal.newLink")}</BusyButton>
+            <BusyButton variant="ghost" className="text-danger" busy={disable.busy} onClick={() => disable.run()}>{t("cal.disable")}</BusyButton>
+          </div>
         </>
       )}
     </ConnectionRow>

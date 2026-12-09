@@ -24,6 +24,7 @@ import { statsRoutes } from "./routes/stats";
 import { createIntervalsPusher, type IntervalsPusher } from "./intervals";
 import { createMorning } from "./morning";
 import { mcpTools } from "./mcp";
+import { calendarFeedRoutes, calendarRoutes } from "./calendar";
 
 /** The long-lived pieces the routes share with the background jobs in index.ts (the morning notification). */
 export function createServices(db: Db, config: Config, deps: { fetch?: typeof fetch; pusher?: IntervalsPusher } = {}) {
@@ -49,6 +50,8 @@ export function createApp(db: Db, config: Config, deps: { fetch?: typeof fetch; 
   api.get("/health", (c) => c.json({ ok: true }));
   const auth = createAuth(db, config, { users, sessions });
   api.route("/auth", auth.routes());
+  // The plan as a calendar subscription: calendar apps can't sign in, so the link's token is the key.
+  api.route("/", calendarFeedRoutes(db, config));
 
   // Everything below requires a logged-in user.
   const authed = new Hono<AuthEnv>();
@@ -56,7 +59,7 @@ export function createApp(db: Db, config: Config, deps: { fetch?: typeof fetch; 
   // Any change may touch the plan; the intervals.icu push compares and only sends what changed.
   authed.use("*", async (c, next) => {
     await next();
-    if (config.authMode === "demo" || c.req.path.startsWith("/api/intervals") || c.req.path.startsWith("/api/push")) return;
+    if (config.authMode === "demo" || c.req.path.startsWith("/api/intervals") || c.req.path.startsWith("/api/push") || c.req.path.startsWith("/api/calendar")) return;
     const userId = c.get("user").id;
     if (c.req.method === "GET") pusher.refreshIfStale(userId);
     else if (c.res.ok) pusher.schedule(userId);
@@ -76,6 +79,7 @@ export function createApp(db: Db, config: Config, deps: { fetch?: typeof fetch; 
   authed.route("/", gymRoutes(db));
   authed.route("/", statsRoutes(db));
   authed.route("/", simRoutes(db, config, auth.requireAdmin));
+  authed.route("/", calendarRoutes(db, config));
   authed.route("/", push.routes());
   authed.route("/", morning.routes());
   // Claude connects here: OAuth (signing in through the same provider) and a read-only MCP endpoint.
