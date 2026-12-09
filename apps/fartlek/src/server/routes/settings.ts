@@ -197,6 +197,9 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
     return c.json({ ok: true });
   });
 
+  /** Who answers for the data on this server (docs/decisions/fartlek-privacy.md). */
+  r.get("/privacy", (c) => c.json({ controller: config.privacyController }));
+
   /** Everything stored about the user as a ZIP (docs/decisions/fartlek-privacy.md). */
   r.get("/data/export", (c) => {
     const zip = exportUserData(db, uid(c));

@@ -1045,6 +1045,10 @@ describe("api", () => {
     expect(strFromU8(files["fartlek.json"])).not.toContain("keyEnc");
     expect(Object.keys(files).some((f) => f.startsWith("streams/") && !f.includes(":"))).toBe(true);
 
+    expect(await (await a.request("/api/privacy")).json()).toEqual({ controller: null });
+    const named = createApp(createDb(":memory:"), loadConfig({ AUTH_MODE: "dev", PRIVACY_CONTROLLER: " Fartlek AB, data@example.com " } as NodeJS.ProcessEnv));
+    expect(await (await named.request("/api/privacy")).json()).toEqual({ controller: "Fartlek AB, data@example.com" });
+
     expect((await a.request("/api/account", { method: "DELETE", headers: { origin: ORIGIN } })).status).toBe(200);
     expect(d.select().from(schema.activities).all()).toEqual([]);
     expect(d.select().from(schema.intervalsAccounts).all()).toEqual([]);

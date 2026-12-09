@@ -306,6 +306,7 @@ function DataCard() {
   const [wizard, setWizard] = useState(false);
   const wipe = useAction(() => api("/data", { method: "DELETE" }), () => location.assign("/"));
   const [confirmAccount, setConfirmAccount] = useState(false);
+  const privacy = useApi<{ controller: string | null }>("/privacy");
   const removeAccount = useAction(() => api("/account", { method: "DELETE" }), () => location.assign("/"));
   const tour = useTour();
   const { demoMode } = useAuth();
@@ -324,6 +325,7 @@ function DataCard() {
           <p>{t("privacy.why")}</p>
           <p>{t("privacy.where")}</p>
           <p>{t("privacy.rights")}</p>
+          <p>{privacy.data?.controller ? t("privacy.controller", { who: privacy.data.controller }) : t("privacy.operator")}</p>
         </div>
       </details>
       <div className="flex flex-wrap items-center gap-2">

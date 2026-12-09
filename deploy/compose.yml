@@ -39,6 +39,8 @@ services:
       # Garmin's daily token request through a relay (deploy/garmin-token-relay/); empty = straight to Garmin.
       GARMIN_TOKEN_URL: ${GARMIN_TOKEN_URL:-}
       GARMIN_RELAY_SECRET: ${GARMIN_RELAY_SECRET:-}
+      # Name and contact of whoever answers for users' data (GDPR controller), shown in Settings. Kept in Komodo, not git.
+      PRIVACY_CONTROLLER: ${PRIVACY_CONTROLLER:-}
       # /demo gives each visitor a throwaway database in /data/demo/ (max 100, 2 h idle); never touches app.db.
       DEMO_ENABLED: "true"
       # Lets Claude read a signed-in user's own data over MCP at /mcp (read-only, OAuth through the same sign-in).
