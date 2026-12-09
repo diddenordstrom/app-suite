@@ -5,7 +5,7 @@ import { useSettings } from "./prefs";
 import { BusyButton, Button, ErrorText, Field, Input, Select, useTour } from "./ui";
 import { SyncIcon, fmtAgo, fmtDay } from "./bits";
 import { FitUploadRow } from "./fitupload";
-import { CalendarIcon, ConnectionGroup, ConnectionRow, WatchIcon } from "./connectionrow";
+import { CalendarIcon, ConnectionGroup, ConnectionRow, PulseIcon, WatchIcon } from "./connectionrow";
 import type { GarminInfo } from "./types";
 import { addDays, todayIn } from "@/shared/dates";
 import { lang, locale, t, tn } from "./i18n";
@@ -152,7 +152,7 @@ function IntervalsSourceRow({ data, reload }: { data: IntervalsInfo | null | und
 
   return (
     <ConnectionRow
-      id="addon-intervals-source" icon={<CalendarIcon />} title={t("intervals.title")}
+      id="addon-intervals-source" icon={<PulseIcon />} title={t("intervals.title")}
       badge={pulling ? (data.syncError ? { tone: "warning", label: t("addons.needsAttention") } : { tone: "signature", label: t("conn.source") }) : null}
       summary={!connected ? t("conn.backupNeeds") : pulling ? t("conn.pulling", { ago: fmtAgo(data.lastSyncAt ?? null) }) : t("conn.backupWhat")}
       action={connected && (pulling
@@ -204,7 +204,7 @@ function IntervalsPushRow({ data, reload }: { data: IntervalsInfo | null | undef
 
   return (
     <ConnectionRow
-      id="addon-intervals" icon={<CalendarIcon />} title={t("intervals.title")}
+      id="addon-intervals" icon={<PulseIcon />} title={t("intervals.title")}
       badge={connected ? { tone: attention ? "warning" : "success", label: t(attention ? "addons.needsAttention" : "garmin.connected") } : null}
       summary={!connected ? t("conn.pushWhat")
         : data.lastPushAt ? t("conn.pushStatus", { count: data.sent ?? 0, ago: fmtAgo(data.lastPushAt) }) : t("intervals.never")}
