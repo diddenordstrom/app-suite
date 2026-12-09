@@ -22,7 +22,15 @@ export default {
     if (!env.RELAY_SECRET || !(await sameSecret(req.headers.get("x-relay-secret") ?? "", env.RELAY_SECRET))) return new Response("", { status: 407 });
     const auth = req.headers.get("authorization") ?? "";
     if (!auth.startsWith("ApiKey ")) return new Response("", { status: 400 });
-    const r = await fetch(GARMIN_TOKEN, { method: "POST", headers: { Accept: "*/*", Authorization: auth } });
-    return new Response(r.body, { status: r.status, headers: { "content-type": r.headers.get("content-type") ?? "text/plain" } });
+    // Alongside, ask an echo service which address the Worker's requests leave from, so Fartlek can log it
+    // next to Garmin's answer. A separate request, so it may not be exactly the address Garmin saw.
+    const [r, ip] = await Promise.all([
+      fetch(GARMIN_TOKEN, { method: "POST", headers: { Accept: "*/*", Authorization: auth } }),
+      fetch("https://api.ipify.org").then((x) => (x.ok ? x.text() : "")).catch(() => ""),
+    ]);
+    const headers = { "content-type": r.headers.get("content-type") ?? "text/plain" };
+    if (ip.trim()) headers["x-relay-egress-ip"] = ip.trim().slice(0, 64);
+    if (req.cf?.colo) headers["x-relay-colo"] = String(req.cf.colo);
+    return new Response(r.body, { status: r.status, headers });
   },
 };
