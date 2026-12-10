@@ -61,7 +61,7 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
     },
     {
       name: "get_activity",
-      description: "One activity in detail: laps, heart-rate histogram, planned session and how the steps went, log and pain notes. The second-by-second series is left out unless include_series is true.",
+      description: "One activity in detail: laps, heart-rate histogram, planned session and how the steps went, log and pain notes, and the weather during it when the weather add-on is on (model values from Open-Meteo: °C, m/s, wind direction it comes from, mm; samples every 10 min). The second-by-second series is left out unless include_series is true.",
       inputSchema: schema({ id: str("The activity id from list_activities"), include_series: { type: "boolean" } }, ["id"]),
       run: async (u, a) => {
         const d = await get(u, `/activities/${encodeURIComponent(String(a.id))}`) as Record<string, unknown>;

@@ -25,6 +25,7 @@ import { createIntervalsPusher, type IntervalsPusher } from "./intervals";
 import { createMorning } from "./morning";
 import { mcpTools } from "./mcp";
 import { calendarFeedRoutes, calendarRoutes } from "./calendar";
+import { weatherRoutes } from "./weather";
 
 /** The long-lived pieces the routes share with the background jobs in index.ts (the morning notification). */
 export function createServices(db: Db, config: Config, deps: { fetch?: typeof fetch; pusher?: IntervalsPusher } = {}) {
@@ -59,7 +60,7 @@ export function createApp(db: Db, config: Config, deps: { fetch?: typeof fetch; 
   // Any change may touch the plan; the intervals.icu push compares and only sends what changed.
   authed.use("*", async (c, next) => {
     await next();
-    if (config.authMode === "demo" || c.req.path.startsWith("/api/intervals") || c.req.path.startsWith("/api/push") || c.req.path.startsWith("/api/calendar")) return;
+    if (config.authMode === "demo" || c.req.path.startsWith("/api/intervals") || c.req.path.startsWith("/api/push") || c.req.path.startsWith("/api/calendar") || c.req.path.startsWith("/api/weather")) return;
     const userId = c.get("user").id;
     if (c.req.method === "GET") pusher.refreshIfStale(userId);
     else if (c.res.ok) pusher.schedule(userId);
@@ -80,6 +81,7 @@ export function createApp(db: Db, config: Config, deps: { fetch?: typeof fetch; 
   authed.route("/", statsRoutes(db));
   authed.route("/", simRoutes(db, config, auth.requireAdmin));
   authed.route("/", calendarRoutes(db, config));
+  authed.route("/", weatherRoutes(db, config, deps.fetch));
   authed.route("/", push.routes());
   authed.route("/", morning.routes());
   // Claude connects here: OAuth (signing in through the same provider) and a read-only MCP endpoint.

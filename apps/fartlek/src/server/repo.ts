@@ -284,7 +284,7 @@ export function saveLog(db: Db, userId: number, activityId: string, log: Activit
 
 /** Every per-user table that holds training data (not the account, settings or Garmin connection). */
 export const TRAINING_TABLES = [
-  t.laps, t.streams, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.bestEfforts, t.activityBands, t.vo2max, t.activities, t.workouts,
+  t.laps, t.streams, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.bestEfforts, t.activityBands, t.activityWeather, t.vo2max, t.activities, t.workouts,
   t.weekTargets, t.races, t.blocks, t.thresholds, t.painEntries, t.checkins, t.bodyWeights, t.wellness, t.sessionTemplates, t.raceChecks,
   t.gymSets, t.gymSessions, t.gymRoutines, t.gymExercises, t.racePlanWeeks, t.awayPeriods,
 ];
@@ -389,6 +389,8 @@ export function renameActivity(db: Db, userId: number, from: string, to: string)
     tx.update(t.activityFiles).set(set).where(and(eq(t.activityFiles.userId, userId), eq(t.activityFiles.activityId, from))).run();
     tx.update(t.bestEfforts).set(set).where(and(eq(t.bestEfforts.userId, userId), eq(t.bestEfforts.activityId, from))).run();
     tx.update(t.activityBands).set(set).where(and(eq(t.activityBands.userId, userId), eq(t.activityBands.activityId, from))).run();
+    tx.delete(t.activityWeather).where(and(eq(t.activityWeather.userId, userId), eq(t.activityWeather.activityId, to))).run();
+    tx.update(t.activityWeather).set(set).where(and(eq(t.activityWeather.userId, userId), eq(t.activityWeather.activityId, from))).run();
     tx.update(t.activitySplits).set(set).where(and(eq(t.activitySplits.userId, userId), eq(t.activitySplits.activityId, from))).run();
     tx.update(t.activityLogs).set(set).where(and(eq(t.activityLogs.userId, userId), eq(t.activityLogs.activityId, from))).run();
     tx.update(t.painEntries).set(set).where(and(eq(t.painEntries.userId, userId), eq(t.painEntries.activityId, from))).run();

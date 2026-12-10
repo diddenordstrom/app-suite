@@ -10,6 +10,7 @@ import { addDays } from "../../shared/dates";
 import { runKcal, weightOn } from "../../shared/kcal";
 import { DETAIL_VERSION, garminProviderFor } from "../sync";
 import { importFit, MAX_FIT_BYTES } from "../fitimport";
+import { ensureWeather, getWeather } from "../weather";
 import { afterResult, raceCandidate } from "../races";
 import { thresholdOn, intervalLaps, judgedPace, lapPace, rangeCheck, withGap } from "../../shared/threshold";
 import { hrHistogram } from "../../shared/zones";
@@ -82,7 +83,9 @@ export function activityRoutes(db: Db, config: Config) {
     if (!bytes.length) throw new BadRequest("No file");
     if (bytes.length > MAX_FIT_BYTES) throw new BadRequest("The file is too large");
     try {
-      return c.json(importFit(db, uid(c), bytes, { fileName: c.req.query("file") ?? "", name: c.req.query("name") }));
+      const res = importFit(db, uid(c), bytes, { fileName: c.req.query("file") ?? "", name: c.req.query("name") });
+      void ensureWeather(db, config, uid(c)).catch(() => {});
+      return c.json(res);
     } catch (e) {
       throw new BadRequest(`Not a readable FIT file: ${(e as Error).message}`);
     }
@@ -180,6 +183,7 @@ export function activityRoutes(db: Db, config: Config) {
       log,
       logMetrics: { srpe: srpeLoad(log.rpe, a.durationS), gPerH: carbsPerHour(log.carbsG, a.durationS), gi: giScore(log) },
       durability: a.isRun ? durability(stream) : null,
+      weather: getWeather(db, ctx.userId, a.id),
       planned: plannedFor(ctx, a),
       ...raceCandidate(ctx, a.id),
     });

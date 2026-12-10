@@ -89,6 +89,8 @@ export interface ActivityDetail {
   log: ActivityLog;
   logMetrics: { srpe: number | null; gPerH: number | null; gi: number | null };
   durability: Durability | null;
+  /** The weather during the run (the weather add-on); null when it is off or has none. */
+  weather: import("./weatheraddon").RunWeather | null;
   /** The workout this run counts for; `match` when it has steps. */
   planned: { workout: Workout; match: StepMatchResult | null; suggestion: StreamSuggestion | null } | null;
   /** "Was this a race?" (raceresults.tsx), and the race this run was the result of. */

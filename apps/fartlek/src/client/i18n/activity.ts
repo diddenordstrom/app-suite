@@ -1,5 +1,17 @@
 /** Activities, the activity page with its log, and the Progress tab of Stats. */
 export const en = {
+  "weather.title": "Weather",
+  "weather.temp": "Temperature",
+  "weather.feels": "feels like {temp}",
+  "weather.dew": "Dew point",
+  "weather.rh": "humidity {pct} %",
+  "weather.wind": "Wind",
+  "weather.from": "from {dir}",
+  "weather.gusts": "gusts {wind}",
+  "weather.precip": "Rain",
+  "weather.cloud": "cloud {pct} %",
+  "weather.windChange": "The wind went from {from} to {to} during the run.",
+  "weather.note": "Open-Meteo's weather models where the run started, sampled every 10 minutes. Not the watch's thermometer, which reads body heat.",
   "activities.emptyTitle": "No activities yet",
   "activities.emptyText": "Connect your watch in Settings, or log a session by hand.",
   "activities.loadMore": "Load more",
@@ -316,6 +328,18 @@ export const en = {
 };
 
 export const sv: Record<keyof typeof en, string> = {
+  "weather.title": "Väder",
+  "weather.temp": "Temperatur",
+  "weather.feels": "känns som {temp}",
+  "weather.dew": "Daggpunkt",
+  "weather.rh": "luftfuktighet {pct} %",
+  "weather.wind": "Vind",
+  "weather.from": "från {dir}",
+  "weather.gusts": "byar {wind}",
+  "weather.precip": "Nederbörd",
+  "weather.cloud": "moln {pct} %",
+  "weather.windChange": "Vinden gick från {from} till {to} under passet.",
+  "weather.note": "Open-Meteos vädermodeller där passet startade, ett prov var tionde minut. Inte klockans termometer, som påverkas av kroppsvärmen.",
   "activities.emptyTitle": "Inga aktiviteter än",
   "activities.emptyText": "Koppla din klocka under Inställningar, eller registrera ett pass för hand.",
   "activities.loadMore": "Visa fler",

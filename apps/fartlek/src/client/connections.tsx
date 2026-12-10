@@ -5,6 +5,7 @@ import { useSettings } from "./prefs";
 import { BusyButton, Button, ErrorText, Field, Input, Select, useTour } from "./ui";
 import { SyncIcon, fmtAgo, fmtDay } from "./bits";
 import { FitUploadRow } from "./fitupload";
+import { WeatherRow } from "./weatheraddon";
 import { CalendarIcon, ConnectionGroup, ConnectionRow, PulseIcon, WatchIcon } from "./connectionrow";
 import type { GarminInfo } from "./types";
 import { addDays, todayIn } from "@/shared/dates";
@@ -42,6 +43,7 @@ export function Connections() {
         <GarminRow data={garmin.data} reload={garmin.reload} />
         <IntervalsSourceRow data={intervals.data} reload={reloadBoth} />
         <FitUploadRow />
+        <WeatherRow />
       </ConnectionGroup>
       <ConnectionGroup title={t("conn.pushGroup")}>
         <IntervalsPushRow data={intervals.data} reload={reloadBoth} />
@@ -269,9 +271,9 @@ function CalendarFeedRow() {
   return (
     <ConnectionRow
       id="addon-calendar" icon={<CalendarIcon />} title={t("cal.title")}
-      badge={url ? { tone: "success", label: t("cal.on") } : null}
+      badge={url ? { tone: "success", label: t("conn.on") } : null}
       summary={!url ? t("cal.what") : data?.lastFetchAt ? t("cal.fetched", { ago: fmtAgo(data.lastFetchAt) }) : t("cal.notFetched")}
-      action={!url && <BusyButton variant="outline" className={actionClass} busy={enable.busy} onClick={() => enable.run()}>{t("cal.enable")}</BusyButton>}
+      action={!url && <BusyButton variant="outline" className={actionClass} busy={enable.busy} onClick={() => enable.run()}>{t("conn.enable")}</BusyButton>}
       open={open} onToggle={url ? () => setOpen((o) => !o) : undefined}
       notice={<><ErrorText>{enable.error}</ErrorText><ErrorText>{disable.error}</ErrorText></>}
     >
@@ -290,7 +292,7 @@ function CalendarFeedRow() {
           <p className="text-sm text-muted-foreground">{t("cal.secret")}</p>
           <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
             <BusyButton variant="ghost" busy={enable.busy} onClick={() => enable.run()}>{t("cal.newLink")}</BusyButton>
-            <BusyButton variant="ghost" className="text-danger" busy={disable.busy} onClick={() => disable.run()}>{t("cal.disable")}</BusyButton>
+            <BusyButton variant="ghost" className="text-danger" busy={disable.busy} onClick={() => disable.run()}>{t("conn.disable")}</BusyButton>
           </div>
         </>
       )}
