@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { alternatives, EXERCISES, exercise, fromExportName, PATTERNS, schemeFor, GYM_TEMPLATES } from "./gym";
-import { bestSet, checkSession, chooseTemplate, improvements, latestByExercise, repeatEntries, suggestSets, volume, type GymSet } from "./gymplan";
+import { bestSet, checkSession, chooseTemplate, improvements, taperRace, TAPER_DAYS, latestByExercise, repeatEntries, suggestSets, volume, type GymSet } from "./gymplan";
 import { parseBoltCsv, parseCsv } from "./boltcsv";
 import type { Workout } from "./types";
 
@@ -73,6 +73,27 @@ describe("template for the day", () => {
     expect(chooseTemplate("2026-11-26", [plan("2026-11-27", "threshold")], "A", 1)).toEqual({ id: "F", why: { key: "gym.why.oncePerWeek" } });
     // The week's one session is done (full body on Monday): an extra session is upper body, not full body again.
     expect(chooseTemplate("2026-11-26", [plan("2026-11-29", "long")], "F", 1, 1)).toEqual({ id: "B", why: { key: "gym.why.afterFull" } });
+  });
+
+  it("upper body in the taper before an A race (two weeks) and the last week before a B race", () => {
+    const race = (date: string, priority: "A" | "B" | "C", name = "Test 10k") => ({ name, date, priority });
+    expect(TAPER_DAYS).toEqual({ A: 14, B: 7 });
+    expect(taperRace("2026-12-10", [race("2026-12-24", "A")])).toEqual({ name: "Test 10k", date: "2026-12-24", priority: "A" });
+    expect(taperRace("2026-12-09", [race("2026-12-24", "A")])).toBeNull();
+    expect(taperRace("2026-12-17", [race("2026-12-24", "B")])?.priority).toBe("B");
+    expect(taperRace("2026-12-16", [race("2026-12-24", "B")])).toBeNull();
+    expect(taperRace("2026-12-24", [race("2026-12-24", "A")])).not.toBeNull();
+    expect(taperRace("2026-12-25", [race("2026-12-24", "A")])).toBeNull();
+    expect(taperRace("2026-12-20", [race("2026-12-24", "C")])).toBeNull();
+    // The nearest race in its window wins.
+    expect(taperRace("2026-12-18", [race("2026-12-30", "A", "Far"), race("2026-12-20", "B", "Near")])?.name).toBe("Near");
+
+    const taper = taperRace("2026-12-19", [race("2026-12-24", "A")]);
+    // Wins over the week's one full body session and over legs after upper body.
+    expect(chooseTemplate("2026-12-19", [], null, 1, 0, taper)).toEqual({ id: "B", why: { key: "gym.why.taper", params: { race: "Test 10k" } } });
+    expect(chooseTemplate("2026-12-19", [], "B", 0, 0, taper).id).toBe("B");
+    expect(chooseTemplate("2026-12-19", [], "B", 0, 0, { ...taper!, name: " " })).toEqual({ id: "B", why: { key: "gym.why.taperGeneric" } });
+    expect(chooseTemplate("2026-12-19", [], "B").id).toBe("A");
   });
 });
 

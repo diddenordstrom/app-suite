@@ -1,7 +1,8 @@
 import { addDays, daysBetween, type ISODate } from "./dates";
 import { exercise, schemeFor, TEMPLATE_IDS, GYM_TEMPLATES, type OwnExercise, type Pattern, type Scheme, type TemplateId } from "./gym";
-import { KEY_TYPES, type Msg, type Workout } from "./types";
+import { KEY_TYPES, type Msg, type Race, type Workout } from "./types";
 import { r2 } from "./num";
+import { TAPER } from "./tuning";
 
 /*
  * The gym module's logic (docs/decisions/fartlek-gym-module.md): what to put in each set from last time,
@@ -121,14 +122,30 @@ export function suggestSets(id: string, scheme: Scheme = schemeFor(id), last: La
 
 export interface TemplateChoice { id: TemplateId; why: Msg }
 
+/** A race close enough that the gym spares the legs for it. */
+export interface TaperRace { name: string; date: ISODate; priority: "A" | "B" }
+
+/** How many days before a race the legs are spared: the taper before an A race, the last week before a B race. C races change nothing. */
+export const TAPER_DAYS = { A: TAPER.weeks * 7, B: 7 } as const;
+
+/** The nearest A or B race whose taper window (`TAPER_DAYS`, race day included) holds `date`, if any. */
+export function taperRace(date: ISODate, races: Pick<Race, "name" | "date" | "priority">[]): TaperRace | null {
+  const near = races
+    .filter((r): r is Pick<Race, "name" | "date"> & { priority: "A" | "B" } => (r.priority === "A" || r.priority === "B") && r.date >= date && daysBetween(date, r.date) <= TAPER_DAYS[r.priority])
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  return near ? { name: near.name, date: near.date, priority: near.priority } : null;
+}
+
 /**
- * Which template suits `date` in the run week (C, the gentle one, is only chosen by hand): full body when the
+ * Which template suits `date` in the run week (C, the gentle one, is only chosen by hand): upper body in the
+ * taper before a race (`taper`, from `taperRace`), so the legs are saved for it, whatever else holds; full body when the
  * week has one planned gym session (`perWeek`) and none is done yet (`doneThisWeek`, days with a session before
  * `date`), so the legs get their turn every week; upper body the day before a key session (threshold, intervals,
  * long run, race), so the legs are fresh for it; otherwise A and B take turns, with legs first, and full body
  * counts as legs, so an extra session after the week's full body is upper body.
  */
-export function chooseTemplate(date: ISODate, workouts: Workout[], lastTemplate: TemplateId | null, perWeek = 0, doneThisWeek = 0): TemplateChoice {
+export function chooseTemplate(date: ISODate, workouts: Workout[], lastTemplate: TemplateId | null, perWeek = 0, doneThisWeek = 0, taper: TaperRace | null = null): TemplateChoice {
+  if (taper) return { id: "B", why: taper.name.trim() ? { key: "gym.why.taper", params: { race: taper.name.trim() } } : { key: "gym.why.taperGeneric" } };
   if (perWeek === 1 && doneThisWeek === 0) return { id: "F", why: { key: "gym.why.oncePerWeek" } };
   const ahead = workouts.filter((w) => w.status === "planned" && KEY_TYPES.includes(w.type) && w.date > date && w.date <= addDays(date, 7)).sort((a, b) => a.date.localeCompare(b.date));
   const next = ahead[0];
@@ -256,6 +273,10 @@ export interface GymDay {
   own: OwnExercise[];
   /** The key session tomorrow, if any: a routine for the legs is flagged then. */
   keyTomorrow: Workout["type"] | null;
+  /** The race whose taper the day is in, if any: upper body is suggested and a routine for the legs is flagged. */
+  taper: TaperRace | null;
+  /** Garmin gym activities that day with no session logged in Fartlek (shared/gymlink.ts): done, but what was trained is unknown. */
+  garmin: { id: string; name: string; durationS: number }[];
 }
 
 export interface GymSummary {

@@ -3,7 +3,7 @@ import type { Db } from "./db";
 import * as t from "./db/schema";
 import * as repo from "./repo";
 import { addDays, localTimeIn, weekStartOf, type ISODate } from "../shared/dates";
-import { checkRoutine, chooseTemplate, latestByExercise, volume, workSetCount, type GymDay, type GymRoutine, type RoutineTag, type GymEntry, type GymSessionFull, type GymSessionInput, type GymSummary, type JointFeel, type LastTime, type LayoutEntry, type SetAmount, type SetKind, type TemplateLayout } from "../shared/gymplan";
+import { checkRoutine, chooseTemplate, latestByExercise, taperRace, volume, workSetCount, type GymDay, type GymRoutine, type RoutineTag, type GymEntry, type GymSessionFull, type GymSessionInput, type GymSummary, type JointFeel, type LastTime, type LayoutEntry, type SetAmount, type SetKind, type TemplateLayout } from "../shared/gymplan";
 import { customId, EXERCISES, exercise, ownToExercise, type Exercise, type Load, type OwnExercise, type Pattern, type TemplateId } from "../shared/gym";
 import { gymStats, type GymStats } from "../shared/gymstats";
 import { KEY_TYPES } from "../shared/types";
@@ -57,15 +57,22 @@ export function gymDay(db: Db, userId: number, date: ISODate): GymDay {
   const workouts = repo.listWorkouts(db, userId, addDays(date, -27), addDays(date, 7));
   const planned = workouts.find((w) => w.date === date && w.type === "strength" && w.status === "planned") ?? null;
   const sessions = db.select().from(t.gymSessions).where(and(eq(t.gymSessions.userId, userId), lte(t.gymSessions.date, date))).orderBy(desc(t.gymSessions.date), desc(t.gymSessions.id)).limit(60).all();
-  const previous = sessions.find((s) => s.date < date && s.template);
   const todays = sessions.filter((s) => s.date === date);
   const sets = setsFor(db, userId, todays.map((s) => s.id));
   const from = addDays(date, -27);
-  const doneDays = new Set(sessions.filter((s) => s.date >= from).map((s) => s.date));
+  // Garmin gym activities with no session logged in Fartlek are sessions done too; one with a logged session is that session.
+  const activities = repo.listActivities(db, userId, { from, to: date });
+  const links = gymLinks(db, userId, from, date, activities);
+  const garminOnly = activities.filter((a) => isStrengthType(a.typeKey) && !links.sessionOf.has(a.id));
+  // The latest session before today; one known only from Garmin counts as full body (it may have loaded the legs).
+  const previous = sessions.find((s) => s.date < date && s.template);
+  const garminBefore = garminOnly.filter((a) => a.date < date).reduce<string | null>((m, a) => (m == null || a.date > m ? a.date : m), null);
+  const lastTemplate: TemplateId | null = garminBefore && (!previous || garminBefore > previous.date) ? "F" : (previous?.template as TemplateId | undefined) ?? null;
+  const doneDays = new Set([...sessions.filter((s) => s.date >= from).map((s) => s.date), ...garminOnly.map((a) => a.date)]);
   const plannedDays = new Set(workouts.filter((w) => w.type === "strength" && w.date >= from && w.date <= date && w.status !== "dropped").map((w) => w.date));
   const weekFrom = weekStartOf(date, repo.getSettings(db, userId).weekStart);
   const perWeek = workouts.filter((w) => w.type === "strength" && w.status !== "dropped" && w.date >= weekFrom && w.date <= addDays(weekFrom, 6)).length;
-  const doneThisWeek = new Set(sessions.filter((s) => s.date >= weekFrom && s.date < date).map((s) => s.date)).size;
+  const doneThisWeek = [...doneDays].filter((d) => d >= weekFrom && d < date).length;
   const routines = listRoutines(db, userId);
   const routineNames = new Map(routines.map((r) => [r.id, r.name]));
   const layouts: Partial<Record<TemplateId, TemplateLayout>> = {};
@@ -76,12 +83,15 @@ export function gymDay(db: Db, userId: number, date: ISODate): GymDay {
     if (entries.length) layouts[id] = { date: s.date, entries };
   }
   const tomorrow = workouts.find((w) => w.date === addDays(date, 1) && w.status !== "dropped" && KEY_TYPES.includes(w.type));
+  const taper = taperRace(date, repo.listRaces(db, userId));
   return {
     date, planned, layouts,
     routines,
     own: listOwnExercises(db, userId),
     keyTomorrow: tomorrow?.type ?? null,
-    suggested: chooseTemplate(date, workouts.filter((w) => w.date > date), (previous?.template as TemplateId | undefined) ?? null, perWeek, doneThisWeek),
+    taper,
+    garmin: garminOnly.filter((a) => a.date === date).map((a) => ({ id: a.id, name: a.name, durationS: a.durationS })),
+    suggested: chooseTemplate(date, workouts.filter((w) => w.date > date), lastTemplate, perWeek, doneThisWeek, taper),
     last: lastTimes(db, userId),
     logged: todays.map((s) => summary(s, entriesOf(sets.filter((x) => x.sessionId === s.id)), routineNames)),
     recent: { done: doneDays.size, planned: Math.max(plannedDays.size, doneDays.size) },

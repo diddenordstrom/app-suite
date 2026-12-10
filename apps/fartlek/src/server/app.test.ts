@@ -892,6 +892,47 @@ describe("api", () => {
     expect((await a.request(`/api/gym/sessions/${list[3].id}`)).status).toBe(404);
   });
 
+  it("gym: a race's taper spares the legs, and a Garmin gym activity with no logged session counts as done", async () => {
+    const db = createDb(":memory:");
+    const a = createApp(db, config);
+    await a.request("/api/settings");
+    type Day = { suggested: { id: string; why: { key: string; params?: Record<string, unknown> } }; taper: { name: string; priority: string } | null; garmin: { id: string; name: string; durationS: number }[]; logged: unknown[]; recent: { done: number } };
+    const day = async (d: string) => (await (await a.request(`/api/gym?date=${d}`)).json()) as Day;
+    const garmin = (id: string, date: string) => db.insert(schema.activities).values({ userId: 1, id, name: "Strength", typeKey: "strength_training", startTimeLocal: `${date} 18:00:00`, date, durationS: 3000, isRun: false }).run();
+
+    // One planned gym session in the week (Monday 2026-11-23): full body until one is done.
+    await a.request("/api/workouts", json({ date: "2026-11-23", type: "strength" }));
+    expect((await day("2026-11-25")).suggested.id).toBe("F");
+    // Done on Tuesday, known only from Garmin: the week's session is done, and it counts as full body, so upper body is next.
+    garmin("g-tue", "2026-11-24");
+    const wed = await day("2026-11-25");
+    expect(wed.suggested).toMatchObject({ id: "B", why: { key: "gym.why.afterFull" } });
+    expect(wed.recent.done).toBe(1);
+    // Logged in Fartlek as upper body that day too: the same session (shared/gymlink.ts), counted once, and it was B, so legs are next.
+    expect((await a.request("/api/gym/sessions", json({ clientId: "taper-test-1", date: "2026-11-24", startedAt: null, finishedAt: null, template: "B", feel: null, workoutId: null, entries: [] }))).status).toBe(201);
+    const thu = await day("2026-11-26");
+    expect(thu.suggested.id).toBe("A");
+    expect(thu.recent.done).toBe(1);
+    // A Garmin-only gym activity today: shown as done, with its length.
+    garmin("g-fri", "2026-11-27");
+    const fri = await day("2026-11-27");
+    expect(fri.garmin).toEqual([{ id: "g-fri", name: "Strength", durationS: 3000 }]);
+    expect(fri.logged).toEqual([]);
+    expect((await day("2026-11-24")).garmin).toEqual([]);
+
+    // Races: the two weeks before an A race and the last week before a B race are upper body; a C race changes nothing.
+    await a.request("/api/races", json({ date: "2034-01-15", name: "Test 10k", distanceKm: 10, priority: "A" }));
+    await a.request("/api/races", json({ date: "2034-03-12", name: "Test half", distanceKm: 21.1, priority: "B" }));
+    await a.request("/api/races", json({ date: "2034-05-14", name: "Test 5k", distanceKm: 5, priority: "C" }));
+    const inTaper = await day("2034-01-02");
+    expect(inTaper.suggested).toEqual({ id: "B", why: { key: "gym.why.taper", params: { race: "Test 10k" } } });
+    expect(inTaper.taper).toMatchObject({ name: "Test 10k", priority: "A" });
+    expect((await day("2033-12-31")).taper).toBeNull();
+    expect((await day("2034-03-04")).taper).toBeNull();
+    expect((await day("2034-03-05")).suggested).toMatchObject({ id: "B", why: { key: "gym.why.taper" } });
+    expect((await day("2034-05-10")).taper).toBeNull();
+  });
+
   it("deleting training data reaches every per-user table except the account's own", () => {
     // intervals.icu rows mirror what was sent there; the next push deletes the events of wiped workouts.
     // Notification devices, the morning time and the Claude connection (OAuth tokens) are the account's settings, like the Garmin connection.
