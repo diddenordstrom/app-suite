@@ -7,6 +7,7 @@
  *   npm run edge -w apps/fartlek                  # the whole matrix, a summary and every flagged road
  *   npm run edge -w apps/fartlek -- beginner-0    # only runners whose name contains this
  *   npm run edge -w apps/fartlek -- --all         # every road, flagged or not
+ *   npm run edge -w apps/fartlek -- --json <dir>  # roads.json, weeks.json and flags.json for a page, each {rows, meta}
  */
 import { simulate, type SimInput, type SimResult } from "./simulate";
 
@@ -103,12 +104,25 @@ export function lineOf(r: EdgeResult): string {
 }
 
 if (process.argv[1]?.endsWith("edgecases.ts")) {
-  const only = process.argv.slice(2).find((a) => !a.startsWith("--"));
+  const only = process.argv.slice(2).find((a, i, all) => !a.startsWith("--") && all[i - 1] !== "--json");
   const all = process.argv.includes("--all");
   const out: EdgeResult[] = [];
   const t0 = Date.now();
   for (const runner of RUNNERS.filter((x) => !only || x.name.includes(only))) {
     for (const race of RACES) for (const weeks of race.weeks) for (const follow of [true, false]) out.push(await runEdge(runner, race, weeks, follow));
+  }
+  const jsonAt = process.argv.indexOf("--json");
+  if (jsonAt > 0) {
+    const { readFileSync, writeFileSync, mkdirSync } = await import("node:fs");
+    const dir = process.argv[jsonAt + 1];
+    mkdirSync(dir, { recursive: true });
+    const meta = [{ label: "edgecases.ts", value: readFileSync(new URL(import.meta.url), "utf8"), type: "code", lang: "typescript" }, { label: "Run", value: new Date().toISOString() }];
+    const idOf = (r: EdgeResult) => `${r.runner.name}|${r.kind}|${r.weeks}|${r.follow ? "run" : "ahead"}`;
+    const roads = out.map((r) => ({ road: idOf(r), runner: r.runner.name, note: r.runner.note, race: r.kind, weeks: r.weeks, mode: r.follow ? "run" : "ahead",
+      startKm: r.startKm, peakKm: r.peakKm, peakLong: r.peakLong, raceForm: r.sim.raceForm, flagCount: new Set(r.flags.map((x) => x.id)).size, flags: [...new Set(r.flags.map((x) => x.id))].join(" ") }));
+    const weeks = out.flatMap((r) => r.sim.weeks.map((w, i) => ({ road: idOf(r), i, weekStart: w.weekStart, role: w.role, km: w.km, longKm: w.longKm, formPct: w.formPct })));
+    const flags = out.flatMap((r) => r.flags.map((f) => ({ road: idOf(r), runner: r.runner.name, flag: f.id, text: f.text })));
+    for (const [name, rows] of [["roads", roads], ["weeks", weeks], ["flags", flags]] as const) writeFileSync(`${dir}/${name}.json`, JSON.stringify({ rows, meta }));
   }
   console.log(`# Edge cases: ${out.length} roads in ${Math.round((Date.now() - t0) / 1000)} s\n`);
   const counts = new Map<string, number>();
