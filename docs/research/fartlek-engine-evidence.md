@@ -41,7 +41,7 @@ Outside a race block: **as much aerobic fitness and weekly volume as possible, a
 | Run days from volume (4 from 25 km, 5 from 50, …) | `TUNE.daysFromKm` | **Our choice** | Rule of thumb so no single run gets too long. |
 | One threshold session a week, threshold work at most about 15 % of the week, strides on easy runs | `NEXT.qualityMax`, threshold ladder | **Direction** | Most volume easy, a little quality: the intensity distribution of trained endurance athletes (Seiler, IJSPP 2010). The 15 % and the ladder are ours. |
 | Taper: about two weeks, volume down by roughly 40–60 %, intensity kept | `TUNE.taper`, the taper fit | **Research** | Bosquet et al., MSSE 2007 (meta-analysis): about two weeks, 41–60 % less volume, intensity and frequency kept, gave the best performance. The engine fits the depth to race-day form inside that range. |
-| Race-day form window | `COACH.race` | **Convention** | From the form model's practice; not validated. |
+| Race-day form window | `COACH.race` | **Convention** | From the form model's practice; not validated. +5 to +35 % of fitness since 2026-12-10, set where the shallow end of the Bosquet taper lands ([race-day form in %](../decisions/fartlek-race-form-pct.md)). |
 | More weekly volume and faster training pace predict marathon time | Why volume is the goal | **Research, correlational** | Tanda, J Hum Sport Exerc 2011: weekly km and mean training pace predicted marathon time. Says more volume goes with faster times, not how fast to add it. |
 | At least one strength session a week recommended | Gym days | **Research** | Lauersen et al., BJSM 2014 (meta-analysis of RCTs across sports): strength training cut sports injuries to under a third. Not running-specific. |
 
