@@ -653,6 +653,23 @@ describe("api", () => {
     expect(sh.road!.lengths).toEqual({ base: 0, build: 4, specific: 4, taper: 2 });
   });
 
+  it("caps only the first block after a break, not every block planned ahead of it (docs/decisions/fartlek-race-plan-skeleton.md)", async () => {
+    // Nothing run: a break. The block that starts next is the way back; a block after it starts from the planned weeks.
+    const db = createDb(":memory:"), a = createApp(db, config);
+    const g = async <T>(p: string) => (await a.request(p)).json() as Promise<T>;
+    const S = addDays(weekStartOf(todayIn("Europe/Stockholm"), "monday"), 7);
+    await a.request("/api/settings");
+    await a.request("/api/races", json({ name: "Halvan", date: addDays(S, 19 * 7 + 5), distanceKm: 21.0975, priority: "A" }));
+    type Sug = { suggestion: { weeks: { items: unknown[]; role: string }[] }; racePlan: { chunks: { weeks: number; kind: string; blockKind?: string }[]; now: number } | null; replaces: { id: number }[]; seed: { backKm?: number | null } };
+    const first = await g<Sug>(`/api/plan/block-suggest?startWeek=${S}`);
+    const n = first.suggestion.weeks.length;
+    const next = addDays(S, n * 7);
+    const blocks = first.racePlan!.chunks.slice(0, first.racePlan!.now).map((c) => ({ weeks: c.weeks, kind: c.blockKind ?? c.kind }));
+    const r = await a.request("/api/plan/block-suggest", json({ startWeek: S, weeks: first.suggestion.weeks.map((w) => w.items), roles: first.suggestion.weeks.map((w) => w.role), blocks, replace: first.replaces.map((x) => x.id) }));
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect((await g<Sug>(`/api/plan/block-suggest?startWeek=${next}`)).seed.backKm ?? null).toBeNull();
+  });
+
   it("re-plans the weeks after an A half inside a block as recovery, not lighter (docs/decisions/fartlek-post-race-recovery.md)", async () => {
     const made = await makeBlock({ kind: "base", name: "Half block", startWeek: "2037-01-05", weeks: 4 }, [
       { date: "2037-01-06", type: "easy", distanceKm: 6 }, { date: "2037-01-08", type: "threshold", distanceKm: 9 }, { date: "2037-01-10", type: "long", distanceKm: 15 },

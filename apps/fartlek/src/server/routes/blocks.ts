@@ -80,10 +80,17 @@ export function longestRun(ctx: Ctx, from: ISODate, to: ISODate, skip: ISODate[]
 
 /**
  * Days in a row without a run activity, ending yesterday (or the day before `startWeek` when that is earlier), looking back at
- * most 35 days; 0 when the runner ran on that day. A planned session is not a run (docs/decisions/fartlek-race-plan-skeleton.md).
+ * most 35 days; 0 when the runner ran on that day. A planned session is not a run (docs/decisions/fartlek-race-plan-skeleton.md),
+ * but a block that starts after a whole week of planned runs (after this week) is 0: the weeks before it are the way back.
  */
 export function breakBefore(ctx: Ctx, startWeek: ISODate): number {
-  const yesterday = addDays(ctx.today, -1), before = addDays(startWeek, -1);
+  // A block after a whole planned week: the weeks planned before it are its way back (a planned week is run as planned, as the
+  // road assumes), so a break now already caps the block that starts after it, not every block planned ahead.
+  const thisWeekEnd = addDays(weekStartOf(ctx.today, ctx.settings.weekStart), 6);
+  const before = addDays(startWeek, -1);
+  if (before > thisWeekEnd && repo.listWorkouts(ctx.db, ctx.userId, addDays(thisWeekEnd, 1), before)
+    .some((w) => w.status !== "dropped" && w.status !== "skipped" && w.type !== "cross" && w.type !== "rest" && w.type !== "strength" && plannedKmOf(w) > 0)) return 0;
+  const yesterday = addDays(ctx.today, -1);
   const end = before < yesterday ? before : yesterday;
   const ran = new Set(repo.listActivities(ctx.db, ctx.userId, { from: addDays(end, -34), to: end }).filter((a) => a.isRun).map((a) => a.date));
   let days = 0;
