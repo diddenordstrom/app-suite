@@ -110,7 +110,8 @@ export function seedFor(ctx: Ctx, weekStart: ISODate, o: { formOverTarget?: bool
 export function extraOf(s: Settings): ExtraDays | null {
   const gym = s.gymDays.filter((d) => d !== s.longRunDay);
   const cross = s.crossDays.filter((c) => c.day !== s.longRunDay && !gym.includes(c.day));
-  return gym.length || cross.length ? { gym, cross, doubles: s.doubles } : null;
+  // Run-day doubles ("runs") need no gym or cross-training day to go after.
+  return gym.length || cross.length || s.doubles === "runs" ? { gym, cross, doubles: s.doubles } : null;
 }
 /** The run days left when the gym and other-sport days are taken out; all of them when that would leave none. */
 export function runDaysOf(s: Settings): number[] {

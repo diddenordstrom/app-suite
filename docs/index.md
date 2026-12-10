@@ -7,11 +7,11 @@
 - 2026-12-10 · decision · Fartlek: a road says when it doesn't get the runner ready ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: tolerance ignores one big week, lighter weeks keep their rhythm and share ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · query · Fartlek: a review of the planning engine after the peak line ([log/2026-12.md](log/2026-12.md))
+- 2026-12-10 · decision · Fartlek: run-day doubles, the long run's share by run days, and a top for the line ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: the planner is held to an edge-case matrix ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: a race plan climbs one steady line to its peak ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: a break caps only the next block, not every block planned ahead ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: the taper starts at −10 % form or better, the deep aim is gone ([log/2026-12.md](log/2026-12.md))
-- 2026-12-10 · decision · Fartlek: the form peak is a 3:1 block with a 90 % week 3 weeks out, then a 0:2 taper ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -91,6 +91,7 @@
 - [Fartlek suggests a week the runner then edits freely](decisions/fartlek-suggest-week.md): Föreslå veckan" builds one week that hasn't started from the coach's limits (form band, km ramp, one long run, at least one threshold session), shows what it tried, and hands over an editable week with live numbers; nothing is locked, the long run day is a setting _(decision · accepted · 2026-12-07)_
 - [Fartlek Home starts with "Idag", and suggests only when something happened](decisions/fartlek-today.md): Today's form and today's session in one card with the reasons behind ⓘ; a missed run can be moved or struck (and its km spread); low form on a key session asks how the body feels; week ring and list merged _(decision · accepted · 2026-11-12)_
 - [Fartlek moves between screens with view transitions](decisions/fartlek-transitions.md): Which transitions Fartlek has (tab crossfade, activity title morph, sliding weeks, gliding pill, readiness count-up, press feedback), how they are built, how taps during a transition are kept, and why they stay short and switch off with reduced motion _(decision · accepted · 2026-12-03)_
+- [Fartlek carries high volume with run-day doubles, caps the long run's share by run days, and stops the race plan's line over the proven peak](decisions/fartlek-volume-doubles.md): A new doubles mode "runs" puts a short easy second run (8 km) on run days when the week doesn't fit; the long run is at most 45/40/35 % of a week of 30 km+ on 3/4/5+ run days (40 % in a marathon plan's build week, 50 % on a long-run target or before the taper); a race plan's line stops 20 % over the proven peak at the plan's start, or 30 km less a tenth of it, whichever is more _(decision · accepted · 2026-12-10)_
 - [Fartlek workouts to the watch via intervals.icu](decisions/fartlek-watch-push.md): Structured workouts reach the Garmin watch through intervals.icu (API key now, OAuth later), not a .FIT download; how the push works and what it needs on the intervals.icu side _(decision · accepted · 2026-11-13)_
 - [Fartlek weather add-on](decisions/fartlek-weather.md): Weather during each outdoor run from Open-Meteo, sampled every 10 minutes from start to finish; an opt-in add-on in Connections; what leaves the server and what is stored _(decision · accepted · 2026-12-10)_
 - [Brygga, the FIRE calculator: a login-free app that keeps everything in the browser](decisions/fire-calculator.md): Plan for moving the FIRE/bridge calculator (draft 4) into the suite: no server data, single/duo mode, ISK and pension tax in the simulation, build order _(decision · accepted · 2026-11-09)_

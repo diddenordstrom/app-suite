@@ -214,7 +214,8 @@ group("planning scenarios", () => {
     for (const name of ["marathon in 38 from 55", "marathon in 28 from 55", "marathon in 20 from 55"]) {
       const t = track(name);
       expect(t.km(30).length, describe(t.x)).toBeGreaterThanOrEqual(3);
-      expect(t.km(26).length, describe(t.x)).toBeGreaterThanOrEqual(5);
+      // Four more of 26 km, not five: the line's top (35 km proven → 61.5 km, docs/decisions/fartlek-volume-doubles.md) carries fewer.
+    expect(t.km(26).length, describe(t.x)).toBeGreaterThanOrEqual(4);
       expect(t.peak, describe(t.x)).toBeLessThanOrEqual(70);
       for (const w of t.longs.filter((x) => x.wip <= 12)) expect(w.longKm!, `${w.weekStart} ${describe(t.x)}`).toBeLessThanOrEqual(w.km! * 0.5);
       for (const w of t.longs.filter((x) => x.longKm! > 30)) expect(w.km!, describe(t.x)).toBeGreaterThanOrEqual(64);
@@ -232,7 +233,8 @@ group("planning scenarios", () => {
     expect(t.x.road!.warnings, describe(t.x)).not.toContain("longTrackShort");
     expect(t.x.road!.trackShortRace).toBeNull();
     expect(t.km(30).length, describe(t.x)).toBeGreaterThanOrEqual(3);
-    expect(t.km(26).length, describe(t.x)).toBeGreaterThanOrEqual(5);
+    // Four more of 26 km, not five: the line's top (35 km proven → 61.5 km, docs/decisions/fartlek-volume-doubles.md) carries fewer.
+    expect(t.km(26).length, describe(t.x)).toBeGreaterThanOrEqual(4);
     // Closer to the marathon the half lands right before the first targets: the warning names it, not the road or a cap.
     const near = r("marathon in 24 from 25, half in 10").road!;
     expect(near.warnings, describe(r("marathon in 24 from 25, half in 10"))).toContain("longTrackShort");

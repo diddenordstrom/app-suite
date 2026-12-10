@@ -27,7 +27,7 @@ export interface SimInput {
   longRunDay?: number;
   gymDays?: number[];
   crossDays?: CrossDay[];
-  doubles?: "off" | "gym" | "all";
+  doubles?: "off" | "gym" | "all" | "runs";
   /** Threshold pace (s/km) and heart rate. */
   threshold?: { pace: number; hr: number };
   maxHr?: number;

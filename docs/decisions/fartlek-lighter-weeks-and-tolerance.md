@@ -30,5 +30,5 @@ Flags of the original rules: deep form 45 → 24 roads, no progression 96 → 76
 
 ## Open
 
-- **The spike runner's long run** stays at the spike week's (20.4 km in a 32–40 km week, long run over half the week): the long run never steps down. A long run that may shrink with the week is being built in the same days as run-day doubles (the long run's share by run days).
+- **The spike runner's long run** stays at the spike week's (20.4 km in a 32–40 km week, long run over half the week): the long run never steps down. A long run that may shrink with the week comes with [volume and doubles](fartlek-volume-doubles.md) (the long run's share by run days); with it merged, long runs over half the week went from 45 roads to 15, the spike runner's among them.
 - **The erratic runner** still jumps from a lighter first week to 45 km (a mean of 28 before): its history holds 45, 60 and 50 km weeks, so 1.2 × the second is a real level. Whether an erratic history should count less is open.

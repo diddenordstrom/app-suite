@@ -15,6 +15,7 @@
  * commit.
  */
 import { simulate, type SimInput, type SimResult } from "./simulate";
+import { RACE_PLAN } from "../shared/raceplan";
 
 interface Runner { name: string; note: string; history: number[]; runDays: number[]; pace: number; hr?: number; doubles?: SimInput["doubles"] }
 
@@ -27,8 +28,8 @@ export const RUNNERS: Runner[] = [
   { name: "steady-40", note: "40 km on four days", history: steady(40), runDays: [2, 4, 6, 0], pace: 270 },
   { name: "steady-60", note: "60 km on five days", history: steady(60), runDays: [1, 2, 4, 6, 0], pace: 250 },
   { name: "high-80", note: "80 km on six days", history: steady(80), runDays: [1, 2, 3, 4, 6, 0], pace: 235 },
-  { name: "elite-100", note: "100 km on seven days", history: steady(100), runDays: [0, 1, 2, 3, 4, 5, 6], pace: 220 },
-  { name: "extreme-130", note: "130 km on seven days, doubles allowed", history: steady(130), runDays: [0, 1, 2, 3, 4, 5, 6], pace: 210, doubles: "all" },
+  { name: "elite-100", note: "100 km on seven days, doubles on run days", history: steady(100), runDays: [0, 1, 2, 3, 4, 5, 6], pace: 220, doubles: "runs" },
+  { name: "extreme-130", note: "130 km on seven days, doubles on run days", history: steady(130), runDays: [0, 1, 2, 3, 4, 5, 6], pace: 210, doubles: "runs" },
   { name: "comeback", note: "50 km, four weeks off, two short weeks back", history: [...steady(50, 6), 0, 0, 0, 0, 8, 12], runDays: [2, 4, 6, 0], pace: 265 },
   { name: "erratic", note: "all over the place: 10 to 60 km, a zero week", history: [10, 45, 5, 60, 0, 30, 15, 50, 20, 35, 8, 40], runDays: [2, 4, 6, 0], pace: 280 },
   { name: "spike", note: "steady 30 km, then a 60 km week just before", history: [...steady(30, 11), 60], runDays: [2, 4, 6, 0], pace: 285 },
@@ -61,7 +62,10 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
     const third = Math.floor(w.length / 3);
     const early = Math.max(...builds.filter((x) => x.i < third).map((x) => x.km), 0);
     const late = Math.max(...builds.filter((x) => x.i >= w.length - third - 2).map((x) => x.km), 0);
-    if (early > 0 && late < early * 1.1) add("flat", `no progression: early peak ${early} km, late peak ${late} km`);
+    // A road that reached the line's top (RACE_PLAN.lineTop, from the runner's proven peak) and holds it is done climbing, not flat.
+    const proven = Math.max(0, ...r.runner.history.slice(-26));
+    const top = proven > 0 ? proven + Math.max(proven * RACE_PLAN.lineTop.share, RACE_PLAN.lineTop.km - proven * RACE_PLAN.lineTop.less) : Infinity;
+    if (early > 0 && late < early * 1.1 && late < top * 0.95) add("flat", `no progression: early peak ${early} km, late peak ${late} km (top ${r1(top)})`);
   }
   // The weeks before the road (history, oldest first) and the road's own, so the first weeks are judged against what was run.
   const kms = [...r.runner.history, ...w.map((x) => x.km)], h = r.runner.history.length;
@@ -97,8 +101,9 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
   if (r.peakKm < (marathon ? 30 : 15)) add("peakLow", `peak week ${r.peakKm} km`);
   // A road that doesn't get the runner ready must say so (RaceRoad.reach, docs/decisions/fartlek-reach.md).
   if (f.some((x) => x.id === "longLow" || x.id === "peakLow") && !r.sim.road?.reach) add("reachSilent", "falls short of the race and doesn't say so");
-  // Ten times what the runner did, or past 160 km: out of any coach's plan.
-  if (r.peakKm > 160 || (r.startKm >= 10 && r.peakKm > r.startKm * 3)) add("peakHigh", `peak week ${r.peakKm} km from ${r.startKm}`);
+  // Past 160 km, or three times what the runner did within 16 weeks: out of any coach's plan. Over a longer road the line's top
+  // (RACE_PLAN.lineTop, up to about 30 km more for a small runner) is what holds the peak, on purpose.
+  if (r.peakKm > 160 || (r.weeks <= 16 && r.startKm >= 10 && r.peakKm > r.startKm * 3)) add("peakHigh", `peak week ${r.peakKm} km from ${r.startKm}`);
   return f;
 }
 

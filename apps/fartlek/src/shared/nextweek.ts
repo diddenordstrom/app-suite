@@ -262,17 +262,23 @@ export const GYM_MIN = 60;
  * goes on them, and a quality session is not put on the day after gym when another day will do.
  */
 export interface ExtraDays { gym: number[]; cross: { day: number; min: number }[];
-  /** Whether a short easy run may go after gym ("gym") or after gym and cross-training ("all") when the run days don't hold the week. */
+  /**
+   * Whether a short easy run may go after gym ("gym"), after gym and cross-training ("all"), or also as a second run on a run day
+   * ("runs", docs/decisions/fartlek-volume-doubles.md) when the run days don't hold the week.
+   */
   doubles?: DoublesMode }
-export type DoublesMode = "off" | "gym" | "all";
+export type DoublesMode = "off" | "gym" | "all" | "runs";
 
 /** The days a double may go on this week: gym days, then cross-training days when allowed; never the day before the long run. */
 function doubleDays(seed: Pick<WeekSeed, "extra" | "longRunDay">, days: ISODate[], longDay: ISODate): ISODate[] {
   const x = seed.extra;
   if (!x?.doubles || x.doubles === "off") return [];
-  const wds = [...x.gym, ...(x.doubles === "all" ? x.cross.map((c) => c.day) : [])];
+  const wds = [...x.gym, ...(x.doubles === "all" || x.doubles === "runs" ? x.cross.map((c) => c.day) : [])];
   const before = addDays(longDay, -1);
-  return wds.map((wd) => days.find((d) => weekday(d) === wd)).filter((d): d is ISODate => !!d && d !== before && d !== longDay);
+  const extra = wds.map((wd) => days.find((d) => weekday(d) === wd)).filter((d): d is ISODate => !!d);
+  // "runs": every run day can take a short second run too, after the gym and cross-training days.
+  const runs = x.doubles === "runs" ? days.filter((d) => !extra.includes(d)) : [];
+  return [...extra, ...runs].filter((d) => d !== before && d !== longDay);
 }
 /** The weekdays an `ExtraDays` takes from running. */
 export const extraDaysOf = (x: ExtraDays | null | undefined) => (x ? [...new Set([...x.gym, ...x.cross.map((c) => c.day)])] : []);
@@ -285,7 +291,8 @@ export interface SuggestItem {
 }
 
 /** The short easy run of a double, after gym or cross-training. */
-export const DOUBLE = { km: 5 } as const;
+/** A double's km: after gym or cross-training, and as a second run on a run day ("runs"). */
+export const DOUBLE = { km: 5, runKm: 8 } as const;
 
 /**
  * Which session is a day's second: a gym or cross-training session stays the day's own, a run beside it is the double;
@@ -971,8 +978,9 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
   if (dbl.length && rest > 0) {
     const missing = want - easyDays.length;
     const short = rest - easyDays.length * most;
-    let k = Math.min(dbl.length, Math.max(missing, short > tune().shortKm ? Math.ceil(short / DOUBLE.km) : 0));
-    const km = k > 0 ? Math.min(DOUBLE.km, half(rest / (easyDays.length + k))) : 0;
+    const size = seed.extra?.doubles === "runs" ? DOUBLE.runKm : DOUBLE.km;
+    let k = Math.min(dbl.length, Math.max(missing, short > tune().shortKm ? Math.ceil(short / size) : 0));
+    const km = k > 0 ? Math.min(size, half(rest / (easyDays.length + k))) : 0;
     if (km < NEXT.easyMinKm) k = 0;
     for (const d of dbl.slice(0, k)) items.push({ date: d, type: "easy", km, durationMin: null, steps: null, double: true });
     rest -= k * km;
