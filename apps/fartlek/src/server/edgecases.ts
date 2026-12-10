@@ -68,7 +68,8 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
   }
   for (const x of w) {
     if (x.longKm != null && x.km >= 15 && x.longKm > x.km * 0.5) add("longShare", `${x.weekStart}: long run ${x.longKm} of ${x.km} km (${Math.round((x.longKm / x.km) * 100)} %)`);
-    if (x.formPct < -35) add("deep", `${x.weekStart}: form ${x.formPct} %`);
+    // A race plan's build weeks may end a week at −40 % (docs/decisions/fartlek-peak-line.md); past that, or a day past −55 %, is deep.
+    if (x.endPct < -40 || x.formPct < -55) add("deep", `${x.weekStart}: form ${x.endPct} % at the end, ${x.formPct} % at the lowest`);
     if (x.role === "build" && x.km > 0 && x.km < 8) add("tiny", `${x.weekStart}: build week ${x.km} km`);
   }
   const longs = w.filter((x) => x.longKm != null).map((x) => x.longKm!);

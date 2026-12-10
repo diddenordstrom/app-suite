@@ -99,13 +99,11 @@ describe("projectSkeleton", () => {
       // The long run follows the marathon's track (docs/decisions/fartlek-marathon-long-run-plan.md): 26 km at wip 14, 28 at 12, 30 at
       // 9, 6 and 4 (the week carries what it can at half), 40 % of the week between. Lighter weeks at
       // 15, 11, 7 and 3 weeks out; the one right before the taper keeps 90 % (docs/decisions/fartlek-peak-week.md).
-      "16 b 45 20", "15 l 31 14", "14 b 45 22", "13 b 49.5 24", "12 b 54 26.5", "11 l 37.5 16", "10 b 51.5 25.5", "9 b 56.5 28",
-      "8 b 59 23.5", "7 l 41 17", "6 b 59 29.5", "5 b 61.5 24.5", "4 b 64.5 29.5", "3 l 58 26.5", "2 taper 45 18.5", "1 race 32 null",
-      "rec recovery 9.5 3", "rec recovery 29 8.5", "rec recovery 41.5 12", "rec recovery 51.5 15",
+      "16 b 45 20", "15 l 31 14", "14 b 49.5 22", "13 b 54 24", "12 b 57 26.5", "11 l 39.5 16.5", "10 b 60 27.5", "9 b 63.5 30", "8 b 67 27", "7 l 46.5 18.5", "6 b 71 32", "5 b 75 30", "4 b 79.5 32", "3 l 71.5 29", "2 taper 55.5 21", "1 race 39.5 null", "rec recovery 11.5 3", "rec recovery 35.5 10.5", "rec recovery 51.5 15", "rec recovery 63.5 16",
     ]);
     expect(sk.weeks.map((w) => w.phase)).toEqual([...Array(4).fill("base"), ...Array(6).fill("build"), ...Array(4).fill("specific"), "taper", "race", ...Array(4).fill("recovery")]);
-    expect(sk.peakKm).toBe(64.5);
-    expect(sk.longPeak).toEqual({ weekStart: "2027-02-08", km: 29.5, wip: 6 });
+    expect(sk.peakKm).toBe(79.5);
+    expect(sk.longPeak).toEqual({ weekStart: "2027-02-08", km: 32, wip: 6 });
   });
 
   it("holds the long run in the weeks before the taper", () => {

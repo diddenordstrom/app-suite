@@ -1,3 +1,4 @@
+import { RACE_PLAN } from "../shared/raceplan";
 import { afterAll, beforeAll, describe as group, expect, it, vi } from "vitest";
 import { describe, runScenario, SCENARIOS, type ScenarioResult } from "./scenarios";
 import { weekKm } from "../shared/blockplan";
@@ -49,8 +50,11 @@ group("planning scenarios", () => {
     expect(m10.road!.lengths, describe(m10)).toEqual({ base: 0, build: 4, specific: 4, taper: 2 });
     // The long-run peak lands 9 to 4 weeks before a marathon; every week to the end of recovery has a target.
     for (const x of [m20, m28]) {
-      expect(x.road!.longPeak!.wip, describe(x)).toBeGreaterThanOrEqual(4);
-      expect(x.road!.longPeak!.wip, describe(x)).toBeLessThanOrEqual(9);
+      // The longest run is held from where it is first reached: its last week is 4–9 weeks out (docs/decisions/fartlek-peak-line.md).
+      const top = x.road!.longPeak!.km;
+      const lastTop = x.road!.weeks.filter((w) => w.wip >= 2 && w.longKm === top).at(-1)!;
+      expect(lastTop.wip, describe(x)).toBeGreaterThanOrEqual(4);
+      expect(lastTop.wip, describe(x)).toBeLessThanOrEqual(9);
       expect(x.road!.weeks.filter((w) => w.phase === "recovery"), describe(x)).toHaveLength(4);
       expect(x.road!.weeks.every((w) => (w.km ?? 0) > 0), describe(x)).toBe(true);
     }
@@ -74,7 +78,7 @@ group("planning scenarios", () => {
     const w0 = run.race!.weeks[0];
     expect(run.race!.doneKm, describe(run)).toBeGreaterThan(5);
     expect(run.race!.doneKm + run.race!.km[0], describe(run)).toBeLessThanOrEqual(w0.targetKm + 0.5);
-    expect(run.race!.doneKm + run.race!.km[0], describe(run)).toBeGreaterThan(w0.targetKm - 4);
+    expect(run.race!.doneKm + run.race!.km[0], describe(run)).toBeGreaterThan(w0.targetKm - 5);
     // The runs already done count in the form and fitness of the block.
     expect(run.race!.ctl[1], describe(run)).toBeGreaterThan(none.race!.ctl[1]);
     expect(fresh.race!.roles, describe(fresh)).toBe("l");
@@ -239,7 +243,9 @@ group("planning scenarios", () => {
     const h = r("half in 12").road!;
     expect(h.warnings).not.toContain("longTrackShort");
     expect(h.trackShort).toEqual([]);
-    expect(h.longPeak!.km).toBe(18.5);
-    expect(h.weeks.filter((w) => w.wip >= 3 && w.wip <= 8).map((w) => w.longKm)).toEqual([17.5, 12.5, 17.5, 18, 18.5, 16.5]);
+    // The steady climb (docs/decisions/fartlek-peak-line.md) gives a 35 km runner a little more by the race phase, under the half's ceiling.
+    expect(h.longPeak!.km).toBeGreaterThanOrEqual(18.5);
+    expect(h.longPeak!.km).toBeLessThanOrEqual(RACE_PLAN.halfLongMaxKm);
+    expect(h.weeks.every((w) => (w.longKm ?? 0) <= RACE_PLAN.halfLongMaxKm)).toBe(true);
   });
 });

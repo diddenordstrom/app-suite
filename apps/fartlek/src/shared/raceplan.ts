@@ -33,6 +33,10 @@ export const RACE_PLAN = {
   longPeak: { marathon: { by: 6, holdFrom: 5, holdTo: 3 }, half: { by: 4, holdFrom: 3, holdTo: 3 } } as Record<RaceKind, { by: number; holdFrom: number; holdTo: number }>,
   /** Days in a row without a run: up to `absorbDays` nothing changes; more makes the first week back at most `share` of the plan. */
   back: { absorbDays: 7, share: 0.7 },
+  /** A half's long run is at most this many km (docs/decisions/fartlek-peak-line.md); the marathon's ceiling is `NEXT.longCeiling`. */
+  halfLongMaxKm: 24,
+  /** Form (% of fitness, at the end of a week) a race plan's build week may reach; `COACH.floor` elsewhere. */
+  buildFloor: -40,
   /**
    * In a marathon plan's build and race-phase weeks the long run may take this share of the week (instead of `longShareAt`'s
    * about 34 % at 80 km), so 30 km comes at about 75 km a week (docs/decisions/fartlek-long-run-ceiling.md).
@@ -283,7 +287,7 @@ export interface SkeletonWeek { weekStart: ISODate; wip: number; phase: PlanPhas
 export interface Skeleton { lengths: PhaseLengths; weeks: SkeletonWeek[]; peakKm: number; longPeak: { weekStart: ISODate; km: number; wip: number } | null }
 
 /** A seed with only what `volumes()` reads; the rest zero or default. */
-function chunkSeed(o: Pick<BlockSeed, "startWeek" | "weeks" | "kmBefore" | "tolerance" | "roles" | "anchorKm" | "race" | "raceDate" | "recovery" | "backKm" | "otherRaces" | "longestKm" | "away"> & { capKm?: number | null; track?: BlockSeed["track"] }): BlockSeed {
+function chunkSeed(o: Pick<BlockSeed, "startWeek" | "weeks" | "kmBefore" | "tolerance" | "roles" | "anchorKm" | "race" | "raceDate" | "recovery" | "backKm" | "otherRaces" | "longestKm" | "away"> & { raceKind?: RaceKind; capKm?: number | null; track?: BlockSeed["track"] }): BlockSeed {
   return {
     ...o, ctl: 0, atl: 0, past: [], runDays: [], longRunDay: 0, threshold: null, refs: {} as StepRefs, crossMin: 0,
     lighterLast: false, goalKm: null, buildWeeksDone: 0, hardBefore: false, rung: 0, tempoPace: null, firstWeekMax: null,
@@ -373,7 +377,7 @@ export function projectSkeleton(input: SkeletonInput): Skeleton {
       const recovery: RecoveryRace | null = rec ? { date: rec.o.date, distanceKm: rec.o.distanceKm, priority: "B", peakKm: peak > 0 ? peak : null } : null;
       const seed = chunkSeed({
         startWeek: cs, weeks: c.weeks, kmBefore: win.slice(-3), tolerance: input.tolerance, roles, anchorKm: anchor, longestKm: longest, capKm: input.capKm ?? null,
-        race: holdsPlanRace ? { date: race.date, priority: "A" } : null, raceDate: race.date, recovery,
+        race: holdsPlanRace ? { date: race.date, priority: "A" } : null, raceDate: race.date, raceKind: kind, recovery,
         backKm: ci === 0 && (input.backDays ?? 0) > RACE_PLAN.back.absorbDays ? floorHalf(RACE_PLAN.back.share * anchor) : null,
         otherRaces: inChunk.map((o) => ({ date: o.date, distanceKm: o.distanceKm })), track: trackSeed,
         ...(away.some(Boolean) ? { away } : {}),

@@ -594,7 +594,24 @@ export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
  * Most km the week can have: +10 % on the week before, or on the mean of the 3 weeks before when that is
  * higher (so one short week doesn't shrink the next), and always inside the ramp cap.
  */
-export function weekCap(kmBefore: number[]): number {
+/**
+ * The km before a week with a lighter week counted at the level before it (docs/decisions/fartlek-peak-line.md): a week under
+ * `LIGHTER_SHARE` of the week before it, alone (the last week, or one the next week climbs back from), is a step down to recover,
+ * not a lower base. Several low weeks in a row are a new level, and a week of 0 (a break) stays 0.
+ */
+const LIGHTER_SHARE = 0.85;
+export function liftLighter(kmBefore: number[]): number[] {
+  const out = [...kmBefore];
+  for (let j = 1; j < kmBefore.length; j++) {
+    const low = (k: number) => k < kmBefore[j - 1] * LIGHTER_SHARE;
+    // A lone low week: the last one, or one the next week climbs back from. Several low weeks in a row are a new level.
+    if (kmBefore[j] > 0 && low(kmBefore[j]) && (j === kmBefore.length - 1 || !low(kmBefore[j + 1]))) out[j] = kmBefore[j - 1];
+  }
+  return out;
+}
+
+export function weekCap(before: number[]): number {
+  const kmBefore = liftLighter(before);
   const s3 = kmBefore.slice(-3).reduce((a, b) => a + b, 0);
   const ramp = (COACH.rampCap * s3) / (4 - COACH.rampCap);
   const base = growthBase(kmBefore).base;
@@ -612,7 +629,8 @@ export function growthBase(kmBefore: number[]): { base: number; on: "week" | "me
  * Most km a week can have, for the week and the block alike. Up to the tolerated peak (`toleranceKm`) it is re-entry to a load already handled: up to
  * +30 % on the growth base and a ramp up to `rampRisk`. Above it the careful cap (+10 %, ramp 1.3) holds.
  */
-export function weekCapWith(kmBefore: number[], tolKm: number): { cap: number; reentry: boolean } {
+export function weekCapWith(before: number[], tolKm: number): { cap: number; reentry: boolean } {
+  const kmBefore = liftLighter(before);
   const last3 = kmBefore.slice(-3);
   const prev = last3.at(-1) ?? 0;
   // A week may always hold the level of the one before, even when a break keeps the ramp low.
@@ -632,7 +650,8 @@ export function weekCapWith(kmBefore: number[], tolKm: number): { cap: number; r
  * Most km a build or specific week of an A marathon's plan can have: `COACH.marathonGrowth` on the growth base, at most
  * `COACH.marathonTwoWeeks` over the growth base a week earlier, inside the km ramp; never under the careful cap (`weekCapWith`).
  */
-export function marathonWeekCap(kmBefore: number[], tolKm: number): { cap: number; reentry: boolean } {
+export function marathonWeekCap(before: number[], tolKm: number): { cap: number; reentry: boolean } {
+  const kmBefore = liftLighter(before);
   const careful = weekCapWith(kmBefore, tolKm);
   const last3 = kmBefore.slice(-3);
   const s3 = last3.reduce((a, b) => a + b, 0);

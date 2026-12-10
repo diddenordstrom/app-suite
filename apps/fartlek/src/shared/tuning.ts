@@ -20,7 +20,7 @@ export const TUNE = {
    * block. Starting under it (0.92 → 1.08 at first) gained only ~8 % a block, about 2 % a week.
    * Each week is still held to its safe cap, so `to` never outruns the growth rules.
    */
-  ramp: { from: 1, to: 1.1 },
+  ramp: { from: 1, to: 1.1, week: 0.06 },
   /**
    * A lighter week: this share of the week before's km, and of the long run before it. The lighter week right before an A race's
    * taper keeps `beforeTaper` of the week before's km, and goes down to `beforeTaperMin` when form would start the taper under
@@ -71,7 +71,7 @@ export type TuningOverrides = Partials<typeof TUNE>;
 
 /** What each number may be set to, and the step an input moves by. */
 export const TUNE_RANGE = {
-  ramp: { from: { min: 0.8, max: 1, step: 0.01 }, to: { min: 1, max: 1.15, step: 0.01 } },
+  ramp: { from: { min: 0.8, max: 1, step: 0.01 }, to: { min: 1, max: 1.15, step: 0.01 }, week: { min: 0.02, max: 0.12, step: 0.01 } },
   lighter: { volume: { min: 0.5, max: 0.9, step: 0.05 }, long: { min: 0.5, max: 0.9, step: 0.05 }, beforeTaper: { min: 0.7, max: 1, step: 0.05 }, beforeTaperMin: { min: 0.5, max: 0.9, step: 0.05 } },
   long: {
     floorShare: { min: 0.2, max: 0.4, step: 0.01 }, extraShare: { min: 0, max: 0.3, step: 0.01 }, kmScale: { min: 10, max: 100, step: 5 },

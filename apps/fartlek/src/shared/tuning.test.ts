@@ -40,7 +40,7 @@ describe("tuning", () => {
   });
 
   it("lists every tweakable number once, with the range and default it was built from", () => {
-    expect(TUNE_FIELDS.length).toBe(21);
+    expect(TUNE_FIELDS.length).toBe(22);
     expect(new Set(TUNE_FIELDS.map((f) => f.path)).size).toBe(TUNE_FIELDS.length);
     for (const f of TUNE_FIELDS) {
       expect(f.def, f.path).toBeGreaterThanOrEqual(f.min);
@@ -65,7 +65,7 @@ describe("overrides", () => {
 
   it("merges over the defaults without touching them", () => {
     const t = resolveTuning({ ramp: { to: 1.12 } });
-    expect(t.ramp).toEqual({ from: TUNE.ramp.from, to: 1.12 });
+    expect(t.ramp).toEqual({ from: TUNE.ramp.from, to: 1.12, week: TUNE.ramp.week });
     expect(TUNE.ramp.to).toBe(1.1);
     expect(resolveTuning(null)).toEqual(resolveTuning({}));
   });

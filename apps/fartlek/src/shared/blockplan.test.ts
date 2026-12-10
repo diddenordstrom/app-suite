@@ -48,11 +48,19 @@ describe("tolerance", () => {
 
 describe("blockWeekCap", () => {
   it("lets a week return to a tolerated load faster than +10 %", () => {
-    // "32 one week and 44 the next is fine if you have shown you tolerate it."
-    const { cap, reentry } = blockWeekCap([40, 42, 32], 45);
+    // "32 one week and 40 the next is fine if you have shown you tolerate it."
+    const { cap, reentry } = blockWeekCap([20, 26, 32], 45);
     expect(reentry).toBe(true);
-    expect(cap).toBeGreaterThanOrEqual(44);
+    expect(cap).toBeGreaterThanOrEqual(40);
     expect(cap).toBeLessThanOrEqual(45);
+  });
+
+  it("counts a lighter week at the level before it: the week after grows from there (docs/decisions/fartlek-peak-line.md)", () => {
+    // 42 → 32 is a step down to recover, not a lower base: the cap is the one after 40, 42, 42.
+    expect(blockWeekCap([40, 42, 32], 45).cap).toBeCloseTo(blockWeekCap([40, 42, 42], 45).cap, 5);
+    // A break week (0) is no lighter week, and a lower week that holds is a new level.
+    expect(blockWeekCap([40, 0, 20], 45).cap).toBeLessThan(blockWeekCap([40, 40, 40], 45).cap);
+    expect(blockWeekCap([20, 20, 20], 45).cap).toBeLessThan(blockWeekCap([40, 42, 32], 45).cap);
   });
 
   it("never asks a week to drop below the one before, and re-enters after a break", () => {
@@ -271,9 +279,10 @@ describe("block progression", () => {
   });
 
   it("puts a lone build week in the middle of the ramp", () => {
-    // A lighter week first (one is due), then a single build week: it aims at the tolerated 30 km itself.
+    // A lighter week first (one is due), then a single build week: it aims at the middle of the ramp, 1.05 × the tolerated 30 km
+    // (the lighter week no longer holds its cap down, docs/decisions/fartlek-peak-line.md).
     const km = kms(suggestBlock(steady({ weeks: 2, lighterLast: false, lighterFirst: true })));
-    expect(km[1]).toBeCloseTo(30, 0);
+    expect(km[1]).toBeCloseTo(31.5, 0);
   });
 
   it("keeps rising when it has to scale a too hard block down, instead of going flat", () => {
