@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-10 · decision · Fartlek gym: the week's gaps as extras ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek gym: upper body in a race's taper, Garmin gym activities count as done ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek gym: no second full body, and "Bra gymmat idag" ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek heat: acclimatisation against the line, heat over MCP ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-10 · decision · Fartlek: weather add-on ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: lifted card's text slides out from the bottom ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: chart cards lift like a modal ([log/2026-12.md](log/2026-12.md))
-- 2026-12-09 · decision · Fartlek beta: Pocket ID invites, a VPS, and PRIVACY_CONTROLLER ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

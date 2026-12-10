@@ -32,6 +32,9 @@ function legsWarning(day: GymDay): string | undefined {
   return undefined;
 }
 
+/** "Vad, Bål": the missed patterns by name. */
+const gapList = (gaps: GymDay["gaps"]) => gaps.map((g) => t(`gym.pattern.${g.pattern}` as MsgKey)).join(", ");
+
 export function GymRoutines() {
   const { settings } = useSettings();
   const { data, error, reload } = useApi<GymDay>(`/gym?date=${todayIn(settings.timezone)}`);
@@ -72,7 +75,12 @@ export function GymRoutines() {
             <div className="text-xs font-semibold">{t("gym.hub.today")}</div>
             <div className="text-lg font-semibold text-foreground">{t(`gym.template.${data.suggested.id}`)} · {t(`gym.templateAbout.${data.suggested.id}`)}</div>
             <p className="text-sm">{whyText(data.suggested.why)}</p>
+            {data.gaps.length > 0 && <p className="text-sm font-medium">{t("gym.hub.gaps", { list: gapList(data.gaps) })}</p>}
             <Link to={`/gym/session?template=${data.suggested.id}`} className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">{t("gym.start")}</Link>
+            {data.gaps.length > 0 && (
+              <Link to={`/gym/session?template=${data.suggested.id}&extra=${data.gaps.map((g) => encodeURIComponent(g.exercise)).join(",")}`}
+                className="block text-center text-sm font-semibold underline">{t("gym.hub.withGaps", { list: gapList(data.gaps).toLowerCase() })}</Link>
+            )}
           </>}
         </Card>
 

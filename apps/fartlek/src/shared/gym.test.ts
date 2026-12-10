@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { alternatives, EXERCISES, exercise, fromExportName, PATTERNS, schemeFor, GYM_TEMPLATES } from "./gym";
-import { bestSet, checkSession, chooseTemplate, improvements, taperRace, TAPER_DAYS, latestByExercise, repeatEntries, suggestSets, volume, type GymSet } from "./gymplan";
+import { bestSet, checkSession, chooseTemplate, gymGaps, improvements, taperRace, TAPER_DAYS, latestByExercise, repeatEntries, suggestSets, volume, type GymSet } from "./gymplan";
 import { parseBoltCsv, parseCsv } from "./boltcsv";
 import type { Workout } from "./types";
 
@@ -94,6 +94,25 @@ describe("template for the day", () => {
     expect(chooseTemplate("2026-12-19", [], "B", 0, 0, taper).id).toBe("B");
     expect(chooseTemplate("2026-12-19", [], "B", 0, 0, { ...taper!, name: " " })).toEqual({ id: "B", why: { key: "gym.why.taperGeneric" } });
     expect(chooseTemplate("2026-12-19", [], "B").id).toBe("A");
+  });
+});
+
+describe("gaps in the week", () => {
+  const of = (id: string) => exercise(id).pattern;
+  const r = (date: string, ex: string) => ({ date, exercise: ex, slot: null });
+  it("rolling 7 days, runner patterns first, at most two, the last exercise used", () => {
+    const sets = [r("2026-12-07", "bulgarian_split_squat"), r("2026-12-07", "hip_abduction"), r("2026-11-20", "single_leg_calf_raise")];
+    // Calves were last trained weeks ago (with single-leg raises); hip was trained Monday; B covers core.
+    expect(gymGaps("2026-12-10", sets, ["core"], true, of)).toEqual([
+      { pattern: "calf", exercise: "single_leg_calf_raise" },
+      { pattern: "hamstring", exercise: "seated_leg_curl" },
+    ]);
+    // Eight days later Monday's session has dropped out of the window.
+    expect(gymGaps("2026-12-14", sets, [], true, of, 6).map((g) => g.pattern)).toEqual(["calf", "hip_abd", "hamstring", "knee_single", "core", "shin"]);
+  });
+  it("only core the day before a key session or in a taper", () => {
+    expect(gymGaps("2026-12-10", [], [], false, of)).toEqual([{ pattern: "core", exercise: "pallof_press" }]);
+    expect(gymGaps("2026-12-10", [], ["core"], false, of)).toEqual([]);
   });
 });
 

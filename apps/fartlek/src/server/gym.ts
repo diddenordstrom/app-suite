@@ -3,7 +3,7 @@ import type { Db } from "./db";
 import * as t from "./db/schema";
 import * as repo from "./repo";
 import { addDays, localTimeIn, weekStartOf, type ISODate } from "../shared/dates";
-import { checkRoutine, chooseTemplate, latestByExercise, taperRace, volume, workSetCount, type GymDay, type GymRoutine, type RoutineTag, type GymEntry, type GymSessionFull, type GymSessionInput, type GymSummary, type JointFeel, type LastTime, type LayoutEntry, type SetAmount, type SetKind, type TemplateLayout } from "../shared/gymplan";
+import { checkRoutine, chooseTemplate, gymGaps, startEntries, latestByExercise, taperRace, volume, workSetCount, type GymDay, type GymRoutine, type RoutineTag, type GymEntry, type GymSessionFull, type GymSessionInput, type GymSummary, type JointFeel, type LastTime, type LayoutEntry, type SetAmount, type SetKind, type TemplateLayout } from "../shared/gymplan";
 import { customId, EXERCISES, exercise, ownToExercise, type Exercise, type Load, type OwnExercise, type Pattern, type TemplateId } from "../shared/gym";
 import { gymStats, type GymStats } from "../shared/gymstats";
 import { KEY_TYPES } from "../shared/types";
@@ -84,18 +84,33 @@ export function gymDay(db: Db, userId: number, date: ISODate): GymDay {
   }
   const tomorrow = workouts.find((w) => w.date === addDays(date, 1) && w.status !== "dropped" && KEY_TYPES.includes(w.type));
   const taper = taperRace(date, repo.listRaces(db, userId));
+  const own = listOwnExercises(db, userId);
+  const suggested = chooseTemplate(date, workouts.filter((w) => w.date > date), lastTemplate, perWeek, doneThisWeek, taper);
+  // Gaps (missed patterns) only when Fartlek knows what was trained: a Garmin-only session in the week hides them.
+  const ownPattern = new Map(own.map((o) => [customId(o.name), o.pattern]));
+  const patternOf = (id: string): Pattern | null => ownPattern.get(id) ?? (EXERCISES.some((e) => e.id === id) ? exercise(id).pattern : null);
+  const covered = startEntries(suggested.id, layouts).entries.map((e) => e.slot ?? patternOf(e.exercise)).filter((p): p is Pattern => p != null);
+  const gaps = garminOnly.some((a) => a.date >= addDays(date, -6)) ? [] : gymGaps(date, workSetRefs(db, userId), covered, !taper && !tomorrow, patternOf);
   return {
     date, planned, layouts,
     routines,
-    own: listOwnExercises(db, userId),
+    own, gaps,
     keyTomorrow: tomorrow?.type ?? null,
     taper,
     garmin: garminOnly.filter((a) => a.date === date).map((a) => ({ id: a.id, name: a.name, durationS: a.durationS })),
-    suggested: chooseTemplate(date, workouts.filter((w) => w.date > date), lastTemplate, perWeek, doneThisWeek, taper),
+    suggested,
     last: lastTimes(db, userId),
     logged: todays.map((s) => summary(s, entriesOf(sets.filter((x) => x.sessionId === s.id)), routineNames)),
     recent: { done: doneDays.size, planned: Math.max(plannedDays.size, doneDays.size) },
   };
+}
+
+/** Every work set with its session's date and slot, for the gaps. */
+function workSetRefs(db: Db, userId: number): { date: ISODate; exercise: string; slot: Pattern | null }[] {
+  return db.select({ date: t.gymSessions.date, exercise: t.gymSets.exercise, slot: t.gymSets.slot })
+    .from(t.gymSets).innerJoin(t.gymSessions, eq(t.gymSets.sessionId, t.gymSessions.id))
+    .where(and(eq(t.gymSets.userId, userId), eq(t.gymSets.kind, "work"))).all()
+    .map((r) => ({ date: r.date, exercise: r.exercise, slot: (r.slot as Pattern | null) ?? null }));
 }
 
 function parseLayout(json: string): LayoutEntry[] {

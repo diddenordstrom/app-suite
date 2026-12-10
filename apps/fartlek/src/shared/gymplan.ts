@@ -1,5 +1,5 @@
 import { addDays, daysBetween, type ISODate } from "./dates";
-import { exercise, schemeFor, TEMPLATE_IDS, GYM_TEMPLATES, type OwnExercise, type Pattern, type Scheme, type TemplateId } from "./gym";
+import { exercise, EXERCISES, schemeFor, TEMPLATE_IDS, GYM_TEMPLATES, type OwnExercise, type Pattern, type Scheme, type TemplateId } from "./gym";
 import { KEY_TYPES, type Msg, type Race, type Workout } from "./types";
 import { r2 } from "./num";
 import { TAPER } from "./tuning";
@@ -156,6 +156,47 @@ export function chooseTemplate(date: ISODate, workouts: Workout[], lastTemplate:
   return { id: "A", why: { key: "gym.why.legs" } };
 }
 
+/**
+ * What a runner's gym week should not miss (docs/decisions/fartlek-gym-module.md, "Gaps"), most important first:
+ * calves, hip abductors, hamstrings, single-leg knee work, core and shins. Upper body is not tracked.
+ */
+export const GAP_PATTERNS: readonly Pattern[] = ["calf", "hip_abd", "hamstring", "knee_single", "core", "shin"];
+/** The gap patterns that don't load the legs, so they are still offered the day before a key session or in a taper. */
+const GAP_LEG_FREE: readonly Pattern[] = ["core"];
+/** A missed pattern and the exercise offered for it. */
+export interface GymGap { pattern: Pattern; exercise: string }
+/** One work set, as `gymGaps` reads it. */
+export interface WorkSetRef { date: ISODate; exercise: string; slot: Pattern | null }
+
+/** The exercise a template offers first for a pattern, else the first in the catalogue. */
+function defaultExercise(p: Pattern): string | null {
+  for (const id of ["A", "F", "B", "C"] as const) {
+    const slot = GYM_TEMPLATES[id].slots.find((x) => x.pattern === p);
+    if (slot) return slot.choices[0];
+  }
+  return EXERCISES.find((e) => e.pattern === p)?.id ?? null;
+}
+
+/**
+ * The gap patterns with no work set in the rolling 7 days up to `date` and not in the session about to start
+ * (`covered`), at most `max`, each with the exercise last used for it (else the template's first choice), so
+ * "last time" works. With `legsOk` false (the day before a key session, or a taper) only core is offered.
+ */
+export function gymGaps(date: ISODate, sets: WorkSetRef[], covered: Pattern[], legsOk: boolean, patternOf: (id: string) => Pattern | null, max = 2): GymGap[] {
+  const from = addDays(date, -6);
+  const of = (r: WorkSetRef) => r.slot ?? patternOf(r.exercise);
+  const trained = new Set(sets.filter((r) => r.date >= from && r.date <= date).map(of));
+  const out: GymGap[] = [];
+  for (const p of GAP_PATTERNS) {
+    if (out.length >= max) break;
+    if (trained.has(p) || covered.includes(p) || (!legsOk && !GAP_LEG_FREE.includes(p))) continue;
+    const latest = sets.filter((r) => of(r) === p).reduce<WorkSetRef | null>((m, r) => (!m || r.date > m.date ? r : m), null);
+    const id = latest?.exercise ?? defaultExercise(p);
+    if (id) out.push({ pattern: p, exercise: id });
+  }
+  return out;
+}
+
 /** The first choice of each slot in a template, with its scheme. */
 export function templateEntries(id: TemplateId): { exercise: string; slot: Pattern; scheme: Scheme }[] {
   return GYM_TEMPLATES[id].slots.map((s) => ({ exercise: s.choices[0], slot: s.pattern, scheme: s.scheme }));
@@ -277,6 +318,8 @@ export interface GymDay {
   taper: TaperRace | null;
   /** Garmin gym activities that day with no session logged in Fartlek (shared/gymlink.ts): done, but what was trained is unknown. */
   garmin: { id: string; name: string; durationS: number }[];
+  /** Patterns missed in the last 7 days that the suggested session doesn't cover, offered as extras. */
+  gaps: GymGap[];
 }
 
 export interface GymSummary {
