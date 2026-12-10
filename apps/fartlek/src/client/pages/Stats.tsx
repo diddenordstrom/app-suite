@@ -10,7 +10,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
 import { StatsSkeleton } from "../skeletons";
-import { BarChart, Button, Card, EmptyState, ErrorText, Field, Glider, InfoTip, Input, SegmentedControl, Spinner, StackedBars, cn, useTour } from "../ui";
+import { BarChart, Button, Card, EmptyState, ErrorText, Field, Glider, Input, LiftCard, SegmentedControl, Spinner, StackedBars, cn, useTour } from "../ui";
 import { slide } from "../transitions";
 import { trendsTour } from "../guide";
 import { ProgressView, type ProgressRange } from "./StatsTrends";
@@ -219,12 +219,12 @@ function Weave({ parts, className, style, vertical, reverse, title }: { parts: P
 const Eyebrow = ({ children, className, style }: { children: ReactNode; className?: string; style?: CSSProperties }) =>
   <span className={cn("text-[11px] font-medium uppercase leading-4 tracking-[0.08em] text-muted-foreground", className)} style={style}>{children}</span>;
 
-/** A card title with an ⓘ saying how to read the chart (docs/decisions/metric-info-tips.md). */
-function CardHead({ title, info, sub, action }: { title: string; info?: string; sub?: ReactNode; action?: ReactNode }) {
+/** A card title with an ⓘ saying how to read the chart (docs/decisions/metric-info-tips.md); the ⓘ lifts the card. */
+function CardHead({ title, infoButton, lifted, sub, action }: { title: string; infoButton?: ReactNode; lifted?: boolean; sub?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-2">
+    <div className={cn("flex flex-wrap items-start justify-between gap-2", lifted && "pr-10")}>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h2 className="flex items-center gap-1 text-sm font-semibold">{title}{info && <InfoTip label={title}>{info}</InfoTip>}</h2>
+        <h2 className={cn("flex items-center gap-1 font-semibold", lifted ? "text-base" : "text-sm")}>{title}{infoButton}</h2>
         {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
       </div>
       {action}
@@ -548,18 +548,21 @@ function KmWeeksCard({ data, cmp, ctx, onChoose }: { data: StatsResponse; cmp: C
     ...b, known: known.has(b.id), ongoing: b.startWeek <= ctx.today && addDays(b.startWeek, b.weeks * 7 - 1) >= ctx.today,
   }));
   return (
-    <Card className="flex flex-col gap-3 px-4 py-4 sm:px-5" data-tour="stats-weeks">
-      <CardHead title={t("stats.weeks.title")} info={t("chartInfo.kmWeeks", rules)} sub={sub} />
-      <KmWeeksLegend weeks={weeks} period={cmp.a} />
-      <KmWeeksChart weeks={weeks} period={cmp.a} blocks={blocks} onBlock={(id) => onChoose({ kind: "block", id })} />
-      {ramps.length > 0 && (
-        <ul className="flex flex-col gap-0.5 text-xs text-warning">
-          {ramps.map((w) => (
-            <li key={w.weekStart}>▲ {t("stats.weeks.ramp", { week: w.week, km: fmt.dist(w.plannedKm ?? 0), cap: fmt.dist(w.overCap!) })}</li>
-          ))}
-        </ul>
-      )}
-    </Card>
+    <LiftCard className="flex flex-col gap-3 px-4 py-4 sm:px-5" data-tour="stats-weeks" title={t("stats.weeks.title")} info={t("chartInfo.kmWeeks", rules)}>
+      {({ lifted, infoButton, infoText }) => <>
+        <CardHead title={t("stats.weeks.title")} infoButton={infoButton} lifted={lifted} sub={sub} />
+        <KmWeeksLegend weeks={weeks} period={cmp.a} />
+        <KmWeeksChart weeks={weeks} period={cmp.a} blocks={blocks} onBlock={(id) => onChoose({ kind: "block", id })} />
+        {ramps.length > 0 && (
+          <ul className="flex flex-col gap-1 rounded-lg border border-warning/60 bg-warning/15 px-3 py-2 text-xs text-foreground">
+            {ramps.map((w) => (
+              <li key={w.weekStart} className="flex gap-1.5"><span aria-hidden className="text-warning">▲</span><span>{t("stats.weeks.ramp", { week: w.week, km: fmt.dist(w.plannedKm ?? 0), cap: fmt.dist(w.overCap!) })}</span></li>
+            ))}
+          </ul>
+        )}
+        {infoText}
+      </>}
+    </LiftCard>
   );
 }
 
@@ -569,14 +572,17 @@ function LongestCard({ data }: { data: StatsResponse }) {
   const top = weeks.reduce<StatsWeek | null>((m, w) => (!m || w.longestKm > m.longestKm ? w : m), null);
   if (!top || top.longestKm <= 0) return null;
   return (
-    <Card className="flex flex-col gap-2 px-4 py-4 sm:px-5">
-      <CardHead title={t("stats.longest.title")} info={t("chartInfo.longestWeeks")} sub={t("stats.longest.sub", { km: fmt.dist(top.longestKm), week: top.week })} />
-      <BarChart height={120} color="var(--chart-4)" yFormat={(v) => `${Math.round(v)}`}
-        bars={weeks.map((w) => ({
-          key: w.weekStart, label: t("plan.weekShort", { week: w.week }), value: fmt.distNum(w.longestKm), current: false,
-          tip: <><div className="font-medium">{t("plan.weekOf", { week: w.week })}</div><div>{w.longestKm > 0 ? fmt.dist(w.longestKm) : t("stats.rest")}</div></>,
-        }))} />
-    </Card>
+    <LiftCard className="flex flex-col gap-2 px-4 py-4 sm:px-5" title={t("stats.longest.title")} info={t("chartInfo.longestWeeks")}>
+      {({ lifted, infoButton, infoText }) => <>
+        <CardHead title={t("stats.longest.title")} infoButton={infoButton} lifted={lifted} sub={t("stats.longest.sub", { km: fmt.dist(top.longestKm), week: top.week })} />
+        <BarChart height={120} color="var(--chart-4)" yFormat={(v) => `${Math.round(v)}`}
+          bars={weeks.map((w) => ({
+            key: w.weekStart, label: t("plan.weekShort", { week: w.week }), value: fmt.distNum(w.longestKm), current: false,
+            tip: <><div className="font-medium">{t("plan.weekOf", { week: w.week })}</div><div>{w.longestKm > 0 ? fmt.dist(w.longestKm) : t("stats.rest")}</div></>,
+          }))} />
+        {infoText}
+      </>}
+    </LiftCard>
   );
 }
 
@@ -584,20 +590,23 @@ function IntensityCard({ data }: { data: StatsResponse }) {
   const weeks = data.weeks.filter((w) => !w.future);
   const pct = (v: number, of: number) => (of ? Math.round((v / of) * 100) : 0);
   return (
-    <Card className="flex flex-col gap-2 px-4 py-4 sm:px-5" data-tour="stats-intensity">
-      <CardHead title={t("stats.intensity.title")} info={t("chartInfo.intensityWeeks")} sub={t("stats.intensity.sub")} />
-      <StackedBars height={150}
-        parts={[{ label: t("stats.intensity.low"), color: "var(--seq-1)" }, { label: t("stats.intensity.mid"), color: "var(--seq-2)" }, { label: t("stats.intensity.high"), color: "var(--seq-3)" }]}
-        bars={weeks.map((w) => {
-          const { low, mid, high } = w.intensity;
-          const tot = low + mid + high;
-          return {
-            key: w.weekStart, label: t("plan.weekShort", { week: w.week }), values: [low, mid, high],
-            tip: <><div className="font-medium">{t("plan.weekOf", { week: w.week })}</div>
-              <div>{tot ? t("stats.intensity.tip", { low: pct(low, tot), mid: pct(mid, tot), high: pct(high, tot) }) : t("stats.intensity.noHr")}</div></>,
-          };
-        })} />
-    </Card>
+    <LiftCard className="flex flex-col gap-2 px-4 py-4 sm:px-5" data-tour="stats-intensity" title={t("stats.intensity.title")} info={t("chartInfo.intensityWeeks")}>
+      {({ lifted, infoButton, infoText }) => <>
+        <CardHead title={t("stats.intensity.title")} infoButton={infoButton} lifted={lifted} sub={t("stats.intensity.sub")} />
+        <StackedBars height={150}
+          parts={[{ label: t("stats.intensity.low"), color: "var(--seq-1)" }, { label: t("stats.intensity.mid"), color: "var(--seq-2)" }, { label: t("stats.intensity.high"), color: "var(--seq-3)" }]}
+          bars={weeks.map((w) => {
+            const { low, mid, high } = w.intensity;
+            const tot = low + mid + high;
+            return {
+              key: w.weekStart, label: t("plan.weekShort", { week: w.week }), values: [low, mid, high],
+              tip: <><div className="font-medium">{t("plan.weekOf", { week: w.week })}</div>
+                <div>{tot ? t("stats.intensity.tip", { low: pct(low, tot), mid: pct(mid, tot), high: pct(high, tot) }) : t("stats.intensity.noHr")}</div></>,
+            };
+          })} />
+        {infoText}
+      </>}
+    </LiftCard>
   );
 }
 

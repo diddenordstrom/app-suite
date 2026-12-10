@@ -16,6 +16,7 @@ updated: 2026-11-14
 - Any number in an explanation comes from the same constants the app calculates with, never written into the text. Fartlek's form bands are `FORM` in [shared/load.ts](../../apps/fartlek/src/shared/load.ts) (rested above +5, building −10 to −25, heavy below −25), used by both `formState` and the Form tip.
 - First use: Fitness, Fatigue and Form on Fartlek's Home load card.
 - Every chart on Fartlek's Trends page has an ⓘ after its title saying how to read it: what the line is and what good looks like (up, down, a band). Km per week and the last five pain levels are left without one, since they read themselves.
+- **Chart cards lift (2026-12-10).** On a `ChartCard` the ⓘ lifts the whole card and shows the text in it, instead of a bubble; see [fartlek-lift-cards.md](fartlek-lift-cards.md).
 
 - **One home for each sentence (2026-11-14).** The ⓘ carries everything static about a chart: what the lines are, how to read the axis, what good looks like, definitions, rules of thumb and caveats. The text under a chart only holds what is computed from the user's data (the plan forecast, the fuel advice and list, a note that only some runs had GAP) or an action (the link to set an easy band). If a sentence under a chart would read the same for every user, it belongs in the ⓘ. Reason: both used to say nearly the same thing and the Trends page was a wall of small print.
 

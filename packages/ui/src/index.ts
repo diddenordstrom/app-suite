@@ -5,6 +5,7 @@ export * from "./charts";
 export { ChartCard, type ChartHeadline, type KeyStat } from "./chartcard";
 export { Dialog } from "./Dialog";
 export { InfoTip } from "./InfoTip";
+export { LiftCard, type LiftSlots } from "./liftcard";
 export { cn } from "./cn";
 export { Glider } from "./glider";
 export { ThemeField, ThemePicker, getTheme, setTheme, initTheme, type ThemeMode } from "./theme";

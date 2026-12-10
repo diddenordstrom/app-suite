@@ -20,7 +20,7 @@ export function Button({ variant = "primary", className, ...p }: ButtonHTMLAttri
   );
 }
 
-export function Card({ className, horizon, ...p }: HTMLAttributes<HTMLDivElement> & { /** A thin dusk line along the top: for the page's one hero card. */ horizon?: boolean }) {
+export function Card({ className, horizon, ...p }: ComponentProps<"div"> & { /** A thin dusk line along the top: for the page's one hero card. */ horizon?: boolean }) {
   // A clickable card lifts on hover, so the shadow hints that it can be pressed, and gives a little when pressed.
   return (
     <div className={cn("rounded-lg border border-card-edge bg-card p-4 shadow-card", p.onClick && "cursor-pointer transition-[box-shadow,transform] duration-100 hover:shadow-card-hover motion-safe:active:scale-[0.99]",
