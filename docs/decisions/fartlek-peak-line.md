@@ -26,7 +26,7 @@ Settled in a chat on 2026-12-10 after the edge-case matrix (`npm run edge -w app
 
 ## Open
 
-- **Tolerance from a single high week** (the "spike" and "erratic" runners): still planned from the spike, with form past −40 %. Next: tolerance from a robust measure, such as the median or second highest of 6–8 weeks.
+- **Tolerance from a single high week** (the "spike" and "erratic" runners): settled in [lighter weeks and tolerance](fartlek-lighter-weeks-and-tolerance.md) (at most 1.2 × the second biggest week).
 - **High volume (60–130 km/week) plateaus**: likely the sessions (easy runs at most half the long run, the long run's ceiling) cap the week. Next: size easy runs from the week, and use doubles.
-- **Beginners** get plans that don't reach the race (a marathon from nothing in 16 weeks): a feasibility check per distance should say so and offer a later race, a shorter one or run/walk.
+- **Beginners** get plans that don't reach the race (a marathon from nothing in 16 weeks): the road now says so ([reach](fartlek-reach.md)).
 - Whether 6 % a build week and −40 % are the right numbers; both are easy to move (6 % in developer settings).

@@ -72,6 +72,13 @@ No history to a marathon in 16 weeks: peak 33 km, longest run 11.5 km. The comeb
 - **Race-day form rises with volume**: 15–19 % for 100–130 km runners on long roads, close to `COACH.race.high` (20). The taper search starts at a 40 % cut; a high-volume runner may need a shallower first option. Worth a look once the ceiling is fixed and peaks are higher.
 - **The form model is one Banister model with fixed time constants** (42 and 7 days) for everyone. The floors (−10, −30, −40 %) and the 6 % line are calibrated against it, so a change to the model moves every rule; keep it fixed until the rules settle.
 
+## What came of it (2026-12-10, the same day)
+
+- Findings 1, 2, 4 and 6: [lighter weeks and tolerance](../decisions/fartlek-lighter-weeks-and-tolerance.md). The cause of the 1:1 block where a half's plan starts was not the window's length but blocks before it in another rhythm; the 18-week window was dropped for aligning those blocks. Two causes the review missed turned up on the way: a race plan's tired-start test at −25 % against build weeks allowed to −40 %, and a lighter week that can't recover being cut to the floor anyway.
+- Finding 5: the matrix's new rules in [edge matrix](../decisions/fartlek-edge-matrix.md).
+- Finding 7: [reach](../decisions/fartlek-reach.md).
+- Finding 3 (the ceiling) is being done with run-day doubles and a top for the line; flat and peakHigh are calibrated after that lands.
+
 ## Suggested order
 
 1. Tolerance from a robust measure (6), then see what is left of the deep lighter weeks.
