@@ -1,0 +1,154 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import { tShared } from "@homelab/i18n";
+import { cn } from "./cn";
+
+/** A tap on one of these inside a card does its own thing and never lifts the card. */
+const INTERACTIVE = "button, a, input, select, textarea, label, summary, [role=button], [role=tab], [role=radio], [role=switch], [data-no-lift]";
+const DURATION = 260;
+const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+
+function reducedMotion() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * A card that lifts toward the user like a modal when tapped (anywhere but on its own buttons and links) or
+ * opened from its ⓘ: it grows from where it sits to the middle of the screen, the page behind sinks back,
+ * dims and blurs, and Esc, a tap outside or the close button puts it back. The card's spot on the page is
+ * kept (invisible) while it is lifted, so nothing jumps. See docs/decisions/fartlek-lift-cards.md.
+ */
+export function useLiftCard() {
+  const [lifted, setLifted] = useState(false);
+  const source = useRef<HTMLDivElement>(null);
+  /** What had focus before lifting, to give it back on close. */
+  const returnFocus = useRef<HTMLElement | null>(null);
+
+  const open = useCallback(() => {
+    returnFocus.current = document.activeElement as HTMLElement | null;
+    setLifted(true);
+  }, []);
+  const onClose = useCallback(() => {
+    setLifted(false);
+    returnFocus.current?.focus?.({ preventScroll: true });
+  }, []);
+
+  /** Card onClick: lift unless the tap was on something interactive inside it or text was being selected. */
+  const onCardClick = useCallback((e: ReactMouseEvent<HTMLElement>) => {
+    if (lifted || e.defaultPrevented) return;
+    const t = e.target as Element;
+    const hit = t.closest(INTERACTIVE);
+    if (hit && e.currentTarget.contains(hit)) return;
+    if (window.getSelection()?.toString()) return;
+    open();
+  }, [lifted, open]);
+
+  return { lifted, open, onClose, onCardClick, source };
+}
+
+/** The lifted copy of a card, portalled above the page. `children` is the card's content, laid out at the larger size. */
+export function LiftedCard({ source, label, onClose, children, className }: {
+  source: RefObject<HTMLElement | null>;
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  const closing = useRef(false);
+
+  /** Transform that puts the panel over the source card (same top-left, same width). */
+  const fromSource = useCallback(() => {
+    const s = source.current?.getBoundingClientRect();
+    const p = panel.current?.getBoundingClientRect();
+    if (!s || !p || !p.width) return null;
+    return `translate(${s.left - p.left}px, ${s.top - p.top}px) scale(${s.width / p.width})`;
+  }, [source]);
+
+  useLayoutEffect(() => {
+    const main = document.querySelector<HTMLElement>("main");
+    const still = reducedMotion();
+    // The page sinks back around the middle of what is on screen, not the middle of the whole page.
+    if (main) {
+      const r = main.getBoundingClientRect();
+      main.style.transformOrigin = `50% ${window.innerHeight / 2 - r.top}px`;
+      main.classList.add("lift-behind");
+    }
+    document.documentElement.classList.add("lift-open");
+    const from = fromSource();
+    if (!still && from && panel.current) {
+      panel.current.animate([{ transform: from, opacity: 0.85 }, { transform: "none", opacity: 1 }], { duration: DURATION, easing: EASE });
+      backdrop.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DURATION, easing: "ease-out" });
+    }
+    closeBtn.current?.focus({ preventScroll: true });
+    return () => {
+      main?.classList.remove("lift-behind");
+      document.documentElement.classList.remove("lift-open");
+    };
+  }, [fromSource]);
+
+  const close = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    document.querySelector("main")?.classList.remove("lift-behind");
+    const to = fromSource();
+    if (reducedMotion() || !to || !panel.current) { onClose(); return; }
+    panel.current.scrollTop = 0;
+    const a = panel.current.animate([{ transform: "none", opacity: 1 }, { transform: to, opacity: 0.85 }], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
+    backdrop.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DURATION * 0.8, easing: "ease-in", fill: "forwards" });
+    a.onfinish = onClose;
+  }, [fromSource, onClose]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.stopPropagation(); close(); }
+      // Keep Tab inside the lifted card, as in any modal.
+      if (e.key === "Tab" && panel.current) {
+        const f = [...panel.current.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])")].filter((n) => !n.hasAttribute("disabled"));
+        if (!f.length) return;
+        const first = f[0]!, last = f[f.length - 1]!;
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    };
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", close);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", close);
+    };
+  }, [close]);
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
+      onMouseDown={(e) => { if (e.target === e.currentTarget || e.target === backdrop.current) close(); }}>
+      <div ref={backdrop} aria-hidden className="absolute inset-0 bg-overlay backdrop-blur-[3px]" />
+      <div ref={panel} role="dialog" aria-modal="true" aria-label={label}
+        className={cn("relative max-h-[calc(100dvh-24px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-xl origin-top-left overflow-y-auto overscroll-contain rounded-xl border border-card-edge bg-card p-5 shadow-lg sm:max-h-[90dvh]", className)}>
+        <button ref={closeBtn} type="button" aria-label={tShared("common.close")} onClick={close}
+          className="absolute top-2.5 right-2.5 z-10 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
+          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** The ⓘ on a liftable card: same look as `InfoTip`, but it lifts the card, where the explanation is shown in full. */
+export function LiftInfoButton({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) {
+  return (
+    <button type="button" aria-label={tShared("info.about", { label })} aria-haspopup="dialog" onClick={onClick}
+      className={cn("relative inline-flex size-4 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring after:absolute after:-inset-2.5 after:content-['']", className)}>
+      <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+        <circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" />
+      </svg>
+    </button>
+  );
+}

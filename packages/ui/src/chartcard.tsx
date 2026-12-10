@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Badge, Card, type BadgeTone } from "./components";
-import { InfoTip } from "./InfoTip";
+import { LiftedCard, LiftInfoButton, useLiftCard } from "./liftcard";
 import { cn } from "./cn";
 
 type Ink = "success" | "warning" | "danger";
@@ -34,10 +34,12 @@ export interface KeyStat {
 /**
  * One chart card shape for every trend: title with ⓘ and a one-line sub, today's value, the chart,
  * then two or three key numbers. Everything but the title and the chart is optional.
+ * A tap on the card (not on its own buttons) or on the ⓘ lifts it toward the user like a modal, with the
+ * ⓘ text written out under the title (liftcard.tsx).
  */
 export function ChartCard({ title, info, sub, action, headline, stats, className, children, ...rest }: {
   title: string;
-  /** How to read the chart; the long explanation lives here, not in `sub`. */
+  /** How to read the chart; the long explanation lives here, not in `sub`. Shown in full when the card is lifted. */
   info?: ReactNode;
   sub?: ReactNode;
   /** Right side of the title row (a pill switch). */
@@ -48,14 +50,18 @@ export function ChartCard({ title, info, sub, action, headline, stats, className
   children: ReactNode;
   "data-tour"?: string;
 }) {
-  return (
-    <Card className={cn("flex flex-col gap-4", className)} {...rest}>
+  const lift = useLiftCard();
+  const body = (lifted: boolean) => (
+    <>
       <div>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1 text-sm font-semibold">{title}{info && <InfoTip label={title}>{info}</InfoTip>}</h2>
+        <div className={cn("flex items-center justify-between gap-2", lifted && "pr-10")}>
+          <h2 className={cn("flex items-center gap-1 font-semibold", lifted ? "text-base" : "text-sm")}>
+            {title}{info && !lifted && <LiftInfoButton label={title} onClick={lift.open} />}
+          </h2>
           {action}
         </div>
-        {sub && <p className="mt-0.5 text-sm text-muted-foreground">{sub}</p>}
+        {sub && <p className={cn("mt-0.5 text-sm text-muted-foreground", lifted && "pr-10")}>{sub}</p>}
+        {info && lifted && <div className="mt-3 rounded-md bg-muted px-3 py-2 text-sm leading-snug text-foreground">{info}</div>}
       </div>
       {headline && <Headline {...headline} />}
       <div>{children}</div>
@@ -70,7 +76,19 @@ export function ChartCard({ title, info, sub, action, headline, stats, className
           ))}
         </div>
       )}
-    </Card>
+    </>
+  );
+  return (
+    <>
+      <Card ref={lift.source} onClick={lift.onCardClick} className={cn("flex flex-col gap-4", lift.lifted && "invisible", className)} {...rest}>
+        {body(false)}
+      </Card>
+      {lift.lifted && (
+        <LiftedCard source={lift.source} label={title} onClose={lift.onClose} className="flex flex-col gap-4">
+          {body(true)}
+        </LiftedCard>
+      )}
+    </>
   );
 }
 

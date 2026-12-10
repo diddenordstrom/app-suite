@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-10 · decision · Fartlek: chart cards lift like a modal ([log/2026-12.md](log/2026-12.md))
 - 2026-12-09 · decision · Fartlek beta: Pocket ID invites, a VPS, and PRIVACY_CONTROLLER ([log/2026-12.md](log/2026-12.md))
 - 2026-12-09 · decision · Fartlek: privacy text, data export and account deletion ([log/2026-12.md](log/2026-12.md))
 - 2026-12-09 · decision · Fartlek: closed beta of 10–30 runners through intervals.icu ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-09 · decision · Fartlek: the plan as a calendar subscription ([log/2026-12.md](log/2026-12.md))
 - 2026-12-09 · decision · Fartlek: shorter Garmin back-off through the relay, and token requests logged ([log/2026-12.md](log/2026-12.md))
 - 2026-12-08 · decision · Pil: "Vem är du?" and the phone by the name ([log/2026-12.md](log/2026-12.md))
-- 2026-12-08 · decision · Pil: several phones on one match ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -51,6 +51,7 @@
 - [Fartlek plans the key sessions first, with the long run on a 30-day ladder](decisions/fartlek-key-sessions-first.md): Week and block suggestions place the long run (longest run of 30 days + 1 km, never more than 10 % over it), then the next threshold rung, then fill with zone 2; one dial; the 35 % long-run share is gone; Home offers to fix a key session ahead after a missed one _(decision · accepted · 2026-12-07)_
 - [Fartlek gets its own landing page on the portfolio, built from live components](decisions/fartlek-landing-page.md): /fartlek on the portfolio renders Fartlek's real components on hand-tuned demo data (no screenshots), with a theme toggle; the Fartlek card says "Läs mer" instead of "Öppna appen"; "öppen källkod" (present tense); an anonymous about/contact with a link to GitHub for questions and ideas _(decision · accepted · 2026-12-01)_
 - [Fartlek plans around known absence: days marked in advance, converted to what each week can hold](decisions/fartlek-life-calendar.md): Holiday, travel and heavy work days are marked ahead as periods (no running, easy only, no long run); the engine turns the days into each week's capacity, makes a heavy week the lighter week, moves a long-run target off it, caps the week back after a long stop, and the Monday check-in leaves the days alone _(decision · accepted · 2026-12-04)_
+- [Fartlek chart cards lift like a modal when tapped](decisions/fartlek-lift-cards.md): A tap on a chart card or its ⓘ lifts the card toward the user, with the ⓘ text written out; the page sinks back _(decision · open · 2026-12-10)_
 - [Fartlek without a watch: light mode, a start wizard with runner profiles, and manual logging](decisions/fartlek-light-mode.md): Fartlek works without Garmin or intervals.icu; a three-step start wizard (profile, race, data source) replaces the first-login tour; runs can be logged by hand from the plan or the activity list; Garmin wins over a manual log on the same day _(decision · accepted · 2026-12-08)_
 - [Fartlek's heart-rate load uses heart-rate reserve, and other sports count by a factor](decisions/fartlek-load-other-sports.md): The heart-rate load (hrTSS) is judged on (avg − resting) / (threshold − resting) so resting heart rate adds nothing; each sport has its own share towards fitness and towards fatigue (bike 0.7/0.7, hike 0.5/0.7, walk 0/0.3, yoga and other mobility 0/0, gym a fixed 30 an hour in both, other 0.7/0.7); planned load follows the same table _(decision · accepted · 2026-12-07)_
 - [Fartlek's long-run ceiling and a race's cap on the biggest week](decisions/fartlek-long-run-ceiling.md): Each race can carry a km cap on its build weeks (suggested 1.5 × proven peak for a half, 1.75 × for a marathon); outside the marathon long-run track the long run takes up to 40 % of a marathon plan's build weeks; the 30 / 32 km split and 3 h limit are replaced by one 32 km ceiling (3.5 h for a marathon) _(decision · accepted · 2026-11-25)_
