@@ -54,9 +54,9 @@ Runna's own sample plan, 16 weeks, advanced, four runs a week ([PDF](https://www
 
 What it shows, next to what Fartlek does:
 - **3:1 rhythm** with deload weeks at 4, 8, 12 (volume −25 %, −36 %, −45 % of the week before). **The long run drops to 12–14 km in a deload week**, well under the engine's 70 % lighter week, which keeps the long run longer.
-- **The long run peaks 5 weeks out (34 km), 32 km at 4 weeks out**, then falls. It matches "peak week 4–5 weeks out" in [form window](../decisions/fartlek-form-window.md). A single 34 km run is longer than the 32 km the written guidance says.
+- **The long run peaks 6 weeks out (34 km), with the deload week 5 weeks out (14 km) and 32 km at 4 weeks out**, then falls (18 km 3 weeks out). That is the "peak 4–5 weeks out" of [peak week](../decisions/fartlek-peak-week.md) within a week. A single 34 km run is longer than the 32 km the written guidance says.
 - **A half-marathon-distance long run at week 5** (a quarter of the way in), the only fixed-distance milestone.
-- **Taper is two cut weeks plus the race week** (53 and 40 km against a 66 peak, −20 % and −40 %), three weeks in all. Fartlek's taper phase is one cut week plus the race week, which is the open "3-week taper" question in [race plan skeleton](../decisions/fartlek-race-plan-skeleton.md).
+- **Taper is two cut weeks plus the race week** (53 and 40 km against a 66 peak, −20 % and −40 %), three weeks in all; its first cut week is 3 weeks out. Fartlek's taper phase is one cut week plus the race week, with a lighter week at 90 % 3 weeks out in front of it (the same shape, see [peak week](../decisions/fartlek-peak-week.md)); the "3-week taper" question in [race plan skeleton](../decisions/fartlek-race-plan-skeleton.md) is answered by that.
 - **Quality is two sessions a week from week 1**, one tempo-type and one interval-type, with the long run the third. No marathon-pace work in the sample's listing before the last month; paces come in the app.
 - **Peak week is 66 km on four runs.** Growth from the first week (35) to the peak is 1.9×.
 

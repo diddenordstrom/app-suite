@@ -44,7 +44,7 @@ From the same chat, to build next and check on the simulator. Gone through again
 - **The long-run ladder steps 10 %** (built 2026-12-01; was 8 %, `TUNE.long.stepShare`), and the long run's share of the week is not what holds it back; grow the week instead of letting the long run take more of it. The step now meets the spike rule, so the ladder climbs as fast as the 30-day rule allows.
 - **A second threshold session, just under threshold** (6 × 1 km, 5 × 2 km, 3 × 3 km), when the runner has five or more run days. Variety by rep length, not by going faster. *Confirmed 2026-12-01; built 2026-12-02 as "undertröskel" in minutes with a ladder of its own, see [second threshold session](fartlek-second-threshold.md).*
 - **A floor for easy runs** (built 2026-12-01): 30 minutes at easy pace (`NEXT.easyFloorMin`; 5 km without an easy pace). A day goes when its easy runs would be under it, as long as the days left can carry the rest; so a week merges two short runs into a medium-long one instead of many 3.5 km runs. The other sessions keep the 3 km minimum (`NEXT.easyMinKm`).
-- **The peak week 4–5 weeks out**, and the week 3 weeks out at about 90 % of it; the taper stays two weeks (Bosquet 2007). *Confirmed 2026-12-01, not built yet.*
+- **The peak week 4–5 weeks out**, and the week 3 weeks out at about 90 % of it; the taper stays two weeks (Bosquet 2007). *Confirmed 2026-12-01; built 2026-12-10, see [peak week](fartlek-peak-week.md).*
 
 ## Passed over
 

@@ -75,7 +75,7 @@ With these the runner above gets 27, 28 and 30 km 12 to 10 weeks out and 32 km a
 
 The track lives in `RACE_PLAN.track` and `longTrack()` in [raceplan.ts](../../apps/fartlek/src/shared/raceplan.ts), and real blocks get it through `BlockSeed.track` in [blockplan.ts](../../apps/fartlek/src/shared/blockplan.ts), so the weeks you actually get follow the same targets as the preview. Choices made where the points above left room:
 
-- "Weeks out" counts the race week as 1. Targets: 27 km at 12, 30 at 10, 6 and 4 (32 when the week is at least 64 km), 27 (MP) at 3.
+- "Weeks out" counts the race week as 1. Targets: 27 km at 12, 30 at 10, 6 and 4 (32 when the week is at least 64 km), 27 (MP) at 3. *Changed 2026-12-10 ([peak week](fartlek-peak-week.md)): the lighter weeks fall 3, 7, 11 … weeks out, so the targets are 26 km at 14, 28 at 12, 30 at 9, 30 at 6 and 4 (32 at the stretch weeks); nothing at 3, a lighter week.*
 - Rungs below 20 km are left to the ordinary ladder; from there the track adds a minimum rung only when the longest run of the last 30 days is behind it. Weeks between targets keep the 0.4 share, so the long run dips to about 24 km between them.
 - The 50 % share applies to the rungs toward a target too, not only the 30+ weeks; otherwise 26–28 km rungs never fit a low-volume week.
 - A target week right after a lighter week may return to the level before that lighter week (otherwise the 4-weeks-out run lands at 29.5 km under a 60 km cap).

@@ -117,10 +117,13 @@ export function compileBlueprint(bp, step, c: { longKm?: number; weekKm: number;
 | W7 build | mp-long / mp-alternations | hmp-fast-finish / hmp-alternations |
 | W6 build | fast-finish (first 30–32 km chance) / mp-tempo | hmp-progressive / hmp-repeats |
 | W5 lighter | easy long / mp-tempo held ×0.7 | easy / hmp-repeats held ×0.7 |
+
 | W4 build, deep | fast-finish (second 30–32 km chance) / mp-alternations | hmp-fast-finish / hmp-alternations |
 | W3 build, deep | mp-long (peak MP) / mp-tempo | hmp-progressive / hmp-repeats |
 | W2 taper | easy long / dress-rehearsal on the run day nearest race − 10 (race − 13 to − 9) | easy / hmp-repeats held ×0.6 |
 | W1 race | as today (the sharpener) | as today |
+
+*Changed 2026-12-10 ([peak week](fartlek-peak-week.md)): the lighter weeks are W7 and W3 (held ×0.7 and ×0.9), W8, W6, W5 and W4 are builds, the peak MP long run is W4; the table above is the schedule as first written.*
 
 - **Under 60 km a week:** the long run and the quality slot are the only quality sessions, with no threshold ladder.
 - **At 60 km or more:** build weeks with at least 5 run days keep the ladder rung as a third session, within `withinQuality`.
