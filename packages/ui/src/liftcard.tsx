@@ -57,7 +57,6 @@ export function LiftedCard({ source, label, onClose, children, className }: {
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
-  const closeBtn = useRef<HTMLButtonElement>(null);
   const closing = useRef(false);
 
   /** Transform that puts the panel over the source card (same top-left, same width). */
@@ -67,6 +66,15 @@ export function LiftedCard({ source, label, onClose, children, className }: {
     if (!s || !p || !p.width) return null;
     return `translate(${s.left - p.left}px, ${s.top - p.top}px) scale(${s.width / p.width})`;
   }, [source]);
+
+  /** The part that slides out from the card's bottom once it has lifted (the ⓘ text), with the gap above it. */
+  const reveal = useCallback(() => {
+    const el = panel.current?.querySelector<HTMLElement>("[data-lift-reveal]");
+    if (!el) return null;
+    const gap = parseFloat(getComputedStyle(el.parentElement!).rowGap) || 0;
+    return { el, gap };
+  }, []);
+  const folded = (gap: number) => ({ height: "0px", marginTop: `${-gap}px`, opacity: 0 });
 
   useLayoutEffect(() => {
     const main = document.querySelector<HTMLElement>("main");
@@ -78,29 +86,60 @@ export function LiftedCard({ source, label, onClose, children, className }: {
       main.classList.add("lift-behind");
     }
     document.documentElement.classList.add("lift-open");
-    const from = fromSource();
-    if (!still && from && panel.current) {
-      panel.current.animate([{ transform: from, opacity: 0.85 }, { transform: "none", opacity: 1 }], { duration: DURATION, easing: EASE });
-      backdrop.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DURATION, easing: "ease-out" });
+    const p = panel.current;
+    if (p) {
+      // Place the card for its full height (text out), so that the text later grows downward from the
+      // card's bottom edge instead of the whole card re-centring.
+      p.style.marginTop = `${Math.max(12, (window.innerHeight - p.getBoundingClientRect().height) / 2)}px`;
     }
-    closeBtn.current?.focus({ preventScroll: true });
+    const r = reveal();
+    // Start from the text's natural size, also when the effect runs a second time (React's strict mode).
+    if (r) { r.el.getAnimations().forEach((x) => x.cancel()); Object.assign(r.el.style, { height: "", marginTop: "", opacity: "", overflow: "" }); }
+    if (!still && p) {
+      const h = r?.el.offsetHeight ?? 0;
+      if (r) Object.assign(r.el.style, folded(r.gap), { overflow: "hidden" });
+      const from = fromSource();
+      if (from) {
+        p.animate([{ transform: from, opacity: 0.85 }, { transform: "none", opacity: 1 }], { duration: DURATION, easing: EASE });
+        backdrop.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DURATION, easing: "ease-out" });
+      }
+      if (r) {
+        const f = folded(r.gap);
+        const a = r.el.animate([f, { height: `${h}px`, marginTop: "0px", opacity: 1 }], { duration: 340, delay: DURATION * 0.75, easing: EASE, fill: "both" });
+        Object.assign(r.el.style, { height: "", marginTop: "", opacity: "" });
+        a.onfinish = () => { r.el.style.overflow = ""; a.cancel(); };
+      }
+    }
+    // Focus the dialog itself: screen readers announce it, Tab reaches the close button, and no focus ring flashes on a tap.
+    panel.current?.focus({ preventScroll: true });
     return () => {
       main?.classList.remove("lift-behind");
       document.documentElement.classList.remove("lift-open");
     };
-  }, [fromSource]);
+  }, [fromSource, reveal]);
 
   const close = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
     document.querySelector("main")?.classList.remove("lift-behind");
-    const to = fromSource();
-    if (reducedMotion() || !to || !panel.current) { onClose(); return; }
-    panel.current.scrollTop = 0;
-    const a = panel.current.animate([{ transform: "none", opacity: 1 }, { transform: to, opacity: 0.85 }], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
-    backdrop.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DURATION * 0.8, easing: "ease-in", fill: "forwards" });
-    a.onfinish = onClose;
-  }, [fromSource, onClose]);
+    const p = panel.current;
+    if (reducedMotion() || !p) { onClose(); return; }
+    p.scrollTop = 0;
+    const back = () => {
+      const to = fromSource();
+      if (!to) { onClose(); return; }
+      const a = p.animate([{ transform: "none", opacity: 1 }, { transform: to, opacity: 0.85 }], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
+      backdrop.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DURATION * 0.8, easing: "ease-in", fill: "forwards" });
+      a.onfinish = onClose;
+    };
+    // Fold the text back into the card's bottom first, then put the card back.
+    const r = reveal();
+    if (!r) { back(); return; }
+    r.el.getAnimations().forEach((x) => x.cancel());
+    r.el.style.overflow = "hidden";
+    const fold = r.el.animate([{ height: `${r.el.offsetHeight}px`, marginTop: "0px", opacity: 1 }, folded(r.gap)], { duration: 200, easing: "ease-in", fill: "forwards" });
+    fold.onfinish = back;
+  }, [fromSource, reveal, onClose]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -126,12 +165,12 @@ export function LiftedCard({ source, label, onClose, children, className }: {
   }, [close]);
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
+    <div className="fixed inset-0 z-50 flex items-start justify-center px-3 sm:px-6"
       onMouseDown={(e) => { if (e.target === e.currentTarget || e.target === backdrop.current) close(); }}>
       <div ref={backdrop} aria-hidden className="absolute inset-0 bg-overlay backdrop-blur-[3px]" />
-      <div ref={panel} role="dialog" aria-modal="true" aria-label={label}
-        className={cn("relative max-h-[calc(100dvh-24px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-xl origin-top-left overflow-y-auto overscroll-contain rounded-xl border border-card-edge bg-card p-5 shadow-lg sm:max-h-[90dvh]", className)}>
-        <button ref={closeBtn} type="button" aria-label={tShared("common.close")} onClick={close}
+      <div ref={panel} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}
+        className={cn("relative max-h-[calc(100dvh-24px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-xl shrink-0 origin-top-left overflow-y-auto [&>*]:shrink-0 overscroll-contain rounded-xl border border-card-edge bg-card p-5 shadow-lg outline-none sm:max-h-[90dvh]", className)}>
+        <button type="button" aria-label={tShared("common.close")} onClick={close}
           className="absolute top-2.5 right-2.5 z-10 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
@@ -177,7 +216,7 @@ export function LiftCard({ title, info, className, children, ...rest }: Omit<Com
     lifted,
     infoButton: info && !lifted ? <LiftInfoButton label={title} onClick={lift.open} /> : null,
     infoText: info && lifted ? (
-      <div className="flex gap-2 text-sm leading-relaxed text-foreground">
+      <div data-lift-reveal className="flex gap-2 text-sm leading-relaxed text-foreground">
         <svg viewBox="0 0 24 24" className="mt-[3px] size-4 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
           <circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" />
         </svg>

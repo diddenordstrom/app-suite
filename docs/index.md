@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-10 · decision · Fartlek: lifted card's text slides out from the bottom ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: chart cards lift like a modal ([log/2026-12.md](log/2026-12.md))
 - 2026-12-09 · decision · Fartlek beta: Pocket ID invites, a VPS, and PRIVACY_CONTROLLER ([log/2026-12.md](log/2026-12.md))
 - 2026-12-09 · decision · Fartlek: privacy text, data export and account deletion ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-09 · decision · Fartlek calendar: done sessions get a tick ([log/2026-12.md](log/2026-12.md))
 - 2026-12-09 · decision · Fartlek: the plan as a calendar subscription ([log/2026-12.md](log/2026-12.md))
 - 2026-12-09 · decision · Fartlek: shorter Garmin back-off through the relay, and token requests logged ([log/2026-12.md](log/2026-12.md))
-- 2026-12-08 · decision · Pil: "Vem är du?" and the phone by the name ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

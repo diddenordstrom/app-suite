@@ -353,19 +353,19 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
                 series={[{ key: "hr", label: t("threshold.intervalHr"), color: "var(--chart-2)", dots: true, points: thrPoints.map((p) => ({ x: ms(p.date), y: p.hr })) }]} />
             </div>
           </ChartCard></WatchOnly>
-          <WatchOnly light={light}><LiftCard data-tour="trends-vo2" title={t("vo2.title")} info={t("chartInfo.vo2")}>
+          <WatchOnly light={light}><LiftCard className="flex flex-col gap-3" data-tour="trends-vo2" title={t("vo2.title")} info={t("chartInfo.vo2")}>
             {({ lifted, infoButton, infoText }) => <>
-              <CardTitle className={cn(lifted && "pr-10")}><span className="flex items-center gap-1">{t("vo2.title")}{infoButton}</span></CardTitle>
+              <CardTitle className={cn("mb-0", lifted && "pr-10")}><span className="flex items-center gap-1">{t("vo2.title")}{infoButton}</span></CardTitle>
               <Vo2maxBody data={data.vo2max} chart={chart} />
-              {infoText && <div className="mt-3">{infoText}</div>}
+              {infoText}
             </>}
           </LiftCard></WatchOnly>
         </div>
-        <WatchOnly light={light}><LiftCard data-tour="trends-best" title={t("speed.title")} info={`${t("chartInfo.best")} ${t("chartInfo.cs")}`}>
+        <WatchOnly light={light}><LiftCard className="flex flex-col gap-3" data-tour="trends-best" title={t("speed.title")} info={`${t("chartInfo.best")} ${t("chartInfo.cs")}`}>
           {({ lifted, infoButton, infoText }) => <>
-            <CardTitle className={cn(lifted && "pr-10")}><span className="flex items-center gap-1">{t("speed.title")}{infoButton}</span></CardTitle>
+            <CardTitle className={cn("mb-0", lifted && "pr-10")}><span className="flex items-center gap-1">{t("speed.title")}{infoButton}</span></CardTitle>
             <SpeedCard best={data.best} cs={data.cs.latest} olderTest={data.cs.olderTest} thresholdPace={data.threshold.current?.paceSecPerKm} />
-            {infoText && <div className="mt-3">{infoText}</div>}
+            {infoText}
           </>}
         </LiftCard></WatchOnly>
       </Section>
