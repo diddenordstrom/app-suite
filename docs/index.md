@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-10 · decision · Fartlek: a race plan climbs one steady line to its peak ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: a break caps only the next block, not every block planned ahead ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: the taper starts at −10 % form or better, the deep aim is gone ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: the form peak is a 3:1 block with a 90 % week 3 weeks out, then a 0:2 taper ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-10 · decision · Fartlek gym: the week's gaps as extras ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek gym: upper body in a race's taper, Garmin gym activities count as done ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek gym: no second full body, and "Bra gymmat idag" ([log/2026-12.md](log/2026-12.md))
-- 2026-12-10 · decision · Fartlek heat: acclimatisation against the line, heat over MCP ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -62,6 +62,7 @@
 - [Fartlek over MCP, so Claude can read the training data](decisions/fartlek-mcp.md): Why Fartlek has its own small OAuth server and a read-only MCP endpoint instead of handing Claude Pocket ID tokens or an API key, what it exposes, and how to connect and revoke _(decision · accepted · 2026-12-07)_
 - [Fartlek's morning notification: today's session and today's form](decisions/fartlek-morning-push.md): A push at a time the runner picks with today's sessions and form score; with a data source it syncs first and waits up to two hours for last night's HRV or sleep _(decision · accepted · 2026-11-20)_
 - [Fartlek drops the block text editor](decisions/fartlek-no-block-text.md): Blocks are no longer written, edited or shown as text; Skapa block is the only way to make and change one, and the text editor's coach, its tips and the per-block other-sports habit went with it _(decision · accepted · 2026-12-07)_
+- [Fartlek's race plan climbs one steady line to its peak, and a lighter week no longer lowers the next week's cap](decisions/fartlek-peak-line.md): In a race plan each build week aims 6 % over the last build week across lighter weeks and blocks; a lone lighter week counts at the level before it in the growth caps; race-plan build weeks are judged on form at the end of the week with a floor of −40 %; a half's long run is at most 24 km and the lighter week before the taper takes its long run down with the week _(decision · accepted · 2026-12-10)_
 - [Fartlek's form peak is a 3:1 block with a small step down 3 weeks out, then a 0:2 taper](decisions/fartlek-peak-week.md): An A race's last blocks are counted back as a taper block of 2 weeks (0:2), a form-peak block 3:1 ending in a lighter week three weeks out, and 3:1 builds before it; that lighter week keeps 90 % but steps down to 75 % so the taper starts at −10 % form or better (the deep aim is gone); the lighter weeks fall 3, 7, 11 … weeks out _(decision · accepted · 2026-12-10)_
 - [Fartlek period stats: time in zone, threshold and target pace over any period](decisions/fartlek-period-stats.md): Statistik with two tabs and their own pickers. Period ("Vad gjorde jag?") sums a week, month, block, 12 weeks or custom range, stepped with arrows (km per week with plan and weeks ahead, time in HR zone and against threshold and target pace on grade-adjusted pace, weekly split, plan against actual); Utveckling ("Blir jag bättre?") draws every trend curve over 3 or 6 months (the default), a year or everything, on one shared time axis _(decision · accepted · 2026-12-07)_
 - [Fartlek's plan calendar is one calmer view, with no separate read mode](decisions/fartlek-plan-calendar.md): Vecka and Månad keep one view; the week header becomes a slim left column, week actions move behind ⋯, sessions keep their type colour when done (dot and ✓ as a bullet column), linked runs merge into the session and activity types get Swedish names; includes the build plan _(decision · accepted · 2026-11-27)_
