@@ -31,6 +31,11 @@ export interface HeatPoint extends HeatInput {
   beatsPerKm: number;
   /** Beats per km against the baseline, in % (+5 = five per cent more heartbeats per km than on cool runs). */
   costPct: number;
+  /**
+   * Cost above what the line gives at this run's temperature, in percentage points; null without a line. A run's
+   * own temperature is taken out, so warm runs on different days compare fairly (acclimatisation).
+   */
+  overLine: number | null;
 }
 export interface HeatView {
   points: HeatPoint[];
@@ -40,8 +45,11 @@ export interface HeatView {
   coolRuns: number;
   /** Least-squares line through the runs from `fitFrom` up: cost % = a + b × °C. Null when they are too few or too alike. */
   fit: { a: number; b: number; from: number; to: number; n: number } | null;
-  /** Warm runs oldest first, with the mean cost of the first and last few. */
-  warm: { points: HeatPoint[]; first: number | null; last: number | null };
+  /**
+   * Warm runs oldest first, with the mean of the first and last few: their cost over the line when there is one
+   * (`basis` "line"), else their plain cost ("cost").
+   */
+  warm: { points: HeatPoint[]; basis: "line" | "cost"; first: number | null; last: number | null };
 }
 
 const med = (xs: number[]) => {
@@ -57,9 +65,9 @@ export function heatView(runs: HeatInput[]): HeatView | null {
   const cool = ok.filter((r) => r.tempC < HEAT.coolBelow);
   const baselineFrom = cool.length >= HEAT.minCool ? "cool" : "all";
   const baseline = med((baselineFrom === "cool" ? cool : ok).map(bpk));
-  const points: HeatPoint[] = ok.map((r) => ({ ...r, beatsPerKm: Math.round(bpk(r)), costPct: Math.round((bpk(r) / baseline - 1) * 1000) / 10 }));
+  const costs = ok.map((r) => ({ ...r, beatsPerKm: Math.round(bpk(r)), costPct: Math.round((bpk(r) / baseline - 1) * 1000) / 10 }));
 
-  const fitPts = points.filter((p) => p.tempC >= HEAT.fitFrom);
+  const fitPts = costs.filter((p) => p.tempC >= HEAT.fitFrom);
   let fit: HeatView["fit"] = null;
   if (fitPts.length >= HEAT.minFit) {
     const xs = fitPts.map((p) => p.tempC), ys = fitPts.map((p) => p.costPct);
@@ -71,14 +79,17 @@ export function heatView(runs: HeatInput[]): HeatView | null {
     }
   }
 
+  const points: HeatPoint[] = costs.map((p) => ({ ...p, overLine: fit ? Math.round((p.costPct - heatCostAt(fit, p.tempC)) * 10) / 10 : null }));
   const warmPts = points.filter((p) => p.tempC >= HEAT.warm);
   const enough = warmPts.length >= HEAT.ends * 2;
+  const basis = fit ? "line" : "cost";
+  const val = (p: HeatPoint) => (basis === "line" ? p.overLine! : p.costPct);
   return {
     points, baseline: Math.round(baseline), baselineFrom, coolRuns: cool.length, fit,
     warm: {
-      points: warmPts,
-      first: enough ? mean(warmPts.slice(0, HEAT.ends).map((p) => p.costPct)) : null,
-      last: enough ? mean(warmPts.slice(-HEAT.ends).map((p) => p.costPct)) : null,
+      points: warmPts, basis,
+      first: enough ? mean(warmPts.slice(0, HEAT.ends).map(val)) : null,
+      last: enough ? mean(warmPts.slice(-HEAT.ends).map(val)) : null,
     },
   };
 }

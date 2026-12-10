@@ -77,7 +77,7 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
     },
     {
       name: "get_trends",
-      description: "Curves over time: fitness, fatigue, form, weekly km and more. range is 3m, 6m, 1y or all.",
+      description: "Curves over time: fitness, fatigue, form, weekly km and more. range is 3m, 6m, 1y or all. `heat` (when the weather add-on has data) covers the last 12 months whatever the range: easy runs' heartbeats per km against temperature, see get_methodology.",
       inputSchema: schema({ range: { type: "string", enum: ["3m", "6m", "1y", "all"] }, weeks: num("Weeks back when no range is given, 4–104") }),
       run: (u, a) => get(u, "/trends", { range: a.range, weeks: a.weeks }),
     },

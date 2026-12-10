@@ -36,6 +36,17 @@ describe("heat on easy runs", () => {
     expect(v.warm.last).toBeCloseTo(5, 1);
   });
 
+  it("reads warm runs against the line, so a hotter day late on doesn't hide a gain", () => {
+    // The line: 1 % per degree from 10 °C. Early warm runs sit 4 % over it at 20 °C; late ones match it at 28 °C.
+    const line = [10, 12, 14, 16, 17].map((t, i) => run(i, t, 140 * (1 + (t - 10) / 100)));
+    const early = [20, 20, 20].map((t, i) => run(10 + i, t, 140 * (1 + (t - 10 + 4) / 100)));
+    const late = [28, 28, 28].map((t, i) => run(20 + i, t, 140 * (1 + (t - 10) / 100)));
+    const v = heatView([run(30, 5, 140), run(31, 6, 140), run(32, 7, 140), ...line, ...early, ...late])!;
+    expect(v.warm.basis).toBe("line");
+    // The plain cost went up (14 → 18 %), but against the line it fell.
+    expect(v.warm.last!).toBeLessThan(v.warm.first!);
+  });
+
   it("leaves out short runs", () => {
     expect(heatView([run(0, 20, 140, 360, HEAT.minKm - 1)])).toBeNull();
   });

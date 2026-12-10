@@ -39,7 +39,7 @@ export function HeatCard({ heat, className }: { heat: NonNullable<TrendsData["he
 
   const info = tab === "temp"
     ? t("heat.info", { cool: deg(HEAT.coolBelow), from: deg(HEAT.fitFrom), min: EASY_MIN * 100, km: fmt.dist(HEAT.minKm) })
-    : t("heat.infoAcclim", { warm: deg(HEAT.warm), n: HEAT.ends });
+    : t(warm.basis === "line" ? "heat.infoAcclimLine" : "heat.infoAcclim", { warm: deg(HEAT.warm), n: HEAT.ends });
   const action = (
     <SegmentedControl aria-label={t("heat.title")} value={tab} onChange={setTab}
       options={[{ value: "temp", label: t("heat.tab.temp") }, { value: "acclim", label: t("heat.tab.acclim") }]} />
@@ -48,10 +48,14 @@ export function HeatCard({ heat, className }: { heat: NonNullable<TrendsData["he
   if (tab === "acclim") {
     const change = warm.first != null && warm.last != null ? warm.last - warm.first : null;
     const firstDate = warm.points[0]?.date;
+    // Against the line when there is one: each run's own temperature taken out, so a hotter day late on doesn't hide a gain.
+    const onLine = warm.basis === "line";
+    const yOf = (p: (typeof warm.points)[number]) => (onLine ? p.overLine! : p.costPct);
+    const yLabel = onLine ? t("heat.overLine") : t("heat.cost");
     return (
       <ChartCard className={className} title={t("heat.title")} sub={t("heat.sub")} info={info} action={action}
         headline={warm.last != null ? {
-          label: t("heat.acclimLabel", { n: HEAT.ends }),
+          label: t(onLine ? "heat.acclimLabelLine" : "heat.acclimLabel", { n: HEAT.ends }),
           value: signedPct(warm.last),
           context: change != null && firstDate
             ? <span className={change <= -1 ? "text-success" : change >= 1 ? "text-warning" : "text-muted-foreground"}>{t("heat.acclimSince", { change: signedPct(change), n: HEAT.ends, date: day(firstDate) })}</span>
@@ -63,11 +67,15 @@ export function HeatCard({ heat, className }: { heat: NonNullable<TrendsData["he
         ] : undefined}>
         {warm.points.length >= HEAT.ends * 2 ? (
           // Days since the first warm run on the x axis, so the ticks fall on whole days and the summer fills the width.
-          <ScatterChart height={190} xLabel={t("heat.date")} yLabel={t("heat.cost")} color="var(--chart-2)"
+          <ScatterChart height={190} xLabel={t("heat.date")} yLabel={yLabel} color="var(--chart-2)"
             xFormat={(d) => day(addDays(warm.points[0]!.date, Math.round(d)))} yFormat={(v) => signedPct(v)}
             refLines={[{ y: 0 }]} onPick={open}
-            points={warm.points.map((p) => ({ key: p.id, x: daysBetween(warm.points[0]!.date, p.date), y: p.costPct, title: day(p.date),
-              tip: <><div className="flex justify-between gap-3"><span>{t("heat.temp")}</span><span className="tabular-nums">{deg(p.tempC)}</span></div>{tip(p)}</> }))} />
+            points={warm.points.map((p) => ({ key: p.id, x: daysBetween(warm.points[0]!.date, p.date), y: yOf(p), title: day(p.date),
+              tip: <>
+                <div className="flex justify-between gap-3"><span>{t("heat.temp")}</span><span className="tabular-nums">{deg(p.tempC)}</span></div>
+                {onLine && <div className="flex justify-between gap-3"><span>{t("heat.cost")}</span><span className="tabular-nums">{signedPct(p.costPct)}</span></div>}
+                {tip(p)}
+              </> }))} />
         ) : <p className="py-8 text-center text-sm text-muted-foreground">{t("heat.acclimEmpty", { n: HEAT.ends * 2, temp: deg(HEAT.warm) })}</p>}
       </ChartCard>
     );

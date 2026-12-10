@@ -12,6 +12,7 @@ import { NEXT } from "../shared/nextweek";
 import { READINESS } from "../shared/recovery";
 import { TUNE } from "../shared/tuning";
 import { REVIEW } from "../shared/weekreview";
+import { HEAT } from "../shared/heat";
 import { EASY_MIN } from "../shared/zones";
 
 /** A share as a percentage: 0.1 → "10", 1.175 (a factor) → "17.5" with `grow`. */
@@ -55,6 +56,13 @@ A score out of 10 for "is the body up for today's session?", 10 minus deductions
 - The heart-rate histogram shows where the run was spent; durability and cadence are in the detail.
 - In get_trends, easy pace (easy[].pace, runs counting as easy only) is grade-adjusted where the run has altitude; rawPace is the plain pace.
 - log holds the runner's own rating (RPE 1–10), carbs per hour, stomach symptoms and a free note; pain holds logged pain by area. Weigh these against the numbers: a run that looked fine but was rated very hard, or pain that rises over several runs, matters more than one pace.
+
+## Heat (get_trends heat)
+Only when the weather add-on has data; Open-Meteo model weather, mean over the run. Covers easy runs (easy score at least ${EASY_MIN.toFixed(2)}, ${HEAT.minKm} km or more) of the last 12 months, whatever the range.
+- Each point: beatsPerKm (average heart rate × grade-adjusted pace) and costPct, the % above (+) or below the median of the runner's runs under ${HEAT.coolBelow} °C (baseline; baselineFrom "all" when there were too few cool runs).
+- fit is a straight line, costPct = a + b × °C, through the runs from ${HEAT.fitFrom} °C up; b × 5 is what 5 °C more costs this runner. null with fewer than ${HEAT.minFit} such runs or a spread under ${HEAT.minSpread} °C.
+- overLine is a run's cost minus the line's value at its temperature (percentage points). warm lists the runs at ${HEAT.warm} °C or warmer; first and last are the mean of the first and last ${HEAT.ends}, of overLine when basis is "line", else of costPct. Falling means acclimatising to heat.
+- Fitness changes over the year move every point too: read the line and several runs, not one. A hot run with a high pulse is not lost fitness.
 
 ## Giving feedback with this
 Compare what was done with what was planned before judging pace. Look at several weeks, not one run: trend in easy score, easy share, weekly km against plan, and form. Name one or two concrete things, say what is going well, and say how sure you are when data is thin (few runs, no heart-rate stream, no check-ins). This is training advice from logged data, not medical advice; for pain that persists or rises, suggest seeing a physio or doctor.
