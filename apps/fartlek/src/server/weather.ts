@@ -153,6 +153,13 @@ export function getWeather(db: Db, userId: number, activityId: string): Activity
   };
 }
 
+/** Mean temperature and dew point of every run with weather, for the heat card (shared/heat.ts). */
+export function weatherTemps(db: Db, userId: number): Map<string, { tempC: number; dewC: number | null }> {
+  const w = t.activityWeather;
+  const rows = db.select({ id: w.activityId, temp: w.tempC, dew: w.dewC }).from(w).where(and(eq(w.userId, userId), eq(w.status, "ok"))).all();
+  return new Map(rows.flatMap((r) => (r.temp == null ? [] : [[r.id, { tempC: r.temp, dewC: r.dew }] as const])));
+}
+
 /** How many runs have weather, and how many are still to look up (for the Connections row). */
 export function weatherCounts(db: Db, userId: number): { ok: number; pending: number } {
   const ok = db.select({ n: sql<number>`count(*)` }).from(t.activityWeather)

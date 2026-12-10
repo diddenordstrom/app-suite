@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-10 · decision · Fartlek: heat card on Utveckling ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: weather add-on ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: lifted card's text slides out from the bottom ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: chart cards lift like a modal ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-09 · decision · Fartlek: privacy text, data export and account deletion ([log/2026-12.md](log/2026-12.md))
 - 2026-12-09 · decision · Fartlek: closed beta of 10–30 runners through intervals.icu ([log/2026-12.md](log/2026-12.md))
 - 2026-12-09 · decision · Fartlek calendar: done sessions get a tick ([log/2026-12.md](log/2026-12.md))
-- 2026-12-09 · decision · Fartlek: the plan as a calendar subscription ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -45,6 +45,7 @@
 - [Fartlek asks which days gym and cross-training go on, and plans runs around them](decisions/fartlek-gym-cross-days.md): Skapa block has a step between the rhythm and the simulation that asks for gym days and cross-training days with minutes; the engine puts those sessions there, plans no run on them, keeps the quality session off the day after gym when another day will do, and never offers them as extra run days _(decision · accepted · 2026-11-25)_
 - [Fartlek gym module: log sets in the gym, suggest sessions that suit the run week](decisions/fartlek-gym-module.md): A gym logger inside Fartlek (sets with last time's weight, swap or add an exercise in one tap, offline, Bolt import), a rule-based choice of template from the run week, and since 2026-12-07 a gym tab with own routines, own exercises and statistics; why it lives in Fartlek, how it compares with the gym apps that exist, what is built and what is left _(note · open · 2026-12-08)_
 - [Fartlek plans gym as its own session type, apart from cross-training](decisions/fartlek-gym-sessions.md): A planned "Gym" (strength) session matches only gym activities, and cross-train sessions never take a gym activity, so gym on Monday and swimming on Thursday each fill their own day _(decision · accepted · 2026-12-04)_
+- [Fartlek heat card (Värme)](decisions/fartlek-heat.md): What warm weather costs on easy runs (heartbeats per km against temperature, against the runner's own cool runs) and whether that cost falls over a warm spell; a card on Utveckling built on the weather add-on _(decision · accepted · 2026-12-10)_
 - [Fartlek's five HR zones put threshold HR in zone 4](decisions/fartlek-hr-zones.md): Zones from threshold HR are 80 / 89 / 95 / 102 % (recovery, easy, tempo, threshold, over), replacing Friel's 84 / 89 / 94 / 99 %, which put the threshold in zone 5 once his seven zones were cut to five _(decision · accepted · 2026-12-07)_
 - [Fartlek tab switches are instant (cached data, steady page frame)](decisions/fartlek-instant-tabs.md): Why Fartlek keeps GET data in a small in-house stale-while-revalidate cache, how it is invalidated, and why page headers and the footer no longer wait for data _(decision · accepted · 2026-12-03)_
 - [Fartlek finds interval laps against the threshold estimate](decisions/fartlek-interval-laps.md): Interval laps are ≥ 3 min and at most 10 % slower than the threshold estimate; without one, near the median of the work laps instead of the fastest lap _(decision · accepted · 2026-12-03)_
