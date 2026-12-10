@@ -136,13 +136,10 @@ describe("weather add-on", () => {
     expect(meteoFake.urls).toHaveLength(WEATHER.maxTries);
   });
 
-  it("is not offered in the demo or when the server has it off", async () => {
+  it("is not offered in the demo", async () => {
     const demo = createApp(createDb(":memory:"), { ...config, authMode: "demo" });
     await demo.request("/api/settings");
     expect((await (await demo.request("/api/weather")).json() as { available: boolean }).available).toBe(false);
     expect((await demo.request("/api/weather", json({ on: true }, "PUT"))).status).toBe(403);
-    const off = createApp(createDb(":memory:"), loadConfig({ AUTH_MODE: "dev", WEATHER: "off" } as NodeJS.ProcessEnv));
-    await off.request("/api/settings");
-    expect((await (await off.request("/api/weather")).json() as { available: boolean }).available).toBe(false);
   });
 });

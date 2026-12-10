@@ -72,9 +72,9 @@ export async function fetchRunWeather(config: Config, place: FitPlace, fetchFn: 
   return { summary: summarizeWeather(hours, samples, startS, endS), samples, source };
 }
 
-/** Whether this user's runs get weather: on for the server, not the demo, and not turned off in Connections. */
+/** Whether this user's runs get weather: turned on in Connections, and not the demo. */
 export function weatherOn(db: Db, config: Config, userId: number): boolean {
-  if (!config.weather.enabled || config.authMode === "demo") return false;
+  if (config.authMode === "demo") return false;
   const s = db.select({ on: t.userSettings.weather }).from(t.userSettings).where(eq(t.userSettings.userId, userId)).get();
   return s?.on ?? false;
 }
@@ -163,7 +163,7 @@ export function weatherCounts(db: Db, userId: number): { ok: number; pending: nu
 /** The add-on row in Connections: turn it on or off, see how far it has got, look up the next batch now. */
 export function weatherRoutes(db: Db, config: Config, fetchFn?: FetchFn) {
   const r = router();
-  const available = config.weather.enabled && config.authMode !== "demo";
+  const available = config.authMode !== "demo";
   const status = (userId: number) => {
     const on = weatherOn(db, config, userId);
     const lastError = db.select({ e: t.activityWeather.error }).from(t.activityWeather)
@@ -174,7 +174,7 @@ export function weatherRoutes(db: Db, config: Config, fetchFn?: FetchFn) {
   r.get("/weather", (c) => c.json(status(c.get("user").id)));
 
   r.put("/weather", async (c) => {
-    if (!available) return c.json({ error: "Not available on this server" }, 403);
+    if (!available) return c.json({ error: "Not available in the demo" }, 403);
     const userId = c.get("user").id;
     const on = !!(await body(c)).on;
     db.insert(t.userSettings).values({ userId, weather: on }).onConflictDoUpdate({ target: t.userSettings.userId, set: { weather: on } }).run();
@@ -184,7 +184,7 @@ export function weatherRoutes(db: Db, config: Config, fetchFn?: FetchFn) {
 
   /** "Hämta nu": the next batch, waited for, so the row can show the result. */
   r.post("/weather/fetch", async (c) => {
-    if (!available) return c.json({ error: "Not available on this server" }, 403);
+    if (!available) return c.json({ error: "Not available in the demo" }, 403);
     const userId = c.get("user").id;
     const added = await ensureWeather(db, config, userId, { fetch: fetchFn });
     return c.json({ added, ...status(userId) });

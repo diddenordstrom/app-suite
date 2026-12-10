@@ -21,7 +21,7 @@ Heat, humidity and wind explain why a run felt heavy or why heart rate drifted. 
 - **The position along the route is not followed**: the start point is used for the whole run. Weather varies little within a run's distance on the models' grid; following the route would need GPS in the stream.
 - **When:** after each sync, in the background, the 20 newest runs without weather, one request at a time; older runs follow on later syncs. "Hämta nu" in the row runs a batch and waits for it. An upload looks up straight away. A failed lookup is tried again after 6 hours, at most three times. Status per run: ok, none or error.
 - **Shown** as a card on the run's page (temperature, start → end when it changed 2 °C or more, feels-like, dew point and humidity, wind with direction and gusts, rain and cloud) with a note that it is model weather, not the watch's thermometer (which reads body heat). °F, mph and inches with imperial units. Also in the MCP tool `get_activity`.
-- **Server switch:** offered unless `WEATHER=off`, never in the demo. As each user turns it on, nothing is looked up (tests included) until someone does.
+- **No server switch:** always offered, never in the demo. As each user turns it on, nothing is looked up (tests included) until someone does.
 
 Passed over: the watch's own temperature sensor (biased by body heat); Garmin Connect's weather per activity (not in the personal API); a paid weather API (Open-Meteo is free for non-commercial use, which a self-hosted Fartlek is; a hosted paid service would need its commercial plan); minute-level data (`minutely_15` is only real in Central Europe and North America and hourly changes slowly enough).
 

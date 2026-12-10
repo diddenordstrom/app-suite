@@ -20,10 +20,10 @@ export interface Config extends AuthConfig {
   intervalsBaseUrl: string;
   /**
    * Open-Meteo for the weather during runs (docs/decisions/fartlek-weather.md): recent days from the forecast
-   * API, older ones from the archive. Offered unless WEATHER=off, never in the demo. Each user turns it on in
-   * Connections, so nothing is looked up (in tests either) until someone does.
+   * API, older ones from the archive. Each user turns the add-on on in Connections (never in the demo), so
+   * nothing is looked up (in tests either) until someone does.
    */
-  weather: { enabled: boolean; forecastUrl: string; archiveUrl: string };
+  weather: { forecastUrl: string; archiveUrl: string };
   /**
    * Who is responsible for the users' data on this server (the GDPR controller), shown in Settings: a name and how
    * to reach them, e.g. "Anna Svensson, anna@example.com". Null on a self-hosted copy that hasn't set it.
@@ -49,7 +49,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     privacyController: env.PRIVACY_CONTROLLER?.trim() || null,
     intervalsBaseUrl: (env.INTERVALS_BASE_URL ?? "https://intervals.icu").replace(/\/$/, ""),
     weather: {
-      enabled: auth.authMode !== "demo" && env.WEATHER !== "off",
       forecastUrl: (env.OPEN_METEO_URL ?? "https://api.open-meteo.com").replace(/\/$/, ""),
       archiveUrl: (env.OPEN_METEO_ARCHIVE_URL ?? "https://archive-api.open-meteo.com").replace(/\/$/, ""),
     },
