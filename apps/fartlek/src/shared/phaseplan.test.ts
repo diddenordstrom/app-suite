@@ -5,6 +5,7 @@ import { suggestBlock, raceRoles, type BlockSeed } from "./blockplan";
 import { COACH } from "./coach";
 import { NEXT, thresholdReps } from "./nextweek";
 import { RACE_PHASE, type PhaseSeed } from "./racephase";
+import { TAPER, tune } from "./tuning";
 import type { StepRefs } from "./steps";
 
 // The race phase in the planner (docs/decisions/fartlek-race-specific-phase.md, build plan step 4).
@@ -17,16 +18,17 @@ const phase = (race: string, kind: "marathon" | "half" = "marathon", over: Parti
 });
 
 /** A runner at `km` a week, an A race `weeks` weeks out (the race on the given weekday of the last week, Monday = 0). */
-function plan(km: number, o: { weeks?: number; raceDay?: number; kind?: "marathon" | "half"; runDays?: number[]; injury?: boolean; backOff?: boolean; step?: number } = {}) {
+function plan(km: number, o: { weeks?: number; raceDay?: number; kind?: "marathon" | "half"; runDays?: number[]; injury?: boolean; backOff?: boolean; step?: number; tired?: boolean } = {}) {
   const weeks = o.weeks ?? 8;
   const race = addDays(MONDAY, (weeks - 1) * 7 + (o.raceDay ?? 5));
   const seed: BlockSeed = {
-    startWeek: MONDAY, weeks, ctl: km * 0.9, atl: km * 0.95, kmBefore: [km, km, km], past: [],
-    tolerance: { km, peakKm: km, peakWeek: "2026-10-05", weeksAgo: 3 },
+    // Tired: heavy form at the start and a tolerance above the last weeks, so the build weeks climb into the red.
+    startWeek: MONDAY, weeks, ctl: km * 0.9, atl: km * (o.tired ? 1.4 : 0.95), kmBefore: o.tired ? [km, km * 1.1, km * 1.15] : [km, km, km], past: [],
+    tolerance: { km: km * (o.tired ? 1.25 : 1), peakKm: km * (o.tired ? 1.25 : 1), peakWeek: "2026-10-05", weeksAgo: 3 },
     runDays: o.runDays ?? [1, 2, 4, 6, 0], longRunDay: 0,
     threshold: { id: 1, effectiveDate: "2026-01-01", paceSecPerKm: 255, hr: 169 }, refs: REFS,
     crossMin: 0, lighterLast: false, goalKm: null, buildWeeksDone: 0, hardBefore: false,
-    longestKm: Math.round(km * 0.34), rung: 0, tempoPace: 275,
+    longestKm: Math.round(km * (o.tired ? 0.4 : 0.34)), rung: 0, tempoPace: 275,
     roles: raceRoles(weeks, "A"), race: { date: race, priority: "A" }, phase: phase(race, o.kind, { injury: !!o.injury, backOff: !!o.backOff }, o.step ?? 0),
   };
   return { seed, race, s: suggestBlock(seed) };
@@ -142,7 +144,6 @@ describe("the race phase in the plan", () => {
   });
 
   it("holds every step in an injury and changes nothing but those steps", () => {
-    // Both without the deep aim (an injury turns it off), so only the steps can differ.
     const calm = plan(45, { step: 1, backOff: true }), hurt = plan(45, { step: 1, injury: true });
     const sessions = (x: typeof calm) => x.s.weeks.flatMap((w) => w.items);
     // Same weeks, the key sessions on the same days, same km a week (a held step is shorter, so zone 2 may get one more run).
@@ -155,38 +156,48 @@ describe("the race phase in the plan", () => {
     expect(tags(hurt).length).toBeGreaterThan(0);
     for (const t of tags(hurt)) { expect(t.held).toBe(true); expect(t.step).toBeLessThanOrEqual(1); }
     expect(Math.max(...tags(calm).map((t) => t.step))).toBeGreaterThan(1);
-    // The deep aim is the next step's job; the form on race day still lands in the window.
+    // The form on race day still lands in the window.
     expect(hurt.s.eval.race?.form).toBeGreaterThanOrEqual(COACH.race.low);
   });
 
-  describe("the deep aim in the last two build weeks", () => {
-    // The last two build weeks before the taper: the lighter week 3 weeks out sits between them and the taper.
-    const builds = (x: ReturnType<typeof plan>) => x.s.weeks.map((w, i) => ({ ...w, i })).filter((w, _i, all) => w.role === "build" && w.i < all.find((y) => y.role === "taper")!.i).slice(-2);
+  describe("the taper entry: form at −10 % or better when the taper starts", () => {
+    // The lighter week right before the taper, 3 weeks out.
+    const pre = (x: ReturnType<typeof plan>) => x.s.weeks.findIndex((w, i) => w.role === "lighter" && x.s.weeks[i + 1]?.role === "taper");
 
-    it("goes deeper for a calm runner, inside the cap and the aim, and says so as a try", () => {
-      const calm = plan(45), plain = plan(45, { backOff: true });
-      const deep = builds(calm), flat = builds(plain);
-      expect(deep).toHaveLength(2);
-      expect(calm.s.tries.some((t) => t.id === "deep")).toBe(true);
-      deep.forEach((w, k) => {
-        expect(w.targetKm).toBeLessThanOrEqual(w.cap);
-        expect(w.targetKm).toBeGreaterThanOrEqual(flat[k].targetKm);
-        expect(calm.s.eval.weeks[w.i].lowPct).toBeGreaterThanOrEqual(RACE_PHASE.deepAim);
+    for (const km of [40, 60, 80]) {
+      it(`at ${km} km a week, tired, six weeks out: the week before the taper steps down far enough, at most to ${tune().lighter.beforeTaperMin * 100} % of the week before`, () => {
+        const x = plan(km, { weeks: 6, tired: true });
+        const p = pre(x);
+        expect(p).toBeGreaterThan(0);
+        const w = x.s.weeks, e = x.s.eval.weeks;
+        expect(e[p].formPct).toBeGreaterThanOrEqual(RACE_PHASE.taperEntry);
+        expect(w[p].targetKm).toBeLessThanOrEqual(w[p - 1].targetKm * tune().lighter.beforeTaper + 0.5);
+        expect(w[p].targetKm).toBeGreaterThanOrEqual(Math.floor(w[p - 1].targetKm * tune().lighter.beforeTaperMin * 2) / 2 - 0.5);
+        // The taper week is a step down from the week before it, and race-day form lands in its window.
+        expect(w[p + 1].targetKm).toBeLessThanOrEqual(w[p].targetKm * TAPER.stepDown + 0.5);
+        expect(x.s.eval.race!.form).toBeGreaterThanOrEqual(COACH.race.low);
+        expect(x.s.eval.race!.form).toBeLessThanOrEqual(COACH.race.high);
       });
-      expect(deep.reduce((a, w) => a + w.targetKm, 0)).toBeGreaterThan(flat.reduce((a, w) => a + w.targetKm, 0));
-      // Nothing else moves: the weeks before the two stay as they were, and race-day form is still in its window.
-      expect(calm.s.weeks.slice(0, deep[0].i).map((w) => w.targetKm)).toEqual(plain.s.weeks.slice(0, deep[0].i).map((w) => w.targetKm));
-      expect(calm.s.eval.race!.form).toBeGreaterThanOrEqual(COACH.race.low);
-      expect(calm.s.eval.race!.form).toBeLessThanOrEqual(COACH.race.high);
+    }
+
+    it("says so as a try, and the build weeks never go under the peak block's first", () => {
+      const x = plan(60, { weeks: 6, tired: true });
+      expect(x.s.tries.some((t) => t.id === "entry")).toBe(true);
+      // Under 90 % of the week before: the step down is real.
+      const q = pre(x);
+      expect(x.s.weeks[q].targetKm).toBeLessThan(x.s.weeks[q - 1].targetKm * tune().lighter.beforeTaper);
+      const p = pre(x);
+      const builds = x.s.weeks.slice(0, p).map((w, i) => ({ ...w, i })).filter((w) => w.role === "build").slice(-3);
+      for (const w of builds.slice(1)) expect(w.targetKm).toBeGreaterThanOrEqual(builds[0].targetKm);
     });
 
-    it("is off with back-off (pain or missed paces) or injury, and for a half or marathon only", () => {
-      const plain = plan(45, { backOff: true });
-      expect(plain.s.tries.some((t) => t.id === "deep")).toBe(false);
-      expect(plan(45, { injury: true }).s.tries.some((t) => t.id === "deep")).toBe(false);
-      expect(plan(45, { injury: true }).s.weeks.map((w) => w.targetKm)).toEqual(plain.s.weeks.map((w) => w.targetKm));
-      const none = suggestBlock({ ...plan(45).seed, phase: undefined });
-      expect(none.tries.some((t) => t.id === "deep")).toBe(false);
+    it("is not needed when form is already back, and leaves the week alone when the runner fixed it", () => {
+      expect(plan(60).s.tries.some((t) => t.id === "entry")).toBe(false);
+      const x = plan(60, { weeks: 6, tired: true });
+      const p = pre(x);
+      const fixedKm = x.s.weeks.map((w, i) => (i === p ? x.s.weeks[p - 1].targetKm * 0.9 : undefined)) as number[];
+      const s = suggestBlock({ ...x.seed, fixedKm });
+      expect(s.weeks[p].targetKm).toBe(fixedKm[p]);
     });
   });
 });
