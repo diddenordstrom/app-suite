@@ -28,6 +28,8 @@ export const userSettings = sqliteTable("user_settings", {
   approach: text("approach").notNull().default("normal"),
   /** Guided tours this user has finished or closed, comma-separated ids. */
   toursSeen: text("tours_seen").notNull().default(""),
+  /** The weather add-on: look up the weather during runs from Open-Meteo (docs/decisions/fartlek-weather.md). Opt-in. */
+  weather: integer("weather", { mode: "boolean" }).notNull().default(false),
 });
 
 /** Garmin personal API key, AES-256-GCM encrypted (D24). Never returned to the client. */
@@ -121,6 +123,33 @@ export const activities = sqliteTable("activities", {
   /** The runner answered "no" to "Was this a race?" (docs/decisions/fartlek-race-results.md). */
   notRace: integer("not_race", { mode: "boolean" }).notNull().default(false),
 }, (t) => [primaryKey({ columns: [t.userId, t.id] }), index("activities_user_date").on(t.userId, t.date)]);
+
+/**
+ * Weather during a run (docs/decisions/fartlek-weather.md): Open-Meteo's model values at the start
+ * position, a sample every 10 minutes (`samples`, JSON) and their summary. The position itself is not
+ * kept. `status` is ok, none (no position: treadmill, manual) or error (tried `tries` times).
+ */
+export const activityWeather = sqliteTable("activity_weather", {
+  userId: userRef(),
+  activityId: text("activity_id").notNull(),
+  status: text("status").notNull(),
+  source: text("source"),
+  fetchedAt: integer("fetched_at").notNull(),
+  tries: integer("tries").notNull().default(1),
+  error: text("error"),
+  tempC: real("temp_c"),
+  tempStartC: real("temp_start_c"),
+  tempEndC: real("temp_end_c"),
+  dewC: real("dew_c"),
+  humidity: integer("humidity"),
+  feelsC: real("feels_c"),
+  windMs: real("wind_ms"),
+  gustMs: real("gust_ms"),
+  windDir: integer("wind_dir"),
+  precipMm: real("precip_mm"),
+  cloudPct: integer("cloud_pct"),
+  samples: text("samples"),
+}, (t) => [primaryKey({ columns: [t.userId, t.activityId] })]);
 
 /** Best distance per fixed duration of a run (shared/bestefforts.ts), extracted from its stream. */
 export const bestEfforts = sqliteTable("best_efforts", {

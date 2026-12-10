@@ -16,7 +16,7 @@ In December 2026 the next connection was weighed (see [fartlek-connectors](fartl
 - **Apple Health** only through a Shortcuts automation posting to Fartlek. Shortcuts gives a workout's totals but no laps or stream, so most of the analysis has nothing to work on, and Apple's HRV (SDNN) is not Garmin's (rMSSD). Only worth it if an Apple Watch runner asks; a FIT export app (HealthFit and the like) to the FIT upload or intervals.icu already works better.
 - **A calendar feed** needs no outside service, is cheap to build and is used daily: the coming sessions show up next to everything else in the phone's calendar. Chosen.
 
-Weather at the start of a run (Open-Meteo, no key) is the next candidate: it explains heavy days and could correct threshold and critical-speed readings in heat. Not built; the run's position would be used for the lookup and not stored.
+Weather during runs (Open-Meteo, no key) was the next one; see [fartlek-weather](fartlek-weather.md).
 
 ## How it works
 

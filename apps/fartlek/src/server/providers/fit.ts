@@ -21,6 +21,7 @@ interface LapMesg {
 interface RecordMesg {
   /** Undocumented field 140: grade-adjusted speed in mm/s (what Garmin Connect shows as GAP). */
   140?: number;
+  positionLat?: number; positionLong?: number;
   timestamp?: Date; heartRate?: number; enhancedSpeed?: number; speed?: number; enhancedAltitude?: number; altitude?: number; cadence?: number; fractionalCadence?: number;
 }
 
@@ -133,6 +134,7 @@ export function watchZonesFromFit(bytes: Uint8Array): WatchZones | null {
 }
 
 interface SessionMesg {
+  startPositionLat?: number; startPositionLong?: number;
   startTime?: Date; timestamp?: Date; totalTimerTime?: number; totalElapsedTime?: number; totalDistance?: number;
   avgHeartRate?: number; maxHeartRate?: number; totalAscent?: number; sport?: string | number; subSport?: string | number;
 }
@@ -197,4 +199,27 @@ export function fitSummary(bytes: Uint8Array): FitSummary {
     elevationGain: round(s?.totalAscent),
     zoneSecs,
   };
+}
+
+/** FIT positions are semicircles: 2^31 of them make 180 degrees. */
+const SEMICIRCLE = 180 / 2 ** 31;
+
+/** Where and when a run happened, for the weather lookup (server/weather.ts); null without a position (treadmill, indoor). */
+export interface FitPlace { lat: number; lon: number; startMs: number; endMs: number }
+
+export function fitPlace(bytes: Uint8Array): FitPlace | null {
+  const decoder = new Decoder(FitStream.fromByteArray(Array.from(extractFit(bytes))));
+  if (!decoder.isFIT()) throw new Error("not a FIT file");
+  const { messages } = decoder.read();
+  const s = ((messages.sessionMesgs ?? []) as SessionMesg[])[0];
+  const records = ((messages.recordMesgs ?? []) as RecordMesg[]).filter((r) => r.timestamp);
+  const first = records.find((r) => r.positionLat != null && r.positionLong != null);
+  const lat = s?.startPositionLat ?? first?.positionLat, lon = s?.startPositionLong ?? first?.positionLong;
+  const start = s?.startTime ?? records[0]?.timestamp;
+  if (lat == null || lon == null || !start) return null;
+  const elapsed = s?.totalElapsedTime;
+  const endMs = elapsed ? start.getTime() + elapsed * 1000 : (s?.timestamp ?? records.at(-1)?.timestamp ?? start).getTime();
+  const deg = (v: number) => v * SEMICIRCLE;
+  if (Math.abs(deg(lat)) > 90 || Math.abs(deg(lon)) > 180) return null;
+  return { lat: deg(lat), lon: deg(lon), startMs: start.getTime(), endMs: Math.max(endMs, start.getTime()) };
 }

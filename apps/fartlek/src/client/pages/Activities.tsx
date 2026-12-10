@@ -13,6 +13,7 @@ import { EasyBadge, activityTypeName, fmtDay, painArea } from "../bits";
 import { t } from "../i18n";
 import type { ActivityDetail, ActivityRow } from "../types";
 import { Curves } from "../curves";
+import { WeatherCard } from "../weatheraddon";
 import { exName, setsText } from "../gymlog";
 import { PlannedCard, stepBands } from "../stepresults";
 import { fmtDuration } from "@/shared/format";
@@ -228,6 +229,8 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
         </Card>
       )}
       {data.detailStatus === "none" && a.isRun && <p className="text-sm text-muted-foreground">{t("activity.detailPending")}</p>}
+
+      {data.weather && <WeatherCard w={data.weather} />}
 
       {data.planned?.match && (
         <PlannedCard activityId={a.id} planned={data.planned} lapStarts={data.laps.map((l) => l.startS ?? null)} onChange={reload} />

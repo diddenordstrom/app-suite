@@ -12,6 +12,7 @@ import { parseFit } from "./providers/fit";
 import type { Provider, ProviderActivity, ProviderDetail } from "./providers/types";
 import { ensureEfforts } from "./efforts";
 import { ensureBands } from "./bands";
+import { ensureWeather } from "./weather";
 
 /**
  * Bump when the parsed detail changes shape. Activities stored with an older version are fetched
@@ -281,6 +282,8 @@ export function createSyncRunner(db: Db, config: Config, now: () => number = Dat
         mark(userId, name, true, null);
         ensureEfforts(db, userId, 3000);
         ensureBands(db, userId, 3000);
+        // The weather add-on looks up new runs in the background; the sync answers without waiting for it.
+        void ensureWeather(db, config, userId).catch((e) => console.warn(`weather failed: ${(e as Error).message}`));
         return { ok: true, result };
       } catch (e) {
         const error = (e as Error).message;

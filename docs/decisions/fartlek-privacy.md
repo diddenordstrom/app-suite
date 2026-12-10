@@ -3,7 +3,7 @@ title: Fartlek privacy: what is stored, export and account deletion
 summary: Settings explains in plain words what Fartlek stores (health data under the GDPR), why and on what basis, and gives the runner export (a ZIP), deletion of training data and deletion of the whole account
 type: decision
 status: accepted
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # Fartlek privacy: what is stored, export and account deletion
@@ -14,7 +14,7 @@ Settled on 2026-12-09, ahead of the [closed beta](fartlek-beta.md): once people 
 
 - **A "Din data och integritet" section** (collapsed, `#privacy`) at the top of the Data card in Settings, linked from the Connections intro. Four short paragraphs, written to inform rather than scare:
   - **What**: runs and recovery from Garmin, intervals.icu or a file (pace, heart rate, cadence, curves, sleep, HRV, resting HR, VO2max) and what the runner types in (plan, races, weight, pain notes). It names these as health data.
-  - **Why and on what basis**: only to show the runner's training and plan; not sold, not used for ads, not shared; workouts go to intervals.icu only when turned on. The basis is consent (GDPR art. 9.2 a, explicit consent for health data), given by connecting a source or uploading a file.
+  - **Why and on what basis**: only to show the runner's training and plan; not sold, not used for ads, not shared; workouts go to intervals.icu only when turned on, and with the weather add-on on, each outdoor run's start point (rounded to about 1 km) and time go to Open-Meteo ([fartlek-weather](fartlek-weather.md)). The basis is consent (GDPR art. 9.2 a, explicit consent for health data), given by connecting a source or uploading a file.
   - **Where and for how long**: one database on the server, traffic through Cloudflare, keys encrypted; kept until deleted, nightly backups 14 days ([backup.sh](../../deploy/backup.sh)).
   - **Rights**: see, download, correct, delete; disconnecting withdraws consent for new data; complaints to IMY.
   - **Who is responsible**: the controller's name and contact from `PRIVACY_CONTROLLER`, a Komodo variable so the name stays out of the public repo. Without it (a self-hosted copy) the text says it is whoever runs the server.
