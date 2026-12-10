@@ -1,0 +1,26 @@
+---
+title: Fartlek's planner is held to an edge-case matrix with a ratchet baseline
+summary: 264 simulated roads (11 made-up runners × a half and a marathon × 8–40 weeks × followed or planned ahead) are checked against coach's rules in npm run check; a road may only have the flags its baseline lists, so the engine can't silently get worse, and the baseline is tightened after each fix
+type: decision
+status: accepted
+updated: 2026-12-10
+---
+
+# Fartlek's planner is held to an edge-case matrix with a ratchet baseline
+
+Settled in a chat on 2026-12-10. The [plan simulator](fartlek-simulator.md) only ran the roads someone asked about, and a flat road for a runner planning ahead (see [race plan skeleton](fartlek-race-plan-skeleton.md), the break rule) went unnoticed until a person clicked through it.
+
+## Decided
+
+- **The matrix.** [edgecases.ts](../../apps/fartlek/src/server/edgecases.ts) simulates 11 runners (no history, 10, 20, 40, 60, 80, 100 and 130 km a week, a comeback after four weeks off, an erratic one and one with a single spike week), each toward an A half and an A marathon 8, 12, 16, 20, 28 and 40 weeks out, both followed (every session run as planned) and planned ahead (block after block with nothing run, the simulator's `follow: false`). `npm run edge -w apps/fartlek` prints it; `--json <dir>` writes it for a page.
+- **The rules** are what a coach would see at a glance, generous on purpose: no progression over the road, a build week jumping more than 30 %, a lighter or taper week longer than the week before, a build week falling 20 %, a long run over half the week, a longest run too short (under 24 km before a marathon, 12 before a half) or too long (over 36 or 24), form past −40 % at the end of a week or −55 % on a day, race-day form outside 0–25, a peak week too low for the distance or over three times the start. A flag is worth a look, not always a fault.
+- **A ratchet, not a target.** [edge-baseline.json](../../apps/fartlek/src/server/edge-baseline.json) lists the flags each road has today. The `edgecases*.test.ts` files, run by `npm run check` in four groups side by side (about 30 s), fail when a road gets a flag its baseline doesn't list, and report the flags that went away. After a fix, tighten the baseline with `npm run edge -w apps/fartlek -- --baseline`. Loosen it only on purpose, with the reason in the commit.
+
+## Why
+
+- A fixed threshold per rule would either fail today or allow what is wrong today to get worse. A per-road baseline holds every road at least where it is, and each fix makes the bar higher.
+
+## Open
+
+- The rules' thresholds are calibrated, not taken from studies; change them with the baseline in the same commit.
+- More runners (a 5-day 50 km runner with no long runs, an older or injury-prone runner) and other race distances can join the matrix as the engine learns them.

@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-10 · decision · Fartlek: the planner is held to an edge-case matrix ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: a race plan climbs one steady line to its peak ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: a break caps only the next block, not every block planned ahead ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: the taper starts at −10 % form or better, the deep aim is gone ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-10 · ingest · Research: a real Runna marathon plan and its plan lengths ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek gym: the week's gaps as extras ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek gym: upper body in a race's taper, Garmin gym activities count as done ([log/2026-12.md](log/2026-12.md))
-- 2026-12-10 · decision · Fartlek gym: no second full body, and "Bra gymmat idag" ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -39,6 +39,7 @@
 - [Fartlek plan as a calendar subscription](decisions/fartlek-calendar-feed.md): A secret iCalendar link per user that Apple, Google and Outlook calendars poll; planned sessions and races as all-day events; why this before Strava or Apple Health _(decision · accepted · 2026-12-09)_
 - [Fartlek connections, FIT upload and data sources beyond Garmin](decisions/fartlek-connectors.md): Settings has one Connections section, one row per service in two groups (runs in, workouts out); how an uploaded FIT file becomes an activity and merges with Garmin's copy; intervals.icu as a stand-in source for Garmin; Strava and Apple Health later _(decision · accepted · 2026-12-09)_
 - [Fartlek's cross-training sessions name their sport, and every session type has an icon](decisions/fartlek-cross-sports.md): A planned cross session can be swim, bike, elliptical, row, ski, yoga or other; it is only a label and icon except yoga, which carries no load; plan and activity lists show a line icon in the type's colour instead of a dot _(decision · accepted · 2026-12-07)_
+- [Fartlek's planner is held to an edge-case matrix with a ratchet baseline](decisions/fartlek-edge-matrix.md): 264 simulated roads (11 made-up runners × a half and a marathon × 8–40 weeks × followed or planned ahead) are checked against coach's rules in npm run check; a road may only have the flags its baseline lists, so the engine can't silently get worse, and the baseline is tightened after each fix _(decision · accepted · 2026-12-10)_
 - [Fartlek judges form as a share of fitness, and as a guard rather than a target](decisions/fartlek-form-relative.md): Form bands (fresh, building, heavy) are judged on (fitness − fatigue) / fitness, as intervals.icu does, instead of Friel's absolute TSB; a week above the build band is "calm" and fine, and the engines no longer add load to reach it _(decision · accepted · 2026-11-30)_
 - [Fartlek keeps form in one build window, and lighter weeks recover to its top](decisions/fartlek-form-window.md): The build band is −10 % to −30 % of fitness everywhere (charts and guards); a lighter week ends back at −10 %, made lighter than 70 % when that doesn't get there; a block that starts within 5 points of −30 % starts lighter; plus what was agreed for the long-term marathon engine and not built yet _(decision · accepted · 2026-12-02)_
 - [Fartlek "Mål till plan": from a goal to a plan in two minutes, on Garmin history](decisions/fartlek-goal-to-plan.md): Plan for the first screen a new runner meets (race or time goal, date, run days), built on Garmin history: phases with the first block concrete, beside "Skapa block _(decision · accepted · 2026-12-08)_
