@@ -3,7 +3,7 @@ title: Fartlek gets a race-specific phase for the marathon and half, built from 
 summary: The last 8 weeks before an A-race marathon or half replace generic quality with race-pace sessions from a catalogue of blueprints in the repo, scaled to the runner; MP comes from today's prediction and is locked for the phase; the last build weeks may aim deep in the existing form band; real injury stops progression; no guard is loosened
 type: decision
 status: accepted
-updated: 2026-12-07
+updated: 2026-12-10
 ---
 
 # Fartlek gets a race-specific phase for the marathon and half, built from blueprints that scale per runner
@@ -117,10 +117,13 @@ export function compileBlueprint(bp, step, c: { longKm?: number; weekKm: number;
 | W7 build | mp-long / mp-alternations | hmp-fast-finish / hmp-alternations |
 | W6 build | fast-finish (first 30–32 km chance) / mp-tempo | hmp-progressive / hmp-repeats |
 | W5 lighter | easy long / mp-tempo held ×0.7 | easy / hmp-repeats held ×0.7 |
+
 | W4 build, deep | fast-finish (second 30–32 km chance) / mp-alternations | hmp-fast-finish / hmp-alternations |
 | W3 build, deep | mp-long (peak MP) / mp-tempo | hmp-progressive / hmp-repeats |
 | W2 taper | easy long / dress-rehearsal on the run day nearest race − 10 (race − 13 to − 9) | easy / hmp-repeats held ×0.6 |
 | W1 race | as today (the sharpener) | as today |
+
+*Changed 2026-12-10 ([peak week](fartlek-peak-week.md)): the lighter weeks are W7 and W3 (held ×0.7 and ×0.9), W8, W6, W5 and W4 are builds, the peak MP long run is W4; the table above is the schedule as first written.*
 
 - **Under 60 km a week:** the long run and the quality slot are the only quality sessions, with no threshold ladder.
 - **At 60 km or more:** build weeks with at least 5 run days keep the ladder rung as a third session, within `withinQuality`.
@@ -172,7 +175,7 @@ racePace({ distanceKm, predMp, predHmp, csMps, goalSeconds, thresholdPace }) →
    - Add `shared/blueprints.ts`, `PHASE_SCHEDULE`, and in `shared/racephase.ts`:
      ```ts
      RACE_PHASE = { weeks: 8, highKm: 60, warn: { weekKm: 40, longKm: 25 }, mpCapOfCs: 0.94, askPct: 0.03,
-       noMoveDays: 21, deepAim: -25, paceMissShare: 0.5, injury: { level: 8, repeatLevel: 5, repeatDays: 3, windowDays: 7 } }
+       noMoveDays: 21, taperEntry: -10, paceMissShare: 0.5, injury: { level: 8, repeatLevel: 5, repeatDays: 3, windowDays: 7 } }
      ```
    - Done when `blueprints.test.ts` checks:
      - ids are unique and `entryHigh` is inside the steps;
@@ -204,10 +207,10 @@ racePace({ distanceKm, predMp, predHmp, csMps, goalSeconds, thresholdPace }) →
      - the scenarios output has been reviewed.
 5. **Injury stop.** *Built.* Held means the blueprint stays at the step it is at and is tagged `h`, at full size (a lighter week's scaling is separate). The offer is a card on the Blocks page, shown only while a phase is on; its button opens the existing lighter re-plan of the running block. `PhaseSeed.injury` is set from the same check.
    - Add `injuryStop(pain, today)` in `shared/recovery.ts`. It fires on pain of level 8 or more in the last 7 days, or of level 5 or more on 3 different days within 7.
-   - `server/racephase.ts` reads `repo.listPain`. When it fires, every step is held and the deep aim is off.
+   - `server/racephase.ts` reads `repo.listPain`. When it fires, every step is held (the deep aim it also turned off is gone, see below).
    - GETs return `injury`, and the client offers the existing re-plan (`/blocks/:id/replan?light=1`). The runner chooses; readiness alone never re-plans.
    - Done when there are tests at both limits, and a test that nothing but the held steps changes.
-6. **Deep aim in the last two build weeks.** *Built.* The deep aim only runs with a phase (an A marathon or half). `PhaseSeed.backOff` is set from pain of level 5 or more in the last 7 days, or from under half of the judged work reps in target in either of the last two run tagged sessions (`backOffNow`). When the taper can't land race-day form in `COACH.race` on the deeper weeks, the plain weeks stay. The page is built.
+6. **Deep aim in the last two build weeks.** *Built, then replaced on 2026-12-10 by the taper entry ([peak week](fartlek-peak-week.md)): the taper starts at −10 % form or better, and the aim is gone.* As it was: The deep aim only runs with a phase (an A marathon or half). `PhaseSeed.backOff` is set from pain of level 5 or more in the last 7 days, or from under half of the judged work reps in target in either of the last two run tagged sessions (`backOffNow`). When the taper can't land race-day form in `COACH.race` on the deeper weeks, the plain weeks stay. The page is built.
    - In `suggestBlock`, before `taperFit`: for the two build weeks right before the first taper week, when there is no back-off or injury, bisect km between the planned km and the week's cap for the largest km whose deepest form is −25 % or higher and is not too hard. Add the try id `"deep"`.
    - Revert if race-day form then leaves `COACH.race`.
    - Leave `COACH.floor`, `rampRisk`, `weekGrowth`, `floorFor`, `fitWeeks` and the spike rule untouched.

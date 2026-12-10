@@ -76,7 +76,7 @@ export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void;
   const name = typed ?? (rp && nowChunks[0] ? chunkName(nowChunks[0], rp) : t("blk.focusDefault"));
   // Two race blocks planned together (the last build and the form peak): the title names both, with their rhythms.
   const titleName = nowChunks.length > 1
-    ? nowChunks.map((c, i) => chunkTitle(c, i === 0 ? name.trim() || t("blk.focusDefault") : c.kind === "peak" ? t("be.race.peakShort") : chunkName(c, rp!))).join(" + ")
+    ? nowChunks.map((c, i) => chunkTitle(c, i === 0 ? name.trim() || t("blk.focusDefault") : c.kind === "peak" ? t("be.race.peakShort") : c.kind === "taper" ? t("be.race.taperShort") : chunkName(c, rp!))).join(" + ")
     : name.trim() || t("blk.focusDefault");
   const title = step !== "start" && step !== "extra" && ok ? t("be.titleWeeks", { name: titleName, from: weekNumber(ok.startWeek), to: weekNumber(lastWeekOf(ok.seed)) }) : t("be.title");
   const picker = data ? <StartPicker value={data.startWeek} first={data.earliest} today={data.today} onChange={setStart} busy={loading} /> : null;
@@ -186,7 +186,7 @@ const chunkTitle = (c: RaceChunk, name: string) => {
 };
 
 /** A race plan's block name: "Formtopp <race>" for the form peak, "Uppbyggnad" and "I fas" for those before it. */
-const chunkName = (c: RaceChunk, rp: RacePlan) => (c.kind === "peak" ? t("be.race.peakName", { name: rp.race.name }) : t(c.kind === "build" ? "be.race.buildName" : "be.race.inPhaseName"));
+const chunkName = (c: RaceChunk, rp: RacePlan) => (c.kind === "peak" ? t("be.race.peakName", { name: rp.race.name }) : c.kind === "taper" ? t("be.race.taperName", { name: rp.race.name }) : t(c.kind === "build" ? "be.race.buildName" : "be.race.inPhaseName"));
 
 /* ---------- Step 1: where the runner stands, and the block's frame ---------- */
 

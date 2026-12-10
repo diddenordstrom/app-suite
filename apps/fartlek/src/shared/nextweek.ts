@@ -234,13 +234,13 @@ export const spikeMax = (longestKm: number, limit: number = NEXT.spike) => half(
 
 /**
  * The long run on its ladder: the longest run of the last 30 days + 1 km, no more than 10 % over it, under the
- * ceiling (`marathon`: the longer time limit of a marathon plan); 70 % of it in a lighter week. A missed long run leaves the longest as it was, so the step repeats.
+ * ceiling (`marathon`: the longer time limit of a marathon plan); 70 % of it in a lighter week (`lighterShare`, 90 % right before the taper). A missed long run leaves the longest as it was, so the step repeats.
  * Null without a run in the window (the long run is then a share of the week).
  */
-export function longRun(longestKm: number, lighter: boolean, easyPace: number | null, anyKm = longestKm, marathon = false): LongPlan | null {
+export function longRun(longestKm: number, lighter: boolean, easyPace: number | null, anyKm = longestKm, marathon = false, lighterShare = tune().lighter.long): LongPlan | null {
   if (longestKm <= 0) return null;
   let km: number, why: LongWhy;
-  if (lighter) { km = half(longestKm * tune().lighter.long); why = "lighter"; }
+  if (lighter) { km = half(longestKm * lighterShare); why = "lighter"; }
   else {
     // `anyKm`: the longest run of any kind, when it is known apart from the longest long run (a planned block).
     const step = longestKm + Math.max(tune().long.stepMinKm, longestKm * tune().long.stepShare), spike = Math.max(longestKm, anyKm) * (1 + NEXT.spike);

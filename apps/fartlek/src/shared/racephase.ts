@@ -21,8 +21,8 @@ export const RACE_PHASE = {
   mpCapOfCs: 0.94,
   /** Goal and prediction further apart than this share make the engine ask which to train for. */
   askPct: 0.03,
-  /** Form (%) the two build weeks before the taper aim at. */
-  deepAim: -25,
+  /** Form (%) at the end of the lighter week right before an A race's taper, at least (docs/decisions/fartlek-peak-week.md). */
+  taperEntry: -10,
   /** Under this share of judged work reps in target in a key session counts as missed paces. */
   paceMissShare: 0.5,
   /**

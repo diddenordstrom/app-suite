@@ -582,8 +582,9 @@ describe("api", () => {
     const s = await g<S2>(a, `/api/plan/block-suggest?startWeek=${S}`);
     expect(s.ok).toBe(true);
     expect(s.road!.weeks).toHaveLength(16 + 4);
-    expect(s.road!.weeks.slice(0, 4).map((w) => w.source)).toEqual(["now", "now", "now", "now"]);
-    expect(s.road!.weeks.slice(4).every((w) => w.source === "skeleton" && (w.km ?? 0) > 0)).toBe(true);
+    // 16 weeks out the front block is 2 weeks (1:1), then three 3:1 blocks and the 0:2 taper (docs/decisions/fartlek-peak-week.md).
+    expect(s.road!.weeks.slice(0, 2).map((w) => w.source)).toEqual(["now", "now"]);
+    expect(s.road!.weeks.slice(2).every((w) => w.source === "skeleton" && (w.km ?? 0) > 0)).toBe(true);
     expect(s.racePlan!.chunks[0].blockKind).toBe("base");
 
     // A target set before in one of the block's weeks goes; the block's weeks hold the block's targets.
@@ -597,7 +598,7 @@ describe("api", () => {
     expect(made.planBefore).toEqual([]);
     const rows = repo.planWeeksOf(db, 1, race.id);
     expect(rows).toHaveLength(20);
-    expect(rows.slice(0, 4).every((x) => x.km == null)).toBe(true);
+    expect(rows.slice(0, 2).every((x) => x.km == null)).toBe(true);
     const targets = repo.getTargets(db, 1, S, addDays(S, 21));
     expect(targets.get(w2)?.note).not.toBe("old");
     expect(targets.get(w2)?.km).not.toBe(99);

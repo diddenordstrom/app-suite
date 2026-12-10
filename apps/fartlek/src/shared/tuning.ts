@@ -21,8 +21,12 @@ export const TUNE = {
    * Each week is still held to its safe cap, so `to` never outruns the growth rules.
    */
   ramp: { from: 1, to: 1.1 },
-  /** A lighter week: this share of the week before's km, and of the long run before it. */
-  lighter: { volume: 0.7, long: 0.7 },
+  /**
+   * A lighter week: this share of the week before's km, and of the long run before it. The lighter week right before an A race's
+   * taper keeps `beforeTaper` of the week before's km, and goes down to `beforeTaperMin` when form would start the taper under
+   * `RACE_PHASE.taperEntry` (docs/decisions/fartlek-peak-week.md).
+   */
+  lighter: { volume: 0.7, long: 0.7, beforeTaper: 0.9, beforeTaperMin: 0.75 },
   /**
    * The long run as a share of the week falls as the week grows: `floorShare + extraShare × e^(−(km − 20) / kmScale)`,
    * at most `maxShare` (30 km a week → 46 %, 50 → 39 %, 70 → 36 %, 90 → 33 %). A planned block's long run stops
@@ -50,13 +54,14 @@ export const TUNE = {
  * week. `cut`: how much the volume drops, from Bosquet 2007 (−40 to −60 %); the Races page suggests that range.
  * `depths`: what the engine tries before an A race, shallow to deep, as [taper week, race week] shares of the peak week:
  * the race week walks the same cut range in `stepPct` steps (one step past its deep end), the taper week `gapPct` above it.
+ * `stepDown`: a taper week is at most this share of the week before it, so it is always a step down (docs/decisions/fartlek-peak-week.md).
  */
 export const TAPER = (() => {
   const weeks = 2, cut = [0.4, 0.6] as const, stepPct = 5, gapPct = 20;
   const depths: [number, number][] = [];
   // In whole percent, so the shares are exactly 0.8, 0.6 … and not 0.6000000000000001.
   for (let race = Math.round((1 - cut[0]) * 100); race >= Math.round((1 - cut[1]) * 100) - stepPct; race -= stepPct) depths.push([(race + gapPct) / 100, race / 100]);
-  return { weeks, cut, depths };
+  return { weeks, cut, depths, stepDown: 0.9 };
 })();
 
 type Numbers<T> = { [K in keyof T]: T[K] extends number ? number : Numbers<T[K]> };
@@ -67,7 +72,7 @@ export type TuningOverrides = Partials<typeof TUNE>;
 /** What each number may be set to, and the step an input moves by. */
 export const TUNE_RANGE = {
   ramp: { from: { min: 0.8, max: 1, step: 0.01 }, to: { min: 1, max: 1.15, step: 0.01 } },
-  lighter: { volume: { min: 0.5, max: 0.9, step: 0.05 }, long: { min: 0.5, max: 0.9, step: 0.05 } },
+  lighter: { volume: { min: 0.5, max: 0.9, step: 0.05 }, long: { min: 0.5, max: 0.9, step: 0.05 }, beforeTaper: { min: 0.7, max: 1, step: 0.05 }, beforeTaperMin: { min: 0.5, max: 0.9, step: 0.05 } },
   long: {
     floorShare: { min: 0.2, max: 0.4, step: 0.01 }, extraShare: { min: 0, max: 0.3, step: 0.01 }, kmScale: { min: 10, max: 100, step: 5 },
     maxShare: { min: 0.4, max: 0.7, step: 0.01 }, stepShare: { min: 0, max: 0.1, step: 0.01 }, stepMinKm: { min: 0.5, max: 2, step: 0.5 },

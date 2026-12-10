@@ -18,8 +18,8 @@ describe("runner profile", () => {
   });
 
   it("careful builds race blocks in 2:1, others in 3:1", () => {
-    expect(raceChunks(10).map((c) => c.weeks)).toEqual([2, 4, 4]);
-    expect(raceChunks(10, true).map((c) => c.weeks)).toEqual([3, 3, 4]);
+    expect(raceChunks(10).map((c) => c.weeks)).toEqual([4, 4, 2]);
+    expect(raceChunks(10, true).map((c) => c.weeks)).toEqual([2, 3, 3, 2]);
     expect(raceChunks(10, true)[1].roles).toEqual(["build", "build", "lighter"]);
     expect(raceRoles(7, "B", false, true)).toEqual(["build", "build", "lighter", "build", "build", "lighter", "race"]);
   });
@@ -37,13 +37,13 @@ describe("runner profile", () => {
     expect(await target("experienced")).toBe(30);
   });
 
-  it("saves a race plan's one-week front block (13 weeks out = 1 + 4 + 4 + 4)", async () => {
+  it("saves a race plan's one-week front block (11 weeks out = 1 + 4 + 4 + 2)", async () => {
     type Sug = { startWeek: string; suggestion: { weeks: { items: unknown[] }[] }; replaces: { id: number }[]; racePlan: { chunks: { weeks: number }[] } | null };
     const app = createApp(createDb(":memory:"), config);
     const start = (await (await app.request("/api/plan/block-suggest?weeks=4")).json() as Sug).startWeek;
-    await app.request("/api/races", send({ name: "Halvmaran", date: addDays(start, 12 * 7 + 5), distanceKm: 21.0975, priority: "A" }));
+    await app.request("/api/races", send({ name: "Halvmaran", date: addDays(start, 10 * 7 + 5), distanceKm: 21.0975, priority: "A" }));
     const s = await (await app.request("/api/plan/block-suggest?weeks=4")).json() as Sug;
-    expect(s.racePlan?.chunks.map((c) => c.weeks)).toEqual([1, 4, 4, 4]);
+    expect(s.racePlan?.chunks.map((c) => c.weeks)).toEqual([1, 4, 4, 2]);
     expect(s.suggestion.weeks).toHaveLength(1);
     const r = await app.request("/api/plan/block-suggest", send({ startWeek: s.startWeek, weeks: s.suggestion.weeks.map((w) => w.items), roles: ["build"], blocks: [{ weeks: 1, kind: "base", name: "I fas" }], name: "I fas", replace: s.replaces.map((x) => x.id) }));
     expect(r.status).toBe(200);

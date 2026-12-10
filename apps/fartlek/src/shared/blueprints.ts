@@ -117,21 +117,21 @@ const wk = (long: BlueprintId | null, quality: PhaseSlot | BlueprintId | null): 
 export const PHASE_SCHEDULE: Record<"marathon" | "half", Record<number, PhaseWeek>> = {
   marathon: {
     8: wk("progressive-long", "mp-tempo"),
-    7: wk("mp-long", "mp-alternations"),
-    6: wk("fast-finish-long", "mp-tempo"), // first 30–32 km chance
-    5: wk(null, { id: "mp-tempo", held: 0.7 }), // lighter
-    4: wk("fast-finish-long", "mp-alternations"), // deep; second 30–32 km chance
-    3: wk("mp-long", "mp-tempo"), // deep; peak MP
+    7: wk(null, { id: "mp-tempo", held: 0.7 }), // lighter
+    6: wk("fast-finish-long", "mp-alternations"), // first 30–32 km chance
+    5: wk("progressive-long", "mp-tempo"),
+    4: wk("mp-long", "mp-alternations"), // deep; peak MP; second 30–32 km chance
+    3: wk(null, { id: "mp-tempo", held: 0.9 }), // lighter, a small step down before the taper
     2: wk(null, { id: "dress-rehearsal", daysOut: 10 }), // taper; run day nearest race − 10 (race − 13 to − 9)
     1: wk(null, null),
   },
   half: {
     8: wk("hmp-progressive-long", "hmp-repeats"),
-    7: wk("hmp-fast-finish-long", "hmp-alternations"),
-    6: wk("hmp-progressive-long", "hmp-repeats"),
-    5: wk(null, { id: "hmp-repeats", held: 0.7 }), // lighter
+    7: wk(null, { id: "hmp-repeats", held: 0.7 }), // lighter
+    6: wk("hmp-fast-finish-long", "hmp-alternations"),
+    5: wk("hmp-progressive-long", "hmp-repeats"),
     4: wk("hmp-fast-finish-long", "hmp-alternations"), // deep
-    3: wk("hmp-progressive-long", "hmp-repeats"), // deep
+    3: wk(null, { id: "hmp-repeats", held: 0.9 }), // lighter, a small step down before the taper
     2: wk(null, { id: "hmp-repeats", held: 0.6 }), // taper
     1: wk(null, null),
   },

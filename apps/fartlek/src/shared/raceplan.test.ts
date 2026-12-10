@@ -67,14 +67,14 @@ describe("chunk kinds", () => {
       let at = 0;
       return raceChunks(n).map((c) => { const k = chunkKind(phases.slice(at, at + c.weeks) as PlanPhase[]); at += c.weeks; return k; });
     };
-    expect(kinds(12, "marathon")).toEqual(["build", "specific", "specific"]);
-    expect(kinds(16, "marathon")).toEqual(["base", "build", "specific", "specific"]);
-    expect(kinds(20, "marathon")).toEqual(["base", "base", "build", "specific", "specific"]);
-    expect(kinds(28, "marathon")).toEqual(["base", "base", "base", "build", "build", "specific", "specific"]);
-    expect(kinds(30, "marathon")).toEqual(["base", "base", "base", "base", "build", "build", "specific", "specific"]);
-    expect(kinds(8, "half")).toEqual(["build", "specific"]);
-    expect(kinds(12, "half")).toEqual(["base", "build", "specific"]);
-    expect(kinds(16, "half")).toEqual(["base", "build", "specific", "specific"]);
+    expect(kinds(12, "marathon")).toEqual(["base", "build", "specific", "specific"]);
+    expect(kinds(16, "marathon")).toEqual(["base", "build", "build", "specific", "specific"]);
+    expect(kinds(20, "marathon")).toEqual(["base", "base", "build", "build", "specific", "specific"]);
+    expect(kinds(28, "marathon")).toEqual(["base", "base", "base", "build", "build", "specific", "specific", "specific"]);
+    expect(kinds(30, "marathon")).toEqual(["base", "base", "base", "build", "build", "specific", "specific", "specific"]);
+    expect(kinds(8, "half")).toEqual(["build", "specific", "specific"]);
+    expect(kinds(12, "half")).toEqual(["base", "build", "specific", "specific"]);
+    expect(kinds(16, "half")).toEqual(["base", "base", "build", "specific", "specific"]);
   });
 });
 
@@ -96,24 +96,25 @@ describe("projectSkeleton", () => {
     const sk = projectSkeleton(golden());
     const got = sk.weeks.map((w) => `${w.wip > 0 ? w.wip : "rec"} ${w.role === "build" ? "b" : w.role === "lighter" ? "l" : w.role} ${w.km} ${w.longKm}`);
     expect(got).toEqual([
-      // The long run follows the marathon's track (docs/decisions/fartlek-marathon-long-run-plan.md): 27 km at wip 12, the rung
-      // before 30 at wip 11 and 30+ at 10, 6 and 4 (32 where the week carries it at half), 27 at wip 3, 40 % of the week between.
-      "16 b 45 20", "15 b 49.5 22", "14 b 54 24", "13 l 37.5 16", "12 b 54 26.5", "11 b 57.5 27.5", "10 b 60 30", "9 l 42 17.5",
-      "8 b 58 23", "7 b 63 25", "6 b 66 32", "5 l 46 18.5", "4 b 66 32", "3 b 72.5 27", "2 taper 50.5 20", "1 race 36 null",
-      "rec recovery 10.5 3", "rec recovery 32.5 9.5", "rec recovery 47 14", "rec recovery 58 16",
+      // The long run follows the marathon's track (docs/decisions/fartlek-marathon-long-run-plan.md): 26 km at wip 14, 28 at 12, 30 at
+      // 9, 6 and 4 (the week carries what it can at half), 40 % of the week between. Lighter weeks at
+      // 15, 11, 7 and 3 weeks out; the one right before the taper keeps 90 % (docs/decisions/fartlek-peak-week.md).
+      "16 b 45 20", "15 l 31 14", "14 b 45 22", "13 b 49.5 24", "12 b 54 26.5", "11 l 37.5 16", "10 b 51.5 25.5", "9 b 56.5 28",
+      "8 b 59 23.5", "7 l 41 17", "6 b 59 29.5", "5 b 61.5 24.5", "4 b 64.5 29.5", "3 l 58 26.5", "2 taper 45 18.5", "1 race 32 null",
+      "rec recovery 9.5 3", "rec recovery 29 8.5", "rec recovery 41.5 12", "rec recovery 51.5 15",
     ]);
     expect(sk.weeks.map((w) => w.phase)).toEqual([...Array(4).fill("base"), ...Array(6).fill("build"), ...Array(4).fill("specific"), "taper", "race", ...Array(4).fill("recovery")]);
-    expect(sk.peakKm).toBe(72.5);
-    expect(sk.longPeak).toEqual({ weekStart: "2027-02-08", km: 32, wip: 6 });
+    expect(sk.peakKm).toBe(64.5);
+    expect(sk.longPeak).toEqual({ weekStart: "2027-02-08", km: 29.5, wip: 6 });
   });
 
   it("holds the long run in the weeks before the taper", () => {
     const sk = projectSkeleton(golden());
     const at = (wip: number) => sk.weeks.find((w) => w.wip === wip)!.longKm!;
     expect(at(4)).toBe(at(6));
-    // The MP long run three weeks out stays at about 27 km so the form peak is not spent.
-    expect(at(3)).toBeGreaterThanOrEqual(26);
-    expect(at(3)).toBeLessThanOrEqual(28);
+    // Three weeks out is a lighter week (90 % of the week): the long run steps down to what the week holds, under the peak's.
+    expect(at(3)).toBeLessThan(at(4));
+    expect(at(3)).toBeGreaterThanOrEqual(18);
   });
 
   it("takes every cap from the actual tolerance, whatever the anchor", () => {
@@ -127,7 +128,7 @@ describe("projectSkeleton", () => {
     const win = [40, 44, 38];
     for (const w of high.weeks) {
       // A week at a long-run target straight after a lighter week may go back to the level before it, no further.
-      const back = [12, 4].includes(w.wip) ? win.at(-2)! : 0;
+      const back = [10, 6].includes(w.wip) ? win.at(-2)! : 0;
       if (w.role === "build") expect(w.km).toBeLessThanOrEqual(Math.max(blockWeekCap(win.slice(-3), 45).cap, back) + 0.01);
       win.push(w.km);
     }
@@ -213,48 +214,49 @@ describe("long-run ceiling and the peak-week cap (docs/decisions/fartlek-long-ru
 describe("the marathon's long-run track (docs/decisions/fartlek-marathon-long-run-plan.md)", () => {
   const RACE_WEEK = "2027-03-15";
 
-  it("has targets 12, 10, 6, 4 and 3 weeks out, 32 km a stretch only at 6 and 4", () => {
+  it("has targets 14, 12, 9, 6 and 4 weeks out, 32 km a stretch only at 6 and 4, and none in a lighter week (11, 7, 3)", () => {
     const t = longTrack(RACE_WEEK, []);
-    expect([12, 10, 6, 4, 3].map((w) => t.at(w)?.km)).toEqual([27, 30, 30, 30, 27]);
-    expect([12, 10, 6, 4, 3].map((w) => t.at(w)?.stretchKm ?? null)).toEqual([null, null, 32, 32, null]);
-    expect([11, 9, 8, 7, 5].map((w) => t.at(w))).toEqual([null, null, null, null, null]);
+    expect([14, 12, 9, 6, 4].map((w) => t.at(w)?.km)).toEqual([26, 28, 30, 30, 30]);
+    expect([14, 12, 9, 6, 4].map((w) => t.at(w)?.stretchKm ?? null)).toEqual([null, null, null, 32, 32]);
+    expect([13, 11, 10, 8, 7, 5, 3].map((w) => t.at(w))).toEqual([null, null, null, null, null, null, null]);
   });
 
   it("counts the rungs back with the long run's growth rule, skipping lighter weeks", () => {
     const t = longTrack(RACE_WEEK, []);
-    // 30 km needs 27.5 the week before it (+10 %), 27 needs 24.5, and so on down to the floor of the rungs; wip 13 is a lighter week.
-    expect(t.stepNeed(11)).toBe(27.5);
-    expect(t.stepNeed(14)).toBe(24.5);
-    expect(t.stepNeed(13)).toBe(0);
-    expect(t.stepNeed(15)).toBe(22.5);
+    // 30 km needs 27.5 the week before it (+10 %), then 25, and so on down to the floor of the rungs; wip 11 and 7 are lighter weeks.
+    expect(t.stepNeed(5)).toBe(27.5);
+    expect(t.stepNeed(8)).toBe(27.5);
+    expect(t.stepNeed(10)).toBe(27.5);
+    expect(t.stepNeed(11)).toBe(0);
+    expect(t.stepNeed(13)).toBe(25.5);
     // Weeks far out have no rung: the base's own ladder serves.
     expect(t.stepNeed(30)).toBe(0);
   });
 
   it("carries a target's run at half of the week, and grows toward it", () => {
     const t = longTrack(RACE_WEEK, []);
-    expect(t.carryKm(10)).toBe(60);
+    expect(t.carryKm(9)).toBe(60);
     expect(t.carryKm(14)).toBeLessThan(t.carryKm(12));
     expect(t.carryKm(30)).toBeLessThan(t.carryKm(14));
   });
 
   it("keeps a target under 30 km within two weeks of a B race, and drops it in the race's own week", () => {
-    // The B half is in wip 10's week (the week of 2027-01-11): no target there.
-    expect(longTrack(RACE_WEEK, [{ date: "2027-01-12", distanceKm: 21.1 }]).at(10)).toBeNull();
+    // The B half is in wip 9's week (the week of 2027-01-18): no target there.
+    expect(longTrack(RACE_WEEK, [{ date: "2027-01-19", distanceKm: 21.1 }]).at(9)).toBeNull();
     const two = longTrack(RACE_WEEK, [{ date: "2027-01-26", distanceKm: 21.1 }]);
-    // wip 8: wip 10 is two weeks before it, so 30 becomes 28; wip 6 is two weeks after, so 28 as well.
-    expect(two.at(10)?.km).toBe(28);
+    // wip 8: wip 9 is a week before it, so 30 becomes 28; wip 6 is two weeks after, so 28 as well.
+    expect(two.at(9)?.km).toBe(28);
     expect(two.at(6)?.km).toBe(28);
     expect(two.at(4)?.km).toBe(30);
   });
 
   it("makes the lighter week right after a B race and its recovery a build week, with a rung of its own", () => {
-    // A B half in wip 15's week (the week of 2026-12-07), one recovery week (wip 14): wip 13 is not lighter, wip 17 and 9 still are.
-    const t = longTrack(RACE_WEEK, [{ date: "2026-12-12", distanceKm: 21.1 }]);
-    expect([17, 13, 9].map((w) => t.lighter(w))).toEqual([true, false, true]);
-    expect(t.stepNeed(13)).toBe(24.5);
-    expect(t.stepNeed(14)).toBe(0);
-    expect(longTrack(RACE_WEEK, []).lighter(13)).toBe(true);
+    // A B half in wip 13's week (the week of 2026-12-21), one recovery week (wip 12): wip 11 is not lighter, wip 15 and 7 still are.
+    const t = longTrack(RACE_WEEK, [{ date: "2026-12-26", distanceKm: 21.1 }]);
+    expect([15, 11, 7].map((w) => t.lighter(w))).toEqual([true, false, true]);
+    expect(t.stepNeed(11)).toBe(25);
+    expect(t.stepNeed(12)).toBe(0);
+    expect(longTrack(RACE_WEEK, []).lighter(11)).toBe(true);
   });
 
   it("reports the targets a road falls short of", () => {

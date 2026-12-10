@@ -76,19 +76,19 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "race in 5",
-    note: "a steady 30 km runner with an A race five weeks out: an in-phase week, then the form peak (2:2)",
+    note: "a steady 30 km runner with an A race five weeks out: an in-phase block (2:1), then the taper (0:2)",
     weeks: [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
     runDays: [2, 4, 6, 0], longRunDay: 0, threshold: { pace: 270, hr: 170 }, maxHr: 190, race: { inWeeks: 5, priority: "A" },
   },
   {
     name: "race in 8",
-    note: "the user's history with an A race eight weeks out: a 3:1 build, then the form peak",
+    note: "the user's history with an A race eight weeks out: 1:1, the form peak (3:1) and the taper (0:2)",
     weeks: [30, 32, 35, 31, 28, 26, 30, 6, 8, 10.9, 20.2, 23.3],
     runDays: [2, 3, 5, 0], longRunDay: 0, threshold: { pace: 265, hr: 172 }, maxHr: 192, race: { inWeeks: 8, priority: "A" },
   },
   {
     name: "race in 14",
-    note: "a building runner with an A race 14 weeks out: only the in-phase block now (2 weeks), the rest later",
+    note: "a building runner with an A race 14 weeks out: only the first block now (4 weeks), the rest later",
     weeks: [26, 27, 28, 29, 30, 31, 30, 31, 32, 34, 36, 38],
     runDays: [2, 4, 6, 0], longRunDay: 0, threshold: { pace: 260, hr: 172 }, maxHr: 190, race: { inWeeks: 14, priority: "A" },
   },
@@ -100,7 +100,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "race at peak",
-    note: "three build weeks at a new high and an A race four weeks out: the form peak alone",
+    note: "three build weeks at a new high and an A race four weeks out: an in-phase week and the taper",
     weeks: [26, 27, 28, 29, 30, 31, 30, 31, 32, 34, 36, 38],
     runDays: [2, 4, 6, 0], longRunDay: 0, threshold: { pace: 260, hr: 172 }, maxHr: 190, race: { inWeeks: 4, priority: "A" },
   },
