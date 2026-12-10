@@ -14,7 +14,7 @@ import { lowFormPlan, missedSessions, todaySessions } from "../shared/today";
 
 /*
  * The morning notification (docs/decisions/fartlek-morning-push.md). Each minute: for users with a time set and a
- * device subscribed, once the time has passed today, sync Garmin so last night is in, then send today's session and
+ * device subscribed, once the time has passed today, sync the source (Garmin or intervals.icu) so last night is in, then send today's session and
  * form. Waits up to two hours for last night's HRV or sleep before sending without it.
  * The text lives here rather than in the client dictionaries, which read the language once in the browser.
  */
@@ -71,7 +71,7 @@ export function createMorning(db: Db, push: Push, syncer: SyncRunner, now: () =>
       const due = dailyDue(now(), repo.getSettings(db, userId).timezone, prefs.time, prefs.sentOn);
       if (!due.due) continue;
       if (garmin(userId)) {
-        // Wait for last night: ask Garmin at most every `retryMin`, until it's in or the wait is over.
+        // Wait for last night: ask the source at most every `retryMin`, until it's in or the wait is over.
         // A sync that fails (Garmin refusing the server's token requests) won't bring last night later either: send now.
         const at = lastTry.get(userId) ?? 0;
         let failed = false;
