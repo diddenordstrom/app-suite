@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, useFreshApi } from "../http";
 import { useSettings } from "../prefs";
-import { Button, Card, CardTitle, Dialog, ErrorText, IconButton, Input, SegmentedControl, Spinner } from "../ui";
+import { Badge, Button, Card, CardTitle, Dialog, ErrorText, IconButton, Input, SegmentedControl, Spinner } from "../ui";
 import { fmtDay } from "../bits";
 import { locale, t, tm, type MsgKey } from "../i18n";
 import { addWorkSet, clock, entryFor, layoutOf, markGymUsed, restTarget, saveRest, matchesSearch, moveItem, exName, fmtKg, loadDraft, newClientId, patchSet, patternName, planText, queue, saveDraft, setsText, toInput, useOutbox, workNumber, type Draft, type DraftEntry } from "../gymlog";
 import { RoutineDialog } from "../gymroutine";
-import { alternatives, customId, exercise, EXERCISES, known, setOwnExercises, TEMPLATE_IDS, GYM_TEMPLATES, type TemplateId } from "@/shared/gym";
+import { alternatives, customId, exercise, EXERCISES, known, schemeFor, setOwnExercises, TEMPLATE_IDS, GYM_TEMPLATES, type TemplateId } from "@/shared/gym";
 import { repeatEntries, startEntries, suggestSets, volume, workSetCount, type GymDay, type GymRoutine, type GymSessionFull, type SetKind, type GymSessionInput, type Improvement, type LastTime, type LayoutEntry, type RoutineTag } from "@/shared/gymplan";
 import { todayIn } from "@/shared/dates";
 
@@ -20,14 +20,22 @@ import { todayIn } from "@/shared/dates";
 interface Finished { input: GymSessionInput; improvements: Improvement[]; offline: boolean; last: Record<string, LastTime> }
 
 /** A new session on a template: the runner's own version of it when there is one (unless `fresh`), else the suggestion. */
-function build(day: GymDay, tpl: TemplateId, fresh = false): Draft {
+function build(day: GymDay, tpl: TemplateId, fresh = false, extras: string[] = []): Draft {
   const { own, entries } = startEntries(tpl, day.layouts, fresh);
   return {
     clientId: newClientId(), date: day.date, template: tpl, feel: null, workoutId: day.planned?.id ?? null, startedAt: null, lastSetAt: null,
     ownFrom: own?.date ?? null,
-    entries: entries.map((e) => entryFor(e.exercise, e.slot, e.scheme, day.last[e.exercise], e)),
+    entries: [
+      ...entries.map((e) => entryFor(e.exercise, e.slot, e.scheme, day.last[e.exercise], e)),
+      // Extras for the week's gaps: two sets, last in the session, kept out of the routine.
+      ...day.gaps.filter((g) => extras.includes(g.exercise) && !entries.some((e) => e.exercise === g.exercise))
+        .map((g) => ({ ...entryFor(g.exercise, g.pattern, { ...schemeFor(g.exercise), sets: EXTRA_SETS }, day.last[g.exercise]), extra: true })),
+    ],
   };
 }
+
+/** Work sets of an extra added for a gap. */
+const EXTRA_SETS = 2;
 
 /** A session from one of the runner's own routines; `null` starts an empty one, to build a new routine from. */
 function buildRoutine(day: GymDay, r: GymRoutine | null): Draft {
@@ -76,6 +84,7 @@ export function Gym() {
   // ?template=A or ?routine=<id|new> from the gym tab: honoured unless a session is already under way.
   const wantTemplate = params.get("template") as TemplateId | null;
   const wantRoutine = params.get("routine");
+  const wantExtra = params.get("extra");
   const [routineGone, setRoutineGone] = useState(false);
   // The request in the address is handled once; the address is cleared after a navigation, so the effect
   // can run again before it is, and would otherwise build a new draft each time.
@@ -90,14 +99,14 @@ export function Gym() {
         const r = wantRoutine && wantRoutine !== "new" ? data.routines.find((x) => String(x.id) === wantRoutine) : undefined;
         if (wantRoutine && wantRoutine !== "new" && !r) setRoutineGone(true);
         setDraft(wantRoutine === "new" ? buildRoutine(data, null) : r ? buildRoutine(data, r)
-          : build(data, wantTemplate && TEMPLATE_IDS.includes(wantTemplate) ? wantTemplate : data.suggested.id));
+          : build(data, wantTemplate && TEMPLATE_IDS.includes(wantTemplate) ? wantTemplate : data.suggested.id, false, wantExtra ? wantExtra.split(",") : []));
       }
-      setParams((p) => { p.delete("template"); p.delete("routine"); return p; }, { replace: true });
+      setParams((p) => { p.delete("template"); p.delete("routine"); p.delete("extra"); return p; }, { replace: true });
       return;
     }
     handled.current = null;
     if (!draft) setDraft(build(data, data.suggested.id));
-  }, [data, draft, finished, repeat, wantTemplate, wantRoutine, setParams]);
+  }, [data, draft, finished, repeat, wantTemplate, wantRoutine, wantExtra, setParams]);
   // "Run again" from the history (which has already asked before throwing away a session in progress).
   const [repeatError, setRepeatError] = useState<string | null>(null);
   useEffect(() => {
@@ -189,7 +198,7 @@ function Setup({ day, draft, setDraft, rebuild, routineGone }: { day: GymDay; dr
               </button>
               <span className="w-5 text-xs text-muted-foreground tabular-nums">{i + 1}</span>
               <span className="min-w-0 flex-1">
-                <span className="block">{exName(e.exercise)}</span>
+                <span className="flex items-center gap-2">{exName(e.exercise)}{e.extra && <Badge tone="signature">{t("gym.extra")}</Badge>}</span>
                 <span className="block text-xs text-muted-foreground">{patternName(e.exercise, e.slot)} · {planText(e)}</span>
               </span>
               <IconButton className="size-11" label={t("gym.swap")} onClick={() => setSwapAt(i)}><SwapIcon /></IconButton>
@@ -357,7 +366,7 @@ export function ExerciseCard({ entry, last, focus, onFocus, onTick, onChange, on
     <Card data-entry className={`space-y-3 ${allDone ? "opacity-80" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{patternName(entry.exercise, entry.slot)}</div>
+          <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{patternName(entry.exercise, entry.slot)}{entry.extra && ` · ${t("gym.extra")}`}</div>
           <h2 className="font-display text-2xl font-medium">{exName(entry.exercise)}</h2>
         </div>
         <div className="flex shrink-0 items-center gap-1">

@@ -1,7 +1,8 @@
 import { addDays, daysBetween, type ISODate } from "./dates";
-import { exercise, schemeFor, TEMPLATE_IDS, GYM_TEMPLATES, type OwnExercise, type Pattern, type Scheme, type TemplateId } from "./gym";
-import { KEY_TYPES, type Msg, type Workout } from "./types";
+import { exercise, EXERCISES, schemeFor, TEMPLATE_IDS, GYM_TEMPLATES, type OwnExercise, type Pattern, type Scheme, type TemplateId } from "./gym";
+import { KEY_TYPES, type Msg, type Race, type Workout } from "./types";
 import { r2 } from "./num";
+import { TAPER } from "./tuning";
 
 /*
  * The gym module's logic (docs/decisions/fartlek-gym-module.md): what to put in each set from last time,
@@ -121,19 +122,79 @@ export function suggestSets(id: string, scheme: Scheme = schemeFor(id), last: La
 
 export interface TemplateChoice { id: TemplateId; why: Msg }
 
+/** A race close enough that the gym spares the legs for it. */
+export interface TaperRace { name: string; date: ISODate; priority: "A" | "B" }
+
+/** How many days before a race the legs are spared: the taper before an A race, the last week before a B race. C races change nothing. */
+export const TAPER_DAYS = { A: TAPER.weeks * 7, B: 7 } as const;
+
+/** The nearest A or B race whose taper window (`TAPER_DAYS`, race day included) holds `date`, if any. */
+export function taperRace(date: ISODate, races: Pick<Race, "name" | "date" | "priority">[]): TaperRace | null {
+  const near = races
+    .filter((r): r is Pick<Race, "name" | "date"> & { priority: "A" | "B" } => (r.priority === "A" || r.priority === "B") && r.date >= date && daysBetween(date, r.date) <= TAPER_DAYS[r.priority])
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  return near ? { name: near.name, date: near.date, priority: near.priority } : null;
+}
+
 /**
- * Which template suits `date` in the run week (C, the gentle one, is only chosen by hand): full body when the
- * week has one planned gym session (`perWeek`), so the legs get their turn every week; upper body the day before a key session (threshold, intervals, long run, race), so the legs are fresh for it;
- * otherwise A and B take turns, with legs first.
+ * Which template suits `date` in the run week (C, the gentle one, is only chosen by hand): upper body in the
+ * taper before a race (`taper`, from `taperRace`), so the legs are saved for it, whatever else holds; full body when the
+ * week has one planned gym session (`perWeek`) and none is done yet (`doneThisWeek`, days with a session before
+ * `date`), so the legs get their turn every week; upper body the day before a key session (threshold, intervals,
+ * long run, race), so the legs are fresh for it; otherwise A and B take turns, with legs first, and full body
+ * counts as legs, so an extra session after the week's full body is upper body.
  */
-export function chooseTemplate(date: ISODate, workouts: Workout[], lastTemplate: TemplateId | null, perWeek = 0): TemplateChoice {
-  if (perWeek === 1) return { id: "F", why: { key: "gym.why.oncePerWeek" } };
+export function chooseTemplate(date: ISODate, workouts: Workout[], lastTemplate: TemplateId | null, perWeek = 0, doneThisWeek = 0, taper: TaperRace | null = null): TemplateChoice {
+  if (taper) return { id: "B", why: taper.name.trim() ? { key: "gym.why.taper", params: { race: taper.name.trim() } } : { key: "gym.why.taperGeneric" } };
+  if (perWeek === 1 && doneThisWeek === 0) return { id: "F", why: { key: "gym.why.oncePerWeek" } };
   const ahead = workouts.filter((w) => w.status === "planned" && KEY_TYPES.includes(w.type) && w.date > date && w.date <= addDays(date, 7)).sort((a, b) => a.date.localeCompare(b.date));
   const next = ahead[0];
   if (next && daysBetween(date, next.date) === 1) return { id: "B", why: { key: "gym.why.keyTomorrow", params: { type: next.type } } };
   if (lastTemplate === "A") return { id: "B", why: { key: "gym.why.alternate" } };
+  if (lastTemplate === "F") return { id: "B", why: { key: "gym.why.afterFull" } };
   if (next) return { id: "A", why: { key: "gym.why.legsBefore", params: { type: next.type, days: daysBetween(date, next.date) } } };
   return { id: "A", why: { key: "gym.why.legs" } };
+}
+
+/**
+ * What a runner's gym week should not miss (docs/decisions/fartlek-gym-module.md, "Gaps"), most important first:
+ * calves, hip abductors, hamstrings, single-leg knee work, core and shins. Upper body is not tracked.
+ */
+export const GAP_PATTERNS: readonly Pattern[] = ["calf", "hip_abd", "hamstring", "knee_single", "core", "shin"];
+/** The gap patterns that don't load the legs, so they are still offered the day before a key session or in a taper. */
+const GAP_LEG_FREE: readonly Pattern[] = ["core"];
+/** A missed pattern and the exercise offered for it. */
+export interface GymGap { pattern: Pattern; exercise: string }
+/** One work set, as `gymGaps` reads it. */
+export interface WorkSetRef { date: ISODate; exercise: string; slot: Pattern | null }
+
+/** The exercise a template offers first for a pattern, else the first in the catalogue. */
+function defaultExercise(p: Pattern): string | null {
+  for (const id of ["A", "F", "B", "C"] as const) {
+    const slot = GYM_TEMPLATES[id].slots.find((x) => x.pattern === p);
+    if (slot) return slot.choices[0];
+  }
+  return EXERCISES.find((e) => e.pattern === p)?.id ?? null;
+}
+
+/**
+ * The gap patterns with no work set in the rolling 7 days up to `date` and not in the session about to start
+ * (`covered`), at most `max`, each with the exercise last used for it (else the template's first choice), so
+ * "last time" works. With `legsOk` false (the day before a key session, or a taper) only core is offered.
+ */
+export function gymGaps(date: ISODate, sets: WorkSetRef[], covered: Pattern[], legsOk: boolean, patternOf: (id: string) => Pattern | null, max = 2): GymGap[] {
+  const from = addDays(date, -6);
+  const of = (r: WorkSetRef) => r.slot ?? patternOf(r.exercise);
+  const trained = new Set(sets.filter((r) => r.date >= from && r.date <= date).map(of));
+  const out: GymGap[] = [];
+  for (const p of GAP_PATTERNS) {
+    if (out.length >= max) break;
+    if (trained.has(p) || covered.includes(p) || (!legsOk && !GAP_LEG_FREE.includes(p))) continue;
+    const latest = sets.filter((r) => of(r) === p).reduce<WorkSetRef | null>((m, r) => (!m || r.date > m.date ? r : m), null);
+    const id = latest?.exercise ?? defaultExercise(p);
+    if (id) out.push({ pattern: p, exercise: id });
+  }
+  return out;
 }
 
 /** The first choice of each slot in a template, with its scheme. */
@@ -253,6 +314,12 @@ export interface GymDay {
   own: OwnExercise[];
   /** The key session tomorrow, if any: a routine for the legs is flagged then. */
   keyTomorrow: Workout["type"] | null;
+  /** The race whose taper the day is in, if any: upper body is suggested and a routine for the legs is flagged. */
+  taper: TaperRace | null;
+  /** Garmin gym activities that day with no session logged in Fartlek (shared/gymlink.ts): done, but what was trained is unknown. */
+  garmin: { id: string; name: string; durationS: number }[];
+  /** Patterns missed in the last 7 days that the suggested session doesn't cover, offered as extras. */
+  gaps: GymGap[];
 }
 
 export interface GymSummary {

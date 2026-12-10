@@ -15,7 +15,8 @@ import type { ISODate } from "@/shared/dates";
 
 export interface DraftSet extends GymSet { done: boolean }
 /** `uid` keeps a row the same element while the list is reordered (drafts saved before it existed have none). */
-export interface DraftEntry { uid?: string; exercise: string; slot: Pattern | null; scheme: Scheme; note?: string; sets: DraftSet[] }
+/** `extra`: added for a gap in the week (shared/gymplan.ts `gymGaps`); left out of the layout, so a routine never keeps it. */
+export interface DraftEntry { uid?: string; exercise: string; slot: Pattern | null; scheme: Scheme; note?: string; sets: DraftSet[]; extra?: boolean }
 export interface Draft {
   clientId: string;
   date: ISODate;
@@ -135,6 +136,7 @@ export function workNumber(sets: GymSet[], j: number): number | null {
  */
 export function layoutOf(d: Draft): LayoutEntry[] {
   return d.entries.flatMap((e) => {
+    if (e.extra) return [];
     const sets = workSets(e.sets).length;
     const of = (kind: SetKind) => e.sets.filter((s) => s.kind === kind).map((s) => ({ kg: s.kg, reps: s.reps, seconds: s.seconds }));
     const warmup = of("warmup"), cooldown = of("cooldown");

@@ -298,8 +298,10 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
           const gone = awayOn(away, d);
           const firstGone = !!gone && (d === days[0] || awayOn(away, addDays(d, -1)) !== gone);
           return (
+            // A tap on the day's empty space adds a session, like its + (which stays for the keyboard).
             <div key={d} onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e, d)}
-              className={cn("group flex min-h-12 gap-2 border-b border-border p-1.5 last:rounded-b-lg last:border-b-0 md:block md:min-h-28 md:border-b-0 md:last:rounded-bl-none md:last:rounded-tr-lg",
+              onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a, input, select, [role=button]")) onOpen(null, d); }}
+              className={cn("group flex cursor-pointer min-h-12 gap-2 border-b border-border p-1.5 last:rounded-b-lg last:border-b-0 md:block md:min-h-28 md:border-b-0 md:last:rounded-bl-none md:last:rounded-tr-lg",
                 out && "bg-muted/40", gone && "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)]", d === data.today && "bg-signature-soft/60")}>
               <div className="flex w-14 shrink-0 items-start justify-between md:mb-1 md:w-auto">
                 <span className={cn("text-xs", d === data.today ? "font-semibold text-signature-foreground" : "text-muted-foreground")}>
