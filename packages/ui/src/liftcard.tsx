@@ -176,7 +176,14 @@ export function LiftCard({ title, info, className, children, ...rest }: Omit<Com
   const slots = (lifted: boolean): LiftSlots => ({
     lifted,
     infoButton: info && !lifted ? <LiftInfoButton label={title} onClick={lift.open} /> : null,
-    infoText: info && lifted ? <div className="rounded-lg bg-muted px-3.5 py-2.5 text-sm leading-relaxed text-foreground">{info}</div> : null,
+    infoText: info && lifted ? (
+      <div className="flex gap-2 text-sm leading-relaxed text-foreground">
+        <svg viewBox="0 0 24 24" className="mt-[3px] size-4 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+          <circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" />
+        </svg>
+        <div className="min-w-0">{info}</div>
+      </div>
+    ) : null,
   });
   return (
     <>
