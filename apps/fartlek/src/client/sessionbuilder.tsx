@@ -540,11 +540,15 @@ export function TypeChips({ value, types, onChange }: { value: WorkoutType; type
 export function StepsPanel({ item, title, refs, onChange, onClose }: { item: SuggestItem; title: string; refs: StepRefs; onChange: (it: SuggestItem) => void; onClose: () => void }) {
   const fmt = useFmt();
   const [text, setText] = useState(() => stepsText(item.steps, stepLang, fmt.units));
+  // A template sets the steps and then the type in the same tick, so each change builds on the one before.
+  const latest = useRef(item);
+  latest.current = item;
+  const change = (it: SuggestItem) => { latest.current = it; onChange(it); };
   const set = (txt: string) => {
     setText(txt);
     const p = parseSteps(txt, fmt.units, stepLang);
     if (p.errors.length) return;
-    onChange({ ...item, steps: p.steps, km: p.steps ? stepsKm(p.steps, refs) : item.km });
+    change({ ...latest.current, steps: p.steps, km: p.steps ? stepsKm(p.steps, refs) : latest.current.km });
   };
   return (
     <section aria-label={title} className="space-y-3 rounded-lg border border-primary bg-card p-3">
@@ -552,7 +556,8 @@ export function StepsPanel({ item, title, refs, onChange, onClose }: { item: Sug
         <h4 className="text-sm font-semibold">{title}</h4>
         <Button variant="outline" className="h-8 px-3" onClick={onClose}>{t("builder.done")}</Button>
       </div>
-      <SessionBuilder text={text} onText={set} date={item.date} type={item.type === "cross" ? "easy" : item.type} />
+      <SessionBuilder text={text} onText={set} date={item.date} type={item.type === "cross" ? "easy" : item.type}
+        onType={(type) => { if (type === "easy" || type === "long" || type === "threshold") change({ ...latest.current, type }); }} />
     </section>
   );
 }
