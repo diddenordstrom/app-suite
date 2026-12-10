@@ -176,7 +176,7 @@ export function LiftCard({ title, info, className, children, ...rest }: Omit<Com
   const slots = (lifted: boolean): LiftSlots => ({
     lifted,
     infoButton: info && !lifted ? <LiftInfoButton label={title} onClick={lift.open} /> : null,
-    infoText: info && lifted ? <div className="text-sm leading-relaxed text-foreground">{info}</div> : null,
+    infoText: info && lifted ? <div className="rounded-lg bg-muted px-3.5 py-2.5 text-sm leading-relaxed text-foreground">{info}</div> : null,
   });
   return (
     <>

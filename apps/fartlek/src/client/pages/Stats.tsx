@@ -554,9 +554,9 @@ function KmWeeksCard({ data, cmp, ctx, onChoose }: { data: StatsResponse; cmp: C
         <KmWeeksLegend weeks={weeks} period={cmp.a} />
         <KmWeeksChart weeks={weeks} period={cmp.a} blocks={blocks} onBlock={(id) => onChoose({ kind: "block", id })} />
         {ramps.length > 0 && (
-          <ul className="flex flex-col gap-0.5 text-xs text-warning">
+          <ul className="flex flex-col gap-1 rounded-lg border border-warning/60 bg-warning/15 px-3 py-2 text-xs text-foreground">
             {ramps.map((w) => (
-              <li key={w.weekStart}>▲ {t("stats.weeks.ramp", { week: w.week, km: fmt.dist(w.plannedKm ?? 0), cap: fmt.dist(w.overCap!) })}</li>
+              <li key={w.weekStart} className="flex gap-1.5"><span aria-hidden className="text-warning">▲</span><span>{t("stats.weeks.ramp", { week: w.week, km: fmt.dist(w.plannedKm ?? 0), cap: fmt.dist(w.overCap!) })}</span></li>
             ))}
           </ul>
         )}
