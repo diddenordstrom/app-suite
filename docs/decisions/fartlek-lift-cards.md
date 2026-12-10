@@ -1,6 +1,6 @@
 ---
 title: Fartlek chart cards lift like a modal when tapped
-summary: A tap on a chart card or its ⓘ lifts the card toward the user, with the ⓘ text written out; the page sinks back
+summary: A tap on a chart card or its ⓘ lifts the card toward the user, with the ⓘ text under the chart; the page sinks back
 type: decision
 status: open
 updated: 2026-12-10
@@ -10,8 +10,8 @@ updated: 2026-12-10
 
 ## Decision (first version)
 
-- Every `ChartCard` ([packages/ui](../../packages/ui/src/chartcard.tsx), used by Fartlek's Trends view, durability and session quality) lifts when tapped anywhere, or when its ⓘ is pressed: it grows from its place to the middle of the screen, the page behind scales down a little, dims and blurs. Esc, a tap outside or the close button puts it back the same way. The logic is `useLiftCard` / `LiftedCard` in [liftcard.tsx](../../packages/ui/src/liftcard.tsx).
-- In the lifted card the ⓘ text is written out under the title, so the ⓘ on a chart card no longer opens a toggletip. This keeps "one home for each sentence" from [metric-info-tips.md](metric-info-tips.md): the static text still lives in `info`, it is just shown in the lifted card.
+- Every chart card with an ⓘ lifts when tapped anywhere: `ChartCard` ([packages/ui](../../packages/ui/src/chartcard.tsx), used by the Trends view, durability and session quality) and, through `LiftCard`, Statistik's km per week, longest run and intensity cards and the VO2max and best-efforts cards. It lifts or when its ⓘ is pressed: it grows from its place to the middle of the screen, the page behind scales down a little, dims and blurs. Esc, a tap outside or the close button puts it back the same way. The logic is `LiftCard` (with `useLiftCard` / `LiftedCard`) in [liftcard.tsx](../../packages/ui/src/liftcard.tsx).
+- In the lifted card the ⓘ text is written out as plain text under the chart (not above it, and not in a box), so the ⓘ on a chart card no longer opens a toggletip. This keeps "one home for each sentence" from [metric-info-tips.md](metric-info-tips.md): the static text still lives in `info`, it is just shown in the lifted card.
 - Taps on the card's own buttons, links and controls (pill switches, clickable bands) do their own thing and never lift it. A chart in a resting card does not get its tap: the tap lifts the card, and the chart is read in the lifted one.
 - The card's spot on the page stays (invisible) while lifted, so nothing below it moves. With reduced motion there is no animation.
 

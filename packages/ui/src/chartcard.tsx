@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Badge, Card, type BadgeTone } from "./components";
-import { LiftedCard, LiftInfoButton, useLiftCard } from "./liftcard";
+import { Badge, type BadgeTone } from "./components";
+import { LiftCard } from "./liftcard";
 import { cn } from "./cn";
 
 type Ink = "success" | "warning" | "danger";
@@ -35,7 +35,7 @@ export interface KeyStat {
  * One chart card shape for every trend: title with ⓘ and a one-line sub, today's value, the chart,
  * then two or three key numbers. Everything but the title and the chart is optional.
  * A tap on the card (not on its own buttons) or on the ⓘ lifts it toward the user like a modal, with the
- * ⓘ text written out under the title (liftcard.tsx).
+ * ⓘ text written out under the chart (liftcard.tsx).
  */
 export function ChartCard({ title, info, sub, action, headline, stats, className, children, ...rest }: {
   title: string;
@@ -50,45 +50,34 @@ export function ChartCard({ title, info, sub, action, headline, stats, className
   children: ReactNode;
   "data-tour"?: string;
 }) {
-  const lift = useLiftCard();
-  const body = (lifted: boolean) => (
-    <>
-      <div>
-        <div className={cn("flex items-center justify-between gap-2", lifted && "pr-10")}>
-          <h2 className={cn("flex items-center gap-1 font-semibold", lifted ? "text-base" : "text-sm")}>
-            {title}{info && !lifted && <LiftInfoButton label={title} onClick={lift.open} />}
-          </h2>
-          {action}
-        </div>
-        {sub && <p className={cn("mt-0.5 text-sm text-muted-foreground", lifted && "pr-10")}>{sub}</p>}
-        {info && lifted && <div className="mt-3 rounded-md bg-muted px-3 py-2 text-sm leading-snug text-foreground">{info}</div>}
-      </div>
-      {headline && <Headline {...headline} />}
-      <div>{children}</div>
-      {stats && stats.length > 0 && (
-        <div className={cn("grid gap-3 border-t border-border pt-3", stats.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
-          {stats.map((s) => (
-            <div key={s.label} className="min-w-0">
-              <div className="truncate text-xs text-muted-foreground">{s.label}</div>
-              <div className={cn("text-lg leading-snug font-semibold tabular-nums", s.tone && INK[s.tone])}>{s.value}</div>
-              {s.sub && <div className="truncate text-xs text-muted-foreground">{s.sub}</div>}
-            </div>
-          ))}
-        </div>
-      )}
-    </>
-  );
   return (
-    <>
-      <Card ref={lift.source} onClick={lift.onCardClick} className={cn("flex flex-col gap-4", lift.lifted && "invisible", className)} {...rest}>
-        {body(false)}
-      </Card>
-      {lift.lifted && (
-        <LiftedCard source={lift.source} label={title} onClose={lift.onClose} className="flex flex-col gap-4">
-          {body(true)}
-        </LiftedCard>
+    <LiftCard title={title} info={info} className={cn("flex flex-col gap-4", className)} {...rest}>
+      {({ lifted, infoButton, infoText }) => (
+        <>
+          <div>
+            <div className={cn("flex items-center justify-between gap-2", lifted && "pr-10")}>
+              <h2 className={cn("flex items-center gap-1 font-semibold", lifted ? "text-base" : "text-sm")}>{title}{infoButton}</h2>
+              {action}
+            </div>
+            {sub && <p className={cn("mt-0.5 text-sm text-muted-foreground", lifted && "pr-10")}>{sub}</p>}
+          </div>
+          {headline && <Headline {...headline} />}
+          <div>{children}</div>
+          {infoText}
+          {stats && stats.length > 0 && (
+            <div className={cn("grid gap-3 border-t border-border pt-3", stats.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
+              {stats.map((s) => (
+                <div key={s.label} className="min-w-0">
+                  <div className="truncate text-xs text-muted-foreground">{s.label}</div>
+                  <div className={cn("text-lg leading-snug font-semibold tabular-nums", s.tone && INK[s.tone])}>{s.value}</div>
+                  {s.sub && <div className="truncate text-xs text-muted-foreground">{s.sub}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
       )}
-    </>
+    </LiftCard>
   );
 }
 

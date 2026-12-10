@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { tShared } from "@homelab/i18n";
 import { cn } from "./cn";
+import { Card } from "./components";
 
 /** A tap on one of these inside a card does its own thing and never lifts the card. */
 const INTERACTIVE = "button, a, input, select, textarea, label, summary, [role=button], [role=tab], [role=radio], [role=switch], [data-no-lift]";
@@ -150,5 +151,43 @@ export function LiftInfoButton({ label, onClick, className }: { label: string; o
         <circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" />
       </svg>
     </button>
+  );
+}
+
+/** What a `LiftCard` hands its content: whether it is lifted, the ⓘ for the title (resting only) and the ⓘ text (lifted only). */
+export interface LiftSlots {
+  lifted: boolean;
+  /** The ⓘ to put after the title; null when lifted or without `info`. */
+  infoButton: ReactNode;
+  /** The ⓘ text, to put right under the chart; null when resting or without `info`. */
+  infoText: ReactNode;
+}
+
+/**
+ * A `Card` that lifts like a modal (see `useLiftCard`). `children` is called twice, for the card in place
+ * and for the lifted copy, and decides where the ⓘ and its text go.
+ */
+export function LiftCard({ title, info, className, children, ...rest }: Omit<ComponentProps<"div">, "children" | "title" | "onClick" | "ref"> & {
+  title: string;
+  info?: ReactNode;
+  children: (s: LiftSlots) => ReactNode;
+}) {
+  const lift = useLiftCard();
+  const slots = (lifted: boolean): LiftSlots => ({
+    lifted,
+    infoButton: info && !lifted ? <LiftInfoButton label={title} onClick={lift.open} /> : null,
+    infoText: info && lifted ? <div className="text-sm leading-relaxed text-foreground">{info}</div> : null,
+  });
+  return (
+    <>
+      <Card ref={lift.source} onClick={lift.onCardClick} className={cn(lift.lifted && "invisible", className)} {...rest}>
+        {children(slots(false))}
+      </Card>
+      {lift.lifted && (
+        <LiftedCard source={lift.source} label={title} onClose={lift.onClose} className={className}>
+          {children(slots(true))}
+        </LiftedCard>
+      )}
+    </>
   );
 }

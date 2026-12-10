@@ -12,7 +12,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt } from "../prefs";
 import { TrendsSkeleton } from "../skeletons";
-import { Badge, BarChart, Card, CardTitle, ChartCard, ErrorText, InfoTip, LineChart, SegmentedControl, Sparkline, cn, useAutoTour, type ChartHeadline } from "../ui";
+import { Badge, BarChart, Card, CardTitle, ChartCard, ErrorText, LiftCard, LineChart, SegmentedControl, Sparkline, cn, useAutoTour, type ChartHeadline } from "../ui";
 import { trendsTour } from "../guide";
 import { SameSessionTrends, outlineLabel, sameSessionProgress, useSameSessions } from "../samesession";
 import { fmtKg } from "../gymlog";
@@ -353,15 +353,21 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
                 series={[{ key: "hr", label: t("threshold.intervalHr"), color: "var(--chart-2)", dots: true, points: thrPoints.map((p) => ({ x: ms(p.date), y: p.hr })) }]} />
             </div>
           </ChartCard></WatchOnly>
-          <WatchOnly light={light}><Card data-tour="trends-vo2">
-            <CardTitle><Titled title={t("vo2.title")} info={t("chartInfo.vo2")} /></CardTitle>
-            <Vo2maxBody data={data.vo2max} chart={chart} />
-          </Card></WatchOnly>
+          <WatchOnly light={light}><LiftCard data-tour="trends-vo2" title={t("vo2.title")} info={t("chartInfo.vo2")}>
+            {({ lifted, infoButton, infoText }) => <>
+              <CardTitle className={cn(lifted && "pr-10")}><span className="flex items-center gap-1">{t("vo2.title")}{infoButton}</span></CardTitle>
+              <Vo2maxBody data={data.vo2max} chart={chart} />
+              {infoText && <div className="mt-3">{infoText}</div>}
+            </>}
+          </LiftCard></WatchOnly>
         </div>
-        <WatchOnly light={light}><Card data-tour="trends-best">
-          <CardTitle><Titled title={t("speed.title")} info={`${t("chartInfo.best")} ${t("chartInfo.cs")}`} /></CardTitle>
-          <SpeedCard best={data.best} cs={data.cs.latest} olderTest={data.cs.olderTest} thresholdPace={data.threshold.current?.paceSecPerKm} />
-        </Card></WatchOnly>
+        <WatchOnly light={light}><LiftCard data-tour="trends-best" title={t("speed.title")} info={`${t("chartInfo.best")} ${t("chartInfo.cs")}`}>
+          {({ lifted, infoButton, infoText }) => <>
+            <CardTitle className={cn(lifted && "pr-10")}><span className="flex items-center gap-1">{t("speed.title")}{infoButton}</span></CardTitle>
+            <SpeedCard best={data.best} cs={data.cs.latest} olderTest={data.cs.olderTest} thresholdPace={data.threshold.current?.paceSecPerKm} />
+            {infoText && <div className="mt-3">{infoText}</div>}
+          </>}
+        </LiftCard></WatchOnly>
       </Section>
 
       <Section q="body">
@@ -475,7 +481,3 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
   );
 }
 
-/** A chart title with an ⓘ saying how to read the chart (docs/decisions/metric-info-tips.md). */
-function Titled({ title, info }: { title: string; info: string }) {
-  return <span className="flex items-center gap-1">{title}<InfoTip label={title}>{info}</InfoTip></span>;
-}
