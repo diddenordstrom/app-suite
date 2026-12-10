@@ -1,0 +1,127 @@
+/*
+ * Edge cases for the planner: made-up runners from a first-timer with no history to 130 km a week, each toward a half and a
+ * marathon 8 to 40 weeks out, both followed (every session run as planned) and planned ahead (block after block, nothing run).
+ * Each road is checked against a few rules a coach would see at a glance; what breaks one is flagged. Not a test suite: a map
+ * of where the engine does something odd, to talk about.
+ *
+ *   npm run edge -w apps/fartlek                  # the whole matrix, a summary and every flagged road
+ *   npm run edge -w apps/fartlek -- beginner-0    # only runners whose name contains this
+ *   npm run edge -w apps/fartlek -- --all         # every road, flagged or not
+ */
+import { simulate, type SimInput, type SimResult } from "./simulate";
+
+interface Runner { name: string; note: string; history: number[]; runDays: number[]; pace: number; hr?: number; doubles?: SimInput["doubles"] }
+
+const steady = (km: number, weeks = 12) => Array.from({ length: weeks }, (_, i) => Math.round(km * [0.97, 1, 1.03, 1][i % 4] * 10) / 10);
+
+export const RUNNERS: Runner[] = [
+  { name: "beginner-0", note: "never run: no history at all, three days", history: [], runDays: [2, 4, 0], pace: 330 },
+  { name: "beginner-10", note: "runs a little: about 10 km on three days", history: steady(10), runDays: [2, 4, 0], pace: 330 },
+  { name: "novice-20", note: "20 km on three days", history: steady(20), runDays: [2, 4, 0], pace: 300 },
+  { name: "steady-40", note: "40 km on four days", history: steady(40), runDays: [2, 4, 6, 0], pace: 270 },
+  { name: "steady-60", note: "60 km on five days", history: steady(60), runDays: [1, 2, 4, 6, 0], pace: 250 },
+  { name: "high-80", note: "80 km on six days", history: steady(80), runDays: [1, 2, 3, 4, 6, 0], pace: 235 },
+  { name: "elite-100", note: "100 km on seven days", history: steady(100), runDays: [0, 1, 2, 3, 4, 5, 6], pace: 220 },
+  { name: "extreme-130", note: "130 km on seven days, doubles allowed", history: steady(130), runDays: [0, 1, 2, 3, 4, 5, 6], pace: 210, doubles: "all" },
+  { name: "comeback", note: "50 km, four weeks off, two short weeks back", history: [...steady(50, 6), 0, 0, 0, 0, 8, 12], runDays: [2, 4, 6, 0], pace: 265 },
+  { name: "erratic", note: "all over the place: 10 to 60 km, a zero week", history: [10, 45, 5, 60, 0, 30, 15, 50, 20, 35, 8, 40], runDays: [2, 4, 6, 0], pace: 280 },
+  { name: "spike", note: "steady 30 km, then a 60 km week just before", history: [...steady(30, 11), 60], runDays: [2, 4, 6, 0], pace: 285 },
+];
+
+export const RACES = [
+  { kind: "half", km: 21.0975, weeks: [8, 12, 16, 20, 28, 40] },
+  { kind: "marathon", km: 42.195, weeks: [8, 12, 16, 20, 28, 40] },
+] as const;
+
+export interface Flag { id: string; text: string }
+export interface EdgeResult { runner: Runner; kind: string; weeks: number; follow: boolean; sim: SimResult; flags: Flag[]; startKm: number; peakKm: number; peakLong: number | null }
+
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+const r1 = (x: number) => Math.round(x * 10) / 10;
+
+/** The rules. Each looks at the road as a coach would; thresholds are generous on purpose, so a flag is worth a look. */
+export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
+  const f: Flag[] = [];
+  const w = r.sim.weeks;
+  const marathon = r.kind === "marathon";
+  const add = (id: string, text: string) => f.push({ id, text });
+  for (const n of r.sim.notes) if (n.includes("refused")) add("refused", n);
+  if (w.length < r.weeks) add("short", `planned ${w.length} of ${r.weeks} weeks`);
+  if (!w.length) return f;
+
+  const builds = w.map((x, i) => ({ ...x, i })).filter((x) => x.role === "build");
+  // Progression: the biggest build week of the last third against the first third, on roads of 12 weeks or more.
+  if (r.weeks >= 12 && builds.length >= 6) {
+    const third = Math.floor(w.length / 3);
+    const early = Math.max(...builds.filter((x) => x.i < third).map((x) => x.km), 0);
+    const late = Math.max(...builds.filter((x) => x.i >= w.length - third - 2).map((x) => x.km), 0);
+    if (early > 0 && late < early * 1.1) add("flat", `no progression: early peak ${early} km, late peak ${late} km`);
+  }
+  for (let i = 1; i < w.length; i++) {
+    const prev = w[i - 1], cur = w[i];
+    const base = Math.max(...w.slice(Math.max(0, i - 3), i).map((x) => x.km));
+    if (cur.role === "build" && i > 1 && base >= 10 && cur.km > base * 1.3) add("jump", `${cur.weekStart}: ${cur.km} km after at most ${base} (+${Math.round((cur.km / base - 1) * 100)} %)`);
+    if (cur.role === "lighter" && cur.km > prev.km + 0.5) add("lighterUp", `${cur.weekStart}: lighter week ${cur.km} km after ${prev.km}`);
+    if (cur.role === "taper" && cur.km > prev.km + 0.5) add("taperUp", `${cur.weekStart}: taper week ${cur.km} km after ${prev.km}`);
+    if (cur.role === "build" && prev.role === "build" && cur.km < prev.km * 0.8) add("drop", `${cur.weekStart}: build week ${cur.km} km after ${prev.km}`);
+  }
+  for (const x of w) {
+    if (x.longKm != null && x.km >= 15 && x.longKm > x.km * 0.5) add("longShare", `${x.weekStart}: long run ${x.longKm} of ${x.km} km (${Math.round((x.longKm / x.km) * 100)} %)`);
+    if (x.formPct < -35) add("deep", `${x.weekStart}: form ${x.formPct} %`);
+    if (x.role === "build" && x.km > 0 && x.km < 8) add("tiny", `${x.weekStart}: build week ${x.km} km`);
+  }
+  const longs = w.filter((x) => x.longKm != null).map((x) => x.longKm!);
+  const peakLong = longs.length ? Math.max(...longs) : 0;
+  if (marathon && r.weeks >= 12 && peakLong < 24) add("longLow", `longest run ${peakLong} km before a marathon`);
+  if (!marathon && r.weeks >= 8 && peakLong < 12) add("longLow", `longest run ${peakLong} km before a half`);
+  if (peakLong > (marathon ? 36 : 24)) add("longHigh", `longest run ${peakLong} km`);
+  if (r.sim.race && r.sim.raceForm == null) add("raceForm", "no race-day form");
+  else if (r.sim.raceForm != null && (r.sim.raceForm < 0 || r.sim.raceForm > 25)) add("raceForm", `race-day form ${r.sim.raceForm}`);
+  // A marathon on less than 30 km a week, or a half under 15, at the peak: the plan never gets the runner ready.
+  if (r.peakKm < (marathon ? 30 : 15)) add("peakLow", `peak week ${r.peakKm} km`);
+  // Ten times what the runner did, or past 160 km: out of any coach's plan.
+  if (r.peakKm > 160 || (r.startKm >= 10 && r.peakKm > r.startKm * 3)) add("peakHigh", `peak week ${r.peakKm} km from ${r.startKm}`);
+  return f;
+}
+
+export async function runEdge(runner: Runner, race: (typeof RACES)[number], weeks: number, follow: boolean): Promise<EdgeResult> {
+  const sim = await simulate({
+    history: runner.history, runDays: runner.runDays, longRunDay: 0, threshold: { pace: runner.pace, hr: runner.hr ?? 172 }, maxHr: 190,
+    ...(runner.doubles ? { doubles: runner.doubles } : {}),
+    race: { inWeeks: weeks, distanceKm: race.km, priority: "A", day: 6 }, follow,
+  });
+  const startKm = r1(mean(runner.history.slice(-4)));
+  const builds = sim.weeks.filter((x) => x.role === "build").map((x) => x.km);
+  const longs = sim.weeks.filter((x) => x.longKm != null).map((x) => x.longKm!);
+  const base = { runner, kind: race.kind, weeks, follow, sim, startKm, peakKm: builds.length ? Math.max(...builds) : 0, peakLong: longs.length ? Math.max(...longs) : null };
+  return { ...base, flags: flagsOf(base) };
+}
+
+export function lineOf(r: EdgeResult): string {
+  const mode = r.follow ? "run" : "ahead";
+  return `${r.runner.name.padEnd(12)} ${r.kind.padEnd(8)} ${String(r.weeks).padStart(2)}w ${mode.padEnd(5)} start ${String(r.startKm).padStart(5)} · peak ${String(r.peakKm).padStart(5)} · long ${String(r.peakLong ?? "–").padStart(4)} · race ${String(r.sim.raceForm ?? "–").padStart(5)} · ${r.flags.length ? [...new Set(r.flags.map((x) => x.id))].join(" ") : "ok"}`;
+}
+
+if (process.argv[1]?.endsWith("edgecases.ts")) {
+  const only = process.argv.slice(2).find((a) => !a.startsWith("--"));
+  const all = process.argv.includes("--all");
+  const out: EdgeResult[] = [];
+  const t0 = Date.now();
+  for (const runner of RUNNERS.filter((x) => !only || x.name.includes(only))) {
+    for (const race of RACES) for (const weeks of race.weeks) for (const follow of [true, false]) out.push(await runEdge(runner, race, weeks, follow));
+  }
+  console.log(`# Edge cases: ${out.length} roads in ${Math.round((Date.now() - t0) / 1000)} s\n`);
+  const counts = new Map<string, number>();
+  for (const r of out) for (const id of new Set(r.flags.map((x) => x.id))) counts.set(id, (counts.get(id) ?? 0) + 1);
+  console.log(`flagged ${out.filter((r) => r.flags.length).length} of ${out.length}: ${[...counts].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(" · ")}\n`);
+  for (const r of out) console.log(lineOf(r));
+  console.log("");
+  for (const r of out.filter((x) => all || x.flags.length)) {
+    console.log(`## ${r.runner.name} (${r.runner.note}) · ${r.kind} in ${r.weeks} weeks · ${r.follow ? "followed" : "planned ahead"}`);
+    console.log(`   km:   ${r.sim.weeks.map((x) => `${x.role[0]}${x.km}`).join(" ")}`);
+    console.log(`   long: ${r.sim.weeks.map((x) => x.longKm ?? "–").join(" ")}`);
+    for (const fl of r.flags.slice(0, 8)) console.log(`   ! ${fl.id}: ${fl.text}`);
+    if (r.flags.length > 8) console.log(`   … ${r.flags.length - 8} more`);
+    console.log("");
+  }
+}

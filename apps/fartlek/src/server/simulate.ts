@@ -49,6 +49,11 @@ export interface SimInput {
   tuning?: TuningOverrides;
   /** Known absence marked ahead (docs/decisions/fartlek-life-calendar.md): periods of days, as `POST /api/away` takes them. */
   away?: AwayPeriod[];
+  /**
+   * false: "Skapa block" block after block from the plan's start without running anything in between (the clock stays the day
+   * before the start), as a runner who plans the road ahead does. Default true: every session run as planned.
+   */
+  follow?: boolean;
 }
 
 export interface SimWeek {
@@ -173,7 +178,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
   let blockStart = start;
   let asked = 0;
   while (blockStart <= end && weeks.length < MAX_WEEKS) {
-    today = addDays(blockStart, -1);
+    if (input.follow !== false) today = addDays(blockStart, -1);
     const rhythm = input.rhythm ?? "3:1";
     const size = rhythm === "1:1" ? 2 : rhythm === "2:1" ? 3 : 4;
     let s = await get<Sug>(`/api/plan/block-suggest?startWeek=${blockStart}&weeks=${size}&rhythm=${rhythm}`);
@@ -220,6 +225,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
 
     // The runner does every session as planned, at the km the planner gave it.
     const last = addDays(blockStart, keep * 7 - 1);
+    if (input.follow === false) { blockStart = addDays(last, 1); continue; }
     for (const it of sw.slice(0, keep).flatMap((w) => w.items)) {
       if (it.date < blockStart || it.date > last) continue;
       if (it.type === "strength") other(it.date, "strength_training", it.durationMin ?? 60);
