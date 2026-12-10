@@ -65,6 +65,9 @@ export function gymDay(db: Db, userId: number, date: ISODate): GymDay {
   const plannedDays = new Set(workouts.filter((w) => w.type === "strength" && w.date >= from && w.date <= date && w.status !== "dropped").map((w) => w.date));
   const weekFrom = weekStartOf(date, repo.getSettings(db, userId).weekStart);
   const perWeek = workouts.filter((w) => w.type === "strength" && w.status !== "dropped" && w.date >= weekFrom && w.date <= addDays(weekFrom, 6)).length;
+  const doneThisWeek = new Set(sessions.filter((s) => s.date >= weekFrom && s.date < date).map((s) => s.date)).size;
+  const routines = listRoutines(db, userId);
+  const routineNames = new Map(routines.map((r) => [r.id, r.name]));
   const layouts: Partial<Record<TemplateId, TemplateLayout>> = {};
   for (const s of sessions) {
     const id = s.template as TemplateId | null;
@@ -75,12 +78,12 @@ export function gymDay(db: Db, userId: number, date: ISODate): GymDay {
   const tomorrow = workouts.find((w) => w.date === addDays(date, 1) && w.status !== "dropped" && KEY_TYPES.includes(w.type));
   return {
     date, planned, layouts,
-    routines: listRoutines(db, userId),
+    routines,
     own: listOwnExercises(db, userId),
     keyTomorrow: tomorrow?.type ?? null,
-    suggested: chooseTemplate(date, workouts.filter((w) => w.date > date), (previous?.template as TemplateId | undefined) ?? null, perWeek),
+    suggested: chooseTemplate(date, workouts.filter((w) => w.date > date), (previous?.template as TemplateId | undefined) ?? null, perWeek, doneThisWeek),
     last: lastTimes(db, userId),
-    logged: todays.map((s) => summary(s, entriesOf(sets.filter((x) => x.sessionId === s.id)))),
+    logged: todays.map((s) => summary(s, entriesOf(sets.filter((x) => x.sessionId === s.id)), routineNames)),
     recent: { done: doneDays.size, planned: Math.max(plannedDays.size, doneDays.size) },
   };
 }

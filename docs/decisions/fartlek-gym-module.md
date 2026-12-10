@@ -3,7 +3,7 @@ title: Fartlek gym module: log sets in the gym, suggest sessions that suit the r
 summary: A gym logger inside Fartlek (sets with last time's weight, swap or add an exercise in one tap, offline, Bolt import), a rule-based choice of template from the run week, and since 2026-12-07 a gym tab with own routines, own exercises and statistics; why it lives in Fartlek, how it compares with the gym apps that exist, what is built and what is left
 type: note
 status: open
-updated: 2026-12-08
+updated: 2026-12-10
 ---
 
 # Fartlek gym module
@@ -130,6 +130,7 @@ Asked for by the user, after comparing with Fitbod, Runna and Bolt. Two mocks we
 - **Only for a runner who uses the gym**: gym days in Settings, a session in progress, or any logged session (asked once per app start until one is found, then remembered on the phone). A runner who never lifts keeps four tabs.
 - **Routines view**: today's suggestion with its reason and "Start session" (or "Continue" for a session in progress), Fartlek's templates A/B/C/F with "your version from …", the runner's own routines, and their own exercises.
 - **Own routines** (`gym_routines`): saved from the session page or the done page ("Save as routine"), or built from "New routine" (an empty session). Each has a name and a tag: legs, upper body, full body or other. **They follow the template rule**: the last finished session on a routine becomes the routine. A routine tagged legs or full body is flagged "spare the legs" the day before a key session (threshold, intervals, long run, race); the suggestion itself still picks among A/B/C/F. Deleting a routine keeps its sessions. At most 50 per runner.
+- **Full body only until the week's session is done** (2026-12-10). Full body (F) is suggested for a week with one planned gym session only while no session is logged earlier that week; an extra session after it is upper body (B), since full body counts as legs. Once a session is logged today, the gym tab's top card says so ("Bra gymmat idag": name, sets and volume, a link to the session) instead of suggesting another. Only sessions logged in Fartlek count, not a Garmin gym activity on its own.
 - **Own exercises described** (`gym_exercises`): a name typed in a session is still added at once (fast on the gym floor) and counted in kg; under "My exercises" the runner can describe it with a load (weight, body weight, held), a movement pattern and a weight step, so the suggestion, rest and statistics treat it right. History stays keyed by `x:<name>`, so a description can't rename one.
 - **Statistics lead with the run week, not the kilos.** A runner cares about the race time, not the leg press. Order: sessions done of planned, per week, minutes per session; regularity per week against the plan; "Gym and the run week" (heavy legs the day before a key session, no key session the day after, share of sessions with heavy legs); then strength per exercise (best set per session, in kg, else reps or seconds; shown once done twice in the period) and volume per week. "Heavy legs" means a work set on a knee, hinge, hamstring or quad pattern that isn't a hold. Code: [`shared/gymstats.ts`](../../apps/fartlek/src/shared/gymstats.ts).
 - **MCP**: a `get_gym` tool returns the statistics, recent sessions (optionally with sets), routines and own exercises ([MCP](fartlek-mcp.md)).

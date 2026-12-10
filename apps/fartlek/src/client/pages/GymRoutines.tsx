@@ -5,7 +5,7 @@ import { useSettings } from "../prefs";
 import { Badge, BusyButton, Button, Card, Dialog, ErrorText, Field, IconButton, Input, SegmentedControl, Select, Spinner } from "../ui";
 import { fmtDay } from "../bits";
 import { t, tm, type MsgKey } from "../i18n";
-import { exName, markGymUsed, patternName, useActiveDraft } from "../gymlog";
+import { exName, fmtKg, markGymUsed, patternName, useActiveDraft } from "../gymlog";
 import { GymHeader, RoutineDialog } from "../gymroutine";
 import { customId, customName, isCustom, LOADS, PATTERNS, setOwnExercises, TEMPLATE_IDS, GYM_TEMPLATES, type Load, type OwnExercise, type Pattern } from "@/shared/gym";
 import { legsTag, startEntries, type GymDay, type GymRoutine, type RoutineTag } from "@/shared/gymplan";
@@ -20,6 +20,9 @@ import { todayIn } from "@/shared/dates";
 const TAG_TONE: Record<RoutineTag, "signature" | "neutral" | "success" | "warning"> = { legs: "signature", upper: "neutral", full: "success", other: "neutral" };
 const short = (d: string) => fmtDay(d, { day: "numeric", month: "short" });
 const whyText = (m: GymDay["suggested"]["why"]) => tm({ key: m.key, params: m.params?.type ? { ...m.params, type: t(`workout.${m.params.type}` as MsgKey) } : m.params });
+
+/** What a logged session is called: its routine, its template, an imported name, or a free session. */
+const sessionName = (s: GymDay["logged"][number]) => s.routineName ?? (s.template ? `${t(`gym.template.${s.template}`)} · ${t(`gym.templateAbout.${s.template}`)}` : s.name ?? t("gym.free"));
 
 export function GymRoutines() {
   const { settings } = useSettings();
@@ -38,6 +41,16 @@ export function GymRoutines() {
             <div className="text-xs font-semibold">{t("gym.hub.inProgress")}</div>
             <div className="text-lg font-semibold text-foreground">{draft.routineName ?? (draft.template ? t(`gym.template.${draft.template}`) : t("gym.free"))}</div>
             <Link to="/gym/session" className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">{t("gym.hub.continue")}</Link>
+          </> : data.logged.length ? <>
+            <div className="text-xs font-semibold">{t("gym.hub.doneToday")} 💪</div>
+            {data.logged.map((s) => (
+              <div key={s.id}>
+                <div className="text-lg font-semibold text-foreground">{sessionName(s)}</div>
+                <p className="text-sm">{t("gym.hub.doneMeta", { sets: s.sets, kg: fmtKg(s.volume) })}</p>
+              </div>
+            ))}
+            <Link to={`/gym/history?open=${data.logged[data.logged.length - 1].id}`} className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">{t("gym.hub.doneOpen")}</Link>
+            <Link to={`/gym/session?template=${data.suggested.id}`} className="block text-center text-sm font-semibold underline">{t("gym.hub.another")}</Link>
           </> : <>
             <div className="text-xs font-semibold">{t("gym.hub.today")}</div>
             <div className="text-lg font-semibold text-foreground">{t(`gym.template.${data.suggested.id}`)} · {t(`gym.templateAbout.${data.suggested.id}`)}</div>

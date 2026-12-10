@@ -827,6 +827,9 @@ describe("api", () => {
     expect((await a.request("/api/gym/sessions", json({ ...session, clientId: "x" }))).status).toBe(400);
 
     const d1 = await (await a.request(`/api/gym?date=${day}`)).json() as Day;
+    expect(d1.logged).toHaveLength(1);
+    // Two days later, with the A session done this week: no full body again, B after A.
+    expect((await (await a.request(`/api/gym?date=2026-11-25`)).json() as Day).suggested.id).toBe("B");
     expect(d1.last.stiff_leg_deadlift).toEqual({ date: day, sets: [{ kind: "work", kg: 60, reps: 10, seconds: null }, { kind: "work", kg: 60, reps: 10, seconds: null }] });
     expect(d1.logged).toHaveLength(1);
     expect(d1.recent).toEqual({ done: 1, planned: 1 });

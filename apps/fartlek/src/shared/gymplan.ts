@@ -123,15 +123,18 @@ export interface TemplateChoice { id: TemplateId; why: Msg }
 
 /**
  * Which template suits `date` in the run week (C, the gentle one, is only chosen by hand): full body when the
- * week has one planned gym session (`perWeek`), so the legs get their turn every week; upper body the day before a key session (threshold, intervals, long run, race), so the legs are fresh for it;
- * otherwise A and B take turns, with legs first.
+ * week has one planned gym session (`perWeek`) and none is done yet (`doneThisWeek`, days with a session before
+ * `date`), so the legs get their turn every week; upper body the day before a key session (threshold, intervals,
+ * long run, race), so the legs are fresh for it; otherwise A and B take turns, with legs first, and full body
+ * counts as legs, so an extra session after the week's full body is upper body.
  */
-export function chooseTemplate(date: ISODate, workouts: Workout[], lastTemplate: TemplateId | null, perWeek = 0): TemplateChoice {
-  if (perWeek === 1) return { id: "F", why: { key: "gym.why.oncePerWeek" } };
+export function chooseTemplate(date: ISODate, workouts: Workout[], lastTemplate: TemplateId | null, perWeek = 0, doneThisWeek = 0): TemplateChoice {
+  if (perWeek === 1 && doneThisWeek === 0) return { id: "F", why: { key: "gym.why.oncePerWeek" } };
   const ahead = workouts.filter((w) => w.status === "planned" && KEY_TYPES.includes(w.type) && w.date > date && w.date <= addDays(date, 7)).sort((a, b) => a.date.localeCompare(b.date));
   const next = ahead[0];
   if (next && daysBetween(date, next.date) === 1) return { id: "B", why: { key: "gym.why.keyTomorrow", params: { type: next.type } } };
   if (lastTemplate === "A") return { id: "B", why: { key: "gym.why.alternate" } };
+  if (lastTemplate === "F") return { id: "B", why: { key: "gym.why.afterFull" } };
   if (next) return { id: "A", why: { key: "gym.why.legsBefore", params: { type: next.type, days: daysBetween(date, next.date) } } };
   return { id: "A", why: { key: "gym.why.legs" } };
 }

@@ -71,6 +71,8 @@ describe("template for the day", () => {
     expect(chooseTemplate("2026-11-25", [{ ...plan("2026-11-26", "long"), status: "dropped" }], null).id).toBe("A");
     // One gym session in the week: full body, whatever comes next.
     expect(chooseTemplate("2026-11-26", [plan("2026-11-27", "threshold")], "A", 1)).toEqual({ id: "F", why: { key: "gym.why.oncePerWeek" } });
+    // The week's one session is done (full body on Monday): an extra session is upper body, not full body again.
+    expect(chooseTemplate("2026-11-26", [plan("2026-11-29", "long")], "F", 1, 1)).toEqual({ id: "B", why: { key: "gym.why.afterFull" } });
   });
 });
 
