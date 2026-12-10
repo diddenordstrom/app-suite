@@ -11,7 +11,7 @@ import { BLOCK, noLighterAfterRace, tolerance, withRecovery, recoveryRoles, reco
 import { NEXT } from "../shared/nextweek";
 import { RACE_PHASE } from "../shared/racephase";
 import {
-  bandsOf, otherRacesIn, phaseLengths, phaseOfWeeks, projectSkeleton, RACE_PLAN, raceKindOf, racePaceFromOf, suggestedCap, trackShortOf, wipOf,
+  bandsOf, otherRacesIn, phaseLengths, phaseOfWeeks, projectSkeleton, RACE_PLAN, raceKindOf, racePaceFromOf, reachOf, suggestedCap, trackShortOf, wipOf,
   type OtherRace, type PlanPhase, type RaceKind, type RaceRoad, type RoadWeek, type Skeleton, type SkeletonInput,
 } from "../shared/raceplan";
 import type { Race } from "../shared/types";
@@ -228,6 +228,8 @@ export function roadFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, o: { planS
     return at != null && trackShort.some((s) => at > s.wip && at <= s.wip + RACE_PLAN.track.raceBeforeWeeks);
   })?.name ?? null;
   const provenKm = tolerance(weeksBefore(ctx, addDays(running, 7), BLOCK.tolerance.lookbackWeeks, { planned: false })).peakKm;
+  // A road that never gets the runner ready says so (docs/decisions/fartlek-reach.md).
+  const reach = reachOf(pr.kind, weeks, wipOf(o.planStart, pr.race.date));
   const computed = rows.map((r) => r.computedOn).sort().at(-1) ?? null;
   return {
     race: { id: pr.race.id, name: pr.race.name, date: pr.race.date, distanceKm: pr.race.distanceKm, kind: pr.kind, goalSeconds: pr.race.goalSeconds },
@@ -238,7 +240,9 @@ export function roadFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, o: { planS
       ...(trackShort.length ? ["longTrackShort" as const] : []),
       ...(awayTaper ? ["awayTaper" as const] : []),
       ...(awayKeyLong ? ["awayKeyLong" as const] : []),
+      ...(reach ? ["reach" as const] : []),
     ],
+    reach,
     trackShort, trackShortRace,
     others: o.others.map((x) => ({ name: x.name, date: x.date, close: close.includes(x) })),
     cap: { km: pr.race.peakKm, suggestedKm: suggestedCap(provenKm, pr.kind), provenKm, factor: RACE_PLAN.capSuggest[pr.kind] },

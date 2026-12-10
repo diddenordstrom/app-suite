@@ -31,12 +31,23 @@ const weeks = (n: number, km: number[]) => km.slice(0, n).map((k, i) => ({ weekS
 describe("tolerance", () => {
   it("counts a recent peak in full and fades an old one", () => {
     // 40 km eleven weeks back: faded by 2 % for each of the 5 weeks past the six that count in full.
-    const t = tolerance(weeks(11, [40, 20, 20, 20, 20, 20, 25, 25, 25, 25, 25]));
+    const t = tolerance(weeks(11, [40, 20, 20, 20, 20, 20, 34, 25, 25, 25, 25]));
     expect(t.peakKm).toBe(40);
     expect(t.weeksAgo).toBe(11);
     expect(t.km).toBeCloseTo(40 * (1 - 0.02 * 5), 1);
     // A recent 38 beats the faded 40.
     expect(tolerance(weeks(11, [40, 20, 20, 20, 20, 20, 38, 25, 25, 25, 25])).peakKm).toBe(38);
+  });
+
+  it("holds one big week to 20 % over the second biggest, and doesn't count a lone lighter week as the second", () => {
+    // Steady 30 km and one 60 km week: the level is 36, not 60.
+    const spike = tolerance(weeks(8, [30, 30, 30, 30, 30, 30, 30, 60]));
+    expect(spike.peakKm).toBe(60);
+    expect(spike.km).toBe(36);
+    // A climb keeps its top: 44 is under 1.2 × 40.
+    expect(tolerance(weeks(4, [36, 38, 40, 44])).km).toBe(44);
+    // The 8 km lighter week after the first 15 km week says nothing about the level.
+    expect(tolerance(weeks(2, [15, 8])).km).toBe(15);
   });
 
   it("never fades below the floor and has nothing without history", () => {

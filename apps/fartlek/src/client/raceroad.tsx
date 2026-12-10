@@ -35,6 +35,15 @@ export function RaceRoad({ road, compact, onChanged }: { road: Road; compact?: b
         <div className="text-sm font-medium">{t("road.title", { race: road.race.name })}</div>
         {!compact && <Link to={`/plan/compare?race=${road.race.id}`} className="text-xs text-primary hover:underline">{t("cmp.open")} →</Link>}
       </div>
+      {road.reach && (
+        // The road doesn't get the runner ready (docs/decisions/fartlek-reach.md): said plainly, with what fits better.
+        <p className="text-sm text-warning">
+          {t("road.reach", { dist, km: fmt.dist(road.reach.peakKm), needKm: fmt.dist(road.reach.need.weekKm, 0), long: fmt.dist(road.reach.longKm), needLong: fmt.dist(road.reach.need.longKm, 0) })}{" "}
+          {road.reach.weeksNeeded != null
+            ? t(road.race.kind === "marathon" ? "road.reachWeeks" : "road.reachWeeksHalf", { weeks: tn("be.weeksN", road.reach.weeksNeeded) })
+            : t(road.race.kind === "marathon" ? "road.reachOther" : "road.reachOtherHalf")}
+        </p>
+      )}
       {road.short && !compact && <ShortNote road={road} dist={dist} onChanged={onChanged} />}
       {!compact && <CapRow road={road} onChanged={onChanged} />}
       <PhaseStrip road={road} />

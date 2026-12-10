@@ -63,10 +63,19 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
     const late = Math.max(...builds.filter((x) => x.i >= w.length - third - 2).map((x) => x.km), 0);
     if (early > 0 && late < early * 1.1) add("flat", `no progression: early peak ${early} km, late peak ${late} km`);
   }
-  for (let i = 1; i < w.length; i++) {
-    const prev = w[i - 1], cur = w[i];
-    const base = Math.max(...w.slice(Math.max(0, i - 3), i).map((x) => x.km));
-    if (cur.role === "build" && i > 1 && base >= 10 && cur.km > base * 1.3) add("jump", `${cur.weekStart}: ${cur.km} km after at most ${base} (+${Math.round((cur.km / base - 1) * 100)} %)`);
+  // The weeks before the road (history, oldest first) and the road's own, so the first weeks are judged against what was run.
+  const kms = [...r.runner.history, ...w.map((x) => x.km)], h = r.runner.history.length;
+  for (let i = 0; i < w.length; i++) {
+    const cur = w[i];
+    // A build week more than 40 % over the mean of the four weeks before it, history included: a single big week doesn't
+    // make the base, as a max of the weeks before would let it.
+    const base = r1(mean(kms.slice(Math.max(0, h + i - 4), h + i)));
+    if (cur.role === "build" && base >= 20 && cur.km > base * 1.4) add("jump", `${cur.weekStart}: ${cur.km} km after a mean of ${base} (+${Math.round((cur.km / base - 1) * 100)} %)`);
+    if (i === 0) continue;
+    const prev = w[i - 1];
+    // A lighter week under 60 % of the week before it, or one two weeks after the last: the lighter weeks should ease, not stall the build.
+    if (cur.role === "lighter" && w[i + 1]?.role !== "taper" && prev.km >= 10 && cur.km < prev.km * 0.6 - 0.5) add("lighterDeep", `${cur.weekStart}: lighter week ${cur.km} km after ${prev.km} (${Math.round((cur.km / prev.km) * 100)} %)`);
+    if (cur.role === "lighter" && i >= 2 && w[i - 2].role === "lighter") add("lighterClose", `${cur.weekStart}: lighter week two weeks after the last`);
     if (cur.role === "lighter" && cur.km > prev.km + 0.5) add("lighterUp", `${cur.weekStart}: lighter week ${cur.km} km after ${prev.km}`);
     if (cur.role === "taper" && cur.km > prev.km + 0.5) add("taperUp", `${cur.weekStart}: taper week ${cur.km} km after ${prev.km}`);
     if (cur.role === "build" && prev.role === "build" && cur.km < prev.km * 0.8) add("drop", `${cur.weekStart}: build week ${cur.km} km after ${prev.km}`);
@@ -86,6 +95,8 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
   else if (r.sim.raceForm != null && (r.sim.raceForm < 0 || r.sim.raceForm > 25)) add("raceForm", `race-day form ${r.sim.raceForm}`);
   // A marathon on less than 30 km a week, or a half under 15, at the peak: the plan never gets the runner ready.
   if (r.peakKm < (marathon ? 30 : 15)) add("peakLow", `peak week ${r.peakKm} km`);
+  // A road that doesn't get the runner ready must say so (RaceRoad.reach, docs/decisions/fartlek-reach.md).
+  if (f.some((x) => x.id === "longLow" || x.id === "peakLow") && !r.sim.road?.reach) add("reachSilent", "falls short of the race and doesn't say so");
   // Ten times what the runner did, or past 160 km: out of any coach's plan.
   if (r.peakKm > 160 || (r.startKm >= 10 && r.peakKm > r.startKm * 3)) add("peakHigh", `peak week ${r.peakKm} km from ${r.startKm}`);
   return f;

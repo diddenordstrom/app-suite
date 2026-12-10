@@ -211,8 +211,8 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "heavy, next week",
-    note: "the same runner after a 52 km running week, the block on a week not begun: heavy form still makes the first week lighter",
-    weeks: [36, 38, 39, 38, 40, 39, 40, 46, 40, 41, 46, 52],
+    note: "the same runner after a 60 km running week, the block on a week not begun: form past a race plan's floor (−40 %, with the start's room) still makes the first week lighter",
+    weeks: [36, 38, 39, 38, 40, 39, 40, 46, 40, 41, 46, 60],
     runDays: [1, 2, 3, 4, 6, 0], longRunDay: 0, threshold: { pace: 260, hr: 172 }, maxHr: 190,
     race: { inWeeks: 27, priority: "A", distanceKm: 42.195, goalSeconds: 3 * 3600 + 45 * 60 },
   },

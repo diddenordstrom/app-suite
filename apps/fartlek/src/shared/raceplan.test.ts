@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
 import { blockWeekCap, raceChunks, RECOVERY } from "./blockplan";
 import { tune } from "./tuning";
-import { chunkKind, longTrack, otherRacesIn, phaseLengths, phaseOfWeeks, projectSkeleton, raceKindOf, suggestedCap, trackShortOf, wipOf, type PlanPhase, type RaceKind, type SkeletonInput } from "./raceplan";
+import { chunkKind, longTrack, otherRacesIn, phaseLengths, phaseOfWeeks, projectSkeleton, RACE_PLAN, raceKindOf, reachOf, suggestedCap, trackShortOf, weeksToReach, wipOf, type PlanPhase, type RaceKind, type SkeletonInput } from "./raceplan";
 
 // docs/decisions/fartlek-race-plan-skeleton.md
 const floorHalf = (n: number) => Math.floor(n * 2) / 2;
@@ -268,5 +268,28 @@ describe("the marathon's long-run track (docs/decisions/fartlek-marathon-long-ru
     expect(trackShortOf(weeks(26), [])).toEqual([{ wip: 6, target: 30, reached: 26 }]);
     // A week already run is not judged.
     expect(trackShortOf(weeks(26).map((w) => ({ ...w, source: "done" })), [])).toEqual([]);
+  });
+});
+
+describe("reach (docs/decisions/fartlek-reach.md)", () => {
+  const road = (km: number, longKm: number, n: number) => Array.from({ length: n }, (_, i) => ({ km: i === n - 3 ? km : km * 0.8, longKm: i === n - 3 ? longKm : longKm * 0.8 }));
+
+  it("counts the weeks a runner needs from their level, on the engine's growth", () => {
+    // From nothing, a marathon takes about 31 weeks and a half about 19; a 40 km runner with 15 km long runs needs about 15.
+    expect(weeksToReach("marathon", 0, 0)).toBeGreaterThanOrEqual(28);
+    expect(weeksToReach("half", 0, 0)).toBeGreaterThanOrEqual(16);
+    expect(weeksToReach("marathon", 40, 15.5)).toBeLessThanOrEqual(16);
+    // Already there: only the weeks to hold the long-run peak before the race.
+    expect(weeksToReach("marathon", 60, 30)).toBe(RACE_PLAN.longPeak.marathon.by);
+  });
+
+  it("says so when the road falls short and the race is too close, not when the count says it is near enough", () => {
+    const short = reachOf("marathon", road(33, 11.5, 16), 16);
+    expect(short).toMatchObject({ kind: "marathon", peakKm: 33, longKm: 11.5, need: RACE_PLAN.reach.marathon });
+    expect(short!.weeksNeeded).toBeGreaterThan(16);
+    // Reached: nothing to say.
+    expect(reachOf("marathon", road(61, 30, 16), 16)).toBeNull();
+    // Short in the projection, but a 40 km runner 16 weeks out has the time: the blocks get there.
+    expect(reachOf("marathon", [{ km: 40, longKm: 15.5 }, { km: 55, longKm: 22 }], 16)).toBeNull();
   });
 });

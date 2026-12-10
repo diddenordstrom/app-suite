@@ -6,7 +6,7 @@ import { type RaceKind } from "./distances";
 import type { BlockKind } from "./types";
 import type { StepRefs } from "./steps";
 import { awayRoles, type AwayWeek } from "./away";
-import { TAPER, tune } from "./tuning";
+import { longShareAt, TAPER, tune } from "./tuning";
 import { clamp, floorHalf } from "./num";
 
 /*
@@ -33,6 +33,11 @@ export const RACE_PLAN = {
   longPeak: { marathon: { by: 6, holdFrom: 5, holdTo: 3 }, half: { by: 4, holdFrom: 3, holdTo: 3 } } as Record<RaceKind, { by: number; holdFrom: number; holdTo: number }>,
   /** Days in a row without a run: up to `absorbDays` nothing changes; more makes the first week back at most `share` of the plan. */
   back: { absorbDays: 7, share: 0.7 },
+  /**
+   * The least a road must reach to get a runner to the start of each kind (docs/decisions/fartlek-reach.md): its biggest week and its
+   * longest run. A road that falls short says so and offers a later race, a shorter one or run/walk; the plan stays as safe as it was.
+   */
+  reach: { marathon: { weekKm: 30, longKm: 24 }, half: { weekKm: 15, longKm: 12 } } as Record<RaceKind, { weekKm: number; longKm: number }>,
   /** A half's long run is at most this many km (docs/decisions/fartlek-peak-line.md); the marathon's ceiling is `NEXT.longCeiling`. */
   halfLongMaxKm: 24,
   /** Form (% of fitness, at the end of a week) a race plan's build week may reach; `COACH.floor` elsewhere. */
@@ -450,7 +455,9 @@ export interface RaceRoad {
   longPeak: { weekStart: ISODate; km: number; wip: number } | null;
   /** Under RACE_PLAN.phases[kind].minWeeks at the plan's start; `suggestedSeconds` = today's prediction, rounded up to the minute, when slower than the goal (or no goal). */
   short: { minWeeks: number; goalSeconds: number | null; suggestedSeconds: number | null } | null;
-  warnings: ("longShort" | "longTrackShort" | "awayTaper" | "awayKeyLong")[];
+  warnings: ("longShort" | "longTrackShort" | "awayTaper" | "awayKeyLong" | "reach")[];
+  /** The road falls short of what the race needs (`reachOf`, warning `reach`); null or absent when it reaches it. */
+  reach?: Reach | null;
   /** A marathon's long-run track (RACE_PLAN.track): the targets the road's long runs fall short of, the biggest target first; empty when it reaches them. */
   trackShort: { wip: number; target: number; reached: number }[];
   /** The other race whose week lies within `RACE_PLAN.track.raceBeforeWeeks` before a missed target: the race and its recovery took the weeks (the warning names it); null = none. */
@@ -460,6 +467,43 @@ export interface RaceRoad {
   /** Every other race in the plan (all are honoured); `close` = inside the plan race's peak block or taper, shown with `rp.otherClose`. */
   others: { name: string; date: ISODate; close: boolean }[];
   stored: boolean; computedOn: ISODate | null;
+}
+
+/** What a road reaches against `RACE_PLAN.reach`, when it falls short: its biggest week and longest run, and the weeks it would take. */
+export interface Reach { kind: RaceKind; peakKm: number; longKm: number; need: { weekKm: number; longKm: number }; weeksNeeded: number | null }
+
+/**
+ * Weeks to the race (race week included) a runner at `weekKm` with a longest run of `longKm` needs to reach `RACE_PLAN.reach[kind]`,
+ * on the engine's own growth: build weeks of `NEXT.lowStepKm` under `NEXT.lowVolumeKm`, then `TUNE.ramp.week`; every fourth week
+ * lighter; the long run up its ladder (`TUNE.long.stepShare`, at least `stepMinKm`, never past the spike rule) within its share of
+ * the week; reached by
+ * `RACE_PLAN.longPeak[kind].by` weeks out. A rough count, to name a later race, never to plan one. Null past `max` weeks.
+ */
+export function weeksToReach(kind: RaceKind, weekKm: number, longKm: number, max = 80): number | null {
+  const need = RACE_PLAN.reach[kind], T = tune();
+  let v = Math.max(weekKm, NEXT.startKm), l = longKm > 0 ? longKm : floorHalf(v * NEXT.longShare);
+  for (let i = 0; i < max; i++) {
+    if (v >= need.weekKm && l >= need.longKm) return i + RACE_PLAN.longPeak[kind].by;
+    if (i % 4 === 3) continue;
+    v = v < NEXT.lowVolumeKm ? v + NEXT.lowStepKm : v * (1 + T.ramp.week);
+    const share = kind === "marathon" ? RACE_PLAN.marathonLongShare : longShareAt(v);
+    l = Math.max(l, Math.min(l + Math.max(T.long.stepMinKm, l * T.long.stepShare), l * (1 + NEXT.spike), floorHalf(v * share)));
+  }
+  return null;
+}
+
+/**
+ * The road's reach (`Reach`) when its biggest week or longest run falls short of `RACE_PLAN.reach` and the growth count agrees that
+ * `weeksToRace` is too few, else null. Both, because the projection plans the long runs carefully and the count is rough: a road
+ * the count says is long enough mostly gets there once its blocks are made.
+ */
+export function reachOf(kind: RaceKind, weeks: { km: number | null; longKm: number | null }[], weeksToRace: number): Reach | null {
+  const need = RACE_PLAN.reach[kind];
+  const peakKm = Math.max(0, ...weeks.map((w) => w.km ?? 0)), longKm = Math.max(0, ...weeks.map((w) => w.longKm ?? 0));
+  if (peakKm >= need.weekKm && longKm >= need.longKm) return null;
+  const first = weeks.find((w) => (w.km ?? 0) > 0);
+  const weeksNeeded = weeksToReach(kind, first?.km ?? 0, first?.longKm ?? 0);
+  return weeksNeeded == null || weeksNeeded > weeksToRace ? { kind, peakKm, longKm, need, weeksNeeded } : null;
 }
 
 /** The first week from which the race phase's sessions run (RACE_PHASE.weeks before the race, race week included). */
