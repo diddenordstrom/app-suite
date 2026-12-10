@@ -143,6 +143,8 @@ export interface BlockSeed {
   raceDate?: ISODate;
   /** The plan race's distance kind, when a race plan decides the weeks (a half's long run has its own ceiling). */
   raceKind?: "marathon" | "half";
+  /** The proven peak week when the race plan started: where the line's top is measured from (`RACE_PLAN.lineTop`). */
+  planPeakKm?: number;
   /** The race the first weeks recover from, or a race inside the weeks whose days after it are gated. */
   recovery?: RecoveryRace | null;
   /** The taper's depth, as shares of the peak week (first taper week, race week); set by the search in `suggestBlock`. */
@@ -401,6 +403,12 @@ export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = fal
  * starts near it, `BLOCK.fit.slack` points deeper than where they start. A floor measured from zero is a cliff
  * for someone already tired from the week before: a block that digs 3 points deeper would be cut to key sessions only.
  */
+/**
+ * The long run's most share of the week by run days (3 → 45 %, 4 → 40 %, 5 and more → 35 %), from `fromKm` a week; `key`: a week
+ * on the marathon's long-run track or right before the taper (docs/decisions/fartlek-volume-doubles.md).
+ */
+export const LONG_DAY_SHARE = Object.assign((days: number) => (days <= 3 ? 0.45 : days === 4 ? 0.4 : 0.35), { key: 0.5, fromKm: 30 });
+
 export const floorFor = (seed: Pick<BlockSeed, "ctl" | "atl" | "longShareFrom" | "raceDate" | "raceKind">) => {
   // The same share as everywhere else (`formPct`: fitness under 40 counts as 40), or a low fitness reads as a deep start.
   const start = seed.ctl > 0 ? formPct(seed.ctl - seed.atl, seed.ctl) : 0;
@@ -544,7 +552,12 @@ function volumes(seed: BlockSeed, scale: number, given: number[] = []): Volume[]
       // the last build week, planned or run, across lighter weeks and blocks, so each block starts where the last one's line ended.
       const inPlan = !!seed.longShareFrom || !!seed.raceDate || !!seed.raceKind;
       const lastBuild = (() => { for (let k = out.length - 1; k >= 0; k--) if (out[k].role === "build") return out[k].fullKm ?? out[k].km; return anchor; })();
-      const line = inPlan ? lastBuild * (1 + tune().ramp.week) : 0;
+      // The line stops `RACE_PLAN.lineTop` over the proven peak week when the plan started: 20 % of it, or 30 km less a tenth of
+      // it, whichever is more (40 km → +26, 100 → +20, 130 → +26): a seasoned runner peaks 15–25 % over what they have run, a
+      // low-volume one may climb further. It holds there, never pulls a week down.
+      const proven = seed.planPeakKm || Math.max(seed.tolerance.peakKm || 0, seed.tolerance.km);
+      const lineTop = proven > 0 ? Math.max(proven + Math.max(proven * RACE_PLAN.lineTop.share, RACE_PLAN.lineTop.km - proven * RACE_PLAN.lineTop.less), lastBuild) : Infinity;
+      const line = inPlan ? Math.min(lastBuild * (1 + tune().ramp.week), lineTop) : 0;
       // A marathon's week may still go above the line to carry a long-run target (`carry`), never past the caps below.
       const aim = Math.max(inPlan ? line : marathonBuild ? cap : anchor * (tune().ramp.from + (tune().ramp.to - tune().ramp.from) * at), carry, step) * scale;
       // The first week is never bigger than the week button's suggestion: after a jump that one backs off.
@@ -640,6 +653,15 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     // A half's long run stays a half's (docs/decisions/fartlek-peak-line.md): the marathon ceiling is far past what a half needs.
     const half = (seed.phase?.race.kind ?? seed.raceKind) === "half";
     if (half && longKm != null) longKm = Math.min(longKm, RACE_PLAN.halfLongMaxKm);
+    // At most a share of the week that falls with the run days (docs/decisions/fartlek-volume-doubles.md): about 45 % on three days,
+    // 30 % on six or more. A marathon's build week may give it half. The long run shrinks with a lower week instead of holding
+    // a longest run from a bigger one.
+    // Under `LONG_DAY_SHARE.fromKm` a week is too small for a share to say anything: the long-run ladder holds it there. A marathon
+    // plan's build week keeps its 40 % (`share`), a week on the long-run track or right before the taper up to half.
+    if (longKm != null && !recWeek && fullKm >= LONG_DAY_SHARE.fromKm) {
+      const most = Math.max(LONG_DAY_SHARE(ws.runDays.length), share, entry || v.preTaper ? LONG_DAY_SHARE.key : 0);
+      longKm = Math.min(longKm, Math.max(NEXT.easyMinKm, Math.round(fullKm * most * 2) / 2));
+    }
     // The long-run peak is held, not raised, in the build weeks close to the race (docs/decisions/fartlek-race-plan-skeleton.md).
     if (seed.phase && v.role === "build" && longKm != null && longest > 0) {
       const w = wipOf(ws.weekStart, seed.phase.race.date), h = RACE_PLAN.longPeak[seed.phase.race.kind];

@@ -37,6 +37,8 @@ export const RACE_PLAN = {
   halfLongMaxKm: 24,
   /** Form (% of fitness, at the end of a week) a race plan's build week may reach; `COACH.floor` elsewhere. */
   buildFloor: -40,
+  /** A race plan's line stops this far over the proven peak week p: max(`share` × p, `km` − `less` × p) (docs/decisions/fartlek-volume-doubles.md). */
+  lineTop: { share: 0.2, km: 30, less: 0.1 },
   /**
    * In a marathon plan's build and race-phase weeks the long run may take this share of the week (instead of `longShareAt`'s
    * about 34 % at 80 km), so 30 km comes at about 75 km a week (docs/decisions/fartlek-long-run-ceiling.md).
