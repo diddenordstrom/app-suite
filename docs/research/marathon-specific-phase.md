@@ -2,7 +2,7 @@
 title: How marathon and half-marathon methods shape the last weeks, and what studies say
 summary: Phases, key sessions, long-run counts and caps, taper and pace setting in Pfitzinger, Daniels, Hansons, Canova, Norwegian-style and app plans (Runna, Garmin, Higdon), plus the studies on long runs, critical speed, overreaching before a taper and injury risk
 type: research
-updated: 2026-11-24
+updated: 2026-12-10
 ---
 
 # How marathon and half-marathon methods shape the last weeks, and what studies say
@@ -36,6 +36,37 @@ From 12–10 weeks out the general LT/VO2 work gives way to race pace: MP inside
 
 For the half the same shape is shorter: 6–8 weeks, HMP repeats and alternations, long runs of 18–24 km with a fast finish, a taper of 7–10 days.
 
+## A real app plan, week by week (Runna, 2026-12-10)
+
+Runna's own sample plan, 16 weeks, advanced, four runs a week ([PDF](https://www.justgiving.com/wp-content/uploads/2025/10/runna-justgiving_sample_16-week-marathon-plan_advanced_4_km.pdf)). Weekly km are the sum of the listed sessions (quality sessions as listed, warm-up and cool-down not separated), so within a km or two.
+
+| Week | km | Long run | Quality (2 a week) |
+|---|---|---|---|
+| 1–3 | 35, 36, 40 | 14, 16, 18 | over/unders, tempo blocks, varied tempo, pyramid intervals |
+| 4 (deload) | 30 | 12 | 200 m repeats, descending intervals |
+| 5–7 | 46, 50, 55 | 21 (a half), 24, 26 | progressive runs, mile repeats, 500s, 400s into 200s, steady tempo |
+| 8 (deload) | 35 | 14 | 400 m repeats, steady opener |
+| 9–11 | 60, 63, 66 | 26, 30, **34** | 800 m into 400 m, 800s, tempo + 1200s |
+| 12 (deload) | 36 | 14 | varied tempo 4 km, 1 km repeats |
+| 13 | 66 | 32 | steady opener, mile up and overs |
+| 14–15 (taper) | 53, 40 | 18, 12 | shorter intervals, a half tempo, a drop set |
+| 16 (race) | 14 + race | | taper intervals |
+
+What it shows, next to what Fartlek does:
+- **3:1 rhythm** with deload weeks at 4, 8, 12 (volume −25 %, −36 %, −45 % of the week before). **The long run drops to 12–14 km in a deload week**, well under the engine's 70 % lighter week, which keeps the long run longer.
+- **The long run peaks 5 weeks out (34 km), 32 km at 4 weeks out**, then falls. It matches "peak week 4–5 weeks out" in [form window](../decisions/fartlek-form-window.md). A single 34 km run is longer than the 32 km the written guidance says.
+- **A half-marathon-distance long run at week 5** (a quarter of the way in), the only fixed-distance milestone.
+- **Taper is two cut weeks plus the race week** (53 and 40 km against a 66 peak, −20 % and −40 %), three weeks in all. Fartlek's taper phase is one cut week plus the race week, which is the open "3-week taper" question in [race plan skeleton](../decisions/fartlek-race-plan-skeleton.md).
+- **Quality is two sessions a week from week 1**, one tempo-type and one interval-type, with the long run the third. No marathon-pace work in the sample's listing before the last month; paces come in the app.
+- **Peak week is 66 km on four runs.** Growth from the first week (35) to the peak is 1.9×.
+
+Plan lengths (Runna support, [how long do you need to train](https://support.runna.com/en/articles/15503522-how-long-do-you-need-to-train-for-a-marathon)):
+- **12 / 16 / 20 weeks**: 12 for experienced runners with a base, 16 "the sweet spot" for most, 20 for first-timers and returners. Plans are anchored to the race date, so length decides the start date.
+- **At most about 26 weeks.** With more time the runner is told to bridge with a general plan or a 5K/10K plan first instead of one very long plan; "beyond a certain point extra weeks add more fatigue than fitness". Fartlek lets the skeleton start up to 40 weeks out, with the extra time in base.
+- Regular deload weeks in every plan; mileage and paces adapt to the stated current weekly km and longest run.
+
+Not read: Runna's marathon guide PDF (over the 10 MB fetch limit) with its "When training doesn't go to plan" section, and Higdon's and Hansons' week tables (the Higdon address served the half-marathon page). The Pfitzinger 18/55 table is still only known through secondhand sources: mileage built over 5–6 weeks, held for 8–9, then tapered.
+
 ## Studies
 
 - **Long runs and volume:**
@@ -59,6 +90,7 @@ For the half the same shape is shorter: 6–8 weeks, HMP repeats and alternation
 - Daniels 2Q: [runningwithrock](https://runningwithrock.com/marathon-training-plan-jd-2q/)
 - Hansons: [Marathon Handbook](https://marathonhandbook.com/hansons-marathon-method/)
 - Canova: [RunnersConnect on special blocks](https://runnersconnect.net/special-block-training/)
+- Runna sample plan and plan lengths: see the section above.
 - Runna: [long run](https://support.runna.com/en/articles/9144831-how-is-my-long-run-distance-calculated-in-my-marathon-plan), [race time and paces](https://support.runna.com/en/articles/6205998-adjusting-your-estimated-race-time-and-pace-targets)
 - Studies:
   - Fokkema 2020: [PMC7496388](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7496388/)

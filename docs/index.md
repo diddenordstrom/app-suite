@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-10 · ingest · Research: a real Runna marathon plan and its plan lengths ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek gym: the week's gaps as extras ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek gym: upper body in a race's taper, Garmin gym activities count as done ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek gym: no second full body, and "Bra gymmat idag" ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-10 · decision · Fartlek: heat card on Utveckling ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: weather add-on ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: lifted card's text slides out from the bottom ([log/2026-12.md](log/2026-12.md))
-- 2026-12-10 · decision · Fartlek: chart cards lift like a modal ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -109,7 +109,7 @@
 
 - [What Fartlek's planning engine rests on (research, convention, our own choice)](research/fartlek-engine-evidence.md): Every rule and number of the block and week engine, with its source and how strong that is, so a tweak knows whether it touches research or a rule of thumb; the engine's goal outside a race block in one line _(research · 2026-11-30)_
 - [Fartlek vs intervals.icu and TrainingPeaks (research)](research/fartlek-vs-intervals-trainingpeaks.md): Where Fartlek stands against intervals.icu and TrainingPeaks (Nov 2026), whether to keep building it, and what that means for the roadmap _(research · 2026-11-12)_
-- [How marathon and half-marathon methods shape the last weeks, and what studies say](research/marathon-specific-phase.md): Phases, key sessions, long-run counts and caps, taper and pace setting in Pfitzinger, Daniels, Hansons, Canova, Norwegian-style and app plans (Runna, Garmin, Higdon), plus the studies on long runs, critical speed, overreaching before a taper and injury risk _(research · 2026-11-24)_
+- [How marathon and half-marathon methods shape the last weeks, and what studies say](research/marathon-specific-phase.md): Phases, key sessions, long-run counts and caps, taper and pace setting in Pfitzinger, Daniels, Hansons, Canova, Norwegian-style and app plans (Runna, Garmin, Higdon), plus the studies on long runs, critical speed, overreaching before a taper and injury risk _(research · 2026-12-10)_
 - [Training blocks for runplan (research)](research/training-blocks.md): What the evidence says about blocks, intensity distribution, long runs, injury spikes and tapering, and what runplan should do with it _(research · 2026-11-09)_
 
 ## Raw sources
