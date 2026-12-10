@@ -219,7 +219,7 @@ const rolesParam = (roles: unknown, lighter: unknown, n: number): WeekRole[] => 
   const l = lighterParam(lighter, n);
   return Array.from({ length: n }, (_, i) => (Array.isArray(roles) && ROLES.includes(roles[i]) ? roles[i] as WeekRole : l[i] ? "lighter" : "build"));
 };
-const BLOCK_KIND_OF: Record<RaceChunk["kind"], Block["kind"]> = { inPhase: "base", build: "build", peak: "specific" };
+const BLOCK_KIND_OF: Record<RaceChunk["kind"], Block["kind"]> = { inPhase: "base", build: "build", peak: "specific", taper: "specific" };
 /** The blocks to write: the parts sent (a race plan), else one base block of all the weeks. */
 function blockParts(raw: unknown, n: number, name: string | null, allRecovery = false): { weeks: number; kind: Block["kind"]; name: string | null }[] {
   if (!Array.isArray(raw) || !raw.length) return [{ weeks: n, kind: allRecovery ? "recovery" : "base", name }];
@@ -377,7 +377,7 @@ export function blockPlanRoutes(db: Db) {
     const allRecovery = n > 0 && Array.isArray(b.roles) && b.roles.length === n && b.roles.every((x: unknown) => x === "recovery");
     const parts = blockParts(b.blocks, n, optStr(b.name, "name", 60), allRecovery);
     const raceWeek = Array.isArray(b.roles) && b.roles.includes("race");
-    // A race plan whose front block is a single base week (raceChunks: 13 weeks out = 1 + 4 + 4 + 4) saves that week alone.
+    // A race plan whose front block is a single base week (raceChunks: 11 weeks out = 1 + 4 + 4 + 2) saves that week alone.
     const oneWeekFront = n === 1 && racePlanFor(raceAheadOf(ctx, startWeek, BLOCK.raceWindowWeeks), startWeek, BLOCK.raceWindowWeeks, careful(ctx.settings))?.plan.chunks[0].weeks === 1;
     if (n < (raceWeek || oneWeekFront ? 1 : BLOCK.minWeeks) || parts.some((p) => p.weeks > BLOCK.maxEditWeeks) || n > RACE_TOGETHER_WEEKS) throw new BadRequest(`weeks must hold ${BLOCK.minWeeks}–${BLOCK.maxEditWeeks} weeks a block`);
     const weeks = parseWeeks(ctx, b.weeks, startWeek, n);

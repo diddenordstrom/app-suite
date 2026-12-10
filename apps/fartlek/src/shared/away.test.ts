@@ -114,18 +114,19 @@ describe("the long-run track around absence", () => {
   const raceWeek = "2027-04-19";
   const wk = (wip: number) => addDays(raceWeek, -(wip - 1) * 7);
   it("moves a target off a heavy week a week earlier", () => {
-    const t = longTrack(raceWeek, [], [wk(10)]);
-    expect(t.at(10)).toBeNull();
-    expect(t.at(11)?.km).toBe(30);
-    expect(t.lighter(10)).toBe(true);
+    const t = longTrack(raceWeek, [], [wk(9)]);
+    expect(t.at(9)).toBeNull();
+    // A week earlier is wip 10 (not a lighter week); wip 11, 7 and 3 are.
+    expect(t.at(10)?.km).toBe(30);
+    expect(t.lighter(9)).toBe(true);
     expect(t.dropped).toEqual([]);
   });
 
   it("makes the lighter week after a heavy one a build week, and drops a target with no free week beside it", () => {
-    // Weeks 6 and 7 heavy: week 5 (the usual lighter week) is a build week and takes the target of week 6.
-    const t = longTrack(raceWeek, [], [wk(6), wk(7)]);
-    expect(t.lighter(5)).toBe(false);
-    expect(t.at(5)?.km).toBe(30);
+    // Weeks 4 and 5 heavy: week 3 (the usual lighter week, right before the taper) is a build week and takes the target of week 4.
+    const t = longTrack(raceWeek, [], [wk(4), wk(5)]);
+    expect(t.lighter(3)).toBe(false);
+    expect(t.at(3)?.km).toBe(30);
     // Weeks 3, 4, 5 heavy as well: the target of week 4 has nowhere to go.
     const u = longTrack(raceWeek, [], [wk(3), wk(4), wk(5)]);
     expect(u.dropped.map((d) => d.wip)).toEqual(expect.arrayContaining([4]));

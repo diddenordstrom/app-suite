@@ -6,7 +6,7 @@ import { type RaceKind } from "./distances";
 import type { BlockKind } from "./types";
 import type { StepRefs } from "./steps";
 import { awayRoles, type AwayWeek } from "./away";
-import { TAPER } from "./tuning";
+import { TAPER, tune } from "./tuning";
 import { clamp, floorHalf } from "./num";
 
 /*
@@ -51,8 +51,8 @@ export const RACE_PLAN = {
    */
   track: {
     targets: [
-      { wip: 12, km: 27, min: 26, stretch: false }, { wip: 10, km: 30, min: 30, stretch: false }, { wip: 6, km: 30, min: 30, stretch: true },
-      { wip: 4, km: 30, min: 30, stretch: true }, { wip: 3, km: 27, min: 26, stretch: false },
+      { wip: 14, km: 26, min: 25, stretch: false }, { wip: 12, km: 28, min: 27, stretch: false }, { wip: 9, km: 30, min: 30, stretch: false }, { wip: 6, km: 30, min: 30, stretch: true },
+      { wip: 4, km: 30, min: 30, stretch: true },
     ] as readonly { wip: number; km: number; min: number; stretch: boolean }[],
     share: 0.5, raceBeforeWeeks: 4, stretchKm: 32, chainFloorKm: 20, windowWeeks: 4, bNear: 2, bNearKm: 28, carryGrowth: 1.035,
   },
@@ -88,7 +88,7 @@ export interface LongTrack {
   stepNeed(wip: number): number;
   /** Km a week should have to carry the track's runs from it on (its own at `share`, the later ones grown back); 0 = none. */
   carryKm(wip: number): number;
-  /** Whether the week is a lighter week: every fourth from the fifth (`lighterWip`), unless right after a B race or its recovery. */
+  /** Whether the week is a lighter week: every fourth from the third (`lighterWip`: 3, 7, 11 …), unless right after a B race or its recovery. */
   lighter(wip: number): boolean;
   /** The earliest target's week: from it to the taper a build week off a target has no hold on the longest run. */
   spanFrom: number;
@@ -96,8 +96,8 @@ export interface LongTrack {
   dropped: { wip: number; km: number }[];
 }
 
-/** A marathon plan's lighter week by weeks to the race: every fourth from the fifth. */
-export const lighterWip = (w: number) => w >= 5 && w % 4 === 1;
+/** A marathon plan's lighter week by weeks to the race: every fourth from the third, the one right before the taper first (docs/decisions/fartlek-peak-week.md). */
+export const lighterWip = (w: number) => w >= 3 && w % 4 === 3;
 
 /**
  * The long-run track of a marathon, from the week the race is in (`raceWeek`) and the other races on the road: the targets of
@@ -243,7 +243,7 @@ export interface OtherRace { date: ISODate; distanceKm: number; name: string }
 export function otherRacesIn(others: OtherRace[], raceDate: ISODate, chunkStarts: ISODate[]): { honoured: OtherRace[]; close: OtherRace[] } {
   const from = chunkStarts[0] ?? null;
   const honoured = others.filter((o) => o.date < raceDate && (from == null || o.date >= addDays(from, -RECOVERY.lookbackDays))).sort((a, b) => a.date.localeCompare(b.date));
-  // The plan race's peak block is its last 4 weeks (raceChunks), the taper inside it.
+  // The plan race's taper block is its last 2 weeks (raceChunks).
   const close = honoured.filter((o) => wipOf(o.date, raceDate) <= 4 && o.date >= addDays(raceDate, -27));
   return { honoured, close };
 }
@@ -283,7 +283,7 @@ export interface SkeletonWeek { weekStart: ISODate; wip: number; phase: PlanPhas
 export interface Skeleton { lengths: PhaseLengths; weeks: SkeletonWeek[]; peakKm: number; longPeak: { weekStart: ISODate; km: number; wip: number } | null }
 
 /** A seed with only what `volumes()` reads; the rest zero or default. */
-function chunkSeed(o: Pick<BlockSeed, "startWeek" | "weeks" | "kmBefore" | "tolerance" | "roles" | "anchorKm" | "race" | "recovery" | "backKm" | "otherRaces" | "longestKm" | "away"> & { capKm?: number | null; track?: BlockSeed["track"] }): BlockSeed {
+function chunkSeed(o: Pick<BlockSeed, "startWeek" | "weeks" | "kmBefore" | "tolerance" | "roles" | "anchorKm" | "race" | "raceDate" | "recovery" | "backKm" | "otherRaces" | "longestKm" | "away"> & { capKm?: number | null; track?: BlockSeed["track"] }): BlockSeed {
   return {
     ...o, ctl: 0, atl: 0, past: [], runDays: [], longRunDay: 0, threshold: null, refs: {} as StepRefs, crossMin: 0,
     lighterLast: false, goalKm: null, buildWeeksDone: 0, hardBefore: false, rung: 0, tempoPace: null, firstWeekMax: null,
@@ -323,17 +323,19 @@ export function projectSkeleton(input: SkeletonInput): Skeleton {
     if (away && away.longRunDay == null) return null;
     if (role === "recovery") return recoveryLong(km);
     const lighter = role !== "build";
+    // The lighter week right before the taper keeps its long run at `TUNE.lighter.beforeTaper` of the longest (as `volumes` plans it).
+    const preTaper = role === "lighter" && wip === TAPER.weeks + 1;
     const longestNow = longestAt(ws);
     // A marathon's build and race-phase weeks may give the long run more of the week.
     const share = !lighter && marathon && (phase === "build" || phase === "specific") ? RACE_PLAN.marathonLongShare : 0;
-    const lp = longRun(longestNow, lighter, input.easyPace, longestNow, marathon);
+    const lp = longRun(longestNow, lighter, input.easyPace, longestNow, marathon, preTaper ? tune().lighter.beforeTaper : undefined);
     const entry = !lighter && track ? track.at(wip) : null;
     let long: number;
     if (lp && entry) long = trackLong(entry, lp.km, km);
     else if (lp && !lighter && track) {
       const inSpan = inTrackSpan(track, wip) && (phase === "build" || phase === "specific");
       long = railLong(inSpan ? offTrackBase(lp.km, km, longestNow) : longFor(lp.km, km, longestNow, lighter, share), lp.km, km, longestNow, track.stepNeed(wip));
-    } else long = lp ? longFor(lp.km, km, longestNow, lighter, share) : floorHalf(km * NEXT.longShare);
+    } else long = lp ? longFor(lp.km, km, longestNow, lighter && !preTaper, share) : floorHalf(km * NEXT.longShare);
     if (role === "build" && wip >= hold.holdTo && wip <= hold.holdFrom && longestNow > 0) long = Math.min(long, longestNow);
     return long;
   };
@@ -371,7 +373,7 @@ export function projectSkeleton(input: SkeletonInput): Skeleton {
       const recovery: RecoveryRace | null = rec ? { date: rec.o.date, distanceKm: rec.o.distanceKm, priority: "B", peakKm: peak > 0 ? peak : null } : null;
       const seed = chunkSeed({
         startWeek: cs, weeks: c.weeks, kmBefore: win.slice(-3), tolerance: input.tolerance, roles, anchorKm: anchor, longestKm: longest, capKm: input.capKm ?? null,
-        race: holdsPlanRace ? { date: race.date, priority: "A" } : null, recovery,
+        race: holdsPlanRace ? { date: race.date, priority: "A" } : null, raceDate: race.date, recovery,
         backKm: ci === 0 && (input.backDays ?? 0) > RACE_PLAN.back.absorbDays ? floorHalf(RACE_PLAN.back.share * anchor) : null,
         otherRaces: inChunk.map((o) => ({ date: o.date, distanceKm: o.distanceKm })), track: trackSeed,
         ...(away.some(Boolean) ? { away } : {}),

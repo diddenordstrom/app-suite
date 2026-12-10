@@ -40,7 +40,7 @@ describe("tuning", () => {
   });
 
   it("lists every tweakable number once, with the range and default it was built from", () => {
-    expect(TUNE_FIELDS.length).toBe(19);
+    expect(TUNE_FIELDS.length).toBe(20);
     expect(new Set(TUNE_FIELDS.map((f) => f.path)).size).toBe(TUNE_FIELDS.length);
     for (const f of TUNE_FIELDS) {
       expect(f.def, f.path).toBeGreaterThanOrEqual(f.min);

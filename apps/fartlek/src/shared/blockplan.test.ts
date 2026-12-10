@@ -308,26 +308,29 @@ describe("block progression", () => {
 
 describe("race planning (docs/decisions/fartlek-race-blocks.md)", () => {
   const shape = (n: number) => raceChunks(n).map((c) => c.roles.map((r) => r[0]).join("")).join(" + ");
-  it("counts 4-week blocks back from the race: the form peak last, builds before it, an in-phase block in front", () => {
+  it("counts 4-week blocks back from the race: the taper last (0:2), the form peak before it (3:1), builds before that, an in-phase block in front", () => {
     expect(shape(1)).toBe("r");
     expect(shape(2)).toBe("tr");
-    expect(shape(3)).toBe("btr");
-    expect(shape(4)).toBe("bbtr");
-    expect(shape(8)).toBe("bbbl + bbtr");
-    expect(shape(10)).toBe("bl + bbbl + bbtr");
-    expect(shape(11)).toBe("bbl + bbbl + bbtr");
-    expect(shape(9)).toBe("b + bbbl + bbtr");
-    expect(shape(16)).toBe("bbbl + bbbl + bbbl + bbtr");
-    expect(raceChunks(11).map((c) => c.kind)).toEqual(["inPhase", "build", "peak"]);
+    expect(shape(3)).toBe("b + tr");
+    expect(shape(4)).toBe("bb + tr");
+    expect(shape(5)).toBe("bbl + tr");
+    expect(shape(6)).toBe("bbbl + tr");
+    expect(shape(8)).toBe("bl + bbbl + tr");
+    expect(shape(10)).toBe("bbbl + bbbl + tr");
+    expect(shape(11)).toBe("b + bbbl + bbbl + tr");
+    expect(shape(16)).toBe("bl + bbbl + bbbl + bbbl + tr");
+    expect(raceChunks(11).map((c) => c.kind)).toEqual(["inPhase", "build", "peak", "taper"]);
   });
 
-  it("never puts a lighter week right before the taper", () => {
-    for (let n = 2; n <= 16; n++) {
+  it("puts the lighter week 3 weeks out, right before the taper, once there are weeks to build in", () => {
+    for (let n = 5; n <= 20; n++) {
       const r = raceRoles(n, "A");
       const t = r.indexOf("taper");
-      expect(r[t - 1]).not.toBe("lighter");
+      expect(r[t - 1]).toBe("lighter");
+      expect(r[t - 2]).toBe("build");
       expect(r.at(-1)).toBe("race");
     }
+    for (const n of [3, 4]) expect(raceRoles(n, "A")).not.toContain("lighter");
   });
 
   it("gives a B race only a lighter race week, keeping the usual rhythm before it", () => {
@@ -335,19 +338,22 @@ describe("race planning (docs/decisions/fartlek-race-blocks.md)", () => {
     expect(raceRoles(4, "B", true)).toEqual(["lighter", "build", "build", "race"]);
   });
 
-  // An A race on the Saturday eight weeks out (start Monday 16 Nov): 3:1, then two peak builds and the taper.
+  // An A race on the Saturday eight weeks out (start Monday 16 Nov): 1:1, then the form peak 3:1 and the taper 0:2.
   const raceSeed = (raceDate: string, weeks = 8, priority: "A" | "B" = "A") =>
     seed({ weeks, roles: raceRoles(weeks, priority), race: { date: raceDate, priority }, lighterLast: false });
 
-  it("puts the biggest weeks just before the taper and cuts the taper deeper than a lighter week", () => {
+  it("puts the biggest weeks 4–5 weeks out, a small step down 3 weeks out and cuts the taper deeper", () => {
     const s = suggestBlock(raceSeed("2027-01-09"));
     const km = s.weeks.map((w) => w.targetKm);
     const builds = s.weeks.filter((w) => w.role === "build").map((w) => w.targetKm);
     const peak = Math.max(...builds);
-    expect([km[4], km[5]]).toContain(peak);
+    expect([km[3], km[4]]).toContain(peak);
+    // The lighter week 3 weeks out is a small step down (90 %), the taper cuts deeper.
+    expect(km[5]).toBeGreaterThan(peak * 0.85);
+    expect(km[5]).toBeLessThan(peak);
     expect(km[6]).toBeLessThan(peak * 0.85);
     expect(km[7]).toBeLessThan(km[6]);
-    expect(s.weeks.map((w) => w.role)).toEqual(["build", "build", "build", "lighter", "build", "build", "taper", "race"]);
+    expect(s.weeks.map((w) => w.role)).toEqual(["build", "lighter", "build", "build", "build", "lighter", "taper", "race"]);
   });
 
   it("lands race-day form in the race window when a taper depth can, and says which it tried", () => {
@@ -609,21 +615,30 @@ describe("long-run ceiling and the peak-week cap (docs/decisions/fartlek-long-ru
     };
 
     it("aims a week at its target and gives the long run up to half of the week", () => {
-      expect(week(10, 60, 28)).toBe(30);
+      expect(week(9, 60, 28)).toBe(30);
       // A week that can not carry 30 km gives the run half of it, and the target is not reached.
-      expect(week(10, 52, 28)).toBe(26);
+      expect(week(9, 52, 28)).toBe(26);
       // The ladder leads when the run is not that far: +10 % on 24 km, not 30.
-      expect(week(10, 60, 24)).toBe(26.5);
+      expect(week(9, 60, 24)).toBe(26.5);
     });
 
     it("reaches 32 km only in a week that carries it at half, at the two stretch targets", () => {
       expect(week(6, 64, 30)).toBe(32);
       expect(week(6, 60, 30)).toBe(30);
-      expect(week(10, 70, 30)).toBe(30);
+      expect(week(9, 70, 30)).toBe(30);
     });
 
-    it("keeps the MP long run three weeks out to about 27 km", () => {
-      expect(week(3, 70, 30)).toBe(27);
+    it("makes the week 3 weeks out a small step down: 90 % of the week and of the long run, not 70 %", () => {
+      const lighter = (after: "taper" | "build") => {
+        const s = suggestBlock(seed({ ...big, weeks: 2, roles: ["lighter", after], fixedKm: undefined, kmBefore: [60, 66, 70], longestKm: 32, race: after === "taper" ? { date: addDays(MONDAY, 13), priority: "A" } : undefined }));
+        return { km: s.weeks[0].targetKm, long: longOf(s.weeks[0].items) };
+      };
+      const pre = lighter("taper"), plain = lighter("build");
+      expect(pre.km).toBe(63);
+      expect(plain.km).toBe(49);
+      // The long run steps down to 90 % of the longest too (32 km → 29), where an ordinary lighter week holds it to its share of the week.
+      expect(pre.long).toBe(29);
+      expect(plain.long).toBeLessThan(pre.long);
     });
 
     it("keeps a run off 30 km within two weeks of a B race", () => {

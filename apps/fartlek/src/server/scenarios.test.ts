@@ -47,22 +47,22 @@ group("planning scenarios", () => {
     expect(h12.road!.lengths, describe(h12)).toEqual({ base: 3, build: 4, specific: 3, taper: 2 });
     expect(m10.road!.short?.minWeeks, describe(m10)).toBe(12);
     expect(m10.road!.lengths, describe(m10)).toEqual({ base: 0, build: 4, specific: 4, taper: 2 });
-    // The long-run peak lands 8 to 5 weeks before a marathon; every week to the end of recovery has a target.
+    // The long-run peak lands 9 to 4 weeks before a marathon; every week to the end of recovery has a target.
     for (const x of [m20, m28]) {
-      expect(x.road!.longPeak!.wip, describe(x)).toBeGreaterThanOrEqual(5);
-      expect(x.road!.longPeak!.wip, describe(x)).toBeLessThanOrEqual(8);
+      expect(x.road!.longPeak!.wip, describe(x)).toBeGreaterThanOrEqual(4);
+      expect(x.road!.longPeak!.wip, describe(x)).toBeLessThanOrEqual(9);
       expect(x.road!.weeks.filter((w) => w.phase === "recovery"), describe(x)).toHaveLength(4);
       expect(x.road!.weeks.every((w) => (w.km ?? 0) > 0), describe(x)).toBe(true);
     }
   });
 
   it("starts a block from today without also making the running week lighter: the days that are over are its easing", () => {
-    // Heavy form and an A marathon 27 weeks out: in phase, build, build, lighter. From a Wednesday with nothing run on
+    // Heavy form and an A marathon 27 weeks out: a one-week front block. From a Wednesday with nothing run on
     // Monday and Tuesday, the first week keeps its build target and loses only those days; a fresh week still starts lighter.
     const none = r("from today, heavy"), run = r("from today, heavy, run"), fresh = r("heavy, next week");
     for (const x of [none, run]) {
       expect(x.race!.startPct, describe(x)).toBeLessThan(-25);
-      expect(x.race!.roles, describe(x)).toBe("bbl");
+      expect(x.race!.roles, describe(x)).toBe("b");
       expect(x.race!.weeks[0].items.every((it) => it.date >= TODAY), describe(x)).toBe(true);
     }
     const target = none.race!.weeks[0].targetKm;
@@ -77,7 +77,7 @@ group("planning scenarios", () => {
     expect(run.race!.doneKm + run.race!.km[0], describe(run)).toBeGreaterThan(w0.targetKm - 4);
     // The runs already done count in the form and fitness of the block.
     expect(run.race!.ctl[1], describe(run)).toBeGreaterThan(none.race!.ctl[1]);
-    expect(fresh.race!.roles, describe(fresh)).toBe("lbl");
+    expect(fresh.race!.roles, describe(fresh)).toBe("l");
   });
 
   it("brings a runner returning from a dip back towards the 35 km run before, not a lighter week", () => {
@@ -117,7 +117,7 @@ group("planning scenarios", () => {
     expect(thr).toBeLessThanOrEqual(x.week.km * 0.5);
   });
 
-  it("plans toward an A race: the form peak ends the weeks, race-day form lands in the window, never two lighter weeks in a row", () => {
+  it("plans toward an A race: the lighter week 3 weeks out, then the taper; race-day form lands in the window, never two lighter weeks in a row", () => {
     for (const name of ["race in 5", "race in 8", "race at peak"]) {
       const x = r(name).race!;
       expect(x.roles, describe(r(name))).toMatch(/tr$/);
@@ -125,19 +125,19 @@ group("planning scenarios", () => {
       expect(x.raceForm).toBeLessThanOrEqual(20);
     }
     for (const x of results.values()) if (x.race) expect(x.race.roles, describe(x)).not.toMatch(/ll/);
-    expect(r("race in 8").race!.roles).toBe("bbblbbtr");
+    expect(r("race in 8").race!.roles).toBe("blbbbltr");
   });
 
   it("creates only the first block when the race is further than eight weeks out", () => {
     const x = r("race in 14").race!;
     expect(x.now, describe(r("race in 14"))).toBe(1);
-    expect(x.chunks).toBe("inPhase:2 + build:4 + build:4 + peak:4");
-    expect(x.roles).toHaveLength(2);
+    expect(x.chunks).toBe("build:4 + build:4 + peak:4 + taper:2");
+    expect(x.roles).toHaveLength(4);
   });
 
   it("tapers a runner back from a break as close to the window as the weeks allow", () => {
     const x = r("race after a break").race!;
-    expect(x.roles, describe(r("race after a break"))).toBe("bbblbbtr");
+    expect(x.roles, describe(r("race after a break"))).toBe("blbbbltr");
     expect(x.raceForm).toBeGreaterThan(0);
   });
 
@@ -181,15 +181,18 @@ group("planning scenarios", () => {
   it("gets a marathon from a proven 35 km to three runs of 30 km and two more of 26 km, in 38 and 28 weeks", () => {
     for (const name of ["marathon in 38 from 35", "marathon in 28 from 35"]) {
       const t = track(name);
-      expect(t.km(30).length, describe(t.x)).toBeGreaterThanOrEqual(3);
-      expect(t.km(26).length, describe(t.x)).toBeGreaterThanOrEqual(5);
+      // 28 weeks from 35 km is at the edge since the lighter weeks moved to 3, 7, 11 … weeks out (docs/decisions/fartlek-peak-week.md):
+      // the week 9 out carries 29.5 km, so the road says so instead of promising a third 30.
+      const edge = name === "marathon in 28 from 35";
+      const reached = t.km(30).length >= 3 && t.km(26).length >= 5;
+      expect(reached || (edge && t.x.road!.warnings.includes("longTrackShort") && t.km(30).length >= 2 && t.km(26).length >= 4), describe(t.x)).toBe(true);
       // The cap holds, no run passes 32 km, and no run on the track takes more than half of its week.
       expect(t.peak, describe(t.x)).toBeLessThanOrEqual(60);
       expect(Math.max(...t.longs.map((w) => w.longKm!)), describe(t.x)).toBeLessThanOrEqual(32);
       for (const w of t.longs.filter((x) => x.wip <= 12)) expect(w.longKm!, `${w.weekStart} ${describe(t.x)}`).toBeLessThanOrEqual(w.km! * 0.5);
-      expect(t.x.road!.warnings, describe(t.x)).not.toContain("longTrackShort");
-      // The 30 km runs sit at 10, 6 and 4 weeks out; 27 km three weeks out.
-      for (const wip of [10, 6, 4]) expect(t.weeks.find((w) => w.wip === wip)!.longKm, describe(t.x)).toBeGreaterThanOrEqual(30);
+      if (!edge) expect(t.x.road!.warnings, describe(t.x)).not.toContain("longTrackShort");
+      // The 30 km runs sit at 9, 6 and 4 weeks out (at 9 only where the week carries it); the lighter week three weeks out keeps a run of 28 km at most.
+      for (const wip of edge ? [6, 4] : [9, 6, 4]) expect(t.weeks.find((w) => w.wip === wip)!.longKm, describe(t.x)).toBeGreaterThanOrEqual(30);
       expect(t.weeks.find((w) => w.wip === 3)!.longKm!, describe(t.x)).toBeLessThanOrEqual(28);
     }
   });
@@ -236,7 +239,7 @@ group("planning scenarios", () => {
     const h = r("half in 12").road!;
     expect(h.warnings).not.toContain("longTrackShort");
     expect(h.trackShort).toEqual([]);
-    expect(h.longPeak!.km).toBe(18);
-    expect(h.weeks.filter((w) => w.wip >= 3 && w.wip <= 8).map((w) => w.longKm)).toEqual([16.5, 17.5, 18, 12.5, 18, 18]);
+    expect(h.longPeak!.km).toBe(18.5);
+    expect(h.weeks.filter((w) => w.wip >= 3 && w.wip <= 8).map((w) => w.longKm)).toEqual([17.5, 12.5, 17.5, 18, 18.5, 16.5]);
   });
 });

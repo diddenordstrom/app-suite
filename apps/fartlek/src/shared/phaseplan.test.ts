@@ -68,15 +68,16 @@ describe("the race phase in the plan", () => {
       return r ? NEXT.ladder.findIndex((x) => x.reps === r.reps && x.min === r.min) : -1;
     }).filter((i) => i >= 0);
     expect(at.length).toBeGreaterThan(2);
-    for (let i = 1; i < at.length; i++) expect(at[i], `ladder ${at.join(", ")}`).toBeGreaterThanOrEqual(Math.min(at[i - 1] + 1, NEXT.ladder.length - 1));
+    // The first two weeks (before the phase, in the first 3:1 block) may share a rung; after them it never starts over.
+    for (let i = 1; i < at.length; i++) expect(at[i], `ladder ${at.join(", ")}`).toBeGreaterThanOrEqual(i < 2 ? at[i - 1] : Math.min(at[i - 1] + 1, NEXT.ladder.length - 1));
   });
 
   it("steps each blueprint on along the plan, and a held session in the lighter week never advances", () => {
     const { s } = plan(45);
     const step = (tag: string) => parseBlueprintTag(tag)!;
     const tempo = s.weeks.flatMap((w) => w.items).map((it) => it.blueprint).filter((b): b is string => !!b && b.startsWith("mp-tempo")).map(step);
-    expect(tempo.map((x) => x.step)).toEqual([0, 1, 1, 2]);
-    expect(tempo.map((x) => x.held)).toEqual([false, false, true, false]);
+    expect(tempo.map((x) => x.step)).toEqual([0, 0, 1, 2]);
+    expect(tempo.map((x) => x.held)).toEqual([false, true, false, true]);
   });
 
   it("places a marathon's dress rehearsal 9–13 days before the race, whatever weekday it is on", () => {
@@ -159,10 +160,8 @@ describe("the race phase in the plan", () => {
   });
 
   describe("the deep aim in the last two build weeks", () => {
-    const builds = (x: ReturnType<typeof plan>) => x.s.weeks.map((w, i) => ({ ...w, i })).filter((w, _i, all) => {
-      const taper = all.find((y) => y.role === "taper")!.i;
-      return w.role === "build" && w.i >= taper - 2;
-    });
+    // The last two build weeks before the taper: the lighter week 3 weeks out sits between them and the taper.
+    const builds = (x: ReturnType<typeof plan>) => x.s.weeks.map((w, i) => ({ ...w, i })).filter((w, _i, all) => w.role === "build" && w.i < all.find((y) => y.role === "taper")!.i).slice(-2);
 
     it("goes deeper for a calm runner, inside the cap and the aim, and says so as a try", () => {
       const calm = plan(45), plain = plan(45, { backOff: true });

@@ -21,8 +21,8 @@ export const TUNE = {
    * Each week is still held to its safe cap, so `to` never outruns the growth rules.
    */
   ramp: { from: 1, to: 1.1 },
-  /** A lighter week: this share of the week before's km, and of the long run before it. */
-  lighter: { volume: 0.7, long: 0.7 },
+  /** A lighter week: this share of the week before's km, and of the long run before it. The lighter week right before an A race's taper keeps `beforeTaper` of the week before's km (the taper does the resting). */
+  lighter: { volume: 0.7, long: 0.7, beforeTaper: 0.9 },
   /**
    * The long run as a share of the week falls as the week grows: `floorShare + extraShare × e^(−(km − 20) / kmScale)`,
    * at most `maxShare` (30 km a week → 46 %, 50 → 39 %, 70 → 36 %, 90 → 33 %). A planned block's long run stops
@@ -67,7 +67,7 @@ export type TuningOverrides = Partials<typeof TUNE>;
 /** What each number may be set to, and the step an input moves by. */
 export const TUNE_RANGE = {
   ramp: { from: { min: 0.8, max: 1, step: 0.01 }, to: { min: 1, max: 1.15, step: 0.01 } },
-  lighter: { volume: { min: 0.5, max: 0.9, step: 0.05 }, long: { min: 0.5, max: 0.9, step: 0.05 } },
+  lighter: { volume: { min: 0.5, max: 0.9, step: 0.05 }, long: { min: 0.5, max: 0.9, step: 0.05 }, beforeTaper: { min: 0.7, max: 1, step: 0.05 } },
   long: {
     floorShare: { min: 0.2, max: 0.4, step: 0.01 }, extraShare: { min: 0, max: 0.3, step: 0.01 }, kmScale: { min: 10, max: 100, step: 5 },
     maxShare: { min: 0.4, max: 0.7, step: 0.01 }, stepShare: { min: 0, max: 0.1, step: 0.01 }, stepMinKm: { min: 0.5, max: 2, step: 0.5 },
