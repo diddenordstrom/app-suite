@@ -20,8 +20,8 @@ export interface Config extends AuthConfig {
   intervalsBaseUrl: string;
   /**
    * Open-Meteo for the weather during runs (docs/decisions/fartlek-weather.md): recent days from the forecast
-   * API, older ones from the archive. On in production unless WEATHER=off, off in development unless WEATHER=on
-   * (so tests never call out), never in the demo.
+   * API, older ones from the archive. Offered unless WEATHER=off, never in the demo. Each user turns it on in
+   * Connections, so nothing is looked up (in tests either) until someone does.
    */
   weather: { enabled: boolean; forecastUrl: string; archiveUrl: string };
   /**
@@ -49,7 +49,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     privacyController: env.PRIVACY_CONTROLLER?.trim() || null,
     intervalsBaseUrl: (env.INTERVALS_BASE_URL ?? "https://intervals.icu").replace(/\/$/, ""),
     weather: {
-      enabled: auth.authMode !== "demo" && (env.WEATHER ? env.WEATHER === "on" : production),
+      enabled: auth.authMode !== "demo" && env.WEATHER !== "off",
       forecastUrl: (env.OPEN_METEO_URL ?? "https://api.open-meteo.com").replace(/\/$/, ""),
       archiveUrl: (env.OPEN_METEO_ARCHIVE_URL ?? "https://archive-api.open-meteo.com").replace(/\/$/, ""),
     },

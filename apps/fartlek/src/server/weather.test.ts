@@ -60,7 +60,7 @@ const upload = (app: ReturnType<typeof createApp>, bytes: Uint8Array, file: stri
   app.request(`/api/activities/upload?file=${file}`, { method: "POST", body: Buffer.from(bytes), headers: { "content-type": "application/octet-stream", origin: ORIGIN } });
 
 describe("weather add-on", () => {
-  const config = loadConfig({ AUTH_MODE: "dev", WEATHER: "on" } as NodeJS.ProcessEnv);
+  const config = loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv);
   const hourStart = (ms: number) => Math.floor(ms / 3_600_000) * 3600;
 
   it("reads where and when from the FIT file, and none from a treadmill run", () => {
@@ -141,7 +141,7 @@ describe("weather add-on", () => {
     await demo.request("/api/settings");
     expect((await (await demo.request("/api/weather")).json() as { available: boolean }).available).toBe(false);
     expect((await demo.request("/api/weather", json({ on: true }, "PUT"))).status).toBe(403);
-    const off = createApp(createDb(":memory:"), loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv));
+    const off = createApp(createDb(":memory:"), loadConfig({ AUTH_MODE: "dev", WEATHER: "off" } as NodeJS.ProcessEnv));
     await off.request("/api/settings");
     expect((await (await off.request("/api/weather")).json() as { available: boolean }).available).toBe(false);
   });
