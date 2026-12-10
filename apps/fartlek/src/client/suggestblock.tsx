@@ -758,12 +758,13 @@ function ReplanEditor({ res, options, startWith, onClose, onSaved }: { res: Extr
 /** Form on race day, the number a taper is planned for, and whether it lands in the window the coach judges by. */
 function RaceForm({ ev, name }: { ev: BlockEval; name: string }) {
   const r = ev.race!;
-  const inside = r.form >= COACH.race.low && r.form <= COACH.race.high;
+  // In % of fitness, as the window (`COACH.race`) and every other form band.
+  const inside = r.formPct >= COACH.race.low && r.formPct <= COACH.race.high;
   return (
     <div className={cn("space-y-0.5 rounded-lg border p-3", inside ? "border-success/40 bg-success/10" : "border-warning/40 bg-warning/10")}>
       <div className="text-xs text-muted-foreground">{t("be.race.form", { name })}</div>
-      <div className={cn("text-xl font-semibold tabular-nums", inside ? "text-success" : "text-warning")}>{signed(r.form)}</div>
-      <div className="text-xs text-muted-foreground">{t(inside ? "be.race.formOk" : r.form < COACH.race.low ? "be.race.formLow" : "be.race.formHigh", { low: signedInt(COACH.race.low), high: signedInt(COACH.race.high), date: fmtDay(r.date, { day: "numeric", month: "short" }) })}</div>
+      <div className={cn("text-xl font-semibold tabular-nums", inside ? "text-success" : "text-warning")}>{signed(r.formPct)} %</div>
+      <div className="text-xs text-muted-foreground">{t(inside ? "be.race.formOk" : r.formPct < COACH.race.low ? "be.race.formLow" : "be.race.formHigh", { low: signedInt(COACH.race.low), high: signedInt(COACH.race.high), date: fmtDay(r.date, { day: "numeric", month: "short" }) })}</div>
     </div>
   );
 }

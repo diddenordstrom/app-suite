@@ -310,7 +310,7 @@ export async function runScenario(sc: Scenario, today: ISODate = todayIn("Europe
         roles: b.suggestion.weeks.map((w) => w.role[0]).join(""),
         km: b.suggestion.weeks.map((x) => Math.round(x.items.filter((it) => it.type !== "cross").reduce((a, it) => a + it.km, 0) * 10) / 10),
         chunks: (b.racePlan?.chunks ?? []).map((c) => `${c.kind}:${c.weeks}`).join(" + "), now: b.racePlan?.now ?? 0,
-        raceForm: b.suggestion.eval.race?.form ?? null, state: b.suggestion.eval.state,
+        raceForm: b.suggestion.eval.race?.formPct ?? null, state: b.suggestion.eval.state,
         weeks: b.suggestion.weeks, warnings: b.suggestion.phaseWarnings,
         doneKm: Math.round(Object.values(b.doneDays ?? {}).reduce((a, k) => a + k, 0) * 10) / 10,
         ctl: [Math.round((b.seed?.ctl ?? 0) * 10) / 10, b.suggestion.eval.ctl], deepestPct: b.suggestion.eval.deepest?.formPct ?? null,

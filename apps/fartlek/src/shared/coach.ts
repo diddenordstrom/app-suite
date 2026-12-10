@@ -32,8 +32,12 @@ export const COACH = {
    */
   marathonGrowth: 1.175,
   marathonTwoWeeks: 1.3,
-  /** Race mode: an A or B race inside the block or up to `afterDays` after it; race-day form goal (% of fitness). */
-  race: { low: FORM.fresh, high: 20, afterDays: 28 },
+  /**
+   * Race mode: an A or B race inside the block or up to `afterDays` after it; race-day form goal in % of fitness (`formPct`), as
+   * the other bands. It was read in points until 2026-12-10, which a runner with fitness far from 100 couldn't land; `high` is 35 %
+   * because the shallow end of the taper range (`TAPER.depths`) lands steady runners at 16–33 % (docs/decisions/fartlek-race-form-pct.md).
+   */
+  race: { low: FORM.fresh, high: 35, afterDays: 28 },
   /** Other sports: the weeks of history the weekly habit is the mean of. It is loaded as a planned cross session (`PLAN_IF.cross`). */
   cross: { historyWeeks: 6 },
 } as const;

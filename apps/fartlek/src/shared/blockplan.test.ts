@@ -42,8 +42,9 @@ describe("tolerance", () => {
   it("holds one big week to 20 % over the second biggest, and doesn't count a lone lighter week as the second", () => {
     // Steady 30 km and one 60 km week: the level is 36, not 60.
     const spike = tolerance(weeks(8, [30, 30, 30, 30, 30, 30, 30, 60]));
-    expect(spike.peakKm).toBe(60);
+    expect(spike.peakKm).toBe(36);
     expect(spike.km).toBe(36);
+    expect(spike.peakWeek).toBe(weeks(8, Array(8).fill(0))[7].weekStart);
     // A climb keeps its top: 44 is under 1.2 × 40.
     expect(tolerance(weeks(4, [36, 38, 40, 44])).km).toBe(44);
     // The 8 km lighter week after the first 15 km week says nothing about the level.
@@ -379,7 +380,7 @@ describe("race planning (docs/decisions/fartlek-race-blocks.md)", () => {
   it("lands race-day form in the race window when a taper depth can, and says which it tried", () => {
     const s = suggestBlock(raceSeed("2027-01-09"));
     expect(s.eval.race).not.toBeNull();
-    const f = s.eval.race!.form;
+    const f = s.eval.race!.formPct;
     const tried = s.tries.filter((t) => t.id === "taper");
     expect(tried.length).toBeGreaterThan(0);
     if (tried.some((t) => t.state === "ok")) {

@@ -123,7 +123,7 @@ describe("the race phase in the plan", () => {
 
   it("lands race-day form in the window", () => {
     for (const km of [35, 45, 70]) {
-      const f = plan(km).s.eval.race?.form;
+      const f = plan(km).s.eval.race?.formPct;
       expect(f, `${km} km`).toBeGreaterThanOrEqual(COACH.race.low);
       expect(f, `${km} km`).toBeLessThanOrEqual(COACH.race.high);
     }
@@ -175,8 +175,8 @@ describe("the race phase in the plan", () => {
         expect(w[p].targetKm).toBeGreaterThanOrEqual(Math.floor(w[p - 1].targetKm * tune().lighter.beforeTaperMin * 2) / 2 - 0.5);
         // The taper week is a step down from the week before it, and race-day form lands in its window.
         expect(w[p + 1].targetKm).toBeLessThanOrEqual(w[p].targetKm * TAPER.stepDown + 0.5);
-        expect(x.s.eval.race!.form).toBeGreaterThanOrEqual(COACH.race.low);
-        expect(x.s.eval.race!.form).toBeLessThanOrEqual(COACH.race.high);
+        expect(x.s.eval.race!.formPct).toBeGreaterThanOrEqual(COACH.race.low);
+        expect(x.s.eval.race!.formPct).toBeLessThanOrEqual(COACH.race.high);
       });
     }
 

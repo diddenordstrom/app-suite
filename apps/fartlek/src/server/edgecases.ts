@@ -16,6 +16,7 @@
  */
 import { simulate, type SimInput, type SimResult } from "./simulate";
 import { RACE_PLAN } from "../shared/raceplan";
+import { tolerance } from "../shared/blockplan";
 
 interface Runner { name: string; note: string; history: number[]; runDays: number[]; pace: number; hr?: number; doubles?: SimInput["doubles"] }
 
@@ -63,7 +64,8 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
     const early = Math.max(...builds.filter((x) => x.i < third).map((x) => x.km), 0);
     const late = Math.max(...builds.filter((x) => x.i >= w.length - third - 2).map((x) => x.km), 0);
     // A road that reached the line's top (RACE_PLAN.lineTop, from the runner's proven peak) and holds it is done climbing, not flat.
-    const proven = Math.max(0, ...r.runner.history.slice(-26));
+    // The proven peak as the engine reads it (`tolerance`: one spike counts at most 1.2 × the second biggest week).
+    const proven = tolerance(r.runner.history.map((km, i) => ({ weekStart: `w${String(i).padStart(3, "0")}`, km }))).peakKm;
     const top = proven > 0 ? proven + Math.max(proven * RACE_PLAN.lineTop.share, RACE_PLAN.lineTop.km - proven * RACE_PLAN.lineTop.less) : Infinity;
     if (early > 0 && late < early * 1.1 && late < top * 0.95) add("flat", `no progression: early peak ${early} km, late peak ${late} km (top ${r1(top)})`);
   }
@@ -96,7 +98,8 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
   if (!marathon && r.weeks >= 8 && peakLong < 12) add("longLow", `longest run ${peakLong} km before a half`);
   if (peakLong > (marathon ? 36 : 24)) add("longHigh", `longest run ${peakLong} km`);
   if (r.sim.race && r.sim.raceForm == null) add("raceForm", "no race-day form");
-  else if (r.sim.raceForm != null && (r.sim.raceForm < 0 || r.sim.raceForm > 25)) add("raceForm", `race-day form ${r.sim.raceForm}`);
+  // In % of fitness, as COACH.race (5–35 %), with some room each side.
+  else if (r.sim.raceForm != null && (r.sim.raceForm < 0 || r.sim.raceForm > 40)) add("raceForm", `race-day form ${r.sim.raceForm} %`);
   // A marathon on less than 30 km a week, or a half under 15, at the peak: the plan never gets the runner ready.
   if (r.peakKm < (marathon ? 30 : 15)) add("peakLow", `peak week ${r.peakKm} km`);
   // A road that doesn't get the runner ready must say so (RaceRoad.reach, docs/decisions/fartlek-reach.md).

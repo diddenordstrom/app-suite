@@ -219,7 +219,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
         sessions: w.items.map(code).join(" "), away: awayCode(input.away ?? [], w.weekStart), formPct: e ? Math.round(e.lowPct) : 0, endPct: e ? Math.round(e.formPct) : 0, ctl: e ? r1(e.ctl) : 0,
       });
     });
-    if (s.suggestion.eval.race) raceForm = s.suggestion.eval.race.form;
+    if (s.suggestion.eval.race) raceForm = s.suggestion.eval.race.formPct;
     blocks.push({ start: blockStart, chosen: s.suggestion.chosen, tolerance: s.seed.tolerance.km, kmBefore: s.seed.kmBefore, form: r1(s.seed.ctl - s.seed.atl),
       tries: s.suggestion.tries.map((t) => `${t.id} ${t.state}${t.params.weeks != null ? ` ${t.params.weeks}` : ""}${t.form != null ? ` form ${t.form}` : ""}`) });
 

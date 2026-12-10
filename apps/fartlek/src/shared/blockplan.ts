@@ -57,7 +57,7 @@ export const BLOCK = {
 export interface Tolerance {
   /** The tolerated km now: the biggest week after fading. */
   km: number;
-  /** The week it comes from, its km as run and how many weeks before the block it was (1 = the week before). */
+  /** The week it comes from, its km as run (held to `overSecond` × the second biggest week, as `km`) and how many weeks before the block it was (1 = the week before). */
   peakKm: number;
   peakWeek: ISODate | null;
   weeksAgo: number;
@@ -78,8 +78,10 @@ export function tolerance(weeks: { weekStart: ISODate; km: number }[]): Toleranc
   faded.sort((a, b) => b.km - a.km || a.weeksAgo - b.weeksAgo);
   const [top, second] = faded;
   if (!top) return { km: 0, peakKm: 0, peakWeek: null, weeksAgo: 0 };
-  // One week far over the rest counts at most `T.overSecond` over the second biggest, as that week.
-  return second && top.km > second.km * T.overSecond ? { ...top, km: r1(second.km * T.overSecond) } : top;
+  // One week far over the rest counts at most `T.overSecond` over the second biggest, as that week: its tolerated km and its
+  // proven peak alike, so the race plan's line top and cap suggestion (`peakKm`) don't grow from one spike either.
+  return second && top.km > second.km * T.overSecond
+    ? { ...top, km: r1(second.km * T.overSecond), peakKm: r1(Math.min(top.peakKm, second.peakKm * T.overSecond)) } : top;
 }
 
 /** Most km a week can have, with re-entry up to the tolerated load (`weekCapWith` in nextweek.ts). */
@@ -473,7 +475,8 @@ function raceDayForm(seed: BlockSeed, weeks: SuggestItem[][], ev: BlockWeekEval[
     ({ ctl, atl } = stepLoad(ctl, atl, load));
   }
   const form = ctl - atl;
-  return { date: race.date, form: r1(form), formPct: r1(ctl > 0 ? (form / ctl) * 100 : 0) };
+  // In % of fitness as every other form band (`formPct`, docs/decisions/fartlek-form-relative.md); `form` keeps the points.
+  return { date: race.date, form: r1(form), formPct: r1(formPct(form, ctl)) };
 }
 
 /** The marathon long-run track of the seed's weeks (RACE_PLAN.track); null without one. */
@@ -1018,7 +1021,7 @@ export function suggestBlock(seed: BlockSeed): BlockSuggestion {
     return push(at(ok(withC(floor)) ? withC(largest(floor, top, withC)) : withC(floor)));
   };
   /**
-   * Before an A race: the taper's depth that lands race-day form in `COACH.race`, tried from shallow to deep on the
+   * Before an A race: the taper's depth that lands race-day form (% of fitness) in `COACH.race`, tried from shallow to deep on the
    * chosen build weeks (`TAPER.depths`, the Bosquet range the Races page suggests); the closest when none does, and the
    * `TUNE.taper` shares when race-day form can't be simulated.
    */
@@ -1035,7 +1038,7 @@ export function suggestBlock(seed: BlockSeed): BlockSuggestion {
     let closest: { x: ReturnType<typeof at>; miss: number } | null = null;
     for (const [first, race] of TAPER.depths) {
       const x = at(first, race);
-      const f = x.e.race?.form;
+      const f = x.e.race?.formPct;
       if (f == null) break;
       const inside = miss(f) === 0;
       tries.push({ id: "taper", form: f, state: inside ? "ok" : f < COACH.race.low ? "over" : "under", params: { first: Math.round(first * 100), race: Math.round(race * 100) } });

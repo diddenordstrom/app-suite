@@ -1,4 +1,5 @@
 import { RACE_PLAN } from "../shared/raceplan";
+import { COACH } from "../shared/coach";
 import { afterAll, beforeAll, describe as group, expect, it, vi } from "vitest";
 import { describe, runScenario, SCENARIOS, type ScenarioResult } from "./scenarios";
 import { weekKm } from "../shared/blockplan";
@@ -125,8 +126,8 @@ group("planning scenarios", () => {
     for (const name of ["race in 5", "race in 8", "race at peak"]) {
       const x = r(name).race!;
       expect(x.roles, describe(r(name))).toMatch(/tr$/);
-      expect(x.raceForm).toBeGreaterThanOrEqual(5);
-      expect(x.raceForm).toBeLessThanOrEqual(20);
+      expect(x.raceForm).toBeGreaterThanOrEqual(COACH.race.low);
+      expect(x.raceForm).toBeLessThanOrEqual(COACH.race.high);
     }
     for (const x of results.values()) if (x.race) expect(x.race.roles, describe(x)).not.toMatch(/ll/);
     expect(r("race in 8").race!.roles).toBe("blbbbltr");
@@ -149,8 +150,8 @@ group("planning scenarios", () => {
     const tagged = (x: ScenarioResult) => x.race!.weeks.map((w) => w.items.filter((it) => it.blueprint));
     for (const name of ["marathon in 8 at 45", "marathon in 8 at 70", "half in 6"]) {
       const x = r(name);
-      expect(x.race!.raceForm, describe(x)).toBeGreaterThanOrEqual(5);
-      expect(x.race!.raceForm, describe(x)).toBeLessThanOrEqual(20);
+      expect(x.race!.raceForm, describe(x)).toBeGreaterThanOrEqual(COACH.race.low);
+      expect(x.race!.raceForm, describe(x)).toBeLessThanOrEqual(COACH.race.high);
       for (const w of x.race!.weeks) {
         expect(w.items.filter((it) => it.type === "long"), describe(x)).toHaveLength(w.role === "race" ? 0 : 1);
         for (const it of w.items) if (it.type === "long") expect(it.km, describe(x)).toBeLessThanOrEqual(32);
