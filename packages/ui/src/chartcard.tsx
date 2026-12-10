@@ -35,7 +35,7 @@ export interface KeyStat {
  * One chart card shape for every trend: title with ⓘ and a one-line sub, today's value, the chart,
  * then two or three key numbers. Everything but the title and the chart is optional.
  * A tap on the card (not on its own buttons) or on the ⓘ lifts it toward the user like a modal, with the
- * ⓘ text written out under the chart (liftcard.tsx).
+ * ⓘ text sliding out from the card's bottom (liftcard.tsx).
  */
 export function ChartCard({ title, info, sub, action, headline, stats, className, children, ...rest }: {
   title: string;
@@ -63,7 +63,6 @@ export function ChartCard({ title, info, sub, action, headline, stats, className
           </div>
           {headline && <Headline {...headline} />}
           <div>{children}</div>
-          {infoText}
           {stats && stats.length > 0 && (
             <div className={cn("grid gap-3 border-t border-border pt-3", stats.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
               {stats.map((s) => (
@@ -75,6 +74,7 @@ export function ChartCard({ title, info, sub, action, headline, stats, className
               ))}
             </div>
           )}
+          {infoText}
         </>
       )}
     </LiftCard>
