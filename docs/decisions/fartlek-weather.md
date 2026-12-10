@@ -10,7 +10,7 @@ updated: 2026-12-10
 
 ## Why
 
-Heat, humidity and wind explain why a run felt heavy or why heart rate drifted. Picked as the next connection after the calendar feed (see [fartlek-calendar-feed](fartlek-calendar-feed.md)). For now the weather is stored and shown; using it in the analysis (a heat allowance on pace or heart rate, threshold and critical-speed readings on hot days) is a later step.
+Heat, humidity and wind explain why a run felt heavy or why heart rate drifted. Picked as the next connection after the calendar feed (see [fartlek-calendar-feed](fartlek-calendar-feed.md)). The weather is stored and shown; its first use in the analysis is the heat card on Utveckling ([fartlek-heat](fartlek-heat.md)). A heat allowance on pace or heart rate and threshold and critical-speed readings on hot days are later steps.
 
 ## How
 

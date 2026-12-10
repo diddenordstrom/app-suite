@@ -126,6 +126,8 @@ export interface TrendsData {
   monthly: { month: string; km: number; partial: boolean }[];
   /** "Kvalitetspass i veckan" (server/quality.ts). */
   quality: QualityView;
+  /** Värme (shared/heat.ts): easy runs with weather over the last 12 months from `from`; null without any. */
+  heat: (import("@/shared/heat").HeatView & { from: string }) | null;
   /** Blocks over the window and the plan ahead, for the bands behind the curves. */
   blocks: Block[];
   races: { id: number; name: string; date: string; priority: Race["priority"] }[];

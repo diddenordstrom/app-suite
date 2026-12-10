@@ -458,3 +458,130 @@ export function Sparkline({ values, max = 10, width = 64, height = 20, color = "
   const pts = values.map((v, i) => `${(i / (values.length - 1)) * (width - 4) + 2},${height - 2 - (v / max) * (height - 4)}`).join(" ");
   return <svg width={width} height={height} aria-hidden><polyline points={pts} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" /></svg>;
 }
+
+export interface ScatterPoint {
+  key: string;
+  x: number;
+  y: number;
+  /** A ring instead of a filled dot (a point that is set apart, such as one outside a fitted range). */
+  hollow?: boolean;
+  /** Shown above the values in the tooltip (a date, a name). */
+  title?: ReactNode;
+  /** Extra lines in the tooltip under the x and y values. */
+  tip?: ReactNode;
+}
+
+/**
+ * One measure against another (not against time): a dot per item, an optional straight line through them (a fit,
+ * drawn only over the x range it was fitted on) and dashed reference lines. The tooltip follows the dot nearest
+ * the pointer; `onPick` makes a tap pick it.
+ */
+export function ScatterChart({
+  points, height = 200, xFormat, yFormat, xLabel, yLabel, color = "var(--chart-1)", hollowLabel, line, refLines = [], xLines = [], emptyText = tShared("chart.notEnough"), onPick,
+}: {
+  points: ScatterPoint[];
+  height?: number;
+  xFormat: (x: number) => string;
+  yFormat: (y: number) => string;
+  /** Names of the axes in the tooltip. */
+  xLabel: string;
+  yLabel: string;
+  color?: string;
+  /** Names the hollow dots in the legend (what sets them apart). */
+  hollowLabel?: string;
+  /** A straight line from (x0, y0) to (x1, y1), named in the legend. */
+  line?: { x0: number; y0: number; x1: number; y1: number; label: string; color?: string };
+  /** Dashed horizontal lines; the label, when given, sits at the left above the line. */
+  refLines?: { y: number; label?: string }[];
+  /** Vertical dashed markers (a threshold on the x axis), labelled at the top. */
+  xLines?: { x: number; label: string }[];
+  emptyText?: string;
+  onPick?: (key: string) => void;
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [hover, setHover] = useState<string | null>(null);
+  const m = { l: 44, r: 12, t: 8, b: 22 };
+  const geo = useMemo(() => {
+    if (!points.length) return null;
+    const xs = [...points.map((p) => p.x), ...xLines.map((l) => l.x)];
+    const ys = [...points.map((p) => p.y), ...refLines.map((r) => r.y), ...(line ? [line.y0, line.y1] : [])];
+    const pad = (lo: number, hi: number) => (hi - lo || Math.abs(hi) || 1) * 0.08;
+    let xlo = Math.min(...xs), xhi = Math.max(...xs), ylo = Math.min(...ys), yhi = Math.max(...ys);
+    const px = pad(xlo, xhi), py = pad(ylo, yhi);
+    xlo -= px; xhi += px; ylo -= py; yhi += py;
+    const xt = niceTicks(xlo, xhi, Math.max(2, Math.min(6, Math.floor(width / 70)))), yt = niceTicks(ylo, yhi, 4);
+    xlo = Math.min(xlo, xt[0]); xhi = Math.max(xhi, xt.at(-1)!); ylo = Math.min(ylo, yt[0]); yhi = Math.max(yhi, yt.at(-1)!);
+    const iw = Math.max(width - m.l - m.r, 10), ih = height - m.t - m.b;
+    const sx = (x: number) => m.l + ((x - xlo) / (xhi - xlo)) * iw;
+    const sy = (y: number) => m.t + (1 - (y - ylo) / (yhi - ylo)) * ih;
+    return { sx, sy, xt, yt };
+  }, [points, xLines, refLines, line, width, height, m.l, m.r, m.t, m.b]);
+
+  if (points.length < 2) return <p className="py-8 text-center text-sm text-muted-foreground">{emptyText}</p>;
+  const nearest = (px: number, py: number) => {
+    let best: ScatterPoint | null = null, bd = Infinity;
+    for (const p of points) { const d = (geo!.sx(p.x) - px) ** 2 + (geo!.sy(p.y) - py) ** 2; if (d < bd) { bd = d; best = p; } }
+    return best;
+  };
+  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!geo) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    setHover(nearest(e.clientX - r.left, e.clientY - r.top)?.key ?? null);
+  };
+  const hp = hover != null ? points.find((p) => p.key === hover) : undefined;
+  const lineColor = line?.color ?? "var(--foreground)";
+
+  return (
+    <div>
+      {(line || (hollowLabel && points.some((p) => p.hollow))) && (
+        <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5"><svg width="8" height="8" aria-hidden><circle cx="4" cy="4" r="3.5" fill={color} /></svg>{yLabel}</span>
+          {hollowLabel && points.some((p) => p.hollow) && <span className="inline-flex items-center gap-1.5"><svg width="8" height="8" aria-hidden><circle cx="4" cy="4" r="3" fill="none" stroke={color} strokeWidth="1.5" /></svg>{hollowLabel}</span>}
+          {line && <span className="inline-flex items-center gap-1.5"><svg width="16" height="8" aria-hidden><line x1="0" y1="4" x2="16" y2="4" stroke={lineColor} strokeWidth="2" /></svg>{line.label}</span>}
+        </div>
+      )}
+      <div ref={ref} className="relative w-full" style={{ height }}>
+        {geo && width > 0 && (
+          <svg width={width} height={height} onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img" aria-label={`${yLabel} / ${xLabel}`}
+            onClick={onPick ? (e) => { const r = e.currentTarget.getBoundingClientRect(); const p = nearest(e.clientX - r.left, e.clientY - r.top); if (p) onPick(p.key); } : undefined}
+            className={`touch-pan-y select-none ${onPick ? "cursor-pointer" : ""}`}>
+            {geo.yt.map((t) => (
+              <g key={t}>
+                <line x1={m.l} x2={width - m.r} y1={geo.sy(t)} y2={geo.sy(t)} stroke={GRID} strokeWidth={1} />
+                <text x={m.l - 6} y={geo.sy(t)} textAnchor="end" dominantBaseline="middle" fontSize={11} fill={AXIS}>{yFormat(t)}</text>
+              </g>
+            ))}
+            {geo.xt.map((x, i) => (
+              <text key={x} x={geo.sx(x)} y={height - 6} fontSize={11} fill={AXIS} textAnchor={i === 0 && geo.sx(x) < m.l + 12 ? "start" : i === geo.xt.length - 1 && geo.sx(x) > width - m.r - 12 ? "end" : "middle"}>{xFormat(x)}</text>
+            ))}
+            {refLines.map((r) => (
+              <g key={r.y}>
+                <line x1={m.l} x2={width - m.r} y1={geo.sy(r.y)} y2={geo.sy(r.y)} stroke={AXIS} strokeDasharray="4 3" strokeWidth={1} />
+                {r.label && <text x={m.l + 4} y={geo.sy(r.y) - 4} fontSize={10} fill={AXIS}>{r.label}</text>}
+              </g>
+            ))}
+            {xLines.map((l) => (
+              <g key={l.label}>
+                <line x1={geo.sx(l.x)} x2={geo.sx(l.x)} y1={m.t} y2={height - m.b} stroke={AXIS} strokeDasharray="4 3" strokeWidth={1} />
+                <text x={geo.sx(l.x) + 4} y={m.t + 10} fontSize={10} fill={AXIS}>{l.label}</text>
+              </g>
+            ))}
+            {points.map((p) => (
+              <circle key={p.key} cx={geo.sx(p.x)} cy={geo.sy(p.y)} r={p.key === hover ? 5.5 : 4}
+                fill={p.hollow ? "var(--card)" : color} fillOpacity={p.hollow ? 1 : 0.75} stroke={p.hollow ? color : "var(--card)"} strokeWidth={p.hollow ? 1.5 : 1} />
+            ))}
+            {line && <line x1={geo.sx(line.x0)} y1={geo.sy(line.y0)} x2={geo.sx(line.x1)} y2={geo.sy(line.y1)} stroke={lineColor} strokeWidth={2} strokeLinecap="round" />}
+          </svg>
+        )}
+        {hp && geo && (
+          <Tip x={geo.sx(hp.x)} width={width}>
+            {hp.title && <div className="mb-1 font-medium">{hp.title}</div>}
+            <div className="flex justify-between gap-3"><span>{xLabel}</span><span className="tabular-nums">{xFormat(hp.x)}</span></div>
+            <div className="flex justify-between gap-3"><span>{yLabel}</span><span className="tabular-nums">{yFormat(hp.y)}</span></div>
+            {hp.tip}
+          </Tip>
+        )}
+      </div>
+    </div>
+  );
+}

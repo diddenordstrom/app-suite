@@ -17,6 +17,9 @@ import { longRunCatchUp, reviewWeek } from "../../shared/weekreview";
 import { hardSession, keyFixes, lowFormPlan, missedSessions, movePlan, rebalance, todaySessions, tooFastEasy, tooHardPlan, TODAY } from "../../shared/today";
 import { plannedLoad } from "../../shared/load";
 import { router } from "./util";
+import { weatherTemps } from "../weather";
+import { HEAT, heatView } from "../../shared/heat";
+import { EASY_MIN } from "../../shared/zones";
 import { qualityView } from "../quality";
 import { bestEffortsView, perfData, racePrediction, racePredictions, vo2maxView } from "../performance";
 
@@ -265,6 +268,20 @@ export function overviewRoutes(db: Db) {
     }
     const until = end && end > ctx.today ? end : ctx.today;
 
+    // Heat on easy runs over the last year, whatever the range: a summer has to be in it even in December.
+    const temps = weatherTemps(db, ctx.userId);
+    const heatFrom = addDays(ctx.today, -(HEAT.days - 1));
+    const heatActs = temps.size ? (heatFrom >= from ? acts.filter((a) => a.date >= heatFrom) : repo.listActivities(db, ctx.userId, { from: heatFrom })) : [];
+    const heat = heatView(heatActs.flatMap((a) => {
+      const w = temps.get(a.id);
+      if (!w || !a.isRun || a.thresholdFlag || !a.avgHr || !a.distanceM) return [];
+      const score = metrics.get(a.id)?.easyScore ?? runMetrics(ctx, a).easyScore;
+      if (score == null || score < EASY_MIN) return [];
+      const ratio = trustedRatio(a.gapRatio);
+      const pace = a.durationS / (a.distanceM / 1000) / (ratio ?? 1);
+      return [{ id: a.id, date: a.date, tempC: w.tempC, dewC: w.dewC, hr: a.avgHr, paceSecPerKm: pace, km: a.distanceM / 1000 }];
+    }));
+
     return c.json({
       today: ctx.today,
       from,
@@ -282,6 +299,7 @@ export function overviewRoutes(db: Db) {
       weights: repo.listWeights(db, ctx.userId).filter((w) => w.date >= from),
       monthly,
       quality: qualityView(ctx),
+      heat: heat && { ...heat, from: heatFrom },
       // Blocks and races over the window (and the plan ahead), for the bands and markers on every curve.
       blocks: repo.listBlocks(db, ctx.userId).filter((b) => b.startWeek <= until && blockEnd(b) >= from).sort((x, y) => x.startWeek.localeCompare(y.startWeek)),
       races: repo.listRaces(db, ctx.userId).filter((x) => x.date >= from && x.date <= until).map((x) => ({ id: x.id, name: x.name, date: x.date, priority: x.priority })),
