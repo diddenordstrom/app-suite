@@ -8,6 +8,11 @@
  *   npm run edge -w apps/fartlek -- beginner-0    # only runners whose name contains this
  *   npm run edge -w apps/fartlek -- --all         # every road, flagged or not
  *   npm run edge -w apps/fartlek -- --json <dir>  # roads.json, weeks.json and flags.json for a page, each {rows, meta}
+ *   npm run edge -w apps/fartlek -- --baseline    # write edge-baseline.json: the flags each road may have (edgecases.test.ts)
+ *
+ * The baseline is a ratchet: edgecases.test.ts fails when a road gets a flag it doesn't have in the baseline, and says which
+ * flags went away, so the baseline can be tightened with --baseline after a fix. Loosen it only on purpose, and say why in the
+ * commit.
  */
 import { simulate, type SimInput, type SimResult } from "./simulate";
 
@@ -99,6 +104,47 @@ export async function runEdge(runner: Runner, race: (typeof RACES)[number], week
   return { ...base, flags: flagsOf(base) };
 }
 
+/** Every road of the matrix, in a fixed order; `only` keeps runners whose name contains it, or the runners named in a list. */
+export async function runMatrix(only?: string | string[]): Promise<EdgeResult[]> {
+  const out: EdgeResult[] = [];
+  const keep = (name: string) => !only || (Array.isArray(only) ? only.includes(name) : name.includes(only));
+  for (const runner of RUNNERS.filter((x) => keep(x.name))) {
+    for (const race of RACES) for (const weeks of race.weeks) for (const follow of [true, false]) out.push(await runEdge(runner, race, weeks, follow));
+  }
+  return out;
+}
+
+export const roadId = (r: EdgeResult) => `${r.runner.name}|${r.kind}|${r.weeks}|${r.follow ? "run" : "ahead"}`;
+
+/** The baseline: for each road, the flags it may have, sorted. */
+export const baselineOf = (out: EdgeResult[]): Record<string, string[]> =>
+  Object.fromEntries(out.map((r) => [roadId(r), [...new Set(r.flags.map((f) => f.id))].sort()]));
+
+export const BASELINE_FILE = new URL("./edge-baseline.json", import.meta.url);
+
+/**
+ * The ratchet for some runners: roads that got a flag their baseline doesn't list (worse), and flags the baseline lists that
+ * went away (better). Run by the edgecases*.test.ts files, a group of runners each so vitest runs them side by side.
+ */
+export async function ratchet(runners: string[]): Promise<{ worse: string[]; better: string[]; missing: string[] }> {
+  const { readFileSync } = await import("node:fs");
+  const baseline = JSON.parse(readFileSync(BASELINE_FILE, "utf8")) as Record<string, string[]>;
+  const now = baselineOf(await runMatrix(runners));
+  const worse: string[] = [], better: string[] = [];
+  for (const [road, flags] of Object.entries(now)) {
+    const allowed = new Set(baseline[road] ?? []);
+    const added = flags.filter((f) => !allowed.has(f));
+    if (added.length) worse.push(`${road}: ${added.join(", ")}`);
+    const gone = [...allowed].filter((f) => !flags.includes(f));
+    if (gone.length) better.push(`${road}: ${gone.join(", ")}`);
+  }
+  const missing = Object.keys(now).filter((road) => !(road in baseline));
+  return { worse, better, missing };
+}
+
+/** The runner groups of the test files, every runner in one. */
+export const RATCHET_GROUPS = [["beginner-0", "beginner-10", "novice-20"], ["steady-40", "steady-60", "comeback"], ["high-80", "elite-100", "extreme-130"], ["erratic", "spike"]];
+
 export function lineOf(r: EdgeResult): string {
   const mode = r.follow ? "run" : "ahead";
   return `${r.runner.name.padEnd(12)} ${r.kind.padEnd(8)} ${String(r.weeks).padStart(2)}w ${mode.padEnd(5)} start ${String(r.startKm).padStart(5)} · peak ${String(r.peakKm).padStart(5)} · long ${String(r.peakLong ?? "–").padStart(4)} · race ${String(r.sim.raceForm ?? "–").padStart(5)} · ${r.flags.length ? [...new Set(r.flags.map((x) => x.id))].join(" ") : "ok"}`;
@@ -107,10 +153,13 @@ export function lineOf(r: EdgeResult): string {
 if (process.argv[1]?.endsWith("edgecases.ts")) {
   const only = process.argv.slice(2).find((a, i, all) => !a.startsWith("--") && all[i - 1] !== "--json");
   const all = process.argv.includes("--all");
-  const out: EdgeResult[] = [];
   const t0 = Date.now();
-  for (const runner of RUNNERS.filter((x) => !only || x.name.includes(only))) {
-    for (const race of RACES) for (const weeks of race.weeks) for (const follow of [true, false]) out.push(await runEdge(runner, race, weeks, follow));
+  const out = await runMatrix(only);
+  if (process.argv.includes("--baseline")) {
+    if (only) throw new Error("--baseline writes the whole matrix: leave out the runner filter");
+    const { writeFileSync } = await import("node:fs");
+    writeFileSync(BASELINE_FILE, `${JSON.stringify(baselineOf(out), null, 1)}\n`);
+    console.log(`wrote ${BASELINE_FILE.pathname}`);
   }
   const jsonAt = process.argv.indexOf("--json");
   if (jsonAt > 0) {
@@ -118,7 +167,7 @@ if (process.argv[1]?.endsWith("edgecases.ts")) {
     const dir = process.argv[jsonAt + 1];
     mkdirSync(dir, { recursive: true });
     const meta = [{ label: "edgecases.ts", value: readFileSync(new URL(import.meta.url), "utf8"), type: "code", lang: "typescript" }, { label: "Run", value: new Date().toISOString() }];
-    const idOf = (r: EdgeResult) => `${r.runner.name}|${r.kind}|${r.weeks}|${r.follow ? "run" : "ahead"}`;
+    const idOf = roadId;
     const roads = out.map((r) => ({ road: idOf(r), runner: r.runner.name, note: r.runner.note, race: r.kind, weeks: r.weeks, mode: r.follow ? "run" : "ahead",
       startKm: r.startKm, peakKm: r.peakKm, peakLong: r.peakLong, raceForm: r.sim.raceForm, flagCount: new Set(r.flags.map((x) => x.id)).size, flags: [...new Set(r.flags.map((x) => x.id))].join(" ") }));
     const weeks = out.flatMap((r) => r.sim.weeks.map((w, i) => ({ road: idOf(r), i, weekStart: w.weekStart, role: w.role, km: w.km, longKm: w.longKm, formPct: w.formPct })));

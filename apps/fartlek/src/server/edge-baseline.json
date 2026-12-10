@@ -1,0 +1,730 @@
+{
+ "beginner-0|half|8|run": [
+  "longLow",
+  "raceForm"
+ ],
+ "beginner-0|half|8|ahead": [
+  "longLow",
+  "raceForm"
+ ],
+ "beginner-0|half|12|run": [
+  "longLow"
+ ],
+ "beginner-0|half|12|ahead": [
+  "longLow"
+ ],
+ "beginner-0|half|16|run": [],
+ "beginner-0|half|16|ahead": [],
+ "beginner-0|half|20|run": [],
+ "beginner-0|half|20|ahead": [],
+ "beginner-0|half|28|run": [
+  "longShare"
+ ],
+ "beginner-0|half|28|ahead": [
+  "longShare"
+ ],
+ "beginner-0|half|40|run": [
+  "longShare"
+ ],
+ "beginner-0|half|40|ahead": [
+  "longShare"
+ ],
+ "beginner-0|marathon|8|run": [
+  "peakLow"
+ ],
+ "beginner-0|marathon|8|ahead": [
+  "peakLow"
+ ],
+ "beginner-0|marathon|12|run": [
+  "longLow",
+  "peakLow"
+ ],
+ "beginner-0|marathon|12|ahead": [
+  "longLow",
+  "peakLow"
+ ],
+ "beginner-0|marathon|16|run": [
+  "longLow"
+ ],
+ "beginner-0|marathon|16|ahead": [
+  "longLow"
+ ],
+ "beginner-0|marathon|20|run": [
+  "longLow"
+ ],
+ "beginner-0|marathon|20|ahead": [
+  "longLow"
+ ],
+ "beginner-0|marathon|28|run": [
+  "longShare"
+ ],
+ "beginner-0|marathon|28|ahead": [
+  "longShare"
+ ],
+ "beginner-0|marathon|40|run": [
+  "longShare"
+ ],
+ "beginner-0|marathon|40|ahead": [
+  "longShare"
+ ],
+ "beginner-10|half|8|run": [
+  "longLow"
+ ],
+ "beginner-10|half|8|ahead": [
+  "longLow"
+ ],
+ "beginner-10|half|12|run": [
+  "longLow"
+ ],
+ "beginner-10|half|12|ahead": [
+  "longLow"
+ ],
+ "beginner-10|half|16|run": [
+  "longLow"
+ ],
+ "beginner-10|half|16|ahead": [
+  "longLow"
+ ],
+ "beginner-10|half|20|run": [],
+ "beginner-10|half|20|ahead": [
+  "peakHigh"
+ ],
+ "beginner-10|half|28|run": [
+  "peakHigh"
+ ],
+ "beginner-10|half|28|ahead": [
+  "longShare",
+  "peakHigh"
+ ],
+ "beginner-10|half|40|run": [
+  "peakHigh"
+ ],
+ "beginner-10|half|40|ahead": [
+  "peakHigh"
+ ],
+ "beginner-10|marathon|8|run": [
+  "peakLow"
+ ],
+ "beginner-10|marathon|8|ahead": [
+  "peakLow"
+ ],
+ "beginner-10|marathon|12|run": [
+  "longLow",
+  "peakLow"
+ ],
+ "beginner-10|marathon|12|ahead": [
+  "longLow",
+  "peakLow"
+ ],
+ "beginner-10|marathon|16|run": [
+  "longLow",
+  "peakLow"
+ ],
+ "beginner-10|marathon|16|ahead": [
+  "longLow",
+  "peakLow"
+ ],
+ "beginner-10|marathon|20|run": [
+  "longLow",
+  "peakHigh"
+ ],
+ "beginner-10|marathon|20|ahead": [
+  "longLow",
+  "peakHigh"
+ ],
+ "beginner-10|marathon|28|run": [
+  "longLow",
+  "longShare",
+  "peakHigh"
+ ],
+ "beginner-10|marathon|28|ahead": [
+  "longLow",
+  "longShare",
+  "peakHigh"
+ ],
+ "beginner-10|marathon|40|run": [
+  "longShare",
+  "peakHigh"
+ ],
+ "beginner-10|marathon|40|ahead": [
+  "longShare",
+  "peakHigh"
+ ],
+ "novice-20|half|8|run": [
+  "longLow"
+ ],
+ "novice-20|half|8|ahead": [
+  "longLow"
+ ],
+ "novice-20|half|12|run": [],
+ "novice-20|half|12|ahead": [],
+ "novice-20|half|16|run": [],
+ "novice-20|half|16|ahead": [],
+ "novice-20|half|20|run": [],
+ "novice-20|half|20|ahead": [],
+ "novice-20|half|28|run": [],
+ "novice-20|half|28|ahead": [],
+ "novice-20|half|40|run": [],
+ "novice-20|half|40|ahead": [],
+ "novice-20|marathon|8|run": [
+  "peakLow"
+ ],
+ "novice-20|marathon|8|ahead": [
+  "peakLow"
+ ],
+ "novice-20|marathon|12|run": [
+  "longLow"
+ ],
+ "novice-20|marathon|12|ahead": [
+  "longLow"
+ ],
+ "novice-20|marathon|16|run": [
+  "longLow"
+ ],
+ "novice-20|marathon|16|ahead": [
+  "longLow"
+ ],
+ "novice-20|marathon|20|run": [
+  "longLow"
+ ],
+ "novice-20|marathon|20|ahead": [
+  "longLow"
+ ],
+ "novice-20|marathon|28|run": [
+  "longShare"
+ ],
+ "novice-20|marathon|28|ahead": [
+  "longShare"
+ ],
+ "novice-20|marathon|40|run": [
+  "longShare"
+ ],
+ "novice-20|marathon|40|ahead": [
+  "longShare"
+ ],
+ "steady-40|half|8|run": [],
+ "steady-40|half|8|ahead": [],
+ "steady-40|half|12|run": [],
+ "steady-40|half|12|ahead": [],
+ "steady-40|half|16|run": [],
+ "steady-40|half|16|ahead": [],
+ "steady-40|half|20|run": [],
+ "steady-40|half|20|ahead": [],
+ "steady-40|half|28|run": [],
+ "steady-40|half|28|ahead": [],
+ "steady-40|half|40|run": [],
+ "steady-40|half|40|ahead": [],
+ "steady-40|marathon|8|run": [],
+ "steady-40|marathon|8|ahead": [],
+ "steady-40|marathon|12|run": [
+  "flat",
+  "longLow"
+ ],
+ "steady-40|marathon|12|ahead": [
+  "flat",
+  "longLow"
+ ],
+ "steady-40|marathon|16|run": [],
+ "steady-40|marathon|16|ahead": [
+  "flat"
+ ],
+ "steady-40|marathon|20|run": [],
+ "steady-40|marathon|20|ahead": [],
+ "steady-40|marathon|28|run": [],
+ "steady-40|marathon|28|ahead": [],
+ "steady-40|marathon|40|run": [],
+ "steady-40|marathon|40|ahead": [],
+ "steady-60|half|8|run": [],
+ "steady-60|half|8|ahead": [],
+ "steady-60|half|12|run": [
+  "flat"
+ ],
+ "steady-60|half|12|ahead": [],
+ "steady-60|half|16|run": [
+  "flat"
+ ],
+ "steady-60|half|16|ahead": [
+  "flat"
+ ],
+ "steady-60|half|20|run": [
+  "flat"
+ ],
+ "steady-60|half|20|ahead": [
+  "flat"
+ ],
+ "steady-60|half|28|run": [
+  "flat",
+  "longHigh"
+ ],
+ "steady-60|half|28|ahead": [
+  "longHigh"
+ ],
+ "steady-60|half|40|run": [
+  "flat",
+  "longHigh"
+ ],
+ "steady-60|half|40|ahead": [
+  "flat",
+  "longHigh"
+ ],
+ "steady-60|marathon|8|run": [],
+ "steady-60|marathon|8|ahead": [],
+ "steady-60|marathon|12|run": [],
+ "steady-60|marathon|12|ahead": [
+  "flat"
+ ],
+ "steady-60|marathon|16|run": [],
+ "steady-60|marathon|16|ahead": [],
+ "steady-60|marathon|20|run": [],
+ "steady-60|marathon|20|ahead": [],
+ "steady-60|marathon|28|run": [
+  "flat"
+ ],
+ "steady-60|marathon|28|ahead": [
+  "flat"
+ ],
+ "steady-60|marathon|40|run": [
+  "flat"
+ ],
+ "steady-60|marathon|40|ahead": [
+  "flat"
+ ],
+ "high-80|half|8|run": [],
+ "high-80|half|8|ahead": [],
+ "high-80|half|12|run": [
+  "flat"
+ ],
+ "high-80|half|12|ahead": [
+  "flat"
+ ],
+ "high-80|half|16|run": [
+  "flat"
+ ],
+ "high-80|half|16|ahead": [
+  "flat"
+ ],
+ "high-80|half|20|run": [
+  "flat"
+ ],
+ "high-80|half|20|ahead": [
+  "flat"
+ ],
+ "high-80|half|28|run": [
+  "flat",
+  "longHigh"
+ ],
+ "high-80|half|28|ahead": [
+  "flat",
+  "longHigh"
+ ],
+ "high-80|half|40|run": [
+  "flat",
+  "longHigh"
+ ],
+ "high-80|half|40|ahead": [
+  "flat",
+  "longHigh"
+ ],
+ "high-80|marathon|8|run": [],
+ "high-80|marathon|8|ahead": [],
+ "high-80|marathon|12|run": [
+  "flat"
+ ],
+ "high-80|marathon|12|ahead": [],
+ "high-80|marathon|16|run": [
+  "flat"
+ ],
+ "high-80|marathon|16|ahead": [
+  "flat"
+ ],
+ "high-80|marathon|20|run": [
+  "flat"
+ ],
+ "high-80|marathon|20|ahead": [
+  "flat"
+ ],
+ "high-80|marathon|28|run": [
+  "flat"
+ ],
+ "high-80|marathon|28|ahead": [
+  "flat"
+ ],
+ "high-80|marathon|40|run": [
+  "flat"
+ ],
+ "high-80|marathon|40|ahead": [
+  "flat"
+ ],
+ "elite-100|half|8|run": [],
+ "elite-100|half|8|ahead": [],
+ "elite-100|half|12|run": [
+  "flat"
+ ],
+ "elite-100|half|12|ahead": [
+  "flat"
+ ],
+ "elite-100|half|16|run": [
+  "flat"
+ ],
+ "elite-100|half|16|ahead": [
+  "flat"
+ ],
+ "elite-100|half|20|run": [
+  "flat"
+ ],
+ "elite-100|half|20|ahead": [
+  "flat"
+ ],
+ "elite-100|half|28|run": [
+  "flat",
+  "longHigh"
+ ],
+ "elite-100|half|28|ahead": [
+  "flat",
+  "longHigh"
+ ],
+ "elite-100|half|40|run": [
+  "flat",
+  "longHigh"
+ ],
+ "elite-100|half|40|ahead": [
+  "flat",
+  "longHigh"
+ ],
+ "elite-100|marathon|8|run": [],
+ "elite-100|marathon|8|ahead": [],
+ "elite-100|marathon|12|run": [
+  "flat"
+ ],
+ "elite-100|marathon|12|ahead": [
+  "flat"
+ ],
+ "elite-100|marathon|16|run": [
+  "flat"
+ ],
+ "elite-100|marathon|16|ahead": [
+  "flat"
+ ],
+ "elite-100|marathon|20|run": [
+  "flat"
+ ],
+ "elite-100|marathon|20|ahead": [
+  "flat"
+ ],
+ "elite-100|marathon|28|run": [
+  "flat"
+ ],
+ "elite-100|marathon|28|ahead": [
+  "flat"
+ ],
+ "elite-100|marathon|40|run": [
+  "flat"
+ ],
+ "elite-100|marathon|40|ahead": [
+  "flat"
+ ],
+ "extreme-130|half|8|run": [],
+ "extreme-130|half|8|ahead": [],
+ "extreme-130|half|12|run": [
+  "flat"
+ ],
+ "extreme-130|half|12|ahead": [
+  "flat"
+ ],
+ "extreme-130|half|16|run": [
+  "flat"
+ ],
+ "extreme-130|half|16|ahead": [
+  "flat"
+ ],
+ "extreme-130|half|20|run": [
+  "flat"
+ ],
+ "extreme-130|half|20|ahead": [
+  "flat"
+ ],
+ "extreme-130|half|28|run": [
+  "flat",
+  "longHigh"
+ ],
+ "extreme-130|half|28|ahead": [
+  "flat",
+  "longHigh"
+ ],
+ "extreme-130|half|40|run": [
+  "flat",
+  "longHigh"
+ ],
+ "extreme-130|half|40|ahead": [
+  "flat",
+  "longHigh"
+ ],
+ "extreme-130|marathon|8|run": [],
+ "extreme-130|marathon|8|ahead": [],
+ "extreme-130|marathon|12|run": [
+  "flat"
+ ],
+ "extreme-130|marathon|12|ahead": [
+  "flat"
+ ],
+ "extreme-130|marathon|16|run": [
+  "flat"
+ ],
+ "extreme-130|marathon|16|ahead": [
+  "flat"
+ ],
+ "extreme-130|marathon|20|run": [
+  "flat"
+ ],
+ "extreme-130|marathon|20|ahead": [
+  "flat"
+ ],
+ "extreme-130|marathon|28|run": [
+  "flat"
+ ],
+ "extreme-130|marathon|28|ahead": [
+  "flat"
+ ],
+ "extreme-130|marathon|40|run": [
+  "flat"
+ ],
+ "extreme-130|marathon|40|ahead": [
+  "flat"
+ ],
+ "comeback|half|8|run": [
+  "longLow"
+ ],
+ "comeback|half|8|ahead": [
+  "longLow"
+ ],
+ "comeback|half|12|run": [
+  "longLow"
+ ],
+ "comeback|half|12|ahead": [
+  "longLow"
+ ],
+ "comeback|half|16|run": [],
+ "comeback|half|16|ahead": [],
+ "comeback|half|20|run": [],
+ "comeback|half|20|ahead": [],
+ "comeback|half|28|run": [],
+ "comeback|half|28|ahead": [],
+ "comeback|half|40|run": [],
+ "comeback|half|40|ahead": [],
+ "comeback|marathon|8|run": [
+  "peakLow"
+ ],
+ "comeback|marathon|8|ahead": [
+  "peakLow"
+ ],
+ "comeback|marathon|12|run": [
+  "longLow"
+ ],
+ "comeback|marathon|12|ahead": [
+  "longLow"
+ ],
+ "comeback|marathon|16|run": [
+  "longLow"
+ ],
+ "comeback|marathon|16|ahead": [
+  "longLow"
+ ],
+ "comeback|marathon|20|run": [
+  "longLow"
+ ],
+ "comeback|marathon|20|ahead": [
+  "longLow"
+ ],
+ "comeback|marathon|28|run": [],
+ "comeback|marathon|28|ahead": [],
+ "comeback|marathon|40|run": [],
+ "comeback|marathon|40|ahead": [],
+ "erratic|half|8|run": [
+  "deep"
+ ],
+ "erratic|half|8|ahead": [
+  "deep"
+ ],
+ "erratic|half|12|run": [
+  "deep",
+  "flat",
+  "longShare"
+ ],
+ "erratic|half|12|ahead": [
+  "deep",
+  "flat",
+  "longShare"
+ ],
+ "erratic|half|16|run": [
+  "deep",
+  "longShare"
+ ],
+ "erratic|half|16|ahead": [
+  "deep",
+  "flat",
+  "longShare"
+ ],
+ "erratic|half|20|run": [
+  "deep",
+  "longShare"
+ ],
+ "erratic|half|20|ahead": [
+  "deep",
+  "longShare"
+ ],
+ "erratic|half|28|run": [
+  "longShare"
+ ],
+ "erratic|half|28|ahead": [
+  "longShare"
+ ],
+ "erratic|half|40|run": [
+  "deep",
+  "longShare"
+ ],
+ "erratic|half|40|ahead": [
+  "longShare"
+ ],
+ "erratic|marathon|8|run": [
+  "deep",
+  "longShare"
+ ],
+ "erratic|marathon|8|ahead": [
+  "deep",
+  "longShare"
+ ],
+ "erratic|marathon|12|run": [
+  "deep",
+  "flat",
+  "longShare"
+ ],
+ "erratic|marathon|12|ahead": [
+  "deep",
+  "flat",
+  "longShare"
+ ],
+ "erratic|marathon|16|run": [
+  "deep",
+  "longShare"
+ ],
+ "erratic|marathon|16|ahead": [
+  "deep",
+  "longShare"
+ ],
+ "erratic|marathon|20|run": [
+  "deep",
+  "longShare"
+ ],
+ "erratic|marathon|20|ahead": [
+  "deep",
+  "longShare"
+ ],
+ "erratic|marathon|28|run": [
+  "deep",
+  "longShare"
+ ],
+ "erratic|marathon|28|ahead": [
+  "deep",
+  "longShare"
+ ],
+ "erratic|marathon|40|run": [
+  "deep",
+  "longShare"
+ ],
+ "erratic|marathon|40|ahead": [
+  "deep",
+  "longShare"
+ ],
+ "spike|half|8|run": [
+  "deep"
+ ],
+ "spike|half|8|ahead": [
+  "deep"
+ ],
+ "spike|half|12|run": [
+  "deep",
+  "flat"
+ ],
+ "spike|half|12|ahead": [
+  "deep",
+  "flat"
+ ],
+ "spike|half|16|run": [
+  "deep",
+  "flat"
+ ],
+ "spike|half|16|ahead": [
+  "deep",
+  "flat"
+ ],
+ "spike|half|20|run": [
+  "deep",
+  "flat"
+ ],
+ "spike|half|20|ahead": [
+  "deep",
+  "flat"
+ ],
+ "spike|half|28|run": [
+  "deep",
+  "flat"
+ ],
+ "spike|half|28|ahead": [
+  "deep",
+  "flat"
+ ],
+ "spike|half|40|run": [
+  "deep",
+  "flat"
+ ],
+ "spike|half|40|ahead": [
+  "deep",
+  "flat"
+ ],
+ "spike|marathon|8|run": [
+  "deep"
+ ],
+ "spike|marathon|8|ahead": [
+  "deep"
+ ],
+ "spike|marathon|12|run": [
+  "deep",
+  "flat",
+  "longShare"
+ ],
+ "spike|marathon|12|ahead": [
+  "deep",
+  "flat",
+  "longShare"
+ ],
+ "spike|marathon|16|run": [
+  "deep",
+  "flat",
+  "longShare"
+ ],
+ "spike|marathon|16|ahead": [
+  "deep",
+  "flat",
+  "longShare"
+ ],
+ "spike|marathon|20|run": [
+  "deep",
+  "flat"
+ ],
+ "spike|marathon|20|ahead": [
+  "deep",
+  "flat"
+ ],
+ "spike|marathon|28|run": [
+  "deep"
+ ],
+ "spike|marathon|28|ahead": [
+  "deep"
+ ],
+ "spike|marathon|40|run": [
+  "deep"
+ ],
+ "spike|marathon|40|ahead": [
+  "deep"
+ ]
+}
