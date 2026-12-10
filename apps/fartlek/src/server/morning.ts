@@ -14,7 +14,7 @@ import { lowFormPlan, missedSessions, todaySessions } from "../shared/today";
 
 /*
  * The morning notification (docs/decisions/fartlek-morning-push.md). Each minute: for users with a time set and a
- * device subscribed, once the time has passed today, sync the source (Garmin or intervals.icu) so last night is in, then send today's session and
+ * device subscribed, once the time has passed today, sync so last night is in, then send today's session and
  * form. Waits up to two hours for last night's HRV or sleep before sending without it.
  * The text lives here rather than in the client dictionaries, which read the language once in the browser.
  */
