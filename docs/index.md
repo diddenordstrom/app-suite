@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-10 · query · Fartlek: a review of the planning engine after the peak line ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: the planner is held to an edge-case matrix ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: a race plan climbs one steady line to its peak ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: a break caps only the next block, not every block planned ahead ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-10 · decision · Fartlek: the form peak is a 3:1 block with a 90 % week 3 weeks out, then a 0:2 taper ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · ingest · Research: a real Runna marathon plan and its plan lengths ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek gym: the week's gaps as extras ([log/2026-12.md](log/2026-12.md))
-- 2026-12-10 · decision · Fartlek gym: upper body in a race's taper, Garmin gym activities count as done ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -111,6 +111,7 @@
 ### research
 
 - [What Fartlek's planning engine rests on (research, convention, our own choice)](research/fartlek-engine-evidence.md): Every rule and number of the block and week engine, with its source and how strong that is, so a tweak knows whether it touches research or a rule of thumb; the engine's goal outside a race block in one line _(research · 2026-11-30)_
+- [Fartlek's planning engine after the peak line (review, December 2026)](research/fartlek-engine-review-2026-12.md): What the edge-case matrix shows about the block and race-plan engine on 2026-12-10, the causes found in the code, and a ranked list of improvements (deep lighter weeks at low fitness, the 1:1 block where a half's plan window starts, the volume ceiling, gaps in the matrix's own rules, plus the open items already filed) _(research · 2026-12-10)_
 - [Fartlek vs intervals.icu and TrainingPeaks (research)](research/fartlek-vs-intervals-trainingpeaks.md): Where Fartlek stands against intervals.icu and TrainingPeaks (Nov 2026), whether to keep building it, and what that means for the roadmap _(research · 2026-11-12)_
 - [How marathon and half-marathon methods shape the last weeks, and what studies say](research/marathon-specific-phase.md): Phases, key sessions, long-run counts and caps, taper and pace setting in Pfitzinger, Daniels, Hansons, Canova, Norwegian-style and app plans (Runna, Garmin, Higdon), plus the studies on long runs, critical speed, overreaching before a taper and injury risk _(research · 2026-12-10)_
 - [Training blocks for runplan (research)](research/training-blocks.md): What the evidence says about blocks, intensity distribution, long runs, injury spikes and tapering, and what runplan should do with it _(research · 2026-11-09)_
