@@ -3,7 +3,7 @@ title: Fartlek starts the block after a 10 km+ race with recovery weeks gated by
 summary: After an A or B race of 10 km or longer the next block's first weeks get a new `recovery` role (volume as a share of the pre-race peak, distance and priority decide how many), quality returns by day gates in the order strides, threshold, intervals; the 14-day refusal goes; built 2026-11-24 from the step-by-step build plan
 type: decision
 status: accepted
-updated: 2026-11-24
+updated: 2026-12-10
 ---
 
 # Fartlek starts the block after a 10 km+ race with recovery weeks gated by days since the race
@@ -36,7 +36,7 @@ Settled with the user on 2026-11-24, as a spec for a build session. It closes th
   | Marathon | 2 | 80 % · 90 % | days 1–2 | day 7 | day 13 / 17 | day 17 |
 
 - **The role is independent of where it sits.** `recovery` means "a week after a race, sized and gated from that race", not "the first week of a block". A future plan that spans several blocks (an 8–28 week marathon plan that ends with its recovery) can put recovery weeks anywhere and reuse the same role, table and gates.
-- **Recovery weeks are never fitted upward, deepened or ramped.** They are a fixed share of the reference, outside the build-week ramp, the goal scaling, `fitWeeks`, the race phase's deep aim (`deepen`) and the taper search. They don't count as build weeks in the block's verdict (`evaluateBlock` judges build weeks only).
+- **Recovery weeks are never fitted upward, deepened or ramped.** They are a fixed share of the reference, outside the build-week ramp, the goal scaling, `fitWeeks`, the taper entry (`taperEntry`, which replaced the race phase's deep aim) and the taper search. They don't count as build weeks in the block's verdict (`evaluateBlock` judges build weeks only).
 - **Not in `TUNE`.** The table is an injury guard (when the legs may run fast again), so like the spike rule and the form floor it stays a constant and is not in "Utvecklarinställningar" (see the rule at the top of [`shared/tuning.ts`](../../apps/fartlek/src/shared/tuning.ts)).
 
 ## Why
