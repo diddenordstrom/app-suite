@@ -148,11 +148,11 @@ export const en = {
 
   "wr.app.kicker": "Fartlek's own year",
   "wr.app.title": "We grew too. Five steps in five weeks.",
-  "wr.app.1.date": "13 Nov", "wr.app.1.title": "Sessions to the watch", "wr.app.1.text": "Build your own sessions and templates, and see planned against done step by step.",
-  "wr.app.2.date": "23 Nov", "wr.app.2.title": "The gym joins in", "wr.app.2.text": "Strength logged in Fartlek and planned around the run week.",
-  "wr.app.3.date": "26 Nov", "wr.app.3.title": "Statistics for any period", "wr.app.3.text": "Time in zone, at threshold and at goal pace.",
-  "wr.app.4.date": "8 Dec", "wr.app.4.title": "Fartlek for more runners", "wr.app.4.text": "A start guide, and a plan without a watch or any history.",
-  "wr.app.5.date": "11 Dec", "wr.app.5.title": "A plan that adapts", "wr.app.5.text": "Monday check-in, race blocks counted back from the race, and a plan that re-plans itself after missed runs, trips and time off.",
+  "wr.app.1.date": "10 Nov", "wr.app.1.title": "Fartlek starts", "wr.app.1.text": "Blocks, weeks and key sessions first.",
+  "wr.app.2.date": "13 Nov", "wr.app.2.title": "Sessions to the watch", "wr.app.2.text": "Build your own sessions and templates, and see planned against done step by step.",
+  "wr.app.3.date": "23 Nov", "wr.app.3.title": "The gym joins in", "wr.app.3.text": "Strength logged in Fartlek and planned around the run week.",
+  "wr.app.4.date": "26 Nov", "wr.app.4.title": "Statistics for any period", "wr.app.4.text": "Time in zone, at threshold and at goal pace.",
+  "wr.app.5.date": "8 Dec", "wr.app.5.title": "Fartlek for more runners", "wr.app.5.text": "A start guide, and a plan without a watch or any history.",
   "wr.app.beta": "And now: a closed beta. You are one of the runners in it.",
 
   "wr.share.kicker": "Your year on one card",
@@ -315,11 +315,11 @@ export const sv: Record<keyof typeof en, string> = {
 
   "wr.app.kicker": "Fartleks eget år",
   "wr.app.title": "Vi växte också. Fem steg på fem veckor.",
-  "wr.app.1.date": "13 nov", "wr.app.1.title": "Passen till klockan", "wr.app.1.text": "Bygg egna pass och mallar, och se plan mot gjort steg för steg.",
-  "wr.app.2.date": "23 nov", "wr.app.2.title": "Gymmet kommer in", "wr.app.2.text": "Styrka loggad i Fartlek och planerad runt löpveckan.",
-  "wr.app.3.date": "26 nov", "wr.app.3.title": "Statistik för valfri period", "wr.app.3.text": "Tid i zon, vid tröskel och i målfart.",
-  "wr.app.4.date": "8 dec", "wr.app.4.title": "Fartlek för fler", "wr.app.4.text": "En startguide, och en plan utan klocka eller historik.",
-  "wr.app.5.date": "11 dec", "wr.app.5.title": "En plan som anpassar sig", "wr.app.5.text": "Måndagskoll, loppblock räknade bakåt från loppet, och en plan som räknar om sig själv efter missade pass, resor och ledighet.",
+  "wr.app.1.date": "10 nov", "wr.app.1.title": "Fartlek startas", "wr.app.1.text": "Block, veckor och nyckelpass först.",
+  "wr.app.2.date": "13 nov", "wr.app.2.title": "Passen till klockan", "wr.app.2.text": "Bygg egna pass och mallar, och se plan mot gjort steg för steg.",
+  "wr.app.3.date": "23 nov", "wr.app.3.title": "Gymmet kommer in", "wr.app.3.text": "Styrka loggad i Fartlek och planerad runt löpveckan.",
+  "wr.app.4.date": "26 nov", "wr.app.4.title": "Statistik för valfri period", "wr.app.4.text": "Tid i zon, vid tröskel och i målfart.",
+  "wr.app.5.date": "8 dec", "wr.app.5.title": "Fartlek för fler", "wr.app.5.text": "En startguide, och en plan utan klocka eller historik.",
   "wr.app.beta": "Och nu: en stängd beta. Du är en av löparna i den.",
 
   "wr.share.kicker": "Ditt år på ett kort",
