@@ -4,12 +4,14 @@
  * runs from 0 to the year's distance. Each card comes in with the scroll (heading, main number, details), counts and bars
  * follow it back and forth, and a swipe snaps to the next card. Cards without data are left out.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt } from "../prefs";
 import { fmtDay } from "../bits";
 import { locale, t, type MsgKey } from "../i18n";
+import { Logo } from "../ui/Logo";
+import { drawShareImage, tokenColor, type ShareStat } from "../wrappedimage";
 import { BUN_KCAL, KEBNEKAISE_M, SHOE_KM, SHOE_LIFE, type WrappedResponse } from "@/shared/wrapped";
 
 /** How far below the top the drawn route's tip sits, as a share of the screen. */
@@ -104,17 +106,19 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
   // Moving between cards is our own eased scroll, not the browser's snap, which on a computer jumps almost at once.
   // Snapping is switched off while it runs. Under reduced motion it jumps.
   const anim = useRef({ raf: 0, endedAt: 0 });
-  const animateTo = useCallback((target: number) => {
+  const animateTo = useCallback((target: number, curve: "inOut" | "out" = "inOut") => {
     const el = scroller.current;
     if (!el) return;
     cancelAnimationFrame(anim.current.raf);
     const from = el.scrollTop, dist = target - from;
-    if (reduce || Math.abs(dist) < 2) { el.scrollTop = target; return; }
-    const dur = Math.min(900, 520 + Math.abs(dist) * 0.25), t0 = performance.now();
+    if (reduce || Math.abs(dist) < 2) { el.scrollTop = target; el.style.scrollSnapType = ""; return; }
+    // About a second for a whole card; a short way back after a small drag is quicker.
+    const dur = Math.max(450, Math.min(1000, Math.abs(dist) * 1.4)), t0 = performance.now();
     el.style.scrollSnapType = "none";
     const frame = (now: number) => {
       const p = Math.min(1, (now - t0) / dur);
-      el.scrollTop = from + dist * (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+      const e = curve === "out" ? 1 - Math.pow(1 - p, 3) : p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      el.scrollTop = from + dist * e;
       if (p < 1) anim.current.raf = requestAnimationFrame(frame);
       else { anim.current = { raf: 0, endedAt: now }; el.style.scrollSnapType = ""; }
     };
@@ -125,15 +129,17 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
     return { tops, hs, cardAt: (y: number) => Math.max(0, tops.findLastIndex((top) => top <= y + 8)) };
   };
   /** One step down or up: the rest of a long card first, then the next card's top. */
-  const step = useCallback((dir: 1 | -1) => {
+  const step = useCallback((dir: 1 | -1, base?: number, curve: "inOut" | "out" = "inOut") => {
     const el = scroller.current;
     if (!el) return;
     const { tops, hs, cardAt } = cards$();
-    const st = el.scrollTop, vh = el.clientHeight, at = cardAt(st), bottom = tops[at] + hs[at];
+    const st = base ?? el.scrollTop, vh = el.clientHeight, at = cardAt(st), bottom = tops[at] + hs[at];
+    // A card that only just overflows (a quarter of a screen or less) counts as seen: on to the next one.
+    const slack = vh * 0.25;
     const target = dir > 0
-      ? (st + vh < bottom - 8 ? Math.min(bottom - vh, st + vh * 0.85) : tops[at + 1] ?? st)
-      : (st > tops[at] + 8 ? Math.max(tops[at], st - vh * 0.85) : tops[at - 1] ?? 0);
-    animateTo(target);
+      ? (st + vh < bottom - slack ? Math.min(bottom - vh, st + vh * 0.85) : tops[at + 1] ?? st)
+      : (st > tops[at] + slack ? Math.max(tops[at], st - vh * 0.85) : tops[at - 1] ?? 0);
+    animateTo(target, curve);
   }, [animateTo]);
 
   // Wheel and trackpad: one step per gesture. A trackpad's coasting tail is part of the gesture that already moved.
@@ -175,33 +181,47 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
   }, [step, animateTo, onClose]);
   useEffect(() => () => cancelAnimationFrame(anim.current.raf), []);
 
-  // Touch keeps the browser's own scrolling and snap. A swipe the snap would bounce back to the same card goes on to
-  // the next one (or back), so every swipe lands on a card; a long card scrolls inside itself first.
-  const gesture = useRef<{ top: number; y: number; dy: number } | null>(null);
-  const settle = useRef(0);
-  const turnPage = useCallback(function check(seen?: number, tries = 0) {
-    const el = scroller.current, g = gesture.current;
-    if (!el || !g) return;
-    // Wait for the snap to come to rest first: it can pause between frames on its way back.
-    if (seen !== el.scrollTop && tries < 12) { settle.current = window.setTimeout(() => check(el.scrollTop, tries + 1), 120); return; }
-    gesture.current = null;
-    if (Math.abs(g.dy) < 30) return;
-    const { tops, hs, cardAt } = cards$();
-    const from = cardAt(g.top), at = cardAt(el.scrollTop), st = el.scrollTop, vh = el.clientHeight;
-    if (from !== at) return; // the swipe already reached another card
-    // Down: on once the whole card has been seen. Up: back once at the card's top. In between, a long card scrolls.
-    const to = g.dy > 0 ? (st + vh >= tops[at] + hs[at] - 8 ? at + 1 : at) : (st <= tops[at] + 8 ? at - 1 : at);
-    if (to !== at && to >= 0 && to < tops.length) animateTo(tops[to]);
-  }, [animateTo]);
-  const settleLater = (ms: number) => { clearTimeout(settle.current); settle.current = window.setTimeout(() => turnPage(), ms); };
-  useEffect(() => () => clearTimeout(settle.current), []);
-  const onScroll = () => {
-    if (!raf.current) raf.current = requestAnimationFrame(update);
-    if (gesture.current && gesture.current.y === -1) settleLater(160);
-  };
-  const onTouchStart = (e: TouchEvent) => { clearTimeout(settle.current); cancelAnimationFrame(anim.current.raf); anim.current.raf = 0; if (scroller.current) scroller.current.style.scrollSnapType = ""; gesture.current = { top: scroller.current?.scrollTop ?? 0, y: e.touches[0].clientY, dy: 0 }; };
-  const onTouchMove = (e: TouchEvent) => { const g = gesture.current; if (g && g.y >= 0) g.dy = g.y - e.touches[0].clientY; };
-  const onTouchEnd = () => { const g = gesture.current; if (g) { g.y = -1; settleLater(400); } };
+  // Touch: the card follows the finger, and on release glides to the next card (or back) in about a second, instead of
+  // the browser's quick snap. A tap without a drag still reaches the buttons. A long card is stepped through first.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let g: { top: number; y: number; dy: number; t: number; moved: boolean } | null = null;
+    const start = (e: globalThis.TouchEvent) => {
+      if (e.touches.length !== 1) { g = null; return; }
+      cancelAnimationFrame(anim.current.raf);
+      anim.current.raf = 0;
+      g = { top: el.scrollTop, y: e.touches[0].clientY, dy: 0, t: performance.now(), moved: false };
+    };
+    const move = (e: globalThis.TouchEvent) => {
+      if (!g) return;
+      g.dy = g.y - e.touches[0].clientY;
+      if (!g.moved && Math.abs(g.dy) < 6) return;
+      g.moved = true;
+      e.preventDefault();
+      el.style.scrollSnapType = "none";
+      el.scrollTop = g.top + g.dy;
+    };
+    const end = () => {
+      const x = g;
+      g = null;
+      if (!x?.moved) return;
+      const flick = Math.abs(x.dy) / Math.max(1, performance.now() - x.t) > 0.3;
+      if (Math.abs(x.dy) > 40 || (flick && Math.abs(x.dy) > 12)) step(x.dy > 0 ? 1 : -1, x.top, "out");
+      else animateTo(x.top, "out");
+    };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", end);
+    el.addEventListener("touchcancel", end);
+    return () => {
+      el.removeEventListener("touchstart", start);
+      el.removeEventListener("touchmove", move);
+      el.removeEventListener("touchend", end);
+      el.removeEventListener("touchcancel", end);
+    };
+  }, [step, animateTo]);
+  const onScroll = () => { if (!raf.current) raf.current = requestAnimationFrame(update); };
 
   const { tops, heights, width, vh } = layout;
   const right = width - LEFT;
@@ -239,7 +259,7 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
   const progress = clamp(st / Math.max(1, total - vh));
 
   return (
-    <div ref={scroller} onScroll={onScroll} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} className="wr-scroll relative h-full snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain tabular-nums" style={{ background: ground }}>
+    <div ref={scroller} onScroll={onScroll} className="wr-scroll relative h-full snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain tabular-nums" style={{ background: ground }}>
       <div className="sticky top-0 z-10 -mb-16 h-16 px-5 pt-3" style={{ background: ground }}>
         <div className="mx-auto max-w-[440px]">
           <div className="h-[3px] overflow-hidden rounded-full" style={{ background: light ? "color-mix(in srgb, var(--primary-foreground) 20%, transparent)" : "color-mix(in srgb, var(--foreground) 18%, transparent)" }}>
@@ -262,8 +282,8 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
             <path ref={path} d={route} fill="none" stroke="var(--signature)" strokeWidth="4" strokeLinecap="round" strokeDasharray={view.len ? `${view.drawn.toFixed(1)} ${Math.ceil(view.len + 20)}` : "0 100000"} />
             <circle cx={sideOf(cards.length - 1)} cy={(tops.at(-1) ?? 0) + 160} r="10" fill="none" stroke="var(--signature)" strokeWidth="3" />
             {view.len > 0 && <>
-              <circle cx={view.tipX} cy={view.tipY} r="15" fill="var(--signature)" opacity="0.22" />
-              <circle cx={view.tipX} cy={view.tipY} r="7" fill="var(--signature)" stroke="white" strokeWidth="2.5" />
+              <circle cx={view.tipX} cy={view.tipY} r="17" fill="var(--signature)" opacity="0.22" />
+              <Runner x={view.tipX} y={view.tipY} stride={Math.floor(st / 36) % 2} facing={view.tipX < width / 2 ? 1 : -1} />
             </>}
           </svg>
         )}
@@ -437,6 +457,7 @@ function useCards(w: WrappedResponse): Card[] {
     cards.push({ key: "plan", bg: "var(--background)", body: (r) => <>
       <Kicker>{t("wr.plan.kicker")}</Kicker>
       <div className="relative mx-auto mt-5 size-[190px]" style={{ opacity: r.a }}>
+        {all && r.b >= 0.99 && <Confetti />}
         <svg width="190" height="190" viewBox="0 0 200 200" className="-rotate-90" aria-hidden="true">
           <circle cx="100" cy="100" r="86" fill="none" stroke="var(--border)" strokeWidth="16" />
           <circle cx="100" cy="100" r="86" fill="none" stroke="var(--signature)" strokeWidth="16" strokeLinecap="round" strokeDasharray="540.4" strokeDashoffset={540.4 * (1 - (P.done / P.sessions) * r.b)} />
@@ -479,9 +500,12 @@ function useCards(w: WrappedResponse): Card[] {
   if (F.elevationM > 0 || F.kcal || F.heartbeats > 0) {
     const buns = F.kcal ? Math.round(F.kcal / BUN_KCAL) : 0;
     const kebne = F.elevationM / KEBNEKAISE_M;
+    // The heart beats at the year's mean heart rate while running.
+    const bpm = Math.max(90, Math.min(190, F.heartbeats / Math.max(1, T.durationS / 60)));
     cards.push({ key: "fun", bg: "var(--wrapped-plum)", body: (r) => <>
       <div style={rise(r.a)}><Kicker className="text-primary">{t("wr.fun.kicker")}</Kicker><Heading>{t("wr.fun.title")}</Heading></div>
-      {F.elevationM > 0 && <div className="mt-5 flex items-end justify-between gap-3 overflow-hidden rounded-[18px] bg-(--wrapped-plum-tile) p-[18px]" style={{ opacity: r.b }}>
+      {F.elevationM > 0 && <div className="relative mt-5 flex items-end justify-between gap-3 overflow-hidden rounded-[18px] bg-(--wrapped-plum-tile) p-[18px]" style={{ opacity: r.b }}>
+        {buns > 0 && <RollingBun k={clamp((r.t - 0.55) / 0.4)} />}
         <div>
           <div className="text-[40px] font-extrabold leading-none tracking-tight">{grp(F.elevationM * r.b)} <span className="text-base font-semibold text-muted-foreground">{t("wr.fun.climb")}</span></div>
           <div className="mt-2 text-sm">{kebne >= 1 ? t("wr.fun.kebnekaise", { n: dec(kebne) }) : t("wr.fun.kebnekaiseLess", { pct: pct(kebne) })}</div>
@@ -505,8 +529,8 @@ function useCards(w: WrappedResponse): Card[] {
         <div className="mt-2.5 text-xs text-signature-foreground">{t("wr.fun.bunsNote", { kcal: grp(F.kcal ?? 0), bun: BUN_KCAL })}</div>
       </div>}
       {F.heartbeats > 0 && <div className="mt-3 flex items-center gap-3.5 rounded-[18px] bg-(--wrapped-plum-tile) px-[18px] py-4" style={rise(r.d)}>
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--signature)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /><path d="M5 12h3l2-3 3 6 2-3h4" /></svg>
-        <div><div className="text-[26px] font-extrabold">{grp(Math.round((F.heartbeats * r.d) / 1000) * 1000)}</div><div className="text-[13px] text-muted-foreground">{t("wr.fun.beats")}</div></div>
+        <svg className="wr-beat shrink-0" style={{ animationDuration: `${(60 / bpm).toFixed(3)}s` }} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--signature)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /><path d="M5 12h3l2-3 3 6 2-3h4" /></svg>
+        <div><div className="text-[26px] font-extrabold">{grp(Math.round((F.heartbeats * r.d) / 1000) * 1000)}</div><div className="text-[13px] text-muted-foreground">{t("wr.fun.beats", { bpm: Math.round(bpm) })}</div></div>
       </div>}
     </> });
   }
@@ -519,7 +543,7 @@ function useCards(w: WrappedResponse): Card[] {
     cards.push({ key: "clock", bg: "var(--background)", body: (r) => <>
       <div style={rise(r.a)}>
         <Kicker>{t("wr.clock.kicker")}</Kicker>
-        <Heading>{t(`wr.clock.${noun}` as MsgKey)}</Heading>
+        <div className="flex items-start justify-between gap-3"><Heading>{t(`wr.clock.${noun}` as MsgKey)}</Heading><ClockIcon noun={noun} /></div>
         <Lead>{span ? t(`wr.clock.lead.${noun}` as MsgKey, { n: C.hours.slice(span[0], span[1]).reduce((s, x) => s + x, 0), runs: T.runs, hour: peak }) : t("wr.clock.leadAny", { hour: peak })}</Lead>
       </div>
       <ClockCharts c={C} span={span} r={r} />
@@ -537,6 +561,7 @@ function useCards(w: WrappedResponse): Card[] {
     cards.push({ key: "weather", bg: "var(--card)", body: (r) => {
       const at = (v: number) => `calc(50% + (${pos(v)} - 50%) * ${r.b.toFixed(3)})`;
       return <>
+        {W.belowZero > 0 && <Snowfall storm={W.belowZero >= SNOW_STORM_RUNS} />}
         <div style={rise(r.a)}>
           <Kicker className="text-(--wrapped-cold-foreground)">{t("wr.weather.kicker")}</Kicker>
           <Heading>{frost ? t("wr.weather.titleFrost", { n: W.belowZero }) : t("wr.weather.title", { hot: deg(W.hottest.tempC), cold: deg(W.coldest.tempC) })}</Heading>
@@ -554,7 +579,12 @@ function useCards(w: WrappedResponse): Card[] {
           </div>
         </figure>
         <div className="mt-6 grid grid-cols-2 gap-3" style={rise(r.c)}>
-          <div className="rounded-2xl bg-signature-soft p-4"><div className="text-xs text-signature-foreground">{t("wr.weather.hottest")}</div><div className="mt-1 text-[32px] font-extrabold">{deg(Math.round(W.hottest.tempC * r.c * 10) / 10)}</div><div className="text-xs text-signature-foreground">{day(W.hottest.date)}</div></div>
+          <div className="relative overflow-hidden rounded-2xl bg-signature-soft p-4">
+            {W.hottest.tempC >= HEAT_C && <><div className="wr-haze pointer-events-none absolute inset-0" aria-hidden="true" /><Sun /></>}
+            <div className="relative text-xs text-signature-foreground">{t("wr.weather.hottest")}</div>
+            <div className={`relative mt-1 text-[32px] font-extrabold ${W.hottest.tempC >= HEAT_C ? "wr-shimmer" : ""}`}>{deg(Math.round(W.hottest.tempC * r.c * 10) / 10)}</div>
+            <div className="relative text-xs text-signature-foreground">{day(W.hottest.date)}</div>
+          </div>
           <div className="rounded-2xl bg-(--wrapped-cold-soft) p-4"><div className="text-xs text-(--wrapped-cold-foreground)">{t("wr.weather.coldest")}</div><div className="mt-1 text-[32px] font-extrabold">{deg(Math.round(W.coldest.tempC * r.c * 10) / 10)}</div><div className="text-xs text-(--wrapped-cold-foreground)">{day(W.coldest.date)}{W.belowZero === 1 ? `, ${t("wr.weather.onlyBelow")}` : ""}</div></div>
         </div>
         {W.belowFive > 0 && <div className="mt-3 flex items-center gap-3 rounded-2xl bg-muted px-4 py-3.5 font-semibold" style={{ opacity: r.d }}>
@@ -599,7 +629,51 @@ function useCards(w: WrappedResponse): Card[] {
     </> });
   }
 
-  if (T.km >= SHOE_KM) {
+  const S = w.shoes;
+  if (S) {
+    const worn = S.pairs[S.worn];
+    const title = S.tired ? t("wr.shoes.tired", { name: worn.name })
+      : S.pairs.length > 1 ? t("wr.shoes.rotation", { n: S.pairs.length }) : t("wr.shoes.one");
+    cards.push({ key: "shoes", bg: "var(--background)", body: (r) => <>
+      <div style={rise(r.a)}>
+        <Kicker>{t("wr.shoes.kicker")}</Kicker>
+        <div className="mt-3.5 flex items-baseline gap-2.5">
+          <span className="text-[88px] font-extrabold leading-[0.9] tracking-tighter text-signature">{fmt.num(worn.km * r.a)}</span>
+          <span className="text-2xl font-bold text-muted-foreground">{t("wr.shoes.of", { limit: fmt.dist(worn.limitKm, 0) })}</span>
+        </div>
+      </div>
+      <div style={rise(r.b)}>
+        <Heading className="mt-6 text-[30px]">{title}</Heading>
+        <Lead>{t(S.tired ? "wr.shoes.leadTired" : "wr.shoes.leadWorn", { name: worn.name, pct: pct(worn.share) })}</Lead>
+      </div>
+      <ul className="mt-6 space-y-3" aria-label={t("wr.shoes.list")}>
+        {S.pairs.map((p, i) => {
+          const v = ease(r.c * 1.5 - i * 0.15);
+          return (
+            <li key={i} className="rounded-[18px] bg-card p-[18px]" style={rise(v, 16)}>
+              <div className="flex items-baseline justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate font-bold">{p.name}</div>
+                  {p.model && <div className="truncate text-xs text-muted-foreground">{p.model}</div>}
+                </div>
+                <div className="shrink-0 text-right text-sm font-semibold">
+                  {t("wr.shoes.kmOf", { km: fmt.num(p.km), limit: fmt.dist(p.limitKm, 0) })}
+                  {!p.ownLimit && <div className="text-[11px] font-normal text-muted-foreground">{t("wr.shoes.defaultLimit")}</div>}
+                </div>
+              </div>
+              <div className="relative mt-3 h-2.5 rounded-full bg-border" role="img" aria-label={t("wr.shoes.bar", { pct: pct(p.share) })}>
+                <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(100, p.share * 100 * v)}%`, background: i === S.worn && S.tired ? "var(--signature)" : "var(--zone-2)" }} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {S.countdown && <div className="mt-3 rounded-[18px] bg-signature-soft p-[18px]" style={rise(r.d)}>
+        <div className="font-bold">{t("wr.shoes.countdown", { n: grp(S.countdown.days * ease(r.d)) })}</div>
+        <div className="mt-1.5 text-[13px] leading-snug text-signature-foreground">{t("wr.shoes.pace", { km: fmt.dist(S.countdown.kmPerDay, 1), name: worn.name })}</div>
+      </div>}
+    </> });
+  } else if (T.km >= SHOE_KM) {
     const scale = SHOE_LIFE.high * 1.1;
     cards.push({ key: "shoes", bg: "var(--background)", body: (r) => <>
       <div style={rise(r.a)}>
@@ -685,6 +759,128 @@ function useCards(w: WrappedResponse): Card[] {
   return cards;
 }
 
+/** The warmest run gets a sun and a heat haze from this temperature. */
+const HEAT_C = 25;
+
+/** A cinnamon bun rolling down the mountain and off along the bottom of the tile, `k` 0 → 1 with the scroll. */
+function RollingBun({ k }: { k: number }) {
+  // Down the slope from the peak (the first 35 %), then along the tile's bottom edge and out to the left.
+  const down = clamp(k / 0.35), along = clamp((k - 0.35) / 0.65);
+  const fromRight = 18 + 92 - 44 - 9 + down * 40; // the peak, then the foot of the slope
+  const left = `calc((100% - ${fromRight.toFixed(1)}px) * ${(1 - along).toFixed(3)} - 30px * ${along.toFixed(3)})`;
+  return (
+    <svg
+      className="pointer-events-none absolute" width="18" height="18" viewBox="0 0 34 34" aria-hidden="true"
+      style={{ left, bottom: 3 + (1 - down) * 50, transform: `rotate(${(-k * 900).toFixed(0)}deg)`, opacity: k > 0 && k < 1 ? 1 : 0 }}
+    >
+      <circle cx="17" cy="17" r="15" fill="var(--wrapped-bun)" />
+      <path d="M17 17c0-2 3-2 3 0s-2 5-6 4-5-6-1-9 10-2 10 4" fill="none" stroke="var(--wrapped-bun-swirl)" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** The runner at the route's tip: legs swap as the page scrolls, so it runs while you scroll and stands when you stop. */
+function Runner({ x, y, stride, facing }: { x: number; y: number; stride: number; facing: 1 | -1 }) {
+  const legs = stride ? "M0 2 L-5 10 M0 2 L4 7 L7 11" : "M0 2 L5 10 M0 2 L-3 7 L-7 10";
+  const arms = stride ? "M0 -4 L-5 0 M0 -4 L5 -7" : "M0 -4 L5 0 M0 -4 L-5 -7";
+  return (
+    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${facing} 1)`}>
+      <circle r="11" fill="var(--signature)" />
+      <g stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" transform="translate(0 -1)">
+        <circle cx="1" cy="-8" r="2.2" fill="white" stroke="none" />
+        <path d="M1 -5 L0 2" /><path d={arms} /><path d={legs} />
+      </g>
+    </g>
+  );
+}
+
+/** A small sun turning slowly in the warm tile's corner. */
+const Sun = () => (
+  <svg className="wr-sun pointer-events-none absolute -right-2 -top-2" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+    <circle cx="22" cy="22" r="8" fill="var(--signature)" />
+    <g stroke="var(--signature)" strokeWidth="2.5" strokeLinecap="round">
+      {Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return <line key={i} x1={22 + Math.cos(a) * 12} y1={22 + Math.sin(a) * 12} x2={22 + Math.cos(a) * 17} y2={22 + Math.sin(a) * 17} />; })}
+    </g>
+  </svg>
+);
+
+/** One burst of confetti from the plan ring, played each time it closes. */
+function Confetti() {
+  const bits = useMemo(() => {
+    const colors = ["var(--signature)", "var(--zone-2)", "var(--primary)", "var(--foreground)", "var(--chart-3)"];
+    return Array.from({ length: 28 }, (_, i) => {
+      const a = (i / 28) * Math.PI * 2 + (i % 3) * 0.2, d = 90 + (i % 5) * 18;
+      return { x: Math.cos(a) * d, y: Math.sin(a) * d - 20, r: (i * 47) % 360, c: colors[i % colors.length], w: i % 2 ? 6 : 8, h: i % 2 ? 10 : 5, delay: (i % 4) * 40 };
+    });
+  }, []);
+  return (
+    <div className="pointer-events-none absolute left-1/2 top-1/2 z-10" aria-hidden="true">
+      {bits.map((b, i) => (
+        <span key={i} className="wr-confetti absolute rounded-[1px]" style={{ width: b.w, height: b.h, background: b.c, "--x": `${b.x.toFixed(0)}px`, "--y": `${b.y.toFixed(0)}px`, "--r": `${b.r}deg`, animationDelay: `${b.delay}ms` } as CSSProperties} />
+      ))}
+    </div>
+  );
+}
+
+/** Beside the clock card's heading: a moon and stars for evening runners, a sunrise for dawn, a lunch box at lunch. */
+function ClockIcon({ noun }: { noun: string }) {
+  if (noun === "evening") return (
+    <svg className="mt-3 shrink-0" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+      <path d="M36 10a18 18 0 1 0 12 30A16 16 0 0 1 36 10z" fill="var(--zone-2)" />
+      {[[10, 12], [18, 4], [6, 26]].map(([cx, cy], i) => <circle key={i} className="wr-twinkle" style={{ animationDelay: `${i * 0.5}s` }} cx={cx} cy={cy} r="1.8" fill="var(--foreground)" />)}
+    </svg>
+  );
+  if (noun === "morning") return (
+    <svg className="mt-3 shrink-0 overflow-hidden" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+      <g className="wr-rise"><circle cx="28" cy="40" r="12" fill="var(--signature)" />
+        <g stroke="var(--signature)" strokeWidth="2.5" strokeLinecap="round"><line x1="28" y1="18" x2="28" y2="12" /><line x1="12" y1="26" x2="8" y2="22" /><line x1="44" y1="26" x2="48" y2="22" /></g></g>
+      <rect x="0" y="44" width="56" height="12" fill="var(--background)" /><line x1="4" y1="44" x2="52" y2="44" stroke="var(--muted-foreground)" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+  if (noun === "lunch") return (
+    <svg className="mt-3 shrink-0" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+      <rect x="8" y="24" width="40" height="22" rx="5" fill="var(--signature)" />
+      <g className="wr-lid"><rect x="6" y="16" width="44" height="9" rx="4" fill="var(--zone-2)" /><rect x="22" y="11" width="12" height="6" rx="2" fill="none" stroke="var(--zone-2)" strokeWidth="2.5" /></g>
+      <line x1="8" y1="34" x2="48" y2="34" stroke="var(--background)" strokeWidth="2" opacity="0.35" />
+    </svg>
+  );
+  return null;
+}
+
+/** Runs below zero from which the snow turns into a blizzard; fewer (but at least one) give light snow. */
+const SNOW_STORM_RUNS = 15;
+
+/**
+ * Snow over the weather card when the year had runs below zero: flakes in three sizes and speeds blown slightly
+ * left, with a slow gust. Pure CSS (index.css), above the card but letting taps through; hidden under reduced motion.
+ */
+function Snowfall({ storm }: { storm: boolean }) {
+  const flakes = useMemo(() => {
+    let seed = 7;
+    const rnd = (lo: number, hi: number) => { seed = (seed * 16807) % 2147483647; return lo + ((seed - 1) / 2147483646) * (hi - lo); };
+    const layer = (n: number, size: [number, number], dur: [number, number], op: [number, number], blur = 0) =>
+      Array.from({ length: n }, () => {
+        const d = rnd(...dur);
+        return { left: rnd(-5, 105), size: rnd(...size), dur: d, delay: -rnd(0, d), dx: rnd(-90, -20), op: rnd(...op), blur };
+      });
+    return storm
+      ? [...layer(30, [1.5, 3], [5, 7], [0.35, 0.6]), ...layer(22, [3, 5], [3.6, 5], [0.6, 0.85]), ...layer(10, [6, 8], [2.6, 3.4], [0.7, 0.9], 1.2)]
+      : [...layer(26, [1.5, 3], [10, 14], [0.35, 0.6]), ...layer(14, [3, 4.5], [7, 9.5], [0.55, 0.8])];
+  }, [storm]);
+  return (
+    <div className="wr-snowfall pointer-events-none absolute inset-0 z-[1] overflow-hidden" aria-hidden="true">
+      <div className="wr-gust absolute inset-0">
+        {flakes.map((f, i) => (
+          <span
+            key={i} className="wr-flake absolute top-0 rounded-full bg-foreground"
+            style={{ left: `${f.left.toFixed(1)}%`, width: f.size, height: f.size, opacity: f.op, filter: f.blur ? `blur(${f.blur}px)` : undefined, "--dx": `${f.dx.toFixed(0)}px`, animationDuration: `${f.dur.toFixed(1)}s`, animationDelay: `${f.delay.toFixed(1)}s` } as CSSProperties}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Reveal values are already 1 under reduced motion; this keeps a trait's own stagger from hiding it then. */
 const reduceSafe = (v: number) => (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : v);
 /** Fartlek's own year, wr.app.1 … wr.app.5; the closed beta follows as a closing line. */
@@ -757,19 +953,40 @@ function ClockCharts({ c, span, r }: { c: WrappedResponse["clock"]; span: [numbe
 
 function ShareCard({ w, name, r }: { w: WrappedResponse; name: string; r: Reveal }) {
   const fmt = useFmt();
-  const [copied, setCopied] = useState(false);
+  const [done, setDone] = useState<"" | "busy" | "saved">("");
+  const card = useRef<HTMLDivElement>(null);
   const T = w.totals, ba = w.beforeAfter, P = w.plan;
   const text = t("wr.share.text", { year: w.year, km: fmt.dist(T.km, 0), runs: T.runs });
+  // The card goes out as a picture with the line of text; where files can't be shared, the picture is saved and the text copied.
   const share = async () => {
+    if (!card.current || done === "busy") return;
+    setDone("busy");
     try {
-      if (navigator.share) await navigator.share({ title: t("wr.title"), text });
-      else { await navigator.clipboard.writeText(text); setCopied(true); }
-    } catch { /* the runner closed the share sheet */ }
+      const stats: ShareStat[] = [
+        { value: fmt.num(T.km), label: t("wr.share.km", { unit: fmt.unit }), color: tokenColor(card.current, "--signature") },
+        { value: String(T.runs), label: t("wr.share.runs"), color: tokenColor(card.current, "--foreground") },
+        ...(ba ? [{ value: pct(ba.after.easyShare), label: t("wr.share.easy"), color: tokenColor(card.current, "--zone-2") }] : []),
+        ...(P ? [{ value: `${P.done}/${P.sessions}`, label: t("wr.share.plan"), color: tokenColor(card.current, "--foreground") }] : []),
+      ];
+      const blob = await drawShareImage({ host: card.current, title: t("wr.title"), year: w.year, name, stats });
+      const file = blob ? new File([blob], `fartlek-wrapped-${w.year}.png`, { type: "image/png" }) : null;
+      if (file && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text, title: t("wr.title") }); setDone(""); return; }
+      if (file) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      await navigator.clipboard?.writeText(text).catch(() => {});
+      setDone("saved");
+    } catch { setDone(""); /* the runner closed the share sheet */ }
   };
   return (
     <div className="flex min-h-[calc(100dvh-140px)] flex-col pt-20">
-      <div className="flex flex-col gap-4 rounded-3xl bg-(--wrapped-plum) p-[22px]" style={{ opacity: r.a, transform: `translateY(${((1 - r.a) * 60).toFixed(1)}px) scale(${(0.92 + 0.08 * r.a).toFixed(3)})` }}>
-        <div className="flex items-center justify-between text-sm font-bold"><span>{t("wr.title")}</span><span className="text-signature">{w.year}</span></div>
+      <div ref={card} className="flex flex-col gap-4 rounded-3xl bg-(--wrapped-plum) p-[22px]" style={{ opacity: r.a, transform: `translateY(${((1 - r.a) * 60).toFixed(1)}px) scale(${(0.92 + 0.08 * r.a).toFixed(3)})` }}>
+        <div className="flex items-center justify-between text-sm font-bold">
+          <span className="flex items-center gap-2"><Logo className={`size-6 ${r.a >= 0.99 ? "wr-hop" : ""}`} />{t("wr.title")}</span>
+          <span className="text-signature">{w.year}</span>
+        </div>
         <h2 className="text-[28px] font-extrabold leading-[1.1] tracking-tight">{name}</h2>
         <div className="grid grid-cols-2 gap-x-3 gap-y-3.5">
           <Stat value={fmt.num(T.km)} label={t("wr.share.km", { unit: fmt.unit })} className="text-signature" />
@@ -780,7 +997,7 @@ function ShareCard({ w, name, r }: { w: WrappedResponse; name: string; r: Reveal
       </div>
       <div className="flex-1" />
       <div className="mt-8 flex flex-col gap-2.5" style={{ opacity: r.c }}>
-        <button type="button" onClick={share} className="press h-[52px] rounded-[14px] bg-primary text-base font-bold text-primary-foreground">{copied ? t("wr.share.copied") : t("wr.share.share")}</button>
+        <button type="button" onClick={share} className="press h-[52px] rounded-[14px] bg-primary text-base font-bold text-primary-foreground">{done === "saved" ? t("wr.share.saved") : t("wr.share.share")}</button>
         <button
           type="button" className="press h-11 text-sm font-semibold text-muted-foreground"
           onClick={(e) => (e.currentTarget.closest(".wr-scroll") as HTMLElement | null)?.scrollTo({ top: 0, behavior: "smooth" })}

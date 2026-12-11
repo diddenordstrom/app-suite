@@ -8,13 +8,15 @@ import * as repo from "./repo";
 import { statsFor } from "./routes/stats";
 import { weatherTemps } from "./weather";
 import { listSessions } from "./gym";
-import type { ISODate } from "../shared/dates";
+import { addDays, type ISODate } from "../shared/dates";
 import { ctxFor } from "./analysis";
 import { easyShareOf } from "../shared/bands";
 import { runKcal, weightOn } from "../shared/kcal";
 import { r1 } from "../shared/num";
 import { RUN_WORKOUT_TYPES } from "../shared/types";
-import { beforeAfter, clockOf, distanceLine, personaOf, weatherOf, type WrappedResponse, type WrappedWeek } from "../shared/wrapped";
+import { eq } from "drizzle-orm";
+import * as t from "./db/schema";
+import { beforeAfter, clockOf, distanceLine, personaOf, shoesOf, steadyPace, SHOE_PACE, weatherOf, type WrappedResponse, type WrappedWeek } from "../shared/wrapped";
 
 /** Runs count toward "calmest run" from this distance. */
 const CALM_MIN_KM = 5;
@@ -70,6 +72,16 @@ export function wrappedFor(db: Db, userId: number, rawYear?: string): WrappedRes
     ? { sessions: sessions.length, kg: Math.round(sessions.reduce((s, x) => s + x.volume, 0)), months, biggestKg: Math.max(...sessions.map((s) => s.volume)) }
     : null;
 
+  // Shoes are how they stand today, so only the running year shows them; the pace runs up to today across New Year.
+  let shoes = null;
+  if (to === today) {
+    const pairs = db.select().from(t.shoes).where(eq(t.shoes.userId, userId)).all();
+    if (pairs.length) {
+      const recent = repo.listActivities(db, userId, { from: addDays(today, -(SHOE_PACE.weeks * 7 - 1)), to: today }).filter((x) => x.isRun);
+      shoes = shoesOf(pairs, steadyPace(recent.map((x) => ({ date: x.date, km: x.distanceM / 1000 })), today));
+    }
+  }
+
   const clock = clockOf(runs);
   const p = a.plan;
   const plan = p.sessions > 0 ? { since: split ?? firstThisYear ?? from, sessions: p.sessions, done: p.doneSessions, key: p.key, doneKey: p.doneKey, long: p.long, doneLong: p.doneLong, km: p.km, doneKm: p.doneKm } : null;
@@ -101,7 +113,7 @@ export function wrappedFor(db: Db, userId: number, rawYear?: string): WrappedRes
       kcal,
       heartbeats: Math.round(runs.reduce((s, x) => s + (x.avgHr ? (x.avgHr * x.durationS) / 60 : 0), 0)),
     },
-    clock, weather, gym,
+    clock, weather, gym, shoes,
     persona: personaOf({ easyShare: easyShareOf(a), thresholdShare: total ? a.atS / total : 0, clock, plan: plan && { sessions: plan.sessions, done: plan.done } }),
   };
 }

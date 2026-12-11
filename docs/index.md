@@ -4,14 +4,14 @@
 
 ## Recent activity
 
+- 2026-12-11 · note · Fartlek Wrapped: started from Settings ([log/2026-12.md](log/2026-12.md))
+- 2026-12-11 · decision · Fartlek Wrapped: real shoes from synced gear ([log/2026-12.md](log/2026-12.md))
+- 2026-12-11 · note · Fartlek Wrapped: small touches ([log/2026-12.md](log/2026-12.md))
+- 2026-12-11 · note · Fartlek Wrapped: snow over the weather card ([log/2026-12.md](log/2026-12.md))
+- 2026-12-11 · note · Fartlek Wrapped: a second per card on the phone, and the share card as a picture ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · note · Fartlek Wrapped: calmer plan card, tappable clock bars, seven steps ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek Wrapped: one eased step per wheel, trackpad or key gesture ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek Wrapped: the year as one scrolling timeline ([log/2026-12.md](log/2026-12.md))
-- 2026-12-11 · note · Fartlek: the simulator runs Monday's check-in ([log/2026-12.md](log/2026-12.md))
-- 2026-12-11 · decision · Fartlek: an away week takes the lighter week's place, and a short break comes back to 70 % ([log/2026-12.md](log/2026-12.md))
-- 2026-12-11 · decision · Fartlek: the edge-case matrix runs real life ([log/2026-12.md](log/2026-12.md))
-- 2026-12-11 · decision · Fartlek: the shortest run stays 3 km, and a rest just under it becomes that run ([log/2026-12.md](log/2026-12.md))
-- 2026-12-10 · decision · Fartlek: race-day form in % of fitness, +5 to +35 % ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

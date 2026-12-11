@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth";
 import { api, useAction, useApi } from "../http";
@@ -366,6 +367,10 @@ function DataCard() {
       <div className="flex flex-wrap items-center gap-2">
         <BusyButton variant="outline" busy={replay.busy} onClick={() => replay.run()}>{t("tour.replay")}</BusyButton>
         <span className="text-xs text-muted-foreground">{t("tour.replayHint")}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link to="/wrapped" className="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm font-medium hover:bg-accent">{t("wr.open")}</Link>
+        <span className="text-xs text-muted-foreground">{t("wr.openHint")}</span>
       </div>
       <ErrorText>{demo.error ?? wipe.error ?? removeAccount.error ?? replay.error}</ErrorText>
     </Card>

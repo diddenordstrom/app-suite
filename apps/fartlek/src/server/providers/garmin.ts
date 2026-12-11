@@ -1,7 +1,7 @@
 import type { ISODate } from "../../shared/dates";
 import type { Wellness } from "../../shared/types";
 import { parseFit } from "./fit";
-import type { DayVo2max, Provider, ProviderActivity } from "./types";
+import type { DayVo2max, Provider, ProviderActivity, ProviderShoe } from "./types";
 
 /**
  * Garmin Connect personal API (pull only). Paths from Garmin's official client
@@ -144,6 +144,30 @@ export function mapVo2max(e: Record<string, unknown>): DayVo2max | null {
   return v != null && v > 0 ? { date: g.calendarDate.slice(0, 10), value: Math.round(v * 10) / 10 } : null;
 }
 
+/**
+ * One pair from Garmin's gear list (`/gear-service/gear/filterGear`): running shoes only, by gear type. The distance
+ * comes from the gear's stats (`/gear-service/gear/stats/{uuid}`, `totalDistance` in metres) and is filled in later.
+ * `maximumMeters` is the limit the runner set; 0 or missing means none.
+ */
+export function mapGarminShoe(g: Record<string, unknown>): ProviderShoe | null {
+  const type = String(g.gearTypeName ?? (g.gearType as { typeKey?: unknown } | undefined)?.typeKey ?? "").toLowerCase();
+  if (typeof g.uuid !== "string" || !/^shoe/.test(type)) return null;
+  const model = [g.gearMakeName, g.gearModelName].filter((v) => typeof v === "string" && v && !/^unknown/i.test(v)).join(" ")
+    || (typeof g.customMakeModel === "string" && g.customMakeModel ? g.customMakeModel : "");
+  const name = typeof g.displayName === "string" && g.displayName ? g.displayName : model || "Shoes";
+  const max = num(g.maximumMeters);
+  const begin = typeof g.dateBegin === "string" ? g.dateBegin.slice(0, 10) : null;
+  return {
+    id: `garmin:${g.uuid}`,
+    name: name.slice(0, 120),
+    model: model && model !== name ? model.slice(0, 120) : null,
+    distanceM: 0,
+    limitM: max && max > 0 ? max : null,
+    firstUsed: begin && /^\d{4}-\d{2}-\d{2}$/.test(begin) ? begin : null,
+    retired: String(g.gearStatusName ?? "active").toLowerCase() !== "active" || (typeof g.dateEnd === "string" && g.dateEnd !== ""),
+  };
+}
+
 /** Split sorted dates into consecutive [start, end] ranges of at most `size` days (Garmin refuses long ranges). */
 export function dateChunks(sorted: ISODate[], size = 7): [ISODate, ISODate][] {
   const out: [ISODate, ISODate][] = [];
@@ -255,6 +279,23 @@ export function createGarminProvider(opts: {
     async vo2max(from, to) {
       const list = await json<unknown>(`/metrics-service/metrics/maxmet/daily/${from}/${to}`);
       return (Array.isArray(list) ? list : []).map((r) => mapVo2max(r as Record<string, unknown>)).filter((r): r is DayVo2max => !!r);
+    },
+    /**
+     * The same Connect service the old web client uses for gear. Not yet tried with a personal API key: if Garmin
+     * refuses it, the sync logs the failure and goes on without shoes (sync.ts).
+     */
+    async shoes() {
+      const profile = await json<{ profileId?: unknown }>("/userprofile-service/socialProfile");
+      const pk = num(profile?.profileId);
+      if (pk == null) throw new GarminError("Garmin gave no profile id for the gear list");
+      const gear = await json<unknown>(`/gear-service/gear/filterGear?userProfilePk=${pk}`);
+      const pairs = (Array.isArray(gear) ? gear : []).map((g) => mapGarminShoe(g as Record<string, unknown>)).filter((g): g is ProviderShoe => !!g);
+      for (const p of pairs) {
+        if (p.retired) continue; // only active pairs are shown, so retired ones cost no request
+        const stats = await json<{ totalDistance?: unknown }>(`/gear-service/gear/stats/${encodeURIComponent(p.id.slice(7))}`).catch(() => null);
+        p.distanceM = num(stats?.totalDistance) ?? 0;
+      }
+      return pairs;
     },
   };
 }

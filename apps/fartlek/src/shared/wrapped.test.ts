@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { beforeAfter, clockOf, distanceLine, personaOf, weatherOf, type WrappedWeek } from "./wrapped";
+import { addDays } from "./dates";
+import { beforeAfter, clockOf, distanceLine, personaOf, shoesOf, steadyPace, weatherOf, type ShoeIn, type WrappedWeek } from "./wrapped";
 
 describe("distanceLine", () => {
   it("says almost when the next road is at most 10 % further", () => {
@@ -70,5 +71,58 @@ describe("personaOf", () => {
   });
   it("takes threshold work when the easy share is low", () => {
     expect(personaOf({ easyShare: 0.5, thresholdShare: 0.08, clock, plan: { sessions: 4, done: 4 } }).adj).toBe("threshold");
+  });
+});
+
+const TO = "2026-12-11";
+/** One run every other day for `weeks` weeks back from TO, `km` each. */
+const everyOtherDay = (weeks: number, km: (i: number) => number) =>
+  Array.from({ length: weeks * 7 }, (_, i) => i).filter((i) => i % 2 === 0).map((i) => ({ date: addDays(TO, -i), km: km(i) }));
+const shoe = (name: string, km: number, limitKm: number | null = null, retired = false): ShoeIn =>
+  ({ name, model: null, distanceM: km * 1000, limitM: limitKm && limitKm * 1000, firstUsed: null, retired });
+
+describe("steadyPace", () => {
+  it("is the mean km per day over six weeks when the weeks are even", () => {
+    expect(steadyPace(everyOtherDay(6, () => 10), TO)).toBeCloseTo(5, 1);
+  });
+  it("leaves out runs before the six weeks", () => {
+    expect(steadyPace(everyOtherDay(10, (i) => (i >= 42 ? 100 : 10)), TO)).toBeCloseTo(5, 1);
+  });
+  it("is null with too few weeks of running, uneven weeks or hardly any running", () => {
+    expect(steadyPace(everyOtherDay(4, () => 10), TO)).toBeNull();
+    expect(steadyPace(everyOtherDay(6, (i) => (i < 7 ? 80 : 4)), TO)).toBeNull();
+    expect(steadyPace(everyOtherDay(6, () => 0.5), TO)).toBeNull();
+  });
+});
+
+describe("shoesOf", () => {
+  it("is null without an active pair", () => {
+    expect(shoesOf([], 5)).toBeNull();
+    expect(shoesOf([shoe("Old", 900, 700, true)], 5)).toBeNull();
+  });
+  it("shows the three most used active pairs and counts down for the most worn one with its own limit", () => {
+    const s = shoesOf([shoe("A", 400), shoe("B", 500, 650), shoe("C", 100), shoe("D", 50), shoe("Gone", 999, null, true)], 5)!;
+    expect(s.pairs.map((p) => p.name)).toEqual(["B", "A", "C"]);
+    expect(s.pairs[s.worn].name).toBe("B");
+    expect(s.pairs[1]).toMatchObject({ limitKm: 700, ownLimit: false });
+    expect(s.countdown).toEqual({ days: 30, kmPerDay: 5 });
+    expect(s.tired).toBe(false);
+  });
+  it("keeps the most worn pair in view even when it is not among the most used", () => {
+    const s = shoesOf([shoe("A", 600), shoe("B", 500), shoe("C", 450), shoe("Short", 280, 300)], null)!;
+    expect(s.pairs.map((p) => p.name)).toEqual(["A", "B", "Short"]);
+    expect(s.pairs[s.worn].name).toBe("Short");
+    expect(s.tired).toBe(true);
+  });
+  it("has no countdown without a steady pace, without the runner's own limit or past the limit", () => {
+    expect(shoesOf([shoe("A", 500, 650)], null)!.countdown).toBeNull();
+    expect(shoesOf([shoe("A", 500)], 5)!.countdown).toBeNull();
+    const over = shoesOf([shoe("A", 700, 650)], 5)!;
+    expect(over.countdown).toBeNull();
+    expect(over.tired).toBe(true);
+  });
+  it("turns the heading from 85 % of the limit", () => {
+    expect(shoesOf([shoe("A", 594)], 5)!.tired).toBe(false);
+    expect(shoesOf([shoe("A", 595)], 5)!.tired).toBe(true);
   });
 });
