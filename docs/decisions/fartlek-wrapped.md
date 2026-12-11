@@ -25,7 +25,7 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 5. Plan against done since the first block (from four planned runs).
 6. The year converted: metres climbed against Kebnekaise, kcal in cinnamon buns (only with a weigh-in, from the existing distance-and-weight estimate), heartbeats (mean HR × time).
 7. When you run: runs by start hour and weekday, earliest and latest start.
-8. The weather, from the weather add-on (from five runs with weather): warmest and coldest run, runs below 5 °C. From five runs below zero the heading turns to "N runs below zero. Respect."
+8. The weather, from the weather add-on (from five runs with weather): warmest and coldest run, runs below 5 °C. From five runs below zero the heading turns to "N runs below zero. Respect." With any run below zero, light snow falls over the card (CSS only, blown slightly left, taps pass through, none under reduced motion); from 15 such runs it is a blizzard.
 9. The gym, from the gym log (from three sessions): tonnes lifted as cars, sessions per month.
 10. Shoes, from 400 km: Fartlek stores no shoes, so the card asks "Same shoes all year?" against the 500–800 km a pair usually lasts, and points to adding shoes as gear in Garmin Connect.
 11. The runner type: an adjective from the time spent (calm from 60 % easy, else threshold-hungry from 6 % at threshold pace) and a noun from when runs start (lunch, dawn or evening when 40 % start then), with the traits behind it.

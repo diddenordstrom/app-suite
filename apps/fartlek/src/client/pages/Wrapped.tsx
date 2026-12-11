@@ -556,6 +556,7 @@ function useCards(w: WrappedResponse): Card[] {
     cards.push({ key: "weather", bg: "var(--card)", body: (r) => {
       const at = (v: number) => `calc(50% + (${pos(v)} - 50%) * ${r.b.toFixed(3)})`;
       return <>
+        {W.belowZero > 0 && <Snowfall storm={W.belowZero >= SNOW_STORM_RUNS} />}
         <div style={rise(r.a)}>
           <Kicker className="text-(--wrapped-cold-foreground)">{t("wr.weather.kicker")}</Kicker>
           <Heading>{frost ? t("wr.weather.titleFrost", { n: W.belowZero }) : t("wr.weather.title", { hot: deg(W.hottest.tempC), cold: deg(W.coldest.tempC) })}</Heading>
@@ -702,6 +703,40 @@ function useCards(w: WrappedResponse): Card[] {
 
   cards.push({ key: "share", bg: "var(--background)", body: (r) => <ShareCard w={w} name={personaName} r={r} /> });
   return cards;
+}
+
+/** Runs below zero from which the snow turns into a blizzard; fewer (but at least one) give light snow. */
+const SNOW_STORM_RUNS = 15;
+
+/**
+ * Snow over the weather card when the year had runs below zero: flakes in three sizes and speeds blown slightly
+ * left, with a slow gust. Pure CSS (index.css), above the card but letting taps through; hidden under reduced motion.
+ */
+function Snowfall({ storm }: { storm: boolean }) {
+  const flakes = useMemo(() => {
+    let seed = 7;
+    const rnd = (lo: number, hi: number) => { seed = (seed * 16807) % 2147483647; return lo + ((seed - 1) / 2147483646) * (hi - lo); };
+    const layer = (n: number, size: [number, number], dur: [number, number], op: [number, number], blur = 0) =>
+      Array.from({ length: n }, () => {
+        const d = rnd(...dur);
+        return { left: rnd(-5, 105), size: rnd(...size), dur: d, delay: -rnd(0, d), dx: rnd(-90, -20), op: rnd(...op), blur };
+      });
+    return storm
+      ? [...layer(30, [1.5, 3], [5, 7], [0.35, 0.6]), ...layer(22, [3, 5], [3.6, 5], [0.6, 0.85]), ...layer(10, [6, 8], [2.6, 3.4], [0.7, 0.9], 1.2)]
+      : [...layer(26, [1.5, 3], [10, 14], [0.35, 0.6]), ...layer(14, [3, 4.5], [7, 9.5], [0.55, 0.8])];
+  }, [storm]);
+  return (
+    <div className="wr-snowfall pointer-events-none absolute inset-0 z-[1] overflow-hidden" aria-hidden="true">
+      <div className="wr-gust absolute inset-0">
+        {flakes.map((f, i) => (
+          <span
+            key={i} className="wr-flake absolute top-0 rounded-full bg-foreground"
+            style={{ left: `${f.left.toFixed(1)}%`, width: f.size, height: f.size, opacity: f.op, filter: f.blur ? `blur(${f.blur}px)` : undefined, "--dx": `${f.dx.toFixed(0)}px`, animationDuration: `${f.dur.toFixed(1)}s`, animationDelay: `${f.delay.toFixed(1)}s` } as CSSProperties}
+          />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /** Reveal values are already 1 under reduced motion; this keeps a trait's own stagger from hiding it then. */
