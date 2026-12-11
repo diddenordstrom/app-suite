@@ -24,10 +24,10 @@ Settled in a chat on 2026-12-11, when runners who are not self-coached (beginner
 ## Next (agreed in the chat, not built)
 
 1. **"How did it feel?" as easy / just right / hard**, stored as session RPE 3 / 5 / 8 so load counts as now; the 1–10 scale stays behind "more exact".
-2. **A notification after the run**: with a watch when the run syncs ("Nice, 6.2 km! How did it feel?"), without one in the evening ("Did you run today?" → done, then the feel question). iPhone web push has no action buttons, so the notification opens the app on the question.
+2. **A notification after the run**: with a watch when the run syncs (built 2026-12-11 without the feel question: [notification after a run](fartlek-post-run-push.md)), without one in the evening ("Did you run today?" → done, then the feel question). iPhone web push has no action buttons, so the notification opens the app on the question.
 3. **Hide, not grey out, what needs a watch** when there is none, with one line linking to Connections. This would reverse "greyed out, not hidden" in [light mode](fartlek-light-mode.md); still to decide.
 
 ## Open
 
-- A no-history beginner's first block starts with a lighter week and a threshold session in week one (the one method for every runner, [goal to plan](fartlek-goal-to-plan.md)). Whether a beginner should get easy runs only for the first weeks is worth its own look.
-- **Strava as a source of runs** (no HRV, sleep or resting HR). Passed over twice before ([connections](fartlek-connectors.md), [calendar feed](fartlek-calendar-feed.md)) because runners with a watch already reach Fartlek through Garmin or intervals.icu. Runners who only record with the Strava phone app change that; the cost is the paid developer tier, the single-athlete limit until Strava reviews the app, and its terms on data use.
+- ~~Whether a beginner should get easy runs only for the first weeks.~~ Dropped 2026-12-11: easy runs only would bore a new runner, so the first block keeps its threshold session (the one method for every runner, [goal to plan](fartlek-goal-to-plan.md)).
+- ~~**Strava as a source of runs**~~ (no HRV, sleep or resting HR). Dropped 2026-12-11: the single-athlete limit makes it a source for one runner. Passed over twice before ([connections](fartlek-connectors.md), [calendar feed](fartlek-calendar-feed.md)) because runners with a watch already reach Fartlek through Garmin or intervals.icu. Runners who only record with the Strava phone app change that; the cost is the paid developer tier, the single-athlete limit until Strava reviews the app, and its terms on data use.

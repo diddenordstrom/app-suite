@@ -960,8 +960,8 @@ describe("api", () => {
 
   it("deleting training data reaches every per-user table except the account's own", () => {
     // intervals.icu rows mirror what was sent there; the next push deletes the events of wiped workouts.
-    // Notification devices, the morning time and the Claude connection (OAuth tokens) are the account's settings, like the Garmin connection.
-    const keep = new Set(["users", "sessions", "user_settings", "engine_tuning", "garmin_accounts", "intervals_accounts", "intervals_events", "calendar_feeds", "push_subscriptions", "morning_push", "oauth_codes", "oauth_tokens"]);
+    // Notification devices, the morning time, the after-run switch and the Claude connection (OAuth tokens) are the account's settings, like the Garmin connection.
+    const keep = new Set(["users", "sessions", "user_settings", "engine_tuning", "garmin_accounts", "intervals_accounts", "intervals_events", "calendar_feeds", "push_subscriptions", "morning_push", "post_run_push", "oauth_codes", "oauth_tokens"]);
     const perUser = Object.values(schema).filter((v): v is typeof schema.laps => is(v, SQLiteTable) && "userId" in v).map((tb) => getTableName(tb));
     const wiped = new Set(repo.TRAINING_TABLES.map((tb) => getTableName(tb)));
     expect(perUser.filter((n) => !keep.has(n) && !wiped.has(n))).toEqual([]);

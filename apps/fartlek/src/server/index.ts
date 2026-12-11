@@ -34,5 +34,7 @@ void backfillBands(db).catch((e) => console.warn(`bands backfill: ${(e as Error)
 
 // The morning notification: a check each minute, only for users who turned it on.
 if (config.authMode !== "demo") services.morning.start();
+// The notification after a run: a light look at the source every 20 minutes in the day, for users with a device.
+if (config.authMode !== "demo") services.postRun.start();
 
 serve({ fetch: app.fetch, port: config.port }, (i) => console.log(`listening on :${i.port} (auth=${config.authMode}, demo=${config.demo.enabled ? "on" : "off"})`));

@@ -233,7 +233,7 @@ export function garminProviderFor(db: Db, config: Config, userId: number): Provi
   });
 }
 
-/** Visiting the app syncs on its own when the last sync is older than this. No polling: only on visit, and once a morning for the morning notification (morning.ts). */
+/** Visiting the app syncs on its own when the last sync is older than this. No full polling: only on visit, once a morning for the morning notification (morning.ts), and after a light look at the newest runs finds a new one (postrun.ts). */
 export const AUTO_SYNC_AFTER_MS = 60 * 60 * 1000;
 
 export type SyncOutcome = { ok: true; result: SyncResult } | { ok: false; error: string };
@@ -280,6 +280,13 @@ export function createSyncRunner(db: Db, config: Config, now: () => number = Dat
     }
   }
 
+  /** The provider of the active source, or null when nothing is connected. */
+  function providerFor(userId: number): Provider | null {
+    const src = source(userId);
+    return src?.name === "intervals" ? intervalsProviderFor(db, config, userId)
+      : src?.name === "garmin" ? garminProviderFor(db, config, userId) : null;
+  }
+
   function isSyncing(userId: number) { return inFlight.has(userId); }
 
   function autoDue(userId: number) {
@@ -294,9 +301,7 @@ export function createSyncRunner(db: Db, config: Config, now: () => number = Dat
     const running = inFlight.get(userId);
     if (running) return running;
     const src = source(userId);
-    const provider = given !== undefined ? given
-      : src?.name === "intervals" ? intervalsProviderFor(db, config, userId)
-      : src?.name === "garmin" ? garminProviderFor(db, config, userId) : null;
+    const provider = given !== undefined ? given : providerFor(userId);
     if (!provider) return null;
     const name: SourceName = src?.name ?? "garmin";
     lastAttempt.set(userId, now());
@@ -322,6 +327,6 @@ export function createSyncRunner(db: Db, config: Config, now: () => number = Dat
     return p;
   }
 
-  return { run, isSyncing, autoDue, source };
+  return { run, isSyncing, autoDue, source, provider: providerFor };
 }
 export type SyncRunner = ReturnType<typeof createSyncRunner>;

@@ -60,12 +60,32 @@ function AppearanceCard() {
   );
 }
 
-/** Web Push (shared PushSettings) with the morning notification's time (docs/decisions/fartlek-morning-push.md). */
+/** Web Push (shared PushSettings) with the morning notification's time (docs/decisions/fartlek-morning-push.md)
+ *  and the one after a run (docs/decisions/fartlek-post-run-push.md). */
 function NotificationsCard() {
   return (
     <PushSettings request={api} intro={t("morning.intro")}>
       <MorningTime />
+      <AfterRun />
     </PushSettings>
+  );
+}
+
+function AfterRun() {
+  const { data, reload } = useApi<{ enabled: boolean }>("/push/after-run");
+  const save = useAction((enabled: boolean) => api("/push/after-run", { method: "PUT", body: { enabled } }), reload);
+  const preview = useAction(() => api("/push/after-run/test", { method: "POST" }));
+  if (!data) return null;
+  return (
+    <div className="space-y-2 border-t border-border pt-3">
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={data.enabled} onChange={(e) => void save.run(e.target.checked)} />
+        {t("afterRun.enabled")}
+      </label>
+      <p className="text-xs text-muted-foreground">{t("afterRun.text")}</p>
+      {data.enabled && <BusyButton variant="outline" busy={preview.busy} onClick={() => void preview.run()}>{t("afterRun.preview")}</BusyButton>}
+      <ErrorText>{save.error ?? preview.error}</ErrorText>
+    </div>
   );
 }
 

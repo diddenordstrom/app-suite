@@ -24,21 +24,22 @@ import { statsRoutes } from "./routes/stats";
 import { wrappedRoutes } from "./routes/wrapped";
 import { createIntervalsPusher, type IntervalsPusher } from "./intervals";
 import { createMorning } from "./morning";
+import { createPostRun } from "./postrun";
 import { mcpTools } from "./mcp";
 import { calendarFeedRoutes, calendarRoutes } from "./calendar";
 import { weatherRoutes } from "./weather";
 
-/** The long-lived pieces the routes share with the background jobs in index.ts (the morning notification). */
+/** The long-lived pieces the routes share with the background jobs in index.ts (the morning notification, the one after a run). */
 export function createServices(db: Db, config: Config, deps: { fetch?: typeof fetch; pusher?: IntervalsPusher } = {}) {
   const syncer = createSyncRunner(db, config);
   const push = createPush(db, config, { pushSubscriptions, pushKeys }, { cipher: createCipher(config.masterKey) });
-  return { syncer, push, morning: createMorning(db, push, syncer), pusher: deps.pusher ?? createIntervalsPusher(db, config, deps.fetch) };
+  return { syncer, push, morning: createMorning(db, push, syncer), postRun: createPostRun(db, push, syncer), pusher: deps.pusher ?? createIntervalsPusher(db, config, deps.fetch) };
 }
 export type Services = ReturnType<typeof createServices>;
 
 export function createApp(db: Db, config: Config, deps: { fetch?: typeof fetch; pusher?: IntervalsPusher; services?: Services } = {}) {
   const services = deps.services ?? createServices(db, config, deps);
-  const { pusher, push, morning } = services;
+  const { pusher, push, morning, postRun } = services;
   const app = new Hono();
   const api = new Hono<AuthEnv>();
 
@@ -86,6 +87,7 @@ export function createApp(db: Db, config: Config, deps: { fetch?: typeof fetch; 
   authed.route("/", weatherRoutes(db, config, deps.fetch));
   authed.route("/", push.routes());
   authed.route("/", morning.routes());
+  authed.route("/", postRun.routes());
   // Claude connects here: OAuth (signing in through the same provider) and a read-only MCP endpoint.
   if (config.mcpEnabled) {
     const oauth = createOAuth(db, config, auth, { users, oauthClients, oauthCodes, oauthTokens }, { appName: "Fartlek" });
