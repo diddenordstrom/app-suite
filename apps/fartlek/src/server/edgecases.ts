@@ -42,6 +42,7 @@ export const RUNNERS: Runner[] = [
   { name: "erratic", note: "all over the place: 10 to 60 km, a zero week", history: [10, 45, 5, 60, 0, 30, 15, 50, 20, 35, 8, 40], runDays: [2, 4, 6, 0], pace: 280 },
   { name: "spike", note: "steady 30 km, then a 60 km week just before", history: [...steady(30, 11), 60], runDays: [2, 4, 6, 0], pace: 285 },
   // Real life on top of the steady 40 km runner (docs/decisions/fartlek-edge-life.md): the same history, days and pace.
+  // Pain stays out of the plan (Idag's readiness and the suggested change answer it): this road must stay the steady 40 km runner's.
   { name: "knee", note: "40 km on four days, a sore knee (4 of 10) the day after every other long run", history: steady(40), runDays: [2, 4, 6, 0], pace: 270,
     pain: { area: "knee", level: 4, everyLong: 2 } },
   { name: "mallorca", note: "40 km on four days, two weeks away with no running from the sixth week", history: steady(40), runDays: [2, 4, 6, 0], pace: 270,
@@ -90,8 +91,9 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
   for (let i = 0; i < w.length; i++) {
     const cur = w[i];
     // A build week more than 40 % over the mean of the four weeks before it, history included: a single big week doesn't
-    // make the base, as a max of the weeks before would let it.
-    const base = r1(mean(kms.slice(Math.max(0, h + i - 4), h + i)));
+    // make the base, as a max of the weeks before would let it. Empty weeks (a holiday) aren't a level: coming back to 70 % of
+    // the level before them is the plan (docs/decisions/fartlek-edge-life.md).
+    const base = r1(mean(kms.slice(Math.max(0, h + i - 4), h + i).filter((k) => k > 0)));
     if (cur.role === "build" && base >= 20 && cur.km > base * 1.4) add("jump", `${cur.weekStart}: ${cur.km} km after a mean of ${base} (+${Math.round((cur.km / base - 1) * 100)} %)`);
     if (i === 0) continue;
     const prev = w[i - 1];
@@ -102,10 +104,6 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
     if (cur.role === "lighter" && i >= 2 && w[i - 2].role === "lighter") add("lighterClose", `${cur.weekStart}: lighter week two weeks after the last`);
     // Two lighter weeks in a row: the engine means never to plan them (a lighter week due right after an easing becomes a build week).
     if (cur.role === "lighter" && prev.role === "lighter" && !(cur.away && prev.away)) add("lighterTwice", `${cur.weekStart}: a second lighter week in a row`);
-    // Pain logged twice or more in the three weeks before, and the long run still goes past the longest of them.
-    const back = w.slice(Math.max(0, i - 3), i), pains = back.reduce((a, x) => a + x.pain, 0);
-    const before = Math.max(0, ...back.map((x) => x.longKm ?? 0));
-    if (pains >= 2 && cur.longKm != null && cur.longKm > before + 0.5) add("painIgnored", `${cur.weekStart}: long run ${cur.longKm} km after ${pains} pain entries, longest before ${before}`);
     if (cur.role === "lighter" && cur.km > prev.km + 0.5) add("lighterUp", `${cur.weekStart}: lighter week ${cur.km} km after ${prev.km}`);
     if (cur.role === "taper" && !prev.away && cur.km > prev.km + 0.5) add("taperUp", `${cur.weekStart}: taper week ${cur.km} km after ${prev.km}`);
     if (cur.role === "build" && prev.role === "build" && cur.km < prev.km * 0.8) add("drop", `${cur.weekStart}: build week ${cur.km} km after ${prev.km}`);

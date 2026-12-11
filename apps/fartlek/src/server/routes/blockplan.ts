@@ -151,7 +151,7 @@ function blockSeedFor(ctx: Ctx, startWeek: ISODate, weeks: number, o: { goalKm: 
   // Known absence (docs/decisions/fartlek-life-calendar.md): what each week can hold, the lighter week moved onto a heavy one.
   const awayAt = awayAtFor(ctx);
   const away = Array.from({ length: weeks }, (_, i) => awayAt(addDays(startWeek, i * 7)));
-  return withAway(seed, away, !!awayAt(addDays(startWeek, -7))?.heavy);
+  return withAway(seed, away, !!awayAt(addDays(startWeek, -7))?.heavy, !!awayAt(addDays(startWeek, weeks * 7))?.heavy);
 }
 
 /** The days of the running week before `from` (today) and the km run on them, as easy runs: null for a week not started. */

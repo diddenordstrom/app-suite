@@ -10,6 +10,8 @@ import { plannedKmOf } from "../../shared/compliance";
 import { sportOf } from "../../shared/load";
 import { blockEnd, checkEdges, raceHints, summarizeBlock, type Push } from "../../shared/blocks";
 import { RECOVERY, recoveryRoles, recoveryRow, type RecoveryRace } from "../../shared/blockplan";
+import { NEXT } from "../../shared/nextweek";
+import { RACE_PLAN } from "../../shared/raceplan";
 import { BLOCK_KINDS, type Block } from "../../shared/types";
 import { body, date, idParam, num, oneOf, optStr, router, BadRequest } from "./util";
 
@@ -64,6 +66,32 @@ export function weeksBefore(ctx: Ctx, weekStart: ISODate, weeks: number, o: KmOp
  * The longest single run in [from, to]: runs done, and runs planned from today on (not skipped or dropped).
  * `skip`: days that don't count (a race, so the ladder doesn't step from it; docs/decisions/fartlek-post-race-recovery.md).
  */
+/**
+ * Where the spike rule's 30 days before `weekStart` begin (`NEXT.spikeDays`): earlier by the days in stretches of more than
+ * `RACE_PLAN.back.absorbDays` without a run inside them, when those come to `NEXT.spikeBreakDays` or fewer; a longer stop is a
+ * real break and moves nothing (docs/decisions/fartlek-edge-life.md).
+ * A day counts as run when a run was logged on it, or, after today, is planned on it.
+ */
+export function spikeFrom(ctx: Ctx, weekStart: ISODate): ISODate {
+  const from = addDays(weekStart, -NEXT.spikeDays), end = addDays(weekStart, -1);
+  // Looked at from further back, so a stop that began before the 30 days is measured whole.
+  const scan = addDays(from, -NEXT.spikeBreakDays - 1);
+  const ran = new Set(repo.listActivities(ctx.db, ctx.userId, { from: scan, to: end < ctx.today ? end : ctx.today }).filter((a) => a.isRun).map((a) => a.date));
+  if (end > ctx.today) for (const w of repo.listWorkouts(ctx.db, ctx.userId, addDays(ctx.today, 1), end)) {
+    if (w.status !== "dropped" && w.status !== "skipped" && w.type !== "cross" && w.type !== "rest" && w.type !== "strength" && plannedKmOf(w) > 0) ran.add(w.date);
+  }
+  // Stops of more than `absorbDays` that reach into the 30 days, each its whole length.
+  let off = 0, longest = 0, streak = 0;
+  const close = (last: ISODate) => {
+    if (streak > RACE_PLAN.back.absorbDays && last >= from) { off += streak; longest = Math.max(longest, streak); }
+    streak = 0;
+  };
+  for (let d = scan; d <= end; d = addDays(d, 1)) { if (ran.has(d)) close(addDays(d, -1)); else streak++; }
+  close(end);
+  // A stop longer than `spikeBreakDays` is a real break: the long run starts again from what was run since.
+  return longest > NEXT.spikeBreakDays ? from : addDays(from, -Math.min(off, NEXT.spikeBreakDays));
+}
+
 export function longestRun(ctx: Ctx, from: ISODate, to: ISODate, skip: ISODate[] = [], o: KmOptions = {}): number {
   let best = 0;
   const counts = (d: ISODate) => !skip.includes(d);

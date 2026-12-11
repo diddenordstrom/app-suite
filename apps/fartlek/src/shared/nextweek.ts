@@ -131,6 +131,18 @@ export const NEXT = {
   tempo: { share: 0.25, minKm: 3, maxKm: 5, fromKm: 8, racePlus: 10, raceWeeks: 16 },
   /** Re-entry, up to a load already handled (the tolerance): at most this on the growth base a week. */
   reentryGrowth: 1.3,
+  /**
+   * The first week after a short break (the week before empty, a run week in the three before) may be this share of the tolerance
+   * (`RACE_PLAN.back.share` reads it too): the empty weeks in the growth base made it 40 % of the level before a two-week holiday
+   * (docs/decisions/fartlek-edge-life.md).
+   */
+  breakShare: 0.7,
+  /**
+   * The spike rule's 30 days (`spikeDays`) don't count days in a stretch of more than `RACE_PLAN.back.absorbDays` without a run,
+   * when those come to this many or fewer: two weeks away don't drop the long run from before them; a longer stop is a real
+   * break, and the long run starts again (docs/decisions/fartlek-edge-life.md).
+   */
+  spikeBreakDays: 21,
   /** Weeks under this km keep their threshold session shorter than the ladder's first rung (a new runner's small weeks). */
   floorFromKm: 20,
   /** Easy runs a week that end with strides (6 × 20 s): speed and economy for almost no load. */
@@ -649,7 +661,10 @@ export function weekCapWith(before: number[], tolKm: number): { cap: number; ree
     // After a break (an empty week in the window) the ramp says nothing about a load already handled.
     const breakIn = last3.some((k) => k <= 0);
     const ramp = breakIn ? Infinity : (COACH.rampRisk * s3) / (4 - COACH.rampRisk);
-    const re = Math.min(tolKm, growthBase(kmBefore).base * NEXT.reentryGrowth, Math.max(prev, ramp));
+    // The first week after a short break (the week before empty, a run week in the three before) may be `breakShare` of the load
+    // already handled: the empty weeks don't pull its base down. Back from a longer stop, or once back, the growth base rules.
+    const firstBack = prev <= 0 && last3.some((k) => k > 0);
+    const re = Math.min(tolKm, Math.max(growthBase(kmBefore).base * NEXT.reentryGrowth, firstBack ? tolKm * NEXT.breakShare : 0), Math.max(prev, ramp));
     if (re > normal) return { cap: re, reentry: true };
   }
   return { cap: normal, reentry: false };

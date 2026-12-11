@@ -32,7 +32,7 @@ export const RACE_PLAN = {
   /** The long run reaches its peak by `by` weeks to the race (wip) and is held, not raised, in build weeks from `holdFrom` to `holdTo`. */
   longPeak: { marathon: { by: 6, holdFrom: 5, holdTo: 3 }, half: { by: 4, holdFrom: 3, holdTo: 3 } } as Record<RaceKind, { by: number; holdFrom: number; holdTo: number }>,
   /** Days in a row without a run: up to `absorbDays` nothing changes; more makes the first week back at most `share` of the plan. */
-  back: { absorbDays: 7, share: 0.7 },
+  back: { absorbDays: 7, share: NEXT.breakShare },
   /**
    * The least a road must reach to get a runner to the start of each kind (docs/decisions/fartlek-reach.md): its biggest week and its
    * longest run. A road that falls short says so and offers a later race, a shorter one or run/walk; the plan stays as safe as it was.
@@ -126,7 +126,8 @@ export function longTrack(raceWeek: ISODate, others: OtherRun[], heavyWeeks: ISO
   // (docs/decisions/fartlek-life-calendar.md): a heavy build or lighter week is lighter, and the lighter week right after it a build week (`awayRoles`).
   const heavy = new Set(heavyWeeks.map(wipOfDate));
   const heavyL = (w: number) => heavy.has(w) && w >= 3 && !raceOrRec(w);
-  const lighter = (w: number) => heavyL(w) || (lighterWip(w) && !raceOrRec(w + 1) && !heavyL(w + 1));
+  // A heavy week takes the place of the rhythm's lighter week right after it (w − 1) or right before it (w + 1), as `awayRoles`.
+  const lighter = (w: number) => heavyL(w) || (lighterWip(w) && !raceOrRec(w + 1) && !heavyL(w + 1) && !heavyL(w - 1));
   const skipped = (w: number) => w < 3 || lighter(w) || raceOrRec(w);
   const targets = new Map<number, TrackWeek>();
   const dropped: { wip: number; km: number }[] = [];
@@ -379,7 +380,7 @@ export function projectSkeleton(input: SkeletonInput): Skeleton {
       // Known absence: a heavy week is the lighter week (docs/decisions/fartlek-life-calendar.md).
       const away = Array.from({ length: c.weeks }, (_, i) => awayAt(addDays(cs, i * 7)));
       const prev = weeks.at(-1);
-      roles = awayRoles(roles, away.map((a) => !!a?.heavy), !!prev && prev.role === "lighter" && !!awayAt(prev.weekStart)?.heavy);
+      roles = awayRoles(roles, away.map((a) => !!a?.heavy), !!prev && prev.role === "lighter" && !!awayAt(prev.weekStart)?.heavy, !!awayAt(addDays(cs, c.weeks * 7))?.heavy);
       const holdsPlanRace = race.date >= cs && race.date <= end;
       const recovery: RecoveryRace | null = rec ? { date: rec.o.date, distanceKm: rec.o.distanceKm, priority: "B", peakKm: peak > 0 ? peak : null } : null;
       const seed = chunkSeed({

@@ -83,6 +83,14 @@ describe("blockWeekCap", () => {
     expect(re.cap).toBeCloseTo(15 * NEXT.reentryGrowth, 1);
   });
 
+  it("lets the first week after a short break back to 70 % of the level handled, not the growth base of the empty weeks", () => {
+    // Two weeks away after 55 km: 38.5 km, where 55 / 3 × 1.3 gave 23.7.
+    expect(blockWeekCap([52.5, 55, 0, 0], 55).cap).toBeCloseTo(55 * NEXT.breakShare, 1);
+    // Back from three empty weeks, or once a week back is run, the growth base rules.
+    expect(blockWeekCap([0, 0, 0], 55).cap).toBeLessThan(55 * NEXT.breakShare);
+    expect(blockWeekCap([0, 8, 12], 50).cap).toBeCloseTo(12 * NEXT.reentryGrowth, 1);
+  });
+
   it("keeps the careful cap above the peak, or without one", () => {
     expect(blockWeekCap([34, 36, 38], 30)).toEqual({ cap: weekCap([34, 36, 38]), reentry: false });
     expect(blockWeekCap([34, 36, 38], 0).reentry).toBe(false);

@@ -4,11 +4,10 @@ import type { Db } from "./db";
 import * as t from "./db/schema";
 import * as repo from "./repo";
 import { stepRefs, type Ctx } from "./analysis";
-import { breakBefore, longestRun, weeksBefore } from "./routes/blocks";
+import { breakBefore, longestRun, spikeFrom, weeksBefore } from "./routes/blocks";
 import { perfData, racePrediction } from "./performance";
 import { addDays, daysBetween, weekStartOf, type ISODate } from "../shared/dates";
 import { BLOCK, noLighterAfterRace, tolerance, withRecovery, recoveryRoles, recoveryRow, RECOVERY, type WeekRole } from "../shared/blockplan";
-import { NEXT } from "../shared/nextweek";
 import { RACE_PHASE } from "../shared/racephase";
 import {
   bandsOf, otherRacesIn, phaseLengths, phaseOfWeeks, projectSkeleton, RACE_PLAN, raceKindOf, racePaceFromOf, reachOf, suggestedCap, trackShortOf, wipOf,
@@ -91,7 +90,7 @@ export function skeletonInputs(ctx: Ctx, pr: { race: Race; kind: RaceKind }, fir
   const builds = blockWeeks.filter((w) => w.role === "build").map((w) => w.km);
   const sinceStart = planStart < nextWeek ? weeksBefore(ctx, nextWeek, Math.max(0, Math.round(daysBetween(planStart, nextWeek) / 7)), { planned: false }).map((w) => w.km) : [];
   const longestKm = Math.max(
-    longestRun(ctx, addDays(firstWeek, -NEXT.spikeDays), addDays(ctx.today, -1), [], { planned: false }),
+    longestRun(ctx, spikeFrom(ctx, firstWeek), addDays(ctx.today, -1), [], { planned: false }),
     ...blockWeeks.map((w) => w.longKm ?? 0),
   );
   const { honoured } = otherRacesIn(othersOf(ctx, pr, planStart), pr.race.date, [planStart]);

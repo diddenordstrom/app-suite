@@ -194,12 +194,12 @@ export interface BlockSeed {
 
 /**
  * Known absence in the seed's weeks (docs/decisions/fartlek-life-calendar.md): the weeks, and the roles moved around heavy weeks
- * (`awayRoles`). `heavyBefore`: the week before the first was a heavy week that was lighter.
+ * (`awayRoles`). `heavyBefore`: the week before the first was a heavy week that was lighter; `heavyAfter`: the week after the last is heavy.
  */
-export function withAway(seed: BlockSeed, away: (AwayWeek | null)[], heavyBefore = false): BlockSeed {
-  if (!away.some(Boolean) && !heavyBefore) return seed;
+export function withAway(seed: BlockSeed, away: (AwayWeek | null)[], heavyBefore = false, heavyAfter = false): BlockSeed {
+  if (!away.some(Boolean) && !heavyBefore && !heavyAfter) return seed;
   const roles = Array.from({ length: seed.weeks }, (_, i) => roleOf(seed, i));
-  const moved = awayRoles(roles, away.map((a) => !!a?.heavy), heavyBefore);
+  const moved = awayRoles(roles, away.map((a) => !!a?.heavy), heavyBefore, heavyAfter);
   return { ...seed, away, ...(moved.some((r, i) => r !== roles[i]) || seed.roles ? { roles: moved } : {}) };
 }
 

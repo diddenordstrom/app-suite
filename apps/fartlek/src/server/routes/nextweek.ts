@@ -3,7 +3,7 @@ import type { Db } from "../db";
 import * as t from "../db/schema";
 import * as repo from "../repo";
 import { ctxFor, loadsWithToday, stepRefs, weekSummaries, type Ctx } from "../analysis";
-import { crossHabit, kmByDay, longestRun, recoveryRaceFor, weeksBefore } from "./blocks";
+import { crossHabit, kmByDay, longestRun, recoveryRaceFor, spikeFrom, weeksBefore } from "./blocks";
 import { BLOCK, tolerance } from "../../shared/blockplan";
 import { addDays, weekStartOf, type ISODate } from "../../shared/dates";
 import { mpFromThreshold } from "../../shared/distances";
@@ -143,7 +143,7 @@ export function keySessionSeed(ctx: Ctx, weekStart: ISODate, o: { weeks?: number
       .map((b) => [b.id, stepFor(sessions, b.id, weekStart, entryStep(b, o.toleranceKm ?? 0))])) as PhaseSeed["steps"];
     phase = { race: { date: ph.race.date, kind: ph.kind }, paces: { mp: paces.mp, hmp: paces.hmp }, paceSource: paces.source, steps, backOff: backOffNow(ctx, sessions), injury: injuryNow(ctx) != null };
   }
-  return { longestKm: longestRun(ctx, addDays(weekStart, -NEXT.spikeDays), dayBefore), rung: rungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), subRung: subRungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), shortRung: shortRungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), tempoPace, ...(phase ? { phase } : {}) };
+  return { longestKm: longestRun(ctx, spikeFrom(ctx, weekStart), dayBefore), rung: rungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), subRung: subRungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), shortRung: shortRungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), tempoPace, ...(phase ? { phase } : {}) };
 }
 
 const HARD = new Set(["threshold", "intervals", "long", "race"]);

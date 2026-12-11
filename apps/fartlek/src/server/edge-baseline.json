@@ -575,60 +575,40 @@
  ],
  "knee|half|8|run": [],
  "knee|half|8|ahead": [],
- "knee|half|12|run": [
-  "painIgnored"
- ],
+ "knee|half|12|run": [],
  "knee|half|12|ahead": [],
- "knee|half|16|run": [
-  "painIgnored"
- ],
+ "knee|half|16|run": [],
  "knee|half|16|ahead": [],
- "knee|half|20|run": [
-  "painIgnored"
- ],
+ "knee|half|20|run": [],
  "knee|half|20|ahead": [],
- "knee|half|28|run": [
-  "painIgnored"
- ],
+ "knee|half|28|run": [],
  "knee|half|28|ahead": [],
- "knee|half|40|run": [
-  "painIgnored"
- ],
+ "knee|half|40|run": [],
  "knee|half|40|ahead": [],
  "knee|marathon|8|run": [],
  "knee|marathon|8|ahead": [],
  "knee|marathon|12|run": [
   "flat",
-  "longLow",
-  "painIgnored"
+  "longLow"
  ],
  "knee|marathon|12|ahead": [
   "flat",
   "longLow"
  ],
- "knee|marathon|16|run": [
-  "painIgnored"
- ],
+ "knee|marathon|16|run": [],
  "knee|marathon|16|ahead": [
   "flat"
  ],
- "knee|marathon|20|run": [
-  "painIgnored"
- ],
+ "knee|marathon|20|run": [],
  "knee|marathon|20|ahead": [],
- "knee|marathon|28|run": [
-  "painIgnored"
- ],
+ "knee|marathon|28|run": [],
  "knee|marathon|28|ahead": [],
- "knee|marathon|40|run": [
-  "painIgnored"
- ],
+ "knee|marathon|40|run": [],
  "knee|marathon|40|ahead": [],
  "mallorca|half|8|run": [],
  "mallorca|half|8|ahead": [],
  "mallorca|half|12|run": [
-  "flat",
-  "longShare"
+  "flat"
  ],
  "mallorca|half|12|ahead": [
   "flat",
@@ -636,54 +616,36 @@
  ],
  "mallorca|half|16|run": [
   "flat",
-  "longShare"
+  "jump"
  ],
  "mallorca|half|16|ahead": [
   "flat",
-  "lighterDeep",
-  "longShare"
+  "jump"
  ],
  "mallorca|half|20|run": [
   "flat",
-  "jump",
-  "lighterDeep",
-  "longShare"
+  "jump"
  ],
  "mallorca|half|20|ahead": [
   "flat",
-  "jump",
-  "lighterDeep",
-  "longShare"
+  "jump"
  ],
- "mallorca|half|28|run": [
-  "jump",
-  "longShare"
- ],
- "mallorca|half|28|ahead": [
-  "longShare"
- ],
- "mallorca|half|40|run": [
-  "longShare"
- ],
- "mallorca|half|40|ahead": [
-  "jump",
-  "longShare"
- ],
+ "mallorca|half|28|run": [],
+ "mallorca|half|28|ahead": [],
+ "mallorca|half|40|run": [],
+ "mallorca|half|40|ahead": [],
  "mallorca|marathon|8|run": [],
  "mallorca|marathon|8|ahead": [],
  "mallorca|marathon|12|run": [
   "flat",
-  "longLow",
-  "longShare"
+  "longLow"
  ],
  "mallorca|marathon|12|ahead": [
   "flat",
-  "longLow",
-  "longShare"
+  "longLow"
  ],
  "mallorca|marathon|16|run": [
   "flat",
-  "jump",
   "longLow",
   "reachSilent"
  ],
@@ -693,151 +655,86 @@
   "longLow",
   "reachSilent"
  ],
- "mallorca|marathon|20|run": [
-  "flat",
-  "jump",
-  "longLow",
-  "reachSilent"
- ],
+ "mallorca|marathon|20|run": [],
  "mallorca|marathon|20|ahead": [
-  "flat",
-  "jump",
-  "longLow",
-  "longShare",
-  "reachSilent"
+  "jump"
  ],
- "mallorca|marathon|28|run": [
-  "jump",
-  "longShare"
- ],
- "mallorca|marathon|28|ahead": [
-  "jump",
-  "longShare"
- ],
+ "mallorca|marathon|28|run": [],
+ "mallorca|marathon|28|ahead": [],
  "mallorca|marathon|40|run": [
-  "jump",
-  "longShare"
+  "jump"
  ],
  "mallorca|marathon|40|ahead": [
-  "longShare"
+  "jump"
  ],
- "weekends|half|8|run": [
-  "lighterTwice"
- ],
- "weekends|half|8|ahead": [
-  "lighterTwice"
- ],
- "weekends|half|12|run": [
-  "lighterTwice"
- ],
- "weekends|half|12|ahead": [
-  "lighterTwice"
- ],
+ "weekends|half|8|run": [],
+ "weekends|half|8|ahead": [],
+ "weekends|half|12|run": [],
+ "weekends|half|12|ahead": [],
  "weekends|half|16|run": [
-  "flat",
-  "jump",
-  "lighterTwice"
+  "deep"
  ],
  "weekends|half|16|ahead": [
-  "flat",
-  "lighterTwice"
+  "deep"
  ],
  "weekends|half|20|run": [
-  "flat",
-  "jump",
-  "lighterTwice"
+  "deep"
  ],
  "weekends|half|20|ahead": [
-  "flat",
-  "lighterTwice"
+  "deep"
  ],
  "weekends|half|28|run": [
-  "jump",
-  "lighterTwice"
+  "deep",
+  "raceForm"
  ],
  "weekends|half|28|ahead": [
-  "flat",
-  "lighterTwice"
+  "deep"
  ],
  "weekends|half|40|run": [
-  "jump",
-  "lighterTwice"
+  "raceForm"
  ],
  "weekends|half|40|ahead": [
-  "flat",
-  "lighterTwice"
+  "raceForm"
  ],
- "weekends|marathon|8|run": [
-  "lighterTwice"
- ],
- "weekends|marathon|8|ahead": [
-  "lighterTwice"
- ],
+ "weekends|marathon|8|run": [],
+ "weekends|marathon|8|ahead": [],
  "weekends|marathon|12|run": [
+  "flat",
   "jump",
-  "lighterTwice",
   "longLow"
  ],
  "weekends|marathon|12|ahead": [
+  "flat",
   "jump",
-  "lighterTwice",
   "longLow"
  ],
  "weekends|marathon|16|run": [
-  "flat",
-  "jump",
-  "lighterTwice",
-  "longLow",
-  "reachSilent"
+  "deep"
  ],
  "weekends|marathon|16|ahead": [
-  "flat",
-  "jump",
-  "lighterTwice",
-  "longLow",
-  "reachSilent"
+  "deep"
  ],
  "weekends|marathon|20|run": [
-  "flat",
-  "jump",
-  "lighterTwice",
-  "longLow",
-  "reachSilent"
+  "deep"
  ],
  "weekends|marathon|20|ahead": [
-  "flat",
-  "jump",
-  "lighterTwice",
-  "longLow",
-  "reachSilent"
+  "deep"
  ],
  "weekends|marathon|28|run": [
-  "flat",
-  "jump",
-  "lighterTwice",
-  "longLow",
-  "reachSilent"
+  "deep",
+  "raceForm"
  ],
  "weekends|marathon|28|ahead": [
-  "flat",
-  "jump",
-  "lighterTwice",
-  "longLow",
-  "reachSilent"
+  "deep",
+  "raceForm"
  ],
  "weekends|marathon|40|run": [
-  "flat",
-  "jump",
-  "lighterTwice",
-  "longLow",
-  "reachSilent"
+  "deep",
+  "raceForm"
  ],
  "weekends|marathon|40|ahead": [
-  "flat",
-  "jump",
-  "lighterTwice",
-  "longLow",
-  "reachSilent"
+  "deep",
+  "raceForm"
  ],
  "misses|half|8|run": [],
  "misses|half|8|ahead": [],
