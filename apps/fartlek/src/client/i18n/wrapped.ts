@@ -71,7 +71,7 @@ export const en = {
   "wr.fun.burnt": "You burnt",
   "wr.fun.buns": "cinnamon buns",
   "wr.fun.bunsNote": "About {kcal} kcal from your weight and distance. A bun is about {bun} kcal.",
-  "wr.fun.beats": "heartbeats while running",
+  "wr.fun.beats": "heartbeats while running, about {bpm} a minute",
 
   "wr.clock.kicker": "When you run",
   "wr.clock.lunch": "You are a lunch runner.",
@@ -238,7 +238,7 @@ export const sv: Record<keyof typeof en, string> = {
   "wr.fun.burnt": "Du har bränt",
   "wr.fun.buns": "kanelbullar",
   "wr.fun.bunsNote": "Cirka {kcal} kcal utifrån din vikt och distans. En bulle är cirka {bun} kcal.",
-  "wr.fun.beats": "hjärtslag under löpning",
+  "wr.fun.beats": "hjärtslag under löpning, runt {bpm} i minuten",
 
   "wr.clock.kicker": "När du springer",
   "wr.clock.lunch": "Du är en lunchlöpare.",

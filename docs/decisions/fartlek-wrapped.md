@@ -34,6 +34,8 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 
 **The road trip** compares the year's distance with rough road distances in Sweden (70 km to 1050 km): the longest road it covers ("from A to B", "and on a bit" past 15 %), or "almost" the next when that is at most 10 % further; under 70 km in marathons, from 2000 km as Sweden end to end, times over.
 
+**Small touches**, all off under reduced motion: a runner at the route's tip whose legs swap as the page scrolls (so it runs while you scroll and stands when you stop); a cinnamon bun rolling down the mountain on the converted card; the heart beating at the year's mean heart rate while running; a sun and heat haze on the warmest run from 25 °C; snow over the weather card; one burst of confetti when a fully done plan's ring closes; a moon and stars, a sunrise or a lunch box beside the clock card's heading, after the runner's time of day; and the logo's hop when the share card lands.
+
 **Only rules, no generated text.** Every heading is picked by a rule from the numbers, and a card that could only sound bad is left out.
 
 **Where it lives.** `GET /api/wrapped?year=` ([`server/wrapped.ts`](../../apps/fartlek/src/server/wrapped.ts), built on the period statistics), the rules in [`shared/wrapped.ts`](../../apps/fartlek/src/shared/wrapped.ts), the page at `/wrapped` ([`pages/Wrapped.tsx`](../../apps/fartlek/src/client/pages/Wrapped.tsx)). Until it is released it is reached only by its address and a link in the admins' developer settings: no menu entry and no "what's new" entry.

@@ -10,6 +10,7 @@ import { useApi } from "../http";
 import { useFmt } from "../prefs";
 import { fmtDay } from "../bits";
 import { locale, t, type MsgKey } from "../i18n";
+import { Logo } from "../ui/Logo";
 import { drawShareImage, tokenColor, type ShareStat } from "../wrappedimage";
 import { BUN_KCAL, KEBNEKAISE_M, SHOE_KM, SHOE_LIFE, type WrappedResponse } from "@/shared/wrapped";
 
@@ -281,8 +282,8 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
             <path ref={path} d={route} fill="none" stroke="var(--signature)" strokeWidth="4" strokeLinecap="round" strokeDasharray={view.len ? `${view.drawn.toFixed(1)} ${Math.ceil(view.len + 20)}` : "0 100000"} />
             <circle cx={sideOf(cards.length - 1)} cy={(tops.at(-1) ?? 0) + 160} r="10" fill="none" stroke="var(--signature)" strokeWidth="3" />
             {view.len > 0 && <>
-              <circle cx={view.tipX} cy={view.tipY} r="15" fill="var(--signature)" opacity="0.22" />
-              <circle cx={view.tipX} cy={view.tipY} r="7" fill="var(--signature)" stroke="white" strokeWidth="2.5" />
+              <circle cx={view.tipX} cy={view.tipY} r="17" fill="var(--signature)" opacity="0.22" />
+              <Runner x={view.tipX} y={view.tipY} stride={Math.floor(st / 36) % 2} facing={view.tipX < width / 2 ? 1 : -1} />
             </>}
           </svg>
         )}
@@ -456,6 +457,7 @@ function useCards(w: WrappedResponse): Card[] {
     cards.push({ key: "plan", bg: "var(--background)", body: (r) => <>
       <Kicker>{t("wr.plan.kicker")}</Kicker>
       <div className="relative mx-auto mt-5 size-[190px]" style={{ opacity: r.a }}>
+        {all && r.b >= 0.99 && <Confetti />}
         <svg width="190" height="190" viewBox="0 0 200 200" className="-rotate-90" aria-hidden="true">
           <circle cx="100" cy="100" r="86" fill="none" stroke="var(--border)" strokeWidth="16" />
           <circle cx="100" cy="100" r="86" fill="none" stroke="var(--signature)" strokeWidth="16" strokeLinecap="round" strokeDasharray="540.4" strokeDashoffset={540.4 * (1 - (P.done / P.sessions) * r.b)} />
@@ -498,9 +500,12 @@ function useCards(w: WrappedResponse): Card[] {
   if (F.elevationM > 0 || F.kcal || F.heartbeats > 0) {
     const buns = F.kcal ? Math.round(F.kcal / BUN_KCAL) : 0;
     const kebne = F.elevationM / KEBNEKAISE_M;
+    // The heart beats at the year's mean heart rate while running.
+    const bpm = Math.max(90, Math.min(190, F.heartbeats / Math.max(1, T.durationS / 60)));
     cards.push({ key: "fun", bg: "var(--wrapped-plum)", body: (r) => <>
       <div style={rise(r.a)}><Kicker className="text-primary">{t("wr.fun.kicker")}</Kicker><Heading>{t("wr.fun.title")}</Heading></div>
-      {F.elevationM > 0 && <div className="mt-5 flex items-end justify-between gap-3 overflow-hidden rounded-[18px] bg-(--wrapped-plum-tile) p-[18px]" style={{ opacity: r.b }}>
+      {F.elevationM > 0 && <div className="relative mt-5 flex items-end justify-between gap-3 overflow-hidden rounded-[18px] bg-(--wrapped-plum-tile) p-[18px]" style={{ opacity: r.b }}>
+        {buns > 0 && <RollingBun k={clamp((r.t - 0.55) / 0.4)} />}
         <div>
           <div className="text-[40px] font-extrabold leading-none tracking-tight">{grp(F.elevationM * r.b)} <span className="text-base font-semibold text-muted-foreground">{t("wr.fun.climb")}</span></div>
           <div className="mt-2 text-sm">{kebne >= 1 ? t("wr.fun.kebnekaise", { n: dec(kebne) }) : t("wr.fun.kebnekaiseLess", { pct: pct(kebne) })}</div>
@@ -524,8 +529,8 @@ function useCards(w: WrappedResponse): Card[] {
         <div className="mt-2.5 text-xs text-signature-foreground">{t("wr.fun.bunsNote", { kcal: grp(F.kcal ?? 0), bun: BUN_KCAL })}</div>
       </div>}
       {F.heartbeats > 0 && <div className="mt-3 flex items-center gap-3.5 rounded-[18px] bg-(--wrapped-plum-tile) px-[18px] py-4" style={rise(r.d)}>
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--signature)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /><path d="M5 12h3l2-3 3 6 2-3h4" /></svg>
-        <div><div className="text-[26px] font-extrabold">{grp(Math.round((F.heartbeats * r.d) / 1000) * 1000)}</div><div className="text-[13px] text-muted-foreground">{t("wr.fun.beats")}</div></div>
+        <svg className="wr-beat shrink-0" style={{ animationDuration: `${(60 / bpm).toFixed(3)}s` }} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--signature)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /><path d="M5 12h3l2-3 3 6 2-3h4" /></svg>
+        <div><div className="text-[26px] font-extrabold">{grp(Math.round((F.heartbeats * r.d) / 1000) * 1000)}</div><div className="text-[13px] text-muted-foreground">{t("wr.fun.beats", { bpm: Math.round(bpm) })}</div></div>
       </div>}
     </> });
   }
@@ -538,7 +543,7 @@ function useCards(w: WrappedResponse): Card[] {
     cards.push({ key: "clock", bg: "var(--background)", body: (r) => <>
       <div style={rise(r.a)}>
         <Kicker>{t("wr.clock.kicker")}</Kicker>
-        <Heading>{t(`wr.clock.${noun}` as MsgKey)}</Heading>
+        <div className="flex items-start justify-between gap-3"><Heading>{t(`wr.clock.${noun}` as MsgKey)}</Heading><ClockIcon noun={noun} /></div>
         <Lead>{span ? t(`wr.clock.lead.${noun}` as MsgKey, { n: C.hours.slice(span[0], span[1]).reduce((s, x) => s + x, 0), runs: T.runs, hour: peak }) : t("wr.clock.leadAny", { hour: peak })}</Lead>
       </div>
       <ClockCharts c={C} span={span} r={r} />
@@ -574,7 +579,12 @@ function useCards(w: WrappedResponse): Card[] {
           </div>
         </figure>
         <div className="mt-6 grid grid-cols-2 gap-3" style={rise(r.c)}>
-          <div className="rounded-2xl bg-signature-soft p-4"><div className="text-xs text-signature-foreground">{t("wr.weather.hottest")}</div><div className="mt-1 text-[32px] font-extrabold">{deg(Math.round(W.hottest.tempC * r.c * 10) / 10)}</div><div className="text-xs text-signature-foreground">{day(W.hottest.date)}</div></div>
+          <div className="relative overflow-hidden rounded-2xl bg-signature-soft p-4">
+            {W.hottest.tempC >= HEAT_C && <><div className="wr-haze pointer-events-none absolute inset-0" aria-hidden="true" /><Sun /></>}
+            <div className="relative text-xs text-signature-foreground">{t("wr.weather.hottest")}</div>
+            <div className={`relative mt-1 text-[32px] font-extrabold ${W.hottest.tempC >= HEAT_C ? "wr-shimmer" : ""}`}>{deg(Math.round(W.hottest.tempC * r.c * 10) / 10)}</div>
+            <div className="relative text-xs text-signature-foreground">{day(W.hottest.date)}</div>
+          </div>
           <div className="rounded-2xl bg-(--wrapped-cold-soft) p-4"><div className="text-xs text-(--wrapped-cold-foreground)">{t("wr.weather.coldest")}</div><div className="mt-1 text-[32px] font-extrabold">{deg(Math.round(W.coldest.tempC * r.c * 10) / 10)}</div><div className="text-xs text-(--wrapped-cold-foreground)">{day(W.coldest.date)}{W.belowZero === 1 ? `, ${t("wr.weather.onlyBelow")}` : ""}</div></div>
         </div>
         {W.belowFive > 0 && <div className="mt-3 flex items-center gap-3 rounded-2xl bg-muted px-4 py-3.5 font-semibold" style={{ opacity: r.d }}>
@@ -703,6 +713,94 @@ function useCards(w: WrappedResponse): Card[] {
 
   cards.push({ key: "share", bg: "var(--background)", body: (r) => <ShareCard w={w} name={personaName} r={r} /> });
   return cards;
+}
+
+/** The warmest run gets a sun and a heat haze from this temperature. */
+const HEAT_C = 25;
+
+/** A cinnamon bun rolling down the mountain and off along the bottom of the tile, `k` 0 → 1 with the scroll. */
+function RollingBun({ k }: { k: number }) {
+  // Down the slope from the peak (the first 35 %), then along the tile's bottom edge and out to the left.
+  const down = clamp(k / 0.35), along = clamp((k - 0.35) / 0.65);
+  const fromRight = 18 + 92 - 44 - 9 + down * 40; // the peak, then the foot of the slope
+  const left = `calc((100% - ${fromRight.toFixed(1)}px) * ${(1 - along).toFixed(3)} - 30px * ${along.toFixed(3)})`;
+  return (
+    <svg
+      className="pointer-events-none absolute" width="18" height="18" viewBox="0 0 34 34" aria-hidden="true"
+      style={{ left, bottom: 3 + (1 - down) * 50, transform: `rotate(${(-k * 900).toFixed(0)}deg)`, opacity: k > 0 && k < 1 ? 1 : 0 }}
+    >
+      <circle cx="17" cy="17" r="15" fill="var(--wrapped-bun)" />
+      <path d="M17 17c0-2 3-2 3 0s-2 5-6 4-5-6-1-9 10-2 10 4" fill="none" stroke="var(--wrapped-bun-swirl)" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** The runner at the route's tip: legs swap as the page scrolls, so it runs while you scroll and stands when you stop. */
+function Runner({ x, y, stride, facing }: { x: number; y: number; stride: number; facing: 1 | -1 }) {
+  const legs = stride ? "M0 2 L-5 10 M0 2 L4 7 L7 11" : "M0 2 L5 10 M0 2 L-3 7 L-7 10";
+  const arms = stride ? "M0 -4 L-5 0 M0 -4 L5 -7" : "M0 -4 L5 0 M0 -4 L-5 -7";
+  return (
+    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${facing} 1)`}>
+      <circle r="11" fill="var(--signature)" />
+      <g stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" transform="translate(0 -1)">
+        <circle cx="1" cy="-8" r="2.2" fill="white" stroke="none" />
+        <path d="M1 -5 L0 2" /><path d={arms} /><path d={legs} />
+      </g>
+    </g>
+  );
+}
+
+/** A small sun turning slowly in the warm tile's corner. */
+const Sun = () => (
+  <svg className="wr-sun pointer-events-none absolute -right-2 -top-2" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+    <circle cx="22" cy="22" r="8" fill="var(--signature)" />
+    <g stroke="var(--signature)" strokeWidth="2.5" strokeLinecap="round">
+      {Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return <line key={i} x1={22 + Math.cos(a) * 12} y1={22 + Math.sin(a) * 12} x2={22 + Math.cos(a) * 17} y2={22 + Math.sin(a) * 17} />; })}
+    </g>
+  </svg>
+);
+
+/** One burst of confetti from the plan ring, played each time it closes. */
+function Confetti() {
+  const bits = useMemo(() => {
+    const colors = ["var(--signature)", "var(--zone-2)", "var(--primary)", "var(--foreground)", "var(--chart-3)"];
+    return Array.from({ length: 28 }, (_, i) => {
+      const a = (i / 28) * Math.PI * 2 + (i % 3) * 0.2, d = 90 + (i % 5) * 18;
+      return { x: Math.cos(a) * d, y: Math.sin(a) * d - 20, r: (i * 47) % 360, c: colors[i % colors.length], w: i % 2 ? 6 : 8, h: i % 2 ? 10 : 5, delay: (i % 4) * 40 };
+    });
+  }, []);
+  return (
+    <div className="pointer-events-none absolute left-1/2 top-1/2 z-10" aria-hidden="true">
+      {bits.map((b, i) => (
+        <span key={i} className="wr-confetti absolute rounded-[1px]" style={{ width: b.w, height: b.h, background: b.c, "--x": `${b.x.toFixed(0)}px`, "--y": `${b.y.toFixed(0)}px`, "--r": `${b.r}deg`, animationDelay: `${b.delay}ms` } as CSSProperties} />
+      ))}
+    </div>
+  );
+}
+
+/** Beside the clock card's heading: a moon and stars for evening runners, a sunrise for dawn, a lunch box at lunch. */
+function ClockIcon({ noun }: { noun: string }) {
+  if (noun === "evening") return (
+    <svg className="mt-3 shrink-0" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+      <path d="M36 10a18 18 0 1 0 12 30A16 16 0 0 1 36 10z" fill="var(--zone-2)" />
+      {[[10, 12], [18, 4], [6, 26]].map(([cx, cy], i) => <circle key={i} className="wr-twinkle" style={{ animationDelay: `${i * 0.5}s` }} cx={cx} cy={cy} r="1.8" fill="var(--foreground)" />)}
+    </svg>
+  );
+  if (noun === "morning") return (
+    <svg className="mt-3 shrink-0 overflow-hidden" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+      <g className="wr-rise"><circle cx="28" cy="40" r="12" fill="var(--signature)" />
+        <g stroke="var(--signature)" strokeWidth="2.5" strokeLinecap="round"><line x1="28" y1="18" x2="28" y2="12" /><line x1="12" y1="26" x2="8" y2="22" /><line x1="44" y1="26" x2="48" y2="22" /></g></g>
+      <rect x="0" y="44" width="56" height="12" fill="var(--background)" /><line x1="4" y1="44" x2="52" y2="44" stroke="var(--muted-foreground)" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+  if (noun === "lunch") return (
+    <svg className="mt-3 shrink-0" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+      <rect x="8" y="24" width="40" height="22" rx="5" fill="var(--signature)" />
+      <g className="wr-lid"><rect x="6" y="16" width="44" height="9" rx="4" fill="var(--zone-2)" /><rect x="22" y="11" width="12" height="6" rx="2" fill="none" stroke="var(--zone-2)" strokeWidth="2.5" /></g>
+      <line x1="8" y1="34" x2="48" y2="34" stroke="var(--background)" strokeWidth="2" opacity="0.35" />
+    </svg>
+  );
+  return null;
 }
 
 /** Runs below zero from which the snow turns into a blizzard; fewer (but at least one) give light snow. */
@@ -841,7 +939,10 @@ function ShareCard({ w, name, r }: { w: WrappedResponse; name: string; r: Reveal
   return (
     <div className="flex min-h-[calc(100dvh-140px)] flex-col pt-20">
       <div ref={card} className="flex flex-col gap-4 rounded-3xl bg-(--wrapped-plum) p-[22px]" style={{ opacity: r.a, transform: `translateY(${((1 - r.a) * 60).toFixed(1)}px) scale(${(0.92 + 0.08 * r.a).toFixed(3)})` }}>
-        <div className="flex items-center justify-between text-sm font-bold"><span>{t("wr.title")}</span><span className="text-signature">{w.year}</span></div>
+        <div className="flex items-center justify-between text-sm font-bold">
+          <span className="flex items-center gap-2"><Logo className={`size-6 ${r.a >= 0.99 ? "wr-hop" : ""}`} />{t("wr.title")}</span>
+          <span className="text-signature">{w.year}</span>
+        </div>
         <h2 className="text-[28px] font-extrabold leading-[1.1] tracking-tight">{name}</h2>
         <div className="grid grid-cols-2 gap-x-3 gap-y-3.5">
           <Stat value={fmt.num(T.km)} label={t("wr.share.km", { unit: fmt.unit })} className="text-signature" />

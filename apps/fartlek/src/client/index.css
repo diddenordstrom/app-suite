@@ -96,6 +96,26 @@ html[data-slide="prev"]::view-transition-new(slide-rest) { animation-name: vt-in
 .wr-snowfall { container-type: size; }
 .wr-flake { animation: wr-snow 10s linear infinite; }
 .wr-gust { animation: wr-gust 6s ease-in-out infinite; }
+/* Small touches (docs/decisions/fartlek-wrapped.md): a heart at the year's pulse, heat haze and a sun, confetti,
+   twinkling stars, a rising sun, a lunch box lid, and the logo's hop. All off under reduced motion. */
+@keyframes wr-beat { 0%, 40%, 100% { transform: scale(1); } 15% { transform: scale(1.22); } 28% { transform: scale(1.08); } }
+@keyframes wr-shimmer { 0%, 100% { transform: skewX(0deg) translateY(0); } 50% { transform: skewX(-1.2deg) translateY(-0.5px); } }
+@keyframes wr-haze { from { background-position: 0 0; } to { background-position: 0 -40px; } }
+@keyframes wr-spin { to { transform: rotate(360deg); } }
+@keyframes wr-confetti { from { opacity: 1; transform: translate(0, 0) rotate(0); } 80% { opacity: 1; } to { opacity: 0; transform: translate(var(--x), calc(var(--y) + 60px)) rotate(var(--r)); } }
+@keyframes wr-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+@keyframes wr-rise { from { transform: translateY(14px); } to { transform: translateY(0); } }
+@keyframes wr-lid { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(-4px); } 90% { transform: translateY(0); } }
+@keyframes wr-hop { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-8px) rotate(-8deg); } 55% { transform: translateY(0); } 70% { transform: translateY(-3px); } }
+.wr-beat { animation: wr-beat 0.85s ease-in-out infinite; transform-origin: center; }
+.wr-shimmer { display: inline-block; animation: wr-shimmer 1.8s ease-in-out infinite; }
+.wr-haze { background: repeating-linear-gradient(180deg, transparent 0 9px, color-mix(in srgb, var(--signature) 10%, transparent) 9px 11px, transparent 11px 20px); animation: wr-haze 2.4s linear infinite; opacity: 0.7; }
+.wr-sun { animation: wr-spin 18s linear infinite; }
+.wr-confetti { left: 0; top: 0; animation: wr-confetti 1100ms cubic-bezier(0.15, 0.7, 0.3, 1) both; }
+.wr-twinkle { animation: wr-twinkle 2.2s ease-in-out infinite; }
+.wr-rise { animation: wr-rise 2.4s ease-out both; }
+.wr-lid { animation: wr-lid 3s ease-in-out infinite; }
+.wr-hop { animation: wr-hop 900ms ease-out 1; transform-origin: bottom center; }
 .wr-scroll { scrollbar-width: none; }
 .wr-scroll::-webkit-scrollbar { display: none; }
-@media (prefers-reduced-motion: reduce) { .wr-in-1, .wr-in-2, .wr-in-3, .wr-in-4, .wr-bob { animation: none; } .wr-snowfall { display: none; } }
+@media (prefers-reduced-motion: reduce) { .wr-in-1, .wr-in-2, .wr-in-3, .wr-in-4, .wr-bob { animation: none; } .wr-snowfall, .wr-confetti, .wr-haze { display: none; } .wr-beat, .wr-shimmer, .wr-sun, .wr-twinkle, .wr-rise, .wr-lid, .wr-hop { animation: none; } }
