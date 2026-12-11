@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-11 · note · Fartlek: the simulator runs Monday's check-in ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: an away week takes the lighter week's place, and a short break comes back to 70 % ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: the edge-case matrix runs real life ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: the shortest run stays 3 km, and a rest just under it becomes that run ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-10 · decision · Fartlek: a road says when it doesn't get the runner ready ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: tolerance ignores one big week, lighter weeks keep their rhythm and share ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · query · Fartlek: a review of the planning engine after the peak line ([log/2026-12.md](log/2026-12.md))
-- 2026-12-10 · decision · Fartlek: run-day doubles, the long run's share by run days, and a top for the line ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
