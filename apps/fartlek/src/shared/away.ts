@@ -128,15 +128,18 @@ export function awayWeek(periods: AwayPeriod[], weekStart: ISODate, runDays: num
 }
 
 /**
- * Roles around heavy weeks: a heavy build week becomes the lighter week, and a lighter week right after a heavy lighter week
- * becomes a build week (the holiday was the easing). Taper, race and recovery weeks keep their role. `heavyBefore`: the
- * week before the first was a heavy week that was (or became) lighter. The same rule as `LongTrack.lighter`.
+ * Roles around heavy weeks: a heavy build week becomes the lighter week, and takes the place of the rhythm's lighter week on
+ * either side of it, which becomes a build week: right after a heavy lighter week (the holiday was the easing), or right before
+ * a heavy build week that became the lighter week (else a long weekend every month made two lighter weeks in a row,
+ * docs/decisions/fartlek-edge-life.md). Taper, race and recovery weeks keep their role. `heavyBefore`: the week before the first
+ * was a heavy week that was (or became) lighter; `heavyAfter`: the week after the last is a heavy week. The same rule as `LongTrack.lighter`.
  */
-export function awayRoles(roles: WeekRole[], heavy: boolean[], heavyBefore = false): WeekRole[] {
+export function awayRoles(roles: WeekRole[], heavy: boolean[], heavyBefore = false, heavyAfter = false): WeekRole[] {
   const turned = roles.map((r, i) => (heavy[i] && r === "build" ? "lighter" : r));
   return turned.map((r, i) => {
     const prevHeavy = i > 0 ? !!heavy[i - 1] && turned[i - 1] === "lighter" : heavyBefore;
-    return roles[i] === "lighter" && !heavy[i] && prevHeavy ? "build" : r;
+    const nextHeavy = i < roles.length - 1 ? !!heavy[i + 1] && roles[i + 1] === "build" : heavyAfter;
+    return roles[i] === "lighter" && !heavy[i] && (prevHeavy || nextHeavy) ? "build" : r;
   });
 }
 

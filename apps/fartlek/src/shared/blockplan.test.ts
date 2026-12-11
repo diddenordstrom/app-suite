@@ -31,12 +31,24 @@ const weeks = (n: number, km: number[]) => km.slice(0, n).map((k, i) => ({ weekS
 describe("tolerance", () => {
   it("counts a recent peak in full and fades an old one", () => {
     // 40 km eleven weeks back: faded by 2 % for each of the 5 weeks past the six that count in full.
-    const t = tolerance(weeks(11, [40, 20, 20, 20, 20, 20, 25, 25, 25, 25, 25]));
+    const t = tolerance(weeks(11, [40, 20, 20, 20, 20, 20, 34, 25, 25, 25, 25]));
     expect(t.peakKm).toBe(40);
     expect(t.weeksAgo).toBe(11);
     expect(t.km).toBeCloseTo(40 * (1 - 0.02 * 5), 1);
     // A recent 38 beats the faded 40.
     expect(tolerance(weeks(11, [40, 20, 20, 20, 20, 20, 38, 25, 25, 25, 25])).peakKm).toBe(38);
+  });
+
+  it("holds one big week to 20 % over the second biggest, and doesn't count a lone lighter week as the second", () => {
+    // Steady 30 km and one 60 km week: the level is 36, not 60.
+    const spike = tolerance(weeks(8, [30, 30, 30, 30, 30, 30, 30, 60]));
+    expect(spike.peakKm).toBe(36);
+    expect(spike.km).toBe(36);
+    expect(spike.peakWeek).toBe(weeks(8, Array(8).fill(0))[7].weekStart);
+    // A climb keeps its top: 44 is under 1.2 × 40.
+    expect(tolerance(weeks(4, [36, 38, 40, 44])).km).toBe(44);
+    // The 8 km lighter week after the first 15 km week says nothing about the level.
+    expect(tolerance(weeks(2, [15, 8])).km).toBe(15);
   });
 
   it("never fades below the floor and has nothing without history", () => {
@@ -48,11 +60,19 @@ describe("tolerance", () => {
 
 describe("blockWeekCap", () => {
   it("lets a week return to a tolerated load faster than +10 %", () => {
-    // "32 one week and 44 the next is fine if you have shown you tolerate it."
-    const { cap, reentry } = blockWeekCap([40, 42, 32], 45);
+    // "32 one week and 40 the next is fine if you have shown you tolerate it."
+    const { cap, reentry } = blockWeekCap([20, 26, 32], 45);
     expect(reentry).toBe(true);
-    expect(cap).toBeGreaterThanOrEqual(44);
+    expect(cap).toBeGreaterThanOrEqual(40);
     expect(cap).toBeLessThanOrEqual(45);
+  });
+
+  it("counts a lighter week at the level before it: the week after grows from there (docs/decisions/fartlek-peak-line.md)", () => {
+    // 42 → 32 is a step down to recover, not a lower base: the cap is the one after 40, 42, 42.
+    expect(blockWeekCap([40, 42, 32], 45).cap).toBeCloseTo(blockWeekCap([40, 42, 42], 45).cap, 5);
+    // A break week (0) is no lighter week, and a lower week that holds is a new level.
+    expect(blockWeekCap([40, 0, 20], 45).cap).toBeLessThan(blockWeekCap([40, 40, 40], 45).cap);
+    expect(blockWeekCap([20, 20, 20], 45).cap).toBeLessThan(blockWeekCap([40, 42, 32], 45).cap);
   });
 
   it("never asks a week to drop below the one before, and re-enters after a break", () => {
@@ -61,6 +81,14 @@ describe("blockWeekCap", () => {
     const re = blockWeekCap([0, 0, 15], 61);
     expect(re.reentry).toBe(true);
     expect(re.cap).toBeCloseTo(15 * NEXT.reentryGrowth, 1);
+  });
+
+  it("lets the first week after a short break back to 70 % of the level handled, not the growth base of the empty weeks", () => {
+    // Two weeks away after 55 km: 38.5 km, where 55 / 3 × 1.3 gave 23.7.
+    expect(blockWeekCap([52.5, 55, 0, 0], 55).cap).toBeCloseTo(55 * NEXT.breakShare, 1);
+    // Back from three empty weeks, or once a week back is run, the growth base rules.
+    expect(blockWeekCap([0, 0, 0], 55).cap).toBeLessThan(55 * NEXT.breakShare);
+    expect(blockWeekCap([0, 8, 12], 50).cap).toBeCloseTo(12 * NEXT.reentryGrowth, 1);
   });
 
   it("keeps the careful cap above the peak, or without one", () => {
@@ -271,9 +299,10 @@ describe("block progression", () => {
   });
 
   it("puts a lone build week in the middle of the ramp", () => {
-    // A lighter week first (one is due), then a single build week: it aims at the tolerated 30 km itself.
+    // A lighter week first (one is due), then a single build week: it aims at the middle of the ramp, 1.05 × the tolerated 30 km
+    // (the lighter week no longer holds its cap down, docs/decisions/fartlek-peak-line.md).
     const km = kms(suggestBlock(steady({ weeks: 2, lighterLast: false, lighterFirst: true })));
-    expect(km[1]).toBeCloseTo(30, 0);
+    expect(km[1]).toBeCloseTo(31.5, 0);
   });
 
   it("keeps rising when it has to scale a too hard block down, instead of going flat", () => {
@@ -359,7 +388,7 @@ describe("race planning (docs/decisions/fartlek-race-blocks.md)", () => {
   it("lands race-day form in the race window when a taper depth can, and says which it tried", () => {
     const s = suggestBlock(raceSeed("2027-01-09"));
     expect(s.eval.race).not.toBeNull();
-    const f = s.eval.race!.form;
+    const f = s.eval.race!.formPct;
     const tried = s.tries.filter((t) => t.id === "taper");
     expect(tried.length).toBeGreaterThan(0);
     if (tried.some((t) => t.state === "ok")) {

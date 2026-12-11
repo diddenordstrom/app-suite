@@ -25,7 +25,7 @@ export interface Settings {
   /** Days and minutes of other sport (swimming, cycling), placed like gym. */
   crossDays: CrossDay[];
   /** A short easy run may go after gym, or after gym and cross-training, when the run days don't hold the week. Off by default. */
-  doubles: "off" | "gym" | "all";
+  doubles: "off" | "gym" | "all" | "runs";
   maxHr: number | null;
   /** Custom zones; null = use the watch's zones from Garmin. */
   zones: ZoneBounds | null;
@@ -71,7 +71,7 @@ export function parseSettings(input: unknown): Settings | null {
   if (!Number.isInteger(s.longRunDay) || (s.longRunDay as number) < 0 || (s.longRunDay as number) > 6) return null;
   if (!Array.isArray(s.gymDays) || !s.gymDays.every(isDay)) return null;
   if (!Array.isArray(s.crossDays) || !s.crossDays.every((c) => c && typeof c === "object" && isDay(c.day) && Number.isInteger(c.min) && c.min >= 5 && c.min <= 600)) return null;
-  if (s.doubles !== "off" && s.doubles !== "gym" && s.doubles !== "all") return null;
+  if (s.doubles !== "off" && s.doubles !== "gym" && s.doubles !== "all" && s.doubles !== "runs") return null;
   if (s.level !== null && !(LEVELS as readonly unknown[]).includes(s.level)) return null;
   if (!(APPROACHES as readonly unknown[]).includes(s.approach)) return null;
   const cross = new Map((s.crossDays as CrossDay[]).map((c) => [c.day, { day: c.day, min: c.min }]));

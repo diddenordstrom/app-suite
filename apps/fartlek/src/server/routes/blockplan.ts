@@ -15,6 +15,7 @@ import { diffPlans, planRange, rangeWeeks, workoutWeeks } from "../../shared/pla
 import { COACH } from "../../shared/coach";
 import { BLOCK, blockDaysAdvice, withAway, doneKmOf, raceChunks, raceRoles, RECOVERY, recoveryRoles, recoveryRow, tolerance, weekKm, withRecovery, type BlockSeed, type RaceChunk, type RecoveryRace, type WeekRole } from "../../shared/blockplan";
 import { NEXT, type SuggestItem } from "../../shared/nextweek";
+import { formPct } from "../../shared/load";
 import type { PlanPhase } from "../../shared/raceplan";
 import { BLOCK_KINDS, type Block, type Race, type Workout } from "../../shared/types";
 import { body, date, idParam, num, optStr, router, BadRequest } from "./util";
@@ -108,6 +109,10 @@ function blockSeedFor(ctx: Ctx, startWeek: ISODate, weeks: number, o: { goalKm: 
   const w = seedFor(ctx, startWeek, { formOverTarget: true, weeks });
   const start = profileStart(ctx.settings);
   const noHistory = !w.kmBefore.some((k) => k > 0);
+  const farKind = o.plan ? null : farRaceFor(ctx, startWeek)?.kind ?? null;
+  // A race plan's build weeks may end at `RACE_PLAN.buildFloor` (docs/decisions/fartlek-peak-line.md), so its next block starts tired
+  // only past that floor (with the same room as `formHeavy`), not at the −25 % that would put a lighter week first after every block.
+  const tired = o.plan && w.backoffWhy === "form" ? w.ctl > 0 && formPct(w.ctl - w.atl, w.ctl) < RACE_PLAN.buildFloor + NEXT.startRoom : w.backoff;
   const seed: BlockSeed = {
     ...(start ? { startKm: start.km } : {}),
     startWeek, weeks, ctl: w.ctl, atl: w.atl, kmBefore: w.kmBefore, past: w.past,
@@ -116,8 +121,8 @@ function blockSeedFor(ctx: Ctx, startWeek: ISODate, weeks: number, o: { goalKm: 
     lighterLast: o.lighterLast, goalKm: o.goalKm, buildWeeksDone: o.buildWeeksDone, hardBefore: hardOn(ctx, addDays(startWeek, -1)),
     // The same rule as "Föreslå veckan": a lighter week due before the block makes its first week lighter. Not when the block
     // starts from today in the running week: the days already over are the easing, so that week keeps its role (docs/decisions/fartlek-skapa-block.md).
-    lighterFirst: !!o.light || (o.buildWeeksDone === 0 && w.backoff && !o.done),
-    lighterFirstWhy: o.light ? "light" : o.buildWeeksDone === 0 && w.backoff && !o.done ? w.backoffWhy ?? "form" : null,
+    lighterFirst: !!o.light || (o.buildWeeksDone === 0 && tired && !o.done),
+    lighterFirstWhy: o.light ? "light" : o.buildWeeksDone === 0 && tired && !o.done ? w.backoffWhy ?? "form" : null,
     // Without any history the runner profile sets the start (shared/profile.ts): its weekly km and longest run.
     longestKm: noHistory && start ? Math.max(w.longestKm, start.longKm) : w.longestKm, rung: w.rung, subRung: w.subRung, shortRung: w.shortRung, tempoPace: w.tempoPace,
     ...(w.phase ? { phase: w.phase } : {}),
@@ -125,7 +130,10 @@ function blockSeedFor(ctx: Ctx, startWeek: ISODate, weeks: number, o: { goalKm: 
     ...(o.race ? { race: o.race } : {}),
     ...(o.otherRaces?.length ? { otherRaces: o.otherRaces } : {}),
     ...(o.backKm != null ? { backKm: o.backKm } : {}),
-    ...(o.plan ? { longShareFrom: buildPhaseFrom(ctx, o.plan, startWeek), capKm: o.plan.race.peakKm, track: trackSeedFor(ctx, o.plan, startWeek) } : {}),
+    ...(o.plan ? { longShareFrom: buildPhaseFrom(ctx, o.plan, startWeek), capKm: o.plan.race.peakKm, track: trackSeedFor(ctx, o.plan, startWeek), raceKind: o.plan.kind,
+      // The proven peak when the plan started: the line's top (RACE_PLAN.lineTop) doesn't move up as the plan is run.
+      planPeakKm: tolerance(weeksBefore(ctx, planStartOf(ctx, o.plan, startWeek), BLOCK.tolerance.lookbackWeeks)).peakKm }
+      : farKind ? { farRaceKind: farKind } : {}),
     ...(o.done ? { done: o.done } : {}),
   };
   // After a race of 10 km+ (docs/decisions/fartlek-post-race-recovery.md): the race is not the long run the ladder and the spike rule step from.
@@ -143,7 +151,7 @@ function blockSeedFor(ctx: Ctx, startWeek: ISODate, weeks: number, o: { goalKm: 
   // Known absence (docs/decisions/fartlek-life-calendar.md): what each week can hold, the lighter week moved onto a heavy one.
   const awayAt = awayAtFor(ctx);
   const away = Array.from({ length: weeks }, (_, i) => awayAt(addDays(startWeek, i * 7)));
-  return withAway(seed, away, !!awayAt(addDays(startWeek, -7))?.heavy);
+  return withAway(seed, away, !!awayAt(addDays(startWeek, -7))?.heavy, !!awayAt(addDays(startWeek, weeks * 7))?.heavy);
 }
 
 /** The days of the running week before `from` (today) and the km run on them, as easy runs: null for a week not started. */
@@ -286,6 +294,18 @@ function backAfterBreak(ctx: Ctx, startWeek: ISODate): { days: number; km: numbe
   return base > 0 ? { days, km: Math.floor(RACE_PLAN.back.share * base * 2) / 2 } : null;
 }
 
+/**
+ * Before an A marathon's or half's plan window (docs/decisions/fartlek-lighter-weeks-and-tolerance.md): a block's lighter weeks fall where the plan's
+ * will, every fourth week counted back from the third before the race (every third for a careful runner, as `raceChunks`), so the
+ * plan's first block follows on in the same rhythm instead of putting a second lighter week two weeks after the last.
+ */
+function farRhythm(ctx: Ctx, startWeek: ISODate, weeks: number): boolean[] | undefined {
+  const f = farRaceFor(ctx, startWeek);
+  if (!f || f.race.priority !== "A") return undefined;
+  const len = careful(ctx.settings) ? 3 : 4;
+  return Array.from({ length: weeks }, (_, i) => { const wip = f.weeksToRace - i; return wip >= 3 && (wip - 3) % len === 0; });
+}
+
 const farOf = (ctx: Ctx, startWeek: ISODate) => {
   const f = farRaceFor(ctx, startWeek);
   return f ? { name: f.race.name, date: f.race.date, weeksToRace: f.weeksToRace, planFrom: f.planFrom } : null;
@@ -333,7 +353,9 @@ export function blockPlanRoutes(db: Db) {
     const rec = recoveryRaceFor(ctx, startWeek);
     const recRoles = rec ? recoveryRoles(rec, startWeek, weeks) : [];
     const hasRecovery = recRoles.some(Boolean);
-    const lighterWeeks = !rp && !hasRecovery && c.req.query("rhythm") === "1:1" && weeks === 2 ? [false, true] : undefined;
+    // Before an A race's plan, the runner's usual rhythm follows the plan's (`farRhythm`); a rhythm they picked stays theirs.
+    const rhythm = c.req.query("rhythm"), usual = !rhythm || rhythm === (careful(ctx.settings) ? "2:1" : "3:1");
+    const lighterWeeks = !rp && !hasRecovery && rhythm === "1:1" && weeks === 2 ? [false, true] : !rp && !hasRecovery && usual ? farRhythm(ctx, startWeek, weeks) : undefined;
     const end = addDays(startWeek, weeks * 7 - 1);
     const block = overlapping(blocks, startWeek, end);
     if (block) return c.json({ startWeek, defaultStart: firstStart, earliest, today: ctx.today, weeks, ok: false, reason: "block", block });

@@ -53,7 +53,7 @@ export function parseScenarioChange(v: unknown, name: string): ScenarioChange {
   if (b.peakKm !== undefined) out.peakKm = b.peakKm === null ? null : num(b.peakKm, `${name}.peakKm`, 10, 400);
   if (b.rhythm !== undefined) out.rhythm = oneOf(b.rhythm, ["1:1", "2:1", "3:1"] as const, `${name}.rhythm`);
   if (b.gymDays !== undefined) out.gymDays = days(b.gymDays, `${name}.gymDays`);
-  if (b.doubles !== undefined) out.doubles = oneOf(b.doubles, ["off", "gym", "all"] as const, `${name}.doubles`);
+  if (b.doubles !== undefined) out.doubles = oneOf(b.doubles, ["off", "gym", "all", "runs"] as const, `${name}.doubles`);
   if (b.awayAdd !== undefined) out.awayAdd = awayList(b.awayAdd, `${name}.awayAdd`);
   if (b.awayRemove !== undefined) {
     if (!Array.isArray(b.awayRemove) || b.awayRemove.length > 100) throw new BadRequest(`${name}.awayRemove must be up to 100 period ids`);
@@ -72,7 +72,7 @@ export function parseSimInput(b: Record<string, unknown>): SimInput {
     if (!Array.isArray(b.crossDays) || b.crossDays.length > 7) throw new BadRequest("crossDays must be up to 7 days");
     out.crossDays = b.crossDays.map((c: Record<string, unknown>, i) => ({ day: day(c?.day, `crossDays[${i}].day`), min: Math.round(num(c?.min, `crossDays[${i}].min`, 5, 600)) }));
   }
-  if (b.doubles !== undefined) out.doubles = oneOf(b.doubles, ["off", "gym", "all"] as const, "doubles");
+  if (b.doubles !== undefined) out.doubles = oneOf(b.doubles, ["off", "gym", "all", "runs"] as const, "doubles");
   if (b.threshold !== undefined) {
     const t = b.threshold as Record<string, unknown>;
     out.threshold = { pace: num(t?.pace, "threshold.pace", 150, 600), hr: num(t?.hr, "threshold.hr", 100, 220) };

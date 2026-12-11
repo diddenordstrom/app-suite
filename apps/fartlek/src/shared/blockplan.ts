@@ -1,6 +1,6 @@
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import { COACH, crossLoadPerDay, itemLoad } from "./coach";
-import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, evaluate, growthBase, longFor, longRun, NEXT, weekCapWith, marathonWeekCap, rung, spikeMax, thresholdReps, whyOf, withinQuality, twoQuality, threeQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
+import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, evaluate, growthBase, liftLighter, longFor, longRun, NEXT, weekCapWith, marathonWeekCap, rung, spikeMax, thresholdReps, whyOf, withinQuality, twoQuality, threeQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
 import { stridesOf, type StepRefs } from "./steps";
 import type { Threshold } from "./types";
 import { TAPER, tune } from "./tuning";
@@ -26,8 +26,12 @@ export const BLOCK = {
   maxWeeks: 4,
   /** A block the runner shapes in the editor (adding weeks, or a lighter week first) may be this long. */
   maxEditWeeks: 6,
-  /** Proven tolerance: the biggest run week of the last `lookbackWeeks`; counts in full for `fullWeeks`, then fades. */
-  tolerance: { lookbackWeeks: 26, fullWeeks: 6, fadePerWeek: 0.02, floor: 0.6 },
+  /**
+   * Proven tolerance: the biggest run week of the last `lookbackWeeks`, counting in full for `fullWeeks`, then fading; but at most
+   * `overSecond` × the second biggest, so one big week on its own isn't taken as a level the body has handled (a build week
+   * grows 10–17.5 %, so a steady climb keeps its top). A lone lighter week (`liftLighter`) doesn't count as the second.
+   */
+  tolerance: { lookbackWeeks: 26, fullWeeks: 6, fadePerWeek: 0.02, floor: 0.6, overSecond: 1.2 },
   /** An A or B race within this many weeks of the block's start: planned with race mode instead. */
   raceWindowWeeks: 16,
   /** A block can start in the running week, from today, while this many of its days are left (Monday–Thursday). */
@@ -44,15 +48,16 @@ export const BLOCK = {
   /**
    * A lighter week recovers (docs/decisions/fartlek-form-window.md): it ends with form back at the top of the build band
    * (`FORM.building`, −10 % of fitness). When `TUNE.lighter.volume` of the week before doesn't get there, the week is made
-   * lighter, by bisection, down to `minShare` of the week before; never heavier than the share.
+   * lighter, by bisection, down to `minShare` of the week before; never heavier than the share. When even `minShare` doesn't
+   * get there, the week keeps the share (docs/decisions/fartlek-lighter-weeks-and-tolerance.md).
    */
-  recover: { minShare: 0.4 },
+  recover: { minShare: 0.6 },
 } as const;
 
 export interface Tolerance {
   /** The tolerated km now: the biggest week after fading. */
   km: number;
-  /** The week it comes from, its km as run and how many weeks before the block it was (1 = the week before). */
+  /** The week it comes from, its km as run (held to `overSecond` × the second biggest week, as `km`) and how many weeks before the block it was (1 = the week before). */
   peakKm: number;
   peakWeek: ISODate | null;
   weeksAgo: number;
@@ -62,14 +67,21 @@ export interface Tolerance {
 export function tolerance(weeks: { weekStart: ISODate; km: number }[]): Tolerance {
   const T = BLOCK.tolerance;
   const recent = weeks.slice(-T.lookbackWeeks);
-  let best: Tolerance = { km: 0, peakKm: 0, peakWeek: null, weeksAgo: 0 };
-  recent.forEach((w, i) => {
+  // A lone lighter week (`liftLighter`) says nothing about the level: it isn't counted.
+  const lifted = liftLighter(recent.map((w) => w.km));
+  const faded: Tolerance[] = recent.map((w, i) => {
     const ago = recent.length - i;
     const fade = ago <= T.fullWeeks ? 1 : Math.max(T.floor, 1 - T.fadePerWeek * (ago - T.fullWeeks));
-    const km = w.km * fade;
-    if (km > best.km) best = { km: r1(km), peakKm: r1(w.km), peakWeek: w.weekStart, weeksAgo: ago };
-  });
-  return best;
+    return { km: r1(w.km * fade), peakKm: r1(w.km), peakWeek: w.weekStart, weeksAgo: ago };
+  }).filter((t, i) => t.km > 0 && lifted[i] === recent[i].km);
+  // Biggest first; on a tie the more recent week.
+  faded.sort((a, b) => b.km - a.km || a.weeksAgo - b.weeksAgo);
+  const [top, second] = faded;
+  if (!top) return { km: 0, peakKm: 0, peakWeek: null, weeksAgo: 0 };
+  // One week far over the rest counts at most `T.overSecond` over the second biggest, as that week: its tolerated km and its
+  // proven peak alike, so the race plan's line top and cap suggestion (`peakKm`) don't grow from one spike either.
+  return second && top.km > second.km * T.overSecond
+    ? { ...top, km: r1(second.km * T.overSecond), peakKm: r1(Math.min(top.peakKm, second.peakKm * T.overSecond)) } : top;
 }
 
 /** Most km a week can have, with re-entry up to the tolerated load (`weekCapWith` in nextweek.ts). */
@@ -141,6 +153,12 @@ export interface BlockSeed {
   race?: { date: ISODate; priority: "A" | "B" } | null;
   /** The A race the weeks count back to when it is not in them (a road's chunk before the taper): tells the lighter week 3 weeks out. */
   raceDate?: ISODate;
+  /** The plan race's distance kind, when a race plan decides the weeks (a half's long run has its own ceiling). */
+  raceKind?: "marathon" | "half";
+  /** The next A marathon or half when it is beyond its plan window: a half's long-run ceiling holds in the blocks before its plan too. */
+  farRaceKind?: "marathon" | "half";
+  /** The proven peak week when the race plan started: where the line's top is measured from (`RACE_PLAN.lineTop`). */
+  planPeakKm?: number;
   /** The race the first weeks recover from, or a race inside the weeks whose days after it are gated. */
   recovery?: RecoveryRace | null;
   /** The taper's depth, as shares of the peak week (first taper week, race week); set by the search in `suggestBlock`. */
@@ -176,12 +194,12 @@ export interface BlockSeed {
 
 /**
  * Known absence in the seed's weeks (docs/decisions/fartlek-life-calendar.md): the weeks, and the roles moved around heavy weeks
- * (`awayRoles`). `heavyBefore`: the week before the first was a heavy week that was lighter.
+ * (`awayRoles`). `heavyBefore`: the week before the first was a heavy week that was lighter; `heavyAfter`: the week after the last is heavy.
  */
-export function withAway(seed: BlockSeed, away: (AwayWeek | null)[], heavyBefore = false): BlockSeed {
-  if (!away.some(Boolean) && !heavyBefore) return seed;
+export function withAway(seed: BlockSeed, away: (AwayWeek | null)[], heavyBefore = false, heavyAfter = false): BlockSeed {
+  if (!away.some(Boolean) && !heavyBefore && !heavyAfter) return seed;
   const roles = Array.from({ length: seed.weeks }, (_, i) => roleOf(seed, i));
-  const moved = awayRoles(roles, away.map((a) => !!a?.heavy), heavyBefore);
+  const moved = awayRoles(roles, away.map((a) => !!a?.heavy), heavyBefore, heavyAfter);
   return { ...seed, away, ...(moved.some((r, i) => r !== roles[i]) || seed.roles ? { roles: moved } : {}) };
 }
 
@@ -399,10 +417,19 @@ export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = fal
  * starts near it, `BLOCK.fit.slack` points deeper than where they start. A floor measured from zero is a cliff
  * for someone already tired from the week before: a block that digs 3 points deeper would be cut to key sessions only.
  */
-export const floorFor = (seed: Pick<BlockSeed, "ctl" | "atl">) => {
+/**
+ * The long run's most share of the week by run days (3 → 45 %, 4 → 40 %, 5 and more → 35 %), from `fromKm` a week; `key`: a week
+ * on the marathon's long-run track or right before the taper (docs/decisions/fartlek-volume-doubles.md).
+ */
+export const LONG_DAY_SHARE = Object.assign((days: number) => (days <= 3 ? 0.45 : days === 4 ? 0.4 : 0.35), { key: 0.5, fromKm: 30 });
+
+export const floorFor = (seed: Pick<BlockSeed, "ctl" | "atl" | "longShareFrom" | "raceDate" | "raceKind">) => {
   // The same share as everywhere else (`formPct`: fitness under 40 counts as 40), or a low fitness reads as a deep start.
   const start = seed.ctl > 0 ? formPct(seed.ctl - seed.atl, seed.ctl) : 0;
-  return Math.min(COACH.floor, start - BLOCK.fit.slack);
+  // A race plan's build weeks may go deeper (docs/decisions/fartlek-peak-line.md): a steady climb of 6–8 % a build week with lighter
+  // weeks between sits at about −30 to −35 % at the end of a week, so −30 % would stop any climb.
+  const floor = seed.longShareFrom || seed.raceDate || seed.raceKind ? RACE_PLAN.buildFloor : COACH.floor;
+  return Math.min(floor, start - BLOCK.fit.slack);
 };
 
 /** Evaluate the weeks in a chain: each starts with the fitness, fatigue and km window the one before left. */
@@ -422,8 +449,9 @@ export function evaluateBlock(seed: BlockSeed, planned: SuggestItem[][]): BlockE
     hardBefore = items.some((it) => it.date === last && (it.type === "threshold" || it.type === "long"));
   });
   const build = out.filter((w) => w.role === "build");
-  const deepestW = build.reduce<BlockWeekEval | null>((m, w) => (!m || w.lowPct < m.lowPct ? w : m), null);
-  const deepest = deepestW ? { weekStart: deepestW.weekStart, form: deepestW.low, formPct: deepestW.lowPct } : null;
+  // Judged on the form at the end of the week (docs/decisions/fartlek-peak-line.md): the dip the day after a long run is expected.
+  const deepestW = build.reduce<BlockWeekEval | null>((m, w) => (!m || w.formPct < m.formPct ? w : m), null);
+  const deepest = deepestW ? { weekStart: deepestW.weekStart, form: deepestW.form, formPct: deepestW.formPct } : null;
   // The ramp flags a build week, unless the week stays within the proven tolerance (re-entry).
   const ramp = build.some((w) => (w.acwr ?? 0) > COACH.rampRisk + 0.005 && w.km > seed.tolerance.km + 0.05);
   const state: WeekState = !deepest ? "ok" : deepest.formPct < floorFor(seed) || ramp ? "over" : deepest.formPct > COACH.goal ? "under" : "ok";
@@ -447,7 +475,8 @@ function raceDayForm(seed: BlockSeed, weeks: SuggestItem[][], ev: BlockWeekEval[
     ({ ctl, atl } = stepLoad(ctl, atl, load));
   }
   const form = ctl - atl;
-  return { date: race.date, form: r1(form), formPct: r1(ctl > 0 ? (form / ctl) * 100 : 0) };
+  // In % of fitness as every other form band (`formPct`, docs/decisions/fartlek-form-relative.md); `form` keeps the points.
+  return { date: race.date, form: r1(form), formPct: r1(formPct(form, ctl)) };
 }
 
 /** The marathon long-run track of the seed's weeks (RACE_PLAN.track); null without one. */
@@ -511,7 +540,10 @@ function volumes(seed: BlockSeed, scale: number, given: number[] = []): Volume[]
       if (seed.recovery.priority === "B") backToKm = peak;
     } else if (lighter) {
       const last = out.at(-1);
-      const prev = last ? last.fullKm ?? last.km : window.at(-1) ?? 0;
+      const before = last ? last.fullKm ?? last.km : window.at(-1) ?? 0;
+      // A lighter first week after one big week (more than 30 % over the tolerated level) eases from the level, not from the spike.
+      const tol = seed.tolerance.km;
+      const prev = !last && tol > 0 && before > tol * 1.3 ? tol : before;
       // The lighter week right before the taper is a small step down: the taper itself does the resting (docs/decisions/fartlek-peak-week.md).
       // The taper may be in the next block (a block ends in this week), so it is the race's date that tells.
       const raceDate = seed.race?.priority === "A" ? seed.race.date : seed.raceDate ?? seed.track?.raceDate ?? seed.phase?.race.date;
@@ -534,7 +566,18 @@ function volumes(seed: BlockSeed, scale: number, given: number[] = []): Volume[]
       // A marathon's week on the track grows toward the km that carry its long run (and the runs after it), never past the caps below.
       // At low volume the ramp's 5–10 % is a km or two: each build week may climb `NEXT.lowStepKm` instead (docs/decisions/fartlek-low-volume-growth.md).
       const step = anchor < NEXT.lowVolumeKm ? anchor + NEXT.lowStepKm * built : 0;
-      const aim = Math.max(marathonBuild ? cap : anchor * (tune().ramp.from + (tune().ramp.to - tune().ramp.from) * at), carry, step) * scale;
+      // A race plan's build week climbs one steady line toward the peak (docs/decisions/fartlek-peak-line.md): `TUNE.ramp.week` over
+      // the last build week, planned or run, across lighter weeks and blocks, so each block starts where the last one's line ended.
+      const inPlan = !!seed.longShareFrom || !!seed.raceDate || !!seed.raceKind;
+      const lastBuild = (() => { for (let k = out.length - 1; k >= 0; k--) if (out[k].role === "build") return out[k].fullKm ?? out[k].km; return anchor; })();
+      // The line stops `RACE_PLAN.lineTop` over the proven peak week when the plan started: 20 % of it, or 30 km less a tenth of
+      // it, whichever is more (40 km → +26, 100 → +20, 130 → +26): a seasoned runner peaks 15–25 % over what they have run, a
+      // low-volume one may climb further. It holds there, never pulls a week down.
+      const proven = seed.planPeakKm || Math.max(seed.tolerance.peakKm || 0, seed.tolerance.km);
+      const lineTop = proven > 0 ? Math.max(proven + Math.max(proven * RACE_PLAN.lineTop.share, RACE_PLAN.lineTop.km - proven * RACE_PLAN.lineTop.less), lastBuild) : Infinity;
+      const line = inPlan ? Math.min(lastBuild * (1 + tune().ramp.week), lineTop) : 0;
+      // A marathon's week may still go above the line to carry a long-run target (`carry`), never past the caps below.
+      const aim = Math.max(inPlan ? line : marathonBuild ? cap : anchor * (tune().ramp.from + (tune().ramp.to - tune().ramp.from) * at), carry, step) * scale;
       // The first week is never bigger than the week button's suggestion: after a jump that one backs off.
       const first = (i === 0 ? Math.min(seed.firstWeekMax ?? Infinity, seed.backKm ?? Infinity) : Infinity);
       // Back after a known stop of more than a week (docs/decisions/fartlek-life-calendar.md): as after a break.
@@ -612,7 +655,11 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     // a week on its long-run track takes the track's run, up to half of the week (docs/decisions/fartlek-marathon-long-run-plan.md).
     const marathon = seed.phase?.race.kind === "marathon" || !!seed.track;
     const share = v.role === "build" && (marathon || (seed.longShareFrom != null && ws.weekStart >= seed.longShareFrom)) ? RACE_PLAN.marathonLongShare : 0;
-    const long = longRun(longest, v.lighter, seed.refs.easyPace, any, marathon, v.preTaper ? tune().lighter.beforeTaper : undefined);
+    // The lighter week before the taper keeps its long run at the share of the week it keeps (`beforeTaper` at most): a week stepped
+    // down to 75 % takes its long run down with it (docs/decisions/fartlek-peak-line.md).
+    const prevKm = i > 0 ? vols[i - 1].fullKm ?? vols[i - 1].km : 0;
+    const preShare = v.preTaper ? Math.min(tune().lighter.beforeTaper, prevKm > 0 ? v.km / prevKm : tune().lighter.beforeTaper) : undefined;
+    const long = longRun(longest, v.lighter, seed.refs.easyPace, any, marathon, preShare);
     const wip = seed.track ? wipOf(ws.weekStart, seed.track.raceDate) : seed.phase ? wipOf(ws.weekStart, seed.phase.race.date) : null;
     const entry = track && wip != null && v.role === "build" ? track.at(wip) : null;
     const onRail = track && wip != null && v.role === "build" && !entry;
@@ -621,6 +668,18 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
       : long && onRail ? railLong(inTrackSpan(track, wip!) ? offTrackBase(long.km, fullKm, longest) : longFor(long.km, fullKm, longest, v.lighter, share), long.km, fullKm, longest, track.stepNeed(wip!))
       // The lighter week before the taper keeps its long run at `TUNE.lighter.beforeTaper` of the longest (`long`), not at the week's usual share.
       : long ? longFor(long.km, fullKm, longest, v.lighter && !v.preTaper, share) : null;
+    // A half's long run stays a half's (docs/decisions/fartlek-peak-line.md): the marathon ceiling is far past what a half needs.
+    const half = (seed.phase?.race.kind ?? seed.raceKind ?? seed.farRaceKind) === "half";
+    if (half && longKm != null) longKm = Math.min(longKm, RACE_PLAN.halfLongMaxKm);
+    // At most a share of the week that falls with the run days (docs/decisions/fartlek-volume-doubles.md): about 45 % on three days,
+    // 30 % on six or more. A marathon's build week may give it half. The long run shrinks with a lower week instead of holding
+    // a longest run from a bigger one.
+    // Under `LONG_DAY_SHARE.fromKm` a week is too small for a share to say anything: the long-run ladder holds it there. A marathon
+    // plan's build week keeps its 40 % (`share`), a week on the long-run track or right before the taper up to half.
+    if (longKm != null && !recWeek && fullKm >= LONG_DAY_SHARE.fromKm) {
+      const most = Math.max(LONG_DAY_SHARE(ws.runDays.length), share, entry || v.preTaper ? LONG_DAY_SHARE.key : 0);
+      longKm = Math.min(longKm, Math.max(NEXT.easyMinKm, Math.round(fullKm * most * 2) / 2));
+    }
     // The long-run peak is held, not raised, in the build weeks close to the race (docs/decisions/fartlek-race-plan-skeleton.md).
     if (seed.phase && v.role === "build" && longKm != null && longest > 0) {
       const w = wipOf(ws.weekStart, seed.phase.race.date), h = RACE_PLAN.longPeak[seed.phase.race.kind];
@@ -811,7 +870,7 @@ const evalOf = (seed: BlockSeed, weeks: PlannedWeek[]) => evaluateBlock(seed, we
 
 /** A build week is too hard: its deepest form is under the floor, or its km ramp is risky above what the runner has tolerated. */
 const tooHard = (seed: BlockSeed, w: BlockWeekEval) =>
-  w.lowPct < floorFor(seed) || ((w.acwr ?? 0) > COACH.rampRisk + 0.005 && w.km > seed.tolerance.km + 0.05);
+  w.formPct < floorFor(seed) || ((w.acwr ?? 0) > COACH.rampRisk + 0.005 && w.km > seed.tolerance.km + 0.05);
 
 /**
  * The block's km week by week, when the full ramp is too hard: each build week gets the largest km, up to what
@@ -888,7 +947,7 @@ export function suggestBlock(seed: BlockSeed): BlockSuggestion {
   };
   /**
    * Lighter weeks that recover (`BLOCK.recover`): each lighter week whose form at its end is under `FORM.building` gets the
-   * largest km, between `minShare` of the week before and what it had, that brings form back there; the lowest when none does.
+   * largest km, between `minShare` of the week before and what it had, that brings form back there; its share when even `minShare` does not.
    * The weeks around it keep their km. Weeks the runner fixed are left alone.
    */
   const recover = (r: { weeks: PlannedWeek[]; e: BlockEval; shape: Shape }) => {
@@ -904,7 +963,10 @@ export function suggestBlock(seed: BlockSeed): BlockSuggestion {
       const recovers = (km: number) => at(km).e.weeks[i].formPct >= FORM.building;
       const before = i > 0 ? kms[i - 1] ?? r.weeks[i - 1].targetKm : seed.kmBefore.at(-1) ?? kms[i];
       let lo = Math.min(kms[i], before * BLOCK.recover.minShare), hi = kms[i];
-      if (recovers(lo)) for (let k = 0; k < BLOCK.fit.steps; k++) { const mid = (lo + hi) / 2; if (recovers(mid)) lo = mid; else hi = mid; }
+      // When even the floor doesn't get form back (a runner with little fitness, where form in % of it swings far), a deeper
+      // cut only loses km: the week keeps its share.
+      if (!recovers(lo)) continue;
+      for (let k = 0; k < BLOCK.fit.steps; k++) { const mid = (lo + hi) / 2; if (recovers(mid)) lo = mid; else hi = mid; }
       kms[i] = floorHalf(lo);
       cur = at(kms[i]);
       const w = cur.e.weeks[i];
@@ -959,7 +1021,7 @@ export function suggestBlock(seed: BlockSeed): BlockSuggestion {
     return push(at(ok(withC(floor)) ? withC(largest(floor, top, withC)) : withC(floor)));
   };
   /**
-   * Before an A race: the taper's depth that lands race-day form in `COACH.race`, tried from shallow to deep on the
+   * Before an A race: the taper's depth that lands race-day form (% of fitness) in `COACH.race`, tried from shallow to deep on the
    * chosen build weeks (`TAPER.depths`, the Bosquet range the Races page suggests); the closest when none does, and the
    * `TUNE.taper` shares when race-day form can't be simulated.
    */
@@ -976,7 +1038,7 @@ export function suggestBlock(seed: BlockSeed): BlockSuggestion {
     let closest: { x: ReturnType<typeof at>; miss: number } | null = null;
     for (const [first, race] of TAPER.depths) {
       const x = at(first, race);
-      const f = x.e.race?.form;
+      const f = x.e.race?.formPct;
       if (f == null) break;
       const inside = miss(f) === 0;
       tries.push({ id: "taper", form: f, state: inside ? "ok" : f < COACH.race.low ? "over" : "under", params: { first: Math.round(first * 100), race: Math.round(race * 100) } });

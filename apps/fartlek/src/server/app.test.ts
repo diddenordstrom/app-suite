@@ -34,15 +34,15 @@ describe("api", () => {
   };
 
   it("Monday's check-in: asks why after two missed runs in a row, lifts the long run after one unexplained miss, and re-plans the running week", async () => {
-    const today = todayIn("Europe/Stockholm");
+    // Two missed runs in a row: ask.
+    const a1 = createApp(createDb(":memory:"), config);
+    // Today in the runner's time zone, as the server counts it (around midnight UTC another zone is on another day).
+    const today = todayIn(((await (await a1.request("/api/settings")).json()) as { timezone: string }).timezone);
     const weekStart = weekStartOf(today, "monday");
     const last = addDays(weekStart, -7);
     const post = async (a: ReturnType<typeof createApp>, body: unknown) => (await a.request("/api/workouts", json(body))).json() as Promise<{ id: number }>;
     type Review = { kind: string; inARow: number; wholeWeek: boolean; missed: { id: number }[]; catchUp: { fromKm: number; toKm: number } | null } | null;
 
-    // Two missed runs in a row: ask.
-    const a1 = createApp(createDb(":memory:"), config);
-    await a1.request("/api/settings");
     await post(a1, { date: addDays(last, 1), type: "easy", distanceKm: 8 });
     const second = await post(a1, { date: addDays(last, 3), type: "threshold", distanceKm: 9 });
     const ask = (await (await a1.request("/api/home")).json() as { review: Review }).review!;
@@ -84,7 +84,8 @@ describe("api", () => {
   it("Skapa block in the running week: from today while four days are left, the days before stay, a planned week defaults to the next", async () => {
     const a2 = createApp(createDb(":memory:"), config);
     const g = async <T = Record<string, unknown>>(p: string) => (await a2.request(p)).json() as Promise<T>;
-    const today = todayIn("Europe/Stockholm");
+    // Today as the server counts it: in the runner's time zone.
+    const today = todayIn((await g<{ timezone: string }>("/api/settings")).timezone);
     const running = weekStartOf(today, "monday"), next = addDays(running, 7);
     // Some history: 4 weeks of three runs.
     for (let w = 1; w <= 4; w++) for (const d of [1, 3, 6]) await a2.request("/api/workouts", json({ date: addDays(running, -7 * w + d), type: d === 6 ? "long" : "easy", distanceKm: d === 6 ? 10 : 6, status: "done" }));
@@ -265,14 +266,16 @@ describe("api", () => {
     expect(all.monthly.reduce((x, m) => x + m.km, 0)).toBeGreaterThan(50);
     expect(all.blocks.map((b) => b.name)).toEqual(["Base", "Build", "Marathon-specific", "Taper"]);
     expect(all.races.length).toBeGreaterThan(0);
+    // Counted back from today in the runner's time zone, as the server does.
+    const tz = (await get<{ timezone: string }>("/api/settings")).timezone;
     const half = await get<{ from: string }>("/api/trends?range=6m");
-    expect(half.from).toBe(addDays(todayIn("UTC"), -182));
+    expect(half.from).toBe(addDays(todayIn(tz), -182));
     // Cadence on the easy runs, from the demo's laps, in a runner's range.
     const cad = (await get<{ easy: { cadence: number | null }[] }>("/api/trends?range=6m")).easy.flatMap((r) => (r.cadence == null ? [] : [r.cadence]));
     expect(cad.length).toBeGreaterThan(5);
     expect(cad.every((c) => c > 140 && c < 200)).toBe(true);
     const quarter = await get<{ from: string }>("/api/trends?range=3m");
-    expect(quarter.from).toBe(addDays(todayIn("UTC"), -90));
+    expect(quarter.from).toBe(addDays(todayIn(tz), -90));
     // The logged series come oldest first like every other curve, so the headline's "latest" is the newest run.
     const logged = await get<{ log: { fuel: { date: string }[]; durability: { date: string }[] } }>("/api/trends?range=all");
     for (const rows of [logged.log.fuel, logged.log.durability]) {
@@ -651,6 +654,23 @@ describe("api", () => {
     const sh = await g<S2>(short.app, `/api/plan/block-suggest?startWeek=${S}`);
     expect(sh.road!.short!.minWeeks).toBe(12);
     expect(sh.road!.lengths).toEqual({ base: 0, build: 4, specific: 4, taper: 2 });
+  });
+
+  it("caps only the first block after a break, not every block planned ahead of it (docs/decisions/fartlek-race-plan-skeleton.md)", async () => {
+    // Nothing run: a break. The block that starts next is the way back; a block after it starts from the planned weeks.
+    const db = createDb(":memory:"), a = createApp(db, config);
+    const g = async <T>(p: string) => (await a.request(p)).json() as Promise<T>;
+    const S = addDays(weekStartOf(todayIn("Europe/Stockholm"), "monday"), 7);
+    await a.request("/api/settings");
+    await a.request("/api/races", json({ name: "Halvan", date: addDays(S, 19 * 7 + 5), distanceKm: 21.0975, priority: "A" }));
+    type Sug = { suggestion: { weeks: { items: unknown[]; role: string }[] }; racePlan: { chunks: { weeks: number; kind: string; blockKind?: string }[]; now: number } | null; replaces: { id: number }[]; seed: { backKm?: number | null } };
+    const first = await g<Sug>(`/api/plan/block-suggest?startWeek=${S}`);
+    const n = first.suggestion.weeks.length;
+    const next = addDays(S, n * 7);
+    const blocks = first.racePlan!.chunks.slice(0, first.racePlan!.now).map((c) => ({ weeks: c.weeks, kind: c.blockKind ?? c.kind }));
+    const r = await a.request("/api/plan/block-suggest", json({ startWeek: S, weeks: first.suggestion.weeks.map((w) => w.items), roles: first.suggestion.weeks.map((w) => w.role), blocks, replace: first.replaces.map((x) => x.id) }));
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect((await g<Sug>(`/api/plan/block-suggest?startWeek=${next}`)).seed.backKm ?? null).toBeNull();
   });
 
   it("re-plans the weeks after an A half inside a block as recovery, not lighter (docs/decisions/fartlek-post-race-recovery.md)", async () => {

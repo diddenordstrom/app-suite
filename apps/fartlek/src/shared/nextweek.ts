@@ -67,6 +67,8 @@ export const NEXT = {
   moreDaysKm: 30,
   /** No session is planned shorter than this (a long run, a recovery week's long run, a double). */
   easyMinKm: 3,
+  /** A week's rest this far under `easyMinKm` is planned as an easy run of `easyMinKm` rather than left out. */
+  easyLiftKm: 1,
   /**
    * An easy run is at least this many minutes at easy pace (`easyFloorKm`), or `easyFloorFallbackKm` without one: a week
    * that can't fill its run days at that length leaves a day free, so the others grow towards medium-long runs instead of
@@ -129,6 +131,18 @@ export const NEXT = {
   tempo: { share: 0.25, minKm: 3, maxKm: 5, fromKm: 8, racePlus: 10, raceWeeks: 16 },
   /** Re-entry, up to a load already handled (the tolerance): at most this on the growth base a week. */
   reentryGrowth: 1.3,
+  /**
+   * The first week after a short break (the week before empty, a run week in the three before) may be this share of the tolerance
+   * (`RACE_PLAN.back.share` reads it too): the empty weeks in the growth base made it 40 % of the level before a two-week holiday
+   * (docs/decisions/fartlek-edge-life.md).
+   */
+  breakShare: 0.7,
+  /**
+   * The spike rule's 30 days (`spikeDays`) don't count days in a stretch of more than `RACE_PLAN.back.absorbDays` without a run,
+   * when those come to this many or fewer: two weeks away don't drop the long run from before them; a longer stop is a real
+   * break, and the long run starts again (docs/decisions/fartlek-edge-life.md).
+   */
+  spikeBreakDays: 21,
   /** Weeks under this km keep their threshold session shorter than the ladder's first rung (a new runner's small weeks). */
   floorFromKm: 20,
   /** Easy runs a week that end with strides (6 × 20 s): speed and economy for almost no load. */
@@ -262,17 +276,23 @@ export const GYM_MIN = 60;
  * goes on them, and a quality session is not put on the day after gym when another day will do.
  */
 export interface ExtraDays { gym: number[]; cross: { day: number; min: number }[];
-  /** Whether a short easy run may go after gym ("gym") or after gym and cross-training ("all") when the run days don't hold the week. */
+  /**
+   * Whether a short easy run may go after gym ("gym"), after gym and cross-training ("all"), or also as a second run on a run day
+   * ("runs", docs/decisions/fartlek-volume-doubles.md) when the run days don't hold the week.
+   */
   doubles?: DoublesMode }
-export type DoublesMode = "off" | "gym" | "all";
+export type DoublesMode = "off" | "gym" | "all" | "runs";
 
 /** The days a double may go on this week: gym days, then cross-training days when allowed; never the day before the long run. */
 function doubleDays(seed: Pick<WeekSeed, "extra" | "longRunDay">, days: ISODate[], longDay: ISODate): ISODate[] {
   const x = seed.extra;
   if (!x?.doubles || x.doubles === "off") return [];
-  const wds = [...x.gym, ...(x.doubles === "all" ? x.cross.map((c) => c.day) : [])];
+  const wds = [...x.gym, ...(x.doubles === "all" || x.doubles === "runs" ? x.cross.map((c) => c.day) : [])];
   const before = addDays(longDay, -1);
-  return wds.map((wd) => days.find((d) => weekday(d) === wd)).filter((d): d is ISODate => !!d && d !== before && d !== longDay);
+  const extra = wds.map((wd) => days.find((d) => weekday(d) === wd)).filter((d): d is ISODate => !!d);
+  // "runs": every run day can take a short second run too, after the gym and cross-training days.
+  const runs = x.doubles === "runs" ? days.filter((d) => !extra.includes(d)) : [];
+  return [...extra, ...runs].filter((d) => d !== before && d !== longDay);
 }
 /** The weekdays an `ExtraDays` takes from running. */
 export const extraDaysOf = (x: ExtraDays | null | undefined) => (x ? [...new Set([...x.gym, ...x.cross.map((c) => c.day)])] : []);
@@ -285,7 +305,8 @@ export interface SuggestItem {
 }
 
 /** The short easy run of a double, after gym or cross-training. */
-export const DOUBLE = { km: 5 } as const;
+/** A double's km: after gym or cross-training, and as a second run on a run day ("runs"). */
+export const DOUBLE = { km: 5, runKm: 8 } as const;
 
 /**
  * Which session is a day's second: a gym or cross-training session stays the day's own, a run beside it is the double;
@@ -594,7 +615,24 @@ export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
  * Most km the week can have: +10 % on the week before, or on the mean of the 3 weeks before when that is
  * higher (so one short week doesn't shrink the next), and always inside the ramp cap.
  */
-export function weekCap(kmBefore: number[]): number {
+/**
+ * The km before a week with a lighter week counted at the level before it (docs/decisions/fartlek-peak-line.md): a week under
+ * `LIGHTER_SHARE` of the week before it, alone (the last week, or one the next week climbs back from), is a step down to recover,
+ * not a lower base. Several low weeks in a row are a new level, and a week of 0 (a break) stays 0.
+ */
+const LIGHTER_SHARE = 0.85;
+export function liftLighter(kmBefore: number[]): number[] {
+  const out = [...kmBefore];
+  for (let j = 1; j < kmBefore.length; j++) {
+    const low = (k: number) => k < kmBefore[j - 1] * LIGHTER_SHARE;
+    // A lone low week: the last one, or one the next week climbs back from. Several low weeks in a row are a new level.
+    if (kmBefore[j] > 0 && low(kmBefore[j]) && (j === kmBefore.length - 1 || !low(kmBefore[j + 1]))) out[j] = kmBefore[j - 1];
+  }
+  return out;
+}
+
+export function weekCap(before: number[]): number {
+  const kmBefore = liftLighter(before);
   const s3 = kmBefore.slice(-3).reduce((a, b) => a + b, 0);
   const ramp = (COACH.rampCap * s3) / (4 - COACH.rampCap);
   const base = growthBase(kmBefore).base;
@@ -612,7 +650,8 @@ export function growthBase(kmBefore: number[]): { base: number; on: "week" | "me
  * Most km a week can have, for the week and the block alike. Up to the tolerated peak (`toleranceKm`) it is re-entry to a load already handled: up to
  * +30 % on the growth base and a ramp up to `rampRisk`. Above it the careful cap (+10 %, ramp 1.3) holds.
  */
-export function weekCapWith(kmBefore: number[], tolKm: number): { cap: number; reentry: boolean } {
+export function weekCapWith(before: number[], tolKm: number): { cap: number; reentry: boolean } {
+  const kmBefore = liftLighter(before);
   const last3 = kmBefore.slice(-3);
   const prev = last3.at(-1) ?? 0;
   // A week may always hold the level of the one before, even when a break keeps the ramp low.
@@ -622,7 +661,10 @@ export function weekCapWith(kmBefore: number[], tolKm: number): { cap: number; r
     // After a break (an empty week in the window) the ramp says nothing about a load already handled.
     const breakIn = last3.some((k) => k <= 0);
     const ramp = breakIn ? Infinity : (COACH.rampRisk * s3) / (4 - COACH.rampRisk);
-    const re = Math.min(tolKm, growthBase(kmBefore).base * NEXT.reentryGrowth, Math.max(prev, ramp));
+    // The first week after a short break (the week before empty, a run week in the three before) may be `breakShare` of the load
+    // already handled: the empty weeks don't pull its base down. Back from a longer stop, or once back, the growth base rules.
+    const firstBack = prev <= 0 && last3.some((k) => k > 0);
+    const re = Math.min(tolKm, Math.max(growthBase(kmBefore).base * NEXT.reentryGrowth, firstBack ? tolKm * NEXT.breakShare : 0), Math.max(prev, ramp));
     if (re > normal) return { cap: re, reentry: true };
   }
   return { cap: normal, reentry: false };
@@ -632,7 +674,8 @@ export function weekCapWith(kmBefore: number[], tolKm: number): { cap: number; r
  * Most km a build or specific week of an A marathon's plan can have: `COACH.marathonGrowth` on the growth base, at most
  * `COACH.marathonTwoWeeks` over the growth base a week earlier, inside the km ramp; never under the careful cap (`weekCapWith`).
  */
-export function marathonWeekCap(kmBefore: number[], tolKm: number): { cap: number; reentry: boolean } {
+export function marathonWeekCap(before: number[], tolKm: number): { cap: number; reentry: boolean } {
+  const kmBefore = liftLighter(before);
   const careful = weekCapWith(kmBefore, tolKm);
   const last3 = kmBefore.slice(-3);
   const s3 = last3.reduce((a, b) => a + b, 0);
@@ -934,6 +977,9 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
   // the last ones stay free.
   let easyDays = others.filter((d) => !thrDays.includes(d));
   let rest = total - used;
+  // A rest just under the shortest run becomes that run (a small week ends at most `easyLiftKm` over its target), so a small
+  // lighter week isn't left 2–3 km under it with a run day free (docs/decisions/fartlek-small-weeks.md).
+  if (easyDays.length && rest > 0 && rest < NEXT.easyMinKm && rest >= NEXT.easyMinKm - NEXT.easyLiftKm) rest = NEXT.easyMinKm;
   const floor = easyFloorKm(seed.refs);
   const easyMax = Math.max(floor, tune().easy.ofLong * items[0].km);
   // As many easy runs as keep each under its share of the long run, and at least as many as the week's volume
@@ -952,8 +998,9 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
   if (dbl.length && rest > 0) {
     const missing = want - easyDays.length;
     const short = rest - easyDays.length * most;
-    let k = Math.min(dbl.length, Math.max(missing, short > tune().shortKm ? Math.ceil(short / DOUBLE.km) : 0));
-    const km = k > 0 ? Math.min(DOUBLE.km, half(rest / (easyDays.length + k))) : 0;
+    const size = seed.extra?.doubles === "runs" ? DOUBLE.runKm : DOUBLE.km;
+    let k = Math.min(dbl.length, Math.max(missing, short > tune().shortKm ? Math.ceil(short / size) : 0));
+    const km = k > 0 ? Math.min(size, half(rest / (easyDays.length + k))) : 0;
     if (km < NEXT.easyMinKm) k = 0;
     for (const d of dbl.slice(0, k)) items.push({ date: d, type: "easy", km, durationMin: null, steps: null, double: true });
     rest -= k * km;

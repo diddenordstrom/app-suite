@@ -22,7 +22,7 @@ export interface ScenarioChange {
   /** The rhythm where no race decides it. */
   rhythm?: "1:1" | "2:1" | "3:1";
   gymDays?: number[];
-  doubles?: "off" | "gym" | "all";
+  doubles?: "off" | "gym" | "all" | "runs";
   /** Absence periods added to the runner's own. */
   awayAdd?: AwayPeriod[];
   /** The ids of the runner's absence periods left out. */
@@ -35,7 +35,7 @@ export interface ScenarioInput {
   runDays?: number[];
   longRunDay?: number;
   gymDays?: number[];
-  doubles?: "off" | "gym" | "all";
+  doubles?: "off" | "gym" | "all" | "runs";
   rhythm?: "1:1" | "2:1" | "3:1";
   start?: ISODate;
   race?: { inWeeks: number; peakKm?: number };

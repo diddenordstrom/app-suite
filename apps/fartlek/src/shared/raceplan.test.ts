@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
 import { blockWeekCap, raceChunks, RECOVERY } from "./blockplan";
 import { tune } from "./tuning";
-import { chunkKind, longTrack, otherRacesIn, phaseLengths, phaseOfWeeks, projectSkeleton, raceKindOf, suggestedCap, trackShortOf, wipOf, type PlanPhase, type RaceKind, type SkeletonInput } from "./raceplan";
+import { chunkKind, longTrack, otherRacesIn, phaseLengths, phaseOfWeeks, projectSkeleton, RACE_PLAN, raceKindOf, reachOf, suggestedCap, trackShortOf, weeksToReach, wipOf, type PlanPhase, type RaceKind, type SkeletonInput } from "./raceplan";
 
 // docs/decisions/fartlek-race-plan-skeleton.md
 const floorHalf = (n: number) => Math.floor(n * 2) / 2;
@@ -99,13 +99,12 @@ describe("projectSkeleton", () => {
       // The long run follows the marathon's track (docs/decisions/fartlek-marathon-long-run-plan.md): 26 km at wip 14, 28 at 12, 30 at
       // 9, 6 and 4 (the week carries what it can at half), 40 % of the week between. Lighter weeks at
       // 15, 11, 7 and 3 weeks out; the one right before the taper keeps 90 % (docs/decisions/fartlek-peak-week.md).
-      "16 b 45 20", "15 l 31 14", "14 b 45 22", "13 b 49.5 24", "12 b 54 26.5", "11 l 37.5 16", "10 b 51.5 25.5", "9 b 56.5 28",
-      "8 b 59 23.5", "7 l 41 17", "6 b 59 29.5", "5 b 61.5 24.5", "4 b 64.5 29.5", "3 l 58 26.5", "2 taper 45 18.5", "1 race 32 null",
-      "rec recovery 9.5 3", "rec recovery 29 8.5", "rec recovery 41.5 12", "rec recovery 51.5 15",
+      "16 b 45 20", "15 l 31 14", "14 b 49.5 22", "13 b 54 24", "12 b 57 26.5", "11 l 39.5 16.5", "10 b 60 27.5", "9 b 63.5 30", "8 b 67 27", "7 l 46.5 18.5", "6 b 70.5 32", "5 b 70.5 28", "4 b 70.5 32", "3 l 63 29", "2 taper 49 19.5", "1 race 35 null", "rec recovery 10.5 3", "rec recovery 31.5 9", "rec recovery 45.5 13.5", "rec recovery 56 16",
     ]);
     expect(sk.weeks.map((w) => w.phase)).toEqual([...Array(4).fill("base"), ...Array(6).fill("build"), ...Array(4).fill("specific"), "taper", "race", ...Array(4).fill("recovery")]);
-    expect(sk.peakKm).toBe(64.5);
-    expect(sk.longPeak).toEqual({ weekStart: "2027-02-08", km: 29.5, wip: 6 });
+    // The line stops 25.5 km over the proven 45 km (RACE_PLAN.lineTop, docs/decisions/fartlek-volume-doubles.md).
+    expect(sk.peakKm).toBe(70.5);
+    expect(sk.longPeak).toEqual({ weekStart: "2027-02-08", km: 32, wip: 6 });
   });
 
   it("holds the long run in the weeks before the taper", () => {
@@ -270,5 +269,28 @@ describe("the marathon's long-run track (docs/decisions/fartlek-marathon-long-ru
     expect(trackShortOf(weeks(26), [])).toEqual([{ wip: 6, target: 30, reached: 26 }]);
     // A week already run is not judged.
     expect(trackShortOf(weeks(26).map((w) => ({ ...w, source: "done" })), [])).toEqual([]);
+  });
+});
+
+describe("reach (docs/decisions/fartlek-reach.md)", () => {
+  const road = (km: number, longKm: number, n: number) => Array.from({ length: n }, (_, i) => ({ km: i === n - 3 ? km : km * 0.8, longKm: i === n - 3 ? longKm : longKm * 0.8 }));
+
+  it("counts the weeks a runner needs from their level, on the engine's growth", () => {
+    // From nothing, a marathon takes about 31 weeks and a half about 19; a 40 km runner with 15 km long runs needs about 15.
+    expect(weeksToReach("marathon", 0, 0)).toBeGreaterThanOrEqual(28);
+    expect(weeksToReach("half", 0, 0)).toBeGreaterThanOrEqual(16);
+    expect(weeksToReach("marathon", 40, 15.5)).toBeLessThanOrEqual(16);
+    // Already there: only the weeks to hold the long-run peak before the race.
+    expect(weeksToReach("marathon", 60, 30)).toBe(RACE_PLAN.longPeak.marathon.by);
+  });
+
+  it("says so when the road falls short and the race is too close, not when the count says it is near enough", () => {
+    const short = reachOf("marathon", road(33, 11.5, 16), 16);
+    expect(short).toMatchObject({ kind: "marathon", peakKm: 33, longKm: 11.5, need: RACE_PLAN.reach.marathon });
+    expect(short!.weeksNeeded).toBeGreaterThan(16);
+    // Reached: nothing to say.
+    expect(reachOf("marathon", road(61, 30, 16), 16)).toBeNull();
+    // Short in the projection, but a 40 km runner 16 weeks out has the time: the blocks get there.
+    expect(reachOf("marathon", [{ km: 40, longKm: 15.5 }, { km: 55, longKm: 22 }], 16)).toBeNull();
   });
 });

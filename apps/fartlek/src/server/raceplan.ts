@@ -4,14 +4,13 @@ import type { Db } from "./db";
 import * as t from "./db/schema";
 import * as repo from "./repo";
 import { stepRefs, type Ctx } from "./analysis";
-import { breakBefore, longestRun, weeksBefore } from "./routes/blocks";
+import { breakBefore, longestRun, spikeFrom, weeksBefore } from "./routes/blocks";
 import { perfData, racePrediction } from "./performance";
 import { addDays, daysBetween, weekStartOf, type ISODate } from "../shared/dates";
 import { BLOCK, noLighterAfterRace, tolerance, withRecovery, recoveryRoles, recoveryRow, RECOVERY, type WeekRole } from "../shared/blockplan";
-import { NEXT } from "../shared/nextweek";
 import { RACE_PHASE } from "../shared/racephase";
 import {
-  bandsOf, otherRacesIn, phaseLengths, phaseOfWeeks, projectSkeleton, RACE_PLAN, raceKindOf, racePaceFromOf, suggestedCap, trackShortOf, wipOf,
+  bandsOf, otherRacesIn, phaseLengths, phaseOfWeeks, projectSkeleton, RACE_PLAN, raceKindOf, racePaceFromOf, reachOf, suggestedCap, trackShortOf, wipOf,
   type OtherRace, type PlanPhase, type RaceKind, type RaceRoad, type RoadWeek, type Skeleton, type SkeletonInput,
 } from "../shared/raceplan";
 import type { Race } from "../shared/types";
@@ -91,7 +90,7 @@ export function skeletonInputs(ctx: Ctx, pr: { race: Race; kind: RaceKind }, fir
   const builds = blockWeeks.filter((w) => w.role === "build").map((w) => w.km);
   const sinceStart = planStart < nextWeek ? weeksBefore(ctx, nextWeek, Math.max(0, Math.round(daysBetween(planStart, nextWeek) / 7)), { planned: false }).map((w) => w.km) : [];
   const longestKm = Math.max(
-    longestRun(ctx, addDays(firstWeek, -NEXT.spikeDays), addDays(ctx.today, -1), [], { planned: false }),
+    longestRun(ctx, spikeFrom(ctx, firstWeek), addDays(ctx.today, -1), [], { planned: false }),
     ...blockWeeks.map((w) => w.longKm ?? 0),
   );
   const { honoured } = otherRacesIn(othersOf(ctx, pr, planStart), pr.race.date, [planStart]);
@@ -228,6 +227,8 @@ export function roadFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, o: { planS
     return at != null && trackShort.some((s) => at > s.wip && at <= s.wip + RACE_PLAN.track.raceBeforeWeeks);
   })?.name ?? null;
   const provenKm = tolerance(weeksBefore(ctx, addDays(running, 7), BLOCK.tolerance.lookbackWeeks, { planned: false })).peakKm;
+  // A road that never gets the runner ready says so (docs/decisions/fartlek-reach.md).
+  const reach = reachOf(pr.kind, weeks, wipOf(o.planStart, pr.race.date));
   const computed = rows.map((r) => r.computedOn).sort().at(-1) ?? null;
   return {
     race: { id: pr.race.id, name: pr.race.name, date: pr.race.date, distanceKm: pr.race.distanceKm, kind: pr.kind, goalSeconds: pr.race.goalSeconds },
@@ -238,7 +239,9 @@ export function roadFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, o: { planS
       ...(trackShort.length ? ["longTrackShort" as const] : []),
       ...(awayTaper ? ["awayTaper" as const] : []),
       ...(awayKeyLong ? ["awayKeyLong" as const] : []),
+      ...(reach ? ["reach" as const] : []),
     ],
+    reach,
     trackShort, trackShortRace,
     others: o.others.map((x) => ({ name: x.name, date: x.date, close: close.includes(x) })),
     cap: { km: pr.race.peakKm, suggestedKm: suggestedCap(provenKm, pr.kind), provenKm, factor: RACE_PLAN.capSuggest[pr.kind] },

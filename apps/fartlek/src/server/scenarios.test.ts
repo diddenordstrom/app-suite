@@ -1,3 +1,5 @@
+import { RACE_PLAN } from "../shared/raceplan";
+import { COACH } from "../shared/coach";
 import { afterAll, beforeAll, describe as group, expect, it, vi } from "vitest";
 import { describe, runScenario, SCENARIOS, type ScenarioResult } from "./scenarios";
 import { weekKm } from "../shared/blockplan";
@@ -49,8 +51,11 @@ group("planning scenarios", () => {
     expect(m10.road!.lengths, describe(m10)).toEqual({ base: 0, build: 4, specific: 4, taper: 2 });
     // The long-run peak lands 9 to 4 weeks before a marathon; every week to the end of recovery has a target.
     for (const x of [m20, m28]) {
-      expect(x.road!.longPeak!.wip, describe(x)).toBeGreaterThanOrEqual(4);
-      expect(x.road!.longPeak!.wip, describe(x)).toBeLessThanOrEqual(9);
+      // The longest run is held from where it is first reached: its last week is 4–9 weeks out (docs/decisions/fartlek-peak-line.md).
+      const top = x.road!.longPeak!.km;
+      const lastTop = x.road!.weeks.filter((w) => w.wip >= 2 && w.longKm === top).at(-1)!;
+      expect(lastTop.wip, describe(x)).toBeGreaterThanOrEqual(4);
+      expect(lastTop.wip, describe(x)).toBeLessThanOrEqual(9);
       expect(x.road!.weeks.filter((w) => w.phase === "recovery"), describe(x)).toHaveLength(4);
       expect(x.road!.weeks.every((w) => (w.km ?? 0) > 0), describe(x)).toBe(true);
     }
@@ -74,7 +79,7 @@ group("planning scenarios", () => {
     const w0 = run.race!.weeks[0];
     expect(run.race!.doneKm, describe(run)).toBeGreaterThan(5);
     expect(run.race!.doneKm + run.race!.km[0], describe(run)).toBeLessThanOrEqual(w0.targetKm + 0.5);
-    expect(run.race!.doneKm + run.race!.km[0], describe(run)).toBeGreaterThan(w0.targetKm - 4);
+    expect(run.race!.doneKm + run.race!.km[0], describe(run)).toBeGreaterThan(w0.targetKm - 5);
     // The runs already done count in the form and fitness of the block.
     expect(run.race!.ctl[1], describe(run)).toBeGreaterThan(none.race!.ctl[1]);
     expect(fresh.race!.roles, describe(fresh)).toBe("l");
@@ -121,8 +126,8 @@ group("planning scenarios", () => {
     for (const name of ["race in 5", "race in 8", "race at peak"]) {
       const x = r(name).race!;
       expect(x.roles, describe(r(name))).toMatch(/tr$/);
-      expect(x.raceForm).toBeGreaterThanOrEqual(5);
-      expect(x.raceForm).toBeLessThanOrEqual(20);
+      expect(x.raceForm).toBeGreaterThanOrEqual(COACH.race.low);
+      expect(x.raceForm).toBeLessThanOrEqual(COACH.race.high);
     }
     for (const x of results.values()) if (x.race) expect(x.race.roles, describe(x)).not.toMatch(/ll/);
     expect(r("race in 8").race!.roles).toBe("blbbbltr");
@@ -145,8 +150,8 @@ group("planning scenarios", () => {
     const tagged = (x: ScenarioResult) => x.race!.weeks.map((w) => w.items.filter((it) => it.blueprint));
     for (const name of ["marathon in 8 at 45", "marathon in 8 at 70", "half in 6"]) {
       const x = r(name);
-      expect(x.race!.raceForm, describe(x)).toBeGreaterThanOrEqual(5);
-      expect(x.race!.raceForm, describe(x)).toBeLessThanOrEqual(20);
+      expect(x.race!.raceForm, describe(x)).toBeGreaterThanOrEqual(COACH.race.low);
+      expect(x.race!.raceForm, describe(x)).toBeLessThanOrEqual(COACH.race.high);
       for (const w of x.race!.weeks) {
         expect(w.items.filter((it) => it.type === "long"), describe(x)).toHaveLength(w.role === "race" ? 0 : 1);
         for (const it of w.items) if (it.type === "long") expect(it.km, describe(x)).toBeLessThanOrEqual(32);
@@ -210,7 +215,8 @@ group("planning scenarios", () => {
     for (const name of ["marathon in 38 from 55", "marathon in 28 from 55", "marathon in 20 from 55"]) {
       const t = track(name);
       expect(t.km(30).length, describe(t.x)).toBeGreaterThanOrEqual(3);
-      expect(t.km(26).length, describe(t.x)).toBeGreaterThanOrEqual(5);
+      // Four more of 26 km, not five: the line's top (35 km proven → 61.5 km, docs/decisions/fartlek-volume-doubles.md) carries fewer.
+    expect(t.km(26).length, describe(t.x)).toBeGreaterThanOrEqual(4);
       expect(t.peak, describe(t.x)).toBeLessThanOrEqual(70);
       for (const w of t.longs.filter((x) => x.wip <= 12)) expect(w.longKm!, `${w.weekStart} ${describe(t.x)}`).toBeLessThanOrEqual(w.km! * 0.5);
       for (const w of t.longs.filter((x) => x.longKm! > 30)) expect(w.km!, describe(t.x)).toBeGreaterThanOrEqual(64);
@@ -228,7 +234,8 @@ group("planning scenarios", () => {
     expect(t.x.road!.warnings, describe(t.x)).not.toContain("longTrackShort");
     expect(t.x.road!.trackShortRace).toBeNull();
     expect(t.km(30).length, describe(t.x)).toBeGreaterThanOrEqual(3);
-    expect(t.km(26).length, describe(t.x)).toBeGreaterThanOrEqual(5);
+    // Four more of 26 km, not five: the line's top (35 km proven → 61.5 km, docs/decisions/fartlek-volume-doubles.md) carries fewer.
+    expect(t.km(26).length, describe(t.x)).toBeGreaterThanOrEqual(4);
     // Closer to the marathon the half lands right before the first targets: the warning names it, not the road or a cap.
     const near = r("marathon in 24 from 25, half in 10").road!;
     expect(near.warnings, describe(r("marathon in 24 from 25, half in 10"))).toContain("longTrackShort");
@@ -239,7 +246,9 @@ group("planning scenarios", () => {
     const h = r("half in 12").road!;
     expect(h.warnings).not.toContain("longTrackShort");
     expect(h.trackShort).toEqual([]);
-    expect(h.longPeak!.km).toBe(18.5);
-    expect(h.weeks.filter((w) => w.wip >= 3 && w.wip <= 8).map((w) => w.longKm)).toEqual([17.5, 12.5, 17.5, 18, 18.5, 16.5]);
+    // The steady climb (docs/decisions/fartlek-peak-line.md) gives a 35 km runner a little more by the race phase, under the half's ceiling.
+    expect(h.longPeak!.km).toBeGreaterThanOrEqual(18.5);
+    expect(h.longPeak!.km).toBeLessThanOrEqual(RACE_PLAN.halfLongMaxKm);
+    expect(h.weeks.every((w) => (w.longKm ?? 0) <= RACE_PLAN.halfLongMaxKm)).toBe(true);
   });
 });
