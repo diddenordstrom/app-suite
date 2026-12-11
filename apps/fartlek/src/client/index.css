@@ -80,3 +80,16 @@ html[data-slide="prev"]::view-transition-new(slide-rest) { animation-name: vt-in
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Fartlek Wrapped's cover comes in once on open (pages/Wrapped.tsx); everything after follows the scroll. */
+@keyframes wr-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes wr-spin { from { opacity: 0; transform: rotate(-120deg) scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes wr-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
+.wr-in-1 { animation: wr-spin 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.wr-in-2 { animation: wr-up 700ms 250ms ease-out both; }
+.wr-in-3 { animation: wr-up 700ms 450ms ease-out both; }
+.wr-in-4 { animation: wr-up 700ms 700ms ease-out both; }
+.wr-bob { animation: wr-bob 1.6s ease-in-out infinite; }
+.wr-scroll { scrollbar-width: none; }
+.wr-scroll::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { .wr-in-1, .wr-in-2, .wr-in-3, .wr-in-4, .wr-bob { animation: none; } }
