@@ -30,4 +30,4 @@ Settled in a chat on 2026-12-11, when runners who are not self-coached (beginner
 ## Open
 
 - A no-history beginner's first block starts with a lighter week and a threshold session in week one (the one method for every runner, [goal to plan](fartlek-goal-to-plan.md)). Whether a beginner should get easy runs only for the first weeks is worth its own look.
-- **Strava as a source of runs** (no HRV, sleep or resting HR). Passed over twice before ([connections](fartlek-connectors.md), [calendar feed](fartlek-calendar-feed.md)) because runners with a watch already reach Fartlek through Garmin or intervals.icu. Runners who only record with the Strava phone app change that; the cost is the paid developer tier, the single-athlete limit until Strava reviews the app, and its terms on data use.
+- ~~Strava as a source of runs~~: settled on 2026-12-11 for runners who only record with the Strava app; the start wizard offers it when the server has a Strava app. See [fartlek-strava](fartlek-strava.md).

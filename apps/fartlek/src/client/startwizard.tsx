@@ -3,7 +3,7 @@ import { BusyButton, Button, Dialog, ErrorText, Field, FieldGroup, Input, cn, us
 import { onboardingTour } from "./guide";
 import { autoPlan } from "./autoplan";
 import { RacePicker } from "./racepicker";
-import { api, useAction } from "./http";
+import { api, useAction, useApi } from "./http";
 import { useSettings } from "./prefs";
 import { t, WEEKDAY_LONG } from "./i18n";
 import { WeekDaysEditor, weekDaysValid, weekOrder, type WeekDays } from "./weekdays";
@@ -11,7 +11,7 @@ import { PROFILES } from "@/shared/profile";
 import { addDays, todayIn } from "@/shared/dates";
 import { LEVELS, type Approach, type Level, type Settings } from "@/shared/types";
 
-type Source = "garmin" | "intervals" | "self";
+type Source = "garmin" | "intervals" | "strava" | "self";
 /** A welcome page first, then one question per page. */
 const STEPS = ["welcome", "level", "approach", "race", "week", "gym", "data", "done"] as const;
 /** The pages with a question: all but the welcome and the last, which only asks about the tour. */
@@ -55,6 +55,8 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
   const [raceDate, setRaceDate] = useState("");
   const [days, setDays] = useState<WeekDays>(settings.level ? settings : daysOf(level, settings));
   const [source, setSource] = useState<Source>("self");
+  // Strava shows up only on a server with a Strava app (docs/decisions/fartlek-strava.md).
+  const stravaOn = !!useApi<{ available: boolean }>("/strava").data?.available;
   const today = todayIn(settings.timezone);
 
   const pickLevel = (l: Level) => { setLevel(l); setDays(daysOf(l, settings)); };
@@ -91,7 +93,7 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
       return;
     }
     // A full load, so every page reads the new settings; Settings opens on the watch connections.
-    location.assign(source !== "self" ? "/settings" : planned ? "/" : "/plan?create=1");
+    location.assign(source === "strava" ? "/settings#addon-strava" : source !== "self" ? "/settings" : planned ? "/" : "/plan?create=1");
   });
 
   return (
@@ -173,7 +175,7 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
           <>
             <p className="text-sm text-muted-foreground">{t("wizard.data.text")}</p>
             <Choice label={t("wizard.data.title")} value={source} onChange={setSource}
-              options={(["garmin", "intervals", "self"] as const).map((s) => ({ value: s, title: t(`wizard.data.${s}`), text: t(`wizard.data.${s}Text`) }))} />
+              options={(stravaOn ? ["garmin", "intervals", "strava", "self"] as const : ["garmin", "intervals", "self"] as const).map((s) => ({ value: s, title: t(`wizard.data.${s}`), text: t(`wizard.data.${s}Text`) }))} />
           </>
         )}
 

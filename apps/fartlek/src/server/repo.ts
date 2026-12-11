@@ -378,6 +378,25 @@ export function deleteManual(db: Db, userId: number, id: string) {
 }
 
 /**
+ * Remove everything that came from Strava (`strava:` activities with their laps, stream, splits and notes, and
+ * Strava's shoes) when the runner disconnects it: Strava's API terms ask for its data to go when access ends
+ * (docs/decisions/fartlek-strava.md). Pain entries, races and sessions keep their own rows, unlinked.
+ */
+export function deleteStravaData(db: Db, userId: number): number {
+  const p = "strava:%";
+  return db.transaction((tx) => {
+    for (const tbl of [t.laps, t.streams, t.activityFiles, t.bestEfforts, t.activityBands, t.activityWeather, t.activitySplits, t.activityLogs]) {
+      tx.delete(tbl).where(and(eq(tbl.userId, userId), like(tbl.activityId, p))).run();
+    }
+    tx.update(t.painEntries).set({ activityId: null }).where(and(eq(t.painEntries.userId, userId), like(t.painEntries.activityId, p))).run();
+    tx.update(t.races).set({ activityId: null }).where(and(eq(t.races.userId, userId), like(t.races.activityId, p))).run();
+    tx.update(t.workouts).set({ manualActivityId: null }).where(and(eq(t.workouts.userId, userId), like(t.workouts.manualActivityId, p))).run();
+    tx.delete(t.shoes).where(and(eq(t.shoes.userId, userId), eq(t.shoes.source, "strava"))).run();
+    return tx.delete(t.activities).where(and(eq(t.activities.userId, userId), like(t.activities.id, p))).run().changes;
+  });
+}
+
+/**
  * Give an activity a new id, with everything written about it (laps, files, notes, pain, races, splits).
  * The sync uses it to turn an uploaded run into the synced one instead of adding it twice.
  */

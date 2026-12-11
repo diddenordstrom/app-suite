@@ -19,6 +19,11 @@ export interface Config extends AuthConfig {
   garminRelaySecret: string | null;
   intervalsBaseUrl: string;
   /**
+   * Strava's OAuth app (docs/decisions/fartlek-strava.md), from STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET. Null
+   * when they aren't set: Connections then has no Strava row. STRAVA_BASE_URL is for tests.
+   */
+  strava: { baseUrl: string; clientId: string; clientSecret: string } | null;
+  /**
    * Open-Meteo for the weather during runs (docs/decisions/fartlek-weather.md): recent days from the forecast
    * API, older ones from the archive. Each user turns the add-on on in Connections (never in the demo), so
    * nothing is looked up (in tests either) until someone does.
@@ -48,6 +53,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mcpEnabled: auth.authMode !== "demo" && (env.MCP_ENABLED ? env.MCP_ENABLED === "true" : !production),
     privacyController: env.PRIVACY_CONTROLLER?.trim() || null,
     intervalsBaseUrl: (env.INTERVALS_BASE_URL ?? "https://intervals.icu").replace(/\/$/, ""),
+    strava: env.STRAVA_CLIENT_ID?.trim() && readSecret(env, "STRAVA_CLIENT_SECRET")
+      ? { baseUrl: (env.STRAVA_BASE_URL ?? "https://www.strava.com").replace(/\/$/, ""), clientId: env.STRAVA_CLIENT_ID.trim(), clientSecret: readSecret(env, "STRAVA_CLIENT_SECRET")! }
+      : null,
     weather: {
       forecastUrl: (env.OPEN_METEO_URL ?? "https://api.open-meteo.com").replace(/\/$/, ""),
       archiveUrl: (env.OPEN_METEO_ARCHIVE_URL ?? "https://archive-api.open-meteo.com").replace(/\/$/, ""),

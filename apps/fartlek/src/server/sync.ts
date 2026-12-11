@@ -5,9 +5,10 @@ import * as t from "./db/schema";
 import { createCipher } from "@homelab/server-kit";
 import { getFit, getSettings, manualTwin, renameActivity, sameStart, saveDetail } from "./repo";
 import { addDays, localDate, todayIn, type ISODate } from "../shared/dates";
-import { isRunType } from "../shared/types";
+import { isRunType, type Wellness } from "../shared/types";
 import { createGarminProvider, type TokenRelay } from "./providers/garmin";
 import { createIntervalsProvider } from "./providers/intervalsicu";
+import { createStravaProvider } from "./providers/strava";
 import { parseFit } from "./providers/fit";
 import type { Provider, ProviderActivity, ProviderDetail } from "./providers/types";
 import { ensureEfforts } from "./efforts";
@@ -55,7 +56,7 @@ export async function syncVo2max(db: Db, userId: number, provider: Provider, tod
   return n;
 }
 
-const SHOE_SOURCE: Record<string, "garmin" | "intervals" | "demo"> = { garmin: "garmin", "intervals.icu": "intervals", demo: "demo" };
+const SHOE_SOURCE: Record<string, "garmin" | "intervals" | "strava" | "demo"> = { garmin: "garmin", "intervals.icu": "intervals", strava: "strava", demo: "demo" };
 
 /**
  * The runner's shoes from the source's gear, replacing the ones stored before (a pair deleted at the source goes here
@@ -172,29 +173,36 @@ export async function syncProvider(
     }
   }
 
-  const days = opts.wellnessDays ?? 35;
-  const from = addDays(opts.today, -(days - 1));
+  // A source without recovery data (Strava) leaves the stored wellness as it is.
+  if (provider.wellness) res.wellnessDays = await syncWellness(db, userId, provider.wellness.bind(provider), opts.today, opts.wellnessDays ?? 35);
+  res.vo2maxDays = await syncVo2max(db, userId, provider, opts.today);
+  res.shoes = await syncShoes(db, userId, provider);
+  return res;
+}
+
+/** Wellness: last `days` days; today and yesterday always refetched, older days only once. Returns the days written. */
+async function syncWellness(db: Db, userId: number, fetchDays: (dates: ISODate[]) => Promise<Wellness[]>, today: ISODate, days: number): Promise<number> {
+  let n = 0;
+  const from = addDays(today, -(days - 1));
   // A day is "had" once stored; the last week is refetched while it has no sleep score (rows from before sleep was synced).
-  const sleepFrom = addDays(opts.today, -6);
+  const sleepFrom = addDays(today, -6);
   const have = new Set(db.select({ date: t.wellness.date, sleepScore: t.wellness.sleepScore }).from(t.wellness).where(and(eq(t.wellness.userId, userId), gte(t.wellness.date, from))).all()
     .filter((r) => r.sleepScore != null || r.date < sleepFrom).map((r) => r.date));
   const want: ISODate[] = [];
   for (let i = 0; i < days; i++) {
-    const d = addDays(opts.today, -i);
+    const d = addDays(today, -i);
     if (i < 2 || !have.has(d)) want.push(d);
   }
-  const rows = await provider.wellness(want);
+  const rows = await fetchDays(want);
   const now = Date.now();
   for (const date of want) {
     const w = rows.find((x) => x.date === date);
     const vals = { hrvWeeklyAvg: w?.hrvWeeklyAvg ?? null, hrvLastNight: w?.hrvLastNight ?? null, hrvBaselineLow: w?.hrvBaselineLow ?? null,
       restingHr: w?.restingHr ?? null, bodyBatteryMax: w?.bodyBatteryMax ?? null, sleepScore: w?.sleepScore ?? null, fetchedAt: now };
     db.insert(t.wellness).values({ userId, date, ...vals }).onConflictDoUpdate({ target: [t.wellness.userId, t.wellness.date], set: vals }).run();
-    res.wellnessDays++;
+    n++;
   }
-  res.vo2maxDays = await syncVo2max(db, userId, provider, opts.today);
-  res.shoes = await syncShoes(db, userId, provider);
-  return res;
+  return n;
 }
 
 /** The token relay from the config, when GARMIN_TOKEN_URL is set. */
@@ -238,8 +246,34 @@ export const AUTO_SYNC_AFTER_MS = 60 * 60 * 1000;
 
 export type SyncOutcome = { ok: true; result: SyncResult } | { ok: false; error: string };
 
-/** Where a user's runs come from: intervals.icu when its pull is on, else Garmin, else nowhere. */
-export type SourceName = "garmin" | "intervals";
+/** Where a user's runs come from: intervals.icu when its pull is on, else Strava when connected, else Garmin, else nowhere. */
+export type SourceName = "garmin" | "intervals" | "strava";
+
+/** Strava's OAuth app from the config, when STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET are set and this isn't the demo. */
+export const stravaApp = (config: Config) =>
+  config.strava && config.authMode !== "demo" ? config.strava : null;
+
+/** The user's Strava provider, with the tokens kept encrypted in the DB and renewed as they run out. */
+export function stravaProviderFor(db: Db, config: Config, userId: number, fetchFn?: typeof fetch): Provider | null {
+  const app = stravaApp(config);
+  const acc = db.select().from(t.stravaAccounts).where(eq(t.stravaAccounts.userId, userId)).get();
+  if (!app || !acc) return null;
+  const cipher = createCipher(config.masterKey);
+  return createStravaProvider({
+    app,
+    fetchFn,
+    tokens: {
+      get() {
+        const a = db.select().from(t.stravaAccounts).where(eq(t.stravaAccounts.userId, userId)).get() ?? acc;
+        return { access: cipher.decrypt(a.accessEnc), refresh: cipher.decrypt(a.refreshEnc), expiresAt: a.expiresAt };
+      },
+      set(tok) {
+        db.update(t.stravaAccounts).set({ accessEnc: cipher.encrypt(tok.access), refreshEnc: cipher.encrypt(tok.refresh), expiresAt: tok.expiresAt })
+          .where(eq(t.stravaAccounts.userId, userId)).run();
+      },
+    },
+  });
+}
 
 /** The user's intervals.icu provider when the pull is on. */
 export function intervalsProviderFor(db: Db, config: Config, userId: number): Provider | null {
@@ -258,9 +292,10 @@ export function intervalsProviderFor(db: Db, config: Config, userId: number): Pr
  * Runs syncs so a user never has two going at once: a second request (another tab, the auto sync
  * and the button) joins the one in flight. Also decides whether a visit is due an automatic sync;
  * attempts are remembered in memory, so a failing source isn't retried on every page view.
- * The source is intervals.icu when its pull is on, else Garmin (docs/decisions/fartlek-connectors.md).
+ * The source is intervals.icu when its pull is on, else Strava when connected, else Garmin
+ * (docs/decisions/fartlek-connectors.md, docs/decisions/fartlek-strava.md).
  */
-export function createSyncRunner(db: Db, config: Config, now: () => number = Date.now) {
+export function createSyncRunner(db: Db, config: Config, now: () => number = Date.now, fetchFn?: typeof fetch) {
   const inFlight = new Map<number, Promise<SyncOutcome>>();
   const lastAttempt = new Map<number, number>();
 
@@ -268,12 +303,16 @@ export function createSyncRunner(db: Db, config: Config, now: () => number = Dat
   function source(userId: number): { name: SourceName; lastSyncAt: number | null; lastError: string | null } | null {
     const icu = db.select().from(t.intervalsAccounts).where(eq(t.intervalsAccounts.userId, userId)).get();
     if (icu?.pull) return { name: "intervals", lastSyncAt: icu.lastSyncAt, lastError: icu.syncError };
+    const st = stravaApp(config) ? db.select().from(t.stravaAccounts).where(eq(t.stravaAccounts.userId, userId)).get() : null;
+    if (st) return { name: "strava", lastSyncAt: st.lastSyncAt, lastError: st.syncError };
     const g = db.select().from(t.garminAccounts).where(eq(t.garminAccounts.userId, userId)).get();
     return g ? { name: "garmin", lastSyncAt: g.lastSyncAt, lastError: g.lastError } : null;
   }
 
   function mark(userId: number, name: SourceName, ok: boolean, error: string | null) {
-    if (name === "intervals") {
+    if (name === "strava") {
+      db.update(t.stravaAccounts).set(ok ? { lastSyncAt: now(), syncError: null } : { syncError: error }).where(eq(t.stravaAccounts.userId, userId)).run();
+    } else if (name === "intervals") {
       db.update(t.intervalsAccounts).set(ok ? { lastSyncAt: now(), syncError: null } : { syncError: error }).where(eq(t.intervalsAccounts.userId, userId)).run();
     } else {
       db.update(t.garminAccounts).set(ok ? { lastSyncAt: now(), lastError: null } : { lastError: error }).where(eq(t.garminAccounts.userId, userId)).run();
@@ -296,6 +335,7 @@ export function createSyncRunner(db: Db, config: Config, now: () => number = Dat
     const src = source(userId);
     const provider = given !== undefined ? given
       : src?.name === "intervals" ? intervalsProviderFor(db, config, userId)
+      : src?.name === "strava" ? stravaProviderFor(db, config, userId, fetchFn)
       : src?.name === "garmin" ? garminProviderFor(db, config, userId) : null;
     if (!provider) return null;
     const name: SourceName = src?.name ?? "garmin";

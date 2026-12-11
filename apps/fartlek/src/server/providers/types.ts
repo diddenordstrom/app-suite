@@ -1,7 +1,7 @@
 import type { ISODate } from "../../shared/dates";
 import type { Lap, Stream, Wellness } from "../../shared/types";
 
-/** Ingestion sits behind this interface (D19): Garmin first; Strava and FIT upload can be added later. */
+/** Ingestion sits behind this interface (D19): Garmin, intervals.icu, Strava and FIT upload. */
 export interface ProviderActivity {
   id: string;
   name: string;
@@ -26,7 +26,8 @@ export interface Provider {
   /** Newest first. Page 0 is the latest. */
   activities(page: number): Promise<ProviderActivity[]>;
   detail(id: string): Promise<ProviderDetail>;
-  wellness(dates: ISODate[]): Promise<Wellness[]>;
+  /** Recovery per day. Left out by a source that has none (Strava): the stored wellness is then left alone. */
+  wellness?(dates: ISODate[]): Promise<Wellness[]>;
   /**
    * Only add activities, never change ones already stored: for a fallback source (intervals.icu) whose
    * numbers differ a little from Garmin's own, so switching source doesn't rewrite history.

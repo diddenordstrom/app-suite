@@ -14,6 +14,7 @@ import { activityRoutes } from "./routes/activities";
 import { overviewRoutes } from "./routes/overview";
 import { createSyncRunner } from "./sync";
 import { intervalsRoutes } from "./routes/intervals";
+import { stravaRoutes } from "./routes/strava";
 import { templateRoutes } from "./routes/templates";
 import { awayRoutes } from "./routes/away";
 import { sameSessionRoutes } from "./routes/samesession";
@@ -30,7 +31,7 @@ import { weatherRoutes } from "./weather";
 
 /** The long-lived pieces the routes share with the background jobs in index.ts (the morning notification). */
 export function createServices(db: Db, config: Config, deps: { fetch?: typeof fetch; pusher?: IntervalsPusher } = {}) {
-  const syncer = createSyncRunner(db, config);
+  const syncer = createSyncRunner(db, config, Date.now, deps.fetch);
   const push = createPush(db, config, { pushSubscriptions, pushKeys }, { cipher: createCipher(config.masterKey) });
   return { syncer, push, morning: createMorning(db, push, syncer), pusher: deps.pusher ?? createIntervalsPusher(db, config, deps.fetch) };
 }
@@ -61,7 +62,7 @@ export function createApp(db: Db, config: Config, deps: { fetch?: typeof fetch; 
   // Any change may touch the plan; the intervals.icu push compares and only sends what changed.
   authed.use("*", async (c, next) => {
     await next();
-    if (config.authMode === "demo" || c.req.path.startsWith("/api/intervals") || c.req.path.startsWith("/api/push") || c.req.path.startsWith("/api/calendar") || c.req.path.startsWith("/api/weather")) return;
+    if (config.authMode === "demo" || c.req.path.startsWith("/api/intervals") || c.req.path.startsWith("/api/strava") || c.req.path.startsWith("/api/push") || c.req.path.startsWith("/api/calendar") || c.req.path.startsWith("/api/weather")) return;
     const userId = c.get("user").id;
     if (c.req.method === "GET") pusher.refreshIfStale(userId);
     else if (c.res.ok) pusher.schedule(userId);
@@ -75,6 +76,7 @@ export function createApp(db: Db, config: Config, deps: { fetch?: typeof fetch; 
   authed.route("/", activityRoutes(db, config));
   authed.route("/", overviewRoutes(db));
   authed.route("/", intervalsRoutes(db, config, pusher));
+  authed.route("/", stravaRoutes(db, config, services.syncer, deps.fetch));
   authed.route("/", templateRoutes(db));
   authed.route("/", sameSessionRoutes(db));
   authed.route("/", tuningRoutes(db, auth.requireAdmin));

@@ -6,7 +6,7 @@ import { BusyButton, Button, ErrorText, Field, Input, Select, useTour } from "./
 import { SyncIcon, fmtAgo, fmtDay } from "./bits";
 import { FitUploadRow } from "./fitupload";
 import { WeatherRow } from "./weatheraddon";
-import { CalendarIcon, ConnectionGroup, ConnectionRow, PulseIcon, WatchIcon } from "./connectionrow";
+import { CalendarIcon, ConnectionGroup, ConnectionRow, PhoneIcon, PulseIcon, WatchIcon } from "./connectionrow";
 import type { GarminInfo } from "./types";
 import { addDays, todayIn } from "@/shared/dates";
 import { lang, locale, t, tn } from "./i18n";
@@ -15,6 +15,7 @@ import { lang, locale, t, tn } from "./i18n";
 const fmtWhen = (ms: number) => new Date(ms).toLocaleString(locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
 interface IntervalsInfo { connected: boolean; athleteName?: string | null; lastPushAt?: number | null; lastError?: string | null; warnings?: string[]; sent?: number; pull?: boolean; lastSyncAt?: number | null; syncError?: string | null }
+interface StravaInfo { available: boolean; connected: boolean; athleteName?: string | null; lastSyncAt?: number | null; syncError?: string | null; isSource?: boolean; missing?: string[] }
 interface PushResult { sent: number; deleted: number; unchanged: number }
 
 /** A link that looks like an outline button. */
@@ -31,7 +32,8 @@ const actionClass = "h-9 text-xs";
 export function Connections() {
   const intervals = useApi<IntervalsInfo>("/intervals");
   const garmin = useApi<GarminInfo>("/garmin");
-  const reloadBoth = () => { void intervals.reload(); void garmin.reload(); };
+  const strava = useApi<StravaInfo>("/strava");
+  const reloadBoth = () => { void intervals.reload(); void garmin.reload(); void strava.reload(); };
   useReloadOnSync(reloadBoth);
   return (
     <section className="space-y-4" aria-labelledby="addons-title">
@@ -42,6 +44,7 @@ export function Connections() {
       <ConnectionGroup title={t("conn.pullGroup")}>
         <GarminRow data={garmin.data} reload={garmin.reload} />
         <IntervalsSourceRow data={intervals.data} reload={reloadBoth} />
+        {strava.data?.available && <StravaRow data={strava.data} reload={reloadBoth} />}
         <FitUploadRow />
         <WeatherRow />
       </ConnectionGroup>
@@ -71,7 +74,7 @@ function GarminRow({ data, reload }: { data: GarminInfo | null | undefined; relo
   const disconnect = useAction(() => api("/garmin", { method: "DELETE" }), () => { setOpen(false); reload(); });
 
   const connected = !!data?.connected;
-  const isSource = connected && data.source !== "intervals";
+  const isSource = connected && data.source === "garmin";
   const refused = connected && !!data.retryAt;
   const failing = connected && (refused || !!data.lastError);
   // Not connected: the steps and the key form show at once, as the first-login tour expects.
@@ -87,7 +90,7 @@ function GarminRow({ data, reload }: { data: GarminInfo | null | undefined; relo
         : isSource ? { tone: "signature", label: t("conn.source") } : { tone: "success", label: t("garmin.connected") }}
       summary={!connected ? t("conn.garminWhat")
         : refused ? <span className="text-warning">{t("conn.garminRefused", { time: fmtWhen(data.retryAt!) })}</span>
-        : !isSource ? t("conn.garminStandby")
+        : !isSource ? t(data.source === "strava" ? "conn.garminStandbyStrava" : "conn.garminStandby")
         : <>
             {t("conn.synced", { ago: fmtAgo(data.lastSyncAt) })}
             {data.keyExpiresOn && <> · <span className={expiring ? "text-warning" : undefined}>
@@ -170,6 +173,78 @@ function IntervalsSourceRow({ data, reload }: { data: IntervalsInfo | null | und
       <p className="text-sm text-muted-foreground">{t("intervals.pullHint")}</p>
       {pulling && (
         <BusyButton variant="outline" busy={setPull.busy} onClick={() => void setPull.run(false)}>{t("conn.backToGarmin")}</BusyButton>
+      )}
+    </ConnectionRow>
+  );
+}
+
+/** What Strava's redirect back to Settings said, from `?strava=`; read once and then cleared from the address. */
+function takeStravaResult(): string | null {
+  const q = new URLSearchParams(location.search);
+  const v = q.get("strava");
+  if (!v) return null;
+  q.delete("strava");
+  history.replaceState(history.state, "", `${location.pathname}${q.size ? `?${q}` : ""}${location.hash}`);
+  return v;
+}
+
+/**
+ * Strava as the source of runs for runners who record with its phone app (docs/decisions/fartlek-strava.md).
+ * Connecting is a full-page trip to Strava's approval page and back. Strava's brand rules ask for its own
+ * "Connect with Strava" button: this orange one stands in until the official artwork is added.
+ */
+function StravaRow({ data, reload }: { data: StravaInfo; reload: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [result] = useState(takeStravaResult);
+  const sync = useSync();
+  const disconnect = useAction(() => api("/strava", { method: "DELETE" }), () => { setOpen(false); reload(); });
+  useEffect(() => {
+    if (result) document.getElementById("addon-strava")?.scrollIntoView({ block: "start" });
+  }, [result]);
+
+  const connected = data.connected;
+  const isSource = connected && !!data.isSource;
+  const connectButton = (
+    <a href="/api/strava/connect" className="inline-flex h-10 items-center justify-center rounded-md bg-[#fc5200] px-4 text-sm font-semibold text-white hover:bg-[#e34a00] focus-visible:outline-2 focus-visible:outline-ring">
+      {t("strava.connect")}
+    </a>
+  );
+
+  return (
+    <ConnectionRow
+      id="addon-strava" icon={<PhoneIcon />} title="Strava"
+      badge={!connected ? null : data.syncError ? { tone: "warning", label: t("addons.needsAttention") }
+        : isSource ? { tone: "signature", label: t("conn.source") } : { tone: "success", label: t("garmin.connected") }}
+      summary={!connected ? t("strava.what") : isSource ? t("conn.synced", { ago: fmtAgo(data.lastSyncAt ?? null) }) : t("strava.standby")}
+      action={!connected ? connectButton : isSource && (
+        <BusyButton variant="outline" className={actionClass} busy={sync.busy} busyLabel={`${t("garmin.syncing")}…`} onClick={() => sync.run()}><SyncIcon />{t("garmin.syncNow")}</BusyButton>
+      )}
+      open={open} onToggle={() => setOpen((o) => !o)}
+      notice={<>
+        {result && result !== "connected" && <ErrorText>{t(`strava.result.${result === "denied" || result === "expired" ? result : "failed"}`)}</ErrorText>}
+        {isSource && (sync.result || sync.error) && <SyncNotice />}
+        {isSource && data.syncError && !sync.error && <ErrorText>{t("garmin.lastError", { error: data.syncError })}</ErrorText>}
+      </>}
+    >
+      {connected ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {data.athleteName && <>{t("intervals.connectedAs", { name: data.athleteName })} </>}{t("strava.connectedHint")}
+          </p>
+          {!!data.missing?.length && <p className="text-sm text-warning">{t("strava.missingScopes")}</p>}
+          <p className="text-sm text-muted-foreground">{t("strava.noAi")}</p>
+          <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+            <span className="text-xs text-muted-foreground">Powered by Strava</span>
+            <BusyButton variant="ghost" className="text-danger" busy={disconnect.busy}
+              onClick={() => { if (window.confirm(t("strava.disconnectConfirm"))) disconnect.run(); }}>{t("intervals.disconnect")}</BusyButton>
+          </div>
+          <ErrorText>{disconnect.error}</ErrorText>
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">{t("strava.intro")}</p>
+          <p className="text-sm text-muted-foreground">{t("strava.noAi")}</p>
+        </>
       )}
     </ConnectionRow>
   );

@@ -10,6 +10,8 @@ import { settingsRoutes } from "./routes/settings";
 import { statsRoutes } from "./routes/stats";
 import type { Services } from "./app";
 import { METHODOLOGY } from "./methodology";
+import { eq } from "drizzle-orm";
+import * as t from "./db/schema";
 
 /**
  * What Claude can read over MCP: a handful of GET routes of the app itself, called with the connected user
@@ -40,7 +42,7 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
   const date = (d: string) => str(`${d} (YYYY-MM-DD)`);
   const schema = (properties: Record<string, unknown> = {}, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
 
-  return [
+  const tools: McpTool[] = [
     {
       name: "get_methodology",
       description: "How Fartlek reads training: what easy score, load, fitness and form mean, the plan's rules and how to read one run. Read this first, before judging sessions.",
@@ -115,4 +117,18 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
       run: async (u) => ({ settings: await get(u, "/settings"), thresholds: await get(u, "/thresholds") }),
     },
   ];
+  // Strava's API terms forbid passing its data to AI models, and nearly every answer here is built on the runs.
+  // So while Strava is connected, Claude reads nothing (docs/decisions/fartlek-strava.md).
+  return tools.map((tool) => ({
+    ...tool,
+    run: (u, a) => {
+      if (tool.name !== "get_methodology" && stravaConnected(db, u.id)) throw new Error(STRAVA_BLOCKED);
+      return tool.run(u, a);
+    },
+  }));
 }
+
+export const STRAVA_BLOCKED = "Strava is connected to this Fartlek account, and Strava's API terms don't allow its data to be passed to AI tools. Disconnect Strava in Fartlek's Settings to use Claude with Fartlek.";
+
+const stravaConnected = (db: Db, userId: number) =>
+  !!db.select({ id: t.stravaAccounts.userId }).from(t.stravaAccounts).where(eq(t.stravaAccounts.userId, userId)).get();

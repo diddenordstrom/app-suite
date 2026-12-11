@@ -118,6 +118,7 @@ export function overviewRoutes(db: Db) {
     const garmin = db.select().from(t.garminAccounts).where(eq(t.garminAccounts.userId, ctx.userId)).get();
     const icu = db.select().from(t.intervalsAccounts).where(eq(t.intervalsAccounts.userId, ctx.userId)).get();
     const icuPull = icu?.pull ? icu : null;
+    const strava = icuPull ? null : db.select().from(t.stravaAccounts).where(eq(t.stravaAccounts.userId, ctx.userId)).get();
     const block = blockOn(ctx.today, repo.listBlocks(db, ctx.userId));
     // A session much harder than planned in the last days: the first step of the dial (docs/decisions/fartlek-adaptive-engine.md).
     const recent = sw.all.flatMap((w) => w.sessions).filter((x) => x.activity && (x.outcome === "done" || x.outcome === "short"));
@@ -166,8 +167,9 @@ export function overviewRoutes(db: Db) {
       fitness: series.at(-1) ?? null,
       loadTrend: series.map((p) => ({ date: p.date, ctl: p.ctl, atl: p.atl })),
       block,
-      // "connected" means runs come in from somewhere: Garmin, or intervals.icu standing in for it.
-      garmin: icuPull ? { connected: true, lastSyncAt: icuPull.lastSyncAt, lastError: icuPull.syncError, daysLeft: null } : garmin ? {
+      // "connected" means runs come in from somewhere: Garmin, or intervals.icu or Strava standing in for it.
+      garmin: icuPull ? { connected: true, lastSyncAt: icuPull.lastSyncAt, lastError: icuPull.syncError, daysLeft: null }
+        : strava ? { connected: true, lastSyncAt: strava.lastSyncAt, lastError: strava.syncError, daysLeft: null } : garmin ? {
         connected: true, lastSyncAt: garmin.lastSyncAt, lastError: garmin.lastError,
         daysLeft: garmin.keyExpiresOn ? daysBetween(ctx.today, garmin.keyExpiresOn) : null,
       } : { connected: false },

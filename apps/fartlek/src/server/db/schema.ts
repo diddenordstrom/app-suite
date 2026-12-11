@@ -70,6 +70,25 @@ export const intervalsAccounts = sqliteTable("intervals_accounts", {
   syncError: text("sync_error"),
 });
 
+/**
+ * Strava as the source of runs for runners who record with its phone app (docs/decisions/fartlek-strava.md).
+ * The OAuth tokens are encrypted like the Garmin key and never returned to the client.
+ */
+export const stravaAccounts = sqliteTable("strava_accounts", {
+  userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  athleteId: text("athlete_id").notNull(),
+  athleteName: text("athlete_name"),
+  accessEnc: text("access_enc").notNull(),
+  refreshEnc: text("refresh_enc").notNull(),
+  /** When the access token runs out, in Unix seconds as Strava gives it. */
+  expiresAt: integer("expires_at").notNull(),
+  /** The scopes the runner granted; shoes need profile:read_all and private runs activity:read_all. */
+  scope: text("scope"),
+  connectedAt: integer("connected_at").notNull(),
+  lastSyncAt: integer("last_sync_at"),
+  syncError: text("sync_error"),
+});
+
 /** Workouts sent to intervals.icu: what was sent, so unchanged ones aren't resent and removed ones can be deleted there. */
 export const intervalsEvents = sqliteTable("intervals_events", {
   userId: userRef(),
@@ -204,9 +223,9 @@ export const vo2max = sqliteTable("vo2max", {
  */
 export const shoes = sqliteTable("shoes", {
   userId: userRef(),
-  /** `garmin:<gear uuid>` or `icu:<gear id>`. */
+  /** `garmin:<gear uuid>`, `icu:<gear id>` or `strava:<gear id>`. */
   id: text("id").notNull(),
-  source: text("source", { enum: ["garmin", "intervals", "demo"] }).notNull(),
+  source: text("source", { enum: ["garmin", "intervals", "strava", "demo"] }).notNull(),
   name: text("name").notNull(),
   /** Make and model when the source has them apart from the name. */
   model: text("model"),

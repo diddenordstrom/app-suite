@@ -22,6 +22,10 @@ export function exportUserData(db: Db, userId: number, now = new Date()): Uint8A
     athleteId: t.intervalsAccounts.athleteId, athleteName: t.intervalsAccounts.athleteName, connectedAt: t.intervalsAccounts.connectedAt,
     pull: t.intervalsAccounts.pull, lastSyncAt: t.intervalsAccounts.lastSyncAt, lastPushAt: t.intervalsAccounts.lastPushAt,
   }).from(t.intervalsAccounts).where(eq(t.intervalsAccounts.userId, userId)).all());
+  const strava = one(db.select({
+    athleteId: t.stravaAccounts.athleteId, athleteName: t.stravaAccounts.athleteName, connectedAt: t.stravaAccounts.connectedAt,
+    scope: t.stravaAccounts.scope, lastSyncAt: t.stravaAccounts.lastSyncAt,
+  }).from(t.stravaAccounts).where(eq(t.stravaAccounts.userId, userId)).all());
 
   const tables: Record<string, unknown[]> = {};
   const strip = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== "userId"));
@@ -43,7 +47,7 @@ export function exportUserData(db: Db, userId: number, now = new Date()): Uint8A
     exportedAt: now.toISOString(),
     about: "Everything Fartlek stores about you. Times ending in At are milliseconds since 1970 (UTC). Curves are in streams/, original activity files in fit/. API keys and tokens are not included.",
     account: user,
-    connections: { garmin, intervalsIcu: intervals },
+    connections: { garmin, intervalsIcu: intervals, strava },
     tables,
   };
   files["fartlek.json"] = strToU8(JSON.stringify(doc, null, 2));

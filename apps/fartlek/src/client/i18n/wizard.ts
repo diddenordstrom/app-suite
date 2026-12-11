@@ -57,6 +57,8 @@ export const en = {
   "wizard.data.garminText": "Connect with your Garmin key in Settings.",
   "wizard.data.intervals": "intervals.icu",
   "wizard.data.intervalsText": "If your watch already syncs there: connect with its API key in Settings.",
+  "wizard.data.strava": "Strava",
+  "wizard.data.stravaText": "If you record your runs in the Strava app: connect it in Settings.",
   "wizard.data.self": "I'll log my runs myself",
   "wizard.data.selfText": "Tick off each session in the plan with time, distance and how hard it felt. You can connect a watch later.",
 };
@@ -119,6 +121,8 @@ export const sv: Record<keyof typeof en, string> = {
   "wizard.data.garminText": "Koppla med din Garmin-nyckel under Inställningar.",
   "wizard.data.intervals": "intervals.icu",
   "wizard.data.intervalsText": "Om klockan redan synkar dit: koppla med dess API-nyckel under Inställningar.",
+  "wizard.data.strava": "Strava",
+  "wizard.data.stravaText": "Om du spelar in passen i Strava-appen: koppla den under Inställningar.",
   "wizard.data.self": "Jag loggar passen själv",
   "wizard.data.selfText": "Bocka av varje pass i planen med tid, sträcka och hur tungt det kändes. Du kan koppla en klocka senare.",
 };

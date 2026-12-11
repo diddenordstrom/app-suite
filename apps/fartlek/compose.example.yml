@@ -15,6 +15,9 @@ services:
       OIDC_CLIENT_ID: "from-pocket-id"
       OIDC_CLIENT_SECRET: "from-pocket-id"
       MCP_ENABLED: "true"  # lets Claude read your data (read-only) at /mcp
+      # Strava as a source (optional): an app at strava.com/settings/api with callback domain fartlek.didrik.dev.
+      # STRAVA_CLIENT_ID: "from-strava"
+      # STRAVA_CLIENT_SECRET: "from-strava"
 networks:
   proxy:
     external: true
