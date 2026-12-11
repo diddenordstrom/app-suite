@@ -198,6 +198,26 @@ export const vo2max = sqliteTable("vo2max", {
   value: real("value").notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.date] })]);
 
+/**
+ * The runner's shoes, fetched as gear from the sync source (Garmin Connect or intervals.icu) on every sync and
+ * replaced as a whole per source. Running shoes only; `retired` pairs are kept but not counted as active.
+ */
+export const shoes = sqliteTable("shoes", {
+  userId: userRef(),
+  /** `garmin:<gear uuid>` or `icu:<gear id>`. */
+  id: text("id").notNull(),
+  source: text("source", { enum: ["garmin", "intervals", "demo"] }).notNull(),
+  name: text("name").notNull(),
+  /** Make and model when the source has them apart from the name. */
+  model: text("model"),
+  distanceM: real("distance_m").notNull().default(0),
+  /** The runner's own limit for the pair, when set. */
+  limitM: real("limit_m"),
+  firstUsed: text("first_used"),
+  retired: integer("retired", { mode: "boolean" }).notNull().default(false),
+  fetchedAt: integer("fetched_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.id] })]);
+
 export const laps = sqliteTable("laps", {
   userId: userRef(),
   activityId: text("activity_id").notNull(),

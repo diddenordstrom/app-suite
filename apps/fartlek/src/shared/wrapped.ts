@@ -4,7 +4,7 @@
  * plan, the clock and weather facts and the runner type. The server gathers the numbers (server/wrapped.ts).
  */
 import type { ISODate } from "./dates";
-import { weekday } from "./dates";
+import { addDays, weekday } from "./dates";
 
 /** A road distance to compare the year's km with. Names differ only where English has its own. */
 export interface Distance { from: string; to: string; km: number; fromEn?: string; toEn?: string }
@@ -158,6 +158,69 @@ export const SHOE_KM = 400;
 /** A pair usually lasts this many km, at most and at least. */
 export const SHOE_LIFE = { low: 500, high: 800 };
 
+/** A pair's limit when the runner set none, in km. */
+export const SHOE_DEFAULT_LIMIT_KM = 700;
+/** From this share of the limit the heading says the pair has done its job. */
+export const SHOE_WORN_SHARE = 0.85;
+/** Active pairs shown, the most used first. */
+export const SHOE_PAIRS_SHOWN = 3;
+/**
+ * The pace behind the countdown: km per day over the last `weeks` weeks. It counts as stable with running in at least
+ * `minWeeks` of them, weekly km varying by at most `maxCv` (standard deviation over mean) and at least `minKmPerDay`.
+ */
+export const SHOE_PACE = { weeks: 6, minWeeks: 5, maxCv: 0.5, minKmPerDay: 0.5 };
+
+export interface ShoeIn { name: string; model: string | null; distanceM: number; limitM: number | null; firstUsed: ISODate | null; retired: boolean }
+export interface WrappedShoe { name: string; model: string | null; km: number; limitKm: number; ownLimit: boolean; share: number }
+export interface WrappedShoes {
+  /** The 1–3 most used active pairs, most km first. */
+  pairs: WrappedShoe[];
+  /** Index in `pairs` of the most worn pair (largest share of its limit). */
+  worn: number;
+  /** Past SHOE_WORN_SHARE of its limit. */
+  tired: boolean;
+  /** Days until the most worn pair reaches its own limit at the recent pace; null unless both hold. */
+  countdown: { days: number; kmPerDay: number } | null;
+}
+
+/** Km per day over the last SHOE_PACE.weeks weeks up to `to`, or null when the weeks are too uneven to go by. */
+export function steadyPace(runs: { date: ISODate; km: number }[], to: ISODate): number | null {
+  const weeks = Array<number>(SHOE_PACE.weeks).fill(0);
+  const from = addDays(to, -(SHOE_PACE.weeks * 7 - 1));
+  for (const r of runs) {
+    if (r.date < from || r.date > to) continue;
+    const back = Math.floor((Date.parse(to) - Date.parse(r.date)) / 86400000 / 7);
+    weeks[back] += r.km;
+  }
+  if (weeks.filter((km) => km > 0).length < SHOE_PACE.minWeeks) return null;
+  const mean = weeks.reduce((s, x) => s + x, 0) / weeks.length;
+  const sd = Math.sqrt(weeks.reduce((s, x) => s + (x - mean) ** 2, 0) / weeks.length);
+  const perDay = mean / 7;
+  if (sd / mean > SHOE_PACE.maxCv || perDay < SHOE_PACE.minKmPerDay) return null;
+  return Math.round(perDay * 100) / 100;
+}
+
+/**
+ * The shoe card's facts: active pairs only, the most used ones, the most worn of them and, when the pair has the
+ * runner's own limit and the pace is steady, the days left at that pace. Null without an active pair.
+ */
+export function shoesOf(pairs: ShoeIn[], kmPerDay: number | null): WrappedShoes | null {
+  const active = pairs.filter((p) => !p.retired).map((p): WrappedShoe => {
+    const km = Math.round(p.distanceM / 100) / 10;
+    const limitKm = p.limitM && p.limitM > 0 ? Math.round(p.limitM / 1000) : SHOE_DEFAULT_LIMIT_KM;
+    return { name: p.name, model: p.model, km, limitKm, ownLimit: !!p.limitM && p.limitM > 0, share: km / limitKm };
+  });
+  if (!active.length) return null;
+  const byKm = [...active].sort((a, b) => b.km - a.km);
+  const mostWorn = [...active].sort((a, b) => b.share - a.share || b.km - a.km)[0];
+  const shown = byKm.slice(0, SHOE_PAIRS_SHOWN);
+  if (!shown.includes(mostWorn)) shown[shown.length - 1] = mostWorn;
+  shown.sort((a, b) => b.km - a.km);
+  const left = mostWorn.limitKm - mostWorn.km;
+  const countdown = mostWorn.ownLimit && kmPerDay && left > 0 ? { days: Math.max(1, Math.ceil(left / kmPerDay)), kmPerDay } : null;
+  return { pairs: shown, worn: shown.indexOf(mostWorn), tired: mostWorn.share >= SHOE_WORN_SHARE, countdown };
+}
+
 export interface WrappedResponse {
   year: number; from: ISODate; to: ISODate;
   /** No runs in the year: the page says so and shows nothing else. */
@@ -183,5 +246,7 @@ export interface WrappedResponse {
   clock: ClockFacts;
   weather: WeatherFacts | null;
   gym: { sessions: number; kg: number; months: number[]; biggestKg: number } | null;
+  /** The runner's shoes as they stand now, from synced gear; only for the running year. */
+  shoes: WrappedShoes | null;
   persona: Persona;
 }

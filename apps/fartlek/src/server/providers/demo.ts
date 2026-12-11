@@ -1,7 +1,7 @@
 import { addDays, weekStartOf, type ISODate } from "../../shared/dates";
 import type { Lap, Stream, Wellness, ZoneBounds } from "../../shared/types";
 import { zoneSecsFromStream } from "../../shared/zones";
-import type { Provider, ProviderActivity, ProviderDetail } from "./types";
+import type { Provider, ProviderActivity, ProviderDetail, ProviderShoe } from "./types";
 
 /**
  * Demo provider: ~18 weeks of believable training generated on the fly, so the app can be tried
@@ -173,6 +173,15 @@ export function generateDemo(seed: number, today: ISODate): { list: Generated[];
   return { list, wellness };
 }
 
+/** Made-up pairs for the demo: a worn daily pair near its limit, a newer pair without one and a retired pair. */
+export function demoShoes(today: ISODate): ProviderShoe[] {
+  return [
+    { id: "demo:daily", name: "Daily trainers", model: "Demo Cruiser 3", distanceM: 598_000, limitM: 650_000, firstUsed: addDays(today, -300), retired: false },
+    { id: "demo:tempo", name: "Tempo shoes", model: "Demo Racer", distanceM: 214_000, limitM: null, firstUsed: addDays(today, -120), retired: false },
+    { id: "demo:old", name: "Old trail shoes", model: null, distanceM: 812_000, limitM: 700_000, firstUsed: addDays(today, -700), retired: true },
+  ];
+}
+
 export function createDemoProvider(seed: number, today: ISODate): Provider {
   const { list, wellness } = generateDemo(seed, today);
   const byId = new Map(list.map((g) => [g.a.id, g]));
@@ -197,5 +206,6 @@ export function createDemoProvider(seed: number, today: ISODate): Provider {
       }
       return out;
     },
+    async shoes() { return demoShoes(today); },
   };
 }
