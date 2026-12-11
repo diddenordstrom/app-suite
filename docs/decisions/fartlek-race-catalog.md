@@ -21,3 +21,7 @@ Asked for on 2026-12-11: new runners shouldn't have to type in the classic races
 - **RaceID**: a consumer app with no public API. Scraping it would break with its site and is likely against its terms. A partner agreement can be asked for later if the hand-written list is too thin.
 - **Svensk Friidrott**: no open calendar either, only a spec for reporting results and a club list.
 - **Estimating dates from a rule** ("the third Saturday in May"): a wrong date would put the taper in the wrong week, so a missing date is better.
+
+## Backlog
+
+- **A race API of our own**, open to other apps that want it: the catalogue served as JSON. The hard part is keeping the dates current without RaceID or a federation feed; until that has an answer, it stays an idea.
