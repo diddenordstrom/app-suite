@@ -14,7 +14,7 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 
 **One scrolling timeline, not separate cards.** A coral route winds from side to side through every card and is drawn as the runner scrolls; the dot at its tip is the runner, and the counter at the top runs from 0 to the year's distance, so the scroll reads as running through the year. Everything follows the scroll position, not time: scrolling back takes counts, bars and colours back. The ground glides between the cards' colours where they meet. The page always draws in the dark scheme.
 
-**Every swipe lands on a card.** Cards snap (`scroll-snap-type: y mandatory`, `scroll-snap-stop: always`). A short swipe that the snap would bounce back goes on to the next card, or back to the one before at a card's top; a card taller than the screen scrolls inside itself first. With a wheel, a trackpad or the keys (arrows, Page Up/Down, space, Home, End; Escape closes) the page moves by its own eased scroll, about 0.5–0.9 s, one card per gesture: the browser's snap jumps almost at once on a computer, and in Firefox a trackpad fling could throw the page several cards at a time. A trackpad's coasting tail counts as part of the gesture that already moved. Under reduced motion the step is instant.
+**Every swipe lands on a card.** Cards snap (`scroll-snap-type: y mandatory`, `scroll-snap-stop: always`). A short swipe that the snap would bounce back goes on to the next card, or back to the one before at a card's top; a card taller than the screen scrolls inside itself first. With a wheel, a trackpad or the keys (arrows, Page Up/Down, space, Home, End; Escape closes) the page moves by its own eased scroll, about 0.5–0.9 s, one card per gesture: the browser's snap jumps almost at once on a computer, and in Firefox a trackpad fling could throw the page several cards at a time. A trackpad's coasting tail counts as part of the gesture that already moved. On a phone the card follows the finger and, on release, glides to the next card (or back) the same way instead of the browser's quick snap; a tap without a drag still reaches the buttons, and a card that overflows the screen by more than a quarter is stepped through first. A whole card takes about a second. Under reduced motion the step is instant.
 
 **The cards, in order**, each left out when it has nothing to say:
 
@@ -30,7 +30,7 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 10. Shoes, from 400 km: Fartlek stores no shoes, so the card asks "Same shoes all year?" against the 500–800 km a pair usually lasts, and points to adding shoes as gear in Garmin Connect.
 11. The runner type: an adjective from the time spent (calm from 60 % easy, else threshold-hungry from 6 % at threshold pace) and a noun from when runs start (lunch, dawn or evening when 40 % start then), with the traits behind it.
 12. Fartlek's own year in five steps: Fartlek starts, sessions to the watch (and your own), the gym, statistics for any period, and the start guide. A closing line under them says the closed beta is now, and that the runner is in it.
-13. A share card: the type and four numbers, shared with the system share sheet (or copied).
+13. A share card: the type and four numbers. Sharing draws the card as a 1080×1350 picture (`client/wrappedimage.ts`, colours from the tokens) and sends it with the line "My Fartlek year 2026: 456 km, 64 runs." to the share sheet; where files can't be shared the picture is downloaded and the line copied.
 
 **The road trip** compares the year's distance with rough road distances in Sweden (70 km to 1050 km): the longest road it covers ("from A to B", "and on a bit" past 15 %), or "almost" the next when that is at most 10 % further; under 70 km in marathons, from 2000 km as Sweden end to end, times over.
 
@@ -48,6 +48,5 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 ## Open
 
 - When it shows: a card on Home from early December to mid-January, and whether to announce it in "what's new" (needs the owner's yes).
-- A share image (1080×1920) rendered on the server or in the browser, instead of text.
 - Beta runners with only weeks of history: the calendar year, or "since you started".
 - Shoes per run from Garmin or intervals.icu gear, for the countdown.

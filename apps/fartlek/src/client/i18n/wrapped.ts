@@ -161,7 +161,7 @@ export const en = {
   "wr.share.easy": "easy",
   "wr.share.plan": "planned runs done",
   "wr.share.share": "Share",
-  "wr.share.copied": "Copied",
+  "wr.share.saved": "Picture saved, text copied",
   "wr.share.again": "Run it again from the start",
   "wr.share.text": "My Fartlek year {year}: {km}, {runs} runs.",
 } as const;
@@ -328,7 +328,7 @@ export const sv: Record<keyof typeof en, string> = {
   "wr.share.easy": "lugnt",
   "wr.share.plan": "planerade pass gjorda",
   "wr.share.share": "Dela",
-  "wr.share.copied": "Kopierat",
+  "wr.share.saved": "Bilden sparad, texten kopierad",
   "wr.share.again": "Spring igen från början",
   "wr.share.text": "Mitt Fartlek-år {year}: {km}, {runs} pass.",
 };

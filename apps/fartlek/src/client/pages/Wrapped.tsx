@@ -4,12 +4,13 @@
  * runs from 0 to the year's distance. Each card comes in with the scroll (heading, main number, details), counts and bars
  * follow it back and forth, and a swipe snaps to the next card. Cards without data are left out.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt } from "../prefs";
 import { fmtDay } from "../bits";
 import { locale, t, type MsgKey } from "../i18n";
+import { drawShareImage, tokenColor, type ShareStat } from "../wrappedimage";
 import { BUN_KCAL, KEBNEKAISE_M, SHOE_KM, SHOE_LIFE, type WrappedResponse } from "@/shared/wrapped";
 
 /** How far below the top the drawn route's tip sits, as a share of the screen. */
@@ -104,17 +105,19 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
   // Moving between cards is our own eased scroll, not the browser's snap, which on a computer jumps almost at once.
   // Snapping is switched off while it runs. Under reduced motion it jumps.
   const anim = useRef({ raf: 0, endedAt: 0 });
-  const animateTo = useCallback((target: number) => {
+  const animateTo = useCallback((target: number, curve: "inOut" | "out" = "inOut") => {
     const el = scroller.current;
     if (!el) return;
     cancelAnimationFrame(anim.current.raf);
     const from = el.scrollTop, dist = target - from;
-    if (reduce || Math.abs(dist) < 2) { el.scrollTop = target; return; }
-    const dur = Math.min(900, 520 + Math.abs(dist) * 0.25), t0 = performance.now();
+    if (reduce || Math.abs(dist) < 2) { el.scrollTop = target; el.style.scrollSnapType = ""; return; }
+    // About a second for a whole card; a short way back after a small drag is quicker.
+    const dur = Math.max(450, Math.min(1000, Math.abs(dist) * 1.4)), t0 = performance.now();
     el.style.scrollSnapType = "none";
     const frame = (now: number) => {
       const p = Math.min(1, (now - t0) / dur);
-      el.scrollTop = from + dist * (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+      const e = curve === "out" ? 1 - Math.pow(1 - p, 3) : p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      el.scrollTop = from + dist * e;
       if (p < 1) anim.current.raf = requestAnimationFrame(frame);
       else { anim.current = { raf: 0, endedAt: now }; el.style.scrollSnapType = ""; }
     };
@@ -125,15 +128,17 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
     return { tops, hs, cardAt: (y: number) => Math.max(0, tops.findLastIndex((top) => top <= y + 8)) };
   };
   /** One step down or up: the rest of a long card first, then the next card's top. */
-  const step = useCallback((dir: 1 | -1) => {
+  const step = useCallback((dir: 1 | -1, base?: number, curve: "inOut" | "out" = "inOut") => {
     const el = scroller.current;
     if (!el) return;
     const { tops, hs, cardAt } = cards$();
-    const st = el.scrollTop, vh = el.clientHeight, at = cardAt(st), bottom = tops[at] + hs[at];
+    const st = base ?? el.scrollTop, vh = el.clientHeight, at = cardAt(st), bottom = tops[at] + hs[at];
+    // A card that only just overflows (a quarter of a screen or less) counts as seen: on to the next one.
+    const slack = vh * 0.25;
     const target = dir > 0
-      ? (st + vh < bottom - 8 ? Math.min(bottom - vh, st + vh * 0.85) : tops[at + 1] ?? st)
-      : (st > tops[at] + 8 ? Math.max(tops[at], st - vh * 0.85) : tops[at - 1] ?? 0);
-    animateTo(target);
+      ? (st + vh < bottom - slack ? Math.min(bottom - vh, st + vh * 0.85) : tops[at + 1] ?? st)
+      : (st > tops[at] + slack ? Math.max(tops[at], st - vh * 0.85) : tops[at - 1] ?? 0);
+    animateTo(target, curve);
   }, [animateTo]);
 
   // Wheel and trackpad: one step per gesture. A trackpad's coasting tail is part of the gesture that already moved.
@@ -175,33 +180,47 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
   }, [step, animateTo, onClose]);
   useEffect(() => () => cancelAnimationFrame(anim.current.raf), []);
 
-  // Touch keeps the browser's own scrolling and snap. A swipe the snap would bounce back to the same card goes on to
-  // the next one (or back), so every swipe lands on a card; a long card scrolls inside itself first.
-  const gesture = useRef<{ top: number; y: number; dy: number } | null>(null);
-  const settle = useRef(0);
-  const turnPage = useCallback(function check(seen?: number, tries = 0) {
-    const el = scroller.current, g = gesture.current;
-    if (!el || !g) return;
-    // Wait for the snap to come to rest first: it can pause between frames on its way back.
-    if (seen !== el.scrollTop && tries < 12) { settle.current = window.setTimeout(() => check(el.scrollTop, tries + 1), 120); return; }
-    gesture.current = null;
-    if (Math.abs(g.dy) < 30) return;
-    const { tops, hs, cardAt } = cards$();
-    const from = cardAt(g.top), at = cardAt(el.scrollTop), st = el.scrollTop, vh = el.clientHeight;
-    if (from !== at) return; // the swipe already reached another card
-    // Down: on once the whole card has been seen. Up: back once at the card's top. In between, a long card scrolls.
-    const to = g.dy > 0 ? (st + vh >= tops[at] + hs[at] - 8 ? at + 1 : at) : (st <= tops[at] + 8 ? at - 1 : at);
-    if (to !== at && to >= 0 && to < tops.length) animateTo(tops[to]);
-  }, [animateTo]);
-  const settleLater = (ms: number) => { clearTimeout(settle.current); settle.current = window.setTimeout(() => turnPage(), ms); };
-  useEffect(() => () => clearTimeout(settle.current), []);
-  const onScroll = () => {
-    if (!raf.current) raf.current = requestAnimationFrame(update);
-    if (gesture.current && gesture.current.y === -1) settleLater(160);
-  };
-  const onTouchStart = (e: TouchEvent) => { clearTimeout(settle.current); cancelAnimationFrame(anim.current.raf); anim.current.raf = 0; if (scroller.current) scroller.current.style.scrollSnapType = ""; gesture.current = { top: scroller.current?.scrollTop ?? 0, y: e.touches[0].clientY, dy: 0 }; };
-  const onTouchMove = (e: TouchEvent) => { const g = gesture.current; if (g && g.y >= 0) g.dy = g.y - e.touches[0].clientY; };
-  const onTouchEnd = () => { const g = gesture.current; if (g) { g.y = -1; settleLater(400); } };
+  // Touch: the card follows the finger, and on release glides to the next card (or back) in about a second, instead of
+  // the browser's quick snap. A tap without a drag still reaches the buttons. A long card is stepped through first.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let g: { top: number; y: number; dy: number; t: number; moved: boolean } | null = null;
+    const start = (e: globalThis.TouchEvent) => {
+      if (e.touches.length !== 1) { g = null; return; }
+      cancelAnimationFrame(anim.current.raf);
+      anim.current.raf = 0;
+      g = { top: el.scrollTop, y: e.touches[0].clientY, dy: 0, t: performance.now(), moved: false };
+    };
+    const move = (e: globalThis.TouchEvent) => {
+      if (!g) return;
+      g.dy = g.y - e.touches[0].clientY;
+      if (!g.moved && Math.abs(g.dy) < 6) return;
+      g.moved = true;
+      e.preventDefault();
+      el.style.scrollSnapType = "none";
+      el.scrollTop = g.top + g.dy;
+    };
+    const end = () => {
+      const x = g;
+      g = null;
+      if (!x?.moved) return;
+      const flick = Math.abs(x.dy) / Math.max(1, performance.now() - x.t) > 0.3;
+      if (Math.abs(x.dy) > 40 || (flick && Math.abs(x.dy) > 12)) step(x.dy > 0 ? 1 : -1, x.top, "out");
+      else animateTo(x.top, "out");
+    };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", end);
+    el.addEventListener("touchcancel", end);
+    return () => {
+      el.removeEventListener("touchstart", start);
+      el.removeEventListener("touchmove", move);
+      el.removeEventListener("touchend", end);
+      el.removeEventListener("touchcancel", end);
+    };
+  }, [step, animateTo]);
+  const onScroll = () => { if (!raf.current) raf.current = requestAnimationFrame(update); };
 
   const { tops, heights, width, vh } = layout;
   const right = width - LEFT;
@@ -239,7 +258,7 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
   const progress = clamp(st / Math.max(1, total - vh));
 
   return (
-    <div ref={scroller} onScroll={onScroll} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} className="wr-scroll relative h-full snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain tabular-nums" style={{ background: ground }}>
+    <div ref={scroller} onScroll={onScroll} className="wr-scroll relative h-full snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain tabular-nums" style={{ background: ground }}>
       <div className="sticky top-0 z-10 -mb-16 h-16 px-5 pt-3" style={{ background: ground }}>
         <div className="mx-auto max-w-[440px]">
           <div className="h-[3px] overflow-hidden rounded-full" style={{ background: light ? "color-mix(in srgb, var(--primary-foreground) 20%, transparent)" : "color-mix(in srgb, var(--foreground) 18%, transparent)" }}>
@@ -757,18 +776,36 @@ function ClockCharts({ c, span, r }: { c: WrappedResponse["clock"]; span: [numbe
 
 function ShareCard({ w, name, r }: { w: WrappedResponse; name: string; r: Reveal }) {
   const fmt = useFmt();
-  const [copied, setCopied] = useState(false);
+  const [done, setDone] = useState<"" | "busy" | "saved">("");
+  const card = useRef<HTMLDivElement>(null);
   const T = w.totals, ba = w.beforeAfter, P = w.plan;
   const text = t("wr.share.text", { year: w.year, km: fmt.dist(T.km, 0), runs: T.runs });
+  // The card goes out as a picture with the line of text; where files can't be shared, the picture is saved and the text copied.
   const share = async () => {
+    if (!card.current || done === "busy") return;
+    setDone("busy");
     try {
-      if (navigator.share) await navigator.share({ title: t("wr.title"), text });
-      else { await navigator.clipboard.writeText(text); setCopied(true); }
-    } catch { /* the runner closed the share sheet */ }
+      const stats: ShareStat[] = [
+        { value: fmt.num(T.km), label: t("wr.share.km", { unit: fmt.unit }), color: tokenColor(card.current, "--signature") },
+        { value: String(T.runs), label: t("wr.share.runs"), color: tokenColor(card.current, "--foreground") },
+        ...(ba ? [{ value: pct(ba.after.easyShare), label: t("wr.share.easy"), color: tokenColor(card.current, "--zone-2") }] : []),
+        ...(P ? [{ value: `${P.done}/${P.sessions}`, label: t("wr.share.plan"), color: tokenColor(card.current, "--foreground") }] : []),
+      ];
+      const blob = await drawShareImage({ host: card.current, title: t("wr.title"), year: w.year, name, stats });
+      const file = blob ? new File([blob], `fartlek-wrapped-${w.year}.png`, { type: "image/png" }) : null;
+      if (file && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text, title: t("wr.title") }); setDone(""); return; }
+      if (file) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      await navigator.clipboard?.writeText(text).catch(() => {});
+      setDone("saved");
+    } catch { setDone(""); /* the runner closed the share sheet */ }
   };
   return (
     <div className="flex min-h-[calc(100dvh-140px)] flex-col pt-20">
-      <div className="flex flex-col gap-4 rounded-3xl bg-(--wrapped-plum) p-[22px]" style={{ opacity: r.a, transform: `translateY(${((1 - r.a) * 60).toFixed(1)}px) scale(${(0.92 + 0.08 * r.a).toFixed(3)})` }}>
+      <div ref={card} className="flex flex-col gap-4 rounded-3xl bg-(--wrapped-plum) p-[22px]" style={{ opacity: r.a, transform: `translateY(${((1 - r.a) * 60).toFixed(1)}px) scale(${(0.92 + 0.08 * r.a).toFixed(3)})` }}>
         <div className="flex items-center justify-between text-sm font-bold"><span>{t("wr.title")}</span><span className="text-signature">{w.year}</span></div>
         <h2 className="text-[28px] font-extrabold leading-[1.1] tracking-tight">{name}</h2>
         <div className="grid grid-cols-2 gap-x-3 gap-y-3.5">
@@ -780,7 +817,7 @@ function ShareCard({ w, name, r }: { w: WrappedResponse; name: string; r: Reveal
       </div>
       <div className="flex-1" />
       <div className="mt-8 flex flex-col gap-2.5" style={{ opacity: r.c }}>
-        <button type="button" onClick={share} className="press h-[52px] rounded-[14px] bg-primary text-base font-bold text-primary-foreground">{copied ? t("wr.share.copied") : t("wr.share.share")}</button>
+        <button type="button" onClick={share} className="press h-[52px] rounded-[14px] bg-primary text-base font-bold text-primary-foreground">{done === "saved" ? t("wr.share.saved") : t("wr.share.share")}</button>
         <button
           type="button" className="press h-11 text-sm font-semibold text-muted-foreground"
           onClick={(e) => (e.currentTarget.closest(".wr-scroll") as HTMLElement | null)?.scrollTo({ top: 0, behavior: "smooth" })}
