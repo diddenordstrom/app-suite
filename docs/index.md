@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-11 · decision · Fartlek: the shortest run stays 3 km, and a rest just under it becomes that run ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: race-day form in % of fitness, +5 to +35 % ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: a road says when it doesn't get the runner ready ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: tolerance ignores one big week, lighter weeks keep their rhythm and share ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-10 · decision · Fartlek: run-day doubles, the long run's share by run days, and a top for the line ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: the planner is held to an edge-case matrix ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: a race plan climbs one steady line to its peak ([log/2026-12.md](log/2026-12.md))
-- 2026-12-10 · decision · Fartlek: a break caps only the next block, not every block planned ahead ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -87,6 +87,7 @@
 - [Fartlek's plan simulator runs the whole road for a made-up runner](decisions/fartlek-simulator.md): npm run sim" and POST /api/sim put a runner described in JSON into an in-memory database and run Skapa block block after block up to the race through the real app, every session run as planned, to compare the engine with other plans without touching the code; a first comparison with a free 12-week intermediate marathon plan _(decision · accepted · 2026-12-07)_
 - [Fartlek "Skapa block": one entry, two steps, one editor](decisions/fartlek-skapa-block.md): Why the plan has one "Skapa block" button, what step 1 asks, and why the block editor shows the weeks as columns with the numbers beside them _(decision · accepted · 2026-12-07)_
 - [Fartlek takes sleep from Garmin, not from the check-in](decisions/fartlek-sleep-from-garmin.md): Today's form uses Garmin's sleep score (under 60 is poor); the sleep question is gone from the daily check-in, and the old manual sleep values were dropped _(decision · accepted · 2026-12-07)_
+- [Fartlek's shortest run stays 3 km, and a rest just under it becomes that run](decisions/fartlek-small-weeks.md): In a small week, the km the long run and the threshold session leave are planned as one 3 km easy run when they come to 2–3 km, instead of being left out; a week then ends at most 1 km over its target, not 2–3 km under it; the shortest run stays 3 km (4 was passed over) _(decision · accepted · 2026-12-11)_
 - [Fartlek step detection from the stream](decisions/fartlek-stream-steps.md): When a run's laps don't fit its workout's steps, the step changes are found in the 1 s stream (grade-adjusted, Garmin's GAP when present) and offered as a full set of lap splits; method, thresholds, what the real runs showed, and what's open _(decision · accepted · 2026-11-12)_
 - [Fartlek structured workouts and planned vs actual](decisions/fartlek-structured-workouts.md): Planned sessions get optional steps with pace/HR targets; laps are matched to the steps and each step is judged in target / near / off, with a lap split for forgotten presses and step changes found in the stream (built); the session library put off _(decision · accepted · 2026-12-07)_
 - [Fartlek suggests a week the runner then edits freely](decisions/fartlek-suggest-week.md): Föreslå veckan" builds one week that hasn't started from the coach's limits (form band, km ramp, one long run, at least one threshold session), shows what it tried, and hands over an editable week with live numbers; nothing is locked, the long run day is a setting _(decision · accepted · 2026-12-07)_
