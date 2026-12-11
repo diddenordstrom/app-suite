@@ -205,7 +205,9 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
 
   const { tops, heights, width, vh } = layout;
   const right = width - LEFT;
-  const sideOf = (k: number) => (k % 2 === 1 ? LEFT : right);
+  // The route alternates sides, set so that it runs down the left through the dots of Fartlek's own year.
+  const appAt = Math.max(0, cards.findIndex((c) => c.key === "fartlek"));
+  const sideOf = (k: number) => ((k - appAt) % 2 === 0 ? LEFT : right);
   const route = useMemo(() => {
     if (tops.length !== cards.length || !tops.length) return "";
     let d = `M ${sideOf(0)} 150`;
@@ -217,7 +219,7 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
     }
     return d;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tops, heights, width, cards.length]);
+  }, [tops, heights, width, cards.length, appAt]);
   const total = tops.length ? tops.at(-1)! + heights.at(-1)! : 0;
 
   const { st } = view;
@@ -432,39 +434,39 @@ function useCards(w: WrappedResponse): Card[] {
     const all = P.done >= P.sessions;
     const weeks = w.weeks.filter((x) => x.weekStart >= P.since && x.plannedKm != null).slice(-6);
     const top = Math.max(1, ...weeks.flatMap((x) => [x.km, x.plannedKm ?? 0]));
-    cards.push({ key: "plan", bg: "var(--signature-soft)", body: (r) => <>
-      <Kicker className="text-signature-foreground">{t("wr.plan.kicker")}</Kicker>
+    cards.push({ key: "plan", bg: "var(--background)", body: (r) => <>
+      <Kicker>{t("wr.plan.kicker")}</Kicker>
       <div className="relative mx-auto mt-5 size-[190px]" style={{ opacity: r.a }}>
         <svg width="190" height="190" viewBox="0 0 200 200" className="-rotate-90" aria-hidden="true">
-          <circle cx="100" cy="100" r="86" fill="none" stroke="var(--wrapped-warm-tile)" strokeWidth="16" />
+          <circle cx="100" cy="100" r="86" fill="none" stroke="var(--border)" strokeWidth="16" />
           <circle cx="100" cy="100" r="86" fill="none" stroke="var(--signature)" strokeWidth="16" strokeLinecap="round" strokeDasharray="540.4" strokeDashoffset={540.4 * (1 - (P.done / P.sessions) * r.b)} />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-[46px] font-extrabold leading-none tracking-tight">{Math.round(P.done * r.b)}/{P.sessions}</span>
-          <span className="mt-1 text-[13px] text-signature-foreground">{t("wr.plan.sessions")}</span>
+          <span className="mt-1 text-[13px] text-muted-foreground">{t("wr.plan.sessions")}</span>
         </div>
       </div>
       <div className="text-center" style={rise(r.c)}>
         <Heading className="mt-6">{all ? t("wr.plan.titleAll") : t("wr.plan.title", { pct: pct(P.done / P.sessions) })}</Heading>
-        <Lead className="text-signature-foreground">{all ? t("wr.plan.leadAll", { date: day(P.since) }) : t("wr.plan.lead", { date: day(P.since), done: P.done, sessions: P.sessions })}</Lead>
+        <Lead>{all ? t("wr.plan.leadAll", { date: day(P.since) }) : t("wr.plan.lead", { date: day(P.since), done: P.done, sessions: P.sessions })}</Lead>
       </div>
       <div className="mt-5 grid grid-cols-3 gap-2.5" style={rise(r.d)}>
-        {P.key > 0 && <Tile className="bg-(--wrapped-warm-tile)" labelClass="text-signature-foreground" label={t("wr.plan.key")} value={`${P.doneKey}/${P.key}`} />}
-        {P.long > 0 && <Tile className="bg-(--wrapped-warm-tile)" labelClass="text-signature-foreground" label={t("wr.plan.long")} value={`${P.doneLong}/${P.long}`} />}
-        {P.km > 0 && <Tile className="bg-(--wrapped-warm-tile)" labelClass="text-signature-foreground" label={t("wr.plan.km", { done: fmt.num(P.doneKm), planned: fmt.dist(P.km, 0) })} value={pct(P.doneKm / P.km)} />}
+        {P.key > 0 && <Tile className="bg-card" label={t("wr.plan.key")} value={`${P.doneKey}/${P.key}`} />}
+        {P.long > 0 && <Tile className="bg-card" label={t("wr.plan.long")} value={`${P.doneLong}/${P.long}`} />}
+        {P.km > 0 && <Tile className="bg-card" label={t("wr.plan.km", { done: fmt.num(P.doneKm), planned: fmt.dist(P.km, 0) })} value={pct(P.doneKm / P.km)} />}
       </div>
       {weeks.length > 1 && <div className="mt-5" style={{ opacity: r.d }}>
-        <div className="mb-2 text-xs text-signature-foreground">{t("wr.plan.weeks")}</div>
+        <div className="mb-2 text-xs text-muted-foreground">{t("wr.plan.weeks")}</div>
         <div className="flex h-24 items-end gap-2.5">
           {weeks.map((x, i) => {
             const v = ease(r.d * 1.5 - i * 0.1);
             return (
               <div key={x.weekStart} className="flex flex-1 flex-col items-center gap-1">
                 <div className="relative h-[76px] w-full">
-                  <div className="absolute inset-x-0 bottom-0 rounded-md border-[1.5px] border-dashed border-signature-foreground" style={{ height: ((x.plannedKm ?? 0) / top) * 76 * v }} />
+                  <div className="absolute inset-x-0 bottom-0 rounded-md border-[1.5px] border-dashed border-muted-foreground" style={{ height: ((x.plannedKm ?? 0) / top) * 76 * v }} />
                   <div className="absolute inset-x-[22%] bottom-0 rounded bg-signature" style={{ height: (x.km / top) * 76 * v }} />
                 </div>
-                <span className="text-[11px] text-signature-foreground">{t("wr.plan.week", { n: weekNo(x.weekStart) })}</span>
+                <span className="text-[11px] text-muted-foreground">{t("wr.plan.week", { n: weekNo(x.weekStart) })}</span>
               </div>
             );
           })}
@@ -513,39 +515,14 @@ function useCards(w: WrappedResponse): Card[] {
   if (T.runs >= 5) {
     const noun = w.persona.noun;
     const peak = C.hours.indexOf(Math.max(...C.hours));
-    const span = noun === "lunch" ? [10, 14] : noun === "morning" ? [0, 9] : noun === "evening" ? [17, 24] : null;
-    // 05–22 at least, so one busy hour reads as a peak and not as a wall.
-    const firstH = Math.min(5, C.hours.findIndex((n) => n > 0)), lastH = Math.max(22, C.hours.findLastIndex((n) => n > 0));
-    const shown = C.hours.map((n, h) => ({ n, h })).filter((x) => x.h >= firstH && x.h <= lastH);
-    const topH = Math.max(1, ...C.hours);
-    const bestDay = C.days.indexOf(Math.max(...C.days));
-    const dayName = (i: number) => new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(locale, { weekday: "long", timeZone: "UTC" });
-    const topDay = Math.max(1, ...C.days);
+    const span: [number, number] | null = noun === "lunch" ? [10, 14] : noun === "morning" ? [0, 9] : noun === "evening" ? [17, 24] : null;
     cards.push({ key: "clock", bg: "var(--background)", body: (r) => <>
       <div style={rise(r.a)}>
         <Kicker>{t("wr.clock.kicker")}</Kicker>
         <Heading>{t(`wr.clock.${noun}` as MsgKey)}</Heading>
         <Lead>{span ? t(`wr.clock.lead.${noun}` as MsgKey, { n: C.hours.slice(span[0], span[1]).reduce((s, x) => s + x, 0), runs: T.runs, hour: peak }) : t("wr.clock.leadAny", { hour: peak })}</Lead>
       </div>
-      <figure className="mt-6">
-        <div className="flex h-[120px] items-end gap-1" role="img" aria-label={t("wr.clock.chart")}>
-          {shown.map((x, i) => (
-            <div key={x.h} className="flex-1 rounded-t" style={{ height: Math.max(3, (x.n / topH) * 120), background: span && x.h >= span[0] && x.h < span[1] ? "var(--signature)" : "var(--zone-1)", transform: `scaleY(${ease(r.b * 1.6 - i * 0.04)})`, transformOrigin: "bottom" }} />
-          ))}
-        </div>
-        <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground"><span>{String(shown[0]?.h ?? 0).padStart(2, "0")}</span><span>{String(shown.at(-1)?.h ?? 23).padStart(2, "0")}</span></div>
-      </figure>
-      <div className="mt-6 rounded-[18px] bg-card px-[18px] py-4" style={rise(r.c)}>
-        <div className="flex items-baseline justify-between"><span className="font-bold">{t("wr.clock.day", { day: capitalize(dayName(bestDay)) })}</span><span className="text-xs text-muted-foreground">{t("wr.clock.dayRuns", { n: C.days[bestDay] })}</span></div>
-        <div className="mt-3 flex gap-2" role="img" aria-label={t("wr.clock.daysChart")}>
-          {C.days.map((n, i) => (
-            <div key={i} className="flex flex-1 flex-col items-center gap-1.5">
-              <div className="flex h-[60px] w-full items-end"><div className="w-full rounded" style={{ height: (n / topDay) * 60 * ease(r.c * 1.5 - i * 0.06), background: i === bestDay ? "var(--signature)" : "var(--border)" }} /></div>
-              <span className={`text-xs font-semibold ${i === bestDay ? "text-signature" : "text-muted-foreground"}`}>{dayName(i).slice(0, 1).toUpperCase()}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      <ClockCharts c={C} span={span} r={r} />
       {C.earliest && C.latest && <div className="mt-3 grid grid-cols-2 gap-3" style={{ opacity: r.d }}>
         <Tile label={t("wr.clock.earliest")} value={C.earliest} /><Tile label={t("wr.clock.latest")} value={C.latest} />
       </div>}
@@ -684,9 +661,9 @@ function useCards(w: WrappedResponse): Card[] {
 
   cards.push({ key: "fartlek", bg: "var(--wrapped-plum)", body: (r) => <>
     <div style={rise(r.a)}><Kicker className="text-primary">{t("wr.app.kicker")}</Kicker><Heading>{t("wr.app.title")}</Heading></div>
-    <ol className="-ml-6 mt-8 flex flex-col gap-5">
-      {[1, 2, 3, 4, 5].map((n, i) => {
-        const v = reduceSafe(ease(r.t * 2.2 - 0.5 - i * 0.28)), last = n === 5;
+    <ol className="-ml-6 mt-7 flex flex-col gap-4">
+      {APP_STEPS.map((n, i) => {
+        const v = reduceSafe(ease(r.t * 2.7 - 0.5 - i * 0.18)), last = n === APP_STEPS.length;
         return (
           <li key={n} className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-3.5" style={{ opacity: 0.25 + 0.75 * v, transform: `translateX(${((1 - v) * 24).toFixed(1)}px)` }}>
             <div className="flex justify-center pt-0.5"><div className="rounded-full ring-4 ring-(--wrapped-plum)" style={{ width: last ? 20 : 14, height: last ? 20 : 14, background: v > 0.5 ? (last ? "var(--signature)" : "var(--zone-2)") : "var(--border)" }} /></div>
@@ -707,6 +684,8 @@ function useCards(w: WrappedResponse): Card[] {
 
 /** Reveal values are already 1 under reduced motion; this keeps a trait's own stagger from hiding it then. */
 const reduceSafe = (v: number) => (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : v);
+/** Fartlek's own year, wr.app.1 … wr.app.8; the last is the closed beta, now. */
+const APP_STEPS = [1, 2, 3, 4, 5, 6, 7, 8];
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const weekNo = (weekStart: string) => {
   const d = new Date(`${weekStart}T00:00:00Z`);
@@ -714,6 +693,64 @@ const weekNo = (weekStart: string) => {
   const jan4 = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
   return 1 + Math.round(((d.getTime() - jan4.getTime()) / 86400000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);
 };
+
+const dayName = (i: number) => new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(locale, { weekday: "long", timeZone: "UTC" });
+const hh = (h: number) => String(h % 24).padStart(2, "0");
+
+/** Runs by start hour and by weekday. Tap a bar to see its count; tap it again to go back to the best day. */
+function ClockCharts({ c, span, r }: { c: WrappedResponse["clock"]; span: [number, number] | null; r: Reveal }) {
+  const [hour, setHour] = useState<number | null>(null);
+  const bestDay = c.days.indexOf(Math.max(...c.days));
+  const [day, setDay] = useState<number | null>(null);
+  // 05–22 at least, so one busy hour reads as a peak and not as a wall.
+  const firstH = Math.min(5, c.hours.findIndex((n) => n > 0)), lastH = Math.max(22, c.hours.findLastIndex((n) => n > 0));
+  const shown = c.hours.map((n, h) => ({ n, h })).filter((x) => x.h >= firstH && x.h <= lastH);
+  const topH = Math.max(1, ...c.hours), topDay = Math.max(1, ...c.days);
+  const d = day ?? bestDay;
+  return <>
+    <figure className="mt-6">
+      <div className="flex h-[120px] items-end gap-1">
+        {shown.map((x, i) => {
+          const lit = span && x.h >= span[0] && x.h < span[1];
+          return (
+            <button
+              key={x.h} type="button" className="flex h-full flex-1 items-end" aria-pressed={hour === x.h}
+              aria-label={t("wr.clock.hourRuns", { from: hh(x.h), to: hh(x.h + 1), n: x.n })}
+              onClick={() => setHour(hour === x.h ? null : x.h)}
+            >
+              <span
+                className="block w-full rounded-t transition-opacity"
+                style={{ height: Math.max(3, (x.n / topH) * 120), background: lit ? "var(--signature)" : "var(--zone-1)", opacity: hour == null || hour === x.h ? 1 : 0.45, transform: `scaleY(${ease(r.b * 1.6 - i * 0.04)})`, transformOrigin: "bottom" }}
+              />
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground">
+        <span>{hh(shown[0]?.h ?? 0)}</span>
+        <span className={hour != null ? "font-semibold text-foreground" : ""} aria-live="polite">{hour != null ? t("wr.clock.hourRuns", { from: hh(hour), to: hh(hour + 1), n: c.hours[hour] }) : t("wr.clock.tapHint")}</span>
+        <span>{hh(shown.at(-1)?.h ?? 23)}</span>
+      </div>
+    </figure>
+    <div className="mt-6 rounded-[18px] bg-card px-[18px] py-4" style={rise(r.c)}>
+      <div className="flex items-baseline justify-between" aria-live="polite">
+        <span className="font-bold">{day == null ? t("wr.clock.day", { day: capitalize(dayName(bestDay)) }) : capitalize(dayName(day))}</span>
+        <span className="text-xs text-muted-foreground">{t("wr.clock.dayRuns", { n: c.days[d] })}</span>
+      </div>
+      <div className="mt-3 flex gap-2">
+        {c.days.map((n, i) => (
+          <button
+            key={i} type="button" className="flex flex-1 flex-col items-center gap-1.5" aria-pressed={day === i}
+            aria-label={`${capitalize(dayName(i))}, ${t("wr.clock.dayRuns", { n })}`} onClick={() => setDay(day === i ? null : i)}
+          >
+            <span className="flex h-[60px] w-full items-end"><span className="block w-full rounded" style={{ height: Math.max(3, (n / topDay) * 60 * ease(r.c * 1.5 - i * 0.06)), background: i === d ? "var(--signature)" : "var(--border)" }} /></span>
+            <span className={`text-xs font-semibold ${i === d ? "text-signature" : "text-muted-foreground"}`}>{dayName(i).slice(0, 1).toUpperCase()}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  </>;
+}
 
 function ShareCard({ w, name, r }: { w: WrappedResponse; name: string; r: Reveal }) {
   const fmt = useFmt();

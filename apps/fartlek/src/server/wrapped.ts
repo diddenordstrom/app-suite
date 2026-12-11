@@ -13,6 +13,7 @@ import { ctxFor } from "./analysis";
 import { easyShareOf } from "../shared/bands";
 import { runKcal, weightOn } from "../shared/kcal";
 import { r1 } from "../shared/num";
+import { RUN_WORKOUT_TYPES } from "../shared/types";
 import { beforeAfter, clockOf, distanceLine, personaOf, weatherOf, type WrappedResponse, type WrappedWeek } from "../shared/wrapped";
 
 /** Runs count toward "calmest run" from this distance. */
@@ -40,9 +41,13 @@ export function wrappedFor(db: Db, userId: number, rawYear?: string): WrappedRes
     .filter((w) => !w.future && !w.current && w.weekStart <= to)
     .map((w) => ({ weekStart: w.weekStart, km: w.km, low: w.intensity.low, mid: w.intensity.mid, high: w.intensity.high, plannedKm: w.plannedKm }));
 
-  // The first planned block that reaches into the year, where "with Fartlek" begins.
+  // Where "with Fartlek" begins: the first block or the first planned run, whichever came first. Inside the year it
+  // splits before from after; before the year, the whole year was with a plan.
+  const planned = repo.listWorkouts(db, userId, "2000-01-01", to).filter((wo) => RUN_WORKOUT_TYPES.includes(wo.type) && wo.status !== "dropped");
   const firstBlock = repo.listBlocks(db, userId).map((b) => b.startWeek).filter((s) => s <= to).sort()[0] ?? null;
-  const split = firstBlock && firstBlock > from ? firstBlock : null;
+  const started = [firstBlock, planned[0]?.date ?? null].filter((d): d is ISODate => d != null).sort()[0] ?? null;
+  const split = started && started > from ? started : null;
+  const firstThisYear = planned.find((wo) => wo.date >= from)?.date ?? null;
 
   const longestRun = runs.reduce<(typeof runs)[number] | null>((best, x) => (!best || x.distanceM > best.distanceM ? x : best), null);
   const biggest = weeks.reduce<WrappedWeek | null>((best, w) => (!best || w.km > best.km ? w : best), null);
@@ -67,7 +72,7 @@ export function wrappedFor(db: Db, userId: number, rawYear?: string): WrappedRes
 
   const clock = clockOf(runs);
   const p = a.plan;
-  const plan = p.sessions > 0 ? { since: split ?? firstBlock ?? from, sessions: p.sessions, done: p.doneSessions, key: p.key, doneKey: p.doneKey, long: p.long, doneLong: p.doneLong, km: p.km, doneKm: p.doneKm } : null;
+  const plan = p.sessions > 0 ? { since: split ?? firstThisYear ?? from, sessions: p.sessions, done: p.doneSessions, key: p.key, doneKey: p.doneKey, long: p.long, doneLong: p.doneLong, km: p.km, doneKm: p.doneKm } : null;
   const total = a.zones.reduce((s, z) => s + z, 0);
 
   return {
