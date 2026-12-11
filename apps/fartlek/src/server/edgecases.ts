@@ -15,10 +15,17 @@
  * commit.
  */
 import { simulate, type SimInput, type SimResult } from "./simulate";
+import { addDays, todayIn, weekStartOf, type ISODate } from "../shared/dates";
+import type { AwayPeriod } from "../shared/away";
 import { RACE_PLAN } from "../shared/raceplan";
 import { tolerance } from "../shared/blockplan";
 
-interface Runner { name: string; note: string; history: number[]; runDays: number[]; pace: number; hr?: number; doubles?: SimInput["doubles"] }
+interface Runner {
+  name: string; note: string; history: number[]; runDays: number[]; pace: number; hr?: number; doubles?: SimInput["doubles"];
+  /** Absence marked ahead, from the plan's first Monday. */
+  away?: (start: ISODate) => AwayPeriod[];
+  pain?: SimInput["pain"]; miss?: SimInput["miss"];
+}
 
 const steady = (km: number, weeks = 12) => Array.from({ length: weeks }, (_, i) => Math.round(km * [0.97, 1, 1.03, 1][i % 4] * 10) / 10);
 
@@ -34,6 +41,14 @@ export const RUNNERS: Runner[] = [
   { name: "comeback", note: "50 km, four weeks off, two short weeks back", history: [...steady(50, 6), 0, 0, 0, 0, 8, 12], runDays: [2, 4, 6, 0], pace: 265 },
   { name: "erratic", note: "all over the place: 10 to 60 km, a zero week", history: [10, 45, 5, 60, 0, 30, 15, 50, 20, 35, 8, 40], runDays: [2, 4, 6, 0], pace: 280 },
   { name: "spike", note: "steady 30 km, then a 60 km week just before", history: [...steady(30, 11), 60], runDays: [2, 4, 6, 0], pace: 285 },
+  // Real life on top of the steady 40 km runner (docs/decisions/fartlek-edge-life.md): the same history, days and pace.
+  { name: "knee", note: "40 km on four days, a sore knee (4 of 10) the day after every other long run", history: steady(40), runDays: [2, 4, 6, 0], pace: 270,
+    pain: { area: "knee", level: 4, everyLong: 2 } },
+  { name: "mallorca", note: "40 km on four days, two weeks away with no running from the sixth week", history: steady(40), runDays: [2, 4, 6, 0], pace: 270,
+    away: (start) => [{ from: addDays(start, 35), to: addDays(start, 48), kind: "off", label: "Mallorca" }] },
+  { name: "weekends", note: "40 km on four days, away Friday to Sunday in the third week of every four", history: steady(40), runDays: [2, 4, 6, 0], pace: 270,
+    away: (start) => Array.from({ length: 10 }, (_, k) => ({ from: addDays(start, 28 * k + 18), to: addDays(start, 28 * k + 20), kind: "off" as const, label: "Långhelg" })) },
+  { name: "misses", note: "40 km on four days, every fifth planned run missed", history: steady(40), runDays: [2, 4, 6, 0], pace: 270, miss: { every: 5 } },
 ];
 
 export const RACES = [
@@ -69,8 +84,9 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
     const top = proven > 0 ? proven + Math.max(proven * RACE_PLAN.lineTop.share, RACE_PLAN.lineTop.km - proven * RACE_PLAN.lineTop.less) : Infinity;
     if (early > 0 && late < early * 1.1 && late < top * 0.95) add("flat", `no progression: early peak ${early} km, late peak ${late} km (top ${r1(top)})`);
   }
-  // The weeks before the road (history, oldest first) and the road's own, so the first weeks are judged against what was run.
-  const kms = [...r.runner.history, ...w.map((x) => x.km)], h = r.runner.history.length;
+  // The weeks before the road (history, oldest first) and the road's own, so the first weeks are judged against what was run:
+  // what the runner actually ran where the plan was followed (missed runs aren't a base), else what was planned.
+  const kms = [...r.runner.history, ...w.map((x) => x.runKm ?? x.km)], h = r.runner.history.length;
   for (let i = 0; i < w.length; i++) {
     const cur = w[i];
     // A build week more than 40 % over the mean of the four weeks before it, history included: a single big week doesn't
@@ -80,14 +96,22 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
     if (i === 0) continue;
     const prev = w[i - 1];
     // A lighter week under 60 % of the week before it, or one two weeks after the last: the lighter weeks should ease, not stall the build.
-    if (cur.role === "lighter" && w[i + 1]?.role !== "taper" && prev.km >= 10 && cur.km < prev.km * 0.6 - 0.5) add("lighterDeep", `${cur.weekStart}: lighter week ${cur.km} km after ${prev.km} (${Math.round((cur.km / prev.km) * 100)} %)`);
+    // A week the runner is away in is as small as the days left make it: the rules on its size don't judge it.
+    const away = !!cur.away;
+    if (!away && cur.role === "lighter" && w[i + 1]?.role !== "taper" && prev.km >= 10 && cur.km < prev.km * 0.6 - 0.5) add("lighterDeep", `${cur.weekStart}: lighter week ${cur.km} km after ${prev.km} (${Math.round((cur.km / prev.km) * 100)} %)`);
     if (cur.role === "lighter" && i >= 2 && w[i - 2].role === "lighter") add("lighterClose", `${cur.weekStart}: lighter week two weeks after the last`);
+    // Two lighter weeks in a row: the engine means never to plan them (a lighter week due right after an easing becomes a build week).
+    if (cur.role === "lighter" && prev.role === "lighter" && !(cur.away && prev.away)) add("lighterTwice", `${cur.weekStart}: a second lighter week in a row`);
+    // Pain logged twice or more in the three weeks before, and the long run still goes past the longest of them.
+    const back = w.slice(Math.max(0, i - 3), i), pains = back.reduce((a, x) => a + x.pain, 0);
+    const before = Math.max(0, ...back.map((x) => x.longKm ?? 0));
+    if (pains >= 2 && cur.longKm != null && cur.longKm > before + 0.5) add("painIgnored", `${cur.weekStart}: long run ${cur.longKm} km after ${pains} pain entries, longest before ${before}`);
     if (cur.role === "lighter" && cur.km > prev.km + 0.5) add("lighterUp", `${cur.weekStart}: lighter week ${cur.km} km after ${prev.km}`);
-    if (cur.role === "taper" && cur.km > prev.km + 0.5) add("taperUp", `${cur.weekStart}: taper week ${cur.km} km after ${prev.km}`);
+    if (cur.role === "taper" && !prev.away && cur.km > prev.km + 0.5) add("taperUp", `${cur.weekStart}: taper week ${cur.km} km after ${prev.km}`);
     if (cur.role === "build" && prev.role === "build" && cur.km < prev.km * 0.8) add("drop", `${cur.weekStart}: build week ${cur.km} km after ${prev.km}`);
   }
   for (const x of w) {
-    if (x.longKm != null && x.km >= 15 && x.longKm > x.km * 0.5) add("longShare", `${x.weekStart}: long run ${x.longKm} of ${x.km} km (${Math.round((x.longKm / x.km) * 100)} %)`);
+    if (!x.away && x.longKm != null && x.km >= 15 && x.longKm > x.km * 0.5) add("longShare", `${x.weekStart}: long run ${x.longKm} of ${x.km} km (${Math.round((x.longKm / x.km) * 100)} %)`);
     // A race plan's build weeks may end a week at −40 % (docs/decisions/fartlek-peak-line.md); past that, or a day past −55 %, is deep.
     if (x.endPct < -40 || x.formPct < -55) add("deep", `${x.weekStart}: form ${x.endPct} % at the end, ${x.formPct} % at the lowest`);
     if (x.role === "build" && x.km > 0 && x.km < 8) add("tiny", `${x.weekStart}: build week ${x.km} km`);
@@ -103,7 +127,7 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
   // A marathon on less than 30 km a week, or a half under 15, at the peak: the plan never gets the runner ready.
   if (r.peakKm < (marathon ? 30 : 15)) add("peakLow", `peak week ${r.peakKm} km`);
   // A road that doesn't get the runner ready must say so (RaceRoad.reach, docs/decisions/fartlek-reach.md).
-  if (f.some((x) => x.id === "longLow" || x.id === "peakLow") && !r.sim.road?.reach) add("reachSilent", "falls short of the race and doesn't say so");
+  if (f.some((x) => x.id === "longLow" || x.id === "peakLow") && !r.sim.reachSaid) add("reachSilent", "falls short of the race and doesn't say so");
   // Past 160 km, or three times what the runner did within 16 weeks: out of any coach's plan. Over a longer road the line's top
   // (RACE_PLAN.lineTop, up to about 30 km more for a small runner) is what holds the peak, on purpose.
   if (r.peakKm > 160 || (r.weeks <= 16 && r.startKm >= 10 && r.peakKm > r.startKm * 3)) add("peakHigh", `peak week ${r.peakKm} km from ${r.startKm}`);
@@ -111,9 +135,12 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
 }
 
 export async function runEdge(runner: Runner, race: (typeof RACES)[number], weeks: number, follow: boolean): Promise<EdgeResult> {
+  // The simulator's own default start, named so that absence can be placed from it.
+  const start = weekStartOf(addDays(todayIn("Europe/Stockholm"), 7), "monday");
   const sim = await simulate({
-    history: runner.history, runDays: runner.runDays, longRunDay: 0, threshold: { pace: runner.pace, hr: runner.hr ?? 172 }, maxHr: 190,
+    history: runner.history, runDays: runner.runDays, longRunDay: 0, threshold: { pace: runner.pace, hr: runner.hr ?? 172 }, maxHr: 190, start,
     ...(runner.doubles ? { doubles: runner.doubles } : {}),
+    ...(runner.away ? { away: runner.away(start) } : {}), ...(runner.pain ? { pain: runner.pain } : {}), ...(runner.miss ? { miss: runner.miss } : {}),
     race: { inWeeks: weeks, distanceKm: race.km, priority: "A", day: 6 }, follow,
   });
   const startKm = r1(mean(runner.history.slice(-4)));
@@ -162,7 +189,7 @@ export async function ratchet(runners: string[]): Promise<{ worse: string[]; bet
 }
 
 /** The runner groups of the test files, every runner in one. */
-export const RATCHET_GROUPS = [["beginner-0", "beginner-10", "novice-20"], ["steady-40", "steady-60", "comeback"], ["high-80", "elite-100", "extreme-130"], ["erratic", "spike"]];
+export const RATCHET_GROUPS = [["beginner-0", "beginner-10", "novice-20", "knee"], ["steady-40", "steady-60", "comeback", "mallorca"], ["high-80", "elite-100", "extreme-130"], ["erratic", "spike", "weekends", "misses"]];
 
 export function lineOf(r: EdgeResult): string {
   const mode = r.follow ? "run" : "ahead";
