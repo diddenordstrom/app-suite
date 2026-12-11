@@ -29,7 +29,7 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 9. The gym, from the gym log (from three sessions): tonnes lifted as cars, sessions per month.
 10. Shoes, from 400 km: Fartlek stores no shoes, so the card asks "Same shoes all year?" against the 500–800 km a pair usually lasts, and points to adding shoes as gear in Garmin Connect.
 11. The runner type: an adjective from the time spent (calm from 60 % easy, else threshold-hungry from 6 % at threshold pace) and a noun from when runs start (lunch, dawn or evening when 40 % start then), with the traits behind it.
-12. Fartlek's own year in eight steps: the plan, sessions to the watch (and your own sessions), the plan that adapts, the gym, statistics for any period, the start guide, the plan that copes with missed runs and time away, and last the closed beta, dated "now" so the card ends on "you are one of them".
+12. Fartlek's own year in five steps that between them name everything built: sessions to the watch (and your own), the gym, statistics for any period, the start guide, and a plan that adapts (Monday check-in, race blocks, re-planning after missed runs and time away). A closing line under them says the closed beta is now, and that the runner is in it.
 13. A share card: the type and four numbers, shared with the system share sheet (or copied).
 
 **The road trip** compares the year's distance with rough road distances in Sweden (70 km to 1050 km): the longest road it covers ("from A to B", "and on a bit" past 15 %), or "almost" the next when that is at most 10 % further; under 70 km in marathons, from 2000 km as Sweden end to end, times over.

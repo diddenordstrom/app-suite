@@ -661,9 +661,9 @@ function useCards(w: WrappedResponse): Card[] {
 
   cards.push({ key: "fartlek", bg: "var(--wrapped-plum)", body: (r) => <>
     <div style={rise(r.a)}><Kicker className="text-primary">{t("wr.app.kicker")}</Kicker><Heading>{t("wr.app.title")}</Heading></div>
-    <ol className="-ml-6 mt-7 flex flex-col gap-4">
+    <ol className="-ml-6 mt-8 flex flex-col gap-5">
       {APP_STEPS.map((n, i) => {
-        const v = reduceSafe(ease(r.t * 2.7 - 0.5 - i * 0.18)), last = n === APP_STEPS.length;
+        const v = reduceSafe(ease(r.t * 2.4 - 0.5 - i * 0.25)), last = n === APP_STEPS.length;
         return (
           <li key={n} className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-3.5" style={{ opacity: 0.25 + 0.75 * v, transform: `translateX(${((1 - v) * 24).toFixed(1)}px)` }}>
             <div className="flex justify-center pt-0.5"><div className="rounded-full ring-4 ring-(--wrapped-plum)" style={{ width: last ? 20 : 14, height: last ? 20 : 14, background: v > 0.5 ? (last ? "var(--signature)" : "var(--zone-2)") : "var(--border)" }} /></div>
@@ -676,6 +676,9 @@ function useCards(w: WrappedResponse): Card[] {
         );
       })}
     </ol>
+    <p className="mt-7 rounded-2xl bg-(--wrapped-plum-tile) px-4 py-3.5 text-[15px] font-semibold leading-snug" style={rise(reduceSafe(ease(r.t * 2.4 - 1.6)))}>
+      <span aria-hidden="true" className="mr-2 inline-block size-2.5 rounded-full bg-signature align-middle" />{t("wr.app.beta")}
+    </p>
   </> });
 
   cards.push({ key: "share", bg: "var(--background)", body: (r) => <ShareCard w={w} name={personaName} r={r} /> });
@@ -684,8 +687,8 @@ function useCards(w: WrappedResponse): Card[] {
 
 /** Reveal values are already 1 under reduced motion; this keeps a trait's own stagger from hiding it then. */
 const reduceSafe = (v: number) => (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : v);
-/** Fartlek's own year, wr.app.1 … wr.app.8; the last is the closed beta, now. */
-const APP_STEPS = [1, 2, 3, 4, 5, 6, 7, 8];
+/** Fartlek's own year, wr.app.1 … wr.app.5; the closed beta follows as a closing line. */
+const APP_STEPS = [1, 2, 3, 4, 5];
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const weekNo = (weekStart: string) => {
   const d = new Date(`${weekStart}T00:00:00Z`);
