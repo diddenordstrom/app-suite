@@ -110,7 +110,9 @@ button, nav, [role="tab"], [role="button"], summary {
 }
 
 /* Installed on a phone, iOS fades and blurs whatever scrolls under the status bar. A solid strip over
-   that area keeps the page from showing through, so the bar reads crisp. */
+   that area keeps the page from showing through, so the bar reads crisp. With the status bar style
+   "default" iOS draws its own blur above the page, which no CSS can reach; an app with
+   "black-translucent" (Fartlek, on trial) leaves the area to the page, and this strip is what shows. */
 @media (display-mode: standalone) and (max-width: 47.99rem) {
   body::before {
     content: "";
