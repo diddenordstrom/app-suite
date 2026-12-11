@@ -10,6 +10,9 @@ updated: 2026-12-04
 
 The [adaptive engine](fartlek-adaptive-engine.md) said "known absence (holiday, travel) marked on weeks in advance so the plan is built around it", but nothing was built. Chosen on 2026-12-03 as one of the two things that make Fartlek a better base than a bought marathon plan: a bought plan breaks the first time the runner is away for a week. The other is [comparing scenarios](fartlek-scenarios.md), which takes absence as one of its inputs.
 
+
+*2026-12-11: an away week that becomes the lighter week now also turns the rhythm's lighter week right before it into a build week (it only did the one right after), and the first week after a short break comes back to 70 %; see [real life in the matrix](fartlek-edge-life.md).*
+
 ## The model: what can be run, not why
 
 A period is **from–to (days)** and **one kind**:

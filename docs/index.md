@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-11 · decision · Fartlek: an away week takes the lighter week's place, and a short break comes back to 70 % ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: the edge-case matrix runs real life ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: the shortest run stays 3 km, and a rest just under it becomes that run ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: race-day form in % of fitness, +5 to +35 % ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-10 · decision · Fartlek: tolerance ignores one big week, lighter weeks keep their rhythm and share ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · query · Fartlek: a review of the planning engine after the peak line ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: run-day doubles, the long run's share by run days, and a top for the line ([log/2026-12.md](log/2026-12.md))
-- 2026-12-10 · decision · Fartlek: the planner is held to an edge-case matrix ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
