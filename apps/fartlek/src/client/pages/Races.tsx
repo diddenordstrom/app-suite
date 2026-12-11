@@ -14,6 +14,7 @@ import type { RaceHints } from "@/shared/blocks";
 import { fmtClock, parseGoalTime } from "@/shared/format";
 import { goalPace, neededThreshold, countdown } from "@/shared/recovery";
 import { todayIn } from "@/shared/dates";
+import { RacePicker } from "../racepicker";
 
 const PRESETS = [{ label: () => "5 km", km: 5 }, { label: () => "10 km", km: 10 }, { label: () => t("races.half"), km: 21.0975 }, { label: () => t("races.marathon"), km: 42.195 }];
 
@@ -104,6 +105,8 @@ function RaceForm({ race, today, onDone, onCancel }: { race: Race | null; today:
   const [priority, setPriority] = useState<Race["priority"]>(race?.priority ?? "A");
   const [result, setResult] = useState(race?.resultSeconds ? fmtClock(race.resultSeconds) : "");
   const [cap, setCap] = useState(race?.peakKm != null ? String(fmt.distNum(race.peakKm)) : "");
+  // A new key clears the race search after a race is added.
+  const [pickKey, setPickKey] = useState(0);
   // A race that has been run (or is run today) can have its official time corrected or cleared here.
   const hasResult = !!date && date <= today;
   const save = useAction(async () => {
@@ -119,10 +122,11 @@ function RaceForm({ race, today, onDone, onCancel }: { race: Race | null; today:
     const body = { name, date, distanceKm, goalSeconds, priority, peakKm: priority === "A" ? peakKm : null, ...(hasResult || race?.resultSeconds != null ? { resultSeconds } : {}) };
     if (race) await api(`/races/${race.id}`, { method: "PUT", body });
     else await api("/races", { body });
-    if (!race) { setName(""); setDate(""); setGoal(""); setResult(""); setCap(""); }
+    if (!race) { setName(""); setDate(""); setGoal(""); setResult(""); setCap(""); setPickKey((k) => k + 1); }
   }, onDone);
   return (
     <div className="space-y-3">
+      {!race && <RacePicker key={pickKey} today={today} onPick={(r) => { setName(r.name); setDate(r.date ?? ""); setDist(String(Math.round(fmt.distNum(r.distanceKm) * 100) / 100)); }} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("settings.name")}><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
         <Field label={t("common.date")}><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>

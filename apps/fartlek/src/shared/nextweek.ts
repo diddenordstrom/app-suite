@@ -869,7 +869,9 @@ function thresholdFor(s: Thr, refs: StepRefs, maxKm: number | null | undefined, 
  * left of the week's km (a run too short is dropped; none is longer than the long run).
  */
 export function build(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" | "refs" | "extra">, shape: Shape): SuggestItem[] {
-  const items = buildRuns(seed, shape);
+  // A run under half a km is no run: a long run squeezed to 0 km by a small lighter week (a beginner's first week) is left
+  // out rather than planned, which the server would refuse to save (docs/decisions/fartlek-onboarding.md).
+  const items = buildRuns(seed, shape).filter((it) => isTimed(it.type) || it.km >= 0.5);
   const { days } = daysOf(seed);
   if (seed.extra) {
     // The days the runner gave: gym and other sport go there, beside a run only on the long-run day (it is never moved).

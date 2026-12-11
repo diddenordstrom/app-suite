@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { BusyButton, Button, Dialog, ErrorText, Field, FieldGroup, Input, cn, useTour } from "./ui";
 import { onboardingTour } from "./guide";
+import { autoPlan } from "./autoplan";
+import { RacePicker } from "./racepicker";
 import { api, useAction } from "./http";
 import { useSettings } from "./prefs";
 import { t, WEEKDAY_LONG } from "./i18n";
@@ -76,6 +78,9 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
     if (!noRace && raceDate) {
       await api("/races", { body: { name: raceName.trim() || t("wizard.raceName", { dist: distLabel(distance) }), date: raceDate, distanceKm: distance, priority: "A" } });
     }
+    // The first block straight away, so the wizard ends in a plan (docs/decisions/fartlek-onboarding.md). A failure here
+    // leaves the runner where they were before: "Skapa block" opens instead.
+    const planned = await autoPlan(approach === "careful").catch(() => false);
     // Stored before the page changes (a fire-and-forget request could be cut off by the load below).
     await api("/tours/onboarding", { method: "PUT" });
     onDone();
@@ -86,7 +91,7 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
       return;
     }
     // A full load, so every page reads the new settings; Settings opens on the watch connections.
-    location.assign(source === "self" ? "/plan?create=1" : "/settings");
+    location.assign(source !== "self" ? "/settings" : planned ? "/" : "/plan?create=1");
   });
 
   return (
@@ -116,9 +121,10 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
             <p className="text-sm text-muted-foreground">{t("wizard.race.text")}</p>
             {!noRace && (
               <>
+                <RacePicker today={today} onPick={(r) => { setRaceName(r.name); setDistance(r.distanceKm); setRaceDate(r.date ?? ""); }} />
                 <FieldGroup label={t("wizard.distance")}>
                   <div role="radiogroup" aria-label={t("wizard.distance")} className="flex flex-wrap gap-1.5">
-                    {DISTANCES.map((d) => (
+                    {(DISTANCES.includes(distance) ? DISTANCES : [...DISTANCES, distance].sort((a, b) => a - b)).map((d) => (
                       <button key={d} type="button" role="radio" aria-checked={distance === d} onClick={() => setDistance(d)}
                         className={cn("min-h-9 rounded-full border px-3 text-sm font-medium", distance === d ? "border-primary bg-accent" : "border-border bg-card hover:bg-accent")}>
                         {distLabel(d)}
