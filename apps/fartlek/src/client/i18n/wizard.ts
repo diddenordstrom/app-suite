@@ -9,7 +9,7 @@ export const en = {
   "wizard.findMyself": "I'll find my way",
   "wizard.showMe": "Show me around",
   "wizard.done.title": "All set!",
-  "wizard.done.text": "Want a quick tour of where things are? It takes half a minute, and you can see it again under Settings.",
+  "wizard.done.text": "Your first weeks are planned as soon as you go on. Want a quick tour of where things are? It takes half a minute, and you can see it again under Settings.",
   "wizard.restart": "Start the setup again",
   "wizard.restartHint": "Your level, approach, race, week and where runs come from, one question at a time.",
 
@@ -29,6 +29,12 @@ export const en = {
 
   "wizard.race.title": "Your race",
   "wizard.race.text": "The plan is counted back from the race, with a taper before it.",
+  "rc.search": "Search races, e.g. Göteborgsvarvet",
+  "rc.usually": "usually in {month}",
+  "rc.none": "Not in the list: fill in the race below.",
+  "rc.checkDate": "Date from the race's own site: check it before you sign up.",
+  "rc.noDate": "Next year's date isn't out yet: fill it in below.",
+  "rc.site": "The race's site",
   "wizard.distance": "Distance",
   "wizard.date": "Race day",
   "wizard.raceNameLabel": "Name",
@@ -65,7 +71,7 @@ export const sv: Record<keyof typeof en, string> = {
   "wizard.findMyself": "Jag hittar själv",
   "wizard.showMe": "Visa mig runt",
   "wizard.done.title": "Klart!",
-  "wizard.done.text": "Vill du ha en snabb rundtur i appen? Den tar en halv minut, och du kan se den igen under Inställningar.",
+  "wizard.done.text": "Dina första veckor planeras så fort du går vidare. Vill du ha en snabb rundtur i appen? Den tar en halv minut, och du kan se den igen under Inställningar.",
   "wizard.restart": "Starta guiden igen",
   "wizard.restartHint": "Nivå, upplägg, lopp, din vecka och var passen kommer ifrån, en fråga i taget.",
 
@@ -85,6 +91,12 @@ export const sv: Record<keyof typeof en, string> = {
 
   "wizard.race.title": "Ditt lopp",
   "wizard.race.text": "Planen räknas baklänges från loppet, med nedtrappning innan.",
+  "rc.search": "Sök lopp, t.ex. Göteborgsvarvet",
+  "rc.usually": "brukar gå i {month}",
+  "rc.none": "Finns inte i listan: fyll i loppet nedan.",
+  "rc.checkDate": "Datumet kommer från loppets egen sida: dubbelkolla innan du anmäler dig.",
+  "rc.noDate": "Nästa års datum är inte ute än: fyll i det nedan.",
+  "rc.site": "Loppets sida",
   "wizard.distance": "Distans",
   "wizard.date": "Loppdag",
   "wizard.raceNameLabel": "Namn",
