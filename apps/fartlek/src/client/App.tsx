@@ -15,6 +15,7 @@ import { Races } from "./pages/Races";
 import { Compare } from "./pages/Compare";
 import { Activities, ActivityPage } from "./pages/Activities";
 import { Stats } from "./pages/Stats";
+import { Wrapped } from "./pages/Wrapped";
 import { Settings } from "./pages/Settings";
 import { Gym } from "./pages/Gym";
 import { GymHistory } from "./pages/GymHistory";
@@ -68,6 +69,7 @@ export const routes: RouteObject[] = [{
     { path: "/gym/history", element: <GymHistory /> },
     { path: "/gym/stats", element: <GymStats /> },
     { path: "/gym/session", element: <Gym /> },
+    { path: "/wrapped", element: <Wrapped /> },
     { path: "*", element: <NotFound /> },
   ],
 }];

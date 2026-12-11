@@ -34,4 +34,16 @@
   --band-mp: light-dark(#c0631f, #ffb38a);
   --band-thr: light-dark(#5b47b0, #c4b5f6);
   --band-over: light-dark(#b8321f, #ff6b5a);
+
+  /* Fartlek Wrapped (pages/Wrapped.tsx) always draws in the dark scheme, with these for what the suite has no token for.
+     Light and dark are the same on purpose: the page sets color-scheme: dark. All text on them keeps AA. */
+  --wrapped-plum: light-dark(#2d2550, #2d2550);
+  --wrapped-plum-tile: light-dark(#3a3166, #3a3166);
+  --wrapped-warm-tile: light-dark(#6e352d, #6e352d);
+  --wrapped-cold-soft: light-dark(#233a5c, #233a5c);
+  --wrapped-cold-foreground: light-dark(#b9d4f5, #b9d4f5);
+  --wrapped-reveal-tile: light-dark(#d8ccfa, #d8ccfa);
+  --wrapped-reveal-muted: light-dark(#463a75, #463a75);
+  --wrapped-bun: light-dark(#c98a4b, #c98a4b);
+  --wrapped-bun-swirl: light-dark(#7a4a22, #7a4a22);
 }

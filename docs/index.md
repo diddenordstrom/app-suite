@@ -4,14 +4,14 @@
 
 ## Recent activity
 
+- 2026-12-11 · note · Fartlek Wrapped: calmer plan card, tappable clock bars, seven steps ([log/2026-12.md](log/2026-12.md))
+- 2026-12-11 · decision · Fartlek Wrapped: one eased step per wheel, trackpad or key gesture ([log/2026-12.md](log/2026-12.md))
+- 2026-12-11 · decision · Fartlek Wrapped: the year as one scrolling timeline ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · note · Fartlek: the simulator runs Monday's check-in ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: an away week takes the lighter week's place, and a short break comes back to 70 % ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: the edge-case matrix runs real life ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: the shortest run stays 3 km, and a rest just under it becomes that run ([log/2026-12.md](log/2026-12.md))
 - 2026-12-10 · decision · Fartlek: race-day form in % of fitness, +5 to +35 % ([log/2026-12.md](log/2026-12.md))
-- 2026-12-10 · decision · Fartlek: a road says when it doesn't get the runner ready ([log/2026-12.md](log/2026-12.md))
-- 2026-12-10 · decision · Fartlek: tolerance ignores one big week, lighter weeks keep their rhythm and share ([log/2026-12.md](log/2026-12.md))
-- 2026-12-10 · query · Fartlek: a review of the planning engine after the peak line ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -97,6 +97,7 @@
 - [Fartlek carries high volume with run-day doubles, caps the long run's share by run days, and stops the race plan's line over the proven peak](decisions/fartlek-volume-doubles.md): A new doubles mode "runs" puts a short easy second run (8 km) on run days when the week doesn't fit; the long run is at most 45/40/35 % of a week of 30 km+ on 3/4/5+ run days (40 % in a marathon plan's build week, 50 % on a long-run target or before the taper); a race plan's line stops 20 % over the proven peak at the plan's start, or 30 km less a tenth of it, whichever is more _(decision · accepted · 2026-12-10)_
 - [Fartlek workouts to the watch via intervals.icu](decisions/fartlek-watch-push.md): Structured workouts reach the Garmin watch through intervals.icu (API key now, OAuth later), not a .FIT download; how the push works and what it needs on the intervals.icu side _(decision · accepted · 2026-11-13)_
 - [Fartlek weather add-on](decisions/fartlek-weather.md): Weather during each outdoor run from Open-Meteo, sampled every 10 minutes from start to finish; an opt-in add-on in Connections; what leaves the server and what is stored _(decision · accepted · 2026-12-10)_
+- [Fartlek Wrapped: the year as one scrolling timeline](decisions/fartlek-wrapped.md): A yearly look back built from data Fartlek already has, shown as one full-screen timeline where a route is drawn as you scroll and every swipe lands on the next card. Built behind a preview link; not released _(decision · open · 2026-12-11)_
 - [Brygga, the FIRE calculator: a login-free app that keeps everything in the browser](decisions/fire-calculator.md): Plan for moving the FIRE/bridge calculator (draft 4) into the suite: no server data, single/duo mode, ISK and pension tax in the simulation, build order _(decision · accepted · 2026-11-09)_
 - [Kvitt: bjudningar, gäster och en grön zon](decisions/kvitt-bjudningar.md): How treats (bjudningar) stay out of the ledger, how an anonymous guest and a green zone work, the data and API changes, and build order _(decision · accepted · 2026-11-10)_
 - [Kvitt: an optional price on list items](decisions/kvitt-item-prices.md): Why a list item can carry a price per piece, how the total is counted from the quantity, and what was passed over _(decision · accepted · 2026-11-26)_

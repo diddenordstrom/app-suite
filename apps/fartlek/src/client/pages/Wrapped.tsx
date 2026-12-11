@@ -1,0 +1,795 @@
+/**
+ * Fartlek Wrapped (docs/decisions/fartlek-wrapped.md): the year as one scrolling timeline over the whole screen. A coral
+ * route winds from side to side through every card and is drawn as you scroll; the dot is you, and the counter at the top
+ * runs from 0 to the year's distance. Each card comes in with the scroll (heading, main number, details), counts and bars
+ * follow it back and forth, and a swipe snaps to the next card. Cards without data are left out.
+ */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { useApi } from "../http";
+import { useFmt } from "../prefs";
+import { fmtDay } from "../bits";
+import { locale, t, type MsgKey } from "../i18n";
+import { BUN_KCAL, KEBNEKAISE_M, SHOE_KM, SHOE_LIFE, type WrappedResponse } from "@/shared/wrapped";
+
+/** How far below the top the drawn route's tip sits, as a share of the screen. */
+const TIP_AT = 0.62;
+const LEFT = 14;
+const clamp = (v: number) => Math.max(0, Math.min(1, v));
+const ease = (v: number) => 1 - Math.pow(1 - clamp(v), 3);
+const grp = (n: number) => Math.round(n).toLocaleString(locale);
+const dec = (n: number, d = 1) => n.toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (v: number) => `${Math.round(v * 100)} %`;
+const hm = (s: number) => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+const day = (d: string) => fmtDay(d, { day: "numeric", month: "short" });
+
+/** One card's way in: heading (a), main number (b), first details (c), the rest (d), each 0 → 1. */
+interface Reveal { t: number; a: number; b: number; c: number; d: number }
+const rise = (v: number, px = 32): CSSProperties => ({ opacity: v, transform: `translateY(${((1 - v) * px).toFixed(1)}px)` });
+
+function usePrefersReducedMotion() {
+  const [reduce, setReduce] = useState(() => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const m = matchMedia("(prefers-reduced-motion: reduce)");
+    const on = () => setReduce(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return reduce;
+}
+
+interface Card { key: string; bg: string; light?: boolean; body: (r: Reveal) => ReactNode }
+
+export function Wrapped() {
+  const { data, error } = useApi<WrappedResponse>("/wrapped");
+  const navigate = useNavigate();
+  return (
+    <div className="fixed inset-0 z-[80] bg-background font-sans text-foreground" style={{ colorScheme: "dark" }} role="dialog" aria-modal="true" aria-label={t("wr.title")}>
+      {data && !data.empty ? <Timeline w={data} onClose={() => navigate("/")} /> : (
+        <div className="grid h-full place-items-center p-8 text-center">
+          <div className="space-y-4">
+            <p className="text-muted-foreground">{error ? String(error) : data ? t("wr.empty", { year: data.year }) : t("wr.loading")}</p>
+            <button type="button" className="press rounded-xl border border-border px-4 py-2 text-sm font-semibold" onClick={() => navigate("/")}>{t("wr.close")}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
+  const fmt = useFmt();
+  const reduce = usePrefersReducedMotion();
+  const cards = useCards(w);
+  const scroller = useRef<HTMLDivElement>(null);
+  const path = useRef<SVGPathElement>(null);
+  const sections = useRef<(HTMLElement | null)[]>([]);
+  const [layout, setLayout] = useState<{ tops: number[]; heights: number[]; width: number; vh: number }>({ tops: [], heights: [], width: 390, vh: 800 });
+  const [view, setView] = useState({ st: 0, tipX: 0, tipY: 0, drawn: 0, len: 0 });
+  const raf = useRef(0);
+
+  const measure = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const tops = sections.current.map((s) => s?.offsetTop ?? 0), heights = sections.current.map((s) => s?.offsetHeight ?? 0);
+    const width = sections.current[0]?.offsetWidth ?? el.clientWidth;
+    setLayout((l) => (l.vh === el.clientHeight && l.width === width && l.tops.join() === tops.join() && l.heights.join() === heights.join() ? l : { tops, heights, width, vh: el.clientHeight }));
+  }, []);
+  useLayoutEffect(() => {
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (scroller.current) ro.observe(scroller.current);
+    sections.current.forEach((s) => s && ro.observe(s));
+    return () => ro.disconnect();
+  }, [measure, cards.length]);
+
+  const update = useCallback(() => {
+    raf.current = 0;
+    const el = scroller.current, p = path.current;
+    const st = el?.scrollTop ?? 0;
+    let tipX = 0, tipY = 0, drawn = 0, len = 0;
+    if (p && el) {
+      len = p.getTotalLength();
+      const target = st + el.clientHeight * TIP_AT;
+      let lo = 0, hi = len;
+      for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (p.getPointAtLength(mid).y < target) lo = mid; else hi = mid; }
+      const pt = p.getPointAtLength(lo);
+      tipX = pt.x; tipY = pt.y; drawn = lo;
+    }
+    setView({ st, tipX, tipY, drawn, len });
+  }, []);
+  useEffect(() => { update(); }, [layout, update]);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  // Moving between cards is our own eased scroll, not the browser's snap, which on a computer jumps almost at once.
+  // Snapping is switched off while it runs. Under reduced motion it jumps.
+  const anim = useRef({ raf: 0, endedAt: 0 });
+  const animateTo = useCallback((target: number) => {
+    const el = scroller.current;
+    if (!el) return;
+    cancelAnimationFrame(anim.current.raf);
+    const from = el.scrollTop, dist = target - from;
+    if (reduce || Math.abs(dist) < 2) { el.scrollTop = target; return; }
+    const dur = Math.min(900, 520 + Math.abs(dist) * 0.25), t0 = performance.now();
+    el.style.scrollSnapType = "none";
+    const frame = (now: number) => {
+      const p = Math.min(1, (now - t0) / dur);
+      el.scrollTop = from + dist * (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+      if (p < 1) anim.current.raf = requestAnimationFrame(frame);
+      else { anim.current = { raf: 0, endedAt: now }; el.style.scrollSnapType = ""; }
+    };
+    anim.current.raf = requestAnimationFrame(frame);
+  }, [reduce]);
+  const cards$ = () => {
+    const tops = sections.current.map((x) => x?.offsetTop ?? 0), hs = sections.current.map((x) => x?.offsetHeight ?? 0);
+    return { tops, hs, cardAt: (y: number) => Math.max(0, tops.findLastIndex((top) => top <= y + 8)) };
+  };
+  /** One step down or up: the rest of a long card first, then the next card's top. */
+  const step = useCallback((dir: 1 | -1) => {
+    const el = scroller.current;
+    if (!el) return;
+    const { tops, hs, cardAt } = cards$();
+    const st = el.scrollTop, vh = el.clientHeight, at = cardAt(st), bottom = tops[at] + hs[at];
+    const target = dir > 0
+      ? (st + vh < bottom - 8 ? Math.min(bottom - vh, st + vh * 0.85) : tops[at + 1] ?? st)
+      : (st > tops[at] + 8 ? Math.max(tops[at], st - vh * 0.85) : tops[at - 1] ?? 0);
+    animateTo(target);
+  }, [animateTo]);
+
+  // Wheel and trackpad: one step per gesture. A trackpad's coasting tail is part of the gesture that already moved.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let acc = 0, last = 0, used = false;
+    const onWheel = (e: globalThis.WheelEvent) => {
+      if (e.ctrlKey) return; // pinch to zoom
+      e.preventDefault();
+      const now = performance.now(), quiet = now - last;
+      last = now;
+      if (quiet > 160) { used = false; acc = 0; }
+      if (used || anim.current.raf) return;
+      acc += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      if (Math.abs(acc) < 24) return;
+      used = true;
+      step(acc > 0 ? 1 : -1);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [step]);
+
+  // Keys: arrows, Page Up/Down and space step; Home and End go to the ends; Escape closes.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const onButton = (e.target as HTMLElement | null)?.closest("button, a");
+      if (e.key === "Escape") { onClose(); return; }
+      if (onButton && (e.key === " " || e.key === "Enter")) return;
+      const el = scroller.current;
+      if (!el) return;
+      if (["ArrowDown", "PageDown", " "].includes(e.key)) { e.preventDefault(); if (!anim.current.raf) step(e.shiftKey && e.key === " " ? -1 : 1); }
+      else if (["ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); if (!anim.current.raf) step(-1); }
+      else if (e.key === "Home") { e.preventDefault(); animateTo(0); }
+      else if (e.key === "End") { e.preventDefault(); animateTo(cards$().tops.at(-1) ?? 0); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [step, animateTo, onClose]);
+  useEffect(() => () => cancelAnimationFrame(anim.current.raf), []);
+
+  // Touch keeps the browser's own scrolling and snap. A swipe the snap would bounce back to the same card goes on to
+  // the next one (or back), so every swipe lands on a card; a long card scrolls inside itself first.
+  const gesture = useRef<{ top: number; y: number; dy: number } | null>(null);
+  const settle = useRef(0);
+  const turnPage = useCallback(function check(seen?: number, tries = 0) {
+    const el = scroller.current, g = gesture.current;
+    if (!el || !g) return;
+    // Wait for the snap to come to rest first: it can pause between frames on its way back.
+    if (seen !== el.scrollTop && tries < 12) { settle.current = window.setTimeout(() => check(el.scrollTop, tries + 1), 120); return; }
+    gesture.current = null;
+    if (Math.abs(g.dy) < 30) return;
+    const { tops, hs, cardAt } = cards$();
+    const from = cardAt(g.top), at = cardAt(el.scrollTop), st = el.scrollTop, vh = el.clientHeight;
+    if (from !== at) return; // the swipe already reached another card
+    // Down: on once the whole card has been seen. Up: back once at the card's top. In between, a long card scrolls.
+    const to = g.dy > 0 ? (st + vh >= tops[at] + hs[at] - 8 ? at + 1 : at) : (st <= tops[at] + 8 ? at - 1 : at);
+    if (to !== at && to >= 0 && to < tops.length) animateTo(tops[to]);
+  }, [animateTo]);
+  const settleLater = (ms: number) => { clearTimeout(settle.current); settle.current = window.setTimeout(() => turnPage(), ms); };
+  useEffect(() => () => clearTimeout(settle.current), []);
+  const onScroll = () => {
+    if (!raf.current) raf.current = requestAnimationFrame(update);
+    if (gesture.current && gesture.current.y === -1) settleLater(160);
+  };
+  const onTouchStart = (e: TouchEvent) => { clearTimeout(settle.current); cancelAnimationFrame(anim.current.raf); anim.current.raf = 0; if (scroller.current) scroller.current.style.scrollSnapType = ""; gesture.current = { top: scroller.current?.scrollTop ?? 0, y: e.touches[0].clientY, dy: 0 }; };
+  const onTouchMove = (e: TouchEvent) => { const g = gesture.current; if (g && g.y >= 0) g.dy = g.y - e.touches[0].clientY; };
+  const onTouchEnd = () => { const g = gesture.current; if (g) { g.y = -1; settleLater(400); } };
+
+  const { tops, heights, width, vh } = layout;
+  const right = width - LEFT;
+  // The route alternates sides, set so that it runs down the left through the dots of Fartlek's own year.
+  const appAt = Math.max(0, cards.findIndex((c) => c.key === "fartlek"));
+  const sideOf = (k: number) => ((k - appAt) % 2 === 0 ? LEFT : right);
+  const route = useMemo(() => {
+    if (tops.length !== cards.length || !tops.length) return "";
+    let d = `M ${sideOf(0)} 150`;
+    for (let k = 0; k < tops.length; k++) {
+      const x = sideOf(k), top = tops[k], h = heights[k];
+      if (k === tops.length - 1) { d += ` L ${x} ${top + 160}`; break; }
+      const nx = sideOf(k + 1), nt = tops[k + 1];
+      d += ` L ${x} ${top + h - 140} C ${x} ${top + h - 30} ${nx} ${nt - 15} ${nx} ${nt + 90}`;
+    }
+    return d;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tops, heights, width, cards.length, appAt]);
+  const total = tops.length ? tops.at(-1)! + heights.at(-1)! : 0;
+
+  const { st } = view;
+  const reveal = (k: number): Reveal => {
+    if (reduce) return { t: 1, a: 1, b: 1, c: 1, d: 1 };
+    const tt = clamp((st + vh * 0.92 - (tops[k] ?? 0) - 100) / 420), u = tt * 2;
+    return { t: tt, a: ease(u), b: ease(u - 0.3), c: ease(u - 0.6), d: ease(u - 0.9) };
+  };
+  // The ground glides between the cards' colours where they meet.
+  const mid = st + vh / 2;
+  let k = 0;
+  while (k < tops.length - 1 && mid >= tops[k + 1]) k++;
+  const f = heights[k] ? (mid - tops[k]) / heights[k] : 0;
+  const blend = k < cards.length - 1 && f > 0.78 ? ease((f - 0.78) / 0.22) : 0;
+  const ground = blend > 0 ? `color-mix(in oklab, ${cards[k].bg}, ${cards[k + 1].bg} ${(blend * 100).toFixed(1)}%)` : cards[k]?.bg ?? "var(--background)";
+  const light = blend > 0.5 ? cards[k + 1]?.light : cards[k]?.light;
+  const progress = clamp(st / Math.max(1, total - vh));
+
+  return (
+    <div ref={scroller} onScroll={onScroll} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} className="wr-scroll relative h-full snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain tabular-nums" style={{ background: ground }}>
+      <div className="sticky top-0 z-10 -mb-16 h-16 px-5 pt-3" style={{ background: ground }}>
+        <div className="mx-auto max-w-[440px]">
+          <div className="h-[3px] overflow-hidden rounded-full" style={{ background: light ? "color-mix(in srgb, var(--primary-foreground) 20%, transparent)" : "color-mix(in srgb, var(--foreground) 18%, transparent)" }}>
+            <div className="h-[3px] rounded-full bg-signature" style={{ width: `${(progress * 100).toFixed(2)}%` }} />
+          </div>
+          <div className={`mt-2 flex items-center justify-between text-[13px] font-semibold ${light ? "text-primary-foreground" : "text-muted-foreground"}`}>
+            <button type="button" onClick={onClose} className="press -ml-2 flex h-10 items-center gap-1.5 rounded-full px-2" aria-label={t("wr.close")}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              {t("wr.title")}
+            </button>
+            <span><span className={`text-base font-extrabold ${light ? "" : "text-signature"}`}>{grp(fmt.distNum(w.totals.km) * progress)}</span> {t("wr.ofTotal", { total: fmt.dist(w.totals.km, 0) })}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="relative mx-auto max-w-[440px]">
+        {route && (
+          <svg width={width} height={total} viewBox={`0 0 ${width} ${total}`} className="pointer-events-none absolute left-0 top-0" aria-hidden="true">
+            <path d={route} fill="none" stroke={light ? "color-mix(in srgb, var(--primary-foreground) 30%, transparent)" : "color-mix(in srgb, var(--foreground) 28%, transparent)"} strokeWidth="2" strokeDasharray="1 9" strokeLinecap="round" />
+            <path ref={path} d={route} fill="none" stroke="var(--signature)" strokeWidth="4" strokeLinecap="round" strokeDasharray={view.len ? `${view.drawn.toFixed(1)} ${Math.ceil(view.len + 20)}` : "0 100000"} />
+            <circle cx={sideOf(cards.length - 1)} cy={(tops.at(-1) ?? 0) + 160} r="10" fill="none" stroke="var(--signature)" strokeWidth="3" />
+            {view.len > 0 && <>
+              <circle cx={view.tipX} cy={view.tipY} r="15" fill="var(--signature)" opacity="0.22" />
+              <circle cx={view.tipX} cy={view.tipY} r="7" fill="var(--signature)" stroke="white" strokeWidth="2.5" />
+            </>}
+          </svg>
+        )}
+        {cards.map((c, i) => (
+          <section
+            key={c.key} ref={(el) => { sections.current[i] = el; }}
+            className={`relative min-h-dvh snap-start px-6 pb-[150px] pt-[100px] ${c.light ? "text-primary-foreground" : ""}`}
+            style={{ scrollSnapStop: "always" }}
+          >
+            {c.body(reveal(i))}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const Kicker = ({ children, className = "text-signature" }: { children: ReactNode; className?: string }) => <p className={`text-[13px] font-semibold ${className}`}>{children}</p>;
+const Heading = ({ children, className = "" }: { children: ReactNode; className?: string }) => <h2 className={`mt-3 text-[32px] font-extrabold leading-[1.1] tracking-tight ${className}`}>{children}</h2>;
+const Lead = ({ children, className = "text-muted-foreground" }: { children: ReactNode; className?: string }) => <p className={`mt-2.5 text-[15px] leading-snug ${className}`}>{children}</p>;
+const Tile = ({ label, value, className = "bg-card", labelClass = "text-muted-foreground" }: { label: ReactNode; value: ReactNode; className?: string; labelClass?: string }) => (
+  <div className={`rounded-2xl px-4 py-3.5 ${className}`}><div className={`text-xs ${labelClass}`}>{label}</div><div className="mt-1 text-[22px] font-extrabold">{value}</div></div>
+);
+const Arrow = () => <span className="font-semibold text-muted-foreground"> → </span>;
+
+/** The cards with data, in order. */
+function useCards(w: WrappedResponse): Card[] {
+  const fmt = useFmt();
+  const T = w.totals;
+  const cards: Card[] = [];
+
+  cards.push({ key: "cover", bg: "var(--background)", body: () => (
+    <div className="flex min-h-[calc(100dvh-250px)] flex-col justify-center">
+      <svg className="wr-in-1 -ml-1 mb-6" width="170" height="170" viewBox="0 0 170 170" aria-hidden="true">
+        <circle cx="85" cy="85" r="62" fill="none" stroke="var(--zone-1)" strokeWidth="9" />
+        <circle cx="85" cy="85" r="42" fill="none" stroke="var(--zone-2)" strokeWidth="9" />
+        <circle cx="85" cy="85" r="22" fill="var(--signature)" />
+        <path d="M85 5 A80 80 0 0 1 158 52" fill="none" stroke="var(--signature)" strokeWidth="4" strokeLinecap="round" />
+      </svg>
+      <p className="wr-in-2 text-[15px] font-semibold uppercase tracking-wider text-signature">{t("wr.cover.kicker")}</p>
+      <h1 className="wr-in-2 font-sans! text-[104px] font-extrabold! leading-[0.95] tracking-tighter">{w.year}</h1>
+      <p className="wr-in-3 mt-4 max-w-[300px] text-lg leading-snug text-muted-foreground">{t("wr.cover.lead", { km: fmt.dist(T.km, 0), runs: T.runs })}</p>
+      <p className="wr-in-4 mt-9 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+        <svg className="wr-bob" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        {t("wr.cover.scroll")}
+      </p>
+    </div>
+  ) });
+
+  const d = w.distance;
+  const distText = d.kind === "marathons" ? t("wr.dist.marathons", { n: dec(d.n) })
+    : d.kind === "sweden" ? t("wr.dist.sweden", { times: dec(d.times) })
+    : t(d.kind === "almost" ? "wr.dist.almost" : d.more ? "wr.dist.fromMore" : "wr.dist.from", {
+      from: (locale.startsWith("sv") ? d.road.from : d.road.fromEn ?? d.road.from), to: (locale.startsWith("sv") ? d.road.to : d.road.toEn ?? d.road.to),
+    });
+  cards.push({ key: "year", bg: "var(--wrapped-plum)", body: (r) => {
+    const rows: [string, ReactNode][] = [];
+    if (T.fitness && T.fitness.now > T.fitness.before) rows.push([t("wr.year.fitness"), <>{T.fitness.before}<Arrow /><span className="text-primary">{T.fitness.now}</span></>]);
+    if (T.thresholdPace) rows.push([t("wr.year.threshold"), fmt.pace(T.thresholdPace)]);
+    if (T.calmest) rows.push([t("wr.year.calmest"), t("wr.year.calmestValue", { km: fmt.dist(T.calmest.km) })]);
+    return <>
+      <div style={rise(r.a)}><Kicker className="text-primary">{t("wr.year.kicker")}</Kicker><Heading className="text-[30px]">{distText}</Heading></div>
+      <div className="mt-5 flex items-baseline gap-2" style={rise(r.b)}>
+        <span className="text-[96px] font-extrabold leading-[0.9] tracking-tighter text-signature">{fmt.num(T.km * r.b)}</span>
+        <span className="text-[22px] font-bold text-muted-foreground">{fmt.unit}</span>
+      </div>
+      {T.prevKm && T.km >= T.prevKm * 1.2 && <p className="mt-1.5 text-[15px] text-muted-foreground" style={{ opacity: r.b }}>{t("wr.year.prev", { times: dec(T.km / T.prevKm), year: w.year - 1, km: fmt.dist(T.prevKm, 0) })}</p>}
+      <div className="mt-5 grid grid-cols-2 gap-2.5" style={rise(r.c)}>
+        <Tile className="bg-(--wrapped-plum-tile)" label={t("wr.year.runs")} value={T.runs} />
+        <Tile className="bg-(--wrapped-plum-tile)" label={t("wr.year.time", { m: Math.round((T.durationS % 3600) / 60) })} value={`${Math.floor(T.durationS / 3600)} h`} />
+        {T.longest && <Tile className="bg-(--wrapped-plum-tile)" label={t("wr.year.longest", { date: day(T.longest.date) })} value={fmt.dist(T.longest.km)} />}
+        {T.biggestWeek && <Tile className="bg-(--wrapped-plum-tile)" label={t("wr.year.biggestWeek", { week: T.biggestWeek.week })} value={fmt.dist(T.biggestWeek.km)} />}
+      </div>
+      {rows.length > 0 && <div className="mt-3 flex flex-col" style={rise(r.d)}>
+        {rows.map(([l, v], i) => (
+          <div key={l} className={`flex justify-between gap-3 py-3 ${i < rows.length - 1 ? "border-b border-(--wrapped-plum-tile)" : ""}`}>
+            <span className="text-sm text-muted-foreground">{l}</span><span className="text-right font-bold">{v}</span>
+          </div>
+        ))}
+      </div>}
+    </>;
+  } });
+
+  const ba = w.beforeAfter;
+  if (ba) {
+    const calmer = ba.after.easyShare - ba.before.easyShare >= 0.05, more = ba.after.kmPerWeek >= ba.before.kmPerWeek * 1.1;
+    const title: MsgKey = calmer && more ? "wr.ba.title" : calmer ? "wr.ba.titleCalmer" : more ? "wr.ba.titleMore" : "wr.ba.titleSteady";
+    const first = w.weeks.findIndex((x) => x.km > 0);
+    const weeks = w.weeks.slice(first);
+    const top = Math.max(1, ...weeks.map((x) => x.km));
+    const splitAt = weeks.findIndex((x) => x.weekStart >= ba.split) / weeks.length;
+    cards.push({ key: "before-after", bg: "var(--background)", body: (r) => <>
+      <div style={rise(r.a)}><Kicker>{t("wr.ba.kicker")}</Kicker><Heading>{t(title)}</Heading></div>
+      <div className="mt-5" style={rise(r.b)}>
+        <div className="flex items-baseline gap-3">
+          <span className="text-[40px] font-bold text-muted-foreground">{pct(ba.before.easyShare)}</span><Arrow />
+          <span className="text-[72px] font-extrabold leading-[0.9] tracking-tighter text-(--zone-2)">{pct(ba.before.easyShare + (ba.after.easyShare - ba.before.easyShare) * r.b)}</span>
+        </div>
+        <Lead>{t("wr.ba.easy")}</Lead>
+      </div>
+      <figure className="mt-6" style={{ opacity: r.c }}>
+        <div className="relative h-[172px]">
+          <div className="absolute bottom-0 top-[22px] rounded-md bg-card" style={{ left: `${splitAt * 100}%`, right: 0, opacity: ease(r.c * 1.6 - 0.6) }} />
+          <div className="absolute bottom-0 top-[22px] border-l-[1.5px] border-dashed border-foreground" style={{ left: `${splitAt * 100}%`, opacity: ease(r.c * 1.6 - 0.6) }} />
+          <div className="absolute top-0 whitespace-nowrap text-[11px] font-semibold" style={{ left: `calc(${splitAt * 100}% + 6px)`, opacity: ease(r.c * 1.6 - 0.6), transform: splitAt > 0.6 ? "translateX(-100%) translateX(-12px)" : undefined }}>{t("wr.ba.split", { date: day(ba.split) })}</div>
+          <div className="absolute inset-x-0 bottom-0 flex h-[150px] items-end gap-[3px]" role="img" aria-label={t("wr.ba.chart")}>
+            {weeks.map((x, i) => {
+              const all = x.low + x.mid + x.high || 1, h = (x.km / top) * 150;
+              return (
+                <div key={x.weekStart} className="flex h-[150px] flex-1 flex-col justify-end" style={{ transform: `scaleY(${ease(r.c * 1.7 - (i / weeks.length) * 0.7)})`, transformOrigin: "bottom" }}>
+                  <div className="rounded-t-sm bg-signature" style={{ height: (h * x.high) / all }} />
+                  <div className="bg-(--zone-3)" style={{ height: (h * x.mid) / all }} />
+                  <div className="bg-(--zone-2)" style={{ height: (h * x.low) / all }} />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="mt-2.5 flex gap-3.5 text-xs text-muted-foreground">
+          {([["wr.ba.legend.easy", "bg-(--zone-2)"], ["wr.ba.legend.mid", "bg-(--zone-3)"], ["wr.ba.legend.hard", "bg-signature"]] as const).map(([key, bg]) => (
+            <span key={key} className="flex items-center gap-1.5"><span className={`size-2.5 rounded-[3px] ${bg}`} />{t(key)}</span>
+          ))}
+        </div>
+      </figure>
+      <div className="mt-5 grid grid-cols-2 gap-3" style={rise(r.d)}>
+        <Tile label={t("wr.ba.kmPerWeek")} value={<>{fmt.num(ba.before.kmPerWeek)}<Arrow />{fmt.dist(ba.after.kmPerWeek, 0)}</>} />
+        <Tile label={t("wr.ba.hard")} value={<>{Math.round(ba.before.hardShare * 100)}<Arrow />{pct(ba.after.hardShare)}</>} />
+      </div>
+    </> });
+  }
+
+  const Z = w.zones, zoneTotal = Z.secs.reduce((s, x) => s + x, 0);
+  if (zoneTotal > 0) {
+    const topZone = Z.secs.indexOf(Math.max(...Z.secs));
+    const maxSecs = Z.secs[topZone];
+    cards.push({ key: "zones", bg: "var(--card)", body: (r) => <>
+      <div style={rise(r.a)}>
+        <Kicker className="text-primary">{t("wr.zones.kicker")}</Kicker>
+        <Heading>{topZone === 1 ? t("wr.zones.title", { h: Math.round(maxSecs / 3600) }) : t("wr.zones.titleTop", { h: Math.round(maxSecs / 3600), z: topZone + 1 })}</Heading>
+        {topZone === 1 && <Lead>{t("wr.zones.lead")}</Lead>}
+      </div>
+      <div className="mt-6 flex flex-col gap-3">
+        {Z.secs.map((s, i) => {
+          const v = ease(r.b * 1.5 - i * 0.1);
+          return (
+            <div key={i} className="grid grid-cols-[34px_minmax(0,1fr)_84px] items-center gap-2.5">
+              <span className="text-[13px] font-bold text-muted-foreground">Z{i + 1}</span>
+              <div className="h-[22px]"><div className="h-[22px] rounded-md" style={{ background: `var(--zone-${i + 1})`, width: `${((s / maxSecs) * 100 * v).toFixed(1)}%` }} /></div>
+              <span className="text-right text-[13px]" style={{ opacity: v }}>{hm(s)}</span>
+            </div>
+          );
+        })}
+      </div>
+      {Z.band && Z.atS > 0 && <div className="mt-6 rounded-[18px] bg-signature-soft p-[18px]" style={rise(r.c)}>
+        <div className="text-xs font-semibold text-signature-foreground">{t("wr.zones.atThreshold", { low: fmt.pace(Z.band.low), high: fmt.pace(Z.band.high) })}</div>
+        <div className="mt-2 text-[46px] font-extrabold leading-none tracking-tight">{hm(Z.atS * r.c)}</div>
+        {Z.bestThreshold && <div className="mt-1.5 text-[13px] leading-snug text-signature-foreground">{t("wr.zones.best", { date: day(Z.bestThreshold.date), time: hm(Z.bestThreshold.atS) })}</div>}
+      </div>}
+      <div className="mt-3 grid grid-cols-2 gap-3" style={rise(r.d)}>
+        {Z.targetPace != null && Z.targetS > 0 && <Tile className="bg-muted" label={t("wr.zones.target")} value={hm(Z.targetS)} />}
+        {Z.overS > 0 && <Tile className="bg-muted" label={t("wr.zones.over")} value={hm(Z.overS)} />}
+      </div>
+    </> });
+  }
+
+  const P = w.plan;
+  if (P && P.sessions >= 4) {
+    const all = P.done >= P.sessions;
+    const weeks = w.weeks.filter((x) => x.weekStart >= P.since && x.plannedKm != null).slice(-6);
+    const top = Math.max(1, ...weeks.flatMap((x) => [x.km, x.plannedKm ?? 0]));
+    cards.push({ key: "plan", bg: "var(--background)", body: (r) => <>
+      <Kicker>{t("wr.plan.kicker")}</Kicker>
+      <div className="relative mx-auto mt-5 size-[190px]" style={{ opacity: r.a }}>
+        <svg width="190" height="190" viewBox="0 0 200 200" className="-rotate-90" aria-hidden="true">
+          <circle cx="100" cy="100" r="86" fill="none" stroke="var(--border)" strokeWidth="16" />
+          <circle cx="100" cy="100" r="86" fill="none" stroke="var(--signature)" strokeWidth="16" strokeLinecap="round" strokeDasharray="540.4" strokeDashoffset={540.4 * (1 - (P.done / P.sessions) * r.b)} />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-[46px] font-extrabold leading-none tracking-tight">{Math.round(P.done * r.b)}/{P.sessions}</span>
+          <span className="mt-1 text-[13px] text-muted-foreground">{t("wr.plan.sessions")}</span>
+        </div>
+      </div>
+      <div className="text-center" style={rise(r.c)}>
+        <Heading className="mt-6">{all ? t("wr.plan.titleAll") : t("wr.plan.title", { pct: pct(P.done / P.sessions) })}</Heading>
+        <Lead>{all ? t("wr.plan.leadAll", { date: day(P.since) }) : t("wr.plan.lead", { date: day(P.since), done: P.done, sessions: P.sessions })}</Lead>
+      </div>
+      <div className="mt-5 grid grid-cols-3 gap-2.5" style={rise(r.d)}>
+        {P.key > 0 && <Tile className="bg-card" label={t("wr.plan.key")} value={`${P.doneKey}/${P.key}`} />}
+        {P.long > 0 && <Tile className="bg-card" label={t("wr.plan.long")} value={`${P.doneLong}/${P.long}`} />}
+        {P.km > 0 && <Tile className="bg-card" label={t("wr.plan.km", { done: fmt.num(P.doneKm), planned: fmt.dist(P.km, 0) })} value={pct(P.doneKm / P.km)} />}
+      </div>
+      {weeks.length > 1 && <div className="mt-5" style={{ opacity: r.d }}>
+        <div className="mb-2 text-xs text-muted-foreground">{t("wr.plan.weeks")}</div>
+        <div className="flex h-24 items-end gap-2.5">
+          {weeks.map((x, i) => {
+            const v = ease(r.d * 1.5 - i * 0.1);
+            return (
+              <div key={x.weekStart} className="flex flex-1 flex-col items-center gap-1">
+                <div className="relative h-[76px] w-full">
+                  <div className="absolute inset-x-0 bottom-0 rounded-md border-[1.5px] border-dashed border-muted-foreground" style={{ height: ((x.plannedKm ?? 0) / top) * 76 * v }} />
+                  <div className="absolute inset-x-[22%] bottom-0 rounded bg-signature" style={{ height: (x.km / top) * 76 * v }} />
+                </div>
+                <span className="text-[11px] text-muted-foreground">{t("wr.plan.week", { n: weekNo(x.weekStart) })}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>}
+    </> });
+  }
+
+  const F = w.fun;
+  if (F.elevationM > 0 || F.kcal || F.heartbeats > 0) {
+    const buns = F.kcal ? Math.round(F.kcal / BUN_KCAL) : 0;
+    const kebne = F.elevationM / KEBNEKAISE_M;
+    cards.push({ key: "fun", bg: "var(--wrapped-plum)", body: (r) => <>
+      <div style={rise(r.a)}><Kicker className="text-primary">{t("wr.fun.kicker")}</Kicker><Heading>{t("wr.fun.title")}</Heading></div>
+      {F.elevationM > 0 && <div className="mt-5 flex items-end justify-between gap-3 overflow-hidden rounded-[18px] bg-(--wrapped-plum-tile) p-[18px]" style={{ opacity: r.b }}>
+        <div>
+          <div className="text-[40px] font-extrabold leading-none tracking-tight">{grp(F.elevationM * r.b)} <span className="text-base font-semibold text-muted-foreground">{t("wr.fun.climb")}</span></div>
+          <div className="mt-2 text-sm">{kebne >= 1 ? t("wr.fun.kebnekaise", { n: dec(kebne) }) : t("wr.fun.kebnekaiseLess", { pct: pct(kebne) })}</div>
+        </div>
+        <svg width="92" height="54" viewBox="0 0 92 54" aria-hidden="true" style={{ transform: `translateY(${((1 - r.b) * 56).toFixed(1)}px)` }}>
+          <path d="M2 52 L24 14 L34 28 L44 10 L66 52 Z" fill="var(--zone-2)" /><path d="M38 52 L58 18 L68 30 L76 20 L90 52 Z" fill="var(--zone-1)" />
+          <path d="M40 16 L44 10 L48 17 L44 15 Z" fill="var(--foreground)" /><path d="M72 26 L76 20 L80 28 L76 25 Z" fill="var(--foreground)" />
+        </svg>
+      </div>}
+      {buns > 0 && <div className="mt-3 rounded-[18px] bg-signature-soft p-[18px]" style={{ opacity: r.c }}>
+        <div className="text-[13px] text-signature-foreground">{t("wr.fun.burnt")}</div>
+        <div className="mt-1 text-[52px] font-extrabold leading-none tracking-tight">{grp(buns * r.c)} <span className="text-xl font-bold text-signature-foreground">{t("wr.fun.buns")}</span></div>
+        <div className="mt-3.5 flex gap-1">
+          {Array.from({ length: 8 }, (_, i) => (
+            <svg key={i} width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" style={{ transform: `scale(${ease(r.c * 2.2 - i * 0.14)})` }}>
+              <circle cx="17" cy="17" r="15" fill="var(--wrapped-bun)" />
+              <path d="M17 17c0-2 3-2 3 0s-2 5-6 4-5-6-1-9 10-2 10 4" fill="none" stroke="var(--wrapped-bun-swirl)" strokeWidth="2.2" strokeLinecap="round" />
+            </svg>
+          ))}
+        </div>
+        <div className="mt-2.5 text-xs text-signature-foreground">{t("wr.fun.bunsNote", { kcal: grp(F.kcal ?? 0), bun: BUN_KCAL })}</div>
+      </div>}
+      {F.heartbeats > 0 && <div className="mt-3 flex items-center gap-3.5 rounded-[18px] bg-(--wrapped-plum-tile) px-[18px] py-4" style={rise(r.d)}>
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--signature)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /><path d="M5 12h3l2-3 3 6 2-3h4" /></svg>
+        <div><div className="text-[26px] font-extrabold">{grp(Math.round((F.heartbeats * r.d) / 1000) * 1000)}</div><div className="text-[13px] text-muted-foreground">{t("wr.fun.beats")}</div></div>
+      </div>}
+    </> });
+  }
+
+  const C = w.clock;
+  if (T.runs >= 5) {
+    const noun = w.persona.noun;
+    const peak = C.hours.indexOf(Math.max(...C.hours));
+    const span: [number, number] | null = noun === "lunch" ? [10, 14] : noun === "morning" ? [0, 9] : noun === "evening" ? [17, 24] : null;
+    cards.push({ key: "clock", bg: "var(--background)", body: (r) => <>
+      <div style={rise(r.a)}>
+        <Kicker>{t("wr.clock.kicker")}</Kicker>
+        <Heading>{t(`wr.clock.${noun}` as MsgKey)}</Heading>
+        <Lead>{span ? t(`wr.clock.lead.${noun}` as MsgKey, { n: C.hours.slice(span[0], span[1]).reduce((s, x) => s + x, 0), runs: T.runs, hour: peak }) : t("wr.clock.leadAny", { hour: peak })}</Lead>
+      </div>
+      <ClockCharts c={C} span={span} r={r} />
+      {C.earliest && C.latest && <div className="mt-3 grid grid-cols-2 gap-3" style={{ opacity: r.d }}>
+        <Tile label={t("wr.clock.earliest")} value={C.earliest} /><Tile label={t("wr.clock.latest")} value={C.latest} />
+      </div>}
+    </> });
+  }
+
+  const W = w.weather;
+  if (W) {
+    const frost = W.belowZero >= 5;
+    const deg = (v: number) => `${v < 0 ? "−" : ""}${dec(Math.abs(v), Number.isInteger(v) ? 0 : 1)}°`;
+    const pos = (v: number) => `${(((Math.max(-15, Math.min(30, v)) + 15) / 45) * 100).toFixed(1)}%`;
+    cards.push({ key: "weather", bg: "var(--card)", body: (r) => {
+      const at = (v: number) => `calc(50% + (${pos(v)} - 50%) * ${r.b.toFixed(3)})`;
+      return <>
+        <div style={rise(r.a)}>
+          <Kicker className="text-(--wrapped-cold-foreground)">{t("wr.weather.kicker")}</Kicker>
+          <Heading>{frost ? t("wr.weather.titleFrost", { n: W.belowZero }) : t("wr.weather.title", { hot: deg(W.hottest.tempC), cold: deg(W.coldest.tempC) })}</Heading>
+          <Lead>{frost ? t("wr.weather.leadFrost", { cold: deg(W.coldest.tempC) }) : t("wr.weather.lead")}</Lead>
+        </div>
+        <figure className="mt-7" style={{ opacity: r.b }}>
+          <div className="relative h-11" role="img" aria-label={t("wr.weather.chart")}>
+            <div className="absolute inset-x-0 top-4 h-3 rounded-full bg-border" />
+            <div className="absolute top-2 h-7 w-0.5 bg-muted-foreground" style={{ left: pos(0) }} />
+            <div className="absolute top-2.5 -ml-3 size-6 rounded-full bg-chart-4 ring-4 ring-card" style={{ left: at(W.coldest.tempC) }} />
+            <div className="absolute top-2.5 -ml-3 size-6 rounded-full bg-signature ring-4 ring-card" style={{ left: at(W.hottest.tempC) }} />
+          </div>
+          <div className="relative mt-1 h-4 text-[11px] text-muted-foreground">
+            <span className="absolute left-0">−15°</span><span className="absolute -translate-x-1/2" style={{ left: pos(0) }}>0°</span><span className="absolute -translate-x-1/2" style={{ left: pos(15) }}>15°</span><span className="absolute right-0">30°</span>
+          </div>
+        </figure>
+        <div className="mt-6 grid grid-cols-2 gap-3" style={rise(r.c)}>
+          <div className="rounded-2xl bg-signature-soft p-4"><div className="text-xs text-signature-foreground">{t("wr.weather.hottest")}</div><div className="mt-1 text-[32px] font-extrabold">{deg(Math.round(W.hottest.tempC * r.c * 10) / 10)}</div><div className="text-xs text-signature-foreground">{day(W.hottest.date)}</div></div>
+          <div className="rounded-2xl bg-(--wrapped-cold-soft) p-4"><div className="text-xs text-(--wrapped-cold-foreground)">{t("wr.weather.coldest")}</div><div className="mt-1 text-[32px] font-extrabold">{deg(Math.round(W.coldest.tempC * r.c * 10) / 10)}</div><div className="text-xs text-(--wrapped-cold-foreground)">{day(W.coldest.date)}{W.belowZero === 1 ? `, ${t("wr.weather.onlyBelow")}` : ""}</div></div>
+        </div>
+        {W.belowFive > 0 && <div className="mt-3 flex items-center gap-3 rounded-2xl bg-muted px-4 py-3.5 font-semibold" style={{ opacity: r.d }}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--wrapped-cold-foreground)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5L4.9 17.5M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5" /></svg>
+          {t("wr.weather.belowFive", { n: W.belowFive })}
+        </div>}
+      </>;
+    } });
+  }
+
+  const G = w.gym;
+  if (G && G.sessions >= 3) {
+    const tonnes = G.kg / 1000;
+    const month = G.months.indexOf(Math.max(...G.months));
+    const monthName = (i: number) => new Date(Date.UTC(2024, i, 1)).toLocaleDateString(locale, { month: "long", timeZone: "UTC" });
+    const topM = Math.max(1, ...G.months);
+    cards.push({ key: "gym", bg: "var(--signature-soft)", body: (r) => <>
+      <Kicker className="text-signature-foreground">{t("wr.gym.kicker")}</Kicker>
+      <div className="mt-4 flex items-baseline gap-2.5" style={{ opacity: r.a }}>
+        <span className="text-[104px] font-extrabold leading-[0.9] tracking-tighter">{tonnes >= 10 ? grp(tonnes * r.a) : dec(tonnes * r.a)}</span>
+        <span className="text-[26px] font-bold text-signature-foreground">{t("wr.gym.unit")}</span>
+      </div>
+      <div style={rise(r.b)}>
+        <Heading className="mt-4 text-[28px]">{t("wr.gym.title", { n: grp(G.kg / 1450) })}</Heading>
+        <Lead className="text-signature-foreground">{t("wr.gym.lead", { n: G.sessions })}</Lead>
+      </div>
+      <div className="mt-6 rounded-[18px] bg-(--wrapped-warm-tile) px-[18px] py-4" style={{ opacity: r.c }}>
+        <div className="flex items-baseline justify-between"><span className="font-bold">{t("wr.gym.month", { month: capitalize(monthName(month)) })}</span><span className="text-xs text-signature-foreground">{t("wr.gym.monthSessions", { n: G.months[month] })}</span></div>
+        <div className="mt-3 flex h-[92px] items-end gap-[5px]" role="img" aria-label={t("wr.gym.chart")}>
+          {G.months.map((n, i) => (
+            <div key={i} className="flex flex-1 flex-col items-center gap-1.5">
+              <div className="w-full rounded-sm" style={{ height: Math.max(2, (n / topM) * 72), background: i === month ? "var(--foreground)" : n ? "var(--signature)" : "var(--signature-soft)", transform: `scaleY(${ease(r.c * 1.6 - i * 0.05)})`, transformOrigin: "bottom" }} />
+              <span className="text-[11px] text-signature-foreground">{monthName(i).slice(0, 1).toUpperCase()}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3" style={rise(r.d)}>
+        <Tile className="bg-(--wrapped-warm-tile)" labelClass="text-signature-foreground" label={t("wr.gym.sessions")} value={G.sessions} />
+        <Tile className="bg-(--wrapped-warm-tile)" labelClass="text-signature-foreground" label={t("wr.gym.biggest")} value={t("wr.gym.biggestValue", { t: dec(G.biggestKg / 1000) })} />
+      </div>
+    </> });
+  }
+
+  if (T.km >= SHOE_KM) {
+    const scale = SHOE_LIFE.high * 1.1;
+    cards.push({ key: "shoes", bg: "var(--background)", body: (r) => <>
+      <div style={rise(r.a)}>
+        <Kicker>{t("wr.shoes.kicker")}</Kicker>
+        <div className="mt-3.5 flex items-baseline gap-2.5"><span className="text-[88px] font-extrabold leading-[0.9] tracking-tighter text-signature">{fmt.num(T.km * r.a)}</span><span className="text-2xl font-bold text-muted-foreground">{fmt.unit}</span></div>
+      </div>
+      <div style={rise(r.b)}>
+        <Heading className="mt-6 text-[30px]">{t("wr.shoes.title")}</Heading>
+        <Lead>{t("wr.shoes.lead", { km: fmt.dist(T.km, 0), low: fmt.num(SHOE_LIFE.low), high: fmt.dist(SHOE_LIFE.high, 0) })}</Lead>
+      </div>
+      <div className="mt-6 rounded-[18px] bg-card p-[18px]" style={{ opacity: r.c }}>
+        <div className="flex justify-between text-xs text-muted-foreground"><span>{t("wr.shoes.yours")}</span><span>{t("wr.shoes.life")}</span></div>
+        <div className="relative mt-2.5 h-10">
+          <div className="absolute inset-x-0 top-3.5 h-3 rounded-full bg-border" />
+          <div className="absolute top-3.5 h-3 rounded-r-full bg-signature-soft" style={{ left: `${(SHOE_LIFE.low / scale) * 100}%`, width: `${((SHOE_LIFE.high - SHOE_LIFE.low) / scale) * 100}%` }} />
+          <div className="absolute left-0 top-3.5 h-3 rounded-full bg-signature" style={{ width: `${Math.min(100, (T.km / scale) * 100 * r.c)}%` }} />
+          <div className="absolute top-1.5 -ml-0.5 h-7 w-1 rounded-sm bg-foreground" style={{ left: `${Math.min(100, (T.km / scale) * 100 * r.c)}%` }} />
+        </div>
+        <div className="relative mt-1 h-4 text-[11px] text-muted-foreground"><span className="absolute left-0">0</span><span className="absolute -translate-x-1/2" style={{ left: `${(SHOE_LIFE.low / scale) * 100}%` }}>{fmt.num(SHOE_LIFE.low)}</span><span className="absolute -translate-x-1/2" style={{ left: `${(SHOE_LIFE.high / scale) * 100}%` }}>{fmt.num(SHOE_LIFE.high)}</span></div>
+      </div>
+      <div className="mt-3 rounded-[18px] bg-signature-soft p-[18px]" style={rise(r.d)}>
+        <div className="font-bold">{t("wr.shoes.tipTitle")}</div>
+        <div className="mt-1.5 text-[13px] leading-snug text-signature-foreground">{t("wr.shoes.tip")}</div>
+      </div>
+    </> });
+  }
+
+  const Pe = w.persona;
+  const personaName = Pe.adj
+    ? t("wr.type.name", { adj: t(`wr.type.adj.${Pe.adj}` as MsgKey), noun: t(`wr.type.noun.${Pe.noun}` as MsgKey) })
+    : capitalize(t("wr.type.plain", { noun: t(`wr.type.noun.${Pe.noun}` as MsgKey) }));
+  cards.push({ key: "persona", bg: "var(--primary)", light: true, body: (r) => <>
+    <div className="flex justify-center" style={{ opacity: r.a }}>
+      <svg width="140" height="140" viewBox="0 0 150 150" aria-hidden="true" style={{ transform: `rotate(${((1 - r.a) * -140).toFixed(1)}deg) scale(${(0.5 + 0.5 * r.a).toFixed(3)})` }}>
+        <circle cx="75" cy="75" r="70" fill="var(--primary-foreground)" />
+        <circle cx="75" cy="75" r="50" fill="none" stroke="var(--zone-2)" strokeWidth="8" />
+        <circle cx="75" cy="75" r="30" fill="none" stroke="var(--primary)" strokeWidth="8" />
+        <circle cx="75" cy="75" r="13" fill="var(--signature)" />
+        <path d="M75 5 A70 70 0 0 1 139 47" fill="none" stroke="var(--signature)" strokeWidth="5" strokeLinecap="round" />
+      </svg>
+    </div>
+    <div className="text-center" style={rise(r.b)}>
+      <p className="mt-5 text-sm font-semibold text-(--wrapped-reveal-muted)">{t("wr.type.kicker", { year: w.year })}</p>
+      <h2 className="mt-1 text-[40px] font-extrabold leading-[1.05] tracking-tight">{personaName}</h2>
+      <p className="mt-3 text-[15px] leading-snug text-(--wrapped-reveal-muted)">{t(`wr.type.lead.${Pe.adj ?? "any"}` as MsgKey)}</p>
+    </div>
+    <div className="mt-6 flex flex-col gap-2.5">
+      {Pe.traits.map((tr, i) => {
+        const v = reduceSafe(ease(r.t * 2 - 0.9 - i * 0.22));
+        return (
+          <div key={tr.id} className="flex items-center gap-3.5 rounded-2xl bg-(--wrapped-reveal-tile) px-4 py-3.5" style={{ opacity: v, transform: `translateX(${((1 - v) * 40).toFixed(1)}px)` }}>
+            <div className="min-w-20 text-[22px] font-extrabold">{tr.of != null ? `${tr.value}/${tr.of}` : pct(tr.value)}</div>
+            <div><div className="font-bold">{t(`wr.trait.${tr.id}` as MsgKey)}</div><div className="mt-0.5 text-xs text-(--wrapped-reveal-muted)">{t(`wr.trait.${tr.id}Desc` as MsgKey)}</div></div>
+          </div>
+        );
+      })}
+    </div>
+  </> });
+
+  cards.push({ key: "fartlek", bg: "var(--wrapped-plum)", body: (r) => <>
+    <div style={rise(r.a)}><Kicker className="text-primary">{t("wr.app.kicker")}</Kicker><Heading>{t("wr.app.title")}</Heading></div>
+    <ol className="-ml-6 mt-8 flex flex-col gap-5">
+      {APP_STEPS.map((n, i) => {
+        const v = reduceSafe(ease(r.t * 2.4 - 0.5 - i * 0.25)), last = n === APP_STEPS.length;
+        return (
+          <li key={n} className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-3.5" style={{ opacity: 0.25 + 0.75 * v, transform: `translateX(${((1 - v) * 24).toFixed(1)}px)` }}>
+            <div className="flex justify-center pt-0.5"><div className="rounded-full ring-4 ring-(--wrapped-plum)" style={{ width: last ? 20 : 14, height: last ? 20 : 14, background: v > 0.5 ? (last ? "var(--signature)" : "var(--zone-2)") : "var(--border)" }} /></div>
+            <div>
+              <div className={`text-xs font-semibold ${last ? "text-signature" : "text-primary"}`}>{t(`wr.app.${n}.date` as MsgKey)}</div>
+              <div className="mt-0.5 text-[17px] font-bold">{t(`wr.app.${n}.title` as MsgKey)}</div>
+              <div className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{t(`wr.app.${n}.text` as MsgKey)}</div>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+    <p className="mt-7 rounded-2xl bg-(--wrapped-plum-tile) px-4 py-3.5 text-[15px] font-semibold leading-snug" style={rise(reduceSafe(ease(r.t * 2.4 - 1.6)))}>
+      <span aria-hidden="true" className="mr-2 inline-block size-2.5 rounded-full bg-signature align-middle" />{t("wr.app.beta")}
+    </p>
+  </> });
+
+  cards.push({ key: "share", bg: "var(--background)", body: (r) => <ShareCard w={w} name={personaName} r={r} /> });
+  return cards;
+}
+
+/** Reveal values are already 1 under reduced motion; this keeps a trait's own stagger from hiding it then. */
+const reduceSafe = (v: number) => (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : v);
+/** Fartlek's own year, wr.app.1 … wr.app.5; the closed beta follows as a closing line. */
+const APP_STEPS = [1, 2, 3, 4, 5];
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const weekNo = (weekStart: string) => {
+  const d = new Date(`${weekStart}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7));
+  const jan4 = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  return 1 + Math.round(((d.getTime() - jan4.getTime()) / 86400000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);
+};
+
+const dayName = (i: number) => new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(locale, { weekday: "long", timeZone: "UTC" });
+const hh = (h: number) => String(h % 24).padStart(2, "0");
+
+/** Runs by start hour and by weekday. Tap a bar to see its count; tap it again to go back to the best day. */
+function ClockCharts({ c, span, r }: { c: WrappedResponse["clock"]; span: [number, number] | null; r: Reveal }) {
+  const [hour, setHour] = useState<number | null>(null);
+  const bestDay = c.days.indexOf(Math.max(...c.days));
+  const [day, setDay] = useState<number | null>(null);
+  // 05–22 at least, so one busy hour reads as a peak and not as a wall.
+  const firstH = Math.min(5, c.hours.findIndex((n) => n > 0)), lastH = Math.max(22, c.hours.findLastIndex((n) => n > 0));
+  const shown = c.hours.map((n, h) => ({ n, h })).filter((x) => x.h >= firstH && x.h <= lastH);
+  const topH = Math.max(1, ...c.hours), topDay = Math.max(1, ...c.days);
+  const d = day ?? bestDay;
+  return <>
+    <figure className="mt-6">
+      <div className="flex h-[120px] items-end gap-1">
+        {shown.map((x, i) => {
+          const lit = span && x.h >= span[0] && x.h < span[1];
+          return (
+            <button
+              key={x.h} type="button" className="flex h-full flex-1 items-end" aria-pressed={hour === x.h}
+              aria-label={t("wr.clock.hourRuns", { from: hh(x.h), to: hh(x.h + 1), n: x.n })}
+              onClick={() => setHour(hour === x.h ? null : x.h)}
+            >
+              <span
+                className="block w-full rounded-t transition-opacity"
+                style={{ height: Math.max(3, (x.n / topH) * 120), background: lit ? "var(--signature)" : "var(--zone-1)", opacity: hour == null || hour === x.h ? 1 : 0.45, transform: `scaleY(${ease(r.b * 1.6 - i * 0.04)})`, transformOrigin: "bottom" }}
+              />
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground">
+        <span>{hh(shown[0]?.h ?? 0)}</span>
+        <span className={hour != null ? "font-semibold text-foreground" : ""} aria-live="polite">{hour != null ? t("wr.clock.hourRuns", { from: hh(hour), to: hh(hour + 1), n: c.hours[hour] }) : t("wr.clock.tapHint")}</span>
+        <span>{hh(shown.at(-1)?.h ?? 23)}</span>
+      </div>
+    </figure>
+    <div className="mt-6 rounded-[18px] bg-card px-[18px] py-4" style={rise(r.c)}>
+      <div className="flex items-baseline justify-between" aria-live="polite">
+        <span className="font-bold">{day == null ? t("wr.clock.day", { day: capitalize(dayName(bestDay)) }) : capitalize(dayName(day))}</span>
+        <span className="text-xs text-muted-foreground">{t("wr.clock.dayRuns", { n: c.days[d] })}</span>
+      </div>
+      <div className="mt-3 flex gap-2">
+        {c.days.map((n, i) => (
+          <button
+            key={i} type="button" className="flex flex-1 flex-col items-center gap-1.5" aria-pressed={day === i}
+            aria-label={`${capitalize(dayName(i))}, ${t("wr.clock.dayRuns", { n })}`} onClick={() => setDay(day === i ? null : i)}
+          >
+            <span className="flex h-[60px] w-full items-end"><span className="block w-full rounded" style={{ height: Math.max(3, (n / topDay) * 60 * ease(r.c * 1.5 - i * 0.06)), background: i === d ? "var(--signature)" : "var(--border)" }} /></span>
+            <span className={`text-xs font-semibold ${i === d ? "text-signature" : "text-muted-foreground"}`}>{dayName(i).slice(0, 1).toUpperCase()}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  </>;
+}
+
+function ShareCard({ w, name, r }: { w: WrappedResponse; name: string; r: Reveal }) {
+  const fmt = useFmt();
+  const [copied, setCopied] = useState(false);
+  const T = w.totals, ba = w.beforeAfter, P = w.plan;
+  const text = t("wr.share.text", { year: w.year, km: fmt.dist(T.km, 0), runs: T.runs });
+  const share = async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: t("wr.title"), text });
+      else { await navigator.clipboard.writeText(text); setCopied(true); }
+    } catch { /* the runner closed the share sheet */ }
+  };
+  return (
+    <div className="flex min-h-[calc(100dvh-140px)] flex-col pt-20">
+      <div className="flex flex-col gap-4 rounded-3xl bg-(--wrapped-plum) p-[22px]" style={{ opacity: r.a, transform: `translateY(${((1 - r.a) * 60).toFixed(1)}px) scale(${(0.92 + 0.08 * r.a).toFixed(3)})` }}>
+        <div className="flex items-center justify-between text-sm font-bold"><span>{t("wr.title")}</span><span className="text-signature">{w.year}</span></div>
+        <h2 className="text-[28px] font-extrabold leading-[1.1] tracking-tight">{name}</h2>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-3.5">
+          <Stat value={fmt.num(T.km)} label={t("wr.share.km", { unit: fmt.unit })} className="text-signature" />
+          <Stat value={T.runs} label={t("wr.share.runs")} />
+          {ba && <Stat value={pct(ba.after.easyShare)} label={t("wr.share.easy")} className="text-(--zone-2)" />}
+          {P && <Stat value={`${P.done}/${P.sessions}`} label={t("wr.share.plan")} />}
+        </div>
+      </div>
+      <div className="flex-1" />
+      <div className="mt-8 flex flex-col gap-2.5" style={{ opacity: r.c }}>
+        <button type="button" onClick={share} className="press h-[52px] rounded-[14px] bg-primary text-base font-bold text-primary-foreground">{copied ? t("wr.share.copied") : t("wr.share.share")}</button>
+        <button
+          type="button" className="press h-11 text-sm font-semibold text-muted-foreground"
+          onClick={(e) => (e.currentTarget.closest(".wr-scroll") as HTMLElement | null)?.scrollTo({ top: 0, behavior: "smooth" })}
+        >{t("wr.share.again")}</button>
+      </div>
+    </div>
+  );
+}
+
+const Stat = ({ value, label, className = "" }: { value: ReactNode; label: string; className?: string }) => (
+  <div><div className={`text-4xl font-extrabold leading-none ${className}`}>{value}</div><div className="mt-1 text-xs text-muted-foreground">{label}</div></div>
+);

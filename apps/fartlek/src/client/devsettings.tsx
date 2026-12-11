@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { api, useAction, useApi } from "./http";
 import { Badge, BusyButton, Button, Card, CardTitle, ErrorText, Field, Input } from "./ui";
@@ -62,6 +63,7 @@ export function DeveloperCard() {
     <Card className="space-y-4" data-testid="developer-settings">
       <CardTitle>{t("dev.title")}</CardTitle>
       <p className="text-xs text-muted-foreground">{t("dev.intro")}</p>
+      <p className="text-sm"><Link to="/wrapped" className="font-semibold text-primary underline-offset-2 hover:underline">{t("wr.preview")}</Link> <span className="text-xs text-muted-foreground">{t("wr.previewHint")}</span></p>
       <ErrorText>{error}</ErrorText>
       {GROUPS.map((g) => (
         <section key={g} className="space-y-2">
