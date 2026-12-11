@@ -16,9 +16,11 @@ import { thresholdReps, type SuggestItem } from "../shared/nextweek";
 import { plannedLoad } from "../shared/load";
 import type { BlockSuggestion, WeekRole } from "../shared/blockplan";
 import type { RaceRoad } from "../shared/raceplan";
-import { PAIN_AREAS, type CrossDay } from "../shared/types";
+import { PAIN_AREAS, type CrossDay, type Workout } from "../shared/types";
 import type { TuningOverrides } from "../shared/tuning";
 import { r1 } from "../shared/num";
+import { plannedKmOf } from "../shared/compliance";
+import * as repo from "./repo";
 
 export interface SimInput {
   /** Run km per week before the plan starts, oldest first (the last one is the week before). Up to 26 weeks. */
@@ -243,20 +245,41 @@ export async function simulate(input: SimInput): Promise<SimResult> {
     // The runner does every session as planned, at the km the planner gave it.
     const last = addDays(blockStart, keep * 7 - 1);
     if (input.follow === false) { blockStart = addDays(last, 1); continue; }
-    // A runner who misses every `miss.every`th run, or feels pain after long runs, does that here.
+    // Week by week, as the runner lives it: Monday's check-in on the week before (a missed easy run may lift this week's long
+    // run, docs/decisions/fartlek-adaptive-engine.md), then the week's sessions as they stand in the plan, with the runner's
+    // missed runs and pain (docs/decisions/fartlek-edge-life.md).
     const weekOf = (d: ISODate) => weeks.find((w) => d >= w.weekStart && d <= addDays(w.weekStart, 6));
-    for (const it of sw.slice(0, keep).flatMap((w) => w.items).sort((a, b) => a.date.localeCompare(b.date))) {
-      if (it.date < blockStart || it.date > last) continue;
-      const wk = weekOf(it.date);
-      if (it.type === "strength") other(it.date, "strength_training", it.durationMin ?? 60);
-      else if (it.type === "cross") other(it.date, "lap_swimming", it.durationMin ?? 45);
-      else if (it.km > 0) {
+    // A session saved by time reads back as 6 min/km (`plannedKmOf`); the runner runs it at their own pace, the km it was planned at.
+    const suggested = new Map<string, number>(sw.slice(0, keep).flatMap((w) => w.items).map((it) => [`${it.date}|${it.type}`, it.km]));
+    const kmOf = (w: Workout) => w.distanceKm ?? suggested.get(`${w.date}|${w.type}`) ?? plannedKmOf(w);
+    for (let k = 0; k < keep; k++) {
+      const ws = addDays(blockStart, k * 7), we = addDays(ws, 6);
+      today = ws;
+      const review = (await get<{ review: { kind: string; catchUp: { workoutId: number; toKm: number } | null } | null }>("/api/home")).review;
+      if (review?.kind === "small" && review.catchUp) {
+        await send(`/api/workouts/${review.catchUp.workoutId}`, { distanceKm: review.catchUp.toKm, notes: "[catch-up]" }, "PATCH");
+        notes.push(`${ws}: check-in lifted the long run to ${review.catchUp.toKm} km after a missed easy run`);
+      } else if (review?.kind === "ask") notes.push(`${ws}: check-in asked why runs were missed (not answered here: a re-plan would move the blocks after)`);
+      const wk = weekOf(ws);
+      const items = repo.listWorkouts(db, 1, ws, we).filter((w) => w.status === "planned");
+      // The week as it stands after the check-in: its km and long run.
+      if (wk) {
+        wk.km = r1(items.filter((w) => w.type !== "strength" && w.type !== "cross" && w.type !== "race").reduce((a, w) => a + kmOf(w), 0));
+        const longs = items.filter((w) => w.type === "long").map(kmOf);
+        wk.longKm = longs.length ? Math.max(...longs) : null;
+      }
+      for (const w of items) {
+        if (w.type === "strength") { other(w.date, "strength_training", w.durationMin ?? 60); continue; }
+        if (w.type === "cross") { other(w.date, "lap_swimming", w.durationMin ?? 45); continue; }
+        if (w.type === "race" || w.type === "rest") continue;
+        const km = kmOf(w);
+        if (km <= 0) continue;
         if (input.miss && ++planned % input.miss.every === 0) { if (wk) wk.missed++; continue; }
-        const kind = it.type === "long" ? "long" : it.type === "threshold" ? "threshold" : "easy";
-        run(it.date, kind, it.km, secsFor(it), hr[kind]);
-        if (wk) wk.runKm = r1((wk.runKm ?? 0) + it.km);
+        const kind = w.type === "long" ? "long" : w.type === "threshold" ? "threshold" : "easy";
+        run(w.date, kind, km, secsFor({ type: kind, km, steps: w.steps }), hr[kind]);
+        if (wk) wk.runKm = r1((wk.runKm ?? 0) + km);
         if (kind === "long" && input.pain && ++longs % input.pain.everyLong === 1 % input.pain.everyLong) {
-          const day = addDays(it.date, 1);
+          const day = addDays(w.date, 1);
           await send("/api/pain", { date: day, area: input.pain.area, level: input.pain.level });
           const pw = weekOf(day) ?? wk;
           if (pw) pw.pain++;

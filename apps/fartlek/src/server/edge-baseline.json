@@ -775,25 +775,26 @@
  ],
  "misses|marathon|16|run": [
   "flat",
-  "jump",
-  "longLow",
-  "reachSilent"
+  "jump"
  ],
  "misses|marathon|16|ahead": [
   "flat"
  ],
  "misses|marathon|20|run": [
   "flat",
-  "jump"
+  "jump",
+  "longShare"
  ],
  "misses|marathon|20|ahead": [],
  "misses|marathon|28|run": [
-  "jump"
+  "jump",
+  "longShare"
  ],
  "misses|marathon|28|ahead": [],
  "misses|marathon|40|run": [
   "flat",
   "jump",
+  "lighterDeep",
   "longShare"
  ],
  "misses|marathon|40|ahead": []
