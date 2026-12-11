@@ -30,7 +30,7 @@ export async function loadDetail(db: Db, userId: number, provider: Provider, id:
   return provider.detail(id);
 }
 
-export interface SyncResult { added: number; updated: number; details: number; detailFailed: number; moreDetails: number; wellnessDays: number; vo2maxDays?: number }
+export interface SyncResult { added: number; updated: number; details: number; detailFailed: number; moreDetails: number; wellnessDays: number; vo2maxDays?: number; shoes?: number | null }
 
 /** VO2max history fetched on the first sync; later syncs fetch the last two weeks. One request per 30 days. */
 export const VO2MAX_HISTORY_DAYS = 365;
@@ -53,6 +53,30 @@ export async function syncVo2max(db: Db, userId: number, provider: Provider, tod
     console.warn(`VO2max failed: ${(e as Error).message}`);
   }
   return n;
+}
+
+const SHOE_SOURCE: Record<string, "garmin" | "intervals" | "demo"> = { garmin: "garmin", "intervals.icu": "intervals", demo: "demo" };
+
+/**
+ * The runner's shoes from the source's gear, replacing the ones stored before (a pair deleted at the source goes here
+ * too). Optional: a failure, such as Garmin refusing the gear service, is logged and the shoes already stored stay.
+ * Returns the number of pairs, or null when the source has no gear or it failed.
+ */
+export async function syncShoes(db: Db, userId: number, provider: Provider, now = Date.now()): Promise<number | null> {
+  const source = SHOE_SOURCE[provider.name];
+  if (!provider.shoes || !source) return null;
+  let pairs;
+  try {
+    pairs = await provider.shoes();
+  } catch (e) {
+    console.warn(`shoes failed: ${(e as Error).message}`);
+    return null;
+  }
+  db.transaction((tx) => {
+    tx.delete(t.shoes).where(eq(t.shoes.userId, userId)).run();
+    for (const p of pairs) tx.insert(t.shoes).values({ userId, source, ...p, fetchedAt: now }).onConflictDoNothing().run();
+  });
+  return pairs.length;
 }
 
 function rowFrom(userId: number, a: ProviderActivity) {
@@ -169,6 +193,7 @@ export async function syncProvider(
     res.wellnessDays++;
   }
   res.vo2maxDays = await syncVo2max(db, userId, provider, opts.today);
+  res.shoes = await syncShoes(db, userId, provider);
   return res;
 }
 

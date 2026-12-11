@@ -34,6 +34,20 @@ export interface Provider {
   addOnly?: boolean;
   /** Running VO2max per day, when the provider estimates it. */
   vo2max?(from: ISODate, to: ISODate): Promise<DayVo2max[]>;
+  /** The runner's running shoes, as gear set up at the source. Optional: only some sources have gear. */
+  shoes?(): Promise<ProviderShoe[]>;
+}
+
+/** One pair of running shoes as the source has it (docs/decisions/fartlek-wrapped.md). */
+export interface ProviderShoe {
+  id: string;
+  name: string;
+  model: string | null;
+  distanceM: number;
+  /** The runner's own limit for the pair, in metres, when set. */
+  limitM: number | null;
+  firstUsed: ISODate | null;
+  retired: boolean;
 }
 
 export interface DayVo2max { date: ISODate; value: number }

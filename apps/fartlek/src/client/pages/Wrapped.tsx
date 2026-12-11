@@ -599,7 +599,51 @@ function useCards(w: WrappedResponse): Card[] {
     </> });
   }
 
-  if (T.km >= SHOE_KM) {
+  const S = w.shoes;
+  if (S) {
+    const worn = S.pairs[S.worn];
+    const title = S.tired ? t("wr.shoes.tired", { name: worn.name })
+      : S.pairs.length > 1 ? t("wr.shoes.rotation", { n: S.pairs.length }) : t("wr.shoes.one");
+    cards.push({ key: "shoes", bg: "var(--background)", body: (r) => <>
+      <div style={rise(r.a)}>
+        <Kicker>{t("wr.shoes.kicker")}</Kicker>
+        <div className="mt-3.5 flex items-baseline gap-2.5">
+          <span className="text-[88px] font-extrabold leading-[0.9] tracking-tighter text-signature">{fmt.num(worn.km * r.a)}</span>
+          <span className="text-2xl font-bold text-muted-foreground">{t("wr.shoes.of", { limit: fmt.dist(worn.limitKm, 0) })}</span>
+        </div>
+      </div>
+      <div style={rise(r.b)}>
+        <Heading className="mt-6 text-[30px]">{title}</Heading>
+        <Lead>{t(S.tired ? "wr.shoes.leadTired" : "wr.shoes.leadWorn", { name: worn.name, pct: pct(worn.share) })}</Lead>
+      </div>
+      <ul className="mt-6 space-y-3" aria-label={t("wr.shoes.list")}>
+        {S.pairs.map((p, i) => {
+          const v = ease(r.c * 1.5 - i * 0.15);
+          return (
+            <li key={i} className="rounded-[18px] bg-card p-[18px]" style={rise(v, 16)}>
+              <div className="flex items-baseline justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate font-bold">{p.name}</div>
+                  {p.model && <div className="truncate text-xs text-muted-foreground">{p.model}</div>}
+                </div>
+                <div className="shrink-0 text-right text-sm font-semibold">
+                  {t("wr.shoes.kmOf", { km: fmt.num(p.km), limit: fmt.dist(p.limitKm, 0) })}
+                  {!p.ownLimit && <div className="text-[11px] font-normal text-muted-foreground">{t("wr.shoes.defaultLimit")}</div>}
+                </div>
+              </div>
+              <div className="relative mt-3 h-2.5 rounded-full bg-border" role="img" aria-label={t("wr.shoes.bar", { pct: pct(p.share) })}>
+                <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(100, p.share * 100 * v)}%`, background: i === S.worn && S.tired ? "var(--signature)" : "var(--zone-2)" }} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {S.countdown && <div className="mt-3 rounded-[18px] bg-signature-soft p-[18px]" style={rise(r.d)}>
+        <div className="font-bold">{t("wr.shoes.countdown", { n: grp(S.countdown.days * ease(r.d)) })}</div>
+        <div className="mt-1.5 text-[13px] leading-snug text-signature-foreground">{t("wr.shoes.pace", { km: fmt.dist(S.countdown.kmPerDay, 1), name: worn.name })}</div>
+      </div>}
+    </> });
+  } else if (T.km >= SHOE_KM) {
     const scale = SHOE_LIFE.high * 1.1;
     cards.push({ key: "shoes", bg: "var(--background)", body: (r) => <>
       <div style={rise(r.a)}>

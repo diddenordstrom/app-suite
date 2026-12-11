@@ -309,6 +309,13 @@
       "when": 1796897166440,
       "tag": "0043_activity_weather",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1797006373956,
+      "tag": "0044_shoes",
+      "breakpoints": true
     }
   ]
 }
