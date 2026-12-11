@@ -279,6 +279,19 @@ describe("build", () => {
     expect(Math.abs(runKm(two) - 41.5)).toBeLessThan(0.15);
   });
 
+  it("plans a rest just under the shortest run as that run, so a small week isn't left far under its target", () => {
+    // A beginner's lighter week on three days: the long run and the threshold session leave 2–3 km, which is a 3 km run now.
+    for (let km = 8; km <= 14; km += 0.5) {
+      const items = build(seed({ runDays: [2, 4, 0] }), shape({ km, longKm: 3, thr: [NEXT.lighterThr] }));
+      const easy = items.filter((x) => x.type === "easy");
+      const rest = km - runKm(items.filter((x) => x.type !== "easy"));
+      for (const i of easy) expect(i.km, `${km} km`).toBeGreaterThanOrEqual(NEXT.easyMinKm);
+      // What the long run and the threshold session leave: a run when it is 2 km or more, at most 3 km when it is under that.
+      if (rest >= NEXT.easyMinKm - NEXT.easyLiftKm) expect(runKm(easy), `${km} km`).toBeGreaterThanOrEqual(rest - 0.15);
+      expect(runKm(easy), `${km} km`).toBeLessThanOrEqual(Math.max(rest, NEXT.easyMinKm) + 0.15);
+    }
+  });
+
   it("drops a zone 2 run when there are too few km for them, and never shortens the long run", () => {
     const items = build(seed(), shape({ km: 26, longKm: 13 }));
     expect(items.find((i) => i.type === "long")!.km).toBe(13);

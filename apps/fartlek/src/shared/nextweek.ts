@@ -67,6 +67,8 @@ export const NEXT = {
   moreDaysKm: 30,
   /** No session is planned shorter than this (a long run, a recovery week's long run, a double). */
   easyMinKm: 3,
+  /** A week's rest this far under `easyMinKm` is planned as an easy run of `easyMinKm` rather than left out. */
+  easyLiftKm: 1,
   /**
    * An easy run is at least this many minutes at easy pace (`easyFloorKm`), or `easyFloorFallbackKm` without one: a week
    * that can't fill its run days at that length leaves a day free, so the others grow towards medium-long runs instead of
@@ -960,6 +962,9 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
   // the last ones stay free.
   let easyDays = others.filter((d) => !thrDays.includes(d));
   let rest = total - used;
+  // A rest just under the shortest run becomes that run (a small week ends at most `easyLiftKm` over its target), so a small
+  // lighter week isn't left 2–3 km under it with a run day free (docs/decisions/fartlek-small-weeks.md).
+  if (easyDays.length && rest > 0 && rest < NEXT.easyMinKm && rest >= NEXT.easyMinKm - NEXT.easyLiftKm) rest = NEXT.easyMinKm;
   const floor = easyFloorKm(seed.refs);
   const easyMax = Math.max(floor, tune().easy.ofLong * items[0].km);
   // As many easy runs as keep each under its share of the long run, and at least as many as the week's volume
