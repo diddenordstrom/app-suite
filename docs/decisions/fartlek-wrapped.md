@@ -14,7 +14,7 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 
 **One scrolling timeline, not separate cards.** A coral route winds from side to side through every card and is drawn as the runner scrolls; the dot at its tip is the runner, and the counter at the top runs from 0 to the year's distance, so the scroll reads as running through the year. Everything follows the scroll position, not time: scrolling back takes counts, bars and colours back. The ground glides between the cards' colours where they meet. The page always draws in the dark scheme.
 
-**Every swipe lands on a card.** Cards snap (`scroll-snap-type: y mandatory`, `scroll-snap-stop: always`). A short swipe that the snap would bounce back goes on to the next card, or back to the one before at a card's top; a card taller than the screen scrolls inside itself first. The same holds for a small wheel or trackpad move.
+**Every swipe lands on a card.** Cards snap (`scroll-snap-type: y mandatory`, `scroll-snap-stop: always`). A short swipe that the snap would bounce back goes on to the next card, or back to the one before at a card's top; a card taller than the screen scrolls inside itself first. With a wheel, a trackpad or the keys (arrows, Page Up/Down, space, Home, End; Escape closes) the page moves by its own eased scroll, about 0.5–0.9 s, one card per gesture: the browser's snap jumps almost at once on a computer, and in Firefox a trackpad fling could throw the page several cards at a time. A trackpad's coasting tail counts as part of the gesture that already moved. Under reduced motion the step is instant.
 
 **The cards, in order**, each left out when it has nothing to say:
 

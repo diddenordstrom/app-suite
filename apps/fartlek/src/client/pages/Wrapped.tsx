@@ -4,7 +4,7 @@
  * runs from 0 to the year's distance. Each card comes in with the scroll (heading, main number, details), counts and bars
  * follow it back and forth, and a swipe snaps to the next card. Cards without data are left out.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent, type WheelEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt } from "../prefs";
@@ -101,10 +101,84 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
   }, []);
   useEffect(() => { update(); }, [layout, update]);
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
-  // A swipe that the snap would bounce back to the same card goes on to the next one (or back), so every swipe
-  // lands on a card. A long card still scrolls inside itself: that gesture does not end where it started.
+  // Moving between cards is our own eased scroll, not the browser's snap, which on a computer jumps almost at once.
+  // Snapping is switched off while it runs. Under reduced motion it jumps.
+  const anim = useRef({ raf: 0, endedAt: 0 });
+  const animateTo = useCallback((target: number) => {
+    const el = scroller.current;
+    if (!el) return;
+    cancelAnimationFrame(anim.current.raf);
+    const from = el.scrollTop, dist = target - from;
+    if (reduce || Math.abs(dist) < 2) { el.scrollTop = target; return; }
+    const dur = Math.min(900, 520 + Math.abs(dist) * 0.25), t0 = performance.now();
+    el.style.scrollSnapType = "none";
+    const frame = (now: number) => {
+      const p = Math.min(1, (now - t0) / dur);
+      el.scrollTop = from + dist * (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+      if (p < 1) anim.current.raf = requestAnimationFrame(frame);
+      else { anim.current = { raf: 0, endedAt: now }; el.style.scrollSnapType = ""; }
+    };
+    anim.current.raf = requestAnimationFrame(frame);
+  }, [reduce]);
+  const cards$ = () => {
+    const tops = sections.current.map((x) => x?.offsetTop ?? 0), hs = sections.current.map((x) => x?.offsetHeight ?? 0);
+    return { tops, hs, cardAt: (y: number) => Math.max(0, tops.findLastIndex((top) => top <= y + 8)) };
+  };
+  /** One step down or up: the rest of a long card first, then the next card's top. */
+  const step = useCallback((dir: 1 | -1) => {
+    const el = scroller.current;
+    if (!el) return;
+    const { tops, hs, cardAt } = cards$();
+    const st = el.scrollTop, vh = el.clientHeight, at = cardAt(st), bottom = tops[at] + hs[at];
+    const target = dir > 0
+      ? (st + vh < bottom - 8 ? Math.min(bottom - vh, st + vh * 0.85) : tops[at + 1] ?? st)
+      : (st > tops[at] + 8 ? Math.max(tops[at], st - vh * 0.85) : tops[at - 1] ?? 0);
+    animateTo(target);
+  }, [animateTo]);
+
+  // Wheel and trackpad: one step per gesture. A trackpad's coasting tail is part of the gesture that already moved.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let acc = 0, last = 0, used = false;
+    const onWheel = (e: globalThis.WheelEvent) => {
+      if (e.ctrlKey) return; // pinch to zoom
+      e.preventDefault();
+      const now = performance.now(), quiet = now - last;
+      last = now;
+      if (quiet > 160) { used = false; acc = 0; }
+      if (used || anim.current.raf) return;
+      acc += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      if (Math.abs(acc) < 24) return;
+      used = true;
+      step(acc > 0 ? 1 : -1);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [step]);
+
+  // Keys: arrows, Page Up/Down and space step; Home and End go to the ends; Escape closes.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const onButton = (e.target as HTMLElement | null)?.closest("button, a");
+      if (e.key === "Escape") { onClose(); return; }
+      if (onButton && (e.key === " " || e.key === "Enter")) return;
+      const el = scroller.current;
+      if (!el) return;
+      if (["ArrowDown", "PageDown", " "].includes(e.key)) { e.preventDefault(); if (!anim.current.raf) step(e.shiftKey && e.key === " " ? -1 : 1); }
+      else if (["ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); if (!anim.current.raf) step(-1); }
+      else if (e.key === "Home") { e.preventDefault(); animateTo(0); }
+      else if (e.key === "End") { e.preventDefault(); animateTo(cards$().tops.at(-1) ?? 0); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [step, animateTo, onClose]);
+  useEffect(() => () => cancelAnimationFrame(anim.current.raf), []);
+
+  // Touch keeps the browser's own scrolling and snap. A swipe the snap would bounce back to the same card goes on to
+  // the next one (or back), so every swipe lands on a card; a long card scrolls inside itself first.
   const gesture = useRef<{ top: number; y: number; dy: number } | null>(null);
-  const settle = useRef(0), rest = useRef(0), restTimer = useRef(0);
+  const settle = useRef(0);
   const turnPage = useCallback(function check(seen?: number, tries = 0) {
     const el = scroller.current, g = gesture.current;
     if (!el || !g) return;
@@ -112,31 +186,22 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
     if (seen !== el.scrollTop && tries < 12) { settle.current = window.setTimeout(() => check(el.scrollTop, tries + 1), 120); return; }
     gesture.current = null;
     if (Math.abs(g.dy) < 30) return;
-    const tops = sections.current.map((x) => x?.offsetTop ?? 0), hs = sections.current.map((x) => x?.offsetHeight ?? 0);
-    const cardAt = (y: number) => Math.max(0, tops.findLastIndex((top) => top <= y + 8));
+    const { tops, hs, cardAt } = cards$();
     const from = cardAt(g.top), at = cardAt(el.scrollTop), st = el.scrollTop, vh = el.clientHeight;
     if (from !== at) return; // the swipe already reached another card
     // Down: on once the whole card has been seen. Up: back once at the card's top. In between, a long card scrolls.
     const to = g.dy > 0 ? (st + vh >= tops[at] + hs[at] - 8 ? at + 1 : at) : (st <= tops[at] + 8 ? at - 1 : at);
-    if (to !== at && to >= 0 && to < tops.length) el.scrollTo({ top: tops[to], behavior: reduce ? "auto" : "smooth" });
-  }, [reduce]);
+    if (to !== at && to >= 0 && to < tops.length) animateTo(tops[to]);
+  }, [animateTo]);
   const settleLater = (ms: number) => { clearTimeout(settle.current); settle.current = window.setTimeout(() => turnPage(), ms); };
-  useEffect(() => () => { clearTimeout(settle.current); clearTimeout(restTimer.current); }, []);
+  useEffect(() => () => clearTimeout(settle.current), []);
   const onScroll = () => {
     if (!raf.current) raf.current = requestAnimationFrame(update);
     if (gesture.current && gesture.current.y === -1) settleLater(160);
-    // Where the page comes to rest: a wheel gesture is only seen after it has started to scroll.
-    clearTimeout(restTimer.current);
-    restTimer.current = window.setTimeout(() => { if (!gesture.current) rest.current = scroller.current?.scrollTop ?? 0; }, 200);
   };
-  const onTouchStart = (e: TouchEvent) => { clearTimeout(settle.current); gesture.current = { top: scroller.current?.scrollTop ?? 0, y: e.touches[0].clientY, dy: 0 }; };
+  const onTouchStart = (e: TouchEvent) => { clearTimeout(settle.current); cancelAnimationFrame(anim.current.raf); anim.current.raf = 0; if (scroller.current) scroller.current.style.scrollSnapType = ""; gesture.current = { top: scroller.current?.scrollTop ?? 0, y: e.touches[0].clientY, dy: 0 }; };
   const onTouchMove = (e: TouchEvent) => { const g = gesture.current; if (g && g.y >= 0) g.dy = g.y - e.touches[0].clientY; };
   const onTouchEnd = () => { const g = gesture.current; if (g) { g.y = -1; settleLater(400); } };
-  const onWheel = (e: WheelEvent) => {
-    const g = gesture.current ?? (gesture.current = { top: rest.current, y: -1, dy: 0 });
-    g.dy += e.deltaY;
-    settleLater(400);
-  };
 
   const { tops, heights, width, vh } = layout;
   const right = width - LEFT;
@@ -172,7 +237,7 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
   const progress = clamp(st / Math.max(1, total - vh));
 
   return (
-    <div ref={scroller} onScroll={onScroll} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onWheel={onWheel} className="wr-scroll relative h-full snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain tabular-nums" style={{ background: ground }}>
+    <div ref={scroller} onScroll={onScroll} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} className="wr-scroll relative h-full snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain tabular-nums" style={{ background: ground }}>
       <div className="sticky top-0 z-10 -mb-16 h-16 px-5 pt-3" style={{ background: ground }}>
         <div className="mx-auto max-w-[440px]">
           <div className="h-[3px] overflow-hidden rounded-full" style={{ background: light ? "color-mix(in srgb, var(--primary-foreground) 20%, transparent)" : "color-mix(in srgb, var(--foreground) 18%, transparent)" }}>
