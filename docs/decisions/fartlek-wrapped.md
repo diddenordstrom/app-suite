@@ -27,12 +27,18 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 7. When you run: runs by start hour and weekday, earliest and latest start.
 8. The weather, from the weather add-on (from five runs with weather): warmest and coldest run, runs below 5 °C. From five runs below zero the heading turns to "N runs below zero. Respect."
 9. The gym, from the gym log (from three sessions): tonnes lifted as cars, sessions per month.
-10. Shoes, from 400 km: Fartlek stores no shoes, so the card asks "Same shoes all year?" against the 500–800 km a pair usually lasts, and points to adding shoes as gear in Garmin Connect.
+10. Shoes, from synced gear (see "Shoes" below). Without gear, from 400 km in the year, the card asks "Same shoes all year?" against the 500–800 km a pair usually lasts, and points to connecting Garmin or intervals.icu and adding the shoes as gear there.
 11. The runner type: an adjective from the time spent (calm from 60 % easy, else threshold-hungry from 6 % at threshold pace) and a noun from when runs start (lunch, dawn or evening when 40 % start then), with the traits behind it.
 12. Fartlek's own year in five steps: Fartlek starts, sessions to the watch (and your own), the gym, statistics for any period, and the start guide. A closing line under them says the closed beta is now, and that the runner is in it.
 13. A share card: the type and four numbers, shared with the system share sheet (or copied).
 
 **The road trip** compares the year's distance with rough road distances in Sweden (70 km to 1050 km): the longest road it covers ("from A to B", "and on a bit" past 15 %), or "almost" the next when that is at most 10 % further; under 70 km in marathons, from 2000 km as Sweden end to end, times over.
+
+**Shoes.** Each sync fetches the runner's shoes as gear from the active source and replaces the stored ones (table `shoes`, per user): Garmin Connect's gear service (`/gear-service/gear/filterGear` for the profile, then `/gear-service/gear/stats/{uuid}` for each active pair's distance) or intervals.icu's `/athlete/{id}/gear`. Running shoes only; retired pairs are stored but not counted. A failed gear call is logged and the sync goes on with the shoes already stored, so a source that refuses gear costs nothing. The demo runner gets made-up pairs from the demo provider; nothing is fetched in the demo. The card, only for the running year since gear is how it stands today:
+
+- The 1–3 most used active pairs, each as km of its limit: the runner's own limit, else 700 km (marked as a standard limit). The most worn pair (largest share of its limit) is always among them.
+- From 85 % of the limit the heading turns to "<pair> har gjort sitt."
+- A countdown for the most worn pair, "I den här takten behöver du nya skor om N dagar", only when the pair has the runner's own limit and the pace is steady: running in at least five of the last six weeks, weekly km varying by at most half the mean (standard deviation over mean), and at least 0.5 km a day. The pace is all running, not the pair's own, since Fartlek does not know which shoes each run was in.
 
 **Only rules, no generated text.** Every heading is picked by a rule from the numbers, and a card that could only sound bad is left out.
 
@@ -41,7 +47,7 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 ## Passed over
 
 - **Separate story cards tapped through**: the first mock. The timeline won because the drawn route ties the cards together.
-- **A shoe countdown** ("new shoes in 32 days"): needs shoes per run, which Fartlek does not store. It comes back if gear from Garmin or intervals.icu is synced.
+- **Shoes per run**: the countdown uses the runner's overall pace instead of each pair's, since runs carry no gear. Good enough while one pair does most of the running.
 - **The same session over time, durability and VO2max / best-effort cards**: left out to keep the story short.
 - **Pain, sleep and weight**: never shown in a look-back.
 
@@ -50,4 +56,5 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 - When it shows: a card on Home from early December to mid-January, and whether to announce it in "what's new" (needs the owner's yes).
 - A share image (1080×1920) rendered on the server or in the browser, instead of text.
 - Beta runners with only weeks of history: the calendar year, or "since you started".
-- Shoes per run from Garmin or intervals.icu gear, for the countdown.
+- Whether Garmin's gear service answers a personal API key: not tried against a live account. If it refuses, Garmin runners get no shoes until intervals.icu is connected (the sync logs `shoes failed`).
+- intervals.icu's gear fields (`type`, `distance`, `retired`, the reminder distance's unit) are taken from its API docs, not a live account; reminder distances below 10 000 are read as km.

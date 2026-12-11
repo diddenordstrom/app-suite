@@ -3,7 +3,7 @@ import type { ISODate } from "../../shared/dates";
 import { addDays } from "../../shared/dates";
 import type { Wellness } from "../../shared/types";
 import { parseFit } from "./fit";
-import type { DayVo2max, Provider, ProviderActivity } from "./types";
+import type { DayVo2max, Provider, ProviderActivity, ProviderShoe } from "./types";
 
 /**
  * intervals.icu as a source of runs and recovery (docs/decisions/fartlek-connectors.md). intervals.icu
@@ -85,6 +85,30 @@ export function mapIcuWellness(rows: Record<string, unknown>[], dates: ISODate[]
   });
 }
 
+/** A reminder distance below this is taken as km, above as metres: the docs don't say which. */
+const KM_OR_M = 10_000;
+
+/**
+ * One pair from `/athlete/{id}/gear`: shoes only (`type` "Shoes"), with the distance in metres. The limit is the
+ * shortest distance reminder set on the pair; a pair with a `retired` date is retired.
+ */
+export function mapIcuShoe(g: Record<string, unknown>): ProviderShoe | null {
+  if (g.id == null || String(g.type ?? "").toLowerCase() !== "shoes") return null;
+  const reminders = Array.isArray(g.reminders) ? (g.reminders as Record<string, unknown>[]) : [];
+  const limits = reminders.map((r) => num(r.distance)).filter((d): d is number => d != null && d > 0).map((d) => (d < KM_OR_M ? d * 1000 : d));
+  const day = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
+  const name = typeof g.name === "string" && g.name ? g.name : "Shoes";
+  return {
+    id: `icu:${String(g.id)}`,
+    name: name.slice(0, 120),
+    model: null,
+    distanceM: num(g.distance) ?? 0,
+    limitM: limits.length ? Math.min(...limits) : null,
+    firstUsed: day(g.purchased),
+    retired: day(g.retired) != null || g.retired === true,
+  };
+}
+
 export function createIntervalsProvider(opts: {
   baseUrl: string; apiKey: string; athleteId?: string; today: ISODate;
   /** The stored date of an activity, to find it again on intervals.icu when its detail is fetched in a later sync. */
@@ -152,6 +176,10 @@ export function createIntervalsProvider(opts: {
         const v = num(r.vo2max);
         return typeof r.id === "string" && v != null && v > 0 ? [{ date: r.id.slice(0, 10), value: Math.round(v * 10) / 10 }] : [];
       });
+    },
+    async shoes() {
+      const rows = (await json<Record<string, unknown>[] | null>(`/athlete/${athlete}/gear`)) ?? [];
+      return (Array.isArray(rows) ? rows : []).map(mapIcuShoe).filter((g): g is ProviderShoe => !!g);
     },
   };
 }
