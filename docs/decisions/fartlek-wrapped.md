@@ -44,7 +44,7 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 
 **Only rules, no generated text.** Every heading is picked by a rule from the numbers, and a card that could only sound bad is left out.
 
-**Where it lives.** `GET /api/wrapped?year=` ([`server/wrapped.ts`](../../apps/fartlek/src/server/wrapped.ts), built on the period statistics), the rules in [`shared/wrapped.ts`](../../apps/fartlek/src/shared/wrapped.ts), the page at `/wrapped` ([`pages/Wrapped.tsx`](../../apps/fartlek/src/client/pages/Wrapped.tsx)). Until it is released it is reached only by its address and a link in the admins' developer settings: no menu entry and no "what's new" entry.
+**Where it lives.** `GET /api/wrapped?year=` ([`server/wrapped.ts`](../../apps/fartlek/src/server/wrapped.ts), built on the period statistics), the rules in [`shared/wrapped.ts`](../../apps/fartlek/src/shared/wrapped.ts), the page at `/wrapped` ([`pages/Wrapped.tsx`](../../apps/fartlek/src/client/pages/Wrapped.tsx)). It is reached by its address and from Settings, as "Starta Fartlek Wrapped" beside the start guide and the tour (and the admins' developer settings link): no menu entry and no "what's new" entry.
 
 ## Passed over
 
