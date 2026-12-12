@@ -30,7 +30,7 @@ export async function loadDetail(db: Db, userId: number, provider: Provider, id:
   return provider.detail(id);
 }
 
-export interface SyncResult { added: number; updated: number; details: number; detailFailed: number; moreDetails: number; wellnessDays: number; vo2maxDays?: number; shoes?: number | null }
+export interface SyncResult { added: number; /** The runs that came in new this sync, so the app can open or point at them. */ newRuns: { id: string; name: string }[]; updated: number; details: number; detailFailed: number; moreDetails: number; wellnessDays: number; vo2maxDays?: number; shoes?: number | null }
 
 /** VO2max history fetched on the first sync; later syncs fetch the last two weeks. One request per 30 days. */
 export const VO2MAX_HISTORY_DAYS = 365;
@@ -103,7 +103,7 @@ export async function syncProvider(
   db: Db, userId: number, provider: Provider,
   opts: { today: ISODate; maxPages?: number; maxDetails?: number; wellnessDays?: number },
 ): Promise<SyncResult> {
-  const res: SyncResult = { added: 0, updated: 0, details: 0, detailFailed: 0, moreDetails: 0, wellnessDays: 0 };
+  const res: SyncResult = { added: 0, newRuns: [], updated: 0, details: 0, detailFailed: 0, moreDetails: 0, wellnessDays: 0 };
   const maxPages = opts.maxPages ?? 40;
 
   for (let page = 0; page < maxPages; page++) {
@@ -136,6 +136,7 @@ export async function syncProvider(
         } else {
           db.insert(t.activities).values({ ...row, detailStatus: row.isRun ? "none" : "na" }).run();
           res.added++;
+          if (row.isRun) res.newRuns.push({ id: row.id, name: row.name });
           changed++;
         }
       } else if (provider.addOnly) {
