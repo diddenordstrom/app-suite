@@ -102,7 +102,18 @@ describe("planned amount", () => {
   });
 
   it("plans minutes when every step is timed", () => {
-    expect(plannedFromSteps(ok("15 min lugnt, 4x5 min @z4 / 2 min jogg, 10 min lugnt"), refs)).toEqual({ distanceKm: null, durationMin: 51 });
+    const p = plannedFromSteps(ok("15 min lugnt, 4x5 min @z4 / 2 min jogg, 10 min lugnt"), refs);
+    expect(p.durationMin).toBe(51);
+    // The km it is planned at stay with it, so nothing has to read 51 min back at 6 min/km.
+    expect(p.distanceKm).toBeGreaterThan(51 / 6);
+  });
+
+  it("plans km when the reps are by distance, as 3x1000 m or 3x2000 m", () => {
+    const a = plannedFromSteps(ok("2 km lugnt, 3x1000 m @tröskel / 2 min jogg, 1.5 km lugnt"), refs);
+    expect(a.durationMin).toBeNull(); // a mix of km and minutes is planned by distance
+    expect(a.distanceKm).toBeCloseTo(3.5 + 3 + (2 * 120) / 370, 0);
+    const b = plannedFromSteps(ok("2 km lugnt, 3x2000 m @tröskel / 400 m jogg, 1.5 km lugnt"), refs);
+    expect(b).toEqual({ distanceKm: 3.5 + 6 + 0.8, durationMin: null });
   });
 
   it("reads stored steps defensively", () => {

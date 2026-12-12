@@ -4,14 +4,14 @@
 
 ## Recent activity
 
+- 2026-12-12 · decision · Fartlek: threshold reps in distance as a setting ([log/2026-12.md](log/2026-12.md))
+- 2026-12-12 · decision · Fartlek: timed sessions keep their km ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · decision · Fartlek: no notification after a run, no polling ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Installed iOS app: Fartlek tries black-translucent for the status bar ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: a hand-written catalogue of classic races ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: the start wizard ends in a plan ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · note · Fartlek Wrapped: started from Settings ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek Wrapped: real shoes from synced gear ([log/2026-12.md](log/2026-12.md))
-- 2026-12-11 · note · Fartlek Wrapped: small touches ([log/2026-12.md](log/2026-12.md))
-- 2026-12-11 · note · Fartlek Wrapped: snow over the weather card ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -81,6 +81,7 @@
 - [Fartlek gets a race-specific phase for the marathon and half, built from blueprints that scale per runner](decisions/fartlek-race-specific-phase.md): The last 8 weeks before an A-race marathon or half replace generic quality with race-pace sessions from a catalogue of blueprints in the repo, scaled to the runner; MP comes from today's prediction and is locked for the phase; the last build weeks may aim deep in the existing form band; real injury stops progression; no guard is loosened _(decision · accepted · 2026-12-10)_
 - [Fartlek says plainly when a race plan doesn't get the runner ready, and what fits better](decisions/fartlek-reach.md): A marathon road needs a 30 km week and a 24 km long run, a half a 15 km week and a 12 km long run; a road that falls short, with a growth count that agrees the race is too close, warns with the weeks it would take and offers a later race, a shorter one or run/walk; the plan itself stays as safe as it was _(decision · accepted · 2026-12-10)_
 - [Fartlek's today's form is 10 minus a list of deductions](decisions/fartlek-readiness.md): Dagsform is built from sliding, weighted deductions (HRV, soreness, km ACWR, resting HR, pain, form, sleep); the verdict follows the score; pain 8+ vetoes for 3 days; mood and Body Battery are out _(decision · accepted · 2026-11-11)_
+- [Fartlek can plan threshold reps in distance (3 x 2 km) as a setting](decisions/fartlek-reps-by-km.md): A setting turns the planner's threshold and undertröskel reps from minutes into rounded distances; the engine still plans and progresses in minutes, and the distance is worked out last, from the runner's threshold pace _(decision · accepted · 2026-12-12)_
 - [Fartlek roadmap: progress graphs for data nerds, today first](decisions/fartlek-roadmap.md): Who Fartlek is for (self-coached, data-loving marathon runners), what it won't try to be, and the build order from late 2026 to the 2028 triathlon _(decision · accepted · 2026-12-07)_
 - [Fartlek's engine sizes easy runs from the week and asks for another run day](decisions/fartlek-run-days.md): Easy runs are a share of the week's km (so fewer, longer ones as volume grows), and a suggested week or new block that needs more run days than the runner has asks which day to add, then simulates again; nothing is locked _(decision · accepted · 2026-11-25)_
 - [Fartlek compares the same session over time](decisions/fartlek-same-session.md): Runs of a structured session are grouped by the fingerprint of their quality work (reps × length × target kind, rest ignored) and compared on GAP pace, HR and efficiency, on the activity page and on Trends, from the third run on _(decision · accepted · 2026-11-13)_

@@ -268,6 +268,8 @@ export interface StepRefs {
   zones: ZoneBounds | null;
   /** Typical easy pace, only to estimate distance from time (and back). */
   easyPace: number | null;
+  /** The runner wants the planner's threshold and undertröskel reps in distance (3 x 2 km), not minutes (3 x 8 min). */
+  repsByKm?: boolean;
 }
 
 /** The easy pace (sec/km) to estimate with: the runner's typical one, else 25 % slower than threshold, else 6:00/km. */
@@ -339,10 +341,14 @@ export function stepTotals(s: WorkoutSteps, refs: StepRefs): StepTotals {
   return { km, min, allTime: flat.every((f) => f.def.min != null), allDistance: flat.every((f) => f.def.km != null) };
 }
 
-/** The workout's planned amount from its steps: minutes when every step is timed, otherwise distance. */
+/**
+ * The workout's planned amount from its steps: distance, plus minutes when every step is timed. A timed session keeps its
+ * km as well, so `plannedKmOf` doesn't have to read the minutes back at 6 min/km (a threshold session runs faster than that).
+ */
 export function plannedFromSteps(s: WorkoutSteps, refs: StepRefs): { distanceKm: number | null; durationMin: number | null } {
   const tot = stepTotals(s, refs);
-  return tot.allTime ? { distanceKm: null, durationMin: Math.round(tot.min) } : { distanceKm: Math.round(tot.km * 10) / 10, durationMin: null };
+  const distanceKm = Math.round(tot.km * 10) / 10;
+  return tot.allTime ? { distanceKm, durationMin: Math.round(tot.min) } : { distanceKm, durationMin: null };
 }
 
 /** Read stored steps, tolerating an old or broken value (it becomes "no steps" rather than an error). */

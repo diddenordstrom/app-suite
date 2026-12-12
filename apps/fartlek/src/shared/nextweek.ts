@@ -3,7 +3,7 @@ import type { PhaseSeed } from "./racephase";
 import type { RecoveryRace } from "./blockplan";
 import { FORM, formPct, plusLoad, stepLoad } from "./load";
 import { COACH, crossLoadPerDay, itemLoad } from "./coach";
-import { stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_MIN, withStrides, type StepRefs, type WorkoutSteps } from "./steps";
+import { easyPaceOf, stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_MIN, withStrides, type StepDef, type StepRefs, type WorkoutSteps } from "./steps";
 import type { SessionView } from "./compliance";
 import type { Threshold } from "./types";
 import { longShareAt, tune } from "./tuning";
@@ -152,6 +152,17 @@ export const NEXT = {
 /** The ladder's rung `i` (the last one repeats). */
 export const rung = (i: number): Thr => ({ ...NEXT.ladder[Math.max(0, Math.min(i, NEXT.ladder.length - 1))] });
 
+/**
+ * The rung of `L` a session's reps sit on: same number of reps, minutes within `RUNG_SLACK_MIN` (reps planned by distance are rounded,
+ * 3 x 2 km at 4:15 reads 8.5 min); the nearest if several. -1 when none.
+ */
+const RUNG_SLACK_MIN = 0.6;
+export function rungIndex(L: readonly Thr[], r: { reps: number; min: number }): number {
+  let best = -1, gap = RUNG_SLACK_MIN + 1e-9;
+  L.forEach((x, i) => { const d = Math.abs(x.min - r.min); if (x.reps === r.reps && d < gap) { best = i; gap = d; } });
+  return best;
+}
+
 /** The threshold reps of a session: the first repeat at threshold, as reps and minutes (km reps at `pace` s/km). */
 export function thresholdReps(s: WorkoutSteps | null, pace: number | null = null): { reps: number; min: number } | null {
   const r = s?.items.find((x) => x.kind === "repeat" && x.work.target?.kind === "threshold");
@@ -167,7 +178,7 @@ export function thresholdReps(s: WorkoutSteps | null, pace: number | null = null
 export function nextRung(s: WorkoutSteps | null, pace: number | null = null): number {
   const r = thresholdReps(s, pace);
   if (!r) return 0;
-  const at = NEXT.ladder.findIndex((x) => x.reps === r.reps && x.min === r.min);
+  const at = rungIndex(NEXT.ladder, r);
   if (at >= 0) return Math.min(at + 1, NEXT.ladder.length - 1);
   const more = NEXT.ladder.findIndex((x) => x.reps * x.min > r.reps * r.min);
   return more >= 0 ? more : NEXT.ladder.length - 1;
@@ -225,7 +236,7 @@ function undertroskelRungBefore(date: ISODate, sessions: SessionView[], pace: nu
   const r = last ? repsAt(last.workout.steps, "sub", subPace) : null;
   if (!r) return 0;
   const L = short ? NEXT.shortLadder : NEXT.subLadder, top = L.length - 1;
-  const at = L.findIndex((x) => x.reps === r.reps && x.min === r.min);
+  const at = rungIndex(L, r);
   if (at >= 0) return Math.min(at + 1, top);
   const more = L.findIndex((x) => x.reps * x.min > r.reps * r.min);
   return more >= 0 ? more : top;
@@ -445,6 +456,29 @@ export function thresholdSteps(reps: number, min: number, rest = 2, cool = THRES
     { kind: "repeat", times: reps, work: { min, target: { kind: "threshold" } }, rest: { min: rest, target: { kind: "jog" } } },
     { kind: "step", step: { min: cool, target: { kind: "easy" } } },
   ] };
+}
+
+/**
+ * A session's threshold and undertröskel reps in distance, for a runner who plans by distance (3 x 2 km, not 3 x 8 min): each rep's
+ * minutes at the target's pace, rounded to 200 m (100 m under 1.2 km), the jog to 200 m. The engine still plans in minutes, so
+ * the ladders and the load don't change; `rungIndex` reads the rounded reps back as the same rung.
+ */
+export function repsByKm(steps: WorkoutSteps, refs: StepRefs): WorkoutSteps {
+  const tp = refs.thresholdPace;
+  if (!refs.repsByKm || !tp) return steps;
+  const near = (km: number, unit: number) => Math.round(km / unit) * unit;
+  const round = (km: number) => r2(km < 1.2 ? near(km, 0.1) : near(km, 0.2));
+  return { v: 1, items: steps.items.map((x) => {
+    const kind = x.kind === "repeat" ? x.work.target?.kind : null;
+    if (x.kind !== "repeat" || (kind !== "threshold" && kind !== "sub") || x.work.min == null) return x;
+    const pace = kind === "sub" ? tp / SUB_SHARE : tp;
+    const km = round((x.work.min * 60) / pace);
+    if (km < 0.1) return x;
+    const without = (d: StepDef): StepDef => { const c = { ...d }; delete c.min; return c; };
+    let rest = x.rest;
+    if (rest && rest.min != null) rest = { ...without(rest), km: Math.max(0.2, r2(near((rest.min * 60) / (easyPaceOf(refs) + 20), 0.2))) };
+    return { ...x, work: { ...without(x.work), km }, rest };
+  }) };
 }
 
 /** A long run with its last km at `pace` (s/km): a quarter of it, 3–5 km. Null when the run is too short for one. */
@@ -714,19 +748,18 @@ export interface QualityView {
 }
 
 /** Where an undertröskel session sits on its ladder (index), or null when it has none or is off the ladder. */
-export function subRungOf(steps: WorkoutSteps | null): number | null {
-  return ladderAt(steps, NEXT.subLadder);
+export function subRungOf(steps: WorkoutSteps | null, thresholdPace: number | null = null): number | null {
+  return ladderAt(steps, NEXT.subLadder, thresholdPace);
 }
 
 /** Where a short-rep undertröskel session (step 3) sits on its ladder, or null. */
-export function shortRungOf(steps: WorkoutSteps | null): number | null {
-  return ladderAt(steps, NEXT.shortLadder);
+export function shortRungOf(steps: WorkoutSteps | null, thresholdPace: number | null = null): number | null {
+  return ladderAt(steps, NEXT.shortLadder, thresholdPace);
 }
 
-function ladderAt(steps: WorkoutSteps | null, L: readonly Thr[]): number | null {
-  const r = steps?.items.find((x) => x.kind === "repeat" && x.work.target?.kind === "sub");
-  if (!r || r.kind !== "repeat" || r.work.min == null) return null;
-  const at = L.findIndex((x) => x.reps === r.times && x.min === r.work.min);
+function ladderAt(steps: WorkoutSteps | null, L: readonly Thr[], thresholdPace: number | null): number | null {
+  const r = repsAt(steps, "sub", thresholdPace ? thresholdPace / SUB_SHARE : null);
+  const at = r ? rungIndex(L, r) : -1;
   return at >= 0 ? at : null;
 }
 
@@ -854,7 +887,7 @@ const WARM_COOL: [number, number][] = [[THRESHOLD_WARM_COOL_MIN, THRESHOLD_WARM_
 
 /** A threshold (or undertröskel) session's steps, its warm-up and cool-down shortened when it would be over `maxKm`. */
 function thresholdFor(s: Thr, refs: StepRefs, maxKm: number | null | undefined, sub = false): WorkoutSteps {
-  const make = (cool: number, warm: number) => (sub ? subSteps(s, cool, warm) : thresholdSteps(s.reps, s.min, s.rest, cool, warm));
+  const make = (cool: number, warm: number) => repsByKm(sub ? subSteps(s, cool, warm) : thresholdSteps(s.reps, s.min, s.rest, cool, warm), refs);
   let steps = make(THRESHOLD_WARM_COOL_MIN, THRESHOLD_WARM_COOL_MIN);
   for (const [warm, cool] of WARM_COOL) {
     steps = make(cool, warm);

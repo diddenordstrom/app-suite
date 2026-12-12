@@ -19,8 +19,8 @@ export function qualityView(ctx: Ctx): QualityView {
   const planned = repo.listWorkouts(ctx.db, ctx.userId, ws, addDays(ws, 6)).filter((w) => w.type === "threshold" && !w.blueprint && w.steps);
   const km = weekSummaries(ctx, ws, ws)[0]?.targetKm ?? null;
   const work = planned.reduce((s, w) => s + qualityKm(w.steps!, refs), 0);
-  const subAt = planned.map((w) => subRungOf(w.steps)).find((x) => x != null) ?? null;
-  const shortAt = planned.map((w) => shortRungOf(w.steps)).find((x) => x != null) ?? null;
+  const subAt = planned.map((w) => subRungOf(w.steps, refs.thresholdPace)).find((x) => x != null) ?? null;
+  const shortAt = planned.map((w) => shortRungOf(w.steps, refs.thresholdPace)).find((x) => x != null) ?? null;
   const thirdKm = thirdFromKm(refs, subAt ?? undefined);
   // The next step's gate: a second session, or with two planned the third.
   const two = planned.length === 2;
