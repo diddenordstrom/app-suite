@@ -10,13 +10,14 @@ import { weatherTemps } from "./weather";
 import { listSessions } from "./gym";
 import { addDays, type ISODate } from "../shared/dates";
 import { ctxFor } from "./analysis";
+import { ensureEfforts, listDistanceEfforts } from "./efforts";
 import { easyShareOf } from "../shared/bands";
 import { runKcal, weightOn } from "../shared/kcal";
 import { r1 } from "../shared/num";
 import { RUN_WORKOUT_TYPES } from "../shared/types";
 import { eq } from "drizzle-orm";
 import * as t from "./db/schema";
-import { beforeAfter, clockOf, consistencyOf, distanceLine, personaOf, shoesOf, steadyPace, SHOE_PACE, weatherOf, type WrappedResponse, type WrappedWeek } from "../shared/wrapped";
+import { beforeAfter, clockOf, consistencyOf, recordsOf, distanceLine, personaOf, shoesOf, steadyPace, SHOE_PACE, weatherOf, type WrappedResponse, type WrappedWeek } from "../shared/wrapped";
 
 /** Runs count toward "calmest run" from this distance. */
 const CALM_MIN_KM = 5;
@@ -31,6 +32,8 @@ export function parseYear(raw: string | undefined, today: ISODate): number {
 
 export function wrappedFor(db: Db, userId: number, rawYear?: string): WrappedResponse {
   const today = ctxFor(db, userId).today;
+  // Runs synced since the last extraction get their fastest times first, within a time budget.
+  ensureEfforts(db, userId);
   const year = parseYear(rawYear, today);
   const from = `${year}-01-01`, end = `${year}-12-31`;
   const to = end < today ? end : today;
@@ -114,6 +117,7 @@ export function wrappedFor(db: Db, userId: number, rawYear?: string): WrappedRes
       heartbeats: Math.round(runs.reduce((s, x) => s + (x.avgHr ? (x.avgHr * x.durationS) / 60 : 0), 0)),
     },
     clock, weather, gym, shoes,
+    records: recordsOf(listDistanceEfforts(db, userId), from, to),
     consistency: consistencyOf(runs.map((x) => ({ date: x.date, km: x.distanceM / 1000 })), weeks),
     persona: personaOf({ easyShare: easyShareOf(a), thresholdShare: total ? a.atS / total : 0, clock, plan: plan && { sessions: plan.sessions, done: plan.done } }),
   };

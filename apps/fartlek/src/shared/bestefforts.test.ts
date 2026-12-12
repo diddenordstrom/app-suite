@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  autoCriticalSpeed, bestCurve, chooseCs, comparePeriods, extractEfforts, predictRace, predictionHistory, riegel, type DatedEffort,
+  autoCriticalSpeed, bestCurve, chooseCs, comparePeriods, distanceBests, extractDistanceEfforts, extractEfforts, predictRace, predictionHistory, riegel, type DatedEffort,
 } from "./bestefforts";
 import type { Stream } from "./types";
 
@@ -117,5 +117,41 @@ describe("predictionHistory", () => {
   it("gives one point per week end, empty before there is data", () => {
     const h = predictionHistory(5, onModel("2026-11-01"), [], ["2026-10-25", "2026-11-01", "2026-11-08"]);
     expect(h.map((p) => p.seconds)).toEqual([null, 1200, 1200]);
+  });
+});
+
+describe("extractDistanceEfforts", () => {
+  it("finds the fastest stretch per distance, anywhere in the run", () => {
+    // 1 km easy at 3 m/s, 1 km fast at 5 m/s, 1 km easy
+    const e = extractDistanceEfforts(stream([[1000 / 3, 3], [200, 5], [1000 / 3, 3]]), [1000, 3000]);
+    expect(e.find((x) => x.distanceM === 1000)!.timeS).toBeCloseTo(200, 0);
+    expect(e.find((x) => x.distanceM === 1000)!.gapTimeS).toBeNull();
+    expect(e[0].fine).toBe(false);
+    expect(e.find((x) => x.distanceM === 3000)!.timeS).toBeCloseTo(1000 / 3 * 2 + 200, -1);
+  });
+
+  it("leaves out distances longer than the run", () => {
+    expect(extractDistanceEfforts(stream([[300, 4]]), [1000, 5000]).map((x) => x.distanceM)).toEqual([1000]);
+  });
+
+  it("keeps a grade-adjusted time beside the real one", () => {
+    const [e] = extractDistanceEfforts(stream([[600, 4]], 5, 1.25), [1000]);
+    expect(e.timeS).toBeCloseTo(250, 0);
+    expect(e.gapTimeS).toBeCloseTo(200, 0);
+  });
+
+  it("marks 1 s samples as fine", () => {
+    const [e] = extractDistanceEfforts(stream([[120, 6.25]], 1), [400]);
+    expect(e).toMatchObject({ fine: true });
+    expect(e.timeS).toBeCloseTo(64, 0);
+  });
+});
+
+describe("distanceBests", () => {
+  const e = (distanceM: number, timeS: number, date: string, gapTimeS: number | null = null, fine = true) => ({ activityId: date, date, distanceM, timeS, startS: 0, gapTimeS, fine });
+  it("gives the period's and the all-time fastest, and the fastest grade-adjusted", () => {
+    const rows = distanceBests([e(5000, 1400, "2025-05-01", 1380), e(5000, 1450, "2026-11-01", 1360), e(400, 70, "2026-11-02", null, false)], { from: "2026-10-01", to: "2026-12-01" });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ distanceM: 5000, current: { timeS: 1450 }, allTime: { timeS: 1400, date: "2025-05-01" }, allTimeGap: { timeS: 1360, date: "2026-11-01" } });
   });
 });

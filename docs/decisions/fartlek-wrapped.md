@@ -22,16 +22,17 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 2. The year in numbers and highlights: the distance as a road trip, distance, runs, time, longest run, biggest week, fitness then and now, threshold pace, calmest run.
 3. Before and after Fartlek: split at the first planned block. Easy share, km per week and hard share on each side, with the weekly bars and the split marked. Shares, not hours, since the sides differ in length; only with four weeks of running on each side. The heading picks the change that held (calmer, more, both, or just "found a plan").
 4. Time in zone and at threshold pace, the best threshold session, time at goal pace and above threshold.
-5. Plan against done since the first block (from four planned runs).
-6. Consistency (from ten runs), the classic of other apps' look-backs: the longest run of whole weeks with running, with one square per week of the year and the streak lit up; km per month with the best month; days with running and the most days in a row. The heading is "Inte en enda vecka utan löpning" when no whole week since the year's first run was empty, else the weeks in a row from four, else the best month. Weeks lead, not days: a day streak rewards running when resting would be wiser.
-7. The year converted: metres climbed against Kebnekaise, kcal in cinnamon buns (only with a weigh-in, from the existing distance-and-weight estimate), heartbeats (mean HR × time).
-8. When you run: runs by start hour and weekday, earliest and latest start.
-9. The weather, from the weather add-on (from five runs with weather): warmest and coldest run, runs below 5 °C. From five runs below zero the heading turns to "N runs below zero. Respect." With any run below zero, light snow falls over the card (CSS only, blown slightly left, taps pass through, none under reduced motion); from 15 such runs it is a blizzard.
-10. The gym, from the gym log (from three sessions): tonnes lifted as cars, sessions per month.
-11. Shoes, from synced gear (see "Shoes" below). Without gear, from 400 km in the year, the card asks "Same shoes all year?" against the 500–800 km a pair usually lasts, and points to connecting Garmin or intervals.icu and adding the shoes as gear there.
-12. The runner type: an adjective from the time spent (calm from 60 % easy, else threshold-hungry from 6 % at threshold pace) and a noun from when runs start (lunch, dawn or evening when 40 % start then), with the traits behind it.
-13. Fartlek's own year in five steps: Fartlek starts, sessions to the watch (and your own), the gym, statistics for any period, and the start guide. A closing line under them says the closed beta is now, and that the runner is in it.
-14. A share card: the type and four numbers. Sharing draws the card as a 1080×1350 picture (`client/wrappedimage.ts`, colours from the tokens) and sends it with the line "My Fartlek year 2026: 456 km, 64 runs." to the share sheet; where files can't be shared the picture is downloaded and the line copied.
+5. The year's fastest times (from two distances), from the [fastest time per distance](fartlek-best-efforts.md): 400 m to the marathon, only those run, 400 and 800 m only from second-by-second data. A "Personbästa" badge when the year's time beats every earlier run, else how much faster than last year when it was; a grade-adjusted time below when it is at least 2 % faster (the hills cost time). The heading counts the personal bests.
+6. Plan against done since the first block (from four planned runs).
+7. Consistency (from ten runs), the classic of other apps' look-backs: the longest run of whole weeks with running, with one square per week of the year and the streak lit up; km per month with the best month; days with running and the most days in a row. The heading is "Inte en enda vecka utan löpning" when no whole week since the year's first run was empty, else the weeks in a row from four, else the best month. Weeks lead, not days: a day streak rewards running when resting would be wiser.
+8. The year converted: metres climbed against Kebnekaise, kcal in cinnamon buns (only with a weigh-in, from the existing distance-and-weight estimate), heartbeats (mean HR × time).
+9. When you run: runs by start hour and weekday, earliest and latest start.
+10. The weather, from the weather add-on (from five runs with weather): warmest and coldest run, runs below 5 °C. From five runs below zero the heading turns to "N runs below zero. Respect." With any run below zero, light snow falls over the card (CSS only, blown slightly left, taps pass through, none under reduced motion); from 15 such runs it is a blizzard.
+11. The gym, from the gym log (from three sessions): tonnes lifted as cars, sessions per month.
+12. Shoes, from synced gear (see "Shoes" below). Without gear, from 400 km in the year, the card asks "Same shoes all year?" against the 500–800 km a pair usually lasts, and points to connecting Garmin or intervals.icu and adding the shoes as gear there.
+13. The runner type: an adjective from the time spent (calm from 60 % easy, else threshold-hungry from 6 % at threshold pace) and a noun from when runs start (lunch, dawn or evening when 40 % start then), with the traits behind it.
+14. Fartlek's own year in five steps: Fartlek starts, sessions to the watch (and your own), the gym, statistics for any period, and the start guide. A closing line under them says the closed beta is now, and that the runner is in it.
+15. A share card: the type and four numbers. Sharing draws the card as a 1080×1350 picture (`client/wrappedimage.ts`, colours from the tokens) and sends it with the line "My Fartlek year 2026: 456 km, 64 runs." to the share sheet; where files can't be shared the picture is downloaded and the line copied.
 
 **The road trip** compares the year's distance with rough road distances in Sweden (70 km to 1050 km): the longest road it covers ("from A to B", "and on a bit" past 15 %), or "almost" the next when that is at most 10 % further; under 70 km in marathons, from 2000 km as Sweden end to end, times over.
 
@@ -53,7 +54,7 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 - **Shoes per run**: the countdown uses the runner's overall pace instead of each pair's, since runs carry no gear. Good enough while one pair does most of the running.
 - **A runner at the route's tip** whose legs swapped with the scroll: tried for a day, then back to the plain dot, which reads better at that size.
 - **Kudos, segments and places**, the rest of other apps' look-backs: Fartlek has no social side and keeps no map of where the runs went.
-- **The same session over time, durability and VO2max / best-effort cards**: left out to keep the story short.
+- **The same session over time, durability and VO2max cards**: left out to keep the story short.
 - **Pain, sleep and weight**: never shown in a look-back.
 
 ## Open

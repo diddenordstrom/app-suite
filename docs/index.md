@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-12 · decision · Fartlek: fastest times per distance, real and grade-adjusted ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · note · Fartlek Wrapped: the dot is back, a bigger bun and a consistency card ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · decision · Fartlek: no notification after a run, no polling ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Installed iOS app: Fartlek tries black-translucent for the status bar ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-11 · decision · Fartlek: the start wizard ends in a plan ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · note · Fartlek Wrapped: started from Settings ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek Wrapped: real shoes from synced gear ([log/2026-12.md](log/2026-12.md))
-- 2026-12-11 · note · Fartlek Wrapped: small touches ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -30,7 +30,7 @@
 - [Etapp day view: read first, live editing, vias, idea bank](decisions/etapp-day-view.md): Why Etapp's day became a read-mode timeline with live editing, vias, an idea bank, discover links, stop photos and a typed-in drive time _(decision · accepted · 2026-11-22)_
 - [Etapp sharing model: admins sign in, travellers join by invite link](decisions/etapp-sharing-model.md): Admins use OIDC and create trips; travel companions join with just a name via a link, no account _(decision · accepted · 2026-11-09)_
 - [Fartlek adapts at week level: Monday check-in, reasons for misses, pause by repeating the week](decisions/fartlek-adaptive-engine.md): How the block engine reacts to struck, moved, short and too-hard sessions: evaluate per week not per day, ask why after two misses in a row, a pause repeats the week and shifts the block, a skipped easy run may lift the long run slightly past the 30-day rule _(decision · accepted · 2026-12-07)_
-- [Fartlek best efforts, automatic critical speed and race prediction](decisions/fartlek-best-efforts.md): How Fartlek reads best efforts from stored streams, fits critical speed without a test, predicts race times week by week (marathon from published volume, durability and training models), and shows Garmin's VO2max _(decision · accepted · 2026-11-13)_
+- [Fartlek best efforts, automatic critical speed and race prediction](decisions/fartlek-best-efforts.md): How Fartlek reads best efforts from stored streams, fits critical speed without a test, predicts race times week by week (marathon from published volume, durability and training models), and shows Garmin's VO2max _(decision · accepted · 2026-12-12)_
 - [Fartlek closed beta: 10–30 runners, intervals.icu as the way in](decisions/fartlek-beta.md): The next step is a closed beta of 10–30 self-coached runners over a full block, entering through intervals.icu rather than Garmin's personal API, with GitHub for feedback and no own forum _(decision · accepted · 2026-12-09)_
 - [Fartlek's block editor coaches on form and km ramp before saving](decisions/fartlek-block-coach.md): The block editor projects form (TSB) and the weekly km ramp (ACWR) for the text being typed and suggests changes in a fixed order; other sports count as a weekly habit; quick-add, a list view and a week calendar sit beside the text, which can hold steps inline _(decision · superseded · 2026-12-07)_
 - [Fartlek plans in goal-driven blocks, re-simulated week by week](decisions/fartlek-block-goals.md): Föreslå block" plans a 2–4 week block as a whole with a km goal, capped by proven tolerance instead of a flat +10 %; "Räkna om resten" re-plans the weeks not started toward the goal; no build block near a race or just after one _(decision · accepted · 2026-12-07)_

@@ -14,6 +14,7 @@ import { Logo } from "../ui/Logo";
 import { drawShareImage, tokenColor, type ShareStat } from "../wrappedimage";
 import { BUN_KCAL, CONSISTENCY, KEBNEKAISE_M, SHOE_KM, SHOE_LIFE, type WrappedResponse } from "@/shared/wrapped";
 import { weekNumber } from "@/shared/dates";
+import { fmtClock } from "@/shared/format";
 
 /** How far below the top the drawn route's tip sits, as a share of the screen. */
 const TIP_AT = 0.62;
@@ -446,6 +447,36 @@ function useCards(w: WrappedResponse): Card[] {
       <div className="mt-3 grid grid-cols-2 gap-3" style={rise(r.d)}>
         {Z.targetPace != null && Z.targetS > 0 && <Tile className="bg-muted" label={t("wr.zones.target")} value={hm(Z.targetS)} />}
         {Z.overS > 0 && <Tile className="bg-muted" label={t("wr.zones.over")} value={hm(Z.overS)} />}
+      </div>
+    </> });
+  }
+
+  const R = w.records;
+  if (R.length >= 2) {
+    const name = (m: number) => m === 21097.5 ? t("wr.rec.half") : m === 42195 ? t("wr.rec.marathon") : m < 1000 ? `${m} m` : `${m / 1000} km`;
+    const pbs = R.filter((x) => x.pb);
+    const title = pbs.length > 1 ? t("wr.rec.titlePbs", { n: pbs.length }) : pbs.length ? t("wr.rec.titlePb", { dist: name(pbs[0].distanceM) }) : t("wr.rec.title");
+    cards.push({ key: "records", bg: "var(--wrapped-plum)", body: (r) => <>
+      <div style={rise(r.a)}><Kicker className="text-primary">{t("wr.rec.kicker")}</Kicker><Heading>{title}</Heading><Lead>{t("wr.rec.lead")}</Lead></div>
+      <div className="mt-5 flex flex-col gap-2">
+        {R.map((x, i) => {
+          const v = ease(r.b * 1.8 - (i / R.length) * 0.8);
+          const faster = x.prevYearS != null && x.prevYearS > x.timeS ? x.prevYearS - x.timeS : null;
+          return (
+            <div key={x.distanceM} className="flex items-center justify-between gap-3 rounded-[16px] bg-(--wrapped-plum-tile) px-4 py-3" style={rise(v, 20)}>
+              <div className="min-w-0">
+                <div className="font-bold">{name(x.distanceM)}</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">{t("wr.rec.when", { pace: fmt.pace((x.timeS / x.distanceM) * 1000), date: day(x.date) })}</div>
+              </div>
+              <div className="text-right">
+                <div className="text-[26px] font-extrabold leading-none tracking-tight">{fmtClock(x.timeS)}</div>
+                {x.pb ? <div className="mt-1 inline-block rounded-full bg-signature px-2 py-0.5 text-[11px] font-bold text-primary-foreground" style={{ opacity: r.c }}>{t("wr.rec.pb")}</div>
+                  : faster ? <div className="mt-1 text-xs font-semibold text-(--zone-2)" style={{ opacity: r.c }}>{t("wr.rec.vsPrev", { diff: fmtClock(faster), year: w.year - 1 })}</div> : null}
+                {x.gapTimeS != null && <div className="mt-0.5 text-xs text-muted-foreground" style={{ opacity: r.d }}>{t("wr.rec.gap", { time: fmtClock(x.gapTimeS) })}</div>}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </> });
   }

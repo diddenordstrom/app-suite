@@ -4,7 +4,7 @@ import { Badge, LineChart, SegmentedControl, Stat, type LineSeries } from "./ui"
 import { fmtDay } from "./bits";
 import { locale, t } from "./i18n";
 import { useFmt } from "./prefs";
-import { LOW_D_PRIME_M, TABLE_DURATIONS, type CurvePoint } from "@/shared/bestefforts";
+import { LOW_D_PRIME_M, TABLE_DURATIONS, type CurvePoint, type DistanceBest, type DistanceBestRow } from "@/shared/bestefforts";
 import { fmtClock } from "@/shared/format";
 import type { BestEffortsData, CsTest, CsView, CurveCompare, RacePredictionData, Vo2maxData } from "./types";
 import type { Estimate } from "@/shared/bestefforts";
@@ -73,6 +73,7 @@ export function SpeedCard({ best, cs, olderTest, thresholdPace }: { best: BestEf
           })}
         </div>
       ) : <p className="py-4 text-center text-sm text-muted-foreground">{best.pending ? t("best.extracting") : t("best.empty")}</p>}
+      {best.distances.length > 0 && <DistanceTable rows={best.distances} current={periodName(cmp, "current")} />}
       <div className="mt-3 border-t border-border pt-3">
         {reliable && cs ? (
           <div className="grid grid-cols-2 gap-4">
@@ -91,6 +92,49 @@ export function SpeedCard({ best, cs, olderTest, thresholdPace }: { best: BestEf
         </div>
       )}
     </>
+  );
+}
+
+const distanceName = (m: number) => m === 21097.5 ? t("speed.dist.half") : m === 42195 ? t("speed.dist.marathon") : m < 1000 ? `${m} m` : `${m / 1000} km`;
+const effortLink = (b: DistanceBest, className = "") => (
+  <Link className={`hover:underline ${className}`} to={`/activities/${encodeURIComponent(b.activityId)}`} title={fmtDay(b.date)}>{fmtClock(b.timeS)}</Link>
+);
+
+/**
+ * Fastest real time per distance in the compared period and ever, and the fastest grade-adjusted time ever
+ * (docs/decisions/fartlek-best-efforts.md). A period time that equals the record gets the PB badge.
+ */
+function DistanceTable({ rows, current }: { rows: DistanceBestRow[]; current: string }) {
+  return (
+    <div className="mt-4">
+      <div className="text-sm font-semibold">{t("speed.dist.title")}</div>
+      <p className="text-xs text-muted-foreground">{t("speed.dist.sub")}</p>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full text-sm tabular-nums">
+          <thead>
+            <tr className="border-b border-border text-xs text-muted-foreground">
+              <th className="py-1 pr-2 text-left font-medium">{t("speed.dist.distance")}</th>
+              <th className="px-2 py-1 text-right font-medium">{current}</th>
+              <th className="px-2 py-1 text-right font-medium">{t("speed.dist.record")}</th>
+              <th className="py-1 pl-2 text-right font-medium">{t("speed.dist.gap")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const pb = r.current && r.current.timeS <= r.allTime.timeS;
+              return (
+                <tr key={r.distanceM} className="border-b border-border last:border-0">
+                  <td className="py-1 pr-2">{distanceName(r.distanceM)}</td>
+                  <td className="px-2 py-1 text-right font-medium">{r.current ? <>{pb && <Badge className="mr-1.5">{t("best.pb")}</Badge>}{effortLink(r.current)}</> : "–"}</td>
+                  <td className="px-2 py-1 text-right">{effortLink(r.allTime)}<div className="text-[11px] text-muted-foreground">{fmtDay(r.allTime.date, { day: "numeric", month: "short", year: "numeric" })}</div></td>
+                  <td className="py-1 pl-2 text-right text-muted-foreground">{r.allTimeGap ? effortLink(r.allTimeGap) : "–"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 

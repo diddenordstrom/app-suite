@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
-import { beforeAfter, clockOf, consistencyOf, distanceLine, personaOf, shoesOf, steadyPace, weatherOf, type ShoeIn, type WrappedWeek } from "./wrapped";
+import { beforeAfter, clockOf, consistencyOf, recordsOf, distanceLine, personaOf, shoesOf, steadyPace, weatherOf, type ShoeIn, type WrappedWeek } from "./wrapped";
 
 describe("distanceLine", () => {
   it("says almost when the next road is at most 10 % further", () => {
@@ -146,5 +146,25 @@ describe("consistencyOf", () => {
     const weeks = [wk("2026-01-05", 0), ...["2026-01-12", "2026-01-19", "2026-01-26", "2026-02-02"].map((d) => wk(d, 6))];
     expect(consistencyOf([{ date: "2026-01-13", km: 6 }], weeks).everyWeek).toBe(true);
     expect(consistencyOf([], []).weekStreak).toBeNull();
+  });
+});
+
+describe("recordsOf", () => {
+  const e = (distanceM: number, timeS: number, date: string, x: { gapTimeS?: number; fine?: boolean } = {}) => ({ distanceM, timeS, date, gapTimeS: x.gapTimeS ?? null, fine: x.fine ?? true });
+  it("takes the year's fastest, a personal best against every earlier year and last year's best", () => {
+    const [r] = recordsOf([e(5000, 1500, "2024-05-01"), e(5000, 1400, "2025-06-01"), e(5000, 1350, "2026-03-01"), e(5000, 1380, "2026-09-01")], "2026-01-01", "2026-12-12");
+    expect(r).toMatchObject({ distanceM: 5000, timeS: 1350, date: "2026-03-01", pb: true, prevYearS: 1400 });
+  });
+  it("is no personal best without earlier runs, or when an earlier run was faster", () => {
+    expect(recordsOf([e(5000, 1350, "2026-03-01")], "2026-01-01", "2026-12-31")[0].pb).toBe(false);
+    expect(recordsOf([e(5000, 1300, "2023-03-01"), e(5000, 1350, "2026-03-01")], "2026-01-01", "2026-12-31")[0]).toMatchObject({ pb: false, prevYearS: null });
+  });
+  it("keeps 400 m only from fine data", () => {
+    expect(recordsOf([e(400, 64, "2026-03-01", { fine: false }), e(1000, 200, "2026-03-01", { fine: false })], "2026-01-01", "2026-12-31").map((r) => r.distanceM)).toEqual([1000]);
+  });
+  it("gives the grade-adjusted time only when the hills cost time", () => {
+    const year = ["2026-01-01", "2026-12-31"] as const;
+    expect(recordsOf([e(5000, 1400, "2026-03-01", { gapTimeS: 1350 })], ...year)[0].gapTimeS).toBe(1350);
+    expect(recordsOf([e(5000, 1400, "2026-03-01", { gapTimeS: 1390 })], ...year)[0].gapTimeS).toBeNull();
   });
 });

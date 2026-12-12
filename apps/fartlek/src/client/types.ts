@@ -152,7 +152,7 @@ export interface CurveCompare {
   currentName?: string | null; previousName?: string | null; currentKind?: string; previousKind?: string;
   currentCurve: CurvePoint[]; previousCurve: CurvePoint[];
 }
-export interface BestEffortsData { pending: number; allTime: CurvePoint[]; block: CurveCompare | null; rolling: CurveCompare; gapShare: number | null }
+export interface BestEffortsData { pending: number; allTime: CurvePoint[]; distances: import("@/shared/bestefforts").DistanceBestRow[]; block: CurveCompare | null; rolling: CurveCompare; gapShare: number | null }
 
 export interface RacePredictionData {
   raceId: number;

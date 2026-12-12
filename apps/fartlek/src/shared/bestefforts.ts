@@ -73,6 +73,93 @@ export function extractEfforts(stream: Stream | null, durations: readonly number
   return { efforts, gap: useGap };
 }
 
+/** Distances kept per run for the fastest times (docs/decisions/fartlek-best-efforts.md), in metres. */
+export const RECORD_DISTANCES = [400, 800, 1000, 3000, 5000, 10000, 21097.5, 42195] as const;
+
+export interface DistanceEffort {
+  distanceM: number;
+  /** The fastest moving time over the distance from the recorded speed: the real time. */
+  timeS: number;
+  /** Offset into the activity where that stretch starts, s. */
+  startS: number;
+  /** The same with grade-adjusted speed (its own fastest stretch); null when the stream has no GAP. */
+  gapTimeS: number | null;
+  /** From samples at most FINE_STEP_S apart (the kept FIT file), close enough for short distances such as 400 m. */
+  fine: boolean;
+}
+
+/** A stream sampled at most this often (median step, s) is fine enough for 400 m; the stored ~5 s stream is not. */
+export const FINE_STEP_S = 2;
+
+/**
+ * Fastest moving time per distance in one stream, from any part of the run, once with the recorded speed and once with
+ * grade-adjusted speed when at least half the samples have it. Pauses and GPS spikes count as in `extractEfforts`; the
+ * window that first covers the distance is scaled down to exactly it.
+ */
+export function extractDistanceEfforts(stream: Stream | null, distances: readonly number[] = RECORD_DISTANCES): DistanceEffort[] {
+  if (!stream || stream.t.length < 2) return [];
+  const n = stream.t.length;
+  const gapCount = stream.gap?.filter((v) => v != null).length ?? 0;
+  const ok = (v: number | null | undefined) => (v != null && v > 0 && v <= MAX_SPEED ? v : 0);
+  const T = new Float64Array(n), D = new Float64Array(n), G = gapCount >= n / 2 ? new Float64Array(n) : null;
+  for (let i = 1; i < n; i++) {
+    const dt = stream.t[i] - stream.t[i - 1];
+    const moving = dt > 0 && dt <= PAUSE_S ? dt : 0;
+    T[i] = T[i - 1] + moving;
+    D[i] = D[i - 1] + moving * ok(stream.speed[i - 1]);
+    if (G) G[i] = G[i - 1] + moving * ok(stream.gap![i - 1] ?? stream.speed[i - 1]);
+  }
+  const steps = stream.t.slice(1).map((x, i) => x - stream.t[i]).sort((a, b) => a - b);
+  const fine = steps[Math.floor(steps.length / 2)] <= FINE_STEP_S;
+  const fastest = (C: Float64Array, d: number): { timeS: number; startS: number } | null => {
+    if (C[n - 1] < d) return null;
+    let best = Infinity, start = 0;
+    for (let j = 1, i = 0; j < n; j++) {
+      while (i + 1 < j && C[j] - C[i + 1] >= d) i++;
+      const dist = C[j] - C[i];
+      if (dist < d) continue;
+      const time = ((T[j] - T[i]) * d) / dist;
+      if (time > 0 && time < best) { best = time; start = stream.t[i]; }
+    }
+    return Number.isFinite(best) ? { timeS: Math.round(best * 10) / 10, startS: Math.round(start) } : null;
+  };
+  const out: DistanceEffort[] = [];
+  for (const d of distances) {
+    const real = fastest(D, d);
+    if (!real) continue;
+    const g = G ? fastest(G, d) : null;
+    out.push({ distanceM: d, ...real, gapTimeS: g?.timeS ?? null, fine });
+  }
+  return out;
+}
+
+/** Below this distance a fastest time counts only from fine (1 s) data. */
+export const FINE_ONLY_BELOW_M = 1000;
+
+export interface DatedDistanceEffort extends DistanceEffort { activityId: string; date: ISODate }
+export interface DistanceBest { timeS: number; date: ISODate; activityId: string }
+export interface DistanceBestRow { distanceM: number; current: DistanceBest | null; allTime: DistanceBest; allTimeGap: DistanceBest | null }
+
+/**
+ * Per distance run: the fastest real time in `current` (from–to) and ever, and the fastest grade-adjusted time ever.
+ * Short distances only from fine data. Distances never run are left out.
+ */
+export function distanceBests(efforts: DatedDistanceEffort[], current: { from: ISODate; to: ISODate }): DistanceBestRow[] {
+  const rows: DistanceBestRow[] = [];
+  const pick = (es: DatedDistanceEffort[], time: (e: DatedDistanceEffort) => number | null): DistanceBest | null => {
+    let best: DistanceBest | null = null;
+    for (const e of es) { const s = time(e); if (s != null && (!best || s < best.timeS)) best = { timeS: s, date: e.date, activityId: e.activityId }; }
+    return best;
+  };
+  for (const d of RECORD_DISTANCES) {
+    const es = efforts.filter((e) => e.distanceM === d && (d >= FINE_ONLY_BELOW_M || e.fine));
+    const allTime = pick(es, (e) => e.timeS);
+    if (!allTime) continue;
+    rows.push({ distanceM: d, allTime, allTimeGap: pick(es, (e) => e.gapTimeS), current: pick(es.filter((e) => e.date >= current.from && e.date <= current.to), (e) => e.timeS) });
+  }
+  return rows;
+}
+
 /** A stored effort with the run it came from. */
 export interface DatedEffort extends Effort { activityId: string; date: ISODate; gap: boolean }
 export interface CurvePoint { durationS: number; distanceM: number; paceSecPerKm: number; activityId: string; date: ISODate }

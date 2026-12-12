@@ -259,6 +259,39 @@ export function consistencyOf(runs: { date: ISODate; km: number }[], weeks: Wrap
   return { activeDays: days.length, weekStreak, dayStreak, everyWeek, months: months.map((km) => Math.round(km * 10) / 10) };
 }
 
+/**
+ * The year's fastest times (docs/decisions/fartlek-wrapped.md), from the stored fastest time per distance and run. 400 and 800 m
+ * only from 1 s data: from the ~5 s stream it is too coarse. A personal best beats every earlier run at that distance;
+ * otherwise last year's best is given for a comparison the card shows only when this year was faster. The GAP time is
+ * the year's best grade-adjusted one, shown when it is RECORDS.gapShare faster than the real time (the hills cost time).
+ */
+export const RECORDS = { gapShare: 0.02, shortM: 1000 };
+export interface RecordIn { distanceM: number; timeS: number; gapTimeS: number | null; fine: boolean; date: ISODate }
+export interface WrappedRecord { distanceM: number; timeS: number; date: ISODate; pb: boolean; prevYearS: number | null; gapTimeS: number | null }
+
+export function recordsOf(efforts: RecordIn[], from: ISODate, to: ISODate): WrappedRecord[] {
+  const year = Number(from.slice(0, 4));
+  const out: WrappedRecord[] = [];
+  const distances = [...new Set(efforts.map((e) => e.distanceM))].sort((a, b) => a - b);
+  for (const d of distances) {
+    const rows = efforts.filter((e) => e.distanceM === d && (d >= RECORDS.shortM || e.fine));
+    const inYear = rows.filter((e) => e.date >= from && e.date <= to);
+    if (!inYear.length) continue;
+    const best = inYear.reduce((a, b) => (b.timeS < a.timeS ? b : a));
+    const before = rows.filter((e) => e.date < from);
+    const prev = rows.filter((e) => e.date >= `${year - 1}-01-01` && e.date < from);
+    const gaps = inYear.flatMap((e) => (e.gapTimeS != null ? [e.gapTimeS] : []));
+    const gap = gaps.length ? Math.min(...gaps) : null;
+    out.push({
+      distanceM: d, timeS: best.timeS, date: best.date,
+      pb: before.length > 0 && before.every((e) => e.timeS > best.timeS),
+      prevYearS: prev.length ? Math.min(...prev.map((e) => e.timeS)) : null,
+      gapTimeS: gap != null && gap <= best.timeS * (1 - RECORDS.gapShare) ? gap : null,
+    });
+  }
+  return out;
+}
+
 export interface WrappedResponse {
   year: number; from: ISODate; to: ISODate;
   /** No runs in the year: the page says so and shows nothing else. */
@@ -287,5 +320,7 @@ export interface WrappedResponse {
   /** The runner's shoes as they stand now, from synced gear; only for the running year. */
   shoes: WrappedShoes | null;
   consistency: Consistency;
+  /** The year's fastest time per distance, shortest first. */
+  records: WrappedRecord[];
   persona: Persona;
 }

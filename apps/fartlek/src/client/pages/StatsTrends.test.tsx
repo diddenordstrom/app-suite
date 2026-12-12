@@ -23,7 +23,7 @@ const data = {
     proposal: null,
   },
   cs: { tests: [], latest: null, olderTest: null },
-  best: { pending: 0, allTime: [], block: null, rolling, gapShare: null },
+  best: { pending: 0, allTime: [], distances: [], block: null, rolling, gapShare: null },
   vo2max: { points: [], latest: null, change8w: null },
   log: { fuel: [], fuelAdvice: { gPerH: 60, reason: { key: "fuel.reason.start" } }, durability: [] },
   pain: { trends: [], entries: [] },
