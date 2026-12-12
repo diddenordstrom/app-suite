@@ -262,7 +262,7 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
 
   return (
     <div ref={scroller} onScroll={onScroll} className="wr-scroll relative h-full snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain tabular-nums" style={{ background: ground }}>
-      <div className="sticky top-0 z-10 -mb-16 h-16 px-5 pt-3" style={{ background: ground }}>
+      <div className="sticky top-0 z-10 -mb-[calc(4rem+env(safe-area-inset-top))] h-[calc(4rem+env(safe-area-inset-top))] px-5 pt-[calc(0.75rem+env(safe-area-inset-top))]" style={{ background: ground }}>
         <div className="mx-auto max-w-[440px]">
           <div className="h-[3px] overflow-hidden rounded-full" style={{ background: light ? "color-mix(in srgb, var(--primary-foreground) 20%, transparent)" : "color-mix(in srgb, var(--foreground) 18%, transparent)" }}>
             <div className="h-[3px] rounded-full bg-signature" style={{ width: `${(progress * 100).toFixed(2)}%` }} />
@@ -292,7 +292,7 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
         {cards.map((c, i) => (
           <section
             key={c.key} ref={(el) => { sections.current[i] = el; }}
-            className={`relative min-h-dvh snap-start px-6 pb-[150px] pt-[100px] ${c.light ? "text-primary-foreground" : ""}`}
+            className={`relative min-h-dvh snap-start px-6 pb-[150px] pt-[calc(100px+env(safe-area-inset-top))] ${c.light ? "text-primary-foreground" : ""}`}
             style={{ scrollSnapStop: "always" }}
           >
             {c.body(reveal(i))}
@@ -455,7 +455,9 @@ function useCards(w: WrappedResponse): Card[] {
   if (R.length >= 2) {
     const name = (m: number) => m === 21097.5 ? t("wr.rec.half") : m === 42195 ? t("wr.rec.marathon") : m < 1000 ? `${m} m` : `${m / 1000} km`;
     const pbs = R.filter((x) => x.pb);
-    const title = pbs.length > 1 ? t("wr.rec.titlePbs", { n: pbs.length }) : pbs.length ? t("wr.rec.titlePb", { dist: name(pbs[0].distanceM) }) : t("wr.rec.title");
+    const quicker = R.filter((x) => x.prevYearS != null && x.timeS < x.prevYearS);
+    const title = pbs.length > 1 ? t("wr.rec.titlePbs", { n: pbs.length }) : pbs.length ? t("wr.rec.titlePb", { dist: name(pbs[0].distanceM) })
+      : quicker.length > 1 ? t("wr.rec.titleFasterN", { n: quicker.length, year: w.year - 1 }) : quicker.length ? t("wr.rec.titleFaster", { dist: name(quicker[0].distanceM), year: w.year - 1 }) : t("wr.rec.title");
     cards.push({ key: "records", bg: "var(--wrapped-plum)", body: (r) => <>
       <div style={rise(r.a)}><Kicker className="text-primary">{t("wr.rec.kicker")}</Kicker><Heading>{title}</Heading><Lead>{t("wr.rec.lead")}</Lead></div>
       <div className="mt-5 flex flex-col gap-2">
@@ -470,8 +472,11 @@ function useCards(w: WrappedResponse): Card[] {
               </div>
               <div className="text-right">
                 <div className="text-[26px] font-extrabold leading-none tracking-tight">{fmtClock(x.timeS)}</div>
-                {x.pb ? <div className="mt-1 inline-block rounded-full bg-signature px-2 py-0.5 text-[11px] font-bold text-primary-foreground" style={{ opacity: r.c }}>{t("wr.rec.pb")}</div>
-                  : faster ? <div className="mt-1 text-xs font-semibold text-(--zone-2)" style={{ opacity: r.c }}>{t("wr.rec.vsPrev", { diff: fmtClock(faster), year: w.year - 1 })}</div> : null}
+                {x.pb && <div className="mt-1 inline-block rounded-full bg-signature px-2 py-0.5 text-[11px] font-bold text-primary-foreground" style={{ opacity: r.c }}>{t("wr.rec.pb")}</div>}
+                {x.prevYearS != null && <div className="mt-1 text-xs text-muted-foreground" style={{ opacity: r.c }}>
+                  {t("wr.rec.prev", { year: w.year - 1, time: fmtClock(x.prevYearS) })}
+                  {faster && <span className="font-semibold text-success"> · −{fmtClock(faster)}</span>}
+                </div>}
                 {x.gapTimeS != null && <div className="mt-0.5 text-xs text-muted-foreground" style={{ opacity: r.d }}>{t("wr.rec.gap", { time: fmtClock(x.gapTimeS) })}</div>}
               </div>
             </div>
@@ -1118,6 +1123,7 @@ function ClockCharts({ c, span, r }: { c: WrappedResponse["clock"]; span: [numbe
 function ShareCard({ w, name, r }: { w: WrappedResponse; name: string; r: Reveal }) {
   const fmt = useFmt();
   const [done, setDone] = useState<"" | "busy" | "saved">("");
+  const navigate = useNavigate();
   const card = useRef<HTMLDivElement>(null);
   const T = w.totals, ba = w.beforeAfter, P = w.plan;
   const text = t("wr.share.text", { year: w.year, km: fmt.dist(T.km, 0), runs: T.runs });
@@ -1166,6 +1172,7 @@ function ShareCard({ w, name, r }: { w: WrappedResponse; name: string; r: Reveal
           type="button" className="press h-11 text-sm font-semibold text-muted-foreground"
           onClick={(e) => (e.currentTarget.closest(".wr-scroll") as HTMLElement | null)?.scrollTo({ top: 0, behavior: "smooth" })}
         >{t("wr.share.again")}</button>
+        <button type="button" className="press h-11 rounded-[14px] border border-border text-sm font-semibold" onClick={() => navigate("/")}>{t("wr.share.close")}</button>
       </div>
     </div>
   );

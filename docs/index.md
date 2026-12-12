@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-12 · note · Fartlek Wrapped: a way out at the end, last year's times ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · decision · Fartlek: fastest times per distance, real and grade-adjusted ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · note · Fartlek Wrapped: the dot is back, a bigger bun and a consistency card ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · decision · Fartlek: no notification after a run, no polling ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-11 · decision · Fartlek: a hand-written catalogue of classic races ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: the start wizard ends in a plan ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · note · Fartlek Wrapped: started from Settings ([log/2026-12.md](log/2026-12.md))
-- 2026-12-11 · decision · Fartlek Wrapped: real shoes from synced gear ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

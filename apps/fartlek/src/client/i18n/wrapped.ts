@@ -62,7 +62,9 @@ export const en = {
   "wr.rec.marathon": "Marathon",
   "wr.rec.when": "{pace} · {date}",
   "wr.rec.pb": "Personal best",
-  "wr.rec.vsPrev": "{diff} faster than {year}",
+  "wr.rec.prev": "{year}: {time}",
+  "wr.rec.titleFaster": "Faster than {year} over {dist}.",
+  "wr.rec.titleFasterN": "Faster than {year} at {n} distances.",
   "wr.rec.gap": "{time} grade-adjusted",
 
   "wr.plan.kicker": "Plan against done",
@@ -203,6 +205,7 @@ export const en = {
   "wr.share.share": "Share",
   "wr.share.saved": "Picture saved, text copied",
   "wr.share.again": "Run it again from the start",
+  "wr.share.close": "Done, back to Fartlek",
   "wr.share.text": "My Fartlek year {year}: {km}, {runs} runs.",
 } as const;
 
@@ -269,7 +272,9 @@ export const sv: Record<keyof typeof en, string> = {
   "wr.rec.marathon": "Maraton",
   "wr.rec.when": "{pace} · {date}",
   "wr.rec.pb": "Personbästa",
-  "wr.rec.vsPrev": "{diff} snabbare än {year}",
+  "wr.rec.prev": "{year}: {time}",
+  "wr.rec.titleFaster": "Snabbare än {year} på {dist}.",
+  "wr.rec.titleFasterN": "Snabbare än {year} på {n} distanser.",
   "wr.rec.gap": "backjusterat {time}",
 
   "wr.plan.kicker": "Plan mot gjort",
@@ -410,5 +415,6 @@ export const sv: Record<keyof typeof en, string> = {
   "wr.share.share": "Dela",
   "wr.share.saved": "Bilden sparad, texten kopierad",
   "wr.share.again": "Spring igen från början",
+  "wr.share.close": "Klar, tillbaka till Fartlek",
   "wr.share.text": "Mitt Fartlek-år {year}: {km}, {runs} pass.",
 };
