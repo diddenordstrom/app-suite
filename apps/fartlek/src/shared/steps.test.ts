@@ -108,6 +108,14 @@ describe("planned amount", () => {
     expect(p.distanceKm).toBeGreaterThan(51 / 6);
   });
 
+  it("plans km when the reps are by distance, as 3x1000 m or 3x2000 m", () => {
+    const a = plannedFromSteps(ok("2 km lugnt, 3x1000 m @tröskel / 2 min jogg, 1.5 km lugnt"), refs);
+    expect(a.durationMin).toBeNull(); // a mix of km and minutes is planned by distance
+    expect(a.distanceKm).toBeCloseTo(3.5 + 3 + (2 * 120) / 370, 0);
+    const b = plannedFromSteps(ok("2 km lugnt, 3x2000 m @tröskel / 400 m jogg, 1.5 km lugnt"), refs);
+    expect(b).toEqual({ distanceKm: 3.5 + 6 + 0.8, durationMin: null });
+  });
+
   it("reads stored steps defensively", () => {
     const s: WorkoutSteps = ok("10 km lugnt");
     expect(readSteps(JSON.stringify(s))).toEqual(s);
