@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-12 · decision · Fartlek: no notification after a run, no polling ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Installed iOS app: Fartlek tries black-translucent for the status bar ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: a hand-written catalogue of classic races ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: the start wizard ends in a plan ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-11 · decision · Fartlek Wrapped: real shoes from synced gear ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · note · Fartlek Wrapped: small touches ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · note · Fartlek Wrapped: snow over the weather card ([log/2026-12.md](log/2026-12.md))
-- 2026-12-11 · note · Fartlek Wrapped: a second per card on the phone, and the share card as a picture ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -71,6 +71,7 @@
 - [Fartlek period stats: time in zone, threshold and target pace over any period](decisions/fartlek-period-stats.md): Statistik with two tabs and their own pickers. Period ("Vad gjorde jag?") sums a week, month, block, 12 weeks or custom range, stepped with arrows (km per week with plan and weeks ahead, time in HR zone and against threshold and target pace on grade-adjusted pace, weekly split, plan against actual); Utveckling ("Blir jag bättre?") draws every trend curve over 3 or 6 months (the default), a year or everything, on one shared time axis _(decision · accepted · 2026-12-07)_
 - [Fartlek's plan calendar is one calmer view, with no separate read mode](decisions/fartlek-plan-calendar.md): Vecka and Månad keep one view; the week header becomes a slim left column, week actions move behind ⋯, sessions keep their type colour when done (dot and ✓ as a bullet column), linked runs merge into the session and activity types get Swedish names; includes the build plan _(decision · accepted · 2026-11-27)_
 - [Fartlek starts the block after a 10 km+ race with recovery weeks gated by days since the race](decisions/fartlek-post-race-recovery.md): After an A or B race of 10 km or longer the next block's first weeks get a new `recovery` role (volume as a share of the pre-race peak, distance and priority decide how many), quality returns by day gates in the order strides, threshold, intervals; the 14-day refusal goes; built 2026-11-24 from the step-by-step build plan _(decision · accepted · 2026-12-10)_
+- [Fartlek's notification after a run: not built, since it would mean polling the source](decisions/fartlek-post-run-push.md): A Runna-style push when a run comes in ("Bra pass, enligt plan", opening the run) was built and then dropped before merging, because Fartlek only learns of a run by asking Garmin or intervals.icu, and the owner doesn't want the server polling for it _(decision · accepted · 2026-12-12)_
 - [Fartlek privacy: what is stored, export and account deletion](decisions/fartlek-privacy.md): Settings explains in plain words what Fartlek stores (health data under the GDPR), why and on what basis, and gives the runner export (a ZIP), deletion of training data and deletion of the whole account _(decision · accepted · 2026-12-10)_
 - [Fartlek plans the weeks up to an A or B race backwards (peak builds, then a two-week taper)](decisions/fartlek-race-blocks.md): Spec for race-mode block planning: from the race date, two taper weeks, up to three build weeks before them, a lighter week ahead of those, and the base engine's guards kept; replaces the "race within 16 weeks refuses" rule _(decision · accepted · 2026-12-07)_
 - [Fartlek race catalogue: classic races written by hand, picked in the wizard and on Races](decisions/fartlek-race-catalog.md): No open race calendar API exists (RaceID, Svensk Friidrott), so Fartlek ships a hand-written list of classic Nordic races with the dates their organisers have published; searching it fills name, distance and date _(decision · accepted · 2026-12-11)_
