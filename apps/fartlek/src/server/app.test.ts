@@ -715,7 +715,8 @@ describe("api", () => {
 
     // Steps again, then a copy keeps them and a type without running drops them.
     const again = await (await app.request(`/api/workouts/${w.id}`, json({ stepsText: "20 min lugnt, 20 min @tröskel" }, "PATCH"))).json() as W;
-    expect(again).toMatchObject({ distanceKm: null, durationMin: 40 });
+    expect(again).toMatchObject({ durationMin: 40 });
+    expect(again.distanceKm).toBeGreaterThan(40 / 6); // a timed session keeps its km too
     const copy = await (await app.request(`/api/workouts/${w.id}/copy`, json({ date: "2032-02-05" }))).json() as W;
     expect(copy.steps).toEqual(again.steps);
     const cross = await (await app.request(`/api/workouts/${w.id}`, json({ type: "cross" }, "PATCH"))).json() as W;

@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-12 · decision · Fartlek: timed sessions keep their km ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · decision · Fartlek: no notification after a run, no polling ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Installed iOS app: Fartlek tries black-translucent for the status bar ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek: a hand-written catalogue of classic races ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-11 · note · Fartlek Wrapped: started from Settings ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · decision · Fartlek Wrapped: real shoes from synced gear ([log/2026-12.md](log/2026-12.md))
 - 2026-12-11 · note · Fartlek Wrapped: small touches ([log/2026-12.md](log/2026-12.md))
-- 2026-12-11 · note · Fartlek Wrapped: snow over the weather card ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

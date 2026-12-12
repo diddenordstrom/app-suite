@@ -102,7 +102,10 @@ describe("planned amount", () => {
   });
 
   it("plans minutes when every step is timed", () => {
-    expect(plannedFromSteps(ok("15 min lugnt, 4x5 min @z4 / 2 min jogg, 10 min lugnt"), refs)).toEqual({ distanceKm: null, durationMin: 51 });
+    const p = plannedFromSteps(ok("15 min lugnt, 4x5 min @z4 / 2 min jogg, 10 min lugnt"), refs);
+    expect(p.durationMin).toBe(51);
+    // The km it is planned at stay with it, so nothing has to read 51 min back at 6 min/km.
+    expect(p.distanceKm).toBeGreaterThan(51 / 6);
   });
 
   it("reads stored steps defensively", () => {

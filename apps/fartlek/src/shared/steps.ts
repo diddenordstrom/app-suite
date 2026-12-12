@@ -339,10 +339,14 @@ export function stepTotals(s: WorkoutSteps, refs: StepRefs): StepTotals {
   return { km, min, allTime: flat.every((f) => f.def.min != null), allDistance: flat.every((f) => f.def.km != null) };
 }
 
-/** The workout's planned amount from its steps: minutes when every step is timed, otherwise distance. */
+/**
+ * The workout's planned amount from its steps: distance, plus minutes when every step is timed. A timed session keeps its
+ * km as well, so `plannedKmOf` doesn't have to read the minutes back at 6 min/km (a threshold session runs faster than that).
+ */
 export function plannedFromSteps(s: WorkoutSteps, refs: StepRefs): { distanceKm: number | null; durationMin: number | null } {
   const tot = stepTotals(s, refs);
-  return tot.allTime ? { distanceKm: null, durationMin: Math.round(tot.min) } : { distanceKm: Math.round(tot.km * 10) / 10, durationMin: null };
+  const distanceKm = Math.round(tot.km * 10) / 10;
+  return tot.allTime ? { distanceKm, durationMin: Math.round(tot.min) } : { distanceKm, durationMin: null };
 }
 
 /** Read stored steps, tolerating an old or broken value (it becomes "no steps" rather than an error). */
