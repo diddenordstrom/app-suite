@@ -3,7 +3,7 @@ import type { Db } from "./db";
 import * as t from "./db/schema";
 import * as repo from "./repo";
 import { parseFit } from "./providers/fit";
-import { extractEfforts, type DatedEffort, type RunEfforts, type RunSummary } from "../shared/bestefforts";
+import { extractDistanceEfforts, extractEfforts, type DatedDistanceEffort, type DatedEffort, type DistanceEffort, type RunEfforts, type RunSummary } from "../shared/bestefforts";
 import { longRunDecoupling } from "../shared/racemodels";
 import { gapRatio } from "../shared/gap";
 import type { Stream } from "../shared/types";
@@ -14,8 +14,9 @@ import type { Stream } from "../shared/types";
  * 1: moving-time windows, GAP from the kept FIT file at 1 s, raw speed from the stored stream otherwise.
  * 2: also the long run's heart-rate-to-speed decoupling.
  * 3: also the run's grade-adjusted ratio (`gapRatio`), which rTSS is judged on; bumping it recomputes every run's load.
+ * 4: also the fastest time per distance, real and grade-adjusted (`distance_efforts`).
  */
-export const EFFORTS_VERSION = 3;
+export const EFFORTS_VERSION = 4;
 
 /** The run's best stream: the kept FIT file at 1 s with grade-adjusted speed, else the stored ~5 s stream. */
 export function streamOf(db: Db, userId: number, activityId: string): Stream | null {
@@ -30,17 +31,19 @@ export function streamOf(db: Db, userId: number, activityId: string): Stream | n
 }
 
 /** Efforts, long-run decoupling and grade-adjusted ratio of one run, from one read of its stream. */
-export function effortsOf(db: Db, userId: number, activityId: string): RunEfforts & { decoupling: number | null; gapRatio: number | null } {
+export function effortsOf(db: Db, userId: number, activityId: string): RunEfforts & { distances: DistanceEffort[]; decoupling: number | null; gapRatio: number | null } {
   const s = streamOf(db, userId, activityId);
-  return { ...extractEfforts(s), decoupling: longRunDecoupling(s), gapRatio: s ? gapRatio(s) : null };
+  return { ...extractEfforts(s), distances: extractDistanceEfforts(s), decoupling: longRunDecoupling(s), gapRatio: s ? gapRatio(s) : null };
 }
 
 /** Extract and store one run's efforts, replacing what it had. */
 export function saveEfforts(db: Db, userId: number, activityId: string, date: string) {
-  const { efforts, gap, decoupling, gapRatio } = effortsOf(db, userId, activityId);
+  const { efforts, distances, gap, decoupling, gapRatio } = effortsOf(db, userId, activityId);
   db.transaction((tx) => {
     tx.delete(t.bestEfforts).where(and(eq(t.bestEfforts.userId, userId), eq(t.bestEfforts.activityId, activityId))).run();
     for (const e of efforts) tx.insert(t.bestEfforts).values({ userId, activityId, date, durationS: e.durationS, distanceM: e.distanceM, startS: e.startS, gap }).run();
+    tx.delete(t.distanceEfforts).where(and(eq(t.distanceEfforts.userId, userId), eq(t.distanceEfforts.activityId, activityId))).run();
+    for (const e of distances) tx.insert(t.distanceEfforts).values({ userId, activityId, date, ...e }).run();
     tx.update(t.activities).set({ effortsVersion: EFFORTS_VERSION, decoupling, gapRatio }).where(and(eq(t.activities.userId, userId), eq(t.activities.id, activityId))).run();
   });
 }
@@ -89,4 +92,10 @@ export function listEfforts(db: Db, userId: number): DatedEffort[] {
 export function listRunSummaries(db: Db, userId: number): RunSummary[] {
   return db.select({ date: t.activities.date, distanceM: t.activities.distanceM, durationS: t.activities.durationS, decoupling: t.activities.decoupling })
     .from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.isRun, true))).orderBy(asc(t.activities.date)).all();
+}
+
+/** Every run's fastest time per distance, oldest first. */
+export function listDistanceEfforts(db: Db, userId: number): DatedDistanceEffort[] {
+  return db.select().from(t.distanceEfforts).where(eq(t.distanceEfforts.userId, userId)).orderBy(asc(t.distanceEfforts.date)).all()
+    .map((r) => ({ activityId: r.activityId, date: r.date, distanceM: r.distanceM, timeS: r.timeS, startS: r.startS, gapTimeS: r.gapTimeS, fine: r.fine }));
 }

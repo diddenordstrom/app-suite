@@ -166,6 +166,22 @@ export const bestEfforts = sqliteTable("best_efforts", {
 }, (t) => [primaryKey({ columns: [t.userId, t.activityId, t.durationS] }), index("best_efforts_user_date").on(t.userId, t.date)]);
 
 /**
+ * The fastest time per distance in one run (shared/bestefforts.ts `extractDistanceEfforts`): the real time from the
+ * recorded speed, and the grade-adjusted one when the stream has GAP. Extracted with `best_efforts`, from the same read.
+ */
+export const distanceEfforts = sqliteTable("distance_efforts", {
+  userId: userRef(),
+  activityId: text("activity_id").notNull(),
+  date: text("date").notNull(),
+  distanceM: real("distance_m").notNull(),
+  timeS: real("time_s").notNull(),
+  startS: integer("start_s").notNull(),
+  gapTimeS: real("gap_time_s"),
+  /** From 1 s samples (the kept FIT file): close enough for 400 m. */
+  fine: integer("fine", { mode: "boolean" }).notNull().default(false),
+}, (t) => [primaryKey({ columns: [t.userId, t.activityId, t.distanceM] }), index("distance_efforts_user_date").on(t.userId, t.date)]);
+
+/**
  * Seconds per measure of one run for the period stats (shared/bands.ts, docs/decisions/fartlek-period-stats.md),
  * with the inputs they were computed from; a row whose inputs no longer match is computed again (server/bands.ts).
  */

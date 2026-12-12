@@ -3,7 +3,7 @@ title: Fartlek best efforts, automatic critical speed and race prediction
 summary: How Fartlek reads best efforts from stored streams, fits critical speed without a test, predicts race times week by week (marathon from published volume, durability and training models), and shows Garmin's VO2max
 type: decision
 status: accepted
-updated: 2026-11-13
+updated: 2026-12-12
 ---
 
 # Best efforts, automatic critical speed and race prediction
@@ -13,6 +13,7 @@ Item 2 of the [roadmap](fartlek-roadmap.md). Mocked first on the "Fartlek – b�
 ## Decided
 
 - **From what is already stored.** Best efforts are the longest distance in each of 1, 2, 3, 5, 8, 10, 12, 20, 30, 45, 60, 90 and 120 minutes of moving time, from any part of any run (interval reps count). They are read from the kept FIT file at 1 s, or the stored ~5 s stream when there is no file, never from Garmin again. A release backfills every run in the background and the pages finish any leftovers within a time budget. `EFFORTS_VERSION` in `server/efforts.ts` re-runs the extraction when it changes.
+- **Fastest times per distance, real and grade-adjusted.** Added 2026-12-12, in the same read of the stream: the fastest moving time over 400 m, 800 m, 1, 3, 5 and 10 km, the half and the marathon, from any part of any run (table `distance_efforts`, one row per run and distance). Each row keeps the real time, from the recorded speed, beside the fastest grade-adjusted time when the stream has GAP, since a personal best should be the time that was run while the hills are worth seeing too. 400 and 800 m count only from second-by-second data (the kept FIT file, median sample step at most 2 s): the ~5 s stream gives a 64 s lap barely a dozen points and smooths the top speed away. From 1 s data the watch's speed is good to roughly 1–3 % over 400 m, so about a second or two on a lap: fine for "the fastest 400", not for a track result. Distances never run get no row. Shown in Utveckling's speed card as a table (the compared period, the record and the grade-adjusted record) and in [Fartlek Wrapped](fartlek-wrapped.md).
 - **Grade-adjusted pace (GAP) when the watch recorded it, otherwise raw pace.** GAP is Garmin's undocumented field 140, the same one [step detection](fartlek-stream-steps.md) uses. The card says how many recent runs had it.
 - **The curve compares the current block with the previous one**, or the last 6 weeks with the 6 before when there is no previous block. 42 days is intervals.icu's default comparison window and the same as fitness (CTL). There is a toggle between the two, and all-time bests show as a thin line. It is a card in Trends next to critical speed, not a page of its own: Trends already has about ten charts.
 - **Critical speed is fitted automatically** from the best 3, 5, 8, 10 and 12 minute efforts of the last 84 days (at least three durations), with the existing `fitCriticalSpeed`. **A test newer than every effort in the fit wins**, until newer runs give a newer estimate. An older test is shown with a note on why it isn't used. When D′ is under 100 m, the card warns that the efforts were probably not all-out (threshold reps, say), so CS likely reads low.

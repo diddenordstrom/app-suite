@@ -1,10 +1,10 @@
 import * as repo from "./repo";
 import type { Ctx } from "./analysis";
-import { ensureEfforts, listEfforts, listRunSummaries } from "./efforts";
+import { ensureEfforts, listDistanceEfforts, listEfforts, listRunSummaries } from "./efforts";
 import { addDays, weekStartOf, type ISODate } from "../shared/dates";
 import { blockEnd } from "../shared/blocks";
 import {
-  AUTO_WINDOW_DAYS, autoCriticalSpeed, bestCurve, chooseCs, comparePeriods, predictRace, predictionHistory, rollingPeriods, trainingContext,
+  AUTO_WINDOW_DAYS, autoCriticalSpeed, bestCurve, chooseCs, comparePeriods, distanceBests, predictRace, predictionHistory, rollingPeriods, trainingContext,
   type ComparePeriods, type CsTestLike, type CurvePoint, type DatedEffort, type Estimate, type RunSummary, type TrainingContext,
 } from "../shared/bestefforts";
 import { trendPerStep } from "../shared/racemodels";
@@ -41,6 +41,8 @@ export function bestEffortsView(ctx: Ctx, d: PerfData) {
   return {
     pending: d.pending,
     allTime: bestCurve(d.efforts, null, ctx.today),
+    /** Fastest time per distance in the compared period (the block, else the last 6 weeks) and ever, real and grade-adjusted. */
+    distances: distanceBests(listDistanceEfforts(ctx.db, ctx.userId), (byBlock.kind === "block" ? byBlock : rolling).current),
     block: byBlock.kind === "block" ? curves(byBlock, d.efforts) : null,
     rolling,
     /** Share of the last 84 days' runs measured with grade-adjusted speed. */

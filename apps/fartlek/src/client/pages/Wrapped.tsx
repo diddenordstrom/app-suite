@@ -12,7 +12,9 @@ import { fmtDay } from "../bits";
 import { locale, t, type MsgKey } from "../i18n";
 import { Logo } from "../ui/Logo";
 import { drawShareImage, tokenColor, type ShareStat } from "../wrappedimage";
-import { BUN_KCAL, KEBNEKAISE_M, SHOE_KM, SHOE_LIFE, type WrappedResponse } from "@/shared/wrapped";
+import { BUN_KCAL, CONSISTENCY, KEBNEKAISE_M, SHOE_KM, SHOE_LIFE, type WrappedResponse } from "@/shared/wrapped";
+import { weekNumber } from "@/shared/dates";
+import { fmtClock } from "@/shared/format";
 
 /** How far below the top the drawn route's tip sits, as a share of the screen. */
 const TIP_AT = 0.62;
@@ -43,12 +45,19 @@ function usePrefersReducedMotion() {
 
 interface Card { key: string; bg: string; light?: boolean; body: (r: Reveal) => ReactNode }
 
+/** The loader runs at least one lap, ms, so it never just flickers; a slow answer gets more laps. */
+const LAP_MS = 1000;
+
 export function Wrapped() {
   const { data, error } = useApi<WrappedResponse>("/wrapped");
   const navigate = useNavigate();
+  const reduce = usePrefersReducedMotion();
+  const [lapDone, setLapDone] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setLapDone(true), LAP_MS); return () => clearTimeout(id); }, []);
+  const ready = (data || error) && (lapDone || reduce);
   return (
     <div className="fixed inset-0 z-[80] bg-background font-sans text-foreground" style={{ colorScheme: "dark" }} role="dialog" aria-modal="true" aria-label={t("wr.title")}>
-      {data && !data.empty ? <Timeline w={data} onClose={() => navigate("/")} /> : (
+      {!ready ? <TrackLoader year={data?.year ?? new Date().getFullYear()} /> : data && !data.empty ? <Timeline w={data} onClose={() => navigate("/")} /> : (
         <div className="grid h-full place-items-center p-8 text-center">
           <div className="space-y-4">
             <p className="text-muted-foreground">{error ? String(error) : data ? t("wr.empty", { year: data.year }) : t("wr.loading")}</p>
@@ -56,6 +65,52 @@ export function Wrapped() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** The track's inside lane, counter-clockwise from the finish line, in the loader's 360 × 290 view. */
+const LANE = "M 150 240 L 210 240 A 80 80 0 0 0 210 80 L 90 80 A 80 80 0 0 0 90 240 Z";
+const laneAt = (r: number) => `M 150 ${160 + r} L 210 ${160 + r} A ${r} ${r} 0 0 0 210 ${160 - r} L 90 ${160 - r} A ${r} ${r} 0 0 0 90 ${160 + r} Z`;
+
+/**
+ * While the year is fetched: a 400 m track from above with the year in the infield, and the dot running a lap a second
+ * with a coral trail behind it (docs/decisions/fartlek-wrapped.md). Under reduced motion the dot waits at the line.
+ */
+function TrackLoader({ year }: { year: number }) {
+  const reduce = usePrefersReducedMotion();
+  const lane = useRef<SVGPathElement>(null);
+  const [p, setP] = useState({ x: 150, y: 240, drawn: 0, len: 0 });
+  useEffect(() => {
+    if (reduce) return;
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const el = lane.current;
+      if (el) {
+        const v = ((now - t0) % LAP_MS) / LAP_MS, e = v < 0.5 ? 2 * v * v : 1 - Math.pow(-2 * v + 2, 2) / 2;
+        const len = el.getTotalLength(), pt = el.getPointAtLength(len * e);
+        setP({ x: pt.x, y: pt.y, drawn: len * e, len });
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [reduce]);
+  return (
+    <div className="grid h-full place-items-center" role="status" aria-label={t("wr.loading")}>
+      <div className="flex flex-col items-center">
+        <svg width="250" height="201" viewBox="-30 25 360 290" aria-hidden="true">
+          <path d={laneAt(90)} fill="none" stroke="var(--wrapped-plum-tile)" strokeWidth="44" />
+          {[70, 90, 110].map((r) => <path key={r} d={laneAt(r)} fill="none" stroke="var(--border)" strokeWidth="1.5" />)}
+          <path d="M 150 228 L 150 272" stroke="var(--foreground)" strokeWidth="2.5" />
+          <path ref={lane} d={LANE} fill="none" stroke="var(--signature)" strokeWidth="5" strokeLinecap="round" strokeDasharray={p.len ? `${p.drawn.toFixed(1)} ${Math.ceil(p.len + 10)}` : "0 10000"} />
+          <circle cx={p.x} cy={p.y} r="13" fill="var(--signature)" opacity="0.22" />
+          <circle cx={p.x} cy={p.y} r="7" fill="var(--signature)" stroke="white" strokeWidth="2.5" />
+          <text x="150" y="172" textAnchor="middle" fontSize="34" fontWeight="800" fill="var(--foreground)" letterSpacing="-1">{year}</text>
+        </svg>
+        <p className="mt-6 text-sm font-semibold text-muted-foreground">{t("wr.loading")}</p>
+      </div>
     </div>
   );
 }
@@ -136,11 +191,13 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
     const st = base ?? el.scrollTop, vh = el.clientHeight, at = cardAt(st), bottom = tops[at] + hs[at];
     // A card that only just overflows (a quarter of a screen or less) counts as seen: on to the next one.
     const slack = vh * 0.25;
+    // Past the last card's end a step forward leaves, as the close button and "Klar" do.
+    if (dir > 0 && at === tops.length - 1 && st + vh >= bottom - slack) { onClose(); return; }
     const target = dir > 0
       ? (st + vh < bottom - slack ? Math.min(bottom - vh, st + vh * 0.85) : tops[at + 1] ?? st)
       : (st > tops[at] + slack ? Math.max(tops[at], st - vh * 0.85) : tops[at - 1] ?? 0);
     animateTo(target, curve);
-  }, [animateTo]);
+  }, [animateTo, onClose]);
 
   // Wheel and trackpad: one step per gesture. A trackpad's coasting tail is part of the gesture that already moved.
   useEffect(() => {
@@ -260,7 +317,7 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
 
   return (
     <div ref={scroller} onScroll={onScroll} className="wr-scroll relative h-full snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain tabular-nums" style={{ background: ground }}>
-      <div className="sticky top-0 z-10 -mb-16 h-16 px-5 pt-3" style={{ background: ground }}>
+      <div className="sticky top-0 z-10 -mb-[calc(4rem+env(safe-area-inset-top))] h-[calc(4rem+env(safe-area-inset-top))] px-5 pt-[calc(0.75rem+env(safe-area-inset-top))]" style={{ background: ground }}>
         <div className="mx-auto max-w-[440px]">
           <div className="h-[3px] overflow-hidden rounded-full" style={{ background: light ? "color-mix(in srgb, var(--primary-foreground) 20%, transparent)" : "color-mix(in srgb, var(--foreground) 18%, transparent)" }}>
             <div className="h-[3px] rounded-full bg-signature" style={{ width: `${(progress * 100).toFixed(2)}%` }} />
@@ -282,15 +339,15 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
             <path ref={path} d={route} fill="none" stroke="var(--signature)" strokeWidth="4" strokeLinecap="round" strokeDasharray={view.len ? `${view.drawn.toFixed(1)} ${Math.ceil(view.len + 20)}` : "0 100000"} />
             <circle cx={sideOf(cards.length - 1)} cy={(tops.at(-1) ?? 0) + 160} r="10" fill="none" stroke="var(--signature)" strokeWidth="3" />
             {view.len > 0 && <>
-              <circle cx={view.tipX} cy={view.tipY} r="17" fill="var(--signature)" opacity="0.22" />
-              <Runner x={view.tipX} y={view.tipY} stride={Math.floor(st / 36) % 2} facing={view.tipX < width / 2 ? 1 : -1} />
+              <circle cx={view.tipX} cy={view.tipY} r="15" fill="var(--signature)" opacity="0.22" />
+              <circle cx={view.tipX} cy={view.tipY} r="7" fill="var(--signature)" stroke="white" strokeWidth="2.5" />
             </>}
           </svg>
         )}
         {cards.map((c, i) => (
           <section
             key={c.key} ref={(el) => { sections.current[i] = el; }}
-            className={`relative min-h-dvh snap-start px-6 pb-[150px] pt-[100px] ${c.light ? "text-primary-foreground" : ""}`}
+            className={`relative min-h-dvh snap-start px-6 pb-[150px] pt-[calc(100px+env(safe-area-inset-top))] ${c.light ? "text-primary-foreground" : ""}`}
             style={{ scrollSnapStop: "always" }}
           >
             {c.body(reveal(i))}
@@ -449,6 +506,41 @@ function useCards(w: WrappedResponse): Card[] {
     </> });
   }
 
+  const R = w.records;
+  if (R.length >= 2) {
+    const name = (m: number) => m === 21097.5 ? t("wr.rec.half") : m === 42195 ? t("wr.rec.marathon") : m < 1000 ? `${m} m` : `${m / 1000} km`;
+    const pbs = R.filter((x) => x.pb);
+    const quicker = R.filter((x) => x.prevYearS != null && x.timeS < x.prevYearS);
+    const title = pbs.length > 1 ? t("wr.rec.titlePbs", { n: pbs.length }) : pbs.length ? t("wr.rec.titlePb", { dist: name(pbs[0].distanceM) })
+      : quicker.length > 1 ? t("wr.rec.titleFasterN", { n: quicker.length, year: w.year - 1 }) : quicker.length ? t("wr.rec.titleFaster", { dist: name(quicker[0].distanceM), year: w.year - 1 }) : t("wr.rec.title");
+    cards.push({ key: "records", bg: "var(--wrapped-plum)", body: (r) => <>
+      <div style={rise(r.a)}><Kicker className="text-primary">{t("wr.rec.kicker")}</Kicker><Heading>{title}</Heading><Lead>{t("wr.rec.lead")}</Lead></div>
+      <div className="mt-5 flex flex-col gap-2">
+        {R.map((x, i) => {
+          const v = ease(r.b * 1.8 - (i / R.length) * 0.8);
+          const faster = x.prevYearS != null && x.prevYearS > x.timeS ? x.prevYearS - x.timeS : null;
+          return (
+            <div key={x.distanceM} className="flex items-center justify-between gap-3 rounded-[16px] bg-(--wrapped-plum-tile) px-4 py-3" style={rise(v, 20)}>
+              <div className="min-w-0">
+                <div className="font-bold">{name(x.distanceM)}</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">{t("wr.rec.when", { pace: fmt.pace((x.timeS / x.distanceM) * 1000), date: day(x.date) })}</div>
+              </div>
+              <div className="text-right">
+                <div className="text-[26px] font-extrabold leading-none tracking-tight">{fmtClock(x.timeS)}</div>
+                {x.pb && <div className="mt-1 inline-block rounded-full bg-signature px-2 py-0.5 text-[11px] font-bold text-primary-foreground" style={{ opacity: r.c }}>{t("wr.rec.pb")}</div>}
+                {x.prevYearS != null && <div className="mt-1 text-xs text-muted-foreground" style={{ opacity: r.c }}>
+                  {t("wr.rec.prev", { year: w.year - 1, time: fmtClock(x.prevYearS) })}
+                  {faster && <span className="font-semibold text-success"> · −{fmtClock(faster)}</span>}
+                </div>}
+                {x.gapTimeS != null && <div className="mt-0.5 text-xs text-muted-foreground" style={{ opacity: r.d }}>{t("wr.rec.gap", { time: fmtClock(x.gapTimeS) })}</div>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </> });
+  }
+
   const P = w.plan;
   if (P && P.sessions >= 4) {
     const all = P.done >= P.sessions;
@@ -496,6 +588,48 @@ function useCards(w: WrappedResponse): Card[] {
     </> });
   }
 
+  const K = w.consistency;
+  if (T.runs >= CONSISTENCY.minRuns) {
+    const monthName = (i: number) => new Date(Date.UTC(2024, i, 1)).toLocaleDateString(locale, { month: "long", timeZone: "UTC" });
+    const best = K.months.indexOf(Math.max(...K.months)), topM = Math.max(1, ...K.months);
+    const ws = K.weekStreak, streak = ws && ws.weeks >= CONSISTENCY.minWeeks ? ws : null;
+    const title = K.everyWeek ? t("wr.streak.titleEvery") : streak ? t("wr.streak.title", { n: streak.weeks }) : t("wr.streak.titleMonth", { month: capitalize(monthName(best)) });
+    const lead = K.everyWeek ? t("wr.streak.leadEvery") : streak ? t("wr.streak.lead", { from: weekNumber(streak.from), to: weekNumber(streak.to) }) : t("wr.streak.leadMonth", { km: fmt.dist(K.months[best], 0) });
+    cards.push({ key: "consistency", bg: "var(--card)", body: (r) => <>
+      <div style={rise(r.a)}>
+        <Kicker>{t("wr.streak.kicker")}</Kicker>
+        {streak && <div className="mt-3.5 flex items-baseline gap-2.5">
+          <span className="text-[96px] font-extrabold leading-[0.9] tracking-tighter text-signature">{Math.round(streak.weeks * r.a)}</span>
+          <span className="text-[22px] font-bold text-muted-foreground">{t("wr.streak.unit")}</span>
+        </div>}
+        <Heading className={streak ? "text-[28px]" : ""}>{title}</Heading>
+        <Lead>{lead}</Lead>
+      </div>
+      <div className="mt-5 grid gap-[5px]" style={{ gridTemplateColumns: "repeat(13, minmax(0, 1fr))" }} role="img" aria-label={t("wr.streak.weeksChart")}>
+        {w.weeks.map((x, i) => {
+          const inStreak = !!streak && x.weekStart >= streak.from && x.weekStart <= streak.to;
+          const bg = inStreak ? "var(--signature)" : x.km > 0 ? "color-mix(in srgb, var(--signature) 38%, transparent)" : "var(--border)";
+          return <div key={x.weekStart} className="aspect-square rounded-[4px]" style={{ background: bg, transform: `scale(${ease(r.b * 1.8 - (i / Math.max(1, w.weeks.length)) * 0.8)})` }} />;
+        })}
+      </div>
+      <div className="mt-5 rounded-[18px] bg-background px-[18px] py-4" style={{ opacity: r.c }}>
+        <div className="flex items-baseline justify-between gap-3"><span className="font-bold">{t("wr.streak.month", { month: capitalize(monthName(best)) })}</span><span className="text-xs text-muted-foreground">{fmt.dist(K.months[best], 0)}</span></div>
+        <div className="mt-3 flex h-[92px] items-end gap-[5px]" role="img" aria-label={t("wr.streak.chart")}>
+          {K.months.map((km, i) => (
+            <div key={i} className="flex flex-1 flex-col items-center gap-1.5">
+              <div className="w-full rounded-sm" style={{ height: Math.max(2, (km / topM) * 72), background: i === best ? "var(--signature)" : km ? "var(--zone-2)" : "var(--border)", transform: `scaleY(${ease(r.c * 1.6 - i * 0.05)})`, transformOrigin: "bottom" }} />
+              <span className="text-[11px] text-muted-foreground">{monthName(i).slice(0, 1).toUpperCase()}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3" style={rise(r.d)}>
+        <Tile className="bg-background" label={t("wr.streak.days")} value={K.activeDays} />
+        {K.dayStreak && <Tile className="bg-background" label={t("wr.streak.dayStreak")} value={K.dayStreak.days} />}
+      </div>
+    </> });
+  }
+
   const F = w.fun;
   if (F.elevationM > 0 || F.kcal || F.heartbeats > 0) {
     const buns = F.kcal ? Math.round(F.kcal / BUN_KCAL) : 0;
@@ -504,30 +638,7 @@ function useCards(w: WrappedResponse): Card[] {
     const bpm = Math.max(90, Math.min(190, F.heartbeats / Math.max(1, T.durationS / 60)));
     cards.push({ key: "fun", bg: "var(--wrapped-plum)", body: (r) => <>
       <div style={rise(r.a)}><Kicker className="text-primary">{t("wr.fun.kicker")}</Kicker><Heading>{t("wr.fun.title")}</Heading></div>
-      {F.elevationM > 0 && <div className="relative mt-5 flex items-end justify-between gap-3 overflow-hidden rounded-[18px] bg-(--wrapped-plum-tile) p-[18px]" style={{ opacity: r.b }}>
-        {buns > 0 && <RollingBun k={clamp((r.t - 0.55) / 0.4)} />}
-        <div>
-          <div className="text-[40px] font-extrabold leading-none tracking-tight">{grp(F.elevationM * r.b)} <span className="text-base font-semibold text-muted-foreground">{t("wr.fun.climb")}</span></div>
-          <div className="mt-2 text-sm">{kebne >= 1 ? t("wr.fun.kebnekaise", { n: dec(kebne) }) : t("wr.fun.kebnekaiseLess", { pct: pct(kebne) })}</div>
-        </div>
-        <svg width="92" height="54" viewBox="0 0 92 54" aria-hidden="true" style={{ transform: `translateY(${((1 - r.b) * 56).toFixed(1)}px)` }}>
-          <path d="M2 52 L24 14 L34 28 L44 10 L66 52 Z" fill="var(--zone-2)" /><path d="M38 52 L58 18 L68 30 L76 20 L90 52 Z" fill="var(--zone-1)" />
-          <path d="M40 16 L44 10 L48 17 L44 15 Z" fill="var(--foreground)" /><path d="M72 26 L76 20 L80 28 L76 25 Z" fill="var(--foreground)" />
-        </svg>
-      </div>}
-      {buns > 0 && <div className="mt-3 rounded-[18px] bg-signature-soft p-[18px]" style={{ opacity: r.c }}>
-        <div className="text-[13px] text-signature-foreground">{t("wr.fun.burnt")}</div>
-        <div className="mt-1 text-[52px] font-extrabold leading-none tracking-tight">{grp(buns * r.c)} <span className="text-xl font-bold text-signature-foreground">{t("wr.fun.buns")}</span></div>
-        <div className="mt-3.5 flex gap-1">
-          {Array.from({ length: 8 }, (_, i) => (
-            <svg key={i} width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" style={{ transform: `scale(${ease(r.c * 2.2 - i * 0.14)})` }}>
-              <circle cx="17" cy="17" r="15" fill="var(--wrapped-bun)" />
-              <path d="M17 17c0-2 3-2 3 0s-2 5-6 4-5-6-1-9 10-2 10 4" fill="none" stroke="var(--wrapped-bun-swirl)" strokeWidth="2.2" strokeLinecap="round" />
-            </svg>
-          ))}
-        </div>
-        <div className="mt-2.5 text-xs text-signature-foreground">{t("wr.fun.bunsNote", { kcal: grp(F.kcal ?? 0), bun: BUN_KCAL })}</div>
-      </div>}
+      <ClimbAndBuns elevationM={F.elevationM} kcal={F.kcal} buns={buns} kebne={kebne} r={r} />
       {F.heartbeats > 0 && <div className="mt-3 flex items-center gap-3.5 rounded-[18px] bg-(--wrapped-plum-tile) px-[18px] py-4" style={rise(r.d)}>
         <svg className="wr-beat shrink-0" style={{ animationDuration: `${(60 / bpm).toFixed(3)}s` }} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--signature)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /><path d="M5 12h3l2-3 3 6 2-3h4" /></svg>
         <div><div className="text-[26px] font-extrabold">{grp(Math.round((F.heartbeats * r.d) / 1000) * 1000)}</div><div className="text-[13px] text-muted-foreground">{t("wr.fun.beats", { bpm: Math.round(bpm) })}</div></div>
@@ -762,35 +873,148 @@ function useCards(w: WrappedResponse): Card[] {
 /** The warmest run gets a sun and a heat haze from this temperature. */
 const HEAT_C = 25;
 
-/** A cinnamon bun rolling down the mountain and off along the bottom of the tile, `k` 0 → 1 with the scroll. */
-function RollingBun({ k }: { k: number }) {
-  // Down the slope from the peak (the first 35 %), then along the tile's bottom edge and out to the left.
-  const down = clamp(k / 0.35), along = clamp((k - 0.35) / 0.65);
-  const fromRight = 18 + 92 - 44 - 9 + down * 40; // the peak, then the foot of the slope
-  const left = `calc((100% - ${fromRight.toFixed(1)}px) * ${(1 - along).toFixed(3)} - 30px * ${along.toFixed(3)})`;
+/** How long the bun's trip takes, ms: a wobble on the peak, down, a hop over the lower peak, down and off along the ground. */
+const BUN_MS = 3600;
+const BUN_R = 12;
+/** The bun's centre at `ms` into the trip, in the mountain's coordinates (92 × 54, y down), and its turn in degrees. */
+function bunAt(ms: number): { x: number; y: number; deg: number } {
+  const lerp = (a: number, b: number, v: number) => a + (b - a) * v;
+  const roll = (x: number, y: number) => ({ x, y: y - BUN_R + 1, deg: ((x - 44) / BUN_R) * (180 / Math.PI) });
+  if (ms < 700) return { ...roll(44, 10), deg: Math.sin(ms / 70) * 9 * (ms / 700) };
+  if (ms < 1100) { const v = Math.pow((ms - 700) / 400, 1.6); return roll(lerp(44, 34, v), lerp(10, 28, v)); }
+  if (ms < 1600) { const v = (ms - 1100) / 500, p = roll(lerp(34, 16, v), lerp(28, 27.8, v)); return { ...p, y: p.y - 26 * 4 * v * (1 - v) }; }
+  if (ms < 1900) { const v = (ms - 1600) / 300; return roll(lerp(16, 2, v), lerp(27.8, 54, v)); }
+  // Along the ground to the left and out of the tile, with two small bounces where it lands.
+  const v = (ms - 1900) / (BUN_MS - 1900), x = lerp(2, -460, v * (2 - v)), g = roll(x, 54);
+  const land = Math.max(0, 1 - v * 4);
+  return { ...g, y: g.y - Math.abs(Math.sin(v * 4 * Math.PI * 2)) * 10 * land };
+}
+
+const BunIcon = ({ size, swirl = 2.2 }: { size: number; swirl?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 34 34" aria-hidden="true" className="block">
+    <circle cx="17" cy="17" r="15" fill="var(--wrapped-bun)" />
+    <path d="M17 17c0-2 3-2 3 0s-2 5-6 4-5-6-1-9 10-2 10 4" fill="none" stroke="var(--wrapped-bun-swirl)" strokeWidth={swirl} strokeLinecap="round" />
+  </svg>
+);
+
+/** The bun's trip from the mountain into the empty place in the row: down to the foot as `bunAt`, then this fall, ms. */
+const BUN_FALL_MS = 520;
+const BUN_ROW = 8;
+
+/**
+ * The converted card's climb and buns tiles. A bun sits on the mountain's peak; once the card is in it wobbles, rolls
+ * down, hops the lower peak, falls off the climb tile and lands in the empty place in the row of buns below, the place
+ * nearest under the mountain's foot. Without the buns tile (no weigh-in) it rolls off along the climb tile instead. It
+ * goes by the clock, not the scroll (a snapped swipe is over in a second), and starts again when the card comes back.
+ * Under reduced motion the row is simply full.
+ */
+function ClimbAndBuns({ elevationM, kcal, buns, kebne, r }: { elevationM: number; kcal: number | null; buns: number; kebne: number; r: Reveal }) {
+  const reduce = usePrefersReducedMotion();
+  const box = useRef<HTMLDivElement>(null), mountain = useRef<SVGSVGElement>(null), row = useRef<HTMLDivElement>(null);
+  const [geo, setGeo] = useState<{ mx: number; my: number; slot: number; sx: number; sy: number } | null>(null);
+  const drops = elevationM > 0 && buns > 0 && !reduce;
+  useLayoutEffect(() => {
+    if (!drops) return;
+    const measure = () => {
+      const b = box.current?.getBoundingClientRect(), m = mountain.current?.getBoundingClientRect(), slots = row.current?.children;
+      if (!b || !m || !slots?.length) return;
+      // The mountain is measured as it stands, without its way-in slide.
+      const tile = mountain.current?.parentElement?.getBoundingClientRect();
+      if (!tile) return;
+      const mx = m.left - b.left, my = tile.bottom - b.top - 54;
+      const footX = mx + 2 - 10;
+      let slot = 0, best = Infinity;
+      [...slots].forEach((el, i) => { const c = el.getBoundingClientRect(); const d = Math.abs(c.left + c.width / 2 - b.left - footX); if (d < best) { best = d; slot = i; } });
+      const c = slots[slot].getBoundingClientRect();
+      setGeo({ mx, my, slot, sx: c.left + c.width / 2 - b.left, sy: c.top + c.height / 2 - b.top });
+    };
+    measure();
+    addEventListener("resize", measure);
+    return () => removeEventListener("resize", measure);
+  }, [drops]);
+
+  const play = drops ? r.c > 0.97 : false;
+  const [ms, setMs] = useState(0);
+  useEffect(() => {
+    if (!play) { setMs(0); return; }
+    let raf = 0;
+    const t0 = performance.now(), end = 1900 + BUN_FALL_MS;
+    const tick = (now: number) => { const e = now - t0; setMs(Math.min(e, end)); if (e < end) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [play]);
+  const landed = !drops || ms >= 1900 + BUN_FALL_MS;
+
+  let bun: ReactNode = null;
+  if (drops && geo && !landed) {
+    let x: number, y: number, deg: number, size = BUN_R * 2;
+    if (ms < 1900) { const p = bunAt(ms); x = geo.mx + p.x; y = geo.my + p.y; deg = p.deg; }
+    else {
+      // Off the foot and down into the place: still drifting sideways, falling faster, growing to the row's size.
+      const v = (ms - 1900) / BUN_FALL_MS, foot = bunAt(1899);
+      const fx = geo.mx + foot.x, fy = geo.my + foot.y;
+      x = fx + (geo.sx - fx) * Math.sin((v * Math.PI) / 2);
+      y = fy + (geo.sy - fy) * v * v;
+      deg = foot.deg + ((x - fx) / BUN_R) * (180 / Math.PI);
+      size = BUN_R * 2 + (34 - BUN_R * 2) * v;
+    }
+    bun = (
+      <div className="pointer-events-none absolute z-10" style={{ left: x - size / 2, top: y - size / 2, transform: `rotate(${deg.toFixed(0)}deg)`, opacity: r.b }}>
+        <BunIcon size={size} swirl={2.6} />
+      </div>
+    );
+  }
+
   return (
-    <svg
-      className="pointer-events-none absolute" width="18" height="18" viewBox="0 0 34 34" aria-hidden="true"
-      style={{ left, bottom: 3 + (1 - down) * 50, transform: `rotate(${(-k * 900).toFixed(0)}deg)`, opacity: k > 0 && k < 1 ? 1 : 0 }}
-    >
-      <circle cx="17" cy="17" r="15" fill="var(--wrapped-bun)" />
-      <path d="M17 17c0-2 3-2 3 0s-2 5-6 4-5-6-1-9 10-2 10 4" fill="none" stroke="var(--wrapped-bun-swirl)" strokeWidth="2.6" strokeLinecap="round" />
-    </svg>
+    <div ref={box} className="relative">
+      {elevationM > 0 && <div className="relative mt-5 overflow-hidden rounded-[18px] bg-(--wrapped-plum-tile) p-[18px] pb-[40px] pr-[112px]" style={{ opacity: r.b }}>
+        <div className="text-[40px] font-extrabold leading-none tracking-tight">{grp(elevationM * r.b)} <span className="text-base font-semibold text-muted-foreground">{t("wr.fun.climb")}</span></div>
+        <div className="mt-2 text-sm">{kebne >= 1 ? t("wr.fun.kebnekaise", { n: dec(kebne) }) : t("wr.fun.kebnekaiseLess", { pct: pct(kebne) })}</div>
+        <svg ref={mountain} className="absolute bottom-0 right-[14px]" width="92" height="54" viewBox="0 0 92 54" aria-hidden="true" style={{ transform: `translateY(${((1 - r.b) * 56).toFixed(1)}px)` }}>
+          <path d="M2 54 L24 14 L34 28 L44 10 L66 54 Z" fill="var(--zone-2)" /><path d="M38 54 L58 18 L68 30 L76 20 L90 54 Z" fill="var(--zone-1)" />
+          <path d="M40 16 L44 10 L48 17 L44 15 Z" fill="var(--foreground)" /><path d="M72 26 L76 20 L80 28 L76 25 Z" fill="var(--foreground)" />
+        </svg>
+        {buns === 0 && <RollingBun play={r.b > 0.97} />}
+      </div>}
+      {buns > 0 && <div className="mt-3 rounded-[18px] bg-signature-soft p-[18px]" style={{ opacity: r.c }}>
+        <div className="text-[13px] text-signature-foreground">{t("wr.fun.burnt")}</div>
+        <div className="mt-1 text-[52px] font-extrabold leading-none tracking-tight">{grp(buns * r.c)} <span className="text-xl font-bold text-signature-foreground">{t("wr.fun.buns")}</span></div>
+        <div ref={row} className="mt-3.5 flex gap-1">
+          {Array.from({ length: BUN_ROW }, (_, i) => {
+            const empty = drops && geo?.slot === i;
+            return (
+              <div key={i} className="size-[34px]" style={{ transform: `scale(${ease(r.c * 2.2 - i * 0.14)})` }}>
+                {!empty || landed ? <div className={empty ? "wr-land" : ""}><BunIcon size={34} /></div>
+                  : <div className="size-[34px] rounded-full border-2 border-dashed border-(--wrapped-bun) opacity-70" />}
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-2.5 text-xs text-signature-foreground">{t("wr.fun.bunsNote", { kcal: grp(kcal ?? 0), bun: BUN_KCAL })}</div>
+      </div>}
+      {bun}
+    </div>
   );
 }
 
-/** The runner at the route's tip: legs swap as the page scrolls, so it runs while you scroll and stands when you stop. */
-function Runner({ x, y, stride, facing }: { x: number; y: number; stride: number; facing: 1 | -1 }) {
-  const legs = stride ? "M0 2 L-5 10 M0 2 L4 7 L7 11" : "M0 2 L5 10 M0 2 L-3 7 L-7 10";
-  const arms = stride ? "M0 -4 L-5 0 M0 -4 L5 -7" : "M0 -4 L5 0 M0 -4 L-5 -7";
+/** Without the buns tile: the bun rolls off along the bottom of the climb tile. Under reduced motion it stays on the peak. */
+function RollingBun({ play }: { play: boolean }) {
+  const reduce = usePrefersReducedMotion();
+  const [ms, setMs] = useState(0);
+  useEffect(() => {
+    if (!play || reduce) { setMs(0); return; }
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (now: number) => { const e = now - t0; setMs(Math.min(e, BUN_MS)); if (e < BUN_MS) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [play, reduce]);
+  if (ms >= BUN_MS) return null;
+  const p = bunAt(ms);
   return (
-    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${facing} 1)`}>
-      <circle r="11" fill="var(--signature)" />
-      <g stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" transform="translate(0 -1)">
-        <circle cx="1" cy="-8" r="2.2" fill="white" stroke="none" />
-        <path d="M1 -5 L0 2" /><path d={arms} /><path d={legs} />
-      </g>
-    </g>
+    <div className="pointer-events-none absolute" style={{ left: `calc(100% - 106px + ${(p.x - BUN_R).toFixed(1)}px)`, bottom: 54 - p.y - BUN_R, transform: `rotate(${p.deg.toFixed(0)}deg)` }}>
+      <BunIcon size={BUN_R * 2} swirl={2.6} />
+    </div>
   );
 }
 
@@ -954,6 +1178,7 @@ function ClockCharts({ c, span, r }: { c: WrappedResponse["clock"]; span: [numbe
 function ShareCard({ w, name, r }: { w: WrappedResponse; name: string; r: Reveal }) {
   const fmt = useFmt();
   const [done, setDone] = useState<"" | "busy" | "saved">("");
+  const navigate = useNavigate();
   const card = useRef<HTMLDivElement>(null);
   const T = w.totals, ba = w.beforeAfter, P = w.plan;
   const text = t("wr.share.text", { year: w.year, km: fmt.dist(T.km, 0), runs: T.runs });
@@ -1002,6 +1227,11 @@ function ShareCard({ w, name, r }: { w: WrappedResponse; name: string; r: Reveal
           type="button" className="press h-11 text-sm font-semibold text-muted-foreground"
           onClick={(e) => (e.currentTarget.closest(".wr-scroll") as HTMLElement | null)?.scrollTo({ top: 0, behavior: "smooth" })}
         >{t("wr.share.again")}</button>
+        <button type="button" className="press h-11 rounded-[14px] border border-border text-sm font-semibold" onClick={() => navigate("/")}>{t("wr.share.close")}</button>
+        <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+          <svg className="wr-bob-up" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+          {t("wr.share.swipeOut")}
+        </p>
       </div>
     </div>
   );

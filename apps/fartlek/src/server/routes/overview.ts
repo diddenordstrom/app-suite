@@ -291,7 +291,7 @@ export function overviewRoutes(db: Db) {
       threshold: { points, estimates: ctx.thresholds, current, proposal: proposeThreshold(points, current, ctx.today) },
       cs: { tests: csTests, latest: cs ?? null, olderTest: best.olderTest },
       vo2max: vo2maxView(ctx),
-      best: { pending: best.pending, allTime: best.allTime, block: best.block, rolling: best.rolling, gapShare: best.gapShare },
+      best: { pending: best.pending, allTime: best.allTime, distances: best.distances, block: best.block, rolling: best.rolling, gapShare: best.gapShare },
       log: { fuel, fuelAdvice: fuelAdvice(fuel.map((f) => ({ date: f.date, gPerH: f.gPerH, gi: f.gi }))), durability: durable },
       pain: { trends, entries: repo.listPain(db, ctx.userId, addDays(ctx.today, -90)) },
       wellness,
