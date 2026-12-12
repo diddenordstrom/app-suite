@@ -6,7 +6,7 @@ export const en = {
   "wr.open": "Start Fartlek Wrapped",
   "wr.openHint": "Your running year as one scrolling timeline.",
   "wr.previewHint": "The year as one scrolling timeline. Only reachable from here and by its address until it is released.",
-  "wr.loading": "Adding up your year…",
+  "wr.loading": "One more lap…",
   "wr.empty": "No runs in {year} yet. Wrapped fills up as you run.",
   "wr.ofTotal": "/ {total}",
 
@@ -206,6 +206,7 @@ export const en = {
   "wr.share.saved": "Picture saved, text copied",
   "wr.share.again": "Run it again from the start",
   "wr.share.close": "Done, back to Fartlek",
+  "wr.share.swipeOut": "Swipe on to close",
   "wr.share.text": "My Fartlek year {year}: {km}, {runs} runs.",
 } as const;
 
@@ -216,7 +217,7 @@ export const sv: Record<keyof typeof en, string> = {
   "wr.open": "Starta Fartlek Wrapped",
   "wr.openHint": "Ditt löparår som en scrollande tidslinje.",
   "wr.previewHint": "Året som en scrollande tidslinje. Nås bara härifrån och via adressen tills den släpps.",
-  "wr.loading": "Räknar ihop ditt år…",
+  "wr.loading": "Ett varv till…",
   "wr.empty": "Inga löppass {year} än. Wrapped fylls på när du springer.",
   "wr.ofTotal": "/ {total}",
 
@@ -416,5 +417,6 @@ export const sv: Record<keyof typeof en, string> = {
   "wr.share.saved": "Bilden sparad, texten kopierad",
   "wr.share.again": "Spring igen från början",
   "wr.share.close": "Klar, tillbaka till Fartlek",
+  "wr.share.swipeOut": "Svep vidare för att stänga",
   "wr.share.text": "Mitt Fartlek-år {year}: {km}, {runs} pass.",
 };

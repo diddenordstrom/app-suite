@@ -45,12 +45,19 @@ function usePrefersReducedMotion() {
 
 interface Card { key: string; bg: string; light?: boolean; body: (r: Reveal) => ReactNode }
 
+/** The loader runs at least one lap, ms, so it never just flickers; a slow answer gets more laps. */
+const LAP_MS = 1000;
+
 export function Wrapped() {
   const { data, error } = useApi<WrappedResponse>("/wrapped");
   const navigate = useNavigate();
+  const reduce = usePrefersReducedMotion();
+  const [lapDone, setLapDone] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setLapDone(true), LAP_MS); return () => clearTimeout(id); }, []);
+  const ready = (data || error) && (lapDone || reduce);
   return (
     <div className="fixed inset-0 z-[80] bg-background font-sans text-foreground" style={{ colorScheme: "dark" }} role="dialog" aria-modal="true" aria-label={t("wr.title")}>
-      {data && !data.empty ? <Timeline w={data} onClose={() => navigate("/")} /> : (
+      {!ready ? <TrackLoader year={data?.year ?? new Date().getFullYear()} /> : data && !data.empty ? <Timeline w={data} onClose={() => navigate("/")} /> : (
         <div className="grid h-full place-items-center p-8 text-center">
           <div className="space-y-4">
             <p className="text-muted-foreground">{error ? String(error) : data ? t("wr.empty", { year: data.year }) : t("wr.loading")}</p>
@@ -58,6 +65,52 @@ export function Wrapped() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** The track's inside lane, counter-clockwise from the finish line, in the loader's 360 × 290 view. */
+const LANE = "M 150 240 L 210 240 A 80 80 0 0 0 210 80 L 90 80 A 80 80 0 0 0 90 240 Z";
+const laneAt = (r: number) => `M 150 ${160 + r} L 210 ${160 + r} A ${r} ${r} 0 0 0 210 ${160 - r} L 90 ${160 - r} A ${r} ${r} 0 0 0 90 ${160 + r} Z`;
+
+/**
+ * While the year is fetched: a 400 m track from above with the year in the infield, and the dot running a lap a second
+ * with a coral trail behind it (docs/decisions/fartlek-wrapped.md). Under reduced motion the dot waits at the line.
+ */
+function TrackLoader({ year }: { year: number }) {
+  const reduce = usePrefersReducedMotion();
+  const lane = useRef<SVGPathElement>(null);
+  const [p, setP] = useState({ x: 150, y: 240, drawn: 0, len: 0 });
+  useEffect(() => {
+    if (reduce) return;
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const el = lane.current;
+      if (el) {
+        const v = ((now - t0) % LAP_MS) / LAP_MS, e = v < 0.5 ? 2 * v * v : 1 - Math.pow(-2 * v + 2, 2) / 2;
+        const len = el.getTotalLength(), pt = el.getPointAtLength(len * e);
+        setP({ x: pt.x, y: pt.y, drawn: len * e, len });
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [reduce]);
+  return (
+    <div className="grid h-full place-items-center" role="status" aria-label={t("wr.loading")}>
+      <div className="flex flex-col items-center">
+        <svg width="250" height="201" viewBox="-30 25 360 290" aria-hidden="true">
+          <path d={laneAt(90)} fill="none" stroke="var(--wrapped-plum-tile)" strokeWidth="44" />
+          {[70, 90, 110].map((r) => <path key={r} d={laneAt(r)} fill="none" stroke="var(--border)" strokeWidth="1.5" />)}
+          <path d="M 150 228 L 150 272" stroke="var(--foreground)" strokeWidth="2.5" />
+          <path ref={lane} d={LANE} fill="none" stroke="var(--signature)" strokeWidth="5" strokeLinecap="round" strokeDasharray={p.len ? `${p.drawn.toFixed(1)} ${Math.ceil(p.len + 10)}` : "0 10000"} />
+          <circle cx={p.x} cy={p.y} r="13" fill="var(--signature)" opacity="0.22" />
+          <circle cx={p.x} cy={p.y} r="7" fill="var(--signature)" stroke="white" strokeWidth="2.5" />
+          <text x="150" y="172" textAnchor="middle" fontSize="34" fontWeight="800" fill="var(--foreground)" letterSpacing="-1">{year}</text>
+        </svg>
+        <p className="mt-6 text-sm font-semibold text-muted-foreground">{t("wr.loading")}</p>
+      </div>
     </div>
   );
 }
@@ -138,11 +191,13 @@ function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
     const st = base ?? el.scrollTop, vh = el.clientHeight, at = cardAt(st), bottom = tops[at] + hs[at];
     // A card that only just overflows (a quarter of a screen or less) counts as seen: on to the next one.
     const slack = vh * 0.25;
+    // Past the last card's end a step forward leaves, as the close button and "Klar" do.
+    if (dir > 0 && at === tops.length - 1 && st + vh >= bottom - slack) { onClose(); return; }
     const target = dir > 0
       ? (st + vh < bottom - slack ? Math.min(bottom - vh, st + vh * 0.85) : tops[at + 1] ?? st)
       : (st > tops[at] + slack ? Math.max(tops[at], st - vh * 0.85) : tops[at - 1] ?? 0);
     animateTo(target, curve);
-  }, [animateTo]);
+  }, [animateTo, onClose]);
 
   // Wheel and trackpad: one step per gesture. A trackpad's coasting tail is part of the gesture that already moved.
   useEffect(() => {
@@ -1173,6 +1228,10 @@ function ShareCard({ w, name, r }: { w: WrappedResponse; name: string; r: Reveal
           onClick={(e) => (e.currentTarget.closest(".wr-scroll") as HTMLElement | null)?.scrollTo({ top: 0, behavior: "smooth" })}
         >{t("wr.share.again")}</button>
         <button type="button" className="press h-11 rounded-[14px] border border-border text-sm font-semibold" onClick={() => navigate("/")}>{t("wr.share.close")}</button>
+        <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+          <svg className="wr-bob-up" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+          {t("wr.share.swipeOut")}
+        </p>
       </div>
     </div>
   );

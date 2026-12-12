@@ -90,6 +90,8 @@ html[data-slide="prev"]::view-transition-new(slide-rest) { animation-name: vt-in
 .wr-in-3 { animation: wr-up 700ms 450ms ease-out both; }
 .wr-in-4 { animation: wr-up 700ms 700ms ease-out both; }
 .wr-bob { animation: wr-bob 1.6s ease-in-out infinite; }
+@keyframes wr-bob-up { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.wr-bob-up { animation: wr-bob-up 1.6s ease-in-out infinite; }
 /* Snow over the weather card: each flake falls the layer's full height (container units), drifting by its --dx. */
 @keyframes wr-snow { from { transform: translate(0, -20px); } to { transform: translate(var(--dx, -40px), calc(100cqh + 20px)); } }
 @keyframes wr-gust { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-14px); } }
@@ -120,4 +122,4 @@ html[data-slide="prev"]::view-transition-new(slide-rest) { animation-name: vt-in
 .wr-hop { animation: wr-hop 900ms ease-out 1; transform-origin: bottom center; }
 .wr-scroll { scrollbar-width: none; }
 .wr-scroll::-webkit-scrollbar { display: none; }
-@media (prefers-reduced-motion: reduce) { .wr-in-1, .wr-in-2, .wr-in-3, .wr-in-4, .wr-bob { animation: none; } .wr-snowfall, .wr-confetti, .wr-haze { display: none; } .wr-beat, .wr-shimmer, .wr-sun, .wr-twinkle, .wr-rise, .wr-lid, .wr-hop, .wr-land { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wr-in-1, .wr-in-2, .wr-in-3, .wr-in-4, .wr-bob, .wr-bob-up { animation: none; } .wr-snowfall, .wr-confetti, .wr-haze { display: none; } .wr-beat, .wr-shimmer, .wr-sun, .wr-twinkle, .wr-rise, .wr-lid, .wr-hop, .wr-land { animation: none; } }
