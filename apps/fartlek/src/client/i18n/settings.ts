@@ -2,6 +2,10 @@
 export const en = {
   "prefs.title": "Preferences",
   "prefs.units": "Units",
+  "prefs.repsBy": "Threshold reps in",
+  "prefs.repsByMin": "Minutes (3 × 8 min)",
+  "prefs.repsByKm": "Distance (3 × 2 km)",
+  "prefs.repsByHint": "How the planner writes the reps of threshold and undertröskel sessions. Distance is worked out from your threshold pace and rounded to 200 m, so it takes a threshold pace to apply.",
   "prefs.metric": "Metric (km)",
   "prefs.imperial": "Imperial (mi)",
   "prefs.weekStart": "Week starts on",
@@ -171,6 +175,10 @@ export const en = {
 export const sv: Record<keyof typeof en, string> = {
   "prefs.title": "Inställningar för träning",
   "prefs.units": "Enheter",
+  "prefs.repsBy": "Tröskelreps i",
+  "prefs.repsByMin": "Minuter (3 × 8 min)",
+  "prefs.repsByKm": "Distans (3 × 2 km)",
+  "prefs.repsByHint": "Hur planeraren skriver repsen i tröskel- och undertröskelpass. Distansen räknas fram från ditt tröskeltempo och avrundas till 200 m, så den kräver ett tröskeltempo.",
   "prefs.metric": "Metriskt (km)",
   "prefs.imperial": "Imperial (mi)",
   "prefs.weekStart": "Veckan börjar på",

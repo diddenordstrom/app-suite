@@ -268,6 +268,8 @@ export interface StepRefs {
   zones: ZoneBounds | null;
   /** Typical easy pace, only to estimate distance from time (and back). */
   easyPace: number | null;
+  /** The runner wants the planner's threshold and undertröskel reps in distance (3 x 2 km), not minutes (3 x 8 min). */
+  repsByKm?: boolean;
 }
 
 /** The easy pace (sec/km) to estimate with: the runner's typical one, else 25 % slower than threshold, else 6:00/km. */

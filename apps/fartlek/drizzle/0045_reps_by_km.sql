@@ -1,0 +1,1 @@
+ALTER TABLE `user_settings` ADD `reps_by_km` integer DEFAULT false NOT NULL;

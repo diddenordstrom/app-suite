@@ -4,7 +4,7 @@ import { countsAsEasy } from "./zones";
 import { KEY_TYPES, RUN_WORKOUT_TYPES, type Activity, type Workout } from "./types";
 import type { Verdict } from "./recovery";
 import { longestStep, spikeLimitOf, type RunPoint } from "./blocks";
-import { longRun, NEXT, rung, rungBefore, spikeMax, thresholdReps, thresholdSteps, type Thr } from "./nextweek";
+import { longRun, NEXT, rung, rungBefore, rungIndex, repsByKm, spikeMax, thresholdReps, thresholdSteps, type Thr } from "./nextweek";
 import type { Units } from "./format";
 import { stepsText, type WorkoutSteps } from "./steps";
 
@@ -131,7 +131,7 @@ const ahead = (s: SessionView, today: ISODate) =>
  *   struck, comes back to the rung after the last one run.
  * Only sessions the engine could have planned: a long run without steps, a threshold session on the ladder.
  */
-export function keyFixes(sessions: SessionView[], history: RunPoint[], today: ISODate, o: { easyPace: number | null; thresholdPace: number | null; units: Units }): KeyFix[] {
+export function keyFixes(sessions: SessionView[], history: RunPoint[], today: ISODate, o: { easyPace: number | null; thresholdPace: number | null; units: Units; repsByKm?: boolean }): KeyFix[] {
   const out: KeyFix[] = [];
   // Race-phase sessions (tagged) are typed threshold but are not on the ladder.
   const next = (type: Workout["type"]) => sessions.filter((s) => s.workout.type === type && !s.workout.blueprint && ahead(s, today)).sort((a, b) => a.workout.date.localeCompare(b.workout.date))[0];
@@ -145,15 +145,15 @@ export function keyFixes(sessions: SessionView[], history: RunPoint[], today: IS
   }
 
   const thr = next("threshold");
-  const reps = thr ? thresholdReps(thr.workout.steps) : null;
-  const at = reps ? NEXT.ladder.findIndex((x) => x.reps === reps.reps && x.min === reps.min) : -1;
+  const reps = thr ? thresholdReps(thr.workout.steps, o.thresholdPace) : null;
+  const at = reps ? rungIndex(NEXT.ladder, reps) : -1;
   if (thr && reps && at >= 0) {
     const want = rungBefore(thr.workout.date, sessions, o.thresholdPace);
     if (want < at) {
       const to = rung(want);
       const prev = sessions.filter((s) => s.workout.type === "threshold" && !s.workout.blueprint && s.workout.date < thr.workout.date && (s.outcome === "done" || s.outcome === "short"))
         .sort((a, b) => b.workout.date.localeCompare(a.workout.date))[0];
-      const steps: WorkoutSteps = thresholdSteps(to.reps, to.min, to.rest);
+      const steps: WorkoutSteps = repsByKm(thresholdSteps(to.reps, to.min, to.rest), { thresholdPace: o.thresholdPace, thresholdHr: null, zones: null, easyPace: o.easyPace, repsByKm: o.repsByKm });
       const lastRun = prev ? thresholdReps(prev.workout.steps, o.thresholdPace) : null;
       out.push({ kind: "threshold", workout: thr.workout, from: reps, to, lastRun: lastRun && { reps: lastRun.reps, min: Math.round(lastRun.min) }, stepsText: stepsText(steps, "en", o.units) });
     }
@@ -222,7 +222,7 @@ export function hardSession(done: LoadedSession[], today: ISODate): LoadedSessio
  * days goes a rung down, the easy runs left in the week lose 10 %, and only with low form and the long run within two
  * days is the long run shortened. Nothing changes until the runner accepts.
  */
-export function tooHardPlan(hard: LoadedSession, sessions: SessionView[], today: ISODate, weekEnd: ISODate, runDays: number[], o: { score: number | null; units: Units }): TooHard | null {
+export function tooHardPlan(hard: LoadedSession, sessions: SessionView[], today: ISODate, weekEnd: ISODate, runDays: number[], o: { score: number | null; units: Units; thresholdPace?: number | null; easyPace?: number | null; repsByKm?: boolean }): TooHard | null {
   const day = hard.workout.date;
   const open = sessions.filter((s) => active(s) && isRun(s.workout) && s.workout.id !== hard.workout.id && s.outcome !== "done" && s.outcome !== "short" && s.workout.date >= today && s.workout.date <= weekEnd)
     .sort((a, b) => a.workout.date.localeCompare(b.workout.date));
@@ -240,12 +240,12 @@ export function tooHardPlan(hard: LoadedSession, sessions: SessionView[], today:
 
   // 2. A threshold session on the ladder within two days: a rung down.
   const thr = open.find((s) => s.workout.type === "threshold" && !s.workout.blueprint && s.workout.date <= addDays(day, 2));
-  const reps = thr ? thresholdReps(thr.workout.steps) : null;
-  const at = reps ? NEXT.ladder.findIndex((x) => x.reps === reps.reps && x.min === reps.min) : -1;
+  const reps = thr ? thresholdReps(thr.workout.steps, o.thresholdPace) : null;
+  const at = reps ? rungIndex(NEXT.ladder, reps) : -1;
   if (thr && at > 0) {
     const to = rung(at - 1);
     return out("rungDown", [{ workoutId: thr.workout.id, date: thr.workout.date, type: "threshold", fromKm: km(thr.workout), toKm: km(thr.workout),
-      stepsText: stepsText(thresholdSteps(to.reps, to.min, to.rest), "en", o.units) }]);
+      stepsText: stepsText(repsByKm(thresholdSteps(to.reps, to.min, to.rest), { thresholdPace: o.thresholdPace ?? null, thresholdHr: null, zones: null, easyPace: o.easyPace ?? null, repsByKm: o.repsByKm }), "en", o.units) }]);
   }
 
   // 3. The easy runs left in the week, 10 % shorter (whole half km).

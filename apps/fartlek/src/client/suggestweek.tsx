@@ -7,7 +7,7 @@ import { TYPE_COLOR } from "./bits";
 import { addDays, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { COACH } from "@/shared/coach";
 import { FORM, formPct } from "@/shared/load";
-import { DOUBLE, evaluate, GYM_MIN, growthBase, isTimed, markDoubles, NEXT, type DaysAdvice, spikeMax, stepsKm, thresholdSteps, type SuggestItem, type SuggestType, type Suggestion, type Try, type WeekEval, type WeekSeed, type Why } from "@/shared/nextweek";
+import { DOUBLE, evaluate, GYM_MIN, growthBase, isTimed, markDoubles, NEXT, repsByKm, type DaysAdvice, spikeMax, stepsKm, thresholdSteps, type SuggestItem, type SuggestType, type Suggestion, type Try, type WeekEval, type WeekSeed, type Why } from "@/shared/nextweek";
 import { stepsText, stridesOf, withStrides, type WorkoutSteps } from "@/shared/steps";
 import { StepsPanel } from "./sessionbuilder";
 import { RacePaceCard, RacePaceNote } from "./racepace";
@@ -193,7 +193,7 @@ export function editType(x: SuggestItem, type: SuggestType, refs: WeekSeed["refs
   if (type === x.type) return x;
   if (type === "cross") return { date: x.date, type, km: 0, durationMin: 45, steps: null };
   if (type === "strength") return { date: x.date, type, km: 0, durationMin: GYM_MIN, steps: null };
-  if (type === "threshold") { const r = NEXT.ladder[0], steps = thresholdSteps(r.reps, r.min, r.rest); return { date: x.date, type, km: stepsKm(steps, refs), durationMin: null, steps }; }
+  if (type === "threshold") { const r = NEXT.ladder[0], steps = repsByKm(thresholdSteps(r.reps, r.min, r.rest), refs); return { date: x.date, type, km: stepsKm(steps, refs), durationMin: null, steps }; }
   return { date: x.date, type, km: isTimed(x.type) ? 6 : x.km, durationMin: null, steps: null };
 }
 export function editStep(x: SuggestItem, dir: 1 | -1, refs: WeekSeed["refs"]): SuggestItem {
