@@ -32,6 +32,7 @@ export function getSettings(db: Db, userId: number): Settings {
     zones: r.zones ? (JSON.parse(r.zones) as ZoneBounds) : null,
     level: (LEVELS as readonly string[]).includes(r.level ?? "") ? r.level as Level : null,
     approach: r.approach === "careful" ? "careful" : "normal",
+    repsByKm: r.repsByKm,
   };
 }
 

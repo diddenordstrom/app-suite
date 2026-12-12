@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6f8de4a7-1386-4315-88f0-cbf3b689629b",
+  "id": "6b16c89c-df69-4f99-bf09-649214afc6e6",
   "prevId": "b862d9f6-d1fe-4bf1-9267-22afd381fc67",
   "tables": {
     "activities": {
@@ -1321,105 +1321,6 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "distance_efforts": {
-      "name": "distance_efforts",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "activity_id": {
-          "name": "activity_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "date": {
-          "name": "date",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "distance_m": {
-          "name": "distance_m",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "time_s": {
-          "name": "time_s",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "start_s": {
-          "name": "start_s",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "gap_time_s": {
-          "name": "gap_time_s",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "fine": {
-          "name": "fine",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        }
-      },
-      "indexes": {
-        "distance_efforts_user_date": {
-          "name": "distance_efforts_user_date",
-          "columns": [
-            "user_id",
-            "date"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "distance_efforts_user_id_users_id_fk": {
-          "name": "distance_efforts_user_id_users_id_fk",
-          "tableFrom": "distance_efforts",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "distance_efforts_user_id_activity_id_distance_m_pk": {
-          "columns": [
-            "user_id",
-            "activity_id",
-            "distance_m"
-          ],
-          "name": "distance_efforts_user_id_activity_id_distance_m_pk"
-        }
-      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
@@ -3499,6 +3400,14 @@
         },
         "weather": {
           "name": "weather",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "reps_by_km": {
+          "name": "reps_by_km",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

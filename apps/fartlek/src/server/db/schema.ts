@@ -30,6 +30,8 @@ export const userSettings = sqliteTable("user_settings", {
   toursSeen: text("tours_seen").notNull().default(""),
   /** The weather add-on: look up the weather during runs from Open-Meteo (docs/decisions/fartlek-weather.md). Opt-in. */
   weather: integer("weather", { mode: "boolean" }).notNull().default(false),
+  /** The planner suggests threshold reps in km (3 x 2 km) instead of minutes. */
+  repsByKm: integer("reps_by_km", { mode: "boolean" }).notNull().default(false),
 });
 
 /** Garmin personal API key, AES-256-GCM encrypted (D24). Never returned to the client. */

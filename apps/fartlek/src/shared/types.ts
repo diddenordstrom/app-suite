@@ -33,6 +33,8 @@ export interface Settings {
   level: Level | null;
   /** "careful" builds in 2:1 blocks, "normal" in 3:1 (docs/decisions/fartlek-light-mode.md). */
   approach: Approach;
+  /** Threshold and undertröskel reps the planner suggests in distance (3 x 2 km), not minutes (3 x 8 min). Off by default. */
+  repsByKm: boolean;
 }
 
 export interface CrossDay { day: number; min: number }
@@ -55,6 +57,7 @@ export const DEFAULT_SETTINGS: Settings = {
   zones: null,
   level: null,
   approach: "normal",
+  repsByKm: false,
 };
 
 const isDay = (d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6;
@@ -74,6 +77,7 @@ export function parseSettings(input: unknown): Settings | null {
   if (s.doubles !== "off" && s.doubles !== "gym" && s.doubles !== "all" && s.doubles !== "runs") return null;
   if (s.level !== null && !(LEVELS as readonly unknown[]).includes(s.level)) return null;
   if (!(APPROACHES as readonly unknown[]).includes(s.approach)) return null;
+  if (typeof s.repsByKm !== "boolean") return null;
   const cross = new Map((s.crossDays as CrossDay[]).map((c) => [c.day, { day: c.day, min: c.min }]));
   for (const k of ["maxHr"] as const) if (s[k] !== null && !isHr(s[k])) return null;
   if (s.zones !== null) {
@@ -93,6 +97,7 @@ export function parseSettings(input: unknown): Settings | null {
     zones: s.zones as ZoneBounds | null,
     level: s.level as Level | null,
     approach: s.approach as Approach,
+    repsByKm: s.repsByKm,
   };
 }
 

@@ -1,6 +1,6 @@
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import { COACH, crossLoadPerDay, itemLoad } from "./coach";
-import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, evaluate, growthBase, liftLighter, longFor, longRun, NEXT, weekCapWith, marathonWeekCap, rung, spikeMax, thresholdReps, whyOf, withinQuality, twoQuality, threeQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
+import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, evaluate, growthBase, liftLighter, longFor, longRun, NEXT, weekCapWith, marathonWeekCap, rung, spikeMax, thresholdReps, whyOf, withinQuality, twoQuality, threeQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, rungIndex, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
 import { stridesOf, type StepRefs } from "./steps";
 import type { Threshold } from "./types";
 import { TAPER, tune } from "./tuning";
@@ -1138,16 +1138,16 @@ export function asWeekSuggestion(seed: WeekSeed, s: BlockSuggestion, clipped?: {
     return { id, km, form: tr.form ?? e.low, state: tr.state === "info" ? "ok" : tr.state, params };
   });
   // The ladder session, not a race-phase one (tagged, typed threshold, placed first).
-  const thrItem = w.items.find((it) => it.type === "threshold" && !it.blueprint && !!thresholdReps(it.steps));
-  const reps = thrItem ? thresholdReps(thrItem.steps) : null;
+  const thrItem = w.items.find((it) => it.type === "threshold" && !it.blueprint && !!thresholdReps(it.steps, seed.refs.thresholdPace));
+  const reps = thrItem ? thresholdReps(thrItem.steps, seed.refs.thresholdPace) : null;
   const thr: Thr | null = reps ? { reps: reps.reps, min: Math.round(reps.min), rest: 2 } : null;
-  const at = !lighter && thr ? NEXT.ladder.findIndex((x) => x.reps === thr.reps && x.min === thr.min) : -1;
+  const at = !lighter && thr ? rungIndex(NEXT.ladder, thr) : -1;
   const why = whyOf(w.items, longRun(seed.longestKm, lighter, seed.refs.easyPace), thr, at >= 0 ? at : null);
   why.moreDays = daysOf(seed).slots.length < NEXT.moreDays && e.km >= NEXT.moreDaysKm;
   why.reentryKm = w.reentry ? seed.toleranceKm ?? null : null;
   if (!lighter && thr && !w.items.some((it) => it.blueprint)) {
-    const two = w.items.some((it) => it.type === "threshold" && subRungOf(it.steps) != null);
-    const three = w.items.some((it) => it.type === "threshold" && shortRungOf(it.steps) != null);
+    const two = w.items.some((it) => it.type === "threshold" && subRungOf(it.steps, seed.refs.thresholdPace) != null);
+    const three = w.items.some((it) => it.type === "threshold" && shortRungOf(it.steps, seed.refs.thresholdPace) != null);
     why.second = { on: two, three, km: e.km, days: daysOf(seed).slots.length, fromKm: secondFromKm(seed.refs), needDays: NEXT.secondMinDays,
       thirdFromKm: thirdFromKm(seed.refs), thirdDays: NEXT.thirdMinDays, share: e.qualityShare };
   }

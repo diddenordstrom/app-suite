@@ -133,6 +133,11 @@ function PreferencesCard() {
           </Select>
         </Field>
       </div>
+      <Field label={t("prefs.repsBy")} hint={t("prefs.repsByHint")}>
+        <Select value={s.repsByKm ? "km" : "min"} onChange={(e) => setS({ ...s, repsByKm: e.target.value === "km" })}>
+          <option value="min">{t("prefs.repsByMin")}</option><option value="km">{t("prefs.repsByKm")}</option>
+        </Select>
+      </Field>
       <Field label={t("prefs.days")} hint={t("prefs.daysHint")}>
         <WeekDaysEditor value={s} onChange={(v) => setS({ ...s, ...v })} weekStart={s.weekStart} />
       </Field>

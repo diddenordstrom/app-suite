@@ -40,6 +40,7 @@ export function stepRefs(ctx: Ctx, date: ISODate): StepRefs {
     thresholdHr: thr?.hr ?? null,
     zones: ctx.settings.zones,
     easyPace: recent.length ? Math.round(recent[Math.floor(recent.length / 2)]) : null,
+    repsByKm: ctx.settings.repsByKm,
   };
 }
 

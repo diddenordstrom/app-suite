@@ -122,7 +122,7 @@ export function overviewRoutes(db: Db) {
     // A session much harder than planned in the last days: the first step of the dial (docs/decisions/fartlek-adaptive-engine.md).
     const recent = sw.all.flatMap((w) => w.sessions).filter((x) => x.activity && (x.outcome === "done" || x.outcome === "short"));
     const hard = hardSession(recent.map((x) => ({ workout: x.workout, actual: loadOf(ctx, x.activity!).load, planned: plannedLoad(x.workout, thresholdOn(ctx.thresholds, x.workout.date)) })), ctx.today);
-    const tooHard = hard ? tooHardPlan(hard, week.sessions, ctx.today, weekEnd, runDays, { score: ready.score, units: ctx.settings.units }) : null;
+    const tooHard = hard ? tooHardPlan(hard, week.sessions, ctx.today, weekEnd, runDays, { score: ready.score, units: ctx.settings.units, thresholdPace: stepRefs(ctx, ctx.today).thresholdPace, easyPace: stepRefs(ctx, ctx.today).easyPace, repsByKm: ctx.settings.repsByKm }) : null;
     // Monday's check-in: how last week went (the card shows it through the first days of the week, docs/decisions/fartlek-adaptive-engine.md).
     const prevWeek = weeks.find((w) => w.weekStart === addDays(week.weekStart, -7));
     const review = prevWeek ? reviewWeek(prevWeek, ctx.today, awayAtFor(ctx)(prevWeek.weekStart)?.offDays ?? []) : null;
@@ -146,7 +146,7 @@ export function overviewRoutes(db: Db) {
       missed,
       lowForm: lowFormPlan(ready.verdict, week.sessions, ctx.today, weekEnd, runDays),
       keyFixes: keyFixes(sw.all.flatMap((w) => w.sessions), sw.history, ctx.today, {
-        easyPace: stepRefs(ctx, ctx.today).easyPace, thresholdPace: current?.paceSecPerKm ?? null, units: ctx.settings.units,
+        easyPace: stepRefs(ctx, ctx.today).easyPace, thresholdPace: current?.paceSecPerKm ?? null, units: ctx.settings.units, repsByKm: ctx.settings.repsByKm,
       }),
       feel: checkins.find((x) => x.date === ctx.today)?.feel ?? null,
       // Shown as a Garmin info row next to the signals; it doesn't affect today's form.

@@ -86,4 +86,8 @@ No history to a marathon in 16 weeks: peak 33 km, longest run 11.5 km. The comeb
 3. `recover` at low fitness (1) and the window boundary (2), each with its baseline tightened.
 4. The half's long-run cap before the window (4).
 5. After the doubles and easy-run work lands: a deliberate peak cap (3), then flat and peakHigh calibrated.
-6. The feasibility check (7) and `plannedKmOf`.
+6. The feasibility check (7). (`plannedKmOf` was done 2026-12-12, see below.)
+
+## plannedKmOf (2026-12-12)
+
+A session whose steps are all timed (3x8 min threshold) was stored as minutes only, so `plannedKmOf` read it back as minutes ÷ 6, too few km for a session that runs faster than 6 min/km. `plannedFromSteps` now stores the steps' km as well as the minutes, so every reader of the plan (Home, week review, the blocks and the simulator's planned-ahead roads) gets the km the planner gave it. Older rows keep minutes only until their steps are saved again. The matrix moved on 10 planned-ahead roads (jump 56 → 60, flat 49 → 47, longShare 20 → 18, raceForm 9 → 10); the baseline was regenerated on purpose, the new `jump` flags being comeback roads whose planned weeks are now counted at their full km.
