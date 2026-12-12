@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
-import { beforeAfter, clockOf, distanceLine, personaOf, shoesOf, steadyPace, weatherOf, type ShoeIn, type WrappedWeek } from "./wrapped";
+import { beforeAfter, clockOf, consistencyOf, distanceLine, personaOf, shoesOf, steadyPace, weatherOf, type ShoeIn, type WrappedWeek } from "./wrapped";
 
 describe("distanceLine", () => {
   it("says almost when the next road is at most 10 % further", () => {
@@ -124,5 +124,27 @@ describe("shoesOf", () => {
   it("turns the heading from 85 % of the limit", () => {
     expect(shoesOf([shoe("A", 594)], 5)!.tired).toBe(false);
     expect(shoesOf([shoe("A", 595)], 5)!.tired).toBe(true);
+  });
+});
+
+describe("consistencyOf", () => {
+  const wk = (weekStart: string, km: number): WrappedWeek => ({ weekStart, km, low: 0, mid: 0, high: 0, plannedKm: null });
+  it("finds the longest weeks and days in a row and sums km by month", () => {
+    const weeks = [wk("2026-01-05", 0), wk("2026-01-12", 10), wk("2026-01-19", 8), wk("2026-01-26", 0), wk("2026-02-02", 5), wk("2026-02-09", 5), wk("2026-02-16", 5)];
+    const runs = [
+      { date: "2026-01-13", km: 5 }, { date: "2026-01-14", km: 5 }, { date: "2026-01-15", km: 4 }, { date: "2026-01-15", km: 1 },
+      { date: "2026-02-03", km: 5 }, { date: "2026-02-10", km: 5 }, { date: "2026-02-17", km: 5 },
+    ];
+    const c = consistencyOf(runs, weeks);
+    expect(c.weekStreak).toEqual({ weeks: 3, from: "2026-02-02", to: "2026-02-16" });
+    expect(c.dayStreak).toEqual({ days: 3, from: "2026-01-13" });
+    expect(c.activeDays).toBe(6);
+    expect(c.everyWeek).toBe(false);
+    expect(c.months.slice(0, 3)).toEqual([15, 15, 0]);
+  });
+  it("says every week when no whole week since the first run was empty", () => {
+    const weeks = [wk("2026-01-05", 0), ...["2026-01-12", "2026-01-19", "2026-01-26", "2026-02-02"].map((d) => wk(d, 6))];
+    expect(consistencyOf([{ date: "2026-01-13", km: 6 }], weeks).everyWeek).toBe(true);
+    expect(consistencyOf([], []).weekStreak).toBeNull();
   });
 });

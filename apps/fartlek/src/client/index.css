@@ -115,7 +115,9 @@ html[data-slide="prev"]::view-transition-new(slide-rest) { animation-name: vt-in
 .wr-twinkle { animation: wr-twinkle 2.2s ease-in-out infinite; }
 .wr-rise { animation: wr-rise 2.4s ease-out both; }
 .wr-lid { animation: wr-lid 3s ease-in-out infinite; }
+@keyframes wr-land { 0% { transform: scale(1.15, 0.8); } 45% { transform: scale(0.92, 1.1) translateY(-5px); } 75% { transform: scale(1.04, 0.96); } 100% { transform: none; } }
+.wr-land { animation: wr-land 420ms ease-out 1; transform-origin: bottom center; }
 .wr-hop { animation: wr-hop 900ms ease-out 1; transform-origin: bottom center; }
 .wr-scroll { scrollbar-width: none; }
 .wr-scroll::-webkit-scrollbar { display: none; }
-@media (prefers-reduced-motion: reduce) { .wr-in-1, .wr-in-2, .wr-in-3, .wr-in-4, .wr-bob { animation: none; } .wr-snowfall, .wr-confetti, .wr-haze { display: none; } .wr-beat, .wr-shimmer, .wr-sun, .wr-twinkle, .wr-rise, .wr-lid, .wr-hop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wr-in-1, .wr-in-2, .wr-in-3, .wr-in-4, .wr-bob { animation: none; } .wr-snowfall, .wr-confetti, .wr-haze { display: none; } .wr-beat, .wr-shimmer, .wr-sun, .wr-twinkle, .wr-rise, .wr-lid, .wr-hop, .wr-land { animation: none; } }

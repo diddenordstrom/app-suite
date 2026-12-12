@@ -221,6 +221,44 @@ export function shoesOf(pairs: ShoeIn[], kmPerDay: number | null): WrappedShoes 
   return { pairs: shown, worn: shown.indexOf(mostWorn), tired: mostWorn.share >= SHOE_WORN_SHARE, countdown };
 }
 
+/**
+ * Consistency, the look-backs' classic: the longest run of weeks with running (whole weeks only, as in `weeks`), days
+ * with a run, the longest run of days in a row and km per month. The card shows from CONSISTENCY.minRuns runs, and
+ * leads with the weeks in a row from CONSISTENCY.minWeeks, else with the best month.
+ */
+export const CONSISTENCY = { minRuns: 10, minWeeks: 4 };
+export interface Consistency {
+  activeDays: number;
+  weekStreak: { weeks: number; from: ISODate; to: ISODate } | null;
+  dayStreak: { days: number; from: ISODate } | null;
+  /** True when every whole week from the first run on had running. */
+  everyWeek: boolean;
+  /** Run km by month, January first. */
+  months: number[];
+}
+
+export function consistencyOf(runs: { date: ISODate; km: number }[], weeks: WrappedWeek[]): Consistency {
+  const months = Array<number>(12).fill(0);
+  for (const r of runs) months[Number(r.date.slice(5, 7)) - 1] += r.km;
+  const days = [...new Set(runs.map((r) => r.date))].sort();
+  let dayStreak: Consistency["dayStreak"] = null;
+  for (let i = 0, start = 0; i < days.length; i++) {
+    if (i > 0 && addDays(days[i - 1], 1) !== days[i]) start = i;
+    const n = i - start + 1;
+    if (!dayStreak || n > dayStreak.days) dayStreak = { days: n, from: days[start] };
+  }
+  let weekStreak: Consistency["weekStreak"] = null;
+  for (let i = 0, start = -1; i < weeks.length; i++) {
+    if (weeks[i].km <= 0) { start = -1; continue; }
+    if (start < 0) start = i;
+    const n = i - start + 1;
+    if (!weekStreak || n > weekStreak.weeks) weekStreak = { weeks: n, from: weeks[start].weekStart, to: weeks[i].weekStart };
+  }
+  const first = weeks.findIndex((w) => w.km > 0);
+  const everyWeek = first >= 0 && weeks.length - first >= CONSISTENCY.minWeeks && weeks.slice(first).every((w) => w.km > 0);
+  return { activeDays: days.length, weekStreak, dayStreak, everyWeek, months: months.map((km) => Math.round(km * 10) / 10) };
+}
+
 export interface WrappedResponse {
   year: number; from: ISODate; to: ISODate;
   /** No runs in the year: the page says so and shows nothing else. */
@@ -248,5 +286,6 @@ export interface WrappedResponse {
   gym: { sessions: number; kg: number; months: number[]; biggestKg: number } | null;
   /** The runner's shoes as they stand now, from synced gear; only for the running year. */
   shoes: WrappedShoes | null;
+  consistency: Consistency;
   persona: Persona;
 }
