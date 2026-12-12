@@ -3,7 +3,7 @@ title: Fartlek's morning notification: today's session and today's form
 summary: A push at a time the runner picks with today's sessions and form score; with a data source it syncs first and waits up to two hours for last night's HRV or sleep
 type: decision
 status: accepted
-updated: 2026-12-11
+updated: 2026-11-20
 ---
 
 # Morning notification
@@ -21,4 +21,4 @@ Asked for: a notification for today's workout and today's form ("dagsformen") on
 
 - **Scale**: the tick syncs and sends one user at a time, so at a few hundred users the last one at 08:00 waits close to an hour. Run syncs in parallel with a cap and spread them a little around the time (on the [roadmap](fartlek-roadmap.md)).
 
-- Other notifications (a missed key session, Monday's check-in, the Garmin key running out) would reuse the same pieces; the [one after a run](fartlek-post-run-push.md) is the first.
+- Other notifications (a missed key session, Monday's check-in, the Garmin key running out) would reuse the same pieces; none asked for yet.

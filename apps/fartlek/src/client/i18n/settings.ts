@@ -166,9 +166,6 @@ export const en = {
   "morning.enabled": "Morning notification",
   "morning.time": "Time",
   "morning.preview": "Send today's now",
-  "afterRun.enabled": "Notification after a run",
-  "afterRun.text": "When a run comes in from your watch: a few words on how it went against the plan. Tap it to open the run. Needs a watch connected.",
-  "afterRun.preview": "Send for the latest run",
 };
 
 export const sv: Record<keyof typeof en, string> = {
@@ -338,7 +335,4 @@ export const sv: Record<keyof typeof en, string> = {
   "morning.enabled": "Morgonnotis",
   "morning.time": "Tid",
   "morning.preview": "Skicka dagens nu",
-  "afterRun.enabled": "Notis efter passet",
-  "afterRun.text": "När ett pass kommer in från klockan: några ord om hur det gick mot planen. Tryck för att öppna passet. Kräver att en klocka är kopplad.",
-  "afterRun.preview": "Skicka för senaste passet",
 };

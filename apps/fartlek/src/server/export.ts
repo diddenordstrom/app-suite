@@ -25,7 +25,7 @@ export function exportUserData(db: Db, userId: number, now = new Date()): Uint8A
 
   const tables: Record<string, unknown[]> = {};
   const strip = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== "userId"));
-  for (const tbl of [...TRAINING_TABLES, t.userSettings, t.morningPush, t.postRunPush, t.engineTuning, t.intervalsEvents]) {
+  for (const tbl of [...TRAINING_TABLES, t.userSettings, t.morningPush, t.engineTuning, t.intervalsEvents]) {
     if (tbl === t.streams || tbl === t.activityFiles) continue;
     const rows = db.select().from(tbl).where(eq(tbl.userId, userId)).all() as Record<string, unknown>[];
     if (rows.length) tables[getTableName(tbl)] = rows.map(strip);

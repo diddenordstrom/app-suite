@@ -468,15 +468,6 @@ export const morningPush = sqliteTable("morning_push", {
 });
 
 /**
- * The notification after a run (docs/decisions/fartlek-post-run-push.md). No row means on: a runner who allowed
- * notifications gets it until they turn it off.
- */
-export const postRunPush = sqliteTable("post_run_push", {
-  userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
-  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
-});
-
-/**
  * A routine of the runner's own next to Fartlek's templates (docs/decisions/fartlek-gym-module.md). `tag` says
  * what it trains (legs, upper, full, other), so the run week can tell when legs are a bad idea.
  */
