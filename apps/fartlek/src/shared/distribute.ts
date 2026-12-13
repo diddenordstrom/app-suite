@@ -10,7 +10,7 @@ import { addStrides, daysFor, daysOf, DOUBLE, doubleDays, easyFloorKm, easyMaxKm
   tempoLong, thresholdSteps, type PhaseItem, type Shape as WeekShape, type SuggestItem, type Thr, type WeekSeed } from "./nextweek";
 import { addDays, weekday, type ISODate } from "./dates";
 import { half, r1 } from "./num";
-import { canSpace, intensityOf, loadKm, mayPrecedeLong } from "./guards";
+import { canSpace, intensityOf, loadKm, mayPrecedeLong, RECOVERY_RUN } from "./guards";
 import { THRESHOLD_WARM_COOL_MIN, type StepRefs, type WorkoutSteps } from "./steps";
 import { blueprintById, blueprintTag, compileSlot, type BlueprintId, type PhaseSlot, type PhaseWeek } from "./blueprints";
 import { RACE_PHASE } from "./racephase";
@@ -208,6 +208,9 @@ export function qualityWeek(c: QualityCtx, p: Progress): { thr: Thr[]; sub: Thr 
 
 /* ---------- A week's sessions on its days (step 5) ---------- */
 
+/** How many days apart a quality session the day before the long run counts as losing against one the day after it. */
+const BEFORE_LONG_COST = 0.5;
+
 /** How many days apart a quality session on the day after gym counts as losing: a soft rule, never a lock. */
 const AFTER_GYM_COST = 1.5;
 
@@ -321,11 +324,12 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
     const chosen = (best as { days: ISODate[] } | null)?.days ?? open.slice(0, free.length);
     free.forEach((k, j) => { placed[k] = chosen[j]; hardDays.push(chosen[j]); });
   } else for (const k of free) {
-    // The free run day furthest from every hard day so far; earlier wins a tie.
+    // The free run day furthest from every hard day so far; earlier wins a tie. Next to the long run either way (three days in a row
+    // around it), the day after it: the governor's `mayFollowLong`, so the long run is run on fresh legs.
     let best: ISODate | null = null, gap = -Infinity;
     for (const d of open) {
       if (placed.includes(d)) continue;
-      const g = Math.min(...hardDays.map((h) => apart(h, d))) - (afterGym(d) ? AFTER_GYM_COST : 0);
+      const g = Math.min(...hardDays.map((h) => apart(h, d))) - (afterGym(d) ? AFTER_GYM_COST : 0) - ((idx(d) + 1) % 7 === idx(longDay) ? BEFORE_LONG_COST : 0);
       if (g > gap) { gap = g; best = d; }
     }
     placed[k] = best!;
@@ -378,6 +382,26 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
       const km = k === easyDays.length - 1 ? Math.min(most, r1(rest - each * (easyDays.length - 1))) : each;
       items.push({ date: d, type: "easy", km, durationMin: null, steps: null });
     });
+  }
+  // Active recovery (`RECOVERY_RUN`): on three run days or fewer, an easy run the day after a quality session with a key session the
+  // day after it is short, and its km go to the week's other easy runs as far as they hold them. With more run days the easy runs
+  // between key sessions are the week's volume and keep their length.
+  const keyOn = (d: ISODate) => d === longDay || thrDays.includes(d);
+  const recovery = slots.length > RECOVERY_RUN.maxDays ? [] : items.filter((it) => it.type === "easy" && !it.double && thrDays.includes(addDays(it.date, -1)) && keyOn(addDays(it.date, 1)));
+  if (recovery.length) {
+    const cap = seed.refs.easyPace ? Math.max(NEXT.easyMinKm, half((RECOVERY_RUN.min * 60) / seed.refs.easyPace)) : RECOVERY_RUN.fallbackKm;
+    const others = items.filter((it) => it.type === "easy" && !it.double && !recovery.includes(it));
+    for (const r of recovery) {
+      if (r.km <= cap) { r.recovery = true; continue; }
+      let extra = r1(r.km - cap);
+      r.km = cap;
+      r.recovery = true;
+      for (const o of others) {
+        const add = Math.min(extra, Math.max(0, r1(most - o.km)));
+        o.km = r1(o.km + add);
+        extra = r1(extra - add);
+      }
+    }
   }
   // Without a ladder to step from (no run in 30 days), the long run takes what no easy run could.
   if (shape.longKm == null && !easyDays.length && rest > 0) items[0].km = half(items[0].km + rest);

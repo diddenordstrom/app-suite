@@ -10,14 +10,15 @@
  * What it found (2026-12-13) and what came of it, all in the decision page: quality sessions on days in a row (fixed in `build`
  * and the governor's `canSpace`); blocks that started with a rest week but kept the slack of a tired start and dug deeper block by
  * block (fixed in `floorFor`); long runs in small build weeks bigger than the week (the governor's share now rises toward half the
- * week under 30 km); quality sized from km the run days can't hold (sized from what they hold). Still open: a 3-day runner whose
- * days leave no gap (`hard.adjacent`), small weeks whose key sessions alone pass the target (`week.overTarget`), quality in weeks
- * the days hold 85–100 % of (`quality.over`), and a stricter profile that now and then plans a little more load.
+ * week under 30 km); quality sized from km the run days can't hold (sized from what they hold); three run days in a row with the
+ * long run in the middle (the quality session follows the easy long run, `mayFollowLong`). Still open: small weeks whose key
+ * sessions alone pass the target (`week.overTarget`), quality in weeks the days hold 85–100 % of (`quality.over`), and a stricter
+ * profile that now and then plans a little more load.
  */
 import { addDays, weekday, type ISODate } from "./dates";
 import { evaluateBlock, floorFor, suggestBlock, tolerance, weekKm, type BlockSeed, type BlockSuggestion } from "./blockplan";
 import { NEXT, isTimed, type SuggestItem } from "./nextweek";
-import { withProfile, PROFILE_LEVELS, type ProfileLevel, intensityOf, isKeySession, mayPrecedeLong, activeGuards } from "./guards";
+import { withProfile, PROFILE_LEVELS, type ProfileLevel, intensityOf, isKeySession, mayFollowLong, mayPrecedeLong, roomBesideLong, activeGuards } from "./guards";
 
 /** A small seeded random generator (mulberry32), so a failing case can be run again from its seed. */
 export function rng(seed: number) {
@@ -109,7 +110,8 @@ export function checkBlock(c: StressCase, s: BlockSuggestion): Breach[] {
     for (let k = 1; k < keys.length; k++) {
       const a = keys[k - 1], b = keys[k];
       if (addDays(a.date, 1) !== b.date) continue;
-      const ok = b.type === "long" && mayPrecedeLong(intensityOf(a), intensityOf(b), quals.length);
+      const roomless = !roomBesideLong(seed.runDays, weekday(runs.find((it) => it.type === "long")?.date ?? w.weekStart));
+      const ok = (b.type === "long" && mayPrecedeLong(intensityOf(a), intensityOf(b), quals.length)) || (a.type === "long" && mayFollowLong(intensityOf(a), intensityOf(b), roomless));
       if (!ok && seed.runDays.length >= 3) add("hard.adjacent", w.weekStart, `${a.type} ${a.date} then ${b.type} ${b.date}`);
     }
     // The quality budget, a lighter week lighter than the build week before it.

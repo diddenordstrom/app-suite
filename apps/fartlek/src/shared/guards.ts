@@ -175,3 +175,26 @@ export function canSpace(runDays: readonly number[], longDay: number, k: number,
   };
   return pick(0, []);
 }
+
+/** Weekdays next to each other around the week (0 = Sunday). */
+const nextTo = (a: number, b: number) => { const d = (((a - b) % 7) + 7) % 7; return d === 1 || d === 6; };
+
+/**
+ * Whether a run day off the long run's neighbours is left for a quality session (weekdays, the week as a cycle). Not with three
+ * run days in a row and the long run in the middle.
+ */
+export const roomBesideLong = (runDays: readonly number[], longDay: number) => runDays.some((d) => d !== longDay && !nextTo(d, longDay));
+
+/**
+ * The second exception to hard next to hard (agreed with the owner on 2026-12-13): when the run days leave no room beside the long
+ * run, a quality session goes the day *after* an all-easy long run, never the day before it, so the long run is run on fresh
+ * legs and the easy long run is the warm-up day before the session. The quality session is never struck for it.
+ */
+export const mayFollowLong = (long: IntensityClass, quality: IntensityClass, roomless: boolean) => roomless && long === "easy" && quality !== "easy";
+
+/**
+ * On `maxDays` run days or fewer, an easy run squeezed between a quality session and the long run (or another key session) the
+ * next day is an active recovery run: at most `min` minutes at easy pace (`fallbackKm` without one), the rest of its km going to
+ * the week's other easy runs.
+ */
+export const RECOVERY_RUN = { min: 30, fallbackKm: 4, maxDays: 3 } as const;

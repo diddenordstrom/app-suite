@@ -470,3 +470,19 @@ describe("a marathon plan's weekly growth (docs/decisions/fartlek-marathon-weekl
     expect(marathonWeekCap([60, 62, 43], 60).cap).toBeGreaterThan(weekCap([60, 62, 43]));
   });
 });
+
+describe("three run days in a row (docs/decisions/fartlek-training-styles.md)", () => {
+  const types = (items: { date: string; type: string; recovery?: boolean }[]) =>
+    items.filter((i) => i.type !== "cross" && i.type !== "strength").map((i) => `${dayOf(i.date)}:${i.recovery ? "recovery" : i.type}`);
+  it("puts the threshold session the day after an all-easy long run in the middle, never the day before it", () => {
+    const items = build(seed({ runDays: [1, 2, 3], longRunDay: 2 }), shape({ km: 30, longKm: 12 }));
+    expect(types(items)).toEqual(["1:easy", "2:long", "3:threshold"]);
+    expect(evaluate(seed({ runDays: [1, 2, 3], longRunDay: 2 }), items).adjacent).toBe(false);
+  });
+  it("keeps the threshold session and makes the run between it and the long run a short active recovery", () => {
+    const items = build(seed({ runDays: [4, 5, 6], longRunDay: 6 }), shape({ km: 30, longKm: 12 }));
+    expect(types(items)).toEqual(["4:threshold", "5:recovery", "6:long"]);
+    // 30 minutes at the easy pace of 5:30, in half km: 5.5 km at most.
+    expect(items.find((i) => i.recovery)!.km).toBeLessThanOrEqual(5.5);
+  });
+});

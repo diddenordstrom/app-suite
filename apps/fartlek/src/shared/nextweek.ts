@@ -7,7 +7,7 @@ import { easyPaceOf, stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_M
 import type { SessionView } from "./compliance";
 import type { Threshold } from "./types";
 import { longShareAt, tune } from "./tuning";
-import { activeGuards, intensityOf, isKeySession, loadKm, longLimits, mayPrecedeLong, qualityShareFor, type IntensityClass } from "./guards";
+import { activeGuards, intensityOf, isKeySession, loadKm, longLimits, mayFollowLong, mayPrecedeLong, qualityShareFor, roomBesideLong, type IntensityClass } from "./guards";
 import { floorHalf, half, r1, r2 } from "./num";
 
 
@@ -315,6 +315,8 @@ export interface SuggestItem {
   blueprint?: string | null;
   /** A second session on a day that already has one (an easy run after gym): `markDoubles` sets it. */
   double?: boolean;
+  /** An active recovery run: short, the day after a quality session with a key session the day after it (guards.ts `RECOVERY_RUN`). */
+  recovery?: boolean;
 }
 
 /** The short easy run of a double, after gym or cross-training. */
@@ -639,6 +641,8 @@ export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
   const longKm = r1(runs.filter((it) => it.type === "long").reduce((s, it) => s + it.km, 0));
   const byDay = days.map((d) => items.find((it) => it.date === d && isKeySession(it)));
   const quals = runs.filter((it) => it.type === "threshold");
+  const { longDay } = daysOf(seed);
+  const roomless = !roomBesideLong(seed.runDays.length ? seed.runDays : [seed.longRunDay], weekday(longDay));
   const hardCount = quals.length;
   const thrKm = runs.filter((it) => it.type === "threshold").reduce((s, it) => s + workKm(it, seed.refs), 0);
   const acwr = chronic > 0 && seed.kmBefore.some((k) => k > 0) ? r2(km / chronic) : null;
@@ -657,7 +661,8 @@ export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
     qualityShare: km ? r2(thrKm / km) : 0,
     qualityOver: qualityLoadKm(quals, seed.refs) > qualityCapKm(km, seed.refs, quals.map(intensityOf)) + 0.05,
     hard: runs.filter((it) => it.type === "threshold").length,
-    adjacent: byDay.some((h, i) => (i > 0 ? !!h && !!byDay[i - 1] && !(h.type === "long" && mayPrecedeLong(intensityOf(byDay[i - 1]!), intensityOf(h), hardCount)) : !!h && !!seed.hardBefore)), state,
+    adjacent: byDay.some((h, i) => (i > 0 ? !!h && !!byDay[i - 1] && !(h.type === "long" && mayPrecedeLong(intensityOf(byDay[i - 1]!), intensityOf(h), hardCount))
+      && !(byDay[i - 1]!.type === "long" && mayFollowLong(intensityOf(byDay[i - 1]!), intensityOf(h), roomless)) : !!h && !!seed.hardBefore)), state,
   };
 }
 
@@ -874,7 +879,7 @@ export function addStrides(items: SuggestItem[], refs: StepRefs, perWeek: number
   let left = perWeek;
   for (const it of [...items].sort((a, b) => a.date.localeCompare(b.date))) {
     if (left <= 0) break;
-    if (it.type !== "easy" || it.steps || it.double) continue;
+    if (it.type !== "easy" || it.steps || it.double || it.recovery) continue;
     const base = Math.floor((it.km - extra) * 10 + 1e-9) / 10;
     if (base < NEXT.easyMinKm) continue;
     it.steps = withStrides({ km: base });

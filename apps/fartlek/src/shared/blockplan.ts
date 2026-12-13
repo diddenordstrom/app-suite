@@ -11,6 +11,7 @@ import { awayRoles, type AwayWeek } from "./away";
 import { longTrack, wipOf, type LongTrack, type OtherRun } from "./raceplan";
 import { floorHalf, r1 } from "./num";
 import { build, progressOf, qualityWeek, styleLong } from "./distribute";
+import { roomBesideLong } from "./guards";
 import { guardLongKm, recoveryLongKm, BLOCK, evaluateBlock, floorFor, recoveryRoles, recoveryRow, volumes, type RecoveryRace, type RecoveryRow, type Tolerance, type WeekRole } from "./governor";
 
 // The volume side lives in the governor (docs/decisions/fartlek-training-styles.md, step 2); re-exported so callers are unchanged.
@@ -318,7 +319,8 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     const restDays = afterRace && row!.restDays > 0 ? Array.from({ length: 7 }, (_, k) => addDays(ws.weekStart, k)).filter((d) => dayOf(d) >= 1 && dayOf(d) <= row!.restDays).map(weekday) : [];
     const runDays = restDays.length && ws.runDays.some((x) => !restDays.includes(x)) ? ws.runDays.filter((x) => !restDays.includes(x)) : ws.runDays;
     const fitted = sub ? { thr, sub, short } : { thr: withinQuality(thr, qKm, seed.refs), sub: null, short: null };
-    const tempo = shape.tempo && !v.lighter && thr.length === 1 && !fitted.sub && !phase ? seed.tempoPace : null;
+    // No faster finish when the quality session has to follow the long run (the governor's `mayFollowLong` wants it all easy).
+    const tempo = shape.tempo && !v.lighter && thr.length === 1 && !fitted.sub && !phase && roomBesideLong(wd.slots.map(weekday), weekday(wd.longDay)) ? seed.tempoPace : null;
     const shapeOf = (km: number, long: number | null, q: Thr[]): WeekShape => ({ km, longKm: long, tempo,
       ...(q.length ? fitted : { thr: [], sub: null, short: null }),
       maxKm, qualityMaxKm: long != null && q.length ? Math.max(NEXT.easyMinKm, (km - long) / (q.length + (fitted.sub ? 1 : 0) + (fitted.short ? 1 : 0))) : null, ...strides, ...(phased && !thrGated ? { phase: phased } : {}) });
