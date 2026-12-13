@@ -224,8 +224,8 @@ function OverloadCard({ data, overload, onIgnore, onDone }: { data: HomeData; ov
       <div className="space-y-3.5 px-4 pb-4 pt-3.5">
         <h3 className="text-sm font-semibold">{t("wr.over.title")}</h3>
         <p className="text-sm">{overload.why === "deep"
-          ? t("wr.over.deep", { low: b.lowPct, floor: overload.floor })
-          : t("wr.over.two", { a: a.lowPct, b: b.lowPct, floor: overload.floor })}</p>
+          ? t("wr.over.deep", { low: b.endPct, floor: overload.floor })
+          : t("wr.over.two", { a: a.endPct, b: b.endPct, floor: overload.floor })}</p>
         <div className="space-y-1 rounded-md border border-primary bg-accent p-3 text-accent-foreground">
           <p className="text-sm font-semibold">{t("wr.over.rec")}</p>
           <p className="text-xs">{t("wr.over.recBody")}</p>

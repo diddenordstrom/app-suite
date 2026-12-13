@@ -10,7 +10,7 @@ import { addStrides, daysFor, daysOf, DOUBLE, doubleDays, easyFloorKm, easyMaxKm
   tempoLong, thresholdSteps, type PhaseItem, type Shape as WeekShape, type SuggestItem, type Thr, type WeekSeed } from "./nextweek";
 import { addDays, weekday, type ISODate } from "./dates";
 import { half, r1 } from "./num";
-import { intensityOf, loadKm, mayPrecedeLong } from "./guards";
+import { canSpace, intensityOf, loadKm, mayPrecedeLong } from "./guards";
 import { THRESHOLD_WARM_COOL_MIN, type StepRefs, type WorkoutSteps } from "./steps";
 import { blueprintById, blueprintTag, compileSlot, type BlueprintId, type PhaseSlot, type PhaseWeek } from "./blueprints";
 import { RACE_PHASE } from "./racephase";
@@ -142,6 +142,8 @@ export interface QualityCtx {
   /** The week's km for the quality sessions: what a key-sessions week would have been. */
   fullKm: number;
   runDays: number;
+  /** The run days and the long run's day as weekdays (0 = Sunday), for the governor's spacing; absent = not checked. */
+  days?: { runDays: readonly number[]; longDay: number };
   longKm: number | null;
   maxKm: number | null;
   phase: PhaseWeek | null;
@@ -183,6 +185,10 @@ export function qualityWeek(c: QualityCtx, p: Progress): { thr: Thr[]; sub: Thr 
   // The step with the most sessions the run days allow and the week holds; else the main ladder alone.
   const steps = style.quality.steps.filter((s) => s.sessions.length > 1 && c.runDays >= s.minDays).sort((a, b) => b.minDays - a.minDays);
   for (const step of steps) {
+    // The governor: a step of several sessions only when the run days keep them apart (one controlled session may be the day
+    // before the long run).
+    const classes = step.sessions.map((id) => sessionOf(style, id).intensity);
+    if (c.days && !canSpace(c.days.runDays, c.days.longDay, step.sessions.length, mayPrecedeLong("controlled", "easy", classes.length) && classes.includes("controlled"))) continue;
     const wants = Object.fromEntries(step.sessions.map((id) => [id, wantOf(style, p, id)]));
     const at = fitStep(style, step, wants, v.km, seed.refs);
     if (!at) continue;
@@ -282,20 +288,29 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
     // The governor's one exception to hard next to hard: a controlled session the day before an all-easy long run.
     const longClass = intensityOf(items[0]);
     const nextToLong = (k: number) => mayPrecedeLong(intensityOf({ type: "threshold", steps: thr[k].steps }), longClass, free.length);
-    let best: { days: ISODate[]; gap: number; gym: number } | null = null;
+    // The day before the long run, around the week: the long run comes back on the same day, so with the long run on the week's
+    // first day the day before it is the week's last.
+    const beforeLong = (d: ISODate) => (idx(d) + 1) % 7 === idx(longDay);
+    let best: { days: ISODate[]; gap: number; adjacent: number; gym: number } | null = null;
     const pick = (chosen: ISODate[]) => {
       if (chosen.length === free.length) {
         const fixed = hardDays.map((d) => ({ d, k: -1, long: d === longDay }));
         const mine = chosen.map((d, j) => ({ d, k: free[j], long: false }));
         const all = [...fixed, ...mine];
-        let gap = Infinity;
+        let gap = Infinity, adjacent = 0;
         for (const a of mine) for (const b of all) {
           // Only the day before the long run: the day after it is for recovering.
-          if (a === b || (b.long && nextToLong(a.k) && a.d === addDays(longDay, -1))) continue;
-          gap = Math.min(gap, apart(a.d, b.d));
+          if (a === b || (b.long && nextToLong(a.k) && beforeLong(a.d))) continue;
+          const g = apart(a.d, b.d);
+          gap = Math.min(gap, g);
+          // Each pair once (two of mine are met twice).
+          if (g <= 1 && (b.k === -1 || a.k < b.k)) adjacent++;
         }
         const gym = chosen.filter(afterGym).length;
-        if (!best || gap > best.gap || (gap === best.gap && gym < best.gym)) best = { days: [...chosen], gap, gym };
+        // The widest smallest gap; when the days can't keep every hard day apart, as few hard days next to each other as they
+        // allow (the stress test found three quality sessions on three days in a row after a Monday long run, docs/decisions/
+        // fartlek-training-styles.md); then fewer days after gym; then earlier.
+        if (!best || gap > best.gap || (gap === best.gap && (adjacent < best.adjacent || (adjacent === best.adjacent && gym < best.gym)))) best = { days: [...chosen], gap, adjacent, gym };
         return;
       }
       for (const d of open) if (!chosen.includes(d)) pick([...chosen, d]);

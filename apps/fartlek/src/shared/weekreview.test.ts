@@ -105,13 +105,16 @@ describe("longRunCatchUp", () => {
 
 describe("overload", () => {
   const MON = "2026-12-14";
-  // Daily form for the two weeks before MON: `a` every day of the first, `b` of the second, one day at `dip`.
-  const series = (a: number, b: number, dip?: number) => Array.from({ length: 14 }, (_, i) => ({
-    date: addDays(MON, i - 14), formPct: i === 10 && dip != null ? dip : i < 7 ? a : b,
+  // Daily form for the two weeks before MON and MON itself: the first week ends at `a` (its Monday after is day 7), the second
+  // at `b` (MON); `dip`: one day in the middle of the second week, which never counts on its own.
+  const series = (a: number, b: number, dip?: number) => Array.from({ length: 15 }, (_, i) => ({
+    date: addDays(MON, i - 14), formPct: i === 10 && dip != null ? dip : i <= 7 ? a : b,
   }));
   it("suggests a lighter week after two weeks under the floor, or one far under it", () => {
-    expect(overloadOf(series(-32, -31), MON, -30)).toMatchObject({ why: "two", weeks: [{ lowPct: -32 }, { lowPct: -31 }] });
-    expect(overloadOf(series(-20, -25, -36), MON, -30)).toMatchObject({ why: "deep", weeks: [{ lowPct: -20 }, { lowPct: -36 }] });
+    expect(overloadOf(series(-32, -31), MON, -30)).toMatchObject({ why: "two", weeks: [{ endPct: -32 }, { endPct: -31 }] });
+    expect(overloadOf(series(-20, -36), MON, -30)).toMatchObject({ why: "deep", weeks: [{ endPct: -20 }, { endPct: -36 }] });
+    // A deep day inside a week that ends inside the band is a plan's normal mid-week dip.
+    expect(overloadOf(series(-20, -25, -38), MON, -30)).toBeNull();
   });
   it("says nothing for one week under the floor, or form inside the plan's band", () => {
     expect(overloadOf(series(-20, -33), MON, -30)).toBeNull();
@@ -119,6 +122,6 @@ describe("overload", () => {
     // A race plan's floor is deeper (−40 %): its planned depth is no overload.
     expect(overloadOf(series(-36, -38), MON, -40)).toBeNull();
     // Too little data.
-    expect(overloadOf(series(-36, -38).slice(9), MON, -30)).toBeNull();
+    expect(overloadOf(series(-36, -38).slice(0, 9), MON, -30)).toBeNull();
   });
 });

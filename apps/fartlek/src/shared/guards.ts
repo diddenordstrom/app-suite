@@ -156,3 +156,22 @@ export function qualityShareFor(classes: readonly IntensityClass[]): number {
 /** Threshold-equivalent km of a rep set: its minutes at threshold pace, weighted by how much it tires (`LOAD_WEIGHT`). */
 export const loadKm = (reps: number, min: number, intensity: IntensityClass, refs: Pick<StepRefs, "thresholdPace">) =>
   refs.thresholdPace ? (reps * min * 60 * LOAD_WEIGHT[intensity]) / refs.thresholdPace : 0;
+
+/**
+ * Whether `k` quality sessions can go on the run days (weekdays, 0 = Sunday) with no key session on a day next to another, the
+ * long run on `longDay` included and the week taken as a cycle (the long run comes back on the same day). `beforeLong`: one
+ * session may be the day before the long run (`mayPrecedeLong`). A step of several sessions is planned only when it holds.
+ */
+export function canSpace(runDays: readonly number[], longDay: number, k: number, beforeLong: boolean): boolean {
+  if (k <= 1) return true;
+  const near = (a: number, b: number) => { const d = (((a - b) % 7) + 7) % 7; return d === 1 || d === 6; };
+  const open = runDays.filter((d) => d !== longDay);
+  const ok = (chosen: number[]) => chosen.every((d, i) => chosen.every((e, j) => i === j || !near(d, e))
+    && (!near(d, longDay) || (beforeLong && (d + 1) % 7 === longDay)));
+  const pick = (from: number, chosen: number[]): boolean => {
+    if (chosen.length === k) return ok(chosen);
+    for (let i = from; i < open.length; i++) if (pick(i + 1, [...chosen, open[i]])) return true;
+    return false;
+  };
+  return pick(0, []);
+}

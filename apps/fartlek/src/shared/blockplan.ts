@@ -295,7 +295,8 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     const afterRace = !!row && v.role !== "race" && dayOf(last) > 0;
     const thrGated = afterRace && (recWeek || dayOf(ws.weekStart) < row!.thresholdFull);
     // The quality sessions: the style's, inside the governor's gate after a race and its quality budget.
-    const q = qualityWeek({ seed, v, fullKm, runDays: daysOf(ws).slots.length, longKm, maxKm, phase, gate: { gated: thrGated, short: thrGated && dayOf(last) >= row!.thresholdShort } }, progress);
+    const wd = daysOf(ws);
+    const q = qualityWeek({ seed, v, fullKm, runDays: wd.slots.length, days: { runDays: wd.slots.map(weekday), longDay: weekday(wd.longDay) }, longKm, maxKm, phase, gate: { gated: thrGated, short: thrGated && dayOf(last) >= row!.thresholdShort } }, progress);
     let thr = q.thr, sub = q.sub, short = q.short, phased = q.phased;
     // A week away with no room for quality: easy runs (and the long run, when it fits) only.
     if (aw && !aw.quality) { thr = []; sub = null; short = null; if (phased) phased = { long: phased.long, quality: [] }; }
