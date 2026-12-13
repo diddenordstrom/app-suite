@@ -1,0 +1,110 @@
+---
+title: Fartlek splits the engine into a governor and training styles, and the styles are data
+summary: One governor for every runner (how much the body tolerates, the injury guards, the outer fitting loop) and a training style as data (which sessions, how many, the long run's shape, phases) read by one generic distributor; Fartlek's own plan becomes the first style; styles are named on their own and only described as inspired by a coach's ideas; the refactor plan, step by step, with identical plans as the safety net
+type: decision
+status: accepted
+updated: 2026-12-13
+---
+
+# Fartlek splits the engine into a governor and training styles, and the styles are data
+
+Settled with the owner on 2026-12-13. The question was whether Fartlek should only track km a week and load, and let the runner pick a fixed plan (Daniels, Pfitzinger, the Norwegian method) for the sessions, the way a book plan is laid out in fixed 8, 16 or 24 weeks of shares of the runner's capacity.
+
+## The honest answer
+
+- **A fixed plan is less adaptive than the engine.** A book plan is a table: week 7 has its km and its sessions whatever happened in week 6. Everything Fartlek does on top of that (the [Monday check-in](fartlek-adaptive-engine.md), the pause that repeats a week, the too-hard dial, the 30-day long-run rule, the form floor) is what the runner of a book plan has to do in their head.
+- **A plan would not have solved what was hard.** Flat blocks, the ramp, the bisection, the form floor and the run-day question ([block progression](fartlek-block-progression.md), [form window](fartlek-form-window.md)) all sit in the volume layer: how many km, how fast it grows, how heavy it may get. The book plans have the same problem and solve it roughly ("a share of peak mileage", and the runner speaks up). That layer stays whatever chooses the sessions.
+- **But the sessions are a separate question.** Which sessions, how many, how the long run looks and which phases a block has is a philosophy. Fartlek has one hard-coded today. Making it swappable gives "train like Daniels" without a fixed plan and without losing anything adaptive.
+
+## Decided
+
+The engine becomes three parts:
+
+1. **The governor**, the same for every runner and every style. It answers *how much*: each week's km and role, the long run's ceiling, a quality budget, the gates after a race, absence, re-entry. It is also the **outer loop**: it plans a week through the style, judges form and load on the sessions that came out, and shrinks the budget when the week is too hard (today's `fitWeeks`). It has the last word: whatever the style proposes is clipped to its guards.
+2. **A training style**, which is **data, not code**. It answers *what*: the session menu (ladders and blueprints), how many quality sessions at which run days and volume, the long run's shape (its share of the week under the governor's ceiling, pace parts, a long-run track), the phases and their lengths, the default rhythm of lighter weeks. Fartlek's current plan becomes the first style, `fartlek`.
+3. **One distributor**, a generic function that reads a style and spends a week's budget: picks the sessions, sizes them, places them on the days. Never one function per style: four engines would each need the matrix, and a style the runner makes themselves would be impossible.
+
+Plain functions and types, as in the rest of the code, not classes.
+
+```ts
+// governor
+budgetFor(seed, i, history): WeekBudget        // km, role, long-run ceiling, quality budget, gates
+guard(items, budget): SuggestItem[]            // last word: clips to the guards
+fitBlock(seed, style): PlannedWeek[]           // the outer loop (today's fitWeeks + weeksFor)
+
+// style
+type Style = { id, knobs, menu, quality, long, phases, rhythm }
+
+// distributor
+distribute(budget, style, progress): { items, progress }   // progress: where the runner is on each ladder
+```
+
+### The line between them
+
+`TUNE` in [`shared/tuning.ts`](../../apps/fartlek/src/shared/tuning.ts) and the constants left out of it already draw most of the line ([block progression](fartlek-block-progression.md)): what is in `TUNE` becomes a style's knobs, what was kept out because a bad value can hurt the runner is the governor (weekly growth, the spike rule, re-entry and tolerance fade, the form bands, the long-run ceiling in km and minutes, `NEXT.qualityMax`). The threshold ladders were kept out of `TUNE` too; they move to the style, but only styles in the repo can change them until there is an editor (see the levels below). The places where both are tangled today:
+
+- **The long run** in `weeksFor` ([`shared/blockplan.ts`](../../apps/fartlek/src/shared/blockplan.ts)) is one expression mixing the spike rule and the ceiling (governor) with the share curve, the marathon share, the peak held near the race and the long-run track (style).
+- **The quality sessions** in `weeksFor`: the one-two-three session ladder logic with its run-day and share thresholds (style) next to the post-race gate and the away weeks (governor).
+- **`build` / `buildRuns`** ([`shared/nextweek.ts`](../../apps/fartlek/src/shared/nextweek.ts)): placing sessions on days is the distributor's, the gap between hard days is the governor's.
+
+### The grey zones, decided
+
+- **Lighter weeks.** The style sets the default rhythm (Fartlek 3 : 1; a Norwegian-style plan barely periodises). The governor forces a lighter week whenever form calls for one, in any style.
+- **The long run's share.** The governor sets a hard ceiling (today's 50 % at most, the km and minute ceilings, the spike rule); the style picks where under it to sit.
+- **Quality.** The governor gives a quality budget in load (or minutes per intensity class), not a number of hard sessions. The style decides whether it is one hard session or three controlled ones. Each session type carries an intensity class.
+- **Hard next to hard.** A governor rule, judged by intensity class, so controlled undertröskel reps are not "hard" in the sense of the rule. Today's exception (undertröskel the day before an all-easy long run, [second threshold](fartlek-second-threshold.md)) becomes that rule.
+- **Taper and phases.** Length and contents are the style's; the governor keeps a floor (the taper and the race-specific phase are never shortened, as in the [race plan skeleton](fartlek-race-plan-skeleton.md)).
+- **No style loosens a guard.** A style that wants a 2.5 h long run or a 24 km medium-long run gets what the governor allows. This is already the rule of the [race-specific phase](fartlek-race-specific-phase.md); it now holds for everything.
+
+### What the runner can change, in levels
+
+1. **Pick a style.** Styles ship as data in the repo.
+2. **Turn its knobs**, as Runna does: quality sessions a week, how hard they are, how often the long run has pace targets, how fast volume builds (inside the governor's growth). In practice a style of one's own, starting from a shipped one. The admin tuning panel (`engine_tuning`) is the first form of this.
+3. **A full editor** (own session menu, own phases): later, if ever. The data model should allow it from the start even without a UI.
+
+Because the governor holds for every style, a strange style of one's own can give poor training (no quality at all) but cannot raise injury risk beyond what the guards allow. That is a selling point: build what you like, Fartlek keeps you from getting hurt.
+
+### Runna for comparison
+
+Runna's custom difficulty (seen in its app, December 2026) is one generator with knobs, not several philosophies: mileage build rate, number of hard runs (0–2 a week), hard-run difficulty (share of speed in them), long-run structure (how often it has pace targets) and long-run difficulty, with presets that are combinations of them. Fartlek's style is that plus its own session menu and phases.
+
+## Names and other people's methods
+
+Fartlek never offers "Daniels' plan" or "Pfitzinger's plan". A style has its own name ("Två kvalitetspass", "Norsk tröskel", "Maraton med medellångpass") and its ⓘ may say it is *inspired by* principles described by a coach, with a line that Fartlek is not affiliated with or endorsed by them.
+
+- **Ideas are free, text and tables are not.** Training principles, intensity distributions and pace formulas from physiology are not protected by copyright; a book's text, its tables and its exact plans are. Every session, ladder and phase in a style is written for Fartlek, never copied or closely paraphrased from a book.
+- **Trademarks.** Product terms a coach's business has registered (for example "VDOT") are not used. Fartlek has its own pace model (race prediction and critical speed in [`shared/racemodels.ts`](../../apps/fartlek/src/shared/racemodels.ts)) and uses its own words for paces.
+- **Names.** A person's name in a style's name or in marketing could read as endorsement; a factual "inspired by" in the description is far safer. "The Norwegian method", "polarised" and "80/20" as general terms describe ideas, not products.
+
+This is the owner's and the session's reading, not legal advice; before a paid tier, or before a person's name is used anywhere a buyer sees first, have it checked.
+
+## Passed over
+
+- **Fixed plans in weeks.** Less adaptive than today's engine (above), and copying a book's plan would also be the legal risk.
+- **One function per style.** Four engines to test and no style of one's own.
+- **Classes** for governor and style: the code is functions and data throughout.
+
+## Refactor plan
+
+The aim of the first steps is **no change in any plan**. The [edge matrix](fartlek-edge-matrix.md) baseline only holds flags, so a stronger net comes first.
+
+0. **A golden net.** A test that runs the planning scenarios ([scenarios](fartlek-scenarios.md)) and a spread of edge-matrix roads (followed and planned ahead) and compares every planned item (date, type, km, steps, blueprint) to a committed snapshot, with a script to regenerate it on purpose. Every step below must leave it unchanged; a step that changes it is a bug or a decision of its own.
+1. **Types.** `WeekBudget`, `Style`, `Progress` and `IntensityClass` in new files `shared/governor.ts` and `shared/style.ts`; no behaviour yet.
+2. **The volume side out.** Move `volumes`, `tolerance`, the caps, `floorFor`, `evaluateBlock`, the recovery and away rules into `governor.ts` (moves, not rewrites); `budgetFor` returns what `weeksFor` reads from `Volume` today.
+3. **The long run split.** The governor's `longMaxKm` (spike, ceilings) apart from the style's choice (ladder step, share curve, marathon share, held peak, track). The expression in `weeksFor` becomes `min(style.long(...), budget.longMaxKm)`.
+4. **The quality sessions out.** The one-two-three session logic, the ladders (`NEXT.ladder`, `subLadder`, `shortLadder`), their run-day and share thresholds and the race phase's blueprints become `STYLES.fartlek` and a generic `distribute`; the ladder counters become `Progress`. `NEXT.qualityMax*` become the governor's quality budget, still in shares of the week at this step.
+5. **Placement.** `buildRuns`' day placement belongs to the distributor; the gap between hard days and the long-run day rule to the governor, by intensity class.
+6. **`TUNE` split.** Knobs that belong to a style move into `STYLES.fartlek.knobs`; the admin overrides apply to the active style's knobs. `TUNE_RANGE` keeps the ranges.
+7. **A style per runner.** A setting (`style`, default `fartlek`) read where seeds are made; no UI yet. Still identical plans for everyone.
+8. **The quality budget in load.** Turn the shares into a budget the governor can judge for any style (load or minutes per intensity class). This is the first step allowed to change plans, checked against the matrix.
+9. **A second style**, the Norwegian-inspired one first: it is closest to the undertröskel ladders that exist and tests at once that the governor holds three controlled sessions a week. Then the knobs in the UI, then the others.
+
+Each step: golden net unchanged (until 8), edge baseline unchanged, `npm run check`.
+
+## Open
+
+- The unit of the quality budget: load (the same as form), minutes per intensity class, or both.
+- Whether the post-race and away rules are all governor, or whether a style may ask for its own return (sharpening before a B race is style today).
+- Which knobs to show in the UI first, and whether they are per style or shared.
+- Whether a style picks its own pace model, or every style uses Fartlek's.
+- How a change of style in the middle of a block is handled: the rest of the block re-planned through the [one entry](fartlek-adaptive-engine.md), shown as a diff.

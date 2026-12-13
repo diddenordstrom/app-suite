@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-13 · decision · Fartlek: a governor and training styles ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · The repo moves from MIT to FSL-1.1-MIT ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: the start wizard asks for a watch first ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: the default pair is a switch on each row ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-13 · decision · Fartlek: a best effort opens its run with the stretch shaded ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: shoes entered by hand, best efforts link to their run ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · decision · Fartlek: sync opens the new run ([log/2026-12.md](log/2026-12.md))
-- 2026-12-12 · decision · Fartlek: threshold reps in distance as a setting ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -99,6 +99,7 @@
 - [Fartlek suggests a week the runner then edits freely](decisions/fartlek-suggest-week.md): Föreslå veckan" builds one week that hasn't started from the coach's limits (form band, km ramp, one long run, at least one threshold session), shows what it tried, and hands over an editable week with live numbers; nothing is locked, the long run day is a setting _(decision · accepted · 2026-12-07)_
 - [Fartlek: a sync opens the new run when the runner pressed sync](decisions/fartlek-sync-opens-run.md): After a sync the app opens the run only when the sync button was pressed and exactly one run came in; any other sync shows a dismissable "New run" banner instead _(decision · accepted · 2026-12-12)_
 - [Fartlek Home starts with "Idag", and suggests only when something happened](decisions/fartlek-today.md): Today's form and today's session in one card with the reasons behind ⓘ; a missed run can be moved or struck (and its km spread); low form on a key session asks how the body feels; week ring and list merged _(decision · accepted · 2026-11-12)_
+- [Fartlek splits the engine into a governor and training styles, and the styles are data](decisions/fartlek-training-styles.md): One governor for every runner (how much the body tolerates, the injury guards, the outer fitting loop) and a training style as data (which sessions, how many, the long run's shape, phases) read by one generic distributor; Fartlek's own plan becomes the first style; styles are named on their own and only described as inspired by a coach's ideas; the refactor plan, step by step, with identical plans as the safety net _(decision · accepted · 2026-12-13)_
 - [Fartlek moves between screens with view transitions](decisions/fartlek-transitions.md): Which transitions Fartlek has (tab crossfade, activity title morph, sliding weeks, gliding pill, readiness count-up, press feedback), how they are built, how taps during a transition are kept, and why they stay short and switch off with reduced motion _(decision · accepted · 2026-12-03)_
 - [Fartlek carries high volume with run-day doubles, caps the long run's share by run days, and stops the race plan's line over the proven peak](decisions/fartlek-volume-doubles.md): A new doubles mode "runs" puts a short easy second run (8 km) on run days when the week doesn't fit; the long run is at most 45/40/35 % of a week of 30 km+ on 3/4/5+ run days (40 % in a marathon plan's build week, 50 % on a long-run target or before the taper); a race plan's line stops 20 % over the proven peak at the plan's start, or 30 km less a tenth of it, whichever is more _(decision · accepted · 2026-12-10)_
 - [Fartlek workouts to the watch via intervals.icu](decisions/fartlek-watch-push.md): Structured workouts reach the Garmin watch through intervals.icu (API key now, OAuth later), not a .FIT download; how the push works and what it needs on the intervals.icu side _(decision · accepted · 2026-11-13)_
