@@ -128,7 +128,7 @@ const code = (it: SuggestItem) => {
 };
 
 /** An item with its weekday (0 = Sunday) and its steps' hash: `3:T9[3x8]#a1b2c3`. */
-const planCode = (it: SuggestItem) => `${weekday(it.date)}:${code(it)}${it.steps ? `#${createHash("sha1").update(JSON.stringify(it.steps)).digest("hex").slice(0, 6)}` : ""}`;
+export const planCode = (it: SuggestItem) => `${weekday(it.date)}:${code(it)}${it.steps ? `#${createHash("sha1").update(JSON.stringify(it.steps)).digest("hex").slice(0, 6)}` : ""}`;
 
 export async function simulate(input: SimInput): Promise<SimResult> {
   const db = createDb(":memory:");

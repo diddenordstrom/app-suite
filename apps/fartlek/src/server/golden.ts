@@ -12,6 +12,8 @@
  */
 import { runEdge, RACES, RUNNERS, roadId } from "./edgecases";
 import { runScenario, SCENARIOS } from "./scenarios";
+import { planCode } from "./simulate";
+import type { SuggestItem } from "../shared/nextweek";
 import type { ISODate } from "../shared/dates";
 
 /** A fixed Wednesday for the scenarios (as scenarios.test.ts), and the Monday after the next one for the edge roads. */
@@ -41,12 +43,25 @@ export async function goldenEdge(name: string): Promise<string> {
   return out.join("\n");
 }
 
-/** Every planning scenario as stable JSON: what "Föreslå veckan", "Föreslå block" and "Skapa block" made of it. */
+/** An item as its plan code, anywhere in a value (`J`), so a scenario's weeks read as lines and not as nested JSON. */
+const isItem = (v: unknown): v is SuggestItem => typeof v === "object" && v !== null && "date" in v && "type" in v && "km" in v && "steps" in v;
+const J = (v: unknown) => JSON.stringify(v, (_, x: unknown) => (isItem(x) ? planCode(x) : x));
+
+/** Every planning scenario: what "Föreslå veckan", "Föreslå block" and "Skapa block" made of it, a line per part and per week. */
 export async function goldenScenarios(): Promise<string> {
   const out: string[] = [];
   for (const sc of SCENARIOS) {
     const r = await runScenario(sc, GOLDEN_TODAY);
-    out.push(`## ${sc.name}`, JSON.stringify({ ...r, scenario: undefined }, null, 1), "");
+    out.push(`## ${sc.name}`, `week ${J(r.week)}`, `weekStart ${r.weekStart}`, ...r.blocks.map((b) => `block ${J(b)}`));
+    if (r.race) {
+      const { weeks, ...rest } = r.race;
+      out.push(`race ${J(rest)}`, ...weeks.map((w) => `race.week ${J(w)}`));
+    }
+    if (r.road) {
+      const { weeks, ...rest } = r.road;
+      out.push(`road ${J(rest)}`, ...weeks.map((w) => `road.week ${J(w)}`));
+    }
+    out.push("");
   }
   return out.join("\n");
 }
