@@ -68,6 +68,13 @@ describe("the runner's own shoes", () => {
     expect((await shoes(app)).find((s) => s.id === other)).toMatchObject({ km: 0, runs: 0 });
     expect((await app.request("/api/activities/garmin:2/shoe", send({ shoeId: "garmin:someone-elses" }, "PUT"))).status).toBe(400);
 
+    // A retired pair is no longer offered, except on a run that was done in it, so that run still shows its pair.
+    await app.request("/api/activities/garmin:2/shoe", send({ shoeId: other }, "PUT"));
+    await app.request(`/api/shoes/${other}`, send({ name: "Other", retired: true }, "PUT"));
+    const opts = async (id: string) => ((await (await app.request(`/api/activities/${id}`)).json()) as typeof d).shoe.options.map((o) => o.id);
+    expect(await opts("garmin:1")).toEqual([daily]);
+    expect((await opts("garmin:2")).sort()).toEqual([daily, other].sort());
+
     // Deleting the pair leaves the run, without a pair.
     await app.request(`/api/shoes/${daily}`, { method: "DELETE", headers: { origin: ORIGIN } });
     d = await (await app.request("/api/activities/garmin:1")).json() as typeof d;

@@ -158,7 +158,7 @@ function PreferencesCard() {
 /** Equipment: shoes for now (docs/decisions/fartlek-manual-shoes.md). */
 function EquipmentCard() {
   return (
-    <Card id="equipment" className="space-y-4">
+    <Card id="equipment" className="scroll-mt-4 space-y-4">
       <CardTitle>{t("equip.title")}</CardTitle>
       <ShoesSection />
     </Card>

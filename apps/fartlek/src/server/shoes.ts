@@ -148,6 +148,16 @@ export function shoeOfRun(db: Db, userId: number, activityId: string): string | 
     .where(and(eq(t.activityShoes.userId, userId), eq(t.activityShoes.activityId, activityId))).get()?.id ?? null;
 }
 
+/**
+ * What a run's page shows for shoes: the pair it was done in and the pairs to choose from, with their km. The choices are
+ * the runner's own pairs that are not retired, plus the run's own pair when it has been retired since, so it still shows.
+ */
+export function runShoeChoice(db: Db, userId: number, activityId: string): { id: string | null; options: { id: string; name: string; km: number }[] } {
+  const id = shoeOfRun(db, userId, activityId);
+  const options = listShoes(db, userId).filter((s) => s.source === MANUAL && (!s.retired || s.id === id)).map((s) => ({ id: s.id, name: s.name, km: s.km }));
+  return { id, options };
+}
+
 /** Pick the pair for a run, or null to clear it. False when the pair isn't one of the runner's manual pairs. */
 export function setRunShoe(db: Db, userId: number, activityId: string, shoeId: string | null): boolean {
   if (shoeId == null) {

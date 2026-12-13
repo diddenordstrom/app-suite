@@ -188,7 +188,7 @@ export function activityRoutes(db: Db, config: Config) {
       durability: a.isRun ? durability(stream) : null,
       weather: getWeather(db, ctx.userId, a.id),
       efforts: effortsOfRun(db, ctx.userId, a.id),
-      shoe: { id: shoes.shoeOfRun(db, ctx.userId, a.id), options: shoes.listShoes(db, ctx.userId).filter((s) => s.source === "manual" && !s.retired).map((s) => ({ id: s.id, name: s.name })) },
+      shoe: shoes.runShoeChoice(db, ctx.userId, a.id),
       planned: plannedFor(ctx, a),
       ...raceCandidate(ctx, a.id),
     });

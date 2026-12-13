@@ -91,8 +91,8 @@ export interface ActivityDetail {
   durability: Durability | null;
   /** The weather during the run (the weather add-on); null when it is off or has none. */
   weather: import("./weatheraddon").RunWeather | null;
-  /** The pair the run was done in, and the pairs to choose from (the runner's own, not retired). */
-  shoe: { id: string | null; options: { id: string; name: string }[] };
+  /** The pair the run was done in, and the pairs to choose from (the runner's own, not retired, plus the run's own) with their km. */
+  shoe: { id: string | null; options: { id: string; name: string; km: number }[] };
   /** The run's best efforts (fastest time per distance, best distance per duration) with where each starts, s into the activity. */
   efforts: { distances: { distanceM: number; timeS: number; startS: number; gapTimeS: number | null; fine: boolean }[]; durations: { durationS: number; distanceM: number; startS: number }[] };
   /** The workout this run counts for; `match` when it has steps. */

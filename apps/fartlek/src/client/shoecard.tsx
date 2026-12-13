@@ -1,12 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useSettings } from "./prefs";
+import { useFmt, useSettings } from "./prefs";
 import { todayIn } from "@/shared/dates";
 import { api, useAction, useApi } from "./http";
-import { Badge, BusyButton, Button, ErrorText, Field, Input } from "./ui";
+import { Badge, BusyButton, Button, cn, ErrorText, Field, Input } from "./ui";
 import { fmtDay } from "./bits";
 import { t } from "./i18n";
-import type { ShoeRow } from "./types";
+import type { ActivityDetail, ShoeRow } from "./types";
 
 interface Estimate { km: number; runs: number; firstRun: string | null }
 
@@ -22,6 +22,9 @@ const km = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")))
 export function ShoesSection() {
   const { data, reload } = useApi<ShoeRow[]>("/shoes");
   const [form, setForm] = useState<Form | null>(null);
+  // A run's "Skor" chip links to /settings#equipment: scroll there once the pairs are in, so the cards above have their height.
+  const loaded = data != null;
+  useEffect(() => { if (loaded && location.hash === "#equipment") document.getElementById("equipment")?.scrollIntoView({ block: "start" }); }, [loaded]);
   const save = useAction(async (f: Form) => {
     const now = km(f.km) ?? 0, limit = km(f.limitKm);
     if (!f.name.trim()) throw new Error(t("shoes.nameNeeded"));
@@ -119,22 +122,52 @@ export function ShoesSection() {
   );
 }
 
-/** "Skor" on a run: the pair it was done in, picked from the runner's own pairs. */
-export function RunShoe({ activityId, shoe, onChange }: { activityId: string; shoe: { id: string | null; options: { id: string; name: string }[] }; onChange: () => void }) {
+/** A shoe in outline, for the pair chip on a run. */
+function ShoeIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M3 17.5V9.2c0-.6.5-1 1.1-.9l2.4.5 1.6-2.3c.3-.4.8-.5 1.2-.2l1.8 1.3 1 2.4 5.4 1.6A3.5 3.5 0 0 1 21 14.9v2.6H3Z" />
+      <path d="M3 14.5h18M9.5 8.8l-1 1.4M11.5 10l-1 1.4" />
+    </svg>
+  );
+}
+
+const chip = "inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium";
+
+/**
+ * "Skor" on a run: a chip under the title, next to the date and type, since the pair is a fact about the run like they are.
+ * The chip is a native select underneath (the phone's own picker), showing the pair and its km; without a pair it asks
+ * for one, and with no pairs at all it is a quiet link to the settings.
+ */
+export function RunShoe({ activityId, shoe, onChange }: { activityId: string; shoe: ActivityDetail["shoe"]; onChange: () => void }) {
+  const fmt = useFmt();
   const pick = useAction((shoeId: string | null) => api(`/activities/${encodeURIComponent(activityId)}/shoe`, { method: "PUT", body: { shoeId } }), onChange);
   if (!shoe.options.length) {
-    return <p className="text-xs text-muted-foreground"><Link className="underline underline-offset-4" to="/settings#equipment">{t("shoes.addInSettings")}</Link></p>;
+    return (
+      <Link to="/settings#equipment" title={t("shoes.addInSettings")} className={cn(chip, "border-dashed border-border text-muted-foreground hover:text-foreground")}>
+        <ShoeIcon className="size-3.5" />{t("shoes.runAdd")}
+      </Link>
+    );
   }
+  const current = shoe.options.find((o) => o.id === shoe.id) ?? null;
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-muted-foreground">{t("shoes.runLabel")}</span>
-      <select
-        className="h-8 rounded-md border border-border bg-background px-2 text-sm" aria-label={t("shoes.runLabel")} value={shoe.id ?? ""} disabled={pick.busy}
-        onChange={(e) => pick.run(e.target.value || null)}
+    <div className="inline-flex flex-wrap items-center gap-2">
+      <label
+        className={cn(chip, "relative cursor-pointer focus-within:ring-2 focus-within:ring-ring",
+          current ? "border-border bg-card hover:bg-muted" : "border-dashed border-border text-muted-foreground hover:text-foreground",
+          pick.busy && "opacity-60")}
       >
-        <option value="">{t("shoes.runNone")}</option>
-        {shoe.options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-      </select>
+        <ShoeIcon className="size-3.5 text-muted-foreground" />
+        {current ? <>{current.name}<span className="font-normal text-muted-foreground tabular-nums">{fmt.dist(current.km, 0)}</span></> : t("shoes.runPick")}
+        <svg viewBox="0 0 24 24" className="size-3 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
+        <select
+          className="absolute inset-0 cursor-pointer appearance-none opacity-0" aria-label={t("shoes.runLabel")} value={shoe.id ?? ""} disabled={pick.busy}
+          onChange={(e) => pick.run(e.target.value || null)}
+        >
+          <option value="">{t("shoes.runNone")}</option>
+          {shoe.options.map((o) => <option key={o.id} value={o.id}>{o.name} ({fmt.dist(o.km, 0)})</option>)}
+        </select>
+      </label>
       <ErrorText>{pick.error}</ErrorText>
     </div>
   );

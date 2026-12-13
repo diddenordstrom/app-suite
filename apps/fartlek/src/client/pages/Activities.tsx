@@ -149,7 +149,12 @@ export function ActivityPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <ActivityHeader name={head.name} morph={morph} sub={sub}>
-          {data?.race && <div className="mt-1.5"><RaceBadge race={data.race} /></div>}
+          {data && (data.race || a?.isRun) && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {data.race && <RaceBadge race={data.race} />}
+              {a?.isRun && <RunShoe activityId={a.id} shoe={data.shoe} onChange={reload} />}
+            </div>
+          )}
         </ActivityHeader>
         {data && a?.isRun && !isManual && (
           <BusyButton variant={a.thresholdFlag ? "ghost" : "outline"} busy={flag.busy} busyLabel={`${t("activity.fetchingLaps")}…`} onClick={() => flag.run(!a.thresholdFlag)}>
@@ -243,8 +248,6 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
         <Stat label={t("easy.score")} value={data.metrics.easyScore != null && !a.thresholdFlag ? `${Math.round(data.metrics.easyScore * 100)}%` : "–"}
           sub={t("easy.zones12")} />
       </Card>
-
-      {a.isRun && <RunShoe activityId={a.id} shoe={data.shoe} onChange={reload} />}
 
       {easyVerdict && (
         <p className={cn("text-sm", easyVerdict.yes ? "font-medium text-success" : "text-muted-foreground")}>
