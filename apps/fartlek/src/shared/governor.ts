@@ -238,13 +238,18 @@ export function noLighterAfterRace(roles: WeekRole[], before: WeekRole | null = 
  * starts near it, `BLOCK.fit.slack` points deeper than where they start. A floor measured from zero is a cliff
  * for someone already tired from the week before: a block that digs 3 points deeper would be cut to key sessions only.
  */
-export const floorFor = (seed: Pick<BlockSeed, "ctl" | "atl" | "longShareFrom" | "raceDate" | "raceKind">) => {
+export const floorFor = (seed: Pick<BlockSeed, "ctl" | "atl" | "longShareFrom" | "raceDate" | "raceKind"> & Partial<BlockSeed>) => {
   // The same share as everywhere else (`formPct`: fitness under 40 counts as 40), or a low fitness reads as a deep start.
   const start = seed.ctl > 0 ? formPct(seed.ctl - seed.atl, seed.ctl) : 0;
   // A race plan's build weeks may go deeper (docs/decisions/fartlek-peak-line.md): a steady climb of 6–8 % a build week with lighter
   // weeks between sits at about −30 to −35 % at the end of a week, so −30 % would stop any climb.
   const floor = (seed.longShareFrom || seed.raceDate || seed.raceKind ? RACE_PLAN.buildFloor : COACH.floor) + activeGuards().floorShift;
-  return Math.min(floor, start - BLOCK.fit.slack);
+  // A block that starts with a week that rests (a lighter, away, taper, race or recovery week) is no longer tired when it builds:
+  // the slack for a tired start would let a run of blocks, each starting where the last ended, dig a little deeper every time
+  // (the stress test found the runner away every fourth weekend ending build weeks at −44 % in a race plan, docs/decisions/
+  // fartlek-training-styles.md).
+  const rests = seed.weeks != null && seed.startWeek != null && roleOf(seed as BlockSeed, 0) !== "build";
+  return rests ? floor : Math.min(floor, start - BLOCK.fit.slack);
 };
 
 /** Evaluate the weeks in a chain: each starts with the fitness, fatigue and km window the one before left. */
@@ -420,7 +425,7 @@ export const projectVolumes = (seed: BlockSeed) => volumes(seed, 1);
  * The long run's most share of the week by run days (3 → 45 %, 4 → 40 %, 5 and more → 35 %), from `fromKm` a week; `key`: what a
  * style may ask for at most (a week on the marathon's long-run track or right before the taper, docs/decisions/fartlek-volume-doubles.md).
  */
-export const LONG_DAY_SHARE = Object.assign((days: number) => (days <= 3 ? 0.45 : days === 4 ? 0.4 : 0.35), { key: 0.5, fromKm: 30 });
+export const LONG_DAY_SHARE = Object.assign((days: number) => (days <= 3 ? 0.45 : days === 4 ? 0.4 : 0.35), { key: 0.5, fromKm: 30, small: { km: 15, share: 0.5 } });
 
 /** A recovery week's long run (docs/decisions/fartlek-post-race-recovery.md): a share of the week, never over `RECOVERY.longMaxKm`. */
 export const recoveryLongKm = (weekKm: number) => Math.max(NEXT.easyMinKm, Math.min(RECOVERY.longMaxKm, floorHalf(weekKm * RECOVERY.longShare)));
@@ -428,13 +433,21 @@ export const recoveryLongKm = (weekKm: number) => Math.max(NEXT.easyMinKm, Math.
 /**
  * The governor's last word on a week's long run: at most a share of the week that falls with the run days (about 45 % on three
  * days, 35 % on five or more), or what the style asks for (`asked`) up to `LONG_DAY_SHARE.key`; the long run shrinks with a lower
- * week instead of holding a longest run from a bigger one. Under `LONG_DAY_SHARE.fromKm` a week is too small for a share to say
- * anything (the ladder holds it), and a recovery week has its own. None on a week away with no long-run day.
+ * week instead of holding a longest run from a bigger one. Under `LONG_DAY_SHARE.fromKm` the share rises toward `small.share`;
+ * a recovery week has its own. None on a week away with no long-run day.
  */
-export function guardLongKm(km: number | null, w: { recovery: boolean; fullKm: number; runDays: number; asked: number; away: AwayWeek | null }): number | null {
-  if (km != null && !w.recovery && w.fullKm >= LONG_DAY_SHARE.fromKm) {
+export function guardLongKm(km: number | null, w: { recovery: boolean; build?: boolean; fullKm: number; runDays: number; asked: number; away: AwayWeek | null }): number | null {
+  if (km != null && !w.recovery) {
     const most = Math.max(LONG_DAY_SHARE(w.runDays), Math.min(w.asked, LONG_DAY_SHARE.key));
-    km = Math.min(km, Math.max(NEXT.easyMinKm, Math.round(w.fullKm * most * 2) / 2));
+    // Under `fromKm` the share may rise in a straight line to `small.share` at `small.km`: a small week's long run is a bigger part
+    // of it, but never most of it. Before, nothing held it there, so after a near-empty week a long run held at the longest of 30
+    // days could be bigger than the whole week (the stress test: a 24.5 km long run in a 22 km week), and a 26 km week could
+    // have a longer long run than a 33 km one.
+    const S = LONG_DAY_SHARE.small;
+    // Only in a build week: a lighter, taper or race week already holds its long run to its own share of the week.
+    const share = w.fullKm >= LONG_DAY_SHARE.fromKm || w.build === false ? (w.fullKm >= LONG_DAY_SHARE.fromKm ? most : Infinity)
+      : Math.max(most, most + (S.share - most) * Math.min(1, (LONG_DAY_SHARE.fromKm - w.fullKm) / (LONG_DAY_SHARE.fromKm - S.km)));
+    km = Math.min(km, Math.max(NEXT.easyMinKm, Math.round(w.fullKm * share * 2) / 2));
   }
   return w.away && w.away.longRunDay == null ? null : km;
 }

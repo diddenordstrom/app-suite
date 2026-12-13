@@ -26,13 +26,13 @@ block {"weeks":4,"km":[38,40.5,43,30],"state":"ok","chosen":"volume","deepestPct
 week {"chosen":"volume","km":19.5,"items":"E4.5 T5.1 E4.4 L5.5","why":"long 5.5 (spike, from 5.1), thr 2x5, re-entry to 41.9","form":-1.9,"formPct":-4.8,"state":"under","growth":0.3}
 weekStart 2026-11-23
 block {"weeks":2,"km":[19.5,24.2],"state":"ok","chosen":"volume","deepestPct":-12.7}
-block {"weeks":4,"km":[19.5,24.2,27.8,21],"state":"ok","chosen":"volume","deepestPct":-17.9}
+block {"weeks":4,"km":[19.5,24.2,27.8,19.4],"state":"ok","chosen":"volume","deepestPct":-17.9}
 
 ## beginner
 week {"chosen":"volume","km":12.4,"items":"E3.5 T4.4 L4.5","why":"long 4.5 (spike, from 4.1), thr 2x5","form":-5.5,"formPct":-13.8,"state":"ok","growth":0.02}
 weekStart 2026-11-23
 block {"weeks":2,"km":[12.4,14],"state":"ok","chosen":"volume","deepestPct":-14.2}
-block {"weeks":4,"km":[12.4,14,15.2,12],"state":"ok","chosen":"volume","deepestPct":-15.3}
+block {"weeks":4,"km":[12.4,14,15,12],"state":"ok","chosen":"volume","deepestPct":-14.6}
 
 ## race in 5
 week {"chosen":"volume","km":31.5,"items":"E5.5 T9.4 E5.6 L11","why":"long 11 (step, from 10.2), thr 3x8","form":-6.6,"formPct":-16.5,"state":"ok","growth":0.05}
@@ -226,11 +226,11 @@ race.week {"weekStart":"2026-12-14","lighter":true,"role":"recovery","reentry":f
 ## after a half, late
 week {"chosen":"volume","km":30.5,"items":"E6.5 T8.3 E6.7 L9","why":"long 15.5 (step, from 13.9), thr 3x6","form":-0.7,"formPct":-1.7,"state":"under","growth":-0.21}
 weekStart 2026-11-23
-race {"roles":"rbbb","km":[30.5,37.7,41.7,45.1],"chunks":"","now":0,"raceForm":null,"state":"ok","warnings":null,"doneKm":0,"ctl":[28.6,30.5],"deepestPct":-20.8,"startPct":-5,"lighterFirst":null}
+race {"roles":"rbbb","km":[30.5,37.7,40.7,43.7],"chunks":"","now":0,"raceForm":null,"state":"ok","warnings":null,"doneKm":0,"ctl":[28.6,30.1],"deepestPct":-18.9,"startPct":-5,"lighterFirst":null}
 race.week {"weekStart":"2026-11-23","lighter":true,"role":"recovery","reentry":false,"cap":40.9,"targetKm":30.5,"items":["2:E6.5s#c17714","4:T8.3[3x6]#d90d9a","6:E6.7s#8737f9","0:L9"]}
 race.week {"weekStart":"2026-11-30","lighter":false,"role":"build","reentry":true,"cap":46.2,"targetKm":46,"items":["2:E9s#07e5a9","4:T9.7[3x8]#eceec7","6:E9s#07e5a9","0:L10"]}
-race.week {"weekStart":"2026-12-07","lighter":false,"role":"build","reentry":true,"cap":49.1,"targetKm":49,"items":["2:E10s#257f78","4:T10.7[3x10]#5a7f76","6:E10s#257f78","0:L11"]}
-race.week {"weekStart":"2026-12-14","lighter":false,"role":"build","reentry":false,"cap":53.9,"targetKm":53.5,"items":["2:E11s#b916c2","4:T11.1[3x10]#d149ea","6:E11s#b916c2","0:L12"]}
+race.week {"weekStart":"2026-12-07","lighter":false,"role":"build","reentry":true,"cap":49.1,"targetKm":49,"items":["2:E10s#257f78","4:T9.7[3x8]#eceec7","6:E10s#257f78","0:L11"]}
+race.week {"weekStart":"2026-12-14","lighter":false,"role":"build","reentry":false,"cap":53.9,"targetKm":53.5,"items":["2:E11s#b916c2","4:T9.7[3x8]#eceec7","6:E11s#b916c2","0:L12"]}
 
 ## marathon in 20
 week {"chosen":"volume","km":48,"items":"E7 E7 T9.9 E7.1 L17","why":"long 17 (step, from 15.6), thr 3x8","form":-8,"formPct":-20.1,"state":"ok","growth":0.07}

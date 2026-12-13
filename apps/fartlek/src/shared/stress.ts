@@ -7,11 +7,12 @@
  *
  * Pure: no database, so thousands of blocks take seconds.
  *
- * What it found on its first run (2026-12-13), and what came of it: three quality sessions on three days in a row after a long
- * run on the week's first day, and two sessions on run days that can't keep them apart (fixed: `build` counts days next to each
- * other, the governor's `canSpace` drops a step the days can't space). Still found, and in the decision page's open questions:
- * a week whose run days can't hold its km gets its quality sized from the target (`quality.over`), small weeks whose key sessions
- * alone pass the target (`week.overTarget`), and a 3-day runner whose days leave no gap (`hard.adjacent`).
+ * What it found (2026-12-13) and what came of it, all in the decision page: quality sessions on days in a row (fixed in `build`
+ * and the governor's `canSpace`); blocks that started with a rest week but kept the slack of a tired start and dug deeper block by
+ * block (fixed in `floorFor`); long runs in small build weeks bigger than the week (the governor's share now rises toward half the
+ * week under 30 km); quality sized from km the run days can't hold (sized from what they hold). Still open: a 3-day runner whose
+ * days leave no gap (`hard.adjacent`), small weeks whose key sessions alone pass the target (`week.overTarget`), quality in weeks
+ * the days hold 85–100 % of (`quality.over`), and a stricter profile that now and then plans a little more load.
  */
 import { addDays, weekday, type ISODate } from "./dates";
 import { evaluateBlock, floorFor, suggestBlock, tolerance, weekKm, type BlockSeed, type BlockSuggestion } from "./blockplan";

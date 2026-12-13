@@ -258,12 +258,14 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
   items.push({ date: longDay, type: "long", km: longSteps ? stepsKm(longSteps, seed.refs) : longKm, durationMin: null, steps: longSteps, ...(phaseLong ? { blueprint: phaseLong.blueprint } : {}) });
   if (slots.length === 1) return items;
 
+  // A quality session's most km: the spike rule, and the room the week leaves (a small week's warm-up and cool-down shorten first).
+  const qMax = shape.qualityMaxKm != null ? Math.min(shape.maxKm ?? Infinity, shape.qualityMaxKm) : shape.maxKm;
   // The phase's quality sessions come first, then the threshold ones, on the run days furthest from the hard days.
   const quals: (PhaseItem & { date?: ISODate })[] = [
     ...(shape.phase?.quality ?? []),
-    ...shape.thr.map((s) => ({ steps: thresholdFor(s, seed.refs, shape.maxKm), blueprint: "" })),
-    ...(shape.sub ? [{ steps: thresholdFor(shape.sub, seed.refs, shape.maxKm, true), blueprint: "" }] : []),
-    ...(shape.short ? [{ steps: thresholdFor(shape.short, seed.refs, shape.maxKm, true), blueprint: "" }] : []),
+    ...shape.thr.map((s) => ({ steps: thresholdFor(s, seed.refs, qMax), blueprint: "" })),
+    ...(shape.sub ? [{ steps: thresholdFor(shape.sub, seed.refs, qMax, true), blueprint: "" }] : []),
+    ...(shape.short ? [{ steps: thresholdFor(shape.short, seed.refs, qMax, true), blueprint: "" }] : []),
   ].slice(0, Math.max(0, slots.length - 1));
   const thr = quals;
   const others = slots.filter((d) => d !== longDay);

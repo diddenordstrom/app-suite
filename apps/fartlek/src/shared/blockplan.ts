@@ -258,6 +258,9 @@ interface Shape { scale: number; tempo: boolean }
  * longest run before it (the weeks planned before it count), the threshold session takes the next rung each
  * build week; the lighter week has 70 % of both.
  */
+/** Quality is sized from what the run days hold when that is under this share of the week's km. */
+const HOLD_SHORT = 0.85;
+
 function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] {
   // Given km (a fitted or deepened week) feed the weeks after them, so a taper is a share of the peak that is planned.
   const vols = volumes(seed, shape.scale, kms ?? []);
@@ -289,14 +292,23 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     // governor's last word (docs/decisions/fartlek-training-styles.md).
     const prevKm = i > 0 ? vols[i - 1].fullKm ?? vols[i - 1].km : 0;
     const sl = styleLong({ seed, v, prevKm, ws, longest, any, track });
-    const longKm = guardLongKm(sl.cap(recWeek ? recoveryLongKm(fullKm) : sl.base), { recovery: recWeek, fullKm, runDays: ws.runDays.length, asked: sl.asked, away: aw });
+    const longKm = guardLongKm(sl.cap(recWeek ? recoveryLongKm(fullKm) : sl.base), { recovery: recWeek, build: v.role === "build", fullKm, runDays: ws.runDays.length, asked: sl.asked, away: aw });
     const maxKm = any > 0 ? spikeMax(any) : null;
     // After the race: until the full threshold gate only the short session, and none before the short gate.
     const afterRace = !!row && v.role !== "race" && dayOf(last) > 0;
     const thrGated = afterRace && (recWeek || dayOf(ws.weekStart) < row!.thresholdFull);
     // The quality sessions: the style's, inside the governor's gate after a race and its quality budget.
     const wd = daysOf(ws);
-    const q = qualityWeek({ seed, v, fullKm, runDays: wd.slots.length, days: { runDays: wd.slots.map(weekday), longDay: weekday(wd.longDay) }, longKm, maxKm, phase, gate: { gated: thrGated, short: thrGated && dayOf(last) >= row!.thresholdShort } }, progress);
+    // Quality is sized from what the run days can hold, when that is less than the week's km: a week of two run days can't carry
+    // 45 km, and a threshold session fitted to 45 km is a quarter of what it does carry (the stress test). A key-sessions week
+    // away keeps its size from the week it would have been.
+    const holdKm = aw?.keyOnly ? fullKm : weekKm(build(ws, { km: v.km, longKm, tempo: null, thr: [], sub: null, short: null, maxKm }));
+    // Only when the days fall well short (`HOLD_SHORT`): without its quality sessions a week of long easy runs reads a little short
+    // of what it holds with them, which must not hold a ladder back.
+    const qKm = holdKm < fullKm * HOLD_SHORT ? holdKm : fullKm;
+    const qv = qKm < v.km ? { ...v, km: qKm } : v;
+    // The race phase's blueprints keep the week's own size: they have fallbacks and holds of their own for a week that can't carry them.
+    const q = qualityWeek({ seed, v: qv, fullKm, runDays: wd.slots.length, days: { runDays: wd.slots.map(weekday), longDay: weekday(wd.longDay) }, longKm, maxKm, phase, gate: { gated: thrGated, short: thrGated && dayOf(last) >= row!.thresholdShort } }, progress);
     let thr = q.thr, sub = q.sub, short = q.short, phased = q.phased;
     // A week away with no room for quality: easy runs (and the long run, when it fits) only.
     if (aw && !aw.quality) { thr = []; sub = null; short = null; if (phased) phased = { long: phased.long, quality: [] }; }
@@ -305,11 +317,11 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     // The rest days after the race are not run days, so the week's runs land on the days left (gateAfterRace still drops any).
     const restDays = afterRace && row!.restDays > 0 ? Array.from({ length: 7 }, (_, k) => addDays(ws.weekStart, k)).filter((d) => dayOf(d) >= 1 && dayOf(d) <= row!.restDays).map(weekday) : [];
     const runDays = restDays.length && ws.runDays.some((x) => !restDays.includes(x)) ? ws.runDays.filter((x) => !restDays.includes(x)) : ws.runDays;
-    const fitted = sub ? { thr, sub, short } : { thr: withinQuality(thr, fullKm, seed.refs), sub: null, short: null };
+    const fitted = sub ? { thr, sub, short } : { thr: withinQuality(thr, qKm, seed.refs), sub: null, short: null };
     const tempo = shape.tempo && !v.lighter && thr.length === 1 && !fitted.sub && !phase ? seed.tempoPace : null;
     const shapeOf = (km: number, long: number | null, q: Thr[]): WeekShape => ({ km, longKm: long, tempo,
       ...(q.length ? fitted : { thr: [], sub: null, short: null }),
-      maxKm, ...strides, ...(phased && !thrGated ? { phase: phased } : {}) });
+      maxKm, qualityMaxKm: long != null && q.length ? Math.max(NEXT.easyMinKm, (km - long) / (q.length + (fitted.sub ? 1 : 0) + (fitted.short ? 1 : 0))) : null, ...strides, ...(phased && !thrGated ? { phase: phased } : {}) });
     const whole = aw && (!aw.runDays.length || v.km <= 0) ? [] : awayFit(build(runDays === ws.runDays ? ws : { ...ws, runDays }, shapeOf(v.km, longKm, thr)), aw);
     let built = whole;
     if (i === 0 && seed.done) {

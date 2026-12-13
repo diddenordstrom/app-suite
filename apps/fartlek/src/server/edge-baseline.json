@@ -1,11 +1,9 @@
 {
  "beginner-0|half|8|run": [
-  "longLow",
-  "raceForm"
+  "longLow"
  ],
  "beginner-0|half|8|ahead": [
-  "longLow",
-  "raceForm"
+  "longLow"
  ],
  "beginner-0|half|12|run": [
   "longLow"
@@ -13,12 +11,8 @@
  "beginner-0|half|12|ahead": [
   "longLow"
  ],
- "beginner-0|half|16|run": [
-  "longShare"
- ],
- "beginner-0|half|16|ahead": [
-  "longShare"
- ],
+ "beginner-0|half|16|run": [],
+ "beginner-0|half|16|ahead": [],
  "beginner-0|half|20|run": [],
  "beginner-0|half|20|ahead": [],
  "beginner-0|half|28|run": [],
@@ -673,24 +667,14 @@
  "weekends|half|8|ahead": [],
  "weekends|half|12|run": [],
  "weekends|half|12|ahead": [],
- "weekends|half|16|run": [
-  "deep"
- ],
- "weekends|half|16|ahead": [
-  "deep"
- ],
- "weekends|half|20|run": [
-  "deep"
- ],
- "weekends|half|20|ahead": [
-  "deep"
- ],
+ "weekends|half|16|run": [],
+ "weekends|half|16|ahead": [],
+ "weekends|half|20|run": [],
+ "weekends|half|20|ahead": [],
  "weekends|half|28|run": [
-  "deep",
   "raceForm"
  ],
  "weekends|half|28|ahead": [
-  "deep",
   "raceForm"
  ],
  "weekends|half|40|run": [
@@ -711,32 +695,20 @@
   "jump",
   "longLow"
  ],
- "weekends|marathon|16|run": [
-  "deep"
- ],
- "weekends|marathon|16|ahead": [
-  "deep"
- ],
- "weekends|marathon|20|run": [
-  "deep"
- ],
- "weekends|marathon|20|ahead": [
-  "deep"
- ],
+ "weekends|marathon|16|run": [],
+ "weekends|marathon|16|ahead": [],
+ "weekends|marathon|20|run": [],
+ "weekends|marathon|20|ahead": [],
  "weekends|marathon|28|run": [
-  "deep",
   "raceForm"
  ],
  "weekends|marathon|28|ahead": [
-  "deep",
   "raceForm"
  ],
  "weekends|marathon|40|run": [
-  "deep",
   "raceForm"
  ],
  "weekends|marathon|40|ahead": [
-  "deep",
   "raceForm"
  ],
  "misses|half|8|run": [],

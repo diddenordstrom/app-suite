@@ -843,6 +843,8 @@ export interface Shape {
   short?: Thr | null;
   /** Most km any session may have (the 30-day rule); null = no limit. */
   maxKm?: number | null;
+  /** Most km a quality session may have: the room the week leaves beside its long run (its warm-up and cool-down shorten first). */
+  qualityMaxKm?: number | null;
   /** Easy runs with strides this week; default NEXT.stridesPerWeek (0 in the first days after a race, docs/decisions/fartlek-post-race-recovery.md). */
   strides?: number;
   /**
