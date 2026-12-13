@@ -2,6 +2,7 @@
   "name": "fartlek",
   "version": "0.1.0",
   "private": true,
+  "license": "FSL-1.1-MIT",
   "type": "module",
   "scripts": {
     "dev": "concurrently -n api,web \"npm:dev:server\" \"npm:dev:client\"",

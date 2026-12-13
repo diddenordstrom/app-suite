@@ -3,6 +3,7 @@
   "version": "0.1.7",
   "type": "module",
   "private": true,
+  "license": "FSL-1.1-MIT",
   "engines": {
     "node": ">=22.16"
   },

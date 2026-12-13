@@ -2,6 +2,7 @@
   "name": "@homelab/server-kit",
   "version": "0.0.0",
   "private": true,
+  "license": "FSL-1.1-MIT",
   "type": "module",
   "description": "Shared server pieces: sign-in (OIDC/dev/demo), demo mode, SQLite + migrations bootstrap, AES-256-GCM secrets, serving the built client with cache headers. Bundled into each app's server build, Web Push (VAPID keys, device subscriptions, daily schedule).",
   "exports": {
