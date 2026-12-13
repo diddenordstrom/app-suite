@@ -53,6 +53,43 @@ export function ShoesSection() {
   const currentDefault = data?.find((s) => s.isDefault && s.id !== form?.id) ?? null;
   const edit = (s: ShoeRow) => setForm({ id: s.id, firstUsed: "", name: s.name, model: s.model ?? "", km: s.km ? String(s.km) : "", limitKm: s.limitKm ? String(s.limitKm) : "", isDefault: s.isDefault, retired: s.retired });
 
+  const formEl = form && (
+    <div className="space-y-3 rounded-md border border-border p-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label={t("shoes.name")}><Input value={form.name} maxLength={60} onChange={(e) => set("name")(e.target.value)} placeholder={t("shoes.namePlaceholder")} /></Field>
+        <Field label={t("shoes.model")}><Input value={form.model} maxLength={60} onChange={(e) => set("model")(e.target.value)} placeholder={t("common.optional").toLowerCase()} /></Field>
+        <Field label={t("shoes.kmNow")} hint={t(form.id ? "shoes.kmNowEditHint" : "shoes.kmNowHint")}><Input inputMode="decimal" value={form.km} onChange={(e) => set("km")(e.target.value)} placeholder="0" /></Field>
+        <Field label={t("shoes.limitKm")} hint={t("shoes.limitKmHint")}><Input inputMode="decimal" value={form.limitKm} onChange={(e) => set("limitKm")(e.target.value)} placeholder={t("common.optional").toLowerCase()} /></Field>
+      </div>
+      {!form.id && (
+        <div className="space-y-2 rounded-md bg-muted p-3">
+          <p className="text-xs text-muted-foreground">{t("shoes.estimateHint")}</p>
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label={t("shoes.firstUsed")}><Input type="date" max={today} value={form.firstUsed} onChange={(e) => { set("firstUsed")(e.target.value); setEstimate(null); }} /></Field>
+            <BusyButton variant="outline" busy={estimateKm.busy} disabled={!form.firstUsed} onClick={() => estimateKm.run(form.firstUsed)}>{t("shoes.estimate")}</BusyButton>
+          </div>
+          {estimate && estimate.from === form.firstUsed && (
+            <p className="text-xs">
+              {estimate.e.runs
+                ? t("shoes.estimateResult", { km: Math.round(estimate.e.km), n: estimate.e.runs, date: fmtDay(estimate.from, { day: "numeric", month: "short", year: "numeric" }) })
+                : t("shoes.estimateNone")}
+              {estimate.e.firstRun && estimate.e.firstRun > estimate.from && <> {t("shoes.estimateShort", { date: fmtDay(estimate.e.firstRun, { day: "numeric", month: "short", year: "numeric" }) })}</>}
+            </p>
+          )}
+          <ErrorText>{estimateKm.error}</ErrorText>
+        </div>
+      )}
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.isDefault && !form.retired} disabled={form.retired} onChange={(e) => set("isDefault")(e.target.checked)} /> {t("shoes.default")}</label>
+      {form.isDefault && !form.retired && currentDefault && <p className="-mt-1 text-xs text-muted-foreground">{t("shoes.replacesDefault", { name: currentDefault.name })}</p>}
+      {form.id && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.retired} onChange={(e) => set("retired")(e.target.checked)} /> {t("shoes.retiredCheck")}</label>}
+      <div className="flex flex-wrap items-center gap-2">
+        <BusyButton variant="outline" busy={save.busy} onClick={() => save.run(form)}>{t("common.save")}</BusyButton>
+        <Button variant="ghost" onClick={() => { setForm(null); setEstimate(null); }}>{t("common.cancel")}</Button>
+        {form.id && <Button variant="ghost" className="ml-auto text-muted-foreground" onClick={() => { if (window.confirm(t("shoes.deleteConfirm", { name: form.name }))) del.run(form.id!); }}>{t("common.delete")}</Button>}
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-3" id="shoes">
       <h3 className="text-sm font-semibold">{t("shoes.title")}</h3>
@@ -60,9 +97,14 @@ export function ShoesSection() {
       {data && data.length === 0 && !form && <p className="text-sm text-muted-foreground">{t("shoes.none")}</p>}
       {data && data.length > 0 && (
         <ul className="divide-y divide-border text-sm">
-          {data.map((s) => (
-            <li key={s.id} className="flex items-center justify-between gap-3 py-2">
-              <div className="min-w-0">
+          {data.map((s) => form?.id === s.id ? <li key={s.id} className="py-2">{formEl}</li> : (
+            <li key={s.id} className="relative flex items-center gap-3 py-2.5">
+              {/* A manual pair's whole row opens it; the switch sits above that button so it stays its own target. */}
+              {s.source === "manual" && (
+                <button type="button" aria-label={t("shoes.editPair", { name: s.name })} onClick={() => { setEstimate(null); edit(s); }}
+                  className="absolute -inset-x-2 inset-y-0.5 rounded-md transition hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring" />
+              )}
+              <div className="pointer-events-none relative min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={s.retired ? "text-muted-foreground" : "font-medium"}>{s.name}</span>
                   {s.retired && <Badge tone="neutral">{t("shoes.retired")}</Badge>}
@@ -74,53 +116,17 @@ export function ShoesSection() {
                 </div>
               </div>
               {s.source === "manual" && (
-                <div className="flex shrink-0 items-center gap-1">
-                  {!s.retired && <DefaultSwitch on={s.isDefault} name={s.name} busy={setDefault.busy} onChange={(on) => setDefault.run(s, on)} />}
-                  <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => { setEstimate(null); edit(s); }}>{t("common.edit")}</Button>
-                </div>
+                <>
+                  {!s.retired && <div className="relative"><DefaultSwitch on={s.isDefault} name={s.name} busy={setDefault.busy} onChange={(on) => setDefault.run(s, on)} /></div>}
+                  <svg viewBox="0 0 24 24" className="pointer-events-none relative size-4 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m9 6 6 6-6 6" /></svg>
+                </>
               )}
             </li>
           ))}
         </ul>
       )}
-      {form ? (
-        <div className="space-y-3 rounded-md border border-border p-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label={t("shoes.name")}><Input value={form.name} maxLength={60} onChange={(e) => set("name")(e.target.value)} placeholder={t("shoes.namePlaceholder")} /></Field>
-            <Field label={t("shoes.model")}><Input value={form.model} maxLength={60} onChange={(e) => set("model")(e.target.value)} placeholder={t("common.optional").toLowerCase()} /></Field>
-            <Field label={t("shoes.kmNow")} hint={t(form.id ? "shoes.kmNowEditHint" : "shoes.kmNowHint")}><Input inputMode="decimal" value={form.km} onChange={(e) => set("km")(e.target.value)} placeholder="0" /></Field>
-            <Field label={t("shoes.limitKm")} hint={t("shoes.limitKmHint")}><Input inputMode="decimal" value={form.limitKm} onChange={(e) => set("limitKm")(e.target.value)} placeholder={t("common.optional").toLowerCase()} /></Field>
-          </div>
-          {!form.id && (
-            <div className="space-y-2 rounded-md bg-muted p-3">
-              <p className="text-xs text-muted-foreground">{t("shoes.estimateHint")}</p>
-              <div className="flex flex-wrap items-end gap-2">
-                <Field label={t("shoes.firstUsed")}><Input type="date" max={today} value={form.firstUsed} onChange={(e) => { set("firstUsed")(e.target.value); setEstimate(null); }} /></Field>
-                <BusyButton variant="outline" busy={estimateKm.busy} disabled={!form.firstUsed} onClick={() => estimateKm.run(form.firstUsed)}>{t("shoes.estimate")}</BusyButton>
-              </div>
-              {estimate && estimate.from === form.firstUsed && (
-                <p className="text-xs">
-                  {estimate.e.runs
-                    ? t("shoes.estimateResult", { km: Math.round(estimate.e.km), n: estimate.e.runs, date: fmtDay(estimate.from, { day: "numeric", month: "short", year: "numeric" }) })
-                    : t("shoes.estimateNone")}
-                  {estimate.e.firstRun && estimate.e.firstRun > estimate.from && <> {t("shoes.estimateShort", { date: fmtDay(estimate.e.firstRun, { day: "numeric", month: "short", year: "numeric" }) })}</>}
-                </p>
-              )}
-              <ErrorText>{estimateKm.error}</ErrorText>
-            </div>
-          )}
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.isDefault && !form.retired} disabled={form.retired} onChange={(e) => set("isDefault")(e.target.checked)} /> {t("shoes.default")}</label>
-          {form.isDefault && !form.retired && currentDefault && <p className="-mt-1 text-xs text-muted-foreground">{t("shoes.replacesDefault", { name: currentDefault.name })}</p>}
-          {form.id && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.retired} onChange={(e) => set("retired")(e.target.checked)} /> {t("shoes.retiredCheck")}</label>}
-          <div className="flex flex-wrap items-center gap-2">
-            <BusyButton variant="outline" busy={save.busy} onClick={() => save.run(form)}>{t("common.save")}</BusyButton>
-            <Button variant="ghost" onClick={() => { setForm(null); setEstimate(null); }}>{t("common.cancel")}</Button>
-            {form.id && <Button variant="ghost" className="ml-auto text-muted-foreground" onClick={() => { if (window.confirm(t("shoes.deleteConfirm", { name: form.name }))) del.run(form.id!); }}>{t("common.delete")}</Button>}
-          </div>
-        </div>
-      ) : (
-        <Button variant="outline" onClick={() => setForm(EMPTY)}>{t("shoes.add")}</Button>
-      )}
+      {form && !form.id && formEl}
+      {!form && <Button variant="outline" onClick={() => setForm(EMPTY)}>{t("shoes.add")}</Button>}
       <ErrorText>{save.error ?? del.error ?? setDefault.error}</ErrorText>
     </div>
   );
