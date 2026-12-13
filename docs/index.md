@@ -4,14 +4,14 @@
 
 ## Recent activity
 
+- 2026-12-13 · decision · Fartlek: a best effort opens its run with the stretch shaded ([log/2026-12.md](log/2026-12.md))
+- 2026-12-13 · decision · Fartlek: shoes entered by hand, best efforts link to their run ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · decision · Fartlek: sync opens the new run ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · decision · Fartlek: threshold reps in distance as a setting ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · decision · Fartlek: timed sessions keep their km ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · decision · Fartlek Wrapped: a lap on the track while it loads, and swipe on to leave ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · note · Fartlek Wrapped: a way out at the end, last year's times ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · decision · Fartlek: fastest times per distance, real and grade-adjusted ([log/2026-12.md](log/2026-12.md))
-- 2026-12-12 · note · Fartlek Wrapped: the dot is back, a bigger bun and a consistency card ([log/2026-12.md](log/2026-12.md))
-- 2026-12-12 · decision · Fartlek: no notification after a run, no polling ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -60,6 +60,7 @@
 - [Fartlek's heart-rate load uses heart-rate reserve, and other sports count by a factor](decisions/fartlek-load-other-sports.md): The heart-rate load (hrTSS) is judged on (avg − resting) / (threshold − resting) so resting heart rate adds nothing; each sport has its own share towards fitness and towards fatigue (bike 0.7/0.7, hike 0.5/0.7, walk 0/0.3, yoga and other mobility 0/0, gym a fixed 30 an hour in both, other 0.7/0.7); planned load follows the same table _(decision · accepted · 2026-12-07)_
 - [Fartlek's long-run ceiling and a race's cap on the biggest week](decisions/fartlek-long-run-ceiling.md): Each race can carry a km cap on its build weeks (suggested 1.5 × proven peak for a half, 1.75 × for a marathon); outside the marathon long-run track the long run takes up to 40 % of a marathon plan's build weeks; the 30 / 32 km split and 3 h limit are replaced by one 32 km ceiling (3.5 h for a marathon) _(decision · accepted · 2026-11-25)_
 - [Fartlek lets a low-volume runner grow by km, not only by per cent](decisions/fartlek-low-volume-growth.md): A build week may always grow 2.5 km (not only 10 %), and a block under 40 km climbs 2.5 km a build week from the tolerated load; the spike rule, the km-ramp limit and the form guard stay _(decision · accepted · 2026-12-07)_
+- [Fartlek shoes are entered by hand and picked per run](decisions/fartlek-manual-shoes.md): Garmin's personal API gives no gear, so shoes live under Inställningar → Utrustning → Skor, a run gets its pair by picking one or by a default pair, and a pair's km are the km it was given plus the runs from that day on _(decision · accepted · 2026-12-13)_
 - [Fartlek marathon plan for a low-volume runner: long runs over 30 km need their own track](decisions/fartlek-marathon-long-run-plan.md): Why a marathon plan for a runner with a 35 km proven peak week never gets a long run past about 21 km, and what was decided: five long runs (three 30+ km, two 26–30 km) on a long-run track planned back from the race, 30 km as the target and 32 only when the cap allows, 55–60 km weeks with up to 50 % long run, a hard cap at 1.75 × proven peak that follows the proven peak as it grows _(decision · accepted · 2026-12-01)_
 - [Fartlek lets an A marathon's build weeks grow faster, and plans a second marathon of the season as a short road](decisions/fartlek-marathon-weekly-growth.md): In the build and specific weeks of an A marathon's plan a week may grow 17.5 % on the growth base (at most 30 % over two weeks, inside the km ramp); base weeks, halves and blocks outside a plan keep +10 %; the 30-day session rule and the form guard stay; the skeleton keeps the careful projection; a marathon soon after another gets three recovery weeks and no base (agreed, not built) _(decision · accepted · 2026-12-01)_
 - [Fartlek over MCP, so Claude can read the training data](decisions/fartlek-mcp.md): Why Fartlek has its own small OAuth server and a read-only MCP endpoint instead of handing Claude Pocket ID tokens or an API key, what it exposes, and how to connect and revoke _(decision · accepted · 2026-12-07)_

@@ -44,7 +44,7 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 
 - The 1–3 most used active pairs, each as km of its limit: the runner's own limit, else 700 km (marked as a standard limit). The most worn pair (largest share of its limit) is always among them.
 - From 85 % of the limit the heading turns to "<pair> har gjort sitt."
-- A countdown for the most worn pair, "I den här takten behöver du nya skor om N dagar", only when the pair has the runner's own limit and the pace is steady: running in at least five of the last six weeks, weekly km varying by at most half the mean (standard deviation over mean), and at least 0.5 km a day. The pace is all running, not the pair's own, since Fartlek does not know which shoes each run was in.
+- A countdown for the most worn pair, "I den här takten behöver du nya skor om N dagar", only when the pair has the runner's own limit and the pace is steady: running in at least five of the last six weeks, weekly km varying by at most half the mean (standard deviation over mean), and at least 0.5 km a day. The pace is all running, not the pair's own: runs only carry a pair when the runner picked one ([manual shoes](fartlek-manual-shoes.md)).
 
 **Only rules, no generated text.** Every heading is picked by a rule from the numbers, and a card that could only sound bad is left out.
 
@@ -63,5 +63,5 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 
 - When it shows: a card on Home from early December to mid-January, and whether to announce it in "what's new" (needs the owner's yes).
 - Beta runners with only weeks of history: the calendar year, or "since you started".
-- Whether Garmin's gear service answers a personal API key: not tried against a live account. If it refuses, Garmin runners get no shoes until intervals.icu is connected (the sync logs `shoes failed`).
+- ~~Whether Garmin's gear service answers a personal API key.~~ Answered 2026-12-13: it does not. The first call, `userprofile-service/socialProfile`, is 404 with a personal key (the sync logs `shoes failed: … socialProfile failed (HTTP 404)`), so no gear comes from Garmin. Shoes are entered by hand instead, see [manual shoes](fartlek-manual-shoes.md); the card reads those together with pairs a connection syncs.
 - intervals.icu's gear fields (`type`, `distance`, `retired`, the reminder distance's unit) are taken from its API docs, not a live account; reminder distances below 10 000 are read as km.
