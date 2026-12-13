@@ -60,7 +60,7 @@ type Mode = "suggest" | "own";
 export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void; onApplied: (a: BlockApplied) => void }) {
   // A careful runner (the start wizard's profile) starts from 2:1.
   const { settings: prefs } = useSettings();
-  const [rhythm, setRhythm] = useState<Rhythm>(prefs.approach === "careful" ? "2:1" : "3:1");
+  const [rhythm, setRhythm] = useState<Rhythm>(prefs.approach !== "normal" ? "2:1" : "3:1");
   // Weeks added by the tired-start prompt: a lighter week first, then the rhythm in full.
   const [extra, setExtra] = useState(0);
   const [start, setStart] = useState<ISODate | null>(null);

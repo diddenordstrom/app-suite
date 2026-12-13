@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GUARDS_NORMAL, guardsFor, intensityOf, mayPrecedeLong, PROFILE_NORMAL, type Guards } from "./governor";
+import { activeGuards, guardsFor, intensityOf, mayPrecedeLong, normalGuards, PROFILE_LEVELS, PROFILE_NORMAL, withProfile, type Guards } from "./governor";
 import { subSteps, thresholdSteps } from "./nextweek";
 import { activeStyle, STYLE_FARTLEK, styleById, STYLES, withStyle, type Style } from "./style";
 import { STYLE_IDS } from "./types";
@@ -14,17 +14,29 @@ import { NEXT } from "./nextweek";
 describe("governor", () => {
   it("gives today's guards for the normal profile", () => {
     expect(guardsFor(PROFILE_NORMAL)).toEqual({
-      weekGrowth: COACH.weekGrowth, spike: NEXT.spike, spikeDays: NEXT.spikeDays, longCeiling: NEXT.longCeiling,
-      quality: [NEXT.qualityMax, NEXT.qualityMaxTwo, NEXT.qualityMaxThree], formFloor: COACH.floor, reentryGrowth: NEXT.reentryGrowth,
+      weekGrowth: COACH.weekGrowth, marathonGrowth: COACH.marathonGrowth, spike: NEXT.spike, spikeDays: NEXT.spikeDays, longCeiling: NEXT.longCeiling,
+      quality: [NEXT.qualityMax, NEXT.qualityMaxTwo, NEXT.qualityMaxThree], floorShift: 0, reentryGrowth: NEXT.reentryGrowth, lowStepKm: NEXT.lowStepKm,
     } satisfies Guards);
   });
-  it("never loosens a guard: every profile is at least as strict as normal", () => {
-    // Bigger is looser for growth, spike, ceilings and quality; deeper (more negative) is looser for the form floor.
-    const strict = (g: Guards) => g.weekGrowth <= GUARDS_NORMAL.weekGrowth && g.spike <= GUARDS_NORMAL.spike
-      && g.spikeDays >= GUARDS_NORMAL.spikeDays && g.reentryGrowth <= GUARDS_NORMAL.reentryGrowth && g.formFloor >= GUARDS_NORMAL.formFloor
-      && g.longCeiling.km <= GUARDS_NORMAL.longCeiling.km && g.longCeiling.min <= GUARDS_NORMAL.longCeiling.min
-      && g.longCeiling.marathonMin <= GUARDS_NORMAL.longCeiling.marathonMin && g.quality.every((q, i) => q <= GUARDS_NORMAL.quality[i]);
-    for (const level of ["normal"] as const) expect(strict(guardsFor({ level })), level).toBe(true);
+  it("never loosens a guard: every profile is at least as strict as normal, and each level stricter than the one before", () => {
+    // Bigger is looser for growth, spike, ceilings and quality; a floor shift lifts the floor (shallower is stricter).
+    const atMost = (g: Guards, n: Guards) => g.weekGrowth <= n.weekGrowth && g.marathonGrowth <= n.marathonGrowth && g.spike <= n.spike
+      && g.spikeDays >= n.spikeDays && g.reentryGrowth <= n.reentryGrowth && g.floorShift >= n.floorShift && g.lowStepKm <= n.lowStepKm
+      && g.longCeiling.km <= n.longCeiling.km && g.longCeiling.min <= n.longCeiling.min
+      && g.longCeiling.marathonMin <= n.longCeiling.marathonMin && g.quality.every((q, i) => q <= n.quality[i]);
+    const levels = PROFILE_LEVELS.map((level) => guardsFor({ level }));
+    for (let i = 1; i < levels.length; i++) expect(atMost(levels[i], levels[i - 1]), PROFILE_LEVELS[i]).toBe(true);
+  });
+  it("tightens as agreed: careful +8 % a week and 8 % over the longest run, very careful +6 % and 5 %", () => {
+    expect(guardsFor({ level: "careful" }).spike).toBeCloseTo(0.08);
+    expect(guardsFor({ level: "careful" }).floorShift).toBe(5);
+    expect(guardsFor({ level: "careful" }).weekGrowth).toBeCloseTo(1.08);
+    expect(guardsFor({ level: "veryCareful" }).weekGrowth).toBeCloseTo(1.06);
+    expect(guardsFor({ level: "veryCareful" }).spike).toBeCloseTo(0.05);
+  });
+  it("puts a profile's guards in force only while a plan is made", () => {
+    withProfile({ level: "careful" }, () => expect(activeGuards().spike).toBeCloseTo(0.08));
+    expect(activeGuards()).toEqual(normalGuards());
   });
 });
 

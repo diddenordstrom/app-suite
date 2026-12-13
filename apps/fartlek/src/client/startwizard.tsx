@@ -111,7 +111,7 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
     if (firstSync.current) await Promise.race([firstSync.current, new Promise((r) => setTimeout(r, 20_000))]);
     // The first block straight away, so the wizard ends in a plan (docs/decisions/fartlek-onboarding.md). A failure here
     // leaves the runner where they were before: "Skapa block" opens instead.
-    const planned = await autoPlan(approach === "careful").catch(() => false);
+    const planned = await autoPlan(approach !== "normal").catch(() => false);
     // Stored before the page changes (a fire-and-forget request could be cut off by the load below).
     await api("/tours/onboarding", { method: "PUT" });
     onDone();
@@ -190,7 +190,7 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
           <>
             <p className="text-sm text-muted-foreground">{t("wizard.approach.text")}</p>
             <Choice label={t("wizard.approach.title")} value={approach} onChange={setApproach}
-              options={(["careful", "normal"] as const).map((a) => ({ value: a, title: t(`wizard.approach.${a}`), text: t(`wizard.approach.${a}Text`) }))} />
+              options={(["veryCareful", "careful", "normal"] as const).map((a) => ({ value: a, title: t(`wizard.approach.${a}`), text: t(`wizard.approach.${a}Text`) }))} />
           </>
         )}
 

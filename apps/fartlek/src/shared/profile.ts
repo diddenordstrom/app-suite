@@ -1,4 +1,5 @@
 import type { Level, Settings } from "./types";
+import type { Profile } from "./guards";
 
 /**
  * The runner profiles of the start wizard (docs/decisions/fartlek-light-mode.md). Without any history the engine
@@ -17,5 +18,11 @@ export const PROFILES: Record<Level, { startKm: number; longKm: number; runDays:
 /** The profile's start when there is no history to start from; null without a profile (the engine's own default). */
 export const profileStart = (s: Pick<Settings, "level">) => (s.level ? { km: PROFILES[s.level].startKm, longKm: PROFILES[s.level].longKm } : null);
 
-/** A careful runner builds in 2:1 blocks (two build weeks, one lighter), others in 3:1. */
-export const careful = (s: Pick<Settings, "approach">) => s.approach === "careful";
+/** A careful runner (either careful level) builds in 2:1 blocks (two build weeks, one lighter), others in 3:1. */
+export const careful = (s: Pick<Settings, "approach">) => s.approach !== "normal";
+
+/**
+ * The governor's profile from the runner's approach (docs/decisions/fartlek-training-styles.md): "careful" and "veryCareful"
+ * tighten its guards (shared/guards.ts `PROFILE_TIGHTEN`), "normal" keeps them.
+ */
+export const profileOf = (s: Pick<Settings, "approach">): Profile => ({ level: s.approach });

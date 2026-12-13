@@ -14,6 +14,8 @@ import { sportOf } from "../shared/load";
 import { readSteps } from "../shared/steps";
 import { parseTuning, withTuning, type TuningOverrides } from "../shared/tuning";
 import { styleById, withStyle } from "../shared/style";
+import { withProfile } from "../shared/guards";
+import { profileOf } from "../shared/profile";
 
 /* Row ↔ shared type mapping and small queries, all scoped by user. */
 
@@ -32,7 +34,7 @@ export function getSettings(db: Db, userId: number): Settings {
     maxHr: r.maxHr,
     zones: r.zones ? (JSON.parse(r.zones) as ZoneBounds) : null,
     level: (LEVELS as readonly string[]).includes(r.level ?? "") ? r.level as Level : null,
-    approach: r.approach === "careful" ? "careful" : "normal",
+    approach: r.approach === "careful" || r.approach === "veryCareful" ? r.approach : "normal",
     repsByKm: r.repsByKm,
     style: styleById(r.style).id as StyleId,
   };
@@ -60,12 +62,12 @@ export function clearTuning(db: Db, userId: number) {
 }
 
 /**
- * Plans made inside `fn` (synchronously) follow this runner's training style, with its knobs under the runner's tuning
- * (docs/decisions/fartlek-training-styles.md).
+ * Plans made inside `fn` (synchronously) follow this runner's training style, with its knobs under the runner's tuning, inside
+ * the guards of the runner's profile (docs/decisions/fartlek-training-styles.md).
  */
 export const tuned = <T>(db: Db, userId: number, fn: () => T): T => {
-  const style = styleById(getSettings(db, userId).style);
-  return withStyle(style, () => withTuning(getTuning(db, userId), fn, style.knobs));
+  const settings = getSettings(db, userId), style = styleById(settings.style);
+  return withProfile(profileOf(settings), () => withStyle(style, () => withTuning(getTuning(db, userId), fn, style.knobs)));
 };
 
 type ActivityRow = typeof t.activities.$inferSelect;

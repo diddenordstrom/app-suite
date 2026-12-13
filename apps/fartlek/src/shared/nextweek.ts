@@ -7,7 +7,7 @@ import { easyPaceOf, stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_M
 import type { SessionView } from "./compliance";
 import type { Threshold } from "./types";
 import { longShareAt, tune } from "./tuning";
-import { intensityOf, isKeySession, longLimits, mayPrecedeLong } from "./guards";
+import { activeGuards, intensityOf, isKeySession, longLimits, mayPrecedeLong } from "./guards";
 import { floorHalf, half, r1, r2 } from "./num";
 
 
@@ -256,7 +256,7 @@ export type LongWhy = "step" | "spike" | "ceiling" | "lighter";
 export interface LongPlan { km: number; why: LongWhy; longestKm: number }
 
 /** Most km a session may have after a longest run of `longestKm` in the last 30 days (rounded like the engine). */
-export const spikeMax = (longestKm: number, limit: number = NEXT.spike) => half(longestKm * (1 + limit));
+export const spikeMax = (longestKm: number, limit: number = activeGuards().spike) => half(longestKm * (1 + limit));
 
 /**
  * The long run on its ladder: the longest run of the last 30 days + 1 km, no more than 10 % over it, under the
@@ -631,7 +631,7 @@ export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
   // not a target (docs/decisions/fartlek-form-relative.md): "under" is a calm week, fine. The km ramp doesn't
   // count while the week stays within the load already handled (re-entry).
   const ramp = (acwr ?? 0) > COACH.rampRisk && km > (seed.toleranceKm ?? 0) + 0.05;
-  const state: WeekState = lowPct < COACH.floor || ramp ? "over" : lowPct > COACH.goal ? "under" : "ok";
+  const state: WeekState = lowPct < COACH.floor + activeGuards().floorShift || ramp ? "over" : lowPct > COACH.goal ? "under" : "ok";
   return {
     km, growth: base > 0 ? r2(km / base - 1) : null, growthBase: on, acwr, low: r1(low), lowPct: r1(lowPct), form: r1(form), formPct: r1(pct), ctl: r1(ctl), atl: r1(atl), tsb: r1(form),
     longKm, longShare: km ? r2(longKm / km) : 0, longestKm: seed.longestKm, spikeMax: max,
@@ -668,7 +668,8 @@ export function weekCap(before: number[]): number {
   const s3 = kmBefore.slice(-3).reduce((a, b) => a + b, 0);
   const ramp = (COACH.rampCap * s3) / (4 - COACH.rampCap);
   const base = growthBase(kmBefore).base;
-  return Math.min(Math.max(base * COACH.weekGrowth, base + NEXT.lowStepKm), ramp);
+  const g = activeGuards();
+  return Math.min(Math.max(base * g.weekGrowth, base + g.lowStepKm), ramp);
 }
 
 export function growthBase(kmBefore: number[]): { base: number; on: "week" | "mean" } {
@@ -714,7 +715,7 @@ export function marathonWeekCap(before: number[], tolKm: number): { cap: number;
   // Two weeks back on the same growth base (a lighter week there is lifted by the mean, as in `growthBase`).
   const twoAgo = kmBefore.length > 1 ? growthBase(kmBefore.slice(0, -1)).base : 0;
   const ramp = last3.some((k) => k <= 0) ? Infinity : (COACH.rampCap * s3) / (4 - COACH.rampCap);
-  const loose = Math.min(growthBase(kmBefore).base * COACH.marathonGrowth, twoAgo > 0 ? twoAgo * COACH.marathonTwoWeeks : Infinity, ramp);
+  const loose = Math.min(growthBase(kmBefore).base * activeGuards().marathonGrowth, twoAgo > 0 ? twoAgo * COACH.marathonTwoWeeks : Infinity, ramp);
   return loose > careful.cap ? { cap: loose, reentry: false } : careful;
 }
 
@@ -722,7 +723,8 @@ export function marathonWeekCap(before: number[], tolKm: number): { cap: number;
 export function qualityCapKm(km: number, refs: StepRefs, sessions = 1): number {
   const first = NEXT.ladder[0];
   const floor = refs.thresholdPace ? (first.reps * first.min * 60) / refs.thresholdPace : 0;
-  return Math.max((sessions >= 3 ? NEXT.qualityMaxThree : sessions === 2 ? NEXT.qualityMaxTwo : NEXT.qualityMax) * km, floor);
+  const q = activeGuards().quality;
+  return Math.max((sessions >= 3 ? q[2] : sessions === 2 ? q[1] : q[0]) * km, floor);
 }
 
 /** Km of quality work in a threshold session and an undertröskel session at the threshold pace `pace`. */

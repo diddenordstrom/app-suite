@@ -19,55 +19,12 @@ import { floorHalf, r1 } from "./num";
 import type { AwayWeek } from "./away";
 
 // The guards the week engine reads live in guards.ts (it can't import this module); they are the governor's all the same.
-export { intensityOf, isKeySession, longLimits, mayPrecedeLong, NEXT_TO_LONG_FROM, type IntensityClass } from "./guards";
+export {
+  activeGuards, guardsFor, intensityOf, isKeySession, longLimits, mayPrecedeLong, NEXT_TO_LONG_FROM, normalGuards, PROFILE_LEVELS, PROFILE_NORMAL, PROFILE_TIGHTEN,
+  withProfile, type Guards, type IntensityClass, type Profile, type ProfileLevel,
+} from "./guards";
+import { activeGuards } from "./guards";
 
-
-/**
- * The runner's profile: how careful the governor is. A profile only tightens: `normal` is today's guards, the ceiling, and no
- * level loosens them. The careful levels and their values are not decided yet (the decision page's open questions).
- */
-export type ProfileLevel = "normal";
-export interface Profile {
-  level: ProfileLevel;
-  /** Sensitive joints: the governor may strike sessions off a style's menu (which ones is open). */
-  sensitiveJoints?: boolean;
-}
-export const PROFILE_NORMAL: Profile = { level: "normal" };
-
-/** The guards a profile may tighten, as values (the shape `guardsFor` gives the engine once it reads them). */
-export interface Guards {
-  /** A planned week adds at most this on the week before (× growth base). */
-  weekGrowth: number;
-  /** No session more than this over the longest run of the last `spikeDays`. */
-  spike: number;
-  spikeDays: number;
-  /** The long run's ceiling, in km and in minutes at easy pace (`marathonMin` in a marathon plan). */
-  longCeiling: { km: number; min: number; marathonMin: number };
-  /** Quality reps as a share of the week's run km, with one, two or three quality sessions. */
-  quality: readonly [number, number, number];
-  /** The deepest form a build week may reach, % of fitness. */
-  formFloor: number;
-  /** Re-entry, up to a load already handled: at most this on the growth base a week. */
-  reentryGrowth: number;
-}
-
-/** Today's guards: what `normal` gives, read from the constants the engine uses. */
-export const GUARDS_NORMAL: Guards = {
-  weekGrowth: COACH.weekGrowth,
-  spike: NEXT.spike,
-  spikeDays: NEXT.spikeDays,
-  longCeiling: NEXT.longCeiling,
-  quality: [NEXT.qualityMax, NEXT.qualityMaxTwo, NEXT.qualityMaxThree],
-  formFloor: COACH.floor,
-  reentryGrowth: NEXT.reentryGrowth,
-};
-
-/** The guards for a profile. Every level must be at least as strict as `normal` in every value (a test holds it). */
-export function guardsFor(profile: Profile): Guards {
-  switch (profile.level) {
-    case "normal": return GUARDS_NORMAL;
-  }
-}
 
 /**
  * What the governor gives a style to spend in one week: the distributor (`distribute`, a later step) turns it into sessions,
@@ -286,7 +243,7 @@ export const floorFor = (seed: Pick<BlockSeed, "ctl" | "atl" | "longShareFrom" |
   const start = seed.ctl > 0 ? formPct(seed.ctl - seed.atl, seed.ctl) : 0;
   // A race plan's build weeks may go deeper (docs/decisions/fartlek-peak-line.md): a steady climb of 6–8 % a build week with lighter
   // weeks between sits at about −30 to −35 % at the end of a week, so −30 % would stop any climb.
-  const floor = seed.longShareFrom || seed.raceDate || seed.raceKind ? RACE_PLAN.buildFloor : COACH.floor;
+  const floor = (seed.longShareFrom || seed.raceDate || seed.raceKind ? RACE_PLAN.buildFloor : COACH.floor) + activeGuards().floorShift;
   return Math.min(floor, start - BLOCK.fit.slack);
 };
 

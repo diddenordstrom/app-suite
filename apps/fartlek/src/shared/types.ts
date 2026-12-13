@@ -31,7 +31,10 @@ export interface Settings {
   zones: ZoneBounds | null;
   /** The runner profile from the start wizard (shared/profile.ts); null = never chosen. Sets the start without history. */
   level: Level | null;
-  /** "careful" builds in 2:1 blocks, "normal" in 3:1 (docs/decisions/fartlek-light-mode.md). */
+  /**
+   * "careful" and "veryCareful" build in 2:1 blocks, "normal" in 3:1 (docs/decisions/fartlek-light-mode.md); the careful levels also
+   * tighten the governor's guards (the runner's profile, docs/decisions/fartlek-training-styles.md).
+   */
   approach: Approach;
   /** Threshold and undertröskel reps the planner suggests in distance (3 x 2 km), not minutes (3 x 8 min). Off by default. */
   repsByKm: boolean;
@@ -47,7 +50,7 @@ export interface CrossDay { day: number; min: number }
 
 export const LEVELS = ["beginner", "medium", "experienced"] as const;
 export type Level = (typeof LEVELS)[number];
-export const APPROACHES = ["careful", "normal"] as const;
+export const APPROACHES = ["veryCareful", "careful", "normal"] as const;
 export type Approach = (typeof APPROACHES)[number];
 
 export const DEFAULT_SETTINGS: Settings = {
