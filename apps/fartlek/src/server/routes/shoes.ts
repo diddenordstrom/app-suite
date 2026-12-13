@@ -2,7 +2,7 @@ import type { Db } from "../db";
 import * as shoes from "../shoes";
 import { getSettings } from "../repo";
 import { todayIn } from "../../shared/dates";
-import { BadRequest, body, num, optNum, optStr, router } from "./util";
+import { BadRequest, body, date, num, optNum, optStr, router } from "./util";
 
 /** The runner's own shoes, under Inställningar → Utrustning (docs/decisions/fartlek-manual-shoes.md). */
 export function shoeRoutes(db: Db) {
@@ -23,6 +23,14 @@ export function shoeRoutes(db: Db) {
   const today = (c: { get: (k: "user") => { id: number } }) => todayIn(getSettings(db, uid(c)).timezone);
 
   r.get("/shoes", (c) => c.json(shoes.listShoes(db, uid(c))));
+
+  /** A suggestion for a new pair's km from the day it was first used: the runs Fartlek has since then. */
+  r.get("/shoes/estimate", (c) => {
+    const from = date(c.req.query("from"), "from");
+    const now = today(c);
+    if (from > now) throw new BadRequest("from can't be in the future");
+    return c.json(shoes.estimateKm(db, uid(c), from, now));
+  });
 
   r.post("/shoes", async (c) => {
     const v = input(await body(c));

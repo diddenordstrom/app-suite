@@ -76,6 +76,26 @@ export function shoeIns(db: Db, userId: number): ShoeIn[] {
 }
 
 /** `km` is what the pair had before today when added (runs from `today` on are added); when edited it is the total the runner wants the pair to show. */
+export interface KmEstimate {
+  /** Km of the runs dated from the first-use day up to yesterday: today's runs are added on top of the pair, so they are left out. */
+  km: number;
+  runs: number;
+  /** The day of the oldest run Fartlek has; when it is after the first-use day the estimate is a floor. */
+  firstRun: string | null;
+}
+
+/** "I've used them since …": adds up the runner's runs from that day, as a suggestion for a pair's km (all runs, in whatever pair). */
+export function estimateKm(db: Db, userId: number, from: string, today: string): KmEstimate {
+  const row = db.select({
+    m: sql<number>`coalesce(sum(${t.activities.distanceM}), 0)`,
+    n: sql<number>`count(*)`,
+  }).from(t.activities)
+    .where(and(eq(t.activities.userId, userId), eq(t.activities.isRun, true), sql`${t.activities.date} >= ${from}`, sql`${t.activities.date} < ${today}`)).get();
+  const first = db.select({ d: sql<string | null>`min(${t.activities.date})` }).from(t.activities)
+    .where(and(eq(t.activities.userId, userId), eq(t.activities.isRun, true))).get();
+  return { km: Math.round((row?.m ?? 0) / 100) / 10, runs: row?.n ?? 0, firstRun: first?.d ?? null };
+}
+
 export interface ShoeInput { name: string; model: string | null; km: number; limitKm: number | null; retired: boolean; isDefault: boolean }
 
 function clearDefault(db: Db, userId: number, except?: string) {

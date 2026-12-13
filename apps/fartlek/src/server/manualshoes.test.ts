@@ -90,6 +90,23 @@ describe("the runner's own shoes", () => {
     expect((await shoes(app))[0]).toMatchObject({ km: 400 });
   });
 
+  it("suggests a pair's km from the day it was first used, leaving out today", async () => {
+    const { db, app } = await setup();
+    const id = await add(app, { name: "Probe" });
+    const today = (await shoes(app))[0].since!;
+    await syncProvider(db, 1, syncing([
+      run("garmin:a", "2026-03-01 07:00:00", 10000), run("garmin:b", "2026-06-01 07:00:00", 5500),
+      run("garmin:today", `${today} 07:00:00`, 8000), run("garmin:before", "2026-01-10 07:00:00", 20000),
+    ]), { today, wellnessDays: 0 });
+    const est = async (from: string) => (await app.request(`/api/shoes/estimate?from=${from}`)).json();
+    expect(await est("2026-03-01")).toEqual({ km: 15.5, runs: 2, firstRun: "2026-01-10" }); // today's 8 km come on top of the pair, not into the estimate
+    expect(await est("2025-12-01")).toMatchObject({ km: 35.5, runs: 3, firstRun: "2026-01-10" }); // earlier than Fartlek's first run: a floor
+    expect(await est(today)).toMatchObject({ km: 0, runs: 0 });
+    expect((await app.request("/api/shoes/estimate?from=2099-01-01")).status).toBe(400);
+    expect((await app.request("/api/shoes/estimate")).status).toBe(400);
+    void id;
+  });
+
   it("is left alone when a sync replaces the pairs a connection gives", async () => {
     const { db, app } = await setup();
     const mine = await add(app, { name: "Mine", km: 50 });
