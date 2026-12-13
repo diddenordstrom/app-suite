@@ -91,6 +91,10 @@ export interface ActivityDetail {
   durability: Durability | null;
   /** The weather during the run (the weather add-on); null when it is off or has none. */
   weather: import("./weatheraddon").RunWeather | null;
+  /** The pair the run was done in, and the pairs to choose from (the runner's own, not retired, plus the run's own) with their km. */
+  shoe: { id: string | null; options: { id: string; name: string; km: number }[] };
+  /** The run's best efforts (fastest time per distance, best distance per duration) with where each starts, s into the activity. */
+  efforts: { distances: { distanceM: number; timeS: number; startS: number; gapTimeS: number | null; fine: boolean }[]; durations: { durationS: number; distanceM: number; startS: number }[] };
   /** The workout this run counts for; `match` when it has steps. */
   planned: { workout: Workout; match: StepMatchResult | null; suggestion: StreamSuggestion | null } | null;
   /** "Was this a race?" (raceresults.tsx), and the race this run was the result of. */
@@ -163,3 +167,9 @@ export interface RacePredictionData {
 }
 
 export interface Vo2maxData { points: { date: string; value: number }[]; latest: { date: string; value: number } | null; change8w: number | null }
+
+/** A pair of shoes: the runner's own (`source` "manual", editable) or one a sync brought in. `km` is the total on the pair. */
+export interface ShoeRow {
+  id: string; source: string; name: string; model: string | null;
+  km: number; since: string | null; limitKm: number | null; retired: boolean; isDefault: boolean; runs: number; lastUsed: string | null;
+}

@@ -62,7 +62,7 @@ export function SpeedCard({ best, cs, olderTest, thresholdPace }: { best: BestEf
               <div key={d} className="rounded-md border border-border px-3 py-2">
                 <div className="text-xs text-muted-foreground">{durationLabel(d)}</div>
                 <div className="text-lg font-semibold tabular-nums">
-                  {cur ? <Link className="hover:underline" to={`/activities/${encodeURIComponent(cur.activityId)}`} title={fmtDay(cur.date)}>{paceOnly(fmt, cur.paceSecPerKm)}</Link> : "–"}
+                  {cur ? <Link className={LINK} to={runPath(cur.activityId, `t${cur.durationS}`)} title={fmtDay(cur.date)}>{paceOnly(fmt, cur.paceSecPerKm)}</Link> : "–"}
                   <span className="ml-0.5 text-xs font-normal text-muted-foreground">/{fmt.unit}</span>
                 </div>
                 <div className={`text-xs tabular-nums ${diff == null || diff === 0 ? "text-muted-foreground" : diff < 0 ? "text-success" : "text-warning"}`}>
@@ -95,9 +95,12 @@ export function SpeedCard({ best, cs, olderTest, thresholdPace }: { best: BestEf
   );
 }
 
-const distanceName = (m: number) => m === 21097.5 ? t("speed.dist.half") : m === 42195 ? t("speed.dist.marathon") : m < 1000 ? `${m} m` : `${m / 1000} km`;
-const effortLink = (b: DistanceBest, className = "") => (
-  <Link className={`hover:underline ${className}`} to={`/activities/${encodeURIComponent(b.activityId)}`} title={fmtDay(b.date)}>{fmtClock(b.timeS)}</Link>
+export const distanceName = (m: number) => m === 21097.5 ? t("speed.dist.half") : m === 42195 ? t("speed.dist.marathon") : m < 1000 ? `${m} m` : `${m / 1000} km`;
+/** A best effort is a link to the run it was made in; `mark` says which stretch the run's curves should shade (the effort page's `hl` parameter). */
+const LINK = "underline decoration-dotted underline-offset-4 hover:decoration-solid";
+const runPath = (activityId: string, mark?: string) => `/activities/${encodeURIComponent(activityId)}${mark ? `?hl=${mark}` : ""}`;
+const effortLink = (b: DistanceBest, distanceM: number | null, className = "") => (
+  <Link className={`${LINK} ${className}`} to={runPath(b.activityId, distanceM == null ? undefined : `d${distanceM}`)} title={fmtDay(b.date)}>{fmtClock(b.timeS)}</Link>
 );
 
 /**
@@ -125,9 +128,9 @@ function DistanceTable({ rows, current }: { rows: DistanceBestRow[]; current: st
               return (
                 <tr key={r.distanceM} className="border-b border-border last:border-0">
                   <td className="py-1 pr-2">{distanceName(r.distanceM)}</td>
-                  <td className="px-2 py-1 text-right font-medium">{r.current ? <>{pb && <Badge className="mr-1.5">{t("best.pb")}</Badge>}{effortLink(r.current)}</> : "–"}</td>
-                  <td className="px-2 py-1 text-right">{effortLink(r.allTime)}<div className="text-[11px] text-muted-foreground">{fmtDay(r.allTime.date, { day: "numeric", month: "short", year: "numeric" })}</div></td>
-                  <td className="py-1 pl-2 text-right text-muted-foreground">{r.allTimeGap ? effortLink(r.allTimeGap) : "–"}</td>
+                  <td className="px-2 py-1 text-right font-medium">{r.current ? <>{pb && <Badge className="mr-1.5">{t("best.pb")}</Badge>}{effortLink(r.current, r.distanceM)}</> : "–"}</td>
+                  <td className="px-2 py-1 text-right">{effortLink(r.allTime, r.distanceM)}<div className="text-[11px] text-muted-foreground">{fmtDay(r.allTime.date, { day: "numeric", month: "short", year: "numeric" })}</div></td>
+                  <td className="py-1 pl-2 text-right text-muted-foreground">{r.allTimeGap ? effortLink(r.allTimeGap, null) : "–"}</td>
                 </tr>
               );
             })}
@@ -189,7 +192,7 @@ export function BestPaceCard({ best }: { best: BestEffortsData }) {
                     <tr key={d} className="border-b border-border last:border-0">
                       <td className="py-1 pr-2">{durationLabel(d)}</td>
                       <td className="px-2 py-1 text-right font-medium">
-                        {c ? <Link className="hover:underline" to={`/activities/${encodeURIComponent(c.activityId)}`} title={fmtDay(c.date)}>{paceOnly(fmt, c.paceSecPerKm)}</Link> : "–"}
+                        {c ? <Link className={LINK} to={runPath(c.activityId, `t${c.durationS}`)} title={fmtDay(c.date)}>{paceOnly(fmt, c.paceSecPerKm)}</Link> : "–"}
                       </td>
                       <td className="px-2 py-1 text-right">{p ? paceOnly(fmt, p.paceSecPerKm) : "–"}</td>
                       <td className={`px-2 py-1 text-right ${diff != null && diff < 0 ? "text-success" : diff ? "text-muted-foreground" : ""}`}>{diff == null ? "–" : `${diff > 0 ? "+" : diff < 0 ? "−" : "±"}${Math.abs(diff)} s`}</td>
@@ -235,7 +238,7 @@ export function CsBody({ cs, olderTest, thresholdPace }: { cs: CsView; olderTest
           <ul className="mt-1 space-y-0.5">
             {cs.auto.efforts.map((e) => (
               <li key={e.durationS}>
-                {durationLabel(e.durationS)} · {fmt.pace(e.paceSecPerKm)} · <Link className="hover:underline" to={`/activities/${encodeURIComponent(e.activityId)}`}>{fmtDay(e.date)}</Link>
+                {durationLabel(e.durationS)} · {fmt.pace(e.paceSecPerKm)} · <Link className={LINK} to={runPath(e.activityId, `t${e.durationS}`)}>{fmtDay(e.date)}</Link>
               </li>
             ))}
           </ul>

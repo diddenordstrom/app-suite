@@ -1251,8 +1251,10 @@ describe("garmin provider", () => {
     const provider = createGarminProvider({ baseUrl: "https://g.test", apiKey: "k-123", fetchFn: fakeFetch, tokens: { get: () => stored, set: (token, exp) => { stored = { token, exp }; } } });
     const r1 = await syncProvider(db, 1, provider, { today: "2026-11-02", wellnessDays: 3 });
     expect(r1).toMatchObject({ added: 2, details: 1, detailFailed: 0, wellnessDays: 3 });
+    expect(r1.newRuns.length).toBeGreaterThan(0); // the runs that came in, for the app to open
+    expect(r1.newRuns.length).toBeLessThanOrEqual(r1.added);
     const r2 = await syncProvider(db, 1, provider, { today: "2026-11-02", wellnessDays: 3 });
-    expect(r2).toMatchObject({ added: 0, updated: 0, details: 0, wellnessDays: 2 });
+    expect(r2).toMatchObject({ added: 0, updated: 0, details: 0, newRuns: [], wellnessDays: 2 });
     expect(db.$client.prepare("select sleep_score as s from wellness where date = '2026-11-02'").get()).toEqual({ s: 77 });
     expect(calls.filter((p) => p === TOKEN_PATH)).toHaveLength(1);
   });

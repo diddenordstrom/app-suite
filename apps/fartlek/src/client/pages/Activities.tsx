@@ -1,7 +1,7 @@
 import { SameSessionCard } from "../samesession";
 import { RaceBadge, RaceQuestion } from "../raceresults";
-import { useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ManualLogDialog } from "../manuallog";
 import { api, useAction, useApi, useCached } from "../http";
 import { peek, setData } from "../cache";
@@ -13,10 +13,12 @@ import { EasyBadge, activityTypeName, fmtDay, painArea } from "../bits";
 import { t } from "../i18n";
 import type { ActivityDetail, ActivityRow } from "../types";
 import { Curves } from "../curves";
+import { RunShoe } from "../shoecard";
 import { WeatherCard } from "../weatheraddon";
 import { exName, setsText } from "../gymlog";
 import { PlannedCard, stepBands } from "../stepresults";
-import { fmtDuration } from "@/shared/format";
+import { fmtClock, fmtDuration } from "@/shared/format";
+import { distanceName, durationLabel } from "../perf";
 import { EASY_MIN, countsAsEasy } from "@/shared/zones";
 import { PAIN_AREAS, type PainEntry } from "@/shared/types";
 import { DRIFT, type ActivityLog } from "@/shared/activitylog";
@@ -147,7 +149,12 @@ export function ActivityPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <ActivityHeader name={head.name} morph={morph} sub={sub}>
-          {data?.race && <div className="mt-1.5"><RaceBadge race={data.race} /></div>}
+          {data && (data.race || a?.isRun) && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {data.race && <RaceBadge race={data.race} />}
+              {a?.isRun && <RunShoe activityId={a.id} shoe={data.shoe} onChange={reload} />}
+            </div>
+          )}
         </ActivityHeader>
         {data && a?.isRun && !isManual && (
           <BusyButton variant={a.thresholdFlag ? "ghost" : "outline"} busy={flag.busy} busyLabel={`${t("activity.fetchingLaps")}…`} onClick={() => flag.run(!a.thresholdFlag)}>
@@ -177,6 +184,25 @@ function ManualNote({ id }: { id: string }) {
   );
 }
 
+/**
+ * The stretch a best-effort link points at: `?hl=d5000` is the fastest 5 km, `?hl=t1200` the best 20 minutes (client/perf.tsx).
+ * Null when the parameter is absent or the run has no such effort stored. `to` is the start plus the moving time, close
+ * enough to the end for shading when the run had a short pause inside the stretch.
+ */
+function effortMark(data: ActivityDetail, hl: string | null, km: (m: number) => string): { from: number; to: number; text: string } | null {
+  const n = Number(hl?.slice(1));
+  if (!hl || !Number.isFinite(n)) return null;
+  if (hl[0] === "d") {
+    const e = data.efforts.distances.find((x) => x.distanceM === n);
+    return e ? { from: e.startS, to: e.startS + e.timeS, text: t("effort.markDistance", { name: distanceName(n), time: fmtClock(e.timeS), at: fmtDuration(e.startS) }) } : null;
+  }
+  if (hl[0] === "t") {
+    const e = data.efforts.durations.find((x) => x.durationS === n);
+    return e ? { from: e.startS, to: e.startS + e.durationS, text: t("effort.markDuration", { name: durationLabel(n), dist: km(e.distanceM), at: fmtDuration(e.startS) }) } : null;
+  }
+  return null;
+}
+
 /** Everything under the header, once the activity is loaded. */
 function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reload: () => Promise<void>; flagError: string | null }) {
   const fmt = useFmt();
@@ -192,6 +218,13 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
   const elevText = (m: number) => `${Math.round(toElev(m))} ${fmt.units === "imperial" ? "ft" : "m"}`;
   const lapCad = data.laps.some((l) => l.cadence != null);
   const lapElev = data.laps.some((l) => l.elevGain != null || l.elevLoss != null);
+
+  const [params, setParams] = useSearchParams();
+  const mark = effortMark(data, params.get("hl"), (m) => fmt.dist(m / 1000, 2));
+  // Coming from a best-effort link the curves are what was asked for, and on a planned run they sit far down the page.
+  const curvesRef = useRef<HTMLDivElement>(null);
+  const marked = mark != null;
+  useEffect(() => { if (marked) curvesRef.current?.scrollIntoView({ block: "start" }); }, [marked, id]);
 
   const score = data.metrics.easyScore;
   const easyVerdict = a.isRun && !a.thresholdFlag && score != null
@@ -239,9 +272,15 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
       {data.gymSession && <GymSessionCard session={data.gymSession} />}
 
       {data.series.length > 0 && (
-        <Card data-tour="activity-curves">
+        <Card ref={curvesRef} data-tour="activity-curves" className="scroll-mt-4">
           <CardTitle>{t("activity.curves")}</CardTitle>
-          <Curves series={data.series} bands={stepBands(data.planned?.match)} />
+          {mark && (
+            <p className="mb-2 flex items-center justify-between gap-3 text-sm">
+              <span>{mark.text}</span>
+              <button type="button" className="shrink-0 text-muted-foreground" aria-label={t("effort.clear")} onClick={() => setParams({}, { replace: true })}>✕</button>
+            </p>
+          )}
+          <Curves series={data.series} bands={[...stepBands(data.planned?.match), ...(mark ? [{ from: mark.from, to: mark.to, pace: null, highlight: true }] : [])]} />
         </Card>
       )}
 

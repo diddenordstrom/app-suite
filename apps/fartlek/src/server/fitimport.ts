@@ -8,6 +8,7 @@ import { fitSummary, parseFit } from "./providers/fit";
 import { DETAIL_VERSION } from "./sync";
 import { ensureEfforts } from "./efforts";
 import { ensureBands } from "./bands";
+import { applyDefaultShoe } from "./shoes";
 
 /**
  * FIT file upload: the way in when no provider can sync (docs/decisions/fartlek-connectors.md).
@@ -66,6 +67,7 @@ export function importFit(db: Db, userId: number, bytes: Uint8Array, opts: { fil
     db.update(t.activities).set(values).where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).run();
   } else {
     db.insert(t.activities).values(values).run();
+    if (isRun) applyDefaultShoe(db, userId, id);
   }
   if (isRun) {
     saveDetail(db, userId, id, parseFit(bytes), DETAIL_VERSION);

@@ -11,12 +11,11 @@ import { listSessions } from "./gym";
 import { addDays, type ISODate } from "../shared/dates";
 import { ctxFor } from "./analysis";
 import { ensureEfforts, listDistanceEfforts } from "./efforts";
+import { shoeIns } from "./shoes";
 import { easyShareOf } from "../shared/bands";
 import { runKcal, weightOn } from "../shared/kcal";
 import { r1 } from "../shared/num";
 import { RUN_WORKOUT_TYPES } from "../shared/types";
-import { eq } from "drizzle-orm";
-import * as t from "./db/schema";
 import { beforeAfter, clockOf, consistencyOf, recordsOf, distanceLine, personaOf, shoesOf, steadyPace, SHOE_PACE, weatherOf, type WrappedResponse, type WrappedWeek } from "../shared/wrapped";
 
 /** Runs count toward "calmest run" from this distance. */
@@ -78,7 +77,7 @@ export function wrappedFor(db: Db, userId: number, rawYear?: string): WrappedRes
   // Shoes are how they stand today, so only the running year shows them; the pace runs up to today across New Year.
   let shoes = null;
   if (to === today) {
-    const pairs = db.select().from(t.shoes).where(eq(t.shoes.userId, userId)).all();
+    const pairs = shoeIns(db, userId);
     if (pairs.length) {
       const recent = repo.listActivities(db, userId, { from: addDays(today, -(SHOE_PACE.weeks * 7 - 1)), to: today }).filter((x) => x.isRun);
       shoes = shoesOf(pairs, steadyPace(recent.map((x) => ({ date: x.date, km: x.distanceM / 1000 })), today));

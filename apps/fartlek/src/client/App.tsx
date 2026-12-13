@@ -5,7 +5,7 @@ import { AppShell, Badge, Button, Card, DemoBanner, DemoSignIn, Logo, WhatsNew, 
 import { AuthProvider, useAuth } from "./auth";
 import { t } from "./i18n";
 import { SettingsProvider } from "./prefs";
-import { SyncProvider } from "./garminSync";
+import { NewRunBanner, SyncProvider } from "./garminSync";
 import { GearIcon } from "./bits";
 import { FartlekTours, OnboardingAuto } from "./guide";
 import { NEWS } from "./news";
@@ -95,6 +95,7 @@ export function App() {
       >
         <ScrollMemory />
         {demoMode && <DemoBanner onEnd={logout} />}
+        <NewRunBanner />
         <Outlet />
         <ActiveGymBar />
       </Shell>
