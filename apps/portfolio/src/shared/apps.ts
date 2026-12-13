@@ -26,5 +26,5 @@ export const APPS: readonly AppInfo[] = [
 export const appUrl = (id: AppId) => `https://${id}.${DOMAIN}`;
 export const demoUrl = (id: AppId) => `${appUrl(id)}/demo`;
 export const BLOG_URL = `https://blog.${DOMAIN}`;
-/** The public source (docs/decisions/open-source.md); the Fartlek page links to it for questions and ideas. */
+/** The public source (docs/decisions/open-source.md, licence: license-fsl.md); the Fartlek page links to it for questions and ideas. */
 export const REPO_URL = "https://github.com/diddenordstrom/app-suite";

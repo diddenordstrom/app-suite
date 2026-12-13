@@ -2,6 +2,7 @@
   "name": "@homelab/ui",
   "version": "0.0.0",
   "private": true,
+  "license": "FSL-1.1-MIT",
   "type": "module",
   "description": "Shared React UI kit: the Skymning palette, tokens mapping, components, app shell, theme picker, SVG charts. Apps override their signature colour, fonts and logo.",
   "exports": {

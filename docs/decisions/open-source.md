@@ -2,11 +2,13 @@
 title: app-suite is open source under MIT, with the wiki included
 summary: Why the repo went public, what was scrubbed first (home coordinates, homelab services outside the suite), why docs/ stays in the repo, and what stays private
 type: decision
-status: accepted
-updated: 2026-12-01
+status: superseded
+updated: 2026-12-13
 ---
 
 # app-suite is open source under MIT, with the wiki included
+
+> **Superseded 2026-12-13 for the licence:** the repo is now under FSL-1.1-MIT, see [license-fsl](license-fsl.md). The rest (what was scrubbed, docs/ in the repo, the rule that everything is public) still stands.
 
 ## Decision
 

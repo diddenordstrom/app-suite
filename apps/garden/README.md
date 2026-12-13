@@ -111,4 +111,4 @@ See [BACKLOG.md](./BACKLOG.md) for what's coming next.
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+FSL-1.1-MIT (Functional Source License) — see [LICENSE](./LICENSE).
