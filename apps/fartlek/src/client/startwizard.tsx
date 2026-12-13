@@ -1,21 +1,25 @@
-import { useState } from "react";
-import { BusyButton, Button, Dialog, ErrorText, Field, FieldGroup, Input, cn, useTour } from "./ui";
+import { useRef, useState } from "react";
+import { Badge, BusyButton, Button, Dialog, ErrorText, Field, FieldGroup, Input, Select, cn, useTour } from "./ui";
+import { useAuth } from "./auth";
 import { onboardingTour } from "./guide";
 import { autoPlan } from "./autoplan";
 import { RacePicker } from "./racepicker";
 import { api, useAction } from "./http";
 import { useSettings } from "./prefs";
-import { t, WEEKDAY_LONG } from "./i18n";
+import { lang, t, tn, WEEKDAY_LONG } from "./i18n";
 import { WeekDaysEditor, weekDaysValid, weekOrder, type WeekDays } from "./weekdays";
 import { PROFILES } from "@/shared/profile";
 import { addDays, todayIn } from "@/shared/dates";
 import { LEVELS, type Approach, type Level, type Settings } from "@/shared/types";
 
-type Source = "garmin" | "intervals" | "self";
-/** A welcome page first, then one question per page. */
-const STEPS = ["welcome", "level", "approach", "race", "week", "gym", "data", "done"] as const;
-/** The pages with a question: all but the welcome and the last, which only asks about the tour. */
-const QUESTIONS = STEPS.length - 2;
+type Watch = "yes" | "no";
+type Source = "intervals" | "garmin";
+/**
+ * A welcome page first, then one question per page. "Har du en klocka?" comes first: with one, the next page connects it,
+ * and the level question is left out once it is connected (the plan starts from the runs that come in). Without one, or
+ * when connecting is left for later, the level question takes its place (docs/decisions/fartlek-onboarding.md).
+ */
+type Kind = "welcome" | "watch" | "connect" | "level" | "approach" | "race" | "week" | "gym" | "done";
 const DISTANCES = [5, 10, 21.0975, 42.195];
 
 const daysOf = (level: Level, s: Settings): WeekDays => ({
@@ -23,14 +27,15 @@ const daysOf = (level: Level, s: Settings): WeekDays => ({
 });
 
 /** A row of choices, one picked: big tap targets with a line of explanation each. */
-function Choice<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; title: string; text: string }[]; onChange: (v: T) => void; label: string }) {
+function Choice<T extends string>({ value, options, onChange, label }: { value: T | null; options: { value: T; title: string; text: string; badge?: string }[]; onChange: (v: T) => void; label: string }) {
   return (
     <div role="radiogroup" aria-label={label} className="grid gap-2">
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
-          className={cn("rounded-lg border p-3 text-left focus-visible:outline-2 focus-visible:outline-ring",
+          className={cn("relative rounded-lg border p-3 text-left focus-visible:outline-2 focus-visible:outline-ring",
             value === o.value ? "border-primary bg-accent" : "border-border bg-card hover:bg-accent")}>
-          <span className="block font-semibold">{o.title}</span>
+          <span className={cn("block font-semibold", o.badge && "pr-28")}>{o.title}</span>
+          {o.badge && <Badge tone="success" className="absolute top-2.5 right-2.5">{o.badge}</Badge>}
           <span className="block text-sm text-muted-foreground">{o.text}</span>
         </button>
       ))}
@@ -39,14 +44,19 @@ function Choice<T extends string>({ value, options, onChange, label }: { value: 
 }
 
 /**
- * The start wizard (docs/decisions/fartlek-light-mode.md): one question per step (level, approach, race, the week,
- * where runs come from) with a default on each, so "Nästa" all the way works. New accounts get it once and can't click it away;
- * anyone can start it again from Settings (`dismissable`).
+ * The start wizard (docs/decisions/fartlek-light-mode.md, docs/decisions/fartlek-onboarding.md): a watch first, then one
+ * question per step (level, approach, race, the week) with a default on each, so "Nästa" all the way works. A whole page on
+ * phones, so it doesn't read as a sheet to swipe away. New accounts get it once and can't click it away; anyone can start it
+ * again from Settings (`onClose`).
  */
 export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?: () => void }) {
   const { settings, setSettings } = useSettings();
+  const { demoMode } = useAuth();
   const tour = useTour();
-  const [step, setStep] = useState(0);
+  const [kind, setKind] = useState<Kind>("welcome");
+  const [watch, setWatch] = useState<Watch | null>(null);
+  const [source, setSource] = useState<Source>("intervals");
+  const [connected, setConnected] = useState<{ source: Source; name: string | null } | null>(null);
   const [level, setLevel] = useState<Level>(settings.level ?? "medium");
   const [approach, setApproach] = useState<Approach>(settings.approach);
   const [noRace, setNoRace] = useState(false);
@@ -54,53 +64,121 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
   const [distance, setDistance] = useState(21.0975);
   const [raceDate, setRaceDate] = useState("");
   const [days, setDays] = useState<WeekDays>(settings.level ? settings : daysOf(level, settings));
-  const [source, setSource] = useState<Source>("self");
-  const today = todayIn(settings.timezone);
-
-  const pickLevel = (l: Level) => { setLevel(l); setDays(daysOf(l, settings)); };
-  const kind = STEPS[step];
   // The gym page only asks when no gym day was picked on the week page; it starts with a day suggested.
   const [gymAsked, setGymAsked] = useState(false);
+  // The first sync, started when the watch is connected: the plan waits for it so it starts from the runs, not the profile.
+  const firstSync = useRef<Promise<unknown> | null>(null);
+  const today = todayIn(settings.timezone);
+
+  // The pages this runner sees, in order; the progress bar and Tillbaka follow it.
+  const path: Kind[] = ["welcome", "watch", ...(watch === "yes" ? ["connect" as const] : []), ...(watch === "yes" && connected ? [] : ["level" as const]),
+    "approach", "race", "week", ...(gymAsked ? ["gym" as const] : []), "done"];
+  const at = path.indexOf(kind);
+  const questions = path.slice(1, -1);
+
+  const pickLevel = (l: Level) => { setLevel(l); setDays(daysOf(l, settings)); };
+  const go = (k: Kind) => setKind(k);
   const next = () => {
     if (kind === "week") {
       const ask = days.gymDays.length === 0;
       setGymAsked(ask);
       if (ask) { const d = suggestGymDay(days); if (d != null) setDays({ ...days, gymDays: [d] }); }
-      setStep(step + (ask ? 1 : 2));
-    } else setStep(step + 1);
+      go(ask ? "gym" : "done");
+      return;
+    }
+    if (kind === "watch") return go(watch === "yes" ? "connect" : "level");
+    go(path[at + 1]);
   };
-  const back = () => setStep(kind === "data" && !gymAsked ? step - 2 : step - 1);
+  const back = () => go(path[at - 1]);
   const toggleGym = (d: number) => setDays({ ...days, gymDays: days.gymDays.includes(d) ? days.gymDays.filter((x) => x !== d) : [...days.gymDays, d].sort() });
-  const canNext = kind === "race" ? noRace || raceDate > today : kind === "week" ? days.runDays.length > 0 && weekDaysValid(days) : true;
+  const canNext = kind === "watch" ? watch != null
+    : kind === "connect" ? !!connected
+    : kind === "race" ? noRace || raceDate > today
+    : kind === "week" ? days.runDays.length > 0 && weekDaysValid(days) : true;
+
+  const onConnected = (c: { source: Source; name: string | null }) => {
+    setConnected(c);
+    // `auto=1`: the sync runs quietly, it doesn't open a run behind the wizard.
+    firstSync.current = api("/sync?auto=1", { method: "POST" }).catch(() => null);
+  };
 
   const finish = useAction(async (showMe: boolean) => {
     const saved = await api<Settings>("/settings", { method: "PUT", body: { ...settings, ...days, level, approach } });
     if (!noRace && raceDate) {
       await api("/races", { body: { name: raceName.trim() || t("wizard.raceName", { dist: distLabel(distance) }), date: raceDate, distanceKm: distance, priority: "A" } });
     }
+    // With a watch connected the first block waits (a while at most) for the first sync, so it starts from the runs that came in.
+    if (firstSync.current) await Promise.race([firstSync.current, new Promise((r) => setTimeout(r, 20_000))]);
     // The first block straight away, so the wizard ends in a plan (docs/decisions/fartlek-onboarding.md). A failure here
     // leaves the runner where they were before: "Skapa block" opens instead.
     const planned = await autoPlan(approach === "careful").catch(() => false);
     // Stored before the page changes (a fire-and-forget request could be cut off by the load below).
     await api("/tours/onboarding", { method: "PUT" });
     onDone();
+    const connectLater = watch === "yes" && !connected;
     if (showMe) {
       // The tour runs in this page, so it gets the new settings here instead of from a reload.
       setSettings(saved);
-      tour.start(onboardingTour({ needsGarmin: source === "garmin", welcome: false }));
+      tour.start(onboardingTour({ needsGarmin: connectLater, welcome: false }));
       return;
     }
-    // A full load, so every page reads the new settings; Settings opens on the watch connections.
-    location.assign(source !== "self" ? "/settings" : planned ? "/" : "/plan?create=1");
+    // A full load, so every page reads the new settings; a watch left for later opens Settings on the connections.
+    location.assign(connectLater ? "/settings" : planned ? "/" : "/plan?create=1");
   });
 
+  const footer = kind === "done" ? (
+    <div className="flex flex-wrap items-center gap-2">
+      <BusyButton busy={finish.busy} busyLabel={`${t("wizard.planning")}…`} onClick={() => finish.run(true)}>{t("wizard.showMe")}</BusyButton>
+      <Button variant="outline" disabled={finish.busy} onClick={() => finish.run(false)}>{t("wizard.findMyself")}</Button>
+      <Button variant="ghost" disabled={finish.busy} onClick={back}>{t("wizard.back")}</Button>
+    </div>
+  ) : (
+    <div className="flex flex-wrap items-center gap-2">
+      {/* Before a watch is connected, the page's own "Koppla och godkänn" is the one thing to press; "Senare" goes on without. */}
+      {kind === "connect" && !connected
+        ? <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => go("level")}>{t("wizard.connect.later")}</Button>
+        : <Button className="flex-1 sm:flex-none" disabled={!canNext} onClick={next}>{t(kind === "welcome" ? "wizard.start" : "wizard.next")}</Button>}
+      {at > 0 && <Button variant="ghost" onClick={back}>{t("wizard.back")}</Button>}
+    </div>
+  );
+
   return (
-    <Dialog open dismissable={!!onClose} onClose={onClose ?? (() => {})} title={t(`wizard.${kind}.title`)}>
+    <Dialog open fullScreen dismissable={!!onClose} onClose={onClose ?? (() => {})} title={t(`wizard.${kind}.title`)} footer={footer}
+      top={kind !== "welcome" && (
+        <div className="mb-5 flex gap-1" aria-label={t("wizard.stepOf", { n: Math.min(at, questions.length), of: questions.length })}>
+          {questions.map((s, i) => <span key={s} className={cn("h-1.5 flex-1 rounded-full", i < at ? "bg-primary" : "bg-muted")} />)}
+        </div>
+      )}>
       <div className="space-y-4">
-        {kind === "welcome" ? <p className="text-base">{t("wizard.welcome")}</p> : (
-          <div className="flex gap-1" aria-label={t("wizard.stepOf", { n: Math.min(step, QUESTIONS), of: QUESTIONS })}>
-            {STEPS.slice(1, -1).map((s, i) => <span key={s} className={cn("h-1.5 flex-1 rounded-full", i < step ? "bg-primary" : "bg-muted")} />)}
-          </div>
+        {kind === "welcome" && <p className="text-base">{t("wizard.welcome")}</p>}
+
+        {kind === "watch" && (
+          <>
+            <p className="text-sm text-muted-foreground">{t("wizard.watch.text")}</p>
+            <Choice label={t("wizard.watch.title")} value={watch} onChange={setWatch}
+              options={(["yes", "no"] as const).map((w) => ({ value: w, title: t(`wizard.watch.${w}`), text: t(`wizard.watch.${w}Text`) }))} />
+          </>
+        )}
+
+        {kind === "connect" && (
+          connected ? (
+            <div className="rounded-lg border border-success/40 bg-success/10 p-3 text-sm">
+              <p className="font-semibold">{t(connected.source === "intervals" ? "wizard.connect.doneIntervals" : "wizard.connect.doneGarmin", { name: connected.name ? ` · ${connected.name}` : "" })}</p>
+              <p className="text-muted-foreground">{t("wizard.connect.syncing")}</p>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">{t("wizard.connect.text")}</p>
+              <Choice label={t("wizard.connect.title")} value={source} onChange={setSource}
+                options={[
+                  { value: "intervals" as const, title: "intervals.icu", text: t("wizard.connect.intervalsText"), badge: t("wizard.connect.recommended") },
+                  { value: "garmin" as const, title: "Garmin", text: t("wizard.connect.garminText") },
+                ]} />
+              {demoMode
+                ? <p className="text-sm text-muted-foreground">{t("wizard.connect.demo")}</p>
+                : source === "intervals" ? <IntervalsConnect onConnected={onConnected} /> : <GarminConnect today={today} onConnected={onConnected} />}
+            </>
+          )
         )}
 
         {kind === "level" && (
@@ -169,28 +247,84 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
           </>
         )}
 
-        {kind === "data" && (
-          <>
-            <p className="text-sm text-muted-foreground">{t("wizard.data.text")}</p>
-            <Choice label={t("wizard.data.title")} value={source} onChange={setSource}
-              options={(["garmin", "intervals", "self"] as const).map((s) => ({ value: s, title: t(`wizard.data.${s}`), text: t(`wizard.data.${s}Text`) }))} />
-          </>
-        )}
-
         {kind === "done" && <p className="text-sm text-muted-foreground">{t("wizard.done.text")}</p>}
 
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          {kind !== "done"
-            ? <Button disabled={!canNext} onClick={next}>{t(kind === "welcome" ? "wizard.start" : "wizard.next")}</Button>
-            : <>
-              <BusyButton busy={finish.busy} onClick={() => finish.run(true)}>{t("wizard.showMe")}</BusyButton>
-              <Button variant="outline" disabled={finish.busy} onClick={() => finish.run(false)}>{t("wizard.findMyself")}</Button>
-            </>}
-          {step > 0 && <Button variant="ghost" disabled={finish.busy} onClick={back}>{t("wizard.back")}</Button>}
-        </div>
         <ErrorText>{finish.error}</ErrorText>
       </div>
     </Dialog>
+  );
+}
+
+/** What Fartlek reads and sends when a source is connected, said before the key is pasted (consent, docs/decisions/fartlek-onboarding.md). */
+function DataNote({ source }: { source: Source }) {
+  return (
+    <div className="space-y-1 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
+      <p className="font-semibold text-foreground">{t("wizard.connect.dataTitle")}</p>
+      <p>{t(source === "intervals" ? "wizard.connect.dataIntervals" : "wizard.connect.dataGarmin")}</p>
+      <p>{t("wizard.connect.dataKey")}</p>
+      {/* The whole privacy text from Settings, here: during the wizard Settings can't be opened. */}
+      <details>
+        <summary className="cursor-pointer underline underline-offset-2">{t("privacy.link")}</summary>
+        <div className="space-y-1.5 pt-1.5">
+          <p>{t("privacy.what")}</p><p>{t("privacy.why")}</p><p>{t("privacy.where")}</p><p>{t("privacy.rights")}</p>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/** intervals.icu as the source: the key is checked and stored, then the pull is turned on. */
+function IntervalsConnect({ onConnected }: { onConnected: (c: { source: Source; name: string | null }) => void }) {
+  const [key, setKey] = useState("");
+  const connect = useAction(async () => {
+    const r = await api<{ athleteName?: string | null }>("/intervals", { method: "PUT", body: { apiKey: key, lang } });
+    await api("/intervals/pull", { method: "PUT", body: { pull: true } });
+    onConnected({ source: "intervals", name: r.athleteName ?? null });
+  });
+  return (
+    <div className="space-y-3">
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+        <li>{t("wizard.connect.intervalsStep1")} <a className="underline" href="https://intervals.icu" target="_blank" rel="noreferrer">intervals.icu</a></li>
+        <li>{t("wizard.connect.intervalsStep2")}</li>
+      </ol>
+      <DataNote source="intervals" />
+      <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void connect.run(); }}>
+        <Field label={t("intervals.apiKey")}><Input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></Field>
+        <BusyButton type="submit" className="w-full sm:w-auto" busy={connect.busy} busyLabel={`${t("intervals.checking")}…`} disabled={!key.trim()}>{t("wizard.connect.agree")}</BusyButton>
+        <ErrorText>{connect.error}</ErrorText>
+      </form>
+    </div>
+  );
+}
+
+/** Garmin with a personal API key, as under Settings. */
+function GarminConnect({ today, onConnected }: { today: string; onConnected: (c: { source: Source; name: string | null }) => void }) {
+  const [key, setKey] = useState("");
+  const [expiry, setExpiry] = useState("90");
+  const connect = useAction(async () => {
+    await api("/garmin", { method: "PUT", body: { apiKey: key, keyExpiresOn: expiry === "unknown" ? null : addDays(today, Number(expiry)) } });
+    onConnected({ source: "garmin", name: null });
+  });
+  return (
+    <div className="space-y-3">
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+        <li>{t("garmin.step1a")} <a className="underline" href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noreferrer">Garmin Connect → Personal API key</a> {t("garmin.step1b")}</li>
+        <li>{t("garmin.step2")}</li>
+      </ol>
+      <DataNote source="garmin" />
+      <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void connect.run(); }}>
+        <div className="grid gap-2 sm:grid-cols-[1fr_10rem]">
+          <Field label={t("garmin.apiKey")}><Input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></Field>
+          <Field label={t("garmin.expiresAfter")}>
+            <Select value={expiry} onChange={(e) => setExpiry(e.target.value)}>
+              <option value="30">{tn("garmin.days", 30)}</option><option value="90">{tn("garmin.days", 90)}</option><option value="180">{tn("garmin.days", 180)}</option><option value="365">{t("trends.year")}</option><option value="unknown">{t("garmin.notSure")}</option>
+            </Select>
+          </Field>
+        </div>
+        <BusyButton type="submit" className="w-full sm:w-auto" busy={connect.busy} busyLabel={`${t("garmin.checking")}…`} disabled={!key.trim()}>{t("wizard.connect.agree")}</BusyButton>
+        <ErrorText>{connect.error}</ErrorText>
+      </form>
+    </div>
   );
 }
 

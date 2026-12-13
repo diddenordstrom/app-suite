@@ -3,7 +3,7 @@ title: Fartlek onboarding for new runners: the start wizard ends in a plan
 summary: Finishing the start wizard makes the first block straight away (the engine's suggestion with every default), so a new runner lands on Home with sessions planned instead of in "Skapa block"; what comes next for runners who are not self-coached
 type: decision
 status: accepted
-updated: 2026-12-11
+updated: 2026-12-13
 ---
 
 # Fartlek onboarding for new runners
@@ -16,6 +16,17 @@ Settled in a chat on 2026-12-11, when runners who are not self-coached (beginner
 - **Not when a block is already running or ahead** (the wizard started again from Settings, or the demo), and not when the race phase must ask about race paces first: then nothing is written and "Skapa block" opens as before. A failed write never stops the wizard.
 - **Where it lands:** "Jag loggar själv" goes to Home (today's session); a watch goes to Settings to connect, as before; "Visa mig runt" starts the tour. The plan is made from the runner profile. A runner whose history comes in afterwards can re-plan the block from Plan.
 - **Races are picked, not typed**: see [race catalogue](fartlek-race-catalog.md).
+
+## The watch first (2026-12-13)
+
+A runner with a watch shouldn't have to answer what the watch already knows. So the wizard asks right after the welcome page:
+
+- **"Springer du med klocka?"** with why it helps (the plan starts from how they actually train, today's form is worked out). **Nej, jag loggar själv** gives the questions as before, starting with the level.
+- **Ja** opens **Koppla din klocka** in the wizard itself, no detour through Settings: intervals.icu first with a green **Rekommenderas** pill (it takes Garmin, Coros, Polar, Suunto and Wahoo, and Garmin's personal API refuses the server for days at a time, see [connections](fartlek-connectors.md)), Garmin second. The key form is inline; intervals.icu is connected and its pull turned on in one go.
+- **Consent before the key.** Above the key field a box says what Fartlek reads (runs, heart rate, HRV, resting heart rate, sleep), what it sends (intervals.icu: upcoming workouts, so they reach the watch; Garmin: nothing), that intervals.icu is a separate service with its own terms, that the key is stored encrypted, and that connecting is the consent and can be withdrawn under Settings. The full privacy text from Settings folds out there, since Settings can't be opened during the wizard. The button says **Koppla och godkänn**.
+- **Connected → no level question.** The first sync starts quietly (`/sync?auto=1`, so no run opens behind the wizard) and the first block waits up to 20 s for it, so the plan starts from the runs and the profile's start km only matter without history. **Senare** goes on without a watch and asks the level; the end then opens Settings on the connections, as before.
+- Approach, race, week and gym are still asked: a watch doesn't know them.
+- **A whole page on phones** (`Dialog` `fullScreen` in [packages/ui](../../packages/ui/src/Dialog.tsx)), with the buttons fixed at the bottom. A bottom sheet read as something to swipe away. On larger screens it stays a centred card.
 
 ## Found on the way
 

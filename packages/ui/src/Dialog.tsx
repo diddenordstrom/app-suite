@@ -6,8 +6,13 @@ import { tShared } from "@homelab/i18n";
 /**
  * Bottom sheet on phones, centered dialog on larger screens. `dismissable={false}` leaves out the close button and
  * ignores Escape and taps outside, for a flow that must not be clicked away by mistake (its own buttons end it).
+ * `fullScreen` makes it a whole page on phones instead of a sheet, for a flow that is the screen until it is done (a
+ * sheet reads as something to swipe away); `top` goes above the title and `footer` stays at the bottom while the rest scrolls.
  */
-export function Dialog({ open, onClose, title, children, className, dismissable = true }: { open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; className?: string; dismissable?: boolean }) {
+export function Dialog({ open, onClose, title, children, className, dismissable = true, fullScreen = false, top, footer }: {
+  open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; className?: string; dismissable?: boolean;
+  fullScreen?: boolean; top?: ReactNode; footer?: ReactNode;
+}) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && dismissable) onClose(); };
@@ -21,14 +26,33 @@ export function Dialog({ open, onClose, title, children, className, dismissable 
   }, [open, onClose, dismissable]);
 
   if (!open) return null;
+  const close = dismissable && <button type="button" aria-label={tShared("common.close")} onClick={onClose} className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+  </button>;
+  if (fullScreen) {
+    return createPortal(
+      <div className="fixed inset-0 z-50 flex justify-center bg-background sm:items-center sm:bg-overlay sm:p-4" onMouseDown={(e) => { if (dismissable && e.target === e.currentTarget) onClose(); }}>
+        <div role="dialog" aria-modal="true" className={cn("flex h-dvh w-full flex-col bg-background sm:h-auto sm:max-h-[92dvh] sm:max-w-lg sm:rounded-xl sm:border sm:border-border sm:shadow-lg", className)}>
+          <div className="flex-1 overflow-y-auto px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-4 sm:p-5">
+            {top}
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <h2 className="text-2xl font-semibold sm:text-lg">{title}</h2>
+              {close}
+            </div>
+            {children}
+          </div>
+          {footer && <div className="border-t border-border px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:border-0 sm:pt-0 sm:pb-5">{footer}</div>}
+        </div>
+      </div>,
+      document.body,
+    );
+  }
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay sm:items-center sm:p-4" onMouseDown={(e) => { if (dismissable && e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" className={cn("max-h-[92dvh] w-full overflow-y-auto rounded-t-xl border border-border bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-lg sm:max-w-lg sm:rounded-xl", className)}>
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">{title}</h2>
-          {dismissable && <button type="button" aria-label={tShared("common.close")} onClick={onClose} className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>}
+          {close}
         </div>
         {children}
       </div>
