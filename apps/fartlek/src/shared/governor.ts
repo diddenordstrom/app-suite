@@ -18,15 +18,9 @@ import { RACE_PLAN, wipOf } from "./raceplan";
 import { floorHalf, r1 } from "./num";
 import type { AwayWeek } from "./away";
 
-export { longLimits } from "./guards";
+// The guards the week engine reads live in guards.ts (it can't import this module); they are the governor's all the same.
+export { intensityOf, isKeySession, longLimits, mayPrecedeLong, NEXT_TO_LONG_FROM, type IntensityClass } from "./guards";
 
-/**
- * How hard a session is, for the governor's rules (the quality budget, never hard next to hard) and for a profile that strikes
- * sessions. `easy`: zone 2 and an all-easy long run. `steady`: a long run with marathon-pace or progressive parts.
- * `controlled`: undertröskel, reps just under threshold (they tire less, so a style may hold several a week).
- * `hard`: threshold and faster.
- */
-export type IntensityClass = "easy" | "steady" | "controlled" | "hard";
 
 /**
  * The runner's profile: how careful the governor is. A profile only tightens: `normal` is today's guards, the ceiling, and no

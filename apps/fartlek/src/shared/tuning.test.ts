@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { build, daysFor, type Shape, type WeekSeed } from "./nextweek";
+import { daysFor, type Shape, type WeekSeed } from "./nextweek";
+import { build } from "./distribute";
 import { longShareAt, parseTuning, resolveTuning, TAPER, TUNE, TUNE_FIELDS, TUNE_RANGE, tune, withTuning } from "./tuning";
 
 type Range = { min: number; max: number; step: number };

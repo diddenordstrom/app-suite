@@ -1,6 +1,6 @@
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import { COACH } from "./coach";
-import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, growthBase, longRun, NEXT, spikeMax, thresholdReps, whyOf, withinQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, rungIndex, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
+import { daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, growthBase, longRun, NEXT, spikeMax, thresholdReps, whyOf, withinQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, rungIndex, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
 import { stridesOf, type StepRefs } from "./steps";
 import type { Threshold } from "./types";
 import { TAPER, tune } from "./tuning";
@@ -10,7 +10,7 @@ import { FORM, formPct } from "./load";
 import { awayRoles, type AwayWeek } from "./away";
 import { longTrack, wipOf, type LongTrack, type OtherRun } from "./raceplan";
 import { floorHalf, r1 } from "./num";
-import { progressOf, qualityWeek, styleLong } from "./distribute";
+import { build, progressOf, qualityWeek, styleLong } from "./distribute";
 import { guardLongKm, recoveryLongKm, BLOCK, evaluateBlock, floorFor, recoveryRoles, recoveryRow, volumes, type RecoveryRace, type RecoveryRow, type Tolerance, type WeekRole } from "./governor";
 
 // The volume side lives in the governor (docs/decisions/fartlek-training-styles.md, step 2); re-exported so callers are unchanged.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GUARDS_NORMAL, guardsFor, PROFILE_NORMAL, type Guards } from "./governor";
+import { GUARDS_NORMAL, guardsFor, intensityOf, mayPrecedeLong, PROFILE_NORMAL, type Guards } from "./governor";
+import { subSteps, thresholdSteps } from "./nextweek";
 import { STYLE_FARTLEK, STYLES, type Style } from "./style";
 import { progressOf, qualityWeek } from "./distribute";
 import type { BlockSeed, WeekRole } from "./blockplan";
@@ -23,6 +24,20 @@ describe("governor", () => {
       && g.longCeiling.km <= GUARDS_NORMAL.longCeiling.km && g.longCeiling.min <= GUARDS_NORMAL.longCeiling.min
       && g.longCeiling.marathonMin <= GUARDS_NORMAL.longCeiling.marathonMin && g.quality.every((q, i) => q <= GUARDS_NORMAL.quality[i]);
     for (const level of ["normal"] as const) expect(strict(guardsFor({ level })), level).toBe(true);
+  });
+});
+
+describe("the governor's spacing rule", () => {
+  it("reads a session's intensity class from its type and steps", () => {
+    expect(intensityOf({ type: "long", steps: null })).toBe("easy");
+    expect(intensityOf({ type: "threshold", steps: thresholdSteps(3, 8) })).toBe("hard");
+    expect(intensityOf({ type: "threshold", steps: subSteps({ reps: 6, min: 5, rest: 1 }) })).toBe("controlled");
+  });
+  it("lets only a controlled session be the day before an all-easy long run, from three quality sessions", () => {
+    expect(mayPrecedeLong("controlled", "easy", 3)).toBe(true);
+    expect(mayPrecedeLong("controlled", "easy", 2)).toBe(false);
+    expect(mayPrecedeLong("hard", "easy", 3)).toBe(false);
+    expect(mayPrecedeLong("controlled", "steady", 3)).toBe(false);
   });
 });
 
