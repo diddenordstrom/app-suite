@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-13 · decision · Fartlek: the default pair is a switch on each row ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a run's shoes as a chip under its title ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a best effort opens its run with the stretch shaded ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: shoes entered by hand, best efforts link to their run ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-12 · decision · Fartlek: threshold reps in distance as a setting ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · decision · Fartlek: timed sessions keep their km ([log/2026-12.md](log/2026-12.md))
 - 2026-12-12 · decision · Fartlek Wrapped: a lap on the track while it loads, and swipe on to leave ([log/2026-12.md](log/2026-12.md))
-- 2026-12-12 · note · Fartlek Wrapped: a way out at the end, last year's times ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useFmt, useSettings } from "./prefs";
 import { todayIn } from "@/shared/dates";
 import { api, useAction, useApi } from "./http";
+import { setData } from "./cache";
 import { Badge, BusyButton, Button, cn, ErrorText, Field, Input } from "./ui";
 import { fmtDay } from "./bits";
 import { t } from "./i18n";
@@ -44,7 +45,11 @@ export function ShoesSection() {
   });
   const del = useAction((id: string) => api(`/shoes/${encodeURIComponent(id)}`, { method: "DELETE" }), () => { setForm(null); void reload(); });
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
-  const makeDefault = useAction((s: ShoeRow) => api(`/shoes/${encodeURIComponent(s.id)}`, { method: "PUT", body: { name: s.name, model: s.model, km: s.km, limitKm: s.limitKm, retired: false, isDefault: true } }), reload);
+  // One pair at most is the default: turning one on turns the others off (the server does the same), off leaves none.
+  const setDefault = useAction(async (s: ShoeRow, on: boolean) => {
+    setData<ShoeRow[]>("/shoes", (prev) => (prev ?? []).map((x) => ({ ...x, isDefault: on ? x.id === s.id : x.isDefault && x.id !== s.id })));
+    await api(`/shoes/${encodeURIComponent(s.id)}`, { method: "PUT", body: { name: s.name, model: s.model, km: s.km, limitKm: s.limitKm, retired: false, isDefault: on } });
+  }, reload);
   const currentDefault = data?.find((s) => s.isDefault && s.id !== form?.id) ?? null;
   const edit = (s: ShoeRow) => setForm({ id: s.id, firstUsed: "", name: s.name, model: s.model ?? "", km: s.km ? String(s.km) : "", limitKm: s.limitKm ? String(s.limitKm) : "", isDefault: s.isDefault, retired: s.retired });
 
@@ -60,7 +65,6 @@ export function ShoesSection() {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={s.retired ? "text-muted-foreground" : "font-medium"}>{s.name}</span>
-                  {s.isDefault && <Badge>{t("shoes.defaultBadge")}</Badge>}
                   {s.retired && <Badge tone="neutral">{t("shoes.retired")}</Badge>}
                 </div>
                 <div className="text-xs text-muted-foreground tabular-nums">
@@ -70,8 +74,8 @@ export function ShoesSection() {
                 </div>
               </div>
               {s.source === "manual" && (
-                <div className="flex shrink-0 items-center">
-                  {!s.isDefault && !s.retired && <BusyButton variant="ghost" className="h-7 px-2 text-xs" busy={makeDefault.busy} onClick={() => makeDefault.run(s)}>{t("shoes.makeDefault")}</BusyButton>}
+                <div className="flex shrink-0 items-center gap-1">
+                  {!s.retired && <DefaultSwitch on={s.isDefault} name={s.name} busy={setDefault.busy} onChange={(on) => setDefault.run(s, on)} />}
                   <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => { setEstimate(null); edit(s); }}>{t("common.edit")}</Button>
                 </div>
               )}
@@ -117,8 +121,25 @@ export function ShoesSection() {
       ) : (
         <Button variant="outline" onClick={() => setForm(EMPTY)}>{t("shoes.add")}</Button>
       )}
-      <ErrorText>{save.error ?? del.error ?? makeDefault.error}</ErrorText>
+      <ErrorText>{save.error ?? del.error ?? setDefault.error}</ErrorText>
     </div>
+  );
+}
+
+/** The default toggle on a pair's row: on means new runs get this pair. */
+function DefaultSwitch({ on, name, busy, onChange }: { on: boolean; name: string; busy: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      type="button" role="switch" aria-checked={on} aria-label={t("shoes.defaultFor", { name })} title={t("shoes.default")} disabled={busy}
+      onClick={() => onChange(!on)}
+      className={cn("inline-flex h-7 items-center gap-2 rounded-full px-2 text-xs font-medium transition hover:bg-accent",
+        on ? "text-foreground" : "text-muted-foreground")}
+    >
+      <span aria-hidden className={cn("relative h-4 w-7 rounded-full transition", on ? "bg-primary" : "bg-muted ring-1 ring-inset ring-border")}>
+        <span className={cn("absolute top-0.5 size-3 rounded-full bg-card shadow-control transition-all", on ? "left-[14px]" : "left-0.5")} />
+      </span>
+      {t("shoes.defaultBadge")}
+    </button>
   );
 }
 
