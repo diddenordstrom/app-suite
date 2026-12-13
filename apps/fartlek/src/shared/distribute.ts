@@ -10,7 +10,7 @@ import { addStrides, daysFor, daysOf, DOUBLE, doubleDays, easyFloorKm, easyMaxKm
   tempoLong, thresholdSteps, type PhaseItem, type Shape as WeekShape, type SuggestItem, type Thr, type WeekSeed } from "./nextweek";
 import { addDays, weekday, type ISODate } from "./dates";
 import { half, r1 } from "./num";
-import { intensityOf, mayPrecedeLong } from "./guards";
+import { intensityOf, loadKm, mayPrecedeLong } from "./guards";
 import { THRESHOLD_WARM_COOL_MIN, type StepRefs, type WorkoutSteps } from "./steps";
 import { blueprintById, blueprintTag, compileSlot, type BlueprintId, type PhaseSlot, type PhaseWeek } from "./blueprints";
 import { RACE_PHASE } from "./racephase";
@@ -119,10 +119,11 @@ export function fitStep(style: Style, step: QualityStep, wants: Record<string, n
     at[id] = climbing ? 0 : Math.max(0, Math.min(wants[id] ?? 0, topOf(style, id)));
     if (at[id] < topOf(style, id)) climbing = true;
   }
-  const cap = qualityCapKm(km, refs, step.sessions.length) + 0.05;
+  // The governor's budget, by the intensity classes of the step's sessions, and their reps' load (`loadKm`).
+  const cap = qualityCapKm(km, refs, step.sessions.map((id) => sessionOf(style, id).intensity)) + 0.05;
   const work = () => step.sessions.reduce((s, id) => {
     const r = ladderRung(style, id, at[id]);
-    return s + (r.reps * r.min * 60 * sessionOf(style, id).weight) / pace;
+    return s + loadKm(r.reps, r.min, sessionOf(style, id).intensity, refs);
   }, 0);
   for (;;) {
     if (work() <= cap) return at;

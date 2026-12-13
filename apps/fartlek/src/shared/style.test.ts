@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activeGuards, guardsFor, intensityOf, mayPrecedeLong, normalGuards, PROFILE_LEVELS, PROFILE_NORMAL, withProfile, type Guards } from "./governor";
+import { LOAD_WEIGHT, qualityShareFor } from "./guards";
 import { subSteps, thresholdSteps } from "./nextweek";
 import { activeStyle, rhythmsFor, STYLE_FARTLEK, styleById, STYLES, withStyle, type Style } from "./style";
 import { STYLE_IDS } from "./types";
@@ -83,8 +84,8 @@ describe("the distributor reads a style, not code", () => {
   const own: Style = {
     ...STYLE_FARTLEK, id: "own",
     quality: {
-      sessions: [{ id: "a", intensity: "controlled", ladder: [{ reps: 6, min: 5, rest: 1 }, { reps: 5, min: 6, rest: 1 }], weight: 0.9 },
-        { id: "b", intensity: "controlled", ladder: [{ reps: 10, min: 2, rest: 1 }], weight: 0.9 }],
+      sessions: [{ id: "a", intensity: "controlled", ladder: [{ reps: 6, min: 5, rest: 1 }, { reps: 5, min: 6, rest: 1 }] },
+        { id: "b", intensity: "controlled", ladder: [{ reps: 10, min: 2, rest: 1 }] }],
       steps: [{ minDays: 0, sessions: ["a"] }, { minDays: 4, sessions: ["a", "b"], climb: ["a", "b"], stepDown: ["a"] }],
       lighter: { reps: 4, min: 4, rest: 1 },
     },
@@ -131,5 +132,20 @@ describe("rhythms offered", () => {
     expect(rhythmsFor(STYLE_FARTLEK, true, [30, 31, 30, 29, 30, 31])).toEqual([1, 2, 3]);
     expect(rhythmsFor(STYLE_FARTLEK, true, [40, 60, 45, 55, 50, 50])).toEqual([1, 2, 3]);
     expect(rhythmsFor(STYLE_FARTLEK, true, [50, 50, 50])).toEqual([1, 2, 3]);
+  });
+});
+
+describe("the governor's quality budget (step 9)", () => {
+  it("gives the first session 15 %, each further controlled one a step more, a further hard one nothing", () => {
+    expect(qualityShareFor(["hard"])).toBe(0.15);
+    expect(qualityShareFor(["hard", "controlled"])).toBe(0.2);
+    expect(qualityShareFor(["hard", "controlled", "controlled"])).toBe(0.25);
+    // A Norwegian-style week of three controlled sessions, and two hard ones sharing the first budget.
+    expect(qualityShareFor(["controlled", "controlled", "controlled"])).toBe(0.25);
+    expect(qualityShareFor(["hard", "hard"])).toBe(0.15);
+  });
+  it("weighs a controlled minute by its load, and tightens with the profile", () => {
+    expect(LOAD_WEIGHT.controlled).toBeCloseTo(0.9216);
+    withProfile({ level: "veryCareful" }, () => expect(qualityShareFor(["hard"])).toBeCloseTo(0.105));
   });
 });

@@ -7,7 +7,7 @@ import { easyPaceOf, stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_M
 import type { SessionView } from "./compliance";
 import type { Threshold } from "./types";
 import { longShareAt, tune } from "./tuning";
-import { activeGuards, intensityOf, isKeySession, longLimits, mayPrecedeLong } from "./guards";
+import { activeGuards, intensityOf, isKeySession, loadKm, longLimits, mayPrecedeLong, qualityShareFor, type IntensityClass } from "./guards";
 import { floorHalf, half, r1, r2 } from "./num";
 
 
@@ -602,6 +602,23 @@ export function qualityKm(steps: WorkoutSteps, refs: StepRefs): number {
   return km;
 }
 
+/** Threshold-equivalent km of a week's quality sessions' reps (`loadKm`): what the governor's quality budget is judged in. */
+export function qualityLoadKm(items: SuggestItem[], refs: StepRefs): number {
+  let km = 0;
+  for (const it of items) {
+    if (!it.steps) { km += it.km * 0.5; continue; }
+    for (const x of it.steps.items) {
+      const t = x.kind === "repeat" ? x.work.target : null;
+      if (x.kind !== "repeat" || !t || (t.kind !== "threshold" && t.kind !== "sub")) continue;
+      const cls: IntensityClass = t.kind === "sub" ? "controlled" : "hard";
+      const pace = t.kind === "sub" && refs.thresholdPace ? refs.thresholdPace / SUB_SHARE : refs.thresholdPace;
+      const min = x.work.min ?? (x.work.km != null && pace ? (x.work.km * pace) / 60 : 0);
+      km += loadKm(x.times, min, cls, refs);
+    }
+  }
+  return km;
+}
+
 export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
   const { days } = daysOf(seed);
   let ctl = seed.ctl, atl = seed.atl, low = ctl - atl, lowPct = formPct(ctl - atl, ctl);
@@ -621,7 +638,8 @@ export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
   const chronic = win.reduce((a, b) => a + b, 0) / win.length;
   const longKm = r1(runs.filter((it) => it.type === "long").reduce((s, it) => s + it.km, 0));
   const byDay = days.map((d) => items.find((it) => it.date === d && isKeySession(it)));
-  const hardCount = runs.filter((it) => it.type === "threshold").length;
+  const quals = runs.filter((it) => it.type === "threshold");
+  const hardCount = quals.length;
   const thrKm = runs.filter((it) => it.type === "threshold").reduce((s, it) => s + workKm(it, seed.refs), 0);
   const acwr = chronic > 0 && seed.kmBefore.some((k) => k > 0) ? r2(km / chronic) : null;
   const max = seed.longestKm > 0 ? spikeMax(seed.longestKm) : null;
@@ -637,7 +655,7 @@ export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
     longKm, longShare: km ? r2(longKm / km) : 0, longestKm: seed.longestKm, spikeMax: max,
     spike: max != null && top && top.km > max + 0.05 ? { km: top.km, date: top.date } : null,
     qualityShare: km ? r2(thrKm / km) : 0,
-    qualityOver: thrKm > qualityCapKm(km, seed.refs, runs.filter((it) => it.type === "threshold").length) + 0.05,
+    qualityOver: qualityLoadKm(quals, seed.refs) > qualityCapKm(km, seed.refs, quals.map(intensityOf)) + 0.05,
     hard: runs.filter((it) => it.type === "threshold").length,
     adjacent: byDay.some((h, i) => (i > 0 ? !!h && !!byDay[i - 1] && !(h.type === "long" && mayPrecedeLong(intensityOf(byDay[i - 1]!), intensityOf(h), hardCount)) : !!h && !!seed.hardBefore)), state,
   };
@@ -720,15 +738,16 @@ export function marathonWeekCap(before: number[], tolKm: number): { cap: number;
 }
 
 /** Most km at threshold a week may have: `qualityMax` of its run km (`qualityMaxTwo` with two sessions), never less than the first rung. */
-export function qualityCapKm(km: number, refs: StepRefs, sessions = 1): number {
+export function qualityCapKm(km: number, refs: StepRefs, sessions: number | readonly IntensityClass[] = 1): number {
   const first = NEXT.ladder[0];
   const floor = refs.thresholdPace ? (first.reps * first.min * 60) / refs.thresholdPace : 0;
-  const q = activeGuards().quality;
-  return Math.max((sessions >= 3 ? q[2] : sessions === 2 ? q[1] : q[0]) * km, floor);
+  // A count is Fartlek's mix: the threshold session first, then undertröskel ones.
+  const classes: readonly IntensityClass[] = typeof sessions === "number" ? Array.from({ length: Math.max(1, sessions) }, (_, i) => (i === 0 ? "hard" : "controlled")) : sessions;
+  return Math.max(qualityShareFor(classes) * km, floor);
 }
 
 /** Km of quality work in a threshold session and an undertröskel session at the threshold pace `pace`. */
-const twoWorkKm = (main: Thr, sub: Thr, pace: number) => (main.reps * main.min * 60) / pace + (sub.reps * sub.min * 60 * SUB_SHARE) / pace;
+const twoWorkKm = (main: Thr, sub: Thr, pace: number) => loadKm(main.reps, main.min, "hard", { thresholdPace: pace }) + loadKm(sub.reps, sub.min, "controlled", { thresholdPace: pace });
 
 /** "Kvalitetspass i veckan" on Utveckling (server/quality.ts). */
 export interface QualityView {
@@ -778,7 +797,7 @@ export function thirdFromKm(refs: Pick<StepRefs, "thresholdPace">, subAt = NEXT.
   const pace = refs.thresholdPace;
   if (!pace) return null;
   const x = shortRung(0);
-  return Math.ceil((twoWorkKm(rung(0), subRung(subAt), pace) + (x.reps * x.min * 60 * SUB_SHARE) / pace) / NEXT.qualityMaxThree);
+  return Math.ceil((twoWorkKm(rung(0), subRung(subAt), pace) + loadKm(x.reps, x.min, "controlled", { thresholdPace: pace })) / NEXT.qualityMaxThree);
 }
 
 /** The week's km from which two quality sessions fit (the threshold session's first rung and undertröskel's), at the refs' threshold pace. */

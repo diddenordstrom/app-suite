@@ -89,6 +89,7 @@ export function withProfile<T>(profile: Profile, fn: () => T): T {
 }
 import { hasReps, NEXT, type SuggestItem } from "./nextweek";
 import { COACH } from "./coach";
+import { SUB_SHARE, type StepRefs } from "./steps";
 
 /**
  * The long run's limits: no session more than `NEXT.spike` over the longest run of the last 30 days (`spikeKm`, not rounded; the
@@ -129,3 +130,29 @@ export const NEXT_TO_LONG_FROM = 3;
  */
 export const mayPrecedeLong = (before: IntensityClass, long: IntensityClass, quality: number) =>
   before === "controlled" && long === "easy" && quality >= NEXT_TO_LONG_FROM;
+
+/* ---------- The quality budget (step 9) ---------- */
+
+/**
+ * How much a minute of reps tires, as a share of a minute at threshold: the load (rTSS) of a minute goes with the intensity factor
+ * squared, and undertröskel runs at `SUB_SHARE` of threshold pace, so a controlled minute is 0.96² ≈ 0.92 of a hard one. Easy and
+ * steady running isn't quality work: the long run has its own guards.
+ */
+export const LOAD_WEIGHT: Record<IntensityClass, number> = { easy: 0, steady: 0, controlled: SUB_SHARE ** 2, hard: 1 };
+
+/**
+ * The share of the week's run km that quality work may take, by the intensity classes of the week's quality sessions: the first
+ * session gets `quality[0]` (15 %), and each further controlled one moves a step up (20 %, 25 %), since reps just under threshold
+ * tire less and the Norwegian amateur model fits several a week; a further hard session moves nothing and shares the budget.
+ * The same for every style (docs/decisions/fartlek-training-styles.md); the profile tightens the steps.
+ */
+export function qualityShareFor(classes: readonly IntensityClass[]): number {
+  const q = activeGuards().quality;
+  const hard = classes.filter((c) => c === "hard").length;
+  const step = Math.max(0, Math.min(q.length - 1, classes.length - 1 - Math.max(0, hard - 1)));
+  return q[step];
+}
+
+/** Threshold-equivalent km of a rep set: its minutes at threshold pace, weighted by how much it tires (`LOAD_WEIGHT`). */
+export const loadKm = (reps: number, min: number, intensity: IntensityClass, refs: Pick<StepRefs, "thresholdPace">) =>
+  refs.thresholdPace ? (reps * min * 60 * LOAD_WEIGHT[intensity]) / refs.thresholdPace : 0;

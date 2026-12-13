@@ -195,17 +195,17 @@ describe("undertröskel (docs/decisions/fartlek-second-threshold.md)", () => {
     return at && { main: rung(at.threshold), sub: subRung(at.sub), short: shortRung(at.short), mainAt: at.threshold, subAt: at.sub, shortAt: at.short };
   };
 
-  it("fits two sessions in 20 % of the week: undertröskel climbs first with the threshold session on its first rung", () => {
+  it("fits two sessions in 20 % of the week, undertröskel weighed by its load (0.96²): undertröskel climbs first with the threshold session on its first rung", () => {
     const refs = { ...REFS, thresholdPace: 285 };
-    expect(secondFromKm(refs)).toBe(56);
-    expect(twoQuality(3, 0, 55, refs)).toBeNull();
-    expect(twoQuality(3, 0, 56, refs)).toMatchObject({ main: rung(0), sub: subRung(0) });
+    expect(secondFromKm(refs)).toBe(55);
+    expect(twoQuality(3, 0, 54, refs)).toBeNull();
+    expect(twoQuality(3, 0, 55, refs)).toMatchObject({ main: rung(0), sub: subRung(0) });
     // Below the last undertröskel rung the threshold session is held, whatever its own ladder says.
     expect(twoQuality(3, 2, 80, refs)).toMatchObject({ main: rung(0), sub: subRung(2), subAt: 2 });
     // From the last rung the threshold session climbs, and steps down first when the week can't hold it.
     expect(twoQuality(2, 3, 80, refs)).toMatchObject({ main: rung(2), mainAt: 2, subAt: 3 });
     expect(twoQuality(2, 3, 70, refs)).toMatchObject({ mainAt: 0, subAt: 3 });
-    expect(twoQuality(0, 3, 60, refs)).toMatchObject({ mainAt: 0, subAt: 1 });
+    expect(twoQuality(0, 3, 59, refs)).toMatchObject({ mainAt: 0, subAt: 1 });
   });
 
   it("puts two quality sessions and the long run a day apart (tue, thu, sun), not the day after the long run", () => {
@@ -217,15 +217,15 @@ describe("undertröskel (docs/decisions/fartlek-second-threshold.md)", () => {
 
   it("step 3: a third session of short reps fits in 25 % from six run days, and never pushes the second one down", () => {
     const refs = { ...REFS, thresholdPace: 285 };
-    expect(thirdFromKm(refs)).toBe(77);
-    expect(threeQuality(0, 3, 0, 76, refs)).toBeNull();
-    expect(threeQuality(0, 3, 0, 77, refs)).toMatchObject({ main: rung(0), sub: subRung(3), short: shortRung(0) });
+    expect(thirdFromKm(refs)).toBe(75);
+    expect(threeQuality(0, 3, 0, 74, refs)).toBeNull();
+    expect(threeQuality(0, 3, 0, 75, refs)).toMatchObject({ main: rung(0), sub: subRung(3), short: shortRung(0) });
     // The second session still climbing holds the short reps on their first rung and the threshold session on 3 × 8.
     expect(threeQuality(2, 1, 2, 90, refs)).toMatchObject({ mainAt: 0, subAt: 1, shortAt: 0 });
     // Short reps climbing hold the threshold session; at their top it climbs, and it steps down first when the week is too small.
     expect(threeQuality(2, 3, 2, 90, refs)).toMatchObject({ mainAt: 0, subAt: 3, shortAt: 2 });
     expect(threeQuality(2, 3, 3, 95, refs)).toMatchObject({ mainAt: 2, subAt: 3, shortAt: 3 });
-    expect(threeQuality(2, 3, 3, 84, refs)).toMatchObject({ mainAt: 0, subAt: 3, shortAt: 2 });
+    expect(threeQuality(2, 3, 3, 82, refs)).toMatchObject({ mainAt: 0, subAt: 3, shortAt: 2 });
     // A week that can't hold the second session where it is keeps two sessions: the third waits.
     expect(threeQuality(0, 3, 0, 72, refs)).toBeNull();
   });

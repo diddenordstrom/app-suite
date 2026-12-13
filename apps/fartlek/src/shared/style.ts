@@ -12,19 +12,17 @@
  */
 import { NEXT, type Thr } from "./nextweek";
 import { TUNE, type Tuning } from "./tuning";
-import { SUB_SHARE } from "./steps";
 import type { IntensityClass } from "./governor";
 import type { StyleId } from "./types";
 
 /**
- * One quality session type: its ladder of rungs (one a week, the last repeats), how hard it is, and how much its reps weigh in
- * the governor's quality budget as a share of reps at threshold (`weight`: undertröskel tires less than threshold).
+ * One quality session type: its ladder of rungs (one a week, the last repeats) and how hard it is. How much its reps weigh in the
+ * quality budget is the governor's (`LOAD_WEIGHT` by intensity class in guards.ts), never the style's.
  */
 export interface QualitySession {
   id: string;
   intensity: IntensityClass;
   ladder: readonly Thr[];
-  weight: number;
 }
 
 /**
@@ -70,9 +68,9 @@ export const STYLE_FARTLEK: Style = {
   knobs: TUNE,
   quality: {
     sessions: [
-      { id: "threshold", intensity: "hard", ladder: NEXT.ladder, weight: 1 },
-      { id: "sub", intensity: "controlled", ladder: NEXT.subLadder, weight: SUB_SHARE },
-      { id: "short", intensity: "controlled", ladder: NEXT.shortLadder, weight: SUB_SHARE },
+      { id: "threshold", intensity: "hard", ladder: NEXT.ladder },
+      { id: "sub", intensity: "controlled", ladder: NEXT.subLadder },
+      { id: "short", intensity: "controlled", ladder: NEXT.shortLadder },
     ],
     // docs/decisions/fartlek-second-threshold.md: undertröskel climbs first while threshold stays on 3 × 8, then the short reps,
     // then threshold from its second rung. Over the budget threshold steps down first; in step 3 the second session never does.
