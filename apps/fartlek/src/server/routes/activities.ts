@@ -11,6 +11,8 @@ import { runKcal, weightOn } from "../../shared/kcal";
 import { DETAIL_VERSION, garminProviderFor } from "../sync";
 import { importFit, MAX_FIT_BYTES } from "../fitimport";
 import { ensureWeather, getWeather } from "../weather";
+import { effortsOfRun } from "../efforts";
+import * as shoes from "../shoes";
 import { afterResult, raceCandidate } from "../races";
 import { thresholdOn, intervalLaps, judgedPace, lapPace, rangeCheck, withGap } from "../../shared/threshold";
 import { hrHistogram } from "../../shared/zones";
@@ -122,6 +124,7 @@ export function activityRoutes(db: Db, config: Config) {
       }).run();
       if (workout) tx.update(t.workouts).set({ manualActivityId: id, manualUnlinked: false }).where(eq(t.workouts.id, workout.id)).run();
     });
+    if (sport === "run") shoes.applyDefaultShoe(db, userId, id);
     if (rpe != null || note) repo.saveLog(db, userId, id, { ...EMPTY_LOG, rpe: rpe == null ? null : Math.round(rpe), note });
     return c.json({ id });
   });
@@ -184,9 +187,22 @@ export function activityRoutes(db: Db, config: Config) {
       logMetrics: { srpe: srpeLoad(log.rpe, a.durationS), gPerH: carbsPerHour(log.carbsG, a.durationS), gi: giScore(log) },
       durability: a.isRun ? durability(stream) : null,
       weather: getWeather(db, ctx.userId, a.id),
+      efforts: effortsOfRun(db, ctx.userId, a.id),
+      shoe: { id: shoes.shoeOfRun(db, ctx.userId, a.id), options: shoes.listShoes(db, ctx.userId).filter((s) => s.source === "manual" && !s.retired).map((s) => ({ id: s.id, name: s.name })) },
       planned: plannedFor(ctx, a),
       ...raceCandidate(ctx, a.id),
     });
+  });
+
+  /** Pick the pair a run was done in (`shoeId` null clears it). */
+  r.put("/activities/:id/shoe", async (c) => {
+    const ctx = ctxFor(db, uid(c));
+    const a = repo.getActivity(db, ctx.userId, c.req.param("id"));
+    if (!a || !a.isRun) return c.json({ error: "not found" }, 404);
+    const b = await body(c);
+    const shoeId = optStr(b.shoeId, "shoeId", 80);
+    if (!shoes.setRunShoe(db, ctx.userId, a.id, shoeId)) throw new BadRequest("unknown pair");
+    return c.json({ ok: true });
   });
 
   /** "Yes, it was a race": the result goes on the race planned that day, or on a new past race. */

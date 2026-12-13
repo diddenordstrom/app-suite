@@ -285,7 +285,7 @@ export function saveLog(db: Db, userId: number, activityId: string, log: Activit
 
 /** Every per-user table that holds training data (not the account, settings or Garmin connection). */
 export const TRAINING_TABLES = [
-  t.laps, t.streams, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.bestEfforts, t.distanceEfforts, t.activityBands, t.activityWeather, t.vo2max, t.shoes, t.activities, t.workouts,
+  t.laps, t.streams, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.bestEfforts, t.distanceEfforts, t.activityBands, t.activityWeather, t.vo2max, t.activityShoes, t.shoes, t.activities, t.workouts,
   t.weekTargets, t.races, t.blocks, t.thresholds, t.painEntries, t.checkins, t.bodyWeights, t.wellness, t.sessionTemplates, t.raceChecks,
   t.gymSets, t.gymSessions, t.gymRoutines, t.gymExercises, t.racePlanWeeks, t.awayPeriods,
 ];
@@ -371,6 +371,7 @@ export function manualTwin(db: Db, userId: number, date: ISODate, typeKey: strin
 export function deleteManual(db: Db, userId: number, id: string) {
   db.transaction((tx) => {
     tx.delete(t.activityLogs).where(and(eq(t.activityLogs.userId, userId), eq(t.activityLogs.activityId, id))).run();
+    tx.delete(t.activityShoes).where(and(eq(t.activityShoes.userId, userId), eq(t.activityShoes.activityId, id))).run();
     tx.update(t.painEntries).set({ activityId: null }).where(and(eq(t.painEntries.userId, userId), eq(t.painEntries.activityId, id))).run();
     tx.update(t.races).set({ activityId: null }).where(and(eq(t.races.userId, userId), eq(t.races.activityId, id))).run();
     tx.update(t.workouts).set({ manualActivityId: null }).where(and(eq(t.workouts.userId, userId), eq(t.workouts.manualActivityId, id))).run();
@@ -395,6 +396,8 @@ export function renameActivity(db: Db, userId: number, from: string, to: string)
     tx.update(t.activityWeather).set(set).where(and(eq(t.activityWeather.userId, userId), eq(t.activityWeather.activityId, from))).run();
     tx.update(t.activitySplits).set(set).where(and(eq(t.activitySplits.userId, userId), eq(t.activitySplits.activityId, from))).run();
     tx.update(t.activityLogs).set(set).where(and(eq(t.activityLogs.userId, userId), eq(t.activityLogs.activityId, from))).run();
+    tx.delete(t.activityShoes).where(and(eq(t.activityShoes.userId, userId), eq(t.activityShoes.activityId, to))).run();
+    tx.update(t.activityShoes).set(set).where(and(eq(t.activityShoes.userId, userId), eq(t.activityShoes.activityId, from))).run();
     tx.update(t.painEntries).set(set).where(and(eq(t.painEntries.userId, userId), eq(t.painEntries.activityId, from))).run();
     tx.update(t.races).set(set).where(and(eq(t.races.userId, userId), eq(t.races.activityId, from))).run();
     tx.update(t.workouts).set({ manualActivityId: to }).where(and(eq(t.workouts.userId, userId), eq(t.workouts.manualActivityId, from))).run();

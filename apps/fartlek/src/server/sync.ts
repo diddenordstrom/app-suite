@@ -1,8 +1,9 @@
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { and, desc, eq, gte, lt, ne } from "drizzle-orm";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import { createCipher } from "@homelab/server-kit";
+import { applyDefaultShoe } from "./shoes";
 import { getFit, getSettings, manualTwin, renameActivity, sameStart, saveDetail } from "./repo";
 import { addDays, localDate, todayIn, type ISODate } from "../shared/dates";
 import { isRunType } from "../shared/types";
@@ -73,7 +74,7 @@ export async function syncShoes(db: Db, userId: number, provider: Provider, now 
     return null;
   }
   db.transaction((tx) => {
-    tx.delete(t.shoes).where(eq(t.shoes.userId, userId)).run();
+    tx.delete(t.shoes).where(and(eq(t.shoes.userId, userId), ne(t.shoes.source, "manual"))).run(); // the runner's own pairs stay
     for (const p of pairs) tx.insert(t.shoes).values({ userId, source, ...p, fetchedAt: now }).onConflictDoNothing().run();
   });
   return pairs.length;
@@ -136,7 +137,7 @@ export async function syncProvider(
         } else {
           db.insert(t.activities).values({ ...row, detailStatus: row.isRun ? "none" : "na" }).run();
           res.added++;
-          if (row.isRun) res.newRuns.push({ id: row.id, name: row.name });
+          if (row.isRun) { res.newRuns.push({ id: row.id, name: row.name }); applyDefaultShoe(db, userId, row.id); }
           changed++;
         }
       } else if (provider.addOnly) {

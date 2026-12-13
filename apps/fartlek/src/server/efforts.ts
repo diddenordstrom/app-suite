@@ -94,6 +94,16 @@ export function listRunSummaries(db: Db, userId: number): RunSummary[] {
     .from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.isRun, true))).orderBy(asc(t.activities.date)).all();
 }
 
+/** One run's stored efforts, so the activity page can mark where on its curves a best effort was run. */
+export function effortsOfRun(db: Db, userId: number, activityId: string) {
+  return {
+    distances: db.select().from(t.distanceEfforts).where(and(eq(t.distanceEfforts.userId, userId), eq(t.distanceEfforts.activityId, activityId))).all()
+      .map((r) => ({ distanceM: r.distanceM, timeS: r.timeS, startS: r.startS, gapTimeS: r.gapTimeS, fine: r.fine })),
+    durations: db.select().from(t.bestEfforts).where(and(eq(t.bestEfforts.userId, userId), eq(t.bestEfforts.activityId, activityId))).all()
+      .map((r) => ({ durationS: r.durationS, distanceM: r.distanceM, startS: r.startS })),
+  };
+}
+
 /** Every run's fastest time per distance, oldest first. */
 export function listDistanceEfforts(db: Db, userId: number): DatedDistanceEffort[] {
   return db.select().from(t.distanceEfforts).where(eq(t.distanceEfforts.userId, userId)).orderBy(asc(t.distanceEfforts.date)).all()

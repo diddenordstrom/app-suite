@@ -9,6 +9,7 @@ import { onboardingTour } from "../guide";
 import { StartWizard } from "../startwizard";
 import { DeveloperCard } from "../devsettings";
 import { Connections } from "../connections";
+import { ShoesSection } from "../shoecard";
 import { WeekDaysEditor, weekDaysValid } from "../weekdays";
 import { NEWS } from "../news";
 import { tShared } from "@homelab/i18n";
@@ -33,6 +34,7 @@ export function Settings() {
       {demoMode ? <Card data-tour="settings-garmin"><CardTitle>Garmin</CardTitle><p className="text-sm text-muted-foreground">{t("demo.noGarmin")}</p></Card> : <Connections />}
       {!demoMode && <NotificationsCard />}
       <PreferencesCard />
+      <EquipmentCard />
       <HeartRateCard />
       <WeightCard />
       <ThresholdCard />
@@ -149,6 +151,16 @@ function PreferencesCard() {
         )}
       </div>
       <ErrorText>{error}</ErrorText>
+    </Card>
+  );
+}
+
+/** Equipment: shoes for now (docs/decisions/fartlek-manual-shoes.md). */
+function EquipmentCard() {
+  return (
+    <Card id="equipment" className="space-y-4">
+      <CardTitle>{t("equip.title")}</CardTitle>
+      <ShoesSection />
     </Card>
   );
 }

@@ -27,7 +27,7 @@ const COLS = "grid grid-cols-[3.25rem_minmax(0,1fr)] sm:grid-cols-[4.5rem_minmax
 interface Panel { key: Key; label: string; color: string; height: number; invert: boolean; top: string; bottom: string; d: string; area: string | null; targets: { x: number; w: number; y: number; h: number }[] }
 
 /** A planned step's time span (activity seconds) and, when it is judged on pace, its target (s/km). */
-export interface CurveBand { from: number; to: number; pace: [number, number] | null }
+export interface CurveBand { from: number; to: number; pace: [number, number] | null; /** A stretch the runner came to look at (a best effort), stronger than a step's shading. */ highlight?: boolean }
 
 /** Domain from the 2nd to 98th percentile, padded, so one GPS spike doesn't flatten the curve. */
 function domain(vals: number[], pad = 0.08): [number, number] {
@@ -117,7 +117,7 @@ export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Poi
         top: String(Math.round(dom[1])), bottom: String(Math.round(dom[0])), d: linePath(series, x, cadOf, scale(dom, false)), area: null, targets: [] });
     }
     const ticks = niceTicks(t0 / 60, t1 / 60, 5).map((m) => ({ left: (x(m * 60) / 10), label: fmtDuration(m * 60) }));
-    const spans = bands.map((b) => ({ x: x(b.from), w: x(b.to) - x(b.from) }));
+    const spans = bands.map((b) => ({ x: x(b.from), w: x(b.to) - x(b.from), highlight: !!b.highlight }));
     return { panels, ticks, spans, hasAlt: panels[0]?.area != null };
   }, [seriesAll, fmt, bands, w0, w1]);
 
@@ -171,7 +171,7 @@ export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Poi
     p.alt != null ? `${t("stat.elevation").toLowerCase()} ${elev(p.alt)}` : null,
   ].filter(Boolean).join(" · ") : null;
 
-  const hint = [t("activity.curvesHint"), t("activity.zoomHint"), view.hasAlt ? t("activity.elevationBehind") : null, bands.length ? t("pva.bandsLegend") : null].filter(Boolean).join(" ");
+  const hint = [t("activity.curvesHint"), t("activity.zoomHint"), view.hasAlt ? t("activity.elevationBehind") : null, bands.some((b) => !b.highlight) ? t("pva.bandsLegend") : null].filter(Boolean).join(" ");
 
   return (
     <div className="space-y-1.5">
@@ -200,7 +200,7 @@ export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Poi
             onPointerMove={onMove} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={() => setDrag(null)} onDoubleClick={reset}
             onPointerLeave={() => { if (!drag) setHover(null); }}>
             <svg role="img" aria-label={t("activity.curveOver", { metric: pn.label })} viewBox={`0 0 1000 ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-              {view.spans.map((b, k) => <rect key={k} x={b.x} y={0} width={b.w} height={H} fill="var(--signature)" opacity={0.08} />)}
+              {view.spans.map((b, k) => <rect key={k} x={b.x} y={0} width={b.w} height={H} fill="var(--signature)" opacity={b.highlight ? 0.22 : 0.08} />)}
               {pn.area && <path d={pn.area} fill="var(--muted-foreground)" opacity={0.16} />}
               {pn.targets.map((b, k) => <rect key={k} x={b.x} y={b.y} width={b.w} height={b.h} fill="var(--signature)" opacity={0.22} />)}
               <path d={pn.d} fill="none" stroke={pn.color} strokeWidth={1.6} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />

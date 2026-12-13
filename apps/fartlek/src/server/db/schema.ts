@@ -224,7 +224,7 @@ export const shoes = sqliteTable("shoes", {
   userId: userRef(),
   /** `garmin:<gear uuid>` or `icu:<gear id>`. */
   id: text("id").notNull(),
-  source: text("source", { enum: ["garmin", "intervals", "demo"] }).notNull(),
+  source: text("source", { enum: ["garmin", "intervals", "demo", "manual"] }).notNull(),
   name: text("name").notNull(),
   /** Make and model when the source has them apart from the name. */
   model: text("model"),
@@ -234,7 +234,19 @@ export const shoes = sqliteTable("shoes", {
   firstUsed: text("first_used"),
   retired: integer("retired", { mode: "boolean" }).notNull().default(false),
   fetchedAt: integer("fetched_at").notNull(),
+  /** Manual pairs only: new runs get this pair until the runner picks another (the sync leaves `manual` rows alone). */
+  isDefault: integer("is_default", { mode: "boolean" }).notNull().default(false),
 }, (t) => [primaryKey({ columns: [t.userId, t.id] })]);
+
+/**
+ * Which pair a run was done in, picked by the runner (Garmin's personal API has no gear). Kept apart from `activities`
+ * so a re-sync never touches it; the km of a manual pair is its starting km plus the runs linked here.
+ */
+export const activityShoes = sqliteTable("activity_shoes", {
+  userId: userRef(),
+  activityId: text("activity_id").notNull(),
+  shoeId: text("shoe_id").notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.activityId] }), index("activity_shoes_shoe").on(t.userId, t.shoeId)]);
 
 export const laps = sqliteTable("laps", {
   userId: userRef(),
