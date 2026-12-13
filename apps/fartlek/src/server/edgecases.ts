@@ -132,9 +132,9 @@ export function flagsOf(r: Omit<EdgeResult, "flags">): Flag[] {
   return f;
 }
 
-export async function runEdge(runner: Runner, race: (typeof RACES)[number], weeks: number, follow: boolean): Promise<EdgeResult> {
-  // The simulator's own default start, named so that absence can be placed from it.
-  const start = weekStartOf(addDays(todayIn("Europe/Stockholm"), 7), "monday");
+export async function runEdge(runner: Runner, race: (typeof RACES)[number], weeks: number, follow: boolean,
+  start: ISODate = weekStartOf(addDays(todayIn("Europe/Stockholm"), 7), "monday")): Promise<EdgeResult> {
+  // The simulator's own default start (or a fixed one, for the golden net), named so that absence can be placed from it.
   const sim = await simulate({
     history: runner.history, runDays: runner.runDays, longRunDay: 0, threshold: { pace: runner.pace, hr: runner.hr ?? 172 }, maxHr: 190, start,
     ...(runner.doubles ? { doubles: runner.doubles } : {}),

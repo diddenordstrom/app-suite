@@ -6,6 +6,7 @@
  *
  * Used by `npm run sim -w apps/fartlek -- <runner.json>` and by POST /api/sim.
  */
+import { createHash } from "node:crypto";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
@@ -72,6 +73,11 @@ export interface SimWeek {
   runSecs: number;
   /** The sessions as short codes: E8 easy, L21 long, T9 threshold [reps], G60 gym, X45 cross-training, ² a double. */
   sessions: string;
+  /**
+   * Every planned item in full, for the golden net (docs/decisions/fartlek-training-styles.md): weekday, code, and a short
+   * hash of its steps, so a change in a warm-up or a rep shows even where the code stays the same.
+   */
+  plan: string;
   /** The deepest daily form in the week and the form the day after it, as shares of fitness, and fitness at its end. */
   formPct: number; endPct: number; ctl: number;
   /** Known absence in the week: each period's kind and its days in the week ("off4 easy3"); null = none. */
@@ -120,6 +126,9 @@ const code = (it: SuggestItem) => {
   }
   return `${it.type === "long" ? "L" : "E"}${it.km}${it.type === "easy" && it.steps ? "s" : ""}${mark}`;
 };
+
+/** An item with its weekday (0 = Sunday) and its steps' hash: `3:T9[3x8]#a1b2c3`. */
+const planCode = (it: SuggestItem) => `${weekday(it.date)}:${code(it)}${it.steps ? `#${createHash("sha1").update(JSON.stringify(it.steps)).digest("hex").slice(0, 6)}` : ""}`;
 
 export async function simulate(input: SimInput): Promise<SimResult> {
   const db = createDb(":memory:");
@@ -234,7 +243,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
         phase: road?.weeks.find((x) => x.weekStart === w.weekStart)?.phase ?? null,
         km: r1(runs.reduce((a, it) => a + it.km, 0)), longKm: runs.filter((it) => it.type === "long").reduce<number | null>((m, it) => Math.max(m ?? 0, it.km), null),
         runSecs: Math.round(runs.filter((it) => it.km > 0).reduce((a, it) => a + secsFor(it), 0)),
-        sessions: w.items.map(code).join(" "), away: awayCode(input.away ?? [], w.weekStart), formPct: e ? Math.round(e.lowPct) : 0, endPct: e ? Math.round(e.formPct) : 0, ctl: e ? r1(e.ctl) : 0,
+        sessions: w.items.map(code).join(" "), plan: w.items.map(planCode).join(" "), away: awayCode(input.away ?? [], w.weekStart), formPct: e ? Math.round(e.lowPct) : 0, endPct: e ? Math.round(e.formPct) : 0, ctl: e ? r1(e.ctl) : 0,
         runKm: null, pain: 0, missed: 0,
       });
     });

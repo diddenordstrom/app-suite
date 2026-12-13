@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-13 · note · Fartlek: the runner's profile, and the golden net and types built ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a governor and training styles ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · The repo moves from MIT to FSL-1.1-MIT ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: the start wizard asks for a watch first ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-13 · decision · Fartlek: a run's shoes as a chip under its title ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a best effort opens its run with the stretch shaded ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: shoes entered by hand, best efforts link to their run ([log/2026-12.md](log/2026-12.md))
-- 2026-12-12 · decision · Fartlek: sync opens the new run ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

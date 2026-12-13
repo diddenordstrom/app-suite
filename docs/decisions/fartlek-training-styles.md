@@ -56,6 +56,28 @@ distribute(budget, style, progress): { items, progress }   // progress: where th
 - **Taper and phases.** Length and contents are the style's; the governor keeps a floor (the taper and the race-specific phase are never shortened, as in the [race plan skeleton](fartlek-race-plan-skeleton.md)).
 - **No style loosens a guard.** A style that wants a 2.5 h long run or a 24 km medium-long run gets what the governor allows. This is already the rule of the [race-specific phase](fartlek-race-specific-phase.md); it now holds for everything.
 
+### The governor's inputs: the runner's profile
+
+The governor has inputs too, but they describe the runner, not the training: how careful it should be. A style says *what*, the profile says *how carefully*, so a Norwegian-inspired style for an older runner with sensitive knees is the same style under a stricter governor. Added with the owner on 2026-12-13.
+
+- **A profile only tightens.** Today's values (+10 % a week, the spike rule, the form floor) are the ceiling. "Careful" goes under them; there is no "aggressive" over them. The marathon build's +17.5 % ([marathon weekly growth](fartlek-marathon-weekly-growth.md)) stays the engine's own exception, never the runner's choice.
+- **What a stricter profile may tighten** (example values, to be set):
+
+  | Guard | Normal | Careful (example) |
+  |---|---|---|
+  | Weekly growth | +10 % | +6–8 % |
+  | Spike rule for the long run | 10 % over the longest of 30 days | 5–8 % |
+  | Long-run ceiling in time | today's | lower |
+  | Quality budget | today's | smaller: three short undertröskel sessions instead of three full ones |
+  | Rest between quality sessions | 48 h | 72 h |
+  | Lighter weeks | 3 : 1 | 2 : 1 |
+  | Form floor | today's | shallower, so a block never goes as deep |
+  | Re-entry after a break | today's | slower |
+
+- **A profile may take sessions off a style's menu**, not only scale them: with a flag for sensitive joints the governor can strike hill reps and short fast reps, and the distributor picks the nearest allowed session of the style. The style knows nothing about joints.
+- **How it is set.** The runner picks a level (Normal / Försiktig / Mycket försiktig) and optional flags. Age may suggest a level but never sets one: runners of the same age differ a lot, and the evidence for exact percentages by age is thin.
+- **The governor may suggest a stricter level from data**, for example pain reported again and again after long runs (the pain check-in, and the runner with pain after every other long run in the [edge matrix](fartlek-edge-life.md)). A suggestion the runner accepts, as everywhere in Fartlek; it never loosens by itself below the level the runner chose.
+
 ### What the runner can change, in levels
 
 1. **Pick a style.** Styles ship as data in the repo.
@@ -89,17 +111,22 @@ This is the owner's and the session's reading, not legal advice; before a paid t
 The aim of the first steps is **no change in any plan**. The [edge matrix](fartlek-edge-matrix.md) baseline only holds flags, so a stronger net comes first.
 
 0. **A golden net.** A test that runs the planning scenarios ([scenarios](fartlek-scenarios.md)) and a spread of edge-matrix roads (followed and planned ahead) and compares every planned item (date, type, km, steps, blueprint) to a committed snapshot, with a script to regenerate it on purpose. Every step below must leave it unchanged; a step that changes it is a bug or a decision of its own.
-1. **Types.** `WeekBudget`, `Style`, `Progress` and `IntensityClass` in new files `shared/governor.ts` and `shared/style.ts`; no behaviour yet.
+1. **Types.** `WeekBudget`, `Style`, `Profile`, `Progress` and `IntensityClass` in new files `shared/governor.ts` and `shared/style.ts`; no behaviour yet.
 2. **The volume side out.** Move `volumes`, `tolerance`, the caps, `floorFor`, `evaluateBlock`, the recovery and away rules into `governor.ts` (moves, not rewrites); `budgetFor` returns what `weeksFor` reads from `Volume` today.
 3. **The long run split.** The governor's `longMaxKm` (spike, ceilings) apart from the style's choice (ladder step, share curve, marathon share, held peak, track). The expression in `weeksFor` becomes `min(style.long(...), budget.longMaxKm)`.
 4. **The quality sessions out.** The one-two-three session logic, the ladders (`NEXT.ladder`, `subLadder`, `shortLadder`), their run-day and share thresholds and the race phase's blueprints become `STYLES.fartlek` and a generic `distribute`; the ladder counters become `Progress`. `NEXT.qualityMax*` become the governor's quality budget, still in shares of the week at this step.
 5. **Placement.** `buildRuns`' day placement belongs to the distributor; the gap between hard days and the long-run day rule to the governor, by intensity class.
 6. **`TUNE` split.** Knobs that belong to a style move into `STYLES.fartlek.knobs`; the admin overrides apply to the active style's knobs. `TUNE_RANGE` keeps the ranges.
 7. **A style per runner.** A setting (`style`, default `fartlek`) read where seeds are made; no UI yet. Still identical plans for everyone.
-8. **The quality budget in load.** Turn the shares into a budget the governor can judge for any style (load or minutes per intensity class). This is the first step allowed to change plans, checked against the matrix.
-9. **A second style**, the Norwegian-inspired one first: it is closest to the undertröskel ladders that exist and tests at once that the governor holds three controlled sessions a week. Then the knobs in the UI, then the others.
+8. **The profile.** The governor's guards read from `Profile`, with `normal` giving today's values (still identical plans); then the careful levels, checked against the matrix with careful runners added.
+9. **The quality budget in load.** Turn the shares into a budget the governor can judge for any style (load or minutes per intensity class). This is the first step allowed to change plans for a normal runner, checked against the matrix.
+10. **A second style**, the Norwegian-inspired one first: it is closest to the undertröskel ladders that exist and tests at once that the governor holds three controlled sessions a week. Then the knobs in the UI, then the others.
 
-Each step: golden net unchanged (until 8), edge baseline unchanged, `npm run check`.
+**Built so far (2026-12-13).**
+- Step 0: [`server/golden.ts`](../../apps/fartlek/src/server/golden.ts) with `golden0/1.test.ts` and `golden.scenarios.test.ts`. Four roads for every runner of the matrix (a half 12 weeks out followed and planned ahead, a marathon 20 weeks out followed and 28 planned ahead) and every planning scenario, on a fixed clock, as text in `server/golden/`. Each planned item is its weekday, its code and a hash of its steps (the simulator's new `plan` per week); the scenarios are their whole result. About 13 s. Regenerate on purpose with `npx vitest run golden -u` in `apps/fartlek`.
+- Step 1: [`shared/governor.ts`](../../apps/fartlek/src/shared/governor.ts) (`IntensityClass`, `Profile` with only `normal` so far, `Guards` and `guardsFor`, `WeekBudget`) and [`shared/style.ts`](../../apps/fartlek/src/shared/style.ts) (`Style`, `STYLE_FARTLEK` read from today's constants). Nothing reads them yet; a test holds that `normal` is today's guards, that no profile loosens one, and that every style is plain data.
+
+Each step: golden net unchanged (until the careful levels in 8), edge baseline unchanged, `npm run check`.
 
 ## Open
 
@@ -107,4 +134,5 @@ Each step: golden net unchanged (until 8), edge baseline unchanged, `npm run che
 - Whether the post-race and away rules are all governor, or whether a style may ask for its own return (sharpening before a B race is style today).
 - Which knobs to show in the UI first, and whether they are per style or shared.
 - Whether a style picks its own pace model, or every style uses Fartlek's.
+- The profile levels' values, and which sessions the sensitive-joints flag strikes.
 - How a change of style in the middle of a block is handled: the rest of the block re-planned through the [one entry](fartlek-adaptive-engine.md), shown as a diff.
