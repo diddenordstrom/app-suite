@@ -55,8 +55,11 @@ export interface Style {
    * `lighter`: the session of a lighter week (and of the days after a race while the governor gates the ladder).
    */
   quality: { sessions: readonly QualitySession[]; steps: readonly QualityStep[]; lighter: Thr };
-  /** How many build weeks before a lighter one, when form doesn't call for one earlier. */
-  rhythm: { buildWeeks: number };
+  /**
+   * How many build weeks before a lighter one, when form doesn't call for one earlier: `buildWeeks` by default, and the rhythms
+   * a runner may pick for a block of their own in "Skapa block" (`options`, build weeks before the lighter one: 3 is 3:1).
+   */
+  rhythm: { buildWeeks: number; options: readonly number[] };
 }
 
 /** Fartlek's own plan: threshold first, undertröskel from five run days, short undertröskel from six, an easy long run. */
@@ -80,7 +83,9 @@ export const STYLE_FARTLEK: Style = {
     ],
     lighter: NEXT.lighterThr,
   },
-  rhythm: { buildWeeks: 3 },
+  // 4:1 (added 2026-12-13): four build weeks and a lighter one, a five-week block. The ramp spreads the same climb over four weeks,
+  // so each step is smaller and form goes a little deeper before the lighter week; the governor's guards hold as in any block.
+  rhythm: { buildWeeks: 3, options: [1, 2, 3, 4] },
 };
 
 export const STYLES: Record<StyleId, Style> = { fartlek: STYLE_FARTLEK };

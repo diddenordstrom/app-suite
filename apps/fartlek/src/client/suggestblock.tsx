@@ -16,7 +16,8 @@ import { diffPlans, workoutWeeks, type DayChange, type PlanDiff } from "@/shared
 import { COACH } from "@/shared/coach";
 import { FORM, formPct, formState } from "@/shared/load";
 import type { DaysAdvice, SuggestItem } from "@/shared/nextweek";
-import type { Block, BlockKind, Settings, Workout } from "@/shared/types";
+import type { Block, BlockKind, Settings, StyleId, Workout } from "@/shared/types";
+import { styleById } from "@/shared/style";
 import { gymBeforeLong, WeekDaysEditor, weekDaysValid, type WeekDays } from "./weekdays";
 
 /*
@@ -50,9 +51,10 @@ const pctText = (g: number | null) => (g == null ? "" : `${signedInt(g * 100)} %
 const lastWeekOf = (seed: Pick<BlockSeed, "startWeek" | "weeks">) => addDays(seed.startWeek, (seed.weeks - 1) * 7);
 
 /** The rhythm of a block: build weeks, then one lighter week. 1:1 needs the engine told (`rhythm=1:1`): it has no lighter week under three. */
-type Rhythm = "1:1" | "2:1" | "3:1";
-const RHYTHMS: { r: Rhythm; build: number }[] = [{ r: "1:1", build: 1 }, { r: "2:1", build: 2 }, { r: "3:1", build: 3 }];
-const buildOf = (r: Rhythm) => RHYTHMS.find((x) => x.r === r)!.build;
+type Rhythm = "1:1" | "2:1" | "3:1" | "4:1";
+/** The rhythms the runner's training style offers (shared/style.ts), as build weeks before the lighter one. */
+const rhythmsOf = (style: StyleId): { r: Rhythm; build: number }[] => styleById(style).rhythm.options.map((build) => ({ r: `${build}:1` as Rhythm, build }));
+const buildOf = (r: Rhythm) => Number(r.split(":")[0]);
 type Mode = "suggest" | "own";
 
 export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void; onApplied: (a: BlockApplied) => void }) {
@@ -205,6 +207,7 @@ function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, m
   mode: Mode; onMode: (m: Mode) => void; picker: ReactNode; onClose: () => void; onNext: () => void;
 }) {
   const fmt = useFmt();
+  const { settings: { style } } = useSettings();
   if (!data) return <Spinner className="text-muted-foreground" />;
   if (!data.ok) {
     return (
@@ -269,8 +272,8 @@ function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, m
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">{t("be.rhythm")}</legend>
         <p className="text-sm text-muted-foreground">{t("be.rhythm.intro")}</p>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {RHYTHMS.map(({ r, build }) => {
+        <div className="grid gap-2 sm:grid-cols-2">
+          {rhythmsOf(style).map(({ r, build }) => {
             const on = r === rhythm;
             return (
               <label key={r} className={cn("flex cursor-pointer flex-col gap-2 rounded-lg border bg-card p-3", on ? "border-primary ring-1 ring-primary" : "border-border")}>

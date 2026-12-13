@@ -81,6 +81,21 @@ describe("api", () => {
     expect((await a2.request(`/api/plan/next-week?weekStart=${last}`)).status).toBe(400);
   });
 
+  it("Skapa block in 4:1: five weeks, four build and the last lighter (docs/decisions/fartlek-training-styles.md)", async () => {
+    const a2 = createApp(createDb(":memory:"), config);
+    const g = async <T = Record<string, unknown>>(p: string) => (await a2.request(p)).json() as Promise<T>;
+    const running = weekStartOf(todayIn((await g<{ timezone: string }>("/api/settings")).timezone), "monday");
+    for (let w = 1; w <= 6; w++) for (const d of [1, 3, 6]) await a2.request("/api/workouts", json({ date: addDays(running, -7 * w + d), type: d === 6 ? "long" : "easy", distanceKm: d === 6 ? 12 : 8, status: "done" }));
+    const s = await g<{ weeks: number; suggestion: { weeks: { role: string; targetKm: number }[] } }>(`/api/plan/block-suggest?weeks=5&rhythm=4:1&startWeek=${addDays(running, 7)}`);
+    expect(s.weeks).toBe(5);
+    expect(s.suggestion.weeks.map((w) => w.role)).toEqual(["build", "build", "build", "build", "lighter"]);
+    const km = s.suggestion.weeks.map((w) => w.targetKm);
+    // The ramp climbs across the four build weeks (the governor's caps hold each), and the fifth week rests.
+    for (let i = 1; i < 4; i++) expect(km[i]).toBeGreaterThanOrEqual(km[i - 1]);
+    expect(km[3]).toBeGreaterThan(km[0]);
+    expect(km[4]).toBeLessThan(km[3]);
+  });
+
   it("Skapa block in the running week: from today while four days are left, the days before stay, a planned week defaults to the next", async () => {
     const a2 = createApp(createDb(":memory:"), config);
     const g = async <T = Record<string, unknown>>(p: string) => (await a2.request(p)).json() as Promise<T>;
