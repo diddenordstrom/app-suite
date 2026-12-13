@@ -58,4 +58,4 @@ Web Push is optional. See [docs/decisions/web-push.md](docs/decisions/web-push.m
 
 ## License
 
-By contributing you agree that your work is released under the [MIT license](LICENSE).
+By contributing you agree that your work is released under the [Functional Source License (FSL-1.1-MIT)](LICENSE).

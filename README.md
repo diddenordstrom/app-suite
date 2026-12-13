@@ -82,4 +82,4 @@ Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers 
 
 ## License
 
-[MIT](LICENSE).
+[FSL-1.1-MIT](LICENSE): the Functional Source License. Free to read, run, change and self-host; you may not offer it as a competing product or service. Each version turns into plain MIT two years after its release.
