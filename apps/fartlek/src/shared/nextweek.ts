@@ -768,53 +768,8 @@ function ladderAt(steps: WorkoutSteps | null, L: readonly Thr[], thresholdPace: 
 /** The undertröskel ladder's rung `i` (the last one repeats). */
 export const subRung = (i: number): Thr => ({ ...NEXT.subLadder[Math.max(0, Math.min(i, NEXT.subLadder.length - 1))] });
 
-/**
- * A week of two quality sessions (docs/decisions/fartlek-second-threshold.md), or null when the week can't hold them in
- * `qualityMaxTwo`. The undertröskel session climbs its ladder first while the threshold session stays on the first rung; once
- * it is on its last rung the threshold session climbs from `mainAt`. Over the cap the threshold session steps down first, then
- * the undertröskel one; `mainAt`/`subAt` say where they ended, so the caller knows whether the week climbed.
- */
-export function twoQuality(mainAt: number, subAt: number, km: number, refs: StepRefs): { main: Thr; sub: Thr; mainAt: number; subAt: number } | null {
-  const pace = refs.thresholdPace;
-  if (!pace) return null;
-  const top = NEXT.subLadder.length - 1;
-  let s = Math.max(0, Math.min(subAt, top));
-  let m = s < top ? 0 : Math.max(0, Math.min(mainAt, NEXT.ladder.length - 1));
-  const cap = qualityCapKm(km, refs, 2) + 0.05;
-  for (;;) {
-    if (twoWorkKm(rung(m), subRung(s), pace) <= cap) return { main: rung(m), sub: subRung(s), mainAt: m, subAt: s };
-    if (m > 0) m--;
-    else if (s > 0) s--;
-    else return null;
-  }
-}
-
 /** The short undertröskel ladder's rung `i` (the last one repeats). */
 export const shortRung = (i: number): Thr => ({ ...NEXT.shortLadder[Math.max(0, Math.min(i, NEXT.shortLadder.length - 1))] });
-
-/**
- * Step 3: a week of three quality sessions, or null when it can't hold them in `qualityMaxThree`. The second session climbs
- * first, then the short reps, then the threshold session; one still climbing holds the ones after it on their first rung.
- * Over the cap the threshold session steps down first, then the short reps. The second session never steps down to make room:
- * a third session that doesn't fit beside it waits, and the week keeps two.
- */
-export function threeQuality(mainAt: number, subAt: number, shortAt: number, km: number, refs: StepRefs):
-  { main: Thr; sub: Thr; short: Thr; mainAt: number; subAt: number; shortAt: number } | null {
-  const pace = refs.thresholdPace;
-  if (!pace) return null;
-  const topS = NEXT.subLadder.length - 1, topX = NEXT.shortLadder.length - 1;
-  const s = Math.max(0, Math.min(subAt, topS));
-  let x = s < topS ? 0 : Math.max(0, Math.min(shortAt, topX));
-  let m = s < topS || x < topX ? 0 : Math.max(0, Math.min(mainAt, NEXT.ladder.length - 1));
-  const cap = qualityCapKm(km, refs, 3) + 0.05;
-  const work = () => twoWorkKm(rung(m), subRung(s), pace) + (shortRung(x).reps * shortRung(x).min * 60 * SUB_SHARE) / pace;
-  for (;;) {
-    if (work() <= cap) return { main: rung(m), sub: subRung(s), short: shortRung(x), mainAt: m, subAt: s, shortAt: x };
-    if (m > 0) m--;
-    else if (x > 0) x--;
-    else return null;
-  }
-}
 
 /**
  * The week's km from which three quality sessions fit at the refs' threshold pace: 3 × 8, the second session where it stands

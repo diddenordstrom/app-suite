@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { addDays, weekday } from "./dates";
 import { COACH } from "./coach";
 import { tune } from "./tuning";
-import { build, daysAdvice, easyFloorKm, easyMaxKm, subRung, shortRung, subRungBefore, shortRungBefore, subSteps, secondFromKm, thirdFromKm, threeQuality, twoQuality, marathonWeekCap, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
+import { build, daysAdvice, easyFloorKm, easyMaxKm, subRung, shortRung, subRungBefore, shortRungBefore, subSteps, secondFromKm, thirdFromKm, marathonWeekCap, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
 import { suggestWeek } from "./blockplan";
 import { stepsText, type StepRefs } from "./steps";
+import { fitStep } from "./distribute";
+import { STYLE_FARTLEK } from "./style";
 
 const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
 const MONDAY = "2026-11-16";
@@ -182,6 +184,16 @@ describe("undertröskel (docs/decisions/fartlek-second-threshold.md)", () => {
     expect(subRungBefore("2026-11-30", [session("2026-11-19", subRung(3), "done")], 285)).toBe(3);
     expect(stepsText(subSteps(subRung(1)), "sv", "metric")).toBe("10 min lugnt, 4x8 min @undertröskel / 1 min jogg, 10 min lugnt");
   });
+
+  // The quality steps of Fartlek's style (shared/style.ts), fitted by the distributor's generic `fitStep`.
+  const twoQuality = (m: number, s: number, km: number, refs: StepRefs) => {
+    const at = fitStep(STYLE_FARTLEK, STYLE_FARTLEK.quality.steps[1], { threshold: m, sub: s }, km, refs);
+    return at && { main: rung(at.threshold), sub: subRung(at.sub), mainAt: at.threshold, subAt: at.sub };
+  };
+  const threeQuality = (m: number, s: number, x: number, km: number, refs: StepRefs) => {
+    const at = fitStep(STYLE_FARTLEK, STYLE_FARTLEK.quality.steps[2], { threshold: m, sub: s, short: x }, km, refs);
+    return at && { main: rung(at.threshold), sub: subRung(at.sub), short: shortRung(at.short), mainAt: at.threshold, subAt: at.sub, shortAt: at.short };
+  };
 
   it("fits two sessions in 20 % of the week: undertröskel climbs first with the threshold session on its first rung", () => {
     const refs = { ...REFS, thresholdPace: 285 };

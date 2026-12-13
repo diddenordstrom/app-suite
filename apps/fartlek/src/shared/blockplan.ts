@@ -1,16 +1,16 @@
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import { COACH } from "./coach";
-import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, growthBase, longRun, NEXT, rung, spikeMax, thresholdReps, whyOf, withinQuality, twoQuality, threeQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, rungIndex, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
+import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, growthBase, longRun, NEXT, spikeMax, thresholdReps, whyOf, withinQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, rungIndex, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
 import { stridesOf, type StepRefs } from "./steps";
 import type { Threshold } from "./types";
 import { TAPER, tune } from "./tuning";
-import { blueprintById, blueprintTag, compileSlot, phaseWeekFor, type BlueprintId, type PhaseSlot } from "./blueprints";
+import { phaseWeekFor } from "./blueprints";
 import { phaseWarnings, RACE_PHASE, type PhaseSeed, type PhaseWarnings } from "./racephase";
 import { FORM, formPct } from "./load";
 import { awayRoles, type AwayWeek } from "./away";
 import { longTrack, wipOf, type LongTrack, type OtherRun } from "./raceplan";
 import { floorHalf, r1 } from "./num";
-import { styleLong } from "./distribute";
+import { progressOf, qualityWeek, styleLong } from "./distribute";
 import { guardLongKm, recoveryLongKm, BLOCK, evaluateBlock, floorFor, recoveryRoles, recoveryRow, volumes, type RecoveryRace, type RecoveryRow, type Tolerance, type WeekRole } from "./governor";
 
 // The volume side lives in the governor (docs/decisions/fartlek-training-styles.md, step 2); re-exported so callers are unchanged.
@@ -263,12 +263,8 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
   const vols = volumes(seed, shape.scale, kms ?? []);
   // The long run steps up from the longest long run before it; the 30-day rule counts any run.
   let longest = seed.longestKm, any = Math.max(seed.longestKm, ...(seed.done?.items ?? []).filter(isRun).map((it) => it.km));
-  // The race phase's blueprints step on along the plan: one step each time a full session is planned (a held one never advances).
-  const steps: Record<string, number> = { ...(seed.phase?.steps ?? {}) };
-  // The next rung: phase weeks go on from where the build weeks before the phase left the ladder.
-  let ladderNext = 0;
-  // Where the threshold ladder counts from (1 after a week that held it on its first rung) and the undertröskel rungs climbed.
-  let mainBase = seed.rung, subNext = 0, shortNext = 0;
+  // Where the runner is on each ladder, and the race phase's blueprints, along the plan (docs/decisions/fartlek-training-styles.md).
+  const progress = progressOf(seed);
   // Post-race recovery (docs/decisions/fartlek-post-race-recovery.md): the days after a race of 10 km+ are gated by days since it.
   const rec = seed.recovery ?? null;
   const row = rec ? recoveryRow(rec) : null;
@@ -298,58 +294,9 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     // After the race: until the full threshold gate only the short session, and none before the short gate.
     const afterRace = !!row && v.role !== "race" && dayOf(last) > 0;
     const thrGated = afterRace && (recWeek || dayOf(ws.weekStart) < row!.thresholdFull);
-    // The phase's sessions: a held one (a share of the step) only in a lighter or taper week; where the week or the day can't hold the
-    // blueprint (or its fallback) the plain session of the week stays instead, so the runner always gets a week.
-    let thr: Thr[];
-    let sub: Thr | null = null, short: Thr | null = null;
-    let phased: WeekShape["phase"];
-    if (thrGated) thr = dayOf(last) >= row!.thresholdShort ? [{ ...NEXT.lighterThr }] : [];
-    else if (phase && seed.phase) {
-      const stepOf = (id: BlueprintId) => steps[id] ?? 0;
-      const ctx = { weekKm: fullKm, maxKm, paces: seed.phase.paces };
-      const item = (c: NonNullable<ReturnType<typeof compileSlot>>) => {
-        if (!c.held) steps[c.id] = Math.min(c.step + 1, blueprintById(c.id).steps.length - 1);
-        return { steps: c.steps, blueprint: blueprintTag(c.id, c.step, c.held) };
-      };
-      const slot = (x: PhaseSlot | null) => (x && v.role === "build" && x.held != null ? { ...x, held: undefined } : x);
-      const lSlot = slot(phase.long), qSlot = slot(phase.quality);
-      const hold = seed.phase.injury;
-      const l = lSlot && longKm != null ? compileSlot(lSlot, stepOf, { ...ctx, longKm }, hold) : null;
-      const q = qSlot ? compileSlot(qSlot, stepOf, ctx, hold) : null;
-      phased = { long: l ? item(l) : null, quality: q ? [{ ...item(q), ...(qSlot?.day ? { date: qSlot.day } : {}) }] : [] };
-      // A quality session of the phase takes the threshold session's place, the ladder stays as a third from `highKm` a week.
-      const third = v.role === "build" && fullKm >= RACE_PHASE.highKm && daysOf(ws).slots.length >= NEXT.secondMinDays;
-      if (q || !qSlot && !phase.quality) thr = third ? [rung(mainBase + ladderNext++)] : [];
-      else thr = v.lighter ? [{ ...NEXT.lighterThr }] : [rung(mainBase + ladderNext++)];
-    } else if (v.role === "race") thr = [{ ...RACE_SHARPEN }];
-    else if (v.lighter) thr = [{ ...NEXT.lighterThr }];
-    else {
-      // Two quality sessions when the week has the run days and holds both; else the threshold ladder alone
-      // (docs/decisions/fartlek-second-threshold.md). A rung only counts as climbed when the week got it, not a step down.
-      const wantSub = (seed.subRung ?? 0) + subNext, wantMain = Math.min(mainBase + ladderNext, NEXT.ladder.length - 1);
-      const wantShort = (seed.shortRung ?? 0) + shortNext;
-      const nDays = daysOf(ws).slots.length;
-      // Step 3 first (six run days, 25 %), then two sessions (five, 20 %), then the ladder alone.
-      const three = nDays >= NEXT.thirdMinDays ? threeQuality(wantMain, wantSub, wantShort, v.km, seed.refs) : null;
-      const two = !three && nDays >= NEXT.secondMinDays ? twoQuality(wantMain, wantSub, v.km, seed.refs) : null;
-      if (three) {
-        thr = [three.main];
-        sub = three.sub;
-        short = three.short;
-        const topS = NEXT.subLadder.length - 1, topX = NEXT.shortLadder.length - 1;
-        if (wantSub < topS) { if (three.subAt === wantSub) subNext++; mainBase = 1; ladderNext = 0; }
-        else if (wantShort < topX) { if (three.shortAt === wantShort) shortNext++; mainBase = 1; ladderNext = 0; }
-        else if (three.mainAt === wantMain) ladderNext++;
-      } else if (two) {
-        thr = [two.main];
-        sub = two.sub;
-        if (wantSub < NEXT.subLadder.length - 1) {
-          if (two.subAt === wantSub) subNext++;
-          // The threshold session is held on its first rung while undertröskel climbs: it goes on from there afterwards.
-          mainBase = 1; ladderNext = 0;
-        } else if (two.mainAt === wantMain) ladderNext++;
-      } else thr = [rung(mainBase + ladderNext++)];
-    }
+    // The quality sessions: the style's, inside the governor's gate after a race and its quality budget.
+    const q = qualityWeek({ seed, v, fullKm, runDays: daysOf(ws).slots.length, longKm, maxKm, phase, gate: { gated: thrGated, short: thrGated && dayOf(last) >= row!.thresholdShort } }, progress);
+    let thr = q.thr, sub = q.sub, short = q.short, phased = q.phased;
     // A week away with no room for quality: easy runs (and the long run, when it fits) only.
     if (aw && !aw.quality) { thr = []; sub = null; short = null; if (phased) phased = { long: phased.long, quality: [] }; }
     if (aw && aw.longRunDay == null && phased) phased = { ...phased, long: null };
@@ -411,7 +358,6 @@ function awayFit(items: SuggestItem[], aw: AwayWeek | null): SuggestItem[] {
 }
 
 /** The race week's one quality session: a few short reps that keep the legs sharp without tiring them. */
-const RACE_SHARPEN: Thr = { reps: 4, min: 3, rest: 2 };
 /** Days before the race the last quality session may be, and the most an easy run after the race may be. */
 const RACE = { sharpenBefore: 3, afterKm: 5 } as const;
 

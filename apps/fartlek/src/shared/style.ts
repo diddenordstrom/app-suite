@@ -6,24 +6,38 @@
  * Styles have names of their own. A style inspired by a coach's ideas may say so in its description, with a line that
  * Fartlek is not affiliated with or endorsed by them; no book's tables, text or trademarked terms are used.
  *
- * Step 1 of the refactor: the shape, and Fartlek's own plan as the first style, read from the constants the engine uses.
- * The engine doesn't read styles yet.
+ * Fartlek's own plan is the first style, read from the constants the engine has used. Since step 4 the distributor
+ * (distribute.ts) reads its quality sessions from here.
  */
 import { NEXT, type Thr } from "./nextweek";
 import { TUNE, type Tuning } from "./tuning";
+import { SUB_SHARE } from "./steps";
 import type { IntensityClass } from "./governor";
 
-/** One quality session type: its ladder of rungs (one a week, the last repeats) and how hard it is. */
+/**
+ * One quality session type: its ladder of rungs (one a week, the last repeats), how hard it is, and how much its reps weigh in
+ * the governor's quality budget as a share of reps at threshold (`weight`: undertröskel tires less than threshold).
+ */
 export interface QualitySession {
   id: string;
   intensity: IntensityClass;
   ladder: readonly Thr[];
+  weight: number;
 }
 
-/** One step of how many quality sessions a week holds: from `minDays` run days, the sessions it adds. */
+/**
+ * One step of how many quality sessions a week holds, from `minDays` run days. `sessions`: in the order they are placed (the
+ * first is the week's main session; the first step is the one-session week, always there). With more than one: `climb`, the order
+ * the ladders climb in (one still climbing holds the ones after it on their first rung, and the last resumes from rung `resume`
+ * once the others are at the top); `stepDown`, the order they step down in when the week can't hold them (a session not listed
+ * never steps down: a step that doesn't fit then gives way to the one below).
+ */
 export interface QualityStep {
   minDays: number;
   sessions: readonly string[];
+  climb?: readonly string[];
+  stepDown?: readonly string[];
+  resume?: number;
 }
 
 export interface Style {
@@ -34,7 +48,10 @@ export interface Style {
   description: string;
   /** The knobs the runner may turn (today the engine's tuning values; the admin overrides apply to them). */
   knobs: Tuning;
-  /** The quality session types the style uses, and how many a week holds by run days (the governor's budget decides if they fit). */
+  /**
+   * The quality session types the style uses, and how many a week holds by run days (the governor's budget decides if they fit);
+   * `lighter`: the session of a lighter week (and of the days after a race while the governor gates the ladder).
+   */
   quality: { sessions: readonly QualitySession[]; steps: readonly QualityStep[]; lighter: Thr };
   /** How many build weeks before a lighter one, when form doesn't call for one earlier. */
   rhythm: { buildWeeks: number };
@@ -48,14 +65,16 @@ export const STYLE_FARTLEK: Style = {
   knobs: TUNE,
   quality: {
     sessions: [
-      { id: "threshold", intensity: "hard", ladder: NEXT.ladder },
-      { id: "sub", intensity: "controlled", ladder: NEXT.subLadder },
-      { id: "short", intensity: "controlled", ladder: NEXT.shortLadder },
+      { id: "threshold", intensity: "hard", ladder: NEXT.ladder, weight: 1 },
+      { id: "sub", intensity: "controlled", ladder: NEXT.subLadder, weight: SUB_SHARE },
+      { id: "short", intensity: "controlled", ladder: NEXT.shortLadder, weight: SUB_SHARE },
     ],
+    // docs/decisions/fartlek-second-threshold.md: undertröskel climbs first while threshold stays on 3 × 8, then the short reps,
+    // then threshold from its second rung. Over the budget threshold steps down first; in step 3 the second session never does.
     steps: [
       { minDays: 0, sessions: ["threshold"] },
-      { minDays: NEXT.secondMinDays, sessions: ["threshold", "sub"] },
-      { minDays: NEXT.thirdMinDays, sessions: ["threshold", "sub", "short"] },
+      { minDays: NEXT.secondMinDays, sessions: ["threshold", "sub"], climb: ["sub", "threshold"], stepDown: ["threshold", "sub"], resume: 1 },
+      { minDays: NEXT.thirdMinDays, sessions: ["threshold", "sub", "short"], climb: ["sub", "short", "threshold"], stepDown: ["threshold", "short"], resume: 1 },
     ],
     lighter: NEXT.lighterThr,
   },

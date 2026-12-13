@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-13 · note · Fartlek: the long run and quality sessions split between style and governor ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · note · Fartlek: the volume side moved into the governor ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · note · Fartlek: the runner's profile, and the golden net and types built ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a governor and training styles ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-13 · decision · Fartlek: the start wizard asks for a watch first ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: the default pair is a switch on each row ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a run's shoes as a chip under its title ([log/2026-12.md](log/2026-12.md))
-- 2026-12-13 · decision · Fartlek: a best effort opens its run with the stretch shaded ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
