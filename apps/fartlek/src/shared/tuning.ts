@@ -95,11 +95,11 @@ export const TUNE_FIELDS: TuneField[] = (function walk(range: object, defaults: 
   });
 })(TUNE_RANGE, TUNE);
 
-/** Overrides merged over the defaults. */
-export function resolveTuning(o: TuningOverrides | null | undefined): Tuning {
+/** Overrides merged over the defaults: Fartlek's (`TUNE`), or a training style's knobs (`base`). */
+export function resolveTuning(o: TuningOverrides | null | undefined, base: Tuning = TUNE): Tuning {
   const merge = (base: Record<string, unknown>, over: Record<string, unknown> | undefined): Record<string, unknown> =>
     Object.fromEntries(Object.entries(base).map(([k, v]) => [k, typeof v === "object" && v !== null ? merge(v as Record<string, unknown>, over?.[k] as Record<string, unknown> | undefined) : typeof over?.[k] === "number" ? over[k] : v]));
-  return merge(TUNE, o as Record<string, unknown> | undefined) as unknown as Tuning;
+  return merge(base as unknown as Record<string, unknown>, o as Record<string, unknown> | undefined) as unknown as Tuning;
 }
 
 /**
@@ -133,13 +133,16 @@ export function parseTuning(input: unknown): TuningOverrides | null {
 }
 
 let active: Tuning = resolveTuning(null);
-/** The values in force: the defaults, or the runner's overrides while `withTuning` runs. */
+/** The values in force: the defaults, or the runner's style's knobs and overrides while `withTuning` runs. */
 export const tune = (): Tuning => active;
 
-/** Runs `fn` (synchronously, a plan being made) with these overrides as the active values. */
-export function withTuning<T>(overrides: TuningOverrides | null | undefined, fn: () => T): T {
+/**
+ * Runs `fn` (synchronously, a plan being made) with these overrides as the active values, over the knobs of the runner's training
+ * style (`base`, Fartlek's by default; docs/decisions/fartlek-training-styles.md).
+ */
+export function withTuning<T>(overrides: TuningOverrides | null | undefined, fn: () => T, base: Tuning = TUNE): T {
   const prev = active;
-  active = resolveTuning(overrides);
+  active = resolveTuning(overrides, base);
   try { return fn(); } finally { active = prev; }
 }
 

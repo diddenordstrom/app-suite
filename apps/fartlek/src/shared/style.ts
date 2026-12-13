@@ -7,12 +7,14 @@
  * Fartlek is not affiliated with or endorsed by them; no book's tables, text or trademarked terms are used.
  *
  * Fartlek's own plan is the first style, read from the constants the engine has used. Since step 4 the distributor
- * (distribute.ts) reads its quality sessions from here.
+ * (distribute.ts) reads its quality sessions from here; since step 6 a style's knobs are the base of the runner's tuning, and
+ * since step 7 each runner has a style (`Settings.style`), put in force with `withStyle` where plans are made (server/repo.ts `tuned`).
  */
 import { NEXT, type Thr } from "./nextweek";
 import { TUNE, type Tuning } from "./tuning";
 import { SUB_SHARE } from "./steps";
 import type { IntensityClass } from "./governor";
+import type { StyleId } from "./types";
 
 /**
  * One quality session type: its ladder of rungs (one a week, the last repeats), how hard it is, and how much its reps weigh in
@@ -81,5 +83,19 @@ export const STYLE_FARTLEK: Style = {
   rhythm: { buildWeeks: 3 },
 };
 
-export const STYLES: Record<string, Style> = { fartlek: STYLE_FARTLEK };
-export const DEFAULT_STYLE = STYLE_FARTLEK.id;
+export const STYLES: Record<StyleId, Style> = { fartlek: STYLE_FARTLEK };
+export const DEFAULT_STYLE: StyleId = "fartlek";
+
+/** A style by id; Fartlek's for one that doesn't exist (a stored id from a style since removed). */
+export const styleById = (id: string | null | undefined): Style => STYLES[id as StyleId] ?? STYLE_FARTLEK;
+
+let active: Style = STYLE_FARTLEK;
+/** The style in force: Fartlek's, or the runner's while `withStyle` runs. */
+export const activeStyle = (): Style => active;
+
+/** Runs `fn` (synchronously, a plan being made) with this style in force; with its knobs too, use `withTuning`'s `base`. */
+export function withStyle<T>(style: Style, fn: () => T): T {
+  const prev = active;
+  active = style;
+  try { return fn(); } finally { active = prev; }
+}

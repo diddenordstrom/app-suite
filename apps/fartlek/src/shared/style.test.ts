@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { GUARDS_NORMAL, guardsFor, intensityOf, mayPrecedeLong, PROFILE_NORMAL, type Guards } from "./governor";
 import { subSteps, thresholdSteps } from "./nextweek";
-import { STYLE_FARTLEK, STYLES, type Style } from "./style";
+import { activeStyle, STYLE_FARTLEK, styleById, STYLES, withStyle, type Style } from "./style";
+import { STYLE_IDS } from "./types";
+import { parseTuning, resolveTuning, TUNE, tune, withTuning } from "./tuning";
 import { progressOf, qualityWeek } from "./distribute";
 import type { BlockSeed, WeekRole } from "./blockplan";
 import type { Volume } from "./governor";
-import { parseTuning } from "./tuning";
 import { COACH } from "./coach";
 import { NEXT } from "./nextweek";
 
@@ -89,5 +90,22 @@ describe("the distributor reads a style, not code", () => {
     const at = () => qualityWeek({ seed, v: { km: 60, cap: 60, reentry: false, lighter: false, role: "build" } as Volume, fullKm: 60, runDays: 3, longKm: 18,
       maxKm: null, phase: null, gate: { gated: false, short: false }, style: own }, p).thr[0];
     expect([at(), at(), at()].map((x) => `${x.reps}x${x.min}`)).toEqual(["6x5", "5x6", "5x6"]);
+  });
+});
+
+describe("a runner's style in force", () => {
+  it("knows every style by id, and reads an unknown id as Fartlek's", () => {
+    expect([...STYLE_IDS].sort()).toEqual(Object.keys(STYLES).sort());
+    expect(styleById("nope")).toBe(STYLE_FARTLEK);
+  });
+  it("puts a style in force while a plan is made, and its knobs under the runner's overrides", () => {
+    const own: Style = { ...STYLE_FARTLEK, id: "own", knobs: resolveTuning({ easy: { ofLong: 0.6 } }) };
+    withStyle(own, () => withTuning({ ramp: { to: 1.05 } }, () => {
+      expect(activeStyle().id).toBe("own");
+      expect(tune().easy.ofLong).toBe(0.6);
+      expect(tune().ramp.to).toBe(1.05);
+    }, own.knobs));
+    expect(activeStyle()).toBe(STYLE_FARTLEK);
+    expect(tune()).toEqual(TUNE);
   });
 });

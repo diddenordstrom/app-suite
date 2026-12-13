@@ -35,7 +35,13 @@ export interface Settings {
   approach: Approach;
   /** Threshold and undertröskel reps the planner suggests in distance (3 x 2 km), not minutes (3 x 8 min). Off by default. */
   repsByKm: boolean;
+  /** The training style the planner follows (shared/style.ts, docs/decisions/fartlek-training-styles.md); Fartlek's own by default. */
+  style: StyleId;
 }
+
+/** The training styles there are (shared/style.ts `STYLES`; a test holds the two lists the same). */
+export const STYLE_IDS = ["fartlek"] as const;
+export type StyleId = (typeof STYLE_IDS)[number];
 
 export interface CrossDay { day: number; min: number }
 
@@ -58,6 +64,7 @@ export const DEFAULT_SETTINGS: Settings = {
   level: null,
   approach: "normal",
   repsByKm: false,
+  style: "fartlek",
 };
 
 const isDay = (d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6;
@@ -78,6 +85,7 @@ export function parseSettings(input: unknown): Settings | null {
   if (s.level !== null && !(LEVELS as readonly unknown[]).includes(s.level)) return null;
   if (!(APPROACHES as readonly unknown[]).includes(s.approach)) return null;
   if (typeof s.repsByKm !== "boolean") return null;
+  if (!(STYLE_IDS as readonly unknown[]).includes(s.style)) return null;
   const cross = new Map((s.crossDays as CrossDay[]).map((c) => [c.day, { day: c.day, min: c.min }]));
   for (const k of ["maxHr"] as const) if (s[k] !== null && !isHr(s[k])) return null;
   if (s.zones !== null) {
@@ -98,6 +106,7 @@ export function parseSettings(input: unknown): Settings | null {
     level: s.level as Level | null,
     approach: s.approach as Approach,
     repsByKm: s.repsByKm,
+    style: s.style as StyleId,
   };
 }
 

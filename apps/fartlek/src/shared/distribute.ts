@@ -14,7 +14,7 @@ import { intensityOf, mayPrecedeLong } from "./guards";
 import { THRESHOLD_WARM_COOL_MIN, type StepRefs, type WorkoutSteps } from "./steps";
 import { blueprintById, blueprintTag, compileSlot, type BlueprintId, type PhaseSlot, type PhaseWeek } from "./blueprints";
 import { RACE_PHASE } from "./racephase";
-import { STYLE_FARTLEK, type QualityStep, type Style } from "./style";
+import { activeStyle, type QualityStep, type Style } from "./style";
 import { tune } from "./tuning";
 import { inTrackSpan, offTrackBase, railLong, RACE_PLAN, trackLong, wipOf, type LongTrack } from "./raceplan";
 import type { BlockSeed } from "./blockplan";
@@ -154,7 +154,7 @@ export interface QualityCtx {
  * (docs/decisions/fartlek-second-threshold.md). Moves `p` on: a rung only counts as climbed when the week got it, not a step down.
  */
 export function qualityWeek(c: QualityCtx, p: Progress): { thr: Thr[]; sub: Thr | null; short: Thr | null; phased?: WeekShape["phase"] } {
-  const style = c.style ?? STYLE_FARTLEK;
+  const style = c.style ?? activeStyle();
   const { seed, v } = c;
   if (c.gate.gated) return { thr: c.gate.short ? [{ ...style.quality.lighter }] : [], sub: null, short: null };
   if (c.phase && seed.phase) {

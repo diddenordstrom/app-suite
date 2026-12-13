@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-13 · decision · Fartlek: a style per runner, and styles without fixed lighter weeks ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · note · Fartlek: sessions on days by the distributor, spacing by the governor ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · note · Fartlek: the long run and quality sessions split between style and governor ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · note · Fartlek: the volume side moved into the governor ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-13 · decision · Fartlek: a governor and training styles ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · The repo moves from MIT to FSL-1.1-MIT ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: the start wizard asks for a watch first ([log/2026-12.md](log/2026-12.md))
-- 2026-12-13 · decision · Fartlek: the default pair is a switch on each row ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
