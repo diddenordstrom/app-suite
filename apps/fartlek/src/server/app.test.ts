@@ -86,8 +86,10 @@ describe("api", () => {
     const g = async <T = Record<string, unknown>>(p: string) => (await a2.request(p)).json() as Promise<T>;
     const running = weekStartOf(todayIn((await g<{ timezone: string }>("/api/settings")).timezone), "monday");
     for (let w = 1; w <= 6; w++) for (const d of [1, 3, 6]) await a2.request("/api/workouts", json({ date: addDays(running, -7 * w + d), type: d === 6 ? "long" : "easy", distanceKm: d === 6 ? 12 : 8, status: "done" }));
-    const s = await g<{ weeks: number; suggestion: { weeks: { role: string; targetKm: number }[] } }>(`/api/plan/block-suggest?weeks=5&rhythm=4:1&startWeek=${addDays(running, 7)}`);
+    const s = await g<{ weeks: number; rhythms: number[]; suggestion: { weeks: { role: string; targetKm: number }[] } }>(`/api/plan/block-suggest?weeks=5&rhythm=4:1&startWeek=${addDays(running, 7)}`);
     expect(s.weeks).toBe(5);
+    // 28 km a week is under the steady, high volume 4:1 is offered at; asked for anyway, it is planned.
+    expect(s.rhythms).toEqual([1, 2, 3]);
     expect(s.suggestion.weeks.map((w) => w.role)).toEqual(["build", "build", "build", "build", "lighter"]);
     const km = s.suggestion.weeks.map((w) => w.targetKm);
     // The ramp climbs across the four build weeks (the governor's caps hold each), and the fifth week rests.

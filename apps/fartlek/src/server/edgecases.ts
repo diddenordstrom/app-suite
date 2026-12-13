@@ -24,7 +24,7 @@ interface Runner {
   name: string; note: string; history: number[]; runDays: number[]; pace: number; hr?: number; doubles?: SimInput["doubles"];
   /** Absence marked ahead, from the plan's first Monday. */
   away?: (start: ISODate) => AwayPeriod[];
-  pain?: SimInput["pain"]; miss?: SimInput["miss"];
+  pain?: SimInput["pain"]; miss?: SimInput["miss"]; approach?: SimInput["approach"];
 }
 
 const steady = (km: number, weeks = 12) => Array.from({ length: weeks }, (_, i) => Math.round(km * [0.97, 1, 1.03, 1][i % 4] * 10) / 10);
@@ -50,6 +50,9 @@ export const RUNNERS: Runner[] = [
   { name: "weekends", note: "40 km on four days, away Friday to Sunday in the third week of every four", history: steady(40), runDays: [2, 4, 6, 0], pace: 270,
     away: (start) => Array.from({ length: 10 }, (_, k) => ({ from: addDays(start, 28 * k + 18), to: addDays(start, 28 * k + 20), kind: "off" as const, label: "Långhelg" })) },
   { name: "misses", note: "40 km on four days, every fifth planned run missed", history: steady(40), runDays: [2, 4, 6, 0], pace: 270, miss: { every: 5 } },
+  // The runner's profile (docs/decisions/fartlek-training-styles.md): the steady 40 km runner, careful and very careful.
+  { name: "careful-40", note: "40 km on four days, careful: 2:1, +8 % a week", history: steady(40), runDays: [2, 4, 6, 0], pace: 270, approach: "careful" },
+  { name: "verycareful-40", note: "40 km on four days, very careful: 2:1, +6 % a week", history: steady(40), runDays: [2, 4, 6, 0], pace: 270, approach: "veryCareful" },
 ];
 
 export const RACES = [
@@ -139,6 +142,7 @@ export async function runEdge(runner: Runner, race: (typeof RACES)[number], week
     history: runner.history, runDays: runner.runDays, longRunDay: 0, threshold: { pace: runner.pace, hr: runner.hr ?? 172 }, maxHr: 190, start,
     ...(runner.doubles ? { doubles: runner.doubles } : {}),
     ...(runner.away ? { away: runner.away(start) } : {}), ...(runner.pain ? { pain: runner.pain } : {}), ...(runner.miss ? { miss: runner.miss } : {}),
+    ...(runner.approach ? { approach: runner.approach } : {}),
     race: { inWeeks: weeks, distanceKm: race.km, priority: "A", day: 6 }, follow,
   });
   const startKm = r1(mean(runner.history.slice(-4)));
@@ -187,7 +191,7 @@ export async function ratchet(runners: string[]): Promise<{ worse: string[]; bet
 }
 
 /** The runner groups of the test files, every runner in one. */
-export const RATCHET_GROUPS = [["beginner-0", "beginner-10", "novice-20", "knee"], ["steady-40", "steady-60", "comeback", "mallorca"], ["high-80", "elite-100", "extreme-130"], ["erratic", "spike", "weekends", "misses"]];
+export const RATCHET_GROUPS = [["beginner-0", "beginner-10", "novice-20", "knee"], ["steady-40", "steady-60", "comeback", "mallorca"], ["high-80", "elite-100", "extreme-130", "careful-40", "verycareful-40"], ["erratic", "spike", "weekends", "misses"]];
 
 export function lineOf(r: EdgeResult): string {
   const mode = r.follow ? "run" : "ahead";

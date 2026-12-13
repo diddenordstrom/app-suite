@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-13 · decision · Fartlek: careful profiles, 4:1 at a steady volume, and an overload warning ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: 4:1 blocks, and rest before the next style ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a style per runner, and styles without fixed lighter weeks ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · note · Fartlek: sessions on days by the distributor, spacing by the governor ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-13 · note · Fartlek: the volume side moved into the governor ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · note · Fartlek: the runner's profile, and the golden net and types built ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a governor and training styles ([log/2026-12.md](log/2026-12.md))
-- 2026-12-13 · decision · The repo moves from MIT to FSL-1.1-MIT ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

@@ -38,8 +38,16 @@ function Unfold({ open, children }: { open: boolean; children: React.ReactNode }
 
 export function WeekReviewCard({ data, onChanged }: { data: HomeData; onChanged: () => void }) {
   // Offered through the first days of the week only.
-  const review = daysBetween(data.week.weekStart, data.today) <= 3 ? data.review : null;
+  const early = daysBetween(data.week.weekStart, data.today) <= 3;
+  const review = early ? data.review : null;
+  const overload = early ? data.overload ?? null : null;
   const [state, setState] = useState(() => (review ? readState(review.weekStart) : null));
+  const [over, setOver] = useState(() => (overload ? readState(`overload.${data.week.weekStart}`) : null));
+  // Overload first, unless a stretch was missed: that card asks why, and its answer can make the week lighter too.
+  if (overload && !over && review?.kind !== "ask") {
+    const setO = (v: "ignored" | "done") => { writeState(`overload.${data.week.weekStart}`, v); setOver(v); };
+    return <OverloadCard data={data} overload={overload} onIgnore={() => setO("ignored")} onDone={() => { setO("done"); onChanged(); }} />;
+  }
   if (!review || state === "done") return null;
   const set = (v: "ignored" | "done" | null) => { writeState(review.weekStart, v); setState(v); };
   if (state === "ignored") {
@@ -196,6 +204,47 @@ function AskCard({ data, review, onIgnore, onDone }: { data: HomeData; review: R
       {planning && !block && (
         <SuggestWeekDialog weekStart={data.week.weekStart} light={rec === "light"} onClose={() => { setPlanning(false); onDone(); }}
           onApplied={() => { setPlanning(false); onDone(); }} />
+      )}
+    </Card>
+  );
+}
+
+/**
+ * Form run under the governor's floor (docs/decisions/fartlek-training-styles.md): the runner is nearing overload, and the
+ * check-in recommends making this week lighter. Accepting re-plans the rest of the block from today with a lighter first week
+ * (outside a block, the week), shown before anything is saved.
+ */
+function OverloadCard({ data, overload, onIgnore, onDone }: { data: HomeData; overload: NonNullable<HomeData["overload"]>; onIgnore: () => void; onDone: () => void }) {
+  const [planning, setPlanning] = useState(false);
+  const block = data.block;
+  const [a, b] = overload.weeks;
+  return (
+    <Card className="overflow-hidden p-0">
+      <Header ask />
+      <div className="space-y-3.5 px-4 pb-4 pt-3.5">
+        <h3 className="text-sm font-semibold">{t("wr.over.title")}</h3>
+        <p className="text-sm">{overload.why === "deep"
+          ? t("wr.over.deep", { low: b.lowPct, floor: overload.floor })
+          : t("wr.over.two", { a: a.lowPct, b: b.lowPct, floor: overload.floor })}</p>
+        <div className="space-y-1 rounded-md border border-primary bg-accent p-3 text-accent-foreground">
+          <p className="text-sm font-semibold">{t("wr.over.rec")}</p>
+          <p className="text-xs">{t("wr.over.recBody")}</p>
+        </div>
+        <div className="space-y-1 rounded-md bg-muted p-3">
+          <p className="text-xs font-semibold">{t("wr.effect")}</p>
+          <p className="text-xs text-muted-foreground">{block ? t("wr.over.effect") : t("wr.effect.noBlock")} {t("wr.effect.plan")}</p>
+        </div>
+        <div className="flex gap-2">
+          <Button className="flex-1" onClick={() => setPlanning(true)}>{t("wr.accept")}</Button>
+          <Button variant="outline" className="flex-1" onClick={onIgnore}>{t("wr.ignore")}</Button>
+        </div>
+        <p className="text-xs text-muted-foreground">{t("wr.nothing")}</p>
+      </div>
+      {planning && block && (
+        <ReplanDialog block={block} options={{ thisWeek: true, light: true }} onClose={() => setPlanning(false)} onSaved={() => { setPlanning(false); onDone(); }} />
+      )}
+      {planning && !block && (
+        <SuggestWeekDialog weekStart={data.week.weekStart} light onClose={() => setPlanning(false)} onApplied={() => { setPlanning(false); onDone(); }} />
       )}
     </Card>
   );

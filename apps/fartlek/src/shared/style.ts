@@ -104,3 +104,21 @@ export function withStyle<T>(style: Style, fn: () => T): T {
   active = style;
   try { return fn(); } finally { active = prev; }
 }
+
+/**
+ * 4:1 (four build weeks, then a lighter one) suits a runner whose volume is already high and steady (agreed with the owner on
+ * 2026-12-13): the last `weeks` run weeks each within `band` of their mean, and that mean at least `minKm`.
+ */
+export const STEADY_FOR_LONG_RHYTHM = { weeks: 6, band: 0.1, minKm: 40 } as const;
+
+/**
+ * The rhythms "Skapa block" offers a runner, as build weeks before the lighter one: the style's, without the ones longer than
+ * 3:1 for a careful profile (a profile only tightens), and 4:1 only when the volume is steady (`STEADY_FOR_LONG_RHYTHM`).
+ * `weeksKm`: run km of the weeks before, oldest first.
+ */
+export function rhythmsFor(style: Style, normalProfile: boolean, weeksKm: number[]): number[] {
+  const S = STEADY_FOR_LONG_RHYTHM, recent = weeksKm.slice(-S.weeks);
+  const mean = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0;
+  const steady = recent.length === S.weeks && mean >= S.minKm && recent.every((k) => Math.abs(k - mean) <= mean * S.band);
+  return style.rhythm.options.filter((b) => b <= style.rhythm.buildWeeks || (normalProfile && steady));
+}

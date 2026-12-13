@@ -798,5 +798,79 @@
   "lighterDeep",
   "longShare"
  ],
- "misses|marathon|40|ahead": []
+ "misses|marathon|40|ahead": [],
+ "careful-40|half|8|run": [],
+ "careful-40|half|8|ahead": [],
+ "careful-40|half|12|run": [],
+ "careful-40|half|12|ahead": [],
+ "careful-40|half|16|run": [],
+ "careful-40|half|16|ahead": [],
+ "careful-40|half|20|run": [],
+ "careful-40|half|20|ahead": [],
+ "careful-40|half|28|run": [],
+ "careful-40|half|28|ahead": [],
+ "careful-40|half|40|run": [],
+ "careful-40|half|40|ahead": [],
+ "careful-40|marathon|8|run": [],
+ "careful-40|marathon|8|ahead": [],
+ "careful-40|marathon|12|run": [
+  "longLow"
+ ],
+ "careful-40|marathon|12|ahead": [
+  "longLow"
+ ],
+ "careful-40|marathon|16|run": [
+  "longLow",
+  "reachSilent"
+ ],
+ "careful-40|marathon|16|ahead": [
+  "longLow",
+  "reachSilent"
+ ],
+ "careful-40|marathon|20|run": [],
+ "careful-40|marathon|20|ahead": [],
+ "careful-40|marathon|28|run": [],
+ "careful-40|marathon|28|ahead": [],
+ "careful-40|marathon|40|run": [],
+ "careful-40|marathon|40|ahead": [],
+ "verycareful-40|half|8|run": [],
+ "verycareful-40|half|8|ahead": [],
+ "verycareful-40|half|12|run": [],
+ "verycareful-40|half|12|ahead": [],
+ "verycareful-40|half|16|run": [],
+ "verycareful-40|half|16|ahead": [],
+ "verycareful-40|half|20|run": [],
+ "verycareful-40|half|20|ahead": [],
+ "verycareful-40|half|28|run": [],
+ "verycareful-40|half|28|ahead": [],
+ "verycareful-40|half|40|run": [],
+ "verycareful-40|half|40|ahead": [],
+ "verycareful-40|marathon|8|run": [],
+ "verycareful-40|marathon|8|ahead": [],
+ "verycareful-40|marathon|12|run": [
+  "longLow"
+ ],
+ "verycareful-40|marathon|12|ahead": [
+  "longLow"
+ ],
+ "verycareful-40|marathon|16|run": [
+  "longLow",
+  "reachSilent"
+ ],
+ "verycareful-40|marathon|16|ahead": [
+  "longLow",
+  "reachSilent"
+ ],
+ "verycareful-40|marathon|20|run": [
+  "longLow",
+  "reachSilent"
+ ],
+ "verycareful-40|marathon|20|ahead": [
+  "longLow",
+  "reachSilent"
+ ],
+ "verycareful-40|marathon|28|run": [],
+ "verycareful-40|marathon|28|ahead": [],
+ "verycareful-40|marathon|40|run": [],
+ "verycareful-40|marathon|40|ahead": []
 }

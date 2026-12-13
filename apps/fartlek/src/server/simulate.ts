@@ -17,7 +17,7 @@ import { thresholdReps, type SuggestItem } from "../shared/nextweek";
 import { plannedLoad } from "../shared/load";
 import type { BlockSuggestion, WeekRole } from "../shared/blockplan";
 import type { RaceRoad } from "../shared/raceplan";
-import { PAIN_AREAS, type CrossDay, type Workout } from "../shared/types";
+import { PAIN_AREAS, type Approach, type CrossDay, type Workout } from "../shared/types";
 import type { TuningOverrides } from "../shared/tuning";
 import { r1 } from "../shared/num";
 import { plannedKmOf } from "../shared/compliance";
@@ -64,6 +64,8 @@ export interface SimInput {
    * before the start), as a runner who plans the road ahead does. Default true: every session run as planned.
    */
   follow?: boolean;
+  /** The runner's approach, which sets the governor's profile (docs/decisions/fartlek-training-styles.md); normal by default. */
+  approach?: Approach;
 }
 
 export interface SimWeek {
@@ -160,7 +162,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
   const runDays = input.runDays ?? [2, 4, 6, 0], longRunDay = input.longRunDay ?? 0;
   const thr = input.threshold ?? { pace: 270, hr: 170 };
   const settings = await get<Record<string, unknown>>("/api/settings");
-  await send("/api/settings", { ...settings, runDays, longRunDay, gymDays: input.gymDays ?? [], crossDays: input.crossDays ?? [], doubles: input.doubles ?? "off", maxHr: input.maxHr ?? null }, "PUT");
+  await send("/api/settings", { ...settings, runDays, longRunDay, gymDays: input.gymDays ?? [], crossDays: input.crossDays ?? [], doubles: input.doubles ?? "off", maxHr: input.maxHr ?? null, approach: input.approach ?? "normal" }, "PUT");
   for (const p of input.away ?? []) await send("/api/away", p);
   if (input.tuning) await send("/api/admin/tuning", { values: input.tuning }, "PUT");
   await send("/api/thresholds", { effectiveDate: addDays(start, -400), paceSecPerKm: thr.pace, hr: thr.hr });

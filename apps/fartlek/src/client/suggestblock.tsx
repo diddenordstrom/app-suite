@@ -32,7 +32,9 @@ type Race = { name: string; date: ISODate };
 type SugBase = { startWeek: ISODate; defaultStart: ISODate; earliest: ISODate; today: ISODate; weeks: number };
 /** A race ahead that decides the weeks (docs/decisions/fartlek-race-blocks.md): its blocks counted back, and how many are planned now. */
 type RacePlan = { race: Race & { priority: "A" | "B" }; weeksToRace: number; chunks: (RaceChunk & { blockKind?: BlockKind })[]; now: number };
-type SugOk = SugBase & { ok: true; seed: BlockSeed; suggestion: BlockSuggestion; replaces: Workout[]; race: Race | null; advice: DaysAdvice | null; racePlan: RacePlan | null;
+type SugOk = SugBase & { ok: true; seed: BlockSeed;
+  /** The rhythms to offer, as build weeks before the lighter one (4:1 only at a steady, high volume); absent from an older server. */
+  rhythms?: number[]; suggestion: BlockSuggestion; replaces: Workout[]; race: Race | null; advice: DaysAdvice | null; racePlan: RacePlan | null;
   /** Days before `today` in a block that starts in the running week are over: locked, with the km run. */
   doneDays: Record<ISODate, number>; racePace: RacePaceView | null;
   /** The race the first weeks recover from (docs/decisions/fartlek-post-race-recovery.md); null without recovery weeks. */
@@ -273,7 +275,7 @@ function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, m
         <legend className="text-sm font-medium">{t("be.rhythm")}</legend>
         <p className="text-sm text-muted-foreground">{t("be.rhythm.intro")}</p>
         <div className="grid gap-2 sm:grid-cols-2">
-          {rhythmsOf(style).map(({ r, build }) => {
+          {rhythmsOf(style).filter(({ build }) => !data.rhythms || data.rhythms.includes(build)).map(({ r, build }) => {
             const on = r === rhythm;
             return (
               <label key={r} className={cn("flex cursor-pointer flex-col gap-2 rounded-lg border bg-card p-3", on ? "border-primary ring-1 ring-primary" : "border-border")}>

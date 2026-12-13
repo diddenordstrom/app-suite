@@ -13,7 +13,12 @@ import { trustedRatio } from "../../shared/gap";
 import { compareWithThreshold, csZones } from "../../shared/criticalspeed";
 import { carbsPerHour, durability, fuelAdvice, giScore, MIN_DURABILITY_S } from "../../shared/activitylog";
 import { longestStep } from "../../shared/blocks";
-import { longRunCatchUp, reviewWeek } from "../../shared/weekreview";
+import { longRunCatchUp, overloadOf, reviewWeek } from "../../shared/weekreview";
+import { planRaceFor } from "../raceplan";
+import { RACE_PLAN } from "../../shared/raceplan";
+import { COACH } from "../../shared/coach";
+import { guardsFor } from "../../shared/guards";
+import { profileOf } from "../../shared/profile";
 import { hardSession, keyFixes, lowFormPlan, missedSessions, movePlan, rebalance, todaySessions, tooFastEasy, tooHardPlan, TODAY } from "../../shared/today";
 import { plannedLoad } from "../../shared/load";
 import { router } from "./util";
@@ -129,6 +134,13 @@ export function overviewRoutes(db: Db) {
     const longRun = week.sessions.find((x) => x.workout.type === "long" && x.workout.status === "planned" && (x.outcome === "to_do" || x.outcome === "upcoming"))?.workout ?? null;
     const longest = longRun?.distanceKm ? longestStep(longRun.date, longRun.distanceKm, sw.history)?.refKm ?? 0 : 0;
     const catchUp = review && review.kind === "small" ? longRunCatchUp(review, longRun, longest) : null;
+    // Overload: form run under the governor's floor (a race plan's deeper one inside a plan, lifted by the runner's profile) two
+    // weeks in a row, or far under it last week; not when this week is already lighter (docs/decisions/fartlek-training-styles.md).
+    const floor = (planRaceFor(ctx, week.weekStart) ? RACE_PLAN.buildFloor : COACH.floor) + guardsFor(profileOf(ctx.settings)).floorShift;
+    const planRole = repo.listPlanWeeks(db, ctx.userId, week.weekStart, week.weekStart)[0]?.role ?? null;
+    const lighterNow = /backoff/i.test(repo.getTargets(db, ctx.userId, week.weekStart, week.weekStart).get(week.weekStart)?.note ?? "")
+      || (planRole != null && planRole !== "build");
+    const overload = lighterNow ? null : overloadOf(series, week.weekStart, floor);
 
     return c.json({
       today: ctx.today,
@@ -140,6 +152,7 @@ export function overviewRoutes(db: Db) {
       painTrends: trends,
       todaySessions: todaySessions(week.sessions, ctx.today),
       review: review && { ...review, weekEnd: addDays(review.weekStart, 6), catchUp },
+      overload,
       tooHard,
       // The app's own easy score, the one shown next to the run, so the two never disagree.
       tooFast: tooFastEasy(sw.all.flatMap((w) => w.sessions), ctx.today, (a) => runMetrics(ctx, a).easyScore),
