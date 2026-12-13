@@ -142,7 +142,11 @@ export interface Activity {
   forWorkout?: number | null;
 }
 
-export const WORKOUT_TYPES = ["easy", "long", "threshold", "intervals", "race", "cross", "strength", "rest"] as const;
+/**
+ * `fartlek`: a run at any pace the runner likes, varied along the way (docs/decisions/fartlek-training-styles.md): what weeks under
+ * 20 km get instead of a threshold session, and a session of one's own. Its load is reckoned as a tempo run's (`PLAN_IF`).
+ */
+export const WORKOUT_TYPES = ["easy", "long", "threshold", "intervals", "race", "fartlek", "cross", "strength", "rest"] as const;
 export type WorkoutType = (typeof WORKOUT_TYPES)[number];
 /**
  * What a cross-training session is (docs/decisions/fartlek-cross-sports.md): only a label and icon, except yoga, which
@@ -163,7 +167,7 @@ export function crossSportOf(typeKey: string): CrossSport {
 }
 
 export const KEY_TYPES: WorkoutType[] = ["long", "threshold", "intervals", "race"];
-export const RUN_WORKOUT_TYPES: WorkoutType[] = ["easy", "long", "threshold", "intervals", "race"];
+export const RUN_WORKOUT_TYPES: WorkoutType[] = ["easy", "long", "threshold", "intervals", "race", "fartlek"];
 
 /** A translatable message: the client turns `key` + `params` into text in the user's language. */
 export interface Msg { key: string; params?: Record<string, number | string> }

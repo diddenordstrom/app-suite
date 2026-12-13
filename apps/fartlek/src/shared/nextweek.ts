@@ -278,7 +278,7 @@ export function longRun(longestKm: number, lighter: boolean, easyPace: number | 
   return { km: Math.max(NEXT.easyMinKm, km), why, longestKm };
 }
 
-export type SuggestType = "easy" | "long" | "threshold" | "cross" | "strength";
+export type SuggestType = "easy" | "long" | "threshold" | "fartlek" | "cross" | "strength";
 /** Sessions planned in minutes, not km: other sports and gym. They count for no run km. */
 export const isTimed = (type: SuggestType) => type === "cross" || type === "strength";
 /** Minutes a planned gym session gets, for its load (docs/decisions/fartlek-gym-cross-days.md). */
@@ -848,6 +848,8 @@ export interface Shape {
   short?: Thr | null;
   /** Most km any session may have (the 30-day rule); null = no limit. */
   maxKm?: number | null;
+  /** One easy run, the one furthest from the long run, is a fartlek (a small week's session instead of quality). */
+  fartlek?: boolean;
   /** Most km a quality session may have: the room the week leaves beside its long run (its warm-up and cool-down shorten first). */
   qualityMaxKm?: number | null;
   /** Easy runs with strides this week; default NEXT.stridesPerWeek (0 in the first days after a race, docs/decisions/fartlek-post-race-recovery.md). */

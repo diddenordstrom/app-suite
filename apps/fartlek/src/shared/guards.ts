@@ -176,6 +176,12 @@ export function canSpace(runDays: readonly number[], longDay: number, k: number,
   return pick(0, []);
 }
 
+/**
+ * No threshold or other quality session in a week under `QUALITY_FROM_KM` (the owner, 2026-12-13): a small week is for building
+ * the habit and the legs. The style puts a session of its own there instead (Fartlek's: a fartlek, `Style.quality.small`).
+ */
+export const QUALITY_FROM_KM = 20;
+
 /** Weekdays next to each other around the week (0 = Sunday). */
 const nextTo = (a: number, b: number) => { const d = (((a - b) % 7) + 7) % 7; return d === 1 || d === 6; };
 

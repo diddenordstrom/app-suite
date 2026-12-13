@@ -87,7 +87,7 @@ describe("the distributor reads a style, not code", () => {
       sessions: [{ id: "a", intensity: "controlled", ladder: [{ reps: 6, min: 5, rest: 1 }, { reps: 5, min: 6, rest: 1 }] },
         { id: "b", intensity: "controlled", ladder: [{ reps: 10, min: 2, rest: 1 }] }],
       steps: [{ minDays: 0, sessions: ["a"] }, { minDays: 4, sessions: ["a", "b"], climb: ["a", "b"], stepDown: ["a"] }],
-      lighter: { reps: 4, min: 4, rest: 1 },
+      lighter: { reps: 4, min: 4, rest: 1 }, small: null,
     },
   };
   const seed = { rung: 0, subRung: 0, shortRung: 0, refs } as unknown as BlockSeed;

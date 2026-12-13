@@ -73,7 +73,7 @@ export interface SimWeek {
   km: number; longKm: number | null;
   /** The planned time of the week's runs (seconds), each at the time that gives its planned load: km ÷ this is the mean planned pace. */
   runSecs: number;
-  /** The sessions as short codes: E8 easy, L21 long, T9 threshold [reps], G60 gym, X45 cross-training, ² a double. */
+  /** The sessions as short codes: E8 easy, L21 long, T9 threshold [reps], F6 fartlek, G60 gym, X45 cross-training, ² a double. */
   sessions: string;
   /**
    * Every planned item in full, for the golden net (docs/decisions/fartlek-training-styles.md): weekday, code, and a short
@@ -126,6 +126,7 @@ const code = (it: SuggestItem) => {
     const what = it.blueprint ? it.blueprint.split(":")[0] : reps ? `${reps.reps}x${Math.round(reps.min)}` : "";
     return `T${it.km}${what ? `[${what}]` : ""}${mark}`;
   }
+  if (it.type === "fartlek") return `F${it.km}${mark}`;
   return `${it.type === "long" ? "L" : "E"}${it.km}${it.type === "easy" && it.steps ? "s" : ""}${mark}`;
 };
 

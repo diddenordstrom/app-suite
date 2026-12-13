@@ -444,10 +444,12 @@ export function guardLongKm(km: number | null, w: { recovery: boolean; build?: b
     // days could be bigger than the whole week (the stress test: a 24.5 km long run in a 22 km week), and a 26 km week could
     // have a longer long run than a 33 km one.
     const S = LONG_DAY_SHARE.small;
-    // Only in a build week: a lighter, taper or race week already holds its long run to its own share of the week.
-    const share = w.fullKm >= LONG_DAY_SHARE.fromKm || w.build === false ? (w.fullKm >= LONG_DAY_SHARE.fromKm ? most : Infinity)
+    // A lighter, taper or race week under `fromKm` holds its long run to its own share of the week, and to half of it at most.
+    const share = w.fullKm >= LONG_DAY_SHARE.fromKm || w.build === false ? (w.fullKm >= LONG_DAY_SHARE.fromKm ? most : S.share)
       : Math.max(most, most + (S.share - most) * Math.min(1, (LONG_DAY_SHARE.fromKm - w.fullKm) / (LONG_DAY_SHARE.fromKm - S.km)));
-    km = Math.min(km, Math.max(NEXT.easyMinKm, Math.round(w.fullKm * share * 2) / 2));
+    // Rounded down in a small week, where half a km is a big part of it; to the nearest half km as before from `fromKm`.
+    const at = w.fullKm * share * 2;
+    km = Math.min(km, Math.max(NEXT.easyMinKm, (w.fullKm >= LONG_DAY_SHARE.fromKm ? Math.round(at) : Math.floor(at)) / 2));
   }
   return w.away && w.away.longRunDay == null ? null : km;
 }

@@ -25,7 +25,7 @@ const TEXT = {
     form: "Dagsform {score}/10, {verdict}", uncertain: " (osäker)", noForm: "Ingen dagsform än. Checka in i appen.",
     suggestion: " Det finns ett förslag i appen.",
     verdict: { fine: "kör på!", trim: "ta det lite lugnare", backOff: "dra ner", stop: "vila" },
-    type: { easy: "lugnt", long: "långpass", threshold: "tröskel", intervals: "intervaller", race: "lopp", cross: "alternativträning", strength: "gym", rest: "vila" },
+    type: { easy: "lugnt", long: "långpass", threshold: "tröskel", intervals: "intervaller", race: "lopp", fartlek: "fartlek", cross: "alternativträning", strength: "gym", rest: "vila" },
     sport: { swim: "simning", bike: "cykling", elliptical: "crosstrainer", row: "rodd", ski: "längdskidor", yoga: "yoga", other: "alternativträning" },
   },
   en: {
@@ -33,7 +33,7 @@ const TEXT = {
     form: "Form {score}/10, {verdict}", uncertain: " (uncertain)", noForm: "No form score yet. Check in in the app.",
     suggestion: " There's a suggestion in the app.",
     verdict: { fine: "go for it!", trim: "take it a bit easier", backOff: "back off", stop: "rest" },
-    type: { easy: "easy", long: "long run", threshold: "threshold", intervals: "intervals", race: "race", cross: "cross-train", strength: "gym", rest: "rest" },
+    type: { easy: "easy", long: "long run", threshold: "threshold", intervals: "intervals", race: "race", fartlek: "fartlek", cross: "cross-train", strength: "gym", rest: "rest" },
     sport: { swim: "swim", bike: "bike", elliptical: "elliptical", row: "row", ski: "ski", yoga: "yoga", other: "cross-train" },
   },
 } as const;

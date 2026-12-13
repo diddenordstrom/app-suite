@@ -40,5 +40,5 @@ A runner with a watch shouldn't have to answer what the watch already knows. So 
 
 ## Open
 
-- ~~Whether a beginner should get easy runs only for the first weeks.~~ Dropped 2026-12-11: easy runs only would bore a new runner, so the first block keeps its threshold session (the one method for every runner, [goal to plan](fartlek-goal-to-plan.md)).
+- ~~Whether a beginner should get easy runs only for the first weeks.~~ Dropped 2026-12-11: easy runs only would bore a new runner, so the first block keeps its threshold session. *Changed 2026-12-13:* weeks under 20 km get a fartlek instead of a threshold session, which keeps the point (not only easy runs), see [training styles](fartlek-training-styles.md) (the one method for every runner, [goal to plan](fartlek-goal-to-plan.md)).
 - ~~**Strava as a source of runs**~~ (no HRV, sleep or resting HR). Dropped 2026-12-11: the single-athlete limit makes it a source for one runner. Passed over twice before ([connections](fartlek-connectors.md), [calendar feed](fartlek-calendar-feed.md)) because runners with a watch already reach Fartlek through Garmin or intervals.icu. Runners who only record with the Strava phone app change that; the cost is the paid developer tier, the single-athlete limit until Strava reviews the app, and its terms on data use.

@@ -436,7 +436,9 @@ describe("api", () => {
     expect((await app.request(`/api/workouts/${taggedCopy.id}`, json({}, "DELETE"))).status).toBeLessThan(300);
     expect(written.find((w) => w.date === ws)).toMatchObject({ type: "easy" });
     expect(written.find((w) => w.date === ws)?.steps).toBeTruthy();
-    expect(written.find((w) => w.type === "threshold")?.steps).toBeTruthy();
+    // A week under 20 km has a fartlek, not a threshold session (docs/decisions/fartlek-training-styles.md), and it is written as one.
+    expect(written.find((w) => w.type === "fartlek")).toBeTruthy();
+    expect(written.find((w) => w.type === "threshold")).toBeUndefined();
 
     // The week after: that whole week out of nothing leaves form heavy (fatigue 17 on fitness 4, −33 %), so the
     // engine goes lighter for form rather than stepping the long run up from the 10 km of the 30 days before.

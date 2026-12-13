@@ -18,6 +18,8 @@ const PATHS: Record<IconKey, string[]> = {
   threshold: ["m12 14 4-4", "M3.34 19a10 10 0 1 1 17.32 0"],
   // A bolt.
   intervals: ["M13 2 4 14h7l-1 8 9-12h-7z"],
+  // A route that goes up and down: varied pace.
+  fartlek: ["M3 17l5-6 4 4 5-8 4 5"],
   // A flag.
   race: ["M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z", "M4 22v-7"],
   // A dumbbell.

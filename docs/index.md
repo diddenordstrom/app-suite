@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-13 · decision · Fartlek: a fartlek instead of threshold under 20 km a week ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: three run days in a row keep their threshold session ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: fixes from the stress test ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · lint · Fartlek: a stress test of the engine ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-13 · decision · Fartlek: careful profiles, 4:1 at a steady volume, and an overload warning ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: 4:1 blocks, and rest before the next style ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a style per runner, and styles without fixed lighter weeks ([log/2026-12.md](log/2026-12.md))
-- 2026-12-13 · note · Fartlek: sessions on days by the distributor, spacing by the governor ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

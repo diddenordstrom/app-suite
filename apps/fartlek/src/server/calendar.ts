@@ -22,8 +22,8 @@ import type { Activity, CrossSport, WorkoutType } from "../shared/types";
 export const FEED = { pastDays: 56, aheadDays: 366 };
 
 const LABELS: Record<StepLang, Record<WorkoutType, string>> = {
-  sv: { easy: "Lugnt", long: "Långpass", threshold: "Tröskel", intervals: "Intervaller", race: "Lopp", cross: "Alternativträning", strength: "Gym", rest: "Vila" },
-  en: { easy: "Easy", long: "Long run", threshold: "Threshold", intervals: "Intervals", race: "Race", cross: "Cross-train", strength: "Gym", rest: "Rest" },
+  sv: { easy: "Lugnt", long: "Långpass", threshold: "Tröskel", intervals: "Intervaller", race: "Lopp", fartlek: "Fartlek", cross: "Alternativträning", strength: "Gym", rest: "Vila" },
+  en: { easy: "Easy", long: "Long run", threshold: "Threshold", intervals: "Intervals", race: "Race", fartlek: "Fartlek", cross: "Cross-train", strength: "Gym", rest: "Rest" },
 };
 const SPORTS: Record<StepLang, Record<CrossSport, string>> = {
   sv: { swim: "Simning", bike: "Cykling", elliptical: "Crosstrainer", row: "Rodd", ski: "Längdskidor", yoga: "Yoga", other: "Annat" },

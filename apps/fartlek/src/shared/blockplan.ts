@@ -11,7 +11,8 @@ import { awayRoles, type AwayWeek } from "./away";
 import { longTrack, wipOf, type LongTrack, type OtherRun } from "./raceplan";
 import { floorHalf, r1 } from "./num";
 import { build, progressOf, qualityWeek, styleLong } from "./distribute";
-import { roomBesideLong } from "./guards";
+import { QUALITY_FROM_KM, roomBesideLong } from "./guards";
+import { activeStyle } from "./style";
 import { guardLongKm, recoveryLongKm, BLOCK, evaluateBlock, floorFor, recoveryRoles, recoveryRow, volumes, type RecoveryRace, type RecoveryRow, type Tolerance, type WeekRole } from "./governor";
 
 // The volume side lives in the governor (docs/decisions/fartlek-training-styles.md, step 2); re-exported so callers are unchanged.
@@ -309,7 +310,10 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     const qKm = holdKm < fullKm * HOLD_SHORT ? holdKm : fullKm;
     const qv = qKm < v.km ? { ...v, km: qKm } : v;
     // The race phase's blueprints keep the week's own size: they have fallbacks and holds of their own for a week that can't carry them.
-    const q = qualityWeek({ seed, v: qv, fullKm, runDays: wd.slots.length, days: { runDays: wd.slots.map(weekday), longDay: weekday(wd.longDay) }, longKm, maxKm, phase, gate: { gated: thrGated, short: thrGated && dayOf(last) >= row!.thresholdShort } }, progress);
+    // Under the governor's `QUALITY_FROM_KM` a build or lighter week gets no quality session (the ladders don't move) but the style's
+    // own small-week session: Fartlek's makes one easy run a fartlek. A taper, race or recovery week is small by design and keeps its own.
+    const small = (v.role === "build" || v.role === "lighter") && fullKm < QUALITY_FROM_KM;
+        const q = small ? { thr: [] as Thr[], sub: null, short: null, phased: undefined } : qualityWeek({ seed, v: qv, fullKm, runDays: wd.slots.length, days: { runDays: wd.slots.map(weekday), longDay: weekday(wd.longDay) }, longKm, maxKm, phase, gate: { gated: thrGated, short: thrGated && dayOf(last) >= row!.thresholdShort } }, progress);
     let thr = q.thr, sub = q.sub, short = q.short, phased = q.phased;
     // A week away with no room for quality: easy runs (and the long run, when it fits) only.
     if (aw && !aw.quality) { thr = []; sub = null; short = null; if (phased) phased = { long: phased.long, quality: [] }; }
@@ -321,7 +325,7 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     const fitted = sub ? { thr, sub, short } : { thr: withinQuality(thr, qKm, seed.refs), sub: null, short: null };
     // No faster finish when the quality session has to follow the long run (the governor's `mayFollowLong` wants it all easy).
     const tempo = shape.tempo && !v.lighter && thr.length === 1 && !fitted.sub && !phase && roomBesideLong(wd.slots.map(weekday), weekday(wd.longDay)) ? seed.tempoPace : null;
-    const shapeOf = (km: number, long: number | null, q: Thr[]): WeekShape => ({ km, longKm: long, tempo,
+    const shapeOf = (km: number, long: number | null, q: Thr[]): WeekShape => ({ km, longKm: long, tempo, ...(small && activeStyle().quality.small === "fartlek" ? { fartlek: true } : {}),
       ...(q.length ? fitted : { thr: [], sub: null, short: null }),
       maxKm, qualityMaxKm: long != null && q.length ? Math.max(NEXT.easyMinKm, (km - long) / (q.length + (fitted.sub ? 1 : 0) + (fitted.short ? 1 : 0))) : null, ...strides, ...(phased && !thrGated ? { phase: phased } : {}) });
     const whole = aw && (!aw.runDays.length || v.km <= 0) ? [] : awayFit(build(runDays === ws.runDays ? ws : { ...ws, runDays }, shapeOf(v.km, longKm, thr)), aw);

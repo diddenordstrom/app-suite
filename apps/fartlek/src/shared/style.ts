@@ -50,9 +50,10 @@ export interface Style {
   knobs: Tuning;
   /**
    * The quality session types the style uses, and how many a week holds by run days (the governor's budget decides if they fit);
-   * `lighter`: the session of a lighter week (and of the days after a race while the governor gates the ladder).
+   * `lighter`: the session of a lighter week (and of the days after a race while the governor gates the ladder). `small`: what a
+   * week under the governor's `QUALITY_FROM_KM` gets instead of quality (one of its easy runs as a fartlek, or nothing).
    */
-  quality: { sessions: readonly QualitySession[]; steps: readonly QualityStep[]; lighter: Thr };
+  quality: { sessions: readonly QualitySession[]; steps: readonly QualityStep[]; lighter: Thr; small: "fartlek" | null };
   /**
    * How many build weeks before a lighter one, when form doesn't call for one earlier: `buildWeeks` by default, and the rhythms
    * a runner may pick for a block of their own in "Skapa block" (`options`, build weeks before the lighter one: 3 is 3:1).
@@ -80,6 +81,7 @@ export const STYLE_FARTLEK: Style = {
       { minDays: NEXT.thirdMinDays, sessions: ["threshold", "sub", "short"], climb: ["sub", "short", "threshold"], stepDown: ["threshold", "short"], resume: 1 },
     ],
     lighter: NEXT.lighterThr,
+    small: "fartlek",
   },
   // 4:1 (added 2026-12-13): four build weeks and a lighter one, a five-week block. The ramp spreads the same climb over four weeks,
   // so each step is smaller and form goes a little deeper before the lighter week; the governor's guards hold as in any block.

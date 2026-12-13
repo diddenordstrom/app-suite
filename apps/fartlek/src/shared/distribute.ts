@@ -208,6 +208,12 @@ export function qualityWeek(c: QualityCtx, p: Progress): { thr: Thr[]; sub: Thr 
 
 /* ---------- A week's sessions on its days (step 5) ---------- */
 
+/**
+ * A small week's fartlek (docs/decisions/fartlek-training-styles.md): a run at any pace, varied along the way, at most `maxMin`
+ * minutes at easy pace (`fallbackKm` without one).
+ */
+export const FARTLEK = { maxMin: 45, fallbackKm: 7 } as const;
+
 /** How many days apart a quality session the day before the long run counts as losing against one the day after it. */
 const BEFORE_LONG_COST = 0.5;
 
@@ -264,8 +270,16 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
   // A quality session's most km: the spike rule, and the room the week leaves (a small week's warm-up and cool-down shorten first).
   const qMax = shape.qualityMaxKm != null ? Math.min(shape.maxKm ?? Infinity, shape.qualityMaxKm) : shape.maxKm;
   // The phase's quality sessions come first, then the threshold ones, on the run days furthest from the hard days.
-  const quals: (PhaseItem & { date?: ISODate })[] = [
+  // A small week's fartlek (`Shape.fartlek`) takes the quality session's day and size: the room beside the long run its share of
+  // the runs, or what the easy runs (each shorter than the long run) can't carry, at most `FARTLEK.maxMin` at easy pace.
+  const mostEasy = Math.max(NEXT.easyMinKm, Math.min(shape.longKm == null ? Infinity : longKm - 1, easyMaxKm(seed.refs)));
+  const room = total - longKm, otherRuns = Math.max(0, slots.length - 2);
+  const fartlekCap = seed.refs.easyPace ? half((FARTLEK.maxMin * 60) / seed.refs.easyPace) : FARTLEK.fallbackKm;
+  const fartlekKm = shape.fartlek && !shape.thr.length && room >= NEXT.easyMinKm
+    ? Math.max(NEXT.easyMinKm, Math.min(fartlekCap, room, Math.max(half(room / (otherRuns + 1)), half(room - otherRuns * mostEasy)))) : 0;
+  const quals: (Omit<PhaseItem, "steps"> & { steps: WorkoutSteps | null; date?: ISODate; fartlekKm?: number })[] = [
     ...(shape.phase?.quality ?? []),
+    ...(fartlekKm ? [{ steps: null, blueprint: "", fartlekKm }] : []),
     ...shape.thr.map((s) => ({ steps: thresholdFor(s, seed.refs, qMax), blueprint: "" })),
     ...(shape.sub ? [{ steps: thresholdFor(shape.sub, seed.refs, qMax, true), blueprint: "" }] : []),
     ...(shape.short ? [{ steps: thresholdFor(shape.short, seed.refs, qMax, true), blueprint: "" }] : []),
@@ -338,6 +352,7 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
   thrDays.push(...placed.map((d) => d!));
   let used = items[0].km;
   thr.forEach((q, k) => {
+    if (!q.steps) { used += q.fartlekKm ?? 0; items.push({ date: thrDays[k], type: "fartlek", km: q.fartlekKm ?? 0, durationMin: null, steps: null }); return; }
     const km = stepsKm(q.steps, seed.refs);
     used += km;
     items.push({ date: thrDays[k], type: "threshold", km, durationMin: null, steps: q.steps, ...(q.blueprint ? { blueprint: q.blueprint } : {}) });

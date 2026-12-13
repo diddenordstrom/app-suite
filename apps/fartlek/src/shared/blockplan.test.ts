@@ -942,3 +942,16 @@ describe("known absence in a block (docs/decisions/fartlek-life-calendar.md)", (
     expect(withAway(seed(), [null, null, null, null])).toEqual(seed());
   });
 });
+
+describe("fartlek under 20 km a week (docs/decisions/fartlek-training-styles.md)", () => {
+  it("gives a small week a fartlek instead of a threshold session, and a week from 20 km its threshold session", () => {
+    const small = suggestBlock(seed({ kmBefore: [12, 13, 14], tolerance: { km: 14, peakKm: 14, peakWeek: "2026-11-09", weeksAgo: 1 }, longestKm: 5, ctl: 15, atl: 15 }));
+    for (const w of small.weeks.filter((x) => x.targetKm < 20)) {
+      expect(w.items.some((it) => it.type === "threshold"), w.weekStart).toBe(false);
+      if (w.role === "build") expect(w.items.filter((it) => it.type === "fartlek"), w.weekStart).toHaveLength(1);
+    }
+    const big = suggestBlock(seed());
+    for (const w of big.weeks.filter((x) => x.targetKm >= 20)) expect(w.items.some((it) => it.type === "threshold" || it.type === "fartlek"), w.weekStart).toBe(true);
+    expect(big.weeks.filter((x) => x.targetKm >= 20).flatMap((w) => w.items).some((it) => it.type === "fartlek")).toBe(false);
+  });
+});
