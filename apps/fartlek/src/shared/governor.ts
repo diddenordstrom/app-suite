@@ -16,6 +16,9 @@ import { formPct, plusLoad, stepLoad } from "./load";
 import { awayKm, AWAY } from "./away";
 import { RACE_PLAN, wipOf } from "./raceplan";
 import { floorHalf, r1 } from "./num";
+import type { AwayWeek } from "./away";
+
+export { longLimits } from "./guards";
 
 /**
  * How hard a session is, for the governor's rules (the quality budget, never hard next to hard) and for a profile that strikes
@@ -459,3 +462,28 @@ export function volumes(seed: BlockSeed, scale: number, given: number[] = []): V
 
 /** The block's km per week without sessions: the race plan's cheap projection (docs/decisions/fartlek-race-plan-skeleton.md). */
 export const projectVolumes = (seed: BlockSeed) => volumes(seed, 1);
+
+/* ---------- The long run's guards (step 3) ---------- */
+
+/**
+ * The long run's most share of the week by run days (3 → 45 %, 4 → 40 %, 5 and more → 35 %), from `fromKm` a week; `key`: what a
+ * style may ask for at most (a week on the marathon's long-run track or right before the taper, docs/decisions/fartlek-volume-doubles.md).
+ */
+export const LONG_DAY_SHARE = Object.assign((days: number) => (days <= 3 ? 0.45 : days === 4 ? 0.4 : 0.35), { key: 0.5, fromKm: 30 });
+
+/** A recovery week's long run (docs/decisions/fartlek-post-race-recovery.md): a share of the week, never over `RECOVERY.longMaxKm`. */
+export const recoveryLongKm = (weekKm: number) => Math.max(NEXT.easyMinKm, Math.min(RECOVERY.longMaxKm, floorHalf(weekKm * RECOVERY.longShare)));
+
+/**
+ * The governor's last word on a week's long run: at most a share of the week that falls with the run days (about 45 % on three
+ * days, 35 % on five or more), or what the style asks for (`asked`) up to `LONG_DAY_SHARE.key`; the long run shrinks with a lower
+ * week instead of holding a longest run from a bigger one. Under `LONG_DAY_SHARE.fromKm` a week is too small for a share to say
+ * anything (the ladder holds it), and a recovery week has its own. None on a week away with no long-run day.
+ */
+export function guardLongKm(km: number | null, w: { recovery: boolean; fullKm: number; runDays: number; asked: number; away: AwayWeek | null }): number | null {
+  if (km != null && !w.recovery && w.fullKm >= LONG_DAY_SHARE.fromKm) {
+    const most = Math.max(LONG_DAY_SHARE(w.runDays), Math.min(w.asked, LONG_DAY_SHARE.key));
+    km = Math.min(km, Math.max(NEXT.easyMinKm, Math.round(w.fullKm * most * 2) / 2));
+  }
+  return w.away && w.away.longRunDay == null ? null : km;
+}

@@ -7,6 +7,7 @@ import { easyPaceOf, stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_M
 import type { SessionView } from "./compliance";
 import type { Threshold } from "./types";
 import { longShareAt, tune } from "./tuning";
+import { longLimits } from "./guards";
 import { floorHalf, half, r1, r2 } from "./num";
 
 
@@ -268,10 +269,11 @@ export function longRun(longestKm: number, lighter: boolean, easyPace: number | 
   if (lighter) { km = half(longestKm * lighterShare); why = "lighter"; }
   else {
     // `anyKm`: the longest run of any kind, when it is known apart from the longest long run (a planned block).
-    const step = longestKm + Math.max(tune().long.stepMinKm, longestKm * tune().long.stepShare), spike = Math.max(longestKm, anyKm) * (1 + NEXT.spike);
+    // The style's step (its knobs), held to the governor's spike rule.
+    const step = longestKm + Math.max(tune().long.stepMinKm, longestKm * tune().long.stepShare), spike = longLimits(longestKm, anyKm, easyPace, marathon).spikeKm;
     km = half(Math.min(step, spike)); why = step <= spike ? "step" : "spike";
   }
-  const ceiling = Math.min(NEXT.longCeiling.km, easyPace ? ((marathon ? NEXT.longCeiling.marathonMin : NEXT.longCeiling.min) * 60) / easyPace : Infinity);
+  const ceiling = longLimits(longestKm, anyKm, easyPace, marathon).ceilingKm;
   if (km > ceiling) { km = floorHalf(ceiling); why = "ceiling"; }
   return { km: Math.max(NEXT.easyMinKm, km), why, longestKm };
 }

@@ -1,6 +1,6 @@
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import { COACH } from "./coach";
-import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, growthBase, longFor, longRun, NEXT, rung, spikeMax, thresholdReps, whyOf, withinQuality, twoQuality, threeQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, rungIndex, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
+import { build, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, growthBase, longRun, NEXT, rung, spikeMax, thresholdReps, whyOf, withinQuality, twoQuality, threeQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, rungIndex, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
 import { stridesOf, type StepRefs } from "./steps";
 import type { Threshold } from "./types";
 import { TAPER, tune } from "./tuning";
@@ -8,13 +8,14 @@ import { blueprintById, blueprintTag, compileSlot, phaseWeekFor, type BlueprintI
 import { phaseWarnings, RACE_PHASE, type PhaseSeed, type PhaseWarnings } from "./racephase";
 import { FORM, formPct } from "./load";
 import { awayRoles, type AwayWeek } from "./away";
-import { inTrackSpan, longTrack, offTrackBase, railLong, RACE_PLAN, trackLong, wipOf, type LongTrack, type OtherRun } from "./raceplan";
+import { longTrack, wipOf, type LongTrack, type OtherRun } from "./raceplan";
 import { floorHalf, r1 } from "./num";
-import { BLOCK, evaluateBlock, floorFor, recoveryRoles, recoveryRow, RECOVERY, volumes, type RecoveryRace, type RecoveryRow, type Tolerance, type WeekRole } from "./governor";
+import { styleLong } from "./distribute";
+import { guardLongKm, recoveryLongKm, BLOCK, evaluateBlock, floorFor, recoveryRoles, recoveryRow, volumes, type RecoveryRace, type RecoveryRow, type Tolerance, type WeekRole } from "./governor";
 
 // The volume side lives in the governor (docs/decisions/fartlek-training-styles.md, step 2); re-exported so callers are unchanged.
 export {
-  BLOCK, blockWeekCap, engineWeekCap, evaluateBlock, floorFor, noLighterAfterRace, projectVolumes, RECOVERY, recoveryBucket, recoveryRoles,
+  BLOCK, blockWeekCap, engineWeekCap, evaluateBlock, floorFor, LONG_DAY_SHARE, noLighterAfterRace, projectVolumes, RECOVERY, recoveryBucket, recoveryRoles,
   recoveryRow, recoveryWeekOf, tolerance, withRecovery, type RecoveryBucket, type RecoveryRace, type RecoveryRow, type Tolerance, type Volume, type WeekRole,
 } from "./governor";
 
@@ -235,11 +236,6 @@ export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = fal
   return roles;
 }
 
-/**
- * The long run's most share of the week by run days (3 → 45 %, 4 → 40 %, 5 and more → 35 %), from `fromKm` a week; `key`: a week
- * on the marathon's long-run track or right before the taper (docs/decisions/fartlek-volume-doubles.md).
- */
-export const LONG_DAY_SHARE = Object.assign((days: number) => (days <= 3 ? 0.45 : days === 4 ? 0.4 : 0.35), { key: 0.5, fromKm: 30 });
 
 /** The marathon long-run track of the seed's weeks (RACE_PLAN.track); null without one. */
 export const trackOf = (seed: Pick<BlockSeed, "track" | "startWeek">): LongTrack | null =>
@@ -293,41 +289,11 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     // The weeks after recovery step up from what recovery planned, not from the race or the long runs before it.
     if (recWeek && !recStarted) { longest = 0; any = 0; recStarted = true; }
     const phase = seed.phase && v.role !== "race" && !recWeek ? phaseWeekFor(seed.phase, ws.weekStart, ws.runDays, ws.longRunDay) : null;
-    // A marathon plan's build and race-phase weeks may give the long run more of the week (docs/decisions/fartlek-long-run-ceiling.md);
-    // a week on its long-run track takes the track's run, up to half of the week (docs/decisions/fartlek-marathon-long-run-plan.md).
-    const marathon = seed.phase?.race.kind === "marathon" || !!seed.track;
-    const share = v.role === "build" && (marathon || (seed.longShareFrom != null && ws.weekStart >= seed.longShareFrom)) ? RACE_PLAN.marathonLongShare : 0;
-    // The lighter week before the taper keeps its long run at the share of the week it keeps (`beforeTaper` at most): a week stepped
-    // down to 75 % takes its long run down with it (docs/decisions/fartlek-peak-line.md).
+    // The long run: the style's (its ladder, share and track, its own limits), a recovery week's from the governor, then the
+    // governor's last word (docs/decisions/fartlek-training-styles.md).
     const prevKm = i > 0 ? vols[i - 1].fullKm ?? vols[i - 1].km : 0;
-    const preShare = v.preTaper ? Math.min(tune().lighter.beforeTaper, prevKm > 0 ? v.km / prevKm : tune().lighter.beforeTaper) : undefined;
-    const long = longRun(longest, v.lighter, seed.refs.easyPace, any, marathon, preShare);
-    const wip = seed.track ? wipOf(ws.weekStart, seed.track.raceDate) : seed.phase ? wipOf(ws.weekStart, seed.phase.race.date) : null;
-    const entry = track && wip != null && v.role === "build" ? track.at(wip) : null;
-    const onRail = track && wip != null && v.role === "build" && !entry;
-    let longKm = recWeek ? Math.max(NEXT.easyMinKm, Math.min(RECOVERY.longMaxKm, floorHalf(fullKm * RECOVERY.longShare)))
-      : long && entry ? trackLong(entry, long.km, fullKm)
-      : long && onRail ? railLong(inTrackSpan(track, wip!) ? offTrackBase(long.km, fullKm, longest) : longFor(long.km, fullKm, longest, v.lighter, share), long.km, fullKm, longest, track.stepNeed(wip!))
-      // The lighter week before the taper keeps its long run at `TUNE.lighter.beforeTaper` of the longest (`long`), not at the week's usual share.
-      : long ? longFor(long.km, fullKm, longest, v.lighter && !v.preTaper, share) : null;
-    // A half's long run stays a half's (docs/decisions/fartlek-peak-line.md): the marathon ceiling is far past what a half needs.
-    const half = (seed.phase?.race.kind ?? seed.raceKind ?? seed.farRaceKind) === "half";
-    if (half && longKm != null) longKm = Math.min(longKm, RACE_PLAN.halfLongMaxKm);
-    // At most a share of the week that falls with the run days (docs/decisions/fartlek-volume-doubles.md): about 45 % on three days,
-    // 30 % on six or more. A marathon's build week may give it half. The long run shrinks with a lower week instead of holding
-    // a longest run from a bigger one.
-    // Under `LONG_DAY_SHARE.fromKm` a week is too small for a share to say anything: the long-run ladder holds it there. A marathon
-    // plan's build week keeps its 40 % (`share`), a week on the long-run track or right before the taper up to half.
-    if (longKm != null && !recWeek && fullKm >= LONG_DAY_SHARE.fromKm) {
-      const most = Math.max(LONG_DAY_SHARE(ws.runDays.length), share, entry || v.preTaper ? LONG_DAY_SHARE.key : 0);
-      longKm = Math.min(longKm, Math.max(NEXT.easyMinKm, Math.round(fullKm * most * 2) / 2));
-    }
-    // The long-run peak is held, not raised, in the build weeks close to the race (docs/decisions/fartlek-race-plan-skeleton.md).
-    if (seed.phase && v.role === "build" && longKm != null && longest > 0) {
-      const w = wipOf(ws.weekStart, seed.phase.race.date), h = RACE_PLAN.longPeak[seed.phase.race.kind];
-      if (w >= h.holdTo && w <= h.holdFrom) longKm = Math.min(longKm, longest);
-    }
-    if (aw && aw.longRunDay == null) longKm = null;
+    const sl = styleLong({ seed, v, prevKm, ws, longest, any, track });
+    const longKm = guardLongKm(sl.cap(recWeek ? recoveryLongKm(fullKm) : sl.base), { recovery: recWeek, fullKm, runDays: ws.runDays.length, asked: sl.asked, away: aw });
     const maxKm = any > 0 ? spikeMax(any) : null;
     // After the race: until the full threshold gate only the short session, and none before the short gate.
     const afterRace = !!row && v.role !== "race" && dayOf(last) > 0;
