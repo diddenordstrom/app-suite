@@ -4,7 +4,7 @@
  * runs from 0 to the year's distance. Each card comes in with the scroll (heading, main number, details), counts and bars
  * follow it back and forth, and a swipe snaps to the next card. Cards without data are left out.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt } from "../prefs";
@@ -45,19 +45,38 @@ function usePrefersReducedMotion() {
 
 interface Card { key: string; bg: string; light?: boolean; body: (r: Reveal) => ReactNode }
 
-/** The loader runs at least one lap, ms, so it never just flickers; a slow answer gets more laps. */
+/** The loader's lap, ms: it runs at least one, so it never just flickers, and the cover comes in when a lap ends. */
 const LAP_MS = 1000;
+
+/** Where the loader's circle and year stood when the data came, so the cover's can come in from there. */
+interface Handoff { emblem: DOMRect; year: DOMRect }
 
 export function Wrapped() {
   const { data, error } = useApi<WrappedResponse>("/wrapped");
   const navigate = useNavigate();
   const reduce = usePrefersReducedMotion();
-  const [lapDone, setLapDone] = useState(false);
-  useEffect(() => { const id = setTimeout(() => setLapDone(true), LAP_MS); return () => clearTimeout(id); }, []);
-  const ready = (data || error) && (lapDone || reduce);
+  const emblem = useRef<SVGSVGElement>(null);
+  const year = useRef<HTMLParagraphElement>(null);
+  const [handoff, setHandoff] = useState<Handoff | null>(null);
+  const [lapsDone, setLapsDone] = useState(false);
+  const loaded = !!(data || error);
+  const loadedRef = useRef(loaded);
+  loadedRef.current = loaded;
+  // The data waits for the lap it came in to end, so the arc lands where it stands on the cover. The ticks keep step
+  // with the arc's CSS laps, both counted from when the loader mounted.
+  useEffect(() => {
+    if (lapsDone || reduce) return;
+    const id = setInterval(() => {
+      if (!loadedRef.current) return;
+      if (emblem.current && year.current) setHandoff({ emblem: emblem.current.getBoundingClientRect(), year: year.current.getBoundingClientRect() });
+      setLapsDone(true);
+    }, LAP_MS);
+    return () => clearInterval(id);
+  }, [lapsDone, reduce]);
+  const ready = loaded && (lapsDone || reduce);
   return (
     <div className="fixed inset-0 z-[80] bg-background font-sans text-foreground" style={{ colorScheme: "dark" }} role="dialog" aria-modal="true" aria-label={t("wr.title")}>
-      {!ready ? <TrackLoader year={data?.year ?? new Date().getFullYear()} /> : data && !data.empty ? <Timeline w={data} onClose={() => navigate("/")} /> : (
+      {!ready ? <CircleLoader year={data?.year ?? new Date().getFullYear()} emblem={emblem} yearRef={year} /> : data && !data.empty ? <Timeline w={data} handoff={reduce ? null : handoff} onClose={() => navigate("/")} /> : (
         <div className="grid h-full place-items-center p-8 text-center">
           <div className="space-y-4">
             <p className="text-muted-foreground">{error ? String(error) : data ? t("wr.empty", { year: data.year }) : t("wr.loading")}</p>
@@ -69,56 +88,71 @@ export function Wrapped() {
   );
 }
 
-/** The track's inside lane, counter-clockwise from the finish line, in the loader's 360 × 290 view. */
-const LANE = "M 150 240 L 210 240 A 80 80 0 0 0 210 80 L 90 80 A 80 80 0 0 0 90 240 Z";
-const laneAt = (r: number) => `M 150 ${160 + r} L 210 ${160 + r} A ${r} ${r} 0 0 0 210 ${160 - r} L 90 ${160 - r} A ${r} ${r} 0 0 0 90 ${160 + r} Z`;
+/** The cover's circle: two zone rings, the coral dot, and the coral arc that runs the laps while the year loads. */
+function Emblem({ size, loading, svgRef, className }: { size: number; loading?: boolean; svgRef?: Ref<SVGSVGElement>; className?: string }) {
+  const breathe = (delay: number): CSSProperties | undefined => (loading ? { animationDelay: `${delay}ms` } : undefined);
+  return (
+    <svg ref={svgRef} className={className} width={size} height={size} viewBox="0 0 170 170" aria-hidden="true">
+      <circle className={loading ? "wr-breathe" : undefined} style={breathe(0)} cx="85" cy="85" r="62" fill="none" stroke="var(--zone-1)" strokeWidth="9" />
+      <circle className={loading ? "wr-breathe" : undefined} style={breathe(-330)} cx="85" cy="85" r="42" fill="none" stroke="var(--zone-2)" strokeWidth="9" />
+      <circle className={loading ? "wr-breathe" : undefined} style={breathe(-660)} cx="85" cy="85" r="22" fill="var(--signature)" />
+      <path className={loading ? "wr-lap" : undefined} style={loading ? { animationDuration: `${LAP_MS}ms` } : undefined} d="M85 5 A80 80 0 0 1 158 52" fill="none" stroke="var(--signature)" strokeWidth="4" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 /**
- * While the year is fetched: a 400 m track from above with the year in the infield, and the dot running a lap a second
- * with a coral trail behind it (docs/decisions/fartlek-wrapped.md). Under reduced motion the dot waits at the line.
+ * While the year is fetched: the cover's circle, larger, in the middle of the screen, with its coral arc running a lap a
+ * second and the rings breathing (docs/decisions/fartlek-wrapped.md). When the data is in, the lap ends with the arc at
+ * rest and the circle and year move to their places on the cover. Under reduced motion nothing moves.
  */
-function TrackLoader({ year }: { year: number }) {
-  const reduce = usePrefersReducedMotion();
-  const lane = useRef<SVGPathElement>(null);
-  const [p, setP] = useState({ x: 150, y: 240, drawn: 0, len: 0 });
-  useEffect(() => {
-    if (reduce) return;
-    let raf = 0;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const el = lane.current;
-      if (el) {
-        const v = ((now - t0) % LAP_MS) / LAP_MS, e = v < 0.5 ? 2 * v * v : 1 - Math.pow(-2 * v + 2, 2) / 2;
-        const len = el.getTotalLength(), pt = el.getPointAtLength(len * e);
-        setP({ x: pt.x, y: pt.y, drawn: len * e, len });
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [reduce]);
+function CircleLoader({ year, emblem, yearRef }: { year: number; emblem: Ref<SVGSVGElement>; yearRef: Ref<HTMLParagraphElement> }) {
   return (
     <div className="grid h-full place-items-center" role="status" aria-label={t("wr.loading")}>
       <div className="flex flex-col items-center">
-        <svg width="250" height="201" viewBox="-30 25 360 290" aria-hidden="true">
-          <path d={laneAt(90)} fill="none" stroke="var(--wrapped-plum-tile)" strokeWidth="44" />
-          {[70, 90, 110].map((r) => <path key={r} d={laneAt(r)} fill="none" stroke="var(--border)" strokeWidth="1.5" />)}
-          <path d="M 150 228 L 150 272" stroke="var(--foreground)" strokeWidth="2.5" />
-          <path ref={lane} d={LANE} fill="none" stroke="var(--signature)" strokeWidth="5" strokeLinecap="round" strokeDasharray={p.len ? `${p.drawn.toFixed(1)} ${Math.ceil(p.len + 10)}` : "0 10000"} />
-          <circle cx={p.x} cy={p.y} r="13" fill="var(--signature)" opacity="0.22" />
-          <circle cx={p.x} cy={p.y} r="7" fill="var(--signature)" stroke="white" strokeWidth="2.5" />
-          <text x="150" y="172" textAnchor="middle" fontSize="34" fontWeight="800" fill="var(--foreground)" letterSpacing="-1">{year}</text>
-        </svg>
-        <p className="mt-6 text-sm font-semibold text-muted-foreground">{t("wr.loading")}</p>
+        <Emblem size={238} loading svgRef={emblem} />
+        <p ref={yearRef} className="mt-8 text-[34px] font-extrabold leading-[0.95] tracking-tighter">{year}</p>
+        <p className="mt-5 text-sm font-semibold text-muted-foreground">{t("wr.loading")}</p>
       </div>
     </div>
   );
 }
 
-function Timeline({ w, onClose }: { w: WrappedResponse; onClose: () => void }) {
+/** Plays an element in from where the loader's matching element stood: a move and a scale from its top left corner. */
+function useComeFrom(el: RefObject<Element | null>, from: DOMRect | undefined, delay = 0) {
+  useLayoutEffect(() => {
+    const node = el.current;
+    if (!node || !from || typeof node.animate !== "function") return;
+    const to = node.getBoundingClientRect();
+    if (to.bottom < 0 || to.top > innerHeight || !to.width) return;
+    const k = from.width / to.width;
+    const run = node.animate(
+      [{ transformOrigin: "0 0", transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${k})` }, { transformOrigin: "0 0", transform: "none" }],
+      { duration: 900, delay, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "backwards" },
+    );
+    return () => run.cancel();
+  }, [el, from, delay]);
+}
+
+/** The cover's circle and year, played in from where the loader's stood. */
+function CoverHead({ year, handoff, kicker }: { year: number; handoff: Handoff | null; kicker: ReactNode }) {
+  const emblem = useRef<SVGSVGElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useComeFrom(emblem, handoff?.emblem);
+  useComeFrom(heading, handoff?.year, 60);
+  return (
+    <>
+      <Emblem size={170} svgRef={emblem} className="-ml-1 mb-6" />
+      <p className={`${handoff ? "wr-in-2 [animation-delay:400ms]" : "wr-in-2"} text-[15px] font-semibold uppercase tracking-wider text-signature`}>{kicker}</p>
+      <h1 ref={heading} className={`${handoff ? "self-start" : "wr-in-2 self-start"} font-sans! text-[104px] font-extrabold! leading-[0.95] tracking-tighter`}>{year}</h1>
+    </>
+  );
+}
+
+function Timeline({ w, handoff, onClose }: { w: WrappedResponse; handoff: Handoff | null; onClose: () => void }) {
   const fmt = useFmt();
   const reduce = usePrefersReducedMotion();
-  const cards = useCards(w);
+  const cards = useCards(w, handoff);
   const scroller = useRef<HTMLDivElement>(null);
   const path = useRef<SVGPathElement>(null);
   const sections = useRef<(HTMLElement | null)[]>([]);
@@ -367,21 +401,14 @@ const Tile = ({ label, value, className = "bg-card", labelClass = "text-muted-fo
 const Arrow = () => <span className="font-semibold text-muted-foreground"> → </span>;
 
 /** The cards with data, in order. */
-function useCards(w: WrappedResponse): Card[] {
+function useCards(w: WrappedResponse, handoff: Handoff | null = null): Card[] {
   const fmt = useFmt();
   const T = w.totals;
   const cards: Card[] = [];
 
   cards.push({ key: "cover", bg: "var(--background)", body: () => (
     <div className="flex min-h-[calc(100dvh-250px)] flex-col justify-center">
-      <svg className="wr-in-1 -ml-1 mb-6" width="170" height="170" viewBox="0 0 170 170" aria-hidden="true">
-        <circle cx="85" cy="85" r="62" fill="none" stroke="var(--zone-1)" strokeWidth="9" />
-        <circle cx="85" cy="85" r="42" fill="none" stroke="var(--zone-2)" strokeWidth="9" />
-        <circle cx="85" cy="85" r="22" fill="var(--signature)" />
-        <path d="M85 5 A80 80 0 0 1 158 52" fill="none" stroke="var(--signature)" strokeWidth="4" strokeLinecap="round" />
-      </svg>
-      <p className="wr-in-2 text-[15px] font-semibold uppercase tracking-wider text-signature">{t("wr.cover.kicker")}</p>
-      <h1 className="wr-in-2 font-sans! text-[104px] font-extrabold! leading-[0.95] tracking-tighter">{w.year}</h1>
+      <CoverHead year={w.year} handoff={handoff} kicker={t("wr.cover.kicker")} />
       <p className="wr-in-3 mt-4 max-w-[300px] text-lg leading-snug text-muted-foreground">{t("wr.cover.lead", { km: fmt.dist(T.km, 0), runs: T.runs })}</p>
       <p className="wr-in-4 mt-9 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
         <svg className="wr-bob" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
