@@ -10,6 +10,14 @@
   --color-seq-3: var(--seq-3);
 }
 
+/* Installed on a phone: iOS blurs a band a little deeper than the status bar itself
+   (docs/decisions/pwa-status-bar.md), so Fartlek, the app trying black-translucent, starts the page
+   0.75rem lower than the safe area alone would. The other apps follow once it is checked on a phone. */
+@media (display-mode: standalone) and (max-width: 47.99rem) {
+  .app-topbar[data-bare] ~ .app-main { padding-top: calc(1.75rem + env(safe-area-inset-top)); }
+  .app-topbar { padding-top: calc(1.5rem + env(safe-area-inset-top)); }
+}
+
 /* Titles and big numbers: bold Geist instead of the suite's serif (Skymning, direction A, the "Djup" styles).
    Unlayered, so it wins over theme.css's page-title rule and a component's font-medium. */
 .app-main { --font-display: var(--font-sans); }

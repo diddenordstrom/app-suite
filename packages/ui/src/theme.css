@@ -108,10 +108,7 @@ button, nav, [role="tab"], [role="button"], summary {
    but the logo goes away and the page clears the status bar itself. */
 @media (display-mode: standalone) and (max-width: 47.99rem) {
   .app-topbar[data-bare] { display: none; }
-  /* iOS blurs a band a little deeper than the status bar itself (docs/decisions/pwa-status-bar.md),
-     so the page's first line starts 0.75rem lower than the safe area alone would put it. */
-  .app-topbar[data-bare] ~ .app-main { padding-top: calc(1.75rem + env(safe-area-inset-top)); }
-  .app-topbar { padding-top: calc(1.5rem + env(safe-area-inset-top)); }
+  .app-topbar[data-bare] ~ .app-main { padding-top: calc(1rem + env(safe-area-inset-top)); }
 }
 
 /* Installed on a phone, iOS fades and blurs whatever scrolls under the status bar. A solid strip over

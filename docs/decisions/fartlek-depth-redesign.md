@@ -20,14 +20,15 @@ Settled on 2026-12-14. Fartlek read as flat: hairline borders on cream, several 
 - **Home:** the week and block over the date; Idag shows today's form as a ring with the verdict beside it and today's session in a rounded field; quick actions under Idag in the same column (check in, with a tick once done; log a run; sync, or connect a watch outside the demo; gym for a runner who does gym), shown only once there is data; the week as one bar per day, planned as an outline and run km as a solid bar inside it, a dot under a gym day; the next race with its distance and unit on a six-sided badge in the signature colours; numbers with their unit small beside them.
 - **An empty Home** after the wizard says the plan is ready and names the first run, with one full-width main action: log a run for a runner without a watch, connect a watch otherwise.
 
-Changed after a critical review of the first version the same day: the desktop grid had holes, the check-in action looked done before it was, the week bars were too faint (below 3:1) and showed planned km only, the race badge ignored the language and the unit, an empty Home doubled its buttons, and bold numbers ran into each other.
+Changed after two critical reviews the same day: the desktop grid had holes, the check-in action looked done before it was, the week bars were too faint (below 3:1) and showed planned km only, the race badge ignored the language and the unit, an empty Home doubled its buttons, and bold numbers ran into each other; then a check-in from yesterday counted as today's, run km landed on the planned session's day instead of the day run, an empty Home with a connected watch offered to connect one, and a four-digit pace still ran into the heart rate.
 
 ## Fixed on the way
 
 - Today's form shows no number until something is measured or reported (HRV, resting HR, sleep, soreness or pain above zero); "10*/10" for a runner with no data is gone.
 - A runner who logs by hand gets "Lägg till pass" as the main action on an empty Home, and an empty Home no longer offers demo data (it stays under Settings).
 - A gym session on Idag shows its minutes instead of "Gym" twice.
-- The installed iOS app starts the page 0.75rem lower, out of the band iOS blurs under the status bar ([status bar](pwa-status-bar.md)).
+- The installed iOS app (Fartlek only, until it is checked on a phone) starts the page 0.75rem lower, out of the band iOS blurs under the status bar ([status bar](pwa-status-bar.md)).
+- Every app's dark `theme-color` follows the new dark ground (`#16121f`), so the status bar and the page match.
 
 ## Open
 

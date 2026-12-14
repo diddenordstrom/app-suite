@@ -134,7 +134,7 @@ function sorenessSignal(i: ReadinessInput): Signal {
   const sore = i.checkins.filter((x) => x.soreness != null && within(x.date, i.today, 2)).sort((a, b) => b.date.localeCompare(a.date))[0];
   if (!sore) return missing("soreness", { key: "detail.noCheckin" });
   const s = sore.soreness!;
-  return { key: "soreness", points: Math.min(c.max, Math.max(0, s - c.from + 1)), value: s, partial: false, detail: { key: "detail.soreness", params: { value: s } } };
+  return { key: "soreness", points: Math.min(c.max, Math.max(0, s - c.from + 1)), value: s, partial: false, detail: { key: "detail.soreness", params: { value: s, date: sore.date } } };
 }
 
 function kmSignal(i: ReadinessInput): Signal {

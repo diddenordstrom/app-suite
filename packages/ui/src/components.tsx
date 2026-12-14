@@ -99,7 +99,7 @@ export function Badge({ tone = "neutral", className, ...p }: HTMLAttributes<HTML
 }
 
 /** Button that shows a spinner and busy label while its action runs. */
-export function BusyButton({ busy, busyLabel, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; busy: boolean; busyLabel?: string }) {
+export function BusyButton({ busy, busyLabel, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: ButtonSize; busy: boolean; busyLabel?: string }) {
   return (
     <Button disabled={busy || p.disabled} {...p}>
       {busy ? <><Spinner />{busyLabel ?? "Working…"}</> : children}

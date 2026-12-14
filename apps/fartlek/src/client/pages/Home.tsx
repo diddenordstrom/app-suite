@@ -73,7 +73,8 @@ export function Home() {
     );
   }
   const { week, garmin } = data;
-  const checkedIn = data.readiness.signals.find((s) => s.key === "soreness")?.detail.key === "detail.soreness";
+  // Yesterday's check-in still feeds today's form, but only one made today counts as done here.
+  const checkedIn = data.readiness.signals.find((s) => s.key === "soreness")?.detail.params?.date === data.today;
   const doesGym = settings.gymDays.length > 0 || week.sessions.some((s) => s.workout.type === "strength");
 
   return (
@@ -89,7 +90,7 @@ export function Home() {
       )}
       {garmin.connected && garmin.lastError && !sync.error && <ErrorText>{t("garmin.lastSyncFailed", { error: garmin.lastError })}</ErrorText>}
 
-      {!data.hasData && <FirstSteps data={data} light={light} onLog={() => setLogging(true)} />}
+      {!data.hasData && <FirstSteps data={data} light={light} onLog={() => setLogging(true)} sync={garmin.connected ? sync : null} />}
 
       {light && data.hasData && <LightModeNote />}
       {logging && <ManualLogDialog onClose={() => setLogging(false)} onSaved={() => { setLogging(false); void reload(); }} />}
@@ -182,7 +183,7 @@ export function Home() {
                 <span className="font-medium">{data.lastRun.name}</span>
                 <span className="text-xs text-muted-foreground">{fmtDay(data.lastRun.date)}</span>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="flex flex-wrap gap-x-6 gap-y-2">
                 <Stat label={t("stat.distance")} value={<WithUnit text={fmt.dist(data.lastRun.distanceM / 1000)} />} />
                 <Stat label={t("stat.pace")} value={<WithUnit text={fmt.pace(data.lastRun.durationS / (data.lastRun.distanceM / 1000))} />} />
                 <Stat label={t("stat.avgHr")} value={data.lastRun.avgHr ? Math.round(data.lastRun.avgHr) : "–"} />
@@ -298,7 +299,8 @@ function WeekBars({ data }: { data: HomeData }) {
   const perDay = days.map((d) => {
     const own = runs.filter((s) => s.workout.date === d);
     const planned = own.reduce((sum, s) => sum + (plannedKmOf(s.workout) ?? 0), 0);
-    const ran = own.reduce((sum, s) => sum + runKm(s.activity), 0) + data.week.extras.filter((a) => a.date === d).reduce((sum, a) => sum + runKm(a), 0);
+    // Run km go on the day they were run, which is not always the planned session's day.
+    const ran = [...data.week.sessions.map((s) => s.activity), ...data.week.extras].filter((a) => a?.date === d).reduce((sum, a) => sum + runKm(a), 0);
     const gym = data.week.sessions.some((s) => s.workout.date === d && s.workout.type === "strength" && s.workout.status !== "dropped");
     return { date: d, planned, ran, gym, missed: planned > 0 && ran === 0 && d < data.today };
   });
@@ -344,18 +346,20 @@ function WithUnit({ text }: { text: string }) {
 }
 
 /** An empty Home: the plan is there but no run yet. One main action, the one the runner's answer in the wizard points to. */
-function FirstSteps({ data, light, onLog }: { data: HomeData; light: boolean; onLog: () => void }) {
+function FirstSteps({ data, light, onLog, sync }: { data: HomeData; light: boolean; onLog: () => void; sync: { busy: boolean; run: () => unknown } | null }) {
   const fmt = useFmt();
   const first = data.week.sessions.find((s) => s.workout.date >= data.today && s.workout.type !== "rest" && s.workout.status === "planned");
   return (
     <Card className="space-y-4 p-5">
       <div className="space-y-1">
-        <h2 className="text-lg font-bold">{first ? t("home.readyTitle") : t("home.emptyTitle")}</h2>
+        <h2 className="text-lg font-bold">{first || data.block ? t("home.readyTitle") : t("home.emptyTitle")}</h2>
         <p className="text-sm text-muted-foreground">
           {first ? t("home.readyText", { session: `${fmtDay(first.workout.date, { weekday: "long" })}, ${workoutText(first.workout, (km) => fmt.dist(km)).toLocaleLowerCase(locale)}` }) : t("home.readyTextNone")}
         </p>
       </div>
-      {light
+      {sync
+        ? <><BusyButton size="lg" busy={sync.busy} busyLabel={`${t("garmin.syncing")}…`} onClick={() => void sync.run()}>{t("garmin.syncButton")}</BusyButton><button type="button" onClick={onLog} className="block w-full text-center text-sm font-semibold text-primary hover:underline">{t("manual.add")}</button></>
+        : light
         ? <><Button size="lg" onClick={onLog}>{t("manual.add")}</Button><Link to="/settings" className="block text-center text-sm font-semibold text-primary hover:underline">{t("light.connect")}</Link></>
         : <><Link to="/settings" className={buttonClass("primary", "lg")}>{t("light.connect")}</Link><button type="button" onClick={onLog} className="block w-full text-center text-sm font-semibold text-primary hover:underline">{t("manual.add")}</button></>}
     </Card>
