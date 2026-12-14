@@ -27,7 +27,7 @@ export function Skeleton({ className }: { className?: string }) {
 /** A card outline: a title bar and a few lines, or your own skeleton children. */
 export function SkeletonCard({ lines = 3, className, children }: { lines?: number; className?: string; children?: ReactNode }) {
   return (
-    <div aria-hidden className={cn("rounded-lg border border-card-edge bg-card p-4 shadow-card", className)}>
+    <div aria-hidden className={cn("rounded-card border border-card-edge bg-card p-4 shadow-card", className)}>
       <Skeleton className="mb-4 h-3.5 w-28" />
       {children ?? (
         <div className="space-y-2.5">
@@ -80,7 +80,7 @@ export function PageSkeleton({ cards = 4, columns = "md:grid-cols-2", rows, head
 /** List rows in one card: a dot, a line and a short value per row. */
 export function SkeletonRows({ rows = 5, className }: { rows?: number; className?: string }) {
   return (
-    <div aria-hidden className={cn("divide-y divide-border rounded-lg border border-card-edge bg-card shadow-card", className)}>
+    <div aria-hidden className={cn("divide-y divide-border rounded-card border border-card-edge bg-card shadow-card", className)}>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center gap-3 px-4 py-3.5">
           <Skeleton className="size-8 shrink-0 rounded-full" />

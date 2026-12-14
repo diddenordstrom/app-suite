@@ -12,19 +12,46 @@ const variants: Record<Variant, string> = {
   danger: "bg-danger text-white shadow-control hover:opacity-90",
 };
 
-export function Button({ variant = "primary", className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+/** `lg` is a card's one main action: a full-width pill (Skymning's button-height-lg). */
+export type ButtonSize = "md" | "lg";
+const sizes: Record<ButtonSize, string> = {
+  md: "h-10 rounded-md px-4 text-sm font-medium",
+  lg: "h-13 w-full rounded-full px-6 text-base font-semibold",
+};
+
+/** The classes of a Button, for a link that looks like one. */
+export const buttonClass = (variant: Variant = "primary", size: ButtonSize = "md") =>
+  cn("inline-flex items-center justify-center gap-2 transition duration-100 motion-safe:enabled:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50", sizes[size], variants[variant]);
+
+export function Button({ variant = "primary", size = "md", className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: ButtonSize }) {
+  return <button className={cn(buttonClass(variant, size), className)} {...p} />;
+}
+
+/** A round, icon-only control on the raised surface (44px, the smallest touch target), for a link or button that carries its own aria-label. */
+export const raisedIconClass = "inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-control text-foreground shadow-control transition duration-100 hover:bg-accent motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-ring";
+
+
+/**
+ * One of a row of quick actions: a raised 56px circle with a line icon in the primary colour and a short
+ * label under it. A row holds up to four (`QuickActions`).
+ */
+export function QuickAction({ icon, label, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: ReactNode; label: string }) {
   return (
-    <button
-      className={cn("inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition duration-100 motion-safe:enabled:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50", variants[variant], className)}
-      {...p}
-    />
+    <button type="button" className={cn("group flex min-w-0 flex-col items-center gap-2 text-center focus-visible:outline-none", className)} {...p}>
+      <span className="flex size-14 items-center justify-center rounded-full bg-control text-primary shadow-control transition duration-100 group-hover:bg-accent group-focus-visible:outline-2 group-focus-visible:outline-ring motion-safe:group-active:scale-95 [&_svg]:size-[22px]" aria-hidden>{icon}</span>
+      <span className="text-[13px] leading-4 font-medium">{label}</span>
+    </button>
   );
+}
+
+export function QuickActions({ children, className, label }: { children: ReactNode; className?: string; label: string }) {
+  return <div role="group" aria-label={label} className={cn("grid grid-cols-4 gap-2 py-1", className)}>{children}</div>;
 }
 
 export function Card({ className, horizon, ...p }: ComponentProps<"div"> & { /** A thin dusk line along the top: for the page's one hero card. */ horizon?: boolean }) {
   // A clickable card lifts on hover, so the shadow hints that it can be pressed, and gives a little when pressed.
   return (
-    <div className={cn("rounded-lg border border-card-edge bg-card p-4 shadow-card", p.onClick && "cursor-pointer transition-[box-shadow,transform] duration-100 hover:shadow-card-hover motion-safe:active:scale-[0.99]",
+    <div className={cn("rounded-card border border-card-edge bg-card p-4 shadow-card", p.onClick && "cursor-pointer transition-[box-shadow,transform] duration-100 hover:shadow-card-hover motion-safe:active:scale-[0.99]",
       horizon && "relative overflow-hidden before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:[background:var(--horizon)]", className)} {...p} />
   );
 }

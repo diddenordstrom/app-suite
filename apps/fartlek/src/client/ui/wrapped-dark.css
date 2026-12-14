@@ -6,9 +6,9 @@
   --primary-foreground: #1d1730;
   --accent: #3a3157;
   --accent-foreground: #e6dcff;
-  --background: #1e1a29;
+  --background: #16121f;
   --foreground: #f2edf9;
-  --card: #282336;
+  --card: #262033;
   --muted: #312b41;
   --muted-foreground: #b5adc7;
   --border: #3d3551;
@@ -32,7 +32,7 @@
   --control: #342d47;
   --highlight: rgb(255 255 255 / 0.06);
   --shade-near: rgb(8 6 14 / 0.45);
-  --shade-far: rgb(8 6 14 / 0.3);
+  --shade-far: rgb(0 0 0 / 0.35);
   --shade-deep: rgb(8 6 14 / 0.7);
   --shade-primary: rgb(8 6 14 / 0.5);
   --shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 1px 2px var(--shade-primary);

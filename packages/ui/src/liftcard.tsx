@@ -182,7 +182,7 @@ export function LiftedCard({ source, label, onClose, children, className }: {
       onMouseDown={(e) => { if (e.target === e.currentTarget || e.target === backdrop.current) close(); }}>
       <div ref={backdrop} aria-hidden className="absolute inset-0 bg-overlay backdrop-blur-[3px]" />
       <div ref={panel} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}
-        className={cn("relative max-h-[calc(100dvh-24px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-xl shrink-0 origin-top-left overflow-y-auto [&>*]:shrink-0 overscroll-contain rounded-xl border border-card-edge bg-card p-5 shadow-lg outline-none sm:max-h-[90dvh]", className)}>
+        className={cn("relative max-h-[calc(100dvh-24px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-xl shrink-0 origin-top-left overflow-y-auto [&>*]:shrink-0 overscroll-contain rounded-card border border-card-edge bg-card p-5 shadow-lg outline-none sm:max-h-[90dvh]", className)}>
         <button type="button" aria-label={tShared("common.close")} onClick={close}
           className="absolute top-2.5 right-2.5 z-10 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>

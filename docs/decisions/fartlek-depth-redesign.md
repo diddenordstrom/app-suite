@@ -1,0 +1,32 @@
+---
+title: Fartlek's redesign starts with depth: round cards, one main action, bold numbers, beginning with Home
+summary: Cards lift with shadows instead of hairlines (24px corners in Fartlek), each card has at most one full-width pill as its main action, quick actions sit in a row of round buttons, titles and numbers are bold Geist instead of the serif; packages/ui and Home first, one page per change
+type: decision
+status: accepted
+updated: 2026-12-14
+---
+
+# Fartlek's redesign starts with depth
+
+Settled on 2026-12-14. Fartlek read as flat: hairline borders on cream, several small buttons competing in one card, small text and a serif for titles and numbers. Two layouts for Home were sketched, each in light and dark, and the one built on cards with depth was chosen. The rest of the app follows page by page.
+
+## Decision
+
+- **Depth instead of hairlines.** `--shadow-card` is deeper (a 24px soft drop in light; a top highlight and a darker drop in dark), and the dark ground is a step darker (`#16121f`, cards `#262033`) so cards lift off it. Suite-wide, in [skymning.css](../../packages/ui/src/skymning.css).
+- **Round cards in Fartlek.** New tokens `--radius-card` and `--radius-inset`: the suite keeps a card one step rounder than its controls; Fartlek sets 24px and 18px ([tokens.css](../../apps/fartlek/src/client/ui/tokens.css)). `Card`, the lifted card and skeletons use them.
+- **One main action per card.** `Button` gets `size="lg"`, a full-width 52px pill; anything else in the card is a link or a quiet button.
+- **Quick actions.** `QuickAction` and `QuickActions` in [components.tsx](../../packages/ui/src/components.tsx): up to four round 56px buttons with a label. `raisedIconClass` is a round 44px icon control (Home's settings link).
+- **Bold sans for titles and numbers in Fartlek.** Inside the app shell `--font-display` is Geist and display text is bold ([index.css](../../apps/fartlek/src/client/index.css)); the other apps keep the serif.
+- **Home:** an upper-case week line over a bold date; Idag shows today's form as a ring with the verdict beside it and today's session in a rounded field; check-in, log a run, sync (or connect a watch) and the plan as quick actions; the week as one bar per day; the next race with its distance on a six-sided badge.
+
+## Fixed on the way
+
+- Today's form shows no number until something is measured or reported (HRV, resting HR, sleep, soreness or pain above zero); "10*/10" for a runner with no data is gone.
+- A runner who logs by hand gets "Lägg till pass" as the main action on an empty Home, and an empty Home no longer offers demo data (it stays under Settings).
+- A gym session on Idag shows its minutes instead of "Gym" twice.
+- The installed iOS app starts the page 0.75rem lower, out of the band iOS blurs under the status bar ([status bar](pwa-status-bar.md)).
+
+## Open
+
+- The other pages, one per change; the plan next.
+- Whether the other apps take the round cards too.

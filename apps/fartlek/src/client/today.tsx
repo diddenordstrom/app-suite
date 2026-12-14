@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api, useAction } from "./http";
 import { useSync } from "./garminSync";
 import { useFmt, useSettings } from "./prefs";
-import { Badge, BusyButton, Button, CardInfoButton, CardTitle, ErrorText, InfoTip, LiftCard } from "./ui";
+import { Badge, BusyButton, Button, CardInfoButton, ErrorText, InfoTip, LiftCard, Ring } from "./ui";
 import { fmtDay, workoutName } from "./bits";
 import { stepsSummaryFor } from "./steps";
 import { ToWatch, WatchAddOnHint } from "./watch";
@@ -34,14 +34,14 @@ function useLabel() {
   };
 }
 
-export function TodayCard({ data, onChanged, signals, checkin }: { data: HomeData; onChanged: () => void; signals: ReactNode; checkin: ReactNode }) {
+export function TodayCard({ data, onChanged, signals, checkin }: { data: HomeData; onChanged: () => void; signals: ReactNode; checkin?: ReactNode }) {
   const [showSignals, setShowSignals] = useState(false);
   // The card lifts like the chart cards (packages/ui liftcard.tsx); why the score is what it is slides out at its bottom.
   return (
-    <LiftCard horizon data-tour="home-form" className="flex flex-col gap-4 md:col-span-2 lg:col-span-3" title={t("today.title")}
+    <LiftCard data-tour="home-form" className="flex flex-col gap-4 p-5 md:col-span-2 lg:col-span-3" title={t("today.title")}
       info={data.readiness.score != null ? <ScoreWhy data={data} /> : undefined}>
       {({ lifted, infoText }) => <>
-        <CardTitle className={lifted ? "mb-0 pr-10" : "mb-0"}>{t("today.title")}</CardTitle>
+        <h2 className={lifted ? "sr-only pr-10" : "sr-only"}>{t("today.title")}</h2>
         <Score data={data} />
         <Sessions data={data} />
         {data.missed[0] && <Missed key={data.missed[0].workout.id} data={data} onChanged={onChanged} />}
@@ -49,7 +49,7 @@ export function TodayCard({ data, onChanged, signals, checkin }: { data: HomeDat
         {data.keyFixes.map((f) => <KeyFixCard key={`${f.kind}-${f.workout.id}`} fix={f} onChanged={onChanged} />)}
         {data.tooHard && <TooHardCard key={`${data.tooHard.session.id}-${data.tooHard.step}`} p={data.tooHard} onChanged={onChanged} />}
         {data.tooFast.map((w) => <p key={w.id} className="text-xs text-muted-foreground">{t("today.tooFast", { day: weekdayOf(w.date), session: t(`workout.${w.type}`).toLocaleLowerCase(locale) })}</p>)}
-        <div className="mt-auto space-y-3 border-t border-border pt-3">
+        <div className="mt-auto space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {checkin}
             <Button variant="ghost" className="h-9 text-muted-foreground" aria-expanded={showSignals} onClick={() => setShowSignals(!showSignals)}>
@@ -79,40 +79,42 @@ function ScoreWhy({ data }: { data: HomeData }) {
   );
 }
 
-/** The score, the verdict and its advice; what took the score down is in the lifted card (`ScoreWhy`), only when asked. */
+/** Signals that are measured or reported, not worked out from the plan: without one of them the score is a guess. */
+const MEASURED: readonly string[] = ["hrv", "rhr", "sleep", "soreness"];
+
+/**
+ * The score as a ring, the verdict beside it and its advice; what took the score down is in the lifted card
+ * (`ScoreWhy`), only when asked. With nothing measured or reported yet there is no number, only how to get one.
+ */
 export function Score({ data }: { data: HomeData }) {
   const { score, verdict, signals, uncertain, veto } = data.readiness;
-  // Counts up from 0 the first time a score shows in this app session; the bar fills along with it.
+  // Counts up from 0 the first time a score shows in this app session; the ring fills along with it.
   const shown = useCountUp(score);
-  if (score == null) return <p className="text-sm text-muted-foreground">{t("form.noData")}</p>;
+  // Pain counts only when some was reported: no pain is also what a runner who never checked in has.
+  const measured = signals.some((s) => (MEASURED.includes(s.key) && s.value != null) || (s.key === "pain" && (s.value ?? 0) > 0));
+  if (score == null || !measured) return <p className="text-sm text-muted-foreground">{t("form.noData")}</p>;
   const tone = uncertain ? "text-muted-foreground" : verdict === "fine" ? "text-success" : verdict === "stop" ? "text-danger" : "text-warning";
-  const bar = uncertain ? "bg-muted-foreground" : verdict === "fine" ? "bg-success" : verdict === "stop" ? "bg-danger" : "bg-warning";
+  const arc = uncertain ? "var(--muted-foreground)" : verdict === "fine" ? "var(--success)" : verdict === "stop" ? "var(--danger)" : "var(--warning)";
   const painLevel = signals.find((s) => s.key === "pain")?.value ?? 0;
   return (
-    <div className="space-y-2">
-      <div className="flex items-baseline gap-3">
-        <span className={`font-display text-6xl leading-none font-medium tracking-tight tabular-nums ${uncertain ? "text-muted-foreground" : ""}`}>
+    <div className="flex items-center gap-4">
+      {/* The number alone in the ring, "of 10" small under it: side by side they ran into the arc. */}
+      <Ring value={shown} goal={10} size={88} segments={[{ key: "score", value: shown, color: arc }]}>
+        <span className="flex flex-col items-center">
           <span className="sr-only">{score}{uncertain && "*"}{t("form.outOf")}</span>
-          <span aria-hidden>
-            {/* The final number holds the width while the counting one sits on top of it, so nothing moves. */}
-            <span className="inline-grid text-right"><span className="invisible col-start-1 row-start-1">{score}</span><span className="col-start-1 row-start-1">{Math.round(shown)}</span></span>
-            {uncertain && "*"}<span className="text-lg font-normal text-muted-foreground">{t("form.outOf")}</span>
-          </span>
+          <span aria-hidden className="font-display text-[28px] leading-none tabular-nums">{Math.round(shown)}{uncertain && <span className="text-base text-muted-foreground">*</span>}</span>
+          <span aria-hidden className="mt-0.5 text-[11px] leading-none text-muted-foreground">{t("form.ofTen")}</span>
         </span>
-        <span className={`font-display text-2xl italic ${tone}`}>{t(`form.${verdict}`)}</span>
-        <span className="ml-auto self-center">
-          <CardInfoButton label={t("today.why", { score })} />
-        </span>
+      </Ring>
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="flex items-center gap-1 text-[13px] leading-[18px] font-semibold text-muted-foreground">
+          {t("form.title")}
+          <span className="ml-auto"><CardInfoButton label={t("today.why", { score })} /></span>
+        </div>
+        <div className={`font-display text-[22px] leading-7 ${tone}`}>{t(`form.${verdict}`)}</div>
+        {veto && <p className="text-sm font-medium">{t("form.veto", { level: painLevel })}</p>}
+        <p className={`text-sm ${verdict === "fine" ? "text-muted-foreground" : "font-medium"}`}>{verdict === "fine" ? t("form.allGood") : t(`verdict.${verdict}`)}</p>
       </div>
-      <div className="flex gap-1" role="img" aria-label={`${score}${t("form.outOf")}`}>
-        {Array.from({ length: 10 }, (_, i) => (
-          <span key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-            <span className={`block h-full w-full origin-left rounded-full ${bar}`} style={{ transform: `scaleX(${Math.min(1, Math.max(0, shown - i))})` }} />
-          </span>
-        ))}
-      </div>
-      {veto && <p className="text-sm font-medium">{t("form.veto", { level: painLevel })}</p>}
-      <p className={`text-sm ${verdict === "fine" ? "text-muted-foreground" : "font-medium"}`}>{verdict === "fine" ? t("form.allGood") : t(`verdict.${verdict}`)}</p>
     </div>
   );
 }
@@ -127,13 +129,12 @@ function GymRow({ data }: { data: HomeData }) {
   const open = data.week.sessions.find((s) => s.workout.type === "strength" && s.workout.status === "planned" && s.outcome !== "done" && s.outcome !== "short");
   if (open) {
     return (
-      <li className="flex items-center gap-3 rounded-md bg-muted px-3 py-2.5">
-        <span className="w-1 self-stretch rounded-full bg-chart-1" aria-hidden />
+      <li className="flex items-center gap-3 rounded-inset bg-muted px-4 py-3.5">
         <span className="min-w-0 flex-1">
           <span className="block text-xs">{t("workout.strength")}</span>
           <span className="block font-semibold">{t("gym.plannedOn", { day: weekdayOf(open.workout.date) })}</span>
         </span>
-        <Link to="/gym/session" className="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.start")}</Link>
+        <Link to="/gym/session" className="inline-flex h-10 shrink-0 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">{t("gym.start")}</Link>
       </li>
     );
   }
@@ -146,7 +147,7 @@ export function Sessions({ data }: { data: HomeData }) {
   if (!data.todaySessions.length) {
     return (
       <ul className="space-y-2">
-        <li className="rounded-md bg-muted px-3 py-2.5 text-sm text-muted-foreground">{t("today.rest")}</li>
+        <li className="rounded-inset bg-muted px-4 py-3.5 text-sm text-muted-foreground">{t("today.rest")}</li>
         <GymRow data={data} />
       </ul>
     );
@@ -159,13 +160,12 @@ export function Sessions({ data }: { data: HomeData }) {
         const steps = stepsSummaryFor(s.workout.steps, fmt.units);
         const done = s.outcome === "done" || s.outcome === "short";
         return (
-          <li key={s.workout.id} className={`flex items-center gap-3 rounded-md px-3 py-2.5 ${key ? "bg-signature-soft text-signature-foreground" : "bg-muted"}`}>
-            <span className={`w-1 self-stretch rounded-full ${key ? "bg-signature" : "bg-chart-1"}`} aria-hidden />
+          <li key={s.workout.id} className={`flex items-center gap-3 rounded-inset px-4 py-3.5 ${key ? "bg-signature-soft" : "bg-muted"}`}>
             <span className="min-w-0 flex-1">
-              <span className="block text-xs">{workoutName(s.workout)}{key && ` · ${t("home.keySession")}`}</span>
-              <span className="block font-semibold">{[km ? fmt.dist(km) : null, steps].filter(Boolean).join(" · ") || workoutName(s.workout)}</span>
+              <span className={`block text-[13px] leading-[18px] font-semibold ${key ? "text-signature-foreground" : "text-muted-foreground"}`}>{workoutName(s.workout)}{key && ` · ${t("home.keySession")}`}</span>
+              <span className="block text-xl leading-[26px] font-bold">{[km ? fmt.dist(km) : null, steps].filter(Boolean).join(" · ") || (s.workout.durationMin ? t("today.minutes", { min: s.workout.durationMin }) : workoutName(s.workout))}</span>
             </span>
-            {s.workout.type === "strength" && !done && <Link to={`/gym/session?date=${s.workout.date}`} className="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.openSession")}</Link>}
+            {s.workout.type === "strength" && !done && <Link to={`/gym/session?date=${s.workout.date}`} className="inline-flex h-10 shrink-0 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">{t("gym.openSession")}</Link>}
             {done ? <Badge>{t("today.done")}</Badge> : data.watch && s.workout.steps && <ToWatch id={s.workout.id} sent={data.watch.sent.includes(s.workout.id)} />}
           </li>
         );

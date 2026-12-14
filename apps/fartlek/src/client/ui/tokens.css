@@ -1,6 +1,6 @@
 /*
  * fartlek's look on top of the suite palette (@homelab/ui/skymning.css): coral as its
- * signature (effort, heat), tighter corners and the system font for a data-dense app, and
+ * signature (effort, heat), tight controls inside round cards, bold sans titles and numbers, and
  * more saturated chart colours so series stay apart in busy charts.
  * Components reference only semantic token names, never literal colours.
  */
@@ -17,6 +17,9 @@
   --chart-4: light-dark(#2a78d6, #4b95ec);
   --chart-5: light-dark(#c2417a, #ec6fa5);
   --radius: 0.5rem;
+  /* Depth-first cards (Skymning, direction A): round cards and fields, set off by shadow, not hairlines. */
+  --radius-card: 1.5rem;
+  --radius-inset: 1.125rem;
 
   /* Statistik (pages/Stats.tsx): period A is the signature, period B the lavender chart colour. */
   --stats-a: var(--signature);

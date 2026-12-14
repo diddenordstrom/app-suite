@@ -10,6 +10,12 @@
   --color-seq-3: var(--seq-3);
 }
 
+/* Titles and big numbers: bold Geist instead of the suite's serif (Skymning, direction A, the "Djup" styles).
+   Unlayered, so it wins over theme.css's page-title rule and a component's font-medium. */
+.app-main { --font-display: var(--font-sans); }
+.app-main h1 { font-weight: 700; letter-spacing: -0.02em; }
+.app-main .font-display { font-weight: 700; letter-spacing: -0.01em; }
+
 /* A line of the "suggest week" simulation coming in. */
 @keyframes fadein {
   from { opacity: 0; transform: translateY(4px); }
