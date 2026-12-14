@@ -9,6 +9,8 @@ Decisions, open questions and notes for the whole suite, kept where every agent 
 - **State of an app** only when it goes beyond the app's README (the README stays the how-to).
 - **Research** that informed a decision.
 
+**Not here:** strategy, money, hosting costs, beta plans, competitor comparisons, user feedback and anything about people. The repo is public; those go in the private notes repo ([private notes](decisions/private-notes.md)).
+
 Leave out anything the code or a README already says, chat transcripts and step-by-step progress. If handing the wiki to someone with amnesia would not need it, it stays out.
 
 ## Layout
