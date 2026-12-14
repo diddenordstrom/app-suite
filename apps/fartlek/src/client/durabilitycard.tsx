@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFmt } from "./prefs";
-import { Card, CardTitle, ChartCard, InfoTip, cn, useWidth } from "./ui";
+import { CardTitle, ChartCard, LiftCard, cn, useWidth } from "./ui";
 import { fmtDay } from "./bits";
 import { locale, t } from "./i18n";
 import type { DurabilityRow } from "./types";
@@ -29,10 +29,13 @@ export function DurabilityCard({ rows: unsorted, info, className }: { rows: Dura
   const title = t("durability.title");
   if (rows.length < 2) {
     return (
-      <Card className={className}>
-        <CardTitle className="mb-0"><span className="flex items-center gap-1">{title}<InfoTip label={title}>{info}</InfoTip></span></CardTitle>
-        <p className="py-8 text-center text-sm text-muted-foreground">{t("durability.empty")}</p>
-      </Card>
+      <LiftCard className={className} title={title} info={info}>
+        {({ lifted, infoButton, infoText }) => <>
+          <CardTitle className={lifted ? "mb-0 pr-10" : "mb-0"}><span className="flex items-center gap-1">{title}{infoButton}</span></CardTitle>
+          <p className="py-8 text-center text-sm text-muted-foreground">{t("durability.empty")}</p>
+          {infoText}
+        </>}
+      </LiftCard>
     );
   }
 

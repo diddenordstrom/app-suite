@@ -224,7 +224,7 @@ function CardHead({ title, infoButton, lifted, sub, action }: { title: string; i
   return (
     <div className={cn("flex flex-wrap items-start justify-between gap-2", lifted && "pr-10")}>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h2 className={cn("flex items-center gap-1 font-semibold", lifted ? "text-base" : "text-sm")}>{title}{infoButton}</h2>
+        <h2 className="flex items-center gap-1 text-sm font-semibold">{title}{infoButton}</h2>
         {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
       </div>
       {action}

@@ -56,7 +56,7 @@ export function ChartCard({ title, info, sub, action, headline, stats, className
         <>
           <div>
             <div className={cn("flex items-center justify-between gap-2", lifted && "pr-10")}>
-              <h2 className={cn("flex items-center gap-1 font-semibold", lifted ? "text-base" : "text-sm")}>{title}{infoButton}</h2>
+              <h2 className="flex items-center gap-1 text-sm font-semibold">{title}{infoButton}</h2>
               {action}
             </div>
             {sub && <p className={cn("mt-0.5 text-sm text-muted-foreground", lifted && "pr-10")}>{sub}</p>}

@@ -1,6 +1,7 @@
 import { useId, type ButtonHTMLAttributes, type ComponentProps, type HTMLAttributes, type ReactNode } from "react";
 import { Spinner } from "./forms";
 import { InfoTip } from "./InfoTip";
+import { CardInfoButton, useLift } from "./liftinfo";
 import { cn } from "./cn";
 
 export type Variant = "primary" | "outline" | "ghost" | "danger";
@@ -109,11 +110,15 @@ export function Ring({ value, goal, size = 132, segments, children }: {
   );
 }
 
-/** A labelled number. `info` adds an ⓘ after the label with a one- or two-sentence explanation. */
+/**
+ * A labelled number. `info` adds an ⓘ after the label with a one- or two-sentence explanation. Inside a
+ * `LiftCard` the ⓘ lifts the card instead, so the card's own `info` must carry the explanation.
+ */
 export function Stat({ label, value, sub, tone, info }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "warning"; info?: ReactNode }) {
+  const lift = useLift();
   return (
     <div>
-      <div className="flex items-center gap-1 text-xs text-muted-foreground">{label}{info && <InfoTip label={label}>{info}</InfoTip>}</div>
+      <div className="flex items-center gap-1 text-xs text-muted-foreground">{label}{info && (lift ? <CardInfoButton label={label} /> : <InfoTip label={label}>{info}</InfoTip>)}</div>
       <div className={cn("font-display text-2xl leading-tight font-medium tabular-nums", tone === "warning" && "text-warning")}>{value}</div>
       {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
     </div>
