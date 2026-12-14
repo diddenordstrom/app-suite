@@ -23,7 +23,5 @@ Settled on 2026-12-09, ahead of a closed beta (planned in the private notes): on
 
 ## Open
 
-- ~~Set `PRIVACY_CONTROLLER` in Komodo before inviting people outside friends.~~ Set (2026-12-14).
-
 - The account at the identity provider (Pocket ID) is not removed by "Delete my account"; the owner removes it there on request.
 - Garmin's own terms for apps using the personal API, and intervals.icu's API terms, should be read for anything they require of the privacy text.

@@ -5,13 +5,13 @@
 ## Recent activity
 
 - 2026-12-14 · decision · Strategy and business notes move to a private repo ([log/2026-12.md](log/2026-12.md))
-- 2026-12-14 · note · Fartlek beta: privacy controller set, invite links on, the VPS in question ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek Wrapped: the loader's circle moves into the cover ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: Home's cards lift too ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: card lift and text slide-out run together ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: Norsk tröskel, the second training style ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a fartlek instead of threshold under 20 km a week ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: three run days in a row keep their threshold session ([log/2026-12.md](log/2026-12.md))
+- 2026-12-13 · decision · Fartlek: fixes from the stress test ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
