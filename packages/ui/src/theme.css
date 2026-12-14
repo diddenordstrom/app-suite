@@ -44,6 +44,8 @@
   --shadow-xl: var(--shadow-pop);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
+  --radius-card: var(--radius-card);
+  --radius-inset: var(--radius-inset);
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
 }

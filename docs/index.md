@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-14 · decision · Fartlek redesign: depth, one main action, bold numbers, Home first ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Strategy and business notes move to a private repo ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek Wrapped: the loader's circle moves into the cover ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: Home's cards lift too ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-14 · decision · Fartlek: Norsk tröskel, the second training style ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a fartlek instead of threshold under 20 km a week ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: three run days in a row keep their threshold session ([log/2026-12.md](log/2026-12.md))
-- 2026-12-13 · decision · Fartlek: fixes from the stress test ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -38,6 +38,7 @@
 - [Fartlek plan as a calendar subscription](decisions/fartlek-calendar-feed.md): A secret iCalendar link per user that Apple, Google and Outlook calendars poll; planned sessions and races as all-day events; why this before Strava or Apple Health _(decision · accepted · 2026-12-09)_
 - [Fartlek connections, FIT upload and data sources beyond Garmin](decisions/fartlek-connectors.md): Settings has one Connections section, one row per service in two groups (runs in, workouts out); how an uploaded FIT file becomes an activity and merges with Garmin's copy; intervals.icu as a stand-in source for Garmin; Strava and Apple Health later _(decision · accepted · 2026-12-09)_
 - [Fartlek's cross-training sessions name their sport, and every session type has an icon](decisions/fartlek-cross-sports.md): A planned cross session can be swim, bike, elliptical, row, ski, yoga or other; it is only a label and icon except yoga, which carries no load; plan and activity lists show a line icon in the type's colour instead of a dot _(decision · accepted · 2026-12-07)_
+- [Fartlek's redesign starts with depth: round cards, one main action, bold numbers, beginning with Home](decisions/fartlek-depth-redesign.md): Cards lift with shadows instead of hairlines (24px corners in Fartlek), each card has at most one full-width pill as its main action, quick actions sit in a row of round buttons, titles and numbers are bold Geist instead of the serif; packages/ui and Home first, one page per change _(decision · accepted · 2026-12-14)_
 - [Fartlek's edge-case matrix runs real life too: a sore knee, a holiday, monthly long weekends and missed runs](decisions/fartlek-edge-life.md): Four runners on the steady 40 km runner's history join the matrix (pain after every other long run, two weeks off, away Friday–Sunday every fourth week, every fifth run missed); pain stays out of the plan; an away week now takes the place of the rhythm's lighter week on either side, and the first week after a short break comes back to 70 % with the long run from before it; missed runs inside a block are still open _(decision · accepted · 2026-12-11)_
 - [Fartlek's planner is held to an edge-case matrix with a ratchet baseline](decisions/fartlek-edge-matrix.md): 264 simulated roads (11 made-up runners × a half and a marathon × 8–40 weeks × followed or planned ahead) are checked against coach's rules in npm run check; a road may only have the flags its baseline lists, so the engine can't silently get worse, and the baseline is tightened after each fix _(decision · accepted · 2026-12-10)_
 - [Fartlek judges form as a share of fitness, and as a guard rather than a target](decisions/fartlek-form-relative.md): Form bands (fresh, building, heavy) are judged on (fitness − fatigue) / fitness, as intervals.icu does, instead of Friel's absolute TSB; a week above the build band is "calm" and fine, and the engines no longer add load to reach it _(decision · accepted · 2026-11-30)_
@@ -117,7 +118,7 @@
 - [Pil, a manual dart scorer with shared statistics per group](decisions/pil-darts.md): Decisions behind the darts app: groups joined by code instead of login, tap-the-board input, X01 and Cricket rules, every dart stored and replayed, statistics for both games, training, ghost and tips _(decision · accepted · 2026-12-08)_
 - [Portfolio is a static app in the suite](decisions/portfolio-app.md): apps/portfolio presents the apps and links to <app>.didrik.dev and blog.didrik.dev; it shows the apps, not the source _(decision · accepted · 2026-12-01)_
 - [Strategy and business notes live in a private repo, not in docs/](decisions/private-notes.md): The public wiki keeps technical decisions that explain the code; strategy, money, hosting costs, beta plans, competitor comparisons and anything about people go to a separate private notes repo _(decision · accepted · 2026-12-14)_
-- [The status bar in the installed iOS app: trying black-translucent in Fartlek](decisions/pwa-status-bar.md): A solid strip under the status bar (PR #89) did not stop iOS blurring it; Fartlek tries the status bar style black-translucent, so the page draws the area itself; the other apps follow if it works on a phone _(decision · open · 2026-12-11)_
+- [The status bar in the installed iOS app: trying black-translucent in Fartlek](decisions/pwa-status-bar.md): A solid strip under the status bar (PR #89) did not stop iOS blurring it; Fartlek tries the status bar style black-translucent, so the page draws the area itself; the other apps follow if it works on a phone _(decision · open · 2026-12-14)_
 - [Test the release, not only the code, before it reaches main](decisions/release-testing.md): Proposed CI gates now that Dependabot merges weekly and the apps have real users - image smoke test on PRs, checked deploys, E2E smoke per app, migrations against old data _(decision · open · 2026-11-11)_
 - [runplan plans in training blocks](decisions/runplan-training-blocks.md): Blocks replace phases; the plan is judged per block (the text editor it was written in was dropped on 2026-12-07); races are reminders with taper suggestions _(decision · accepted · 2026-12-07)_
 - [Skymning depth: soft cards and controls, big shadow only for floating things](decisions/skymning-depth.md): The suite look: soft depth, Geist + Newsreader, the dusk horizon in a few places, chart areas and paper grain _(decision · accepted · 2026-11-22)_
