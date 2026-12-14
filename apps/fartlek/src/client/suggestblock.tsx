@@ -326,7 +326,7 @@ function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, m
 
 /** The blocks counted back from the race, week by week, those planned now marked; and a line on what comes after. */
 function RacePlanView({ rp, start }: { rp: RacePlan; start: ISODate }) {
-  const color: Record<WeekRole, string> = { build: "bg-signature", lighter: "bg-signature opacity-45", taper: "bg-chart-4", race: "bg-chart-4", recovery: "bg-signature opacity-30" };
+  const color: Record<WeekRole, string> = { build: "bg-phase-build", lighter: "bg-phase-build opacity-45", taper: "bg-phase-taper", race: "bg-type-race", recovery: "bg-muted-foreground opacity-40" };
   const height: Record<WeekRole, string> = { build: "70%", lighter: "40%", taper: "45%", race: "30%", recovery: "25%" };
   let week = 0;
   const later = rp.chunks.slice(rp.now);
@@ -580,9 +580,9 @@ function BlockCharts({ seed, ev, stacked }: { seed: BlockSeed; ev: BlockEval; st
           <text x={12} y={yForm(COACH.goal) + 12} fontSize={10} fill="var(--signature-foreground)">{t("next.chart.band")}</text>
           <line x1={20} x2={W - 20} y1={yForm(0)} y2={yForm(0)} stroke="var(--border)" />
           <text x={W - 4} y={yForm(0) + 3} fontSize={10} textAnchor="end" fill="var(--muted-foreground)">0</text>
-          {firstBlock > 1 && <polyline points={line(0, firstBlock)} fill="none" stroke="var(--chart-4)" strokeWidth={2.2} strokeLinejoin="round" />}
-          <polyline points={line(Math.max(0, firstBlock - 1), n)} fill="none" stroke="var(--chart-4)" strokeWidth={2.2} strokeDasharray="4 4" />
-          {deep >= 0 && <circle cx={x(deep)} cy={yForm(pts[deep].form)} r={4} fill="var(--chart-4)" />}
+          {firstBlock > 1 && <polyline points={line(0, firstBlock)} fill="none" stroke="var(--metric-form)" strokeWidth={2.2} strokeLinejoin="round" />}
+          <polyline points={line(Math.max(0, firstBlock - 1), n)} fill="none" stroke="var(--metric-form)" strokeWidth={2.2} strokeDasharray="4 4" />
+          {deep >= 0 && <circle cx={x(deep)} cy={yForm(pts[deep].form)} r={4} fill="var(--metric-form)" />}
           {labels}
         </svg>
       </figure>

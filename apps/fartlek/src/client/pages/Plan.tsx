@@ -336,7 +336,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
 
 function RaceChip({ race }: { race: Race }) {
   return (
-    <Link to={`/plan/races?edit=${race.id}`} className="block truncate rounded bg-chart-4/15 px-1.5 py-0.5 text-xs font-medium hover:underline"
+    <Link to={`/plan/races?edit=${race.id}`} className="block truncate rounded bg-signature-soft px-1.5 py-0.5 text-xs font-medium text-signature-foreground hover:underline"
       title={t("races.openEdit", { name: race.name })}>⚑ {race.name}</Link>
   );
 }

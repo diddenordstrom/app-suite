@@ -252,7 +252,7 @@ export function AnswerKey({ races }: { races: Race[] }) {
                   <span className="truncate">{t(`rr.model.${m.model}` as MsgKey)}</span>
                   <span aria-hidden className="relative h-2 rounded-full bg-muted">
                     <span className="absolute -top-[3px] left-1/2 h-3.5 w-0.5 bg-foreground" />
-                    <span className="absolute top-0 h-2 rounded-full" style={{ background: "var(--chart-4)", width: `${w}%`, left: miss >= 0 ? "50%" : `${50 - w}%` }} />
+                    <span className="absolute top-0 h-2 rounded-full" style={{ background: "var(--chart-1)", width: `${w}%`, left: miss >= 0 ? "50%" : `${50 - w}%` }} />
                   </span>
                   <span className="text-right">{`${miss >= 0 ? "+" : "−"}${fmtClock(Math.abs(miss))}`}</span>
                 </div>

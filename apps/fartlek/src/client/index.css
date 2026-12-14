@@ -8,6 +8,13 @@
   --color-seq-1: var(--seq-1);
   --color-seq-2: var(--seq-2);
   --color-seq-3: var(--seq-3);
+  --color-type-easy: var(--type-easy);
+  --color-type-long: var(--type-long);
+  --color-type-race: var(--type-race);
+  --color-phase-build: var(--phase-build);
+  --color-phase-taper: var(--phase-taper);
+  --color-metric-fitness: var(--metric-fitness);
+  --color-metric-form: var(--metric-form);
 }
 
 /* Installed on a phone: iOS blurs a band a little deeper than the status bar itself

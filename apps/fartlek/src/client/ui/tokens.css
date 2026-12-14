@@ -31,6 +31,38 @@
   --radius-card: 1.5rem;
   --radius-inset: 1.125rem;
 
+  /*
+   * Chart roles (docs/decisions/fartlek-chart-roles.md): a colour in a chart says what KIND of thing it is,
+   * the same in every chart. Never pick chart-1…5 by position for something that has a role here.
+   */
+  /* Effort, cool to warm: a session type's colour (calendar, icons, profiles, templates). The warm end shares
+     the signature's hue on purpose: Fartlek's coral is effort and heat; "now" is drawn as a line or ring. */
+  --type-easy: var(--zone-2);
+  --type-long: var(--zone-3);
+  --type-steady: var(--band-mp);
+  --type-threshold: var(--zone-4);
+  --type-intervals: var(--band-over);
+  --type-race: var(--band-over);
+  --type-other: var(--muted-foreground);
+  /* Block phases, light to strong as a block gets more specific; the taper freshens up, so it takes form's teal. */
+  --phase-base: var(--zone-1);
+  --phase-build: var(--zone-2);
+  --phase-specific: var(--zone-3);
+  --phase-taper: var(--metric-form);
+  --phase-recovery: var(--muted-foreground);
+  /* Measures, in three families: lavender for speed and fitness, pink for what training costs the body,
+     teal for freshness and running form. */
+  --metric-fitness: light-dark(#7d68cc, #9085e9);
+  --metric-pace: var(--metric-fitness);
+  --metric-cost: light-dark(#c2417a, #ec6fa5);
+  --metric-hr: var(--metric-cost);
+  --metric-fatigue: var(--metric-cost);
+  --metric-form: light-dark(#1f8a82, #4fc2b8);
+  --metric-cadence: var(--metric-form);
+  /* Comparing periods: the current one is "now" (signature), the one before is quiet. */
+  --period-now: var(--signature);
+  --period-before: var(--muted-foreground);
+
   /* Statistik (pages/Stats.tsx): period A is the signature, period B the lavender chart colour. */
   --stats-a: var(--signature);
   --stats-a-foreground: var(--signature-foreground);

@@ -208,8 +208,8 @@ export function Home() {
                 {data.loadTrend.length > 7 && (
                   <LineChart height={120} directLabels={false} xFormat={dayLabel} yFormat={(v) => `${Math.round(v)}`}
                     series={[
-                      { key: "ctl", label: t("load.fitness"), color: "var(--chart-1)", area: true, points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.ctl })) },
-                      { key: "atl", label: t("load.fatigue"), color: "var(--chart-2)", points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.atl })) },
+                      { key: "ctl", label: t("load.fitness"), color: "var(--metric-fitness)", area: true, points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.ctl })) },
+                      { key: "atl", label: t("load.fatigue"), color: "var(--metric-fatigue)", points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.atl })) },
                     ]} />
                 )}
                 <div className="mt-3 grid grid-cols-3 gap-3">
@@ -376,8 +376,8 @@ const CheckIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="text-success"><path d="M5 12l5 5 9-10" /></svg>
 );
 
-/** One colour per week in the month ring and its list; chart colours, not the green/amber that mean good/warning. */
-const WEEK_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-4)", "var(--chart-3)", "var(--chart-5)", "var(--muted-foreground)"];
+/** One colour per week in the month ring and its list: told apart, but none that means status (green/amber) or "now" (coral). */
+const WEEK_COLORS = ["var(--metric-fitness)", "var(--metric-form)", "var(--metric-cost)", "var(--zone-3)", "var(--band-mp)", "var(--muted-foreground)"];
 
 const num = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 });
 

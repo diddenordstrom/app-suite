@@ -50,7 +50,7 @@ export function withRole(v: WeekDays, d: number, role: Role, order: number[]): W
 }
 
 const ROLE_COLOR: Record<Role, string> = {
-  rest: "", run: "var(--chart-3)", long: "var(--chart-1)", gym: "var(--muted-foreground)", cross: "var(--muted-foreground)",
+  rest: "", run: "var(--type-easy)", long: "var(--type-long)", gym: "var(--muted-foreground)", cross: "var(--muted-foreground)",
 };
 
 export function WeekDaysEditor({ value, onChange, weekStart }: { value: WeekDays; onChange: (v: WeekDays) => void; weekStart: Settings["weekStart"] }) {

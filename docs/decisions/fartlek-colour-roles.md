@@ -36,4 +36,4 @@ Settled on 2026-12-14, after a UX review of the whole app (desktop and phone). T
 ## Open
 
 - Whether danger should move further from coral in dark mode, once the roles have settled.
-- An intensity scale (`--int-1…5`) and "dashed = planned, filled = done" in every component, mocked before it is built.
+- Charts and session types: settled in [chart roles](fartlek-chart-roles.md).

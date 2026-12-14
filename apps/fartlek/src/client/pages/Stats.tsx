@@ -471,12 +471,31 @@ function PeriodCard({ data, cmp, choice, ctx, mode, sides, onChoose, onStep }: {
         <span className="text-right text-xs font-semibold tabular-nums">{hm(totA)}</span>
       </div>
 
+      {/* The strip's colours, said once: each run is a slice, coloured by its time per zone or pace band. */}
+      <RibbonLegend mode={mode} />
+
       {sides.compare && <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <svg viewBox="0 0 24 24" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></svg>
         {tm(cmp.note)}
       </p>}
       </div>
     </Card>
+  );
+}
+
+function RibbonLegend({ mode }: { mode: ColorMode }) {
+  const items = mode === "zone"
+    ? ZONE_COLORS.map((color, i) => ({ color, label: t("stats.zone", { n: i + 1 }) }))
+    : [
+        { color: BAND_COLORS.easy, label: t("stats.bands.below") },
+        { color: BAND_COLORS.mp, label: t("stats.bands.atTarget") },
+        { color: BAND_COLORS.thr, label: t("stats.bands.at") },
+        { color: BAND_COLORS.over, label: t("stats.bands.over") },
+      ];
+  return (
+    <ul aria-label={t("stats.ribbonLegend")} className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+      {items.map((i) => <li key={i.label} className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-sm" style={{ background: i.color }} />{i.label}</li>)}
+    </ul>
   );
 }
 
@@ -575,7 +594,7 @@ function LongestCard({ data }: { data: StatsResponse }) {
     <LiftCard className="flex flex-col gap-2 px-4 py-4 sm:px-5" title={t("stats.longest.title")} info={t("chartInfo.longestWeeks")}>
       {({ lifted, infoButton, infoText }) => <>
         <CardHead title={t("stats.longest.title")} infoButton={infoButton} lifted={lifted} sub={t("stats.longest.sub", { km: fmt.dist(top.longestKm), week: top.week })} />
-        <BarChart height={120} color="var(--chart-4)" yFormat={(v) => `${Math.round(v)}`}
+        <BarChart height={120} color="var(--metric-fitness)" yFormat={(v) => `${Math.round(v)}`}
           bars={weeks.map((w) => ({
             key: w.weekStart, label: t("plan.weekShort", { week: w.week }), value: fmt.distNum(w.longestKm), current: false,
             tip: <><div className="font-medium">{t("plan.weekOf", { week: w.week })}</div><div>{w.longestKm > 0 ? fmt.dist(w.longestKm) : t("stats.rest")}</div></>,
@@ -803,7 +822,7 @@ function PlanCard({ data, sides }: { data: StatsResponse; sides: Sides }) {
               <span className="font-semibold tabular-nums">{r.f(r.done)} <span className="text-xs font-normal text-muted-foreground">/ {r.f(r.planned)}{r.unit}</span></span>
             </div>
             <div className="relative h-2 rounded-full bg-muted">
-              <div className="h-full rounded-full" style={{ width: `${pct * 100}%`, background: "var(--chart-3)" }} />
+              <div className="h-full rounded-full" style={{ width: `${pct * 100}%`, background: "var(--stats-a)" }} />
               {prev != null && <div className="absolute -top-[3px] h-3.5 w-0.5 rounded-[1px]" style={{ left: `calc(${prev * 100}% - 1px)`, background: "var(--stats-b)" }} />}
             </div>
             <span className="text-[11px] tabular-nums text-muted-foreground">{note}</span>

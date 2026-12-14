@@ -1,6 +1,6 @@
 /**
  * Statistik's "Km per vecka" (docs/decisions/fartlek-period-stats.md): done km per week with the plan as
- * a tick, the week in progress as done-so-far plus the rest of its plan dashed, planned weeks ahead as
+ * a dashed outline behind it, the week in progress as done-so-far plus the rest of its plan dashed, planned weeks ahead as
  * dashed bars, a ▲ where the plan grows faster than the ramp rule, and the blocks as a strip under the
  * week labels. Weeks inside the chosen period carry the signature colour, the weeks around it are muted.
  */
@@ -70,13 +70,16 @@ export function KmWeeksChart({ weeks, period, blocks, height = 200, onBlock }: {
               return (
                 <g key={w.weekStart} onPointerEnter={() => setHover(i)} onClick={() => setHover(i)} opacity={dim}>
                   <rect x={M.l + slot * i} y={M.t} width={slot} height={ih} fill="transparent" />
+                  {/* Planned is dashed, done is filled, as everywhere in Fartlek (docs/decisions/fartlek-chart-roles.md):
+                      a done week's plan is a quiet dashed outline behind its bar. */}
+                  {!w.future && !w.current && plan != null && plan > 0 && (
+                    <rect x={x + 0.75} y={sy(plan)} width={bw - 1.5} height={Math.max(base - sy(plan), 0)} rx={Math.min(3, bw / 2)}
+                      fill="none" stroke="var(--muted-foreground)" strokeWidth={1.5} strokeDasharray="3 2" />
+                  )}
                   {!w.future && km > 0 && <rect x={x} y={yKm} width={bw} height={Math.max(base - yKm, 2)} rx={Math.min(3, bw / 2)} fill={fill} />}
                   {(w.future || w.current) && rest && (
                     <rect x={x + 0.75} y={sy(plan)} width={bw - 1.5} height={Math.max((w.current ? yKm : base) - sy(plan), 0)} rx={Math.min(3, bw / 2)}
                       fill="none" stroke={DONE} strokeWidth={1.5} strokeDasharray="3 2" />
-                  )}
-                  {!w.future && !w.current && plan != null && plan > 0 && (
-                    <line x1={x - 2} x2={x + bw + 2} y1={sy(plan)} y2={sy(plan)} stroke="var(--foreground)" strokeWidth={2} strokeLinecap="round" />
                   )}
                   {w.overCap != null && plan != null && (
                     <text x={cx} y={sy(Math.max(plan, km)) - 4} textAnchor="middle" fontSize={11} fill="var(--warning)" aria-hidden>▲</text>
@@ -124,7 +127,7 @@ export function KmWeeksLegend({ weeks, period }: { weeks: StatsWeek[]; period: P
   const items = [
     { key: "done", show: true, mark: <span className="inline-block size-2.5 rounded-sm" style={{ background: DONE }} />, label: t("stats.weeks.done") },
     { key: "context", show: weeks.some((w) => !inPeriod(w) && !w.future && !w.current), mark: <span className="inline-block size-2.5 rounded-sm" style={{ background: CONTEXT }} />, label: t("stats.weeks.context") },
-    { key: "plan", show: weeks.some((w) => !w.future && !w.current && w.plannedKm), mark: <span className="inline-block h-0.5 w-3 bg-foreground" />, label: t("stats.weeks.plan") },
+    { key: "plan", show: weeks.some((w) => !w.future && !w.current && w.plannedKm), mark: <span className="inline-block h-2.5 w-2.5 rounded-sm border-[1.5px] border-dashed border-muted-foreground" />, label: t("stats.weeks.plan") },
     { key: "ahead", show: weeks.some((w) => (w.future || w.current) && (w.plannedKm ?? 0) > w.km), mark: <span className="inline-block h-2.5 w-2.5 rounded-sm border-[1.5px] border-dashed border-signature" />, label: t("stats.weeks.ahead") },
     { key: "ramp", show: weeks.some((w) => w.overCap != null), mark: <span className="text-warning">▲</span>, label: t("stats.weeks.rampLegend") },
   ];

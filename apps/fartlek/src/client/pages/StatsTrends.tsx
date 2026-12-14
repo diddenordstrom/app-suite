@@ -245,28 +245,28 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
     {
       q: "load", verdict: state ? cap(t(`load.state.${state}`)) : "–", tone: state === "heavy" ? "warn" : null,
       value: now ? t("progress.ov.form", { form: signedInt(now.formPct), ctl: Math.round(now.ctl) }) : "",
-      trend: done.map((p) => p.ctl), color: "var(--chart-1)",
+      trend: done.map((p) => p.ctl), color: "var(--metric-fitness)",
     },
     {
       q: "speed",
       verdict: !thrNow ? t("progress.v.soon") : thrDelta <= -1 ? t("progress.v.yes") : thrDelta >= 1 ? t("progress.v.notNow") : t("progress.v.flat"),
       tone: thrDelta <= -1 ? "good" : thrDelta >= 1 ? "warn" : null,
       value: thrNow ? t("progress.ov.thr", { change: signed(thrDelta, " s") }) : t("progress.ov.noThr"),
-      trend: thrPoints.map((p) => p.pace), invert: true, color: "var(--chart-1)",
+      trend: thrPoints.map((p) => p.pace), invert: true, color: "var(--metric-pace)",
     },
     {
       q: "body",
       verdict: painRising || (rhrMoved?.d ?? 0) >= 3 ? t("progress.v.watch") : t("progress.v.yes"),
       tone: painRising || (rhrMoved?.d ?? 0) >= 3 ? "warn" : "good",
       value: [rhrMoved ? t("progress.ov.rhr", { change: signed(rhrMoved.d) }) : null, t(painRising ? "progress.ov.painRising" : "progress.ov.painOk")].filter(Boolean).join(" · "),
-      trend: rhrPts.flatMap((p) => (p.value == null ? [] : [p.value])), invert: true, color: "var(--chart-2)",
+      trend: rhrPts.flatMap((p) => (p.value == null ? [] : [p.value])), invert: true, color: "var(--metric-hr)",
     },
     {
       q: "long",
       verdict: easyD == null ? t("progress.v.soon") : easyD <= -2 ? t("progress.v.yes") : easyD >= 2 ? t("progress.v.notNow") : t("progress.v.flat"),
       tone: easyD == null ? null : easyD <= -2 ? "good" : easyD >= 2 ? "warn" : null,
       value: easyD == null ? t("progress.ov.noEasy") : t("progress.ov.easy", { change: signed(easyD, " s") }),
-      trend: easyPts.flatMap((p) => (p.value == null ? [] : [p.value])), invert: true, color: "var(--chart-3)",
+      trend: easyPts.flatMap((p) => (p.value == null ? [] : [p.value])), invert: true, color: "var(--metric-pace)",
     },
   ];
 
@@ -314,9 +314,9 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
             bands={[{ from: FORM.heavy, to: FORM.building, color: "var(--success)", label: t("trends.buildZone", { heavy: FORM.heavy, building: FORM.building }) }]}
             xLines={[...(projFrom ? [{ x: ms(data.today), label: t("trends.today"), color: "var(--signature)" }] : []), ...raceLines]}
             series={[
-              { key: "ctl", label: t("load.fitness"), color: "var(--chart-1)", area: true, points: series.map((p) => ({ x: ms(p.date), y: p.ctl })), dashedFrom: projFrom },
-              { key: "atl", label: t("load.fatigue"), color: "var(--chart-2)", points: series.map((p) => ({ x: ms(p.date), y: p.atl })), dashedFrom: projFrom },
-              { key: "form", label: t("trends.formPct"), color: "var(--chart-3)", points: series.map((p) => ({ x: ms(p.date), y: p.formPct })), dashedFrom: projFrom },
+              { key: "ctl", label: t("load.fitness"), color: "var(--metric-fitness)", area: true, points: series.map((p) => ({ x: ms(p.date), y: p.ctl })), dashedFrom: projFrom },
+              { key: "atl", label: t("load.fatigue"), color: "var(--metric-fatigue)", points: series.map((p) => ({ x: ms(p.date), y: p.atl })), dashedFrom: projFrom },
+              { key: "form", label: t("trends.formPct"), color: "var(--metric-form)", points: series.map((p) => ({ x: ms(p.date), y: p.formPct })), dashedFrom: projFrom },
             ]} />
         </ChartCard>
         <QualityCard q={data.quality} thresholdPace={data.threshold.current?.paceSecPerKm ?? null} />
@@ -348,10 +348,10 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
               <div className="text-xs text-muted-foreground">{t("progress.thr.pace")}</div>
               <LineChart height={150} invert yTime {...chart} yFormat={(v) => bare(v)} emptyText={t("threshold.paceEmpty")}
                 refLines={thrNow ? [{ y: thrNow, label: t("threshold.estimate", { pace: fmt.pace(thrNow) }) }] : []}
-                series={[{ key: "pace", label: t("threshold.intervalPace"), color: "var(--chart-1)", dots: true, points: thrPoints.map((p) => ({ x: ms(p.date), y: p.pace })) }]} />
+                series={[{ key: "pace", label: t("threshold.intervalPace"), color: "var(--metric-pace)", dots: true, points: thrPoints.map((p) => ({ x: ms(p.date), y: p.pace })) }]} />
               <div className="mt-2 text-xs text-muted-foreground">{t("progress.thr.hr")}</div>
               <LineChart height={110} {...chart} xBands={xBands.map((b) => ({ ...b, label: undefined }))} xLines={[]} yFormat={(v) => `${Math.round(v)}`} emptyText={t("threshold.hrEmpty")}
-                series={[{ key: "hr", label: t("threshold.intervalHr"), color: "var(--chart-2)", dots: true, points: thrPoints.map((p) => ({ x: ms(p.date), y: p.hr })) }]} />
+                series={[{ key: "hr", label: t("threshold.intervalHr"), color: "var(--metric-hr)", dots: true, points: thrPoints.map((p) => ({ x: ms(p.date), y: p.hr })) }]} />
             </div>
           </ChartCard></WatchOnly>
           <WatchOnly light={light}><LiftCard className="flex flex-col gap-3" data-tour="trends-vo2" title={t("vo2.title")} info={t("chartInfo.vo2")}>
@@ -382,14 +382,14 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
           <WatchOnly light={light}><ChartCard title={t("rhr.title")} info={t("chartInfo.rhr", { per: READINESS.rhr.perBeat.toLocaleString(locale) })}
             headline={seriesHead(rhrPts, "down", whole, whole, "bpm", 7)}>
             <LineChart height={170} {...chart} yFormat={(v) => `${Math.round(v)}`} emptyText={t("rhr.empty")}
-              series={[{ key: "rhr", label: t("signal.rhr"), color: "var(--chart-2)", points: wellness.map((w) => ({ x: ms(w.date), y: w.restingHr })) }]} />
+              series={[{ key: "rhr", label: t("signal.rhr"), color: "var(--metric-hr)", points: wellness.map((w) => ({ x: ms(w.date), y: w.restingHr })) }]} />
           </ChartCard></WatchOnly>
         </div>
         {data.heat && <WatchOnly light={light}><HeatCard heat={data.heat} /></WatchOnly>}
         <ChartCard title={t("weight.chartTitle")} info={t("weight.chartInfo")}
           sub={data.weights.length ? t("weight.current", { kg: fmtKg(data.weights.at(-1)!.kg) }) : undefined}>
           <LineChart height={170} {...chart} yFormat={fmtKg} emptyText={t("weight.empty")}
-            series={[{ key: "kg", label: t("weight.title"), color: "var(--chart-3)", points: data.weights.map((w) => ({ x: ms(w.date), y: w.kg })) }]} />
+            series={[{ key: "kg", label: t("weight.title"), color: "var(--chart-1)", points: data.weights.map((w) => ({ x: ms(w.date), y: w.kg })) }]} />
         </ChartCard>
         <Card>
           <CardTitle>{t("pain.last5")}</CardTitle>
@@ -423,7 +423,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
                 series={[{ key: "score", label: t("easy.score"), color: "var(--chart-1)", dots: true, points: data.easy.filter((r) => r.score != null).map((r) => ({ x: ms(r.date), y: r.score })) }]} />
             ) : (
               <LineChart height={190} invert yTime {...chart} yFormat={(v) => bare(v)} emptyText={t("easy.paceEmpty")}
-                series={[{ key: "pace", label: t("easy.pace"), color: "var(--chart-3)", dots: true, points: easyGood.map((r) => ({ x: ms(r.date), y: r.pace })) }]} />
+                series={[{ key: "pace", label: t("easy.pace"), color: "var(--metric-pace)", dots: true, points: easyGood.map((r) => ({ x: ms(r.date), y: r.pace })) }]} />
             )}
             {easyTab === "pace" && <p className="mt-2 text-xs text-muted-foreground">
               {t("easy.chartRule", { min: EASY_MIN * 100, where: t("easy.inZones12") })}
@@ -433,7 +433,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
           <ChartCard title={t("cadence.title")} sub={t("cadence.sub")} info={t("cadence.info")}
             headline={seriesHead(cadPts, null, whole, whole, t("cadence.unit"))}>
             <LineChart height={190} {...chart} yFormat={(v) => `${Math.round(v)}`} emptyText={t("cadence.empty")}
-              series={[{ key: "cad", label: t("cadence.title"), color: "var(--chart-4)", dots: true, points: cadPts.map((p) => ({ x: ms(p.date), y: p.value })) }]} />
+              series={[{ key: "cad", label: t("cadence.title"), color: "var(--metric-cadence)", dots: true, points: cadPts.map((p) => ({ x: ms(p.date), y: p.value })) }]} />
           </ChartCard>
           {durRows >= MIN_ROWS && <DurabilityCard rows={data.log.durability} info={t("chartInfo.durability")} className="lg:col-span-2" />}
         </div>

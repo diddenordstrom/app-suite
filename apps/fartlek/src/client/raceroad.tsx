@@ -15,7 +15,7 @@ import type { PlanPhase, RaceRoad as Road, RoadWeek } from "@/shared/raceplan";
  * (done grey, block and now solid, the skeleton dashed), the race, race pace and the long-run peak marked, and what the plan warns.
  */
 
-const ROLE_COLOR: Record<WeekRole, string> = { build: "bg-signature", lighter: "bg-signature opacity-45", taper: "bg-chart-4", race: "bg-chart-4", recovery: "bg-signature opacity-30" };
+const ROLE_COLOR: Record<WeekRole, string> = { build: "bg-phase-build", lighter: "bg-phase-build opacity-45", taper: "bg-phase-taper", race: "bg-type-race", recovery: "bg-muted-foreground opacity-40" };
 const PHASE_KEY: Record<PlanPhase, "block.kind.base" | "block.kind.build" | "block.kind.specific" | "block.kind.taper" | "block.kind.recovery" | "road.phase.race"> = {
   base: "block.kind.base", build: "block.kind.build", specific: "block.kind.specific", taper: "block.kind.taper", race: "road.phase.race", recovery: "block.kind.recovery",
 };

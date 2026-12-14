@@ -546,18 +546,18 @@ function Charts({ seed, ev }: { seed: WeekSeed; ev: WeekEval }) {
       <figure className={card}>
         <figcaption className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">{t("next.chart.load")}
           <span className="flex gap-3 text-xs font-normal text-muted-foreground">
-            <span><span aria-hidden className="mr-1 inline-block h-0.5 w-3 bg-chart-1 align-middle" />{t("next.chart.fitness")}</span>
-            <span><span aria-hidden className="mr-1 inline-block h-0.5 w-3 bg-chart-5 align-middle" />{t("next.chart.fatigue")}</span>
+            <span><span aria-hidden className="mr-1 inline-block h-0.5 w-3 bg-metric-fitness align-middle" />{t("next.chart.fitness")}</span>
+            <span><span aria-hidden className="mr-1 inline-block h-0.5 w-3 bg-[var(--metric-fatigue)] align-middle" />{t("next.chart.fatigue")}</span>
           </span>
         </figcaption>
         <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={t("next.aria.load", { fit: one(ev.ctl), fat: one(ev.atl), week: weekNumber(seed.weekStart) })}>
           <line x1={X0} x2={W - X0} y1={128} y2={128} stroke="var(--border)" />
-          <polyline points={line(fit, yLoad, 0, last)} fill="none" stroke="var(--chart-1)" strokeWidth={2.2} strokeLinejoin="round" />
-          <polyline points={line(fit, yLoad, last - 1, last + 1)} fill="none" stroke="var(--chart-1)" strokeWidth={2.2} strokeDasharray="4 4" />
-          <polyline points={line(fat, yLoad, 0, last)} fill="none" stroke="var(--chart-5)" strokeWidth={2.2} strokeLinejoin="round" />
-          <polyline points={line(fat, yLoad, last - 1, last + 1)} fill="none" stroke="var(--chart-5)" strokeWidth={2.2} strokeDasharray="4 4" />
-          <circle cx={x(last)} cy={yLoad(ev.ctl)} r={3.5} fill="var(--chart-1)" />
-          <circle cx={x(last)} cy={yLoad(ev.atl)} r={3.5} fill="var(--chart-5)" />
+          <polyline points={line(fit, yLoad, 0, last)} fill="none" stroke="var(--metric-fitness)" strokeWidth={2.2} strokeLinejoin="round" />
+          <polyline points={line(fit, yLoad, last - 1, last + 1)} fill="none" stroke="var(--metric-fitness)" strokeWidth={2.2} strokeDasharray="4 4" />
+          <polyline points={line(fat, yLoad, 0, last)} fill="none" stroke="var(--metric-fatigue)" strokeWidth={2.2} strokeLinejoin="round" />
+          <polyline points={line(fat, yLoad, last - 1, last + 1)} fill="none" stroke="var(--metric-fatigue)" strokeWidth={2.2} strokeDasharray="4 4" />
+          <circle cx={x(last)} cy={yLoad(ev.ctl)} r={3.5} fill="var(--metric-fitness)" />
+          <circle cx={x(last)} cy={yLoad(ev.atl)} r={3.5} fill="var(--metric-fatigue)" />
           {labels}
         </svg>
       </figure>
@@ -568,9 +568,9 @@ function Charts({ seed, ev }: { seed: WeekSeed; ev: WeekEval }) {
           <text x={12} y={yForm(COACH.goal) + 12} fontSize={10} fill="var(--signature-foreground)">{t("next.chart.band")}</text>
           <line x1={X0} x2={W - X0} y1={yForm(0)} y2={yForm(0)} stroke="var(--border)" />
           <text x={W - 4} y={yForm(0) + 3} fontSize={10} textAnchor="end" fill="var(--muted-foreground)">0</text>
-          <polyline points={line(form, yForm, 0, last)} fill="none" stroke="var(--chart-4)" strokeWidth={2.2} strokeLinejoin="round" />
-          <polyline points={line(form, yForm, last - 1, last + 1)} fill="none" stroke="var(--chart-4)" strokeWidth={2.2} strokeDasharray="4 4" />
-          <circle cx={x(last)} cy={yForm(ev.formPct)} r={4} fill="var(--chart-4)" />
+          <polyline points={line(form, yForm, 0, last)} fill="none" stroke="var(--metric-form)" strokeWidth={2.2} strokeLinejoin="round" />
+          <polyline points={line(form, yForm, last - 1, last + 1)} fill="none" stroke="var(--metric-form)" strokeWidth={2.2} strokeDasharray="4 4" />
+          <circle cx={x(last)} cy={yForm(ev.formPct)} r={4} fill="var(--metric-form)" />
           {labels}
         </svg>
       </figure>

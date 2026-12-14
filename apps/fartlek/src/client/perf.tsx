@@ -150,8 +150,8 @@ export function BestPaceCard({ best }: { best: BestEffortsData }) {
   const xs = best.allTime.map(lx);
   const series: LineSeries[] = [
     { key: "all", label: t("best.allTime"), color: "var(--muted-foreground)", points: pts(best.allTime), dashedFrom: xs[0] },
-    { key: "prev", label: periodName(cmp, "previous"), color: "var(--chart-3)", points: pts(cmp.previousCurve), dashedFrom: cmp.previousCurve.length ? lx(cmp.previousCurve[0]) : undefined },
-    { key: "cur", label: periodName(cmp, "current"), color: "var(--chart-1)", dots: true, points: pts(cmp.currentCurve) },
+    { key: "prev", label: periodName(cmp, "previous"), color: "var(--period-before)", points: pts(cmp.previousCurve), dashedFrom: cmp.previousCurve.length ? lx(cmp.previousCurve[0]) : undefined },
+    { key: "cur", label: periodName(cmp, "current"), color: "var(--period-now)", dots: true, points: pts(cmp.currentCurve) },
   ];
   // The static GAP explanation lives in the ⓘ; only say something when this data is the exception.
   const gapNote = best.gapShare == null || best.gapShare === 1 ? null : best.gapShare === 0 ? t("best.gapNone") : t("best.gapSome", { pct: Math.round(best.gapShare * 100) });
