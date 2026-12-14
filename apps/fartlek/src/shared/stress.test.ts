@@ -4,7 +4,7 @@ import { stress } from "./stress";
 // The stress test (shared/stress.ts, docs/decisions/fartlek-training-styles.md) on a fixed sample of made-up runners: nothing
 // crashes, a plan is the same twice, the rules that hold everywhere hold, and the known gaps (the decision page's open questions)
 // grow no bigger. Tighten the numbers when a gap is closed; `npx tsx src/shared/stress.ts 20000` searches further.
-const KNOWN: Record<string, number> = { "quality.over": 97, "week.overTarget": 11, "profile.moreLoad": 2, "profile.longerLong": 1 };
+const KNOWN: Record<string, number> = { "quality.over": 100, "week.overTarget": 18, "profile.moreLoad": 1 };
 
 it("plans 500 made-up runners inside the governor's rules", { timeout: 120_000 }, () => {
   const r = stress(500);

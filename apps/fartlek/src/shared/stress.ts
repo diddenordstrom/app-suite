@@ -53,7 +53,10 @@ export function stressCase(n: number): StressCase {
   });
   const weeks = history.map((km, i) => ({ weekStart: addDays(START, (i - 12) * 7), km }));
   const nDays = r.int(1, 7);
-  const days = [0, 1, 2, 3, 4, 5, 6].sort(() => r.next() - 0.5).slice(0, nDays).sort();
+  // A Fisher–Yates shuffle: a sort with a random comparator gives other runners on another engine (CI found it).
+  const week = [0, 1, 2, 3, 4, 5, 6];
+  for (let i = week.length - 1; i > 0; i--) { const j = r.int(0, i); [week[i], week[j]] = [week[j], week[i]]; }
+  const days = week.slice(0, nDays).sort((a, b) => a - b);
   const longRunDay = r.pick(days);
   const pace = r.next() < 0.1 ? null : r.int(190, 380);
   const ctl = Math.max(0, base * 1.1 + r.int(-10, 10)), atl = Math.max(0, ctl + r.int(-25, 25));
