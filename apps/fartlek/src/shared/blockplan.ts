@@ -11,7 +11,7 @@ import { awayRoles, type AwayWeek } from "./away";
 import { longTrack, wipOf, type LongTrack, type OtherRun } from "./raceplan";
 import { floorHalf, r1 } from "./num";
 import { build, progressOf, qualityWeek, styleLong } from "./distribute";
-import { QUALITY_FROM_KM, roomBesideLong } from "./guards";
+import { activeGuards, QUALITY_FROM_KM, roomBesideLong } from "./guards";
 import { activeStyle } from "./style";
 import { guardLongKm, recoveryLongKm, BLOCK, evaluateBlock, floorFor, recoveryRoles, recoveryRow, volumes, type RecoveryRace, type RecoveryRow, type Tolerance, type WeekRole } from "./governor";
 
@@ -313,22 +313,23 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     // Under the governor's `QUALITY_FROM_KM` a build or lighter week gets no quality session (the ladders don't move) but the style's
     // own small-week session: Fartlek's makes one easy run a fartlek. A taper, race or recovery week is small by design and keeps its own.
     const small = (v.role === "build" || v.role === "lighter") && fullKm < QUALITY_FROM_KM;
-        const q = small ? { thr: [] as Thr[], sub: null, short: null, phased: undefined } : qualityWeek({ seed, v: qv, fullKm, runDays: wd.slots.length, days: { runDays: wd.slots.map(weekday), longDay: weekday(wd.longDay) }, longKm, maxKm, phase, gate: { gated: thrGated, short: thrGated && dayOf(last) >= row!.thresholdShort } }, progress);
-    let thr = q.thr, sub = q.sub, short = q.short, phased = q.phased;
+    const q = small ? { thr: [] as Thr[], sub: null, short: null, extra: [] as Thr[], phased: undefined } : qualityWeek({ seed, v: qv, fullKm, runDays: wd.slots.length, days: { runDays: wd.slots.map(weekday), longDay: weekday(wd.longDay) }, longKm, maxKm, phase, gate: { gated: thrGated, short: thrGated && dayOf(last) >= row!.thresholdShort } }, progress);
+    let thr = q.thr, sub = q.sub, short = q.short, extra = q.extra, phased = q.phased;
     // A week away with no room for quality: easy runs (and the long run, when it fits) only.
-    if (aw && !aw.quality) { thr = []; sub = null; short = null; if (phased) phased = { long: phased.long, quality: [] }; }
+    if (aw && !aw.quality) { thr = []; sub = null; short = null; extra = []; if (phased) phased = { long: phased.long, quality: [] }; }
     if (aw && aw.longRunDay == null && phased) phased = { ...phased, long: null };
     const strides = afterRace && dayOf(ws.weekStart) > 0 && dayOf(last) < row!.strides ? { strides: 0 } : {};
     // The rest days after the race are not run days, so the week's runs land on the days left (gateAfterRace still drops any).
     const restDays = afterRace && row!.restDays > 0 ? Array.from({ length: 7 }, (_, k) => addDays(ws.weekStart, k)).filter((d) => dayOf(d) >= 1 && dayOf(d) <= row!.restDays).map(weekday) : [];
     const runDays = restDays.length && ws.runDays.some((x) => !restDays.includes(x)) ? ws.runDays.filter((x) => !restDays.includes(x)) : ws.runDays;
-    const fitted = sub ? { thr, sub, short } : { thr: withinQuality(thr, qKm, seed.refs), sub: null, short: null };
+    const fitted = sub ? { thr, sub, short, extra } : { thr: withinQuality(thr, qKm, seed.refs), sub: null, short: null, extra: [] as Thr[] };
+    const nQuality = fitted.thr.length + (fitted.sub ? 1 : 0) + (fitted.short ? 1 : 0) + fitted.extra.length;
     // No faster finish when the quality session has to follow the long run (the governor's `mayFollowLong` wants it all easy).
     const tempo = shape.tempo && !v.lighter && thr.length === 1 && !fitted.sub && !phase && roomBesideLong(wd.slots.map(weekday), weekday(wd.longDay)) ? seed.tempoPace : null;
-    const shapeOf = (km: number, long: number | null, q: Thr[]): WeekShape => ({ km, longKm: long, tempo, ...(small && activeStyle().quality.small === "fartlek" ? { fartlek: true } : {}),
-      ...(q.length ? fitted : { thr: [], sub: null, short: null }),
-      maxKm, qualityMaxKm: long != null && q.length ? Math.max(NEXT.easyMinKm, (km - long) / (q.length + (fitted.sub ? 1 : 0) + (fitted.short ? 1 : 0))) : null, ...strides, ...(phased && !thrGated ? { phase: phased } : {}) });
-    const whole = aw && (!aw.runDays.length || v.km <= 0) ? [] : awayFit(build(runDays === ws.runDays ? ws : { ...ws, runDays }, shapeOf(v.km, longKm, thr)), aw);
+    const shapeOf = (km: number, long: number | null, quality: boolean): WeekShape => ({ km, longKm: long, tempo, ...(small && activeStyle().quality.small === "fartlek" ? { fartlek: true } : {}),
+      ...(quality ? fitted : { thr: [], sub: null, short: null, extra: [] }),
+      maxKm, qualityMaxKm: long != null && quality && nQuality ? Math.max(NEXT.easyMinKm, (km - long) / nQuality) : null, ...strides, ...(phased && !thrGated ? { phase: phased } : {}) });
+    const whole = aw && (!aw.runDays.length || v.km <= 0) ? [] : awayFit(build(runDays === ws.runDays ? ws : { ...ws, runDays }, shapeOf(v.km, longKm, true)), aw);
     let built = whole;
     if (i === 0 && seed.done) {
       // Started from today (docs/decisions/fartlek-skapa-block.md): the week as planned whole, its days that are over
@@ -341,9 +342,9 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
         const ahead = runDays.filter((wd) => Array.from({ length: 7 }, (_, k) => addDays(ws.weekStart, k)).some((d) => d >= before && weekday(d) === wd));
         const on = { ...ws, runDays: ahead };
         const long = longKm == null ? null : Math.min(longKm, left);
-        built = ahead.length && left >= NEXT.easyMinKm ? build(on, shapeOf(left, long, thr)) : [];
+        built = ahead.length && left >= NEXT.easyMinKm ? build(on, shapeOf(left, long, true)) : [];
         // The key sessions may not take the days ahead past what is left either: the threshold goes first.
-        if (weekKm(built) > left + 0.5 && thr.length) built = build(on, { ...shapeOf(left, long, []), ...(phased && !thrGated ? { phase: { long: phased.long, quality: [] } } : {}) });
+        if (weekKm(built) > left + 0.5 && nQuality) built = build(on, { ...shapeOf(left, long, false), ...(phased && !thrGated ? { phase: { long: phased.long, quality: [] } } : {}) });
       }
     }
     let items = seed.race ? aroundRace(built, seed.race.date, ws.weekStart) : built;
@@ -484,7 +485,42 @@ function fitWeeks(seed: BlockSeed, base: Shape): number[] {
  * when the deepest week is calm (form above the build band, as a share of fitness),
  * or lighter weeks when it is too hard. Every try is kept for the "testing" animation.
  */
+/**
+ * A style with no fixed rhythm (`Style.rhythm.buildWeeks` 0, Norsk tröskel) rests when form says so (docs/decisions/fartlek-training-
+ * styles.md): the block is planned with build weeks only, and the week after two build weeks that end within `band` points of the
+ * governor's floor (the bottom of the build band), or one that ends under it, becomes lighter; then the block is planned again.
+ * Never more than `maxBuild` build weeks in a row, whatever form says (`careful` with a careful profile).
+ */
+export const FORM_REST = { band: 5, maxBuild: 5, careful: 2 } as const;
+
+function restByForm(seed: BlockSeed): BlockSuggestion {
+  let lighter = Array.from({ length: seed.weeks }, (_, i) => i === 0 && !!seed.lighterFirst);
+  for (let k = 0; ; k++) {
+    const s = suggestBlock({ ...seed, lighterWeeks: lighter });
+    const due = k < seed.weeks ? restDue(seed, s) : null;
+    if (due == null || lighter[due]) return s;
+    lighter = lighter.map((x, j) => x || j === due);
+  }
+}
+
+/** The first week the block should rest in, by form (`FORM_REST`); null when it needs none. */
+function restDue(seed: BlockSeed, s: BlockSuggestion): number | null {
+  const floor = floorFor(seed);
+  // A careful profile rests after `careful` build weeks at the latest, as its fixed rhythm would (2:1).
+  const maxBuild = activeGuards().floorShift > 0 ? FORM_REST.careful : FORM_REST.maxBuild;
+  let run = seed.buildWeeksDone ?? 0;
+  for (let j = 0; j < s.weeks.length - 1; j++) {
+    const w = s.weeks[j], e = s.eval.weeks[j];
+    if (w.role !== "build") { run = 0; continue; }
+    run++;
+    const low = (i: number) => s.weeks[i]?.role === "build" && s.eval.weeks[i].formPct < floor + FORM_REST.band;
+    if (e.formPct < floor || (j > 0 && low(j - 1) && low(j)) || run >= maxBuild) return j + 1;
+  }
+  return null;
+}
+
 export function suggestBlock(seed: BlockSeed): BlockSuggestion {
+  if (activeStyle().rhythm.buildWeeks === 0 && !seed.roles && !seed.lighterWeeks) return restByForm(seed);
   // Started from today: plan once to see what the first week comes to (run + the days left), then plan the weeks after it
   // from that, so a week whose first days were not run doesn't raise the caps after it as if it had been run in full.
   if (seed.done && seed.done.weekKm === undefined) {

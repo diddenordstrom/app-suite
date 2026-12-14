@@ -10,6 +10,8 @@ import { stridesOf, withStrides } from "./steps";
 import type { PhaseSeed } from "./racephase";
 const floorHalf = (n: number) => Math.floor(n * 2) / 2;
 import { longShareAt, tune, withTuning } from "./tuning";
+import { STYLE_NORSK, withStyle } from "./style";
+import { withProfile } from "./guards";
 import type { StepRefs } from "./steps";
 
 const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
@@ -953,5 +955,26 @@ describe("fartlek under 20 km a week (docs/decisions/fartlek-training-styles.md)
     const big = suggestBlock(seed());
     for (const w of big.weeks.filter((x) => x.targetKm >= 20)) expect(w.items.some((it) => it.type === "threshold" || it.type === "fartlek"), w.weekStart).toBe(true);
     expect(big.weeks.filter((x) => x.targetKm >= 20).flatMap((w) => w.items).some((it) => it.type === "fartlek")).toBe(false);
+  });
+});
+
+describe("Norsk tröskel (docs/decisions/fartlek-training-styles.md, step 10)", () => {
+  const sixty = { weeks: 6, kmBefore: [58, 60, 62], tolerance: { km: 62, peakKm: 62, peakWeek: "2026-11-09", weeksAgo: 1 }, ctl: 60, atl: 62, longestKm: 22,
+    runDays: [1, 2, 4, 6, 0], longRunDay: 0, lighterLast: true } as Partial<BlockSeed>;
+  const kinds = (items: SuggestItem[]) => items.filter((it) => it.type === "threshold").map((it) => it.steps!.items.find((x) => x.kind === "repeat")!).map((r) => (r.kind === "repeat" ? r.work.target?.kind : ""));
+  it("plans its quality as controlled sessions just under threshold, never at threshold, and an all-easy long run", () => {
+    const s = withStyle(STYLE_NORSK, () => suggestBlock(seed(sixty)));
+    for (const w of s.weeks.filter((x) => x.role === "build")) {
+      expect(kinds(w.items).length, w.weekStart).toBeGreaterThanOrEqual(2);
+      expect(kinds(w.items).every((k) => k === "sub"), w.weekStart).toBe(true);
+      expect(w.items.find((it) => it.type === "long")?.steps ?? null, w.weekStart).toBeNull();
+    }
+  });
+  it("rests by form, not on a fixed rhythm: no lighter week before five build weeks unless form calls for one, two for a careful runner", () => {
+    const roles = (level: "normal" | "careful") => withProfile({ level }, () => withStyle(STYLE_NORSK, () => suggestBlock(seed(sixty)))).weeks.map((w) => w.role[0]).join("");
+    expect(roles("normal")).toBe("bbbbbl");
+    expect(roles("careful").slice(0, 3)).toBe("bbl");
+    // Fartlek's own style keeps its fixed rhythm on the same runner.
+    expect(suggestBlock(seed({ ...sixty, weeks: 4 })).weeks.map((w) => w.role[0]).join("")).toBe("bbbl");
   });
 });

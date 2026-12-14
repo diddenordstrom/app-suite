@@ -21,7 +21,7 @@ import { parsePace } from "@/shared/format";
 import { fmtKg } from "../gymlog";
 import { parseClock } from "@/shared/criticalspeed";
 import { zoneOf, zonesFromLthr, zonesFromMaxHr } from "@/shared/zones";
-import type { BodyWeight, Settings as SettingsT, Threshold, ZoneBounds } from "@/shared/types";
+import { STYLE_IDS, type BodyWeight, type Settings as SettingsT, type Threshold, type ZoneBounds } from "@/shared/types";
 
 const numOrNull = (s: string) => (s.trim() === "" ? null : Math.round(Number(s)));
 
@@ -138,6 +138,11 @@ function PreferencesCard() {
       <Field label={t("prefs.repsBy")} hint={t("prefs.repsByHint")}>
         <Select value={s.repsByKm ? "km" : "min"} onChange={(e) => setS({ ...s, repsByKm: e.target.value === "km" })}>
           <option value="min">{t("prefs.repsByMin")}</option><option value="km">{t("prefs.repsByKm")}</option>
+        </Select>
+      </Field>
+      <Field label={t("prefs.style")} hint={t(`style.${s.style}.description`)}>
+        <Select value={s.style} onChange={(e) => setS({ ...s, style: e.target.value as typeof s.style })}>
+          {STYLE_IDS.map((id) => <option key={id} value={id}>{t(`style.${id}.name`)}</option>)}
         </Select>
       </Field>
       <Field label={t("prefs.approach")} hint={t("prefs.approachHint")}>

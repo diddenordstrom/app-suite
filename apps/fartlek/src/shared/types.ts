@@ -43,7 +43,7 @@ export interface Settings {
 }
 
 /** The training styles there are (shared/style.ts `STYLES`; a test holds the two lists the same). */
-export const STYLE_IDS = ["fartlek"] as const;
+export const STYLE_IDS = ["fartlek", "norsk"] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 
 export interface CrossDay { day: number; min: number }
