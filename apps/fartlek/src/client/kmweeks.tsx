@@ -73,7 +73,7 @@ export function KmWeeksChart({ weeks, period, blocks, height = 200, onBlock }: {
                   {/* Planned is dashed, done is filled, as everywhere in Fartlek (docs/decisions/fartlek-chart-roles.md):
                       a done week's plan is a quiet dashed outline behind its bar. */}
                   {!w.future && !w.current && plan != null && plan > 0 && (
-                    <rect x={x + 0.75} y={sy(plan)} width={bw - 1.5} height={Math.max(base - sy(plan), 0)} rx={Math.min(3, bw / 2)}
+                    <path d={`M${x + 0.75} ${base - 4}V${sy(plan) + 3}q0 -3 3 -3H${x + bw - 3.75}q3 0 3 3V${base - 4}`}
                       fill="none" stroke="var(--muted-foreground)" strokeWidth={1.5} strokeDasharray="3 2" />
                   )}
                   {!w.future && km > 0 && <rect x={x} y={yKm} width={bw} height={Math.max(base - yKm, 2)} rx={Math.min(3, bw / 2)} fill={fill} />}
