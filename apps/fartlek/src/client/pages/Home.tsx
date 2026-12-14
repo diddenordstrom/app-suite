@@ -1,14 +1,15 @@
 import { useLightMode, LightModeNote } from "../lightmode";
+import { useAuth } from "../auth";
 import { ManualLogDialog } from "../manuallog";
 import { useState, type ReactNode } from "react";
 import { TodayCard } from "../today";
 import { WeekReviewCard } from "../weekreview";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api, useAction, useApi } from "../http";
 import { useReloadOnSync, useSync } from "../garminSync";
 import { useFmt, useSettings } from "../prefs";
 import { HomeSkeleton } from "../skeletons";
-import { Badge, BusyButton, Button, Card, CardTitle, Dialog, EmptyState, ErrorText, InfoTip, Input, LiftCard, LineChart, QuickAction, QuickActions, Ring, SegmentedControl, Stat, Sparkline, raisedIconClass } from "../ui";
+import { Badge, BusyButton, Button, Card, CardTitle, Dialog, ErrorText, InfoTip, Input, LiftCard, LineChart, QuickAction, QuickActions, QuickLink, Ring, buttonClass, SegmentedControl, Stat, Sparkline, raisedIconClass } from "../ui";
 import { fmtKg } from "../gymlog";
 import { EasyBadge, GearIcon, OutcomeBadge, StatusBadge, SyncIcon, fmtAgo, fmtCountdown, fmtDay, workoutText, painArea } from "../bits";
 import { locale, t, tm, tn } from "../i18n";
@@ -31,13 +32,13 @@ function useReason() {
 
 function HomeHeader({ today, weekStart, block, children }: { today: string; weekStart: string; block?: string | null; children?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-3 pt-1">
-      <div className="space-y-1">
-        <p className="text-[13px] leading-[18px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+    <header className="flex items-start justify-between gap-3 pt-1">
+      <div className="min-w-0 space-y-1">
+        <p className="text-[13px] leading-[18px] font-semibold text-muted-foreground">
           {t("plan.weekShort", { week: weekNumber(weekStart) })}
-          {block && <> · {block}</>}
+          {block && <> · {t("home.block", { name: block })}</>}
         </p>
-        <h1 className="text-[30px] leading-9 first-letter:uppercase">{fmtDay(today, { weekday: "long", day: "numeric", month: "short" })}</h1>
+        <h1 className="text-[26px] leading-8 text-balance first-letter:uppercase">{fmtDay(today, { weekday: "long", day: "numeric", month: "long" })}</h1>
       </div>
       <div className="flex items-center gap-2">
         {children}
@@ -56,9 +57,10 @@ export function Home() {
   const sync = useSync();
   useReloadOnSync(reload);
   const light = useLightMode();
+  const { demoMode } = useAuth();
   const [logging, setLogging] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
-  const navigate = useNavigate();
+
 
   // The date line and the settings link stand from the first frame; only the cards below wait for data.
   if (!data) {
@@ -71,6 +73,8 @@ export function Home() {
     );
   }
   const { week, garmin } = data;
+  const checkedIn = data.readiness.signals.find((s) => s.key === "soreness")?.detail.key === "detail.soreness";
+  const doesGym = settings.gymDays.length > 0 || week.sessions.some((s) => s.workout.type === "strength");
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -85,35 +89,29 @@ export function Home() {
       )}
       {garmin.connected && garmin.lastError && !sync.error && <ErrorText>{t("garmin.lastSyncFailed", { error: garmin.lastError })}</ErrorText>}
 
-      {!data.hasData && (
-        <EmptyState title={t("home.emptyTitle")}>
-          <p>{t("home.emptyText")}</p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {light ? <>
-              <Button onClick={() => setLogging(true)}>{t("manual.add")}</Button>
-              <Link to="/settings"><Button variant="outline">{t("light.connect")}</Button></Link>
-            </> : <>
-              <Link to="/settings"><Button>{t("light.connect")}</Button></Link>
-              <Button variant="outline" onClick={() => setLogging(true)}>{t("manual.add")}</Button>
-            </>}
-          </div>
-        </EmptyState>
-      )}
+      {!data.hasData && <FirstSteps data={data} light={light} onLog={() => setLogging(true)} />}
 
       {light && data.hasData && <LightModeNote />}
       {logging && <ManualLogDialog onClose={() => setLogging(false)} onSaved={() => { setLogging(false); void reload(); }} />}
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
         <div className="empty:hidden md:col-span-2 lg:col-span-6"><WeekReviewCard data={data} onChanged={reload} /></div>
-        <TodayCard data={data} onChanged={reload} signals={<SignalList data={data} light={light} />} />
-        <QuickActions label={t("home.quickActions")} className="md:col-span-2 lg:col-span-6">
-          <QuickAction icon={<CheckIcon />} label={t("checkin.button")} onClick={() => setCheckingIn(true)} aria-pressed={undefined} />
-          <QuickAction icon={<PlusIcon />} label={t("manual.add")} onClick={() => setLogging(true)} />
-          {garmin.connected
-            ? <QuickAction data-tour="home-sync" icon={<SyncIcon />} label={sync.busy ? `${t("garmin.syncing")}…` : t("garmin.syncButton")} disabled={sync.busy} title={t("garmin.lastSync", { ago: fmtAgo(garmin.lastSyncAt) })} onClick={() => sync.run()} />
-            : <QuickAction icon={<WatchIcon />} label={t("light.connect")} onClick={() => navigate("/settings")} />}
-          <QuickAction icon={<CalendarIcon />} label={t("nav.plan")} onClick={() => navigate("/plan")} />
-        </QuickActions>
+        {/* Idag and its quick actions share one column, so the week keeps its place beside them on wide screens. */}
+        <div className="flex flex-col gap-4 md:col-span-2 lg:col-span-3">
+          <TodayCard data={data} onChanged={reload} signals={<SignalList data={data} light={light} />} />
+          {data.hasData && (
+            <QuickActions label={t("home.quickActions")} className="mx-auto w-full max-w-md">
+              <QuickAction icon={<PulseIcon />} label={checkedIn ? t("checkin.recent") : t("checkin.button")} done={checkedIn}
+                aria-label={checkedIn ? `${t("checkin.button")}, ${t("checkin.recent").toLocaleLowerCase(locale)}` : t("checkin.button")} onClick={() => setCheckingIn(true)} />
+              <QuickAction icon={<PlusIcon />} label={t("home.qa.log")} onClick={() => setLogging(true)} />
+              {garmin.connected
+                ? <QuickAction data-tour="home-sync" icon={<SyncIcon />} label={t("garmin.syncButton")} disabled={sync.busy} aria-busy={sync.busy}
+                    title={t("garmin.lastSync", { ago: fmtAgo(garmin.lastSyncAt) })} onClick={() => sync.run()} />
+                : !demoMode && <QuickLink icon={<WatchIcon />} label={t("home.qa.watch")} to="/settings" />}
+              {doesGym && <QuickLink icon={<GymIcon />} label={t("home.qa.gym")} to="/gym/session" />}
+            </QuickActions>
+          )}
+        </div>
         <CheckinDialog open={checkingIn} today={data.today} onClose={() => setCheckingIn(false)} onSaved={() => { setCheckingIn(false); void reload(); }} />
 
         <Card data-tour="home-week" className="flex flex-col gap-3 md:col-span-2 lg:col-span-3">
@@ -152,7 +150,7 @@ export function Home() {
           )}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <StatusBadge status={view === "week" ? week.status : data.month.status} />
-            {(view === "week" ? week.reasons : data.month.reasons).map((r) => <span key={r.key}>{reason(r)}</span>)}
+            {(view === "week" ? week.reasons.filter((r) => r.key !== "reason.kmOf") : data.month.reasons).map((r) => <span key={r.key}>{reason(r)}</span>)}
             {view === "week" && data.ringGoalSource === "average" && <span>{t("home.goalIsAverage")}</span>}
             {view === "week" && week.backoff && <span>{t("home.backoffWeek")}</span>}
             {view === "week" && week.runs > 0 && <span>{tn("home.runs", week.runs)} · {fmtDuration(week.actualMin * 60)}</span>}
@@ -185,8 +183,8 @@ export function Home() {
                 <span className="text-xs text-muted-foreground">{fmtDay(data.lastRun.date)}</span>
               </div>
               <div className="grid grid-cols-3 gap-3">
-                <Stat label={t("stat.distance")} value={fmt.dist(data.lastRun.distanceM / 1000)} />
-                <Stat label={t("stat.pace")} value={fmt.pace(data.lastRun.durationS / (data.lastRun.distanceM / 1000))} />
+                <Stat label={t("stat.distance")} value={<WithUnit text={fmt.dist(data.lastRun.distanceM / 1000)} />} />
+                <Stat label={t("stat.pace")} value={<WithUnit text={fmt.pace(data.lastRun.durationS / (data.lastRun.distanceM / 1000))} />} />
                 <Stat label={t("stat.avgHr")} value={data.lastRun.avgHr ? Math.round(data.lastRun.avgHr) : "–"} />
               </div>
               <div className="flex gap-2"><EasyBadge score={data.lastRun.easyScore} /><Badge>{t("load.badge", { load: data.lastRun.load.load })}</Badge></div>
@@ -288,28 +286,38 @@ export function WeekList({ data }: { data: HomeData }) {
 }
 
 /**
- * The week as one bar per day: height from the day's planned km, filled when done, outlined in the signature
- * on today, a lavender tint ahead. Days without a run keep a flat stub so the row reads as a week.
+ * The week as one bar per day, as tall as the day's planned or run km, whichever is more. Planned is an outline
+ * (the signature on today, amber when it was missed), what was run a solid bar inside it; a day with a gym session
+ * has a small dot under its name. Days without a run keep a flat stub so the row reads as a week.
  */
 function WeekBars({ data }: { data: HomeData }) {
   const fmt = useFmt();
   const days = Array.from({ length: 7 }, (_, i) => addDays(data.week.weekStart, i));
-  const runs = data.week.sessions.filter((s) => s.workout.type !== "rest" && s.workout.type !== "strength" && s.workout.status !== "dropped");
+  const runs = data.week.sessions.filter((s) => s.workout.type !== "rest" && s.workout.type !== "strength" && s.workout.type !== "cross" && s.workout.status !== "dropped");
+  const runKm = (a: { isRun: boolean; distanceM: number } | null) => (a?.isRun ? a.distanceM / 1000 : 0);
   const perDay = days.map((d) => {
     const own = runs.filter((s) => s.workout.date === d);
-    return { date: d, km: own.reduce((sum, s) => sum + (plannedKmOf(s.workout) ?? 0), 0), done: own.length > 0 && own.every((s) => s.outcome === "done" || s.outcome === "short") };
+    const planned = own.reduce((sum, s) => sum + (plannedKmOf(s.workout) ?? 0), 0);
+    const ran = own.reduce((sum, s) => sum + runKm(s.activity), 0) + data.week.extras.filter((a) => a.date === d).reduce((sum, a) => sum + runKm(a), 0);
+    const gym = data.week.sessions.some((s) => s.workout.date === d && s.workout.type === "strength" && s.workout.status !== "dropped");
+    return { date: d, planned, ran, gym, missed: planned > 0 && ran === 0 && d < data.today };
   });
-  const max = Math.max(...perDay.map((d) => d.km), 1);
+  const max = Math.max(...perDay.map((d) => Math.max(d.planned, d.ran)), 1);
+  const h = (km: number) => Math.max(10, Math.round((km / max) * 72));
   return (
     <div className="grid h-24 grid-cols-7 items-end gap-2" aria-hidden>
       {perDay.map((d) => {
         const today = d.date === data.today;
-        const height = d.km ? Math.max(14, Math.round((d.km / max) * 72)) : 6;
-        const fill = !d.km ? "bg-muted" : d.done ? "bg-primary" : today ? "bg-signature-soft ring-2 ring-inset ring-signature" : d.date < data.today ? "bg-warning/25" : "bg-accent";
+        const outline = today ? "border-signature" : d.missed ? "border-warning" : "border-muted-foreground/70";
         return (
-          <div key={d.date} className="flex h-full flex-col items-center justify-end gap-1.5" title={d.km ? fmt.dist(d.km) : undefined}>
-            <div className={`w-full rounded-lg ${fill}`} style={{ height }} />
-            <span className={`text-xs capitalize ${today ? "font-bold text-signature-foreground" : "text-muted-foreground"}`}>{fmtDay(d.date, { weekday: "narrow" })}</span>
+          <div key={d.date} className="flex h-full flex-col items-center justify-end gap-1" title={[d.planned ? fmt.dist(d.planned) : null, d.ran ? fmt.dist(d.ran) : null].filter(Boolean).join(" → ") || undefined}>
+            {d.planned || d.ran ? (
+              <div className={`relative w-full overflow-hidden rounded-lg ${d.planned ? `border-[1.5px] ${outline}` : ""}`} style={{ height: h(Math.max(d.planned, d.ran)) }}>
+                {d.ran > 0 && <div className="absolute inset-x-0 bottom-0 bg-primary" style={{ height: `${Math.min(100, (d.ran / Math.max(d.planned, d.ran)) * 100)}%` }} />}
+              </div>
+            ) : <div className="h-1.5 w-full rounded-full bg-border" />}
+            <span className={`text-xs ${today ? "font-bold text-signature-foreground" : "text-muted-foreground"}`}>{fmtDay(d.date, { weekday: "short" }).replace(".", "").slice(0, 2)}</span>
+            <span className={`size-1.5 rounded-full ${d.gym ? "bg-chart-1" : "bg-transparent"}`} />
           </div>
         );
       })}
@@ -317,19 +325,47 @@ function WeekBars({ data }: { data: HomeData }) {
   );
 }
 
-/** A race's distance on a six-sided badge, the race's own mark on Home. */
+/** A race's distance on a six-sided badge in the user's unit, the race's own mark on Home. */
 function DistanceBadge({ km }: { km: number }) {
-  const label = Math.abs(km - 42.195) < 0.1 ? "42,2" : Math.abs(km - 21.0975) < 0.1 ? "21,1" : km.toLocaleString(locale, { maximumFractionDigits: 1 });
+  const fmt = useFmt();
   return (
-    <div className="flex h-[68px] w-[60px] shrink-0 items-center justify-center bg-foreground text-[15px] font-extrabold text-background [clip-path:polygon(50%_0,100%_18%,100%_72%,50%_100%,0_72%,0_18%)]" aria-hidden>
-      {label}
+    <div className="flex h-[68px] w-[60px] shrink-0 flex-col items-center justify-center bg-signature-soft text-signature-foreground [clip-path:polygon(50%_0,100%_18%,100%_72%,50%_100%,0_72%,0_18%)]">
+      <span className="text-base leading-none font-extrabold tabular-nums">{fmt.num(km)}</span>
+      <span className="mt-0.5 text-[11px] leading-none font-semibold">{fmt.unit}</span>
     </div>
+  );
+}
+
+/** "15,7 km" or "5:45/km" with the unit small and light beside the number, so bold numbers keep their room. */
+function WithUnit({ text }: { text: string }) {
+  const m = /^(.*?)(\s?\/?\s?[^\d\s:,.]+)$/.exec(text);
+  if (!m) return <>{text}</>;
+  return <>{m[1]}<span className="text-sm font-normal text-muted-foreground">{m[2]}</span></>;
+}
+
+/** An empty Home: the plan is there but no run yet. One main action, the one the runner's answer in the wizard points to. */
+function FirstSteps({ data, light, onLog }: { data: HomeData; light: boolean; onLog: () => void }) {
+  const fmt = useFmt();
+  const first = data.week.sessions.find((s) => s.workout.date >= data.today && s.workout.type !== "rest" && s.workout.status === "planned");
+  return (
+    <Card className="space-y-4 p-5">
+      <div className="space-y-1">
+        <h2 className="text-lg font-bold">{first ? t("home.readyTitle") : t("home.emptyTitle")}</h2>
+        <p className="text-sm text-muted-foreground">
+          {first ? t("home.readyText", { session: `${fmtDay(first.workout.date, { weekday: "long" })}, ${workoutText(first.workout, (km) => fmt.dist(km)).toLocaleLowerCase(locale)}` }) : t("home.readyTextNone")}
+        </p>
+      </div>
+      {light
+        ? <><Button size="lg" onClick={onLog}>{t("manual.add")}</Button><Link to="/settings" className="block text-center text-sm font-semibold text-primary hover:underline">{t("light.connect")}</Link></>
+        : <><Link to="/settings" className={buttonClass("primary", "lg")}>{t("light.connect")}</Link><button type="button" onClick={onLog} className="block w-full text-center text-sm font-semibold text-primary hover:underline">{t("manual.add")}</button></>}
+    </Card>
   );
 }
 
 const iconProps = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 const PlusIcon = () => <svg {...iconProps}><path d="M12 5v14M5 12h14" /></svg>;
-const CalendarIcon = () => <svg {...iconProps}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>;
+const PulseIcon = () => <svg {...iconProps}><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>;
+const GymIcon = () => <svg {...iconProps}><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" /></svg>;
 const WatchIcon = () => <svg {...iconProps}><rect x="6" y="6" width="12" height="12" rx="3" /><path d="M9 6l1-3h4l1 3M9 18l1 3h4l1-3M12 10v2l1.5 1" /></svg>;
 
 const CheckIcon = () => (

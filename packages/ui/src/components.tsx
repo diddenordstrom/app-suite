@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useId, type ButtonHTMLAttributes, type ComponentProps, type HTMLAttributes, type ReactNode } from "react";
 import { Spinner } from "./forms";
 import { InfoTip } from "./InfoTip";
@@ -30,22 +31,44 @@ export function Button({ variant = "primary", size = "md", className, ...p }: Bu
 /** A round, icon-only control on the raised surface (44px, the smallest touch target), for a link or button that carries its own aria-label. */
 export const raisedIconClass = "inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-control text-foreground shadow-control transition duration-100 hover:bg-accent motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-ring";
 
-
 /**
  * One of a row of quick actions: a raised 56px circle with a line icon in the primary colour and a short
  * label under it. A row holds up to four (`QuickActions`).
  */
-export function QuickAction({ icon, label, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: ReactNode; label: string }) {
+const quickCircle = "relative flex size-14 items-center justify-center rounded-full border border-card-edge bg-control text-primary shadow-control transition duration-100 group-hover:bg-accent group-focus-visible:outline-2 group-focus-visible:outline-ring motion-safe:group-active:scale-95 [&_svg]:size-[22px]";
+const quickLabel = "line-clamp-2 min-h-8 text-[13px] leading-4 font-medium";
+/** A small tick on the circle: the action is done for today (a check-in made). */
+const DoneMark = () => (
+  <span className="absolute -top-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-success text-background ring-2 ring-background">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>
+  </span>
+);
+
+/**
+ * One of a row of quick actions: a raised 56px circle with a line icon in the primary colour and a short
+ * label under it. A row holds up to four (`QuickActions`). `done` puts a small tick on the circle. For one
+ * that goes to another page use `QuickLink`, so it is a real link.
+ */
+export function QuickAction({ icon, label, done, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: ReactNode; label: string; done?: boolean }) {
   return (
-    <button type="button" className={cn("group flex min-w-0 flex-col items-center gap-2 text-center focus-visible:outline-none", className)} {...p}>
-      <span className="flex size-14 items-center justify-center rounded-full bg-control text-primary shadow-control transition duration-100 group-hover:bg-accent group-focus-visible:outline-2 group-focus-visible:outline-ring motion-safe:group-active:scale-95 [&_svg]:size-[22px]" aria-hidden>{icon}</span>
-      <span className="text-[13px] leading-4 font-medium">{label}</span>
+    <button type="button" className={cn("group flex min-w-0 flex-col items-center gap-2 text-center focus-visible:outline-none disabled:opacity-60", className)} {...p}>
+      <span className={quickCircle} aria-hidden>{icon}{done && <DoneMark />}</span>
+      <span className={quickLabel}>{label}</span>
     </button>
   );
 }
 
+export function QuickLink({ icon, label, to, className }: { icon: ReactNode; label: string; to: string; className?: string }) {
+  return (
+    <Link to={to} className={cn("group flex min-w-0 flex-col items-center gap-2 text-center focus-visible:outline-none", className)}>
+      <span className={quickCircle} aria-hidden>{icon}</span>
+      <span className={quickLabel}>{label}</span>
+    </Link>
+  );
+}
+
 export function QuickActions({ children, className, label }: { children: ReactNode; className?: string; label: string }) {
-  return <div role="group" aria-label={label} className={cn("grid grid-cols-4 gap-2 py-1", className)}>{children}</div>;
+  return <div role="group" aria-label={label} className={cn("grid auto-cols-fr grid-flow-col gap-2 py-1", className)}>{children}</div>;
 }
 
 export function Card({ className, horizon, ...p }: ComponentProps<"div"> & { /** A thin dusk line along the top: for the page's one hero card. */ horizon?: boolean }) {
@@ -98,15 +121,16 @@ export function CardTitle({ children, action, className }: { children: ReactNode
  * into parts in order (e.g. one per week), each in its own colour with a small gap between them;
  * their values should add up to `value`.
  */
-export function Ring({ value, goal, size = 132, segments, children }: {
-  value: number; goal: number | null; size?: number; segments?: { key: string; value: number; color: string }[]; children?: ReactNode;
+export function Ring({ value, goal, size = 132, stroke = 10, segments, children }: {
+  value: number; goal: number | null; size?: number; /** Line width; 10 suits the 132px ring, a small ring wants about size / 11. */ stroke?: number;
+  segments?: { key: string; value: number; color: string }[]; children?: ReactNode;
 }) {
-  const r = size / 2 - 9;
+  const r = size / 2 - stroke / 2 - 4;
   const c = 2 * Math.PI * r;
   const gid = svgId(useId());
   const share = goal ? Math.min(value / goal, 1) : 0;
   const arc = (key: string, from: number, len: number, color: string, cap: "round" | "butt") => (
-    <circle key={key} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={10} strokeLinecap={cap}
+    <circle key={key} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap={cap}
       strokeDasharray={`${len} ${c}`} strokeDashoffset={-from} />
   );
   const parts = segments?.filter((s) => s.value > 0) ?? [];
@@ -129,7 +153,7 @@ export function Ring({ value, goal, size = 132, segments, children }: {
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
         {/* The svg is turned a quarter, so a top-to-bottom gradient runs left to right on screen. */}
         <defs><HorizonGradient id={gid} x2="0" y2="1" /></defs>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--muted)" strokeWidth={10} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--muted)" strokeWidth={stroke} />
         {arcs}
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">{children}</div>

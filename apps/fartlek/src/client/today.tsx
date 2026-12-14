@@ -34,14 +34,13 @@ function useLabel() {
   };
 }
 
-export function TodayCard({ data, onChanged, signals, checkin }: { data: HomeData; onChanged: () => void; signals: ReactNode; checkin?: ReactNode }) {
+export function TodayCard({ data, onChanged, signals, className }: { data: HomeData; onChanged: () => void; signals: ReactNode; className?: string }) {
   const [showSignals, setShowSignals] = useState(false);
   // The card lifts like the chart cards (packages/ui liftcard.tsx); why the score is what it is slides out at its bottom.
   return (
-    <LiftCard data-tour="home-form" className="flex flex-col gap-4 p-5 md:col-span-2 lg:col-span-3" title={t("today.title")}
+    <LiftCard data-tour="home-form" className={`flex flex-col gap-4 p-5 ${className ?? ""}`} title={t("today.title")}
       info={data.readiness.score != null ? <ScoreWhy data={data} /> : undefined}>
-      {({ lifted, infoText }) => <>
-        <h2 className={lifted ? "sr-only pr-10" : "sr-only"}>{t("today.title")}</h2>
+      {({ infoText }) => <>
         <Score data={data} />
         <Sessions data={data} />
         {data.missed[0] && <Missed key={data.missed[0].workout.id} data={data} onChanged={onChanged} />}
@@ -51,8 +50,7 @@ export function TodayCard({ data, onChanged, signals, checkin }: { data: HomeDat
         {data.tooFast.map((w) => <p key={w.id} className="text-xs text-muted-foreground">{t("today.tooFast", { day: weekdayOf(w.date), session: t(`workout.${w.type}`).toLocaleLowerCase(locale) })}</p>)}
         <div className="mt-auto space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {checkin}
-            <Button variant="ghost" className="h-9 text-muted-foreground" aria-expanded={showSignals} onClick={() => setShowSignals(!showSignals)}>
+            <Button variant="ghost" className="h-11 text-muted-foreground" aria-expanded={showSignals} onClick={() => setShowSignals(!showSignals)}>
               {showSignals ? t("today.hideSignals") : t("today.showSignals")} <span aria-hidden>{showSignals ? "▴" : "▾"}</span>
             </Button>
           </div>
@@ -88,27 +86,39 @@ const MEASURED: readonly string[] = ["hrv", "rhr", "sleep", "soreness"];
  */
 export function Score({ data }: { data: HomeData }) {
   const { score, verdict, signals, uncertain, veto } = data.readiness;
-  // Counts up from 0 the first time a score shows in this app session; the ring fills along with it.
-  const shown = useCountUp(score);
   // Pain counts only when some was reported: no pain is also what a runner who never checked in has.
   const measured = signals.some((s) => (MEASURED.includes(s.key) && s.value != null) || (s.key === "pain" && (s.value ?? 0) > 0));
-  if (score == null || !measured) return <p className="text-sm text-muted-foreground">{t("form.noData")}</p>;
+  // Counts up from 0 the first time a score shows in this app session; the ring fills along with it.
+  // Fed null until something is measured, so a new runner's first real score still counts up.
+  const shown = useCountUp(measured ? score : null);
+  if (score == null || !measured) {
+    return (
+      <div className="space-y-1">
+        <h2 className="text-[13px] leading-[18px] font-semibold text-muted-foreground">{t("form.title")}</h2>
+        <p className="text-sm text-muted-foreground">{t("form.noData")}</p>
+      </div>
+    );
+  }
   const tone = uncertain ? "text-muted-foreground" : verdict === "fine" ? "text-success" : verdict === "stop" ? "text-danger" : "text-warning";
   const arc = uncertain ? "var(--muted-foreground)" : verdict === "fine" ? "var(--success)" : verdict === "stop" ? "var(--danger)" : "var(--warning)";
   const painLevel = signals.find((s) => s.key === "pain")?.value ?? 0;
   return (
     <div className="flex items-center gap-4">
       {/* The number alone in the ring, "of 10" small under it: side by side they ran into the arc. */}
-      <Ring value={shown} goal={10} size={88} segments={[{ key: "score", value: shown, color: arc }]}>
-        <span className="flex flex-col items-center">
-          <span className="sr-only">{score}{uncertain && "*"}{t("form.outOf")}</span>
-          <span aria-hidden className="font-display text-[28px] leading-none tabular-nums">{Math.round(shown)}{uncertain && <span className="text-base text-muted-foreground">*</span>}</span>
-          <span aria-hidden className="mt-0.5 text-[11px] leading-none text-muted-foreground">{t("form.ofTen")}</span>
-        </span>
-      </Ring>
+      <div role="img" aria-label={t("form.ringLabel", { score, verdict: t(`form.${verdict}`) })}>
+        <Ring value={shown} goal={10} size={88} stroke={8} segments={[{ key: "score", value: shown, color: arc }]}>
+          <span className="flex flex-col items-center" aria-hidden>
+            <span className="relative font-display text-[28px] leading-none tabular-nums">
+              {Math.round(shown)}
+              {uncertain && <span className="absolute top-0 -right-2.5 text-base text-muted-foreground">*</span>}
+            </span>
+            <span className="mt-1 text-xs leading-none text-muted-foreground">{t("form.ofTen")}</span>
+          </span>
+        </Ring>
+      </div>
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex items-center gap-1 text-[13px] leading-[18px] font-semibold text-muted-foreground">
-          {t("form.title")}
+          <h2>{t("form.title")}</h2>
           <span className="ml-auto"><CardInfoButton label={t("today.why", { score })} /></span>
         </div>
         <div className={`font-display text-[22px] leading-7 ${tone}`}>{t(`form.${verdict}`)}</div>

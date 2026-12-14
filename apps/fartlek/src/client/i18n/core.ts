@@ -44,6 +44,7 @@ export const en = {
   "home.extras_other": "{count} extra activities",
   "form.outOf": "/10",
   "form.ofTen": "of 10",
+  "form.ringLabel": "Today's form {score} of 10: {verdict}",
   "form.fine": "Go for it!",
   "form.trim": "Take it a bit easier",
   "form.backOff": "Back off",
@@ -310,6 +311,12 @@ export const en = {
   "today.fixApply": "Change to {to}",
   "home.week": "The week",
   "home.quickActions": "Quick actions",
+  "home.readyTitle": "Your plan is ready",
+  "home.readyText": "Your first run is {session}. Log it when you've run, or connect your watch and runs come in by themselves.",
+  "home.readyTextNone": "Log your runs when you've run, or connect your watch and they come in by themselves.",
+  "home.qa.log": "Log run",
+  "home.qa.watch": "Watch",
+  "home.qa.gym": "Gym",
 };
 
 export const sv: Record<keyof typeof en, string> = {
@@ -356,6 +363,7 @@ export const sv: Record<keyof typeof en, string> = {
   "home.extras_other": "{count} extra aktiviteter",
   "form.outOf": "/10",
   "form.ofTen": "av 10",
+  "form.ringLabel": "Dagsform {score} av 10: {verdict}",
   "form.fine": "Kör på!",
   "form.trim": "Ta det lite lugnare",
   "form.backOff": "Dra ner",
@@ -618,4 +626,10 @@ export const sv: Record<keyof typeof en, string> = {
   "today.fixApply": "Ändra till {to}",
   "home.week": "Veckan",
   "home.quickActions": "Snabbval",
+  "home.readyTitle": "Planen är klar",
+  "home.readyText": "Ditt första pass är {session}. Logga det när du har sprungit, eller koppla din klocka så kommer passen in av sig själva.",
+  "home.readyTextNone": "Logga passen när du har sprungit, eller koppla din klocka så kommer de in av sig själva.",
+  "home.qa.log": "Logga pass",
+  "home.qa.watch": "Klocka",
+  "home.qa.gym": "Gym",
 };
