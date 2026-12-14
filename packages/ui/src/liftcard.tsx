@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { tShared } from "@homelab/i18n";
 import { cn } from "./cn";
 import { Card } from "./components";
+import { LiftContext, LiftInfoButton } from "./liftinfo";
 
 /** A tap on one of these inside a card does its own thing and never lifts the card. */
 const INTERACTIVE = "button, a, input, select, textarea, label, summary, [role=button], [role=tab], [role=radio], [role=switch], [data-no-lift]";
@@ -71,8 +72,10 @@ export function LiftedCard({ source, label, onClose, children, className }: {
   const reveal = useCallback(() => {
     const el = panel.current?.querySelector<HTMLElement>("[data-lift-reveal]");
     if (!el) return null;
+    // Folded, its top margin (its own, normally 0) becomes minus the parent's gap, so it takes no room at all.
+    const own = parseFloat(getComputedStyle(el).marginTop) || 0;
     const gap = parseFloat(getComputedStyle(el.parentElement!).rowGap) || 0;
-    return { el, gap };
+    return { el, gap, own };
   }, []);
   const folded = (gap: number) => ({ height: "0px", marginTop: `${-gap}px`, opacity: 0 });
 
@@ -87,14 +90,16 @@ export function LiftedCard({ source, label, onClose, children, className }: {
     }
     document.documentElement.classList.add("lift-open");
     const p = panel.current;
+    // Start from the text's natural size, also when the effect runs a second time (React's strict mode).
+    const prev = p?.querySelector<HTMLElement>("[data-lift-reveal]");
+    p?.getAnimations().forEach((x) => x.cancel());
+    if (prev) { prev.getAnimations().forEach((x) => x.cancel()); Object.assign(prev.style, { height: "", marginTop: "", opacity: "", overflow: "" }); }
     if (p) {
       // Place the card for its full height (text out), so that the text later grows downward from the
       // card's bottom edge instead of the whole card re-centring.
       p.style.marginTop = `${Math.max(12, (window.innerHeight - p.getBoundingClientRect().height) / 2)}px`;
     }
     const r = reveal();
-    // Start from the text's natural size, also when the effect runs a second time (React's strict mode).
-    if (r) { r.el.getAnimations().forEach((x) => x.cancel()); Object.assign(r.el.style, { height: "", marginTop: "", opacity: "", overflow: "" }); }
     if (!still && p) {
       const h = r?.el.offsetHeight ?? 0;
       if (r) Object.assign(r.el.style, folded(r.gap), { overflow: "hidden" });
@@ -105,7 +110,7 @@ export function LiftedCard({ source, label, onClose, children, className }: {
       }
       if (r) {
         const f = folded(r.gap);
-        const a = r.el.animate([f, { height: `${h}px`, marginTop: "0px", opacity: 1 }], { duration: DURATION, easing: EASE, fill: "both" });
+        const a = r.el.animate([f, { height: `${h}px`, marginTop: `${r.own}px`, opacity: 1 }], { duration: DURATION, easing: EASE, fill: "both" });
         Object.assign(r.el.style, { height: "", marginTop: "", opacity: "" });
         a.onfinish = () => { r.el.style.overflow = ""; a.cancel(); };
       }
@@ -132,7 +137,7 @@ export function LiftedCard({ source, label, onClose, children, className }: {
     if (r) {
       r.el.getAnimations().forEach((x) => x.cancel());
       r.el.style.overflow = "hidden";
-      r.el.animate([{ height: `${r.el.offsetHeight}px`, marginTop: "0px", opacity: 1 }, folded(r.gap)], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
+      r.el.animate([{ height: `${r.el.offsetHeight}px`, marginTop: `${r.own}px`, opacity: 1 }, folded(r.gap)], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
     }
     const a = p.animate([{ transform: "none", opacity: 1 }, { transform: to, opacity: 0.85 }], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
     backdrop.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DURATION * 0.8, easing: "ease-in", fill: "forwards" });
@@ -179,18 +184,6 @@ export function LiftedCard({ source, label, onClose, children, className }: {
   );
 }
 
-/** The ⓘ on a liftable card: same look as `InfoTip`, but it lifts the card, where the explanation is shown in full. */
-export function LiftInfoButton({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) {
-  return (
-    <button type="button" aria-label={tShared("info.about", { label })} aria-haspopup="dialog" onClick={onClick}
-      className={cn("relative inline-flex size-4 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring after:absolute after:-inset-2.5 after:content-['']", className)}>
-      <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-        <circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" />
-      </svg>
-    </button>
-  );
-}
-
 /** What a `LiftCard` hands its content: whether it is lifted, the ⓘ for the title (resting only) and the ⓘ text (lifted only). */
 export interface LiftSlots {
   lifted: boolean;
@@ -204,9 +197,11 @@ export interface LiftSlots {
  * A `Card` that lifts like a modal (see `useLiftCard`). `children` is called twice, for the card in place
  * and for the lifted copy, and decides where the ⓘ and its text go.
  */
-export function LiftCard({ title, info, className, children, ...rest }: Omit<ComponentProps<"div">, "children" | "title" | "onClick" | "ref"> & {
+export function LiftCard({ title, info, infoClassName, className, children, ...rest }: Omit<ComponentProps<typeof Card>, "children" | "title" | "onClick" | "ref"> & {
   title: string;
   info?: ReactNode;
+  /** Extra classes on the ⓘ text, such as a top margin in a card that is not a flex column. */
+  infoClassName?: string;
   children: (s: LiftSlots) => ReactNode;
 }) {
   const lift = useLiftCard();
@@ -214,7 +209,7 @@ export function LiftCard({ title, info, className, children, ...rest }: Omit<Com
     lifted,
     infoButton: info && !lifted ? <LiftInfoButton label={title} onClick={lift.open} /> : null,
     infoText: info && lifted ? (
-      <div data-lift-reveal className="flex gap-2 text-sm leading-relaxed text-foreground">
+      <div data-lift-reveal className={cn("flex gap-2 text-sm leading-relaxed text-foreground", infoClassName)}>
         <svg viewBox="0 0 24 24" className="mt-[3px] size-4 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
           <circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" />
         </svg>
@@ -225,11 +220,11 @@ export function LiftCard({ title, info, className, children, ...rest }: Omit<Com
   return (
     <>
       <Card ref={lift.source} onClick={lift.onCardClick} className={cn(lift.lifted && "invisible", className)} {...rest}>
-        {children(slots(false))}
+        <LiftContext.Provider value={{ lifted: false, open: lift.open }}>{children(slots(false))}</LiftContext.Provider>
       </Card>
       {lift.lifted && (
         <LiftedCard source={lift.source} label={title} onClose={lift.onClose} className={className}>
-          {children(slots(true))}
+          <LiftContext.Provider value={{ lifted: true, open: lift.open }}>{children(slots(true))}</LiftContext.Provider>
         </LiftedCard>
       )}
     </>

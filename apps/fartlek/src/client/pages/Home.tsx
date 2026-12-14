@@ -8,7 +8,7 @@ import { api, useAction, useApi } from "../http";
 import { useReloadOnSync, useSync } from "../garminSync";
 import { useFmt, useSettings } from "../prefs";
 import { HomeSkeleton } from "../skeletons";
-import { Badge, BusyButton, Button, Card, CardTitle, Dialog, EmptyState, ErrorText, InfoTip, Input, LineChart, Ring, SegmentedControl, Stat, Sparkline } from "../ui";
+import { Badge, BusyButton, Button, Card, CardTitle, Dialog, EmptyState, ErrorText, InfoTip, Input, LiftCard, LineChart, Ring, SegmentedControl, Stat, Sparkline } from "../ui";
 import { fmtKg } from "../gymlog";
 import { EasyBadge, GearIcon, OutcomeBadge, StatusBadge, SyncIcon, fmtAgo, fmtCountdown, fmtDay, workoutText, painArea } from "../bits";
 import { locale, t, tm, tn } from "../i18n";
@@ -188,26 +188,35 @@ export function Home() {
           <ThresholdBox data={data} onSaved={reload} />
         </Card>
 
-        <Card data-tour="home-load" className="md:col-span-2 lg:col-span-2">
-          <CardTitle action={<Link to="/stats?view=progress" className="text-xs text-muted-foreground hover:underline">{t("nav.trends")} →</Link>}>{t("load.title")}</CardTitle>
-          {data.fitness ? (
-            <>
-              {data.loadTrend.length > 7 && (
-                <LineChart height={120} directLabels={false} xFormat={dayLabel} yFormat={(v) => `${Math.round(v)}`}
-                  series={[
-                    { key: "ctl", label: t("load.fitness"), color: "var(--chart-1)", area: true, points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.ctl })) },
-                    { key: "atl", label: t("load.fatigue"), color: "var(--chart-2)", points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.atl })) },
-                  ]} />
-              )}
-              <div className="mt-3 grid grid-cols-3 gap-3">
-                <Stat label={t("load.fitness")} value={Math.round(data.fitness.ctl)} info={t("load.info.fitness")} />
-                <Stat label={t("load.fatigue")} value={Math.round(data.fitness.atl)} info={t("load.info.fatigue")} />
-                <Stat label={t("load.form")} value={Math.round(data.fitness.tsb)} sub={`${t(`load.state.${formState(data.fitness.tsb, data.fitness.ctl)}`)} · ${Math.round(data.fitness.formPct)} %`}
-                  info={t("load.info.form", { from: FORM.building, to: FORM.heavy, fresh: FORM.fresh })} />
-              </div>
-            </>
-          ) : <p className="text-sm text-muted-foreground">{t("load.none")}</p>}
-        </Card>
+        <LiftCard data-tour="home-load" className="md:col-span-2 lg:col-span-2" infoClassName="mt-4" title={t("load.title")} info={data.fitness ? (
+          <div className="space-y-2">
+            <p><span className="font-semibold">{t("load.fitness")}.</span> {t("load.info.fitness")}</p>
+            <p><span className="font-semibold">{t("load.fatigue")}.</span> {t("load.info.fatigue")}</p>
+            <p><span className="font-semibold">{t("load.form")}.</span> {t("load.info.form", { from: FORM.building, to: FORM.heavy, fresh: FORM.fresh })}</p>
+          </div>
+        ) : undefined}>
+          {({ lifted, infoText }) => <>
+            <CardTitle className={lifted ? "pr-10" : undefined} action={<Link to="/stats?view=progress" className="text-xs text-muted-foreground hover:underline">{t("nav.trends")} →</Link>}>{t("load.title")}</CardTitle>
+            {data.fitness ? (
+              <>
+                {data.loadTrend.length > 7 && (
+                  <LineChart height={120} directLabels={false} xFormat={dayLabel} yFormat={(v) => `${Math.round(v)}`}
+                    series={[
+                      { key: "ctl", label: t("load.fitness"), color: "var(--chart-1)", area: true, points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.ctl })) },
+                      { key: "atl", label: t("load.fatigue"), color: "var(--chart-2)", points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.atl })) },
+                    ]} />
+                )}
+                <div className="mt-3 grid grid-cols-3 gap-3">
+                  <Stat label={t("load.fitness")} value={Math.round(data.fitness.ctl)} info={t("load.info.fitness")} />
+                  <Stat label={t("load.fatigue")} value={Math.round(data.fitness.atl)} info={t("load.info.fatigue")} />
+                  <Stat label={t("load.form")} value={Math.round(data.fitness.tsb)} sub={`${t(`load.state.${formState(data.fitness.tsb, data.fitness.ctl)}`)} · ${Math.round(data.fitness.formPct)} %`}
+                    info={t("load.info.form", { from: FORM.building, to: FORM.heavy, fresh: FORM.fresh })} />
+                </div>
+              </>
+            ) : <p className="text-sm text-muted-foreground">{t("load.none")}</p>}
+            {infoText}
+          </>}
+        </LiftCard>
       </div>
     </div>
   );

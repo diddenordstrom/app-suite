@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-14 · decision · Fartlek: Home's cards lift too ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: card lift and text slide-out run together ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: Norsk tröskel, the second training style ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a fartlek instead of threshold under 20 km a week ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-13 · decision · Fartlek: fixes from the stress test ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · lint · Fartlek: a stress test of the engine ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: the quality budget judged in load, by intensity class ([log/2026-12.md](log/2026-12.md))
-- 2026-12-13 · decision · Fartlek: careful profiles, 4:1 at a steady volume, and an overload warning ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

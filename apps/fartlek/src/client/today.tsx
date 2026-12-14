@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api, useAction } from "./http";
 import { useSync } from "./garminSync";
 import { useFmt, useSettings } from "./prefs";
-import { Badge, BusyButton, Button, Card, CardTitle, ErrorText, InfoTip } from "./ui";
+import { Badge, BusyButton, Button, CardInfoButton, CardTitle, ErrorText, InfoTip, LiftCard } from "./ui";
 import { fmtDay, workoutName } from "./bits";
 import { stepsSummaryFor } from "./steps";
 import { ToWatch, WatchAddOnHint } from "./watch";
@@ -19,7 +19,7 @@ import { KEY_TYPES, type Workout } from "@/shared/types";
 /*
  * Home's "Idag" card (docs/decisions/fartlek-today.md): today's form with today's session, and a
  * suggestion only when something happened (a run missed earlier in the week, low form on a key
- * session, a key session ahead too big after a missed one). Why the score is what it is sits behind ⓘ, the signals behind "Visa underlag".
+ * session, a key session ahead too big after a missed one). Why the score is what it is slides out when the card is lifted (tap it or ⓘ), the signals sit behind "Visa underlag".
  */
 
 const num = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 });
@@ -36,30 +36,50 @@ function useLabel() {
 
 export function TodayCard({ data, onChanged, signals, checkin }: { data: HomeData; onChanged: () => void; signals: ReactNode; checkin: ReactNode }) {
   const [showSignals, setShowSignals] = useState(false);
+  // The card lifts like the chart cards (packages/ui liftcard.tsx); why the score is what it is slides out at its bottom.
   return (
-    <Card horizon data-tour="home-form" className="flex flex-col gap-4 md:col-span-2 lg:col-span-3">
-      <CardTitle>{t("today.title")}</CardTitle>
-      <Score data={data} />
-      <Sessions data={data} />
-      {data.missed[0] && <Missed key={data.missed[0].workout.id} data={data} onChanged={onChanged} />}
-      {data.lowForm && <LowForm data={data} onChanged={onChanged} />}
-      {data.keyFixes.map((f) => <KeyFixCard key={`${f.kind}-${f.workout.id}`} fix={f} onChanged={onChanged} />)}
-      {data.tooHard && <TooHardCard key={`${data.tooHard.session.id}-${data.tooHard.step}`} p={data.tooHard} onChanged={onChanged} />}
-      {data.tooFast.map((w) => <p key={w.id} className="text-xs text-muted-foreground">{t("today.tooFast", { day: weekdayOf(w.date), session: t(`workout.${w.type}`).toLocaleLowerCase(locale) })}</p>)}
-      <div className="mt-auto space-y-3 border-t border-border pt-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {checkin}
-          <Button variant="ghost" className="h-9 text-muted-foreground" aria-expanded={showSignals} onClick={() => setShowSignals(!showSignals)}>
-            {showSignals ? t("today.hideSignals") : t("today.showSignals")} <span aria-hidden>{showSignals ? "▴" : "▾"}</span>
-          </Button>
+    <LiftCard horizon data-tour="home-form" className="flex flex-col gap-4 md:col-span-2 lg:col-span-3" title={t("today.title")}
+      info={data.readiness.score != null ? <ScoreWhy data={data} /> : undefined}>
+      {({ lifted, infoText }) => <>
+        <CardTitle className={lifted ? "mb-0 pr-10" : "mb-0"}>{t("today.title")}</CardTitle>
+        <Score data={data} />
+        <Sessions data={data} />
+        {data.missed[0] && <Missed key={data.missed[0].workout.id} data={data} onChanged={onChanged} />}
+        {data.lowForm && <LowForm data={data} onChanged={onChanged} />}
+        {data.keyFixes.map((f) => <KeyFixCard key={`${f.kind}-${f.workout.id}`} fix={f} onChanged={onChanged} />)}
+        {data.tooHard && <TooHardCard key={`${data.tooHard.session.id}-${data.tooHard.step}`} p={data.tooHard} onChanged={onChanged} />}
+        {data.tooFast.map((w) => <p key={w.id} className="text-xs text-muted-foreground">{t("today.tooFast", { day: weekdayOf(w.date), session: t(`workout.${w.type}`).toLocaleLowerCase(locale) })}</p>)}
+        <div className="mt-auto space-y-3 border-t border-border pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {checkin}
+            <Button variant="ghost" className="h-9 text-muted-foreground" aria-expanded={showSignals} onClick={() => setShowSignals(!showSignals)}>
+              {showSignals ? t("today.hideSignals") : t("today.showSignals")} <span aria-hidden>{showSignals ? "▴" : "▾"}</span>
+            </Button>
+          </div>
+          {showSignals && signals}
         </div>
-        {showSignals && signals}
-      </div>
-    </Card>
+        {infoText}
+      </>}
+    </LiftCard>
   );
 }
 
-/** The score, the verdict and its advice; what took the score down is behind ⓘ, only when asked. */
+/** What took the score down, and which signals were missing: the lifted Idag card's ⓘ text. */
+function ScoreWhy({ data }: { data: HomeData }) {
+  const { signals, uncertain } = data.readiness;
+  const score = data.readiness.score ?? 0;
+  const off = signals.filter((s) => s.points > 0).sort((a, b) => b.points - a.points);
+  const missing = signals.filter((s) => KEY_SIGNALS.includes(s.key) && s.value == null);
+  return (
+    <>
+      <span className="block font-semibold">{t("today.whyTitle", { score })}</span>
+      {off.length ? t("form.lowered", { reasons: list(off.map((s) => t(`deduct.${s.key}`, { n: num(s.points) }))) }) : t("today.nothingOff")}
+      {uncertain && <span className="mt-1 block">{t("form.uncertain", { signals: list(missing.map((s) => t(`signal.${s.key}`))) })}</span>}
+    </>
+  );
+}
+
+/** The score, the verdict and its advice; what took the score down is in the lifted card (`ScoreWhy`), only when asked. */
 export function Score({ data }: { data: HomeData }) {
   const { score, verdict, signals, uncertain, veto } = data.readiness;
   // Counts up from 0 the first time a score shows in this app session; the bar fills along with it.
@@ -67,8 +87,6 @@ export function Score({ data }: { data: HomeData }) {
   if (score == null) return <p className="text-sm text-muted-foreground">{t("form.noData")}</p>;
   const tone = uncertain ? "text-muted-foreground" : verdict === "fine" ? "text-success" : verdict === "stop" ? "text-danger" : "text-warning";
   const bar = uncertain ? "bg-muted-foreground" : verdict === "fine" ? "bg-success" : verdict === "stop" ? "bg-danger" : "bg-warning";
-  const off = signals.filter((s) => s.points > 0).sort((a, b) => b.points - a.points);
-  const missing = signals.filter((s) => KEY_SIGNALS.includes(s.key) && s.value == null);
   const painLevel = signals.find((s) => s.key === "pain")?.value ?? 0;
   return (
     <div className="space-y-2">
@@ -83,11 +101,7 @@ export function Score({ data }: { data: HomeData }) {
         </span>
         <span className={`font-display text-2xl italic ${tone}`}>{t(`form.${verdict}`)}</span>
         <span className="ml-auto self-center">
-          <InfoTip label={t("today.why", { score })}>
-            <span className="block font-semibold">{t("today.whyTitle", { score })}</span>
-            {off.length ? t("form.lowered", { reasons: list(off.map((s) => t(`deduct.${s.key}`, { n: num(s.points) }))) }) : t("today.nothingOff")}
-            {uncertain && <span className="mt-1 block">{t("form.uncertain", { signals: list(missing.map((s) => t(`signal.${s.key}`))) })}</span>}
-          </InfoTip>
+          <CardInfoButton label={t("today.why", { score })} />
         </span>
       </div>
       <div className="flex gap-1" role="img" aria-label={`${score}${t("form.outOf")}`}>
