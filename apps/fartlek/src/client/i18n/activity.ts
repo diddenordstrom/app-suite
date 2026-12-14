@@ -17,6 +17,7 @@ export const en = {
   "activities.loadMore": "Load more",
 
   "activity.flag": "Flag as threshold",
+  "activity.lapDotLegend": "Dot = interval: green inside the range, amber outside",
   "activity.flagSuggested": "Flag as threshold (suggested)",
   "activity.unflag": "Unflag threshold",
   "activity.fetchingLaps": "Fetching laps",
@@ -348,6 +349,7 @@ export const sv: Record<keyof typeof en, string> = {
   "activities.loadMore": "Visa fler",
 
   "activity.flag": "Markera som tröskelpass",
+  "activity.lapDotLegend": "Prick = intervall: grön inom spannet, gul utanför",
   "activity.flagSuggested": "Markera som tröskelpass (föreslaget)",
   "activity.unflag": "Ta bort tröskelmarkering",
   "activity.fetchingLaps": "Hämtar varv",
