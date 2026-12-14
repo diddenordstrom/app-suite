@@ -337,6 +337,13 @@
       "when": 1797120321161,
       "tag": "0047_manual_shoes",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1797185379581,
+      "tag": "0048_training_style",
+      "breakpoints": true
     }
   ]
 }

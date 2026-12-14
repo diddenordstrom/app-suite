@@ -140,6 +140,11 @@ function PreferencesCard() {
           <option value="min">{t("prefs.repsByMin")}</option><option value="km">{t("prefs.repsByKm")}</option>
         </Select>
       </Field>
+      <Field label={t("prefs.approach")} hint={t("prefs.approachHint")}>
+        <Select value={s.approach} onChange={(e) => setS({ ...s, approach: e.target.value as typeof s.approach })}>
+          {(["normal", "careful", "veryCareful"] as const).map((a) => <option key={a} value={a}>{t(`wizard.approach.${a}`)}</option>)}
+        </Select>
+      </Field>
       <Field label={t("prefs.days")} hint={t("prefs.daysHint")}>
         <WeekDaysEditor value={s} onChange={(v) => setS({ ...s, ...v })} weekStart={s.weekStart} />
       </Field>

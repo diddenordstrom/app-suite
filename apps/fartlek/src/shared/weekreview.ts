@@ -1,6 +1,6 @@
 import { plannedKmOf, type SessionView } from "./compliance";
 import { CATCHUP_LIMIT } from "./blocks";
-import type { ISODate } from "./dates";
+import { addDays, type ISODate } from "./dates";
 import { RUN_WORKOUT_TYPES, SKIP_REASONS, type Workout } from "./types";
 
 /*
@@ -101,4 +101,36 @@ export function longRunCatchUp(review: WeekReview, longRun: Workout | null, long
   const cap = Math.floor(longestKm * (1 + CATCHUP_LIMIT) * 2) / 2;
   const to = Math.min(from + REVIEW.catchUpKm, cap);
   return to > from + 0.05 ? { workoutId: longRun.id, date: longRun.date, fromKm: from, toKm: to, longestKm, missedKm: plannedKmOf(miss) } : null;
+}
+
+/**
+ * Overload (docs/decisions/fartlek-training-styles.md, agreed with the owner on 2026-12-13): a plan is never made deeper than the
+ * governor's form floor, so form *run* under it means life or extra training took the runner past the plan. Two weeks in a row
+ * that end under the floor, or the last one `deeper` points (% of fitness) under it, and the Monday check-in suggests that this
+ * week be lighter. A suggestion the runner accepts, never a change by itself. Judged on the form at the end of each week (the
+ * day after it), as the floor is: a plan's weeks dip deeper mid-week by design (the stress test caught a first version that read
+ * the week's lowest day and warned runners who followed their plan to the letter).
+ */
+export const OVERLOAD = { weeks: 2, deeper: 5 } as const;
+
+export interface Overload {
+  /** The weeks looked at, oldest first: each week's form at its end, the day after it (% of fitness). */
+  weeks: { weekStart: ISODate; endPct: number }[];
+  /** The floor they were judged against, and why the card shows: two weeks under it, or one far under it. */
+  floor: number;
+  why: "two" | "deep";
+}
+
+/** The overload of the weeks before `weekStart` (the running week), from a daily form series; null when there is none. */
+export function overloadOf(series: { date: ISODate; formPct: number }[], weekStart: ISODate, floor: number): Overload | null {
+  // A day's form is the day before's fitness − fatigue, so the point on the Monday after a week is the form at its end.
+  const weeks = Array.from({ length: OVERLOAD.weeks }, (_, k) => addDays(weekStart, -7 * (OVERLOAD.weeks - k))).map((ws) => {
+    const end = series.find((p) => p.date === addDays(ws, 7));
+    return end ? { weekStart: ws, endPct: Math.round(end.formPct) } : null;
+  });
+  if (weeks.some((w) => !w)) return null;
+  const ws = weeks as { weekStart: ISODate; endPct: number }[];
+  const last = ws[ws.length - 1];
+  if (last.endPct < floor - OVERLOAD.deeper) return { weeks: ws, floor, why: "deep" };
+  return ws.every((w) => w.endPct < floor) ? { weeks: ws, floor, why: "two" } : null;
 }

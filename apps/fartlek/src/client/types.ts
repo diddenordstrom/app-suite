@@ -1,7 +1,7 @@
 import type { GymSessionFull } from "@/shared/gymplan";
 import type { Feel, KeyFix, LowFormPlan, MovePlan, TooHard } from "@/shared/today";
 import type { InjuryStop } from "@/shared/racephase";
-import type { CatchUp, WeekReview } from "@/shared/weekreview";
+import type { CatchUp, Overload, WeekReview } from "@/shared/weekreview";
 import type { MonthStatus, SessionView, WeekStatus, WeekSummary } from "@/shared/compliance";
 import type { ActivityLoad, PmcPoint } from "@/shared/load";
 import type { AreaTrend, Countdown, Readiness } from "@/shared/recovery";
@@ -34,6 +34,8 @@ export interface HomeData {
   todaySessions: SessionView[];
   /** Monday's check-in: last week's review, in the first days of a week. */
   review: (WeekReview & { weekEnd: string; catchUp: CatchUp | null }) | null;
+  /** Form run under the governor's floor two weeks in a row (or far under it last week): the check-in suggests a lighter week. */
+  overload?: Overload | null;
   missed: (SessionView & { moveTo: string | null; swap: Extract<MovePlan, { kind: "swap" }> | null })[];
   /** A session much harder than planned in the last days, and the first step of the dial; easy runs run too fast. */
   tooHard: TooHard | null;

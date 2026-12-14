@@ -64,3 +64,5 @@ When a synced or uploaded activity (Garmin, intervals.icu or a FIT file) lands o
 ## Open
 
 - Varsam's smaller weekly steps (a lower ramp), beyond the 2:1 rhythm.
+
+**The approach is the runner's profile (2026-12-13).** A third level, "Mycket försiktig" (`veryCareful`), joined "careful" and "normal", and the careful levels now also tighten the planner's guards (weekly growth, the spike rule, the quality budget, the form floor). It can be changed in Settings too. See [training styles](fartlek-training-styles.md).

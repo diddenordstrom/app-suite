@@ -22,8 +22,10 @@ export const en = {
   "wizard.level.experiencedText": "4 times or more, 30–40 km a week. The plan starts around {km} km a week.",
   "wizard.approach.title": "Should we take it carefully?",
   "wizard.approach.text": "Are you prone to injury, have you been injured before, or would you rather build a little slower?",
+  "wizard.approach.veryCareful": "Yes, very carefully",
+  "wizard.approach.veryCarefulText": "Two weeks up, then a lighter week (2:1), with smaller steps: +6 % a week at most and long runs that grow slowly.",
   "wizard.approach.careful": "Yes, carefully",
-  "wizard.approach.carefulText": "Two weeks up, then a lighter week (2:1). More rest along the way.",
+  "wizard.approach.carefulText": "Two weeks up, then a lighter week (2:1), at most +8 % a week. More rest along the way.",
   "wizard.approach.normal": "No, the usual way",
   "wizard.approach.normalText": "Three weeks up, then a lighter week (3:1).",
 
@@ -101,8 +103,10 @@ export const sv: Record<keyof typeof en, string> = {
   "wizard.level.experiencedText": "4 gånger eller fler, 30–40 km i veckan. Planen börjar runt {km} km i veckan.",
   "wizard.approach.title": "Ska vi ta det varsamt?",
   "wizard.approach.text": "Är du skadebenägen, har haft skador tidigare eller vill bygga lite långsammare?",
+  "wizard.approach.veryCareful": "Ja, mycket varsamt",
+  "wizard.approach.veryCarefulText": "Två veckor upp, sedan en lättare vecka (2:1), med mindre steg: högst +6 % i veckan och långpass som växer långsamt.",
   "wizard.approach.careful": "Ja, varsamt",
-  "wizard.approach.carefulText": "Två veckor upp, sedan en lättare vecka (2:1). Mer vila på vägen.",
+  "wizard.approach.carefulText": "Två veckor upp, sedan en lättare vecka (2:1), högst +8 % i veckan. Mer vila på vägen.",
   "wizard.approach.normal": "Nej, vanligt upplägg",
   "wizard.approach.normalText": "Tre veckor upp, sedan en lättare vecka (3:1).",
 

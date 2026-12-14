@@ -30,7 +30,7 @@ import { body, date, num, oneOf, optNum, optStr, router, BadRequest } from "./ut
  */
 
 const PAST_WEEKS = 6;
-const TYPES: readonly SuggestType[] = ["easy", "long", "threshold", "cross", "strength"];
+const TYPES: readonly SuggestType[] = ["easy", "long", "threshold", "fartlek", "cross", "strength"];
 
 /** What a suggestion replaces: every session planned in the week (it hasn't started, so none is done). */
 /** The sessions a suggestion for the week replaces; in the running week only from today on, what is behind stays. */

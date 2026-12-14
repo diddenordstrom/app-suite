@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { addDays, weekday } from "./dates";
 import { COACH } from "./coach";
 import { tune } from "./tuning";
-import { build, daysAdvice, easyFloorKm, easyMaxKm, subRung, shortRung, subRungBefore, shortRungBefore, subSteps, secondFromKm, thirdFromKm, threeQuality, twoQuality, marathonWeekCap, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
+import { daysAdvice, easyFloorKm, easyMaxKm, subRung, shortRung, subRungBefore, shortRungBefore, subSteps, secondFromKm, thirdFromKm, marathonWeekCap, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
 import { suggestWeek } from "./blockplan";
 import { stepsText, type StepRefs } from "./steps";
+import { build, fitStep } from "./distribute";
+import { STYLE_FARTLEK } from "./style";
 
 const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
 const MONDAY = "2026-11-16";
@@ -183,17 +185,27 @@ describe("undertröskel (docs/decisions/fartlek-second-threshold.md)", () => {
     expect(stepsText(subSteps(subRung(1)), "sv", "metric")).toBe("10 min lugnt, 4x8 min @undertröskel / 1 min jogg, 10 min lugnt");
   });
 
-  it("fits two sessions in 20 % of the week: undertröskel climbs first with the threshold session on its first rung", () => {
+  // The quality steps of Fartlek's style (shared/style.ts), fitted by the distributor's generic `fitStep`.
+  const twoQuality = (m: number, s: number, km: number, refs: StepRefs) => {
+    const at = fitStep(STYLE_FARTLEK, STYLE_FARTLEK.quality.steps[1], { threshold: m, sub: s }, km, refs);
+    return at && { main: rung(at.threshold), sub: subRung(at.sub), mainAt: at.threshold, subAt: at.sub };
+  };
+  const threeQuality = (m: number, s: number, x: number, km: number, refs: StepRefs) => {
+    const at = fitStep(STYLE_FARTLEK, STYLE_FARTLEK.quality.steps[2], { threshold: m, sub: s, short: x }, km, refs);
+    return at && { main: rung(at.threshold), sub: subRung(at.sub), short: shortRung(at.short), mainAt: at.threshold, subAt: at.sub, shortAt: at.short };
+  };
+
+  it("fits two sessions in 20 % of the week, undertröskel weighed by its load (0.96²): undertröskel climbs first with the threshold session on its first rung", () => {
     const refs = { ...REFS, thresholdPace: 285 };
-    expect(secondFromKm(refs)).toBe(56);
-    expect(twoQuality(3, 0, 55, refs)).toBeNull();
-    expect(twoQuality(3, 0, 56, refs)).toMatchObject({ main: rung(0), sub: subRung(0) });
+    expect(secondFromKm(refs)).toBe(55);
+    expect(twoQuality(3, 0, 54, refs)).toBeNull();
+    expect(twoQuality(3, 0, 55, refs)).toMatchObject({ main: rung(0), sub: subRung(0) });
     // Below the last undertröskel rung the threshold session is held, whatever its own ladder says.
     expect(twoQuality(3, 2, 80, refs)).toMatchObject({ main: rung(0), sub: subRung(2), subAt: 2 });
     // From the last rung the threshold session climbs, and steps down first when the week can't hold it.
     expect(twoQuality(2, 3, 80, refs)).toMatchObject({ main: rung(2), mainAt: 2, subAt: 3 });
     expect(twoQuality(2, 3, 70, refs)).toMatchObject({ mainAt: 0, subAt: 3 });
-    expect(twoQuality(0, 3, 60, refs)).toMatchObject({ mainAt: 0, subAt: 1 });
+    expect(twoQuality(0, 3, 59, refs)).toMatchObject({ mainAt: 0, subAt: 1 });
   });
 
   it("puts two quality sessions and the long run a day apart (tue, thu, sun), not the day after the long run", () => {
@@ -205,15 +217,15 @@ describe("undertröskel (docs/decisions/fartlek-second-threshold.md)", () => {
 
   it("step 3: a third session of short reps fits in 25 % from six run days, and never pushes the second one down", () => {
     const refs = { ...REFS, thresholdPace: 285 };
-    expect(thirdFromKm(refs)).toBe(77);
-    expect(threeQuality(0, 3, 0, 76, refs)).toBeNull();
-    expect(threeQuality(0, 3, 0, 77, refs)).toMatchObject({ main: rung(0), sub: subRung(3), short: shortRung(0) });
+    expect(thirdFromKm(refs)).toBe(75);
+    expect(threeQuality(0, 3, 0, 74, refs)).toBeNull();
+    expect(threeQuality(0, 3, 0, 75, refs)).toMatchObject({ main: rung(0), sub: subRung(3), short: shortRung(0) });
     // The second session still climbing holds the short reps on their first rung and the threshold session on 3 × 8.
     expect(threeQuality(2, 1, 2, 90, refs)).toMatchObject({ mainAt: 0, subAt: 1, shortAt: 0 });
     // Short reps climbing hold the threshold session; at their top it climbs, and it steps down first when the week is too small.
     expect(threeQuality(2, 3, 2, 90, refs)).toMatchObject({ mainAt: 0, subAt: 3, shortAt: 2 });
     expect(threeQuality(2, 3, 3, 95, refs)).toMatchObject({ mainAt: 2, subAt: 3, shortAt: 3 });
-    expect(threeQuality(2, 3, 3, 84, refs)).toMatchObject({ mainAt: 0, subAt: 3, shortAt: 2 });
+    expect(threeQuality(2, 3, 3, 82, refs)).toMatchObject({ mainAt: 0, subAt: 3, shortAt: 2 });
     // A week that can't hold the second session where it is keeps two sessions: the third waits.
     expect(threeQuality(0, 3, 0, 72, refs)).toBeNull();
   });
@@ -456,5 +468,21 @@ describe("a marathon plan's weekly growth (docs/decisions/fartlek-marathon-weekl
     expect(marathonWeekCap([50, 50, 58.75], 50).cap).toBeCloseTo(65, 2);
     // A lighter week in between is lifted by the mean, as the careful cap does.
     expect(marathonWeekCap([60, 62, 43], 60).cap).toBeGreaterThan(weekCap([60, 62, 43]));
+  });
+});
+
+describe("three run days in a row (docs/decisions/fartlek-training-styles.md)", () => {
+  const types = (items: { date: string; type: string; recovery?: boolean }[]) =>
+    items.filter((i) => i.type !== "cross" && i.type !== "strength").map((i) => `${dayOf(i.date)}:${i.recovery ? "recovery" : i.type}`);
+  it("puts the threshold session the day after an all-easy long run in the middle, never the day before it", () => {
+    const items = build(seed({ runDays: [1, 2, 3], longRunDay: 2 }), shape({ km: 30, longKm: 12 }));
+    expect(types(items)).toEqual(["1:easy", "2:long", "3:threshold"]);
+    expect(evaluate(seed({ runDays: [1, 2, 3], longRunDay: 2 }), items).adjacent).toBe(false);
+  });
+  it("keeps the threshold session and makes the run between it and the long run a short active recovery", () => {
+    const items = build(seed({ runDays: [4, 5, 6], longRunDay: 6 }), shape({ km: 30, longKm: 12 }));
+    expect(types(items)).toEqual(["4:threshold", "5:recovery", "6:long"]);
+    // 30 minutes at the easy pace of 5:30, in half km: 5.5 km at most.
+    expect(items.find((i) => i.recovery)!.km).toBeLessThanOrEqual(5.5);
   });
 });

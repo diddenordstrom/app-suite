@@ -454,6 +454,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem] sm:items-end">
           <Field label={t("session.type")}>
             <TypeChips value={type} types={[...WORKOUT_TYPES]} onChange={setType} />
+            {type === "fartlek" && <p className="text-xs text-muted-foreground">{t("workout.fartlekHint")}</p>}
           </Field>
           <Field label={t("session.day")} hint={t("session.dayHint")}>
             <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} />

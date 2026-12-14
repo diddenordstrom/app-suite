@@ -31,17 +31,26 @@ export interface Settings {
   zones: ZoneBounds | null;
   /** The runner profile from the start wizard (shared/profile.ts); null = never chosen. Sets the start without history. */
   level: Level | null;
-  /** "careful" builds in 2:1 blocks, "normal" in 3:1 (docs/decisions/fartlek-light-mode.md). */
+  /**
+   * "careful" and "veryCareful" build in 2:1 blocks, "normal" in 3:1 (docs/decisions/fartlek-light-mode.md); the careful levels also
+   * tighten the governor's guards (the runner's profile, docs/decisions/fartlek-training-styles.md).
+   */
   approach: Approach;
   /** Threshold and undertröskel reps the planner suggests in distance (3 x 2 km), not minutes (3 x 8 min). Off by default. */
   repsByKm: boolean;
+  /** The training style the planner follows (shared/style.ts, docs/decisions/fartlek-training-styles.md); Fartlek's own by default. */
+  style: StyleId;
 }
+
+/** The training styles there are (shared/style.ts `STYLES`; a test holds the two lists the same). */
+export const STYLE_IDS = ["fartlek"] as const;
+export type StyleId = (typeof STYLE_IDS)[number];
 
 export interface CrossDay { day: number; min: number }
 
 export const LEVELS = ["beginner", "medium", "experienced"] as const;
 export type Level = (typeof LEVELS)[number];
-export const APPROACHES = ["careful", "normal"] as const;
+export const APPROACHES = ["veryCareful", "careful", "normal"] as const;
 export type Approach = (typeof APPROACHES)[number];
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -58,6 +67,7 @@ export const DEFAULT_SETTINGS: Settings = {
   level: null,
   approach: "normal",
   repsByKm: false,
+  style: "fartlek",
 };
 
 const isDay = (d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6;
@@ -78,6 +88,7 @@ export function parseSettings(input: unknown): Settings | null {
   if (s.level !== null && !(LEVELS as readonly unknown[]).includes(s.level)) return null;
   if (!(APPROACHES as readonly unknown[]).includes(s.approach)) return null;
   if (typeof s.repsByKm !== "boolean") return null;
+  if (!(STYLE_IDS as readonly unknown[]).includes(s.style)) return null;
   const cross = new Map((s.crossDays as CrossDay[]).map((c) => [c.day, { day: c.day, min: c.min }]));
   for (const k of ["maxHr"] as const) if (s[k] !== null && !isHr(s[k])) return null;
   if (s.zones !== null) {
@@ -98,6 +109,7 @@ export function parseSettings(input: unknown): Settings | null {
     level: s.level as Level | null,
     approach: s.approach as Approach,
     repsByKm: s.repsByKm,
+    style: s.style as StyleId,
   };
 }
 
@@ -130,7 +142,11 @@ export interface Activity {
   forWorkout?: number | null;
 }
 
-export const WORKOUT_TYPES = ["easy", "long", "threshold", "intervals", "race", "cross", "strength", "rest"] as const;
+/**
+ * `fartlek`: a run at any pace the runner likes, varied along the way (docs/decisions/fartlek-training-styles.md): what weeks under
+ * 20 km get instead of a threshold session, and a session of one's own. Its load is reckoned as a tempo run's (`PLAN_IF`).
+ */
+export const WORKOUT_TYPES = ["easy", "long", "threshold", "intervals", "race", "fartlek", "cross", "strength", "rest"] as const;
 export type WorkoutType = (typeof WORKOUT_TYPES)[number];
 /**
  * What a cross-training session is (docs/decisions/fartlek-cross-sports.md): only a label and icon, except yoga, which
@@ -151,7 +167,7 @@ export function crossSportOf(typeKey: string): CrossSport {
 }
 
 export const KEY_TYPES: WorkoutType[] = ["long", "threshold", "intervals", "race"];
-export const RUN_WORKOUT_TYPES: WorkoutType[] = ["easy", "long", "threshold", "intervals", "race"];
+export const RUN_WORKOUT_TYPES: WorkoutType[] = ["easy", "long", "threshold", "intervals", "race", "fartlek"];
 
 /** A translatable message: the client turns `key` + `params` into text in the user's language. */
 export interface Msg { key: string; params?: Record<string, number | string> }

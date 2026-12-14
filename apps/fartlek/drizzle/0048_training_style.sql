@@ -1,0 +1,1 @@
+ALTER TABLE `user_settings` ADD `style` text DEFAULT 'fartlek' NOT NULL;

@@ -151,8 +151,9 @@ describe("suggestBlock", () => {
     // 25–35 km weeks: 3 × 8 while the volume is built; the lighter week 3 × 6.
     expect(reps({})).toEqual(["3x8", "3x8", "3x8", "3x6"]);
     const big = { kmBefore: [60, 62, 64], tolerance: { km: 64, peakKm: 64, peakWeek: "2026-11-09", weeksAgo: 1 }, ctl: 55, atl: 60, longestKm: 20 };
-    expect(reps(big)).toEqual(["3x8", "3x10", "3x12", "3x6"]);
-    expect(reps({ ...big, rung: 2 }).slice(0, 3)).toEqual(["3x12", "2x20", "4x8"]);
+    // Three run days can't hold a 70 km week, so the ladder climbs as far as the km they do hold (docs/decisions/fartlek-training-styles.md).
+    expect(reps(big)).toEqual(["3x8", "3x10", "3x10", "3x6"]);
+    expect(reps({ ...big, rung: 2 }).slice(0, 3)).toEqual(["3x10", "3x10", "4x8"]);
   });
 
   it("aims at a goal below the safe maximum, and says how short it falls above it", () => {
@@ -939,5 +940,18 @@ describe("known absence in a block (docs/decisions/fartlek-life-calendar.md)", (
 
   it("changes nothing without absence", () => {
     expect(withAway(seed(), [null, null, null, null])).toEqual(seed());
+  });
+});
+
+describe("fartlek under 20 km a week (docs/decisions/fartlek-training-styles.md)", () => {
+  it("gives a small week a fartlek instead of a threshold session, and a week from 20 km its threshold session", () => {
+    const small = suggestBlock(seed({ kmBefore: [12, 13, 14], tolerance: { km: 14, peakKm: 14, peakWeek: "2026-11-09", weeksAgo: 1 }, longestKm: 5, ctl: 15, atl: 15 }));
+    for (const w of small.weeks.filter((x) => x.targetKm < 20)) {
+      expect(w.items.some((it) => it.type === "threshold"), w.weekStart).toBe(false);
+      if (w.role === "build") expect(w.items.filter((it) => it.type === "fartlek"), w.weekStart).toHaveLength(1);
+    }
+    const big = suggestBlock(seed());
+    for (const w of big.weeks.filter((x) => x.targetKm >= 20)) expect(w.items.some((it) => it.type === "threshold" || it.type === "fartlek"), w.weekStart).toBe(true);
+    expect(big.weeks.filter((x) => x.targetKm >= 20).flatMap((w) => w.items).some((it) => it.type === "fartlek")).toBe(false);
   });
 });

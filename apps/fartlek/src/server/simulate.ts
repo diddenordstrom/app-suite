@@ -6,6 +6,7 @@
  *
  * Used by `npm run sim -w apps/fartlek -- <runner.json>` and by POST /api/sim.
  */
+import { createHash } from "node:crypto";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
@@ -16,7 +17,7 @@ import { thresholdReps, type SuggestItem } from "../shared/nextweek";
 import { plannedLoad } from "../shared/load";
 import type { BlockSuggestion, WeekRole } from "../shared/blockplan";
 import type { RaceRoad } from "../shared/raceplan";
-import { PAIN_AREAS, type CrossDay, type Workout } from "../shared/types";
+import { PAIN_AREAS, type Approach, type CrossDay, type Workout } from "../shared/types";
 import type { TuningOverrides } from "../shared/tuning";
 import { r1 } from "../shared/num";
 import { plannedKmOf } from "../shared/compliance";
@@ -63,6 +64,8 @@ export interface SimInput {
    * before the start), as a runner who plans the road ahead does. Default true: every session run as planned.
    */
   follow?: boolean;
+  /** The runner's approach, which sets the governor's profile (docs/decisions/fartlek-training-styles.md); normal by default. */
+  approach?: Approach;
 }
 
 export interface SimWeek {
@@ -70,8 +73,13 @@ export interface SimWeek {
   km: number; longKm: number | null;
   /** The planned time of the week's runs (seconds), each at the time that gives its planned load: km ÷ this is the mean planned pace. */
   runSecs: number;
-  /** The sessions as short codes: E8 easy, L21 long, T9 threshold [reps], G60 gym, X45 cross-training, ² a double. */
+  /** The sessions as short codes: E8 easy, L21 long, T9 threshold [reps], F6 fartlek, G60 gym, X45 cross-training, ² a double. */
   sessions: string;
+  /**
+   * Every planned item in full, for the golden net (docs/decisions/fartlek-training-styles.md): weekday, code, and a short
+   * hash of its steps, so a change in a warm-up or a rep shows even where the code stays the same.
+   */
+  plan: string;
   /** The deepest daily form in the week and the form the day after it, as shares of fitness, and fitness at its end. */
   formPct: number; endPct: number; ctl: number;
   /** Known absence in the week: each period's kind and its days in the week ("off4 easy3"); null = none. */
@@ -118,8 +126,12 @@ const code = (it: SuggestItem) => {
     const what = it.blueprint ? it.blueprint.split(":")[0] : reps ? `${reps.reps}x${Math.round(reps.min)}` : "";
     return `T${it.km}${what ? `[${what}]` : ""}${mark}`;
   }
+  if (it.type === "fartlek") return `F${it.km}${mark}`;
   return `${it.type === "long" ? "L" : "E"}${it.km}${it.type === "easy" && it.steps ? "s" : ""}${mark}`;
 };
+
+/** An item with its weekday (0 = Sunday) and its steps' hash: `3:T9[3x8]#a1b2c3`. */
+export const planCode = (it: SuggestItem) => `${weekday(it.date)}:${code(it)}${it.steps ? `#${createHash("sha1").update(JSON.stringify(it.steps)).digest("hex").slice(0, 6)}` : ""}`;
 
 export async function simulate(input: SimInput): Promise<SimResult> {
   const db = createDb(":memory:");
@@ -151,7 +163,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
   const runDays = input.runDays ?? [2, 4, 6, 0], longRunDay = input.longRunDay ?? 0;
   const thr = input.threshold ?? { pace: 270, hr: 170 };
   const settings = await get<Record<string, unknown>>("/api/settings");
-  await send("/api/settings", { ...settings, runDays, longRunDay, gymDays: input.gymDays ?? [], crossDays: input.crossDays ?? [], doubles: input.doubles ?? "off", maxHr: input.maxHr ?? null }, "PUT");
+  await send("/api/settings", { ...settings, runDays, longRunDay, gymDays: input.gymDays ?? [], crossDays: input.crossDays ?? [], doubles: input.doubles ?? "off", maxHr: input.maxHr ?? null, approach: input.approach ?? "normal" }, "PUT");
   for (const p of input.away ?? []) await send("/api/away", p);
   if (input.tuning) await send("/api/admin/tuning", { values: input.tuning }, "PUT");
   await send("/api/thresholds", { effectiveDate: addDays(start, -400), paceSecPerKm: thr.pace, hr: thr.hr });
@@ -234,7 +246,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
         phase: road?.weeks.find((x) => x.weekStart === w.weekStart)?.phase ?? null,
         km: r1(runs.reduce((a, it) => a + it.km, 0)), longKm: runs.filter((it) => it.type === "long").reduce<number | null>((m, it) => Math.max(m ?? 0, it.km), null),
         runSecs: Math.round(runs.filter((it) => it.km > 0).reduce((a, it) => a + secsFor(it), 0)),
-        sessions: w.items.map(code).join(" "), away: awayCode(input.away ?? [], w.weekStart), formPct: e ? Math.round(e.lowPct) : 0, endPct: e ? Math.round(e.formPct) : 0, ctl: e ? r1(e.ctl) : 0,
+        sessions: w.items.map(code).join(" "), plan: w.items.map(planCode).join(" "), away: awayCode(input.away ?? [], w.weekStart), formPct: e ? Math.round(e.lowPct) : 0, endPct: e ? Math.round(e.formPct) : 0, ctl: e ? r1(e.ctl) : 0,
         runKm: null, pain: 0, missed: 0,
       });
     });

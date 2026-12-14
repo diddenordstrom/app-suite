@@ -30,7 +30,7 @@ export function EasyBadge({ score }: { score: number | null }) {
 
 export const TYPE_COLOR: Record<Workout["type"], string> = {
   easy: "var(--chart-3)", long: "var(--chart-1)", threshold: "var(--chart-2)", intervals: "var(--chart-5)",
-  race: "var(--chart-4)", cross: "var(--muted-foreground)", strength: "var(--muted-foreground)", rest: "var(--border)",
+  race: "var(--chart-4)", fartlek: "var(--chart-4)", cross: "var(--muted-foreground)", strength: "var(--muted-foreground)", rest: "var(--border)",
 };
 
 /** Block kinds share the chart palette; the name or kind label is always shown too, never colour alone. */

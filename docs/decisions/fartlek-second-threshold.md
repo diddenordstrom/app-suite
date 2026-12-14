@@ -54,3 +54,5 @@ From plans and experience rather than controlled studies: one quality session an
 - **Step 4, double threshold days** (from about 110 km with doubles): not planned.
 - Whether 25 % holds up once real weeks have run on it, and whether 75 minutes is the right cap for easy runs at 100 km and more (Pfitzinger's general aerobic runs are 13–16 km, with one medium-long run of 18–24 km a week that this cap doesn't allow yet).
 - **Parked: "your limiter" from data.** A quiz-based app diagnoses a limiter (for example durability); Fartlek could diagnose it from data it already has (drift on long runs, the best-effort curve from short to long, volume) and let it pick undertröskel's rep lengths. A strong feature, waiting until the second session has been used.
+
+**Counted by load since 2026-12-13.** The undertröskel reps now count in the quality budget by their load (0.96² of threshold, not 0.96), and the shares follow the sessions' intensity classes for every training style, so two sessions fit from 55 km a week and three from 75 at 4:45/km (were 56 and 77). See [training styles](fartlek-training-styles.md), step 9.
