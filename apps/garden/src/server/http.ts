@@ -43,8 +43,11 @@ export async function readBody<T = any>(c: Context): Promise<T> {
 
 /** The query string; repeated keys become arrays. */
 export function getQuery(c: Context): Record<string, string | string[]> {
-  const all = c.req.queries();
-  return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.length === 1 ? v[0]! : v]));
+  const out: Record<string, string | string[]> = {};
+  for (const [k, v] of Object.entries(c.req.queries())) {
+    if (v) out[k] = v.length === 1 ? v[0]! : v;
+  }
+  return out;
 }
 
 /** Wraps a handler so a successful write is recorded in the household's activity log. */
