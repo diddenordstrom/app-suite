@@ -7,8 +7,18 @@
 @import "@homelab/ui/skymning.css";
 
 :root {
+  /*
+   * Colour roles (docs/decisions/fartlek-colour-roles.md). Each colour has one job:
+   *  - signature (coral): "now" and "you" only: today, the current week, your position, your race.
+   *    Never a status and never a fill behind a notice: then it reads as an error.
+   *  - danger: something went wrong or will be lost. success / warning: status only.
+   *  - primary (lavender): what can be pressed.
+   *  - zone / band / chart colours: what kind of effort, never good or bad.
+   * Notices and plain info sit on muted.
+   */
   --signature: light-dark(#e05a44, #ff8b77);
-  --signature-soft: light-dark(#fcdcd5, #5a2a24);
+  /* Soft in dark mode is dusk plum warmed by coral, not brick red, so a highlighted chip never looks like an alert. */
+  --signature-soft: light-dark(#fcdcd5, #45303b);
   --signature-foreground: light-dark(#962f20, #ffc2b6);
 
   --chart-1: light-dark(#7d68cc, #9085e9);

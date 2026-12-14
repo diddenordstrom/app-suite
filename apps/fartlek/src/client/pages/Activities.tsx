@@ -111,7 +111,8 @@ export function Activities() {
                   {a.isRun && !a.id.startsWith("manual:") && (
                     a.thresholdFlag
                       ? <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => flag.run(a.id, false)}>{t("threshold.title")} ✓</Button>
-                      : <Button variant="outline" className="h-7 px-2 text-xs" onClick={() => flag.run(a.id, true)}>{a.suggestedThreshold ? t("activity.flagSuggested") : t("activity.flag")}</Button>
+                      // Flagging is rare: the list offers it only where Fartlek thinks it was one; otherwise it is on the run's page.
+                      : a.suggestedThreshold && <Button variant="outline" className="h-7 px-2 text-xs" onClick={() => flag.run(a.id, true)}>{t("activity.flagSuggested")}</Button>
                   )}
                 </div>
               </li>

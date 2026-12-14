@@ -60,3 +60,16 @@ export function Dialog({ open, onClose, title, children, className, dismissable 
     document.body,
   );
 }
+
+/**
+ * A sheet's or dialog's main buttons, pinned to its bottom edge while the content above scrolls, so
+ * "Next" or "Save" is never below the fold. Use it as the last child of a (non-full-screen) Dialog.
+ */
+export function DialogActions({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cn(
+      "sticky bottom-[calc(-1rem-env(safe-area-inset-bottom))] z-10 -mx-4 mt-4 -mb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]",
+      className,
+    )}>{children}</div>
+  );
+}

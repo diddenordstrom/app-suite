@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Badge, IconButton } from "./ui";
 import { t } from "./i18n";
 
-type Tone = "success" | "warning" | "signature";
+type Tone = "success" | "warning" | "neutral";
 
 /**
  * One connection in Settings: a tile, the name with a status badge, one line on how it is doing, the one
@@ -30,9 +30,8 @@ export function ConnectionRow({ id, icon, title, badge, summary, action, open, o
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <h3 className="text-sm font-semibold">{title}</h3>
-            {badge && (badge.tone === "signature"
-              ? <span className="inline-flex rounded-full bg-signature-soft px-2 py-0.5 text-xs font-medium text-signature-foreground">{badge.label}</span>
-              : <Badge tone={badge.tone}>{badge.label}</Badge>)}
+            {/* A label (the source), not a status: neutral, so it never reads as an alert. */}
+            {badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
           </div>
           <div className="text-sm text-muted-foreground">{summary}</div>
         </div>

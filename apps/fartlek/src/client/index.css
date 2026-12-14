@@ -18,11 +18,11 @@
   .app-topbar { padding-top: calc(1.5rem + env(safe-area-inset-top)); }
 }
 
-/* Titles and big numbers: bold Geist instead of the suite's serif (Skymning, direction A, the "Djup" styles).
-   Unlayered, so it wins over theme.css's page-title rule and a component's font-medium. */
-.app-main { --font-display: var(--font-sans); }
-.app-main h1 { font-weight: 700; letter-spacing: -0.02em; }
-.app-main .font-display { font-weight: 700; letter-spacing: -0.01em; }
+/* Type has two voices (docs/decisions/fartlek-colour-roles.md): the serif (Newsreader) is the coach
+   talking, in page titles and verdicts like "Kör på!"; data is Geist with tabular figures. A display
+   number (font-display + tabular-nums) is data, so it is set in bold Geist. Unlayered, so it wins over
+   a component's font-medium. */
+.app-main .font-display.tabular-nums { font-family: var(--font-sans); font-weight: 700; letter-spacing: -0.01em; }
 
 /* A line of the "suggest week" simulation coming in. */
 @keyframes fadein {

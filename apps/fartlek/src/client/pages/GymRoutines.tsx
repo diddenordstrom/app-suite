@@ -47,13 +47,13 @@ export function GymRoutines() {
       <GymHeader />
       <ErrorText>{error}</ErrorText>
       {!data ? <div className="grid place-items-center py-10"><Spinner /></div> : <>
-        <Card className="space-y-2 bg-signature-soft text-signature-foreground">
+        <Card className="space-y-2">
           {draft ? <>
-            <div className="text-xs font-semibold">{t("gym.hub.inProgress")}</div>
+            <div className="text-xs font-semibold text-muted-foreground">{t("gym.hub.inProgress")}</div>
             <div className="text-lg font-semibold text-foreground">{draft.routineName ?? (draft.template ? t(`gym.template.${draft.template}`) : t("gym.free"))}</div>
             <Link to="/gym/session" className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">{t("gym.hub.continue")}</Link>
           </> : data.logged.length || data.garmin.length ? <>
-            <div className="text-xs font-semibold">{t("gym.hub.doneToday")} 💪</div>
+            <div className="text-xs font-semibold text-success">✓ {t("gym.hub.doneToday")}</div>
             {data.logged.map((s) => (
               <div key={s.id}>
                 <div className="text-lg font-semibold text-foreground">{sessionName(s)}</div>
@@ -72,7 +72,7 @@ export function GymRoutines() {
               : <Link to={activityPath(data.garmin[data.garmin.length - 1].id)} className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">{t("gym.hub.garminOpen")}</Link>}
             <Link to={`/gym/session?template=${data.suggested.id}`} className="block text-center text-sm font-semibold underline">{t("gym.hub.another")}</Link>
           </> : <>
-            <div className="text-xs font-semibold">{t("gym.hub.today")}</div>
+            <div className="text-xs font-semibold text-muted-foreground">{t("gym.hub.today")}</div>
             <div className="text-lg font-semibold text-foreground">{t(`gym.template.${data.suggested.id}`)} · {t(`gym.templateAbout.${data.suggested.id}`)}</div>
             <p className="text-sm">{whyText(data.suggested.why)}</p>
             {data.gaps.length > 0 && <p className="text-sm font-medium">{t("gym.hub.gaps", { list: gapList(data.gaps) })}</p>}

@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-14 · decision · Fartlek: one job per colour, the serif back for the coach's voice ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek redesign: depth, one main action, bold numbers, Home first ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Strategy and business notes move to a private repo ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek Wrapped: the loader's circle moves into the cover ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-14 · decision · Fartlek: card lift and text slide-out run together ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: Norsk tröskel, the second training style ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a fartlek instead of threshold under 20 km a week ([log/2026-12.md](log/2026-12.md))
-- 2026-12-13 · decision · Fartlek: three run days in a row keep their threshold session ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -36,6 +36,7 @@
 - [Fartlek blocks rise through the block and are scaled by bisection, and extra run days are offered only when they change the plan](decisions/fartlek-block-progression.md): Build weeks follow a ramp of the proven load (100 % → 105 % → 110 %) before a lighter week; a too-hard block is scaled down by bisection so it keeps rising; the long run is a share of the week that falls with volume; easy runs are at most half the long run; the tweakable values live in one table and the injury guards stay outside it; "add a run day" is asked only when a trial plan shows a free day helps _(decision · accepted · 2026-11-25)_
 - [Fartlek body weight and kcal per run](decisions/fartlek-body-weight.md): Weight is a history of weigh-ins (one per day, entered in the Home check-in or Settings); it drives a kcal estimate per run and a weight curve on Utveckling next to blocks and races _(decision · accepted · 2026-12-07)_
 - [Fartlek plan as a calendar subscription](decisions/fartlek-calendar-feed.md): A secret iCalendar link per user that Apple, Google and Outlook calendars poll; planned sessions and races as all-day events; why this before Strava or Apple Health _(decision · accepted · 2026-12-09)_
+- [Fartlek's colours have one job each, and the serif is the coach's voice](decisions/fartlek-colour-roles.md): Coral (signature) means "now / you" only, never a status or a notice; notices sit on muted; Newsreader returns for titles and verdicts while numbers stay bold Geist with tabular figures _(decision · accepted · 2026-12-14)_
 - [Fartlek connections, FIT upload and data sources beyond Garmin](decisions/fartlek-connectors.md): Settings has one Connections section, one row per service in two groups (runs in, workouts out); how an uploaded FIT file becomes an activity and merges with Garmin's copy; intervals.icu as a stand-in source for Garmin; Strava and Apple Health later _(decision · accepted · 2026-12-09)_
 - [Fartlek's cross-training sessions name their sport, and every session type has an icon](decisions/fartlek-cross-sports.md): A planned cross session can be swim, bike, elliptical, row, ski, yoga or other; it is only a label and icon except yoga, which carries no load; plan and activity lists show a line icon in the type's colour instead of a dot _(decision · accepted · 2026-12-07)_
 - [Fartlek's redesign starts with depth: round cards, one main action, bold numbers, beginning with Home](decisions/fartlek-depth-redesign.md): Cards lift with shadows instead of hairlines (24px corners in Fartlek), each card has at most one full-width pill as its main action, quick actions sit in a row of round buttons, titles and numbers are bold Geist instead of the serif; packages/ui and Home first, one page per change _(decision · accepted · 2026-12-14)_

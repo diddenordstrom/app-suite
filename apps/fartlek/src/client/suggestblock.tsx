@@ -4,7 +4,7 @@ import { phaseWarnings, type RacePaceView } from "@/shared/racephase";
 import { api, useFreshApi } from "./http";
 import { t, tn, WEEKDAY_LONG } from "./i18n";
 import { useFmt, useSettings } from "./prefs";
-import { Badge, Button, Dialog, ErrorText, Field, Input, Select, Spinner, cn } from "./ui";
+import { Badge, Button, Dialog, DialogActions, ErrorText, Field, Input, Select, Spinner, cn } from "./ui";
 import { blockName, fmtDay } from "./bits";
 import { MoreDays, PILL, signed, signedInt, SimLines, skipVerdict, type Line, type Tone } from "./suggestweek";
 import { BlockWarnings, useBlockWeeks, WeekEditor } from "./blockeditor";
@@ -174,10 +174,10 @@ function DaysStep({ onBack, onNext }: { onBack: () => void; onNext: (changed: bo
         <li>{t("bx.saved")}</li>
       </ul>
       <ErrorText>{err}</ErrorText>
-      <div className="flex justify-end gap-2">
+      <DialogActions>
         <Button variant="outline" onClick={onBack} disabled={busy}>← {t("be.back")}</Button>
         <Button onClick={() => void next()} disabled={busy || !weekDaysValid(days)}>{busy ? <Spinner /> : t("blk.button")}</Button>
-      </div>
+      </DialogActions>
     </div>
   );
 }
@@ -316,10 +316,10 @@ function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, m
         </div>
       </fieldset>
 
-      <div className="flex justify-end gap-2">
+      <DialogActions>
         <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
         <Button onClick={onNext} disabled={loading}>{loading ? <Spinner /> : mode === "suggest" ? `${t("be.next")} →` : `${t("be.mode.own")} →`}</Button>
-      </div>
+      </DialogActions>
     </div>
   );
 }
@@ -623,12 +623,12 @@ function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onClose, onRes
           </ul>
         </details>
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <DialogActions>
         {replaces > 0 && <span className="text-xs text-muted-foreground">{tn("blk.replaces", replaces)}</span>}
         {onBack ? <Button variant="outline" onClick={onBack}>← {t("be.back")}</Button> : <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>}
         {edited && <Button variant="outline" onClick={onReset}>{t("next.restore")}</Button>}
         <Button onClick={onApply} disabled={busy || !weeks.some((w) => w.length)}>{busy ? <Spinner /> : applyLabel}</Button>
-      </div>
+      </DialogActions>
     </div>
   );
 }

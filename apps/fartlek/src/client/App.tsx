@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation, type RouteObject } from "react-router-dom";
 import { ActiveGymBar } from "./gympill";
 import { AppShell, Badge, Button, Card, DemoBanner, DemoSignIn, Logo, WhatsNew, type NavItem } from "./ui";
@@ -40,12 +40,12 @@ const RunnerIcon = () => (
 const GymIcon = () => <Icon d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12" />;
 
 /** The gym tab sits between Activities and Statistics, only for a runner who uses the gym (gymlog.ts, useGymUser). */
-const nav = (gym: boolean): NavItem[] => [
+const nav = (gym: boolean, statsNew: boolean): NavItem[] => [
   { to: "/", tour: "nav-home", label: t("nav.home"), icon: <Icon d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /> },
   { to: "/plan", tour: "nav-plan", label: t("nav.plan"), icon: <Icon d="M4 5h16v15H4zM4 9h16M8 3v4M16 3v4" /> },
   { to: "/activities", tour: "nav-activities", label: t("nav.activities"), icon: <RunnerIcon /> },
   ...(gym ? [{ to: "/gym", tour: "nav-gym", label: t("nav.gym"), icon: <GymIcon /> }] : []),
-  { to: "/stats", tour: "nav-stats", label: t("nav.stats"), badge: t("nav.new"), icon: <Icon d="M4 20V10M10 20V4M16 20v-7M22 20H2" /> },
+  { to: "/stats", tour: "nav-stats", label: t("nav.stats"), badge: statsNew ? t("nav.new") : undefined, icon: <Icon d="M4 20V10M10 20V4M16 20v-7M22 20H2" /> },
   { to: "/settings", tour: "nav-settings", label: t("nav.settings"), icon: <GearIcon className="size-5" />, desktopOnly: true },
 ];
 
@@ -89,7 +89,8 @@ export function App() {
           <div className="space-y-2 text-xs text-muted-foreground">
             {devMode && <Badge tone="warning">{t("shell.devMode")}</Badge>}
             {demoMode ? <Badge tone="signature">{t("demo.mode")}</Badge> : <div>{user.name ?? user.email}</div>}
-            {!devMode && <Button variant="outline" className="h-8 w-full" onClick={logout}>{demoMode ? t("demo.end") : t("settings.signOut")}</Button>}
+            {/* Signing out is rare: a quiet link, not a button with the weight of a main action. */}
+            {!devMode && <Button variant="ghost" className="h-7 w-fit px-2 -ml-2 text-xs text-muted-foreground hover:text-foreground" onClick={logout}>{demoMode ? t("demo.end") : t("settings.signOut")}</Button>}
           </div>
         }
       >
@@ -109,7 +110,21 @@ export function App() {
 function Shell({ footer, children }: { footer: ReactNode; children: ReactNode }) {
   const { settings, loaded } = useSettings();
   const gym = useGymUser(settings.gymDays, loaded);
-  return <AppShell title="Fartlek" logo={Logo} nav={nav(gym)} mainClassName="max-w-7xl" viewTransition footer={footer}>{children}</AppShell>;
+  const statsNew = useNewUntilSeen("/stats");
+  return <AppShell title="Fartlek" logo={Logo} nav={nav(gym, statsNew)} mainClassName="max-w-7xl" viewTransition footer={footer}>{children}</AppShell>;
+}
+
+/** A "New" tag that stays until the runner has opened the page once (per device). */
+function useNewUntilSeen(path: string): boolean {
+  const key = `fartlek.seen:${path}`;
+  const { pathname } = useLocation();
+  const [seen, setSeen] = useState(() => { try { return localStorage.getItem(key) === "1"; } catch { return false; } });
+  useEffect(() => {
+    if (seen || !pathname.startsWith(path)) return;
+    try { localStorage.setItem(key, "1"); } catch { /* private mode: the tag just stays */ }
+    setSeen(true);
+  }, [pathname, path, key, seen]);
+  return !seen;
 }
 
 function NotFound() {

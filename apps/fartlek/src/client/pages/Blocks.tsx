@@ -175,7 +175,7 @@ function BlockCard({ block, today, onChange, onReplan, onWeeks }: { block: Block
           {block.form?.running && block.form.start && block.form.end && (
             <div className="mt-1 text-xs tabular-nums text-muted-foreground">{t("block.formNow", { from: signedForm(block.form.start.value), to: signedForm(block.form.end.value) })}</div>
           )}
-          {s.reasons.length > 0 && <div className="mt-1 text-xs text-muted-foreground">{s.reasons.map((r) => tm({ ...r, params: { unit: fmt.unit, ...r.params } })).join(" · ")}</div>}
+          {s.reasons.length > 0 && <div className="mt-1 text-xs text-muted-foreground">{s.reasons.map((r) => tm({ ...r, params: { unit: fmt.unit, ...numParams(r.params, fmt.num) } })).join(" · ")}</div>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canReplan && <Button variant={offTarget ? "primary" : "outline"} className="h-9" onClick={onReplan}>{t("rp.button")}</Button>}
@@ -332,4 +332,9 @@ function ChangeDialog({ block, onClose, onSaved }: { block: BlockWithSummary; on
       )}
     </Dialog>
   );
+}
+
+/** A reason's numbers in the reader's format (decimal comma in Swedish), not the engine's "112.2". */
+function numParams(p: Record<string, number | string> | undefined, num: (n: number) => string): Record<string, number | string> {
+  return Object.fromEntries(Object.entries(p ?? {}).map(([k, v]) => [k, typeof v === "number" && !Number.isInteger(v) ? num(v) : v]));
 }

@@ -121,7 +121,7 @@ export function Score({ data }: { data: HomeData }) {
           <h2>{t("form.title")}</h2>
           <span className="ml-auto"><CardInfoButton label={t("today.why", { score })} /></span>
         </div>
-        <div className={`font-display text-[22px] leading-7 ${tone}`}>{t(`form.${verdict}`)}</div>
+        <div className={`font-display text-[24px] leading-7 italic ${tone}`}>{t(`form.${verdict}`)}</div>
         {veto && <p className="text-sm font-medium">{t("form.veto", { level: painLevel })}</p>}
         <p className={`text-sm ${verdict === "fine" ? "text-muted-foreground" : "font-medium"}`}>{verdict === "fine" ? t("form.allGood") : t(`verdict.${verdict}`)}</p>
       </div>

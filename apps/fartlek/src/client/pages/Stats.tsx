@@ -432,7 +432,7 @@ function PeriodCard({ data, cmp, choice, ctx, mode, sides, onChoose, onStep }: {
         <div className="flex flex-wrap gap-1.5 text-xs font-medium">
           {data.threshold && <span className="inline-flex h-[26px] items-center rounded-full bg-muted px-2.5 text-muted-foreground">{t("stats.gapChip")}</span>}
           {data.target && (
-            <span className="inline-flex h-[26px] items-center rounded-full bg-signature-soft px-2.5 text-signature-foreground">
+            <span className="inline-flex h-[26px] items-center rounded-full bg-muted px-2.5 text-muted-foreground">
               {t("stats.targetChip", { pace: fmt.pace(data.target.pace), race: data.target.raceName })}
             </span>
           )}

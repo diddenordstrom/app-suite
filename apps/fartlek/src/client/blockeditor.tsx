@@ -167,7 +167,7 @@ function WeekHead({ b, i, ev, plan, deepest, editable, onRemove, compact, label 
             {(b.seed.recovery || b.roles.includes("recovery")) && <option value="recovery">{t("block.kind.recovery")}</option>}
           </select>
         ) : b.roles[i] !== "build" && <Badge className={b.roles[i] === "race" ? "bg-signature-soft text-signature-foreground" : undefined}>{t(ROLE_LABEL[b.roles[i]])}</Badge>}
-        {deepest && <Badge className="bg-signature-soft text-signature-foreground">{t("blk.b.deepest")}</Badge>}
+        {deepest && <Badge>{t("blk.b.deepest")}</Badge>}
         {plan?.reentry && b.roles[i] === "build" && <Badge>{t("blk.b.reentry")}</Badge>}
       </div>
       {e.longKm > 0 && (

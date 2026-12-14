@@ -3,7 +3,7 @@ export * from "./forms";
 export * from "./AppShell";
 export * from "./charts";
 export { ChartCard, type ChartHeadline, type KeyStat } from "./chartcard";
-export { Dialog } from "./Dialog";
+export { Dialog, DialogActions } from "./Dialog";
 export { InfoTip } from "./InfoTip";
 export { LiftCard, type LiftSlots } from "./liftcard";
 export { CardInfoButton, useLift } from "./liftinfo";

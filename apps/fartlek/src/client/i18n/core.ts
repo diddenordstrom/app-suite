@@ -107,8 +107,8 @@ export const en = {
 
 
   "easy.title": "Share of time at easy effort",
-  "easy.badge": "✓ Easy run · {pct}%",
-  "easy.badgeNot": "Not easy · {pct}%",
+  "easy.badge": "✓ Easy · {pct}% at easy effort",
+  "easy.badgeNot": "Not easy · {pct}% at easy effort",
 
   "ago.never": "never",
   "ago.now": "just now",
@@ -375,7 +375,7 @@ export const sv: Record<keyof typeof en, string> = {
   "home.lastRun": "Senaste passet",
   "home.noRuns": "Inga löppass än.",
 
-  "status.on_track": "I fas",
+  "status.on_track": "Enligt plan",
   "status.behind": "Lite efter",
   "status.overreaching": "Över planen",
   "status.in_progress": "Pågår",
@@ -425,8 +425,8 @@ export const sv: Record<keyof typeof en, string> = {
 
 
   "easy.title": "Andel tid på lugn ansträngning",
-  "easy.badge": "✓ Lugnt pass · {pct} %",
-  "easy.badgeNot": "Inte lugnt · {pct} %",
+  "easy.badge": "✓ Lugnt · {pct} % i lugn zon",
+  "easy.badgeNot": "Inte lugnt · {pct} % i lugn zon",
 
   "ago.never": "aldrig",
   "ago.now": "nyss",

@@ -2,7 +2,7 @@ import { useEffect, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, useAction, useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
-import { BusyButton, Button, Card, ErrorText, Field, Input, Dialog, SegmentedControl, Select, Spinner, cn } from "../ui";
+import { BusyButton, Button, Card, ErrorText, Field, Input, Dialog, DialogActions, SegmentedControl, Select, Spinner, cn } from "../ui";
 import { BLOCK_COLOR, OutcomeBadge, activityTypeName, blockName, fmtDay, skipReason, workoutText } from "../bits";
 import { BlockView } from "./Blocks";
 import { TypeIcon, workoutIconKey } from "../typeicon";
@@ -302,7 +302,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
             <div key={d} onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e, d)}
               onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a, input, select, [role=button]")) onOpen(null, d); }}
               className={cn("group flex cursor-pointer min-h-12 gap-2 border-b border-border p-1.5 last:rounded-b-lg last:border-b-0 md:block md:min-h-28 md:border-b-0 md:last:rounded-bl-none md:last:rounded-tr-lg",
-                out && "bg-muted/40", gone && "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)]", d === data.today && "bg-signature-soft/60")}>
+                out && "bg-muted/40", gone && "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)]", d === data.today && "bg-card shadow-[inset_0_0_0_1.5px_var(--signature)]")}>
               <div className="flex w-14 shrink-0 items-start justify-between md:mb-1 md:w-auto">
                 <span className={cn("text-xs", d === data.today ? "font-semibold text-signature-foreground" : "text-muted-foreground")}>
                   <span className="md:hidden">{WEEKDAY_SHORT[weekday(d)]} </span>{Number(d.slice(8))}
@@ -487,10 +487,6 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
         <Field label={t("session.notes")} hint={t("session.notesHint")}>
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
         </Field>
-        <div className="flex flex-wrap gap-2">
-          <BusyButton busy={save.busy} disabled={canHaveSteps && parsedSteps.errors.length > 0} onClick={() => save.run()}>{workout ? t("common.save") : t("session.add")}</BusyButton>
-          <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
-        </div>
 
         {workout && session && (
           <div className="space-y-3 border-t border-border pt-3">
@@ -558,6 +554,11 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
         )}
         <ErrorText>{err}</ErrorText>
       </div>
+      {/* Save stays pinned to the bottom while the sheet scrolls; the session's other actions are above it. */}
+      <DialogActions className="justify-start">
+        <BusyButton busy={save.busy} disabled={canHaveSteps && parsedSteps.errors.length > 0} onClick={() => save.run()}>{workout ? t("common.save") : t("session.add")}</BusyButton>
+        <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
+      </DialogActions>
     </Dialog>
   );
 }
