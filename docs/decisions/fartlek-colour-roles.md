@@ -30,6 +30,7 @@ Settled on 2026-12-14, after a UX review of the whole app (desktop and phone). T
 - The activity list offers "Markera som tröskelpass" only on runs Fartlek suggests; flagging otherwise lives on the run's page.
 - The "Ny" tag on Statistik goes once the page has been opened on that device.
 - Signing out is a quiet link in the sidebar instead of a full-width button.
+- The demo banner (all apps) is a notice, so it sits on muted.
 - `DialogActions` ([Dialog.tsx](../../packages/ui/src/Dialog.tsx)) pins a sheet's main buttons to its bottom edge; used in Skapa block and the session sheet.
 
 ## Open
