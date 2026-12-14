@@ -94,7 +94,7 @@ export function WeekDaysEditor({ value, onChange, weekStart }: { value: WeekDays
       {value.gymDays.length > 0 && (
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-sm">
           <span className="font-medium">{t("wd.doubles")}</span>
-          <Select className="h-9 w-auto" value={value.doubles} onChange={(e) => onChange({ ...value, doubles: e.target.value as WeekDays["doubles"] })}>
+          <Select className="h-9 w-full min-w-0 max-w-full" value={value.doubles} onChange={(e) => onChange({ ...value, doubles: e.target.value as WeekDays["doubles"] })}>
             {(["off", "gym", ...(value.crossDays.length ? ["all"] : []), "runs"] as WeekDays["doubles"][]).map((m) => <option key={m} value={m}>{t(`wd.doubles.${m}`)}</option>)}
           </Select>
           <span className="basis-full text-xs text-muted-foreground">{t("wd.doublesHint")}</span>
