@@ -8,7 +8,7 @@ updated: 2026-12-14
 
 # Fartlek privacy: what is stored, export and account deletion
 
-Settled on 2026-12-09, ahead of the [closed beta](fartlek-beta.md): once people outside the owner's circle connect a watch, Fartlek holds their health data and the GDPR applies in full.
+Settled on 2026-12-09, ahead of a closed beta (planned in the private notes): once people outside the owner's circle connect a watch, Fartlek holds their health data and the GDPR applies in full.
 
 ## Decision
 
