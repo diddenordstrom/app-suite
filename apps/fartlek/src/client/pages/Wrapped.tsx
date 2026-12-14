@@ -75,7 +75,7 @@ export function Wrapped() {
   }, [lapsDone, reduce]);
   const ready = loaded && (lapsDone || reduce);
   return (
-    <div className="fixed inset-0 z-[80] bg-background font-sans text-foreground" style={{ colorScheme: "dark" }} role="dialog" aria-modal="true" aria-label={t("wr.title")}>
+    <div className="wr-dark fixed inset-0 z-[80] bg-background font-sans text-foreground" role="dialog" aria-modal="true" aria-label={t("wr.title")}>
       {!ready ? <CircleLoader year={data?.year ?? new Date().getFullYear()} emblem={emblem} yearRef={year} /> : data && !data.empty ? <Timeline w={data} handoff={reduce ? null : handoff} onClose={() => navigate("/")} /> : (
         <div className="grid h-full place-items-center p-8 text-center">
           <div className="space-y-4">

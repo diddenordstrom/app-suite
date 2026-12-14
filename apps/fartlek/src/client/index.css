@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@homelab/ui/theme.css";
 @import "./ui/tokens.css";
+@import "./ui/wrapped-dark.css";
 
 /* fartlek-only tokens: the sequential intensity ramp. */
 @theme inline {
