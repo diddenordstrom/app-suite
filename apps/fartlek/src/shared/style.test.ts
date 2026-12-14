@@ -69,7 +69,8 @@ describe("training styles", () => {
       const days = s.quality.steps.map((x) => x.minDays);
       expect(days).toEqual([...days].sort((a, b) => a - b));
       for (const q of s.quality.sessions) expect(q.ladder.length, q.id).toBeGreaterThan(0);
-      expect(s.rhythm.buildWeeks).toBeGreaterThan(0);
+      expect(s.rhythm.buildWeeks).toBeGreaterThanOrEqual(0);
+      expect(s.rhythm.options.length).toBeGreaterThan(0);
       // The knobs are tuning values inside their ranges: parseTuning refuses any outside.
       expect(parseTuning(s.knobs)).not.toBeNull();
       // Plain data: survives a round trip through JSON, so a runner's own style can be stored.
@@ -94,14 +95,15 @@ describe("the distributor reads a style, not code", () => {
   const week = (role: WeekRole, runDays: number, km = 60) => qualityWeek({ seed, v: { km, cap: km, reentry: false, lighter: role !== "build", role } as Volume,
     fullKm: km, runDays, longKm: 18, maxKm: null, phase: null, gate: { gated: false, short: false }, style: own }, progressOf(seed));
   it("plans the style's own sessions from its own run days", () => {
-    expect(week("build", 4)).toMatchObject({ thr: [{ reps: 6, min: 5 }], sub: { reps: 10, min: 2 }, short: null });
-    expect(week("build", 3)).toMatchObject({ thr: [{ reps: 6, min: 5 }], sub: null });
+    // Controlled sessions are planned as undertröskel, in the style's order.
+    expect(week("build", 4)).toMatchObject({ thr: [], sub: { reps: 6, min: 5 }, short: { reps: 10, min: 2 } });
+    expect(week("build", 3)).toMatchObject({ thr: [], sub: { reps: 6, min: 5 }, short: null });
     expect(week("lighter", 4)).toMatchObject({ thr: [{ reps: 4, min: 4 }], sub: null });
   });
   it("climbs the style's ladder week by week", () => {
     const p = progressOf(seed);
     const at = () => qualityWeek({ seed, v: { km: 60, cap: 60, reentry: false, lighter: false, role: "build" } as Volume, fullKm: 60, runDays: 3, longKm: 18,
-      maxKm: null, phase: null, gate: { gated: false, short: false }, style: own }, p).thr[0];
+      maxKm: null, phase: null, gate: { gated: false, short: false }, style: own }, p).sub!;
     expect([at(), at(), at()].map((x) => `${x.reps}x${x.min}`)).toEqual(["6x5", "5x6", "5x6"]);
   });
 });

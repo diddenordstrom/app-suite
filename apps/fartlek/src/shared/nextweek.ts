@@ -846,6 +846,8 @@ export interface Shape {
   sub?: Thr | null;
   /** Step 3's short undertröskel reps, placed last; null or left out = none. */
   short?: Thr | null;
+  /** More controlled sessions after those (a style with three or more of them, docs/decisions/fartlek-training-styles.md). */
+  extra?: Thr[];
   /** Most km any session may have (the 30-day rule); null = no limit. */
   maxKm?: number | null;
   /** One easy run, the one furthest from the long run, is a fartlek (a small week's session instead of quality). */

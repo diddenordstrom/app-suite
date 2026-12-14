@@ -53,16 +53,19 @@ const pctText = (g: number | null) => (g == null ? "" : `${signedInt(g * 100)} %
 const lastWeekOf = (seed: Pick<BlockSeed, "startWeek" | "weeks">) => addDays(seed.startWeek, (seed.weeks - 1) * 7);
 
 /** The rhythm of a block: build weeks, then one lighter week. 1:1 needs the engine told (`rhythm=1:1`): it has no lighter week under three. */
-type Rhythm = "1:1" | "2:1" | "3:1" | "4:1";
+type Rhythm = "1:1" | "2:1" | "3:1" | "4:1" | "form";
+/** A block with no fixed rhythm (a style that rests by form, docs/decisions/fartlek-training-styles.md) is this many weeks. */
+const FORM_BLOCK_WEEKS = 4;
 /** The rhythms the runner's training style offers (shared/style.ts), as build weeks before the lighter one. */
-const rhythmsOf = (style: StyleId): { r: Rhythm; build: number }[] => styleById(style).rhythm.options.map((build) => ({ r: `${build}:1` as Rhythm, build }));
-const buildOf = (r: Rhythm) => Number(r.split(":")[0]);
+const rhythmsOf = (style: StyleId): { r: Rhythm; build: number }[] => styleById(style).rhythm.options.map((build) => ({ r: build === 0 ? "form" : `${build}:1` as Rhythm, build }));
+/** Build weeks before the lighter one; "form" counts as a block of `FORM_BLOCK_WEEKS`, its lighter weeks wherever form puts them. */
+const buildOf = (r: Rhythm) => (r === "form" ? FORM_BLOCK_WEEKS - 1 : Number(r.split(":")[0]));
 type Mode = "suggest" | "own";
 
 export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void; onApplied: (a: BlockApplied) => void }) {
   // A careful runner (the start wizard's profile) starts from 2:1.
   const { settings: prefs } = useSettings();
-  const [rhythm, setRhythm] = useState<Rhythm>(prefs.approach !== "normal" ? "2:1" : "3:1");
+  const [rhythm, setRhythm] = useState<Rhythm>(styleById(prefs.style).rhythm.buildWeeks === 0 ? "form" : prefs.approach !== "normal" ? "2:1" : "3:1");
   // Weeks added by the tired-start prompt: a lighter week first, then the rhythm in full.
   const [extra, setExtra] = useState(0);
   const [start, setStart] = useState<ISODate | null>(null);
@@ -281,13 +284,13 @@ function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, m
               <label key={r} className={cn("flex cursor-pointer flex-col gap-2 rounded-lg border bg-card p-3", on ? "border-primary ring-1 ring-primary" : "border-border")}>
                 <span className="flex items-center gap-2">
                   <input type="radio" name="rhythm" checked={on} onChange={() => onRhythm(r)} className="accent-[var(--primary)]" />
-                  <span className="font-semibold">{r}</span>
-                  <span className="whitespace-nowrap text-xs text-muted-foreground">{tn("be.weeksN", build + 1)}</span>
+                  <span className="font-semibold">{r === "form" ? t("be.rhythm.formName") : r}</span>
+                  <span className="whitespace-nowrap text-xs text-muted-foreground">{tn("be.weeksN", r === "form" ? FORM_BLOCK_WEEKS : build + 1)}</span>
                   {r === "3:1" && <Badge className="ml-auto">{t("be.rhythm.common")}</Badge>}
                 </span>
                 <span aria-hidden className="flex h-6 items-end gap-0.5">
-                  {Array.from({ length: build }, (_, i) => <span key={i} className="flex-1 rounded-sm bg-signature" style={{ height: `${50 + i * 20}%` }} />)}
-                  <span className="flex-1 rounded-sm bg-signature opacity-45" style={{ height: "40%" }} />
+                  {Array.from({ length: r === "form" ? FORM_BLOCK_WEEKS : build }, (_, i) => <span key={i} className="flex-1 rounded-sm bg-signature" style={{ height: `${50 + i * 20}%` }} />)}
+                  {r !== "form" && <span className="flex-1 rounded-sm bg-signature opacity-45" style={{ height: "40%" }} />}
                 </span>
                 <span className="text-xs text-muted-foreground">{t(`be.rhythm.${r.replace(":", "")}` as "be.rhythm.31")}</span>
               </label>

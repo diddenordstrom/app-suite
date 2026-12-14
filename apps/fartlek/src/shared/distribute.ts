@@ -10,7 +10,7 @@ import { addStrides, daysFor, daysOf, DOUBLE, doubleDays, easyFloorKm, easyMaxKm
   tempoLong, thresholdSteps, type PhaseItem, type Shape as WeekShape, type SuggestItem, type Thr, type WeekSeed } from "./nextweek";
 import { addDays, weekday, type ISODate } from "./dates";
 import { half, r1 } from "./num";
-import { canSpace, intensityOf, loadKm, mayPrecedeLong, RECOVERY_RUN } from "./guards";
+import { canSpace, intensityOf, loadKm, mayPrecedeLong, RECOVERY_RUN, type IntensityClass } from "./guards";
 import { THRESHOLD_WARM_COOL_MIN, type StepRefs, type WorkoutSteps } from "./steps";
 import { blueprintById, blueprintTag, compileSlot, type BlueprintId, type PhaseSlot, type PhaseWeek } from "./blueprints";
 import { RACE_PHASE } from "./racephase";
@@ -98,12 +98,17 @@ export const progressOf = (seed: Pick<BlockSeed, "rung" | "subRung" | "shortRung
   base: { threshold: seed.rung, sub: seed.subRung ?? 0, short: seed.shortRung ?? 0 }, next: {}, steps: { ...(seed.phase?.steps ?? {}) },
 });
 const wantOf = (style: Style, p: Progress, id: string) => Math.min((p.base[id] ?? 0) + (p.next[id] ?? 0), topOf(style, id));
-/** The main session's next rung, climbed: a one-session week takes it whether or not the budget then steps it down. */
-function takeMain(style: Style, p: Progress): Thr {
-  const id = style.quality.steps[0].sessions[0];
+/**
+ * The main session's next rung, climbed: a one-session week takes it whether or not the budget then steps it down. A hard main
+ * session is fitted to the budget later (`withinQuality`); a controlled one is stepped down here, never under its first rung.
+ */
+function takeMain(style: Style, p: Progress, km: number, refs: StepRefs): { r: Thr; cls: IntensityClass } {
+  const id = style.quality.steps[0].sessions[0], cls = sessionOf(style, id).intensity;
   const at = (p.base[id] ?? 0) + (p.next[id] ?? 0);
   p.next[id] = (p.next[id] ?? 0) + 1;
-  return ladderRung(style, id, at);
+  if (cls === "hard") return { r: ladderRung(style, id, at), cls };
+  const fit = fitStep(style, { minDays: 0, sessions: [id], stepDown: [id] }, { [id]: at }, km, refs);
+  return { r: ladderRung(style, id, fit?.[id] ?? 0), cls };
 }
 
 /**
@@ -156,10 +161,11 @@ export interface QualityCtx {
  * blueprints; a race week's sharpener; a lighter week's session; else the most sessions the run days and the budget hold
  * (docs/decisions/fartlek-second-threshold.md). Moves `p` on: a rung only counts as climbed when the week got it, not a step down.
  */
-export function qualityWeek(c: QualityCtx, p: Progress): { thr: Thr[]; sub: Thr | null; short: Thr | null; phased?: WeekShape["phase"] } {
+export function qualityWeek(c: QualityCtx, p: Progress): QualityOut {
   const style = c.style ?? activeStyle();
   const { seed, v } = c;
-  if (c.gate.gated) return { thr: c.gate.short ? [{ ...style.quality.lighter }] : [], sub: null, short: null };
+  const lighter = { r: { ...style.quality.lighter }, cls: style.quality.lighterIntensity ?? ("hard" as IntensityClass) };
+  if (c.gate.gated) return routed(c.gate.short ? [lighter] : []);
   if (c.phase && seed.phase) {
     // The phase's sessions: a held one (a share of the step) only in a lighter or taper week; where the week or the day can't hold
     // the blueprint (or its fallback) the plain session of the week stays instead, so the runner always gets a week.
@@ -177,11 +183,11 @@ export function qualityWeek(c: QualityCtx, p: Progress): { thr: Thr[]; sub: Thr 
     const phased = { long: l ? item(l) : null, quality: q ? [{ ...item(q), ...(qSlot?.day ? { date: qSlot.day } : {}) }] : [] };
     // A quality session of the phase takes the threshold session's place, the ladder stays as a third from `highKm` a week.
     const third = v.role === "build" && c.fullKm >= RACE_PHASE.highKm && c.runDays >= NEXT.secondMinDays;
-    const thr = q || (!qSlot && !c.phase.quality) ? (third ? [takeMain(style, p)] : []) : v.lighter ? [{ ...style.quality.lighter }] : [takeMain(style, p)];
-    return { thr, sub: null, short: null, phased };
+    const list = q || (!qSlot && !c.phase.quality) ? (third ? [takeMain(style, p, v.km, seed.refs)] : []) : v.lighter ? [lighter] : [takeMain(style, p, v.km, seed.refs)];
+    return routed(list, phased);
   }
-  if (v.role === "race") return { thr: [{ ...RACE_SHARPEN }], sub: null, short: null };
-  if (v.lighter) return { thr: [{ ...style.quality.lighter }], sub: null, short: null };
+  if (v.role === "race") return routed([{ r: { ...RACE_SHARPEN }, cls: "hard" }]);
+  if (v.lighter) return routed([lighter]);
   // The step with the most sessions the run days allow and the week holds; else the main ladder alone.
   const steps = style.quality.steps.filter((s) => s.sessions.length > 1 && c.runDays >= s.minDays).sort((a, b) => b.minDays - a.minDays);
   for (const step of steps) {
@@ -200,10 +206,16 @@ export function qualityWeek(c: QualityCtx, p: Progress): { thr: Thr[]; sub: Thr 
       p.base[last] = step.resume ?? 0;
       p.next[last] = 0;
     } else if (at[last] === wants[last]) p.next[last] = (p.next[last] ?? 0) + 1;
-    const [main, ...more] = step.sessions.map((id) => ladderRung(style, id, at[id]));
-    return { thr: [main], sub: more[0] ?? null, short: more[1] ?? null };
+    return routed(step.sessions.map((id) => ({ r: ladderRung(style, id, at[id]), cls: sessionOf(style, id).intensity })));
   }
-  return { thr: [takeMain(style, p)], sub: null, short: null };
+  return routed([takeMain(style, p, v.km, seed.refs)]);
+}
+
+/** The week's quality sessions by how hard they are: hard ones as threshold sessions, controlled ones as undertröskel (in order). */
+export interface QualityOut { thr: Thr[]; sub: Thr | null; short: Thr | null; extra: Thr[]; phased?: WeekShape["phase"] }
+function routed(list: { r: Thr; cls: IntensityClass }[], phased?: WeekShape["phase"]): QualityOut {
+  const hard = list.filter((x) => x.cls === "hard").map((x) => x.r), soft = list.filter((x) => x.cls !== "hard").map((x) => x.r);
+  return { thr: hard, sub: soft[0] ?? null, short: soft[1] ?? null, extra: soft.slice(2), ...(phased ? { phased } : {}) };
 }
 
 /* ---------- A week's sessions on its days (step 5) ---------- */
@@ -283,6 +295,7 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
     ...shape.thr.map((s) => ({ steps: thresholdFor(s, seed.refs, qMax), blueprint: "" })),
     ...(shape.sub ? [{ steps: thresholdFor(shape.sub, seed.refs, qMax, true), blueprint: "" }] : []),
     ...(shape.short ? [{ steps: thresholdFor(shape.short, seed.refs, qMax, true), blueprint: "" }] : []),
+    ...(shape.extra ?? []).map((x) => ({ steps: thresholdFor(x, seed.refs, qMax, true), blueprint: "" })),
   ].slice(0, Math.max(0, slots.length - 1));
   const thr = quals;
   const others = slots.filter((d) => d !== longDay);

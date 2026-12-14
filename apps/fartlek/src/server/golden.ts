@@ -67,4 +67,4 @@ export async function goldenScenarios(): Promise<string> {
 }
 
 /** The runner groups of the test files, every runner of the matrix in one. */
-export const GOLDEN_GROUPS = [["beginner-0", "beginner-10", "novice-20", "knee", "comeback", "mallorca", "spike"], ["steady-40", "steady-60", "high-80", "elite-100", "extreme-130", "erratic", "weekends", "misses", "careful-40", "verycareful-40"]];
+export const GOLDEN_GROUPS = [["beginner-0", "beginner-10", "novice-20", "knee", "comeback", "mallorca", "spike"], ["steady-40", "steady-60", "high-80", "elite-100", "extreme-130", "erratic", "weekends", "misses", "careful-40", "verycareful-40"], ["norsk-40", "norsk-60"]];

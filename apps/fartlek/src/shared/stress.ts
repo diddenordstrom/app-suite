@@ -3,7 +3,7 @@
  * run days, paces, ladders, profile, rhythm), a block planned for each, and the governor's rules checked on every week. Not a
  * picture of real runners like the edge matrix (server/edgecases.ts): a search for inputs that break a rule.
  *
- *   npx tsx src/shared/stress.ts [cases] [seed]      (from apps/fartlek; stress.test.ts runs a fixed sample in `npm run check`)
+ *   npx tsx src/shared/stress.ts [cases] [seed] [style]   (from apps/fartlek; stress.test.ts runs a fixed sample in `npm run check`)
  *
  * Pure: no database, so thousands of blocks take seconds.
  *
@@ -18,6 +18,7 @@
 import { addDays, weekday, type ISODate } from "./dates";
 import { evaluateBlock, floorFor, suggestBlock, tolerance, weekKm, type BlockSeed, type BlockSuggestion } from "./blockplan";
 import { NEXT, isTimed, type SuggestItem } from "./nextweek";
+import { STYLE_FARTLEK, STYLES, withStyle, type Style } from "./style";
 import { withProfile, PROFILE_LEVELS, type ProfileLevel, intensityOf, isKeySession, mayFollowLong, mayPrecedeLong, roomBesideLong, activeGuards } from "./guards";
 
 /** A small seeded random generator (mulberry32), so a failing case can be run again from its seed. */
@@ -132,13 +133,14 @@ export function checkBlock(c: StressCase, s: BlockSuggestion): Breach[] {
 }
 
 /** Run `cases` made-up runners from `from`; the breaches by rule, with the first cases that broke each. */
-export function stress(cases: number, from = 1): { runs: number; errors: { note: string; error: string }[]; byRule: Map<string, string[]>; counts: Map<string, number>; ms: number } {
+export function stress(cases: number, from = 1, style: Style = STYLE_FARTLEK): { runs: number; errors: { note: string; error: string }[]; byRule: Map<string, string[]>; counts: Map<string, number>; ms: number } {
   const t0 = Date.now();
   const byRule = new Map<string, string[]>(), counts = new Map<string, number>();
   const errors: { note: string; error: string }[] = [];
   for (let n = from; n < from + cases; n++) {
     const c = stressCase(n);
     try {
+      withStyle(style, () => {
       const s = withProfile({ level: c.profile }, () => suggestBlock(c.seed));
       const again = withProfile({ level: c.profile }, () => suggestBlock(c.seed));
       const breaches = withProfile({ level: c.profile }, () => checkBlock(c, s));
@@ -159,6 +161,7 @@ export function stress(cases: number, from = 1): { runs: number; errors: { note:
         byRule.set(b.rule, list);
       }
       for (const b of breaches) counts.set(b.rule, (counts.get(b.rule) ?? 0) + 1);
+      });
     } catch (e) {
       errors.push({ note: c.note, error: (e as Error).stack?.split("\n").slice(0, 3).join(" ") ?? String(e) });
     }
@@ -168,7 +171,7 @@ export function stress(cases: number, from = 1): { runs: number; errors: { note:
 
 if (process.argv[1]?.endsWith("stress.ts")) {
   const cases = Number(process.argv[2] ?? 2000), from = Number(process.argv[3] ?? 1);
-  const r = stress(cases, from);
+  const r = stress(cases, from, STYLES[(process.argv[4] ?? "fartlek") as keyof typeof STYLES]);
   console.log(`# Stress: ${r.runs} blocks in ${(r.ms / 1000).toFixed(1)} s, ${r.errors.length} crashed`);
   for (const e of r.errors.slice(0, 10)) console.log(`CRASH ${e.note}\n  ${e.error}`);
   for (const [rule, list] of [...r.byRule].sort((a, b) => (r.counts.get(b[0]) ?? 0) - (r.counts.get(a[0]) ?? 0))) {
