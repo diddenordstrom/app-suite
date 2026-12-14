@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-14 · decision · Fartlek: card lift and text slide-out run together ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: Norsk tröskel, the second training style ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: a fartlek instead of threshold under 20 km a week ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: three run days in a row keep their threshold session ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-13 · lint · Fartlek: a stress test of the engine ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: the quality budget judged in load, by intensity class ([log/2026-12.md](log/2026-12.md))
 - 2026-12-13 · decision · Fartlek: careful profiles, 4:1 at a steady volume, and an overload warning ([log/2026-12.md](log/2026-12.md))
-- 2026-12-13 · decision · Fartlek: 4:1 blocks, and rest before the next style ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -54,7 +54,7 @@
 - [Fartlek plans the key sessions first, with the long run on a 30-day ladder](decisions/fartlek-key-sessions-first.md): Week and block suggestions place the long run (longest run of 30 days + 1 km, never more than 10 % over it), then the next threshold rung, then fill with zone 2; one dial; the 35 % long-run share is gone; Home offers to fix a key session ahead after a missed one _(decision · accepted · 2026-12-07)_
 - [Fartlek gets its own landing page on the portfolio, built from live components](decisions/fartlek-landing-page.md): /fartlek on the portfolio renders Fartlek's real components on hand-tuned demo data (no screenshots), with a theme toggle; the Fartlek card says "Läs mer" instead of "Öppna appen"; "öppen källkod" (present tense); an anonymous about/contact with a link to GitHub for questions and ideas _(decision · accepted · 2026-12-01)_
 - [Fartlek plans around known absence: days marked in advance, converted to what each week can hold](decisions/fartlek-life-calendar.md): Holiday, travel and heavy work days are marked ahead as periods (no running, easy only, no long run); the engine turns the days into each week's capacity, makes a heavy week the lighter week, moves a long-run target off it, caps the week back after a long stop, and the Monday check-in leaves the days alone _(decision · accepted · 2026-12-04)_
-- [Fartlek chart cards lift like a modal when tapped](decisions/fartlek-lift-cards.md): A tap on a chart card or its ⓘ lifts the card toward the user, with the ⓘ text under the chart; the page sinks back _(decision · open · 2026-12-10)_
+- [Fartlek chart cards lift like a modal when tapped](decisions/fartlek-lift-cards.md): A tap on a chart card or its ⓘ lifts the card toward the user, with the ⓘ text under the chart; the page sinks back _(decision · open · 2026-12-14)_
 - [Fartlek without a watch: light mode, a start wizard with runner profiles, and manual logging](decisions/fartlek-light-mode.md): Fartlek works without Garmin or intervals.icu; a three-step start wizard (profile, race, data source) replaces the first-login tour; runs can be logged by hand from the plan or the activity list; Garmin wins over a manual log on the same day _(decision · accepted · 2026-12-11)_
 - [Fartlek's tolerance ignores one big week, lighter weeks keep their rhythm and their share, and a half's long run is a half's before its plan too](decisions/fartlek-lighter-weeks-and-tolerance.md): Tolerance is the biggest week but at most 1.2 × the second (a lone lighter week doesn't count); a lighter week that can't get form back keeps its 70 % and the recover floor is 60 %; a lighter first week after a spike eases from the level; a race plan's block starts tired only past −35 %; blocks before an A race's plan put their lighter weeks in the plan's rhythm; the half's 24 km long-run cap holds before the plan _(decision · accepted · 2026-12-10)_
 - [Fartlek's heart-rate load uses heart-rate reserve, and other sports count by a factor](decisions/fartlek-load-other-sports.md): The heart-rate load (hrTSS) is judged on (avg − resting) / (threshold − resting) so resting heart rate adds nothing; each sport has its own share towards fitness and towards fatigue (bike 0.7/0.7, hike 0.5/0.7, walk 0/0.3, yoga and other mobility 0/0, gym a fixed 30 an hour in both, other 0.7/0.7); planned load follows the same table _(decision · accepted · 2026-12-07)_

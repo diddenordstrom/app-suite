@@ -6,7 +6,7 @@ import { Card } from "./components";
 
 /** A tap on one of these inside a card does its own thing and never lifts the card. */
 const INTERACTIVE = "button, a, input, select, textarea, label, summary, [role=button], [role=tab], [role=radio], [role=switch], [data-no-lift]";
-const DURATION = 260;
+const DURATION = 320;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 function reducedMotion() {
@@ -67,7 +67,7 @@ export function LiftedCard({ source, label, onClose, children, className }: {
     return `translate(${s.left - p.left}px, ${s.top - p.top}px) scale(${s.width / p.width})`;
   }, [source]);
 
-  /** The part that slides out from the card's bottom once it has lifted (the ⓘ text), with the gap above it. */
+  /** The part that slides out from the card's bottom while it lifts (the ⓘ text), with the gap above it. */
   const reveal = useCallback(() => {
     const el = panel.current?.querySelector<HTMLElement>("[data-lift-reveal]");
     if (!el) return null;
@@ -105,7 +105,7 @@ export function LiftedCard({ source, label, onClose, children, className }: {
       }
       if (r) {
         const f = folded(r.gap);
-        const a = r.el.animate([f, { height: `${h}px`, marginTop: "0px", opacity: 1 }], { duration: 340, delay: DURATION * 0.75, easing: EASE, fill: "both" });
+        const a = r.el.animate([f, { height: `${h}px`, marginTop: "0px", opacity: 1 }], { duration: DURATION, easing: EASE, fill: "both" });
         Object.assign(r.el.style, { height: "", marginTop: "", opacity: "" });
         a.onfinish = () => { r.el.style.overflow = ""; a.cancel(); };
       }
@@ -125,20 +125,18 @@ export function LiftedCard({ source, label, onClose, children, className }: {
     const p = panel.current;
     if (reducedMotion() || !p) { onClose(); return; }
     p.scrollTop = 0;
-    const back = () => {
-      const to = fromSource();
-      if (!to) { onClose(); return; }
-      const a = p.animate([{ transform: "none", opacity: 1 }, { transform: to, opacity: 0.85 }], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
-      backdrop.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DURATION * 0.8, easing: "ease-in", fill: "forwards" });
-      a.onfinish = onClose;
-    };
-    // Fold the text back into the card's bottom first, then put the card back.
+    const to = fromSource();
+    if (!to) { onClose(); return; }
+    // The text folds back into the card's bottom while the card goes back: one movement, like the lift.
     const r = reveal();
-    if (!r) { back(); return; }
-    r.el.getAnimations().forEach((x) => x.cancel());
-    r.el.style.overflow = "hidden";
-    const fold = r.el.animate([{ height: `${r.el.offsetHeight}px`, marginTop: "0px", opacity: 1 }, folded(r.gap)], { duration: 200, easing: "ease-in", fill: "forwards" });
-    fold.onfinish = back;
+    if (r) {
+      r.el.getAnimations().forEach((x) => x.cancel());
+      r.el.style.overflow = "hidden";
+      r.el.animate([{ height: `${r.el.offsetHeight}px`, marginTop: "0px", opacity: 1 }, folded(r.gap)], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
+    }
+    const a = p.animate([{ transform: "none", opacity: 1 }, { transform: to, opacity: 0.85 }], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
+    backdrop.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DURATION * 0.8, easing: "ease-in", fill: "forwards" });
+    a.onfinish = onClose;
   }, [fromSource, reveal, onClose]);
 
   useEffect(() => {
