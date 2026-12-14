@@ -126,11 +126,21 @@ export function LiftedCard({ source, label, onClose, children, className }: {
   const close = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
-    document.querySelector("main")?.classList.remove("lift-behind");
+    const main = document.querySelector<HTMLElement>("main");
     const p = panel.current;
-    if (reducedMotion() || !p) { onClose(); return; }
+    if (reducedMotion() || !p) { main?.classList.remove("lift-behind"); onClose(); return; }
     p.scrollTop = 0;
+    // Aim the card at where it will sit once the page behind is back at full size, not where it sits
+    // now: put the page back at once to measure, then let it grow back in step with the card, with the
+    // same duration and easing, so the card lands exactly on its spot.
+    const shrunk = main ? getComputedStyle(main) : null;
+    const from = shrunk ? { transform: shrunk.transform, filter: shrunk.filter } : null;
+    if (main) { main.style.transition = "none"; main.classList.remove("lift-behind"); }
     const to = fromSource();
+    if (main && from) {
+      main.animate([from, { transform: "none", filter: "none" }], { duration: DURATION * 0.8, easing: EASE })
+        .onfinish = () => { main.style.transition = ""; };
+    }
     if (!to) { onClose(); return; }
     // The text folds back into the card's bottom while the card goes back: one movement, like the lift.
     const r = reveal();
@@ -139,7 +149,7 @@ export function LiftedCard({ source, label, onClose, children, className }: {
       r.el.style.overflow = "hidden";
       r.el.animate([{ height: `${r.el.offsetHeight}px`, marginTop: `${r.own}px`, opacity: 1 }, folded(r.gap)], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
     }
-    const a = p.animate([{ transform: "none", opacity: 1 }, { transform: to, opacity: 0.85 }], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
+    const a = p.animate([{ transform: "none" }, { transform: to }], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
     backdrop.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DURATION * 0.8, easing: "ease-in", fill: "forwards" });
     a.onfinish = onClose;
   }, [fromSource, reveal, onClose]);
