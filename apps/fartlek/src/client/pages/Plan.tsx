@@ -302,9 +302,10 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
             <div key={d} onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e, d)}
               onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a, input, select, [role=button]")) onOpen(null, d); }}
               className={cn("group flex cursor-pointer min-h-12 gap-2 border-b border-border p-1.5 last:rounded-b-lg last:border-b-0 md:block md:min-h-28 md:border-b-0 md:last:rounded-bl-none md:last:rounded-tr-lg",
-                out && "bg-muted/40", gone && "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)]", d === data.today && "bg-card shadow-[inset_0_0_0_1.5px_var(--signature)]")}>
+                out && "bg-muted/40", gone && "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)]", d === data.today && "bg-accent/45")}>
               <div className="flex w-14 shrink-0 items-start justify-between md:mb-1 md:w-auto">
-                <span className={cn("text-xs", d === data.today ? "font-semibold text-signature-foreground" : "text-muted-foreground")}>
+                <span className={cn("text-xs", d === data.today ? "-my-0.5 rounded-full bg-signature-soft px-1.5 py-0.5 font-semibold text-signature-foreground" : "text-muted-foreground")}
+                  aria-current={d === data.today ? "date" : undefined}>
                   <span className="md:hidden">{WEEKDAY_SHORT[weekday(d)]} </span>{Number(d.slice(8))}
                 </span>
                 <button onClick={() => onOpen(null, d)} aria-label={t("plan.addOn", { date: d })}

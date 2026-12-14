@@ -19,7 +19,7 @@ Settled on 2026-12-14, after a UX review of the whole app (desktop and phone). T
   - zone, band and chart colours: the kind of effort, never good or bad.
   - Notices and plain information sit on *muted*.
 - **Dark `--signature-soft`** is dusk plum warmed by coral (`#45303b`) instead of brick red, so a highlighted chip never reads as an alert.
-- **Changed on the way:** today in Plan is outlined in coral instead of filled; the "källa" tag in Settings, the target-pace chip in Statistik, the deepest-week badge and the gym notices are neutral; a finished gym day is a plain card with a green tick.
+- **Changed on the way:** today in Plan is a quiet lavender tint with the date in a small coral pill, instead of a brick-red fill (a hard coral outline was tried and dropped: it boxed the day in); the "källa" tag in Settings, the target-pace chip in Statistik, the deepest-week badge and the gym notices are neutral; a finished gym day is a plain card with a green tick.
 - **Two type voices.** Newsreader (serif) is back for page titles and the coach's verdicts ("Kör på!", italic), which supersedes the bold-Geist titles in [the depth redesign](fartlek-depth-redesign.md). Display numbers (`font-display` with `tabular-nums`) are data and stay bold Geist ([index.css](../../apps/fartlek/src/client/index.css)).
 
 ## Small fixes in the same change
