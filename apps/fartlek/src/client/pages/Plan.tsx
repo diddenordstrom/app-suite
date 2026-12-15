@@ -349,7 +349,8 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
               { label: `${t("away.mark")}…`, onClick: () => onAway(null, week.weekStart) },
             ]} />
           </div>
-          <div className="tabular-nums">
+          {/* The week view shows the km in its tiles above (WeekNumbers); the month calendar keeps them here. */}
+          {(compact || !week.targetKm) && <><div className="tabular-nums">
             <b className="font-semibold text-foreground">{fmt.num(week.actualKm)}</b>
             {week.targetKm ? ` / ${fmt.num(week.targetKm)}` : ""} {fmt.unit}
             {met && <Check className="ml-1 inline size-3.5 align-[-2px] text-success" label={t("plan.targetMet")} />}
@@ -360,7 +361,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
             </div>
           ) : data.skeleton?.[week.weekStart] && (
             <span>{t("road.weekTarget", { km: fmt.dist(data.skeleton[week.weekStart].km, 0) })}</span>
-          )}
+          )}</>}
           {(block || data.blocks.length > 0 || week.backoff) && (
             <div className="flex flex-wrap items-center gap-x-1.5">
               {block ? (
