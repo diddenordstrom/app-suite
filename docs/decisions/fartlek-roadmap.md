@@ -3,7 +3,7 @@ title: Fartlek roadmap: progress graphs for data nerds, today first
 summary: Who Fartlek is for (self-coached, data-loving marathon runners), what it won't try to be, and the build order from late 2026 to the 2028 triathlon
 type: decision
 status: accepted
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Fartlek roadmap: progress graphs for data nerds, today first
@@ -61,3 +61,4 @@ The earlier comparison recommended skipping curves and multi-sport as intervals.
 
 - Does Garmin's race prediction answer with a personal API key? Built to work either way; see [best efforts](fartlek-best-efforts.md).
 - Whether a `.FIT` workout export is worth it before the multi-sport work.
+- Load per intensity band against the plan, and a "productive" status that reads load against the performance trends: proposed in [load focus](fartlek-load-focus.md), not placed in the order yet.
