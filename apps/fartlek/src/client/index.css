@@ -99,10 +99,10 @@ html[data-slide="prev"]::view-transition-new(slide-rest) { animation-name: vt-in
 /* Fartlek Wrapped's cover comes in once on open, from the loader (pages/Wrapped.tsx); everything after follows the scroll. */
 @keyframes wr-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 @keyframes wr-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
-/* The loader's circle: the arc runs one eased lap per LAP_MS and the rings breathe, a little out of step. */
+/* The loader's circle: the arc runs one steady lap per LAP_MS (the cover carries on from that speed) and the rings breathe, a little out of step. */
 @keyframes wr-lap { to { transform: rotate(360deg); } }
 @keyframes wr-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
-.wr-lap { transform-origin: 85px 85px; animation: wr-lap 1s ease-in-out infinite; }
+.wr-lap { transform-origin: 85px 85px; animation: wr-lap 1s linear infinite; }
 .wr-breathe { transform-origin: 85px 85px; animation: wr-breathe 2s ease-in-out infinite; }
 .wr-in-2 { animation: wr-up 700ms 250ms ease-out both; }
 .wr-in-3 { animation: wr-up 700ms 450ms ease-out both; }
