@@ -11,6 +11,7 @@ import { activityLoad, plannedLoad } from "@/shared/load";
 import { statusesOf, verdictOf, type StepMatchResult, type StepResult, type StepStatus } from "@/shared/stepmatch";
 import type { Activity } from "@/shared/types";
 import { stepName } from "./stepresults";
+import { ActivityLink } from "./transitions";
 import { useApi } from "./http";
 
 /*
@@ -112,8 +113,22 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, act
           </section>
         )}
         {items.length > 0 && (
-          <div role="img" aria-label={`${t("session.profile")}: ${title}`} className="flex h-14 items-end gap-[3px]">
-            {bars(items).map((b, n) => <div key={n} className="rounded" style={{ flex: b.w, height: b.h, background: b.color }} />)}
+          <div>
+            <div role="img" aria-label={`${t("session.profile")}: ${title}`} className="flex h-14 items-end gap-[3px]">
+              {bars(items).map((b, n) => {
+                if (!match) return <div key={n} className="rounded" style={{ flex: b.w, height: b.h, background: b.color }} />;
+                // The plan as an outline, what was run as the fill: gone when the step wasn't run, taller when faster, lower when slower.
+                const r = match.steps[n], s = r ? statusesOf(r) : null, d = s?.pace.delta ?? 0;
+                const h = !r || r.status === "missing" ? 0 : s && s.pace.status === "off" ? (d < 0 ? Math.min(b.h + 8, 56) : Math.max(b.h - 8, 6)) : b.h;
+                return <div key={n} className="relative rounded ring-[1.5px] ring-border ring-inset" style={{ flex: b.w, height: b.h }}><div className="absolute inset-x-0 bottom-0 rounded" style={{ height: h, background: b.color }} /></div>;
+              })}
+            </div>
+            {match && match.steps.some((r) => r.status === "missing" || statusesOf(r).pace.status === "off") && (
+              <p className="mt-1.5 flex gap-3.5 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm" style={{ background: "var(--type-threshold)" }} />{t("session.outcome")}</span>
+                <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm ring-[1.5px] ring-border ring-inset" />{t("session.plan")}</span>
+              </p>
+            )}
           </div>
         )}
         {match && (
@@ -184,12 +199,22 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, act
         )}
         {workout.notes && <p className="text-sm text-muted-foreground">{workout.notes}</p>}
       </div>
-      {outcome}
+      {done && match ? (
+        <ActivityLink id={done.activity.id} hint={{ name: done.activity.name, date: done.activity.date, typeKey: done.activity.typeKey }} className="mt-4 grid grid-cols-[1fr_auto] items-center gap-3 rounded-inset bg-muted px-4 py-3 hover:bg-accent">
+          <span><span className="block text-[13px] text-muted-foreground">{t("session.countsAs")}</span><span className="block font-sans text-[15px] font-semibold tabular-nums">{done.activity.name} · {fmt.dist(done.activity.distanceM / 1000)}</span></span>
+          <span aria-hidden className="text-xl text-muted-foreground">›</span>
+        </ActivityLink>
+      ) : outcome}
       <DialogActions className="justify-start">
+        {done && match ? <>
+          <ActivityLink id={done.activity.id} hint={{ name: done.activity.name, date: done.activity.date, typeKey: done.activity.typeKey }} className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-primary px-5 text-[15px] font-semibold text-primary-foreground sm:flex-none">{t("session.openActivity")}</ActivityLink>
+          {onEdit && <Button variant="outline" className="h-11 px-5" onClick={onEdit}>{t("session.changeRun")}</Button>}
+        </> : <>
         {canLog
           ? <Button onClick={onLog}>{t("manual.register")}</Button>
           : canSend ? <ToWatch key={String(sent)} id={workout.id} sent={sent} inline large /> : null}
         {onEdit && <Button variant="outline" className="h-11 px-5" onClick={onEdit}>{t("common.edit")}</Button>}
+        </>}
       </DialogActions>
     </Dialog>
   );
