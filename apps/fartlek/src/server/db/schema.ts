@@ -494,6 +494,8 @@ export const wellness = sqliteTable("wellness", {
   restingHr: real("resting_hr"),
   bodyBatteryMax: real("body_battery_max"),
   sleepScore: real("sleep_score"),
+  /** Seconds asleep; Apple Health's export has time asleep but no score. */
+  sleepS: integer("sleep_s"),
   fetchedAt: integer("fetched_at").notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.date] })]);
 

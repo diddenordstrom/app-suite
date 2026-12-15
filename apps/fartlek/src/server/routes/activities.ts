@@ -10,7 +10,7 @@ import { addDays } from "../../shared/dates";
 import { runKcal, weightOn } from "../../shared/kcal";
 import { DETAIL_VERSION, garminProviderFor } from "../sync";
 import { importFit, MAX_FIT_BYTES } from "../fitimport";
-import { importAppleWorkouts, MAX_APPLE_BATCH } from "../appleimport";
+import { importAppleDays, importAppleWorkouts, MAX_APPLE_BATCH, MAX_APPLE_DAYS } from "../appleimport";
 import { ensureWeather, getWeather } from "../weather";
 import { effortsOfRun } from "../efforts";
 import * as shoes from "../shoes";
@@ -106,6 +106,14 @@ export function activityRoutes(db: Db, config: Config) {
     const results = importAppleWorkouts(db, uid(c), b.workouts);
     if (results.some((x) => x.ok && x.status !== "exists")) void ensureWeather(db, config, uid(c)).catch(() => {});
     return c.json({ results });
+  });
+
+  /** Resting heart rate and time asleep per day from Apple Health's export: `{ days: [...] }`, at most MAX_APPLE_DAYS. */
+  r.post("/wellness/apple", async (c) => {
+    if (config.authMode === "demo") return c.json({ error: "Not available in the demo" }, 403);
+    const b = await body(c);
+    if (!Array.isArray(b.days) || b.days.length > MAX_APPLE_DAYS) throw new BadRequest(`days must be a list of at most ${MAX_APPLE_DAYS}`);
+    return c.json({ days: importAppleDays(db, uid(c), b.days) });
   });
 
   /**

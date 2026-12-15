@@ -79,6 +79,22 @@ interface Draft {
 export interface ScannedWorkout { workout: AppleWorkout; routePath: string | null }
 
 const HR_RECORD = "<Record type=\"HKQuantityTypeIdentifierHeartRate\"";
+const RHR_RECORD = "<Record type=\"HKQuantityTypeIdentifierRestingHeartRate\"";
+const SLEEP_RECORD = "<Record type=\"HKCategoryTypeIdentifierSleepAnalysis\"";
+
+/** One day's recovery from the export: resting heart rate and the night's sleep that ended that morning. */
+export interface AppleDay { date: string; restingHr: number | null; sleepS: number | null }
+
+/** `attr="…"` out of a tag's text without parsing every attribute. */
+function attr(s: string, name: string): string | null {
+  const i = s.indexOf(` ${name}="`);
+  if (i < 0) return null;
+  const from = i + name.length + 3;
+  return s.slice(from, s.indexOf("\"", from));
+}
+
+/** Local date of an export timestamp ("2026-12-15 07:30:00 +0100" → 2026-12-15). */
+const localDay = (ms: number, offsetMin: number) => new Date(ms + offsetMin * 60000).toISOString().slice(0, 10);
 
 /**
  * Reads `export.xml` as text pieces arrive. Heart-rate samples come before the workouts in the file, so they
@@ -89,6 +105,9 @@ export class ExportScanner {
   private hrT = new Float64Array(1 << 16);
   private hrV = new Uint16Array(1 << 16);
   private hrN = 0;
+  private rhr = new Map<string, number[]>();
+  /** Asleep spans: [start ms, end ms, offset of the end in minutes]. */
+  private sleep: [number, number, number][] = [];
   private drafts: Draft[] = [];
   private cur: Draft | null = null;
   private inActivity = false;
@@ -107,9 +126,49 @@ export class ExportScanner {
       i = gt + 1;
       // Most of the file is samples nobody here needs: skip them without copying the tag.
       if (buf.startsWith(HR_RECORD, lt)) this.hrRecord(buf.slice(lt + HR_RECORD.length, gt));
+      else if (buf.startsWith(RHR_RECORD, lt)) this.rhrRecord(buf.slice(lt + RHR_RECORD.length, gt));
+      else if (buf.startsWith(SLEEP_RECORD, lt)) this.sleepRecord(buf.slice(lt + SLEEP_RECORD.length, gt));
       else if (this.cur || buf.startsWith("<Workout ", lt)) this.tag(buf.slice(lt, gt + 1));
     }
     this.buf = buf.slice(i);
+  }
+
+  private rhrRecord(s: string) {
+    const d = parseAppleDate(attr(s, "startDate") ?? "");
+    const v = Number(attr(s, "value"));
+    if (!d || !(v > 20 && v < 200) || d.ms < this.sinceMs) return;
+    const day = localDay(d.ms, d.offsetMin);
+    const xs = this.rhr.get(day) ?? [];
+    xs.push(v);
+    this.rhr.set(day, xs);
+  }
+
+  /** Only time asleep counts (core, deep, REM, or plain "asleep" from older watches and other apps); in bed and awake don't. */
+  private sleepRecord(s: string) {
+    const v = attr(s, "value") ?? "";
+    if (!v.includes("Asleep")) return;
+    const a = parseAppleDate(attr(s, "startDate") ?? ""), b = parseAppleDate(attr(s, "endDate") ?? "");
+    if (!a || !b || b.ms <= a.ms || b.ms - a.ms > 16 * 3600000 || b.ms < this.sinceMs) return;
+    this.sleep.push([a.ms, b.ms, b.offsetMin]);
+  }
+
+  /**
+   * Days with resting heart rate or sleep. Spans from several sources (the watch, the phone, another app)
+   * overlap, so they are merged before summing; a merged span counts for the day it ended on, local time.
+   */
+  days(): AppleDay[] {
+    const out = new Map<string, AppleDay>();
+    const get = (date: string) => { let d = out.get(date); if (!d) { d = { date, restingHr: null, sleepS: null }; out.set(date, d); } return d; };
+    for (const [date, xs] of this.rhr) get(date).restingHr = Math.round(xs.reduce((a, b) => a + b, 0) / xs.length);
+    const spans = [...this.sleep].sort((a, b) => a[0] - b[0]);
+    let cur: [number, number, number] | null = null;
+    const flush = () => { if (cur) { const d = get(localDay(cur[1], cur[2])); d.sleepS = (d.sleepS ?? 0) + Math.round((cur[1] - cur[0]) / 1000); } };
+    for (const sp of spans) {
+      if (cur && sp[0] <= cur[1]) { if (sp[1] > cur[1]) { cur[1] = sp[1]; cur[2] = sp[2]; } }
+      else { flush(); cur = [...sp]; }
+    }
+    flush();
+    return [...out.values()].sort((a, b) => a.date.localeCompare(b.date));
   }
 
   private hrRecord(s: string) {
@@ -260,7 +319,9 @@ export function parseGpx(text: string, startMs: number): AppleWorkout["route"] {
 export interface ReadProgress { stage: "scan" | "routes"; share: number }
 
 /** The whole export: scan `export.xml`, then read each workout's route. */
-export async function readHealthExport(read: ReadAt, size: number, opts: { sinceMs?: number; onProgress?: (p: ReadProgress) => void; native?: boolean } = {}): Promise<AppleWorkout[]> {
+export interface HealthExport { workouts: AppleWorkout[]; days: AppleDay[] }
+
+export async function readHealthExport(read: ReadAt, size: number, opts: { sinceMs?: number; onProgress?: (p: ReadProgress) => void; native?: boolean } = {}): Promise<HealthExport> {
   const entries = await zipEntries(read, size);
   const xml = findExportXml(entries);
   if (!xml) throw new Error("no export.xml in the file: is it Apple Health's export?");
@@ -276,7 +337,7 @@ export async function readHealthExport(read: ReadAt, size: number, opts: { since
     }
     opts.onProgress?.({ stage: "routes", share: ++done / withRoute.length });
   }
-  return found.map((f) => f.workout);
+  return { workouts: found.map((f) => f.workout), days: scanner.days() };
 }
 
 /** `export.xml`; the name may be translated on some phones, so else the largest XML file that isn't the clinical-records one. */

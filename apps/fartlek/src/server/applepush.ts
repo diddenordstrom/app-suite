@@ -172,7 +172,7 @@ export function applePushRoutes(db: Db, config: Config) {
         items = Array.isArray(b.workouts)
           ? b.workouts.slice(0, MAX_APPLE_BATCH)
           : [(() => { const w = fromShortcut(b, tz); return { ...w, name: w.name ?? NAMES[w.type as string] ?? "Pass" }; })()];
-        results = importAppleWorkouts(db, row.userId, items);
+        results = importAppleWorkouts(db, row.userId, items, "shortcut");
       } catch (e) {
         results = [{ ok: false, error: (e as Error).message }];
       }

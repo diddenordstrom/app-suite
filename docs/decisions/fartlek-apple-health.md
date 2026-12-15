@@ -23,7 +23,10 @@ A runner with an Apple Watch has no Garmin account, so none of Fartlek's sources
 - **How far back** is chosen before reading: the last 3 months, the last year (default) or everything.
 - Off in the demo, like every other way data comes in from outside.
 
-Passed over: parsing on the server (the upload would be the whole export); storing Apple's samples in their own tables instead of a FIT file (everything downstream already reads FIT); wellness from the export. Apple's HRV is SDNN, not Garmin's rMSSD, so it would not mean the same in readiness; resting heart rate and sleep could come later.
+- **Resting heart rate and sleep** come with the export too (`POST /api/wellness/apple`): resting heart rate as the day's mean, time asleep as the night's asleep spans (core, deep, REM, unspecified; not in bed or awake) merged across sources, so the watch and another app writing the same night don't count twice, and counted for the day the span ended. They only fill in: a resting heart rate a synced source stored stays, and the rows are marked not fetched (`fetchedAt` 0) so a Garmin or intervals.icu sync still fetches those days.
+- **Sleep is shown, not scored.** Apple has no sleep score, and readiness's sleep signal slides on Garmin's 0–100 score. A night with only Apple's time asleep shows it in the sleep row ("Sov 7 h 20 min…") and takes nothing off. HRV (SDNN, not Garmin's rMSSD) is not taken.
+
+Passed over: parsing on the server (the upload would be the whole export); storing Apple's samples in their own tables instead of a FIT file (everything downstream already reads FIT); making up a sleep score from Apple's time asleep inside the readiness rules.
 
 ## A Shortcuts automation for new workouts
 
@@ -35,4 +38,12 @@ The export is by hand, so new workouts come through a personal automation on the
 - **The last request is kept** (body, up to 20 kB, and result) and shown in Settings, so what a phone really sends can be checked without server logs. Shortcuts' field names and formats differ between iOS versions and languages; this is how they get pinned down.
 - Off in the demo.
 
-What it can't do: Shortcuts gives no routes and no laps, so such a run has totals and heart rate but no pace curve, and its heart rate is placed evenly in time. A run imported later from the export keeps the shortcut's version, since a matching start counts as already there.
+What it can't do: Shortcuts gives no routes and no laps, so such a run has totals and heart rate but no pace curve, and its heart rate is placed evenly in time.
+
+## The export fills in what Shortcuts sent
+
+So a daily shortcut and an export now and then work together: the FIT files Fartlek writes say where they came from (the file id's product under the "development" manufacturer: 1 the export, 2 Shortcuts; `FIT_PRODUCT` in [fitimport.ts](../../apps/fartlek/src/server/fitimport.ts)). When the export's copy of a workout meets one that came from Shortcuts, it replaces the numbers and the detail on the same row (status `upgraded`), so notes, shoes and pain entries stay. Nothing else is overwritten: Garmin's own files, uploads and the export's earlier copies are "already there".
+
+## Open
+
+- **An own sleep score**, worked out the same way from any source's time asleep (and stages where there are any), so readiness doesn't depend on Garmin's score. The export keeps raw seconds asleep (`wellness.sleep_s`) for that; Garmin gives time asleep too.

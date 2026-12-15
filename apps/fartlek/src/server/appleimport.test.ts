@@ -4,7 +4,8 @@ import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
 import { parseFit, fitSummary, fitPlace } from "./providers/fit";
-import { appleToFit, lapWindows, parseAppleWorkout } from "./appleimport";
+import { syncProvider } from "./sync";
+import { appleToFit, importAppleDays, importAppleWorkouts, lapWindows, parseAppleWorkout } from "./appleimport";
 import { ExportScanner, parseAppleDate, parseGpx, readHealthExport, type AppleWorkout } from "../shared/applehealth";
 import { readAtBytes, zipEntries } from "../shared/zipread";
 
@@ -32,6 +33,13 @@ function exportXml(): string {
    <InstantaneousBeatsPerMinute bpm="60" time="3:00:01,00"/>
   </HeartRateVariabilityMetadataList>
  </Record>
+ <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Apple Watch" unit="count/min" startDate="2026-11-01 00:01:00 +0100" endDate="2026-11-01 23:59:00 +0100" value="50"/>
+ <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Connect" unit="count/min" startDate="2026-11-01 00:00:00 +0100" endDate="2026-11-01 23:59:00 +0100" value="52"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="iPhone" startDate="2026-10-31 22:30:00 +0100" endDate="2026-11-01 06:30:00 +0100" value="HKCategoryValueSleepAnalysisInBed"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-10-31 23:00:00 +0100" endDate="2026-11-01 03:00:00 +0100" value="HKCategoryValueSleepAnalysisAsleepCore"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-11-01 03:00:00 +0100" endDate="2026-11-01 04:00:00 +0100" value="HKCategoryValueSleepAnalysisAsleepDeep"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-11-01 04:00:00 +0100" endDate="2026-11-01 04:10:00 +0100" value="HKCategoryValueSleepAnalysisAwake"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Connect" startDate="2026-10-31 23:30:00 +0100" endDate="2026-11-01 02:00:00 +0100" value="HKCategoryValueSleepAnalysisAsleepUnspecified"/>
 ${hr.join("\n")}
  <Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="30" durationUnit="min" sourceName="Apple Watch" startDate="2026-11-01 07:00:00 +0100" endDate="2026-11-01 07:30:00 +0100">
   <MetadataEntry key="HKIndoorWorkout" value="0"/>
@@ -86,7 +94,7 @@ describe("Apple Health export", () => {
     const entries = await zipEntries(readAtBytes(zip), zip.length);
     expect(entries.map((e) => e.name)).toContain("apple_health_export/export.xml");
 
-    const ws = await readHealthExport(readAtBytes(zip), zip.length);
+    const { workouts: ws, days } = await readHealthExport(readAtBytes(zip), zip.length);
     expect(ws.map((w) => w.type)).toEqual(["Running", "Running", "TraditionalStrengthTraining"]);
     const run = ws[1]!;
     expect(run).toMatchObject({
@@ -99,6 +107,8 @@ describe("Apple Health export", () => {
     expect(run.route).toHaveLength(1801);
     expect(run.route[0]).toEqual([0, 59.3, 18, 20, 3.33]);
     expect(ws[0]).toMatchObject({ distanceM: 4000, hr: [], route: [] });
+    // Resting heart rate is the day's mean; sleep spans from two sources are merged, in bed and awake left out.
+    expect(days).toEqual([{ date: "2026-11-01", restingHr: 51, sleepS: 5 * 3600 }]);
 
     // Tag boundaries split across pieces make no difference.
     const xml = exportXml();
@@ -107,11 +117,11 @@ describe("Apple Health export", () => {
     expect(sc.result().map((f) => f.workout.hr.length)).toEqual([0, 361, 0]);
 
     const since = await readHealthExport(readAtBytes(zip), zip.length, { sinceMs: Date.UTC(2026, 0, 1) });
-    expect(since).toHaveLength(2);
+    expect(since.workouts).toHaveLength(2);
 
     // fflate, for a browser without DecompressionStream, reads the same.
     const slow = await readHealthExport(readAtBytes(zip), zip.length, { native: false });
-    expect(slow).toEqual(ws);
+    expect(slow).toEqual({ workouts: ws, days });
   });
 
   it("reads a GPX track without speed", () => {
@@ -122,7 +132,7 @@ describe("Apple Health export", () => {
 describe("Apple Health workout as FIT", () => {
   async function run(): Promise<AppleWorkout> {
     const zip = exportZip();
-    return (await readHealthExport(readAtBytes(zip), zip.length))[1]!;
+    return (await readHealthExport(readAtBytes(zip), zip.length)).workouts[1]!;
   }
 
   it("keeps start, local time, totals, laps and a stream", async () => {
@@ -184,5 +194,49 @@ describe("Apple Health workout as FIT", () => {
     await demo.request("/api/settings");
     const r = await demo.request("/api/activities/apple", { method: "POST", body: JSON.stringify({ workouts: [w] }), headers: { "content-type": "application/json", origin: ORIGIN } });
     expect(r.status).toBe(403);
+  });
+
+  it("lets the export's copy fill in a workout Shortcuts sent, keeping its notes", async () => {
+    const db = createDb(":memory:");
+    const app = createApp(db, loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv));
+    await app.request("/api/settings");
+    const w = await run();
+    const fromPhone = { ...w, route: [], laps: [], hr: w.hr.slice(0, 50), distanceM: 5980, name: "Löpning" };
+    expect(importAppleWorkouts(db, 1, [fromPhone], "shortcut")[0]).toMatchObject({ ok: true, status: "added" });
+    const id = `fit:${w.startMs / 1000}`;
+    db.$client.prepare("insert into activity_logs (user_id, activity_id, note) values (1, ?, 'Tungt')").run(id);
+    // The phone again: nothing new.
+    expect(importAppleWorkouts(db, 1, [fromPhone], "shortcut")[0]).toMatchObject({ status: "exists" });
+    expect(importAppleWorkouts(db, 1, [w], "export")[0]).toMatchObject({ ok: true, status: "upgraded", id });
+    expect(db.$client.prepare("select distance_m as d from activities").get()).toEqual({ d: 6000 });
+    expect(db.$client.prepare("select count(*) as n from laps").get()).toEqual({ n: 6 });
+    expect(db.$client.prepare("select note from activity_logs").get()).toEqual({ note: "Tungt" });
+    // Once from the export, the export again is just "already there".
+    expect(importAppleWorkouts(db, 1, [w], "export")[0]).toMatchObject({ status: "exists" });
+  });
+
+  it("fills in resting heart rate and sleep without overwriting a synced value", async () => {
+    const db = createDb(":memory:");
+    const app = createApp(db, loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv));
+    await app.request("/api/settings");
+    db.$client.prepare("insert into wellness (user_id, date, resting_hr, sleep_score, fetched_at) values (1, '2026-11-02', 48, 80, 123)").run();
+    expect(importAppleDays(db, 1, [
+      { date: "2026-11-01", restingHr: 51, sleepS: 18000 }, { date: "2026-11-02", restingHr: 55, sleepS: 25000 }, { date: "nope", restingHr: 50 }, { date: "2026-11-03" },
+    ])).toBe(2);
+    expect(db.$client.prepare("select date, resting_hr as r, sleep_s as s, sleep_score as sc, fetched_at as f from wellness order by date").all()).toEqual([
+      { date: "2026-11-01", r: 51, s: 18000, sc: null, f: 0 },
+      { date: "2026-11-02", r: 48, s: 25000, sc: 80, f: 123 },
+    ]);
+    // A provider's sync still fetches a day Apple filled in, and keeps Apple's time asleep.
+    const asked: string[] = [];
+    await syncProvider(db, 1, {
+      name: "test", pageSize: 10, activities: async () => [], detail: async () => { throw new Error("none"); },
+      wellness: async (dates) => { asked.push(...dates); return dates.map((date) => ({ date, hrvWeeklyAvg: null, hrvLastNight: null, hrvBaselineLow: null, restingHr: 47, bodyBatteryMax: null, sleepScore: 75 })); },
+    }, { today: "2026-11-12", wellnessDays: 14 });
+    expect(asked).toContain("2026-11-01");
+    expect(asked).not.toContain("2026-11-02");
+    expect(db.$client.prepare("select resting_hr as r, sleep_s as s, sleep_score as sc from wellness where date = '2026-11-01'").get()).toEqual({ r: 47, s: 18000, sc: 75 });
+    const r = await app.request("/api/wellness/apple", { method: "POST", body: JSON.stringify({ days: [{ date: "2026-11-04", restingHr: 50 }] }), headers: { "content-type": "application/json", origin: ORIGIN } });
+    expect(await r.json()).toEqual({ days: 1 });
   });
 });

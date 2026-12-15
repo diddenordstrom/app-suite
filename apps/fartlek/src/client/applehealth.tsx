@@ -8,15 +8,17 @@ import { t } from "./i18n";
 import { readHealthExport, type AppleWorkout } from "../shared/applehealth";
 import type { ReadAt } from "../shared/zipread";
 
-type Result = { ok: true; status: "added" | "detail" | "exists"; id: string; date: string } | { ok: false; error: string };
+type Result = { ok: true; status: "added" | "detail" | "exists" | "upgraded"; id: string; date: string } | { ok: false; error: string };
 type Phase = { stage: "scan" | "routes"; share: number } | { stage: "send"; n: number; total: number };
-interface Summary { found: number; added: Extract<Result, { ok: true }>[]; exists: number; failed: string[] }
+interface Summary { found: number; added: Extract<Result, { ok: true }>[]; upgraded: number; exists: number; failed: string[]; days: number }
 
 const SINCE = { "90": 90, "365": 365, all: null } as const;
 type Since = keyof typeof SINCE;
 
 /** Workouts sent per request: a run with its route is some 100 kB as JSON. */
 const BATCH = 10;
+/** Days of resting heart rate and sleep per request. */
+const DAY_BATCH = 400;
 
 const NAMED = ["Running", "Walking", "Hiking", "Cycling", "Swimming", "TraditionalStrengthTraining", "FunctionalStrengthTraining", "Yoga", "Rowing", "Elliptical", "CrossCountrySkiing"];
 const nameOf = (w: AppleWorkout) => t(`apple.type.${NAMED.includes(w.type) ? w.type : "Other"}` as Parameters<typeof t>[0]);
@@ -39,8 +41,8 @@ export function AppleHealthRow() {
       const read: ReadAt = async (offset, len) => new Uint8Array(await file.slice(offset, offset + len).arrayBuffer());
       const days = SINCE[since];
       const sinceMs = days == null ? 0 : Date.now() - days * 86400000;
-      const workouts = await readHealthExport(read, file.size, { sinceMs, onProgress: (p) => setPhase(p) });
-      const out: Summary = { found: workouts.length, added: [], exists: 0, failed: [] };
+      const { workouts, days: recovery } = await readHealthExport(read, file.size, { sinceMs, onProgress: (p) => setPhase(p) });
+      const out: Summary = { found: workouts.length, added: [], upgraded: 0, exists: 0, failed: [], days: 0 };
       for (let i = 0; i < workouts.length; i += BATCH) {
         setPhase({ stage: "send", n: Math.min(workouts.length, i + BATCH), total: workouts.length });
         const batch = workouts.slice(i, i + BATCH).map((w) => ({ ...w, name: nameOf(w) }));
@@ -48,9 +50,14 @@ export function AppleHealthRow() {
         for (const r of results) {
           if (!r.ok) out.failed.push(r.error);
           else if (r.status === "exists") out.exists++;
+          else if (r.status === "upgraded") out.upgraded++;
           else out.added.push(r);
         }
         setSummary({ ...out });
+      }
+      for (let i = 0; i < recovery.length; i += DAY_BATCH) {
+        const { days: n } = await api<{ days: number }>("/wellness/apple", { body: { days: recovery.slice(i, i + DAY_BATCH) } });
+        out.days += n;
       }
       setSummary(out);
     } catch (e) {
@@ -80,6 +87,8 @@ export function AppleHealthRow() {
         <div className="space-y-1 text-sm" aria-live="polite">
           {error && <p className="text-danger">{t("apple.failed", { error })}</p>}
           {summary && <p>{t("apple.summary", { found: summary.found, added: summary.added.length, exists: summary.exists })}</p>}
+          {summary && summary.upgraded > 0 && <p>{t("apple.upgraded", { n: summary.upgraded })}</p>}
+          {summary && summary.days > 0 && <p>{t("apple.days", { n: summary.days })}</p>}
           {summary && summary.failed.length > 0 && <p className="text-danger">{t("apple.someFailed", { n: summary.failed.length, error: summary.failed[0]! })}</p>}
           {summary && summary.added.length > 0 && (
             <ul className="space-y-0.5">

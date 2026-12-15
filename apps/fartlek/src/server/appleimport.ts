@@ -1,7 +1,9 @@
 import { Encoder, Profile } from "@garmin/fitsdk";
+import { sql } from "drizzle-orm";
+import * as t from "./db/schema";
 import type { Db } from "./db";
-import type { AppleLap, AppleWorkout } from "../shared/applehealth";
-import { importFit, type FitImportResult } from "./fitimport";
+import type { AppleDay, AppleLap, AppleWorkout } from "../shared/applehealth";
+import { FIT_PRODUCT, importFit, type FitImportResult } from "./fitimport";
 
 /**
  * Apple Health workouts in (docs/decisions/fartlek-apple-health.md). Each workout is written as a FIT file
@@ -107,7 +109,7 @@ export function lapWindows(laps: AppleLap[], spanS: number): AppleLap[] {
 }
 
 /** The workout as a FIT activity file: records by the second, laps, the session and the local time. */
-export function appleToFit(w: AppleWorkout): Uint8Array {
+export function appleToFit(w: AppleWorkout, from: AppleOrigin = "export"): Uint8Array {
   const enc = new Encoder();
   type M = Parameters<typeof enc.onMesg>[1];
   const put = (num: number, m: Record<string, unknown>) => enc.onMesg(num, m as unknown as M);
@@ -138,7 +140,7 @@ export function appleToFit(w: AppleWorkout): Uint8Array {
   });
   for (const [s, b] of w.hr) rec(Math.max(0, Math.min(spanS, s))).hr = b;
 
-  put(Profile.MesgNum.FILE_ID, { type: "activity", manufacturer: "development", product: 0, timeCreated: at(0), serialNumber: 1 });
+  put(Profile.MesgNum.FILE_ID, { type: "activity", manufacturer: "development", product: from === "shortcut" ? FIT_PRODUCT.appleShortcut : FIT_PRODUCT.appleExport, timeCreated: at(0), serialNumber: 1 });
   put(Profile.MesgNum.EVENT, { timestamp: at(0), event: "timer", eventType: "start" });
   for (const s of [...recs.keys()].sort((a, b) => a - b)) {
     const r = recs.get(s)!;
@@ -204,14 +206,41 @@ export function appleToFit(w: AppleWorkout): Uint8Array {
 
 export type AppleImportResult = (FitImportResult & { ok: true }) | { ok: false; error: string };
 
-export function importAppleWorkouts(db: Db, userId: number, items: unknown[]): AppleImportResult[] {
+/** Where a workout came from: Health's export (route, splits) or a Shortcuts automation (totals and heart rate). */
+export type AppleOrigin = "export" | "shortcut";
+
+export function importAppleWorkouts(db: Db, userId: number, items: unknown[], from: AppleOrigin = "export"): AppleImportResult[] {
   return items.slice(0, MAX_APPLE_BATCH).map((x) => {
     try {
       const w = parseAppleWorkout(x);
-      const res = importFit(db, userId, appleToFit(w), { fileName: `apple-${w.startMs}.fit`, name: w.name });
+      const res = importFit(db, userId, appleToFit(w, from), { fileName: `apple-${w.startMs}.fit`, name: w.name });
       return { ok: true as const, ...res };
     } catch (e) {
       return { ok: false as const, error: (e as Error).message.slice(0, 200) };
     }
   });
+}
+
+export const MAX_APPLE_DAYS = 400;
+
+/**
+ * Resting heart rate and time asleep per day from the export. They only fill in: a resting heart rate a
+ * synced source already stored stays, and the row is marked as not fetched (fetchedAt 0), so a provider's
+ * sync still fetches that day. Apple's HRV (SDNN) is not taken: readiness reads Garmin's rMSSD.
+ */
+export function importAppleDays(db: Db, userId: number, items: unknown[]): number {
+  let n = 0;
+  for (const x of items.slice(0, MAX_APPLE_DAYS)) {
+    const d = (x ?? {}) as Partial<AppleDay>;
+    if (typeof d.date !== "string" || !/^\d{4}-\d\d-\d\d$/.test(d.date)) continue;
+    const rhr = num(d.restingHr, 25, 150), sleepS = num(d.sleepS, 600, 20 * 3600);
+    if (rhr == null && sleepS == null) continue;
+    db.insert(t.wellness).values({ userId, date: d.date, restingHr: rhr, sleepS: sleepS == null ? null : Math.round(sleepS), fetchedAt: 0 })
+      .onConflictDoUpdate({
+        target: [t.wellness.userId, t.wellness.date],
+        set: { restingHr: sql`coalesce(${t.wellness.restingHr}, excluded.resting_hr)`, sleepS: sql`coalesce(excluded.sleep_s, ${t.wellness.sleepS})` },
+      }).run();
+    n++;
+  }
+  return n;
 }

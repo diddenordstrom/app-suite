@@ -201,6 +201,17 @@ export function fitSummary(bytes: Uint8Array): FitSummary {
   };
 }
 
+interface FileIdMesg { manufacturer?: string | number; product?: number }
+
+/** The file id's product when the file was written by Fartlek itself ("development" manufacturer), else null. */
+export function fitProduct(bytes: Uint8Array): number | null {
+  const decoder = new Decoder(FitStream.fromByteArray(Array.from(extractFit(bytes))));
+  if (!decoder.isFIT()) return null;
+  const { messages } = decoder.read();
+  const id = ((messages.fileIdMesgs ?? []) as FileIdMesg[])[0];
+  return id && id.manufacturer === "development" && typeof id.product === "number" ? id.product : null;
+}
+
 /** FIT positions are semicircles: 2^31 of them make 180 degrees. */
 const SEMICIRCLE = 180 / 2 ** 31;
 
