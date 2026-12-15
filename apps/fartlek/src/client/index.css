@@ -29,7 +29,9 @@
    talking, in page titles and verdicts like "Kör på!"; data is Geist with tabular figures. A display
    number (font-display + tabular-nums) is data, so it is set in bold Geist. Unlayered, so it wins over
    a component's font-medium. */
-.app-main .font-display.tabular-nums { font-family: var(--font-sans); font-weight: 700; letter-spacing: -0.01em; }
+.app-main .font-display.tabular-nums,
+/* A lifted card is portalled to <body>, outside .app-main, and must read the same as when it rests. */
+[role="dialog"] .font-display.tabular-nums { font-family: var(--font-sans); font-weight: 700; letter-spacing: -0.01em; }
 
 /* A line of the "suggest week" simulation coming in. */
 @keyframes fadein {

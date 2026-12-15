@@ -133,7 +133,7 @@ export function Home() {
                 segments={data.month.weeks.map((w, i) => ({ key: w.weekStart, value: w.actualKm, color: WEEK_COLORS[i % WEEK_COLORS.length] }))}>
                 <div>
                   <div className="font-display text-3xl leading-none font-medium tabular-nums">{fmt.num(data.month.actualKm)}</div>
-                  <div className="text-xs text-muted-foreground">{data.month.plannedKm ? <>{`/ ${fmt.num(data.month.soFarKm)} ${fmt.unit}`}<br />{t("home.ofMonth", { goal: fmt.num(data.month.plannedKm) })}</> : fmt.unit}</div>
+                  <div className="text-xs text-muted-foreground">{data.month.plannedKm ? `/ ${fmt.num(data.month.soFarKm)} ${fmt.unit}` : fmt.unit}</div>
                 </div>
               </Ring>
               <ul className="min-w-40 flex-1 space-y-1">
