@@ -3,7 +3,7 @@ title: Fartlek asks which days gym and cross-training go on, and plans runs arou
 summary: Skapa block has a step between the rhythm and the simulation that asks for gym days and cross-training days with minutes; the engine puts those sessions there, plans no run on them, keeps the quality session off the day after gym when another day will do, and never offers them as extra run days
 type: decision
 status: accepted
-updated: 2026-11-25
+updated: 2026-12-15
 ---
 
 # Fartlek asks which days gym and cross-training go on
@@ -19,6 +19,8 @@ Raised by the user on 2026-11-18, after [gym became its own session type](fartle
 3. **Planera veckorna**: the simulation (with a line for the gym and cross-training days), the run-day question if needed, then the editor with gym and cross-training as sessions in every week.
 
 "Bygg själv" skips step 2: the weeks start empty.
+
+**Asked as three questions, not a role per day (decided 2026-12-15, Skymning redesign).** Two layouts were mocked for the step: **Din vecka**, seven rows with a five-way role control each (Vila, Löp, Lång, Gym, Annat), and **Dagar**, three short questions in order: which days you run (seven round day buttons), which of those is the long-run day, and gym and other training as one row each with day and minutes. The owner chose Dagar: it reads calmer on a phone, where 35 small segments were dense. What the role grid gave for free has to be kept by rules instead: a day picked as a run day is greyed out for gym and other training and the other way round, the long-run day can only be one of the run days. Open: where the long run goes when its day is dropped as a run day. The settings page uses the same three questions, so the week stays one setting in two places. The step ends with "Visa förslaget".
 
 ## Rules
 
