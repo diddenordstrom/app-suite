@@ -4,13 +4,12 @@ import type { CrossDay, Settings } from "@/shared/types";
 
 /*
  * The runner's week in one place (docs/decisions/fartlek-gym-cross-days.md): each weekday is a rest day, a run day, the
- * long-run day, a gym day or a cross-training day with its minutes. Used by Skapa block's second step and the settings
+ * long-run day, a gym day or a cross-training day with its minutes. Asked as three questions (run days, long run, other training). Used by Skapa block's second step and the settings
  * page; it edits the four settings that hold it (runDays, longRunDay, gymDays, crossDays).
  */
 
 export type WeekDays = Pick<Settings, "runDays" | "longRunDay" | "gymDays" | "crossDays" | "doubles">;
 type Role = "rest" | "run" | "long" | "gym" | "cross";
-const ROLES: Role[] = ["rest", "run", "long", "gym", "cross"];
 const CROSS_MIN = 45;
 
 /** The weekdays in the runner's week order, 0 = Sunday. */
@@ -49,50 +48,101 @@ export function withRole(v: WeekDays, d: number, role: Role, order: number[]): W
   };
 }
 
-const ROLE_COLOR: Record<Role, string> = {
-  rest: "", run: "var(--type-easy)", long: "var(--type-long)", gym: "var(--muted-foreground)", cross: "var(--muted-foreground)",
-};
+/**
+ * Day `d` turned on or off for `role` ("run" covers the long-run day too). Off makes the day a rest day; turning off
+ * the long-run day moves the long run to the last run day left (null without one). A day that already holds another
+ * role can't be picked: the week asks for each day once (docs/decisions/fartlek-gym-cross-days.md).
+ */
+export function toggleDay(v: WeekDays, d: number, role: "run" | "gym" | "cross", order: number[]): WeekDays | null {
+  const now = roleOf(v, d);
+  const has = role === "run" ? now === "run" || now === "long" : now === role;
+  if (has) return withRole(v, d, "rest", order);
+  return now === "rest" ? withRole(v, d, role, order) : null;
+}
 
+function DayChip({ d, on, next, onChange, label, title }: { d: number; on: boolean; next: WeekDays | null; onChange: (v: WeekDays) => void; label: string; title?: string }) {
+  return (
+    <button type="button" aria-pressed={on} aria-label={`${label}: ${WEEKDAY_LONG[d]}`} disabled={!next} title={title} onClick={() => next && onChange(next)}
+      className={cn("flex aspect-square w-full max-w-11 items-center justify-center rounded-full text-sm font-semibold capitalize transition-colors",
+        on ? "bg-primary text-primary-foreground" : "border border-border text-foreground hover:bg-muted",
+        !next && !on && "cursor-not-allowed border-dashed text-muted-foreground opacity-50")}>
+      {WEEKDAY_SHORT[d].replace(".", "").slice(0, 3)}
+    </button>
+  );
+}
+
+/**
+ * The week as three short questions (decided 2026-12-15): which days you run, which of them is the long run, and gym
+ * and cross-training days. Each day is picked once; a day taken by one question shows dashed in the others.
+ */
 export function WeekDaysEditor({ value, onChange, weekStart }: { value: WeekDays; onChange: (v: WeekDays) => void; weekStart: Settings["weekStart"] }) {
   const order = weekOrder(weekStart);
   const setMin = (d: number, min: number) => onChange({ ...value, crossDays: value.crossDays.map((c) => (c.day === d ? { ...c, min } : c)) });
-  return (
-    <div className="space-y-1.5" role="group" aria-label={t("wd.title")}>
+  const taken = (d: number) => { const r = roleOf(value, d); return r === "rest" ? undefined : t("wd.taken", { role: t(`wd.${r}`).toLowerCase() }); };
+  const row = (role: "run" | "gym" | "cross", label: string) => (
+    <div className="grid max-w-[22rem] grid-cols-7 gap-1 sm:gap-2">
       {order.map((d) => {
-        const role = roleOf(value, d);
-        const cross = value.crossDays.find((c) => c.day === d);
-        return (
-          <div key={d} className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[6rem_minmax(0,1fr)_7rem]">
-            <span className="text-sm font-semibold"><span className="sm:hidden">{WEEKDAY_SHORT[d]}</span><span className="hidden sm:inline">{WEEKDAY_LONG[d]}</span></span>
-            <div role="radiogroup" aria-label={WEEKDAY_LONG[d]} className="grid grid-cols-5 gap-0.5 rounded-lg bg-muted p-0.5">
-              {ROLES.map((r) => {
-                const on = r === role;
-                const next = on ? null : withRole(value, d, r, order);
-                return (
-                  <button key={r} type="button" role="radio" aria-checked={on} aria-label={t(`wd.${r}`)} disabled={!on && !next} onClick={() => next && onChange(next)}
-                    title={!on && !next ? t("wd.needRun") : undefined}
-                    className={cn("flex h-9 min-w-0 items-center justify-center gap-1 truncate rounded-md px-1 text-xs sm:text-sm",
-                      on ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground", !on && !next && "cursor-not-allowed opacity-50")}>
-                    {on && r !== "rest" && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: ROLE_COLOR[r] }} />}
-                    <span className="truncate sm:hidden">{t(`wd.${r}Short`)}</span>
-                    <span className="hidden truncate sm:inline">{t(`wd.${r}`)}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {cross ? (
-              <label className="col-start-2 flex items-center gap-2 text-sm sm:col-start-3">
-                <Input type="number" inputMode="numeric" min={5} max={600} step={15} className="h-9 w-20" aria-label={t("wd.min", { day: WEEKDAY_LONG[d].toLowerCase() })}
-                  value={Number.isFinite(cross.min) ? cross.min : ""} onChange={(e) => setMin(d, e.target.value === "" ? NaN : Math.round(Number(e.target.value)))} />
-                <span className="text-muted-foreground">min</span>
-              </label>
-            ) : <span className="hidden sm:block" />}
-          </div>
-        );
+        const r = roleOf(value, d);
+        const on = role === "run" ? r === "run" || r === "long" : r === role;
+        const next = toggleDay(value, d, role, order);
+        return <DayChip key={d} d={d} on={on} next={next} onChange={onChange} label={label}
+          title={on ? (next ? undefined : t("wd.needRun")) : next ? undefined : taken(d)} />;
       })}
+    </div>
+  );
+  const runs = order.filter((d) => value.runDays.includes(d));
+  return (
+    <div className="space-y-5" role="group" aria-label={t("wd.title")}>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold">{t("wd.runDays")}</legend>
+        {row("run", t("wd.run"))}
+        <p className="text-xs text-muted-foreground">{t("wd.runCount", { n: runs.length })}</p>
+      </fieldset>
+
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold">{t("wd.long")}</legend>
+        <div role="radiogroup" aria-label={t("wd.long")} className="flex flex-wrap gap-1.5 sm:gap-2">
+          {runs.map((d) => {
+            const on = d === value.longRunDay;
+            return (
+              <button key={d} type="button" role="radio" aria-checked={on} onClick={() => !on && onChange(withRole(value, d, "long", order)!)}
+                className={cn("h-11 rounded-full px-4 text-sm font-semibold capitalize transition-colors",
+                  on ? "bg-primary text-primary-foreground" : "border border-border text-foreground hover:bg-muted")}>
+                {WEEKDAY_SHORT[d].replace(".", "").slice(0, 3)}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-semibold">{t("wd.other")}</legend>
+        <div className="space-y-2">
+          <p className="text-sm">{t("wd.gym")}</p>
+          {row("gym", t("wd.gym"))}
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm">{t("wd.crossLong")}</p>
+          {row("cross", t("wd.crossLong"))}
+          {value.crossDays.length > 0 && (
+            <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
+              {order.flatMap((d) => value.crossDays.filter((c) => c.day === d)).map((c) => (
+                <label key={c.day} className="flex items-center gap-2 text-sm">
+                  <span className="capitalize">{WEEKDAY_SHORT[c.day].replace(".", "").slice(0, 3)}</span>
+                  <Input type="number" inputMode="numeric" min={5} max={600} step={15} className="h-9 w-20" aria-label={t("wd.min", { day: WEEKDAY_LONG[c.day].toLowerCase() })}
+                    value={Number.isFinite(c.min) ? c.min : ""} onChange={(e) => setMin(c.day, e.target.value === "" ? NaN : Math.round(Number(e.target.value)))} />
+                  <span className="text-muted-foreground">min</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">{t("wd.otherHint")}</p>
+      </fieldset>
+
       {/* Doubles only make sense with a gym day (docs/decisions/fartlek-gym-cross-days.md). */}
       {value.gymDays.length > 0 && (
-        <label className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-sm">
+        <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="font-medium">{t("wd.doubles")}</span>
           <Select className="h-9 w-full min-w-0 max-w-full" value={value.doubles} onChange={(e) => onChange({ ...value, doubles: e.target.value as WeekDays["doubles"] })}>
             {(["off", "gym", ...(value.crossDays.length ? ["all"] : []), "runs"] as WeekDays["doubles"][]).map((m) => <option key={m} value={m}>{t(`wd.doubles.${m}`)}</option>)}
