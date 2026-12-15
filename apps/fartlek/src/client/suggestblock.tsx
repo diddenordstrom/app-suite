@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { PhaseWarningsNote, RacePaceCard, RacePaceNote } from "./racepace";
 import { phaseWarnings, type RacePaceView } from "@/shared/racephase";
 import { api, useFreshApi } from "./http";
@@ -10,7 +11,7 @@ import { MoreDays, PILL, signed, signedInt, SimLines, skipVerdict, type Line, ty
 import { BlockWarnings, useBlockWeeks, WeekEditor } from "./blockeditor";
 import { RaceRoad } from "./raceroad";
 import type { RaceRoad as Road } from "@/shared/raceplan";
-import { addDays, weekNumber, weekday, type ISODate } from "@/shared/dates";
+import { addDays, toDate, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { BLOCK, evaluateBlock, weekKm, type BlockEval, type BlockSeed, type BlockSuggestion, type BlockTry, type RaceChunk, type WeekRole } from "@/shared/blockplan";
 import { diffPlans, workoutWeeks, type DayChange, type PlanDiff } from "@/shared/planrange";
 import { COACH } from "@/shared/coach";
@@ -37,6 +38,8 @@ type SugOk = SugBase & { ok: true; seed: BlockSeed;
   rhythms?: number[]; suggestion: BlockSuggestion; replaces: Workout[]; race: Race | null; advice: DaysAdvice | null; racePlan: RacePlan | null;
   /** Days before `today` in a block that starts in the running week are over: locked, with the km run. */
   doneDays: Record<ISODate, number>; racePace: RacePaceView | null;
+  /** The race the goal step offers, also while "no race" is chosen. */
+  goalRace?: { name: string; date: ISODate; priority: "A" | "B" | "C" } | null;
   /** The race the first weeks recover from (docs/decisions/fartlek-post-race-recovery.md); null without recovery weeks. */
   recovery: { name: string; date: ISODate; distanceKm: number; priority: "A" | "B"; weeks: number } | null;
   /** The road to an A marathon or half (docs/decisions/fartlek-race-plan-skeleton.md), a break before the block, and a plan race beyond its window. */
@@ -74,10 +77,15 @@ export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void;
   const [typed, setName] = useState<string | null>(null);
   // `rev` makes a new request after a run day was added, so the block is simulated again with it.
   const [rev, setRev] = useState(0);
-  const [step, setStep] = useState<"start" | "extra" | "sim" | "days" | "edit">("start");
+  // The goal comes first; "start" is the Adjust page (rhythm, name, start week, who builds the weeks), reached from the editor.
+  const [step, setStep] = useState<"goal" | "start" | "extra" | "sim" | "days" | "edit">("goal");
+  const [goal, setGoal] = useState<Goal | null>(null);
+  // Remembered from the first answer: asking for "no race" drops the race from the data.
+  const [goalRace, setGoalRace] = useState<SugOk["goalRace"]>(null);
   const weeks = buildOf(rhythm) + 1 + extra;
-  const { data, error, loading } = useFreshApi<SugRes>(`/plan/block-suggest?weeks=${weeks}&rhythm=${rhythm}${start ? `&startWeek=${start}` : ""}&r=${rev}`);
+  const { data, error, loading } = useFreshApi<SugRes>(`/plan/block-suggest?weeks=${weeks}&rhythm=${rhythm}${start ? `&startWeek=${start}` : ""}&r=${rev}${goal === "none" ? "&goal=none" : ""}`);
   const ok = data?.ok ? (data as SugOk) : null;
+  if (ok?.goalRace && !goalRace) setGoalRace(ok.goalRace);
   const rp = ok?.racePlan ?? null;
   const nowChunks = rp ? rp.chunks.slice(0, rp.now) : [];
   const name = typed ?? (rp && nowChunks[0] ? chunkName(nowChunks[0], rp) : t("blk.focusDefault"));
@@ -85,30 +93,29 @@ export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void;
   const titleName = nowChunks.length > 1
     ? nowChunks.map((c, i) => chunkTitle(c, i === 0 ? name.trim() || t("blk.focusDefault") : c.kind === "peak" ? t("be.race.peakShort") : c.kind === "taper" ? t("be.race.taperShort") : chunkName(c, rp!))).join(" + ")
     : name.trim() || t("blk.focusDefault");
-  const title = step !== "start" && step !== "extra" && ok ? t("be.titleWeeks", { name: titleName, from: weekNumber(ok.startWeek), to: weekNumber(lastWeekOf(ok.seed)) }) : t("be.title");
+  const title = step !== "goal" && step !== "start" && step !== "extra" && ok ? t("be.titleWeeks", { name: titleName, from: weekNumber(ok.startWeek), to: weekNumber(lastWeekOf(ok.seed)) }) : t("be.title");
   const picker = data ? <StartPicker value={data.startWeek} first={data.earliest} today={data.today} onChange={setStart} busy={loading} /> : null;
   return (
     <Dialog open onClose={onClose} title={title} className={step === "edit" ? "sm:max-w-[min(100rem,96vw)]" : "sm:max-w-3xl"}>
-      {/* Letting the coach suggest asks about gym and cross-training in between (docs/decisions/fartlek-gym-cross-days.md). */}
-      <StepDots labels={mode === "suggest" ? [t("be.step1"), t("be.stepExtra"), t("be.step2")] : [t("be.step1"), t("be.step2")]}
-        at={step === "start" ? 0 : step === "extra" ? 1 : mode === "suggest" ? 2 : 1} />
+      <StepDots labels={[t("be.stepGoal"), t("be.stepExtra"), t("be.stepPlan")]} at={step === "goal" ? 0 : step === "extra" ? 1 : 2} />
       <ErrorText>{error}</ErrorText>
+      {step === "goal" && <GoalStep data={data} loading={loading} race={goalRace} goal={goal ?? (goalRace ? "race" : "none")} onGoal={setGoal} onClose={onClose} onNext={() => setStep("extra")} />}
       {step === "start" && (
         <StartStep data={data} loading={loading} rhythm={rhythm} onRhythm={(r) => { setRhythm(r); setExtra(0); }} onChanged={() => setRev(rev + 1)}
           name={name} onName={setName} mode={mode} onMode={setMode} picker={picker} onClose={onClose}
-          onNext={() => setStep(mode === "suggest" ? "extra" : "edit")} />
+          onNext={() => setStep("edit")} />
       )}
-      {step === "extra" && <DaysStep onBack={() => setStep("start")} onNext={(changed) => { if (changed) setRev(rev + 1); setStep("sim"); }} />}
-      {step !== "start" && step !== "extra" && (!data || loading) && <Spinner className="text-muted-foreground" />}
-      {ok && !loading && step !== "start" && step !== "extra" && ok.racePace?.question && <RacePaceCard view={ok.racePace} onAnswered={() => setRev(rev + 1)} />}
-      {ok && !loading && step !== "start" && step !== "extra" && !ok.racePace?.question && ok.racePace && step !== "sim" && <RacePaceNote view={ok.racePace} />}
+      {step === "extra" && <DaysStep onBack={() => setStep("goal")} onNext={(changed) => { if (changed) setRev(rev + 1); setStep("sim"); }} />}
+      {step !== "goal" && step !== "start" && step !== "extra" && (!data || loading) && <Spinner className="text-muted-foreground" />}
+      {ok && !loading && step !== "goal" && step !== "start" && step !== "extra" && ok.racePace?.question && <RacePaceCard view={ok.racePace} onAnswered={() => setRev(rev + 1)} />}
+      {ok && !loading && step !== "goal" && step !== "start" && step !== "extra" && !ok.racePace?.question && ok.racePace && step !== "sim" && <RacePaceNote view={ok.racePace} />}
       {ok && !loading && !ok.racePace?.question && step === "sim" && <BlockSim seed={ok.seed} s={ok.suggestion} onDone={() => setStep(ok.advice ? "days" : "edit")} />}
       {ok && !loading && !ok.racePace?.question && step === "days" && ok.advice && (
         <MoreDays advice={ok.advice} onAdded={() => { setRev(rev + 1); setStep("sim"); }} onSkip={() => setStep("edit")} />
       )}
       {ok && !loading && !ok.racePace?.question && step === "edit" && (
         <BlockEditor key={`${ok.startWeek}-${ok.weeks}-${mode}-${rev}`} res={ok} own={mode === "own"} rhythm={rhythm} extended={extra > 0}
-          onExtend={() => setExtra(extra + 1)} onUnextend={() => setExtra(0)} onBack={() => setStep("start")} onClose={onClose}
+          onExtend={() => setExtra(extra + 1)} onUnextend={() => setExtra(0)} onBack={() => setStep("extra")} onAdjust={() => setStep("start")} onClose={onClose}
           names={nowChunks.length > 1 ? nowChunks.map((c, i) => (i === 0 ? name.trim() : chunkName(c, rp!))) : null}
           onApply={async (items, roles) => {
             // A race plan saves each of its blocks; else one block of all the weeks.
@@ -195,7 +202,51 @@ const chunkTitle = (c: RaceChunk, name: string) => {
 /** A race plan's block name: "Formtopp <race>" for the form peak, "Uppbyggnad" and "I fas" for those before it. */
 const chunkName = (c: RaceChunk, rp: RacePlan) => (c.kind === "peak" ? t("be.race.peakName", { name: rp.race.name }) : c.kind === "taper" ? t("be.race.taperName", { name: rp.race.name }) : t(c.kind === "build" ? "be.race.buildName" : "be.race.inPhaseName"));
 
-/* ---------- Step 1: where the runner stands, and the block's frame ---------- */
+
+/* ---------- Step 1: the goal ---------- */
+
+type Goal = "race" | "other" | "none";
+
+function GoalStep({ data, loading, race, goal, onGoal, onClose, onNext }: {
+  data: SugRes | null | undefined; loading: boolean; race: SugOk["goalRace"]; goal: Goal; onGoal: (g: Goal) => void; onClose: () => void; onNext: () => void;
+}) {
+  const navigate = useNavigate();
+  if (!data) return <Spinner className="text-muted-foreground" />;
+  const weeksTo = race ? Math.max(0, Math.round((toDate(race.date).getTime() - toDate(data.today).getTime()) / (7 * 86_400_000))) : 0;
+  const options: { id: Goal; title: string; sub: string }[] = [
+    ...(race ? [{ id: "race" as const, title: `${race.name} · ${fmtDay(race.date, { day: "numeric", month: "short" })}`, sub: t("be.goal.raceSub", { priority: race.priority, weeks: weeksTo }) }] : []),
+    { id: "other", title: t("be.goal.other"), sub: t("be.goal.otherSub") },
+    { id: "none", title: t("be.goal.better"), sub: t("be.goal.betterSub") },
+  ];
+  const next = () => { if (goal === "other") { onClose(); navigate("/plan/races"); } else onNext(); };
+  return (
+    <div className="space-y-5">
+      <div className="space-y-2">
+        <h3 className="font-serif text-[28px] leading-8 font-medium">{t("be.goal.title")}</h3>
+        <p className="text-sm text-muted-foreground">{t("be.goal.intro")}</p>
+      </div>
+      <fieldset className="space-y-2.5">
+        <legend className="sr-only">{t("be.stepGoal")}</legend>
+        {options.map((o) => (
+          <label key={o.id} className={cn("flex cursor-pointer items-center gap-3 rounded-inset bg-muted p-4", goal === o.id && "ring-2 ring-primary")}>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{o.title}</span>
+              <span className="mt-0.5 block text-[13px] leading-[18px] text-muted-foreground">{o.sub}</span>
+            </span>
+            <input type="radio" name="goal" checked={goal === o.id} onChange={() => onGoal(o.id)} aria-label={o.title} className="size-[22px] accent-[var(--primary)]" />
+          </label>
+        ))}
+      </fieldset>
+      <p className="text-[13px] leading-[18px] text-muted-foreground">{t("be.goal.nextHint")}</p>
+      <DialogActions>
+        <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
+        <Button onClick={next} disabled={loading}>{loading ? <Spinner /> : goal === "other" ? `${t("be.goal.addRace")} →` : `${t("be.next")} →`}</Button>
+      </DialogActions>
+    </div>
+  );
+}
+
+/* ---------- Adjust: where the runner stands, and the block's frame ---------- */
 
 function Tile1({ label, value, sub, tone }: { label: string; value: ReactNode; sub: string; tone?: "ok" | "warn" }) {
   return (
@@ -439,11 +490,11 @@ function TwoColumns({ weeks, panel, ev }: { weeks: ReactNode; panel: ReactNode; 
   );
 }
 
-function BlockEditor({ res, own, rhythm, extended, names, onExtend, onUnextend, onBack, onClose, onApply }: {
+function BlockEditor({ res, own, rhythm, extended, names, onExtend, onUnextend, onBack, onAdjust, onClose, onApply }: {
   res: SugOk; own: boolean; rhythm: Rhythm; extended: boolean; onExtend: () => void; onUnextend: () => void;
   /** The blocks' names when the weeks are more than one block (a race plan), in order. */
   names: string[] | null;
-  onBack: () => void; onClose: () => void; onApply: (items: SuggestItem[][], roles: WeekRole[]) => Promise<void>;
+  onBack: () => void; onAdjust?: () => void; onClose: () => void; onApply: (items: SuggestItem[][], roles: WeekRole[]) => Promise<void>;
 }) {
   const fmt = useFmt();
   const { seed, suggestion: s, replaces, race } = res;
@@ -509,7 +560,7 @@ function BlockEditor({ res, own, rhythm, extended, names, onExtend, onUnextend, 
           <PhaseWarningsNote warnings={phaseWarn} />
           <BlockCharts seed={b.seed} ev={ev} stacked />
         </>} />
-      <Footer seed={b.seed} s={s} weeks={b.weeks} edited={b.changed} busy={busy} replaces={replaces.length} onBack={onBack}
+      <Footer seed={b.seed} s={s} weeks={b.weeks} edited={b.changed} busy={busy} replaces={replaces.length} onBack={onBack} onAdjust={onAdjust}
         onClose={onClose} onReset={b.reset} onApply={() => void apply()} applyLabel={t("blk.apply")} />
       <ErrorText>{err}</ErrorText>
     </div>
@@ -608,9 +659,9 @@ function BlockCharts({ seed, ev, stacked }: { seed: BlockSeed; ev: BlockEval; st
 
 /* ---------- Footer: how it chose, buttons ---------- */
 
-function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onClose, onReset, onApply, applyLabel }: {
+function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onAdjust, onClose, onReset, onApply, applyLabel }: {
   seed: BlockSeed; s: BlockSuggestion; weeks: SuggestItem[][]; edited: boolean; busy: boolean; replaces: number;
-  onBack?: () => void; onClose: () => void; onReset: () => void; onApply: () => void; applyLabel: string;
+  onBack?: () => void; onAdjust?: () => void; onClose: () => void; onReset: () => void; onApply: () => void; applyLabel: string;
 }) {
   const lines = useSimLines(seed, s);
   return (
@@ -626,6 +677,7 @@ function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onClose, onRes
       <DialogActions>
         {replaces > 0 && <span className="text-xs text-muted-foreground">{tn("blk.replaces", replaces)}</span>}
         {onBack ? <Button variant="outline" onClick={onBack}>← {t("be.back")}</Button> : <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>}
+        {onAdjust && <Button variant="ghost" onClick={onAdjust}>{t("be.adjust")}</Button>}
         {edited && <Button variant="outline" onClick={onReset}>{t("next.restore")}</Button>}
         <Button onClick={onApply} disabled={busy || !weeks.some((w) => w.length)}>{busy ? <Spinner /> : applyLabel}</Button>
       </DialogActions>

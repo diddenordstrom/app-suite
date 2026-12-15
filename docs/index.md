@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-15 · decision · Fartlek: "Skapa block" starts with the goal ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: chart colours by role; the lavender dusk stays ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: one job per colour, the serif back for the coach's voice ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek redesign: depth, one main action, bold numbers, Home first ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-14 · decision · Fartlek Wrapped: the loader's circle moves into the cover ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: Home's cards lift too ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: card lift and text slide-out run together ([log/2026-12.md](log/2026-12.md))
-- 2026-12-14 · decision · Fartlek: Norsk tröskel, the second training style ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -93,7 +93,7 @@
 - [Fartlek session builder, strides and own templates](decisions/fartlek-session-builder.md): Sessions are built row by row in one shared builder (workout dialog, week and block suggestions); strides as a step target; the week engine puts strides on two easy runs; own templates saved from the builder _(decision · accepted · 2026-12-07)_
 - [Fartlek session library (deferred)](decisions/fartlek-session-library.md): A library of saved sessions was mocked and then put off, because today's plan has too little variety for it to pay; what would make it worth building and the smallest version _(decision · superseded · 2026-11-13)_
 - [Fartlek's plan simulator runs the whole road for a made-up runner](decisions/fartlek-simulator.md): npm run sim" and POST /api/sim put a runner described in JSON into an in-memory database and run Skapa block block after block up to the race through the real app, every session run as planned, to compare the engine with other plans without touching the code; a first comparison with a free 12-week intermediate marathon plan _(decision · accepted · 2026-12-07)_
-- [Fartlek "Skapa block": one entry, two steps, one editor](decisions/fartlek-skapa-block.md): Why the plan has one "Skapa block" button, what step 1 asks, and why the block editor shows the weeks as columns with the numbers beside them _(decision · accepted · 2026-12-07)_
+- [Fartlek "Skapa block": one entry, two steps, one editor](decisions/fartlek-skapa-block.md): Why the plan has one "Skapa block" button, what step 1 asks, and why the block editor shows the weeks as columns with the numbers beside them _(decision · accepted · 2026-12-15)_
 - [Fartlek takes sleep from Garmin, not from the check-in](decisions/fartlek-sleep-from-garmin.md): Today's form uses Garmin's sleep score (under 60 is poor); the sleep question is gone from the daily check-in, and the old manual sleep values were dropped _(decision · accepted · 2026-12-07)_
 - [Fartlek's shortest run stays 3 km, and a rest just under it becomes that run](decisions/fartlek-small-weeks.md): In a small week, the km the long run and the threshold session leave are planned as one 3 km easy run when they come to 2–3 km, instead of being left out; a week then ends at most 1 km over its target, not 2–3 km under it; the shortest run stays 3 km (4 was passed over) _(decision · accepted · 2026-12-11)_
 - [Fartlek step detection from the stream](decisions/fartlek-stream-steps.md): When a run's laps don't fit its workout's steps, the step changes are found in the 1 s stream (grade-adjusted, Garmin's GAP when present) and offered as a full set of lap splits; method, thresholds, what the real runs showed, and what's open _(decision · accepted · 2026-11-12)_

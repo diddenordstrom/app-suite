@@ -3,7 +3,7 @@ title: Fartlek "Skapa block": one entry, two steps, one editor
 summary: Why the plan has one "Skapa block" button, what step 1 asks, and why the block editor shows the weeks as columns with the numbers beside them
 type: decision
 status: accepted
-updated: 2026-12-07
+updated: 2026-12-15
 ---
 
 ## Decision
@@ -48,6 +48,10 @@ In a test runner of this kind the first week went from 19.5 km planned (lighter,
 **A finished block** shows a one- or two-sentence summary from its own numbers (volume against plan, key sessions, the share of easy runs in Z1–2), its form going in and coming out (TSB on the start day and the day after the end), and no edit buttons. A running block shows its form at the start and now.
 
 **No "use as template".** It was in the mock and was dropped: an old block was planned for the fitness the runner had then, and "Skapa block" already suggests the next block from where the runner is now, so a template would mostly copy stale km.
+
+## Goal first (2026-12-15)
+
+"Skapa block" now opens on the goal, as in the redesign mock: the race ahead (when an A or B race lies after the block's start), another race (leads to the races page to add it), or "become a better runner" (no race; `GET /plan/block-suggest?goal=none` plans a plain block whatever races lie ahead). Steps are Goal, Your week, Suggestion. The earlier first step (form, rhythm, name, start week, who builds the weeks) is the **Adjust** page, reached from the editor's footer; rhythm, name and start week have sensible defaults, so most runners never open it. Fartlek still writes one block at a time (two near a race), counted back from the race; the goal step says so instead of promising the whole road.
 
 ## Not done yet
 

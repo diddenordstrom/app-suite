@@ -344,8 +344,10 @@ export function blockPlanRoutes(db: Db) {
     const asked = weeksParam(c.req.query("weeks"));
     // An A or B race ahead decides the weeks and their roles; the rhythm asked for applies only without one.
     // An A marathon or half up to 40 (half 20) weeks out decides them through its race plan (docs/decisions/fartlek-race-plan-skeleton.md).
-    const pr = planRaceFor(ctx, startWeek);
-    const raceAhead = raceAheadOf(ctx, startWeek, asked, pr);
+    // `goal=none` ("Bli en bättre löpare" in Skapa block): a plain block, whatever races lie ahead.
+    const noRace = c.req.query("goal") === "none";
+    const pr = noRace ? null : planRaceFor(ctx, startWeek);
+    const raceAhead = noRace ? null : raceAheadOf(ctx, startWeek, asked, pr);
     const rp = racePlanFor(raceAhead, startWeek, asked, careful(ctx.settings));
     if (rp && pr) withBlockKinds(rp.plan, phaseAtFor(planStartOf(ctx, pr, startWeek), pr.race, pr.kind), startWeek);
     const weeks = rp ? rp.weeks : asked;
@@ -386,10 +388,12 @@ export function blockPlanRoutes(db: Db) {
     const doneDays = from > startWeek ? Object.fromEntries(kmByDay(ctx, startWeek, addDays(from, -1))) : {};
     // The rhythms to offer (docs/decisions/fartlek-training-styles.md): the runner's style's, 4:1 only at a steady, high volume.
     const rhythms = rhythmsFor(styleById(ctx.settings.style), !careful(ctx.settings), weeksBefore(ctx, startWeek, STEADY_FOR_LONG_RHYTHM.weeks).map((w) => w.km));
-    return c.json({ startWeek, defaultStart: firstStart, earliest, weeks, ok: true, seed, suggestion, replaces, advice, rhythms, race: next && { name: next.name, date: next.date }, racePlan: rp?.plan ?? null, today: ctx.today, doneDays, racePace: phaseView(ctx, startWeek, weeks),
+    return c.json({ startWeek, defaultStart: firstStart, earliest, weeks, ok: true, seed, suggestion, replaces, advice, rhythms, race: noRace ? null : next && { name: next.name, date: next.date },
+      // The race the goal step offers, also while "no race" is chosen.
+      goalRace: next && { name: next.name, date: next.date, priority: next.priority }, racePlan: rp?.plan ?? null, today: ctx.today, doneDays, racePace: phaseView(ctx, startWeek, weeks),
       recovery: rec && hasRecovery ? { name: rec.name, date: rec.date, distanceKm: rec.distanceKm, priority: rec.priority, weeks: recRoles.filter(Boolean).length } : null,
       road: pr ? roadAfter(ctx, pr, withDoneKm(blockWeeksOf(suggestion.weeks), doneKmOf(seed)), addDays(startWeek, weeks * 7)) : null, back,
-      farRace: pr ? null : farOf(ctx, startWeek) });
+      farRace: pr || noRace ? null : farOf(ctx, startWeek) });
   });
 
   r.post("/plan/block-suggest", async (c) => {
