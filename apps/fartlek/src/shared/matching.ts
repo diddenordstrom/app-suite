@@ -1,11 +1,13 @@
 import { daysBetween } from "./dates";
+import { countsAsEasy, easyScore, type ZoneSecs } from "./zones";
 import { crossSportOf, isStrengthType, type Activity, type Workout } from "./types";
 
 /**
  * Auto-match runs to planned workouts within one week, with manual overrides (D10, D11).
  * 1. Manual links win; manually unlinked workouts are left alone.
  * 2. Threshold-like runs (flagged, or named so) take threshold/interval workouts, longest first.
- * 3. Remaining runs take remaining run workouts by smallest distance gap (date only breaks ties).
+ * 3. Remaining runs take remaining run workouts by smallest distance gap (date only breaks ties); an easy run
+ *    (80 % or more in zones 1–2) never takes a threshold or interval workout.
  * 4. Gym activities (and gym sessions logged in Fartlek, shared/gymlink.ts) fill strength workouts, the one a
  *    session was started from first, else the nearest day; other non-run activities fill cross-train workouts, never a gym one:
  *    one of the session's sport when it has one (yoga only ever fills yoga), the nearest day first.
@@ -33,7 +35,17 @@ function gap(w: Workout, a: Activity): number {
 
 const planSize = (w: Workout) => w.distanceKm ?? (w.durationMin != null ? w.durationMin / 6 : 0);
 
-export function matchWeek(workouts: Workout[], activities: Activity[]): Match[] {
+/**
+ * `zonesOf` gives a run's time in heart-rate zones (the user's own, else the watch's). A run that counts as easy
+ * (`countsAsEasy`: most of it in zones 1–2) and isn't named or flagged as threshold never takes a threshold or
+ * interval workout by size alone; a threshold session needs tempo effort or more. Without zones nothing is ruled out.
+ */
+export function matchWeek(workouts: Workout[], activities: Activity[], zonesOf?: (a: Activity) => ZoneSecs | null): Match[] {
+  const tooEasy = (a: Activity) => {
+    if (looksLikeThreshold(a) || !zonesOf) return false;
+    const score = easyScore(zonesOf(a));
+    return score != null && countsAsEasy(score);
+  };
   const matches: Match[] = [];
   const usedA = new Set<string>();
   const usedW = new Set<number>();
@@ -61,7 +73,7 @@ export function matchWeek(workouts: Workout[], activities: Activity[]): Match[] 
 
   const runW = open.filter((w) => !usedW.has(w.id) && w.type !== "cross" && w.type !== "strength");
   const pairs: { w: Workout; a: Activity; g: number; d: number }[] = [];
-  for (const w of runW) for (const a of runs) if (!usedA.has(a.id)) pairs.push({ w, a, g: gap(w, a), d: Math.abs(daysBetween(w.date, a.date)) });
+  for (const w of runW) for (const a of runs) if (!usedA.has(a.id) && !((w.type === "threshold" || w.type === "intervals") && tooEasy(a))) pairs.push({ w, a, g: gap(w, a), d: Math.abs(daysBetween(w.date, a.date)) });
   pairs.sort((x, y) => x.g - y.g || x.d - y.d);
   for (const p of pairs) {
     if (usedW.has(p.w.id) || usedA.has(p.a.id)) continue;
