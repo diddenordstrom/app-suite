@@ -22,3 +22,17 @@ describe("pass verdict", () => {
     expect(verdictOf(m(rep(266, 177), rep(282, 159)))).toBe("ok");
   });
 });
+
+describe("plan so far", () => {
+  it("counts a week's sessions once their day has passed, or today once done", async () => {
+    const { summarizeWeek, summarizeMonth } = await import("./compliance");
+    const w = (id: number, date: string, km: number, type = "easy") => ({ id, date, type, distanceKm: km, status: "planned" }) as never;
+    const week = summarizeWeek("2026-12-14", [w(1, "2026-12-14", 6), w(2, "2026-12-16", 10, "threshold"), w(3, "2026-12-20", 14, "long")], [], null, "2026-12-17");
+    expect(week.soFarKm).toBe(16);
+    expect(week.keySoFar).toBe(1);
+    const morning = summarizeWeek("2026-12-14", [w(1, "2026-12-14", 6)], [], null, "2026-12-14");
+    expect(morning.soFarKm).toBe(0);
+    const month = summarizeMonth([week], false);
+    expect(month).toMatchObject({ soFarKm: 16, keySoFar: 1, keyPlanned: 2, keyDone: 0 });
+  });
+});

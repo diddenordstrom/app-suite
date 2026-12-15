@@ -7,10 +7,10 @@ import { BLOCK_COLOR, OutcomeBadge, activityTypeName, blockName, fmtDay, skipRea
 import { BlockView } from "./Blocks";
 import { TypeIcon, workoutIconKey } from "../typeicon";
 import { blockOn } from "@/shared/blocks";
-import { EASY_SHARE_FLAG } from "@/shared/compliance";
+import { EASY_SHARE_FLAG, summarizeMonth } from "@/shared/compliance";
 import type { PlanData, SessionView, WeekSummary } from "../types";
 import { addDays, addMonths, monthEnd, monthStart, todayIn, weekNumber, weekStartOf, weekday } from "@/shared/dates";
-import { t, tn, WEEKDAY_SHORT } from "../i18n";
+import { t, tm, tn, WEEKDAY_SHORT } from "../i18n";
 import { CROSS_SPORTS, RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type Activity, type CrossSport, type Race, type Workout, type WorkoutType } from "@/shared/types";
 import { stepsSummaryFor, stepsTextFor, useParsedSteps } from "../steps";
 import { SessionBuilder, TypeChips } from "../sessionbuilder";
@@ -20,6 +20,7 @@ import { ToWatch, WatchAddOnHint } from "../watch";
 import { PUSH_DAYS } from "@/shared/intervalsdoc";
 import { CreateBlockDialog, type BlockApplied } from "../suggestblock";
 import { MoreMenu } from "../moremenu";
+import { MarkIcon, ProgressStat, VerdictCard, markOf } from "../progress";
 import { PlanSkeleton } from "../skeletons";
 import { ActivityLink, slide } from "../transitions";
 import { AwayDialog, AwayMark, awayOn } from "../away";
@@ -150,17 +151,19 @@ export function Plan() {
       {!data && !error && <PlanSkeleton weeks={view === "week" ? 1 : 5} />}
       {data && (
         <div className="space-y-3" data-slide="body">
+          {view === "week" && data.weeks[0] && <WeekNumbers week={data.weeks[0]} today={data.today} />}
+          {view === "month" && <MonthNumbers data={data} month={anchor.slice(0, 7)} onOpenWeek={(ws) => { setAnchor(ws); setView("week"); }} />}
           <div className={cn("hidden gap-1 px-1 text-xs font-medium text-muted-foreground", view === "month" && "md:grid md:grid-cols-[10rem_repeat(7,minmax(0,1fr))]")}>
             <div />
             {Array.from({ length: 7 }, (_, i) => <div key={i}>{WEEKDAY_SHORT[weekday(addDays(from, i))]}</div>)}
           </div>
           {data.weeks.map((w) => (
-            <WeekRow key={w.weekStart} week={w} data={data} away={away.data} onAway={(period, from) => setDialog({ kind: "away", period, from })} compact={view === "month"} month={view === "month" ? anchor.slice(0, 7) : null}
+            <div key={w.weekStart} className={cn(view === "month" && "hidden md:block")}><WeekRow key={w.weekStart} week={w} data={data} away={away.data} onAway={(period, from) => setDialog({ kind: "away", period, from })} compact={view === "month"} month={view === "month" ? anchor.slice(0, 7) : null}
               onOpen={(workout, date) => setDialog({ kind: "workout", workout, date, week: w })}
               onDrop={onDrop}
               onCopy={() => setDialog({ kind: "copyWeek", weekStart: w.weekStart })}
               onTarget={() => setDialog({ kind: "target", week: w })}
-              onSuggest={() => setDialog({ kind: "suggest", weekStart: w.weekStart })} />
+              onSuggest={() => setDialog({ kind: "suggest", weekStart: w.weekStart })} /></div>
           ))}
         </div>
       )}
@@ -192,6 +195,88 @@ export function Plan() {
           <button type="button" className="font-semibold underline" onClick={() => void undoApplied()}>{t("next.undo")}</button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** The week in numbers, by the shared rule: done against the plan so far, the whole week under it. */
+function WeekNumbers({ week, today }: { week: WeekSummary; today: string }) {
+  const fmt = useFmt();
+  const finished = addDays(week.weekStart, 6) < today;
+  const active = week.sessions.filter((s) => s.workout.status !== "dropped" && s.workout.type !== "rest");
+  const due = active.filter((s) => s.workout.date < today || (s.workout.date === today && s.activity));
+  const done = active.filter((s) => s.activity).length;
+  const total = week.targetKm ?? week.plannedKm;
+  if (!active.length && !total) return null;
+  return (
+    <dl className="grid grid-cols-2 gap-2 md:max-w-xl">
+      <ProgressStat label={t("plan.sessionsTile")} done={done} soFar={finished ? active.length : due.length} total={active.length} finished={finished}
+        totalText={t("plan.ofWeek", { n: active.length })} />
+      {total > 0 && (
+        <ProgressStat label={t("plan.runTile")} done={week.actualKm} soFar={week.soFarKm ?? total} total={total} unit={fmt.unit} fmt={(n) => fmt.num(n)} finished={finished}
+          totalText={t("plan.ofWeek", { n: `${fmt.num(total)} ${fmt.unit}` })} />
+      )}
+    </dl>
+  );
+}
+
+/** The month: a verdict, volume and key sessions by the shared rule, and on a phone one row a week in place of the calendar. */
+function MonthNumbers({ data, month, onOpenWeek }: { data: PlanData; month: string; onOpenWeek: (ws: string) => void }) {
+  const fmt = useFmt();
+  const finished = monthEnd(`${month}-01`) < data.today;
+  const m = summarizeMonth(data.weeks, finished);
+  if (m.status === "no_plan") return null;
+  // A running month is judged on what was due so far, the same rule as the numbers; a finished one keeps its status.
+  const status = finished || m.status === "overreaching" ? m.status : markOf(m.actualKm, m.soFarKm, false) === "low" ? "behind" : "on_track";
+  const tone = status === "on_track" ? "success" : "warning";
+  const notes = m.reasons.filter((r) => r.key !== "reason.kmOf");
+  const max = Math.max(1, ...data.weeks.map((w) => Math.max(w.targetKm ?? 0, w.actualKm)));
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <VerdictCard head={t(`status.${status}`)} tone={tone}>
+          {(status === "behind" && !finished) || notes.length > 0 ? (
+            <p>{[status === "behind" && !finished && t("plan.behindBy", { dist: fmt.dist(m.soFarKm - m.actualKm) }), ...notes.map((r) => tm(r))].filter(Boolean).join(" ")}</p>
+          ) : null}
+        </VerdictCard>
+        <dl className="grid grid-cols-2 gap-2">
+          <ProgressStat label={t("block.volumeTile")} done={m.actualKm} soFar={m.soFarKm} total={m.plannedKm} unit={fmt.unit} fmt={(n) => fmt.num(n)} finished={finished}
+            totalText={t("plan.ofMonth", { n: fmt.num(m.plannedKm) })} />
+          {m.keyPlanned > 0 && (
+            <ProgressStat label={t("block.key")} done={m.keyDone} soFar={m.keySoFar} total={m.keyPlanned} finished={finished}
+              totalText={t("plan.ofMonth", { n: m.keyPlanned })} />
+          )}
+        </dl>
+      </div>
+      <div className="md:hidden">
+        <div className="overflow-hidden rounded-xl bg-card">
+          {data.weeks.map((w, i) => {
+            const end = addDays(w.weekStart, 6);
+            const current = w.weekStart <= data.today && end >= data.today;
+            const over = end < data.today;
+            const block = blockOn(w.weekStart, data.blocks);
+            return (
+              <button key={w.weekStart} type="button" onClick={() => onOpenWeek(w.weekStart)}
+                className={cn("grid w-full grid-cols-[4.25rem_minmax(0,1fr)_auto_2.25rem_1rem] items-center gap-2.5 px-4 py-2.5 text-left hover:bg-accent", i > 0 && "border-t border-border", current && "bg-signature-soft/40")}>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold tabular-nums">{t("block.weekShort", { n: weekNumber(w.weekStart) })}</span>
+                  <span className={cn("block truncate text-xs", current ? "text-signature" : "text-muted-foreground")}>
+                    {current ? t("block.now") : fmtDay(w.weekStart, { day: "numeric", month: "short" })}
+                  </span>
+                </span>
+                <span aria-hidden className="relative h-2 rounded-full bg-muted">
+                  {w.actualKm > 0 && <span className="absolute inset-y-0 left-0 rounded-full bg-primary" style={{ width: `${(w.actualKm / max) * 100}%`, background: block ? BLOCK_COLOR[block.kind] : undefined }} />}
+                  {w.targetKm != null && <span className="absolute -inset-y-1 w-0.5 rounded-full bg-foreground" style={{ left: `${(w.targetKm / max) * 100}%` }} />}
+                </span>
+                <span className={cn("whitespace-nowrap text-right text-sm font-semibold tabular-nums", !over && !current && "text-muted-foreground")}>{over || current ? Math.round(fmt.distNum(w.actualKm)) : "–"} / {w.targetKm != null ? Math.round(fmt.distNum(w.targetKm)) : "–"}</span>
+                <span className="text-right text-sm text-muted-foreground tabular-nums">{over || current ? w.keyDone : "–"}/{w.keyPlanned}</span>
+                <span className="text-center text-xs"><MarkIcon mark={over && w.targetKm ? markOf(w.actualKm, w.targetKm, true) : null} /></span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 px-1 text-xs text-muted-foreground">{t("plan.openWeek")}</p>
+      </div>
     </div>
   );
 }
