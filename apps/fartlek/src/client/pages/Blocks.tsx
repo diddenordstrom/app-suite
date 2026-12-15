@@ -4,7 +4,7 @@ import { useFmt, useSettings } from "../prefs";
 import { BlocksSkeleton } from "../skeletons";
 import { BusyButton, Button, Card, ErrorText, Field, Input, Dialog, Select, Spinner, cn } from "../ui";
 import { BLOCK_COLOR, blockName, fmtDay } from "../bits";
-import { t, tm, tn } from "../i18n";
+import { t, tn } from "../i18n";
 import type { BlocksData, BlockWithSummary } from "../types";
 import { ReplanDialog } from "../suggestblock";
 import { InjuryOffer } from "../racepace";
@@ -154,7 +154,12 @@ function BlockCard({ block, today, onChange, onReplan, onWeeks }: { block: Block
   const finished = s.end < today;
   const color = BLOCK_COLOR[block.kind];
   const kicker = [t(`block.kind.${block.kind}`), finished ? t("block.finished").toLocaleLowerCase() : s.weekNo && t("block.weekNo", { n: s.weekNo, total: block.weeks })].filter(Boolean).join(" · ");
-  const tone = s.status === "on_track" ? "success" : s.status === "behind" || s.status === "overreaching" ? "warning" : "muted";
+  // A running block is judged on what was due so far, the same rule as its tiles and the month (decision "Numbers");
+  // a finished one keeps its status. Upcoming and unplanned blocks keep theirs.
+  const lowKm = markOf(s.volume.doneKm, s.volume.soFarKm, false) === "low";
+  const lowKey = markOf(s.key.doneSoFar, s.key.soFar, false) === "low";
+  const status = finished || s.status === "overreaching" || s.status === "upcoming" || s.status === "no_plan" ? s.status : lowKm || lowKey ? "behind" : "on_track";
+  const tone = status === "on_track" ? "success" : status === "behind" || status === "overreaching" ? "warning" : "muted";
   const form = block.form?.start && block.form.end
     ? t(finished ? "block.sum.form" : "block.formNow", { from: signedForm(block.form.start.value), to: signedForm(block.form.end.value) }) : null;
   return (
@@ -180,8 +185,10 @@ function BlockCard({ block, today, onChange, onReplan, onWeeks }: { block: Block
         ))}
       </div>
 
-      <VerdictCard head={finished ? `${t("block.finished")}, ${t(`status.${s.status}`).toLocaleLowerCase()}` : t(`status.${s.status}`)} tone={tone}>
-        {finished ? <FinishedSummary block={block} /> : canReplan && offTarget && s.status !== "on_track" ? <p>{t("block.goalOff")}</p> : s.reasons.length > 0 && <p className="text-sm text-muted-foreground">{s.reasons.map((r) => tm({ ...r, params: { unit: fmt.unit, ...numParams(r.params, fmt.num) } })).join(" · ")}</p>}
+      <VerdictCard head={finished ? `${t("block.finished")}, ${t(`status.${status}`).toLocaleLowerCase()}` : t(`status.${status}`)} tone={tone}>
+        {finished ? <FinishedSummary block={block} /> : status === "behind" && (
+          <p>{[lowKm && t("plan.behindBy", { dist: fmt.dist(s.volume.soFarKm - s.volume.doneKm) }), canReplan && offTarget && t("block.goalOff")].filter(Boolean).join(" ")}</p>
+        )}
         {form && <p className="mt-2.5 border-t border-border pt-2.5 text-[13px] text-muted-foreground tabular-nums">{form}</p>}
       </VerdictCard>
 
@@ -324,9 +331,4 @@ function ChangeDialog({ block, onClose, onSaved }: { block: BlockWithSummary; on
       )}
     </Dialog>
   );
-}
-
-/** A reason's numbers in the reader's format (decimal comma in Swedish), not the engine's "112.2". */
-function numParams(p: Record<string, number | string> | undefined, num: (n: number) => string): Record<string, number | string> {
-  return Object.fromEntries(Object.entries(p ?? {}).map(([k, v]) => [k, typeof v === "number" && !Number.isInteger(v) ? num(v) : v]));
 }
