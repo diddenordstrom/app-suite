@@ -72,9 +72,9 @@ describe("Statistik page", () => {
   it("shows the key figures: distance against plan, time and runs, plan followed and form at the end", () => {
     const html = render(data);
     // Done against the plan so far, the whole period under it: 30 / 32 km of 40, 3 / 3 sessions of 4.
-    expect(html).toMatch(/av 40,0 km i perioden|of 40.0 km in the period/);
+    expect(html).toMatch(/av 40 km i perioden|of 40 km in the period/);
     expect(html).toMatch(/av 4 i perioden|of 4 in the period/);
-    expect(html).toMatch(/\/ 32,0 km|\/ 32.0 km/);
+    expect(html).toMatch(/\/ 32 km/);
     expect(html).not.toMatch(/75 %/);
     expect(html).toMatch(/1:55 h/);
     expect(html).toMatch(/−12 %|-12 %/);
