@@ -155,6 +155,8 @@ const dayList = (days: number[]) => days.map((d) => WEEKDAY_LONG[d].toLowerCase(
 function DaysStep({ onBack, onNext }: { onBack: () => void; onNext: (changed: boolean) => void }) {
   const { settings, setSettings } = useSettings();
   const [days, setDays] = useState<WeekDays>({ runDays: settings.runDays, longRunDay: settings.longRunDay, gymDays: settings.gymDays, crossDays: settings.crossDays, doubles: settings.doubles });
+  /** The week is asked on two screens: the days first, then the long run among the run days. */
+  const [screen, setScreen] = useState<"days" | "long">("days");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const before = gymBeforeLong(days);
@@ -167,22 +169,37 @@ function DaysStep({ onBack, onNext }: { onBack: () => void; onNext: (changed: bo
       onNext(true);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
-  return (
+  if (screen === "days") return (
     <div className="space-y-4">
       <div className="space-y-1">
         <p className="text-sm font-medium">{t("bx.intro")}</p>
         <p className="text-sm text-muted-foreground">{t("bx.gym")}</p>
       </div>
-      <WeekDaysEditor value={days} onChange={setDays} weekStart={settings.weekStart} />
+      <WeekDaysEditor value={days} onChange={setDays} weekStart={settings.weekStart} part="days" />
       <ul className="space-y-1 text-xs text-muted-foreground">
         <li>{t("bx.gymNote")}</li>
         {!days.gymDays.length && <li>{t("bx.noGym")}</li>}
+      </ul>
+      <DialogActions>
+        <Button variant="outline" onClick={onBack}>← {t("be.back")}</Button>
+        <Button onClick={() => setScreen("long")} disabled={!weekDaysValid(days)}>{t("be.next")}</Button>
+      </DialogActions>
+    </div>
+  );
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <p className="text-sm font-medium">{t("bx.longTitle")}</p>
+        <p className="text-sm text-muted-foreground">{t("bx.longText")}</p>
+      </div>
+      <WeekDaysEditor value={days} onChange={setDays} weekStart={settings.weekStart} part="long" />
+      <ul className="space-y-1 text-xs text-muted-foreground">
         {before != null && <li className="text-warning">{t("bx.beforeLong", { day: WEEKDAY_LONG[before] })}</li>}
         <li>{t("bx.saved")}</li>
       </ul>
       <ErrorText>{err}</ErrorText>
       <DialogActions>
-        <Button variant="outline" onClick={onBack} disabled={busy}>← {t("be.back")}</Button>
+        <Button variant="outline" onClick={() => setScreen("days")} disabled={busy}>← {t("be.back")}</Button>
         <Button onClick={() => void next()} disabled={busy || !weekDaysValid(days)}>{busy ? <Spinner /> : t("blk.button")}</Button>
       </DialogActions>
     </div>

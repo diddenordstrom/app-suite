@@ -72,10 +72,11 @@ function DayChip({ d, on, next, onChange, label, title }: { d: number; on: boole
 }
 
 /**
- * The week as three short questions (decided 2026-12-15): which days you run, which of them is the long run, and gym
- * and cross-training days. Each day is picked once; a day taken by one question shows dashed in the others.
+ * The week as short questions (decided 2026-12-15): which days you run and gym and cross-training days, then which run
+ * day is the long run, on a screen of its own where the week is asked in steps. Each day is picked once; a day taken by one question shows dashed in the others.
  */
-export function WeekDaysEditor({ value, onChange, weekStart }: { value: WeekDays; onChange: (v: WeekDays) => void; weekStart: Settings["weekStart"] }) {
+/** `part`: the whole week (settings), or one screen of it, the days or the long run (Skapa block, the start wizard). */
+export function WeekDaysEditor({ value, onChange, weekStart, part = "all" }: { value: WeekDays; onChange: (v: WeekDays) => void; weekStart: Settings["weekStart"]; part?: "all" | "days" | "long" }) {
   const order = weekOrder(weekStart);
   const setMin = (d: number, min: number) => onChange({ ...value, crossDays: value.crossDays.map((c) => (c.day === d ? { ...c, min } : c)) });
   const taken = (d: number) => { const r = roleOf(value, d); return r === "rest" ? undefined : t("wd.taken", { role: t(`wd.${r}`).toLowerCase() }); };
@@ -93,14 +94,14 @@ export function WeekDaysEditor({ value, onChange, weekStart }: { value: WeekDays
   const runs = order.filter((d) => value.runDays.includes(d));
   return (
     <div className="space-y-5" role="group" aria-label={t("wd.title")}>
-      <fieldset className="space-y-2">
+      {part !== "long" && <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">{t("wd.runDays")}</legend>
         {row("run", t("wd.run"))}
         <p className="text-xs text-muted-foreground">{t("wd.runCount", { n: runs.length })}</p>
-      </fieldset>
+      </fieldset>}
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold">{t("wd.long")}</legend>
+      {part !== "days" && <fieldset className="space-y-2">
+        <legend className={part === "long" ? "sr-only" : "text-sm font-semibold"}>{t("wd.long")}</legend>
         <div role="radiogroup" aria-label={t("wd.long")} className="flex flex-wrap gap-1.5 sm:gap-2">
           {runs.map((d) => {
             const on = d === value.longRunDay;
@@ -113,9 +114,9 @@ export function WeekDaysEditor({ value, onChange, weekStart }: { value: WeekDays
             );
           })}
         </div>
-      </fieldset>
+      </fieldset>}
 
-      <fieldset className="space-y-3">
+      {part !== "long" && <fieldset className="space-y-3">
         <legend className="text-sm font-semibold">{t("wd.other")}</legend>
         <div className="space-y-2">
           <p className="text-sm">{t("wd.gym")}</p>
@@ -138,10 +139,10 @@ export function WeekDaysEditor({ value, onChange, weekStart }: { value: WeekDays
           )}
         </div>
         <p className="text-xs text-muted-foreground">{t("wd.otherHint")}</p>
-      </fieldset>
+      </fieldset>}
 
       {/* Doubles only make sense with a gym day (docs/decisions/fartlek-gym-cross-days.md). */}
-      {value.gymDays.length > 0 && (
+      {part !== "long" && value.gymDays.length > 0 && (
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="font-medium">{t("wd.doubles")}</span>
           <Select className="h-9 w-full min-w-0 max-w-full" value={value.doubles} onChange={(e) => onChange({ ...value, doubles: e.target.value as WeekDays["doubles"] })}>
