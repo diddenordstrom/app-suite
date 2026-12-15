@@ -197,7 +197,7 @@ export function LiftedCard({ source, label, onClose, children, className }: {
 /** What a `LiftCard` hands its content: whether it is lifted, the ⓘ for the title (resting only) and the ⓘ text (lifted only). */
 export interface LiftSlots {
   lifted: boolean;
-  /** The ⓘ to put after the title; null when lifted or without `info`. */
+  /** The ⓘ to put after the title; invisible but in place when lifted (so nothing shifts), null without `info`. */
   infoButton: ReactNode;
   /** The ⓘ text, to put right under the chart; null when resting or without `info`. */
   infoText: ReactNode;
@@ -217,7 +217,7 @@ export function LiftCard({ title, info, infoClassName, className, children, ...r
   const lift = useLiftCard();
   const slots = (lifted: boolean): LiftSlots => ({
     lifted,
-    infoButton: info && !lifted ? <LiftInfoButton label={title} onClick={lift.open} /> : null,
+    infoButton: info ? <LiftInfoButton label={title} onClick={lift.open} hidden={lifted} /> : null,
     infoText: info && lifted ? (
       <div data-lift-reveal className={cn("flex gap-2 text-sm leading-relaxed text-foreground", infoClassName)}>
         <svg viewBox="0 0 24 24" className="mt-[3px] size-4 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
