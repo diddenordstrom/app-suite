@@ -1,9 +1,9 @@
 ---
 title: Fartlek connections, FIT upload and data sources beyond Garmin
-summary: Settings has one Connections section, one row per service in two groups (runs in, workouts out); how an uploaded FIT file becomes an activity and merges with Garmin's copy; intervals.icu as a stand-in source for Garmin; Strava and Apple Health later
+summary: Settings has one Connections section, one row per service in two groups (runs in, workouts out); how an uploaded FIT file becomes an activity and merges with Garmin's copy; intervals.icu as a stand-in source for Garmin; Strava later; Apple Health from its export
 type: decision
 status: accepted
-updated: 2026-12-09
+updated: 2026-12-15
 ---
 
 # Fartlek connections and data sources
@@ -66,4 +66,4 @@ intervals.icu gets its Garmin data through its own partner access, not the perso
 ## Later
 
 - **Strava**: possible as a provider through OAuth (an app registered with Strava). Activities and streams are available, but it has no wellness data, and its API terms limit what a third-party app may do with the data.
-- **Apple Health**: has no web API. Health data leaves the phone only through a native app (HealthKit) or a Shortcuts automation that posts to Fartlek. A Shortcut that posts workouts and nightly HRV and resting heart rate to an endpoint would fit the provider model, but nothing is planned: Shortcuts gives totals but no laps or stream. Weighed again in December 2026 against a calendar feed, which was built instead; see [fartlek-calendar-feed](fartlek-calendar-feed.md).
+- **Apple Health**: has no web API. Health data leaves the phone only through a native app (HealthKit), a Shortcuts automation or the export ZIP. Built in December 2026 from the export ZIP, read on the device; see [fartlek-apple-health](fartlek-apple-health.md).

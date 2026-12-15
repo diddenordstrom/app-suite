@@ -5,6 +5,7 @@ import { useSettings } from "./prefs";
 import { BusyButton, Button, ErrorText, Field, Input, Select, useTour } from "./ui";
 import { SyncIcon, fmtAgo, fmtDay } from "./bits";
 import { FitUploadRow } from "./fitupload";
+import { AppleHealthRow } from "./applehealth";
 import { WeatherRow } from "./weatheraddon";
 import { CalendarIcon, ConnectionGroup, ConnectionRow, PulseIcon, WatchIcon } from "./connectionrow";
 import type { GarminInfo } from "./types";
@@ -43,6 +44,7 @@ export function Connections() {
         <GarminRow data={garmin.data} reload={garmin.reload} />
         <IntervalsSourceRow data={intervals.data} reload={reloadBoth} />
         <FitUploadRow />
+        <AppleHealthRow />
         <WeatherRow />
       </ConnectionGroup>
       <ConnectionGroup title={t("conn.pushGroup")}>
