@@ -25,4 +25,6 @@ Settled on 2026-12-15 from the Block and Månad mocks. A mid-period "145 / 357 k
 - Block: volume and key sessions as tiles, the weeks as rows (`client/pages/Blocks.tsx`).
 - Plan Vecka: sessions and running as tiles. Plan Månad: a verdict, volume and key sessions; on a phone one row a week in place of the calendar (`client/pages/Plan.tsx`).
 - Framsteg: the Distance and Plan followed key figures, and the Plan against actual card (distance, sessions, key sessions, long runs), each as a tile; with a comparison the other period reads under it as "done / so far". The server adds the plan so far to the period's plan (`soFar`, `server/routes/stats.ts`, `isDue` in `shared/periodstats.ts`); `client/pages/Stats.tsx`. Runs and time have no plan and stay plain.
+- Idag: the Veckan card reads "{done} / {so far} km" with the bar and "av {target} km i veckan" under it; without a plan it keeps "av {average} km" as a plain reference. The month view reads done / so far with the whole month under it (`WeekFigure` in `client/pages/Home.tsx`).
+- Comparing two periods on Framsteg shows the other period as text under each figure ("Förra veckan 5 / 6"), not as a "+3 p.e." chip: a chip of percentage points had nothing to stand on once the figure stopped being a percent.
 - The shared pieces live in `client/progress.tsx` (`ProgressStat`, `SoFarBar`, `MarkIcon`, `VerdictCard`).

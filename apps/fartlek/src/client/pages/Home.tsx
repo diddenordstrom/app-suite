@@ -19,6 +19,7 @@ import { fmtClock, fmtDuration } from "@/shared/format";
 import { KEY_TYPES, type Msg } from "@/shared/types";
 import { addDays, toDate, todayIn, weekNumber, weekStartOf } from "@/shared/dates";
 import { plannedKmOf } from "@/shared/compliance";
+import { MarkIcon, SoFarBar, markOf } from "../progress";
 import { FORM, formState } from "@/shared/load";
 import { READINESS, type Signal, type SignalKey } from "@/shared/recovery";
 
@@ -122,10 +123,7 @@ export function Home() {
           </CardTitle>
           {view === "week" ? (
             <div className="space-y-4">
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-display text-[34px] leading-[38px] tabular-nums">{fmt.num(week.actualKm)}</span>
-                <span className="text-[15px] text-muted-foreground">{data.ringGoal ? t("home.ofGoal", { goal: fmt.num(data.ringGoal), unit: fmt.unit }) : fmt.unit}</span>
-              </div>
+              <WeekFigure week={week} ringGoal={data.ringGoal} />
               <WeekBars data={data} />
               <WeekList data={data} />
             </div>
@@ -135,7 +133,7 @@ export function Home() {
                 segments={data.month.weeks.map((w, i) => ({ key: w.weekStart, value: w.actualKm, color: WEEK_COLORS[i % WEEK_COLORS.length] }))}>
                 <div>
                   <div className="font-display text-3xl leading-none font-medium tabular-nums">{fmt.num(data.month.actualKm)}</div>
-                  <div className="text-xs text-muted-foreground">{data.month.plannedKm ? t("home.ofGoal", { goal: fmt.num(data.month.plannedKm), unit: fmt.unit }) : fmt.unit}</div>
+                  <div className="text-xs text-muted-foreground">{data.month.plannedKm ? <>{`/ ${fmt.num(data.month.soFarKm)} ${fmt.unit}`}<br />{t("home.ofMonth", { goal: fmt.num(data.month.plannedKm) })}</> : fmt.unit}</div>
                 </div>
               </Ring>
               <ul className="min-w-40 flex-1 space-y-1">
@@ -257,6 +255,30 @@ function NextRace({ race: r, threshold }: { race: HomeData["races"][number]; thr
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The week's km on Idag: against the plan so far when the week has a target (docs/decisions/fartlek-numbers.md), else against the average. */
+export function WeekFigure({ week, ringGoal }: { week: HomeData["week"]; ringGoal: number | null }) {
+  const fmt = useFmt();
+  if (!week.targetKm) return (
+    <div className="flex items-baseline gap-1.5">
+      <span className="font-display text-[34px] leading-[38px] tabular-nums">{fmt.num(week.actualKm)}</span>
+      <span className="text-[15px] text-muted-foreground">{ringGoal ? t("home.ofGoal", { goal: fmt.num(ringGoal), unit: fmt.unit }) : fmt.unit}</span>
+    </div>
+  );
+  const soFar = week.soFarKm ?? 0;
+  return (
+    <div className="space-y-2">
+      <div className="flex items-baseline gap-1.5">
+        <span className="font-display text-[34px] leading-[38px] tabular-nums">{fmt.num(week.actualKm)}</span>
+        <span className="text-[15px] tabular-nums text-muted-foreground">/ {fmt.num(soFar)} {fmt.unit}</span>
+      </div>
+      <SoFarBar done={week.actualKm} soFar={soFar} total={week.targetKm} />
+      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+        <MarkIcon mark={markOf(week.actualKm, soFar, false)} />{t("home.ofWeek", { goal: fmt.num(week.targetKm), unit: fmt.unit })}
+      </span>
     </div>
   );
 }

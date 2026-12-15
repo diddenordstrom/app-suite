@@ -27,7 +27,7 @@ export interface HomeData {
   ringGoal: number | null;
   ringGoalSource: "plan" | "average" | null;
   remaining: SessionView[];
-  month: { plannedKm: number; actualKm: number; runs: number; status: MonthStatus; reasons: Msg[]; weeks: { weekStart: string; actualKm: number; targetKm: number | null; status: WeekStatus }[] };
+  month: { plannedKm: number; actualKm: number; soFarKm: number; runs: number; status: MonthStatus; reasons: Msg[]; weeks: { weekStart: string; actualKm: number; targetKm: number | null; status: WeekStatus }[] };
   readiness: Readiness;
   painTrends: AreaTrend[];
   /** The "Idag" card: today's sessions, runs left behind this week, the low-form suggestion and today's feel answer. */

@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-15 · decision · Fartlek: Idag's week reads done against the plan so far ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: the long run is its own screen ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: the week editor asks three questions ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: Skapa block's week step asks three questions ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-15 · decision · Fartlek: Framsteg reads done against the plan so far ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: an easy run never fills a threshold session ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: Apple Health export fills in Shortcuts workouts, and brings resting HR and sleep ([log/2026-12.md](log/2026-12.md))
-- 2026-12-15 · decision · Fartlek: Apple Health workouts every day through Shortcuts ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
