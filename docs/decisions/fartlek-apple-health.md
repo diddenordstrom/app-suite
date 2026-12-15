@@ -1,6 +1,6 @@
 ---
 title: Fartlek Apple Health import, from Health's export
-summary: Workouts from Apple Health come in through the export ZIP, read on the device; each becomes a FIT file and goes through the FIT upload; why not a server-side service, and what a Shortcuts automation would add
+summary: Workouts from Apple Health come in through the export ZIP, read on the device, and daily through a Shortcuts automation posting to a secret link; each becomes a FIT file and goes through the FIT upload; why not a server-side service
 type: decision
 status: accepted
 updated: 2026-12-15
@@ -25,11 +25,14 @@ A runner with an Apple Watch has no Garmin account, so none of Fartlek's sources
 
 Passed over: parsing on the server (the upload would be the whole export); storing Apple's samples in their own tables instead of a FIT file (everything downstream already reads FIT); wellness from the export. Apple's HRV is SDNN, not Garmin's rMSSD, so it would not mean the same in readiness; resting heart rate and sleep could come later.
 
-## Open: a Shortcuts automation
+## A Shortcuts automation for new workouts
 
-For new workouts without a fresh export, a personal automation on the phone could post the same JSON every morning. What it needs:
+The export is by hand, so new workouts come through a personal automation on the phone that runs each morning and posts the last two days' workouts ([applepush.ts](../../apps/fartlek/src/server/applepush.ts)). Settings → Connections → "Apple Hälsa, varje dag" makes the link and lists the shortcut's steps.
 
-- A per-user secret for the endpoint, like the calendar feed's link, since Shortcuts has no session cookie.
-- A shared shortcut that finds yesterday's workouts and, for each, the heart-rate samples in its window, and posts them.
+- **A secret link is the key** (`POST /api/apple/<token>/workouts`), kept like the calendar feed's: looked up by its SHA-256, stored encrypted so Settings can show it again, a new link stops the old one. No session or origin is needed; the body is JSON, which the CSRF check lets through.
+- **Plain fields, read leniently.** A shortcut builds JSON from text fields far more easily than from nested lists, so one workout comes as `start`, `end`, `type`, `duration`, `distance`, `hr` (and optionally `hr_times`). Dates in ISO 8601, RFC 2822 or the export's format, or epoch seconds (then the runner's time zone). Numbers with a decimal comma and a unit ("6,02 km", "30 min"); a bare distance under 300 is km, a bare duration is minutes unless that is longer than the workout. The type is Shortcuts' own name in Swedish or English, matched by keyword ("Utomhuslöpning" → running, "inomhus"/"löpband" → indoor). Heart rate is one value a line, spread evenly over the workout unless times come with it. `{ workouts: [...] }` in the export's shape is taken too.
+- **The same import.** The fields become the export's workout shape and go through the same FIT path, so a run already there (from the export, Garmin or a file) is found and not added twice. Running every morning over two days is therefore safe.
+- **The last request is kept** (body, up to 20 kB, and result) and shown in Settings, so what a phone really sends can be checked without server logs. Shortcuts' field names and formats differ between iOS versions and languages; this is how they get pinned down.
+- Off in the demo.
 
-Shortcuts gives no routes and no laps, so such a run has totals and heart rate but no pace curve. Worth building once someone uses the export import and wants it to keep itself up to date.
+What it can't do: Shortcuts gives no routes and no laps, so such a run has totals and heart rate but no pace curve, and its heart rate is placed evenly in time. A run imported later from the export keeps the shortcut's version, since a matching start counts as already there.

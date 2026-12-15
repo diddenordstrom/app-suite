@@ -96,6 +96,21 @@ export const calendarFeeds = sqliteTable("calendar_feeds", {
   lastFetchAt: integer("last_fetch_at"),
 }, (t) => [uniqueIndex("calendar_feeds_token").on(t.tokenHash)]);
 
+/**
+ * Apple Health workouts pushed by a Shortcuts automation (docs/decisions/fartlek-apple-health.md): Shortcuts can't
+ * sign in, so a secret link is the key, kept like the calendar feed's. The last request is kept as it came, for
+ * checking what a phone actually sends.
+ */
+export const applePush = sqliteTable("apple_push", {
+  userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull(),
+  tokenEnc: text("token_enc").notNull(),
+  createdAt: integer("created_at").notNull(),
+  lastPushAt: integer("last_push_at"),
+  lastBody: text("last_body"),
+  lastResult: text("last_result"),
+}, (t) => [uniqueIndex("apple_push_token").on(t.tokenHash)]);
+
 export const activities = sqliteTable("activities", {
   userId: userRef(),
   id: text("id").notNull(),
