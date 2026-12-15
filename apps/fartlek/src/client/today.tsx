@@ -172,7 +172,7 @@ function GymRow({ data }: { data: HomeData }) {
 
 export function Sessions({ data }: { data: HomeData }) {
   const fmt = useFmt();
-  const [reading, setReading] = useState<Workout | null>(null);
+  const [reading, setReading] = useState<{ workout: Workout; activityId?: string } | null>(null);
   if (!data.todaySessions.length) {
     return (
       <ul className="space-y-2">
@@ -191,7 +191,7 @@ export function Sessions({ data }: { data: HomeData }) {
         const done = s.outcome === "done" || s.outcome === "short";
         // A run still to do gets the full card; a gym session, a done one and the rest stay a plain row.
         if (!done && RUN_WORKOUT_TYPES.includes(s.workout.type)) {
-          return <li key={s.workout.id}><TodaySession workout={s.workout} sent={!!data.watch?.sent.includes(s.workout.id)} onOpen={() => setReading(s.workout)} /></li>;
+          return <li key={s.workout.id}><TodaySession workout={s.workout} sent={!!data.watch?.sent.includes(s.workout.id)} onOpen={() => setReading({ workout: s.workout })} /></li>;
         }
         return (
           <li key={s.workout.id} className={`flex items-center gap-3 rounded-inset px-4 py-3.5 ${key ? "bg-signature-soft" : "bg-muted"}`}>
@@ -200,14 +200,14 @@ export function Sessions({ data }: { data: HomeData }) {
               <span className="block text-xl leading-[26px] font-bold">{[km ? fmt.dist(km) : null, steps].filter(Boolean).join(" · ") || (s.workout.durationMin ? t("today.minutes", { min: s.workout.durationMin }) : workoutName(s.workout))}</span>
             </span>
             {s.workout.type === "strength" && !done && <Link to={`/gym/session?date=${s.workout.date}`} className="inline-flex h-10 shrink-0 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">{t("gym.openSession")}</Link>}
-            {done ? <Badge>{t("today.done")}</Badge> : data.watch && s.workout.steps && <ToWatch id={s.workout.id} sent={data.watch.sent.includes(s.workout.id)} />}
+            {done && s.activity && s.workout.steps ? <Button variant="outline" className="h-10 shrink-0 rounded-full px-4" onClick={() => setReading({ workout: s.workout, activityId: s.activity!.id })}>{t("today.viewSession")}</Button> : done ? <Badge>{t("today.done")}</Badge> : data.watch && s.workout.steps && <ToWatch id={s.workout.id} sent={data.watch.sent.includes(s.workout.id)} />}
           </li>
         );
       })}
       <GymRow data={data} />
       {!data.watch && data.todaySessions.some((s) => s.workout.steps && s.workout.status === "planned" && s.outcome !== "done" && s.outcome !== "short") && <li className="px-1"><WatchAddOnHint /></li>}
     </ul>
-    {reading && <WorkoutRead workout={reading} date={reading.date} sent={!!data.watch?.sent.includes(reading.id)} canLog={false} canSend={!!data.watch && reading.status === "planned" && !!reading.steps} onLog={() => undefined} onClose={() => setReading(null)} />}
+    {reading && <WorkoutRead workout={reading.workout} date={reading.workout.date} activityId={reading.activityId} sent={!!data.watch?.sent.includes(reading.workout.id)} canLog={false} canSend={!!data.watch && reading.workout.status === "planned" && !!reading.workout.steps} onLog={() => undefined} onClose={() => setReading(null)} />}
     </>
   );
 }
