@@ -1,7 +1,7 @@
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import type { PhaseSeed } from "./racephase";
 import type { RecoveryRace } from "./blockplan";
-import { FORM, formPct, plusLoad, stepLoad } from "./load";
+import { FORM, formPct, underFloor, plusLoad, stepLoad } from "./load";
 import { COACH, crossLoadPerDay, itemLoad } from "./coach";
 import { easyPaceOf, stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_MIN, withStrides, type StepDef, type StepRefs, type WorkoutSteps } from "./steps";
 import type { SessionView } from "./compliance";
@@ -653,7 +653,7 @@ export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
   // not a target (docs/decisions/fartlek-form-relative.md): "under" is a calm week, fine. The km ramp doesn't
   // count while the week stays within the load already handled (re-entry).
   const ramp = (acwr ?? 0) > COACH.rampRisk && km > (seed.toleranceKm ?? 0) + 0.05;
-  const state: WeekState = lowPct < COACH.floor + activeGuards().floorShift || ramp ? "over" : lowPct > COACH.goal ? "under" : "ok";
+  const state: WeekState = underFloor(lowPct, COACH.floor + activeGuards().floorShift) || ramp ? "over" : lowPct > COACH.goal ? "under" : "ok";
   return {
     km, growth: base > 0 ? r2(km / base - 1) : null, growthBase: on, acwr, low: r1(low), lowPct: r1(lowPct), form: r1(form), formPct: r1(pct), ctl: r1(ctl), atl: r1(atl), tsb: r1(form),
     longKm, longShare: km ? r2(longKm / km) : 0, longestKm: seed.longestKm, spikeMax: max,

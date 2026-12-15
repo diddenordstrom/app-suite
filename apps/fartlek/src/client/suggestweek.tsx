@@ -6,7 +6,7 @@ import { Button, Dialog, ErrorText, InfoTip, Spinner, cn } from "./ui";
 import { TYPE_COLOR } from "./bits";
 import { addDays, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { COACH } from "@/shared/coach";
-import { FORM, formPct } from "@/shared/load";
+import { FORM, formPct, underFloor } from "@/shared/load";
 import { DOUBLE, evaluate, GYM_MIN, growthBase, isTimed, markDoubles, NEXT, repsByKm, type DaysAdvice, spikeMax, stepsKm, thresholdSteps, type SuggestItem, type SuggestType, type Suggestion, type Try, type WeekEval, type WeekSeed, type Why } from "@/shared/nextweek";
 import { stepsText, stridesOf, withStrides, type WorkoutSteps } from "@/shared/steps";
 import { StepsPanel } from "./sessionbuilder";
@@ -486,8 +486,8 @@ function Stats({ seed, ev }: { seed: WeekSeed; ev: WeekEval }) {
   const f = ev.formPct;
   const tiles: { label: string; value: string; sub: string; tone: Tone; badge: string }[] = [
     { label: t("next.stat.form"), value: signed(ev.form), sub: t("next.stat.formSub", { pct: Math.round(f), value: signed(seed.ctl - seed.atl) }),
-      tone: f < COACH.floor ? "bad" : f < FORM.heavy ? "warn" : "ok",
-      badge: f > COACH.goal ? t("next.b.under") : f < COACH.floor ? t("next.b.over") : t("next.b.heavy") },
+      tone: underFloor(f, COACH.floor) ? "bad" : underFloor(f, FORM.heavy) ? "warn" : "ok",
+      badge: f > COACH.goal ? t("next.b.under") : underFloor(f, COACH.floor) ? t("next.b.over") : t("next.b.heavy") },
     { label: t("next.stat.km"), value: fmt.dist(ev.km), sub: ev.growth == null ? "" : t(ev.growthBase === "mean" ? "next.stat.kmMean" : "next.stat.kmWeek", { pct: pctText(ev.growth) }),
       tone: ev.growth != null && ev.growth > COACH.weekGrowth - 1 + 0.005 ? "warn" : "ok", badge: t("next.b.growth", { pct: growthPct }) },
     { label: t("next.stat.ramp"), value: ev.acwr == null ? "–" : ratio(ev.acwr), sub: t("next.stat.rampSub", { cap: ratio(COACH.rampCap) }),

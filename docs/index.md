@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-15 · decision · Fartlek: form is judged on the whole percent; Anpassa is a short page ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: week view as a list, four phone tabs, pass read mode ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: "Skapa block" starts with the goal ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: chart colours by role; the lavender dusk stays ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-14 · decision · Fartlek redesign: depth, one main action, bold numbers, Home first ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Strategy and business notes move to a private repo ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek Wrapped: the loader's circle moves into the cover ([log/2026-12.md](log/2026-12.md))
-- 2026-12-14 · decision · Fartlek: Home's cards lift too ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -43,7 +43,7 @@
 - [Fartlek's redesign starts with depth: round cards, one main action, bold numbers, beginning with Home](decisions/fartlek-depth-redesign.md): Cards lift with shadows instead of hairlines (24px corners in Fartlek), each card has at most one full-width pill as its main action, quick actions sit in a row of round buttons, titles and numbers are bold Geist instead of the serif; packages/ui and Home first, one page per change _(decision · accepted · 2026-12-14)_
 - [Fartlek's edge-case matrix runs real life too: a sore knee, a holiday, monthly long weekends and missed runs](decisions/fartlek-edge-life.md): Four runners on the steady 40 km runner's history join the matrix (pain after every other long run, two weeks off, away Friday–Sunday every fourth week, every fifth run missed); pain stays out of the plan; an away week now takes the place of the rhythm's lighter week on either side, and the first week after a short break comes back to 70 % with the long run from before it; missed runs inside a block are still open _(decision · accepted · 2026-12-11)_
 - [Fartlek's planner is held to an edge-case matrix with a ratchet baseline](decisions/fartlek-edge-matrix.md): 264 simulated roads (11 made-up runners × a half and a marathon × 8–40 weeks × followed or planned ahead) are checked against coach's rules in npm run check; a road may only have the flags its baseline lists, so the engine can't silently get worse, and the baseline is tightened after each fix _(decision · accepted · 2026-12-10)_
-- [Fartlek judges form as a share of fitness, and as a guard rather than a target](decisions/fartlek-form-relative.md): Form bands (fresh, building, heavy) are judged on (fitness − fatigue) / fitness, as intervals.icu does, instead of Friel's absolute TSB; a week above the build band is "calm" and fine, and the engines no longer add load to reach it _(decision · accepted · 2026-11-30)_
+- [Fartlek judges form as a share of fitness, and as a guard rather than a target](decisions/fartlek-form-relative.md): Form bands (fresh, building, heavy) are judged on (fitness − fatigue) / fitness, as intervals.icu does, instead of Friel's absolute TSB; a week above the build band is "calm" and fine, and the engines no longer add load to reach it _(decision · accepted · 2026-12-15)_
 - [Fartlek keeps form in one build window, and lighter weeks recover to its top](decisions/fartlek-form-window.md): The build band is −10 % to −30 % of fitness everywhere (charts and guards); a lighter week ends back at −10 %, made lighter than 70 % when that doesn't get there; a block that starts within 5 points of −30 % starts lighter; plus what was agreed for the long-term marathon engine and not built yet _(decision · accepted · 2026-12-02)_
 - [Fartlek "Mål till plan": from a goal to a plan in two minutes, on Garmin history](decisions/fartlek-goal-to-plan.md): Plan for the first screen a new runner meets (race or time goal, date, run days), built on Garmin history: phases with the first block concrete, beside "Skapa block _(decision · accepted · 2026-12-08)_
 - [Fartlek asks which days gym and cross-training go on, and plans runs around them](decisions/fartlek-gym-cross-days.md): Skapa block has a step between the rhythm and the simulation that asks for gym days and cross-training days with minutes; the engine puts those sessions there, plans no run on them, keeps the quality session off the day after gym when another day will do, and never offers them as extra run days _(decision · accepted · 2026-11-25)_

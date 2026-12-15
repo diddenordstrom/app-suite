@@ -169,7 +169,7 @@ async function putRace(id: number, patch: Record<string, unknown>) {
 }
 
 /** The cap on a build week (docs/decisions/fartlek-long-run-ceiling.md): set in km, a suggestion from the proven peak week. */
-function CapRow({ road, onChanged }: { road: Road; onChanged?: () => void }) {
+export function CapRow({ road, onChanged }: { road: Road; onChanged?: () => void }) {
   const fmt = useFmt();
   const { km, suggestedKm, provenKm, factor } = road.cap;
   const [value, setValue] = useState(km != null ? String(fmt.distNum(km)) : "");

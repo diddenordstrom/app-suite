@@ -107,7 +107,7 @@ export function Home() {
                 aria-label={checkedIn ? `${t("checkin.button")}, ${t("checkin.recent").toLocaleLowerCase(locale)}` : t("checkin.button")} onClick={() => setCheckingIn(true)} />
               <QuickAction icon={<PlusIcon />} label={t("home.qa.log")} onClick={() => setLogging(true)} />
               {garmin.connected
-                ? <QuickAction data-tour="home-sync" icon={<SyncIcon />} label={t("garmin.syncButton")} disabled={sync.busy} aria-busy={sync.busy}
+                ? <QuickAction data-tour="home-sync" icon={<SyncIcon />} label={sync.busy ? `${t("garmin.syncing")}…` : t("garmin.syncButton")} disabled={sync.busy} busy={sync.busy}
                     title={t("garmin.lastSync", { ago: fmtAgo(garmin.lastSyncAt) })} onClick={() => sync.run()} />
                 : !demoMode && <QuickLink icon={<WatchIcon />} label={t("home.qa.watch")} to="/settings" />}
               {doesGym && <QuickLink icon={<GymIcon />} label={t("home.qa.gym")} to="/gym/session" />}

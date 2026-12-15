@@ -6,7 +6,7 @@ import type { Threshold } from "./types";
 import { TAPER, tune } from "./tuning";
 import { phaseWeekFor } from "./blueprints";
 import { phaseWarnings, RACE_PHASE, type PhaseSeed, type PhaseWarnings } from "./racephase";
-import { FORM, formPct } from "./load";
+import { FORM, formPct, underFloor } from "./load";
 import { awayRoles, type AwayWeek } from "./away";
 import { longTrack, wipOf, type LongTrack, type OtherRun } from "./raceplan";
 import { floorHalf, r1 } from "./num";
@@ -444,7 +444,7 @@ const evalOf = (seed: BlockSeed, weeks: PlannedWeek[]) => evaluateBlock(seed, we
 
 /** A build week is too hard: its deepest form is under the floor, or its km ramp is risky above what the runner has tolerated. */
 const tooHard = (seed: BlockSeed, w: BlockWeekEval) =>
-  w.formPct < floorFor(seed) || ((w.acwr ?? 0) > COACH.rampRisk + 0.005 && w.km > seed.tolerance.km + 0.05);
+  underFloor(w.formPct, floorFor(seed)) || ((w.acwr ?? 0) > COACH.rampRisk + 0.005 && w.km > seed.tolerance.km + 0.05);
 
 /**
  * The block's km week by week, when the full ramp is too hard: each build week gets the largest km, up to what
@@ -514,7 +514,7 @@ function restDue(seed: BlockSeed, s: BlockSuggestion): number | null {
     if (w.role !== "build") { run = 0; continue; }
     run++;
     const low = (i: number) => s.weeks[i]?.role === "build" && s.eval.weeks[i].formPct < floor + FORM_REST.band;
-    if (e.formPct < floor || (j > 0 && low(j - 1) && low(j)) || run >= maxBuild) return j + 1;
+    if (underFloor(e.formPct, floor) || (j > 0 && low(j - 1) && low(j)) || run >= maxBuild) return j + 1;
   }
   return null;
 }
