@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-15 · decision · Fartlek: Framsteg reads done against the plan so far ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: an easy run never fills a threshold session ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: Apple Health export fills in Shortcuts workouts, and brings resting HR and sleep ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: Apple Health workouts every day through Shortcuts ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-15 · decision · Fartlek: numbers read done against the plan so far ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: a done session shows pace and heart rate against the plan ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: the pass sheet shows each step's target and the planned load ([log/2026-12.md](log/2026-12.md))
-- 2026-12-15 · decision · Fartlek: form is judged on the whole percent; Anpassa is a short page ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

@@ -10,6 +10,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
 import { StatsSkeleton } from "../skeletons";
+import { ProgressStat } from "../progress";
 import { BarChart, Button, Card, EmptyState, ErrorText, Field, Glider, Input, LiftCard, SegmentedControl, Spinner, StackedBars, cn, useTour } from "../ui";
 import { slide } from "../transitions";
 import { trendsTour } from "../guide";
@@ -362,7 +363,7 @@ export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loadi
         </>
       ) : (
         <>
-          <Kpis data={data} sides={sides} />
+          <Kpis data={data} sides={sides} today={today} />
           <KmWeeksCard data={data} cmp={cmp} ctx={ctx} onChoose={onChoose} />
           <LongestCard data={data} />
           <div className="grid gap-4 lg:grid-cols-2">
@@ -371,7 +372,7 @@ export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loadi
           </div>
           <div className={cn("grid gap-4", anyPlan && "lg:grid-cols-2")}>
             <IntensityCard data={data} />
-            {anyPlan && <PlanCard data={data} sides={sides} />}
+            {anyPlan && <PlanCard data={data} sides={sides} today={today} />}
           </div>
           <DayByDay data={data} cmp={cmp} mode={mode} sides={sides} onMode={onMode} />
           <RunsTable data={data} mode={mode} />
@@ -512,30 +513,45 @@ function Ribbon({ runs, mode, width }: { runs: RunRow[]; mode: ColorMode; width:
 
 // ---- Key figures -----------------------------------------------------------------------------
 
-function Kpis({ data, sides }: { data: StatsResponse; sides: Sides }) {
+function Kpis({ data, sides, today }: { data: StatsResponse; sides: Sides; today: ISODate }) {
   const fmt = useFmt();
   const { a, b } = data;
-  const planPct = (p: typeof a.plan) => (p.sessions > 0 ? Math.round((p.doneSessions / p.sessions) * 100) : null);
   const form = a.form;
   const state = form ? formState(form.tsb, form.ctl) : null;
+  // Numbers against a plan read done / the plan so far, the whole period under it (docs/decisions/fartlek-numbers.md).
+  const finished = a.period.to < today, finishedB = b.period.to < today;
+  const vsB = (p: typeof a.plan, over: boolean, f: (n: number) => string, of: "km" | "sessions") =>
+    sides.compare && p.sessions > 0 ? ` · ${t("stats.plan.vs", { name: sides.shortB, done: f(of === "km" ? p.doneKm : p.doneSessions), of: f(over ? p[of] : p.soFar[of]) })}` : "";
   const kpis: (Measure & { sub?: ReactNode; tone?: string })[] = [
-    { label: t("stats.kpi.distance"), a: a.distanceKm, b: b.distanceKm, fmt: (v) => fmt.dist(v), sub: a.plan.km > 0 ? t("stats.kpi.distanceOf", { km: fmt.dist(a.plan.km) }) : undefined },
     { label: t("stats.kpi.time"), a: a.durationS, b: b.durationS, fmt: (v) => `${hm(v)} h`, fmtDelta: hmDelta, sub: tn("stats.runs", a.runs) },
-    { label: t("stats.kpi.plan"), a: planPct(a.plan), b: planPct(b.plan), fmt: (v) => `${v} %`, fmtDelta: (v) => t("stats.pp", { n: Math.round(v) }),
-      sub: a.plan.sessions > 0 ? t("stats.kpi.planOf", { done: a.plan.doneSessions, count: a.plan.sessions }) : t("stats.kpi.noPlan") },
     { label: t("stats.kpi.form"), a: form?.formPct ?? null, b: b.form?.formPct ?? null, fmt: (v) => `${signedInt(v)} %`, fmtDelta: (v) => t("stats.pp", { n: Math.round(v) }),
       sub: form && state ? `${t(`load.state.${state}`)} · ${dayMonth(form.date)}` : undefined, tone: state === "heavy" ? "text-danger" : undefined },
   ];
+  const plain = (k: Measure & { sub?: ReactNode; tone?: string }) => (
+    <Card key={k.label} className="flex min-w-0 flex-col gap-1 px-3.5 py-3">
+      <Eyebrow>{k.label}</Eyebrow>
+      <span className={cn("font-display text-[26px] font-medium leading-[30px] tabular-nums", k.tone)}>{k.a == null ? "–" : k.fmt(k.a)}</span>
+      {k.sub && <span className="truncate text-xs text-muted-foreground">{k.sub}</span>}
+      {sides.compare && <DiffChip m={k} name={sides.shortB} />}
+    </Card>
+  );
+  const [time, formKpi] = kpis;
   return (
     <section aria-label={t("stats.kpis")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {kpis.map((k) => (
-        <Card key={k.label} className="flex min-w-0 flex-col gap-1 px-3.5 py-3">
-          <Eyebrow>{k.label}</Eyebrow>
-          <span className={cn("font-display text-[26px] font-medium leading-[30px] tabular-nums", k.tone)}>{k.a == null ? "–" : k.fmt(k.a)}</span>
-          {k.sub && <span className="truncate text-xs text-muted-foreground">{k.sub}</span>}
-          {sides.compare && <DiffChip m={k} name={sides.shortB} />}
-        </Card>
-      ))}
+      {a.plan.km > 0 ? (
+        <dl className="contents">
+          <ProgressStat label={t("stats.kpi.distance")} done={a.distanceKm} soFar={a.plan.soFar.km} total={a.plan.km} unit={fmt.unit} fmt={(n) => fmt.num(n)} finished={finished}
+            totalText={`${t("stats.ofPeriod", { n: `${fmt.num(a.plan.km)} ${fmt.unit}` })}${vsB(b.plan, finishedB, (n) => fmt.num(n), "km")}`} />
+        </dl>
+      ) : plain({ label: t("stats.kpi.distance"), a: a.distanceKm, b: b.distanceKm, fmt: (v) => fmt.dist(v) })}
+      {plain(time)}
+      {a.plan.sessions > 0 ? (
+        <dl className="contents">
+          <ProgressStat label={t("stats.kpi.plan")} done={a.plan.doneSessions} soFar={a.plan.soFar.sessions} total={a.plan.sessions} finished={finished}
+            totalText={`${t("stats.ofPeriod", { n: a.plan.sessions })}${vsB(b.plan, finishedB, String, "sessions")}`} />
+        </dl>
+      ) : plain({ label: t("stats.kpi.plan"), a: null, b: null, fmt: String, sub: t("stats.kpi.noPlan") })}
+      {plain(formKpi)}
     </section>
   );
 }
@@ -790,45 +806,35 @@ function DayByDay({ data, cmp, mode, sides, onMode }: { data: StatsResponse; cmp
 
 // ---- Plan against actual ---------------------------------------------------------------------
 
-function PlanCard({ data, sides }: { data: StatsResponse; sides: Sides }) {
+function PlanCard({ data, sides, today }: { data: StatsResponse; sides: Sides; today: ISODate }) {
   const fmt = useFmt();
   const pa = data.a.plan, pb = data.b.plan;
+  const finished = data.a.period.to < today, finishedB = data.b.period.to < today;
+  const num = (n: number) => fmt.num(n);
+  // Each row reads done against the plan so far; the bar's tick is that plan and its full width the whole period.
   const rows = [
-    { label: t("stats.plan.km"), done: pa.doneKm, planned: pa.km, doneB: pb.doneKm, plannedB: pb.km, f: fmt.num, unit: ` ${fmt.unit}` },
-    { label: t("stats.plan.sessions"), done: pa.doneSessions, planned: pa.sessions, doneB: pb.doneSessions, plannedB: pb.sessions, f: String, unit: "" },
-    { label: t("stats.plan.key"), done: pa.doneKey, planned: pa.key, doneB: pb.doneKey, plannedB: pb.key, f: String, unit: "" },
-    { label: t("stats.plan.long"), done: pa.doneLong, planned: pa.long, doneB: pb.doneLong, plannedB: pb.long, f: String, unit: "" },
-  ];
-  const any = rows.some((r) => r.planned > 0 || (sides.compare && r.plannedB > 0));
+    { label: t("stats.plan.km"), done: pa.doneKm, soFar: pa.soFar.km, planned: pa.km, doneB: pb.doneKm, ofB: finishedB ? pb.km : pb.soFar.km, plannedB: pb.km, f: num, unit: fmt.unit },
+    { label: t("stats.plan.sessions"), done: pa.doneSessions, soFar: pa.soFar.sessions, planned: pa.sessions, doneB: pb.doneSessions, ofB: finishedB ? pb.sessions : pb.soFar.sessions, plannedB: pb.sessions, f: String },
+    { label: t("stats.plan.key"), done: pa.doneKey, soFar: pa.soFar.key, planned: pa.key, doneB: pb.doneKey, ofB: finishedB ? pb.key : pb.soFar.key, plannedB: pb.key, f: String },
+    { label: t("stats.plan.long"), done: pa.doneLong, soFar: pa.soFar.long, planned: pa.long, doneB: pb.doneLong, ofB: finishedB ? pb.long : pb.soFar.long, plannedB: pb.long, f: String },
+  ].filter((r) => r.planned > 0 || (sides.compare && r.plannedB > 0));
   return (
     <Card className="flex flex-col gap-3.5 px-5 py-4">
       <div className="flex flex-col gap-0.5">
         <h2 className="text-sm font-semibold">{t("stats.plan.title")}</h2>
         {sides.compare && <span className="text-xs text-muted-foreground">{t("stats.plan.sub", { a: sides.shortA, b: sides.shortB })}</span>}
       </div>
-      {!any && <p className="text-sm text-muted-foreground">{t("stats.plan.none")}</p>}
-      {any && rows.map((r) => {
-        const pct = r.planned > 0 ? Math.min(1, r.done / r.planned) : 0;
-        const prev = sides.compare && r.plannedB > 0 ? Math.min(1, r.doneB / r.plannedB) : null;
-        const note = !sides.compare ? (r.planned > 0 ? t("stats.plan.noteOne", { pct: pctOf(r.done, r.planned) }) : t("stats.plan.notPlannedOne"))
-          : r.planned > 0 && r.plannedB === 0 ? t("stats.plan.noteNoB", { pct: pctOf(r.done, r.planned), name: sides.shortB })
-          : r.planned > 0
-          ? t("stats.plan.note", { pct: pctOf(r.done, r.planned), name: sides.shortB, pctB: `${pctOf(r.doneB, r.plannedB)} %`, doneB: r.f(r.doneB), plannedB: r.f(r.plannedB) })
-          : t("stats.plan.notPlanned", { name: sides.shortB, doneB: r.f(r.doneB), plannedB: r.f(r.plannedB) });
-        return (
-          <div key={r.label} className="flex flex-col gap-1.5">
-            <div className="flex justify-between gap-2 text-[13px]">
-              <span className="font-medium">{r.label}</span>
-              <span className="font-semibold tabular-nums">{r.f(r.done)} <span className="text-xs font-normal text-muted-foreground">/ {r.f(r.planned)}{r.unit}</span></span>
-            </div>
-            <div className="relative h-2 rounded-full bg-muted">
-              <div className="h-full rounded-full" style={{ width: `${pct * 100}%`, background: "var(--stats-a)" }} />
-              {prev != null && <div className="absolute -top-[3px] h-3.5 w-0.5 rounded-[1px]" style={{ left: `calc(${prev * 100}% - 1px)`, background: "var(--stats-b)" }} />}
-            </div>
-            <span className="text-[11px] tabular-nums text-muted-foreground">{note}</span>
-          </div>
-        );
-      })}
+      {!rows.length && <p className="text-sm text-muted-foreground">{t("stats.plan.none")}</p>}
+      {rows.length > 0 && (
+        <dl className="grid grid-cols-2 gap-2">
+          {rows.map((r) => {
+            const vs = sides.compare ? (r.plannedB > 0 ? t("stats.plan.vs", { name: sides.shortB, done: r.f(r.doneB), of: r.f(r.ofB) }) : t("stats.plan.vsNone", { name: sides.shortB })) : "";
+            const whole = r.planned > 0 ? t("stats.ofPeriod", { n: r.unit ? `${r.f(r.planned)} ${r.unit}` : r.planned }) : t("stats.plan.notPlannedOne");
+            return <ProgressStat key={r.label} label={r.label} done={r.done} soFar={r.soFar} total={r.planned} unit={r.unit} fmt={r.f} finished={finished}
+              totalText={vs ? `${whole} · ${vs}` : whole} />;
+          })}
+        </dl>
+      )}
     </Card>
   );
 }
