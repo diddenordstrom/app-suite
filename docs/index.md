@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-15 · decision · Fartlek: the pass sheet shows each step's target and the planned load ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: form is judged on the whole percent; Anpassa is a short page ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: week view as a list, four phone tabs, pass read mode ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: "Skapa block" starts with the goal ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-14 · decision · Fartlek: one job per colour, the serif back for the coach's voice ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek redesign: depth, one main action, bold numbers, Home first ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Strategy and business notes move to a private repo ([log/2026-12.md](log/2026-12.md))
-- 2026-12-14 · decision · Fartlek Wrapped: the loader's circle moves into the cover ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

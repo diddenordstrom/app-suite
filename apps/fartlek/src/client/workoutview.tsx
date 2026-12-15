@@ -6,7 +6,9 @@ import { useFmt } from "./prefs";
 import { ToWatch } from "./watch";
 import { locale, t } from "./i18n";
 import { KEY_TYPES, type Workout } from "@/shared/types";
-import type { StepDef, StepItem, StepTarget } from "@/shared/steps";
+import { flattenSteps, resolveTarget, type StepDef, type StepItem, type StepRefs, type StepTarget } from "@/shared/steps";
+import { plannedLoad } from "@/shared/load";
+import { useApi } from "./http";
 
 /*
  * A planned session in reading mode (the sheet a session opens in; "Redigera" is the second step):
@@ -30,16 +32,41 @@ export function bars(items: StepItem[]): { w: number; h: number; color: string }
   return items.flatMap((i) => i.kind === "step" ? [one(i.step)] : Array.from({ length: i.times }, () => [one(i.work), ...(i.rest ? [one(i.rest)] : [])]).flat().slice(0, i.rest ? i.times * 2 - 1 : i.times));
 }
 
+/** Planned load in three words. The cut-offs are planned TSS: an easy hour is under 50, a threshold session about 60, a long run 90+. */
+export const LOAD_CUTS = { medium: 50, high: 90 } as const;
+export const loadLevel = (load: number): "low" | "medium" | "high" => load >= LOAD_CUTS.high ? "high" : load >= LOAD_CUTS.medium ? "medium" : "low";
+
 export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, onLog, onEdit, onClose }: {
   workout: Workout; date: string; sent: boolean; canLog: boolean; /** Show "send to watch" (connected, within the push window). */ canSend: boolean; /** Where the session stands and the way on (the linked run, starting a gym session), shown above the buttons. */ outcome?: ReactNode; onLog: () => void; /** Without it there is no "Redigera" (Today leaves editing to Plan). */ onEdit?: () => void; onClose: () => void;
 }) {
   const fmt = useFmt();
   const key = KEY_TYPES.includes(workout.type);
   const items = workout.steps?.items ?? [];
-  const rows = items.map((i) => ({ i, text: stepsTextFor({ v: 1, items: [i] }, fmt.units), e: effort((i.kind === "step" ? i.step : i.work).target) }));
+  const { data: refs } = useApi<StepRefs>(`/workouts/step-refs?date=${date}`);
+  const text = (i: StepItem) => stepsTextFor({ v: 1, items: [i] }, fmt.units);
+  const flat = workout.steps ? flattenSteps(workout.steps) : [];
+  // The number a step is run to: its pace window, else its heart-rate band, else nothing to hold ("fritt").
+  const goal = (def: StepDef) => {
+    if (!refs) return null;
+    const r = resolveTarget(def, refs);
+    if (r.pace && def.target?.kind !== "easy") return `${fmt.pace(r.pace[0]).split("/")[0]}–${fmt.pace(r.pace[1]).split("/")[0]}`;
+    if (r.hr) return t("session.bpm", { hr: r.hrCeiling ? `≤ ${r.hr[1]}` : `${r.hr[0]}–${r.hr[1]}` });
+    return t("session.free");
+  };
+  type Row = { title: string; sub: string | null; goal: string | null; e: ReturnType<typeof effort> };
+  const rows: Row[] = items.flatMap((i, n): Row[] => {
+    if (i.kind === "step") {
+      const role = flat.find((f) => f.item === n)?.role;
+      const named = role === "warmup" || role === "cooldown";
+      return [{ title: named ? t(`steps.role.${role}`) : text(i), sub: named ? text(i) : null, goal: goal(i.step), e: effort(i.step.target) }];
+    }
+    const work: Row = { title: text({ ...i, rest: null }), sub: null, goal: goal(i.work), e: effort(i.work.target) };
+    return i.rest ? [work, { title: t("session.restBetween"), sub: text({ kind: "step", step: i.rest }), goal: goal(i.rest), e: effort(i.rest.target) }] : [work];
+  });
+  const load = refs && workout.type !== "rest" ? plannedLoad(workout, { id: 0, effectiveDate: date, paceSecPerKm: refs.thresholdPace, hr: refs.thresholdHr }) : 0;
   const why = t(`session.why.${workout.type}`);
   const stat = (label: string, value: ReactNode) => <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 font-sans text-[22px] leading-7 font-bold tabular-nums">{value}</dd></div>;
-  const title = [workoutName(workout), items.length ? rows.map((r) => r.text).join(", ") : null].filter(Boolean).join(" · ");
+  const title = [workoutName(workout), items.length ? rows.map((r) => [r.title, r.sub].filter(Boolean).join(" ")).join(", ") : null].filter(Boolean).join(" · ");
   return (
     <Dialog open onClose={onClose} title={<span className="font-serif text-[26px] leading-8 font-medium">{workoutName(workout)}</span>} className="sm:max-w-2xl">
       <div className="space-y-4">
@@ -56,9 +83,10 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, onL
         {rows.length > 0 && (
           <ol className="divide-y divide-border overflow-hidden rounded-inset bg-muted">
             {rows.map((r, n) => (
-              <li key={n} className="grid grid-cols-[12px_1fr] items-center gap-3 px-4 py-3.5">
+              <li key={n} className="grid grid-cols-[12px_1fr_auto] items-center gap-3 px-4 py-3.5">
                 <span aria-hidden className="size-3 rounded-full" style={{ background: r.e.color }} />
-                <span className="text-[15px] font-semibold">{r.text}</span>
+                <span><span className="block text-[15px] font-semibold">{r.title}</span>{r.sub && <span className="block text-[13px] text-muted-foreground">{r.sub}</span>}</span>
+                {r.goal && <span className="text-right font-sans text-[15px] font-semibold tabular-nums">{r.goal}</span>}
               </li>
             ))}
           </ol>
@@ -66,6 +94,7 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, onL
         <dl className="grid grid-cols-3 gap-2">
           {workout.distanceKm != null && stat(t("session.distanceShort"), <>{fmt.dist(workout.distanceKm)}</>)}
           {workout.durationMin != null && stat(t("session.duration"), <>{workout.durationMin.toLocaleString(locale)} <span className="text-[13px] font-medium text-muted-foreground">{t("today.minutes", { min: "" }).trim()}</span></>)}
+          {load > 0 && stat(t("load.title"), t(`session.load.${loadLevel(load)}`))}
         </dl>
         {workout.notes && <p className="text-sm text-muted-foreground">{workout.notes}</p>}
       </div>
