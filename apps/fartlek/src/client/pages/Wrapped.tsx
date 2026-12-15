@@ -1148,8 +1148,8 @@ function Snowfall({ storm }: { storm: boolean }) {
 
 /** Reveal values are already 1 under reduced motion; this keeps a trait's own stagger from hiding it then. */
 const reduceSafe = (v: number) => (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : v);
-/** Fartlek's own year, wr.app.1 … wr.app.5; the closed beta follows as a closing line. */
-const APP_STEPS = [1, 2, 3, 4, 5];
+/** Fartlek's own year, wr.app.1 … wr.app.6; the closed beta follows as a closing line. */
+const APP_STEPS = [1, 2, 3, 4, 5, 6];
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const weekNo = (weekStart: string) => {
   const d = new Date(`${weekStart}T00:00:00Z`);
