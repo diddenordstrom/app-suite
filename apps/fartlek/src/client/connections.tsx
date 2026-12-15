@@ -5,8 +5,9 @@ import { useSettings } from "./prefs";
 import { BusyButton, Button, ErrorText, Field, Input, Select, useTour } from "./ui";
 import { SyncIcon, fmtAgo, fmtDay } from "./bits";
 import { FitUploadRow } from "./fitupload";
+import { AppleHealthRow } from "./applehealth";
 import { WeatherRow } from "./weatheraddon";
-import { CalendarIcon, ConnectionGroup, ConnectionRow, PulseIcon, WatchIcon } from "./connectionrow";
+import { CalendarIcon, ConnectionGroup, ConnectionRow, HeartIcon, PulseIcon, WatchIcon } from "./connectionrow";
 import type { GarminInfo } from "./types";
 import { addDays, todayIn } from "@/shared/dates";
 import { lang, locale, t, tn } from "./i18n";
@@ -43,6 +44,8 @@ export function Connections() {
         <GarminRow data={garmin.data} reload={garmin.reload} />
         <IntervalsSourceRow data={intervals.data} reload={reloadBoth} />
         <FitUploadRow />
+        <AppleHealthRow />
+        <AppleAutoRow />
         <WeatherRow />
       </ConnectionGroup>
       <ConnectionGroup title={t("conn.pushGroup")}>
@@ -290,6 +293,64 @@ function CalendarFeedRow() {
           </div>
           <p className="text-sm text-muted-foreground">{t("cal.hint")}</p>
           <p className="text-sm text-muted-foreground">{t("cal.secret")}</p>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+            <BusyButton variant="ghost" busy={enable.busy} onClick={() => enable.run()}>{t("cal.newLink")}</BusyButton>
+            <BusyButton variant="ghost" className="text-danger" busy={disable.busy} onClick={() => disable.run()}>{t("conn.disable")}</BusyButton>
+          </div>
+        </>
+      )}
+    </ConnectionRow>
+  );
+}
+
+interface AppleAutoInfo {
+  enabled: boolean; url?: string; lastPushAt?: number | null; lastBody?: string | null;
+  lastResult?: ({ ok: true; status: string; date: string } | { ok: false; error: string })[] | null;
+}
+
+/** Apple Health workouts pushed every day by a Shortcuts automation (docs/decisions/fartlek-apple-health.md). */
+function AppleAutoRow() {
+  const info = useApi<AppleAutoInfo>("/apple");
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const enable = useAction(() => api("/apple", { method: "POST", body: {} }), () => { setOpen(true); void info.reload(); });
+  const disable = useAction(() => api("/apple", { method: "DELETE" }), () => { setOpen(false); void info.reload(); });
+  const data = info.data;
+  const url = data?.enabled ? data.url! : null;
+  const copy = async () => {
+    if (!url) return;
+    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the field can be selected by hand */ }
+  };
+  const last = data?.lastResult?.[0];
+  const lastText = !last ? null : last.ok ? t(`apple.auto.result.${last.status === "exists" ? "exists" : "added"}`, { day: fmtDay(last.date) }) : t("apple.auto.result.failed", { error: last.error });
+
+  return (
+    <ConnectionRow
+      id="addon-apple-auto" icon={<HeartIcon />} title={t("apple.auto.title")}
+      badge={url ? { tone: "success", label: t("conn.on") } : null}
+      summary={!url ? t("apple.auto.what") : data?.lastPushAt ? t("apple.auto.received", { ago: fmtAgo(data.lastPushAt) }) : t("apple.auto.nothingYet")}
+      action={!url && <BusyButton variant="outline" className={actionClass} busy={enable.busy} onClick={() => enable.run()}>{t("conn.enable")}</BusyButton>}
+      open={open} onToggle={url ? () => setOpen((o) => !o) : undefined}
+      notice={<><ErrorText>{enable.error}</ErrorText><ErrorText>{disable.error}</ErrorText></>}
+    >
+      {url && (
+        <>
+          <Field label={t("apple.auto.link")}>
+            <Input readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => void copy()}>{copied ? t("cal.copied") : t("cal.copy")}</Button>
+          </div>
+          <p className="text-sm text-muted-foreground">{t("apple.auto.secret")}</p>
+          <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+            {([1, 2, 3, 4, 5, 6] as const).map((n) => <li key={n}>{t(`apple.auto.step${n}`)}</li>)}
+          </ol>
+          {data?.lastPushAt && (
+            <details className="text-sm">
+              <summary className="cursor-pointer">{t("apple.auto.last", { ago: fmtAgo(data.lastPushAt) })}{lastText ? `: ${lastText}` : ""}</summary>
+              <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-2 text-xs">{data.lastBody}</pre>
+            </details>
+          )}
           <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
             <BusyButton variant="ghost" busy={enable.busy} onClick={() => enable.run()}>{t("cal.newLink")}</BusyButton>
             <BusyButton variant="ghost" className="text-danger" busy={disable.busy} onClick={() => disable.run()}>{t("conn.disable")}</BusyButton>

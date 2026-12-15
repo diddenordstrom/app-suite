@@ -183,7 +183,12 @@ function formSignal(i: ReadinessInput): Signal {
 function sleepSignal(i: ReadinessInput): Signal {
   const c = READINESS.sleep;
   const night = i.wellness.filter((w) => w.sleepScore != null && within(w.date, i.today, 2)).sort((a, b) => b.date.localeCompare(a.date))[0];
-  if (!night) return missing("sleep");
+  if (!night) {
+    // Apple Health gives time asleep but no score: shown, never scored (docs/decisions/fartlek-apple-health.md).
+    const timed = i.wellness.filter((w) => w.sleepS != null && w.sleepS > 0 && within(w.date, i.today, 2)).sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (timed) return missing("sleep", { key: "detail.sleepTime", params: { h: Math.floor(timed.sleepS! / 3600), m: Math.round((timed.sleepS! % 3600) / 60) } });
+    return missing("sleep");
+  }
   const s = Math.round(night.sleepScore!);
   return { key: "sleep", points: slide(s, c.from, c.to, c.max), value: s, partial: false, detail: { key: "detail.sleep", params: { value: s } } };
 }

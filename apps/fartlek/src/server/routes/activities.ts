@@ -10,6 +10,7 @@ import { addDays } from "../../shared/dates";
 import { runKcal, weightOn } from "../../shared/kcal";
 import { DETAIL_VERSION, garminProviderFor } from "../sync";
 import { importFit, MAX_FIT_BYTES } from "../fitimport";
+import { importAppleDays, importAppleWorkouts, MAX_APPLE_BATCH, MAX_APPLE_DAYS } from "../appleimport";
 import { ensureWeather, getWeather } from "../weather";
 import { effortsOfRun } from "../efforts";
 import * as shoes from "../shoes";
@@ -91,6 +92,28 @@ export function activityRoutes(db: Db, config: Config) {
     } catch (e) {
       throw new BadRequest(`Not a readable FIT file: ${(e as Error).message}`);
     }
+  });
+
+  /**
+   * Apple Health workouts, read from the export on the device (shared/applehealth.ts): `{ workouts: [...] }`, at most
+   * MAX_APPLE_BATCH a request. Each becomes a FIT file and goes through the FIT upload (docs/decisions/fartlek-apple-health.md).
+   */
+  r.post("/activities/apple", async (c) => {
+    if (config.authMode === "demo") return c.json({ error: "Not available in the demo" }, 403);
+    if (Number(c.req.header("content-length") ?? 0) > MAX_FIT_BYTES) throw new BadRequest("Too much at once");
+    const b = await body(c);
+    if (!Array.isArray(b.workouts) || b.workouts.length > MAX_APPLE_BATCH) throw new BadRequest(`workouts must be a list of at most ${MAX_APPLE_BATCH}`);
+    const results = importAppleWorkouts(db, uid(c), b.workouts);
+    if (results.some((x) => x.ok && x.status !== "exists")) void ensureWeather(db, config, uid(c)).catch(() => {});
+    return c.json({ results });
+  });
+
+  /** Resting heart rate and time asleep per day from Apple Health's export: `{ days: [...] }`, at most MAX_APPLE_DAYS. */
+  r.post("/wellness/apple", async (c) => {
+    if (config.authMode === "demo") return c.json({ error: "Not available in the demo" }, 403);
+    const b = await body(c);
+    if (!Array.isArray(b.days) || b.days.length > MAX_APPLE_DAYS) throw new BadRequest(`days must be a list of at most ${MAX_APPLE_DAYS}`);
+    return c.json({ days: importAppleDays(db, uid(c), b.days) });
   });
 
   /**

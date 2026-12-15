@@ -86,7 +86,7 @@ export function summarizeWeek(
 ): WeekSummary {
   const weekEnd = addDays(weekStart, 6);
   const phase: "past" | "current" | "future" = today > weekEnd ? "past" : today < weekStart ? "future" : "current";
-  const matches = matchWeek(workouts, activities);
+  const matches = matchWeek(workouts, activities, zonesOf);
   const byW = new Map(matches.map((m) => [m.workoutId, m]));
   const usedA = new Set(matches.map((m) => m.activityId));
   const aById = new Map(activities.map((a) => [a.id, a]));

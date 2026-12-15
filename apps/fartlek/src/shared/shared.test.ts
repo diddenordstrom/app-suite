@@ -4,7 +4,7 @@ import { fmtPace, fmtDuration, parseGoalTime, parsePace, fmtDist, fmtNum } from 
 import { matchWeek } from "./matching";
 import { summarizeWeek, summarizeMonth } from "./compliance";
 import { activityLoad, edwardsTrimp, formPct, formState, plannedDayLoad, pmc, plannedLoad, sportOf } from "./load";
-import { easyScore, countsAsEasy, zoneOf, zoneSecsFromStream, zonesFromLthr, zonesFromMaxHr, intensityDistribution } from "./zones";
+import { easyScore, countsAsEasy, zoneOf, zoneSecsFromStream, zonesFromLthr, zonesFromMaxHr, intensityDistribution, type ZoneSecs } from "./zones";
 import { intervalLaps, rangeCheck, thresholdOn, sessionPoint, proposeThreshold } from "./threshold";
 import { painTrends, trendOf, readiness, goalPace, neededThreshold, countdown, type ReadinessInput } from "./recovery";
 import { parseSettings, DEFAULT_SETTINGS, type Activity, type Workout, type Wellness } from "./types";
@@ -67,6 +67,25 @@ describe("matching", () => {
     const as = [act({ id: "a", date: "2026-11-02", km: 14 }), act({ id: "b", date: "2026-11-04", km: 10, name: "Tröskel 3x10" }), act({ id: "c", date: "2026-11-07", km: 6.2 })];
     const m = Object.fromEntries(matchWeek(ws, as).map((x) => [x.workoutId, [x.activityId, x.matchedBy]]));
     expect(m).toEqual({ 1: ["c", "closest"], 2: ["b", "threshold"], 3: ["a", "closest"] });
+  });
+  it("an easy run never takes a threshold session by size; tempo effort, zones unknown or a threshold name still can", () => {
+    const ws = [
+      wo({ id: 1, date: "2026-12-15", distanceKm: 4 }),
+      wo({ id: 2, date: "2026-12-16", type: "threshold", durationMin: 42 }),
+      wo({ id: 3, date: "2026-12-18", distanceKm: 4 }),
+    ];
+    const run = act({ id: "r", date: "2026-12-14", km: 5.1, durationS: 36 * 60 + 54 });
+    const easy = () => [100, 500, 20, 0, 0] as ZoneSecs;
+    const hard = () => [100, 100, 300, 200, 0] as ZoneSecs;
+    // Without the guard the 42 min threshold (gap 0.85) beats the 4 km easy runs (gap 1.1).
+    expect(matchWeek(ws, [run])).toEqual([{ workoutId: 2, activityId: "r", matchedBy: "closest" }]);
+    expect(matchWeek(ws, [run], easy)).toEqual([{ workoutId: 1, activityId: "r", matchedBy: "closest" }]);
+    expect(matchWeek(ws, [run], hard)).toEqual([{ workoutId: 2, activityId: "r", matchedBy: "closest" }]);
+    expect(matchWeek(ws, [run], () => null)).toEqual([{ workoutId: 2, activityId: "r", matchedBy: "closest" }]);
+    // Named or flagged as threshold: the runner's own word wins over the zones.
+    expect(matchWeek(ws, [{ ...run, name: "Tröskel" }], easy)).toEqual([{ workoutId: 2, activityId: "r", matchedBy: "threshold" }]);
+    // An easy run with only a threshold session to fit stays unmatched (an extra) rather than filling it.
+    expect(matchWeek([ws[1]], [run], easy)).toEqual([]);
   });
   it("gym fills a gym session and never a cross-train one; swim fills cross-train", () => {
     const ws = [wo({ id: 1, date: "2026-11-02", type: "strength", durationMin: 30 }), wo({ id: 2, date: "2026-11-05", type: "cross", durationMin: 30 })];
@@ -246,6 +265,12 @@ describe("recovery + races", () => {
       expect(pts({ wellness: [w(today, { sleepScore: 55 })] }, "sleep")).toBe(1);
       expect(r({ wellness: [w(today, { sleepScore: 40 })] }).score).toBe(8); // 10 − 1.5
       expect(pts({ wellness: [w("2026-11-06", { sleepScore: 40 })] }, "sleep")).toBe(0); // too old
+    });
+    it("time asleep without a score (Apple Health) is shown but costs nothing", () => {
+      const s = r({ wellness: [w(today, { sleepS: 5 * 3600 + 20 * 60 })] }).signals.find((x) => x.key === "sleep")!;
+      expect(s).toMatchObject({ points: 0, value: null, detail: { key: "detail.sleepTime", params: { h: 5, m: 20 } } });
+      // A score wins.
+      expect(pts({ wellness: [w(today, { sleepS: 4 * 3600, sleepScore: 40 })] }, "sleep")).toBe(1.5);
     });
     it("says what took it down: 1 for sleep and 1 for km is still a go", () => {
       // 56 km this week vs (21 × 5 + 56) / 4 = 40.25 a week → 1.39

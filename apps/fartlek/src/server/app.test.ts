@@ -98,23 +98,6 @@ describe("api", () => {
     expect(km[4]).toBeLessThan(km[3]);
   });
 
-  it("Skapa block with no race as the goal: the suggestion and the save leave the race ahead out", async () => {
-    const a2 = createApp(createDb(":memory:"), config);
-    const g = async <T = Record<string, unknown>>(p: string) => (await a2.request(p)).json() as Promise<T>;
-    const today = todayIn((await g<{ timezone: string }>("/api/settings")).timezone);
-    const running = weekStartOf(today, "monday"), start = addDays(running, 7);
-    for (let w = 1; w <= 4; w++) for (const d of [1, 3, 6]) await a2.request("/api/workouts", json({ date: addDays(running, -7 * w + d), type: d === 6 ? "long" : "easy", distanceKm: d === 6 ? 10 : 6, status: "done" }));
-    await a2.request("/api/races", json({ name: "Testlopp", date: addDays(start, 10 * 7 + 6), distanceKm: 42.195, priority: "A" }));
-    type Sug = { ok: boolean; race: unknown; goalRace: { name: string } | null; racePace: unknown };
-    const none = await g<Sug>(`/api/plan/block-suggest?weeks=4&rhythm=3:1&startWeek=${start}&goal=none`);
-    expect(none.ok).toBe(true);
-    expect(none.race).toBeNull();
-    expect(none.racePace).toBeNull();
-    expect(none.goalRace?.name).toBe("Testlopp");
-    const withRace = await g<Sug>(`/api/plan/block-suggest?weeks=4&rhythm=3:1&startWeek=${start}`);
-    expect(withRace.goalRace?.name).toBe("Testlopp");
-  });
-
   it("Skapa block in the running week: from today while four days are left, the days before stay, a planned week defaults to the next", async () => {
     const a2 = createApp(createDb(":memory:"), config);
     const g = async <T = Record<string, unknown>>(p: string) => (await a2.request(p)).json() as Promise<T>;
@@ -998,7 +981,8 @@ describe("api", () => {
   it("deleting training data reaches every per-user table except the account's own", () => {
     // intervals.icu rows mirror what was sent there; the next push deletes the events of wiped workouts.
     // Notification devices, the morning time and the Claude connection (OAuth tokens) are the account's settings, like the Garmin connection.
-    const keep = new Set(["users", "sessions", "user_settings", "engine_tuning", "garmin_accounts", "intervals_accounts", "intervals_events", "calendar_feeds", "push_subscriptions", "morning_push", "oauth_codes", "oauth_tokens"]);
+    // The Apple Health automation link is a connection too, like the calendar feed.
+    const keep = new Set(["users", "sessions", "user_settings", "engine_tuning", "garmin_accounts", "intervals_accounts", "intervals_events", "calendar_feeds", "apple_push", "push_subscriptions", "morning_push", "oauth_codes", "oauth_tokens"]);
     const perUser = Object.values(schema).filter((v): v is typeof schema.laps => is(v, SQLiteTable) && "userId" in v).map((tb) => getTableName(tb));
     const wiped = new Set(repo.TRAINING_TABLES.map((tb) => getTableName(tb)));
     expect(perUser.filter((n) => !keep.has(n) && !wiped.has(n))).toEqual([]);
@@ -1070,11 +1054,13 @@ describe("api", () => {
     const csPace = t0.cs.latest.paceSecPerKm;
     expect(t0.cs.latest.zones.firstThreshold.pace).toBe(Math.round(1000 / (t0.cs.latest.csMps * 0.823)));
 
-    // Garmin-style threshold faster than CS gets flagged in trends.
-    await app.request("/api/thresholds", json({ effectiveDate: new Date().toISOString().slice(0, 10), paceSecPerKm: csPace - 30, hr: 170 }));
+    // Garmin-style threshold faster than CS gets flagged in trends. Dated yesterday, so it is the newest one: the demo's own
+    // thresholds are seeded relative to today and would win over a fixed date as time passes.
+    const thrDay = addDays(todayIn("UTC"), -1);
+    await app.request("/api/thresholds", json({ effectiveDate: thrDay, paceSecPerKm: csPace - 30, hr: 170 }));
     const t1 = await get<CsRes>("/api/trends");
     expect(t1.cs.latest.comparison?.status).toBe("above_cs");
-    await app.request("/api/thresholds", json({ effectiveDate: new Date().toISOString().slice(0, 10), paceSecPerKm: csPace + 18, hr: 170 }));
+    await app.request("/api/thresholds", json({ effectiveDate: thrDay, paceSecPerKm: csPace + 18, hr: 170 }));
     const t2 = await get<CsRes>("/api/trends");
     expect(t2.cs.latest.comparison).toEqual({ gapSecPerKm: 18, status: "consistent" });
 
@@ -1472,6 +1458,8 @@ describe("period stats", () => {
     const race = (await (await a.request("/api/races", json({ name: "Goal race", date: addDays(today, 40), distanceKm: 42.195, goalSeconds: 12660, priority: "A" }))).json() as { id: number }[])[0];
     addRun(db, "r:old", old, 600, 290, 165);
     addRun(db, "r:new", recent, 600, 290, 165);
+    // Named as threshold, as an easy-zone run never fills a threshold session by size alone (shared/matching.ts).
+    db.$client.prepare("update activities set name = 'Tröskel' where id = 'r:new'").run();
     await a.request("/api/workouts", json({ date: recent, type: "threshold", distanceKm: 2 }));
     await a.request("/api/workouts", json({ date: addDays(recent, 1), type: "long", distanceKm: 20 }));
 

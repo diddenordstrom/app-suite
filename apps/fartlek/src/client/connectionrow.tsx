@@ -67,5 +67,6 @@ export const CalendarIcon = () => <svg {...svg}><rect x="3" y="5" width="18" hei
 /** intervals.icu: a heartbeat line like its logo's (a line icon, not the logo; docs/decisions/fartlek-connectors.md). */
 export const PulseIcon = () => <svg {...svg}><path d="M2 13h5l1.5 2.5L11.5 4l3 16 2-7h5.5" /></svg>;
 export const CloudIcon = () => <svg {...svg}><path d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 8.5a4.5 4.5 0 0 1 .5 9.5z" /></svg>;
+export const HeartIcon = () => <svg {...svg}><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z" /></svg>;
 export const FileIcon = () => <svg {...svg}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5" /></svg>;
 const ChevronIcon = ({ up }: { up: boolean }) => <svg {...svg} className="size-4.5"><path d={up ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} /></svg>;
