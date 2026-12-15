@@ -90,6 +90,14 @@ export function LiftedCard({ source, label, onClose, children, className }: {
     }
     document.documentElement.classList.add("lift-open");
     const p = panel.current;
+    // The lifted copy is laid out exactly like the card it came from (same width, same padding), so no line wraps
+    // differently, and the lift is a plain move with no scaling (scaling re-rasterises the text and flickers at the end).
+    const src = source.current;
+    if (p && src) {
+      const cs = getComputedStyle(src);
+      const w = Math.min(src.getBoundingClientRect().width, document.documentElement.clientWidth - 24);
+      Object.assign(p.style, { width: `${w}px`, maxWidth: "none", padding: cs.padding });
+    }
     // Start from the text's natural size, also when the effect runs a second time (React's strict mode).
     const prev = p?.querySelector<HTMLElement>("[data-lift-reveal]");
     p?.getAnimations().forEach((x) => x.cancel());
@@ -115,13 +123,15 @@ export function LiftedCard({ source, label, onClose, children, className }: {
         a.onfinish = () => { r.el.style.overflow = ""; a.cancel(); };
       }
     }
+    // The ⓘ keeps its place in the lifted copy but fades out (and back in on close).
+    if (!still) p?.querySelectorAll<HTMLElement>("[data-lift-info]").forEach((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DURATION, easing: "ease-out", fill: "both" }));
     // Focus the dialog itself: screen readers announce it, Tab reaches the close button, and no focus ring flashes on a tap.
     panel.current?.focus({ preventScroll: true });
     return () => {
       main?.classList.remove("lift-behind");
       document.documentElement.classList.remove("lift-open");
     };
-  }, [fromSource, reveal]);
+  }, [fromSource, reveal, source]);
 
   const close = useCallback(() => {
     if (closing.current) return;
@@ -149,6 +159,7 @@ export function LiftedCard({ source, label, onClose, children, className }: {
       r.el.style.overflow = "hidden";
       r.el.animate([{ height: `${r.el.offsetHeight}px`, marginTop: `${r.own}px`, opacity: 1 }, folded(r.gap)], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
     }
+    p.querySelectorAll<HTMLElement>("[data-lift-info]").forEach((el) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DURATION * 0.8, easing: "ease-in", fill: "forwards" }));
     const a = p.animate([{ transform: "none" }, { transform: to }], { duration: DURATION * 0.8, easing: EASE, fill: "forwards" });
     backdrop.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DURATION * 0.8, easing: "ease-in", fill: "forwards" });
     a.onfinish = onClose;
@@ -182,7 +193,7 @@ export function LiftedCard({ source, label, onClose, children, className }: {
       onMouseDown={(e) => { if (e.target === e.currentTarget || e.target === backdrop.current) close(); }}>
       <div ref={backdrop} aria-hidden className="absolute inset-0 bg-overlay backdrop-blur-[3px]" />
       <div ref={panel} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}
-        className={cn("relative max-h-[calc(100dvh-24px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-xl shrink-0 origin-top-left overflow-y-auto [&>*]:shrink-0 overscroll-contain rounded-card border border-card-edge bg-card p-5 shadow-lg outline-none sm:max-h-[90dvh]", className)}>
+        className={cn("relative max-h-[calc(100dvh-24px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-xl shrink-0 origin-top-left overflow-y-auto [&>*]:shrink-0 overscroll-contain rounded-card border border-card-edge bg-card p-4 shadow-lg outline-none sm:max-h-[90dvh]", className)}>
         <button type="button" aria-label={tShared("common.close")} onClick={close}
           className="absolute top-2.5 right-2.5 z-10 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
