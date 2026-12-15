@@ -121,7 +121,7 @@ export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void;
             // A race plan saves each of its blocks; else one block of all the weeks.
             const blocks = nowChunks.length > 0 ? nowChunks.map((c, i) => ({ weeks: c.weeks, kind: c.blockKind ?? c.kind, name: i === 0 ? name.trim() : chunkName(c, rp!) })) : undefined;
             const r = await api<Omit<BlockApplied, "from" | "to">>("/plan/block-suggest", {
-              body: { startWeek: ok.startWeek, weeks: items, roles, blocks, name: name.trim(), replace: ok.replaces.map((w) => w.id) },
+              body: { startWeek: ok.startWeek, weeks: items, roles, blocks, ...(goal === "none" ? { goal: "none" } : {}), name: name.trim(), replace: ok.replaces.map((w) => w.id) },
             });
             onApplied({ ...r, from: ok.startWeek, to: addDays(ok.startWeek, items.length * 7 - 1) });
           }} />

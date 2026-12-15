@@ -98,6 +98,23 @@ describe("api", () => {
     expect(km[4]).toBeLessThan(km[3]);
   });
 
+  it("Skapa block with no race as the goal: the suggestion and the save leave the race ahead out", async () => {
+    const a2 = createApp(createDb(":memory:"), config);
+    const g = async <T = Record<string, unknown>>(p: string) => (await a2.request(p)).json() as Promise<T>;
+    const today = todayIn((await g<{ timezone: string }>("/api/settings")).timezone);
+    const running = weekStartOf(today, "monday"), start = addDays(running, 7);
+    for (let w = 1; w <= 4; w++) for (const d of [1, 3, 6]) await a2.request("/api/workouts", json({ date: addDays(running, -7 * w + d), type: d === 6 ? "long" : "easy", distanceKm: d === 6 ? 10 : 6, status: "done" }));
+    await a2.request("/api/races", json({ name: "Testlopp", date: addDays(start, 10 * 7 + 6), distanceKm: 42.195, priority: "A" }));
+    type Sug = { ok: boolean; race: unknown; goalRace: { name: string } | null; racePace: unknown };
+    const none = await g<Sug>(`/api/plan/block-suggest?weeks=4&rhythm=3:1&startWeek=${start}&goal=none`);
+    expect(none.ok).toBe(true);
+    expect(none.race).toBeNull();
+    expect(none.racePace).toBeNull();
+    expect(none.goalRace?.name).toBe("Testlopp");
+    const withRace = await g<Sug>(`/api/plan/block-suggest?weeks=4&rhythm=3:1&startWeek=${start}`);
+    expect(withRace.goalRace?.name).toBe("Testlopp");
+  });
+
   it("Skapa block in the running week: from today while four days are left, the days before stay, a planned week defaults to the next", async () => {
     const a2 = createApp(createDb(":memory:"), config);
     const g = async <T = Record<string, unknown>>(p: string) => (await a2.request(p)).json() as Promise<T>;
