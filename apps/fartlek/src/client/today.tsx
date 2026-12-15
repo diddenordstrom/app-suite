@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, useAction } from "./http";
 import { useSync } from "./garminSync";
-import { useFmt, useSettings } from "./prefs";
+import { useFmt } from "./prefs";
 import { Badge, BusyButton, Button, CardInfoButton, ErrorText, InfoTip, LiftCard, Ring } from "./ui";
 import { fmtDay, workoutName } from "./bits";
 import { stepsSummaryFor } from "./steps";
@@ -149,10 +149,9 @@ export function Score({ data, compact = false }: { data: HomeData; compact?: boo
 
 /**
  * The gym on the Idag card when today has no gym session (docs/decisions/fartlek-gym-module.md): the week's
- * planned gym session not done yet, startable today; else, for a runner who does gym, a small link.
+ * planned gym session not done yet, startable today. Otherwise nothing: the gym quick action covers the rest.
  */
 function GymRow({ data }: { data: HomeData }) {
-  const { settings } = useSettings();
   if (data.todaySessions.some((s) => s.workout.type === "strength")) return null;
   const open = data.week.sessions.find((s) => s.workout.type === "strength" && s.workout.status === "planned" && s.outcome !== "done" && s.outcome !== "short");
   if (open) {
@@ -166,8 +165,7 @@ function GymRow({ data }: { data: HomeData }) {
       </li>
     );
   }
-  if (!settings.gymDays.length && !data.week.sessions.some((s) => s.workout.type === "strength")) return null;
-  return <li className="px-1"><Link to="/gym/session" className="text-sm font-semibold text-primary hover:underline">{t("gym.startAny")} →</Link></li>;
+  return null;
 }
 
 export function Sessions({ data }: { data: HomeData }) {
