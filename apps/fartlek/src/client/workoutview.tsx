@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Button, Dialog, DialogActions } from "./ui";
 import { fmtDay, workoutName } from "./bits";
-import { stepsTextFor } from "./steps";
+import { stepsSummaryFor, stepsTextFor } from "./steps";
 import { useFmt } from "./prefs";
 import { ToWatch } from "./watch";
 import { locale, t } from "./i18n";
@@ -25,20 +25,20 @@ function effort(target: StepTarget | null): { level: 0 | 1 | 2; color: string } 
 }
 
 /** The profile's bars: one per step, a repeat as its work and rest steps in turn; width follows the time or distance. */
-function bars(items: StepItem[]): { w: number; h: number; color: string }[] {
+export function bars(items: StepItem[]): { w: number; h: number; color: string }[] {
   const one = (s: StepDef) => { const e = effort(s.target); return { w: Math.max(s.min ?? (s.km ?? 1) * 6, 1.5), h: [14, 26, 40][e.level], color: e.color }; };
   return items.flatMap((i) => i.kind === "step" ? [one(i.step)] : Array.from({ length: i.times }, () => [one(i.work), ...(i.rest ? [one(i.rest)] : [])]).flat().slice(0, i.rest ? i.times * 2 - 1 : i.times));
 }
 
 export function WorkoutRead({ workout, date, sent, canLog, onLog, onEdit, onClose }: {
-  workout: Workout; date: string; sent: boolean; canLog: boolean; onLog: () => void; onEdit: () => void; onClose: () => void;
+  workout: Workout; date: string; sent: boolean; canLog: boolean; onLog: () => void; /** Without it there is no "Redigera" (Today leaves editing to Plan). */ onEdit?: () => void; onClose: () => void;
 }) {
   const fmt = useFmt();
   const key = KEY_TYPES.includes(workout.type);
   const items = workout.steps?.items ?? [];
   const rows = items.map((i) => ({ i, text: stepsTextFor({ v: 1, items: [i] }, fmt.units), e: effort((i.kind === "step" ? i.step : i.work).target) }));
   const why = t(`session.why.${workout.type}`);
-  const stat = (label: string, value: ReactNode) => <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 font-display text-[22px] leading-7 font-bold tabular-nums">{value}</dd></div>;
+  const stat = (label: string, value: ReactNode) => <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 font-sans text-[22px] leading-7 font-bold tabular-nums">{value}</dd></div>;
   const title = [workoutName(workout), items.length ? rows.map((r) => r.text).join(", ") : null].filter(Boolean).join(" · ");
   return (
     <Dialog open onClose={onClose} title={<span className="font-serif text-[26px] leading-8 font-medium">{workoutName(workout)}</span>} className="sm:max-w-2xl">
@@ -73,9 +73,43 @@ export function WorkoutRead({ workout, date, sent, canLog, onLog, onEdit, onClos
       <DialogActions className="justify-start">
         {canLog
           ? <Button onClick={onLog}>{t("manual.register")}</Button>
-          : workout.steps && workout.status === "planned" && <ToWatch id={workout.id} sent={sent} inline />}
-        <Button variant="outline" onClick={onEdit}>{t("common.edit")}</Button>
+          : workout.steps && workout.status === "planned" && <ToWatch id={workout.id} sent={sent} inline large />}
+        {onEdit && <Button variant="outline" className="h-11 px-5" onClick={onEdit}>{t("common.edit")}</Button>}
       </DialogActions>
     </Dialog>
+  );
+}
+
+/** Today's session on the Idag card: what it is and why, its profile and numbers, and the way into reading mode. */
+export function TodaySession({ workout, sent, onOpen }: { workout: Workout; sent: boolean; onOpen: () => void }) {
+  const fmt = useFmt();
+  const key = KEY_TYPES.includes(workout.type);
+  const items = workout.steps?.items ?? [];
+  const summary = stepsSummaryFor(workout.steps, fmt.units);
+  const headline = [workoutName(workout), summary ?? (workout.distanceKm != null ? fmt.dist(workout.distanceKm) : null)].filter(Boolean).join(", ");
+  const stat = (label: string, value: ReactNode) => <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 font-display text-2xl leading-7 font-bold tabular-nums">{value}</dd></div>;
+  return (
+    <div className="space-y-3.5">
+      <div className="flex items-center justify-between gap-2 text-[13px] font-semibold">
+        <span className="text-muted-foreground">{t("today.session")}</span>
+        {key && <span className="text-signature-foreground">{t("home.keySession")}</span>}
+      </div>
+      <div className="space-y-1.5">
+        <p className="font-serif text-[28px] leading-8 font-medium text-balance">{headline}</p>
+        <p className="text-sm leading-5 text-muted-foreground">{t(`session.why.${workout.type}`)}</p>
+      </div>
+      {items.length > 0 && (
+        <div role="img" aria-label={t("session.profile")} className="flex h-11 items-end gap-[3px]">
+          {bars(items).map((b, n) => <div key={n} className="rounded" style={{ flex: b.w, height: Math.round(b.h * 0.8), background: b.color }} />)}
+        </div>
+      )}
+      <dl className="grid grid-cols-3 gap-2">
+        {workout.distanceKm != null && stat(t("session.distanceShort"), <>{fmt.dist(workout.distanceKm)}</>)}
+        {workout.durationMin != null && stat(t("session.duration"), <>{workout.durationMin.toLocaleString(locale)} <span className="text-[13px] font-medium text-muted-foreground">min</span></>)}
+      </dl>
+      {/* A plain run has nothing more to show in the sheet, so the button comes only with steps. */}
+      {items.length > 0 && <Button className="h-12 w-full" onClick={onOpen}>{t("today.viewSession")}</Button>}
+      {sent && <p className="text-center text-[13px] text-success">✓ {t("today.onWatch")}</p>}
+    </div>
   );
 }

@@ -11,14 +11,14 @@ import { t } from "./i18n";
  * (docs/decisions/fartlek-watch-push.md). On Home it sits at the session's edge; in the workout
  * dialog, in the row of actions.
  */
-export function ToWatch({ id, sent: initial, inline = false }: { id: number; sent: boolean; inline?: boolean }) {
+export function ToWatch({ id, sent: initial, inline = false, large = false }: { id: number; sent: boolean; inline?: boolean; large?: boolean }) {
   const [sent, setSent] = useState(initial);
   const send = useAction(async () => {
     await api(`/intervals/push/${id}`, { method: "POST" });
     setSent(true);
   });
   const button = (
-    <BusyButton variant={sent ? "ghost" : "outline"} className={inline ? "h-8 text-xs" : "h-7 px-2 text-xs"} busy={send.busy} busyLabel={`${t("today.sending")}…`} onClick={() => send.run()}>
+    <BusyButton variant={sent ? "ghost" : "outline"} className={large ? "h-11 px-5" : inline ? "h-8 text-xs" : "h-7 px-2 text-xs"} busy={send.busy} busyLabel={`${t("today.sending")}…`} onClick={() => send.run()}>
       {sent ? t("today.toWatchAgain") : t("today.toWatch")}
     </BusyButton>
   );

@@ -7,6 +7,7 @@ import { Badge, BusyButton, Button, CardInfoButton, ErrorText, InfoTip, LiftCard
 import { fmtDay, workoutName } from "./bits";
 import { stepsSummaryFor } from "./steps";
 import { ToWatch, WatchAddOnHint } from "./watch";
+import { TodaySession, WorkoutRead } from "./workoutview";
 import { locale, t } from "./i18n";
 import type { HomeData } from "./types";
 import { FEELS, type Feel, type KeyFix, type Rebalance, type TooHard } from "@/shared/today";
@@ -14,7 +15,7 @@ import { STUDY_URL } from "./suggestweek";
 import { plannedKmOf } from "@/shared/compliance";
 import { KEY_SIGNALS } from "@/shared/recovery";
 import { useCountUp } from "./countup";
-import { KEY_TYPES, type Workout } from "@/shared/types";
+import { KEY_TYPES, RUN_WORKOUT_TYPES, type Workout } from "@/shared/types";
 
 /*
  * Home's "Idag" card (docs/decisions/fartlek-today.md): today's form with today's session, and a
@@ -41,8 +42,8 @@ export function TodayCard({ data, onChanged, signals, className }: { data: HomeD
     <LiftCard data-tour="home-form" className={`flex flex-col gap-4 p-5 ${className ?? ""}`} title={t("today.title")}
       info={data.readiness.score != null ? <ScoreWhy data={data} /> : undefined}>
       {({ infoText }) => <>
-        <Score data={data} />
         <Sessions data={data} />
+        <Score data={data} compact />
         {data.missed[0] && <Missed key={data.missed[0].workout.id} data={data} onChanged={onChanged} />}
         {data.lowForm && <LowForm data={data} onChanged={onChanged} />}
         {data.keyFixes.map((f) => <KeyFixCard key={`${f.kind}-${f.workout.id}`} fix={f} onChanged={onChanged} />)}
@@ -84,7 +85,7 @@ const MEASURED: readonly string[] = ["hrv", "rhr", "sleep", "soreness"];
  * The score as a ring, the verdict beside it and its advice; what took the score down is in the lifted card
  * (`ScoreWhy`), only when asked. With nothing measured or reported yet there is no number, only how to get one.
  */
-export function Score({ data }: { data: HomeData }) {
+export function Score({ data, compact = false }: { data: HomeData; compact?: boolean }) {
   const { score, verdict, signals, uncertain, veto } = data.readiness;
   // Pain counts only when some was reported: no pain is also what a runner who never checked in has.
   const measured = signals.some((s) => (MEASURED.includes(s.key) && s.value != null) || (s.key === "pain" && (s.value ?? 0) > 0));
@@ -102,6 +103,23 @@ export function Score({ data }: { data: HomeData }) {
   const tone = uncertain ? "text-muted-foreground" : verdict === "fine" ? "text-success" : verdict === "stop" ? "text-danger" : "text-warning";
   const arc = uncertain ? "var(--muted-foreground)" : verdict === "fine" ? "var(--success)" : verdict === "stop" ? "var(--danger)" : "var(--warning)";
   const painLevel = signals.find((s) => s.key === "pain")?.value ?? 0;
+  if (compact) {
+    return (
+      <div className="flex items-center gap-3 rounded-inset bg-muted px-3.5 py-3">
+        <div role="img" aria-label={t("form.ringLabel", { score, verdict: t(`form.${verdict}`) })} className="shrink-0">
+          <Ring value={shown} goal={10} size={44} stroke={4} segments={[{ key: "score", value: shown, color: arc }]}>
+            <span className="font-display text-sm leading-none tabular-nums" aria-hidden>{Math.round(shown)}{uncertain && "*"}</span>
+          </Ring>
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className={`font-display text-[19px] leading-[22px] italic ${tone}`}>{t(`form.${verdict}`)}</div>
+          {veto && <p className="text-[13px] leading-[18px] font-medium">{t("form.veto", { level: painLevel })}</p>}
+          <p className="text-[13px] leading-[18px] text-muted-foreground">{verdict === "fine" ? t("form.allGood") : t(`verdict.${verdict}`)}</p>
+        </div>
+        <CardInfoButton label={t("today.why", { score })} />
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-4">
       {/* The number alone in the ring, "of 10" small under it: side by side they ran into the arc. */}
@@ -154,6 +172,7 @@ function GymRow({ data }: { data: HomeData }) {
 
 export function Sessions({ data }: { data: HomeData }) {
   const fmt = useFmt();
+  const [reading, setReading] = useState<Workout | null>(null);
   if (!data.todaySessions.length) {
     return (
       <ul className="space-y-2">
@@ -163,12 +182,17 @@ export function Sessions({ data }: { data: HomeData }) {
     );
   }
   return (
+    <>
     <ul className="space-y-2">
       {data.todaySessions.map((s) => {
         const key = KEY_TYPES.includes(s.workout.type);
         const km = plannedKmOf(s.workout);
         const steps = stepsSummaryFor(s.workout.steps, fmt.units);
         const done = s.outcome === "done" || s.outcome === "short";
+        // A run still to do gets the full card; a gym session, a done one and the rest stay a plain row.
+        if (!done && RUN_WORKOUT_TYPES.includes(s.workout.type)) {
+          return <li key={s.workout.id}><TodaySession workout={s.workout} sent={!!data.watch?.sent.includes(s.workout.id)} onOpen={() => setReading(s.workout)} /></li>;
+        }
         return (
           <li key={s.workout.id} className={`flex items-center gap-3 rounded-inset px-4 py-3.5 ${key ? "bg-signature-soft" : "bg-muted"}`}>
             <span className="min-w-0 flex-1">
@@ -183,6 +207,8 @@ export function Sessions({ data }: { data: HomeData }) {
       <GymRow data={data} />
       {!data.watch && data.todaySessions.some((s) => s.workout.steps && s.workout.status === "planned" && s.outcome !== "done" && s.outcome !== "short") && <li className="px-1"><WatchAddOnHint /></li>}
     </ul>
+    {reading && <WorkoutRead workout={reading} date={reading.date} sent={!!data.watch?.sent.includes(reading.id)} canLog={false} onLog={() => undefined} onClose={() => setReading(null)} />}
+    </>
   );
 }
 
