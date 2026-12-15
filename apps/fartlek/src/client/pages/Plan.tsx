@@ -306,7 +306,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
             <div key={d} onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e, d)}
               onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a, input, select, [role=button]")) onOpen(null, d); }}
               className={cn("group flex cursor-pointer min-h-12 gap-2 border-b border-border p-1.5 last:rounded-b-lg last:border-b-0",
-                compact && "md:block md:min-h-28 md:border-b-0 md:last:rounded-bl-none md:last:rounded-tr-lg", list && "md:min-h-14 md:items-center md:gap-4 md:px-3 md:last:rounded-bl-none",
+                compact && "md:block md:min-h-28 md:border-b-0 md:last:rounded-bl-none md:last:rounded-tr-lg", list && "md:min-h-14 md:items-center md:gap-4 md:px-3 md:first:rounded-tr-lg md:last:rounded-bl-none",
                 out && "bg-muted/40", gone && "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)]", d === data.today && "bg-accent/45")}>
               <div className={cn("flex w-14 shrink-0 items-start justify-between", compact && "md:mb-1 md:w-auto", list && "md:w-24 md:items-center")}>
                 <span className={cn("text-xs", d === data.today ? "-my-0.5 rounded-full bg-signature-soft px-1.5 py-0.5 font-semibold text-signature-foreground" : "text-muted-foreground")}
@@ -450,7 +450,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   if (logging && workout) return <ManualLogDialog workout={workout} onClose={() => setLogging(false)} onSaved={onSaved} />;
 
   if (workout && !editing) {
-    return <WorkoutRead workout={workout} date={date} sent={!!watch.data?.sentIds?.includes(workout.id)} canLog={canLog} onLog={() => setLogging(true)} onEdit={() => setEditing(true)} onClose={onClose} />;
+    return <WorkoutRead workout={workout} date={date} sent={!!watch.data?.sentIds?.includes(workout.id)} canLog={canLog} canSend={canSendToWatch} onLog={() => setLogging(true)} onEdit={() => setEditing(true)} onClose={onClose} />;
   }
 
   return (

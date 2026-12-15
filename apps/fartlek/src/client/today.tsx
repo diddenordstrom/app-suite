@@ -207,7 +207,7 @@ export function Sessions({ data }: { data: HomeData }) {
       <GymRow data={data} />
       {!data.watch && data.todaySessions.some((s) => s.workout.steps && s.workout.status === "planned" && s.outcome !== "done" && s.outcome !== "short") && <li className="px-1"><WatchAddOnHint /></li>}
     </ul>
-    {reading && <WorkoutRead workout={reading} date={reading.date} sent={!!data.watch?.sent.includes(reading.id)} canLog={false} onLog={() => undefined} onClose={() => setReading(null)} />}
+    {reading && <WorkoutRead workout={reading} date={reading.date} sent={!!data.watch?.sent.includes(reading.id)} canLog={false} canSend={!!data.watch && reading.status === "planned" && !!reading.steps} onLog={() => undefined} onClose={() => setReading(null)} />}
     </>
   );
 }

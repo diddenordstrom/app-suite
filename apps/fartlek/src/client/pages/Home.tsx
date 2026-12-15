@@ -43,7 +43,7 @@ function HomeHeader({ today, weekStart, block, children }: { today: string; week
       </div>
       <div className="flex items-center gap-2">
         {children}
-        <Link to="/settings" aria-label={t("nav.settings")} data-tour="nav-settings" className={`${raisedIconClass} text-[15px] font-semibold md:hidden`}>{(user?.name ?? user?.email ?? "?").trim().charAt(0).toUpperCase()}</Link>
+        <Link to="/settings" aria-label={t("nav.settings")} data-tour="nav-settings" className={`${raisedIconClass} text-[15px] font-semibold md:hidden`}>{(user?.name || user?.email || "?").trim().charAt(0).toUpperCase()}</Link>
       </div>
     </header>
   );

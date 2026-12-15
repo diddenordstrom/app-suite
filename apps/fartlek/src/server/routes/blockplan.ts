@@ -390,7 +390,7 @@ export function blockPlanRoutes(db: Db) {
     const rhythms = rhythmsFor(styleById(ctx.settings.style), !careful(ctx.settings), weeksBefore(ctx, startWeek, STEADY_FOR_LONG_RHYTHM.weeks).map((w) => w.km));
     return c.json({ startWeek, defaultStart: firstStart, earliest, weeks, ok: true, seed, suggestion, replaces, advice, rhythms, race: noRace ? null : next && { name: next.name, date: next.date },
       // The race the goal step offers, also while "no race" is chosen.
-      goalRace: next && { name: next.name, date: next.date, priority: next.priority }, racePlan: rp?.plan ?? null, today: ctx.today, doneDays, racePace: phaseView(ctx, startWeek, weeks),
+      goalRace: next && { name: next.name, date: next.date, priority: next.priority }, racePlan: rp?.plan ?? null, today: ctx.today, doneDays, racePace: noRace ? null : phaseView(ctx, startWeek, weeks),
       recovery: rec && hasRecovery ? { name: rec.name, date: rec.date, distanceKm: rec.distanceKm, priority: rec.priority, weeks: recRoles.filter(Boolean).length } : null,
       road: pr ? roadAfter(ctx, pr, withDoneKm(blockWeeksOf(suggestion.weeks), doneKmOf(seed)), addDays(startWeek, weeks * 7)) : null, back,
       farRace: pr || noRace ? null : farOf(ctx, startWeek) });

@@ -1,5 +1,5 @@
 ---
-title: Fartlek's plan calendar is one calmer view, with no separate read mode
+title: Fartlek's plan calendar is one calmer view; a pass opens read-only first
 summary: Vecka and Månad keep one view; the week header becomes a slim left column, week actions move behind ⋯, sessions keep their type colour when done (dot and ✓ as a bullet column), linked runs merge into the session and activity types get Swedish names; includes the build plan
 type: decision
 status: accepted

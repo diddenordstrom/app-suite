@@ -1,5 +1,5 @@
 ---
-title: Fartlek "Skapa block": one entry, two steps, one editor
+title: Fartlek "Skapa block": goal first, then the week, then one editor
 summary: Why the plan has one "Skapa block" button, what step 1 asks, and why the block editor shows the weeks as columns with the numbers beside them
 type: decision
 status: accepted

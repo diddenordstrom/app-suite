@@ -30,8 +30,8 @@ export function bars(items: StepItem[]): { w: number; h: number; color: string }
   return items.flatMap((i) => i.kind === "step" ? [one(i.step)] : Array.from({ length: i.times }, () => [one(i.work), ...(i.rest ? [one(i.rest)] : [])]).flat().slice(0, i.rest ? i.times * 2 - 1 : i.times));
 }
 
-export function WorkoutRead({ workout, date, sent, canLog, onLog, onEdit, onClose }: {
-  workout: Workout; date: string; sent: boolean; canLog: boolean; onLog: () => void; /** Without it there is no "Redigera" (Today leaves editing to Plan). */ onEdit?: () => void; onClose: () => void;
+export function WorkoutRead({ workout, date, sent, canLog, canSend, onLog, onEdit, onClose }: {
+  workout: Workout; date: string; sent: boolean; canLog: boolean; /** Show "send to watch" (connected, within the push window). */ canSend: boolean; onLog: () => void; /** Without it there is no "Redigera" (Today leaves editing to Plan). */ onEdit?: () => void; onClose: () => void;
 }) {
   const fmt = useFmt();
   const key = KEY_TYPES.includes(workout.type);
@@ -65,15 +65,14 @@ export function WorkoutRead({ workout, date, sent, canLog, onLog, onEdit, onClos
         )}
         <dl className="grid grid-cols-3 gap-2">
           {workout.distanceKm != null && stat(t("session.distanceShort"), <>{fmt.dist(workout.distanceKm)}</>)}
-          {workout.durationMin != null && stat(t("session.duration"), <>{workout.durationMin.toLocaleString(locale)} <span className="text-[13px] font-medium text-muted-foreground">min</span></>)}
+          {workout.durationMin != null && stat(t("session.duration"), <>{workout.durationMin.toLocaleString(locale)} <span className="text-[13px] font-medium text-muted-foreground">{t("today.minutes", { min: "" }).trim()}</span></>)}
         </dl>
         {workout.notes && <p className="text-sm text-muted-foreground">{workout.notes}</p>}
-        {sent && <p className="text-[13px] text-success">✓ {t("today.onWatch")}</p>}
       </div>
       <DialogActions className="justify-start">
         {canLog
           ? <Button onClick={onLog}>{t("manual.register")}</Button>
-          : workout.steps && workout.status === "planned" && <ToWatch id={workout.id} sent={sent} inline large />}
+          : canSend ? <ToWatch key={String(sent)} id={workout.id} sent={sent} inline large /> : null}
         {onEdit && <Button variant="outline" className="h-11 px-5" onClick={onEdit}>{t("common.edit")}</Button>}
       </DialogActions>
     </Dialog>
@@ -106,7 +105,7 @@ export function TodaySession({ workout, sent, onOpen }: { workout: Workout; sent
       )}
       <dl className="grid grid-cols-3 gap-2">
         {workout.distanceKm != null && stat(t("session.distanceShort"), <>{fmt.dist(workout.distanceKm)}</>)}
-        {workout.durationMin != null && stat(t("session.duration"), <>{workout.durationMin.toLocaleString(locale)} <span className="text-[13px] font-medium text-muted-foreground">min</span></>)}
+        {workout.durationMin != null && stat(t("session.duration"), <>{workout.durationMin.toLocaleString(locale)} <span className="text-[13px] font-medium text-muted-foreground">{t("today.minutes", { min: "" }).trim()}</span></>)}
       </dl>
       {/* A plain run has nothing more to show in the sheet, so the button comes only with steps. */}
       {items.length > 0 && <Button className="h-12 w-full" onClick={onOpen}>{t("today.viewSession")}</Button>}

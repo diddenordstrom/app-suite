@@ -5,7 +5,6 @@ export const en = {
   "demo.noGarmin": "Connecting Garmin isn't available in the demo.",
   "app.notFound": "Page not found.",
 
-  "nav.home": "Home",
   "nav.today": "Today",
   "nav.progress": "Progress",
   "nav.plan": "Plan",
@@ -329,7 +328,6 @@ export const sv: Record<keyof typeof en, string> = {
   "demo.noGarmin": "Garmin går inte att koppla i demon.",
   "app.notFound": "Sidan finns inte.",
 
-  "nav.home": "Hem",
   "nav.today": "Idag",
   "nav.progress": "Framsteg",
   "nav.plan": "Plan",
