@@ -150,7 +150,7 @@ export function Plan() {
       {!data && !error && <PlanSkeleton weeks={view === "week" ? 1 : 5} />}
       {data && (
         <div className="space-y-3" data-slide="body">
-          <div className="hidden gap-1 px-1 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[10rem_repeat(7,minmax(0,1fr))]">
+          <div className={cn("hidden gap-1 px-1 text-xs font-medium text-muted-foreground", view === "month" && "md:grid md:grid-cols-[10rem_repeat(7,minmax(0,1fr))]")}>
             <div />
             {Array.from({ length: 7 }, (_, i) => <div key={i}>{WEEKDAY_SHORT[weekday(addDays(from, i))]}</div>)}
           </div>
@@ -244,6 +244,8 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
   const activities: Activity[] = [...week.sessions.flatMap((s) => (s.activity ? [s.activity] : [])), ...week.extras];
   const linked = new Map(week.sessions.filter((s) => s.activity).map((s) => [s.activity!.id, s]));
   const met = !!week.targetKm && week.actualKm >= week.targetKm;
+  // The week view is a list on every screen, one day a row; only the month view keeps the seven columns (compact).
+  const list = !compact;
 
   return (
     <Card className="p-0">
@@ -290,7 +292,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
             <span className="text-warning">{t("plan.easyShare", { pct: Math.round(week.easyShare * 100) })}</span>
           )}
         </div>
-      <div className="grid md:grid-cols-7">
+      <div className={cn("grid", compact && "md:grid-cols-7")}>
         {days.map((d) => {
           const sessions = week.sessions.filter((s) => s.workout.date === d);
           const acts = activities.filter((a) => a.date === d);
@@ -303,12 +305,13 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
             // A tap on the day's empty space adds a session, like its + (which stays for the keyboard).
             <div key={d} onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e, d)}
               onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a, input, select, [role=button]")) onOpen(null, d); }}
-              className={cn("group flex cursor-pointer min-h-12 gap-2 border-b border-border p-1.5 last:rounded-b-lg last:border-b-0 md:block md:min-h-28 md:border-b-0 md:last:rounded-bl-none md:last:rounded-tr-lg",
+              className={cn("group flex cursor-pointer min-h-12 gap-2 border-b border-border p-1.5 last:rounded-b-lg last:border-b-0",
+                compact && "md:block md:min-h-28 md:border-b-0 md:last:rounded-bl-none md:last:rounded-tr-lg", list && "md:min-h-14 md:items-center md:gap-4 md:px-3 md:last:rounded-bl-none",
                 out && "bg-muted/40", gone && "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)]", d === data.today && "bg-accent/45")}>
-              <div className="flex w-14 shrink-0 items-start justify-between md:mb-1 md:w-auto">
+              <div className={cn("flex w-14 shrink-0 items-start justify-between", compact && "md:mb-1 md:w-auto", list && "md:w-24 md:items-center")}>
                 <span className={cn("text-xs", d === data.today ? "-my-0.5 rounded-full bg-signature-soft px-1.5 py-0.5 font-semibold text-signature-foreground" : "text-muted-foreground")}
                   aria-current={d === data.today ? "date" : undefined}>
-                  <span className="md:hidden">{WEEKDAY_SHORT[weekday(d)]} </span>{Number(d.slice(8))}
+                  <span className={cn(compact && "md:hidden")}>{WEEKDAY_SHORT[weekday(d)]} </span>{Number(d.slice(8))}
                 </span>
                 <button onClick={() => onOpen(null, d)} aria-label={t("plan.addOn", { date: d })}
                   className="hidden rounded px-1 text-xs text-muted-foreground hover:bg-accent group-hover:inline md:inline md:opacity-0 md:group-hover:opacity-100">+</button>
@@ -316,7 +319,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
               <div className="min-w-0 flex-1 space-y-1">
                 {gone && <AwayMark period={gone} first={firstGone} onOpen={() => onAway(gone, d)} />}
                 {races.map((r) => <RaceChip key={r.id} race={r} />)}
-                {sessions.map((s) => <SessionChip key={s.workout.id} s={s} compact={compact} tourPick={s.workout.id === tourSessionId(data)} onOpen={() => onOpen(s.workout, d)} />)}
+                {sessions.map((s) => <SessionChip key={s.workout.id} s={s} compact={compact} roomy={list} tourPick={s.workout.id === tourSessionId(data)} onOpen={() => onOpen(s.workout, d)} />)}
                 {acts.filter((a) => !linked.has(a.id)).map((a) => (
                   <ActivityLink key={a.id} id={a.id} hint={{ name: a.name, date: a.date, typeKey: a.typeKey }}
                     className="press block w-fit max-w-full truncate rounded pl-[1.125rem] pr-1 text-xs text-muted-foreground hover:bg-accent"
@@ -325,7 +328,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
                   </ActivityLink>
                 ))}
                 {!sessions.length && !acts.length && !races.length && !gone && (
-                  <button onClick={() => onOpen(null, d)} className="text-xs text-muted-foreground md:hidden">+ {t("plan.add")}</button>
+                  <button onClick={() => onOpen(null, d)} className={cn("text-xs text-muted-foreground", compact && "md:hidden")}>+ {t("plan.add")}</button>
                 )}
               </div>
             </div>
@@ -358,7 +361,7 @@ function tourSessionId(data: PlanData): number | null {
   return tourPicks.get(data)!;
 }
 
-function SessionChip({ s, compact, tourPick, onOpen }: { s: SessionView; compact: boolean; tourPick: boolean; onOpen: () => void }) {
+function SessionChip({ s, compact, roomy = false, tourPick, onOpen }: { s: SessionView; compact: boolean; roomy?: boolean; tourPick: boolean; onOpen: () => void }) {
   const fmt = useFmt();
   const o = s.outcome;
   const title = workoutText(s.workout, (km) => fmt.dist(km, km % 1 ? 1 : 0));
@@ -381,7 +384,7 @@ function SessionChip({ s, compact, tourPick, onOpen }: { s: SessionView; compact
     <button draggable onDragStart={(e) => { e.dataTransfer.setData("text/workout", String(s.workout.id)); e.dataTransfer.effectAllowed = "copyMove"; }}
       onClick={onOpen}
       data-tour={tourPick ? "plan-session" : undefined}
-      className="press -mx-1.5 grid w-full cursor-grab grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-1.5 rounded px-1.5 py-1 text-left text-xs hover:bg-accent active:cursor-grabbing">
+      className={cn("press -mx-1.5 grid w-full cursor-grab grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-1.5 rounded px-1.5 py-1 text-left hover:bg-accent active:cursor-grabbing", roomy ? "text-sm" : "text-xs")}>
       <TypeIcon icon={workoutIconKey(s.workout)} className="size-3.5 justify-self-center" />
       <span className={cn("truncate font-medium", struck && "text-muted-foreground line-through")}>
         {s.spike && <span className="mr-1 text-warning" title={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })} aria-label={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })}>▲</span>}

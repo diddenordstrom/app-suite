@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-15 · decision · Fartlek: week view as a list, four phone tabs, pass read mode ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: "Skapa block" starts with the goal ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: chart colours by role; the lavender dusk stays ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: one job per colour, the serif back for the coach's voice ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-14 · decision · Strategy and business notes move to a private repo ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek Wrapped: the loader's circle moves into the cover ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: Home's cards lift too ([log/2026-12.md](log/2026-12.md))
-- 2026-12-14 · decision · Fartlek: card lift and text slide-out run together ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -72,7 +72,7 @@
 - [Fartlek's race plan climbs one steady line to its peak, and a lighter week no longer lowers the next week's cap](decisions/fartlek-peak-line.md): In a race plan each build week aims 6 % over the last build week across lighter weeks and blocks; a lone lighter week counts at the level before it in the growth caps; race-plan build weeks are judged on form at the end of the week with a floor of −40 %; a half's long run is at most 24 km and the lighter week before the taper takes its long run down with the week _(decision · accepted · 2026-12-10)_
 - [Fartlek's form peak is a 3:1 block with a small step down 3 weeks out, then a 0:2 taper](decisions/fartlek-peak-week.md): An A race's last blocks are counted back as a taper block of 2 weeks (0:2), a form-peak block 3:1 ending in a lighter week three weeks out, and 3:1 builds before it; that lighter week keeps 90 % but steps down to 75 % so the taper starts at −10 % form or better (the deep aim is gone); the lighter weeks fall 3, 7, 11 … weeks out _(decision · accepted · 2026-12-10)_
 - [Fartlek period stats: time in zone, threshold and target pace over any period](decisions/fartlek-period-stats.md): Statistik with two tabs and their own pickers. Period ("Vad gjorde jag?") sums a week, month, block, 12 weeks or custom range, stepped with arrows (km per week with plan and weeks ahead, time in HR zone and against threshold and target pace on grade-adjusted pace, weekly split, plan against actual); Utveckling ("Blir jag bättre?") draws every trend curve over 3 or 6 months (the default), a year or everything, on one shared time axis _(decision · accepted · 2026-12-07)_
-- [Fartlek's plan calendar is one calmer view, with no separate read mode](decisions/fartlek-plan-calendar.md): Vecka and Månad keep one view; the week header becomes a slim left column, week actions move behind ⋯, sessions keep their type colour when done (dot and ✓ as a bullet column), linked runs merge into the session and activity types get Swedish names; includes the build plan _(decision · accepted · 2026-11-27)_
+- [Fartlek's plan calendar is one calmer view, with no separate read mode](decisions/fartlek-plan-calendar.md): Vecka and Månad keep one view; the week header becomes a slim left column, week actions move behind ⋯, sessions keep their type colour when done (dot and ✓ as a bullet column), linked runs merge into the session and activity types get Swedish names; includes the build plan _(decision · accepted · 2026-12-15)_
 - [Fartlek starts the block after a 10 km+ race with recovery weeks gated by days since the race](decisions/fartlek-post-race-recovery.md): After an A or B race of 10 km or longer the next block's first weeks get a new `recovery` role (volume as a share of the pre-race peak, distance and priority decide how many), quality returns by day gates in the order strides, threshold, intervals; the 14-day refusal goes; built 2026-11-24 from the step-by-step build plan _(decision · accepted · 2026-12-10)_
 - [Fartlek's notification after a run: not built, since it would mean polling the source](decisions/fartlek-post-run-push.md): A Runna-style push when a run comes in ("Bra pass, enligt plan", opening the run) was built and then dropped before merging, because Fartlek only learns of a run by asking Garmin or intervals.icu, and the owner doesn't want the server polling for it _(decision · accepted · 2026-12-12)_
 - [Fartlek privacy: what is stored, export and account deletion](decisions/fartlek-privacy.md): Settings explains in plain words what Fartlek stores (health data under the GDPR), why and on what basis, and gives the runner export (a ZIP), deletion of training data and deletion of the whole account _(decision · accepted · 2026-12-14)_

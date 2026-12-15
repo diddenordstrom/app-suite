@@ -3,7 +3,7 @@ title: Fartlek's plan calendar is one calmer view, with no separate read mode
 summary: Vecka and Månad keep one view; the week header becomes a slim left column, week actions move behind ⋯, sessions keep their type colour when done (dot and ✓ as a bullet column), linked runs merge into the session and activity types get Swedish names; includes the build plan
 type: decision
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-15
 ---
 
 # Fartlek's plan calendar is one calmer view, with no separate read mode
@@ -61,3 +61,7 @@ Files: `apps/fartlek/src/client/bits.tsx`, `apps/fartlek/src/client/i18n/activit
 ### Check
 
 `npm run check` passes. Look at the plan page with demo data in Vecka and Månad, on desktop and at phone width.
+
+### Redesign (2026-12-15)
+
+The week view is a list on every screen, one day per row (day, session, detail), instead of seven columns on desktop; only Månad keeps the seven-column grid with compact chips. The pass opens in a reading sheet first, with Redigera as the second step. Navigation is four tabs on the phone (Idag, Plan, Aktiviteter, Framsteg); Gym is a quick action on Idag and a desktop sidebar entry, and the profile is a circle in the Idag header leading to settings.
