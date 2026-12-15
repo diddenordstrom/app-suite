@@ -240,13 +240,15 @@ function NextRace({ race: r, threshold }: { race: HomeData["races"][number]; thr
     <div className="flex items-center gap-3">
       <DistanceBadge km={r.distanceKm} />
       <div className="min-w-0 space-y-0.5 text-sm">
-        <div className="text-[13px] leading-[18px] font-semibold text-muted-foreground">{fmtCountdown(r.countdown)} · {fmtDay(r.date, { weekday: "short", day: "numeric", month: "short" })}</div>
+        <div className="text-[13px] leading-[18px] font-semibold text-muted-foreground">{fmtCountdown(r.countdown)}</div>
         <div className="text-lg leading-6 font-bold">{r.name} <Badge>{r.priority}</Badge></div>
-        <div className="tabular-nums" title={`${fmtDay(r.date)} · ${fmt.dist(r.distanceKm)}`}>
-          {goal && r.neededThreshold
-            ? threshold ? t("races.needHave", { goal, need: fmt.pace(r.neededThreshold), have: fmt.pace(threshold) }) : t("races.needOnly", { goal, need: fmt.pace(r.neededThreshold) })
-            : <span className="text-muted-foreground">{fmtDay(r.date)} · {fmt.dist(r.distanceKm)}</span>}
-        </div>
+        {/* The date sits under the name, so the countdown above stays one short line in a narrow card. */}
+        <div className="text-xs text-muted-foreground tabular-nums">{fmtDay(r.date, { weekday: "short", day: "numeric", month: "short" })} · {fmt.dist(r.distanceKm)}</div>
+        {goal && r.neededThreshold && (
+          <div className="tabular-nums">
+            {threshold ? t("races.needHave", { goal, need: fmt.pace(r.neededThreshold), have: fmt.pace(threshold) }) : t("races.needOnly", { goal, need: fmt.pace(r.neededThreshold) })}
+          </div>
+        )}
         {r.prediction?.seconds != null && (
           <div className="text-sm">
             <span className="text-muted-foreground">{t("pred.prediction")}</span>{" "}

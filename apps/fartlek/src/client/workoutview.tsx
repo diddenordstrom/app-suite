@@ -86,7 +86,8 @@ export function TodaySession({ workout, sent, onOpen }: { workout: Workout; sent
   const key = KEY_TYPES.includes(workout.type);
   const items = workout.steps?.items ?? [];
   const summary = stepsSummaryFor(workout.steps, fmt.units);
-  const headline = [workoutName(workout), summary ?? (workout.distanceKm != null ? fmt.dist(workout.distanceKm) : null)].filter(Boolean).join(", ");
+  // The distance is one of the figures below, so a plain run is named by its type alone.
+  const headline = [workoutName(workout), summary].filter(Boolean).join(", ");
   const stat = (label: string, value: ReactNode) => <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 font-display text-2xl leading-7 font-bold tabular-nums">{value}</dd></div>;
   return (
     <div className="space-y-3.5">

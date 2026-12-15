@@ -88,22 +88,23 @@ export function Activities() {
         <Card className="p-0">
           <ul className="divide-y divide-border">
             {items.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
+              <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_auto]">
                 <ActivityLink id={a.id} hint={{ name: a.name, date: a.date, typeKey: a.typeKey }} morph={false}
-                  className="press flex min-w-0 basis-full items-center gap-3 hover:underline sm:flex-1 sm:basis-0">
+                  className="press flex min-w-0 basis-full items-center gap-3 hover:underline sm:basis-auto">
                   <TypeTile icon={activityIconKey(a, a.planned)} />
                   <div className="min-w-0">
                     <ActivityTitle id={a.id} className="w-fit max-w-full truncate font-medium">{a.name}</ActivityTitle>
                     <div className="text-xs text-muted-foreground">{fmtDay(a.date)} · {activityTypeName(a.typeKey)}</div>
                   </div>
                 </ActivityLink>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-12 tabular-nums sm:pl-0">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-12 tabular-nums sm:col-start-2 sm:row-start-1 sm:pl-0">
                   {a.isRun && <span className="text-right sm:w-16">{fmt.dist(a.distanceM / 1000)}</span>}
                   <span className="text-right text-muted-foreground sm:w-12">{fmtDuration(a.durationS)}</span>
                   {a.isRun && <span className="text-right text-muted-foreground sm:w-20">{fmt.pace(a.durationS / (a.distanceM / 1000))}</span>}
                   <span className="whitespace-nowrap text-right text-muted-foreground sm:w-14">{a.avgHr ? `${Math.round(a.avgHr)} bpm` : ""}</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 pl-12 sm:pl-0">
+                {/* On a wide screen the badges sit under the name, so the name keeps the room instead of being cut short. */}
+                <div className="flex flex-wrap items-center gap-1.5 pl-12 empty:hidden sm:col-start-1 sm:row-start-2">
                   {a.isRun && !a.thresholdFlag && <EasyBadge score={a.easyScore} />}
                   {/* Yoga and the like carry no load: no "load 0" (docs/decisions/fartlek-cross-sports.md). */}
                   {a.load.sport !== "mobility" && <Badge title={t("load.by", { method: t(a.load.gap ? "load.method.rTSSgap" : `load.method.${a.load.method}`) })}>{t("load.badge", { load: a.load.load })}</Badge>}

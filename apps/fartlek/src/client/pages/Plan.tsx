@@ -116,21 +116,22 @@ export function Plan() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      {/* On a phone the title and the more-menu share a row, the view controls get their own below. */}
+      <header className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-1 items-center gap-2 sm:flex-none">
           <h1 className="text-2xl font-semibold">{t("nav.plan")}</h1>
           {loading && <Spinner className="text-muted-foreground" />}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="order-last flex w-full flex-wrap items-center gap-2 sm:order-none sm:ml-auto sm:w-auto">
           <SegmentedControl value={view} onChange={setView} options={[{ value: "week", label: t("view.week") }, { value: "month", label: t("view.month") }, { value: "block", label: t("view.block") }]} />
           <Button className="h-8 gap-1 px-3" onClick={() => setDialog({ kind: "suggestBlock" })}>+ {t("be.title")}</Button>
-          <MoreMenu items={[
-            { label: t("races.title"), to: "/plan/races" },
-            { label: t("cmp.open"), to: "/plan/compare" },
-            { label: `${t("away.mark")}…`, onClick: () => setDialog({ kind: "away", period: null, from: weekStartOf(addDays(todayIn(settings.timezone), 7), ws) }) },
-            { label: `${t("plan.clear")}…`, onClick: () => setDialog({ kind: "clear" }) },
-          ]} />
         </div>
+        <MoreMenu items={[
+          { label: t("races.title"), to: "/plan/races" },
+          { label: t("cmp.open"), to: "/plan/compare" },
+          { label: `${t("away.mark")}…`, onClick: () => setDialog({ kind: "away", period: null, from: weekStartOf(addDays(todayIn(settings.timezone), 7), ws) }) },
+          { label: `${t("plan.clear")}…`, onClick: () => setDialog({ kind: "clear" }) },
+        ]} />
       </header>
       {view === "block" ? (
         <BlockView key={blockKey} initialSelected={selectBlock} onOpenWeek={(ws) => { setAnchor(ws); setView("week"); }} />
