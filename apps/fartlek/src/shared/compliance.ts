@@ -135,7 +135,9 @@ export function summarizeWeek(
   else {
     const ratio = targetKm ? actualKm / targetKm : 1;
     if (targetKm) reasons.push({ key: "reason.kmOf", params: { actual: actualKm, target: r1(targetKm), pct: Math.round(ratio * 100) } });
-    if (keyPlanned) reasons.push({ key: "reason.keyOf", params: { done: keyDone, planned: keyPlanned } });
+    // Against the plan so far (docs/decisions/fartlek-numbers.md); a running week adds the whole week.
+    if (keyPlanned) reasons.push(phase === "past" ? { key: "reason.keyOf", params: { done: keyDone, planned: keyPlanned } }
+      : { key: "reason.keySoFar", params: { done: keyDone, soFar: keySoFar, planned: keyPlanned } });
     if (targetKm && ratio > 1 + OVERREACH) {
       status = "overreaching";
       reasons.push({ key: "reason.wellAbove" });
