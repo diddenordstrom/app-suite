@@ -89,22 +89,22 @@ export function Wrapped() {
 }
 
 /** The cover's circle: two zone rings, the coral dot, and the coral arc that runs the laps while the year loads. */
-function Emblem({ size, loading, svgRef, className }: { size: number; loading?: boolean; svgRef?: Ref<SVGSVGElement>; className?: string }) {
+function Emblem({ size, loading, svgRef, arcRef, className }: { size: number; loading?: boolean; svgRef?: Ref<SVGSVGElement>; arcRef?: Ref<SVGPathElement>; className?: string }) {
   const breathe = (delay: number): CSSProperties | undefined => (loading ? { animationDelay: `${delay}ms` } : undefined);
   return (
     <svg ref={svgRef} className={className} width={size} height={size} viewBox="0 0 170 170" aria-hidden="true">
       <circle className={loading ? "wr-breathe" : undefined} style={breathe(0)} cx="85" cy="85" r="62" fill="none" stroke="var(--zone-1)" strokeWidth="9" />
       <circle className={loading ? "wr-breathe" : undefined} style={breathe(-330)} cx="85" cy="85" r="42" fill="none" stroke="var(--zone-2)" strokeWidth="9" />
       <circle className={loading ? "wr-breathe" : undefined} style={breathe(-660)} cx="85" cy="85" r="22" fill="var(--signature)" />
-      <path className={loading ? "wr-lap" : undefined} style={loading ? { animationDuration: `${LAP_MS}ms` } : undefined} d="M85 5 A80 80 0 0 1 158 52" fill="none" stroke="var(--signature)" strokeWidth="4" strokeLinecap="round" />
+      <path ref={arcRef} className={loading ? "wr-lap" : undefined} style={loading ? { animationDuration: `${LAP_MS}ms` } : undefined} d="M85 5 A80 80 0 0 1 158 52" fill="none" stroke="var(--signature)" strokeWidth="4" strokeLinecap="round" />
     </svg>
   );
 }
 
 /**
  * While the year is fetched: the cover's circle, larger, in the middle of the screen, with its coral arc running a lap a
- * second and the rings breathing (docs/decisions/fartlek-wrapped.md). When the data is in, the lap ends with the arc at
- * rest and the circle and year move to their places on the cover. Under reduced motion nothing moves.
+ * second and the rings breathing (docs/decisions/fartlek-wrapped.md). When the data is in, the lap ends and the arc keeps
+ * spinning, one more lap, while the circle and year move to their places on the cover and it comes to rest as they land. Under reduced motion nothing moves.
  */
 function CircleLoader({ year, emblem, yearRef }: { year: number; emblem: Ref<SVGSVGElement>; yearRef: Ref<HTMLParagraphElement> }) {
   return (
@@ -137,12 +137,23 @@ function useComeFrom(el: RefObject<Element | null>, from: DOMRect | undefined, d
 /** The cover's circle and year, played in from where the loader's stood. */
 function CoverHead({ year, handoff, kicker }: { year: number; handoff: Handoff | null; kicker: ReactNode }) {
   const emblem = useRef<SVGSVGElement>(null);
+  const arc = useRef<SVGPathElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useComeFrom(emblem, handoff?.emblem);
   useComeFrom(heading, handoff?.year, 60);
+  // The arc keeps spinning while the circle shrinks: one more lap at the loader's pace, slowing to rest as it lands.
+  useLayoutEffect(() => {
+    const node = arc.current;
+    if (!handoff || !node || typeof node.animate !== "function") return;
+    const run = node.animate(
+      [{ transformOrigin: "85px 85px", transform: "rotate(0deg)" }, { transformOrigin: "85px 85px", transform: "rotate(360deg)" }],
+      { duration: 900, easing: "cubic-bezier(0.3, 0.3, 0.2, 1)" },
+    );
+    return () => run.cancel();
+  }, [handoff]);
   return (
     <>
-      <Emblem size={170} svgRef={emblem} className="-ml-1 mb-6" />
+      <Emblem size={170} svgRef={emblem} arcRef={arc} className="-ml-1 mb-6" />
       <p className={`${handoff ? "wr-in-2 [animation-delay:400ms]" : "wr-in-2"} text-[15px] font-semibold uppercase tracking-wider text-signature`}>{kicker}</p>
       <h1 ref={heading} className={`${handoff ? "self-start" : "wr-in-2 self-start"} font-sans! text-[104px] font-extrabold! leading-[0.95] tracking-tighter`}>{year}</h1>
     </>
