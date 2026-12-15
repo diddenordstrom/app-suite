@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation, type RouteObject } from "react-router-dom";
 import { ActiveGymBar } from "./gympill";
 import { AppShell, Badge, Button, Card, DemoBanner, DemoSignIn, Logo, WhatsNew, type NavItem } from "./ui";
+import { GearIcon } from "./bits";
 import { AuthProvider, useAuth } from "./auth";
 import { t } from "./i18n";
 import { SettingsProvider } from "./prefs";
@@ -39,8 +40,9 @@ const RunnerIcon = () => (
 const GymIcon = () => <Icon d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12" />;
 
 /**
- * Five tabs on a phone: Today, Plan, Activities, Progress, Profile. Gym is a quick action on Today there
- * and keeps its sidebar entry on desktop, only for a runner who uses the gym (gymlog.ts, useGymUser).
+ * The phone's tabs: Today, Plan, Activities, Progress. Gym is a quick action on Today (a desktop sidebar
+ * entry, only for a runner who uses the gym: gymlog.ts, useGymUser), and the profile is the circle in
+ * Today's header, which leads to the settings.
  */
 const nav = (gym: boolean, statsNew: boolean): NavItem[] => [
   { to: "/", tour: "nav-home", label: t("nav.today"), icon: <Icon d="M12 3v2M12 19v2M5 12H3M21 12h-2M7 7l-1.4-1.4M18.4 18.4 17 17M7 17l-1.4 1.4M18.4 5.6 17 7M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" /> },
@@ -48,7 +50,7 @@ const nav = (gym: boolean, statsNew: boolean): NavItem[] => [
   { to: "/activities", tour: "nav-activities", label: t("nav.activities"), icon: <RunnerIcon /> },
   ...(gym ? [{ to: "/gym", tour: "nav-gym", label: t("nav.gym"), icon: <GymIcon />, desktopOnly: true }] : []),
   { to: "/stats", tour: "nav-stats", label: t("nav.progress"), badge: statsNew ? t("nav.new") : undefined, icon: <Icon d="M4 20V10M10 20V4M16 20v-7M22 20H2" /> },
-  { to: "/settings", tour: "nav-settings", label: t("nav.profile"), icon: <Icon d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" /> },
+  { to: "/settings", tour: "nav-settings", label: t("nav.settings"), icon: <GearIcon className="size-5" />, desktopOnly: true },
 ];
 
 /**

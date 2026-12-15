@@ -24,6 +24,7 @@ import { PlanSkeleton } from "../skeletons";
 import { ActivityLink, slide } from "../transitions";
 import { AwayDialog, AwayMark, awayOn } from "../away";
 import { ManualLogDialog } from "../manuallog";
+import { WorkoutRead } from "../workoutview";
 import type { AwayPeriod } from "@/shared/away";
 
 type Dialog =
@@ -406,6 +407,8 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   const [copyTo, setCopyTo] = useState(workout ? addDays(workout.date, 7) : "");
   const [skipReason, setSkipReason] = useState(workout?.skipReason ?? "");
   const [logging, setLogging] = useState(false);
+  // A saved session opens for reading; "Redigera" is the second step (a new one goes straight to the form).
+  const [editing, setEditing] = useState(!workout);
   const initialSteps = stepsTextFor(workout?.steps ?? null, fmt.units);
   const [stepsTxt, setStepsTxt] = useState(initialSteps);
   const parsedSteps = useParsedSteps(stepsTxt);
@@ -441,6 +444,10 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   const canLog = !!workout && !!session && !session.activity && workout.type !== "rest" && workout.status === "planned" && workout.date <= todayDate;
   // Logging the session replaces this dialog rather than opening on top of it.
   if (logging && workout) return <ManualLogDialog workout={workout} onClose={() => setLogging(false)} onSaved={onSaved} />;
+
+  if (workout && !editing) {
+    return <WorkoutRead workout={workout} date={date} sent={!!watch.data?.sentIds?.includes(workout.id)} canLog={canLog} onLog={() => setLogging(true)} onEdit={() => setEditing(true)} onClose={onClose} />;
+  }
 
   return (
     <Dialog open onClose={onClose} title={workout ? t("session.title") : t("session.new", { date: fmtDay(date) })} className="sm:max-w-2xl">

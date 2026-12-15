@@ -9,7 +9,7 @@ import { api, useAction, useApi } from "../http";
 import { useReloadOnSync, useSync } from "../garminSync";
 import { useFmt, useSettings } from "../prefs";
 import { HomeSkeleton } from "../skeletons";
-import { Badge, BusyButton, Button, Card, CardTitle, Dialog, ErrorText, InfoTip, Input, LiftCard, LineChart, QuickAction, QuickActions, QuickLink, Ring, buttonClass, SegmentedControl, Stat, Sparkline } from "../ui";
+import { Badge, BusyButton, Button, Card, CardTitle, Dialog, ErrorText, InfoTip, Input, LiftCard, LineChart, QuickAction, QuickActions, QuickLink, Ring, buttonClass, SegmentedControl, Stat, Sparkline, raisedIconClass } from "../ui";
 import { fmtKg } from "../gymlog";
 import { EasyBadge, OutcomeBadge, StatusBadge, SyncIcon, fmtAgo, fmtCountdown, fmtDay, workoutText, painArea } from "../bits";
 import { locale, t, tm, tn } from "../i18n";
@@ -31,6 +31,7 @@ function useReason() {
 }
 
 function HomeHeader({ today, weekStart, block, children }: { today: string; weekStart: string; block?: string | null; children?: ReactNode }) {
+  const { user } = useAuth();
   return (
     <header className="flex items-start justify-between gap-3 pt-1">
       <div className="min-w-0 space-y-1">
@@ -42,6 +43,7 @@ function HomeHeader({ today, weekStart, block, children }: { today: string; week
       </div>
       <div className="flex items-center gap-2">
         {children}
+        <Link to="/settings" aria-label={t("nav.settings")} data-tour="nav-settings" className={`${raisedIconClass} text-[15px] font-semibold md:hidden`}>{(user?.name ?? user?.email ?? "?").trim().charAt(0).toUpperCase()}</Link>
       </div>
     </header>
   );
