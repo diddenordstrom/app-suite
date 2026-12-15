@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-15 · decision · Fartlek Wrapped: twelve runner kinds, ranked, with "you also matched" ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: an easy run never fills a threshold session ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: Apple Health export fills in Shortcuts workouts, and brings resting HR and sleep ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: Apple Health workouts every day through Shortcuts ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-14 · decision · Fartlek redesign: depth, one main action, bold numbers, Home first ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Strategy and business notes move to a private repo ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek Wrapped: the loader's circle moves into the cover ([log/2026-12.md](log/2026-12.md))
-- 2026-12-14 · decision · Fartlek: Home's cards lift too ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

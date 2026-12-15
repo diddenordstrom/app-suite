@@ -124,30 +124,126 @@ export function weatherOf(runs: { date: ISODate; tempC: number }[]): WeatherFact
 }
 
 /**
- * The runner type: an adjective from how the time was spent and a noun from when the runs start, each only when it
- * clearly holds. "calm" + "lunch" reads "Den lugna lunchlöparen". The traits behind it are listed with their numbers.
+ * The runner type (docs/decisions/fartlek-wrapped.md): an adjective from how the time was spent and a noun, the kind of
+ * runner, each only when it clearly holds. "calm" + "lunch" reads "Den lugna lunchlöparen". Every kind that holds gets a
+ * score from 0 (just over its threshold) to 1 (as clear as it gets); the highest is the noun and the next two, if any,
+ * are "also": what else the year was. Ties go by the order of KINDS. With no kind the noun is "sporadic", or "any" for a
+ * runner with a plan that was followed less closely. The traits behind the name are listed with their numbers.
  */
 export type PersonaAdj = "calm" | "threshold" | null;
-export type PersonaNoun = "lunch" | "morning" | "evening" | "any";
-export type TraitId = "easy" | "threshold" | "lunch" | "morning" | "evening" | "plan";
+export type ClockNoun = "lunch" | "morning" | "evening" | "any";
+export type PersonaKind = "comeback" | "steady" | "planner" | "records" | "longrun" | "hills" | "hardy" | "weekend" | "allround" | "lunch" | "morning" | "evening";
+export type PersonaNoun = PersonaKind | "sporadic" | "any";
+export type TraitId = "easy" | "threshold" | PersonaKind | "weeks";
 export interface Trait { id: TraitId; value: number; of?: number }
-export interface Persona { adj: PersonaAdj; noun: PersonaNoun; traits: Trait[] }
+export interface Persona { adj: PersonaAdj; noun: PersonaNoun; also: PersonaKind[]; traits: Trait[] }
 
-export const PERSONA = { calmShare: 0.6, thresholdShare: 0.06, clockShare: 0.4, planShare: 0.9, planMin: 8 };
+/** Traits whose value is a share (0–1), shown as a percentage; the others are counts or a rate. */
+export const SHARE_TRAITS: TraitId[] = ["easy", "threshold", "lunch", "morning", "evening", "weekend", "longrun", "hardy"];
 
-export function personaOf(x: { easyShare: number | null; thresholdShare: number; clock: ClockFacts; plan: { sessions: number; done: number } | null }): Persona {
+export const PERSONA = {
+  calmShare: 0.6, thresholdShare: 0.06, clockShare: 0.4, planShare: 0.9, planMin: 8,
+  /** Weeks without running that make a comeback, and the weeks of running after it that make it one. */
+  comebackGap: 8, comebackBack: 8, comebackPrevKm: 30,
+  /** Weeks in a row with running. */
+  steadyWeeks: 8,
+  /** The plan type needs this many sessions for its full score. */
+  planFull: 60,
+  /** Personal bests. */
+  records: 2,
+  /** A long run: at least this long and this many times the median run; their share of the km. */
+  longKm: 10, longTimes: 1.8, longShare: 0.3, longRuns: 3,
+  /** Metres climbed per km, from this many km in the year. */
+  hillsPerKm: 20, hillsMinKm: 100,
+  /** Share of runs in the cold (under 5 °C), from this many runs with weather. */
+  hardyShare: 0.25,
+  /** Share of the km on Saturday and Sunday. */
+  weekendShare: 0.5,
+  /** Gym sessions and runs. */
+  gymSessions: 20, allroundRuns: 20,
+};
+
+/** Each kind's score: how far its value is from its threshold toward its full mark, 0–1. */
+const score = (v: number, from: number, full: number) => Math.min(1, Math.max(0, (v - from) / (full - from)));
+
+/** The clock noun: when most runs start, from CLOCK share, else "any". */
+export function clockNounOf(c: ClockFacts): { noun: ClockNoun; share: number } {
+  const best = ([["lunch", c.lunch], ["morning", c.morning], ["evening", c.evening]] as const).filter(([, v]) => v >= PERSONA.clockShare).sort((a, b) => b[1] - a[1])[0];
+  return best ? { noun: best[0], share: best[1] } : { noun: "any", share: 0 };
+}
+
+export interface PersonaIn {
+  easyShare: number | null; thresholdShare: number; clock: ClockFacts;
+  plan: { sessions: number; done: number } | null;
+  /** Whole weeks of the year, oldest first. */
+  weeks: WrappedWeek[];
+  consistency: Pick<Consistency, "weekStreak">;
+  runs: { date: ISODate; km: number; elevationM: number }[];
+  prevKm: number | null;
+  weather: WeatherFacts | null;
+  pbs: number;
+  gymSessions: number;
+}
+
+/** The longest stretch of weeks without running that is followed by at least `back` weeks with running. */
+export function comebackGap(weeks: WrappedWeek[], back: number): number {
+  let best = 0;
+  for (let i = 0; i < weeks.length;) {
+    if (weeks[i].km > 0) { i++; continue; }
+    let j = i;
+    while (j < weeks.length && weeks[j].km <= 0) j++;
+    if (weeks.slice(j).filter((w) => w.km > 0).length >= back) best = Math.max(best, j - i);
+    i = j;
+  }
+  return best;
+}
+
+export function personaOf(x: PersonaIn): Persona {
   const traits: Trait[] = [];
   let adj: PersonaAdj = null;
   if (x.easyShare != null && x.easyShare >= PERSONA.calmShare) { adj = "calm"; traits.push({ id: "easy", value: x.easyShare }); }
   else if (x.thresholdShare >= PERSONA.thresholdShare) { adj = "threshold"; traits.push({ id: "threshold", value: x.thresholdShare }); }
-  const c = x.clock;
-  const clocks = ([["lunch", c.lunch], ["morning", c.morning], ["evening", c.evening]] as const).filter(([, v]) => v >= PERSONA.clockShare);
-  clocks.sort((a, b) => b[1] - a[1]);
-  const noun: PersonaNoun = clocks[0]?.[0] ?? "any";
-  if (clocks[0]) traits.push({ id: clocks[0][0], value: clocks[0][1] });
+
+  const km = x.runs.reduce((s, r) => s + r.km, 0);
+  const found: { id: PersonaKind; score: number; trait: Trait }[] = [];
+  const add = (id: PersonaKind, sc: number, trait: Trait) => found.push({ id, score: sc, trait });
+
+  const gap = comebackGap(x.weeks, PERSONA.comebackBack);
+  if (gap >= PERSONA.comebackGap && x.prevKm != null && x.prevKm >= PERSONA.comebackPrevKm) add("comeback", score(gap, PERSONA.comebackGap, 26), { id: "comeback", value: gap });
+  const streak = x.consistency.weekStreak?.weeks ?? 0;
+  if (streak >= PERSONA.steadyWeeks) add("steady", score(streak, PERSONA.steadyWeeks, 40), { id: "steady", value: streak });
   const p = x.plan;
-  if (p && p.sessions >= PERSONA.planMin && p.done / p.sessions >= PERSONA.planShare) traits.push({ id: "plan", value: p.done, of: p.sessions });
-  return { adj, noun, traits };
+  if (p && p.sessions >= PERSONA.planMin && p.done / p.sessions >= PERSONA.planShare) add("planner", score(p.done / p.sessions, PERSONA.planShare, 1) * Math.min(1, p.sessions / PERSONA.planFull), { id: "planner", value: p.done, of: p.sessions });
+  if (x.pbs >= PERSONA.records) add("records", score(x.pbs, PERSONA.records, 5), { id: "records", value: x.pbs });
+  const sorted = x.runs.map((r) => r.km).sort((a, b) => a - b);
+  const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+  const long = x.runs.filter((r) => r.km >= PERSONA.longKm && r.km >= median * PERSONA.longTimes);
+  const longShare = km ? long.reduce((s, r) => s + r.km, 0) / km : 0;
+  if (long.length >= PERSONA.longRuns && longShare >= PERSONA.longShare) add("longrun", score(longShare, PERSONA.longShare, 0.6), { id: "longrun", value: longShare });
+  const perKm = km ? x.runs.reduce((s, r) => s + r.elevationM, 0) / km : 0;
+  if (km >= PERSONA.hillsMinKm && perKm >= PERSONA.hillsPerKm) add("hills", score(perKm, PERSONA.hillsPerKm, 40), { id: "hills", value: Math.round(perKm) });
+  const w = x.weather;
+  if (w && w.belowFive / w.runs >= PERSONA.hardyShare) add("hardy", score(w.belowFive / w.runs, PERSONA.hardyShare, 0.6), { id: "hardy", value: w.belowFive / w.runs });
+  const weekendKm = km ? x.runs.filter((r) => { const d = weekday(r.date); return d === 0 || d === 6; }).reduce((s, r) => s + r.km, 0) / km : 0;
+  if (weekendKm >= PERSONA.weekendShare) add("weekend", score(weekendKm, PERSONA.weekendShare, 0.8), { id: "weekend", value: weekendKm });
+  if (x.gymSessions >= PERSONA.gymSessions && x.runs.length >= PERSONA.allroundRuns) add("allround", score(x.gymSessions, PERSONA.gymSessions, 80), { id: "allround", value: x.gymSessions });
+  const clock = clockNounOf(x.clock);
+  if (clock.noun !== "any") add(clock.noun, score(clock.share, PERSONA.clockShare, 0.9), { id: clock.noun, value: clock.share });
+
+  // Stable sort: equal scores keep the order they were added in, which is the order of the kinds above.
+  found.sort((a, b) => b.score - a.score);
+  const top = found[0];
+  const planned = !!p && p.sessions >= PERSONA.planMin;
+  const noun: PersonaNoun = top ? top.id : planned ? "any" : "sporadic";
+  if (top) traits.push(top.trait);
+  else {
+    const first = x.weeks.findIndex((wk) => wk.km > 0);
+    if (first >= 0) { const since = x.weeks.slice(first); traits.push({ id: "weeks", value: since.filter((wk) => wk.km > 0).length, of: since.length }); }
+  }
+  // What else the year was, each with its own number.
+  const also = found.slice(1, 3);
+  traits.push(...also.map((f) => f.trait));
+  return { adj, noun, also: also.map((f) => f.id), traits };
 }
 
 /** Kebnekaise's height, for the climb, and a cinnamon bun's energy, for the kcal (both rounded). */

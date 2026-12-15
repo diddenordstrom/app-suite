@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
-import { beforeAfter, clockOf, consistencyOf, recordsOf, distanceLine, personaOf, shoesOf, steadyPace, weatherOf, type ShoeIn, type WrappedWeek } from "./wrapped";
+import { beforeAfter, clockNounOf, clockOf, comebackGap, consistencyOf, recordsOf, distanceLine, personaOf, shoesOf, steadyPace, weatherOf, type ShoeIn, type WrappedWeek } from "./wrapped";
 
 describe("distanceLine", () => {
   it("says almost when the next road is at most 10 % further", () => {
@@ -60,17 +60,64 @@ describe("weatherOf", () => {
 });
 
 describe("personaOf", () => {
-  const clock = { hours: [], days: [], earliest: null, latest: null, lunch: 0.64, morning: 0.08, evening: 0.11 };
-  it("is the calm lunch runner who follows the plan", () => {
-    const p = personaOf({ easyShare: 0.66, thresholdShare: 0.05, clock, plan: { sessions: 18, done: 18 } });
-    expect(p).toEqual({ adj: "calm", noun: "lunch", traits: [{ id: "easy", value: 0.66 }, { id: "lunch", value: 0.64 }, { id: "plan", value: 18, of: 18 }] });
+  const clock = { hours: [], days: [], earliest: null, latest: null, lunch: 0.3, morning: 0.08, evening: 0.11 };
+  const wk = (km: number, i: number): WrappedWeek => ({ weekStart: addDays("2026-01-05", i * 7), km, low: 0, mid: 0, high: 0, plannedKm: null });
+  const base = {
+    easyShare: 0.5, thresholdShare: 0.02, clock, plan: null, weeks: Array.from({ length: 30 }, (_, i) => wk(i % 2 ? 10 : 0, i)),
+    consistency: { weekStreak: null }, runs: [{ date: "2026-03-03", km: 5, elevationM: 20 }, { date: "2026-03-05", km: 6, elevationM: 30 }], prevKm: 200, weather: null, pbs: 0, gymSessions: 0,
+  };
+  it("is the sporadic runner when nothing holds and there is no plan", () => {
+    const p = personaOf(base);
+    expect(p).toEqual({ adj: null, noun: "sporadic", also: [], traits: [{ id: "weeks", value: 15, of: 29 }] });
   });
-  it("falls back to a plain runner when nothing clearly holds", () => {
-    const p = personaOf({ easyShare: 0.4, thresholdShare: 0.02, clock: { ...clock, lunch: 0.3 }, plan: null });
-    expect(p).toEqual({ adj: null, noun: "any", traits: [] });
+  it("is a plain runner when there is a plan that was followed less closely", () => {
+    expect(personaOf({ ...base, plan: { sessions: 20, done: 12 } }).noun).toBe("any");
   });
-  it("takes threshold work when the easy share is low", () => {
-    expect(personaOf({ easyShare: 0.5, thresholdShare: 0.08, clock, plan: { sessions: 4, done: 4 } }).adj).toBe("threshold");
+  it("adds the calm adjective, or threshold work when the easy share is low", () => {
+    expect(personaOf({ ...base, easyShare: 0.66 }).adj).toBe("calm");
+    expect(personaOf({ ...base, thresholdShare: 0.08 }).adj).toBe("threshold");
+  });
+  it("finds a comeback: a long gap followed by weeks of running", () => {
+    const weeks = [...Array.from({ length: 20 }, (_, i) => wk(0, i)), ...Array.from({ length: 10 }, (_, i) => wk(20, 20 + i))];
+    expect(comebackGap(weeks, 8)).toBe(20);
+    expect(personaOf({ ...base, weeks }).noun).toBe("comeback");
+    expect(personaOf({ ...base, weeks, prevKm: null }).noun).not.toBe("comeback");
+    expect(comebackGap([...weeks.slice(0, 25), ...Array.from({ length: 5 }, (_, i) => wk(0, 25 + i))], 8)).toBe(0);
+  });
+  it("ranks what holds by its score, the next two are also", () => {
+    const weeks = [...Array.from({ length: 20 }, (_, i) => wk(0, i)), ...Array.from({ length: 17 }, (_, i) => wk(20, 20 + i))];
+    const p = personaOf({
+      ...base, weeks, consistency: { weekStreak: { weeks: 17, from: "2026-05-25", to: "2026-09-14" } }, plan: { sessions: 21, done: 21 },
+      clock: { ...clock, lunch: 0.58 }, easyShare: 0.55, thresholdShare: 0.062,
+    });
+    expect(p.adj).toBe("threshold");
+    expect(p.noun).toBe("comeback");
+    expect(p.also).toEqual(["lunch", "planner"]);
+    expect(p.traits.map((x) => x.id)).toEqual(["threshold", "comeback", "lunch", "planner"]);
+  });
+  it("sees weekends, hills, long runs, records, gym and the cold", () => {
+    const runs = [
+      { date: "2026-03-07", km: 20, elevationM: 700 }, { date: "2026-03-14", km: 22, elevationM: 800 }, { date: "2026-03-21", km: 18, elevationM: 600 },
+      { date: "2026-03-23", km: 5, elevationM: 50 }, { date: "2026-03-25", km: 5, elevationM: 50 }, ...Array.from({ length: 4 }, (_, i) => ({ date: `2026-04-0${i + 1}`, km: 5, elevationM: 40 })),
+    ];
+    const weather = { runs: 10, hottest: { tempC: 20, date: "2026-04-01" }, coldest: { tempC: -5, date: "2026-03-07" }, belowZero: 3, belowFive: 4 };
+    const p = personaOf({ ...base, runs, weather, pbs: 3, gymSessions: 30 });
+    expect(p.also.length).toBe(2);
+    const kinds = [p.noun, ...p.also];
+    for (const k of kinds) expect(["weekend", "hills", "longrun", "records", "allround", "hardy"]).toContain(k);
+    const all = personaOf({ ...base, runs, weather, pbs: 3, gymSessions: 30 });
+    expect(new Set([all.noun, ...all.also]).size).toBe(3);
+  });
+  it("needs 100 km for hills and a plan of 8 sessions for the planner", () => {
+    expect(personaOf({ ...base, runs: [{ date: "2026-03-03", km: 50, elevationM: 3000 }] }).noun).toBe("sporadic");
+    expect(personaOf({ ...base, plan: { sessions: 7, done: 7 } }).noun).toBe("sporadic");
+  });
+});
+
+describe("clockNounOf", () => {
+  it("names when most runs start, else any", () => {
+    expect(clockNounOf({ hours: [], days: [], earliest: null, latest: null, lunch: 0.1, morning: 0.5, evening: 0.2 })).toEqual({ noun: "morning", share: 0.5 });
+    expect(clockNounOf({ hours: [], days: [], earliest: null, latest: null, lunch: 0.3, morning: 0.3, evening: 0.3 }).noun).toBe("any");
   });
 });
 
