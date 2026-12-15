@@ -98,8 +98,8 @@ export function PaceHrChart({ points, height = 220 }: { points: SessionPoint[]; 
             {pt.map((v) => <line key={v} x1={m.l} x2={m.l + w} y1={Yp(v)} y2={Yp(v)} stroke="var(--border)" />)}
             {pt.map((v) => <text key={`p${v}`} x={m.l - 6} y={Yp(v) + 4} textAnchor="end" fontSize={11} fill="var(--muted-foreground)">{pace(v)}</text>)}
             {ht.map((v) => <text key={`h${v}`} x={m.l + w + 6} y={Yh(v) + 4} fontSize={11} fill="var(--muted-foreground)">{Math.round(v)}</text>)}
-            <path d={line((p) => p.hr, Yh)} fill="none" stroke="var(--chart-4)" strokeWidth={2} strokeDasharray="5 4" />
-            {points.map((p, i) => p.hr != null && <rect key={`hr${i}`} x={X(xs[i]) - 4} y={Yh(p.hr) - 4} width={8} height={8} fill="var(--chart-4)" />)}
+            <path d={line((p) => p.hr, Yh)} fill="none" stroke="var(--metric-hr)" strokeWidth={2} strokeDasharray="5 4" />
+            {points.map((p, i) => p.hr != null && <rect key={`hr${i}`} x={X(xs[i]) - 4} y={Yh(p.hr) - 4} width={8} height={8} fill="var(--metric-hr)" />)}
             <path d={line((p) => p.gap, Yp)} fill="none" stroke="var(--signature)" strokeWidth={2.5} />
             {points.map((p, i) => <circle key={`g${i}`} cx={X(xs[i])} cy={Yp(p.gap)} r={i === points.length - 1 ? 5.5 : 4} fill="var(--signature)" stroke="var(--card)" strokeWidth={i === points.length - 1 ? 2 : 0} />)}
             {[0, points.length - 1].filter((v, i, a) => a.indexOf(v) === i).map((i) => (
@@ -120,7 +120,7 @@ export function PaceHrChart({ points, height = 220 }: { points: SessionPoint[]; 
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-[3px] w-3.5 bg-signature" />{t("same.legendPace")}</span>
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="w-3.5 border-t-2 border-dashed" style={{ borderColor: "var(--chart-4)" }} />{t("same.legendHr")}</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="w-3.5 border-t-2 border-dashed" style={{ borderColor: "var(--metric-hr)" }} />{t("same.legendHr")}</span>
       </div>
     </div>
   );
@@ -183,7 +183,7 @@ export function SameSessionCard({ activityId }: { activityId: string }) {
           {p.tsb != null && t("same.formThatDay", { tsb: sign(Math.round(p.tsb)), prev: prev.tsb != null ? sign(Math.round(prev.tsb)) : "–" })}
           {p.elevGain != null && ` · ${t("same.elev", { m: Math.round(p.elevGain) })}`}
         </span>
-        <Link to="/stats?view=progress#same" className="text-sm font-semibold text-primary hover:underline">{t("same.allOnTrends")}</Link>
+        <Link to="/stats#same" className="text-sm font-semibold text-primary hover:underline">{t("same.allOnTrends")}</Link>
       </div>
     </Card>
   );

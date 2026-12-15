@@ -22,7 +22,7 @@ const totals = (period: { from: string; to: string }, runs: RunRow[]): PeriodTot
     easyShare: runs.length ? 0.8 : null, totalS: s, zones: [s * 0.1, s * 0.7, s * 0.1, s * 0.1, 0],
     belowS: runs.reduce((x, r) => x + r.bands.belowS, 0), atS: runs.reduce((x, r) => x + r.bands.atS, 0),
     overS: runs.reduce((x, r) => x + r.bands.overS, 0), targetS: runs.reduce((x, r) => x + r.bands.targetS, 0),
-    plan: { km: 40, doneKm: 30, sessions: 4, doneSessions: 3, key: 2, doneKey: 1, long: 1, doneLong: 0 },
+    plan: { km: 40, doneKm: 30, sessions: 4, doneSessions: 3, key: 2, doneKey: 1, long: 1, doneLong: 0, soFar: { km: 32, sessions: 3, key: 1, long: 1 } },
     form: { date: period.to, ctl: 50, atl: 55, tsb: -6, formPct: -12 },
   };
 };
@@ -71,10 +71,12 @@ describe("Statistik page", () => {
 
   it("shows the key figures: distance against plan, time and runs, plan followed and form at the end", () => {
     const html = render(data);
-    expect(html).toMatch(/av 40,0 km planerade|of 40.0 km planned/);
+    // Done against the plan so far, the whole period under it: 30 / 32 km of 40, 3 / 3 sessions of 4.
+    expect(html).toMatch(/av 40 km i perioden|of 40 km in the period/);
+    expect(html).toMatch(/av 4 i perioden|of 4 in the period/);
+    expect(html).toMatch(/\/ 32 km/);
+    expect(html).not.toMatch(/75 %/);
     expect(html).toMatch(/1:55 h/);
-    expect(html).toMatch(/75 %/);
-    expect(html).toMatch(/3 av 4 pass|3 of 4 sessions/);
     expect(html).toMatch(/−12 %|-12 %/);
     // Arrows: back is possible, forward is not (this week).
     expect(html).toMatch(/aria-label="(Föregående period|Previous period)"/);

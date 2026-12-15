@@ -29,13 +29,13 @@ export function EasyBadge({ score }: { score: number | null }) {
 }
 
 export const TYPE_COLOR: Record<Workout["type"], string> = {
-  easy: "var(--chart-3)", long: "var(--chart-1)", threshold: "var(--chart-2)", intervals: "var(--chart-5)",
-  race: "var(--chart-4)", fartlek: "var(--chart-4)", cross: "var(--muted-foreground)", strength: "var(--muted-foreground)", rest: "var(--border)",
+  easy: "var(--type-easy)", long: "var(--type-long)", threshold: "var(--type-threshold)", intervals: "var(--type-intervals)",
+  race: "var(--type-race)", fartlek: "var(--type-steady)", cross: "var(--type-other)", strength: "var(--type-other)", rest: "var(--border)",
 };
 
-/** Block kinds share the chart palette; the name or kind label is always shown too, never colour alone. */
+/** Block phases on their own ramp (tokens.css, chart roles); the name or kind label is always shown too, never colour alone. */
 export const BLOCK_COLOR: Record<Block["kind"], string> = {
-  base: "var(--chart-3)", build: "var(--chart-1)", specific: "var(--chart-2)", taper: "var(--chart-4)", recovery: "var(--muted-foreground)",
+  base: "var(--phase-base)", build: "var(--phase-build)", specific: "var(--phase-specific)", taper: "var(--phase-taper)", recovery: "var(--phase-recovery)",
 };
 
 export const blockName = (b: Pick<Block, "name" | "kind">) => b.name || t(`block.kind.${b.kind}`);

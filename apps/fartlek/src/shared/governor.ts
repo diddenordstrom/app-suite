@@ -12,7 +12,7 @@ import { evaluate, liftLighter, marathonWeekCap, NEXT, weekCapWith, type Suggest
 import { isBuild, isLighter, isRun, roleOf, trackOf, weekSeedOf, withDone, type BlockEval, type BlockSeed, type BlockWeekEval } from "./blockplan";
 import { addDays, daysBetween, type ISODate } from "./dates";
 import { TAPER, tune } from "./tuning";
-import { formPct, plusLoad, stepLoad } from "./load";
+import { formPct, underFloor, plusLoad, stepLoad } from "./load";
 import { awayKm, AWAY } from "./away";
 import { RACE_PLAN, wipOf } from "./raceplan";
 import { floorHalf, r1 } from "./num";
@@ -274,7 +274,7 @@ export function evaluateBlock(seed: BlockSeed, planned: SuggestItem[][]): BlockE
   const deepest = deepestW ? { weekStart: deepestW.weekStart, form: deepestW.form, formPct: deepestW.formPct } : null;
   // The ramp flags a build week, unless the week stays within the proven tolerance (re-entry).
   const ramp = build.some((w) => (w.acwr ?? 0) > COACH.rampRisk + 0.005 && w.km > seed.tolerance.km + 0.05);
-  const state: WeekState = !deepest ? "ok" : deepest.formPct < floorFor(seed) || ramp ? "over" : deepest.formPct > COACH.goal ? "under" : "ok";
+  const state: WeekState = !deepest ? "ok" : underFloor(deepest.formPct, floorFor(seed)) || ramp ? "over" : deepest.formPct > COACH.goal ? "under" : "ok";
   return { weeks: out, km: r1(out.reduce((s, w) => s + w.km, 0)), deepest, ctl: r1(ctl), ctlGain: r1(ctl - seed.ctl), state, race: raceDayForm(seed, weeks, out) };
 }
 

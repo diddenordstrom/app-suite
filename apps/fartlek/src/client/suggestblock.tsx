@@ -1,20 +1,21 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { PhaseWarningsNote, RacePaceCard, RacePaceNote } from "./racepace";
 import { phaseWarnings, type RacePaceView } from "@/shared/racephase";
 import { api, useFreshApi } from "./http";
 import { t, tn, WEEKDAY_LONG } from "./i18n";
 import { useFmt, useSettings } from "./prefs";
-import { Badge, Button, Dialog, ErrorText, Field, Input, Select, Spinner, cn } from "./ui";
+import { Badge, Button, Dialog, DialogActions, ErrorText, Field, Input, Select, Spinner, cn } from "./ui";
 import { blockName, fmtDay } from "./bits";
 import { MoreDays, PILL, signed, signedInt, SimLines, skipVerdict, type Line, type Tone } from "./suggestweek";
 import { BlockWarnings, useBlockWeeks, WeekEditor } from "./blockeditor";
-import { RaceRoad } from "./raceroad";
+import { CapRow, RaceRoad } from "./raceroad";
 import type { RaceRoad as Road } from "@/shared/raceplan";
-import { addDays, weekNumber, weekday, type ISODate } from "@/shared/dates";
+import { addDays, toDate, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { BLOCK, evaluateBlock, weekKm, type BlockEval, type BlockSeed, type BlockSuggestion, type BlockTry, type RaceChunk, type WeekRole } from "@/shared/blockplan";
 import { diffPlans, workoutWeeks, type DayChange, type PlanDiff } from "@/shared/planrange";
 import { COACH } from "@/shared/coach";
-import { FORM, formPct, formState } from "@/shared/load";
+import { FORM, formPct } from "@/shared/load";
 import type { DaysAdvice, SuggestItem } from "@/shared/nextweek";
 import type { Block, BlockKind, Settings, StyleId, Workout } from "@/shared/types";
 import { styleById } from "@/shared/style";
@@ -37,6 +38,8 @@ type SugOk = SugBase & { ok: true; seed: BlockSeed;
   rhythms?: number[]; suggestion: BlockSuggestion; replaces: Workout[]; race: Race | null; advice: DaysAdvice | null; racePlan: RacePlan | null;
   /** Days before `today` in a block that starts in the running week are over: locked, with the km run. */
   doneDays: Record<ISODate, number>; racePace: RacePaceView | null;
+  /** The race the goal step offers, also while "no race" is chosen. */
+  goalRace?: { name: string; date: ISODate; priority: "A" | "B" | "C" } | null;
   /** The race the first weeks recover from (docs/decisions/fartlek-post-race-recovery.md); null without recovery weeks. */
   recovery: { name: string; date: ISODate; distanceKm: number; priority: "A" | "B"; weeks: number } | null;
   /** The road to an A marathon or half (docs/decisions/fartlek-race-plan-skeleton.md), a break before the block, and a plan race beyond its window. */
@@ -74,10 +77,15 @@ export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void;
   const [typed, setName] = useState<string | null>(null);
   // `rev` makes a new request after a run day was added, so the block is simulated again with it.
   const [rev, setRev] = useState(0);
-  const [step, setStep] = useState<"start" | "extra" | "sim" | "days" | "edit">("start");
+  // The goal comes first; "start" is the Adjust page (rhythm, name, start week, who builds the weeks), reached from the editor.
+  const [step, setStep] = useState<"goal" | "start" | "extra" | "sim" | "days" | "edit">("goal");
+  const [goal, setGoal] = useState<Goal | null>(null);
+  // Remembered from the first answer: asking for "no race" drops the race from the data.
+  const [goalRace, setGoalRace] = useState<SugOk["goalRace"]>(null);
   const weeks = buildOf(rhythm) + 1 + extra;
-  const { data, error, loading } = useFreshApi<SugRes>(`/plan/block-suggest?weeks=${weeks}&rhythm=${rhythm}${start ? `&startWeek=${start}` : ""}&r=${rev}`);
+  const { data, error, loading } = useFreshApi<SugRes>(`/plan/block-suggest?weeks=${weeks}&rhythm=${rhythm}${start ? `&startWeek=${start}` : ""}&r=${rev}${goal === "none" ? "&goal=none" : ""}`);
   const ok = data?.ok ? (data as SugOk) : null;
+  if (ok?.goalRace && !goalRace) setGoalRace(ok.goalRace);
   const rp = ok?.racePlan ?? null;
   const nowChunks = rp ? rp.chunks.slice(0, rp.now) : [];
   const name = typed ?? (rp && nowChunks[0] ? chunkName(nowChunks[0], rp) : t("blk.focusDefault"));
@@ -85,36 +93,35 @@ export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void;
   const titleName = nowChunks.length > 1
     ? nowChunks.map((c, i) => chunkTitle(c, i === 0 ? name.trim() || t("blk.focusDefault") : c.kind === "peak" ? t("be.race.peakShort") : c.kind === "taper" ? t("be.race.taperShort") : chunkName(c, rp!))).join(" + ")
     : name.trim() || t("blk.focusDefault");
-  const title = step !== "start" && step !== "extra" && ok ? t("be.titleWeeks", { name: titleName, from: weekNumber(ok.startWeek), to: weekNumber(lastWeekOf(ok.seed)) }) : t("be.title");
+  const title = step !== "goal" && step !== "start" && step !== "extra" && ok ? t("be.titleWeeks", { name: titleName, from: weekNumber(ok.startWeek), to: weekNumber(lastWeekOf(ok.seed)) }) : t("be.title");
   const picker = data ? <StartPicker value={data.startWeek} first={data.earliest} today={data.today} onChange={setStart} busy={loading} /> : null;
   return (
     <Dialog open onClose={onClose} title={title} className={step === "edit" ? "sm:max-w-[min(100rem,96vw)]" : "sm:max-w-3xl"}>
-      {/* Letting the coach suggest asks about gym and cross-training in between (docs/decisions/fartlek-gym-cross-days.md). */}
-      <StepDots labels={mode === "suggest" ? [t("be.step1"), t("be.stepExtra"), t("be.step2")] : [t("be.step1"), t("be.step2")]}
-        at={step === "start" ? 0 : step === "extra" ? 1 : mode === "suggest" ? 2 : 1} />
+      <StepDots labels={[t("be.stepGoal"), t("be.stepExtra"), t("be.stepPlan")]} at={step === "goal" ? 0 : step === "extra" ? 1 : 2} />
       <ErrorText>{error}</ErrorText>
+      {step === "goal" && <GoalStep data={data} loading={loading} race={goalRace} goal={goal ?? (goalRace ? "race" : "none")} onGoal={setGoal} onClose={onClose} onNext={() => setStep("extra")} />}
       {step === "start" && (
         <StartStep data={data} loading={loading} rhythm={rhythm} onRhythm={(r) => { setRhythm(r); setExtra(0); }} onChanged={() => setRev(rev + 1)}
           name={name} onName={setName} mode={mode} onMode={setMode} picker={picker} onClose={onClose}
-          onNext={() => setStep(mode === "suggest" ? "extra" : "edit")} />
+          onNext={() => setStep("edit")} />
       )}
-      {step === "extra" && <DaysStep onBack={() => setStep("start")} onNext={(changed) => { if (changed) setRev(rev + 1); setStep("sim"); }} />}
-      {step !== "start" && step !== "extra" && (!data || loading) && <Spinner className="text-muted-foreground" />}
-      {ok && !loading && step !== "start" && step !== "extra" && ok.racePace?.question && <RacePaceCard view={ok.racePace} onAnswered={() => setRev(rev + 1)} />}
-      {ok && !loading && step !== "start" && step !== "extra" && !ok.racePace?.question && ok.racePace && step !== "sim" && <RacePaceNote view={ok.racePace} />}
+      {step === "extra" && <DaysStep onBack={() => setStep("goal")} onNext={(changed) => { if (changed) setRev(rev + 1); setStep("sim"); }} />}
+      {step !== "goal" && step !== "start" && step !== "extra" && (!data || loading) && <Spinner className="text-muted-foreground" />}
+      {ok && !loading && step !== "goal" && step !== "start" && step !== "extra" && ok.racePace?.question && <RacePaceCard view={ok.racePace} onAnswered={() => setRev(rev + 1)} />}
+      {ok && !loading && step !== "goal" && step !== "start" && step !== "extra" && !ok.racePace?.question && ok.racePace && step !== "sim" && <RacePaceNote view={ok.racePace} />}
       {ok && !loading && !ok.racePace?.question && step === "sim" && <BlockSim seed={ok.seed} s={ok.suggestion} onDone={() => setStep(ok.advice ? "days" : "edit")} />}
       {ok && !loading && !ok.racePace?.question && step === "days" && ok.advice && (
         <MoreDays advice={ok.advice} onAdded={() => { setRev(rev + 1); setStep("sim"); }} onSkip={() => setStep("edit")} />
       )}
       {ok && !loading && !ok.racePace?.question && step === "edit" && (
         <BlockEditor key={`${ok.startWeek}-${ok.weeks}-${mode}-${rev}`} res={ok} own={mode === "own"} rhythm={rhythm} extended={extra > 0}
-          onExtend={() => setExtra(extra + 1)} onUnextend={() => setExtra(0)} onBack={() => setStep("start")} onClose={onClose}
+          onExtend={() => setExtra(extra + 1)} onUnextend={() => setExtra(0)} onBack={() => setStep("extra")} onAdjust={() => setStep("start")} onClose={onClose}
           names={nowChunks.length > 1 ? nowChunks.map((c, i) => (i === 0 ? name.trim() : chunkName(c, rp!))) : null}
           onApply={async (items, roles) => {
             // A race plan saves each of its blocks; else one block of all the weeks.
             const blocks = nowChunks.length > 0 ? nowChunks.map((c, i) => ({ weeks: c.weeks, kind: c.blockKind ?? c.kind, name: i === 0 ? name.trim() : chunkName(c, rp!) })) : undefined;
             const r = await api<Omit<BlockApplied, "from" | "to">>("/plan/block-suggest", {
-              body: { startWeek: ok.startWeek, weeks: items, roles, blocks, name: name.trim(), replace: ok.replaces.map((w) => w.id) },
+              body: { startWeek: ok.startWeek, weeks: items, roles, blocks, ...(goal === "none" ? { goal: "none" } : {}), name: name.trim(), replace: ok.replaces.map((w) => w.id) },
             });
             onApplied({ ...r, from: ok.startWeek, to: addDays(ok.startWeek, items.length * 7 - 1) });
           }} />
@@ -148,6 +155,8 @@ const dayList = (days: number[]) => days.map((d) => WEEKDAY_LONG[d].toLowerCase(
 function DaysStep({ onBack, onNext }: { onBack: () => void; onNext: (changed: boolean) => void }) {
   const { settings, setSettings } = useSettings();
   const [days, setDays] = useState<WeekDays>({ runDays: settings.runDays, longRunDay: settings.longRunDay, gymDays: settings.gymDays, crossDays: settings.crossDays, doubles: settings.doubles });
+  /** The week is asked on two screens: the days first, then the long run among the run days. */
+  const [screen, setScreen] = useState<"days" | "long">("days");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const before = gymBeforeLong(days);
@@ -160,24 +169,39 @@ function DaysStep({ onBack, onNext }: { onBack: () => void; onNext: (changed: bo
       onNext(true);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
-  return (
+  if (screen === "days") return (
     <div className="space-y-4">
       <div className="space-y-1">
         <p className="text-sm font-medium">{t("bx.intro")}</p>
         <p className="text-sm text-muted-foreground">{t("bx.gym")}</p>
       </div>
-      <WeekDaysEditor value={days} onChange={setDays} weekStart={settings.weekStart} />
+      <WeekDaysEditor value={days} onChange={setDays} weekStart={settings.weekStart} part="days" />
       <ul className="space-y-1 text-xs text-muted-foreground">
         <li>{t("bx.gymNote")}</li>
         {!days.gymDays.length && <li>{t("bx.noGym")}</li>}
+      </ul>
+      <DialogActions>
+        <Button variant="outline" onClick={onBack}>← {t("be.back")}</Button>
+        <Button onClick={() => setScreen("long")} disabled={!weekDaysValid(days)}>{t("be.next")}</Button>
+      </DialogActions>
+    </div>
+  );
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <p className="text-sm font-medium">{t("bx.longTitle")}</p>
+        <p className="text-sm text-muted-foreground">{t("bx.longText")}</p>
+      </div>
+      <WeekDaysEditor value={days} onChange={setDays} weekStart={settings.weekStart} part="long" />
+      <ul className="space-y-1 text-xs text-muted-foreground">
         {before != null && <li className="text-warning">{t("bx.beforeLong", { day: WEEKDAY_LONG[before] })}</li>}
         <li>{t("bx.saved")}</li>
       </ul>
       <ErrorText>{err}</ErrorText>
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={onBack} disabled={busy}>← {t("be.back")}</Button>
+      <DialogActions>
+        <Button variant="outline" onClick={() => setScreen("days")} disabled={busy}>← {t("be.back")}</Button>
         <Button onClick={() => void next()} disabled={busy || !weekDaysValid(days)}>{busy ? <Spinner /> : t("blk.button")}</Button>
-      </div>
+      </DialogActions>
     </div>
   );
 }
@@ -195,17 +219,51 @@ const chunkTitle = (c: RaceChunk, name: string) => {
 /** A race plan's block name: "Formtopp <race>" for the form peak, "Uppbyggnad" and "I fas" for those before it. */
 const chunkName = (c: RaceChunk, rp: RacePlan) => (c.kind === "peak" ? t("be.race.peakName", { name: rp.race.name }) : c.kind === "taper" ? t("be.race.taperName", { name: rp.race.name }) : t(c.kind === "build" ? "be.race.buildName" : "be.race.inPhaseName"));
 
-/* ---------- Step 1: where the runner stands, and the block's frame ---------- */
 
-function Tile1({ label, value, sub, tone }: { label: string; value: ReactNode; sub: string; tone?: "ok" | "warn" }) {
+/* ---------- Step 1: the goal ---------- */
+
+type Goal = "race" | "other" | "none";
+
+function GoalStep({ data, loading, race, goal, onGoal, onClose, onNext }: {
+  data: SugRes | null | undefined; loading: boolean; race: SugOk["goalRace"]; goal: Goal; onGoal: (g: Goal) => void; onClose: () => void; onNext: () => void;
+}) {
+  const navigate = useNavigate();
+  if (!data) return <Spinner className="text-muted-foreground" />;
+  const weeksTo = race ? Math.max(0, Math.round((toDate(race.date).getTime() - toDate(data.today).getTime()) / (7 * 86_400_000))) : 0;
+  const options: { id: Goal; title: string; sub: string }[] = [
+    ...(race ? [{ id: "race" as const, title: `${race.name} · ${fmtDay(race.date, { day: "numeric", month: "short" })}`, sub: t("be.goal.raceSub", { priority: race.priority, weeks: weeksTo }) }] : []),
+    { id: "other", title: t("be.goal.other"), sub: t("be.goal.otherSub") },
+    { id: "none", title: t("be.goal.better"), sub: t("be.goal.betterSub") },
+  ];
+  const next = () => { if (goal === "other") { onClose(); navigate("/plan/races"); } else onNext(); };
   return (
-    <div className="space-y-0.5 rounded-lg bg-card p-3">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={cn("text-xl font-semibold tabular-nums", tone === "ok" && "text-success", tone === "warn" && "text-warning")}>{value}</div>
-      <div className="text-xs text-muted-foreground">{sub}</div>
+    <div className="space-y-5">
+      <div className="space-y-2">
+        <h3 className="font-serif text-[28px] leading-8 font-medium">{t("be.goal.title")}</h3>
+        <p className="text-sm text-muted-foreground">{t("be.goal.intro")}</p>
+      </div>
+      <fieldset className="space-y-2.5">
+        <legend className="sr-only">{t("be.stepGoal")}</legend>
+        {options.map((o) => (
+          <label key={o.id} className={cn("flex cursor-pointer items-center gap-3 rounded-inset bg-muted p-4", goal === o.id && "ring-2 ring-primary")}>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{o.title}</span>
+              <span className="mt-0.5 block text-[13px] leading-[18px] text-muted-foreground">{o.sub}</span>
+            </span>
+            <input type="radio" name="goal" checked={goal === o.id} onChange={() => onGoal(o.id)} aria-label={o.title} className="size-[22px] accent-[var(--primary)]" />
+          </label>
+        ))}
+      </fieldset>
+      <p className="text-[13px] leading-[18px] text-muted-foreground">{t("be.goal.nextHint")}</p>
+      <DialogActions>
+        <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
+        <Button onClick={next} disabled={loading}>{loading ? <Spinner /> : goal === "other" ? `${t("be.goal.addRace")} →` : `${t("be.next")} →`}</Button>
+      </DialogActions>
     </div>
   );
 }
+
+/* ---------- Adjust: where the runner stands, and the block's frame ---------- */
 
 function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, mode, onMode, picker, onClose, onNext }: {
   data: SugRes | null | undefined; loading: boolean; rhythm: Rhythm; onRhythm: (r: Rhythm) => void; onChanged: () => void; name: string; onName: (v: string) => void;
@@ -225,41 +283,14 @@ function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, m
       </div>
     );
   }
-  const { seed, race, racePlan: rp, recovery, road, back, farRace } = data as SugOk;
-  const form = seed.ctl - seed.atl;
-  // A lighter first week is either heavy form (tired) or asked for (a backoff target, or a lighter start from the check-in).
+  const { seed, racePlan: rp, recovery, road, back, farRace } = data as SugOk;
   const lighter = !!seed.lighterFirst;
-  const tired = lighter && (seed.lighterFirstWhy ?? "form") === "form";
-  const state = formState(form, seed.ctl);
-  const pctText = `${signedInt(formPct(form, seed.ctl))} %`;
-  const avg = seed.kmBefore.length ? seed.kmBefore.reduce((a, b) => a + b, 0) / seed.kmBefore.length : 0;
-  const tol = seed.tolerance;
   const weeks = buildOf(rhythm) + 1;
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <Tile1 label={t("be.read.form")} value={signed(form)} tone={state === "heavy" ? "warn" : state === "fresh" || state === "balanced" ? "ok" : undefined}
-          sub={`${pctText} · ${t(`load.state.${state}`)}`} />
-        <Tile1 label={t("be.read.avg", { n: seed.kmBefore.length })} value={fmt.dist(avg)} sub={t("be.read.avgSub")} />
-        <Tile1 label={t("be.read.peak")} value={tol.km > 0 && tol.peakWeek ? fmt.dist(tol.peakKm, 0) : "–"} sub={tol.km > 0 && tol.peakWeek ? t("plan.weekShort", { week: weekNumber(tol.peakWeek) }) : t("be.read.peakNone")} />
-        <Tile1 label={t("blk.stat.race")} value={race ? race.name : "–"} sub={race ? fmtDay(race.date, { day: "numeric", month: "short", year: "numeric" }) : t("be.read.raceNone")} />
-      </div>
-
-      <div className={cn("flex gap-3 rounded-lg px-4 py-3", tired ? "border border-warning/40 bg-warning/10" : "bg-accent")}>
-        {/* tired = heavy form; a lighter week for the rhythm reads as plain advice */}
-        <svg viewBox="0 0 24 24" className={cn("mt-0.5 size-5 shrink-0", tired ? "text-warning" : "text-accent-foreground")} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          {tired ? <><path d="M12 3l10 18H2z" /><path d="M12 10v4M12 17.5v.5" /></> : <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" />}
-        </svg>
-        <div className="space-y-1">
-          <div className={cn("font-semibold", tired ? "text-warning" : "text-accent-foreground")}>
-            {rp ? t("be.read.raceTitle", { name: rp.race.name, weeks: rp.weeksToRace }) : lighter ? t(`be.read.lighter.${tired ? "form" : "asked"}Title`) : t("be.read.buildTitle", { weeks: BLOCK.raceWindowWeeks })}
-          </div>
-          <p className="text-sm">
-            {rp ? t(rp.race.priority === "B" ? "be.read.raceB" : rp.now > 1 || rp.chunks.length === 1 ? "be.read.raceNear" : "be.read.raceFar")
-              : lighter ? t(`be.read.lighter.${tired ? "form" : "asked"}Text`, { form: pctText }) : t("be.read.buildText", { dist: fmt.dist(avg, 0) })}
-            {rp && tired && ` ${t("be.read.raceTired")}`}
-          </p>
-        </div>
+      <div>
+        <h2 className="font-serif text-[26px] leading-8 font-medium">{t("be.adjustTitle")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t("be.adjustIntro")}</p>
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -269,7 +300,12 @@ function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, m
 
       {back && <p className="text-sm text-muted-foreground">{t("road.back", { days: back.days, km: fmt.dist(back.km) })}</p>}
       {farRace && <p className="text-sm text-muted-foreground">{t("road.far", { race: farRace.name, weeks: tn("be.weeksN", farRace.weeksToRace), week: weekNumber(farRace.planFrom) })}</p>}
-      {road ? <RaceRoad road={road} onChanged={onChanged} /> : rp ? <RacePlanView rp={rp} start={data.startWeek} /> : recovery && recovery.weeks > 0 ? (
+      {road ? (
+        <div className="space-y-2">
+          <CapRow road={road} onChanged={onChanged} />
+          <Link to={`/plan/compare?race=${road.race.id}`} className="inline-block text-sm text-primary hover:underline">{t("cmp.open")} →</Link>
+        </div>
+      ) : rp ? null : recovery && recovery.weeks > 0 ? (
         <p className="text-sm text-muted-foreground">
           {t("blk.recovery.note", { name: recovery.name, date: fmtDay(recovery.date, { day: "numeric", month: "short" }), weeks: tn("be.weeksN", recovery.weeks) })}
         </p>
@@ -316,49 +352,13 @@ function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, m
         </div>
       </fieldset>
 
-      <div className="flex justify-end gap-2">
+      <DialogActions>
         <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
-        <Button onClick={onNext} disabled={loading}>{loading ? <Spinner /> : mode === "suggest" ? `${t("be.next")} →` : `${t("be.mode.own")} →`}</Button>
-      </div>
+        <Button onClick={onNext} disabled={loading}>{loading ? <Spinner /> : mode === "suggest" ? `${t("common.done")} →` : `${t("be.mode.own")} →`}</Button>
+      </DialogActions>
     </div>
   );
 }
-
-/** The blocks counted back from the race, week by week, those planned now marked; and a line on what comes after. */
-function RacePlanView({ rp, start }: { rp: RacePlan; start: ISODate }) {
-  const color: Record<WeekRole, string> = { build: "bg-signature", lighter: "bg-signature opacity-45", taper: "bg-chart-4", race: "bg-chart-4", recovery: "bg-signature opacity-30" };
-  const height: Record<WeekRole, string> = { build: "70%", lighter: "40%", taper: "45%", race: "30%", recovery: "25%" };
-  let week = 0;
-  const later = rp.chunks.slice(rp.now);
-  return (
-    <section className="space-y-2" aria-label={t("be.race.plan")}>
-      <div className="text-sm font-medium">{t("be.race.plan")}</div>
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {rp.chunks.map((c, k) => {
-          const from = week; week += c.weeks;
-          const now = k < rp.now;
-          return (
-            <div key={k} className={cn("min-w-24 flex-1 space-y-1.5 rounded-lg border p-2.5", now ? "border-primary bg-card ring-1 ring-primary" : "border-dashed border-border")} style={{ flexGrow: c.weeks }}>
-              <div className="flex items-baseline justify-between gap-2 text-xs">
-                <span className="font-semibold">{chunkName(c, rp)}</span>
-                <span className="whitespace-nowrap text-muted-foreground">{t("be.race.span", { from: weekNumber(addDays(start, from * 7)), to: weekNumber(addDays(start, (from + c.weeks - 1) * 7)) })}</span>
-              </div>
-              <div aria-hidden className="flex h-8 items-end gap-0.5">
-                {c.roles.map((r, i) => <span key={i} className={cn("flex-1 rounded-sm", color[r])} style={{ height: height[r] }} />)}
-              </div>
-              <div className="text-[11px] text-muted-foreground">{c.roles.map((r) => t(ROLE_SHORT[r])).join(" · ")}</div>
-            </div>
-          );
-        })}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {later.length ? t("be.race.later", { now: tn("be.weeksN", rp.chunks[0].weeks), after: later.map((c) => `${chunkName(c, rp).toLowerCase()} ${tn("be.weeksN", c.weeks)}`).join(", ") })
-          : t("be.race.together", { race: rp.race.name, date: fmtDay(rp.race.date, { day: "numeric", month: "short" }) })}
-      </p>
-    </section>
-  );
-}
-const ROLE_SHORT = { build: "be.role.build", lighter: "be.role.lighter", taper: "be.role.taper", race: "be.role.race", recovery: "be.role.recovery" } as const;
 
 /* ---------- The simulation lines ---------- */
 
@@ -439,11 +439,11 @@ function TwoColumns({ weeks, panel, ev }: { weeks: ReactNode; panel: ReactNode; 
   );
 }
 
-function BlockEditor({ res, own, rhythm, extended, names, onExtend, onUnextend, onBack, onClose, onApply }: {
+function BlockEditor({ res, own, rhythm, extended, names, onExtend, onUnextend, onBack, onAdjust, onClose, onApply }: {
   res: SugOk; own: boolean; rhythm: Rhythm; extended: boolean; onExtend: () => void; onUnextend: () => void;
   /** The blocks' names when the weeks are more than one block (a race plan), in order. */
   names: string[] | null;
-  onBack: () => void; onClose: () => void; onApply: (items: SuggestItem[][], roles: WeekRole[]) => Promise<void>;
+  onBack: () => void; onAdjust?: () => void; onClose: () => void; onApply: (items: SuggestItem[][], roles: WeekRole[]) => Promise<void>;
 }) {
   const fmt = useFmt();
   const { seed, suggestion: s, replaces, race } = res;
@@ -509,7 +509,7 @@ function BlockEditor({ res, own, rhythm, extended, names, onExtend, onUnextend, 
           <PhaseWarningsNote warnings={phaseWarn} />
           <BlockCharts seed={b.seed} ev={ev} stacked />
         </>} />
-      <Footer seed={b.seed} s={s} weeks={b.weeks} edited={b.changed} busy={busy} replaces={replaces.length} onBack={onBack}
+      <Footer seed={b.seed} s={s} weeks={b.weeks} edited={b.changed} busy={busy} replaces={replaces.length} onBack={onBack} onAdjust={onAdjust}
         onClose={onClose} onReset={b.reset} onApply={() => void apply()} applyLabel={t("blk.apply")} />
       <ErrorText>{err}</ErrorText>
     </div>
@@ -580,9 +580,9 @@ function BlockCharts({ seed, ev, stacked }: { seed: BlockSeed; ev: BlockEval; st
           <text x={12} y={yForm(COACH.goal) + 12} fontSize={10} fill="var(--signature-foreground)">{t("next.chart.band")}</text>
           <line x1={20} x2={W - 20} y1={yForm(0)} y2={yForm(0)} stroke="var(--border)" />
           <text x={W - 4} y={yForm(0) + 3} fontSize={10} textAnchor="end" fill="var(--muted-foreground)">0</text>
-          {firstBlock > 1 && <polyline points={line(0, firstBlock)} fill="none" stroke="var(--chart-4)" strokeWidth={2.2} strokeLinejoin="round" />}
-          <polyline points={line(Math.max(0, firstBlock - 1), n)} fill="none" stroke="var(--chart-4)" strokeWidth={2.2} strokeDasharray="4 4" />
-          {deep >= 0 && <circle cx={x(deep)} cy={yForm(pts[deep].form)} r={4} fill="var(--chart-4)" />}
+          {firstBlock > 1 && <polyline points={line(0, firstBlock)} fill="none" stroke="var(--metric-form)" strokeWidth={2.2} strokeLinejoin="round" />}
+          <polyline points={line(Math.max(0, firstBlock - 1), n)} fill="none" stroke="var(--metric-form)" strokeWidth={2.2} strokeDasharray="4 4" />
+          {deep >= 0 && <circle cx={x(deep)} cy={yForm(pts[deep].form)} r={4} fill="var(--metric-form)" />}
           {labels}
         </svg>
       </figure>
@@ -608,9 +608,9 @@ function BlockCharts({ seed, ev, stacked }: { seed: BlockSeed; ev: BlockEval; st
 
 /* ---------- Footer: how it chose, buttons ---------- */
 
-function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onClose, onReset, onApply, applyLabel }: {
+function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onAdjust, onClose, onReset, onApply, applyLabel }: {
   seed: BlockSeed; s: BlockSuggestion; weeks: SuggestItem[][]; edited: boolean; busy: boolean; replaces: number;
-  onBack?: () => void; onClose: () => void; onReset: () => void; onApply: () => void; applyLabel: string;
+  onBack?: () => void; onAdjust?: () => void; onClose: () => void; onReset: () => void; onApply: () => void; applyLabel: string;
 }) {
   const lines = useSimLines(seed, s);
   return (
@@ -623,12 +623,13 @@ function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onClose, onRes
           </ul>
         </details>
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <DialogActions>
         {replaces > 0 && <span className="text-xs text-muted-foreground">{tn("blk.replaces", replaces)}</span>}
         {onBack ? <Button variant="outline" onClick={onBack}>← {t("be.back")}</Button> : <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>}
+        {onAdjust && <Button variant="ghost" onClick={onAdjust}>{t("be.adjust")}</Button>}
         {edited && <Button variant="outline" onClick={onReset}>{t("next.restore")}</Button>}
         <Button onClick={onApply} disabled={busy || !weeks.some((w) => w.length)}>{busy ? <Spinner /> : applyLabel}</Button>
-      </div>
+      </DialogActions>
     </div>
   );
 }

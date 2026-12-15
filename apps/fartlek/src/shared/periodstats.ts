@@ -37,9 +37,16 @@ export interface PeriodTotals extends BandSecs {
   /** Share of time in zones 1–2, 0–1; null without zone data. */
   easyShare: number | null;
   /** Planned and done for the period, from the plan (workouts). */
-  plan: { km: number; doneKm: number; sessions: number; doneSessions: number; key: number; doneKey: number; long: number; doneLong: number };
+  plan: { km: number; doneKm: number; sessions: number; doneSessions: number; key: number; doneKey: number; long: number; doneLong: number;
+    /** The plan so far (docs/decisions/fartlek-numbers.md): what was due by today, the same four measures as the whole period. */
+    soFar: { km: number; sessions: number; key: number; long: number } };
   /** Fitness, fatigue and form on the period's last day (today while it runs); null without any load. */
   form: { date: ISODate; ctl: number; atl: number; tsb: number; formPct: number } | null;
+}
+
+/** A planned session is due once its day has passed, or today once it is done, so a morning never reads as behind. */
+export function isDue(date: ISODate, today: ISODate, done: boolean): boolean {
+  return date < today || (date === today && done);
 }
 
 /**

@@ -7,8 +7,18 @@
 @import "@homelab/ui/skymning.css";
 
 :root {
+  /*
+   * Colour roles (docs/decisions/fartlek-colour-roles.md). Each colour has one job:
+   *  - signature (coral): "now" and "you" only: today, the current week, your position, your race.
+   *    Never a status and never a fill behind a notice: then it reads as an error.
+   *  - danger: something went wrong or will be lost. success / warning: status only.
+   *  - primary (lavender): what can be pressed.
+   *  - zone / band / chart colours: what kind of effort, never good or bad.
+   * Notices and plain info sit on muted.
+   */
   --signature: light-dark(#e05a44, #ff8b77);
-  --signature-soft: light-dark(#fcdcd5, #5a2a24);
+  /* Soft in dark mode is dusk plum warmed by coral, not brick red, so a highlighted chip never looks like an alert. */
+  --signature-soft: light-dark(#fcdcd5, #45303b);
   --signature-foreground: light-dark(#962f20, #ffc2b6);
 
   --chart-1: light-dark(#7d68cc, #9085e9);
@@ -20,6 +30,38 @@
   /* Depth-first cards (Skymning, direction A): round cards and fields, set off by shadow, not hairlines. */
   --radius-card: 1.5rem;
   --radius-inset: 1.125rem;
+
+  /*
+   * Chart roles (docs/decisions/fartlek-chart-roles.md): a colour in a chart says what KIND of thing it is,
+   * the same in every chart. Never pick chart-1…5 by position for something that has a role here.
+   */
+  /* Effort, cool to warm: a session type's colour (calendar, icons, profiles, templates). The warm end shares
+     the signature's hue on purpose: Fartlek's coral is effort and heat; "now" is drawn as a line or ring. */
+  --type-easy: var(--zone-2);
+  --type-long: var(--zone-3);
+  --type-steady: var(--band-mp);
+  --type-threshold: var(--zone-4);
+  --type-intervals: var(--band-over);
+  --type-race: var(--band-over);
+  --type-other: var(--muted-foreground);
+  /* Block phases, light to strong as a block gets more specific; the taper freshens up, so it takes form's teal. */
+  --phase-base: var(--zone-1);
+  --phase-build: var(--zone-2);
+  --phase-specific: var(--zone-3);
+  --phase-taper: var(--metric-form);
+  --phase-recovery: var(--muted-foreground);
+  /* Measures, in three families: lavender for speed and fitness, pink for what training costs the body,
+     teal for freshness and running form. */
+  --metric-fitness: light-dark(#7d68cc, #9085e9);
+  --metric-pace: var(--metric-fitness);
+  --metric-cost: light-dark(#c2417a, #ec6fa5);
+  --metric-hr: var(--metric-cost);
+  --metric-fatigue: var(--metric-cost);
+  --metric-form: light-dark(#1f8a82, #4fc2b8);
+  --metric-cadence: var(--metric-form);
+  /* Comparing periods: the current one is "now" (signature), the one before is quiet. */
+  --period-now: var(--signature);
+  --period-before: var(--muted-foreground);
 
   /* Statistik (pages/Stats.tsx): period A is the signature, period B the lavender chart colour. */
   --stats-a: var(--signature);

@@ -3,7 +3,7 @@ title: Fartlek judges form as a share of fitness, and as a guard rather than a t
 summary: Form bands (fresh, building, heavy) are judged on (fitness − fatigue) / fitness, as intervals.icu does, instead of Friel's absolute TSB; a week above the build band is "calm" and fine, and the engines no longer add load to reach it
 type: decision
 status: accepted
-updated: 2026-11-30
+updated: 2026-12-15
 ---
 
 # Fartlek judges form as a share of fitness, and as a guard rather than a target
@@ -33,3 +33,7 @@ Sources read: intervals.icu shows form as a share of fitness by default for new 
 ## Open
 
 - Race mode's taper tips are judged on the share now too (+5 % to +20 %); not yet checked against a real taper.
+
+### Judged on the whole percent (2026-12-15)
+
+A form share is under a floor when the whole percent the runner reads is under it (`underFloor` in `shared/load.ts`): −30 % is not too hard, −31 % is. The block engine, the week suggestion and every screen use the same check, so a block is never suggested and then flagged as too hard on a number that reads the same. The golden plans were regenerated: a few build weeks gain 0.5–1 km where they used to stop a hair short of the floor.

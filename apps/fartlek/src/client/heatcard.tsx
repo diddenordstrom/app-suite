@@ -67,7 +67,7 @@ export function HeatCard({ heat, className }: { heat: NonNullable<TrendsData["he
         ] : undefined}>
         {warm.points.length >= HEAT.ends * 2 ? (
           // Days since the first warm run on the x axis, so the ticks fall on whole days and the summer fills the width.
-          <ScatterChart height={190} xLabel={t("heat.date")} yLabel={yLabel} color="var(--chart-2)"
+          <ScatterChart height={190} xLabel={t("heat.date")} yLabel={yLabel} color="var(--metric-cost)"
             xFormat={(d) => day(addDays(warm.points[0]!.date, Math.round(d)))} yFormat={(v) => signedPct(v)}
             refLines={[{ y: 0 }]} onPick={open}
             points={warm.points.map((p) => ({ key: p.id, x: daysBetween(warm.points[0]!.date, p.date), y: yOf(p), title: day(p.date),
@@ -93,7 +93,7 @@ export function HeatCard({ heat, className }: { heat: NonNullable<TrendsData["he
         { label: t("heat.baseline"), value: t("heat.baselineValue", { n: heat.baseline }), sub: heat.baselineFrom === "cool" ? tn("heat.baselineSub", heat.coolRuns, { temp: deg(HEAT.coolBelow) }) : t("heat.baselineAll") },
         { label: t("heat.runs"), value: heat.points.length, sub: t("heat.runsSub") },
       ]}>
-      <ScatterChart height={210} xLabel={t("heat.temp")} yLabel={t("heat.cost")} color="var(--chart-2)"
+      <ScatterChart height={210} xLabel={t("heat.temp")} yLabel={t("heat.cost")} color="var(--metric-cost)"
         xFormat={(c) => deg(c)} yFormat={(v) => signedPct(v)}
         refLines={[{ y: 0 }]} hollowLabel={t("heat.belowFit", { temp: deg(HEAT.fitFrom) })}
         line={fit ? { x0: fit.from, y0: heatCostAt(fit, fit.from), x1: fit.to, y1: heatCostAt(fit, fit.to), label: t("heat.fit") } : undefined}

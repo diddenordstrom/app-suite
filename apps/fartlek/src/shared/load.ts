@@ -206,6 +206,12 @@ export function formPct(tsb: number, ctl: number): number {
   return (tsb * 100) / Math.max(ctl, FORM.minFitness);
 }
 
+/**
+ * Whether a form share is under a floor, judged on the whole percent the runner reads (−30,4 shows as −30 %): −30 % is not too hard,
+ * −31 % is. The engine and every screen use this, so a block is never suggested and then flagged as too hard on a number that reads the same.
+ */
+export const underFloor = (pct: number, floor: number): boolean => Math.round(pct) < floor;
+
 /** Form in words, from its share of fitness: positive is rested, a little negative is normal while training. */
 export function formState(tsb: number, ctl: number): FormState {
   const p = formPct(tsb, ctl);

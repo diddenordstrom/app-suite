@@ -10,14 +10,14 @@ import { ActivityListSkeleton, ActivitySkeleton } from "../skeletons";
 import { fmtKg } from "../gymlog";
 import { Badge, BarChart, BusyButton, Button, Card, cn, CardTitle, EmptyState, ErrorText, Field, Input, Select, Spinner, Stat, Textarea } from "../ui";
 import { EasyBadge, activityTypeName, fmtDay, painArea } from "../bits";
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
 import type { ActivityDetail, ActivityRow } from "../types";
 import { Curves } from "../curves";
 import { RunShoe } from "../shoecard";
 import { WeatherCard } from "../weatheraddon";
 import { exName, setsText } from "../gymlog";
 import { PlannedCard, stepBands } from "../stepresults";
-import { fmtClock, fmtDuration } from "@/shared/format";
+import { fmtClock, fmtDuration, fmtNum, toUserDist } from "@/shared/format";
 import { distanceName, durationLabel } from "../perf";
 import { EASY_MIN, countsAsEasy } from "@/shared/zones";
 import { PAIN_AREAS, type PainEntry } from "@/shared/types";
@@ -69,7 +69,6 @@ export function Activities() {
       return { items: [...(prev?.items ?? []), ...r.items.filter((a) => !seen.has(a.id))], more: r.more };
     });
   });
-  const flag = useAction((id: string, f: boolean) => api(`/activities/${encodeURIComponent(id)}/flag`, { body: { flag: f } }), () => void reload());
   const [logging, setLogging] = useState(false);
 
   return (
@@ -82,37 +81,35 @@ export function Activities() {
           <Link to="/gym/session" className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.startAny")}</Link>
         </div>
       </div>
-      <ErrorText>{error ?? flag.error ?? page.error}</ErrorText>
+      <ErrorText>{error ?? page.error}</ErrorText>
       {data && !items.length && <EmptyState title={t("activities.emptyTitle")}>{t("activities.emptyText")}</EmptyState>}
       {items.length > 0 && (
         <Card className="p-0">
           <ul className="divide-y divide-border">
             {items.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
+              <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_auto]">
                 <ActivityLink id={a.id} hint={{ name: a.name, date: a.date, typeKey: a.typeKey }} morph={false}
-                  className="press flex min-w-0 basis-full items-center gap-3 hover:underline sm:flex-1 sm:basis-0">
+                  className="press flex min-w-0 basis-full items-center gap-3 hover:underline sm:basis-auto">
                   <TypeTile icon={activityIconKey(a, a.planned)} />
                   <div className="min-w-0">
                     <ActivityTitle id={a.id} className="w-fit max-w-full truncate font-medium">{a.name}</ActivityTitle>
                     <div className="text-xs text-muted-foreground">{fmtDay(a.date)} · {activityTypeName(a.typeKey)}</div>
                   </div>
                 </ActivityLink>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-12 tabular-nums sm:pl-0">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-12 tabular-nums sm:col-start-2 sm:row-start-1 sm:pl-0">
                   {a.isRun && <span className="text-right sm:w-16">{fmt.dist(a.distanceM / 1000)}</span>}
                   <span className="text-right text-muted-foreground sm:w-12">{fmtDuration(a.durationS)}</span>
                   {a.isRun && <span className="text-right text-muted-foreground sm:w-20">{fmt.pace(a.durationS / (a.distanceM / 1000))}</span>}
                   <span className="whitespace-nowrap text-right text-muted-foreground sm:w-14">{a.avgHr ? `${Math.round(a.avgHr)} bpm` : ""}</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 pl-12 sm:pl-0">
+                {/* On a wide screen the badges sit under the name, so the name keeps the room instead of being cut short. */}
+                <div className="flex flex-wrap items-center gap-1.5 pl-12 empty:hidden sm:col-start-1 sm:row-start-2">
                   {a.isRun && !a.thresholdFlag && <EasyBadge score={a.easyScore} />}
                   {/* Yoga and the like carry no load: no "load 0" (docs/decisions/fartlek-cross-sports.md). */}
                   {a.load.sport !== "mobility" && <Badge title={t("load.by", { method: t(a.load.gap ? "load.method.rTSSgap" : `load.method.${a.load.method}`) })}>{t("load.badge", { load: a.load.load })}</Badge>}
                   <PainChips pain={a.pain} />
-                  {a.isRun && !a.id.startsWith("manual:") && (
-                    a.thresholdFlag
-                      ? <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => flag.run(a.id, false)}>{t("threshold.title")} ✓</Button>
-                      : <Button variant="outline" className="h-7 px-2 text-xs" onClick={() => flag.run(a.id, true)}>{a.suggestedThreshold ? t("activity.flagSuggested") : t("activity.flag")}</Button>
-                  )}
+                  {/* Flagging and unflagging live on the run's page, not in the list. */}
+                  {a.isRun && a.thresholdFlag && <Badge>{t("threshold.title")} ✓</Badge>}
                 </div>
               </li>
             ))}
@@ -218,6 +215,7 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
   const elevText = (m: number) => `${Math.round(toElev(m))} ${fmt.units === "imperial" ? "ft" : "m"}`;
   const lapCad = data.laps.some((l) => l.cadence != null);
   const lapElev = data.laps.some((l) => l.elevGain != null || l.elevLoss != null);
+  const hasIntervals = data.laps.some((l) => l.isInterval);
 
   const [params, setParams] = useSearchParams();
   const mark = effortMark(data, params.get("hl"), (m) => fmt.dist(m / 1000, 2));
@@ -315,26 +313,46 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
       {data.laps.length > 0 && (
         <Card className="overflow-x-auto">
           <CardTitle>{t("activity.laps")} {a.thresholdFlag && data.estimate?.paceSecPerKm && <span className="font-normal text-muted-foreground">· {t("activity.inRange", { from: fmt.pace(data.estimate.paceSecPerKm - 15), to: fmt.pace(data.estimate.paceSecPerKm + 20) })}</span>}</CardTitle>
+          {/* Units live in the header, so every cell is a bare number that never wraps; numbers right-aligned in fixed
+              columns. On a phone the table keeps the five columns that matter and drops cadence, elevation and the badge
+              column: an interval lap is marked by a dot in front of its number instead. */}
           <table className="w-full text-sm tabular-nums">
-            <thead className="text-left text-xs text-muted-foreground">
-              <tr><th className="py-1 pr-3">#</th><th className="pr-3">{t("stat.distance")}</th><th className="pr-3">{t("stat.time")}</th><th className="pr-3">{t("stat.pace")}</th><th className="pr-3">{t("stat.hr")}</th>
-                {lapCad && <th className="pr-3">{t("stat.cadence")}</th>}{lapElev && <th className="pr-3">{t("stat.elevation")}</th>}<th /></tr>
+            <thead className="border-b border-border text-xs text-muted-foreground">
+              <tr className="[&>th]:py-1.5 [&>th]:pl-3 [&>th]:text-right [&>th]:font-medium [&>th]:whitespace-nowrap">
+                <th className="!pl-0 !text-left">#</th>
+                <th>{t("stat.distance")} <span className="font-normal">({fmt.unit})</span></th>
+                <th>{t("stat.time")}</th>
+                <th>{t("stat.pace")} <span className="font-normal">(/{fmt.unit})</span></th>
+                <th>{t("stat.hr")}</th>
+                {lapCad && <th className="hidden sm:table-cell">{t("stat.cadence")}</th>}
+                {lapElev && <th className="hidden sm:table-cell">{t("stat.elevation")} <span className="font-normal">({fmt.units === "imperial" ? "ft" : "m"})</span></th>}
+                {hasIntervals && <th className="hidden sm:table-cell"><span className="sr-only">{t("activity.interval")}</span></th>}
+              </tr>
             </thead>
             <tbody>
-              {data.laps.map((l) => (
-                <tr key={l.index} className={l.isInterval ? "font-medium" : "text-muted-foreground"}>
-                  <td className="py-1 pr-3">{l.index + 1}</td>
-                  <td className="pr-3">{fmt.dist(l.distanceM / 1000, 2)}</td>
-                  <td className="pr-3">{fmtDuration(l.durationS)}</td>
-                  <td className="pr-3">{fmt.pace(l.pace)}{l.isInterval && l.pace != null && l.gapPace != null && Math.abs(l.gapPace - l.pace) >= 2 && <div className="text-xs font-normal text-muted-foreground">{t("pva.gap", { pace: fmt.pace(l.gapPace) })}</div>}</td>
-                  <td className="pr-3">{l.avgHr ? Math.round(l.avgHr) : "–"}</td>
-                  {lapCad && <td className="pr-3">{l.cadence ?? "–"}</td>}
-                  {lapElev && <td className="whitespace-nowrap pr-3">{l.elevGain != null || l.elevLoss != null ? `+${Math.round(toElev(l.elevGain ?? 0))} / −${elevText(l.elevLoss ?? 0)}` : "–"}</td>}
-                  <td>{l.isInterval && <Badge tone={l.range === "in" ? "success" : l.range ? "warning" : "neutral"}>{l.range === "in" ? `${t("activity.interval")} · ${t("activity.rangeIn")}` : l.range ? `${t("activity.interval")} · ${t(`activity.range.${l.range}`)}` : t("activity.interval")}</Badge>}</td>
-                </tr>
-              ))}
+              {data.laps.map((l) => {
+                const tone = l.range === "in" ? "bg-success" : l.range ? "bg-warning" : "bg-primary";
+                return (
+                  <tr key={l.index} className={cn("border-b border-border/50 last:border-0 [&>td]:py-2 [&>td]:pl-3 [&>td]:text-right [&>td]:whitespace-nowrap", l.isInterval ? "font-medium" : "text-muted-foreground")}>
+                    <td className="!pl-0 !text-left">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span aria-hidden className={cn("size-1.5 rounded-full sm:hidden", l.isInterval ? tone : "bg-transparent")} />
+                        {l.index + 1}
+                      </span>
+                    </td>
+                    <td>{fmtNum(toUserDist(l.distanceM / 1000, fmt.units), 2, 2, locale)}</td>
+                    <td>{fmtDuration(l.durationS)}</td>
+                    <td>{fmt.pace(l.pace).replace(/\/.*$/, "")}{l.isInterval && l.pace != null && l.gapPace != null && Math.abs(l.gapPace - l.pace) >= 2 && <div className="text-xs font-normal text-muted-foreground">{t("pva.gap", { pace: fmt.pace(l.gapPace) })}</div>}</td>
+                    <td>{l.avgHr ? Math.round(l.avgHr) : "–"}</td>
+                    {lapCad && <td className="hidden sm:table-cell">{l.cadence ?? "–"}</td>}
+                    {lapElev && <td className="hidden sm:table-cell">{l.elevGain != null || l.elevLoss != null ? `+${Math.round(toElev(l.elevGain ?? 0))} / −${Math.round(toElev(l.elevLoss ?? 0))}` : "–"}</td>}
+                    {hasIntervals && <td className="hidden sm:table-cell">{l.isInterval && <Badge tone={l.range === "in" ? "success" : l.range ? "warning" : "neutral"}>{l.range === "in" ? `${t("activity.interval")} · ${t("activity.rangeIn")}` : l.range ? `${t("activity.interval")} · ${t(`activity.range.${l.range}`)}` : t("activity.interval")}</Badge>}</td>}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
+          {hasIntervals && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground sm:hidden"><span aria-hidden className="size-1.5 rounded-full bg-success" />{t("activity.lapDotLegend")}</p>}
         </Card>
       )}
 

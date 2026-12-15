@@ -47,12 +47,12 @@ const DoneMark = () => (
 /**
  * One of a row of quick actions: a raised 56px circle with a line icon in the primary colour and a short
  * label under it. A row holds up to four (`QuickActions`). `done` puts a small tick on the circle. For one
- * that goes to another page use `QuickLink`, so it is a real link.
+ * that goes to another page use `QuickLink`, so it is a real link. `busy` spins the icon while the action runs (the button stays at full strength so the motion reads).
  */
-export function QuickAction({ icon, label, done, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: ReactNode; label: string; done?: boolean }) {
+export function QuickAction({ icon, label, done, busy, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: ReactNode; label: string; done?: boolean; busy?: boolean }) {
   return (
-    <button type="button" className={cn("group flex min-w-0 flex-col items-center gap-2 text-center focus-visible:outline-none disabled:opacity-60", className)} {...p}>
-      <span className={quickCircle} aria-hidden>{icon}{done && <DoneMark />}</span>
+    <button type="button" className={cn("group flex min-w-0 flex-col items-center gap-2 text-center focus-visible:outline-none disabled:opacity-60", busy && "disabled:opacity-100", className)} aria-busy={busy || undefined} {...p}>
+      <span className={quickCircle} aria-hidden><span className={cn("flex", busy && "motion-safe:animate-spin")}>{icon}</span>{done && <DoneMark />}</span>
       <span className={quickLabel}>{label}</span>
     </button>
   );

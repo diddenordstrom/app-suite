@@ -19,7 +19,7 @@ type Source = "intervals" | "garmin";
  * and the level question is left out once it is connected (the plan starts from the runs that come in). Without one, or
  * when connecting is left for later, the level question takes its place (docs/decisions/fartlek-onboarding.md).
  */
-type Kind = "welcome" | "watch" | "connect" | "level" | "approach" | "race" | "week" | "gym" | "done";
+type Kind = "welcome" | "watch" | "connect" | "level" | "approach" | "race" | "week" | "long" | "gym" | "done";
 const DISTANCES = [5, 10, 21.0975, 42.195];
 
 const daysOf = (level: Level, s: Settings): WeekDays => ({
@@ -72,14 +72,14 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
 
   // The pages this runner sees, in order; the progress bar and Tillbaka follow it.
   const path: Kind[] = ["welcome", "watch", ...(watch === "yes" ? ["connect" as const] : []), ...(watch === "yes" && connected ? [] : ["level" as const]),
-    "approach", "race", "week", ...(gymAsked ? ["gym" as const] : []), "done"];
+    "approach", "race", "week", "long", ...(gymAsked ? ["gym" as const] : []), "done"];
   const at = path.indexOf(kind);
   const questions = path.slice(1, -1);
 
   const pickLevel = (l: Level) => { setLevel(l); setDays(daysOf(l, settings)); };
   const go = (k: Kind) => setKind(k);
   const next = () => {
-    if (kind === "week") {
+    if (kind === "long") {
       const ask = days.gymDays.length === 0;
       setGymAsked(ask);
       if (ask) { const d = suggestGymDay(days); if (d != null) setDays({ ...days, gymDays: [d] }); }
@@ -223,7 +223,14 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
         {kind === "week" && (
           <>
             <p className="text-sm text-muted-foreground">{t("wizard.week.text")}</p>
-            <WeekDaysEditor value={days} onChange={setDays} weekStart={settings.weekStart} />
+            <WeekDaysEditor value={days} onChange={setDays} weekStart={settings.weekStart} part="days" />
+          </>
+        )}
+
+        {kind === "long" && (
+          <>
+            <p className="text-sm text-muted-foreground">{t("wizard.long.text")}</p>
+            <WeekDaysEditor value={days} onChange={setDays} weekStart={settings.weekStart} part="long" />
           </>
         )}
 

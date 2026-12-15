@@ -1,16 +1,17 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api, useAction, useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
 import { BlocksSkeleton } from "../skeletons";
-import { Badge, BusyButton, Button, Card, ErrorText, Field, Input, Dialog, Select, Spinner, cn } from "../ui";
-import { BLOCK_COLOR, StatusBadge, blockName, fmtDay } from "../bits";
-import { t, tm, tn } from "../i18n";
+import { BusyButton, Button, Card, ErrorText, Field, Input, Dialog, Select, Spinner, cn } from "../ui";
+import { BLOCK_COLOR, blockName, fmtDay } from "../bits";
+import { t, tn } from "../i18n";
 import type { BlocksData, BlockWithSummary } from "../types";
 import { ReplanDialog } from "../suggestblock";
 import { InjuryOffer } from "../racepace";
 import { MoreMenu } from "../moremenu";
+import { MarkIcon, PlainStat, ProgressStat, VerdictCard, markOf } from "../progress";
 import { labelRight, raceLabels } from "../seasonlabels";
-import { addDays, addMonths, daysBetween, weekStartOf } from "@/shared/dates";
+import { addDays, addMonths, daysBetween, weekNumber, weekStartOf } from "@/shared/dates";
 import { blockEnd, type Push } from "@/shared/blocks";
 import { EASY_SHARE_FLAG } from "@/shared/compliance";
 import { BLOCK_KINDS, type Block, type BlockKind, type Race } from "@/shared/types";
@@ -151,52 +152,67 @@ function BlockCard({ block, today, onChange, onReplan, onWeeks }: { block: Block
   const easyLow = s.easy.share != null && s.easy.share < EASY_SHARE_FLAG;
   const longWarn = s.longest?.pct != null && s.longest.pct > 0.1 && s.longest.date >= today;
   const finished = s.end < today;
+  const color = BLOCK_COLOR[block.kind];
+  const kicker = [t(`block.kind.${block.kind}`), finished ? t("block.finished").toLocaleLowerCase() : s.weekNo && t("block.weekNo", { n: s.weekNo, total: block.weeks })].filter(Boolean).join(" · ");
+  // A running block is judged on what was due so far, the same rule as its tiles and the month (decision "Numbers");
+  // a finished one keeps its status. Upcoming and unplanned blocks keep theirs.
+  const lowKm = markOf(s.volume.doneKm, s.volume.soFarKm, false) === "low";
+  const lowKey = markOf(s.key.doneSoFar, s.key.soFar, false) === "low";
+  const status = finished || s.status === "overreaching" || s.status === "upcoming" || s.status === "no_plan" ? s.status : lowKm || lowKey ? "behind" : "on_track";
+  const tone = status === "on_track" ? "success" : status === "behind" || status === "overreaching" ? "warning" : "muted";
+  const form = block.form?.start && block.form.end
+    ? t(finished ? "block.sum.form" : "block.formNow", { from: signedForm(block.form.start.value), to: signedForm(block.form.end.value) }) : null;
   return (
-    <Card className="space-y-4 border-l-4" style={{ borderLeftColor: BLOCK_COLOR[block.kind] }}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold">{blockName(block)}</h2>
-            {block.name && <Badge>{t(`block.kind.${block.kind}`)}</Badge>}
-            {finished
-              ? <Badge tone={s.status === "on_track" ? "success" : s.status === "behind" || s.status === "overreaching" ? "warning" : "neutral"}>{t("block.finished")}</Badge>
-              : <StatusBadge status={s.status} />}
-          </div>
-          <div className="mt-1 text-sm text-muted-foreground">
-            {short(s.start)} – {short(s.end)} · {tn("block.weeks", block.weeks)}{s.weekNo && ` · ${t("block.weekNo", { n: s.weekNo, total: block.weeks })}`}
+    <section className="space-y-3.5" aria-labelledby="block-title">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-[13px] text-muted-foreground tabular-nums">
+            <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />{kicker}
+          </p>
+          <h2 id="block-title" className="mt-1 font-display text-[26px] leading-[30px] font-medium">{blockName(block)}</h2>
+          <p className="mt-1 text-[13px] text-muted-foreground tabular-nums">
+            {short(s.start)} – {short(s.end)}{block.goalKm != null ? ` · ${t("block.goal", { dist: fmt.dist(block.goalKm, 0) }).toLocaleLowerCase()}` : ` · ${tn("block.weeks", block.weeks)}`}
             {block.note && ` · ${block.note}`}
-          </div>
-          {block.goalKm != null && (
-            <div className="mt-1 text-sm">
-              <span className="font-medium tabular-nums">{t("block.goal", { dist: fmt.dist(block.goalKm, 0) })}</span>
-              {canReplan && offTarget && <span className="ml-2 text-xs text-warning">{t("block.goalOff")}</span>}
-            </div>
-          )}
-          {block.form?.running && block.form.start && block.form.end && (
-            <div className="mt-1 text-xs tabular-nums text-muted-foreground">{t("block.formNow", { from: signedForm(block.form.start.value), to: signedForm(block.form.end.value) })}</div>
-          )}
-          {s.reasons.length > 0 && <div className="mt-1 text-xs text-muted-foreground">{s.reasons.map((r) => tm({ ...r, params: { unit: fmt.unit, ...r.params } })).join(" · ")}</div>}
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canReplan && <Button variant={offTarget ? "primary" : "outline"} className="h-9" onClick={onReplan}>{t("rp.button")}</Button>}
-          {!finished && <Button variant={offTarget ? "outline" : "primary"} className="h-9" onClick={onWeeks}>{t("block.change")}</Button>}
-          <MoreMenu className="h-9 w-9" items={[{ label: t("block.settings"), onClick: onChange }]} />
-        </div>
+        <MoreMenu className="h-10 w-10 shrink-0" items={[{ label: t("block.settings"), onClick: onChange }]} />
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile label={t("block.volume")} value={`${fmt.num(s.volume.doneKm)} / ${fmt.num(s.volume.totalKm)} ${fmt.unit}`}
-          sub={s.volume.pct != null ? t("block.volumeSub", { pct: s.volume.pct }) : t("block.volumeNone")} />
-        <Tile label={t("block.key")} value={`${s.key.done} / ${s.key.planned}`} sub={t("block.keySub", { count: s.key.total })} />
-        <Tile label={t("block.easy")} value={s.easy.share != null ? t("block.easyPct", { pct: pct(s.easy.share) }) : "–"}
-          sub={s.easy.share == null ? t("block.easyNone") : easyLow ? t("block.easyHigh") : t("block.easyOk")} warn={easyLow} />
-        <Tile label={t("block.longest")} value={s.longest ? fmt.dist(s.longest.km) : "–"} warn={longWarn}
+
+      <div role="img" aria-label={t("block.stripLabel", { done: s.finishedWeeks, total: block.weeks })} className="flex gap-1">
+        {s.weeks.map((w) => (
+          <span key={w.weekStart} className={cn("h-2 flex-1 rounded-full", w.current && "ring-[1.5px] ring-signature")}
+            style={{ background: w.finished ? color : w.current ? `color-mix(in oklab, ${color} 45%, var(--card))` : "var(--muted)" }} />
+        ))}
+      </div>
+
+      <VerdictCard head={finished ? `${t("block.finished")}, ${t(`status.${status}`).toLocaleLowerCase()}` : t(`status.${status}`)} tone={tone}>
+        {finished ? <FinishedSummary block={block} /> : status === "behind" && (
+          <p>{[lowKm && t("plan.behindBy", { dist: fmt.dist(s.volume.soFarKm - s.volume.doneKm) }), canReplan && offTarget && t("block.goalOff")].filter(Boolean).join(" ")}</p>
+        )}
+        {form && <p className="mt-2.5 border-t border-border pt-2.5 text-[13px] text-muted-foreground tabular-nums">{form}</p>}
+      </VerdictCard>
+
+      <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <ProgressStat label={t("block.volumeTile")} done={s.volume.doneKm} soFar={s.volume.soFarKm} total={s.volume.totalKm} unit={fmt.unit} fmt={(n) => fmt.num(n)}
+          finished={finished} color={color} totalText={t("block.ofBlock", { n: fmt.num(s.volume.totalKm) })} />
+        <ProgressStat label={t("block.key")} done={s.key.doneSoFar} soFar={s.key.soFar} total={s.key.total}
+          finished={finished} color={color} totalText={t("block.ofBlock", { n: s.key.total })} />
+        <PlainStat label={t("block.easy")} value={s.easy.share != null ? t("block.easyPct", { pct: pct(s.easy.share) }) : "–"}
+          sub={s.easy.share == null ? t("block.easyNone") : easyLow ? t("block.easyHigh") : t("block.easyOk")} mark={s.easy.share == null ? null : easyLow ? "high" : "ok"} />
+        <PlainStat label={t("block.longest")} value={s.longest ? fmt.dist(s.longest.km) : "–"} mark={longWarn ? "high" : null}
           sub={s.longest && <>{s.longest.planned && `${t("block.planned")} · `}{s.longest.pct != null && s.longest.pct > 0 && t("block.step", { sign: s.longest.pct >= 0 ? "+" : "", pct: pct(s.longest.pct) })}</>} />
-      </div>
-      {finished && <FinishedSummary block={block} />}
+      </dl>
       {s.distribution.total > 0 && (
         <p className="text-xs text-muted-foreground">{t("block.split", { low: pct(s.distribution.low), mid: pct(s.distribution.mid), high: pct(s.distribution.high) })}</p>
       )}
-    </Card>
+
+      {(canReplan || !finished) && (
+        <div className="flex flex-wrap gap-2">
+          {canReplan && <Button variant={offTarget ? "primary" : "outline"} className="h-11 flex-1 rounded-full sm:flex-none" onClick={onReplan}>{t("rp.button")}</Button>}
+          {!finished && <Button variant={offTarget && canReplan ? "outline" : "primary"} className="h-11 flex-1 rounded-full sm:flex-none" onClick={onWeeks}>{t("block.change")}</Button>}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -208,65 +224,48 @@ function FinishedSummary({ block }: { block: BlockWithSummary }) {
     s.key.planned > 0 && t("block.sum.key", { done: s.key.done, planned: s.key.planned }),
     s.easy.share != null && t(s.easy.share < EASY_SHARE_FLAG ? "block.sum.easyLow" : "block.sum.easy", { pct: pct(s.easy.share) }),
   ].filter(Boolean) as string[];
-  const f = block.form;
-  if (!parts.length && !f?.start) return null;
-  return (
-    <div className="space-y-1 rounded-md bg-accent px-3 py-2.5 text-sm text-accent-foreground">
-      {f?.start && f.end && <p className="font-semibold tabular-nums">{t("block.sum.form", { from: signedForm(f.start.value), to: signedForm(f.end.value) })}</p>}
-      {parts.length > 0 && <p>{parts.join(" ")}</p>}
-    </div>
-  );
+  return parts.length ? <p>{parts.join(" ")}</p> : null;
 }
 
-function Tile({ label, value, sub, warn }: { label: string; value: ReactNode; sub?: ReactNode; warn?: boolean }) {
-  return (
-    <div className="rounded-md bg-muted px-3 py-2.5">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div>
-      {sub && <div className={cn("text-xs", warn ? "text-warning" : "text-muted-foreground")}>{sub}</div>}
-    </div>
-  );
-}
-
+/** One row a week: the bar (fill run, tick the week's target), km and key sessions, a check or an arrow once the week is over. */
 function WeekRows({ block, onOpenWeek }: { block: BlockWithSummary; onOpenWeek: (ws: string) => void }) {
   const fmt = useFmt();
   const weeks = block.summary.weeks;
   const max = Math.max(1, ...weeks.map((w) => Math.max(w.targetKm ?? 0, w.actualKm)));
-  const cols = "md:grid-cols-[8rem_minmax(0,1fr)_4.5rem_4.5rem_7.5rem]";
+  const cols = "grid-cols-[4.25rem_minmax(0,1fr)_auto_2.25rem_1rem]";
   return (
-    <div className="space-y-2">
-      <div className={cn("hidden gap-4 px-4 text-xs text-muted-foreground md:grid", cols)}>
-        <span>{t("block.colWeek")}</span><span>{t("block.colKm")}</span><span>{t("block.colKey")}</span><span>{t("block.colEasy")}</span><span>{t("block.colStatus")}</span>
+    <section aria-labelledby="block-weeks">
+      <div className="flex items-baseline justify-between px-1 pb-1.5">
+        <h2 id="block-weeks" className="text-[15px] font-semibold">{t("block.weeksTitle")}</h2>
+        <span aria-hidden className="text-xs text-muted-foreground">{fmt.unit} · {t("block.colKey").toLocaleLowerCase()}</span>
       </div>
-      {weeks.map((w) => {
-        const lowEasy = w.easyShare != null && w.easyShare < EASY_SHARE_FLAG;
-        return (
-          <button key={w.weekStart} type="button" onClick={() => onOpenWeek(w.weekStart)}
-            className={cn("grid w-full grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3 text-left text-sm hover:bg-accent", cols,
-              w.current ? "border-signature bg-signature-soft/40" : "border-border bg-card")}>
-            <span className="font-medium">
-              {short(w.weekStart)}{w.current && ` · ${t("block.now")}`}
-              {w.backoff && <span className="block text-xs font-normal text-muted-foreground">{t("plan.backoff")}</span>}
-            </span>
-            <span className="flex items-center gap-3">
-              <span className="relative h-2.5 flex-1 rounded-full bg-muted" aria-hidden>
+      <div className="overflow-hidden rounded-xl bg-card">
+        {weeks.map((w, i) => {
+          const shown = w.finished || w.current;
+          const mark = w.finished && w.targetKm ? markOf(w.actualKm, w.targetKm, true) : null;
+          const lowEasy = w.easyShare != null && w.easyShare < EASY_SHARE_FLAG;
+          return (
+            <button key={w.weekStart} type="button" onClick={() => onOpenWeek(w.weekStart)}
+              className={cn("grid w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-accent", cols, i > 0 && "border-t border-border", w.current && "bg-signature-soft/40")}>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold tabular-nums">{t("block.weekShort", { n: weekNumber(w.weekStart) })}</span>
+                <span className={cn("block truncate text-xs", w.current ? "text-signature" : "text-muted-foreground")}>
+                  {w.current ? t("block.now") : w.backoff ? t("plan.backoff") : short(w.weekStart)}{lowEasy && <span className="text-warning"> · {t("block.colEasy").toLocaleLowerCase()} {pct(w.easyShare!)} %</span>}
+                </span>
+              </span>
+              <span aria-hidden className="relative h-2 rounded-full bg-muted">
                 {w.actualKm > 0 && <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(w.actualKm / max) * 100}%`, background: BLOCK_COLOR[block.kind] }} />}
-                {w.targetKm != null && <span className="absolute -inset-y-1 w-0.5 bg-foreground" style={{ left: `${(w.targetKm / max) * 100}%` }} />}
+                {w.targetKm != null && <span className="absolute -inset-y-1 w-0.5 rounded-full bg-foreground" style={{ left: `${(w.targetKm / max) * 100}%` }} />}
               </span>
-              <span className="w-20 text-right tabular-nums">{w.finished || w.current ? fmt.num(w.actualKm) : "–"} / {w.targetKm != null ? fmt.num(w.targetKm) : "–"}</span>
-            </span>
-            <span className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1 md:contents">
-              <span className="tabular-nums"><span className="text-muted-foreground md:hidden">{t("block.colKey")} </span>{w.keyDone} / {w.keyPlanned}</span>
-              <span className={cn("tabular-nums", lowEasy ? "text-warning" : w.easyShare == null && "text-muted-foreground")}>
-                <span className="text-muted-foreground md:hidden">{t("block.colEasy")} </span>{w.easyShare != null ? `${pct(w.easyShare)} %` : "–"}
-              </span>
-              <span><StatusBadge status={w.status} /></span>
-            </span>
-          </button>
-        );
-      })}
-      <p className="text-xs text-muted-foreground">{t("block.clickWeek")}</p>
-    </div>
+              <span className={cn("whitespace-nowrap text-right text-sm font-semibold tabular-nums", !shown && "text-muted-foreground")}>{shown ? Math.round(fmt.distNum(w.actualKm)) : "–"} / {w.targetKm != null ? Math.round(fmt.distNum(w.targetKm)) : "–"}</span>
+              <span className="text-right text-sm text-muted-foreground tabular-nums">{shown ? w.keyDone : "–"}/{w.keyPlanned}</span>
+              <span className="text-center text-xs"><MarkIcon mark={mark} /></span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2 px-1 text-xs text-muted-foreground">{t("block.clickWeek")}</p>
+    </section>
   );
 }
 

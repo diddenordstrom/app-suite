@@ -45,8 +45,10 @@ export const en = {
   "wizard.half": "Half marathon",
   "wizard.marathon": "Marathon",
 
-  "wizard.week.title": "Your week",
-  "wizard.week.text": "Which days do you run, and which day is the long run? Add gym on a day if you want to strengthen the running.",
+  "wizard.week.title": "Which days do you run?",
+  "wizard.week.text": "Pick the days you can run. Add gym on a day if you want to strengthen the running.",
+  "wizard.long.title": "Which day is the long run?",
+  "wizard.long.text": "The week's longest run. Put it where you have the most time.",
 
   "wizard.gym.title": "Will you do strength training too?",
   "wizard.gym.text": "Strength once a week makes the running stronger and helps the body take the load. Fartlek suggests the session and fits it around your runs.",
@@ -126,8 +128,10 @@ export const sv: Record<keyof typeof en, string> = {
   "wizard.half": "Halvmaraton",
   "wizard.marathon": "Maraton",
 
-  "wizard.week.title": "Din vecka",
-  "wizard.week.text": "Vilka dagar springer du, och vilken dag är långpasset? Lägg till gym en dag om du vill stärka löpningen.",
+  "wizard.week.title": "Vilka dagar springer du?",
+  "wizard.week.text": "Välj dagarna du kan springa. Lägg till gym en dag om du vill stärka löpningen.",
+  "wizard.long.title": "Vilken dag är långpasset?",
+  "wizard.long.text": "Veckans längsta pass. Lägg det där du har mest tid.",
 
   "wizard.gym.title": "Ska du gymma också?",
   "wizard.gym.text": "Styrka en gång i veckan gör löpningen starkare och hjälper kroppen att tåla belastningen. Fartlek föreslår passet och lägger det runt löpningen.",

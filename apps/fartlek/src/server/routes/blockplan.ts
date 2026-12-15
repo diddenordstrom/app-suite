@@ -344,8 +344,10 @@ export function blockPlanRoutes(db: Db) {
     const asked = weeksParam(c.req.query("weeks"));
     // An A or B race ahead decides the weeks and their roles; the rhythm asked for applies only without one.
     // An A marathon or half up to 40 (half 20) weeks out decides them through its race plan (docs/decisions/fartlek-race-plan-skeleton.md).
-    const pr = planRaceFor(ctx, startWeek);
-    const raceAhead = raceAheadOf(ctx, startWeek, asked, pr);
+    // `goal=none` ("Bli en bättre löpare" in Skapa block): a plain block, whatever races lie ahead.
+    const noRace = c.req.query("goal") === "none";
+    const pr = noRace ? null : planRaceFor(ctx, startWeek);
+    const raceAhead = noRace ? null : raceAheadOf(ctx, startWeek, asked, pr);
     const rp = racePlanFor(raceAhead, startWeek, asked, careful(ctx.settings));
     if (rp && pr) withBlockKinds(rp.plan, phaseAtFor(planStartOf(ctx, pr, startWeek), pr.race, pr.kind), startWeek);
     const weeks = rp ? rp.weeks : asked;
@@ -386,10 +388,12 @@ export function blockPlanRoutes(db: Db) {
     const doneDays = from > startWeek ? Object.fromEntries(kmByDay(ctx, startWeek, addDays(from, -1))) : {};
     // The rhythms to offer (docs/decisions/fartlek-training-styles.md): the runner's style's, 4:1 only at a steady, high volume.
     const rhythms = rhythmsFor(styleById(ctx.settings.style), !careful(ctx.settings), weeksBefore(ctx, startWeek, STEADY_FOR_LONG_RHYTHM.weeks).map((w) => w.km));
-    return c.json({ startWeek, defaultStart: firstStart, earliest, weeks, ok: true, seed, suggestion, replaces, advice, rhythms, race: next && { name: next.name, date: next.date }, racePlan: rp?.plan ?? null, today: ctx.today, doneDays, racePace: phaseView(ctx, startWeek, weeks),
+    return c.json({ startWeek, defaultStart: firstStart, earliest, weeks, ok: true, seed, suggestion, replaces, advice, rhythms, race: noRace ? null : next && { name: next.name, date: next.date },
+      // The race the goal step offers, also while "no race" is chosen.
+      goalRace: next && { name: next.name, date: next.date, priority: next.priority }, racePlan: rp?.plan ?? null, today: ctx.today, doneDays, racePace: noRace ? null : phaseView(ctx, startWeek, weeks),
       recovery: rec && hasRecovery ? { name: rec.name, date: rec.date, distanceKm: rec.distanceKm, priority: rec.priority, weeks: recRoles.filter(Boolean).length } : null,
       road: pr ? roadAfter(ctx, pr, withDoneKm(blockWeeksOf(suggestion.weeks), doneKmOf(seed)), addDays(startWeek, weeks * 7)) : null, back,
-      farRace: pr ? null : farOf(ctx, startWeek) });
+      farRace: pr || noRace ? null : farOf(ctx, startWeek) });
   });
 
   r.post("/plan/block-suggest", async (c) => {
@@ -397,13 +401,15 @@ export function blockPlanRoutes(db: Db) {
     const ctx = ctxFor(db, uid(c));
     const blocks = repo.listBlocks(db, ctx.userId);
     const startWeek = startParam(ctx, b.startWeek, blocks);
+    // "No race" (goal first, docs/decisions/fartlek-skapa-block.md): a plain block, no race plan and no race-pace gate.
+    const noRace = b.goal === "none";
     const n = Array.isArray(b.weeks) ? b.weeks.length : 0;
     // A race plan saves one block per part (the build block and the form peak); each part is a block of its own size.
     const allRecovery = n > 0 && Array.isArray(b.roles) && b.roles.length === n && b.roles.every((x: unknown) => x === "recovery");
     const parts = blockParts(b.blocks, n, optStr(b.name, "name", 60), allRecovery);
     const raceWeek = Array.isArray(b.roles) && b.roles.includes("race");
     // A race plan whose front block is a single base week (raceChunks: 11 weeks out = 1 + 4 + 4 + 2) saves that week alone.
-    const oneWeekFront = n === 1 && racePlanFor(raceAheadOf(ctx, startWeek, BLOCK.raceWindowWeeks), startWeek, BLOCK.raceWindowWeeks, careful(ctx.settings))?.plan.chunks[0].weeks === 1;
+    const oneWeekFront = !noRace && n === 1 && racePlanFor(raceAheadOf(ctx, startWeek, BLOCK.raceWindowWeeks), startWeek, BLOCK.raceWindowWeeks, careful(ctx.settings))?.plan.chunks[0].weeks === 1;
     if (n < (raceWeek || oneWeekFront ? 1 : BLOCK.minWeeks) || parts.some((p) => p.weeks > BLOCK.maxEditWeeks) || n > RACE_TOGETHER_WEEKS) throw new BadRequest(`weeks must hold ${BLOCK.minWeeks}–${BLOCK.maxEditWeeks} weeks a block`);
     const weeks = parseWeeks(ctx, b.weeks, startWeek, n);
     if (!weeks.some((w) => w.length)) throw new BadRequest("the block has no sessions");
@@ -414,7 +420,7 @@ export function blockPlanRoutes(db: Db) {
     if (block) return c.json({ error: "overlaps another block", conflict: "block", block }, 409);
     const current = replacedBy(ctx, startWeek, end);
     if (!sameShown(current, b.replace)) return c.json({ error: "the weeks changed since the suggestion", conflict: "changed" }, 409);
-    const gate = racePaceGate(ctx, startWeek, n);
+    const gate = noRace ? { blocked: false, done: () => undefined } : racePaceGate(ctx, startWeek, n);
     if (gate.blocked) return c.json({ error: "choose the race paces first", conflict: "racePace" }, 409);
     // With their weeks, so undo can put them back (the values alone have none).
     const targetsBefore = [...repo.getTargets(db, ctx.userId, startWeek, end)].map(([weekStart, v]) => ({ weekStart, ...v }));
@@ -422,7 +428,7 @@ export function blockPlanRoutes(db: Db) {
     const planBefore = repo.listPlanWeeks(db, ctx.userId, startWeek, "9999-12-31").map((w) => ({ weekStart: w.weekStart, raceId: w.raceId, phase: w.phase, role: w.role, km: w.km, longKm: w.longKm }));
     // A block from today: the km already run in its first week count in that week's target and in the block's goal.
     const doneKm = doneKmOf({ done: doneOf(ctx, startWeek, ctx.today) });
-    const pr = planRaceFor(ctx, startWeek);
+    const pr = noRace ? null : planRaceFor(ctx, startWeek);
     const plan = pr ? planAfter(ctx, pr, withDoneKm(postedWeeks(startWeek, weeks, roles), doneKm), addDays(startWeek, n * 7)) : null;
     let ids: number[] = [];
     const blockIds: number[] = [];

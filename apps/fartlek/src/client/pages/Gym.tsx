@@ -173,7 +173,7 @@ function Setup({ day, draft, setDraft, rebuild, routineGone }: { day: GymDay; dr
       <SegmentedControl aria-label={t("gym.chooseTemplate")} className="w-full [&>button]:px-1.5" value={(draft.template ?? "") as TemplateId}
         options={TEMPLATE_IDS.map((v) => ({ value: v, label: t(`gym.templateShort.${v}`) }))}
         onChange={(v) => rebuild(v)} />
-      {routineGone && <p className="rounded-md bg-signature-soft px-3 py-2.5 text-sm text-signature-foreground">{t("gym.routine.gone")}</p>}
+      {routineGone && <p className="rounded-md bg-muted px-3 py-2.5 text-sm text-muted-foreground">{t("gym.routine.gone")}</p>}
       {onRoutine && <p className="text-sm text-muted-foreground">{t("gym.routine.about")}</p>}
       {!draft.template && !onRoutine && !draft.repeatFrom && !draft.entries.length && <p className="text-sm text-muted-foreground">{t("gym.routine.newHint")}</p>}
       {savedAs && <p role="status" className="rounded-md bg-accent px-3 py-2.5 text-sm text-accent-foreground">{t("gym.routine.saved", { name: savedAs })}</p>}
@@ -375,7 +375,7 @@ export function ExerciseCard({ entry, last, focus, onFocus, onTick, onChange, on
           <Button variant="outline" className="h-9" onClick={onSwap}><SwapIcon /> {t("gym.swap")}</Button>
         </div>
       </div>
-      <p className="rounded-md bg-signature-soft px-3 py-1.5 text-sm text-signature-foreground">
+      <p className="rounded-md bg-muted px-3 py-1.5 text-sm text-muted-foreground">
         {last ? <>{t("gym.lastTime", { date: fmtDay(last.date, { day: "numeric", month: "short" }), sets: setsText(last.sets) })}{upText && <> · {upText}</>}</> : t("gym.never")}
       </p>
       {onNote && <input aria-label={t("gym.note")} placeholder={t("gym.notePlaceholder")} value={entry.note ?? ""} maxLength={300} onChange={(e) => onNote(e.target.value)}
@@ -591,7 +591,7 @@ function Done({ f }: { f: Finished }) {
           </Card>
         ))}
       </div>
-      {f.offline && <p className="rounded-md bg-signature-soft px-3 py-2.5 text-sm text-signature-foreground">{t("gym.savedLater")}</p>}
+      {f.offline && <p className="rounded-md bg-muted px-3 py-2.5 text-sm text-muted-foreground">{t("gym.savedLater")}</p>}
       {!f.offline && (
         <Card className="space-y-2">
           <CardTitle>{t("gym.better")}</CardTitle>

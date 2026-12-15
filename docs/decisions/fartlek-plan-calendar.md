@@ -1,9 +1,9 @@
 ---
-title: Fartlek's plan calendar is one calmer view, with no separate read mode
+title: Fartlek's plan calendar is one calmer view; a pass opens read-only first
 summary: Vecka and Månad keep one view; the week header becomes a slim left column, week actions move behind ⋯, sessions keep their type colour when done (dot and ✓ as a bullet column), linked runs merge into the session and activity types get Swedish names; includes the build plan
 type: decision
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-15
 ---
 
 # Fartlek's plan calendar is one calmer view, with no separate read mode
@@ -61,3 +61,7 @@ Files: `apps/fartlek/src/client/bits.tsx`, `apps/fartlek/src/client/i18n/activit
 ### Check
 
 `npm run check` passes. Look at the plan page with demo data in Vecka and Månad, on desktop and at phone width.
+
+### Redesign (2026-12-15)
+
+The week view is a list on every screen, one day per row (day, session, detail), instead of seven columns on desktop; only Månad keeps the seven-column grid with compact chips. The pass opens in a reading sheet first, with Redigera as the second step. Each step row in the sheet shows the number it is run to: the pace window from the threshold, else the heart-rate band, else "fritt". "Belastning" is the planned load in three words: Låg under 50, Medel from 50, Hög from 90 (planned TSS; an easy hour lands under 50, a threshold session about 60, a long run 90+). The sheet takes focus itself on open, so no field or title shows a focus ring. A done session opens in the same sheet with how it went: a verdict in place of "Varför det här passet", and each step with its pace and heart rate side by side, each judged on its own range with the same cut-offs as the activity page (near = within 5 s/km or 5 bpm). In range gets a green check, near a grey arrow (still fine), outside a yellow arrow; ↑ is harder than planned, ↓ easier; no red. The verdict is one of five fixed texts, chosen in this order: fewer reps than planned, any rep too fast, heart rate too high, too slow, as planned (`verdictOf` in shared/stepmatch.ts). An AI-written verdict can replace them later if five turn out too few. The profile shows the plan as an outline with what was run as the fill; below the figures a "Räknas som" card leads to the run, and the buttons are "Öppna aktiviteten" and "Byt runda". On Idag a done session with steps opens the same sheet. Navigation is four tabs on the phone (Idag, Plan, Aktiviteter, Framsteg); Gym is a quick action on Idag and a desktop sidebar entry, and the profile is a circle in the Idag header leading to settings.

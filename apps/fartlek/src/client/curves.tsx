@@ -99,13 +99,13 @@ export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Poi
         const top = y(b.pace![0]), bottom = y(b.pace![1]);
         return { x: x(b.from), w: x(b.to) - x(b.from), y: Math.min(top, bottom), h: Math.max(1.5, Math.abs(bottom - top)) };
       });
-      panels.push({ key: "pace", label: t("stat.pace"), color: "var(--chart-1)", height: 140, invert: true,
+      panels.push({ key: "pace", label: t("stat.pace"), color: "var(--metric-pace)", height: 140, invert: true,
         top: fmt.pace(dom[0]).split("/")[0], bottom: fmt.pace(dom[1]).split("/")[0], d: linePath(series, x, paceOf, y), area, targets });
     }
     const hrs = series.map((p) => p.hr).filter((v): v is number => v != null);
     if (hrs.length > 1) {
       const dom = domain(hrs);
-      panels.push({ key: "hr", label: t("stat.heartRate"), color: "var(--chart-2)", height: 96, invert: false,
+      panels.push({ key: "hr", label: t("stat.heartRate"), color: "var(--metric-hr)", height: 96, invert: false,
         top: String(Math.round(dom[1])), bottom: String(Math.round(dom[0])), d: linePath(series, x, (p) => p.hr, scale(dom, false)), area: null, targets: [] });
     }
     // Cadence below 100 spm is standing or walking; leaving it out keeps the running range readable.
@@ -113,7 +113,7 @@ export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Poi
     const cads = series.map(cadOf).filter((v): v is number => v != null);
     if (cads.length > 1) {
       const dom = domain(cads);
-      panels.push({ key: "cad", label: t("stat.cadence"), color: "var(--chart-4)", height: 72, invert: false,
+      panels.push({ key: "cad", label: t("stat.cadence"), color: "var(--metric-cadence)", height: 72, invert: false,
         top: String(Math.round(dom[1])), bottom: String(Math.round(dom[0])), d: linePath(series, x, cadOf, scale(dom, false)), area: null, targets: [] });
     }
     const ticks = niceTicks(t0 / 60, t1 / 60, 5).map((m) => ({ left: (x(m * 60) / 10), label: fmtDuration(m * 60) }));

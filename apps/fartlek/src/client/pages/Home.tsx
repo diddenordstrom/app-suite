@@ -11,7 +11,7 @@ import { useFmt, useSettings } from "../prefs";
 import { HomeSkeleton } from "../skeletons";
 import { Badge, BusyButton, Button, Card, CardTitle, Dialog, ErrorText, InfoTip, Input, LiftCard, LineChart, QuickAction, QuickActions, QuickLink, Ring, buttonClass, SegmentedControl, Stat, Sparkline, raisedIconClass } from "../ui";
 import { fmtKg } from "../gymlog";
-import { EasyBadge, GearIcon, OutcomeBadge, StatusBadge, SyncIcon, fmtAgo, fmtCountdown, fmtDay, workoutText, painArea } from "../bits";
+import { EasyBadge, OutcomeBadge, StatusBadge, SyncIcon, fmtAgo, fmtCountdown, fmtDay, workoutText, painArea } from "../bits";
 import { locale, t, tm, tn } from "../i18n";
 import type { HomeData } from "../types";
 import type { BodyWeight } from "@/shared/types";
@@ -19,6 +19,7 @@ import { fmtClock, fmtDuration } from "@/shared/format";
 import { KEY_TYPES, type Msg } from "@/shared/types";
 import { addDays, toDate, todayIn, weekNumber, weekStartOf } from "@/shared/dates";
 import { plannedKmOf } from "@/shared/compliance";
+import { MarkIcon, SoFarBar, markOf } from "../progress";
 import { FORM, formState } from "@/shared/load";
 import { READINESS, type Signal, type SignalKey } from "@/shared/recovery";
 
@@ -31,6 +32,7 @@ function useReason() {
 }
 
 function HomeHeader({ today, weekStart, block, children }: { today: string; weekStart: string; block?: string | null; children?: ReactNode }) {
+  const { user } = useAuth();
   return (
     <header className="flex items-start justify-between gap-3 pt-1">
       <div className="min-w-0 space-y-1">
@@ -42,7 +44,7 @@ function HomeHeader({ today, weekStart, block, children }: { today: string; week
       </div>
       <div className="flex items-center gap-2">
         {children}
-        <Link to="/settings" aria-label={t("nav.settings")} data-tour="nav-settings" className={`${raisedIconClass} md:hidden`}><GearIcon /></Link>
+        <Link to="/settings" aria-label={t("nav.settings")} data-tour="nav-settings" className={`${raisedIconClass} text-[15px] font-semibold md:hidden`}>{(user?.name || user?.email || "?").trim().charAt(0).toUpperCase()}</Link>
       </div>
     </header>
   );
@@ -106,7 +108,7 @@ export function Home() {
                 aria-label={checkedIn ? `${t("checkin.button")}, ${t("checkin.recent").toLocaleLowerCase(locale)}` : t("checkin.button")} onClick={() => setCheckingIn(true)} />
               <QuickAction icon={<PlusIcon />} label={t("home.qa.log")} onClick={() => setLogging(true)} />
               {garmin.connected
-                ? <QuickAction data-tour="home-sync" icon={<SyncIcon />} label={t("garmin.syncButton")} disabled={sync.busy} aria-busy={sync.busy}
+                ? <QuickAction data-tour="home-sync" icon={<SyncIcon />} label={sync.busy ? `${t("garmin.syncing")}…` : t("garmin.syncButton")} disabled={sync.busy} busy={sync.busy}
                     title={t("garmin.lastSync", { ago: fmtAgo(garmin.lastSyncAt) })} onClick={() => sync.run()} />
                 : !demoMode && <QuickLink icon={<WatchIcon />} label={t("home.qa.watch")} to="/settings" />}
               {doesGym && <QuickLink icon={<GymIcon />} label={t("home.qa.gym")} to="/gym/session" />}
@@ -121,10 +123,7 @@ export function Home() {
           </CardTitle>
           {view === "week" ? (
             <div className="space-y-4">
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-display text-[34px] leading-[38px] tabular-nums">{fmt.num(week.actualKm)}</span>
-                <span className="text-[15px] text-muted-foreground">{data.ringGoal ? t("home.ofGoal", { goal: fmt.num(data.ringGoal), unit: fmt.unit }) : fmt.unit}</span>
-              </div>
+              <WeekFigure week={week} ringGoal={data.ringGoal} />
               <WeekBars data={data} />
               <WeekList data={data} />
             </div>
@@ -134,7 +133,7 @@ export function Home() {
                 segments={data.month.weeks.map((w, i) => ({ key: w.weekStart, value: w.actualKm, color: WEEK_COLORS[i % WEEK_COLORS.length] }))}>
                 <div>
                   <div className="font-display text-3xl leading-none font-medium tabular-nums">{fmt.num(data.month.actualKm)}</div>
-                  <div className="text-xs text-muted-foreground">{data.month.plannedKm ? t("home.ofGoal", { goal: fmt.num(data.month.plannedKm), unit: fmt.unit }) : fmt.unit}</div>
+                  <div className="text-xs text-muted-foreground">{data.month.plannedKm ? <>{`/ ${fmt.num(data.month.soFarKm)} ${fmt.unit}`}<br />{t("home.ofMonth", { goal: fmt.num(data.month.plannedKm) })}</> : fmt.unit}</div>
                 </div>
               </Ring>
               <ul className="min-w-40 flex-1 space-y-1">
@@ -202,14 +201,14 @@ export function Home() {
           </div>
         ) : undefined}>
           {({ lifted, infoText }) => <>
-            <CardTitle className={lifted ? "pr-10" : undefined} action={<Link to="/stats?view=progress" className="text-xs text-muted-foreground hover:underline">{t("nav.trends")} →</Link>}>{t("load.title")}</CardTitle>
+            <CardTitle className={lifted ? "pr-10" : undefined} action={<Link to="/stats" className="text-xs text-muted-foreground hover:underline">{t("nav.trends")} →</Link>}>{t("load.title")}</CardTitle>
             {data.fitness ? (
               <>
                 {data.loadTrend.length > 7 && (
                   <LineChart height={120} directLabels={false} xFormat={dayLabel} yFormat={(v) => `${Math.round(v)}`}
                     series={[
-                      { key: "ctl", label: t("load.fitness"), color: "var(--chart-1)", area: true, points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.ctl })) },
-                      { key: "atl", label: t("load.fatigue"), color: "var(--chart-2)", points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.atl })) },
+                      { key: "ctl", label: t("load.fitness"), color: "var(--metric-fitness)", area: true, points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.ctl })) },
+                      { key: "atl", label: t("load.fatigue"), color: "var(--metric-fatigue)", points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.atl })) },
                     ]} />
                 )}
                 <div className="mt-3 grid grid-cols-3 gap-3">
@@ -239,13 +238,15 @@ function NextRace({ race: r, threshold }: { race: HomeData["races"][number]; thr
     <div className="flex items-center gap-3">
       <DistanceBadge km={r.distanceKm} />
       <div className="min-w-0 space-y-0.5 text-sm">
-        <div className="text-[13px] leading-[18px] font-semibold text-muted-foreground">{fmtCountdown(r.countdown)} · {fmtDay(r.date, { weekday: "short", day: "numeric", month: "short" })}</div>
+        <div className="text-[13px] leading-[18px] font-semibold text-muted-foreground">{fmtCountdown(r.countdown)}</div>
         <div className="text-lg leading-6 font-bold">{r.name} <Badge>{r.priority}</Badge></div>
-        <div className="tabular-nums" title={`${fmtDay(r.date)} · ${fmt.dist(r.distanceKm)}`}>
-          {goal && r.neededThreshold
-            ? threshold ? t("races.needHave", { goal, need: fmt.pace(r.neededThreshold), have: fmt.pace(threshold) }) : t("races.needOnly", { goal, need: fmt.pace(r.neededThreshold) })
-            : <span className="text-muted-foreground">{fmtDay(r.date)} · {fmt.dist(r.distanceKm)}</span>}
-        </div>
+        {/* The date sits under the name, so the countdown above stays one short line in a narrow card. */}
+        <div className="text-xs text-muted-foreground tabular-nums">{fmtDay(r.date, { weekday: "short", day: "numeric", month: "short" })} · {fmt.dist(r.distanceKm)}</div>
+        {goal && r.neededThreshold && (
+          <div className="tabular-nums">
+            {threshold ? t("races.needHave", { goal, need: fmt.pace(r.neededThreshold), have: fmt.pace(threshold) }) : t("races.needOnly", { goal, need: fmt.pace(r.neededThreshold) })}
+          </div>
+        )}
         {r.prediction?.seconds != null && (
           <div className="text-sm">
             <span className="text-muted-foreground">{t("pred.prediction")}</span>{" "}
@@ -254,6 +255,30 @@ function NextRace({ race: r, threshold }: { race: HomeData["races"][number]; thr
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The week's km on Idag: against the plan so far when the week has a target (docs/decisions/fartlek-numbers.md), else against the average. */
+export function WeekFigure({ week, ringGoal }: { week: HomeData["week"]; ringGoal: number | null }) {
+  const fmt = useFmt();
+  if (!week.targetKm) return (
+    <div className="flex items-baseline gap-1.5">
+      <span className="font-display text-[34px] leading-[38px] tabular-nums">{fmt.num(week.actualKm)}</span>
+      <span className="text-[15px] text-muted-foreground">{ringGoal ? t("home.ofGoal", { goal: fmt.num(ringGoal), unit: fmt.unit }) : fmt.unit}</span>
+    </div>
+  );
+  const soFar = week.soFarKm ?? 0;
+  return (
+    <div className="space-y-2">
+      <div className="flex items-baseline gap-1.5">
+        <span className="font-display text-[34px] leading-[38px] tabular-nums">{fmt.num(week.actualKm)}</span>
+        <span className="text-[15px] tabular-nums text-muted-foreground">/ {fmt.num(soFar)} {fmt.unit}</span>
+      </div>
+      <SoFarBar done={week.actualKm} soFar={soFar} total={week.targetKm} />
+      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+        <MarkIcon mark={markOf(week.actualKm, soFar, false)} />{t("home.ofWeek", { goal: fmt.num(week.targetKm), unit: fmt.unit })}
+      </span>
     </div>
   );
 }
@@ -376,8 +401,8 @@ const CheckIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="text-success"><path d="M5 12l5 5 9-10" /></svg>
 );
 
-/** One colour per week in the month ring and its list; chart colours, not the green/amber that mean good/warning. */
-const WEEK_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-4)", "var(--chart-3)", "var(--chart-5)", "var(--muted-foreground)"];
+/** One colour per week in the month ring and its list: told apart, but none that means status (green/amber) or "now" (coral). */
+const WEEK_COLORS = ["var(--metric-fitness)", "var(--metric-form)", "var(--metric-cost)", "var(--zone-3)", "var(--band-mp)", "var(--muted-foreground)"];
 
 const num = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 });
 

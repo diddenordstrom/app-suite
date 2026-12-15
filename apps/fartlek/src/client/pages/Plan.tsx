@@ -2,15 +2,15 @@ import { useEffect, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, useAction, useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
-import { BusyButton, Button, Card, ErrorText, Field, Input, Dialog, SegmentedControl, Select, Spinner, cn } from "../ui";
+import { BusyButton, Button, Card, ErrorText, Field, Input, Dialog, DialogActions, SegmentedControl, Select, Spinner, cn } from "../ui";
 import { BLOCK_COLOR, OutcomeBadge, activityTypeName, blockName, fmtDay, skipReason, workoutText } from "../bits";
 import { BlockView } from "./Blocks";
 import { TypeIcon, workoutIconKey } from "../typeicon";
 import { blockOn } from "@/shared/blocks";
-import { EASY_SHARE_FLAG } from "@/shared/compliance";
+import { EASY_SHARE_FLAG, summarizeMonth } from "@/shared/compliance";
 import type { PlanData, SessionView, WeekSummary } from "../types";
 import { addDays, addMonths, monthEnd, monthStart, todayIn, weekNumber, weekStartOf, weekday } from "@/shared/dates";
-import { t, tn, WEEKDAY_SHORT } from "../i18n";
+import { t, tm, tn, WEEKDAY_SHORT } from "../i18n";
 import { CROSS_SPORTS, RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type Activity, type CrossSport, type Race, type Workout, type WorkoutType } from "@/shared/types";
 import { stepsSummaryFor, stepsTextFor, useParsedSteps } from "../steps";
 import { SessionBuilder, TypeChips } from "../sessionbuilder";
@@ -20,10 +20,12 @@ import { ToWatch, WatchAddOnHint } from "../watch";
 import { PUSH_DAYS } from "@/shared/intervalsdoc";
 import { CreateBlockDialog, type BlockApplied } from "../suggestblock";
 import { MoreMenu } from "../moremenu";
+import { MarkIcon, ProgressStat, VerdictCard, markOf } from "../progress";
 import { PlanSkeleton } from "../skeletons";
 import { ActivityLink, slide } from "../transitions";
 import { AwayDialog, AwayMark, awayOn } from "../away";
 import { ManualLogDialog } from "../manuallog";
+import { WorkoutRead } from "../workoutview";
 import type { AwayPeriod } from "@/shared/away";
 
 type Dialog =
@@ -115,21 +117,22 @@ export function Plan() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      {/* On a phone the title and the more-menu share a row, the view controls get their own below. */}
+      <header className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-1 items-center gap-2 sm:flex-none">
           <h1 className="text-2xl font-semibold">{t("nav.plan")}</h1>
           {loading && <Spinner className="text-muted-foreground" />}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="order-last flex w-full flex-wrap items-center gap-2 sm:order-none sm:ml-auto sm:w-auto">
           <SegmentedControl value={view} onChange={setView} options={[{ value: "week", label: t("view.week") }, { value: "month", label: t("view.month") }, { value: "block", label: t("view.block") }]} />
           <Button className="h-8 gap-1 px-3" onClick={() => setDialog({ kind: "suggestBlock" })}>+ {t("be.title")}</Button>
-          <MoreMenu items={[
-            { label: t("races.title"), to: "/plan/races" },
-            { label: t("cmp.open"), to: "/plan/compare" },
-            { label: `${t("away.mark")}…`, onClick: () => setDialog({ kind: "away", period: null, from: weekStartOf(addDays(todayIn(settings.timezone), 7), ws) }) },
-            { label: `${t("plan.clear")}…`, onClick: () => setDialog({ kind: "clear" }) },
-          ]} />
         </div>
+        <MoreMenu items={[
+          { label: t("races.title"), to: "/plan/races" },
+          { label: t("cmp.open"), to: "/plan/compare" },
+          { label: `${t("away.mark")}…`, onClick: () => setDialog({ kind: "away", period: null, from: weekStartOf(addDays(todayIn(settings.timezone), 7), ws) }) },
+          { label: `${t("plan.clear")}…`, onClick: () => setDialog({ kind: "clear" }) },
+        ]} />
       </header>
       {view === "block" ? (
         <BlockView key={blockKey} initialSelected={selectBlock} onOpenWeek={(ws) => { setAnchor(ws); setView("week"); }} />
@@ -148,17 +151,19 @@ export function Plan() {
       {!data && !error && <PlanSkeleton weeks={view === "week" ? 1 : 5} />}
       {data && (
         <div className="space-y-3" data-slide="body">
-          <div className="hidden gap-1 px-1 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[10rem_repeat(7,minmax(0,1fr))]">
+          {view === "week" && data.weeks[0] && <WeekNumbers week={data.weeks[0]} today={data.today} />}
+          {view === "month" && <MonthNumbers data={data} month={anchor.slice(0, 7)} onOpenWeek={(ws) => { setAnchor(ws); setView("week"); }} />}
+          <div className={cn("hidden gap-1 px-1 text-xs font-medium text-muted-foreground", view === "month" && "md:grid md:grid-cols-[10rem_repeat(7,minmax(0,1fr))]")}>
             <div />
             {Array.from({ length: 7 }, (_, i) => <div key={i}>{WEEKDAY_SHORT[weekday(addDays(from, i))]}</div>)}
           </div>
           {data.weeks.map((w) => (
-            <WeekRow key={w.weekStart} week={w} data={data} away={away.data} onAway={(period, from) => setDialog({ kind: "away", period, from })} compact={view === "month"} month={view === "month" ? anchor.slice(0, 7) : null}
+            <div key={w.weekStart} className={cn(view === "month" && "hidden md:block")}><WeekRow key={w.weekStart} week={w} data={data} away={away.data} onAway={(period, from) => setDialog({ kind: "away", period, from })} compact={view === "month"} month={view === "month" ? anchor.slice(0, 7) : null}
               onOpen={(workout, date) => setDialog({ kind: "workout", workout, date, week: w })}
               onDrop={onDrop}
               onCopy={() => setDialog({ kind: "copyWeek", weekStart: w.weekStart })}
               onTarget={() => setDialog({ kind: "target", week: w })}
-              onSuggest={() => setDialog({ kind: "suggest", weekStart: w.weekStart })} />
+              onSuggest={() => setDialog({ kind: "suggest", weekStart: w.weekStart })} /></div>
           ))}
         </div>
       )}
@@ -190,6 +195,88 @@ export function Plan() {
           <button type="button" className="font-semibold underline" onClick={() => void undoApplied()}>{t("next.undo")}</button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** The week in numbers, by the shared rule: done against the plan so far, the whole week under it. */
+function WeekNumbers({ week, today }: { week: WeekSummary; today: string }) {
+  const fmt = useFmt();
+  const finished = addDays(week.weekStart, 6) < today;
+  const active = week.sessions.filter((s) => s.workout.status !== "dropped" && s.workout.type !== "rest");
+  const due = active.filter((s) => s.workout.date < today || (s.workout.date === today && s.activity));
+  const done = active.filter((s) => s.activity).length;
+  const total = week.targetKm ?? week.plannedKm;
+  if (!active.length && !total) return null;
+  return (
+    <dl className="grid grid-cols-2 gap-2 md:max-w-xl">
+      <ProgressStat label={t("plan.sessionsTile")} done={done} soFar={finished ? active.length : due.length} total={active.length} finished={finished}
+        totalText={t("plan.ofWeek", { n: active.length })} />
+      {total > 0 && (
+        <ProgressStat label={t("plan.runTile")} done={week.actualKm} soFar={week.soFarKm ?? total} total={total} unit={fmt.unit} fmt={(n) => fmt.num(n)} finished={finished}
+          totalText={t("plan.ofWeek", { n: `${fmt.num(total)} ${fmt.unit}` })} />
+      )}
+    </dl>
+  );
+}
+
+/** The month: a verdict, volume and key sessions by the shared rule, and on a phone one row a week in place of the calendar. */
+function MonthNumbers({ data, month, onOpenWeek }: { data: PlanData; month: string; onOpenWeek: (ws: string) => void }) {
+  const fmt = useFmt();
+  const finished = monthEnd(`${month}-01`) < data.today;
+  const m = summarizeMonth(data.weeks, finished);
+  if (m.status === "no_plan") return null;
+  // A running month is judged on what was due so far, the same rule as the numbers; a finished one keeps its status.
+  const status = finished || m.status === "overreaching" ? m.status : markOf(m.actualKm, m.soFarKm, false) === "low" ? "behind" : "on_track";
+  const tone = status === "on_track" ? "success" : "warning";
+  const notes = m.reasons.filter((r) => r.key !== "reason.kmOf");
+  const max = Math.max(1, ...data.weeks.map((w) => Math.max(w.targetKm ?? 0, w.actualKm)));
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <VerdictCard head={t(`status.${status}`)} tone={tone}>
+          {(status === "behind" && !finished) || notes.length > 0 ? (
+            <p>{[status === "behind" && !finished && t("plan.behindBy", { dist: fmt.dist(m.soFarKm - m.actualKm) }), ...notes.map((r) => tm(r))].filter(Boolean).join(" ")}</p>
+          ) : null}
+        </VerdictCard>
+        <dl className="grid grid-cols-2 gap-2">
+          <ProgressStat label={t("block.volumeTile")} done={m.actualKm} soFar={m.soFarKm} total={m.plannedKm} unit={fmt.unit} fmt={(n) => fmt.num(n)} finished={finished}
+            totalText={t("plan.ofMonth", { n: fmt.num(m.plannedKm) })} />
+          {m.keyPlanned > 0 && (
+            <ProgressStat label={t("block.key")} done={m.keyDone} soFar={m.keySoFar} total={m.keyPlanned} finished={finished}
+              totalText={t("plan.ofMonth", { n: m.keyPlanned })} />
+          )}
+        </dl>
+      </div>
+      <div className="md:hidden">
+        <div className="overflow-hidden rounded-xl bg-card">
+          {data.weeks.map((w, i) => {
+            const end = addDays(w.weekStart, 6);
+            const current = w.weekStart <= data.today && end >= data.today;
+            const over = end < data.today;
+            const block = blockOn(w.weekStart, data.blocks);
+            return (
+              <button key={w.weekStart} type="button" onClick={() => onOpenWeek(w.weekStart)}
+                className={cn("grid w-full grid-cols-[4.25rem_minmax(0,1fr)_auto_2.25rem_1rem] items-center gap-2.5 px-4 py-2.5 text-left hover:bg-accent", i > 0 && "border-t border-border", current && "bg-signature-soft/40")}>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold tabular-nums">{t("block.weekShort", { n: weekNumber(w.weekStart) })}</span>
+                  <span className={cn("block truncate text-xs", current ? "text-signature" : "text-muted-foreground")}>
+                    {current ? t("block.now") : fmtDay(w.weekStart, { day: "numeric", month: "short" })}
+                  </span>
+                </span>
+                <span aria-hidden className="relative h-2 rounded-full bg-muted">
+                  {w.actualKm > 0 && <span className="absolute inset-y-0 left-0 rounded-full bg-primary" style={{ width: `${(w.actualKm / max) * 100}%`, background: block ? BLOCK_COLOR[block.kind] : undefined }} />}
+                  {w.targetKm != null && <span className="absolute -inset-y-1 w-0.5 rounded-full bg-foreground" style={{ left: `${(w.targetKm / max) * 100}%` }} />}
+                </span>
+                <span className={cn("whitespace-nowrap text-right text-sm font-semibold tabular-nums", !over && !current && "text-muted-foreground")}>{over || current ? Math.round(fmt.distNum(w.actualKm)) : "–"} / {w.targetKm != null ? Math.round(fmt.distNum(w.targetKm)) : "–"}</span>
+                <span className="text-right text-sm text-muted-foreground tabular-nums">{over || current ? w.keyDone : "–"}/{w.keyPlanned}</span>
+                <span className="text-center text-xs"><MarkIcon mark={over && w.targetKm ? markOf(w.actualKm, w.targetKm, true) : null} /></span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 px-1 text-xs text-muted-foreground">{t("plan.openWeek")}</p>
+      </div>
     </div>
   );
 }
@@ -242,6 +329,8 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
   const activities: Activity[] = [...week.sessions.flatMap((s) => (s.activity ? [s.activity] : [])), ...week.extras];
   const linked = new Map(week.sessions.filter((s) => s.activity).map((s) => [s.activity!.id, s]));
   const met = !!week.targetKm && week.actualKm >= week.targetKm;
+  // The week view is a list on every screen, one day a row; only the month view keeps the seven columns (compact).
+  const list = !compact;
 
   return (
     <Card className="p-0">
@@ -260,7 +349,8 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
               { label: `${t("away.mark")}…`, onClick: () => onAway(null, week.weekStart) },
             ]} />
           </div>
-          <div className="tabular-nums">
+          {/* The week view shows the km in its tiles above (WeekNumbers); the month calendar keeps them here. */}
+          {(compact || !week.targetKm) && <><div className="tabular-nums">
             <b className="font-semibold text-foreground">{fmt.num(week.actualKm)}</b>
             {week.targetKm ? ` / ${fmt.num(week.targetKm)}` : ""} {fmt.unit}
             {met && <Check className="ml-1 inline size-3.5 align-[-2px] text-success" label={t("plan.targetMet")} />}
@@ -271,7 +361,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
             </div>
           ) : data.skeleton?.[week.weekStart] && (
             <span>{t("road.weekTarget", { km: fmt.dist(data.skeleton[week.weekStart].km, 0) })}</span>
-          )}
+          )}</>}
           {(block || data.blocks.length > 0 || week.backoff) && (
             <div className="flex flex-wrap items-center gap-x-1.5">
               {block ? (
@@ -288,7 +378,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
             <span className="text-warning">{t("plan.easyShare", { pct: Math.round(week.easyShare * 100) })}</span>
           )}
         </div>
-      <div className="grid md:grid-cols-7">
+      <div className={cn("grid", compact && "md:grid-cols-7")}>
         {days.map((d) => {
           const sessions = week.sessions.filter((s) => s.workout.date === d);
           const acts = activities.filter((a) => a.date === d);
@@ -301,11 +391,13 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
             // A tap on the day's empty space adds a session, like its + (which stays for the keyboard).
             <div key={d} onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e, d)}
               onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a, input, select, [role=button]")) onOpen(null, d); }}
-              className={cn("group flex cursor-pointer min-h-12 gap-2 border-b border-border p-1.5 last:rounded-b-lg last:border-b-0 md:block md:min-h-28 md:border-b-0 md:last:rounded-bl-none md:last:rounded-tr-lg",
-                out && "bg-muted/40", gone && "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)]", d === data.today && "bg-signature-soft/60")}>
-              <div className="flex w-14 shrink-0 items-start justify-between md:mb-1 md:w-auto">
-                <span className={cn("text-xs", d === data.today ? "font-semibold text-signature-foreground" : "text-muted-foreground")}>
-                  <span className="md:hidden">{WEEKDAY_SHORT[weekday(d)]} </span>{Number(d.slice(8))}
+              className={cn("group flex cursor-pointer min-h-12 gap-2 border-b border-border p-1.5 last:rounded-b-lg last:border-b-0",
+                compact && "md:block md:min-h-28 md:border-b-0 md:last:rounded-bl-none md:last:rounded-tr-lg", list && "md:min-h-14 md:items-center md:gap-4 md:px-3 md:first:rounded-tr-lg md:last:rounded-bl-none",
+                out && "bg-muted/40", gone && "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)]", d === data.today && "bg-accent/45")}>
+              <div className={cn("flex w-14 shrink-0 items-start justify-between", compact && "md:mb-1 md:w-auto", list && "md:w-24 md:items-center")}>
+                <span className={cn("text-xs", d === data.today ? "-my-0.5 rounded-full bg-signature-soft px-1.5 py-0.5 font-semibold text-signature-foreground" : "text-muted-foreground")}
+                  aria-current={d === data.today ? "date" : undefined}>
+                  <span className={cn(compact && "md:hidden")}>{WEEKDAY_SHORT[weekday(d)]} </span>{Number(d.slice(8))}
                 </span>
                 <button onClick={() => onOpen(null, d)} aria-label={t("plan.addOn", { date: d })}
                   className="hidden rounded px-1 text-xs text-muted-foreground hover:bg-accent group-hover:inline md:inline md:opacity-0 md:group-hover:opacity-100">+</button>
@@ -313,7 +405,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
               <div className="min-w-0 flex-1 space-y-1">
                 {gone && <AwayMark period={gone} first={firstGone} onOpen={() => onAway(gone, d)} />}
                 {races.map((r) => <RaceChip key={r.id} race={r} />)}
-                {sessions.map((s) => <SessionChip key={s.workout.id} s={s} compact={compact} tourPick={s.workout.id === tourSessionId(data)} onOpen={() => onOpen(s.workout, d)} />)}
+                {sessions.map((s) => <SessionChip key={s.workout.id} s={s} compact={compact} roomy={list} tourPick={s.workout.id === tourSessionId(data)} onOpen={() => onOpen(s.workout, d)} />)}
                 {acts.filter((a) => !linked.has(a.id)).map((a) => (
                   <ActivityLink key={a.id} id={a.id} hint={{ name: a.name, date: a.date, typeKey: a.typeKey }}
                     className="press block w-fit max-w-full truncate rounded pl-[1.125rem] pr-1 text-xs text-muted-foreground hover:bg-accent"
@@ -322,7 +414,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
                   </ActivityLink>
                 ))}
                 {!sessions.length && !acts.length && !races.length && !gone && (
-                  <button onClick={() => onOpen(null, d)} className="text-xs text-muted-foreground md:hidden">+ {t("plan.add")}</button>
+                  <button onClick={() => onOpen(null, d)} className={cn("text-xs text-muted-foreground", compact && "md:hidden")}>+ {t("plan.add")}</button>
                 )}
               </div>
             </div>
@@ -336,7 +428,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
 
 function RaceChip({ race }: { race: Race }) {
   return (
-    <Link to={`/plan/races?edit=${race.id}`} className="block truncate rounded bg-chart-4/15 px-1.5 py-0.5 text-xs font-medium hover:underline"
+    <Link to={`/plan/races?edit=${race.id}`} className="block truncate rounded bg-signature-soft px-1.5 py-0.5 text-xs font-medium text-signature-foreground hover:underline"
       title={t("races.openEdit", { name: race.name })}>⚑ {race.name}</Link>
   );
 }
@@ -355,7 +447,7 @@ function tourSessionId(data: PlanData): number | null {
   return tourPicks.get(data)!;
 }
 
-function SessionChip({ s, compact, tourPick, onOpen }: { s: SessionView; compact: boolean; tourPick: boolean; onOpen: () => void }) {
+function SessionChip({ s, compact, roomy = false, tourPick, onOpen }: { s: SessionView; compact: boolean; roomy?: boolean; tourPick: boolean; onOpen: () => void }) {
   const fmt = useFmt();
   const o = s.outcome;
   const title = workoutText(s.workout, (km) => fmt.dist(km, km % 1 ? 1 : 0));
@@ -378,7 +470,7 @@ function SessionChip({ s, compact, tourPick, onOpen }: { s: SessionView; compact
     <button draggable onDragStart={(e) => { e.dataTransfer.setData("text/workout", String(s.workout.id)); e.dataTransfer.effectAllowed = "copyMove"; }}
       onClick={onOpen}
       data-tour={tourPick ? "plan-session" : undefined}
-      className="press -mx-1.5 grid w-full cursor-grab grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-1.5 rounded px-1.5 py-1 text-left text-xs hover:bg-accent active:cursor-grabbing">
+      className={cn("press -mx-1.5 grid w-full cursor-grab grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-1.5 rounded px-1.5 py-1 text-left hover:bg-accent active:cursor-grabbing", roomy ? "text-sm" : "text-xs")}>
       <TypeIcon icon={workoutIconKey(s.workout)} className="size-3.5 justify-self-center" />
       <span className={cn("truncate font-medium", struck && "text-muted-foreground line-through")}>
         {s.spike && <span className="mr-1 text-warning" title={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })} aria-label={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })}>▲</span>}
@@ -405,6 +497,8 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   const [copyTo, setCopyTo] = useState(workout ? addDays(workout.date, 7) : "");
   const [skipReason, setSkipReason] = useState(workout?.skipReason ?? "");
   const [logging, setLogging] = useState(false);
+  // A saved session opens for reading; "Redigera" is the second step (a new one goes straight to the form).
+  const [editing, setEditing] = useState(!workout);
   const initialSteps = stepsTextFor(workout?.steps ?? null, fmt.units);
   const [stepsTxt, setStepsTxt] = useState(initialSteps);
   const parsedSteps = useParsedSteps(stepsTxt);
@@ -440,6 +534,14 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   const canLog = !!workout && !!session && !session.activity && workout.type !== "rest" && workout.status === "planned" && workout.date <= todayDate;
   // Logging the session replaces this dialog rather than opening on top of it.
   if (logging && workout) return <ManualLogDialog workout={workout} onClose={() => setLogging(false)} onSaved={onSaved} />;
+
+  if (workout && !editing) {
+    return <WorkoutRead workout={workout} date={date} sent={!!watch.data?.sentIds?.includes(workout.id)} canLog={canLog} canSend={canSendToWatch} activityId={session?.activity?.id} outcome={session && (session.activity || (workout.type === "strength" && workout.status === "planned")) ? (
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+        {session.activity ? <><OutcomeBadge outcome={session.outcome} /><ActivityLink id={session.activity.id} hint={{ name: session.activity.name, date: session.activity.date, typeKey: session.activity.typeKey }} className="whitespace-nowrap text-primary hover:underline">{t("session.openActivity")} →</ActivityLink></>
+          : <Link to={workout.date === todayDate ? `/gym/session?date=${workout.date}` : "/gym/session"} className="inline-flex h-11 items-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground">{t("gym.start")}</Link>}
+      </div>) : undefined} onLog={() => setLogging(true)} onEdit={() => setEditing(true)} onClose={onClose} />;
+  }
 
   return (
     <Dialog open onClose={onClose} title={workout ? t("session.title") : t("session.new", { date: fmtDay(date) })} className="sm:max-w-2xl">
@@ -487,10 +589,6 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
         <Field label={t("session.notes")} hint={t("session.notesHint")}>
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
         </Field>
-        <div className="flex flex-wrap gap-2">
-          <BusyButton busy={save.busy} disabled={canHaveSteps && parsedSteps.errors.length > 0} onClick={() => save.run()}>{workout ? t("common.save") : t("session.add")}</BusyButton>
-          <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
-        </div>
 
         {workout && session && (
           <div className="space-y-3 border-t border-border pt-3">
@@ -558,6 +656,11 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
         )}
         <ErrorText>{err}</ErrorText>
       </div>
+      {/* Save stays pinned to the bottom while the sheet scrolls; the session's other actions are above it. */}
+      <DialogActions className="justify-start">
+        <BusyButton busy={save.busy} disabled={canHaveSteps && parsedSteps.errors.length > 0} onClick={() => save.run()}>{workout ? t("common.save") : t("session.add")}</BusyButton>
+        <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
+      </DialogActions>
     </Dialog>
   );
 }

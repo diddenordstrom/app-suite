@@ -10,6 +10,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
 import { StatsSkeleton } from "../skeletons";
+import { ProgressStat } from "../progress";
 import { BarChart, Button, Card, EmptyState, ErrorText, Field, Glider, Input, LiftCard, SegmentedControl, Spinner, StackedBars, cn, useTour } from "../ui";
 import { slide } from "../transitions";
 import { trendsTour } from "../guide";
@@ -58,36 +59,38 @@ function savePrefs(p: Prefs) {
 
 export function Stats() {
   const { settings, loaded } = useSettings();
-  // The view lives in the URL, so /trends, old ?view=trends links and links to a card land on Utveckling.
+  // Utveckling is the default and Period the alternative (?view=period). The view lives in the URL, so old
+  // ?view=trends and ?view=progress links and links to a card still land on Utveckling.
   const [params, setParams] = useSearchParams();
   const rawView = params.get("view");
-  const view: View = rawView === "progress" || rawView === "trends" ? "progress" : "period";
+  const blockParam = Number(params.get("block")) || null;
+  const view: View = rawView === "period" || blockParam ? "period" : "progress";
   const range: ProgressRange = RANGES.includes(params.get("range") as ProgressRange) ? params.get("range") as ProgressRange : storedRange();
   const today = todayIn(settings.timezone);
   const [prefs, setPrefs] = useState(loadPrefs);
   useEffect(() => savePrefs(prefs), [prefs]);
 
   // ?block=ID (a band tapped on Utveckling) opens the Period tab on that block; ?view=trends is renamed.
-  const blockParam = Number(params.get("block")) || null;
   useEffect(() => {
     if (!blockParam && rawView !== "trends") return;
     if (blockParam) setPrefs((p) => ({ ...p, choice: { kind: "block", id: blockParam } }));
     const next = new URLSearchParams(params);
     next.delete("block");
-    if (rawView === "trends") next.set("view", "progress");
+    if (blockParam) next.set("view", "period");
+    else next.delete("view"); // ?view=trends: Utveckling is the default now
     setParams(next, { replace: true });
   }, [blockParam, rawView, params, setParams]);
 
-  const onView = (v: View) => setParams(v === "progress" ? { view: "progress", ...(range !== storedRange() ? { range } : {}) } : {}, { replace: true });
+  const onView = (v: View) => setParams(v === "period" ? { view: "period" } : range !== storedRange() ? { range } : {}, { replace: true });
   if (view === "progress") {
     return (
       <ProgressPage onView={onView} range={range} today={today}
         onRange={(r) => {
           // The chosen range is remembered per browser, so the tab opens where it was left.
           try { localStorage.setItem(RANGE_KEY, r); } catch { /* private mode: the URL still carries it */ }
-          setParams({ view: "progress" }, { replace: true });
+          setParams({}, { replace: true });
         }}
-        onBlock={(id) => setParams({ block: String(id) })} />
+        onBlock={(id) => setParams({ view: "period", block: String(id) })} />
     );
   }
   return <PeriodPage prefs={prefs} setPrefs={setPrefs} today={today} loaded={loaded && !blockParam} weekStart={settings.weekStart} onView={onView} />;
@@ -296,7 +299,7 @@ function StatsHeader({ title, question, view, onView, sub, extra }: { title: str
     <header className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl id="stats-view" aria-label={t("stats.view")} value={view} onChange={(v) => onView?.(v)}
-          options={[{ value: "period", label: t("stats.view.period") }, { value: "progress", label: t("stats.view.progress") }]} />
+          options={[{ value: "progress", label: t("stats.view.progress") }, { value: "period", label: t("stats.view.period") }]} />
         <div className="flex flex-wrap items-center gap-2">{extra}</div>
       </div>
       <div className="flex min-w-0 flex-col gap-0.5">
@@ -362,7 +365,7 @@ export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loadi
         </>
       ) : (
         <>
-          <Kpis data={data} sides={sides} />
+          <Kpis data={data} sides={sides} today={today} />
           <KmWeeksCard data={data} cmp={cmp} ctx={ctx} onChoose={onChoose} />
           <LongestCard data={data} />
           <div className="grid gap-4 lg:grid-cols-2">
@@ -371,7 +374,7 @@ export function StatsView({ data, cmp, choice, ctx, mode, compare = false, loadi
           </div>
           <div className={cn("grid gap-4", anyPlan && "lg:grid-cols-2")}>
             <IntensityCard data={data} />
-            {anyPlan && <PlanCard data={data} sides={sides} />}
+            {anyPlan && <PlanCard data={data} sides={sides} today={today} />}
           </div>
           <DayByDay data={data} cmp={cmp} mode={mode} sides={sides} onMode={onMode} />
           <RunsTable data={data} mode={mode} />
@@ -432,7 +435,7 @@ function PeriodCard({ data, cmp, choice, ctx, mode, sides, onChoose, onStep }: {
         <div className="flex flex-wrap gap-1.5 text-xs font-medium">
           {data.threshold && <span className="inline-flex h-[26px] items-center rounded-full bg-muted px-2.5 text-muted-foreground">{t("stats.gapChip")}</span>}
           {data.target && (
-            <span className="inline-flex h-[26px] items-center rounded-full bg-signature-soft px-2.5 text-signature-foreground">
+            <span className="inline-flex h-[26px] items-center rounded-full bg-muted px-2.5 text-muted-foreground">
               {t("stats.targetChip", { pace: fmt.pace(data.target.pace), race: data.target.raceName })}
             </span>
           )}
@@ -471,12 +474,31 @@ function PeriodCard({ data, cmp, choice, ctx, mode, sides, onChoose, onStep }: {
         <span className="text-right text-xs font-semibold tabular-nums">{hm(totA)}</span>
       </div>
 
+      {/* The strip's colours, said once: each run is a slice, coloured by its time per zone or pace band. */}
+      <RibbonLegend mode={mode} />
+
       {sides.compare && <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <svg viewBox="0 0 24 24" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></svg>
         {tm(cmp.note)}
       </p>}
       </div>
     </Card>
+  );
+}
+
+function RibbonLegend({ mode }: { mode: ColorMode }) {
+  const items = mode === "zone"
+    ? ZONE_COLORS.map((color, i) => ({ color, label: t("stats.zone", { n: i + 1 }) }))
+    : [
+        { color: BAND_COLORS.easy, label: t("stats.bands.below") },
+        { color: BAND_COLORS.mp, label: t("stats.bands.atTarget") },
+        { color: BAND_COLORS.thr, label: t("stats.bands.at") },
+        { color: BAND_COLORS.over, label: t("stats.bands.over") },
+      ];
+  return (
+    <ul aria-label={t("stats.ribbonLegend")} className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+      {items.map((i) => <li key={i.label} className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-sm" style={{ background: i.color }} />{i.label}</li>)}
+    </ul>
   );
 }
 
@@ -493,30 +515,45 @@ function Ribbon({ runs, mode, width }: { runs: RunRow[]; mode: ColorMode; width:
 
 // ---- Key figures -----------------------------------------------------------------------------
 
-function Kpis({ data, sides }: { data: StatsResponse; sides: Sides }) {
+function Kpis({ data, sides, today }: { data: StatsResponse; sides: Sides; today: ISODate }) {
   const fmt = useFmt();
   const { a, b } = data;
-  const planPct = (p: typeof a.plan) => (p.sessions > 0 ? Math.round((p.doneSessions / p.sessions) * 100) : null);
   const form = a.form;
   const state = form ? formState(form.tsb, form.ctl) : null;
+  // Numbers against a plan read done / the plan so far, the whole period under it (docs/decisions/fartlek-numbers.md).
+  const finished = a.period.to < today, finishedB = b.period.to < today;
+  const vsB = (p: typeof a.plan, over: boolean, f: (n: number) => string, of: "km" | "sessions") =>
+    sides.compare && p.sessions > 0 ? ` · ${t("stats.plan.vs", { name: sides.shortB, done: f(of === "km" ? p.doneKm : p.doneSessions), of: f(over ? p[of] : p.soFar[of]) })}` : "";
   const kpis: (Measure & { sub?: ReactNode; tone?: string })[] = [
-    { label: t("stats.kpi.distance"), a: a.distanceKm, b: b.distanceKm, fmt: (v) => fmt.dist(v), sub: a.plan.km > 0 ? t("stats.kpi.distanceOf", { km: fmt.dist(a.plan.km) }) : undefined },
     { label: t("stats.kpi.time"), a: a.durationS, b: b.durationS, fmt: (v) => `${hm(v)} h`, fmtDelta: hmDelta, sub: tn("stats.runs", a.runs) },
-    { label: t("stats.kpi.plan"), a: planPct(a.plan), b: planPct(b.plan), fmt: (v) => `${v} %`, fmtDelta: (v) => t("stats.pp", { n: Math.round(v) }),
-      sub: a.plan.sessions > 0 ? t("stats.kpi.planOf", { done: a.plan.doneSessions, count: a.plan.sessions }) : t("stats.kpi.noPlan") },
     { label: t("stats.kpi.form"), a: form?.formPct ?? null, b: b.form?.formPct ?? null, fmt: (v) => `${signedInt(v)} %`, fmtDelta: (v) => t("stats.pp", { n: Math.round(v) }),
       sub: form && state ? `${t(`load.state.${state}`)} · ${dayMonth(form.date)}` : undefined, tone: state === "heavy" ? "text-danger" : undefined },
   ];
+  const plain = (k: Measure & { sub?: ReactNode; tone?: string }) => (
+    <Card key={k.label} className="flex min-w-0 flex-col gap-1 px-3.5 py-3">
+      <Eyebrow>{k.label}</Eyebrow>
+      <span className={cn("font-display text-[26px] font-medium leading-[30px] tabular-nums", k.tone)}>{k.a == null ? "–" : k.fmt(k.a)}</span>
+      {k.sub && <span className="truncate text-xs text-muted-foreground">{k.sub}</span>}
+      {sides.compare && <DiffChip m={k} name={sides.shortB} />}
+    </Card>
+  );
+  const [time, formKpi] = kpis;
   return (
     <section aria-label={t("stats.kpis")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {kpis.map((k) => (
-        <Card key={k.label} className="flex min-w-0 flex-col gap-1 px-3.5 py-3">
-          <Eyebrow>{k.label}</Eyebrow>
-          <span className={cn("font-display text-[26px] font-medium leading-[30px] tabular-nums", k.tone)}>{k.a == null ? "–" : k.fmt(k.a)}</span>
-          {k.sub && <span className="truncate text-xs text-muted-foreground">{k.sub}</span>}
-          {sides.compare && <DiffChip m={k} name={sides.shortB} />}
-        </Card>
-      ))}
+      {a.plan.km > 0 ? (
+        <dl className="contents">
+          <ProgressStat label={t("stats.kpi.distance")} done={a.distanceKm} soFar={a.plan.soFar.km} total={a.plan.km} unit={fmt.unit} fmt={(n) => fmt.num(n)} finished={finished}
+            totalText={`${t("stats.ofPeriod", { n: `${fmt.num(a.plan.km)} ${fmt.unit}` })}${vsB(b.plan, finishedB, (n) => fmt.num(n), "km")}`} />
+        </dl>
+      ) : plain({ label: t("stats.kpi.distance"), a: a.distanceKm, b: b.distanceKm, fmt: (v) => fmt.dist(v) })}
+      {plain(time)}
+      {a.plan.sessions > 0 ? (
+        <dl className="contents">
+          <ProgressStat label={t("stats.kpi.plan")} done={a.plan.doneSessions} soFar={a.plan.soFar.sessions} total={a.plan.sessions} finished={finished}
+            totalText={`${t("stats.ofPeriod", { n: a.plan.sessions })}${vsB(b.plan, finishedB, String, "sessions")}`} />
+        </dl>
+      ) : plain({ label: t("stats.kpi.plan"), a: null, b: null, fmt: String, sub: t("stats.kpi.noPlan") })}
+      {plain(formKpi)}
     </section>
   );
 }
@@ -575,7 +612,7 @@ function LongestCard({ data }: { data: StatsResponse }) {
     <LiftCard className="flex flex-col gap-2 px-4 py-4 sm:px-5" title={t("stats.longest.title")} info={t("chartInfo.longestWeeks")}>
       {({ lifted, infoButton, infoText }) => <>
         <CardHead title={t("stats.longest.title")} infoButton={infoButton} lifted={lifted} sub={t("stats.longest.sub", { km: fmt.dist(top.longestKm), week: top.week })} />
-        <BarChart height={120} color="var(--chart-4)" yFormat={(v) => `${Math.round(v)}`}
+        <BarChart height={120} color="var(--metric-fitness)" yFormat={(v) => `${Math.round(v)}`}
           bars={weeks.map((w) => ({
             key: w.weekStart, label: t("plan.weekShort", { week: w.week }), value: fmt.distNum(w.longestKm), current: false,
             tip: <><div className="font-medium">{t("plan.weekOf", { week: w.week })}</div><div>{w.longestKm > 0 ? fmt.dist(w.longestKm) : t("stats.rest")}</div></>,
@@ -771,45 +808,35 @@ function DayByDay({ data, cmp, mode, sides, onMode }: { data: StatsResponse; cmp
 
 // ---- Plan against actual ---------------------------------------------------------------------
 
-function PlanCard({ data, sides }: { data: StatsResponse; sides: Sides }) {
+function PlanCard({ data, sides, today }: { data: StatsResponse; sides: Sides; today: ISODate }) {
   const fmt = useFmt();
   const pa = data.a.plan, pb = data.b.plan;
+  const finished = data.a.period.to < today, finishedB = data.b.period.to < today;
+  const num = (n: number) => fmt.num(n);
+  // Each row reads done against the plan so far; the bar's tick is that plan and its full width the whole period.
   const rows = [
-    { label: t("stats.plan.km"), done: pa.doneKm, planned: pa.km, doneB: pb.doneKm, plannedB: pb.km, f: fmt.num, unit: ` ${fmt.unit}` },
-    { label: t("stats.plan.sessions"), done: pa.doneSessions, planned: pa.sessions, doneB: pb.doneSessions, plannedB: pb.sessions, f: String, unit: "" },
-    { label: t("stats.plan.key"), done: pa.doneKey, planned: pa.key, doneB: pb.doneKey, plannedB: pb.key, f: String, unit: "" },
-    { label: t("stats.plan.long"), done: pa.doneLong, planned: pa.long, doneB: pb.doneLong, plannedB: pb.long, f: String, unit: "" },
-  ];
-  const any = rows.some((r) => r.planned > 0 || (sides.compare && r.plannedB > 0));
+    { label: t("stats.plan.km"), done: pa.doneKm, soFar: pa.soFar.km, planned: pa.km, doneB: pb.doneKm, ofB: finishedB ? pb.km : pb.soFar.km, plannedB: pb.km, f: num, unit: fmt.unit },
+    { label: t("stats.plan.sessions"), done: pa.doneSessions, soFar: pa.soFar.sessions, planned: pa.sessions, doneB: pb.doneSessions, ofB: finishedB ? pb.sessions : pb.soFar.sessions, plannedB: pb.sessions, f: String },
+    { label: t("stats.plan.key"), done: pa.doneKey, soFar: pa.soFar.key, planned: pa.key, doneB: pb.doneKey, ofB: finishedB ? pb.key : pb.soFar.key, plannedB: pb.key, f: String },
+    { label: t("stats.plan.long"), done: pa.doneLong, soFar: pa.soFar.long, planned: pa.long, doneB: pb.doneLong, ofB: finishedB ? pb.long : pb.soFar.long, plannedB: pb.long, f: String },
+  ].filter((r) => r.planned > 0 || (sides.compare && r.plannedB > 0));
   return (
     <Card className="flex flex-col gap-3.5 px-5 py-4">
       <div className="flex flex-col gap-0.5">
         <h2 className="text-sm font-semibold">{t("stats.plan.title")}</h2>
         {sides.compare && <span className="text-xs text-muted-foreground">{t("stats.plan.sub", { a: sides.shortA, b: sides.shortB })}</span>}
       </div>
-      {!any && <p className="text-sm text-muted-foreground">{t("stats.plan.none")}</p>}
-      {any && rows.map((r) => {
-        const pct = r.planned > 0 ? Math.min(1, r.done / r.planned) : 0;
-        const prev = sides.compare && r.plannedB > 0 ? Math.min(1, r.doneB / r.plannedB) : null;
-        const note = !sides.compare ? (r.planned > 0 ? t("stats.plan.noteOne", { pct: pctOf(r.done, r.planned) }) : t("stats.plan.notPlannedOne"))
-          : r.planned > 0 && r.plannedB === 0 ? t("stats.plan.noteNoB", { pct: pctOf(r.done, r.planned), name: sides.shortB })
-          : r.planned > 0
-          ? t("stats.plan.note", { pct: pctOf(r.done, r.planned), name: sides.shortB, pctB: `${pctOf(r.doneB, r.plannedB)} %`, doneB: r.f(r.doneB), plannedB: r.f(r.plannedB) })
-          : t("stats.plan.notPlanned", { name: sides.shortB, doneB: r.f(r.doneB), plannedB: r.f(r.plannedB) });
-        return (
-          <div key={r.label} className="flex flex-col gap-1.5">
-            <div className="flex justify-between gap-2 text-[13px]">
-              <span className="font-medium">{r.label}</span>
-              <span className="font-semibold tabular-nums">{r.f(r.done)} <span className="text-xs font-normal text-muted-foreground">/ {r.f(r.planned)}{r.unit}</span></span>
-            </div>
-            <div className="relative h-2 rounded-full bg-muted">
-              <div className="h-full rounded-full" style={{ width: `${pct * 100}%`, background: "var(--chart-3)" }} />
-              {prev != null && <div className="absolute -top-[3px] h-3.5 w-0.5 rounded-[1px]" style={{ left: `calc(${prev * 100}% - 1px)`, background: "var(--stats-b)" }} />}
-            </div>
-            <span className="text-[11px] tabular-nums text-muted-foreground">{note}</span>
-          </div>
-        );
-      })}
+      {!rows.length && <p className="text-sm text-muted-foreground">{t("stats.plan.none")}</p>}
+      {rows.length > 0 && (
+        <dl className="grid grid-cols-2 gap-2">
+          {rows.map((r) => {
+            const vs = sides.compare ? (r.plannedB > 0 ? t("stats.plan.vs", { name: sides.shortB, done: r.f(r.doneB), of: r.f(r.ofB) }) : t("stats.plan.vsNone", { name: sides.shortB })) : "";
+            const whole = r.planned > 0 ? t("stats.ofPeriod", { n: r.unit ? `${r.f(r.planned)} ${r.unit}` : r.planned }) : t("stats.plan.notPlannedOne");
+            return <ProgressStat key={r.label} label={r.label} done={r.done} soFar={r.soFar} total={r.planned} unit={r.unit} fmt={r.f} finished={finished}
+              totalText={vs ? `${whole} · ${vs}` : whole} />;
+          })}
+        </dl>
+      )}
     </Card>
   );
 }

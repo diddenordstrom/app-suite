@@ -8,7 +8,7 @@ import { blockEnd, blockOn } from "../../shared/blocks";
 import { plannedKmOf } from "../../shared/compliance";
 import { thresholdOn } from "../../shared/threshold";
 import { KEY_TYPES, RUN_WORKOUT_TYPES, type Activity } from "../../shared/types";
-import { AHEAD_WEEKS, MIN_WEEKS, overCap, type BandSecs, type Period, type PeriodTotals, type RunRow, type StatsResponse, type StatsWeek } from "../../shared/periodstats";
+import { AHEAD_WEEKS, MIN_WEEKS, isDue, overCap, type BandSecs, type Period, type PeriodTotals, type RunRow, type StatsResponse, type StatsWeek } from "../../shared/periodstats";
 import { BadRequest, isDate, router } from "./util";
 import { r1, r2 } from "../../shared/num";
 import { BLOCK, engineWeekCap } from "../../shared/blockplan";
@@ -59,20 +59,23 @@ const within = (p: Period) => (d: ISODate) => d >= p.from && d <= p.to;
 function planOf(ctx: Ctx, p: Period): { plan: PeriodTotals["plan"]; kinds: Map<string, string> } {
   const kinds = new Map<string, string>();
   const plan = { km: 0, doneKm: 0, sessions: 0, doneSessions: 0, key: 0, doneKey: 0, long: 0, doneLong: 0 };
+  const soFar = { km: 0, sessions: 0, key: 0, long: 0 };
   for (const w of weekSummaries(ctx, p.from, p.to)) {
     for (const s of w.sessions) {
       if (s.activity) kinds.set(s.activity.id, s.workout.type);
       const wo = s.workout;
       if (wo.date < p.from || wo.date > p.to || !RUN_WORKOUT_TYPES.includes(wo.type) || wo.status === "dropped") continue;
       const done = s.outcome === "done" || s.outcome === "short";
-      plan.km += plannedKmOf(wo);
+      const km = plannedKmOf(wo), due = isDue(wo.date, ctx.today, done);
+      plan.km += km;
       plan.sessions++;
+      if (due) { soFar.km += km; soFar.sessions++; if (KEY_TYPES.includes(wo.type)) soFar.key++; if (wo.type === "long") soFar.long++; }
       if (done) { plan.doneSessions++; plan.doneKm += (s.activity?.isRun ? s.activity.distanceM : 0) / 1000; }
       if (KEY_TYPES.includes(wo.type)) { plan.key++; if (done) plan.doneKey++; }
       if (wo.type === "long") { plan.long++; if (done) plan.doneLong++; }
     }
   }
-  return { plan: { ...plan, km: r1(plan.km), doneKm: r1(plan.doneKm) }, kinds };
+  return { plan: { ...plan, km: r1(plan.km), doneKm: r1(plan.doneKm), soFar: { ...soFar, km: r1(soFar.km) } }, kinds };
 }
 
 /**

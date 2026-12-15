@@ -282,3 +282,27 @@ export interface StepSummary { workIn: number; workTotal: number; workJudged: nu
 export function stepSummary(m: StepMatchResult): StepSummary | null {
   return m.ok && m.workTotal ? { workIn: m.workIn, workTotal: m.workTotal, workJudged: m.workJudged } : null;
 }
+
+/** Pace and HR each judged against their own range with the same cut-offs, whichever the step is judged on (the pass sheet shows both). */
+export function statusesOf(r: StepResult): { pace: { status: StepStatus; delta: number | null }; hr: { status: StepStatus; delta: number | null } } {
+  if (r.status === "missing") return { pace: { status: "missing", delta: null }, hr: { status: "missing", delta: null } };
+  return { pace: judge(r.gapPace ?? r.pace, r.target.pace, NEAR_PACE), hr: judge(r.hr, r.target.hr, NEAR_HR, r.target.hrCeiling) };
+}
+
+export type Verdict = "ok" | "hard" | "hrHigh" | "easy" | "short";
+
+/**
+ * The one-line verdict on a done session, from its reps (docs/decisions/fartlek-plan-calendar.md): fewer reps than
+ * planned, else any rep off on the fast side, else HR off on the high side, else off on the slow side, else as planned.
+ * "Near" counts as fine.
+ */
+export function verdictOf(m: StepMatch): Verdict {
+  const work = m.steps.filter((r) => r.flat.role === "work");
+  if (work.some((r) => r.status === "missing")) return "short";
+  const s = work.map(statusesOf);
+  const off = (x: { status: StepStatus; delta: number | null }, sign: number) => x.status === "off" && Math.sign(x.delta ?? 0) === sign;
+  if (s.some((x) => off(x.pace, -1))) return "hard";
+  if (s.some((x) => off(x.hr, 1))) return "hrHigh";
+  if (s.some((x) => off(x.pace, 1))) return "easy";
+  return "ok";
+}

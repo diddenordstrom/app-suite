@@ -1475,6 +1475,8 @@ describe("period stats", () => {
     expect(s.runs.map((r) => [r.id, r.kind])).toEqual([["r:new", "threshold"]]);
     expect(s.runsB.map((r) => r.id)).toEqual(["r:old"]);
     expect(s.a.plan).toMatchObject({ sessions: 2, doneSessions: 1, key: 2, doneKey: 1, long: 1, doneLong: 0, km: 22 });
+    expect(s.a.plan.soFar.sessions).toBeLessThanOrEqual(s.a.plan.sessions);
+    expect(s.a.plan.soFar.km).toBeLessThanOrEqual(s.a.plan.km);
     // The weekly chart: at least 8 weeks up to this one (nothing planned ahead), oldest first.
     expect(s.weeks.length).toBe(8);
     expect(s.weeks.at(-1)).toMatchObject({ weekStart: weekStartOf(today, "monday"), current: true, future: false });

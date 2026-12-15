@@ -31,7 +31,7 @@ import { Button, Input, Textarea, cn } from "./ui";
 const stepLang = lang === "sv" ? "sv" : "en";
 
 const BAND_COLOR: Record<Band, string> = {
-  jog: "var(--border)", easy: "var(--seq-1)", steady: "var(--seq-2)", hard: "var(--signature)", fast: "var(--chart-5)",
+  jog: "var(--border)", easy: "var(--type-easy)", steady: "var(--type-steady)", hard: "var(--type-threshold)", fast: "var(--type-intervals)",
 };
 const ROLE_KEY: Record<StepRole, MsgKey> = {
   warmup: "steps.role.warmup", run: "steps.role.run", work: "steps.role.work", recovery: "steps.role.recovery", cooldown: "steps.role.cooldown",

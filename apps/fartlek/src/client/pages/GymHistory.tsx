@@ -26,7 +26,7 @@ export function GymHistory() {
         <h2 className="text-lg font-semibold">{t("gym.history")}</h2>
         <Link to="/gym/session" className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{t("gym.newSession")}</Link>
       </div>
-      {waiting > 0 && <p className="rounded-md bg-signature-soft px-3 py-2 text-sm text-signature-foreground">{t("gym.pending", { n: waiting })}</p>}
+      {waiting > 0 && <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">{t("gym.pending", { n: waiting })}</p>}
       <ErrorText>{error ?? del.error}</ErrorText>
       {!data ? <div className="grid place-items-center py-10"><Spinner /></div> : data.length === 0 ? <EmptyState title={t("gym.historyEmpty")} /> : (
         <Card className="p-0">

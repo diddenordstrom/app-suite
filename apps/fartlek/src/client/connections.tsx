@@ -87,7 +87,7 @@ function GarminRow({ data, reload }: { data: GarminInfo | null | undefined; relo
     <ConnectionRow
       id="addon-garmin" tour="settings-garmin" icon={<WatchIcon />} title="Garmin"
       badge={!connected ? null : refused ? { tone: "warning", label: t("conn.refused") } : failing ? { tone: "warning", label: t("addons.needsAttention") }
-        : isSource ? { tone: "signature", label: t("conn.source") } : { tone: "success", label: t("garmin.connected") }}
+        : isSource ? { tone: "neutral", label: t("conn.source") } : { tone: "success", label: t("garmin.connected") }}
       summary={!connected ? t("conn.garminWhat")
         : refused ? <span className="text-warning">{t("conn.garminRefused", { time: fmtWhen(data.retryAt!) })}</span>
         : !isSource ? t("conn.garminStandby")
@@ -158,7 +158,7 @@ function IntervalsSourceRow({ data, reload }: { data: IntervalsInfo | null | und
   return (
     <ConnectionRow
       id="addon-intervals-source" icon={<PulseIcon />} title={t("intervals.title")}
-      badge={pulling ? (data.syncError ? { tone: "warning", label: t("addons.needsAttention") } : { tone: "signature", label: t("conn.source") }) : null}
+      badge={pulling ? (data.syncError ? { tone: "warning", label: t("addons.needsAttention") } : { tone: "neutral", label: t("conn.source") }) : null}
       summary={!connected ? t("conn.backupNeeds") : pulling ? t("conn.pulling", { ago: fmtAgo(data.lastSyncAt ?? null) }) : t("conn.backupWhat")}
       action={connected && (pulling
         ? <BusyButton variant="outline" className={actionClass} busy={sync.busy} busyLabel={`${t("garmin.syncing")}…`} onClick={() => sync.run()}><SyncIcon />{t("garmin.syncNow")}</BusyButton>

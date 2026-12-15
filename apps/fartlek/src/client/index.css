@@ -8,6 +8,13 @@
   --color-seq-1: var(--seq-1);
   --color-seq-2: var(--seq-2);
   --color-seq-3: var(--seq-3);
+  --color-type-easy: var(--type-easy);
+  --color-type-long: var(--type-long);
+  --color-type-race: var(--type-race);
+  --color-phase-build: var(--phase-build);
+  --color-phase-taper: var(--phase-taper);
+  --color-metric-fitness: var(--metric-fitness);
+  --color-metric-form: var(--metric-form);
 }
 
 /* Installed on a phone: iOS blurs a band a little deeper than the status bar itself
@@ -18,11 +25,11 @@
   .app-topbar { padding-top: calc(1.5rem + env(safe-area-inset-top)); }
 }
 
-/* Titles and big numbers: bold Geist instead of the suite's serif (Skymning, direction A, the "Djup" styles).
-   Unlayered, so it wins over theme.css's page-title rule and a component's font-medium. */
-.app-main { --font-display: var(--font-sans); }
-.app-main h1 { font-weight: 700; letter-spacing: -0.02em; }
-.app-main .font-display { font-weight: 700; letter-spacing: -0.01em; }
+/* Type has two voices (docs/decisions/fartlek-colour-roles.md): the serif (Newsreader) is the coach
+   talking, in page titles and verdicts like "Kör på!"; data is Geist with tabular figures. A display
+   number (font-display + tabular-nums) is data, so it is set in bold Geist. Unlayered, so it wins over
+   a component's font-medium. */
+.app-main .font-display.tabular-nums { font-family: var(--font-sans); font-weight: 700; letter-spacing: -0.01em; }
 
 /* A line of the "suggest week" simulation coming in. */
 @keyframes fadein {
@@ -99,10 +106,10 @@ html[data-slide="prev"]::view-transition-new(slide-rest) { animation-name: vt-in
 /* Fartlek Wrapped's cover comes in once on open, from the loader (pages/Wrapped.tsx); everything after follows the scroll. */
 @keyframes wr-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 @keyframes wr-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
-/* The loader's circle: the arc runs one eased lap per LAP_MS and the rings breathe, a little out of step. */
+/* The loader's circle: the arc runs one steady lap per LAP_MS (the cover carries on from that speed) and the rings breathe, a little out of step. */
 @keyframes wr-lap { to { transform: rotate(360deg); } }
 @keyframes wr-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
-.wr-lap { transform-origin: 85px 85px; animation: wr-lap 1s ease-in-out infinite; }
+.wr-lap { transform-origin: 85px 85px; animation: wr-lap 1s linear infinite; }
 .wr-breathe { transform-origin: 85px 85px; animation: wr-breathe 2s ease-in-out infinite; }
 .wr-in-2 { animation: wr-up 700ms 250ms ease-out both; }
 .wr-in-3 { animation: wr-up 700ms 450ms ease-out both; }

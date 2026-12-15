@@ -37,13 +37,16 @@
   --shade-primary: rgb(8 6 14 / 0.5);
   --shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 1px 2px var(--shade-primary);
   --signature: #ff8b77;
-  --signature-soft: #5a2a24;
+  --signature-soft: #45303b;
   --signature-foreground: #ffc2b6;
   --chart-1: #9085e9;
   --chart-2: #ff8b77;
   --chart-3: #2bbd88;
   --chart-4: #4b95ec;
   --chart-5: #ec6fa5;
+  --metric-fitness: #9085e9;
+  --metric-cost: #ec6fa5;
+  --metric-form: #4fc2b8;
   --stats-b-foreground: #c4b5f6;
   --zone-1: #7a6cc4;
   --zone-2: #9d8aee;

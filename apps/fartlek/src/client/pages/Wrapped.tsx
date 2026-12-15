@@ -12,7 +12,7 @@ import { fmtDay } from "../bits";
 import { locale, t, type MsgKey } from "../i18n";
 import { Logo } from "../ui/Logo";
 import { drawShareImage, tokenColor, type ShareStat } from "../wrappedimage";
-import { BUN_KCAL, CONSISTENCY, KEBNEKAISE_M, SHOE_KM, SHOE_LIFE, type WrappedResponse } from "@/shared/wrapped";
+import { BUN_KCAL, CONSISTENCY, clockNounOf, KEBNEKAISE_M, SHOE_KM, SHARE_TRAITS, SHOE_LIFE, type WrappedResponse } from "@/shared/wrapped";
 import { weekNumber } from "@/shared/dates";
 import { fmtClock } from "@/shared/format";
 
@@ -89,22 +89,22 @@ export function Wrapped() {
 }
 
 /** The cover's circle: two zone rings, the coral dot, and the coral arc that runs the laps while the year loads. */
-function Emblem({ size, loading, svgRef, className }: { size: number; loading?: boolean; svgRef?: Ref<SVGSVGElement>; className?: string }) {
+function Emblem({ size, loading, svgRef, arcRef, className }: { size: number; loading?: boolean; svgRef?: Ref<SVGSVGElement>; arcRef?: Ref<SVGPathElement>; className?: string }) {
   const breathe = (delay: number): CSSProperties | undefined => (loading ? { animationDelay: `${delay}ms` } : undefined);
   return (
     <svg ref={svgRef} className={className} width={size} height={size} viewBox="0 0 170 170" aria-hidden="true">
       <circle className={loading ? "wr-breathe" : undefined} style={breathe(0)} cx="85" cy="85" r="62" fill="none" stroke="var(--zone-1)" strokeWidth="9" />
       <circle className={loading ? "wr-breathe" : undefined} style={breathe(-330)} cx="85" cy="85" r="42" fill="none" stroke="var(--zone-2)" strokeWidth="9" />
       <circle className={loading ? "wr-breathe" : undefined} style={breathe(-660)} cx="85" cy="85" r="22" fill="var(--signature)" />
-      <path className={loading ? "wr-lap" : undefined} style={loading ? { animationDuration: `${LAP_MS}ms` } : undefined} d="M85 5 A80 80 0 0 1 158 52" fill="none" stroke="var(--signature)" strokeWidth="4" strokeLinecap="round" />
+      <path ref={arcRef} className={loading ? "wr-lap" : undefined} style={loading ? { animationDuration: `${LAP_MS}ms` } : undefined} d="M85 5 A80 80 0 0 1 158 52" fill="none" stroke="var(--signature)" strokeWidth="4" strokeLinecap="round" />
     </svg>
   );
 }
 
 /**
  * While the year is fetched: the cover's circle, larger, in the middle of the screen, with its coral arc running a lap a
- * second and the rings breathing (docs/decisions/fartlek-wrapped.md). When the data is in, the lap ends with the arc at
- * rest and the circle and year move to their places on the cover. Under reduced motion nothing moves.
+ * second and the rings breathing (docs/decisions/fartlek-wrapped.md). When the data is in, the lap ends and the arc keeps
+ * spinning, one more lap, while the circle and year move to their places on the cover and it comes to rest as they land. Under reduced motion nothing moves.
  */
 function CircleLoader({ year, emblem, yearRef }: { year: number; emblem: Ref<SVGSVGElement>; yearRef: Ref<HTMLParagraphElement> }) {
   return (
@@ -137,12 +137,23 @@ function useComeFrom(el: RefObject<Element | null>, from: DOMRect | undefined, d
 /** The cover's circle and year, played in from where the loader's stood. */
 function CoverHead({ year, handoff, kicker }: { year: number; handoff: Handoff | null; kicker: ReactNode }) {
   const emblem = useRef<SVGSVGElement>(null);
+  const arc = useRef<SVGPathElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useComeFrom(emblem, handoff?.emblem);
   useComeFrom(heading, handoff?.year, 60);
+  // The arc keeps spinning while the circle shrinks: one more lap at the loader's pace, slowing to rest as it lands.
+  useLayoutEffect(() => {
+    const node = arc.current;
+    if (!handoff || !node || typeof node.animate !== "function") return;
+    const run = node.animate(
+      [{ transformOrigin: "85px 85px", transform: "rotate(0deg)" }, { transformOrigin: "85px 85px", transform: "rotate(360deg)" }],
+      { duration: 900, easing: "cubic-bezier(0.3, 0.3, 0.2, 1)" },
+    );
+    return () => run.cancel();
+  }, [handoff]);
   return (
     <>
-      <Emblem size={170} svgRef={emblem} className="-ml-1 mb-6" />
+      <Emblem size={170} svgRef={emblem} arcRef={arc} className="-ml-1 mb-6" />
       <p className={`${handoff ? "wr-in-2 [animation-delay:400ms]" : "wr-in-2"} text-[15px] font-semibold uppercase tracking-wider text-signature`}>{kicker}</p>
       <h1 ref={heading} className={`${handoff ? "self-start" : "wr-in-2 self-start"} font-sans! text-[104px] font-extrabold! leading-[0.95] tracking-tighter`}>{year}</h1>
     </>
@@ -675,7 +686,7 @@ function useCards(w: WrappedResponse, handoff: Handoff | null = null): Card[] {
 
   const C = w.clock;
   if (T.runs >= 5) {
-    const noun = w.persona.noun;
+    const noun = clockNounOf(C).noun;
     const peak = C.hours.indexOf(Math.max(...C.hours));
     const span: [number, number] | null = noun === "lunch" ? [10, 14] : noun === "morning" ? [0, 9] : noun === "evening" ? [17, 24] : null;
     cards.push({ key: "clock", bg: "var(--background)", body: (r) => <>
@@ -840,9 +851,11 @@ function useCards(w: WrappedResponse, handoff: Handoff | null = null): Card[] {
   }
 
   const Pe = w.persona;
+  const nounName = t(`wr.type.noun.${Pe.noun}` as MsgKey);
   const personaName = Pe.adj
-    ? t("wr.type.name", { adj: t(`wr.type.adj.${Pe.adj}` as MsgKey), noun: t(`wr.type.noun.${Pe.noun}` as MsgKey) })
-    : capitalize(t("wr.type.plain", { noun: t(`wr.type.noun.${Pe.noun}` as MsgKey) }));
+    ? t("wr.type.name", { adj: t(`wr.type.adj.${Pe.adj}` as MsgKey), noun: nounName })
+    : Pe.noun === "sporadic" ? t("wr.type.plainSporadic") : capitalize(t("wr.type.plain", { noun: nounName }));
+  const alsoList = Pe.also.map((k) => capitalize(t(`wr.type.noun.${k}` as MsgKey))).join(t("wr.type.and"));
   cards.push({ key: "persona", bg: "var(--primary)", light: true, body: (r) => <>
     <div className="flex justify-center" style={{ opacity: r.a }}>
       <svg width="140" height="140" viewBox="0 0 150 150" aria-hidden="true" style={{ transform: `rotate(${((1 - r.a) * -140).toFixed(1)}deg) scale(${(0.5 + 0.5 * r.a).toFixed(3)})` }}>
@@ -856,14 +869,15 @@ function useCards(w: WrappedResponse, handoff: Handoff | null = null): Card[] {
     <div className="text-center" style={rise(r.b)}>
       <p className="mt-5 text-sm font-semibold text-(--wrapped-reveal-muted)">{t("wr.type.kicker", { year: w.year })}</p>
       <h2 className="mt-1 text-[40px] font-extrabold leading-[1.05] tracking-tight">{personaName}</h2>
-      <p className="mt-3 text-[15px] leading-snug text-(--wrapped-reveal-muted)">{t(`wr.type.lead.${Pe.adj ?? "any"}` as MsgKey)}</p>
+      <p className="mt-3 text-[15px] leading-snug text-(--wrapped-reveal-muted)">{t(`wr.type.lead.${Pe.noun === "any" ? (Pe.adj ?? "any") : Pe.noun}` as MsgKey)}</p>
+      {alsoList && <p className="mt-2 text-[13px] font-semibold text-(--wrapped-reveal-muted)">{t("wr.type.also", { list: alsoList })}</p>}
     </div>
     <div className="mt-6 flex flex-col gap-2.5">
       {Pe.traits.map((tr, i) => {
         const v = reduceSafe(ease(r.t * 2 - 0.9 - i * 0.22));
         return (
           <div key={tr.id} className="flex items-center gap-3.5 rounded-2xl bg-(--wrapped-reveal-tile) px-4 py-3.5" style={{ opacity: v, transform: `translateX(${((1 - v) * 40).toFixed(1)}px)` }}>
-            <div className="min-w-20 text-[22px] font-extrabold">{tr.of != null ? `${tr.value}/${tr.of}` : pct(tr.value)}</div>
+            <div className="min-w-20 text-[22px] font-extrabold">{tr.of != null ? `${tr.value}/${tr.of}` : SHARE_TRAITS.includes(tr.id) ? pct(tr.value) : tr.value}</div>
             <div><div className="font-bold">{t(`wr.trait.${tr.id}` as MsgKey)}</div><div className="mt-0.5 text-xs text-(--wrapped-reveal-muted)">{t(`wr.trait.${tr.id}Desc` as MsgKey)}</div></div>
           </div>
         );
@@ -1134,8 +1148,8 @@ function Snowfall({ storm }: { storm: boolean }) {
 
 /** Reveal values are already 1 under reduced motion; this keeps a trait's own stagger from hiding it then. */
 const reduceSafe = (v: number) => (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : v);
-/** Fartlek's own year, wr.app.1 … wr.app.5; the closed beta follows as a closing line. */
-const APP_STEPS = [1, 2, 3, 4, 5];
+/** Fartlek's own year, wr.app.1 … wr.app.6; the closed beta follows as a closing line. */
+const APP_STEPS = [1, 2, 3, 4, 5, 6];
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const weekNo = (weekStart: string) => {
   const d = new Date(`${weekStart}T00:00:00Z`);
