@@ -12,7 +12,7 @@ import { fmtDay } from "../bits";
 import { locale, t, type MsgKey } from "../i18n";
 import { Logo } from "../ui/Logo";
 import { drawShareImage, tokenColor, type ShareStat } from "../wrappedimage";
-import { BUN_KCAL, CONSISTENCY, KEBNEKAISE_M, SHOE_KM, SHOE_LIFE, type WrappedResponse } from "@/shared/wrapped";
+import { BUN_KCAL, CONSISTENCY, clockNounOf, KEBNEKAISE_M, SHOE_KM, SHARE_TRAITS, SHOE_LIFE, type WrappedResponse } from "@/shared/wrapped";
 import { weekNumber } from "@/shared/dates";
 import { fmtClock } from "@/shared/format";
 
@@ -686,7 +686,7 @@ function useCards(w: WrappedResponse, handoff: Handoff | null = null): Card[] {
 
   const C = w.clock;
   if (T.runs >= 5) {
-    const noun = w.persona.noun;
+    const noun = clockNounOf(C).noun;
     const peak = C.hours.indexOf(Math.max(...C.hours));
     const span: [number, number] | null = noun === "lunch" ? [10, 14] : noun === "morning" ? [0, 9] : noun === "evening" ? [17, 24] : null;
     cards.push({ key: "clock", bg: "var(--background)", body: (r) => <>
@@ -851,9 +851,11 @@ function useCards(w: WrappedResponse, handoff: Handoff | null = null): Card[] {
   }
 
   const Pe = w.persona;
+  const nounName = t(`wr.type.noun.${Pe.noun}` as MsgKey);
   const personaName = Pe.adj
-    ? t("wr.type.name", { adj: t(`wr.type.adj.${Pe.adj}` as MsgKey), noun: t(`wr.type.noun.${Pe.noun}` as MsgKey) })
-    : capitalize(t("wr.type.plain", { noun: t(`wr.type.noun.${Pe.noun}` as MsgKey) }));
+    ? t("wr.type.name", { adj: t(`wr.type.adj.${Pe.adj}` as MsgKey), noun: nounName })
+    : Pe.noun === "sporadic" ? t("wr.type.plainSporadic") : capitalize(t("wr.type.plain", { noun: nounName }));
+  const alsoList = Pe.also.map((k) => capitalize(t(`wr.type.noun.${k}` as MsgKey))).join(t("wr.type.and"));
   cards.push({ key: "persona", bg: "var(--primary)", light: true, body: (r) => <>
     <div className="flex justify-center" style={{ opacity: r.a }}>
       <svg width="140" height="140" viewBox="0 0 150 150" aria-hidden="true" style={{ transform: `rotate(${((1 - r.a) * -140).toFixed(1)}deg) scale(${(0.5 + 0.5 * r.a).toFixed(3)})` }}>
@@ -867,14 +869,15 @@ function useCards(w: WrappedResponse, handoff: Handoff | null = null): Card[] {
     <div className="text-center" style={rise(r.b)}>
       <p className="mt-5 text-sm font-semibold text-(--wrapped-reveal-muted)">{t("wr.type.kicker", { year: w.year })}</p>
       <h2 className="mt-1 text-[40px] font-extrabold leading-[1.05] tracking-tight">{personaName}</h2>
-      <p className="mt-3 text-[15px] leading-snug text-(--wrapped-reveal-muted)">{t(`wr.type.lead.${Pe.adj ?? "any"}` as MsgKey)}</p>
+      <p className="mt-3 text-[15px] leading-snug text-(--wrapped-reveal-muted)">{t(`wr.type.lead.${Pe.noun === "any" ? (Pe.adj ?? "any") : Pe.noun}` as MsgKey)}</p>
+      {alsoList && <p className="mt-2 text-[13px] font-semibold text-(--wrapped-reveal-muted)">{t("wr.type.also", { list: alsoList })}</p>}
     </div>
     <div className="mt-6 flex flex-col gap-2.5">
       {Pe.traits.map((tr, i) => {
         const v = reduceSafe(ease(r.t * 2 - 0.9 - i * 0.22));
         return (
           <div key={tr.id} className="flex items-center gap-3.5 rounded-2xl bg-(--wrapped-reveal-tile) px-4 py-3.5" style={{ opacity: v, transform: `translateX(${((1 - v) * 40).toFixed(1)}px)` }}>
-            <div className="min-w-20 text-[22px] font-extrabold">{tr.of != null ? `${tr.value}/${tr.of}` : pct(tr.value)}</div>
+            <div className="min-w-20 text-[22px] font-extrabold">{tr.of != null ? `${tr.value}/${tr.of}` : SHARE_TRAITS.includes(tr.id) ? pct(tr.value) : tr.value}</div>
             <div><div className="font-bold">{t(`wr.trait.${tr.id}` as MsgKey)}</div><div className="mt-0.5 text-xs text-(--wrapped-reveal-muted)">{t(`wr.trait.${tr.id}Desc` as MsgKey)}</div></div>
           </div>
         );

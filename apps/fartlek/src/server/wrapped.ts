@@ -88,6 +88,8 @@ export function wrappedFor(db: Db, userId: number, rawYear?: string): WrappedRes
   const p = a.plan;
   const plan = p.sessions > 0 ? { since: split ?? firstThisYear ?? from, sessions: p.sessions, done: p.doneSessions, key: p.key, doneKey: p.doneKey, long: p.long, doneLong: p.doneLong, km: p.km, doneKm: p.doneKm } : null;
   const total = a.zones.reduce((s, z) => s + z, 0);
+  const records = recordsOf(listDistanceEfforts(db, userId), from, to);
+  const consistency = consistencyOf(runs.map((x) => ({ date: x.date, km: x.distanceM / 1000 })), weeks);
 
   return {
     year, from, to, empty: runs.length === 0,
@@ -116,8 +118,12 @@ export function wrappedFor(db: Db, userId: number, rawYear?: string): WrappedRes
       heartbeats: Math.round(runs.reduce((s, x) => s + (x.avgHr ? (x.avgHr * x.durationS) / 60 : 0), 0)),
     },
     clock, weather, gym, shoes,
-    records: recordsOf(listDistanceEfforts(db, userId), from, to),
-    consistency: consistencyOf(runs.map((x) => ({ date: x.date, km: x.distanceM / 1000 })), weeks),
-    persona: personaOf({ easyShare: easyShareOf(a), thresholdShare: total ? a.atS / total : 0, clock, plan: plan && { sessions: plan.sessions, done: plan.done } }),
+    records,
+    consistency,
+    persona: personaOf({
+      easyShare: easyShareOf(a), thresholdShare: total ? a.atS / total : 0, clock, plan: plan && { sessions: plan.sessions, done: plan.done },
+      weeks, consistency, runs: runs.map((x) => ({ date: x.date, km: x.distanceM / 1000, elevationM: x.elevationGain ?? 0 })),
+      prevKm: stats.b.distanceKm > 0 ? stats.b.distanceKm : null, weather, pbs: records.filter((r) => r.pb).length, gymSessions: sessions.length,
+    }),
   };
 }
