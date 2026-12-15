@@ -9,9 +9,9 @@ import { api, useAction, useApi } from "../http";
 import { useReloadOnSync, useSync } from "../garminSync";
 import { useFmt, useSettings } from "../prefs";
 import { HomeSkeleton } from "../skeletons";
-import { Badge, BusyButton, Button, Card, CardTitle, Dialog, ErrorText, InfoTip, Input, LiftCard, LineChart, QuickAction, QuickActions, QuickLink, Ring, buttonClass, SegmentedControl, Stat, Sparkline, raisedIconClass } from "../ui";
+import { Badge, BusyButton, Button, Card, CardTitle, Dialog, ErrorText, InfoTip, Input, LiftCard, LineChart, QuickAction, QuickActions, QuickLink, Ring, buttonClass, SegmentedControl, Stat, Sparkline } from "../ui";
 import { fmtKg } from "../gymlog";
-import { EasyBadge, GearIcon, OutcomeBadge, StatusBadge, SyncIcon, fmtAgo, fmtCountdown, fmtDay, workoutText, painArea } from "../bits";
+import { EasyBadge, OutcomeBadge, StatusBadge, SyncIcon, fmtAgo, fmtCountdown, fmtDay, workoutText, painArea } from "../bits";
 import { locale, t, tm, tn } from "../i18n";
 import type { HomeData } from "../types";
 import type { BodyWeight } from "@/shared/types";
@@ -42,7 +42,6 @@ function HomeHeader({ today, weekStart, block, children }: { today: string; week
       </div>
       <div className="flex items-center gap-2">
         {children}
-        <Link to="/settings" aria-label={t("nav.settings")} data-tour="nav-settings" className={`${raisedIconClass} md:hidden`}><GearIcon /></Link>
       </div>
     </header>
   );

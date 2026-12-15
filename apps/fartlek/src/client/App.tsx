@@ -6,7 +6,6 @@ import { AuthProvider, useAuth } from "./auth";
 import { t } from "./i18n";
 import { SettingsProvider } from "./prefs";
 import { NewRunBanner, SyncProvider } from "./garminSync";
-import { GearIcon } from "./bits";
 import { FartlekTours, OnboardingAuto } from "./guide";
 import { NEWS } from "./news";
 import { Home } from "./pages/Home";
@@ -39,14 +38,17 @@ const RunnerIcon = () => (
 /** A dumbbell: two plates each side of a bar. */
 const GymIcon = () => <Icon d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12" />;
 
-/** The gym tab sits between Activities and Statistics, only for a runner who uses the gym (gymlog.ts, useGymUser). */
+/**
+ * Five tabs on a phone: Today, Plan, Activities, Progress, Profile. Gym is a quick action on Today there
+ * and keeps its sidebar entry on desktop, only for a runner who uses the gym (gymlog.ts, useGymUser).
+ */
 const nav = (gym: boolean, statsNew: boolean): NavItem[] => [
-  { to: "/", tour: "nav-home", label: t("nav.home"), icon: <Icon d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /> },
+  { to: "/", tour: "nav-home", label: t("nav.today"), icon: <Icon d="M12 3v2M12 19v2M5 12H3M21 12h-2M7 7l-1.4-1.4M18.4 18.4 17 17M7 17l-1.4 1.4M18.4 5.6 17 7M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" /> },
   { to: "/plan", tour: "nav-plan", label: t("nav.plan"), icon: <Icon d="M4 5h16v15H4zM4 9h16M8 3v4M16 3v4" /> },
   { to: "/activities", tour: "nav-activities", label: t("nav.activities"), icon: <RunnerIcon /> },
-  ...(gym ? [{ to: "/gym", tour: "nav-gym", label: t("nav.gym"), icon: <GymIcon /> }] : []),
-  { to: "/stats", tour: "nav-stats", label: t("nav.stats"), badge: statsNew ? t("nav.new") : undefined, icon: <Icon d="M4 20V10M10 20V4M16 20v-7M22 20H2" /> },
-  { to: "/settings", tour: "nav-settings", label: t("nav.settings"), icon: <GearIcon className="size-5" />, desktopOnly: true },
+  ...(gym ? [{ to: "/gym", tour: "nav-gym", label: t("nav.gym"), icon: <GymIcon />, desktopOnly: true }] : []),
+  { to: "/stats", tour: "nav-stats", label: t("nav.progress"), badge: statsNew ? t("nav.new") : undefined, icon: <Icon d="M4 20V10M10 20V4M16 20v-7M22 20H2" /> },
+  { to: "/settings", tour: "nav-settings", label: t("nav.profile"), icon: <Icon d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" /> },
 ];
 
 /**

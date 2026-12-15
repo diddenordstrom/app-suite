@@ -6,6 +6,9 @@ export const en = {
   "app.notFound": "Page not found.",
 
   "nav.home": "Home",
+  "nav.today": "Today",
+  "nav.progress": "Progress",
+  "nav.profile": "Profile",
   "nav.plan": "Plan",
   "nav.activities": "Activities",
   "nav.gym": "Gym",
@@ -326,6 +329,9 @@ export const sv: Record<keyof typeof en, string> = {
   "app.notFound": "Sidan finns inte.",
 
   "nav.home": "Hem",
+  "nav.today": "Idag",
+  "nav.progress": "Framsteg",
+  "nav.profile": "Profil",
   "nav.plan": "Plan",
   "nav.activities": "Aktiviteter",
   "nav.gym": "Gym",
