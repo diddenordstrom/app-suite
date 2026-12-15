@@ -246,6 +246,8 @@ export interface Wellness {
   bodyBatteryMax: number | null;
   /** Garmin's overall sleep score (0–100) for the night ending on `date`. */
   sleepScore: number | null;
+  /** Time asleep in the night ending on `date`, in seconds; from Apple Health, which has no score (docs/decisions/fartlek-apple-health.md). */
+  sleepS?: number | null;
 }
 
 /** What ended a lap: the lap button, an auto-lap rule, or the end of the activity. */

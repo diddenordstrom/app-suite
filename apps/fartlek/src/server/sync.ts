@@ -178,8 +178,9 @@ export async function syncProvider(
   const from = addDays(opts.today, -(days - 1));
   // A day is "had" once stored; the last week is refetched while it has no sleep score (rows from before sleep was synced).
   const sleepFrom = addDays(opts.today, -6);
-  const have = new Set(db.select({ date: t.wellness.date, sleepScore: t.wellness.sleepScore }).from(t.wellness).where(and(eq(t.wellness.userId, userId), gte(t.wellness.date, from))).all()
-    .filter((r) => r.sleepScore != null || r.date < sleepFrom).map((r) => r.date));
+  // Rows from Apple Health's export (fetchedAt 0) don't count: the provider still fills in its own values.
+  const have = new Set(db.select({ date: t.wellness.date, sleepScore: t.wellness.sleepScore, fetchedAt: t.wellness.fetchedAt }).from(t.wellness).where(and(eq(t.wellness.userId, userId), gte(t.wellness.date, from))).all()
+    .filter((r) => r.fetchedAt > 0 && (r.sleepScore != null || r.date < sleepFrom)).map((r) => r.date));
   const want: ISODate[] = [];
   for (let i = 0; i < days; i++) {
     const d = addDays(opts.today, -i);

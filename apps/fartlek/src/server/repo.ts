@@ -244,7 +244,7 @@ export function listCheckins(db: Db, userId: number, from: string): Checkin[] {
 
 export function listWellness(db: Db, userId: number, from: string): Wellness[] {
   return db.select().from(t.wellness).where(and(eq(t.wellness.userId, userId), gte(t.wellness.date, from))).orderBy(asc(t.wellness.date)).all()
-    .map((r) => ({ date: r.date, hrvWeeklyAvg: r.hrvWeeklyAvg, hrvLastNight: r.hrvLastNight, hrvBaselineLow: r.hrvBaselineLow, restingHr: r.restingHr, bodyBatteryMax: r.bodyBatteryMax, sleepScore: r.sleepScore }));
+    .map((r) => ({ date: r.date, hrvWeeklyAvg: r.hrvWeeklyAvg, hrvLastNight: r.hrvLastNight, hrvBaselineLow: r.hrvBaselineLow, restingHr: r.restingHr, bodyBatteryMax: r.bodyBatteryMax, sleepScore: r.sleepScore, sleepS: r.sleepS }));
 }
 
 export interface CsTestRow { id: number; date: string; kind: "trials" | "three_min"; inputs: unknown; csMps: number; dPrimeM: number; paceSecPerKm: number }

@@ -266,6 +266,12 @@ describe("recovery + races", () => {
       expect(r({ wellness: [w(today, { sleepScore: 40 })] }).score).toBe(8); // 10 − 1.5
       expect(pts({ wellness: [w("2026-11-06", { sleepScore: 40 })] }, "sleep")).toBe(0); // too old
     });
+    it("time asleep without a score (Apple Health) is shown but costs nothing", () => {
+      const s = r({ wellness: [w(today, { sleepS: 5 * 3600 + 20 * 60 })] }).signals.find((x) => x.key === "sleep")!;
+      expect(s).toMatchObject({ points: 0, value: null, detail: { key: "detail.sleepTime", params: { h: 5, m: 20 } } });
+      // A score wins.
+      expect(pts({ wellness: [w(today, { sleepS: 4 * 3600, sleepScore: 40 })] }, "sleep")).toBe(1.5);
+    });
     it("says what took it down: 1 for sleep and 1 for km is still a go", () => {
       // 56 km this week vs (21 × 5 + 56) / 4 = 40.25 a week → 1.39
       const x = r({ dailyKm: km(5, 8), wellness: [w(today, { sleepScore: 55 })] });
