@@ -16,7 +16,7 @@ import * as shoes from "../shoes";
 import { afterResult, raceCandidate } from "../races";
 import { thresholdOn, intervalLaps, judgedPace, lapPace, rangeCheck, withGap } from "../../shared/threshold";
 import { hrHistogram } from "../../shared/zones";
-import { looksLikeThreshold } from "../../shared/matching";
+import { suggestThreshold } from "../../shared/matching";
 import { PAIN_AREAS, type Activity, type BodyWeight, type Stream, type Workout } from "../../shared/types";
 import { carbsPerHour, durability, EMPTY_LOG, giScore, srpeLoad, type ActivityLog } from "../../shared/activitylog";
 import { MANUAL_SPORTS, MANUAL_TYPE_KEYS } from "../../shared/manual";
@@ -66,7 +66,7 @@ export function activityRoutes(db: Db, config: Config) {
       items: page.map((a) => {
         const m = runMetrics(ctx, a);
         return {
-          ...a, kcal: kcalOf(weights, a), easyScore: m.easyScore, load: m.load, suggestedThreshold: !a.thresholdFlag && looksLikeThreshold(a), pain: pain.filter((p) => p.activityId === a.id),
+          ...a, kcal: kcalOf(weights, a), easyScore: m.easyScore, load: m.load, suggestedThreshold: suggestThreshold(a, m.easyScore), pain: pain.filter((p) => p.activityId === a.id),
           planned: planned.get(a.id) ?? null,
         };
       }),
@@ -182,7 +182,7 @@ export function activityRoutes(db: Db, config: Config) {
       }) : [],
       avgCadence: avgCadence(stream),
       pain: repo.listPain(db, ctx.userId).filter((p) => p.activityId === a.id),
-      suggestedThreshold: !a.thresholdFlag && looksLikeThreshold(a),
+      suggestedThreshold: suggestThreshold(a, m.easyScore),
       log,
       logMetrics: { srpe: srpeLoad(log.rpe, a.durationS), gPerH: carbsPerHour(log.carbsG, a.durationS), gi: giScore(log) },
       durability: a.isRun ? durability(stream) : null,

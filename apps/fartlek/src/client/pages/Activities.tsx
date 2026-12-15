@@ -69,7 +69,6 @@ export function Activities() {
       return { items: [...(prev?.items ?? []), ...r.items.filter((a) => !seen.has(a.id))], more: r.more };
     });
   });
-  const flag = useAction((id: string, f: boolean) => api(`/activities/${encodeURIComponent(id)}/flag`, { body: { flag: f } }), () => void reload());
   const [logging, setLogging] = useState(false);
 
   return (
@@ -82,7 +81,7 @@ export function Activities() {
           <Link to="/gym/session" className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t("gym.startAny")}</Link>
         </div>
       </div>
-      <ErrorText>{error ?? flag.error ?? page.error}</ErrorText>
+      <ErrorText>{error ?? page.error}</ErrorText>
       {data && !items.length && <EmptyState title={t("activities.emptyTitle")}>{t("activities.emptyText")}</EmptyState>}
       {items.length > 0 && (
         <Card className="p-0">
@@ -109,12 +108,8 @@ export function Activities() {
                   {/* Yoga and the like carry no load: no "load 0" (docs/decisions/fartlek-cross-sports.md). */}
                   {a.load.sport !== "mobility" && <Badge title={t("load.by", { method: t(a.load.gap ? "load.method.rTSSgap" : `load.method.${a.load.method}`) })}>{t("load.badge", { load: a.load.load })}</Badge>}
                   <PainChips pain={a.pain} />
-                  {a.isRun && !a.id.startsWith("manual:") && (
-                    a.thresholdFlag
-                      ? <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => flag.run(a.id, false)}>{t("threshold.title")} ✓</Button>
-                      // Flagging is rare: the list offers it only where Fartlek thinks it was one; otherwise it is on the run's page.
-                      : a.suggestedThreshold && <Button variant="outline" className="h-7 px-2 text-xs" onClick={() => flag.run(a.id, true)}>{t("activity.flagSuggested")}</Button>
-                  )}
+                  {/* Flagging and unflagging live on the run's page, not in the list. */}
+                  {a.isRun && a.thresholdFlag && <Badge>{t("threshold.title")} ✓</Badge>}
                 </div>
               </li>
             ))}

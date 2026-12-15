@@ -24,6 +24,14 @@ export function looksLikeThreshold(a: Pick<Activity, "name" | "thresholdFlag">):
   return a.thresholdFlag || THRESHOLD_WORDS.test(stripDiacritics(a.name));
 }
 
+/** A run this calm (easy share of its time in the easy zones) is not offered as a threshold session, whatever its name. */
+export const CALM_NOT_THRESHOLD = 0.8;
+
+/** Whether to offer "mark as threshold": named like one, not already flagged, and not obviously calm. */
+export function suggestThreshold(a: Pick<Activity, "name" | "thresholdFlag">, easy: number | null): boolean {
+  return !a.thresholdFlag && looksLikeThreshold(a) && !(easy != null && easy >= CALM_NOT_THRESHOLD);
+}
+
 /** Distance (or duration) gap; durations convert at ~6 min/km so both scales compare. */
 function gap(w: Workout, a: Activity): number {
   if (w.distanceKm != null) return Math.abs(a.distanceM / 1000 - w.distanceKm);

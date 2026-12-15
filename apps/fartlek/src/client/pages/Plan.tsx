@@ -450,7 +450,11 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   if (logging && workout) return <ManualLogDialog workout={workout} onClose={() => setLogging(false)} onSaved={onSaved} />;
 
   if (workout && !editing) {
-    return <WorkoutRead workout={workout} date={date} sent={!!watch.data?.sentIds?.includes(workout.id)} canLog={canLog} canSend={canSendToWatch} onLog={() => setLogging(true)} onEdit={() => setEditing(true)} onClose={onClose} />;
+    return <WorkoutRead workout={workout} date={date} sent={!!watch.data?.sentIds?.includes(workout.id)} canLog={canLog} canSend={canSendToWatch} outcome={session && (session.activity || (workout.type === "strength" && workout.status === "planned")) ? (
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+        {session.activity ? <><OutcomeBadge outcome={session.outcome} /><ActivityLink id={session.activity.id} hint={{ name: session.activity.name, date: session.activity.date, typeKey: session.activity.typeKey }} className="whitespace-nowrap text-primary hover:underline">{t("session.openActivity")} →</ActivityLink></>
+          : <Link to={workout.date === todayDate ? `/gym/session?date=${workout.date}` : "/gym/session"} className="inline-flex h-11 items-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground">{t("gym.start")}</Link>}
+      </div>) : undefined} onLog={() => setLogging(true)} onEdit={() => setEditing(true)} onClose={onClose} />;
   }
 
   return (

@@ -30,8 +30,8 @@ export function bars(items: StepItem[]): { w: number; h: number; color: string }
   return items.flatMap((i) => i.kind === "step" ? [one(i.step)] : Array.from({ length: i.times }, () => [one(i.work), ...(i.rest ? [one(i.rest)] : [])]).flat().slice(0, i.rest ? i.times * 2 - 1 : i.times));
 }
 
-export function WorkoutRead({ workout, date, sent, canLog, canSend, onLog, onEdit, onClose }: {
-  workout: Workout; date: string; sent: boolean; canLog: boolean; /** Show "send to watch" (connected, within the push window). */ canSend: boolean; onLog: () => void; /** Without it there is no "Redigera" (Today leaves editing to Plan). */ onEdit?: () => void; onClose: () => void;
+export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, onLog, onEdit, onClose }: {
+  workout: Workout; date: string; sent: boolean; canLog: boolean; /** Show "send to watch" (connected, within the push window). */ canSend: boolean; /** Where the session stands and the way on (the linked run, starting a gym session), shown above the buttons. */ outcome?: ReactNode; onLog: () => void; /** Without it there is no "Redigera" (Today leaves editing to Plan). */ onEdit?: () => void; onClose: () => void;
 }) {
   const fmt = useFmt();
   const key = KEY_TYPES.includes(workout.type);
@@ -69,6 +69,7 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, onLog, onEdi
         </dl>
         {workout.notes && <p className="text-sm text-muted-foreground">{workout.notes}</p>}
       </div>
+      {outcome}
       <DialogActions className="justify-start">
         {canLog
           ? <Button onClick={onLog}>{t("manual.register")}</Button>
