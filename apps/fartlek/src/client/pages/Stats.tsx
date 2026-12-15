@@ -59,36 +59,38 @@ function savePrefs(p: Prefs) {
 
 export function Stats() {
   const { settings, loaded } = useSettings();
-  // The view lives in the URL, so /trends, old ?view=trends links and links to a card land on Utveckling.
+  // Utveckling is the default and Period the alternative (?view=period). The view lives in the URL, so old
+  // ?view=trends and ?view=progress links and links to a card still land on Utveckling.
   const [params, setParams] = useSearchParams();
   const rawView = params.get("view");
-  const view: View = rawView === "progress" || rawView === "trends" ? "progress" : "period";
+  const blockParam = Number(params.get("block")) || null;
+  const view: View = rawView === "period" || blockParam ? "period" : "progress";
   const range: ProgressRange = RANGES.includes(params.get("range") as ProgressRange) ? params.get("range") as ProgressRange : storedRange();
   const today = todayIn(settings.timezone);
   const [prefs, setPrefs] = useState(loadPrefs);
   useEffect(() => savePrefs(prefs), [prefs]);
 
   // ?block=ID (a band tapped on Utveckling) opens the Period tab on that block; ?view=trends is renamed.
-  const blockParam = Number(params.get("block")) || null;
   useEffect(() => {
     if (!blockParam && rawView !== "trends") return;
     if (blockParam) setPrefs((p) => ({ ...p, choice: { kind: "block", id: blockParam } }));
     const next = new URLSearchParams(params);
     next.delete("block");
-    if (rawView === "trends") next.set("view", "progress");
+    if (blockParam) next.set("view", "period");
+    else next.delete("view"); // ?view=trends: Utveckling is the default now
     setParams(next, { replace: true });
   }, [blockParam, rawView, params, setParams]);
 
-  const onView = (v: View) => setParams(v === "progress" ? { view: "progress", ...(range !== storedRange() ? { range } : {}) } : {}, { replace: true });
+  const onView = (v: View) => setParams(v === "period" ? { view: "period" } : range !== storedRange() ? { range } : {}, { replace: true });
   if (view === "progress") {
     return (
       <ProgressPage onView={onView} range={range} today={today}
         onRange={(r) => {
           // The chosen range is remembered per browser, so the tab opens where it was left.
           try { localStorage.setItem(RANGE_KEY, r); } catch { /* private mode: the URL still carries it */ }
-          setParams({ view: "progress" }, { replace: true });
+          setParams({}, { replace: true });
         }}
-        onBlock={(id) => setParams({ block: String(id) })} />
+        onBlock={(id) => setParams({ view: "period", block: String(id) })} />
     );
   }
   return <PeriodPage prefs={prefs} setPrefs={setPrefs} today={today} loaded={loaded && !blockParam} weekStart={settings.weekStart} onView={onView} />;
@@ -297,7 +299,7 @@ function StatsHeader({ title, question, view, onView, sub, extra }: { title: str
     <header className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl id="stats-view" aria-label={t("stats.view")} value={view} onChange={(v) => onView?.(v)}
-          options={[{ value: "period", label: t("stats.view.period") }, { value: "progress", label: t("stats.view.progress") }]} />
+          options={[{ value: "progress", label: t("stats.view.progress") }, { value: "period", label: t("stats.view.period") }]} />
         <div className="flex flex-wrap items-center gap-2">{extra}</div>
       </div>
       <div className="flex min-w-0 flex-col gap-0.5">

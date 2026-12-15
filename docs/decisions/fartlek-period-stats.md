@@ -3,7 +3,7 @@ title: Fartlek period stats: time in zone, threshold and target pace over any pe
 summary: Statistik with two tabs and their own pickers. Period ("Vad gjorde jag?") sums a week, month, block, 12 weeks or custom range, stepped with arrows (km per week with plan and weeks ahead, time in HR zone and against threshold and target pace on grade-adjusted pace, weekly split, plan against actual); Utveckling ("Blir jag bättre?") draws every trend curve over 3 or 6 months (the default), a year or everything, on one shared time axis
 type: decision
 status: accepted
-updated: 2026-12-07
+updated: 2026-12-15
 ---
 
 # Fartlek period stats: time in zone, threshold and target pace over any period
@@ -90,6 +90,7 @@ A new page, built beside Trends first. Trends stays until the new page covers wh
    - **Cards waiting for data** (durability and fuel under two runs in the range, same session under its minimum) are rows in one "Kommer när det finns data" card, each with a count and what to do, and become full cards once they have it. They matter later in a marathon build.
    - **VO2max** now shares the range's time axis too.
    - **Cadence** (added the same day): a curve under *Håller jag längre?*, beside easy runs. Neither tab had it. It is the easy runs' cadence only, from the stored laps weighted by time with laps under 100 spm (walking) left out (`lapCadence`), since cadence rises with pace and only easy runs are run at a comparable pace. No better direction, so the change is not coloured.
+9. **Utveckling is the default tab, Period the alternative** (settled 2026-12-15, in the redesign). Framsteg opens on Utveckling and shows it first in the switch; Period is `?view=period`. Old `?view=progress`, `?view=trends` and `/trends` links still land on Utveckling, and a block tapped on Utveckling still opens Period on that block.
 
 ## Open
 

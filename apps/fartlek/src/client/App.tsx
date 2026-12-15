@@ -151,5 +151,5 @@ function SignIn() {
 /** Trender is a view of Statistik now (docs/decisions/fartlek-period-stats.md); old links and bookmarks land there. */
 function TrendsRedirect() {
   const { hash } = useLocation();
-  return <Navigate replace to={{ pathname: "/stats", search: "?view=progress", hash }} />;
+  return <Navigate replace to={{ pathname: "/stats", hash }} />;
 }

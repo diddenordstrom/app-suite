@@ -201,7 +201,7 @@ export function Home() {
           </div>
         ) : undefined}>
           {({ lifted, infoText }) => <>
-            <CardTitle className={lifted ? "pr-10" : undefined} action={<Link to="/stats?view=progress" className="text-xs text-muted-foreground hover:underline">{t("nav.trends")} →</Link>}>{t("load.title")}</CardTitle>
+            <CardTitle className={lifted ? "pr-10" : undefined} action={<Link to="/stats" className="text-xs text-muted-foreground hover:underline">{t("nav.trends")} →</Link>}>{t("load.title")}</CardTitle>
             {data.fitness ? (
               <>
                 {data.loadTrend.length > 7 && (
