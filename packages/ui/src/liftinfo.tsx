@@ -7,10 +7,11 @@ export const LiftContext = createContext<{ lifted: boolean; open: () => void } |
 export const useLift = () => useContext(LiftContext);
 
 /** The ⓘ on a liftable card: same look as `InfoTip`, but it lifts the card, where the explanation is shown in full. */
-export function LiftInfoButton({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) {
+export function LiftInfoButton({ label, onClick, className, hidden }: { label: string; onClick: () => void; className?: string; /** Keeps its place but cannot be seen or reached (the lifted card), so nothing shifts when the card lifts. */ hidden?: boolean }) {
   return (
-    <button type="button" aria-label={tShared("info.about", { label })} aria-haspopup="dialog" onClick={onClick}
-      className={cn("relative inline-flex size-4 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring after:absolute after:-inset-2.5 after:content-['']", className)}>
+    <button type="button" aria-label={tShared("info.about", { label })} onClick={onClick}
+      {...(hidden ? { disabled: true, tabIndex: -1, "aria-hidden": true } : { "aria-haspopup": "dialog" as const })}
+      className={cn(hidden && "invisible", "relative inline-flex size-4 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring after:absolute after:-inset-2.5 after:content-['']", className)}>
       <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
         <circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" />
       </svg>
@@ -20,10 +21,10 @@ export function LiftInfoButton({ label, onClick, className }: { label: string; o
 
 /**
  * The ⓘ for a value inside a `LiftCard` (a `Stat`, a score): in the resting card it lifts the card, where the
- * card's `info` has the explanation; in the lifted card it is left out. Null outside a `LiftCard`.
+ * card's `info` has the explanation; in the lifted card it stays as an invisible placeholder, so the layout holds. Null outside a `LiftCard`.
  */
 export function CardInfoButton({ label, className }: { label: string; className?: string }) {
   const lift = useLift();
-  if (!lift || lift.lifted) return null;
-  return <LiftInfoButton label={label} onClick={lift.open} className={className} />;
+  if (!lift) return null;
+  return <LiftInfoButton label={label} onClick={lift.open} className={className} hidden={lift.lifted} />;
 }
