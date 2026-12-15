@@ -1455,6 +1455,8 @@ describe("period stats", () => {
     const race = (await (await a.request("/api/races", json({ name: "Goal race", date: addDays(today, 40), distanceKm: 42.195, goalSeconds: 12660, priority: "A" }))).json() as { id: number }[])[0];
     addRun(db, "r:old", old, 600, 290, 165);
     addRun(db, "r:new", recent, 600, 290, 165);
+    // Named as threshold, as an easy-zone run never fills a threshold session by size alone (shared/matching.ts).
+    db.$client.prepare("update activities set name = 'Tröskel' where id = 'r:new'").run();
     await a.request("/api/workouts", json({ date: recent, type: "threshold", distanceKm: 2 }));
     await a.request("/api/workouts", json({ date: addDays(recent, 1), type: "long", distanceKm: 20 }));
 
