@@ -1,5 +1,5 @@
 import type { StepSummary } from "./stepmatch";
-import { addDays, type ISODate } from "./dates";
+import { addDays, daysBetween, type ISODate } from "./dates";
 import { matchWeek, type Match } from "./matching";
 import { KEY_TYPES, type Activity, type Msg, type Workout } from "./types";
 import type { ZoneSecs } from "./zones";
@@ -38,6 +38,9 @@ export interface WeekSummary {
   extras: Activity[];
   keyPlanned: number;
   keyDone: number;
+  /** What the plan asked for up to now (decision "Numbers: done against the plan so far"): the whole target for a past week, none for a future one. */
+  soFarKm: number | null;
+  keySoFar: number;
   missed: number;
   status: WeekStatus;
   reasons: Msg[];
@@ -118,6 +121,13 @@ export function summarizeWeek(
   const missed = sessions.filter((s) => s.outcome === "missed").length;
   const extras = activities.filter((a) => !usedA.has(a.id));
 
+  // A session is due once its day has passed, or today once it is done, so a morning never reads as behind.
+  const due = sessions.filter((s) => s.workout.status !== "dropped" && s.workout.type !== "rest" && (s.workout.date < today || (s.workout.date === today && !!s.activity)));
+  const dueKm = sum(due.map((s) => plannedKmOf(s.workout)));
+  const soFarKm = !targetKm ? null : phase === "past" ? targetKm : phase === "future" ? 0
+    : r1(plannedKm ? (targetKm * dueKm) / plannedKm : (targetKm * daysBetween(weekStart, today)) / 7);
+  const keySoFar = phase === "past" ? keyPlanned : phase === "future" ? 0 : due.filter((s) => KEY_TYPES.includes(s.workout.type)).length;
+
   const reasons: Msg[] = [];
   let status: WeekStatus;
   if (!targetKm && !workouts.length) status = "no_plan";
@@ -138,13 +148,17 @@ export function summarizeWeek(
   }
   return {
     weekStart, plannedKm, plannedMin, targetKm, actualKm, actualMin, runs: runs.length, sessions, extras,
-    keyPlanned, keyDone, missed, status, reasons, backoff: /backoff/i.test(target?.note ?? ""),
+    keyPlanned, keyDone, soFarKm, keySoFar, missed, status, reasons, backoff: /backoff/i.test(target?.note ?? ""),
     easyShare: easySessionShare(sessions, zonesOf)?.share ?? null,
   };
 }
 
 export type MonthStatus = "on_track" | "behind" | "overreaching" | "in_progress" | "no_plan";
-export interface MonthSummary { plannedKm: number; actualKm: number; runs: number; weeks: number; weeksBehind: number; status: MonthStatus; reasons: Msg[] }
+export interface MonthSummary {
+  plannedKm: number; actualKm: number; runs: number; weeks: number; weeksBehind: number; status: MonthStatus; reasons: Msg[];
+  /** Planned up to now, and key sessions: planned in the month, done, and due so far. */
+  soFarKm: number; keyPlanned: number; keyDone: number; keySoFar: number;
+}
 
 /** Month is judged on volume across its weeks; a single behind week does not make it behind. */
 export function summarizeMonth(weeks: WeekSummary[], finished: boolean): MonthSummary {
@@ -164,6 +178,10 @@ export function summarizeMonth(weeks: WeekSummary[], finished: boolean): MonthSu
     else if (ratio >= 1 - TOLERANCE || (ratio >= 0.7 && weeksBehind <= 1)) status = "on_track";
     else status = "behind";
   }
-  return { plannedKm, actualKm, runs, weeks: weeks.length, weeksBehind, status, reasons };
+  return {
+    plannedKm, actualKm, runs, weeks: weeks.length, weeksBehind, status, reasons,
+    soFarKm: r1(sum(weeks.map((w) => w.soFarKm ?? 0))),
+    keyPlanned: sum(weeks.map((w) => w.keyPlanned)), keyDone: sum(weeks.map((w) => w.keyDone)), keySoFar: sum(weeks.map((w) => w.keySoFar)),
+  };
 }
 

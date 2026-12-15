@@ -120,9 +120,9 @@ export interface BlockSummary {
   weekNo: number | null;
   finishedWeeks: number;
   /** Over finished weeks: planned (target) vs run; `totalKm` is the whole block's plan. */
-  volume: { targetKm: number; actualKm: number; pct: number | null; totalKm: number; doneKm: number };
+  volume: { targetKm: number; actualKm: number; pct: number | null; totalKm: number; doneKm: number; soFarKm: number };
   /** Threshold, intervals and long: done vs planned over finished weeks; `total` in the whole block. */
-  key: { planned: number; done: number; total: number };
+  key: { planned: number; done: number; total: number; soFar: number; doneSoFar: number };
   /** Z1–2 share on easy/long sessions run so far. */
   easy: { share: number | null; count: number };
   distribution: Distribution;
@@ -159,7 +159,13 @@ export function summarizeBlock(
   const totalKm = r1(sum(inBlock.map((w) => w.targetKm ?? 0)));
   // Everything run in the block so far, the current week included (display only; the status judges finished weeks).
   const doneKm = r1(sum(inBlock.map((w) => w.actualKm)));
-  const key = { planned: finishedSessions.filter(isKey).length, done: finishedSessions.filter((s) => isKey(s) && keyDone(s)).length, total: sessions.filter(isKey).length };
+  // Display: run and due up to today, the current week included. The status keeps judging finished weeks.
+  const soFarKm = r1(sum(inBlock.map((w) => w.soFarKm ?? 0)));
+  const key = {
+    planned: finishedSessions.filter(isKey).length, done: finishedSessions.filter((s) => isKey(s) && keyDone(s)).length, total: sessions.filter(isKey).length,
+    soFar: sessions.filter((s) => isKey(s) && (s.workout.date < today || (s.workout.date === today && !!s.activity))).length,
+    doneSoFar: sessions.filter((s) => isKey(s) && keyDone(s)).length,
+  };
 
   let easyLow = 0, easyAll = 0, easyCount = 0;
   for (const s of sessions) {
@@ -206,7 +212,7 @@ export function summarizeBlock(
   const weekNo = today >= start && today <= end ? Math.floor(daysBetween(start, today) / 7) + 1 : null;
   return {
     start, end, weekNo, finishedWeeks: finished.length,
-    volume: { targetKm, actualKm, pct: targetKm ? Math.round((actualKm / targetKm) * 100) : null, totalKm, doneKm },
+    volume: { targetKm, actualKm, pct: targetKm ? Math.round((actualKm / targetKm) * 100) : null, totalKm, doneKm, soFarKm },
     key,
     easy: { share: easyAll ? easyLow / easyAll : null, count: easyCount },
     distribution,

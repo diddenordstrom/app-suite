@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-15 · decision · Fartlek: numbers read done against the plan so far ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: a done session shows pace and heart rate against the plan ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: the pass sheet shows each step's target and the planned load ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: form is judged on the whole percent; Anpassa is a short page ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-15 · decision · Fartlek: "Skapa block" starts with the goal ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: chart colours by role; the lavender dusk stays ([log/2026-12.md](log/2026-12.md))
 - 2026-12-14 · decision · Fartlek: one job per colour, the serif back for the coach's voice ([log/2026-12.md](log/2026-12.md))
-- 2026-12-14 · decision · Fartlek redesign: depth, one main action, bold numbers, Home first ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -68,6 +68,7 @@
 - [Fartlek over MCP, so Claude can read the training data](decisions/fartlek-mcp.md): Why Fartlek has its own small OAuth server and a read-only MCP endpoint instead of handing Claude Pocket ID tokens or an API key, what it exposes, and how to connect and revoke _(decision · accepted · 2026-12-07)_
 - [Fartlek's morning notification: today's session and today's form](decisions/fartlek-morning-push.md): A push at a time the runner picks with today's sessions and form score; with a data source it syncs first and waits up to two hours for last night's HRV or sleep _(decision · accepted · 2026-11-20)_
 - [Fartlek drops the block text editor](decisions/fartlek-no-block-text.md): Blocks are no longer written, edited or shown as text; Skapa block is the only way to make and change one, and the text editor's coach, its tips and the per-block other-sports habit went with it _(decision · accepted · 2026-12-07)_
+- [Fartlek numbers: done against the plan so far](decisions/fartlek-numbers.md): Every number against a plan reads done / planned so far, the whole period under it, and a bar with fill (done), tick (so far) and full width (total); status is an icon only (green check, yellow arrow, never red) _(decision · accepted · 2026-12-15)_
 - [Fartlek onboarding for new runners: the start wizard ends in a plan](decisions/fartlek-onboarding.md): Finishing the start wizard makes the first block straight away (the engine's suggestion with every default), so a new runner lands on Home with sessions planned instead of in "Skapa block"; what comes next for runners who are not self-coached _(decision · accepted · 2026-12-13)_
 - [Fartlek's race plan climbs one steady line to its peak, and a lighter week no longer lowers the next week's cap](decisions/fartlek-peak-line.md): In a race plan each build week aims 6 % over the last build week across lighter weeks and blocks; a lone lighter week counts at the level before it in the growth caps; race-plan build weeks are judged on form at the end of the week with a floor of −40 %; a half's long run is at most 24 km and the lighter week before the taper takes its long run down with the week _(decision · accepted · 2026-12-10)_
 - [Fartlek's form peak is a 3:1 block with a small step down 3 weeks out, then a 0:2 taper](decisions/fartlek-peak-week.md): An A race's last blocks are counted back as a taper block of 2 weeks (0:2), a form-peak block 3:1 ending in a lighter week three weeks out, and 3:1 builds before it; that lighter week keeps 90 % but steps down to 75 % so the taper starts at −10 % form or better (the deep aim is gone); the lighter weeks fall 3, 7, 11 … weeks out _(decision · accepted · 2026-12-10)_

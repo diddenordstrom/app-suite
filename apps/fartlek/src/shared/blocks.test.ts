@@ -86,8 +86,8 @@ describe("block summary", () => {
       return summarizeWeek(ws, workouts, acts, null, today);
     });
     const s = summarizeBlock({ startWeek: "2026-11-02", weeks: 3 }, weeks, today);
-    expect(s).toMatchObject({ weekNo: 3, finishedWeeks: 2, status: "on_track", key: { planned: 4, done: 4, total: 6 } });
-    expect(s.volume).toEqual({ targetKm: 54, actualKm: 53, pct: 98, totalKm: 81, doneKm: 53 });
+    expect(s).toMatchObject({ weekNo: 3, finishedWeeks: 2, status: "on_track", key: { planned: 4, done: 4, total: 6, doneSoFar: 4 } });
+    expect(s.volume).toEqual({ targetKm: 54, actualKm: 53, pct: 98, totalKm: 81, doneKm: 53, soFarKm: 60 });
     expect(s.easy.share).toBeCloseTo((1800 * 2 + 4000 * 2) / (2400 * 2 + 4000 * 2));
     expect(s.longest).toMatchObject({ km: 12, planned: false });
     expect(s.weeks.map((w) => w.finished)).toEqual([true, true, false]);
