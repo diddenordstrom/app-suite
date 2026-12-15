@@ -1054,11 +1054,13 @@ describe("api", () => {
     const csPace = t0.cs.latest.paceSecPerKm;
     expect(t0.cs.latest.zones.firstThreshold.pace).toBe(Math.round(1000 / (t0.cs.latest.csMps * 0.823)));
 
-    // Garmin-style threshold faster than CS gets flagged in trends.
-    await app.request("/api/thresholds", json({ effectiveDate: "2026-11-02", paceSecPerKm: csPace - 30, hr: 170 }));
+    // Garmin-style threshold faster than CS gets flagged in trends. Dated yesterday, so it is the newest one: the demo's own
+    // thresholds are seeded relative to today and would win over a fixed date as time passes.
+    const thrDay = addDays(todayIn("UTC"), -1);
+    await app.request("/api/thresholds", json({ effectiveDate: thrDay, paceSecPerKm: csPace - 30, hr: 170 }));
     const t1 = await get<CsRes>("/api/trends");
     expect(t1.cs.latest.comparison?.status).toBe("above_cs");
-    await app.request("/api/thresholds", json({ effectiveDate: "2026-11-02", paceSecPerKm: csPace + 18, hr: 170 }));
+    await app.request("/api/thresholds", json({ effectiveDate: thrDay, paceSecPerKm: csPace + 18, hr: 170 }));
     const t2 = await get<CsRes>("/api/trends");
     expect(t2.cs.latest.comparison).toEqual({ gapSecPerKm: 18, status: "consistent" });
 
@@ -1456,6 +1458,8 @@ describe("period stats", () => {
     const race = (await (await a.request("/api/races", json({ name: "Goal race", date: addDays(today, 40), distanceKm: 42.195, goalSeconds: 12660, priority: "A" }))).json() as { id: number }[])[0];
     addRun(db, "r:old", old, 600, 290, 165);
     addRun(db, "r:new", recent, 600, 290, 165);
+    // Named as threshold, as an easy-zone run never fills a threshold session by size alone (shared/matching.ts).
+    db.$client.prepare("update activities set name = 'Tröskel' where id = 'r:new'").run();
     await a.request("/api/workouts", json({ date: recent, type: "threshold", distanceKm: 2 }));
     await a.request("/api/workouts", json({ date: addDays(recent, 1), type: "long", distanceKm: 20 }));
 
