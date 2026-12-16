@@ -1,0 +1,5 @@
+assets/
+build/
+.venv/
+prototype/mh.json
+prototype/muscles.png

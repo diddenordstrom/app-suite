@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muskelkarta i 3D</title>
+<meta name="claude:search" content="Interactive 3D prototype of a human mannequin whose trained muscle groups glow orange after a workout. Pick a gym template or a running session, watch a scan light up the muscles, drag to rotate and tap a muscle to see its name. Dark fitness-app look, like a post-workout muscle heat map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#141414;--panel:#1d1d1d;--line:#2c2c2c;--ink:#f0f0f0;--mute:#9a9a9a;--hot:#ff6a1f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:100vh}
+#stage{position:relative;min-height:100vh;background:radial-gradient(60% 55% at 50% 45%,#262220 0%,#141414 70%)}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
+.head{position:absolute;left:24px;top:20px;right:24px;pointer-events:none}
+.kick{color:var(--hot);font-weight:600;font-size:14px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:4px 0 6px;font-weight:800;letter-spacing:-.02em}
+.meta{color:var(--mute);font-size:15px}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px;pointer-events:none}
+#tip{position:absolute;pointer-events:none;background:#000d;border:1px solid #ff6a1f55;padding:5px 12px;border-radius:10px;font-size:14px;display:none;white-space:nowrap}
+.views{position:absolute;left:16px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-size:15px;color:var(--ink);background:#262626;border:1px solid var(--line);border-radius:22px;min-height:44px;padding:0 16px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#1a0d05;font-weight:600}
+.views button[aria-pressed=true]{background:#262626;color:var(--ink);border-color:var(--hot);font-weight:400}
+aside{background:var(--panel);padding:24px 20px;border-left:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+h2{font-size:15px;font-weight:600;margin:24px 0 8px;color:var(--mute)}
+.stats{display:flex;gap:28px;margin:18px 0 4px}
+.stats b{display:block;font-size:30px;line-height:1.1;font-weight:800}
+.stats span{color:var(--mute);font-size:13px}
+ol{margin:0;padding:0;list-style:none}
+ol li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+ol li span:last-child{color:var(--mute);white-space:nowrap}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr);align-items:center;gap:10px;font-size:14px;width:100%;min-height:34px;padding:0 6px;margin:0 -6px;border-radius:8px;background:none;border:0;text-align:start}
+.bar:hover,.bar.on{background:#ffffff0d}
+.bar i{display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,#c98a4b,var(--hot))}
+.bar i.sec{background:#7a5a3e}
+.note{color:var(--mute);font-size:13px;margin-top:22px}
+@media(max-width:860px){main{grid-template-columns:1fr}#stage{min-height:0;height:72vh}aside{border-left:0;border-top:1px solid var(--line)}.head{left:16px;top:14px}}
+</style>
+</head>
+<body>
+<main>
+  <div id="stage">
+    <canvas id="c" aria-label="3D-kropp där tränade muskler lyser orange"></canvas>
+    <div id="load">Laddar kroppen…</div>
+    <div class="head"><div class="kick" id="kick">Gym A · 45 min</div><h1 id="title">Ben och prevention</h1><div class="meta" id="meta"></div></div>
+    <div id="tip"></div>
+    <div class="views">
+      <button id="front">Fram</button><button id="back">Bak</button><button id="spin" aria-pressed="true">Snurra</button>
+    </div>
+  </div>
+  <aside>
+    <div class="chips" id="chips"></div>
+    <div class="stats"><div><b id="nGroups">0</b><span>muskelgrupper</span></div><div><b id="nSets">0</b><span>set</span></div><div><b id="nMin">0</b><span>minuter</span></div></div>
+    <h2>Belastning</h2>
+    <div id="bars"></div>
+    <h2>Passet</h2>
+    <ol id="list"></ol>
+    <p class="note">Prototyp med exempelpass: Fartleks gymmallar A, B, F och C med första övningsvalet i varje slot, och ett intervallpass. Kroppen är en manlig MakeHuman-modell (CC0); musklerna är ritade som en heltäckande karta framifrån och bakifrån och projicerade på den. Tryck på en muskel eller en rad för att markera den.</p>
+  </aside>
+</main>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+{
+const NAMES={quads:'Framsida lår',hams:'Baksida lår',glutes:'Säte',abd:'Höftutsida',add:'Insida lår',calves:'Vader',tib:'Smalben',abs:'Mage',obl:'Sneda magmuskler',lowback:'Ländrygg',chest:'Bröst',fdelt:'Främre axel',sdelt:'Sidoaxel',rdelt:'Bakre axel',biceps:'Biceps',triceps:'Triceps',fore:'Underarmar',upback:'Övre rygg',lats:'Lats'};
+const PATTERN={
+  knee_single:[['quads','glutes'],['hams','add','abd']],knee_double:[['quads','glutes'],['add','lowback']],
+  hinge:[['hams','glutes'],['lowback','upback','fore']],hamstring:[['hams'],['calves']],quad:[['quads'],[]],calf:[['calves'],[]],
+  hip_abd:[['abd'],['glutes']],hip_add:[['add'],['obl']],core:[['abs','obl'],[]],shin:[['tib'],[]],knee_control:[['quads','glutes'],['abd']],
+  push:[['chest','fdelt','triceps'],[]],pull_v:[['lats','biceps'],['upback','rdelt','fore']],pull_h:[['upback','lats'],['biceps','rdelt','fore']],
+  shoulder:[['fdelt','sdelt'],['triceps','upback']],biceps:[['biceps'],['fore']],triceps:[['triceps'],[]],
+};
+const SESSIONS=[
+  {id:'A',name:'Gym A',title:'Ben och prevention',min:45,ex:[['Bulgarisk utfallsböj','knee_single',3,'8–10'],['Raka marklyft','hinge',3,'8–10'],['Sittande lårcurl','hamstring',3,'10–12'],['Sittande tåhävning','calf',3,'12–15'],['Abduktionsmaskin','hip_abd',3,'12–15'],['Pallof press','core',3,'10–12']]},
+  {id:'B',name:'Gym B',title:'Överkropp',min:45,ex:[['Bänkpress','push',3,'5–8'],['Chins','pull_v',3,'6–10'],['Sittande rodd','pull_h',3,'8–12'],['Axelpress','shoulder',3,'8–12'],['Hantelcurl','biceps',3,'8–12'],['Triceps pushdown','triceps',3,'8–12']]},
+  {id:'F',name:'Gym F',title:'Helkropp',min:50,ex:[['Bulgarisk utfallsböj','knee_single',3,'8–10'],['Raka marklyft','hinge',3,'8–10'],['Sittande tåhävning','calf',3,'12–15'],['Abduktionsmaskin','hip_abd',3,'12–15'],['Bänkpress','push',3,'6–10'],['Sittande rodd','pull_h',3,'8–12']]},
+  {id:'C',name:'Gym C',title:'Skonsamt',min:30,ex:[['Step-down','knee_control',3,'8–12'],['Väggsittning','quad',3,'30–45 s'],['Tibialis-lyft','shin',3,'12–15'],['Copenhagen-planka','hip_add',3,'20–30 s'],['Sittande tåhävning','calf',3,'12–15'],['Dead bug','core',3,'10–12']]},
+  {id:'R',name:'Intervaller',title:'6 × 3 min tröskel',min:50,run:{calves:1,quads:.8,glutes:.75,hams:.7,abd:.45,tib:.4,add:.3,abs:.3,obl:.2},
+    steps:[['Uppvärmning','15 min lugnt'],['6 × 3 min','tröskelfart, 90 s vila'],['Nedjogg','10 min']]},
+];
+function loads(s){
+  if(s.run)return{...s.run};
+  const L={};
+  for(const[,p,sets]of s.ex){const[pri,sec]=PATTERN[p];pri.forEach(m=>L[m]=(L[m]||0)+sets);sec.forEach(m=>L[m]=(L[m]||0)+sets*.4)}
+  const max=Math.max(...Object.values(L));for(const k in L)L[k]/=max;return L;
+}
+
+const stage=document.getElementById('stage'),canvas=document.getElementById('c'),loadEl=document.getElementById('load');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0x151413,1);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x151413);
+const camera=new THREE.PerspectiveCamera(30,1,.05,40);
+const controls=new OrbitControls(camera,canvas);
+controls.enableDamping=true;controls.enablePan=false;controls.minDistance=1.4;controls.maxDistance=6.5;
+controls.minPolarAngle=.35;controls.maxPolarAngle=1.85;controls.autoRotateSpeed=1.1;controls.autoRotate=!reduced;
+
+// floor glow
+const floor=new THREE.Mesh(new THREE.CircleGeometry(.9,64),new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+  uniforms:{uTime:{value:0}},
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 vUv;uniform float uTime;void main(){float r=length(vUv-.5)*2.;
+    float disc=smoothstep(1.,.0,r)*.35;float ring=exp(-pow((r-.62)/.012,2.))*.5;float shadow=smoothstep(.32,0.,r)*.5;
+    vec3 c=vec3(.16,.13,.11)*disc+vec3(1.,.42,.12)*ring*.35;gl_FragColor=vec4(c,disc+ring*.3+shadow*.0);}`}));
+floor.rotation.x=-Math.PI/2;floor.position.y=.001;scene.add(floor);
+
+const G=20;
+const uni={uHeat:{value:new Array(G).fill(0)},uPrev:{value:new Array(G).fill(0)},uScan:{value:3},uTime:{value:0},uHover:{value:-1}};
+const muscleTex=new THREE.TextureLoader().load('muscles.png',t=>{const c=document.createElement('canvas');c.width=t.image.width;c.height=t.image.height;
+  const x=c.getContext('2d');x.drawImage(t.image,0,0);texData={w:c.width,h:c.height,d:x.getImageData(0,0,c.width,c.height).data}});
+let texData=null;
+muscleTex.magFilter=muscleTex.minFilter=THREE.LinearFilter;muscleTex.generateMipmaps=false;muscleTex.colorSpace=THREE.NoColorSpace;
+uni.uTex={value:muscleTex};
+const bodyMat=new THREE.ShaderMaterial({uniforms:uni,
+  vertexShader:`
+    varying vec3 vN;varying vec3 vV;varying vec2 vUv;varying float vY;
+    void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);vUv=uv;vY=position.y;gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`
+    uniform sampler2D uTex;uniform float uHeat[${G}];uniform float uPrev[${G}];uniform float uScan;uniform float uTime;uniform float uHover;
+    varying vec3 vN;varying vec3 vV;varying vec2 vUv;varying float vY;
+    vec3 lin(vec3 c){return pow(c,vec3(2.2));}
+    void main(){
+      vec2 ts=vec2(2048.);vec4 tn=texture2D(uTex,(floor(vUv*ts)+.5)/ts);float gid=floor(tn.r*255.+.5);float cov=texture2D(uTex,vUv).g;
+      float hn=0.,hp=0.;
+      for(int i=1;i<${G};i++){if(abs(float(i)-gid)<.5){hn=uHeat[i];hp=uPrev[i];}}
+      float f=1.-smoothstep(uScan-.12,uScan,vY);
+      float h=mix(hp,hn,f)*cov;
+      vec3 n=normalize(vN),v=normalize(vV);
+      float key=max(dot(n,normalize(vec3(.5,.6,.8))),0.),fill=max(dot(n,normalize(vec3(-.7,.2,.3))),0.),top=n.y*.5+.5;
+      float fres=pow(1.-max(dot(n,v),0.),2.5);
+      vec3 base=mix(lin(vec3(.12)),lin(vec3(.3)),cov);
+      vec3 lit=base*(.3+.85*key+.25*fill+.2*top)+lin(vec3(.55,.6,.7))*fres*.3;
+      if(h>.001){
+        vec3 warm=mix(lin(vec3(.85,.55,.3)),lin(vec3(1.,.38,.08)),smoothstep(.3,1.,h));
+        float pulse=1.+.12*sin(uTime*2.2-vY*5.);
+        vec3 hot=warm*(.4+.7*key+.2*top)+warm*(.25+fres*1.3)*h*pulse;
+        lit=mix(lit,hot,smoothstep(0.,.25,h));
+      }
+      float hov=step(abs(gid-uHover),.1)*step(.5,gid)*cov;
+      lit+=vec3(1.,.75,.5)*hov*(.12+fres*.35);
+      lit+=lin(vec3(1.,.55,.25))*exp(-pow((vY-uScan)/.01,2.))*1.6;
+      gl_FragColor=vec4(lit,1.);}`});
+
+let mesh=null;
+async function loadBody(){
+  const res=await fetch('mh.json');const total=+res.headers.get('content-length')||470000;
+  const reader=res.body.getReader();const chunks=[];let got=0;
+  for(;;){const{done,value}=await reader.read();if(done)break;chunks.push(value);got+=value.length;loadEl.textContent=`Laddar kroppen… ${Math.min(99,Math.round(got/total*100))} %`}
+  const raw=new Uint8Array(got);let o=0;for(const c of chunks){raw.set(c,o);o+=c.length}
+  const meta=JSON.parse(new TextDecoder().decode(raw));
+  const bin=atob(meta.data),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+  const ab=buf.buffer,V=meta.views,n=meta.count;
+  const qp=new Int16Array(ab,V.position[0],V.position[1]),qn=new Int8Array(ab,V.normal[0],V.normal[1]),qu=new Uint16Array(ab,V.uv[0],V.uv[1]);
+  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2);
+  for(let i=0;i<n*3;i++){const a=i%3;pos[i]=meta.min[a]+(qp[i]+32768)/65535*(meta.max[a]-meta.min[a]);nor[i]=qn[i]/127}
+  for(let i=0;i<n*2;i++)uv[i]=qu[i]/65535;
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+  geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  geo.setIndex(new THREE.BufferAttribute(meta.index32?new Uint32Array(ab,V.index[0],V.index[1]):new Uint16Array(ab,V.index[0],V.index[1]),1));
+  geo.computeBoundingSphere();
+  mesh=new THREE.Mesh(geo,bodyMat);scene.add(mesh);
+  mesh.userData.groups=meta.groups;
+  loadEl.remove();
+  show(current,true);
+}
+
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.55,.6,.42);composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// UI
+const ID=g=>mesh?mesh.userData.groups.indexOf(g):-1;
+const chips=document.getElementById('chips');
+chips.innerHTML=SESSIONS.map(s=>`<button data-id="${s.id}">${s.name}</button>`).join('');
+let current='A',scanT=-1,hoverPinned=-1;
+function show(id,intro){
+  current=id;const s=SESSIONS.find(x=>x.id===id),L=loads(s);
+  chips.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));
+  document.getElementById('kick').textContent=`${s.name} · ${s.min} min`;
+  document.getElementById('title').textContent=s.title;
+  const entries=Object.entries(L).sort((a,b)=>b[1]-a[1]);
+  document.getElementById('meta').textContent=`Mest: ${entries.slice(0,3).map(([g])=>NAMES[g].toLowerCase()).join(', ')}`;
+  document.getElementById('nGroups').textContent=entries.length;
+  document.getElementById('nSets').textContent=s.ex?s.ex.reduce((a,e)=>a+e[2],0):'–';
+  document.getElementById('nMin').textContent=s.min;
+  document.getElementById('bars').innerHTML=entries.map(([g,v])=>`<button class="bar" data-g="${g}"><span>${NAMES[g]}</span><i class="${v<.5?'sec':''}" style="width:${Math.max(4,Math.round(v*100))}%"></i></button>`).join('');
+  document.getElementById('list').innerHTML=s.run?s.steps.map(([a,b])=>`<li><span>${a}</span><span>${b}</span></li>`).join(''):s.ex.map(([n,,sets,reps])=>`<li><span>${n}</span><span>${sets} × ${reps}</span></li>`).join('');
+  if(!mesh)return;
+  uni.uPrev.value=intro?new Array(G).fill(0):uni.uHeat.value.slice();
+  const next=new Array(G).fill(0);for(const[g,v]of entries)next[ID(g)]=v;
+  uni.uHeat.value=next;
+  scanT=reduced?-1:0;uni.uScan.value=reduced?3:-.1;
+}
+chips.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.id!==current)show(b.dataset.id)});
+document.getElementById('bars').addEventListener('click',e=>{const b=e.target.closest('.bar');if(!b)return;pin(b.dataset.g)});
+function pin(g){
+  const id=ID(g);hoverPinned=hoverPinned===id?-1:id;uni.uHover.value=hoverPinned;
+  document.querySelectorAll('.bar').forEach(b=>b.classList.toggle('on',ID(b.dataset.g)===hoverPinned));
+}
+
+// camera
+const target=new THREE.Vector3(0,.88,0);controls.target.copy(target);
+let fly=reduced?null:{t:0,from:new THREE.Vector3(1.9,1.6,2.2),to:new THREE.Vector3(0,1.05,4.6)};
+camera.position.copy(reduced?new THREE.Vector3(0,1.05,4.6):fly.from);
+const spin=document.getElementById('spin');spin.setAttribute('aria-pressed',controls.autoRotate);
+spin.onclick=()=>{controls.autoRotate=!controls.autoRotate;spin.setAttribute('aria-pressed',controls.autoRotate)};
+function face(back){fly=null;controls.autoRotate=false;spin.setAttribute('aria-pressed',false);
+  const r=camera.position.distanceTo(target);camera.position.set(0,1.05,back?-r:r);controls.update()}
+document.getElementById('front').onclick=()=>face(false);
+document.getElementById('back').onclick=()=>face(true);
+controls.addEventListener('start',()=>{fly=null});
+
+// picking
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),tip=document.getElementById('tip');
+function pick(e){
+  if(!mesh||!texData)return null;const r=canvas.getBoundingClientRect();
+  ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
+  const hit=ray.intersectObject(mesh)[0];if(!hit||!hit.uv)return null;
+  const x=Math.min(texData.w-1,Math.round(hit.uv.x*(texData.w-1))),y=Math.min(texData.h-1,Math.round((1-hit.uv.y)*(texData.h-1)));
+  const k=(y*texData.w+x)*4,g=texData.d[k];
+  return g>0&&texData.d[k+1]>60?mesh.userData.groups[g]:null;
+}
+canvas.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse')return;
+  const g=pick(e),r=canvas.getBoundingClientRect();
+  uni.uHover.value=g?ID(g):hoverPinned;
+  if(g){tip.textContent=NAMES[g];tip.style.display='block';tip.style.left=(e.clientX-r.left+14)+'px';tip.style.top=(e.clientY-r.top+10)+'px'}else tip.style.display='none';
+});
+let down=null;
+canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+canvas.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+  const g=pick(e),r=canvas.getBoundingClientRect();
+  if(g){pin(g);tip.textContent=NAMES[g];tip.style.display='block';tip.style.left=(e.clientX-r.left+14)+'px';tip.style.top=(e.clientY-r.top-34)+'px'}
+  else{tip.style.display='none';if(hoverPinned>=0)pin(mesh.userData.groups[hoverPinned])}
+});
+canvas.addEventListener('pointerleave',()=>{tip.style.display='none';uni.uHover.value=hoverPinned});
+
+const ro=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);composer.setSize(w,h);
+  camera.aspect=w/h;camera.fov=w/h<.75?38:30;camera.updateProjectionMatrix()});
+ro.observe(stage);
+
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),.05);uni.uTime.value+=dt;
+  if(scanT>=0){scanT+=dt;const k=Math.min(scanT/1.4,1);uni.uScan.value=-.1+(1-Math.pow(1-k,3))*2.05;if(k>=1){scanT=-1;uni.uScan.value=3}}
+  if(fly){fly.t=Math.min(fly.t+dt/2.2,1);const k=1-Math.pow(1-fly.t,3);camera.position.lerpVectors(fly.from,fly.to,k);if(fly.t>=1)fly=null}
+  controls.update();composer.render();
+});
+show('A');
+loadBody().catch(e=>{loadEl.textContent='Kunde inte ladda kroppen.';console.error(e)});
+}
+</script>
+</body>
+</html>
