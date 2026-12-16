@@ -19,13 +19,15 @@ Two ideas for making a finished run worth opening the app for, mocked on a canva
   - Nothing is shown when no run came in, when there is no race ahead, or when the target race changed during the sync.
 - **Where the bid lives:** Framsteg first (decided 2026-12-16), not Idag. The card sits at the top of Utveckling's "Blir jag snabbare?" with the curve, and **its green change follows the range chosen there** (3 months, 6 months, a year, all), as far back as the weekly bid history goes (26 weeks), the same "since" line the other cards use. The reveal's "faster than before" is a different comparison (before and after one sync) and is worded as such. Later, maybe: a small Idag card with a fixed period, and a "this run changed" section on the run's own page so the reveal is not lost when the sheet is closed.
 
-## Built so far
+## Built
 
-`server/reveal.ts` takes the bid before and after a manual sync and `POST /sync` returns it as `reveal`; `client/reveal.tsx` is the sheet. The bid card on Utveckling comes from `bid` in `/trends`; `shared/bid.ts` picks the start of the window.
+- **Reveal sheet** after a button-pressed sync (`server/reveal.ts`, `POST /sync` returns `reveal`; `client/reveal.tsx`): the bid and its change, personal bests over 1 km and up, a badge when the run is the longest in four weeks or more (or on record, from 10 km and five earlier runs), and fitness (CTL) when its rounded value moved.
+- **Bid card** on Utveckling from `bid` in `/trends`, change following the range (`shared/bid.ts`).
+- **"This run changed"** on the run's own page, from `changes` in `GET /activities/:id`. It recomputes bests and the badge from stored efforts (`shared/runchanges.ts`), so it matches the sheet; the bid is left out there, since the history is weekly and says nothing about one run.
 
 ## Next
 
-Personal bests, form change and a badge ("longest run in six weeks") as further rows in the sheet; the run-page section and, maybe, an Idag card.
+An Idag card with a fixed period, if Utveckling's card turns out not to be enough. A "form" row (TSB) was passed over for the sheet in favour of fitness, which moves slowly enough to be a fair "went up".
 
 ## Passed over
 

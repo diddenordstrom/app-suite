@@ -96,6 +96,8 @@ export interface ActivityDetail {
   /** The pair the run was done in, and the pairs to choose from (the runner's own, not retired, plus the run's own) with their km. */
   shoe: { id: string | null; options: { id: string; name: string; km: number }[] };
   /** The run's best efforts (fastest time per distance, best distance per duration) with where each starts, s into the activity. */
+  /** Personal bests and a long-run badge this run earned (docs/decisions/fartlek-race-bid-reveal.md). */
+  changes: { pbs: import("@/shared/runchanges").Pb[]; longest: import("@/shared/runchanges").Longest | null } | null;
   efforts: { distances: { distanceM: number; timeS: number; startS: number; gapTimeS: number | null; fine: boolean }[]; durations: { durationS: number; distanceM: number; startS: number }[] };
   /** The workout this run counts for; `match` when it has steps. */
   planned: { workout: Workout; match: StepMatchResult | null; suggestion: StreamSuggestion | null } | null;

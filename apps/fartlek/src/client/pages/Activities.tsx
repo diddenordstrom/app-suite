@@ -12,6 +12,7 @@ import { Badge, BarChart, BusyButton, Button, Card, cn, CardTitle, EmptyState, E
 import { EasyBadge, activityTypeName, fmtDay, painArea } from "../bits";
 import { locale, t } from "../i18n";
 import type { ActivityDetail, ActivityRow } from "../types";
+import { RunChanges } from "../reveal";
 import { Curves } from "../curves";
 import { RunShoe } from "../shoecard";
 import { WeatherCard } from "../weatheraddon";
@@ -232,6 +233,7 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
   return (
     <>
       <ErrorText>{flagError ?? retry.error ?? delPain.error}</ErrorText>
+      <RunChanges changes={data.changes} />
       {data.candidate && <RaceQuestion activityId={a.id} candidate={data.candidate} avgHr={a.avgHr} thresholdHr={data.estimate?.hr ?? null} onDone={reload} />}
 
       <Card className={cn("grid grid-cols-2 gap-4 sm:grid-cols-3", data.kcal != null ? "lg:grid-cols-7" : "lg:grid-cols-6")}>

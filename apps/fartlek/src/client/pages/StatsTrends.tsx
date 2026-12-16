@@ -334,10 +334,10 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
         {bid && (
           <WatchOnly light={light}><ChartCard data-tour="trends-bid" title={t("bid.title")} sub={t("bid.sub", { name: bid.name, date: dayMonth(bid.date) })}
             headline={{
-              label: t("bid.now"), value: fmtClock(bid.seconds),
+              label: t("bid.now"), value: <span className="text-4xl">{fmtClock(bid.seconds)}</span>,
               context: bidChange ? <Change from={bidChange.from} to={bid.seconds} better="down" fmt={(d) => bidSpan(d)} since={bidChange.since} /> : undefined,
             }}>
-            <LineChart height={150} invert yTime {...chart} yFormat={(v) => fmtClock(v)} emptyText={t("bid.empty")}
+            <LineChart height={150} invert yTime {...chart} yFormat={(v) => `${Math.floor(v / 3600)}:${String(Math.round((v % 3600) / 60) % 60).padStart(2, "0")}`} emptyText={t("bid.empty")}
               series={[{ key: "bid", label: t("bid.title"), color: "var(--metric-pace)", dots: true, points: bidPoints }]} />
           </ChartCard></WatchOnly>
         )}

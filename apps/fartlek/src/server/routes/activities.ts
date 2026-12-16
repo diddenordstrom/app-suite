@@ -12,7 +12,8 @@ import { DETAIL_VERSION, garminProviderFor } from "../sync";
 import { importFit, MAX_FIT_BYTES } from "../fitimport";
 import { importAppleDays, importAppleWorkouts, MAX_APPLE_BATCH, MAX_APPLE_DAYS } from "../appleimport";
 import { ensureWeather, getWeather } from "../weather";
-import { effortsOfRun } from "../efforts";
+import { effortsOfRun, listDistanceEfforts, listRunSummaries } from "../efforts";
+import { longestOf, pbsOf } from "../../shared/runchanges";
 import * as shoes from "../shoes";
 import { afterResult, raceCandidate } from "../races";
 import { thresholdOn, intervalLaps, judgedPace, lapPace, rangeCheck, withGap } from "../../shared/threshold";
@@ -211,6 +212,7 @@ export function activityRoutes(db: Db, config: Config) {
       durability: a.isRun ? durability(stream) : null,
       weather: getWeather(db, ctx.userId, a.id),
       efforts: effortsOfRun(db, ctx.userId, a.id),
+      changes: a.isRun ? { pbs: pbsOf(a.id, a.date, listDistanceEfforts(db, ctx.userId)), longest: longestOf(a, listRunSummaries(db, ctx.userId)) } : null,
       shoe: shoes.runShoeChoice(db, ctx.userId, a.id),
       planned: plannedFor(ctx, a),
       ...raceCandidate(ctx, a.id),

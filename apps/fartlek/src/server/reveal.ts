@@ -4,14 +4,19 @@
  */
 import type { Db } from "./db";
 import * as repo from "./repo";
-import { ctxFor } from "./analysis";
+import { ctxFor, loadSeries } from "./analysis";
+import { ensureEfforts, listDistanceEfforts, listRunSummaries } from "./efforts";
+import { longestOf, pbsOf, type Longest, type Pb } from "../shared/runchanges";
 import { perfData, racePrediction, type PerfData } from "./performance";
 import type { Ctx } from "./analysis";
 import type { ISODate } from "../shared/dates";
 import type { Race } from "../shared/types";
 
 export interface Bid { raceId: number; name: string; distanceKm: number; seconds: number }
-export interface Reveal { bid: Bid & { before: number; deltaS: number } }
+export interface BidChange extends Bid { before: number; deltaS: number }
+export interface Reveal { bid: BidChange | null; pbs: Pb[]; longest: Longest | null; fitness: { before: number; after: number } | null }
+/** What is compared across a sync: the bid and the fitness (CTL). */
+export interface Snapshot { bid: Bid | null; ctl: number | null }
 
 /** The race the bid is for: the next A race, else the next race of any priority. */
 export function bidRace<R extends Pick<Race, "date" | "priority">>(races: R[], today: ISODate): R | null {
@@ -28,9 +33,29 @@ export function raceBid(db: Db, userId: number): Bid | null {
 }
 
 /** Null unless both bids are for the same race: a changed target race says nothing about the runs. */
-export function buildReveal(before: Bid | null, after: Bid | null): Reveal | null {
+export function bidChange(before: Bid | null, after: Bid | null): BidChange | null {
   if (!before || !after || before.raceId !== after.raceId) return null;
-  return { bid: { ...after, before: before.seconds, deltaS: after.seconds - before.seconds } };
+  return { ...after, before: before.seconds, deltaS: after.seconds - before.seconds };
+}
+
+export function snapshot(db: Db, userId: number): Snapshot {
+  const ctx = ctxFor(db, userId);
+  return { bid: raceBid(db, userId), ctl: loadSeries(ctx, 2).at(-1)?.ctl ?? null };
+}
+
+/** Everything the runs of a sync changed, against the snapshot taken before it. Null when there is nothing to show. */
+export function revealOf(db: Db, userId: number, before: Snapshot, newRunIds: string[]): Reveal | null {
+  ensureEfforts(db, userId); // the new runs' efforts, so the bid and the bests see them
+  const after = snapshot(db, userId);
+  const runs = newRunIds.flatMap((id) => repo.getActivity(db, userId, id) ?? []);
+  const all = listDistanceEfforts(db, userId);
+  const best = new Map<number, Pb>();
+  for (const a of runs) for (const pb of pbsOf(a.id, a.date, all)) if (!best.has(pb.distanceM) || pb.timeS < best.get(pb.distanceM)!.timeS) best.set(pb.distanceM, pb);
+  const top = [...runs].sort((x, y) => y.distanceM - x.distanceM)[0];
+  const longest = top ? longestOf(top, listRunSummaries(db, userId)) : null;
+  const fitness = before.ctl != null && after.ctl != null && Math.round(before.ctl) !== Math.round(after.ctl) ? { before: Math.round(before.ctl), after: Math.round(after.ctl) } : null;
+  const reveal: Reveal = { bid: bidChange(before.bid, after.bid), pbs: [...best.values()].sort((x, y) => x.distanceM - y.distanceM), longest, fitness };
+  return reveal.bid || reveal.pbs.length || reveal.longest || reveal.fitness ? reveal : null;
 }
 
 /** The bid card on Utveckling: the next race, the bid now and its weekly history. Null without a race ahead or a bid. */

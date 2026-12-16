@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bidRace, buildReveal } from "./reveal";
+import { bidRace, bidChange } from "./reveal";
 import type { Race } from "../shared/types";
 
 type R = Pick<Race, "id" | "date" | "priority">;
@@ -17,10 +17,10 @@ describe("race bid reveal", () => {
     expect(bidRace([] as R[], "2026-12-16")).toBeNull();
   });
   it("reports the change in seconds, negative when faster", () => {
-    expect(buildReveal(bid(1, 11715), bid(1, 11692))?.bid).toMatchObject({ before: 11715, seconds: 11692, deltaS: -23 });
+    expect(bidChange(bid(1, 11715), bid(1, 11692))).toMatchObject({ before: 11715, seconds: 11692, deltaS: -23 });
   });
   it("gives nothing when the race changed or a bid is missing", () => {
-    expect(buildReveal(bid(1, 100), bid(2, 90))).toBeNull();
-    expect(buildReveal(null, bid(1, 90))).toBeNull();
+    expect(bidChange(bid(1, 100), bid(2, 90))).toBeNull();
+    expect(bidChange(null, bid(1, 90))).toBeNull();
   });
 });
