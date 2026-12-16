@@ -9,6 +9,7 @@ import { watchZonesFromFit } from "../providers/fit";
 import { garminRelay, type SyncRunner } from "../sync";
 import { loadDemoData } from "../seed";
 import { exportUserData } from "../export";
+import { buildReveal, raceBid } from "../reveal";
 import { parseSettings } from "../../shared/types";
 import { daysBetween, todayIn } from "../../shared/dates";
 import { fitCriticalSpeed, fromThreeMinute, MAX_EFFORT_S, MIN_EFFORT_S, type CriticalSpeed, type Effort } from "../../shared/criticalspeed";
@@ -180,11 +181,14 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
     const userId = uid(c);
     const auto = c.req.query("auto") === "1";
     if (auto && !syncer.isSyncing(userId) && !syncer.autoDue(userId)) return c.json({ skipped: true });
+    const before = auto ? null : raceBid(db, userId); // the reveal is for a sync you pressed, not a visit's own
     const running = syncer.run(userId);
     if (!running) throw new BadRequest("Connect Garmin or intervals.icu in Settings first");
     const out = await running;
     // Not 502: Cloudflare swaps an origin 502 for its own HTML page and the message is lost.
-    return out.ok ? c.json(out.result) : c.json({ error: out.error }, 424);
+    if (!out.ok) return c.json({ error: out.error }, 424);
+    const reveal = before && out.result.newRuns.length ? buildReveal(before, raceBid(db, userId)) : null;
+    return c.json(reveal ? { ...out.result, reveal } : out.result);
   });
 
   /** Fill the account with generated training, a plan and races so the app can be tried without Garmin. */

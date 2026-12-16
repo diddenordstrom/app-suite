@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-16 · decision · Fartlek: race bid and a reveal after a manual sync ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek Wrapped: six steps in six weeks ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: Framsteg opens on Utveckling ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: Idag's week reads done against the plan so far ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-15 · decision · Fartlek: the week editor asks three questions ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: Skapa block's week step asks three questions ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek Wrapped: twelve runner kinds, ranked, with "you also matched" ([log/2026-12.md](log/2026-12.md))
-- 2026-12-15 · decision · Fartlek: Framsteg reads done against the plan so far ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -79,6 +79,7 @@
 - [Fartlek starts the block after a 10 km+ race with recovery weeks gated by days since the race](decisions/fartlek-post-race-recovery.md): After an A or B race of 10 km or longer the next block's first weeks get a new `recovery` role (volume as a share of the pre-race peak, distance and priority decide how many), quality returns by day gates in the order strides, threshold, intervals; the 14-day refusal goes; built 2026-11-24 from the step-by-step build plan _(decision · accepted · 2026-12-10)_
 - [Fartlek's notification after a run: not built, since it would mean polling the source](decisions/fartlek-post-run-push.md): A Runna-style push when a run comes in ("Bra pass, enligt plan", opening the run) was built and then dropped before merging, because Fartlek only learns of a run by asking Garmin or intervals.icu, and the owner doesn't want the server polling for it _(decision · accepted · 2026-12-12)_
 - [Fartlek privacy: what is stored, export and account deletion](decisions/fartlek-privacy.md): Settings explains in plain words what Fartlek stores (health data under the GDPR), why and on what basis, and gives the runner export (a ZIP), deletion of training data and deletion of the whole account _(decision · accepted · 2026-12-14)_
+- [Fartlek race bid and the reveal after a sync](decisions/fartlek-race-bid-reveal.md): The race bid as a number that moves after every run, and the sheet shown after a sync you press; what is built, what comes next, what was passed over _(decision · accepted · 2026-12-16)_
 - [Fartlek plans the weeks up to an A or B race backwards (peak builds, then a two-week taper)](decisions/fartlek-race-blocks.md): Spec for race-mode block planning: from the race date, two taper weeks, up to three build weeks before them, a lighter week ahead of those, and the base engine's guards kept; replaces the "race within 16 weeks refuses" rule _(decision · accepted · 2026-12-07)_
 - [Fartlek race catalogue: classic races written by hand, picked in the wizard and on Races](decisions/fartlek-race-catalog.md): No open race calendar API exists (RaceID, Svensk Friidrott), so Fartlek ships a hand-written list of classic Nordic races with the dates their organisers have published; searching it fills name, distance and date _(decision · accepted · 2026-12-11)_
 - [Fartlek's race-day form window is in % of fitness, 5–35 %, like every other form band](decisions/fartlek-race-form-pct.md): The taper search, the block dialog's race-day card, the simulator and the compare page read race-day form as a share of fitness (formPct), not points; the window is +5 to +35 %, because the shallow end of the taper range lands steady runners at 16–33 % and runners of 100–130 km a week could never land the old 5–20 points _(decision · accepted · 2026-12-10)_
