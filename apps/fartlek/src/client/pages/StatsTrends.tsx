@@ -335,7 +335,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
 
       <Section q="speed">
         {bid && (
-          <WatchOnly light={light}><ChartCard data-tour="trends-bid" title={t("bid.title")} sub={bid.key === data.bid?.raceKey && data.bid.race ? t("bid.sub", { name: data.bid.race.name, date: dayMonth(data.bid.race.date) }) : t("bid.subDist", { dist: bidLabel(bid.key) })}
+          <WatchOnly light={light}><ChartCard data-tour="trends-bid" title={t("bid.title")} info={<div className="flex flex-col gap-2"><p>{t("bid.info.intro")}</p><p>{t("bid.info.short")}</p><p>{t("bid.info.half")}</p><p>{t("bid.info.marathon")}</p><p>{t("pred.modelBetween")}</p><p>{t("bid.info.caveat")}</p></div>} sub={bid.key === data.bid?.raceKey && data.bid.race ? t("bid.sub", { name: data.bid.race.name, date: dayMonth(data.bid.race.date) }) : t("bid.subDist", { dist: bidLabel(bid.key) })}
             headline={{
               label: t("bid.now"), value: <span className="text-4xl">{fmtClock(bid.seconds)}</span>,
               context: bidChange ? <Change from={bidChange.from} to={bid.seconds} better="down" fmt={(d) => bidSpan(d)} since={bidChange.since} /> : undefined,

@@ -22,7 +22,7 @@ Two ideas for making a finished run worth opening the app for, mocked on a canva
 ## Built
 
 - **Reveal sheet** after a button-pressed sync (`server/reveal.ts`, `POST /sync` returns `reveal`; `client/reveal.tsx`): the bid and its change, personal bests over 1 km and up, a badge when the run is the longest in four weeks or more (or on record, from 10 km and five earlier runs), and fitness (CTL) when its rounded value moved.
-- **Bid card** on Utveckling from `bid` in `/trends`, change following the range (`shared/bid.ts`). A switch between 5 km, 10 km, the half and the marathon, as in the mock; the next race is the one selected, and it gets a button of its own ("Lopp") only when its distance is none of the four. The reveal sheet stays on the next race.
+- **Bid card** on Utveckling from `bid` in `/trends`, change following the range (`shared/bid.ts`). A switch between 5 km, 10 km, the half and the marathon, as in the mock; the next race is the one selected, and it gets a button of its own ("Lopp") only when its distance is none of the four. The card has the same info text as the other cards, naming the method per distance (critical speed, Riegel, the three marathon models) and saying Garmin's prediction is not used. The reveal sheet stays on the next race.
 - **"This run changed"** on the run's own page, from `changes` in `GET /activities/:id`. It recomputes bests and the badge from stored efforts (`shared/runchanges.ts`), so it matches the sheet; the bid is left out there, since the history is weekly and says nothing about one run.
 
 ## Next
