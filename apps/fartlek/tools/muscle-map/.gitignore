@@ -3,3 +3,6 @@ build/
 .venv/
 prototype/mh.json
 prototype/muscles.png
+blender/*.blend
+blender/*.blend1
+blender/muscles_paint.png
