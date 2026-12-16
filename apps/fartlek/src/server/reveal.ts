@@ -7,7 +7,8 @@ import * as repo from "./repo";
 import { ctxFor, loadSeries } from "./analysis";
 import { ensureEfforts, listDistanceEfforts, listRunSummaries } from "./efforts";
 import { longestOf, pbsOf, type Longest, type Pb } from "../shared/runchanges";
-import { perfData, racePrediction, type PerfData } from "./performance";
+import { perfData, racePrediction, racePredictions, type PerfData } from "./performance";
+import { BID_DISTANCES, bidRaceKey } from "../shared/bid";
 import type { Ctx } from "./analysis";
 import type { ISODate } from "../shared/dates";
 import type { Race } from "../shared/types";
@@ -58,11 +59,18 @@ export function revealOf(db: Db, userId: number, before: Snapshot, newRunIds: st
   return reveal.bid || reveal.pbs.length || reveal.longest || reveal.fitness ? reveal : null;
 }
 
-/** The bid card on Utveckling: the next race, the bid now and its weekly history. Null without a race ahead or a bid. */
+/**
+ * The bid card on Utveckling: the four standard distances, and the race first when it is none of them, each with its bid now and
+ * weekly history. `raceKey` says which item is the race. Null when no distance has a bid yet.
+ */
 export function bidView(ctx: Ctx, d: PerfData) {
   const race = bidRace(repo.listRaces(ctx.db, ctx.userId), ctx.today);
-  if (!race) return null;
-  const p = racePrediction(ctx, race, d);
-  if (!p.current) return null;
-  return { raceId: race.id, name: race.name, date: race.date, distanceKm: race.distanceKm, seconds: Math.round(p.current.seconds), history: p.history };
+  const raceKey = bidRaceKey(race?.distanceKm ?? null);
+  // The standard distances go through the same prediction as a race; they only need a distance and an id.
+  const asRaces = BID_DISTANCES.map((x, i) => ({ id: -(i + 1), name: x.key, date: ctx.today, distanceKm: x.km, goalSeconds: null, priority: "C" }) as Race);
+  const own = race && raceKey === "race";
+  const preds = racePredictions(ctx, d, [...(own ? [race] : []), ...asRaces]);
+  const list = [...(own ? [{ key: "race", km: race.distanceKm }] : []), ...BID_DISTANCES.map((x) => ({ key: x.key as string, km: x.km }))];
+  const items = preds.flatMap((p, i) => (p.current ? [{ key: list[i]!.key, distanceKm: list[i]!.km, seconds: Math.round(p.current.seconds), history: p.history }] : []));
+  return items.length ? { race: race ? { id: race.id, name: race.name, date: race.date, distanceKm: race.distanceKm } : null, raceKey, items } : null;
 }
