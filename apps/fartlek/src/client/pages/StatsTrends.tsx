@@ -23,6 +23,8 @@ import { blockName, fmtDay, painArea } from "../bits";
 import { locale, t, tm } from "../i18n";
 import type { TrendsData } from "../types";
 import { blockEnd } from "@/shared/blocks";
+import { bidSince } from "@/shared/bid";
+import { fmtClock } from "@/shared/format";
 import { toDate, type ISODate } from "@/shared/dates";
 import { FORM, formState } from "@/shared/load";
 import { READINESS } from "@/shared/recovery";
@@ -238,6 +240,12 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
   const xDomain: [number, number] = [ms(data.from), ms(today)];
   const chart = { xFormat: dayLabel, xBands, xLines: raceLines, xDomain };
 
+  // ---- The race bid: the change follows Utveckling's range, as far back as the bid's history goes.
+  const bid = data.bid;
+  const bidChange = bid ? bidSince(bid.history, data.from) : null;
+  const bidPoints = bid ? bid.history.flatMap((h) => (h.seconds != null && h.date >= data.from ? [{ x: ms(h.date), y: h.seconds }] : [])) : [];
+  const bidSpan = (s: number) => (Math.round(s) < 60 ? secs(s) : `${fmtClock(Math.round(s))} min`);
+
   // ---- The overview: one answer per question, from the same numbers as the cards below.
   const state = now ? formState(now.tsb, now.ctl) : null;
   const easyD = easyEnds && easyPts.filter((p) => p.value != null).length >= 3 ? easyEnds.last.value - easyEnds.first.value : null;
@@ -323,6 +331,16 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
       </Section>
 
       <Section q="speed">
+        {bid && (
+          <WatchOnly light={light}><ChartCard data-tour="trends-bid" title={t("bid.title")} sub={t("bid.sub", { name: bid.name, date: dayMonth(bid.date) })}
+            headline={{
+              label: t("bid.now"), value: fmtClock(bid.seconds),
+              context: bidChange ? <Change from={bidChange.from} to={bid.seconds} better="down" fmt={(d) => bidSpan(d)} since={bidChange.since} /> : undefined,
+            }}>
+            <LineChart height={150} invert yTime {...chart} yFormat={(v) => fmtClock(v)} emptyText={t("bid.empty")}
+              series={[{ key: "bid", label: t("bid.title"), color: "var(--metric-pace)", dots: true, points: bidPoints }]} />
+          </ChartCard></WatchOnly>
+        )}
         <div className="grid gap-4 lg:grid-cols-2">
           <WatchOnly light={light}><ChartCard data-tour="trends-threshold" title={t("progress.thr.title")} info={`${t("chartInfo.thresholdPace")} ${t("chartInfo.thresholdHr")}`} sub={t("threshold.sub")}
             headline={thrNow ? {

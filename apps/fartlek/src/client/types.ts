@@ -119,6 +119,8 @@ export interface TrendsData {
   easy: { id: string; date: string; km: number; hr: number | null; pace: number | null; rawPace: number | null; score: number | null; cadence: number | null }[];
   threshold: { points: (ThresholdPoint & { activityId: string; name: string; inRange: number | null })[]; estimates: Threshold[]; current: Threshold | null; proposal: ThresholdProposal | null };
   cs: { tests: CsTest[]; latest: CsView | null; olderTest: CsTest | null };
+  /** The bid for the next race, null without a race ahead (docs/decisions/fartlek-race-bid-reveal.md). */
+  bid: { raceId: number; name: string; date: string; distanceKm: number; seconds: number; history: { date: string; seconds: number | null }[] } | null;
   best: BestEffortsData;
   vo2max: Vo2maxData;
   log: { fuel: FuelRow[]; fuelAdvice: FuelAdvice; durability: DurabilityRow[] };

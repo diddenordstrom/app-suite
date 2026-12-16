@@ -5,7 +5,8 @@
 import type { Db } from "./db";
 import * as repo from "./repo";
 import { ctxFor } from "./analysis";
-import { perfData, racePrediction } from "./performance";
+import { perfData, racePrediction, type PerfData } from "./performance";
+import type { Ctx } from "./analysis";
 import type { ISODate } from "../shared/dates";
 import type { Race } from "../shared/types";
 
@@ -30,4 +31,13 @@ export function raceBid(db: Db, userId: number): Bid | null {
 export function buildReveal(before: Bid | null, after: Bid | null): Reveal | null {
   if (!before || !after || before.raceId !== after.raceId) return null;
   return { bid: { ...after, before: before.seconds, deltaS: after.seconds - before.seconds } };
+}
+
+/** The bid card on Utveckling: the next race, the bid now and its weekly history. Null without a race ahead or a bid. */
+export function bidView(ctx: Ctx, d: PerfData) {
+  const race = bidRace(repo.listRaces(ctx.db, ctx.userId), ctx.today);
+  if (!race) return null;
+  const p = racePrediction(ctx, race, d);
+  if (!p.current) return null;
+  return { raceId: race.id, name: race.name, date: race.date, distanceKm: race.distanceKm, seconds: Math.round(p.current.seconds), history: p.history };
 }

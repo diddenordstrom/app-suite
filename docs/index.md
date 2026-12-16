@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-16 · decision · Fartlek: the race bid card lives in Framsteg ([log/2026-12.md](log/2026-12.md))
 - 2026-12-16 · decision · Fartlek: race bid and a reveal after a manual sync ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek Wrapped: six steps in six weeks ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: Framsteg opens on Utveckling ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-15 · decision · Fartlek: the long run is its own screen ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: the week editor asks three questions ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek: Skapa block's week step asks three questions ([log/2026-12.md](log/2026-12.md))
-- 2026-12-15 · decision · Fartlek Wrapped: twelve runner kinds, ranked, with "you also matched" ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

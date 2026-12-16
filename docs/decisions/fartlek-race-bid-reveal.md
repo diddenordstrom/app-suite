@@ -17,15 +17,15 @@ Two ideas for making a finished run worth opening the app for, mocked on a canva
   - Phone: a bottom sheet. Desktop: a dialog in the middle. Either way it was asked for by the press, so it does not interrupt.
   - A visit's own automatic sync never opens it; that keeps the existing "new run" banner.
   - Nothing is shown when no run came in, when there is no race ahead, or when the target race changed during the sync.
-- **Where the bid lives** (to build): a card on Idag (number, change, small sparkline), the full curve in Framsteg, and a "this run changed" section on the run's own page so the reveal is not lost when the sheet is closed.
+- **Where the bid lives:** Framsteg first (decided 2026-12-16), not Idag. The card sits at the top of Utveckling's "Blir jag snabbare?" with the curve, and **its green change follows the range chosen there** (3 months, 6 months, a year, all), as far back as the weekly bid history goes (26 weeks), the same "since" line the other cards use. The reveal's "faster than before" is a different comparison (before and after one sync) and is worded as such. Later, maybe: a small Idag card with a fixed period, and a "this run changed" section on the run's own page so the reveal is not lost when the sheet is closed.
 
 ## Built so far
 
-`server/reveal.ts` takes the bid before and after a manual sync and `POST /sync` returns it as `reveal`; `client/reveal.tsx` is the sheet.
+`server/reveal.ts` takes the bid before and after a manual sync and `POST /sync` returns it as `reveal`; `client/reveal.tsx` is the sheet. The bid card on Utveckling comes from `bid` in `/trends`; `shared/bid.ts` picks the start of the window.
 
 ## Next
 
-Personal bests, form change and a badge ("longest run in six weeks") as further rows in the sheet; the Idag card and the run-page section.
+Personal bests, form change and a badge ("longest run in six weeks") as further rows in the sheet; the run-page section and, maybe, an Idag card.
 
 ## Passed over
 
