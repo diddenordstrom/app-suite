@@ -74,6 +74,8 @@ Scales the runner answers become four words, each stored as the number the engin
 
 "Exakt 1–10" under effort opens the numbers for those who want them, and the app remembers the choice. No setting: a setting is two paths to build and explain for a choice made once, and sRPE only sets the load of a run with no pace or heart rate.
 
+**The check-in is one tap.** It opens on "Som vanligt"; "Något känns" unfolds soreness and pain, and weight is a quiet "Lägg till vikt". Skipping the check-in costs nothing: today's form is computed without it. After a run only effort is asked by default; the last third, stomach and pain sit behind "Mer". This follows the [three-question test](fartlek-roadmap.md#the-test-for-every-new-feature).
+
 **Pain moves into the check-in.** Pain is logged per run today, which an injured runner who doesn't run never reaches. The check-in gets "Ont någonstans?" beside soreness: yes asks where and how much, and the answer goes to the pain log, not to soreness. The same four choices are offered after a run.
 
 ## One pause flow for every reason (mocked 2026-12-17)
