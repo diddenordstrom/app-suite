@@ -60,9 +60,25 @@ The injury mode is offered on Idag, not only chosen: on the same limit the race 
 
 Travel is already in the engine ([life calendar](fartlek-life-calendar.md)). What is new is how Idag shows the days: "Bortrest · dag 6 av 12", today's run offered as optional, the floor (where walks count), and what happens back home. An unplanned trip goes through "Vad händer?" and is saved as a period afterwards.
 
+### Words first, the number behind
+
+Scales the runner answers become four words, each stored as the number the engine already reads, so rules and charts are unchanged. A number from 1 to 10 is hard to give; one of four words is quick and means the same each day.
+
+| Scale | Words | Stored as | Why those numbers |
+|---|---|---|---|
+| Pain | Inget, Lite, Ont, Kan inte springa | 0, 3, 5, 8 | the pain signal counts from 5, the veto and the injury limit from 8 |
+| Soreness (check-in) | Ingen, Stel, Öm, Mycket öm | 1, 2, 3, 5 | today's form deducts from 3 |
+| Effort (sRPE) | Lätt, Lagom, Hårt, Max | 3, 5, 8, 10 | the anchors `rpeIntensity` in [load.ts](../../apps/fartlek/src/shared/load.ts) is written for |
+| Last third | Tom, Seg, Okej, Stark | 2, 4, 7, 10 | |
+| Stomach | Lugn, Lite, Mycket | 0, 4, 8 | asks which symptom only when not calm |
+
+"Exakt 1–10" under effort opens the numbers for those who want them, and the app remembers the choice. No setting: a setting is two paths to build and explain for a choice made once, and sRPE only sets the load of a run with no pace or heart rate.
+
+**Pain moves into the check-in.** Pain is logged per run today, which an injured runner who doesn't run never reaches. The check-in gets "Ont någonstans?" beside soreness: yes asks where and how much, and the answer goes to the pain log, not to soreness. The same four choices are offered after a run.
+
 ## One pause flow for every reason (mocked 2026-12-17)
 
-Mocked on the page "Sjukläge" of the Claude Design canvas **"Fartlek redesign – Nästa och identitet"**, in the Skymning look: the pause sheet, how ill, the recommendation with the re-planned race, Idag in sick mode, a week with a head cold and its floor, and the first run back with the streak and active weeks; then three injury screens and two for travel.
+Mocked on the page "Sjukläge" of the Claude Design canvas **"Fartlek redesign – Nästa och identitet"**, in the Skymning look: the pause sheet, how ill, the recommendation with the re-planned race, Idag in sick mode, a week with a head cold and its floor, and the first run back with the streak and active weeks; then three injury screens, two for travel, and the check-in and post-run log with the word scales.
 
 Illness, injury, travel and no energy share one flow: the button opens "Vad händer?" with Sjuk, Ont eller skada, Bortrest and Ingen ork, and only the recommendation differs. Injury asks where it hurts and keeps running out while it hurts, with other training as the floor; travel keeps the floor, where walks count, and is best marked ahead in the [life calendar](fartlek-life-calendar.md); no energy asks nothing more and offers only the floor. All four re-plan at once, catch nothing up, and compute what they say about the race.
 

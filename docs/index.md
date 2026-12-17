@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-17 · decision · Fartlek: four words in place of 1–10, pain in the check-in ([log/2026-12.md](log/2026-12.md))
 - 2026-12-17 · decision · Fartlek: a floor streak that a pause freezes, injury offered by the engine, travel on Idag ([log/2026-12.md](log/2026-12.md))
 - 2026-12-17 · decision · Fartlek: one pause flow for illness, injury, travel and no energy ([log/2026-12.md](log/2026-12.md))
 - 2026-12-17 · note · Fartlek: sick mode's sources checked ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-16 · note · Fartlek: the bid card explains its methods ([log/2026-12.md](log/2026-12.md))
 - 2026-12-16 · note · Fartlek: the bid card switches distance ([log/2026-12.md](log/2026-12.md))
 - 2026-12-16 · note · Fartlek: reveal gets bests, long-run badge and fitness; runs show what they changed ([log/2026-12.md](log/2026-12.md))
-- 2026-12-16 · decision · Fartlek: the race bid card lives in Framsteg ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
