@@ -78,9 +78,18 @@ Scales the runner answers become four words, each stored as the number the engin
 
 **Pain moves into the check-in.** Pain is logged per run today, which an injured runner who doesn't run never reaches. The check-in gets "Ont någonstans?" beside soreness: yes asks where and how much, and the answer goes to the pain log, not to soreness. The same four choices are offered after a run.
 
+### The Plan view shows pauses too
+
+A pause, an injury or a trip shows in Plan the same way as on Idag, on the phone and on desktop:
+
+- **Paused sessions stay, muted.** A dotted outline in place of the session's colour and the word "Pausat" with the reason. Never struck through, never red, never caught up.
+- **A period is a named band** across its days ("Pausad · sjuk", "Bortrest · bara lugnt"), with an icon, so it never rests on colour alone. Planned is dashed, done is filled; coral is today only.
+- **The week view** opens with a card saying what is going on and how to end it ("Pausad sedan tisdag · sjuk", "Avsluta paus"), and shows the next week as re-planned ("återstart, 70 %"). In injury mode the week lists the alternatives in place of the runs, with the way back beside it on desktop.
+- **The month view** shows the bands and has "Planera bortrest" to mark a trip ahead in the [life calendar](fartlek-life-calendar.md).
+
 ## One pause flow for every reason (mocked 2026-12-17)
 
-Mocked on the page "Sjukläge" of the Claude Design canvas **"Fartlek redesign – Nästa och identitet"**, in the Skymning look: the pause sheet, how ill, the recommendation with the re-planned race, Idag in sick mode, a week with a head cold and its floor, and the first run back with the streak and active weeks; then three injury screens, two for travel, and the check-in and post-run log with the word scales.
+Mocked on the page "Sjukläge" of the Claude Design canvas **"Fartlek redesign – Nästa och identitet"**, in the Skymning look: the pause sheet, how ill, the recommendation with the re-planned race, Idag in sick mode, a week with a head cold and its floor, and the first run back with the streak and active weeks; then three injury screens, two for travel, the check-in and post-run log with the word scales, and Plan (week and month) on phone and desktop.
 
 Illness, injury, travel and no energy share one flow: the button opens "Vad händer?" with Sjuk, Ont eller skada, Bortrest and Ingen ork, and only the recommendation differs. Injury asks where it hurts and keeps running out while it hurts, with other training as the floor; travel keeps the floor, where walks count, and is best marked ahead in the [life calendar](fartlek-life-calendar.md); no energy asks nothing more and offers only the floor. All four re-plan at once, catch nothing up, and compute what they say about the race.
 
