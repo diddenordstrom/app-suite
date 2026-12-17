@@ -24,7 +24,7 @@ The green tick for a session run as planned stays: the reward of having followed
 
 ### A minimum week
 
-Every week has a floor beside the full plan, low enough to reach in a messy week, that marks the week as done. The floor is what keeps fitness, not what builds it: research on reduced training finds fitness held for months on about a third of the volume as long as some intensity stays, and a week of full rest costs very little. So the floor for a healthy, busy week is short, with one short quality session in it; the floor when ill is rest (below).
+Every week has a floor beside the full plan, low enough to reach in a messy week, that marks the week as done. The floor is what keeps fitness, not what builds it: cutting how often and how long one trains by a third to two thirds keeps VO2max as long as each session's intensity stays (Neufer 1989), while cutting the intensity loses it (Hickson et al. 1985), and a week of full rest costs little and comes back quickly. So the floor for a healthy, busy week is short, with one short quality session in it; the floor when ill is rest (below).
 
 **A walk may stand in for a zone 2 run.** It counts as done (the week's tick, the habit), not as training load: it does not feed the long-run ladder, the weekly km, fitness or form, so the plan doesn't grow on km that weren't run. Two separate things: "you kept at it" and "this built fitness".
 
@@ -46,10 +46,20 @@ Pausing re-plans the race road straight away, with one tap to accept, and says w
 - **Computed, never a fixed line.** "Det påverkar inte ditt mål" is shown only when the re-plan shows it. A week far from the race usually costs nothing; three weeks before a marathon it does, and the text says so. Honest forward, kind backward.
 - **Nothing is caught up.** As already decided ([adaptive engine](fartlek-adaptive-engine.md), [race plan skeleton](fartlek-race-plan-skeleton.md)): after illness km are never made up. The comfort is "nothing to catch up", not "you can train it back".
 
-A line on fitness may say that a week of rest barely touches it. Keep it to one week: after about three weeks of full stop trained runners lose several percent of VO2max, and much of the first drop is blood plasma, which returns within days of training again.
+A line on fitness may say that a week of rest costs little and that it comes back fast. Don't promise "nothing": highly trained athletes who stop completely lose about 7 % of VO2max in the first two to three weeks and about 16 % by two to three months, the fall fastest in the first month (Coyle et al. 1984). The early part is mostly a smaller stroke volume (less blood plasma), which returns within days of training again.
 
 ## Open
 
 - **The form curve over-punishes a break.** The 42-day fitness falls about 30 % in two weeks, far more than real fitness does ([real life in the matrix](fartlek-edge-life.md)), so a sick week looks like a collapse on the chart. Fix the model, or show the drop differently during and after sick mode.
 - **The floor's size.** How low, per runner, and whether it is a number of minutes or sessions.
-- **Sources to check before any of this becomes app text.** Cited from memory in the chat, not yet looked up: Wesslén et al. 1996 (European Heart Journal; sudden cardiac deaths among young Swedish orienteers, 1979–1992, linked to myocarditis after infection); ESC guidelines on sports cardiology (Pelliccia et al., 2021); Eichner 1993 (the above-the-neck rule) and Weidner et al. 1998 (light exercise with a head cold); Coyle et al. 1984 and Mujika & Padilla 2000 (detraining); Hickson et al. (maintaining fitness on reduced training). Verify years and figures first.
+
+## Sources
+
+Looked up on 2026-12-17 (abstracts and secondary summaries, not every full text). Cite these, in these forms, in any app text.
+
+- **Myocarditis and sudden death:** Wesslén L et al., "An increase in sudden unexpected cardiac deaths among young Swedish orienteers during 1979–1992", *Eur Heart J* 1996;17:902–910. Sixteen deaths, myocarditis often found at autopsy. The Swedish example for "don't train with a fever".
+- **Return to sport after myocarditis:** Pelliccia A, Sharma S et al., "2020 ESC Guidelines on sports cardiology and exercise in patients with cardiovascular disease", *Eur Heart J* 2021;42:17–96 (doi:10.1093/eurheartj/ehaa605): no moderate to high intensity exercise for 3–6 months after confirmed myocarditis. The guideline's own wording on training with a fever was not found; app text says the general rule (rest with a fever or whole-body symptoms) and points to Wesslén for why.
+- **The neck check:** Eichner's rule (symptoms below the neck rule out hard exercise; above the neck may be less serious), first in *Runner's World* 1992 and repeated in his GSSI Sports Science Exchange article "Contagious infections in competitive sports". His 1993 *Physician and Sportsmedicine* paper "Infection, immunity and exercise" is a separate piece.
+- **Light exercise with a head cold:** Weidner TG et al., "The effect of exercise training on the severity and duration of a viral upper respiratory illness", *Med Sci Sports Exerc* 1998;30(11):1578–1583. Moderate exercise during a rhinovirus cold did not change how bad or how long it was.
+- **Detraining:** Coyle EF et al., "Time course of loss of adaptations after stopping prolonged intense endurance training", *J Appl Physiol* 1984. Secondary summaries put the 7 % at day 12 or day 21; say "the first two to three weeks".
+- **Reduced training:** Hickson RC et al., "Reduced training intensities and loss of aerobic power, endurance, and cardiac growth", *J Appl Physiol* 1985 (cutting intensity loses VO2max); Neufer PD, "The effect of detraining and reduced training on the physiological adaptations to aerobic exercise training", *Sports Med* 1989 (cutting frequency or duration by a third to two thirds keeps it if intensity stays). Mujika & Padilla 2000 was not confirmed and is left out.
