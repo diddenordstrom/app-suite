@@ -1,9 +1,9 @@
 ---
 title: Fartlek roadmap: progress graphs for data nerds, today first
-summary: Who Fartlek is for (self-coached, data-loving marathon runners), what it won't try to be, and the build order from late 2026 to the 2028 triathlon
+summary: Who Fartlek is for (self-coached, data-loving marathon runners), the three-question test every feature must pass, what it won't try to be, and the build order from late 2026 to the 2028 triathlon
 type: decision
 status: accepted
-updated: 2026-12-14
+updated: 2026-12-17
 ---
 
 # Fartlek roadmap: progress graphs for data nerds, today first
@@ -15,6 +15,20 @@ Settled in a chat on 2026-11-12, after comparing Fartlek with TrainingPeaks and 
 - **Data nerds who love seeing progress in graphs and digging into optimal training.** Not a Runna clone that tells you what to do: Fartlek shows, explains and suggests, and the runner decides ([never lock anything in](fartlek-suggest-week.md)).
 - The sharpest niche is the **self-coached marathon runner**: second or third marathon, knows the basics, wants to plan their own blocks and understand why.
 - What is actually unique: explainable numbers (Dagsform as a list of deductions, ⓘ tips with the app's own thresholds), planning your own blocks in text with a coach beside it, Swedish with week numbers, and open/self-hostable.
+
+## The test for every new feature
+
+Added 2026-12-17, when sick mode, injury mode, word scales and more check-in questions made the user ask whether Fartlek was drifting from helping self-coached runners. The aim is to help every runner learn and plan for themselves: good suggestions, never a runner who serves the plan. A feature is built only if it passes all three:
+
+1. **It teaches, it doesn't just decide.** The runner knows more afterwards ("ovanför halsen eller i hela kroppen", what a missed week costs, why a session is there), even without the app.
+2. **Ignoring it costs nothing.** No red, nothing that breaks, no nagging. "Behåll planen", "Det är inget" and "Justera själv" are always there, and skipping a question leaves the app working.
+3. **The app works as well for a runner who never touches it.** Extra input sharpens the suggestions; it is never required.
+
+What follows from it:
+
+- **Many modes in the engine, one door for the runner.** Illness, injury, travel and no energy are one "Pausa" with a question, not four modes to choose between ([sick mode](fartlek-sick-mode.md)).
+- **Questions start folded.** A check-in is one tap by default; detail opens only when something is wrong. After a run only effort is asked by default.
+- **One suggestion at a time on Idag.** Cards that each make sense (the Monday check-in, the injury offer, a low-form warning) add up to a nagging coach, so Idag shows at most one.
 
 ## What we won't build
 
