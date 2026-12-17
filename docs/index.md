@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-17 · note · Fartlek: sick mode's sources checked ([log/2026-12.md](log/2026-12.md))
 - 2026-12-17 · decision · Fartlek: sick mode and a minimum week (planned) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-16 · note · Fartlek: the bid card explains its methods ([log/2026-12.md](log/2026-12.md))
 - 2026-12-16 · note · Fartlek: the bid card switches distance ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-16 · decision · Fartlek: the race bid card lives in Framsteg ([log/2026-12.md](log/2026-12.md))
 - 2026-12-16 · decision · Fartlek: race bid and a reveal after a manual sync ([log/2026-12.md](log/2026-12.md))
 - 2026-12-15 · decision · Fartlek Wrapped: six steps in six weeks ([log/2026-12.md](log/2026-12.md))
-- 2026-12-15 · decision · Fartlek: Framsteg opens on Utveckling ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
