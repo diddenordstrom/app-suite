@@ -48,6 +48,12 @@ Pausing re-plans the race road straight away, with one tap to accept, and says w
 
 A line on fitness may say that a week of rest costs little and that it comes back fast. Don't promise "nothing": highly trained athletes who stop completely lose about 7 % of VO2max in the first two to three weeks and about 16 % by two to three months, the fall fastest in the first month (Coyle et al. 1984). The early part is mostly a smaller stroke volume (less blood plasma), which returns within days of training again.
 
+## One pause flow for every reason (mocked 2026-12-17)
+
+Mocked on the page "Sjukläge" of the Claude Design canvas **"Fartlek redesign – Nästa och identitet"**, in the Skymning look: the pause sheet, how ill, the recommendation with the re-planned race, Idag in sick mode, a week with a head cold and its floor, and the first run back with active weeks (11 of 12) in place of a streak.
+
+Illness, injury, travel and no energy share one flow: the button opens "Vad händer?" with Sjuk, Ont eller skada, Bortrest and Ingen ork, and only the recommendation differs. Injury asks where it hurts and keeps running out while it hurts, with other training as the floor; travel keeps the floor, where walks count, and is best marked ahead in the [life calendar](fartlek-life-calendar.md); no energy asks nothing more and offers only the floor. All four re-plan at once, catch nothing up, and compute what they say about the race.
+
 ## Open
 
 - **The form curve over-punishes a break.** The 42-day fitness falls about 30 % in two weeks, far more than real fitness does ([real life in the matrix](fartlek-edge-life.md)), so a sick week looks like a collapse on the chart. Fix the model, or show the drop differently during and after sick mode.
