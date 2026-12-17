@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-17 · decision · Fartlek: pauses, injury and trips in the Plan view ([log/2026-12.md](log/2026-12.md))
 - 2026-12-17 · decision · Fartlek: a three-question test for every feature, and a one-tap check-in ([log/2026-12.md](log/2026-12.md))
 - 2026-12-17 · decision · Fartlek: four words in place of 1–10, pain in the check-in ([log/2026-12.md](log/2026-12.md))
 - 2026-12-17 · decision · Fartlek: a floor streak that a pause freezes, injury offered by the engine, travel on Idag ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-17 · note · Fartlek: sick mode's sources checked ([log/2026-12.md](log/2026-12.md))
 - 2026-12-17 · decision · Fartlek: sick mode and a minimum week (planned) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-16 · note · Fartlek: the bid card explains its methods ([log/2026-12.md](log/2026-12.md))
-- 2026-12-16 · note · Fartlek: the bid card switches distance ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
