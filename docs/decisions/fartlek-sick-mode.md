@@ -48,9 +48,21 @@ Pausing re-plans the race road straight away, with one tap to accept, and says w
 
 A line on fitness may say that a week of rest costs little and that it comes back fast. Don't promise "nothing": highly trained athletes who stop completely lose about 7 % of VO2max in the first two to three weeks and about 16 % by two to three months, the fall fastest in the first month (Coyle et al. 1984). The early part is mostly a smaller stroke volume (less blood plasma), which returns within days of training again.
 
+### A streak that a pause freezes
+
+A streak stays: it motivates. It counts weeks in a row where the week's floor was met, not sessions, so one missed run never breaks it. A paused week (ill, injured, away) **freezes** the streak instead of breaking it. Beside it, active weeks over the last twelve ("11 av 12") give the big picture.
+
+### Injury: the engine offers it
+
+The injury mode is offered on Idag, not only chosen: on the same limit the race phase already uses (`injuryStop` in [racephase.ts](../../apps/fartlek/src/shared/racephase.ts)), pain at 8 or more once in the last 7 days, or at 5 or more on three different days of them. A single bad day never triggers it. The card shows the logged levels and asks; "Det är inget" closes it. In injury mode: no running while it hurts, other training as the floor (bike, cross-trainer, upper-body gym, walks if painless), when to see a physio, and the race as scenarios ("back in 1, 3 or 6 weeks") since nobody knows how long an injury takes. Idag asks for the pain each day and shows the way back in steps: pain-free in daily life, a pain-free walk, a test jog, back in the plan at 70 %.
+
+### Away: the life calendar, shown kindly
+
+Travel is already in the engine ([life calendar](fartlek-life-calendar.md)). What is new is how Idag shows the days: "Bortrest · dag 6 av 12", today's run offered as optional, the floor (where walks count), and what happens back home. An unplanned trip goes through "Vad händer?" and is saved as a period afterwards.
+
 ## One pause flow for every reason (mocked 2026-12-17)
 
-Mocked on the page "Sjukläge" of the Claude Design canvas **"Fartlek redesign – Nästa och identitet"**, in the Skymning look: the pause sheet, how ill, the recommendation with the re-planned race, Idag in sick mode, a week with a head cold and its floor, and the first run back with active weeks (11 of 12) in place of a streak.
+Mocked on the page "Sjukläge" of the Claude Design canvas **"Fartlek redesign – Nästa och identitet"**, in the Skymning look: the pause sheet, how ill, the recommendation with the re-planned race, Idag in sick mode, a week with a head cold and its floor, and the first run back with the streak and active weeks; then three injury screens and two for travel.
 
 Illness, injury, travel and no energy share one flow: the button opens "Vad händer?" with Sjuk, Ont eller skada, Bortrest and Ingen ork, and only the recommendation differs. Injury asks where it hurts and keeps running out while it hurts, with other training as the floor; travel keeps the floor, where walks count, and is best marked ahead in the [life calendar](fartlek-life-calendar.md); no energy asks nothing more and offers only the floor. All four re-plan at once, catch nothing up, and compute what they say about the race.
 
