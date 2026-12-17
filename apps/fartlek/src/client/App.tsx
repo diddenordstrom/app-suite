@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from "./auth";
 import { t } from "./i18n";
 import { SettingsProvider } from "./prefs";
 import { NewRunBanner, SyncProvider } from "./garminSync";
+import { RevealSheet } from "./reveal";
 import { FartlekTours, OnboardingAuto } from "./guide";
 import { NEWS } from "./news";
 import { Home } from "./pages/Home";
@@ -101,6 +102,7 @@ export function App() {
         <ScrollMemory />
         {demoMode && <DemoBanner onEnd={logout} />}
         <NewRunBanner />
+        <RevealSheet />
         <Outlet />
         <ActiveGymBar />
       </Shell>

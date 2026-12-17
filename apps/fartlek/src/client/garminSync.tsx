@@ -4,9 +4,10 @@ import { t } from "./i18n";
 import { api } from "./http";
 import { markAllStale } from "./cache";
 import type { GarminInfo } from "./types";
+import type { Reveal } from "./reveal";
 
 export interface NewRun { id: string; name: string }
-export interface SyncResult { added: number; details: number; moreDetails: number; newRuns?: NewRun[] }
+export interface SyncResult { added: number; details: number; moreDetails: number; newRuns?: NewRun[]; reveal?: Reveal }
 
 interface SyncState {
   /** A sync is running, whether started by the button, by visiting the app or in another tab. */
@@ -18,10 +19,13 @@ interface SyncState {
   /** Runs a sync brought in that were not opened for you: an automatic sync, or several at once. Shown as a banner until dismissed. */
   fresh: NewRun[];
   dismissFresh: () => void;
+  /** What the runs of a button-pressed sync did to the race bid; shown as a sheet until closed. */
+  reveal: Reveal | null;
+  dismissReveal: () => void;
   run: () => Promise<void>;
 }
 
-const Ctx = createContext<SyncState>({ busy: false, error: null, result: null, version: 0, fresh: [], dismissFresh: () => {}, run: async () => {} });
+const Ctx = createContext<SyncState>({ busy: false, error: null, result: null, version: 0, fresh: [], dismissFresh: () => {}, reveal: null, dismissReveal: () => {}, run: async () => {} });
 
 /**
  * One sync state for the whole app (Garmin, or intervals.icu standing in for it). On load it asks the server whether a sync is running
@@ -33,6 +37,7 @@ export function SyncProvider({ enabled, children }: { enabled: boolean; children
   const [result, setResult] = useState<SyncResult | null>(null);
   const [version, setVersion] = useState(0);
   const [fresh, setFresh] = useState<NewRun[]>([]);
+  const [reveal, setReveal] = useState<Reveal | null>(null);
   const nav = useNavigate();
   const running = useRef<Promise<void> | null>(null);
 
@@ -47,6 +52,7 @@ export function SyncProvider({ enabled, children }: { enabled: boolean; children
         setResult(r);
         setVersion((v) => v + 1);
         const runs = r.newRuns ?? [];
+        if (r.reveal) setReveal(r.reveal);
         // The button pressed and exactly one run in: open it. Otherwise (a visit's own sync, or several runs) a banner, so the screen is never taken over.
         if (!auto && runs.length === 1) nav(`/activities/${encodeURIComponent(runs[0].id)}`);
         else if (runs.length) setFresh(runs);
@@ -72,7 +78,7 @@ export function SyncProvider({ enabled, children }: { enabled: boolean; children
   }, [enabled, start]);
 
   const run = useCallback(() => start(false), [start]);
-  return <Ctx.Provider value={{ busy, error, result, version, fresh, dismissFresh: () => setFresh([]), run }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ busy, error, result, version, fresh, dismissFresh: () => setFresh([]), reveal, dismissReveal: () => setReveal(null), run }}>{children}</Ctx.Provider>;
 }
 
 export const useSync = () => useContext(Ctx);

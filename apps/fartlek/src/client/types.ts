@@ -96,6 +96,8 @@ export interface ActivityDetail {
   /** The pair the run was done in, and the pairs to choose from (the runner's own, not retired, plus the run's own) with their km. */
   shoe: { id: string | null; options: { id: string; name: string; km: number }[] };
   /** The run's best efforts (fastest time per distance, best distance per duration) with where each starts, s into the activity. */
+  /** Personal bests and a long-run badge this run earned (docs/decisions/fartlek-race-bid-reveal.md). */
+  changes: { pbs: import("@/shared/runchanges").Pb[]; longest: import("@/shared/runchanges").Longest | null } | null;
   efforts: { distances: { distanceM: number; timeS: number; startS: number; gapTimeS: number | null; fine: boolean }[]; durations: { durationS: number; distanceM: number; startS: number }[] };
   /** The workout this run counts for; `match` when it has steps. */
   planned: { workout: Workout; match: StepMatchResult | null; suggestion: StreamSuggestion | null } | null;
@@ -119,6 +121,8 @@ export interface TrendsData {
   easy: { id: string; date: string; km: number; hr: number | null; pace: number | null; rawPace: number | null; score: number | null; cadence: number | null }[];
   threshold: { points: (ThresholdPoint & { activityId: string; name: string; inRange: number | null })[]; estimates: Threshold[]; current: Threshold | null; proposal: ThresholdProposal | null };
   cs: { tests: CsTest[]; latest: CsView | null; olderTest: CsTest | null };
+  /** The bid for the next race, null without a race ahead (docs/decisions/fartlek-race-bid-reveal.md). */
+  bid: { race: { id: number; name: string; date: string; distanceKm: number } | null; raceKey: string | null; items: { key: string; distanceKm: number; seconds: number; history: { date: string; seconds: number | null }[] }[] } | null;
   best: BestEffortsData;
   vo2max: Vo2maxData;
   log: { fuel: FuelRow[]; fuelAdvice: FuelAdvice; durability: DurabilityRow[] };

@@ -26,6 +26,7 @@ import { weatherTemps } from "../weather";
 import { HEAT, heatView } from "../../shared/heat";
 import { EASY_MIN } from "../../shared/zones";
 import { qualityView } from "../quality";
+import { bidView } from "../reveal";
 import { bestEffortsView, perfData, racePrediction, racePredictions, vo2maxView } from "../performance";
 
 /** Longest window the trend curves keep one point a day for. */
@@ -256,7 +257,8 @@ export function overviewRoutes(db: Db) {
     });
 
     const csTests = repo.listCsTests(db, ctx.userId);
-    const best = bestEffortsView(ctx, perfData(ctx));
+    const perfD = perfData(ctx);
+    const best = bestEffortsView(ctx, perfD);
     const thrPace = thresholdOn(ctx.thresholds, ctx.today)?.paceSecPerKm ?? null;
     const cs = best.cs && {
       ...best.cs,
@@ -304,6 +306,7 @@ export function overviewRoutes(db: Db) {
       threshold: { points, estimates: ctx.thresholds, current, proposal: proposeThreshold(points, current, ctx.today) },
       cs: { tests: csTests, latest: cs ?? null, olderTest: best.olderTest },
       vo2max: vo2maxView(ctx),
+      bid: bidView(ctx, perfD),
       best: { pending: best.pending, allTime: best.allTime, distances: best.distances, block: best.block, rolling: best.rolling, gapShare: best.gapShare },
       log: { fuel, fuelAdvice: fuelAdvice(fuel.map((f) => ({ date: f.date, gPerH: f.gPerH, gi: f.gi }))), durability: durable },
       pain: { trends, entries: repo.listPain(db, ctx.userId, addDays(ctx.today, -90)) },

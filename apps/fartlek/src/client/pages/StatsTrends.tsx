@@ -23,6 +23,8 @@ import { blockName, fmtDay, painArea } from "../bits";
 import { locale, t, tm } from "../i18n";
 import type { TrendsData } from "../types";
 import { blockEnd } from "@/shared/blocks";
+import { bidSince } from "@/shared/bid";
+import { fmtClock } from "@/shared/format";
 import { toDate, type ISODate } from "@/shared/dates";
 import { FORM, formState } from "@/shared/load";
 import { READINESS } from "@/shared/recovery";
@@ -171,6 +173,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function ProgressCards({ data, onBlock, today = data.today }: { data: TrendsData; onBlock?: (id: number) => void; today?: ISODate }) {
   const fmt = useFmt();
   const [easyTab, setEasyTab] = useState<"pace" | "score">("pace");
+  const [bidKey, setBidKey] = useState<string | null>(null);
   const sameData = useSameSessions();
   const light = useLightMode();
   const same = sameSessionProgress(sameData);
@@ -237,6 +240,14 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
   // really zooms in; a measure that only started later shows as a line starting partway along.
   const xDomain: [number, number] = [ms(data.from), ms(today)];
   const chart = { xFormat: dayLabel, xBands, xLines: raceLines, xDomain };
+
+  // ---- The race bid: the change follows Utveckling's range, as far back as the bid's history goes.
+  const bidWant = bidKey ?? data.bid?.raceKey ?? "marathon";
+  const bid = data.bid?.items.find((i) => i.key === bidWant) ?? data.bid?.items[0] ?? null;
+  const bidLabel = (k: string) => (k === "race" ? t("bid.d.race") : k === "half" ? t("bid.d.half") : k === "marathon" ? t("bid.d.marathon") : k === "10k" ? "10 km" : "5 km");
+  const bidChange = bid ? bidSince(bid.history, data.from) : null;
+  const bidPoints = bid ? bid.history.flatMap((h) => (h.seconds != null && h.date >= data.from ? [{ x: ms(h.date), y: h.seconds }] : [])) : [];
+  const bidSpan = (s: number) => (Math.round(s) < 60 ? secs(s) : `${fmtClock(Math.round(s))} min`);
 
   // ---- The overview: one answer per question, from the same numbers as the cards below.
   const state = now ? formState(now.tsb, now.ctl) : null;
@@ -323,6 +334,18 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
       </Section>
 
       <Section q="speed">
+        {bid && (
+          <WatchOnly light={light}><ChartCard data-tour="trends-bid" title={t("bid.title")} info={<div className="flex flex-col gap-2"><p>{t("bid.info.intro")}</p><p>{t("bid.info.short")}</p><p>{t("bid.info.half")}</p><p>{t("bid.info.marathon")}</p><p>{t("pred.modelBetween")}</p><p>{t("bid.info.caveat")}</p></div>} sub={bid.key === data.bid?.raceKey && data.bid.race ? t("bid.sub", { name: data.bid.race.name, date: dayMonth(data.bid.race.date) }) : t("bid.subDist", { dist: bidLabel(bid.key) })}
+            headline={{
+              label: t("bid.now"), value: <span className="text-4xl">{fmtClock(bid.seconds)}</span>,
+              context: bidChange ? <Change from={bidChange.from} to={bid.seconds} better="down" fmt={(d) => bidSpan(d)} since={bidChange.since} /> : undefined,
+            }}>
+            <SegmentedControl id="bid-dist" aria-label={t("bid.distance")} className="mb-3 max-w-full self-start overflow-x-auto" value={bid.key} onChange={setBidKey}
+              options={data.bid!.items.map((i) => ({ value: i.key, label: bidLabel(i.key) }))} />
+            <LineChart height={150} invert yTime {...chart} yFormat={(v) => (v < 3600 ? fmtClock(v) : `${Math.floor(v / 3600)}:${String(Math.round((v % 3600) / 60) % 60).padStart(2, "0")}`)} emptyText={t("bid.empty")}
+              series={[{ key: "bid", label: t("bid.title"), color: "var(--metric-pace)", dots: true, points: bidPoints }]} />
+          </ChartCard></WatchOnly>
+        )}
         <div className="grid gap-4 lg:grid-cols-2">
           <WatchOnly light={light}><ChartCard data-tour="trends-threshold" title={t("progress.thr.title")} info={`${t("chartInfo.thresholdPace")} ${t("chartInfo.thresholdHr")}`} sub={t("threshold.sub")}
             headline={thrNow ? {
