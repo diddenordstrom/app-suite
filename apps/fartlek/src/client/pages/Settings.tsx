@@ -26,7 +26,7 @@ import { STYLE_IDS, type BodyWeight, type Settings as SettingsT, type Threshold,
 const numOrNull = (s: string) => (s.trim() === "" ? null : Math.round(Number(s)));
 
 export function Settings() {
-  const { user, demoMode, isAdmin } = useAuth();
+  const { user, demoMode, devMode, isAdmin, logout } = useAuth();
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <h1 className="text-2xl font-semibold">{t("settings.title")}</h1>
@@ -41,7 +41,10 @@ export function Settings() {
       <CriticalSpeedCard />
       <DataCard />
       {isAdmin && !demoMode && <DeveloperCard />}
-      <Card className="text-sm text-muted-foreground">{t("settings.signedInAs", { name: user?.email ?? user?.name ?? user?.sub ?? "" })}</Card>
+      <Card className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+        <span className="min-w-0 break-words">{t("settings.signedInAs", { name: user?.email ?? user?.name ?? user?.sub ?? "" })}</span>
+        {!devMode && <Button className="shrink-0" onClick={logout}>{demoMode ? t("demo.end") : t("settings.signOut")}</Button>}
+      </Card>
     </div>
   );
 }
