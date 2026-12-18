@@ -458,6 +458,12 @@ export const awayPeriods = sqliteTable("away_periods", {
   reason: text("reason"),
 }, (t) => [index("away_periods_user").on(t.userId, t.fromDate)]);
 
+/** "Det är inget" on the injury offer (docs/decisions/fartlek-sick-mode.md): the offer stays away until pain is logged after this day. */
+export const injuryOffers = sqliteTable("injury_offers", {
+  userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  dismissedOn: text("dismissed_on").notNull(),
+});
+
 /** What the runner writes down per activity. Kept apart from `activities` so a Garmin re-sync never touches it. */
 export const activityLogs = sqliteTable("activity_logs", {
   userId: userRef(),

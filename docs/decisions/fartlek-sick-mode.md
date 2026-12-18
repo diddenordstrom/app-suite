@@ -1,6 +1,6 @@
 ---
 title: "Fartlek: a sick mode and a minimum week, so a missed week doesn't feel like failing"
-summary: Partly built (the pause flow for illness). A "Jag är sjuk" button any day asks how ill the runner is (above or below the neck), recommends rest or walks, re-plans the race at once and says honestly what the week costs; every week gets a low floor that counts as done, and a walk may stand in for a zone 2 run as done but not as load; a followed plan is still celebrated, a miss is shown neutral
+summary: Partly built (the pause flow for illness and injury). A "Jag är sjuk" button any day asks how ill the runner is (above or below the neck), recommends rest or walks, re-plans the race at once and says honestly what the week costs; every week gets a low floor that counts as done, and a walk may stand in for a zone 2 run as done but not as load; a followed plan is still celebrated, a miss is shown neutral
 type: decision
 status: accepted
 updated: 2026-12-18
@@ -102,10 +102,19 @@ The pause flow for illness, the first slice:
 - **A pause is a life-calendar period with a reason** (`away_periods.reason`, [pause.ts](../../apps/fartlek/src/shared/pause.ts)): above the neck is read as no runs (gym and other sport are fine), below the neck as off days. The race skeleton reads it at once, like any period.
 - **Its end is a guess that the runner moves.** Illness has no known end, so a pause starts today with a short end (3 days above the neck, 4 below) and Idag asks every day: "Fortfarande sjuk" keeps it on at least 2 or 3 more days, "Feberfri idag" ends it two fever-free days on, "Frisk igen" or "Avsluta sjukläge" ends it yesterday. At most 42 days; longer is a break for the life calendar.
 - **The planned sessions on its days are skipped with the reason `sick`**, so the block re-plan's existing rule (nothing caught up after illness) applies, and the Monday check-in already counts them. Ending early puts the sessions from today on back to planned. A week short only because of such sessions is **Pausad**, not "Lite efter".
-- **In Plan, nothing is struck through any more**: a session not run is muted, and a paused one reads "Pausat · sjuk".
+- **In Plan, nothing is struck through any more**: a session not run is muted, and a paused one reads "Pausat · sjuk" (or "Pausat · skada"). The week list on Idag shows paused sessions muted with "Pausat", never as late, and the week's bars don't count them as planned km.
 - **Idag in sick mode** replaces today's session and form with rest framed as training, "Hur mår du idag?", what holds while resting, and the week's runs before the pause. The morning push is silent while paused (a post-run push doesn't exist yet); Idag says "Notiser pausade" only when a morning push would have gone out (a time set and a device subscribed). A head cold reads "Fortfarande förkyld" and "Avsluta pausen", a fever "Fortfarande sjuk" and "Avsluta sjukläge".
 
-Still to build: injury (offered by the engine), no energy and the floor, the streak, the word scales and pain in the check-in, the computed race text, and the bands in Plan's week and month views.
+### Injury mode (built 2026-12-18)
+
+- **Offered on Idag** on `injuryStop`'s limit, with the area that has the most days among the pain that counted and the last five days as words. While it stands, the other suggestions on Idag wait (one suggestion at a time). "Det är inget" closes it until pain is logged on a later day (`injury_offers`); ending an injury pause closes it the same way, so the pain that started the pause doesn't offer it again at once.
+- **"Ont eller skada" in the pause sheet** asks where it hurts (the pain log's areas), then shows no running while it hurts, the other training (bike or cross-trainer, upper-body gym, walks, each only if it doesn't hurt), and when to see a physiotherapist. The race scenarios ("back in 1, 3 or 6 weeks") are **not** shown until they are computed.
+- **The engine reads an injury as no runs**, like a head cold: gym and other sport stay planned, the runs are skipped with the reason `injury`. The area is kept in the period's `label`.
+- **Idag asks "Hur känns det idag?"** as four words (Inget, Lite, Ont, Kan inte springa: 0, 3, 5, 8). The answer goes to the pain log for the area and replaces that day's earlier no-run entry for it, so the last answer of a day counts. Each answer keeps the pause on at least three more days, since only the test jog ends it.
+- **The way back** is counted from the answers since the pause began: the first day at Lite or less is "Smärtfri i vardagen", the next ones the pain-free walk, and after three days in a row the test jog is offered. "Det gick bra" ends the pause and the sessions from today come back; "Det gjorde ont" logs Ont and the way starts over. A day not answered breaks the row.
+- **Not built:** the first week back at 70 % (the restored sessions come back as they were planned), the floor, and the alternatives as planned sessions in the week.
+
+Still to build: no energy and the floor, the streak, the word scales and pain in the check-in, the computed race text, and the bands in Plan's week and month views.
 
 ## Open
 

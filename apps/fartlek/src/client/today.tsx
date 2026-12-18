@@ -16,7 +16,7 @@ import { plannedKmOf } from "@/shared/compliance";
 import { KEY_SIGNALS } from "@/shared/recovery";
 import { useCountUp } from "./countup";
 import { KEY_TYPES, RUN_WORKOUT_TYPES, type Workout } from "@/shared/types";
-import { PauseCard } from "./pause";
+import { InjuryOffer, PauseCard } from "./pause";
 
 /*
  * Home's "Idag" card (docs/decisions/fartlek-today.md): today's form with today's session, and a
@@ -36,19 +36,22 @@ function useLabel() {
   };
 }
 
-export function TodayCard({ data, onChanged, signals, className }: { data: HomeData; onChanged: () => void; signals: ReactNode; className?: string }) {
+export function TodayCard({ data, onChanged, onInjuryPause, signals, className }: { data: HomeData; onChanged: () => void; onInjuryPause: (area: string) => void; signals: ReactNode; className?: string }) {
+  // The injury offer is the one suggestion while it stands: the others wait (docs/decisions/fartlek-roadmap.md, the three-question test).
+  const offer = !!data.injuryOffer;
   const [showSignals, setShowSignals] = useState(false);
   // The card lifts like the chart cards (packages/ui liftcard.tsx); why the score is what it is slides out at its bottom.
   return (
     <LiftCard data-tour="home-form" className={`flex flex-col gap-4 p-5 ${className ?? ""}`} title={t("today.title")}
       info={data.readiness.score != null ? <ScoreWhy data={data} /> : undefined}>
       {({ infoText }) => data.pause ? <PauseCard data={data} onChanged={onChanged} /> : <>
+        {offer && <InjuryOffer data={data} onPause={onInjuryPause} onChanged={onChanged} />}
         <Sessions data={data} />
         <Score data={data} compact />
-        {data.missed[0] && <Missed key={data.missed[0].workout.id} data={data} onChanged={onChanged} />}
-        {data.lowForm && <LowForm data={data} onChanged={onChanged} />}
-        {data.keyFixes.map((f) => <KeyFixCard key={`${f.kind}-${f.workout.id}`} fix={f} onChanged={onChanged} />)}
-        {data.tooHard && <TooHardCard key={`${data.tooHard.session.id}-${data.tooHard.step}`} p={data.tooHard} onChanged={onChanged} />}
+        {!offer && data.missed[0] && <Missed key={data.missed[0].workout.id} data={data} onChanged={onChanged} />}
+        {!offer && data.lowForm && <LowForm data={data} onChanged={onChanged} />}
+        {!offer && data.keyFixes.map((f) => <KeyFixCard key={`${f.kind}-${f.workout.id}`} fix={f} onChanged={onChanged} />)}
+        {!offer && data.tooHard && <TooHardCard key={`${data.tooHard.session.id}-${data.tooHard.step}`} p={data.tooHard} onChanged={onChanged} />}
         {data.tooFast.map((w) => <p key={w.id} className="text-xs text-muted-foreground">{t("today.tooFast", { day: weekdayOf(w.date), session: t(`workout.${w.type}`).toLocaleLowerCase(locale) })}</p>)}
         <div className="mt-auto space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

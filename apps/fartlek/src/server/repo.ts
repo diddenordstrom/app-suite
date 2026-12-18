@@ -298,7 +298,7 @@ export function saveLog(db: Db, userId: number, activityId: string, log: Activit
 export const TRAINING_TABLES = [
   t.laps, t.streams, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.bestEfforts, t.distanceEfforts, t.activityBands, t.activityWeather, t.vo2max, t.activityShoes, t.shoes, t.activities, t.workouts,
   t.weekTargets, t.races, t.blocks, t.thresholds, t.painEntries, t.checkins, t.bodyWeights, t.wellness, t.sessionTemplates, t.raceChecks,
-  t.gymSets, t.gymSessions, t.gymRoutines, t.gymExercises, t.racePlanWeeks, t.awayPeriods,
+  t.gymSets, t.gymSessions, t.gymRoutines, t.gymExercises, t.racePlanWeeks, t.awayPeriods, t.injuryOffers,
 ];
 
 /** Deletes training data but keeps the account, settings and Garmin connection. */

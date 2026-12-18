@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PAUSE, newPause, pauseDay, pauseKind, pauseOn, pauseTo, pausesType } from "./pause";
+import { PAUSE, injuryWay, newPause, offerArea, painWord, pauseDay, pauseKind, pauseOn, pauseSkip, pauseTo, pausesType } from "./pause";
 import { awayWeek } from "./away";
 import { summarizeWeek } from "./compliance";
 
@@ -54,5 +54,49 @@ describe("a paused week", () => {
     expect(sick.status).toBe("paused");
     const missed = summarizeWeek("2026-12-07", [w(1, "2026-12-08", "planned", null), w(2, "2026-12-10", "planned", null)], [], null, "2026-12-16");
     expect(missed.status).toBe("behind");
+  });
+});
+
+describe("injury mode", () => {
+  let id = 0;
+  const pain = (date: string, level: number, area = "knee") => ({ id: ++id, date, activityId: null, area, level, note: null });
+
+  it("stops the runs only, and skips them as injury", () => {
+    expect(pauseKind("injury")).toEqual({ kind: "easy", runs: 0 });
+    expect(pausesType("injury", "long")).toBe(true);
+    expect(pausesType("injury", "strength")).toBe(false);
+    expect(pausesType("injury", "cross")).toBe(false);
+    expect(pauseSkip("injury")).toBe("injury");
+    expect(pauseSkip("sickBody")).toBe("sick");
+  });
+
+  it("reads a level as the word at or under it", () => {
+    expect([0, 2, 3, 4, 5, 7, 8, 10].map(painWord)).toEqual(["none", "none", "some", "some", "hurts", "hurts", "cantRun", "cantRun"]);
+  });
+
+  it("walks the way back on days in a row at Lite or less, and a day that hurts starts it again", () => {
+    const from = "2027-01-14";
+    expect(injuryWay([], "knee", from, "2027-01-14")).toMatchObject({ step: 1, lowDays: 0, today: null, yesterday: null });
+    const log = [pain("2027-01-14", 5), pain("2027-01-15", 3), pain("2027-01-16", 0)];
+    expect(injuryWay(log, "knee", from, "2027-01-16")).toMatchObject({ step: 2, lowDays: 2, today: 0, yesterday: 3 });
+    // Not answered yet today: yesterday's row counts.
+    expect(injuryWay([...log, pain("2027-01-17", 0)], "knee", from, "2027-01-18")).toMatchObject({ step: 3, lowDays: 3, today: null });
+    // The test jog hurt: back to step 1.
+    expect(injuryWay([...log, pain("2027-01-17", 0), pain("2027-01-18", 5)], "knee", from, "2027-01-18").step).toBe(1);
+    // A day not answered breaks the row; another area doesn't count; nothing before the pause counts.
+    expect(injuryWay([pain("2027-01-15", 0), pain("2027-01-17", 0)], "knee", from, "2027-01-17").lowDays).toBe(1);
+    expect(injuryWay([pain("2027-01-16", 0, "calf")], "knee", from, "2027-01-16").lowDays).toBe(0);
+    expect(injuryWay([pain("2027-01-13", 0), pain("2027-01-14", 0)], "knee", from, "2027-01-14").lowDays).toBe(1);
+  });
+
+  it("offers the area with the most days among the pain that counted", () => {
+    const log = [pain("2027-01-10", 5, "calf"), pain("2027-01-11", 5), pain("2027-01-12", 6), pain("2027-01-13", 5)];
+    expect(offerArea(log, ["2027-01-11", "2027-01-12", "2027-01-13"])).toBe("knee");
+    expect(offerArea(log, [])).toBeNull();
+  });
+
+  it("keeps the injury limit at three days that hurt", () => {
+    expect(PAUSE.testJogAfter).toBe(3);
+    expect(PAUSE.lowPain).toBe(3);
   });
 });

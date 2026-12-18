@@ -1,33 +1,39 @@
 import { addDays, daysBetween, type ISODate } from "./dates";
 import type { AwayKind, AwayPeriod } from "./away";
-import { RUN_WORKOUT_TYPES, type WorkoutType } from "./types";
+import { RUN_WORKOUT_TYPES, type PainEntry, type WorkoutType } from "./types";
 
 /*
  * Sick mode (docs/decisions/fartlek-sick-mode.md): a pause any day, saved as a life-calendar period with a reason, so the race
  * skeleton reads it at once. The days are not known ahead: a pause starts today with a short guess at its end, which the runner
  * stretches ("Fortfarande sjuk") or cuts ("Feberfri", "Avsluta") from Idag. The planned sessions on its days are skipped with the
- * reason `sick`, so nothing is caught up (the block re-plan already reads that) and they come back when the pause ends early.
+ * reason `sick` (`injury` for an injury), so nothing is caught up (the block re-plan already reads that) and they come back
+ * when the pause ends early. An injury keeps its area in the period's `label` and is ended by the way back (`injuryWay`).
  */
 
 /**
  * sickHead: above the neck (runny or blocked nose, a mild sore throat): walks in place of runs, no key sessions.
  * sickBody: below the neck (fever, aches, chills, a chest cough): rest completely until two days after the fever is gone.
+ * injury: something hurts when running: no running while it hurts, other training that doesn't hurt is fine.
  */
-export const PAUSE_REASONS = ["sickHead", "sickBody"] as const;
+export const PAUSE_REASONS = ["sickHead", "sickBody", "injury"] as const;
 export type PauseReason = (typeof PAUSE_REASONS)[number];
 
 export const PAUSE = {
   /** The days a new pause covers, today included: a guess, stretched from Idag while still ill. */
-  firstDays: { sickHead: 3, sickBody: 4 } as Record<PauseReason, number>,
+  firstDays: { sickHead: 3, sickBody: 4, injury: 7 } as Record<PauseReason, number>,
   /** "Still ill" keeps the pause on to at least this many days from today, today included. */
-  stillDays: { sickHead: 2, sickBody: 3 } as Record<PauseReason, number>,
+  stillDays: { sickHead: 2, sickBody: 3, injury: 3 } as Record<PauseReason, number>,
   /** Fever-free days in a row before the first run back (whole-body illness). */
   feverFreeDays: 2,
   /** A pause is at most this long: past it the runner marks a break in the life calendar. */
   maxDays: 42,
+  /** Days in a row with pain at `lowPain` or less (answered on Idag) before the test jog: a pain-free day, a walk, two more days. */
+  testJogAfter: 3,
+  /** "Lite": the most pain the way back allows. */
+  lowPain: 3,
 } as const;
 
-/** What the engine reads: no running at all with a fever; with a head cold no runs, but gym and other sport are fine. */
+/** What the engine reads: no running at all with a fever; with a head cold or an injury no runs, but gym and other sport are fine. */
 export const pauseKind = (r: PauseReason): { kind: AwayKind; runs: number | null } =>
   r === "sickBody" ? { kind: "off", runs: null } : { kind: "easy", runs: 0 };
 
@@ -36,6 +42,9 @@ export function pausesType(r: PauseReason, type: WorkoutType): boolean {
   if (type === "rest") return false;
   return RUN_WORKOUT_TYPES.includes(type) || r === "sickBody";
 }
+
+/** The skip reason a pause's sessions get: the block re-plan and the Monday check-in read both as nothing to catch up. */
+export const pauseSkip = (r: PauseReason): "sick" | "injury" => (r === "injury" ? "injury" : "sick");
 
 /** The pause today falls in (a period with a reason), if any. */
 export const pauseOn = (periods: AwayPeriod[], d: ISODate): (AwayPeriod & { reason: PauseReason }) | null =>
@@ -65,3 +74,43 @@ export function pauseTo(p: { from: ISODate; to: ISODate; reason: PauseReason }, 
 
 /** The pause's day number today (1 = its first day). */
 export const pauseDay = (from: ISODate, today: ISODate) => daysBetween(from, today) + 1;
+
+/*
+ * Words first, the number behind (docs/decisions/fartlek-sick-mode.md): pain as four words, stored as the levels the engine reads
+ * (the pain signal counts from 5, the veto and the injury limit from 8).
+ */
+export const PAIN_WORDS = [{ word: "none", level: 0 }, { word: "some", level: 3 }, { word: "hurts", level: 5 }, { word: "cantRun", level: 8 }] as const;
+export type PainWord = (typeof PAIN_WORDS)[number]["word"];
+/** The word for a logged level (a level typed as a number falls to the word at or under it). */
+export const painWord = (level: number): PainWord => [...PAIN_WORDS].reverse().find((w) => level >= w.level)!.word;
+
+/** The highest pain logged on each day for one area. */
+function painByDay(pain: PainEntry[], area: string): Map<ISODate, number> {
+  const out = new Map<ISODate, number>();
+  for (const p of pain) if (p.area === area) out.set(p.date, Math.max(out.get(p.date) ?? 0, p.level));
+  return out;
+}
+
+/**
+ * The way back from an injury: 1 pain-free in daily life, 2 a pain-free walk, 3 a test jog, then back in the plan. `lowDays` are
+ * the days in a row, up to the last day answered (today or yesterday), with the area's pain at `PAUSE.lowPain` or less since the
+ * pause began; a day not answered breaks the row. The first low day takes step 1, the next ones step 2, and the test jog is
+ * offered after `PAUSE.testJogAfter`.
+ */
+export function injuryWay(pain: PainEntry[], area: string, from: ISODate, today: ISODate): { step: 1 | 2 | 3; lowDays: number; today: number | null; yesterday: number | null } {
+  const by = painByDay(pain.filter((p) => p.date >= from && p.date <= today), area);
+  let d = by.has(today) ? today : addDays(today, -1);
+  let lowDays = 0;
+  while (d >= from && by.has(d) && by.get(d)! <= PAUSE.lowPain) { lowDays++; d = addDays(d, -1); }
+  const step = lowDays >= PAUSE.testJogAfter ? 3 : lowDays >= 1 ? 2 : 1;
+  return { step, lowDays, today: by.get(today) ?? null, yesterday: by.get(addDays(today, -1)) ?? null };
+}
+
+/** The area an injury offer is about: the one with the most days among the pain that counted, the latest first on a tie. */
+export function offerArea(pain: PainEntry[], dates: ISODate[]): string | null {
+  const counted = pain.filter((p) => dates.includes(p.date));
+  const days = new Map<string, Set<ISODate>>();
+  for (const p of counted) days.set(p.area, (days.get(p.area) ?? new Set()).add(p.date));
+  const last = (a: string) => [...days.get(a)!].sort().at(-1)!;
+  return [...days.keys()].sort((a, b) => days.get(b)!.size - days.get(a)!.size || last(b).localeCompare(last(a)))[0] ?? null;
+}

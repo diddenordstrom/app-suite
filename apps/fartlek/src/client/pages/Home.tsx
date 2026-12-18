@@ -19,7 +19,7 @@ import type { BodyWeight } from "@/shared/types";
 import { fmtClock, fmtDuration } from "@/shared/format";
 import { KEY_TYPES, type Msg } from "@/shared/types";
 import { addDays, toDate, todayIn, weekNumber, weekStartOf } from "@/shared/dates";
-import { plannedKmOf } from "@/shared/compliance";
+import { PAUSE_SKIPS, plannedKmOf, type SessionView } from "@/shared/compliance";
 import { MarkIcon, SoFarBar, markOf } from "../progress";
 import { FORM, formState } from "@/shared/load";
 import { READINESS, type Signal, type SignalKey } from "@/shared/recovery";
@@ -63,7 +63,8 @@ export function Home() {
   const { demoMode } = useAuth();
   const [logging, setLogging] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
-  const [pausing, setPausing] = useState(false);
+  // The pause sheet: from "Pausa" (`{}`), or from the injury offer at its proposal (`{ area }`).
+  const [pausing, setPausing] = useState<{ area?: string } | null>(null);
 
 
   // The date line and the settings link stand from the first frame; only the cards below wait for data.
@@ -103,7 +104,7 @@ export function Home() {
         <div className="empty:hidden md:col-span-2 lg:col-span-6"><WeekReviewCard data={data} onChanged={reload} /></div>
         {/* Idag and its quick actions share one column, so the week keeps its place beside them on wide screens. */}
         <div className="flex flex-col gap-4 md:col-span-2 lg:col-span-3">
-          <TodayCard data={data} onChanged={reload} signals={<SignalList data={data} light={light} />} />
+          <TodayCard data={data} onChanged={reload} onInjuryPause={(area) => setPausing({ area })} signals={<SignalList data={data} light={light} />} />
           {data.hasData && (
             <QuickActions label={t("home.quickActions")} className="mx-auto w-full max-w-md">
               <QuickAction icon={<PulseIcon />} label={checkedIn ? t("checkin.recent") : t("checkin.button")} done={checkedIn}
@@ -114,11 +115,11 @@ export function Home() {
                     title={t("garmin.lastSync", { ago: fmtAgo(garmin.lastSyncAt) })} onClick={() => sync.run()} />
                 : !demoMode && <QuickLink icon={<WatchIcon />} label={t("home.qa.watch")} to="/settings" />}
               {doesGym && <QuickLink icon={<GymIcon />} label={t("home.qa.gym")} to="/gym/session" />}
-              {!data.pause && <QuickAction icon={<PauseIcon />} label={t("pause.button")} aria-label={t("pause.title")} onClick={() => setPausing(true)} />}
+              {!data.pause && <QuickAction icon={<PauseIcon />} label={t("pause.button")} aria-label={t("pause.title")} onClick={() => setPausing({})} />}
             </QuickActions>
           )}
         </div>
-        {pausing && <PauseSheet data={data} onClose={() => setPausing(false)} onSaved={() => { setPausing(false); void reload(); }} />}
+        {pausing && <PauseSheet data={data} start={pausing.area ? { area: pausing.area } : undefined} onClose={() => setPausing(null)} onSaved={() => { setPausing(null); void reload(); }} />}
         <CheckinDialog open={checkingIn} today={data.today} onClose={() => setCheckingIn(false)} onSaved={() => { setCheckingIn(false); void reload(); }} />
 
         <Card data-tour="home-week" className="flex flex-col gap-3 md:col-span-2 lg:col-span-3">
@@ -288,6 +289,9 @@ export function WeekFigure({ week, ringGoal }: { week: HomeData["week"]; ringGoa
 }
 
 /** The week's sessions in date order: done ones ticked, today's marked, the rest open. */
+/** A session a pause skipped (sick mode): skipped for illness or injury, with no run linked. */
+const isPaused = (s: SessionView) => s.workout.status === "skipped" && PAUSE_SKIPS.includes(s.workout.skipReason ?? "");
+
 export function WeekList({ data }: { data: HomeData }) {
   const fmt = useFmt();
   const sessions = data.week.sessions.filter((s) => s.workout.type !== "rest" && s.workout.status !== "dropped");
@@ -297,16 +301,19 @@ export function WeekList({ data }: { data: HomeData }) {
       {sessions.map((s) => {
         const done = s.outcome === "done" || s.outcome === "short";
         const today = s.workout.date === data.today;
-        const late = !done && s.workout.date < data.today;
+        // Paused (sick mode): muted and named, never late (docs/decisions/fartlek-sick-mode.md).
+        const paused = !done && isPaused(s);
+        const late = !done && !paused && s.workout.date < data.today;
         const key = KEY_TYPES.includes(s.workout.type);
         return (
-          <li key={s.workout.id} className={`flex items-center gap-2 text-sm ${done ? "text-muted-foreground" : late ? "text-warning" : ""} ${today && !done ? "font-semibold" : ""}`}>
+          <li key={s.workout.id} className={`flex items-center gap-2 text-sm ${done || paused ? "text-muted-foreground" : late ? "text-warning" : ""} ${today && !done && !paused ? "font-semibold" : ""}`}>
             <span className="flex w-4 justify-center" aria-hidden>
-              {done ? <CheckIcon /> : <span className={`size-2 rounded-full ${today ? "bg-signature" : late ? "bg-warning" : key ? "border-[1.5px] border-signature" : "border-[1.5px] border-muted-foreground"}`} />}
+              {done ? <CheckIcon /> : <span className={`size-2 rounded-full ${paused ? "border-[1.5px] border-dotted border-muted-foreground" : today ? "bg-signature" : late ? "bg-warning" : key ? "border-[1.5px] border-signature" : "border-[1.5px] border-muted-foreground"}`} />}
             </span>
             <span className="w-9 capitalize tabular-nums">{fmtDay(s.workout.date, { weekday: "short" })}</span>
             <span className="min-w-0 flex-1 truncate">{workoutText(s.workout, (km) => fmt.dist(km))}</span>
             {done && s.outcome === "short" && <OutcomeBadge outcome={s.outcome} />}
+            {paused && <span className="shrink-0 text-xs">{t("pause.outcome")}</span>}
           </li>
         );
       })}
@@ -323,7 +330,8 @@ export function WeekList({ data }: { data: HomeData }) {
 function WeekBars({ data }: { data: HomeData }) {
   const fmt = useFmt();
   const days = Array.from({ length: 7 }, (_, i) => addDays(data.week.weekStart, i));
-  const runs = data.week.sessions.filter((s) => s.workout.type !== "rest" && s.workout.type !== "strength" && s.workout.type !== "cross" && s.workout.status !== "dropped");
+  // A paused session isn't planned km any more: the bar would promise what the pause took away.
+  const runs = data.week.sessions.filter((s) => s.workout.type !== "rest" && s.workout.type !== "strength" && s.workout.type !== "cross" && s.workout.status !== "dropped" && (!!s.activity || !isPaused(s)));
   const runKm = (a: { isRun: boolean; distanceM: number } | null) => (a?.isRun ? a.distanceM / 1000 : 0);
   const perDay = days.map((d) => {
     const own = runs.filter((s) => s.workout.date === d);
