@@ -63,7 +63,8 @@ export function Home() {
   const light = useLightMode();
   const { demoMode } = useAuth();
   const [logging, setLogging] = useState(false);
-  const [checkingIn, setCheckingIn] = useState(false);
+  // `/#checkin` (from Wrapped's weigh-in tip) opens the check-in, where the weight is logged.
+  const [checkingIn, setCheckingIn] = useState(() => typeof location !== "undefined" && location.hash === "#checkin");
   // The pause sheet: from "Pausa" (`{}`), or from the injury offer at its proposal (`{ area }`).
   const [pausing, setPausing] = useState<{ area?: string } | null>(null);
 

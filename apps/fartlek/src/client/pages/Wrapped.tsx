@@ -5,7 +5,7 @@
  * follow it back and forth, and a swipe snaps to the next card. Cards without data are left out.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt } from "../prefs";
 import { fmtDay } from "../bits";
@@ -849,6 +849,7 @@ function useCards(w: WrappedResponse, handoff: Handoff | null = null): Card[] {
       <div className="mt-3 rounded-[18px] bg-signature-soft p-[18px]" style={rise(r.d)}>
         <div className="font-bold">{t("wr.shoes.tipTitle")}</div>
         <div className="mt-1.5 text-[13px] leading-snug text-signature-foreground">{t("wr.shoes.tip")}</div>
+        <Link to="/settings#equipment" className="mt-2.5 inline-block text-sm font-semibold underline underline-offset-2">{t("wr.shoes.tipLink")} →</Link>
       </div>
     </> });
   }
@@ -1035,6 +1036,11 @@ function ClimbAndBuns({ elevationM, kcal, buns, kebne, r }: { elevationM: number
           })}
         </div>
         <div className="mt-2.5 text-xs text-signature-foreground">{t("wr.fun.bunsNote", { kcal: grp(kcal ?? 0), bun: BUN_KCAL })}</div>
+      </div>}
+      {kcal == null && <div className="mt-3 rounded-[18px] bg-signature-soft p-[18px]" style={{ opacity: r.c }}>
+        <div className="font-bold">{t("wr.fun.weighTitle")}</div>
+        <div className="mt-1.5 text-[13px] leading-snug text-signature-foreground">{t("wr.fun.weighTip")}</div>
+        <Link to="/#checkin" className="mt-2.5 inline-block text-sm font-semibold underline underline-offset-2">{t("wr.fun.weighLink")} →</Link>
       </div>}
       {bun}
     </div>
