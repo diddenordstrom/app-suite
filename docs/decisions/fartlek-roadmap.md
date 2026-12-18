@@ -3,7 +3,7 @@ title: Fartlek roadmap: progress graphs for data nerds, today first
 summary: Who Fartlek is for (self-coached, data-loving marathon runners), the three-question test every feature must pass, what it won't try to be, and the build order from late 2026 to the 2028 triathlon
 type: decision
 status: accepted
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Fartlek roadmap: progress graphs for data nerds, today first
@@ -23,6 +23,8 @@ Added 2026-12-17, when sick mode, injury mode, word scales and more check-in que
 1. **It teaches, it doesn't just decide.** The runner knows more afterwards ("ovanför halsen eller i hela kroppen", what a missed week costs, why a session is there), even without the app.
 2. **Ignoring it costs nothing.** No red, nothing that breaks, no nagging. "Behåll planen", "Det är inget" and "Justera själv" are always there, and skipping a question leaves the app working.
 3. **The app works as well for a runner who never touches it.** Extra input sharpens the suggestions; it is never required.
+
+The questions are asked at the start of every mocking session and again before building, with the answers kept on the feature's decision page ([`.claude/rules/fartlek-features.md`](../../.claude/rules/fartlek-features.md), added 2026-12-18).
 
 What follows from it:
 

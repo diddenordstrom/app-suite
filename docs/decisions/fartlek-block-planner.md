@@ -21,6 +21,12 @@ Settled with the user on 2026-12-18, from mocks on a design canvas (phone and de
 - **Key sessions across the block on phones**: a list of the block's weeks with the long run (or the threshold session) per week, a stepper each, and the 30-day cap as a tick ([key sessions first](fartlek-key-sessions-first.md)). On phones the editor otherwise shows one week at a time.
 - **Desktop** keeps the weeks-as-columns grid and adds the word and form to each week's head, fixed sessions marked "Fast", hatched away days, and beside it the end-of-week form per week against the band and floor, the heavy week with its two fixes, and the fixed sessions.
 
+## Three questions
+
+- **The week's word.** Teaches: partly; the word and its number say how hard the week is, not yet why (the ⓘ under Open). Ignoring it costs nothing: it is text. Works untouched: yes, it comes by itself.
+- **Fixed sessions.** Teaches: the suggestion says what it planned around them. Ignoring it costs nothing: nothing is overwritten, an empty list plans as before. Works untouched: yes.
+- **The keep toggle** (removed) failed the first two, see above.
+
 ## Built (2026-12-18)
 
 - **The word** is `weekWord` in [`shared/coach.ts`](../../apps/fartlek/src/shared/coach.ts), read on the whole percent shown (as `underFloor`); "Tung" starts under `WEEK_WORD.heavyFrom` (−25 %), which has no other use in the engine. The block editor shows it under each week's growth, with the "!" on the phone tabs. Plan · vecka shows it in the week column from `formPct` on each week of `/plan`: form the day after the week, from what was run, the planned sessions from tomorrow on and the other-sports habit (null for a week that is over or has nothing planned).
