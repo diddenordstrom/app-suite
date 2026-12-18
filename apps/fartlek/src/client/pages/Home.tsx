@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { TodayCard } from "../today";
 import { PauseIcon, PauseSheet } from "../pause";
 import { WeekReviewCard } from "../weekreview";
+import { WrappedCard } from "../wrappedcard";
 import { Link } from "react-router-dom";
 import { api, useAction, useApi } from "../http";
 import { useReloadOnSync, useSync } from "../garminSync";
@@ -62,7 +63,8 @@ export function Home() {
   const light = useLightMode();
   const { demoMode } = useAuth();
   const [logging, setLogging] = useState(false);
-  const [checkingIn, setCheckingIn] = useState(false);
+  // `/#checkin` (from Wrapped's weigh-in tip) opens the check-in, where the weight is logged.
+  const [checkingIn, setCheckingIn] = useState(() => typeof location !== "undefined" && location.hash === "#checkin");
   // The pause sheet: from "Pausa" (`{}`), or from the injury offer at its proposal (`{ area }`).
   const [pausing, setPausing] = useState<{ area?: string } | null>(null);
 
@@ -96,6 +98,8 @@ export function Home() {
       {garmin.connected && garmin.lastError && !sync.error && <ErrorText>{t("garmin.lastSyncFailed", { error: garmin.lastError })}</ErrorText>}
 
       {!data.hasData && <FirstSteps data={data} light={light} onLog={() => setLogging(true)} sync={garmin.connected ? sync : null} />}
+
+      {data.hasData && <WrappedCard today={data.today} />}
 
       {light && data.hasData && <LightModeNote />}
       {logging && <ManualLogDialog onClose={() => setLogging(false)} onSaved={() => { setLogging(false); void reload(); }} />}

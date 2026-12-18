@@ -194,6 +194,7 @@ export function overviewRoutes(db: Db) {
       lowForm: lowFormPlan(ready.verdict, week.sessions, ctx.today, weekEnd, runDays),
       keyFixes: keyFixes(sw.all.flatMap((w) => w.sessions), sw.history, ctx.today, {
         easyPace: stepRefs(ctx, ctx.today).easyPace, thresholdPace: current?.paceSecPerKm ?? null, units: ctx.settings.units, repsByKm: ctx.settings.repsByKm,
+        weekStart: ctx.settings.weekStart,
       }),
       feel: checkins.find((x) => x.date === ctx.today)?.feel ?? null,
       // Shown as a Garmin info row next to the signals; it doesn't affect today's form.

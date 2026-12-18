@@ -7,6 +7,17 @@ import type { ISODate } from "./dates";
 import { addDays, weekday } from "./dates";
 
 /** A road distance to compare the year's km with. Names differ only where English has its own. */
+/**
+ * The year Fartlek Wrapped is offered for on Home on `today`: this year from 1 December, last year until 15 January,
+ * else none (docs/decisions/fartlek-wrapped.md).
+ */
+export function wrappedSeason(today: ISODate): number | null {
+  const y = Number(today.slice(0, 4)), md = today.slice(5);
+  if (md >= "12-01") return y;
+  if (md <= "01-15") return y - 1;
+  return null;
+}
+
 export interface Distance { from: string; to: string; km: number; fromEn?: string; toEn?: string }
 
 /** Rough road distances, shortest first. Above the last one the year is told as Sweden end to end, times over. */
@@ -249,6 +260,8 @@ export function personaOf(x: PersonaIn): Persona {
 /** Kebnekaise's height, for the climb, and a cinnamon bun's energy, for the kcal (both rounded). */
 export const KEBNEKAISE_M = 2097;
 export const BUN_KCAL = 280;
+/** Without a weigh-in the year's kcal is estimated from this weight, and the card says so. */
+export const ASSUMED_KG = 80;
 /** Shoes are mentioned from this many km in the year: past where a pair starts to wear. */
 export const SHOE_KM = 400;
 /** A pair usually lasts this many km, at most and at least. */
@@ -409,7 +422,8 @@ export interface WrappedResponse {
     bestThreshold: { date: ISODate; atS: number } | null;
   };
   plan: { since: ISODate; sessions: number; done: number; key: number; doneKey: number; long: number; doneLong: number; km: number; doneKm: number } | null;
-  fun: { elevationM: number; kcal: number | null; heartbeats: number };
+  /** `kcalAssumedKg`: the weight the kcal were estimated from when the runner has no weigh-in (`ASSUMED_KG`), else null. */
+  fun: { elevationM: number; kcal: number | null; kcalAssumedKg?: number | null; heartbeats: number };
   clock: ClockFacts;
   weather: WeatherFacts | null;
   gym: { sessions: number; kg: number; months: number[]; biggestKg: number } | null;

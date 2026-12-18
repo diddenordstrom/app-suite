@@ -1,10 +1,10 @@
-import { addDays, range, weekday, type ISODate } from "./dates";
+import { addDays, range, weekday, weekStartOf, type ISODate, type WeekStart } from "./dates";
 import { plannedKmOf, type SessionView } from "./compliance";
 import { countsAsEasy } from "./zones";
 import { KEY_TYPES, RUN_WORKOUT_TYPES, type Activity, type Workout } from "./types";
 import type { Verdict } from "./recovery";
 import { longestStep, spikeLimitOf, type RunPoint } from "./blocks";
-import { longRun, NEXT, rung, rungBefore, rungIndex, repsByKm, spikeMax, thresholdReps, thresholdSteps, type Thr } from "./nextweek";
+import { fitRung, longRun, NEXT, rung, rungBefore, rungIndex, repsByKm, spikeMax, thresholdReps, thresholdSteps, type Thr } from "./nextweek";
 import type { Units } from "./format";
 import { stepsText, type WorkoutSteps } from "./steps";
 
@@ -128,10 +128,11 @@ const ahead = (s: SessionView, today: ISODate) =>
  * - a long run more than 10 % over the longest run of the 30 days before it (after a missed long run, say)
  *   comes back to the long run's step: the longest + 1 km;
  * - a threshold session a rung (or more) ahead of the ladder, because the one before it was missed or
- *   struck, comes back to the rung after the last one run.
+ *   struck, comes back to the rung after the last one run, and no higher than the week's planned km hold
+ *   (`fitRung`, the engine's quality budget; the first rung without a threshold pace).
  * Only sessions the engine could have planned: a long run without steps, a threshold session on the ladder.
  */
-export function keyFixes(sessions: SessionView[], history: RunPoint[], today: ISODate, o: { easyPace: number | null; thresholdPace: number | null; units: Units; repsByKm?: boolean }): KeyFix[] {
+export function keyFixes(sessions: SessionView[], history: RunPoint[], today: ISODate, o: { easyPace: number | null; thresholdPace: number | null; units: Units; repsByKm?: boolean; weekStart?: WeekStart }): KeyFix[] {
   const out: KeyFix[] = [];
   // Race-phase sessions (tagged) are typed threshold but are not on the ladder.
   const next = (type: Workout["type"]) => sessions.filter((s) => s.workout.type === type && !s.workout.blueprint && ahead(s, today)).sort((a, b) => a.workout.date.localeCompare(b.workout.date))[0];
@@ -148,14 +149,20 @@ export function keyFixes(sessions: SessionView[], history: RunPoint[], today: IS
   const reps = thr ? thresholdReps(thr.workout.steps, o.thresholdPace) : null;
   const at = reps ? rungIndex(NEXT.ladder, reps) : -1;
   if (thr && reps && at >= 0) {
-    const want = rungBefore(thr.workout.date, sessions, o.thresholdPace);
-    if (want < at) {
+    // The rung after the last one run, fitted to the week's planned km like the engine fits it (docs/decisions/fartlek-second-threshold.md).
+    const from = weekStartOf(thr.workout.date, o.weekStart);
+    const weekKm = sessions.filter((x) => RUN_WORKOUT_TYPES.includes(x.workout.type) && weekStartOf(x.workout.date, o.weekStart) === from)
+      .reduce((sum, x) => sum + plannedKmOf(x.workout), 0);
+    const after = rungBefore(thr.workout.date, sessions, o.thresholdPace);
+    // Only a session ahead of the ladder (one before it missed or struck) is fixed; the fix then goes no higher than the week holds.
+    const want = fitRung(after, weekKm, { thresholdPace: o.thresholdPace });
+    if (after < at) {
       const to = rung(want);
       const prev = sessions.filter((s) => s.workout.type === "threshold" && !s.workout.blueprint && s.workout.date < thr.workout.date && (s.outcome === "done" || s.outcome === "short"))
         .sort((a, b) => b.workout.date.localeCompare(a.workout.date))[0];
       const steps: WorkoutSteps = repsByKm(thresholdSteps(to.reps, to.min, to.rest), { thresholdPace: o.thresholdPace, thresholdHr: null, zones: null, easyPace: o.easyPace, repsByKm: o.repsByKm });
       const lastRun = prev ? thresholdReps(prev.workout.steps, o.thresholdPace) : null;
-      out.push({ kind: "threshold", workout: thr.workout, from: reps, to, lastRun: lastRun && { reps: lastRun.reps, min: Math.round(lastRun.min) }, stepsText: stepsText(steps, "en", o.units) });
+      out.push({ kind: "threshold", workout: thr.workout, from: { reps: reps.reps, min: Math.round(reps.min) }, to, lastRun: lastRun && { reps: lastRun.reps, min: Math.round(lastRun.min) }, stepsText: stepsText(steps, "en", o.units) });
     }
   }
   return out;
