@@ -24,7 +24,9 @@ export interface GarminInfo { connected: boolean; source?: "garmin" | "intervals
 export interface HomeData {
   today: string;
   /** Sick mode: the pause today falls in, with what the week held before it (docs/decisions/fartlek-sick-mode.md). */
-  pause: { id: number; reason: PauseReason; from: string; to: string; day: number; before: { sessions: number; km: number } } | null;
+  pause: { id: number; reason: PauseReason; from: string; to: string; day: number; before: { sessions: number; km: number };
+    /** The morning push is on and silenced while paused. */
+    pushOff: boolean } | null;
   hasData: boolean;
   week: WeekSummary;
   ringGoal: number | null;

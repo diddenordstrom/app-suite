@@ -128,12 +128,12 @@ export function PauseCard({ data, onChanged }: { data: HomeData; onChanged: () =
   const body = p.reason === "sickBody";
   const answers: { action: PauseAction; label: string }[] = body
     ? [{ action: "still", label: t("pause.still") }, { action: "feverFree", label: t("pause.feverFree") }]
-    : [{ action: "still", label: t("pause.still") }, { action: "end", label: t("pause.well") }];
+    : [{ action: "still", label: t("pause.stillHead") }, { action: "end", label: t("pause.well") }];
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="text-[13px] font-semibold text-primary">{t(`pause.mode.${p.reason}`, { day: p.day })}</p>
-        <p className="text-xs text-muted-foreground">{t("pause.pushOff")}</p>
+        {p.pushOff && <p className="text-xs text-muted-foreground">{t("pause.pushOff")}</p>}
       </div>
       <div className="space-y-1">
         <h2 className="font-display text-[22px] leading-7">{body ? t("pause.restTitle") : t("pause.headTitle")}</h2>
@@ -157,7 +157,7 @@ export function PauseCard({ data, onChanged }: { data: HomeData; onChanged: () =
       </section>
       {p.before.sessions > 0 && <p className="text-xs text-muted-foreground">{tn("pause.before", p.before.sessions, { dist: fmt.dist(p.before.km) })}</p>}
       <div>
-        <BusyButton variant="ghost" className="h-11 px-0 text-muted-foreground" busy={busy === "end"} disabled={!!busy} onClick={() => answer.run("end")}>{t("pause.end")}</BusyButton>
+        <BusyButton variant="ghost" className="h-11 px-0 text-muted-foreground" busy={busy === "end"} disabled={!!busy} onClick={() => answer.run("end")}>{t(body ? "pause.end" : "pause.endHead")}</BusyButton>
       </div>
       <ErrorText>{answer.error}</ErrorText>
     </div>

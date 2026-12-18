@@ -2,16 +2,18 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
+import * as schema from "./db/schema";
 import { addDays, todayIn } from "../shared/dates";
 
 const ORIGIN = "http://localhost:5173";
 const json = (body: unknown, method = "POST") => ({ method, body: JSON.stringify(body), headers: { "content-type": "application/json", origin: ORIGIN } });
 
-type Home = { pause: { reason: string; from: string; to: string; day: number } | null; week: { status: string; sessions: { workout: { id: number; status: string; skipReason: string | null } }[] } };
+type Home = { pause: { reason: string; from: string; to: string; day: number; pushOff: boolean } | null; week: { status: string; sessions: { workout: { id: number; status: string; skipReason: string | null } }[] } };
 
 describe("sick mode (docs/decisions/fartlek-sick-mode.md)", () => {
   it("pauses from today, skips the sessions as sick, and gives them back when the runner is well", async () => {
-    const app = createApp(createDb(":memory:"), loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv));
+    const db = createDb(":memory:");
+    const app = createApp(db, loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv));
     const today = todayIn(((await (await app.request("/api/settings")).json()) as { timezone: string }).timezone);
     const post = async (b: unknown) => (await (await app.request("/api/workouts", json(b))).json()) as { id: number };
     const run = await post({ date: today, type: "easy", distanceKm: 6 });
@@ -30,6 +32,12 @@ describe("sick mode (docs/decisions/fartlek-sick-mode.md)", () => {
     // A head cold: the runs stop, the gym stays.
     expect((await app.request("/api/pause", json({ reason: "sickHead" }))).status).toBe(200);
     expect((await home()).pause).toMatchObject({ reason: "sickHead", from: today, to: addDays(today, 2), day: 1 });
+    // "Notiser pausade" only when a morning push would have gone out: a time set and a device subscribed.
+    expect((await home()).pause!.pushOff).toBe(false);
+    db.insert(schema.morningPush).values({ userId: 1, time: "07:00", sentOn: null }).run();
+    expect((await home()).pause!.pushOff).toBe(false);
+    db.insert(schema.pushSubscriptions).values({ userId: 1, endpoint: "https://push.example/1", p256dh: "k", auth: "a", createdAt: 0 }).run();
+    expect((await home()).pause!.pushOff).toBe(true);
     expect(await workouts()).toMatchObject({ [run.id]: "skipped:sick", [gym.id]: "planned", [later.id]: "skipped:sick", [after.id]: "planned" });
 
     // It turns into a fever: gym stops too, and the longer end wins.

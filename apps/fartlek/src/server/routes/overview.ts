@@ -151,6 +151,9 @@ export function overviewRoutes(db: Db) {
     const pause = pauseNow && {
       id: pauseNow.id!, reason: pauseNow.reason, from: pauseNow.from, to: pauseNow.to, day: pauseDay(pauseNow.from, ctx.today),
       before: { sessions: before.length, km: r1(before.reduce((a, x) => a + (x.activity!.isRun ? x.activity!.distanceM / 1000 : 0), 0)) },
+      // Only a morning push that would have been sent is one that the pause silences.
+      pushOff: !!db.select({ time: t.morningPush.time }).from(t.morningPush).where(eq(t.morningPush.userId, ctx.userId)).get()?.time
+        && !!db.select({ u: t.pushSubscriptions.userId }).from(t.pushSubscriptions).where(eq(t.pushSubscriptions.userId, ctx.userId)).get(),
     };
 
     return c.json({
