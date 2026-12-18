@@ -679,7 +679,7 @@ function useCards(w: WrappedResponse, handoff: Handoff | null = null): Card[] {
     const bpm = Math.max(90, Math.min(190, F.heartbeats / Math.max(1, T.durationS / 60)));
     cards.push({ key: "fun", bg: "var(--wrapped-plum)", body: (r) => <>
       <div style={rise(r.a)}><Kicker className="text-primary">{t("wr.fun.kicker")}</Kicker><Heading>{t("wr.fun.title")}</Heading></div>
-      <ClimbAndBuns elevationM={F.elevationM} kcal={F.kcal} buns={buns} kebne={kebne} r={r} />
+      <ClimbAndBuns elevationM={F.elevationM} kcal={F.kcal} assumedKg={F.kcalAssumedKg ?? null} buns={buns} kebne={kebne} r={r} />
       {F.heartbeats > 0 && <div className="mt-3 flex items-center gap-3.5 rounded-[18px] bg-(--wrapped-plum-tile) px-[18px] py-4" style={rise(r.d)}>
         <svg className="wr-beat shrink-0" style={{ animationDuration: `${(60 / bpm).toFixed(3)}s` }} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--signature)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /><path d="M5 12h3l2-3 3 6 2-3h4" /></svg>
         <div><div className="text-[26px] font-extrabold">{grp(Math.round((F.heartbeats * r.d) / 1000) * 1000)}</div><div className="text-[13px] text-muted-foreground">{t("wr.fun.beats", { bpm: Math.round(bpm) })}</div></div>
@@ -953,7 +953,7 @@ const BUN_ROW = 8;
  * goes by the clock, not the scroll (a snapped swipe is over in a second), and starts again when the card comes back.
  * Under reduced motion the row is simply full.
  */
-function ClimbAndBuns({ elevationM, kcal, buns, kebne, r }: { elevationM: number; kcal: number | null; buns: number; kebne: number; r: Reveal }) {
+function ClimbAndBuns({ elevationM, kcal, assumedKg, buns, kebne, r }: { elevationM: number; kcal: number | null; assumedKg: number | null; buns: number; kebne: number; r: Reveal }) {
   const reduce = usePrefersReducedMotion();
   const box = useRef<HTMLDivElement>(null), mountain = useRef<SVGSVGElement>(null), row = useRef<HTMLDivElement>(null);
   const [geo, setGeo] = useState<{ mx: number; my: number; slot: number; sx: number; sy: number } | null>(null);
@@ -1035,12 +1035,12 @@ function ClimbAndBuns({ elevationM, kcal, buns, kebne, r }: { elevationM: number
             );
           })}
         </div>
-        <div className="mt-2.5 text-xs text-signature-foreground">{t("wr.fun.bunsNote", { kcal: grp(kcal ?? 0), bun: BUN_KCAL })}</div>
-      </div>}
-      {kcal == null && <div className="mt-3 rounded-[18px] bg-signature-soft p-[18px]" style={{ opacity: r.c }}>
-        <div className="font-bold">{t("wr.fun.weighTitle")}</div>
-        <div className="mt-1.5 text-[13px] leading-snug text-signature-foreground">{t("wr.fun.weighTip")}</div>
-        <Link to="/#checkin" className="mt-2.5 inline-block text-sm font-semibold underline underline-offset-2">{t("wr.fun.weighLink")} →</Link>
+        {assumedKg == null
+          ? <div className="mt-2.5 text-xs text-signature-foreground">{t("wr.fun.bunsNote", { kcal: grp(kcal ?? 0), bun: BUN_KCAL })}</div>
+          : <>
+              <div className="mt-2.5 text-xs text-signature-foreground">{t("wr.fun.bunsAssumed", { kcal: grp(kcal ?? 0), kg: assumedKg, bun: BUN_KCAL })}</div>
+              <Link to="/#checkin" className="mt-2 inline-block text-sm font-semibold underline underline-offset-2">{t("wr.fun.weighLink")} →</Link>
+            </>}
       </div>}
       {bun}
     </div>

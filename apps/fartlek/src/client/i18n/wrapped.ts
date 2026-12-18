@@ -105,9 +105,8 @@ export const en = {
   "wr.fun.burnt": "You burnt",
   "wr.fun.buns": "cinnamon buns",
   "wr.fun.bunsNote": "About {kcal} kcal from your weight and distance. A bun is about {bun} kcal.",
-  "wr.fun.weighTitle": "How many cinnamon buns did the year burn?",
-  "wr.fun.weighTip": "Log your weight when you check in on Today, and Wrapped works it out.",
-  "wr.fun.weighLink": "Check in",
+  "wr.fun.bunsAssumed": "About {kcal} kcal, estimated from a weight of {kg} kg. A bun is about {bun} kcal. Log your real weight when you check in, and it becomes your number.",
+  "wr.fun.weighLink": "Log your weight",
   "wr.fun.beats": "heartbeats while running, about {bpm} a minute",
 
   "wr.clock.kicker": "When you run",
@@ -369,9 +368,8 @@ export const sv: Record<keyof typeof en, string> = {
   "wr.fun.burnt": "Du har bränt",
   "wr.fun.buns": "kanelbullar",
   "wr.fun.bunsNote": "Cirka {kcal} kcal utifrån din vikt och distans. En bulle är cirka {bun} kcal.",
-  "wr.fun.weighTitle": "Hur många kanelbullar brände året?",
-  "wr.fun.weighTip": "Logga din vikt när du checkar in på Idag, så räknar Wrapped ut det.",
-  "wr.fun.weighLink": "Checka in",
+  "wr.fun.bunsAssumed": "Cirka {kcal} kcal, uppskattat från en vikt på {kg} kg. En bulle är cirka {bun} kcal. Logga din riktiga vikt när du checkar in, så blir det ditt värde.",
+  "wr.fun.weighLink": "Logga din vikt",
   "wr.fun.beats": "hjärtslag under löpning, runt {bpm} i minuten",
 
   "wr.clock.kicker": "När du springer",

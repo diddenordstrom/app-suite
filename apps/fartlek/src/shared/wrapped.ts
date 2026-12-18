@@ -260,6 +260,8 @@ export function personaOf(x: PersonaIn): Persona {
 /** Kebnekaise's height, for the climb, and a cinnamon bun's energy, for the kcal (both rounded). */
 export const KEBNEKAISE_M = 2097;
 export const BUN_KCAL = 280;
+/** Without a weigh-in the year's kcal is estimated from this weight, and the card says so. */
+export const ASSUMED_KG = 80;
 /** Shoes are mentioned from this many km in the year: past where a pair starts to wear. */
 export const SHOE_KM = 400;
 /** A pair usually lasts this many km, at most and at least. */
@@ -420,7 +422,8 @@ export interface WrappedResponse {
     bestThreshold: { date: ISODate; atS: number } | null;
   };
   plan: { since: ISODate; sessions: number; done: number; key: number; doneKey: number; long: number; doneLong: number; km: number; doneKm: number } | null;
-  fun: { elevationM: number; kcal: number | null; heartbeats: number };
+  /** `kcalAssumedKg`: the weight the kcal were estimated from when the runner has no weigh-in (`ASSUMED_KG`), else null. */
+  fun: { elevationM: number; kcal: number | null; kcalAssumedKg?: number | null; heartbeats: number };
   clock: ClockFacts;
   weather: WeatherFacts | null;
   gym: { sessions: number; kg: number; months: number[]; biggestKg: number } | null;
