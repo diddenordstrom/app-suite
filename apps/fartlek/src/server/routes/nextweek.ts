@@ -95,7 +95,7 @@ export function seedFor(ctx: Ctx, weekStart: ISODate, o: { formOverTarget?: bool
   const recovery = rec ? { date: rec.date, distanceKm: rec.distanceKm, priority: rec.priority, peakKm: rec.peakKm } : null;
   return {
     weekStart, ctl: seed.ctl, atl: seed.atl, kmBefore: past.slice(-3).map((w) => w.km), past,
-    runDays: runDaysOf(ctx.settings), longRunDay: ctx.settings.longRunDay,
+    runDays: runDaysOf(ctx.settings), longRunDay: ctx.settings.longRunDay, qualityDay: ctx.settings.qualityDay,
     threshold: thr, refs: stepRefs(ctx, ctx.today), crossMin, extra,
     targetKm: target?.km ?? null, backoff: backoffWhy != null, backoffWhy, hardBefore, toleranceKm,
     ...keySessionSeed(ctx, weekStart, { weeks: o.weeks, toleranceKm }),

@@ -29,6 +29,7 @@ export function getSettings(db: Db, userId: number): Settings {
     timezone: r.timezone,
     runDays: r.runDays ? r.runDays.split(",").map(Number) : [],
     longRunDay: r.longRunDay,
+    qualityDay: r.qualityDay != null && r.qualityDay >= 0 && r.qualityDay <= 6 ? r.qualityDay : null,
     gymDays: r.gymDays ? r.gymDays.split(",").map(Number) : [],
     crossDays: r.crossDays ? r.crossDays.split(",").map((x) => { const [day, min] = x.split(":").map(Number); return { day, min }; }) : [],
     doubles: r.doubles === "gym" || r.doubles === "all" || r.doubles === "runs" ? r.doubles : "off",

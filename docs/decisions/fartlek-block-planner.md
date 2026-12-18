@@ -8,7 +8,7 @@ updated: 2026-12-18
 
 # Fartlek's block planner says what a week does, takes a quality day and re-plans from an edited week on save
 
-Settled with the user on 2026-12-18, from mocks on a design canvas (phone and desktop). The question was what a runner still lacks to plan good weeks themselves. The block editor ([`client/blockeditor.tsx`](../../apps/fartlek/src/client/blockeditor.tsx), used by Skapa block, Ändra block and Räkna om resten) already has live numbers, charts, before → after and locked race days, so this adds to it rather than building a second planner. The week's word is built (2026-12-18). Keeping a session from its sheet was built the same day and taken out again after a UX review (below); a quality day in "Din vecka" takes its place and is sketched, not built. The two fixes, re-planning on save and the key-session list are not built.
+Settled with the user on 2026-12-18, from mocks on a design canvas (phone and desktop). The question was what a runner still lacks to plan good weeks themselves. The block editor ([`client/blockeditor.tsx`](../../apps/fartlek/src/client/blockeditor.tsx), used by Skapa block, Ändra block and Räkna om resten) already has live numbers, charts, before → after and locked race days, so this adds to it rather than building a second planner. The week's word is built (2026-12-18). Keeping a session from its sheet was built the same day and taken out again after a UX review (below); a quality day in "Din vecka" takes its place and is built (2026-12-18). The two fixes, re-planning on save and the key-session list are not built.
 
 ## Decided
 
@@ -32,6 +32,8 @@ Settled with the user on 2026-12-18, from mocks on a design canvas (phone and de
 ## Built (2026-12-18)
 
 - **The word** is `weekWord` in [`shared/coach.ts`](../../apps/fartlek/src/shared/coach.ts), read on the whole percent shown (as `underFloor`); "Tung" starts under `WEEK_WORD.heavyFrom` (−25 %), which has no other use in the engine. The block editor shows it under each week's growth, with the "!" on the phone tabs. Plan · vecka shows it in the week column from `formPct` on each week of `/plan`: form the day after the week, from what was run, the planned sessions from tomorrow on and the other-sports habit (null for a week that is over or has nothing planned).
+- **The quality day** is the setting `qualityDay` (`user_settings.quality_day`, null = Fartlek picks), asked in Skapa block's long-run screen and in settings beside the long-run day, not in the start wizard (Fartlek picks there). The week editor lets go of it when the day stops being a run day or becomes the long run's. In `build` ([`shared/distribute.ts`](../../apps/fartlek/src/shared/distribute.ts)) the week's first quality session without a day of its own (the threshold session, or a small week's fartlek) gets the quality day when it is a run day other than the long run's, and the rest are placed around it as around any hard day; the race phase's sessions keep their own days. Week and block suggestions both use it, and their last line says "tröskeln på {dag}, din kvalitetsdag".
+
 ## Open
 
 - "Föreslå veckan" should use the quality day too, as it uses the long-run day ([suggest a week](fartlek-suggest-week.md)).

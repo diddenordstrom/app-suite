@@ -154,14 +154,14 @@ const dayList = (days: number[]) => days.map((d) => WEEKDAY_LONG[d].toLowerCase(
  */
 function DaysStep({ onBack, onNext }: { onBack: () => void; onNext: (changed: boolean) => void }) {
   const { settings, setSettings } = useSettings();
-  const [days, setDays] = useState<WeekDays>({ runDays: settings.runDays, longRunDay: settings.longRunDay, gymDays: settings.gymDays, crossDays: settings.crossDays, doubles: settings.doubles });
+  const [days, setDays] = useState<WeekDays>({ runDays: settings.runDays, longRunDay: settings.longRunDay, qualityDay: settings.qualityDay, gymDays: settings.gymDays, crossDays: settings.crossDays, doubles: settings.doubles });
   /** The week is asked on two screens: the days first, then the long run among the run days. */
   const [screen, setScreen] = useState<"days" | "long">("days");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const before = gymBeforeLong(days);
   const next = async () => {
-    const changed = (["runDays", "longRunDay", "gymDays", "crossDays", "doubles"] as const).some((k) => JSON.stringify(days[k]) !== JSON.stringify(settings[k]));
+    const changed = (["runDays", "longRunDay", "qualityDay", "gymDays", "crossDays", "doubles"] as const).some((k) => JSON.stringify(days[k]) !== JSON.stringify(settings[k]));
     if (!changed) { onNext(false); return; }
     setBusy(true); setErr(null);
     try {
@@ -393,7 +393,10 @@ function useSimLines(seed: BlockSeed, s: BlockSuggestion): Line[] {
       ...s.tries.flatMap((tr) => tryLine(tr, fmt) ?? []),
       ...(seed.extra?.gym.length ? [info(t("blk.try.gym", { days: dayList(seed.extra.gym) }))] : []),
       ...(seed.extra?.cross.length ? [info(t("blk.try.crossDays", { list: seed.extra.cross.map((c) => `${WEEKDAY_LONG[c.day].toLowerCase()} ${c.min} min`).join(", ") }))] : []),
-      { text: t("blk.try.place", { day: longDay }), verdict: null, tone: "ok" },
+      // The quality day, when it holds (a run day other than the long run's): the line says where the threshold sessions went.
+      { text: seed.qualityDay != null && seed.qualityDay !== seed.longRunDay && seed.runDays.includes(seed.qualityDay)
+        ? t("blk.try.placeQuality", { day: longDay, quality: WEEKDAY_LONG[seed.qualityDay].toLowerCase() })
+        : t("blk.try.place", { day: longDay }), verdict: null, tone: "ok" },
     ];
   }, [seed, s, fmt]);
 }

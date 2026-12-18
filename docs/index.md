@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-18 · decision · Fartlek: the quality day is built ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: a quality day replaces fixed sessions ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: fixed sessions and doubles ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: the three questions are asked in every mocking session ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-18 · decision · Fartlek: the week's word and keeping a session are built ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: the block planner says what a week does and keeps chosen sessions ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: sick mode's pause flow is built ([log/2026-12.md](log/2026-12.md))
-- 2026-12-17 · decision · Fartlek: pauses, injury and trips in the Plan view ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

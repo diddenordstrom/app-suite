@@ -251,7 +251,7 @@ function thresholdFor(s: Thr, refs: StepRefs, maxKm: number | null | undefined, 
  * the threshold sessions on the run days furthest from the hard days, then easy zone 2 runs share what is
  * left of the week's km (a run too short is dropped; none is longer than the long run).
  */
-export function build(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" | "refs" | "extra">, shape: WeekShape): SuggestItem[] {
+export function build(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" | "qualityDay" | "refs" | "extra">, shape: WeekShape): SuggestItem[] {
   // A run under half a km is no run: a long run squeezed to 0 km by a small lighter week (a beginner's first week) is left
   // out rather than planned, which the server would refuse to save (docs/decisions/fartlek-onboarding.md).
   const items = buildRuns(seed, shape).filter((it) => isTimed(it.type) || it.km >= 0.5);
@@ -269,7 +269,7 @@ export function build(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay
 }
 
 
-function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" | "refs" | "extra">, shape: WeekShape): SuggestItem[] {
+function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" | "qualityDay" | "refs" | "extra">, shape: WeekShape): SuggestItem[] {
   const { days, slots, longDay } = daysOf(seed);
   const items: SuggestItem[] = [];
   const total = half(shape.km);
@@ -297,6 +297,12 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
     ...(shape.short ? [{ steps: thresholdFor(shape.short, seed.refs, qMax, true), blueprint: "" }] : []),
     ...(shape.extra ?? []).map((x) => ({ steps: thresholdFor(x, seed.refs, qMax, true), blueprint: "" })),
   ].slice(0, Math.max(0, slots.length - 1));
+  // The runner's quality day (settings `qualityDay`, docs/decisions/fartlek-block-planner.md): the week's first quality session without
+  // a day of its own (the threshold session, or a small week's fartlek) goes there, when it is a run day other than the long run's.
+  // The others are then placed around it as around any hard day.
+  const qDay = seed.qualityDay == null ? null : slots.find((d) => weekday(d) === seed.qualityDay && d !== longDay) ?? null;
+  const firstFree = quals.findIndex((q) => !q.date);
+  if (qDay && firstFree >= 0 && !quals.some((q) => q.date === qDay)) quals[firstFree] = { ...quals[firstFree], date: qDay };
   const thr = quals;
   const others = slots.filter((d) => d !== longDay);
   // Days apart around the week: the long run comes back on the same day every week, so a Monday is next to
