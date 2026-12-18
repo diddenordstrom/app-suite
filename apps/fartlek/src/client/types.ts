@@ -26,7 +26,12 @@ export interface HomeData {
   /** Sick mode: the pause today falls in, with what the week held before it (docs/decisions/fartlek-sick-mode.md). */
   pause: { id: number; reason: PauseReason; from: string; to: string; day: number; before: { sessions: number; km: number };
     /** The morning push is on and silenced while paused. */
-    pushOff: boolean } | null;
+    pushOff: boolean;
+    /** An injury's area (shared/types.ts PAIN_AREAS) and its way back; null for illness. */
+    area: string | null;
+    way: { step: 1 | 2 | 3; lowDays: number; today: number | null; yesterday: number | null } | null } | null;
+  /** The engine's offer of injury mode (shared/racephase.ts `injuryStop`), with the pain of the last days; null when paused or dismissed. */
+  injuryOffer: { reason: "severe" | "repeated"; level: number; dates: string[]; area: string | null; days: { date: string; level: number | null }[] } | null;
   hasData: boolean;
   week: WeekSummary;
   ringGoal: number | null;
