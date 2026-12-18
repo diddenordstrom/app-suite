@@ -4,14 +4,14 @@
 
 ## Recent activity
 
-- 2026-12-16 · note · Fartlek: the bid card explains its methods ([log/2026-12.md](log/2026-12.md))
-- 2026-12-16 · note · Fartlek: the bid card switches distance ([log/2026-12.md](log/2026-12.md))
-- 2026-12-16 · note · Fartlek: reveal gets bests, long-run badge and fitness; runs show what they changed ([log/2026-12.md](log/2026-12.md))
-- 2026-12-16 · decision · Fartlek: the race bid card lives in Framsteg ([log/2026-12.md](log/2026-12.md))
-- 2026-12-16 · decision · Fartlek: race bid and a reveal after a manual sync ([log/2026-12.md](log/2026-12.md))
-- 2026-12-15 · decision · Fartlek Wrapped: six steps in six weeks ([log/2026-12.md](log/2026-12.md))
-- 2026-12-15 · decision · Fartlek: Framsteg opens on Utveckling ([log/2026-12.md](log/2026-12.md))
-- 2026-12-15 · decision · Fartlek: Idag's week reads done against the plan so far ([log/2026-12.md](log/2026-12.md))
+- 2026-12-18 · decision · Fartlek: sick mode's pause flow is built ([log/2026-12.md](log/2026-12.md))
+- 2026-12-17 · decision · Fartlek: pauses, injury and trips in the Plan view ([log/2026-12.md](log/2026-12.md))
+- 2026-12-17 · decision · Fartlek: a three-question test for every feature, and a one-tap check-in ([log/2026-12.md](log/2026-12.md))
+- 2026-12-17 · decision · Fartlek: four words in place of 1–10, pain in the check-in ([log/2026-12.md](log/2026-12.md))
+- 2026-12-17 · decision · Fartlek: a floor streak that a pause freezes, injury offered by the engine, travel on Idag ([log/2026-12.md](log/2026-12.md))
+- 2026-12-17 · decision · Fartlek: one pause flow for illness, injury, travel and no energy ([log/2026-12.md](log/2026-12.md))
+- 2026-12-17 · note · Fartlek: sick mode's sources checked ([log/2026-12.md](log/2026-12.md))
+- 2026-12-17 · decision · Fartlek: sick mode and a minimum week (planned) ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -89,13 +89,14 @@
 - [Fartlek says plainly when a race plan doesn't get the runner ready, and what fits better](decisions/fartlek-reach.md): A marathon road needs a 30 km week and a 24 km long run, a half a 15 km week and a 12 km long run; a road that falls short, with a growth count that agrees the race is too close, warns with the weeks it would take and offers a later race, a shorter one or run/walk; the plan itself stays as safe as it was _(decision · accepted · 2026-12-10)_
 - [Fartlek's today's form is 10 minus a list of deductions](decisions/fartlek-readiness.md): Dagsform is built from sliding, weighted deductions (HRV, soreness, km ACWR, resting HR, pain, form, sleep); the verdict follows the score; pain 8+ vetoes for 3 days; mood and Body Battery are out _(decision · accepted · 2026-11-11)_
 - [Fartlek can plan threshold reps in distance (3 x 2 km) as a setting](decisions/fartlek-reps-by-km.md): A setting turns the planner's threshold and undertröskel reps from minutes into rounded distances; the engine still plans and progresses in minutes, and the distance is worked out last, from the runner's threshold pace _(decision · accepted · 2026-12-12)_
-- [Fartlek roadmap: progress graphs for data nerds, today first](decisions/fartlek-roadmap.md): Who Fartlek is for (self-coached, data-loving marathon runners), what it won't try to be, and the build order from late 2026 to the 2028 triathlon _(decision · accepted · 2026-12-14)_
+- [Fartlek roadmap: progress graphs for data nerds, today first](decisions/fartlek-roadmap.md): Who Fartlek is for (self-coached, data-loving marathon runners), the three-question test every feature must pass, what it won't try to be, and the build order from late 2026 to the 2028 triathlon _(decision · accepted · 2026-12-17)_
 - [Fartlek's engine sizes easy runs from the week and asks for another run day](decisions/fartlek-run-days.md): Easy runs are a share of the week's km (so fewer, longer ones as volume grows), and a suggested week or new block that needs more run days than the runner has asks which day to add, then simulates again; nothing is locked _(decision · accepted · 2026-11-25)_
 - [Fartlek compares the same session over time](decisions/fartlek-same-session.md): Runs of a structured session are grouped by the fingerprint of their quality work (reps × length × target kind, rest ignored) and compared on GAP pace, HR and efficiency, on the activity page and on Trends, from the third run on _(decision · accepted · 2026-11-13)_
 - [Fartlek compares plan scenarios side by side before the runner commits](decisions/fartlek-scenarios.md): The simulator, run from the runner's own history, plays variants of the road (run days, start week, peak cap, rhythm, absence) to the race and shows them as columns; the goal time is a row (prediction against goal), not a knob, because it doesn't change the volume _(decision · accepted · 2026-12-04)_
 - [Fartlek adds a second and a third quality session, undertröskel, each with a ladder of its own](decisions/fartlek-second-threshold.md): From five run days and 20 % of the week's km a second session just under threshold ("undertröskel", about half-marathon pace) climbs 6×5 → 4×8 → 3×12 → 5×8 min while threshold stays on 3×8; from six run days and 25 % a third, short undertröskel reps (10×3 → 12×3 → 8×4 → 10×4), may sit the day before an all-easy long run; easy runs stay under 75 minutes; a card on Utveckling and a line in the week suggestion say when each comes; a lighter week no longer resets the threshold ladder _(decision · accepted · 2026-12-02)_
 - [Fartlek session builder, strides and own templates](decisions/fartlek-session-builder.md): Sessions are built row by row in one shared builder (workout dialog, week and block suggestions); strides as a step target; the week engine puts strides on two easy runs; own templates saved from the builder _(decision · accepted · 2026-12-07)_
 - [Fartlek session library (deferred)](decisions/fartlek-session-library.md): A library of saved sessions was mocked and then put off, because today's plan has too little variety for it to pay; what would make it worth building and the smallest version _(decision · superseded · 2026-11-13)_
+- [Fartlek: a sick mode and a minimum week, so a missed week doesn't feel like failing](decisions/fartlek-sick-mode.md): Partly built (the pause flow for illness). A "Jag är sjuk" button any day asks how ill the runner is (above or below the neck), recommends rest or walks, re-plans the race at once and says honestly what the week costs; every week gets a low floor that counts as done, and a walk may stand in for a zone 2 run as done but not as load; a followed plan is still celebrated, a miss is shown neutral _(decision · accepted · 2026-12-18)_
 - [Fartlek's plan simulator runs the whole road for a made-up runner](decisions/fartlek-simulator.md): npm run sim" and POST /api/sim put a runner described in JSON into an in-memory database and run Skapa block block after block up to the race through the real app, every session run as planned, to compare the engine with other plans without touching the code; a first comparison with a free 12-week intermediate marathon plan _(decision · accepted · 2026-12-07)_
 - [Fartlek "Skapa block": goal first, then the week, then one editor](decisions/fartlek-skapa-block.md): Why the plan has one "Skapa block" button, what step 1 asks, and why the block editor shows the weeks as columns with the numbers beside them _(decision · accepted · 2026-12-15)_
 - [Fartlek takes sleep from Garmin, not from the check-in](decisions/fartlek-sleep-from-garmin.md): Today's form uses Garmin's sleep score (under 60 is poor); the sleep question is gone from the daily check-in, and the old manual sleep values were dropped _(decision · accepted · 2026-12-07)_

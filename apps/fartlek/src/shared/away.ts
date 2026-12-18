@@ -1,6 +1,7 @@
 import { addDays, weekday, type ISODate } from "./dates";
 import type { WeekRole } from "./blockplan";
 import { floorHalf, r2 } from "./num";
+import type { PauseReason } from "./pause";
 
 /*
  * Known absence (docs/decisions/fartlek-life-calendar.md): periods of days marked in advance, turned into what each plan week
@@ -23,6 +24,8 @@ export interface AwayPeriod {
   /** `easy` only: at most this many runs a week on the period's days; null = every run day. */
   runs?: number | null;
   label?: string | null;
+  /** A pause (shared/pause.ts): why the runner stopped; null or absent = a period marked ahead in the life calendar. */
+  reason?: PauseReason | null;
 }
 
 export const AWAY = {

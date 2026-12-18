@@ -7,7 +7,7 @@ import { BLOCK_COLOR, OutcomeBadge, activityTypeName, blockName, fmtDay, skipRea
 import { BlockView } from "./Blocks";
 import { TypeIcon, workoutIconKey } from "../typeicon";
 import { blockOn } from "@/shared/blocks";
-import { EASY_SHARE_FLAG, summarizeMonth } from "@/shared/compliance";
+import { EASY_SHARE_FLAG, PAUSE_SKIPS, summarizeMonth } from "@/shared/compliance";
 import type { PlanData, SessionView, WeekSummary } from "../types";
 import { addDays, addMonths, monthEnd, monthStart, todayIn, weekNumber, weekStartOf, weekday } from "@/shared/dates";
 import { t, tm, tn, WEEKDAY_SHORT } from "../i18n";
@@ -451,12 +451,14 @@ function SessionChip({ s, compact, roomy = false, tourPick, onOpen }: { s: Sessi
   const fmt = useFmt();
   const o = s.outcome;
   const title = workoutText(s.workout, (km) => fmt.dist(km, km % 1 ? 1 : 0));
+  // Not run: muted, never struck through (docs/decisions/fartlek-sick-mode.md). A pause's sessions read "Pausat · sjuk".
   const struck = o === "dropped" || o === "skipped" || o === "missed";
+  const paused = o === "skipped" && PAUSE_SKIPS.includes(s.workout.skipReason ?? "");
   const check = o === "done" ? "text-success" : o === "short" ? "text-warning" : null;
   // The detail line: what the type colour does not say (short, missed or skipped and why, the linked run, the steps).
   const parts: string[] = [];
   if (o === "short") parts.push(t("outcome.short"));
-  if (struck) parts.push(t(`outcome.${o}`));
+  if (struck) parts.push(paused ? t("pause.outcome") : t(`outcome.${o}`));
   if (struck && s.workout.skipReason) parts.push(skipReason(s.workout.skipReason));
   if (s.activity) {
     parts.push(s.activity.isRun ? fmt.dist(s.activity.distanceM / 1000) : activityTypeName(s.activity.typeKey));
@@ -471,8 +473,8 @@ function SessionChip({ s, compact, roomy = false, tourPick, onOpen }: { s: Sessi
       onClick={onOpen}
       data-tour={tourPick ? "plan-session" : undefined}
       className={cn("press -mx-1.5 grid w-full cursor-grab grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-1.5 rounded px-1.5 py-1 text-left hover:bg-accent active:cursor-grabbing", roomy ? "text-sm" : "text-xs")}>
-      <TypeIcon icon={workoutIconKey(s.workout)} className="size-3.5 justify-self-center" />
-      <span className={cn("truncate font-medium", struck && "text-muted-foreground line-through")}>
+      <TypeIcon icon={workoutIconKey(s.workout)} className={cn("size-3.5 justify-self-center", struck && "opacity-50")} />
+      <span className={cn("truncate font-medium", struck && "text-muted-foreground")}>
         {s.spike && <span className="mr-1 text-warning" title={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })} aria-label={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })}>▲</span>}
         {title}
       </span>

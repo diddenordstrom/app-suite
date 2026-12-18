@@ -1,4 +1,5 @@
 import type { AwayKind, AwayPeriod } from "../shared/away";
+import type { PauseReason } from "../shared/pause";
 import zlib from "node:zlib";
 import { and, asc, desc, eq, gte, like, lte, sql } from "drizzle-orm";
 import type { Db } from "./db";
@@ -335,7 +336,7 @@ export function planWeeksOf(db: Db, userId: number, raceId: number): PlanWeekRow
 /** Known absence (docs/decisions/fartlek-life-calendar.md), oldest first. */
 export function listAway(db: Db, userId: number): AwayPeriod[] {
   return db.select().from(t.awayPeriods).where(eq(t.awayPeriods.userId, userId)).orderBy(asc(t.awayPeriods.fromDate)).all()
-    .map((r) => ({ id: r.id, from: r.fromDate, to: r.toDate, kind: r.kind as AwayKind, runs: r.runs, label: r.label }));
+    .map((r) => ({ id: r.id, from: r.fromDate, to: r.toDate, kind: r.kind as AwayKind, runs: r.runs, label: r.label, reason: (r.reason as PauseReason | null) ?? null }));
 }
 
 /** Two activities this close at the start are the same one (an upload and the synced copy). */
