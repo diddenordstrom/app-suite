@@ -98,16 +98,35 @@ describe("keyFixes", () => {
     const run = thr("2026-11-03", 3, 8, "done");
     const missed = thr("2026-11-10", 3, 10, "skipped", { status: "skipped" });
     const next = thr("2026-11-17", 3, 12, "upcoming");
-    const fixes = keyFixes([run, missed, next], history, TODAY, O);
+    // The week of `next` holds 3 × 12 at 4:15/km (about 60 km), so only the missed rung holds it back.
+    const big = s("2026-11-19", "easy", 60, "upcoming");
+    const fixes = keyFixes([run, missed, next, big], history, TODAY, O);
     expect(fixes).toMatchObject([{ kind: "threshold", workout: next.workout, from: { reps: 3, min: 12 }, to: { reps: 3, min: 10 }, lastRun: { reps: 3, min: 8 } }]);
     expect(fixes[0].kind === "threshold" && fixes[0].stepsText).toMatch(/3x10 min/);
     // Run as planned: the next rung is right.
-    expect(keyFixes([run, thr("2026-11-10", 3, 10, "done"), next], history, TODAY, O)).toEqual([]);
+    expect(keyFixes([run, thr("2026-11-10", 3, 10, "done"), next, big], history, TODAY, O)).toEqual([]);
     // A session of the runner's own (5x5) is never rewritten.
     expect(keyFixes([run, missed, thr("2026-11-17", 5, 5, "upcoming")], history, TODAY, O)).toEqual([]);
     // A race-phase session (tagged, typed threshold) before it is not the ladder: the ladder session is still fixed.
     const mp = s("2026-11-14", "threshold", 12, "upcoming", { blueprint: "mp-tempo#0" });
-    expect(keyFixes([run, missed, mp, next], history, TODAY, O)).toMatchObject([{ kind: "threshold", workout: next.workout, lastRun: { reps: 3, min: 8 } }]);
+    expect(keyFixes([run, missed, mp, next, big], history, TODAY, O)).toMatchObject([{ kind: "threshold", workout: next.workout, lastRun: { reps: 3, min: 8 } }]);
+  });
+
+  it("brings a threshold session back to the rung the week's km hold, and to the first without a threshold pace", () => {
+    const thr = (date: string, reps: number, min: number, outcome: SessionView["outcome"], over: Partial<Workout> = {}) =>
+      s(date, "threshold", null, outcome, { steps: thresholdSteps(reps, min), ...over });
+    const run = thr("2026-11-03", 3, 8, "done");
+    const missed = thr("2026-11-10", 3, 10, "skipped", { status: "skipped" });
+    const next = thr("2026-11-17", 3, 12, "upcoming");
+    // A 24 km week holds 3 × 8 only: the fix goes there, not to the rung after the last one run (3 × 10).
+    const small = [s("2026-11-18", "easy", 7, "upcoming"), s("2026-11-20", "easy", 7.5, "upcoming"), s("2026-11-22", "long", 8.5, "upcoming")];
+    expect(keyFixes([run, missed, next, ...small], [], TODAY, O)).toMatchObject([{ kind: "threshold", to: { reps: 3, min: 8 } }]);
+    // Run as planned, the session is the engine's own and left alone: "Räkna om resten" fits the rest of the block.
+    expect(keyFixes([run, thr("2026-11-10", 3, 10, "done"), next, ...small], [], TODAY, O)).toEqual([]);
+    // 3 × 8 in a small week is the first rung and stays.
+    expect(keyFixes([run, missed, thr("2026-11-17", 3, 8, "upcoming"), ...small], [], TODAY, O)).toEqual([]);
+    // No threshold pace: the first rung.
+    expect(keyFixes([run, missed, next, s("2026-11-19", "easy", 60, "upcoming")], [], TODAY, { ...O, thresholdPace: null })).toMatchObject([{ kind: "threshold", to: { reps: 3, min: 8 } }]);
   });
 
   it("only looks a week ahead", () => {

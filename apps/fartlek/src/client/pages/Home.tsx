@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { TodayCard } from "../today";
 import { PauseIcon, PauseSheet } from "../pause";
 import { WeekReviewCard } from "../weekreview";
+import { WrappedCard } from "../wrappedcard";
 import { Link } from "react-router-dom";
 import { api, useAction, useApi } from "../http";
 import { useReloadOnSync, useSync } from "../garminSync";
@@ -96,6 +97,8 @@ export function Home() {
       {garmin.connected && garmin.lastError && !sync.error && <ErrorText>{t("garmin.lastSyncFailed", { error: garmin.lastError })}</ErrorText>}
 
       {!data.hasData && <FirstSteps data={data} light={light} onLog={() => setLogging(true)} sync={garmin.connected ? sync : null} />}
+
+      {data.hasData && <WrappedCard today={data.today} />}
 
       {light && data.hasData && <LightModeNote />}
       {logging && <ManualLogDialog onClose={() => setLogging(false)} onSaved={() => { setLogging(false); void reload(); }} />}

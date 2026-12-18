@@ -1,9 +1,9 @@
 ---
 title: Fartlek Wrapped: the year as one scrolling timeline
-summary: A yearly look back built from data Fartlek already has, shown as one full-screen timeline where a route is drawn as you scroll and every swipe lands on the next card. Built behind a preview link; not released
+summary: A yearly look back built from data Fartlek already has, shown as one full-screen timeline where a route is drawn as you scroll and every swipe lands on the next card. Offered to everyone from a card on Home, 1 December to 15 January
 type: decision
 status: open
-updated: 2026-12-15
+updated: 2026-12-18
 ---
 
 # Fartlek Wrapped
@@ -50,6 +50,8 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 
 **Where it lives.** `GET /api/wrapped?year=` ([`server/wrapped.ts`](../../apps/fartlek/src/server/wrapped.ts), built on the period statistics), the rules in [`shared/wrapped.ts`](../../apps/fartlek/src/shared/wrapped.ts), the page at `/wrapped` ([`pages/Wrapped.tsx`](../../apps/fartlek/src/client/pages/Wrapped.tsx)). It is reached by its address and from Settings, as "Starta Fartlek Wrapped" beside the start guide and the tour (and the admins' developer settings link): no menu entry and no "what's new" entry.
 
+**On Home, for everyone (2026-12-18).** A card at the top of Home, "Ditt löparår {year} är klart", with "Öppna Wrapped" and "Dölj", for every runner with data from 1 December to 15 January (`wrappedSeason` in `shared/wrapped.ts`, `client/wrappedcard.tsx`). In January it offers last year's look-back: the link carries `?year=`, which the page passes on to the API. "Dölj" hides it for that year on that device (local storage). Still no menu entry and no "what's new" entry.
+
 ## Passed over
 
 - **Separate story cards tapped through**: the first mock. The timeline won because the drawn route ties the cards together.
@@ -61,7 +63,7 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 
 ## Open
 
-- When it shows: a card on Home from early December to mid-January, and whether to announce it in "what's new" (needs the owner's yes).
+- Whether to announce it in "what's new" (needs the owner's yes). The card on Home was settled on 2026-12-18 (above).
 - Beta runners with only weeks of history: the calendar year, or "since you started".
 - ~~Whether Garmin's gear service answers a personal API key.~~ Answered 2026-12-13: it does not. The first call, `userprofile-service/socialProfile`, is 404 with a personal key (the sync logs `shoes failed: … socialProfile failed (HTTP 404)`), so no gear comes from Garmin. Shoes are entered by hand instead, see [manual shoes](fartlek-manual-shoes.md); the card reads those together with pairs a connection syncs.
 - intervals.icu's gear fields (`type`, `distance`, `retired`, the reminder distance's unit) are taken from its API docs, not a live account; reminder distances below 10 000 are read as km.

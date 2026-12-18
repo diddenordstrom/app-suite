@@ -7,6 +7,17 @@ import type { ISODate } from "./dates";
 import { addDays, weekday } from "./dates";
 
 /** A road distance to compare the year's km with. Names differ only where English has its own. */
+/**
+ * The year Fartlek Wrapped is offered for on Home on `today`: this year from 1 December, last year until 15 January,
+ * else none (docs/decisions/fartlek-wrapped.md).
+ */
+export function wrappedSeason(today: ISODate): number | null {
+  const y = Number(today.slice(0, 4)), md = today.slice(5);
+  if (md >= "12-01") return y;
+  if (md <= "01-15") return y - 1;
+  return null;
+}
+
 export interface Distance { from: string; to: string; km: number; fromEn?: string; toEn?: string }
 
 /** Rough road distances, shortest first. Above the last one the year is told as Sweden end to end, times over. */

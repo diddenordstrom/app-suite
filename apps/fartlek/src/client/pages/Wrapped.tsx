@@ -5,7 +5,7 @@
  * follow it back and forth, and a swipe snaps to the next card. Cards without data are left out.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useApi } from "../http";
 import { useFmt } from "../prefs";
 import { fmtDay } from "../bits";
@@ -52,7 +52,10 @@ const LAP_MS = 1000;
 interface Handoff { emblem: DOMRect; year: DOMRect }
 
 export function Wrapped() {
-  const { data, error } = useApi<WrappedResponse>("/wrapped");
+  // `?year=` from Home's card in January (last year's look-back); without it, this year.
+  const [params] = useSearchParams();
+  const asked = params.get("year");
+  const { data, error } = useApi<WrappedResponse>(asked && /^\d{4}$/.test(asked) ? `/wrapped?year=${asked}` : "/wrapped");
   const navigate = useNavigate();
   const reduce = usePrefersReducedMotion();
   const emblem = useRef<SVGSVGElement>(null);

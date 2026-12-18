@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays, weekday } from "./dates";
 import { COACH } from "./coach";
 import { tune } from "./tuning";
-import { daysAdvice, easyFloorKm, easyMaxKm, subRung, shortRung, subRungBefore, shortRungBefore, subSteps, secondFromKm, thirdFromKm, marathonWeekCap, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
+import { daysAdvice, fitRung, withinQuality, easyFloorKm, easyMaxKm, subRung, shortRung, subRungBefore, shortRungBefore, subSteps, secondFromKm, thirdFromKm, marathonWeekCap, daysFor, evaluate, formHeavy, longRun, NEXT, nextRung, rung, rungBefore, thresholdSteps, weekCap, type Shape, type WeekSeed } from "./nextweek";
 import { suggestWeek } from "./blockplan";
 import { stepsText, type StepRefs } from "./steps";
 import { build, fitStep } from "./distribute";
@@ -145,6 +145,21 @@ describe("the threshold ladder", () => {
     // 3 × 2 km at 4:15/km is 25.5 min at threshold: next is 3 × 10.
     const km = { v: 1 as const, items: [{ kind: "repeat" as const, times: 3, work: { km: 2, target: { kind: "threshold" as const } }, rest: null }] };
     expect(rung(nextRung(km, 255))).toMatchObject({ reps: 3, min: 10 });
+  });
+
+  it("climbs only as far as the week's km hold (15 %), and holds on 3 × 8 without a threshold pace", () => {
+    const refs = { thresholdPace: 278, thresholdHr: null, zones: null, easyPace: null };
+    const r312 = { reps: 3, min: 12, rest: 2 };
+    // 4:38/km: 3 × 10 needs about 43 km a week, 3 × 12 about 52; under that the first rung is always allowed.
+    expect(withinQuality([r312], 24, refs)).toEqual([rung(0)]);
+    expect(withinQuality([r312], 43, refs)).toEqual([rung(1)]);
+    expect(withinQuality([r312], 52, refs)).toEqual([rung(2)]);
+    expect([fitRung(2, 24, refs), fitRung(2, 42, refs), fitRung(2, 43, refs), fitRung(2, 52, refs)]).toEqual([0, 0, 1, 2]);
+    // No threshold pace: the budget can't be counted, so no climbing past the first rung (a block planned before the pace was set).
+    expect(withinQuality([r312], 80, { ...refs, thresholdPace: null })).toEqual([rung(0)]);
+    expect(fitRung(2, 80, { thresholdPace: null })).toBe(0);
+    // A lighter week's 3 × 6 is off the ladder and stays.
+    expect(withinQuality([{ reps: 3, min: 6, rest: 2 }], 20, { ...refs, thresholdPace: null })).toEqual([{ reps: 3, min: 6, rest: 2 }]);
   });
 });
 

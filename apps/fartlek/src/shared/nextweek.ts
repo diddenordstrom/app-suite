@@ -743,7 +743,7 @@ export function marathonWeekCap(before: number[], tolKm: number): { cap: number;
 }
 
 /** Most km at threshold a week may have: `qualityMax` of its run km (`qualityMaxTwo` with two sessions), never less than the first rung. */
-export function qualityCapKm(km: number, refs: StepRefs, sessions: number | readonly IntensityClass[] = 1): number {
+export function qualityCapKm(km: number, refs: Pick<StepRefs, "thresholdPace">, sessions: number | readonly IntensityClass[] = 1): number {
   const first = NEXT.ladder[0];
   const floor = refs.thresholdPace ? (first.reps * first.min * 60) / refs.thresholdPace : 0;
   // A count is Fartlek's mix: the threshold session first, then undertröskel ones.
@@ -812,18 +812,33 @@ export function secondFromKm(refs: Pick<StepRefs, "thresholdPace">): number | nu
 }
 
 /**
+ * The highest threshold rung at or under `at` that a week of `km` holds in its quality budget (`qualityCapKm`), never below
+ * the first; the first rung without a threshold pace. The same fit `withinQuality` makes, for one session on the ladder.
+ */
+export function fitRung(at: number, km: number, refs: Pick<StepRefs, "thresholdPace">): number {
+  const pace = refs.thresholdPace;
+  if (!pace) return 0;
+  const cap = qualityCapKm(km, refs) + 0.05;
+  while (at > 0 && (rung(at).reps * rung(at).min * 60) / pace > cap) at--;
+  return at;
+}
+
+/**
  * Fit the threshold sessions to the week's volume (`qualityCapKm`): a second session goes first, then the
  * main one steps down the ladder, never below its first rung. A session off the ladder (the lighter week's
- * 3 × 6) is left as it is. So the ladder only climbs as fast as the volume lets it.
+ * 3 × 6) is left as it is. So the ladder only climbs as fast as the volume lets it. Without a threshold pace it holds
+ * on the first rung.
  */
 export function withinQuality(thr: Thr[], km: number, refs: StepRefs): Thr[] {
   const pace = refs.thresholdPace;
-  if (!pace || !thr.length) return thr;
+  if (!thr.length) return thr;
+  let out = thr.map((x) => ({ ...x }));
+  let at = NEXT.ladder.findIndex((x) => x.reps === out[0].reps && x.min === out[0].min);
+  // Without a threshold pace the budget can't be counted, so the ladder holds on its first rung rather than climbing unchecked.
+  if (!pace) return at > 0 ? [rung(0), ...out.slice(1)] : out;
   const cap = qualityCapKm(km, refs) + 0.05;
   const work = (xs: Thr[]) => xs.reduce((s, x) => s + (x.reps * x.min * 60) / pace, 0);
-  let out = thr.map((x) => ({ ...x }));
   if (out.length > 1 && work(out) > cap) out = out.slice(0, 1);
-  let at = NEXT.ladder.findIndex((x) => x.reps === out[0].reps && x.min === out[0].min);
   while (at > 0 && work(out) > cap) out = [rung(--at), ...out.slice(1)];
   // A small week (a new runner's): under the first rung too, shorter reps (never under 5 min), then fewer (never under 2).
   if (km < NEXT.floorFromKm && at <= 0) {
