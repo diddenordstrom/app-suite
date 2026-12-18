@@ -3,12 +3,14 @@ title: Fartlek onboarding for new runners: the start wizard ends in a plan
 summary: Finishing the start wizard makes the first block straight away (the engine's suggestion with every default), so a new runner lands on Home with sessions planned instead of in "Skapa block"; what comes next for runners who are not self-coached
 type: decision
 status: accepted
-updated: 2026-12-13
+updated: 2026-12-18
 ---
 
 # Fartlek onboarding for new runners
 
 Settled in a chat on 2026-12-11, when runners who are not self-coached (beginners, people training together towards a spring half) started asking for Fartlek. The [start wizard](fartlek-light-mode.md) already asked level, approach, race, week and data source, but ended without a plan: the runner landed in "Skapa block" (a block, a rhythm, an editor) or in Settings with a key to paste. Compared with Runna, whose questionnaire ends in a ready plan, that was the biggest gap.
+
+*2026-12-18:* the runners to design for are those with a half or a marathon booked who want the numbers, not people who have never run; "new runner" here means new to Fartlek. See [who Fartlek is for](fartlek-audience.md).
 
 ## Decision
 
