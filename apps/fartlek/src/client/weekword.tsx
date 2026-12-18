@@ -13,5 +13,5 @@ export function WeekWordText({ formPct, className }: { formPct: number; classNam
   );
 }
 
-/** The warning dot on a too heavy week's tab, so the week is easy to find; the tab's own label says it in words. */
+/** Whether a week is too heavy: its tab in the block editor gets a mark. */
 export const tooHeavy = (formPct: number) => weekWord(formPct) === "tooHeavy";

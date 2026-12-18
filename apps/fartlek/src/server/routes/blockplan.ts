@@ -21,7 +21,6 @@ import { BLOCK_KINDS, type Block, type Race, type Workout } from "../../shared/t
 import { body, date, idParam, num, optStr, router, BadRequest } from "./util";
 import { r1 } from "../../shared/num";
 import { rhythmsFor, STEADY_FOR_LONG_RHYTHM, styleById } from "../../shared/style";
-import { mergeKeptWeeks, withoutKept } from "../../shared/keep";
 
 /*
  * "Föreslå block" and "Räkna om resten" (docs/decisions/fartlek-block-goals.md).
@@ -564,16 +563,12 @@ export function blockPlanRoutes(db: Db) {
     const seed = blockSeedFor(ctx, rw.startWeek, rw.weeks, { goalKm: rr ? null : st.remaining, buildWeeksDone: st.doneBuild, lighterLast: st.lighterLast, light: o.light,
       roles: rr ? rr.roles : withRecovery(null, recRoles), race: rr?.race, recovery, plan: pr });
     const plan = repo.tuned(db, uid(c), () => planRange(seed, { from, to: st.newEnd, goalKm: st.remaining, light: o.light }));
-    const planned = editable(plannedIn(ctx, st.first, st.newEnd), true);
-    // Kept sessions stay as they are and the engine's weeks bend around them (docs/decisions/fartlek-block-planner.md).
-    const kept = planned.filter((w) => w.keep);
-    const replaces = planned.filter((w) => !w.keep);
-    const items = mergeKeptWeeks(plan.items, workoutWeeks(kept, rw.startWeek, rw.weeks));
-    const suggestion = { ...plan.suggestion, eval: plan.eval, weeks: plan.suggestion.weeks.map((w, i) => ({ ...w, items: items[i] })) };
-    const diff = diffPlans(seed, workoutWeeks(planned, st.first, st.weeksLeft - st.extend), items);
+    const replaces = editable(plannedIn(ctx, st.first, st.newEnd), true);
+    const suggestion = { ...plan.suggestion, eval: plan.eval, weeks: plan.suggestion.weeks.map((w, i) => ({ ...w, items: plan.items[i] })) };
+    const diff = diffPlans(seed, workoutWeeks(replaces, st.first, st.weeksLeft - st.extend), plan.items);
     return c.json({
       road: pr ? roadAfter(ctx, pr, blockWeeksOf(suggestion.weeks), addDays(st.newEnd, 1)) : null,
-      ok: true, block, seed, suggestion, replaces, kept, diff, extend: st.extend, compressed,
+      ok: true, block, seed, suggestion, replaces, diff, extend: st.extend, compressed,
       // Run km per day of the range's first week that is already over: the editor shows those days locked.
       done: { km: st.doneKm, weeks: st.doneWeeks, sick: st.sick, days: Object.fromEntries([...st.doneDays].filter(([d]) => d >= seed.startWeek && d < ctx.today)) },
       goal: st.goal, before: st.before, today: ctx.today,
@@ -595,10 +590,8 @@ export function blockPlanRoutes(db: Db) {
     const weeks = parseWeeks(ctx, b.weeks, s.first, s.weeksLeft);
     if (weeks.flat().some((it) => it.date < ctx.today)) throw new BadRequest("sessions can't be planned on a day that is over");
     const roles = rolesParam(b.roles, b.lighter, weeks.length);
-    // Races are never replaced: re-planning plans toward them. Nor are kept sessions: what was posted on their days is not written.
-    const planned = editable(plannedIn(ctx, s.first, s.newEnd), true);
-    const kept = planned.filter((w) => w.keep);
-    const current = planned.filter((w) => !w.keep);
+    // Races are never replaced: re-planning plans toward them.
+    const current = editable(plannedIn(ctx, s.first, s.newEnd), true);
     if (!sameShown(current, b.replace)) return c.json({ error: "the weeks changed since the suggestion", conflict: "changed" }, 409);
     const goalKm = r1(s.doneKm + weeks.reduce((sum, w) => sum + weekKm(w), 0));
     const gate = racePaceGate(ctx, s.first, weeks.length);
@@ -608,7 +601,7 @@ export function blockPlanRoutes(db: Db) {
     let ids: number[] = [];
     db.transaction((tx) => {
       for (const w of current) tx.delete(t.workouts).where(and(eq(t.workouts.userId, ctx.userId), eq(t.workouts.id, w.id))).run();
-      ids = weeks.flatMap((items) => insertItems(tx, ctx, withoutKept(items, kept)));
+      ids = weeks.flatMap((items) => insertItems(tx, ctx, items));
       writeTargets(tx, ctx.userId, s.first, weeks, roles);
       if (plan) writePlan(tx, ctx.userId, s.first, plan, ctx.today);
       tx.update(t.blocks).set({ goalKm, weeks: block.weeks + extend }).where(and(eq(t.blocks.userId, ctx.userId), eq(t.blocks.id, block.id))).run();

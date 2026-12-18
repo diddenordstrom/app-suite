@@ -50,9 +50,8 @@ function Mark({ v, j, harder, what }: { v: string; j: Judged; harder: boolean; w
   return <span aria-label={`${what} ${v}${word}`} className="justify-self-end font-sans text-[15px] font-semibold tabular-nums whitespace-nowrap">{v}{icon && <span aria-hidden className={`ml-1 text-xs ${tone}`}>{icon}</span>}</span>;
 }
 
-export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, activityId, keep, onLog, onEdit, onClose }: {
+export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, activityId, onLog, onEdit, onClose }: {
   workout: Workout; date: string; sent: boolean; canLog: boolean; /** Show "send to watch" (connected, within the push window). */ canSend: boolean; /** Where the session stands and the way on (the linked run, starting a gym session), shown above the buttons. */ outcome?: ReactNode; /** The run this session counts for: the sheet then shows how it went against the plan. */ activityId?: string; onLog: () => void; /** Without it there is no "Redigera" (Today leaves editing to Plan). */ onEdit?: () => void; onClose: () => void;
-  /** What happens to it when the block is re-planned (Plan only, client/keep.tsx). */ keep?: ReactNode;
 }) {
   const fmt = useFmt();
   const key = KEY_TYPES.includes(workout.type);
@@ -200,7 +199,6 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, act
         )}
         {workout.notes && <p className="text-sm text-muted-foreground">{workout.notes}</p>}
       </div>
-      {!(done && match) && keep}
       {done && match ? (
         <ActivityLink id={done.activity.id} hint={{ name: done.activity.name, date: done.activity.date, typeKey: done.activity.typeKey }} className="mt-4 grid grid-cols-[1fr_auto] items-center gap-3 rounded-inset bg-muted px-4 py-3 hover:bg-accent">
           <span><span className="block text-[13px] text-muted-foreground">{t("session.countsAs")}</span><span className="block font-sans text-[15px] font-semibold tabular-nums">{done.activity.name} · {fmt.dist(done.activity.distanceM / 1000)}</span></span>

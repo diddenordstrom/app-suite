@@ -276,8 +276,8 @@ export function WeekEditor({ b, ev, plan, canResize, canRetype, fillAdded, locke
                   </span>
                   <span className="text-xs font-semibold">{t("plan.weekShort", { week: weekNumber(w.weekStart) })}</span>
                   <span className="text-[11px] tabular-nums">{fmt.dist(w.km)}</span>
-                  {/* A too heavy week gets a dot, so it is easy to find among the tabs. */}
-                  <span aria-hidden className={cn("size-1.5 rounded-full", tooHeavy(w.formPct) ? "bg-warning" : "bg-transparent")} />
+                  {/* A too heavy week gets a mark, a shape and not only a colour, so it is easy to find among the tabs; the tab's label says it in words. */}
+                  <span aria-hidden className={cn("h-3.5 text-[11px] font-bold leading-3.5 text-warning", !tooHeavy(w.formPct) && "invisible")}>!</span>
                 </button>
               );
             })}

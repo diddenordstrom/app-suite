@@ -6,7 +6,7 @@ import { api, useFreshApi } from "./http";
 import { t, tn, WEEKDAY_LONG } from "./i18n";
 import { useFmt, useSettings } from "./prefs";
 import { Badge, Button, Dialog, DialogActions, ErrorText, Field, Input, Select, Spinner, cn } from "./ui";
-import { blockName, fmtDay, workoutText } from "./bits";
+import { blockName, fmtDay } from "./bits";
 import { MoreDays, PILL, signed, signedInt, SimLines, skipVerdict, type Line, type Tone } from "./suggestweek";
 import { BlockWarnings, useBlockWeeks, WeekEditor } from "./blockeditor";
 import { CapRow, RaceRoad } from "./raceroad";
@@ -431,7 +431,7 @@ function TwoColumns({ weeks, panel, ev }: { weeks: ReactNode; panel: ReactNode; 
         <span className="flex flex-1 flex-wrap gap-x-3">
           <span><strong>{fmt.dist(ev.km, 0)}</strong></span>
           <span>{t("be.bar.peak")} <strong>{fmt.dist(peak, 0)}</strong></span>
-          {ev.deepest && <span>{t("next.stat.form")} <strong className={ev.state === "over" ? "text-danger" : undefined}>{signed(ev.deepest.form)}</strong></span>}
+          {ev.deepest && <span>{t("next.stat.form")} <strong className={ev.state === "over" ? "text-warning" : undefined}>{signedInt(ev.deepest.formPct)} %</strong></span>}
         </span>
         <span className="text-xs font-medium text-primary">{t("be.bar.more")}</span>
       </button>
@@ -540,7 +540,7 @@ function BlockStats({ seed, ev, race, panel, towardRace }: { seed: BlockSeed; ev
       <Tile label={t("blk.stat.tol")} value={tol.km > 0 && tol.peakWeek ? t("blk.stat.tolValue", { dist: fmt.dist(tol.peakKm, 0), week: weekNumber(tol.peakWeek) }) : "–"}
         sub={tol.km > 0 ? t("blk.stat.tolSub", { pct: growthPct }) : t("blk.stat.tolNone", { pct: growthPct })} />
       <Tile label={ev.deepest ? t("blk.stat.deepest", { week: weekNumber(ev.deepest.weekStart) }) : t("next.stat.form")}
-        value={ev.deepest ? signed(ev.deepest.form) : "–"} sub={ev.deepest ? t("next.stat.formSub", { pct: Math.round(ev.deepest.formPct), value: signed(seed.ctl - seed.atl) }) : ""}
+        value={ev.deepest ? `${signedInt(ev.deepest.formPct)} %` : "–"} sub={ev.deepest ? t("blk.stat.deepestSub", { now: signedInt(formPct(seed.ctl - seed.atl, seed.ctl)) }) : ""}
         tone={tone} badge={t(`blk.b.${ev.state}` as "blk.b.ok")} />
       <Tile label={t("blk.stat.race")} value={race ? race.name : "–"}
         sub={race ? `${fmtDay(race.date, { day: "numeric", month: "short", year: "numeric" })} · ${t(towardRace ? "be.race.toward" : "blk.stat.raceFar")}` : t("blk.stat.raceNone")} />
@@ -638,7 +638,7 @@ function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onAdjust, onCl
 
 type RpRes =
   | { ok: false; reason: "nothingLeft" }
-  | { ok: true; block: Block; seed: BlockSeed; suggestion: BlockSuggestion; replaces: Workout[]; /** Sessions kept through the re-plan (docs/decisions/fartlek-block-planner.md): shown locked, never posted over. */ kept: Workout[]; diff: PlanDiff; extend: number; compressed: { by: "block" | "race"; name: string } | null; done: { km: number; weeks: number; sick: boolean; days: Record<ISODate, number> }; goal: number | null; before: { weekStart: ISODate; km: number }[]; today: ISODate; race: Race | null; raceDays: ISODate[]; racePace: RacePaceView | null };
+  | { ok: true; block: Block; seed: BlockSeed; suggestion: BlockSuggestion; replaces: Workout[]; diff: PlanDiff; extend: number; compressed: { by: "block" | "race"; name: string } | null; done: { km: number; weeks: number; sick: boolean; days: Record<ISODate, number> }; goal: number | null; before: { weekStart: ISODate; km: number }[]; today: ISODate; race: Race | null; raceDays: ISODate[]; racePace: RacePaceView | null };
 
 /** The input the engine is called with: which weeks, how many to add, lighter or not. "Räkna om resten" is the plain call. */
 export interface ReplanOptions { extend?: number; thisWeek?: boolean; light?: boolean; edit?: boolean }
@@ -675,7 +675,7 @@ function ReplanEditor({ res, options, startWith, onClose, onSaved }: { res: Extr
   const fmt = useFmt();
   const { seed, suggestion: s } = res;
   const engine = useMemo(() => s.weeks.map((w) => w.items), [s]);
-  const planned = useMemo(() => workoutWeeks([...res.replaces, ...res.kept], seed.startWeek, seed.weeks), [res.replaces, res.kept, seed]);
+  const planned = useMemo(() => workoutWeeks(res.replaces, seed.startWeek, seed.weeks), [res.replaces, seed]);
   const startRoles = useMemo(() => s.weeks.map((w) => w.role), [s]);
   const b = useBlockWeeks(seed, startWith === "plan" ? planned : engine, startRoles);
   // The engine's weeks are in (opened on them, or "Räkna om resten" pressed): its reasons and banner apply.
@@ -685,7 +685,7 @@ function ReplanEditor({ res, options, startWith, onClose, onSaved }: { res: Extr
   const [err, setErr] = useState<string | null>(null);
   const edited = b.changed;
   // What the edited plan changes against the one it replaces, live as the weeks are edited.
-  const diff = useMemo(() => diffPlans(seed, workoutWeeks([...res.replaces, ...res.kept], seed.startWeek, seed.weeks - res.extend), b.weeks), [seed, res.replaces, res.kept, res.extend, b.weeks]);
+  const diff = useMemo(() => diffPlans(seed, workoutWeeks(res.replaces, seed.startWeek, seed.weeks - res.extend), b.weeks), [seed, res.replaces, res.extend, b.weeks]);
   const newGoal = Math.round((res.done.km + ev.km) * 10) / 10;
   const adjusted = res.goal != null && newGoal < res.goal * (1 - BLOCK.goalSlack);
   const apply = async () => {
@@ -730,10 +730,7 @@ function ReplanEditor({ res, options, startWith, onClose, onSaved }: { res: Extr
         )}
       <TwoColumns ev={ev}
         weeks={<WeekEditor b={b} ev={ev} plan={s.weeks} canResize={false} canRetype fillAdded lockedBefore={res.today} doneKm={res.done.days}
-          lockedDays={{
-            ...Object.fromEntries(res.kept.map((w) => [w.date, t("keep.locked", { what: workoutText(w, (km) => fmt.dist(km)) })])),
-            ...Object.fromEntries(res.raceDays.map((d) => [d, t("workout.race")])),
-          }} />}
+          lockedDays={Object.fromEntries(res.raceDays.map((d) => [d, t("workout.race")]))} />}
         panel={<>
           {goalTile}
           <WhatIf diff={diff} />
@@ -801,7 +798,7 @@ function WhatIf({ diff }: { diff: PlanDiff }) {
     <div className="grid grid-cols-2 gap-2" aria-label={t("rp.if.title")}>
       <Tile label={t("rp.if.km")} value={fmt.dist(after.km, 0)} sub={was(before ? fmt.dist(before.km, 0) : null)} />
       <Tile label={t("rp.if.peak")} value={after.peak ? fmt.dist(after.peak.km, 0) : "–"} sub={`${wk(after.peak?.weekStart)} · ${was(before?.peak ? `${fmt.dist(before.peak.km, 0)}, ${wk(before.peak.weekStart)}` : null)}`} />
-      <Tile label={t("rp.if.form")} value={after.deepestForm == null ? "–" : signed(after.deepestForm)} sub={was(before?.deepestForm == null ? null : signed(before.deepestForm))} />
+      <Tile label={t("rp.if.form")} value={after.deepestPct == null ? "–" : `${signedInt(after.deepestPct)} %`} sub={was(before?.deepestPct == null ? null : `${signedInt(before.deepestPct)} %`)} />
       <Tile label={t("rp.if.ends")} value={wk(after.endsOn)} sub={was(before ? wk(before.endsOn) : null)} />
     </div>
   );

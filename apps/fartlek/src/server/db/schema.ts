@@ -324,11 +324,6 @@ export const workouts = sqliteTable("workouts", {
   steps: text("steps"),
   /** The race-phase blueprint this session came from, e.g. `mp-long#2` (a trailing `h` = held); see shared/blueprints.ts. */
   blueprint: text("blueprint"),
-  /**
-   * Kept through a block's re-plan (docs/decisions/fartlek-block-planner.md): "one" for this session, "weekly" when the runner kept this
-   * weekday in every week of the block. Null = the engine may change it.
-   */
-  keep: text("keep"),
 }, (t) => [index("workouts_user_date").on(t.userId, t.date)]);
 
 export const weekTargets = sqliteTable("week_targets", {
