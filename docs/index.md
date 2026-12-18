@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-18 · decision · Fartlek: fixed sessions and doubles ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: the three questions are asked in every mocking session ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: fixed sessions in "Din vecka" replace keeping a session ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: the week's word and keeping a session are built ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-18 · decision · Fartlek: sick mode's pause flow is built ([log/2026-12.md](log/2026-12.md))
 - 2026-12-17 · decision · Fartlek: pauses, injury and trips in the Plan view ([log/2026-12.md](log/2026-12.md))
 - 2026-12-17 · decision · Fartlek: a three-question test for every feature, and a one-tap check-in ([log/2026-12.md](log/2026-12.md))
-- 2026-12-17 · decision · Fartlek: four words in place of 1–10, pain in the check-in ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
