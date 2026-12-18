@@ -6,7 +6,7 @@ import { api, useFreshApi } from "./http";
 import { t, tn, WEEKDAY_LONG } from "./i18n";
 import { useFmt, useSettings } from "./prefs";
 import { Badge, Button, Dialog, DialogActions, ErrorText, Field, Input, Select, Spinner, cn } from "./ui";
-import { blockName, fmtDay } from "./bits";
+import { blockName, fmtDay, workoutText } from "./bits";
 import { MoreDays, PILL, signed, signedInt, SimLines, skipVerdict, type Line, type Tone } from "./suggestweek";
 import { BlockWarnings, useBlockWeeks, WeekEditor } from "./blockeditor";
 import { CapRow, RaceRoad } from "./raceroad";
@@ -638,7 +638,7 @@ function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onAdjust, onCl
 
 type RpRes =
   | { ok: false; reason: "nothingLeft" }
-  | { ok: true; block: Block; seed: BlockSeed; suggestion: BlockSuggestion; replaces: Workout[]; diff: PlanDiff; extend: number; compressed: { by: "block" | "race"; name: string } | null; done: { km: number; weeks: number; sick: boolean; days: Record<ISODate, number> }; goal: number | null; before: { weekStart: ISODate; km: number }[]; today: ISODate; race: Race | null; raceDays: ISODate[]; racePace: RacePaceView | null };
+  | { ok: true; block: Block; seed: BlockSeed; suggestion: BlockSuggestion; replaces: Workout[]; /** Sessions kept through the re-plan (docs/decisions/fartlek-block-planner.md): shown locked, never posted over. */ kept: Workout[]; diff: PlanDiff; extend: number; compressed: { by: "block" | "race"; name: string } | null; done: { km: number; weeks: number; sick: boolean; days: Record<ISODate, number> }; goal: number | null; before: { weekStart: ISODate; km: number }[]; today: ISODate; race: Race | null; raceDays: ISODate[]; racePace: RacePaceView | null };
 
 /** The input the engine is called with: which weeks, how many to add, lighter or not. "Räkna om resten" is the plain call. */
 export interface ReplanOptions { extend?: number; thisWeek?: boolean; light?: boolean; edit?: boolean }
@@ -675,7 +675,7 @@ function ReplanEditor({ res, options, startWith, onClose, onSaved }: { res: Extr
   const fmt = useFmt();
   const { seed, suggestion: s } = res;
   const engine = useMemo(() => s.weeks.map((w) => w.items), [s]);
-  const planned = useMemo(() => workoutWeeks(res.replaces, seed.startWeek, seed.weeks), [res.replaces, seed]);
+  const planned = useMemo(() => workoutWeeks([...res.replaces, ...res.kept], seed.startWeek, seed.weeks), [res.replaces, res.kept, seed]);
   const startRoles = useMemo(() => s.weeks.map((w) => w.role), [s]);
   const b = useBlockWeeks(seed, startWith === "plan" ? planned : engine, startRoles);
   // The engine's weeks are in (opened on them, or "Räkna om resten" pressed): its reasons and banner apply.
@@ -685,7 +685,7 @@ function ReplanEditor({ res, options, startWith, onClose, onSaved }: { res: Extr
   const [err, setErr] = useState<string | null>(null);
   const edited = b.changed;
   // What the edited plan changes against the one it replaces, live as the weeks are edited.
-  const diff = useMemo(() => diffPlans(seed, workoutWeeks(res.replaces, seed.startWeek, seed.weeks - res.extend), b.weeks), [seed, res.replaces, res.extend, b.weeks]);
+  const diff = useMemo(() => diffPlans(seed, workoutWeeks([...res.replaces, ...res.kept], seed.startWeek, seed.weeks - res.extend), b.weeks), [seed, res.replaces, res.kept, res.extend, b.weeks]);
   const newGoal = Math.round((res.done.km + ev.km) * 10) / 10;
   const adjusted = res.goal != null && newGoal < res.goal * (1 - BLOCK.goalSlack);
   const apply = async () => {
@@ -730,7 +730,10 @@ function ReplanEditor({ res, options, startWith, onClose, onSaved }: { res: Extr
         )}
       <TwoColumns ev={ev}
         weeks={<WeekEditor b={b} ev={ev} plan={s.weeks} canResize={false} canRetype fillAdded lockedBefore={res.today} doneKm={res.done.days}
-          lockedDays={Object.fromEntries(res.raceDays.map((d) => [d, t("workout.race")]))} />}
+          lockedDays={{
+            ...Object.fromEntries(res.kept.map((w) => [w.date, t("keep.locked", { what: workoutText(w, (km) => fmt.dist(km)) })])),
+            ...Object.fromEntries(res.raceDays.map((d) => [d, t("workout.race")])),
+          }} />}
         panel={<>
           {goalTile}
           <WhatIf diff={diff} />

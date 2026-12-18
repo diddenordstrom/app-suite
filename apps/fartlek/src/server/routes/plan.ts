@@ -6,12 +6,15 @@ import { afterResult, raceChecks, resultSuggestions } from "../races";
 import { lockRacePace, phaseRace, racePaceView } from "../racephase";
 import { RACE_PHASE } from "../../shared/racephase";
 import { refreshSkeleton } from "../raceplan";
-import { ctxFor, stepMatchFor, stepRefs, weekSummaries, type Ctx } from "../analysis";
+import { ctxFor, loadsWithToday, stepMatchFor, stepRefs, weekSummaries, type Ctx } from "../analysis";
+import { thresholdOn } from "../../shared/threshold";
+import { addLoad, NO_LOAD, plannedDayLoad, pmc, type DayLoad } from "../../shared/load";
 import { stepSummary } from "../../shared/stepmatch";
 import { parseSteps, plannedFromSteps, readSteps, type WorkoutSteps } from "../../shared/steps";
-import { addDays, weekStartOf } from "../../shared/dates";
+import { addDays, daysBetween, weekStartOf } from "../../shared/dates";
+import { blockEnd, blockOn } from "../../shared/blocks";
 import { fromUserDist } from "../../shared/format";
-import { CROSS_SPORTS, RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type WorkoutType } from "../../shared/types";
+import { CROSS_SPORTS, KEEPS, RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type WorkoutType } from "../../shared/types";
 import { body, date, idParam, oneOf, optNum, optStr, router, BadRequest, isDate } from "./util";
 
 export function planRoutes(db: Db) {
@@ -33,9 +36,22 @@ export function planRoutes(db: Db) {
         ? { ...s, stepSummary: stepSummary(stepMatchFor(ctx, s.activity, s.workout.steps, s.workout.date)) }
         : s)),
     }));
+    // Form the day after each week, as a share of fitness: what was run, then the planned sessions from tomorrow on. The week's word reads it.
+    const last = weeks.length ? addDays(weeks[weeks.length - 1].weekStart, 7) : to;
+    const thr = thresholdOn(ctx.thresholds, ctx.today);
+    const future = new Map<string, DayLoad>();
+    for (let d = addDays(ctx.today, 1); d <= last; d = addDays(d, 1)) future.set(d, NO_LOAD);
+    for (const w of repo.listWorkouts(db, ctx.userId, addDays(ctx.today, 1), last)) if (w.status === "planned") addLoad(future, w.date, plannedDayLoad(w, thr));
+    const points = new Map(pmc(loadsWithToday(ctx), weeks[0]?.weekStart ?? from, ctx.today, future).map((p) => [p.date, p]));
     return c.json({
       today: ctx.today,
-      weeks,
+      weeks: weeks.map((w) => {
+        const end = addDays(w.weekStart, 7);
+        const p = points.get(end);
+        // Nothing done and nothing planned: no word.
+        const empty = w.actualKm === 0 && w.sessions.length === 0;
+        return { ...w, formPct: p && !empty && p.ctl > 0 ? p.formPct : null };
+      }),
       targets: Object.fromEntries(repo.getTargets(db, ctx.userId, weeks[0]?.weekStart ?? from, to)),
       races: repo.listRaces(db, ctx.userId),
       blocks: repo.listBlocks(db, ctx.userId),
@@ -114,6 +130,49 @@ export function planRoutes(db: Db) {
     applySteps(ctx, b, f, current);
     const row = db.update(t.workouts).set(f).where(where).returning().get();
     return c.json(repo.toWorkout(row!));
+  });
+  /**
+   * Keep a session through the block's re-plan (docs/decisions/fartlek-block-planner.md): `keep` "one", "weekly" or null.
+   * "weekly" also puts a kept copy on the same weekday of every later week of the block, in place of what is planned there of the
+   * same kind (a run for a run), but never over a race, a session already kept or done, or a day in an away period. Leaving
+   * "weekly" lets go of those copies too; they stay in the plan as ordinary sessions.
+   */
+  r.put("/workouts/:id/keep", async (c) => {
+    const b = await body(c);
+    const ctx = ctxFor(db, uid(c));
+    const keep = b.keep === null ? null : oneOf(b.keep, KEEPS, "keep");
+    const where = own(t.workouts, ctx.userId, idParam(c.req.param("id")));
+    const row = db.select().from(t.workouts).where(where).get();
+    if (!row) return c.json({ error: "not found" }, 404);
+    const w = repo.toWorkout(row);
+    if (w.status !== "planned" || w.type === "race" || w.type === "rest") throw new BadRequest("only a planned session can be kept");
+    const block = blockOn(w.date, repo.listBlocks(db, ctx.userId));
+    if (keep === "weekly" && !block) throw new BadRequest("a session outside a block can't be kept every week");
+    const timed = (type: string) => type === "cross" || type === "strength";
+    const later = block ? repo.listWorkouts(db, ctx.userId, addDays(w.date, 1), blockEnd(block)) : [];
+    const away = repo.listAway(db, ctx.userId);
+    let copied = 0;
+    db.transaction((tx) => {
+      tx.update(t.workouts).set({ keep }).where(where).run();
+      if (w.keep === "weekly" && keep !== "weekly") {
+        for (const x of later) {
+          if (x.keep === "weekly" && daysBetween(w.date, x.date) % 7 === 0) tx.update(t.workouts).set({ keep: null }).where(own(t.workouts, ctx.userId, x.id)).run();
+        }
+      }
+      if (keep !== "weekly" || !block) return;
+      for (let d = addDays(w.date, 7); d <= blockEnd(block); d = addDays(d, 7)) {
+        if (d < ctx.today || away.some((p) => p.from <= d && d <= p.to)) continue;
+        const on = later.filter((x) => x.date === d && timed(x.type) === timed(w.type));
+        if (on.some((x) => x.keep || x.type === "race" || x.status !== "planned")) continue;
+        for (const x of on) tx.delete(t.workouts).where(own(t.workouts, ctx.userId, x.id)).run();
+        tx.insert(t.workouts).values({
+          userId: ctx.userId, date: d, type: row.type, distanceKm: row.distanceKm, durationMin: row.durationMin, zone2: row.zone2, sport: row.sport,
+          notes: row.notes, steps: row.steps, blueprint: null, keep: "weekly",
+        }).run();
+        copied++;
+      }
+    });
+    return c.json({ keep, copied });
   });
   r.delete("/workouts/:id", (c) => {
     db.delete(t.workouts).where(own(t.workouts, uid(c), idParam(c.req.param("id")))).run();

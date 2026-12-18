@@ -62,7 +62,9 @@ export interface HomeData {
   watch: { sent: number[] } | null;
 }
 
-export interface PlanData { today: string; weeks: WeekSummary[]; races: Race[]; blocks: Block[];
+/** A week of the plan, with its form the day after it as a share of fitness (null for a week with nothing done or planned). */
+export type PlanWeek = WeekSummary & { formPct?: number | null };
+export interface PlanData { today: string; weeks: PlanWeek[]; races: Race[]; blocks: Block[];
   /** The race plan's targets for weeks not in a block yet (docs/decisions/fartlek-race-plan-skeleton.md). */
   skeleton?: Record<string, { phase: string; km: number; longKm: number | null }> }
 

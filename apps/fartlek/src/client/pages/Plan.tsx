@@ -8,10 +8,10 @@ import { BlockView } from "./Blocks";
 import { TypeIcon, workoutIconKey } from "../typeicon";
 import { blockOn } from "@/shared/blocks";
 import { EASY_SHARE_FLAG, PAUSE_SKIPS, summarizeMonth } from "@/shared/compliance";
-import type { PlanData, SessionView, WeekSummary } from "../types";
+import type { PlanData, PlanWeek, SessionView, WeekSummary } from "../types";
 import { addDays, addMonths, monthEnd, monthStart, todayIn, weekNumber, weekStartOf, weekday } from "@/shared/dates";
 import { t, tm, tn, WEEKDAY_SHORT } from "../i18n";
-import { CROSS_SPORTS, RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type Activity, type CrossSport, type Race, type Workout, type WorkoutType } from "@/shared/types";
+import { CROSS_SPORTS, RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type Activity, type Block, type CrossSport, type Race, type Workout, type WorkoutType } from "@/shared/types";
 import { stepsSummaryFor, stepsTextFor, useParsedSteps } from "../steps";
 import { SessionBuilder, TypeChips } from "../sessionbuilder";
 import { fmtDuration } from "@/shared/format";
@@ -20,6 +20,9 @@ import { ToWatch, WatchAddOnHint } from "../watch";
 import { PUSH_DAYS } from "@/shared/intervalsdoc";
 import { CreateBlockDialog, type BlockApplied } from "../suggestblock";
 import { MoreMenu } from "../moremenu";
+import { canKeep, KeepChoice } from "../keep";
+import { WeekWordText } from "../weekword";
+import { LockIcon } from "../keep";
 import { MarkIcon, ProgressStat, VerdictCard, markOf } from "../progress";
 import { PlanSkeleton } from "../skeletons";
 import { ActivityLink, slide } from "../transitions";
@@ -170,7 +173,7 @@ export function Plan() {
 
       </>)}
 
-      {dialog?.kind === "workout" && <WorkoutDialog {...dialog} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void reload(); }} />}
+      {dialog?.kind === "workout" && <WorkoutDialog {...dialog} blocks={data?.blocks ?? []} today={data?.today ?? ""} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void reload(); }} onChanged={() => void reload()} />}
       {dialog?.kind === "away" && <AwayDialog period={dialog.period} from={dialog.from} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void away.reload(); void reload(); }} />}
       {dialog?.kind === "clear" && <ClearDialog from={from} to={to} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); setBlockKey((k) => k + 1); void reload(); }} />}
       {dialog?.kind === "copyWeek" && <CopyWeekDialog weekStart={dialog.weekStart} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void reload(); }} />}
@@ -316,7 +319,7 @@ function Check({ className, label }: { className: string; label?: string }) {
 }
 
 function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onCopy, onTarget, onSuggest }: {
-  week: WeekSummary; data: PlanData; away: AwayPeriod[] | null | undefined; onAway: (period: AwayPeriod | null, from: string) => void; compact: boolean; month: string | null;
+  week: PlanWeek; data: PlanData; away: AwayPeriod[] | null | undefined; onAway: (period: AwayPeriod | null, from: string) => void; compact: boolean; month: string | null;
   onOpen: (w: Workout | null, date: string) => void; onDrop: (e: DragEvent, date: string) => void; onCopy: () => void; onTarget: () => void; onSuggest: () => void;
 }) {
   // Any week that isn't over can be suggested (the running week from today on), its planned sessions replaced; race weeks are left alone (shared/nextweek.ts).
@@ -374,6 +377,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
             </div>
           )}
           <span className={cn(week.status === "behind" || week.status === "overreaching" ? "text-warning" : undefined)}>{t(`status.${week.status}`)}</span>
+          {week.formPct != null && <WeekWordText formPct={week.formPct} />}
           {week.easyShare != null && week.easyShare < EASY_SHARE_FLAG && (
             <span className="text-warning">{t("plan.easyShare", { pct: Math.round(week.easyShare * 100) })}</span>
           )}
@@ -477,6 +481,7 @@ function SessionChip({ s, compact, roomy = false, tourPick, onOpen }: { s: Sessi
       <span className={cn("truncate font-medium", struck && "text-muted-foreground")}>
         {s.spike && <span className="mr-1 text-warning" title={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })} aria-label={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })}>▲</span>}
         {title}
+        {s.workout.keep && <LockIcon className="ml-1 inline size-3 align-[-1px] text-primary" label={t("keep.kept")} />}
       </span>
       {(check || detail) && (<>
         {check ? <Check className={cn("size-3 justify-self-center", check)} label={t(`outcome.${o}`)} /> : <span />}
@@ -486,7 +491,7 @@ function SessionChip({ s, compact, roomy = false, tourPick, onOpen }: { s: Sessi
   );
 }
 
-function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Workout | null; date: string; week: WeekSummary; onClose: () => void; onSaved: () => void }) {
+function WorkoutDialog({ workout, date, week, blocks, today, onClose, onSaved, onChanged }: { workout: Workout | null; date: string; week: WeekSummary; blocks: Block[]; today: string; onClose: () => void; onSaved: () => void; /** A change that keeps the sheet open (the keep choice). */ onChanged: () => void }) {
   const fmt = useFmt();
   const [type, setType] = useState<WorkoutType>(workout?.type ?? "easy");
   const [dist, setDist] = useState(workout?.distanceKm != null ? String(fmt.distNum(workout.distanceKm)) : "");
@@ -542,7 +547,8 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
         {session.activity ? <><OutcomeBadge outcome={session.outcome} /><ActivityLink id={session.activity.id} hint={{ name: session.activity.name, date: session.activity.date, typeKey: session.activity.typeKey }} className="whitespace-nowrap text-primary hover:underline">{t("session.openActivity")} →</ActivityLink></>
           : <Link to={workout.date === todayDate ? `/gym/session?date=${workout.date}` : "/gym/session"} className="inline-flex h-11 items-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground">{t("gym.start")}</Link>}
-      </div>) : undefined} onLog={() => setLogging(true)} onEdit={() => setEditing(true)} onClose={onClose} />;
+      </div>) : undefined} onLog={() => setLogging(true)} onEdit={() => setEditing(true)} onClose={onClose}
+      keep={canKeep(workout, blocks, today) ? <KeepChoice workout={workout} blocks={blocks} onChanged={onChanged} /> : undefined} />;
   }
 
   return (

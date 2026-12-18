@@ -174,6 +174,9 @@ export interface Msg { key: string; params?: Record<string, number | string> }
 
 export const WORKOUT_STATUSES = ["planned", "skipped", "dropped"] as const;
 export type WorkoutStatus = (typeof WORKOUT_STATUSES)[number];
+/** How a session is kept through a block's re-plan (docs/decisions/fartlek-block-planner.md): this one, or this weekday in every week of the block. */
+export const KEEPS = ["one", "weekly"] as const;
+export type Keep = (typeof KEEPS)[number];
 export const SKIP_REASONS = ["sick", "injury", "time", "stress", "travel", "work", "tired", "other"] as const;
 
 export interface Workout {
@@ -195,6 +198,8 @@ export interface Workout {
   steps: WorkoutSteps | null;
   /** Race-phase blueprint tag such as `mp-long#2` (`h` after the step = held); null for any other session. */
   blueprint: string | null;
+  /** Kept when the block is re-planned; absent or null = the engine may change it. */
+  keep?: Keep | null;
 }
 
 export interface Race {
