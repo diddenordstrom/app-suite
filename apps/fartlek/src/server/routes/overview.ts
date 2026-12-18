@@ -2,6 +2,8 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import * as t from "../db/schema";
 import { awayAtFor } from "../raceplan";
+import { pauseDay, pauseOn } from "../../shared/pause";
+import { r1 } from "../../shared/num";
 import * as repo from "../repo";
 import { ctxFor, loadOf, loadSeries, planEnd, runMetrics, stepRefs, weekSummaries, weekSummariesWithHistory, type Ctx } from "../analysis";
 import { blockEnd, blockOn } from "../../shared/blocks";
@@ -143,8 +145,17 @@ export function overviewRoutes(db: Db) {
       || (planRole != null && planRole !== "build");
     const overload = lighterNow ? null : overloadOf(series, week.weekStart, floor);
 
+    // Sick mode (docs/decisions/fartlek-sick-mode.md): the pause today falls in, and what the week held before it.
+    const pauseNow = pauseOn(repo.listAway(db, ctx.userId), ctx.today);
+    const before = pauseNow ? week.sessions.filter((x) => x.workout.date < pauseNow.from && x.activity && (x.outcome === "done" || x.outcome === "short")) : [];
+    const pause = pauseNow && {
+      id: pauseNow.id!, reason: pauseNow.reason, from: pauseNow.from, to: pauseNow.to, day: pauseDay(pauseNow.from, ctx.today),
+      before: { sessions: before.length, km: r1(before.reduce((a, x) => a + (x.activity!.isRun ? x.activity!.distanceM / 1000 : 0), 0)) },
+    };
+
     return c.json({
       today: ctx.today,
+      pause,
       hasData: repo.countActivities(db, ctx.userId) > 0,
       week, ringGoal, ringGoalSource: week.targetKm ? "plan" : ringGoal ? "average" : null,
       remaining: week.sessions.filter((s) => s.outcome === "to_do"),

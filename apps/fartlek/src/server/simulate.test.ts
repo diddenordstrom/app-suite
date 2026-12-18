@@ -47,7 +47,7 @@ describe("simulate", () => {
     const made = await req("/away", "POST", { from: "2027-01-05", to: "2027-01-10", kind: "easy", runs: 3, label: "semester" });
     expect(made.status).toBe(201);
     const { id } = await made.json() as { id: number };
-    expect(await (await req("/away")).json()).toEqual([{ id, from: "2027-01-05", to: "2027-01-10", kind: "easy", runs: 3, label: "semester" }]);
+    expect(await (await req("/away")).json()).toEqual([{ id, from: "2027-01-05", to: "2027-01-10", kind: "easy", runs: 3, label: "semester", reason: null }]);
     expect((await req(`/away/${id}`, "DELETE")).status).toBe(200);
     expect(await (await req("/away")).json()).toEqual([]);
   });

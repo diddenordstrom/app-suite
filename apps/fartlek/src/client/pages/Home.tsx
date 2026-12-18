@@ -3,6 +3,7 @@ import { useAuth } from "../auth";
 import { ManualLogDialog } from "../manuallog";
 import { useState, type ReactNode } from "react";
 import { TodayCard } from "../today";
+import { PauseIcon, PauseSheet } from "../pause";
 import { WeekReviewCard } from "../weekreview";
 import { Link } from "react-router-dom";
 import { api, useAction, useApi } from "../http";
@@ -62,6 +63,7 @@ export function Home() {
   const { demoMode } = useAuth();
   const [logging, setLogging] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
+  const [pausing, setPausing] = useState(false);
 
 
   // The date line and the settings link stand from the first frame; only the cards below wait for data.
@@ -112,9 +114,11 @@ export function Home() {
                     title={t("garmin.lastSync", { ago: fmtAgo(garmin.lastSyncAt) })} onClick={() => sync.run()} />
                 : !demoMode && <QuickLink icon={<WatchIcon />} label={t("home.qa.watch")} to="/settings" />}
               {doesGym && <QuickLink icon={<GymIcon />} label={t("home.qa.gym")} to="/gym/session" />}
+              {!data.pause && <QuickAction icon={<PauseIcon />} label={t("pause.button")} aria-label={t("pause.title")} onClick={() => setPausing(true)} />}
             </QuickActions>
           )}
         </div>
+        {pausing && <PauseSheet data={data} onClose={() => setPausing(false)} onSaved={() => { setPausing(false); void reload(); }} />}
         <CheckinDialog open={checkingIn} today={data.today} onClose={() => setCheckingIn(false)} onSaved={() => { setCheckingIn(false); void reload(); }} />
 
         <Card data-tour="home-week" className="flex flex-col gap-3 md:col-span-2 lg:col-span-3">

@@ -1,3 +1,4 @@
+import type { PauseReason } from "@/shared/pause";
 import type { GymSessionFull } from "@/shared/gymplan";
 import type { Feel, KeyFix, LowFormPlan, MovePlan, TooHard } from "@/shared/today";
 import type { InjuryStop } from "@/shared/racephase";
@@ -22,6 +23,8 @@ export interface GarminInfo { connected: boolean; source?: "garmin" | "intervals
 
 export interface HomeData {
   today: string;
+  /** Sick mode: the pause today falls in, with what the week held before it (docs/decisions/fartlek-sick-mode.md). */
+  pause: { id: number; reason: PauseReason; from: string; to: string; day: number; before: { sessions: number; km: number } } | null;
   hasData: boolean;
   week: WeekSummary;
   ringGoal: number | null;

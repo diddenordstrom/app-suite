@@ -16,8 +16,10 @@ export function awayOn(periods: AwayPeriod[] | null | undefined, d: string): Awa
   return on.find((p) => p.kind === "off") ?? on.find((p) => p.kind === "easy") ?? on[0] ?? null;
 }
 
-/** "Semester · Bara lugnt", or the kind alone. */
-export const awayText = (p: AwayPeriod) => [p.label, t(`away.kind.${p.kind}`)].filter(Boolean).join(" · ");
+/** What a period's days say: "Semester · Bara lugnt" or the kind alone; a pause says why ("Pausad · sjuk"). */
+const kindText = (p: AwayPeriod) => (p.reason ? t(`pause.band.${p.reason}`) : t(`away.kind.${p.kind}`));
+const labelText = (p: AwayPeriod) => (p.reason ? t("pause.band") : p.label);
+export const awayText = (p: AwayPeriod) => [labelText(p), kindText(p)].filter(Boolean).join(" · ");
 
 /** The day's mark: the period's text on its first day in the row (`first`), the tint alone on the others. */
 export function AwayMark({ period, first, onOpen }: { period: AwayPeriod; first: boolean; onOpen: () => void }) {
@@ -25,8 +27,8 @@ export function AwayMark({ period, first, onOpen }: { period: AwayPeriod; first:
   return (
     <button type="button" onClick={onOpen} aria-label={t("away.open", { what: awayText(period) })}
       className="press block w-full rounded bg-card px-1.5 py-1 text-left text-xs leading-tight ring-1 ring-border ring-inset hover:bg-accent">
-      {period.label && <span className="block truncate font-medium">{period.label}</span>}
-      <span className={period.label ? "block text-muted-foreground" : "block font-medium"}>{t(`away.kind.${period.kind}`)}</span>
+      {labelText(period) && <span className="block truncate font-medium">{labelText(period)}</span>}
+      <span className={labelText(period) ? "block text-muted-foreground" : "block font-medium"}>{kindText(period)}</span>
     </button>
   );
 }

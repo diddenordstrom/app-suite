@@ -14,7 +14,10 @@ export const TOLERANCE = 0.15;
 export const OVERREACH = 0.25;
 export const DONE_SHARE = 0.9;
 
-export type WeekStatus = "on_track" | "behind" | "overreaching" | "in_progress" | "upcoming" | "no_plan";
+export type WeekStatus = "on_track" | "behind" | "overreaching" | "in_progress" | "upcoming" | "no_plan" | "paused";
+
+/** Skip reasons that pause the plan (sick mode, docs/decisions/fartlek-sick-mode.md): a week short for them is paused, never behind. */
+export const PAUSE_SKIPS: readonly string[] = ["sick", "injury"];
 export type SessionOutcome = "done" | "short" | "to_do" | "missed" | "skipped" | "dropped" | "upcoming" | "rest";
 
 /** A planned run that is more than 10 % longer than the longest run in the 30 days before it (research §5). */
@@ -147,6 +150,10 @@ export function summarizeWeek(
       status = "on_track";
       reasons.push({ key: "reason.oneMissed" });
     } else status = "behind";
+    if (status === "behind" && sessions.some((s) => s.outcome === "skipped" && PAUSE_SKIPS.includes(s.workout.skipReason ?? ""))) {
+      status = "paused";
+      reasons.push({ key: "reason.paused" });
+    }
   }
   return {
     weekStart, plannedKm, plannedMin, targetKm, actualKm, actualMin, runs: runs.length, sessions, extras,

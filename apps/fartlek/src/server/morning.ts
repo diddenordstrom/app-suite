@@ -9,6 +9,7 @@ import { readinessFor } from "./routes/overview";
 import type { SyncRunner } from "./sync";
 import { addDays } from "../shared/dates";
 import { fmtDist, type Units } from "../shared/format";
+import { pauseOn } from "../shared/pause";
 import { hasLastNight, MORNING, morningParts, type MorningParts } from "../shared/morning";
 import { lowFormPlan, missedSessions, todaySessions } from "../shared/today";
 
@@ -70,6 +71,11 @@ export function createMorning(db: Db, push: Push, syncer: SyncRunner, now: () =>
       if (!prefs?.time) continue;
       const due = dailyDue(now(), repo.getSettings(db, userId).timezone, prefs.time, prefs.sentOn);
       if (!due.due) continue;
+      // Silent in sick mode (docs/decisions/fartlek-sick-mode.md): the day counts as sent, so it doesn't come later either.
+      if (pauseOn(repo.listAway(db, userId), due.date)) {
+        db.update(t.morningPush).set({ sentOn: due.date }).where(eq(t.morningPush.userId, userId)).run();
+        continue;
+      }
       if (garmin(userId)) {
         // Wait for last night: ask the source at most every `retryMin`, until it's in or the wait is over.
         // A sync that fails (Garmin refusing the server's token requests) won't bring last night later either: send now.

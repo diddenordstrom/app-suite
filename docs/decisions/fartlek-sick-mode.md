@@ -1,14 +1,14 @@
 ---
 title: "Fartlek: a sick mode and a minimum week, so a missed week doesn't feel like failing"
-summary: Planned, not built. A "Jag är sjuk" button any day asks how ill the runner is (above or below the neck), recommends rest or walks, re-plans the race at once and says honestly what the week costs; every week gets a low floor that counts as done, and a walk may stand in for a zone 2 run as done but not as load; a followed plan is still celebrated, a miss is shown neutral
+summary: Partly built (the pause flow for illness). A "Jag är sjuk" button any day asks how ill the runner is (above or below the neck), recommends rest or walks, re-plans the race at once and says honestly what the week costs; every week gets a low floor that counts as done, and a walk may stand in for a zone 2 run as done but not as load; a followed plan is still celebrated, a miss is shown neutral
 type: decision
 status: accepted
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Fartlek: a sick mode and a minimum week
 
-Settled in a chat on 2026-12-17. Not built yet; this page is the brief.
+Settled in a chat on 2026-12-17; this page is the brief. The first part is built (2026-12-18, see "Built so far" below).
 
 ## Why
 
@@ -92,6 +92,20 @@ A pause, an injury or a trip shows in Plan the same way as on Idag, on the phone
 Mocked on the page "Sjukläge" of the Claude Design canvas **"Fartlek redesign – Nästa och identitet"**, in the Skymning look: the pause sheet, how ill, the recommendation with the re-planned race, Idag in sick mode, a week with a head cold and its floor, and the first run back with the streak and active weeks; then three injury screens, two for travel, the check-in and post-run log with the word scales, and Plan (week and month) on phone and desktop.
 
 Illness, injury, travel and no energy share one flow: the button opens "Vad händer?" with Sjuk, Ont eller skada, Bortrest and Ingen ork, and only the recommendation differs. Injury asks where it hurts and keeps running out while it hurts, with other training as the floor; travel keeps the floor, where walks count, and is best marked ahead in the [life calendar](fartlek-life-calendar.md); no energy asks nothing more and offers only the floor. All four re-plan at once, catch nothing up, and compute what they say about the race.
+
+## Built so far (2026-12-18)
+
+The pause flow for illness, the first slice:
+
+- **"Pausa" on Home** opens "Vad händer?" with Sjuk and Bortrest. Bortrest opens the existing life-calendar dialog. Ont eller skada and Ingen ork are not built yet; the sheet says so.
+- **Sjuk** asks above or below the neck ("Vet inte" picks the careful one), then shows the recommendation, how many of this week's sessions the pause stops, "nothing to catch up" and the line on fitness. The honest re-plan text about the race ("Toppveckan blir 52 km i stället för 56") is **not** shown yet: until it is computed, the sheet says nothing about the race at all.
+- **A pause is a life-calendar period with a reason** (`away_periods.reason`, [pause.ts](../../apps/fartlek/src/shared/pause.ts)): above the neck is read as no runs (gym and other sport are fine), below the neck as off days. The race skeleton reads it at once, like any period.
+- **Its end is a guess that the runner moves.** Illness has no known end, so a pause starts today with a short end (3 days above the neck, 4 below) and Idag asks every day: "Fortfarande sjuk" keeps it on at least 2 or 3 more days, "Feberfri idag" ends it two fever-free days on, "Frisk igen" or "Avsluta sjukläge" ends it yesterday. At most 42 days; longer is a break for the life calendar.
+- **The planned sessions on its days are skipped with the reason `sick`**, so the block re-plan's existing rule (nothing caught up after illness) applies, and the Monday check-in already counts them. Ending early puts the sessions from today on back to planned. A week short only because of such sessions is **Pausad**, not "Lite efter".
+- **In Plan, nothing is struck through any more**: a session not run is muted, and a paused one reads "Pausat · sjuk".
+- **Idag in sick mode** replaces today's session and form with rest framed as training, "Hur mår du idag?", what holds while resting, and the week's runs before the pause. The morning push is silent while paused (a post-run push doesn't exist yet).
+
+Still to build: injury (offered by the engine), no energy and the floor, the streak, the word scales and pain in the check-in, the computed race text, and the bands in Plan's week and month views.
 
 ## Open
 

@@ -16,6 +16,7 @@ import { plannedKmOf } from "@/shared/compliance";
 import { KEY_SIGNALS } from "@/shared/recovery";
 import { useCountUp } from "./countup";
 import { KEY_TYPES, RUN_WORKOUT_TYPES, type Workout } from "@/shared/types";
+import { PauseCard } from "./pause";
 
 /*
  * Home's "Idag" card (docs/decisions/fartlek-today.md): today's form with today's session, and a
@@ -41,7 +42,7 @@ export function TodayCard({ data, onChanged, signals, className }: { data: HomeD
   return (
     <LiftCard data-tour="home-form" className={`flex flex-col gap-4 p-5 ${className ?? ""}`} title={t("today.title")}
       info={data.readiness.score != null ? <ScoreWhy data={data} /> : undefined}>
-      {({ infoText }) => <>
+      {({ infoText }) => data.pause ? <PauseCard data={data} onChanged={onChanged} /> : <>
         <Sessions data={data} />
         <Score data={data} compact />
         {data.missed[0] && <Missed key={data.missed[0].workout.id} data={data} onChanged={onChanged} />}

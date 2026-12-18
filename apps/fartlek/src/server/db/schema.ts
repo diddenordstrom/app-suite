@@ -454,6 +454,8 @@ export const awayPeriods = sqliteTable("away_periods", {
   /** `easy` only: at most this many runs a week on the days; null = every run day. */
   runs: integer("runs"),
   label: text("label"),
+  /** A pause (docs/decisions/fartlek-sick-mode.md): sickHead | sickBody (shared/pause.ts); null = a period marked in the life calendar. */
+  reason: text("reason"),
 }, (t) => [index("away_periods_user").on(t.userId, t.fromDate)]);
 
 /** What the runner writes down per activity. Kept apart from `activities` so a Garmin re-sync never touches it. */
