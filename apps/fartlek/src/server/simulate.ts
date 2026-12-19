@@ -295,7 +295,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
         const km = kmOf(w);
         if (km <= 0) continue;
         if (input.miss && ++planned % input.miss.every === 0) { if (wk) wk.missed++; continue; }
-        const kind = w.type === "long" ? "long" : w.type === "threshold" ? "threshold" : "easy";
+        const kind = w.type === "long" ? "long" : w.type === "threshold" || w.type === "intervals" ? "threshold" : "easy";
         run(w.date, kind, km, secsFor({ type: kind, km, steps: w.steps }), hr[kind]);
         if (wk) wk.runKm = r1((wk.runKm ?? 0) + km);
         if (kind === "long" && input.pain && ++longs % input.pain.everyLong === 1 % input.pain.everyLong) {

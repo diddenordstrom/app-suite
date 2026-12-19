@@ -27,6 +27,7 @@ import { ActivityLink, slide } from "../transitions";
 import { AwayDialog, AwayMark, awayOn } from "../away";
 import { ManualLogDialog } from "../manuallog";
 import { WorkoutRead } from "../workoutview";
+import { sessionWhy, type SessionWhy } from "@/shared/sessionwhy";
 import type { AwayPeriod } from "@/shared/away";
 
 type Dialog =
@@ -407,7 +408,8 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
               <div className="min-w-0 flex-1 space-y-1">
                 {gone && <AwayMark period={gone} first={firstGone} onOpen={() => onAway(gone, d)} />}
                 {races.map((r) => <RaceChip key={r.id} race={r} />)}
-                {sessions.map((s) => <SessionChip key={s.workout.id} s={s} compact={compact} roomy={list} tourPick={s.workout.id === tourSessionId(data)} onOpen={() => onOpen(s.workout, d)} />)}
+                {sessions.map((s) => <SessionChip key={s.workout.id} s={s} compact={compact} roomy={list} tourPick={s.workout.id === tourSessionId(data)} onOpen={() => onOpen(s.workout, d)}
+                  why={sessionWhy(s.workout, week.sessions.map((x) => x.workout))} />)}
                 {acts.filter((a) => !linked.has(a.id)).map((a) => (
                   <ActivityLink key={a.id} id={a.id} hint={{ name: a.name, date: a.date, typeKey: a.typeKey }}
                     className="press block w-fit max-w-full truncate rounded pl-[1.125rem] pr-1 text-xs text-muted-foreground hover:bg-accent"
@@ -449,7 +451,7 @@ function tourSessionId(data: PlanData): number | null {
   return tourPicks.get(data)!;
 }
 
-function SessionChip({ s, compact, roomy = false, tourPick, onOpen }: { s: SessionView; compact: boolean; roomy?: boolean; tourPick: boolean; onOpen: () => void }) {
+function SessionChip({ s, compact, roomy = false, tourPick, onOpen, why = null }: { s: SessionView; compact: boolean; roomy?: boolean; tourPick: boolean; onOpen: () => void; why?: SessionWhy | null }) {
   const fmt = useFmt();
   const o = s.outcome;
   const title = workoutText(s.workout, (km) => fmt.dist(km, km % 1 ? 1 : 0));
@@ -468,6 +470,8 @@ function SessionChip({ s, compact, roomy = false, tourPick, onOpen }: { s: Sessi
   }
   if (s.stepSummary && s.stepSummary.workJudged > 0) parts.push(t("pva.summary", { in: s.stepSummary.workIn, total: s.stepSummary.workTotal }));
   if (!s.activity && s.workout.steps) parts.push(stepsSummaryFor(s.workout.steps, fmt.units) ?? t("steps.label"));
+  // Why it looks as it does (a VO2 session, a shakeout), while it is still ahead (docs/decisions/fartlek-vo2-intervals.md).
+  if (why && !s.activity && !struck && !compact) parts.push(t(`plan.why.${why}`));
   if (!compact && s.workout.notes && parts.length === 0) parts.push(s.workout.notes);
   const detail = parts.join(" · ");
   return (
