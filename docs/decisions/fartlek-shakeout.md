@@ -25,7 +25,7 @@ The runner also runs at lunch and keeps sessions under about 45 minutes. A plan 
 - **When there is none.** Only beside two easy runs or more (a lone easy run stays the week's medium-long run), only if the week still has a day without running, and only if the other easy runs stay between the floor (`easyFloorKm`) and their most (`easyMaxKm`, the long run − 1) and are at least as long as the shakeout. Not in race-phase weeks, whose days the phase sets. Otherwise the week is planned as before.
 - **It counts as midweek.** When a week is judged (`evaluate`), the shakeout's load is shared among the week's other easy runs, as if the week were planned without its day. The real day-by-day dip (`low`, `lowPct`) is kept. A week without a shakeout is judged exactly as before, so no other plan moves.
 - **The long run's share on five days or more** is 40 % up to a 45 km week, falling in a straight line to 35 % at 55 km (`LONG_DAY_SHARE_FIVE`). Under about 50 km a week needs only four run days, so the fifth spreads the easy km and shouldn't also cut the long run. The long run still grows with the week through the band (45 km → 18 km, 50 → 18.75, 55 → 19.25).
-- **The suggestion says so**: the shakeout shows "Uppmjukning: kort, dagen före långpasset" under the session. No strides on it.
+- **The suggestion says so**: the shakeout shows "Uppmjukning: kort, dagen före långpasset" under the session. No strides on it. *(Added 2026-12-19:)* once saved, the plan shows "uppmjukning före långpasset" too, read off the week ([VO2 intervals](fartlek-vo2-intervals.md)).
 
 ## Three questions
 

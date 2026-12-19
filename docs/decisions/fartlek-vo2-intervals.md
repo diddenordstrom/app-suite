@@ -1,6 +1,6 @@
 ---
 title: Fartlek plans VO2max intervals every other build week before a race's specific phase
-summary: In a race plan's build weeks 20–9 weeks out, every other one (even weeks out) from 35 km a week trades its first threshold session for VO2max intervals at threshold pace − 15 s/km, sized to 8 % of the week's km (4×3 → 6×4 min); the threshold ladder holds that week; "Behåll tröskel" puts the threshold session back
+summary: Saved as intervals and explained in the plan. In a race plan's build weeks 20–9 weeks out, every other one (even weeks out) from 35 km a week trades its first threshold session for VO2max intervals at threshold pace − 15 s/km, sized to 8 % of the week's km (4×3 → 6×4 min); the threshold ladder holds that week; "Behåll tröskel" puts the threshold session back
 type: decision
 status: accepted
 updated: 2026-12-19
@@ -20,6 +20,8 @@ The engine's quality sessions were threshold, undertröskel and the race phase's
 - **What:** the week's first hard session becomes reps at threshold pace − `fasterSec` (15 s/km, about Daniels' I pace; zone 5 without a threshold pace) with as long a jog, from the rungs 4×3, 5×3, 6×3, 5×4, 6×4 min: the biggest whose work stays under `workOfWeek` (8 %) of the week's km, so the session grows with the week. A second quality session of the week stays.
 - **The threshold ladder holds** in a VO2 week: the session it would climb on isn't run.
 - **The suggestion says so**: "VO2max-intervaller i ungefär 5 km-fart: höjer taket på farten", with "Behåll tröskel", which puts back the threshold session the week would have had (`SuggestItem.alt`).
+- **Saved as intervals.** To the engine a VO2 session is a threshold session with `vo2` set (placement, spacing and judging unchanged); it is written as a workout of type `intervals` (`insertItems`) and read back with `vo2` set (`workoutWeeks`), so the plan shows "Intervaller".
+- **The plan says why** while a session is ahead (`sessionWhy` in [`shared/sessionwhy.ts`](../../apps/fartlek/src/shared/sessionwhy.ts)): an intervals session reads "höjer taket på farten", and an easy run the day before a long run that is the week's shortest easy run (beside at least one other) reads "uppmjukning före långpasset" ([the shakeout](fartlek-shakeout.md)). Read off the week's sessions, so nothing extra is stored and a week the runner planned the same way reads the same.
 
 ## Three questions
 
