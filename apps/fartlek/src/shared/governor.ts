@@ -371,12 +371,9 @@ export function volumes(seed: BlockSeed, scale: number, given: number[] = []): V
       const marathonBuild = !!seed.track && !!seed.longShareFrom && addDays(seed.startWeek, i * 7) >= seed.longShareFrom;
       const tolKm = Math.max(seed.tolerance.km, backToKm);
       const grown = noHistory && !out.length ? { cap: startKm, reentry: false } : marathonBuild ? marathonWeekCap(window, tolKm) : blockWeekCap(window, tolKm);
-      // A marathon's week at a long-run target may go back to the level it had before a lighter week (no more than that): the mean of
-      // the three weeks would otherwise keep it a little under, and the long run it carries a little short of its target.
       const wip = seed.track ? wipOf(addDays(seed.startWeek, i * 7), seed.track.raceDate) : 0;
       const carry = track ? track.carryKm(wip) : 0;
-      const back = track?.at(wip) && track.lighter(wip + 1) ? window.at(-2) ?? 0 : 0;
-      const { cap, reentry } = back > grown.cap ? { cap: back, reentry: grown.reentry } : grown;
+      const { cap, reentry } = grown;
       // Where this build week sits on the ramp: 0 = first, 1 = last (a lone build week sits in the middle).
       const at = buildWeeks > 1 ? built / (buildWeeks - 1) : 0.5;
       // A marathon's week on the track grows toward the km that carry its long run (and the runs after it), never past the caps below.
@@ -400,8 +397,8 @@ export function volumes(seed: BlockSeed, scale: number, given: number[] = []): V
       // a long plan starts calm and peaks late instead of reaching the top months early and holding it.
       const raceAt = seed.raceDate ?? seed.track?.raceDate ?? (seed.race?.priority === "A" ? seed.race.date : null);
       const left = raceAt ? (wipOf(addDays(seed.startWeek, i * 7), raceAt) - RACE_PLAN.lineBack.wip) * RACE_PLAN.lineBack.buildShare : 0;
-      const even = left >= 1 && Number.isFinite(lineTop) ? lastBuild + Math.max(0, lineTop - lastBuild) / left : Infinity;
-      const line = inPlan ? Math.min(lastBuild * (1 + tune().ramp.week), even, lineTop) : 0;
+      const toward = left >= 1 && Number.isFinite(lineTop) ? lastBuild + (lineTop - lastBuild) / left : lineTop;
+      const line = inPlan ? Math.min(lastBuild * (1 + tune().ramp.week), toward) : 0;
       // A marathon's week may still go above the line to carry a long-run target (`carry`), never past the caps below.
       const aim = Math.max(inPlan ? line : marathonBuild ? cap : anchor * (tune().ramp.from + (tune().ramp.to - tune().ramp.from) * at), carry, step) * scale;
       // The first week is never bigger than the week button's suggestion: after a jump that one backs off.
