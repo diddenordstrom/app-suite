@@ -181,7 +181,9 @@ export function parseItems(ctx: Ctx, raw: unknown, weekStart: ISODate, label = "
     const type = oneOf(x.type, TYPES, `${label}[${i}].type`);
     if (type === "cross" || type === "strength") return { date: d, type, km: 0, durationMin: num(x.durationMin, `${label}[${i}].durationMin`, 5, 600), steps: null };
     const steps = x.steps != null ? stepsParam(x.steps, ctx) : null;
-    return { date: d, type, km: num(x.km, `${label}[${i}].km`, 0.5, 200), durationMin: null, steps, ...blueprintOf(x.blueprint, `${label}[${i}].blueprint`) };
+    // VO2 intervals are a threshold session to the engine and saved as intervals (docs/decisions/fartlek-vo2-intervals.md).
+    const vo2 = type === "threshold" && x.vo2 === true ? { vo2: true } : {};
+    return { date: d, type, km: num(x.km, `${label}[${i}].km`, 0.5, 200), durationMin: null, steps, ...vo2, ...blueprintOf(x.blueprint, `${label}[${i}].blueprint`) };
   });
 }
 
@@ -190,7 +192,7 @@ export function insertItems(tx: Tx, ctx: Ctx, items: SuggestItem[]): number[] {
   return items.map((it) => {
     const amount = it.steps ? plannedFromSteps(it.steps, stepRefs(ctx, it.date)) : { distanceKm: isTimed(it.type) ? null : it.km, durationMin: it.durationMin };
     return tx.insert(t.workouts).values({
-      userId: ctx.userId, date: it.date, type: it.type, ...amount, zone2: false, steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null,
+      userId: ctx.userId, date: it.date, type: it.vo2 ? "intervals" : it.type, ...amount, zone2: false, steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null,
     }).returning().get().id;
   });
 }

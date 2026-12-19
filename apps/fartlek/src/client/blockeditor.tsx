@@ -6,7 +6,7 @@ import { TYPE_COLOR } from "./bits";
 import { StepsPanel } from "./sessionbuilder";
 import { tooHeavy, WeekWordText } from "./weekword";
 import { weekWord } from "@/shared/coach";
-import { DayCell, editStep, editType, newEasy, signedInt, SpikeInfo, useDayDrag, Warnings } from "./suggestweek";
+import { DayCell, editStep, editType, newEasy, signedInt, SpikeInfo, useDayDrag, vo2Back, Warnings } from "./suggestweek";
 import { addDays, daysBetween, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { BLOCK, doneKmOf, type BlockEval, type BlockSeed, type PlannedWeek, type WeekRole } from "@/shared/blockplan";
 import { withStrides } from "@/shared/steps";
@@ -224,7 +224,8 @@ export function WeekEditor({ b, ev, plan, canResize, canRetype, fillAdded, locke
         onStep={(dir) => b.step(date, (x) => stepItem(x, dir, seed))}
         onRemove={() => b.remove(date)} onAdd={() => b.add(date)}
         onLeft={() => b.swap(date, addDays(date, -1))} onRight={() => b.swap(date, addDays(date, 1))}
-        onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} tall={false} />
+        onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} tall={false}
+        onVo2Back={() => b.step(date, (x) => vo2Back(x, seed.refs))} />
     );
   };
   const head = (i: number, compact?: boolean) => (

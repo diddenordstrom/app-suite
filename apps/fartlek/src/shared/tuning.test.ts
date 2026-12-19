@@ -87,7 +87,8 @@ describe("overrides", () => {
     const REFS = { thresholdPace: 255, thresholdHr: 169, zones: null, easyPace: 330 };
     const seed = { weekStart: "2026-11-16", runDays: [1, 2, 3, 4, 5, 6, 0], longRunDay: 0, refs: REFS } as unknown as WeekSeed;
     const shape = { km: 50, longKm: 15, tempo: null, thr: [{ reps: 3, min: 8, rest: 2 }] } as unknown as Shape;
-    const easyRuns = () => build(seed, shape).filter((i) => i.type === "easy").length;
+    // The shakeout before the long run is a rule of its own (guards.ts `SHAKEOUT`): counted are the easy runs `ofLong` sizes.
+    const easyRuns = () => build(seed, shape).filter((i) => i.type === "easy" && !i.shakeout).length;
     expect(withTuning({ easy: { ofLong: 0.8 } }, easyRuns)).toBeLessThan(withTuning({ easy: { ofLong: 0.3 } }, easyRuns));
   });
 });

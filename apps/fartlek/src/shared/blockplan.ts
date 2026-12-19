@@ -91,6 +91,8 @@ export interface BlockSeed {
   farRaceKind?: "marathon" | "half";
   /** The proven peak week when the race plan started: where the line's top is measured from (`RACE_PLAN.lineTop`). */
   planPeakKm?: number;
+  /** The best week actually run (planned weeks left out), which may raise the race plan's line top (`RACE_PLAN.lineRaise`). */
+  runPeakKm?: number;
   /** The race the first weeks recover from, or a race inside the weeks whose days after it are gated. */
   recovery?: RecoveryRace | null;
   /** The taper's depth, as shares of the peak week (first taper week, race week); set by the search in `suggestBlock`. */
@@ -315,7 +317,7 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     // Under the governor's `QUALITY_FROM_KM` a build or lighter week gets no quality session (the ladders don't move) but the style's
     // own small-week session: Fartlek's makes one easy run a fartlek. A taper, race or recovery week is small by design and keeps its own.
     const small = (v.role === "build" || v.role === "lighter") && fullKm < QUALITY_FROM_KM;
-    const q = small ? { thr: [] as Thr[], sub: null, short: null, extra: [] as Thr[], phased: undefined } : qualityWeek({ seed, v: qv, fullKm, runDays: wd.slots.length, days: { runDays: wd.slots.map(weekday), longDay: weekday(wd.longDay) }, longKm, maxKm, phase, gate: { gated: thrGated, short: thrGated && dayOf(last) >= row!.thresholdShort } }, progress);
+    const q = small ? { thr: [] as Thr[], sub: null, short: null, extra: [] as Thr[], phased: undefined } : qualityWeek({ seed, v: qv, weekStart: ws.weekStart, fullKm, runDays: wd.slots.length, days: { runDays: wd.slots.map(weekday), longDay: weekday(wd.longDay) }, longKm, maxKm, phase, gate: { gated: thrGated, short: thrGated && dayOf(last) >= row!.thresholdShort } }, progress);
     let thr = q.thr, sub = q.sub, short = q.short, extra = q.extra, phased = q.phased;
     // A week away with no room for quality: easy runs (and the long run, when it fits) only.
     if (aw && !aw.quality) { thr = []; sub = null; short = null; extra = []; if (phased) phased = { long: phased.long, quality: [] }; }

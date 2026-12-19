@@ -204,3 +204,11 @@ export const mayFollowLong = (long: IntensityClass, quality: IntensityClass, roo
  * the week's other easy runs.
  */
 export const RECOVERY_RUN = { min: 30, fallbackKm: 4, maxDays: 3 } as const;
+
+/**
+ * On more than `RECOVERY_RUN.maxDays` run days, an easy run the day before the long run is a shakeout (docs/decisions/
+ * fartlek-shakeout.md): about `share` of the week's easy km, between `minMin` and `maxMin` minutes at easy pace (`fallbackKm`
+ * without one, never under `NEXT.easyMinKm`), and the other easy runs split the rest. It is planned whenever the runner has that
+ * day and the other easy runs can carry the rest within their limits; otherwise the week is planned as before.
+ */
+export const SHAKEOUT = { share: 0.25, minMin: 20, maxMin: 30, fallbackKm: 4 } as const;
