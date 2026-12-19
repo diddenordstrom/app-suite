@@ -42,7 +42,25 @@ Across the edge matrix, peaks moved −4 to +5 km (marathon mean +0.3, half 0); 
 - **Moving the top with every block** (proven peak + 26 km, recomputed): it chases itself (41.5 → 67, 44 → 70, 63 → 87) and stops limiting anything.
 - **Planning back only through a marathon's base phase**, to keep a slower line from making the long-run track lift a week in one jump: the one jump it was meant for turned out to be a lighter week getting lighter, and without it the peak lands about 6 weeks out rather than 9.
 
+## Rule audit
+
+The same day, after the line was built, each candidate rule of the block engine was turned off on its own and the edge matrix (456 roads, 188 flags with every rule on), the scenarios, the golden net, the unit tests and the marathon-road test (`server/marathonroad.test.ts`, which locks the shape above) were run again. A rule that changes nothing anywhere goes; one that changes roads is a decision of its own and stays.
+
+| Rule | Without it | Kept? |
+|---|---|---|
+| A marathon week at a long-run target going back to the level before a lighter week (`back` in `volumes`) | no road, scenario, golden or test changed | removed |
+| A block never starting bigger than the week suggestion (`firstWeekMax`) | no edge road changed; two golden roads did | kept |
+| A lighter first week easing from the tolerance after one big week | 18 roads changed, same flags | kept |
+| Low-volume steps (`NEXT.lowStepKm`) | 195 flags | kept |
+| Lighter weeks that recover (`recover`, [form window](fartlek-form-window.md)) | 186 flags, 162 roads changed | kept: it sets the lighter week's form, which the flags don't measure |
+| The taper entry (`taperEntry`) | 190 flags | kept |
+| The shakeout counted as midweek (`evaluate`) | the marathon-road test fails | kept |
+
+The line's top and its even climb were folded into one aim (the next step toward the top), the same plans in fewer terms.
+
 ## Open
+
+- **Judge form on the week's load, not on the end of the week.** It would make the shakeout rule in `evaluate` unneeded, but every form band (the −10 / −30 / −40 % window, the taper entry, race-day form) was tuned on end-of-week form and would need tuning again; tried in [the shakeout](fartlek-shakeout.md) and passed over for now.
 
 - **The B race on the way** (a half about 14 weeks before) gets the race blocks' handling, but the simulator plans one race; check the road with both.
 - **Tune** `lineBack.wip` and `lineRaise` against more histories (`npm run edge -w apps/fartlek`).

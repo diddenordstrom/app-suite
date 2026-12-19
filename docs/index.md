@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-19 · lint · Fartlek: a rule audit of the block engine ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: the race plan's line is planned back from the race ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: a shakeout before the long run, and a fifth run day no longer cuts the week ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: the quality day is built ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-18 · decision · Fartlek: fixed sessions and doubles ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: the three questions are asked in every mocking session ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: fixed sessions in "Din vecka" replace keeping a session ([log/2026-12.md](log/2026-12.md))
-- 2026-12-18 · decision · Fartlek: the week's word and keeping a session are built ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
