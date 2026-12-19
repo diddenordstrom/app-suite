@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-19 · decision · Fartlek: the race plan's line is planned back from the race ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: a shakeout before the long run, and a fifth run day no longer cuts the week ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: the quality day is built ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: a quality day replaces fixed sessions ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-18 · decision · Fartlek: the three questions are asked in every mocking session ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: fixed sessions in "Din vecka" replace keeping a session ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: the week's word and keeping a session are built ([log/2026-12.md](log/2026-12.md))
-- 2026-12-18 · decision · Fartlek: the block planner says what a week does and keeps chosen sessions ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -31,6 +31,7 @@
 - [Etapp sharing model: admins sign in, travellers join by invite link](decisions/etapp-sharing-model.md): Admins use OIDC and create trips; travel companions join with just a name via a link, no account _(decision · accepted · 2026-11-09)_
 - [Fartlek adapts at week level: Monday check-in, reasons for misses, pause by repeating the week](decisions/fartlek-adaptive-engine.md): How the block engine reacts to struck, moved, short and too-hard sessions: evaluate per week not per day, ask why after two misses in a row, a pause repeats the week and shifts the block, a skipped easy run may lift the long run slightly past the 30-day rule _(decision · accepted · 2026-12-07)_
 - [Fartlek Apple Health import, from Health's export](decisions/fartlek-apple-health.md): Workouts from Apple Health come in through the export ZIP, read on the device, and daily through a Shortcuts automation posting to a secret link; each becomes a FIT file and goes through the FIT upload; why not a server-side service _(decision · accepted · 2026-12-15)_
+- [Fartlek plans a race plan's line back from the race, and lets run weeks raise its top](decisions/fartlek-backward-line.md): A race plan's build weeks climb evenly toward the line's top so it is reached about 6 weeks before the race (never faster than the 6 % step), and the best week actually run may raise the top to 1.2 × it, by up to 25 % for a runner who started low and nothing from 100 km _(decision · accepted · 2026-12-19)_
 - [Fartlek best efforts, automatic critical speed and race prediction](decisions/fartlek-best-efforts.md): How Fartlek reads best efforts from stored streams, fits critical speed without a test, predicts race times week by week (marathon from published volume, durability and training models), and shows Garmin's VO2max _(decision · accepted · 2026-12-12)_
 - [Fartlek's block editor coaches on form and km ramp before saving](decisions/fartlek-block-coach.md): The block editor projects form (TSB) and the weekly km ramp (ACWR) for the text being typed and suggests changes in a fixed order; other sports count as a weekly habit; quick-add, a list view and a week calendar sit beside the text, which can hold steps inline _(decision · superseded · 2026-12-07)_
 - [Fartlek plans in goal-driven blocks, re-simulated week by week](decisions/fartlek-block-goals.md): Föreslå block" plans a 2–4 week block as a whole with a km goal, capped by proven tolerance instead of a flat +10 %; "Räkna om resten" re-plans the weeks not started toward the goal; no build block near a race or just after one _(decision · accepted · 2026-12-07)_
