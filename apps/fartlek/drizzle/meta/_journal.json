@@ -372,6 +372,13 @@
       "when": 1797607754190,
       "tag": "0052_injury_offers",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1797665656114,
+      "tag": "0053_quality_day",
+      "breakpoints": true
     }
   ]
 }

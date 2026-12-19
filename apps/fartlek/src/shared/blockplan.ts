@@ -47,6 +47,8 @@ export interface BlockSeed {
   tolerance: Tolerance;
   runDays: number[];
   longRunDay: number;
+  /** The day the week's threshold session goes on (settings `qualityDay`); null or absent = the run day furthest from the hard days. */
+  qualityDay?: number | null;
   threshold: Threshold | null;
   refs: StepRefs;
   crossMin: number;
@@ -175,7 +177,7 @@ export const isRun = (it: SuggestItem) => !isTimed(it.type);
 export function weekSeedOf(seed: BlockSeed, i: number, ctl: number, atl: number, kmBefore: number[], hardBefore: boolean, longestKm = seed.longestKm): WeekSeed {
   return {
     weekStart: addDays(seed.startWeek, i * 7), ctl, atl, kmBefore: kmBefore.slice(-3), past: [],
-    runDays: seed.runDays, longRunDay: seed.longRunDay, threshold: seed.threshold, refs: seed.refs,
+    runDays: seed.runDays, longRunDay: seed.longRunDay, qualityDay: seed.qualityDay ?? null, threshold: seed.threshold, refs: seed.refs,
     crossMin: seed.crossMin, extra: seed.extra ?? null, targetKm: null, backoff: false, hardBefore,
     longestKm, rung: seed.rung, subRung: seed.subRung, shortRung: seed.shortRung, tempoPace: seed.tempoPace, toleranceKm: seed.tolerance.km,
     ...(seed.phase ? { phase: seed.phase } : {}),
@@ -707,7 +709,7 @@ export function weekAsBlock(seed: WeekSeed): BlockSeed {
   return {
     startWeek: seed.weekStart, weeks: 1, ctl: seed.ctl, atl: seed.atl, kmBefore: seed.kmBefore, past: seed.past,
     tolerance: { km: tol, peakKm: tol, peakWeek: null, weeksAgo: 0 },
-    runDays: seed.runDays, longRunDay: seed.longRunDay, threshold: seed.threshold, refs: seed.refs, crossMin: seed.crossMin,
+    runDays: seed.runDays, longRunDay: seed.longRunDay, qualityDay: seed.qualityDay ?? null, threshold: seed.threshold, refs: seed.refs, crossMin: seed.crossMin,
     ...(seed.extra ? { extra: seed.extra } : {}),
     lighterLast: false, goalKm: null, lighterFirst: !!seed.backoff, lighterFirstWhy: seed.backoffWhy ?? null, buildWeeksDone: 0, hardBefore: !!seed.hardBefore,
     longestKm: seed.longestKm, rung: seed.rung, subRung: seed.subRung, shortRung: seed.shortRung, tempoPace: seed.tempoPace ?? null, firstWeekMax: null,

@@ -6,7 +6,12 @@ import { afterResult, raceChecks, resultSuggestions } from "../races";
 import { lockRacePace, phaseRace, racePaceView } from "../racephase";
 import { RACE_PHASE } from "../../shared/racephase";
 import { refreshSkeleton } from "../raceplan";
-import { ctxFor, stepMatchFor, stepRefs, weekSummaries, type Ctx } from "../analysis";
+import { ctxFor, loadsWithToday, stepMatchFor, stepRefs, weekSummaries, type Ctx } from "../analysis";
+import { thresholdOn } from "../../shared/threshold";
+import { crossLoadPerDay } from "../../shared/coach";
+import { crossHabit } from "./blocks";
+import { extraOf } from "./nextweek";
+import { addLoad, plannedDayLoad, pmc, type DayLoad } from "../../shared/load";
 import { stepSummary } from "../../shared/stepmatch";
 import { parseSteps, plannedFromSteps, readSteps, type WorkoutSteps } from "../../shared/steps";
 import { addDays, weekStartOf } from "../../shared/dates";
@@ -33,9 +38,25 @@ export function planRoutes(db: Db) {
         ? { ...s, stepSummary: stepSummary(stepMatchFor(ctx, s.activity, s.workout.steps, s.workout.date)) }
         : s)),
     }));
+    // Form the day after each week, as a share of fitness: what was run, then the planned sessions from tomorrow on, with the
+    // other-sports habit the engine adds when no gym days are set (as seedFor and the block editor count it), so a week reads
+    // the same word here and in the editor. The week's word reads it.
+    const last = weeks.length ? addDays(weeks[weeks.length - 1].weekStart, 7) : to;
+    const thr = thresholdOn(ctx.thresholds, ctx.today);
+    const habit = crossLoadPerDay(extraOf(ctx.settings) ? 0 : crossHabit(ctx));
+    const future = new Map<string, DayLoad>();
+    for (let d = addDays(ctx.today, 1); d <= last; d = addDays(d, 1)) future.set(d, habit);
+    for (const w of repo.listWorkouts(db, ctx.userId, addDays(ctx.today, 1), last)) if (w.status === "planned") addLoad(future, w.date, plannedDayLoad(w, thr));
+    const points = new Map(pmc(loadsWithToday(ctx), weeks[0]?.weekStart ?? from, ctx.today, future).map((p) => [p.date, p]));
     return c.json({
       today: ctx.today,
-      weeks,
+      weeks: weeks.map((w) => {
+        const end = addDays(w.weekStart, 7);
+        const p = points.get(end);
+        // A week that is over has its status instead, and a week with nothing planned has no word.
+        const open = addDays(w.weekStart, 6) >= ctx.today && w.sessions.some((x) => x.workout.status === "planned");
+        return { ...w, formPct: p && open && p.ctl > 0 ? p.formPct : null };
+      }),
       targets: Object.fromEntries(repo.getTargets(db, ctx.userId, weeks[0]?.weekStart ?? from, to)),
       races: repo.listRaces(db, ctx.userId),
       blocks: repo.listBlocks(db, ctx.userId),

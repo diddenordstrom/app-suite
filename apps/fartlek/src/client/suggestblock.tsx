@@ -154,14 +154,14 @@ const dayList = (days: number[]) => days.map((d) => WEEKDAY_LONG[d].toLowerCase(
  */
 function DaysStep({ onBack, onNext }: { onBack: () => void; onNext: (changed: boolean) => void }) {
   const { settings, setSettings } = useSettings();
-  const [days, setDays] = useState<WeekDays>({ runDays: settings.runDays, longRunDay: settings.longRunDay, gymDays: settings.gymDays, crossDays: settings.crossDays, doubles: settings.doubles });
+  const [days, setDays] = useState<WeekDays>({ runDays: settings.runDays, longRunDay: settings.longRunDay, qualityDay: settings.qualityDay, gymDays: settings.gymDays, crossDays: settings.crossDays, doubles: settings.doubles });
   /** The week is asked on two screens: the days first, then the long run among the run days. */
   const [screen, setScreen] = useState<"days" | "long">("days");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const before = gymBeforeLong(days);
   const next = async () => {
-    const changed = (["runDays", "longRunDay", "gymDays", "crossDays", "doubles"] as const).some((k) => JSON.stringify(days[k]) !== JSON.stringify(settings[k]));
+    const changed = (["runDays", "longRunDay", "qualityDay", "gymDays", "crossDays", "doubles"] as const).some((k) => JSON.stringify(days[k]) !== JSON.stringify(settings[k]));
     if (!changed) { onNext(false); return; }
     setBusy(true); setErr(null);
     try {
@@ -393,7 +393,10 @@ function useSimLines(seed: BlockSeed, s: BlockSuggestion): Line[] {
       ...s.tries.flatMap((tr) => tryLine(tr, fmt) ?? []),
       ...(seed.extra?.gym.length ? [info(t("blk.try.gym", { days: dayList(seed.extra.gym) }))] : []),
       ...(seed.extra?.cross.length ? [info(t("blk.try.crossDays", { list: seed.extra.cross.map((c) => `${WEEKDAY_LONG[c.day].toLowerCase()} ${c.min} min`).join(", ") }))] : []),
-      { text: t("blk.try.place", { day: longDay }), verdict: null, tone: "ok" },
+      // The quality day, when it holds (a run day other than the long run's): the line says where the threshold sessions went.
+      { text: seed.qualityDay != null && seed.qualityDay !== seed.longRunDay && seed.runDays.includes(seed.qualityDay)
+        ? t("blk.try.placeQuality", { day: longDay, quality: WEEKDAY_LONG[seed.qualityDay].toLowerCase() })
+        : t("blk.try.place", { day: longDay }), verdict: null, tone: "ok" },
     ];
   }, [seed, s, fmt]);
 }
@@ -431,7 +434,7 @@ function TwoColumns({ weeks, panel, ev }: { weeks: ReactNode; panel: ReactNode; 
         <span className="flex flex-1 flex-wrap gap-x-3">
           <span><strong>{fmt.dist(ev.km, 0)}</strong></span>
           <span>{t("be.bar.peak")} <strong>{fmt.dist(peak, 0)}</strong></span>
-          {ev.deepest && <span>{t("next.stat.form")} <strong className={ev.state === "over" ? "text-danger" : undefined}>{signed(ev.deepest.form)}</strong></span>}
+          {ev.deepest && <span>{t("next.stat.form")} <strong className={ev.state === "over" ? "text-warning" : undefined}>{signedInt(ev.deepest.formPct)} %</strong></span>}
         </span>
         <span className="text-xs font-medium text-primary">{t("be.bar.more")}</span>
       </button>
@@ -540,7 +543,7 @@ function BlockStats({ seed, ev, race, panel, towardRace }: { seed: BlockSeed; ev
       <Tile label={t("blk.stat.tol")} value={tol.km > 0 && tol.peakWeek ? t("blk.stat.tolValue", { dist: fmt.dist(tol.peakKm, 0), week: weekNumber(tol.peakWeek) }) : "–"}
         sub={tol.km > 0 ? t("blk.stat.tolSub", { pct: growthPct }) : t("blk.stat.tolNone", { pct: growthPct })} />
       <Tile label={ev.deepest ? t("blk.stat.deepest", { week: weekNumber(ev.deepest.weekStart) }) : t("next.stat.form")}
-        value={ev.deepest ? signed(ev.deepest.form) : "–"} sub={ev.deepest ? t("next.stat.formSub", { pct: Math.round(ev.deepest.formPct), value: signed(seed.ctl - seed.atl) }) : ""}
+        value={ev.deepest ? `${signedInt(ev.deepest.formPct)} %` : "–"} sub={ev.deepest ? t("blk.stat.deepestSub", { now: signedInt(formPct(seed.ctl - seed.atl, seed.ctl)) }) : ""}
         tone={tone} badge={t(`blk.b.${ev.state}` as "blk.b.ok")} />
       <Tile label={t("blk.stat.race")} value={race ? race.name : "–"}
         sub={race ? `${fmtDay(race.date, { day: "numeric", month: "short", year: "numeric" })} · ${t(towardRace ? "be.race.toward" : "blk.stat.raceFar")}` : t("blk.stat.raceNone")} />
@@ -798,7 +801,7 @@ function WhatIf({ diff }: { diff: PlanDiff }) {
     <div className="grid grid-cols-2 gap-2" aria-label={t("rp.if.title")}>
       <Tile label={t("rp.if.km")} value={fmt.dist(after.km, 0)} sub={was(before ? fmt.dist(before.km, 0) : null)} />
       <Tile label={t("rp.if.peak")} value={after.peak ? fmt.dist(after.peak.km, 0) : "–"} sub={`${wk(after.peak?.weekStart)} · ${was(before?.peak ? `${fmt.dist(before.peak.km, 0)}, ${wk(before.peak.weekStart)}` : null)}`} />
-      <Tile label={t("rp.if.form")} value={after.deepestForm == null ? "–" : signed(after.deepestForm)} sub={was(before?.deepestForm == null ? null : signed(before.deepestForm))} />
+      <Tile label={t("rp.if.form")} value={after.deepestPct == null ? "–" : `${signedInt(after.deepestPct)} %`} sub={was(before?.deepestPct == null ? null : `${signedInt(before.deepestPct)} %`)} />
       <Tile label={t("rp.if.ends")} value={wk(after.endsOn)} sub={was(before ? wk(before.endsOn) : null)} />
     </div>
   );

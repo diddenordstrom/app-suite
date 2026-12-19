@@ -135,11 +135,16 @@ function tryLine(tr: Try, fmt: Fmt): Line {
 function Simulation({ s, onDone }: { s: Suggestion; onDone: () => void }) {
   const fmt = useFmt();
   const longDay = s.items.find((x) => x.type === "long")?.date;
+  const { settings } = useSettings();
+  const qualityOn = settings.qualityDay == null ? undefined : s.items.find((x) => x.type === "threshold" && weekday(x.date) === settings.qualityDay)?.date;
   const lines: Line[] = useMemo(() => [
     { text: t("next.try.read", { dist: fmt.dist(s.before.km), form: signed(s.before.tsb) }), verdict: null, tone: "info" },
     ...s.tries.map((tr) => tryLine(tr, fmt)),
-    { text: t("next.try.place", { day: longDay ? WEEKDAY_LONG[weekday(longDay)].toLowerCase() : "–" }), verdict: null, tone: "ok" },
-  ], [s, fmt, longDay]);
+    // On the quality day (settings), the line says the threshold session went there.
+    { text: qualityOn
+      ? t("next.try.placeQuality", { day: longDay ? WEEKDAY_LONG[weekday(longDay)].toLowerCase() : "–", quality: WEEKDAY_LONG[weekday(qualityOn)].toLowerCase() })
+      : t("next.try.place", { day: longDay ? WEEKDAY_LONG[weekday(longDay)].toLowerCase() : "–" }), verdict: null, tone: "ok" },
+  ], [s, fmt, longDay, qualityOn]);
   return <SimLines lines={lines} onDone={onDone} />;
 }
 

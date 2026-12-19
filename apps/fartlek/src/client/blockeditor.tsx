@@ -4,7 +4,9 @@ import { useFmt } from "./prefs";
 import { Badge, Button, Select, cn } from "./ui";
 import { TYPE_COLOR } from "./bits";
 import { StepsPanel } from "./sessionbuilder";
-import { DayCell, editStep, editType, newEasy, signed, signedInt, SpikeInfo, useDayDrag, Warnings } from "./suggestweek";
+import { tooHeavy, WeekWordText } from "./weekword";
+import { weekWord } from "@/shared/coach";
+import { DayCell, editStep, editType, newEasy, signedInt, SpikeInfo, useDayDrag, Warnings } from "./suggestweek";
 import { addDays, daysBetween, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { BLOCK, doneKmOf, type BlockEval, type BlockSeed, type PlannedWeek, type WeekRole } from "@/shared/blockplan";
 import { withStrides } from "@/shared/steps";
@@ -152,7 +154,10 @@ function WeekHead({ b, i, ev, plan, deepest, editable, onRemove, compact, label 
           </button>
         )}
       </div>
-      <span className="text-xs tabular-nums text-muted-foreground">{t("blk.weekSub", { pct: e.growth == null ? "–" : `${signedInt(e.growth * 100)} %`, form: signed(e.low), end: signed(e.form) })}</span>
+      <span className="flex flex-col text-xs tabular-nums text-muted-foreground">
+        <span>{t("blk.weekSub", { pct: e.growth == null ? "–" : `${signedInt(e.growth * 100)} %` })}</span>
+        <WeekWordText formPct={e.formPct} />
+      </span>
       {i === 0 && b.seed.done && (
         // A block from today: the week's km count what was already run in it (docs/decisions/fartlek-skapa-block.md).
         <span className="text-xs tabular-nums text-muted-foreground">{t("blk.weekDone", { done: fmt.dist(doneKmOf(b.seed)), planned: fmt.dist(Math.max(0, e.km - doneKmOf(b.seed))) })}</span>
@@ -264,12 +269,15 @@ export function WeekEditor({ b, ev, plan, canResize, canRetype, fillAdded, locke
               const top = Math.max(1, ...ev.weeks.map((x) => x.km));
               return (
                 <button key={w.weekStart} type="button" role="tab" aria-selected={i === week} onClick={() => setCur(i)}
+                  aria-label={`${t("plan.weekShort", { week: weekNumber(w.weekStart) })}, ${fmt.dist(w.km)}, ${t(`word.${weekWord(w.formPct)}`)}`}
                   className={cn("flex min-w-14 flex-1 flex-col items-center gap-0.5 rounded-md px-1 py-1", i === week ? "bg-accent text-foreground" : "text-muted-foreground")}>
                   <span className="flex h-9 items-end" aria-hidden>
                     <span className="w-4 rounded-t-sm bg-signature" style={{ height: `${Math.max(3, (w.km / top) * 36)}px`, opacity: b.lighter[i] ? 0.55 : 1 }} />
                   </span>
                   <span className="text-xs font-semibold">{t("plan.weekShort", { week: weekNumber(w.weekStart) })}</span>
                   <span className="text-[11px] tabular-nums">{fmt.dist(w.km)}</span>
+                  {/* A too heavy week gets a mark, a shape and not only a colour, so it is easy to find among the tabs; the tab's label says it in words. */}
+                  <span aria-hidden className={cn("h-3.5 text-[11px] font-bold leading-3.5 text-warning", !tooHeavy(w.formPct) && "invisible")}>!</span>
                 </button>
               );
             })}

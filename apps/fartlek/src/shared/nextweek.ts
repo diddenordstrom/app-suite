@@ -354,6 +354,8 @@ export interface WeekSeed {
   past: PastWeek[];
   runDays: number[];
   longRunDay: number;
+  /** The day the week's threshold session goes on (settings `qualityDay`); null or absent = the run day furthest from the hard days. */
+  qualityDay?: number | null;
   threshold: Threshold | null;
   refs: StepRefs;
   /** Minutes a week of other sports already counted (the runner's habit). */
