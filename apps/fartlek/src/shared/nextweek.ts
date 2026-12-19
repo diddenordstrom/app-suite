@@ -3,7 +3,7 @@ import type { PhaseSeed } from "./racephase";
 import type { RecoveryRace } from "./blockplan";
 import { FORM, formPct, underFloor, plusLoad, stepLoad } from "./load";
 import { COACH, crossLoadPerDay, itemLoad } from "./coach";
-import { easyPaceOf, stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_MIN, withStrides, type StepDef, type StepRefs, type WorkoutSteps } from "./steps";
+import { easyPaceOf, stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_MIN, withStrides, type StepDef, type StepRefs, type StepTarget, type WorkoutSteps } from "./steps";
 import type { SessionView } from "./compliance";
 import type { Threshold } from "./types";
 import { longShareAt, tune } from "./tuning";
@@ -22,7 +22,28 @@ import { floorHalf, half, r1, r2 } from "./num";
  * Pure: the server gathers the seed, the client gets it back to evaluate edits live.
  */
 
-export type Thr = { reps: number; min: number; rest: number };
+export type Thr = { reps: number; min: number; rest: number; /** VO2max intervals (`VO2`), not threshold reps; `alt`: the threshold session they replace. */ vo2?: boolean; alt?: Thr };
+
+/**
+ * VO2max intervals (docs/decisions/fartlek-vo2-intervals.md): in a race plan's build weeks `fromWip`–`toWip` weeks out, every other
+ * one (even `wip`) trades its threshold session for intervals at about 5 km pace, `fasterSec` per km under threshold pace (Daniels'
+ * I pace), with as long a jog between. The biggest rung whose work stays under `workOfWeek` of the week's km. Only from `minWeekKm`
+ * a week: under it the threshold session is the better use of the one hard day (a base comes first).
+ */
+export const VO2 = {
+  fromWip: 20, toWip: 9, fasterSec: 15, workOfWeek: 0.08, minWeekKm: 35,
+  rungs: [{ reps: 4, min: 3, rest: 3 }, { reps: 5, min: 3, rest: 3 }, { reps: 6, min: 3, rest: 3 }, { reps: 5, min: 4, rest: 3 }, { reps: 6, min: 4, rest: 3 }],
+} as const;
+
+/** A VO2 session's steps: warm-up, the reps at `VO2.fasterSec` under threshold pace (zone 5 without one), jogs between, cool-down. */
+export function vo2Steps(s: Thr, refs: Pick<StepRefs, "thresholdPace">, cool = THRESHOLD_WARM_COOL_MIN, warm = THRESHOLD_WARM_COOL_MIN): WorkoutSteps {
+  const target: StepTarget = refs.thresholdPace ? { kind: "pace", secPerKm: refs.thresholdPace - VO2.fasterSec } : { kind: "zone", zone: 5 };
+  return { v: 1, items: [
+    { kind: "step", step: { min: warm, target: { kind: "easy" } } },
+    { kind: "repeat", times: s.reps, work: { min: s.min, target }, rest: { min: s.rest, target: { kind: "jog" } } },
+    { kind: "step", step: { min: cool, target: { kind: "easy" } } },
+  ] };
+}
 
 export const NEXT = {
   /**
@@ -319,6 +340,9 @@ export interface SuggestItem {
   recovery?: boolean;
   /** A shakeout: the short easy run the day before the long run (guards.ts `SHAKEOUT`). */
   shakeout?: boolean;
+  /** VO2max intervals in a threshold session's place (`VO2`); `alt` is the threshold session it replaced, to go back to. */
+  vo2?: boolean;
+  alt?: WorkoutSteps | null;
 }
 
 /** The short easy run of a double, after gym or cross-training. */

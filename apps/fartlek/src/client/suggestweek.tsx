@@ -270,7 +270,7 @@ function Editor({ seed, s, replaces, onClose, onApplied }: { seed: WeekSeed; s: 
             onStart={(e) => drag.start(e, date)} onType={(v) => setType(date, v)} onStep={(d) => step(date, d)}
             onRemove={() => update(date, () => null)} onAdd={() => add(date)}
             onLeft={() => swap(date, addDays(date, -1))} onRight={() => swap(date, addDays(date, 1))} dayName={dayName(date)}
-            onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} />
+            onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} onVo2Back={() => update(date, (x) => vo2Back(x, seed.refs))} />
         ))}
       </div>
       {editing && (
@@ -353,7 +353,16 @@ export function useDayDrag(onDrop: (from: ISODate, to: ISODate) => void) {
   return { from, over, label, start };
 }
 
-export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, first, last, over, dragged, dayName, refsKm, onStart, onType, onStep, onRemove, onAdd, onLeft, onRight, onSteps, stepsOpen, tall = true }: {
+/** A VO2 session back to the threshold session it replaced (`SuggestItem.alt`, docs/decisions/fartlek-vo2-intervals.md). */
+export function vo2Back(x: SuggestItem, refs: Parameters<typeof stepsKm>[1]): SuggestItem {
+  if (!x.alt) return x;
+  const out: SuggestItem = { ...x, steps: x.alt, km: stepsKm(x.alt, refs) };
+  delete out.vo2;
+  delete out.alt;
+  return out;
+}
+
+export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo2Back, first, last, over, dragged, dayName, refsKm, onStart, onType, onStep, onRemove, onAdd, onLeft, onRight, onSteps, stepsOpen, tall = true }: {
   date: ISODate; item: SuggestItem | null;
   /** A short easy run after the day's gym or cross-training (docs/decisions/fartlek-gym-cross-days.md). */
   double?: SuggestItem | null; onDoubleStep?: (d: 1 | -1) => void; onDoubleRemove?: () => void;
@@ -362,6 +371,8 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, firs
   onRemove: () => void; onAdd: () => void; onLeft: () => void; onRight: () => void;
   /** Open the session builder for the day (the "Steps ›" link); left out where the steps can't be edited. */
   onSteps?: () => void; stepsOpen?: boolean;
+  /** Puts a VO2 session back to threshold (`vo2Back`). */
+  onVo2Back?: () => void;
   /** Cells in a row of seven are tall; in the block editor's columns they size to their content. */
   tall?: boolean;
 }) {
@@ -402,6 +413,12 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, firs
           {strides && <span className="col-span-2 row-start-2 text-xs font-medium text-accent-foreground">{t("builder.stridesPlus", { n: strides.reps })}</span>}
           {finish && <span className="col-span-2 row-start-2 text-xs text-muted-foreground">{t("next.fastFinish", { text: finish })}</span>}
           {item.shakeout && item.type === "easy" && <span className="col-span-2 row-start-2 text-xs text-muted-foreground">{t("next.shakeout")}</span>}
+          {item.vo2 && item.type === "threshold" && (
+            <span className="col-span-2 text-xs text-muted-foreground">
+              {t("next.vo2")}
+              {onVo2Back && item.alt && <> · <button type="button" onClick={onVo2Back} onPointerDown={(e) => e.stopPropagation()} className="font-semibold text-primary hover:underline">{t("next.vo2Back")}</button></>}
+            </span>
+          )}
           {onSteps && !isTimed(item.type) && (
             <button type="button" onClick={onSteps} onPointerDown={(e) => e.stopPropagation()} aria-expanded={!!stepsOpen}
               className={cn("col-span-2 justify-self-start text-left text-xs font-semibold text-primary hover:underline", stepsOpen && "underline")}>

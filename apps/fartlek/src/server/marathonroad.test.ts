@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { simulate } from "./simulate";
 import { wipOf } from "../shared/racephase";
+import { VO2 } from "../shared/nextweek";
 
 // The shape of a good marathon road (docs/decisions/fartlek-backward-line.md), checked against an independent coach's plan for this
 // kind of runner: about 30–35 km a week over five run days with gym and other sports beside them, a marathon 36 weeks out. Not the
@@ -9,7 +10,7 @@ import { wipOf } from "../shared/racephase";
 beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-19T10:00:00Z")); });
 afterAll(() => { vi.useRealTimers(); });
 
-it("plans a 36-week marathon road that climbs steadily to a late, short peak", { timeout: 120_000 }, async () => {
+it("plans a 36-week marathon road that climbs steadily to a late, short peak, with VO2 intervals before the race phase", { timeout: 120_000 }, async () => {
   const r = await simulate({
     history: [22, 26, 18, 28, 30, 24, 32, 35, 28, 36, 34, 30], runDays: [0, 2, 3, 5, 6], longRunDay: 0, qualityDay: 5, gymDays: [1],
     crossDays: [{ day: 4, min: 30 }], threshold: { pace: 290, hr: 180 }, maxHr: 200, start: "2026-12-21",
@@ -34,4 +35,14 @@ it("plans a 36-week marathon road that climbs steadily to a late, short peak", {
   const longest = Math.max(...r.weeks.filter((w) => wipOf(w.weekStart, race) >= 3).map((w) => w.longKm ?? 0));
   expect(longest).toBeGreaterThanOrEqual(30);
   expect(longest).toBeLessThanOrEqual(32);
+  // VO2 intervals (docs/decisions/fartlek-vo2-intervals.md): every other build week of the window, never a lighter week, never
+  // outside it; a threshold session in the other build weeks.
+  const vo2 = r.weeks.filter((w) => /\bV\d/.test(w.sessions));
+  expect(vo2.length).toBeGreaterThanOrEqual(4);
+  for (const w of vo2) {
+    const wip = wipOf(w.weekStart, race);
+    expect(w.role, w.weekStart).toBe("build");
+    expect(wip >= VO2.toWip && wip <= VO2.fromWip && wip % 2 === 0, w.weekStart).toBe(true);
+  }
+  for (const w of builds.filter((x) => !vo2.includes(x) && wipOf(x.weekStart, race) > 8)) expect(w.sessions, w.weekStart).toMatch(/\bT\d/);
 });

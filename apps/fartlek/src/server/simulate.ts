@@ -125,6 +125,10 @@ const code = (it: SuggestItem) => {
   const mark = it.double ? "²" : "";
   if (it.type === "strength") return `G${it.durationMin}`;
   if (it.type === "cross") return `X${it.durationMin}`;
+  if (it.type === "threshold" && it.vo2) {
+    const reps = it.steps?.items.find((x) => x.kind === "repeat");
+    return `V${it.km}${reps?.kind === "repeat" ? `[${reps.times}x${reps.work.min}]` : ""}${mark}`;
+  }
   if (it.type === "threshold") {
     const reps = thresholdReps(it.steps);
     const what = it.blueprint ? it.blueprint.split(":")[0] : reps ? `${reps.reps}x${Math.round(reps.min)}` : "";
@@ -333,7 +337,7 @@ export function simText(r: SimResult, verbose = false): string {
     "", head, ...lines,
     ...(r.notes.length ? ["", ...r.notes.map((x) => `note: ${x}`)] : []),
     ...(verbose ? ["", ...r.blocks.flatMap((b) => [`block ${b.start}: ${b.chosen} · tolerance ${b.tolerance} · before ${b.kmBefore.join(" ")} · form ${b.form}`, ...b.tries.map((t) => `  ${t}`)])] : []),
-    "", "E easy (s: strides) · L long · T threshold [reps or race-phase blueprint] · G gym · X cross-training · ² double",
+    "", "E easy (s: strides) · L long · V VO2 intervals · T threshold [reps or race-phase blueprint] · G gym · X cross-training · ² double",
   ].join("\n");
 }
 
