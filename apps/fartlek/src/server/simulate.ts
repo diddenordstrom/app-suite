@@ -28,6 +28,8 @@ export interface SimInput {
   history: number[];
   runDays?: number[];
   longRunDay?: number;
+  /** The quality day (settings `qualityDay`, 0 = Sunday); none by default. */
+  qualityDay?: number;
   gymDays?: number[];
   crossDays?: CrossDay[];
   doubles?: "off" | "gym" | "all" | "runs";
@@ -165,7 +167,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
   const runDays = input.runDays ?? [2, 4, 6, 0], longRunDay = input.longRunDay ?? 0;
   const thr = input.threshold ?? { pace: 270, hr: 170 };
   const settings = await get<Record<string, unknown>>("/api/settings");
-  await send("/api/settings", { ...settings, runDays, longRunDay, gymDays: input.gymDays ?? [], crossDays: input.crossDays ?? [], doubles: input.doubles ?? "off", maxHr: input.maxHr ?? null, approach: input.approach ?? "normal", style: input.style ?? "fartlek" }, "PUT");
+  await send("/api/settings", { ...settings, runDays, longRunDay, gymDays: input.gymDays ?? [], crossDays: input.crossDays ?? [], doubles: input.doubles ?? "off", ...(input.qualityDay != null ? { qualityDay: input.qualityDay } : {}), maxHr: input.maxHr ?? null, approach: input.approach ?? "normal", style: input.style ?? "fartlek" }, "PUT");
   for (const p of input.away ?? []) await send("/api/away", p);
   if (input.tuning) await send("/api/admin/tuning", { values: input.tuning }, "PUT");
   await send("/api/thresholds", { effectiveDate: addDays(start, -400), paceSecPerKm: thr.pace, hr: thr.hr });

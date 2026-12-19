@@ -317,6 +317,8 @@ export interface SuggestItem {
   double?: boolean;
   /** An active recovery run: short, the day after a quality session with a key session the day after it (guards.ts `RECOVERY_RUN`). */
   recovery?: boolean;
+  /** A shakeout: the short easy run the day before the long run (guards.ts `SHAKEOUT`). */
+  shakeout?: boolean;
 }
 
 /** The short easy run of a double, after gym or cross-training. */
@@ -627,14 +629,27 @@ export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
   const { days } = daysOf(seed);
   let ctl = seed.ctl, atl = seed.atl, low = ctl - atl, lowPct = formPct(ctl - atl, ctl);
   const cross = crossLoadPerDay(seed.crossMin);
+  // The shakeout (guards.ts `SHAKEOUT`, docs/decisions/fartlek-shakeout.md) counts as shared among the week's other easy runs,
+  // as if the week were planned without its day: fatigue is a 7-day average that weighs the last days most, so the same km read
+  // deeper at the week's end the day before the long run than on a Tuesday, and a fifth run day could cut the whole week.
+  // `low`/`lowPct` keep the real day-by-day dip.
+  const loadOf = (it: SuggestItem) => itemLoad({ type: it.type, km: it.km, durationMin: it.durationMin, steps: it.steps }, seed.threshold);
+  const hosts = items.filter((it) => it.type === "easy" && !it.shakeout && !it.double);
+  const shaken = hosts.length ? items.filter((it) => it.shakeout) : [];
+  const share = shaken.reduce((s, it) => plusLoad(s, loadOf(it)), { fitness: 0, fatigue: 0 });
+  const judged = (d: ISODate) => items.filter((it) => it.date === d && !shaken.includes(it)).reduce((s, it) => plusLoad(s, loadOf(it)), cross);
+  let rc = ctl, ra = atl;
   for (const d of days) {
-    const load = items.filter((it) => it.date === d).reduce((s, it) => plusLoad(s, itemLoad({ type: it.type, km: it.km, durationMin: it.durationMin, steps: it.steps }, seed.threshold)), cross);
-    low = Math.min(low, ctl - atl);
-    lowPct = Math.min(lowPct, formPct(ctl - atl, ctl));
+    const real = items.filter((it) => it.date === d).reduce((s, it) => plusLoad(s, loadOf(it)), cross);
+    const n = hosts.filter((it) => it.date === d).length;
+    const load = n ? plusLoad(judged(d), { fitness: (share.fitness * n) / hosts.length, fatigue: (share.fatigue * n) / hosts.length }) : judged(d);
+    low = Math.min(low, rc - ra);
+    lowPct = Math.min(lowPct, formPct(rc - ra, rc));
     ({ ctl, atl } = stepLoad(ctl, atl, load));
+    ({ ctl: rc, atl: ra } = stepLoad(rc, ra, real));
   }
-  low = Math.min(low, ctl - atl);
-  lowPct = Math.min(lowPct, formPct(ctl - atl, ctl));
+  low = Math.min(low, rc - ra);
+  lowPct = Math.min(lowPct, formPct(rc - ra, rc));
   const runs = items.filter((it) => !isTimed(it.type));
   const km = r1(runs.reduce((s, it) => s + it.km, 0));
   const { base, on } = growthBase(seed.kmBefore);
@@ -900,7 +915,7 @@ export function addStrides(items: SuggestItem[], refs: StepRefs, perWeek: number
   let left = perWeek;
   for (const it of [...items].sort((a, b) => a.date.localeCompare(b.date))) {
     if (left <= 0) break;
-    if (it.type !== "easy" || it.steps || it.double || it.recovery) continue;
+    if (it.type !== "easy" || it.steps || it.double || it.recovery || it.shakeout) continue;
     const base = Math.floor((it.km - extra) * 10 + 1e-9) / 10;
     if (base < NEXT.easyMinKm) continue;
     it.steps = withStrides({ km: base });

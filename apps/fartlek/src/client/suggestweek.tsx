@@ -401,6 +401,7 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, firs
           {reps.length > 0 && <span className="col-span-2 row-start-2 text-xs text-muted-foreground">{stepsText({ v: 1, items: reps }, stepLang, "metric")}</span>}
           {strides && <span className="col-span-2 row-start-2 text-xs font-medium text-accent-foreground">{t("builder.stridesPlus", { n: strides.reps })}</span>}
           {finish && <span className="col-span-2 row-start-2 text-xs text-muted-foreground">{t("next.fastFinish", { text: finish })}</span>}
+          {item.shakeout && item.type === "easy" && <span className="col-span-2 row-start-2 text-xs text-muted-foreground">{t("next.shakeout")}</span>}
           {onSteps && !isTimed(item.type) && (
             <button type="button" onClick={onSteps} onPointerDown={(e) => e.stopPropagation()} aria-expanded={!!stepsOpen}
               className={cn("col-span-2 justify-self-start text-left text-xs font-semibold text-primary hover:underline", stepsOpen && "underline")}>

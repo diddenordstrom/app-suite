@@ -884,7 +884,9 @@ describe("lighter weeks that recover (docs/decisions/fartlek-form-window.md)", (
   });
   it("makes the lighter week lighter than the usual share when that share doesn't recover, and says so", () => {
     // A lighter week at 90 % of the week before doesn't bring a tired runner back to −10 %.
-    const s = withTuning({ lighter: { volume: 0.9 } }, () => suggestBlock(seed({ roles, ...cases[1][1], ctl: 30, atl: 40 })));
+    // About 10 km a week more than the tired case above: since its Saturday became a shakeout (guards.ts `SHAKEOUT`) its build weeks
+    // end shallower, and a 90 % lighter week would recover on its own.
+    const s = withTuning({ lighter: { volume: 0.9 } }, () => suggestBlock(seed({ roles, ...cases[1][1], ctl: 30, atl: 40, kmBefore: [50, 52, 54], tolerance: { km: 54, peakKm: 54, peakWeek: "2026-11-09", weeksAgo: 1 } })));
     const i = s.weeks.findIndex((w) => w.role === "lighter");
     expect(s.tries.some((t) => t.id === "recover")).toBe(true);
     expect(s.weeks[i].targetKm).toBeLessThan(floorHalf(s.weeks[i - 1].targetKm * 0.9));

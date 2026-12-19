@@ -10,7 +10,7 @@ import { addStrides, daysFor, daysOf, DOUBLE, doubleDays, easyFloorKm, easyMaxKm
   tempoLong, thresholdSteps, type PhaseItem, type Shape as WeekShape, type SuggestItem, type Thr, type WeekSeed } from "./nextweek";
 import { addDays, weekday, type ISODate } from "./dates";
 import { half, r1 } from "./num";
-import { canSpace, intensityOf, loadKm, mayPrecedeLong, RECOVERY_RUN, type IntensityClass } from "./guards";
+import { canSpace, intensityOf, loadKm, mayPrecedeLong, RECOVERY_RUN, SHAKEOUT, type IntensityClass } from "./guards";
 import { THRESHOLD_WARM_COOL_MIN, type StepRefs, type WorkoutSteps } from "./steps";
 import { blueprintById, blueprintTag, compileSlot, type BlueprintId, type PhaseSlot, type PhaseWeek } from "./blueprints";
 import { RACE_PHASE } from "./racephase";
@@ -410,10 +410,30 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
     for (const d of dbl.slice(0, k)) items.push({ date: d, type: "easy", km, durationMin: null, steps: null, double: true });
     rest -= k * km;
   }
+  // The shakeout (`SHAKEOUT`, docs/decisions/fartlek-shakeout.md): on four run days or more, the day before the long run carries a
+  // short easy run and the other easy runs (two or more) split the rest, as long as each of them stays between the floor and `most`. A day before
+  // the long run that the volume alone would leave free comes back as the shakeout.
+  const shakeDay = slots.length > RECOVERY_RUN.maxDays && !shape.phase ? others.find((d) => addDays(d, 1) === longDay && !thrDays.includes(d)) ?? null : null;
+  let shake = 0;
+  if (shakeDay && rest > 0) {
+    const mids = easyDays.filter((d) => d !== shakeDay);
+    const minKm = seed.refs.easyPace ? Math.max(NEXT.easyMinKm, half((SHAKEOUT.minMin * 60) / seed.refs.easyPace)) : NEXT.easyMinKm;
+    const maxKm = seed.refs.easyPace ? Math.max(minKm, half((SHAKEOUT.maxMin * 60) / seed.refs.easyPace)) : SHAKEOUT.fallbackKm;
+    const km = Math.min(maxKm, Math.max(minKm, half(rest * SHAKEOUT.share)));
+    const each = mids.length ? (rest - km) / mids.length : 0;
+    // Only beside two easy runs or more (a lone easy run stays the week's medium-long one), and never on the week's last day
+    // without a run.
+    const runs = new Set([longDay, ...thrDays, ...mids, shakeDay]).size;
+    if (mids.length >= 2 && runs < days.length && each >= Math.max(floor, km) && each <= most) { easyDays = [...mids, shakeDay].sort(); shake = km; }
+  }
   if (easyDays.length) {
-    const each = Math.min(most, half(rest / easyDays.length));
-    easyDays.forEach((d, k) => {
-      const km = k === easyDays.length - 1 ? Math.min(most, r1(rest - each * (easyDays.length - 1))) : each;
+    const plain = easyDays.filter((d) => !(shake && d === shakeDay));
+    const left = rest - shake;
+    const each = Math.min(most, half(left / plain.length));
+    easyDays.forEach((d) => {
+      const k = plain.indexOf(d);
+      if (k < 0) { items.push({ date: d, type: "easy", km: shake, durationMin: null, steps: null, shakeout: true }); return; }
+      const km = k === plain.length - 1 ? Math.min(most, r1(left - each * (plain.length - 1))) : each;
       items.push({ date: d, type: "easy", km, durationMin: null, steps: null });
     });
   }

@@ -425,20 +425,34 @@ export const projectVolumes = (seed: BlockSeed) => volumes(seed, 1);
  * The long run's most share of the week by run days (3 → 45 %, 4 → 40 %, 5 and more → 35 %), from `fromKm` a week; `key`: what a
  * style may ask for at most (a week on the marathon's long-run track or right before the taper, docs/decisions/fartlek-volume-doubles.md).
  */
-export const LONG_DAY_SHARE = Object.assign((days: number) => (days <= 3 ? 0.45 : days === 4 ? 0.4 : 0.35), { key: 0.5, fromKm: 30, small: { km: 15, share: 0.5 } });
+export const LONG_DAY_SHARE = Object.assign(
+  (days: number, weekKm = Infinity) => {
+    if (days <= 3) return 0.45;
+    if (days === 4) return 0.4;
+    // Five days or more: 40 % up to `fiveFrom.km`, falling in a straight line to 35 % at `fiveFrom.fullKm`
+    // (docs/decisions/fartlek-shakeout.md). Under about 50 km a week needs only four run days (`TUNE.daysFromKm`),
+    // so a fifth day spreads the easy km; it shouldn't also cut the long run.
+    const f = LONG_DAY_SHARE_FIVE;
+    return 0.4 - 0.05 * Math.min(1, Math.max(0, (weekKm - f.km) / (f.fullKm - f.km)));
+  },
+  { key: 0.5, fromKm: 30, small: { km: 15, share: 0.5 } },
+);
 
 /** A recovery week's long run (docs/decisions/fartlek-post-race-recovery.md): a share of the week, never over `RECOVERY.longMaxKm`. */
 export const recoveryLongKm = (weekKm: number) => Math.max(NEXT.easyMinKm, Math.min(RECOVERY.longMaxKm, floorHalf(weekKm * RECOVERY.longShare)));
 
+/** Where five or more run days start taking the long run's share down from 40 % (`km`) and reach 35 % (`fullKm`). */
+export const LONG_DAY_SHARE_FIVE = { km: 45, fullKm: 55 } as const;
+
 /**
  * The governor's last word on a week's long run: at most a share of the week that falls with the run days (about 45 % on three
- * days, 35 % on five or more), or what the style asks for (`asked`) up to `LONG_DAY_SHARE.key`; the long run shrinks with a lower
+ * days, 35 % on five or more from 55 km, 40 % under 45 km), or what the style asks for (`asked`) up to `LONG_DAY_SHARE.key`; the long run shrinks with a lower
  * week instead of holding a longest run from a bigger one. Under `LONG_DAY_SHARE.fromKm` the share rises toward `small.share`;
  * a recovery week has its own. None on a week away with no long-run day.
  */
 export function guardLongKm(km: number | null, w: { recovery: boolean; build?: boolean; fullKm: number; runDays: number; asked: number; away: AwayWeek | null }): number | null {
   if (km != null && !w.recovery) {
-    const most = Math.max(LONG_DAY_SHARE(w.runDays), Math.min(w.asked, LONG_DAY_SHARE.key));
+    const most = Math.max(LONG_DAY_SHARE(w.runDays, w.fullKm), Math.min(w.asked, LONG_DAY_SHARE.key));
     // Under `fromKm` the share may rise in a straight line to `small.share` at `small.km`: a small week's long run is a bigger part
     // of it, but never most of it. Before, nothing held it there, so after a near-empty week a long run held at the longest of 30
     // days could be bigger than the whole week (the stress test: a 24.5 km long run in a 22 km week), and a 26 km week could
