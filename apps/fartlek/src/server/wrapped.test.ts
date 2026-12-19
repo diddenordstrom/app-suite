@@ -9,7 +9,7 @@ import { loadConfig } from "./config";
 import { createDb } from "./db";
 import { openDemo } from "./demo";
 import { parseYear } from "./wrapped";
-import type { WrappedResponse } from "../shared/wrapped";
+import { ASSUMED_KG, type WrappedResponse } from "../shared/wrapped";
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
@@ -22,7 +22,7 @@ async function demoApp() {
   createDemo({ dir, secret: config.sessionSecret, secure: false, open: (file, fresh) => openDemo(file, fresh, config) }).mount(app);
   app.route("/", createApp(createDb(":memory:"), config));
   const r = await app.request("/demo", { headers: { "cf-connecting-ip": "9.9.9.9" } });
-  return { app, cookie: r.headers.get("set-cookie")!.split(";")[0] };
+  return { app, config, cookie: r.headers.get("set-cookie")!.split(";")[0] };
 }
 
 describe("wrapped", () => {
@@ -38,6 +38,19 @@ describe("wrapped", () => {
     expect(w.zones.secs).toHaveLength(5);
     expect(w.weeks.every((x) => x.weekStart >= `${w.year - 1}-12-25` && x.weekStart <= w.to)).toBe(true);
     expect(["marathons", "from", "almost", "sweden"]).toContain(w.distance.kind);
+  });
+
+  it("estimates the kcal from 80 kg without a weigh-in, and says so", async () => {
+    const { app, config, cookie } = await demoApp();
+    const get = async () => (await (await app.request("/api/wrapped", { headers: { cookie } })).json()) as WrappedResponse;
+    const withWeight = await get();
+    expect(withWeight.fun.kcalAssumedKg).toBeNull();
+    const weights = (await (await app.request("/api/weights", { headers: { cookie } })).json()) as { date: string }[];
+    for (const x of weights) await app.request(`/api/weights/${x.date}`, { method: "DELETE", headers: { cookie, origin: config.publicUrl } });
+    const w = await get();
+    expect(w.fun.kcalAssumedKg).toBe(ASSUMED_KG);
+    // About 1 kcal per kg and km (shared/kcal.ts), run by run.
+    expect(Math.abs((w.fun.kcal ?? 0) - ASSUMED_KG * w.totals.km)).toBeLessThan(w.totals.runs);
   });
 
   it("is refused without a sign-in", async () => {

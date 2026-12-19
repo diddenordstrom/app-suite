@@ -2,7 +2,11 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import * as t from "../db/schema";
 import { awayAtFor } from "../raceplan";
-import { pauseDay, pauseOn } from "../../shared/pause";
+import { PAUSE, injuryWay, offerArea, pauseDay, pauseOn } from "../../shared/pause";
+import { injuryStop, RACE_PHASE } from "../../shared/racephase";
+
+/** The days the injury offer shows pain for, today included. */
+const INJURY_OFFER_DAYS = 5;
 import { r1 } from "../../shared/num";
 import * as repo from "../repo";
 import { ctxFor, loadOf, loadSeries, planEnd, runMetrics, stepRefs, weekSummaries, weekSummariesWithHistory, type Ctx } from "../analysis";
@@ -148,8 +152,22 @@ export function overviewRoutes(db: Db) {
     // Sick mode (docs/decisions/fartlek-sick-mode.md): the pause today falls in, and what the week held before it.
     const pauseNow = pauseOn(repo.listAway(db, ctx.userId), ctx.today);
     const before = pauseNow ? week.sessions.filter((x) => x.workout.date < pauseNow.from && x.activity && (x.outcome === "done" || x.outcome === "short")) : [];
+    // Injury: the way back, from the pain answered since the pause began; without a pause, the offer when the pain says injury.
+    const painLog = repo.listPain(db, ctx.userId, addDays(ctx.today, -Math.max(PAUSE.maxDays, RACE_PHASE.injury.windowDays)));
+    const injuryArea = pauseNow?.reason === "injury" ? pauseNow.label ?? null : null;
+    const stop = pauseNow ? null : injuryStop(painLog, ctx.today);
+    const dismissed = db.select({ on: t.injuryOffers.dismissedOn }).from(t.injuryOffers).where(eq(t.injuryOffers.userId, ctx.userId)).get()?.on ?? null;
+    const offerFrom = addDays(ctx.today, -(INJURY_OFFER_DAYS - 1));
+    const injuryOffer = stop && (!dismissed || stop.dates.at(-1)! > dismissed) ? {
+      reason: stop.reason, level: stop.level, dates: stop.dates, area: offerArea(painLog, stop.dates),
+      days: Array.from({ length: INJURY_OFFER_DAYS }, (_, k) => addDays(offerFrom, k)).map((date) => {
+        const on = painLog.filter((x) => x.date === date);
+        return { date, level: on.length ? Math.max(...on.map((x) => x.level)) : null };
+      }),
+    } : null;
     const pause = pauseNow && {
       id: pauseNow.id!, reason: pauseNow.reason, from: pauseNow.from, to: pauseNow.to, day: pauseDay(pauseNow.from, ctx.today),
+      area: injuryArea, way: injuryArea ? injuryWay(painLog, injuryArea, pauseNow.from, ctx.today) : null,
       before: { sessions: before.length, km: r1(before.reduce((a, x) => a + (x.activity!.isRun ? x.activity!.distanceM / 1000 : 0), 0)) },
       // Only a morning push that would have been sent is one that the pause silences.
       pushOff: !!db.select({ time: t.morningPush.time }).from(t.morningPush).where(eq(t.morningPush.userId, ctx.userId)).get()?.time
@@ -159,6 +177,7 @@ export function overviewRoutes(db: Db) {
     return c.json({
       today: ctx.today,
       pause,
+      injuryOffer,
       hasData: repo.countActivities(db, ctx.userId) > 0,
       week, ringGoal, ringGoalSource: week.targetKm ? "plan" : ringGoal ? "average" : null,
       remaining: week.sessions.filter((s) => s.outcome === "to_do"),
@@ -175,6 +194,7 @@ export function overviewRoutes(db: Db) {
       lowForm: lowFormPlan(ready.verdict, week.sessions, ctx.today, weekEnd, runDays),
       keyFixes: keyFixes(sw.all.flatMap((w) => w.sessions), sw.history, ctx.today, {
         easyPace: stepRefs(ctx, ctx.today).easyPace, thresholdPace: current?.paceSecPerKm ?? null, units: ctx.settings.units, repsByKm: ctx.settings.repsByKm,
+        weekStart: ctx.settings.weekStart,
       }),
       feel: checkins.find((x) => x.date === ctx.today)?.feel ?? null,
       // Shown as a Garmin info row next to the signals; it doesn't affect today's form.

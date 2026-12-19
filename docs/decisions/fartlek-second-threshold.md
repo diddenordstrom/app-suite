@@ -3,7 +3,7 @@ title: Fartlek adds a second and a third quality session, undertröskel, each wi
 summary: From five run days and 20 % of the week's km a second session just under threshold ("undertröskel", about half-marathon pace) climbs 6×5 → 4×8 → 3×12 → 5×8 min while threshold stays on 3×8; from six run days and 25 % a third, short undertröskel reps (10×3 → 12×3 → 8×4 → 10×4), may sit the day before an all-easy long run; easy runs stay under 75 minutes; a card on Utveckling and a line in the week suggestion say when each comes; a lighter week no longer resets the threshold ladder
 type: decision
 status: accepted
-updated: 2026-12-02
+updated: 2026-12-18
 ---
 
 # A second quality session: undertröskel
@@ -56,3 +56,8 @@ From plans and experience rather than controlled studies: one quality session an
 - **Parked: "your limiter" from data.** A quiz-based app diagnoses a limiter (for example durability); Fartlek could diagnose it from data it already has (drift on long runs, the best-effort curve from short to long, volume) and let it pick undertröskel's rep lengths. A strong feature, waiting until the second session has been used.
 
 **Counted by load since 2026-12-13.** The undertröskel reps now count in the quality budget by their load (0.96² of threshold, not 0.96), and the shares follow the sessions' intensity classes for every training style, so two sessions fit from 55 km a week and three from 75 at 4:45/km (were 56 and 77). See [training styles](fartlek-training-styles.md), step 9.
+
+**Two gaps closed (2026-12-18).** Found when a runner's block climbed 3×8 → 3×10 → 3×12 at about 24 km a week:
+
+- **No threshold pace, no climbing.** The budget is counted in km at threshold pace, so without a pace `withinQuality` let the ladder climb a rung a week unchecked. It now holds on the first rung (3×8) until a pace exists; a block planned before the pace was set is put right by "Räkna om resten".
+- **The fix after a missed session follows the budget too.** Idag's fix for a threshold session ahead of the ladder (`keyFixes`) went to the rung after the last one run, whatever the week held. It now goes no higher than the week's planned km hold (`fitRung`, the same fit as the engine's), and to 3×8 without a pace. It still only fixes a session ahead of the ladder; a session the engine planned is left to "Räkna om resten".

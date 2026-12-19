@@ -16,7 +16,7 @@ import { easyShareOf } from "../shared/bands";
 import { runKcal, weightOn } from "../shared/kcal";
 import { r1 } from "../shared/num";
 import { RUN_WORKOUT_TYPES } from "../shared/types";
-import { beforeAfter, clockOf, consistencyOf, recordsOf, distanceLine, personaOf, shoesOf, steadyPace, SHOE_PACE, weatherOf, type WrappedResponse, type WrappedWeek } from "../shared/wrapped";
+import { ASSUMED_KG, beforeAfter, clockOf, consistencyOf, recordsOf, distanceLine, personaOf, shoesOf, steadyPace, SHOE_PACE, weatherOf, type WrappedResponse, type WrappedWeek } from "../shared/wrapped";
 
 /** Runs count toward "calmest run" from this distance. */
 const CALM_MIN_KM = 5;
@@ -62,7 +62,9 @@ export function wrappedFor(db: Db, userId: number, rawYear?: string): WrappedRes
   const best = stats.runs.filter((r) => r.bands.atS >= BEST_THRESHOLD_MIN_S).sort((x, y) => y.bands.atS - x.bands.atS)[0];
 
   const weights = repo.listWeights(db, userId);
-  const kcal = weights.length ? runs.reduce((s, x) => s + runKcal(x.distanceM, weightOn(weights, x.date) ?? 0), 0) : null;
+  // Without a weigh-in the kcal are estimated from `ASSUMED_KG`, and the card says so and asks for the real weight.
+  const kcalAssumedKg = weights.length ? null : ASSUMED_KG;
+  const kcal = runs.reduce((s, x) => s + runKcal(x.distanceM, kcalAssumedKg ?? weightOn(weights, x.date) ?? 0), 0);
 
   const temps = weatherTemps(db, userId);
   const weather = weatherOf(runs.flatMap((x) => { const w = temps.get(x.id); return w ? [{ date: x.date, tempC: w.tempC }] : []; }));
@@ -115,6 +117,7 @@ export function wrappedFor(db: Db, userId: number, rawYear?: string): WrappedRes
     fun: {
       elevationM: Math.round(runs.reduce((s, x) => s + (x.elevationGain ?? 0), 0)),
       kcal,
+      kcalAssumedKg,
       heartbeats: Math.round(runs.reduce((s, x) => s + (x.avgHr ? (x.avgHr * x.durationS) / 60 : 0), 0)),
     },
     clock, weather, gym, shoes,

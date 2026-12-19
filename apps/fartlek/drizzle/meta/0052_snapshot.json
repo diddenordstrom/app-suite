@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "652de8c7-4c58-4871-9745-6fbcc7ced830",
+  "id": "29d23978-7f4a-4de9-8ce7-e2846b246f79",
   "prevId": "c9d13efe-7a62-4e0c-b47b-2198bec3db2b",
   "tables": {
     "activities": {
@@ -2146,6 +2146,44 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "injury_offers": {
+      "name": "injury_offers",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "dismissed_on": {
+          "name": "dismissed_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "injury_offers_user_id_users_id_fk": {
+          "name": "injury_offers_user_id_users_id_fk",
+          "tableFrom": "injury_offers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "intervals_accounts": {
       "name": "intervals_accounts",
       "columns": {
@@ -3593,13 +3631,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": 0
-        },
-        "quality_day": {
-          "name": "quality_day",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         },
         "gym_days": {
           "name": "gym_days",

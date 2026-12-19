@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
-import { beforeAfter, clockNounOf, clockOf, comebackGap, consistencyOf, recordsOf, distanceLine, personaOf, shoesOf, steadyPace, weatherOf, type ShoeIn, type WrappedWeek } from "./wrapped";
+import { beforeAfter, clockNounOf, clockOf, comebackGap, consistencyOf, recordsOf, distanceLine, personaOf, shoesOf, steadyPace, weatherOf, wrappedSeason, type ShoeIn, type WrappedWeek } from "./wrapped";
 
 describe("distanceLine", () => {
   it("says almost when the next road is at most 10 % further", () => {
@@ -213,5 +213,15 @@ describe("recordsOf", () => {
     const year = ["2026-01-01", "2026-12-31"] as const;
     expect(recordsOf([e(5000, 1400, "2026-03-01", { gapTimeS: 1350 })], ...year)[0].gapTimeS).toBe(1350);
     expect(recordsOf([e(5000, 1400, "2026-03-01", { gapTimeS: 1390 })], ...year)[0].gapTimeS).toBeNull();
+  });
+});
+
+describe("wrappedSeason (Home's card)", () => {
+  it("offers this year from 1 December and last year until 15 January, else nothing", () => {
+    expect(wrappedSeason("2026-11-30")).toBeNull();
+    expect(wrappedSeason("2026-12-01")).toBe(2026);
+    expect(wrappedSeason("2026-12-31")).toBe(2026);
+    expect(wrappedSeason("2027-01-15")).toBe(2026);
+    expect(wrappedSeason("2027-01-16")).toBeNull();
   });
 });
