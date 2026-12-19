@@ -91,6 +91,8 @@ export interface BlockSeed {
   farRaceKind?: "marathon" | "half";
   /** The proven peak week when the race plan started: where the line's top is measured from (`RACE_PLAN.lineTop`). */
   planPeakKm?: number;
+  /** The best week actually run (planned weeks left out), which may raise the race plan's line top (`RACE_PLAN.lineRaise`). */
+  runPeakKm?: number;
   /** The race the first weeks recover from, or a race inside the weeks whose days after it are gated. */
   recovery?: RecoveryRace | null;
   /** The taper's depth, as shares of the peak week (first taper week, race week); set by the search in `suggestBlock`. */

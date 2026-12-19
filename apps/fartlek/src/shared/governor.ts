@@ -390,8 +390,18 @@ export function volumes(seed: BlockSeed, scale: number, given: number[] = []): V
       // it, whichever is more (40 km → +26, 100 → +20, 130 → +26): a seasoned runner peaks 15–25 % over what they have run, a
       // low-volume one may climb further. It holds there, never pulls a week down.
       const proven = seed.planPeakKm || Math.max(seed.tolerance.peakKm || 0, seed.tolerance.km);
-      const lineTop = proven > 0 ? Math.max(proven + Math.max(proven * RACE_PLAN.lineTop.share, RACE_PLAN.lineTop.km - proven * RACE_PLAN.lineTop.less), lastBuild) : Infinity;
-      const line = inPlan ? Math.min(lastBuild * (1 + tune().ramp.week), lineTop) : 0;
+      const planTop = proven > 0 ? proven + Math.max(proven * RACE_PLAN.lineTop.share, RACE_PLAN.lineTop.km - proven * RACE_PLAN.lineTop.less) : Infinity;
+      // Weeks the runner has run may raise the top (`RACE_PLAN.lineRaise`, docs/decisions/fartlek-backward-line.md): only run weeks
+      // count, so a plan can't raise its own ceiling, and less the higher the runner started.
+      const R = RACE_PLAN.lineRaise;
+      const raised = seed.runPeakKm ? Math.min(seed.runPeakKm * R.share, planTop * (1 + R.most * Math.max(0, 1 - proven / R.endsKm))) : 0;
+      const lineTop = Math.max(planTop, raised, lastBuild);
+      // Planned back from the race: the climb to the top is spread over the build weeks left until `lineBack.wip` weeks out, so
+      // a long plan starts calm and peaks late instead of reaching the top months early and holding it.
+      const raceAt = seed.raceDate ?? seed.track?.raceDate ?? (seed.race?.priority === "A" ? seed.race.date : null);
+      const left = raceAt ? (wipOf(addDays(seed.startWeek, i * 7), raceAt) - RACE_PLAN.lineBack.wip) * RACE_PLAN.lineBack.buildShare : 0;
+      const even = left >= 1 && Number.isFinite(lineTop) ? lastBuild + Math.max(0, lineTop - lastBuild) / left : Infinity;
+      const line = inPlan ? Math.min(lastBuild * (1 + tune().ramp.week), even, lineTop) : 0;
       // A marathon's week may still go above the line to carry a long-run target (`carry`), never past the caps below.
       const aim = Math.max(inPlan ? line : marathonBuild ? cap : anchor * (tune().ramp.from + (tune().ramp.to - tune().ramp.from) * at), carry, step) * scale;
       // The first week is never bigger than the week button's suggestion: after a jump that one backs off.

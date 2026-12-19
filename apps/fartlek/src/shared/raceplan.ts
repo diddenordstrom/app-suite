@@ -45,6 +45,15 @@ export const RACE_PLAN = {
   /** A race plan's line stops this far over the proven peak week p: max(`share` × p, `km` − `less` × p) (docs/decisions/fartlek-volume-doubles.md). */
   lineTop: { share: 0.2, km: 30, less: 0.1 },
   /**
+   * The line is planned back from the race (docs/decisions/fartlek-backward-line.md): it reaches its top `wip` weeks out (the race
+   * week is 1), spread evenly over the build weeks left until then (`buildShare` of the weeks, the 3:1 rhythm's), never faster
+   * than `TUNE.ramp.week` a build week. The top may rise with weeks the runner has run: to `share` × the best run week, at most
+   * `most` over the top the plan started with for a runner who started low, fading to nothing at `endsKm` proven (a high-volume
+   * runner's top is already where it should be).
+   */
+  lineBack: { wip: 6, buildShare: 0.75 },
+  lineRaise: { share: 1.2, most: 0.25, endsKm: 100 },
+  /**
    * In a marathon plan's build and race-phase weeks the long run may take this share of the week (instead of `longShareAt`'s
    * about 34 % at 80 km), so 30 km comes at about 75 km a week (docs/decisions/fartlek-long-run-ceiling.md).
    */
