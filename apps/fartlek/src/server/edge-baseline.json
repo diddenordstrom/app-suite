@@ -784,8 +784,14 @@
   "longLow",
   "reachSilent"
  ],
- "careful-40|marathon|20|run": [],
- "careful-40|marathon|20|ahead": [],
+ "careful-40|marathon|20|run": [
+  "longLow",
+  "reachSilent"
+ ],
+ "careful-40|marathon|20|ahead": [
+  "longLow",
+  "reachSilent"
+ ],
  "careful-40|marathon|28|run": [],
  "careful-40|marathon|28|ahead": [],
  "careful-40|marathon|40|run": [],

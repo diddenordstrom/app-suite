@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-20 · decision · Fartlek: 4 strides by default, and blocks don't fall back on a rounding ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: the steps builder in a dialog, and "+ Strides" keeps the run ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: VO2 sessions saved as intervals, and the plan says why ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: VO2max intervals every other build week before the race phase ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-19 · decision · Fartlek: the race plan's line is planned back from the race ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: a shakeout before the long run, and a fifth run day no longer cuts the week ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: the quality day is built ([log/2026-12.md](log/2026-12.md))
-- 2026-12-18 · decision · Fartlek: a quality day replaces fixed sessions ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -36,7 +36,7 @@
 - [Fartlek's block editor coaches on form and km ramp before saving](decisions/fartlek-block-coach.md): The block editor projects form (TSB) and the weekly km ramp (ACWR) for the text being typed and suggests changes in a fixed order; other sports count as a weekly habit; quick-add, a list view and a week calendar sit beside the text, which can hold steps inline _(decision · superseded · 2026-12-07)_
 - [Fartlek plans in goal-driven blocks, re-simulated week by week](decisions/fartlek-block-goals.md): Föreslå block" plans a 2–4 week block as a whole with a km goal, capped by proven tolerance instead of a flat +10 %; "Räkna om resten" re-plans the weeks not started toward the goal; no build block near a race or just after one _(decision · accepted · 2026-12-07)_
 - [Fartlek's block planner says what a week does, takes a quality day and re-plans from an edited week on save](decisions/fartlek-block-planner.md): Each week gets a word from its end-of-week form (built), a too-heavy week offers two fixes, a quality day beside the long-run day in "Din vecka" takes the week's threshold session (replacing a keep toggle and then fixed sessions, both dropped the same day), saving after hand edits offers to re-plan the weeks after, and a phone list edits the key sessions _(decision · accepted · 2026-12-18)_
-- [Fartlek blocks rise through the block and are scaled by bisection, and extra run days are offered only when they change the plan](decisions/fartlek-block-progression.md): Build weeks follow a ramp of the proven load (100 % → 105 % → 110 %) before a lighter week; a too-hard block is scaled down by bisection so it keeps rising; the long run is a share of the week that falls with volume; easy runs are at most half the long run; the tweakable values live in one table and the injury guards stay outside it; "add a run day" is asked only when a trial plan shows a free day helps _(decision · accepted · 2026-11-25)_
+- [Fartlek blocks rise through the block and are scaled by bisection, and extra run days are offered only when they change the plan](decisions/fartlek-block-progression.md): Build weeks follow a ramp of the proven load (100 % → 105 % → 110 %) before a lighter week; a too-hard block is scaled down by bisection so it keeps rising; the long run is a share of the week that falls with volume; easy runs are at most half the long run; the tweakable values live in one table and the injury guards stay outside it; "add a run day" is asked only when a trial plan shows a free day helps _(decision · accepted · 2026-12-20)_
 - [Fartlek body weight and kcal per run](decisions/fartlek-body-weight.md): Weight is a history of weigh-ins (one per day, entered in the Home check-in or Settings); it drives a kcal estimate per run and a weight curve on Utveckling next to blocks and races _(decision · accepted · 2026-12-07)_
 - [Fartlek plan as a calendar subscription](decisions/fartlek-calendar-feed.md): A secret iCalendar link per user that Apple, Google and Outlook calendars poll; planned sessions and races as all-day events; why this before Strava or Apple Health _(decision · accepted · 2026-12-09)_
 - [Fartlek's charts colour things by role, not by position in the palette](decisions/fartlek-chart-roles.md): Session types on one cool-to-warm effort ramp, block phases on their own ramp, measures in three families (lavender speed/fitness, pink body cost, teal freshness/form), planned dashed and done filled in every chart; the lavender dusk stays _(decision · accepted · 2026-12-14)_
