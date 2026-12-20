@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { carbsPerHour, durability, fuelAdvice, giScore, srpeLoad } from "./activitylog";
+import { carbsPerHour, durability, fuelAdvice, giScore, srpeLoad, trainedFuel } from "./activitylog";
 import type { Stream } from "./types";
 
 describe("sRPE and carbs", () => {
@@ -77,5 +77,19 @@ describe("durability", () => {
   it("ignores the warm-up", () => {
     const d = durability(stream(100, (m) => (m < 5 ? 1 : 3), (m) => (m < 5 ? 100 : 140)))!;
     expect(Math.abs(d.driftPct)).toBeLessThan(0.1);
+  });
+});
+
+describe("trainedFuel", () => {
+  it("is the highest clean rate, rounded down to 5, with the clean sessions near it", () => {
+    expect(trainedFuel([])).toBeNull();
+    expect(trainedFuel([{ date: "2026-01-01", gPerH: 70, gi: 7 }])).toBeNull();
+    expect(trainedFuel([
+      { date: "2026-01-01", gPerH: 52, gi: 1 },
+      { date: "2026-01-08", gPerH: 63, gi: 2 },
+      { date: "2026-01-15", gPerH: 61, gi: 0 },
+      { date: "2026-01-22", gPerH: 80, gi: 8 },
+      { date: "2026-01-29", gPerH: 70, gi: null },
+    ])).toEqual({ gPerH: 60, sessions: 2 });
   });
 });

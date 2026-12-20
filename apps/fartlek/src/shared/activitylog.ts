@@ -143,3 +143,17 @@ export function durability(stream: Stream | null): Durability | null {
     thirds: thirds.map((x) => ({ pace: Math.round(1000 / x.v), hr: Math.round(x.hr) })),
   };
 }
+
+/** The rate the stomach has been trained on: the highest clean session (symptoms up to CLEAN_GI), rounded down to 5 g/h. */
+export interface TrainedFuel { gPerH: number; sessions: number }
+
+/**
+ * The race fuel calculator's starting rate (docs/decisions/fartlek-calculators.md): the highest rate among clean
+ * sessions, and how many clean sessions were at about that rate (within 5 g/h). Null without a clean session.
+ */
+export function trainedFuel(points: FuelPoint[]): TrainedFuel | null {
+  const clean = points.filter((p) => p.gi != null && p.gi <= CLEAN_GI);
+  if (!clean.length) return null;
+  const top = Math.max(...clean.map((p) => p.gPerH));
+  return { gPerH: Math.floor(top / 5) * 5, sessions: clean.filter((p) => p.gPerH >= top - 5).length };
+}
