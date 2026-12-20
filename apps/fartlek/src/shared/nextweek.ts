@@ -244,8 +244,8 @@ export const NEXT = {
   spikeBreakDays: 21,
   /** Weeks under this km keep their threshold session shorter than the ladder's first rung (a new runner's small weeks). */
   floorFromKm: 20,
-  /** Easy runs a week that end with strides (6 × 20 s): speed and economy for almost no load. */
-  stridesPerWeek: 2,
+  /** Easy runs a week that end with strides (4 × 20 s): speed and economy for almost no load. */
+  stridesPerWeek: 1,
 } as const;
 
 /** The ladder's rung `i` (the last one repeats). */
@@ -1039,17 +1039,25 @@ export function easyFloorKm(refs: Pick<StepRefs, "easyPace">): number {
 }
 
 /**
+ * The easy run before strides that keeps a session of `km` at `km` (strides and their jogs take the rest),
+ * or null when that run would be under `NEXT.easyMinKm`.
+ */
+export function stridesRunKm(km: number, refs: StepRefs): number | null {
+  const base = Math.floor((km - stepsKm({ v: 1, items: [stridesRepeat()] }, refs)) * 10 + 1e-9) / 10;
+  return base >= NEXT.easyMinKm ? base : null;
+}
+
+/**
  * Strides on the first easy runs of the week (never the long run). The run before them shrinks by
  * what the strides and jogs add, so the week's km stay the same; a run too short for that keeps none.
  */
 export function addStrides(items: SuggestItem[], refs: StepRefs, perWeek: number = NEXT.stridesPerWeek): void {
-  const extra = stepsKm({ v: 1, items: [stridesRepeat()] }, refs);
   let left = perWeek;
   for (const it of [...items].sort((a, b) => a.date.localeCompare(b.date))) {
     if (left <= 0) break;
     if (it.type !== "easy" || it.steps || it.double || it.recovery || it.shakeout) continue;
-    const base = Math.floor((it.km - extra) * 10 + 1e-9) / 10;
-    if (base < NEXT.easyMinKm) continue;
+    const base = stridesRunKm(it.km, refs);
+    if (base == null) continue;
     it.steps = withStrides({ km: base });
     it.km = stepsKm(it.steps, refs);
     left--;

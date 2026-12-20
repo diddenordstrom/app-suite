@@ -380,7 +380,7 @@ export function withJudge(s: WorkoutSteps, item: number, part: "work" | "rest" |
 /* ---------- Strides ---------- */
 
 /** Strides as Fartlek writes them: reps × 20 s, 1 min jog between, at the end of an easy run. */
-export const STRIDES = { reps: 6, sec: 20, restMin: 1, minReps: 2, maxReps: 12 } as const;
+export const STRIDES = { reps: 4, sec: 20, restMin: 1, minReps: 2, maxReps: 12 } as const;
 
 export function stridesRepeat(reps: number = STRIDES.reps): StepItem {
   return { kind: "repeat", times: reps, work: { min: Math.round((STRIDES.sec / 60) * 1000) / 1000, target: { kind: "strides" } }, rest: { min: STRIDES.restMin, target: { kind: "jog" } } };
