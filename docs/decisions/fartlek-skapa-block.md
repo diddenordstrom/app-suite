@@ -3,7 +3,7 @@ title: Fartlek "Skapa block": goal first, then the week, then one editor
 summary: Why the plan has one "Skapa block" button, what step 1 asks, and why the block editor shows the weeks as columns with the numbers beside them
 type: decision
 status: accepted
-updated: 2026-12-15
+updated: 2026-12-20
 ---
 
 ## Decision
@@ -15,7 +15,7 @@ The plan page's header had six actions (Vecka/Månad/Block, Föreslå block, Nyt
 1. **Utgångsläge.** What the coach reads from the seed (form today, average of the last weeks, peak week, next race) and its conclusion: no A/B race inside the race window, so the block builds volume, or the runner is tired and the block starts with a lighter week. The runner names the block, picks the start week and the **rhythm**, then chooses **Låt coachen föreslå** or **Bygg själv**.
 2. **Planera veckorna.** One editor for both choices: the coach's weeks filled in, or the same weeks empty. Every edit re-evaluates the block (form, km, warnings, charts), as before.
 
-**Rhythm replaces the 2/3/4 weeks toggle.** It is asked as 1:1, 2:1 or 3:1 (and 4:1, a five-week block, since 2026-12-13: the rhythms come from the runner's training style, see [training styles](fartlek-training-styles.md)) with one sentence on what a block does (raise volume and intensity a few weeks, then a lighter week where the body adapts). 2:1 and 3:1 are 3 and 4 weeks under the engine's own rule. 1:1 (two weeks, the second lighter) needed `BlockSeed.lighterWeeks`: the rule has no lighter week under three, so the server sets `[false, true]` for `rhythm=1:1`.
+**Rhythm replaces the 2/3/4 weeks toggle.** It is asked as 1:1, 2:1 or 3:1 (and 4:1, a five-week block, since 2026-12-13: the rhythms come from the runner's training style, see [training styles](fartlek-training-styles.md)) with one sentence on what a block does (raise volume and intensity a few weeks, then a lighter week where the body adapts). 2:1 and 3:1 are 3 and 4 weeks under the engine's own rule. 1:1 (two weeks, the second lighter) needed `BlockSeed.lighterWeeks`: the rule has no lighter week under three, so the server sets `[false, true]` for `rhythm=1:1`. *Since 2026-12-20 an A race in its plan window replaces the goal step: Skapa block says the race, week and phase, and the plain block moves under Justera ([the phased road](fartlek-phased-road.md), step 2).* *1:1 was removed on 2026-12-20 ([the phased road](fartlek-phased-road.md)): it is no longer offered, and no race plan uses it.*
 
 **The editor's length and lighter weeks are the runner's.** Weeks can be added (a build week before the closing lighter week, a copy of the build week before it at +8 % in a suggested block, empty in one built by hand), removed (down to `BLOCK.minWeeks`) and switched between build and lighter (runs scale to 70 % and back). The edited weeks are evaluated with `lighterWeeks` set from the editor. Suggestions still default to at most `BLOCK.maxWeeks` (4); a block shaped in the editor may be up to `BLOCK.maxEditWeeks` (6).
 
@@ -51,7 +51,7 @@ In a test runner of this kind the first week went from 19.5 km planned (lighter,
 
 ## Goal first (2026-12-15)
 
-"Skapa block" now opens on the goal, as in the redesign mock: the race ahead (when an A or B race lies after the block's start), another race (leads to the races page to add it), or "become a better runner" (no race; `GET /plan/block-suggest?goal=none` plans a plain block whatever races lie ahead, and the save sends `goal: "none"` too, so no race plan is written and no race-pace choice is demanded). Steps are Goal, Your week, Suggestion. The earlier first step (form, rhythm, name, start week, who builds the weeks) is the **Adjust** page, reached from the editor's footer; rhythm, name and start week have sensible defaults, so most runners never open it. Fartlek still writes one block at a time (two near a race), counted back from the race; the goal step says so instead of promising the whole road.
+"Skapa block" now opens on the goal, as in the redesign mock: the race ahead (when an A or B race lies after the block's start), another race (leads to the races page to add it), or "become a better runner" (no race; `GET /plan/block-suggest?goal=none` plans a plain block whatever races lie ahead, and the save sends `goal: "none"` too, so no race plan is written and no race-pace choice is demanded). Steps are Goal, Your week, Suggestion. The earlier first step (form, rhythm, name, start week, who builds the weeks) is the **Adjust** page, reached from the editor's footer; rhythm, name and start week have sensible defaults, so most runners never open it. Fartlek still writes one block at a time (two near a race), counted back from the race; the goal step says so instead of promising the whole road. *Changed 2026-12-20 ([the phased road](fartlek-phased-road.md), not built): with an A race in the plan window the goal is not asked; Skapa block says the race, week and phase, and the plain block moves under Justera.*
 
 ## Not done yet
 

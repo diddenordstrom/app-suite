@@ -23,7 +23,7 @@ type Kind = "welcome" | "watch" | "connect" | "level" | "approach" | "race" | "w
 const DISTANCES = [5, 10, 21.0975, 42.195];
 
 const daysOf = (level: Level, s: Settings): WeekDays => ({
-  runDays: PROFILES[level].runDays, longRunDay: PROFILES[level].longRunDay, gymDays: PROFILES[level].gymDays, crossDays: [], doubles: s.doubles,
+  runDays: PROFILES[level].runDays, longRunDay: PROFILES[level].longRunDay, gymDays: PROFILES[level].gymDays, crossDays: [], doubles: s.doubles, qualityDay: null,
 });
 
 /** A row of choices, one picked: big tap targets with a line of explanation each. */
@@ -123,7 +123,7 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
       return;
     }
     // A full load, so every page reads the new settings; a watch left for later opens Settings on the connections.
-    location.assign(connectLater ? "/settings" : planned ? "/" : "/plan?create=1");
+    location.assign(connectLater ? "/settings/connections" : planned ? "/" : "/plan?create=1");
   });
 
   const footer = kind === "done" ? (
@@ -230,7 +230,7 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
         {kind === "long" && (
           <>
             <p className="text-sm text-muted-foreground">{t("wizard.long.text")}</p>
-            <WeekDaysEditor value={days} onChange={setDays} weekStart={settings.weekStart} part="long" />
+            <WeekDaysEditor value={days} onChange={setDays} weekStart={settings.weekStart} part="long" quality={false} />
           </>
         )}
 

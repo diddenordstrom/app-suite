@@ -16,6 +16,8 @@ export const userSettings = sqliteTable("user_settings", {
   timezone: text("timezone").notNull().default("UTC"),
   runDays: text("run_days").notNull().default("0,2,4,6"),
   longRunDay: integer("long_run_day").notNull().default(0),
+  /** The day the week's threshold session goes on (docs/decisions/fartlek-block-planner.md); null = Fartlek picks it. */
+  qualityDay: integer("quality_day"),
   /** Gym weekdays, comma-separated ("1"), and other-sport days with minutes ("4:30,6:60"). */
   gymDays: text("gym_days").notNull().default(""),
   crossDays: text("cross_days").notNull().default(""),
@@ -324,6 +326,10 @@ export const workouts = sqliteTable("workouts", {
   steps: text("steps"),
   /** The race-phase blueprint this session came from, e.g. `mp-long#2` (a trailing `h` = held); see shared/blueprints.ts. */
   blueprint: text("blueprint"),
+  /** A base week's rotating quality session (docs/decisions/fartlek-phased-road.md, step 5): tempo, fartlek or hills; null otherwise. */
+  focus: text("focus"),
+  /** Hill repeats run on a treadmill at an incline (docs/decisions/fartlek-phased-road.md): the same reps; false otherwise. */
+  treadmill: integer("treadmill", { mode: "boolean" }).notNull().default(false),
 }, (t) => [index("workouts_user_date").on(t.userId, t.date)]);
 
 export const weekTargets = sqliteTable("week_targets", {

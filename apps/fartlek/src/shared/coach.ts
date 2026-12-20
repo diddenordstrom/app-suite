@@ -1,4 +1,4 @@
-import { FORM, PLAN_IF, plannedDayLoad, SPORT_FACTORS, type DayLoad } from "./load";
+import { FORM, PLAN_IF, underFloor, plannedDayLoad, SPORT_FACTORS, type DayLoad } from "./load";
 import type { WorkoutSteps } from "./steps";
 import type { Threshold, WorkoutType } from "./types";
 
@@ -51,4 +51,19 @@ export const crossLoadPerDay = (min: number): DayLoad => {
 /** A planned session's load: by its steps when it has them, else by its km or minutes. */
 export function itemLoad(p: { type: WorkoutType; km: number; durationMin: number | null; steps: WorkoutSteps | null }, t: Threshold | null): DayLoad {
   return plannedDayLoad({ type: p.type, status: "planned", distanceKm: p.durationMin != null ? null : p.km, durationMin: p.durationMin, steps: p.steps }, t);
+}
+
+/**
+ * A week in one word, from its form the day after it as a share of fitness (docs/decisions/fartlek-block-planner.md): calm above
+ * `COACH.goal`, building down to `heavyFrom`, heavy down to the floor, too heavy under it (`underFloor`, as the engine judges).
+ * Read on the whole percent the runner sees, so a week never reads differently from its number.
+ */
+export const WEEK_WORD = { heavyFrom: -25 } as const;
+export type WeekWord = "calm" | "building" | "heavy" | "tooHeavy";
+export function weekWord(formPct: number): WeekWord {
+  const p = Math.round(formPct);
+  if (underFloor(formPct, COACH.floor)) return "tooHeavy";
+  if (p < WEEK_WORD.heavyFrom) return "heavy";
+  if (p <= COACH.goal) return "building";
+  return "calm";
 }

@@ -128,12 +128,12 @@ describe("a runner's style in force", () => {
 describe("rhythms offered", () => {
   it("offers 4:1 only to a normal profile at a steady, high volume", () => {
     const steady = [48, 50, 52, 50, 49, 51];
-    expect(rhythmsFor(STYLE_FARTLEK, true, steady)).toEqual([1, 2, 3, 4]);
-    expect(rhythmsFor(STYLE_FARTLEK, false, steady)).toEqual([1, 2, 3]);
+    expect(rhythmsFor(STYLE_FARTLEK, true, steady)).toEqual([2, 3, 4]);
+    expect(rhythmsFor(STYLE_FARTLEK, false, steady)).toEqual([2, 3]);
     // Too low, too uneven, or too little history.
-    expect(rhythmsFor(STYLE_FARTLEK, true, [30, 31, 30, 29, 30, 31])).toEqual([1, 2, 3]);
-    expect(rhythmsFor(STYLE_FARTLEK, true, [40, 60, 45, 55, 50, 50])).toEqual([1, 2, 3]);
-    expect(rhythmsFor(STYLE_FARTLEK, true, [50, 50, 50])).toEqual([1, 2, 3]);
+    expect(rhythmsFor(STYLE_FARTLEK, true, [30, 31, 30, 29, 30, 31])).toEqual([2, 3]);
+    expect(rhythmsFor(STYLE_FARTLEK, true, [40, 60, 45, 55, 50, 50])).toEqual([2, 3]);
+    expect(rhythmsFor(STYLE_FARTLEK, true, [50, 50, 50])).toEqual([2, 3]);
   });
 });
 

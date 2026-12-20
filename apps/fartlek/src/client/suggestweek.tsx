@@ -7,7 +7,7 @@ import { TYPE_COLOR } from "./bits";
 import { addDays, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { COACH } from "@/shared/coach";
 import { FORM, formPct, underFloor } from "@/shared/load";
-import { DOUBLE, evaluate, GYM_MIN, growthBase, isTimed, markDoubles, NEXT, repsByKm, type DaysAdvice, spikeMax, stepsKm, thresholdSteps, type SuggestItem, type SuggestType, type Suggestion, type Try, type WeekEval, type WeekSeed, type Why } from "@/shared/nextweek";
+import { DOUBLE, evaluate, GYM_MIN, growthBase, isTimed, markDoubles, NEXT, repsByKm, type DaysAdvice, spikeMax, stepsKm, thresholdSteps, type SuggestItem, type SuggestType, type Suggestion, type Spice, type Try, type Went, type WeekEval, type WeekSeed, type Why } from "@/shared/nextweek";
 import { stepsText, stridesOf, withStrides, type WorkoutSteps } from "@/shared/steps";
 import { StepsPanel } from "./sessionbuilder";
 import { RacePaceCard, RacePaceNote } from "./racepace";
@@ -135,11 +135,16 @@ function tryLine(tr: Try, fmt: Fmt): Line {
 function Simulation({ s, onDone }: { s: Suggestion; onDone: () => void }) {
   const fmt = useFmt();
   const longDay = s.items.find((x) => x.type === "long")?.date;
+  const { settings } = useSettings();
+  const qualityOn = settings.qualityDay == null ? undefined : s.items.find((x) => x.type === "threshold" && weekday(x.date) === settings.qualityDay)?.date;
   const lines: Line[] = useMemo(() => [
     { text: t("next.try.read", { dist: fmt.dist(s.before.km), form: signed(s.before.tsb) }), verdict: null, tone: "info" },
     ...s.tries.map((tr) => tryLine(tr, fmt)),
-    { text: t("next.try.place", { day: longDay ? WEEKDAY_LONG[weekday(longDay)].toLowerCase() : "–" }), verdict: null, tone: "ok" },
-  ], [s, fmt, longDay]);
+    // On the quality day (settings), the line says the threshold session went there.
+    { text: qualityOn
+      ? t("next.try.placeQuality", { day: longDay ? WEEKDAY_LONG[weekday(longDay)].toLowerCase() : "–", quality: WEEKDAY_LONG[weekday(qualityOn)].toLowerCase() })
+      : t("next.try.place", { day: longDay ? WEEKDAY_LONG[weekday(longDay)].toLowerCase() : "–" }), verdict: null, tone: "ok" },
+  ], [s, fmt, longDay, qualityOn]);
   return <SimLines lines={lines} onDone={onDone} />;
 }
 
@@ -265,7 +270,9 @@ function Editor({ seed, s, replaces, onClose, onApplied }: { seed: WeekSeed; s: 
             onStart={(e) => drag.start(e, date)} onType={(v) => setType(date, v)} onStep={(d) => step(date, d)}
             onRemove={() => update(date, () => null)} onAdd={() => add(date)}
             onLeft={() => swap(date, addDays(date, -1))} onRight={() => swap(date, addDays(date, 1))} dayName={dayName(date)}
-            onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} />
+            onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} onVo2Back={() => update(date, (x) => vo2Back(x, seed.refs))} onSwap={() => update(date, (x) => hillsToFartlek(x, seed.refs))}
+            onTreadmill={(on) => update(date, (x) => hillsOnTreadmill(x, on))}
+            onSpice={(k) => update(date, (x) => spiceLong(x, k, seed.refs))} />
         ))}
       </div>
       {editing && (
@@ -348,7 +355,49 @@ export function useDayDrag(onDrop: (from: ISODate, to: ISODate) => void) {
   return { from, over, label, start };
 }
 
-export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, first, last, over, dragged, dayName, refsKm, onStart, onType, onStep, onRemove, onAdd, onLeft, onRight, onSteps, stepsOpen, tall = true }: {
+/** A VO2 session back to the threshold session it replaced (`SuggestItem.alt`, docs/decisions/fartlek-vo2-intervals.md). */
+export function vo2Back(x: SuggestItem, refs: Parameters<typeof stepsKm>[1]): SuggestItem {
+  if (!x.alt) return x;
+  const out: SuggestItem = { ...x, steps: x.alt, km: stepsKm(x.alt, refs) };
+  delete out.vo2;
+  delete out.alt;
+  delete out.focus;
+  delete out.swap;
+  delete out.treadmill;
+  return out;
+}
+
+/** A long run with the spice chosen (`SuggestItem.offers`, docs/decisions/fartlek-phased-road.md, step 6); null = easy. */
+export function spiceLong(x: SuggestItem, spice: Spice | null, refs: Parameters<typeof stepsKm>[1]): SuggestItem {
+  if (!x.offers) return x;
+  const easyKm = x.steps ? stepsKm(x.steps, refs) : x.km;
+  const steps = spice === "progressive" || spice === "fastFinish" ? x.offers[spice] : null;
+  const out: SuggestItem = { ...x, steps, km: steps ? stepsKm(steps, refs) : easyKm };
+  if (spice) out.spice = spice; else delete out.spice;
+  return out;
+}
+
+/** The km of a long run's last step (its fast finish). */
+const finishKm = (s: WorkoutSteps) => { const last = s.items.at(-1); return last?.kind === "step" ? last.step.km ?? 0 : 0; };
+
+/** Hill repeats as fartlek (`SuggestItem.swap`), for a runner with no hill to hand (docs/decisions/fartlek-phased-road.md, step 5). */
+export function hillsToFartlek(x: SuggestItem, refs: Parameters<typeof stepsKm>[1]): SuggestItem {
+  if (!x.swap) return x;
+  const out: SuggestItem = { ...x, steps: x.swap, km: stepsKm(x.swap, refs), focus: "fartlek" };
+  delete out.swap;
+  delete out.treadmill;
+  return out;
+}
+
+/** Hill repeats on a treadmill at an incline, or back outdoors: the same reps, the focus stays "hills". */
+export function hillsOnTreadmill(x: SuggestItem, on: boolean): SuggestItem {
+  if (x.focus !== "hills") return x;
+  const out: SuggestItem = { ...x };
+  if (on) out.treadmill = true; else delete out.treadmill;
+  return out;
+}
+
+export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo2Back, onSwap, onTreadmill, onSpice, first, last, over, dragged, dayName, refsKm, onStart, onType, onStep, onRemove, onAdd, onLeft, onRight, onSteps, stepsOpen, tall = true }: {
   date: ISODate; item: SuggestItem | null;
   /** A short easy run after the day's gym or cross-training (docs/decisions/fartlek-gym-cross-days.md). */
   double?: SuggestItem | null; onDoubleStep?: (d: 1 | -1) => void; onDoubleRemove?: () => void;
@@ -357,6 +406,14 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, firs
   onRemove: () => void; onAdd: () => void; onLeft: () => void; onRight: () => void;
   /** Open the session builder for the day (the "Steps ›" link); left out where the steps can't be edited. */
   onSteps?: () => void; stepsOpen?: boolean;
+  /** Puts a VO2 or base rotation session back to threshold (`vo2Back`). */
+  onVo2Back?: () => void;
+  /** Hill repeats to fartlek (`hillsToFartlek`). */
+  onSwap?: () => void;
+  /** Hill repeats on a treadmill (true) or back outdoors (`hillsOnTreadmill`). */
+  onTreadmill?: (on: boolean) => void;
+  /** A long run's spice (`spiceLong`); null = easy. */
+  onSpice?: (spice: Spice | null) => void;
   /** Cells in a row of seven are tall; in the block editor's columns they size to their content. */
   tall?: boolean;
 }) {
@@ -396,6 +453,39 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, firs
           {reps.length > 0 && <span className="col-span-2 row-start-2 text-xs text-muted-foreground">{stepsText({ v: 1, items: reps }, stepLang, "metric")}</span>}
           {strides && <span className="col-span-2 row-start-2 text-xs font-medium text-accent-foreground">{t("builder.stridesPlus", { n: strides.reps })}</span>}
           {finish && <span className="col-span-2 row-start-2 text-xs text-muted-foreground">{t("next.fastFinish", { text: finish })}</span>}
+          {item.shakeout && item.type === "easy" && <span className="col-span-2 row-start-2 text-xs text-muted-foreground">{t("next.shakeout")}</span>}
+          {item.type === "long" && item.offers && onSpice && (
+            <span className="col-span-2 flex flex-col gap-1 text-xs text-muted-foreground" onPointerDown={(e) => e.stopPropagation()}>
+              <span className="font-semibold text-foreground">{t("next.spice.title")}</span>
+              <span role="group" aria-label={t("next.spice.title")} className="flex flex-wrap gap-1">
+                {([null, "progressive", "fastFinish", "hilly"] as const).map((k) => {
+                  const on = (item.spice ?? null) === k;
+                  return (
+                    <button key={k ?? "easy"} type="button" aria-pressed={on} onClick={() => onSpice(k)}
+                      className={cn("min-h-7 rounded-full px-2 font-semibold", on ? "bg-accent text-accent-foreground" : "border border-border text-foreground hover:bg-accent")}>
+                      {t(`next.spice.${k ?? "easy"}`)}
+                    </button>
+                  );
+                })}
+              </span>
+              <span>{t(`next.spice.${item.spice ?? "easy"}Sub`, { km: refsKm(finishKm(item.offers.fastFinish)) })}</span>
+            </span>
+          )}
+          {item.focus && item.type === "threshold" && (
+            <span className="col-span-2 text-xs text-muted-foreground">
+              {t(item.treadmill ? "next.focus.hillsTreadmill" : `next.focus.${item.focus}`)}
+              {item.focus === "hills" && !onTreadmill && !item.treadmill && <> {t("next.focus.treadmill")}</>}
+              {onSwap && item.swap && <> · <button type="button" onClick={onSwap} onPointerDown={(e) => e.stopPropagation()} className="font-semibold text-primary hover:underline">{t("next.focus.toFartlek")}</button></>}
+              {onTreadmill && item.focus === "hills" && <> · <button type="button" onClick={() => onTreadmill(!item.treadmill)} onPointerDown={(e) => e.stopPropagation()} className="font-semibold text-primary hover:underline">{t(item.treadmill ? "next.focus.toOutdoors" : "next.focus.toTreadmill")}</button></>}
+              {onVo2Back && item.alt && <> · <button type="button" onClick={onVo2Back} onPointerDown={(e) => e.stopPropagation()} className="font-semibold text-primary hover:underline">{t("next.vo2Back")}</button></>}
+            </span>
+          )}
+          {item.vo2 && item.type === "threshold" && (
+            <span className="col-span-2 text-xs text-muted-foreground">
+              {t("next.vo2")}
+              {onVo2Back && item.alt && <> · <button type="button" onClick={onVo2Back} onPointerDown={(e) => e.stopPropagation()} className="font-semibold text-primary hover:underline">{t("next.vo2Back")}</button></>}
+            </span>
+          )}
           {onSteps && !isTimed(item.type) && (
             <button type="button" onClick={onSteps} onPointerDown={(e) => e.stopPropagation()} aria-expanded={!!stepsOpen}
               className={cn("col-span-2 justify-self-start text-left text-xs font-semibold text-primary hover:underline", stepsOpen && "underline")}>
@@ -464,12 +554,23 @@ export function whyText(why: Why, fmt: Fmt): string {
   return parts.join(" · ");
 }
 
+/**
+ * What went from the week and why, with the priority (docs/decisions/fartlek-phased-road.md, 6): one plain line, never red,
+ * nothing to answer.
+ */
+export function WentLine({ went, className }: { went: Went; className?: string }) {
+  const s = went.sessions;
+  const key = s.includes("maintenance") ? "maintenance" : s.includes("long") && s.includes("quality") ? "both" : s.includes("long") ? "long" : went.phase ? "qualityPhase" : "quality";
+  return <p className={className}>{t(`next.went.${key}`, { days: went.days })}</p>;
+}
+
 function WhyLine({ why }: { why: Why }) {
   const fmt = useFmt();
   return (
     <div className="space-y-1 text-sm text-muted-foreground">
       <p>{whyText(why, fmt)} <SpikeInfo longestKm={why.long?.longestKm ?? 0} /></p>
       {why.moreDays && <p>{t("next.why.moreDays", { n: NEXT.moreDays })}</p>}
+      {why.went && <WentLine went={why.went} />}
       {why.second && why.second.fromKm != null && <p>{why.second.three
         ? t("next.why.thirdOn", { dist: fmt.dist(why.second.km), days: why.second.days, pct: Math.round(why.second.share * 100), max: Math.round(NEXT.qualityMaxThree * 100) })
         : why.second.on

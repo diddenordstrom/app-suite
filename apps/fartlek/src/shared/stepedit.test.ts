@@ -51,6 +51,6 @@ describe("session builder edits", () => {
     expect(segs).toHaveLength(1 + 3 + 2 + 1);
     expect(qualityMin(segs)).toBeCloseTo(24, 0);
     expect(qualityMin(profile(withStrides({ km: 8 }), REFS))).toBe(0);
-    expect(stepsSummary(withStrides({ km: 8 }), "sv", "metric")).toBe("+ 6 strides");
+    expect(stepsSummary(withStrides({ km: 8 }), "sv", "metric")).toBe("+ 4 strides");
   });
 });

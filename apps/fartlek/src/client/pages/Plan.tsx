@@ -8,7 +8,7 @@ import { BlockView } from "./Blocks";
 import { TypeIcon, workoutIconKey } from "../typeicon";
 import { blockOn } from "@/shared/blocks";
 import { EASY_SHARE_FLAG, PAUSE_SKIPS, summarizeMonth } from "@/shared/compliance";
-import type { PlanData, SessionView, WeekSummary } from "../types";
+import type { PlanData, PlanWeek, SessionView, WeekSummary } from "../types";
 import { addDays, addMonths, monthEnd, monthStart, todayIn, weekNumber, weekStartOf, weekday } from "@/shared/dates";
 import { t, tm, tn, WEEKDAY_SHORT } from "../i18n";
 import { CROSS_SPORTS, RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type Activity, type CrossSport, type Race, type Workout, type WorkoutType } from "@/shared/types";
@@ -20,12 +20,14 @@ import { ToWatch, WatchAddOnHint } from "../watch";
 import { PUSH_DAYS } from "@/shared/intervalsdoc";
 import { CreateBlockDialog, type BlockApplied } from "../suggestblock";
 import { MoreMenu } from "../moremenu";
+import { WeekWordText } from "../weekword";
 import { MarkIcon, ProgressStat, VerdictCard, markOf } from "../progress";
 import { PlanSkeleton } from "../skeletons";
 import { ActivityLink, slide } from "../transitions";
 import { AwayDialog, AwayMark, awayOn } from "../away";
 import { ManualLogDialog } from "../manuallog";
 import { WorkoutRead } from "../workoutview";
+import { sessionWhy, type SessionWhy } from "@/shared/sessionwhy";
 import type { AwayPeriod } from "@/shared/away";
 
 type Dialog =
@@ -316,7 +318,7 @@ function Check({ className, label }: { className: string; label?: string }) {
 }
 
 function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onCopy, onTarget, onSuggest }: {
-  week: WeekSummary; data: PlanData; away: AwayPeriod[] | null | undefined; onAway: (period: AwayPeriod | null, from: string) => void; compact: boolean; month: string | null;
+  week: PlanWeek; data: PlanData; away: AwayPeriod[] | null | undefined; onAway: (period: AwayPeriod | null, from: string) => void; compact: boolean; month: string | null;
   onOpen: (w: Workout | null, date: string) => void; onDrop: (e: DragEvent, date: string) => void; onCopy: () => void; onTarget: () => void; onSuggest: () => void;
 }) {
   // Any week that isn't over can be suggested (the running week from today on), its planned sessions replaced; race weeks are left alone (shared/nextweek.ts).
@@ -374,6 +376,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
             </div>
           )}
           <span className={cn(week.status === "behind" || week.status === "overreaching" ? "text-warning" : undefined)}>{t(`status.${week.status}`)}</span>
+          {week.formPct != null && <WeekWordText formPct={week.formPct} />}
           {week.easyShare != null && week.easyShare < EASY_SHARE_FLAG && (
             <span className="text-warning">{t("plan.easyShare", { pct: Math.round(week.easyShare * 100) })}</span>
           )}
@@ -405,7 +408,8 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
               <div className="min-w-0 flex-1 space-y-1">
                 {gone && <AwayMark period={gone} first={firstGone} onOpen={() => onAway(gone, d)} />}
                 {races.map((r) => <RaceChip key={r.id} race={r} />)}
-                {sessions.map((s) => <SessionChip key={s.workout.id} s={s} compact={compact} roomy={list} tourPick={s.workout.id === tourSessionId(data)} onOpen={() => onOpen(s.workout, d)} />)}
+                {sessions.map((s) => <SessionChip key={s.workout.id} s={s} compact={compact} roomy={list} tourPick={s.workout.id === tourSessionId(data)} onOpen={() => onOpen(s.workout, d)}
+                  why={sessionWhy(s.workout, week.sessions.map((x) => x.workout))} />)}
                 {acts.filter((a) => !linked.has(a.id)).map((a) => (
                   <ActivityLink key={a.id} id={a.id} hint={{ name: a.name, date: a.date, typeKey: a.typeKey }}
                     className="press block w-fit max-w-full truncate rounded pl-[1.125rem] pr-1 text-xs text-muted-foreground hover:bg-accent"
@@ -447,7 +451,7 @@ function tourSessionId(data: PlanData): number | null {
   return tourPicks.get(data)!;
 }
 
-function SessionChip({ s, compact, roomy = false, tourPick, onOpen }: { s: SessionView; compact: boolean; roomy?: boolean; tourPick: boolean; onOpen: () => void }) {
+function SessionChip({ s, compact, roomy = false, tourPick, onOpen, why = null }: { s: SessionView; compact: boolean; roomy?: boolean; tourPick: boolean; onOpen: () => void; why?: SessionWhy | null }) {
   const fmt = useFmt();
   const o = s.outcome;
   const title = workoutText(s.workout, (km) => fmt.dist(km, km % 1 ? 1 : 0));
@@ -466,6 +470,8 @@ function SessionChip({ s, compact, roomy = false, tourPick, onOpen }: { s: Sessi
   }
   if (s.stepSummary && s.stepSummary.workJudged > 0) parts.push(t("pva.summary", { in: s.stepSummary.workIn, total: s.stepSummary.workTotal }));
   if (!s.activity && s.workout.steps) parts.push(stepsSummaryFor(s.workout.steps, fmt.units) ?? t("steps.label"));
+  // Why it looks as it does (a VO2 session, a shakeout), while it is still ahead (docs/decisions/fartlek-vo2-intervals.md).
+  if (why && !s.activity && !struck && !compact) parts.push(t(`plan.why.${why}`));
   if (!compact && s.workout.notes && parts.length === 0) parts.push(s.workout.notes);
   const detail = parts.join(" · ");
   return (
@@ -577,7 +583,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
         {canHaveSteps && (
           <div data-tour="session-steps">
             <SessionBuilder text={stepsTxt} onText={setStepsTxt} date={day} type={type}
-              onType={setType} />
+              onType={setType} runKm={dist ? fmt.fromUser(Number(dist.replace(",", "."))) || null : null} />
           </div>
         )}
         {type === "cross" && (

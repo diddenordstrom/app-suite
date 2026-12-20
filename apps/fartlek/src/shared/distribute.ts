@@ -6,15 +6,15 @@
  * its days (`build`). They read Fartlek's style (`STYLE_FARTLEK`) and its knobs; the race phase's blueprints and the long-run
  * track are still Fartlek's own code. The days between key sessions are the governor's rule (guards.ts `mayPrecedeLong`).
  */
-import { addStrides, daysFor, daysOf, DOUBLE, doubleDays, easyFloorKm, easyMaxKm, GYM_MIN, isTimed, longFor, longRun, NEXT, qualityCapKm, repsByKm, stepsKm, subSteps,
+import { BASE_ROTATION, baseSlotOf, focusSteps, SPICE, spiceSteps, type Focus, VO2, vo2Steps, addStrides, daysFor, daysOf, DOUBLE, doubleDays, easyFloorKm, easyMaxKm, GYM_MIN, isTimed, longFor, longRun, NEXT, qualityCapKm, repsByKm, stepsKm, subSteps,
   tempoLong, thresholdSteps, type PhaseItem, type Shape as WeekShape, type SuggestItem, type Thr, type WeekSeed } from "./nextweek";
 import { addDays, weekday, type ISODate } from "./dates";
 import { half, r1 } from "./num";
-import { canSpace, intensityOf, loadKm, mayPrecedeLong, RECOVERY_RUN, type IntensityClass } from "./guards";
+import { canSpace, intensityOf, loadKm, mayPrecedeLong, RECOVERY_RUN, SHAKEOUT, type IntensityClass } from "./guards";
 import { THRESHOLD_WARM_COOL_MIN, type StepRefs, type WorkoutSteps } from "./steps";
 import { blueprintById, blueprintTag, compileSlot, type BlueprintId, type PhaseSlot, type PhaseWeek } from "./blueprints";
-import { RACE_PHASE } from "./racephase";
 import { activeStyle, type QualityStep, type Style } from "./style";
+import { RACE_PHASE } from "./racephase";
 import { tune } from "./tuning";
 import { inTrackSpan, offTrackBase, railLong, RACE_PLAN, trackLong, wipOf, type LongTrack } from "./raceplan";
 import type { BlockSeed } from "./blockplan";
@@ -112,6 +112,18 @@ function takeMain(style: Style, p: Progress, km: number, refs: StepRefs): { r: T
 }
 
 /**
+ * The threshold ladder held in the race phase (docs/decisions/fartlek-phased-road.md, step 4): the top rung reached, as maintenance;
+ * it never climbs here.
+ */
+function holdMain(style: Style, p: Progress, km: number, refs: StepRefs): { r: Thr; cls: IntensityClass } {
+  const id = style.quality.steps[0].sessions[0], cls = sessionOf(style, id).intensity;
+  const at = Math.max(0, (p.base[id] ?? 0) + (p.next[id] ?? 0) - 1);
+  if (cls === "hard") return { r: ladderRung(style, id, at), cls };
+  const fit = fitStep(style, { minDays: 0, sessions: [id], stepDown: [id] }, { [id]: at }, km, refs);
+  return { r: ladderRung(style, id, fit?.[id] ?? 0), cls };
+}
+
+/**
  * A step of several quality sessions at the rungs wanted, or null when the week's km can't hold them in the governor's quality
  * budget (`qualityCapKm`). Held to the climb order first, then stepped down in the step's order until it fits.
  */
@@ -144,6 +156,8 @@ export interface QualityGate { gated: boolean; short: boolean }
 export interface QualityCtx {
   seed: BlockSeed;
   v: Volume;
+  /** The week's Monday; with the race plan's date it places the VO2 weeks (`VO2`). Absent: none. */
+  weekStart?: ISODate;
   /** The week's km for the quality sessions: what a key-sessions week would have been. */
   fullKm: number;
   runDays: number;
@@ -176,18 +190,85 @@ export function qualityWeek(c: QualityCtx, p: Progress): QualityOut {
       return { steps: x.steps, blueprint: blueprintTag(x.id, x.step, x.held) };
     };
     const slot = (x: PhaseSlot | null) => (x && v.role === "build" && x.held != null ? { ...x, held: undefined } : x);
-    const lSlot = slot(c.phase.long), qSlot = slot(c.phase.quality);
+    // A B race inside the template takes that week's session (docs/decisions/fartlek-phased-road.md, step 7): the long run for a
+    // race of `B_LONG_KM` or more, else the race-pace session; it counts as the week's training.
+    const other = c.weekStart ? (seed.otherRaces ?? []).find((o) => o.date >= c.weekStart! && o.date <= addDays(c.weekStart!, 6)) : undefined;
+    const longRace = !!other && (other.distanceKm ?? 0) >= B_LONG_KM;
+    const lSlot = longRace ? null : slot(c.phase.long), qSlot = other && !longRace ? null : slot(c.phase.quality);
     const hold = seed.phase.injury;
     const l = lSlot && c.longKm != null ? compileSlot(lSlot, stepOf, { ...ctx, longKm: c.longKm }, hold) : null;
     const q = qSlot ? compileSlot(qSlot, stepOf, ctx, hold) : null;
     const phased = { long: l ? item(l) : null, quality: q ? [{ ...item(q), ...(qSlot?.day ? { date: qSlot.day } : {}) }] : [] };
-    // A quality session of the phase takes the threshold session's place, the ladder stays as a third from `highKm` a week.
-    const third = v.role === "build" && c.fullKm >= RACE_PHASE.highKm && c.runDays >= NEXT.secondMinDays;
-    const list = q || (!qSlot && !c.phase.quality) ? (third ? [takeMain(style, p, v.km, seed.refs)] : []) : v.lighter ? [lighter] : [takeMain(style, p, v.km, seed.refs)];
-    return routed(list, phased);
+    // A quality session of the phase takes the threshold session's place. The ladder is held at its top rung as maintenance every
+    // other phase week (8, 6 and 4 weeks out), at any volume, when the run days hold a third key session; it is third in what goes
+    // first, so a week with too few days drops it before the long run and the race-pace session (docs/decisions/fartlek-phased-road.md).
+    const wip = c.weekStart ? wipOf(c.weekStart, seed.phase.race.date) : 0;
+    const holds = v.role === "build" && wip % 2 === 0, third = holds && c.runDays >= NEXT.secondMinDays;
+    const maintains = !other && !!(q || (!qSlot && !c.phase.quality));
+    const list = other ? [] : maintains ? (third ? [holdMain(style, p, v.km, seed.refs)] : []) : v.lighter ? [lighter] : [takeMain(style, p, v.km, seed.refs)];
+    // The plan says why it went (docs/decisions/fartlek-phased-road.md, step 4).
+    return { ...routed(list, phased), ...(maintains && holds && !third ? { went: "maintenance" as const } : {}) };
   }
   if (v.role === "race") return routed([{ r: { ...RACE_SHARPEN }, cls: "hard" }]);
   if (v.lighter) return routed([lighter]);
+  // Every other build week of a race plan's VO2 window trades its first hard session for VO2 intervals (`VO2`); the threshold
+  // ladder doesn't climb in that week, since the session it would climb on isn't run.
+  // Base rotates its main session (`BASE_ROTATION`, docs/decisions/fartlek-phased-road.md, step 5); the ladder climbs only in its own weeks.
+  const slot = inBase(c, style) ? baseSlotOf(c.weekStart!) : null;
+  if (slot === "tempo" || slot === "fartlek" || slot === "hills") {
+    const keep = { base: { ...p.base }, next: { ...p.next } };
+    const out = plainWeek(c, p, style);
+    p.base = keep.base; p.next = keep.next;
+    const first = out.thr[0];
+    return first && !first.vo2 ? { ...out, thr: [{ ...first, focus: slot, alt: first }, ...out.thr.slice(1)] } : out;
+  }
+  const vo2 = vo2Rung(c, slot === "vo2");
+  if (vo2) {
+    const keep = { base: { ...p.base }, next: { ...p.next } };
+    const out = plainWeek(c, p, style);
+    p.base = keep.base; p.next = keep.next;
+    return { ...out, thr: [{ ...vo2, alt: out.thr[0] ?? lighter.r }, ...out.thr.slice(1)] };
+  }
+  return plainWeek(c, p, style);
+}
+
+/** A B race of this many km or more inside the template takes the week's long run; a shorter one its race-pace session. */
+export const B_LONG_KM = 15;
+
+/** The A race a plan's weeks lead to, or null. */
+const raceAtOf = (seed: BlockSeed) => seed.raceDate ?? seed.track?.raceDate ?? (seed.race?.priority === "A" ? seed.race.date : null);
+
+/**
+ * A base build week of Fartlek's style from `BASE_ROTATION.minWeekKm`: no A race plan (the runner is in base for good), or a week
+ * before the plan's first build week. A plan whose build week isn't known (`buildFrom`) keeps its weeks as they were.
+ */
+function inBase(c: QualityCtx, style: Style): boolean {
+  if (!c.seed.rotate || !c.weekStart || c.v.role !== "build" || c.v.lighter || style.id !== "fartlek" || c.fullKm < BASE_ROTATION.minWeekKm) return false;
+  if (c.seed.buildFrom) return c.weekStart < c.seed.buildFrom;
+  return !raceAtOf(c.seed);
+}
+
+/**
+ * The VO2 session of the week (`VO2`), or null: a race plan's build phase (from `buildFrom` to the race phase), every other week
+ * (even weeks out), or base's turn for it (`base`); the biggest rung that fits.
+ */
+function vo2Rung(c: QualityCtx, base = false): Thr | null {
+  const raceAt = raceAtOf(c.seed);
+  if (!c.weekStart || c.v.role !== "build" || c.fullKm < VO2.minWeekKm) return null;
+  if (!base) {
+    if (!raceAt || !c.seed.buildFrom || c.weekStart < c.seed.buildFrom) return null;
+    const wip = wipOf(c.weekStart, raceAt);
+    if (wip <= RACE_PHASE.weeks || wip % 2 !== 0) return null;
+  }
+  const pace = c.seed.refs.thresholdPace ? c.seed.refs.thresholdPace - VO2.fasterSec : null;
+  const workKm = (r: { reps: number; min: number }) => (pace ? (r.reps * r.min * 60) / pace : r.reps * r.min / 4.5);
+  const fit = [...VO2.rungs].reverse().find((r) => workKm(r) <= c.fullKm * VO2.workOfWeek) ?? VO2.rungs[0];
+  return { ...fit, vo2: true };
+}
+
+/** The week's sessions outside the race phase, a race week and a lighter week: the style's steps and ladders. */
+function plainWeek(c: QualityCtx, p: Progress, style: Style): QualityOut {
+  const { seed, v } = c;
   // The step with the most sessions the run days allow and the week holds; else the main ladder alone.
   const steps = style.quality.steps.filter((s) => s.sessions.length > 1 && c.runDays >= s.minDays).sort((a, b) => b.minDays - a.minDays);
   for (const step of steps) {
@@ -212,7 +293,9 @@ export function qualityWeek(c: QualityCtx, p: Progress): QualityOut {
 }
 
 /** The week's quality sessions by how hard they are: hard ones as threshold sessions, controlled ones as undertröskel (in order). */
-export interface QualityOut { thr: Thr[]; sub: Thr | null; short: Thr | null; extra: Thr[]; phased?: WeekShape["phase"] }
+export interface QualityOut { thr: Thr[]; sub: Thr | null; short: Thr | null; extra: Thr[]; phased?: WeekShape["phase"];
+  /** The race phase's threshold maintenance went: the week's run days hold no third key session (`NEXT.secondMinDays`). */
+  went?: "maintenance" }
 function routed(list: { r: Thr; cls: IntensityClass }[], phased?: WeekShape["phase"]): QualityOut {
   const hard = list.filter((x) => x.cls === "hard").map((x) => x.r), soft = list.filter((x) => x.cls !== "hard").map((x) => x.r);
   return { thr: hard, sub: soft[0] ?? null, short: soft[1] ?? null, extra: soft.slice(2), ...(phased ? { phased } : {}) };
@@ -237,7 +320,7 @@ const WARM_COOL: [number, number][] = [[THRESHOLD_WARM_COOL_MIN, THRESHOLD_WARM_
 
 /** A threshold (or undertröskel) session's steps, its warm-up and cool-down shortened when it would be over `maxKm`. */
 function thresholdFor(s: Thr, refs: StepRefs, maxKm: number | null | undefined, sub = false): WorkoutSteps {
-  const make = (cool: number, warm: number) => repsByKm(sub ? subSteps(s, cool, warm) : thresholdSteps(s.reps, s.min, s.rest, cool, warm), refs);
+  const make = (cool: number, warm: number) => (s.vo2 ? vo2Steps(s, refs, cool, warm) : s.focus ? repsByKm(focusSteps(s, s.focus, refs, cool, warm), refs) : repsByKm(sub ? subSteps(s, cool, warm) : thresholdSteps(s.reps, s.min, s.rest, cool, warm), refs));
   let steps = make(THRESHOLD_WARM_COOL_MIN, THRESHOLD_WARM_COOL_MIN);
   for (const [warm, cool] of WARM_COOL) {
     steps = make(cool, warm);
@@ -251,7 +334,7 @@ function thresholdFor(s: Thr, refs: StepRefs, maxKm: number | null | undefined, 
  * the threshold sessions on the run days furthest from the hard days, then easy zone 2 runs share what is
  * left of the week's km (a run too short is dropped; none is longer than the long run).
  */
-export function build(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" | "refs" | "extra">, shape: WeekShape): SuggestItem[] {
+export function build(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" | "qualityDay" | "refs" | "extra">, shape: WeekShape): SuggestItem[] {
   // A run under half a km is no run: a long run squeezed to 0 km by a small lighter week (a beginner's first week) is left
   // out rather than planned, which the server would refuse to save (docs/decisions/fartlek-onboarding.md).
   const items = buildRuns(seed, shape).filter((it) => isTimed(it.type) || it.km >= 0.5);
@@ -269,14 +352,16 @@ export function build(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay
 }
 
 
-function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" | "refs" | "extra">, shape: WeekShape): SuggestItem[] {
+function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" | "qualityDay" | "refs" | "extra">, shape: WeekShape): SuggestItem[] {
   const { days, slots, longDay } = daysOf(seed);
   const items: SuggestItem[] = [];
   const total = half(shape.km);
   const longKm = shape.longKm ?? Math.max(NEXT.easyMinKm, half(total * NEXT.longShare));
   const phaseLong = shape.phase?.long ?? null;
   const longSteps = phaseLong ? phaseLong.steps : shape.tempo ? tempoLong(longKm, shape.tempo) : null;
-  items.push({ date: longDay, type: "long", km: longSteps ? stepsKm(longSteps, seed.refs) : longKm, durationMin: null, steps: longSteps, ...(phaseLong ? { blueprint: phaseLong.blueprint } : {}) });
+  // The spice offers (docs/decisions/fartlek-phased-road.md, step 6): only on an easy long run, never changing it.
+  const offers = !longSteps && shape.spice && longKm >= SPICE.fromKm ? spiceSteps(longKm, shape.spice) : null;
+  items.push({ date: longDay, type: "long", km: longSteps ? stepsKm(longSteps, seed.refs) : longKm, durationMin: null, steps: longSteps, ...(phaseLong ? { blueprint: phaseLong.blueprint } : {}), ...(offers ? { offers } : {}) });
   if (slots.length === 1) return items;
 
   // A quality session's most km: the spike rule, and the room the week leaves (a small week's warm-up and cool-down shorten first).
@@ -289,14 +374,21 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
   const fartlekCap = seed.refs.easyPace ? half((FARTLEK.maxMin * 60) / seed.refs.easyPace) : FARTLEK.fallbackKm;
   const fartlekKm = shape.fartlek && !shape.thr.length && room >= NEXT.easyMinKm
     ? Math.max(NEXT.easyMinKm, Math.min(fartlekCap, room, Math.max(half(room / (otherRuns + 1)), half(room - otherRuns * mostEasy)))) : 0;
-  const quals: (Omit<PhaseItem, "steps"> & { steps: WorkoutSteps | null; date?: ISODate; fartlekKm?: number })[] = [
+  const quals: (Omit<PhaseItem, "steps"> & { steps: WorkoutSteps | null; date?: ISODate; fartlekKm?: number; vo2?: boolean; alt?: WorkoutSteps; focus?: Focus; swap?: WorkoutSteps })[] = [
     ...(shape.phase?.quality ?? []),
     ...(fartlekKm ? [{ steps: null, blueprint: "", fartlekKm }] : []),
-    ...shape.thr.map((s) => ({ steps: thresholdFor(s, seed.refs, qMax), blueprint: "" })),
+    ...shape.thr.map((s) => ({ steps: thresholdFor(s, seed.refs, qMax), blueprint: "", ...(s.vo2 ? { vo2: true, alt: s.alt ? thresholdFor(s.alt, seed.refs, qMax) : undefined } : {}),
+      ...(s.focus ? { focus: s.focus, alt: s.alt ? thresholdFor({ ...s.alt, focus: undefined }, seed.refs, qMax) : undefined, ...(s.focus === "hills" ? { swap: thresholdFor({ ...s, focus: "fartlek" }, seed.refs, qMax) } : {}) } : {}) })),
     ...(shape.sub ? [{ steps: thresholdFor(shape.sub, seed.refs, qMax, true), blueprint: "" }] : []),
     ...(shape.short ? [{ steps: thresholdFor(shape.short, seed.refs, qMax, true), blueprint: "" }] : []),
     ...(shape.extra ?? []).map((x) => ({ steps: thresholdFor(x, seed.refs, qMax, true), blueprint: "" })),
   ].slice(0, Math.max(0, slots.length - 1));
+  // The runner's quality day (settings `qualityDay`, docs/decisions/fartlek-block-planner.md): the week's first quality session without
+  // a day of its own (the threshold session, or a small week's fartlek) goes there, when it is a run day other than the long run's.
+  // The others are then placed around it as around any hard day.
+  const qDay = seed.qualityDay == null ? null : slots.find((d) => weekday(d) === seed.qualityDay && d !== longDay) ?? null;
+  const firstFree = quals.findIndex((q) => !q.date);
+  if (qDay && firstFree >= 0 && !quals.some((q) => q.date === qDay)) quals[firstFree] = { ...quals[firstFree], date: qDay };
   const thr = quals;
   const others = slots.filter((d) => d !== longDay);
   // Days apart around the week: the long run comes back on the same day every week, so a Monday is next to
@@ -368,7 +460,7 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
     if (!q.steps) { used += q.fartlekKm ?? 0; items.push({ date: thrDays[k], type: "fartlek", km: q.fartlekKm ?? 0, durationMin: null, steps: null }); return; }
     const km = stepsKm(q.steps, seed.refs);
     used += km;
-    items.push({ date: thrDays[k], type: "threshold", km, durationMin: null, steps: q.steps, ...(q.blueprint ? { blueprint: q.blueprint } : {}) });
+    items.push({ date: thrDays[k], type: "threshold", km, durationMin: null, steps: q.steps, ...(q.blueprint ? { blueprint: q.blueprint } : {}), ...(q.vo2 ? { vo2: true, alt: q.alt } : {}), ...(q.focus ? { focus: q.focus, alt: q.alt, ...(q.swap ? { swap: q.swap } : {}) } : {}) });
   });
 
   // Zone 2 fills the rest: halves, the last run takes what is left so the week adds up. As few easy runs as
@@ -404,10 +496,30 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
     for (const d of dbl.slice(0, k)) items.push({ date: d, type: "easy", km, durationMin: null, steps: null, double: true });
     rest -= k * km;
   }
+  // The shakeout (`SHAKEOUT`, docs/decisions/fartlek-shakeout.md): on four run days or more, the day before the long run carries a
+  // short easy run and the other easy runs (two or more) split the rest, as long as each of them stays between the floor and `most`. A day before
+  // the long run that the volume alone would leave free comes back as the shakeout.
+  const shakeDay = slots.length > RECOVERY_RUN.maxDays && !shape.phase ? others.find((d) => addDays(d, 1) === longDay && !thrDays.includes(d)) ?? null : null;
+  let shake = 0;
+  if (shakeDay && rest > 0) {
+    const mids = easyDays.filter((d) => d !== shakeDay);
+    const minKm = seed.refs.easyPace ? Math.max(NEXT.easyMinKm, half((SHAKEOUT.minMin * 60) / seed.refs.easyPace)) : NEXT.easyMinKm;
+    const maxKm = seed.refs.easyPace ? Math.max(minKm, half((SHAKEOUT.maxMin * 60) / seed.refs.easyPace)) : SHAKEOUT.fallbackKm;
+    const km = Math.min(maxKm, Math.max(minKm, half(rest * SHAKEOUT.share)));
+    const each = mids.length ? (rest - km) / mids.length : 0;
+    // Only beside two easy runs or more (a lone easy run stays the week's medium-long one), and never on the week's last day
+    // without a run.
+    const runs = new Set([longDay, ...thrDays, ...mids, shakeDay]).size;
+    if (mids.length >= 2 && runs < days.length && each >= Math.max(floor, km) && each <= most) { easyDays = [...mids, shakeDay].sort(); shake = km; }
+  }
   if (easyDays.length) {
-    const each = Math.min(most, half(rest / easyDays.length));
-    easyDays.forEach((d, k) => {
-      const km = k === easyDays.length - 1 ? Math.min(most, r1(rest - each * (easyDays.length - 1))) : each;
+    const plain = easyDays.filter((d) => !(shake && d === shakeDay));
+    const left = rest - shake;
+    const each = Math.min(most, half(left / plain.length));
+    easyDays.forEach((d) => {
+      const k = plain.indexOf(d);
+      if (k < 0) { items.push({ date: d, type: "easy", km: shake, durationMin: null, steps: null, shakeout: true }); return; }
+      const km = k === plain.length - 1 ? Math.min(most, r1(left - each * (plain.length - 1))) : each;
       items.push({ date: d, type: "easy", km, durationMin: null, steps: null });
     });
   }

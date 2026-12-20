@@ -92,7 +92,7 @@ export function Home() {
       {garmin.connected && garmin.daysLeft != null && garmin.daysLeft <= 7 && (
         <Card className="border-warning/40 bg-warning/10 text-sm">
           {garmin.daysLeft < 0 ? t("garmin.keyExpired") : tn("garmin.keyExpiresIn", garmin.daysLeft)}{" "}
-          {t("garmin.keyRenew")} <Link className="underline" to="/settings">{t("nav.settings")}</Link>.
+          {t("garmin.keyRenew")} <Link className="underline" to="/settings/connections">{t("nav.settings")}</Link>.
         </Card>
       )}
       {garmin.connected && garmin.lastError && !sync.error && <ErrorText>{t("garmin.lastSyncFailed", { error: garmin.lastError })}</ErrorText>}
@@ -117,7 +117,7 @@ export function Home() {
               {garmin.connected
                 ? <QuickAction data-tour="home-sync" icon={<SyncIcon />} label={sync.busy ? `${t("garmin.syncing")}…` : t("garmin.syncButton")} disabled={sync.busy} busy={sync.busy}
                     title={t("garmin.lastSync", { ago: fmtAgo(garmin.lastSyncAt) })} onClick={() => sync.run()} />
-                : !demoMode && <QuickLink icon={<WatchIcon />} label={t("home.qa.watch")} to="/settings" />}
+                : !demoMode && <QuickLink icon={<WatchIcon />} label={t("home.qa.watch")} to="/settings/connections" />}
               {doesGym && <QuickLink icon={<GymIcon />} label={t("home.qa.gym")} to="/gym/session" />}
               {!data.pause && <QuickAction icon={<PauseIcon />} label={t("pause.button")} aria-label={t("pause.title")} onClick={() => setPausing({})} />}
             </QuickActions>
@@ -401,8 +401,8 @@ function FirstSteps({ data, light, onLog, sync }: { data: HomeData; light: boole
       {sync
         ? <><BusyButton size="lg" busy={sync.busy} busyLabel={`${t("garmin.syncing")}…`} onClick={() => void sync.run()}>{t("garmin.syncButton")}</BusyButton><button type="button" onClick={onLog} className="block w-full text-center text-sm font-semibold text-primary hover:underline">{t("manual.add")}</button></>
         : light
-        ? <><Button size="lg" onClick={onLog}>{t("manual.add")}</Button><Link to="/settings" className="block text-center text-sm font-semibold text-primary hover:underline">{t("light.connect")}</Link></>
-        : <><Link to="/settings" className={buttonClass("primary", "lg")}>{t("light.connect")}</Link><button type="button" onClick={onLog} className="block w-full text-center text-sm font-semibold text-primary hover:underline">{t("manual.add")}</button></>}
+        ? <><Button size="lg" onClick={onLog}>{t("manual.add")}</Button><Link to="/settings/connections" className="block text-center text-sm font-semibold text-primary hover:underline">{t("light.connect")}</Link></>
+        : <><Link to="/settings/connections" className={buttonClass("primary", "lg")}>{t("light.connect")}</Link><button type="button" onClick={onLog} className="block w-full text-center text-sm font-semibold text-primary hover:underline">{t("manual.add")}</button></>}
     </Card>
   );
 }
@@ -515,7 +515,7 @@ function ThresholdBox({ data, onSaved }: { data: HomeData; onSaved: () => void }
     <div className="mt-4 space-y-1 border-t border-border pt-3 text-sm">
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium">{t("threshold.title")}</span>
-        <Link to="/settings#thresholds" className="text-xs text-muted-foreground hover:underline">{t("common.edit")}</Link>
+        <Link to="/settings/zones#thresholds" className="text-xs text-muted-foreground hover:underline">{t("common.edit")}</Link>
       </div>
       {data.threshold ? (
         <div>{fmt.pace(data.threshold.paceSecPerKm)}{data.threshold.hr && <> · {data.threshold.hr} bpm</>} <span className="text-xs text-muted-foreground">{t("threshold.since", { date: fmtDay(data.threshold.effectiveDate) })}</span></div>

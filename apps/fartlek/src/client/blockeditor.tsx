@@ -4,7 +4,9 @@ import { useFmt } from "./prefs";
 import { Badge, Button, Select, cn } from "./ui";
 import { TYPE_COLOR } from "./bits";
 import { StepsPanel } from "./sessionbuilder";
-import { DayCell, editStep, editType, newEasy, signed, signedInt, SpikeInfo, useDayDrag, Warnings } from "./suggestweek";
+import { tooHeavy, WeekWordText } from "./weekword";
+import { weekWord } from "@/shared/coach";
+import { DayCell, WentLine, editStep, editType, hillsOnTreadmill, hillsToFartlek, newEasy, spiceLong, signedInt, SpikeInfo, useDayDrag, vo2Back, Warnings } from "./suggestweek";
 import { addDays, daysBetween, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { BLOCK, doneKmOf, type BlockEval, type BlockSeed, type PlannedWeek, type WeekRole } from "@/shared/blockplan";
 import { withStrides } from "@/shared/steps";
@@ -143,6 +145,11 @@ function WeekHead({ b, i, ev, plan, deepest, editable, onRemove, compact, label 
   return (
     <div className={cn("flex flex-col gap-1.5 rounded-lg border border-card-edge bg-card shadow-card p-2.5", compact && "border-0 bg-transparent p-0")}>
       {label && <span className="text-[11px] font-semibold uppercase tracking-wide text-signature-foreground">{label}</span>}
+      {b.seed.buildFrom && ws >= b.seed.buildFrom && b.roles[i] === "build"
+        && !b.roles.some((r, j) => j < i && r === "build" && addDays(b.seed.startWeek, j * 7) >= b.seed.buildFrom!) && (
+        // The plan names the start of build (docs/decisions/fartlek-phased-road.md, step 5).
+        <span className="text-xs text-foreground"><b>{t("blk.buildStarts")}</b> {t("blk.buildStartsSub")}</span>
+      )}
       <div className="flex items-start justify-between gap-2">
         <h4 className={cn("font-semibold tabular-nums", compact ? "text-lg" : "text-sm")}>{t("blk.week", { week: weekNumber(ws), dist: fmt.dist(e.km) })}</h4>
         {onRemove && (
@@ -152,7 +159,10 @@ function WeekHead({ b, i, ev, plan, deepest, editable, onRemove, compact, label 
           </button>
         )}
       </div>
-      <span className="text-xs tabular-nums text-muted-foreground">{t("blk.weekSub", { pct: e.growth == null ? "–" : `${signedInt(e.growth * 100)} %`, form: signed(e.low), end: signed(e.form) })}</span>
+      <span className="flex flex-col text-xs tabular-nums text-muted-foreground">
+        <span>{t("blk.weekSub", { pct: e.growth == null ? "–" : `${signedInt(e.growth * 100)} %` })}</span>
+        <WeekWordText formPct={e.formPct} />
+      </span>
       {i === 0 && b.seed.done && (
         // A block from today: the week's km count what was already run in it (docs/decisions/fartlek-skapa-block.md).
         <span className="text-xs tabular-nums text-muted-foreground">{t("blk.weekDone", { done: fmt.dist(doneKmOf(b.seed)), planned: fmt.dist(Math.max(0, e.km - doneKmOf(b.seed))) })}</span>
@@ -170,6 +180,7 @@ function WeekHead({ b, i, ev, plan, deepest, editable, onRemove, compact, label 
         {deepest && <Badge>{t("blk.b.deepest")}</Badge>}
         {plan?.reentry && b.roles[i] === "build" && <Badge>{t("blk.b.reentry")}</Badge>}
       </div>
+      {plan?.went && <WentLine went={plan.went} className="text-xs text-muted-foreground" />}
       {e.longKm > 0 && (
         <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
           {t("next.stat.long")} {fmt.dist(e.longKm)}{e.spikeMax != null && ` · ${t("next.stat.longSub", { max: fmt.dist(e.spikeMax) })}`}
@@ -219,7 +230,10 @@ export function WeekEditor({ b, ev, plan, canResize, canRetype, fillAdded, locke
         onStep={(dir) => b.step(date, (x) => stepItem(x, dir, seed))}
         onRemove={() => b.remove(date)} onAdd={() => b.add(date)}
         onLeft={() => b.swap(date, addDays(date, -1))} onRight={() => b.swap(date, addDays(date, 1))}
-        onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} tall={false} />
+        onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} tall={false}
+        onVo2Back={() => b.step(date, (x) => vo2Back(x, seed.refs))} onSwap={() => b.step(date, (x) => hillsToFartlek(x, seed.refs))}
+        onTreadmill={(on) => b.step(date, (x) => hillsOnTreadmill(x, on))}
+        onSpice={(k) => b.step(date, (x) => spiceLong(x, k, seed.refs))} />
     );
   };
   const head = (i: number, compact?: boolean) => (
@@ -264,12 +278,15 @@ export function WeekEditor({ b, ev, plan, canResize, canRetype, fillAdded, locke
               const top = Math.max(1, ...ev.weeks.map((x) => x.km));
               return (
                 <button key={w.weekStart} type="button" role="tab" aria-selected={i === week} onClick={() => setCur(i)}
+                  aria-label={`${t("plan.weekShort", { week: weekNumber(w.weekStart) })}, ${fmt.dist(w.km)}, ${t(`word.${weekWord(w.formPct)}`)}`}
                   className={cn("flex min-w-14 flex-1 flex-col items-center gap-0.5 rounded-md px-1 py-1", i === week ? "bg-accent text-foreground" : "text-muted-foreground")}>
                   <span className="flex h-9 items-end" aria-hidden>
                     <span className="w-4 rounded-t-sm bg-signature" style={{ height: `${Math.max(3, (w.km / top) * 36)}px`, opacity: b.lighter[i] ? 0.55 : 1 }} />
                   </span>
                   <span className="text-xs font-semibold">{t("plan.weekShort", { week: weekNumber(w.weekStart) })}</span>
                   <span className="text-[11px] tabular-nums">{fmt.dist(w.km)}</span>
+                  {/* A too heavy week gets a mark, a shape and not only a colour, so it is easy to find among the tabs; the tab's label says it in words. */}
+                  <span aria-hidden className={cn("h-3.5 text-[11px] font-bold leading-3.5 text-warning", !tooHeavy(w.formPct) && "invisible")}>!</span>
                 </button>
               );
             })}

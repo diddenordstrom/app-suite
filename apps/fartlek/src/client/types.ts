@@ -12,7 +12,7 @@ import type { ActivityLog, Durability, FuelAdvice } from "@/shared/activitylog";
 import type { CsZones, ThresholdComparison } from "@/shared/criticalspeed";
 import type { Activity, BodyWeight, Block, Checkin, Lap, Msg, PainEntry, Race, Threshold, Wellness, Workout } from "@/shared/types";
 import type { BlockSummary, RaceHints } from "@/shared/blocks";
-import type { QualityView } from "@/shared/nextweek";
+import type { QualityView, SpiceOffer } from "@/shared/nextweek";
 import type { StepMatchResult } from "@/shared/stepmatch";
 import type { StreamSuggestion } from "@/shared/streamsteps";
 import type { CurvePoint, Estimate, Period, TrainingContext } from "@/shared/bestefforts";
@@ -52,6 +52,8 @@ export interface HomeData {
   tooFast: Workout[];
   lowForm: LowFormPlan | null;
   keyFixes: KeyFix[];
+  /** The week's easy long run on an offer week, with the spice choices (docs/decisions/fartlek-phased-road.md, step 6). */
+  spice?: SpiceOffer | null;
   feel: Feel | null;
   bodyBattery: Wellness | null;
   races: (Race & { countdown: Countdown; goalPace: number | null; neededThreshold: number | null; prediction: HomePrediction | null })[];
@@ -67,7 +69,9 @@ export interface HomeData {
   watch: { sent: number[] } | null;
 }
 
-export interface PlanData { today: string; weeks: WeekSummary[]; races: Race[]; blocks: Block[];
+/** A week of the plan, with its form the day after it as a share of fitness (null for a week with nothing done or planned). */
+export type PlanWeek = WeekSummary & { formPct?: number | null };
+export interface PlanData { today: string; weeks: PlanWeek[]; races: Race[]; blocks: Block[];
   /** The race plan's targets for weeks not in a block yet (docs/decisions/fartlek-race-plan-skeleton.md). */
   skeleton?: Record<string, { phase: string; km: number; longKm: number | null }> }
 

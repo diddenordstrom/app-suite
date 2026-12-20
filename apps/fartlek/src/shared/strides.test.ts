@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { plannedLoad } from "./load";
-import { addStrides, NEXT, type SuggestItem, type WeekSeed } from "./nextweek";
+import { addStrides, NEXT, stepsKm, stridesRunKm, type SuggestItem, type WeekSeed } from "./nextweek";
 import { suggestWeek } from "./blockplan";
 import { flattenSteps, parseSteps, resolveTarget, STRIDES, stepsText, stridesOf, withStrides, type StepRefs, type WorkoutSteps } from "./steps";
 
@@ -16,9 +16,9 @@ describe("strides in step text", () => {
     for (const text of ["7 km lugnt, 6x20 s strides / 1 min jogg", "7 km easy, 6x20 s stegringar / 1 min jog"]) {
       const p = parseSteps(text, "metric");
       expect(p.errors).toEqual([]);
-      expect(p.steps).toEqual(withStrides({ km: 7 }));
+      expect(p.steps).toEqual(withStrides({ km: 7 }, 6));
     }
-    expect(stepsText(withStrides({ km: 7 }), "sv", "metric")).toBe("7 km lugnt, 6x20 s strides / 1 min jogg");
+    expect(stepsText(withStrides({ km: 7 }, 6), "sv", "metric")).toBe("7 km lugnt, 6x20 s strides / 1 min jogg");
   });
 
   it("never judges strides and keeps the run before them a run", () => {
@@ -50,7 +50,7 @@ describe("strides in the week suggestion", () => {
     threshold: THR, refs: REFS, crossMin: 0, targetKm: null, backoff: false, longestKm: 12, rung: 0, tempoPace: 275,
   };
 
-  it("ends two easy runs with strides and never the long run", () => {
+  it("ends the first easy runs (NEXT.stridesPerWeek) with strides and never the long run", () => {
     const s = suggestWeek(seed);
     const easy = s.items.filter((i) => i.type === "easy");
     expect(easy.filter((i) => hasStrides(i.steps)).length).toBe(Math.min(NEXT.stridesPerWeek, easy.length));
@@ -67,5 +67,19 @@ describe("strides in the week suggestion", () => {
     expect(stridesOf(items[1].steps)?.reps).toBe(STRIDES.reps);
     expect(items[1].km).toBeLessThanOrEqual(8);
     expect(items[1].km).toBeGreaterThan(7.8);
+  });
+});
+
+describe("strides on a run without steps", () => {
+  it("keep the session's km: the run gives way to the strides and their jogs", () => {
+    const base = stridesRunKm(6, REFS)!;
+    expect(base).toBeLessThan(6);
+    const km = stepsKm(withStrides({ km: base }), REFS);
+    expect(km).toBeLessThanOrEqual(6);
+    expect(km).toBeGreaterThan(5.8);
+  });
+
+  it("leave a run too short for them alone", () => {
+    expect(stridesRunKm(NEXT.easyMinKm, REFS)).toBeNull();
   });
 });

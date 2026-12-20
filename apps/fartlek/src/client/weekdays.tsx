@@ -5,10 +5,10 @@ import type { CrossDay, Settings } from "@/shared/types";
 /*
  * The runner's week in one place (docs/decisions/fartlek-gym-cross-days.md): each weekday is a rest day, a run day, the
  * long-run day, a gym day or a cross-training day with its minutes. Asked as three questions (run days, long run, other training). Used by Skapa block's second step and the settings
- * page; it edits the four settings that hold it (runDays, longRunDay, gymDays, crossDays).
+ * page; it edits the settings that hold it (runDays, longRunDay, qualityDay, gymDays, crossDays).
  */
 
-export type WeekDays = Pick<Settings, "runDays" | "longRunDay" | "gymDays" | "crossDays" | "doubles">;
+export type WeekDays = Pick<Settings, "runDays" | "longRunDay" | "qualityDay" | "gymDays" | "crossDays" | "doubles">;
 type Role = "rest" | "run" | "long" | "gym" | "cross";
 const CROSS_MIN = 45;
 
@@ -39,10 +39,13 @@ export function withRole(v: WeekDays, d: number, role: Role, order: number[]): W
     }
   }
   const is = (r: Role) => order.filter((x) => roles.get(x) === r);
+  const long = is("long")[0];
   return {
     doubles: v.doubles,
     runDays: [...is("run"), ...is("long")].sort(),
-    longRunDay: is("long")[0],
+    longRunDay: long,
+    // The quality day stays only while it is a run day other than the long run's; else Fartlek picks again.
+    qualityDay: v.qualityDay != null && roles.get(v.qualityDay) === "run" ? v.qualityDay : null,
     gymDays: is("gym").sort(),
     crossDays: is("cross").sort((a, b) => a - b).map((x): CrossDay => ({ day: x, min: mins.get(x) ?? CROSS_MIN })),
   };
@@ -75,8 +78,11 @@ function DayChip({ d, on, next, onChange, label, title }: { d: number; on: boole
  * The week as short questions (decided 2026-12-15): which days you run and gym and cross-training days, then which run
  * day is the long run, on a screen of its own where the week is asked in steps. Each day is picked once; a day taken by one question shows dashed in the others.
  */
-/** `part`: the whole week (settings), or one screen of it, the days or the long run (Skapa block, the start wizard). */
-export function WeekDaysEditor({ value, onChange, weekStart, part = "all" }: { value: WeekDays; onChange: (v: WeekDays) => void; weekStart: Settings["weekStart"]; part?: "all" | "days" | "long" }) {
+/**
+ * `part`: the whole week (settings), or one screen of it, the days or the long run (Skapa block, the start wizard). `quality`: ask for the
+ * quality day beside the long run (off in the start wizard, which asks as little as it can; Fartlek picks there).
+ */
+export function WeekDaysEditor({ value, onChange, weekStart, part = "all", quality = true }: { value: WeekDays; onChange: (v: WeekDays) => void; weekStart: Settings["weekStart"]; part?: "all" | "days" | "long"; quality?: boolean }) {
   const order = weekOrder(weekStart);
   const setMin = (d: number, min: number) => onChange({ ...value, crossDays: value.crossDays.map((c) => (c.day === d ? { ...c, min } : c)) });
   const taken = (d: number) => { const r = roleOf(value, d); return r === "rest" ? undefined : t("wd.taken", { role: t(`wd.${r}`).toLowerCase() }); };
@@ -114,6 +120,24 @@ export function WeekDaysEditor({ value, onChange, weekStart, part = "all" }: { v
             );
           })}
         </div>
+      </fieldset>}
+
+      {/* The quality day (docs/decisions/fartlek-block-planner.md): beside the long-run day, a run day other than it, or Fartlek picks. */}
+      {quality && part !== "days" && runs.length > 1 && <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold">{t("wd.quality")}</legend>
+        <div role="radiogroup" aria-label={t("wd.quality")} className="flex flex-wrap gap-1.5 sm:gap-2">
+          {[...runs.filter((d) => d !== value.longRunDay), null].map((d) => {
+            const on = d === value.qualityDay;
+            return (
+              <button key={d ?? "auto"} type="button" role="radio" aria-checked={on} onClick={() => !on && onChange({ ...value, qualityDay: d })}
+                className={cn("h-11 rounded-full px-4 text-sm font-semibold transition-colors", d != null && "capitalize",
+                  on ? "bg-primary text-primary-foreground" : "border border-border text-foreground hover:bg-muted")}>
+                {d == null ? t("wd.qualityAuto") : WEEKDAY_SHORT[d].replace(".", "").slice(0, 3)}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted-foreground">{t("wd.qualityHint")}</p>
       </fieldset>}
 
       {part !== "long" && <fieldset className="space-y-3">

@@ -11,6 +11,7 @@ import { TodaySession, WorkoutRead } from "./workoutview";
 import { locale, t } from "./i18n";
 import type { HomeData } from "./types";
 import { FEELS, type Feel, type KeyFix, type Rebalance, type TooHard } from "@/shared/today";
+import type { Spice, SpiceOffer } from "@/shared/nextweek";
 import { STUDY_URL } from "./suggestweek";
 import { plannedKmOf } from "@/shared/compliance";
 import { KEY_SIGNALS } from "@/shared/recovery";
@@ -51,6 +52,7 @@ export function TodayCard({ data, onChanged, onInjuryPause, signals, className }
         {!offer && data.missed[0] && <Missed key={data.missed[0].workout.id} data={data} onChanged={onChanged} />}
         {!offer && data.lowForm && <LowForm data={data} onChanged={onChanged} />}
         {!offer && data.keyFixes.map((f) => <KeyFixCard key={`${f.kind}-${f.workout.id}`} fix={f} onChanged={onChanged} />)}
+        {!offer && data.spice && <SpiceCard key={data.spice.workout.id} offer={data.spice} onChanged={onChanged} />}
         {!offer && data.tooHard && <TooHardCard key={`${data.tooHard.session.id}-${data.tooHard.step}`} p={data.tooHard} onChanged={onChanged} />}
         {data.tooFast.map((w) => <p key={w.id} className="text-xs text-muted-foreground">{t("today.tooFast", { day: weekdayOf(w.date), session: t(`workout.${w.type}`).toLocaleLowerCase(locale) })}</p>)}
         <div className="mt-auto space-y-3">
@@ -370,6 +372,51 @@ function KeyFixCard({ fix, onChanged }: { fix: KeyFix; onChanged: () => void }) 
         <Button variant="outline" onClick={keep}>{t("today.keepPlan")}</Button>
       </div>
       <ErrorText>{apply.error}</ErrorText>
+    </Suggestion>
+  );
+}
+
+/** A long run's spice once saved (or kept easy) is not offered again, in this browser. */
+const spiceKey = (id: number) => `fartlek.spice.${id}`;
+
+/**
+ * Spice the week's easy long run (docs/decisions/fartlek-phased-road.md, step 6): Progressivt, Snabb avslutning, Kuperat or
+ * Behåll lugnt, each with what it builds. "Behåll lugnt" (or the choice already saved) is preselected; keeping it changes nothing.
+ */
+function SpiceCard({ offer, onChanged }: { offer: SpiceOffer; onChanged: () => void }) {
+  const fmt = useFmt();
+  const current = (offer.workout.focus as Spice | null) ?? null;
+  const [choice, setChoice] = useState<Spice | null>(current);
+  const [done, setDone] = useState(() => { try { return localStorage.getItem(spiceKey(offer.workout.id)) === "1"; } catch { return false; } });
+  const remember = () => { try { localStorage.setItem(spiceKey(offer.workout.id), "1"); } catch { /* the card just comes back */ } setDone(true); };
+  const save = useAction(async () => {
+    if (choice !== current) await api(`/workouts/${offer.workout.id}/spice`, { method: "POST", body: { spice: choice } });
+    remember();
+  }, onChanged);
+  if (done) return null;
+  const title = t("next.spice.title");
+  return (
+    <Suggestion title={title}>
+      <p className="text-xs text-muted-foreground">{t("next.spice.when", { day: weekdayOf(offer.workout.date), km: fmt.dist(offer.km), pace: fmt.pace(offer.mp) })}</p>
+      <div role="radiogroup" aria-label={title} className="space-y-1.5">
+        {([null, "progressive", "fastFinish", "hilly"] as const).map((k) => {
+          const on = choice === k;
+          return (
+            <label key={k ?? "easy"} className={`flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2.5 ${on ? "border-signature bg-signature-soft" : "border-border bg-card hover:bg-accent"}`}>
+              <input type="radio" name={`spice-${offer.workout.id}`} checked={on} onChange={() => setChoice(k)} className="mt-1 size-4 shrink-0 accent-[var(--signature)]" />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">{t(`next.spice.${k ?? "easy"}`)}</span>
+                <span className="block text-xs text-muted-foreground">{t(`next.spice.${k ?? "easy"}Sub`, { km: fmt.dist(offer.fastKm) })}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted-foreground">{t("next.spice.none")}</p>
+      <div className="flex flex-wrap gap-2">
+        <BusyButton busy={save.busy} onClick={() => save.run()}>{t("common.save")}</BusyButton>
+      </div>
+      <ErrorText>{save.error}</ErrorText>
     </Suggestion>
   );
 }

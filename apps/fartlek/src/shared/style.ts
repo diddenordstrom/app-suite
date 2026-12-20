@@ -88,7 +88,8 @@ export const STYLE_FARTLEK: Style = {
   },
   // 4:1 (added 2026-12-13): four build weeks and a lighter one, a five-week block. The ramp spreads the same climb over four weeks,
   // so each step is smaller and form goes a little deeper before the lighter week; the governor's guards hold as in any block.
-  rhythm: { buildWeeks: 3, options: [1, 2, 3, 4] },
+  // 1:1 went 2026-12-20 (docs/decisions/fartlek-phased-road.md): never a block of its own, nor to bring a race in phase.
+  rhythm: { buildWeeks: 3, options: [2, 3, 4] },
 };
 
 /**

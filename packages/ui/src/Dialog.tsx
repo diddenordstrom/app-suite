@@ -18,7 +18,12 @@ export function Dialog({ open, onClose, title, children, className, dismissable 
     if (!open) return;
     // Focus lands on the dialog itself (no ring), not on the first thing in it, unless something inside asked for it.
     if (box.current && !box.current.contains(document.activeElement)) box.current.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && dismissable) onClose(); };
+    // A dialog opened from another one sits after it in <body>; Escape closes only the top one.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !dismissable) return;
+      if ([...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].at(-1) !== box.current) return;
+      onClose();
+    };
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);

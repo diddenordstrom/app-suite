@@ -32,6 +32,7 @@ import { weatherTemps } from "../weather";
 import { HEAT, heatView } from "../../shared/heat";
 import { EASY_MIN } from "../../shared/zones";
 import { qualityView } from "../quality";
+import { spiceOffer } from "../spice";
 import { bidView } from "../reveal";
 import { bestEffortsView, perfData, racePrediction, racePredictions, vo2maxView } from "../performance";
 
@@ -196,6 +197,8 @@ export function overviewRoutes(db: Db) {
         easyPace: stepRefs(ctx, ctx.today).easyPace, thresholdPace: current?.paceSecPerKm ?? null, units: ctx.settings.units, repsByKm: ctx.settings.repsByKm,
         weekStart: ctx.settings.weekStart,
       }),
+      // Spice the week's easy long run (docs/decisions/fartlek-phased-road.md, step 6): an offer, never a change.
+      spice: pauseNow ? null : spiceOffer(ctx, week, lighterNow),
       feel: checkins.find((x) => x.date === ctx.today)?.feel ?? null,
       // Shown as a Garmin info row next to the signals; it doesn't affect today's form.
       bodyBattery: latestW.find((w) => w.bodyBatteryMax != null && daysBetween(w.date, ctx.today) <= 1) ?? null,

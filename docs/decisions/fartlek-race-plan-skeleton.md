@@ -3,7 +3,7 @@ title: Fartlek plans the whole road to an A marathon or half as a skeleton of ph
 summary: An A marathon or half up to 40 (half 20) weeks out gets a race plan, a skeleton of typed weeks (base, build, specific, taper, race, recovery) with a km target for every week to the end of post-race recovery; sessions are still made for the next block only; phase lengths are a function of the weeks to the race; skeleton targets live in their own table and never count as tolerance; built 2026-11-24 from the step-by-step build plan
 type: decision
 status: accepted
-updated: 2026-12-10
+updated: 2026-12-20
 ---
 
 # Fartlek plans the whole road to an A marathon or half as a skeleton of phases, with sessions one block at a time
@@ -14,7 +14,7 @@ Settled with the user on 2026-11-24, as a spec for a build session. It decides i
 
 1. **A skeleton, and one block of sessions at a time.** For the next A race that is a marathon or a half, the plan is a sequence of typed weeks from the next block's first week to the end of the race's recovery weeks. Every week has a phase (`base`, `build`, `specific`, `taper`, `race`, `recovery`), a role (`build`, `lighter`, `taper`, `race`, `recovery`) and a **km target**. Sessions are generated only for the next block (up to 4 weeks, within 8 weeks of the race the two last blocks together, as today). The skeleton is a cheap projection, never a set of sessions.
 2. **Skeleton targets have their own table** (`race_plan_weeks`), never `week_targets`. When a block is created or re-planned, its weeks' `week_targets` are **deleted and inserted again** from the block's computed weeks in the same transaction, and the skeleton weeks after the block are recomputed and replaced in that transaction too. A skeleton week becomes a block week by having its km set to null; from then on its target is the block's. The UI shows skeleton weeks dashed with "~km", block weeks solid.
-3. **Phase lengths by weeks to the race; extra time goes into base.** The engine's taper stays 2 weeks (taper week + race week) and the 2:2 form peak, 3:1 rhythm and race-specific phase logic stay as they are. *Changed 2026-12-10 ([peak week](fartlek-peak-week.md)): the last block is the taper (0:2) and the form peak the 3:1 block before it, so the lighter weeks fall 3, 7, 11 … weeks out.* Phase lengths are a function of the weeks to the race (see [phase lengths](#phase-lengths)); the template the user set: marathon 12 → 2/4/4/2 (base/build/specific/taper), 16 → 4/6/4/2, 20 → 8/6/4/2, 28 → 12/8/6/2; half 8 → 1/3/2/2, 12 → 3/4/3/2, 16 → 5/5/4/2. Cutbacks stay 3:1, counted back from the race by `raceChunks`.
+3. **Phase lengths by weeks to the race; extra time goes into base.** The engine's taper stays 2 weeks (taper week + race week) and the 2:2 form peak, 3:1 rhythm and race-specific phase logic stay as they are. *Changed 2026-12-10 ([peak week](fartlek-peak-week.md)): the last block is the taper (0:2) and the form peak the 3:1 block before it, so the lighter weeks fall 3, 7, 11 … weeks out.* Phase lengths are a function of the weeks to the race (see [phase lengths](#phase-lengths)); the template the user set: marathon 12 → 2/4/4/2 (base/build/specific/taper), 16 → 4/6/4/2, 20 → 8/6/4/2, 28 → 12/8/6/2; half 8 → 1/3/2/2, 12 → 3/4/3/2, 16 → 5/5/4/2. Cutbacks stay 3:1, counted back from the race by `raceChunks`. *Changed 2026-12-20 ([the phased road](fartlek-phased-road.md), not built): taper and specific are always 2 + 6 weeks for both the marathon and the half, the race-specific phase's 8 weeks.*
 4. **The taper stays 2 weeks for now.** Marathon tapers in the books are often 3 weeks (Pfitzinger 3, Higdon 3, Hansons about 10 days); see [open](#open).
 5. **Too little time warns and lowers the goal, never refuses.** Under 12 weeks for a marathon or 8 for a half the plan says so, offers today's prediction as the goal time, and compresses: base first, then build; the specific phase keeps its minimum (marathon 4, half 2) while the weeks allow it, the taper always.
 6. **Falling behind:** the race date is fixed. A miss of up to about a week is absorbed: the plan continues as written and runs are never made up. A break of 8 days or more makes the next block's first week at most 70 % of what the skeleton had for it; only the next block, not blocks planned after it (2026-12-10: a block after a whole week of planned runs counts no break, see below). The skeleton is recomputed from **actual** training each time a block is generated, and planned weeks (skeleton or block) never count as proven tolerance in that computation.
@@ -43,7 +43,7 @@ Settled with the user on 2026-11-24, as a spec for a build session. It decides i
 ## Open
 
 - **Research whether the marathon taper should be 3 weeks** (todo). Pfitzinger and Higdon taper 3 weeks, Hansons about 10 days, Bosquet 2007 found 8–14 days best across sports. No change now; if it changes, `TAPER_WEEKS` (`TAPER.weeks` in shared/tuning.ts since 2026-12-07), `raceChunks` (the peak block would be 1:3 or 2:3), `RACE_PLAN.taperWeeks` and the `PHASE_SCHEDULE` rows move together.
-- **The specific phase and the race-specific phase window differ for marathon plans of 12–23 weeks.** The skeleton's `specific` phase is 4 weeks there (the template), but `RACE_PHASE.weeks` (8, so 6 weeks before the taper) puts race-pace blueprints in the last two `build` weeks as well. Kept on purpose (the decision says the race phase stays as it is); the road marks where race pace starts. Whether the two should be one number is open.
+- *Closed 2026-12-20 ([the phased road](fartlek-phased-road.md), step 3): specific is 6 weeks for both distances, so it and `RACE_PHASE.weeks` agree.* **The specific phase and the race-specific phase window differ for marathon plans of 12–23 weeks.** The skeleton's `specific` phase is 4 weeks there (the template), but `RACE_PHASE.weeks` (8, so 6 weeks before the taper) puts race-pace blueprints in the last two `build` weeks as well. Kept on purpose (the decision says the race phase stays as it is); the road marks where race pace starts. Whether the two should be one number is open.
 - **Base and build differ only in name and block kind** in v1: the same engine makes their sessions. The general build with faster sessions (todo 2 in [race-specific phase](fartlek-race-specific-phase.md)) would give `build` its own content.
 - **Fitness on race day for the whole road.** The skeleton has km, not sessions, so the fitness projection still ends where the planned sessions end (`planEnd`, capped at 200 days). A km-to-load estimate could extend it later.
 - **The phase-length rule** (anchors, steps of 4 weeks) gives a base one week shorter at 24, 28 (marathon) and 12, 16 (half) than at the week before, because specific and build grow there. Harmless; tune once scenarios run.
@@ -54,8 +54,10 @@ Counted from the race back: the taper (2 weeks, the race week included), the spe
 
 | | anchor | specific | build | base at least | minimum weeks | ideal |
 |---|---|---|---|---|---|---|
-| Marathon | 20 | 4–6 | 6–8 | 2 | 12 | 16–18 |
-| Half | 8 | 2–4 | 3–5 | 1 | 8 | 10–12 |
+| Marathon | 20 | 6 | 6–8 | 2 | 12 | 16–18 |
+| Half | 8 | 6 | 3–5 | 1 | 8 | 10–12 |
+
+*Since 2026-12-20 ([the phased road](fartlek-phased-road.md), step 3) specific is a fixed 6 weeks (4–6 and 2–4 before), so taper and specific are the 8-week template; only build grows with `step`. Too few weeks shorten base, then build; under 8 weeks the plan takes the template's last weeks. The minimum weeks (the "short" note) are unchanged.*
 
 For `n` weeks to the race (race week included), `step = floor((n − anchor) / 4)`:
 

@@ -20,6 +20,11 @@ export interface Settings {
   runDays: number[];
   /** Day the long run goes on, 0 = Sunday. A preference: when it isn't a run day, the last run day is used. */
   longRunDay: number;
+  /**
+   * The day the week's threshold session goes on, 0 = Sunday; null = Fartlek picks (the run day furthest from the hard days).
+   * A preference like the long-run day: when it isn't a run day, or is the long run's day, Fartlek picks (docs/decisions/fartlek-block-planner.md).
+   */
+  qualityDay: number | null;
   /** Days the runner gyms (docs/decisions/fartlek-gym-cross-days.md): Skapa block puts gym there and no run. Asked in the block planner. */
   gymDays: number[];
   /** Days and minutes of other sport (swimming, cycling), placed like gym. */
@@ -59,6 +64,7 @@ export const DEFAULT_SETTINGS: Settings = {
   timezone: "UTC",
   runDays: [2, 4, 6, 0],
   longRunDay: 0,
+  qualityDay: null,
   gymDays: [],
   crossDays: [],
   doubles: "off",
@@ -82,6 +88,7 @@ export function parseSettings(input: unknown): Settings | null {
   try { new Intl.DateTimeFormat("en", { timeZone: s.timezone }); } catch { return null; }
   if (!Array.isArray(s.runDays) || !s.runDays.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) return null;
   if (!Number.isInteger(s.longRunDay) || (s.longRunDay as number) < 0 || (s.longRunDay as number) > 6) return null;
+  if (s.qualityDay !== null && !isDay(s.qualityDay)) return null;
   if (!Array.isArray(s.gymDays) || !s.gymDays.every(isDay)) return null;
   if (!Array.isArray(s.crossDays) || !s.crossDays.every((c) => c && typeof c === "object" && isDay(c.day) && Number.isInteger(c.min) && c.min >= 5 && c.min <= 600)) return null;
   if (s.doubles !== "off" && s.doubles !== "gym" && s.doubles !== "all" && s.doubles !== "runs") return null;
@@ -101,6 +108,7 @@ export function parseSettings(input: unknown): Settings | null {
     timezone: s.timezone,
     runDays: [...new Set(s.runDays as number[])].sort(),
     longRunDay: s.longRunDay as number,
+    qualityDay: s.qualityDay as number | null,
     gymDays: [...new Set(s.gymDays as number[])].sort(),
     crossDays: [...cross.values()].sort((a, b) => a.day - b.day),
     doubles: s.doubles,
@@ -195,6 +203,10 @@ export interface Workout {
   steps: WorkoutSteps | null;
   /** Race-phase blueprint tag such as `mp-long#2` (`h` after the step = held); null for any other session. */
   blueprint: string | null;
+  /** A base week's rotating quality session (docs/decisions/fartlek-phased-road.md, step 5); null for any other. */
+  focus?: "tempo" | "fartlek" | "hills" | "progressive" | "fastFinish" | "hilly" | null;
+  /** Hill repeats on a treadmill at a 6–8 % incline (focus "hills"): the same reps. */
+  treadmill?: boolean;
 }
 
 export interface Race {

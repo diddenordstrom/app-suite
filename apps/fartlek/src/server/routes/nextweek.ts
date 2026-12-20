@@ -11,10 +11,11 @@ import { crossLoadPerDay } from "../../shared/coach";
 import { addLoad, plannedDayLoad, pmc, type DayLoad } from "../../shared/load";
 import { asWeekSuggestion, suggestWeek, weekAsBlock } from "../../shared/blockplan";
 import { planRange } from "../../shared/planrange";
-import { daysAdvice, extraDaysOf, formHeavy, isTimed, NEXT, rungBefore, subRungBefore, shortRungBefore, type BackoffWhy, type ExtraDays, type PastWeek, type SuggestItem, type SuggestType, type WeekSeed } from "../../shared/nextweek";
+import { daysAdvice, extraDaysOf, formHeavy, isTimed, NEXT, type Focus, type Spice, rungBefore, subRungBefore, shortRungBefore, type BackoffWhy, type ExtraDays, type PastWeek, type SuggestItem, type SuggestType, type WeekSeed } from "../../shared/nextweek";
 import { backOffNow, injuryNow, phaseRaceIn, phaseView, racePaceGate, racePaceView } from "../racephase";
-import { BLUEPRINTS, entryStep, parseBlueprintTag, stepFor } from "../../shared/blueprints";
-import type { PhaseSeed } from "../../shared/racephase";
+import { buildFromOf, planRaceFor } from "../raceplan";
+import { BLUEPRINTS, calendarStep, entryStep, parseBlueprintTag } from "../../shared/blueprints";
+import { RACE_PHASE, wipOf, type PhaseSeed } from "../../shared/racephase";
 import { parseSteps, plannedFromSteps, stepsText, type WorkoutSteps } from "../../shared/steps";
 import { goalPace } from "../../shared/recovery";
 import { thresholdOn } from "../../shared/threshold";
@@ -93,9 +94,10 @@ export function seedFor(ctx: Ctx, weekStart: ISODate, o: { formOverTarget?: bool
   // After a race of 10 km+ the week is a recovery week (docs/decisions/fartlek-post-race-recovery.md); the race is not the long run to step from.
   const rec = recoveryRaceFor(ctx, weekStart);
   const recovery = rec ? { date: rec.date, distanceKm: rec.distanceKm, priority: rec.priority, peakKm: rec.peakKm } : null;
+  const pr = planRaceFor(ctx, weekStart);
   return {
-    weekStart, ctl: seed.ctl, atl: seed.atl, kmBefore: past.slice(-3).map((w) => w.km), past,
-    runDays: runDaysOf(ctx.settings), longRunDay: ctx.settings.longRunDay,
+    weekStart, rotate: true, ...(pr ? { buildFrom: buildFromOf(ctx, pr, weekStart) } : {}), ctl: seed.ctl, atl: seed.atl, kmBefore: past.slice(-3).map((w) => w.km), past,
+    runDays: runDaysOf(ctx.settings), longRunDay: ctx.settings.longRunDay, qualityDay: ctx.settings.qualityDay,
     threshold: thr, refs: stepRefs(ctx, ctx.today), crossMin, extra,
     targetKm: target?.km ?? null, backoff: backoffWhy != null, backoffWhy, hardBefore, toleranceKm,
     ...keySessionSeed(ctx, weekStart, { weeks: o.weeks, toleranceKm }),
@@ -120,6 +122,16 @@ export function runDaysOf(s: Settings): number[] {
   return left.length ? left : s.runDays;
 }
 
+/** Marathon pace for a long run's faster finish and spice (`Shape.tempo`, `SPICE`): from the A race's goal, else from threshold. */
+export function tempoPaceFor(ctx: Ctx, weekStart: ISODate): number | null {
+  const T = NEXT.tempo;
+  const race = repo.listRaces(ctx.db, ctx.userId)
+    .filter((r) => r.priority === "A" && r.goalSeconds != null && r.date > weekStart && r.date <= addDays(weekStart, 7 * T.raceWeeks))
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  const thr = thresholdOn(ctx.thresholds, ctx.today);
+  return race ? goalPace(race.goalSeconds!, race.distanceKm) + T.racePlus : thr?.paceSecPerKm != null ? mpFromThreshold(thr.paceSecPerKm) : null;
+}
+
 /**
  * What the key sessions step up from: the longest run of the 30 days before the week, the threshold rung
  * after the last threshold session before it that was run or is still to run (`rungBefore`), and the
@@ -128,19 +140,19 @@ export function runDaysOf(s: Settings): number[] {
 export function keySessionSeed(ctx: Ctx, weekStart: ISODate, o: { weeks?: number; toleranceKm?: number } = {}): Pick<WeekSeed, "longestKm" | "rung" | "subRung" | "shortRung" | "tempoPace" | "phase"> {
   const dayBefore = addDays(weekStart, -1);
   const sessions = weekSummaries(ctx, addDays(weekStart, -7 * PAST_WEEKS), dayBefore).flatMap((w) => w.sessions);
-  const T = NEXT.tempo;
-  const race = repo.listRaces(ctx.db, ctx.userId)
-    .filter((r) => r.priority === "A" && r.goalSeconds != null && r.date > weekStart && r.date <= addDays(weekStart, 7 * T.raceWeeks))
-    .sort((a, b) => a.date.localeCompare(b.date))[0];
   const thr = thresholdOn(ctx.thresholds, ctx.today);
-  const tempoPace = race ? goalPace(race.goalSeconds!, race.distanceKm) + T.racePlus : thr?.paceSecPerKm != null ? mpFromThreshold(thr.paceSecPerKm) : null;
+  const tempoPace = tempoPaceFor(ctx, weekStart);
   // The race-specific phase: the paces and where each blueprint stands, from what was done before the week.
   const ph = phaseRaceIn(ctx, weekStart, o.weeks ?? 1);
   let phase: PhaseSeed | undefined;
   if (ph) {
     const paces = racePaceView(ctx, ph).paces;
+    // Each blueprint's step follows the calendar from the phase's first week (docs/decisions/fartlek-phased-road.md, step 4): the
+    // plan's first week when it started inside the phase, else 8 weeks out. A missed session is dropped, not repeated.
+    const planFrom = repo.planWeeksOf(ctx.db, ctx.userId, ph.race.id)[0]?.weekStart ?? weekStart;
+    const fromWip = Math.min(RACE_PHASE.weeks, wipOf(planFrom < weekStart ? planFrom : weekStart, ph.race.date));
     const steps = Object.fromEntries(BLUEPRINTS.filter((b) => b.race === ph.kind)
-      .map((b) => [b.id, stepFor(sessions, b.id, weekStart, entryStep(b, o.toleranceKm ?? 0))])) as PhaseSeed["steps"];
+      .map((b) => [b.id, calendarStep(ph.kind, b.id, ph.wip, fromWip, entryStep(b, o.toleranceKm ?? 0))])) as PhaseSeed["steps"];
     phase = { race: { date: ph.race.date, kind: ph.kind }, paces: { mp: paces.mp, hmp: paces.hmp }, paceSource: paces.source, steps, backOff: backOffNow(ctx, sessions), injury: injuryNow(ctx) != null };
   }
   return { longestKm: longestRun(ctx, spikeFrom(ctx, weekStart), dayBefore), rung: rungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), subRung: subRungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), shortRung: shortRungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), tempoPace, ...(phase ? { phase } : {}) };
@@ -181,7 +193,15 @@ export function parseItems(ctx: Ctx, raw: unknown, weekStart: ISODate, label = "
     const type = oneOf(x.type, TYPES, `${label}[${i}].type`);
     if (type === "cross" || type === "strength") return { date: d, type, km: 0, durationMin: num(x.durationMin, `${label}[${i}].durationMin`, 5, 600), steps: null };
     const steps = x.steps != null ? stepsParam(x.steps, ctx) : null;
-    return { date: d, type, km: num(x.km, `${label}[${i}].km`, 0.5, 200), durationMin: null, steps, ...blueprintOf(x.blueprint, `${label}[${i}].blueprint`) };
+    // VO2 intervals are a threshold session to the engine and saved as intervals (docs/decisions/fartlek-vo2-intervals.md).
+    const vo2 = type === "threshold" && x.vo2 === true ? { vo2: true } : {};
+    // A base week's rotating session (docs/decisions/fartlek-phased-road.md, step 5): its kind is kept so the plan can say what it builds.
+    const focus = type === "threshold" && !x.vo2 && (x.focus === "tempo" || x.focus === "fartlek" || x.focus === "hills") ? { focus: x.focus as Focus } : {};
+    // A long run's spice (step 6): kept so the plan can say what it builds.
+    // Hill repeats on a treadmill keep their focus and reps; only the place changes.
+    const treadmill = focus.focus === "hills" && x.treadmill === true ? { treadmill: true } : {};
+    const spice = type === "long" && (x.spice === "progressive" || x.spice === "fastFinish" || x.spice === "hilly") ? { spice: x.spice as Spice } : {};
+    return { date: d, type, km: num(x.km, `${label}[${i}].km`, 0.5, 200), durationMin: null, steps, ...vo2, ...focus, ...treadmill, ...spice, ...blueprintOf(x.blueprint, `${label}[${i}].blueprint`) };
   });
 }
 
@@ -190,7 +210,9 @@ export function insertItems(tx: Tx, ctx: Ctx, items: SuggestItem[]): number[] {
   return items.map((it) => {
     const amount = it.steps ? plannedFromSteps(it.steps, stepRefs(ctx, it.date)) : { distanceKm: isTimed(it.type) ? null : it.km, durationMin: it.durationMin };
     return tx.insert(t.workouts).values({
-      userId: ctx.userId, date: it.date, type: it.type, ...amount, zone2: false, steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null,
+      // Hill repeats are saved as intervals and a fartlek as fartlek; the engine reads them back by their focus.
+      userId: ctx.userId, date: it.date, type: it.vo2 || it.focus === "hills" ? "intervals" : it.focus === "fartlek" ? "fartlek" : it.type, ...amount, zone2: false,
+      steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null, focus: it.focus ?? it.spice ?? null, treadmill: !!it.treadmill && it.focus === "hills",
     }).returning().get().id;
   });
 }

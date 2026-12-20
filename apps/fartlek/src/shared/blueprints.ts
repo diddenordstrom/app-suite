@@ -287,6 +287,21 @@ export function stepFor(sessions: SessionView[], id: BlueprintId, before: ISODat
   return Math.min(last.tag.step + (advance ? 1 : 0), blueprintById(id).steps.length - 1);
 }
 
+/**
+ * The step of blueprint `id` in the week `wip` weeks out, by the calendar (docs/decisions/fartlek-phased-road.md, step 4): `entry`
+ * plus the weeks of the schedule from the phase's first week (`fromWip`, at most RACE_PHASE.weeks) to the week before this one
+ * that hold it at full size. What was run doesn't move it: a missed session is dropped, never repeated, so the template keeps to
+ * the calendar and lands where it should on race day. Replaces `stepFor` in the phase.
+ */
+export function calendarStep(kind: "marathon" | "half", id: BlueprintId, wip: number, fromWip: number, entry: number): number {
+  let n = 0;
+  for (let w = Math.min(fromWip, RACE_PHASE.weeks); w > wip; w--) {
+    const row = PHASE_SCHEDULE[kind][w];
+    for (const s of [row?.long, row?.quality]) if (s?.id === id && s.held == null) n++;
+  }
+  return Math.min(entry + n, blueprintById(id).steps.length - 1);
+}
+
 /* ---------- The phase week by week ---------- */
 
 /**

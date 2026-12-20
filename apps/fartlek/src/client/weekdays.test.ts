@@ -3,12 +3,12 @@ import { roleOf, toggleDay, weekOrder, withRole, type WeekDays } from "./weekday
 
 const order = weekOrder("monday");
 // Runs Tue, Thu, Sat and a Sunday long run.
-const week: WeekDays = { runDays: [0, 2, 4, 6], longRunDay: 0, gymDays: [], crossDays: [], doubles: "off" };
+const week: WeekDays = { runDays: [0, 2, 4, 6], longRunDay: 0, qualityDay: null, gymDays: [], crossDays: [], doubles: "off" };
 
 describe("withRole", () => {
   it("makes a run day a gym or cross-training day, never both a run and gym", () => {
     const v = withRole(withRole(week, 1, "gym", order)!, 4, "cross", order)!;
-    expect(v).toEqual({ doubles: "off", runDays: [0, 2, 6], longRunDay: 0, gymDays: [1], crossDays: [{ day: 4, min: 45 }] });
+    expect(v).toEqual({ doubles: "off", runDays: [0, 2, 6], longRunDay: 0, qualityDay: null, gymDays: [1], crossDays: [{ day: 4, min: 45 }] });
     expect(roleOf(v, 4)).toBe("cross");
     expect(roleOf(v, 3)).toBe("rest");
   });
@@ -50,5 +50,17 @@ describe("toggleDay", () => {
     expect(toggleDay(v, 1, "run", order)).toBeNull();
     expect(toggleDay(v, 1, "cross", order)).toBeNull();
     expect(toggleDay(v, 1, "gym", order)!.gymDays).toEqual([]);
+  });
+});
+
+describe("the quality day", () => {
+  it("stays while it is a run day other than the long run's, and is let go otherwise", () => {
+    const q = { ...week, qualityDay: 4 };
+    // Moving the long run elsewhere keeps it.
+    expect(withRole(q, 6, "long", order)!.qualityDay).toBe(4);
+    // Making it the long run's day, or a rest or gym day, lets Fartlek pick again.
+    expect(withRole(q, 4, "long", order)!.qualityDay).toBeNull();
+    expect(withRole(q, 4, "rest", order)!.qualityDay).toBeNull();
+    expect(withRole(q, 4, "gym", order)!.qualityDay).toBeNull();
   });
 });

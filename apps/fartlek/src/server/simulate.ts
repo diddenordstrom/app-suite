@@ -28,6 +28,8 @@ export interface SimInput {
   history: number[];
   runDays?: number[];
   longRunDay?: number;
+  /** The quality day (settings `qualityDay`, 0 = Sunday); none by default. */
+  qualityDay?: number;
   gymDays?: number[];
   crossDays?: CrossDay[];
   doubles?: "off" | "gym" | "all" | "runs";
@@ -41,7 +43,7 @@ export interface SimInput {
   /** Weeks to plan without a race (default 12). */
   weeks?: number;
   /** The rhythm asked for where no race decides it. */
-  rhythm?: "1:1" | "2:1" | "3:1";
+  rhythm?: "2:1" | "3:1";
   /** The answer to the race-pace question of the race-specific phase. */
   racePace?: "prediction" | "goal";
   /** Say yes to "add a run day" (the first day offered, or doubles when that is all it offers). */
@@ -123,6 +125,10 @@ const code = (it: SuggestItem) => {
   const mark = it.double ? "²" : "";
   if (it.type === "strength") return `G${it.durationMin}`;
   if (it.type === "cross") return `X${it.durationMin}`;
+  if (it.type === "threshold" && it.vo2) {
+    const reps = it.steps?.items.find((x) => x.kind === "repeat");
+    return `V${it.km}${reps?.kind === "repeat" ? `[${reps.times}x${reps.work.min}]` : ""}${mark}`;
+  }
   if (it.type === "threshold") {
     const reps = thresholdReps(it.steps);
     const what = it.blueprint ? it.blueprint.split(":")[0] : reps ? `${reps.reps}x${Math.round(reps.min)}` : "";
@@ -165,7 +171,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
   const runDays = input.runDays ?? [2, 4, 6, 0], longRunDay = input.longRunDay ?? 0;
   const thr = input.threshold ?? { pace: 270, hr: 170 };
   const settings = await get<Record<string, unknown>>("/api/settings");
-  await send("/api/settings", { ...settings, runDays, longRunDay, gymDays: input.gymDays ?? [], crossDays: input.crossDays ?? [], doubles: input.doubles ?? "off", maxHr: input.maxHr ?? null, approach: input.approach ?? "normal", style: input.style ?? "fartlek" }, "PUT");
+  await send("/api/settings", { ...settings, runDays, longRunDay, gymDays: input.gymDays ?? [], crossDays: input.crossDays ?? [], doubles: input.doubles ?? "off", ...(input.qualityDay != null ? { qualityDay: input.qualityDay } : {}), maxHr: input.maxHr ?? null, approach: input.approach ?? "normal", style: input.style ?? "fartlek" }, "PUT");
   for (const p of input.away ?? []) await send("/api/away", p);
   if (input.tuning) await send("/api/admin/tuning", { values: input.tuning }, "PUT");
   await send("/api/thresholds", { effectiveDate: addDays(start, -400), paceSecPerKm: thr.pace, hr: thr.hr });
@@ -211,7 +217,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
   while (blockStart <= end && weeks.length < MAX_WEEKS) {
     if (input.follow !== false) today = addDays(blockStart, -1);
     const rhythm = input.rhythm ?? "3:1";
-    const size = rhythm === "1:1" ? 2 : rhythm === "2:1" ? 3 : 4;
+    const size = rhythm === "2:1" ? 3 : 4;
     let s = await get<Sug>(`/api/plan/block-suggest?startWeek=${blockStart}&weeks=${size}&rhythm=${rhythm}`);
     if (!s.ok) { notes.push(`${blockStart}: refused (${s.reason})`); break; }
     road ??= s.road;
@@ -289,7 +295,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
         const km = kmOf(w);
         if (km <= 0) continue;
         if (input.miss && ++planned % input.miss.every === 0) { if (wk) wk.missed++; continue; }
-        const kind = w.type === "long" ? "long" : w.type === "threshold" ? "threshold" : "easy";
+        const kind = w.type === "long" ? "long" : w.type === "threshold" || w.type === "intervals" ? "threshold" : "easy";
         run(w.date, kind, km, secsFor({ type: kind, km, steps: w.steps }), hr[kind]);
         if (wk) wk.runKm = r1((wk.runKm ?? 0) + km);
         if (kind === "long" && input.pain && ++longs % input.pain.everyLong === 1 % input.pain.everyLong) {
@@ -331,7 +337,7 @@ export function simText(r: SimResult, verbose = false): string {
     "", head, ...lines,
     ...(r.notes.length ? ["", ...r.notes.map((x) => `note: ${x}`)] : []),
     ...(verbose ? ["", ...r.blocks.flatMap((b) => [`block ${b.start}: ${b.chosen} · tolerance ${b.tolerance} · before ${b.kmBefore.join(" ")} · form ${b.form}`, ...b.tries.map((t) => `  ${t}`)])] : []),
-    "", "E easy (s: strides) · L long · T threshold [reps or race-phase blueprint] · G gym · X cross-training · ² double",
+    "", "E easy (s: strides) · L long · V VO2 intervals · T threshold [reps or race-phase blueprint] · G gym · X cross-training · ² double",
   ].join("\n");
 }
 
