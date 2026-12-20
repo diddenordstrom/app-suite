@@ -1,6 +1,6 @@
 ---
 title: Fartlek's road to a race: base until 8 weeks out, then a fixed 6 + 2 template, with B and C races fitted into the rhythm
-summary: An A race in the window decides the plan without asking; outside it the runner is in base, which builds volume with rotating quality and a long run that can be spiced up (progressive, fast finish or hilly); the threshold ladder climbs in base and build and is held in the specific phase; the last 8 weeks are a fixed template (6 specific, 2 taper) planned out in full, a miss is dropped by priority, never moved; blocks are only brought in phase with the race at the template's start; a B race lands on a lighter week, a C race is a key session
+summary: An A race in the window decides the plan without asking; outside it the runner is in base, which builds volume with rotating quality (VO2 included); build is named, with the threshold ladder and VO2 every other week, and a long run that can be spiced up (progressive, fast finish or hilly); the threshold ladder climbs in base and build and is held in the specific phase; the last 8 weeks are a fixed template (6 specific, 2 taper) planned out in full, a miss is dropped by priority, never moved; blocks are only brought in phase with the race at the template's start; a B race lands on a lighter week, a C race is a key session
 type: decision
 status: accepted
 updated: 2026-12-20
@@ -39,13 +39,15 @@ Taper and specific together are **always 8 weeks**, the weeks the race-specific 
 ### 3. Base: volume first, quality rotates
 
 - The aim of base is **building volume**, with a few faster sessions.
-- **Quality rotates** between threshold, tempo, fartlek and hill repeats instead of only the threshold ladder. Base and build get their own content (the general build left as todo in [race-specific phase](fartlek-race-specific-phase.md)).
+- **Quality rotates** between threshold, tempo, fartlek, hill repeats and VO2max intervals instead of only the threshold ladder. VO2 comes in a smaller dose, about once a block. A runner with no A race is in base for good, so without VO2 in the rotation they would run threshold forever (today a runner outside a race plan never gets VO2).
+- **Build has its own content** (the general build left as todo in [race-specific phase](fartlek-race-specific-phase.md)): the threshold ladder climbs, VO2max intervals come every other week, and the long run grows (the marathon's 40 % share and the long-run track, as today). The plan says when build starts ("Nu börjar uppbyggnaden: snabbare pass och längre långpass").
 - **Spice up the long run.** The long run is easy by default. Every other build week in base and build, Idag or the plan offers to spice it up, as a choice: *Progressivt* (the last third stepping down towards marathon pace), *Snabb avslutning* (the last 2–4 km at marathon pace), *Kuperat* or *Behåll lugnt*. Each choice says in one line what it builds.
 - **Hills for everyone.** "Kuperat" is always offered and hill repeats are planned for every runner: a runner without hills nearby can drive to one. Hill repeats can be swapped for fartlek or a treadmill on an incline, and the session says what the hills were for.
 
 ### 4. The threshold ladder
 
-- **Climbs in base and build**, as today; VO2max intervals every other build week ([VO2 intervals](fartlek-vo2-intervals.md)) stay.
+- **Climbs in base and build.** In base it is one of the rotating sessions, so it climbs more slowly there; in build it is the main session.
+- **VO2max intervals every other week follow the build phase**, not the weeks to the race (20–9 out in [VO2 intervals](fartlek-vo2-intervals.md)), so the change of character has one boundary the plan can name.
 - **Held in the specific phase:** the top rung reached, every other week, as maintenance. It never climbs there, and it is no longer removed under 60 km a week. It is third in the priority list (6), so a week that can't hold it drops it first among the key sessions.
 
 ### 5. The specific phase is a fixed template
@@ -99,6 +101,8 @@ It takes the place of the week's quality session. No taper, no recovery, the blo
 - **Keeping blocks in the race's rhythm from the start** (`farRhythm`). It cost a short block up front and another after every miss.
 - **The threshold ladder in the specific phase.** Six weeks give it three or four sessions, half the ladder, and the phase is for marathon pace.
 - **Repeating a missed step** in the specific phase. The race date is fixed, so a template that slides lands short.
+- **Merging build into base** (base, then specific, then taper). What the runner runs would barely change, since VO2 and the long-run track are already timed from the race, but the sessions would change character with nothing in the plan saying why. A named build phase teaches.
+- **No VO2 in base.** A runner without an A race would never get it.
 - **Offering hills only to runners whose runs are hilly** (read from elevation). Anyone can get to a hill, so it is always offered.
 
 ## Open
