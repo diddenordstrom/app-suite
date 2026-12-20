@@ -17,7 +17,8 @@ import { Compare } from "./pages/Compare";
 import { Activities, ActivityPage } from "./pages/Activities";
 import { Stats } from "./pages/Stats";
 import { Wrapped } from "./pages/Wrapped";
-import { Settings } from "./pages/Settings";
+import { Settings, SettingsSection } from "./pages/Settings";
+import { PaceCalculator, Tools } from "./pages/Tools";
 import { Gym } from "./pages/Gym";
 import { GymHistory } from "./pages/GymHistory";
 import { GymRoutines } from "./pages/GymRoutines";
@@ -70,6 +71,9 @@ export const routes: RouteObject[] = [{
     { path: "/stats", element: <Stats /> },
     { path: "/trends", element: <TrendsRedirect /> },
     { path: "/settings", element: <Settings /> },
+    { path: "/settings/:section", element: <SettingsSection /> },
+    { path: "/tools", element: <Tools /> },
+    { path: "/tools/pace", element: <PaceCalculator /> },
     { path: "/gym", element: <GymRoutines /> },
     { path: "/gym/history", element: <GymHistory /> },
     { path: "/gym/stats", element: <GymStats /> },
@@ -81,8 +85,9 @@ export const routes: RouteObject[] = [{
 
 export function App() {
   const { user, loading, devMode, demoMode, logout } = useAuth();
+  const { pathname } = useLocation();
   if (loading) return null; // a split second before sign-in is known; the page skeletons take over after
-  if (!user) return <SignIn />;
+  if (!user) return isPublic(pathname) ? <PublicShell /> : <SignIn />;
   return (
     <SettingsProvider>
     <SyncProvider enabled={!demoMode}>
@@ -135,6 +140,22 @@ function useNewUntilSeen(path: string): boolean {
 
 function NotFound() {
   return <p className="text-muted-foreground">{t("app.notFound")}</p>;
+}
+
+/** Pages anyone may open without signing in: the calculators (docs/decisions/fartlek-calculators.md). */
+const isPublic = (path: string) => path === "/tools" || path.startsWith("/tools/");
+
+/** The calculators for a visitor: the mark, a sign-in link and the page, without the app's nav or settings. */
+function PublicShell() {
+  return (
+    <div className="min-h-dvh">
+      <header className="flex h-14 items-center justify-between border-b border-border px-4">
+        <a href="/tools" className="flex items-center gap-2 font-semibold"><Logo className="size-7" />Fartlek</a>
+        <a href="/api/auth/login" className="inline-flex min-h-11 items-center text-[15px] font-medium text-primary hover:underline">{t("tools.signIn")}</a>
+      </header>
+      <main className="px-4 py-5"><Outlet /></main>
+    </div>
+  );
 }
 
 function SignIn() {

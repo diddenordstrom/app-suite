@@ -36,7 +36,7 @@ export function WatchAddOnHint({ className = "" }: { className?: string }) {
   if (demoMode) return null;
   return (
     <span className={`text-xs text-muted-foreground ${className}`}>
-      {t("addons.watchHint")} <Link className="underline" to="/settings#addon-intervals">{t("addons.watchHintLink")} →</Link>
+      {t("addons.watchHint")} <Link className="underline" to="/settings/connections#addon-intervals">{t("addons.watchHintLink")} →</Link>
     </span>
   );
 }

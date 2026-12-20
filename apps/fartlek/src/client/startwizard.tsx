@@ -123,7 +123,7 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
       return;
     }
     // A full load, so every page reads the new settings; a watch left for later opens Settings on the connections.
-    location.assign(connectLater ? "/settings" : planned ? "/" : "/plan?create=1");
+    location.assign(connectLater ? "/settings/connections" : planned ? "/" : "/plan?create=1");
   });
 
   const footer = kind === "done" ? (
