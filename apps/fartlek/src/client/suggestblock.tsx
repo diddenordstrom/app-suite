@@ -270,7 +270,10 @@ function TowardStep({ data, loading, toward, name, plain, onClose, onNext, onAdj
         <div className="grid gap-1.5 text-xs text-muted-foreground" style={{ gridTemplateColumns: `repeat(${bands.length}, minmax(0, 1fr))` }}>
           {bands.map((b) => <span key={b.p}><b className="block text-foreground">{t(PHASE_NAME[b.p])}</b>{tn("be.weeksN", b.weeks)}</span>)}
         </div>
-        <p className="text-[15px] leading-[22px]">{t("be.toward.why", { race: toward.name, weeks: tn("be.weeksN", toward.weeksToRace) })}</p>
+        <p className="text-[15px] leading-[22px]">{t(
+          // Say only the phases the road has: no base when the plan starts in build, only the template when it starts inside it.
+          toward.lengths.base > 0 ? "be.toward.why" : toward.lengths.build > 0 ? "be.toward.whyNoBase" : "be.toward.whyTemplate",
+          { race: toward.name, weeks: tn("be.weeksN", toward.weeksToRace) })}</p>
         <p className="text-[15px] leading-[22px] text-muted-foreground">{t(`be.toward.phase.${phase}` as "be.toward.phase.base")}</p>
       </div>
       {ok && kms && (
