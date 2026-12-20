@@ -51,8 +51,8 @@ export const BASE_ROTATION = {
   tempo: { slowerSec: 15, minMin: 20, maxMin: 35 },
   /** `workMin` on at `fasterSec` under threshold pace, `restMin` easy, the rung's minutes over two, `minReps`–`maxReps` times. */
   fartlek: { workMin: 2, restMin: 1, fasterSec: 5, minReps: 6, maxReps: 10 },
-  /** `workMin` hard uphill (zone 4), jog down `restMin`, the rung's minutes over three, `minReps`–`maxReps` times. */
-  hills: { workMin: 1, restMin: 1.5, minReps: 6, maxReps: 10 },
+  /** `workMin` hard uphill (zone 4), jog down `restMin`, the rung's minutes over three, `minReps`–`maxReps` times; on a treadmill at `incline` %. */
+  hills: { workMin: 1, restMin: 1.5, minReps: 6, maxReps: 10, incline: [6, 8] },
 } as const;
 export type BaseSlot = (typeof BASE_ROTATION.order)[number];
 
@@ -424,6 +424,8 @@ export interface SuggestItem {
   focus?: Focus;
   /** Hill repeats only: the same session as fartlek, for a runner with no hill to hand (docs/decisions/fartlek-phased-road.md). */
   swap?: WorkoutSteps | null;
+  /** Hill repeats only: run on a treadmill at a 6–8 % incline (`BASE_ROTATION.hills.incline`), the same reps. */
+  treadmill?: boolean;
   /** A long run's spice offers (`SPICE`): the steps for each choice; the runner's choice is kept in `spice`. */
   offers?: { progressive: WorkoutSteps; fastFinish: WorkoutSteps } | null;
   /** The spice chosen for a long run; absent = easy. */

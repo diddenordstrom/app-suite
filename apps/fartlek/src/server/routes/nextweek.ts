@@ -198,8 +198,10 @@ export function parseItems(ctx: Ctx, raw: unknown, weekStart: ISODate, label = "
     // A base week's rotating session (docs/decisions/fartlek-phased-road.md, step 5): its kind is kept so the plan can say what it builds.
     const focus = type === "threshold" && !x.vo2 && (x.focus === "tempo" || x.focus === "fartlek" || x.focus === "hills") ? { focus: x.focus as Focus } : {};
     // A long run's spice (step 6): kept so the plan can say what it builds.
+    // Hill repeats on a treadmill keep their focus and reps; only the place changes.
+    const treadmill = focus.focus === "hills" && x.treadmill === true ? { treadmill: true } : {};
     const spice = type === "long" && (x.spice === "progressive" || x.spice === "fastFinish" || x.spice === "hilly") ? { spice: x.spice as Spice } : {};
-    return { date: d, type, km: num(x.km, `${label}[${i}].km`, 0.5, 200), durationMin: null, steps, ...vo2, ...focus, ...spice, ...blueprintOf(x.blueprint, `${label}[${i}].blueprint`) };
+    return { date: d, type, km: num(x.km, `${label}[${i}].km`, 0.5, 200), durationMin: null, steps, ...vo2, ...focus, ...treadmill, ...spice, ...blueprintOf(x.blueprint, `${label}[${i}].blueprint`) };
   });
 }
 
@@ -210,7 +212,7 @@ export function insertItems(tx: Tx, ctx: Ctx, items: SuggestItem[]): number[] {
     return tx.insert(t.workouts).values({
       // Hill repeats are saved as intervals and a fartlek as fartlek; the engine reads them back by their focus.
       userId: ctx.userId, date: it.date, type: it.vo2 || it.focus === "hills" ? "intervals" : it.focus === "fartlek" ? "fartlek" : it.type, ...amount, zone2: false,
-      steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null, focus: it.focus ?? it.spice ?? null,
+      steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null, focus: it.focus ?? it.spice ?? null, treadmill: !!it.treadmill && it.focus === "hills",
     }).returning().get().id;
   });
 }

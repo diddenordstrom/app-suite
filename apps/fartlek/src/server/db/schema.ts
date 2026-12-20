@@ -328,6 +328,8 @@ export const workouts = sqliteTable("workouts", {
   blueprint: text("blueprint"),
   /** A base week's rotating quality session (docs/decisions/fartlek-phased-road.md, step 5): tempo, fartlek or hills; null otherwise. */
   focus: text("focus"),
+  /** Hill repeats run on a treadmill at an incline (docs/decisions/fartlek-phased-road.md): the same reps; false otherwise. */
+  treadmill: integer("treadmill", { mode: "boolean" }).notNull().default(false),
 }, (t) => [index("workouts_user_date").on(t.userId, t.date)]);
 
 export const weekTargets = sqliteTable("week_targets", {

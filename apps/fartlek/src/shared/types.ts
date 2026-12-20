@@ -205,6 +205,8 @@ export interface Workout {
   blueprint: string | null;
   /** A base week's rotating quality session (docs/decisions/fartlek-phased-road.md, step 5); null for any other. */
   focus?: "tempo" | "fartlek" | "hills" | "progressive" | "fastFinish" | "hilly" | null;
+  /** Hill repeats on a treadmill at a 6–8 % incline (focus "hills"): the same reps. */
+  treadmill?: boolean;
 }
 
 export interface Race {

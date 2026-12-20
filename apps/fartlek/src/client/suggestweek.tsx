@@ -271,6 +271,7 @@ function Editor({ seed, s, replaces, onClose, onApplied }: { seed: WeekSeed; s: 
             onRemove={() => update(date, () => null)} onAdd={() => add(date)}
             onLeft={() => swap(date, addDays(date, -1))} onRight={() => swap(date, addDays(date, 1))} dayName={dayName(date)}
             onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} onVo2Back={() => update(date, (x) => vo2Back(x, seed.refs))} onSwap={() => update(date, (x) => hillsToFartlek(x, seed.refs))}
+            onTreadmill={(on) => update(date, (x) => hillsOnTreadmill(x, on))}
             onSpice={(k) => update(date, (x) => spiceLong(x, k, seed.refs))} />
         ))}
       </div>
@@ -362,6 +363,7 @@ export function vo2Back(x: SuggestItem, refs: Parameters<typeof stepsKm>[1]): Su
   delete out.alt;
   delete out.focus;
   delete out.swap;
+  delete out.treadmill;
   return out;
 }
 
@@ -383,10 +385,19 @@ export function hillsToFartlek(x: SuggestItem, refs: Parameters<typeof stepsKm>[
   if (!x.swap) return x;
   const out: SuggestItem = { ...x, steps: x.swap, km: stepsKm(x.swap, refs), focus: "fartlek" };
   delete out.swap;
+  delete out.treadmill;
   return out;
 }
 
-export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo2Back, onSwap, onSpice, first, last, over, dragged, dayName, refsKm, onStart, onType, onStep, onRemove, onAdd, onLeft, onRight, onSteps, stepsOpen, tall = true }: {
+/** Hill repeats on a treadmill at an incline, or back outdoors: the same reps, the focus stays "hills". */
+export function hillsOnTreadmill(x: SuggestItem, on: boolean): SuggestItem {
+  if (x.focus !== "hills") return x;
+  const out: SuggestItem = { ...x };
+  if (on) out.treadmill = true; else delete out.treadmill;
+  return out;
+}
+
+export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo2Back, onSwap, onTreadmill, onSpice, first, last, over, dragged, dayName, refsKm, onStart, onType, onStep, onRemove, onAdd, onLeft, onRight, onSteps, stepsOpen, tall = true }: {
   date: ISODate; item: SuggestItem | null;
   /** A short easy run after the day's gym or cross-training (docs/decisions/fartlek-gym-cross-days.md). */
   double?: SuggestItem | null; onDoubleStep?: (d: 1 | -1) => void; onDoubleRemove?: () => void;
@@ -399,6 +410,8 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo
   onVo2Back?: () => void;
   /** Hill repeats to fartlek (`hillsToFartlek`). */
   onSwap?: () => void;
+  /** Hill repeats on a treadmill (true) or back outdoors (`hillsOnTreadmill`). */
+  onTreadmill?: (on: boolean) => void;
   /** A long run's spice (`spiceLong`); null = easy. */
   onSpice?: (spice: Spice | null) => void;
   /** Cells in a row of seven are tall; in the block editor's columns they size to their content. */
@@ -460,9 +473,10 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo
           )}
           {item.focus && item.type === "threshold" && (
             <span className="col-span-2 text-xs text-muted-foreground">
-              {t(`next.focus.${item.focus}`)}
-              {item.focus === "hills" && <> {t("next.focus.treadmill")}</>}
+              {t(item.treadmill ? "next.focus.hillsTreadmill" : `next.focus.${item.focus}`)}
+              {item.focus === "hills" && !onTreadmill && !item.treadmill && <> {t("next.focus.treadmill")}</>}
               {onSwap && item.swap && <> · <button type="button" onClick={onSwap} onPointerDown={(e) => e.stopPropagation()} className="font-semibold text-primary hover:underline">{t("next.focus.toFartlek")}</button></>}
+              {onTreadmill && item.focus === "hills" && <> · <button type="button" onClick={() => onTreadmill(!item.treadmill)} onPointerDown={(e) => e.stopPropagation()} className="font-semibold text-primary hover:underline">{t(item.treadmill ? "next.focus.toOutdoors" : "next.focus.toTreadmill")}</button></>}
               {onVo2Back && item.alt && <> · <button type="button" onClick={onVo2Back} onPointerDown={(e) => e.stopPropagation()} className="font-semibold text-primary hover:underline">{t("next.vo2Back")}</button></>}
             </span>
           )}

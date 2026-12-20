@@ -193,6 +193,7 @@ export function toWorkout(r: WorkoutRow): Workout {
     sport: r.type === "cross" && (CROSS_SPORTS as readonly string[]).includes(r.sport ?? "") ? r.sport as CrossSport : null,
     notes: r.notes, status: r.status as WorkoutStatus, skipReason: r.skipReason, manualActivityId: r.manualActivityId, manualUnlinked: r.manualUnlinked,
     steps: readSteps(r.steps), blueprint: r.blueprint, focus: ["tempo", "fartlek", "hills", "progressive", "fastFinish", "hilly"].includes(r.focus ?? "") ? r.focus as Workout["focus"] : null,
+    ...(r.treadmill && r.focus === "hills" ? { treadmill: true } : {}),
   };
 }
 

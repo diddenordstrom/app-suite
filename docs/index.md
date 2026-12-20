@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-20 · decision · Fartlek: hill repeats on a treadmill (phased road, step 5) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: spice the long run on Idag (phased road, step 6) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: B and C races in the road (phased road, step 7) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: spice the long run (phased road, step 6) ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-20 · decision · Fartlek: the specific phase is a fixed template (phased road, step 4) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: Skapa block follows the A race (phased road, step 2) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: taper and specific are 2 + 6 for both distances (phased road, step 3) ([log/2026-12.md](log/2026-12.md))
-- 2026-12-20 · decision · Fartlek: in phase only near the race (phased road, step 1) ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

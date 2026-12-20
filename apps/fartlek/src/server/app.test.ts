@@ -682,17 +682,20 @@ describe("api", () => {
     expect(sh.road!.lengths).toEqual({ base: 0, build: 2, specific: 6, taper: 2 });
   });
 
-  it("keeps a base week's rotating session and a spiced long run through saving (docs/decisions/fartlek-phased-road.md, steps 5 and 6)", async () => {
+  it("keeps a base week's rotating session, hills on a treadmill and a spiced long run through saving (docs/decisions/fartlek-phased-road.md, steps 5 and 6)", async () => {
     const db = createDb(":memory:"), a = createApp(db, config);
     await a.request("/api/settings");
     const S = addDays(weekStartOf(todayIn("Europe/Stockholm"), "monday"), 7);
     const week = (k: number, focus: string) => [{ date: addDays(S, k * 7 + 1), type: "threshold", km: 10, focus }, { date: addDays(S, k * 7 + 6), type: "long", km: 16, ...(k === 0 ? { spice: "hilly" } : {}) }];
-    const r = await a.request("/api/plan/block-suggest", json({ startWeek: S, weeks: [week(0, "hills"), week(1, "fartlek"), week(2, "tempo")], name: "Bas" }));
+    // Hill repeats on a treadmill keep their focus (step 5's "Löpband i lutning"); a treadmill flag on anything else is dropped.
+    const onBelt = (ws: Record<string, unknown>[]) => ws.map((x) => (x.focus ? { ...x, treadmill: true } : x));
+    const r = await a.request("/api/plan/block-suggest", json({ startWeek: S, weeks: [onBelt(week(0, "hills")), onBelt(week(1, "fartlek")), week(2, "tempo")], name: "Bas" }));
     expect(r.status, await r.clone().text()).toBe(200);
     const saved = repo.listWorkouts(db, 1, S, addDays(S, 20)).filter((w) => w.focus);
     // Hills as intervals, fartlek as fartlek, tempo as threshold, each with its focus.
     // A long run's spice (step 6) is kept the same way.
     expect(saved.map((w) => [w.type, w.focus])).toEqual([["intervals", "hills"], ["long", "hilly"], ["fartlek", "fartlek"], ["threshold", "tempo"]]);
+    expect(saved.map((w) => !!w.treadmill)).toEqual([true, false, false, false]);
   });
 
   it("offers to spice the week's easy long run on Idag and saves the choice to the workout (docs/decisions/fartlek-phased-road.md, step 6)", async () => {

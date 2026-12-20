@@ -6,7 +6,7 @@ import { TYPE_COLOR } from "./bits";
 import { StepsPanel } from "./sessionbuilder";
 import { tooHeavy, WeekWordText } from "./weekword";
 import { weekWord } from "@/shared/coach";
-import { DayCell, editStep, editType, hillsToFartlek, newEasy, spiceLong, signedInt, SpikeInfo, useDayDrag, vo2Back, Warnings } from "./suggestweek";
+import { DayCell, editStep, editType, hillsOnTreadmill, hillsToFartlek, newEasy, spiceLong, signedInt, SpikeInfo, useDayDrag, vo2Back, Warnings } from "./suggestweek";
 import { addDays, daysBetween, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { BLOCK, doneKmOf, type BlockEval, type BlockSeed, type PlannedWeek, type WeekRole } from "@/shared/blockplan";
 import { withStrides } from "@/shared/steps";
@@ -231,6 +231,7 @@ export function WeekEditor({ b, ev, plan, canResize, canRetype, fillAdded, locke
         onLeft={() => b.swap(date, addDays(date, -1))} onRight={() => b.swap(date, addDays(date, 1))}
         onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} tall={false}
         onVo2Back={() => b.step(date, (x) => vo2Back(x, seed.refs))} onSwap={() => b.step(date, (x) => hillsToFartlek(x, seed.refs))}
+        onTreadmill={(on) => b.step(date, (x) => hillsOnTreadmill(x, on))}
         onSpice={(k) => b.step(date, (x) => spiceLong(x, k, seed.refs))} />
     );
   };
