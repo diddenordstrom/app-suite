@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-20 · decision · "Vem är Fartlek för?" on the landing page ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Who Fartlek is for ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek Wrapped points to where shoes and weight are entered ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek Wrapped gets a card on Home for everyone ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-18 · decision · Fartlek: injury mode is built ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: sick mode's pause flow is built ([log/2026-12.md](log/2026-12.md))
 - 2026-12-17 · decision · Fartlek: pauses, injury and trips in the Plan view ([log/2026-12.md](log/2026-12.md))
-- 2026-12-17 · decision · Fartlek: a three-question test for every feature, and a one-tap check-in ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -56,7 +56,7 @@
 - [Fartlek tab switches are instant (cached data, steady page frame)](decisions/fartlek-instant-tabs.md): Why Fartlek keeps GET data in a small in-house stale-while-revalidate cache, how it is invalidated, and why page headers and the footer no longer wait for data _(decision · accepted · 2026-12-03)_
 - [Fartlek finds interval laps against the threshold estimate](decisions/fartlek-interval-laps.md): Interval laps are ≥ 3 min and at most 10 % slower than the threshold estimate; without one, near the median of the work laps instead of the fastest lap _(decision · accepted · 2026-12-03)_
 - [Fartlek plans the key sessions first, with the long run on a 30-day ladder](decisions/fartlek-key-sessions-first.md): Week and block suggestions place the long run (longest run of 30 days + 1 km, never more than 10 % over it), then the next threshold rung, then fill with zone 2; one dial; the 35 % long-run share is gone; Home offers to fix a key session ahead after a missed one _(decision · accepted · 2026-12-07)_
-- [Fartlek gets its own landing page on the portfolio, built from live components](decisions/fartlek-landing-page.md): /fartlek on the portfolio renders Fartlek's real components on hand-tuned demo data (no screenshots), with a theme toggle; the Fartlek card says "Läs mer" instead of "Öppna appen"; "öppen källkod" (present tense); an anonymous about/contact with a link to GitHub for questions and ideas _(decision · accepted · 2026-12-01)_
+- [Fartlek gets its own landing page on the portfolio, built from live components](decisions/fartlek-landing-page.md): /fartlek on the portfolio renders Fartlek's real components on hand-tuned demo data (no screenshots), with a theme toggle; the Fartlek card says "Läs mer" instead of "Öppna appen"; "öppen källkod" (present tense); an anonymous about/contact with a link to GitHub for questions and ideas _(decision · accepted · 2026-12-20)_
 - [Fartlek plans around known absence: days marked in advance, converted to what each week can hold](decisions/fartlek-life-calendar.md): Holiday, travel and heavy work days are marked ahead as periods (no running, easy only, no long run); the engine turns the days into each week's capacity, makes a heavy week the lighter week, moves a long-run target off it, caps the week back after a long stop, and the Monday check-in leaves the days alone _(decision · accepted · 2026-12-04)_
 - [Fartlek chart cards lift like a modal when tapped](decisions/fartlek-lift-cards.md): A tap on a chart card or its ⓘ lifts the card toward the user, with the ⓘ text under the chart; the page sinks back _(decision · open · 2026-12-14)_
 - [Fartlek without a watch: light mode, a start wizard with runner profiles, and manual logging](decisions/fartlek-light-mode.md): Fartlek works without Garmin or intervals.icu; a three-step start wizard (profile, race, data source) replaces the first-login tour; runs can be logged by hand from the plan or the activity list; Garmin wins over a manual log on the same day _(decision · accepted · 2026-12-11)_

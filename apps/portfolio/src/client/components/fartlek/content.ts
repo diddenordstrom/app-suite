@@ -6,6 +6,9 @@
 
 export const PILLARS = ["free", "open", "formulas", "research"] as const;
 
+/** "Who it's for": the runner Fartlek is built for (docs/decisions/fartlek-audience.md). */
+export const AUDIENCE = ["race", "why", "plan", "long"] as const;
+
 /**
  * A study Fartlek uses, as cited in docs/research/training-blocks.md, docs/decisions/fartlek-best-efforts.md
  * and the Fartlek source. Title, venue and link only where the repo has them.
