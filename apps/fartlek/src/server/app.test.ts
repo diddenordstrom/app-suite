@@ -668,13 +668,13 @@ describe("api", () => {
     await ten.app.request("/api/races", json({ name: "Milen", date: raceOn(20), distanceKm: 10, priority: "A" }));
     expect((await g<S2>(ten.app, `/api/plan/block-suggest?startWeek=${S}`)).road).toBeNull();
 
-    // Ten weeks to a marathon: short, base gone, build and specific kept.
+    // Ten weeks to a marathon: short, base gone, the 8-week template kept and 2 build weeks before it.
     const short = fresh();
     await short.app.request("/api/settings");
     await short.app.request("/api/races", json({ name: "Snabbmaran", date: raceOn(10), distanceKm: 42.195, priority: "A" }));
     const sh = await g<S2>(short.app, `/api/plan/block-suggest?startWeek=${S}`);
     expect(sh.road!.short!.minWeeks).toBe(12);
-    expect(sh.road!.lengths).toEqual({ base: 0, build: 4, specific: 4, taper: 2 });
+    expect(sh.road!.lengths).toEqual({ base: 0, build: 2, specific: 6, taper: 2 });
   });
 
   it("caps only the first block after a break, not every block planned ahead of it (docs/decisions/fartlek-race-plan-skeleton.md)", async () => {

@@ -14,8 +14,8 @@ const golden = (over: Partial<SkeletonInput> = {}): SkeletonInput => ({
 });
 const str = (l: { base: number; build: number; specific: number; taper: number }) => `${l.base}/${l.build}/${l.specific}/${l.taper}`;
 const LISTS: Record<RaceKind, string> = {
-  marathon: "1: 0/0/0/1 · 2: 0/0/0/2 · 3: 0/0/1/2 · 4: 0/0/2/2 · 5: 0/0/3/2 · 6: 0/0/4/2 · 7: 0/1/4/2 · 8: 0/2/4/2 · 9: 0/3/4/2 · 10: 0/4/4/2 · 11: 1/4/4/2 · 12: 2/4/4/2 · 13: 2/5/4/2 · 14: 2/6/4/2 · 15: 3/6/4/2 · 16: 4/6/4/2 · 17: 5/6/4/2 · 18: 6/6/4/2 · 19: 7/6/4/2 · 20: 8/6/4/2 · 21: 9/6/4/2 · 22: 10/6/4/2 · 23: 11/6/4/2 · 24: 10/7/5/2 · 25: 11/7/5/2 · 26: 12/7/5/2 · 27: 13/7/5/2 · 28: 12/8/6/2 · 29: 13/8/6/2 · 30: 14/8/6/2",
-  half: "1: 0/0/0/1 · 2: 0/0/0/2 · 3: 0/0/1/2 · 4: 0/0/2/2 · 5: 0/1/2/2 · 6: 0/2/2/2 · 7: 0/3/2/2 · 8: 1/3/2/2 · 9: 2/3/2/2 · 10: 3/3/2/2 · 11: 4/3/2/2 · 12: 3/4/3/2 · 13: 4/4/3/2 · 14: 5/4/3/2 · 15: 6/4/3/2 · 16: 5/5/4/2 · 17: 6/5/4/2 · 18: 7/5/4/2 · 19: 8/5/4/2 · 20: 9/5/4/2",
+  marathon: "1: 0/0/0/1 · 2: 0/0/0/2 · 3: 0/0/1/2 · 4: 0/0/2/2 · 5: 0/0/3/2 · 6: 0/0/4/2 · 7: 0/0/5/2 · 8: 0/0/6/2 · 9: 0/1/6/2 · 10: 0/2/6/2 · 11: 0/3/6/2 · 12: 0/4/6/2 · 13: 0/5/6/2 · 14: 0/6/6/2 · 15: 1/6/6/2 · 16: 2/6/6/2 · 17: 3/6/6/2 · 18: 4/6/6/2 · 19: 5/6/6/2 · 20: 6/6/6/2 · 21: 7/6/6/2 · 22: 8/6/6/2 · 23: 9/6/6/2 · 24: 9/7/6/2 · 25: 10/7/6/2 · 26: 11/7/6/2 · 27: 12/7/6/2 · 28: 12/8/6/2 · 29: 13/8/6/2 · 30: 14/8/6/2",
+  half: "1: 0/0/0/1 · 2: 0/0/0/2 · 3: 0/0/1/2 · 4: 0/0/2/2 · 5: 0/0/3/2 · 6: 0/0/4/2 · 7: 0/0/5/2 · 8: 0/0/6/2 · 9: 0/1/6/2 · 10: 0/2/6/2 · 11: 0/3/6/2 · 12: 1/3/6/2 · 13: 1/4/6/2 · 14: 2/4/6/2 · 15: 3/4/6/2 · 16: 3/5/6/2 · 17: 4/5/6/2 · 18: 5/5/6/2 · 19: 6/5/6/2 · 20: 7/5/6/2",
 };
 
 describe("phase lengths", () => {
@@ -39,12 +39,12 @@ describe("phase lengths", () => {
     }
   });
 
-  it("shortens base first, then build; specific and taper keep their minimum", () => {
-    for (let n = 6; n <= 11; n++) expect(phaseLengths(n, "marathon")).toMatchObject({ specific: 4, taper: 2 });
-    expect(phaseLengths(10, "marathon").base).toBe(0);
-    expect(phaseLengths(10, "marathon").build).toBe(4);
-    expect(phaseLengths(9, "marathon").build).toBe(3);
-    for (let n = 4; n <= 7; n++) expect(phaseLengths(n, "half")).toMatchObject({ specific: 2, taper: 2 });
+  it("keeps the 8-week template (6 specific + 2 taper) for both distances, shortens base first, then build", () => {
+    for (const kind of ["marathon", "half"] as const) for (let n = 8; n <= 30; n++) expect(phaseLengths(n, kind)).toMatchObject({ specific: 6, taper: 2 });
+    expect(phaseLengths(12, "marathon")).toEqual({ base: 0, build: 4, specific: 6, taper: 2 });
+    expect(phaseLengths(16, "marathon")).toEqual({ base: 2, build: 6, specific: 6, taper: 2 });
+    // Under 8 weeks the plan takes the template's last weeks.
+    expect(phaseLengths(5, "half")).toEqual({ base: 0, build: 0, specific: 3, taper: 2 });
   });
 
   it("lists one phase per week", () => {
@@ -68,14 +68,15 @@ describe("chunk kinds", () => {
       return raceChunks(n).map((c) => { const k = chunkKind(phases.slice(at, at + c.weeks) as PlanPhase[]); at += c.weeks; return k; });
     };
     // 12 weeks out the two odd weeks build on into the block into the template (6 + 4 + 2, docs/decisions/fartlek-phased-road.md).
+    // The block 10–7 weeks out is half build, half specific (the template starts 8 out): a tie goes to the later, specific.
     expect(kinds(12, "marathon")).toEqual(["build", "specific", "specific"]);
-    expect(kinds(16, "marathon")).toEqual(["base", "build", "build", "specific", "specific"]);
-    expect(kinds(20, "marathon")).toEqual(["base", "base", "build", "build", "specific", "specific"]);
+    expect(kinds(16, "marathon")).toEqual(["base", "build", "specific", "specific", "specific"]);
+    expect(kinds(20, "marathon")).toEqual(["base", "base", "build", "specific", "specific", "specific"]);
     expect(kinds(28, "marathon")).toEqual(["base", "base", "base", "build", "build", "specific", "specific", "specific"]);
     expect(kinds(30, "marathon")).toEqual(["base", "base", "base", "build", "build", "specific", "specific", "specific"]);
-    expect(kinds(8, "half")).toEqual(["build", "specific", "specific"]);
+    expect(kinds(8, "half")).toEqual(["specific", "specific", "specific"]);
     expect(kinds(12, "half")).toEqual(["build", "specific", "specific"]);
-    expect(kinds(16, "half")).toEqual(["base", "base", "build", "specific", "specific"]);
+    expect(kinds(16, "half")).toEqual(["base", "build", "specific", "specific", "specific"]);
   });
 });
 
@@ -103,7 +104,7 @@ describe("projectSkeleton", () => {
       // the one right before the taper keeps 90 % (docs/decisions/fartlek-peak-week.md).
       "16 b 45 20", "15 b 47.5 20", "14 l 33 14", "13 b 52 22", "12 b 56 24", "11 l 39 16.5", "10 b 59 26.5", "9 b 62.5 29", "8 b 66 26.5", "7 l 46 18.5", "6 b 69.5 32", "5 b 70.5 28", "4 b 70.5 32", "3 l 63 29", "2 taper 49 19.5", "1 race 35 null", "rec recovery 10.5 3", "rec recovery 31.5 9", "rec recovery 45.5 13.5", "rec recovery 56 16",
     ]);
-    expect(sk.weeks.map((w) => w.phase)).toEqual([...Array(4).fill("base"), ...Array(6).fill("build"), ...Array(4).fill("specific"), "taper", "race", ...Array(4).fill("recovery")]);
+    expect(sk.weeks.map((w) => w.phase)).toEqual([...Array(2).fill("base"), ...Array(6).fill("build"), ...Array(6).fill("specific"), "taper", "race", ...Array(4).fill("recovery")]);
     // The line stops 25.5 km over the proven 45 km (RACE_PLAN.lineTop, docs/decisions/fartlek-volume-doubles.md).
     expect(sk.peakKm).toBe(70.5);
     expect(sk.longPeak).toEqual({ weekStart: "2027-02-08", km: 32, wip: 6 });
@@ -167,7 +168,7 @@ describe("projectSkeleton", () => {
   it("projects a half: lengths, recovery and the long-run peak", () => {
     const sk = projectSkeleton({ kind: "half", race: { date: RACE, distanceKm: 21.1 }, planStart: addDays("2027-03-15", -11 * 7), firstWeek: addDays("2027-03-15", -11 * 7),
       window: [30, 34, 28], tolerance: { km: 35, peakKm: 35, peakWeek: null, weeksAgo: 2 }, anchorKm: 35, peakKm: 0, longestKm: 14, easyPace: 330, others: [] });
-    expect(sk.lengths).toEqual({ base: 3, build: 4, specific: 3, taper: 2 });
+    expect(sk.lengths).toEqual({ base: 1, build: 3, specific: 6, taper: 2 });
     expect(sk.weeks.filter((w) => w.role === "recovery")).toHaveLength(RECOVERY.A.half.weeks);
     expect(sk.longPeak!.wip).toBeGreaterThanOrEqual(4);
     expect(sk.weeks.find((w) => w.wip === 3)!.longKm!).toBeLessThanOrEqual(sk.longPeak!.km);

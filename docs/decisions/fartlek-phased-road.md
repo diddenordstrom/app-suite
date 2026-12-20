@@ -80,6 +80,7 @@ The first week back is at 70 %, already decided in [sick mode](fartlek-sick-mode
 - **When several splits land in phase** (4:1 + 4:1 or 3:1 + 2:1 + 2:1), the engine takes the one with the most build weeks that the form guard allows.
 - Being in phase is settled once, at the template's start, so a missed week in base costs nothing but that week.
 - **Settled while building step 1** (2026-12-20): a careful runner gets the same template as everyone (3:1 into it and the 3:1 form peak, lighter weeks 7 and 3 weeks out) and is brought in phase with 2:1 and 3:1 blocks. "The form guard allows" 4:1 when "Skapa block" offers the runner 4:1 (`rhythmsFor`: a normal profile at a steady 40 km+). Weeks no split can use (1 or 2, or 5 without 4:1) are build weeks that build on into the block after them, never a block of their own. The 1:1 rhythm is gone from "Skapa block" and the simulator too.
+- **Built (step 3, 2026-12-20):** `RACE_PLAN.phases` (`shared/raceplan.ts`) has specific 6 for both distances; with the 2-week taper that is the 8-week template, the same weeks as `RACE_PHASE.weeks`. Build and base as before; too few weeks shorten base, then build.
 - **Built (step 1, 2026-12-20):** `farRhythm` and the 1:1 path are gone; `raceChunks` and `beforeTemplate` (`shared/blockplan.ts`) plan the template's lead block, form peak and taper the same for everyone and fit only the blocks before them. Ordinary blocks are counted from the start week, not from the race.
 
 ### 9. A B race lands on a lighter week

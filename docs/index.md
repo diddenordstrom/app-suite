@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-20 · decision · Fartlek: taper and specific are 2 + 6 for both distances (phased road, step 3) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: in phase only near the race (phased road, step 1) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: the most build weeks when aligning, the taper stays 2 weeks ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: build stays a named phase, and VO2 joins base ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-19 · decision · Fartlek: VO2 sessions saved as intervals, and the plan says why ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: VO2max intervals every other build week before the race phase ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · lint · Fartlek: a rule audit of the block engine ([log/2026-12.md](log/2026-12.md))
-- 2026-12-19 · decision · Fartlek: the race plan's line is planned back from the race ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -86,7 +86,7 @@
 - [Fartlek plans the weeks up to an A or B race backwards (peak builds, then a two-week taper)](decisions/fartlek-race-blocks.md): Spec for race-mode block planning: from the race date, two taper weeks, up to three build weeks before them, a lighter week ahead of those, and the base engine's guards kept; replaces the "race within 16 weeks refuses" rule _(decision · accepted · 2026-12-07)_
 - [Fartlek race catalogue: classic races written by hand, picked in the wizard and on Races](decisions/fartlek-race-catalog.md): No open race calendar API exists (RaceID, Svensk Friidrott), so Fartlek ships a hand-written list of classic Nordic races with the dates their organisers have published; searching it fills name, distance and date _(decision · accepted · 2026-12-11)_
 - [Fartlek's race-day form window is in % of fitness, 5–35 %, like every other form band](decisions/fartlek-race-form-pct.md): The taper search, the block dialog's race-day card, the simulator and the compare page read race-day form as a share of fitness (formPct), not points; the window is +5 to +35 %, because the shallow end of the taper range lands steady runners at 16–33 % and runners of 100–130 km a week could never land the old 5–20 points _(decision · accepted · 2026-12-10)_
-- [Fartlek plans the whole road to an A marathon or half as a skeleton of phases, with sessions one block at a time](decisions/fartlek-race-plan-skeleton.md): An A marathon or half up to 40 (half 20) weeks out gets a race plan, a skeleton of typed weeks (base, build, specific, taper, race, recovery) with a km target for every week to the end of post-race recovery; sessions are still made for the next block only; phase lengths are a function of the weeks to the race; skeleton targets live in their own table and never count as tolerance; built 2026-11-24 from the step-by-step build plan _(decision · accepted · 2026-12-10)_
+- [Fartlek plans the whole road to an A marathon or half as a skeleton of phases, with sessions one block at a time](decisions/fartlek-race-plan-skeleton.md): An A marathon or half up to 40 (half 20) weeks out gets a race plan, a skeleton of typed weeks (base, build, specific, taper, race, recovery) with a km target for every week to the end of post-race recovery; sessions are still made for the next block only; phase lengths are a function of the weeks to the race; skeleton targets live in their own table and never count as tolerance; built 2026-11-24 from the step-by-step build plan _(decision · accepted · 2026-12-20)_
 - [Fartlek uses races as the answer key for its predictions](decisions/fartlek-race-results.md): Races get results (from "Was this a race?" on a run, or added by hand), and each is logged with what every prediction model said the day before and the inputs, per model version; shown as an answer key, never changing the prediction _(decision · accepted · 2026-11-13)_
 - [Fartlek gets a race-specific phase for the marathon and half, built from blueprints that scale per runner](decisions/fartlek-race-specific-phase.md): The last 8 weeks before an A-race marathon or half replace generic quality with race-pace sessions from a catalogue of blueprints in the repo, scaled to the runner; MP comes from today's prediction and is locked for the phase; the last build weeks may aim deep in the existing form band; real injury stops progression; no guard is loosened _(decision · accepted · 2026-12-10)_
 - [Fartlek says plainly when a race plan doesn't get the runner ready, and what fits better](decisions/fartlek-reach.md): A marathon road needs a 30 km week and a 24 km long run, a half a 15 km week and a 12 km long run; a road that falls short, with a growth count that agrees the race is too close, warns with the weeks it would take and offers a later race, a shorter one or run/walk; the plan itself stays as safe as it was _(decision · accepted · 2026-12-10)_

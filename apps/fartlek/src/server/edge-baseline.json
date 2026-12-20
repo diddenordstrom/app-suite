@@ -206,12 +206,8 @@
  "steady-40|marathon|12|ahead": [
   "flat"
  ],
- "steady-40|marathon|16|run": [
-  "flat"
- ],
- "steady-40|marathon|16|ahead": [
-  "flat"
- ],
+ "steady-40|marathon|16|run": [],
+ "steady-40|marathon|16|ahead": [],
  "steady-40|marathon|20|run": [],
  "steady-40|marathon|20|ahead": [],
  "steady-40|marathon|28|run": [],
@@ -607,12 +603,8 @@
  "knee|marathon|12|ahead": [
   "flat"
  ],
- "knee|marathon|16|run": [
-  "flat"
- ],
- "knee|marathon|16|ahead": [
-  "flat"
- ],
+ "knee|marathon|16|run": [],
+ "knee|marathon|16|ahead": [],
  "knee|marathon|20|run": [],
  "knee|marathon|20|ahead": [],
  "knee|marathon|28|run": [],
@@ -724,17 +716,17 @@
  "weekends|marathon|8|run": [],
  "weekends|marathon|8|ahead": [],
  "weekends|marathon|12|run": [
-  "flat",
-  "jump",
   "longLow"
  ],
  "weekends|marathon|12|ahead": [
-  "flat",
-  "jump",
   "longLow"
  ],
- "weekends|marathon|16|run": [],
- "weekends|marathon|16|ahead": [],
+ "weekends|marathon|16|run": [
+  "jump"
+ ],
+ "weekends|marathon|16|ahead": [
+  "jump"
+ ],
  "weekends|marathon|20|run": [
   "jump",
   "lighterClose"
@@ -790,11 +782,10 @@
   "flat",
   "jump",
   "longLow",
+  "longShare",
   "reachSilent"
  ],
- "misses|marathon|16|ahead": [
-  "flat"
- ],
+ "misses|marathon|16|ahead": [],
  "misses|marathon|20|run": [
   "jump",
   "longShare"
@@ -824,11 +815,9 @@
  "careful-40|marathon|8|run": [],
  "careful-40|marathon|8|ahead": [],
  "careful-40|marathon|12|run": [
-  "flat",
   "longLow"
  ],
  "careful-40|marathon|12|ahead": [
-  "flat",
   "longLow"
  ],
  "careful-40|marathon|16|run": [],
@@ -914,9 +903,11 @@
  "verycareful-40|marathon|8|run": [],
  "verycareful-40|marathon|8|ahead": [],
  "verycareful-40|marathon|12|run": [
+  "flat",
   "longLow"
  ],
  "verycareful-40|marathon|12|ahead": [
+  "flat",
   "longLow"
  ],
  "verycareful-40|marathon|16|run": [

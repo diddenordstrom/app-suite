@@ -137,7 +137,7 @@ export const SCENARIOS: Scenario[] = [
   // The race plan's skeleton (docs/decisions/fartlek-race-plan-skeleton.md): the whole road, phases and km per week.
   {
     name: "marathon in 20",
-    note: "a steady 45 km runner with an A marathon 20 weeks out: 8/6/4/2, the long-run peak 8 to 5 weeks before the race",
+    note: "a steady 45 km runner with an A marathon 20 weeks out: 6/6/6/2, the long-run peak 8 to 5 weeks before the race",
     weeks: [44, 45, 46, 45, 44, 46, 45, 45, 46, 45, 44, 45],
     runDays: [1, 2, 4, 6, 0], longRunDay: 0, threshold: { pace: 255, hr: 172 }, maxHr: 190, race: { inWeeks: 20, priority: "A", distanceKm: 42.195, goalSeconds: 3 * 3600 + 30 * 60 },
   },
@@ -149,7 +149,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: "half in 12",
-    note: "a 35 km runner with an A half 12 weeks out: 3/4/3/2",
+    note: "a 35 km runner with an A half 12 weeks out: 1/3/6/2",
     weeks: [34, 35, 36, 35, 34, 36, 35, 35, 36, 35, 34, 35],
     runDays: [2, 4, 6, 0], longRunDay: 0, threshold: { pace: 260, hr: 172 }, maxHr: 190, race: { inWeeks: 12, priority: "A", distanceKm: 21.0975, goalSeconds: 1 * 3600 + 40 * 60 },
   },
