@@ -569,31 +569,45 @@ const tooHard = (seed: BlockSeed, w: BlockWeekEval) =>
  * the ramp aims at, that is not too hard given the weeks planned before it (bisection per week). A tired start
  * then costs the first week, not the whole block, so the block still rises. A week that is too hard at any km
  * (the runner is already deeper than the floor) keeps whichever of the lowest and the aimed km leaves the
- * shallower form, never a block of key sessions only.
+ * shallower form, never a block of key sessions only. A build week cut half a km under the build week right before
+ * it brings that week down to it and is fitted again, so the block never falls back on a rounding.
  */
 function fitWeeks(seed: BlockSeed, base: Shape): number[] {
   const kms: number[] = [];
-  const weeksCount = seed.weeks;
-  for (let i = 0; i < weeksCount; i++) {
+  /** Build weeks the fit may move (not lighter, not fixed by the runner). */
+  const free: boolean[] = [];
+  /** Week i's km given the weeks before it: what the ramp aims at, cut to the largest that is not too hard. */
+  const fit = (i: number): { km: number; free: boolean; cut: boolean } => {
     // The caps and aims for this week and after, from the weeks already fitted.
-    const ahead = volumes(seed, base.scale, kms);
+    const ahead = volumes(seed, base.scale, kms.slice(0, i));
     const v = ahead[i];
-    if (v.lighter || seed.fixedKm?.[i] != null) { kms.push(v.km); continue; }
+    if (v.lighter || seed.fixedKm?.[i] != null) return { km: v.km, free: false, cut: false };
     const later = ahead.slice(i + 1).map((a) => a.km);
-    const week = (km: number) => evalOf(seed, weeksFor(seed, base, [...kms, km, ...later])).weeks[i];
+    const week = (km: number) => evalOf(seed, weeksFor(seed, base, [...kms.slice(0, i), km, ...later])).weeks[i];
     let lo = v.km * BLOCK.fit.minScale, hi = v.km;
-    if (!tooHard(seed, week(hi))) { kms.push(hi); continue; }
+    if (!tooHard(seed, week(hi))) return { km: hi, free: true, cut: false };
     if (tooHard(seed, week(lo))) {
       // Nothing helps: keep the shallower of the aimed km and a modest cut, never a collapse.
       const cut = v.km * BLOCK.fit.stuckScale;
-      kms.push(week(cut).lowPct > week(hi).lowPct ? floorHalf(cut) : hi);
-      continue;
+      return { km: week(cut).lowPct > week(hi).lowPct ? floorHalf(cut) : hi, free: true, cut: false };
     }
     for (let k = 0; k < BLOCK.fit.steps; k++) {
       const mid = (lo + hi) / 2;
       if (tooHard(seed, week(mid))) hi = mid; else lo = mid;
     }
-    kms.push(floorHalf(lo));
+    return { km: floorHalf(lo), free: true, cut: true };
+  };
+  for (let i = 0; i < seed.weeks; i++) {
+    let w = fit(i);
+    // A build week cut half a km under the build week right before it is the rounding of the fit, not a plan: that week comes
+    // down to it (lighter on the body, so it stays inside the floor) and this week is fitted again on the easier start. Larger
+    // drops are left alone: pulling earlier weeks down by more flattens the block and shortens its long runs.
+    if (w.cut && free[i - 1] && kms[i - 1] > w.km && kms[i - 1] - w.km <= 0.5 && (i < 2 || !free[i - 2] || kms[i - 2] <= w.km)) {
+      kms[i - 1] = w.km;
+      w = fit(i);
+    }
+    kms.push(w.km);
+    free.push(w.free);
   }
   return kms;
 }

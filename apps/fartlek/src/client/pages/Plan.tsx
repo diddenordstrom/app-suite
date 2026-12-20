@@ -583,7 +583,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
         {canHaveSteps && (
           <div data-tour="session-steps">
             <SessionBuilder text={stepsTxt} onText={setStepsTxt} date={day} type={type}
-              onType={setType} />
+              onType={setType} runKm={dist ? fmt.fromUser(Number(dist.replace(",", "."))) || null : null} />
           </div>
         )}
         {type === "cross" && (
