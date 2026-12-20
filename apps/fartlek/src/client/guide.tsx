@@ -34,8 +34,8 @@ export function onboardingTour({ needsGarmin, welcome = true }: { needsGarmin: b
     ...(needsGarmin
       ? [
           s("nav-settings", "settings", { advance: "click" }),
-          s("settings-garmin", "key", { route: "/settings", advance: { signal: "garmin-connected" } }),
-          s("settings-sync", "sync", { route: "/settings", optional: true }),
+          s("settings-garmin", "key", { route: "/settings/connections", advance: { signal: "garmin-connected" } }),
+          s("settings-sync", "sync", { route: "/settings/connections", optional: true }),
         ]
       : [s("home-week", "week", home), s("nav-plan", "plan")]),
   ];

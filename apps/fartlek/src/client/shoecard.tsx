@@ -23,7 +23,7 @@ const km = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")))
 export function ShoesSection() {
   const { data, reload } = useApi<ShoeRow[]>("/shoes");
   const [form, setForm] = useState<Form | null>(null);
-  // A run's "Skor" chip links to /settings#equipment: scroll there once the pairs are in, so the cards above have their height.
+  // A run's "Skor" chip links to /settings/equipment#equipment: scroll there once the pairs are in, so the cards above have their height.
   const loaded = data != null;
   useEffect(() => { if (loaded && location.hash === "#equipment") document.getElementById("equipment")?.scrollIntoView({ block: "start" }); }, [loaded]);
   const save = useAction(async (f: Form) => {
@@ -171,7 +171,7 @@ export function RunShoe({ activityId, shoe, onChange }: { activityId: string; sh
   const pick = useAction((shoeId: string | null) => api(`/activities/${encodeURIComponent(activityId)}/shoe`, { method: "PUT", body: { shoeId } }), onChange);
   if (!shoe.options.length) {
     return (
-      <Link to="/settings#equipment" title={t("shoes.addInSettings")} className={cn(chip, "border-dashed border-border text-muted-foreground hover:text-foreground")}>
+      <Link to="/settings/equipment#equipment" title={t("shoes.addInSettings")} className={cn(chip, "border-dashed border-border text-muted-foreground hover:text-foreground")}>
         <ShoeIcon className="size-3.5" />{t("shoes.runAdd")}
       </Link>
     );

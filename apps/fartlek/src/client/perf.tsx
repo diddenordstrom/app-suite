@@ -250,7 +250,7 @@ export function CsBody({ cs, olderTest, thresholdPace }: { cs: CsView; olderTest
         <p className="mt-3 text-sm text-muted-foreground">{t("cs.autoWouldBe", { pace: fmt.pace(cs.auto.paceSecPerKm), date: fmtDay(cs.auto.newest, { day: "numeric", month: "short" }) })}</p>
       )}
       {olderTest && (
-        <p className="mt-3 text-sm text-muted-foreground">{t("cs.olderTest", { date: fmtDay(olderTest.date, { day: "numeric", month: "short" }), pace: fmt.pace(olderTest.paceSecPerKm) })} <Link className="text-primary hover:underline" to="/settings">{t("cs.addTest")}</Link></p>
+        <p className="mt-3 text-sm text-muted-foreground">{t("cs.olderTest", { date: fmtDay(olderTest.date, { day: "numeric", month: "short" }), pace: fmt.pace(olderTest.paceSecPerKm) })} <Link className="text-primary hover:underline" to="/settings/zones#critical-speed">{t("cs.addTest")}</Link></p>
       )}
       <p className={`mt-3 text-sm ${cs.comparison?.status === "above_cs" ? "text-warning" : "text-muted-foreground"}`}>
         {!cs.comparison

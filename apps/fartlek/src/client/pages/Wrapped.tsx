@@ -849,7 +849,7 @@ function useCards(w: WrappedResponse, handoff: Handoff | null = null): Card[] {
       <div className="mt-3 rounded-[18px] bg-signature-soft p-[18px]" style={rise(r.d)}>
         <div className="font-bold">{t("wr.shoes.tipTitle")}</div>
         <div className="mt-1.5 text-[13px] leading-snug text-signature-foreground">{t("wr.shoes.tip")}</div>
-        <Link to="/settings#equipment" className="mt-2.5 inline-block text-sm font-semibold underline underline-offset-2">{t("wr.shoes.tipLink")} →</Link>
+        <Link to="/settings/equipment#equipment" className="mt-2.5 inline-block text-sm font-semibold underline underline-offset-2">{t("wr.shoes.tipLink")} →</Link>
       </div>
     </> });
   }

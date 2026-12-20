@@ -49,6 +49,10 @@ export const en = {
   "fartlek.landing.feature.gym.title": "The gym, as part of the run week",
   "fartlek.landing.feature.gym.text": "Log your gym sessions in Fartlek. Each set is filled in with last time's weight and reps, and when you reached the top of the range in every set, the next step up is suggested. Machine taken? Swap the exercise in one tap. Fartlek suggests legs or upper body from your week, like upper body the day before a threshold session, and keeps the session on the phone if the gym has no signal. Coming from Bolt? Import your history.",
   "fartlek.landing.feature.gym.label": "A gym session in progress: last time, the set being logged and the sets done",
+  "fartlek.landing.feature.tools.title": "Calculators, open to everyone",
+  "fartlek.landing.feature.tools.text": "What pace does a sub-3 marathon take? Pick a distance and a goal time and you get the pace, the sum behind it and every split. Add a negative split, as two even halves or a pace that quickens all the way, and see what it costs in seconds. No account needed: it runs in your browser. Signed in, your next race and today's prediction are filled in.",
+  "fartlek.landing.feature.tools.label": "The pace calculator: a marathon in 3:00:00 and its splits",
+  "fartlek.landing.feature.tools.link": "Try the pace calculator",
 
   "fartlek.landing.why.title": "Simpler than it looks",
   "fartlek.landing.why.lead": "Plenty of the numbers in TrainingPeaks and Strava rest on well-known, fairly simple maths, and there's nothing wrong with that. TrainingPeaks says openly that its Fitness and Fatigue are weighted averages of your load over 42 and 7 days.",
@@ -184,6 +188,10 @@ export const sv: Record<keyof typeof en, string> = {
   "fartlek.landing.feature.gym.title": "Gymmet, som en del av löpveckan",
   "fartlek.landing.feature.gym.text": "Logga gympassen i Fartlek. Varje set är ifyllt med förra gångens vikt och reps, och klarade du toppen av intervallet i alla set föreslås nästa steg upp. Upptagen maskin? Byt övning med ett tryck. Fartlek föreslår ben eller överkropp utifrån veckan, till exempel överkropp dagen före tröskeln, och sparar passet i telefonen om gymmet saknar täckning. Kört Bolt? Importera din historik.",
   "fartlek.landing.feature.gym.label": "Ett pågående gympass: förra gången, setet som loggas och klara set",
+  "fartlek.landing.feature.tools.title": "Räknare, öppna för alla",
+  "fartlek.landing.feature.tools.text": "Vilken pace krävs för sub 3 på maran? Välj distans och måltid så får du pacen, uträkningen bakom och alla mellantider. Lägg till en negativ split, som två jämna halvor eller en fart som ökar hela vägen, och se vad den kostar i sekunder. Inget konto behövs: allt räknas i webbläsaren. Inloggad fylls ditt nästa lopp och dagens prognos i.",
+  "fartlek.landing.feature.tools.label": "Pace-räknaren: ett maraton på 3:00:00 och mellantiderna",
+  "fartlek.landing.feature.tools.link": "Testa pace-räknaren",
 
   "fartlek.landing.why.title": "Enklare än det ser ut",
   "fartlek.landing.why.lead": "Många siffror i TrainingPeaks och Strava bygger på välkänd och ganska enkel matte, och det är inget fel med det. TrainingPeaks skriver själva att deras Fitness och Fatigue är viktade snitt av belastningen över 42 och 7 dagar.",
