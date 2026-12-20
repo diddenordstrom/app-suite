@@ -11,7 +11,7 @@ import { r1 } from "../../shared/num";
 import * as repo from "../repo";
 import { ctxFor, loadOf, loadSeries, planEnd, runMetrics, stepRefs, weekSummaries, weekSummariesWithHistory, type Ctx } from "../analysis";
 import { blockEnd, blockOn } from "../../shared/blocks";
-import { addDays, monthEnd, monthStart, range, daysBetween } from "../../shared/dates";
+import { addDays, monthEnd, monthStart, range, daysBetween, weekStartOf } from "../../shared/dates";
 import { summarizeMonth } from "../../shared/compliance";
 import { countdown, goalPace, neededThreshold, painTrends, readiness } from "../../shared/recovery";
 import { PROPOSAL_DAYS, proposeThreshold, rangeCheck, sessionPoint, thresholdOn, intervalLaps, judgedPace, withGap } from "../../shared/threshold";
@@ -30,7 +30,8 @@ import { plannedLoad } from "../../shared/load";
 import { router } from "./util";
 import { weatherTemps } from "../weather";
 import { HEAT, heatView } from "../../shared/heat";
-import { EASY_MIN } from "../../shared/zones";
+import { EASY_MIN, type ZoneSecs } from "../../shared/zones";
+import { RAMP, meanRamp, rampWeeks, weekRhythms } from "../../shared/rhythm";
 import { qualityView } from "../quality";
 import { spiceOffer } from "../spice";
 import { bidView } from "../reveal";
@@ -279,6 +280,15 @@ export function overviewRoutes(db: Db) {
     const pmcFull = loadSeries(ctx, span, end ?? undefined);
     const pmcSeries = weekly ? pmcFull.filter((p, i) => p.projected || i === pmcFull.length - 1 || daysBetween(p.date, ctx.today) % 7 === 0) : pmcFull;
 
+    // Ramp and Variation i veckan: the last 12 weeks (and 2 planned) from their own series, whatever the range.
+    const thisWeek = weekStartOf(ctx.today, ctx.settings.weekStart);
+    const rhythmSeries = loadSeries(ctx, daysBetween(addDays(thisWeek, -(RAMP.weeks - 1) * 7 - 1), ctx.today) + 1, end ?? undefined);
+    const ramp = rampWeeks(rhythmSeries, ctx.today, ctx.settings.weekStart);
+    const ctlNow = rhythmSeries.filter((p) => !p.projected).at(-1)?.ctl ?? 0;
+    // The period's time in the five heart rate zones, runs only, for Fördelning.
+    const zoneSecs: ZoneSecs = [0, 0, 0, 0, 0];
+    for (const a of runsInWindow) metrics.get(a.id)?.zoneSecs?.forEach((s, i) => { zoneSecs[i] = zoneSecs[i]! + s; });
+
     const logs = repo.logsFor(db, ctx.userId, acts.map((a) => a.id));
     // Oldest first, like every other series: the headline reads the last one as "latest".
     const oldestFirst = [...acts].reverse();
@@ -339,6 +349,8 @@ export function overviewRoutes(db: Db) {
       from,
       weekly: weeks.map((w) => ({ weekStart: w.weekStart, actualKm: w.actualKm, plannedKm: w.targetKm, runs: w.runs, minutes: w.actualMin, status: w.status, future: w.weekStart > ctx.today })),
       load: { series: pmcSeries, race: nextA ?? null, planEnd: end },
+      rhythm: { ramp, mean: meanRamp(ramp, ctlNow), ctlNow, weeks: weekRhythms(rhythmSeries, ctx.today, ctx.settings.weekStart) },
+      zoneSecs: zoneSecs.map((s) => Math.round(s)) as ZoneSecs,
       easy: easyRuns,
       threshold: { points, estimates: ctx.thresholds, current, proposal: proposeThreshold(points, current, ctx.today) },
       cs: { tests: csTests, latest: cs ?? null, olderTest: best.olderTest },

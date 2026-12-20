@@ -16,6 +16,7 @@ import { Badge, BarChart, Card, CardTitle, ChartCard, ErrorText, LiftCard, LineC
 import { trendsTour } from "../guide";
 import { SameSessionTrends, outlineLabel, sameSessionProgress, useSameSessions } from "../samesession";
 import { fmtKg } from "../gymlog";
+import { DistributionCard, MonotonyCard, RampCard } from "../rhythmcards";
 import { DurabilityCard } from "../durabilitycard";
 import { HeatCard } from "../heatcard";
 import { SpeedCard, Vo2maxBody } from "../perf";
@@ -330,6 +331,9 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
               { key: "form", label: t("trends.formPct"), color: "var(--metric-form)", points: series.map((p) => ({ x: ms(p.date), y: p.formPct })), dashedFrom: projFrom },
             ]} />
         </ChartCard>
+        <RampCard data={data} />
+        <MonotonyCard data={data} />
+        <DistributionCard data={data} />
         <QualityCard q={data.quality} thresholdPace={data.threshold.current?.paceSecPerKm ?? null} />
       </Section>
 

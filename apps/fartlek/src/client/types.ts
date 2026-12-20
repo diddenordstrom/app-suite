@@ -134,6 +134,10 @@ export interface TrendsData {
   /** Km per week; not on Fartlek's pages any more, kept for the portfolio's Fartlek landing. */
   weekly: { weekStart: string; actualKm: number; plannedKm: number | null; runs: number; minutes: number; status: WeekStatus; future: boolean }[];
   load: { series: PmcPoint[]; race: Race | null; planEnd: string | null };
+  /** Ramp and Variation i veckan: the last 12 weeks (shared/rhythm.ts), whatever the range. */
+  rhythm: { ramp: import("@/shared/rhythm").RampWeek[]; mean: { mean: number; pct: number | null } | null; ctlNow: number; weeks: import("@/shared/rhythm").WeekRhythm[] };
+  /** Seconds in heart rate zones 1–5 over the range, runs only (Fördelning). */
+  zoneSecs: import("@/shared/zones").ZoneSecs;
   easy: { id: string; date: string; km: number; hr: number | null; pace: number | null; rawPace: number | null; score: number | null; cadence: number | null }[];
   threshold: { points: (ThresholdPoint & { activityId: string; name: string; inRange: number | null })[]; estimates: Threshold[]; current: Threshold | null; proposal: ThresholdProposal | null };
   cs: { tests: CsTest[]; latest: CsView | null; olderTest: CsTest | null };
