@@ -6,7 +6,7 @@ import * as repo from "../repo";
 import { ctxFor, type Ctx } from "../analysis";
 import { breakBefore, kmByDay, longestRun, recoveryRaceFor, weeksBefore } from "./blocks";
 import { awayAtFor, buildPhaseFrom, farRaceFor, longRhythm, otherRacesInBlock, phaseAtFor, planRaceFor, planRows, planStartOf, roadFor, roadOthers, skeletonInputs, trackSeedFor, writePlan, type BlockWeek, type PlanRace } from "../raceplan";
-import { chunkKind, PLAN_PHASES, projectSkeleton, RACE_PLAN, type RaceRoad } from "../../shared/raceplan";
+import { chunkKind, phaseLengths, PLAN_PHASES, projectSkeleton, RACE_PLAN, wipOf, type PhaseLengths, type RaceRoad } from "../../shared/raceplan";
 import { hardOn, insertItems, parseItems, restoreRows, runUndo, seedFor } from "./nextweek";
 import { phaseView, racePaceGate } from "../racephase";
 import { addDays, daysBetween, weekStartOf, type ISODate } from "../../shared/dates";
@@ -296,6 +296,20 @@ function backAfterBreak(ctx: Ctx, startWeek: ISODate): { days: number; km: numbe
   return base > 0 ? { days, km: Math.floor(RACE_PLAN.back.share * base * 2) / 2 } : null;
 }
 
+/**
+ * What "Skapa block" says the block is when an A race's plan window holds it (docs/decisions/fartlek-phased-road.md, step 2):
+ * the race, the week of the plan and the phase. Given also while the runner has chosen a plain block (`goal=none`), so Justera can
+ * offer the way back.
+ */
+export type Toward = { name: string; date: ISODate; week: number; of: number; weeksToRace: number; phase: PlanPhase; lengths: PhaseLengths };
+function towardOf(ctx: Ctx, startWeek: ISODate): Toward | null {
+  const pr = planRaceFor(ctx, startWeek);
+  if (!pr) return null;
+  const planStart = planStartOf(ctx, pr, startWeek), of = Math.max(1, wipOf(planStart, pr.race.date));
+  return { name: pr.race.name, date: pr.race.date, week: Math.floor(daysBetween(planStart, startWeek) / 7) + 1, of, weeksToRace: pr.weeksToRace,
+    phase: phaseAtFor(planStart, pr.race, pr.kind)(startWeek), lengths: phaseLengths(of, pr.kind) };
+}
+
 const farOf = (ctx: Ctx, startWeek: ISODate) => {
   const f = farRaceFor(ctx, startWeek);
   return f ? { name: f.race.name, date: f.race.date, weeksToRace: f.weeksToRace, planFrom: f.planFrom } : null;
@@ -378,7 +392,7 @@ export function blockPlanRoutes(db: Db) {
       goalRace: next && { name: next.name, date: next.date, priority: next.priority }, racePlan: rp?.plan ?? null, today: ctx.today, doneDays, racePace: noRace ? null : phaseView(ctx, startWeek, weeks),
       recovery: rec && hasRecovery ? { name: rec.name, date: rec.date, distanceKm: rec.distanceKm, priority: rec.priority, weeks: recRoles.filter(Boolean).length } : null,
       road: pr ? roadAfter(ctx, pr, withDoneKm(blockWeeksOf(suggestion.weeks), doneKmOf(seed)), addDays(startWeek, weeks * 7)) : null, back,
-      farRace: pr || noRace ? null : farOf(ctx, startWeek) });
+      farRace: pr || noRace ? null : farOf(ctx, startWeek), toward: towardOf(ctx, startWeek) });
   });
 
   r.post("/plan/block-suggest", async (c) => {

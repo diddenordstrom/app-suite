@@ -10,7 +10,7 @@ import { blockName, fmtDay } from "./bits";
 import { MoreDays, PILL, signed, signedInt, SimLines, skipVerdict, type Line, type Tone } from "./suggestweek";
 import { BlockWarnings, useBlockWeeks, WeekEditor } from "./blockeditor";
 import { CapRow, RaceRoad } from "./raceroad";
-import type { RaceRoad as Road } from "@/shared/raceplan";
+import type { PhaseLengths, PlanPhase, RaceRoad as Road } from "@/shared/raceplan";
 import { addDays, toDate, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { BLOCK, evaluateBlock, weekKm, type BlockEval, type BlockSeed, type BlockSuggestion, type BlockTry, type RaceChunk, type WeekRole } from "@/shared/blockplan";
 import { diffPlans, workoutWeeks, type DayChange, type PlanDiff } from "@/shared/planrange";
@@ -43,7 +43,10 @@ type SugOk = SugBase & { ok: true; seed: BlockSeed;
   /** The race the first weeks recover from (docs/decisions/fartlek-post-race-recovery.md); null without recovery weeks. */
   recovery: { name: string; date: ISODate; distanceKm: number; priority: "A" | "B"; weeks: number } | null;
   /** The road to an A marathon or half (docs/decisions/fartlek-race-plan-skeleton.md), a break before the block, and a plan race beyond its window. */
-  road: Road | null; back: { days: number; km: number } | null; farRace: { name: string; date: ISODate; weeksToRace: number; planFrom: ISODate } | null };
+  road: Road | null; back: { days: number; km: number } | null; farRace: { name: string; date: ISODate; weeksToRace: number; planFrom: ISODate } | null;
+  /** An A race whose plan window holds the block: the race, the plan's week and phase (docs/decisions/fartlek-phased-road.md); absent from an older server. */
+  toward?: Toward | null };
+type Toward = { name: string; date: ISODate; week: number; of: number; weeksToRace: number; phase: PlanPhase; lengths: PhaseLengths };
 type SugRes = SugBase & (
   | { ok: false; reason: "block"; block: Block }
   | Omit<SugOk, keyof SugBase>);
@@ -82,10 +85,15 @@ export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void;
   const [goal, setGoal] = useState<Goal | null>(null);
   // Remembered from the first answer: asking for "no race" drops the race from the data.
   const [goalRace, setGoalRace] = useState<SugOk["goalRace"]>(null);
+  // An A race in the plan window replaces the goal question (docs/decisions/fartlek-phased-road.md): remembered, as goal=none keeps it too.
+  const [toward, setToward] = useState<Toward | null>(null);
+  // Justera opened from the first step goes on to the run days; from the editor it goes back to the editor.
+  const [adjustFrom, setAdjustFrom] = useState<"goal" | "edit">("edit");
   const weeks = buildOf(rhythm) + 1 + extra;
   const { data, error, loading } = useFreshApi<SugRes>(`/plan/block-suggest?weeks=${weeks}&rhythm=${rhythm}${start ? `&startWeek=${start}` : ""}&r=${rev}${goal === "none" ? "&goal=none" : ""}`);
   const ok = data?.ok ? (data as SugOk) : null;
   if (ok?.goalRace && !goalRace) setGoalRace(ok.goalRace);
+  if (ok?.toward && !toward) setToward(ok.toward);
   const rp = ok?.racePlan ?? null;
   const nowChunks = rp ? rp.chunks.slice(0, rp.now) : [];
   const name = typed ?? (rp && nowChunks[0] ? chunkName(nowChunks[0], rp) : t("blk.focusDefault"));
@@ -97,13 +105,16 @@ export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void;
   const picker = data ? <StartPicker value={data.startWeek} first={data.earliest} today={data.today} onChange={setStart} busy={loading} /> : null;
   return (
     <Dialog open onClose={onClose} title={title} className={step === "edit" ? "sm:max-w-[min(100rem,96vw)]" : "sm:max-w-3xl"}>
-      <StepDots labels={[t("be.stepGoal"), t("be.stepExtra"), t("be.stepPlan")]} at={step === "goal" ? 0 : step === "extra" ? 1 : 2} />
+      <StepDots labels={[toward ? t("be.toward.legend") : t("be.stepGoal"), t("be.stepExtra"), t("be.stepPlan")]} at={step === "goal" ? 0 : step === "extra" ? 1 : 2} />
       <ErrorText>{error}</ErrorText>
-      {step === "goal" && <GoalStep data={data} loading={loading} race={goalRace} goal={goal ?? (goalRace ? "race" : "none")} onGoal={setGoal} onClose={onClose} onNext={() => setStep("extra")} />}
+      {step === "goal" && toward && <TowardStep data={data} loading={loading} toward={toward} name={titleName} plain={goal === "none"} onClose={onClose} onNext={() => setStep("extra")}
+        onAdjust={() => { setAdjustFrom("goal"); setStep("start"); }} />}
+      {step === "goal" && !toward && <GoalStep data={data} loading={loading} race={goalRace} goal={goal ?? (goalRace ? "race" : "none")} onGoal={setGoal} onClose={onClose} onNext={() => setStep("extra")} />}
       {step === "start" && (
         <StartStep data={data} loading={loading} rhythm={rhythm} onRhythm={(r) => { setRhythm(r); setExtra(0); }} onChanged={() => setRev(rev + 1)}
           name={name} onName={setName} mode={mode} onMode={setMode} picker={picker} onClose={onClose}
-          onNext={() => setStep("edit")} />
+          toward={toward} plain={goal === "none"} onPlain={(p) => setGoal(p ? "none" : "race")}
+          onNext={() => setStep(adjustFrom === "goal" ? "extra" : "edit")} />
       )}
       {step === "extra" && <DaysStep onBack={() => setStep("goal")} onNext={(changed) => { if (changed) setRev(rev + 1); setStep("sim"); }} />}
       {step !== "goal" && step !== "start" && step !== "extra" && (!data || loading) && <Spinner className="text-muted-foreground" />}
@@ -115,7 +126,7 @@ export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void;
       )}
       {ok && !loading && !ok.racePace?.question && step === "edit" && (
         <BlockEditor key={`${ok.startWeek}-${ok.weeks}-${mode}-${rev}`} res={ok} own={mode === "own"} rhythm={rhythm} extended={extra > 0}
-          onExtend={() => setExtra(extra + 1)} onUnextend={() => setExtra(0)} onBack={() => setStep("extra")} onAdjust={() => setStep("start")} onClose={onClose}
+          onExtend={() => setExtra(extra + 1)} onUnextend={() => setExtra(0)} onBack={() => setStep("extra")} onAdjust={() => { setAdjustFrom("edit"); setStep("start"); }} onClose={onClose}
           names={nowChunks.length > 1 ? nowChunks.map((c, i) => (i === 0 ? name.trim() : chunkName(c, rp!))) : null}
           onApply={async (items, roles) => {
             // A race plan saves each of its blocks; else one block of all the weeks.
@@ -217,8 +228,62 @@ const chunkTitle = (c: RaceChunk, name: string) => {
 };
 
 /** A race plan's block name: "Formtopp <race>" for the form peak, "Uppbyggnad" and "I fas" for those before it. */
-const chunkName = (c: RaceChunk, rp: RacePlan) => (c.kind === "peak" ? t("be.race.peakName", { name: rp.race.name }) : c.kind === "taper" ? t("be.race.taperName", { name: rp.race.name }) : t(c.kind === "build" ? "be.race.buildName" : "be.race.inPhaseName"));
+const chunkName = (c: RaceChunk & { blockKind?: BlockKind }, rp: RacePlan) => (c.kind === "peak" ? t("be.race.peakName", { name: rp.race.name }) : c.kind === "taper" ? t("be.race.taperName", { name: rp.race.name })
+  // A block before the template is named by the plan's phase (base or build) when the server gives it, else by its part of the road.
+  : c.blockKind === "base" || c.blockKind === "build" ? t(`block.kind.${c.blockKind}`) : t(c.kind === "build" ? "be.race.buildName" : "be.race.inPhaseName"));
 
+
+/* ---------- Step 1 with an A race in the plan window: what the block is (docs/decisions/fartlek-phased-road.md) ---------- */
+
+const PHASE_NAME: Record<PlanPhase, "block.kind.base" | "block.kind.build" | "block.kind.specific" | "block.kind.taper" | "block.kind.recovery" | "road.phase.race"> = {
+  base: "block.kind.base", build: "block.kind.build", specific: "block.kind.specific", taper: "block.kind.taper", race: "road.phase.race", recovery: "block.kind.recovery",
+};
+const BAND_PHASES = ["base", "build", "specific", "taper"] as const;
+
+function TowardStep({ data, loading, toward, name, plain, onClose, onNext, onAdjust }: {
+  data: SugRes | null | undefined; loading: boolean; toward: Toward; name: string; plain: boolean; onClose: () => void; onNext: () => void; onAdjust: () => void;
+}) {
+  const fmt = useFmt();
+  const ok = data?.ok ? (data as SugOk) : null;
+  const bands = BAND_PHASES.map((p) => ({ p, weeks: toward.lengths[p] })).filter((b) => b.weeks > 0);
+  const here = Math.min(100, Math.max(0, ((toward.week - 0.5) / toward.of) * 100));
+  const phase = toward.phase === "race" ? "taper" : toward.phase;
+  const kms = ok?.suggestion.weeks.map((w) => fmt.num(Math.round(w.targetKm))).join(" → ") ?? "";
+  return (
+    <div className="space-y-5">
+      <div className="space-y-1">
+        <p className="text-[13px] font-semibold leading-[18px] text-signature-foreground">{t("be.toward.eyebrow", { race: toward.name, week: toward.week, of: toward.of })}</p>
+        <h3 className="font-serif text-[28px] leading-8 font-medium">{plain ? t("be.toward.plain") : name}</h3>
+      </div>
+      <div className="space-y-3 rounded-card bg-card p-4 shadow-card">
+        <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-full" role="img"
+          aria-label={t("be.toward.aria", { list: bands.map((b) => `${t(PHASE_NAME[b.p])} ${tn("be.weeksN", b.weeks)}`).join(", "), week: toward.week })}>
+          {bands.map((b) => <span key={b.p} style={{ flex: b.weeks, background: `var(--phase-${b.p})` }} />)}
+        </div>
+        <div className="relative h-4" aria-hidden>
+          <span className={cn("absolute top-0 whitespace-nowrap text-xs font-semibold text-signature-foreground", here > 12 && here < 88 && "-translate-x-1/2", here >= 88 && "-translate-x-full")} style={{ left: `${here}%` }}>▲ {t("be.toward.here")}</span>
+        </div>
+        <div className="grid gap-1.5 text-xs text-muted-foreground" style={{ gridTemplateColumns: `repeat(${bands.length}, minmax(0, 1fr))` }}>
+          {bands.map((b) => <span key={b.p}><b className="block text-foreground">{t(PHASE_NAME[b.p])}</b>{tn("be.weeksN", b.weeks)}</span>)}
+        </div>
+        <p className="text-[15px] leading-[22px]">{t("be.toward.why", { race: toward.name, weeks: tn("be.weeksN", toward.weeksToRace) })}</p>
+        <p className="text-[15px] leading-[22px] text-muted-foreground">{t(`be.toward.phase.${phase}` as "be.toward.phase.base")}</p>
+      </div>
+      {ok && kms && (
+        <div className="space-y-1 rounded-card bg-card p-4 shadow-card">
+          <p className="font-semibold">{t("be.toward.block")}</p>
+          <p className="text-[13px] text-muted-foreground">{t("be.toward.span", { from: weekNumber(ok.startWeek), to: weekNumber(lastWeekOf(ok.seed)) })}</p>
+          <p className="text-[26px] font-bold tabular-nums tracking-[-0.02em]">{kms} <span className="text-[13px] font-medium tracking-normal text-muted-foreground">{fmt.unit}</span></p>
+        </div>
+      )}
+      <DialogActions>
+        <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
+        <Button variant="ghost" onClick={onAdjust}>{t("be.toward.adjust")}</Button>
+        <Button onClick={onNext} disabled={loading}>{loading ? <Spinner /> : `${t("be.toward.show")} →`}</Button>
+      </DialogActions>
+    </div>
+  );
+}
 
 /* ---------- Step 1: the goal ---------- */
 
@@ -265,9 +330,11 @@ function GoalStep({ data, loading, race, goal, onGoal, onClose, onNext }: {
 
 /* ---------- Adjust: where the runner stands, and the block's frame ---------- */
 
-function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, mode, onMode, picker, onClose, onNext }: {
+function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, mode, onMode, picker, toward, plain, onPlain, onClose, onNext }: {
   data: SugRes | null | undefined; loading: boolean; rhythm: Rhythm; onRhythm: (r: Rhythm) => void; onChanged: () => void; name: string; onName: (v: string) => void;
-  mode: Mode; onMode: (m: Mode) => void; picker: ReactNode; onClose: () => void; onNext: () => void;
+  mode: Mode; onMode: (m: Mode) => void; picker: ReactNode;
+  /** An A race in the plan window: the block is planned toward it unless the runner picks a plain block (`plain`, goal=none). */
+  toward: Toward | null; plain: boolean; onPlain: (plain: boolean) => void; onClose: () => void; onNext: () => void;
 }) {
   const fmt = useFmt();
   const { settings: { style } } = useSettings();
@@ -297,6 +364,23 @@ function StartStep({ data, loading, rhythm, onRhythm, onChanged, name, onName, m
         <Field label={t("be.name")} className="min-w-56 flex-1"><Input value={name} maxLength={60} onChange={(e) => onName(e.target.value)} /></Field>
         {picker}
       </div>
+
+      {toward && (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">{t("be.toward.legend")}</legend>
+          {([false, true] as const).map((p) => (
+            <label key={String(p)} className={cn("flex cursor-pointer gap-3 rounded-lg border bg-card p-3", plain === p ? "border-primary ring-1 ring-primary" : "border-border")}>
+              <input type="radio" name="toward" checked={plain === p} onChange={() => onPlain(p)} className="mt-1 accent-[var(--primary)]" />
+              <span className="space-y-0.5">
+                <span className="block font-semibold">{p ? t("be.toward.plain") : t("be.toward.race", { race: toward.name })}</span>
+                <span className="block text-sm text-muted-foreground">
+                  {p ? t("be.toward.plainSub") : t("be.toward.raceSub", { phase: t(PHASE_NAME[toward.phase]).toLowerCase(), week: toward.week, of: toward.of })}
+                </span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
 
       {back && <p className="text-sm text-muted-foreground">{t("road.back", { days: back.days, km: fmt.dist(back.km) })}</p>}
       {farRace && <p className="text-sm text-muted-foreground">{t("road.far", { race: farRace.name, weeks: tn("be.weeksN", farRace.weeksToRace), week: weekNumber(farRace.planFrom) })}</p>}

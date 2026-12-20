@@ -595,7 +595,7 @@ describe("api", () => {
     const S = addDays(weekStartOf(today, "monday"), 7);
     const raceOn = (weeks: number) => addDays(S, (weeks - 1) * 7 + 6);
     type Road = { weeks: { weekStart: string; source: string; km: number | null }[]; short: { minWeeks: number } | null; lengths: { base: number; build: number; specific: number; taper: number }; stored: boolean };
-    type S2 = { ok: boolean; road: Road | null; farRace: { planFrom: string } | null; racePlan: { chunks: { weeks: number; kind: string; blockKind?: string }[]; now: number } | null;
+    type S2 = { ok: boolean; road: Road | null; farRace: { planFrom: string } | null; toward?: { name: string; week: number; of: number; phase: string; lengths: Road["lengths"] } | null; racePlan: { chunks: { weeks: number; kind: string; blockKind?: string }[]; now: number } | null;
       suggestion: { weeks: { weekStart: string; role: string; items: unknown[] }[] }; replaces: { id: number }[] };
 
     const { db, app: a } = fresh();
@@ -610,6 +610,10 @@ describe("api", () => {
     expect(s.road!.weeks.slice(0, 3).map((w) => w.source)).toEqual(["now", "now", "now"]);
     expect(s.road!.weeks.slice(3).every((w) => w.source === "skeleton" && (w.km ?? 0) > 0)).toBe(true);
     expect(s.racePlan!.chunks[0].blockKind).toBe("base");
+    // Skapa block says what the block is instead of asking for a goal (docs/decisions/fartlek-phased-road.md, step 2),
+    // also while a plain block is chosen, so Justera can offer the way back.
+    expect(s.toward).toMatchObject({ name: "Vårmaran", week: 1, of: 16, phase: "base", lengths: { base: 2, build: 6, specific: 6, taper: 2 } });
+    expect((await g<S2>(a, `/api/plan/block-suggest?startWeek=${S}&goal=none`)).toward).toMatchObject({ name: "Vårmaran", week: 1 });
 
     // A target set before in one of the block's weeks goes; the block's weeks hold the block's targets.
     const w2 = addDays(S, 7);

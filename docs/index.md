@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-20 · decision · Fartlek: Skapa block follows the A race (phased road, step 2) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: taper and specific are 2 + 6 for both distances (phased road, step 3) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: in phase only near the race (phased road, step 1) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: the most build weeks when aligning, the taper stays 2 weeks ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-20 · decision · Fartlek: the road to a race is base, then a fixed 6 + 2 template ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: VO2 sessions saved as intervals, and the plan says why ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: VO2max intervals every other build week before the race phase ([log/2026-12.md](log/2026-12.md))
-- 2026-12-19 · lint · Fartlek: a rule audit of the block engine ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
