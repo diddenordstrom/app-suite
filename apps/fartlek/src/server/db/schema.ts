@@ -326,6 +326,8 @@ export const workouts = sqliteTable("workouts", {
   steps: text("steps"),
   /** The race-phase blueprint this session came from, e.g. `mp-long#2` (a trailing `h` = held); see shared/blueprints.ts. */
   blueprint: text("blueprint"),
+  /** A base week's rotating quality session (docs/decisions/fartlek-phased-road.md, step 5): tempo, fartlek or hills; null otherwise. */
+  focus: text("focus"),
 }, (t) => [index("workouts_user_date").on(t.userId, t.date)]);
 
 export const weekTargets = sqliteTable("week_targets", {

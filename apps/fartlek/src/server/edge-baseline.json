@@ -86,8 +86,12 @@
  "beginner-10|half|20|ahead": [],
  "beginner-10|half|28|run": [],
  "beginner-10|half|28|ahead": [],
- "beginner-10|half|40|run": [],
- "beginner-10|half|40|ahead": [],
+ "beginner-10|half|40|run": [
+  "longShare"
+ ],
+ "beginner-10|half|40|ahead": [
+  "longShare"
+ ],
  "beginner-10|marathon|8|run": [
   "peakLow"
  ],
@@ -225,9 +229,7 @@
  "steady-60|half|16|ahead": [
   "flat"
  ],
- "steady-60|half|20|run": [
-  "flat"
- ],
+ "steady-60|half|20|run": [],
  "steady-60|half|20|ahead": [
   "flat"
  ],
@@ -290,8 +292,7 @@
   "lighterUp"
  ],
  "high-80|half|40|run": [
-  "flat",
-  "lighterUp"
+  "flat"
  ],
  "high-80|half|40|ahead": [
   "flat",
@@ -526,8 +527,7 @@
   "jump"
  ],
  "spike|half|28|run": [
-  "deep",
-  "flat"
+  "deep"
  ],
  "spike|half|28|ahead": [
   "deep"
@@ -713,11 +713,9 @@
   "jump"
  ],
  "weekends|marathon|20|run": [
-  "jump",
   "lighterClose"
  ],
  "weekends|marathon|20|ahead": [
-  "jump",
   "lighterClose"
  ],
  "weekends|marathon|28|run": [],
@@ -750,8 +748,7 @@
  "misses|half|28|ahead": [],
  "misses|half|40|run": [
   "flat",
-  "jump",
-  "lighterDeep"
+  "jump"
  ],
  "misses|half|40|ahead": [],
  "misses|marathon|8|run": [],
@@ -838,7 +835,9 @@
  "norsk-60|half|20|ahead": [],
  "norsk-60|half|28|run": [],
  "norsk-60|half|28|ahead": [],
- "norsk-60|half|40|run": [],
+ "norsk-60|half|40|run": [
+  "flat"
+ ],
  "norsk-60|half|40|ahead": [],
  "norsk-60|marathon|8|run": [],
  "norsk-60|marathon|8|ahead": [],

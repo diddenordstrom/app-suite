@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-20 · decision · Fartlek: base rotates its quality, VO2 follows the build phase (phased road, step 5) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: the specific phase is a fixed template (phased road, step 4) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: Skapa block follows the A race (phased road, step 2) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: taper and specific are 2 + 6 for both distances (phased road, step 3) ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-20 · decision · Fartlek: the most build weeks when aligning, the taper stays 2 weeks ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: build stays a named phase, and VO2 joins base ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: the road to a race is base, then a fixed 6 + 2 template ([log/2026-12.md](log/2026-12.md))
-- 2026-12-19 · decision · Fartlek: VO2 sessions saved as intervals, and the plan says why ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -112,7 +112,7 @@
 - [Fartlek Home starts with "Idag", and suggests only when something happened](decisions/fartlek-today.md): Today's form and today's session in one card with the reasons behind ⓘ; a missed run can be moved or struck (and its km spread); low form on a key session asks how the body feels; week ring and list merged _(decision · accepted · 2026-11-12)_
 - [Fartlek splits the engine into a governor and training styles, and the styles are data](decisions/fartlek-training-styles.md): One governor for every runner (how much the body tolerates, the injury guards, the outer fitting loop) and a training style as data (which sessions, how many, the long run's shape, phases) read by one generic distributor; Fartlek's own plan becomes the first style; styles are named on their own and only described as inspired by a coach's ideas; the refactor plan, step by step, with identical plans as the safety net _(decision · accepted · 2026-12-13)_
 - [Fartlek moves between screens with view transitions](decisions/fartlek-transitions.md): Which transitions Fartlek has (tab crossfade, activity title morph, sliding weeks, gliding pill, readiness count-up, press feedback), how they are built, how taps during a transition are kept, and why they stay short and switch off with reduced motion _(decision · accepted · 2026-12-03)_
-- [Fartlek plans VO2max intervals every other build week before a race's specific phase](decisions/fartlek-vo2-intervals.md): Saved as intervals and explained in the plan. In a race plan's build weeks 20–9 weeks out, every other one (even weeks out) from 35 km a week trades its first threshold session for VO2max intervals at threshold pace − 15 s/km, sized to 8 % of the week's km (4×3 → 6×4 min); the threshold ladder holds that week; "Behåll tröskel" puts the threshold session back _(decision · accepted · 2026-12-19)_
+- [Fartlek plans VO2max intervals every other build week before a race's specific phase](decisions/fartlek-vo2-intervals.md): Saved as intervals and explained in the plan. In a race plan's build weeks 20–9 weeks out, every other one (even weeks out) from 35 km a week trades its first threshold session for VO2max intervals at threshold pace − 15 s/km, sized to 8 % of the week's km (4×3 → 6×4 min); the threshold ladder holds that week; "Behåll tröskel" puts the threshold session back _(decision · accepted · 2026-12-20)_
 - [Fartlek carries high volume with run-day doubles, caps the long run's share by run days, and stops the race plan's line over the proven peak](decisions/fartlek-volume-doubles.md): A new doubles mode "runs" puts a short easy second run (8 km) on run days when the week doesn't fit; the long run is at most 45/40/35 % of a week of 30 km+ on 3/4/5+ run days (40 % in a marathon plan's build week, 50 % on a long-run target or before the taper); a race plan's line stops 20 % over the proven peak at the plan's start, or 30 km less a tenth of it, whichever is more _(decision · accepted · 2026-12-19)_
 - [Fartlek workouts to the watch via intervals.icu](decisions/fartlek-watch-push.md): Structured workouts reach the Garmin watch through intervals.icu (API key now, OAuth later), not a .FIT download; how the push works and what it needs on the intervals.icu side _(decision · accepted · 2026-11-13)_
 - [Fartlek weather add-on](decisions/fartlek-weather.md): Weather during each outdoor run from Open-Meteo, sampled every 10 minutes from start to finish; an opt-in add-on in Connections; what leaves the server and what is stored _(decision · accepted · 2026-12-10)_

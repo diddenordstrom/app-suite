@@ -11,8 +11,9 @@ import { crossLoadPerDay } from "../../shared/coach";
 import { addLoad, plannedDayLoad, pmc, type DayLoad } from "../../shared/load";
 import { asWeekSuggestion, suggestWeek, weekAsBlock } from "../../shared/blockplan";
 import { planRange } from "../../shared/planrange";
-import { daysAdvice, extraDaysOf, formHeavy, isTimed, NEXT, rungBefore, subRungBefore, shortRungBefore, type BackoffWhy, type ExtraDays, type PastWeek, type SuggestItem, type SuggestType, type WeekSeed } from "../../shared/nextweek";
+import { daysAdvice, extraDaysOf, formHeavy, isTimed, NEXT, type Focus, rungBefore, subRungBefore, shortRungBefore, type BackoffWhy, type ExtraDays, type PastWeek, type SuggestItem, type SuggestType, type WeekSeed } from "../../shared/nextweek";
 import { backOffNow, injuryNow, phaseRaceIn, phaseView, racePaceGate, racePaceView } from "../racephase";
+import { buildFromOf, planRaceFor } from "../raceplan";
 import { BLUEPRINTS, calendarStep, entryStep, parseBlueprintTag } from "../../shared/blueprints";
 import { RACE_PHASE, wipOf, type PhaseSeed } from "../../shared/racephase";
 import { parseSteps, plannedFromSteps, stepsText, type WorkoutSteps } from "../../shared/steps";
@@ -93,8 +94,9 @@ export function seedFor(ctx: Ctx, weekStart: ISODate, o: { formOverTarget?: bool
   // After a race of 10 km+ the week is a recovery week (docs/decisions/fartlek-post-race-recovery.md); the race is not the long run to step from.
   const rec = recoveryRaceFor(ctx, weekStart);
   const recovery = rec ? { date: rec.date, distanceKm: rec.distanceKm, priority: rec.priority, peakKm: rec.peakKm } : null;
+  const pr = planRaceFor(ctx, weekStart);
   return {
-    weekStart, ctl: seed.ctl, atl: seed.atl, kmBefore: past.slice(-3).map((w) => w.km), past,
+    weekStart, rotate: true, ...(pr ? { buildFrom: buildFromOf(ctx, pr, weekStart) } : {}), ctl: seed.ctl, atl: seed.atl, kmBefore: past.slice(-3).map((w) => w.km), past,
     runDays: runDaysOf(ctx.settings), longRunDay: ctx.settings.longRunDay, qualityDay: ctx.settings.qualityDay,
     threshold: thr, refs: stepRefs(ctx, ctx.today), crossMin, extra,
     targetKm: target?.km ?? null, backoff: backoffWhy != null, backoffWhy, hardBefore, toleranceKm,
@@ -187,7 +189,9 @@ export function parseItems(ctx: Ctx, raw: unknown, weekStart: ISODate, label = "
     const steps = x.steps != null ? stepsParam(x.steps, ctx) : null;
     // VO2 intervals are a threshold session to the engine and saved as intervals (docs/decisions/fartlek-vo2-intervals.md).
     const vo2 = type === "threshold" && x.vo2 === true ? { vo2: true } : {};
-    return { date: d, type, km: num(x.km, `${label}[${i}].km`, 0.5, 200), durationMin: null, steps, ...vo2, ...blueprintOf(x.blueprint, `${label}[${i}].blueprint`) };
+    // A base week's rotating session (docs/decisions/fartlek-phased-road.md, step 5): its kind is kept so the plan can say what it builds.
+    const focus = type === "threshold" && !x.vo2 && (x.focus === "tempo" || x.focus === "fartlek" || x.focus === "hills") ? { focus: x.focus as Focus } : {};
+    return { date: d, type, km: num(x.km, `${label}[${i}].km`, 0.5, 200), durationMin: null, steps, ...vo2, ...focus, ...blueprintOf(x.blueprint, `${label}[${i}].blueprint`) };
   });
 }
 
@@ -196,7 +200,9 @@ export function insertItems(tx: Tx, ctx: Ctx, items: SuggestItem[]): number[] {
   return items.map((it) => {
     const amount = it.steps ? plannedFromSteps(it.steps, stepRefs(ctx, it.date)) : { distanceKm: isTimed(it.type) ? null : it.km, durationMin: it.durationMin };
     return tx.insert(t.workouts).values({
-      userId: ctx.userId, date: it.date, type: it.vo2 ? "intervals" : it.type, ...amount, zone2: false, steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null,
+      // Hill repeats are saved as intervals and a fartlek as fartlek; the engine reads them back by their focus.
+      userId: ctx.userId, date: it.date, type: it.vo2 || it.focus === "hills" ? "intervals" : it.focus === "fartlek" ? "fartlek" : it.type, ...amount, zone2: false,
+      steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null, focus: it.focus ?? null,
     }).returning().get().id;
   });
 }

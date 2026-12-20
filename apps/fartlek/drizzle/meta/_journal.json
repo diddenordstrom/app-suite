@@ -379,6 +379,13 @@
       "when": 1797665656114,
       "tag": "0053_quality_day",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 1797781210225,
+      "tag": "0054_workout_focus",
+      "breakpoints": true
     }
   ]
 }

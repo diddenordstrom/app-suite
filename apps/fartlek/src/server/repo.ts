@@ -192,7 +192,7 @@ export function toWorkout(r: WorkoutRow): Workout {
     id: r.id, date: r.date, type: r.type as WorkoutType, distanceKm: r.distanceKm, durationMin: r.durationMin, zone2: r.zone2,
     sport: r.type === "cross" && (CROSS_SPORTS as readonly string[]).includes(r.sport ?? "") ? r.sport as CrossSport : null,
     notes: r.notes, status: r.status as WorkoutStatus, skipReason: r.skipReason, manualActivityId: r.manualActivityId, manualUnlinked: r.manualUnlinked,
-    steps: readSteps(r.steps), blueprint: r.blueprint,
+    steps: readSteps(r.steps), blueprint: r.blueprint, focus: r.focus === "tempo" || r.focus === "fartlek" || r.focus === "hills" ? r.focus : null,
   };
 }
 

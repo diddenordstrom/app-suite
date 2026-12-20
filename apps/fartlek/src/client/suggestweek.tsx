@@ -270,7 +270,7 @@ function Editor({ seed, s, replaces, onClose, onApplied }: { seed: WeekSeed; s: 
             onStart={(e) => drag.start(e, date)} onType={(v) => setType(date, v)} onStep={(d) => step(date, d)}
             onRemove={() => update(date, () => null)} onAdd={() => add(date)}
             onLeft={() => swap(date, addDays(date, -1))} onRight={() => swap(date, addDays(date, 1))} dayName={dayName(date)}
-            onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} onVo2Back={() => update(date, (x) => vo2Back(x, seed.refs))} />
+            onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} onVo2Back={() => update(date, (x) => vo2Back(x, seed.refs))} onSwap={() => update(date, (x) => hillsToFartlek(x, seed.refs))} />
         ))}
       </div>
       {editing && (
@@ -359,10 +359,20 @@ export function vo2Back(x: SuggestItem, refs: Parameters<typeof stepsKm>[1]): Su
   const out: SuggestItem = { ...x, steps: x.alt, km: stepsKm(x.alt, refs) };
   delete out.vo2;
   delete out.alt;
+  delete out.focus;
+  delete out.swap;
   return out;
 }
 
-export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo2Back, first, last, over, dragged, dayName, refsKm, onStart, onType, onStep, onRemove, onAdd, onLeft, onRight, onSteps, stepsOpen, tall = true }: {
+/** Hill repeats as fartlek (`SuggestItem.swap`), for a runner with no hill to hand (docs/decisions/fartlek-phased-road.md, step 5). */
+export function hillsToFartlek(x: SuggestItem, refs: Parameters<typeof stepsKm>[1]): SuggestItem {
+  if (!x.swap) return x;
+  const out: SuggestItem = { ...x, steps: x.swap, km: stepsKm(x.swap, refs), focus: "fartlek" };
+  delete out.swap;
+  return out;
+}
+
+export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo2Back, onSwap, first, last, over, dragged, dayName, refsKm, onStart, onType, onStep, onRemove, onAdd, onLeft, onRight, onSteps, stepsOpen, tall = true }: {
   date: ISODate; item: SuggestItem | null;
   /** A short easy run after the day's gym or cross-training (docs/decisions/fartlek-gym-cross-days.md). */
   double?: SuggestItem | null; onDoubleStep?: (d: 1 | -1) => void; onDoubleRemove?: () => void;
@@ -371,8 +381,10 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo
   onRemove: () => void; onAdd: () => void; onLeft: () => void; onRight: () => void;
   /** Open the session builder for the day (the "Steps ›" link); left out where the steps can't be edited. */
   onSteps?: () => void; stepsOpen?: boolean;
-  /** Puts a VO2 session back to threshold (`vo2Back`). */
+  /** Puts a VO2 or base rotation session back to threshold (`vo2Back`). */
   onVo2Back?: () => void;
+  /** Hill repeats to fartlek (`hillsToFartlek`). */
+  onSwap?: () => void;
   /** Cells in a row of seven are tall; in the block editor's columns they size to their content. */
   tall?: boolean;
 }) {
@@ -413,6 +425,14 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo
           {strides && <span className="col-span-2 row-start-2 text-xs font-medium text-accent-foreground">{t("builder.stridesPlus", { n: strides.reps })}</span>}
           {finish && <span className="col-span-2 row-start-2 text-xs text-muted-foreground">{t("next.fastFinish", { text: finish })}</span>}
           {item.shakeout && item.type === "easy" && <span className="col-span-2 row-start-2 text-xs text-muted-foreground">{t("next.shakeout")}</span>}
+          {item.focus && item.type === "threshold" && (
+            <span className="col-span-2 text-xs text-muted-foreground">
+              {t(`next.focus.${item.focus}`)}
+              {item.focus === "hills" && <> {t("next.focus.treadmill")}</>}
+              {onSwap && item.swap && <> · <button type="button" onClick={onSwap} onPointerDown={(e) => e.stopPropagation()} className="font-semibold text-primary hover:underline">{t("next.focus.toFartlek")}</button></>}
+              {onVo2Back && item.alt && <> · <button type="button" onClick={onVo2Back} onPointerDown={(e) => e.stopPropagation()} className="font-semibold text-primary hover:underline">{t("next.vo2Back")}</button></>}
+            </span>
+          )}
           {item.vo2 && item.type === "threshold" && (
             <span className="col-span-2 text-xs text-muted-foreground">
               {t("next.vo2")}

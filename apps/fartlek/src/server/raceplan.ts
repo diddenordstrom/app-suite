@@ -120,7 +120,11 @@ export function trackSeedFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, start
 
 /** The first week of a marathon plan's build phase (RACE_PLAN.marathonLongShare applies from it); null for a half. */
 export function buildPhaseFrom(ctx: Ctx, pr: { race: Race; kind: RaceKind }, fallback: ISODate): ISODate | null {
-  if (pr.kind !== "marathon") return null;
+  return pr.kind === "marathon" ? buildFromOf(ctx, pr, fallback) : null;
+}
+
+/** The plan's first build week, marathon or half (docs/decisions/fartlek-phased-road.md, step 5). */
+export function buildFromOf(ctx: Ctx, pr: { race: Race; kind: RaceKind }, fallback: ISODate): ISODate {
   const planStart = planStartOf(ctx, pr, fallback);
   return addDays(planStart, phaseLengths(Math.max(1, wipOf(planStart, pr.race.date)), pr.kind).base * 7);
 }

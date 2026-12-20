@@ -5,7 +5,7 @@ import * as t from "../db/schema";
 import * as repo from "../repo";
 import { ctxFor, type Ctx } from "../analysis";
 import { breakBefore, kmByDay, longestRun, recoveryRaceFor, weeksBefore } from "./blocks";
-import { awayAtFor, buildPhaseFrom, farRaceFor, longRhythm, otherRacesInBlock, phaseAtFor, planRaceFor, planRows, planStartOf, roadFor, roadOthers, skeletonInputs, trackSeedFor, writePlan, type BlockWeek, type PlanRace } from "../raceplan";
+import { awayAtFor, buildFromOf, buildPhaseFrom, farRaceFor, longRhythm, otherRacesInBlock, phaseAtFor, planRaceFor, planRows, planStartOf, roadFor, roadOthers, skeletonInputs, trackSeedFor, writePlan, type BlockWeek, type PlanRace } from "../raceplan";
 import { chunkKind, phaseLengths, PLAN_PHASES, projectSkeleton, RACE_PLAN, wipOf, type PhaseLengths, type RaceRoad } from "../../shared/raceplan";
 import { hardOn, insertItems, parseItems, restoreRows, runUndo, seedFor } from "./nextweek";
 import { phaseView, racePaceGate } from "../racephase";
@@ -129,12 +129,12 @@ function blockSeedFor(ctx: Ctx, startWeek: ISODate, weeks: number, o: { goalKm: 
     lighterFirstWhy: o.light ? "light" : o.buildWeeksDone === 0 && tired && !o.done ? w.backoffWhy ?? "form" : null,
     // Without any history the runner profile sets the start (shared/profile.ts): its weekly km and longest run.
     longestKm: noHistory && start ? Math.max(w.longestKm, start.longKm) : w.longestKm, rung: w.rung, subRung: w.subRung, shortRung: w.shortRung, tempoPace: w.tempoPace,
-    ...(w.phase ? { phase: w.phase } : {}),
+    ...(w.phase ? { phase: w.phase } : {}), rotate: true,
     ...(o.lighterWeeks ? { lighterWeeks: o.lighterWeeks } : {}),
     ...(o.race ? { race: o.race } : {}),
     ...(o.otherRaces?.length ? { otherRaces: o.otherRaces } : {}),
     ...(o.backKm != null ? { backKm: o.backKm } : {}),
-    ...(o.plan ? { longShareFrom: buildPhaseFrom(ctx, o.plan, startWeek), capKm: o.plan.race.peakKm, raceDate: o.plan.race.date, track: trackSeedFor(ctx, o.plan, startWeek), raceKind: o.plan.kind,
+    ...(o.plan ? { longShareFrom: buildPhaseFrom(ctx, o.plan, startWeek), buildFrom: buildFromOf(ctx, o.plan, startWeek), capKm: o.plan.race.peakKm, raceDate: o.plan.race.date, track: trackSeedFor(ctx, o.plan, startWeek), raceKind: o.plan.kind,
       // The proven peak when the plan started: the line's top (RACE_PLAN.lineTop) doesn't move up as the plan is run.
       planPeakKm: tolerance(weeksBefore(ctx, planStartOf(ctx, o.plan, startWeek), BLOCK.tolerance.lookbackWeeks)).peakKm,
       runPeakKm: tolerance(weeksBefore(ctx, startWeek, BLOCK.tolerance.lookbackWeeks, { planned: false })).peakKm }

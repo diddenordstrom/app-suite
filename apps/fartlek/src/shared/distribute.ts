@@ -6,7 +6,7 @@
  * its days (`build`). They read Fartlek's style (`STYLE_FARTLEK`) and its knobs; the race phase's blueprints and the long-run
  * track are still Fartlek's own code. The days between key sessions are the governor's rule (guards.ts `mayPrecedeLong`).
  */
-import { VO2, vo2Steps, addStrides, daysFor, daysOf, DOUBLE, doubleDays, easyFloorKm, easyMaxKm, GYM_MIN, isTimed, longFor, longRun, NEXT, qualityCapKm, repsByKm, stepsKm, subSteps,
+import { BASE_ROTATION, baseSlotOf, focusSteps, type Focus, VO2, vo2Steps, addStrides, daysFor, daysOf, DOUBLE, doubleDays, easyFloorKm, easyMaxKm, GYM_MIN, isTimed, longFor, longRun, NEXT, qualityCapKm, repsByKm, stepsKm, subSteps,
   tempoLong, thresholdSteps, type PhaseItem, type Shape as WeekShape, type SuggestItem, type Thr, type WeekSeed } from "./nextweek";
 import { addDays, weekday, type ISODate } from "./dates";
 import { half, r1 } from "./num";
@@ -14,6 +14,7 @@ import { canSpace, intensityOf, loadKm, mayPrecedeLong, RECOVERY_RUN, SHAKEOUT, 
 import { THRESHOLD_WARM_COOL_MIN, type StepRefs, type WorkoutSteps } from "./steps";
 import { blueprintById, blueprintTag, compileSlot, type BlueprintId, type PhaseSlot, type PhaseWeek } from "./blueprints";
 import { activeStyle, type QualityStep, type Style } from "./style";
+import { RACE_PHASE } from "./racephase";
 import { tune } from "./tuning";
 import { inTrackSpan, offTrackBase, railLong, RACE_PLAN, trackLong, wipOf, type LongTrack } from "./raceplan";
 import type { BlockSeed } from "./blockplan";
@@ -206,7 +207,16 @@ export function qualityWeek(c: QualityCtx, p: Progress): QualityOut {
   if (v.lighter) return routed([lighter]);
   // Every other build week of a race plan's VO2 window trades its first hard session for VO2 intervals (`VO2`); the threshold
   // ladder doesn't climb in that week, since the session it would climb on isn't run.
-  const vo2 = vo2Rung(c);
+  // Base rotates its main session (`BASE_ROTATION`, docs/decisions/fartlek-phased-road.md, step 5); the ladder climbs only in its own weeks.
+  const slot = inBase(c, style) ? baseSlotOf(c.weekStart!) : null;
+  if (slot === "tempo" || slot === "fartlek" || slot === "hills") {
+    const keep = { base: { ...p.base }, next: { ...p.next } };
+    const out = plainWeek(c, p, style);
+    p.base = keep.base; p.next = keep.next;
+    const first = out.thr[0];
+    return first && !first.vo2 ? { ...out, thr: [{ ...first, focus: slot, alt: first }, ...out.thr.slice(1)] } : out;
+  }
+  const vo2 = vo2Rung(c, slot === "vo2");
   if (vo2) {
     const keep = { base: { ...p.base }, next: { ...p.next } };
     const out = plainWeek(c, p, style);
@@ -216,12 +226,31 @@ export function qualityWeek(c: QualityCtx, p: Progress): QualityOut {
   return plainWeek(c, p, style);
 }
 
-/** The VO2 session of the week (`VO2`), or null: a race plan's build week in the window, even weeks out, the biggest rung that fits. */
-function vo2Rung(c: QualityCtx): Thr | null {
-  const raceAt = c.seed.raceDate ?? c.seed.track?.raceDate ?? (c.seed.race?.priority === "A" ? c.seed.race.date : null);
-  if (!raceAt || !c.weekStart || c.v.role !== "build" || c.fullKm < VO2.minWeekKm) return null;
-  const wip = wipOf(c.weekStart, raceAt);
-  if (wip > VO2.fromWip || wip < VO2.toWip || wip % 2 !== 0) return null;
+/** The A race a plan's weeks lead to, or null. */
+const raceAtOf = (seed: BlockSeed) => seed.raceDate ?? seed.track?.raceDate ?? (seed.race?.priority === "A" ? seed.race.date : null);
+
+/**
+ * A base build week of Fartlek's style from `BASE_ROTATION.minWeekKm`: no A race plan (the runner is in base for good), or a week
+ * before the plan's first build week. A plan whose build week isn't known (`buildFrom`) keeps its weeks as they were.
+ */
+function inBase(c: QualityCtx, style: Style): boolean {
+  if (!c.seed.rotate || !c.weekStart || c.v.role !== "build" || c.v.lighter || style.id !== "fartlek" || c.fullKm < BASE_ROTATION.minWeekKm) return false;
+  if (c.seed.buildFrom) return c.weekStart < c.seed.buildFrom;
+  return !raceAtOf(c.seed);
+}
+
+/**
+ * The VO2 session of the week (`VO2`), or null: a race plan's build phase (from `buildFrom` to the race phase), every other week
+ * (even weeks out), or base's turn for it (`base`); the biggest rung that fits.
+ */
+function vo2Rung(c: QualityCtx, base = false): Thr | null {
+  const raceAt = raceAtOf(c.seed);
+  if (!c.weekStart || c.v.role !== "build" || c.fullKm < VO2.minWeekKm) return null;
+  if (!base) {
+    if (!raceAt || !c.seed.buildFrom || c.weekStart < c.seed.buildFrom) return null;
+    const wip = wipOf(c.weekStart, raceAt);
+    if (wip <= RACE_PHASE.weeks || wip % 2 !== 0) return null;
+  }
   const pace = c.seed.refs.thresholdPace ? c.seed.refs.thresholdPace - VO2.fasterSec : null;
   const workKm = (r: { reps: number; min: number }) => (pace ? (r.reps * r.min * 60) / pace : r.reps * r.min / 4.5);
   const fit = [...VO2.rungs].reverse().find((r) => workKm(r) <= c.fullKm * VO2.workOfWeek) ?? VO2.rungs[0];
@@ -280,7 +309,7 @@ const WARM_COOL: [number, number][] = [[THRESHOLD_WARM_COOL_MIN, THRESHOLD_WARM_
 
 /** A threshold (or undertröskel) session's steps, its warm-up and cool-down shortened when it would be over `maxKm`. */
 function thresholdFor(s: Thr, refs: StepRefs, maxKm: number | null | undefined, sub = false): WorkoutSteps {
-  const make = (cool: number, warm: number) => (s.vo2 ? vo2Steps(s, refs, cool, warm) : repsByKm(sub ? subSteps(s, cool, warm) : thresholdSteps(s.reps, s.min, s.rest, cool, warm), refs));
+  const make = (cool: number, warm: number) => (s.vo2 ? vo2Steps(s, refs, cool, warm) : s.focus ? repsByKm(focusSteps(s, s.focus, refs, cool, warm), refs) : repsByKm(sub ? subSteps(s, cool, warm) : thresholdSteps(s.reps, s.min, s.rest, cool, warm), refs));
   let steps = make(THRESHOLD_WARM_COOL_MIN, THRESHOLD_WARM_COOL_MIN);
   for (const [warm, cool] of WARM_COOL) {
     steps = make(cool, warm);
@@ -332,10 +361,11 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
   const fartlekCap = seed.refs.easyPace ? half((FARTLEK.maxMin * 60) / seed.refs.easyPace) : FARTLEK.fallbackKm;
   const fartlekKm = shape.fartlek && !shape.thr.length && room >= NEXT.easyMinKm
     ? Math.max(NEXT.easyMinKm, Math.min(fartlekCap, room, Math.max(half(room / (otherRuns + 1)), half(room - otherRuns * mostEasy)))) : 0;
-  const quals: (Omit<PhaseItem, "steps"> & { steps: WorkoutSteps | null; date?: ISODate; fartlekKm?: number; vo2?: boolean; alt?: WorkoutSteps })[] = [
+  const quals: (Omit<PhaseItem, "steps"> & { steps: WorkoutSteps | null; date?: ISODate; fartlekKm?: number; vo2?: boolean; alt?: WorkoutSteps; focus?: Focus; swap?: WorkoutSteps })[] = [
     ...(shape.phase?.quality ?? []),
     ...(fartlekKm ? [{ steps: null, blueprint: "", fartlekKm }] : []),
-    ...shape.thr.map((s) => ({ steps: thresholdFor(s, seed.refs, qMax), blueprint: "", ...(s.vo2 ? { vo2: true, alt: s.alt ? thresholdFor(s.alt, seed.refs, qMax) : undefined } : {}) })),
+    ...shape.thr.map((s) => ({ steps: thresholdFor(s, seed.refs, qMax), blueprint: "", ...(s.vo2 ? { vo2: true, alt: s.alt ? thresholdFor(s.alt, seed.refs, qMax) : undefined } : {}),
+      ...(s.focus ? { focus: s.focus, alt: s.alt ? thresholdFor({ ...s.alt, focus: undefined }, seed.refs, qMax) : undefined, ...(s.focus === "hills" ? { swap: thresholdFor({ ...s, focus: "fartlek" }, seed.refs, qMax) } : {}) } : {}) })),
     ...(shape.sub ? [{ steps: thresholdFor(shape.sub, seed.refs, qMax, true), blueprint: "" }] : []),
     ...(shape.short ? [{ steps: thresholdFor(shape.short, seed.refs, qMax, true), blueprint: "" }] : []),
     ...(shape.extra ?? []).map((x) => ({ steps: thresholdFor(x, seed.refs, qMax, true), blueprint: "" })),
@@ -417,7 +447,7 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
     if (!q.steps) { used += q.fartlekKm ?? 0; items.push({ date: thrDays[k], type: "fartlek", km: q.fartlekKm ?? 0, durationMin: null, steps: null }); return; }
     const km = stepsKm(q.steps, seed.refs);
     used += km;
-    items.push({ date: thrDays[k], type: "threshold", km, durationMin: null, steps: q.steps, ...(q.blueprint ? { blueprint: q.blueprint } : {}), ...(q.vo2 ? { vo2: true, alt: q.alt } : {}) });
+    items.push({ date: thrDays[k], type: "threshold", km, durationMin: null, steps: q.steps, ...(q.blueprint ? { blueprint: q.blueprint } : {}), ...(q.vo2 ? { vo2: true, alt: q.alt } : {}), ...(q.focus ? { focus: q.focus, alt: q.alt, ...(q.swap ? { swap: q.swap } : {}) } : {}) });
   });
 
   // Zone 2 fills the rest: halves, the last run takes what is left so the week adds up. As few easy runs as

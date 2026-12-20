@@ -112,6 +112,10 @@ export interface BlockSeed {
   track?: { raceDate: ISODate; others: OtherRun[]; heavy?: ISODate[] } | null;
   /** A marathon plan's build phase starts this week: build weeks from it may give the long run RACE_PLAN.marathonLongShare. */
   longShareFrom?: ISODate | null;
+  /** An A race plan's first build week, marathon or half (docs/decisions/fartlek-phased-road.md, step 5): VO2 every other build week from here, base rotation before it. */
+  buildFrom?: ISODate | null;
+  /** Base rotates its quality (`BASE_ROTATION`): set by the app for every runner; left out, the ladder alone (the engine's own tests). */
+  rotate?: boolean;
   /** The runner's cap on a build week's km for the race the weeks lead to (docs/decisions/fartlek-long-run-ceiling.md). */
   capKm?: number | null;
   /**
@@ -766,6 +770,7 @@ export function weekAsBlock(seed: WeekSeed): BlockSeed {
     longestKm: seed.longestKm, rung: seed.rung, subRung: seed.subRung, shortRung: seed.shortRung, tempoPace: seed.tempoPace ?? null, firstWeekMax: null,
     fixedKm: [seed.targetKm ?? null],
     ...(seed.phase ? { phase: seed.phase } : {}),
+    ...(seed.buildFrom ? { buildFrom: seed.buildFrom } : {}), ...(seed.rotate ? { rotate: true } : {}),
     // A recovery week due takes over from a lighter week due (docs/decisions/fartlek-post-race-recovery.md).
     ...(seed.recovery ? { recovery: seed.recovery, ...(recoveryRoles(seed.recovery, seed.weekStart, 1)[0] ? { roles: ["recovery"] as WeekRole[] } : {}) } : {}),
   };
