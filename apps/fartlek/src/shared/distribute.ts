@@ -6,7 +6,7 @@
  * its days (`build`). They read Fartlek's style (`STYLE_FARTLEK`) and its knobs; the race phase's blueprints and the long-run
  * track are still Fartlek's own code. The days between key sessions are the governor's rule (guards.ts `mayPrecedeLong`).
  */
-import { BASE_ROTATION, baseSlotOf, focusSteps, type Focus, VO2, vo2Steps, addStrides, daysFor, daysOf, DOUBLE, doubleDays, easyFloorKm, easyMaxKm, GYM_MIN, isTimed, longFor, longRun, NEXT, qualityCapKm, repsByKm, stepsKm, subSteps,
+import { BASE_ROTATION, baseSlotOf, focusSteps, SPICE, spiceSteps, type Focus, VO2, vo2Steps, addStrides, daysFor, daysOf, DOUBLE, doubleDays, easyFloorKm, easyMaxKm, GYM_MIN, isTimed, longFor, longRun, NEXT, qualityCapKm, repsByKm, stepsKm, subSteps,
   tempoLong, thresholdSteps, type PhaseItem, type Shape as WeekShape, type SuggestItem, type Thr, type WeekSeed } from "./nextweek";
 import { addDays, weekday, type ISODate } from "./dates";
 import { half, r1 } from "./num";
@@ -348,7 +348,9 @@ function buildRuns(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay" |
   const longKm = shape.longKm ?? Math.max(NEXT.easyMinKm, half(total * NEXT.longShare));
   const phaseLong = shape.phase?.long ?? null;
   const longSteps = phaseLong ? phaseLong.steps : shape.tempo ? tempoLong(longKm, shape.tempo) : null;
-  items.push({ date: longDay, type: "long", km: longSteps ? stepsKm(longSteps, seed.refs) : longKm, durationMin: null, steps: longSteps, ...(phaseLong ? { blueprint: phaseLong.blueprint } : {}) });
+  // The spice offers (docs/decisions/fartlek-phased-road.md, step 6): only on an easy long run, never changing it.
+  const offers = !longSteps && shape.spice && longKm >= SPICE.fromKm ? spiceSteps(longKm, shape.spice) : null;
+  items.push({ date: longDay, type: "long", km: longSteps ? stepsKm(longSteps, seed.refs) : longKm, durationMin: null, steps: longSteps, ...(phaseLong ? { blueprint: phaseLong.blueprint } : {}), ...(offers ? { offers } : {}) });
   if (slots.length === 1) return items;
 
   // A quality session's most km: the spike rule, and the room the week leaves (a small week's warm-up and cool-down shorten first).

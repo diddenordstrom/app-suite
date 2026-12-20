@@ -6,7 +6,7 @@ import { TYPE_COLOR } from "./bits";
 import { StepsPanel } from "./sessionbuilder";
 import { tooHeavy, WeekWordText } from "./weekword";
 import { weekWord } from "@/shared/coach";
-import { DayCell, editStep, editType, hillsToFartlek, newEasy, signedInt, SpikeInfo, useDayDrag, vo2Back, Warnings } from "./suggestweek";
+import { DayCell, editStep, editType, hillsToFartlek, newEasy, spiceLong, signedInt, SpikeInfo, useDayDrag, vo2Back, Warnings } from "./suggestweek";
 import { addDays, daysBetween, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { BLOCK, doneKmOf, type BlockEval, type BlockSeed, type PlannedWeek, type WeekRole } from "@/shared/blockplan";
 import { withStrides } from "@/shared/steps";
@@ -145,7 +145,8 @@ function WeekHead({ b, i, ev, plan, deepest, editable, onRemove, compact, label 
   return (
     <div className={cn("flex flex-col gap-1.5 rounded-lg border border-card-edge bg-card shadow-card p-2.5", compact && "border-0 bg-transparent p-0")}>
       {label && <span className="text-[11px] font-semibold uppercase tracking-wide text-signature-foreground">{label}</span>}
-      {b.seed.buildFrom === ws && (
+      {b.seed.buildFrom && ws >= b.seed.buildFrom && b.roles[i] === "build"
+        && !b.roles.some((r, j) => j < i && r === "build" && addDays(b.seed.startWeek, j * 7) >= b.seed.buildFrom!) && (
         // The plan names the start of build (docs/decisions/fartlek-phased-road.md, step 5).
         <span className="text-xs text-foreground"><b>{t("blk.buildStarts")}</b> {t("blk.buildStartsSub")}</span>
       )}
@@ -229,7 +230,8 @@ export function WeekEditor({ b, ev, plan, canResize, canRetype, fillAdded, locke
         onRemove={() => b.remove(date)} onAdd={() => b.add(date)}
         onLeft={() => b.swap(date, addDays(date, -1))} onRight={() => b.swap(date, addDays(date, 1))}
         onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} tall={false}
-        onVo2Back={() => b.step(date, (x) => vo2Back(x, seed.refs))} onSwap={() => b.step(date, (x) => hillsToFartlek(x, seed.refs))} />
+        onVo2Back={() => b.step(date, (x) => vo2Back(x, seed.refs))} onSwap={() => b.step(date, (x) => hillsToFartlek(x, seed.refs))}
+        onSpice={(k) => b.step(date, (x) => spiceLong(x, k, seed.refs))} />
     );
   };
   const head = (i: number, compact?: boolean) => (

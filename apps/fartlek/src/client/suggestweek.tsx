@@ -7,7 +7,7 @@ import { TYPE_COLOR } from "./bits";
 import { addDays, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { COACH } from "@/shared/coach";
 import { FORM, formPct, underFloor } from "@/shared/load";
-import { DOUBLE, evaluate, GYM_MIN, growthBase, isTimed, markDoubles, NEXT, repsByKm, type DaysAdvice, spikeMax, stepsKm, thresholdSteps, type SuggestItem, type SuggestType, type Suggestion, type Try, type WeekEval, type WeekSeed, type Why } from "@/shared/nextweek";
+import { DOUBLE, evaluate, GYM_MIN, growthBase, isTimed, markDoubles, NEXT, repsByKm, type DaysAdvice, spikeMax, stepsKm, thresholdSteps, type SuggestItem, type SuggestType, type Suggestion, type Spice, type Try, type WeekEval, type WeekSeed, type Why } from "@/shared/nextweek";
 import { stepsText, stridesOf, withStrides, type WorkoutSteps } from "@/shared/steps";
 import { StepsPanel } from "./sessionbuilder";
 import { RacePaceCard, RacePaceNote } from "./racepace";
@@ -270,7 +270,8 @@ function Editor({ seed, s, replaces, onClose, onApplied }: { seed: WeekSeed; s: 
             onStart={(e) => drag.start(e, date)} onType={(v) => setType(date, v)} onStep={(d) => step(date, d)}
             onRemove={() => update(date, () => null)} onAdd={() => add(date)}
             onLeft={() => swap(date, addDays(date, -1))} onRight={() => swap(date, addDays(date, 1))} dayName={dayName(date)}
-            onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} onVo2Back={() => update(date, (x) => vo2Back(x, seed.refs))} onSwap={() => update(date, (x) => hillsToFartlek(x, seed.refs))} />
+            onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} onVo2Back={() => update(date, (x) => vo2Back(x, seed.refs))} onSwap={() => update(date, (x) => hillsToFartlek(x, seed.refs))}
+            onSpice={(k) => update(date, (x) => spiceLong(x, k, seed.refs))} />
         ))}
       </div>
       {editing && (
@@ -364,6 +365,19 @@ export function vo2Back(x: SuggestItem, refs: Parameters<typeof stepsKm>[1]): Su
   return out;
 }
 
+/** A long run with the spice chosen (`SuggestItem.offers`, docs/decisions/fartlek-phased-road.md, step 6); null = easy. */
+export function spiceLong(x: SuggestItem, spice: Spice | null, refs: Parameters<typeof stepsKm>[1]): SuggestItem {
+  if (!x.offers) return x;
+  const easyKm = x.steps ? stepsKm(x.steps, refs) : x.km;
+  const steps = spice === "progressive" || spice === "fastFinish" ? x.offers[spice] : null;
+  const out: SuggestItem = { ...x, steps, km: steps ? stepsKm(steps, refs) : easyKm };
+  if (spice) out.spice = spice; else delete out.spice;
+  return out;
+}
+
+/** The km of a long run's last step (its fast finish). */
+const finishKm = (s: WorkoutSteps) => { const last = s.items.at(-1); return last?.kind === "step" ? last.step.km ?? 0 : 0; };
+
 /** Hill repeats as fartlek (`SuggestItem.swap`), for a runner with no hill to hand (docs/decisions/fartlek-phased-road.md, step 5). */
 export function hillsToFartlek(x: SuggestItem, refs: Parameters<typeof stepsKm>[1]): SuggestItem {
   if (!x.swap) return x;
@@ -372,7 +386,7 @@ export function hillsToFartlek(x: SuggestItem, refs: Parameters<typeof stepsKm>[
   return out;
 }
 
-export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo2Back, onSwap, first, last, over, dragged, dayName, refsKm, onStart, onType, onStep, onRemove, onAdd, onLeft, onRight, onSteps, stepsOpen, tall = true }: {
+export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo2Back, onSwap, onSpice, first, last, over, dragged, dayName, refsKm, onStart, onType, onStep, onRemove, onAdd, onLeft, onRight, onSteps, stepsOpen, tall = true }: {
   date: ISODate; item: SuggestItem | null;
   /** A short easy run after the day's gym or cross-training (docs/decisions/fartlek-gym-cross-days.md). */
   double?: SuggestItem | null; onDoubleStep?: (d: 1 | -1) => void; onDoubleRemove?: () => void;
@@ -385,6 +399,8 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo
   onVo2Back?: () => void;
   /** Hill repeats to fartlek (`hillsToFartlek`). */
   onSwap?: () => void;
+  /** A long run's spice (`spiceLong`); null = easy. */
+  onSpice?: (spice: Spice | null) => void;
   /** Cells in a row of seven are tall; in the block editor's columns they size to their content. */
   tall?: boolean;
 }) {
@@ -425,6 +441,23 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo
           {strides && <span className="col-span-2 row-start-2 text-xs font-medium text-accent-foreground">{t("builder.stridesPlus", { n: strides.reps })}</span>}
           {finish && <span className="col-span-2 row-start-2 text-xs text-muted-foreground">{t("next.fastFinish", { text: finish })}</span>}
           {item.shakeout && item.type === "easy" && <span className="col-span-2 row-start-2 text-xs text-muted-foreground">{t("next.shakeout")}</span>}
+          {item.type === "long" && item.offers && onSpice && (
+            <span className="col-span-2 flex flex-col gap-1 text-xs text-muted-foreground" onPointerDown={(e) => e.stopPropagation()}>
+              <span className="font-semibold text-foreground">{t("next.spice.title")}</span>
+              <span role="group" aria-label={t("next.spice.title")} className="flex flex-wrap gap-1">
+                {([null, "progressive", "fastFinish", "hilly"] as const).map((k) => {
+                  const on = (item.spice ?? null) === k;
+                  return (
+                    <button key={k ?? "easy"} type="button" aria-pressed={on} onClick={() => onSpice(k)}
+                      className={cn("min-h-7 rounded-full px-2 font-semibold", on ? "bg-accent text-accent-foreground" : "border border-border text-foreground hover:bg-accent")}>
+                      {t(`next.spice.${k ?? "easy"}`)}
+                    </button>
+                  );
+                })}
+              </span>
+              <span>{t(`next.spice.${item.spice ?? "easy"}Sub`, { km: refsKm(finishKm(item.offers.fastFinish)) })}</span>
+            </span>
+          )}
           {item.focus && item.type === "threshold" && (
             <span className="col-span-2 text-xs text-muted-foreground">
               {t(`next.focus.${item.focus}`)}

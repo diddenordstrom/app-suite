@@ -11,7 +11,7 @@ import { crossLoadPerDay } from "../../shared/coach";
 import { addLoad, plannedDayLoad, pmc, type DayLoad } from "../../shared/load";
 import { asWeekSuggestion, suggestWeek, weekAsBlock } from "../../shared/blockplan";
 import { planRange } from "../../shared/planrange";
-import { daysAdvice, extraDaysOf, formHeavy, isTimed, NEXT, type Focus, rungBefore, subRungBefore, shortRungBefore, type BackoffWhy, type ExtraDays, type PastWeek, type SuggestItem, type SuggestType, type WeekSeed } from "../../shared/nextweek";
+import { daysAdvice, extraDaysOf, formHeavy, isTimed, NEXT, type Focus, type Spice, rungBefore, subRungBefore, shortRungBefore, type BackoffWhy, type ExtraDays, type PastWeek, type SuggestItem, type SuggestType, type WeekSeed } from "../../shared/nextweek";
 import { backOffNow, injuryNow, phaseRaceIn, phaseView, racePaceGate, racePaceView } from "../racephase";
 import { buildFromOf, planRaceFor } from "../raceplan";
 import { BLUEPRINTS, calendarStep, entryStep, parseBlueprintTag } from "../../shared/blueprints";
@@ -191,7 +191,9 @@ export function parseItems(ctx: Ctx, raw: unknown, weekStart: ISODate, label = "
     const vo2 = type === "threshold" && x.vo2 === true ? { vo2: true } : {};
     // A base week's rotating session (docs/decisions/fartlek-phased-road.md, step 5): its kind is kept so the plan can say what it builds.
     const focus = type === "threshold" && !x.vo2 && (x.focus === "tempo" || x.focus === "fartlek" || x.focus === "hills") ? { focus: x.focus as Focus } : {};
-    return { date: d, type, km: num(x.km, `${label}[${i}].km`, 0.5, 200), durationMin: null, steps, ...vo2, ...focus, ...blueprintOf(x.blueprint, `${label}[${i}].blueprint`) };
+    // A long run's spice (step 6): kept so the plan can say what it builds.
+    const spice = type === "long" && (x.spice === "progressive" || x.spice === "fastFinish" || x.spice === "hilly") ? { spice: x.spice as Spice } : {};
+    return { date: d, type, km: num(x.km, `${label}[${i}].km`, 0.5, 200), durationMin: null, steps, ...vo2, ...focus, ...spice, ...blueprintOf(x.blueprint, `${label}[${i}].blueprint`) };
   });
 }
 
@@ -202,7 +204,7 @@ export function insertItems(tx: Tx, ctx: Ctx, items: SuggestItem[]): number[] {
     return tx.insert(t.workouts).values({
       // Hill repeats are saved as intervals and a fartlek as fartlek; the engine reads them back by their focus.
       userId: ctx.userId, date: it.date, type: it.vo2 || it.focus === "hills" ? "intervals" : it.focus === "fartlek" ? "fartlek" : it.type, ...amount, zone2: false,
-      steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null, focus: it.focus ?? null,
+      steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null, focus: it.focus ?? it.spice ?? null,
     }).returning().get().id;
   });
 }

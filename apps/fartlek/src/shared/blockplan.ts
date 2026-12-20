@@ -1,6 +1,6 @@
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import { COACH } from "./coach";
-import { daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, growthBase, longRun, NEXT, spikeMax, thresholdReps, whyOf, withinQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, rungIndex, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
+import { spiceWeek, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, growthBase, longRun, NEXT, spikeMax, thresholdReps, whyOf, withinQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, rungIndex, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
 import { stridesOf, type StepRefs } from "./steps";
 import type { Threshold } from "./types";
 import { TAPER, tune } from "./tuning";
@@ -383,7 +383,9 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     const nQuality = fitted.thr.length + (fitted.sub ? 1 : 0) + (fitted.short ? 1 : 0) + fitted.extra.length;
     // No faster finish when the quality session has to follow the long run (the governor's `mayFollowLong` wants it all easy).
     const tempo = shape.tempo && !v.lighter && thr.length === 1 && !fitted.sub && !phase && roomBesideLong(wd.slots.map(weekday), weekday(wd.longDay)) ? seed.tempoPace : null;
-    const shapeOf = (km: number, long: number | null, quality: boolean): WeekShape => ({ km, longKm: long, tempo, ...(small && activeStyle().quality.small === "fartlek" ? { fartlek: true } : {}),
+    // Every other build week in base and build the long run comes with spice offers (docs/decisions/fartlek-phased-road.md, step 6).
+    const spice = seed.rotate && v.role === "build" && !v.lighter && !phase && !tempo && seed.tempoPace && spiceWeek(ws.weekStart) ? seed.tempoPace : null;
+    const shapeOf = (km: number, long: number | null, quality: boolean): WeekShape => ({ km, longKm: long, tempo, ...(spice ? { spice } : {}), ...(small && activeStyle().quality.small === "fartlek" ? { fartlek: true } : {}),
       ...(quality ? fitted : { thr: [], sub: null, short: null, extra: [] }),
       maxKm, qualityMaxKm: long != null && quality && nQuality ? Math.max(NEXT.easyMinKm, (km - long) / nQuality) : null, ...strides, ...(phased && !thrGated ? { phase: phased } : {}) });
     const whole = aw && (!aw.runDays.length || v.km <= 0) ? [] : awayFit(build(runDays === ws.runDays ? ws : { ...ws, runDays }, shapeOf(v.km, longKm, true)), aw);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
 import { suggestBlock, type BlockSeed, type WeekRole } from "./blockplan";
-import { BASE_ROTATION, baseSlotOf, focusSteps } from "./nextweek";
+import { BASE_ROTATION, baseSlotOf, focusSteps, SPICE, spiceSteps, spiceWeek, stepsKm } from "./nextweek";
 import type { StepRefs } from "./steps";
 
 // Base rotates its quality (docs/decisions/fartlek-phased-road.md, step 5).
@@ -58,5 +58,37 @@ describe("base rotation", () => {
     expect(hills.kind === "repeat" && hills.times).toBe(10);
     const fartlek = focusSteps({ reps: 3, min: 8, rest: 2 }, "fartlek", REFS).items[1];
     expect(fartlek.kind === "repeat" && fartlek.times).toBe(10);
+  });
+});
+
+// Spice the long run (docs/decisions/fartlek-phased-road.md, step 6).
+describe("spice offers on the long run", () => {
+  it("come every other build week, as an offer: the long run itself stays easy", () => {
+    const s = suggestBlock(seed({ weeks: 4, roles: ["build", "build", "build", "lighter"] }));
+    for (const w of s.weeks) {
+      const long = w.items.find((it) => it.type === "long")!;
+      expect(!!long.offers, w.weekStart).toBe(w.role === "build" && spiceWeek(w.weekStart) && long.km >= SPICE.fromKm);
+      expect(long.spice, w.weekStart).toBeUndefined();
+      if (long.offers) expect(long.steps, w.weekStart).toBeNull();
+    }
+    expect(s.weeks.some((w) => w.items.some((it) => it.offers))).toBe(true);
+  });
+
+  it("never in the race phase, and not in the engine's own blocks unless asked", () => {
+    const race = addDays(MONDAY, 7 * 7 + 5);
+    const inPhase = suggestBlock(seed({ weeks: 4, raceDate: race, buildFrom: MONDAY,
+      phase: { race: { date: race, kind: "marathon" }, paces: { mp: 300, hmp: 285 }, paceSource: "prediction", backOff: false, injury: false, steps: {} as never } }));
+    for (const w of inPhase.weeks) expect(w.items.some((it) => it.offers), w.weekStart).toBe(false);
+    expect(suggestBlock(seed({ rotate: undefined })).weeks.some((w) => w.items.some((it) => it.offers))).toBe(false);
+  });
+
+  it("adds up to the long run, the progressive third stepping down to marathon pace", () => {
+    const o = spiceSteps(24, 300);
+    expect(stepsKm(o.progressive, REFS)).toBeCloseTo(24, 0);
+    expect(stepsKm(o.fastFinish, REFS)).toBeCloseTo(24, 0);
+    const paces = o.progressive.items.slice(1).map((x) => (x.kind === "step" && x.step.target?.kind === "pace" ? x.step.target.secPerKm : 0));
+    expect(paces).toEqual([330, 315, 300]);
+    const fast = o.fastFinish.items.at(-1)!;
+    expect(fast.kind === "step" && fast.step.km).toBe(3);
   });
 });

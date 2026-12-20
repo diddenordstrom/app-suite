@@ -81,6 +81,34 @@ export function focusSteps(s: Thr, focus: Focus, refs: Pick<StepRefs, "threshold
   return { v: 1, items: [easy(warm), { kind: "repeat", times: clampN(Math.round(work / 3), H.minReps, H.maxReps), work: { min: H.workMin, target: { kind: "zone", zone: 4 } }, rest: { min: H.restMin, target: { kind: "jog" } } }, easy(cool)] };
 }
 
+/**
+ * Spice the long run (docs/decisions/fartlek-phased-road.md, step 6): every other build week in base and build (by the calendar from
+ * `epoch`, never in the race phase, a lighter week or when the long run already has a faster finish) the long run comes with an
+ * offer, never a change: Progressivt (the last `progressive.share` stepping down `progressive.steps` s/km over marathon pace to it),
+ * Snabb avslutning (the last `fastFinish` km at marathon pace) or Kuperat (a hilly route); easy stays the default ("Behåll lugnt").
+ * Only from `fromKm`.
+ */
+export type Spice = "progressive" | "fastFinish" | "hilly";
+export const SPICE = { epoch: "2026-01-05", fromKm: 14, progressive: { share: 1 / 3, steps: [30, 15, 0] }, fastFinish: { share: 0.12, minKm: 2, maxKm: 4 } } as const;
+export const spiceWeek = (weekStart: ISODate) => (((Math.floor(daysBetween(SPICE.epoch, weekStart) / 7) % 2) + 2) % 2) === 0;
+
+/** The offers' steps for a long run of `km` at marathon pace `mp` (s/km). */
+export function spiceSteps(km: number, mp: number): { progressive: WorkoutSteps; fastFinish: WorkoutSteps } {
+  const P = SPICE.progressive, F = SPICE.fastFinish;
+  const last = half(km * P.share), part = r1(last / P.steps.length);
+  const fast = Math.min(F.maxKm, Math.max(F.minKm, half(km * F.share)));
+  return {
+    progressive: { v: 1, items: [
+      { kind: "step", step: { km: r1(km - part * P.steps.length), target: { kind: "easy" } } },
+      ...P.steps.map((over) => ({ kind: "step" as const, step: { km: part, target: { kind: "pace" as const, secPerKm: Math.round(mp + over) } } })),
+    ] },
+    fastFinish: { v: 1, items: [
+      { kind: "step", step: { km: r1(km - fast), target: { kind: "easy" } } },
+      { kind: "step", step: { km: fast, target: { kind: "pace", secPerKm: Math.round(mp) } } },
+    ] },
+  };
+}
+
 /** A VO2 session's steps: warm-up, the reps at `VO2.fasterSec` under threshold pace (zone 5 without one), jogs between, cool-down. */
 export function vo2Steps(s: Thr, refs: Pick<StepRefs, "thresholdPace">, cool = THRESHOLD_WARM_COOL_MIN, warm = THRESHOLD_WARM_COOL_MIN): WorkoutSteps {
   const target: StepTarget = refs.thresholdPace ? { kind: "pace", secPerKm: refs.thresholdPace - VO2.fasterSec } : { kind: "zone", zone: 5 };
@@ -393,6 +421,10 @@ export interface SuggestItem {
   focus?: Focus;
   /** Hill repeats only: the same session as fartlek, for a runner with no hill to hand (docs/decisions/fartlek-phased-road.md). */
   swap?: WorkoutSteps | null;
+  /** A long run's spice offers (`SPICE`): the steps for each choice; the runner's choice is kept in `spice`. */
+  offers?: { progressive: WorkoutSteps; fastFinish: WorkoutSteps } | null;
+  /** The spice chosen for a long run; absent = easy. */
+  spice?: Spice;
 }
 
 /** The short easy run of a double, after gym or cross-training. */
@@ -968,6 +1000,8 @@ export interface Shape {
   maxKm?: number | null;
   /** One easy run, the one furthest from the long run, is a fartlek (a small week's session instead of quality). */
   fartlek?: boolean;
+  /** The long run comes with the spice offers at this marathon pace (`SPICE`); null or left out = none. */
+  spice?: number | null;
   /** Most km a quality session may have: the room the week leaves beside its long run (its warm-up and cool-down shorten first). */
   qualityMaxKm?: number | null;
   /** Easy runs with strides this week; default NEXT.stridesPerWeek (0 in the first days after a race, docs/decisions/fartlek-post-race-recovery.md). */
