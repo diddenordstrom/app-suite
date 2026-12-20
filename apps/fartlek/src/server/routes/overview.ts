@@ -17,7 +17,7 @@ import { countdown, goalPace, neededThreshold, painTrends, readiness } from "../
 import { PROPOSAL_DAYS, proposeThreshold, rangeCheck, sessionPoint, thresholdOn, intervalLaps, judgedPace, withGap } from "../../shared/threshold";
 import { trustedRatio } from "../../shared/gap";
 import { compareWithThreshold, csZones } from "../../shared/criticalspeed";
-import { carbsPerHour, durability, fuelAdvice, giScore, MIN_DURABILITY_S } from "../../shared/activitylog";
+import { carbsPerHour, durability, fuelAdvice, giScore, MIN_DURABILITY_S, trainedFuel } from "../../shared/activitylog";
 import { longestStep } from "../../shared/blocks";
 import { longRunCatchUp, overloadOf, reviewWeek } from "../../shared/weekreview";
 import { planRaceFor } from "../raceplan";
@@ -357,6 +357,19 @@ export function overviewRoutes(db: Db) {
       blocks: repo.listBlocks(db, ctx.userId).filter((b) => b.startWeek <= until && blockEnd(b) >= from).sort((x, y) => x.startWeek.localeCompare(y.startWeek)),
       races: repo.listRaces(db, ctx.userId).filter((x) => x.date >= from && x.date <= until).map((x) => ({ id: x.id, name: x.name, date: x.date, priority: x.priority })),
     });
+  });
+
+  /** The rate the stomach is trained on, from the last 180 days of logged sessions, for the race fuel calculator. */
+  r.get("/fuel/trained", (c) => {
+    const ctx = ctxFor(db, uid(c));
+    const acts = repo.listActivities(db, ctx.userId, { from: addDays(ctx.today, -180) });
+    const logs = repo.logsFor(db, ctx.userId, acts.map((a) => a.id));
+    const points = acts.flatMap((a) => {
+      const l = logs.get(a.id);
+      const gPerH = l ? carbsPerHour(l.carbsG, a.durationS) : null;
+      return l && gPerH != null ? [{ date: a.date, gPerH, gi: giScore(l) }] : [];
+    });
+    return c.json({ trained: trainedFuel(points) });
   });
 
   r.get("/races/predictions", (c) => {
