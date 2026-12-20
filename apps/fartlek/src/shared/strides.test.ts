@@ -50,7 +50,7 @@ describe("strides in the week suggestion", () => {
     threshold: THR, refs: REFS, crossMin: 0, targetKm: null, backoff: false, longestKm: 12, rung: 0, tempoPace: 275,
   };
 
-  it("ends two easy runs with strides and never the long run", () => {
+  it("ends the first easy runs (NEXT.stridesPerWeek) with strides and never the long run", () => {
     const s = suggestWeek(seed);
     const easy = s.items.filter((i) => i.type === "easy");
     expect(easy.filter((i) => hasStrides(i.steps)).length).toBe(Math.min(NEXT.stridesPerWeek, easy.length));

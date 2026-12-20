@@ -167,8 +167,8 @@ export const NEXT = {
   spikeBreakDays: 21,
   /** Weeks under this km keep their threshold session shorter than the ladder's first rung (a new runner's small weeks). */
   floorFromKm: 20,
-  /** Easy runs a week that end with strides (6 × 20 s): speed and economy for almost no load. */
-  stridesPerWeek: 2,
+  /** Easy runs a week that end with strides (4 × 20 s): speed and economy for almost no load. */
+  stridesPerWeek: 1,
 } as const;
 
 /** The ladder's rung `i` (the last one repeats). */
