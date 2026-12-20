@@ -11,7 +11,7 @@
 2027-01-25 lighter specific 18.5 form=-21/-11 2:E5.5s#ee099a 4:F6 0:L7
 2027-02-01 taper taper 16.5 form=-11/-4 2:E5s#30c8f3 4:T5[hmp-repeats#0h]#a071c8 0:L6.5
 2027-02-08 race race 13.6 form=-6/4 2:E3 3:T5.6[4x3]#46cd58 0:E5
-block 2026-11-23 volume tol=10.3 | read info form -1.7 | volume ok 12.5 → 15 → 17 → 18.2 → 19.5 → 15 → 20.5 → 24 → 26 → 22.5 → 17 → 13.6 form -8.6 | entry over 12.5 → 15 → 17 → 18.2 → 19.5 → 15 → 20.5 → 24 → 25 → 18.5 → 16.5 → 9.8 form -11 | taper ok form 5.4
+block 2026-11-23 volume tol=10.3 | read info form -1.7 | volume ok 12.5 → 15 → 17 → 18.2 → 19.5 → 15 → 20.5 → 24 → 26 → 21.5 → 17 → 13.6 form -8.6 | entry over 12.5 → 15 → 17 → 18.2 → 19.5 → 15 → 20.5 → 24 → 25 → 18.5 → 16.5 → 9.8 form -11 | taper ok form 5.4
 
 ## beginner-10|half|12|ahead raceForm=5.4
 2026-11-23 build base 12.5 form=-11/-8 2:E3 4:F5.5 0:L4
@@ -26,9 +26,9 @@ block 2026-11-23 volume tol=10.3 | read info form -1.7 | volume ok 12.5 → 15 �
 2027-01-25 lighter specific 18.5 form=-21/-11 2:E5.5s#ee099a 4:F6 0:L7
 2027-02-01 taper taper 16.5 form=-11/-4 2:E5s#30c8f3 4:T5[hmp-repeats#0h]#a071c8 0:L6.5
 2027-02-08 race race 13.6 form=-6/4 2:E3 3:T5.6[4x3]#46cd58 0:E5
-block 2026-11-23 volume tol=10.3 | read info form -1.7 | volume ok 12.5 → 15 → 17 → 18.2 → 19.5 → 15 → 20.5 → 24 → 26 → 22.5 → 17 → 13.6 form -8.6 | entry over 12.5 → 15 → 17 → 18.2 → 19.5 → 15 → 20.5 → 24 → 25 → 18.5 → 16.5 → 9.8 form -11 | taper ok form 5.4
+block 2026-11-23 volume tol=10.3 | read info form -1.7 | volume ok 12.5 → 15 → 17 → 18.2 → 19.5 → 15 → 20.5 → 24 → 26 → 21.5 → 17 → 13.6 form -8.6 | entry over 12.5 → 15 → 17 → 18.2 → 19.5 → 15 → 20.5 → 24 → 25 → 18.5 → 16.5 → 9.8 form -11 | taper ok form 5.4
 
-## beginner-10|marathon|20|run raceForm=7.3
+## beginner-10|marathon|20|run raceForm=8.3
 2026-11-23 build base 12.5 form=-11/-8 2:E3 4:F5.5 0:L4
 2026-11-30 build base 15 form=-15/-12 2:E4s#78c6ae 4:F6 0:L5
 2026-12-07 build base 17 form=-18/-15 2:E5s#30c8f3 4:F6 0:L6
@@ -46,13 +46,13 @@ block 2026-11-23 volume tol=10.3 | read info form -1.7 | volume ok 12.5 → 15 �
 2027-03-01 build specific 31.5 form=-22/-22 2:E10s#3cdd00 4:T9[mp-alternations#0]#adb8c9 0:L12.5#a18cea
 2027-03-08 build specific 33.5 form=-29/-26 2:E10s#3cdd00 4:T11[mp-tempo#1]#154cd1 0:L12.5#0c391f
 2027-03-15 build specific 34.5 form=-32/-26 2:E10s#3cdd00 4:T12[mp-alternations#1]#1bcb8a 0:L12.5#a18cea
-2027-03-22 lighter specific 26 form=-26/-11 2:E8.5s#2959e5 4:T8[mp-tempo#0h]#d19bae 0:L9.5
-2027-03-29 taper taper 27.5 form=-18/-7 2:T11[dress-rehearsal#0]#154cd1 4:E7.5s#a0d9ed 0:L9
-2027-04-05 race race 13.7 form=-10/19 2:E8s#05c8d3 3:T5.7[4x3]#46cd58
+2027-03-22 lighter specific 25 form=-26/-10 2:E7s#a400d7 4:T10[mp-tempo#1h]#82121d 0:L8
+2027-03-29 taper taper 25 form=-18/-4 2:T11[dress-rehearsal#0]#154cd1 4:E5s#30c8f3 0:L9
+2027-04-05 race race 13.7 form=-8/20 2:E8s#05c8d3 3:T5.7[4x3]#46cd58
 block 2026-11-23 volume tol=10.3 | read info form -1.7 | volume ok 12.5 → 15 → 17 → 12 form -6
 block 2026-12-21 volume tol=17 | read info form -2.5 | volume ok 18 → 20 → 14 form -6.9
 block 2027-01-11 volume tol=20 | read info form -3 | volume ok 21.5 → 23.5 → 17 form -7.8 | recover ok 21.5 → 23.5 → 16.5 form -9
-block 2027-02-01 volume tol=23.5 | read info form -3.2 | volume ok 25.6 → 27.6 → 30.5 → 22 → 31.5 → 33.5 → 34.5 → 33.5 → 28 → 13.7 form -10.6 | entry over 25.6 → 27.6 → 30.5 → 22 → 31.5 → 33.5 → 34.5 → 26 → 27.5 → 11.5 form -11 | taper ok form 7.3
+block 2027-02-01 volume tol=23.5 | read info form -3.2 | volume ok 25.6 → 27.6 → 30.5 → 22 → 31.5 → 33.5 → 34.5 → 25 → 25 → 13.7 form -10.6 | taper ok form 8.3
 
 ## beginner-10|marathon|28|ahead raceForm=13
 2026-11-23 build base 12.5 form=-11/-8 2:E3 4:F5.5 0:L4
@@ -88,4 +88,4 @@ block 2026-12-21 volume tol=17 | read info form -2.9 | volume ok 18 → 20 → 2
 block 2027-01-18 volume tol=21.5 | read info form -3.9 | volume ok 23.5 → 25 → 27.5 → 19 form -8.9 | recover ok 23.5 → 25 → 27.5 → 18.5 form -10
 block 2027-02-15 volume tol=27.5 | read info form -3.8 | volume ok 29 → 30 → 23 form -9.1 | recover ok 29 → 30 → 21 form -10
 block 2027-03-08 volume tol=30 | read info form -4 | volume ok 31.5 → 32.6 → 27 form -10
-block 2027-03-29 volume tol=32.6 | read info form -5.8 | volume ok 34.1 → 37.1 → 39.5 → 33 → 41.5 → 43.5 → 44.5 → 43 → 36.5 → 15.6 form -15.6 | entry over 34.1 → 37.1 → 39.5 → 33 → 41.5 → 43.5 → 44.5 → 39.5 → 36.5 → 15.5 form -25 | taper ok form 13
+block 2027-03-29 volume tol=32.6 | read info form -5.8 | volume ok 34.1 → 37.1 → 39.5 → 33 → 41.5 → 43.5 → 44.5 → 39 → 36.5 → 15.6 form -15.6 | entry over 34.1 → 37.1 → 39.5 → 33 → 41.5 → 43.5 → 44.5 → 39.5 → 36.5 → 15.5 form -25 | taper ok form 13

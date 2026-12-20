@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween } from "./dates";
 import { BLUEPRINTS, parseBlueprintTag } from "./blueprints";
-import { suggestBlock, raceRoles, type BlockSeed } from "./blockplan";
+import { suggestBlock, raceRoles, weekKm, type BlockSeed } from "./blockplan";
 import { COACH } from "./coach";
 import { NEXT, thresholdReps } from "./nextweek";
 import { RACE_PHASE, type PhaseSeed } from "./racephase";
@@ -56,6 +56,21 @@ describe("the race phase in the plan", () => {
       for (const w of s.weeks.filter((x) => x.role === "lighter" || x.role === "taper")) expect(w.items.filter((it) => it.type === "threshold" && !it.blueprint)).toHaveLength(0);
     });
   }
+
+  it("never plans a lighter week bigger than the build week before it, nor the taper bigger than that lighter week, as planned (items)", () => {
+    // The pre-taper lighter week of a high-volume half runner came from a target its build week could not reach (`lighterUp`).
+    const km = (w: { items: { type: string; km: number }[] }) => w.items.filter((it) => it.type !== "cross" && it.type !== "strength").reduce((a, it) => a + it.km, 0);
+    for (const kind of ["half", "marathon"] as const) for (const total of [20, 45, 80, 95]) for (const weeks of [8, 10, 12]) {
+      const { s } = plan(total, { kind, weeks });
+      s.weeks.forEach((w, i) => {
+        const prev = s.weeks[i - 1];
+        if (!prev) return;
+        const at = `${kind} ${total} km ${weeks} weeks ${w.weekStart}`;
+        if (w.role === "lighter" && prev.role === "build") expect(km(w), at).toBeLessThanOrEqual(km(prev) + 0.5);
+        if (w.role === "taper" && prev.role === "lighter") expect(km(w), at).toBeLessThanOrEqual(km(prev) + 0.5);
+      });
+    }
+  });
 
   it("drops threshold maintenance first when the run days can't hold a third key session", () => {
     const { s } = plan(70, { runDays: [2, 4, 0] });
@@ -187,7 +202,9 @@ describe("the race phase in the plan", () => {
         const w = x.s.weeks, e = x.s.eval.weeks;
         expect(e[p].formPct).toBeGreaterThanOrEqual(RACE_PHASE.taperEntry);
         expect(w[p].targetKm).toBeLessThanOrEqual(w[p - 1].targetKm * tune().lighter.beforeTaper + 0.5);
-        expect(w[p].targetKm).toBeGreaterThanOrEqual(Math.floor(w[p - 1].targetKm * tune().lighter.beforeTaperMin * 2) / 2 - 0.5);
+        // The week before as planned (its items, when they come to less than its target: docs/decisions/fartlek-phased-road.md).
+        const before = Math.min(w[p - 1].targetKm, weekKm(w[p - 1].items));
+        expect(w[p].targetKm).toBeGreaterThanOrEqual(Math.floor(before * tune().lighter.beforeTaperMin * 2) / 2 - 0.5);
         // The taper week is a step down from the week before it, and race-day form lands in its window.
         expect(w[p + 1].targetKm).toBeLessThanOrEqual(w[p].targetKm * TAPER.stepDown + 0.5);
         expect(x.s.eval.race!.formPct).toBeGreaterThanOrEqual(COACH.race.low);

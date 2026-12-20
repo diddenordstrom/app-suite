@@ -364,7 +364,15 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
   const track = trackOf(seed);
   const dayOf = (d: ISODate) => (rec ? daysBetween(rec.date, d) : -1);
   let recStarted = false;
-  return vols.map((v, i) => {
+  // The build week before, as planned: its items can come to less than its target (capped easy runs, a held session).
+  let before: { km: number; role: WeekRole; away: boolean } | null = null;
+  return vols.map((planned, i) => {
+    // A lighter week is never bigger than the build week before it as planned (its items), not only its target: the target of
+    // the pre-taper lighter week of a high-volume half runner came from a build week that could not reach its own (`lighterUp`).
+    // The taper week after it no bigger than it either, so the lower lighter week doesn't leave the taper above it (`taperUp`).
+    const capped = (planned.role === "lighter" && before?.role === "build") || (planned.role === "taper" && before?.role === "lighter");
+    const cap = capped && before && !before.away && before.km > 0 ? floorHalf(before.km) : Infinity;
+    const v = planned.km > cap ? { ...planned, km: cap, ...(planned.fullKm != null ? { fullKm: Math.min(planned.fullKm, cap) } : {}) } : planned;
     const plain = weekSeedOf(seed, i, 0, 0, [], false);
     // Known absence (docs/decisions/fartlek-life-calendar.md): the week's run days and long-run day as the periods leave them.
     const aw = seed.away?.[i] ?? null;
@@ -453,6 +461,7 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
       if (hadQuality && !items.some((it) => it.type === "threshold")) gone.push("quality");
     } else if (q.went) gone.push(q.went);
     const went: Went | null = gone.length ? { sessions: gone, why: aw ? "away" : "runDays", phase: !!phase, days: wd.slots.length } : null;
+    before = { km: weekKm(items), role: v.role, away: !!aw };
     // A key-sessions week's target is what its two sessions come to.
     return { weekStart: ws.weekStart, lighter: v.lighter, role: v.role, reentry: v.reentry, cap: v.cap, targetKm: aw?.keyOnly ? r1(weekKm(items)) : v.km, items, ...(went ? { went } : {}) };
   });

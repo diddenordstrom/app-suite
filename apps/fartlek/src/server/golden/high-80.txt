@@ -1,4 +1,4 @@
-## high-80|half|12|run raceForm=19.3
+## high-80|half|12|run raceForm=19.4
 2026-11-23 build base 86.2 form=-25/-25 1:E14s#43f681 2:T9.7#91b190 3:E14s#43f681 4:T11.9#f0d2f1 6:T12.6#d70a74 0:L24
 2026-11-30 build build 87 form=-26/-24 1:E14s#43f681 2:T10.5[3x8]#eceec7 3:E14s#43f681 4:T11.9#f0d2f1 6:T12.6#d70a74 0:L24
 2026-12-07 build build 89.5 form=-24/-22 1:E14s#43f681 2:V12.8[6x4]#c25ce9 3:E14s#43f681 4:T12.1#4a3dfb 6:T12.6#d70a74 0:L24
@@ -8,12 +8,12 @@
 2027-01-04 build specific 88.5 form=-8/-8 1:E14s#43f681 2:T12[hmp-alternations#1]#1d7e03 3:E14s#43f681 4:T10.5[3x8]#eceec7 6:E14 0:L24#7876b7
 2027-01-11 build specific 94.4 form=-12/-12 1:E14s#43f681 2:E14s#43f681 3:T14.4[hmp-repeats#3]#9e977c 4:E14 6:E14 0:L24#694136
 2027-01-18 build specific 90.5 form=-13/-11 1:E14s#43f681 2:T14[hmp-alternations#2]#c64af4 3:E14s#43f681 4:T10.5[3x8]#eceec7 6:E14 0:L24#44f4c7
-2027-01-25 lighter specific 93 form=-12/-10 1:E14s#43f681 2:E14s#43f681 3:T14[hmp-repeats#4h]#f53959 4:E14 6:E13 0:L24
-2027-02-01 taper taper 83 form=-10/-2 1:E13.5s#9c1dd1 2:E13.5s#9c1dd1 3:T10[hmp-repeats#4h]#ec54c9 4:E13.5 6:E13 0:L19.5
-2027-02-08 race race 42 form=-2/32 1:E9.5s#dde9cf 2:E9.5s#dde9cf 3:T7.8[4x3]#46cd58 4:E10.2 0:E5
-block 2026-11-23 volume tol=82.5 | read info form -11.8 | volume ok 86.2 → 87 → 89.5 → 87.2 → 89.2 → 71.5 → 88.5 → 94.4 → 90.5 → 93.5 → 72.5 → 32.5 form -13.2 | entry ok 86.2 → 87 → 89.5 → 87.2 → 89.2 → 71.5 → 88.5 → 94.4 → 90.5 → 93 → 72.5 → 32.5 form -10 | taper ok form 19.3
+2027-01-25 lighter specific 90.5 form=-11/-9 1:E13s#782e61 2:E13s#782e61 3:T14[hmp-repeats#4h]#f53959 4:E13 6:E13.5 0:L24
+2027-02-01 taper taper 81 form=-9/-1 1:E13s#782e61 2:E13s#782e61 3:T10[hmp-repeats#4h]#ec54c9 4:E13 6:E12.5 0:L19.5
+2027-02-08 race race 42 form=-1/32 1:E9.5s#dde9cf 2:E9.5s#dde9cf 3:T7.8[4x3]#46cd58 4:E10.2 0:E5
+block 2026-11-23 volume tol=82.5 | read info form -11.8 | volume ok 86.2 → 87 → 89.5 → 87.2 → 89.2 → 71.5 → 88.5 → 94.4 → 90.5 → 90.5 → 72.5 → 32.5 form -13.2 | taper ok form 19.4
 
-## high-80|half|12|ahead raceForm=19.3
+## high-80|half|12|ahead raceForm=19.4
 2026-11-23 build base 86.2 form=-25/-25 1:E14s#43f681 2:T9.7#91b190 3:E14s#43f681 4:T11.9#f0d2f1 6:T12.6#d70a74 0:L24
 2026-11-30 build build 87 form=-26/-24 1:E14s#43f681 2:T10.5[3x8]#eceec7 3:E14s#43f681 4:T11.9#f0d2f1 6:T12.6#d70a74 0:L24
 2026-12-07 build build 89.5 form=-24/-22 1:E14s#43f681 2:V12.8[6x4]#c25ce9 3:E14s#43f681 4:T12.1#4a3dfb 6:T12.6#d70a74 0:L24
@@ -23,10 +23,10 @@ block 2026-11-23 volume tol=82.5 | read info form -11.8 | volume ok 86.2 → 87 
 2027-01-04 build specific 88.5 form=-8/-8 1:E14s#43f681 2:T12[hmp-alternations#1]#1d7e03 3:E14s#43f681 4:T10.5[3x8]#eceec7 6:E14 0:L24#7876b7
 2027-01-11 build specific 94.4 form=-12/-12 1:E14s#43f681 2:E14s#43f681 3:T14.4[hmp-repeats#3]#9e977c 4:E14 6:E14 0:L24#694136
 2027-01-18 build specific 90.5 form=-13/-11 1:E14s#43f681 2:T14[hmp-alternations#2]#c64af4 3:E14s#43f681 4:T10.5[3x8]#eceec7 6:E14 0:L24#44f4c7
-2027-01-25 lighter specific 93 form=-12/-10 1:E14s#43f681 2:E14s#43f681 3:T14[hmp-repeats#4h]#f53959 4:E14 6:E13 0:L24
-2027-02-01 taper taper 83 form=-10/-2 1:E13.5s#9c1dd1 2:E13.5s#9c1dd1 3:T10[hmp-repeats#4h]#ec54c9 4:E13.5 6:E13 0:L19.5
-2027-02-08 race race 42 form=-2/32 1:E9.5s#dde9cf 2:E9.5s#dde9cf 3:T7.8[4x3]#46cd58 4:E10.2 0:E5
-block 2026-11-23 volume tol=82.5 | read info form -11.8 | volume ok 86.2 → 87 → 89.5 → 87.2 → 89.2 → 71.5 → 88.5 → 94.4 → 90.5 → 93.5 → 72.5 → 32.5 form -13.2 | entry ok 86.2 → 87 → 89.5 → 87.2 → 89.2 → 71.5 → 88.5 → 94.4 → 90.5 → 93 → 72.5 → 32.5 form -10 | taper ok form 19.3
+2027-01-25 lighter specific 90.5 form=-11/-9 1:E13s#782e61 2:E13s#782e61 3:T14[hmp-repeats#4h]#f53959 4:E13 6:E13.5 0:L24
+2027-02-01 taper taper 81 form=-9/-1 1:E13s#782e61 2:E13s#782e61 3:T10[hmp-repeats#4h]#ec54c9 4:E13 6:E12.5 0:L19.5
+2027-02-08 race race 42 form=-1/32 1:E9.5s#dde9cf 2:E9.5s#dde9cf 3:T7.8[4x3]#46cd58 4:E10.2 0:E5
+block 2026-11-23 volume tol=82.5 | read info form -11.8 | volume ok 86.2 → 87 → 89.5 → 87.2 → 89.2 → 71.5 → 88.5 → 94.4 → 90.5 → 90.5 → 72.5 → 32.5 form -13.2 | taper ok form 19.4
 
 ## high-80|marathon|20|run raceForm=23
 2026-11-23 build base 84.5 form=-30/-30 1:E9.5s#dde9cf 2:T9.7#91b190 3:E9.8s#a3788c 4:T11.9#f0d2f1 6:T12.6#d70a74 0:L31

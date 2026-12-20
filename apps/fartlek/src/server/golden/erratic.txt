@@ -52,7 +52,7 @@ block 2026-11-23 lighter tol=56.4 | read info form -10.4 | volume over 43 → 45
 block 2026-11-23 lighter tol=56.4 | read info form -10.4 | volume over 43 → 45.5 → 47.9 → 33.5 form -18.2 | lighter ok 43 → 42 → 44.5 → 31 form -16.2
 block 2026-12-21 lighter tol=51.6 | read info form -8.3 | volume over 51 → 54 → 37.5 form -18.9 | lighter ok 51 → 48.5 → 33.5 form -16.1
 block 2027-01-11 lighter tol=51 | read info form -7.3 | volume over 54 → 57 → 39.5 form -18.5 | lighter ok 54 → 51.5 → 36 form -16.2
-block 2027-02-01 lighter tol=54 | read info form -6.7 | volume over 56.6 → 60.5 → 58.5 → 44.5 → 61.5 → 63.5 → 64.5 → 62 → 52.5 → 14.7 form -19.2 | lighter ok 56.6 → 53 → 56 → 40 → 60.5 → 60.5 → 63 → 56.5 → 44.5 → 12.7 form -18.2 | recover ok 56.6 → 53 → 56 → 35.5 → 60.5 → 60.5 → 63 → 56.5 → 44.5 → 12.7 form -9 | entry over 56.6 → 53 → 56 → 35.5 → 60.5 → 59 → 60.5 → 45 → 40.5 → 12.2 form -19 | taper ok form 26.7
+block 2027-02-01 lighter tol=54 | read info form -6.7 | volume over 56.6 → 60.5 → 58.5 → 44.5 → 61.5 → 63.5 → 64.5 → 61 → 52.5 → 14.7 form -19.2 | lighter ok 56.6 → 53 → 56 → 40 → 60.5 → 60.5 → 63 → 56.5 → 44.5 → 12.7 form -18.2 | recover ok 56.6 → 53 → 56 → 35.5 → 60.5 → 60.5 → 63 → 56.5 → 44.5 → 12.7 form -9 | entry over 56.6 → 53 → 56 → 35.5 → 60.5 → 59 → 60.5 → 45 → 40.5 → 12.2 form -19 | taper ok form 26.7
 
 ## erratic|marathon|28|ahead raceForm=25.8
 2026-11-23 build base 43 form=-40/-40 2:E9s#c12a47 4:T8.2#021102 6:E8.8s#e07fb4 0:L17
@@ -88,4 +88,4 @@ block 2026-12-21 lighter tol=51.6 | read info form -8.3 | volume over 51 → 53.
 block 2027-01-18 lighter tol=51 | read info form -7.2 | volume over 53.9 → 56.1 → 57.3 → 42 form -17.7 | lighter ok 53.9 → 55 → 55.3 → 38.5 form -16.2 | recover ok 53.9 → 55 → 55.3 → 34 form -9
 block 2027-02-15 volume tol=55.3 | read info form -3.8 | volume ok 55.9 → 59.4 → 43 form -16.6
 block 2027-03-08 volume tol=59.4 | read info form -7.5 | volume ok 60.1 → 59.9 → 46 form -16.1 | recover ok 60.1 → 59.9 → 39.5 form -10
-block 2027-03-29 volume tol=60.1 | read info form -4.2 | volume ok 57.9 → 63.8 → 65.5 → 49.5 → 67 → 68 → 68 → 65.5 → 58 → 15.6 form -17.1 | recover ok 57.9 → 63.8 → 65.5 → 42.5 → 67 → 68 → 68 → 65.5 → 58 → 15.6 form -9 | entry over 57.9 → 63.8 → 65.5 → 42.5 → 67 → 66 → 68 → 56 → 50 → 14.6 form -21 | taper ok form 25.8
+block 2027-03-29 volume tol=60.1 | read info form -4.2 | volume ok 57.9 → 63.8 → 65.5 → 49.5 → 67 → 68 → 68 → 62.5 → 58 → 15.6 form -17.1 | recover ok 57.9 → 63.8 → 65.5 → 42.5 → 67 → 68 → 68 → 62.5 → 58 → 15.6 form -9 | entry over 57.9 → 63.8 → 65.5 → 42.5 → 67 → 66 → 68 → 56 → 50 → 14.6 form -21 | taper ok form 25.8

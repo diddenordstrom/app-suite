@@ -52,7 +52,7 @@ block 2026-11-23 volume tol=49 | read info form 2.8 | volume ok 15 → 15.5 → 
 block 2026-11-23 volume tol=49 | read info form 2.8 | volume ok 15 → 15.5 → 20 → 14 form -4
 block 2026-12-21 volume tol=45 | read info form -1.2 | volume ok 26 → 27.5 → 19 form -9 | recover ok 26 → 27.5 → 17.5 form -10
 block 2027-01-11 volume tol=42 | read info form -3.6 | volume ok 35.5 → 40.2 → 29 form -13.6
-block 2027-02-01 lighter tol=40.2 | read info form -8.4 | volume over 44.4 → 49.8 → 49.5 → 39.5 → 51 → 53 → 54 → 52.5 → 45 → 14.1 form -16.7 | lighter ok 44.4 → 48.5 → 49.5 → 39.5 → 51 → 53 → 54 → 52.5 → 45 → 14.1 form -16.1 | entry over 44.4 → 48.5 → 49.5 → 39.5 → 51 → 53 → 54 → 45 → 40.5 → 12.6 form -22 | taper ok form 14.9
+block 2027-02-01 lighter tol=40.2 | read info form -8.4 | volume over 44.4 → 49.8 → 49.5 → 39.5 → 51 → 53 → 54 → 51 → 45 → 14.1 form -16.7 | lighter ok 44.4 → 48.5 → 49.5 → 39.5 → 51 → 53 → 54 → 51 → 45 → 14.1 form -16.1 | entry over 44.4 → 48.5 → 49.5 → 39.5 → 51 → 53 → 54 → 45 → 40.5 → 12.6 form -22 | taper ok form 14.9
 
 ## comeback|marathon|28|ahead raceForm=25.5
 2026-11-23 build base 15 form=-1/-1 2:E3.5 4:F3.5 6:E3.5 0:L4.5
@@ -88,4 +88,4 @@ block 2026-12-21 volume tol=45 | read info form -1.5 | volume ok 26 → 27.5 →
 block 2027-01-18 volume tol=41 | read info form -7 | volume ok 40.2 → 43 → 47 → 32.5 form -15.9
 block 2027-02-15 lighter tol=47 | read info form -8.4 | volume over 49.4 → 52.8 → 37 form -16.3 | lighter ok 49.4 → 52.5 → 36.5 form -16.1
 block 2027-03-08 volume tol=52.5 | read info form -7.9 | volume ok 55.5 → 55.6 → 40.5 form -15.9
-block 2027-03-29 lighter tol=55.6 | read info form -7.8 | volume over 57.6 → 62 → 60 → 45.5 → 62.5 → 64.5 → 65.5 → 63 → 52.5 → 14.6 form -18 | lighter ok 57.6 → 57 → 58 → 42 → 61.5 → 63 → 64.5 → 62 → 49.5 → 14.1 form -15.9 | recover ok 57.6 → 57 → 58 → 38 → 61.5 → 63 → 64.5 → 62 → 49.5 → 14.1 form -9 | entry over 57.6 → 57 → 58 → 38 → 61.5 → 61.5 → 63.5 → 47.5 → 42.5 → 13.1 form -18 | taper ok form 25.5
+block 2027-03-29 lighter tol=55.6 | read info form -7.8 | volume over 57.6 → 62 → 60 → 45.5 → 62.5 → 64.5 → 65.5 → 62.5 → 52.5 → 14.6 form -18 | lighter ok 57.6 → 57 → 58 → 42 → 61.5 → 63 → 64.5 → 62 → 49.5 → 14.1 form -15.9 | recover ok 57.6 → 57 → 58 → 38 → 61.5 → 63 → 64.5 → 62 → 49.5 → 14.1 form -9 | entry over 57.6 → 57 → 58 → 38 → 61.5 → 61.5 → 63.5 → 47.5 → 42.5 → 13.1 form -18 | taper ok form 25.5
