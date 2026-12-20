@@ -3,7 +3,7 @@
  * card as Statistik's: ⓘ top right, a tap lifts it, the explanation lives in `info` under the chart when lifted.
  */
 import { useState, type ReactNode } from "react";
-import { ChartCard, cn, niceTicks, useWidth, type ChartHeadline } from "./ui";
+import { ChartCard, SegmentedControl, cn, niceTicks, useWidth, type ChartHeadline } from "./ui";
 import { locale, t, WEEKDAY_SHORT } from "./i18n";
 import type { TrendsData } from "./types";
 import { fmtNum } from "@/shared/format";
@@ -232,8 +232,15 @@ export function MonotonyCard({ data }: { data: TrendsData }) {
 
 const KIND_TONE = "text-foreground";
 
+type DistSource = "hr" | "pace" | "power";
+
 export function DistributionCard({ data }: { data: TrendsData }) {
-  const dist = distributionOf(data.zoneSecs);
+  const [picked, setSource] = useState<DistSource>("hr");
+  const secs = { hr: data.zoneSecs, pace: data.paceZoneSecs, power: data.powerZoneSecs };
+  // Tempo and Effekt show only when they have time in the range; a source that empties falls back to heart rate.
+  const sources = (["hr", "pace", "power"] as const).filter((k) => k === "hr" || (secs[k]?.some((v) => v > 0) ?? false));
+  const source: DistSource = sources.includes(picked) ? picked : "hr";
+  const dist = distributionOf(secs[source] ?? data.zoneSecs);
   if (!dist) return null;
   const pct = (v: number) => Math.round(v * 100);
   const parts = [
@@ -244,7 +251,7 @@ export function DistributionCard({ data }: { data: TrendsData }) {
   const pi = dist.pi != null ? num(dist.pi) : null;
   const info = (
     <div className="flex flex-col gap-2">
-      <p>{t("rhythm.dist.info.zones")}</p>
+      <p>{t(`rhythm.dist.info.zones.${source}`)}</p>
       <p>{t("rhythm.dist.info.kinds")}</p>
       <p className="font-medium">{t("rhythm.dist.info.own", { easy: pct(dist.easy), mid: pct(dist.mid), hard: pct(dist.hard), pi: pi ? t("rhythm.dist.info.piOwn", { pi }) : t("rhythm.dist.info.piNone") })}</p>
       <p>{t("rhythm.dist.info.both")}</p>
@@ -252,9 +259,13 @@ export function DistributionCard({ data }: { data: TrendsData }) {
   );
   const from = toDate(data.from).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" });
   return (
-    <ChartCard data-tour="trends-distribution" title={t("rhythm.dist.title")} sub={t("rhythm.dist.sub", { date: from })} info={info}
+    <ChartCard data-tour="trends-distribution" title={t("rhythm.dist.title")} sub={t(`rhythm.dist.sub.${source}`, { date: from })} info={info}
       headline={{ value: pi ?? "–", label: t("rhythm.dist.pi") }}>
       <div className="flex flex-col gap-3">
+        {sources.length > 1 && (
+          <SegmentedControl aria-label={t("rhythm.dist.source")} className="w-full" value={source} onChange={setSource}
+            options={sources.map((k) => ({ value: k, label: t(`rhythm.dist.src.${k}`) }))} />
+        )}
         <p className={cn("font-display text-2xl leading-tight italic", KIND_TONE)}>{t(`rhythm.dist.v.${dist.kind}`)}</p>
         <div role="img" aria-label={t("rhythm.dist.aria", { easy: pct(dist.easy), mid: pct(dist.mid), hard: pct(dist.hard) })} className="flex h-3 gap-0.5 overflow-hidden rounded-full">
           {parts.map((p) => <div key={p.key} style={{ width: `${p.v * 100}%`, background: p.color, minWidth: p.v > 0 ? 2 : 0 }} />)}

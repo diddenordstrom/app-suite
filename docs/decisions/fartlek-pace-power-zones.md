@@ -31,6 +31,11 @@ Added after a comparison with TrainingPeaks and intervals.icu, which both show t
 - `GET /api/activities/:id`: `zoneTimes` `{ pace, power | null }`; the `activity` has `avgPower` and `normPower`.
 - `GET /api/power`: critical power, the automatic fit, zones, `best.recent` and `best.allTime` (best watts per duration with their run), `history` (CP per week end over 26 weeks), tests, `loadPreview`.
 
+## On Utveckling
+
+- **Fördelning reads pace and power too.** The card gets a "Puls / Tempo / Effekt" switch, shown only for sources with time in the range (`paceZoneSecs`, `powerZoneSecs` in `GET /api/trends`); the three-zone split and polarization index are the same calculation on those seconds ([ramp and monotony](fartlek-ramp-monotony.md)).
+- **An "Effekt" card** beside best efforts, shown only when a run has power: critical power with its change over 8 weeks and W/kg, critical power over 26 weeks, and best power per duration for the last 84 days against all time with a CP line ([powercard.tsx](../../apps/fartlek/src/client/powercard.tsx)). It lifts like the other chart cards, the explanation behind ⓘ.
+
 ## Three questions
 
 1. **It teaches.** Every zone shows its pace or watts and the share of threshold speed or CP it comes from; critical power shows the efforts it was fitted from, each linking to its run, and the formula.

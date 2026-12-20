@@ -121,7 +121,7 @@ describe("Statistik, Utveckling tab", () => {
     expect(dist).toBeGreaterThan(mono);
     expect(dist).toBeLessThan(at(/Kvalitetspass i veckan|Quality sessions a week/));
     expect(html).toMatch(/aria-label="[^"]*(Belastning per dag denna vecka|Load per day this week)/);
-    expect(html).toMatch(/aria-label="[^"]*(Tid i pulszoner|Time in heart rate zones)/);
+    expect(html).toMatch(/aria-label="[^"]*(Tid i zoner|Time in zones)/);
     // 1800+3600 of 6300 s is easy: 86 %; this split is polarized (index 2,2).
     expect(html).toContain("86 %");
     expect(html).toMatch(/>(Polariserad|Polarized)</);

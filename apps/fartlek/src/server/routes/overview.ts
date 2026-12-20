@@ -33,6 +33,7 @@ import { HEAT, heatView } from "../../shared/heat";
 import { EASY_MIN, type ZoneSecs } from "../../shared/zones";
 import { RAMP, meanRamp, rampWeeks, weekRhythms } from "../../shared/rhythm";
 import { qualityView } from "../quality";
+import { ensureBands, rowsOf, toZoneTimes } from "../bands";
 import { spiceOffer } from "../spice";
 import { bidView } from "../reveal";
 import { bestEffortsView, perfData, racePrediction, racePredictions, vo2maxView } from "../performance";
@@ -288,6 +289,18 @@ export function overviewRoutes(db: Db) {
     // The period's time in the five heart rate zones, runs only, for Fördelning.
     const zoneSecs: ZoneSecs = [0, 0, 0, 0, 0];
     for (const a of runsInWindow) metrics.get(a.id)?.zoneSecs?.forEach((s, i) => { zoneSecs[i] = zoneSecs[i]! + s; });
+    // The same in pace zones and power zones (docs/decisions/fartlek-pace-power-zones.md), for Fördelning's Tempo and Effekt.
+    ensureBands(db, ctx.userId, 500);
+    const bandRows = rowsOf(db, ctx.userId);
+    const paceZoneSecs: ZoneSecs = [0, 0, 0, 0, 0];
+    let powerZoneSecs: ZoneSecs | null = null;
+    for (const a of runsInWindow) {
+      const row = bandRows.get(a.id);
+      if (!row) continue;
+      const zt = toZoneTimes(row);
+      zt.pace.forEach((s, i) => { paceZoneSecs[i] = paceZoneSecs[i]! + s; });
+      if (zt.power) { const p = powerZoneSecs ??= [0, 0, 0, 0, 0]; zt.power.forEach((s, i) => { p[i] = p[i]! + s; }); }
+    }
 
     const logs = repo.logsFor(db, ctx.userId, acts.map((a) => a.id));
     // Oldest first, like every other series: the headline reads the last one as "latest".
@@ -351,6 +364,8 @@ export function overviewRoutes(db: Db) {
       load: { series: pmcSeries, race: nextA ?? null, planEnd: end },
       rhythm: { ramp, mean: meanRamp(ramp, ctlNow), ctlNow, weeks: weekRhythms(rhythmSeries, ctx.today, ctx.settings.weekStart) },
       zoneSecs: zoneSecs.map((s) => Math.round(s)) as ZoneSecs,
+      paceZoneSecs: paceZoneSecs.map((s) => Math.round(s)) as ZoneSecs,
+      powerZoneSecs: powerZoneSecs && (powerZoneSecs.map((s) => Math.round(s)) as ZoneSecs),
       easy: easyRuns,
       threshold: { points, estimates: ctx.thresholds, current, proposal: proposeThreshold(points, current, ctx.today) },
       cs: { tests: csTests, latest: cs ?? null, olderTest: best.olderTest },
