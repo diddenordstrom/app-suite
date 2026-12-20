@@ -512,13 +512,16 @@ export function weeksToReach(kind: RaceKind, weekKm: number, longKm: number, max
  * `weeksToRace` is too few, else null. Both, because the projection plans the long runs carefully and the count is rough: a road
  * the count says is long enough mostly gets there once its blocks are made.
  */
-export function reachOf(kind: RaceKind, weeks: { km: number | null; longKm: number | null }[], weeksToRace: number): Reach | null {
+export function reachOf(kind: RaceKind, weeks: { km: number | null; longKm: number | null }[], weeksToRace: number, planned = false): Reach | null {
   const need = RACE_PLAN.reach[kind];
   const peakKm = Math.max(0, ...weeks.map((w) => w.km ?? 0)), longKm = Math.max(0, ...weeks.map((w) => w.longKm ?? 0));
   if (peakKm >= need.weekKm && longKm >= need.longKm) return null;
   const first = weeks.find((w) => (w.km ?? 0) > 0);
   const weeksNeeded = weeksToReach(kind, first?.km ?? 0, first?.longKm ?? 0);
-  return weeksNeeded == null || weeksNeeded > weeksToRace ? { kind, peakKm, longKm, need, weeksNeeded } : null;
+  if (weeksNeeded == null || weeksNeeded > weeksToRace) return { kind, peakKm, longKm, need, weeksNeeded };
+  // Every week to the race is planned (the template is planned at once, docs/decisions/fartlek-phased-road.md): what the plan
+  // reaches is known, so a shortfall is said even where the rough count of weeks would have been enough; it names no week count.
+  return planned ? { kind, peakKm, longKm, need, weeksNeeded: null } : null;
 }
 
 /** The first week from which the race phase's sessions run (RACE_PHASE.weeks before the race, race week included). */

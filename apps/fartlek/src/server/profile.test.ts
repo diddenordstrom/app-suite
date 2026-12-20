@@ -49,8 +49,10 @@ describe("runner profile", () => {
     await app.request("/api/races", send({ name: "Halvmaran", date: addDays(start, 10 * 7 + 5), distanceKm: 21.0975, priority: "A" }));
     const s = await (await app.request("/api/plan/block-suggest?weeks=4")).json() as Sug;
     expect(s.racePlan?.chunks.map((c) => c.weeks)).toEqual([5, 4, 2]);
-    expect(s.suggestion.weeks).toHaveLength(5);
-    const r = await app.request("/api/plan/block-suggest", send({ startWeek: s.startWeek, weeks: s.suggestion.weeks.map((w) => w.items), roles: ["build", "build", "build", "build", "lighter"], blocks: [{ weeks: 5, kind: "base", name: "Bas" }], name: "Bas", replace: s.replaces.map((x) => x.id) }));
+    // The first block reaches into the template, so the whole road to the race is planned at once (step 4).
+    expect(s.suggestion.weeks).toHaveLength(11);
+    const roles = (s as unknown as { suggestion: { weeks: { role: string }[] } }).suggestion.weeks.map((w) => w.role);
+    const r = await app.request("/api/plan/block-suggest", send({ startWeek: s.startWeek, weeks: s.suggestion.weeks.map((w) => w.items), roles, blocks: [{ weeks: 5, kind: "base", name: "Bas" }, { weeks: 4, kind: "specific", name: "Formtopp" }, { weeks: 2, kind: "specific", name: "Nedtrappning" }], name: "Bas", replace: s.replaces.map((x) => x.id) }));
     expect(r.status).toBe(200);
   });
 });

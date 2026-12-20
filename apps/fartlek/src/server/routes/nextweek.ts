@@ -13,8 +13,8 @@ import { asWeekSuggestion, suggestWeek, weekAsBlock } from "../../shared/blockpl
 import { planRange } from "../../shared/planrange";
 import { daysAdvice, extraDaysOf, formHeavy, isTimed, NEXT, rungBefore, subRungBefore, shortRungBefore, type BackoffWhy, type ExtraDays, type PastWeek, type SuggestItem, type SuggestType, type WeekSeed } from "../../shared/nextweek";
 import { backOffNow, injuryNow, phaseRaceIn, phaseView, racePaceGate, racePaceView } from "../racephase";
-import { BLUEPRINTS, entryStep, parseBlueprintTag, stepFor } from "../../shared/blueprints";
-import type { PhaseSeed } from "../../shared/racephase";
+import { BLUEPRINTS, calendarStep, entryStep, parseBlueprintTag } from "../../shared/blueprints";
+import { RACE_PHASE, wipOf, type PhaseSeed } from "../../shared/racephase";
 import { parseSteps, plannedFromSteps, stepsText, type WorkoutSteps } from "../../shared/steps";
 import { goalPace } from "../../shared/recovery";
 import { thresholdOn } from "../../shared/threshold";
@@ -139,8 +139,12 @@ export function keySessionSeed(ctx: Ctx, weekStart: ISODate, o: { weeks?: number
   let phase: PhaseSeed | undefined;
   if (ph) {
     const paces = racePaceView(ctx, ph).paces;
+    // Each blueprint's step follows the calendar from the phase's first week (docs/decisions/fartlek-phased-road.md, step 4): the
+    // plan's first week when it started inside the phase, else 8 weeks out. A missed session is dropped, not repeated.
+    const planFrom = repo.planWeeksOf(ctx.db, ctx.userId, ph.race.id)[0]?.weekStart ?? weekStart;
+    const fromWip = Math.min(RACE_PHASE.weeks, wipOf(planFrom < weekStart ? planFrom : weekStart, ph.race.date));
     const steps = Object.fromEntries(BLUEPRINTS.filter((b) => b.race === ph.kind)
-      .map((b) => [b.id, stepFor(sessions, b.id, weekStart, entryStep(b, o.toleranceKm ?? 0))])) as PhaseSeed["steps"];
+      .map((b) => [b.id, calendarStep(ph.kind, b.id, ph.wip, fromWip, entryStep(b, o.toleranceKm ?? 0))])) as PhaseSeed["steps"];
     phase = { race: { date: ph.race.date, kind: ph.kind }, paces: { mp: paces.mp, hmp: paces.hmp }, paceSource: paces.source, steps, backOff: backOffNow(ctx, sessions), injury: injuryNow(ctx) != null };
   }
   return { longestKm: longestRun(ctx, spikeFrom(ctx, weekStart), dayBefore), rung: rungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), subRung: subRungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), shortRung: shortRungBefore(weekStart, sessions, thr?.paceSecPerKm ?? null), tempoPace, ...(phase ? { phase } : {}) };

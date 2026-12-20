@@ -233,7 +233,8 @@ export function roadFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, o: { planS
   })?.name ?? null;
   const provenKm = tolerance(weeksBefore(ctx, addDays(running, 7), BLOCK.tolerance.lookbackWeeks, { planned: false })).peakKm;
   // A road that never gets the runner ready says so (docs/decisions/fartlek-reach.md).
-  const reach = reachOf(pr.kind, weeks, wipOf(o.planStart, pr.race.date));
+  const planned = weeks.filter((w) => w.wip >= 2).every((w) => w.source !== "skeleton");
+  const reach = reachOf(pr.kind, weeks, wipOf(o.planStart, pr.race.date), planned);
   const computed = rows.map((r) => r.computedOn).sort().at(-1) ?? null;
   return {
     race: { id: pr.race.id, name: pr.race.name, date: pr.race.date, distanceKm: pr.race.distanceKm, kind: pr.kind, goalSeconds: pr.race.goalSeconds },

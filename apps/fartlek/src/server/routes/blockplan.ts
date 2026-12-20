@@ -13,10 +13,11 @@ import { addDays, daysBetween, weekStartOf, type ISODate } from "../../shared/da
 import { blockEnd, checkEdges } from "../../shared/blocks";
 import { diffPlans, planRange, rangeWeeks, workoutWeeks } from "../../shared/planrange";
 import { COACH } from "../../shared/coach";
-import { BLOCK, blockDaysAdvice, withAway, doneKmOf, raceChunks, raceRoles, RECOVERY, recoveryRoles, recoveryRow, tolerance, weekKm, withRecovery, type BlockSeed, type RaceChunk, type RecoveryRace, type WeekRole } from "../../shared/blockplan";
+import { BLOCK, blockDaysAdvice, TEMPLATE_LEAD_WEEKS, withAway, doneKmOf, raceChunks, raceRoles, RECOVERY, recoveryRoles, recoveryRow, tolerance, weekKm, withRecovery, type BlockSeed, type RaceChunk, type RecoveryRace, type WeekRole } from "../../shared/blockplan";
 import { NEXT, type SuggestItem } from "../../shared/nextweek";
 import { formPct } from "../../shared/load";
 import type { PlanPhase } from "../../shared/raceplan";
+import { RACE_PHASE } from "../../shared/racephase";
 import { BLOCK_KINDS, type Block, type Race, type Workout } from "../../shared/types";
 import { body, date, idParam, num, optStr, router, BadRequest } from "./util";
 import { r1 } from "../../shared/num";
@@ -57,7 +58,9 @@ function racePlanFor(race: { name: string; date: ISODate; priority?: string } | 
     return { plan: { race: r, weeksToRace, chunks: [{ weeks: weeksToRace, kind: "build", roles }], now: 1 }, weeks: weeksToRace, roles };
   }
   const chunks = raceChunks(weeksToRace, careful, long);
-  const near = weeksToRace <= RACE_TOGETHER_WEEKS;
+  // The whole template is planned at once when it starts (docs/decisions/fartlek-phased-road.md, step 4): once the first block
+  // reaches into the last 8 weeks, every block to the race is planned together.
+  const near = weeksToRace - chunks[0].weeks < RACE_PHASE.weeks;
   const now = near ? chunks.length : 1;
   const planWeeks = chunks.slice(0, now).reduce((a, c) => a + c.weeks, 0);
   return { plan: { race: r, weeksToRace, chunks, now }, weeks: planWeeks, roles: near ? raceRoles(weeksToRace, "A", false, careful, long) : chunks[0].roles };
@@ -77,8 +80,8 @@ function replanRace(race: { date: ISODate; priority?: string; distanceKm: number
   return { roles, race: { date: race.date, priority }, recovery: recoveryRow({ distanceKm: race.distanceKm, priority: race.priority ?? priority }) ? recovery : null };
 }
 
-/** Within this many weeks of an A race, the build block and the form-peak block are planned together. */
-const RACE_TOGETHER_WEEKS = 8;
+/** The most weeks planned together: the block into the template (up to 6 with odd weeks built on) and the template's 8. */
+const RACE_TOGETHER_WEEKS = TEMPLATE_LEAD_WEEKS + 2;
 
 /** An A or B race close enough to the block that race mode should plan it instead (BLOCK.raceWindowWeeks). */
 function raceNear(ctx: Ctx, startWeek: ISODate, workouts: Workout[], end: ISODate): Race | { name: string; date: ISODate } | null {

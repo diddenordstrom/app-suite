@@ -146,7 +146,7 @@ group("planning scenarios", () => {
     expect(x.raceForm).toBeGreaterThan(0);
   });
 
-  it("plans the race phase through the real app: tagged sessions, the ladder as a third only at 70 km, race-day form in the window", () => {
+  it("plans the race phase through the real app: tagged sessions, the ladder held every other week, race-day form in the window", () => {
     const tagged = (x: ScenarioResult) => x.race!.weeks.map((w) => w.items.filter((it) => it.blueprint));
     for (const name of ["marathon in 8 at 45", "marathon in 8 at 70", "half in 6"]) {
       const x = r(name);
@@ -159,11 +159,12 @@ group("planning scenarios", () => {
       expect(tagged(x).flat().length, describe(x)).toBeGreaterThan(6);
     }
     const ladder = (x: ScenarioResult) => x.race!.weeks.filter((w) => w.role === "build").map((w) => w.items.filter((it) => it.type === "threshold" && !it.blueprint).length);
-    // The ladder stays as a third session only in a build week of `RACE_PHASE.highKm` or more.
+    // The ladder is held as maintenance every other phase week at any volume, never more than one such session a week
+    // (docs/decisions/fartlek-phased-road.md, step 4).
     const low = r("marathon in 8 at 45").race!.weeks.filter((w) => w.role === "build" && weekKm(w.items) < RACE_PHASE.highKm);
     expect(low.length).toBeGreaterThan(0);
-    expect(low.every((w) => !w.items.some((it) => it.type === "threshold" && !it.blueprint)), describe(r("marathon in 8 at 45"))).toBe(true);
-    expect(ladder(r("marathon in 8 at 70")).some((n) => n === 1), describe(r("marathon in 8 at 70"))).toBe(true);
+    expect(ladder(r("marathon in 8 at 45")).some((n) => n === 1), describe(r("marathon in 8 at 45"))).toBe(true);
+    for (const name of ["marathon in 8 at 45", "marathon in 8 at 70"]) expect(ladder(r(name)).every((n) => n <= 1), describe(r(name))).toBe(true);
     // A marathon's dress rehearsal sits 9–13 days before the race (the race is on a Saturday here).
     const x = r("marathon in 8 at 45").race!;
     const race = x.weeks.at(-1)!.weekStart;

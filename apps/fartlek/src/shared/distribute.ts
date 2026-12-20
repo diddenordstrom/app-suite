@@ -13,7 +13,6 @@ import { half, r1 } from "./num";
 import { canSpace, intensityOf, loadKm, mayPrecedeLong, RECOVERY_RUN, SHAKEOUT, type IntensityClass } from "./guards";
 import { THRESHOLD_WARM_COOL_MIN, type StepRefs, type WorkoutSteps } from "./steps";
 import { blueprintById, blueprintTag, compileSlot, type BlueprintId, type PhaseSlot, type PhaseWeek } from "./blueprints";
-import { RACE_PHASE } from "./racephase";
 import { activeStyle, type QualityStep, type Style } from "./style";
 import { tune } from "./tuning";
 import { inTrackSpan, offTrackBase, railLong, RACE_PLAN, trackLong, wipOf, type LongTrack } from "./raceplan";
@@ -112,6 +111,18 @@ function takeMain(style: Style, p: Progress, km: number, refs: StepRefs): { r: T
 }
 
 /**
+ * The threshold ladder held in the race phase (docs/decisions/fartlek-phased-road.md, step 4): the top rung reached, as maintenance;
+ * it never climbs here.
+ */
+function holdMain(style: Style, p: Progress, km: number, refs: StepRefs): { r: Thr; cls: IntensityClass } {
+  const id = style.quality.steps[0].sessions[0], cls = sessionOf(style, id).intensity;
+  const at = Math.max(0, (p.base[id] ?? 0) + (p.next[id] ?? 0) - 1);
+  if (cls === "hard") return { r: ladderRung(style, id, at), cls };
+  const fit = fitStep(style, { minDays: 0, sessions: [id], stepDown: [id] }, { [id]: at }, km, refs);
+  return { r: ladderRung(style, id, fit?.[id] ?? 0), cls };
+}
+
+/**
  * A step of several quality sessions at the rungs wanted, or null when the week's km can't hold them in the governor's quality
  * budget (`qualityCapKm`). Held to the climb order first, then stepped down in the step's order until it fits.
  */
@@ -183,9 +194,12 @@ export function qualityWeek(c: QualityCtx, p: Progress): QualityOut {
     const l = lSlot && c.longKm != null ? compileSlot(lSlot, stepOf, { ...ctx, longKm: c.longKm }, hold) : null;
     const q = qSlot ? compileSlot(qSlot, stepOf, ctx, hold) : null;
     const phased = { long: l ? item(l) : null, quality: q ? [{ ...item(q), ...(qSlot?.day ? { date: qSlot.day } : {}) }] : [] };
-    // A quality session of the phase takes the threshold session's place, the ladder stays as a third from `highKm` a week.
-    const third = v.role === "build" && c.fullKm >= RACE_PHASE.highKm && c.runDays >= NEXT.secondMinDays;
-    const list = q || (!qSlot && !c.phase.quality) ? (third ? [takeMain(style, p, v.km, seed.refs)] : []) : v.lighter ? [lighter] : [takeMain(style, p, v.km, seed.refs)];
+    // A quality session of the phase takes the threshold session's place. The ladder is held at its top rung as maintenance every
+    // other phase week (8, 6 and 4 weeks out), at any volume, when the run days hold a third key session; it is third in what goes
+    // first, so a week with too few days drops it before the long run and the race-pace session (docs/decisions/fartlek-phased-road.md).
+    const wip = c.weekStart ? wipOf(c.weekStart, seed.phase.race.date) : 0;
+    const third = v.role === "build" && wip % 2 === 0 && c.runDays >= NEXT.secondMinDays;
+    const list = q || (!qSlot && !c.phase.quality) ? (third ? [holdMain(style, p, v.km, seed.refs)] : []) : v.lighter ? [lighter] : [takeMain(style, p, v.km, seed.refs)];
     return routed(list, phased);
   }
   if (v.role === "race") return routed([{ r: { ...RACE_SHARPEN }, cls: "hard" }]);
