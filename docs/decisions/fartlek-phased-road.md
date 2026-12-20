@@ -107,6 +107,20 @@ It takes the place of the week's quality session. No taper, no recovery, the blo
 - **No VO2 in base.** A runner without an A race would never get it.
 - **Offering hills only to runners whose runs are hilly** (read from elevation). Anyone can get to a hill, so it is always offered.
 
+## Build plan
+
+Drafted 2026-12-20 from the code at that date. One step per branch and PR, in this order; paths are relative to `apps/fartlek/src`. Every step that moves a plan runs `npm run check`, `npm run edge -w apps/fartlek` and `npm run scenarios -w apps/fartlek`, and updates `server/edge-baseline.json` and the golden net (`server/golden*`) in the same commit, saying in the PR which roads changed and why. Steps 2, 5 and 6 change screens: mock them first and answer the three questions before building ([`.claude/rules/fartlek-features.md`](../../.claude/rules/fartlek-features.md)).
+
+1. **In phase near the race only (8).** Remove `farRhythm` (`server/routes/blockplan.ts`) and the 1:1 path beside it, so blocks before the plan keep the runner's own rhythm. Inside the plan the same holds: `raceChunks` (`shared/blockplan.ts`) counts the 3:1 peak and the 0:2 taper back from the race, then lets the block or two before the one starting 10 weeks out take 2:1, 3:1 or 4:1 (careful: never 4:1, never 1:1 for anyone), choosing the split with the most build weeks the form guard allows. Fixes the 1:1 block a half five months out got. Test: a half 21 weeks out and a marathon 20 weeks out get no 1:1 block, and a missed week in base changes no lighter week before the alignment block.
+2. **Skapa block follows the A race (1).** With an A race in the plan window (`planRaceFor` / `farRaceFor`, `server/raceplan.ts`) the goal step (`be.goal.*` in `client/i18n/blockplan.ts`, `client/suggestblock.tsx`) is skipped and the suggestion says race, week and phase; the plain block (`goal=none`) moves under Justera.
+3. **Phase lengths (2).** Taper and specific are 2 + 6 for both distances in `RACE_PLAN.phases` (`shared/raceplan.ts`), so the skeleton's `specific` and `RACE_PHASE.weeks` (`shared/racephase.ts`) agree; build and base as today.
+4. **The specific phase as a fixed template (5, 6, 4).** Plan all 8 weeks when the phase starts. The blueprint step follows the calendar (`PHASE_SCHEDULE` row by weeks to the race, `shared/blueprints.ts`), not what was done, so a missed session is dropped and never repeated. A shrunk week (absence, pause) drops by the priority list: long run, MP session, threshold maintenance, easy runs, strides and shakeout. Threshold maintenance at the top rung every other phase week, also under 60 km (today `third` in `shared/distribute.ts` needs 60 km).
+5. **Build and base get their own content (3, 4).** VO2 follows the build phase instead of `VO2.fromWip`/`toWip` (`shared/nextweek.ts`, `vo2Rung` in `shared/distribute.ts`). Base rotates threshold, tempo, fartlek, hill repeats and VO2 (about once a block), outside a race plan too; tempo and hill repeats need session shapes of their own, and hill repeats a swap to fartlek or a treadmill on an incline. The plan names the start of build.
+6. **Spice the long run (3).** Every other build week in base and build an offer on Idag or in the plan: Progressivt, Snabb avslutning, Kuperat, Behåll lugnt, each with its one line.
+7. **B and C races (9, 10).** A B race's block is stretched or shortened so the race week is its lighter week (`raceRoles`, `shared/blockplan.ts`), its recovery counted inside the next block; inside the template it takes that week's template session. A C race takes the week's quality session and moves nothing.
+
+The first week back at 70 % (7) belongs to [sick mode](fartlek-sick-mode.md) and is built from there.
+
 ## Open
 
 - **A careful runner's alignment block:** 1:1 and 4:1 are both out, so which lengths (2:1 and 3:1?) bring them in phase.
