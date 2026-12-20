@@ -25,6 +25,10 @@ export const userSettings = sqliteTable("user_settings", {
   doubles: text("doubles").notNull().default("off"),
   maxHr: integer("max_hr"),
   zones: text("zones"),
+  /** Own pace zones as JSON (s/km, slowest first); null = automatic from the threshold pace (docs/decisions/fartlek-pace-power-zones.md). */
+  paceZones: text("pace_zones"),
+  /** Running power settings as JSON (PowerSettings in shared/types.ts); null = the defaults. */
+  power: text("power"),
   /** Runner profile from the start wizard: beginner / medium / experienced, null = never chosen; approach careful (2:1) or normal (3:1). */
   level: text("level"),
   approach: text("approach").notNull().default("normal"),
@@ -139,6 +143,9 @@ export const activities = sqliteTable("activities", {
   decoupling: real("decoupling"),
   /** Grade-adjusted metres per metre of the whole run (shared/gap.ts), extracted with the efforts; null without altitude or GAP. rTSS divides the pace by it. */
   gapRatio: real("gap_ratio"),
+  /** Running power (W) over moving time and normalized power, extracted with the efforts; null without a power meter (shared/power.ts). */
+  avgPower: real("avg_power"),
+  normPower: real("norm_power"),
   /** Garmin's event type (`race`, `training`, `uncategorized`…), null before it was synced. */
   eventType: text("event_type"),
   /** The runner answered "no" to "Was this a race?" (docs/decisions/fartlek-race-results.md). */
@@ -184,6 +191,16 @@ export const bestEfforts = sqliteTable("best_efforts", {
   gap: integer("gap", { mode: "boolean" }).notNull().default(false),
 }, (t) => [primaryKey({ columns: [t.userId, t.activityId, t.durationS] }), index("best_efforts_user_date").on(t.userId, t.date)]);
 
+/** Best average power per duration in one run (shared/power.ts `extractPowerEfforts`), extracted with `best_efforts`; runs without power have none. */
+export const powerEfforts = sqliteTable("power_efforts", {
+  userId: userRef(),
+  activityId: text("activity_id").notNull(),
+  date: text("date").notNull(),
+  durationS: integer("duration_s").notNull(),
+  watts: real("watts").notNull(),
+  startS: integer("start_s").notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.activityId, t.durationS] }), index("power_efforts_user_date").on(t.userId, t.date)]);
+
 /**
  * The fastest time per distance in one run (shared/bestefforts.ts `extractDistanceEfforts`): the real time from the
  * recorded speed, and the grade-adjusted one when the stream has GAP. Extracted with `best_efforts`, from the same read.
@@ -226,6 +243,12 @@ export const activityBands = sqliteTable("activity_bands", {
   detailKey: text("detail_key").notNull(),
   /** Grade-adjusted speed was used. */
   gap: integer("gap", { mode: "boolean" }).notNull().default(false),
+  /** Seconds in the five pace zones and the five power zones (shared/pacezones.ts, shared/power.ts); all 0 without bounds or a stream. */
+  pz1: real("pz1").notNull().default(0), pz2: real("pz2").notNull().default(0), pz3: real("pz3").notNull().default(0), pz4: real("pz4").notNull().default(0), pz5: real("pz5").notNull().default(0),
+  wz1: real("wz1").notNull().default(0), wz2: real("wz2").notNull().default(0), wz3: real("wz3").notNull().default(0), wz4: real("wz4").notNull().default(0), wz5: real("wz5").notNull().default(0),
+  /** The pace and power zone bounds the seconds were computed with (comma-separated; empty = none), so a row is computed again when they change. */
+  paceKey: text("pace_key").notNull().default(""),
+  powerKey: text("power_key").notNull().default(""),
 }, (t) => [primaryKey({ columns: [t.userId, t.activityId] }), index("activity_bands_user_date").on(t.userId, t.date)]);
 
 /** Garmin's running VO2max per day, shown as a trend in Trends. */
@@ -438,6 +461,18 @@ export const csTests = sqliteTable("cs_tests", {
   csMps: real("cs_mps").notNull(),
   dPrimeM: real("d_prime_m").notNull(),
 }, (t) => [index("cs_tests_user_date").on(t.userId, t.date)]);
+
+/** Critical power tests, like `cs_tests`: `inputs` holds what was typed (JSON); CP (W) and W′ (J) are computed when saved. */
+export const cpTests = sqliteTable("cp_tests", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: userRef(),
+  date: text("date").notNull(),
+  /** trials = two to five maximal efforts (watts and time), three_min = the 3-minute all-out test. */
+  kind: text("kind").notNull(),
+  inputs: text("inputs").notNull(),
+  cp: real("cp").notNull(),
+  wPrimeJ: real("w_prime_j").notNull(),
+}, (t) => [index("cp_tests_user_date").on(t.userId, t.date)]);
 
 /** The runner's own session templates (the session library): steps as JSON, shown as text in their language. */
 export const sessionTemplates = sqliteTable("session_templates", {

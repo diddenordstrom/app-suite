@@ -93,6 +93,8 @@ export interface ActivityDetail {
   /** The weight the kcal estimate used. */
   kcalKg: number | null;
   metrics: { zoneSecs: ZoneSecs | null; easyScore: number | null; load: ActivityLoad; trimp: number | null };
+  /** Seconds in the pace zones and, when the run had power, the power zones; null without detail. */
+  zoneTimes: { pace: ZoneSecs; power: ZoneSecs | null } | null;
   detailStatus: string;
   detailError: string | null;
   laps: (Lap & { pace: number | null; gapPace: number | null; isInterval: boolean; range: "in" | "above" | "below" | null })[];

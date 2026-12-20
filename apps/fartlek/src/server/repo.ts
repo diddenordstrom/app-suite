@@ -5,8 +5,8 @@ import { and, asc, desc, eq, gte, like, lte, sql } from "drizzle-orm";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import {
-  CROSS_SPORTS, DEFAULT_SETTINGS, LEVELS, type Level, type Activity, type CrossSport, type Checkin, type Lap, type LapTrigger, type PainEntry, type Block, type BlockKind, type Race,
-  type BodyWeight, type Settings, type StyleId, type Stream, type Threshold, type Wellness, type Workout, type WorkoutStatus, type WorkoutType, type ZoneBounds,
+  CROSS_SPORTS, DEFAULT_SETTINGS, LEVELS, parsePower, type Level, type Activity, type CrossSport, type Checkin, type Lap, type LapTrigger, type PainEntry, type Block, type BlockKind, type Race,
+  type BodyWeight, type PaceZoneBounds, type Settings, type StyleId, type Stream, type Threshold, type Wellness, type Workout, type WorkoutStatus, type WorkoutType, type ZoneBounds,
 } from "../shared/types";
 import type { WeekTarget } from "../shared/compliance";
 import { localDate, type ISODate } from "../shared/dates";
@@ -35,6 +35,8 @@ export function getSettings(db: Db, userId: number): Settings {
     doubles: r.doubles === "gym" || r.doubles === "all" || r.doubles === "runs" ? r.doubles : "off",
     maxHr: r.maxHr,
     zones: r.zones ? (JSON.parse(r.zones) as ZoneBounds) : null,
+    paceZones: r.paceZones ? (JSON.parse(r.paceZones) as PaceZoneBounds) : null,
+    power: parsePower(r.power ? JSON.parse(r.power) : null) ?? DEFAULT_SETTINGS.power,
     level: (LEVELS as readonly string[]).includes(r.level ?? "") ? r.level as Level : null,
     approach: r.approach === "careful" || r.approach === "veryCareful" ? r.approach : "normal",
     repsByKm: r.repsByKm,
@@ -43,7 +45,7 @@ export function getSettings(db: Db, userId: number): Settings {
 }
 
 export function saveSettings(db: Db, userId: number, s: Settings) {
-  const row = { ...s, runDays: s.runDays.join(","), gymDays: s.gymDays.join(","), crossDays: s.crossDays.map((c) => `${c.day}:${c.min}`).join(","), zones: s.zones ? JSON.stringify(s.zones) : null };
+  const row = { ...s, runDays: s.runDays.join(","), gymDays: s.gymDays.join(","), crossDays: s.crossDays.map((c) => `${c.day}:${c.min}`).join(","), zones: s.zones ? JSON.stringify(s.zones) : null, paceZones: s.paceZones ? JSON.stringify(s.paceZones) : null, power: JSON.stringify(s.power) };
   db.insert(t.userSettings).values({ userId, ...row }).onConflictDoUpdate({ target: t.userSettings.userId, set: row }).run();
 }
 
@@ -80,6 +82,7 @@ export function toActivity(r: ActivityRow): Activity {
     distanceM: r.distanceM, durationS: r.durationS, avgHr: r.avgHr, maxHr: r.maxHr, elevationGain: r.elevationGain,
     zoneSecs: z.every((v) => v == null) ? null : (z.map((v) => v ?? 0) as Activity["zoneSecs"]),
     isRun: r.isRun, thresholdFlag: r.thresholdFlag, hasDetail: r.detailStatus === "done", gapRatio: r.gapRatio,
+    avgPower: r.avgPower, normPower: r.normPower,
   };
 }
 
@@ -257,6 +260,13 @@ export function listCsTests(db: Db, userId: number): CsTestRow[] {
     .map((r) => ({ id: r.id, date: r.date, kind: r.kind as CsTestRow["kind"], inputs: JSON.parse(r.inputs), csMps: r.csMps, dPrimeM: r.dPrimeM, paceSecPerKm: Math.round(1000 / r.csMps) }));
 }
 
+export interface CpTestRow { id: number; date: string; kind: "trials" | "three_min"; inputs: unknown; cp: number; wPrimeJ: number }
+
+export function listCpTests(db: Db, userId: number): CpTestRow[] {
+  return db.select().from(t.cpTests).where(eq(t.cpTests.userId, userId)).orderBy(asc(t.cpTests.date), asc(t.cpTests.id)).all()
+    .map((r) => ({ id: r.id, date: r.date, kind: r.kind as CpTestRow["kind"], inputs: JSON.parse(r.inputs), cp: r.cp, wPrimeJ: r.wPrimeJ }));
+}
+
 const toLog = (r: typeof t.activityLogs.$inferSelect): ActivityLog => ({
   note: r.note, rpe: r.rpe, carbsG: r.carbsG, nausea: r.nausea, bloating: r.bloating, cramps: r.cramps, feel: r.feel,
 });
@@ -298,7 +308,7 @@ export function saveLog(db: Db, userId: number, activityId: string, log: Activit
 
 /** Every per-user table that holds training data (not the account, settings or Garmin connection). */
 export const TRAINING_TABLES = [
-  t.laps, t.streams, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.bestEfforts, t.distanceEfforts, t.activityBands, t.activityWeather, t.vo2max, t.activityShoes, t.shoes, t.activities, t.workouts,
+  t.laps, t.streams, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.cpTests, t.bestEfforts, t.powerEfforts, t.distanceEfforts, t.activityBands, t.activityWeather, t.vo2max, t.activityShoes, t.shoes, t.activities, t.workouts,
   t.weekTargets, t.races, t.blocks, t.thresholds, t.painEntries, t.checkins, t.bodyWeights, t.wellness, t.sessionTemplates, t.raceChecks,
   t.gymSets, t.gymSessions, t.gymRoutines, t.gymExercises, t.racePlanWeeks, t.awayPeriods, t.injuryOffers,
 ];

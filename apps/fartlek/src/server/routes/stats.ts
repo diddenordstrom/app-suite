@@ -1,12 +1,15 @@
 import type { Db } from "../db";
 import * as repo from "../repo";
-import { ctxFor, loadSeries, weekSummaries, type Ctx } from "../analysis";
-import { backfillUserBands, ensureBands, rowsOf, toBands } from "../bands";
+import { cpOn, ctxFor, loadSeries, weekSummaries, type Ctx } from "../analysis";
+import { backfillUserBands, ensureBands, rowsOf, toBands, toZoneTimes, type ZoneTimes } from "../bands";
 import { easyShareOf, paceBand, sumBands, targetRace } from "../../shared/bands";
 import { addDays, addMonths, daysBetween, monthEnd, monthStart, weekNumber, weekStartOf, type ISODate } from "../../shared/dates";
 import { blockEnd, blockOn } from "../../shared/blocks";
 import { plannedKmOf } from "../../shared/compliance";
 import { thresholdOn } from "../../shared/threshold";
+import { paceZonesIn } from "../../shared/pacezones";
+import { powerZonesIn } from "../../shared/power";
+import type { ZoneSecs } from "../../shared/zones";
 import { KEY_TYPES, RUN_WORKOUT_TYPES, type Activity } from "../../shared/types";
 import { AHEAD_WEEKS, MIN_WEEKS, isDue, overCap, type BandSecs, type Period, type PeriodTotals, type RunRow, type StatsResponse, type StatsWeek } from "../../shared/periodstats";
 import { BadRequest, isDate, router } from "./util";
@@ -126,7 +129,21 @@ function engineCaps(ctx: Ctx, from: ISODate, last: ISODate, blocks: { startWeek:
   return caps;
 }
 
-function weeksOf(ctx: Ctx, a: Period, ahead: "block" | "weeks", bandsOf: (x: Activity) => BandSecs): StatsWeek[] {
+const NO_ZONES: ZoneSecs = [0, 0, 0, 0, 0];
+
+/** Sums of runs' zone times: pace always, power only when a run had power (null when none did). */
+export function sumZoneTimes(list: ZoneTimes[]): ZoneTimes {
+  const pace: ZoneSecs = [0, 0, 0, 0, 0];
+  let power: ZoneSecs | null = null;
+  for (const z of list) {
+    z.pace.forEach((v, i) => { pace[i] += v; });
+    if (z.power) { power ??= [0, 0, 0, 0, 0]; z.power.forEach((v, i) => { power![i] += v; }); }
+  }
+  const round = (z: ZoneSecs): ZoneSecs => z.map(Math.round) as ZoneSecs;
+  return { pace: round(pace), power: power && round(power) };
+}
+
+function weeksOf(ctx: Ctx, a: Period, ahead: "block" | "weeks", bandsOf: (x: Activity) => BandSecs, zoneTimesOf: (x: Activity) => ZoneTimes): StatsWeek[] {
   const blocks = repo.listBlocks(ctx.db, ctx.userId);
   const { first, last } = weekWindow(ctx, a, ahead, blocks);
   const sums = weekSummaries(ctx, first, addDays(last, 6));
@@ -144,7 +161,9 @@ function weeksOf(ctx: Ctx, a: Period, ahead: "block" | "weeks", bandsOf: (x: Act
       intensity.low += z[0] + z[1]; intensity.mid += z[2]; intensity.high += z[3] + z[4];
     }
     const future = w.weekStart > thisWeek, current = w.weekStart === thisWeek;
+    const zt = sumZoneTimes(inWeek.map(zoneTimesOf));
     return [{
+      paceZoneSecs: zt.pace, powerZoneSecs: zt.power,
       weekStart: w.weekStart, week: weekNumber(w.weekStart),
       km: future ? 0 : r1(w.actualKm), plannedKm: w.targetKm != null ? r1(w.targetKm) : null, current, future,
       longestKm: r1(Math.max(0, ...inWeek.map((x) => x.distanceM)) / 1000),
@@ -166,6 +185,7 @@ export function statsFor(db: Db, userId: number, q: Parameters<typeof parsePerio
     const r = rows.get(x.id);
     return r ? toBands(r) : { totalS: x.durationS, zones: x.zoneSecs ?? [0, 0, 0, 0, 0], belowS: 0, atS: 0, overS: 0, targetS: 0 };
   };
+  const zoneTimesOf = (x: Activity): ZoneTimes => { const r = rows.get(x.id); return r ? toZoneTimes(r) : { pace: NO_ZONES, power: null }; };
 
   // Fitness and form on each period's last day (today while it runs).
   const earliest = a.from < b.from ? a.from : b.from;
@@ -182,10 +202,12 @@ export function statsFor(db: Db, userId: number, q: Parameters<typeof parsePerio
     const { plan, kinds } = planOf(ctx, p);
     const list: RunRow[] = runs.map((x) => ({
       id: x.id, date: x.date, name: x.name, distanceKm: r2(x.distanceM / 1000), durationS: x.durationS, kind: kinds.get(x.id) ?? null, bands: bandsOf(x),
+      paceZoneSecs: zoneTimesOf(x).pace, powerZoneSecs: zoneTimesOf(x).power,
     }));
     const sum = sumBands(list.map((r) => r.bands));
+    const zt = sumZoneTimes(runs.map(zoneTimesOf));
     const totals: PeriodTotals = {
-      ...sum, period: p, runs: runs.length,
+      ...sum, paceZoneSecs: zt.pace, powerZoneSecs: zt.power, period: p, runs: runs.length,
       durationS: Math.round(runs.reduce((s, x) => s + x.durationS, 0)),
       distanceKm: r1(runs.reduce((s, x) => s + x.distanceM, 0) / 1000),
       longestKm: r1(Math.max(0, ...runs.map((x) => x.distanceM)) / 1000),
@@ -195,7 +217,7 @@ export function statsFor(db: Db, userId: number, q: Parameters<typeof parsePerio
   };
   const A = side(a), B = side(b);
 
-  const weeks = weeksOf(ctx, a, q.ahead === "block" ? "block" : "weeks", bandsOf);
+  const weeks = weeksOf(ctx, a, q.ahead === "block" ? "block" : "weeks", bandsOf, zoneTimesOf);
   const firstWeek = weeks[0]?.weekStart ?? a.from, end = addDays(weeks.at(-1)?.weekStart ?? a.to, 6);
   const blocks = repo.listBlocks(db, userId)
     .filter((bl) => bl.startWeek <= end && addDays(bl.startWeek, bl.weeks * 7 - 1) >= firstWeek)
@@ -204,7 +226,11 @@ export function statsFor(db: Db, userId: number, q: Parameters<typeof parsePerio
 
   const thr = thresholdOn(ctx.thresholds, ctx.today)?.paceSecPerKm ?? null;
   const tgt = targetRace(repo.listRaces(db, userId), ctx.today);
+  const pz = paceZonesIn(ctx.settings.paceZones, thr);
+  const cp = cpOn(ctx)(ctx.today);
+  const wz = powerZonesIn(ctx.settings.power.zones, cp?.cp ?? null);
   return {
+    zoneBounds: { pace: pz, power: wz && { ...wz, cp: cp?.cp ?? null } },
     a: A.totals, b: B.totals,
     threshold: thr ? paceBand(thr) : null,
     target: tgt ? { ...paceBand(tgt.pace), raceName: tgt.race.name, distanceKm: tgt.race.distanceKm, goalSeconds: tgt.race.goalSeconds } : null,

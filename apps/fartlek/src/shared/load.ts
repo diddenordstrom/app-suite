@@ -5,6 +5,7 @@ import type { ZoneSecs } from "./zones";
 import { flattenSteps, type StepTarget, type WorkoutSteps } from "./steps";
 import { trustedRatio } from "./gap";
 import { r1 } from "./num";
+import { powerLoad } from "./power";
 
 const NO_PACE_TYPES = ["trail_running", "treadmill_running", "indoor_running", "virtual_run"];
 
@@ -23,7 +24,7 @@ const NO_PACE_TYPES = ["trail_running", "treadmill_running", "indoor_running", "
  * (`rpeIntensity`), so a run logged by hand without a watch still counts for what it was
  * (docs/decisions/fartlek-light-mode.md). Only without that too does the duration fallback apply.
  */
-export type LoadMethod = "rTSS" | "hrTSS" | "sRPE" | "duration";
+export type LoadMethod = "rTSS" | "hrTSS" | "pTSS" | "sRPE" | "duration";
 /** How a day's load feeds fitness (CTL) and fatigue (ATL); the two differ for other sports. */
 export interface DayLoad { fitness: number; fatigue: number }
 /**
@@ -99,6 +100,16 @@ export function activityLoad(
   if (a.avgHr && t?.hr) return out(Math.round(tss(hours, hrIntensity(a.avgHr, t.hr, restingHr))), "hrTSS");
   if (a.rpe != null) return out(Math.round(tss(hours, rpeIntensity(a.rpe))), "sRPE");
   return out(Math.round(hours * (a.isRun ? 55 : 40)), "duration");
+}
+
+/**
+ * A run's load from its power (docs/decisions/fartlek-pace-power-zones.md), the choice "Effekt när den finns": 100 for an hour at
+ * critical power, (hours × (NP ÷ CP)²) × 100, with NP the normalized power (else the average) and the intensity held to 1.2 like the other loads.
+ */
+export function powerBasedLoad(a: Pick<Activity, "durationS" | "avgPower" | "normPower">, cp: number): ActivityLoad {
+  const load = powerLoad(a.durationS, (a.normPower ?? a.avgPower)!, cp);
+  const l = split(load, "run");
+  return { load, method: "pTSS", sport: "run", fitness: Math.round(l.fitness), fatigue: Math.round(l.fatigue) };
 }
 
 /** Threshold pace (sec/km, 5:00/km) a planned load assumes when the runner has none set yet. */

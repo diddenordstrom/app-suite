@@ -5,6 +5,7 @@ import type { Config } from "../config";
 import type { Db } from "../db";
 import * as t from "../db/schema";
 import * as repo from "../repo";
+import { zoneTimesFor } from "../bands";
 import { ctxFor, runMetrics, sessionForActivity, stepMatchWithStream, weekSummaries, type Ctx } from "../analysis";
 import { addDays } from "../../shared/dates";
 import { runKcal, weightOn } from "../../shared/kcal";
@@ -191,6 +192,8 @@ export function activityRoutes(db: Db, config: Config) {
       kcal: kcalOf(weights, a),
       kcalKg: a.isRun ? weightOn(weights, a.date) : null,
       metrics: m,
+      /** Seconds in the pace zones and, with power, the power zones (shared/pacezones.ts, shared/power.ts); the run's own date decides the bounds. */
+      zoneTimes: a.isRun && a.hasDetail ? zoneTimesFor(db, ctx.userId, a.id) : null,
       gymSession: gymSessionForActivity(db, ctx.userId, a),
       detailStatus: row?.s, detailError: row?.e,
       laps: laps.map((l) => {

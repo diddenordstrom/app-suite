@@ -38,6 +38,9 @@ export function zonesFromLthr(lthr: number): ZoneBounds {
   return LTHR_ZONE_SHARES.map((p) => Math.round(lthr * p)) as ZoneBounds;
 }
 
+/** Upper bound of zones 1–4 as a share of threshold speed (or critical power): 1 recovery, 2 easy, 3 tempo, 4 threshold, 5 over. */
+export const INTENSITY_ZONE_SHARES = [0.78, 0.88, 0.95, 1.02] as const;
+
 /** Share of a run at easy effort that makes it count as an easy run (badge, Easy runs charts, "too fast" notes). */
 export const EASY_MIN = 0.8;
 export const countsAsEasy = (score: number) => score >= EASY_MIN;

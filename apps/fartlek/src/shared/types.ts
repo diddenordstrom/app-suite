@@ -12,6 +12,14 @@ export interface User {
 /** HR zone upper bounds in bpm for zones 1–4 (zone 5 is everything above). */
 export type ZoneBounds = [number, number, number, number];
 
+/**
+ * Pace zone bounds in seconds per km for zones 1–4, slowest first: zone 1 is slower than the first bound, zone 5 faster
+ * than the last (docs/decisions/fartlek-pace-power-zones.md). Always stored per km, shown in the runner's units.
+ */
+export type PaceZoneBounds = [number, number, number, number];
+/** Power zone upper bounds in watts for zones 1–4 (zone 5 is everything above). */
+export type PowerZoneBounds = [number, number, number, number];
+
 export interface Settings {
   units: Units;
   weekStart: WeekStart;
@@ -34,6 +42,10 @@ export interface Settings {
   maxHr: number | null;
   /** Custom zones; null = use the watch's zones from Garmin. */
   zones: ZoneBounds | null;
+  /** Own pace zones (s/km, slowest first); null = automatic, from the threshold pace valid on each run's date. */
+  paceZones: PaceZoneBounds | null;
+  /** Running power: where critical power comes from, own zones, what load is counted on (docs/decisions/fartlek-pace-power-zones.md). */
+  power: PowerSettings;
   /** The runner profile from the start wizard (shared/profile.ts); null = never chosen. Sets the start without history. */
   level: Level | null;
   /**
@@ -53,6 +65,25 @@ export type StyleId = (typeof STYLE_IDS)[number];
 
 export interface CrossDay { day: number; min: number }
 
+export const POWER_SOURCES = ["auto", "test", "manual"] as const;
+export type PowerSource = (typeof POWER_SOURCES)[number];
+export const LOAD_BASES = ["pace", "power"] as const;
+export type LoadBasis = (typeof LOAD_BASES)[number];
+export interface PowerSettings {
+  /** Critical power from the runs (default), the newest test, or `manualCp`. */
+  source: PowerSource;
+  /** Own critical power, W, and W′, J (optional). */
+  manualCp: number | null;
+  manualWPrime: number | null;
+  /** Own power zones; null = automatic from critical power. */
+  zones: PowerZoneBounds | null;
+  /** "pace": load as today. "power": runs with power get a power-based load. */
+  loadBasis: LoadBasis;
+  /** Show watts per kilo where weight is known. */
+  perKg: boolean;
+}
+export const DEFAULT_POWER: PowerSettings = { source: "auto", manualCp: null, manualWPrime: null, zones: null, loadBasis: "pace", perKg: false };
+
 export const LEVELS = ["beginner", "medium", "experienced"] as const;
 export type Level = (typeof LEVELS)[number];
 export const APPROACHES = ["veryCareful", "careful", "normal"] as const;
@@ -70,6 +101,8 @@ export const DEFAULT_SETTINGS: Settings = {
   doubles: "off",
   maxHr: null,
   zones: null,
+  paceZones: null,
+  power: DEFAULT_POWER,
   level: null,
   approach: "normal",
   repsByKm: false,
@@ -78,6 +111,29 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const isDay = (d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6;
 const isHr = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 40 && v <= 240;
+
+const isPaceBound = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 120 && v <= 1200;
+const isWatt = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 30 && v <= 1500;
+
+/** Power settings from stored or posted JSON; null when invalid. Missing keys take their default. */
+export function parsePower(input: unknown): PowerSettings | null {
+  if (input == null) return DEFAULT_POWER;
+  if (typeof input !== "object") return null;
+  const p = { ...DEFAULT_POWER, ...(input as Record<string, unknown>) };
+  if (!(POWER_SOURCES as readonly unknown[]).includes(p.source)) return null;
+  if (!(LOAD_BASES as readonly unknown[]).includes(p.loadBasis)) return null;
+  if (typeof p.perKg !== "boolean") return null;
+  if (p.manualCp !== null && !(isWatt(p.manualCp) && (p.manualCp as number) >= 60)) return null;
+  if (p.manualWPrime !== null && !(typeof p.manualWPrime === "number" && p.manualWPrime >= 0 && p.manualWPrime <= 100000)) return null;
+  if (p.zones !== null) {
+    const z = p.zones;
+    if (!Array.isArray(z) || z.length !== 4 || !z.every(isWatt) || !z.every((v, i) => i === 0 || v > z[i - 1])) return null;
+  }
+  return {
+    source: p.source as PowerSource, manualCp: p.manualCp as number | null, manualWPrime: p.manualWPrime as number | null,
+    zones: p.zones as PowerZoneBounds | null, loadBasis: p.loadBasis as LoadBasis, perKg: p.perKg as boolean,
+  };
+}
 
 export function parseSettings(input: unknown): Settings | null {
   if (typeof input !== "object" || input === null) return null;
@@ -95,6 +151,12 @@ export function parseSettings(input: unknown): Settings | null {
   if (s.level !== null && !(LEVELS as readonly unknown[]).includes(s.level)) return null;
   if (!(APPROACHES as readonly unknown[]).includes(s.approach)) return null;
   if (typeof s.repsByKm !== "boolean") return null;
+  if (s.paceZones !== null) {
+    const z = s.paceZones;
+    if (!Array.isArray(z) || z.length !== 4 || !z.every(isPaceBound) || !z.every((v, i) => i === 0 || v < z[i - 1])) return null;
+  }
+  const power = parsePower(s.power);
+  if (!power) return null;
   if (!(STYLE_IDS as readonly unknown[]).includes(s.style)) return null;
   const cross = new Map((s.crossDays as CrossDay[]).map((c) => [c.day, { day: c.day, min: c.min }]));
   for (const k of ["maxHr"] as const) if (s[k] !== null && !isHr(s[k])) return null;
@@ -114,6 +176,8 @@ export function parseSettings(input: unknown): Settings | null {
     doubles: s.doubles,
     maxHr: s.maxHr as number | null,
     zones: s.zones as ZoneBounds | null,
+    paceZones: s.paceZones as PaceZoneBounds | null,
+    power,
     level: s.level as Level | null,
     approach: s.approach as Approach,
     repsByKm: s.repsByKm,
@@ -146,6 +210,9 @@ export interface Activity {
   hasDetail: boolean;
   /** Grade-adjusted metres per metre of the run (shared/gap.ts): above 1 on a hilly run; null or missing without altitude, then raw pace stands. */
   gapRatio?: number | null;
+  /** Running power, W: the average over moving time and the normalized power (shared/power.ts); null or missing without a power meter. */
+  avgPower?: number | null;
+  normPower?: number | null;
   /** A gym activity's planned workout, from the session logged in Fartlek (shared/gymlink.ts); matched to it first. */
   forWorkout?: number | null;
 }
@@ -290,4 +357,6 @@ export interface Stream {
   t: number[]; hr: (number | null)[]; speed: (number | null)[]; alt: (number | null)[]; cad?: (number | null)[];
   /** Garmin's grade-adjusted speed (m/s); only in the on-demand fine parse for step detection, never stored. */
   gap?: (number | null)[];
+  /** Running power (W) from the watch or a pod; only present when the file had it (docs/decisions/fartlek-pace-power-zones.md). */
+  power?: (number | null)[];
 }

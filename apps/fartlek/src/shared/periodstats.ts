@@ -3,6 +3,8 @@
  * GET /api/stats and the Statistik page. Running only; gym and other sports are left out.
  */
 import type { ISODate } from "./dates";
+import type { PaceZoneBounds, PowerZoneBounds } from "./types";
+import type { ZoneSecs } from "./zones";
 
 /** Half-width of the "at threshold" and "at target pace" bands, as a share of the pace (±3.5 %). */
 export const BAND_SHARE = 0.035;
@@ -24,10 +26,28 @@ export interface BandSecs {
   targetS: number;
 }
 
+/**
+ * Seconds in the five pace zones, and in the five power zones when a run had power (null otherwise), beside the heart-rate
+ * `zones` (docs/decisions/fartlek-pace-power-zones.md). Zone 1 is the easiest (slowest, lowest watts), zone 5 over threshold.
+ * Pace zones follow the threshold pace on each run's date; power zones the critical power of the run's date.
+ */
+export interface ZoneTimesField {
+  paceZoneSecs?: ZoneSecs;
+  powerZoneSecs?: ZoneSecs | null;
+}
+
+/** The pace and power zone bounds that hold today, with whether they come from the threshold / critical power (automatic) or are the runner's own. */
+export interface ZoneBoundsToday {
+  /** Upper bounds of pace zones 1–4 in s/km, slowest first; null without a threshold pace and without own bounds. */
+  pace: { bounds: PaceZoneBounds; auto: boolean } | null;
+  /** Upper bounds of power zones 1–4 in W; null without power or critical power. */
+  power: { bounds: PowerZoneBounds; auto: boolean; cp: number | null } | null;
+}
+
 /** Inclusive date range. */
 export interface Period { from: ISODate; to: ISODate }
 
-export interface PeriodTotals extends BandSecs {
+export interface PeriodTotals extends BandSecs, ZoneTimesField {
   period: Period;
   runs: number;
   /** Summed elapsed duration of the runs (Garmin's duration), the "Löptid" figure. */
@@ -58,7 +78,7 @@ export function overCap(planned: number | null, cap: number | null): number | nu
 }
 
 /** One week of the "Km per vecka" chart. */
-export interface StatsWeek {
+export interface StatsWeek extends ZoneTimesField {
   weekStart: ISODate;
   week: number;
   /** Run km done (so far, for the current week; 0 ahead). */
@@ -74,7 +94,7 @@ export interface StatsWeek {
   overCap: number | null;
 }
 
-export interface RunRow {
+export interface RunRow extends ZoneTimesField {
   id: string;
   date: ISODate;
   name: string;
@@ -106,6 +126,8 @@ export interface StatsResponse {
   weeks: StatsWeek[];
   /** Blocks overlapping those weeks. */
   blocks: { id: number; name: string; startWeek: ISODate; weeks: number }[];
+  /** The pace and power zone bounds in use today (the seconds above are judged on each run's own date). */
+  zoneBounds?: ZoneBoundsToday;
   /** Runs whose bands are still being computed (the page can say "räknar…" and reload). */
   pending: number;
 }
