@@ -18,7 +18,7 @@ const Chevron = () => (
 );
 
 /** The page head shared by the calculators: eyebrow, serif title, one line under it. */
-function Head({ eyebrow, title, intro }: { eyebrow: string; title: string; intro: string }) {
+export function Head({ eyebrow, title, intro }: { eyebrow: string; title: string; intro: string }) {
   return (
     <header>
       <div className="text-[13px] text-muted-foreground">{eyebrow}</div>
@@ -47,6 +47,13 @@ export function Tools() {
           <svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="13" r="8" /><path d="M12 13l3.5-3.5M10 3h4" /></svg>
         </span>
         <span className="min-w-0 flex-1"><span className="block font-semibold">{t("tools.pace")}</span><span className="block text-sm text-muted-foreground">{t("tools.paceSub")}</span></span>
+        <Chevron />
+      </Link>
+      <Link to="/tools/fuel" className="flex items-center gap-3.5 rounded-[1.5rem] bg-card px-4 py-3 shadow-card transition hover:bg-accent motion-safe:active:scale-[0.99]">
+        <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-accent text-primary">
+          <svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 3h6M10 3v3.5L6.5 13a5.5 5.5 0 1 0 11 0L14 6.5V3" /></svg>
+        </span>
+        <span className="min-w-0 flex-1"><span className="block font-semibold">{t("tools.fuel")}</span><span className="block text-sm text-muted-foreground">{t("tools.fuelSub")}</span></span>
         <Chevron />
       </Link>
       {soon(t("tools.predict"), t("tools.predictSub"), <svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 19l5-6 4 3 7-9" /></svg>)}
@@ -275,7 +282,7 @@ function VsForm({ predictedS, km, goalPaceS }: { predictedS: number; km: number;
 }
 
 /** A signed-in runner's next race with a goal time, and its prediction; null when there is none or nobody is signed in. */
-function usePrefill(signedIn: boolean): PacePrefill | null {
+export function usePrefill(signedIn: boolean): PacePrefill | null {
   const races = useApi<Race[]>(signedIn ? "/races" : null).data;
   const preds = useApi<{ today: string; predictions: RacePredictionData[] }>(signedIn ? "/races/predictions" : null).data;
   return useMemo(() => {

@@ -19,6 +19,7 @@ import { Stats } from "./pages/Stats";
 import { Wrapped } from "./pages/Wrapped";
 import { Settings, SettingsSection } from "./pages/Settings";
 import { PaceCalculator, Tools } from "./pages/Tools";
+import { FuelCalculator } from "./pages/ToolsFuel";
 import { Gym } from "./pages/Gym";
 import { GymHistory } from "./pages/GymHistory";
 import { GymRoutines } from "./pages/GymRoutines";
@@ -74,6 +75,7 @@ export const routes: RouteObject[] = [{
     { path: "/settings/:section", element: <SettingsSection /> },
     { path: "/tools", element: <Tools /> },
     { path: "/tools/pace", element: <PaceCalculator /> },
+    { path: "/tools/fuel", element: <FuelCalculator /> },
     { path: "/gym", element: <GymRoutines /> },
     { path: "/gym/history", element: <GymHistory /> },
     { path: "/gym/stats", element: <GymStats /> },

@@ -8,6 +8,7 @@ import { LandingHeader } from "./LandingHeader";
 import { LandingHero } from "./LandingHero";
 import { Pillars } from "./Pillars";
 import { Research } from "./Research";
+import { Tools } from "./Tools";
 
 /** Fartlek's landing page at /fartlek. The whole page reads Fartlek's coral trio through .app-fartlek. */
 export function FartlekPage() {
@@ -23,6 +24,7 @@ export function FartlekPage() {
         <LandingHero />
         <Pillars />
         <Features />
+        <Tools />
         <Formulas />
         <Research />
         <Faq />
