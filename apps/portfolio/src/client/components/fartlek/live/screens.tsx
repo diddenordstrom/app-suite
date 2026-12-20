@@ -21,7 +21,6 @@ import { FORM } from "@fartlek/shared/load";
 import { Badge, BarChart, Card, CardTitle, InfoTip, LineChart, Ring, Stat } from "../../../ui";
 import { SNAPSHOT } from "./snapshot";
 import { ExerciseCard } from "@fartlek/client/pages/Gym";
-import { PaceCalculatorForm } from "@fartlek/client/pages/Tools";
 import type { DraftEntry } from "@fartlek/client/gymlog";
 import type { LastTime } from "@fartlek/shared/gymplan";
 
@@ -260,19 +259,6 @@ export function GymScreen() {
       <ExerciseCard entry={entry} last={last} focus={focus} onFocus={setFocus} onTick={tick} onSwap={() => {}}
         onChange={(j, patch) => setEntry({ ...entry, sets: entry.sets.map((s, i) => (i === j ? { ...s, ...patch } : s)) })}
         onAddSet={() => { setEntry({ ...entry, sets: [...entry.sets, { ...entry.sets[entry.sets.length - 1], done: false }] }); setFocus(entry.sets.length); }} />
-    </>
-  );
-}
-
-/** Tools: the pace calculator as a visitor sees it, live (pages/Tools.tsx `PaceCalculatorForm`). */
-export function ToolsScreen() {
-  return (
-    <>
-      <div className="px-1">
-        <div className="text-[13px] text-muted-foreground">{ft("tools.title")}</div>
-        <div className="font-display text-[26px] leading-8">{ft("tools.pace")}</div>
-      </div>
-      <PaceCalculatorForm prefill={null} />
     </>
   );
 }

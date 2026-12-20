@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-20 · decision · Portfolio: Fartlek's calculators as cards ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: race fuel calculator ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: calculators open to everyone, settings as a hub ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: a lighter week is never bigger than the build week before it ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-20 · decision · Fartlek: the plan says why a session went (phased road, step 4) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: hill repeats on a treadmill (phased road, step 5) ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: spice the long run on Idag (phased road, step 6) ([log/2026-12.md](log/2026-12.md))
-- 2026-12-20 · decision · Fartlek: B and C races in the road (phased road, step 7) ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
