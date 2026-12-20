@@ -1,6 +1,6 @@
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import { COACH } from "./coach";
-import { spiceWeek, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, growthBase, longRun, NEXT, spikeMax, thresholdReps, whyOf, withinQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, rungIndex, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
+import { type Went, spiceWeek, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, growthBase, longRun, NEXT, spikeMax, thresholdReps, whyOf, withinQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, rungIndex, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
 import { stridesOf, type StepRefs } from "./steps";
 import type { Threshold } from "./types";
 import { TAPER, tune } from "./tuning";
@@ -150,7 +150,10 @@ export const doneKmOf = (seed: Pick<BlockSeed, "done">) => r1((seed.done?.items 
 export const withDone = (seed: BlockSeed, i: number, items: SuggestItem[]): SuggestItem[] =>
   i === 0 && seed.done ? [...seed.done.items, ...items.filter((it) => it.date >= seed.done!.before)].sort((a, b) => a.date.localeCompare(b.date)) : items;
 
-export interface PlannedWeek { weekStart: ISODate; lighter: boolean; role: WeekRole; reentry: boolean; cap: number; /** The km the week was asked to have (its sessions may add up to less when the days can't hold them). */ targetKm: number; items: SuggestItem[] }
+export interface PlannedWeek { weekStart: ISODate; lighter: boolean; role: WeekRole; reentry: boolean; cap: number; /** The km the week was asked to have (its sessions may add up to less when the days can't hold them). */ targetKm: number; items: SuggestItem[];
+  /** Key sessions the week dropped by the priority list, and why (`Went`); left out when none went. */
+  went?: Went }
+
 export interface BlockWeekEval extends WeekEval { weekStart: ISODate; lighter: boolean; role: WeekRole }
 export interface BlockEval {
   weeks: BlockWeekEval[];
@@ -422,8 +425,16 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     any = Math.max(any, ...items.filter(isRun).map((it) => it.km));
     // A marathon plan's other race is a run of its distance: a half on the way counts as a long run done.
     if (track) for (const o of seed.otherRaces ?? []) if (o.distanceKm != null && o.date >= ws.weekStart && o.date <= last) { longest = Math.max(longest, o.distanceKm); any = Math.max(any, o.distanceKm); }
+    // What went by the priority list, and why (docs/decisions/fartlek-phased-road.md, 6): the plan says so in one line.
+    const gone: Went["sessions"] = [];
+    if (aw && items.some(isRun)) {
+      const hadQuality = q.thr.length > 0 || !!q.sub || !!q.short || q.extra.length > 0 || (q.phased?.quality.length ?? 0) > 0;
+      if (!items.some((it) => it.type === "long")) gone.push("long");
+      if (hadQuality && !items.some((it) => it.type === "threshold")) gone.push("quality");
+    } else if (q.went) gone.push(q.went);
+    const went: Went | null = gone.length ? { sessions: gone, why: aw ? "away" : "runDays", phase: !!phase, days: wd.slots.length } : null;
     // A key-sessions week's target is what its two sessions come to.
-    return { weekStart: ws.weekStart, lighter: v.lighter, role: v.role, reentry: v.reentry, cap: v.cap, targetKm: aw?.keyOnly ? r1(weekKm(items)) : v.km, items };
+    return { weekStart: ws.weekStart, lighter: v.lighter, role: v.role, reentry: v.reentry, cap: v.cap, targetKm: aw?.keyOnly ? r1(weekKm(items)) : v.km, items, ...(went ? { went } : {}) };
   });
 }
 
@@ -841,6 +852,6 @@ export function asWeekSuggestion(seed: WeekSeed, s: BlockSuggestion, clipped?: {
   }
   return {
     items: w.items, targetKm: w.targetKm, eval: e, tries, chosen: s.chosen === "tempo" && !tempoUsed ? idOf("volume") : idOf(s.chosen),
-    before: { km: r1(seed.kmBefore.at(-1) ?? 0), tsb: r1(seed.ctl - seed.atl) }, why,
+    before: { km: r1(seed.kmBefore.at(-1) ?? 0), tsb: r1(seed.ctl - seed.atl) }, why: w.went ? { ...why, went: w.went } : why,
   };
 }

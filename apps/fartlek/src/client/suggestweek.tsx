@@ -7,7 +7,7 @@ import { TYPE_COLOR } from "./bits";
 import { addDays, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { COACH } from "@/shared/coach";
 import { FORM, formPct, underFloor } from "@/shared/load";
-import { DOUBLE, evaluate, GYM_MIN, growthBase, isTimed, markDoubles, NEXT, repsByKm, type DaysAdvice, spikeMax, stepsKm, thresholdSteps, type SuggestItem, type SuggestType, type Suggestion, type Spice, type Try, type WeekEval, type WeekSeed, type Why } from "@/shared/nextweek";
+import { DOUBLE, evaluate, GYM_MIN, growthBase, isTimed, markDoubles, NEXT, repsByKm, type DaysAdvice, spikeMax, stepsKm, thresholdSteps, type SuggestItem, type SuggestType, type Suggestion, type Spice, type Try, type Went, type WeekEval, type WeekSeed, type Why } from "@/shared/nextweek";
 import { stepsText, stridesOf, withStrides, type WorkoutSteps } from "@/shared/steps";
 import { StepsPanel } from "./sessionbuilder";
 import { RacePaceCard, RacePaceNote } from "./racepace";
@@ -554,12 +554,23 @@ export function whyText(why: Why, fmt: Fmt): string {
   return parts.join(" · ");
 }
 
+/**
+ * What went from the week and why, with the priority (docs/decisions/fartlek-phased-road.md, 6): one plain line, never red,
+ * nothing to answer.
+ */
+export function WentLine({ went, className }: { went: Went; className?: string }) {
+  const s = went.sessions;
+  const key = s.includes("maintenance") ? "maintenance" : s.includes("long") && s.includes("quality") ? "both" : s.includes("long") ? "long" : went.phase ? "qualityPhase" : "quality";
+  return <p className={className}>{t(`next.went.${key}`, { days: went.days })}</p>;
+}
+
 function WhyLine({ why }: { why: Why }) {
   const fmt = useFmt();
   return (
     <div className="space-y-1 text-sm text-muted-foreground">
       <p>{whyText(why, fmt)} <SpikeInfo longestKm={why.long?.longestKm ?? 0} /></p>
       {why.moreDays && <p>{t("next.why.moreDays", { n: NEXT.moreDays })}</p>}
+      {why.went && <WentLine went={why.went} />}
       {why.second && why.second.fromKm != null && <p>{why.second.three
         ? t("next.why.thirdOn", { dist: fmt.dist(why.second.km), days: why.second.days, pct: Math.round(why.second.share * 100), max: Math.round(NEXT.qualityMaxThree * 100) })
         : why.second.on

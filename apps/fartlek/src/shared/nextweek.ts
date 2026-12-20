@@ -552,6 +552,13 @@ export const formHeavy = (ctl: number, atl: number) => ctl > 0 && formPct(ctl - 
 
 export type TryId = "volume" | "shorter" | "tempo" | "second" | "cross" | "lighter" | "easier" | "backoff" | "target" | "start";
 export interface Try { id: TryId; km: number; form: number | null; state: WeekState | "skip"; params: Record<string, number | string> }
+/**
+ * What went from a week and why (docs/decisions/fartlek-phased-road.md, 6): the race phase's threshold maintenance when the run
+ * days hold no third key session (`runDays`, with the week's `days`), or the quality session or long run of a week away (`away`).
+ * The plan shows it as one line with the priority; never red, nothing to answer. `phase`: the week is in the race phase.
+ */
+export interface Went { sessions: ("long" | "quality" | "maintenance")[]; why: "runDays" | "away"; phase: boolean; days: number }
+
 /** Why the week looks as it does, one line in the dialog. */
 export interface Why { long: LongPlan | null; thr: Thr | null; rung: number | null; z2Km: number; tempo: boolean; moreDays?: boolean;
   /**
@@ -560,7 +567,9 @@ export interface Why { long: LongPlan | null; thr: Thr | null; rung: number | nu
    */
   second?: { on: boolean; three: boolean; km: number; days: number; fromKm: number | null; needDays: number; thirdFromKm: number | null; thirdDays: number; share: number } | null;
   /** The week climbs back to a load already handled (km), so it may grow more than +10 %. */
-  reentryKm?: number | null }
+  reentryKm?: number | null;
+  /** A key session the week dropped, and why (`Went`). */
+  went?: Went }
 export interface Suggestion { items: SuggestItem[]; targetKm: number; eval: WeekEval; tries: Try[]; chosen: TryId; before: { km: number; tsb: number }; why: Why }
 
 /** The second session: reps × min undertröskel with jog between, warm-up and cool-down as a threshold session. */

@@ -203,9 +203,11 @@ export function qualityWeek(c: QualityCtx, p: Progress): QualityOut {
     // other phase week (8, 6 and 4 weeks out), at any volume, when the run days hold a third key session; it is third in what goes
     // first, so a week with too few days drops it before the long run and the race-pace session (docs/decisions/fartlek-phased-road.md).
     const wip = c.weekStart ? wipOf(c.weekStart, seed.phase.race.date) : 0;
-    const third = v.role === "build" && wip % 2 === 0 && c.runDays >= NEXT.secondMinDays;
-    const list = other ? [] : q || (!qSlot && !c.phase.quality) ? (third ? [holdMain(style, p, v.km, seed.refs)] : []) : v.lighter ? [lighter] : [takeMain(style, p, v.km, seed.refs)];
-    return routed(list, phased);
+    const holds = v.role === "build" && wip % 2 === 0, third = holds && c.runDays >= NEXT.secondMinDays;
+    const maintains = !other && !!(q || (!qSlot && !c.phase.quality));
+    const list = other ? [] : maintains ? (third ? [holdMain(style, p, v.km, seed.refs)] : []) : v.lighter ? [lighter] : [takeMain(style, p, v.km, seed.refs)];
+    // The plan says why it went (docs/decisions/fartlek-phased-road.md, step 4).
+    return { ...routed(list, phased), ...(maintains && holds && !third ? { went: "maintenance" as const } : {}) };
   }
   if (v.role === "race") return routed([{ r: { ...RACE_SHARPEN }, cls: "hard" }]);
   if (v.lighter) return routed([lighter]);
@@ -291,7 +293,9 @@ function plainWeek(c: QualityCtx, p: Progress, style: Style): QualityOut {
 }
 
 /** The week's quality sessions by how hard they are: hard ones as threshold sessions, controlled ones as undertröskel (in order). */
-export interface QualityOut { thr: Thr[]; sub: Thr | null; short: Thr | null; extra: Thr[]; phased?: WeekShape["phase"] }
+export interface QualityOut { thr: Thr[]; sub: Thr | null; short: Thr | null; extra: Thr[]; phased?: WeekShape["phase"];
+  /** The race phase's threshold maintenance went: the week's run days hold no third key session (`NEXT.secondMinDays`). */
+  went?: "maintenance" }
 function routed(list: { r: Thr; cls: IntensityClass }[], phased?: WeekShape["phase"]): QualityOut {
   const hard = list.filter((x) => x.cls === "hard").map((x) => x.r), soft = list.filter((x) => x.cls !== "hard").map((x) => x.r);
   return { thr: hard, sub: soft[0] ?? null, short: soft[1] ?? null, extra: soft.slice(2), ...(phased ? { phased } : {}) };

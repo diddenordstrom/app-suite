@@ -6,7 +6,7 @@ import { TYPE_COLOR } from "./bits";
 import { StepsPanel } from "./sessionbuilder";
 import { tooHeavy, WeekWordText } from "./weekword";
 import { weekWord } from "@/shared/coach";
-import { DayCell, editStep, editType, hillsOnTreadmill, hillsToFartlek, newEasy, spiceLong, signedInt, SpikeInfo, useDayDrag, vo2Back, Warnings } from "./suggestweek";
+import { DayCell, WentLine, editStep, editType, hillsOnTreadmill, hillsToFartlek, newEasy, spiceLong, signedInt, SpikeInfo, useDayDrag, vo2Back, Warnings } from "./suggestweek";
 import { addDays, daysBetween, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { BLOCK, doneKmOf, type BlockEval, type BlockSeed, type PlannedWeek, type WeekRole } from "@/shared/blockplan";
 import { withStrides } from "@/shared/steps";
@@ -180,6 +180,7 @@ function WeekHead({ b, i, ev, plan, deepest, editable, onRemove, compact, label 
         {deepest && <Badge>{t("blk.b.deepest")}</Badge>}
         {plan?.reentry && b.roles[i] === "build" && <Badge>{t("blk.b.reentry")}</Badge>}
       </div>
+      {plan?.went && <WentLine went={plan.went} className="text-xs text-muted-foreground" />}
       {e.longKm > 0 && (
         <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
           {t("next.stat.long")} {fmt.dist(e.longKm)}{e.spikeMax != null && ` · ${t("next.stat.longSub", { max: fmt.dist(e.spikeMax) })}`}

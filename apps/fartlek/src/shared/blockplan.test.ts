@@ -992,6 +992,23 @@ describe("known absence in a block (docs/decisions/fartlek-life-calendar.md)", (
     expect(s.weeks[1].targetKm).toBeLessThan(plain.weeks[1].targetKm);
   });
 
+  it("says why the quality session or the long run went from a week away (docs/decisions/fartlek-phased-road.md, 6)", () => {
+    // Easy-only all week: no day takes the long run or the quality session, so both go.
+    const s = suggestBlock(withAway(seed(), [null, null, easy, null]));
+    expect(s.weeks[2].went).toEqual({ sessions: ["long", "quality"], why: "away", phase: false, days: expect.any(Number) });
+    // A week off plans nothing, so there is nothing to say; weeks at home say nothing either.
+    const o = suggestBlock(withAway(seed(), [null, off, null, null]));
+    expect(o.weeks.map((w) => w.went ?? null)).toEqual([null, null, null, null]);
+    // Any week away: the line names exactly the long run and the quality session the week lost.
+    for (const kind of ["easy", "nolong", "key"] as const) for (let d = 0; d < 7; d++) {
+      const aw = awayWeek([{ from: addDays(MONDAY, 7 + d), to: addDays(MONDAY, 13), kind }], addDays(MONDAY, 7), [1, 2, 4, 6, 0], 0);
+      const w = suggestBlock(withAway(seed({ runDays: [1, 2, 4, 6, 0] }), [null, aw, null, null])).weeks[1];
+      const lost = w.went?.sessions ?? [];
+      expect(lost.includes("long"), `${kind} ${d}`).toBe(!w.items.some((it) => it.type === "long"));
+      if (lost.includes("quality")) expect(w.items.some((it) => it.type === "threshold"), `${kind} ${d}`).toBe(false);
+    }
+  });
+
   it("changes nothing without absence", () => {
     expect(withAway(seed(), [null, null, null, null])).toEqual(seed());
   });

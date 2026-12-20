@@ -66,6 +66,17 @@ describe("the race phase in the plan", () => {
     }
   });
 
+  it("says why threshold maintenance went: the run days, in the weeks it would have been held, and nowhere else", () => {
+    const { s, race } = plan(70, { runDays: [2, 4, 0] });
+    for (const w of s.weeks) {
+      const held = w.role === "build" && maintained(race, w.weekStart);
+      expect(w.went ?? null, w.weekStart).toEqual(held ? { sessions: ["maintenance"], why: "runDays", phase: true, days: 3 } : null);
+    }
+    expect(s.weeks.some((w) => w.went)).toBe(true);
+    // With the days to hold it, nothing went.
+    expect(plan(70).s.weeks.some((w) => w.went)).toBe(false);
+  });
+
   it("in a block that starts before the phase, the ladder climbs up to it and is then held at the top rung reached, never lower", () => {
     const { s, race } = plan(70, { weeks: 10 });
     const at = s.weeks.filter((w) => w.role === "build").map((w) => {
