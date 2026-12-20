@@ -256,12 +256,16 @@ function TowardStep({ data, loading, toward, name, plain, onClose, onNext, onAdj
         <h3 className="font-serif text-[28px] leading-8 font-medium">{plain ? t("be.toward.plain") : name}</h3>
       </div>
       <div className="space-y-3 rounded-card bg-card p-4 shadow-card">
-        <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-full" role="img"
-          aria-label={t("be.toward.aria", { list: bands.map((b) => `${t(PHASE_NAME[b.p])} ${tn("be.weeksN", b.weeks)}`).join(", "), week: toward.week })}>
-          {bands.map((b) => <span key={b.p} style={{ flex: b.weeks, background: `var(--phase-${b.p})` }} />)}
-        </div>
-        <div className="relative h-4" aria-hidden>
-          <span className={cn("absolute top-0 whitespace-nowrap text-xs font-semibold text-signature-foreground", here > 12 && here < 88 && "-translate-x-1/2", here >= 88 && "-translate-x-full")} style={{ left: `${here}%` }}>▲ {t("be.toward.here")}</span>
+        {/* "Du är här" is a line through the bar itself, so the exact week reads at a glance. */}
+        <div className="relative pt-5">
+          <span aria-hidden className={cn("absolute top-0 whitespace-nowrap text-xs font-semibold text-signature-foreground", here > 12 && here < 88 && "-translate-x-1/2", here >= 88 && "-translate-x-full")} style={{ left: `${here}%` }}>
+            {t("be.toward.here")}
+          </span>
+          <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-full" role="img"
+            aria-label={t("be.toward.aria", { list: bands.map((b) => `${t(PHASE_NAME[b.p])} ${tn("be.weeksN", b.weeks)}`).join(", "), week: toward.week })}>
+            {bands.map((b) => <span key={b.p} style={{ flex: b.weeks, background: `var(--phase-${b.p})` }} />)}
+          </div>
+          <span aria-hidden className="absolute top-4 h-[22px] w-0.5 -translate-x-1/2 rounded-full bg-foreground ring-[1.5px] ring-card" style={{ left: `${here}%` }} />
         </div>
         <div className="grid gap-1.5 text-xs text-muted-foreground" style={{ gridTemplateColumns: `repeat(${bands.length}, minmax(0, 1fr))` }}>
           {bands.map((b) => <span key={b.p}><b className="block text-foreground">{t(PHASE_NAME[b.p])}</b>{tn("be.weeksN", b.weeks)}</span>)}
