@@ -6,10 +6,10 @@ import {
   type AmountUnit, type Band, type NewItem, type Segment, type TargetChoice, type TemplateId,
 } from "../shared/stepedit";
 import {
-  flattenSteps, resolveTarget, stepsText, stepTotals, withJudge,
+  flattenSteps, resolveTarget, stepsText, stepTotals, withJudge, withStrides,
   type Judge, type StepDef, type StepItem, type StepRefs, type StepRole, type WorkoutSteps,
 } from "../shared/steps";
-import { stepsKm, type SuggestItem } from "../shared/nextweek";
+import { stepsKm, stridesRunKm, type SuggestItem } from "../shared/nextweek";
 import { parseSteps } from "../shared/steps";
 import type { WorkoutType } from "../shared/types";
 import { TYPE_COLOR } from "./bits";
@@ -18,7 +18,7 @@ import { api, useApi } from "./http";
 import { lang, t, tm, type MsgKey } from "./i18n";
 import { useFmt } from "./prefs";
 import { useParsedSteps } from "./steps";
-import { Button, Input, Textarea, cn } from "./ui";
+import { Button, Dialog, DialogActions, Input, Textarea, cn } from "./ui";
 
 /*
  * The session builder (docs/decisions/fartlek-session-builder.md): a session as rows, one step at a
@@ -346,9 +346,11 @@ export interface SessionBuilderProps {
   onType?: (type: WorkoutType) => void;
   /** The session's type, for "Save as template". */
   type?: WorkoutType;
+  /** The session's km while it has no steps: "+ Strides" then keeps it as an easy run, strides at the end, same km. */
+  runKm?: number | null;
 }
 
-export function SessionBuilder({ text, onText, date, onType, type }: SessionBuilderProps) {
+export function SessionBuilder({ text, onText, date, onType, type, runKm }: SessionBuilderProps) {
   const fmt = useFmt();
   const narrow = useNarrow();
   const parsed = useParsedSteps(text);
@@ -373,7 +375,8 @@ export function SessionBuilder({ text, onText, date, onType, type }: SessionBuil
     setOpenRow(tpl.steps.items.findIndex((x) => x.kind === "repeat") >= 0 ? tpl.steps.items.findIndex((x) => x.kind === "repeat") : 0);
   };
   const add = (kind: NewItem) => {
-    const next = addItem(steps, kind);
+    // Strides on a session without steps go after its run, not in its place.
+    const next = kind === "strides" && !steps && runKm ? withStrides({ km: (refs && stridesRunKm(runKm, refs)) ?? runKm }) : addItem(steps, kind);
     write(next);
     setOpenRow(next.items.length - 1);
   };
@@ -534,8 +537,8 @@ export function TypeChips({ value, types, onChange }: { value: WorkoutType; type
 /* ---------- Steps of a suggested session, edited beside the week ---------- */
 
 /**
- * The builder for one day of a suggested week or block (the "Steps ›" link on a day): edits go
- * straight into the item, so the numbers and charts of the suggestion follow live.
+ * The builder for one day of a suggested week or block (the "Steps ›" link on a day), in a dialog over the
+ * week: edits go straight into the item, so the numbers and charts are up to date when it closes.
  */
 export function StepsPanel({ item, title, refs, onChange, onClose }: { item: SuggestItem; title: string; refs: StepRefs; onChange: (it: SuggestItem) => void; onClose: () => void }) {
   const fmt = useFmt();
@@ -551,13 +554,12 @@ export function StepsPanel({ item, title, refs, onChange, onClose }: { item: Sug
     change({ ...latest.current, steps: p.steps, km: p.steps ? stepsKm(p.steps, refs) : latest.current.km });
   };
   return (
-    <section aria-label={title} className="space-y-3 rounded-lg border border-primary bg-card p-3">
-      <div className="flex items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold">{title}</h4>
-        <Button variant="outline" className="h-8 px-3" onClick={onClose}>{t("builder.done")}</Button>
-      </div>
-      <SessionBuilder text={text} onText={set} date={item.date} type={item.type === "cross" ? "easy" : item.type}
+    <Dialog open onClose={onClose} title={title}>
+      <SessionBuilder text={text} onText={set} date={item.date} type={item.type === "cross" ? "easy" : item.type} runKm={item.steps ? null : item.km}
         onType={(type) => { if (type === "easy" || type === "long" || type === "threshold") change({ ...latest.current, type }); }} />
-    </section>
+      <DialogActions>
+        <Button onClick={onClose}>{t("builder.done")}</Button>
+      </DialogActions>
+    </Dialog>
   );
 }

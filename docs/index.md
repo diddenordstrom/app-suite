@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-20 · decision · Fartlek: the steps builder in a dialog, and "+ Strides" keeps the run ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: VO2 sessions saved as intervals, and the plan says why ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: VO2max intervals every other build week before the race phase ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · lint · Fartlek: a rule audit of the block engine ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-19 · decision · Fartlek: a shakeout before the long run, and a fifth run day no longer cuts the week ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: the quality day is built ([log/2026-12.md](log/2026-12.md))
 - 2026-12-18 · decision · Fartlek: a quality day replaces fixed sessions ([log/2026-12.md](log/2026-12.md))
-- 2026-12-18 · decision · Fartlek: fixed sessions and doubles ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -96,7 +96,7 @@
 - [Fartlek compares the same session over time](decisions/fartlek-same-session.md): Runs of a structured session are grouped by the fingerprint of their quality work (reps × length × target kind, rest ignored) and compared on GAP pace, HR and efficiency, on the activity page and on Trends, from the third run on _(decision · accepted · 2026-11-13)_
 - [Fartlek compares plan scenarios side by side before the runner commits](decisions/fartlek-scenarios.md): The simulator, run from the runner's own history, plays variants of the road (run days, start week, peak cap, rhythm, absence) to the race and shows them as columns; the goal time is a row (prediction against goal), not a knob, because it doesn't change the volume _(decision · accepted · 2026-12-04)_
 - [Fartlek adds a second and a third quality session, undertröskel, each with a ladder of its own](decisions/fartlek-second-threshold.md): From five run days and 20 % of the week's km a second session just under threshold ("undertröskel", about half-marathon pace) climbs 6×5 → 4×8 → 3×12 → 5×8 min while threshold stays on 3×8; from six run days and 25 % a third, short undertröskel reps (10×3 → 12×3 → 8×4 → 10×4), may sit the day before an all-easy long run; easy runs stay under 75 minutes; a card on Utveckling and a line in the week suggestion say when each comes; a lighter week no longer resets the threshold ladder _(decision · accepted · 2026-12-18)_
-- [Fartlek session builder, strides and own templates](decisions/fartlek-session-builder.md): Sessions are built row by row in one shared builder (workout dialog, week and block suggestions); strides as a step target; the week engine puts strides on two easy runs; own templates saved from the builder _(decision · accepted · 2026-12-07)_
+- [Fartlek session builder, strides and own templates](decisions/fartlek-session-builder.md): Sessions are built row by row in one shared builder (workout dialog, week and block suggestions); strides as a step target; the week engine puts strides on two easy runs; own templates saved from the builder _(decision · accepted · 2026-12-20)_
 - [Fartlek session library (deferred)](decisions/fartlek-session-library.md): A library of saved sessions was mocked and then put off, because today's plan has too little variety for it to pay; what would make it worth building and the smallest version _(decision · superseded · 2026-11-13)_
 - [Fartlek's shakeout before the long run, and a fifth run day that no longer cuts the week](decisions/fartlek-shakeout.md): On four run days or more the day before the long run gets a short shakeout (about 25 % of the easy km, 20–30 min) and the other easy runs split the rest; the shakeout counts as midweek when form is judged; five run days keep the long run at 40 % of the week under 45 km, falling to 35 % at 55 km _(decision · accepted · 2026-12-19)_
 - [Fartlek: a sick mode and a minimum week, so a missed week doesn't feel like failing](decisions/fartlek-sick-mode.md): Partly built (the pause flow for illness and injury). A "Jag är sjuk" button any day asks how ill the runner is (above or below the neck), recommends rest or walks, re-plans the race at once and says honestly what the week costs; every week gets a low floor that counts as done, and a walk may stand in for a zone 2 run as done but not as load; a followed plan is still celebrated, a miss is shown neutral _(decision · accepted · 2026-12-18)_
