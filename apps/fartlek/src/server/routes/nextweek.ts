@@ -122,6 +122,16 @@ export function runDaysOf(s: Settings): number[] {
   return left.length ? left : s.runDays;
 }
 
+/** Marathon pace for a long run's faster finish and spice (`Shape.tempo`, `SPICE`): from the A race's goal, else from threshold. */
+export function tempoPaceFor(ctx: Ctx, weekStart: ISODate): number | null {
+  const T = NEXT.tempo;
+  const race = repo.listRaces(ctx.db, ctx.userId)
+    .filter((r) => r.priority === "A" && r.goalSeconds != null && r.date > weekStart && r.date <= addDays(weekStart, 7 * T.raceWeeks))
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  const thr = thresholdOn(ctx.thresholds, ctx.today);
+  return race ? goalPace(race.goalSeconds!, race.distanceKm) + T.racePlus : thr?.paceSecPerKm != null ? mpFromThreshold(thr.paceSecPerKm) : null;
+}
+
 /**
  * What the key sessions step up from: the longest run of the 30 days before the week, the threshold rung
  * after the last threshold session before it that was run or is still to run (`rungBefore`), and the
@@ -130,12 +140,8 @@ export function runDaysOf(s: Settings): number[] {
 export function keySessionSeed(ctx: Ctx, weekStart: ISODate, o: { weeks?: number; toleranceKm?: number } = {}): Pick<WeekSeed, "longestKm" | "rung" | "subRung" | "shortRung" | "tempoPace" | "phase"> {
   const dayBefore = addDays(weekStart, -1);
   const sessions = weekSummaries(ctx, addDays(weekStart, -7 * PAST_WEEKS), dayBefore).flatMap((w) => w.sessions);
-  const T = NEXT.tempo;
-  const race = repo.listRaces(ctx.db, ctx.userId)
-    .filter((r) => r.priority === "A" && r.goalSeconds != null && r.date > weekStart && r.date <= addDays(weekStart, 7 * T.raceWeeks))
-    .sort((a, b) => a.date.localeCompare(b.date))[0];
   const thr = thresholdOn(ctx.thresholds, ctx.today);
-  const tempoPace = race ? goalPace(race.goalSeconds!, race.distanceKm) + T.racePlus : thr?.paceSecPerKm != null ? mpFromThreshold(thr.paceSecPerKm) : null;
+  const tempoPace = tempoPaceFor(ctx, weekStart);
   // The race-specific phase: the paces and where each blueprint stands, from what was done before the week.
   const ph = phaseRaceIn(ctx, weekStart, o.weeks ?? 1);
   let phase: PhaseSeed | undefined;

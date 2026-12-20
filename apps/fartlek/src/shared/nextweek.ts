@@ -5,7 +5,7 @@ import { FORM, formPct, underFloor, plusLoad, stepLoad } from "./load";
 import { COACH, crossLoadPerDay, itemLoad } from "./coach";
 import { easyPaceOf, stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_MIN, withStrides, type StepDef, type StepRefs, type StepTarget, type WorkoutSteps } from "./steps";
 import type { SessionView } from "./compliance";
-import type { Threshold } from "./types";
+import type { Threshold, Workout } from "./types";
 import { longShareAt, tune } from "./tuning";
 import { activeGuards, intensityOf, isKeySession, loadKm, longLimits, mayFollowLong, mayPrecedeLong, qualityShareFor, roomBesideLong, type IntensityClass } from "./guards";
 import { floorHalf, half, r1, r2 } from "./num";
@@ -91,6 +91,9 @@ export function focusSteps(s: Thr, focus: Focus, refs: Pick<StepRefs, "threshold
 export type Spice = "progressive" | "fastFinish" | "hilly";
 export const SPICE = { epoch: "2026-01-05", fromKm: 14, progressive: { share: 1 / 3, steps: [30, 15, 0] }, fastFinish: { share: 0.12, minKm: 2, maxKm: 4 } } as const;
 export const spiceWeek = (weekStart: ISODate) => (((Math.floor(daysBetween(SPICE.epoch, weekStart) / 7) % 2) + 2) % 2) === 0;
+
+/** Idag's offer for the week's easy long run (server/spice.ts): its km, marathon pace (s/km), the steps of each choice and the fast finish's km. */
+export interface SpiceOffer { workout: Workout; km: number; mp: number; offers: { progressive: WorkoutSteps; fastFinish: WorkoutSteps }; fastKm: number }
 
 /** The offers' steps for a long run of `km` at marathon pace `mp` (s/km). */
 export function spiceSteps(km: number, mp: number): { progressive: WorkoutSteps; fastFinish: WorkoutSteps } {

@@ -14,7 +14,8 @@ import * as schema from "./db/schema";
 import * as repo from "./repo";
 import { addDays, range, todayIn, weekStartOf } from "../shared/dates";
 import { thinWellness } from "./routes/overview";
-import { daysFor } from "../shared/nextweek";
+import { daysFor, spiceWeek } from "../shared/nextweek";
+import { mpFromThreshold } from "../shared/distances";
 
 const ORIGIN = "http://localhost:5173";
 const json = (body: unknown, method = "POST") => ({ method, body: JSON.stringify(body), headers: { "content-type": "application/json", origin: ORIGIN } });
@@ -692,6 +693,32 @@ describe("api", () => {
     // Hills as intervals, fartlek as fartlek, tempo as threshold, each with its focus.
     // A long run's spice (step 6) is kept the same way.
     expect(saved.map((w) => [w.type, w.focus])).toEqual([["intervals", "hills"], ["long", "hilly"], ["fartlek", "fartlek"], ["threshold", "tempo"]]);
+  });
+
+  it("offers to spice the week's easy long run on Idag and saves the choice to the workout (docs/decisions/fartlek-phased-road.md, step 6)", async () => {
+    const db2 = createDb(":memory:"), a = createApp(db2, config);
+    const today = todayIn(((await (await a.request("/api/settings")).json()) as { timezone: string }).timezone);
+    const ws = weekStartOf(today, "monday");
+    await a.request("/api/thresholds", json({ effectiveDate: addDays(today, -30), paceSecPerKm: 270, hr: 170 }));
+    const long = await (await a.request("/api/workouts", json({ date: addDays(ws, 6), type: "long", distanceKm: 24 }))).json() as { id: number };
+    type Home = { spice: { workout: { id: number }; km: number; mp: number; fastKm: number } | null };
+    const home = await (await a.request("/api/home")).json() as Home;
+    // Every other week by the calendar, only for an easy long run of at least SPICE.fromKm.
+    if (spiceWeek(ws)) expect(home.spice).toMatchObject({ workout: { id: long.id }, km: 24, fastKm: 3 });
+    else expect(home.spice).toBeNull();
+    // Saving a choice writes its steps at marathon pace and the choice; the km stay.
+    const r = await a.request(`/api/workouts/${long.id}/spice`, json({ spice: "progressive" }));
+    expect(r.status, await r.clone().text()).toBe(200);
+    const w = await r.json() as { distanceKm: number; focus: string; steps: { items: { kind: string; step: { target: { kind: string; secPerKm?: number } } }[] } };
+    expect(w).toMatchObject({ distanceKm: 24, focus: "progressive" });
+    // The pace is marathon pace from threshold (no A race), the same the plan's offers use.
+    expect(w.steps.items.at(-1)!.step.target).toEqual({ kind: "pace", secPerKm: Math.round(mpFromThreshold(270)) });
+    // Hilly has no steps; null puts the easy long run back.
+    expect(await (await a.request(`/api/workouts/${long.id}/spice`, json({ spice: "hilly" }))).json()).toMatchObject({ focus: "hilly", steps: null });
+    expect(await (await a.request(`/api/workouts/${long.id}/spice`, json({ spice: null }))).json()).toMatchObject({ focus: null, steps: null, distanceKm: 24 });
+    // Not on a run that is not an easy long run.
+    const easy = await (await a.request("/api/workouts", json({ date: addDays(ws, 6), type: "easy", distanceKm: 8 }))).json() as { id: number };
+    expect((await a.request(`/api/workouts/${easy.id}/spice`, json({ spice: "hilly" }))).status).toBe(400);
   });
 
   it("caps only the first block after a break, not every block planned ahead of it (docs/decisions/fartlek-race-plan-skeleton.md)", async () => {
