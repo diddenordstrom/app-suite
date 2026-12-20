@@ -20,7 +20,7 @@ export interface ScenarioChange {
   /** The peak-week cap in km; null = no cap. */
   peakKm?: number | null;
   /** The rhythm where no race decides it. */
-  rhythm?: "1:1" | "2:1" | "3:1";
+  rhythm?: "2:1" | "3:1";
   gymDays?: number[];
   doubles?: "off" | "gym" | "all" | "runs";
   /** Absence periods added to the runner's own. */
@@ -36,7 +36,7 @@ export interface ScenarioInput {
   longRunDay?: number;
   gymDays?: number[];
   doubles?: "off" | "gym" | "all" | "runs";
-  rhythm?: "1:1" | "2:1" | "3:1";
+  rhythm?: "2:1" | "3:1";
   start?: ISODate;
   race?: { inWeeks: number; peakKm?: number };
   away?: AwayPeriod[];

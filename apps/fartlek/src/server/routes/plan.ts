@@ -6,6 +6,7 @@ import { afterResult, raceChecks, resultSuggestions } from "../races";
 import { lockRacePace, phaseRace, racePaceView } from "../racephase";
 import { RACE_PHASE } from "../../shared/racephase";
 import { refreshSkeleton } from "../raceplan";
+import { offerFor, spiceable, SPICES } from "../spice";
 import { ctxFor, loadsWithToday, stepMatchFor, stepRefs, weekSummaries, type Ctx } from "../analysis";
 import { thresholdOn } from "../../shared/threshold";
 import { crossLoadPerDay } from "../../shared/coach";
@@ -136,6 +137,25 @@ export function planRoutes(db: Db) {
     const row = db.update(t.workouts).set(f).where(where).returning().get();
     return c.json(repo.toWorkout(row!));
   });
+  /**
+   * A long run's spice from Idag (docs/decisions/fartlek-phased-road.md, step 6): the chosen steps at marathon pace and the
+   * choice in `focus`; null puts the easy long run back. The km stay the same.
+   */
+  r.post("/workouts/:id/spice", async (c) => {
+    const b = await body(c);
+    const ctx = ctxFor(db, uid(c));
+    const where = own(t.workouts, ctx.userId, idParam(c.req.param("id")));
+    const row = db.select().from(t.workouts).where(where).get();
+    if (!row) return c.json({ error: "not found" }, 404);
+    const spice = b.spice == null ? null : oneOf(b.spice, SPICES, "spice");
+    const w = repo.toWorkout(row);
+    if (!spiceable(w, ctx.today)) throw new BadRequest("not an easy long run ahead");
+    const offer = offerFor(ctx, w, weekStartOf(w.date, ctx.settings.weekStart));
+    if (!offer) throw new BadRequest("no marathon pace to spice with");
+    const steps = spice === "progressive" || spice === "fastFinish" ? offer.offers[spice] : null;
+    const out = db.update(t.workouts).set({ steps: steps ? JSON.stringify(steps) : null, focus: spice }).where(where).returning().get();
+    return c.json(repo.toWorkout(out!));
+  });
   r.delete("/workouts/:id", (c) => {
     db.delete(t.workouts).where(own(t.workouts, uid(c), idParam(c.req.param("id")))).run();
     return c.json({ ok: true });
@@ -161,7 +181,7 @@ export function planRoutes(db: Db) {
     const to = date((await body(c)).date);
     const src = db.select().from(t.workouts).where(own(t.workouts, uid(c), idParam(c.req.param("id")))).get();
     if (!src) return c.json({ error: "not found" }, 404);
-    const row = db.insert(t.workouts).values({ userId: src.userId, date: to, type: src.type, distanceKm: src.distanceKm, durationMin: src.durationMin, zone2: src.zone2, sport: src.sport, notes: src.notes, steps: src.steps, blueprint: src.blueprint }).returning().get();
+    const row = db.insert(t.workouts).values({ userId: src.userId, date: to, type: src.type, distanceKm: src.distanceKm, durationMin: src.durationMin, zone2: src.zone2, sport: src.sport, notes: src.notes, steps: src.steps, blueprint: src.blueprint, focus: src.focus, treadmill: src.treadmill }).returning().get();
     return c.json(repo.toWorkout(row));
   });
 
@@ -180,7 +200,7 @@ export function planRoutes(db: Db) {
       for (const w of src) {
         tx.insert(t.workouts).values({
           userId: ctx.userId, date: addDays(w.date, shift), type: w.type, distanceKm: w.distanceKm, durationMin: w.durationMin, zone2: w.zone2, sport: w.sport, notes: w.notes,
-          steps: w.steps ? JSON.stringify(w.steps) : null, blueprint: w.blueprint,
+          steps: w.steps ? JSON.stringify(w.steps) : null, blueprint: w.blueprint, focus: w.focus ?? null, treadmill: !!w.treadmill,
         }).run();
       }
       for (const [ws, tg] of targets) {

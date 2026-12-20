@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween } from "./dates";
 import { BLUEPRINTS, parseBlueprintTag } from "./blueprints";
-import { suggestBlock, raceRoles, type BlockSeed } from "./blockplan";
+import { suggestBlock, raceRoles, weekKm, type BlockSeed } from "./blockplan";
 import { COACH } from "./coach";
 import { NEXT, thresholdReps } from "./nextweek";
 import { RACE_PHASE, type PhaseSeed } from "./racephase";
@@ -37,41 +37,71 @@ function plan(km: number, o: { weeks?: number; raceDay?: number; kind?: "maratho
 const tagged = (items: { blueprint?: string | null; type: string }[]) => items.filter((it) => it.blueprint);
 
 describe("the race phase in the plan", () => {
-  it("under 60 km a week: one long run and one tagged quality session in each build week, no threshold ladder", () => {
-    const { s } = plan(45);
+  // docs/decisions/fartlek-phased-road.md, step 4: the threshold ladder is held at its top rung as maintenance every other phase week
+  // (8, 6 and 4 weeks out), at any volume, never climbing; the other build weeks have the blueprint's one session.
+  const maintained = (race: string, weekStart: string) => (Math.floor(daysBetween(weekStart, race) / 7) + 1) % 2 === 0;
+  for (const km of [45, 70]) {
+    it(`at ${km} km a week: one long run and one tagged quality session in each build week, the ladder held every other week`, () => {
+      const { s, race } = plan(km);
+      for (const w of s.weeks.filter((x) => x.role === "build")) {
+        expect(w.items.filter((it) => it.type === "long"), w.weekStart).toHaveLength(1);
+        const thr = w.items.filter((it) => it.type === "threshold");
+        expect(thr.filter((it) => it.blueprint), w.weekStart).toHaveLength(1);
+        expect(thr.filter((it) => !it.blueprint), w.weekStart).toHaveLength(maintained(race, w.weekStart) ? 1 : 0);
+      }
+      // The long run is a blueprint on the weeks the schedule says so, and every tag reads back.
+      for (const it of s.weeks.flatMap((w) => w.items)) if (it.blueprint) expect(parseBlueprintTag(it.blueprint)).not.toBeNull();
+      expect(s.weeks.flatMap((w) => w.items).some((it) => it.type === "long" && it.blueprint)).toBe(true);
+      // A lighter week and the taper keep to the blueprint's one session.
+      for (const w of s.weeks.filter((x) => x.role === "lighter" || x.role === "taper")) expect(w.items.filter((it) => it.type === "threshold" && !it.blueprint)).toHaveLength(0);
+    });
+  }
+
+  it("never plans a lighter week bigger than the build week before it, nor the taper bigger than that lighter week, as planned (items)", () => {
+    // The pre-taper lighter week of a high-volume half runner came from a target its build week could not reach (`lighterUp`).
+    const km = (w: { items: { type: string; km: number }[] }) => w.items.filter((it) => it.type !== "cross" && it.type !== "strength").reduce((a, it) => a + it.km, 0);
+    for (const kind of ["half", "marathon"] as const) for (const total of [20, 45, 80, 95]) for (const weeks of [8, 10, 12]) {
+      const { s } = plan(total, { kind, weeks });
+      s.weeks.forEach((w, i) => {
+        const prev = s.weeks[i - 1];
+        if (!prev) return;
+        const at = `${kind} ${total} km ${weeks} weeks ${w.weekStart}`;
+        if (w.role === "lighter" && prev.role === "build") expect(km(w), at).toBeLessThanOrEqual(km(prev) + 0.5);
+        if (w.role === "taper" && prev.role === "lighter") expect(km(w), at).toBeLessThanOrEqual(km(prev) + 0.5);
+      });
+    }
+  });
+
+  it("drops threshold maintenance first when the run days can't hold a third key session", () => {
+    const { s } = plan(70, { runDays: [2, 4, 0] });
     for (const w of s.weeks.filter((x) => x.role === "build")) {
       expect(w.items.filter((it) => it.type === "long"), w.weekStart).toHaveLength(1);
-      const quality = w.items.filter((it) => it.type === "threshold");
-      expect(quality, w.weekStart).toHaveLength(1);
-      expect(quality[0].blueprint, w.weekStart).toBeTruthy();
+      expect(w.items.filter((it) => it.type === "threshold" && it.blueprint), w.weekStart).toHaveLength(1);
+      expect(w.items.filter((it) => it.type === "threshold" && !it.blueprint), w.weekStart).toHaveLength(0);
     }
-    // The long run is a blueprint on the weeks the schedule says so, and every tag reads back.
-    for (const it of s.weeks.flatMap((w) => w.items)) if (it.blueprint) expect(parseBlueprintTag(it.blueprint)).not.toBeNull();
-    expect(s.weeks.flatMap((w) => w.items).some((it) => it.type === "long" && it.blueprint)).toBe(true);
   });
 
-  it("at 70 km a build week keeps the ladder rung as a third session", () => {
-    const { s } = plan(70);
-    const builds = s.weeks.filter((x) => x.role === "build" && x.targetKm >= RACE_PHASE.highKm);
-    expect(builds.length).toBeGreaterThan(0);
-    for (const w of builds) {
-      const thr = w.items.filter((it) => it.type === "threshold");
-      expect(thr.filter((it) => it.blueprint), w.weekStart).toHaveLength(1);
-      expect(thr.filter((it) => !it.blueprint), w.weekStart).toHaveLength(1);
+  it("says why threshold maintenance went: the run days, in the weeks it would have been held, and nowhere else", () => {
+    const { s, race } = plan(70, { runDays: [2, 4, 0] });
+    for (const w of s.weeks) {
+      const held = w.role === "build" && maintained(race, w.weekStart);
+      expect(w.went ?? null, w.weekStart).toEqual(held ? { sessions: ["maintenance"], why: "runDays", phase: true, days: 3 } : null);
     }
-    // A lighter week and the taper keep to the blueprint's one session.
-    for (const w of s.weeks.filter((x) => x.role === "lighter" || x.role === "taper")) expect(w.items.filter((it) => it.type === "threshold" && !it.blueprint)).toHaveLength(0);
+    expect(s.weeks.some((w) => w.went)).toBe(true);
+    // With the days to hold it, nothing went.
+    expect(plan(70).s.weeks.some((w) => w.went)).toBe(false);
   });
 
-  it("in a block that starts before the phase, the ladder goes on from the build weeks before it instead of starting over", () => {
-    const { s } = plan(70, { weeks: 10 });
+  it("in a block that starts before the phase, the ladder climbs up to it and is then held at the top rung reached, never lower", () => {
+    const { s, race } = plan(70, { weeks: 10 });
     const at = s.weeks.filter((w) => w.role === "build").map((w) => {
       const r = thresholdReps(w.items.find((it) => it.type === "threshold" && !it.blueprint)?.steps ?? null);
-      return r ? NEXT.ladder.findIndex((x) => x.reps === r.reps && x.min === r.min) : -1;
-    }).filter((i) => i >= 0);
-    expect(at.length).toBeGreaterThan(2);
-    // The first two weeks (before the phase, in the first 3:1 block) may share a rung; after them it never starts over.
-    for (let i = 1; i < at.length; i++) expect(at[i], `ladder ${at.join(", ")}`).toBeGreaterThanOrEqual(i < 2 ? at[i - 1] : Math.min(at[i - 1] + 1, NEXT.ladder.length - 1));
+      return { inPhase: Math.floor(daysBetween(w.weekStart, race) / 7) + 1 <= RACE_PHASE.weeks, i: r ? NEXT.ladder.findIndex((x) => x.reps === r.reps && x.min === r.min) : -1 };
+    }).filter((x) => x.i >= 0);
+    const before = at.filter((x) => !x.inPhase).map((x) => x.i), held = at.filter((x) => x.inPhase).map((x) => x.i);
+    expect(before.length).toBeGreaterThan(0);
+    expect(held.length).toBeGreaterThan(1);
+    for (const h of held) expect(h, `ladder ${before.join(", ")} | ${held.join(", ")}`).toBe(Math.max(...before));
   });
 
   it("steps each blueprint on along the plan, and a held session in the lighter week never advances", () => {
@@ -172,7 +202,9 @@ describe("the race phase in the plan", () => {
         const w = x.s.weeks, e = x.s.eval.weeks;
         expect(e[p].formPct).toBeGreaterThanOrEqual(RACE_PHASE.taperEntry);
         expect(w[p].targetKm).toBeLessThanOrEqual(w[p - 1].targetKm * tune().lighter.beforeTaper + 0.5);
-        expect(w[p].targetKm).toBeGreaterThanOrEqual(Math.floor(w[p - 1].targetKm * tune().lighter.beforeTaperMin * 2) / 2 - 0.5);
+        // The week before as planned (its items, when they come to less than its target: docs/decisions/fartlek-phased-road.md).
+        const before = Math.min(w[p - 1].targetKm, weekKm(w[p - 1].items));
+        expect(w[p].targetKm).toBeGreaterThanOrEqual(Math.floor(before * tune().lighter.beforeTaperMin * 2) / 2 - 0.5);
         // The taper week is a step down from the week before it, and race-day form lands in its window.
         expect(w[p + 1].targetKm).toBeLessThanOrEqual(w[p].targetKm * TAPER.stepDown + 0.5);
         expect(x.s.eval.race!.formPct).toBeGreaterThanOrEqual(COACH.race.low);
@@ -199,5 +231,19 @@ describe("the race phase in the plan", () => {
       const s = suggestBlock({ ...x.seed, fixedKm });
       expect(s.weeks[p].targetKm).toBe(fixedKm[p]);
     });
+  });
+
+  // docs/decisions/fartlek-phased-road.md, step 7: a B race inside the template takes that week's session.
+  it("lets a B race inside the template take the week's long run (a half) or its race-pace session (a 10 km)", () => {
+    const { seed } = plan(55);
+    const week = addDays(MONDAY, 2 * 7), raceDay = addDays(week, 5);
+    const withB = (km: number) => {
+      const roles = [...seed.roles!]; roles[2] = "race";
+      return suggestBlock({ ...seed, roles, otherRaces: [{ date: raceDay, distanceKm: km }] }).weeks[2].items;
+    };
+    const half = withB(21.1), tenK = withB(10);
+    expect(half.some((it) => it.type === "long" && it.blueprint), "half: no template long run").toBe(false);
+    expect(tenK.some((it) => it.type === "threshold" && it.blueprint), "10 km: no race-pace session").toBe(false);
+    for (const items of [half, tenK]) expect(items.some((it) => it.date === raceDay)).toBe(false);
   });
 });

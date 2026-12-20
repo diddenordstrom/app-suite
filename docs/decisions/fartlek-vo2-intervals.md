@@ -3,7 +3,7 @@ title: Fartlek plans VO2max intervals every other build week before a race's spe
 summary: Saved as intervals and explained in the plan. In a race plan's build weeks 20–9 weeks out, every other one (even weeks out) from 35 km a week trades its first threshold session for VO2max intervals at threshold pace − 15 s/km, sized to 8 % of the week's km (4×3 → 6×4 min); the threshold ladder holds that week; "Behåll tröskel" puts the threshold session back
 type: decision
 status: accepted
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Fartlek plans VO2max intervals every other build week before a race's specific phase
@@ -16,7 +16,7 @@ The engine's quality sessions were threshold, undertröskel and the race phase's
 
 ## Decided
 
-- **Where:** a race plan's build weeks `VO2.fromWip` (20) to `toWip` (9) weeks out, the even ones, so it alternates with the threshold session; the race-specific phase (8 weeks out) takes over as before. Never a lighter, taper, race or recovery week, never outside a race plan, and only from `minWeekKm` (35 km) a week: under it the threshold session is the better use of the one hard day.
+- **Where:** a race plan's build weeks `VO2.fromWip` (20) to `toWip` (9) weeks out, the even ones, so it alternates with the threshold session; the race-specific phase (8 weeks out) takes over as before. Never a lighter, taper, race or recovery week, never outside a race plan, and only from `minWeekKm` (35 km) a week: under it the threshold session is the better use of the one hard day. *Changed 2026-12-20 ([the phased road](fartlek-phased-road.md), not built): every other week of the build phase instead of 20–9 weeks out, and a smaller dose in base's rotation, outside a race plan too. Built the same day (step 5): `VO2.fromWip`/`toWip` are gone; the window is `BlockSeed.buildFrom` to the race phase.*
 - **What:** the week's first hard session becomes reps at threshold pace − `fasterSec` (15 s/km, about Daniels' I pace; zone 5 without a threshold pace) with as long a jog, from the rungs 4×3, 5×3, 6×3, 5×4, 6×4 min: the biggest whose work stays under `workOfWeek` (8 %) of the week's km, so the session grows with the week. A second quality session of the week stays.
 - **The threshold ladder holds** in a VO2 week: the session it would climb on isn't run.
 - **The suggestion says so**: "VO2max-intervaller i ungefär 5 km-fart: höjer taket på farten", with "Behåll tröskel", which puts back the threshold session the week would have had (`SuggestItem.alt`).

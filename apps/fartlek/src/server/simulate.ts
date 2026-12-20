@@ -43,7 +43,7 @@ export interface SimInput {
   /** Weeks to plan without a race (default 12). */
   weeks?: number;
   /** The rhythm asked for where no race decides it. */
-  rhythm?: "1:1" | "2:1" | "3:1";
+  rhythm?: "2:1" | "3:1";
   /** The answer to the race-pace question of the race-specific phase. */
   racePace?: "prediction" | "goal";
   /** Say yes to "add a run day" (the first day offered, or doubles when that is all it offers). */
@@ -217,7 +217,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
   while (blockStart <= end && weeks.length < MAX_WEEKS) {
     if (input.follow !== false) today = addDays(blockStart, -1);
     const rhythm = input.rhythm ?? "3:1";
-    const size = rhythm === "1:1" ? 2 : rhythm === "2:1" ? 3 : 4;
+    const size = rhythm === "2:1" ? 3 : 4;
     let s = await get<Sug>(`/api/plan/block-suggest?startWeek=${blockStart}&weeks=${size}&rhythm=${rhythm}`);
     if (!s.ok) { notes.push(`${blockStart}: refused (${s.reason})`); break; }
     road ??= s.road;

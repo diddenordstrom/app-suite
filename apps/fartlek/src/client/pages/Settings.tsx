@@ -1,5 +1,5 @@
-import { Link } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../auth";
 import { api, useAction, useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
@@ -25,26 +25,119 @@ import { STYLE_IDS, type BodyWeight, type Settings as SettingsT, type Threshold,
 
 const numOrNull = (s: string) => (s.trim() === "" ? null : Math.round(Number(s)));
 
+/**
+ * Settings as a hub (docs/decisions/fartlek-calculators.md, "Settings in sections"): the profile, then rows in
+ * groups that each open one section at /settings/<section>. Old links with a hash (/settings#equipment) land
+ * in the section that holds that card.
+ */
+const SECTIONS = ["training", "zones", "weight", "equipment", "connections", "notifications", "appearance", "data", "developer"] as const;
+type Section = (typeof SECTIONS)[number];
+const HASH_SECTION: Record<string, Section> = {
+  equipment: "equipment", thresholds: "zones", "critical-speed": "zones", weight: "weight", privacy: "data",
+};
+
+function sectionTitle(s: Section): string {
+  switch (s) {
+    case "training": return t("prefs.title");
+    case "zones": return t("hub.zones");
+    case "weight": return t("weight.title");
+    case "equipment": return t("equip.title");
+    case "connections": return t("addons.title");
+    case "notifications": return tShared("push.title");
+    case "appearance": return t("settings.languageAndTheme");
+    case "data": return t("data.title");
+    case "developer": return t("dev.title");
+  }
+}
+
+const Chevron = () => (
+  <svg viewBox="0 0 24 24" className="size-[18px] shrink-0 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+);
+
+function Row({ to, title, sub }: { to: string; title: string; sub?: string }) {
+  return (
+    <Link to={to} className="flex min-h-[52px] items-center gap-3 border-t border-border px-1 py-2 first:border-t-0 hover:text-primary">
+      <span className="min-w-0 flex-1"><span className="block">{title}</span>{sub && <span className="block text-[13px] text-muted-foreground">{sub}</span>}</span>
+      <Chevron />
+    </Link>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="mx-1 mb-2 text-[13px] font-medium text-muted-foreground">{title}</h2>
+      <Card className="px-3 py-1">{children}</Card>
+    </section>
+  );
+}
+
 export function Settings() {
   const { user, demoMode, devMode, isAdmin, logout } = useAuth();
+  const { hash } = useLocation();
+  const old = hash.slice(1);
+  if (old && (HASH_SECTION[old] || old.startsWith("addon"))) return <Navigate replace to={{ pathname: `/settings/${HASH_SECTION[old] ?? "connections"}`, hash }} />;
+  const name = user?.name ?? user?.email ?? user?.sub ?? "";
+  return (
+    <div className="mx-auto max-w-xl space-y-5">
+      <header className="flex items-center gap-3.5">
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-accent text-xl font-semibold text-accent-foreground" aria-hidden>{name.trim().charAt(0).toUpperCase() || "?"}</span>
+        <div className="min-w-0">
+          <h1 className="font-display text-[26px] leading-8">{t("settings.title")}</h1>
+          <p className="truncate text-sm text-muted-foreground">{name}</p>
+        </div>
+      </header>
+      <Group title={t("hub.training")}>
+        <Row to="/settings/training" title={t("prefs.title")} sub={t("hub.trainingSub")} />
+        <Row to="/settings/zones" title={t("hub.zones")} sub={t("hub.zonesSub")} />
+        <Row to="/settings/weight" title={t("weight.title")} sub={t("hub.weightSub")} />
+        <Row to="/settings/equipment" title={t("equip.title")} sub={t("hub.equipSub")} />
+      </Group>
+      <Group title={t("hub.connections")}>
+        <Row to="/settings/connections" title={t("addons.title")} sub={t("hub.connectionsSub")} />
+        {!demoMode && <Row to="/settings/notifications" title={tShared("push.title")} sub={t("hub.notificationsSub")} />}
+      </Group>
+      <Group title={t("hub.tools")}>
+        <Row to="/tools" title={t("tools.title")} sub={t("hub.toolsSub")} />
+      </Group>
+      <Group title={t("hub.app")}>
+        <Row to="/settings/appearance" title={t("settings.languageAndTheme")} />
+        <Row to="/settings/data" title={t("data.title")} sub={t("hub.dataSub")} />
+        {isAdmin && !demoMode && <Row to="/settings/developer" title={t("dev.title")} />}
+      </Group>
+      <div className="flex items-center justify-between gap-3 px-1 text-sm text-muted-foreground">
+        <span className="min-w-0 break-words">{t("settings.signedInAs", { name: user?.email ?? user?.name ?? user?.sub ?? "" })}</span>
+        {!devMode && <Button variant="outline" className="shrink-0" onClick={logout}>{demoMode ? t("demo.end") : t("settings.signOut")}</Button>}
+      </div>
+    </div>
+  );
+}
+
+/** One section of the settings, with a way back to the hub; scrolls to the card a link's hash names. */
+export function SettingsSection() {
+  const { section } = useParams();
+  const { demoMode, isAdmin } = useAuth();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    const id = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" }), 300);
+    return () => window.clearTimeout(id);
+  }, [hash]);
+  const s = SECTIONS.find((x) => x === section);
+  if (!s || (s === "developer" && (!isAdmin || demoMode)) || (s === "notifications" && demoMode)) return <Navigate replace to="/settings" />;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-2xl font-semibold">{t("settings.title")}</h1>
-      <AppearanceCard />
-      {demoMode ? <Card data-tour="settings-garmin"><CardTitle>Garmin</CardTitle><p className="text-sm text-muted-foreground">{t("demo.noGarmin")}</p></Card> : <Connections />}
-      {!demoMode && <NotificationsCard />}
-      <PreferencesCard />
-      <EquipmentCard />
-      <HeartRateCard />
-      <WeightCard />
-      <ThresholdCard />
-      <CriticalSpeedCard />
-      <DataCard />
-      {isAdmin && !demoMode && <DeveloperCard />}
-      <Card className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-        <span className="min-w-0 break-words">{t("settings.signedInAs", { name: user?.email ?? user?.name ?? user?.sub ?? "" })}</span>
-        {!devMode && <Button className="shrink-0" onClick={logout}>{demoMode ? t("demo.end") : t("settings.signOut")}</Button>}
-      </Card>
+      <Link to="/settings" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">← {t("settings.title")}</Link>
+      <h1 className="font-display text-[26px] leading-8">{sectionTitle(s)}</h1>
+      {s === "training" && <PreferencesCard />}
+      {s === "zones" && <><HeartRateCard /><ThresholdCard /><CriticalSpeedCard /></>}
+      {s === "weight" && <WeightCard />}
+      {s === "equipment" && <EquipmentCard />}
+      {s === "connections" && (demoMode ? <Card data-tour="settings-garmin"><CardTitle>Garmin</CardTitle><p className="text-sm text-muted-foreground">{t("demo.noGarmin")}</p></Card> : <Connections />)}
+      {s === "notifications" && <NotificationsCard />}
+      {s === "appearance" && <AppearanceCard />}
+      {s === "data" && <DataCard />}
+      {s === "developer" && <DeveloperCard />}
     </div>
   );
 }

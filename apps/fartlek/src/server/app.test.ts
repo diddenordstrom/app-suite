@@ -14,7 +14,8 @@ import * as schema from "./db/schema";
 import * as repo from "./repo";
 import { addDays, range, todayIn, weekStartOf } from "../shared/dates";
 import { thinWellness } from "./routes/overview";
-import { daysFor } from "../shared/nextweek";
+import { daysFor, spiceWeek } from "../shared/nextweek";
+import { mpFromThreshold } from "../shared/distances";
 
 const ORIGIN = "http://localhost:5173";
 const json = (body: unknown, method = "POST") => ({ method, body: JSON.stringify(body), headers: { "content-type": "application/json", origin: ORIGIN } });
@@ -89,7 +90,7 @@ describe("api", () => {
     const s = await g<{ weeks: number; rhythms: number[]; suggestion: { weeks: { role: string; targetKm: number }[] } }>(`/api/plan/block-suggest?weeks=5&rhythm=4:1&startWeek=${addDays(running, 7)}`);
     expect(s.weeks).toBe(5);
     // 28 km a week is under the steady, high volume 4:1 is offered at; asked for anyway, it is planned.
-    expect(s.rhythms).toEqual([1, 2, 3]);
+    expect(s.rhythms).toEqual([2, 3]);
     expect(s.suggestion.weeks.map((w) => w.role)).toEqual(["build", "build", "build", "build", "lighter"]);
     const km = s.suggestion.weeks.map((w) => w.targetKm);
     // The ramp climbs across the four build weeks (the governor's caps hold each), and the fifth week rests.
@@ -595,7 +596,7 @@ describe("api", () => {
     const S = addDays(weekStartOf(today, "monday"), 7);
     const raceOn = (weeks: number) => addDays(S, (weeks - 1) * 7 + 6);
     type Road = { weeks: { weekStart: string; source: string; km: number | null }[]; short: { minWeeks: number } | null; lengths: { base: number; build: number; specific: number; taper: number }; stored: boolean };
-    type S2 = { ok: boolean; road: Road | null; farRace: { planFrom: string } | null; racePlan: { chunks: { weeks: number; kind: string; blockKind?: string }[]; now: number } | null;
+    type S2 = { ok: boolean; road: Road | null; farRace: { planFrom: string } | null; toward?: { name: string; week: number; of: number; phase: string; lengths: Road["lengths"] } | null; racePlan: { chunks: { weeks: number; kind: string; blockKind?: string }[]; now: number } | null;
       suggestion: { weeks: { weekStart: string; role: string; items: unknown[] }[] }; replaces: { id: number }[] };
 
     const { db, app: a } = fresh();
@@ -604,10 +605,16 @@ describe("api", () => {
     const s = await g<S2>(a, `/api/plan/block-suggest?startWeek=${S}`);
     expect(s.ok).toBe(true);
     expect(s.road!.weeks).toHaveLength(16 + 4);
-    // 16 weeks out the front block is 2 weeks (1:1), then three 3:1 blocks and the 0:2 taper (docs/decisions/fartlek-peak-week.md).
-    expect(s.road!.weeks.slice(0, 2).map((w) => w.source)).toEqual(["now", "now"]);
-    expect(s.road!.weeks.slice(2).every((w) => w.source === "skeleton" && (w.km ?? 0) > 0)).toBe(true);
+    // 16 weeks out: two 2:1 blocks bring the road in phase (never 1:1), then the 3:1 into the template, the form peak 3:1 and
+    // the 0:2 taper (docs/decisions/fartlek-phased-road.md).
+    expect(s.racePlan!.chunks.map((c) => c.weeks)).toEqual([3, 3, 4, 4, 2]);
+    expect(s.road!.weeks.slice(0, 3).map((w) => w.source)).toEqual(["now", "now", "now"]);
+    expect(s.road!.weeks.slice(3).every((w) => w.source === "skeleton" && (w.km ?? 0) > 0)).toBe(true);
     expect(s.racePlan!.chunks[0].blockKind).toBe("base");
+    // Skapa block says what the block is instead of asking for a goal (docs/decisions/fartlek-phased-road.md, step 2),
+    // also while a plain block is chosen, so Justera can offer the way back.
+    expect(s.toward).toMatchObject({ name: "Vårmaran", week: 1, of: 16, phase: "base", lengths: { base: 2, build: 6, specific: 6, taper: 2 } });
+    expect((await g<S2>(a, `/api/plan/block-suggest?startWeek=${S}&goal=none`)).toward).toMatchObject({ name: "Vårmaran", week: 1 });
 
     // A target set before in one of the block's weeks goes; the block's weeks hold the block's targets.
     const w2 = addDays(S, 7);
@@ -620,7 +627,7 @@ describe("api", () => {
     expect(made.planBefore).toEqual([]);
     const rows = repo.planWeeksOf(db, 1, race.id);
     expect(rows).toHaveLength(20);
-    expect(rows.slice(0, 2).every((x) => x.km == null)).toBe(true);
+    expect(rows.slice(0, 3).every((x) => x.km == null)).toBe(true);
     const targets = repo.getTargets(db, 1, S, addDays(S, 21));
     expect(targets.get(w2)?.note).not.toBe("old");
     expect(targets.get(w2)?.km).not.toBe(99);
@@ -666,13 +673,77 @@ describe("api", () => {
     await ten.app.request("/api/races", json({ name: "Milen", date: raceOn(20), distanceKm: 10, priority: "A" }));
     expect((await g<S2>(ten.app, `/api/plan/block-suggest?startWeek=${S}`)).road).toBeNull();
 
-    // Ten weeks to a marathon: short, base gone, build and specific kept.
+    // Ten weeks to a marathon: short, base gone, the 8-week template kept and 2 build weeks before it.
     const short = fresh();
     await short.app.request("/api/settings");
     await short.app.request("/api/races", json({ name: "Snabbmaran", date: raceOn(10), distanceKm: 42.195, priority: "A" }));
     const sh = await g<S2>(short.app, `/api/plan/block-suggest?startWeek=${S}`);
     expect(sh.road!.short!.minWeeks).toBe(12);
-    expect(sh.road!.lengths).toEqual({ base: 0, build: 4, specific: 4, taper: 2 });
+    expect(sh.road!.lengths).toEqual({ base: 0, build: 2, specific: 6, taper: 2 });
+  });
+
+  it("keeps a base week's rotating session, hills on a treadmill and a spiced long run through saving (docs/decisions/fartlek-phased-road.md, steps 5 and 6)", async () => {
+    const db = createDb(":memory:"), a = createApp(db, config);
+    await a.request("/api/settings");
+    const S = addDays(weekStartOf(todayIn("Europe/Stockholm"), "monday"), 7);
+    const week = (k: number, focus: string) => [{ date: addDays(S, k * 7 + 1), type: "threshold", km: 10, focus }, { date: addDays(S, k * 7 + 6), type: "long", km: 16, ...(k === 0 ? { spice: "hilly" } : {}) }];
+    // Hill repeats on a treadmill keep their focus (step 5's "Löpband i lutning"); a treadmill flag on anything else is dropped.
+    const onBelt = (ws: Record<string, unknown>[]) => ws.map((x) => (x.focus ? { ...x, treadmill: true } : x));
+    const r = await a.request("/api/plan/block-suggest", json({ startWeek: S, weeks: [onBelt(week(0, "hills")), onBelt(week(1, "fartlek")), week(2, "tempo")], name: "Bas" }));
+    expect(r.status, await r.clone().text()).toBe(200);
+    const saved = repo.listWorkouts(db, 1, S, addDays(S, 20)).filter((w) => w.focus);
+    // Hills as intervals, fartlek as fartlek, tempo as threshold, each with its focus.
+    // A long run's spice (step 6) is kept the same way.
+    expect(saved.map((w) => [w.type, w.focus])).toEqual([["intervals", "hills"], ["long", "hilly"], ["fartlek", "fartlek"], ["threshold", "tempo"]]);
+    expect(saved.map((w) => !!w.treadmill)).toEqual([true, false, false, false]);
+  });
+
+  it("offers to spice the week's easy long run on Idag and saves the choice to the workout (docs/decisions/fartlek-phased-road.md, step 6)", async () => {
+    const db2 = createDb(":memory:"), a = createApp(db2, config);
+    const today = todayIn(((await (await a.request("/api/settings")).json()) as { timezone: string }).timezone);
+    const ws = weekStartOf(today, "monday");
+    await a.request("/api/thresholds", json({ effectiveDate: addDays(today, -30), paceSecPerKm: 270, hr: 170 }));
+    const long = await (await a.request("/api/workouts", json({ date: addDays(ws, 6), type: "long", distanceKm: 24 }))).json() as { id: number };
+    type Home = { spice: { workout: { id: number }; km: number; mp: number; fastKm: number } | null };
+    const home = await (await a.request("/api/home")).json() as Home;
+    // Every other week by the calendar, only for an easy long run of at least SPICE.fromKm.
+    if (spiceWeek(ws)) expect(home.spice).toMatchObject({ workout: { id: long.id }, km: 24, fastKm: 3 });
+    else expect(home.spice).toBeNull();
+    // Saving a choice writes its steps at marathon pace and the choice; the km stay.
+    const r = await a.request(`/api/workouts/${long.id}/spice`, json({ spice: "progressive" }));
+    expect(r.status, await r.clone().text()).toBe(200);
+    const w = await r.json() as { distanceKm: number; focus: string; steps: { items: { kind: string; step: { target: { kind: string; secPerKm?: number } } }[] } };
+    expect(w).toMatchObject({ distanceKm: 24, focus: "progressive" });
+    // The pace is marathon pace from threshold (no A race), the same the plan's offers use.
+    expect(w.steps.items.at(-1)!.step.target).toEqual({ kind: "pace", secPerKm: Math.round(mpFromThreshold(270)) });
+    // Hilly has no steps; null puts the easy long run back.
+    expect(await (await a.request(`/api/workouts/${long.id}/spice`, json({ spice: "hilly" }))).json()).toMatchObject({ focus: "hilly", steps: null });
+    expect(await (await a.request(`/api/workouts/${long.id}/spice`, json({ spice: null }))).json()).toMatchObject({ focus: null, steps: null, distanceKm: 24 });
+    // Not on a run that is not an easy long run.
+    const easy = await (await a.request("/api/workouts", json({ date: addDays(ws, 6), type: "easy", distanceKm: 8 }))).json() as { id: number };
+    expect((await a.request(`/api/workouts/${easy.id}/spice`, json({ spice: "hilly" }))).status).toBe(400);
+  });
+
+  it("fits an A plan's first blocks so a B race before the template lands on a lighter week (docs/decisions/fartlek-phased-road.md, 9)", async () => {
+    const db2 = createDb(":memory:"), a = createApp(db2, config);
+    await a.request("/api/settings");
+    const S = addDays(weekStartOf(todayIn("Europe/Stockholm"), "monday"), 7);
+    const raceOn = (weeks: number) => addDays(S, (weeks - 1) * 7 + 6);
+    type S2 = { ok: boolean; racePlan: { chunks: { weeks: number; kind: string; roles: string[] }[]; now: number } | null; suggestion: { weeks: { role: string }[] } };
+    await a.request("/api/races", json({ name: "Vårmaran", date: raceOn(24), distanceKm: 42.195, priority: "A" }));
+    const plain = await (await a.request(`/api/plan/block-suggest?startWeek=${S}`)).json() as S2;
+    // A B half 16 weeks out (the A race week = 1): week 9 of the plan, where the plain blocks have no lighter week.
+    await a.request("/api/races", json({ name: "Halvan", date: raceOn(9), distanceKm: 21.0975, priority: "B" }));
+    const s = await (await a.request(`/api/plan/block-suggest?startWeek=${S}`)).json() as S2;
+    expect(s.ok).toBe(true);
+    const roles = s.racePlan!.chunks.flatMap((c) => c.roles);
+    const out = (wip: number) => roles[24 - wip];
+    expect(out(16)).toBe("lighter");
+    expect(plain.racePlan!.chunks.flatMap((c) => c.roles)[24 - 16]).toBe("build");
+    expect([out(7), out(3)]).toEqual(["lighter", "lighter"]);
+    // A block ends on the half's week, so its recovery is in the next block; without the half the blocks were not cut there.
+    let end = 0;
+    expect(s.racePlan!.chunks.some((c) => (end += c.weeks) === 9)).toBe(true);
   });
 
   it("caps only the first block after a break, not every block planned ahead of it (docs/decisions/fartlek-race-plan-skeleton.md)", async () => {

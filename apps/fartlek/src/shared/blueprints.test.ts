@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SessionView } from "./compliance";
-import { BLUEPRINTS, PHASE_SCHEDULE, blueprintById, blueprintTag, compileBlueprint, entryStep, parseBlueprintTag, stepFor, type CompileCtx } from "./blueprints";
+import { BLUEPRINTS, PHASE_SCHEDULE, blueprintById, calendarStep, blueprintTag, compileBlueprint, entryStep, parseBlueprintTag, stepFor, type CompileCtx } from "./blueprints";
 import { rungBefore, thresholdSteps } from "./nextweek";
 import { parseSteps, stepsText, type StepTarget } from "./steps";
 
@@ -168,5 +168,22 @@ describe("rungBefore and tagged sessions", () => {
     const mp = sess("2026-11-10", "mp-tempo#1", "done", "threshold");
     expect(rungBefore("2026-11-23", [ladder, mp], 255)).toBe(rungBefore("2026-11-23", [ladder], 255));
     expect(rungBefore("2026-11-23", [ladder, mp], 255)).toBeGreaterThan(0);
+  });
+});
+
+// docs/decisions/fartlek-phased-road.md, step 4: the template keeps to the calendar.
+describe("the step by the calendar", () => {
+  it("counts the weeks of the schedule that held the blueprint at full size, from the phase's first week, whatever was run", () => {
+    // mp-tempo: 8 weeks out at full size, 7 held (lighter), 5 at full size.
+    expect(calendarStep("marathon", "mp-tempo", 8, 8, 0)).toBe(0);
+    expect(calendarStep("marathon", "mp-tempo", 7, 8, 0)).toBe(1);
+    expect(calendarStep("marathon", "mp-tempo", 5, 8, 0)).toBe(1);
+    expect(calendarStep("marathon", "mp-tempo", 3, 8, 0)).toBe(2);
+    // A plan started inside the phase counts from its first week; a high entry starts higher.
+    expect(calendarStep("marathon", "mp-tempo", 3, 5, 0)).toBe(1);
+    expect(calendarStep("marathon", "mp-tempo", 5, 8, 2)).toBe(3);
+    // Never past the last step.
+    const last = blueprintById("mp-long").steps.length - 1;
+    expect(calendarStep("marathon", "mp-long", 1, 8, last)).toBe(last);
   });
 });

@@ -21,7 +21,7 @@ export function LightModeNote({ className }: { className?: string }) {
   return (
     <Card className={cn("flex flex-wrap items-center justify-between gap-3 text-sm", className)}>
       <span className="text-muted-foreground">{t("light.note")}</span>
-      <Link to="/settings" className="inline-flex h-9 items-center rounded-md border border-border px-3 font-semibold text-primary hover:bg-accent">{t("light.connect")}</Link>
+      <Link to="/settings/connections" className="inline-flex h-9 items-center rounded-md border border-border px-3 font-semibold text-primary hover:bg-accent">{t("light.connect")}</Link>
     </Card>
   );
 }
@@ -32,7 +32,7 @@ export function WatchOnly({ light, children, className }: { light: boolean; chil
   return (
     <div className={cn("relative", className)}>
       <div className="pointer-events-none select-none opacity-40 grayscale" aria-hidden>{children}</div>
-      <Link to="/settings" className="absolute top-3 right-3 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground">
+      <Link to="/settings/connections" className="absolute top-3 right-3 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground">
         {t("light.needsWatch")}
       </Link>
     </div>

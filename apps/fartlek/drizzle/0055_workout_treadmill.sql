@@ -1,0 +1,1 @@
+ALTER TABLE `workouts` ADD `treadmill` integer DEFAULT false NOT NULL;

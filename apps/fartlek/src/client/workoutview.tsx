@@ -237,7 +237,7 @@ export function TodaySession({ workout, sent, onOpen }: { workout: Workout; sent
       </div>
       <div className="space-y-1.5">
         <p className="font-serif text-[28px] leading-8 font-medium text-balance">{headline}</p>
-        <p className="text-sm leading-5 text-muted-foreground">{t(`session.why.${workout.type}`)}</p>
+        <p className="text-sm leading-5 text-muted-foreground">{workout.treadmill ? t("next.focus.hillsTreadmill") : workout.focus === "hills" ? t("next.focus.hills") : t(`session.why.${workout.type}`)}</p>
       </div>
       {items.length > 0 && (
         <div role="img" aria-label={t("session.profile")} className="flex h-11 items-end gap-[3px]">
