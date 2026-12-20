@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-20 · decision · Fartlek: the most build weeks when aligning, the taper stays 2 weeks ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: build stays a named phase, and VO2 joins base ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: the road to a race is base, then a fixed 6 + 2 template ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: VO2 sessions saved as intervals, and the plan says why ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-19 · lint · Fartlek: a rule audit of the block engine ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: the race plan's line is planned back from the race ([log/2026-12.md](log/2026-12.md))
 - 2026-12-19 · decision · Fartlek: a shakeout before the long run, and a fifth run day no longer cuts the week ([log/2026-12.md](log/2026-12.md))
-- 2026-12-18 · decision · Fartlek: the quality day is built ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

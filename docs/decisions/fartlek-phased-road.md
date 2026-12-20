@@ -29,7 +29,7 @@ Settled with the user on 2026-12-20 while looking at marathon blocks, as a spec 
 
 | | Marathon | Half |
 |---|---|---|
-| Taper | 2 weeks (taper week + race week) | 2 weeks |
+| Taper | 2 weeks (taper week + race week); 3 weeks passed over for now | 2 weeks |
 | Specific | 6 weeks | 6 weeks |
 | Build | 6–8 weeks (as today) | as today (3–5) |
 | Base | the rest | the rest |
@@ -77,6 +77,7 @@ The first week back is at 70 %, already decided in [sick mode](fartlek-sick-mode
 - **Before the template, ordinary blocks**, 3:1 (2:1 for a careful runner), with no regard to the race's rhythm. `farRhythm` goes.
 - **The block or two before the one that starts 10 weeks out** are stretched or shortened so the lighter weeks land 7 and 3 weeks out: 2:1, 3:1 or 4:1. **Never 1:1.**
 - **Careful runners never get 4:1.**
+- **When several splits land in phase** (4:1 + 4:1 or 3:1 + 2:1 + 2:1), the engine takes the one with the most build weeks that the form guard allows.
 - Being in phase is settled once, at the template's start, so a missed week in base costs nothing but that week.
 
 ### 9. A B race lands on a lighter week
@@ -97,6 +98,7 @@ It takes the place of the week's quality session. No taper, no recovery, the blo
 
 ## Passed over
 
+- **A 3-week marathon taper** (books say 2–3 weeks). The taper stays 2 weeks for now; it can be tried on the simulator later ([race plan skeleton](fartlek-race-plan-skeleton.md)).
 - **Asking which goal to train for when an A race is ahead.** The answer is almost always the race; the rare no goes under Justera.
 - **Keeping blocks in the race's rhythm from the start** (`farRhythm`). It cost a short block up front and another after every miss.
 - **The threshold ladder in the specific phase.** Six weeks give it three or four sessions, half the ladder, and the phase is for marathon pace.
@@ -108,6 +110,5 @@ It takes the place of the week's quality session. No taper, no recovery, the blo
 ## Open
 
 - **A careful runner's alignment block:** 1:1 and 4:1 are both out, so which lengths (2:1 and 3:1?) bring them in phase.
-- **A 3-week marathon taper** (books say 2–3 weeks; already open in [race plan skeleton](fartlek-race-plan-skeleton.md)).
 - **Recovery after the race:** ours is 4 weeks after a marathon and 2 after a half, against 10–14 and 3–7 days in common coaching advice. Not decided.
 - The half's build length (3–5 today, 4–8 in common advice).
