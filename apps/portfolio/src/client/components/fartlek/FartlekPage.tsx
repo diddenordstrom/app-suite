@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { t } from "../../i18n";
+import { Audience } from "./Audience";
 import { Faq } from "./Faq";
 import { Features } from "./Features";
 import { Formulas } from "./Formulas";
@@ -23,6 +24,7 @@ export function FartlekPage() {
       <main>
         <LandingHero />
         <Pillars />
+        <Audience />
         <Features />
         <Tools />
         <Formulas />

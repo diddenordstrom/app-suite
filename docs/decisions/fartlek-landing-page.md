@@ -3,7 +3,7 @@ title: Fartlek gets its own landing page on the portfolio, built from live compo
 summary: /fartlek on the portfolio renders Fartlek's real components on hand-tuned demo data (no screenshots), with a theme toggle; the Fartlek card says "Läs mer" instead of "Öppna appen"; "öppen källkod" (present tense); an anonymous about/contact with a link to GitHub for questions and ideas
 type: decision
 status: accepted
-updated: 2026-12-01
+updated: 2026-12-20
 ---
 
 # Fartlek gets its own landing page on the portfolio
@@ -16,6 +16,7 @@ updated: 2026-12-01
 - **"Läs mer" replaces "Öppna appen"** on the Fartlek card on the portfolio front page (an app with a `page` gets "Testa demon" plus "Läs mer"); the other apps keep "Öppna {name}".
 - **"Öppen källkod", present tense, no GitHub link yet.** The page is merged when Fartlek goes open source, so it talks about open source as a fact (MIT, host it yourself, the source shows how) and never as a promise. It linked to no repository at first, in line with [the portfolio showing the apps, not the source](portfolio-app.md); since 2026-12-01 the about section links to the repo.
 
+- **Who it's for (2026-12-20):** right after the pillars, "Vem är Fartlek för?" as four cards (a race to chase, wanting to know why, planning your own weeks, thinking in seasons), two by two on wide screens and a list on phones, with depth like the app's cards rather than hairlines. A muted line under them says who it isn't for yet (people who have never run). Follows [who Fartlek is for](fartlek-audience.md).
 - **Gym section (2026-11-23):** a phone frame with Fartlek's real `ExerciseCard` from the [gym module](fartlek-gym-module.md), on hand-written data rather than the snapshot (the steppers and ticks work), plus a FAQ entry on logging the gym.
 
 ## Reasons
