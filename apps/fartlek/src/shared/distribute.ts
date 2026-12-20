@@ -190,7 +190,11 @@ export function qualityWeek(c: QualityCtx, p: Progress): QualityOut {
       return { steps: x.steps, blueprint: blueprintTag(x.id, x.step, x.held) };
     };
     const slot = (x: PhaseSlot | null) => (x && v.role === "build" && x.held != null ? { ...x, held: undefined } : x);
-    const lSlot = slot(c.phase.long), qSlot = slot(c.phase.quality);
+    // A B race inside the template takes that week's session (docs/decisions/fartlek-phased-road.md, step 7): the long run for a
+    // race of `B_LONG_KM` or more, else the race-pace session; it counts as the week's training.
+    const other = c.weekStart ? (seed.otherRaces ?? []).find((o) => o.date >= c.weekStart! && o.date <= addDays(c.weekStart!, 6)) : undefined;
+    const longRace = !!other && (other.distanceKm ?? 0) >= B_LONG_KM;
+    const lSlot = longRace ? null : slot(c.phase.long), qSlot = other && !longRace ? null : slot(c.phase.quality);
     const hold = seed.phase.injury;
     const l = lSlot && c.longKm != null ? compileSlot(lSlot, stepOf, { ...ctx, longKm: c.longKm }, hold) : null;
     const q = qSlot ? compileSlot(qSlot, stepOf, ctx, hold) : null;
@@ -200,7 +204,7 @@ export function qualityWeek(c: QualityCtx, p: Progress): QualityOut {
     // first, so a week with too few days drops it before the long run and the race-pace session (docs/decisions/fartlek-phased-road.md).
     const wip = c.weekStart ? wipOf(c.weekStart, seed.phase.race.date) : 0;
     const third = v.role === "build" && wip % 2 === 0 && c.runDays >= NEXT.secondMinDays;
-    const list = q || (!qSlot && !c.phase.quality) ? (third ? [holdMain(style, p, v.km, seed.refs)] : []) : v.lighter ? [lighter] : [takeMain(style, p, v.km, seed.refs)];
+    const list = other ? [] : q || (!qSlot && !c.phase.quality) ? (third ? [holdMain(style, p, v.km, seed.refs)] : []) : v.lighter ? [lighter] : [takeMain(style, p, v.km, seed.refs)];
     return routed(list, phased);
   }
   if (v.role === "race") return routed([{ r: { ...RACE_SHARPEN }, cls: "hard" }]);
@@ -225,6 +229,9 @@ export function qualityWeek(c: QualityCtx, p: Progress): QualityOut {
   }
   return plainWeek(c, p, style);
 }
+
+/** A B race of this many km or more inside the template takes the week's long run; a shorter one its race-pace session. */
+export const B_LONG_KM = 15;
 
 /** The A race a plan's weeks lead to, or null. */
 const raceAtOf = (seed: BlockSeed) => seed.raceDate ?? seed.track?.raceDate ?? (seed.race?.priority === "A" ? seed.race.date : null);

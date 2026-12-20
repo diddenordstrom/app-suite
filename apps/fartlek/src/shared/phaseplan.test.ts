@@ -204,4 +204,18 @@ describe("the race phase in the plan", () => {
       expect(s.weeks[p].targetKm).toBe(fixedKm[p]);
     });
   });
+
+  // docs/decisions/fartlek-phased-road.md, step 7: a B race inside the template takes that week's session.
+  it("lets a B race inside the template take the week's long run (a half) or its race-pace session (a 10 km)", () => {
+    const { seed } = plan(55);
+    const week = addDays(MONDAY, 2 * 7), raceDay = addDays(week, 5);
+    const withB = (km: number) => {
+      const roles = [...seed.roles!]; roles[2] = "race";
+      return suggestBlock({ ...seed, roles, otherRaces: [{ date: raceDay, distanceKm: km }] }).weeks[2].items;
+    };
+    const half = withB(21.1), tenK = withB(10);
+    expect(half.some((it) => it.type === "long" && it.blueprint), "half: no template long run").toBe(false);
+    expect(tenK.some((it) => it.type === "threshold" && it.blueprint), "10 km: no race-pace session").toBe(false);
+    for (const items of [half, tenK]) expect(items.some((it) => it.date === raceDay)).toBe(false);
+  });
 });

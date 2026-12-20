@@ -26,7 +26,8 @@ describe("runner profile", () => {
     // build on into the block after them.
     for (let n = 1; n <= 30; n++) expect(beforeTemplate(n, true, true).every((c) => c.weeks <= 4 || !c.roles.includes("lighter"))).toBe(true);
     expect(raceChunks(15, true).map((c) => c.weeks)).toEqual([5, 4, 4, 2]);
-    expect(raceRoles(7, "B", false, true)).toEqual(["build", "build", "lighter", "build", "build", "lighter", "race"]);
+    // A B race is the lighter week of the block fitted to it (docs/decisions/fartlek-phased-road.md, step 7): 2:1, then 3:1 ending in the race.
+    expect(raceRoles(7, "B", false, true)).toEqual(["build", "build", "lighter", "build", "build", "build", "race"]);
   });
 
   it("without history, the block starts from the profile's weekly km", async () => {

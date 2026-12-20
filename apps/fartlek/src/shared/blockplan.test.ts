@@ -412,8 +412,11 @@ describe("race planning (docs/decisions/fartlek-race-blocks.md)", () => {
     for (const n of [3, 4]) expect(raceRoles(n, "A")).not.toContain("lighter");
   });
 
-  it("gives a B race only a lighter race week, keeping the usual rhythm before it", () => {
-    expect(raceRoles(6, "B")).toEqual(["build", "build", "build", "lighter", "build", "race"]);
+  it("lands a B race on the lighter week of a block fitted to it, no taper week before it (docs/decisions/fartlek-phased-road.md, step 7)", () => {
+    expect(raceRoles(6, "B")).toEqual(["build", "build", "lighter", "build", "build", "race"]);
+    expect(raceRoles(4, "B")).toEqual(["build", "build", "build", "race"]);
+    expect(raceRoles(8, "B")).toEqual(["build", "build", "build", "lighter", "build", "build", "build", "race"]);
+    expect(raceRoles(2, "B")).toEqual(["build", "race"]);
     expect(raceRoles(4, "B", true)).toEqual(["lighter", "build", "build", "race"]);
   });
 
@@ -1025,5 +1028,22 @@ describe("Norsk tröskel (docs/decisions/fartlek-training-styles.md, step 10)", 
     expect(roles("careful").slice(0, 3)).toBe("bbl");
     // Fartlek's own style keeps its fixed rhythm on the same runner.
     expect(suggestBlock(seed({ ...sixty, weeks: 4 })).weeks.map((w) => w.role[0]).join("")).toBe("bbbl");
+  });
+});
+
+// docs/decisions/fartlek-phased-road.md, step 7.
+describe("a C race", () => {
+  it("is the week's key session: it takes the race day and the quality session, nothing else moves", () => {
+    const base = seed({ weeks: 4, runDays: [2, 4, 6, 0] });
+    const plain = suggestBlock(base);
+    const week = plain.weeks[1], q = week.items.find((it) => it.type === "threshold")!;
+    const raceDay = addDays(week.weekStart, 5);
+    const withC = suggestBlock({ ...base, cRaces: [{ date: raceDay, distanceKm: 10 }] });
+    expect(withC.weeks.map((w) => w.role)).toEqual(plain.weeks.map((w) => w.role));
+    expect(withC.weeks[1].items.some((it) => it.type === "threshold")).toBe(false);
+    expect(withC.weeks[1].items.some((it) => it.date === raceDay)).toBe(false);
+    expect(q).toBeTruthy();
+    // The other weeks keep their quality session.
+    for (const i of [0, 2]) expect(withC.weeks[i].items.some((it) => it.type === "threshold")).toBe(true);
   });
 });

@@ -130,6 +130,9 @@ function blockSeedFor(ctx: Ctx, startWeek: ISODate, weeks: number, o: { goalKm: 
     // Without any history the runner profile sets the start (shared/profile.ts): its weekly km and longest run.
     longestKm: noHistory && start ? Math.max(w.longestKm, start.longKm) : w.longestKm, rung: w.rung, subRung: w.subRung, shortRung: w.shortRung, tempoPace: w.tempoPace,
     ...(w.phase ? { phase: w.phase } : {}), rotate: true,
+    // C races are the week's key session (docs/decisions/fartlek-phased-road.md, step 7).
+    ...(() => { const end = addDays(startWeek, weeks * 7 - 1), c = repo.listRaces(ctx.db, ctx.userId).filter((r) => r.priority === "C" && r.date >= startWeek && r.date <= end);
+      return c.length ? { cRaces: c.map((r) => ({ date: r.date, distanceKm: r.distanceKm })) } : {}; })(),
     ...(o.lighterWeeks ? { lighterWeeks: o.lighterWeeks } : {}),
     ...(o.race ? { race: o.race } : {}),
     ...(o.otherRaces?.length ? { otherRaces: o.otherRaces } : {}),

@@ -105,6 +105,8 @@ export interface BlockSeed {
   backKm?: number | null;
   /** Other races in the weeks (B races, A races other than `race`): each week holding one is a B race week. */
   otherRaces?: { date: ISODate; distanceKm?: number }[];
+  /** C races in the weeks (docs/decisions/fartlek-phased-road.md, step 7): each is the week's key session; no taper, no recovery. */
+  cRaces?: { date: ISODate; distanceKm: number }[];
   /**
    * A marathon plan's long-run track (RACE_PLAN.track): the race and the other races on its road, so each week knows whether it
    * is on the track, what its long run is aimed at and how many km carry it. Absent: no track (a half, a block outside a plan).
@@ -289,8 +291,14 @@ export function beforeTemplate(weeks: number, careful = false, long = false): Ra
  * makes a first build week lighter.
  */
 export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = false, careful = false, long = false): WeekRole[] {
-  const roles: WeekRole[] = priority === "A" ? raceChunks(weeks, careful, long).flatMap((c) => c.roles)
-    : Array.from({ length: weeks }, (_, i) => (i === weeks - 1 ? "race" : (i + 1) % (careful ? 3 : 4) === 0 ? "lighter" : "build"));
+  // A B race lands on a lighter week (docs/decisions/fartlek-phased-road.md, step 7): the blocks up to it are fitted as before the
+  // template, and the last block's lighter week is the race week, with its mini-taper and no taper week before it.
+  const bRoles = (): WeekRole[] => {
+    const roles = beforeTemplate(weeks, careful, long).flatMap((c) => c.roles);
+    roles[roles.length - 1] = "race";
+    return roles;
+  };
+  const roles: WeekRole[] = priority === "A" ? raceChunks(weeks, careful, long).flatMap((c) => c.roles) : bRoles();
   if (lighterFirst && roles[0] === "build") roles[0] = "lighter";
   return roles;
 }
@@ -408,6 +416,7 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     }
     let items = seed.race ? aroundRace(built, seed.race.date, ws.weekStart) : built;
     for (const o of seed.otherRaces ?? []) if (o.date >= ws.weekStart && o.date <= last) items = aroundRace(items, o.date, ws.weekStart);
+    for (const o of seed.cRaces ?? []) if (o.date >= ws.weekStart && o.date <= last) items = asKeySession(items, o.date);
     items = gateAfterRace(items, rec, row);
     longest = Math.max(longest, ...items.filter((it) => it.type === "long").map((it) => it.km));
     any = Math.max(any, ...items.filter(isRun).map((it) => it.km));
@@ -464,6 +473,16 @@ function aroundRace(items: SuggestItem[], race: ISODate, weekStart: ISODate): Su
     out.push(it);
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * A C race is the week's key session (docs/decisions/fartlek-phased-road.md, step 7): it takes the race day and the week's quality
+ * session (the first, a race-phase one included); the long run, the rest of the week and the blocks stay as they are.
+ */
+function asKeySession(items: SuggestItem[], race: ISODate): SuggestItem[] {
+  const out = items.filter((it) => it.date !== race);
+  const q = out.findIndex((it) => it.type === "threshold");
+  return q >= 0 ? out.filter((_, i) => i !== q) : out;
 }
 
 const easyOf = (it: SuggestItem): SuggestItem => ({ date: it.date, type: "easy", km: it.km, durationMin: null, steps: null });
