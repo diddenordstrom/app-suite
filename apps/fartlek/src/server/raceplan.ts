@@ -16,6 +16,7 @@ import {
 import type { Race } from "../shared/types";
 import { AWAY, awayWeek, type AwayWeek } from "../shared/away";
 import { runDaysOf } from "./routes/nextweek";
+import { rhythmsFor, STEADY_FOR_LONG_RHYTHM, styleById } from "../shared/style";
 
 /** Known absence (docs/decisions/fartlek-life-calendar.md): what each week can hold, with the runner's run days. */
 export function awayAtFor(ctx: Ctx): (weekStart: ISODate) => AwayWeek | null {
@@ -95,7 +96,7 @@ export function skeletonInputs(ctx: Ctx, pr: { race: Race; kind: RaceKind }, fir
   );
   const { honoured } = otherRacesIn(othersOf(ctx, pr, planStart), pr.race.date, [planStart]);
   return {
-    kind: pr.kind, careful: careful(ctx.settings), race: { date: pr.race.date, distanceKm: pr.race.distanceKm }, planStart, firstWeek, window, tolerance: tol,
+    kind: pr.kind, careful: careful(ctx.settings), long: longRhythm(ctx, firstWeek), race: { date: pr.race.date, distanceKm: pr.race.distanceKm }, planStart, firstWeek, window, tolerance: tol,
     anchorKm: builds.length ? Math.max(...builds) : tol.km,
     peakKm: Math.max(0, ...builds, ...sinceStart),
     longestKm, easyPace: stepRefs(ctx, ctx.today).easyPace, others: honoured,
@@ -104,6 +105,10 @@ export function skeletonInputs(ctx: Ctx, pr: { race: Race; kind: RaceKind }, fir
     awayAt: awayAtFor(ctx),
   };
 }
+
+/** Whether the runner may get a 4:1 block when the road is brought in phase: "Skapa block" offers them 4:1 (`rhythmsFor`). */
+export const longRhythm = (ctx: Ctx, week: ISODate) =>
+  rhythmsFor(styleById(ctx.settings.style), !careful(ctx.settings), weeksBefore(ctx, week, STEADY_FOR_LONG_RHYTHM.weeks).map((w) => w.km)).includes(4);
 
 /** A marathon plan's long-run track for the block seed (RACE_PLAN.track): the race and the other races on its road; undefined for a half. */
 export function trackSeedFor(ctx: Ctx, pr: { race: Race; kind: RaceKind }, startWeek: ISODate): { raceDate: ISODate; others: { date: ISODate; distanceKm: number }[]; heavy: ISODate[] } | undefined {

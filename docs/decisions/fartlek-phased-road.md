@@ -75,10 +75,12 @@ The first week back is at 70 %, already decided in [sick mode](fartlek-sick-mode
 ### 8. In phase only from 8 weeks out
 
 - **Before the template, ordinary blocks**, 3:1 (2:1 for a careful runner), with no regard to the race's rhythm. `farRhythm` goes.
-- **The block or two before the one that starts 10 weeks out** are stretched or shortened so the lighter weeks land 7 and 3 weeks out: 2:1, 3:1 or 4:1. **Never 1:1.**
+- **The block or two before the one that starts 10 weeks out** are stretched or shortened so the lighter weeks land 7 and 3 weeks out: 2:1, 3:1 or 4:1. **Never 1:1.** A plan started 8 weeks out still opens with the last two weeks of the block into the template (a build week and the lighter week 7 out); that is the template's own start, not a block that brings the runner in phase.
 - **Careful runners never get 4:1.**
 - **When several splits land in phase** (4:1 + 4:1 or 3:1 + 2:1 + 2:1), the engine takes the one with the most build weeks that the form guard allows.
 - Being in phase is settled once, at the template's start, so a missed week in base costs nothing but that week.
+- **Settled while building step 1** (2026-12-20): a careful runner gets the same template as everyone (3:1 into it and the 3:1 form peak, lighter weeks 7 and 3 weeks out) and is brought in phase with 2:1 and 3:1 blocks. "The form guard allows" 4:1 when "Skapa block" offers the runner 4:1 (`rhythmsFor`: a normal profile at a steady 40 km+). Weeks no split can use (1 or 2, or 5 without 4:1) are build weeks that build on into the block after them, never a block of their own. The 1:1 rhythm is gone from "Skapa block" and the simulator too.
+- **Built (step 1, 2026-12-20):** `farRhythm` and the 1:1 path are gone; `raceChunks` and `beforeTemplate` (`shared/blockplan.ts`) plan the template's lead block, form peak and taper the same for everyone and fit only the blocks before them. Ordinary blocks are counted from the start week, not from the race.
 
 ### 9. A B race lands on a lighter week
 
@@ -123,6 +125,5 @@ The first week back at 70 % (7) belongs to [sick mode](fartlek-sick-mode.md) and
 
 ## Open
 
-- **A careful runner's alignment block:** 1:1 and 4:1 are both out, so which lengths (2:1 and 3:1?) bring them in phase.
 - **Recovery after the race:** ours is 4 weeks after a marathon and 2 after a half, against 10–14 and 3–7 days in common coaching advice. Not decided.
 - The half's build length (3–5 today, 4–8 in common advice).

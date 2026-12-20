@@ -67,13 +67,14 @@ describe("chunk kinds", () => {
       let at = 0;
       return raceChunks(n).map((c) => { const k = chunkKind(phases.slice(at, at + c.weeks) as PlanPhase[]); at += c.weeks; return k; });
     };
-    expect(kinds(12, "marathon")).toEqual(["base", "build", "specific", "specific"]);
+    // 12 weeks out the two odd weeks build on into the block into the template (6 + 4 + 2, docs/decisions/fartlek-phased-road.md).
+    expect(kinds(12, "marathon")).toEqual(["build", "specific", "specific"]);
     expect(kinds(16, "marathon")).toEqual(["base", "build", "build", "specific", "specific"]);
     expect(kinds(20, "marathon")).toEqual(["base", "base", "build", "build", "specific", "specific"]);
     expect(kinds(28, "marathon")).toEqual(["base", "base", "base", "build", "build", "specific", "specific", "specific"]);
     expect(kinds(30, "marathon")).toEqual(["base", "base", "base", "build", "build", "specific", "specific", "specific"]);
     expect(kinds(8, "half")).toEqual(["build", "specific", "specific"]);
-    expect(kinds(12, "half")).toEqual(["base", "build", "specific", "specific"]);
+    expect(kinds(12, "half")).toEqual(["build", "specific", "specific"]);
     expect(kinds(16, "half")).toEqual(["base", "base", "build", "specific", "specific"]);
   });
 });
@@ -98,8 +99,9 @@ describe("projectSkeleton", () => {
     expect(got).toEqual([
       // The long run follows the marathon's track (docs/decisions/fartlek-marathon-long-run-plan.md): 26 km at wip 14, 28 at 12, 30 at
       // 9, 6 and 4 (the week carries what it can at half), 40 % of the week between. Lighter weeks at
-      // 15, 11, 7 and 3 weeks out; the one right before the taper keeps 90 % (docs/decisions/fartlek-peak-week.md).
-      "16 b 45 20", "15 l 31 14", "14 b 49.5 22", "13 b 54 24", "12 b 57 26.5", "11 l 39.5 16.5", "10 b 60 27.5", "9 b 63.5 30", "8 b 67 27", "7 l 46.5 18.5", "6 b 70.5 32", "5 b 70.5 28", "4 b 70.5 32", "3 l 63 29", "2 taper 49 19.5", "1 race 35 null", "rec recovery 10.5 3", "rec recovery 31.5 9", "rec recovery 45.5 13.5", "rec recovery 56 16",
+      // 14, 11, 7 and 3 weeks out: two 2:1 blocks bring the road in phase (never 1:1, docs/decisions/fartlek-phased-road.md);
+      // the one right before the taper keeps 90 % (docs/decisions/fartlek-peak-week.md).
+      "16 b 45 20", "15 b 47.5 20", "14 l 33 14", "13 b 52 22", "12 b 56 24", "11 l 39 16.5", "10 b 59 26.5", "9 b 62.5 29", "8 b 66 26.5", "7 l 46 18.5", "6 b 69.5 32", "5 b 70.5 28", "4 b 70.5 32", "3 l 63 29", "2 taper 49 19.5", "1 race 35 null", "rec recovery 10.5 3", "rec recovery 31.5 9", "rec recovery 45.5 13.5", "rec recovery 56 16",
     ]);
     expect(sk.weeks.map((w) => w.phase)).toEqual([...Array(4).fill("base"), ...Array(6).fill("build"), ...Array(4).fill("specific"), "taper", "race", ...Array(4).fill("recovery")]);
     // The line stops 25.5 km over the proven 45 km (RACE_PLAN.lineTop, docs/decisions/fartlek-volume-doubles.md).

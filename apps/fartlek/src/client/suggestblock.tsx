@@ -55,8 +55,8 @@ const growthPct = Math.round((COACH.weekGrowth - 1) * 100);
 const pctText = (g: number | null) => (g == null ? "" : `${signedInt(g * 100)} %`);
 const lastWeekOf = (seed: Pick<BlockSeed, "startWeek" | "weeks">) => addDays(seed.startWeek, (seed.weeks - 1) * 7);
 
-/** The rhythm of a block: build weeks, then one lighter week. 1:1 needs the engine told (`rhythm=1:1`): it has no lighter week under three. */
-type Rhythm = "1:1" | "2:1" | "3:1" | "4:1" | "form";
+/** The rhythm of a block: build weeks, then one lighter week. */
+type Rhythm = "2:1" | "3:1" | "4:1" | "form";
 /** A block with no fixed rhythm (a style that rests by form, docs/decisions/fartlek-training-styles.md) is this many weeks. */
 const FORM_BLOCK_WEEKS = 4;
 /** The rhythms the runner's training style offers (shared/style.ts), as build weeks before the lighter one. */

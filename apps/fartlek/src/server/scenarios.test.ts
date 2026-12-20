@@ -62,12 +62,12 @@ group("planning scenarios", () => {
   });
 
   it("starts a block from today without also making the running week lighter: the days that are over are its easing", () => {
-    // Heavy form and an A marathon 27 weeks out: a one-week front block. From a Wednesday with nothing run on
+    // Heavy form and an A marathon 27 weeks out: the runner's own 3:1 first (docs/decisions/fartlek-phased-road.md). From a Wednesday with nothing run on
     // Monday and Tuesday, the first week keeps its build target and loses only those days; a fresh week still starts lighter.
     const none = r("from today, heavy"), run = r("from today, heavy, run"), fresh = r("heavy, next week");
     for (const x of [none, run]) {
       expect(x.race!.startPct, describe(x)).toBeLessThan(-25);
-      expect(x.race!.roles, describe(x)).toBe("b");
+      expect(x.race!.roles, describe(x)).toBe("bbbl");
       expect(x.race!.weeks[0].items.every((it) => it.date >= TODAY), describe(x)).toBe(true);
     }
     const target = none.race!.weeks[0].targetKm;
@@ -82,7 +82,7 @@ group("planning scenarios", () => {
     expect(run.race!.doneKm + run.race!.km[0], describe(run)).toBeGreaterThan(w0.targetKm - 5);
     // The runs already done count in the form and fitness of the block.
     expect(run.race!.ctl[1], describe(run)).toBeGreaterThan(none.race!.ctl[1]);
-    expect(fresh.race!.roles, describe(fresh)).toBe("l");
+    expect(fresh.race!.roles[0], describe(fresh)).toBe("l");
   });
 
   it("brings a runner returning from a dip back towards the 35 km run before, not a lighter week", () => {

@@ -207,19 +207,24 @@ export const isBuild = (seed: BlockSeed, i: number) => roleOf(seed, i) === "buil
 /** A block of a race plan: its length and what it is (counted back from the race, docs/decisions/fartlek-race-blocks.md). */
 export interface RaceChunk { weeks: number; kind: "inPhase" | "build" | "peak" | "taper"; roles: WeekRole[] }
 
+/** The weeks of the 8-week template (taper and specific) and the block that leads into it: 10 weeks out and nearer. */
+export const TEMPLATE_LEAD_WEEKS = 10;
+
 /**
- * The blocks from the start week to an A race `weeks` away (the race week included), counted back in 4-week blocks:
- * the last is the taper (0:2: the taper week and the race week, or the race week alone), the ones before it build
- * (3:1, the lighter week 3 weeks out, so the form peak is the build block just before it), and what is left at the
- * front a shorter block that puts the runner in phase (2:1, 1:1, or one base week). docs/decisions/fartlek-peak-week.md.
+ * The blocks from the start week to an A race `weeks` away (the race week included), counted back from the race
+ * (docs/decisions/fartlek-phased-road.md): the taper (0:2: the taper week and the race week, or the race week alone),
+ * the form peak 3:1 (the lighter week 3 weeks out) and the block that starts 10 weeks out (3:1, the lighter week 7 out),
+ * the same for every runner. Started inside them, the plan takes their last weeks (docs/decisions/fartlek-peak-week.md).
+ * Before them the runner's own rhythm (3:1, careful 2:1), counted from the start week and not from the race, so a missed
+ * week in base moves no lighter week; only the block or two before the one 10 weeks out are stretched or shortened to
+ * land in phase (`beforeTemplate`).
  */
-export function raceChunks(weeks: number, careful = false): RaceChunk[] {
-  const taperLen = Math.min(2, weeks);
+export function raceChunks(weeks: number, careful = false, long = false): RaceChunk[] {
+  const tail = Math.min(weeks, TEMPLATE_LEAD_WEEKS);
+  const taperLen = Math.min(2, tail);
   const chunks: RaceChunk[] = [{ weeks: taperLen, kind: "taper", roles: taperLen >= 2 ? ["taper", "race"] : ["race"] }];
-  let left = weeks - taperLen;
-  // A careful runner (shared/profile.ts) builds in 2:1 blocks, everyone else in 3:1.
-  const len = careful ? 3 : 4;
-  while (left >= len) { chunks.unshift({ weeks: len, kind: "build", roles: [...Array<WeekRole>(len - 1).fill("build"), "lighter"] }); left -= len; }
+  let left = tail - taperLen;
+  while (left >= 4) { chunks.unshift({ weeks: 4, kind: "build", roles: ["build", "build", "build", "lighter"] }); left -= 4; }
   if (left > 0) {
     // What is left, right before the taper when no block fits: no lighter week unless it has three weeks to build in.
     const roles: WeekRole[] = left === 1 || (left === 2 && chunks.length === 1) ? Array<WeekRole>(left).fill("build") : [...Array<WeekRole>(left - 1).fill("build"), "lighter"];
@@ -227,7 +232,51 @@ export function raceChunks(weeks: number, careful = false): RaceChunk[] {
   }
   // The form peak: the build block that ends in the lighter week before the taper.
   if (chunks.length > 1 && chunks[chunks.length - 2].kind === "build") chunks[chunks.length - 2].kind = "peak";
-  return chunks;
+  if (weeks <= tail) return chunks;
+  const all = [...beforeTemplate(weeks - tail, careful, long), ...chunks];
+  // Build weeks no block could use build on into the block after them (at most 2 + 4 weeks, BLOCK.maxEditWeeks).
+  if (!all[0].roles.includes("lighter")) all.splice(0, 2, { weeks: all[0].weeks + all[1].weeks, kind: all[1].kind, roles: [...all[0].roles, ...all[1].roles] });
+  return all;
+}
+
+/**
+ * The blocks before the one that starts 10 weeks out: the runner's own rhythm (3:1, careful 2:1), then one or two
+ * blocks (three if need be) that land in phase: 2:1, 3:1, or 4:1 when `long` (the runner is offered 4:1, `rhythmsFor`),
+ * never for a careful runner, never 1:1. Of the splits that land, the one with the most build weeks (fewest blocks),
+ * then the one that keeps the runner's rhythm longest. Weeks no split can use (1 or 2, or 5 with only 2:1 and 3:1) are
+ * build weeks at the front (`raceChunks` puts them in the block after them), building on into the template (decided in
+ * chat, 2026-12-20).
+ */
+export function beforeTemplate(weeks: number, careful = false, long = false): RaceChunk[] {
+  const own = careful ? 3 : 4;
+  const fit = !careful && long ? [5, 4, 3] : [4, 3];
+  const block = (n: number, kind: RaceChunk["kind"]): RaceChunk => ({ weeks: n, kind, roles: [...Array<WeekRole>(n - 1).fill("build"), "lighter"] });
+  // `n` weeks as `m` blocks of the fit lengths, longest first; null when they don't add up.
+  const fills = (n: number, m: number): number[] | null => {
+    if (m === 0) return n === 0 ? [] : null;
+    for (const f of fit) if (f <= n) { const rest = fills(n - f, m - 1); if (rest) return [f, ...rest]; }
+    return null;
+  };
+  for (let front = 0; front <= 2; front++) {
+    for (const maxFit of [2, 3]) {
+      let best: { own: number; fit: number[] } | null = null;
+      for (let k = Math.floor((weeks - front) / own); k >= 0; k--) {
+        const left = weeks - front - k * own;
+        for (let m = 0; m <= maxFit; m++) {
+          const f = fills(left, m);
+          if (!f) continue;
+          if (!best || k + f.length < best.own + best.fit.length) best = { own: k, fit: f };
+          break;
+        }
+      }
+      if (best) return [
+        ...(front ? [{ weeks: front, kind: "inPhase" as const, roles: Array<WeekRole>(front).fill("build") }] : []),
+        ...Array.from({ length: best.own }, () => block(own, "build")),
+        ...best.fit.map((n) => block(n, "inPhase")),
+      ];
+    }
+  }
+  return [{ weeks, kind: "inPhase", roles: Array<WeekRole>(weeks).fill("build") }];
 }
 
 /**
@@ -235,8 +284,8 @@ export function raceChunks(weeks: number, careful = false): RaceChunk[] {
  * three builds) and only its own week is a race week, a mini-taper with no taper week before it. A tired start
  * makes a first build week lighter.
  */
-export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = false, careful = false): WeekRole[] {
-  const roles: WeekRole[] = priority === "A" ? raceChunks(weeks, careful).flatMap((c) => c.roles)
+export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = false, careful = false, long = false): WeekRole[] {
+  const roles: WeekRole[] = priority === "A" ? raceChunks(weeks, careful, long).flatMap((c) => c.roles)
     : Array.from({ length: weeks }, (_, i) => (i === weeks - 1 ? "race" : (i + 1) % (careful ? 3 : 4) === 0 ? "lighter" : "build"));
   if (lighterFirst && roles[0] === "build") roles[0] = "lighter";
   return roles;

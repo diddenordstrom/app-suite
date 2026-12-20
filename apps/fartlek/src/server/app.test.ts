@@ -89,7 +89,7 @@ describe("api", () => {
     const s = await g<{ weeks: number; rhythms: number[]; suggestion: { weeks: { role: string; targetKm: number }[] } }>(`/api/plan/block-suggest?weeks=5&rhythm=4:1&startWeek=${addDays(running, 7)}`);
     expect(s.weeks).toBe(5);
     // 28 km a week is under the steady, high volume 4:1 is offered at; asked for anyway, it is planned.
-    expect(s.rhythms).toEqual([1, 2, 3]);
+    expect(s.rhythms).toEqual([2, 3]);
     expect(s.suggestion.weeks.map((w) => w.role)).toEqual(["build", "build", "build", "build", "lighter"]);
     const km = s.suggestion.weeks.map((w) => w.targetKm);
     // The ramp climbs across the four build weeks (the governor's caps hold each), and the fifth week rests.
@@ -604,9 +604,11 @@ describe("api", () => {
     const s = await g<S2>(a, `/api/plan/block-suggest?startWeek=${S}`);
     expect(s.ok).toBe(true);
     expect(s.road!.weeks).toHaveLength(16 + 4);
-    // 16 weeks out the front block is 2 weeks (1:1), then three 3:1 blocks and the 0:2 taper (docs/decisions/fartlek-peak-week.md).
-    expect(s.road!.weeks.slice(0, 2).map((w) => w.source)).toEqual(["now", "now"]);
-    expect(s.road!.weeks.slice(2).every((w) => w.source === "skeleton" && (w.km ?? 0) > 0)).toBe(true);
+    // 16 weeks out: two 2:1 blocks bring the road in phase (never 1:1), then the 3:1 into the template, the form peak 3:1 and
+    // the 0:2 taper (docs/decisions/fartlek-phased-road.md).
+    expect(s.racePlan!.chunks.map((c) => c.weeks)).toEqual([3, 3, 4, 4, 2]);
+    expect(s.road!.weeks.slice(0, 3).map((w) => w.source)).toEqual(["now", "now", "now"]);
+    expect(s.road!.weeks.slice(3).every((w) => w.source === "skeleton" && (w.km ?? 0) > 0)).toBe(true);
     expect(s.racePlan!.chunks[0].blockKind).toBe("base");
 
     // A target set before in one of the block's weeks goes; the block's weeks hold the block's targets.
@@ -620,7 +622,7 @@ describe("api", () => {
     expect(made.planBefore).toEqual([]);
     const rows = repo.planWeeksOf(db, 1, race.id);
     expect(rows).toHaveLength(20);
-    expect(rows.slice(0, 2).every((x) => x.km == null)).toBe(true);
+    expect(rows.slice(0, 3).every((x) => x.km == null)).toBe(true);
     const targets = repo.getTargets(db, 1, S, addDays(S, 21));
     expect(targets.get(w2)?.note).not.toBe("old");
     expect(targets.get(w2)?.km).not.toBe(99);
