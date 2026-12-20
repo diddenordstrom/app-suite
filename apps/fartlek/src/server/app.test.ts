@@ -724,6 +724,28 @@ describe("api", () => {
     expect((await a.request(`/api/workouts/${easy.id}/spice`, json({ spice: "hilly" }))).status).toBe(400);
   });
 
+  it("fits an A plan's first blocks so a B race before the template lands on a lighter week (docs/decisions/fartlek-phased-road.md, 9)", async () => {
+    const db2 = createDb(":memory:"), a = createApp(db2, config);
+    await a.request("/api/settings");
+    const S = addDays(weekStartOf(todayIn("Europe/Stockholm"), "monday"), 7);
+    const raceOn = (weeks: number) => addDays(S, (weeks - 1) * 7 + 6);
+    type S2 = { ok: boolean; racePlan: { chunks: { weeks: number; kind: string; roles: string[] }[]; now: number } | null; suggestion: { weeks: { role: string }[] } };
+    await a.request("/api/races", json({ name: "Vårmaran", date: raceOn(24), distanceKm: 42.195, priority: "A" }));
+    const plain = await (await a.request(`/api/plan/block-suggest?startWeek=${S}`)).json() as S2;
+    // A B half 16 weeks out (the A race week = 1): week 9 of the plan, where the plain blocks have no lighter week.
+    await a.request("/api/races", json({ name: "Halvan", date: raceOn(9), distanceKm: 21.0975, priority: "B" }));
+    const s = await (await a.request(`/api/plan/block-suggest?startWeek=${S}`)).json() as S2;
+    expect(s.ok).toBe(true);
+    const roles = s.racePlan!.chunks.flatMap((c) => c.roles);
+    const out = (wip: number) => roles[24 - wip];
+    expect(out(16)).toBe("lighter");
+    expect(plain.racePlan!.chunks.flatMap((c) => c.roles)[24 - 16]).toBe("build");
+    expect([out(7), out(3)]).toEqual(["lighter", "lighter"]);
+    // A block ends on the half's week, so its recovery is in the next block; without the half the blocks were not cut there.
+    let end = 0;
+    expect(s.racePlan!.chunks.some((c) => (end += c.weeks) === 9)).toBe(true);
+  });
+
   it("caps only the first block after a break, not every block planned ahead of it (docs/decisions/fartlek-race-plan-skeleton.md)", async () => {
     // Nothing run: a break. The block that starts next is the way back; a block after it starts from the planned weeks.
     const db = createDb(":memory:"), a = createApp(db, config);

@@ -683,26 +683,26 @@ road.week {"weekStart":"2027-09-06","wip":-3,"phase":"recovery","role":"recovery
 ## marathon in 24 from 25, half in 10
 week {"chosen":"volume","km":32,"items":"E6.5 T9.1 E6.9 L9.5","why":"long 9.5 (spike, from 8.5), thr 3x8, re-entry to 32.2","form":-8.1,"formPct":-20.3,"state":"ok","growth":0.28}
 weekStart 2026-11-23
-race {"roles":"bbbl","km":[32,34.5,37.5,23.5],"chunks":"build:4 + build:4 + inPhase:3 + inPhase:3 + build:4 + peak:4 + taper:2","now":1,"raceForm":null,"state":"ok","warnings":null,"doneKm":0,"ctl":[19.7,23.3],"deepestPct":-26.5,"startPct":-13,"lighterFirst":null}
+race {"roles":"bbbl","km":[32,34.5,37.5,23.5],"chunks":"build:4 + inPhase:3 + inPhase:3 + build:4 + build:4 + peak:4 + taper:2","now":1,"raceForm":null,"state":"ok","warnings":null,"doneKm":0,"ctl":[19.7,23.3],"deepestPct":-26.5,"startPct":-13,"lighterFirst":null}
 race.week {"weekStart":"2026-11-23","lighter":false,"role":"build","reentry":true,"cap":32,"targetKm":32,"items":["2:E6.5s#08aa02","4:T9.1[3x8]#eceec7","6:E6.9s#9ff147","0:L9.5"]}
 race.week {"weekStart":"2026-11-30","lighter":false,"role":"build","reentry":false,"cap":35.2,"targetKm":34.5,"items":["2:E7.5s#c5d0bb","4:T9.1[3x8]#eceec7","6:E7.4s#a7eae3","0:L10.5"]}
 race.week {"weekStart":"2026-12-07","lighter":false,"role":"build","reentry":false,"cap":38,"targetKm":37.5,"items":["2:E10s#3e7b44","4:T6.3#0bcfb2","6:E9.7s#a3788c","0:L11.5"]}
 race.week {"weekStart":"2026-12-14","lighter":true,"role":"lighter","reentry":false,"cap":37.5,"targetKm":23.5,"items":["2:E4","4:T7.8[3x6]#d90d9a","6:E3.7","0:L8"]}
-road {"race":{"id":2,"name":"Testloppet","date":"2027-05-08","distanceKm":42.195,"kind":"marathon","goalSeconds":15300},"planStart":"2026-11-23","weeksToRace":25,"lengths":{"base":9,"build":7,"specific":6,"taper":2},"bands":[{"phase":"base","from":"2026-11-23","weeks":9,"km":342.5},{"phase":"build","from":"2027-01-25","weeks":7,"km":334},{"phase":"specific","from":"2027-03-15","weeks":6,"km":343},{"phase":"taper","from":"2027-04-26","weeks":1,"km":43},{"phase":"race","from":"2027-05-03","weeks":1,"km":30.5},{"phase":"recovery","from":"2027-05-10","weeks":4,"km":125}],"racePaceFrom":"2027-03-15","longPeak":{"weekStart":"2027-03-08","km":30,"wip":9},"short":null,"warnings":["longTrackShort"],"reach":null,"trackShort":[{"wip":12,"target":28,"reached":25.5}],"trackShortRace":"Halvan","others":[{"name":"Halvan","date":"2027-01-30","close":false}],"cap":{"km":null,"suggestedKm":60,"provenKm":35,"factor":1.75},"stored":false,"computedOn":null}
+road {"race":{"id":2,"name":"Testloppet","date":"2027-05-08","distanceKm":42.195,"kind":"marathon","goalSeconds":15300},"planStart":"2026-11-23","weeksToRace":25,"lengths":{"base":9,"build":7,"specific":6,"taper":2},"bands":[{"phase":"base","from":"2026-11-23","weeks":9,"km":340},{"phase":"build","from":"2027-01-25","weeks":7,"km":343.5},{"phase":"specific","from":"2027-03-15","weeks":6,"km":343},{"phase":"taper","from":"2027-04-26","weeks":1,"km":43},{"phase":"race","from":"2027-05-03","weeks":1,"km":30.5},{"phase":"recovery","from":"2027-05-10","weeks":4,"km":125}],"racePaceFrom":"2027-03-15","longPeak":{"weekStart":"2027-03-08","km":30,"wip":9},"short":null,"warnings":["longTrackShort"],"reach":null,"trackShort":[{"wip":12,"target":28,"reached":25.5}],"trackShortRace":"Halvan","others":[{"name":"Halvan","date":"2027-01-30","close":false}],"cap":{"km":null,"suggestedKm":60,"provenKm":35,"factor":1.75},"stored":false,"computedOn":null}
 road.week {"weekStart":"2026-11-23","wip":24,"phase":"base","role":"build","source":"now","km":32,"longKm":9.5}
 road.week {"weekStart":"2026-11-30","wip":23,"phase":"base","role":"build","source":"now","km":34.5,"longKm":10.5}
 road.week {"weekStart":"2026-12-07","wip":22,"phase":"base","role":"build","source":"now","km":37.5,"longKm":11.5}
 road.week {"weekStart":"2026-12-14","wip":21,"phase":"base","role":"lighter","source":"now","km":23.5,"longKm":8}
 road.week {"weekStart":"2026-12-21","wip":20,"phase":"base","role":"build","source":"skeleton","km":41,"longKm":12.5}
 road.week {"weekStart":"2026-12-28","wip":19,"phase":"base","role":"build","source":"skeleton","km":43,"longKm":14}
-road.week {"weekStart":"2027-01-04","wip":18,"phase":"base","role":"build","source":"skeleton","km":47,"longKm":15.5}
-road.week {"weekStart":"2027-01-11","wip":17,"phase":"base","role":"lighter","source":"skeleton","km":32.5,"longKm":11}
+road.week {"weekStart":"2027-01-04","wip":18,"phase":"base","role":"lighter","source":"skeleton","km":30,"longKm":10}
+road.week {"weekStart":"2027-01-11","wip":17,"phase":"base","role":"build","source":"skeleton","km":47,"longKm":15.5}
 road.week {"weekStart":"2027-01-18","wip":16,"phase":"base","role":"build","source":"skeleton","km":51.5,"longKm":17}
 road.week {"weekStart":"2027-01-25","wip":15,"phase":"build","role":"race","source":"skeleton","km":36,"longKm":null}
 road.week {"weekStart":"2027-02-01","wip":14,"phase":"build","role":"recovery","source":"skeleton","km":43.5,"longKm":13}
-road.week {"weekStart":"2027-02-08","wip":13,"phase":"build","role":"build","source":"skeleton","km":48,"longKm":23}
-road.week {"weekStart":"2027-02-15","wip":12,"phase":"build","role":"build","source":"skeleton","km":52.5,"longKm":25.5}
-road.week {"weekStart":"2027-02-22","wip":11,"phase":"build","role":"lighter","source":"skeleton","km":36.5,"longKm":16}
+road.week {"weekStart":"2027-02-08","wip":13,"phase":"build","role":"build","source":"skeleton","km":51.5,"longKm":23}
+road.week {"weekStart":"2027-02-15","wip":12,"phase":"build","role":"build","source":"skeleton","km":56,"longKm":25.5}
+road.week {"weekStart":"2027-02-22","wip":11,"phase":"build","role":"lighter","source":"skeleton","km":39,"longKm":16.5}
 road.week {"weekStart":"2027-03-01","wip":10,"phase":"build","role":"build","source":"skeleton","km":57.5,"longKm":27.5}
 road.week {"weekStart":"2027-03-08","wip":9,"phase":"build","role":"build","source":"skeleton","km":60,"longKm":30}
 road.week {"weekStart":"2027-03-15","wip":8,"phase":"specific","role":"build","source":"skeleton","km":61,"longKm":24.5}

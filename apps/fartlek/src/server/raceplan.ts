@@ -70,6 +70,9 @@ export function farRaceFor(ctx: Ctx, startWeek: ISODate): (PlanRace & { planFrom
 export const storedPlan = (ctx: Ctx, raceId: number) => repo.planWeeksOf(ctx.db, ctx.userId, raceId);
 
 /** Other races the plan honours: any race on the list except C, other than the plan race, from `from` to the race. */
+/** The plan race's other races (B, and another A) from `from` on: their blocks are fitted so each lands on a lighter week. */
+export const otherRacesOf = (ctx: Ctx, pr: { race: Race }, from: ISODate): OtherRace[] => othersOf(ctx, pr, from).filter((o) => o.date >= from);
+
 function othersOf(ctx: Ctx, pr: { race: Race }, from: ISODate): OtherRace[] {
   return repo.listRaces(ctx.db, ctx.userId)
     .filter((r) => r.id !== pr.race.id && r.priority !== "C" && r.date >= addDays(from, -RECOVERY.lookbackDays) && r.date < pr.race.date)
@@ -160,7 +163,11 @@ export function phaseAtFor(planStart: ISODate, race: { date: ISODate }, kind: Ra
   };
 }
 
-/** The other races inside a block's weeks: each one's week a race week (unless a taper or race week), recovery after a 10 km+ one. */
+/**
+ * The other races inside a block's weeks: each one's week a race week (unless a taper or race week), recovery after a 10 km+ one.
+ * A B race before the template is on the block's last week, its lighter week (`raceChunks`), so its recovery counts inside the
+ * next block (`recoveryRaceFor` there), not this one.
+ */
 export function otherRacesInBlock(ctx: Ctx, pr: { race: Race }, startWeek: ISODate, weeks: number, roles: WeekRole[] | null) {
   const end = addDays(startWeek, weeks * 7 - 1);
   const inside = othersOf(ctx, pr, startWeek).filter((o) => o.date >= startWeek && o.date <= end);

@@ -357,6 +357,7 @@ describe("race planning (docs/decisions/fartlek-race-blocks.md)", () => {
 
   // docs/decisions/fartlek-phased-road.md: in phase only near the race.
   const isOneToOne = (c: { roles: WeekRole[] }) => c.roles.length === 2 && c.roles[1] === "lighter";
+  const lighterOut24 = (roles: WeekRole[]) => roles.flatMap((r, i) => (r === "lighter" ? [roles.length - i] : []));
   const lighterOut = (n: number, careful = false, long = false) => raceRoles(n, "A", false, careful, long).flatMap((r, i) => (r === "lighter" ? [n - i] : []));
 
   it("never plans a 1:1 block before the template: a half 21 weeks out, a marathon 20 weeks out", () => {
@@ -390,6 +391,37 @@ describe("race planning (docs/decisions/fartlek-race-blocks.md)", () => {
     expect(shape(15)).toBe("bbbbl + bbbl + bbbl + tr");
     for (const careful of [false, true]) for (let n = 1; n <= 40; n++) expect(Math.max(...raceChunks(n, careful, true).map((c) => c.weeks))).toBeLessThanOrEqual(6);
     expect(raceChunks(15, false, true).map((c) => c.weeks)).toEqual([5, 4, 4, 2]);
+  });
+
+  // docs/decisions/fartlek-phased-road.md, 9: a B race before the template lands on a block's lighter week.
+  it("fits the blocks around a B race before the template: a marathon 24 weeks out, a B half 14 weeks out", () => {
+    for (const long of [false, true]) for (const careful of [false, true]) {
+      const roles = raceRoles(24, "A", false, careful, long, [14]);
+      const out = (wip: number) => roles[24 - wip];
+      expect(out(14), `careful=${careful} long=${long}`).toBe("lighter");
+      expect(lighterOut24(roles).slice(-2), `careful=${careful} long=${long}`).toEqual([7, 3]);
+      const chunks = raceChunks(24, careful, long, [14]);
+      expect(chunks.some(isOneToOne)).toBe(false);
+      if (careful) expect(chunks.some((c) => c.weeks === 5 && c.kind !== "taper")).toBe(false);
+      // A block ends on the B race week: its recovery counts inside the next block.
+      let end = 0;
+      expect(chunks.some((c) => (end += c.weeks) === 24 - 14 + 1)).toBe(true);
+    }
+  });
+
+  it("lands every B race before the template on a lighter week when a block can end on it, and keeps the lighter weeks 7 and 3 weeks out", () => {
+    for (const long of [false, true]) for (const careful of [false, true]) for (let n = 14; n <= 40; n++) for (let b = 11; b < n; b++) {
+      const chunks = raceChunks(n, careful, long, [b]);
+      const roles = chunks.flatMap((c) => c.roles);
+      const at = `n=${n} b=${b} careful=${careful} long=${long}`;
+      expect(lighterOut24(roles).slice(-2), at).toEqual([7, 3]);
+      expect(chunks.some(isOneToOne), at).toBe(false);
+      expect(Math.max(...chunks.map((c) => c.weeks)), at).toBeLessThanOrEqual(6);
+      // 3 or more weeks from the start to the B race (it is in them): a block can end on it.
+      if (n - b + 1 >= 3) expect(roles[n - b], at).toBe("lighter");
+    }
+    // A B race inside the last 10 weeks moves nothing.
+    expect(raceChunks(24, false, false, [8])).toEqual(raceChunks(24));
   });
 
   it("moves no lighter week in base after a missed week: the blocks are counted from the start, not from the race", () => {

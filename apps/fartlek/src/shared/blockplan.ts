@@ -227,8 +227,13 @@ export const TEMPLATE_LEAD_WEEKS = 10;
  * Before them the runner's own rhythm (3:1, careful 2:1), counted from the start week and not from the race, so a missed
  * week in base moves no lighter week; only the block or two before the one 10 weeks out are stretched or shortened to
  * land in phase (`beforeTemplate`).
+ *
+ * A B race before the block 10 weeks out (`bWips`: its weeks out, the A race week = 1) splits those weeks: the blocks up to it
+ * are fitted the same way so its week is their last lighter week, and the weeks after it are fitted again to land in phase
+ * (docs/decisions/fartlek-phased-road.md, 9). Its recovery counts inside the block after it. A B race inside the last 10 weeks
+ * moves nothing: it takes that week's template session.
  */
-export function raceChunks(weeks: number, careful = false, long = false): RaceChunk[] {
+export function raceChunks(weeks: number, careful = false, long = false, bWips: number[] = []): RaceChunk[] {
   const tail = Math.min(weeks, TEMPLATE_LEAD_WEEKS);
   const taperLen = Math.min(2, tail);
   const chunks: RaceChunk[] = [{ weeks: taperLen, kind: "taper", roles: taperLen >= 2 ? ["taper", "race"] : ["race"] }];
@@ -242,9 +247,24 @@ export function raceChunks(weeks: number, careful = false, long = false): RaceCh
   // The form peak: the build block that ends in the lighter week before the taper.
   if (chunks.length > 1 && chunks[chunks.length - 2].kind === "build") chunks[chunks.length - 2].kind = "peak";
   if (weeks <= tail) return chunks;
-  const all = [...beforeTemplate(weeks - tail, careful, long), ...chunks];
+  // The weeks before the template, cut after each B race week in them (its index from the start). A B race too close to the
+  // start or to the B race before it for a block to end on it (1 or 2 weeks: never 1:1) is not fitted: its week is a race week
+  // wherever it falls, as before.
+  const before = weeks - tail;
+  const cuts = [...new Set(bWips.map((w) => weeks - w).filter((i) => i >= 0 && i < before - 1))].sort((a, b) => a - b);
+  let from = 0;
+  const parts: RaceChunk[] = [];
+  for (const i of [...cuts, before - 1]) {
+    const part = beforeTemplate(i + 1 - from, careful, long);
+    if (i < before - 1 && part.at(-1)!.roles.at(-1) !== "lighter") continue;
+    parts.push(...part);
+    from = i + 1;
+  }
+  const all = [...parts, ...chunks];
   // Build weeks no block could use build on into the block after them (at most 2 + 4 weeks, BLOCK.maxEditWeeks).
-  if (!all[0].roles.includes("lighter")) all.splice(0, 2, { weeks: all[0].weeks + all[1].weeks, kind: all[1].kind, roles: [...all[0].roles, ...all[1].roles] });
+  for (let k = 0; k < all.length - 1; k++) {
+    if (!all[k].roles.includes("lighter")) all.splice(k, 2, { weeks: all[k].weeks + all[k + 1].weeks, kind: all[k + 1].kind, roles: [...all[k].roles, ...all[k + 1].roles] });
+  }
   return all;
 }
 
@@ -293,7 +313,7 @@ export function beforeTemplate(weeks: number, careful = false, long = false): Ra
  * three builds) and only its own week is a race week, a mini-taper with no taper week before it. A tired start
  * makes a first build week lighter.
  */
-export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = false, careful = false, long = false): WeekRole[] {
+export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = false, careful = false, long = false, bWips: number[] = []): WeekRole[] {
   // A B race lands on a lighter week (docs/decisions/fartlek-phased-road.md, step 7): the blocks up to it are fitted as before the
   // template, and the last block's lighter week is the race week, with its mini-taper and no taper week before it.
   const bRoles = (): WeekRole[] => {
@@ -301,7 +321,7 @@ export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = fal
     roles[roles.length - 1] = "race";
     return roles;
   };
-  const roles: WeekRole[] = priority === "A" ? raceChunks(weeks, careful, long).flatMap((c) => c.roles) : bRoles();
+  const roles: WeekRole[] = priority === "A" ? raceChunks(weeks, careful, long, bWips).flatMap((c) => c.roles) : bRoles();
   if (lighterFirst && roles[0] === "build") roles[0] = "lighter";
   return roles;
 }

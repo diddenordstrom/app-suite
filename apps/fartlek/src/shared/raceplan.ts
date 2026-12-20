@@ -366,7 +366,8 @@ export function projectSkeleton(input: SkeletonInput): Skeleton {
 
   const n = wipOf(input.firstWeek, race.date);
   if (n >= 1) {
-    const chunks = raceChunks(n, input.careful, input.long);
+    // B races before the template land on a lighter week (docs/decisions/fartlek-phased-road.md, 9).
+    const chunks = raceChunks(n, input.careful, input.long, input.others.filter((o) => o.date >= input.firstWeek && o.date < race.date).map((o) => n - Math.floor(daysBetween(input.firstWeek, o.date) / 7)));
     let cs = input.firstWeek;
     chunks.forEach((c, ci) => {
       const end = addDays(cs, c.weeks * 7 - 1);
