@@ -44,11 +44,11 @@ group("planning scenarios", () => {
 
   it("projects the road to an A marathon or half (docs/decisions/fartlek-race-plan-skeleton.md)", () => {
     const m20 = r("marathon in 20"), m28 = r("marathon in 28"), h12 = r("half in 12"), m10 = r("marathon in 10");
-    expect(m20.road!.lengths, describe(m20)).toEqual({ base: 8, build: 6, specific: 4, taper: 2 });
+    expect(m20.road!.lengths, describe(m20)).toEqual({ base: 6, build: 6, specific: 6, taper: 2 });
     expect(m28.road!.lengths, describe(m28)).toEqual({ base: 12, build: 8, specific: 6, taper: 2 });
-    expect(h12.road!.lengths, describe(h12)).toEqual({ base: 3, build: 4, specific: 3, taper: 2 });
+    expect(h12.road!.lengths, describe(h12)).toEqual({ base: 1, build: 3, specific: 6, taper: 2 });
     expect(m10.road!.short?.minWeeks, describe(m10)).toBe(12);
-    expect(m10.road!.lengths, describe(m10)).toEqual({ base: 0, build: 4, specific: 4, taper: 2 });
+    expect(m10.road!.lengths, describe(m10)).toEqual({ base: 0, build: 2, specific: 6, taper: 2 });
     // The long-run peak lands 9 to 4 weeks before a marathon; every week to the end of recovery has a target.
     for (const x of [m20, m28]) {
       // The longest run is held from where it is first reached: its last week is 4–9 weeks out (docs/decisions/fartlek-peak-line.md).
@@ -62,12 +62,12 @@ group("planning scenarios", () => {
   });
 
   it("starts a block from today without also making the running week lighter: the days that are over are its easing", () => {
-    // Heavy form and an A marathon 27 weeks out: a one-week front block. From a Wednesday with nothing run on
+    // Heavy form and an A marathon 27 weeks out: the runner's own 3:1 first (docs/decisions/fartlek-phased-road.md). From a Wednesday with nothing run on
     // Monday and Tuesday, the first week keeps its build target and loses only those days; a fresh week still starts lighter.
     const none = r("from today, heavy"), run = r("from today, heavy, run"), fresh = r("heavy, next week");
     for (const x of [none, run]) {
       expect(x.race!.startPct, describe(x)).toBeLessThan(-25);
-      expect(x.race!.roles, describe(x)).toBe("b");
+      expect(x.race!.roles, describe(x)).toBe("bbbl");
       expect(x.race!.weeks[0].items.every((it) => it.date >= TODAY), describe(x)).toBe(true);
     }
     const target = none.race!.weeks[0].targetKm;
@@ -82,7 +82,7 @@ group("planning scenarios", () => {
     expect(run.race!.doneKm + run.race!.km[0], describe(run)).toBeGreaterThan(w0.targetKm - 5);
     // The runs already done count in the form and fitness of the block.
     expect(run.race!.ctl[1], describe(run)).toBeGreaterThan(none.race!.ctl[1]);
-    expect(fresh.race!.roles, describe(fresh)).toBe("l");
+    expect(fresh.race!.roles[0], describe(fresh)).toBe("l");
   });
 
   it("brings a runner returning from a dip back towards the 35 km run before, not a lighter week", () => {
@@ -146,7 +146,7 @@ group("planning scenarios", () => {
     expect(x.raceForm).toBeGreaterThan(0);
   });
 
-  it("plans the race phase through the real app: tagged sessions, the ladder as a third only at 70 km, race-day form in the window", () => {
+  it("plans the race phase through the real app: tagged sessions, the ladder held every other week, race-day form in the window", () => {
     const tagged = (x: ScenarioResult) => x.race!.weeks.map((w) => w.items.filter((it) => it.blueprint));
     for (const name of ["marathon in 8 at 45", "marathon in 8 at 70", "half in 6"]) {
       const x = r(name);
@@ -159,11 +159,12 @@ group("planning scenarios", () => {
       expect(tagged(x).flat().length, describe(x)).toBeGreaterThan(6);
     }
     const ladder = (x: ScenarioResult) => x.race!.weeks.filter((w) => w.role === "build").map((w) => w.items.filter((it) => it.type === "threshold" && !it.blueprint).length);
-    // The ladder stays as a third session only in a build week of `RACE_PHASE.highKm` or more.
+    // The ladder is held as maintenance every other phase week at any volume, never more than one such session a week
+    // (docs/decisions/fartlek-phased-road.md, step 4).
     const low = r("marathon in 8 at 45").race!.weeks.filter((w) => w.role === "build" && weekKm(w.items) < RACE_PHASE.highKm);
     expect(low.length).toBeGreaterThan(0);
-    expect(low.every((w) => !w.items.some((it) => it.type === "threshold" && !it.blueprint)), describe(r("marathon in 8 at 45"))).toBe(true);
-    expect(ladder(r("marathon in 8 at 70")).some((n) => n === 1), describe(r("marathon in 8 at 70"))).toBe(true);
+    expect(ladder(r("marathon in 8 at 45")).some((n) => n === 1), describe(r("marathon in 8 at 45"))).toBe(true);
+    for (const name of ["marathon in 8 at 45", "marathon in 8 at 70"]) expect(ladder(r(name)).every((n) => n <= 1), describe(r(name))).toBe(true);
     // A marathon's dress rehearsal sits 9–13 days before the race (the race is on a Saturday here).
     const x = r("marathon in 8 at 45").race!;
     const race = x.weeks.at(-1)!.weekStart;

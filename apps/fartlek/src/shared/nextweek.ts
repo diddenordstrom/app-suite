@@ -5,7 +5,7 @@ import { FORM, formPct, underFloor, plusLoad, stepLoad } from "./load";
 import { COACH, crossLoadPerDay, itemLoad } from "./coach";
 import { easyPaceOf, stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_MIN, withStrides, type StepDef, type StepRefs, type StepTarget, type WorkoutSteps } from "./steps";
 import type { SessionView } from "./compliance";
-import type { Threshold } from "./types";
+import type { Threshold, Workout } from "./types";
 import { longShareAt, tune } from "./tuning";
 import { activeGuards, intensityOf, isKeySession, loadKm, longLimits, mayFollowLong, mayPrecedeLong, qualityShareFor, roomBesideLong, type IntensityClass } from "./guards";
 import { floorHalf, half, r1, r2 } from "./num";
@@ -22,18 +22,95 @@ import { floorHalf, half, r1, r2 } from "./num";
  * Pure: the server gathers the seed, the client gets it back to evaluate edits live.
  */
 
-export type Thr = { reps: number; min: number; rest: number; /** VO2max intervals (`VO2`), not threshold reps; `alt`: the threshold session they replace. */ vo2?: boolean; alt?: Thr };
+export type Thr = { reps: number; min: number; rest: number; /** VO2max intervals (`VO2`), not threshold reps; `alt`: the threshold session they replace. */ vo2?: boolean; alt?: Thr;
+  /** A base week's rotating session in the threshold session's place (`BASE_ROTATION`); `alt` is the threshold session. */ focus?: Focus };
 
 /**
- * VO2max intervals (docs/decisions/fartlek-vo2-intervals.md): in a race plan's build weeks `fromWip`–`toWip` weeks out, every other
- * one (even `wip`) trades its threshold session for intervals at about 5 km pace, `fasterSec` per km under threshold pace (Daniels'
+ * VO2max intervals (docs/decisions/fartlek-vo2-intervals.md): in a race plan's build phase (from `BlockSeed.buildFrom` to the race
+ * phase, docs/decisions/fartlek-phased-road.md, step 5), every other week (even `wip`), and base's turn in `BASE_ROTATION`, trades its threshold session for intervals at about 5 km pace, `fasterSec` per km under threshold pace (Daniels'
  * I pace), with as long a jog between. The biggest rung whose work stays under `workOfWeek` of the week's km. Only from `minWeekKm`
  * a week: under it the threshold session is the better use of the one hard day (a base comes first).
  */
 export const VO2 = {
-  fromWip: 20, toWip: 9, fasterSec: 15, workOfWeek: 0.08, minWeekKm: 35,
+  fasterSec: 15, workOfWeek: 0.08, minWeekKm: 35,
   rungs: [{ reps: 4, min: 3, rest: 3 }, { reps: 5, min: 3, rest: 3 }, { reps: 6, min: 3, rest: 3 }, { reps: 5, min: 4, rest: 3 }, { reps: 6, min: 4, rest: 3 }],
 } as const;
+
+/**
+ * Base rotates its quality (docs/decisions/fartlek-phased-road.md, step 5): a base week's main session goes round threshold,
+ * tempo, fartlek, hill repeats and VO2max, by the calendar from `epoch`, so VO2 comes about once a block. Outside an A race's plan
+ * the runner is in base for good. Fartlek's own style only, from `minWeekKm` (a small week keeps its own fartlek). The threshold
+ * ladder climbs only in its own weeks. Each session is sized from the threshold rung it replaces (its minutes of work).
+ */
+export type Focus = "tempo" | "fartlek" | "hills";
+export const BASE_ROTATION = {
+  order: ["threshold", "tempo", "fartlek", "hills", "vo2"] as const,
+  epoch: "2026-01-05",
+  minWeekKm: 35,
+  /** One continuous run `slowerSec` over threshold pace, the rung's minutes of work within `minMin`–`maxMin`. */
+  tempo: { slowerSec: 15, minMin: 20, maxMin: 35 },
+  /** `workMin` on at `fasterSec` under threshold pace, `restMin` easy, the rung's minutes over two, `minReps`–`maxReps` times. */
+  fartlek: { workMin: 2, restMin: 1, fasterSec: 5, minReps: 6, maxReps: 10 },
+  /** `workMin` hard uphill (zone 4), jog down `restMin`, the rung's minutes over three, `minReps`–`maxReps` times; on a treadmill at `incline` %. */
+  hills: { workMin: 1, restMin: 1.5, minReps: 6, maxReps: 10, incline: [6, 8] },
+} as const;
+export type BaseSlot = (typeof BASE_ROTATION.order)[number];
+
+/** The base week's session by the calendar. */
+export function baseSlotOf(weekStart: ISODate): BaseSlot {
+  const n = BASE_ROTATION.order.length, k = Math.floor(daysBetween(BASE_ROTATION.epoch, weekStart) / 7);
+  return BASE_ROTATION.order[((k % n) + n) % n];
+}
+
+/** A rotating session's steps, sized from the threshold rung `s` it replaces. */
+export function focusSteps(s: Thr, focus: Focus, refs: Pick<StepRefs, "thresholdPace">, cool = THRESHOLD_WARM_COOL_MIN, warm = THRESHOLD_WARM_COOL_MIN): WorkoutSteps {
+  const work = s.reps * s.min, tp = refs.thresholdPace;
+  const clampN = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+  const easy = (min: number) => ({ kind: "step" as const, step: { min, target: { kind: "easy" as const } } });
+  if (focus === "tempo") {
+    const T = BASE_ROTATION.tempo;
+    const target: StepTarget = tp ? { kind: "pace", secPerKm: tp + T.slowerSec } : { kind: "zone", zone: 3 };
+    return { v: 1, items: [easy(warm), { kind: "step", step: { min: clampN(Math.round(work / 5) * 5, T.minMin, T.maxMin), target } }, easy(cool)] };
+  }
+  if (focus === "fartlek") {
+    const F = BASE_ROTATION.fartlek;
+    const target: StepTarget = tp ? { kind: "pace", secPerKm: tp - F.fasterSec } : { kind: "zone", zone: 4 };
+    return { v: 1, items: [easy(warm), { kind: "repeat", times: clampN(Math.round(work / F.workMin), F.minReps, F.maxReps), work: { min: F.workMin, target }, rest: { min: F.restMin, target: { kind: "easy" } } }, easy(cool)] };
+  }
+  const H = BASE_ROTATION.hills;
+  return { v: 1, items: [easy(warm), { kind: "repeat", times: clampN(Math.round(work / 3), H.minReps, H.maxReps), work: { min: H.workMin, target: { kind: "zone", zone: 4 } }, rest: { min: H.restMin, target: { kind: "jog" } } }, easy(cool)] };
+}
+
+/**
+ * Spice the long run (docs/decisions/fartlek-phased-road.md, step 6): every other build week in base and build (by the calendar from
+ * `epoch`, never in the race phase, a lighter week or when the long run already has a faster finish) the long run comes with an
+ * offer, never a change: Progressivt (the last `progressive.share` stepping down `progressive.steps` s/km over marathon pace to it),
+ * Snabb avslutning (the last `fastFinish` km at marathon pace) or Kuperat (a hilly route); easy stays the default ("Behåll lugnt").
+ * Only from `fromKm`.
+ */
+export type Spice = "progressive" | "fastFinish" | "hilly";
+export const SPICE = { epoch: "2026-01-05", fromKm: 14, progressive: { share: 1 / 3, steps: [30, 15, 0] }, fastFinish: { share: 0.12, minKm: 2, maxKm: 4 } } as const;
+export const spiceWeek = (weekStart: ISODate) => (((Math.floor(daysBetween(SPICE.epoch, weekStart) / 7) % 2) + 2) % 2) === 0;
+
+/** Idag's offer for the week's easy long run (server/spice.ts): its km, marathon pace (s/km), the steps of each choice and the fast finish's km. */
+export interface SpiceOffer { workout: Workout; km: number; mp: number; offers: { progressive: WorkoutSteps; fastFinish: WorkoutSteps }; fastKm: number }
+
+/** The offers' steps for a long run of `km` at marathon pace `mp` (s/km). */
+export function spiceSteps(km: number, mp: number): { progressive: WorkoutSteps; fastFinish: WorkoutSteps } {
+  const P = SPICE.progressive, F = SPICE.fastFinish;
+  const last = half(km * P.share), part = r1(last / P.steps.length);
+  const fast = Math.min(F.maxKm, Math.max(F.minKm, half(km * F.share)));
+  return {
+    progressive: { v: 1, items: [
+      { kind: "step", step: { km: r1(km - part * P.steps.length), target: { kind: "easy" } } },
+      ...P.steps.map((over) => ({ kind: "step" as const, step: { km: part, target: { kind: "pace" as const, secPerKm: Math.round(mp + over) } } })),
+    ] },
+    fastFinish: { v: 1, items: [
+      { kind: "step", step: { km: r1(km - fast), target: { kind: "easy" } } },
+      { kind: "step", step: { km: fast, target: { kind: "pace", secPerKm: Math.round(mp) } } },
+    ] },
+  };
+}
 
 /** A VO2 session's steps: warm-up, the reps at `VO2.fasterSec` under threshold pace (zone 5 without one), jogs between, cool-down. */
 export function vo2Steps(s: Thr, refs: Pick<StepRefs, "thresholdPace">, cool = THRESHOLD_WARM_COOL_MIN, warm = THRESHOLD_WARM_COOL_MIN): WorkoutSteps {
@@ -343,6 +420,16 @@ export interface SuggestItem {
   /** VO2max intervals in a threshold session's place (`VO2`); `alt` is the threshold session it replaced, to go back to. */
   vo2?: boolean;
   alt?: WorkoutSteps | null;
+  /** A base week's rotating session (`BASE_ROTATION`) in the threshold session's place; `alt` is that threshold session. */
+  focus?: Focus;
+  /** Hill repeats only: the same session as fartlek, for a runner with no hill to hand (docs/decisions/fartlek-phased-road.md). */
+  swap?: WorkoutSteps | null;
+  /** Hill repeats only: run on a treadmill at a 6–8 % incline (`BASE_ROTATION.hills.incline`), the same reps. */
+  treadmill?: boolean;
+  /** A long run's spice offers (`SPICE`): the steps for each choice; the runner's choice is kept in `spice`. */
+  offers?: { progressive: WorkoutSteps; fastFinish: WorkoutSteps } | null;
+  /** The spice chosen for a long run; absent = easy. */
+  spice?: Spice;
 }
 
 /** The short easy run of a double, after gym or cross-training. */
@@ -371,6 +458,10 @@ export function markDoubles(items: SuggestItem[]): SuggestItem[] {
 export interface PastWeek { weekStart: ISODate; km: number; ctl: number; atl: number }
 export interface WeekSeed {
   weekStart: ISODate;
+  /** An A race plan's first build week (`BlockSeed.buildFrom`); absent without a plan. */
+  buildFrom?: ISODate | null;
+  /** `BlockSeed.rotate`. */
+  rotate?: boolean;
   /** Fitness and fatigue at the end of the day before the week (planned load up to then included). */
   ctl: number;
   atl: number;
@@ -461,6 +552,13 @@ export const formHeavy = (ctl: number, atl: number) => ctl > 0 && formPct(ctl - 
 
 export type TryId = "volume" | "shorter" | "tempo" | "second" | "cross" | "lighter" | "easier" | "backoff" | "target" | "start";
 export interface Try { id: TryId; km: number; form: number | null; state: WeekState | "skip"; params: Record<string, number | string> }
+/**
+ * What went from a week and why (docs/decisions/fartlek-phased-road.md, 6): the race phase's threshold maintenance when the run
+ * days hold no third key session (`runDays`, with the week's `days`), or the quality session or long run of a week away (`away`).
+ * The plan shows it as one line with the priority; never red, nothing to answer. `phase`: the week is in the race phase.
+ */
+export interface Went { sessions: ("long" | "quality" | "maintenance")[]; why: "runDays" | "away"; phase: boolean; days: number }
+
 /** Why the week looks as it does, one line in the dialog. */
 export interface Why { long: LongPlan | null; thr: Thr | null; rung: number | null; z2Km: number; tempo: boolean; moreDays?: boolean;
   /**
@@ -469,7 +567,9 @@ export interface Why { long: LongPlan | null; thr: Thr | null; rung: number | nu
    */
   second?: { on: boolean; three: boolean; km: number; days: number; fromKm: number | null; needDays: number; thirdFromKm: number | null; thirdDays: number; share: number } | null;
   /** The week climbs back to a load already handled (km), so it may grow more than +10 %. */
-  reentryKm?: number | null }
+  reentryKm?: number | null;
+  /** A key session the week dropped, and why (`Went`). */
+  went?: Went }
 export interface Suggestion { items: SuggestItem[]; targetKm: number; eval: WeekEval; tries: Try[]; chosen: TryId; before: { km: number; tsb: number }; why: Why }
 
 /** The second session: reps × min undertröskel with jog between, warm-up and cool-down as a threshold session. */
@@ -871,6 +971,12 @@ export function fitRung(at: number, km: number, refs: Pick<StepRefs, "thresholdP
  * on the first rung.
  */
 export function withinQuality(thr: Thr[], km: number, refs: StepRefs): Thr[] {
+  const focus = thr[0]?.focus;
+  // A base week's rotating session is sized from the rung it replaces: fitted as that rung, then put back in its place.
+  if (focus) {
+    const plain = withinQuality([{ reps: thr[0].reps, min: thr[0].min, rest: thr[0].rest }, ...thr.slice(1)], km, refs);
+    return plain.length ? [{ ...plain[0], focus, alt: { ...plain[0] } }, ...plain.slice(1)] : plain;
+  }
   const pace = refs.thresholdPace;
   if (!thr.length) return thr;
   let out = thr.map((x) => ({ ...x }));
@@ -908,6 +1014,8 @@ export interface Shape {
   maxKm?: number | null;
   /** One easy run, the one furthest from the long run, is a fartlek (a small week's session instead of quality). */
   fartlek?: boolean;
+  /** The long run comes with the spice offers at this marathon pace (`SPICE`); null or left out = none. */
+  spice?: number | null;
   /** Most km a quality session may have: the room the week leaves beside its long run (its warm-up and cool-down shorten first). */
   qualityMaxKm?: number | null;
   /** Easy runs with strides this week; default NEXT.stridesPerWeek (0 in the first days after a race, docs/decisions/fartlek-post-race-recovery.md). */

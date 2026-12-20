@@ -6,7 +6,7 @@ import { TYPE_COLOR } from "./bits";
 import { StepsPanel } from "./sessionbuilder";
 import { tooHeavy, WeekWordText } from "./weekword";
 import { weekWord } from "@/shared/coach";
-import { DayCell, editStep, editType, newEasy, signedInt, SpikeInfo, useDayDrag, vo2Back, Warnings } from "./suggestweek";
+import { DayCell, WentLine, editStep, editType, hillsOnTreadmill, hillsToFartlek, newEasy, spiceLong, signedInt, SpikeInfo, useDayDrag, vo2Back, Warnings } from "./suggestweek";
 import { addDays, daysBetween, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { BLOCK, doneKmOf, type BlockEval, type BlockSeed, type PlannedWeek, type WeekRole } from "@/shared/blockplan";
 import { withStrides } from "@/shared/steps";
@@ -145,6 +145,11 @@ function WeekHead({ b, i, ev, plan, deepest, editable, onRemove, compact, label 
   return (
     <div className={cn("flex flex-col gap-1.5 rounded-lg border border-card-edge bg-card shadow-card p-2.5", compact && "border-0 bg-transparent p-0")}>
       {label && <span className="text-[11px] font-semibold uppercase tracking-wide text-signature-foreground">{label}</span>}
+      {b.seed.buildFrom && ws >= b.seed.buildFrom && b.roles[i] === "build"
+        && !b.roles.some((r, j) => j < i && r === "build" && addDays(b.seed.startWeek, j * 7) >= b.seed.buildFrom!) && (
+        // The plan names the start of build (docs/decisions/fartlek-phased-road.md, step 5).
+        <span className="text-xs text-foreground"><b>{t("blk.buildStarts")}</b> {t("blk.buildStartsSub")}</span>
+      )}
       <div className="flex items-start justify-between gap-2">
         <h4 className={cn("font-semibold tabular-nums", compact ? "text-lg" : "text-sm")}>{t("blk.week", { week: weekNumber(ws), dist: fmt.dist(e.km) })}</h4>
         {onRemove && (
@@ -175,6 +180,7 @@ function WeekHead({ b, i, ev, plan, deepest, editable, onRemove, compact, label 
         {deepest && <Badge>{t("blk.b.deepest")}</Badge>}
         {plan?.reentry && b.roles[i] === "build" && <Badge>{t("blk.b.reentry")}</Badge>}
       </div>
+      {plan?.went && <WentLine went={plan.went} className="text-xs text-muted-foreground" />}
       {e.longKm > 0 && (
         <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
           {t("next.stat.long")} {fmt.dist(e.longKm)}{e.spikeMax != null && ` · ${t("next.stat.longSub", { max: fmt.dist(e.spikeMax) })}`}
@@ -225,7 +231,9 @@ export function WeekEditor({ b, ev, plan, canResize, canRetype, fillAdded, locke
         onRemove={() => b.remove(date)} onAdd={() => b.add(date)}
         onLeft={() => b.swap(date, addDays(date, -1))} onRight={() => b.swap(date, addDays(date, 1))}
         onSteps={() => setStepsOf(stepsOf === date ? null : date)} stepsOpen={stepsOf === date} tall={false}
-        onVo2Back={() => b.step(date, (x) => vo2Back(x, seed.refs))} />
+        onVo2Back={() => b.step(date, (x) => vo2Back(x, seed.refs))} onSwap={() => b.step(date, (x) => hillsToFartlek(x, seed.refs))}
+        onTreadmill={(on) => b.step(date, (x) => hillsOnTreadmill(x, on))}
+        onSpice={(k) => b.step(date, (x) => spiceLong(x, k, seed.refs))} />
     );
   };
   const head = (i: number, compact?: boolean) => (

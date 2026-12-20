@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween, weekday } from "./dates";
 import { COACH } from "./coach";
-import { BLOCK, blockDaysAdvice, blockWeekCap, evaluateBlock, floorFor, gateAfterRace, projectVolumes, raceChunks, raceRoles, RECOVERY, recoveryBucket, recoveryRoles, recoveryRow, recoveryWeekOf, suggestBlock, suggestWeek, tolerance, weekKm, withAway, withRecovery, noLighterAfterRace, type BlockSeed, type RecoveryRace, type WeekRole } from "./blockplan";
+import { BLOCK, beforeTemplate, blockDaysAdvice, blockWeekCap, evaluateBlock, floorFor, gateAfterRace, projectVolumes, raceChunks, raceRoles, RECOVERY, recoveryBucket, recoveryRoles, recoveryRow, recoveryWeekOf, suggestBlock, suggestWeek, tolerance, weekKm, withAway, withRecovery, noLighterAfterRace, type BlockSeed, type RecoveryRace, type WeekRole } from "./blockplan";
 import { COACH as COACH_RACE } from "./coach";
 import { markDoubles, NEXT, spikeMax, thresholdReps, weekCap, type SuggestItem } from "./nextweek";
 import { planRange } from "./planrange";
@@ -211,7 +211,7 @@ describe("suggestBlock", () => {
 });
 
 describe("lighter weeks the runner decides", () => {
-  it("makes the second of two weeks lighter for a 1:1 rhythm, which the engine's own rule never does", () => {
+  it("makes the second of two weeks lighter when told to, which the engine's own rule never does", () => {
     expect(suggestBlock(seed({ weeks: 2 })).weeks.map((w) => w.lighter)).toEqual([false, false]);
     const s = suggestBlock(seed({ weeks: 2, lighterWeeks: [false, true] }));
     expect(s.weeks.map((w) => w.lighter)).toEqual([false, true]);
@@ -349,9 +349,88 @@ describe("race planning (docs/decisions/fartlek-race-blocks.md)", () => {
     expect(shape(6)).toBe("bbbl + tr");
     expect(shape(8)).toBe("bl + bbbl + tr");
     expect(shape(10)).toBe("bbbl + bbbl + tr");
-    expect(shape(11)).toBe("b + bbbl + bbbl + tr");
-    expect(shape(16)).toBe("bl + bbbl + bbbl + bbbl + tr");
-    expect(raceChunks(11).map((c) => c.kind)).toEqual(["inPhase", "build", "peak", "taper"]);
+    expect(shape(11)).toBe("bbbbl + bbbl + tr");
+    expect(shape(12)).toBe("bbbbbl + bbbl + tr");
+    expect(shape(16)).toBe("bbl + bbl + bbbl + bbbl + tr");
+    expect(raceChunks(11).map((c) => c.kind)).toEqual(["build", "peak", "taper"]);
+  });
+
+  // docs/decisions/fartlek-phased-road.md: in phase only near the race.
+  const isOneToOne = (c: { roles: WeekRole[] }) => c.roles.length === 2 && c.roles[1] === "lighter";
+  const lighterOut24 = (roles: WeekRole[]) => roles.flatMap((r, i) => (r === "lighter" ? [roles.length - i] : []));
+  const lighterOut = (n: number, careful = false, long = false) => raceRoles(n, "A", false, careful, long).flatMap((r, i) => (r === "lighter" ? [n - i] : []));
+
+  it("never plans a 1:1 block before the template: a half 21 weeks out, a marathon 20 weeks out", () => {
+    for (const long of [false, true]) for (const careful of [false, true]) {
+      expect(raceChunks(21, careful, long).some(isOneToOne)).toBe(false);
+      expect(raceChunks(20, careful, long).some(isOneToOne)).toBe(false);
+      for (let n = 11; n <= 40; n++) expect(raceChunks(n, careful, long).some(isOneToOne), `${n}`).toBe(false);
+    }
+    expect(shape(21)).toBe("bbbl + bbbl + bbl + bbbl + bbbl + tr");
+    // A marathon 20 weeks out: 4:1 + 4:1 when 4:1 is offered (the most build weeks), else 3:1 + 2:1 + 2:1.
+    expect(raceChunks(20, false, true).map((c) => c.weeks)).toEqual([5, 5, 4, 4, 2]);
+    expect(raceChunks(20).map((c) => c.weeks)).toEqual([4, 3, 3, 4, 4, 2]);
+  });
+
+  it("lands the lighter weeks 7 and 3 weeks out for every runner, however far the race", () => {
+    for (const long of [false, true]) for (const careful of [false, true]) for (let n = 10; n <= 40; n++) {
+      expect(lighterOut(n, careful, long).slice(-2), `${n}`).toEqual([7, 3]);
+    }
+  });
+
+  it("stretches or shortens only the blocks right before the template: 2:1, 3:1 or 4:1, the runner's own rhythm before them", () => {
+    for (let n = 11; n <= 40; n++) {
+      const before = beforeTemplate(n - 10);
+      expect(before.every((c) => c.weeks <= 4)).toBe(true);
+      expect(before.flatMap((c) => c.roles)).toEqual(raceChunks(n).flatMap((c) => c.roles).slice(0, n - 10));
+      // The runner's own 3:1 blocks come first; the fitted ones (inPhase) are the last one to three.
+      const own = before.findIndex((c) => c.kind === "inPhase");
+      expect(before.slice(0, own < 0 ? before.length : own).every((c) => c.weeks === 4 && c.kind === "build")).toBe(true);
+    }
+    // Weeks no block can use are build weeks in the block after them, building on into the template (1, 2, or 5 without 4:1).
+    expect(shape(15)).toBe("bbbbl + bbbl + bbbl + tr");
+    for (const careful of [false, true]) for (let n = 1; n <= 40; n++) expect(Math.max(...raceChunks(n, careful, true).map((c) => c.weeks))).toBeLessThanOrEqual(6);
+    expect(raceChunks(15, false, true).map((c) => c.weeks)).toEqual([5, 4, 4, 2]);
+  });
+
+  // docs/decisions/fartlek-phased-road.md, 9: a B race before the template lands on a block's lighter week.
+  it("fits the blocks around a B race before the template: a marathon 24 weeks out, a B half 14 weeks out", () => {
+    for (const long of [false, true]) for (const careful of [false, true]) {
+      const roles = raceRoles(24, "A", false, careful, long, [14]);
+      const out = (wip: number) => roles[24 - wip];
+      expect(out(14), `careful=${careful} long=${long}`).toBe("lighter");
+      expect(lighterOut24(roles).slice(-2), `careful=${careful} long=${long}`).toEqual([7, 3]);
+      const chunks = raceChunks(24, careful, long, [14]);
+      expect(chunks.some(isOneToOne)).toBe(false);
+      if (careful) expect(chunks.some((c) => c.weeks === 5 && c.kind !== "taper")).toBe(false);
+      // A block ends on the B race week: its recovery counts inside the next block.
+      let end = 0;
+      expect(chunks.some((c) => (end += c.weeks) === 24 - 14 + 1)).toBe(true);
+    }
+  });
+
+  it("lands every B race before the template on a lighter week when a block can end on it, and keeps the lighter weeks 7 and 3 weeks out", () => {
+    for (const long of [false, true]) for (const careful of [false, true]) for (let n = 14; n <= 40; n++) for (let b = 11; b < n; b++) {
+      const chunks = raceChunks(n, careful, long, [b]);
+      const roles = chunks.flatMap((c) => c.roles);
+      const at = `n=${n} b=${b} careful=${careful} long=${long}`;
+      expect(lighterOut24(roles).slice(-2), at).toEqual([7, 3]);
+      expect(chunks.some(isOneToOne), at).toBe(false);
+      expect(Math.max(...chunks.map((c) => c.weeks)), at).toBeLessThanOrEqual(6);
+      // 3 or more weeks from the start to the B race (it is in them): a block can end on it.
+      if (n - b + 1 >= 3) expect(roles[n - b], at).toBe("lighter");
+    }
+    // A B race inside the last 10 weeks moves nothing.
+    expect(raceChunks(24, false, false, [8])).toEqual(raceChunks(24));
+  });
+
+  it("moves no lighter week in base after a missed week: the blocks are counted from the start, not from the race", () => {
+    for (const careful of [false, true]) for (let n = 22; n <= 40; n++) {
+      // Planned n weeks out, or a week later after a missed week: the first block is the runner's own rhythm either way.
+      const own = careful ? ["build", "build", "lighter"] : ["build", "build", "build", "lighter"];
+      expect(raceChunks(n, careful)[0].roles, `${n}`).toEqual(own);
+      expect(raceChunks(n - 1, careful)[0].roles, `${n - 1}`).toEqual(own);
+    }
   });
 
   it("puts the lighter week 3 weeks out, right before the taper, once there are weeks to build in", () => {
@@ -365,12 +444,15 @@ describe("race planning (docs/decisions/fartlek-race-blocks.md)", () => {
     for (const n of [3, 4]) expect(raceRoles(n, "A")).not.toContain("lighter");
   });
 
-  it("gives a B race only a lighter race week, keeping the usual rhythm before it", () => {
-    expect(raceRoles(6, "B")).toEqual(["build", "build", "build", "lighter", "build", "race"]);
+  it("lands a B race on the lighter week of a block fitted to it, no taper week before it (docs/decisions/fartlek-phased-road.md, step 7)", () => {
+    expect(raceRoles(6, "B")).toEqual(["build", "build", "lighter", "build", "build", "race"]);
+    expect(raceRoles(4, "B")).toEqual(["build", "build", "build", "race"]);
+    expect(raceRoles(8, "B")).toEqual(["build", "build", "build", "lighter", "build", "build", "build", "race"]);
+    expect(raceRoles(2, "B")).toEqual(["build", "race"]);
     expect(raceRoles(4, "B", true)).toEqual(["lighter", "build", "build", "race"]);
   });
 
-  // An A race on the Saturday eight weeks out (start Monday 16 Nov): 1:1, then the form peak 3:1 and the taper 0:2.
+  // An A race on the Saturday eight weeks out (start Monday 16 Nov): the last 2 weeks of the 3:1 into the template, the form peak 3:1 and the taper 0:2.
   const raceSeed = (raceDate: string, weeks = 8, priority: "A" | "B" = "A") =>
     seed({ weeks, roles: raceRoles(weeks, priority), race: { date: raceDate, priority }, lighterLast: false });
 
@@ -942,6 +1024,23 @@ describe("known absence in a block (docs/decisions/fartlek-life-calendar.md)", (
     expect(s.weeks[1].targetKm).toBeLessThan(plain.weeks[1].targetKm);
   });
 
+  it("says why the quality session or the long run went from a week away (docs/decisions/fartlek-phased-road.md, 6)", () => {
+    // Easy-only all week: no day takes the long run or the quality session, so both go.
+    const s = suggestBlock(withAway(seed(), [null, null, easy, null]));
+    expect(s.weeks[2].went).toEqual({ sessions: ["long", "quality"], why: "away", phase: false, days: expect.any(Number) });
+    // A week off plans nothing, so there is nothing to say; weeks at home say nothing either.
+    const o = suggestBlock(withAway(seed(), [null, off, null, null]));
+    expect(o.weeks.map((w) => w.went ?? null)).toEqual([null, null, null, null]);
+    // Any week away: the line names exactly the long run and the quality session the week lost.
+    for (const kind of ["easy", "nolong", "key"] as const) for (let d = 0; d < 7; d++) {
+      const aw = awayWeek([{ from: addDays(MONDAY, 7 + d), to: addDays(MONDAY, 13), kind }], addDays(MONDAY, 7), [1, 2, 4, 6, 0], 0);
+      const w = suggestBlock(withAway(seed({ runDays: [1, 2, 4, 6, 0] }), [null, aw, null, null])).weeks[1];
+      const lost = w.went?.sessions ?? [];
+      expect(lost.includes("long"), `${kind} ${d}`).toBe(!w.items.some((it) => it.type === "long"));
+      if (lost.includes("quality")) expect(w.items.some((it) => it.type === "threshold"), `${kind} ${d}`).toBe(false);
+    }
+  });
+
   it("changes nothing without absence", () => {
     expect(withAway(seed(), [null, null, null, null])).toEqual(seed());
   });
@@ -978,5 +1077,22 @@ describe("Norsk tröskel (docs/decisions/fartlek-training-styles.md, step 10)", 
     expect(roles("careful").slice(0, 3)).toBe("bbl");
     // Fartlek's own style keeps its fixed rhythm on the same runner.
     expect(suggestBlock(seed({ ...sixty, weeks: 4 })).weeks.map((w) => w.role[0]).join("")).toBe("bbbl");
+  });
+});
+
+// docs/decisions/fartlek-phased-road.md, step 7.
+describe("a C race", () => {
+  it("is the week's key session: it takes the race day and the quality session, nothing else moves", () => {
+    const base = seed({ weeks: 4, runDays: [2, 4, 6, 0] });
+    const plain = suggestBlock(base);
+    const week = plain.weeks[1], q = week.items.find((it) => it.type === "threshold")!;
+    const raceDay = addDays(week.weekStart, 5);
+    const withC = suggestBlock({ ...base, cRaces: [{ date: raceDay, distanceKm: 10 }] });
+    expect(withC.weeks.map((w) => w.role)).toEqual(plain.weeks.map((w) => w.role));
+    expect(withC.weeks[1].items.some((it) => it.type === "threshold")).toBe(false);
+    expect(withC.weeks[1].items.some((it) => it.date === raceDay)).toBe(false);
+    expect(q).toBeTruthy();
+    // The other weeks keep their quality session.
+    for (const i of [0, 2]) expect(withC.weeks[i].items.some((it) => it.type === "threshold")).toBe(true);
   });
 });

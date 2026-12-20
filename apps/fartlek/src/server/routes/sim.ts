@@ -51,7 +51,7 @@ export function parseScenarioChange(v: unknown, name: string): ScenarioChange {
   if (b.longRunDay !== undefined) out.longRunDay = day(b.longRunDay, `${name}.longRunDay`);
   if (b.startLater !== undefined) out.startLater = Math.round(num(b.startLater, `${name}.startLater`, 1, 26));
   if (b.peakKm !== undefined) out.peakKm = b.peakKm === null ? null : num(b.peakKm, `${name}.peakKm`, 10, 400);
-  if (b.rhythm !== undefined) out.rhythm = oneOf(b.rhythm, ["1:1", "2:1", "3:1"] as const, `${name}.rhythm`);
+  if (b.rhythm !== undefined) out.rhythm = oneOf(b.rhythm, ["2:1", "3:1"] as const, `${name}.rhythm`);
   if (b.gymDays !== undefined) out.gymDays = days(b.gymDays, `${name}.gymDays`);
   if (b.doubles !== undefined) out.doubles = oneOf(b.doubles, ["off", "gym", "all", "runs"] as const, `${name}.doubles`);
   if (b.awayAdd !== undefined) out.awayAdd = awayList(b.awayAdd, `${name}.awayAdd`);
@@ -90,7 +90,7 @@ export function parseSimInput(b: Record<string, unknown>): SimInput {
     };
   }
   if (b.weeks !== undefined) out.weeks = Math.round(num(b.weeks, "weeks", 1, 40));
-  if (b.rhythm !== undefined) out.rhythm = oneOf(b.rhythm, ["1:1", "2:1", "3:1"] as const, "rhythm");
+  if (b.rhythm !== undefined) out.rhythm = oneOf(b.rhythm, ["2:1", "3:1"] as const, "rhythm");
   if (b.racePace !== undefined) out.racePace = oneOf(b.racePace, ["prediction", "goal"] as const, "racePace");
   if (b.acceptAdvice !== undefined) out.acceptAdvice = b.acceptAdvice === true;
   if (b.tuning !== undefined) {

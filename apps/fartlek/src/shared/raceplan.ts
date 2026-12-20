@@ -26,9 +26,11 @@ export const RACE_PLAN = {
   /** The taper week and the race week. */
   taperWeeks: TAPER.weeks,
   phases: {
-    marathon: { anchor: 20, specific: [4, 6], build: [6, 8], baseMin: 2, minWeeks: 12, ideal: [16, 18] },
-    half: { anchor: 8, specific: [2, 4], build: [3, 5], baseMin: 1, minWeeks: 8, ideal: [10, 12] },
-  } as Record<RaceKind, { anchor: number; specific: [number, number]; build: [number, number]; baseMin: number; minWeeks: number; ideal: [number, number] }>,
+    // Taper and specific are always 2 + 6 weeks, the 8-week template (docs/decisions/fartlek-phased-road.md, step 3): the same
+    // weeks as RACE_PHASE.weeks. Build grows a week for every 4 weeks over `anchor`, within its range; base is the rest.
+    marathon: { anchor: 20, specific: 6, build: [6, 8], baseMin: 2, minWeeks: 12, ideal: [16, 18] },
+    half: { anchor: 8, specific: 6, build: [3, 5], baseMin: 1, minWeeks: 8, ideal: [10, 12] },
+  } as Record<RaceKind, { anchor: number; specific: number; build: [number, number]; baseMin: number; minWeeks: number; ideal: [number, number] }>,
   /** The long run reaches its peak by `by` weeks to the race (wip) and is held, not raised, in build weeks from `holdFrom` to `holdTo`. */
   longPeak: { marathon: { by: 6, holdFrom: 5, holdTo: 3 }, half: { by: 4, holdFrom: 3, holdTo: 3 } } as Record<RaceKind, { by: number; holdFrom: number; holdTo: number }>,
   /** Days in a row without a run: up to `absorbDays` nothing changes; more makes the first week back at most `share` of the plan. */
@@ -219,21 +221,20 @@ export function trackShortOf(weeks: { weekStart: ISODate; wip: number; role: str
 export interface PhaseLengths { base: number; build: number; specific: number; taper: number }
 
 function lengthsAt(n: number, p: (typeof RACE_PLAN.phases)[RaceKind]): PhaseLengths {
-  const T = RACE_PLAN.taperWeeks, step = Math.floor((n - p.anchor) / 4);
-  const specific = clamp(p.specific[0] + step, p.specific[0], p.specific[1]);
-  const build = Math.min(clamp(p.build[0] + step, p.build[0], p.build[1]), n - T - specific - p.baseMin);
-  return { base: n - T - specific - build, build, specific, taper: T };
+  const taper = Math.min(RACE_PLAN.taperWeeks, n), specific = Math.max(0, Math.min(p.specific, n - taper));
+  const step = Math.floor((n - p.anchor) / 4);
+  const left = n - taper - specific;
+  // Too few weeks for the shortest build and base: base goes first, then build.
+  const build = left >= p.build[0] + p.baseMin ? Math.min(clamp(p.build[0] + step, p.build[0], p.build[1]), left - p.baseMin) : Math.min(p.build[0], left);
+  return { base: left - build, build, specific, taper };
 }
 
-/** Phase lengths for `n` weeks to the race (race week included): extra time into base; too little takes base, then build. */
+/**
+ * Phase lengths for `n` weeks to the race (race week included): the 8-week template (taper and specific) first, then build
+ * and base the rest; too few weeks shorten base first, then build. Under 8 weeks the plan takes the template's last weeks.
+ */
 export function phaseLengths(n: number, kind: RaceKind): PhaseLengths {
-  const p = RACE_PLAN.phases[kind];
-  if (n >= p.minWeeks) return lengthsAt(n, p);
-  const r = lengthsAt(p.minWeeks, p);
-  let cut = p.minWeeks - n;
-  for (const k of ["base", "build", "specific"] as const) { const c = Math.min(cut, r[k]); r[k] -= c; cut -= c; }
-  r.taper -= cut; // only when n is 1
-  return r;
+  return lengthsAt(n, RACE_PLAN.phases[kind]);
 }
 
 /** One phase per week, front to race: base…, build…, specific…, then "taper" × (taper − 1) and "race". */
@@ -275,6 +276,8 @@ export interface SkeletonInput {
   kind: RaceKind;
   /** Build in 2:1 blocks instead of 3:1 (shared/profile.ts). */
   careful?: boolean;
+  /** A 4:1 block may bring the road in phase (`raceChunks`). */
+  long?: boolean;
   race: { date: ISODate; distanceKm: number };
   /** The plan's first week (stored, or the first week projected when there is no plan yet): fixes the phase lengths. */
   planStart: ISODate;
@@ -363,7 +366,8 @@ export function projectSkeleton(input: SkeletonInput): Skeleton {
 
   const n = wipOf(input.firstWeek, race.date);
   if (n >= 1) {
-    const chunks = raceChunks(n, input.careful);
+    // B races before the template land on a lighter week (docs/decisions/fartlek-phased-road.md, 9).
+    const chunks = raceChunks(n, input.careful, input.long, input.others.filter((o) => o.date >= input.firstWeek && o.date < race.date).map((o) => n - Math.floor(daysBetween(input.firstWeek, o.date) / 7)));
     let cs = input.firstWeek;
     chunks.forEach((c, ci) => {
       const end = addDays(cs, c.weeks * 7 - 1);
@@ -509,13 +513,16 @@ export function weeksToReach(kind: RaceKind, weekKm: number, longKm: number, max
  * `weeksToRace` is too few, else null. Both, because the projection plans the long runs carefully and the count is rough: a road
  * the count says is long enough mostly gets there once its blocks are made.
  */
-export function reachOf(kind: RaceKind, weeks: { km: number | null; longKm: number | null }[], weeksToRace: number): Reach | null {
+export function reachOf(kind: RaceKind, weeks: { km: number | null; longKm: number | null }[], weeksToRace: number, planned = false): Reach | null {
   const need = RACE_PLAN.reach[kind];
   const peakKm = Math.max(0, ...weeks.map((w) => w.km ?? 0)), longKm = Math.max(0, ...weeks.map((w) => w.longKm ?? 0));
   if (peakKm >= need.weekKm && longKm >= need.longKm) return null;
   const first = weeks.find((w) => (w.km ?? 0) > 0);
   const weeksNeeded = weeksToReach(kind, first?.km ?? 0, first?.longKm ?? 0);
-  return weeksNeeded == null || weeksNeeded > weeksToRace ? { kind, peakKm, longKm, need, weeksNeeded } : null;
+  if (weeksNeeded == null || weeksNeeded > weeksToRace) return { kind, peakKm, longKm, need, weeksNeeded };
+  // Every week to the race is planned (the template is planned at once, docs/decisions/fartlek-phased-road.md): what the plan
+  // reaches is known, so a shortfall is said even where the rough count of weeks would have been enough; it names no week count.
+  return planned ? { kind, peakKm, longKm, need, weeksNeeded: null } : null;
 }
 
 /** The first week from which the race phase's sessions run (RACE_PHASE.weeks before the race, race week included). */

@@ -1,6 +1,6 @@
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import { COACH } from "./coach";
-import { daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, growthBase, longRun, NEXT, spikeMax, thresholdReps, whyOf, withinQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, rungIndex, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
+import { type Went, spiceWeek, daysAdvice, extraDaysOf, isTimed, type ExtraDays, type BackoffWhy, daysOf, type Shape as WeekShape, growthBase, longRun, NEXT, spikeMax, thresholdReps, whyOf, withinQuality, secondFromKm, thirdFromKm, subRungOf, shortRungOf, rungIndex, type PastWeek, type Suggestion, type SuggestItem, type Thr, type Try, type TryId, type WeekEval, type WeekSeed, type WeekState } from "./nextweek";
 import { stridesOf, type StepRefs } from "./steps";
 import type { Threshold } from "./types";
 import { TAPER, tune } from "./tuning";
@@ -105,6 +105,8 @@ export interface BlockSeed {
   backKm?: number | null;
   /** Other races in the weeks (B races, A races other than `race`): each week holding one is a B race week. */
   otherRaces?: { date: ISODate; distanceKm?: number }[];
+  /** C races in the weeks (docs/decisions/fartlek-phased-road.md, step 7): each is the week's key session; no taper, no recovery. */
+  cRaces?: { date: ISODate; distanceKm: number }[];
   /**
    * A marathon plan's long-run track (RACE_PLAN.track): the race and the other races on its road, so each week knows whether it
    * is on the track, what its long run is aimed at and how many km carry it. Absent: no track (a half, a block outside a plan).
@@ -112,6 +114,10 @@ export interface BlockSeed {
   track?: { raceDate: ISODate; others: OtherRun[]; heavy?: ISODate[] } | null;
   /** A marathon plan's build phase starts this week: build weeks from it may give the long run RACE_PLAN.marathonLongShare. */
   longShareFrom?: ISODate | null;
+  /** An A race plan's first build week, marathon or half (docs/decisions/fartlek-phased-road.md, step 5): VO2 every other build week from here, base rotation before it. */
+  buildFrom?: ISODate | null;
+  /** Base rotates its quality (`BASE_ROTATION`): set by the app for every runner; left out, the ladder alone (the engine's own tests). */
+  rotate?: boolean;
   /** The runner's cap on a build week's km for the race the weeks lead to (docs/decisions/fartlek-long-run-ceiling.md). */
   capKm?: number | null;
   /**
@@ -144,7 +150,10 @@ export const doneKmOf = (seed: Pick<BlockSeed, "done">) => r1((seed.done?.items 
 export const withDone = (seed: BlockSeed, i: number, items: SuggestItem[]): SuggestItem[] =>
   i === 0 && seed.done ? [...seed.done.items, ...items.filter((it) => it.date >= seed.done!.before)].sort((a, b) => a.date.localeCompare(b.date)) : items;
 
-export interface PlannedWeek { weekStart: ISODate; lighter: boolean; role: WeekRole; reentry: boolean; cap: number; /** The km the week was asked to have (its sessions may add up to less when the days can't hold them). */ targetKm: number; items: SuggestItem[] }
+export interface PlannedWeek { weekStart: ISODate; lighter: boolean; role: WeekRole; reentry: boolean; cap: number; /** The km the week was asked to have (its sessions may add up to less when the days can't hold them). */ targetKm: number; items: SuggestItem[];
+  /** Key sessions the week dropped by the priority list, and why (`Went`); left out when none went. */
+  went?: Went }
+
 export interface BlockWeekEval extends WeekEval { weekStart: ISODate; lighter: boolean; role: WeekRole }
 export interface BlockEval {
   weeks: BlockWeekEval[];
@@ -207,19 +216,29 @@ export const isBuild = (seed: BlockSeed, i: number) => roleOf(seed, i) === "buil
 /** A block of a race plan: its length and what it is (counted back from the race, docs/decisions/fartlek-race-blocks.md). */
 export interface RaceChunk { weeks: number; kind: "inPhase" | "build" | "peak" | "taper"; roles: WeekRole[] }
 
+/** The weeks of the 8-week template (taper and specific) and the block that leads into it: 10 weeks out and nearer. */
+export const TEMPLATE_LEAD_WEEKS = 10;
+
 /**
- * The blocks from the start week to an A race `weeks` away (the race week included), counted back in 4-week blocks:
- * the last is the taper (0:2: the taper week and the race week, or the race week alone), the ones before it build
- * (3:1, the lighter week 3 weeks out, so the form peak is the build block just before it), and what is left at the
- * front a shorter block that puts the runner in phase (2:1, 1:1, or one base week). docs/decisions/fartlek-peak-week.md.
+ * The blocks from the start week to an A race `weeks` away (the race week included), counted back from the race
+ * (docs/decisions/fartlek-phased-road.md): the taper (0:2: the taper week and the race week, or the race week alone),
+ * the form peak 3:1 (the lighter week 3 weeks out) and the block that starts 10 weeks out (3:1, the lighter week 7 out),
+ * the same for every runner. Started inside them, the plan takes their last weeks (docs/decisions/fartlek-peak-week.md).
+ * Before them the runner's own rhythm (3:1, careful 2:1), counted from the start week and not from the race, so a missed
+ * week in base moves no lighter week; only the block or two before the one 10 weeks out are stretched or shortened to
+ * land in phase (`beforeTemplate`).
+ *
+ * A B race before the block 10 weeks out (`bWips`: its weeks out, the A race week = 1) splits those weeks: the blocks up to it
+ * are fitted the same way so its week is their last lighter week, and the weeks after it are fitted again to land in phase
+ * (docs/decisions/fartlek-phased-road.md, 9). Its recovery counts inside the block after it. A B race inside the last 10 weeks
+ * moves nothing: it takes that week's template session.
  */
-export function raceChunks(weeks: number, careful = false): RaceChunk[] {
-  const taperLen = Math.min(2, weeks);
+export function raceChunks(weeks: number, careful = false, long = false, bWips: number[] = []): RaceChunk[] {
+  const tail = Math.min(weeks, TEMPLATE_LEAD_WEEKS);
+  const taperLen = Math.min(2, tail);
   const chunks: RaceChunk[] = [{ weeks: taperLen, kind: "taper", roles: taperLen >= 2 ? ["taper", "race"] : ["race"] }];
-  let left = weeks - taperLen;
-  // A careful runner (shared/profile.ts) builds in 2:1 blocks, everyone else in 3:1.
-  const len = careful ? 3 : 4;
-  while (left >= len) { chunks.unshift({ weeks: len, kind: "build", roles: [...Array<WeekRole>(len - 1).fill("build"), "lighter"] }); left -= len; }
+  let left = tail - taperLen;
+  while (left >= 4) { chunks.unshift({ weeks: 4, kind: "build", roles: ["build", "build", "build", "lighter"] }); left -= 4; }
   if (left > 0) {
     // What is left, right before the taper when no block fits: no lighter week unless it has three weeks to build in.
     const roles: WeekRole[] = left === 1 || (left === 2 && chunks.length === 1) ? Array<WeekRole>(left).fill("build") : [...Array<WeekRole>(left - 1).fill("build"), "lighter"];
@@ -227,7 +246,66 @@ export function raceChunks(weeks: number, careful = false): RaceChunk[] {
   }
   // The form peak: the build block that ends in the lighter week before the taper.
   if (chunks.length > 1 && chunks[chunks.length - 2].kind === "build") chunks[chunks.length - 2].kind = "peak";
-  return chunks;
+  if (weeks <= tail) return chunks;
+  // The weeks before the template, cut after each B race week in them (its index from the start). A B race too close to the
+  // start or to the B race before it for a block to end on it (1 or 2 weeks: never 1:1) is not fitted: its week is a race week
+  // wherever it falls, as before.
+  const before = weeks - tail;
+  const cuts = [...new Set(bWips.map((w) => weeks - w).filter((i) => i >= 0 && i < before - 1))].sort((a, b) => a - b);
+  let from = 0;
+  const parts: RaceChunk[] = [];
+  for (const i of [...cuts, before - 1]) {
+    const part = beforeTemplate(i + 1 - from, careful, long);
+    if (i < before - 1 && part.at(-1)!.roles.at(-1) !== "lighter") continue;
+    parts.push(...part);
+    from = i + 1;
+  }
+  const all = [...parts, ...chunks];
+  // Build weeks no block could use build on into the block after them (at most 2 + 4 weeks, BLOCK.maxEditWeeks).
+  for (let k = 0; k < all.length - 1; k++) {
+    if (!all[k].roles.includes("lighter")) all.splice(k, 2, { weeks: all[k].weeks + all[k + 1].weeks, kind: all[k + 1].kind, roles: [...all[k].roles, ...all[k + 1].roles] });
+  }
+  return all;
+}
+
+/**
+ * The blocks before the one that starts 10 weeks out: the runner's own rhythm (3:1, careful 2:1), then one or two
+ * blocks (three if need be) that land in phase: 2:1, 3:1, or 4:1 when `long` (the runner is offered 4:1, `rhythmsFor`),
+ * never for a careful runner, never 1:1. Of the splits that land, the one with the most build weeks (fewest blocks),
+ * then the one that keeps the runner's rhythm longest. Weeks no split can use (1 or 2, or 5 with only 2:1 and 3:1) are
+ * build weeks at the front (`raceChunks` puts them in the block after them), building on into the template (decided in
+ * chat, 2026-12-20).
+ */
+export function beforeTemplate(weeks: number, careful = false, long = false): RaceChunk[] {
+  const own = careful ? 3 : 4;
+  const fit = !careful && long ? [5, 4, 3] : [4, 3];
+  const block = (n: number, kind: RaceChunk["kind"]): RaceChunk => ({ weeks: n, kind, roles: [...Array<WeekRole>(n - 1).fill("build"), "lighter"] });
+  // `n` weeks as `m` blocks of the fit lengths, longest first; null when they don't add up.
+  const fills = (n: number, m: number): number[] | null => {
+    if (m === 0) return n === 0 ? [] : null;
+    for (const f of fit) if (f <= n) { const rest = fills(n - f, m - 1); if (rest) return [f, ...rest]; }
+    return null;
+  };
+  for (let front = 0; front <= 2; front++) {
+    for (const maxFit of [2, 3]) {
+      let best: { own: number; fit: number[] } | null = null;
+      for (let k = Math.floor((weeks - front) / own); k >= 0; k--) {
+        const left = weeks - front - k * own;
+        for (let m = 0; m <= maxFit; m++) {
+          const f = fills(left, m);
+          if (!f) continue;
+          if (!best || k + f.length < best.own + best.fit.length) best = { own: k, fit: f };
+          break;
+        }
+      }
+      if (best) return [
+        ...(front ? [{ weeks: front, kind: "inPhase" as const, roles: Array<WeekRole>(front).fill("build") }] : []),
+        ...Array.from({ length: best.own }, () => block(own, "build")),
+        ...best.fit.map((n) => block(n, "inPhase")),
+      ];
+    }
+  }
+  return [{ weeks, kind: "inPhase", roles: Array<WeekRole>(weeks).fill("build") }];
 }
 
 /**
@@ -235,9 +313,15 @@ export function raceChunks(weeks: number, careful = false): RaceChunk[] {
  * three builds) and only its own week is a race week, a mini-taper with no taper week before it. A tired start
  * makes a first build week lighter.
  */
-export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = false, careful = false): WeekRole[] {
-  const roles: WeekRole[] = priority === "A" ? raceChunks(weeks, careful).flatMap((c) => c.roles)
-    : Array.from({ length: weeks }, (_, i) => (i === weeks - 1 ? "race" : (i + 1) % (careful ? 3 : 4) === 0 ? "lighter" : "build"));
+export function raceRoles(weeks: number, priority: "A" | "B", lighterFirst = false, careful = false, long = false, bWips: number[] = []): WeekRole[] {
+  // A B race lands on a lighter week (docs/decisions/fartlek-phased-road.md, step 7): the blocks up to it are fitted as before the
+  // template, and the last block's lighter week is the race week, with its mini-taper and no taper week before it.
+  const bRoles = (): WeekRole[] => {
+    const roles = beforeTemplate(weeks, careful, long).flatMap((c) => c.roles);
+    roles[roles.length - 1] = "race";
+    return roles;
+  };
+  const roles: WeekRole[] = priority === "A" ? raceChunks(weeks, careful, long, bWips).flatMap((c) => c.roles) : bRoles();
   if (lighterFirst && roles[0] === "build") roles[0] = "lighter";
   return roles;
 }
@@ -280,7 +364,15 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
   const track = trackOf(seed);
   const dayOf = (d: ISODate) => (rec ? daysBetween(rec.date, d) : -1);
   let recStarted = false;
-  return vols.map((v, i) => {
+  // The build week before, as planned: its items can come to less than its target (capped easy runs, a held session).
+  let before: { km: number; role: WeekRole; away: boolean } | null = null;
+  return vols.map((planned, i) => {
+    // A lighter week is never bigger than the build week before it as planned (its items), not only its target: the target of
+    // the pre-taper lighter week of a high-volume half runner came from a build week that could not reach its own (`lighterUp`).
+    // The taper week after it no bigger than it either, so the lower lighter week doesn't leave the taper above it (`taperUp`).
+    const capped = (planned.role === "lighter" && before?.role === "build") || (planned.role === "taper" && before?.role === "lighter");
+    const cap = capped && before && !before.away && before.km > 0 ? floorHalf(before.km) : Infinity;
+    const v = planned.km > cap ? { ...planned, km: cap, ...(planned.fullKm != null ? { fullKm: Math.min(planned.fullKm, cap) } : {}) } : planned;
     const plain = weekSeedOf(seed, i, 0, 0, [], false);
     // Known absence (docs/decisions/fartlek-life-calendar.md): the week's run days and long-run day as the periods leave them.
     const aw = seed.away?.[i] ?? null;
@@ -330,7 +422,9 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     const nQuality = fitted.thr.length + (fitted.sub ? 1 : 0) + (fitted.short ? 1 : 0) + fitted.extra.length;
     // No faster finish when the quality session has to follow the long run (the governor's `mayFollowLong` wants it all easy).
     const tempo = shape.tempo && !v.lighter && thr.length === 1 && !fitted.sub && !phase && roomBesideLong(wd.slots.map(weekday), weekday(wd.longDay)) ? seed.tempoPace : null;
-    const shapeOf = (km: number, long: number | null, quality: boolean): WeekShape => ({ km, longKm: long, tempo, ...(small && activeStyle().quality.small === "fartlek" ? { fartlek: true } : {}),
+    // Every other build week in base and build the long run comes with spice offers (docs/decisions/fartlek-phased-road.md, step 6).
+    const spice = seed.rotate && v.role === "build" && !v.lighter && !phase && !tempo && seed.tempoPace && spiceWeek(ws.weekStart) ? seed.tempoPace : null;
+    const shapeOf = (km: number, long: number | null, quality: boolean): WeekShape => ({ km, longKm: long, tempo, ...(spice ? { spice } : {}), ...(small && activeStyle().quality.small === "fartlek" ? { fartlek: true } : {}),
       ...(quality ? fitted : { thr: [], sub: null, short: null, extra: [] }),
       maxKm, qualityMaxKm: long != null && quality && nQuality ? Math.max(NEXT.easyMinKm, (km - long) / nQuality) : null, ...strides, ...(phased && !thrGated ? { phase: phased } : {}) });
     const whole = aw && (!aw.runDays.length || v.km <= 0) ? [] : awayFit(build(runDays === ws.runDays ? ws : { ...ws, runDays }, shapeOf(v.km, longKm, true)), aw);
@@ -353,13 +447,23 @@ function weeksFor(seed: BlockSeed, shape: Shape, kms?: number[]): PlannedWeek[] 
     }
     let items = seed.race ? aroundRace(built, seed.race.date, ws.weekStart) : built;
     for (const o of seed.otherRaces ?? []) if (o.date >= ws.weekStart && o.date <= last) items = aroundRace(items, o.date, ws.weekStart);
+    for (const o of seed.cRaces ?? []) if (o.date >= ws.weekStart && o.date <= last) items = asKeySession(items, o.date);
     items = gateAfterRace(items, rec, row);
     longest = Math.max(longest, ...items.filter((it) => it.type === "long").map((it) => it.km));
     any = Math.max(any, ...items.filter(isRun).map((it) => it.km));
     // A marathon plan's other race is a run of its distance: a half on the way counts as a long run done.
     if (track) for (const o of seed.otherRaces ?? []) if (o.distanceKm != null && o.date >= ws.weekStart && o.date <= last) { longest = Math.max(longest, o.distanceKm); any = Math.max(any, o.distanceKm); }
+    // What went by the priority list, and why (docs/decisions/fartlek-phased-road.md, 6): the plan says so in one line.
+    const gone: Went["sessions"] = [];
+    if (aw && items.some(isRun)) {
+      const hadQuality = q.thr.length > 0 || !!q.sub || !!q.short || q.extra.length > 0 || (q.phased?.quality.length ?? 0) > 0;
+      if (!items.some((it) => it.type === "long")) gone.push("long");
+      if (hadQuality && !items.some((it) => it.type === "threshold")) gone.push("quality");
+    } else if (q.went) gone.push(q.went);
+    const went: Went | null = gone.length ? { sessions: gone, why: aw ? "away" : "runDays", phase: !!phase, days: wd.slots.length } : null;
+    before = { km: weekKm(items), role: v.role, away: !!aw };
     // A key-sessions week's target is what its two sessions come to.
-    return { weekStart: ws.weekStart, lighter: v.lighter, role: v.role, reentry: v.reentry, cap: v.cap, targetKm: aw?.keyOnly ? r1(weekKm(items)) : v.km, items };
+    return { weekStart: ws.weekStart, lighter: v.lighter, role: v.role, reentry: v.reentry, cap: v.cap, targetKm: aw?.keyOnly ? r1(weekKm(items)) : v.km, items, ...(went ? { went } : {}) };
   });
 }
 
@@ -409,6 +513,16 @@ function aroundRace(items: SuggestItem[], race: ISODate, weekStart: ISODate): Su
     out.push(it);
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * A C race is the week's key session (docs/decisions/fartlek-phased-road.md, step 7): it takes the race day and the week's quality
+ * session (the first, a race-phase one included); the long run, the rest of the week and the blocks stay as they are.
+ */
+function asKeySession(items: SuggestItem[], race: ISODate): SuggestItem[] {
+  const out = items.filter((it) => it.date !== race);
+  const q = out.findIndex((it) => it.type === "threshold");
+  return q >= 0 ? out.filter((_, i) => i !== q) : out;
 }
 
 const easyOf = (it: SuggestItem): SuggestItem => ({ date: it.date, type: "easy", km: it.km, durationMin: null, steps: null });
@@ -717,6 +831,7 @@ export function weekAsBlock(seed: WeekSeed): BlockSeed {
     longestKm: seed.longestKm, rung: seed.rung, subRung: seed.subRung, shortRung: seed.shortRung, tempoPace: seed.tempoPace ?? null, firstWeekMax: null,
     fixedKm: [seed.targetKm ?? null],
     ...(seed.phase ? { phase: seed.phase } : {}),
+    ...(seed.buildFrom ? { buildFrom: seed.buildFrom } : {}), ...(seed.rotate ? { rotate: true } : {}),
     // A recovery week due takes over from a lighter week due (docs/decisions/fartlek-post-race-recovery.md).
     ...(seed.recovery ? { recovery: seed.recovery, ...(recoveryRoles(seed.recovery, seed.weekStart, 1)[0] ? { roles: ["recovery"] as WeekRole[] } : {}) } : {}),
   };
@@ -766,6 +881,6 @@ export function asWeekSuggestion(seed: WeekSeed, s: BlockSuggestion, clipped?: {
   }
   return {
     items: w.items, targetKm: w.targetKm, eval: e, tries, chosen: s.chosen === "tempo" && !tempoUsed ? idOf("volume") : idOf(s.chosen),
-    before: { km: r1(seed.kmBefore.at(-1) ?? 0), tsb: r1(seed.ctl - seed.atl) }, why,
+    before: { km: r1(seed.kmBefore.at(-1) ?? 0), tsb: r1(seed.ctl - seed.atl) }, why: w.went ? { ...why, went: w.went } : why,
   };
 }
