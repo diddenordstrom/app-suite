@@ -81,7 +81,7 @@ function WeekBars({ bars, height, yFormat, aria, signedAxis = false, cap, refLin
             {refLine && (
               <g>
                 <line x1={m.l} x2={width - m.r} y1={sy(refLine.y)} y2={sy(refLine.y)} stroke={AXIS} strokeDasharray="4 3" />
-                <text x={width - m.r} y={sy(refLine.y) - 3} textAnchor="end" fontSize={11} fill={AXIS}>{refLine.label}</text>
+                <text x={m.l + 4} y={sy(refLine.y) + 12} textAnchor="start" fontSize={11} fill={AXIS}>{refLine.label}</text>
               </g>
             )}
             {bars.map((b, i) => {
@@ -220,7 +220,7 @@ export function MonotonyCard({ data }: { data: TrendsData }) {
     <ChartCard data-tour="trends-monotony" title={t("rhythm.mono.title")} sub={t("rhythm.mono.sub")} info={info} headline={headline}>
       <div className="flex flex-col gap-4">
         {cur && <DayBars week={cur} />}
-        <WeekBars bars={bars} height={150} cap={MONO_CAP} yFormat={(v) => num(v, 0)} refLine={{ y: FOSTER, label: t("rhythm.mono.ref") }}
+        <WeekBars bars={bars} height={150} cap={MONO_CAP} yFormat={(v) => num(v, 1)} refLine={{ y: FOSTER, label: t("rhythm.mono.ref") }}
           aria={t("rhythm.mono.aria", { n: weeks.length })}
           legend={[{ label: t("rhythm.mono.monotony"), color: "var(--metric-cost)" }, { label: t("rhythm.mono.now"), color: "var(--signature)", ring: true }]} />
       </div>
