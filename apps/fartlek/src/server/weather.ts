@@ -2,9 +2,13 @@ import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import * as t from "./db/schema";
+import * as repo from "./repo";
 import { getFit } from "./repo";
 import { body, router } from "./routes/util";
 import { fitPlace, type FitPlace } from "./providers/fit";
+import { ctxFor } from "./analysis";
+import { daysBetween, type ISODate } from "../shared/dates";
+import { matchCatalog } from "../shared/racecatalog";
 import { summarizeWeather, weatherSamples, type WeatherHour, type WeatherSample, type WeatherSummary } from "../shared/weather";
 
 /*
@@ -71,6 +75,54 @@ export async function fetchRunWeather(config: Config, place: FitPlace, fetchFn: 
   if (!samples.length || samples.every((s) => s.temp == null)) return null;
   return { summary: summarizeWeather(hours, samples, startS, endS), samples, source };
 }
+
+/** The race-day window for the fuel calculator: these local hours, and a forecast this close to the race. */
+export const RACE_WEATHER = { fromHour: 10, toHour: 13, forecastDays: 14, cacheMs: 6 * 3600_000, cacheMax: 200 };
+
+export interface RaceDayWeather { tempC: number; dewC: number | null; source: "forecast" | "lastYear"; city: string; /** The race day. */ date: ISODate }
+
+/** The same calendar day a year earlier (29 February becomes 28 February). */
+export const yearBefore = (d: ISODate): ISODate => {
+  const y = Number(d.slice(0, 4)) - 1;
+  const md = d.slice(5);
+  return `${y}-${md === "02-29" ? "02-28" : md}` as ISODate;
+};
+
+const raceCache = new Map<string, { at: number; value: RaceDayWeather | null }>();
+
+/**
+ * The mean temperature and dew point over 10–13 local time on a race day, at the city's coordinates (never the
+ * runner's position). A race at most 14 days away uses the forecast for that day, a later one the archive for the same
+ * day a year earlier. Cached in memory for a few hours per place and day; nothing is stored.
+ */
+export async function raceDayWeather(config: Config, city: { name: string; lat: number; lon: number }, date: ISODate, today: ISODate, fetchFn: FetchFn = fetch, now = Date.now()): Promise<RaceDayWeather | null> {
+  const forecast = daysBetween(today, date) <= RACE_WEATHER.forecastDays;
+  const day = forecast ? date : yearBefore(date);
+  const key = `${coarse(city.lat)},${coarse(city.lon)},${day},${forecast}`;
+  const hit = raceCache.get(key);
+  if (hit && now - hit.at < RACE_WEATHER.cacheMs) return hit.value && { ...hit.value, city: city.name, date };
+  const q = new URLSearchParams({
+    latitude: coarse(city.lat), longitude: coarse(city.lon), start_date: day, end_date: day,
+    hourly: "temperature_2m,dew_point_2m", timeformat: "unixtime", timezone: "auto",
+  });
+  const r = await fetchFn(`${forecast ? `${config.weather.forecastUrl}/v1/forecast` : `${config.weather.archiveUrl}/v1/archive`}?${q}`, { headers: { Accept: "application/json" } });
+  const body = await r.json().catch(() => null) as { utc_offset_seconds?: number } | null;
+  if (!r.ok) throw new Error(`Open-Meteo: ${(body as { reason?: string } | null)?.reason ?? `HTTP ${r.status}`}`);
+  const offset = typeof body?.utc_offset_seconds === "number" ? body.utc_offset_seconds : 0;
+  const hours = parseHours(body).filter((h) => {
+    const local = new Date((h.t + offset) * 1000).getUTCHours();
+    return local >= RACE_WEATHER.fromHour && local <= RACE_WEATHER.toHour;
+  });
+  const mean = (vs: (number | null)[]) => { const v = vs.filter((x): x is number => x != null); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : null; };
+  const temp = mean(hours.map((h) => h.temp));
+  const dew = mean(hours.map((h) => h.dew));
+  const value: RaceDayWeather | null = temp == null ? null : { tempC: Math.round(temp * 10) / 10, dewC: dew == null ? null : Math.round(dew * 10) / 10, source: forecast ? "forecast" : "lastYear", city: city.name, date };
+  if (raceCache.size >= RACE_WEATHER.cacheMax) raceCache.clear();
+  raceCache.set(key, { at: now, value });
+  return value;
+}
+
+export type FuelWeatherReason = "off" | "norace" | "nomatch" | "past" | "none" | "error";
 
 /** Whether this user's runs get weather: turned on in Connections, and not the demo. */
 export function weatherOn(db: Db, config: Config, userId: number): boolean {
@@ -179,6 +231,29 @@ export function weatherRoutes(db: Db, config: Config, fetchFn?: FetchFn) {
   };
 
   r.get("/weather", (c) => c.json(status(c.get("user").id)));
+
+  /**
+   * The weather on a race day for the fuel calculator's homemade mix (docs/decisions/fartlek-calculators.md): only for
+   * a runner who has weather turned on, for a race in the catalogue (by distance and name), and at the catalogue
+   * city's coordinates, never the runner's own position.
+   */
+  r.get("/fuel/weather", async (c) => {
+    const userId = c.get("user").id;
+    const none = (reason: FuelWeatherReason) => c.json({ weather: null, reason });
+    if (!weatherOn(db, config, userId)) return none("off");
+    const race = repo.listRaces(db, userId).find((x) => x.id === Number(c.req.query("raceId")));
+    if (!race) return none("norace");
+    const city = matchCatalog(race.name, race.distanceKm);
+    if (!city) return none("nomatch");
+    const today = ctxFor(db, userId).today;
+    if (race.date < today) return none("past");
+    try {
+      const weather = await raceDayWeather(config, { name: city.city, lat: city.lat, lon: city.lon }, race.date, today, fetchFn);
+      return weather ? c.json({ weather, race: city.name }) : none("none");
+    } catch {
+      return none("error");
+    }
+  });
 
   r.put("/weather", async (c) => {
     if (!available) return c.json({ error: "Not available in the demo" }, 403);
