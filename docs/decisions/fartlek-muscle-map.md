@@ -8,7 +8,7 @@ updated: 2026-12-21
 
 # Fartlek muscle map
 
-Asked for by the user on 2026-12-21, after a 3D mannequin was mocked: show which muscles a gym session trained, later as graphs and suggestions. The mock is frozen for now; the data comes first. Part of the [gym module](fartlek-gym-module.md).
+Asked for by the user on 2026-12-21, after a 3D mannequin was mocked: show which muscles a gym session trained, later as graphs and suggestions. Part of the [gym module](fartlek-gym-module.md).
 
 ## Where the tags come from
 
@@ -38,11 +38,20 @@ Asked for by the user on 2026-12-21, after a 3D mannequin was mocked: show which
 - **2D everywhere else**: small before a session, in the history and in the statistics. Drawn from the same model as the 3D, so groups and colours always match. The colours are tokens of their own (`--muscle-0` to `--muscle-3`): lavender to the warm effort colour, not the signature, which [means "now" and "you"](fartlek-colour-roles.md).
 - **A Garmin gym activity with no logged sets gets no map**, since what it trained is unknown.
 
+## The 3D body
+
+- **What it is:** a MakeHuman body (CC0) of about 26,000 triangles, drawn with three.js. Everything is in [`client/body3d/`](../../apps/fartlek/src/client/body3d/body.ts): the mesh (`body.bin`), which muscle or head each point belongs to (`parts.webp`), and how far it bulges and where it turns into tendon (`relief.webp`).
+- **2D until it is ready, and if it can't be.** The body and three.js are about 1.1 MB (roughly 0.65 MB once the script is compressed), so they load only on the done page, never in the app's offline cache. Offline, without WebGL or after a failed load, the 2D map stays and nothing is said about it. It draws only while something moves and it is on screen.
+- **Turning:** a sideways drag turns it, up and down still scrolls the page; front, back and spin are buttons. Picking a muscle in the list turns the body to it. Reduced motion skips the sweep and the turning.
+- **Fibres follow anatomy, muscle by muscle** ([`fibres.ts`](../../apps/fartlek/src/client/body3d/fibres.ts)). Front thigh, back thigh, calf and triceps are split into their heads. Checked against sources: the straight thigh muscle is feathered, the inner one gathers at the kneecap, the shoulder gathers on the outside of the upper arm, and the outer abdominal muscle runs down and forward. The angles, and how the heads of the calf and triceps lean, are common textbook knowledge we have not sourced; the middle shoulder's many small feathers are left out.
+- **Attachments pale into tendon**, strand by strand: breastbone, the bands of the abdominals, knee, Achilles, spine. Placed by eye. Kept faint, and fainter still on a rested muscle, since the colour must still say how much was trained. `TENDON` in `body.ts` sets the strength (0 turns it off).
+- **Heads share their muscle's colour:** the data doesn't tell the inner thigh head from the outer.
+
 ## Build order
 
 1. Tags and counting (built 2026-12-21, no UI yet).
 2. The 2D map in the history and on the done page (built 2026-12-21: [`musclemap.tsx`](../../apps/fartlek/src/client/musclemap.tsx), outlines traced from the 3D model in [`bodyart.ts`](../../apps/fartlek/src/client/bodyart.ts)).
-3. The 3D map on the done page.
+3. The 3D map on the done page (built 2026-12-21, see [below](#the-3d-body)).
 4. Weekly sets per muscle, with graphs.
 5. Suggestions, as an extension of the gaps the gym tab already offers. Sessions generated from per-muscle recovery stay [passed over](fartlek-gym-module.md#open-questions).
 
@@ -56,4 +65,5 @@ Asked for by the user on 2026-12-21, after a 3D mannequin was mocked: show which
 
 - The small map before a session.
 - How running loads the muscles: the mock's numbers for a run are made up, and there is no model yet.
-- The 3D body: fibre directions are simplified (front thigh, calves, triceps, shoulders, abs), and there is only a male model.
+- The 3D body: there is only a male model.
+- Not tried on a real phone yet: loading time, battery and how turning the body feels next to scrolling.
