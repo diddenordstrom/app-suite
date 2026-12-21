@@ -3,7 +3,7 @@ title: "Fartlek: a sick mode and a minimum week, so a missed week doesn't feel l
 summary: Partly built (the pause flow for illness and injury). A "Jag är sjuk" button any day asks how ill the runner is (above or below the neck), recommends rest or walks, re-plans the race at once and says honestly what the week costs; every week gets a low floor that counts as done, and a walk may stand in for a zone 2 run as done but not as load; a followed plan is still celebrated, a miss is shown neutral
 type: decision
 status: accepted
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 # Fartlek: a sick mode and a minimum week
@@ -66,7 +66,7 @@ Scales the runner answers become four words, each stored as the number the engin
 
 | Scale | Words | Stored as | Why those numbers |
 |---|---|---|---|
-| Pain | Inget, Lite, Ont, Kan inte springa | 0, 3, 5, 8 | the pain signal counts from 5, the veto and the injury limit from 8 |
+| Pain (check-in, after "Ja" on "Ont någonstans?") | Märks knappt, Känns när jag springer, Ändrar hur jag springer, Kan inte springa | 2, 4, 6, 8 | the pain signal and the three-day injury limit count from 5, the veto and the one-day limit from 8 |
 | Soreness (check-in) | Ingen, Stel, Öm, Mycket öm | 1, 2, 3, 5 | today's form deducts from 3 |
 | Effort (sRPE) | Lätt, Lagom, Hårt, Max | 3, 5, 8, 10 | the anchors `rpeIntensity` in [load.ts](../../apps/fartlek/src/shared/load.ts) is written for |
 | Last third | Tom, Seg, Okej, Stark | 2, 4, 7, 10 | |
@@ -77,6 +77,10 @@ Scales the runner answers become four words, each stored as the number the engin
 **The check-in is one tap.** It opens on "Som vanligt"; "Något känns" unfolds soreness and pain, and weight is a quiet "Lägg till vikt". Skipping the check-in costs nothing: today's form is computed without it. After a run only effort is asked by default; the last third, stomach and pain sit behind "Mer". This follows the [three-question test](fartlek-roadmap.md#the-test-for-every-new-feature).
 
 **Pain moves into the check-in.** Pain is logged per run today, which an injured runner who doesn't run never reaches. The check-in gets "Ont någonstans?" beside soreness: yes asks where and how much, and the answer goes to the pain log, not to soreness. The same four choices are offered after a run.
+
+*Changed on 2026-12-21:* the pain words were first Inget, Lite, Ont, Kan inte springa (0, 3, 5, 8). They now describe what the pain does to running, which is easier to answer the same way each day; "Inget" is gone because "Nej" already says it. From "Ändrar hur jag springer" a day counts toward the injury limit (three such days in seven offer injury mode); "Kan inte springa" offers it at once. Each choice shows what it does to the plan and the number behind it. The injury mode's daily question on Idag still uses the old words (see Open).
+
+**Three questions (pain in the check-in).** 1. It teaches: each level says what it does to the plan, with the number (2, 4, 6, 8 of 10). 2. Ignoring it costs nothing: "Nej" is enough, the row can be skipped, and nothing in the plan changes in the check-in; a later injury offer always has "Det är inget". 3. Works without it: a check-in with no answer is saved as before.
 
 ### The Plan view shows pauses too
 
@@ -114,10 +118,13 @@ The pause flow for illness, the first slice:
 - **The way back** is counted from the answers since the pause began: the first day at Lite or less is "Smärtfri i vardagen", the next ones the pain-free walk, and after three days in a row the test jog is offered. "Det gick bra" ends the pause and the sessions from today come back; "Det gjorde ont" logs Ont and the way starts over. A day not answered breaks the row.
 - **Not built:** the first week back at 70 % (the restored sessions come back as they were planned), the floor, and the alternatives as planned sessions in the week.
 
-Still to build: no energy and the floor, the streak, the word scales and pain in the check-in, the computed race text, and the bands in Plan's week and month views.
+**Pain and soreness as words in the check-in (built 2026-12-21):** "Ont någonstans?" in the check-in writes one pain-log entry for the day (no run attached), replaced when the runner checks in again the same day; "Nej" removes it. Soreness is the four words above.
+
+Still to build: no energy and the floor, the streak, the one-tap check-in ("Som vanligt"), the word scales after a run, the computed race text, and the bands in Plan's week and month views.
 
 ## Open
 
+- **One pain scale on Idag.** Injury mode's "Hur känns det idag?" still asks Inget, Lite, Ont, Kan inte springa (0, 3, 5, 8), and the way back counts "Lite or less". Move it to the check-in's words with a pain-free first choice, or keep a separate scale for days without running.
 - **The form curve over-punishes a break.** The 42-day fitness falls about 30 % in two weeks, far more than real fitness does ([real life in the matrix](fartlek-edge-life.md)), so a sick week looks like a collapse on the chart. Fix the model, or show the drop differently during and after sick mode.
 - **The floor's size.** How low, per runner, and whether it is a number of minutes or sessions.
 
