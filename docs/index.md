@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-21 · decision · Fartlek: the fuel timeline folds while scrolling ([log/2026-12.md](log/2026-12.md))
 - 2026-12-21 · decision · Fartlek: "From a race" calculator ([log/2026-12.md](log/2026-12.md))
 - 2026-12-21 · decision · Fartlek: homemade mix tab in the fuel calculator ([log/2026-12.md](log/2026-12.md))
 - 2026-12-21 · decision · Fartlek: fuel calculator with own station km, gel snap toggle and a timeline ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-21 · decision · Fartlek: tab bar named for view transitions only while one runs ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: ramp, weekly variation and distribution ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: pace zones and running power ([log/2026-12.md](log/2026-12.md))
-- 2026-12-20 · decision · "Vem är Fartlek för?" on the landing page ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
