@@ -6,6 +6,8 @@ import { fmtDay } from "../bits";
 import { locale, t } from "../i18n";
 import { exName, loadDraft, saveDraft, setsText, useOutbox } from "../gymlog";
 import { GymHeader } from "../gymroutine";
+import { MuscleMap } from "../musclemap";
+import type { OwnExercise } from "@/shared/gym";
 import type { GymSessionFull, GymSummary } from "@/shared/gymplan";
 
 const cap = (x: string) => x.charAt(0).toLocaleUpperCase(locale) + x.slice(1);
@@ -58,6 +60,7 @@ export function GymHistory() {
 
 function SessionDetail({ id }: { id: number }) {
   const { data } = useApi<GymSessionFull>(`/gym/sessions/${id}`);
+  const { data: own } = useApi<OwnExercise[]>("/gym/exercises");
   const navigate = useNavigate();
   if (!data) return <div className="px-4 pb-3"><Spinner /></div>;
   // "Run again": the session as today's plan. A session in progress is only thrown away after asking.
@@ -77,6 +80,7 @@ function SessionDetail({ id }: { id: number }) {
           );
         })}
       </ul>
+      {own && <MuscleMap entries={data.entries} own={own} />}
       <div className="flex gap-2">
         <Button variant="outline" className="h-10 flex-1" onClick={again}>{t("gym.repeat")}</Button>
         {data.activityId && <Link to={`/activities/${encodeURIComponent(data.activityId)}`} className="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm">{t("gym.garminActivity")} →</Link>}

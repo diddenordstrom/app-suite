@@ -23,6 +23,12 @@ describe("muscle tags", () => {
   });
 });
 
+describe("one-leg variants", () => {
+  it("train the same main muscles as with two legs", () => {
+    for (const e of EXERCISES) if (e.oneLegOf) expect(MUSCLE_TAGS[e.id].main, e.id).toEqual(MUSCLE_TAGS[e.oneLegOf].main);
+  });
+});
+
 describe("a session's muscles", () => {
   it("counts a set in full for a main muscle and half for a helper, and says where it came from", () => {
     const { load } = sessionMuscles([entry("stiff_leg_deadlift"), entry("seated_leg_curl")]);

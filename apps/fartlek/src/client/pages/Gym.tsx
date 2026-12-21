@@ -7,7 +7,8 @@ import { fmtDay } from "../bits";
 import { locale, t, tm, type MsgKey } from "../i18n";
 import { addWorkSet, clock, entryFor, layoutOf, markGymUsed, restTarget, saveRest, matchesSearch, moveItem, exName, fmtKg, loadDraft, newClientId, patchSet, patternName, planText, queue, saveDraft, setsText, toInput, useOutbox, workNumber, type Draft, type DraftEntry } from "../gymlog";
 import { RoutineDialog } from "../gymroutine";
-import { alternatives, customId, exercise, EXERCISES, known, schemeFor, setOwnExercises, TEMPLATE_IDS, GYM_TEMPLATES, type TemplateId } from "@/shared/gym";
+import { MuscleMap } from "../musclemap";
+import { alternatives, customId, exercise, EXERCISES, known, schemeFor, setOwnExercises, TEMPLATE_IDS, GYM_TEMPLATES, variantRows, type TemplateId } from "@/shared/gym";
 import { repeatEntries, startEntries, suggestSets, volume, workSetCount, type GymDay, type GymRoutine, type GymSessionFull, type SetKind, type GymSessionInput, type Improvement, type LastTime, type LayoutEntry, type RoutineTag } from "@/shared/gymplan";
 import { todayIn } from "@/shared/dates";
 
@@ -122,7 +123,7 @@ export function Gym() {
   }, [data, repeat, setParams]);
 
   if (error ?? repeatError) return <ErrorText>{error ?? repeatError}</ErrorText>;
-  if (finished) return <Done f={finished} />;
+  if (finished) return <Done f={finished} own={data?.own} />;
   if (!data || !draft) return <div className="grid place-items-center py-16"><Spinner /></div>;
   return draft.startedAt
     ? <Active day={data} draft={draft} setDraft={setDraft} onFinished={(f) => { setDraft(null); setFinished(f); window.scrollTo(0, 0); }} />
@@ -523,7 +524,7 @@ function SwapDialog({ day, draft, at, onClose, onPick }: { day: GymDay; draft: D
   const ranked = e && draft.template ? GYM_TEMPLATES[draft.template].slots.find((s) => s.pattern === e.slot)?.choices ?? [] : [];
   const options = e ? alternatives(e.exercise, ranked) : [];
   return (
-    <PickDialog open={e != null} title={t("gym.swapTitle")} intro={t("gym.swapBody")} day={day} suggestions={options} onClose={onClose}
+    <PickDialog open={e != null} title={t("gym.swapTitle")} intro={t("gym.swapBody")} day={day} suggestions={options} not={e?.exercise} onClose={onClose}
       onPick={(id) => {
         if (!e || at == null) return;
         const sameLoad = exercise(id).load === exercise(e.exercise).load;
@@ -535,7 +536,7 @@ function SwapDialog({ day, draft, at, onClose, onPick }: { day: GymDay; draft: D
 }
 
 /** A list of exercises to pick from: suggestions first, a search over the catalogue and the runner's own, or a new name. */
-function PickDialog({ open, title, intro, day, suggestions, onClose, onPick }: { open: boolean; title: string; intro?: string; day: GymDay; suggestions: string[]; onClose: () => void; onPick: (id: string) => void }) {
+function PickDialog({ open, title, intro, day, suggestions, not, onClose, onPick }: { open: boolean; title: string; intro?: string; day: GymDay; suggestions: string[]; /** The exercise being swapped out. */ not?: string; onClose: () => void; onPick: (id: string) => void }) {
   const [q, setQ] = useState("");
   useEffect(() => { if (open) setQ(""); }, [open]);
   const own = [...new Set([...Object.keys(day.last).filter((id) => id.startsWith("x:")), ...(day.own ?? []).map((o) => customId(o.name))])];
@@ -549,8 +550,23 @@ function PickDialog({ open, title, intro, day, suggestions, onClose, onPick }: {
       {intro && <p className="mb-3 text-sm text-muted-foreground">{intro}</p>}
       <Input aria-label={t("gym.search")} placeholder={t("gym.search")} value={q} onChange={(e) => setQ(e.target.value)} className="mb-3" />
       <ul className="space-y-2">
-        {list.map((id) => {
-          const l = day.last[id];
+        {variantRows(list, not).filter((row) => row.length > 0).map((row) => {
+          const id = row[0], l = day.last[id];
+          // One leg or two: one row with both, each with its own last time, since the weights don't compare.
+          if (row.length > 1) return (
+            <li key={id} className="rounded-md border border-border px-3 pt-2.5 pb-3">
+              <span className="block font-medium">{exName(id)}</span>
+              <span className="block text-xs text-muted-foreground">{patternName(id, null)}</span>
+              <span className="mt-2 grid grid-cols-2 gap-2">
+                {row.map((x) => (
+                  <button key={x} type="button" aria-label={exName(x)} onClick={() => onPick(x)} className="min-h-11 rounded-md border border-border px-3 py-1.5 text-left hover:bg-accent">
+                    <span className="block text-sm font-medium">{t(x === id ? "gym.variant.two" : "gym.variant.one")}</span>
+                    <span className="block text-xs text-muted-foreground tabular-nums">{day.last[x] ? setsText(day.last[x].sets) : t("gym.never")}</span>
+                  </button>
+                ))}
+              </span>
+            </li>
+          );
           return (
             <li key={id}>
               <button type="button" onClick={() => onPick(id)} className="flex w-full items-center gap-3 rounded-md border border-border px-3 py-2.5 text-left hover:bg-accent">
@@ -571,13 +587,14 @@ function PickDialog({ open, title, intro, day, suggestions, onClose, onPick }: {
   );
 }
 
-function Done({ f }: { f: Finished }) {
+function Done({ f, own }: { f: Finished; own: GymDay["own"] | undefined }) {
   const navigate = useNavigate();
   const [naming, setNaming] = useState(false);
   const [savedAs, setSavedAs] = useState<string | null>(null);
   const canSave = !f.input.routineId && !!f.input.layout?.length && !savedAs;
   const minutes = f.input.startedAt && f.input.finishedAt ? Math.round((f.input.finishedAt - f.input.startedAt) / 60000) : null;
   const tons = volume(f.input.entries) / 1000;
+  const trained = workSetCount(f.input.entries) > 0;
   const first = !f.input.entries.some((e) => f.last[e.exercise]);
   const delta = (i: Improvement) => i.kg > 0 ? `+${fmtKg(i.kg)} ${t("gym.kg")}` : i.reps > 0 ? `+${i.reps} ${t("gym.reps")}` : `+${i.seconds} ${t("gym.sec")}`;
   return (
@@ -607,6 +624,7 @@ function Done({ f }: { f: Finished }) {
           ) : <p className="text-sm text-muted-foreground">{first ? t("gym.firstTime") : t("gym.noBetter")}</p>}
         </Card>
       )}
+      {trained && <Card className="space-y-3"><CardTitle>{t("gym.muscles.title")}</CardTitle><MuscleMap entries={f.input.entries} own={own} /></Card>}
       {savedAs && <p role="status" className="rounded-md bg-accent px-3 py-2.5 text-sm text-accent-foreground">{t("gym.routine.saved", { name: savedAs })}</p>}
       <div className="flex gap-2">
         <Button className="h-12 flex-1" onClick={() => navigate("/")}>{t("gym.done")}</Button>
