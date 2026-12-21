@@ -35,13 +35,20 @@ export function keepTapsDuringTransitions() {
   flagged.keepTaps = true;
   const start = document.startViewTransition.bind(document) as (arg?: unknown) => ViewTransition;
   // Wrapped once: the original stays callable with whatever arguments the caller passes.
+  const root = document.documentElement;
+  // The shell's parts (tab bar, top bar, sidebar) carry their `view-transition-name` only while a transition runs (`.vt` in
+  // index.css). With a name at rest the fixed tab bar is its own captured layer all the time, and on iOS it came loose from the
+  // screen when the page scrolled (docs/decisions/fartlek-transitions.md).
+  let live = 0;
   (document as { startViewTransition: unknown }).startViewTransition = (arg?: unknown) => {
-    const vt = start(arg);
+    live++;
+    root.classList.add("vt");
+    let vt: ViewTransition;
+    try { vt = start(arg); } catch (e) { if (--live === 0) root.classList.remove("vt"); throw e; }
     running = vt;
-    void vt.finished.finally(() => { if (running === vt) running = null; }).catch(() => {});
+    void vt.finished.finally(() => { if (running === vt) running = null; if (--live === 0) root.classList.remove("vt"); }).catch(() => {});
     return vt;
   };
-  const root = document.documentElement;
   root.addEventListener("click", (e) => {
     if (!running || e.target !== root) return;
     running.skipTransition();

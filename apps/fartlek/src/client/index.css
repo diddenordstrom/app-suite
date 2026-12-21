@@ -43,10 +43,12 @@
    View transitions: nav links and Back crossfade the page, an activity's title morphs into its
    page header, ‹ › slide the weeks. All of it short and ease-out, and none of it with reduced motion. */
 
-/* The shell stands still: its parts are their own groups, shown live (the tab line glides on). */
-.app-tabbar { view-transition-name: app-tabbar; }
-.app-topbar { view-transition-name: app-topbar; }
-.app-sidebar { view-transition-name: app-sidebar; }
+/* The shell stands still: its parts are their own groups, shown live (the tab line glides on). They are named only while a
+   transition runs (`.vt` on <html>, set in transitions.tsx): a name at rest keeps the fixed tab bar a captured layer of its own,
+   which on iOS left it hanging mid-screen after a scroll. */
+.vt .app-tabbar { view-transition-name: app-tabbar; }
+.vt .app-topbar { view-transition-name: app-topbar; }
+.vt .app-sidebar { view-transition-name: app-sidebar; }
 ::view-transition-group(app-tabbar),
 ::view-transition-group(app-topbar),
 ::view-transition-group(app-sidebar),

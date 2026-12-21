@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-21 · decision · Fartlek: tab bar named for view transitions only while one runs ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: ramp, weekly variation and distribution ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: pace zones and running power ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · "Vem är Fartlek för?" on the landing page ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-20 · decision · Portfolio: Fartlek's calculators as cards ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: race fuel calculator ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: 4 strides once a week by default, and blocks don't fall back on a rounding ([log/2026-12.md](log/2026-12.md))
-- 2026-12-20 · decision · Fartlek: the steps builder in a dialog, and "+ Strides" keeps the run ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
