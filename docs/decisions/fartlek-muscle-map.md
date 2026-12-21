@@ -21,8 +21,8 @@ Asked for by the user on 2026-12-21, after a 3D mannequin was mocked: show which
 
 - **Work sets only.** A set counts 1 for a main muscle and **0.5 for one that helps**. This "fractional" count had the strongest support in [a meta-regression on weekly sets and muscle growth](https://sportrxiv.org/index.php/server/preprint/view/460) (a preprint).
 - **Holds and slow knee control count half again.** Our own simplification, in line with "heavy legs" leaving out holds. It undersells a hard hold such as the Copenhagen plank.
-- **A fixed scale per session:** helped (above 0), some (from 2), a lot (from 6). Our own limits, chosen so two sessions can be compared. Shading relative to the session's most-worked muscle was passed over: a gentle session would look as hard as a heavy one. A week needs limits of its own.
-- **Calves count towards a gap only from calf exercises** (settled 2026-12-21). The source has them helping in squats, lunges and leg presses, and the map shows that, but a runner needs them trained on their own. The gaps already work this way, since they look at the movement pattern. When weekly suggestions come, calves may get a higher number of sets than other muscles; the number needs a source first.
+- **A fixed scale per session:** helped (above 0), some (from 2), a lot (from 6). Our own limits, chosen so two sessions can be compared. Shading relative to the session's most-worked muscle was passed over: a gentle session would look as hard as a heavy one. A week has [limits of its own](#the-week).
+- **Calves count towards a gap only from calf exercises** (settled 2026-12-21). The source has them helping in squats, lunges and leg presses, and the map shows that, but a runner needs them trained on their own. The gaps already work this way, since they look at the movement pattern. When weekly suggestions come, calves may get a higher number of sets than other muscles. A source now exists: in [a study of 61 untrained young women over six weeks](https://pubmed.ncbi.nlm.nih.gov/38684187/), 12 sets a week grew the calves more than 6 (about 12 % against 7 %), with 9 in between and not clearly different from either. All groups grew, and the study says nothing about running.
 - **Own exercises** follow the movement pattern the runner described, else the slot they were logged in. One that nobody described is reported as unknown, never guessed.
 
 ## One leg or two: variants (settled 2026-12-21)
@@ -47,19 +47,28 @@ Asked for by the user on 2026-12-21, after a 3D mannequin was mocked: show which
 - **Attachments pale into tendon**, strand by strand: breastbone, the bands of the abdominals, knee, Achilles, spine. Placed by eye. Kept faint, and fainter still on a rested muscle, since the colour must still say how much was trained. `TENDON` in `body.ts` sets the strength (0 turns it off).
 - **Heads share their muscle's colour:** the data doesn't tell the inner thigh head from the outer.
 
+## The week
+
+A card under Gym › Statistik, "Set per muskel och vecka": the 2D map coloured by the average week, a row per muscle with its weeks as small bars, and on a tap that muscle's weeks as a chart and the exercises behind them. Code: `muscleWeeks` in [`shared/gymmuscles.ts`](../../apps/fartlek/src/shared/gymmuscles.ts); the MCP tool `get_gym` returns the same numbers.
+
+- **Limits: under 4, 4 to 10, 10 or more sets a week.** About 4 "fractional" sets is the lowest weekly dose the meta-regression above found to build muscle, with less gained per extra set after that. At least 10 is how [an earlier meta-analysis](https://pubmed.ncbi.nlm.nih.gov/27433992/) is usually summed up. We read both only as abstracts and summaries, not in full. They are about muscle growth, not strength or running.
+- **An average of whole weeks, from the first with a session in the period.** Weeks off count, since they are part of how much one trains; the week going on doesn't, unless it is all there is. The charts show it.
+- **No target line and no "too little".** Most runners land under 10 for most muscles, and that is fine. The card says what the numbers mean and leaves it there.
+- **Running is not counted**, and the card says so: legs that run a lot can look rested here.
+
 ## Build order
 
 1. Tags and counting (built 2026-12-21, no UI yet).
 2. The 2D map in the history and on the done page (built 2026-12-21: [`musclemap.tsx`](../../apps/fartlek/src/client/musclemap.tsx), outlines traced from the 3D model in [`bodyart.ts`](../../apps/fartlek/src/client/bodyart.ts)).
 3. The 3D map on the done page (built 2026-12-21, see [below](#the-3d-body)).
-4. Weekly sets per muscle, with graphs.
+4. Weekly sets per muscle, with graphs (built 2026-12-21, see [the week](#the-week)).
 5. Suggestions, as an extension of the gaps the gym tab already offers. Sessions generated from per-muscle recovery stay [passed over](fartlek-gym-module.md#open-questions).
 
 ## Three questions
 
-1. **It teaches:** the map says how many sets each muscle got and, on a tap, which exercises they came from.
+1. **It teaches:** the map says how many sets each muscle got and, on a tap, which exercises they came from. The week adds what 4 and 10 sets mean.
 2. **Ignoring it costs nothing:** a rested muscle is neutral, never shown as something missed.
-3. **It works for a runner who never touches it:** it reads the sets already logged and asks for nothing.
+3. **It works for a runner who never touches it:** it reads the sets already logged and asks for nothing. The week's card shows only when there are sets.
 
 ## Open questions
 

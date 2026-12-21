@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-21 · decision · Fartlek: sets per muscle and week ([log/2026-12.md](log/2026-12.md))
 - 2026-12-21 · decision · Fartlek: 3D body on the done page ([log/2026-12.md](log/2026-12.md))
 - 2026-12-21 · decision · Fartlek: 2D muscle map, and one-leg variants ([log/2026-12.md](log/2026-12.md))
 - 2026-12-21 · decision · Fartlek: muscle map, tags and counting first ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-21 · decision · Fartlek: tab bar named for view transitions only while one runs ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: ramp, weekly variation and distribution ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: pace zones and running power ([log/2026-12.md](log/2026-12.md))
-- 2026-12-20 · decision · "Vem är Fartlek för?" on the landing page ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
