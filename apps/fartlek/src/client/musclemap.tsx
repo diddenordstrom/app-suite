@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { MUSCLES, muscleLevel, sessionMuscles, type Muscle, type MuscleLevel } from "@/shared/gymmuscles";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { weekNumber, type ISODate } from "@/shared/dates";
+import { MUSCLES, muscleLevel, sessionMuscles, WEEK_LEVEL_FROM, weekLevel, type Muscle, type MuscleLevel, type MuscleWeeks, type SessionMuscles } from "@/shared/gymmuscles";
 import { customId, ownToExercise, type OwnExercise } from "@/shared/gym";
 import type { GymEntry } from "@/shared/gymplan";
 import type { Body, View } from "./body3d/body";
@@ -7,7 +8,7 @@ import { BODY } from "./bodyart";
 import { exName } from "./gymlog";
 import { locale, t } from "./i18n";
 import { reducedMotion } from "./transitions";
-import { SegmentedControl } from "./ui";
+import { BarChart, SegmentedControl } from "./ui";
 
 /*
  * What a session trained (docs/decisions/fartlek-muscle-map.md): the body, the muscles in order, and for a chosen
@@ -47,19 +48,58 @@ function useBody(wanted: boolean, onPick: (m: Muscle) => void) {
 }
 
 /** `own` is how the runner described their own exercises; one that isn't in it is named as not counted. */
-export function MuscleMap({ entries, own, solid = false }: { entries: GymEntry[]; own: OwnExercise[] | undefined; solid?: boolean }) {
-  const { load, unknown } = useMemo(() => {
+export function MuscleMap({ entries, own, solid }: { entries: GymEntry[]; own: OwnExercise[] | undefined; solid?: boolean }) {
+  const data = useMemo(() => {
     const described = new Map((own ?? []).map((o) => [customId(o.name), ownToExercise(o)]));
     return sessionMuscles(entries, (id) => described.get(id) ?? null);
   }, [entries, own]);
+  return (
+    <Muscles data={data} levelOf={muscleLevel} solid={solid} hint={t("gym.muscles.hint")} rest={t("gym.muscles.rest")} how={t("gym.muscles.how")}
+      legend={(l) => t(`gym.muscles.level.${l}`)} total={(n) => t("gym.muscles.sets", { n: num(n) })}
+      bar={(_, weighted, l) => <span className="block h-2 rounded-full" style={{ width: `${Math.min(100, (weighted / FULL) * 100)}%`, background: color(l) }} />} />
+  );
+}
+
+/** Sets per muscle in an average week, with the weeks as small bars (docs/decisions/fartlek-muscle-map.md#the-week). */
+export function MuscleWeek({ data, starts }: { data: MuscleWeeks; starts: ISODate[] }) {
+  // One scale for every muscle, so their rows can be compared.
+  const top = Math.max(WEEK_LEVEL_FROM.much, ...data.weeks.flatMap((w) => Object.values(w)));
+  const sets = (m: Muscle, i: number) => data.weeks[i][m] ?? 0;
+  const now = starts.length - 1;
+  return (
+    <Muscles data={data} levelOf={weekLevel} hint={t("gym.muscles.weekHint")} rest={t("gym.muscles.weekRest")} how={t("gym.muscles.weekHow")}
+      legend={(l) => t(`gym.muscles.weekLevel.${l}`)} total={(n) => t("gym.muscles.perWeek", { n: num(n) })} heading={t("gym.muscles.exercises", { n: data.averaged })}
+      bar={(m) => (
+        <span className="flex h-7 items-end gap-0.5">
+          {starts.map((s, i) => <span key={s} className="max-w-3 min-w-px flex-1 rounded-t-[2px]" style={{ height: sets(m, i) ? `${Math.max(8, (sets(m, i) / top) * 100)}%` : 1, background: color(weekLevel(sets(m, i))) }} />)}
+        </span>
+      )}
+      detail={(m) => (
+        <BarChart height={120} color="var(--muscle-2)" yFormat={num} valueLabel={t("gym.muscles.chart", { muscle: t(`gym.muscle.${m}`) })}
+          bars={starts.map((s, i) => ({ key: s, label: `v${weekNumber(s)}`, value: sets(m, i), tip: t(i === now ? "gym.muscles.weekNow" : "gym.muscles.week", { week: weekNumber(s), n: num(sets(m, i)) }) }))} />
+      )} />
+  );
+}
+
+interface MusclesProps {
+  data: SessionMuscles; levelOf: (weighted: number) => MuscleLevel; solid?: boolean;
+  hint: string; rest: string; how: string; legend: (l: MuscleLevel) => string; total: (weighted: number) => string;
+  /** The graphic of a row in the list. */
+  bar: (m: Muscle, weighted: number, l: MuscleLevel) => ReactNode;
+  /** Above the exercises of the chosen muscle. */
+  detail?: (m: Muscle) => ReactNode; heading?: string;
+}
+
+/** The body, the chosen muscle and the list; what the numbers mean comes from the session or the week. */
+function Muscles({ data: { load, unknown }, levelOf, solid = false, hint, rest, how, legend, total, bar, detail, heading }: MusclesProps) {
   const [picked, setPicked] = useState<Muscle | null>(null);
   const [all, setAll] = useState(false);
   const order = MUSCLES.filter((m) => load[m]).sort((a, b) => load[b]!.weighted - load[a]!.weighted);
   const any = order.length > 0;
-  const level = (m: Muscle) => muscleLevel(load[m]?.weighted ?? 0);
+  const level = (m: Muscle) => levelOf(load[m]?.weighted ?? 0);
   const toggle = (m: Muscle) => setPicked(picked === m ? null : m);
   const { host, body, view, show } = useBody(solid && any, toggle);
-  useEffect(() => { body?.setLevels((m) => muscleLevel(load[m]?.weighted ?? 0)); }, [body, load]);
+  useEffect(() => { body?.setLevels((m) => levelOf(load[m]?.weighted ?? 0)); }, [body, load, levelOf]);
   useEffect(() => { body?.pick(picked, false); }, [body, picked]);
   if (!any) return null;
   /** From the list: the body turns to the muscle, and scrolls into view if it isn't. */
@@ -99,18 +139,20 @@ export function MuscleMap({ entries, own, solid = false }: { entries: GymEntry[]
         </>
       ) : flat}
       <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        {LEVELS.map((l) => <li key={l} className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm" style={{ background: color(l) }} />{t(`gym.muscles.level.${l}`)}</li>)}
+        {LEVELS.map((l) => <li key={l} className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm" style={{ background: color(l) }} />{legend(l)}</li>)}
       </ul>
 
       <div aria-live="polite" className="rounded-md bg-muted px-3 py-2.5 text-sm">
-        {!picked ? <p className="text-muted-foreground">{t("gym.muscles.hint")}</p> : (
+        {!picked ? <p className="text-muted-foreground">{hint}</p> : (
           <>
-            <p className="flex justify-between gap-3"><strong>{t(`gym.muscle.${picked}`)}</strong>{chosen && <span className="tabular-nums text-muted-foreground">{t("gym.muscles.sets", { n: num(chosen.weighted) })}</span>}</p>
+            <p className="flex justify-between gap-3"><strong>{t(`gym.muscle.${picked}`)}</strong>{chosen && <span className="tabular-nums text-muted-foreground">{total(chosen.weighted)}</span>}</p>
+            {chosen && detail && <div className="mt-2">{detail(picked)}</div>}
+            {chosen && heading && <p className="mt-2 text-xs text-muted-foreground">{heading}</p>}
             {chosen ? (
               <ul className="mt-1.5 space-y-1">
                 {chosen.from.map((p) => <li key={p.exercise} className="flex justify-between gap-3"><span>{exName(p.exercise)}</span><span className="text-right text-muted-foreground tabular-nums">{t(p.main ? "gym.muscles.main" : "gym.muscles.help", { n: p.sets })}</span></li>)}
               </ul>
-            ) : <p className="text-muted-foreground">{t("gym.muscles.rest")}</p>}
+            ) : <p className="text-muted-foreground">{rest}</p>}
           </>
         )}
       </div>
@@ -121,14 +163,14 @@ export function MuscleMap({ entries, own, solid = false }: { entries: GymEntry[]
             <button type="button" aria-pressed={picked === m} onClick={() => find(m)}
               className={`-mx-2 grid min-h-11 w-[calc(100%+1rem)] grid-cols-[8.5rem_1fr_2rem] items-center gap-2 rounded-md px-2 text-left text-sm ${picked === m ? "bg-accent text-accent-foreground" : ""}`}>
               <span>{t(`gym.muscle.${m}`)}</span>
-              <span aria-hidden className="block h-2 rounded-full" style={{ width: `${Math.min(100, (load[m]!.weighted / FULL) * 100)}%`, background: color(level(m)) }} />
+              <span aria-hidden>{bar(m, load[m]!.weighted, level(m))}</span>
               <span className="text-right text-muted-foreground tabular-nums">{num(load[m]!.weighted)}</span>
             </button>
           </li>
         ))}
       </ul>
       {!all && order.length > TOP && <button type="button" onClick={() => setAll(true)} className="min-h-11 text-sm font-semibold text-primary">{t("gym.muscles.all", { n: order.length })}</button>}
-      <p className="text-xs text-muted-foreground">{t("gym.muscles.how")}</p>
+      <p className="text-xs text-muted-foreground">{how}</p>
       {unknown.length > 0 && <p className="text-xs text-muted-foreground">{t("gym.muscles.unknown", { names: new Intl.ListFormat(locale, { type: "conjunction" }).format(unknown.map(exName)) })}</p>}
     </div>
   );

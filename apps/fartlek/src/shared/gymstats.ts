@@ -1,5 +1,6 @@
 import { addDays, weekStartOf, type ISODate, type WeekStart } from "./dates";
 import type { Exercise, Load, Pattern } from "./gym";
+import { muscleWeeks, type MuscleWeeks } from "./gymmuscles";
 import { bestSet, volume, type GymEntry } from "./gymplan";
 import { KEY_TYPES, type Workout } from "./types";
 
@@ -35,6 +36,8 @@ export interface GymStats {
   /** Sessions followed by a day without a key session (the next day can stay easy). */
   easyAfter: number;
   lifts: LiftTrend[];
+  /** Weighted sets per muscle, week by week and on average. */
+  muscles: MuscleWeeks;
 }
 
 /** Whether a session loaded the legs: a work set with weight on a heavy leg pattern. */
@@ -58,7 +61,7 @@ function liftValues(entry: GymEntry, load: Load): Partial<Record<LiftUnit, numbe
  * The statistics for `weeks` weeks ending with the week of `to`. `workouts` must cover the period and the day
  * after it (key sessions the day after a gym session).
  */
-export function gymStats(sessions: StatsSession[], workouts: Workout[], to: ISODate, weeks: number, weekStart: WeekStart, exerciseOf: (id: string) => Exercise, maxLifts = 6): GymStats {
+export function gymStats(sessions: StatsSession[], workouts: Workout[], to: ISODate, weeks: number, weekStart: WeekStart, exerciseOf: (id: string) => Exercise, ownOf?: (id: string) => Exercise | null, maxLifts = 6): GymStats {
   const first = addDays(weekStartOf(to, weekStart), -7 * (weeks - 1));
   const inRange = sessions.filter((s) => s.date >= first && s.date <= to).sort((a, b) => a.date.localeCompare(b.date) || (a.startedAt ?? 0) - (b.startedAt ?? 0));
   const live = workouts.filter((w) => w.status !== "dropped");
@@ -109,5 +112,6 @@ export function gymStats(sessions: StatsSession[], workouts: Workout[], to: ISOD
     legsBeforeKey: legs.filter((s) => keyDays.has(addDays(s.date, 1))).length,
     easyAfter: inRange.filter((s) => !keyDays.has(addDays(s.date, 1))).length,
     lifts,
+    muscles: muscleWeeks(ws.map((w) => inRange.filter((s) => s.date >= w.start && s.date <= addDays(w.start, 6)).flatMap((s) => s.entries)), ownOf),
   };
 }

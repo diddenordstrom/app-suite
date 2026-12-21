@@ -166,3 +166,36 @@ export type MuscleLevel = 0 | 1 | 2 | 3;
 export const LEVEL_FROM = { some: 2, much: 6 } as const;
 export const muscleLevel = (weighted: number): MuscleLevel =>
   weighted >= LEVEL_FROM.much ? 3 : weighted >= LEVEL_FROM.some ? 2 : weighted > 0 ? 1 : 0;
+
+/**
+ * The same for a week. "Some" starts at the lowest weekly dose found to build muscle (about 4 sets counted this
+ * way), "a lot" where the usual advice of at least 10 starts; sources in docs/decisions/fartlek-muscle-map.md.
+ */
+export const WEEK_LEVEL_FROM = { some: 4, much: 10 } as const;
+export const weekLevel = (weighted: number): MuscleLevel =>
+  weighted >= WEEK_LEVEL_FROM.much ? 3 : weighted >= WEEK_LEVEL_FROM.some ? 2 : weighted > 0 ? 1 : 0;
+
+export interface MuscleWeeks {
+  /** Weighted sets per muscle, week by week (the same weeks as the statistics). */
+  weeks: Partial<Record<Muscle, number>>[];
+  /** Weeks the average is over: whole weeks from the first with a session; only this week when there is no other. */
+  averaged: number;
+  /** The average week per muscle, and the exercises behind it over those weeks (`sets` is their total). */
+  load: SessionMuscles["load"];
+  unknown: string[];
+}
+
+/** Sets per muscle and week. `weeks` holds each week's entries, oldest first; the last one is still going on. */
+export function muscleWeeks(weeks: GymEntry[][], ownOf?: (id: string) => Exercise | null): MuscleWeeks {
+  const perWeek = weeks.map((entries) => sessionMuscles(entries, ownOf).load);
+  const first = weeks.findIndex((w) => w.length > 0);
+  // The week that is going on would pull the average down, so it only counts when it is all there is.
+  const whole = first < 0 ? [] : weeks.slice(first, -1);
+  const counted = whole.length ? whole : weeks.slice(-1);
+  const { load } = sessionMuscles(counted.flat(), ownOf);
+  for (const l of Object.values(load)) l.weighted /= counted.length;
+  return {
+    weeks: perWeek.map((w) => Object.fromEntries(Object.entries(w).map(([m, l]) => [m, l.weighted]))),
+    averaged: counted.length, load, unknown: sessionMuscles(weeks.flat(), ownOf).unknown,
+  };
+}

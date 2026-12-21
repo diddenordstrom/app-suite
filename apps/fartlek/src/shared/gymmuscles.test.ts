@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EXERCISES, GYM_TEMPLATES, ownToExercise, PATTERNS, type TemplateId } from "./gym";
-import { MUSCLE_TAGS, muscleLevel, sessionMuscles, type Muscle } from "./gymmuscles";
+import { MUSCLE_TAGS, muscleLevel, muscleWeeks, sessionMuscles, weekLevel, type Muscle } from "./gymmuscles";
 import { templateEntries, type GymEntry, type GymSet } from "./gymplan";
 
 const work: GymSet = { kind: "work", kg: 40, reps: 10, seconds: null };
@@ -75,5 +75,24 @@ describe("a session's muscles", () => {
 
   it("levels start at any work, 2 and 6 weighted sets", () => {
     expect([0, 0.5, 2, 5.5, 6].map(muscleLevel)).toEqual([0, 1, 2, 2, 3]);
+  });
+});
+
+describe("sets per muscle and week", () => {
+  const bench = (n: number): GymEntry => ({ exercise: "bench_press", slot: null, sets: Array.from({ length: n }, () => ({ kind: "work", kg: 60, reps: 8, seconds: null })) });
+  it("averages whole weeks from the first session, a week off included and the one going on left out", () => {
+    const w = muscleWeeks([[], [bench(6)], [], [bench(3), bench(3)], [bench(1)]]);
+    expect(w.averaged).toBe(3);
+    expect(w.load.chest).toMatchObject({ weighted: 4, from: [{ exercise: "bench_press", sets: 12, main: true }] });
+    expect(w.load.triceps?.weighted).toBe(2);
+    expect(w.weeks.map((x) => x.chest ?? 0)).toEqual([0, 6, 0, 6, 1]);
+  });
+  it("uses this week when it is all there is, and names what it can't count", () => {
+    const w = muscleWeeks([[], [bench(3), { ...bench(2), exercise: "x:Sled" }]]);
+    expect(w).toMatchObject({ averaged: 1, unknown: ["x:Sled"], load: { chest: { weighted: 3 } } });
+    expect(muscleWeeks([[], []]).load).toEqual({});
+  });
+  it("has limits of its own", () => {
+    expect([0, 0.5, 4, 9.5, 10].map(weekLevel)).toEqual([0, 1, 2, 2, 3]);
   });
 });

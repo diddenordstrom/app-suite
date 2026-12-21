@@ -5,6 +5,7 @@ import { fmtDay } from "../bits";
 import { locale, t } from "../i18n";
 import { exName, fmtKg } from "../gymlog";
 import { GymHeader } from "../gymroutine";
+import { MuscleWeek } from "../musclemap";
 import { weekNumber } from "@/shared/dates";
 import type { GymStats as Stats, LiftTrend, LiftUnit } from "@/shared/gymstats";
 
@@ -60,6 +61,13 @@ function Body({ s }: { s: Stats }) {
         <Line label={t("gym.stats.legShare")} value={t("gym.stats.ofPlanned", { done: s.legSessions, planned: s.sessions })} />
       </dl>
     </Card>
+
+    {Object.keys(s.muscles.load).length > 0 && (
+      <Card className="space-y-3">
+        <div><CardTitle>{t("gym.muscles.weekTitle")}</CardTitle><p className="text-xs text-muted-foreground">{t(s.muscles.averaged > 1 ? "gym.muscles.average" : "gym.muscles.averageOne", { n: s.muscles.averaged })}</p></div>
+        <MuscleWeek data={s.muscles} starts={s.weeks.map((w) => w.start)} />
+      </Card>
+    )}
 
     <Card className="space-y-1">
       <div className="flex items-baseline justify-between gap-2"><CardTitle>{t("gym.stats.strength")}</CardTitle><span className="text-xs text-muted-foreground">{t("gym.stats.strengthHint")}</span></div>
