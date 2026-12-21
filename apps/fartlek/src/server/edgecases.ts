@@ -165,6 +165,20 @@ export async function runMatrix(only?: string | string[]): Promise<EdgeResult[]>
   return out;
 }
 
+/** A fixed Wednesday, so the matrix and its baseline can't change with the day it runs (the app reads the clock, not only `start`). */
+export const EDGE_TODAY: ISODate = "2026-11-18";
+
+/** Runs `fn` with the clock stopped at EDGE_TODAY (Date only, so timers still work), then puts the real one back. */
+export async function atEdgeToday<T>(fn: () => Promise<T>): Promise<T> {
+  const RealDate = Date, fixed = RealDate.parse(`${EDGE_TODAY}T10:00:00Z`);
+  class FixedDate extends RealDate {
+    constructor(...a: unknown[]) { super(...((a.length ? a : [fixed]) as [number])); }
+    static now() { return fixed; }
+  }
+  globalThis.Date = FixedDate as DateConstructor;
+  try { return await fn(); } finally { globalThis.Date = RealDate; }
+}
+
 export const roadId = (r: EdgeResult) => `${r.runner.name}|${r.kind}|${r.weeks}|${r.follow ? "run" : "ahead"}`;
 
 /** The baseline: for each road, the flags it may have, sorted. */
@@ -180,7 +194,7 @@ export const BASELINE_FILE = new URL("./edge-baseline.json", import.meta.url);
 export async function ratchet(runners: string[]): Promise<{ worse: string[]; better: string[]; missing: string[] }> {
   const { readFileSync } = await import("node:fs");
   const baseline = JSON.parse(readFileSync(BASELINE_FILE, "utf8")) as Record<string, string[]>;
-  const now = baselineOf(await runMatrix(runners));
+  const now = baselineOf(await atEdgeToday(() => runMatrix(runners)));
   const worse: string[] = [], better: string[] = [];
   for (const [road, flags] of Object.entries(now)) {
     const allowed = new Set(baseline[road] ?? []);
@@ -205,7 +219,7 @@ if (process.argv[1]?.endsWith("edgecases.ts")) {
   const only = process.argv.slice(2).find((a, i, all) => !a.startsWith("--") && all[i - 1] !== "--json");
   const all = process.argv.includes("--all");
   const t0 = Date.now();
-  const out = await runMatrix(only);
+  const out = await atEdgeToday(() => runMatrix(only));
   if (process.argv.includes("--baseline")) {
     if (only) throw new Error("--baseline writes the whole matrix: leave out the runner filter");
     const { writeFileSync } = await import("node:fs");
