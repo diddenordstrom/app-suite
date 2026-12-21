@@ -1,9 +1,9 @@
 ---
 title: Fartlek's calculators are open to everyone, and the settings are a hub of sections
-summary: A pace calculator at /tools/pace and a race fuel calculator at /tools/fuel that anyone can use without signing in, worked out in the browser (time ↔ pace, a negative split as even halves or a steadily quickening pace, splits); a signed-in runner gets the next race and its prediction filled in. Settings became a hub of grouped rows, each opening one section, with Räknare under Verktyg; the portfolio's Fartlek page shows the calculator live
+summary: A pace calculator at /tools/pace and a race fuel calculator at /tools/fuel that anyone can use without signing in, worked out in the browser (time ↔ pace, a negative split as even halves or a steadily quickening pace, splits); a signed-in runner gets the next race and its prediction filled in. the fuel calculator takes stations at exact km, can turn the gel-before-station move off and shows the plan as a timeline above the form. Settings became a hub of grouped rows, each opening one section, with Räknare under Verktyg; the portfolio's Fartlek page shows the calculator live
 type: decision
 status: accepted
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Fartlek's calculators
@@ -30,7 +30,16 @@ Suggested by the user on 2026-12-20 and mocked on the same canvas before buildin
 - **Gels round up:** better a gel too many than one too few (the user's call). They spread evenly from the first intake to 15 minutes before the finish, then a gel within 10 minutes of a station moves to a minute before it, for water to take it with, unless that falls in the last 15 minutes.
 - The schedule lists time, km on an even pace, what and grams, the stations included.
 
+*Added 2026-12-21* (mocked on the design canvas first, the owner signed off):
+
+- **Own km:** the course card has a choice "Var … km" / "Egna km". Own km is a list of chips (each removable), a field that takes several numbers at once ("4, 8,5, 13", comma as decimal mark), and "Börja från var N km", which fills the list from the every-N settings. Duplicates are dropped, the list is sorted, and values at 0 or below, or at the race distance or beyond, are ignored. `course` in `fuelPlan` is `{ firstKm, everyKm, g }` or `{ kms, g }`. The default stays every 5 km.
+- **Gels before stations:** a switch at the bottom of the course card, on by default (today's behaviour). Off keeps the gels evenly spread (`snapToStations: false`).
+- **Timeline:** a card under the page head that follows the page while scrolling ([`fueltimeline.tsx`](../../apps/fartlek/src/client/fueltimeline.tsx)): the race as a line, stations as cups on it, gels above with the clock time they are taken, the gel before the start left of it, the total grams, a legend and a sentence on why (which gel moved to which station, and what the stations cover). A gel moved to a station stands right above its cup. Flasks and mix are drawn as dots instead of numbered gels. It is the same plan as the schedule, drawn.
+- **Goal time as a slider** on this page (the pace calculator keeps its fields): 5 min steps, with the pace beside the time; ranges 0:25–1:40 for 10 km, 0:55–3:30 for the half, 2:00–6:00 for the marathon and 2:30–8:00 for 50 km. A goal filled in from the runner's race can be restored with a text button, shown only when the value differs. The rate slider's button now reads "Återställ till ditt värde (60 g/h)", also only when it differs.
+
 **Three questions:** it teaches (the sum is written out: rate × time, minus before the start and the course, what is carried, and where the trained rate comes from); ignoring it costs nothing (nothing saved, going over the trained rate is allowed); it works for a runner who never touches it (distance and goal time give a plan on the defaults).
+
+**Three questions (own km, the snap toggle, the timeline and the sliders):** it teaches (the timeline shows where each gel lands and why, and own km make the course grams exact instead of a guess); ignoring it costs nothing (every 5 km and the gel move stay the defaults, nothing is saved, every added thing can be removed or switched off); it works for a runner who never touches it (distance and goal time give the same plan as before).
 
 ## Settings in sections
 
@@ -51,6 +60,6 @@ Signing out stays at the bottom of the hub. Links that pointed at a card with a 
 
 ## Open
 
-- Real courses: where a race's stations are, from the race catalogue, instead of every N km.
+- Real courses: own km can be typed in now; still open is filling the stations in from the race catalogue, with a line saying where the list comes from and "Rensa".
 - Race prediction (one time to another distance) and training paces from a race time, the two "Senare" rows.
 - Imperial units: the calculator is per km with min/mile shown beside it.

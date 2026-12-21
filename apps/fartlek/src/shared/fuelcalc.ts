@@ -16,8 +16,13 @@ export interface FuelInput {
   gPerH: number;
   /** A gel or drink before the start, counted in the total. */
   pre: { g: number; minBefore: number } | null;
-  /** Stations on the course: the first at `firstKm`, then every `everyKm`, each giving about `g`. */
-  course: { firstKm: number; everyKm: number; g: number } | null;
+  /**
+   * Stations on the course, each giving about `g`: the first at `firstKm` and then every `everyKm`, or at exactly
+   * the listed `kms` (values at or before the start or at or after the finish are ignored).
+   */
+  course: { firstKm: number; everyKm: number; g: number } | { kms: number[]; g: number } | null;
+  /** Take a gel within 10 minutes of a station just before it (default true); false keeps gels evenly spread. */
+  snapToStations?: boolean;
   carry: Carry;
 }
 
@@ -59,7 +64,9 @@ export const BEFORE_STATION_S = 60;
 
 /** The course's station distances, before the finish. */
 export function stationKms(km: number, course: FuelInput["course"]): number[] {
-  if (!course || !(course.everyKm > 0)) return [];
+  if (!course) return [];
+  if ("kms" in course) return [...new Set(course.kms.filter((d) => Number.isFinite(d) && d > 0 && d < km))].sort((a, b) => a - b);
+  if (!(course.everyKm > 0)) return [];
   const out: number[] = [];
   for (let d = course.firstKm > 0 ? course.firstKm : course.everyKm; d < km - 0.5; d += course.everyKm) out.push(d);
   return out;
@@ -90,7 +97,7 @@ export function fuelPlan(input: FuelInput): FuelPlan {
     gels = Math.ceil(needG / g);
     carriedG = gels * g;
     const times = gels === 1 ? [(first + last) / 2] : Array.from({ length: gels }, (_, i) => first + ((last - first) * i) / (gels - 1));
-    const stationS = stations.map((d) => d * pace);
+    const stationS = (input.snapToStations === false ? [] : stations).map((d) => d * pace);
     const used = new Set<number>();
     times.forEach((t, i) => {
       const near = stationS.map((s, j) => ({ s, j })).filter(({ s, j }) => !used.has(j) && Math.abs(s - t) <= STATION_SNAP_S && s - BEFORE_STATION_S <= last).sort((a, b) => Math.abs(a.s - t) - Math.abs(b.s - t))[0];

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useApi } from "../http";
 import { locale, t } from "../i18n";
 import { Card, CardTitle, Field, Input, SegmentedControl, cn } from "../ui";
-import { fuelPlan, type Carry, type FuelItem } from "@/shared/fuelcalc";
+import { fuelPlan, stationKms, type Carry, type FuelItem } from "@/shared/fuelcalc";
+import { FuelTimeline } from "../fueltimeline";
 import type { TrainedFuel } from "@/shared/activitylog";
 import { Head, usePrefill, type PacePrefill } from "./Tools";
 
@@ -21,23 +22,34 @@ const DISTANCES = [
   { id: "50", km: 50, key: "fuel.d50" },
 ] as const;
 type DistId = (typeof DISTANCES)[number]["id"];
+/** The goal time slider, in minutes, per distance: its range and where it starts. */
+const GOAL: Record<DistId, { min: number; max: number; def: number }> = {
+  "10": { min: 25, max: 100, def: 50 },
+  half: { min: 55, max: 210, def: 105 },
+  full: { min: 120, max: 360, def: 180 },
+  "50": { min: 150, max: 480, def: 300 },
+};
+const snap5 = (min: number, d: DistId) => Math.min(GOAL[d].max, Math.max(GOAL[d].min, Math.round(min / 5) * 5));
 
 const GEL_SIZES = [20, 30] as const;
 
 interface Form {
-  dist: DistId; h: string; m: string; gPerH: number;
+  dist: DistId; mins: number; gPerH: number;
   preOn: boolean; preG: string; preMin: string;
-  courseOn: boolean; firstKm: string; everyKm: string; stationG: string;
+  courseOn: boolean; courseMode: "every" | "own"; firstKm: string; everyKm: string; stationG: string; kms: number[]; kmDraft: string; snap: boolean;
   kind: Carry["kind"]; gelPick: "20" | "30" | "own"; gelG: string; flasks: string; flaskG: string; everyMin: string;
 }
 const DEFAULT: Form = {
-  dist: "full", h: "3", m: "0", gPerH: 60,
+  dist: "full", mins: GOAL.full.def, gPerH: 60,
   preOn: true, preG: "20", preMin: "15",
-  courseOn: true, firstKm: "5", everyKm: "5", stationG: "10",
+  courseOn: true, courseMode: "every", firstKm: "5", everyKm: "5", stationG: "10", kms: [], kmDraft: "", snap: true,
   kind: "gel", gelPick: "30", gelG: "30", flasks: "2", flaskG: "50", everyMin: "20",
 };
 
 const num = (s: string) => { const n = Number(s.replace(",", ".")); return Number.isFinite(n) && n >= 0 ? n : 0; };
+/** Km typed as `24,5` or `4, 8,5, 13`: every number in the text, a comma or a point as the decimal mark. */
+const parseKms = (text: string, km: number) =>
+  (text.match(/\d+(?:[.,]\d+)?/g) ?? []).map((v) => Number(v.replace(",", "."))).filter((n) => n > 0 && n < km);
 const dec = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 1, useGrouping: false });
 const pad = (n: number) => String(n).padStart(2, "0");
 /** `2:45`, or `−0:15` before the start. */
@@ -86,12 +98,19 @@ export function FuelCalculatorForm({ prefill, signedIn, trained }: { prefill: Pa
   const [f, setF] = useState<Form>(DEFAULT);
   const set = (p: Partial<Form>) => setF((x) => ({ ...x, ...p }));
   const [raceFilled, setRaceFilled] = useState(false);
+  /** The goal the runner's race gave, for "Återställ": only on that race's distance. */
+  const [home, setHome] = useState<{ dist: DistId; mins: number } | null>(null);
+  const goalId = useId();
   const [rateFilled, setRateFilled] = useState(false);
   useEffect(() => {
     if (!prefill || raceFilled) return;
     const d = DISTANCES.find((x) => Math.abs(x.km - prefill.race.distanceKm) < 0.05);
     const s = prefill.race.goalSeconds!;
-    if (d) set({ dist: d.id, h: String(Math.floor(s / 3600)), m: String(Math.round((s % 3600) / 60)) });
+    if (d) {
+      const mins = snap5(s / 60, d.id);
+      set({ dist: d.id, mins });
+      setHome({ dist: d.id, mins });
+    }
     setRaceFilled(!!d);
   }, [prefill, raceFilled]);
   useEffect(() => {
@@ -101,17 +120,24 @@ export function FuelCalculatorForm({ prefill, signedIn, trained }: { prefill: Pa
   }, [trained, rateFilled]);
 
   const km = DISTANCES.find((d) => d.id === f.dist)!.km;
-  const totalS = num(f.h) * 3600 + num(f.m) * 60;
+  const totalS = f.mins * 60;
+  const goal = GOAL[f.dist];
   const carry: Carry = f.kind === "gel" ? { kind: "gel", gelG: Math.max(1, num(f.gelG)) }
     : f.kind === "flask" ? { kind: "flask", count: Math.max(1, Math.round(num(f.flasks))), flaskG: num(f.flaskG), everyMin: num(f.everyMin) }
       : { kind: "mix", everyMin: num(f.everyMin) };
   const plan = useMemo(() => fuelPlan({
     km, totalS, gPerH: f.gPerH,
     pre: f.preOn ? { g: num(f.preG), minBefore: num(f.preMin) } : null,
-    course: f.courseOn ? { firstKm: num(f.firstKm), everyKm: num(f.everyKm), g: num(f.stationG) } : null,
+    course: !f.courseOn ? null : f.courseMode === "own" ? { kms: f.kms, g: num(f.stationG) } : { firstKm: num(f.firstKm), everyKm: num(f.everyKm), g: num(f.stationG) },
+    snapToStations: f.snap,
     carry,
   }), [km, totalS, f]); // eslint-disable-line react-hooks/exhaustive-deps
   const valid = totalS > 0;
+  const ownKms = stationKms(km, { kms: f.kms, g: 0 });
+  const addKms = () => {
+    const add = parseKms(f.kmDraft, km);
+    set({ kms: [...new Set([...ownKms, ...add])].sort((a, b) => a - b), kmDraft: "" });
+  };
   const pct = (g: number) => (plan.totalG > 0 ? Math.min(100, (g / plan.totalG) * 100) : 0);
   const stations = plan.items.filter((i) => i.kind === "station").length;
   const carried = plan.items.filter((i) => i.kind !== "pre" && i.kind !== "station");
@@ -134,20 +160,19 @@ export function FuelCalculatorForm({ prefill, signedIn, trained }: { prefill: Pa
 
   return (
     <div className="space-y-4">
+      {valid && <FuelTimeline plan={plan} km={km} totalS={totalS} gPerH={f.gPerH} distLabel={t(DISTANCES.find((d) => d.id === f.dist)!.key)} carry={f.kind} snap={f.snap} />}
       <Card className="space-y-3">
         <CardTitle>{t("fuel.race")}</CardTitle>
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("fuel.race")}>
-          {DISTANCES.map((d) => <Chip key={d.id} on={f.dist === d.id} onClick={() => set({ dist: d.id })}>{t(d.key)}</Chip>)}
+          {DISTANCES.map((d) => <Chip key={d.id} on={f.dist === d.id} onClick={() => set({ dist: d.id, mins: home && home.dist === d.id ? home.mins : GOAL[d.id].def })}>{t(d.key)}</Chip>)}
         </div>
-        <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">{t("fuel.goal")}</legend>
-          <div className="flex items-end gap-2">
-            <Field label={<span className="block text-xs font-normal text-muted-foreground">{t("calc.h")}</span>}><Input type="number" inputMode="numeric" min={0} value={f.h} onChange={(e) => set({ h: e.target.value })} className="h-[52px] w-[72px] text-center text-[22px] font-bold tabular-nums" /></Field>
-            <span className="pb-3 font-bold" aria-hidden>:</span>
-            <Field label={<span className="block text-xs font-normal text-muted-foreground">{t("calc.m")}</span>}><Input type="number" inputMode="numeric" min={0} value={f.m} onChange={(e) => set({ m: e.target.value })} className="h-[52px] w-[72px] text-center text-[22px] font-bold tabular-nums" /></Field>
-            {valid && <span className="ml-auto pb-3.5 text-sm text-muted-foreground tabular-nums">{ms(totalS / km)} /km</span>}
-          </div>
-        </fieldset>
+        <div className="flex items-baseline justify-between gap-2">
+          <label htmlFor={goalId} className="text-sm font-medium">{t("fuel.goal")}</label>
+          <span><span className="text-[28px] font-bold tracking-[-0.02em] tabular-nums">{hm(totalS)}</span><span className="text-sm text-muted-foreground tabular-nums"> · {ms(totalS / km)} /km</span></span>
+        </div>
+        <input id={goalId} type="range" min={goal.min} max={goal.max} step={5} value={f.mins} onChange={(e) => set({ mins: Number(e.target.value) })} className="h-11 w-full accent-primary" />
+        <div className="-mt-1.5 flex justify-between text-xs text-muted-foreground tabular-nums"><span>{hm(goal.min * 60)}</span><span>{t("fuel.goalStep")}</span><span>{hm(goal.max * 60)}</span></div>
+        {home && home.dist === f.dist && home.mins !== f.mins && <button type="button" className="min-h-11 self-start text-sm font-medium text-primary hover:underline" onClick={() => set({ mins: home.mins })}>{t("fuel.resetGoal", { time: hm(home.mins * 60) })}</button>}
         {raceFilled && prefill && <p className="text-sm text-muted-foreground">{t("fuel.filled", { name: prefill.race.name })}</p>}
       </Card>
 
@@ -165,7 +190,7 @@ export function FuelCalculatorForm({ prefill, signedIn, trained }: { prefill: Pa
               <div className="text-muted-foreground">{t("fuel.trainedHint", { count: String(trained.sessions), g: String(trained.gPerH) })}</div>
             </div>
             {f.gPerH > trained.gPerH && <p className="text-sm text-muted-foreground">{t("fuel.over", { g: String(f.gPerH - trained.gPerH) })}</p>}
-            {f.gPerH !== trained.gPerH && <button type="button" className="min-h-11 text-sm font-medium text-primary hover:underline" onClick={() => set({ gPerH: trained.gPerH })}>{t("fuel.useTrained")}</button>}
+            {f.gPerH !== trained.gPerH && <button type="button" className="min-h-11 self-start text-sm font-medium text-primary hover:underline" onClick={() => set({ gPerH: trained.gPerH })}>{t("fuel.useTrained", { g: String(trained.gPerH) })}</button>}
           </>
         ) : (
           <p className="text-sm text-muted-foreground">{signedIn && trained === null ? t("fuel.noTrained") : t("fuel.anonRate")}</p>
@@ -192,8 +217,42 @@ export function FuelCalculatorForm({ prefill, signedIn, trained }: { prefill: Pa
         </div>
         {f.courseOn && (
           <>
-            <div className="grid grid-cols-3 gap-2.5">{field("firstKm", t("fuel.firstKm"), "0.5")}{field("everyKm", t("fuel.everyKm"), "0.5")}{field("stationG", t("fuel.perStation"))}</div>
-            <p className="text-sm text-muted-foreground">{t("fuel.stations", { count: String(stations), g: String(plan.courseG) })}</p>
+            <SegmentedControl className="w-full" value={f.courseMode} onChange={(courseMode) => set({ courseMode })} aria-label={t("fuel.courseMode")}
+              options={[{ value: "every", label: t("fuel.everyKm") }, { value: "own", label: t("fuel.courseOwn") }]} />
+            {f.courseMode === "every" ? (
+              <div className="grid grid-cols-3 gap-2.5">{field("firstKm", t("fuel.firstKm"), "0.5")}{field("everyKm", t("fuel.everyKm"), "0.5")}{field("stationG", t("fuel.perStation"))}</div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="text-sm font-medium">{t("fuel.ownKmTitle")}</div>
+                {ownKms.length > 0 && (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {ownKms.map((k) => (
+                      <li key={k} className="inline-flex h-9 items-center gap-0.5 rounded-full bg-metric-form/15 pl-3 text-[15px] font-semibold tabular-nums">
+                        {dec(k)}
+                        <button type="button" aria-label={t("fuel.removeStation", { km: dec(k) })} onClick={() => set({ kms: ownKms.filter((x) => x !== k) })}
+                          className="-my-1 flex size-11 items-center justify-center rounded-full text-[17px] hover:bg-metric-form/15">×</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex items-end gap-2">
+                  <Field label={t("fuel.addKm")}>
+                    <Input type="text" inputMode="decimal" placeholder={t("fuel.addKmPlaceholder")} value={f.kmDraft} className={box}
+                      onChange={(e) => set({ kmDraft: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addKms(); } }} />
+                  </Field>
+                  <button type="button" onClick={addKms} className="h-11 shrink-0 rounded-full border border-border bg-card px-4 text-[15px] font-medium text-primary hover:bg-accent">{t("fuel.add")}</button>
+                </div>
+                <p className="text-[13px] text-muted-foreground">{t("fuel.ownKmHint")}</p>
+                <button type="button" className="min-h-11 self-start text-sm font-medium text-primary hover:underline"
+                  onClick={() => set({ kms: stationKms(km, { firstKm: num(f.firstKm), everyKm: num(f.everyKm), g: 0 }) })}>{t("fuel.fillFive", { n: dec(num(f.everyKm) || 5) })}</button>
+                <div className="w-28">{field("stationG", t("fuel.perStation"))}</div>
+              </div>
+            )}
+            <p className="text-sm text-muted-foreground">{f.courseMode === "own" && !stations ? t("fuel.noOwnKm") : t("fuel.stations", { count: String(stations), g: String(plan.courseG) })}</p>
+            <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+              <div><div className="text-[15px] font-semibold">{t("fuel.snap")}</div><p className="text-[13px] leading-[18px] text-muted-foreground">{t("fuel.snapSub")}</p></div>
+              <Switch on={f.snap} label={t("fuel.snap")} onChange={(snap) => set({ snap })} />
+            </div>
           </>
         )}
       </Card>
