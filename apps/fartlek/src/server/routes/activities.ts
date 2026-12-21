@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { gymSessionForActivity } from "../gym";
 import type { Config } from "../config";
 import type { Db } from "../db";
@@ -365,7 +365,26 @@ export function activityRoutes(db: Db, config: Config) {
     const b = await body(c);
     const scale = (v: unknown, n: string) => { const x = optNum(v, n, 1, 5); return x == null ? null : Math.round(x); };
     const vals = { soreness: scale(b.soreness, "soreness"), note: optStr(b.note, "note", 300) };
-    db.insert(t.checkins).values({ userId: uid(c), date: d, ...vals }).onConflictDoUpdate({ target: [t.checkins.userId, t.checkins.date], set: vals }).run();
+    // Pain from the check-in: absent leaves the log alone, null clears the day's pain not tied to a run, an object replaces that area's.
+    let pain: { area: (typeof PAIN_AREAS)[number]; level: number } | null | undefined;
+    if (b.pain === null) pain = null;
+    else if (b.pain !== undefined) {
+      if (typeof b.pain !== "object" || Array.isArray(b.pain)) throw new BadRequest("pain");
+      const p = b.pain as Record<string, unknown>;
+      const level = num(p.level, "level", 1, 10);
+      if (!Number.isInteger(level)) throw new BadRequest("level");
+      pain = { area: oneOf(p.area, PAIN_AREAS, "area"), level };
+    }
+    const userId = uid(c);
+    db.transaction((tx) => {
+      tx.insert(t.checkins).values({ userId, date: d, ...vals }).onConflictDoUpdate({ target: [t.checkins.userId, t.checkins.date], set: vals }).run();
+      if (pain !== undefined) {
+        // A new answer replaces the day's entry for that area only (other areas may be logged elsewhere); "Nej" clears the day, so the last answer counts.
+        const day = and(eq(t.painEntries.userId, userId), eq(t.painEntries.date, d), isNull(t.painEntries.activityId));
+        tx.delete(t.painEntries).where(pain ? and(day, eq(t.painEntries.area, pain.area)) : day).run();
+        if (pain) tx.insert(t.painEntries).values({ userId, date: d, activityId: null, area: pain.area, level: pain.level, note: null }).run();
+      }
+    });
     return c.json({ ok: true });
   });
   /** Only the feel answer, so the rest of the day's check-in stays as it is. */

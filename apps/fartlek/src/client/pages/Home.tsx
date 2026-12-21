@@ -18,7 +18,7 @@ import { locale, t, tm, tn } from "../i18n";
 import type { HomeData } from "../types";
 import type { BodyWeight } from "@/shared/types";
 import { fmtClock, fmtDuration } from "@/shared/format";
-import { KEY_TYPES, type Msg } from "@/shared/types";
+import { CHECKIN_PAIN_LEVELS, KEY_TYPES, PAIN_AREAS, SORENESS_LEVELS, nearestLevel, type Msg } from "@/shared/types";
 import { addDays, toDate, todayIn, weekNumber, weekStartOf } from "@/shared/dates";
 import { PAUSE_SKIPS, plannedKmOf, type SessionView } from "@/shared/compliance";
 import { MarkIcon, SoFarBar, markOf } from "../progress";
@@ -124,7 +124,7 @@ export function Home() {
           )}
         </div>
         {pausing && <PauseSheet data={data} start={pausing.area ? { area: pausing.area } : undefined} onClose={() => setPausing(null)} onSaved={() => { setPausing(null); void reload(); }} />}
-        <CheckinDialog open={checkingIn} today={data.today} onClose={() => setCheckingIn(false)} onSaved={() => { setCheckingIn(false); void reload(); }} />
+        <CheckinDialog open={checkingIn} today={data.today} checkin={data.checkin} onClose={() => setCheckingIn(false)} onSaved={() => { setCheckingIn(false); void reload(); }} />
 
         <Card data-tour="home-week" className="flex flex-col gap-3 md:col-span-2 lg:col-span-3">
           <CardTitle className="mb-0" action={<SegmentedControl value={view} onChange={setView} options={[{ value: "week", label: t("view.week") }, { value: "month", label: t("view.month") }]} />}>
@@ -499,11 +499,11 @@ export function SignalList({ data, light = false }: { data: HomeData; light?: bo
   );
 }
 
-/** The 1–5 scales and the weight, opened from the Checka in quick action. */
-function CheckinDialog({ open, today, onClose, onSaved }: { open: boolean; today: string; onClose: () => void; onSaved: () => void }) {
+/** Soreness and pain as words, and the weight, opened from the Checka in quick action. */
+function CheckinDialog({ open, today, checkin, onClose, onSaved }: { open: boolean; today: string; checkin: HomeData["checkin"]; onClose: () => void; onSaved: () => void }) {
   return (
     <Dialog open={open} onClose={onClose} title={t("checkin.title")}>
-      {open && <CheckinForm today={today} onSaved={onSaved} />}
+      {open && <CheckinForm today={today} checkin={checkin} onSaved={onSaved} />}
     </Dialog>
   );
 }
@@ -531,37 +531,81 @@ function ThresholdBox({ data, onSaved }: { data: HomeData; onSaved: () => void }
   );
 }
 
-function CheckinForm({ today, onSaved }: { today: string; onSaved: () => void }) {
-  const [v, setV] = useState<{ soreness?: number }>({});
+function CheckinForm({ today, checkin, onSaved }: { today: string; checkin: HomeData["checkin"]; onSaved: () => void }) {
+  const [soreness, setSoreness] = useState<number | null>(checkin.soreness == null ? null : nearestLevel(SORENESS_LEVELS, checkin.soreness));
+  const [hurts, setHurts] = useState<boolean | null>(checkin.pain ? true : null);
+  const [area, setArea] = useState<string | null>(checkin.pain?.area ?? null);
+  const [level, setLevel] = useState<number | null>(checkin.pain ? nearestLevel(CHECKIN_PAIN_LEVELS, checkin.pain.level) : null);
   const [kg, setKg] = useState("");
   const weights = useApi<BodyWeight[]>("/weights");
   const last = weights.data?.at(-1);
+  // Pain goes with the save only when "Ja", where and how much are all chosen ("Nej" clears the day's); soreness is kept as it was.
+  const pain = hurts === false ? null : hurts && area && level ? { area, level } : undefined;
+  const changed = soreness !== (checkin.soreness == null ? null : nearestLevel(SORENESS_LEVELS, checkin.soreness)) || pain !== undefined;
   const save = useAction(async () => {
     const w = kg.trim() === "" ? null : Number(kg.replace(",", "."));
     if (w != null && !(w >= 30 && w <= 250)) throw new Error(t("weight.invalid"));
-    if (Object.keys(v).length) await api(`/checkins/${today}`, { method: "PUT", body: v });
+    if (changed) await api(`/checkins/${today}`, { method: "PUT", body: { ...(soreness != null && { soreness }), ...(pain !== undefined && { pain }) } });
     if (w != null) await api(`/weights/${today}`, { method: "PUT", body: { kg: w } });
   }, onSaved);
-  const scale = (k: "soreness", label: string, hint: string) => (
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-sm"><span className="block">{label}</span><span className="block text-xs text-muted-foreground">{hint}</span></span>
-      <div className="flex gap-1">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button key={n} onClick={() => setV({ ...v, [k]: n })} aria-pressed={v[k] === n}
-            className={`size-10 rounded-md text-sm ${v[k] === n ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{n}</button>
-        ))}
-      </div>
-    </div>
-  );
+  const pill = (on: boolean, off = "bg-muted") => `press min-h-11 rounded-inset px-3.5 text-sm font-semibold whitespace-nowrap ${on ? "bg-primary text-primary-foreground" : `${off} text-muted-foreground hover:bg-accent`}`;
+  const chip = (on: boolean) => `press min-h-11 rounded-inset border px-3.5 text-sm font-semibold ${on ? "border-primary bg-accent" : "border-border hover:bg-accent/60"}`;
   return (
-    <div className="space-y-3">
-      {scale("soreness", t("checkin.soreness"), t("checkin.sorenessHint"))}
+    <div className="space-y-4">
+      <section className="space-y-1.5">
+        <h3 id="checkin-soreness" className="text-sm font-semibold">{t("checkin.soreness")}</h3>
+        <div role="radiogroup" aria-labelledby="checkin-soreness" className="flex gap-1.5">
+          {SORENESS_LEVELS.map((n) => (
+            <button key={n} type="button" role="radio" aria-checked={soreness === n} onClick={() => setSoreness(n)} className={`${pill(soreness === n)} flex-[1_1_auto]`}>{t(`checkin.soreness.${n}`)}</button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">{t("checkin.sorenessHint")}</p>
+      </section>
+      <section className="space-y-3 rounded-inset bg-muted px-3.5 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 id="checkin-pain" className="text-sm font-semibold">{t("checkin.pain")}</h3>
+          <div role="radiogroup" aria-labelledby="checkin-pain" className="flex gap-1.5">
+            {([false, true] as const).map((yes) => (
+              <button key={String(yes)} type="button" role="radio" aria-checked={hurts === yes} onClick={() => setHurts(yes)}
+                className={`${pill(hurts === yes, "bg-card")} min-w-14`}>{t(yes ? "checkin.painYes" : "checkin.painNo")}</button>
+            ))}
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">{t("checkin.painHint")}</p>
+        {hurts && (
+          <>
+            <div className="space-y-1.5">
+              <h4 id="checkin-where" className="text-[13px] font-semibold text-muted-foreground">{t("checkin.painWhere")}</h4>
+              <div role="radiogroup" aria-labelledby="checkin-where" className="flex flex-wrap gap-1.5">
+                {PAIN_AREAS.map((a) => (
+                  <button key={a} type="button" role="radio" aria-checked={area === a} onClick={() => setArea(a)} className={chip(area === a)}>{painArea(a)}</button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <h4 id="checkin-how" className="text-[13px] font-semibold text-muted-foreground">{t("checkin.painHow")}</h4>
+              <div role="radiogroup" aria-labelledby="checkin-how" className="space-y-2">
+                {CHECKIN_PAIN_LEVELS.map((n) => (
+                  <button key={n} type="button" role="radio" aria-checked={level === n} onClick={() => setLevel(n)}
+                    className={`press flex min-h-11 w-full items-center justify-between gap-3 rounded-inset border px-4 py-2.5 text-left ${level === n ? "border-primary bg-accent" : "border-border hover:bg-accent/60"}`}>
+                    <span>
+                      <span className="block font-semibold">{t(`checkin.pain.${n}`)}</span>
+                      <span className="block text-[13px] text-muted-foreground">{t(`checkin.pain.${n}.sub`)}</span>
+                    </span>
+                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("checkin.painOf", { level: n })}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+      </section>
       <label className="flex items-center justify-between gap-2 text-sm">
         <span>{t("weight.checkin")}</span>
         <Input className="w-24 text-right" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} placeholder={last ? fmtKg(last.kg) : ""} />
       </label>
       <div className="flex items-center gap-2 pt-1">
-        <BusyButton busy={save.busy} disabled={!Object.keys(v).length && !kg.trim()} onClick={() => save.run()}>{t("checkin.save")}</BusyButton>
+        <BusyButton busy={save.busy} disabled={!changed && !kg.trim()} onClick={() => save.run()}>{t("checkin.save")}</BusyButton>
         <ErrorText>{save.error}</ErrorText>
       </div>
     </div>
