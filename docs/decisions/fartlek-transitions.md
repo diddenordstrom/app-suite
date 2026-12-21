@@ -42,4 +42,5 @@ Same-document view transitions are in Chrome 111+ and Safari 18+ (iOS 18 home-sc
 
 ## Open
 
+- **The tab bar came loose on iOS (gym, 2026-12-21).** In the installed app the tab bar vanished when the gym page was scrolled down and hung mid-screen when scrolled back up. Chromium never shows it. The likely cause is the permanent `view-transition-name` on the fixed tab bar: the shell parts (tab bar, top bar, sidebar) are now named only while a transition runs (`.vt` on `<html>`, set where `document.startViewTransition` is wrapped in `transitions.tsx`). Not confirmed on a device; if it still happens, the next suspects are the tab bar's backdrop blur and the on-screen keyboard.
 - **iOS Safari** was not tested on a device: fixed and sticky shell parts during a transition, the backdrop blur of the tab bar while it is its own group, how the morph looks there, and whether a tap during a transition lands on `<html>` there too (the hand-over only acts when it does).
