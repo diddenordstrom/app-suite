@@ -1099,6 +1099,10 @@ describe("api", () => {
     expect(pr.predictions.length).toBeGreaterThan(0);
     expect(pr.predictions[0].history.length).toBeGreaterThan(20);
     expect(pr.predictions[0].training.weeklyKm).toBeGreaterThan(0);
+    // The "From a race" calculator's column: one prediction per standard distance.
+    const std = await get<{ predictions: { km: number; seconds: number | null }[] }>("/api/predictions/standard");
+    expect(std.predictions.map((x) => x.km)).toEqual([5, 10, 21.0975, 42.195]);
+    expect(std.predictions.find((x) => x.km === 10)!.seconds).toBeGreaterThan(0);
     // The demo marathon gets the volume- and training-based estimates.
     const races = await get<{ id: number; distanceKm: number }[]>("/api/races");
     const mara = races.find((r) => r.distanceKm > 40);

@@ -19,6 +19,12 @@ const TOOLS: { path: string; title: () => string; text: () => string; icon: Reac
     text: () => t("fartlek.landing.tools.fuel"),
     icon: <path d="M9 3h6M10 3v3.5L6.5 13a5.5 5.5 0 1 0 11 0L14 6.5V3" />,
   },
+  {
+    path: "/tools/race",
+    title: () => ft("tools.race"),
+    text: () => t("fartlek.landing.tools.race"),
+    icon: <path d="M4 19l5-6 4 3 7-9" />,
+  },
 ];
 
 export function Tools() {

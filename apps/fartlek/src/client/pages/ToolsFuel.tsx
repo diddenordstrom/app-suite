@@ -87,7 +87,7 @@ function Switch({ on, label, onChange }: { on: boolean; label: string; onChange:
   );
 }
 
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+export function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
       className={cn("min-h-11 rounded-full border px-4 text-[15px] font-medium transition motion-safe:active:scale-[0.97]", on ? "border-primary bg-accent text-accent-foreground" : "border-border bg-card hover:bg-accent")}>

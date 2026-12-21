@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useApi } from "../http";
@@ -31,13 +31,6 @@ export function Head({ eyebrow, title, intro }: { eyebrow: string; title: string
 /** /tools: the list of calculators. */
 export function Tools() {
   const { user } = useAuth();
-  const soon = (title: string, sub: string, icon: ReactNode) => (
-    <div className="flex items-center gap-3.5 rounded-[1.5rem] bg-muted px-4 py-3">
-      <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-background text-muted-foreground">{icon}</span>
-      <span className="min-w-0 flex-1"><span className="block font-semibold text-muted-foreground">{title}</span><span className="block text-sm text-muted-foreground">{sub}</span></span>
-      <span className="rounded-full bg-background px-2 py-0.5 text-xs text-muted-foreground">{t("tools.later")}</span>
-    </div>
-  );
   return (
     <div className="mx-auto max-w-xl space-y-4">
       {user && <Link to="/settings" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">← {t("nav.settings")}</Link>}
@@ -56,8 +49,13 @@ export function Tools() {
         <span className="min-w-0 flex-1"><span className="block font-semibold">{t("tools.fuel")}</span><span className="block text-sm text-muted-foreground">{t("tools.fuelSub")}</span></span>
         <Chevron />
       </Link>
-      {soon(t("tools.predict"), t("tools.predictSub"), <svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 19l5-6 4 3 7-9" /></svg>)}
-      {soon(t("tools.zones"), t("tools.zonesSub"), <svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 18h4v-6H4zM10 18h4V8h-4zM16 18h4V4h-4z" /></svg>)}
+      <Link to="/tools/race" className="flex items-center gap-3.5 rounded-[1.5rem] bg-card px-4 py-3 shadow-card transition hover:bg-accent motion-safe:active:scale-[0.99]">
+        <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-accent text-primary">
+          <svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 19l5-6 4 3 7-9" /></svg>
+        </span>
+        <span className="min-w-0 flex-1"><span className="block font-semibold">{t("tools.race")}</span><span className="block text-sm text-muted-foreground">{t("tools.raceSub")}</span></span>
+        <Chevron />
+      </Link>
     </div>
   );
 }

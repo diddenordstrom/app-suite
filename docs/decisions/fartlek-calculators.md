@@ -1,6 +1,6 @@
 ---
 title: Fartlek's calculators are open to everyone, and the settings are a hub of sections
-summary: A pace calculator at /tools/pace and a race fuel calculator at /tools/fuel that anyone can use without signing in, worked out in the browser (time ↔ pace, a negative split as even halves or a steadily quickening pace, splits); a signed-in runner gets the next race and its prediction filled in. the fuel calculator takes stations at exact km, can turn the gel-before-station move off and shows the plan as a timeline above the form. Settings became a hub of grouped rows, each opening one section, with Räknare under Verktyg; the fuel page has a second tab, a homemade mix with salt from weight and race-day temperature and the sugars for what the runner carries; the portfolio's Fartlek page shows the calculator live
+summary: A pace calculator at /tools/pace and a race fuel calculator at /tools/fuel that anyone can use without signing in, worked out in the browser (time ↔ pace, a negative split as even halves or a steadily quickening pace, splits); a signed-in runner gets the next race and its prediction filled in. the fuel calculator takes stations at exact km, can turn the gel-before-station move off and shows the plan as a timeline above the form. Settings became a hub of grouped rows, each opening one section, with Räknare under Verktyg; the fuel page has a second tab, a homemade mix with salt from weight and race-day temperature and the sugars for what the runner carries; a third calculator at /tools/race takes one race time to the other distances (Riegel) and to training paces (the pace for the hour Riegel allows, then the app's pace zones); the portfolio's Fartlek page lists the calculators as cards
 type: decision
 status: accepted
 updated: 2026-12-21
@@ -12,7 +12,7 @@ Asked for on 2026-12-20: a simple calculator page, such as the pace a sub-3 mara
 
 ## What was built
 
-- **Where:** `/tools` lists the calculators, `/tools/pace` is the pace calculator ([`pages/Tools.tsx`](../../apps/fartlek/src/client/pages/Tools.tsx)). It is reached from Settings, group "Verktyg", row "Räknare". Prediction and training paces are listed as "Senare".
+- **Where:** `/tools` lists the calculators, `/tools/pace` is the pace calculator ([`pages/Tools.tsx`](../../apps/fartlek/src/client/pages/Tools.tsx)). It is reached from Settings, group "Verktyg", row "Räknare".
 - **Open to everyone:** `/tools` and `/tools/*` render without signing in, in a small shell (the mark and "Logga in") instead of the sign-in card (`isPublic` in `App.tsx`). The server already serves the client for any path; only `/api` needs a session. A visitor's calculator makes no API calls.
 - **The calculator:** a distance (5 km, 10 km, half, marathon, own), then either a goal time or a pace per km. It shows the other one large, km/h and min/mile beside it, and the sum written out ("3:00:00 ÷ 42,195 km = 4:16 per km"). Splits every km up to 10 km, every 5 km beyond.
 - **Negative split:** 0–5 % in half-percent steps, the second half that much faster than the first. Two ways to run it, a toggle under the slider: **even halves** (a step at halfway) or **steadily faster** (the pace quickens linearly from start to finish). Both give the same half times for the same %, so the toggle only changes how the halves are run; the steady one shows its start and finish pace. The maths is in [`shared/pacecalc.ts`](../../apps/fartlek/src/shared/pacecalc.ts).
@@ -40,6 +40,18 @@ Suggested by the user on 2026-12-20 and mocked on the same canvas before buildin
 **Three questions:** it teaches (the sum is written out: rate × time, minus before the start and the course, what is carried, and where the trained rate comes from); ignoring it costs nothing (nothing saved, going over the trained rate is allowed); it works for a runner who never touches it (distance and goal time give a plan on the defaults).
 
 **Three questions (own km, the snap toggle, the timeline and the sliders):** it teaches (the timeline shows where each gel lands and why, and own km make the course grams exact instead of a guess); ignoring it costs nothing (every 5 km and the gel move stay the defaults, nothing is saved, every added thing can be removed or switched off); it works for a runner who never touches it (distance and goal time give the same plan as before).
+
+## From a race
+
+Added 2026-12-21 (mocked on the design canvas first, the owner signed off). `/tools/race` ([`pages/ToolsRace.tsx`](../../apps/fartlek/src/client/pages/ToolsRace.tsx), maths in [`shared/fromrace.ts`](../../apps/fartlek/src/shared/fromrace.ts)), open to everyone. It replaced the two "Senare" rows on `/tools` with one row, and has a card on the portfolio's Fartlek page.
+
+- **Your race:** a distance (5 km, 10 km, half, marathon), the time big with round − and + buttons and a range slider; tapping the time opens exact entry (`44:37`, `1:39:20`), so exact seconds are always possible. Ranges, from just under the world record to slow: 5 km 12:00–45:00, 10 km 25:00–1:40:00, half 55:00–3:30:00, marathon 2:00:00–6:30:00. Slider step 15 s (5 and 10 km) or 60 s (half, marathon); − and + step 1 s or 5 s. Defaults 22:00, 45:00, 1:40:00, 3:30:00.
+- **Other distances:** Riegel, T₂ = T₁ × (D₂ / D₁)^1.06 (`riegel` and `RIEGEL_EXPONENT` in [`shared/bestefforts.ts`](../../apps/fartlek/src/shared/bestefforts.ts)), the sum written out with the runner's numbers. A quiet line says a marathon from a shorter race is often too fast without the long runs.
+- **Training paces:** the threshold is the pace for the distance the runner could cover in an hour by the same formula: d₆₀ = D × (3600 / T)^(1 / 1.06), pace = 3600 / d₆₀ (10 km in 45:00 gives 13.1 km and 4:34 /km). The five zones are `paceZonesFromThreshold` (78, 88, 95 and 102 % of that speed), with the app's existing zone names and colours, and a line on what each is for.
+- **Signed in:** the latest race with a result on a standard distance fills in the form (a line says so, and "Återställ till ditt lopp" shows only when changed); a column "Appen" shows the app's own prediction per distance (`GET /api/predictions/standard`, the same models as the race predictions, "–" with none); a line says the app's zones come from the runner's training and that this changes nothing. A visitor makes no API calls.
+- **Changes nothing:** no settings, zones or predictions are saved or touched.
+
+**Three questions (from a race):** (1) it teaches: the Riegel formula is written with the runner's numbers, the threshold is explained as one hour's pace and the zones as shares of it; (2) ignoring it costs nothing: nothing is saved, the app's zones and predictions are untouched, "Återställ" brings the race back; (3) it works for a runner who never touches it: open to all, signed in only fills in the latest race and adds the app column.
 
 ## Homemade mix
 
@@ -78,5 +90,4 @@ Signing out stays at the bottom of the hub. Links that pointed at a card with a 
 
 - Real courses: own km can be typed in now; still open is filling the stations in from the race catalogue, with a line saying where the list comes from and "Rensa".
 - The sweat-rate table and the 50 mg per cup are rules of thumb; check them against sources (e.g. Baker 2017, Sports Medicine, on sweat sodium) before trusting the numbers further.
-- Race prediction (one time to another distance) and training paces from a race time, the two "Senare" rows.
 - Imperial units: the calculator is per km with min/mile shown beside it.

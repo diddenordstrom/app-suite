@@ -66,6 +66,7 @@ export const en = {
   "fartlek.landing.tools.all": "All calculators",
   "fartlek.landing.tools.pace": "What pace a sub-3 marathon takes, the sum behind it, a negative split as even halves or steadily faster, and every split.",
   "fartlek.landing.tools.fuel": "Grams of carbohydrate over the race: the gel before the start and the course's stations counted in, and when to take each gel or sip.",
+  "fartlek.landing.tools.race": "One race time to the other distances with Riegel's formula, and the training paces behind it, from easy to intervals, with the sum written out.",
 
   "fartlek.landing.why.title": "Simpler than it looks",
   "fartlek.landing.why.lead": "Plenty of the numbers in TrainingPeaks and Strava rest on well-known, fairly simple maths, and there's nothing wrong with that. TrainingPeaks says openly that its Fitness and Fatigue are weighted averages of your load over 42 and 7 days.",
@@ -218,6 +219,7 @@ export const sv: Record<keyof typeof en, string> = {
   "fartlek.landing.tools.all": "Alla räknare",
   "fartlek.landing.tools.pace": "Vilken pace sub 3 på maran kräver, uträkningen bakom, negativ split som jämna halvor eller progressivt ökande, och alla mellantider.",
   "fartlek.landing.tools.fuel": "Gram kolhydrater under loppet: gelen före start och banans stationer inräknade, och när du tar varje gel eller klunk.",
+  "fartlek.landing.tools.race": "En lopptid till de andra distanserna med Riegels formel, och träningstempona bakom den, från lugnt till intervaller, med uträkningen utskriven.",
 
   "fartlek.landing.why.title": "Enklare än det ser ut",
   "fartlek.landing.why.lead": "Många siffror i TrainingPeaks och Strava bygger på välkänd och ganska enkel matte, och det är inget fel med det. TrainingPeaks skriver själva att deras Fitness och Fatigue är viktade snitt av belastningen över 42 och 7 dagar.",

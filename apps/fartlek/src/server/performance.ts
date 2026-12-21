@@ -8,6 +8,7 @@ import {
   type ComparePeriods, type CsTestLike, type CurvePoint, type DatedEffort, type Estimate, type RunSummary, type TrainingContext,
 } from "../shared/bestefforts";
 import { trendPerStep } from "../shared/racemodels";
+import { RACE_DISTANCES } from "../shared/fromrace";
 import type { Race } from "../shared/types";
 
 /** How many weeks back the prediction line goes. */
@@ -74,6 +75,14 @@ export interface RacePredictionView {
   trendPerWeek: number | null;
   history: { date: ISODate; seconds: number | null }[];
   training: TrainingContext;
+}
+
+/** The app's current prediction for each standard distance (km → seconds, null with nothing to go on), for the "From a race" calculator. */
+export function standardPredictions(ctx: Ctx, d: PerfData): { km: number; seconds: number | null }[] {
+  const chosen = chooseCs(autoCriticalSpeed(d.efforts, ctx.today), d.tests, ctx.today);
+  const training = trainingContext(d.runs, ctx.today);
+  const curve = bestCurve(d.efforts, addDays(ctx.today, -(AUTO_WINDOW_DAYS - 1)), ctx.today);
+  return RACE_DISTANCES.map(({ km }) => ({ km, seconds: predictRace(km, chosen?.cs ?? null, curve, training)?.seconds ?? null }));
 }
 
 export function racePrediction(ctx: Ctx, race: Race, d: PerfData, ends = weekEnds(ctx)): RacePredictionView {
