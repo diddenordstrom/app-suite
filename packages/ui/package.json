@@ -15,7 +15,7 @@
     "clsx": "*",
     "react": "*",
     "react-dom": "*",
-    "react-router-dom": "^7.18.7",
+    "react-router-dom": "^7.18.8",
     "tailwind-merge": "^3.7.3"
   },
   "dependencies": {
