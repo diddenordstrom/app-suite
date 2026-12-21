@@ -36,7 +36,7 @@ import { qualityView } from "../quality";
 import { ensureBands, rowsOf, toZoneTimes } from "../bands";
 import { spiceOffer } from "../spice";
 import { bidView } from "../reveal";
-import { bestEffortsView, perfData, racePrediction, racePredictions, vo2maxView } from "../performance";
+import { bestEffortsView, perfData, racePrediction, racePredictions, standardPredictions, vo2maxView } from "../performance";
 
 /** Longest window the trend curves keep one point a day for. */
 export const TRENDS_DAILY_DAYS = 550;
@@ -402,6 +402,12 @@ export function overviewRoutes(db: Db) {
       return l && gPerH != null ? [{ date: a.date, gPerH, gi: giScore(l) }] : [];
     });
     return c.json({ trained: trainedFuel(points) });
+  });
+
+  /** The app's prediction for 5 km, 10 km, the half and the marathon, for the "From a race" calculator. */
+  r.get("/predictions/standard", (c) => {
+    const ctx = ctxFor(db, uid(c));
+    return c.json({ predictions: standardPredictions(ctx, perfData(ctx)) });
   });
 
   r.get("/races/predictions", (c) => {
