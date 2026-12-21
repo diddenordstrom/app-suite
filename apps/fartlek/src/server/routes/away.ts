@@ -89,7 +89,7 @@ export function awayRoutes(db: Db) {
   });
 
   /*
-   * An injury's pain today, as one of the four words (their levels): it goes to the pain log for the injury's area, replacing
+   * An injury's pain today, as one of the five words (0 is "no pain") (their levels): it goes to the pain log for the injury's area, replacing
    * today's answer, and keeps the pause on at least `stillDays` more days, since only the test jog ends it.
    */
   r.post("/pause/pain", async (c) => {

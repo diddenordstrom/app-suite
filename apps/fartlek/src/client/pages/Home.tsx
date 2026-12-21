@@ -18,7 +18,8 @@ import { locale, t, tm, tn } from "../i18n";
 import type { HomeData } from "../types";
 import type { BodyWeight } from "@/shared/types";
 import { fmtClock, fmtDuration } from "@/shared/format";
-import { CHECKIN_PAIN_LEVELS, KEY_TYPES, PAIN_AREAS, SORENESS_LEVELS, nearestLevel, type Msg } from "@/shared/types";
+import { PainPicker } from "../painpicker";
+import { CHECKIN_PAIN_LEVELS, KEY_TYPES, SORENESS_LEVELS, nearestLevel, type Msg } from "@/shared/types";
 import { addDays, toDate, todayIn, weekNumber, weekStartOf } from "@/shared/dates";
 import { PAUSE_SKIPS, plannedKmOf, type SessionView } from "@/shared/compliance";
 import { MarkIcon, SoFarBar, markOf } from "../progress";
@@ -549,7 +550,6 @@ function CheckinForm({ today, checkin, onSaved }: { today: string; checkin: Home
     if (w != null) await api(`/weights/${today}`, { method: "PUT", body: { kg: w } });
   }, onSaved);
   const pill = (on: boolean, off = "bg-muted") => `press min-h-11 rounded-inset px-3.5 text-sm font-semibold whitespace-nowrap ${on ? "bg-primary text-primary-foreground" : `${off} text-muted-foreground hover:bg-accent`}`;
-  const chip = (on: boolean) => `press min-h-11 rounded-inset border px-3.5 text-sm font-semibold ${on ? "border-primary bg-accent" : "border-border hover:bg-accent/60"}`;
   return (
     <div className="space-y-4">
       <section className="space-y-1.5">
@@ -561,45 +561,7 @@ function CheckinForm({ today, checkin, onSaved }: { today: string; checkin: Home
         </div>
         <p className="text-xs text-muted-foreground">{t("checkin.sorenessHint")}</p>
       </section>
-      <section className="space-y-3 rounded-inset bg-muted px-3.5 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 id="checkin-pain" className="text-sm font-semibold">{t("checkin.pain")}</h3>
-          <div role="radiogroup" aria-labelledby="checkin-pain" className="flex gap-1.5">
-            {([false, true] as const).map((yes) => (
-              <button key={String(yes)} type="button" role="radio" aria-checked={hurts === yes} onClick={() => setHurts(yes)}
-                className={`${pill(hurts === yes, "bg-card")} min-w-14`}>{t(yes ? "checkin.painYes" : "checkin.painNo")}</button>
-            ))}
-          </div>
-        </div>
-        <p className="text-xs text-muted-foreground">{t("checkin.painHint")}</p>
-        {hurts && (
-          <>
-            <div className="space-y-1.5">
-              <h4 id="checkin-where" className="text-[13px] font-semibold text-muted-foreground">{t("checkin.painWhere")}</h4>
-              <div role="radiogroup" aria-labelledby="checkin-where" className="flex flex-wrap gap-1.5">
-                {PAIN_AREAS.map((a) => (
-                  <button key={a} type="button" role="radio" aria-checked={area === a} onClick={() => setArea(a)} className={chip(area === a)}>{painArea(a)}</button>
-                ))}
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <h4 id="checkin-how" className="text-[13px] font-semibold text-muted-foreground">{t("checkin.painHow")}</h4>
-              <div role="radiogroup" aria-labelledby="checkin-how" className="space-y-2">
-                {CHECKIN_PAIN_LEVELS.map((n) => (
-                  <button key={n} type="button" role="radio" aria-checked={level === n} onClick={() => setLevel(n)}
-                    className={`press flex min-h-11 w-full items-center justify-between gap-3 rounded-inset border px-4 py-2.5 text-left ${level === n ? "border-primary bg-accent" : "border-border hover:bg-accent/60"}`}>
-                    <span>
-                      <span className="block font-semibold">{t(`checkin.pain.${n}`)}</span>
-                      <span className="block text-[13px] text-muted-foreground">{t(`checkin.pain.${n}.sub`)}</span>
-                    </span>
-                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("checkin.painOf", { level: n })}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-      </section>
+      <PainPicker title={t("checkin.pain")} hint={t("checkin.painHint")} showAreas value={{ hurts, area, level }} onChange={(v) => { setHurts(v.hurts); setArea(v.area ?? null); setLevel(v.level ?? null); }} />
       <label className="flex items-center justify-between gap-2 text-sm">
         <span>{t("weight.checkin")}</span>
         <Input className="w-24 text-right" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} placeholder={last ? fmtKg(last.kg) : ""} />

@@ -1,6 +1,6 @@
 import { addDays, daysBetween, type ISODate } from "./dates";
 import type { AwayKind, AwayPeriod } from "./away";
-import { RUN_WORKOUT_TYPES, type PainEntry, type WorkoutType } from "./types";
+import { CHECKIN_PAIN_LEVELS, RUN_WORKOUT_TYPES, type PainEntry, type WorkoutType } from "./types";
 
 /*
  * Sick mode (docs/decisions/fartlek-sick-mode.md): a pause any day, saved as a life-calendar period with a reason, so the race
@@ -76,13 +76,18 @@ export function pauseTo(p: { from: ISODate; to: ISODate; reason: PauseReason }, 
 export const pauseDay = (from: ISODate, today: ISODate) => daysBetween(from, today) + 1;
 
 /*
- * Words first, the number behind (docs/decisions/fartlek-sick-mode.md): pain as four words, stored as the levels the engine reads
- * (the pain signal counts from 5, the veto and the injury limit from 8).
+ * Words first, the number behind (docs/decisions/fartlek-sick-mode.md): the one pain scale of the whole app, five steps stored as
+ * the levels the engine reads (the pain signal counts from 5, the veto and the injury limit from 8). "Changes how I run" (6) meets
+ * the repeat limit, "Can't run" (8) the stop limit.
  */
-export const PAIN_WORDS = [{ word: "none", level: 0 }, { word: "some", level: 3 }, { word: "hurts", level: 5 }, { word: "cantRun", level: 8 }] as const;
-export type PainWord = (typeof PAIN_WORDS)[number]["word"];
-/** The word for a logged level (a level typed as a number falls to the word at or under it). */
-export const painWord = (level: number): PainWord => [...PAIN_WORDS].reverse().find((w) => level >= w.level)!.word;
+export const PAIN_WORD_NAMES = ["none", "barely", "running", "changes", "cantRun"] as const;
+export type PainWord = (typeof PAIN_WORD_NAMES)[number];
+/** The five steps with their stored level: 0 and `CHECKIN_PAIN_LEVELS` (2, 4, 6, 8), the one source of the levels. */
+export const PAIN_WORDS: readonly { word: PainWord; level: number }[] = PAIN_WORD_NAMES.map((word, i) => ({ word, level: i === 0 ? 0 : CHECKIN_PAIN_LEVELS[i - 1] }));
+/** The word for any stored 0–10 level (old entries were logged as 0, 3, 5, 8 or a typed number): 0, 1–3, 4, 5–7, 8–10. */
+export function painWord(level: number): PainWord {
+  return level <= 0 ? "none" : level <= 3 ? "barely" : level === 4 ? "running" : level <= 7 ? "changes" : "cantRun";
+}
 
 /** The highest pain logged on each day for one area. */
 function painByDay(pain: PainEntry[], area: string): Map<ISODate, number> {

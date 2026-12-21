@@ -12,6 +12,7 @@ import { Badge, BarChart, BusyButton, Button, Card, cn, CardTitle, EmptyState, E
 import { EasyBadge, activityTypeName, fmtDay, painArea } from "../bits";
 import { locale, t } from "../i18n";
 import type { ActivityDetail, ActivityRow } from "../types";
+import { PainPicker, painWordText, type PainValue } from "../painpicker";
 import { RunChanges } from "../reveal";
 import { Curves } from "../curves";
 import { RunShoe } from "../shoecard";
@@ -21,7 +22,7 @@ import { PlannedCard, stepBands } from "../stepresults";
 import { fmtClock, fmtDuration, fmtNum, toUserDist } from "@/shared/format";
 import { distanceName, durationLabel } from "../perf";
 import { EASY_MIN, countsAsEasy } from "@/shared/zones";
-import { PAIN_AREAS, type PainEntry } from "@/shared/types";
+import type { PainEntry } from "@/shared/types";
 import { DRIFT, type ActivityLog } from "@/shared/activitylog";
 import { SPORT_FACTORS, type ActivityLoad } from "@/shared/load";
 import { activityIconKey, TypeTile } from "../typeicon";
@@ -38,7 +39,7 @@ function loadSub(l: ActivityLoad, trimp: number | null): string {
 }
 
 function PainChips({ pain }: { pain: PainEntry[] }) {
-  return <>{pain.map((p) => <Badge key={p.id} tone={p.level >= 5 ? "danger" : "warning"} >{painArea(p.area)} {p.level}/10</Badge>)}</>;
+  return <>{pain.map((p) => <Badge key={p.id} tone={p.level >= 5 ? "danger" : "warning"}>{painArea(p.area)} · {painWordText(p.level)}</Badge>)}</>;
 }
 
 interface ActivityList { items: ActivityRow[]; more: boolean }
@@ -466,18 +467,19 @@ function LogForm({ activityId, log, metrics, onSaved }: {
 }
 
 function PainForm({ activityId, date, onSaved }: { activityId: string; date: string; onSaved: () => void }) {
-  const [area, setArea] = useState<string>("knee");
-  const [level, setLevel] = useState("2");
+  const [v, setV] = useState<PainValue>({ hurts: null, area: null, level: null });
   const [note, setNote] = useState("");
-  const save = useAction(() => api("/pain", { body: { activityId, date, area, level: Number(level), note: note || null } }), () => { setNote(""); onSaved(); });
+  const ready = v.hurts === true && !!v.area && !!v.level;
+  const save = useAction(() => api("/pain", { body: { activityId, date, area: v.area, level: v.level, note: note || null } }), () => { setNote(""); setV({ hurts: null, area: null, level: null }); onSaved(); });
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:items-end">
-        <Field label={t("pain.area")}><Select value={area} onChange={(e) => setArea(e.target.value)}>{PAIN_AREAS.map((p) => <option key={p} value={p}>{painArea(p)}</option>)}</Select></Field>
-        <Field label={t("pain.level")}><Input type="number" min={0} max={10} value={level} onChange={(e) => setLevel(e.target.value)} /></Field>
-        <Field label={t("target.note")}><Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("common.optional").toLowerCase()} /></Field>
-        <BusyButton variant="outline" busy={save.busy} onClick={() => save.run()}>{t("pain.log")}</BusyButton>
-      </div>
+      <PainPicker title={t("pain.question")} hint={t("pain.noneHint")} showAreas value={v} onChange={setV} />
+      {v.hurts && (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+          <Field label={t("target.note")}><Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("common.optional").toLowerCase()} /></Field>
+          <BusyButton variant="outline" busy={save.busy} disabled={!ready} onClick={() => save.run()}>{t("pain.log")}</BusyButton>
+        </div>
+      )}
       <ErrorText>{save.error}</ErrorText>
     </div>
   );

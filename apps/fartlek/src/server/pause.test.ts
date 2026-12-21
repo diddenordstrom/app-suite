@@ -110,10 +110,10 @@ describe("injury mode (docs/decisions/fartlek-sick-mode.md)", () => {
     expect(await status()).toMatchObject({ [run.id]: "skipped:injury", [gym.id]: "planned" });
 
     // Today's answer replaces the last one, goes to the pain log, and moves the way back.
-    await app.request("/api/pause/pain", json({ level: 3 }));
-    expect((await home()).pause!.way).toMatchObject({ step: 2, lowDays: 1, today: 3 });
+    await app.request("/api/pause/pain", json({ level: 2 }));
+    expect((await home()).pause!.way).toMatchObject({ step: 2, lowDays: 1, today: 2 });
     const knee = db.select().from(schema.painEntries).all().filter((x) => x.date === today && x.area === "knee").map((x) => x.level);
-    expect(knee).toEqual([3]);
+    expect(knee).toEqual([2]);
     expect((await app.request("/api/pause/pain", json({ level: 11 }))).status).toBe(400);
 
     // The test jog went fine: the pause ends and the run comes back.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PAUSE, injuryWay, newPause, offerArea, painWord, pauseDay, pauseKind, pauseOn, pauseSkip, pauseTo, pausesType } from "./pause";
+import { PAIN_WORDS, PAUSE, injuryWay, newPause, offerArea, painWord, pauseDay, pauseKind, pauseOn, pauseSkip, pauseTo, pausesType } from "./pause";
 import { awayWeek } from "./away";
 import { summarizeWeek } from "./compliance";
 
@@ -70,8 +70,11 @@ describe("injury mode", () => {
     expect(pauseSkip("sickBody")).toBe("sick");
   });
 
-  it("reads a level as the word at or under it", () => {
-    expect([0, 2, 3, 4, 5, 7, 8, 10].map(painWord)).toEqual(["none", "none", "some", "some", "hurts", "hurts", "cantRun", "cantRun"]);
+  it("reads any stored level as one of the five words", () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 10].map(painWord)).toEqual(["none", "barely", "barely", "barely", "running", "changes", "changes", "changes", "cantRun", "cantRun"]);
+    expect(PAIN_WORDS.map((w) => w.level)).toEqual([0, 2, 4, 6, 8]);
+    // "Märks knappt" counts as a low day on the way back, "Känns när jag springer" doesn't.
+    expect(PAIN_WORDS[1].level <= PAUSE.lowPain && PAIN_WORDS[2].level > PAUSE.lowPain).toBe(true);
   });
 
   it("walks the way back on days in a row at Lite or less, and a day that hurts starts it again", () => {
