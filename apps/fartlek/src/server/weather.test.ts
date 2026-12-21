@@ -143,3 +143,69 @@ describe("weather add-on", () => {
     expect((await demo.request("/api/weather", json({ on: true }, "PUT"))).status).toBe(403);
   });
 });
+
+describe("race-day weather for the fuel calculator", () => {
+  const config = loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv);
+  const day = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
+  /** One day of hours at UTC+1: 05:00–16:00 local, 10 °C at 05:00 and one more each hour. */
+  const dayAnswer = (url: URL) => {
+    const d = url.searchParams.get("start_date")!;
+    const first = Date.parse(`${d}T04:00:00Z`) / 1000;
+    const time = Array.from({ length: 12 }, (_, i) => first + i * 3600);
+    return { status: 200, body: { utc_offset_seconds: 3600, hourly: { time, temperature_2m: time.map((_, i) => 10 + i), dew_point_2m: time.map(() => 6) } } };
+  };
+  const setup = async (raceName: string, date: string, on = true) => {
+    const meteoFake = fakeMeteo(dayAnswer);
+    const app = createApp(createDb(":memory:"), config, { fetch: meteoFake.fetch });
+    await app.request("/api/settings");
+    if (on) await app.request("/api/weather", json({ on: true }, "PUT"));
+    await app.request("/api/races", json({ date, name: raceName, distanceKm: 42.195, priority: "A" }));
+    const races = await (await app.request("/api/races")).json() as { id: number }[];
+    const get = async () => await (await app.request(`/api/fuel/weather?raceId=${races[0].id}`)).json() as { weather: { tempC: number; dewC: number; source: string; city: string; date: string } | null; reason?: string; race?: string };
+    return { get, urls: meteoFake.urls };
+  };
+
+  it("asks nothing and says why when weather is off", async () => {
+    const { get, urls } = await setup("Stockholm Marathon", day(100), false);
+    expect(await get()).toEqual({ weather: null, reason: "off" });
+    expect(urls).toHaveLength(0);
+  });
+
+  it("uses the archive for the same day last year when the race is more than 14 days away, over 10–13 local, at the city's coordinates", async () => {
+    const date = day(120);
+    const { get, urls } = await setup("Stockholm Marathon", date);
+    const r = await get();
+    // Local 10, 11, 12, 13 are the 6th to 9th of 05:00..16:00 at 10, 11, ...: 15, 16, 17, 18.
+    expect(r).toMatchObject({ weather: { tempC: 16.5, dewC: 6, source: "lastYear", city: "Stockholm", date }, race: "Stockholm Marathon" });
+    expect(urls).toHaveLength(1);
+    const u = urls[0];
+    expect(u.pathname).toBe("/v1/archive");
+    expect(u.searchParams.get("latitude")).toBe("59.33");
+    expect(u.searchParams.get("longitude")).toBe("18.07");
+    expect(u.searchParams.get("timezone")).toBe("auto");
+    expect(u.searchParams.get("start_date")).toBe(`${Number(date.slice(0, 4)) - 1}${date.slice(4)}`);
+  });
+
+  it("uses the forecast for the race day itself when it is at most 14 days away", async () => {
+    const date = day(5);
+    const { get, urls } = await setup("Stockholm Halvmarathon extra", date);
+    expect(await get()).toEqual({ weather: null, reason: "nomatch" }); // 42 km is not the half
+    const r = await setup("Copenhagen Marathon", date);
+    const w = await r.get();
+    expect(w.weather).toMatchObject({ source: "forecast", city: "København", date });
+    expect(r.urls[0].pathname).toBe("/v1/forecast");
+    expect(r.urls[0].searchParams.get("start_date")).toBe(date);
+    expect(urls).toHaveLength(0);
+  });
+
+  it("says so when the race is not in the catalogue, and when the weather service fails", async () => {
+    expect((await (await setup("Min egen runda", day(90))).get()).reason).toBe("nomatch");
+    const bad = fakeMeteo(() => ({ status: 429, body: { error: true, reason: "limit" } }));
+    const app = createApp(createDb(":memory:"), config, { fetch: bad.fetch });
+    await app.request("/api/settings");
+    await app.request("/api/weather", json({ on: true }, "PUT"));
+    await app.request("/api/races", json({ date: day(200), name: "Helsinki City Marathon", distanceKm: 42.195, priority: "A" }));
+    const id = ((await (await app.request("/api/races")).json()) as { id: number }[])[0].id;
+    expect(await (await app.request(`/api/fuel/weather?raceId=${id}`)).json()).toEqual({ weather: null, reason: "error" });
+  });
+});
