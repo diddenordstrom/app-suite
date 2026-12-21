@@ -93,6 +93,8 @@ export interface ActivityDetail {
   /** The weight the kcal estimate used. */
   kcalKg: number | null;
   metrics: { zoneSecs: ZoneSecs | null; easyScore: number | null; load: ActivityLoad; trimp: number | null };
+  /** Seconds in the pace zones and, when the run had power, the power zones; null without detail. */
+  zoneTimes: { pace: ZoneSecs; power: ZoneSecs | null } | null;
   detailStatus: string;
   detailError: string | null;
   laps: (Lap & { pace: number | null; gapPace: number | null; isInterval: boolean; range: "in" | "above" | "below" | null })[];
@@ -132,6 +134,13 @@ export interface TrendsData {
   /** Km per week; not on Fartlek's pages any more, kept for the portfolio's Fartlek landing. */
   weekly: { weekStart: string; actualKm: number; plannedKm: number | null; runs: number; minutes: number; status: WeekStatus; future: boolean }[];
   load: { series: PmcPoint[]; race: Race | null; planEnd: string | null };
+  /** Ramp and Variation i veckan: the last 12 weeks (shared/rhythm.ts), whatever the range. */
+  rhythm: { ramp: import("@/shared/rhythm").RampWeek[]; mean: { mean: number; pct: number | null } | null; ctlNow: number; weeks: import("@/shared/rhythm").WeekRhythm[] };
+  /** Seconds in heart rate zones 1–5 over the range, runs only (Fördelning). */
+  zoneSecs: import("@/shared/zones").ZoneSecs;
+  /** The same in pace zones, and in power zones (null when no run in the range had power). */
+  paceZoneSecs: import("@/shared/zones").ZoneSecs;
+  powerZoneSecs: import("@/shared/zones").ZoneSecs | null;
   easy: { id: string; date: string; km: number; hr: number | null; pace: number | null; rawPace: number | null; score: number | null; cadence: number | null }[];
   threshold: { points: (ThresholdPoint & { activityId: string; name: string; inRange: number | null })[]; estimates: Threshold[]; current: Threshold | null; proposal: ThresholdProposal | null };
   cs: { tests: CsTest[]; latest: CsView | null; olderTest: CsTest | null };

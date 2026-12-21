@@ -4,7 +4,7 @@ import { gymLinks } from "./gym";
 import { addDays, range, todayIn, weekStartOf, type ISODate } from "../shared/dates";
 import { summarizeWeek, type WeekSummary } from "../shared/compliance";
 import { blockEnd, markSpikes, runPoints, type RunPoint } from "../shared/blocks";
-import { activityLoad, addLoad, edwardsTrimp, NO_LOAD, plannedDayLoad, pmc, type ActivityLoad, type DayLoad, type PmcPoint } from "../shared/load";
+import { activityLoad, addLoad, powerBasedLoad, edwardsTrimp, NO_LOAD, plannedDayLoad, pmc, type ActivityLoad, type DayLoad, type PmcPoint } from "../shared/load";
 import { thresholdOn } from "../shared/threshold";
 import { easyScore, zoneSecsFor, type ZoneSecs } from "../shared/zones";
 import { isStrengthType, type Activity, type Settings, type Threshold, type Workout } from "../shared/types";
@@ -12,6 +12,8 @@ import type { StepRefs, WorkoutSteps } from "../shared/steps";
 import { matchSteps, type StepMatchResult } from "../shared/stepmatch";
 import { lapsFit, refineMerged, suggestFromStream, type StreamSuggestion } from "../shared/streamsteps";
 import { parseFit } from "./providers/fit";
+import { listPowerEfforts } from "./efforts";
+import { resolveCp, type DatedPowerEffort, type ResolvedCp } from "../shared/power";
 
 export interface Ctx { db: Db; userId: number; settings: Settings; today: ISODate; thresholds: Threshold[] }
 
@@ -172,8 +174,37 @@ function rpesOf(ctx: Ctx): Map<string, number> {
   return m;
 }
 
-export const loadOf = (ctx: Ctx, a: Activity): ActivityLoad =>
-  activityLoad({ ...a, rpe: rpesOf(ctx).get(a.id) ?? null }, thresholdOn(ctx.thresholds, a.date), restingHrOn(ctx)(a.date));
+const cpCache = new WeakMap<Ctx, { efforts: DatedPowerEffort[]; tests: ReturnType<typeof repo.listCpTests>; byDate: Map<ISODate, ResolvedCp | null> }>();
+
+/**
+ * Critical power in force on a date, by the runner's chosen source (shared/power.ts `resolveCp`); null while the source has no value.
+ * Read once per context: the power efforts and tests are loaded the first time, each date resolved once.
+ */
+export function cpOn(ctx: Ctx): (date: ISODate) => ResolvedCp | null {
+  let c = cpCache.get(ctx);
+  if (!c) {
+    const source = ctx.settings.power.source;
+    c = { efforts: source === "auto" ? listPowerEfforts(ctx.db, ctx.userId) : [], tests: source === "test" ? repo.listCpTests(ctx.db, ctx.userId) : [], byDate: new Map() };
+    cpCache.set(ctx, c);
+  }
+  const state = c;
+  return (date) => {
+    if (!state.byDate.has(date)) state.byDate.set(date, resolveCp(ctx.settings.power, state.efforts, state.tests, date));
+    return state.byDate.get(date)!;
+  };
+}
+
+/**
+ * An activity's load against the threshold and resting heart rate of its day. With the runner's choice "Effekt när den finns"
+ * a run with power gets a power-based load against the critical power of its day (shared/load.ts `powerBasedLoad`); every
+ * other run, and everything while the choice is the default, is judged as always.
+ */
+export const loadOf = (ctx: Ctx, a: Activity): ActivityLoad => {
+  const base = () => activityLoad({ ...a, rpe: rpesOf(ctx).get(a.id) ?? null }, thresholdOn(ctx.thresholds, a.date), restingHrOn(ctx)(a.date));
+  if (ctx.settings.power.loadBasis !== "power" || !a.isRun || !(a.normPower ?? a.avgPower)) return base();
+  const cp = cpOn(ctx)(a.date);
+  return cp ? powerBasedLoad(a, cp.cp) : base();
+};
 
 /**
  * Today's planned sessions that haven't been run yet: a run session while no run is synced today, other

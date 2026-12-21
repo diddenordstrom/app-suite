@@ -4,14 +4,19 @@ import { MemoryRouter } from "react-router-dom";
 import { ProgressCards } from "./StatsTrends";
 import type { TrendsData } from "../types";
 import { addDays, range } from "@/shared/dates";
+import { meanRamp, rampWeeks, weekRhythms } from "@/shared/rhythm";
 
 const today = "2026-11-27";
 const from = addDays(today, -89);
 const days = range(from, today);
 const rolling = { kind: "rolling" as const, current: { from, to: today }, previous: { from, to: today }, currentCurve: [], previousCurve: [] };
+const series = days.map((d, i) => ({ date: d, load: i % 7 === 2 ? 0 : 30 + (i % 5) * 20, ctl: 40 + i / 10 + (i % 21 > 14 ? -1 : 0), atl: 45, tsb: -5, formPct: -12 }));
+const ramp = rampWeeks(series, today);
 const data = {
   today, from,
-  load: { series: days.map((d, i) => ({ date: d, load: 50, ctl: 40 + i / 10, atl: 45, tsb: -5, formPct: -12 })), race: null, planEnd: null },
+  load: { series, race: null, planEnd: null },
+  rhythm: { ramp, mean: meanRamp(ramp, 48), ctlNow: 48, weeks: weekRhythms(series, today) },
+  zoneSecs: [1800, 3600, 300, 400, 200],
   easy: [],
   threshold: {
     points: [{ date: "2026-11-20", pace: 280, hr: 168, intervals: 3, activityId: "a1", name: "Tröskel", inRange: 3 }],
@@ -104,5 +109,21 @@ describe("Statistik, Utveckling tab", () => {
   it("says the block bands open on the Period tab only when they can", () => {
     expect(render(() => {})).toMatch(/(Banden bakom kurvorna|The bands behind the curves)/);
     expect(render()).not.toMatch(/(Banden bakom kurvorna|The bands behind the curves)/);
+  });
+
+  it("has Ramp, Variation i veckan and Fördelning right after Belastning, each with a label for what it draws", () => {
+    const html = render();
+    const at = (re: RegExp) => html.search(re);
+    const load = at(/>(Belastning|Load)</), ramp = at(/>Ramp</), mono = at(/>(Variation i veckan|Variety in the week)</), dist = at(/>(Fördelning|Distribution)</);
+    expect(load).toBeGreaterThan(-1);
+    expect(ramp).toBeGreaterThan(load);
+    expect(mono).toBeGreaterThan(ramp);
+    expect(dist).toBeGreaterThan(mono);
+    expect(dist).toBeLessThan(at(/Kvalitetspass i veckan|Quality sessions a week/));
+    expect(html).toMatch(/aria-label="[^"]*(Belastning per dag denna vecka|Load per day this week)/);
+    expect(html).toMatch(/aria-label="[^"]*(Tid i zoner|Time in zones)/);
+    // 1800+3600 of 6300 s is easy: 86 %; this split is polarized (index 2,2).
+    expect(html).toContain("86 %");
+    expect(html).toMatch(/>(Polariserad|Polarized)</);
   });
 });

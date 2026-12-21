@@ -21,6 +21,10 @@ interface LapMesg {
 interface RecordMesg {
   /** Undocumented field 140: grade-adjusted speed in mm/s (what Garmin Connect shows as GAP). */
   140?: number;
+  /** Running power in watts, as the watch's own power or a pod's (docs/decisions/fartlek-pace-power-zones.md). */
+  power?: number;
+  /** Developer fields by the decoder's key; Stryd's Connect IQ app writes its power here, named "Power". */
+  developerFields?: Record<string, number>;
   positionLat?: number; positionLong?: number;
   timestamp?: Date; heartRate?: number; enhancedSpeed?: number; speed?: number; enhancedAltitude?: number; altitude?: number; cadence?: number; fractionalCadence?: number;
 }
@@ -51,6 +55,28 @@ export function gapSpeed(r: RecordMesg, speed: number | undefined): number | nul
   return f >= 0.6 && f <= 1.6 ? v : null;
 }
 
+/** The key of a developer field named "Power" (in watts) in the file's field descriptions, e.g. Stryd's; null without one. */
+export function devPowerKey(fieldDescriptions: { key?: number; fieldName?: string | string[]; units?: string | string[] }[] | undefined): number | null {
+  const text = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+  const hit = fieldDescriptions?.find((d) => d.key != null && /^power$/i.test(text(d.fieldName).trim()) && /^w(att)?s?$/i.test(text(d.units).trim()));
+  return hit?.key ?? null;
+}
+
+const validPower = (v: unknown): v is number => typeof v === "number" && v >= 0 && v <= 1500;
+
+/**
+ * Which power a file's records carry: the standard `power` field (a watch's own running power) or a developer field named
+ * "Power" (Stryd), whichever has more samples above zero. Null when neither.
+ */
+export function powerSource(records: RecordMesg[], devKey: number | null): "power" | "dev" | null {
+  let std = 0, dev = 0;
+  for (const r of records) {
+    if (validPower(r.power) && r.power > 0) std++;
+    if (devKey != null && validPower(r.developerFields?.[devKey]) && r.developerFields![devKey] > 0) dev++;
+  }
+  return std === 0 && dev === 0 ? null : dev > std ? "dev" : "power";
+}
+
 /**
  * Parse once on sync into laps + a ~5 s stream (D25). `gap: true` also reads Garmin's grade-adjusted
  * speed, for step detection's on-demand parse (shared/streamsteps.ts); it is never stored.
@@ -64,6 +90,8 @@ export function parseFit(bytes: Uint8Array, bucket = 5, opts: { gap?: boolean } 
 
   const records = ((messages.recordMesgs ?? []) as RecordMesg[]).filter((r) => r.timestamp);
   const t0 = records[0]?.timestamp!.getTime() ?? null;
+  const devKey = devPowerKey(messages.fieldDescriptionMesgs as Parameters<typeof devPowerKey>[0]);
+  const pSource = powerSource(records, devKey);
 
   const laps: Lap[] = ((messages.lapMesgs ?? []) as LapMesg[]).map((l, index) => ({
     index,
@@ -80,16 +108,17 @@ export function parseFit(bytes: Uint8Array, bucket = 5, opts: { gap?: boolean } 
 
   let stream: Stream | null = null;
   if (records.length && t0 != null) {
-    const buckets = new Map<number, { hr: number[]; sp: number[]; alt: number[]; cad: number[]; gap: number[] }>();
+    const buckets = new Map<number, { hr: number[]; sp: number[]; alt: number[]; cad: number[]; gap: number[]; pw: number[] }>();
     for (const r of records) {
       const k = Math.floor((r.timestamp!.getTime() - t0) / 1000 / bucket) * bucket;
-      const b = buckets.get(k) ?? { hr: [], sp: [], alt: [], cad: [], gap: [] };
+      const b = buckets.get(k) ?? { hr: [], sp: [], alt: [], cad: [], gap: [], pw: [] };
       if (r.heartRate != null) b.hr.push(r.heartRate);
       const sp = r.enhancedSpeed ?? r.speed;
       if (sp != null) b.sp.push(sp);
       if (opts.gap) { const g = gapSpeed(r, sp); if (g != null) b.gap.push(g); }
       const alt = r.enhancedAltitude ?? r.altitude;
       if (alt != null) b.alt.push(alt);
+      if (pSource) { const pw = pSource === "dev" ? r.developerFields?.[devKey!] : r.power; if (validPower(pw)) b.pw.push(pw); }
       const cad = stepsPerMinute(r.cadence, r.fractionalCadence);
       if (cad != null) b.cad.push(cad);
       buckets.set(k, b);
@@ -103,6 +132,7 @@ export function parseFit(bytes: Uint8Array, bucket = 5, opts: { gap?: boolean } 
       alt: keys.map((k) => avg(buckets.get(k)!.alt, 1)),
       cad: keys.map((k) => avg(buckets.get(k)!.cad, 0)),
     };
+    if (pSource) stream.power = keys.map((k) => avg(buckets.get(k)!.pw, 0));
     if (opts.gap && keys.some((k) => buckets.get(k)!.gap.length)) stream.gap = keys.map((k) => avg(buckets.get(k)!.gap, 2));
   }
   return { laps, stream, fit };

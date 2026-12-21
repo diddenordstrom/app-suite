@@ -16,9 +16,11 @@ import { Badge, BarChart, Card, CardTitle, ChartCard, ErrorText, LiftCard, LineC
 import { trendsTour } from "../guide";
 import { SameSessionTrends, outlineLabel, sameSessionProgress, useSameSessions } from "../samesession";
 import { fmtKg } from "../gymlog";
+import { DistributionCard, MonotonyCard, RampCard } from "../rhythmcards";
 import { DurabilityCard } from "../durabilitycard";
 import { HeatCard } from "../heatcard";
 import { SpeedCard, Vo2maxBody } from "../perf";
+import { PowerTrendBody, usePowerTrend } from "../powercard";
 import { blockName, fmtDay, painArea } from "../bits";
 import { locale, t, tm } from "../i18n";
 import type { TrendsData } from "../types";
@@ -240,6 +242,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
   // really zooms in; a measure that only started later shows as a line starting partway along.
   const xDomain: [number, number] = [ms(data.from), ms(today)];
   const chart = { xFormat: dayLabel, xBands, xLines: raceLines, xDomain };
+  const power = usePowerTrend();
 
   // ---- The race bid: the change follows Utveckling's range, as far back as the bid's history goes.
   const bidWant = bidKey ?? data.bid?.raceKey ?? "marathon";
@@ -330,6 +333,9 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
               { key: "form", label: t("trends.formPct"), color: "var(--metric-form)", points: series.map((p) => ({ x: ms(p.date), y: p.formPct })), dashedFrom: projFrom },
             ]} />
         </ChartCard>
+        <RampCard data={data} />
+        <MonotonyCard data={data} />
+        <DistributionCard data={data} />
         <QualityCard q={data.quality} thresholdPace={data.threshold.current?.paceSecPerKm ?? null} />
       </Section>
 
@@ -392,6 +398,13 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
             {infoText}
           </>}
         </LiftCard></WatchOnly>
+        {power && <WatchOnly light={light}><LiftCard className="flex flex-col gap-3" data-tour="trends-power" title={t("power.trend.title")} info={t("power.trend.info")}>
+          {({ lifted, infoButton, infoText }) => <>
+            <CardTitle className={cn("mb-0", lifted && "pr-10")}><span className="flex items-center gap-1">{t("power.trend.title")}{infoButton}</span></CardTitle>
+            <PowerTrendBody data={power} xFormat={dayLabel} />
+            {infoText}
+          </>}
+        </LiftCard></WatchOnly>}
       </Section>
 
       <Section q="body">

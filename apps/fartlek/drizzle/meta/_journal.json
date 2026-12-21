@@ -393,6 +393,13 @@
       "when": 1797786819539,
       "tag": "0055_workout_treadmill",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "6",
+      "when": 1797805263462,
+      "tag": "0056_pace_power_zones",
+      "breakpoints": true
     }
   ]
 }

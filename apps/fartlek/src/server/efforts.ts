@@ -6,6 +6,7 @@ import { parseFit } from "./providers/fit";
 import { extractDistanceEfforts, extractEfforts, type DatedDistanceEffort, type DatedEffort, type DistanceEffort, type RunEfforts, type RunSummary } from "../shared/bestefforts";
 import { longRunDecoupling } from "../shared/racemodels";
 import { gapRatio } from "../shared/gap";
+import { extractPowerEfforts, powerStats, type DatedPowerEffort, type PowerEffort, type PowerStats } from "../shared/power";
 import type { Stream } from "../shared/types";
 
 /**
@@ -15,8 +16,9 @@ import type { Stream } from "../shared/types";
  * 2: also the long run's heart-rate-to-speed decoupling.
  * 3: also the run's grade-adjusted ratio (`gapRatio`), which rTSS is judged on; bumping it recomputes every run's load.
  * 4: also the fastest time per distance, real and grade-adjusted (`distance_efforts`).
+ * 5: also the run's running power, read from the kept FIT file: best power per duration (`power_efforts`), average and normalized power.
  */
-export const EFFORTS_VERSION = 4;
+export const EFFORTS_VERSION = 5;
 
 /** The run's best stream: the kept FIT file at 1 s with grade-adjusted speed, else the stored ~5 s stream. */
 export function streamOf(db: Db, userId: number, activityId: string): Stream | null {
@@ -31,20 +33,22 @@ export function streamOf(db: Db, userId: number, activityId: string): Stream | n
 }
 
 /** Efforts, long-run decoupling and grade-adjusted ratio of one run, from one read of its stream. */
-export function effortsOf(db: Db, userId: number, activityId: string): RunEfforts & { distances: DistanceEffort[]; decoupling: number | null; gapRatio: number | null } {
+export function effortsOf(db: Db, userId: number, activityId: string): RunEfforts & { distances: DistanceEffort[]; decoupling: number | null; gapRatio: number | null; power: PowerEffort[]; powerStats: PowerStats | null } {
   const s = streamOf(db, userId, activityId);
-  return { ...extractEfforts(s), distances: extractDistanceEfforts(s), decoupling: longRunDecoupling(s), gapRatio: s ? gapRatio(s) : null };
+  return { ...extractEfforts(s), distances: extractDistanceEfforts(s), decoupling: longRunDecoupling(s), gapRatio: s ? gapRatio(s) : null, power: extractPowerEfforts(s), powerStats: powerStats(s) };
 }
 
 /** Extract and store one run's efforts, replacing what it had. */
 export function saveEfforts(db: Db, userId: number, activityId: string, date: string) {
-  const { efforts, distances, gap, decoupling, gapRatio } = effortsOf(db, userId, activityId);
+  const { efforts, distances, gap, decoupling, gapRatio, power, powerStats: ps } = effortsOf(db, userId, activityId);
   db.transaction((tx) => {
     tx.delete(t.bestEfforts).where(and(eq(t.bestEfforts.userId, userId), eq(t.bestEfforts.activityId, activityId))).run();
     for (const e of efforts) tx.insert(t.bestEfforts).values({ userId, activityId, date, durationS: e.durationS, distanceM: e.distanceM, startS: e.startS, gap }).run();
     tx.delete(t.distanceEfforts).where(and(eq(t.distanceEfforts.userId, userId), eq(t.distanceEfforts.activityId, activityId))).run();
     for (const e of distances) tx.insert(t.distanceEfforts).values({ userId, activityId, date, ...e }).run();
-    tx.update(t.activities).set({ effortsVersion: EFFORTS_VERSION, decoupling, gapRatio }).where(and(eq(t.activities.userId, userId), eq(t.activities.id, activityId))).run();
+    tx.delete(t.powerEfforts).where(and(eq(t.powerEfforts.userId, userId), eq(t.powerEfforts.activityId, activityId))).run();
+    for (const e of power) tx.insert(t.powerEfforts).values({ userId, activityId, date, ...e }).run();
+    tx.update(t.activities).set({ effortsVersion: EFFORTS_VERSION, decoupling, gapRatio, avgPower: ps?.avg ?? null, normPower: ps?.np ?? null }).where(and(eq(t.activities.userId, userId), eq(t.activities.id, activityId))).run();
   });
 }
 
@@ -86,6 +90,12 @@ export async function backfillEfforts(db: Db) {
 export function listEfforts(db: Db, userId: number): DatedEffort[] {
   return db.select().from(t.bestEfforts).where(eq(t.bestEfforts.userId, userId)).orderBy(asc(t.bestEfforts.date)).all()
     .map((r) => ({ activityId: r.activityId, date: r.date, durationS: r.durationS, distanceM: r.distanceM, startS: r.startS, gap: r.gap }));
+}
+
+/** Every run's best power per duration, oldest first (empty for runs without power). */
+export function listPowerEfforts(db: Db, userId: number): DatedPowerEffort[] {
+  return db.select().from(t.powerEfforts).where(eq(t.powerEfforts.userId, userId)).orderBy(asc(t.powerEfforts.date)).all()
+    .map((r) => ({ activityId: r.activityId, date: r.date, durationS: r.durationS, watts: r.watts, startS: r.startS }));
 }
 
 /** Runs with distance, moving time and decoupling, for the marathon models' training context. */

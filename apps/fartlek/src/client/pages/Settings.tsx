@@ -7,6 +7,8 @@ import { Badge, BusyButton, Button, Card, CardTitle, ErrorText, Field, Input, Se
 import { PushSettings } from "@homelab/ui";
 import { onboardingTour } from "../guide";
 import { StartWizard } from "../startwizard";
+import { useSave } from "../usesave";
+import { PaceZonesCard, PowerSection } from "../powersettings";
 import { DeveloperCard } from "../devsettings";
 import { Connections } from "../connections";
 import { ShoesSection } from "../shoecard";
@@ -30,7 +32,7 @@ const numOrNull = (s: string) => (s.trim() === "" ? null : Math.round(Number(s))
  * groups that each open one section at /settings/<section>. Old links with a hash (/settings#equipment) land
  * in the section that holds that card.
  */
-const SECTIONS = ["training", "zones", "weight", "equipment", "connections", "notifications", "appearance", "data", "developer"] as const;
+const SECTIONS = ["training", "zones", "power", "weight", "equipment", "connections", "notifications", "appearance", "data", "developer"] as const;
 type Section = (typeof SECTIONS)[number];
 const HASH_SECTION: Record<string, Section> = {
   equipment: "equipment", thresholds: "zones", "critical-speed": "zones", weight: "weight", privacy: "data",
@@ -40,6 +42,7 @@ function sectionTitle(s: Section): string {
   switch (s) {
     case "training": return t("prefs.title");
     case "zones": return t("hub.zones");
+    case "power": return t("hub.power");
     case "weight": return t("weight.title");
     case "equipment": return t("equip.title");
     case "connections": return t("addons.title");
@@ -75,6 +78,8 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 export function Settings() {
   const { user, demoMode, devMode, isAdmin, logout } = useAuth();
   const { hash } = useLocation();
+  // The Effekt row shows only when a run has power (docs/decisions/fartlek-pace-power-zones.md).
+  const power = useApi<{ runs: number }>(demoMode ? null : "/power/summary").data;
   const old = hash.slice(1);
   if (old && (HASH_SECTION[old] || old.startsWith("addon"))) return <Navigate replace to={{ pathname: `/settings/${HASH_SECTION[old] ?? "connections"}`, hash }} />;
   const name = user?.name ?? user?.email ?? user?.sub ?? "";
@@ -90,6 +95,7 @@ export function Settings() {
       <Group title={t("hub.training")}>
         <Row to="/settings/training" title={t("prefs.title")} sub={t("hub.trainingSub")} />
         <Row to="/settings/zones" title={t("hub.zones")} sub={t("hub.zonesSub")} />
+        {!!power?.runs && <Row to="/settings/power" title={t("hub.power")} sub={t("hub.powerSub", { n: power.runs })} />}
         <Row to="/settings/weight" title={t("weight.title")} sub={t("hub.weightSub")} />
         <Row to="/settings/equipment" title={t("equip.title")} sub={t("hub.equipSub")} />
       </Group>
@@ -124,13 +130,16 @@ export function SettingsSection() {
     return () => window.clearTimeout(id);
   }, [hash]);
   const s = SECTIONS.find((x) => x === section);
+  const power = useApi<{ runs: number }>(s === "power" && !demoMode ? "/power/summary" : null).data;
+  if (s === "power" && (demoMode || (power && !power.runs))) return <Navigate replace to="/settings" />;
   if (!s || (s === "developer" && (!isAdmin || demoMode)) || (s === "notifications" && demoMode)) return <Navigate replace to="/settings" />;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <Link to="/settings" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">← {t("settings.title")}</Link>
       <h1 className="font-display text-[26px] leading-8">{sectionTitle(s)}</h1>
       {s === "training" && <PreferencesCard />}
-      {s === "zones" && <><HeartRateCard /><ThresholdCard /><CriticalSpeedCard /></>}
+      {s === "zones" && <><HeartRateCard /><PaceZonesCard /><ThresholdCard /><CriticalSpeedCard /></>}
+      {s === "power" && <PowerSection />}
       {s === "weight" && <WeightCard />}
       {s === "equipment" && <EquipmentCard />}
       {s === "connections" && (demoMode ? <Card data-tour="settings-garmin"><CardTitle>Garmin</CardTitle><p className="text-sm text-muted-foreground">{t("demo.noGarmin")}</p></Card> : <Connections />)}
@@ -192,18 +201,6 @@ function MorningTime() {
       <ErrorText>{save.error ?? preview.error}</ErrorText>
     </div>
   );
-}
-
-function useSave() {
-  const { settings, setSettings } = useSettings();
-  const [saved, setSaved] = useState(false);
-  const a = useAction(async (next: SettingsT) => {
-    const s = await api<SettingsT>("/settings", { method: "PUT", body: next });
-    setSettings(s);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  });
-  return { settings, save: a.run, busy: a.busy, error: a.error, saved };
 }
 
 function PreferencesCard() {
