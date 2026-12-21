@@ -55,6 +55,8 @@ export interface HomeData {
   /** The week's easy long run on an offer week, with the spice choices (docs/decisions/fartlek-phased-road.md, step 6). */
   spice?: SpiceOffer | null;
   feel: Feel | null;
+  /** Today's check-in answers, to prefill the sheet: soreness (1–5) and the day's logged pain not tied to a run. */
+  checkin: { soreness: number | null; pain: { area: string; level: number } | null };
   bodyBattery: Wellness | null;
   races: (Race & { countdown: Countdown; goalPace: number | null; neededThreshold: number | null; prediction: HomePrediction | null })[];
   threshold: Threshold | null;

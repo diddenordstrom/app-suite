@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, useAction } from "./http";
 import { useFmt } from "./prefs";
 import { AwayDialog } from "./away";
@@ -6,9 +6,10 @@ import { BusyButton, Button, Dialog, ErrorText } from "./ui";
 import { fmtDay } from "./bits";
 import { t, tn } from "./i18n";
 import type { HomeData } from "./types";
-import { PAIN_WORDS, newPause, painWord, pausesType, type PauseAction, type PauseReason } from "@/shared/pause";
+import { newPause, pausesType, type PauseAction, type PauseReason } from "@/shared/pause";
 import { PAIN_AREAS } from "@/shared/types";
 import { painArea } from "./bits";
+import { PainPicker, painValueOf, painWordText, type PainValue } from "./painpicker";
 
 /*
  * Sick mode (docs/decisions/fartlek-sick-mode.md): "Pausa" on Home any day opens "Vad händer?". Ill asks where it sits (the neck
@@ -192,7 +193,7 @@ export function InjuryOffer({ data, onPause, onChanged }: { data: HomeData; onPa
       <ol className="grid grid-cols-5 gap-1.5 text-center">
         {o.days.map((d) => (
           <li key={d.date} className="space-y-1">
-            <span className={`block truncate text-xs font-semibold ${d.level != null && d.level >= 5 ? "text-warning" : "text-muted-foreground"}`}>{d.level == null ? "–" : t(`pain.${painWord(d.level)}`)}</span>
+            <span className={`block text-xs font-semibold leading-tight ${d.level != null && d.level >= 5 ? "text-warning" : "text-muted-foreground"}`}>{d.level == null ? "–" : painWordText(d.level)}</span>
             <span className="block text-xs text-muted-foreground">{fmtDay(d.date, { weekday: "short" })}</span>
           </li>
         ))}
@@ -272,28 +273,19 @@ function InjuryCard({ data, onChanged }: { data: HomeData; onChanged: () => void
   const run = (key: string, fn: () => Promise<unknown>) => async () => { setBusy(key); try { await fn(); } finally { setBusy(null); } };
   const pain = useAction((level: number) => run(`pain-${level}`, () => api("/pause/pain", { body: { level } }))(), onChanged);
   const end = useAction(() => run("end", () => api("/pause/answer", { body: { action: "end" } }))(), onChanged);
-  const today = way.today == null ? null : painWord(way.today);
+  const [answer, setAnswer] = useState<PainValue>(() => painValueOf(way.today));
+  // An answer given elsewhere (the test jog buttons, another tab) shows once it comes back.
+  useEffect(() => { if (way.today != null) setAnswer(painValueOf(way.today)); }, [way.today]);
+  const choose = (v: PainValue) => { setAnswer(v); if (v.hurts === false) pain.run(0); else if (v.level != null && v.level !== answer.level) pain.run(v.level); };
   const steps = [1, 2, 3, 4].map((n) => ({ n, state: n < way.step ? "done" : n === way.step ? "now" : "later" }));
   return (
     <div className="space-y-4">
       <ModeLine text={t("pause.mode.injury", { area, day: p.day })} pushOff={p.pushOff}
-        extra={way.yesterday != null ? t("pause.yesterday", { word: t(`pain.${painWord(way.yesterday)}`) }) : null} />
-      <section className="space-y-2">
-        <h2 className="font-display text-[22px] leading-7">{t("pause.painHow")}</h2>
-        <div role="radiogroup" aria-label={t("pause.painHow")} className="space-y-2">
-          {PAIN_WORDS.map((w) => (
-            <button key={w.word} type="button" role="radio" aria-checked={today === w.word} disabled={!!busy} onClick={() => pain.run(w.level)}
-              className={`press flex min-h-11 w-full items-center justify-between gap-3 rounded-inset border px-4 py-2.5 text-left ${today === w.word ? "border-primary bg-accent" : "border-border hover:bg-accent/60"}`}>
-              <span>
-                <span className="block font-semibold">{t(`pain.${w.word}`)}</span>
-                {(w.word === "hurts" || w.word === "cantRun") && <span className="block text-[13px] text-muted-foreground">{t(`pain.${w.word}.sub`)}</span>}
-              </span>
-              <span aria-hidden className={`size-4 shrink-0 rounded-full ${today === w.word ? "border-[5px] border-primary" : "border-2 border-muted-foreground"}`} />
-            </button>
-          ))}
-        </div>
+        extra={way.yesterday != null ? t("pause.yesterday", { word: painWordText(way.yesterday) }) : null} />
+      <div className="space-y-2">
+        <PainPicker title={t("pause.painTitle", { area: area.toLocaleLowerCase() })} value={answer} onChange={choose} disabled={!!busy} />
         <p className="text-xs text-muted-foreground">{t("pause.painNote", { area: area.toLocaleLowerCase() })}</p>
-      </section>
+      </div>
       <section className="space-y-2">
         <h3 className="text-[13px] font-semibold text-muted-foreground">{t("pause.way")}</h3>
         <ol className="space-y-2.5">
@@ -313,7 +305,7 @@ function InjuryCard({ data, onChanged }: { data: HomeData; onChanged: () => void
             <p className="text-sm font-semibold">{t("pause.jogWent")}</p>
             <div className="flex flex-wrap gap-2">
               <BusyButton busy={busy === "end"} disabled={!!busy} onClick={() => end.run()}>{t("pause.jogFine")}</BusyButton>
-              <BusyButton variant="outline" busy={busy === "pain-5"} disabled={!!busy} onClick={() => pain.run(5)}>{t("pause.jogHurt")}</BusyButton>
+              <BusyButton variant="outline" busy={busy === "pain-6"} disabled={!!busy} onClick={() => pain.run(6)}>{t("pause.jogHurt")}</BusyButton>
             </div>
           </div>
         )}

@@ -311,6 +311,18 @@ export interface BodyWeight { date: ISODate; kg: number }
 export interface Threshold { id: number; effectiveDate: ISODate; paceSecPerKm: number | null; hr: number | null }
 
 export const PAIN_AREAS = ["calf", "knee", "shin", "foot", "hip", "achilles", "hamstring", "back", "other"] as const;
+/**
+ * The check-in's four pain words, stored as levels on the 0–10 pain scale: "Märks knappt" 2, "Känns när jag springer" 4,
+ * "Ändrar hur jag springer" 6, "Kan inte springa" 8. 6 meets the engine's repeat limit (READINESS.pain.level = 5, three days
+ * lead to the injury offer) and 8 its stop limit (READINESS.painVeto.level = 8).
+ */
+export const CHECKIN_PAIN_LEVELS = [2, 4, 6, 8] as const;
+/** The check-in's four soreness words (None, Stiff, Sore, Very sore), stored on the 1–5 soreness scale. */
+export const SORENESS_LEVELS = [1, 2, 3, 5] as const;
+/** The nearest of `levels` to a stored value, for showing entries logged with other numbers (ties go to the lower). */
+export function nearestLevel<T extends number>(levels: readonly T[], value: number): T {
+  return levels.reduce((best, l) => (Math.abs(l - value) < Math.abs(best - value) ? l : best));
+}
 export interface PainEntry { id: number; date: ISODate; activityId: string | null; area: string; level: number; note: string | null }
 
 /** The daily check-in. Only soreness feeds today's form; sleep comes from Garmin (`Wellness.sleepScore`). */
