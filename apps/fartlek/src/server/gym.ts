@@ -245,7 +245,8 @@ export function gymStatsFor(db: Db, userId: number, to: ISODate, weeks: number):
   const rows = db.select().from(t.gymSessions).where(and(eq(t.gymSessions.userId, userId), gte(t.gymSessions.date, from), lte(t.gymSessions.date, to))).all();
   const sets = setsFor(db, userId, rows.map((r) => r.id));
   const sessions = rows.map((r) => ({ id: r.id, date: r.date, startedAt: r.startedAt, finishedAt: r.finishedAt, entries: entriesOf(sets.filter((x) => x.sessionId === r.id)) }));
-  return gymStats(sessions, repo.listWorkouts(db, userId, from, addDays(to, 1)), to, weeks, settings.weekStart, exerciseLookup(db, userId));
+  const own = new Map(listOwnExercises(db, userId).map((o) => [customId(o.name), ownToExercise(o)]));
+  return gymStats(sessions, repo.listWorkouts(db, userId, from, addDays(to, 1)), to, weeks, settings.weekStart, exerciseLookup(db, userId), (id) => own.get(id) ?? null);
 }
 
 /** Logged session id → the Garmin gym activity it is the same session as, for sessions in [from, to]. */

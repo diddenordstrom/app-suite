@@ -23,16 +23,18 @@ export interface Exercise {
   purpose: Purpose;
   /** The next step up in kg (dumbbells per hand). Unused for time. */
   step: number;
+  /** The exercise this is a one-leg variant of. Its own exercise, since the weights don't compare; the picker shows the two together. */
+  oneLegOf?: string;
   /** Exercise names in other log apps' exports that mean this one (Bolt first). */
   aliases?: string[];
 }
 
-const ex = (id: string, pattern: Pattern, load: Load, purpose: Purpose, step: number, aliases?: string[]): Exercise => ({ id, pattern, load, purpose, step, aliases });
+const ex = (id: string, pattern: Pattern, load: Load, purpose: Purpose, step: number, aliases?: string[], oneLegOf?: string): Exercise => ({ id, pattern, load, purpose, step, aliases, oneLegOf });
 
 export const EXERCISES: Exercise[] = [
   ex("bulgarian_split_squat", "knee_single", "kg", "both", 2, ["Bulgarian Split Squat", "Bulgarian Split Squat (Dumbbell)"]),
   ex("step_up", "knee_single", "kg", "both", 2, ["Step Up", "Step Up (Dumbbell)"]),
-  ex("single_leg_press", "knee_single", "kg", "both", 5, ["Single Leg Press"]),
+  ex("single_leg_press", "knee_single", "kg", "both", 5, ["Single Leg Press"], "leg_press"),
   ex("reverse_lunge", "knee_single", "kg", "both", 2, ["Lunge (Dumbbell)", "Reverse Lunge (Dumbbell)"]),
   ex("leg_press", "knee_double", "kg", "hyp", 5, ["Leg Press", "Leg Press (Machine)"]),
   ex("hack_squat", "knee_double", "kg", "hyp", 5, ["Hack Squat", "Hack Squat (Machine)"]),
@@ -47,12 +49,15 @@ export const EXERCISES: Exercise[] = [
   ex("cable_pull_through", "hinge", "kg", "both", 2.5, ["Cable Pull Through"]),
   ex("seated_leg_curl", "hamstring", "kg", "both", 2.5, ["Seated Leg Curl", "Seated Leg Curl (Machine)"]),
   ex("lying_leg_curl", "hamstring", "kg", "both", 2.5, ["Lying Leg Curl", "Lying Leg Curl (Machine)"]),
+  ex("single_seated_leg_curl", "hamstring", "kg", "both", 2.5, undefined, "seated_leg_curl"),
+  ex("single_lying_leg_curl", "hamstring", "kg", "both", 2.5, undefined, "lying_leg_curl"),
   ex("nordic_curl", "hamstring", "bw", "prev", 2.5, ["Nordic Hamstring Curl"]),
   ex("leg_extension", "quad", "kg", "both", 2.5, ["Leg Extension", "Leg Extension (Machine)"]),
+  ex("single_leg_extension", "quad", "kg", "both", 2.5, undefined, "leg_extension"),
   ex("spanish_squat", "quad", "time", "prev", 0),
   ex("wall_sit", "quad", "time", "prev", 0, ["Wall Sit"]),
   ex("seated_calf_raise", "calf", "kg", "both", 2.5, ["Seated Calf Raise", "Seated Calf Raise (Machine)"]),
-  ex("single_leg_calf_raise", "calf", "bw", "prev", 2, ["Single Leg Calf Raise"]),
+  ex("single_leg_calf_raise", "calf", "bw", "prev", 2, ["Single Leg Calf Raise"], "standing_calf_raise"),
   ex("standing_calf_raise", "calf", "kg", "both", 2.5, ["Standing Calf Raise", "Calf Raise (Machine)"]),
   ex("hip_abduction", "hip_abd", "kg", "prev", 2.5, ["Hip Abduction (Machine)", "Hip Abductor"]),
   ex("side_plank_leg_lift", "hip_abd", "time", "prev", 0),
@@ -137,11 +142,29 @@ export function fromExportName(name: string): string {
   return BY_ALIAS.get(name.trim().toLowerCase())?.id ?? customId(name);
 }
 
-/** Exercises with the same pattern as `id`, the slot's own ranked choices first. */
+/** `id` and its one-leg or two-leg counterpart, two legs first; just `id` when there is none. */
+export function variants(id: string): string[] {
+  const two = exercise(id).oneLegOf ?? id;
+  const one = EXERCISES.filter((e) => e.oneLegOf === two).map((e) => e.id);
+  return one.length ? [two, ...one] : [id];
+}
+
+/** Gathers a list of exercises into rows, each with its variants beside it, where the first of them stood. `not` is left out. */
+export function variantRows(ids: string[], not?: string): string[][] {
+  const seen = new Set<string>();
+  return ids.flatMap((id) => {
+    if (seen.has(id)) return [];
+    const row = variants(id).filter((x) => x !== not);
+    row.forEach((x) => seen.add(x));
+    return [row];
+  });
+}
+
+/** What to swap `id` for: the slot's own ranked choices, its variant, then the others with the same pattern. */
 export function alternatives(id: string, ranked: string[] = []): string[] {
   const p = exercise(id).pattern;
   const same = EXERCISES.filter((e) => e.pattern === p).map((e) => e.id);
-  return [...new Set([...ranked, ...same])].filter((x) => x !== id);
+  return [...new Set([...ranked, ...variants(id), ...same])].filter((x) => x !== id);
 }
 
 /** Sets × reps (or seconds) a slot asks for: double progression within `low`–`high`. */

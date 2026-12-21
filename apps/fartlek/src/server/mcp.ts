@@ -95,7 +95,7 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
     },
     {
       name: "get_gym",
-      description: "The gym: how it fits the run week (sessions done against planned week by week, heavy leg sessions the day before a key run, sessions followed by a day without a key run), strength per exercise (best set per session: kg, else reps or seconds held) and volume, plus the latest sessions and the runner's own routines. Exercise ids are Fartlek's catalogue ids; `x:<name>` is the runner's own exercise. Set include_sets for the sets of the latest sessions.",
+      description: "The gym: how it fits the run week (sessions done against planned week by week, heavy leg sessions the day before a key run, sessions followed by a day without a key run), strength per exercise (best set per session: kg, else reps or seconds held) and volume, weighted sets per muscle and week (`stats.muscles`: a set counts 1 for a main muscle, 0.5 for one that helps, half again for holds and slow knee control; running is not counted), plus the latest sessions and the runner's own routines. Exercise ids are Fartlek's catalogue ids; `x:<name>` is the runner's own exercise. Set include_sets for the sets of the latest sessions.",
       inputSchema: schema({ weeks: num("Weeks back for the statistics, 1–52 (default 8)"), limit: num("How many recent sessions, up to 50 (default 10)"), include_sets: { type: "boolean" } }),
       run: async (u, a) => {
         const limit = Math.min(50, Math.max(1, Number(a.limit) || 10));

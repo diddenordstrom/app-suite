@@ -8,10 +8,10 @@
 - 2026-12-21 · decision · Fartlek: "From a race" calculator ([log/2026-12.md](log/2026-12.md))
 - 2026-12-21 · decision · Fartlek: homemade mix tab in the fuel calculator ([log/2026-12.md](log/2026-12.md))
 - 2026-12-21 · decision · Fartlek: fuel calculator with own station km, gel snap toggle and a timeline ([log/2026-12.md](log/2026-12.md))
-- 2026-12-21 · decision · Fartlek: pain in the check-in, four words ([log/2026-12.md](log/2026-12.md))
-- 2026-12-21 · decision · Fartlek: tab bar named for view transitions only while one runs ([log/2026-12.md](log/2026-12.md))
-- 2026-12-20 · decision · Fartlek: ramp, weekly variation and distribution ([log/2026-12.md](log/2026-12.md))
-- 2026-12-20 · decision · Fartlek: pace zones and running power ([log/2026-12.md](log/2026-12.md))
+- 2026-12-21 · decision · Fartlek: muscle suggestions wait ([log/2026-12.md](log/2026-12.md))
+- 2026-12-21 · decision · Fartlek: sets per muscle and week ([log/2026-12.md](log/2026-12.md))
+- 2026-12-21 · decision · Fartlek: 3D body on the done page ([log/2026-12.md](log/2026-12.md))
+- 2026-12-21 · decision · Fartlek: 2D muscle map, and one-leg variants ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -73,6 +73,7 @@
 - [Fartlek: an easy run never fills a threshold session](decisions/fartlek-match-by-intensity.md): Why matching planned and done also reads intensity, and what counts as too easy to fill a threshold or interval session _(decision · accepted · 2026-12-15)_
 - [Fartlek over MCP, so Claude can read the training data](decisions/fartlek-mcp.md): Why Fartlek has its own small OAuth server and a read-only MCP endpoint instead of handing Claude Pocket ID tokens or an API key, what it exposes, and how to connect and revoke _(decision · accepted · 2026-12-07)_
 - [Fartlek's morning notification: today's session and today's form](decisions/fartlek-morning-push.md): A push at a time the runner picks with today's sessions and form score; with a data source it syncs first and waits up to two hours for last night's HRV or sleep _(decision · accepted · 2026-11-20)_
+- [Fartlek muscle map: tags from an open dataset, weighted sets, 2D for everyday and 3D after the session](decisions/fartlek-muscle-map.md): Which muscles each gym exercise trains (free-exercise-db, public domain, plus a few of our own), how a session's sets are counted per muscle, where the 2D and 3D maps go, and the build order _(decision · open · 2026-12-21)_
 - [Fartlek drops the block text editor](decisions/fartlek-no-block-text.md): Blocks are no longer written, edited or shown as text; Skapa block is the only way to make and change one, and the text editor's coach, its tips and the per-block other-sports habit went with it _(decision · accepted · 2026-12-07)_
 - [Fartlek numbers: done against the plan so far](decisions/fartlek-numbers.md): Every number against a plan reads done / planned so far, the whole period under it, and a bar with fill (done), tick (so far) and full width (total); status is an icon only (green check, yellow arrow, never red) _(decision · accepted · 2026-12-15)_
 - [Fartlek onboarding for new runners: the start wizard ends in a plan](decisions/fartlek-onboarding.md): Finishing the start wizard makes the first block straight away (the engine's suggestion with every default), so a new runner lands on Home with sessions planned instead of in "Skapa block"; what comes next for runners who are not self-coached _(decision · accepted · 2026-12-18)_

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternatives, EXERCISES, exercise, fromExportName, PATTERNS, schemeFor, GYM_TEMPLATES } from "./gym";
+import { alternatives, EXERCISES, exercise, fromExportName, PATTERNS, schemeFor, GYM_TEMPLATES, variantRows, variants } from "./gym";
 import { bestSet, checkSession, chooseTemplate, gymGaps, improvements, taperRace, TAPER_DAYS, latestByExercise, repeatEntries, suggestSets, volume, type GymSet } from "./gymplan";
 import { parseBoltCsv, parseCsv } from "./boltcsv";
 import type { Workout } from "./types";
@@ -25,6 +25,15 @@ describe("gym catalogue", () => {
     expect(alts[0]).toBe("single_leg_rdl");
     expect(alts).not.toContain("stiff_leg_deadlift");
     expect(alts.every((a) => exercise(a).pattern === "hinge")).toBe(true);
+  });
+
+  it("shows one leg and two legs together, and offers one when swapping the other", () => {
+    expect(variants("single_leg_press")).toEqual(["leg_press", "single_leg_press"]);
+    expect(variants("squat")).toEqual(["squat"]);
+    expect(EXERCISES.filter((e) => e.oneLegOf).every((e) => EXERCISES.some((x) => x.id === e.oneLegOf && !x.oneLegOf))).toBe(true);
+    expect(variantRows(["step_up", "single_leg_press", "squat", "leg_press"])).toEqual([["step_up"], ["leg_press", "single_leg_press"], ["squat"]]);
+    expect(variantRows(["leg_press"], "single_leg_press")).toEqual([["leg_press"]]);
+    expect(alternatives("leg_press")[0]).toBe("single_leg_press");
   });
 
   it("maps export names to the catalogue, and keeps unknown names", () => {
