@@ -41,9 +41,19 @@ export const BLOCK_COLOR: Record<Block["kind"], string> = {
 export const blockName = (b: Pick<Block, "name" | "kind">) => b.name || t(`block.kind.${b.kind}`);
 
 /** A session's name: its sport for cross-training with one named ("Simning"), else its type. */
-export function workoutName(w: Pick<Workout, "type" | "zone2" | "sport">): string {
+/** A base-rotation session (tempo, fartlek, hills) is stored as a threshold workout with a focus; it is named and explained as itself. */
+const rotated = (w: Partial<Pick<Workout, "type" | "focus">>) => w.type === "threshold" && (w.focus === "tempo" || w.focus === "fartlek" || w.focus === "hills") ? w.focus : null;
+
+export function workoutName(w: Pick<Workout, "type" | "zone2" | "sport"> & Partial<Pick<Workout, "focus">>): string {
   if (w.type === "cross" && w.sport && w.sport !== "other") return t(`sport.${w.sport}`);
+  const focus = rotated(w);
+  if (focus) return t(`workout.${focus}`);
   return w.type === "long" && w.zone2 ? t("workout.longEasy") : t(`workout.${w.type}`);
+}
+
+/** Why the session is there: the focus's own reason for a rotated session, else its type's. */
+export function workoutWhy(w: Pick<Workout, "type"> & Partial<Pick<Workout, "focus">>): string {
+  return t(`session.why.${rotated(w) ?? w.type}`);
 }
 
 export function workoutText(w: Workout, dist: (km: number) => string): string {

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Button, Dialog, DialogActions } from "./ui";
-import { fmtDay, workoutName } from "./bits";
+import { fmtDay, workoutName, workoutWhy } from "./bits";
 import { stepsSummaryFor, stepsTextFor } from "./steps";
 import { useFmt } from "./prefs";
 import { ToWatch } from "./watch";
@@ -94,7 +94,7 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, act
   const verdict = match ? verdictOf(match) : null;
   const workSteps = match?.steps.filter((r) => r.flat.role === "work") ?? [];
   const load = refs && workout.type !== "rest" ? plannedLoad(workout, { id: 0, effectiveDate: date, paceSecPerKm: refs.thresholdPace, hr: refs.thresholdHr }) : 0;
-  const why = t(`session.why.${workout.type}`);
+  const why = workoutWhy(workout);
   const stat = (label: string, value: ReactNode) => <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 font-sans text-[22px] leading-7 font-bold tabular-nums">{value}</dd></div>;
   const title = [workoutName(workout), items.length ? rows.map((r) => [r.title, r.sub].filter(Boolean).join(" ")).join(", ") : null].filter(Boolean).join(" · ");
   return (
@@ -237,7 +237,7 @@ export function TodaySession({ workout, sent, onOpen }: { workout: Workout; sent
       </div>
       <div className="space-y-1.5">
         <p className="font-serif text-[28px] leading-8 font-medium text-balance">{headline}</p>
-        <p className="text-sm leading-5 text-muted-foreground">{workout.treadmill ? t("next.focus.hillsTreadmill") : workout.focus === "hills" ? t("next.focus.hills") : t(`session.why.${workout.type}`)}</p>
+        <p className="text-sm leading-5 text-muted-foreground">{workout.treadmill ? t("next.focus.hillsTreadmill") : workoutWhy(workout)}</p>
       </div>
       {items.length > 0 && (
         <div role="img" aria-label={t("session.profile")} className="flex h-11 items-end gap-[3px]">
