@@ -62,7 +62,7 @@ A card under Gym › Statistik, "Set per muskel och vecka": the 2D map coloured 
 2. The 2D map in the history and on the done page (built 2026-12-21: [`musclemap.tsx`](../../apps/fartlek/src/client/musclemap.tsx), outlines traced from the 3D model in [`bodyart.ts`](../../apps/fartlek/src/client/bodyart.ts)).
 3. The 3D map on the done page (built 2026-12-21, see [below](#the-3d-body)).
 4. Weekly sets per muscle, with graphs (built 2026-12-21, see [the week](#the-week)).
-5. Suggestions, as an extension of the gaps the gym tab already offers. Sessions generated from per-muscle recovery stay [passed over](fartlek-gym-module.md#open-questions).
+5. Suggestions, as an extension of the gaps the gym tab already offers. **On hold** (settled 2026-12-21: not a priority now). When they come, they cover only the muscles that matter for running, as the gaps do today, not the whole body. Sessions generated from per-muscle recovery stay [passed over](fartlek-gym-module.md#open-questions).
 
 ## Three questions
 
