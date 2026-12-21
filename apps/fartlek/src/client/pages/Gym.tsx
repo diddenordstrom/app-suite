@@ -624,7 +624,7 @@ function Done({ f, own }: { f: Finished; own: GymDay["own"] | undefined }) {
           ) : <p className="text-sm text-muted-foreground">{first ? t("gym.firstTime") : t("gym.noBetter")}</p>}
         </Card>
       )}
-      {trained && <Card className="space-y-3"><CardTitle>{t("gym.muscles.title")}</CardTitle><MuscleMap entries={f.input.entries} own={own} /></Card>}
+      {trained && <Card className="space-y-3"><CardTitle>{t("gym.muscles.title")}</CardTitle><MuscleMap entries={f.input.entries} own={own} solid /></Card>}
       {savedAs && <p role="status" className="rounded-md bg-accent px-3 py-2.5 text-sm text-accent-foreground">{t("gym.routine.saved", { name: savedAs })}</p>}
       <div className="flex gap-2">
         <Button className="h-12 flex-1" onClick={() => navigate("/")}>{t("gym.done")}</Button>

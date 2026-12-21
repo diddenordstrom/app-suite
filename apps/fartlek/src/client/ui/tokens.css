@@ -68,6 +68,7 @@
   --muscle-1: light-dark(#c6baf0, #64569f);
   --muscle-2: light-dark(#9474d4, #ab94ee);
   --muscle-3: var(--zone-4);
+  --muscle-tendon: light-dark(#fffaf4, #f4eefb);
   --muscle-body: light-dark(#c3b8cc, #352e47);
 
   /* Statistik (pages/Stats.tsx): period A is the signature, period B the lavender chart colour. */
