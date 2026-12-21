@@ -7,7 +7,7 @@ import { activityLoad, edwardsTrimp, formPct, formState, plannedDayLoad, pmc, pl
 import { easyScore, countsAsEasy, zoneOf, zoneSecsFromStream, zonesFromLthr, zonesFromMaxHr, intensityDistribution, type ZoneSecs } from "./zones";
 import { intervalLaps, rangeCheck, thresholdOn, sessionPoint, proposeThreshold } from "./threshold";
 import { painTrends, trendOf, readiness, goalPace, neededThreshold, countdown, type ReadinessInput } from "./recovery";
-import { parseSettings, DEFAULT_SETTINGS, type Activity, type Workout, type Wellness } from "./types";
+import { CHECKIN_PAIN_LEVELS, SORENESS_LEVELS, nearestLevel, parseSettings, DEFAULT_SETTINGS, type Activity, type Workout, type Wellness } from "./types";
 
 const act = (p: Partial<Activity> & { id: string; date: string; km?: number }): Activity => ({
   name: "Run", typeKey: "running", startTimeLocal: `${p.date} 07:00:00`, distanceM: (p.km ?? 0) * 1000, durationS: (p.km ?? 0) * 330,
@@ -349,5 +349,12 @@ describe("form state", () => {
     expect(formState(-7.6, 23)).toBe("building");
     expect(formState(-0.7, 23)).toBe("balanced");
     expect(formState(-13, 23)).toBe("heavy");
+  });
+});
+
+describe("check-in word scales", () => {
+  it("maps any stored value to the nearest of the four words", () => {
+    expect([0, 1, 3, 4, 5, 6, 7, 9, 10].map((v) => nearestLevel(CHECKIN_PAIN_LEVELS, v))).toEqual([2, 2, 2, 4, 4, 6, 6, 8, 8]);
+    expect([1, 2, 3, 4, 5].map((v) => nearestLevel(SORENESS_LEVELS, v))).toEqual([1, 2, 3, 3, 5]);
   });
 });

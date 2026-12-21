@@ -68,8 +68,8 @@ export const en = {
 
   "pain.none": "No pain logged. A run without an entry counts as pain-free.",
   "pain.noneRecent": "No pain logged recently.",
-  "pain.area": "Area",
-  "pain.level": "Level (0–10)",
+  "pain.question": "Pain on this run?",
+  "pain.noneHint": "No is enough: a run without an entry counts as pain-free.",
   "pain.log": "Log pain",
 
   "easy.score": "Easy score",
@@ -400,8 +400,8 @@ export const sv: Record<keyof typeof en, string> = {
 
   "pain.none": "Ingen smärta loggad. Ett pass utan anteckning räknas som smärtfritt.",
   "pain.noneRecent": "Ingen smärta loggad på sistone.",
-  "pain.area": "Område",
-  "pain.level": "Nivå (0–10)",
+  "pain.question": "Ont på passet?",
+  "pain.noneHint": "Nej räcker: ett pass utan anteckning räknas som smärtfritt.",
   "pain.log": "Logga smärta",
 
   "easy.score": "Lugnpoäng",

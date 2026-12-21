@@ -202,6 +202,11 @@ export function overviewRoutes(db: Db) {
       // Spice the week's easy long run (docs/decisions/fartlek-phased-road.md, step 6): an offer, never a change.
       spice: pauseNow ? null : spiceOffer(ctx, week, lighterNow),
       feel: checkins.find((x) => x.date === ctx.today)?.feel ?? null,
+      // What today's check-in already holds, to prefill its sheet: the soreness word and the pain from the check-in.
+      checkin: {
+        soreness: checkins.find((x) => x.date === ctx.today)?.soreness ?? null,
+        pain: painLog.filter((x) => x.date === ctx.today && x.activityId == null).sort((a, b) => b.level - a.level)[0] ?? null,
+      },
       // Shown as a Garmin info row next to the signals; it doesn't affect today's form.
       bodyBattery: latestW.find((w) => w.bodyBatteryMax != null && daysBetween(w.date, ctx.today) <= 1) ?? null,
       races: races.map((x, i) => {

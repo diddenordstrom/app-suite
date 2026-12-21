@@ -1161,6 +1161,26 @@ describe("api", () => {
     expect((await app.request("/api/checkins/2030-01-01", json({ soreness: 2 }, "PUT"))).status).toBe(200);
   });
 
+  it("check-in pain: replaces the day's entry for that area, null clears the day, absent leaves it", async () => {
+    const day = "2030-02-02";
+    const put = (b: unknown) => app.request(`/api/checkins/${day}`, json(b, "PUT"));
+    const pains = async () => ((await (await app.request("/api/trends")).json()) as { pain: { entries: { date: string; area: string; level: number }[] } }).pain.entries.filter((p) => p.date === day);
+    expect((await put({ pain: { area: "knee", level: 6 } })).status).toBe(200);
+    expect((await pains()).map((p) => [p.area, p.level])).toEqual([["knee", 6]]);
+    expect((await put({ soreness: 3, pain: { area: "calf", level: 4 } })).status).toBe(200);
+    expect((await pains()).map((p) => [p.area, p.level]).sort()).toEqual([["calf", 4], ["knee", 6]]);
+    expect((await put({ pain: { area: "knee", level: 2 } })).status).toBe(200);
+    expect((await pains()).map((p) => [p.area, p.level]).sort()).toEqual([["calf", 4], ["knee", 2]]);
+    expect((await put({ soreness: 2 })).status).toBe(200);
+    expect((await pains()).length).toBe(2);
+    for (const bad of [{ area: "elbow", level: 4 }, { area: "knee", level: 11 }, { area: "knee", level: 0 }, { area: "knee", level: 2.5 }, "knee"]) {
+      expect((await put({ pain: bad })).status).toBe(400);
+    }
+    expect((await pains()).length).toBe(2);
+    expect((await put({ pain: null })).status).toBe(200);
+    expect(await pains()).toEqual([]);
+  });
+
   it("weigh-ins: one per day, validated, and a run's kcal follows the weight on its day", async () => {
     const today = todayIn("UTC");
     expect((await app.request(`/api/weights/${today}`, json({ kg: 10 }, "PUT"))).status).toBe(400);

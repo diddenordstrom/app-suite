@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-21 · decision · Fartlek: pain in the check-in, four words ([log/2026-12.md](log/2026-12.md))
 - 2026-12-21 · decision · Fartlek: tab bar named for view transitions only while one runs ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: ramp, weekly variation and distribution ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: pace zones and running power ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-18 · decision · Who Fartlek is for ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Portfolio: Fartlek's calculators as cards ([log/2026-12.md](log/2026-12.md))
 - 2026-12-20 · decision · Fartlek: race fuel calculator ([log/2026-12.md](log/2026-12.md))
-- 2026-12-20 · decision · Fartlek: 4 strides once a week by default, and blocks don't fall back on a rounding ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -104,7 +104,7 @@
 - [Fartlek session builder, strides and own templates](decisions/fartlek-session-builder.md): Sessions are built row by row in one shared builder (workout dialog, week and block suggestions); strides as a step target; the week engine puts strides on one easy run; own templates saved from the builder _(decision · accepted · 2026-12-20)_
 - [Fartlek session library (deferred)](decisions/fartlek-session-library.md): A library of saved sessions was mocked and then put off, because today's plan has too little variety for it to pay; what would make it worth building and the smallest version _(decision · superseded · 2026-11-13)_
 - [Fartlek's shakeout before the long run, and a fifth run day that no longer cuts the week](decisions/fartlek-shakeout.md): On four run days or more the day before the long run gets a short shakeout (about 25 % of the easy km, 20–30 min) and the other easy runs split the rest; the shakeout counts as midweek when form is judged; five run days keep the long run at 40 % of the week under 45 km, falling to 35 % at 55 km _(decision · accepted · 2026-12-19)_
-- [Fartlek: a sick mode and a minimum week, so a missed week doesn't feel like failing](decisions/fartlek-sick-mode.md): Partly built (the pause flow for illness and injury). A "Jag är sjuk" button any day asks how ill the runner is (above or below the neck), recommends rest or walks, re-plans the race at once and says honestly what the week costs; every week gets a low floor that counts as done, and a walk may stand in for a zone 2 run as done but not as load; a followed plan is still celebrated, a miss is shown neutral _(decision · accepted · 2026-12-18)_
+- [Fartlek: a sick mode and a minimum week, so a missed week doesn't feel like failing](decisions/fartlek-sick-mode.md): Partly built (the pause flow for illness and injury). A "Jag är sjuk" button any day asks how ill the runner is (above or below the neck), recommends rest or walks, re-plans the race at once and says honestly what the week costs; every week gets a low floor that counts as done, and a walk may stand in for a zone 2 run as done but not as load; a followed plan is still celebrated, a miss is shown neutral _(decision · accepted · 2026-12-21)_
 - [Fartlek's plan simulator runs the whole road for a made-up runner](decisions/fartlek-simulator.md): npm run sim" and POST /api/sim put a runner described in JSON into an in-memory database and run Skapa block block after block up to the race through the real app, every session run as planned, to compare the engine with other plans without touching the code; a first comparison with a free 12-week intermediate marathon plan _(decision · accepted · 2026-12-07)_
 - [Fartlek "Skapa block": goal first, then the week, then one editor](decisions/fartlek-skapa-block.md): Why the plan has one "Skapa block" button, what step 1 asks, and why the block editor shows the weeks as columns with the numbers beside them _(decision · accepted · 2026-12-20)_
 - [Fartlek takes sleep from Garmin, not from the check-in](decisions/fartlek-sleep-from-garmin.md): Today's form uses Garmin's sleep score (under 60 is poor); the sleep question is gone from the daily check-in, and the old manual sleep values were dropped _(decision · accepted · 2026-12-07)_
