@@ -13,11 +13,12 @@ updated: 2026-12-22
 - **`/fartlek` is short.** A slogan, one line, one button and three phones; then a website on a computer and a phone, three steps from race to session, five views that show whether the training works (rows to press; on a phone the screen opens under the row), the prediction's three models, a suggestion turned down, the calculators, five questions and the demo. One thing per section, little text: the first version told everything at once.
 - **Fartlek's real pages, not copies of its components.** Every phone and browser window is an iframe with Fartlek's own pages, shell and stylesheet from `apps/fartlek`, on recorded API answers. How it works and when to record again: [the demo's README](../../apps/portfolio/src/client/fartlek-demo/README.md).
 - **The text sounds like someone explaining the app to a friend.** Whole sentences that say what you do or see. The first draft read as written by an AI, so avoid: paired slogans ("Fartlek suggests. You decide."; only the hero has one), a question answered with a command, "X is Y. Do A, without B", a punchline at the end of a paragraph, and figures of speech such as "shows its cards". Read it aloud in Swedish before shipping.
+- **The reviews are a joke, and say so.** Other training apps show customer reviews; Fartlek has none, so its one developer reviews it under several aliases. The note below says who wrote them and must stay: without it they would be fake reviews. The owner asked for their first name there, an exception to the no-names rule for this section only.
 - **It shows that Fartlek is a website.** Computer and phone side by side, with the address in the window, and the text says so.
 - **Light, dark or auto.** The page follows the visitor's system until they choose: a sun/moon button in the header, all three in the footer. The screens follow. The hero and the closing band are dark in both themes, so everyone meets Fartlek in the theme it looks best in.
 - **The formulas and studies moved to `/fartlek/formler`**, unchanged. The page links there as "Så räknar vi".
 - **"Läs mer" replaces "Öppna appen"** on the Fartlek card on the portfolio front page (an app with a `page` gets "Testa demon" plus "Läs mer"); the other apps keep "Öppna {name}".
-- **Contact is a link to GitHub** for source and questions. No name or email: the repo is public ([public repo](open-source.md)).
+- **Contact is a link to GitHub** for source and questions. No email, and no name outside the reviews: the repo is public ([public repo](open-source.md)).
 
 ## Reasons
 

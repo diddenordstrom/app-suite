@@ -25,6 +25,28 @@ export function Calculators() {
   );
 }
 
+const REVIEWS = ["built", "genius", "request", "support", "anon"] as const;
+
+/** A joke: every review is by the one person who builds Fartlek, and the note under them says so. Keep the note. */
+export function Reviews() {
+  return (
+    <section aria-labelledby="fartlek-reviews-title" className={`${COLUMN} flex flex-col gap-8 pt-18 md:gap-11 md:pt-32`}>
+      <H2 id="fartlek-reviews-title">{t("fartlek.landing.review.title")}</H2>
+      <ul className="grid gap-4 md:grid-cols-2">
+        {REVIEWS.map((id) => (
+          <li key={id} className="md:last:odd:col-span-2">
+            <figure className="flex h-full flex-col justify-between gap-5 rounded-[24px] border border-border bg-card p-6 md:p-8">
+              <blockquote className="font-display text-[24px] leading-snug text-balance md:text-[27px]">{t(`fartlek.landing.review.${id}.text`)}</blockquote>
+              <figcaption className="text-[17px] text-muted-foreground">{t(`fartlek.landing.review.${id}.by`)}</figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
+      <p className="max-w-[640px] text-sm leading-relaxed text-pretty text-muted-foreground">{t("fartlek.landing.review.note")}</p>
+    </section>
+  );
+}
+
 export function Faq() {
   return (
     <section aria-labelledby="fartlek-faq-title" className={`${COLUMN} grid gap-8 py-18 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-18 md:py-32`}>

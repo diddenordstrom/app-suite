@@ -2,7 +2,7 @@ import { t } from "../../i18n";
 import { Features } from "./Features";
 import { Forecast } from "./Forecast";
 import { Formulas } from "./Formulas";
-import { Calculators, CtaBand, Faq } from "./LandingClosing";
+import { Calculators, CtaBand, Faq, Reviews } from "./LandingClosing";
 import { LandingHero } from "./LandingHero";
 import { LandingLayout } from "./LandingLayout";
 import { Research } from "./Research";
@@ -19,6 +19,7 @@ export function FartlekPage() {
       <Forecast />
       <Choice />
       <Calculators />
+      <Reviews />
       <Faq />
       <CtaBand />
     </LandingLayout>
