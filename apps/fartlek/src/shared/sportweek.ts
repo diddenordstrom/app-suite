@@ -1,4 +1,5 @@
 import { FALLBACK_THRESHOLD_PACE, PLAN_IF, sportOf } from "./load";
+import { BIKE_KMH_DEFAULT, SWIM_PACE_DEFAULT } from "./sportload";
 import { disciplineOf, effortOf, EFFORT_IF, workoutDiscipline } from "./sports";
 import { isStrengthType, type Activity, type Discipline, type Workout } from "./types";
 import { addDays, type ISODate } from "./dates";
@@ -29,9 +30,7 @@ export interface SportWeek {
 /** What time is worked out from when a session only has a distance. */
 export interface PlanRefs { thresholdPace: number | null; css: number | null }
 
-/** Pace of a planned swim without a CSS (s per 100 m), and speed of a ride planned in km only (km/h). Rough on purpose, and shown as estimated. */
-export const SWIM_PACE_DEFAULT = 150;
-export const BIKE_KMH_DEFAULT = 27;
+export { BIKE_KMH_DEFAULT, SWIM_PACE_DEFAULT };
 /** A gym session planned without a length, as its load counts it. */
 const GYM_S_DEFAULT = 3600;
 

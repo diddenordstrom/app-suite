@@ -1,5 +1,5 @@
 import { KM_PER_MI, fromUserDist, toUserDist, type Units } from "./format";
-import type { Msg, ZoneBounds } from "./types";
+import type { Discipline, Msg, ZoneBounds } from "./types";
 
 /*
  * Steps of a structured workout (docs/decisions/fartlek-structured-workouts.md).
@@ -27,7 +27,15 @@ export type StepTarget =
   | { kind: "zone"; zone: number }
   | { kind: "pct"; pct: number }
   | { kind: "pace"; secPerKm: number }
-  | { kind: "hr"; bpm: number };
+  | { kind: "hr"; bpm: number }
+  /** A ride's: a share of FTP in %, or watts. */
+  | { kind: "ftp"; lo: number; hi: number }
+  | { kind: "watts"; lo: number; hi: number }
+  /** A swim's: seconds per 100 m from CSS (0 to 0 = CSS), or a pace. */
+  | { kind: "css"; lo: number; hi: number }
+  | { kind: "pace100"; sec: number }
+  /** Standing still, at the wall or beside the bike. */
+  | { kind: "rest" };
 export type Judge = "pace" | "hr";
 /** One step: a distance (km) or a duration (min), a target, and an optional override of what is judged. */
 export interface StepDef { km?: number; min?: number; target: StepTarget | null; judge?: Judge }
@@ -205,6 +213,7 @@ export function targetText(t: StepTarget | null, lang: StepLang, units: Units): 
     case "pct": return `@${t.pct}%`;
     case "pace": return `@${mmss(units === "imperial" ? t.secPerKm * KM_PER_MI : t.secPerKm)}`;
     case "hr": return `@${t.bpm}`;
+    default: return "";
   }
 }
 
@@ -281,6 +290,10 @@ export interface StepRefs {
   easyPace: number | null;
   /** The runner wants the planner's threshold and undertröskel reps in distance (3 x 2 km), not minutes (3 x 8 min). */
   repsByKm?: boolean;
+  /** Only for a ride or a swim: whose numbers these are, with its FTP (W) or CSS (s per 100 m). `thresholdHr` and `zones` are then that sport's too. */
+  sport?: Discipline;
+  ftp?: number | null;
+  css?: number | null;
 }
 
 /** The easy pace (sec/km) to estimate with: the runner's typical one, else 25 % slower than threshold, else 6:00/km. */

@@ -4,11 +4,12 @@ import { gymLinks } from "./gym";
 import { addDays, range, todayIn, weekStartOf, type ISODate } from "../shared/dates";
 import { summarizeWeek, type WeekSummary } from "../shared/compliance";
 import { blockEnd, markSpikes, runPoints, type RunPoint } from "../shared/blocks";
-import { activityLoad, addLoad, powerBasedLoad, edwardsTrimp, NO_LOAD, plannedDayLoad, pmc, type ActivityLoad, type DayLoad, type PmcPoint } from "../shared/load";
+import { activityLoad, addLoad, powerBasedLoad, edwardsTrimp, NO_LOAD, plannedDayLoad, pmc, type ActivityLoad, type DayLoad, type PlannedLoadInput, type PmcPoint } from "../shared/load";
 import { thresholdOn } from "../shared/threshold";
 import { easyScore, zoneSecsFor, type ZoneSecs } from "../shared/zones";
-import { isStrengthType, type Activity, type Settings, type SportThreshold, type Threshold, type TriSport, type Workout } from "../shared/types";
-import { mixedWeek, sportThresholdOn } from "../shared/sports";
+import { sportHrZonesIn } from "../shared/sportzones";
+import { isStrengthType, isTriSport, type Activity, type Discipline, type Settings, type SportThreshold, type Threshold, type TriSport, type Workout, type ZoneBounds } from "../shared/types";
+import { disciplineOf, effortOf, mixedWeek, sportThresholdOn, workoutDiscipline } from "../shared/sports";
 import { sportWeek, type PlanRefs } from "../shared/sportweek";
 import { bySlot, slotAt } from "../shared/slot";
 import type { StepRefs, WorkoutSteps } from "../shared/steps";
@@ -37,12 +38,37 @@ export function ctxFor(db: Db, userId: number): Ctx {
   };
 }
 
+/** The bike's and the pool's thresholds in force on a date; null for a sport that is off or has none. */
+export const sportRefsOn = (ctx: Ctx, date: ISODate): Record<TriSport, SportThreshold | null> =>
+  ({ bike: sportThresholdOn(ctx.sportThresholds.bike, date), swim: sportThresholdOn(ctx.sportThresholds.swim, date) });
+
+/** The sport an activity has a threshold and zones of its own in: the bike or the pool while it is turned on, else null. */
+const ownSport = (ctx: Ctx, a: Pick<Activity, "typeKey" | "isRun">): TriSport | null => {
+  const d = a.isRun ? null : disciplineOf(a.typeKey);
+  return isTriSport(d) && ctx.settings.sports.includes(d) ? d : null;
+};
+
+/** The heart-rate zones of a sport that is on: the runner's own, else from its threshold heart rate on the day; null with neither. */
+const sportHrZones = (ctx: Ctx, sport: TriSport, date: ISODate): ZoneBounds | null =>
+  sportHrZonesIn(sport === "bike" ? ctx.settings.sportZones.bikeHr : null, sportThresholdOn(ctx.sportThresholds[sport], date)?.hr)?.bounds ?? null;
+
+/** The heart-rate zones an activity is read in: its sport's, else the runner's (null = the watch's). */
+const hrZonesOf = (ctx: Ctx, a: Activity): ZoneBounds | null => {
+  const sport = ownSport(ctx, a);
+  return (sport && sportHrZones(ctx, sport, a.date)) ?? ctx.settings.zones;
+};
+
 /**
  * What step targets resolve against on `date` (shared/steps.ts): the threshold valid then, the easy
  * band and zones from Settings, and a typical easy pace (median of the last six weeks' easy runs)
- * that is only used to estimate distance from time.
+ * that is only used to estimate distance from time. A ride or a swim has its own: FTP or CSS, its threshold heart rate and zones.
  */
-export function stepRefs(ctx: Ctx, date: ISODate): StepRefs {
+export function stepRefs(ctx: Ctx, date: ISODate, sport: Discipline = "run"): StepRefs {
+  if (sport !== "run") {
+    const own = sportThresholdOn(ctx.sportThresholds[sport], date);
+    const zones = ctx.settings.sports.includes(sport) ? sportHrZones(ctx, sport, date) : null;
+    return { sport, ftp: own?.ftp ?? null, css: own?.css ?? null, thresholdPace: null, thresholdHr: own?.hr ?? null, zones, easyPace: null };
+  }
   const thr = thresholdOn(ctx.thresholds, date);
   const recent = repo.listActivities(ctx.db, ctx.userId, { from: addDays(ctx.today, -42), to: ctx.today })
     .filter((a) => a.isRun && !a.thresholdFlag && a.distanceM >= 3000 && a.durationS < 100 * 60)
@@ -97,8 +123,9 @@ export function zonesGetter(ctx: Ctx): (a: Activity) => ZoneSecs | null {
   const cache = new Map<string, ZoneSecs | null>();
   return (a) => {
     if (!cache.has(a.id)) {
-      const stream = ctx.settings.zones && a.hasDetail ? repo.getStream(ctx.db, ctx.userId, a.id) : null;
-      cache.set(a.id, zoneSecsFor(a, stream, ctx.settings));
+      const zones = hrZonesOf(ctx, a);
+      const stream = zones && a.hasDetail ? repo.getStream(ctx.db, ctx.userId, a.id) : null;
+      cache.set(a.id, zoneSecsFor(a, stream, { zones }));
     }
     return cache.get(a.id)!;
   };
@@ -158,7 +185,7 @@ export interface RunMetrics { zoneSecs: ZoneSecs | null; easyScore: number | nul
 
 export function runMetrics(ctx: Ctx, a: Activity): RunMetrics {
   const stream = a.hasDetail ? repo.getStream(ctx.db, ctx.userId, a.id) : null;
-  const zs = zoneSecsFor(a, stream, ctx.settings);
+  const zs = zoneSecsFor(a, stream, { zones: hrZonesOf(ctx, a) });
   return {
     zoneSecs: zs,
     easyScore: a.isRun ? easyScore(zs) : null,
@@ -219,13 +246,21 @@ export function cpOn(ctx: Ctx): (date: ISODate) => ResolvedCp | null {
 /**
  * An activity's load against the threshold and resting heart rate of its day. With the runner's choice "Effekt när den finns"
  * a run with power gets a power-based load against the critical power of its day (shared/load.ts `powerBasedLoad`); every
- * other run, and everything while the choice is the default, is judged as always.
+ * other run, and everything while the choice is the default, is judged as always. A ride or a swim of a sport that is on goes by the
+ * FTP or CSS of its day, so a new threshold leaves what was done before it alone.
  */
 export const loadOf = (ctx: Ctx, a: Activity): ActivityLoad => {
-  const base = () => activityLoad({ ...a, rpe: rpesOf(ctx).get(a.id) ?? null }, thresholdOn(ctx.thresholds, a.date), restingHrOn(ctx)(a.date));
+  const sport = ownSport(ctx, a);
+  const base = () => activityLoad({ ...a, rpe: rpesOf(ctx).get(a.id) ?? null }, thresholdOn(ctx.thresholds, a.date), restingHrOn(ctx)(a.date), sport && { threshold: sportThresholdOn(ctx.sportThresholds[sport], a.date) });
   if (ctx.settings.power.loadBasis !== "power" || !a.isRun || !(a.normPower ?? a.avgPower)) return base();
   const cp = cpOn(ctx)(a.date);
   return cp ? powerBasedLoad(a, cp.cp) : base();
+};
+
+/** A planned session's load with the thresholds of `date` (a coming session has today's), in what it adds to running fitness and fatigue. */
+export const planLoadOn = (ctx: Ctx, date: ISODate) => {
+  const thr = thresholdOn(ctx.thresholds, date), refs = sportRefsOn(ctx, date);
+  return (w: PlannedLoadInput): DayLoad => plannedDayLoad(w, thr, refs);
 };
 
 /**
@@ -235,7 +270,8 @@ export const loadOf = (ctx: Ctx, a: Activity): ActivityLoad => {
  *
  * With two sessions of a kind planned today (docs/decisions/fartlek-two-sessions-a-day.md) the morning's run doesn't close
  * the afternoon's: the ones matched to an activity today are done, and an unmatched activity closes one more, but not one
- * whose time of day is later than it started.
+ * whose time of day is later than it started. A planned ride or swim that says what it is (`effort`) is only closed by its own
+ * sport: a walk to work is not Saturday's long ride.
  */
 export function openToday(ctx: Ctx): Workout[] {
   const acts = repo.listActivities(ctx.db, ctx.userId, { from: ctx.today, to: ctx.today });
@@ -244,14 +280,15 @@ export function openToday(ctx: Ctx): Workout[] {
   const kindOf = (w: Workout) => (w.type === "strength" || w.type === "cross" ? w.type : "run");
   const actKind = (a: Activity) => (a.isRun ? "run" : isStrengthType(a.typeKey) ? "strength" : "cross");
   const synced = { run: ranToday, strength: gymToday, cross: otherToday };
-  const several = (["run", "strength", "cross"] as const).filter((k) => synced[k] && planned.filter((w) => kindOf(w) === k).length > 1);
+  const several = (["run", "strength", "cross"] as const).filter((k) => synced[k] && (planned.filter((w) => kindOf(w) === k).length > 1 || (k === "cross" && planned.some(effortOf))));
   if (!several.length) return planned.filter((w) => !synced[kindOf(w)]);
 
   const sessions = weekSummaries(ctx, ctx.today, ctx.today).flatMap((w) => w.sessions).filter((s) => s.activity?.date === ctx.today);
   const done = new Set(sessions.map((s) => s.workout.id)), used = new Set(sessions.map((s) => s.activity!.id));
+  const sameSport = (w: Workout, a: Activity) => !effortOf(w) || workoutDiscipline(w) === disciplineOf(a.typeKey);
   for (const a of acts.filter((x) => !used.has(x.id))) {
     const at = slotAt(a.startTimeLocal);
-    const w = [...planned].sort(bySlot).find((x) => !done.has(x.id) && kindOf(x) === actKind(a) && !(x.slot && at && bySlot(x, { slot: at }) > 0));
+    const w = [...planned].sort(bySlot).find((x) => !done.has(x.id) && kindOf(x) === actKind(a) && sameSport(x, a) && !(x.slot && at && bySlot(x, { slot: at }) > 0));
     if (w) done.add(w.id);
   }
   return planned.filter((w) => (several.some((k) => k === kindOf(w)) ? !done.has(w.id) : !synced[kindOf(w)]));
@@ -260,8 +297,8 @@ export function openToday(ctx: Ctx): Workout[] {
 /** Actual load per day, with today's not-yet-run sessions counted as planned (see openToday). */
 export function loadsWithToday(ctx: Ctx): Map<ISODate, DayLoad> {
   const m = dailyLoads(ctx);
-  const thr = thresholdOn(ctx.thresholds, ctx.today);
-  for (const w of openToday(ctx)) addLoad(m, ctx.today, plannedDayLoad(w, thr));
+  const load = planLoadOn(ctx, ctx.today);
+  for (const w of openToday(ctx)) addLoad(m, ctx.today, load(w));
   return m;
 }
 
@@ -279,8 +316,30 @@ export function loadSeries(ctx: Ctx, days: number, until?: ISODate): PmcPoint[] 
   let future: Map<ISODate, DayLoad> | undefined;
   if (until && until > ctx.today) {
     future = new Map(range(addDays(ctx.today, 1), until).map((d) => [d, NO_LOAD]));
-    const current = thresholdOn(ctx.thresholds, ctx.today);
-    for (const w of repo.listWorkouts(ctx.db, ctx.userId, addDays(ctx.today, 1), until)) addLoad(future, w.date, plannedDayLoad(w, current));
+    const load = planLoadOn(ctx, ctx.today);
+    for (const w of repo.listWorkouts(ctx.db, ctx.userId, addDays(ctx.today, 1), until)) addLoad(future, w.date, load(w));
   }
   return pmc(loads, from, ctx.today, future);
+}
+
+/** Fitness, fatigue and form per sport and for everything together, beside running's (`loadSeries`), which alone steers the plan and Dagsform. */
+export interface SportSeries { sports: Partial<Record<Discipline, PmcPoint[]>>; total: PmcPoint[] }
+
+/**
+ * Each sport by its own load in full, for running and the sports that are on; and the total, every activity in full whatever its sport, as
+ * a measure of how tired all of it makes. Yoga and the like stay out, being recovery (`SPORT_FACTORS.mobility`).
+ */
+export function sportSeries(ctx: Ctx, days: number): SportSeries {
+  const list: Discipline[] = ["run", ...ctx.settings.sports];
+  const by = new Map(list.map((s) => [s, new Map<ISODate, DayLoad>()])), all = new Map<ISODate, DayLoad>();
+  for (const a of repo.listActivities(ctx.db, ctx.userId)) {
+    const l = loadOf(ctx, a);
+    if (l.sport === "mobility") continue;
+    const full = { fitness: l.load, fatigue: l.load }, d = a.isRun ? "run" : disciplineOf(a.typeKey);
+    addLoad(all, a.date, full);
+    const own = d && by.get(d);
+    if (own) addLoad(own, a.date, full);
+  }
+  const from = addDays(ctx.today, -(days - 1)), series = (m: Map<ISODate, DayLoad>) => pmc(m, from, ctx.today);
+  return { sports: Object.fromEntries(list.map((s) => [s, series(by.get(s)!)])), total: series(all) };
 }
