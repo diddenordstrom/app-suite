@@ -32,6 +32,13 @@ describe("shareGoal", () => {
     // Everything is spoken for: the other weeks say nothing rather than nought.
     expect(mins(shareGoal(600, weeks(3, { 0: { set: 700 } }), "build", 3))).toEqual([700, null, null]);
   });
+  it("never moves a week that is over because one ahead was set", () => {
+    const over = { 0: { past: true }, 1: { past: true } };
+    const before = mins(shareGoal(5400, weeks(8, over), "build", 3)), after = shareGoal(5400, weeks(8, { ...over, 4: { set: 300 } }), "build", 3);
+    expect(mins(after).slice(0, 2)).toEqual(before.slice(0, 2));
+    expect(after[5].min!).toBeGreaterThan(before[5]!);
+    expect(sum(after)).toBe(5400);
+  });
   it("falls through a taper, is even in recovery, and is empty without a goal", () => {
     const [a, b] = mins(shareGoal(900, weeks(2), "taper", 3));
     expect(a!).toBeGreaterThan(b!);

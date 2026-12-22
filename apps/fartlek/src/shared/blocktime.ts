@@ -20,7 +20,7 @@ export function goalMinutes(b: Pick<Block, "goalMin" | "goalSports">): number | 
 
 /* ---------- The goal shared out over the weeks ---------- */
 
-export interface WeekShareInput { /** The runner's own minutes for the week. */ set: number | null; /** The runner marked it as lighter. */ lighter: boolean }
+export interface WeekShareInput { /** The runner's own minutes for the week. */ set: number | null; /** The runner marked it as lighter. */ lighter: boolean; /** The week is over. */ past?: boolean }
 export interface WeekShare { min: number | null; set: boolean; lighter: boolean }
 
 /** A lighter week's share of the week before it, and how much bigger each week of a build is than the first. */
@@ -50,9 +50,12 @@ function lighterWeeks(weeks: WeekShareInput[], kind: BlockKind, buildWeeks: numb
 export function shareGoal(goalMin: number | null, weeks: WeekShareInput[], kind: BlockKind, buildWeeks: number): WeekShare[] {
   const light = lighterWeeks(weeks, kind, buildWeeks);
   const weight = (i: number) => (kind === "taper" ? Math.max(0.5, 1 - 0.2 * i) : kind === "recovery" ? 1 : 1 + RAMP * i) * (light[i] ? LIGHTER : 1);
-  const open = weeks.flatMap((w, i) => (w.set == null ? [i] : []));
-  const mins: (number | null)[] = weeks.map((w) => w.set);
-  const left = goalMin == null ? 0 : Math.round(goalMin - weeks.reduce((s, w) => s + (w.set ?? 0), 0));
+  // Minutes set for a week ahead only move what is ahead of it too: what a week that is over was asked for stays as it was.
+  const ahead = weeks.some((w) => w.set != null && !w.past) && weeks.some((w) => w.set == null && w.past)
+    ? shareGoal(goalMin, weeks.map((w) => (w.past ? w : { ...w, set: null })), kind, buildWeeks).map((w, i) => (weeks[i].past ? w.min : weeks[i].set)) : weeks.map((w) => w.set);
+  const open = ahead.flatMap((m, i) => (m == null ? [i] : []));
+  const mins: (number | null)[] = ahead.slice();
+  const left = goalMin == null ? 0 : Math.round(goalMin - ahead.reduce<number>((s, m) => s + (m ?? 0), 0));
   if (open.length && left > 0) {
     const all = open.reduce((s, i) => s + weight(i), 0);
     const exact = open.map((i) => ({ i, min: (left * weight(i)) / all }));
@@ -119,7 +122,7 @@ export function summarizeBlockTime(
   const end = addDays(block.startWeek, block.weeks * 7 - 1);
   const inBlock = weeks.filter((w) => w.weekStart >= block.startWeek && w.weekStart <= end);
   const goal = goalMinutes(block);
-  const shares = shareGoal(goal, inBlock.map((w) => ({ set: o.minutesOf(w.weekStart), lighter: w.backoff })), block.kind, o.buildWeeks);
+  const shares = shareGoal(goal, inBlock.map((w) => ({ set: o.minutesOf(w.weekStart), lighter: w.backoff, past: addDays(w.weekStart, 6) < today })), block.kind, o.buildWeeks);
   const done = new Map<SportKey, { s: number; load: number }>();
   const row = (k: SportKey) => done.get(k) ?? done.set(k, { s: 0, load: 0 }).get(k)!;
   for (const k of GOAL_SPORTS) if (block.goalSports?.[k]) row(k);
@@ -197,7 +200,8 @@ export function goalDraft(b: Pick<Block, "goalKm" | "goalMin" | "goalSports">, t
 /** The draft's hours in minutes; null when nothing is typed, NaN when something can't be read. */
 export function draftMinutes(d: GoalDraft): number | null {
   const v = d.kind === "hours" ? [typedNum(d.hours)] : d.kind === "sports" ? GOAL_SPORTS.map((k) => typedNum(d.sports[k])) : [];
-  return v.some((x) => x != null) ? Math.round(v.reduce<number>((s, x) => s + (x ?? 0), 0) * 60) || null : null;
+  if (v.some(Number.isNaN)) return NaN;
+  return Math.round(v.reduce<number>((s, x) => s + (x ?? 0), 0) * 60) || null;
 }
 
 /** What is sent: the chosen kind's goal and the others as null, so none is left behind; null when something typed can't be read. */
