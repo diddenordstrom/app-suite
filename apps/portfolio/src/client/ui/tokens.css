@@ -16,8 +16,13 @@
   --harvest: light-dark(#d4a81a, #edd74b);
   /* Autarki's deep leaf green: its mark sits on the lavender tile, where a light green would vanish. */
   --garden-leaf: #2d6a1f;
-  /* The phone frame around app screenshots (Fartlek page). Decoration only: no text sits on it. */
+  /* The phone frame around the app on the Kvitt page. Decoration only: no text sits on it. */
   --bezel: light-dark(#2b2536, #0f0c17);
+  /* The phones and browser windows on the Fartlek page: body and rim. Decoration only. */
+  --phone: #0b0911;
+  --phone-edge: light-dark(#3a3348, #4b4360);
+  /* A dark band (.wr-dark) on the Fartlek page: the dark page colour on a light page, a step up from it on a dark one. */
+  --band: light-dark(#16121f, #1e1929);
   --font-sign: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
 }
 
@@ -28,19 +33,3 @@
 .app-brygga { --sg: light-dark(#2f6fa8, #7fb3e3); --sg-soft: light-dark(#d9e8f6, #213a55); --sg-fg: light-dark(#1f5482, #bcdaf5); }
 .app-pil { --sg: light-dark(#c2185b, #f06292); --sg-soft: light-dark(#fbe0ea, #4a1a2c); --sg-fg: light-dark(#8a0f3f, #ffc1d6); }
 .app-garden { --sg: light-dark(#3d8a2f, #7cc66e); --sg-soft: light-dark(#dff0da, #1f3a1a); --sg-fg: light-dark(#1f5a1a, #b5e5ac); }
-
-/*
- * Inside a frame on the Fartlek page: Fartlek's own look (apps/fartlek/src/client/ui/tokens.css),
- * scoped so its real components render as in the app. Keep in sync with that file.
- */
-.fartlek-ui {
-  --signature: light-dark(#e05a44, #ff8b77);
-  --signature-soft: light-dark(#fcdcd5, #5a2a24);
-  --signature-foreground: light-dark(#962f20, #ffc2b6);
-  --chart-1: light-dark(#7d68cc, #9085e9);
-  --chart-2: light-dark(#e05a44, #ff8b77);
-  --chart-3: light-dark(#1a9e70, #2bbd88);
-  --chart-4: light-dark(#2a78d6, #4b95ec);
-  --chart-5: light-dark(#c2417a, #ec6fa5);
-  --radius: 0.5rem;
-}

@@ -1,0 +1,6 @@
+/* Fartlek's own stylesheet, tokens included, so a screen looks as it does in the app. */
+@import "../../../../fartlek/src/client/index.css";
+@source "../../../../fartlek/src/client";
+
+/* The screen is a picture of the app: no scrollbar, and it never scrolls the page around it. */
+html { scrollbar-width: none; overscroll-behavior: contain; }

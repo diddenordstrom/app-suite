@@ -1,13 +1,7 @@
 /**
  * What the Fartlek page lists. Copy for each entry lives under `fartlek.landing.*` in
- * ../../i18n/fartlekLanding.ts; these arrays only set order and sources. The feature sections and
- * their live screens are in ./live/sections.ts.
+ * ../../i18n/fartlekLanding.ts; these arrays only set order and sources.
  */
-
-export const PILLARS = ["free", "open", "formulas", "research"] as const;
-
-/** "Who it's for": the runner Fartlek is built for (docs/decisions/fartlek-audience.md). */
-export const AUDIENCE = ["race", "why", "plan", "long"] as const;
 
 /**
  * A study Fartlek uses, as cited in docs/research/training-blocks.md, docs/decisions/fartlek-best-efforts.md
@@ -102,4 +96,4 @@ export const FORMULAS: readonly { id: FormulaId; source?: SourceId }[] = [
   { id: "smyth", source: "smyth2022" },
 ];
 
-export const FAQ = ["q1", "q2", "q3", "q4", "q5", "q6"] as const;
+export const FAQ = ["cost", "watch", "follow", "data", "new"] as const;
