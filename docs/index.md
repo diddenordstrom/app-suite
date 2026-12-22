@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-22 · decision · Fartlek: "Din vecka" in the settings is one row per question ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: gym sessions are 30, 45 or 60 minutes, and strides are written +4S ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: two sessions a day, with an optional time of day ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: a tap on a lifted card closes it, and the fuel timeline is a plain card ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-21 · decision · Fartlek: "From a race" calculator ([log/2026-12.md](log/2026-12.md))
 - 2026-12-21 · decision · Fartlek: homemade mix tab in the fuel calculator ([log/2026-12.md](log/2026-12.md))
 - 2026-12-21 · decision · Fartlek: fuel calculator with own station km, gel snap toggle and a timeline ([log/2026-12.md](log/2026-12.md))
-- 2026-12-21 · decision · Fartlek: muscle suggestions wait ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
