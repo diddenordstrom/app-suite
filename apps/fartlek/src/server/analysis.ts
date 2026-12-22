@@ -6,9 +6,9 @@ import { summarizeWeek, type WeekSummary } from "../shared/compliance";
 import { blockEnd, markSpikes, runPoints, type RunPoint } from "../shared/blocks";
 import { activityLoad, addLoad, powerBasedLoad, edwardsTrimp, NO_LOAD, plannedDayLoad, pmc, type ActivityLoad, type DayLoad, type PmcPoint } from "../shared/load";
 import { thresholdOn } from "../shared/threshold";
-import { easyScore, zoneSecsFor, type ZoneSecs } from "../shared/zones";
-import { isStrengthType, type Activity, type Settings, type SportThreshold, type Threshold, type TriSport, type Workout } from "../shared/types";
-import { mixedWeek, sportThresholdOn } from "../shared/sports";
+import { easyScore, zoneSecsFor, zonesFromLthr, type ZoneSecs } from "../shared/zones";
+import { isStrengthType, type Activity, type Discipline, type Settings, type SportThreshold, type Threshold, type TriSport, type Workout } from "../shared/types";
+import { disciplineOf, mixedWeek, sportThresholdOn } from "../shared/sports";
 import { sportWeek, type PlanRefs } from "../shared/sportweek";
 import { bySlot, slotAt } from "../shared/slot";
 import type { StepRefs, WorkoutSteps } from "../shared/steps";
@@ -37,12 +37,23 @@ export function ctxFor(db: Db, userId: number): Ctx {
   };
 }
 
+/** A ride's or a swim's threshold and zones on `date`; its heart-rate zones come from its own threshold heart rate, never the run's. */
+function sportStepRefs(ctx: Ctx, date: ISODate, sport: TriSport): StepRefs {
+  const thr = sportThresholdOn(ctx.sportThresholds[sport], date), own = ctx.settings.sportZones;
+  return {
+    sport, thresholdPace: null, thresholdHr: thr?.hr ?? null, easyPace: null,
+    zones: (sport === "bike" ? own.bikeHr : null) ?? (thr?.hr ? zonesFromLthr(thr.hr) : null),
+    ...(sport === "bike" ? { ftp: thr?.ftp ?? null, powerZones: own.bikePower } : { css: thr?.css ?? null, swimZones: own.swimPace }),
+  };
+}
+
 /**
  * What step targets resolve against on `date` (shared/steps.ts): the threshold valid then, the easy
  * band and zones from Settings, and a typical easy pace (median of the last six weeks' easy runs)
  * that is only used to estimate distance from time.
  */
-export function stepRefs(ctx: Ctx, date: ISODate): StepRefs {
+export function stepRefs(ctx: Ctx, date: ISODate, sport: Discipline = "run"): StepRefs {
+  if (sport !== "run") return sportStepRefs(ctx, date, sport);
   const thr = thresholdOn(ctx.thresholds, date);
   const recent = repo.listActivities(ctx.db, ctx.userId, { from: addDays(ctx.today, -42), to: ctx.today })
     .filter((a) => a.isRun && !a.thresholdFlag && a.distanceM >= 3000 && a.durationS < 100 * 60)
@@ -62,11 +73,13 @@ export function sessionForActivity(ctx: Ctx, a: Activity) {
   return weekSummaries(ctx, a.date, a.date).flatMap((w) => w.sessions).find((s) => s.activity?.id === a.id) ?? null;
 }
 
+const swimOf = (ctx: Ctx, a: Activity) => (disciplineOf(a.typeKey) === "swim" ? repo.getSwimDetail(ctx.db, ctx.userId, a.id) : null);
+
 /** The activity's laps judged against its workout's steps, with the targets as they were on the workout's date. */
 export function stepMatchFor(ctx: Ctx, a: Activity, steps: WorkoutSteps, date: ISODate): StepMatchResult {
   const laps = a.hasDetail ? repo.getLaps(ctx.db, ctx.userId, a.id) : [];
   const stream = a.hasDetail ? repo.getStream(ctx.db, ctx.userId, a.id) : null;
-  return matchSteps(steps, laps, stream, stepRefs(ctx, date), repo.getSplits(ctx.db, ctx.userId, a.id));
+  return matchSteps(steps, laps, stream, stepRefs(ctx, date, disciplineOf(a.typeKey) ?? "run"), repo.getSplits(ctx.db, ctx.userId, a.id), swimOf(ctx, a));
 }
 
 /**
@@ -77,8 +90,8 @@ export function stepMatchFor(ctx: Ctx, a: Activity, steps: WorkoutSteps, date: I
 export function stepMatchWithStream(ctx: Ctx, a: Activity, steps: WorkoutSteps, date: ISODate): { match: StepMatchResult; suggestion: StreamSuggestion | null } {
   const laps = a.hasDetail ? repo.getLaps(ctx.db, ctx.userId, a.id) : [];
   const stream = a.hasDetail ? repo.getStream(ctx.db, ctx.userId, a.id) : null;
-  const refs = stepRefs(ctx, date), splits = repo.getSplits(ctx.db, ctx.userId, a.id);
-  const match = matchSteps(steps, laps, stream, refs, splits);
+  const refs = stepRefs(ctx, date, disciplineOf(a.typeKey) ?? "run"), splits = repo.getSplits(ctx.db, ctx.userId, a.id);
+  const match = matchSteps(steps, laps, stream, refs, splits, swimOf(ctx, a));
   if (lapsFit(match) || !laps.length) return { match, suggestion: null };
   let fine = stream;
   const fit = repo.getFit(ctx.db, ctx.userId, a.id);

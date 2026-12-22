@@ -1,5 +1,10 @@
 import { KM_PER_MI, fromUserDist, toUserDist, type Units } from "./format";
-import type { Msg, ZoneBounds } from "./types";
+import {
+  isSportHard, parseSportStep, plannedFromSportSteps, resolveSportTarget, sportJudge, sportJudgeText, sportStepTotals, sportTargetText, stripPer100,
+} from "./sportsteps";
+import type { Discipline, Msg, PaceZoneBounds, PowerZoneBounds, TriSport, ZoneBounds } from "./types";
+
+export { swimSecs } from "./sportsteps";
 
 /*
  * Steps of a structured workout (docs/decisions/fartlek-structured-workouts.md).
@@ -14,6 +19,7 @@ import type { Msg, ZoneBounds } from "./types";
  * a target overrides what the step is judged on.
  * The parser reads Swedish and English alike; stepsText writes the language the user reads.
  * This is syntax, so its words live here rather than in the i18n dictionaries.
+ * A ride and a swim have the same grammar with their own amounts and targets: shared/sportsteps.ts.
  */
 
 export type StepTarget =
@@ -27,10 +33,19 @@ export type StepTarget =
   | { kind: "zone"; zone: number }
   | { kind: "pct"; pct: number }
   | { kind: "pace"; secPerKm: number }
-  | { kind: "hr"; bpm: number };
-export type Judge = "pace" | "hr";
-/** One step: a distance (km) or a duration (min), a target, and an optional override of what is judged. */
-export interface StepDef { km?: number; min?: number; target: StepTarget | null; judge?: Judge }
+  | { kind: "hr"; bpm: number }
+  /** A ride's: % of FTP, or watts (lo = hi for a single number). */
+  | { kind: "ftp"; lo: number; hi: number }
+  | { kind: "watts"; lo: number; hi: number }
+  /** A swim's: seconds per 100 m from CSS (0..0 = CSS, + is slower), or a pace per 100 m. */
+  | { kind: "css"; lo: number; hi: number }
+  | { kind: "pace100"; sec: number }
+  /** Standing still, in a ride or a swim. */
+  | { kind: "rest" };
+/** `power` is only a ride's. */
+export type Judge = "pace" | "hr" | "power";
+/** One step: a distance (km) or a duration (min), a target, and an optional override of what is judged. A swim's metres are `m`, and seconds in a ride or a swim `s`. */
+export interface StepDef { km?: number; min?: number; m?: number; s?: number; target: StepTarget | null; judge?: Judge }
 export type StepItem =
   | { kind: "step"; step: StepDef }
   | { kind: "repeat"; times: number; work: StepDef; rest: StepDef | null };
@@ -45,7 +60,7 @@ const WORDS: Record<"easy" | "jog" | "threshold" | "sub" | "strides", { sv: stri
   sub: { sv: "undertröskel", en: "subthreshold", read: ["undertröskel", "undertroskel", "subthreshold", "sub-threshold", "sub"] },
   strides: { sv: "strides", en: "strides", read: ["strides", "stride", "stegring", "stegringar", "stegringslopp"] },
 };
-const JUDGE_WORDS: Record<Judge, { sv: string; en: string; read: string[] }> = {
+const JUDGE_WORDS: Record<Exclude<Judge, "power">, { sv: string; en: string; read: string[] }> = {
   pace: { sv: "tempo", en: "pace", read: ["tempo", "fart", "pace"] },
   hr: { sv: "puls", en: "hr", read: ["puls", "hr", "heart", "pulse"] },
 };
@@ -87,7 +102,7 @@ function parseTarget(raw: string, units: Units, lang: StepLang): { target: StepT
   let judge: Judge | undefined;
   const jm = s.match(/:\s*([a-zåäö]+)$/);
   if (jm) {
-    const j = (Object.keys(JUDGE_WORDS) as Judge[]).find((k) => JUDGE_WORDS[k].read.includes(jm[1]));
+    const j = (Object.keys(JUDGE_WORDS) as (keyof typeof JUDGE_WORDS)[]).find((k) => JUDGE_WORDS[k].read.includes(jm[1]));
     if (!j) return { key: "steps.unknownJudge", params: { text: jm[1] } };
     judge = j;
     s = s.slice(0, jm.index).trim();
@@ -144,9 +159,17 @@ function parseStep(raw: string, units: Units, lang: StepLang): StepDef | Msg {
 
 export interface ParsedSteps { steps: WorkoutSteps | null; errors: Msg[] }
 
-/** Parse step text. Empty text means no structure (`steps: null`). `lang` only picks the language of "did you mean". */
-export function parseSteps(text: string, units: Units, lang: StepLang = "en"): ParsedSteps {
-  const parts = text.trim().split(/;|(?<!\d),|,(?!\d)/).map((p) => p.trim()).filter(Boolean);
+const isTri = (d: Discipline | undefined): d is TriSport => d === "bike" || d === "swim";
+
+/**
+ * Parse step text. Empty text means no structure (`steps: null`). `lang` only picks the language of "did you mean" and may be
+ * left out: the sport can stand in its place.
+ */
+export function parseSteps(text: string, units: Units, langOrSport: StepLang | Discipline = "en", sportAfter?: Discipline): ParsedSteps {
+  const isLang = langOrSport === "sv" || langOrSport === "en";
+  const lang: StepLang = isLang ? langOrSport : "en", sport: Discipline = sportAfter ?? (isLang ? "run" : langOrSport);
+  const one = (raw: string, rest = false) => (isTri(sport) ? parseSportStep(raw, sport, rest) : parseStep(raw, units, lang));
+  const parts = (sport === "swim" ? stripPer100(text) : text).trim().split(/;|(?<!\d),|,(?!\d)/).map((p) => p.trim()).filter(Boolean);
   if (!parts.length) return { steps: null, errors: [] };
   if (parts.length > LIMITS.items) return { steps: null, errors: [{ key: "steps.tooMany", params: { max: LIMITS.items } }] };
   const items: StepItem[] = [];
@@ -159,18 +182,18 @@ export function parseSteps(text: string, units: Units, lang: StepLang = "en"): P
       if (times < 1 || times > LIMITS.times) return err({ key: "steps.badRepeat", params: { text: part } });
       const [w, r, ...extra] = rep[2].split("/");
       if (extra.length) return err({ key: "steps.cantRead", params: { text: part } });
-      const work = parseStep(w, units, lang);
+      const work = one(w);
       if ("key" in work) return err(work);
       let rest: StepDef | null = null;
       if (r != null) {
-        const p = parseStep(r, units, lang);
+        const p = one(r, true);
         if ("key" in p) return err(p);
         rest = p;
       }
       items.push({ kind: "repeat", times, work, rest });
       return;
     }
-    const step = parseStep(part, units, lang);
+    const step = one(part);
     if ("key" in step) return err(step);
     items.push({ kind: "step", step });
   });
@@ -178,7 +201,8 @@ export function parseSteps(text: string, units: Units, lang: StepLang = "en"): P
 }
 
 /** What a target is judged on when the runner hasn't said: pace for hard efforts (HR lags), HR for easy running. */
-export function defaultJudge(target: StepTarget | null): Judge | null {
+export function defaultJudge(target: StepTarget | null, sport: Discipline = "run"): Judge | null {
+  if (isTri(sport)) return sportJudge(target, sport);
   if (!target || target.kind === "jog" || target.kind === "strides") return null;
   return target.kind === "threshold" || target.kind === "sub" || target.kind === "pct" || target.kind === "pace" ? "pace" : "hr";
 }
@@ -189,7 +213,9 @@ function mmss(sec: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function amountText(d: Pick<StepDef, "km" | "min">, units: Units): string {
+export function amountText(d: Pick<StepDef, "km" | "min" | "m" | "s">, units: Units): string {
+  if (d.m != null) return `${d.m} m`;
+  if (d.s != null) return `${d.s} s`;
   if (d.min != null) return Number.isInteger(Math.round(d.min * 1000) / 1000) ? `${trim(d.min)} min` : `${Math.round(d.min * 60)} s`;
   const km = d.km ?? 0;
   if (units === "metric" && km < 1) return `${Math.round(km * 1000)} m`;
@@ -205,23 +231,24 @@ export function targetText(t: StepTarget | null, lang: StepLang, units: Units): 
     case "pct": return `@${t.pct}%`;
     case "pace": return `@${mmss(units === "imperial" ? t.secPerKm * KM_PER_MI : t.secPerKm)}`;
     case "hr": return `@${t.bpm}`;
+    default: return sportTargetText(t, lang);
   }
 }
 
-function stepText(d: StepDef, lang: StepLang, units: Units): string {
+function stepText(d: StepDef, lang: StepLang, units: Units, sport: Discipline): string {
   let out = amountText(d, units);
   const tt = targetText(d.target, lang, units);
   if (tt) out += ` ${tt}`;
-  if (d.judge && d.judge !== defaultJudge(d.target)) out += `:${JUDGE_WORDS[d.judge][lang]}`;
+  if (d.judge && d.judge !== defaultJudge(d.target, sport)) out += `:${isTri(sport) || d.judge === "power" ? sportJudgeText(d.judge, isTri(sport) ? sport : "bike", lang) : JUDGE_WORDS[d.judge][lang]}`;
   return out;
 }
 
-/** The steps as text in the user's language; parseSteps reads it back to the same steps. */
-export function stepsText(s: WorkoutSteps | null, lang: StepLang, units: Units): string {
+/** The steps as text in the user's language; parseSteps reads it back to the same steps. `sport` only matters for a ride or a swim judged on something else than usual. */
+export function stepsText(s: WorkoutSteps | null, lang: StepLang, units: Units, sport: Discipline = "run"): string {
   if (!s) return "";
   return s.items.map((it) => it.kind === "step"
-    ? stepText(it.step, lang, units)
-    : `${it.times}x${stepText(it.work, lang, units)}${it.rest ? ` / ${stepText(it.rest, lang, units)}` : ""}`).join(", ");
+    ? stepText(it.step, lang, units, sport)
+    : `${it.times}x${stepText(it.work, lang, units, sport)}${it.rest ? ` / ${stepText(it.rest, lang, units, sport)}` : ""}`).join(", ");
 }
 
 /** A short label for a week chip: the first repeat, e.g. `3×8 min tröskel`, or `+4S` for strides after an easy run; null when there is none. */
@@ -250,7 +277,7 @@ export function stepsName(s: WorkoutSteps | null, planned: { distanceKm: number 
 export type StepRole = "warmup" | "run" | "work" | "recovery" | "cooldown";
 export interface FlatStep { item: number; role: StepRole; def: StepDef; rep: number | null; of: number | null }
 
-const hard = (t: StepTarget | null) => !!t && (t.kind === "threshold" || t.kind === "sub" || t.kind === "pct" || t.kind === "pace" || (t.kind === "zone" && t.zone >= 4));
+const hard = (t: StepTarget | null) => !!t && (t.kind === "threshold" || t.kind === "sub" || t.kind === "pct" || t.kind === "pace" || (t.kind === "zone" && t.zone >= 4) || isSportHard(t));
 
 /** Every step in running order (repeats expanded, rest between reps), with its role. */
 export function flattenSteps(s: WorkoutSteps): FlatStep[] {
@@ -266,7 +293,7 @@ export function flattenSteps(s: WorkoutSteps): FlatStep[] {
       }
       return;
     }
-    const role: StepRole = isHard[i] ? "work" : firstHard > i ? "warmup" : lastHard >= 0 && lastHard < i ? "cooldown" : "run";
+    const role: StepRole = it.step.target?.kind === "rest" ? "recovery" : isHard[i] ? "work" : firstHard > i ? "warmup" : lastHard >= 0 && lastHard < i ? "cooldown" : "run";
     out.push({ item: i, role, def: it.step, rep: null, of: null });
   });
   return out;
@@ -281,6 +308,14 @@ export interface StepRefs {
   easyPace: number | null;
   /** The runner wants the planner's threshold and undertröskel reps in distance (3 x 2 km), not minutes (3 x 8 min). */
   repsByKm?: boolean;
+  /** Set for a ride or a swim: `thresholdHr` and `zones` are then that sport's, and its threshold is one of these. */
+  sport?: Discipline;
+  ftp?: number | null;
+  /** Seconds per 100 m. */
+  css?: number | null;
+  /** The runner's own bounds; left out or null = worked out from the threshold. */
+  powerZones?: PowerZoneBounds | null;
+  swimZones?: PaceZoneBounds | null;
 }
 
 /** The easy pace (sec/km) to estimate with: the runner's typical one, else 25 % slower than threshold, else 6:00/km. */
@@ -296,6 +331,9 @@ export interface ResolvedTarget {
   /** The HR range is a ceiling: below it counts as in target (easy running can't be too easy). */
   hrCeiling: boolean;
   judge: Judge | null;
+  /** A ride's watts and a swim's seconds per 100 m (fast end first); left out on a run. `hrCeiling` holds for them too. */
+  watts?: [number, number] | null;
+  pace100?: [number, number] | null;
 }
 
 /**
@@ -303,6 +341,7 @@ export interface ResolvedTarget {
  * the threshold window (estimate −15/+20 s/km, as rangeCheck), the zones, or what was typed.
  */
 export function resolveTarget(def: StepDef, refs: StepRefs): ResolvedTarget {
+  if (isTri(refs.sport)) return resolveSportTarget(def, refs, refs.sport);
   const t = def.target;
   let pace: [number, number] | null = null, hr: [number, number] | null = null, hrRef: number | null = null;
   const hrCeiling = t?.kind === "easy";
@@ -343,6 +382,7 @@ function estimatePace(def: StepDef, refs: StepRefs): number {
 export interface StepTotals { km: number; min: number; allTime: boolean; allDistance: boolean }
 
 export function stepTotals(s: WorkoutSteps, refs: StepRefs): StepTotals {
+  if (isTri(refs.sport)) return sportStepTotals(s, refs, refs.sport);
   let km = 0, min = 0;
   const flat = flattenSteps(s);
   for (const f of flat) {
@@ -356,7 +396,8 @@ export function stepTotals(s: WorkoutSteps, refs: StepRefs): StepTotals {
  * The workout's planned amount from its steps: distance, plus minutes when every step is timed. A timed session keeps its
  * km as well, so `plannedKmOf` doesn't have to read the minutes back at 6 min/km (a threshold session runs faster than that).
  */
-export function plannedFromSteps(s: WorkoutSteps, refs: StepRefs): { distanceKm: number | null; durationMin: number | null } {
+export function plannedFromSteps(s: WorkoutSteps, refs: StepRefs, sport: Discipline = refs.sport ?? "run"): { distanceKm: number | null; durationMin: number | null } {
+  if (isTri(sport)) return plannedFromSportSteps(s, refs, sport);
   const tot = stepTotals(s, refs);
   const distanceKm = Math.round(tot.km * 10) / 10;
   return tot.allTime ? { distanceKm, durationMin: Math.round(tot.min) } : { distanceKm, durationMin: null };
@@ -374,12 +415,12 @@ export function readSteps(json: string | null): WorkoutSteps | null {
 }
 
 /** Set what one step is judged on and return the new text (the dialog's "judged on" button). */
-export function withJudge(s: WorkoutSteps, item: number, part: "work" | "rest" | "step", judge: Judge): WorkoutSteps {
+export function withJudge(s: WorkoutSteps, item: number, part: "work" | "rest" | "step", judge: Judge, sport: Discipline = "run"): WorkoutSteps {
   const items = s.items.map((it, i) => {
     if (i !== item) return it;
     const set = (d: StepDef): StepDef => {
       const next: StepDef = { ...d };
-      if (judge === defaultJudge(d.target)) delete next.judge; else next.judge = judge;
+      if (judge === defaultJudge(d.target, sport)) delete next.judge; else next.judge = judge;
       return next;
     };
     if (it.kind === "step") return { ...it, step: set(it.step) };
