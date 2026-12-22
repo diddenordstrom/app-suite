@@ -1,33 +1,34 @@
-import { demoUrl } from "@/shared/apps";
 import { t } from "../../i18n";
-import { ButtonLink } from "../ButtonLink";
-import { ArrowUpRight } from "../icons";
-import { Frame } from "./live/Frame";
-import { TodayScreen } from "./live/screens";
+import { cn } from "../../ui";
+import { Phone } from "./Device";
+import { COLUMN, DemoButton } from "./LandingLayout";
+import { Lead } from "./text";
 
-/** Slogan and the demo on the left, Fartlek's live start page in a phone frame rising out of the panel's bottom edge. */
+/** Today's session, 3×2 km at threshold, drawn as Fartlek draws one: [share of the width, hard]. */
+const PROFILE: [number, boolean][] = [[12, false], [6, true], [2, false], [6, true], [2, false], [6, true], [12, false]];
+
+/** One slogan, one line, one button, and the app in three phones. Dark in both themes: Fartlek at its best. */
 export function LandingHero() {
   return (
-    <div className="mx-auto mt-2 max-w-[1120px] px-6">
-      <section aria-labelledby="fartlek-hero-title" className="grid items-end gap-10 overflow-hidden rounded-[28px] bg-sg-soft px-6 pt-12 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:px-12 md:pt-16">
-        <div className="flex max-w-[540px] flex-col gap-5 md:self-center md:pb-16">
-          <h1 id="fartlek-hero-title" className="text-[clamp(2.25rem,5vw,3.5rem)] leading-[1.05] font-extrabold">{t("fartlek.landing.hero.title")}</h1>
-          <p className="text-[19px] leading-relaxed">{t("fartlek.landing.hero.lead")}</p>
-          <div className="mt-1 flex flex-wrap gap-3">
-            <ButtonLink href={demoUrl("fartlek")}>
-              {t("app.demo")}
-              <ArrowUpRight className="size-4" />
-            </ButtonLink>
-            <ButtonLink variant="outline" href="#formler" className="border-sg-fg/40 text-sg-fg hover:bg-card">{t("fartlek.landing.hero.how")}</ButtonLink>
-          </div>
-          <p className="text-sm text-sg-fg">{t("app.demoHint")}</p>
+    <section aria-labelledby="fartlek-hero-title" className="wr-dark relative overflow-hidden bg-background text-foreground">
+      <div className={`${COLUMN} flex flex-col items-center gap-7 pt-14 text-center md:pt-18`}>
+        <h1 id="fartlek-hero-title" className="text-[clamp(2.75rem,7vw,5.5rem)] leading-none font-[650] tracking-[-0.045em] text-balance">
+          <span className="block">{t("fartlek.landing.hero.title1")}</span>{" "}
+          <span className="block">{t("fartlek.landing.hero.title2")}</span>
+        </h1>
+        <Lead className="max-w-[600px] text-[21px] text-balance text-foreground/80">{t("fartlek.landing.hero.lead")}</Lead>
+        <DemoButton className="min-h-13 px-6.5 text-[17px]" />
+      </div>
+      <div className="relative">
+        <div aria-hidden className="absolute inset-x-0 bottom-0 flex items-end gap-1.5">
+          {PROFILE.map(([share, hard], i) => <div key={i} style={{ flexGrow: share }} className={cn("basis-0 rounded-t-xl", hard ? "h-16 bg-signature" : "h-[22px] bg-seq-2/70")} />)}
         </div>
-        <div className="flex justify-center">
-          <Frame kind="phone" label={t("fartlek.landing.hero.label")} className="-mb-28 max-w-[340px]">
-            <TodayScreen />
-          </Frame>
+        <div className="relative flex items-center justify-center gap-6 pt-16 pb-28 md:pt-18">
+          <Phone screen="week" dark className="hidden w-[258px] brightness-[0.72] md:block" />
+          <Phone screen="today" dark className="w-[312px]" />
+          <Phone screen="progress" dark className="hidden w-[258px] brightness-[0.72] md:block" />
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
   );
 }

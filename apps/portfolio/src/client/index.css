@@ -1,12 +1,11 @@
 @import "tailwindcss";
 @import "@homelab/ui/theme.css";
 @import "./ui/tokens.css";
-
-/* The Fartlek page renders Fartlek's own components, so their classes must be generated too. */
-@source "../../../fartlek/src/client";
+/* .wr-dark: every token at its dark value, for the bands on the Fartlek page that are dark in both themes. */
+@import "../../../fartlek/src/client/ui/wrapped-dark.css";
 
 /* Portfolio-only tokens: each app's colour trio (see tokens.css), the road-sign brown and tent
-   orange borrowed from Etapp's preview, harvest yellow and the sequential purples for the charts. */
+   orange borrowed from Etapp's preview, harvest yellow, the sequential purples for the charts, and the device frames and dark bands of the Fartlek page. */
 @theme inline {
   --color-sg: var(--sg);
   --color-sg-soft: var(--sg-soft);
@@ -17,6 +16,9 @@
   --color-harvest: var(--harvest);
   --color-garden-leaf: var(--garden-leaf);
   --color-bezel: var(--bezel);
+  --color-phone: var(--phone);
+  --color-phone-edge: var(--phone-edge);
+  --color-band: var(--band);
   --color-seq-1: var(--seq-1);
   --color-seq-2: var(--seq-2);
   --color-seq-3: var(--seq-3);

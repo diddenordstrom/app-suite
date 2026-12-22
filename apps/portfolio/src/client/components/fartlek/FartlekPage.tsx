@@ -1,39 +1,38 @@
-import { useEffect } from "react";
 import { t } from "../../i18n";
-import { Audience } from "./Audience";
-import { Faq } from "./Faq";
 import { Features } from "./Features";
+import { Forecast } from "./Forecast";
 import { Formulas } from "./Formulas";
-import { About, CtaBand, LandingFooter } from "./LandingClosing";
-import { LandingHeader } from "./LandingHeader";
+import { Calculators, CtaBand, Faq } from "./LandingClosing";
 import { LandingHero } from "./LandingHero";
-import { Pillars } from "./Pillars";
+import { LandingLayout } from "./LandingLayout";
 import { Research } from "./Research";
-import { Tools } from "./Tools";
+import { Choice, Steps, Web } from "./Showcase";
 
-/** Fartlek's landing page at /fartlek. The whole page reads Fartlek's coral trio through .app-fartlek. */
+/** Fartlek's landing page at /fartlek (docs/decisions/fartlek-landing-page.md). */
 export function FartlekPage() {
-  useEffect(() => {
-    const before = document.title;
-    document.title = t("fartlek.landing.meta.title");
-    return () => { document.title = before; };
-  }, []);
   return (
-    <div className="app-fartlek min-h-dvh">
-      <LandingHeader />
-      <main>
-        <LandingHero />
-        <Pillars />
-        <Audience />
-        <Features />
-        <Tools />
+    <LandingLayout title={t("fartlek.landing.meta.title")}>
+      <LandingHero />
+      <Web />
+      <Steps />
+      <Features />
+      <Forecast />
+      <Choice />
+      <Calculators />
+      <Faq />
+      <CtaBand />
+    </LandingLayout>
+  );
+}
+
+/** Every formula and the studies behind them, at /fartlek/formler. */
+export function FormulasPage() {
+  return (
+    <LandingLayout title={t("fartlek.landing.meta.formulas")}>
+      <div className="pb-22">
         <Formulas />
         <Research />
-        <Faq />
-        <CtaBand />
-        <About />
-      </main>
-      <LandingFooter />
-    </div>
+      </div>
+    </LandingLayout>
   );
 }

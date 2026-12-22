@@ -124,8 +124,8 @@ export function App() {
   );
 }
 
-/** The app's shell; inside the settings, which say whether the gym tab shows. */
-function Shell({ footer, children }: { footer: ReactNode; children: ReactNode }) {
+/** The app's shell; inside the settings, which say whether the gym tab shows. The portfolio's Fartlek page renders it too, around the same pages. */
+export function Shell({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
   const { settings, loaded } = useSettings();
   const gym = useGymUser(settings.gymDays, loaded);
   const statsNew = useNewUntilSeen("/stats");
