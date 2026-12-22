@@ -1,5 +1,6 @@
 import type { Db } from "./db";
 import * as repo from "./repo";
+import { fitHintOf } from "./fithint";
 import { gymLinks } from "./gym";
 import { addDays, range, todayIn, weekStartOf, type ISODate } from "../shared/dates";
 import { summarizeWeek, type WeekSummary } from "../shared/compliance";
@@ -116,7 +117,7 @@ export function stepMatchWithStream(ctx: Ctx, a: Activity, steps: WorkoutSteps, 
   if (lapsFit(match) || !laps.length) return { match, suggestion: null };
   let fine = stream;
   const fit = repo.getFit(ctx.db, ctx.userId, a.id);
-  if (fit) { try { fine = parseFit(fit, 1, { gap: true }).stream ?? stream; } catch { /* a broken file: the stored stream will do */ } }
+  if (fit) { try { fine = parseFit(fit, 1, { gap: true, hint: fitHintOf(ctx.db, ctx.userId, a.id) }).stream ?? stream; } catch { /* a broken file: the stored stream will do */ } }
   return { match: refineMerged(match, fine), suggestion: suggestFromStream(steps, laps, stream, fine, refs, splits) };
 }
 
