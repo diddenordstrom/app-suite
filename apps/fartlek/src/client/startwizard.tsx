@@ -22,8 +22,9 @@ type Source = "intervals" | "garmin";
 type Kind = "welcome" | "watch" | "connect" | "level" | "approach" | "race" | "week" | "long" | "gym" | "done";
 const DISTANCES = [5, 10, 21.0975, 42.195];
 
+/** The level's week; bike and swim days are no answer to anything asked here, so they stay. */
 const daysOf = (level: Level, s: Settings): WeekDays => ({
-  runDays: PROFILES[level].runDays, longRunDay: PROFILES[level].longRunDay, gymDays: PROFILES[level].gymDays, crossDays: [], gymMin: s.gymMin, doubles: s.doubles, qualityDay: null,
+  runDays: PROFILES[level].runDays, longRunDay: PROFILES[level].longRunDay, gymDays: PROFILES[level].gymDays, crossDays: s.crossDays.filter((c) => c.sport), gymMin: s.gymMin, doubles: s.doubles, qualityDay: null,
 });
 
 /** A row of choices, one picked: big tap targets with a line of explanation each. */
