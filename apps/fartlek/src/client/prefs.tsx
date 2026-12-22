@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "./http";
 import { DEFAULT_SETTINGS, type Settings } from "@/shared/types";
-import { distUnit, fmtDist, fmtNum, fmtPace, fromUserDist, toUserDist } from "@/shared/format";
+import { distUnit, fmtDist, fmtHours, fmtHoursDec, fmtMetres, fmtNum, fmtPace, fmtPace100, fmtWatts, fromUserDist, toUserDist } from "@/shared/format";
 import { locale } from "./i18n";
 
 interface Ctx { settings: Settings; setSettings: (s: Settings) => void; loaded: boolean }
@@ -32,5 +32,11 @@ export function useFmt() {
     num: (km: number) => fmtNum(Math.round(toUserDist(km, u) * 10) / 10, 0, 1, locale),
     fromUser: (v: number) => fromUserDist(v, u),
     pace: (s: number | null | undefined) => fmtPace(s, u),
+    /** Sums of time (`4:41 h`), a block's hours (`34,6 h`), a swim's metres and pace, and watts: the same in both unit systems. */
+    hours: (sec: number | null | undefined) => fmtHours(sec),
+    hoursDec: (sec: number | null | undefined) => fmtHoursDec(sec, locale),
+    metres: (m: number | null | undefined) => fmtMetres(m, locale),
+    pace100: fmtPace100,
+    watts: fmtWatts,
   }), [u]);
 }

@@ -44,6 +44,23 @@
   --type-intervals: var(--band-over);
   --type-race: var(--band-over);
   --type-other: var(--muted-foreground);
+  /*
+   * Sports (docs/decisions/fartlek-triathlon.md), only where a week holds more than running. The line is for icons, bars and
+   * outlines (3:1 on card, page and muted), `-soft` fills what is planned but not done, and `-foreground` is the one for text
+   * (4.5:1 on all three and on the soft fill). Ochre and petrol stay apart for the colour-blind; blue would sit too near the lavender.
+   */
+  --sport-run: var(--primary);
+  --sport-run-soft: color-mix(in srgb, var(--sport-run) 14%, var(--card));
+  --sport-run-foreground: var(--accent-foreground);
+  --sport-bike: light-dark(#b7791f, #c98f2e);
+  --sport-bike-soft: color-mix(in srgb, var(--sport-bike) 14%, var(--card));
+  --sport-bike-foreground: light-dark(#7d4f0c, #e9b862);
+  --sport-swim: light-dark(#068f83, #35a79d);
+  --sport-swim-soft: color-mix(in srgb, var(--sport-swim) 14%, var(--card));
+  --sport-swim-foreground: light-dark(#04635b, #6fd0c6);
+  --sport-gym: light-dark(#8b8296, #857c98);
+  --sport-gym-soft: color-mix(in srgb, var(--sport-gym) 14%, var(--card));
+  --sport-gym-foreground: var(--muted-foreground);
   /* Block phases, light to strong as a block gets more specific; the taper freshens up, so it takes form's teal. */
   --phase-base: var(--zone-1);
   --phase-build: var(--zone-2);

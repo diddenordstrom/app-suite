@@ -3,8 +3,20 @@
 @import "./ui/tokens.css";
 @import "./ui/wrapped-dark.css";
 
-/* fartlek-only tokens: the sequential intensity ramp. */
+/* fartlek-only tokens: the sequential intensity ramp, types, phases, measures and sports. */
 @theme inline {
+  --color-sport-run: var(--sport-run);
+  --color-sport-run-soft: var(--sport-run-soft);
+  --color-sport-run-foreground: var(--sport-run-foreground);
+  --color-sport-bike: var(--sport-bike);
+  --color-sport-bike-soft: var(--sport-bike-soft);
+  --color-sport-bike-foreground: var(--sport-bike-foreground);
+  --color-sport-swim: var(--sport-swim);
+  --color-sport-swim-soft: var(--sport-swim-soft);
+  --color-sport-swim-foreground: var(--sport-swim-foreground);
+  --color-sport-gym: var(--sport-gym);
+  --color-sport-gym-soft: var(--sport-gym-soft);
+  --color-sport-gym-foreground: var(--sport-gym-foreground);
   --color-seq-1: var(--seq-1);
   --color-seq-2: var(--seq-2);
   --color-seq-3: var(--seq-3);

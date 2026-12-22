@@ -27,12 +27,22 @@ import * as wizard from "./wizard";
 import * as wrapped from "./wrapped";
 import * as pause from "./pause";
 import * as calc from "./calc";
+import * as triCommon from "./tri-common";
+import * as triPlanner from "./tri-planner";
+import * as triHome from "./tri-home";
+import * as triBlocks from "./tri-blocks";
+import * as triSettings from "./tri-settings";
+import * as triActivities from "./tri-activities";
+import * as triRaces from "./tri-races";
+import * as triSessions from "./tri-sessions";
 
 export { lang, locale, LANGS, setLang, type Lang } from "@homelab/i18n";
 
 export const { t, tn } = createI18n({
-  en: { ...core.en, ...plan.en, ...activity.en, ...settings.en, ...tour.en, ...nextweek.en, ...blockplan.en, ...builder.en, ...samesession.en, ...raceresults.en, ...devsettings.en, ...weekreview.en, ...gym.en, ...stats.en, ...compare.en, ...wizard.en, ...wrapped.en, ...pause.en, ...calc.en },
-  sv: { ...core.sv, ...plan.sv, ...activity.sv, ...settings.sv, ...tour.sv, ...nextweek.sv, ...blockplan.sv, ...builder.sv, ...samesession.sv, ...raceresults.sv, ...devsettings.sv, ...weekreview.sv, ...gym.sv, ...stats.sv, ...compare.sv, ...wizard.sv, ...wrapped.sv, ...pause.sv, ...calc.sv },
+  en: { ...core.en, ...plan.en, ...activity.en, ...settings.en, ...tour.en, ...nextweek.en, ...blockplan.en, ...builder.en, ...samesession.en, ...raceresults.en, ...devsettings.en, ...weekreview.en, ...gym.en, ...stats.en, ...compare.en, ...wizard.en, ...wrapped.en, ...pause.en, ...calc.en,
+    ...triCommon.en, ...triPlanner.en, ...triHome.en, ...triBlocks.en, ...triSettings.en, ...triActivities.en, ...triRaces.en, ...triSessions.en },
+  sv: { ...core.sv, ...plan.sv, ...activity.sv, ...settings.sv, ...tour.sv, ...nextweek.sv, ...blockplan.sv, ...builder.sv, ...samesession.sv, ...raceresults.sv, ...devsettings.sv, ...weekreview.sv, ...gym.sv, ...stats.sv, ...compare.sv, ...wizard.sv, ...wrapped.sv, ...pause.sv, ...calc.sv,
+    ...triCommon.sv, ...triPlanner.sv, ...triHome.sv, ...triBlocks.sv, ...triSettings.sv, ...triActivities.sv, ...triRaces.sv, ...triSessions.sv },
 });
 export type MsgKey = Parameters<typeof t>[0];
 

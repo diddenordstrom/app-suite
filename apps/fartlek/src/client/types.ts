@@ -84,7 +84,7 @@ export interface BlocksData { today: string; blocks: BlockWithSummary[]; races: 
 export interface RaceHintsData { today: string; hints: Record<string, RaceHints> }
 
 /** `planned`: the planned session the activity filled, for its icon; null when it filled none. */
-export type ActivityRow = Activity & { kcal: number | null; easyScore: number | null; load: ActivityLoad; suggestedThreshold: boolean; pain: PainEntry[]; planned: Pick<Workout, "type" | "sport"> | null };
+export type ActivityRow = Activity & { kcal: number | null; easyScore: number | null; load: ActivityLoad; suggestedThreshold: boolean; pain: PainEntry[]; planned: Pick<Workout, "type" | "sport" | "effort"> | null };
 
 export interface ActivityDetail {
   activity: Activity;
