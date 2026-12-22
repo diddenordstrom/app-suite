@@ -7,6 +7,8 @@ import { createDemoProvider, DEMO_PATTERN, demoWeekKm } from "./providers/demo";
 import { syncProvider } from "./sync";
 import { ctxFor } from "./analysis";
 import { ensureBands } from "./bands";
+import type { DemoAthlete } from "./config";
+import { loadTriDemo } from "./seedtri";
 import { parseSteps, plannedFromSteps, type StepRefs } from "../shared/steps";
 import { saveOwnExercise, saveRoutine, saveSession } from "./gym";
 import { templateEntries } from "../shared/gymplan";
@@ -76,8 +78,13 @@ export function seedDemoPlan(db: Db, userId: number, today: ISODate) {
 }
 
 /** Generated history, a plan and races for one account (Settings → Load demo data, and every demo visitor). Only fills what is empty. */
-export async function loadDemoData(db: Db, userId: number) {
+export async function loadDemoData(db: Db, userId: number, athlete: DemoAthlete | null = null) {
   const today = ctxFor(db, userId).today;
+  if (athlete) {
+    const result = await loadTriDemo(db, userId, today, athlete);
+    ensureBands(db, userId, 10_000);
+    return result;
+  }
   const result = await syncProvider(db, userId, createDemoProvider(userId, today), { today, maxDetails: 500 });
   seedDemoPlan(db, userId, today);
   seedDemoGym(db, userId, today);
