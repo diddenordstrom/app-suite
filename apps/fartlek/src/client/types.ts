@@ -1,6 +1,7 @@
 import type { PauseReason } from "@/shared/pause";
 import type { GymSessionFull } from "@/shared/gymplan";
 import type { Feel, KeyFix, LowFormPlan, MovePlan, TooHard } from "@/shared/today";
+import type { HomeTri } from "@/shared/triday";
 import type { InjuryStop } from "@/shared/racephase";
 import type { CatchUp, Overload, WeekReview } from "@/shared/weekreview";
 import type { MonthStatus, SessionView, WeekStatus, WeekSummary } from "@/shared/compliance";
@@ -34,6 +35,8 @@ export interface HomeData {
   injuryOffer: { reason: "severe" | "repeated"; level: number; dates: string[]; area: string | null; days: { date: string; level: number | null }[] } | null;
   hasData: boolean;
   week: WeekSummary;
+  /** The day, the bars and the month in time, when rides or swims are part of them (docs/decisions/fartlek-triathlon.md). */
+  tri?: HomeTri;
   ringGoal: number | null;
   ringGoalSource: "plan" | "average" | null;
   remaining: SessionView[];
