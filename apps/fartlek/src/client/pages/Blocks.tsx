@@ -8,6 +8,7 @@ import { t, tn } from "../i18n";
 import type { BlocksData, BlockWithSummary } from "../types";
 import { ReplanDialog } from "../suggestblock";
 import { InjuryOffer } from "../racepace";
+import { GoalDialog, TimeBlockView } from "../blocktime";
 import { MoreMenu } from "../moremenu";
 import { MarkIcon, PlainStat, ProgressStat, VerdictCard, markOf } from "../progress";
 import { labelRight, raceLabels } from "../seasonlabels";
@@ -30,6 +31,8 @@ export function BlockView({ onOpenWeek, initialSelected = null }: { onOpenWeek: 
   const [selected, setSelected] = useState<number | null>(initialSelected);
   const [replanning, setReplanning] = useState<{ block: BlockWithSummary; startWith: "plan" | "engine"; light?: boolean } | null>(null);
   const [changing, setChanging] = useState<BlockWithSummary | null>(null);
+  const [goalOf, setGoalOf] = useState<BlockWithSummary | null>(null);
+  const { settings } = useSettings();
 
   const current = useMemo(() => {
     if (!data?.blocks.length) return null;
@@ -51,9 +54,11 @@ export function BlockView({ onOpenWeek, initialSelected = null }: { onOpenWeek: 
       )}
       {data.blocks.length > 0 && <SeasonStrip data={data} selected={current?.id ?? null} onSelect={setSelected} />}
 
-      {current ? (
+      {current?.summary.time ? (
+        <TimeBlockView key={current.id} block={current} time={current.summary.time} today={data.today} onOpenWeek={onOpenWeek} onGoal={() => setGoalOf(current)} onSettings={() => setChanging(current)} />
+      ) : current ? (
         <>
-          <BlockCard block={current} today={data.today} onChange={() => setChanging(current)}
+          <BlockCard block={current} today={data.today} onChange={() => setChanging(current)} onGoal={settings.sports.length ? () => setGoalOf(current) : undefined}
             onReplan={() => setReplanning({ block: current, startWith: "engine" })} onWeeks={() => setReplanning({ block: current, startWith: "plan" })} />
           <WeekRows block={current} onOpenWeek={onOpenWeek} />
         </>
@@ -62,6 +67,7 @@ export function BlockView({ onOpenWeek, initialSelected = null }: { onOpenWeek: 
       )}
 
       {replanning && <ReplanDialog block={replanning.block} startWith={replanning.startWith} options={{ thisWeek: true, light: replanning.light }} onClose={() => setReplanning(null)} onSaved={() => { setReplanning(null); void reload(); }} />}
+      {goalOf && <GoalDialog block={goalOf} recentMin={data.recentMin} onClose={() => setGoalOf(null)} onSaved={() => { setGoalOf(null); void reload(); }} />}
       {changing && <ChangeDialog block={changing} onClose={() => setChanging(null)} onSaved={() => { setChanging(null); void reload(); }} />}
     </div>
   );
@@ -143,7 +149,7 @@ export function SeasonStrip({ data, selected, onSelect }: { data: BlocksData; se
 
 /* ---------- The selected block ---------- */
 
-function BlockCard({ block, today, onChange, onReplan, onWeeks }: { block: BlockWithSummary; today: string; onChange: () => void; onReplan: () => void; onWeeks: () => void }) {
+function BlockCard({ block, today, onChange, onGoal, onReplan, onWeeks }: { block: BlockWithSummary; today: string; onChange: () => void; /** Give it a goal in time instead; only when another sport is on. */ onGoal?: () => void; onReplan: () => void; onWeeks: () => void }) {
   const fmt = useFmt();
   const s = block.summary;
   // Weeks not started can be re-planned toward the goal; offered more loudly once a finished week is off its target.
@@ -175,7 +181,7 @@ function BlockCard({ block, today, onChange, onReplan, onWeeks }: { block: Block
             {block.note && ` · ${block.note}`}
           </p>
         </div>
-        <MoreMenu className="h-10 w-10 shrink-0" items={[{ label: t("block.settings"), onClick: onChange }]} />
+        <MoreMenu className="h-10 w-10 shrink-0" items={[...(onGoal ? [{ label: t("tri.blocks.menuGoal"), onClick: onGoal }] : []), { label: t("block.settings"), onClick: onChange }]} />
       </div>
 
       <div role="img" aria-label={t("block.stripLabel", { done: s.finishedWeeks, total: block.weeks })} className="flex gap-1">

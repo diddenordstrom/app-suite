@@ -108,7 +108,7 @@ A pace on a bound belongs to the slower zone. The runner's own bounds always win
 
 **Detail from the watch.** A sync fetches at most 25 details: every run first, then new rides and swims (this sync or the last 14 days), then old ones. A file that fails is tried three times. Turning a sport on writes nothing; the old rides and swims are simply wanted from then on. A triathlon recorded as one file becomes one activity per leg.
 
-<!--BLOCKS-->
+**Blocks.** A block with a goal in hours, in total or per sport, is a time block; so is one without a goal whose weeks hold rides or swims. It is shown in hours while a sport is on. "Timmar per vecka" (in "Ändra block"): an empty week gets its share of the goal, worked out when shown and never saved. Minutes the runner sets are never changed, and never change what a finished week was asked for.
 
 ## Three questions
 
@@ -173,6 +173,12 @@ For the pages that had no mock:
 1. It teaches: the best watts per duration now against ever, and what has to be ridden before critical power says anything.
 2. Ignoring it costs nothing: no missing test is asked for more than once, as one muted line.
 3. It works untouched: every ride with power fills it. Not shown without one.
+
+**A block planned by hand** ("Skapa block" > "Planera själv", only with another sport on)
+
+1. **It teaches.** The phase says what it is for, and the goal is shown as hours a week beside what the last four weeks were.
+2. **Ignoring it costs nothing.** "Löpveckor", today's way, is what opens; the block moves and replaces no session, a goal is optional, and a block in the way is only pushed on after a yes. Deleting it leaves the sessions.
+3. **It works without it.** The plan, the week and Home need no block; a runner without other sports never sees the choice.
 
 **A triathlon on the race list**
 

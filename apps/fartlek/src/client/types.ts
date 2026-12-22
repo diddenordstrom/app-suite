@@ -83,7 +83,7 @@ export interface PlanData { today: string; weeks: PlanWeek[]; races: Race[]; blo
 /** Form (fitness − fatigue) into the block and out of it, or today while it runs; null before it starts. */
 export interface FormPoint { value: number; pct: number }
 export type BlockWithSummary = Block & { summary: BlockSummary; form: { start: FormPoint | null; end: FormPoint | null; running: boolean } | null };
-export interface BlocksData { today: string; blocks: BlockWithSummary[]; races: Race[]; /** Real injury while an A race's phase is on (shared/recovery.ts `injuryStop`); null otherwise. */ injury: InjuryStop | null }
+export interface BlocksData { today: string; blocks: BlockWithSummary[]; races: Race[]; /** Real injury while an A race's phase is on (shared/recovery.ts `injuryStop`); null otherwise. */ injury: InjuryStop | null; /** Minutes trained a week over the last four whole weeks; only when another sport is on. */ recentMin?: number }
 export interface RaceHintsData { today: string; hints: Record<string, RaceHints> }
 
 /** `planned`: the planned session the activity filled, for its icon; null when it filled none. */

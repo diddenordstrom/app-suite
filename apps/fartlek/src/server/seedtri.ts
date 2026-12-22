@@ -9,7 +9,7 @@ import { extractPowerEfforts, powerStats } from "../shared/power";
 import { parseSteps, plannedFromSteps } from "../shared/steps";
 import { disciplineOf } from "../shared/sports";
 import { zonesFromLthr } from "../shared/zones";
-import { createTriDemoProvider, isLighterWeek, TRI_BUILD_FROM, TRI_LAST_WEEK, TRI_WEEKS_BACK, triWeek } from "./providers/demotri";
+import { createTriDemoProvider, isLighterWeek, RAMP_BACK, TRI_BUILD_FROM, TRI_LAST_WEEK, triWeek } from "./providers/demotri";
 import { DETAIL_VERSION, syncProvider, type SyncResult } from "./sync";
 import type { RaceLegs, ThresholdTest } from "../shared/types";
 
@@ -79,7 +79,7 @@ export async function loadTriDemo(db: Db, userId: number, today: ISODate, athlet
     const goalSeconds = LEGS.swim.goalS! + LEGS.bike.goalS! + LEGS.run.goalS! + LEGS.t1! + LEGS.t2!;
     tx.insert(t.races).values({ userId, name: "Olympisk triatlon", date: week(TRI_BUILD_FROM + 10, 6), distanceKm: 51.5, goalSeconds, priority: "A", kind: "tri", legs: JSON.stringify(LEGS) }).run();
 
-    const test = (x: ThresholdTest) => JSON.stringify(x), first = week(-TRI_WEEKS_BACK);
+    const test = (x: ThresholdTest) => JSON.stringify(x), first = week(-RAMP_BACK);
     tx.insert(t.thresholds).values([
       { userId, sport: "run", effectiveDate: first, paceSecPerKm: 292, hr: 168 },
       { userId, sport: "run", effectiveDate: week(TRI_BUILD_FROM), paceSecPerKm: RUN_THRESHOLD.pace, hr: RUN_THRESHOLD.hr },

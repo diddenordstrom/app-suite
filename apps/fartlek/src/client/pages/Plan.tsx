@@ -220,7 +220,8 @@ export function Plan() {
       )}
       {dialog?.kind === "suggestBlock" && (
         <CreateBlockDialog onClose={() => setDialog(null)}
-          onApplied={(a) => { setBlockApplied(a); setDialog(null); setSelectBlock(a.id); setView("block"); setBlockKey((k) => k + 1); void reload(); }} />
+          onApplied={(a) => { setBlockApplied(a); setDialog(null); setSelectBlock(a.id); setView("block"); setBlockKey((k) => k + 1); void reload(); }}
+          onCreated={(id) => { setDialog(null); setSelectBlock(id); setView("block"); setBlockKey((k) => k + 1); void reload(); }} />
       )}
       {blockApplied && <UndoToast onUndo={() => void undoBlock()}>{t("blk.applied", { from: weekNumber(blockApplied.from), to: weekNumber(addDays(blockApplied.to, -6)) })}</UndoToast>}
       {applied && <UndoToast onUndo={() => void undoApplied()}>{t("next.applied", { week: weekNumber(applied.weekStart) })}</UndoToast>}

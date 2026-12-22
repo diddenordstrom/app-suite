@@ -12,7 +12,7 @@ import type { Provider, ProviderActivity, ProviderDetail } from "./types";
  */
 export const TRI_WEEKS_BACK = 26;
 /** The ramp starts this many weeks back; before it the weeks are all alike, so fitness has settled. */
-const RAMP_BACK = 14;
+export const RAMP_BACK = 14;
 /** This week is the fourth of the build block's eight. */
 export const TRI_BUILD_FROM = -3;
 const WATCH_ZONES: ZoneBounds = [135, 150, 161, 172];

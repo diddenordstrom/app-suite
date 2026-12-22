@@ -276,7 +276,7 @@ export function planRoutes(db: Db) {
     const ctx = ctxFor(db, uid(c));
     if (weekStartOf(ws, ctx.settings.weekStart) !== ws) throw new BadRequest("not a week start");
     const km = optNum(b.km, "km", 0, 1000);
-    const vals = { km: km == null ? null : fromUserDist(km, ctx.settings.units), minutes: optNum(b.minutes, "minutes", 0, 10000), note: optStr(b.note, "note", 200) };
+    const vals = { km: km == null ? null : fromUserDist(km, ctx.settings.units), minutes: b.minutes === undefined ? repo.getTargets(db, ctx.userId, ws, ws).get(ws)?.minutes ?? null : optNum(b.minutes, "minutes", 0, 10000), note: optStr(b.note, "note", 200) };
     if (vals.km == null && vals.minutes == null && !vals.note) {
       db.delete(t.weekTargets).where(and(eq(t.weekTargets.userId, ctx.userId), eq(t.weekTargets.weekStart, ws))).run();
     } else {
