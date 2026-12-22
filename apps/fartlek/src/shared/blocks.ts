@@ -4,7 +4,9 @@ import { intensityDistribution, type Distribution, type ZoneSecs } from "./zones
 import { raceKindOf } from "./distances";
 import { NEXT, spikeMax } from "./nextweek";
 import { TAPER } from "./tuning";
-import { BLOCK_KEY_TYPES, RUN_WORKOUT_TYPES, type Activity, type Block, type Msg, type Race } from "./types";
+import { isBlockKey } from "./sports";
+import type { BlockTime } from "./blocktime";
+import { RUN_WORKOUT_TYPES, type Activity, type Block, type Msg, type Race } from "./types";
 import { r1 } from "./num";
 
 /*
@@ -130,9 +132,11 @@ export interface BlockSummary {
   status: BlockStatus;
   reasons: Msg[];
   weeks: BlockWeek[];
+  /** The block in time and per sport; only from the API, for a block the client shows in time (server/routes/blocks.ts `inTime`). */
+  time?: BlockTime;
 }
 
-const isKey = (s: SessionView) => BLOCK_KEY_TYPES.includes(s.workout.type) && s.workout.status !== "dropped";
+const isKey = (s: SessionView) => isBlockKey(s.workout) && s.workout.status !== "dropped";
 const keyDone = (s: SessionView) => s.outcome === "done" || s.outcome === "short";
 
 /**
