@@ -4,9 +4,10 @@ import { api } from "./http";
 import { Button } from "./ui";
 import { ConnectionRow, FileIcon } from "./connectionrow";
 import { fmtDay } from "./bits";
-import { t } from "./i18n";
+import { t, tn } from "./i18n";
+import { useSettings } from "./prefs";
 
-interface UploadResult { status: "added" | "detail" | "exists"; id: string; date: string }
+interface UploadResult { status: "added" | "detail" | "exists"; id: string; date: string; /** A triathlon's file: how many legs beside this one. */ more?: number }
 type Row = { file: string } & ({ ok: true; result: UploadResult } | { ok: false; error: string });
 
 /** A name worth keeping from the file ("Morning_Run.fit"), or null for Garmin's numbered exports. */
@@ -17,6 +18,7 @@ export function nameFromFile(file: string): string | null {
 
 /** FIT files in by hand, one request per file (docs/decisions/fartlek-connectors.md). */
 export function FitUploadRow() {
+  const { settings } = useSettings();
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<{ n: number; total: number } | null>(null);
@@ -27,7 +29,7 @@ export function FitUploadRow() {
     setRows([]);
     for (const [i, f] of files.entries()) {
       setProgress({ n: i + 1, total: files.length });
-      const q = new URLSearchParams({ file: f.name, name: nameFromFile(f.name) ?? t("upload.unnamed") });
+      const q = new URLSearchParams({ file: f.name, name: nameFromFile(f.name) ?? t(settings.sports.length ? "tri.activities.upload.unnamed" : "upload.unnamed") });
       try {
         out.push({ file: f.name, ok: true, result: await api<UploadResult>(`/activities/upload?${q}`, { file: f }) });
       } catch (e) {
@@ -57,7 +59,7 @@ export function FitUploadRow() {
               <span className="truncate font-medium">{r.file}</span>
               {r.ok ? (
                 <span className="text-muted-foreground">
-                  {fmtDay(r.result.date)} · {t(`upload.${r.result.status}`)} · <Link className="underline" to={`/activities/${encodeURIComponent(r.result.id)}`}>{t("upload.open")}</Link>
+                  {fmtDay(r.result.date)} · {t(`upload.${r.result.status}`)}{r.result.more ? ` ${tn("tri.activities.upload.more", r.result.more)}` : ""} · <Link className="underline" to={`/activities/${encodeURIComponent(r.result.id)}`}>{t("upload.open")}</Link>
                 </span>
               ) : <span className="text-danger">{t("upload.failed", { error: r.error })}</span>}
             </li>

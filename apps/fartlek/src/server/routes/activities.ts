@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { gymSessionForActivity } from "../gym";
 import type { Config } from "../config";
 import type { Db } from "../db";
@@ -19,6 +19,7 @@ import { activityReserve } from "../performance";
 import { longestOf, pbsOf } from "../../shared/runchanges";
 import * as shoes from "../shoes";
 import { afterResult, raceCandidate } from "../races";
+import { brickLink, sportDetail, sportOn } from "../sportactivity";
 import { thresholdOn, intervalLaps, judgedPace, lapPace, rangeCheck, withGap } from "../../shared/threshold";
 import { hrHistogram } from "../../shared/zones";
 import { suggestThreshold } from "../../shared/matching";
@@ -40,9 +41,9 @@ function kcalOf(weights: BodyWeight[], a: Activity): number | null {
   return kg != null && a.distanceM > 0 ? runKcal(a.distanceM, kg) : null;
 }
 
-/** The workout this run counts for and, when it has steps, how each step went. */
+/** The workout this run, or a ride or swim of a sport that is on, counts for and, when it has steps, how each step went. */
 function plannedFor(ctx: Ctx, a: Activity) {
-  const s = a.isRun ? sessionForActivity(ctx, a) : null;
+  const s = a.isRun || sportOn(ctx, a) ? sessionForActivity(ctx, a) : null;
   if (!s) return null;
   if (!s.workout.steps) return { workout: s.workout, match: null, suggestion: null };
   return { workout: s.workout, ...stepMatchWithStream(ctx, a, s.workout.steps, s.workout.date) };
@@ -67,12 +68,20 @@ export function activityRoutes(db: Db, config: Config) {
       }
     }
     const weights = repo.listWeights(db, ctx.userId);
+    // Rides and swims of a sport that is on say when their file is still to come.
+    const own = page.filter((a) => !a.hasDetail && sportOn(ctx, a)).map((a) => a.id);
+    const detail = new Map<string, "pending" | "failed">();
+    if (own.length) {
+      for (const x of db.select({ id: t.activities.id, s: t.activities.detailStatus }).from(t.activities).where(and(eq(t.activities.userId, ctx.userId), inArray(t.activities.id, own))).all()) {
+        if (x.s === "none" || x.s === "failed") detail.set(x.id, x.s === "none" ? "pending" : "failed");
+      }
+    }
     return c.json({
       items: page.map((a) => {
         const m = runMetrics(ctx, a);
         return {
           ...a, kcal: kcalOf(weights, a), easyScore: m.easyScore, load: m.load, suggestedThreshold: suggestThreshold(a, m.easyScore), pain: pain.filter((p) => p.activityId === a.id),
-          planned: planned.get(a.id) ?? null,
+          planned: planned.get(a.id) ?? null, ...(detail.has(a.id) ? { detail: detail.get(a.id) } : {}),
         };
       }),
       more: all.length > offset + limit,
@@ -177,8 +186,12 @@ export function activityRoutes(db: Db, config: Config) {
 
   r.get("/activities/:id", (c) => {
     const ctx = ctxFor(db, uid(c));
-    const a = repo.getActivity(db, ctx.userId, c.req.param("id"));
+    let a = repo.getActivity(db, ctx.userId, c.req.param("id"));
     if (!a) return c.json({ error: "not found" }, 404);
+    const sport = sportOn(ctx, a);
+    // A ride's average and normalized power are worked out from its file the first time they are asked for.
+    if (sport === "bike") { ensureBikeEfforts(db, ctx.userId, 800); a = repo.getActivity(db, ctx.userId, a.id)!; }
+    const brick = brickLink(ctx, a);
     const m = runMetrics(ctx, a);
     const stream = a.hasDetail ? repo.getStream(db, ctx.userId, a.id) : null;
     // Threshold laps are judged on grade-adjusted pace when the stream has altitude, else on raw pace.
@@ -188,6 +201,8 @@ export function activityRoutes(db: Db, config: Config) {
     const log = repo.getLog(db, ctx.userId, a.id);
     const weights = repo.listWeights(db, ctx.userId);
     const reserve = activityReserve(ctx, a, stream);
+    /** Watts jump from second to second, so a point is the mean of what it stands for. */
+    const wattsAt = (i: number) => { const xs = (stream?.power ?? []).slice(i, i + step).filter((w): w is number => w != null); return xs.length ? Math.round(xs.reduce((x, y) => x + y, 0) / xs.length) : null; };
     const step = stream ? Math.max(1, Math.ceil(stream.t.length / 400)) : 1;
     const row = db.select({ s: t.activities.detailStatus, e: t.activities.detailError }).from(t.activities).where(and(eq(t.activities.userId, ctx.userId), eq(t.activities.id, a.id))).get();
     return c.json({
@@ -208,7 +223,7 @@ export function activityRoutes(db: Db, config: Config) {
       histogram: stream ? hrHistogram(stream) : [],
       series: stream ? stream.t.filter((_, i) => i % step === 0).map((tt, j) => {
         const i = j * step;
-        return { t: tt, hr: stream.hr[i], pace: stream.speed[i] && stream.speed[i]! > 0.5 ? 1000 / stream.speed[i]! : null, alt: stream.alt[i], cad: stream.cad?.[i] ?? null, res: reserve?.pct[i] ?? null };
+        return { t: tt, hr: stream.hr[i], pace: stream.speed[i] && stream.speed[i]! > 0.5 ? 1000 / stream.speed[i]! : null, alt: stream.alt[i], cad: stream.cad?.[i] ?? null, res: reserve?.pct[i] ?? null, ...(sport === "bike" && stream.power ? { w: wattsAt(i) } : {}) };
       }) : [],
       /** The reserve above critical speed or power (shared/reserve.ts): what it is measured against and its lowest point; `series[].res` is the curve. */
       reserve: reserve && { kind: reserve.kind, critical: reserve.critical, full: reserve.full, low: reserve.low, overdrawn: reserve.overdrawn },
@@ -224,6 +239,8 @@ export function activityRoutes(db: Db, config: Config) {
       shoe: shoes.runShoeChoice(db, ctx.userId, a.id),
       planned: plannedFor(ctx, a),
       ...raceCandidate(ctx, a.id),
+      ...(sport ? { sport: sportDetail(ctx, a, sport, stream, laps) } : {}),
+      ...(brick ? { brick } : {}),
     });
   });
 

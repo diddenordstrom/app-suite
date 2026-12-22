@@ -84,7 +84,7 @@ export interface BlocksData { today: string; blocks: BlockWithSummary[]; races: 
 export interface RaceHintsData { today: string; hints: Record<string, RaceHints> }
 
 /** `planned`: the planned session the activity filled, for its icon; null when it filled none. */
-export type ActivityRow = Activity & { kcal: number | null; easyScore: number | null; load: ActivityLoad; suggestedThreshold: boolean; pain: PainEntry[]; planned: Pick<Workout, "type" | "sport" | "effort"> | null };
+export type ActivityRow = Activity & { kcal: number | null; easyScore: number | null; load: ActivityLoad; suggestedThreshold: boolean; pain: PainEntry[]; planned: Pick<Workout, "type" | "sport" | "effort"> | null; /** A ride or swim whose file hasn't come, or couldn't be fetched. */ detail?: "pending" | "failed" };
 
 export interface ActivityDetail {
   activity: Activity;
@@ -102,7 +102,7 @@ export interface ActivityDetail {
   laps: (Lap & { pace: number | null; gapPace: number | null; isInterval: boolean; range: "in" | "above" | "below" | null })[];
   estimate: Threshold | null;
   histogram: { bpm: number; secs: number }[];
-  series: { t: number; hr: number | null; pace: number | null; alt: number | null; cad: number | null; /** Share left (%) of the reserve above critical speed or power. */ res?: number | null }[];
+  series: { t: number; hr: number | null; pace: number | null; alt: number | null; cad: number | null; /** Share left (%) of the reserve above critical speed or power. */ res?: number | null; /** A ride's watts. */ w?: number | null }[];
   reserve: (import("@/shared/reserve").ReserveLimit & Pick<import("@/shared/reserve").Reserve, "low" | "overdrawn">) | null;
   avgCadence: number | null;
   pain: PainEntry[];
@@ -123,6 +123,10 @@ export interface ActivityDetail {
   /** "Was this a race?" (raceresults.tsx), and the race this run was the result of. */
   candidate: import("./raceresults").RaceCandidate | null;
   race: Race | null;
+  /** A ride or a swim of a sport that is on (pages/RideDetail.tsx, pages/SwimDetail.tsx); left out for everything else. */
+  sport?: import("@/shared/sportpage").SportDetail;
+  /** The other half of a brick; left out when it isn't one. */
+  brick?: import("@/shared/sportpage").BrickLink;
 }
 
 export interface FuelRow { id: string; date: string; name: string; minutes: number; carbsG: number; gPerH: number; gi: number | null; nausea: number | null; bloating: number | null; cramps: number | null; feel: number | null }

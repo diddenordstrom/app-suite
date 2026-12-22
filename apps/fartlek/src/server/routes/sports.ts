@@ -1,7 +1,7 @@
 import type { Db } from "../db";
 import * as repo from "../repo";
 import { ctxFor, loadSeries, restingHrOn, sportSeries } from "../analysis";
-import { ensureEfforts, listPowerEfforts } from "../efforts";
+import { ensureBikeEfforts, listPowerEfforts } from "../efforts";
 import { addDays, daysBetween } from "../../shared/dates";
 import { weightOn } from "../../shared/kcal";
 import { loadExample } from "../../shared/loadwhy";
@@ -25,13 +25,15 @@ export function sportRoutes(db: Db) {
   const uid = (c: { get: (k: "user") => { id: number } }) => c.get("user").id;
 
   r.get("/sports/fitness", (c) => {
+    // A ride's load is judged on its watts, so those come first.
+    ensureBikeEfforts(db, uid(c), 1000);
     const ctx = ctxFor(db, uid(c)), days = Math.round(num(c.req.query("days") ?? 90, "days", 7, 1100));
     return c.json({ days, ...sportSeries(ctx, days), /** What the plan and Dagsform read: other sports in it by their share. */ running: loadSeries(ctx, days) });
   });
 
   r.get("/sports/power-curve", (c) => {
     const ctx = ctxFor(db, uid(c)), { userId, today } = ctx;
-    const pending = ensureEfforts(db, userId, 1500);
+    const pending = ensureBikeEfforts(db, userId, 1500);
     const efforts = listPowerEfforts(db, userId, "bike"), weights = repo.listWeights(db, userId), kg = weightOn(weights, today);
     const over = (from: string | null) => {
       const cp = autoCriticalPower(efforts, today, daysBetween(from ?? efforts[0]?.date ?? today, today) + 1);

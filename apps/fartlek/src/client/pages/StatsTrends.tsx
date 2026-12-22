@@ -22,6 +22,8 @@ import { HeatCard } from "../heatcard";
 import { SpeedCard, Vo2maxBody } from "../perf";
 import { HrCurveBody } from "../hrcurve";
 import { PowerTrendBody, usePowerTrend } from "../powercard";
+import { SportFitnessCard } from "../sportfitness";
+import { BikeCurveCard } from "../bikecurve";
 import { blockName, fmtDay, painArea } from "../bits";
 import { locale, t, tm } from "../i18n";
 import type { TrendsData } from "../types";
@@ -334,6 +336,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
               { key: "form", label: t("trends.formPct"), color: "var(--metric-form)", points: series.map((p) => ({ x: ms(p.date), y: p.formPct })), dashedFrom: projFrom },
             ]} />
         </ChartCard>
+        <SportFitnessCard from={data.from} today={today} chart={chart} />
         <RampCard data={data} />
         <MonotonyCard data={data} />
         <DistributionCard data={data} />
@@ -413,6 +416,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
             {infoText}
           </>}
         </LiftCard></WatchOnly>}
+        <BikeCurveCard />
       </Section>
 
       <Section q="body">
