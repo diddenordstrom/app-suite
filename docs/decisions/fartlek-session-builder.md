@@ -3,7 +3,7 @@ title: Fartlek session builder, strides and own templates
 summary: Sessions are built row by row in one shared builder (workout dialog, week and block suggestions); strides as a step target; the week engine puts strides on one easy run; own templates saved from the builder
 type: decision
 status: accepted
-updated: 2026-12-20
+updated: 2026-12-22
 ---
 
 # Fartlek session builder, strides and own templates
@@ -28,6 +28,7 @@ Mocked on 2026-11-13 in the Claude Design canvas **"Fartlek – bygg pass"**. Tw
 
 - **A step target, `strides`** (`stegringar` is read too), never judged: 20 s is too short for GPS pace or HR. In a repeat it doesn't turn the run before it into a warm-up. Planned intensity 1.1 of threshold, so strides add a few load points, not a session's worth.
 - **Fartlek's strides** are 6 × 20 s with 1 min jog, at the end of an easy run (`STRIDES` in `shared/steps.ts`). *Amended 2026-12-20:* 4 × 20 s by default. 6 on a 6 km easy run felt like a lot; 4–8 is the usual range, 4 is a gentle start, and the builder can set more. Sessions saved with 6 read as before. The week engine also puts them on one easy run a week instead of two (`NEXT.stridesPerWeek`): once a week keeps the effect, a runner with a threshold session gets speed there too, and more is one tap in the builder. *Amended 2026-12-20:* "+ Strides" on a session without steps keeps its distance: an easy run of that distance minus the strides and jogs, then the strides (`stridesRunKm` in `shared/nextweek.ts`, the same split the week engine uses). Before, the strides replaced the run and a 6 km day became 1 km.
+- **Named by the run, not the strides** *(2026-12-22)*: strides are written `+4S`, and where the session's name stands alone, on the watch, it is the whole run plus the strides: `6 km lugnt +4S` (`stepsName` in `shared/steps.ts`). Before, the watch and the activity it recorded were called only "+ 4 strides".
 - ~~**Block text:**~~ *(removed 2026-12-07)* `8 lugnt + strides` / `8 easy + 8 strides` means the easy run, then the strides; written back the same way. Only easy and long runs take them.
 - **Week engine:** the first two easy runs of a suggested week end with strides, never the long run *(one since 2026-12-20, see below)* ([suggest week](fartlek-suggest-week.md)). The run before them shrinks by what the strides and jogs add, so the week's km stay inside the cap; a run that would get under the 3 km easy minimum keeps none.
 - Marathon pace and progressive runs need no new session type: a long run with MP reps, or steps that step up, already say it (the user's view: MP in the description or as steps, progressions as laps).
