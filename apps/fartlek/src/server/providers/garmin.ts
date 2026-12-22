@@ -234,10 +234,10 @@ export function createGarminProvider(opts: {
       const list = await json<Record<string, unknown>[]>(`/activitylist-service/activities/search/activities?start=${page * PAGE}&limit=${PAGE}`);
       return (list ?? []).map(mapActivity).filter((a): a is ProviderActivity => !!a);
     },
-    async detail(id) {
+    async detail(id, hint) {
       const raw = id.replace(/^garmin:/, "");
       const r = await get(`/download-service/files/activity/${raw}`, "application/zip, application/x-zip-compressed, application/octet-stream");
-      return parseFit(new Uint8Array(await r.arrayBuffer()));
+      return parseFit(new Uint8Array(await r.arrayBuffer()), undefined, { hint });
     },
     async wellness(dates: ISODate[]) {
       if (!dates.length) return [];
