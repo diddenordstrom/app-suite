@@ -131,7 +131,7 @@ export function MixedDayCard({ data, day, children }: { data: HomeData; day: Mix
         {children}
       </ul>
       {day.rows.length > 1 && <p className="text-[13px] leading-[18px] text-muted-foreground tabular-nums">{t(day.estimated ? "tri.home.dayApprox" : "tri.home.day", { time: fmt.hours(day.secs), load: day.load })}</p>}
-      {reading && <WorkoutRead workout={reading.workout} date={reading.workout.date} activityId={reading.activityId} sent={!!data.watch?.sent.includes(reading.workout.id)} canLog={false} canSend={!reading.activityId && !!data.watch && reading.workout.status === "planned" && !!reading.workout.steps} onLog={() => undefined} onClose={() => setReading(null)} />}
+      {reading && <WorkoutRead workout={reading.workout} date={reading.workout.date} after={reading.workout.brickOf == null ? null : workoutDiscipline(day.rows.find((r) => r.workout?.id === reading.workout.brickOf)?.workout ?? { type: "rest", sport: null })} activityId={reading.activityId} sent={!!data.watch?.sent.includes(reading.workout.id)} canLog={false} canSend={!reading.activityId && !!data.watch && reading.workout.status === "planned" && !!reading.workout.steps} onLog={() => undefined} onClose={() => setReading(null)} />}
     </div>
   );
 }
