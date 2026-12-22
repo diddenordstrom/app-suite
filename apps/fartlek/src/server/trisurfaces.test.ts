@@ -6,6 +6,7 @@ import { createDb } from "./db";
 import * as t from "./db/schema";
 import { feedEvents } from "./calendar";
 import { morningText } from "./morning";
+import { mcpTools } from "./mcp";
 import { exportUserData } from "./export";
 import { strFromU8, unzipSync } from "fflate";
 import type { Settings, Workout } from "../shared/types";
@@ -46,5 +47,26 @@ describe("rides, swims and triathlons elsewhere", () => {
     const doc = JSON.parse(strFromU8(unzipSync(exportUserData(db, 1))["fartlek.json"])) as { tables: Record<string, Record<string, unknown>[]> };
     expect(doc.tables.activity_lengths).toHaveLength(1);
     expect(doc.tables.activities[0]).toMatchObject({ swimS: 2200, poolM: 25 });
+  });
+
+  it("answers MCP with the sports and a swim's lengths, and a runner as before", async () => {
+    const db = createDb(":memory:");
+    pinToday(db, () => TODAY);
+    const config = loadConfig({ AUTH_MODE: "dev" } as NodeJS.ProcessEnv);
+    const app = createApp(db, config);
+    await app.request("/api/settings");
+    const tools = mcpTools(db, config, {} as Parameters<typeof mcpTools>[2]);
+    const run = async (name: string, args = {}) => await tools.find((x) => x.name === name)!.run({ id: 1 } as never, args) as Record<string, unknown>;
+    expect(await run("get_profile")).not.toHaveProperty("sports");
+    expect(await run("get_stats")).not.toHaveProperty("sportFitness");
+    await app.request("/api/settings", json({ ...(await (await app.request("/api/settings")).json() as Settings), sports: ["swim"] }, "PUT"));
+    expect((await run("get_profile")).sports).toMatchObject([{ sport: "swim", on: true }]);
+    expect(await run("get_trends", { range: "3m" })).toHaveProperty("sportFitness.total");
+    db.insert(t.activities).values({ userId: 1, id: "s1", name: "Pool", typeKey: "lap_swimming", date: TODAY, startTimeLocal: `${TODAY} 07:00:00`, distanceM: 50, durationS: 100, swimS: 80, poolM: 25, isRun: false, detailStatus: "ok" }).run();
+    const length = (active: boolean) => ({ startS: 0, durationS: 40, active, lap: 0, stroke: active ? "freestyle" : null, strokes: null });
+    db.insert(t.activityLengths).values({ userId: 1, activityId: "s1", data: JSON.stringify({ poolM: 25, unit: "m", swimS: 80, lengths: [length(true), length(false), length(true)] }) }).run();
+    const a = await run("get_activity", { id: "s1" });
+    expect(a.swim).toMatchObject({ activeLengths: 2, restS: 40, strokes: { freestyle: 2 } });
+    expect(a.detailStatus).toBe("ok");
   });
 });
