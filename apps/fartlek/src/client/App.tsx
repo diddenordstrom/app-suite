@@ -87,6 +87,9 @@ export const routes: RouteObject[] = [{
   ],
 }];
 
+/** On the Vite dev server (`/demo` there included) the start wizard, the news dialog and the demo banner stay away: they only cover what is being worked on. */
+const local = import.meta.env.DEV;
+
 export function App() {
   const { user, loading, devMode, demoMode, logout } = useAuth();
   const { pathname } = useLocation();
@@ -96,8 +99,8 @@ export function App() {
     <SettingsProvider>
     <SyncProvider enabled={!demoMode}>
     <FartlekTours>
-    <OnboardingAuto />
-    <WhatsNew app="Fartlek" entries={NEWS} />
+    {!local && <OnboardingAuto />}
+    {!local && <WhatsNew app="Fartlek" entries={NEWS} />}
       <Shell
         footer={
           <div className="space-y-2 text-xs text-muted-foreground">
@@ -109,7 +112,7 @@ export function App() {
         }
       >
         <ScrollMemory />
-        {demoMode && <DemoBanner onEnd={logout} />}
+        {demoMode && !local && <DemoBanner onEnd={logout} />}
         <NewRunBanner />
         <RevealSheet />
         <Outlet />

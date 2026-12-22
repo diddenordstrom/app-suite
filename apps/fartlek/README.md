@@ -16,6 +16,7 @@ Self-hosted, multi-user training planner for self-coached runners: a TrainingPea
 - **Activity log**: per activity a note, sRPE (0–10 × minutes), carbs taken (g, shown as g/h) and stomach symptoms. Trends shows fueling over time with a gut-training suggestion (start near 60 g/h, +10 g/h every other week while the stomach copes), felt effort against measured load, and durability (pace-to-HR drift in the last third of long runs). Advice never edits the plan. Edwards **TRIMP** (minutes per HR zone × zone number) sits next to sRPE and rTSS.
 - **Critical speed**: enter two or three maximal efforts (3–12 min) or the 3-minute test in Settings to get CS and D′, the first threshold (about 82 % of CS) and the threshold window. It is compared with your entered threshold but never replaces it; load still uses the entered threshold.
 - **Demo data** (Settings → Load demo data) lets you try everything without a Garmin key.
+- **Local dev** (`npm run dev:fartlek`): the start wizard, the "what's new" dialog and the demo banner are not shown, also on `/demo`. To see them, run a production build.
 - **Demo mode** (`/demo`, linked from the portfolio and the sign-in screen): visitors without an account get their own throwaway database file (in `demo/`) filled with demo data. At most 100 at once, deleted after 2 hours without use or when the visitor ends the demo, 5 starts per IP per hour. Garmin can't be connected there. Turned on with `DEMO_ENABLED=true`; see [docs/decisions/demo-mode.md](../../docs/decisions/demo-mode.md).
 
 ## Run locally
