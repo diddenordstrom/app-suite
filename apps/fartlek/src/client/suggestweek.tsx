@@ -3,7 +3,10 @@ import { api, useFreshApi } from "./http";
 import { lang, locale, t, tn, WEEKDAY_LONG, WEEKDAY_SHORT } from "./i18n";
 import { useFmt, useSettings } from "./prefs";
 import { Button, Dialog, ErrorText, InfoTip, Spinner, cn } from "./ui";
-import { TYPE_COLOR } from "./bits";
+import { TYPE_COLOR, workoutName } from "./bits";
+import { TypeIcon, workoutIconKey } from "./typeicon";
+import { planText } from "./plansport";
+import { slotName } from "./slot";
 import { addDays, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { COACH } from "@/shared/coach";
 import { FORM, formPct, underFloor } from "@/shared/load";
@@ -20,7 +23,7 @@ import type { Settings, Workout } from "@/shared/types";
  * change; nothing blocks "Use", the warnings only say what is off.
  */
 
-type Res = { weekStart: ISODate; ok: false; reason: "race" } | { weekStart: ISODate; ok: true; seed: WeekSeed; suggestion: Suggestion; replaces: Workout[]; advice: DaysAdvice | null; racePace: RacePaceView | null };
+type Res = { weekStart: ISODate; ok: false; reason: "race" } | { weekStart: ISODate; ok: true; seed: WeekSeed; suggestion: Suggestion; replaces: Workout[]; /** Rides and swims the runner planned: they stay, and the runs are suggested around them. */ kept?: Workout[]; advice: DaysAdvice | null; racePace: RacePaceView | null };
 /** What "Använd" wrote and what it replaced, for undo. */
 export interface Applied { ids: number[]; removed: Workout[] }
 
@@ -53,7 +56,7 @@ export function SuggestWeekDialog({ weekStart, light, onClose, onApplied }: { we
       {ready && data.ok && !data.racePace?.question && phase === "days" && data.advice && (
         <MoreDays advice={data.advice} onAdded={() => { setRev(rev + 1); setPhase("sim"); }} onSkip={() => setPhase("edit")} />
       )}
-      {ready && data.ok && !data.racePace?.question && phase === "edit" && <Editor seed={data.seed} s={data.suggestion} replaces={data.replaces} onClose={onClose} onApplied={onApplied} />}
+      {ready && data.ok && !data.racePace?.question && phase === "edit" && <Editor seed={data.seed} s={data.suggestion} replaces={data.replaces} kept={data.kept ?? []} onClose={onClose} onApplied={onApplied} />}
     </Dialog>
   );
 }
@@ -197,7 +200,8 @@ const TYPES: SuggestType[] = ["easy", "threshold", "long", "cross", "strength"];
 export function editType(x: SuggestItem, type: SuggestType, refs: WeekSeed["refs"], gymMin: number = GYM_MIN): SuggestItem {
   if (type === x.type) return x;
   const y = retype(x, type, refs, gymMin);
-  return x.slot ? { ...y, slot: x.slot } : y;
+  // What a cross session is stays with it, so a look at another type and back loses nothing; only a cross session is saved with it.
+  return { ...y, ...(x.slot ? { slot: x.slot } : {}), ...(x.sport ? { sport: x.sport } : {}), ...(x.effort ? { effort: x.effort } : {}) };
 }
 function retype(x: SuggestItem, type: SuggestType, refs: WeekSeed["refs"], gymMin: number): SuggestItem {
   if (type === "cross") return { date: x.date, type, km: 0, durationMin: 45, steps: null };
@@ -227,7 +231,7 @@ function withCooldown(s: WorkoutSteps, by: number): WorkoutSteps {
   return { ...s, items };
 }
 
-function Editor({ seed, s, replaces, onClose, onApplied }: { seed: WeekSeed; s: Suggestion; replaces: Workout[]; onClose: () => void; onApplied: (a: Applied) => void }) {
+function Editor({ seed, s, replaces, kept, onClose, onApplied }: { seed: WeekSeed; s: Suggestion; replaces: Workout[]; kept: Workout[]; onClose: () => void; onApplied: (a: Applied) => void }) {
   const fmt = useFmt();
   const { settings } = useSettings();
   const start = useMemo(() => markDoubles(s.items), [s.items]);
@@ -267,10 +271,11 @@ function Editor({ seed, s, replaces, onClose, onApplied }: { seed: WeekSeed; s: 
         <span className="text-xs text-muted-foreground">{edited ? t("next.edited") : <span className="hidden md:inline">{t("next.dragHint")}</span>}</span>
       </div>
       <WhyLine why={s.why} />
+      {kept.length > 0 && <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground">{t("tri.planner.keptTitle")}.</span> {t("tri.planner.kept")}</p>}
 
       <div className="grid gap-2 md:grid-cols-7">
         {days.map(({ date, item, double }, i) => (
-          <DayCell key={date} date={date} item={item} double={double} onDoubleStep={(d) => update(date, (x) => editStep(x, d, seed.refs), true)} onDoubleRemove={() => update(date, () => null, true)} refsKm={(x) => fmt.dist(x)} first={i === 0} last={i === 6}
+          <DayCell key={date} date={date} item={item} double={double} kept={kept.filter((w) => w.date === date)} onDoubleStep={(d) => update(date, (x) => editStep(x, d, seed.refs), true)} onDoubleRemove={() => update(date, () => null, true)} refsKm={(x) => fmt.dist(x)} first={i === 0} last={i === 6}
             over={drag.over === date && drag.from !== date} dragged={drag.from === date}
             onStart={(e) => drag.start(e, date)} onType={(v) => setType(date, v)} onStep={(d) => step(date, d)}
             onRemove={() => update(date, () => null)} onAdd={() => add(date)}
@@ -402,8 +407,9 @@ export function hillsOnTreadmill(x: SuggestItem, on: boolean): SuggestItem {
   return out;
 }
 
-export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo2Back, onSwap, onTreadmill, onSpice, first, last, over, dragged, dayName, refsKm, onStart, onType, onStep, onRemove, onAdd, onLeft, onRight, onSteps, stepsOpen, tall = true }: {
+export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo2Back, onSwap, onTreadmill, onSpice, first, last, over, dragged, dayName, refsKm, onStart, onType, onStep, onRemove, onAdd, onLeft, onRight, onSteps, stepsOpen, tall = true, kept = [] }: {
   date: ISODate; item: SuggestItem | null;
+  /** The day's rides and swims the runner planned: shown, every one of them, and not to be changed here. */ kept?: Workout[];
   /** A short easy run after the day's gym or cross-training (docs/decisions/fartlek-gym-cross-days.md). */
   double?: SuggestItem | null; onDoubleStep?: (d: 1 | -1) => void; onDoubleRemove?: () => void;
   first: boolean; last: boolean; over: boolean; dragged: boolean; dayName: string;
@@ -422,6 +428,7 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo
   /** Cells in a row of seven are tall; in the block editor's columns they size to their content. */
   tall?: boolean;
 }) {
+  const fmt = useFmt();
   const color = item ? TYPE_COLOR[item.type] : undefined;
   const amount = item ? (isTimed(item.type) ? `${item.durationMin} min` : refsKm(item.km)) : "";
   const strides = stridesOf(item?.steps ?? null);
@@ -432,7 +439,7 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo
   return (
     <div data-day={date} data-label={item ? `${t(`workout.${item.type}`)} · ${amount}` : undefined} onPointerDown={item ? onStart : undefined}
       className={cn("group flex select-none gap-2 rounded-lg border p-2.5 transition-opacity md:flex-col", tall ? "md:min-h-44" : "md:min-h-24",
-        item ? "cursor-grab flex-col border-border bg-card" : "items-center border-transparent bg-muted md:items-stretch",
+        item ? "cursor-grab flex-col border-border bg-card" : cn("items-center border-transparent bg-muted md:items-stretch", kept.length > 0 && "flex-wrap"),
         over && "outline-dashed outline-2 outline-offset-2 outline-primary bg-accent", dragged && "opacity-45")}>
       <div className="flex h-6 items-center justify-between gap-1 text-xs text-muted-foreground">
         <span><span className="font-semibold text-foreground">{WEEKDAY_SHORT[weekday(date)]}</span> {Number(date.slice(8))}</span>
@@ -448,12 +455,22 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo
           </span>
         )}
       </div>
+      {kept.length > 0 && (
+        <ul className={cn("space-y-1 text-xs", !item && "order-last basis-full md:order-none md:basis-auto")}>
+          {kept.map((w) => (
+            <li key={w.id} className="flex items-start gap-1.5">
+              <TypeIcon icon={workoutIconKey(w)} className="mt-px size-3.5" />
+              <span className="min-w-0"><span className="font-medium">{planText(w, fmt)}</span>{w.slot && <span className="text-muted-foreground"> {slotName(w.slot)}</span>}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {item ? (
         <div className="grid flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 md:flex md:flex-col md:items-stretch md:gap-2">
           <select value={item.type} onChange={(e) => onType(e.target.value as SuggestType)} aria-label={t("next.type", { day: dayName })}
             className="h-8 w-full min-w-0 cursor-pointer truncate rounded-md border-0 px-1.5 text-sm font-semibold text-foreground"
             style={{ background: `color-mix(in srgb, ${color} 18%, transparent)` }}>
-            {TYPES.map((x) => <option key={x} value={x}>{t(`workout.${x}`)}</option>)}
+            {TYPES.map((x) => <option key={x} value={x}>{x === "cross" && item.sport ? workoutName({ type: "cross", zone2: false, sport: item.sport, effort: item.effort }) : t(`workout.${x}`)}</option>)}
           </select>
           {reps.length > 0 && <span className="col-span-2 row-start-2 text-xs text-muted-foreground">{stepsText({ v: 1, items: reps }, stepLang, "metric")}</span>}
           {strides && <span className="col-span-2 row-start-2 text-xs font-medium text-accent-foreground">{t("builder.stridesPlus", { n: strides.reps })}</span>}
