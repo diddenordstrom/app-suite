@@ -1,9 +1,9 @@
 ---
-title: Fartlek: an easy run never fills a threshold session
-summary: Why matching planned and done also reads intensity, and what counts as too easy to fill a threshold or interval session
+title: Fartlek: which run fills which session
+summary: Matching planned and done goes by size, then the nearest day when a run is within 1 km of the plan; an easy run never fills a threshold or interval session
 type: decision
 status: accepted
-updated: 2026-12-15
+updated: 2026-12-22
 ---
 
 # An easy run never fills a threshold session
@@ -19,7 +19,16 @@ updated: 2026-12-15
 - A run named like threshold or flagged as one (`looksLikeThreshold`) still takes those sessions first, whatever its zones: the runner's own word wins over heart rate.
 - An easy run left over with only a threshold session to fit stays unmatched and shows as an extra. It is not forced onto a session it did not do.
 
+## The day decides between sessions of about the same size
+
+Added 2026-12-22. The date only broke exact ties, so a 7.2 km run on the day of a 7.0 km session filled the next day's 7.1 km one: the wrong day was ticked off and today's session still looked undone.
+
+- **Up to 1 km off counts as the planned size.** Among those sessions the nearest day wins, then the smallest gap. Beyond that, size still goes first, so a long run done on another day fills the long run.
+- **Threshold sessions follow the same rule.** They were filled longest first, which gave a single 9.6 km run to a planned 10.8 instead of a 9.5.
+
 ## Passed over
+
+- Same day always wins: moving the long run to a day with a short run planned would tick off the short one.
 
 - Matching by pace against the threshold band: needs the threshold history and is noisy on hills and in heat; zones are already on the activity.
 - Blocking easy runs from every key session: `long` stays open to an easy run, since a long run is easy by design.
