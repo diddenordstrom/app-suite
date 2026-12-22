@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-22 · decision · Fartlek's landing page rewritten in plainer language ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek's landing page redesigned, with the app's real pages in the frames ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · note · Fartlek: triathlon handoff before mocking ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: the nearest day decides between sessions of about the same size ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-22 · decision · Fartlek: "Din vecka" in the settings is one row per question ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: gym sessions are 30, 45 or 60 minutes, and strides are written +4S ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: two sessions a day, with an optional time of day ([log/2026-12.md](log/2026-12.md))
-- 2026-12-22 · decision · Fartlek: a tap on a lifted card closes it, and the fuel timeline is a plain card ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
