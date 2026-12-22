@@ -2,13 +2,17 @@ import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../auth";
 import { api, useAction, useApi } from "../http";
-import { useFmt, useSettings } from "../prefs";
-import { Badge, BusyButton, Button, Card, CardTitle, ErrorText, Field, FieldGroup, Input, Select, SegmentedControl, NewsList, ThemeField, useTour } from "../ui";
+import { useSettings } from "../prefs";
+import { Badge, BusyButton, Button, Card, CardTitle, ErrorText, Field, FieldGroup, Input, Select, NewsList, ThemeField, useTour } from "../ui";
 import { PushSettings } from "@homelab/ui";
 import { onboardingTour } from "../guide";
 import { StartWizard } from "../startwizard";
 import { useSave } from "../usesave";
 import { PaceZonesCard, PowerSection } from "../powersettings";
+import { CriticalSpeedCard, HeartRateCard, ThresholdCard } from "../runcards";
+import { SportIcon, sportName } from "../sport";
+import { WeekCard } from "../weekgrid";
+import { MoreSportsPage, RunningPage, SportPage, sportPath, useSportSummaries } from "./SportSettings";
 import { DeveloperCard } from "../devsettings";
 import { Connections } from "../connections";
 import { ShoesSection } from "../shoecard";
@@ -16,21 +20,19 @@ import { WeekDaysEditor, weekDaysValid } from "../weekdays";
 import { NEWS } from "../news";
 import { tShared } from "@homelab/i18n";
 import { fmtDay } from "../bits";
-import type { CsTest, GarminInfo } from "../types";
+import type { GarminInfo } from "../types";
 import { todayIn } from "@/shared/dates";
 import { lang, LANGS, setLang, t, type Lang } from "../i18n";
-import { parsePace } from "@/shared/format";
 import { fmtKg } from "../gymlog";
-import { parseClock } from "@/shared/criticalspeed";
-import { zoneOf, zonesFromLthr, zonesFromMaxHr } from "@/shared/zones";
-import { STYLE_IDS, type BodyWeight, type Settings as SettingsT, type Threshold, type ZoneBounds } from "@/shared/types";
-
-const numOrNull = (s: string) => (s.trim() === "" ? null : Math.round(Number(s)));
+import { STYLE_IDS, TRI_SPORTS, type BodyWeight, type Settings as SettingsT } from "@/shared/types";
 
 /**
  * Settings as a hub (docs/decisions/fartlek-calculators.md, "Settings in sections"): the profile, then rows in
  * groups that each open one section at /settings/<section>. Old links with a hash (/settings#equipment) land
  * in the section that holds that card.
+ *
+ * With bike or swim on (docs/decisions/fartlek-triathlon.md) the sports stand first, a page each, and running's page takes the place of
+ * "Puls och tempo" and "Effekt": links to those lead there.
  */
 const SECTIONS = ["training", "zones", "power", "weight", "equipment", "connections", "notifications", "appearance", "data", "developer"] as const;
 type Section = (typeof SECTIONS)[number];
@@ -57,9 +59,10 @@ const Chevron = () => (
   <svg viewBox="0 0 24 24" className="size-[18px] shrink-0 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
 );
 
-function Row({ to, title, sub }: { to: string; title: string; sub?: string }) {
+function Row({ to, title, sub, icon }: { to: string; title: string; sub?: string; icon?: ReactNode }) {
   return (
     <Link to={to} className="flex min-h-[52px] items-center gap-3 border-t border-border px-1 py-2 first:border-t-0 hover:text-primary">
+      {icon}
       <span className="min-w-0 flex-1"><span className="block">{title}</span>{sub && <span className="block text-[13px] text-muted-foreground">{sub}</span>}</span>
       <Chevron />
     </Link>
@@ -78,6 +81,8 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 export function Settings() {
   const { user, demoMode, devMode, isAdmin, logout } = useAuth();
   const { hash } = useLocation();
+  const { settings } = useSettings();
+  const { sports } = settings, summary = useSportSummaries(settings), off = TRI_SPORTS.filter((s) => !sports.includes(s));
   // The Effekt row shows only when a run has power (docs/decisions/fartlek-pace-power-zones.md).
   const power = useApi<{ runs: number }>(demoMode ? null : "/power/summary").data;
   const old = hash.slice(1);
@@ -92,12 +97,19 @@ export function Settings() {
           <p className="truncate text-sm text-muted-foreground">{name}</p>
         </div>
       </header>
+      {sports.length > 0 && (
+        <Group title={t("tri.settings.group")}>
+          {(["run", ...sports] as const).map((x) => <Row key={x} to={sportPath(x)} icon={<SportIcon sport={x} />} title={sportName(x)} sub={summary[x]} />)}
+          {off.length > 0 && <Row to="/settings/sports" title={t("tri.settings.more")} sub={off.map(sportName).join(", ")} />}
+        </Group>
+      )}
       <Group title={t("hub.training")}>
-        <Row to="/settings/training" title={t("prefs.title")} sub={t("hub.trainingSub")} />
-        <Row to="/settings/zones" title={t("hub.zones")} sub={t("hub.zonesSub")} />
-        {!!power?.runs && <Row to="/settings/power" title={t("hub.power")} sub={t("hub.powerSub", { n: power.runs })} />}
+        <Row to="/settings/training" title={t("prefs.title")} sub={t(sports.length ? "tri.settings.trainingSub" : "hub.trainingSub")} />
+        {!sports.length && <Row to="/settings/zones" title={t("hub.zones")} sub={t("hub.zonesSub")} />}
+        {!sports.length && !!power?.runs && <Row to="/settings/power" title={t("hub.power")} sub={t("hub.powerSub", { n: power.runs })} />}
         <Row to="/settings/weight" title={t("weight.title")} sub={t("hub.weightSub")} />
         <Row to="/settings/equipment" title={t("equip.title")} sub={t("hub.equipSub")} />
+        {!sports.length && <Row to="/settings/sports" title={t("tri.settings.more")} sub={t("tri.settings.moreBoth")} />}
       </Group>
       <Group title={t("hub.connections")}>
         <Row to="/settings/connections" title={t("addons.title")} sub={t("hub.connectionsSub")} />
@@ -119,10 +131,25 @@ export function Settings() {
   );
 }
 
-/** One section of the settings, with a way back to the hub; scrolls to the card a link's hash names. */
+/** `/settings/:section`: a sport's page, or one section. Which of running's two there is depends on the sports that are on, so it waits for the settings. */
 export function SettingsSection() {
   const { section } = useParams();
+  const { hash } = useLocation();
+  const { settings: { sports }, loaded } = useSettings();
+  const tri = TRI_SPORTS.find((x) => x === section), run = section === "zones" || section === "power";
+  if (section === "sports") return <MoreSportsPage />;
+  if (!loaded && (tri || run || section === "running" || section === "training")) return null;
+  if (tri) return sports.includes(tri) ? <SportPage key={tri} sport={tri} /> : <Navigate replace to="/settings/sports" />;
+  if (section === "running") return sports.length ? <RunningPage /> : <Navigate replace to={{ pathname: "/settings/zones", hash }} />;
+  if (run && sports.length) return <Navigate replace to={{ pathname: "/settings/running", hash: section === "power" ? hash || "#power" : hash }} />;
+  return <Section />;
+}
+
+/** One section of the settings, with a way back to the hub; scrolls to the card a link's hash names. */
+function Section() {
+  const { section } = useParams();
   const { demoMode, isAdmin } = useAuth();
+  const { settings } = useSettings();
   const { hash } = useLocation();
   useEffect(() => {
     if (!hash) return;
@@ -137,7 +164,7 @@ export function SettingsSection() {
     <div className="mx-auto max-w-3xl space-y-4">
       <Link to="/settings" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">← {t("settings.title")}</Link>
       <h1 className="font-display text-[26px] leading-8">{sectionTitle(s)}</h1>
-      {s === "training" && <PreferencesCard />}
+      {s === "training" && (settings.sports.length ? <><WeekCard /><PreferencesCard week={false} /></> : <PreferencesCard />)}
       {s === "zones" && <><HeartRateCard /><PaceZonesCard /><ThresholdCard /><CriticalSpeedCard /></>}
       {s === "power" && <PowerSection />}
       {s === "weight" && <WeightCard />}
@@ -203,14 +230,19 @@ function MorningTime() {
   );
 }
 
-function PreferencesCard() {
+const PREFS = ["units", "weekStart", "timezone", "repsByKm", "style", "approach"] as const;
+
+/** `week`: with the runner's days in it; with more sports on they stand in a card of their own (`WeekCard`) and are saved there. */
+function PreferencesCard({ week = true }: { week?: boolean }) {
   const { settings, save, busy, error, saved } = useSave();
   const [s, setS] = useState(settings);
-  useEffect(() => setS(settings), [settings]);
+  // What was changed here stays when the week beside it is saved.
+  const stored = week ? settings : JSON.stringify(PREFS.map((k) => settings[k]));
+  useEffect(() => setS(settings), [stored]); // eslint-disable-line react-hooks/exhaustive-deps
   const zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
   return (
     <Card className="space-y-3">
-      <CardTitle>{t("prefs.title")}</CardTitle>
+      <CardTitle>{t(week ? "prefs.title" : "tri.settings.week.other")}</CardTitle>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label={t("prefs.units")}>
           <Select value={s.units} onChange={(e) => setS({ ...s, units: e.target.value as SettingsT["units"] })}>
@@ -243,11 +275,11 @@ function PreferencesCard() {
           {(["normal", "careful", "veryCareful"] as const).map((a) => <option key={a} value={a}>{t(`wizard.approach.${a}`)}</option>)}
         </Select>
       </Field>
-      <FieldGroup label={t("prefs.days")} hint={t("prefs.daysHint")}>
+      {week && <FieldGroup label={t("prefs.days")} hint={t("prefs.daysHint")}>
         <WeekDaysEditor value={s} onChange={(v) => setS({ ...s, ...v })} weekStart={s.weekStart} />
-      </FieldGroup>
+      </FieldGroup>}
       <div className="flex items-center gap-3">
-        <BusyButton busy={busy} disabled={!weekDaysValid(s)} onClick={() => save(s)}>{t("common.save")}</BusyButton>
+        <BusyButton busy={busy} disabled={week && !weekDaysValid(s)} onClick={() => save(week ? s : Object.fromEntries(PREFS.map((k) => [k, s[k]])))}>{t("common.save")}</BusyButton>
         {saved && <Badge tone="success">{t("common.saved")}</Badge>}
         {s.timezone !== Intl.DateTimeFormat().resolvedOptions().timeZone && (
           <button className="text-xs text-muted-foreground underline" onClick={() => setS({ ...s, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })}>{t("prefs.useDeviceTz")}</button>
@@ -264,82 +296,6 @@ function EquipmentCard() {
     <Card id="equipment" className="scroll-mt-4 space-y-4">
       <CardTitle>{t("equip.title")}</CardTitle>
       <ShoesSection />
-    </Card>
-  );
-}
-
-function HeartRateCard() {
-  const { settings, save, busy, error, saved } = useSave();
-  const [maxHr, setMaxHr] = useState("");
-  const [lthr, setLthr] = useState("");
-  // The latest threshold HR from the threshold card: fills the LTHR field and checks where the saved zones put it.
-  const thresholds = useApi<Threshold[]>("/thresholds");
-  const thrHr = [...(thresholds.data ?? [])].reverse().find((x) => x.hr)?.hr ?? null;
-  useEffect(() => { if (thrHr && !lthr) setLthr(String(thrHr)); }, [thrHr]); // eslint-disable-line react-hooks/exhaustive-deps
-  const thrZone = settings.zones && thrHr ? zoneOf(thrHr, settings.zones) + 1 : null;
-  // The watch's own zones, read from the newest kept FIT file (null without one, e.g. in the demo).
-  const watch = useApi<{ bounds: ZoneBounds; maxHr: number | null; thresholdHr: number | null; date: string } | null>("/settings/watch-zones").data ?? null;
-  const [fromWatch, setFromWatch] = useState(false);
-  const useWatchZones = () => {
-    if (!watch) { setZones(["", "", "", ""]); void onSave(true); return; }
-    setZones(watch.bounds.map(String));
-    if (watch.thresholdHr) setLthr(String(watch.thresholdHr));
-    setFromWatch(true);
-  };
-  const [zones, setZones] = useState<string[]>(["", "", "", ""]);
-  useEffect(() => {
-    setMaxHr(settings.maxHr?.toString() ?? "");
-    setZones(settings.zones ? settings.zones.map(String) : ["", "", "", ""]);
-    setFromWatch(false);
-  }, [settings]);
-  const custom = zones.every((z) => z.trim() !== "");
-  const onSave = (useWatch = false) => save({
-    ...settings, maxHr: numOrNull(maxHr),
-    zones: custom && !useWatch ? (zones.map(Number) as ZoneBounds) : null,
-  });
-  return (
-    <Card className="space-y-3">
-      <CardTitle>{t("stat.heartRate")}</CardTitle>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Field label={t("hr.max")}><Input inputMode="numeric" value={maxHr} onChange={(e) => setMaxHr(e.target.value)} placeholder="190" /></Field>
-      </div>
-      <div>
-        <div className="mb-1 text-sm font-medium">{t("hr.zones")}</div>
-        <p className="mb-2 text-xs text-muted-foreground">{t("hr.zonesHint")}</p>
-        <div className="grid grid-cols-4 gap-2">
-          {zones.map((z, i) => (
-            <Field key={i} label={t("hr.zoneTop", { n: i + 1 })}><Input inputMode="numeric" value={z} onChange={(e) => setZones(zones.map((x, j) => (j === i ? e.target.value : x)))} /></Field>
-          ))}
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-          <Button variant="outline" className="h-8 text-xs" disabled={!maxHr} onClick={() => setZones(zonesFromMaxHr(Number(maxHr)).map(String))}>{t("hr.fromMax")}</Button>
-          <Input className="h-8 w-24 text-xs" inputMode="numeric" placeholder="LTHR" value={lthr} onChange={(e) => setLthr(e.target.value)} />
-          <Button variant="outline" className="h-8 text-xs" disabled={!lthr} onClick={() => setZones(zonesFromLthr(Number(lthr)).map(String))}>{t("hr.fromLthr")}</Button>
-          {/* Clears and saves in one go: clearing alone looked like nothing happened when the fields were already empty. */}
-          {(watch || settings.zones || zones.some((z) => z.trim())) && (
-            <Button variant="ghost" className="h-8 text-xs" disabled={busy} onClick={useWatchZones}>{t("hr.useWatch")}</Button>
-          )}
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">{t("hr.model")}</p>
-        {fromWatch && watch && (
-          <p role="status" className="mt-1 text-xs font-medium text-foreground">
-            {t("hr.watchFilled", { date: fmtDay(watch.date, { day: "numeric", month: "short" }), zones: watch.bounds.join(" / ") })}
-            {watch.thresholdHr ? ` ${t("hr.watchLthr", { hr: watch.thresholdHr })}` : ""}
-          </p>
-        )}
-        <p className="mt-1 text-xs text-muted-foreground">
-          {settings.zones ? t("hr.usingOwn", { zones: settings.zones.join(" / ") })
-            : watch ? t("hr.usingWatchKnown", { zones: watch.bounds.join(" / ") }) : t("hr.usingWatch")}
-        </p>
-        {thrZone != null && thrZone !== 4 && (
-          <p role="status" className="mt-1 text-xs font-medium text-warning">{t("hr.thresholdOutside", { hr: thrHr!, zone: thrZone })}</p>
-        )}
-      </div>
-      <div className="flex items-center gap-3">
-        <BusyButton busy={busy} onClick={() => onSave()}>{t("common.save")}</BusyButton>
-        {saved && <Badge tone="success">{t("common.saved")}</Badge>}
-      </div>
-      <ErrorText>{error && t("hr.invalid")}</ErrorText>
     </Card>
   );
 }
@@ -374,45 +330,6 @@ function WeightCard() {
             <li key={w.date} className="flex items-center justify-between py-1.5">
               <span>{fmtDay(w.date, { day: "numeric", month: "short", year: "numeric" })} · {t("weight.row", { kg: fmtKg(w.kg) })}</span>
               <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => del.run(w.date)}>{t("common.remove")}</Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
-}
-
-function ThresholdCard() {
-  const fmt = useFmt();
-  const { settings } = useSettings();
-  const { data, reload } = useApi<Threshold[]>("/thresholds");
-  const [date, setDate] = useState(todayIn(settings.timezone));
-  const [pace, setPace] = useState("");
-  const [hr, setHr] = useState("");
-  const add = useAction(async () => {
-    const p = pace ? parsePace(pace, fmt.units) : null;
-    if (pace && p == null) throw new Error(t("threshold.paceFormat"));
-    await api("/thresholds", { body: { effectiveDate: date, paceSecPerKm: p, hr: hr ? Number(hr) : null } });
-    setPace(""); setHr("");
-  }, reload);
-  const del = useAction((id: number) => api(`/thresholds/${id}`, { method: "DELETE" }), reload);
-  return (
-    <Card id="thresholds" data-tour="settings-threshold" className="space-y-3">
-      <CardTitle>{t("threshold.title")}</CardTitle>
-      <p className="text-xs text-muted-foreground">{t("threshold.settingsHint")}</p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:items-end">
-        <Field label={t("common.from")}><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label={t("threshold.paceLabel", { unit: fmt.unit })}><Input value={pace} onChange={(e) => setPace(e.target.value)} placeholder="4:41" /></Field>
-        <Field label={t("threshold.hrLabel")}><Input inputMode="numeric" value={hr} onChange={(e) => setHr(e.target.value)} placeholder={t("common.optional").toLowerCase()} /></Field>
-        <BusyButton variant="outline" busy={add.busy} disabled={!pace && !hr} onClick={() => add.run()}>{t("common.add")}</BusyButton>
-      </div>
-      <ErrorText>{add.error ?? del.error}</ErrorText>
-      {data && data.length > 0 && (
-        <ul className="divide-y divide-border text-sm">
-          {[...data].reverse().map((th) => (
-            <li key={th.id} className="flex items-center justify-between py-1.5">
-              <span>{fmtDay(th.effectiveDate, { day: "numeric", month: "short", year: "numeric" })} · {fmt.pace(th.paceSecPerKm)}{th.hr && ` · ${th.hr} bpm`}</span>
-              <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => del.run(th.id)}>{t("common.remove")}</Button>
             </li>
           ))}
         </ul>
@@ -493,71 +410,6 @@ function DataCard() {
         <span className="text-xs text-muted-foreground">{t("wr.openHint")}</span>
       </div>
       <ErrorText>{demo.error ?? wipe.error ?? removeAccount.error ?? replay.error}</ErrorText>
-    </Card>
-  );
-}
-
-function CriticalSpeedCard() {
-  const fmt = useFmt();
-  const { settings } = useSettings();
-  const { data, reload } = useApi<CsTest[]>("/cs-tests");
-  const [kind, setKind] = useState<"trials" | "three_min">("trials");
-  const [date, setDate] = useState(todayIn(settings.timezone));
-  const [rows, setRows] = useState([{ d: "", t: "" }, { d: "", t: "" }, { d: "", t: "" }]);
-  const [total, setTotal] = useState("");
-  const [last30, setLast30] = useState("");
-  const setRow = (i: number, k: "d" | "t", v: string) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
-  const add = useAction(async () => {
-    if (kind === "three_min") {
-      await api("/cs-tests", { body: { date, kind, totalM: Number(total), last30M: Number(last30) } });
-      setTotal(""); setLast30("");
-      return;
-    }
-    const filled = rows.filter((r) => r.d.trim() || r.t.trim());
-    const efforts = filled.map((r, i) => {
-      const secs = parseClock(r.t);
-      if (secs == null || !Number(r.d)) throw new Error(t("cs.effortInvalid", { n: i + 1 }));
-      return { distanceM: Number(r.d), durationS: secs };
-    });
-    await api("/cs-tests", { body: { date, kind, efforts } });
-    setRows([{ d: "", t: "" }, { d: "", t: "" }, { d: "", t: "" }]);
-  }, reload);
-  const del = useAction((id: number) => api(`/cs-tests/${id}`, { method: "DELETE" }), reload);
-  return (
-    <Card id="critical-speed" className="space-y-3">
-      <CardTitle>{t("cs.title")}</CardTitle>
-      <p className="text-xs text-muted-foreground">{t("cs.settingsHint")}</p>
-      <SegmentedControl value={kind} onChange={setKind} options={[{ value: "trials", label: t("cs.trialsLabel") }, { value: "three_min", label: t("cs.threeMinLabel") }]} />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:items-end">
-        <Field label={t("common.date")}><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-      </div>
-      {kind === "trials" ? (
-        <div className="space-y-2">
-          {rows.map((r, i) => (
-            <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:items-end">
-              <Field label={t("cs.effortDist", { n: i + 1 })}><Input inputMode="numeric" value={r.d} onChange={(e) => setRow(i, "d", e.target.value)} placeholder={["900", "1700", "3000"][i]} /></Field>
-              <Field label={t("cs.time")}><Input value={r.t} onChange={(e) => setRow(i, "t", e.target.value)} placeholder={["3:00", "6:30", "12:00"][i]} /></Field>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:items-end">
-          <Field label={t("cs.total")}><Input inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value)} placeholder="900" /></Field>
-          <Field label={t("cs.last30")}><Input inputMode="numeric" value={last30} onChange={(e) => setLast30(e.target.value)} placeholder="115" /></Field>
-        </div>
-      )}
-      <BusyButton variant="outline" busy={add.busy} onClick={() => add.run()}>{t("cs.calculate")}</BusyButton>
-      <ErrorText>{add.error ?? del.error}</ErrorText>
-      {data && data.length > 0 && (
-        <ul className="divide-y divide-border text-sm">
-          {[...data].reverse().map((c) => (
-            <li key={c.id} className="flex items-center justify-between py-1.5">
-              <span>{fmtDay(c.date, { day: "numeric", month: "short", year: "numeric" })} · CS {fmt.pace(c.paceSecPerKm)} · D′ {Math.round(c.dPrimeM)} m <span className="text-muted-foreground">({c.kind === "trials" ? t("cs.trials") : t("cs.threeMin")})</span></span>
-              <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => del.run(c.id)}>{t("common.remove")}</Button>
-            </li>
-          ))}
-        </ul>
-      )}
     </Card>
   );
 }
