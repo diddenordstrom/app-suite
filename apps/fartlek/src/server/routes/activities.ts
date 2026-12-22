@@ -264,7 +264,7 @@ export function activityRoutes(db: Db, config: Config) {
     const name = optStr(b.name, "name", 80) || a.name;
     const distanceKm = optNum(b.distanceKm, "distance", 0.1, 1000) ?? Math.round(a.distanceM / 100) / 10;
     const resultSeconds = optNum(b.resultSeconds, "result", 60, 7 * 86400) ?? Math.round(a.durationS);
-    const planned = repo.listRaces(db, ctx.userId).find((x) => x.date === a.date && (x.resultSeconds == null || x.activityId === a.id));
+    const planned = repo.listRunRaces(db, ctx.userId).find((x) => x.date === a.date && (x.resultSeconds == null || x.activityId === a.id));
     let id: number;
     if (planned) {
       db.update(t.races).set({ name, distanceKm, resultSeconds, activityId: a.id }).where(and(eq(t.races.userId, ctx.userId), eq(t.races.id, planned.id))).run();

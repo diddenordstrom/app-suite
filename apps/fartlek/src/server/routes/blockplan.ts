@@ -88,7 +88,7 @@ const RACE_TOGETHER_WEEKS = TEMPLATE_LEAD_WEEKS + 2;
 /** An A or B race close enough to the block that race mode should plan it instead (BLOCK.raceWindowWeeks). */
 function raceNear(ctx: Ctx, startWeek: ISODate, workouts: Workout[], end: ISODate): Race | { name: string; date: ISODate } | null {
   const window = addDays(startWeek, BLOCK.raceWindowWeeks * 7);
-  const race = repo.listRaces(ctx.db, ctx.userId).find((r) => (r.priority === "A" || r.priority === "B") && r.date >= startWeek && r.date <= window);
+  const race = repo.listRunRaces(ctx.db, ctx.userId).find((r) => (r.priority === "A" || r.priority === "B") && r.date >= startWeek && r.date <= window);
   if (race) return race;
   const w = workouts.find((x) => x.type === "race" && x.date <= end);
   return w ? { name: w.notes ?? "", date: w.date } : null;
@@ -97,7 +97,7 @@ function raceNear(ctx: Ctx, startWeek: ISODate, workouts: Workout[], end: ISODat
 /** A race in the weeks left of a block, or within the coach's race window after it: race mode plans those weeks. */
 function raceInOpenWeeks(ctx: Ctx, from: ISODate, end: ISODate) {
   const to = addDays(end, COACH.race.afterDays);
-  return repo.listRaces(ctx.db, ctx.userId).find((r) => (r.priority === "A" || r.priority === "B") && r.date >= from && r.date <= to)
+  return repo.listRunRaces(ctx.db, ctx.userId).find((r) => (r.priority === "A" || r.priority === "B") && r.date >= from && r.date <= to)
     ?? repo.listWorkouts(ctx.db, ctx.userId, from, end).map((w) => (w.type === "race" ? { name: w.notes ?? "", date: w.date, distanceKm: w.distanceKm ?? 0, priority: "B" as const } : null)).find(Boolean)
     ?? null;
 }
@@ -133,7 +133,7 @@ function blockSeedFor(ctx: Ctx, startWeek: ISODate, weeks: number, o: { goalKm: 
     longestKm: noHistory && start ? Math.max(w.longestKm, start.longKm) : w.longestKm, rung: w.rung, subRung: w.subRung, shortRung: w.shortRung, tempoPace: w.tempoPace,
     ...(w.phase ? { phase: w.phase } : {}), rotate: true,
     // C races are the week's key session (docs/decisions/fartlek-phased-road.md, step 7).
-    ...(() => { const end = addDays(startWeek, weeks * 7 - 1), c = repo.listRaces(ctx.db, ctx.userId).filter((r) => r.priority === "C" && r.date >= startWeek && r.date <= end);
+    ...(() => { const end = addDays(startWeek, weeks * 7 - 1), c = repo.listRunRaces(ctx.db, ctx.userId).filter((r) => r.priority === "C" && r.date >= startWeek && r.date <= end);
       return c.length ? { cRaces: c.map((r) => ({ date: r.date, distanceKm: r.distanceKm })) } : {}; })(),
     ...(o.lighterWeeks ? { lighterWeeks: o.lighterWeeks } : {}),
     ...(o.race ? { race: o.race } : {}),
@@ -391,7 +391,7 @@ export function blockPlanRoutes(db: Db) {
       const advice = blockDaysAdvice(seed, plan.suggestion.weeks);
       return { seed, suggestion, advice };
     });
-    const next = repo.listRaces(db, ctx.userId).find((x) => (x.priority === "A" || x.priority === "B") && x.date >= startWeek) ?? null;
+    const next = repo.listRunRaces(db, ctx.userId).find((x) => (x.priority === "A" || x.priority === "B") && x.date >= startWeek) ?? null;
     const doneDays = from > startWeek ? Object.fromEntries(kmByDay(ctx, startWeek, addDays(from, -1))) : {};
     // The rhythms to offer (docs/decisions/fartlek-training-styles.md): the runner's style's, 4:1 only at a steady, high volume.
     const rhythms = rhythmsFor(styleById(ctx.settings.style), !careful(ctx.settings), weeksBefore(ctx, startWeek, STEADY_FOR_LONG_RHYTHM.weeks).map((w) => w.km));

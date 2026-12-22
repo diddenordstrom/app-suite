@@ -27,7 +27,7 @@ export function bidRace<R extends Pick<Race, "date" | "priority">>(races: R[], t
 
 export function raceBid(db: Db, userId: number): Bid | null {
   const ctx = ctxFor(db, userId);
-  const race = bidRace(repo.listRaces(db, userId), ctx.today);
+  const race = bidRace(repo.listRunRaces(db, userId), ctx.today);
   if (!race) return null;
   const seconds = racePrediction(ctx, race, perfData(ctx)).current?.seconds;
   return seconds == null ? null : { raceId: race.id, name: race.name, distanceKm: race.distanceKm, seconds: Math.round(seconds) };
@@ -64,7 +64,7 @@ export function revealOf(db: Db, userId: number, before: Snapshot, newRunIds: st
  * weekly history. `raceKey` says which item is the race. Null when no distance has a bid yet.
  */
 export function bidView(ctx: Ctx, d: PerfData) {
-  const race = bidRace(repo.listRaces(ctx.db, ctx.userId), ctx.today);
+  const race = bidRace(repo.listRunRaces(ctx.db, ctx.userId), ctx.today);
   const raceKey = bidRaceKey(race?.distanceKm ?? null);
   // The standard distances go through the same prediction as a race; they only need a distance and an id.
   const asRaces = BID_DISTANCES.map((x, i) => ({ id: -(i + 1), name: x.key, date: ctx.today, distanceKm: x.km, goalSeconds: null, priority: "C" }) as Race);

@@ -8,7 +8,7 @@ import { ctxFor, weekSummaries } from "./analysis";
 import { readinessFor } from "./routes/overview";
 import type { SyncRunner } from "./sync";
 import { addDays } from "../shared/dates";
-import { fmtDist, type Units } from "../shared/format";
+import { fmtDist, type Units, fmtMetres } from "../shared/format";
 import { pauseOn } from "../shared/pause";
 import { hasLastNight, MORNING, morningParts, type MorningParts } from "../shared/morning";
 import { lowFormPlan, missedSessions, todaySessions } from "../shared/today";
@@ -26,6 +26,7 @@ const TEXT = {
     form: "Dagsform {score}/10, {verdict}", uncertain: " (osäker)", noForm: "Ingen dagsform än. Checka in i appen.",
     suggestion: " Det finns ett förslag i appen.",
     verdict: { fine: "kör på!", trim: "ta det lite lugnare", backOff: "dra ner", stop: "vila" },
+    tri: { bike: "cykel", swim: "sim" }, effort: { easy: "lugnt", long: "långpass", threshold: "tröskel", intervals: "intervaller" }, brick: " (brick)",
     type: { easy: "lugnt", long: "långpass", threshold: "tröskel", intervals: "intervaller", race: "lopp", fartlek: "fartlek", cross: "alternativträning", strength: "gym", rest: "vila" },
     sport: { swim: "simning", bike: "cykling", elliptical: "crosstrainer", row: "rodd", ski: "längdskidor", yoga: "yoga", other: "alternativträning" },
   },
@@ -34,6 +35,7 @@ const TEXT = {
     form: "Form {score}/10, {verdict}", uncertain: " (uncertain)", noForm: "No form score yet. Check in in the app.",
     suggestion: " There's a suggestion in the app.",
     verdict: { fine: "go for it!", trim: "take it a bit easier", backOff: "back off", stop: "rest" },
+    tri: { bike: "bike", swim: "swim" }, effort: { easy: "easy", long: "long", threshold: "threshold", intervals: "intervals" }, brick: " (brick)",
     type: { easy: "easy", long: "long run", threshold: "threshold", intervals: "intervals", race: "race", fartlek: "fartlek", cross: "cross-train", strength: "gym", rest: "rest" },
     sport: { swim: "swim", bike: "bike", elliptical: "elliptical", row: "row", ski: "ski", yoga: "yoga", other: "cross-train" },
   },
@@ -41,7 +43,12 @@ const TEXT = {
 
 export function morningText(p: MorningParts, lang: PushLang, units: Units): PushMessage {
   const d = TEXT[lang];
-  const list = p.sessions.map((s) => [s.type === "cross" && s.sport ? d.sport[s.sport] : d.type[s.type], s.km ? fmtDist(s.km, units, s.km % 1 ? 1 : 0) : null].filter(Boolean).join(" ")).join(d.and);
+  const list = p.sessions.map((s) => {
+    const tri = s.type === "cross" && s.effort && (s.sport === "bike" || s.sport === "swim") ? s.sport : null;
+    const name = tri ? `${d.tri[tri]} ${d.effort[s.effort!]}` : s.type === "cross" && s.sport ? d.sport[s.sport] : d.type[s.type];
+    const amount = !s.km ? null : tri === "swim" ? fmtMetres(s.km * 1000, lang === "sv" ? "sv-SE" : "en-GB") : fmtDist(s.km, units, s.km % 1 ? 1 : 0);
+    return [name, amount].filter(Boolean).join(" ") + (s.brick ? d.brick : "");
+  }).join(d.and);
   const title = list ? d.title.replace("{sessions}", list) : d.rest;
   const body = p.score == null ? d.noForm
     : d.form.replace("{score}", String(p.score)).replace("{verdict}", d.verdict[p.verdict]) + (p.uncertain ? d.uncertain : "") + (p.suggestion ? d.suggestion : "");

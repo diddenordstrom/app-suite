@@ -27,7 +27,7 @@ export const NO_RACE_WEEKS = 16;
 
 /** The race a comparison leads to: `raceId`, or the next A race from the plan's start. */
 export function compareRace(ctx: Ctx, start: string, raceId?: number): Race | null {
-  const races = repo.listRaces(ctx.db, ctx.userId);
+  const races = repo.listRunRaces(ctx.db, ctx.userId);
   if (raceId == null) return races.filter((r) => r.priority === "A" && r.date >= start).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
   const race = races.find((r) => r.id === raceId);
   if (!race) throw new BadRequest("no such race");

@@ -8,6 +8,7 @@ import { addDays, daysBetween, type ISODate } from "../shared/dates";
 import { AUTO_WINDOW_DAYS, autoCriticalSpeed, bestCurve, chooseCs, trainingContext } from "../shared/bestefforts";
 import { DIST_TOL, modelChecks, RACE_CHECK_VERSION, raceReason, standardDistance, type ModelCheck, type RaceReason } from "../shared/racecheck";
 import { thresholdOn } from "../shared/threshold";
+import { isRunRace } from "../shared/sports";
 import type { Race } from "../shared/types";
 
 /*
@@ -32,7 +33,7 @@ export function activityForRace(db: Db, userId: number, race: Pick<Race, "date" 
 
 /** What every model said the day before `race`, from what was stored then; written once per model version. */
 export function recordCheck(ctx: Ctx, race: Race, d: PerfData = perfData(ctx)): void {
-  if (race.resultSeconds == null || race.date > ctx.today) return;
+  if (!isRunRace(race) || race.resultSeconds == null || race.date > ctx.today) return;
   const day = addDays(race.date, -1);
   const chosen = chooseCs(autoCriticalSpeed(d.efforts, day), d.tests, day);
   const curve = bestCurve(d.efforts, addDays(day, -(AUTO_WINDOW_DAYS - 1)), day);
@@ -57,7 +58,7 @@ export function recordCheck(ctx: Ctx, race: Race, d: PerfData = perfData(ctx)): 
 
 /** Checks of the current model version for every race with a result, writing any that are missing. */
 export function raceChecks(ctx: Ctx): RaceCheck[] {
-  const races = repo.listRaces(ctx.db, ctx.userId).filter((r) => r.resultSeconds != null && r.date <= ctx.today);
+  const races = repo.listRunRaces(ctx.db, ctx.userId).filter((r) => r.resultSeconds != null && r.date <= ctx.today);
   const have = () => ctx.db.select().from(t.raceChecks).where(and(eq(t.raceChecks.userId, ctx.userId), eq(t.raceChecks.modelVersion, RACE_CHECK_VERSION))).all();
   let rows = have();
   const missing = races.filter((r) => !rows.some((x) => x.raceId === r.id));
@@ -75,7 +76,7 @@ export function raceChecks(ctx: Ctx): RaceCheck[] {
 
 /** Past races without a result that have a matching run: the run's time to suggest. */
 export function resultSuggestions(ctx: Ctx): { raceId: number; activityId: string; seconds: number }[] {
-  return repo.listRaces(ctx.db, ctx.userId).filter((r) => r.resultSeconds == null && r.date <= ctx.today).flatMap((r) => {
+  return repo.listRunRaces(ctx.db, ctx.userId).filter((r) => r.resultSeconds == null && r.date <= ctx.today).flatMap((r) => {
     const a = activityForRace(ctx.db, ctx.userId, r);
     return a ? [{ raceId: r.id, activityId: a.id, seconds: Math.round(a.durationS) }] : [];
   });
@@ -90,7 +91,7 @@ export interface RaceCandidate { reason: RaceReason; distanceKm: number; seconds
 export function raceCandidate(ctx: Ctx, id: string): { candidate: RaceCandidate | null; race: Race | null } {
   const a = ctx.db.select().from(t.activities).where(and(eq(t.activities.userId, ctx.userId), eq(t.activities.id, id))).get();
   if (!a || !a.isRun) return { candidate: null, race: null };
-  const races = repo.listRaces(ctx.db, ctx.userId);
+  const races = repo.listRunRaces(ctx.db, ctx.userId);
   const race = races.find((r) => r.activityId === id) ?? null;
   if (race || a.notRace || a.date < addDays(ctx.today, -365)) return { candidate: null, race };
   const thr = thresholdOn(ctx.thresholds, a.date);
@@ -104,7 +105,7 @@ export function raceCandidate(ctx: Ctx, id: string): { candidate: RaceCandidate 
 
 /** Save a race's result: link the run of that day when there is one, then log the check. */
 export function afterResult(ctx: Ctx, raceId: number): void {
-  const race = repo.listRaces(ctx.db, ctx.userId).find((r) => r.id === raceId);
+  const race = repo.listRunRaces(ctx.db, ctx.userId).find((r) => r.id === raceId);
   if (!race || race.resultSeconds == null) return;
   if (!race.activityId) {
     const a = activityForRace(ctx.db, ctx.userId, race);

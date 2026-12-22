@@ -1,4 +1,6 @@
 import { and, eq, gte, lte } from "drizzle-orm";
+import type { Race, RaceLegs } from "../../shared/types";
+import { triKm, triTotal, type TriLeg } from "../../shared/trirace";
 import type { Db } from "../db";
 import * as t from "../db/schema";
 import * as repo from "../repo";
@@ -283,19 +285,47 @@ export function planRoutes(db: Db) {
     return c.json({ ok: true });
   });
 
-  const raceFields = (b: Record<string, unknown>) => {
+  /** `before` is the stored race on an edit: a body without `kind` or `legs` (an older client) keeps them. */
+  const raceFields = (b: Record<string, unknown>, before?: Race) => {
     const name = optStr(b.name, "name", 80);
     if (!name) throw new BadRequest("name is required");
+    const kind = oneOf(b.kind ?? before?.kind ?? "run", ["run", "tri"] as const, "kind");
+    const legs = kind === "tri" ? raceLegs(b.legs ?? before?.legs) : null;
+    const goalSum = legs && triTotal({ swim: legs.swim.goalS, bike: legs.bike.goalS, run: legs.run.goalS }, legs.t1, legs.t2);
+    const resultSum = legs?.results ? triTotal(legs.results, legs.results.t1, legs.results.t2) : null;
     return {
       name,
       date: date(b.date),
-      distanceKm: optNum(b.distanceKm, "distance", 0.1, 1000) ?? 42.195,
-      goalSeconds: optNum(b.goalSeconds, "goal", 60, 7 * 86400),
+      kind,
+      legs: legs && JSON.stringify(legs),
+      distanceKm: legs ? triKm(legs) : optNum(b.distanceKm, "distance", 0.1, 1000) ?? 42.195,
+      goalSeconds: optNum(goalSum ?? b.goalSeconds, "goal", 60, 7 * 86400),
       priority: oneOf(b.priority ?? "A", ["A", "B", "C"] as const, "priority"),
       // Left out of an edit that doesn't send it, so changing the goal keeps the result.
-      ...("resultSeconds" in b ? { resultSeconds: optNum(b.resultSeconds, "result", 60, 7 * 86400) } : {}),
+      ...(resultSum != null ? { resultSeconds: optNum(resultSum, "result", 60, 7 * 86400) }
+        : "resultSeconds" in b ? { resultSeconds: optNum(b.resultSeconds, "result", 60, 7 * 86400) } : {}),
       // The same for the peak-week cap (docs/decisions/fartlek-long-run-ceiling.md), in km.
-      ...("peakKm" in b ? { peakKm: optNum(b.peakKm, "peakKm", 10, 400) } : {}),
+      ...(legs ? { peakKm: null } : "peakKm" in b ? { peakKm: optNum(b.peakKm, "peakKm", 10, 400) } : {}),
+    };
+  };
+  const raceLegs = (raw: unknown): RaceLegs => {
+    const obj = (v: unknown, label: string) => {
+      if (!v || typeof v !== "object") throw new BadRequest(`${label} is required`);
+      return v as Record<string, unknown>;
+    };
+    const l = obj(raw, "legs");
+    const leg = (k: TriLeg) => {
+      const x = obj(l[k], `legs.${k}`), m = optNum(x.m, `${k} distance`, 1, 1_000_000);
+      if (m == null) throw new BadRequest(`${k} distance is required`);
+      return { m: Math.round(m), goalS: optNum(x.goalS, `${k} goal`, 1, 7 * 86400) };
+    };
+    const res = l.results == null ? null : obj(l.results, "legs.results");
+    const split = (k: TriLeg | "t1" | "t2") => optNum(res![k], `${k} result`, 1, 7 * 86400);
+    const results = res && { swim: split("swim"), bike: split("bike"), run: split("run"), t1: split("t1"), t2: split("t2") };
+    return {
+      swim: leg("swim"), bike: leg("bike"), run: leg("run"),
+      t1: optNum(l.t1, "t1", 1, 7200), t2: optNum(l.t2, "t2", 1, 7200),
+      ...(results && Object.values(results).some((v) => v != null) ? { results } : {}),
     };
   };
   r.get("/races", (c) => c.json(repo.listRaces(db, uid(c))));
@@ -310,9 +340,14 @@ export function planRoutes(db: Db) {
   r.put("/races/:id", async (c) => {
     const id = idParam(c.req.param("id"));
     const before = repo.listRaces(db, uid(c)).find((x) => x.id === id);
-    const fields = raceFields(await body(c));
+    const fields = raceFields(await body(c), before);
     db.update(t.races).set(fields).where(own(t.races, uid(c), id)).run();
-    if (before && (before.date !== fields.date || before.distanceKm !== fields.distanceKm || before.priority !== fields.priority)) dropPlan(uid(c), id);
+    // A race turned into a triathlon leaves what only a run race has: its run, locked paces and the logged prediction.
+    if (before && fields.kind === "tri" && before.kind !== "tri") {
+      db.update(t.races).set({ activityId: null, mpSec: null, hmpSec: null, paceSource: null, paceLockedOn: null }).where(own(t.races, uid(c), id)).run();
+      db.delete(t.raceChecks).where(and(eq(t.raceChecks.userId, uid(c)), eq(t.raceChecks.raceId, id))).run();
+    }
+    if (before && (before.date !== fields.date || before.distanceKm !== fields.distanceKm || before.priority !== fields.priority || (before.kind ?? "run") !== fields.kind)) dropPlan(uid(c), id);
     // A new cap re-projects the stored skeleton after the blocks, so no week keeps a target over it.
     else if (before && "peakKm" in fields && before.peakKm !== fields.peakKm) refreshSkeleton(ctxFor(db, uid(c)), id);
     afterResult(ctxFor(db, uid(c)), id);

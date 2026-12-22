@@ -27,7 +27,7 @@ import { guardsFor } from "../../shared/guards";
 import { profileOf } from "../../shared/profile";
 import { hardSession, keyFixes, lowFormPlan, missedSessions, movePlan, rebalance, todaySessions, tooFastEasy, tooHardPlan, TODAY } from "../../shared/today";
 import { plannedLoad } from "../../shared/load";
-import { effortOf, disciplineOf } from "../../shared/sports";
+import { effortOf, disciplineOf, isRunRace } from "../../shared/sports";
 import { sportWeek } from "../../shared/sportweek";
 import { mixedDay, mixedMonth, weekDays, type HomeTri } from "../../shared/triday";
 import type { WeekSummary } from "../../shared/compliance";
@@ -239,9 +239,10 @@ export function overviewRoutes(db: Db) {
       // Shown as a Garmin info row next to the signals; it doesn't affect today's form.
       bodyBattery: latestW.find((w) => w.bodyBatteryMax != null && daysBetween(w.date, ctx.today) <= 1) ?? null,
       races: races.map((x, i) => {
-        const gp = x.goalSeconds ? goalPace(x.goalSeconds, x.distanceKm) : null;
+        // A triathlon has no pace of its own to ask a threshold for, and nothing to predict.
+        const gp = x.goalSeconds && isRunRace(x) ? goalPace(x.goalSeconds, x.distanceKm) : null;
         // Only the first race gets a prediction on Home; the Races page has them all.
-        const p = i === 0 ? racePrediction(ctx, x, perf()) : null;
+        const p = i === 0 && isRunRace(x) ? racePrediction(ctx, x, perf()) : null;
         return {
           ...x, countdown: countdown(ctx.today, x.date), goalPace: gp, neededThreshold: gp ? neededThreshold(gp, x.distanceKm) : null,
           prediction: p && { seconds: p.current?.seconds ?? null, trendPerWeek: p.trendPerWeek },
@@ -310,7 +311,7 @@ export function overviewRoutes(db: Db) {
       };
     }).reverse();
 
-    const nextA = repo.listRaces(db, ctx.userId).find((x) => x.date > ctx.today && x.priority === "A" && daysBetween(ctx.today, x.date) <= 200);
+    const nextA = repo.listRunRaces(db, ctx.userId).find((x) => x.date > ctx.today && x.priority === "A" && daysBetween(ctx.today, x.date) <= 200);
     const end = planEnd(ctx);
     const pmcFull = loadSeries(ctx, span, end ?? undefined);
     const pmcSeries = weekly ? pmcFull.filter((p, i) => p.projected || i === pmcFull.length - 1 || daysBetween(p.date, ctx.today) % 7 === 0) : pmcFull;
@@ -442,7 +443,7 @@ export function overviewRoutes(db: Db) {
 
   r.get("/races/predictions", (c) => {
     const ctx = ctxFor(db, uid(c));
-    const races = repo.listRaces(db, ctx.userId).filter((x) => x.date >= ctx.today);
+    const races = repo.listRunRaces(db, ctx.userId).filter((x) => x.date >= ctx.today);
     return c.json({ today: ctx.today, predictions: racePredictions(ctx, perfData(ctx), races) });
   });
 

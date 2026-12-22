@@ -7,6 +7,7 @@ import { fmtDay } from "./bits";
 import { api, useAction, useApi } from "./http";
 import { t, type MsgKey } from "./i18n";
 import { useFmt } from "./prefs";
+import { TriLegs } from "./trirace";
 import { BusyButton, Button, Card, CardTitle, ErrorText, Field, Input, Select, cn } from "./ui";
 
 /*
@@ -118,7 +119,7 @@ export function PastRaces({ races, today, showKey, onChange, onEdit, onRemove }:
                   {r.activityId
                     ? <Link to={`/activities/${encodeURIComponent(r.activityId)}`} className="block truncate text-sm font-semibold hover:underline">{r.name}</Link>
                     : <span className="block truncate text-sm font-semibold">{r.name}</span>}
-                  <span className="text-xs text-muted-foreground"><span className="sm:hidden">{fmtDay(r.date, { day: "numeric", month: "short", year: "numeric" })} · </span>{distLabel(r.distanceKm)}{r.activityId && <span className="hidden sm:inline">{` · ${t("rr.linked")}`}</span>}</span>
+                  <span className="text-xs text-muted-foreground"><span className="sm:hidden">{fmtDay(r.date, { day: "numeric", month: "short", year: "numeric" })} · </span>{r.kind === "tri" ? t("tri.races.tri") : distLabel(r.distanceKm)}{r.activityId && <span className="hidden sm:inline">{` · ${t("rr.linked")}`}</span>}</span>
                 </span>
                 {r.resultSeconds != null ? (
                   <>
@@ -130,10 +131,11 @@ export function PastRaces({ races, today, showKey, onChange, onEdit, onRemove }:
                   </>
                 ) : (
                   <>
-                    <span className="text-right"><Button variant="outline" className="h-8 border-dashed border-primary px-2.5 text-sm text-primary" onClick={() => setEntering(r.id)}>{t("rr.enterTime")}</Button></span>
+                    <span className="text-right"><Button variant="outline" className="h-8 border-dashed border-primary px-2.5 text-sm text-primary" onClick={() => (r.kind === "tri" ? onEdit(r) : setEntering(r.id))}>{t("rr.enterTime")}</Button></span>
                     <span className="col-span-2 text-xs text-muted-foreground sm:col-span-1 sm:text-right">{sug && t("rr.found", { time: fmtClock(sug.seconds) })}</span>
                   </>
                 )}
+                {r.legs && <span className="col-span-full sm:col-start-2"><TriLegs legs={r.legs} of={r.legs.results ? "result" : "goal"} /></span>}
                 <span className="col-span-full flex gap-1 sm:col-start-2">
                   <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => onEdit(r)}>{t("common.edit")}</Button>
                   <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => onRemove(r)}>{t("common.remove")}</Button>

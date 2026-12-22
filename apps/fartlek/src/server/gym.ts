@@ -83,7 +83,7 @@ export function gymDay(db: Db, userId: number, date: ISODate): GymDay {
     if (entries.length) layouts[id] = { date: s.date, entries };
   }
   const tomorrow = workouts.find((w) => w.date === addDays(date, 1) && w.status !== "dropped" && KEY_TYPES.includes(w.type));
-  const taper = taperRace(date, repo.listRaces(db, userId));
+  const taper = taperRace(date, repo.listRunRaces(db, userId));
   const own = listOwnExercises(db, userId);
   const suggested = chooseTemplate(date, workouts.filter((w) => w.date > date), lastTemplate, perWeek, doneThisWeek, taper);
   // Gaps (missed patterns) only when Fartlek knows what was trained: a Garmin-only session in the week hides them.
