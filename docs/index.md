@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-22 · decision · Fartlek: triathlon is settled, mocked and ready to build ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · note · Fartlek: triathlon handoff before mocking ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: the nearest day decides between sessions of about the same size ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: the reserve through a run and a heart-rate curve ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-22 · decision · Fartlek: gym sessions are 30, 45 or 60 minutes, and strides are written +4S ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: two sessions a day, with an optional time of day ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: a tap on a lifted card closes it, and the fuel timeline is a plain card ([log/2026-12.md](log/2026-12.md))
-- 2026-12-21 · decision · Fartlek: the fuel timeline folds while scrolling ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -118,7 +118,7 @@
 - [Fartlek Home starts with "Idag", and suggests only when something happened](decisions/fartlek-today.md): Today's form and today's session in one card with the reasons behind ⓘ; a missed run can be moved or struck (and its km spread); low form on a key session asks how the body feels; week ring and list merged _(decision · accepted · 2026-11-12)_
 - [Fartlek splits the engine into a governor and training styles, and the styles are data](decisions/fartlek-training-styles.md): One governor for every runner (how much the body tolerates, the injury guards, the outer fitting loop) and a training style as data (which sessions, how many, the long run's shape, phases) read by one generic distributor; Fartlek's own plan becomes the first style; styles are named on their own and only described as inspired by a coach's ideas; the refactor plan, step by step, with identical plans as the safety net _(decision · accepted · 2026-12-13)_
 - [Fartlek moves between screens with view transitions](decisions/fartlek-transitions.md): Which transitions Fartlek has (tab crossfade, activity title morph, sliding weeks, gliding pill, readiness count-up, press feedback), how they are built, how taps during a transition are kept, and why they stay short and switch off with reduced motion _(decision · accepted · 2026-12-03)_
-- [Fartlek triathlon: handoff before mocking](decisions/fartlek-triathlon.md): What Fartlek stores and shows for bike and swim today, what triathlon needs, the proposed build order, and what to mock (week view, Home's bars, data structure, blocks, settings) with the questions still open _(note · open · 2026-12-22)_
+- [Fartlek takes triathlon: three sports in the planner, planned by hand](decisions/fartlek-triathlon.md): How bike and swim become full sports in Fartlek - bars in time stacked by session, thresholds and zones per sport, one settings page per sport, bricks, block goals per sport - with the data structure, what a run-only runner sees (almost nothing new) and what is still unverified _(decision · accepted · 2026-12-22)_
 - [Fartlek takes two sessions a day, stacked, with an optional time of day](decisions/fartlek-two-sessions-a-day.md): A day in the planner can hold two (or more) sessions stacked under each other; each session can say morning, lunch or afternoon, which orders the day and tells double sessions apart when runs come in; the day's km and load are summed; the engine doesn't plan them _(decision · accepted · 2026-12-22)_
 - [Fartlek plans VO2max intervals every other build week before a race's specific phase](decisions/fartlek-vo2-intervals.md): Saved as intervals and explained in the plan. In a race plan's build weeks 20–9 weeks out, every other one (even weeks out) from 35 km a week trades its first threshold session for VO2max intervals at threshold pace − 15 s/km, sized to 8 % of the week's km (4×3 → 6×4 min); the threshold ladder holds that week; "Behåll tröskel" puts the threshold session back _(decision · accepted · 2026-12-20)_
 - [Fartlek carries high volume with run-day doubles, caps the long run's share by run days, and stops the race plan's line over the proven peak](decisions/fartlek-volume-doubles.md): A new doubles mode "runs" puts a short easy second run (8 km) on run days when the week doesn't fit; the long run is at most 45/40/35 % of a week of 30 km+ on 3/4/5+ run days (40 % in a marathon plan's build week, 50 % on a long-run target or before the taper); a race plan's line stops 20 % over the proven peak at the plan's start, or 30 km less a tenth of it, whichever is more _(decision · accepted · 2026-12-19)_
