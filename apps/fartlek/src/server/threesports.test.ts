@@ -164,6 +164,7 @@ describe("a swim's lengths", () => {
 describe("a hand-logged activity's watch copy", () => {
   it("is of the same sport: a swim takes over a swim, not the rowing or the ride", async () => {
     const { db } = await setup();
+    repo.saveSettings(db, 1, { ...repo.getSettings(db, 1), sports: ["bike", "swim"] });
     act(db, "manual:row", "rowing", TODAY); act(db, "manual:ride", "cycling", TODAY); act(db, "manual:swim", "swimming", TODAY, { startTimeLocal: `${TODAY} 18:00:00` });
     expect(repo.manualTwin(db, 1, TODAY, "lap_swimming", false)?.id).toBe("manual:swim");
     expect(repo.manualTwin(db, 1, TODAY, "road_biking", false)?.id).toBe("manual:ride");

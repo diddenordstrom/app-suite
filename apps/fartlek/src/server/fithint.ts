@@ -18,11 +18,11 @@ const isWhole = (typeKey: string) => typeKey === "multi_sport";
 
 /**
  * The stored copy of an activity by its start (`sameStart` in repo.ts), except that a whole triathlon and its first leg, which start
- * together, are two activities: neither may take over the other.
+ * together, are two activities: neither may take over the other. Only while a sport is on, as only then a file is split into legs.
  */
 export function startTwin(db: Db, userId: number, startTimeLocal: string, typeKey: string) {
   const twin = repo.sameStart(db, userId, startTimeLocal);
-  if (!twin || isWhole(twin.typeKey) === isWhole(typeKey)) return twin;
+  if (!twin || isWhole(twin.typeKey) === isWhole(typeKey) || !repo.getSettings(db, userId).sports.length) return twin;
   const day: ISODate = localDate(startTimeLocal);
   const rows = db.select({ id: t.activities.id, typeKey: t.activities.typeKey }).from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.date, day))).all();
   for (const r of rows) {

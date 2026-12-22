@@ -6,7 +6,7 @@ import { createDb, type Db } from "./db";
 import * as t from "./db/schema";
 import * as repo from "./repo";
 import { importFit } from "./fitimport";
-import { FIXTURE_START, poolFit, rideFit } from "./fitfixtures";
+import { FIXTURE_START, poolFit, rideFit, triFit } from "./fitfixtures";
 import { parseFit } from "./providers/fit";
 import type { Provider, ProviderActivity } from "./providers/types";
 import { syncProvider } from "./sync";
@@ -184,4 +184,27 @@ it("bike and swim days take no run day in Compare either", async () => {
   const { db } = await setup();
   repo.saveSettings(db, 1, { ...repo.getSettings(db, 1), crossDays: [{ day: 2, min: 60, sport: "bike" }, { day: 3, min: 45, sport: "swim" }, { day: 5, min: 30 }] });
   expect(simInputFromUser(ctxFor(db, 1)).crossDays).toEqual([{ day: 5, min: 30 }]);
+});
+
+describe("with every other sport off", () => {
+  const ids = (db: Db) => db.select({ id: t.activities.id }).from(t.activities).all().map((r) => r.id);
+  it("a session logged by hand as something else is still taken over by the day's swim", async () => {
+    const byHand = async (sports: TriSport[]) => {
+      const { db } = await setup(sports);
+      db.insert(t.activities).values({ userId: 1, id: "manual:1", name: "x", typeKey: "other", isRun: false, date: "2026-12-19", startTimeLocal: "2026-12-19 12:00:00", distanceM: 0, durationS: 2400, detailStatus: "na" }).run();
+      await sync(db, source("garmin", () => [activity("garmin:1", "lap_swimming")], () => poolFit()));
+      return ids(db);
+    };
+    expect(await byHand([])).toEqual(["garmin:1"]);
+    expect(await byHand(["swim"])).toHaveLength(2);
+  });
+  it("the file of a race Garmin already listed adds nothing", async () => {
+    const { db } = await setup([]);
+    const start = importFit(db, 1, triFit(), { fileName: "x.fit" }).id;
+    const row = db.select().from(t.activities).all().find((r) => r.id === start)!;
+    db.delete(t.activities).run();
+    db.insert(t.activities).values({ ...row, id: "garmin:1", typeKey: "multi_sport", isRun: false }).run();
+    expect(importFit(db, 1, triFit(), { fileName: "x.fit" }).status).toBe("exists");
+    expect(ids(db)).toEqual(["garmin:1"]);
+  });
 });

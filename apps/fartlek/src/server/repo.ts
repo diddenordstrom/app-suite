@@ -440,8 +440,9 @@ export function hasWatchData(db: Db, userId: number): boolean {
  * there are several, so a second run logged by hand on a double day stays.
  */
 export function manualTwin(db: Db, userId: number, date: ISODate, typeKey: string, isRun: boolean) {
-  // Swimming has a discipline of its own: under `sportOf` it shares "other" with rowing and the like.
-  const of = (key: string, run: boolean) => (run ? "run" : disciplineOf(key) ?? sportOf(key));
+  // Swimming has a discipline of its own once a sport is on: under `sportOf` it shares "other" with rowing and the like.
+  const apart = getSettings(db, userId).sports.length > 0;
+  const of = (key: string, run: boolean) => (run ? "run" : (apart ? disciplineOf(key) : null) ?? sportOf(key));
   return db.select().from(t.activities)
     .where(and(eq(t.activities.userId, userId), eq(t.activities.date, date), like(t.activities.id, `${MANUAL_PREFIX}%`)))
     .orderBy(asc(t.activities.startTimeLocal)).all()
