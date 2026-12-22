@@ -74,6 +74,9 @@ export const en = {
   "fartlek.landing.tools.open": "Open the calculators",
 
   "fartlek.landing.review.title": "See what others are saying",
+  "fartlek.landing.review.count": "{n} ratings on",
+  "fartlek.landing.review.store": "Yapp Store",
+  "fartlek.landing.review.stars": "{n} out of 5 stars",
   "fartlek.landing.review.built.text": "Fartlek is built especially for me and solves all my problems.",
   "fartlek.landing.review.built.by": "Didrik",
   "fartlek.landing.review.genius.text": "5/5, absolutely brilliant.",
@@ -84,7 +87,8 @@ export const en = {
   "fartlek.landing.review.support.by": "Didde",
   "fartlek.landing.review.anon.text": "The best training app I have ever built.",
   "fartlek.landing.review.anon.by": "Anonymous",
-  "fartlek.landing.review.note": "Note: Fartlek is a solo project run by one person, who also wrote all the reviews. Make good friends with him if you want a say in the roadmap.",
+  "fartlek.landing.review.note": "Note: Fartlek is a solo project, and the same person has written all the reviews. Make good friends with him if you want a say in the roadmap.",
+  "fartlek.landing.review.serious": "Joking aside, Fartlek is used by a handful of people today and is being developed all the time.",
 
   "fartlek.landing.faq.title": "Good to know",
   "fartlek.landing.faq.cost.q": "What does Fartlek cost?",
@@ -241,6 +245,9 @@ export const sv: Record<keyof typeof en, string> = {
   "fartlek.landing.tools.open": "Öppna räknarna",
 
   "fartlek.landing.review.title": "Kolla vad andra säger",
+  "fartlek.landing.review.count": "{n} betyg på",
+  "fartlek.landing.review.store": "Lapp Store",
+  "fartlek.landing.review.stars": "{n} av 5 stjärnor",
   "fartlek.landing.review.built.text": "Fartlek är speciellt byggt för mig och löser alla mina problem.",
   "fartlek.landing.review.built.by": "Didrik",
   "fartlek.landing.review.genius.text": "5/5, helt genialiskt.",
@@ -251,7 +258,8 @@ export const sv: Record<keyof typeof en, string> = {
   "fartlek.landing.review.support.by": "Didde",
   "fartlek.landing.review.anon.text": "Den bästa träningsappen jag har byggt.",
   "fartlek.landing.review.anon.by": "Anonym",
-  "fartlek.landing.review.note": "Obs: Fartlek är ett soloprojekt och drivs av en person, som också har skrivit alla recensioner. Se till att bli bra polare med honom om du vill påverka roadmapen.",
+  "fartlek.landing.review.note": "Obs: Fartlek är ett soloprojekt, och samma person har skrivit alla recensioner. Se till att bli bra polare med honom om du vill påverka roadmapen.",
+  "fartlek.landing.review.serious": "Skämt åsido, Fartlek används idag av ett fåtal personer och utvecklas hela tiden.",
 
   "fartlek.landing.faq.title": "Bra att veta",
   "fartlek.landing.faq.cost.q": "Vad kostar Fartlek?",

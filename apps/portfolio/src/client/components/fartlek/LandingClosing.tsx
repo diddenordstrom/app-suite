@@ -1,8 +1,9 @@
+import { locale } from "@homelab/i18n";
 import { t } from "../../i18n";
 import { ButtonLink } from "../ButtonLink";
 import { FAQ } from "./content";
 import { Phone } from "./Device";
-import { Plus } from "./icons";
+import { Note, Plus, Star } from "./icons";
 import { COLUMN, DemoButton, TOOLS_URL } from "./LandingLayout";
 import { H2, Lead } from "./text";
 
@@ -25,24 +26,58 @@ export function Calculators() {
   );
 }
 
-const REVIEWS = ["built", "genius", "request", "support", "anon"] as const;
+const REVIEWS = [
+  { id: "built", stars: 5 }, { id: "genius", stars: 5 }, { id: "request", stars: 5 }, { id: "support", stars: 4 }, { id: "anon", stars: 5 },
+] as const;
+const AVERAGE = REVIEWS.reduce((sum, r) => sum + r.stars, 0) / REVIEWS.length;
+
+const decimal = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 1 });
+
+/** Five stars, filled to `value`; a part of a star is cut off sideways. */
+function Stars({ value, className }: { value: number; className: string }) {
+  const row = [1, 2, 3, 4, 5].map((n) => <Star key={n} className={`${className} flex-none`} />);
+  return (
+    <span role="img" aria-label={t("fartlek.landing.review.stars", { n: decimal(value) })} className="relative inline-flex w-fit">
+      <span className="flex gap-1 text-foreground/15">{row}</span>
+      <span className="absolute inset-y-0 left-0 flex gap-1 overflow-hidden text-primary" style={{ width: `${value * 20}%` }}>{row}</span>
+    </span>
+  );
+}
 
 /** A joke: every review is by the one person who builds Fartlek, and the note under them says so. Keep the note. */
 export function Reviews() {
   return (
     <section aria-labelledby="fartlek-reviews-title" className={`${COLUMN} flex flex-col gap-8 pt-18 md:gap-11 md:pt-32`}>
-      <H2 id="fartlek-reviews-title">{t("fartlek.landing.review.title")}</H2>
+      <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <H2 id="fartlek-reviews-title">{t("fartlek.landing.review.title")}</H2>
+        <div className="flex flex-col gap-2">
+          <p className="flex items-center gap-2 text-[17px] font-semibold">
+            {t("fartlek.landing.review.count", { n: REVIEWS.length })} <Note className="size-5 text-primary" /> {t("fartlek.landing.review.store")}
+          </p>
+          <div className="flex items-center gap-4">
+            <Stars value={AVERAGE} className="size-8" />
+            <span aria-hidden className="text-[32px] leading-none font-[650] tracking-tight tabular-nums">{decimal(AVERAGE)}</span>
+          </div>
+        </div>
+      </div>
       <ul className="grid gap-4 md:grid-cols-2">
-        {REVIEWS.map((id) => (
+        {REVIEWS.map(({ id, stars }) => (
           <li key={id} className="md:last:odd:col-span-2">
             <figure className="flex h-full flex-col justify-between gap-5 rounded-[24px] border border-border bg-card p-6 md:p-8">
-              <blockquote className="font-display text-[24px] leading-snug text-balance md:text-[27px]">{t(`fartlek.landing.review.${id}.text`)}</blockquote>
-              <figcaption className="text-[17px] text-muted-foreground">{t(`fartlek.landing.review.${id}.by`)}</figcaption>
+              <Stars value={stars} className="size-6" />
+              <blockquote className="flex-1 font-display text-[24px] leading-snug text-balance md:text-[27px]">{t(`fartlek.landing.review.${id}.text`)}</blockquote>
+              <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[17px]">
+                <span className="font-semibold">{t(`fartlek.landing.review.${id}.by`)}</span>
+                <span className="flex items-center gap-1.5 text-base text-muted-foreground"><Note className="size-4.5" />{t("fartlek.landing.review.store")}</span>
+              </figcaption>
             </figure>
           </li>
         ))}
       </ul>
-      <p className="max-w-[640px] text-sm leading-relaxed text-pretty text-muted-foreground">{t("fartlek.landing.review.note")}</p>
+      <div className="flex max-w-[640px] flex-col gap-2 text-[15px] leading-relaxed text-pretty text-muted-foreground">
+        <p>{t("fartlek.landing.review.note")}</p>
+        <p>{t("fartlek.landing.review.serious")}</p>
+      </div>
     </section>
   );
 }
