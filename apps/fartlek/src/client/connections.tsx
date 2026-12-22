@@ -15,7 +15,7 @@ import { lang, locale, t, tn } from "./i18n";
 /** A moment within the next day or so, as weekday and time in the UI's language. */
 const fmtWhen = (ms: number) => new Date(ms).toLocaleString(locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
-interface IntervalsInfo { connected: boolean; athleteName?: string | null; lastPushAt?: number | null; lastError?: string | null; warnings?: string[]; sent?: number; pull?: boolean; lastSyncAt?: number | null; syncError?: string | null }
+interface IntervalsInfo { connected: boolean; athleteName?: string | null; lastPushAt?: number | null; lastError?: string | null; warnings?: string[]; /** A swim has been sent. */ swims?: boolean; sent?: number; pull?: boolean; lastSyncAt?: number | null; syncError?: string | null }
 interface PushResult { sent: number; deleted: number; unchanged: number }
 
 /** A link that looks like an outline button. */
@@ -230,6 +230,7 @@ function IntervalsPushRow({ data, reload }: { data: IntervalsInfo | null | undef
             {data.athleteName && <>{t("intervals.connectedAs", { name: data.athleteName })} </>}{t("conn.pushAuto")}
           </p>
           {data.warnings?.map((w) => <p key={w} className="text-sm text-warning">{t(w as Parameters<typeof t>[0])}</p>)}
+          {data.swims && <p className="text-sm text-muted-foreground">{t("tri.sessions.icu.swims")}</p>}
           {data.lastError && <ErrorText>{t("intervals.lastError", { error: data.lastError })}</ErrorText>}
           <div>
             <p className="text-sm font-medium">{t("intervals.replaceKey")}</p>
