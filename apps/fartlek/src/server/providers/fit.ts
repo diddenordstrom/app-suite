@@ -1,7 +1,10 @@
 import { Decoder, Stream as FitStream } from "@garmin/fitsdk";
 import { unzipSync } from "fflate";
-import type { Lap, LapTrigger, Stream, ZoneBounds } from "../../shared/types";
-import type { ProviderDetail } from "./types";
+import type { Discipline, Lap, LapTrigger, Stream, ZoneBounds } from "../../shared/types";
+import { MAX_BIKE_POWER, MAX_POWER, powerStats } from "../../shared/power";
+import { disciplineOf } from "../../shared/sports";
+import type { FitHint, ProviderDetail } from "./types";
+import { numIn, streamFromLengths, swimExtras, type LengthMesg, type SwimExtras } from "./swimfit";
 
 /** Garmin's download endpoint returns a ZIP holding `<id>_ACTIVITY.fit`. Accepts a raw FIT too. */
 export function extractFit(bytes: Uint8Array): Uint8Array {
@@ -17,6 +20,7 @@ export function extractFit(bytes: Uint8Array): Uint8Array {
 interface LapMesg {
   startTime?: Date; totalTimerTime?: number; totalElapsedTime?: number; totalDistance?: number; avgHeartRate?: number; maxHeartRate?: number;
   avgRunningCadence?: number; avgCadence?: number; avgFractionalCadence?: number; totalAscent?: number; totalDescent?: number; lapTrigger?: string;
+  avgPower?: number; maxPower?: number; normalizedPower?: number; avgSwimmingCadence?: number; swimStroke?: string | number; sport?: string | number; subSport?: string | number;
 }
 interface RecordMesg {
   /** Undocumented field 140: grade-adjusted speed in mm/s (what Garmin Connect shows as GAP). */
@@ -38,6 +42,12 @@ const TRIGGERS: Record<string, LapTrigger> = {
 export function stepsPerMinute(perFoot: number | undefined, fraction: number | undefined): number | null {
   if (perFoot == null || perFoot <= 0) return null;
   return Math.round((perFoot + (fraction ?? 0)) * 2);
+}
+
+/** A ride's rpm or a swim's strokes per minute, as the watch counts them: never doubled. 0 is coasting, left out like a run's. */
+export function perMinute(count: unknown, fraction: unknown): number | null {
+  const v = numIn(count, 0, 250);
+  return v == null || v === 0 ? null : Math.round((v + (numIn(fraction, 0, 1) ?? 0)) * 10) / 10;
 }
 
 const round = (v: number | undefined, d = 0) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
@@ -62,49 +72,128 @@ export function devPowerKey(fieldDescriptions: { key?: number; fieldName?: strin
   return hit?.key ?? null;
 }
 
-const validPower = (v: unknown): v is number => typeof v === "number" && v >= 0 && v <= 1500;
+const validPower = (v: unknown, max = MAX_POWER): v is number => typeof v === "number" && v >= 0 && v <= max;
 
 /**
  * Which power a file's records carry: the standard `power` field (a watch's own running power) or a developer field named
  * "Power" (Stryd), whichever has more samples above zero. Null when neither.
  */
-export function powerSource(records: RecordMesg[], devKey: number | null): "power" | "dev" | null {
+export function powerSource(records: RecordMesg[], devKey: number | null, max = MAX_POWER): "power" | "dev" | null {
   let std = 0, dev = 0;
   for (const r of records) {
-    if (validPower(r.power) && r.power > 0) std++;
-    if (devKey != null && validPower(r.developerFields?.[devKey]) && r.developerFields![devKey] > 0) dev++;
+    if (validPower(r.power, max) && r.power > 0) std++;
+    if (devKey != null && validPower(r.developerFields?.[devKey], max) && r.developerFields![devKey] > 0) dev++;
   }
   return std === 0 && dev === 0 ? null : dev > std ? "dev" : "power";
 }
 
+type Messages = ReturnType<Decoder["read"]>["messages"];
+interface Leg { session: SessionMesg; /** The session's place in the file. */ index: number; from: number; to: number; sport: Discipline | null }
+
+const sportOfMesg = (m: { sport?: unknown; subSport?: unknown } | undefined): Discipline | null => (m?.sport == null ? null : disciplineOf(typeKeyOf(m.sport, m.subSport)));
+
+/** The legs of a multisport file, in order, transitions left out. Each lasts until the next session starts, so what falls on the border has one owner. */
+function legsOf(messages: Messages): Leg[] {
+  const all = ((messages.sessionMesgs ?? []) as SessionMesg[]).map((session, index) => ({ session, index })).filter((x) => x.session.startTime)
+    .sort((a, b) => a.session.startTime!.getTime() - b.session.startTime!.getTime());
+  return all.map((x, i) => ({ ...x, from: x.session.startTime!.getTime(), to: all[i + 1]?.session.startTime!.getTime() ?? Infinity, sport: sportOfMesg(x.session) }))
+    .filter((x) => x.session.sport !== "transition");
+}
+/** Several sessions of one sport are one activity, as before; only different sports make legs. */
+const isMultisport = (legs: Leg[]) => new Set(legs.map((l) => l.session.sport)).size > 1;
+
+/** The leg an activity is: its sport, the nearest start when the sport comes twice. The first leg when none fits. */
+function legFor(messages: Messages, hint: FitHint): Leg | null {
+  const legs = legsOf(messages);
+  if (!isMultisport(legs)) return null;
+  const same = legs.filter((l) => l.sport === hint.sport);
+  const want = hint.startLocal ? Date.parse(`${hint.startLocal.replace(" ", "T")}Z`) : NaN;
+  if (same.length < 2 || !Number.isFinite(want)) return same[0] ?? legs[0];
+  const offset = utcOffset(messages);
+  // Without the file's own offset only the minutes within a quarter are comparable: every time zone is a whole number of quarters.
+  const off = (l: Leg) => {
+    const d = l.from + (offset ?? 0) * 1000 - want;
+    return offset != null ? Math.abs(d) : Math.abs(d - Math.round(d / 900_000) * 900_000);
+  };
+  return same.reduce((a, b) => (off(b) < off(a) ? b : a));
+}
+
+/** Parse at most this many metres per second as a speed on a bike or in water: above it is a sensor fault. */
+const MAX_SPEED = 45;
+
 /**
  * Parse once on sync into laps + a ~5 s stream (D25). `gap: true` also reads Garmin's grade-adjusted
  * speed, for step detection's on-demand parse (shared/streamsteps.ts); it is never stored.
+ * `hint` says which activity the file is read for: it picks the leg of a multisport file and the sport when the file doesn't
+ * say. Without one, a multisport file is read whole, as a run.
  */
-export function parseFit(bytes: Uint8Array, bucket = 5, opts: { gap?: boolean } = {}): ProviderDetail {
+export function parseFit(bytes: Uint8Array, bucket = 5, opts: { gap?: boolean; hint?: FitHint | null } = {}): ProviderDetail {
   const fit = extractFit(bytes);
   const decoder = new Decoder(FitStream.fromByteArray(Array.from(fit)));
   if (!decoder.isFIT()) throw new Error("not a FIT file");
   const { messages, errors } = decoder.read(opts.gap ? { includeUnknownData: true } : undefined);
-  if (errors.length && !messages?.recordMesgs?.length) throw new Error(`FIT decode failed: ${String(errors[0])}`);
 
-  const records = ((messages.recordMesgs ?? []) as RecordMesg[]).filter((r) => r.timestamp);
-  const t0 = records[0]?.timestamp!.getTime() ?? null;
+  const leg = opts.hint ? legFor(messages, opts.hint) : null;
+  const inLeg = (d: Date | undefined) => !leg || (d != null && d.getTime() >= leg.from && d.getTime() < leg.to);
+  const sessions = (messages.sessionMesgs ?? []) as SessionMesg[];
+  const session = leg?.session ?? sessions[0] ?? null;
+  const lapMesgs = ((messages.lapMesgs ?? []) as LapMesg[]).filter((l) => inLeg(l.startTime));
+  const lengthMesgs = ((messages.lengthMesgs ?? []) as LengthMesg[]).filter((l) => inLeg(l.startTime));
+  const sport: Discipline = opts.hint?.sport ?? (isMultisport(legsOf(messages)) ? null : session ? sportOfMesg(session) : sportOfMesg(lapMesgs[0])) ?? "run";
+  const run = sport === "run", bike = sport === "bike", swim = sport === "swim";
+
+  // A cut-off file: a ride or a swim is still worth its laps or lengths.
+  if (errors.length && !messages?.recordMesgs?.length && (run || (!lapMesgs.length && !lengthMesgs.length))) throw new Error(`FIT decode failed: ${String(errors[0])}`);
+
+  const records = ((messages.recordMesgs ?? []) as RecordMesg[]).filter((r) => r.timestamp && inLeg(r.timestamp));
+  let t0: number | null = records[0]?.timestamp!.getTime() ?? null;
+  // A pool swim's first record can come as late as the end of the first length, or never.
+  if (swim) {
+    const starts = [session?.startTime, records[0]?.timestamp, lengthMesgs.find((l) => l.startTime)?.startTime].filter((d) => d != null).map((d) => d.getTime());
+    t0 = starts.length ? Math.min(...starts) : null;
+  }
   const devKey = devPowerKey(messages.fieldDescriptionMesgs as Parameters<typeof devPowerKey>[0]);
-  const pSource = powerSource(records, devKey);
+  const maxW = bike ? MAX_BIKE_POWER : MAX_POWER;
+  let pSource = swim ? null : powerSource(records, devKey, maxW);
+  // A developer field named Power is a running pod's idea; on a bike the meter's own field goes first.
+  if (bike && pSource === "dev" && powerSource(records, null, maxW)) pSource = "power";
+  const powerAt = (r: RecordMesg): number | null => {
+    const v = pSource === "dev" ? r.developerFields?.[devKey!] : pSource ? r.power : null;
+    return validPower(v, maxW) ? v : null;
+  };
+  const cadenceOf = run ? stepsPerMinute : perMinute;
 
-  const laps: Lap[] = ((messages.lapMesgs ?? []) as LapMesg[]).map((l, index) => ({
-    index,
-    distanceM: l.totalDistance ?? 0,
-    durationS: l.totalTimerTime ?? l.totalElapsedTime ?? 0,
-    avgHr: l.avgHeartRate ?? null,
-    startS: t0 != null && l.startTime ? Math.max(0, Math.round((l.startTime.getTime() - t0) / 1000)) : null,
-    trigger: l.lapTrigger ? (TRIGGERS[l.lapTrigger] ?? "other") : null,
-    maxHr: l.maxHeartRate ?? null,
-    cadence: stepsPerMinute(l.avgRunningCadence ?? l.avgCadence, l.avgFractionalCadence),
-    elevGain: round(l.totalAscent),
-    elevLoss: round(l.totalDescent),
-  }));
+  let extras: SwimExtras | null = null;
+  if (swim) {
+    // Whatever is odd about the lengths, the laps, the curve and the file are still worth keeping.
+    try { extras = swimExtras(lengthMesgs, lapMesgs, session, t0); } catch (e) { console.warn(`swim lengths: ${(e as Error).message}`); }
+  }
+
+  const laps: Lap[] = lapMesgs.map((l, index) => {
+    const startS = t0 != null && l.startTime ? Math.max(0, Math.round((l.startTime.getTime() - t0) / 1000)) : null;
+    const trigger = l.lapTrigger ? (TRIGGERS[l.lapTrigger] ?? "other") : null;
+    if (!run) {
+      const lap: Lap = {
+        index, distanceM: numIn(l.totalDistance, 0, 2_000_000) ?? 0, durationS: numIn(l.totalTimerTime, 0, 1e6) ?? numIn(l.totalElapsedTime, 0, 1e6) ?? 0,
+        avgHr: numIn(l.avgHeartRate, 20, 250), startS, trigger, maxHr: numIn(l.maxHeartRate, 20, 250),
+        cadence: perMinute((swim ? l.avgSwimmingCadence : undefined) ?? l.avgCadence, l.avgFractionalCadence),
+        elevGain: round(numIn(l.totalAscent, 0, 20_000) ?? undefined), elevLoss: round(numIn(l.totalDescent, 0, 20_000) ?? undefined),
+      };
+      return swim ? { ...lap, ...extras?.laps[index] } : { ...lap, ...lapPower(l, records, powerAt) };
+    }
+    return {
+      index,
+      distanceM: l.totalDistance ?? 0,
+      durationS: l.totalTimerTime ?? l.totalElapsedTime ?? 0,
+      avgHr: l.avgHeartRate ?? null,
+      startS,
+      trigger,
+      maxHr: l.maxHeartRate ?? null,
+      cadence: stepsPerMinute(l.avgRunningCadence ?? l.avgCadence, l.avgFractionalCadence),
+      elevGain: round(l.totalAscent),
+      elevLoss: round(l.totalDescent),
+    };
+  });
 
   let stream: Stream | null = null;
   if (records.length && t0 != null) {
@@ -112,14 +201,16 @@ export function parseFit(bytes: Uint8Array, bucket = 5, opts: { gap?: boolean } 
     for (const r of records) {
       const k = Math.floor((r.timestamp!.getTime() - t0) / 1000 / bucket) * bucket;
       const b = buckets.get(k) ?? { hr: [], sp: [], alt: [], cad: [], gap: [], pw: [] };
-      if (r.heartRate != null) b.hr.push(r.heartRate);
-      const sp = r.enhancedSpeed ?? r.speed;
+      const hr = run ? r.heartRate : numIn(r.heartRate, 20, 250);
+      if (hr != null) b.hr.push(hr);
+      const sp = run ? r.enhancedSpeed ?? r.speed : numIn(r.enhancedSpeed ?? r.speed, 0, MAX_SPEED);
       if (sp != null) b.sp.push(sp);
-      if (opts.gap) { const g = gapSpeed(r, sp); if (g != null) b.gap.push(g); }
-      const alt = r.enhancedAltitude ?? r.altitude;
+      if (opts.gap && run) { const g = gapSpeed(r, sp ?? undefined); if (g != null) b.gap.push(g); }
+      const alt = run ? r.enhancedAltitude ?? r.altitude : numIn(r.enhancedAltitude ?? r.altitude, -500, 9000);
       if (alt != null) b.alt.push(alt);
-      if (pSource) { const pw = pSource === "dev" ? r.developerFields?.[devKey!] : r.power; if (validPower(pw)) b.pw.push(pw); }
-      const cad = stepsPerMinute(r.cadence, r.fractionalCadence);
+      const pw = powerAt(r);
+      if (pw != null) b.pw.push(pw);
+      const cad = cadenceOf(r.cadence, r.fractionalCadence);
       if (cad != null) b.cad.push(cad);
       buckets.set(k, b);
     }
@@ -135,7 +226,32 @@ export function parseFit(bytes: Uint8Array, bucket = 5, opts: { gap?: boolean } 
     if (pSource) stream.power = keys.map((k) => avg(buckets.get(k)!.pw, 0));
     if (opts.gap && keys.some((k) => buckets.get(k)!.gap.length)) stream.gap = keys.map((k) => avg(buckets.get(k)!.gap, 2));
   }
-  return { laps, stream, fit };
+  if (extras?.speedAt) {
+    // In a pool the records' own speed is one value a length, and it lags; the lengths know when each one was swum.
+    if (stream?.hr.some((v) => v != null)) stream.speed = stream.t.map(extras.speedAt);
+    else stream = streamFromLengths(extras, bucket) ?? stream;
+  }
+  return { laps, stream, fit, ...(swim ? { swim: extras?.swim ?? null } : {}), ...(bike && !pSource ? sessionPower(session) : {}) };
+}
+
+/** A ride's watts in one lap: the watch's own figures, and what the records give where it has none. */
+function lapPower(l: LapMesg, records: RecordMesg[], powerAt: (r: RecordMesg) => number | null): Pick<Lap, "avgPower" | "normPower" | "maxPower"> {
+  let avgPower = numIn(l.avgPower, 0, MAX_BIKE_POWER), normPower = numIn(l.normalizedPower, 0, MAX_BIKE_POWER), maxPower = numIn(l.maxPower, 0, MAX_BIKE_POWER);
+  const secs = l.totalElapsedTime ?? l.totalTimerTime;
+  if ((avgPower == null || normPower == null || maxPower == null) && l.startTime && secs) {
+    const from = l.startTime.getTime(), mine = records.filter((r) => r.timestamp!.getTime() >= from && r.timestamp!.getTime() < from + secs * 1000);
+    const power = mine.map(powerAt), none = mine.map(() => null);
+    const ps = powerStats({ t: mine.map((r) => (r.timestamp!.getTime() - from) / 1000), hr: none, speed: none, alt: none, power }, MAX_BIKE_POWER);
+    avgPower ??= ps?.avg ?? null; normPower ??= ps?.np ?? null;
+    if (ps) maxPower ??= power.reduce<number>((a, w) => Math.max(a, w ?? 0), 0);
+  }
+  return { ...(avgPower != null ? { avgPower } : {}), ...(normPower != null ? { normPower } : {}), ...(maxPower != null ? { maxPower } : {}) };
+}
+
+/** The watch's totals for a ride whose records carry no watts. */
+function sessionPower(s: SessionMesg | null): Pick<ProviderDetail, "power"> {
+  const avg = numIn(s?.avgPower, 1, MAX_BIKE_POWER);
+  return avg == null ? {} : { power: { avg: Math.round(avg), np: round(numIn(s?.normalizedPower, 1, MAX_BIKE_POWER) ?? undefined) } };
 }
 
 interface TimeInZoneMesg { referenceMesg?: string; hrZoneHighBoundary?: number[] | number; maxHeartRate?: number; thresholdHeartRate?: number }
@@ -167,12 +283,23 @@ interface SessionMesg {
   startPositionLat?: number; startPositionLong?: number;
   startTime?: Date; timestamp?: Date; totalTimerTime?: number; totalElapsedTime?: number; totalDistance?: number;
   avgHeartRate?: number; maxHeartRate?: number; totalAscent?: number; sport?: string | number; subSport?: string | number;
+  avgPower?: number; normalizedPower?: number; totalMovingTime?: number; poolLength?: number; poolLengthUnit?: string | number; numActiveLengths?: number;
 }
 interface ActivityMesg { timestamp?: Date; localTimestamp?: number }
-interface TimeInZoneTimesMesg { referenceMesg?: string; timeInHrZone?: number[] | number }
+interface TimeInZoneTimesMesg { referenceMesg?: string; referenceIndex?: number; timeInHrZone?: number[] | number }
 
 /** Seconds between the Unix epoch and FIT's (1989-12-31T00:00:00Z); local_date_time fields count from FIT's. */
 const FIT_EPOCH_S = 631065600;
+
+/** Seconds the watch's local time was ahead of UTC, to the quarter; null when the file doesn't say. */
+function utcOffset(messages: Messages): number | null {
+  const act = ((messages.activityMesgs ?? []) as ActivityMesg[])[0];
+  const offset = act?.timestamp && act.localTimestamp != null ? Math.round((act.localTimestamp + FIT_EPOCH_S - act.timestamp.getTime() / 1000) / 900) * 900 : null;
+  return offset != null && Math.abs(offset) <= 14 * 3600 ? offset : null;
+}
+
+/** A ride's kind as Garmin names it; the rest are plain "cycling". */
+const RIDES: Record<string, string> = { indoorCycling: "indoor_cycling", spin: "indoor_cycling", virtualActivity: "virtual_ride", mountain: "mountain_biking", gravelCycling: "gravel_cycling", road: "road_biking" };
 
 /** FIT sport and sub-sport as a Garmin Connect type key, so an uploaded run is a run like a synced one. */
 export function typeKeyOf(sport: unknown, subSport: unknown): string {
@@ -183,8 +310,10 @@ export function typeKeyOf(sport: unknown, subSport: unknown): string {
     return runs[sub] ?? "running";
   }
   if (s === "training" && sub === "strengthTraining") return "strength_training";
-  if (s === "cycling" && sub === "indoorCycling") return "indoor_cycling";
+  if (s === "cycling" && RIDES[sub]) return RIDES[sub];
   if (s === "swimming" && sub === "lapSwimming") return "lap_swimming";
+  if (s === "swimming" && sub === "openWater") return "open_water_swimming";
+  if (s === "fitnessEquipment" && (sub === "indoorCycling" || sub === "spin")) return "indoor_cycling";
   if (s === "fitnessEquipment") return sub === "treadmill" ? "treadmill_running" : sub === "indoorRowing" ? "indoor_rowing" : sub === "elliptical" ? "elliptical" : "fitness_equipment";
   return s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 }
@@ -203,25 +332,39 @@ export interface FitSummary {
   zoneSecs: [number, number, number, number, number] | null;
 }
 
-export function fitSummary(bytes: Uint8Array): FitSummary {
+function readSummary(bytes: Uint8Array): Messages {
   const decoder = new Decoder(FitStream.fromByteArray(Array.from(extractFit(bytes))));
   if (!decoder.isFIT()) throw new Error("not a FIT file");
-  const { messages } = decoder.read();
-  const s = ((messages.sessionMesgs ?? []) as SessionMesg[])[0];
-  const records = ((messages.recordMesgs ?? []) as RecordMesg[]).filter((r) => r.timestamp);
+  return decoder.read().messages;
+}
+
+export function fitSummary(bytes: Uint8Array): FitSummary {
+  return summaryOf(readSummary(bytes));
+}
+
+/** One summary per leg of a multisport file, transitions left out; any other file gives its one. */
+export function fitLegs(bytes: Uint8Array): FitSummary[] {
+  const messages = readSummary(bytes), legs = legsOf(messages);
+  return isMultisport(legs) ? legs.map((l) => summaryOf(messages, l)) : [summaryOf(messages)];
+}
+
+function summaryOf(messages: Messages, leg?: Leg): FitSummary {
+  const s = leg?.session ?? ((messages.sessionMesgs ?? []) as SessionMesg[])[0];
+  const records = ((messages.recordMesgs ?? []) as RecordMesg[]).filter((r) => r.timestamp && (!leg || (r.timestamp.getTime() >= leg.from && r.timestamp.getTime() < leg.to)));
+  const lap = ((messages.lapMesgs ?? []) as LapMesg[])[0];
   const start = s?.startTime ?? records[0]?.timestamp;
   if (!start) throw new Error("no start time in the FIT file");
-  const act = ((messages.activityMesgs ?? []) as ActivityMesg[])[0];
-  const offset = act?.timestamp && act.localTimestamp != null ? Math.round((act.localTimestamp + FIT_EPOCH_S - act.timestamp.getTime() / 1000) / 900) * 900 : null;
-  const tiz = ((messages.timeInZoneMesgs ?? []) as TimeInZoneTimesMesg[]).find((m) => m.referenceMesg === "session" && Array.isArray(m.timeInHrZone));
+  const tiz = ((messages.timeInZoneMesgs ?? []) as TimeInZoneTimesMesg[]).find((m) => m.referenceMesg === "session" && Array.isArray(m.timeInHrZone) && (!leg || m.referenceIndex === leg.index));
   // timeInHrZone runs from zone 0 (below zone 1) up, like the boundaries above.
   const tz = tiz?.timeInHrZone as number[] | undefined;
   const zoneSecs = tz && tz.length >= 6 ? (tz.slice(1, 6).map((v) => Math.round(v ?? 0)) as FitSummary["zoneSecs"]) : null;
   const lastT = records.at(-1)?.timestamp?.getTime();
+  // A file cut off before its session still says on its laps that it was a ride or a swim.
+  const kind = !s && lap && ["bike", "swim"].includes(sportOfMesg(lap) ?? "") ? lap : s;
   return {
     startMs: start.getTime(),
-    utcOffsetS: offset != null && Math.abs(offset) <= 14 * 3600 ? offset : null,
-    typeKey: typeKeyOf(s?.sport, s?.subSport),
+    utcOffsetS: utcOffset(messages),
+    typeKey: typeKeyOf(kind?.sport, kind?.subSport),
     distanceM: s?.totalDistance ?? 0,
     durationS: s?.totalTimerTime ?? s?.totalElapsedTime ?? (lastT ? (lastT - start.getTime()) / 1000 : 0),
     avgHr: s?.avgHeartRate ?? null,

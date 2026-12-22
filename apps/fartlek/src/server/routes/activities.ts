@@ -11,9 +11,10 @@ import { addDays } from "../../shared/dates";
 import { runKcal, weightOn } from "../../shared/kcal";
 import { DETAIL_VERSION, garminProviderFor } from "../sync";
 import { importFit, MAX_FIT_BYTES } from "../fitimport";
+import { fitHintOf } from "../fithint";
 import { importAppleDays, importAppleWorkouts, MAX_APPLE_BATCH, MAX_APPLE_DAYS } from "../appleimport";
 import { ensureWeather, getWeather } from "../weather";
-import { effortsOfRun, listDistanceEfforts, listRunSummaries } from "../efforts";
+import { effortsOfRun, ensureBikeEfforts, listDistanceEfforts, listRunSummaries } from "../efforts";
 import { activityReserve } from "../performance";
 import { longestOf, pbsOf } from "../../shared/runchanges";
 import * as shoes from "../shoes";
@@ -301,7 +302,7 @@ export function activityRoutes(db: Db, config: Config) {
       const provider = a.id.startsWith("garmin:") ? garminProviderFor(db, config, userId) : null;
       if (provider) {
         try {
-          const d = await provider.detail(a.id);
+          const d = await provider.detail(a.id, fitHintOf(db, userId, a.id));
           repo.saveDetail(db, userId, a.id, d, DETAIL_VERSION);
         } catch (e) {
           return c.json({ error: `Could not download laps: ${(e as Error).message}` }, 424);
@@ -319,8 +320,9 @@ export function activityRoutes(db: Db, config: Config) {
     const provider = garminProviderFor(db, config, userId);
     if (!provider || !a.id.startsWith("garmin:")) return c.json({ error: "No Garmin connection for this activity" }, 400);
     try {
-      const d = await provider.detail(a.id);
+      const d = await provider.detail(a.id, fitHintOf(db, userId, a.id));
       repo.saveDetail(db, userId, a.id, d, DETAIL_VERSION);
+      ensureBikeEfforts(db, userId, 1000);
       return c.json({ ok: true });
     } catch (e) {
       return c.json({ error: (e as Error).message }, 424);

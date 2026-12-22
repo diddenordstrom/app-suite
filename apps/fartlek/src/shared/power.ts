@@ -10,15 +10,17 @@ import type { PowerSettings, PowerZoneBounds, Stream } from "./types";
 
 /** Above this a watt value is a sensor spike, not running. */
 export const MAX_POWER = 1500;
+/** The same on a bike, where a sprint passes a runner's limit. Given as `max` to the functions below; without it they read a run. */
+export const MAX_BIKE_POWER = 2500;
 /** A gap between samples longer than this is a pause: it adds no time (as in best efforts). */
 const PAUSE_S = 15;
 /** Normalized power's rolling window. */
 const NP_WINDOW_S = 30;
 
-const validWatts = (v: number | null | undefined): v is number => v != null && v > 0 && v <= MAX_POWER;
+const validWatts = (v: number | null | undefined, max = MAX_POWER): v is number => v != null && v > 0 && v <= max;
 
 /** Whether a stream carries power for at least some of its samples. */
-export const hasPower = (s: Stream | null | undefined): boolean => !!s?.power?.some(validWatts);
+export const hasPower = (s: Stream | null | undefined, max = MAX_POWER): boolean => !!s?.power?.some((w) => validWatts(w, max));
 
 export interface PowerEffort { durationS: number; watts: number; startS: number }
 
@@ -26,8 +28,8 @@ export interface PowerEffort { durationS: number; watts: number; startS: number 
  * Best average power per duration in one stream, over moving time (pauses add none), each window scaled to exactly its
  * duration like the pace efforts. Empty without power.
  */
-export function extractPowerEfforts(stream: Stream | null, durations: readonly number[] = EFFORT_DURATIONS): PowerEffort[] {
-  if (!stream || stream.t.length < 2 || !hasPower(stream)) return [];
+export function extractPowerEfforts(stream: Stream | null, durations: readonly number[] = EFFORT_DURATIONS, max = MAX_POWER): PowerEffort[] {
+  if (!stream || stream.t.length < 2 || !hasPower(stream, max)) return [];
   const n = stream.t.length;
   const T = new Float64Array(n), E = new Float64Array(n);
   for (let i = 1; i < n; i++) {
@@ -35,7 +37,7 @@ export function extractPowerEfforts(stream: Stream | null, durations: readonly n
     const moving = dt > 0 && dt <= PAUSE_S ? dt : 0;
     T[i] = T[i - 1] + moving;
     const p = stream.power![i - 1];
-    E[i] = E[i - 1] + moving * (validWatts(p) ? p : 0);
+    E[i] = E[i - 1] + moving * (validWatts(p, max) ? p : 0);
   }
   const out: PowerEffort[] = [];
   for (const w of durations) {
@@ -59,8 +61,8 @@ export interface PowerStats { /** Average over moving time with power, W. */ avg
  * Average and normalized power of a run: a 30 s rolling mean of the power, to the fourth power, averaged, fourth root
  * (Coggan). Null without power. A run shorter than the window has NP = average.
  */
-export function powerStats(stream: Stream | null): PowerStats | null {
-  if (!stream || !hasPower(stream)) return null;
+export function powerStats(stream: Stream | null, max = MAX_POWER): PowerStats | null {
+  if (!stream || !hasPower(stream, max)) return null;
   // One value per moving second (a sample stands for the gap to the next one, as everywhere in zones).
   const secs: number[] = [];
   for (let i = 0; i < stream.t.length; i++) {
@@ -68,7 +70,7 @@ export function powerStats(stream: Stream | null): PowerStats | null {
     if (p == null) continue;
     const dt = i + 1 < stream.t.length ? stream.t[i + 1] - stream.t[i] : 1;
     if (!(dt > 0) || dt > PAUSE_S) continue;
-    const w = validWatts(p) ? p : 0;
+    const w = validWatts(p, max) ? p : 0;
     for (let k = 0; k < Math.max(1, Math.round(dt)); k++) secs.push(w);
   }
   if (!secs.length) return null;
@@ -201,12 +203,12 @@ export function powerZoneOf(watts: number, b: PowerZoneBounds): number {
 }
 
 /** Seconds in each power zone of one run; samples without power, or with none flowing (0 W), count in no zone. */
-export function powerZoneSecs(s: Stream, b: PowerZoneBounds): ZoneSecs {
+export function powerZoneSecs(s: Stream, b: PowerZoneBounds, max = MAX_POWER): ZoneSecs {
   const out: ZoneSecs = [0, 0, 0, 0, 0];
   if (!s.power) return out;
   s.t.forEach((_, i) => {
     const p = s.power![i];
-    if (!validWatts(p)) return;
+    if (!validWatts(p, max)) return;
     out[powerZoneOf(p, b)] += sampleSecs(s.t, i);
   });
   return out;
