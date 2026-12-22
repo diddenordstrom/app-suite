@@ -203,6 +203,16 @@ export const powerEfforts = sqliteTable("power_efforts", {
   startS: integer("start_s").notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.activityId, t.durationS] }), index("power_efforts_user_date").on(t.userId, t.date)]);
 
+/** The highest average heart rate per duration in one run (shared/hrcurve.ts `extractHrEfforts`), extracted with `best_efforts`. */
+export const hrEfforts = sqliteTable("hr_efforts", {
+  userId: userRef(),
+  activityId: text("activity_id").notNull(),
+  date: text("date").notNull(),
+  durationS: integer("duration_s").notNull(),
+  bpm: real("bpm").notNull(),
+  startS: integer("start_s").notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.activityId, t.durationS] }), index("hr_efforts_user_date").on(t.userId, t.date)]);
+
 /**
  * The fastest time per distance in one run (shared/bestefforts.ts `extractDistanceEfforts`): the real time from the
  * recorded speed, and the grade-adjusted one when the stream has GAP. Extracted with `best_efforts`, from the same read.

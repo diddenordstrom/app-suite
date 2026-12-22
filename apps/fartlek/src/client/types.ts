@@ -102,7 +102,8 @@ export interface ActivityDetail {
   laps: (Lap & { pace: number | null; gapPace: number | null; isInterval: boolean; range: "in" | "above" | "below" | null })[];
   estimate: Threshold | null;
   histogram: { bpm: number; secs: number }[];
-  series: { t: number; hr: number | null; pace: number | null; alt: number | null; cad: number | null }[];
+  series: { t: number; hr: number | null; pace: number | null; alt: number | null; cad: number | null; /** Share left (%) of the reserve above critical speed or power. */ res?: number | null }[];
+  reserve: (import("@/shared/reserve").ReserveLimit & Pick<import("@/shared/reserve").Reserve, "low" | "overdrawn">) | null;
   avgCadence: number | null;
   pain: PainEntry[];
   suggestedThreshold: boolean;
@@ -149,6 +150,7 @@ export interface TrendsData {
   /** The bid for the next race, null without a race ahead (docs/decisions/fartlek-race-bid-reveal.md). */
   bid: { race: { id: number; name: string; date: string; distanceKm: number } | null; raceKey: string | null; items: { key: string; distanceKm: number; seconds: number; history: { date: string; seconds: number | null }[] }[] } | null;
   best: BestEffortsData;
+  hrCurve: import("./hrcurve").HrCurveData;
   vo2max: Vo2maxData;
   log: { fuel: FuelRow[]; fuelAdvice: FuelAdvice; durability: DurabilityRow[] };
   pain: { trends: AreaTrend[]; entries: PainEntry[] };

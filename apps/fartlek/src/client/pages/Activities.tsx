@@ -8,7 +8,7 @@ import { peek, setData } from "../cache";
 import { useFmt, useSettings } from "../prefs";
 import { ActivityListSkeleton, ActivitySkeleton } from "../skeletons";
 import { fmtKg } from "../gymlog";
-import { Badge, BarChart, BusyButton, Button, Card, cn, CardTitle, EmptyState, ErrorText, Field, Input, Select, Spinner, Stat, Textarea } from "../ui";
+import { Badge, BarChart, BusyButton, Button, Card, cn, CardTitle, EmptyState, ErrorText, Field, InfoTip, Input, Select, Spinner, Stat, Textarea } from "../ui";
 import { EasyBadge, activityTypeName, fmtDay, painArea } from "../bits";
 import { locale, t } from "../i18n";
 import type { ActivityDetail, ActivityRow } from "../types";
@@ -281,6 +281,7 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
               <button type="button" className="shrink-0 text-muted-foreground" aria-label={t("effort.clear")} onClick={() => setParams({}, { replace: true })}>✕</button>
             </p>
           )}
+          {data.reserve && <ReserveLine reserve={data.reserve} />}
           <Curves series={data.series} bands={[...stepBands(data.planned?.match), ...(mark ? [{ from: mark.from, to: mark.to, pace: null, highlight: true }] : [])]} />
         </Card>
       )}
@@ -499,5 +500,18 @@ function GymSessionCard({ session }: { session: NonNullable<ActivityDetail["gymS
         ))}
       </ul>
     </Card>
+  );
+}
+
+/** What the run took out of the reserve above critical speed or power (docs/decisions/fartlek-reserve-and-hr-curve.md). */
+function ReserveLine({ reserve: r }: { reserve: NonNullable<ActivityDetail["reserve"]> }) {
+  const fmt = useFmt();
+  const critical = r.kind === "power" ? `${Math.round(r.critical)} W` : fmt.pace(1000 / r.critical);
+  const full = r.kind === "power" ? `W′ ${(r.full / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} kJ` : `D′ ${Math.round(r.full)} m`;
+  return (
+    <p className="mb-3 text-sm">
+      {r.overdrawn ? t(`reserve.over.${r.kind}`, { critical }) : t("reserve.low", { pct: r.low.pct, at: fmtDuration(r.low.t) })}
+      <InfoTip label={t("reserve.label")} className="ml-1 align-middle">{t(`reserve.info.${r.kind}`, { critical, full })}</InfoTip>
+    </p>
   );
 }

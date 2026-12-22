@@ -1,15 +1,19 @@
 import * as repo from "./repo";
-import type { Ctx } from "./analysis";
-import { ensureEfforts, listDistanceEfforts, listEfforts, listRunSummaries } from "./efforts";
+import { cpOn, type Ctx } from "./analysis";
+import { ensureEfforts, listDistanceEfforts, listEfforts, listHrEfforts, listRunSummaries } from "./efforts";
 import { addDays, weekStartOf, type ISODate } from "../shared/dates";
 import { blockEnd } from "../shared/blocks";
 import {
-  AUTO_WINDOW_DAYS, autoCriticalSpeed, bestCurve, chooseCs, comparePeriods, distanceBests, predictRace, predictionHistory, rollingPeriods, trainingContext,
+  AUTO_WINDOW_DAYS, LOW_D_PRIME_M, autoCriticalSpeed, bestCurve, chooseCs, comparePeriods, distanceBests, predictRace, predictionHistory, rollingPeriods, trainingContext,
   type ComparePeriods, type CsTestLike, type CurvePoint, type DatedEffort, type Estimate, type RunSummary, type TrainingContext,
 } from "../shared/bestefforts";
 import { trendPerStep } from "../shared/racemodels";
 import { RACE_DISTANCES } from "../shared/fromrace";
-import type { Race } from "../shared/types";
+import { bestHrCurve } from "../shared/hrcurve";
+import { hasPower } from "../shared/power";
+import { LOW_W_PRIME_J, runReserve, type Reserve, type ReserveLimit } from "../shared/reserve";
+import { thresholdOn } from "../shared/threshold";
+import type { Activity, Race, Stream } from "../shared/types";
 
 /** How many weeks back the prediction line goes. */
 export const PREDICTION_WEEKS = 26;
@@ -58,6 +62,43 @@ export function bestEffortsView(ctx: Ctx, d: PerfData) {
     /** The newest test that lost to the automatic estimate, so the card can say why it isn't used. */
     olderTest: chosen?.source === "auto" ? d.tests.filter((x) => x.date <= ctx.today).at(-1) ?? null : null,
   };
+}
+
+/** The heart-rate curve for Utveckling: the last 84 days and all time, beside the threshold and max heart rate it can be checked against. */
+export function hrCurveView(ctx: Ctx) {
+  const efforts = listHrEfforts(ctx.db, ctx.userId);
+  return {
+    recent: bestHrCurve(efforts, addDays(ctx.today, -(AUTO_WINDOW_DAYS - 1)), ctx.today),
+    allTime: bestHrCurve(efforts, null, ctx.today),
+    thresholdHr: thresholdOn(ctx.thresholds, ctx.today)?.hr ?? null,
+    maxHr: ctx.settings.maxHr,
+  };
+}
+
+/** A fit this loose doesn't carry a reserve (the same line as critical speed as a key figure). */
+const MIN_FIT_R2 = 0.9;
+
+/**
+ * What a run's reserve is measured against (shared/reserve.ts), as it stood on the run's date: critical power for a runner who counts
+ * load on power, else critical speed. Null while the estimate can't be trusted, so no line is better than a wrong one.
+ */
+function reserveLimit(ctx: Ctx, a: Activity, power: boolean): ReserveLimit | null {
+  if (power) {
+    const cp = cpOn(ctx)(a.date);
+    if (!cp?.wPrimeJ || (cp.source === "auto" && (cp.wPrimeJ < LOW_W_PRIME_J || (cp.r2 ?? 0) < MIN_FIT_R2))) return null;
+    return { kind: "power", critical: cp.cp, full: cp.wPrimeJ };
+  }
+  const c = chooseCs(autoCriticalSpeed(listEfforts(ctx.db, ctx.userId), a.date), repo.listCsTests(ctx.db, ctx.userId), a.date);
+  if (!c?.cs.dPrimeM || (c.source === "auto" && (c.cs.dPrimeM < LOW_D_PRIME_M || (c.cs.r2 ?? 0) < MIN_FIT_R2))) return null;
+  return { kind: "speed", critical: c.cs.csMps, full: c.cs.dPrimeM };
+}
+
+/** How the reserve above critical speed (or power) was spent through a run; null when it was barely touched or can't be told. */
+export function activityReserve(ctx: Ctx, a: Activity, stream: Stream | null): (ReserveLimit & Reserve) | null {
+  if (!a.isRun || !stream) return null;
+  const limit = reserveLimit(ctx, a, ctx.settings.power.loadBasis === "power" && hasPower(stream));
+  const r = limit && runReserve(stream, limit);
+  return limit && r ? { ...limit, ...r } : null;
 }
 
 /** Week ends from `weeks` weeks back up to today (today is the last point). */

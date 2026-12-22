@@ -14,6 +14,7 @@ import { importFit, MAX_FIT_BYTES } from "../fitimport";
 import { importAppleDays, importAppleWorkouts, MAX_APPLE_BATCH, MAX_APPLE_DAYS } from "../appleimport";
 import { ensureWeather, getWeather } from "../weather";
 import { effortsOfRun, listDistanceEfforts, listRunSummaries } from "../efforts";
+import { activityReserve } from "../performance";
 import { longestOf, pbsOf } from "../../shared/runchanges";
 import * as shoes from "../shoes";
 import { afterResult, raceCandidate } from "../races";
@@ -185,6 +186,7 @@ export function activityRoutes(db: Db, config: Config) {
     const ivIdx = new Set(intervalLaps(laps, est?.paceSecPerKm).map((l) => l.index));
     const log = repo.getLog(db, ctx.userId, a.id);
     const weights = repo.listWeights(db, ctx.userId);
+    const reserve = activityReserve(ctx, a, stream);
     const step = stream ? Math.max(1, Math.ceil(stream.t.length / 400)) : 1;
     const row = db.select({ s: t.activities.detailStatus, e: t.activities.detailError }).from(t.activities).where(and(eq(t.activities.userId, ctx.userId), eq(t.activities.id, a.id))).get();
     return c.json({
@@ -205,8 +207,10 @@ export function activityRoutes(db: Db, config: Config) {
       histogram: stream ? hrHistogram(stream) : [],
       series: stream ? stream.t.filter((_, i) => i % step === 0).map((tt, j) => {
         const i = j * step;
-        return { t: tt, hr: stream.hr[i], pace: stream.speed[i] && stream.speed[i]! > 0.5 ? 1000 / stream.speed[i]! : null, alt: stream.alt[i], cad: stream.cad?.[i] ?? null };
+        return { t: tt, hr: stream.hr[i], pace: stream.speed[i] && stream.speed[i]! > 0.5 ? 1000 / stream.speed[i]! : null, alt: stream.alt[i], cad: stream.cad?.[i] ?? null, res: reserve?.pct[i] ?? null };
       }) : [],
+      /** The reserve above critical speed or power (shared/reserve.ts): what it is measured against and its lowest point; `series[].res` is the curve. */
+      reserve: reserve && { kind: reserve.kind, critical: reserve.critical, full: reserve.full, low: reserve.low, overdrawn: reserve.overdrawn },
       avgCadence: avgCadence(stream),
       pain: repo.listPain(db, ctx.userId).filter((p) => p.activityId === a.id),
       suggestedThreshold: suggestThreshold(a, m.easyScore),
