@@ -6,8 +6,9 @@ import type { ISODate } from "./dates";
 
 /* Running, cycling and swimming side by side (docs/decisions/fartlek-triathlon.md): which sport something is, and what counts as key in it. */
 
-/** The discipline of a watch activity type; null for everything that is none of the three. */
+/** The discipline of a watch activity type; null for everything that is none of the three. A swimrun is both, so its distance over its time is neither's pace. */
 export function disciplineOf(typeKey: string): Discipline | null {
+  if (/swim_?run/.test(typeKey)) return null;
   if (isRunType(typeKey)) return "run";
   const s = crossSportOf(typeKey);
   return isTriSport(s) ? s : null;

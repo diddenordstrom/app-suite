@@ -86,3 +86,14 @@ describe("how amounts are written", () => {
     expect([fmtPace100(114), fmtPace100(null), fmtWatts(245.4), fmtWatts(null)].map(plain)).toEqual(["1:54/100 m", "–", "245 W", "–"]);
   });
 });
+
+describe("a swimrun", () => {
+  it("is no swim: it is loaded on heart rate as any other sport, not on a pace that has the running in it", () => {
+    for (const typeKey of ["swimrun", "swim_run"]) {
+      expect(disciplineOf(typeKey)).toBeNull();
+      const a = { typeKey, isRun: false, distanceM: 20_000, durationS: 3 * 3600, avgHr: 145 };
+      const css = { id: 1, sport: "swim" as const, effectiveDate: "2027-01-01", ftp: null, css: 114, hr: null, test: null };
+      expect(activityLoad(a, { id: 1, effectiveDate: "2027-01-01", paceSecPerKm: 287, hr: 169 }, 50, { threshold: css })).toMatchObject({ method: "hrTSS", sport: "other" });
+    }
+  });
+});

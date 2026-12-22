@@ -193,6 +193,8 @@ For the pages that had no mock:
 - **Replacing `isRun` with a sport.** Same reason: large, and nothing a runner notices.
 - **A brick as one session with two parts.** Matching, load and results would all need a second way of working.
 
+- **Swimrun.** A race is swim, bike and run once each, and a brick is two sessions. A swimrun recorded as one activity is loaded on heart rate as any other sport, since its distance over its time is neither sport's pace.
+
 ## Unverified
 
 Built and tested on made-up files, never on a real one:
