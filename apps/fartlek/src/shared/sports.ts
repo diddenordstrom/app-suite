@@ -59,3 +59,6 @@ export const EFFORT_IF: Record<TriSport, Record<Effort, number>> = {
   bike: { easy: 0.65, long: 0.72, threshold: 0.82, intervals: 0.83 },
   swim: { easy: 0.88, long: 0.9, threshold: 0.94, intervals: 0.95 },
 };
+
+/** Middle of zones 1–5 as a share of FTP and of CSS speed. */
+export const ZONE_IF: Record<TriSport, readonly number[]> = { bike: [0.5, 0.65, 0.83, 0.98, 1.12], swim: [0.84, 0.9, 0.96, 1.0, 1.05] };

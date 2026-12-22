@@ -190,7 +190,7 @@ export function activityRoutes(db: Db, config: Config) {
     if (!a) return c.json({ error: "not found" }, 404);
     const sport = sportOn(ctx, a);
     // A ride's average and normalized power are worked out from its file the first time they are asked for.
-    if (sport === "bike") { ensureBikeEfforts(db, ctx.userId, 800); a = repo.getActivity(db, ctx.userId, a.id)!; }
+    if (sport === "bike") { ensureBikeEfforts(db, ctx.userId, 800, a.id); a = repo.getActivity(db, ctx.userId, a.id)!; }
     const brick = brickLink(ctx, a);
     const m = runMetrics(ctx, a);
     const stream = a.hasDetail ? repo.getStream(db, ctx.userId, a.id) : null;

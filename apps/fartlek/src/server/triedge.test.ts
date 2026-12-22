@@ -10,6 +10,11 @@ import { FIXTURE_START, poolFit, rideFit } from "./fitfixtures";
 import { parseFit } from "./providers/fit";
 import type { Provider, ProviderActivity } from "./providers/types";
 import { syncProvider } from "./sync";
+import { feedEvents } from "./calendar";
+import { ensureBikeEfforts, listPowerEfforts } from "./efforts";
+import { simInputFromUser } from "./compare";
+import { ctxFor } from "./analysis";
+import { brickFirsts } from "../shared/plannerview";
 import { parseSteps, stepsText } from "../shared/steps";
 import { swimPaceZones, swimZoneSecs } from "../shared/sportzones";
 import type { TriSport } from "../shared/types";
@@ -94,6 +99,31 @@ describe("a source or a type that changes", () => {
     expect(laps[0].avgPower).toBeGreaterThan(0);
   });
 
+  it("takes a ride's watts out of the bests when it turns out to be a hike", async () => {
+    const { db } = await setup();
+    let typeKey = "cycling";
+    const garmin = source("garmin", () => [activity("garmin:1", typeKey)], () => rideFit());
+    await sync(db, garmin);
+    ensureBikeEfforts(db, 1);
+    expect(listPowerEfforts(db, 1, "bike").length).toBeGreaterThan(0);
+    typeKey = "hiking";
+    await sync(db, garmin);
+    expect(listPowerEfforts(db, 1, "bike")).toEqual([]);
+  });
+
+  it("counts a try only when the file is the trouble, not when the source is down", async () => {
+    const { db } = await setup(["bike"]);
+    let down: Error | null = Object.assign(new Error("HTTP 503"), { status: 503 }), asked = 0;
+    const garmin = source("garmin", () => [activity("garmin:1", "cycling")], () => { asked++; if (down) throw down; return rideFit(); });
+    for (let i = 0; i < 5; i++) await sync(db, garmin);
+    down = new TypeError("fetch failed");
+    await sync(db, garmin);
+    down = null;
+    await sync(db, garmin);
+    expect(asked).toBe(7);
+    expect(repo.getActivity(db, 1, "garmin:1")!.hasDetail).toBe(true);
+  });
+
   it("drops the pool and the time swum from a swim that turns out to be a run", async () => {
     const { db } = await setup();
     let typeKey = "lap_swimming";
@@ -126,4 +156,32 @@ describe("amounts on an edge", () => {
     const lengths = [{ startS: 0, durationS: 29, active: true, lap: 0, stroke: null, strokes: null }]; // 1:56, a bound at a CSS of 1:54
     expect(swimZoneSecs({ poolM: 25, lengths }, swimPaceZones(114))).toEqual([0, 0, 29, 0, 0]);
   });
+});
+
+describe("a brick", () => {
+  const plan = async () => {
+    const x = await setup(), date = ctxFor(x.db, 1).today;
+    const add = async (b: Record<string, unknown>) => (await (await x.post("/workouts", { date, ...b })).json()) as { id: number };
+    const ride = await add({ type: "cross", sport: "bike", effort: "long", durationMin: 90 });
+    return { ...x, add, date, ride, run: await add({ type: "easy", distanceKm: 5, brickOf: ride.id }) };
+  };
+  it("offers the ride it already follows, also when another comes later the same day", async () => {
+    const { db, add, date, ride, run } = await plan();
+    await add({ type: "cross", sport: "bike", effort: "easy", durationMin: 30, slot: "pm" });
+    const day = repo.listWorkouts(db, 1, date, date);
+    expect(brickFirsts(day.find((w) => w.id === run.id)!, day).map((w) => w.id)).toEqual([ride.id]);
+  });
+  it("is not named in the calendar while the ride is skipped", async () => {
+    const { db, post, ride, run } = await plan();
+    const text = () => feedEvents(db, 1, "en", "http://x.test").find((e) => e.uid.startsWith(`workout-${run.id}@`))!.description;
+    expect(text()).toMatch(/brick/i);
+    await post(`/workouts/${ride.id}`, { status: "skipped" }, "PATCH");
+    expect(text()).not.toMatch(/brick/i);
+  });
+});
+
+it("bike and swim days take no run day in Compare either", async () => {
+  const { db } = await setup();
+  repo.saveSettings(db, 1, { ...repo.getSettings(db, 1), crossDays: [{ day: 2, min: 60, sport: "bike" }, { day: 3, min: 45, sport: "swim" }, { day: 5, min: 30 }] });
+  expect(simInputFromUser(ctxFor(db, 1)).crossDays).toEqual([{ day: 5, min: 30 }]);
 });

@@ -130,3 +130,15 @@ describe("a swim against its steps", () => {
     expect(m.steps[1]).toMatchObject({ pace100: 113, status: "unjudged", judge: null });
   });
 });
+
+it("a swim cut short leaves the last reps unswum, not the cool-down cut up into them", () => {
+  const steps = parseSteps("400 m lugnt, 8x100 m @css / 20 s vila, 200 m lugnt", "metric", "swim").steps!;
+  const reps = (n: number) => Array.from({ length: n }, (): [number, number][] => [[100, 114], [0, 20]]).flat();
+  for (const n of [5, 6, 7]) {
+    const { laps, swim } = swum([[400, 508], [0, 40], ...reps(n), [200, 254]]);
+    const m = matchSteps(steps, laps, null, SWIM, [], swim) as StepMatch;
+    expect(m.steps.filter((x) => x.flat.role === "work").map((x) => x.status)).toEqual([...Array(n).fill("in"), ...Array(8 - n).fill("missing")]);
+    expect(m.steps.at(-1)).toMatchObject({ distanceM: 200 });
+    expect(verdictOf(m)).not.toBe("easy");
+  }
+});

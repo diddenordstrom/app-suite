@@ -6,6 +6,7 @@ import { createCipher } from "@homelab/server-kit";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import * as t from "./db/schema";
+import * as repo from "./repo";
 import { ctxFor, weekSummaries } from "./analysis";
 import { body, router } from "./routes/util";
 import { addDays } from "../shared/dates";
@@ -92,6 +93,7 @@ export function feedEvents(db: Db, userId: number, lang: StepLang, publicUrl: st
 
   const workouts = db.select().from(t.workouts)
     .where(and(eq(t.workouts.userId, userId), gte(t.workouts.date, from), lte(t.workouts.date, to), eq(t.workouts.status, "planned"))).all();
+  const bricks = new Set(repo.listWorkouts(db, userId, from, to).filter((w) => w.brickOf != null).map((w) => w.id)); // only links that hold
   for (const w of workouts) {
     const type = w.type as WorkoutType;
     // A race session on a race's day is that race, which already has its event.
@@ -106,7 +108,7 @@ export function feedEvents(db: Db, userId: number, lang: StepLang, publicUrl: st
     events.push({
       uid: `workout-${w.id}@${host}`, date: w.date,
       summary: `${done ? DONE : ""}${label}${amount ? ` ${amount}` : ""}${summary ? ` (${summary})` : ""}`,
-      description: [done ? ran(done) : "", w.brickOf != null ? TRI[lang].brick : "", stepsText(steps, lang, units, workoutDiscipline({ type, sport: w.sport as CrossSport | null }) ?? "run"), w.notes ?? "", `${WORDS[lang].open}: ${planUrl}`].filter(Boolean).join("\n\n"),
+      description: [done ? ran(done) : "", bricks.has(w.id) ? TRI[lang].brick : "", stepsText(steps, lang, units, workoutDiscipline({ type, sport: w.sport as CrossSport | null }) ?? "run"), w.notes ?? "", `${WORDS[lang].open}: ${planUrl}`].filter(Boolean).join("\n\n"),
       url: planUrl,
     });
   }

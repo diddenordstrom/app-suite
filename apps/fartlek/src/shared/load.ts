@@ -1,7 +1,7 @@
 import { range, type ISODate } from "./dates";
 import { plannedKmOf } from "./compliance";
 import { crossSportOf, isRunType, isStrengthType, type Activity, type CrossSport, type Discipline, type SportThreshold, type Threshold, type TriSport, type Workout, type WorkoutType } from "./types";
-import { disciplineOf, effortOf, EFFORT_IF, workoutDiscipline } from "./sports";
+import { disciplineOf, effortOf, EFFORT_IF, workoutDiscipline, ZONE_IF } from "./sports";
 import { BIKE_KMH_DEFAULT, bikeLoad, isOpenWater, plannedBikeLoad, plannedSwimLoad, swimHourly, swimLoad, SWIM_PACE_DEFAULT, type SportRef } from "./sportload";
 import type { ZoneSecs } from "./zones";
 import { stepMetres, stepSecs } from "./sportsteps";
@@ -143,9 +143,6 @@ export const FALLBACK_THRESHOLD_PACE = 300;
 
 /** Intensity (share of threshold) a planned session of each type is loaded at; `cross` also loads the weekly other-sports habit. */
 export const PLAN_IF: Record<WorkoutType, number> = { easy: 0.72, long: 0.75, threshold: 0.9, intervals: 0.92, race: 1.0, fartlek: 0.88, cross: 0.6, strength: 0.55, rest: 0 };
-
-/** Middle of zones 1–5 as a share of FTP and of CSS speed. */
-const ZONE_IF: Record<TriSport, readonly number[]> = { bike: [0.5, 0.65, 0.83, 0.98, 1.12], swim: [0.84, 0.9, 0.96, 1.0, 1.05] };
 
 /** A ride's or swim's step as a share of FTP (power) or CSS (speed); a target that needs a number nobody has set reads as easy. */
 function sportStepIntensity(target: StepTarget | null, sport: TriSport, ref: SportRef | null): number {

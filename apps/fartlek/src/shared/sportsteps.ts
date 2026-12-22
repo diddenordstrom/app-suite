@@ -1,6 +1,6 @@
 import { KM_PER_MI } from "./format";
 import { BIKE_KMH_DEFAULT, SWIM_PACE_DEFAULT } from "./sportweek";
-import { EFFORT_IF } from "./sports";
+import { EFFORT_IF, ZONE_IF } from "./sports";
 import { BIKE_POWER_PCT, bikePowerZonesIn, swimPaceZonesIn } from "./zonebounds";
 import type { Judge, ResolvedTarget, StepDef, StepLang, StepRefs, StepTarget, StepTotals, WorkoutSteps } from "./steps";
 import { flattenSteps } from "./steps";
@@ -212,7 +212,7 @@ export function sportIntensity(t: StepTarget | null, refs: StepRefs, sport: TriS
     case "watts": return refs.ftp ? (t.lo + t.hi) / 2 / refs.ftp : 0.95;
     case "css": return css / (css + (t.lo + t.hi) / 2);
     case "pace100": return refs.css ? refs.css / t.sec : 1;
-    case "zone": return (sport === "bike" ? [0.5, 0.65, 0.83, 0.97, 1.15] : [0.85, 0.9, 0.955, 1, 1.05])[t.zone - 1];
+    case "zone": return ZONE_IF[sport][t.zone - 1];
     case "hr": return refs.zones ? sportIntensity({ kind: "zone", zone: refs.zones.filter((b) => t.bpm > b).length + 1 }, refs, sport) : 0.83;
     default: return EFFORT_IF[sport].easy;
   }

@@ -117,13 +117,14 @@ function watchPower(db: Db, userId: number, activityId: string): { avg: number; 
 
 /**
  * `ensureEfforts` for rides: a pass of its own, so a backlog of rides never keeps a run's efforts waiting. Only while cycling is on;
- * turned on later, it takes what is stored. Returns how many rides are still waiting.
+ * turned on later, it takes what is stored. `first` is the ride being looked at. Returns how many rides are still waiting.
  */
-export function ensureBikeEfforts(db: Db, userId: number, budgetMs = 1500): number {
+export function ensureBikeEfforts(db: Db, userId: number, budgetMs = 1500, first?: string): number {
   if (!repo.getSettings(db, userId).sports.includes("bike")) return 0;
   const list = db.select({ id: t.activities.id, date: t.activities.date, typeKey: t.activities.typeKey }).from(t.activities)
     .where(and(eq(t.activities.userId, userId), eq(t.activities.isRun, false), eq(t.activities.detailStatus, "done"), ne(t.activities.effortsVersion, BIKE_EFFORTS_VERSION)))
-    .orderBy(desc(t.activities.startTimeLocal)).all().filter((a) => disciplineOf(a.typeKey) === "bike");
+    .orderBy(desc(t.activities.startTimeLocal)).all().filter((a) => disciplineOf(a.typeKey) === "bike")
+    .sort((a, b) => Number(b.id === first) - Number(a.id === first));
   const start = Date.now();
   let done = 0;
   for (const a of list) {

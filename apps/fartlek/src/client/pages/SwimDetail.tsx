@@ -6,10 +6,10 @@ import { t } from "../i18n";
 import { BrickRow, DetailNote, HeadCard, HrZones, PlannedPart, ThresholdOffer, ZoneBars } from "../sportdetail";
 import type { ActivityDetail } from "../types";
 import { fmtDuration, fmtPace100 } from "@/shared/format";
+import { bare100 } from "../sportzones";
 import { groupSets, swimBandOf, type SportDetail, type SwimSetGroup } from "@/shared/sportpage";
 
 type Swim = NonNullable<SportDetail["swim"]>;
-const bare = (s: number) => fmtPace100(s).split("/")[0];
 
 /**
  * A swim's page (docs/decisions/fartlek-triathlon.md): swimming and resting told apart, the sets read from the rests at the wall and set
@@ -22,7 +22,7 @@ export function SwimDetail({ data, detail, reload, log }: { data: ActivityDetail
   const pace = a.distanceM > 0 ? (swum ?? a.durationS) / (a.distanceM / 100) : null;
   const far = fmt.metres(a.distanceM), about = (v: string) => (s.open ? <><span className="font-sans text-sm font-normal">{t("tri.activities.about", { v: "" }).trim()} </span>{v}</> : v);
   const pool = s.poolM == null ? null : t("tri.activities.pool", { size: s.unit === "yd" ? `${Math.round(s.poolM / 0.9144)} yd` : fmt.metres(s.poolM) });
-  const zoneLabel = (b: readonly number[]) => (i: number) => (i === 0 ? `≥ ${bare(b[0])}` : i === 4 ? `< ${bare(b[3])}` : `${bare(b[i])}–${bare(b[i - 1])}`);
+  const zoneLabel = (b: readonly number[]) => (i: number) => (i === 0 ? `≥ ${bare100(b[0])}` : i === 4 ? `< ${bare100(b[3])}` : `${bare100(b[i])}–${bare100(b[i - 1])}`);
   const paceSub = s.open ? t("tri.activities.gps") : swum == null && a.distanceM > 0 ? t("tri.activities.restIn") : css && pace ? cssOff(pace - css) : undefined;
 
   return (
@@ -103,7 +103,7 @@ function Sets({ swim, css }: { swim: Swim; css: number | null }) {
                 <div className="text-xs tabular-nums text-muted-foreground">
                   {[g.restS ? t(g.sets.length > 1 ? "tri.activities.restBetween" : "tri.activities.restAfter", { time: restText(g.restS) }) : null, g.hr ? `${g.hr} bpm` : null].filter(Boolean).join(" · ")}
                 </div>
-                {g.sets.length > 1 && paces.length > 1 && <div className="text-xs tabular-nums text-muted-foreground">{t("tri.activities.each")} {paces.map((p) => bare(p)).join(" · ")}</div>}
+                {g.sets.length > 1 && paces.length > 1 && <div className="text-xs tabular-nums text-muted-foreground">{t("tri.activities.each")} {paces.map((p) => bare100(p)).join(" · ")}</div>}
               </div>
               <div className="flex flex-col items-end gap-1">
                 <span className="whitespace-nowrap font-semibold tabular-nums">{g.pace100 == null ? "–" : swim.open ? t("tri.activities.about", { v: fmt.pace100(g.pace100) }) : fmt.pace100(g.pace100)}</span>
@@ -113,7 +113,7 @@ function Sets({ swim, css }: { swim: Swim; css: number | null }) {
           );
         })}
       </ol>
-      {b && css && <p className="mt-3 text-xs text-muted-foreground">{t("tri.activities.bandNote", { css: fmt.pace100(css), easy: bare(b.easyFrom), fast: bare(b.fastUnder) })}</p>}
+      {b && css && <p className="mt-3 text-xs text-muted-foreground">{t("tri.activities.bandNote", { css: fmt.pace100(css), easy: bare100(b.easyFrom), fast: bare100(b.fastUnder) })}</p>}
     </Card>
   );
 }
@@ -128,8 +128,8 @@ function Lengths({ swim, css }: { swim: Swim; css: number | null }) {
   return (
     <Card>
       <CardTitle>{t("tri.activities.lengths", { n: rows.length })}</CardTitle>
-      <LineChart height={190} invert yTime xDomain={[0.5, rows.length + 0.5]} xFormat={(x) => String(Math.min(rows.length, Math.max(1, Math.round(x))))} yFormat={bare} legend={drills}
-        refLines={css ? [{ y: css, label: `CSS ${bare(css)}` }] : []}
+      <LineChart height={190} invert yTime xDomain={[0.5, rows.length + 0.5]} xFormat={(x) => String(Math.min(rows.length, Math.max(1, Math.round(x))))} yFormat={bare100} legend={drills}
+        refLines={css ? [{ y: css, label: `CSS ${bare100(css)}` }] : []}
         series={[
           { key: "swim", label: t("tri.sport.swim"), color: "var(--sport-swim)", dots: rows.length <= 60, points: points(false) },
           ...(drills ? [{ key: "drill", label: t("tri.activities.drills"), color: "var(--sport-gym)", dots: rows.length <= 60, points: points(true) }] : []),

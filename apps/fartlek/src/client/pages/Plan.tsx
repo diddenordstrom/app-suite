@@ -678,7 +678,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   // Another week's day is read on its own, so what is on it shows there too.
   const away = useApi<PlanData>(tri && editing && day && (day < week.weekStart || day > weekEnd) ? `/plan?from=${day}&to=${day}` : null);
   const onDay = [...week.sessions, ...(away.data?.weeks.flatMap((w) => w.sessions) ?? [])].map((s) => s.workout).filter((w, i, all) => w.date === day && all.findIndex((x) => x.id === w.id) === i);
-  const firsts = tri ? brickFirsts({ id: workout?.id ?? 0, date: day, type, sport }, onDay) : [];
+  const firsts = tri ? brickFirsts({ id: workout?.id ?? 0, date: day, type, sport, brickOf: workout?.brickOf }, onDay) : [];
   const brick = firsts.find((w) => w.id === brickId) ?? null;
 
   // A change that takes a brick apart says so on the way out, with what puts it back.
@@ -700,7 +700,9 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
     const body: Record<string, unknown> = {
       date: day, type, zone2: type === "long" && zone2, sport: type === "cross" ? sport : null, slot: type === "rest" || brick ? null : slot, notes: notes || null,
       distanceKm: tri ? kmIn(dist, own, fmt.fromUser) : dist ? fmt.fromUser(Number(dist.replace(",", "."))) : null, durationMin: dur ? Number(dur) : null,
-      ...(tri ? { effort: own ? effort : null, brickOf: brick?.id ?? null } : {}),
+      ...(tri ? { effort: own ? effort : null } : {}),
+      // Only when it changed: a link that is hidden while the first half is skipped would be lost by an edit of something else.
+      ...(tri && (brick?.id ?? null) !== (workout?.brickOf ?? null) ? { brickOf: brick?.id ?? null } : {}),
     };
     // The server derives the amount from the steps; only send them when they changed or must go.
     if (!heldSteps && (canHaveSteps ? stepsTxt !== initialSteps : !!workout?.steps)) body.stepsText = canHaveSteps ? stepsTxt : "";

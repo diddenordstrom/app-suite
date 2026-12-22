@@ -6,7 +6,7 @@ import type { useFmt } from "./prefs";
 import type { Activity, Workout } from "../shared/types";
 
 const fmt = {
-  unit: "km", units: "metric", dist: (km: number, d = 1) => fmtDist(km, "metric", d, "sv-SE"), num: (n: number) => fmtNum(n, 0, 1, "sv-SE"),
+  unit: "km", units: "metric", distNum: (km: number) => Math.round(km * 10) / 10, dist: (km: number, d = 1) => fmtDist(km, "metric", d, "sv-SE"), num: (n: number) => fmtNum(n, 0, 1, "sv-SE"),
   hours: (s: number) => fmtHours(s), metres: (m: number) => fmtMetres(m, "sv-SE"), watts: fmtWatts,
 } as unknown as ReturnType<typeof useFmt>;
 const plain = (s: string) => s.replace(/\u00a0/g, " ");

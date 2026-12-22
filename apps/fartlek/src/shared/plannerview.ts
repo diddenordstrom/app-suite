@@ -44,14 +44,15 @@ export function brickGroups<T extends { workout: Pick<Workout, "id" | "brickOf">
 type Half = Pick<Workout, "id" | "date" | "type" | "sport">;
 /**
  * The sessions `w` can go straight after: another of the three sports the same day, still planned, that is not a second itself and
- * has no second yet. The last one of each sport, since that is what "after the ride" means on a day with two.
+ * has no second yet. The one it already
+ * follows, else the last of each sport, since that is what "after the ride" means on a day with two.
  */
-export function brickFirsts(w: Half, day: Workout[]): Workout[] {
+export function brickFirsts(w: Half & { brickOf?: number | null }, day: Workout[]): Workout[] {
   // A session that already has one after it can't be a second: a brick is two.
   if (day.some((x) => x.brickOf === w.id && x.id !== w.id)) return [];
   const fits = day.filter((x) => brickFits(x, w) && x.status === "planned" && x.brickOf == null && !day.some((y) => y.brickOf === x.id && y.id !== w.id));
   const last = new Map<Discipline, Workout>();
-  for (const x of fits) last.set(workoutDiscipline(x)!, x);
+  for (const x of fits) if (last.get(workoutDiscipline(x)!)?.id !== w.brickOf || w.brickOf == null) last.set(workoutDiscipline(x)!, x);
   return [...last.values()];
 }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { cpOn, ctxFor, loadOf, loadSeries, loadsWithToday, openToday, pinToday, planLoadOn, runMetrics, sportSeries, stepRefs, zonesGetter } from "./analysis";
 import { loadConfig } from "./config";
@@ -10,6 +10,8 @@ import { addDays } from "../shared/dates";
 import type { PmcPoint } from "../shared/load";
 import type { DemoAthlete } from "./config";
 import type { Settings, SportThreshold } from "../shared/types";
+
+vi.setConfig({ testTimeout: 20_000 }); // seeds months of training
 
 /** Thresholds, load and fitness per sport on the server (docs/decisions/fartlek-triathlon.md). */
 const TODAY = "2026-11-19";

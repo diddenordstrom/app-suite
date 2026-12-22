@@ -231,13 +231,15 @@ export function GoalDialog({ block, recentMin, onClose, onSaved }: { block: Bloc
   const [name, setName] = useState(block.name ?? "");
   const [draft, setDraft] = useState(() => goalDraft(block, fmt.distNum, decimal));
   const weeks = block.summary.time?.weeks ?? [];
-  const [own, setOwn] = useState<Record<ISODate, string>>(() => Object.fromEntries(weeks.map((w) => [w.weekStart, w.set && w.targetMin != null ? hrs(w.targetMin * 60) : ""])));
+  const shown = (w: (typeof weeks)[number]) => (w.set && w.targetMin != null ? hrs(w.targetMin * 60) : "");
+  const [own, setOwn] = useState<Record<ISODate, string>>(() => Object.fromEntries(weeks.map((w) => [w.weekStart, shown(w)])));
   // The shares shown are those of the saved goal, so they are left out once another one is typed.
   const same = draftMinutes(draft) === goalMinutes(block);
   const save = useAction(async () => {
     const goal = goalBody(draft, fmt.fromUser);
     const weekMinutes: Record<ISODate, number | null> = {};
     for (const w of weeks) {
+      if (own[w.weekStart] === shown(w)) continue; // what is shown is rounded, what is saved is not
       const h = typedNum(own[w.weekStart]);
       if (Number.isNaN(h)) throw unreadable();
       const min = h == null ? null : Math.round(h * 60);

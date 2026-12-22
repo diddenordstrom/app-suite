@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { ctxFor, pinToday } from "./analysis";
 import { loadConfig } from "./config";
@@ -11,6 +11,8 @@ import { extractPowerEfforts } from "../shared/power";
 import { fmtHours } from "../shared/format";
 import type { DemoAthlete } from "./config";
 import type { WeekSummary } from "../shared/compliance";
+
+vi.setConfig({ testTimeout: 20_000 }); // seeds months of training
 
 const THURSDAY = "2027-06-10";
 async function demo(today = THURSDAY, athlete: DemoAthlete = "tri") {

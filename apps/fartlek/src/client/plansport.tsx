@@ -13,7 +13,7 @@ import type { Activity, Discipline, Workout } from "@/shared/types";
 /* The planner's words and rows for a week with more than running (docs/decisions/fartlek-triathlon.md): each sport in its own unit. */
 
 type Fmt = ReturnType<typeof useFmt>;
-const km = (fmt: Fmt) => (n: number) => fmt.dist(n, n % 1 ? 1 : 0);
+const km = (fmt: Fmt) => (n: number) => fmt.dist(n, Number.isInteger(fmt.distNum(n)) ? 0 : 1);
 
 /** A planned session's own amount: a swim's metres, a ride's or the gym's time, a run's km. Empty when it has none. */
 export function planAmount(w: Workout, fmt: Fmt): string {

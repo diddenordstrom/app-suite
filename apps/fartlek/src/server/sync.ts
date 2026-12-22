@@ -48,6 +48,12 @@ function canFetch(db: Db, userId: number, provider: Provider, id: string): boole
   return own.test(id) || !!db.select({ id: t.activityFiles.activityId }).from(t.activityFiles).where(and(eq(t.activityFiles.userId, userId), eq(t.activityFiles.activityId, id))).get();
 }
 
+/** Whether an error says something about the source just now and not about the file: refused, busy, down or no answer. */
+export function isPassing(e: unknown): boolean {
+  const { status, message = "", name = "" } = e as { status?: number; message?: string; name?: string };
+  return status != null ? [401, 403, 408, 429].includes(status) || status >= 500 : /fetch failed|timed? ?out|abort|network|terminated|ECONN|ENOTFOUND|EAI_AGAIN/i.test(`${name} ${message}`);
+}
+
 /**
  * Rides and swims whose detail is wanted, of the sports that are on. Those from before a sport was turned on are marked "na" and
  * count as missing from then on, without anything being written when the switch is flipped. New ones first, then the history;
@@ -60,7 +66,7 @@ function pendingTri(db: Db, userId: number, provider: Provider, sports: TriSport
   const rows = db.select({ id: t.activities.id, typeKey: t.activities.typeKey, date: t.activities.date, status: t.activities.detailStatus, version: t.activities.detailVersion }).from(t.activities)
     .where(and(eq(t.activities.userId, userId), eq(t.activities.isRun, false), or(ne(t.activities.detailStatus, "done"), lt(t.activities.detailVersion, DETAIL_VERSION))))
     .orderBy(desc(t.activities.startTimeLocal)).all();
-  const rank = (r: (typeof rows)[number]) => (added.has(r.id) || r.date >= newFrom ? 0 : 2) + (r.version < 0 ? 1 : 0);
+  const rank = (r: (typeof rows)[number]) => (added.has(r.id) || r.date >= newFrom ? 0 : 2) + (r.version < 0 || r.status === "failed" ? 1 : 0);
   return rows.filter((r) => { const s = triOf(r.typeKey); return s && sports.includes(s) && r.version > -DETAIL_TRIES && canFetch(db, userId, provider, r.id); })
     .map((r) => ({ id: r.id, refresh: r.status === "done", rank: rank(r) })).sort((a, b) => a.rank - b.rank)
     .map(({ id, refresh }) => ({ id, refresh }));
@@ -194,6 +200,8 @@ export async function syncProvider(
         // With the sport off it is only marked, and read again if the sport is ever turned on.
         const reread = existing.detailStatus === "done" && disciplineOf(existing.typeKey) !== disciplineOf(row.typeKey) && (triOf(existing.typeKey) != null || triOf(row.typeKey) != null);
         db.update(t.activities).set(reread ? { ...row, detailVersion: 0, swimS: null, poolM: null } : row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
+        // Its bests were set as another sport.
+        if (reread && (on(existing.typeKey) || on(row.typeKey))) for (const tbl of [t.bestEfforts, t.powerEfforts, t.hrEfforts, t.distanceEfforts]) db.delete(tbl).where(and(eq(tbl.userId, userId), eq(tbl.activityId, a.id))).run();
         res.updated++;
         changed++;
       }
@@ -219,7 +227,7 @@ export async function syncProvider(
     } catch (e) {
       const detailError = String((e as Error).message).slice(0, 300);
       // A failed refresh keeps the detail the activity already has; it is tried again on the next sync.
-      const tried = isTri.has(id) ? { detailVersion: sql`min(${t.activities.detailVersion}, 0) - 1` } : {};
+      const tried = isTri.has(id) && !isPassing(e) ? { detailVersion: sql`min(${t.activities.detailVersion}, 0) - 1` } : {};
       db.update(t.activities).set(refresh ? { detailError, ...tried } : { detailStatus: "failed", detailError, ...tried })
         .where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).run();
       res.detailFailed++;

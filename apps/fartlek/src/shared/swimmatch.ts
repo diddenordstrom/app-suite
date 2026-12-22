@@ -58,6 +58,7 @@ export function matchSwim(steps: WorkoutSteps, laps: Lap[], stream: Stream | nul
   // Reps swum without a stop, or a watch without lengths: one piece says nothing about the steps in it.
   if (pieces.length === 1 && swims.length > 1 && !(lengthM && pieces[0].metres > lengthM)) return { ok: false, reason: "noManualLaps" };
 
+  const near = (p: Piece, want: number | null) => want != null && Math.abs(p.metres - want) <= want * LENGTH_OFF;
   /** Takes a step's pieces off the front; a longer one is cut at the wall nearest the step's end when the lengths allow it. */
   let left = swims.length; // steps still to be swum, this one included
   const take = (want: number, of: (p: Piece) => number): { pieces: Piece[]; whole: boolean } => {
@@ -83,6 +84,8 @@ export function matchSwim(steps: WorkoutSteps, laps: Lap[], stream: Stream | nul
     if (f.def.target?.kind === "rest") return { ...none, status: "unjudged" };
     if (!pieces.length) return { ...none, status: "missing" };
     const metres = stepMetres(f.def);
+    // Cut short: what is left to match is just what the last steps ask for, so this one was not swum.
+    if (pieces.length < left && metres != null && !near(pieces[0], metres) && pieces.every((p, i) => near(p, stepMetres(swims[swims.length - pieces.length + i].def)))) { left--; return { ...none, status: "missing" }; }
     const { pieces: got, whole } = metres != null ? take(metres, (p) => p.metres) : take(stepSecs(f.def) ?? 0, (p) => p.swimS);
     const sum = (k: "swimS" | "metres") => got.reduce((a, p) => a + p[k], 0);
     const startS = got[0].startS, endS = got.at(-1)!.endS;
