@@ -213,7 +213,7 @@ export function LineChart({
       {(showLegend || bands.some((b) => b.label)) && <Legend items={[...series.map((s) => ({ label: s.label, color: s.color })), ...bands.flatMap((b) => (b.label ? [{ label: b.label, color: b.color, band: true }] : []))]} />}
       <div ref={ref} className="relative w-full" style={{ height }}>
         {geo && width > 0 && (
-          <svg width={width} height={height} onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img"
+          <svg data-scrub width={width} height={height} onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img"
             aria-label={series.map((s) => s.label).join(", ")} className="touch-pan-y select-none">
             {geo.ticks.map((t) => (
               <g key={t}>
@@ -369,7 +369,7 @@ export function BarChart({ bars, height = 200, yFormat, color = "var(--chart-1)"
       )}
       <div ref={ref} className="relative w-full" style={{ height }}>
         {width > 0 && (
-          <svg width={width} height={height} onPointerLeave={() => setHover(null)} role="img" aria-label={valueLabel} className="touch-pan-y select-none">
+          <svg data-scrub width={width} height={height} onPointerLeave={() => setHover(null)} role="img" aria-label={valueLabel} className="touch-pan-y select-none">
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={m.l} x2={width - m.r} y1={sy(t)} y2={sy(t)} stroke={GRID} />
@@ -424,7 +424,7 @@ export function StackedBars({ bars, parts, height = 160 }: {
       </div>
       <div ref={ref} className="relative w-full" style={{ height }}>
         {width > 0 && (
-          <svg width={width} height={height} onPointerLeave={() => setHover(null)} role="img" aria-label={parts.map((p) => p.label).join(", ")} className="touch-pan-y select-none">
+          <svg data-scrub width={width} height={height} onPointerLeave={() => setHover(null)} role="img" aria-label={parts.map((p) => p.label).join(", ")} className="touch-pan-y select-none">
             {[0, 50, 100].map((t) => (
               <text key={t} x={m.l - 6} y={m.t + ih - (t / 100) * ih} textAnchor="end" dominantBaseline="middle" fontSize={11} fill={AXIS}>{t}%</text>
             ))}
@@ -542,7 +542,7 @@ export function ScatterChart({
       )}
       <div ref={ref} className="relative w-full" style={{ height }}>
         {geo && width > 0 && (
-          <svg width={width} height={height} onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img" aria-label={`${yLabel} / ${xLabel}`}
+          <svg data-scrub width={width} height={height} onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img" aria-label={`${yLabel} / ${xLabel}`}
             onClick={onPick ? (e) => { const r = e.currentTarget.getBoundingClientRect(); const p = nearest(e.clientX - r.left, e.clientY - r.top); if (p) onPick(p.key); } : undefined}
             className={`touch-pan-y select-none ${onPick ? "cursor-pointer" : ""}`}>
             {geo.yt.map((t) => (

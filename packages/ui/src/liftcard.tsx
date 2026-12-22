@@ -7,6 +7,8 @@ import { LiftContext, LiftInfoButton } from "./liftinfo";
 
 /** A tap on one of these inside a card does its own thing and never lifts the card. */
 const INTERACTIVE = "button, a, input, select, textarea, label, summary, [role=button], [role=tab], [role=radio], [role=switch], [data-no-lift]";
+/** A tap on one of these inside the lifted card does not close it: its controls, and a chart that is read by tapping. */
+const KEEPS_OPEN = `${INTERACTIVE}, [data-scrub]`;
 const DURATION = 320;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
@@ -17,7 +19,7 @@ function reducedMotion() {
 /**
  * A card that lifts toward the user like a modal when tapped (anywhere but on its own buttons and links) or
  * opened from its ⓘ: it grows from where it sits to the middle of the screen, the page behind sinks back,
- * dims and blurs, and Esc, a tap outside or the close button puts it back. The card's spot on the page is
+ * dims and blurs, and Esc, a tap outside or on the lifted card itself, or the close button puts it back. The card's spot on the page is
  * kept (invisible) while it is lifted, so nothing jumps. See docs/decisions/fartlek-lift-cards.md.
  */
 export function useLiftCard() {
@@ -165,6 +167,17 @@ export function LiftedCard({ source, label, onClose, children, className }: {
     a.onfinish = onClose;
   }, [fromSource, reveal, onClose]);
 
+  /** Tap on the lifted card: put it back, so nobody has to reach for the corner. */
+  const onPanelClick = useCallback((e: ReactMouseEvent<HTMLElement>) => {
+    const t = e.target as Element;
+    // Portalled children (a toggletip's bubble) bubble here through React without being inside the card.
+    if (e.defaultPrevented || !e.currentTarget.contains(t)) return;
+    const hit = t.closest(KEEPS_OPEN);
+    if (hit && hit !== e.currentTarget && e.currentTarget.contains(hit)) return;
+    if (window.getSelection()?.toString()) return;
+    close();
+  }, [close]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.stopPropagation(); close(); }
@@ -192,7 +205,7 @@ export function LiftedCard({ source, label, onClose, children, className }: {
     <div className="fixed inset-0 z-50 flex items-start justify-center px-3 sm:px-6"
       onMouseDown={(e) => { if (e.target === e.currentTarget || e.target === backdrop.current) close(); }}>
       <div ref={backdrop} aria-hidden className="absolute inset-0 bg-overlay backdrop-blur-[3px]" />
-      <div ref={panel} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}
+      <div ref={panel} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} onClick={onPanelClick}
         className={cn("relative max-h-[calc(100dvh-24px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-xl shrink-0 origin-top-left overflow-y-auto [&>*]:shrink-0 overscroll-contain rounded-card border border-card-edge bg-card p-4 shadow-lg outline-none sm:max-h-[90dvh]", className)}>
         <button type="button" aria-label={tShared("common.close")} onClick={close}
           className="absolute top-2.5 right-2.5 z-10 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">

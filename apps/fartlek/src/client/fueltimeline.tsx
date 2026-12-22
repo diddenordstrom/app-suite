@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { locale, t } from "./i18n";
-import { Card, cn } from "./ui";
+import { Card } from "./ui";
 import type { FuelPlan } from "@/shared/fuelcalc";
 
 /*
@@ -28,10 +28,6 @@ export function timelineTicks(km: number): number[] {
 const LINE_Y = 74;
 const HEIGHT = 100;
 const X0 = 24;
-/** Scrolled past this (px) the explanation folds away; it unfolds again only at or above FOLD_OPEN_AT. */
-const FOLD_AT = 24;
-const FOLD_OPEN_AT = 2;
-
 export function FuelTimeline({ plan, km, totalS, gPerH, distLabel, carry, snap }: {
   plan: FuelPlan; km: number; totalS: number; gPerH: number; distLabel: string; carry: "gel" | "flask" | "mix"; snap: boolean;
 }) {
@@ -47,17 +43,6 @@ export function FuelTimeline({ plan, km, totalS, gPerH, distLabel, carry, snap }
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-
-  // Folds the explanation away once the page is scrolled down, so only the line stays pinned; it unfolds again only
-  // back at the very top (scrolling up a little keeps it folded). Tapping the folded card scrolls to the top.
-  const [folded, setFolded] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setFolded((was) => (was ? window.scrollY > FOLD_OPEN_AT : window.scrollY > FOLD_AT));
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-  const toTop = () => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 
   const X1 = w - 16;
   const x = (k: number) => Math.round((X0 + (k * (X1 - X0)) / km) * 10) / 10;
@@ -90,8 +75,7 @@ export function FuelTimeline({ plan, km, totalS, gPerH, distLabel, carry, snap }
   const ticks = timelineTicks(km);
   const label = "fill-muted-foreground text-[11px]";
   return (
-    <Card className="sticky top-[calc(var(--app-sticky-top,0px)+0.5rem)] z-10 space-y-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-[calc(var(--app-sticky-top,0px)+0.5rem)] before:bg-background">
-      {folded && <button type="button" onClick={toTop} aria-label={t("fuel.tlUnfold")} className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" />}
+    <Card className="space-y-2.5">
       <div className="flex items-baseline justify-between gap-2">
         <div className="text-[13px] text-muted-foreground">{t("fuel.tlHead", { dist: distLabel, time: clock(totalS), rate: String(gPerH) })}</div>
         <div className="text-xl font-bold tracking-[-0.02em] tabular-nums">{plan.totalG}<span className="text-[13px] font-medium tracking-normal text-muted-foreground"> g</span></div>
@@ -145,16 +129,12 @@ export function FuelTimeline({ plan, km, totalS, gPerH, distLabel, carry, snap }
           ))}
         </svg>
       </div>
-      <div className={cn("grid transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none", folded ? "!mt-0 grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100")} aria-hidden={folded}>
-      <div className="min-h-0 space-y-2.5 overflow-hidden">
       <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[13px]">
         {count > 0 && <span className="inline-flex items-center gap-1.5"><span className="h-3 w-[9px] rounded-[2.5px] bg-primary" aria-hidden />{gelsText}</span>}
         <span className="inline-flex items-center gap-1.5"><span className="box-border h-[9px] w-2.5 rounded-b-[3px] rounded-t-[1px] border-[1.5px] border-metric-form bg-metric-form/20" aria-hidden />{stationsText}</span>
         {hasPre && <span className="inline-flex items-center gap-1.5"><span className="h-3 w-[9px] rounded-[2.5px] bg-brand" aria-hidden />{t("fuel.tlPre", { g: String(plan.preG) })}</span>}
       </div>
       <p className="rounded-[14px] bg-muted px-3 py-2 text-[13px] leading-[18px]">{why}</p>
-      </div>
-      </div>
     </Card>
   );
 }
