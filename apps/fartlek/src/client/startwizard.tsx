@@ -7,7 +7,7 @@ import { RacePicker } from "./racepicker";
 import { api, useAction } from "./http";
 import { useSettings } from "./prefs";
 import { lang, t, tn, WEEKDAY_LONG } from "./i18n";
-import { WeekDaysEditor, weekDaysValid, weekOrder, type WeekDays } from "./weekdays";
+import { GymMinPicker, WeekDaysEditor, weekDaysValid, weekOrder, type WeekDays } from "./weekdays";
 import { PROFILES } from "@/shared/profile";
 import { addDays, todayIn } from "@/shared/dates";
 import { LEVELS, type Approach, type Level, type Settings } from "@/shared/types";
@@ -23,7 +23,7 @@ type Kind = "welcome" | "watch" | "connect" | "level" | "approach" | "race" | "w
 const DISTANCES = [5, 10, 21.0975, 42.195];
 
 const daysOf = (level: Level, s: Settings): WeekDays => ({
-  runDays: PROFILES[level].runDays, longRunDay: PROFILES[level].longRunDay, gymDays: PROFILES[level].gymDays, crossDays: [], doubles: s.doubles, qualityDay: null,
+  runDays: PROFILES[level].runDays, longRunDay: PROFILES[level].longRunDay, gymDays: PROFILES[level].gymDays, crossDays: [], gymMin: s.gymMin, doubles: s.doubles, qualityDay: null,
 });
 
 /** A row of choices, one picked: big tap targets with a line of explanation each. */
@@ -251,6 +251,7 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
               className={cn("min-h-9 rounded-full border px-3 text-sm font-medium", days.gymDays.length === 0 ? "border-primary bg-accent" : "border-border bg-card hover:bg-accent")}>
               {t("wizard.gym.no")}
             </button>
+            {days.gymDays.length > 0 && <GymMinPicker value={days.gymMin} onChange={(gymMin) => setDays({ ...days, gymMin })} />}
           </>
         )}
 

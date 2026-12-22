@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addItem, amountOf, choiceOf, duplicateItem, moveItem, profile, qualityMin, readPace, removeItem, targetFor, TEMPLATES, withAmount, withTarget,
 } from "./stepedit";
-import { parseSteps, stepsSummary, stepsText, withStrides, type StepRefs } from "./steps";
+import { parseSteps, stepsName, stepsSummary, stepsText, withStrides, type StepRefs } from "./steps";
 
 const REFS: StepRefs = { thresholdPace: 255, thresholdHr: 169, zones: [130, 148, 160, 172], easyPace: 330 };
 
@@ -51,6 +51,11 @@ describe("session builder edits", () => {
     expect(segs).toHaveLength(1 + 3 + 2 + 1);
     expect(qualityMin(segs)).toBeCloseTo(24, 0);
     expect(qualityMin(profile(withStrides({ km: 8 }), REFS))).toBe(0);
-    expect(stepsSummary(withStrides({ km: 8 }), "sv", "metric")).toBe("+ 4 strides");
+    expect(stepsSummary(withStrides({ km: 8 }), "sv", "metric")).toBe("+4S");
+    // Alone (on the watch) an easy run with strides is named by the whole run, not by the strides.
+    const s = withStrides({ km: 5.2 }, 6);
+    expect(stepsName(s, { distanceKm: 6, durationMin: null }, "sv", "metric")).toBe("6 km lugnt +6S");
+    expect(stepsName(withStrides({ min: 40 }), { distanceKm: 7.6, durationMin: 45 }, "en", "metric")).toBe("45 min easy +4S");
+    expect(stepsName(TEMPLATES.find((x) => x.id === "threshold")!.steps, { distanceKm: 9, durationMin: null }, "sv", "metric")).toBe("3×8 min tröskel");
   });
 });

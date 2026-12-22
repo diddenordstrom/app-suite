@@ -194,10 +194,14 @@ function LineIcon({ tone }: { tone: Line["tone"] }) {
 const TYPES: SuggestType[] = ["easy", "threshold", "long", "cross", "strength"];
 
 /** Session edits shared by the week and block dialogs: change type, one step shorter or longer, a new easy run. */
-export function editType(x: SuggestItem, type: SuggestType, refs: WeekSeed["refs"]): SuggestItem {
+export function editType(x: SuggestItem, type: SuggestType, refs: WeekSeed["refs"], gymMin: number = GYM_MIN): SuggestItem {
   if (type === x.type) return x;
+  const y = retype(x, type, refs, gymMin);
+  return x.slot ? { ...y, slot: x.slot } : y;
+}
+function retype(x: SuggestItem, type: SuggestType, refs: WeekSeed["refs"], gymMin: number): SuggestItem {
   if (type === "cross") return { date: x.date, type, km: 0, durationMin: 45, steps: null };
-  if (type === "strength") return { date: x.date, type, km: 0, durationMin: GYM_MIN, steps: null };
+  if (type === "strength") return { date: x.date, type, km: 0, durationMin: gymMin, steps: null };
   if (type === "threshold") { const r = NEXT.ladder[0], steps = repsByKm(thresholdSteps(r.reps, r.min, r.rest), refs); return { date: x.date, type, km: stepsKm(steps, refs), durationMin: null, steps }; }
   return { date: x.date, type, km: isTimed(x.type) ? 6 : x.km, durationMin: null, steps: null };
 }
@@ -225,6 +229,7 @@ function withCooldown(s: WorkoutSteps, by: number): WorkoutSteps {
 
 function Editor({ seed, s, replaces, onClose, onApplied }: { seed: WeekSeed; s: Suggestion; replaces: Workout[]; onClose: () => void; onApplied: (a: Applied) => void }) {
   const fmt = useFmt();
+  const { settings } = useSettings();
   const start = useMemo(() => markDoubles(s.items), [s.items]);
   const [items, setRaw] = useState<SuggestItem[]>(start);
   const setItems = (f: (xs: SuggestItem[]) => SuggestItem[]) => setRaw((xs) => markDoubles(f(xs)));
@@ -239,7 +244,7 @@ function Editor({ seed, s, replaces, onClose, onApplied }: { seed: WeekSeed; s: 
   const update = (date: ISODate, fn: (it: SuggestItem) => SuggestItem | null, second = false) =>
     setItems((xs) => xs.flatMap((x) => (x.date === date && !!x.double === second ? (fn(x) ? [fn(x)!] : []) : [x])));
   const swap = (a: ISODate, b: ISODate) => setItems((xs) => xs.map((x) => (x.date === a ? { ...x, date: b } : x.date === b ? { ...x, date: a } : x)));
-  const setType = (date: ISODate, type: SuggestType) => update(date, (x) => editType(x, type, seed.refs));
+  const setType = (date: ISODate, type: SuggestType) => update(date, (x) => editType(x, type, seed.refs, settings.gymMin));
   const step = (date: ISODate, dir: 1 | -1) => update(date, (x) => editStep(x, dir, seed.refs));
   const add = (date: ISODate) => setItems((xs) => [...xs, newEasy(date)].sort((a, b) => a.date.localeCompare(b.date)));
   const [stepsOf, setStepsOf] = useState<ISODate | null>(null);
@@ -499,8 +504,9 @@ export function DayCell({ date, item, double, onDoubleStep, onDoubleRemove, onVo
           </div>
           {double && (
             <div className="col-span-2 flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs" onPointerDown={(e) => e.stopPropagation()}>
-              <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: TYPE_COLOR.easy }} />
-              <span className="min-w-0 flex-1 truncate">{t("next.double", { dist: refsKm(double.km) })}</span>
+              <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: TYPE_COLOR[double.type] }} />
+              <span className="min-w-0 flex-1 truncate">{double.type === "easy" ? t("next.double", { dist: refsKm(double.km) })
+                : `+ ${isTimed(double.type) ? t("today.minutes", { min: double.durationMin ?? 0 }) : refsKm(double.km)} ${t(`workout.${double.type}`).toLowerCase()}`}</span>
               {onDoubleStep && <>
                 <button type="button" className="size-6 rounded hover:bg-accent" aria-label={t("next.doubleLess", { day: dayName })} onClick={() => onDoubleStep(-1)}>−</button>
                 <button type="button" className="size-6 rounded hover:bg-accent" aria-label={t("next.doubleMore", { day: dayName })} onClick={() => onDoubleStep(1)}>+</button>

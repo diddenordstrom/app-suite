@@ -6,6 +6,7 @@ import { useFmt } from "./prefs";
 import { Badge, BusyButton, Button, CardInfoButton, ErrorText, InfoTip, LiftCard, Ring } from "./ui";
 import { fmtDay, workoutName } from "./bits";
 import { stepsSummaryFor } from "./steps";
+import { slotName } from "./slot";
 import { ToWatch, WatchAddOnHint } from "./watch";
 import { TodaySession, WorkoutRead } from "./workoutview";
 import { locale, t } from "./i18n";
@@ -200,7 +201,7 @@ export function Sessions({ data }: { data: HomeData }) {
         return (
           <li key={s.workout.id} className={`flex items-center gap-3 rounded-inset px-4 py-3.5 ${key ? "bg-signature-soft" : "bg-muted"}`}>
             <span className="min-w-0 flex-1">
-              <span className={`block text-[13px] leading-[18px] font-semibold ${key ? "text-signature-foreground" : "text-muted-foreground"}`}>{workoutName(s.workout)}{key && ` · ${t("home.keySession")}`}</span>
+              <span className={`block text-[13px] leading-[18px] font-semibold ${key ? "text-signature-foreground" : "text-muted-foreground"}`}>{s.workout.slot && `${slotName(s.workout.slot)} · `}{workoutName(s.workout)}{key && ` · ${t("home.keySession")}`}</span>
               <span className="block text-xl leading-[26px] font-bold">{[km ? fmt.dist(km) : null, steps].filter(Boolean).join(" · ") || (s.workout.durationMin ? t("today.minutes", { min: s.workout.durationMin }) : workoutName(s.workout))}</span>
             </span>
             {s.workout.type === "strength" && !done && <Link to={`/gym/session?date=${s.workout.date}`} className="inline-flex h-10 shrink-0 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">{t("gym.openSession")}</Link>}

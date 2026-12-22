@@ -28,6 +28,10 @@ import { AwayDialog, AwayMark, awayOn } from "../away";
 import { ManualLogDialog } from "../manuallog";
 import { WorkoutRead } from "../workoutview";
 import { sessionWhy, type SessionWhy } from "@/shared/sessionwhy";
+import { DaySum, SlotChips, slotName, useDayLoad } from "../slot";
+import type { Slot } from "@/shared/slot";
+import type { PlannedLoadInput } from "@/shared/load";
+import { stridesOf } from "@/shared/steps";
 import type { AwayPeriod } from "@/shared/away";
 
 type Dialog =
@@ -385,6 +389,9 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
         {days.map((d) => {
           const sessions = week.sessions.filter((s) => s.workout.date === d);
           const acts = activities.filter((a) => a.date === d);
+          // A day still ahead with two sessions says what they add up to (docs/decisions/fartlek-two-sessions-a-day.md).
+          const live = sessions.filter((s) => s.workout.status === "planned" && s.workout.type !== "rest").map((s) => s.workout);
+          const sum = list && d >= data.today && live.length > 1;
           const races = data.races.filter((r) => r.date === d);
           const out = month && d.slice(0, 7) !== month;
           // Known absence (docs/decisions/fartlek-life-calendar.md): a tinted day, the period's text on its first day in the row.
@@ -397,13 +404,14 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
               className={cn("group flex cursor-pointer min-h-12 gap-2 border-b border-border p-1.5 last:rounded-b-lg last:border-b-0",
                 compact && "md:block md:min-h-28 md:border-b-0 md:last:rounded-bl-none md:last:rounded-tr-lg", list && "md:min-h-14 md:items-center md:gap-4 md:px-3 md:first:rounded-tr-lg md:last:rounded-bl-none",
                 out && "bg-muted/40", gone && "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)]", d === data.today && "bg-accent/45")}>
-              <div className={cn("flex w-14 shrink-0 items-start justify-between", compact && "md:mb-1 md:w-auto", list && "md:w-24 md:items-center")}>
+              <div className={cn("flex w-14 shrink-0 items-start justify-between", list && "max-md:flex-col max-md:justify-start max-md:gap-1", compact && "md:mb-1 md:w-auto", list && "md:w-24 md:items-center")}>
                 <span className={cn("text-xs", d === data.today ? "-my-0.5 rounded-full bg-signature-soft px-1.5 py-0.5 font-semibold text-signature-foreground" : "text-muted-foreground")}
                   aria-current={d === data.today ? "date" : undefined}>
                   <span className={cn(compact && "md:hidden")}>{WEEKDAY_SHORT[weekday(d)]} </span>{Number(d.slice(8))}
                 </span>
-                <button onClick={() => onOpen(null, d)} aria-label={t("plan.addOn", { date: d })}
-                  className="hidden rounded px-1 text-xs text-muted-foreground hover:bg-accent group-hover:inline md:inline md:opacity-0 md:group-hover:opacity-100">+</button>
+                {compact && <button onClick={() => onOpen(null, d)} aria-label={t("plan.addOn", { date: d })}
+                  className="hidden rounded px-1 text-xs text-muted-foreground hover:bg-accent group-hover:inline md:inline md:opacity-0 md:group-hover:opacity-100">+</button>}
+                {sum && <DaySum workouts={live} narrow />}
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 {gone && <AwayMark period={gone} first={firstGone} onOpen={() => onAway(gone, d)} />}
@@ -421,6 +429,11 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
                   <button onClick={() => onOpen(null, d)} className={cn("text-xs text-muted-foreground", compact && "md:hidden")}>+ {t("plan.add")}</button>
                 )}
               </div>
+              {sum && <DaySum workouts={live} />}
+              {list && (sessions.length > 0 || acts.length > 0 || races.length > 0 || !!gone) && (
+                <button onClick={() => onOpen(null, d)} aria-label={t("plan.addOn", { date: d })}
+                  className="-my-1.5 -mr-1.5 flex w-11 shrink-0 items-center justify-center self-stretch text-base text-muted-foreground hover:bg-accent md:rounded-md">+</button>
+              )}
             </div>
           );
         })}
@@ -454,13 +467,18 @@ function tourSessionId(data: PlanData): number | null {
 function SessionChip({ s, compact, roomy = false, tourPick, onOpen, why = null }: { s: SessionView; compact: boolean; roomy?: boolean; tourPick: boolean; onOpen: () => void; why?: SessionWhy | null }) {
   const fmt = useFmt();
   const o = s.outcome;
-  const title = workoutText(s.workout, (km) => fmt.dist(km, km % 1 ? 1 : 0));
+  // An easy run with strides is named by the whole run: "Lugnt · 6 km +4S".
+  const strides = stridesOf(s.workout.steps) ? stepsSummaryFor(s.workout.steps, fmt.units) : null;
+  const inTitle = strides && !compact;
+  const title = [workoutText(s.workout, (km) => fmt.dist(km, km % 1 ? 1 : 0)), inTitle && strides].filter(Boolean).join(" ");
+  const slot = s.workout.slot;
   // Not run: muted, never struck through (docs/decisions/fartlek-sick-mode.md). A pause's sessions read "Pausat · sjuk".
   const struck = o === "dropped" || o === "skipped" || o === "missed";
   const paused = o === "skipped" && PAUSE_SKIPS.includes(s.workout.skipReason ?? "");
   const check = o === "done" ? "text-success" : o === "short" ? "text-warning" : null;
   // The detail line: what the type colour does not say (short, missed or skipped and why, the linked run, the steps).
   const parts: string[] = [];
+  if (slot && compact) parts.push(slotName(slot));
   if (o === "short") parts.push(t("outcome.short"));
   if (struck) parts.push(paused ? t("pause.outcome") : t(`outcome.${o}`));
   if (struck && s.workout.skipReason) parts.push(skipReason(s.workout.skipReason));
@@ -469,7 +487,7 @@ function SessionChip({ s, compact, roomy = false, tourPick, onOpen, why = null }
     if (!compact) parts.push(fmtDuration(s.activity.durationS));
   }
   if (s.stepSummary && s.stepSummary.workJudged > 0) parts.push(t("pva.summary", { in: s.stepSummary.workIn, total: s.stepSummary.workTotal }));
-  if (!s.activity && s.workout.steps) parts.push(stepsSummaryFor(s.workout.steps, fmt.units) ?? t("steps.label"));
+  if (!s.activity && s.workout.steps && !inTitle) parts.push(stepsSummaryFor(s.workout.steps, fmt.units) ?? t("steps.label"));
   // Why it looks as it does (a VO2 session, a shakeout), while it is still ahead (docs/decisions/fartlek-vo2-intervals.md).
   if (why && !s.activity && !struck && !compact) parts.push(t(`plan.why.${why}`));
   if (!compact && s.workout.notes && parts.length === 0) parts.push(s.workout.notes);
@@ -480,9 +498,10 @@ function SessionChip({ s, compact, roomy = false, tourPick, onOpen, why = null }
       data-tour={tourPick ? "plan-session" : undefined}
       className={cn("press -mx-1.5 grid w-full cursor-grab grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-1.5 rounded px-1.5 py-1 text-left hover:bg-accent active:cursor-grabbing", roomy ? "text-sm" : "text-xs")}>
       <TypeIcon icon={workoutIconKey(s.workout)} className={cn("size-3.5 justify-self-center", struck && "opacity-50")} />
-      <span className={cn("truncate font-medium", struck && "text-muted-foreground")}>
+      <span className={cn("flex min-w-0 items-baseline gap-2 font-medium", struck && "text-muted-foreground")}><span className="truncate">
         {s.spike && <span className="mr-1 text-warning" title={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })} aria-label={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })}>▲</span>}
-        {title}
+        {title}</span>
+        {slot && !compact && <span className="shrink-0 text-xs font-normal text-muted-foreground">{slotName(slot)}</span>}
       </span>
       {(check || detail) && (<>
         {check ? <Check className={cn("size-3 justify-self-center", check)} label={t(`outcome.${o}`)} /> : <span />}
@@ -500,6 +519,8 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   const [zone2, setZone2] = useState(workout?.zone2 ?? false);
   const [sport, setSport] = useState<CrossSport | null>(workout?.sport ?? null);
   const [notes, setNotes] = useState(workout?.notes ?? "");
+  const [slot, setSlot] = useState<Slot | null>(workout?.slot ?? null);
+  const dayLoad = useDayLoad();
   const [day, setDay] = useState(workout?.date ?? date);
   // Same weekday next week, since that is the usual target.
   const [copyTo, setCopyTo] = useState(workout ? addDays(workout.date, 7) : "");
@@ -515,6 +536,12 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   const session = workout ? week.sessions.find((s) => s.workout.id === workout.id) : undefined;
   // The intervals.icu add-on: a saved, unchanged upcoming workout with steps can be sent to the watch.
   const { settings } = useSettings();
+  // A new gym session starts at the runner's own length (Settings › gym), so its load is right; it can still be changed.
+  const pickType = (v: WorkoutType) => {
+    if (!workout && v === "strength" && !dur) setDur(String(settings.gymMin));
+    if (!workout && type === "strength" && v !== "strength" && dur === String(settings.gymMin)) setDur("");
+    setType(v);
+  };
   const watch = useApi<{ connected: boolean; sentIds?: number[] }>("/intervals");
   const todayDate = todayIn(settings.timezone);
   const canSendToWatch = !!(watch.data?.connected && workout?.steps && workout.status === "planned" && canHaveSteps
@@ -524,7 +551,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
 
   const save = useAction(async () => {
     const body: Record<string, unknown> = {
-      date: day, type, zone2: type === "long" && zone2, sport: type === "cross" ? sport : null, notes: notes || null,
+      date: day, type, zone2: type === "long" && zone2, sport: type === "cross" ? sport : null, slot: type === "rest" ? null : slot, notes: notes || null,
       distanceKm: dist ? fmt.fromUser(Number(dist.replace(",", "."))) : null, durationMin: dur ? Number(dur) : null,
     };
     // The server derives the amount from the steps; only send them when they changed or must go.
@@ -551,6 +578,16 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
       </div>) : undefined} onLog={() => setLogging(true)} onEdit={() => setEditing(true)} onClose={onClose} />;
   }
 
+  // What else is on the day, and what this session does to its load, before it is saved.
+  const others = week.sessions.map((s) => s.workout).filter((w) => w.date === day && w.id !== workout?.id && w.status === "planned" && w.type !== "rest");
+  const kmTyped = dist ? fmt.fromUser(Number(dist.replace(",", "."))) || null : null, minTyped = Number(dur) || null;
+  const mine: PlannedLoadInput = { type, status: "planned", sport, steps: hasSteps ? parsedSteps.steps : null, distanceKm: kmTyped, durationMin: minTyped };
+  const what = (w: Workout) => workoutText(w, (km) => fmt.dist(km, km % 1 ? 1 : 0)) + (w.slot ? ` (${slotName(w.slot).toLowerCase()})` : "");
+  const slotHint = !others.length ? t("slot.hint") : [
+    t("slot.sameDay", { sessions: others.map(what).join(", ") }),
+    dayLoad && (hasSteps || kmTyped || minTyped) ? t("slot.loadChange", { from: dayLoad(others), to: dayLoad([...others, mine]) }) : null,
+  ].filter(Boolean).join(" ");
+
   return (
     <Dialog open onClose={onClose} title={workout ? t("session.title") : t("session.new", { date: fmtDay(date) })} className="sm:max-w-2xl">
       <div className="space-y-4">
@@ -563,13 +600,14 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
         )}
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem] sm:items-end">
           <Field label={t("session.type")}>
-            <TypeChips value={type} types={[...WORKOUT_TYPES]} onChange={setType} />
+            <TypeChips value={type} types={[...WORKOUT_TYPES]} onChange={pickType} />
             {type === "fartlek" && <p className="text-xs text-muted-foreground">{t("workout.fartlekHint")}</p>}
           </Field>
           <Field label={t("session.day")} hint={t("session.dayHint")}>
             <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
           </Field>
         </div>
+        {type !== "rest" && <Field label={t("slot.label")} hint={slotHint}><SlotChips value={slot} onChange={setSlot} /></Field>}
         {!hasSteps && (
           <div className="grid grid-cols-2 gap-3">
             <Field label={t("session.distance", { unit: fmt.unit })}>

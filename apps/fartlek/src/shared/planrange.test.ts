@@ -95,6 +95,14 @@ describe("diffPlans", () => {
     expect(d.weeks).toHaveLength(4);
   });
 
+  it("tells two sessions on one day apart", () => {
+    const it2 = (type: "easy" | "threshold", km: number) => ({ date: addDays(MONDAY, 1), type, km, durationMin: null, steps: null });
+    const am = it2("threshold", 9.5), pm = it2("threshold", 10.8), easy = it2("easy", 6);
+    expect(diffPlans(s, [[am, pm]], [[am, pm]]).weeks[0].changes).toEqual([]);
+    expect(diffPlans(s, [[am, pm]], [[pm]]).weeks[0].changes).toEqual([{ date: am.date, kind: "removed", before: am, after: null }]);
+    expect(diffPlans(s, [[easy]], [[pm, easy]]).weeks[0].changes).toEqual([{ date: am.date, kind: "added", before: null, after: pm }]);
+  });
+
   it("has no 'before' when nothing was planned", () => {
     expect(diffPlans(s, [[], [], []], before([8, 8, 8])).before).toBeNull();
   });

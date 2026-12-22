@@ -224,14 +224,25 @@ export function stepsText(s: WorkoutSteps | null, lang: StepLang, units: Units):
     : `${it.times}x${stepText(it.work, lang, units)}${it.rest ? ` / ${stepText(it.rest, lang, units)}` : ""}`).join(", ");
 }
 
-/** A short label for a week chip: the first repeat, e.g. `3×8 min tröskel`; null when there is none. */
+/** A short label for a week chip: the first repeat, e.g. `3×8 min tröskel`, or `+4S` for strides after an easy run; null when there is none. */
 export function stepsSummary(s: WorkoutSteps | null, lang: StepLang, units: Units): string | null {
   const st = stridesOf(s);
-  if (st) return `+ ${st.reps} ${WORDS.strides[lang]}`;
+  if (st) return `+${st.reps}S`;
   const rep = s?.items.find((i): i is Extract<StepItem, { kind: "repeat" }> => i.kind === "repeat");
   if (!rep) return null;
   const word = targetText(rep.work.target, lang, units).replace(/^@/, "");
   return `${rep.times}×${amountText(rep.work, units)}${word ? ` ${word}` : ""}`;
+}
+
+/**
+ * The session's name where it stands alone (on the watch): the summary, and an easy run with strides by its whole length,
+ * `6 km lugnt +4S`. `planned` is the workout's amount, strides and jogs included.
+ */
+export function stepsName(s: WorkoutSteps | null, planned: { distanceKm: number | null; durationMin: number | null }, lang: StepLang, units: Units): string | null {
+  const summary = stepsSummary(s, lang, units), st = stridesOf(s);
+  if (!st) return summary;
+  const amount = st.base.min != null && planned.durationMin != null ? { min: planned.durationMin } : planned.distanceKm != null ? { km: planned.distanceKm } : st.base;
+  return `${amountText(amount, units)} ${targetText(st.base.target ?? { kind: "easy" }, lang, units).replace(/^@/, "")} ${summary}`;
 }
 
 /* ---------- Flat steps, targets, totals ---------- */

@@ -1,3 +1,4 @@
+import { GYM_MINS } from "../../shared/types";
 import type { MiddlewareHandler } from "hono";
 import type { Db } from "../db";
 import type { Config } from "../config";
@@ -71,6 +72,11 @@ export function parseSimInput(b: Record<string, unknown>): SimInput {
   if (b.crossDays !== undefined) {
     if (!Array.isArray(b.crossDays) || b.crossDays.length > 7) throw new BadRequest("crossDays must be up to 7 days");
     out.crossDays = b.crossDays.map((c: Record<string, unknown>, i) => ({ day: day(c?.day, `crossDays[${i}].day`), min: Math.round(num(c?.min, `crossDays[${i}].min`, 5, 600)) }));
+  }
+  if (b.gymMin !== undefined) {
+    const min = GYM_MINS.find((m) => m === b.gymMin);
+    if (!min) throw new BadRequest(`gymMin must be one of ${GYM_MINS.join(", ")}`);
+    out.gymMin = min;
   }
   if (b.doubles !== undefined) out.doubles = oneOf(b.doubles, ["off", "gym", "all", "runs"] as const, "doubles");
   if (b.threshold !== undefined) {

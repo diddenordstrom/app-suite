@@ -1,3 +1,4 @@
+import { bySlot } from "./slot";
 import type { StepSummary } from "./stepmatch";
 import { addDays, daysBetween, type ISODate } from "./dates";
 import { matchWeek, type Match } from "./matching";
@@ -96,7 +97,7 @@ export function summarizeWeek(
 
   const sessions: SessionView[] = workouts
     .slice()
-    .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+    .sort((a, b) => a.date.localeCompare(b.date) || bySlot(a, b) || a.id - b.id)
     .map((w) => {
       const match = byW.get(w.id) ?? null;
       const activity = match ? aById.get(match.activityId) ?? null : null;

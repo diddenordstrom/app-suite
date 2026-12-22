@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { t, WEEKDAY_LONG, WEEKDAY_SHORT } from "./i18n";
-import { useFmt } from "./prefs";
+import { useFmt, useSettings } from "./prefs";
 import { Badge, Button, Select, cn } from "./ui";
 import { TYPE_COLOR } from "./bits";
 import { StepsPanel } from "./sessionbuilder";
@@ -31,6 +31,7 @@ const scaleRun = (x: SuggestItem, f: number): SuggestItem =>
 /** The block's weeks as the runner edits them: sessions per week and each week's role (build, lighter, taper, race). */
 export function useBlockWeeks(seed: BlockSeed, startRaw: SuggestItem[][], startRoles: WeekRole[]) {
   // A day holds its own session and at most one double (an easy run after gym), keyed by `double`.
+  const { settings } = useSettings();
   const start = useMemo(() => startRaw.map(markDoubles), [startRaw]);
   const [state, setState] = useState({ weeks: start, roles: startRoles });
   const { weeks, roles } = state;
@@ -50,7 +51,7 @@ export function useBlockWeeks(seed: BlockSeed, startRaw: SuggestItem[][], startR
     reset: () => setState({ weeks: start, roles: startRoles }),
     /** Put other weeks in (the engine's re-plan), keeping which weeks are lighter. */
     load: (w: SuggestItem[][]) => setState((s) => ({ ...s, weeks: w.map(markDoubles) })),
-    setType: (date: ISODate, type: SuggestType) => update(date, (x) => editType(x, type, seed.refs)),
+    setType: (date: ISODate, type: SuggestType) => update(date, (x) => editType(x, type, seed.refs, settings.gymMin)),
     step: (date: ISODate, f: (x: SuggestItem) => SuggestItem) => update(date, f),
     remove: (date: ISODate) => update(date, () => null),
     stepDouble: (date: ISODate, f: (x: SuggestItem) => SuggestItem) => update(date, f, true),

@@ -3,12 +3,12 @@ import { roleOf, toggleDay, weekOrder, withRole, type WeekDays } from "./weekday
 
 const order = weekOrder("monday");
 // Runs Tue, Thu, Sat and a Sunday long run.
-const week: WeekDays = { runDays: [0, 2, 4, 6], longRunDay: 0, qualityDay: null, gymDays: [], crossDays: [], doubles: "off" };
+const week: WeekDays = { runDays: [0, 2, 4, 6], longRunDay: 0, qualityDay: null, gymDays: [], crossDays: [], gymMin: 45, doubles: "off" };
 
 describe("withRole", () => {
   it("makes a run day a gym or cross-training day, never both a run and gym", () => {
     const v = withRole(withRole(week, 1, "gym", order)!, 4, "cross", order)!;
-    expect(v).toEqual({ doubles: "off", runDays: [0, 2, 6], longRunDay: 0, qualityDay: null, gymDays: [1], crossDays: [{ day: 4, min: 45 }] });
+    expect(v).toEqual({ doubles: "off", gymMin: 45, runDays: [0, 2, 6], longRunDay: 0, qualityDay: null, gymDays: [1], crossDays: [{ day: 4, min: 45 }] });
     expect(roleOf(v, 4)).toBe("cross");
     expect(roleOf(v, 3)).toBe("rest");
   });

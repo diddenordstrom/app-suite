@@ -6,7 +6,7 @@ import type { Db } from "./db";
 import * as t from "./db/schema";
 import { ctxFor, stepRefs } from "./analysis";
 import { PUSH_DAYS, intervalsDoc } from "../shared/intervalsdoc";
-import { readSteps, stepsSummary } from "../shared/steps";
+import { readSteps, stepsName } from "../shared/steps";
 import { addDays } from "../shared/dates";
 import { RUN_WORKOUT_TYPES, type WorkoutType } from "../shared/types";
 
@@ -111,7 +111,7 @@ export function createIntervalsPusher(db: Db, config: Config, fetchFn: FetchFn =
         if (doc.missing.includes("hr")) missingHr = true;
         const event = {
           category: "WORKOUT", type: "Run", start_date_local: `${w.date}T00:00:00`, external_id: externalId(w.id),
-          name: stepsSummary(steps, lang, ctx.settings.units) ?? "Fartlek",
+          name: stepsName(steps, w, lang, ctx.settings.units) ?? "Fartlek",
           description: w.notes ? `${doc.text}\n\n${w.notes}` : doc.text,
         };
         wanted.set(w.id, { date: w.date, hash: createHash("sha1").update(JSON.stringify(event)).digest("hex"), event, steps: doc.steps });

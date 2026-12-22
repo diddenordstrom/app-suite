@@ -21,6 +21,8 @@ export const userSettings = sqliteTable("user_settings", {
   /** Gym weekdays, comma-separated ("1"), and other-sport days with minutes ("4:30,6:60"). */
   gymDays: text("gym_days").notNull().default(""),
   crossDays: text("cross_days").notNull().default(""),
+  /** Minutes of a gym session the planner puts on the gym days: 30, 45 or 60. */
+  gymMin: integer("gym_min").notNull().default(60),
   /** "off", "gym" or "all": where a short easy run may go when the run days don't hold the week. */
   doubles: text("doubles").notNull().default("off"),
   maxHr: integer("max_hr"),
@@ -353,6 +355,8 @@ export const workouts = sqliteTable("workouts", {
   focus: text("focus"),
   /** Hill repeats run on a treadmill at an incline (docs/decisions/fartlek-phased-road.md): the same reps; false otherwise. */
   treadmill: integer("treadmill", { mode: "boolean" }).notNull().default(false),
+  /** Time of day for days with two sessions (docs/decisions/fartlek-two-sessions-a-day.md): am, noon or pm; null = not said. */
+  slot: text("slot"),
 }, (t) => [index("workouts_user_date").on(t.userId, t.date)]);
 
 export const weekTargets = sqliteTable("week_targets", {

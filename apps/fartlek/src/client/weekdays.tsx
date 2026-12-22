@@ -1,6 +1,6 @@
 import { t, WEEKDAY_LONG, WEEKDAY_SHORT } from "./i18n";
 import { Input, Select, cn } from "./ui";
-import type { CrossDay, Settings } from "@/shared/types";
+import { GYM_MINS, type CrossDay, type GymMin, type Settings } from "@/shared/types";
 
 /*
  * The runner's week in one place (docs/decisions/fartlek-gym-cross-days.md): each weekday is a rest day, a run day, the
@@ -8,7 +8,7 @@ import type { CrossDay, Settings } from "@/shared/types";
  * page; it edits the settings that hold it (runDays, longRunDay, qualityDay, gymDays, crossDays).
  */
 
-export type WeekDays = Pick<Settings, "runDays" | "longRunDay" | "qualityDay" | "gymDays" | "crossDays" | "doubles">;
+export type WeekDays = Pick<Settings, "runDays" | "longRunDay" | "qualityDay" | "gymDays" | "crossDays" | "gymMin" | "doubles">;
 type Role = "rest" | "run" | "long" | "gym" | "cross";
 const CROSS_MIN = 45;
 
@@ -41,7 +41,7 @@ export function withRole(v: WeekDays, d: number, role: Role, order: number[]): W
   const is = (r: Role) => order.filter((x) => roles.get(x) === r);
   const long = is("long")[0];
   return {
-    doubles: v.doubles,
+    doubles: v.doubles, gymMin: v.gymMin,
     runDays: [...is("run"), ...is("long")].sort(),
     longRunDay: long,
     // The quality day stays only while it is a run day other than the long run's; else Fartlek picks again.
@@ -145,6 +145,7 @@ export function WeekDaysEditor({ value, onChange, weekStart, part = "all", quali
         <div className="space-y-2">
           <p className="text-sm">{t("wd.gym")}</p>
           {row("gym", t("wd.gym"))}
+          {value.gymDays.length > 0 && <GymMinPicker value={value.gymMin} onChange={(gymMin) => onChange({ ...value, gymMin })} />}
         </div>
         <div className="space-y-2">
           <p className="text-sm">{t("wd.crossLong")}</p>
@@ -175,6 +176,22 @@ export function WeekDaysEditor({ value, onChange, weekStart, part = "all", quali
           <span className="basis-full text-xs text-muted-foreground">{t("wd.doublesHint")}</span>
         </label>
       )}
+    </div>
+  );
+}
+
+/** How long the runner's gym sessions are: the planner's gym sessions get it, and their load follows. */
+export function GymMinPicker({ value, onChange }: { value: GymMin; onChange: (m: GymMin) => void }) {
+  return (
+    <div className="space-y-1.5 pt-1">
+      <p className="text-sm" id="gym-min">{t("wd.gymMin")}</p>
+      <div role="radiogroup" aria-labelledby="gym-min" className="flex flex-wrap gap-1.5 sm:gap-2">
+        {GYM_MINS.map((m) => (
+          <button key={m} type="button" role="radio" aria-checked={m === value} onClick={() => m !== value && onChange(m)}
+            className={cn("h-11 rounded-full px-4 text-sm font-semibold transition-colors", m === value ? "bg-primary text-primary-foreground" : "border border-border text-foreground hover:bg-muted")}>{m} min</button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">{t("wd.gymMinHint")}</p>
     </div>
   );
 }
