@@ -12,8 +12,9 @@ import { blockEnd, checkEdges, raceHints, summarizeBlock, type Push } from "../.
 import { RECOVERY, recoveryRoles, recoveryRow, type RecoveryRace } from "../../shared/blockplan";
 import { NEXT } from "../../shared/nextweek";
 import { RACE_PLAN } from "../../shared/raceplan";
-import { BLOCK_KINDS, type Block } from "../../shared/types";
-import { body, date, idParam, num, oneOf, optStr, router, BadRequest } from "./util";
+import { isRunRace } from "../../shared/sports";
+import { TRI_SPORTS, type Discipline, BLOCK_KINDS, type Block } from "../../shared/types";
+import { body, date, idParam, num, oneOf, optNum, optStr, router, BadRequest } from "./util";
 
 const MAX_WEEKS = 52;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -131,7 +132,8 @@ export function recoveryRaceFor(ctx: Ctx, startWeek: ISODate): (RecoveryRace & {
   const from = addDays(startWeek, -RECOVERY.lookbackDays);
   const before = startWeek > ctx.today ? startWeek : ctx.today;
   const races = repo.listRaces(ctx.db, ctx.userId);
-  const listed = races.filter((r) => (r.priority === "A" || r.priority === "B") && r.distanceKm >= RECOVERY.minKm && r.date >= from && r.date < before)
+  // A triathlon's distance is mostly not run, so it says nothing about the legs.
+  const listed = races.filter((r) => isRunRace(r) && (r.priority === "A" || r.priority === "B") && r.distanceKm >= RECOVERY.minKm && r.date >= from && r.date < before)
     .map((r) => ({ name: r.name, date: r.date, distanceKm: r.distanceKm, priority: r.priority as "A" | "B" }));
   // A race session that isn't on the race list counts as B (the race list is where A is set); a dropped one was not run.
   const onList = new Set(races.map((r) => r.date));
@@ -175,6 +177,34 @@ function edgeResponse(plan: { conflict: { reason: "overlap" | "started"; block: 
   if (plan.conflict) return { error: plan.conflict.reason === "started" ? "the next block has already started" : "overlaps another block", conflict: plan.conflict.reason, block: plan.conflict.block };
   if (plan.pushes.length && !pushNext) return { error: "would run into the next block", conflict: "push" as const, pushes: plan.pushes };
   return null;
+}
+
+/** More than anyone trains in the longest block there is (minutes). */
+const MAX_GOAL_MIN = 100_000;
+const GOALS = ["goalKm", "goalMin", "goalSports"] as const;
+
+/**
+ * A block's goal from the body: km run, minutes in all, or minutes per sport. A block has one kind, so setting one takes the others
+ * away; all left out changes nothing, and null (or an empty `goalSports`) takes that goal away.
+ */
+function goalFields(b: Record<string, unknown>): Partial<Pick<typeof t.blocks.$inferInsert, "goalKm" | "goalMin" | "goalSports">> {
+  if (GOALS.every((k) => b[k] === undefined)) return {};
+  const goalKm = optNum(b.goalKm, "goalKm", 0.1, 20_000), goalMin = optNum(b.goalMin, "goalMin", 1, MAX_GOAL_MIN);
+  let sports: Partial<Record<Discipline, number>> | null = null;
+  if (b.goalSports != null) {
+    if (typeof b.goalSports !== "object" || Array.isArray(b.goalSports)) throw new BadRequest("goalSports must be minutes per sport");
+    sports = {};
+    for (const [k, v] of Object.entries(b.goalSports)) {
+      const sport = oneOf(k, ["run", ...TRI_SPORTS] as const, "goalSports");
+      const min = optNum(v, `goalSports.${sport}`, 0, MAX_GOAL_MIN);
+      if (min) sports[sport] = Math.round(min);
+    }
+    if (!Object.keys(sports).length) sports = null;
+  }
+  const set = [goalKm, goalMin, sports].filter((x) => x != null).length;
+  if (set > 1) throw new BadRequest("a block has one kind of goal");
+  if (set === 1) return { goalKm, goalMin: goalMin == null ? null : Math.round(goalMin), goalSports: sports ? JSON.stringify(sports) : null };
+  return Object.fromEntries(GOALS.filter((k) => b[k] !== undefined).map((k) => [k, null]));
 }
 
 export function blockRoutes(db: Db) {
@@ -225,20 +255,39 @@ export function blockRoutes(db: Db) {
   /** Upcoming races with a taper suggestion (A races) and volume / long-run hints for halves and marathons. */
   r.get("/races/hints", (c) => {
     const ctx = ctxFor(db, uid(c));
-    const races = repo.listRaces(db, ctx.userId).filter((x) => x.date >= ctx.today && x.date <= addDays(ctx.today, 366));
+    const races = repo.listRaces(db, ctx.userId).filter((x) => isRunRace(x) && x.date >= ctx.today && x.date <= addDays(ctx.today, 366));
     if (!races.length) return c.json({ today: ctx.today, hints: {} });
     const s = weekSummariesWithHistory(ctx, addDays(races[0].date, -7 * 7), races.at(-1)!.date);
     const ws = (d: string) => weekStartOf(d, ctx.settings.weekStart);
     return c.json({ today: ctx.today, hints: Object.fromEntries(races.map((x) => [x.id, raceHints(x, s.weeks, ws)])) });
   });
 
-  /** Change name, kind, note, start or length. Sessions stay where they are (they belong by date). */
+  /** A block the runner plans by hand: its weeks and an optional goal, no sessions. Skapa block writes its own (blockplan.ts). */
+  r.post("/blocks", async (c) => {
+    const b = await body(c);
+    const ctx = ctxFor(db, uid(c));
+    const f = { ...fields(b), ...goalFields(b) };
+    const startWeek = weekStartParam(ctx, b.startWeek);
+    const weeks = num(b.weeks, "weeks", 1, MAX_WEEKS);
+    if (!Number.isInteger(weeks)) throw new BadRequest("weeks must be a whole number");
+    const blocks = repo.listBlocks(db, ctx.userId);
+    const edge = checkEdges({ startWeek, weeks }, blocks, ctx.today);
+    const refused = edgeResponse(edge.ok ? { conflict: null, pushes: edge.pushes } : { conflict: { reason: edge.reason, block: edge.block }, pushes: [] }, !!b.pushNext);
+    if (refused) return c.json(refused, 409);
+    const id = db.transaction((tx) => {
+      if (edge.ok) runPushes(tx, ctx.userId, blocks, edge.pushes);
+      return tx.insert(t.blocks).values({ userId: ctx.userId, ...f, startWeek, weeks }).returning({ id: t.blocks.id }).get().id;
+    });
+    return c.json({ id }, 201);
+  });
+
+  /** Change name, kind, note, goal, start or length. Sessions stay where they are (they belong by date). */
   r.patch("/blocks/:id", async (c) => {
     const b = await body(c);
     const ctx = ctxFor(db, uid(c));
     const existing = find(ctx, idParam(c.req.param("id")));
     if (!existing) return c.json({ error: "not found" }, 404);
-    const f = fields({ kind: existing.kind, name: existing.name, note: existing.note, ...b });
+    const f = fields({ kind: existing.kind, name: existing.name, note: existing.note, ...b }), goal = goalFields(b);
     const startWeek = b.startWeek === undefined ? existing.startWeek : weekStartParam(ctx, b.startWeek);
     const weeks = b.weeks === undefined ? existing.weeks : num(b.weeks, "weeks", 1, MAX_WEEKS);
     if (!Number.isInteger(weeks)) throw new BadRequest("weeks must be a whole number");
@@ -248,7 +297,7 @@ export function blockRoutes(db: Db) {
     if (refused) return c.json(refused, 409);
     db.transaction((tx) => {
       if (edge.ok) runPushes(tx, ctx.userId, blocks, edge.pushes);
-      tx.update(t.blocks).set({ ...f, startWeek, weeks }).where(and(eq(t.blocks.userId, ctx.userId), eq(t.blocks.id, existing.id))).run();
+      tx.update(t.blocks).set({ ...f, ...goal, startWeek, weeks }).where(and(eq(t.blocks.userId, ctx.userId), eq(t.blocks.id, existing.id))).run();
     });
     return c.json({ ok: true });
   });

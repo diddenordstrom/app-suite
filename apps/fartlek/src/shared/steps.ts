@@ -1,5 +1,5 @@
 import { KM_PER_MI, fromUserDist, toUserDist, type Units } from "./format";
-import type { Msg, ZoneBounds } from "./types";
+import type { Discipline, Msg, ZoneBounds } from "./types";
 
 /*
  * Steps of a structured workout (docs/decisions/fartlek-structured-workouts.md).
@@ -145,7 +145,8 @@ function parseStep(raw: string, units: Units, lang: StepLang): StepDef | Msg {
 export interface ParsedSteps { steps: WorkoutSteps | null; errors: Msg[] }
 
 /** Parse step text. Empty text means no structure (`steps: null`). `lang` only picks the language of "did you mean". */
-export function parseSteps(text: string, units: Units, lang: StepLang = "en"): ParsedSteps {
+export function parseSteps(text: string, units: Units, sportOrLang: Discipline | StepLang = "run"): ParsedSteps {
+  const lang: StepLang = sportOrLang === "sv" ? "sv" : "en";
   const parts = text.trim().split(/;|(?<!\d),|,(?!\d)/).map((p) => p.trim()).filter(Boolean);
   if (!parts.length) return { steps: null, errors: [] };
   if (parts.length > LIMITS.items) return { steps: null, errors: [{ key: "steps.tooMany", params: { max: LIMITS.items } }] };
@@ -356,7 +357,8 @@ export function stepTotals(s: WorkoutSteps, refs: StepRefs): StepTotals {
  * The workout's planned amount from its steps: distance, plus minutes when every step is timed. A timed session keeps its
  * km as well, so `plannedKmOf` doesn't have to read the minutes back at 6 min/km (a threshold session runs faster than that).
  */
-export function plannedFromSteps(s: WorkoutSteps, refs: StepRefs): { distanceKm: number | null; durationMin: number | null } {
+export function plannedFromSteps(s: WorkoutSteps, refs: StepRefs, sport: Discipline = "run"): { distanceKm: number | null; durationMin: number | null } {
+  void sport; // rides and swims get their own sums with their targets
   const tot = stepTotals(s, refs);
   const distanceKm = Math.round(tot.km * 10) / 10;
   return tot.allTime ? { distanceKm, durationMin: Math.round(tot.min) } : { distanceKm, durationMin: null };

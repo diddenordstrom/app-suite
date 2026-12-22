@@ -1,3 +1,4 @@
+import { liveBricks } from "../shared/brick";
 import { isSlot } from "../shared/slot";
 import type { AwayKind, AwayPeriod } from "../shared/away";
 import type { PauseReason } from "../shared/pause";
@@ -242,9 +243,10 @@ export function toWorkout(r: WorkoutRow): Workout {
   };
 }
 
+/** Planned sessions in [from, to]. A brick link that no longer holds is left out here, so nothing that reads the plan has to check it. */
 export function listWorkouts(db: Db, userId: number, from: string, to: string): Workout[] {
-  return db.select().from(t.workouts).where(and(eq(t.workouts.userId, userId), gte(t.workouts.date, from), lte(t.workouts.date, to)))
-    .orderBy(asc(t.workouts.date), asc(t.workouts.id)).all().map(toWorkout);
+  return liveBricks(db.select().from(t.workouts).where(and(eq(t.workouts.userId, userId), gte(t.workouts.date, from), lte(t.workouts.date, to)))
+    .orderBy(asc(t.workouts.date), asc(t.workouts.id)).all().map(toWorkout));
 }
 
 export function getTargets(db: Db, userId: number, from: string, to: string): Map<string, WeekTarget> {

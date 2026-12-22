@@ -69,7 +69,8 @@ export function workoutWeeks(workouts: Workout[], startWeek: ISODate, weeks: num
     // Gym is kept with the weeks (docs/decisions/fartlek-gym-cross-days.md): a plan that replaces them writes it back.
     if (w.type === "strength") { out[i].push({ date: w.date, type: "strength", km: 0, durationMin: w.durationMin ?? GYM_MIN, steps: null, ...slot }); continue; }
     const type = w.type === "cross" ? "cross" : w.type === "easy" || w.type === "long" ? w.type : "threshold";
-    out[i].push({ date: w.date, type, km: type === "cross" ? 0 : plannedKmOf(w), durationMin: w.durationMin, steps: w.steps, ...slot, ...(w.blueprint ? { blueprint: w.blueprint } : {}),
+    const sport = w.type === "cross" && w.sport ? { sport: w.sport, ...(w.effort ? { effort: w.effort } : {}) } : {};
+    out[i].push({ date: w.date, type, km: type === "cross" ? 0 : plannedKmOf(w), durationMin: w.durationMin, steps: w.steps, ...slot, ...sport, ...(w.blueprint ? { blueprint: w.blueprint } : {}),
       ...(w.focus === "progressive" || w.focus === "fastFinish" || w.focus === "hilly" ? { spice: w.focus } : w.focus ? { focus: w.focus, ...(w.treadmill ? { treadmill: true } : {}) } : w.type === "intervals" ? { vo2: true } : {}) });
   }
   return out.map((items) => items.sort((a, b) => a.date.localeCompare(b.date) || bySlot(a, b)));

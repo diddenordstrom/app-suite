@@ -7,7 +7,7 @@ import { ctxFor, type Ctx } from "../analysis";
 import { breakBefore, kmByDay, longestRun, recoveryRaceFor, weeksBefore } from "./blocks";
 import { awayAtFor, buildFromOf, buildPhaseFrom, farRaceFor, longRhythm, otherRacesInBlock, otherRacesOf, phaseAtFor, planRaceFor, planRows, planStartOf, roadFor, roadOthers, skeletonInputs, trackSeedFor, writePlan, type BlockWeek, type PlanRace } from "../raceplan";
 import { chunkKind, phaseLengths, PLAN_PHASES, projectSkeleton, RACE_PLAN, wipOf, type PhaseLengths, type RaceRoad } from "../../shared/raceplan";
-import { hardOn, insertItems, parseItems, restoreRows, runUndo, seedFor } from "./nextweek";
+import { byHand, hardOn, insertItems, keptIn, parseItems, restoreRows, runUndo, seedFor } from "./nextweek";
 import { phaseView, racePaceGate } from "../racephase";
 import { addDays, daysBetween, weekStartOf, type ISODate } from "../../shared/dates";
 import { blockEnd, checkEdges } from "../../shared/blocks";
@@ -35,9 +35,9 @@ const BACKOFF_NOTE = "backoff";
 const TAPER_NOTE = "taper";
 const RECOVERY_NOTE = "recovery";
 
-/** Sessions planned in [from, to] that a suggestion replaces (done or dropped ones stay). Never a day that is over. */
+/** Sessions planned in [from, to] that a suggestion replaces (done or dropped ones stay). Never a day that is over, nor a ride or swim the runner planned (`keptIn`). */
 const plannedIn = (ctx: Ctx, from: ISODate, to: ISODate) =>
-  repo.listWorkouts(ctx.db, ctx.userId, from < ctx.today ? ctx.today : from, to).filter((w) => w.status === "planned");
+  repo.listWorkouts(ctx.db, ctx.userId, from < ctx.today ? ctx.today : from, to).filter((w) => w.status === "planned" && !byHand(ctx.settings, w));
 /** What a new block's suggestion replaces: the planned sessions, never a race (it is what the weeks lead to). */
 const replacedBy = (ctx: Ctx, from: ISODate, to: ISODate) => plannedIn(ctx, from, to).filter((w) => w.type !== "race");
 
@@ -395,7 +395,7 @@ export function blockPlanRoutes(db: Db) {
     const doneDays = from > startWeek ? Object.fromEntries(kmByDay(ctx, startWeek, addDays(from, -1))) : {};
     // The rhythms to offer (docs/decisions/fartlek-training-styles.md): the runner's style's, 4:1 only at a steady, high volume.
     const rhythms = rhythmsFor(styleById(ctx.settings.style), !careful(ctx.settings), weeksBefore(ctx, startWeek, STEADY_FOR_LONG_RHYTHM.weeks).map((w) => w.km));
-    return c.json({ startWeek, defaultStart: firstStart, earliest, weeks, ok: true, seed, suggestion, replaces, advice, rhythms, race: noRace ? null : next && { name: next.name, date: next.date },
+    return c.json({ startWeek, defaultStart: firstStart, earliest, weeks, ok: true, seed, suggestion, replaces, kept: keptIn(ctx, startWeek, end), advice, rhythms, race: noRace ? null : next && { name: next.name, date: next.date },
       // The race the goal step offers, also while "no race" is chosen.
       goalRace: next && { name: next.name, date: next.date, priority: next.priority }, racePlan: rp?.plan ?? null, today: ctx.today, doneDays, racePace: noRace ? null : phaseView(ctx, startWeek, weeks),
       recovery: rec && hasRecovery ? { name: rec.name, date: rec.date, distanceKm: rec.distanceKm, priority: rec.priority, weeks: recRoles.filter(Boolean).length } : null,
@@ -573,7 +573,7 @@ export function blockPlanRoutes(db: Db) {
     const diff = diffPlans(seed, workoutWeeks(replaces, st.first, st.weeksLeft - st.extend), plan.items);
     return c.json({
       road: pr ? roadAfter(ctx, pr, blockWeeksOf(suggestion.weeks), addDays(st.newEnd, 1)) : null,
-      ok: true, block, seed, suggestion, replaces, diff, extend: st.extend, compressed,
+      ok: true, block, seed, suggestion, replaces, kept: keptIn(ctx, st.first, st.newEnd), diff, extend: st.extend, compressed,
       // Run km per day of the range's first week that is already over: the editor shows those days locked.
       done: { km: st.doneKm, weeks: st.doneWeeks, sick: st.sick, days: Object.fromEntries([...st.doneDays].filter(([d]) => d >= seed.startWeek && d < ctx.today)) },
       goal: st.goal, before: st.before, today: ctx.today,
@@ -598,7 +598,8 @@ export function blockPlanRoutes(db: Db) {
     // Races are never replaced: re-planning plans toward them.
     const current = editable(plannedIn(ctx, s.first, s.newEnd), true);
     if (!sameShown(current, b.replace)) return c.json({ error: "the weeks changed since the suggestion", conflict: "changed" }, 409);
-    const goalKm = r1(s.doneKm + weeks.reduce((sum, w) => sum + weekKm(w), 0));
+    // A goal in time stays the goal: a block has one kind, and these weeks only plan its running.
+    const goalKm = block.goalMin != null || block.goalSports ? null : r1(s.doneKm + weeks.reduce((sum, w) => sum + weekKm(w), 0));
     const gate = racePaceGate(ctx, s.first, weeks.length);
     if (gate.blocked) return c.json({ error: "choose the race paces first", conflict: "racePace" }, 409);
     const pr = planRaceFor(ctx, s.first);

@@ -9,16 +9,16 @@ import { refreshSkeleton } from "../raceplan";
 import { offerFor, spiceable, SPICES } from "../spice";
 import { ctxFor, loadsWithToday, stepMatchFor, stepRefs, weekSummaries, withSportWeek, type Ctx } from "../analysis";
 import { thresholdOn } from "../../shared/threshold";
-import { crossLoadPerDay } from "../../shared/coach";
-import { crossHabit } from "./blocks";
-import { extraOf } from "./nextweek";
-import { addLoad, plannedDayLoad, pmc, type DayLoad } from "../../shared/load";
+import { effortFor, habitLoads } from "./nextweek";
+import { brickFits } from "../../shared/brick";
+import { workoutDiscipline } from "../../shared/sports";
+import { addLoad, NO_LOAD, plannedDayLoad, pmc, type DayLoad } from "../../shared/load";
 import { stepSummary } from "../../shared/stepmatch";
 import { parseSteps, plannedFromSteps, readSteps, type WorkoutSteps } from "../../shared/steps";
 import { SLOTS } from "../../shared/slot";
 import { addDays, weekStartOf } from "../../shared/dates";
 import { fromUserDist } from "../../shared/format";
-import { CROSS_SPORTS, RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type WorkoutType } from "../../shared/types";
+import { CROSS_SPORTS, EFFORTS, SKIP_REASONS, TRI_SPORTS, WORKOUT_TYPES, type CrossSport, type Effort, type Workout, type WorkoutType } from "../../shared/types";
 import { body, date, idParam, oneOf, optNum, optStr, router, BadRequest, isDate } from "./util";
 
 export function planRoutes(db: Db) {
@@ -41,13 +41,13 @@ export function planRoutes(db: Db) {
         : s)),
     }));
     // Form the day after each week, as a share of fitness: what was run, then the planned sessions from tomorrow on, with the
-    // other-sports habit the engine adds when no gym days are set (as seedFor and the block editor count it), so a week reads
+    // other-sports habit the engine adds (as seedFor and the block editor count it), so a week reads
     // the same word here and in the editor. The week's word reads it.
     const last = weeks.length ? addDays(weeks[weeks.length - 1].weekStart, 7) : to;
     const thr = thresholdOn(ctx.thresholds, ctx.today);
-    const habit = crossLoadPerDay(extraOf(ctx.settings) ? 0 : crossHabit(ctx));
     const future = new Map<string, DayLoad>();
-    for (let d = addDays(ctx.today, 1); d <= last; d = addDays(d, 1)) future.set(d, habit);
+    for (let d = addDays(ctx.today, 1); d <= last; d = addDays(d, 1)) future.set(d, NO_LOAD);
+    for (const [d, l] of habitLoads(ctx, addDays(ctx.today, 1), last)) addLoad(future, d, l);
     for (const w of repo.listWorkouts(db, ctx.userId, addDays(ctx.today, 1), last)) if (w.status === "planned") addLoad(future, w.date, plannedDayLoad(w, thr));
     const points = new Map(pmc(loadsWithToday(ctx), weeks[0]?.weekStart ?? from, ctx.today, future).map((p) => [p.date, p]));
     return c.json({
@@ -78,6 +78,7 @@ export function planRoutes(db: Db) {
     if (b.sport !== undefined) out.sport = b.sport === null ? null : oneOf(b.sport, CROSS_SPORTS, "sport");
     // Only a cross session has a sport (docs/decisions/fartlek-cross-sports.md).
     if (out.type !== undefined && out.type !== "cross") out.sport = null;
+    if (b.effort !== undefined) out.effort = b.effort === null ? null : oneOf(b.effort, EFFORTS, "effort");
     if (b.slot !== undefined) out.slot = b.slot === null ? null : oneOf(b.slot, SLOTS, "slot");
     if (b.notes !== undefined) out.notes = optStr(b.notes, "notes", 500);
     if (b.status !== undefined) out.status = oneOf(b.status, ["planned", "skipped", "dropped"] as const, "status");
@@ -87,43 +88,90 @@ export function planRoutes(db: Db) {
     return out;
   };
 
+  /** A saved session as every other answer gives it. */
+  const saved = (ctx: Ctx, w: { id: number; date: string }): Workout => repo.listWorkouts(db, ctx.userId, w.date, w.date).find((x) => x.id === w.id)!;
+  /** Sessions stored as going straight after `id`, whether or not the link still holds. */
+  const secondsOf = (ctx: Ctx, id: number) => db.select().from(t.workouts).where(and(eq(t.workouts.userId, ctx.userId), eq(t.workouts.brickOf, id))).all();
+  const loosen = (ctx: Ctx, ids: number[]) => { for (const id of ids) db.update(t.workouts).set({ brickOf: null }).where(own(t.workouts, ctx.userId, id)).run(); };
+
+  type Row = typeof t.workouts.$inferSelect;
+  /** What a session is after the change, for the rules that need the whole of it. */
+  const merged = (f: Partial<typeof t.workouts.$inferInsert>, current: Row | null) => {
+    const type = (f.type ?? current!.type) as WorkoutType;
+    return { id: current?.id ?? 0, date: f.date ?? current!.date, type, sport: type === "cross" ? ((f.sport !== undefined ? f.sport : current?.sport) ?? null) as CrossSport | null : null };
+  };
+
+  /** The effort the session is saved with; asking for one on anything but a ride or a swim is a mistake. */
+  const applyEffort = (ctx: Ctx, f: Partial<typeof t.workouts.$inferInsert>, current: Row | null) => {
+    const w = merged(f, current);
+    const effort = effortFor(ctx.settings, w.type, w.sport, (f.effort !== undefined ? f.effort : current?.effort ?? null) as Effort | null);
+    if (f.effort && !effort) throw new BadRequest("only a ride or a swim has an effort");
+    f.effort = effort;
+  };
+
+  /**
+   * A brick (shared/brick.ts): the second session says which one it follows. Either half moved, or changed so both are the same
+   * sport, breaks it, and what is left is two ordinary sessions; each half moves alone. The second has no time of day of its own.
+   */
+  const applyBrick = (ctx: Ctx, b: Record<string, unknown>, f: Partial<typeof t.workouts.$inferInsert>, current: Row | null) => {
+    const w = merged(f, current);
+    if (b.brickOf != null) {
+      const first = Number.isInteger(b.brickOf) ? db.select().from(t.workouts).where(own(t.workouts, ctx.userId, b.brickOf as number)).get() : null;
+      if (!first || !brickFits(repo.toWorkout(first), w)) throw new BadRequest("brickOf must be a session of another sport on the same day");
+      const live = saved(ctx, first);
+      if (live.status !== "planned") throw new BadRequest("brickOf must be a session that is still planned");
+      const day = repo.listWorkouts(db, ctx.userId, first.date, first.date);
+      if (live.brickOf != null || day.some((x) => x.id !== current?.id && x.brickOf === first.id) || (current && day.some((x) => x.brickOf === current.id))) throw new BadRequest("a brick is two sessions");
+      // An old link that no longer holds would otherwise read as a chain.
+      if (first.brickOf != null) loosen(ctx, [first.id]);
+      f.brickOf = first.id;
+    } else if (b.brickOf === null) f.brickOf = null;
+    else if (current?.brickOf != null) {
+      const first = db.select().from(t.workouts).where(own(t.workouts, ctx.userId, current.brickOf)).get();
+      if (w.date !== current.date || !first || !brickFits(repo.toWorkout(first), w)) f.brickOf = null;
+    }
+    if (f.brickOf !== undefined ? f.brickOf != null : current?.brickOf != null) f.slot = null;
+    if (current) loosen(ctx, secondsOf(ctx, current.id).filter((x) => w.date !== current.date || !brickFits(w, repo.toWorkout(x))).map((x) => x.id));
+  };
+
   /**
    * Steps from the body's `stepsText` (any language the parser reads; empty = no steps), or the
-   * workout's current ones. Types without running (cross, rest, race) can't have steps. When there
-   * are steps, the planned amount is derived from them for the workout's date.
+   * workout's current ones. Only running, rides and swims can have steps, read as their own sport's; ones written for another
+   * sport go when the session changes sport. When there are steps, the planned amount is derived from them for the workout's date.
    */
-  const applySteps = (ctx: Ctx, b: Record<string, unknown>, f: Partial<typeof t.workouts.$inferInsert>, current: { date: string; type: string; steps: string | null } | null) => {
+  const applySteps = (ctx: Ctx, b: Record<string, unknown>, f: Partial<typeof t.workouts.$inferInsert>, current: Row | null) => {
+    const sport = workoutDiscipline(merged(f, current));
     let steps: WorkoutSteps | null = readSteps(current?.steps ?? null);
+    if (current && workoutDiscipline(merged({}, current)) !== sport) steps = null;
     if (b.stepsText !== undefined) {
       if (b.stepsText !== null && typeof b.stepsText !== "string") throw new BadRequest("stepsText must be text");
-      const parsed = parseSteps(String(b.stepsText ?? ""), ctx.settings.units);
+      const parsed = parseSteps(String(b.stepsText ?? ""), ctx.settings.units, sport ?? "run");
       if (parsed.errors.length) throw new BadRequest(`steps: ${parsed.errors.map((e) => `${e.key} ${JSON.stringify(e.params ?? {})}`).join("; ")}`);
       steps = parsed.steps;
     }
-    const type = (f.type ?? current?.type) as WorkoutType;
-    if (steps && !RUN_WORKOUT_TYPES.includes(type)) {
-      if (b.stepsText) throw new BadRequest("only running workouts can have steps");
-      steps = null;
-    }
+    if (b.stepsText && !sport) throw new BadRequest("only runs, rides and swims can have steps");
     if (b.stepsText === undefined && !current?.steps) return;
     f.steps = steps ? JSON.stringify(steps) : null;
-    if (steps) Object.assign(f, plannedFromSteps(steps, stepRefs(ctx, f.date ?? current!.date)));
+    if (steps) Object.assign(f, plannedFromSteps(steps, stepRefs(ctx, f.date ?? current!.date, sport!), sport!));
   };
 
   /** What step targets resolve against on a date, so the dialog can preview steps as they are typed. */
   r.get("/workouts/step-refs", (c) => {
     const ctx = ctxFor(db, uid(c));
     const d = c.req.query("date");
-    return c.json(stepRefs(ctx, isDate(d) ? d! : ctx.today));
+    const sport = c.req.query("sport") ? oneOf(c.req.query("sport"), ["run", ...TRI_SPORTS] as const, "sport") : "run";
+    return c.json(stepRefs(ctx, isDate(d) ? d! : ctx.today, sport));
   });
 
   r.post("/workouts", async (c) => {
     const b = await body(c);
     const ctx = ctxFor(db, uid(c));
     const f = workoutFields(b, false);
+    applyEffort(ctx, f, null);
     applySteps(ctx, b, f, null);
+    applyBrick(ctx, b, f, null);
     const row = db.insert(t.workouts).values({ userId: ctx.userId, ...f, date: f.date!, type: f.type! }).returning().get();
-    return c.json(repo.toWorkout(row));
+    return c.json(saved(ctx, row));
   });
   r.patch("/workouts/:id", async (c) => {
     const b = await body(c);
@@ -135,9 +183,11 @@ export function planRoutes(db: Db) {
     if (f.manualActivityId) f.manualUnlinked = false;
     if (f.manualUnlinked) f.manualActivityId = null;
     if (f.status === "planned") f.skipReason = null;
+    applyEffort(ctx, f, current);
     applySteps(ctx, b, f, current);
+    applyBrick(ctx, b, f, current);
     const row = db.update(t.workouts).set(f).where(where).returning().get();
-    return c.json(repo.toWorkout(row!));
+    return c.json(saved(ctx, row!));
   });
   /**
    * A long run's spice from Idag (docs/decisions/fartlek-phased-road.md, step 6): the chosen steps at marathon pace and the
@@ -159,7 +209,9 @@ export function planRoutes(db: Db) {
     return c.json(repo.toWorkout(out!));
   });
   r.delete("/workouts/:id", (c) => {
-    db.delete(t.workouts).where(own(t.workouts, uid(c), idParam(c.req.param("id")))).run();
+    const ctx = ctxFor(db, uid(c)), id = idParam(c.req.param("id"));
+    loosen(ctx, secondsOf(ctx, id).map((x) => x.id));
+    db.delete(t.workouts).where(own(t.workouts, ctx.userId, id)).run();
     return c.json({ ok: true });
   });
   /** Delete planned sessions (and optionally weekly targets) in a date range. Activities, races and blocks stay. */
@@ -179,15 +231,16 @@ export function planRoutes(db: Db) {
     return c.json({ deleted, targets });
   });
 
+  /** One session copied to a day: an ordinary one, also when it was half of a brick. */
   r.post("/workouts/:id/copy", async (c) => {
     const to = date((await body(c)).date);
     const src = db.select().from(t.workouts).where(own(t.workouts, uid(c), idParam(c.req.param("id")))).get();
     if (!src) return c.json({ error: "not found" }, 404);
-    const row = db.insert(t.workouts).values({ userId: src.userId, date: to, type: src.type, distanceKm: src.distanceKm, durationMin: src.durationMin, zone2: src.zone2, sport: src.sport, notes: src.notes, steps: src.steps, blueprint: src.blueprint, focus: src.focus, treadmill: src.treadmill, slot: src.slot }).returning().get();
+    const row = db.insert(t.workouts).values({ userId: src.userId, date: to, type: src.type, distanceKm: src.distanceKm, durationMin: src.durationMin, zone2: src.zone2, sport: src.sport, effort: src.effort, notes: src.notes, steps: src.steps, blueprint: src.blueprint, focus: src.focus, treadmill: src.treadmill, slot: src.slot }).returning().get();
     return c.json(repo.toWorkout(row));
   });
 
-  /** Copy `count` weeks starting at `from` so they start at `to`. Copies are plain planned workouts. */
+  /** Copy `count` weeks starting at `from` so they start at `to`. Copies are plain planned workouts; a brick is one in the copy too. */
   r.post("/weeks/copy", async (c) => {
     const b = await body(c);
     const ctx = ctxFor(db, uid(c));
@@ -199,12 +252,15 @@ export function planRoutes(db: Db) {
     const src = repo.listWorkouts(db, ctx.userId, from, addDays(from, count * 7 - 1));
     const targets = repo.getTargets(db, ctx.userId, from, addDays(from, count * 7 - 1));
     db.transaction((tx) => {
+      const copyOf = new Map<number, number>();
       for (const w of src) {
-        tx.insert(t.workouts).values({
-          userId: ctx.userId, date: addDays(w.date, shift), type: w.type, distanceKm: w.distanceKm, durationMin: w.durationMin, zone2: w.zone2, sport: w.sport, notes: w.notes,
+        const copy = tx.insert(t.workouts).values({
+          userId: ctx.userId, date: addDays(w.date, shift), type: w.type, distanceKm: w.distanceKm, durationMin: w.durationMin, zone2: w.zone2, sport: w.sport, effort: w.effort ?? null, notes: w.notes,
           steps: w.steps ? JSON.stringify(w.steps) : null, blueprint: w.blueprint, focus: w.focus ?? null, treadmill: !!w.treadmill, slot: w.slot ?? null,
-        }).run();
+        }).returning({ id: t.workouts.id }).get();
+        copyOf.set(w.id, copy.id);
       }
+      for (const w of src) if (w.brickOf != null) tx.update(t.workouts).set({ brickOf: copyOf.get(w.brickOf)! }).where(eq(t.workouts.id, copyOf.get(w.id)!)).run();
       for (const [ws, tg] of targets) {
         tx.insert(t.weekTargets).values({ userId: ctx.userId, weekStart: addDays(ws, shift), ...tg })
           .onConflictDoUpdate({ target: [t.weekTargets.userId, t.weekTargets.weekStart], set: tg }).run();

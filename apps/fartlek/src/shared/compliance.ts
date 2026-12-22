@@ -1,9 +1,9 @@
-import { bySlot } from "./slot";
+import { inDayOrder } from "./brick";
 import type { StepSummary } from "./stepmatch";
 import { addDays, daysBetween, type ISODate } from "./dates";
 import { matchWeek, type Match } from "./matching";
 import type { Activity, Msg, Workout } from "./types";
-import { isKeySession, workoutDiscipline } from "./sports";
+import { effortOf, isKeySession, workoutDiscipline } from "./sports";
 import type { SportWeek } from "./sportweek";
 import type { ZoneSecs } from "./zones";
 import { r1 } from "./num";
@@ -104,9 +104,7 @@ export function summarizeWeek(
   const usedA = new Set(matches.map((m) => m.activityId));
   const aById = new Map(activities.map((a) => [a.id, a]));
 
-  const sessions: SessionView[] = workouts
-    .slice()
-    .sort((a, b) => a.date.localeCompare(b.date) || bySlot(a, b) || a.id - b.id)
+  const sessions: SessionView[] = inDayOrder(workouts)
     .map((w) => {
       const match = byW.get(w.id) ?? null;
       const activity = match ? aById.get(match.activityId) ?? null : null;
@@ -141,6 +139,12 @@ export function summarizeWeek(
     : r1(plannedKm ? (targetKm * dueKm) / plannedKm : (targetKm * daysBetween(weekStart, today)) / 7);
   const keySoFar = phase === "past" ? keyPlanned : phase === "future" ? 0 : due.filter((s) => isKeySession(s.workout)).length;
 
+  // The run km are judged beside the runs missed; a ride or swim missed says nothing about them.
+  const missedRuns = sessions.filter((s) => s.outcome === "missed" && !effortOf(s.workout)).length;
+  // A week of rides and swims has no km to judge, so its sessions are: behind only when two or more, and over 40 %, were not done.
+  const timed = active.filter((w) => effortOf(w)), left = timed.filter((w) => !byW.has(w.id)).length;
+  const sessionsShort = !targetKm && left > 1 && left / timed.length > 0.4;
+
   const reasons: Msg[] = [];
   let status: WeekStatus;
   if (!targetKm && !workouts.length) status = "no_plan";
@@ -155,8 +159,9 @@ export function summarizeWeek(
       status = "overreaching";
       reasons.push({ key: "reason.wellAbove" });
     } else if (phase === "current") status = "in_progress";
+    else if (sessionsShort) status = "behind";
     else if (!targetKm || ratio >= 1 - TOLERANCE) status = "on_track";
-    else if (missed === 1 && ratio >= 0.6) {
+    else if (missedRuns === 1 && ratio >= 0.6) {
       status = "on_track";
       reasons.push({ key: "reason.oneMissed" });
     } else status = "behind";

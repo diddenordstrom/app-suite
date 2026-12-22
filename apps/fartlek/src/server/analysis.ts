@@ -7,7 +7,7 @@ import { blockEnd, markSpikes, runPoints, type RunPoint } from "../shared/blocks
 import { activityLoad, addLoad, powerBasedLoad, edwardsTrimp, NO_LOAD, plannedDayLoad, pmc, type ActivityLoad, type DayLoad, type PmcPoint } from "../shared/load";
 import { thresholdOn } from "../shared/threshold";
 import { easyScore, zoneSecsFor, type ZoneSecs } from "../shared/zones";
-import { isStrengthType, type Activity, type Settings, type SportThreshold, type Threshold, type TriSport, type Workout } from "../shared/types";
+import { isStrengthType, type Activity, type Discipline, type Settings, type SportThreshold, type Threshold, type TriSport, type Workout } from "../shared/types";
 import { mixedWeek, sportThresholdOn } from "../shared/sports";
 import { sportWeek, type PlanRefs } from "../shared/sportweek";
 import { bySlot, slotAt } from "../shared/slot";
@@ -42,7 +42,8 @@ export function ctxFor(db: Db, userId: number): Ctx {
  * band and zones from Settings, and a typical easy pace (median of the last six weeks' easy runs)
  * that is only used to estimate distance from time.
  */
-export function stepRefs(ctx: Ctx, date: ISODate): StepRefs {
+export function stepRefs(ctx: Ctx, date: ISODate, sport: Discipline = "run"): StepRefs {
+  void sport; // rides and swims get their own thresholds with their targets
   const thr = thresholdOn(ctx.thresholds, date);
   const recent = repo.listActivities(ctx.db, ctx.userId, { from: addDays(ctx.today, -42), to: ctx.today })
     .filter((a) => a.isRun && !a.thresholdFlag && a.distanceM >= 3000 && a.durationS < 100 * 60)

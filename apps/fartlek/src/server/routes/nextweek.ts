@@ -1,16 +1,16 @@
-import { sumCrossByDay } from "../../shared/sports";
+import { effortOf, sumCrossByDay, workoutDiscipline } from "../../shared/sports";
 import { and, eq, gte, lte } from "drizzle-orm";
 import type { Db } from "../db";
 import * as t from "../db/schema";
 import * as repo from "../repo";
-import { ctxFor, loadsWithToday, stepRefs, weekSummaries, type Ctx } from "../analysis";
+import { ctxFor, loadOf, loadsWithToday, stepRefs, weekSummaries, type Ctx } from "../analysis";
 import { crossHabit, kmByDay, longestRun, recoveryRaceFor, spikeFrom, weeksBefore } from "./blocks";
 import { BLOCK, tolerance } from "../../shared/blockplan";
 import { SLOTS } from "../../shared/slot";
-import { addDays, weekStartOf, type ISODate } from "../../shared/dates";
+import { addDays, daysBetween, weekday, weekStartOf, type ISODate } from "../../shared/dates";
 import { mpFromThreshold } from "../../shared/distances";
 import { crossLoadPerDay } from "../../shared/coach";
-import { addLoad, plannedDayLoad, pmc, type DayLoad } from "../../shared/load";
+import { addLoad, NO_LOAD, plannedDayLoad, pmc, sportOf, type DayLoad } from "../../shared/load";
 import { asWeekSuggestion, suggestWeek, weekAsBlock } from "../../shared/blockplan";
 import { planRange } from "../../shared/planrange";
 import { daysAdvice, extraDaysOf, formHeavy, isTimed, NEXT, type Focus, type Spice, rungBefore, subRungBefore, shortRungBefore, type BackoffWhy, type ExtraDays, type PastWeek, type SuggestItem, type SuggestType, type WeekSeed } from "../../shared/nextweek";
@@ -21,7 +21,7 @@ import { RACE_PHASE, wipOf, type PhaseSeed } from "../../shared/racephase";
 import { parseSteps, plannedFromSteps, stepsText, type WorkoutSteps } from "../../shared/steps";
 import { goalPace } from "../../shared/recovery";
 import { thresholdOn } from "../../shared/threshold";
-import { CROSS_SPORTS, WORKOUT_STATUSES, WORKOUT_TYPES, type Settings, type Workout } from "../../shared/types";
+import { CROSS_SPORTS, EFFORTS, isTriSport, WORKOUT_STATUSES, WORKOUT_TYPES, type CrossSport, type Discipline, type Effort, type Settings, type TriSport, type Workout } from "../../shared/types";
 import { body, date, num, oneOf, optNum, optStr, router, BadRequest } from "./util";
 
 /*
@@ -29,7 +29,8 @@ import { body, date, num, oneOf, optNum, optStr, router, BadRequest } from "./ut
  * suggestion for a week that hasn't started; the client edits it and evaluates the edits itself from the seed.
  * POST writes the sessions the runner kept, on the days they chose, replacing what was planned in the week
  * (only what the runner was shown); it returns the replaced sessions so undo can put them back as they were.
- * A week with a race is left alone.
+ * A week with a race is left alone, and so is every ride and swim the runner planned (docs/decisions/fartlek-triathlon.md):
+ * Fartlek suggests runs around them, counts their load and says which they are (`kept`).
  */
 
 const PAST_WEEKS = 6;
@@ -37,7 +38,25 @@ const TYPES: readonly SuggestType[] = ["easy", "long", "threshold", "fartlek", "
 
 /** What a suggestion replaces: every session planned in the week (it hasn't started, so none is done). */
 /** The sessions a suggestion for the week replaces; in the running week only from today on, what is behind stays. */
-const planned = (ctx: Ctx, weekStart: ISODate) => repo.listWorkouts(ctx.db, ctx.userId, weekStart > ctx.today ? weekStart : ctx.today, addDays(weekStart, 6));
+const planned = (ctx: Ctx, weekStart: ISODate) => repo.listWorkouts(ctx.db, ctx.userId, weekStart > ctx.today ? weekStart : ctx.today, addDays(weekStart, 6)).filter((w) => !byHand(ctx.settings, w));
+
+/**
+ * A ride or swim the runner planned themselves: no suggestion replaces it. Fartlek never suggests one, so its sport says who
+ * planned it. One without an effort, planned before sports could be turned on, counts once its sport is on.
+ */
+export function byHand(s: Pick<Settings, "sports">, w: Pick<Workout, "type" | "sport" | "effort">): boolean {
+  const d = workoutDiscipline(w);
+  return effortOf(w) != null || (d != null && d !== "run" && s.sports.includes(d));
+}
+/** The rides and swims a suggestion for [from, to] leaves where they are, for the dialog to show. */
+export const keptIn = (ctx: Ctx, from: ISODate, to: ISODate) =>
+  repo.listWorkouts(ctx.db, ctx.userId, from < ctx.today ? ctx.today : from, to).filter((w) => byHand(ctx.settings, w));
+
+/** The effort a session is saved with: only a ride or a swim has one, and it is easy until the runner says otherwise once its sport is on. */
+export function effortFor(s: Pick<Settings, "sports">, type: string, sport: CrossSport | null, effort: Effort | null): Effort | null {
+  if (type !== "cross" || !isTriSport(sport)) return null;
+  return effort ?? (s.sports.includes(sport) ? "easy" : null);
+}
 
 /** A race in the week (on the race list or as a session) keeps the week out of suggestions. */
 const hasRace = (ctx: Ctx, weekStart: ISODate, workouts: Workout[]) => {
@@ -62,12 +81,14 @@ export function seedFor(ctx: Ctx, weekStart: ISODate, o: { formOverTarget?: bool
   const habit = crossHabit(ctx);
   // Gym and other-sport days the runner gave are planned as sessions, so their load is not also counted as a habit.
   const extra = extraOf(ctx.settings);
-  const crossMin = extra ? 0 : habit;
+  const beside = besideFor(ctx, weekStart, o.weeks ?? 1);
+  const crossMin = extra || beside ? 0 : habit;
   const dayBefore = addDays(weekStart, -1);
 
   // Planned load (and the other-sports habit) from tomorrow up to the week.
   const future = new Map<ISODate, DayLoad>();
-  for (let d = addDays(ctx.today, 1); d <= dayBefore; d = addDays(d, 1)) future.set(d, crossLoadPerDay(crossMin));
+  for (let d = addDays(ctx.today, 1); d <= dayBefore; d = addDays(d, 1)) future.set(d, NO_LOAD);
+  for (const [d, l] of habitLoads(ctx, addDays(ctx.today, 1), dayBefore)) addLoad(future, d, l);
   for (const w of repo.listWorkouts(ctx.db, ctx.userId, addDays(ctx.today, 1), dayBefore)) {
     if (future.has(w.date)) addLoad(future, w.date, plannedDayLoad(w, thr));
   }
@@ -100,20 +121,79 @@ export function seedFor(ctx: Ctx, weekStart: ISODate, o: { formOverTarget?: bool
   return {
     weekStart, rotate: true, ...(pr ? { buildFrom: buildFromOf(ctx, pr, weekStart) } : {}), ctl: seed.ctl, atl: seed.atl, kmBefore: past.slice(-3).map((w) => w.km), past,
     runDays: runDaysOf(ctx.settings), longRunDay: ctx.settings.longRunDay, qualityDay: ctx.settings.qualityDay,
-    threshold: thr, refs: stepRefs(ctx, ctx.today), crossMin, extra,
+    threshold: thr, refs: stepRefs(ctx, ctx.today), crossMin, extra: beside ? { ...(extra ?? { gym: [], cross: [], doubles: ctx.settings.doubles }), beside } : extra,
     targetKm: target?.km ?? null, backoff: backoffWhy != null, backoffWhy, hardBefore, toleranceKm,
     ...keySessionSeed(ctx, weekStart, { weeks: o.weeks, toleranceKm }),
     ...(recovery ? { recovery, longestKm: longestRun(ctx, addDays(weekStart, -NEXT.spikeDays), dayBefore, [recovery.date]) } : {}),
   };
 }
 
+/** Bike and swim days of the sports that are on. They hold no suggested session and take no day from running; with the sport off they read as any other-sport day. */
+const sportDays = (s: Settings) => s.crossDays.filter((c): c is { day: number; min: number; sport: TriSport } => isTriSport(c.sport) && s.sports.includes(c.sport));
+
+/**
+ * The other-sports habit per day over [from, to], less what the plan already holds of it, so nothing is counted twice: the
+ * minutes on the runner's bike and swim days, or without any days given the mean of the last weeks. A planned ride or swim
+ * stands for its own day's minutes, else for the nearest day of its sport left in the week. Its own load comes from the session.
+ */
+export function habitLoads(ctx: Ctx, from: ISODate, to: ISODate): Map<ISODate, DayLoad> {
+  const out = new Map<ISODate, DayLoad>();
+  if (to < from) return out;
+  const s = ctx.settings, tagged = sportDays(s), given = tagged.length > 0 || extraOf(s) != null;
+  const daily = given ? NO_LOAD : crossLoadPerDay(crossHabit(ctx));
+  const thr = thresholdOn(ctx.thresholds, ctx.today);
+  for (let ws = weekStartOf(from, s.weekStart); ws <= to; ws = addDays(ws, 7)) {
+    const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
+    const mine = repo.listWorkouts(ctx.db, ctx.userId, ws, addDays(ws, 6)).filter((w) => byHand(s, w));
+    const add = (d: ISODate, l: DayLoad) => { if (d >= from && d <= to) addLoad(out, d, l); };
+    if (given) {
+      let left = tagged.map((c) => ({ ...c, date: days.find((d) => weekday(d) === c.day)! }));
+      const stands = (w: Workout, near: (d: ISODate) => boolean) => {
+        const x = left.filter((c) => c.sport === w.sport && near(c.date)).sort((a, b) => Math.abs(daysBetween(w.date, a.date)) - Math.abs(daysBetween(w.date, b.date)))[0];
+        left = left.filter((c) => c !== x);
+        return !!x;
+      };
+      const moved = mine.filter((w) => !stands(w, (d) => d === w.date));
+      // A second one on the same day is more training, not another day's session moved.
+      const own = new Set(mine.filter((w) => !moved.includes(w)).map((w) => `${w.date}${w.sport}`));
+      for (const w of moved) if (!own.has(`${w.date}${w.sport}`)) stands(w, () => true);
+      for (const c of left) add(c.date, plannedDayLoad({ type: "cross", status: "planned", sport: c.sport, distanceKm: null, durationMin: c.min, steps: null }, thr));
+      continue;
+    }
+    const plan = mine.filter((w) => w.status === "planned").map((w) => plannedDayLoad(w, thr));
+    const rest = (k: keyof DayLoad) => (plan.length ? Math.max(0, daily[k] * 7 - plan.reduce((a, l) => a + l[k], 0)) / 7 : daily[k]);
+    for (const d of days) add(d, { fitness: rest("fitness"), fatigue: rest("fatigue") });
+  }
+  return out;
+}
+
+/**
+ * What the weeks from `weekStart` carry beside the sessions a suggestion makes (`ExtraDays.beside`): planned rides and swims, and
+ * the habit left. Days that are over have what was done instead. Null when there is nothing of the kind, and all is as without it.
+ */
+function besideFor(ctx: Ctx, weekStart: ISODate, weeks: number): Record<ISODate, DayLoad> | null {
+  const end = addDays(weekStart, weeks * 7 - 1);
+  const mine = repo.listWorkouts(ctx.db, ctx.userId, weekStart, end).filter((w) => byHand(ctx.settings, w));
+  if (!mine.length && !sportDays(ctx.settings).length) return null;
+  const from = weekStart > ctx.today ? weekStart : ctx.today;
+  const thr = thresholdOn(ctx.thresholds, ctx.today);
+  const out = habitLoads(ctx, from, end);
+  for (const w of mine) if (w.date >= from && w.status === "planned") addLoad(out, w.date, plannedDayLoad(w, thr));
+  if (weekStart < from) {
+    for (const a of repo.listActivities(ctx.db, ctx.userId, { from: weekStart, to: addDays(from, -1) })) {
+      if (!a.isRun && sportOf(a.typeKey) !== "walk" && sportOf(a.typeKey) !== "mobility") addLoad(out, a.date, loadOf(ctx, a));
+    }
+  }
+  return Object.fromEntries(out);
+}
+
 /**
  * The gym and other-sport days (docs/decisions/fartlek-gym-cross-days.md), never the long-run day (it stays a run day);
- * null when the runner gave none.
+ * null when the runner gave none. Bike and swim days of a sport that is on are not among them (`sportDays`): a run may share them.
  */
 export function extraOf(s: Settings): ExtraDays | null {
   const gym = s.gymDays.filter((d) => d !== s.longRunDay);
-  const cross = sumCrossByDay(s.crossDays).filter((c) => c.day !== s.longRunDay && !gym.includes(c.day));
+  const cross = sumCrossByDay(s.crossDays.filter((c) => !sportDays(s).some((x) => x === c))).filter((c) => c.day !== s.longRunDay && !gym.includes(c.day));
   // Run-day doubles ("runs") need no gym or cross-training day to go after.
   return gym.length || cross.length || s.doubles === "runs" ? { gym, cross, doubles: s.doubles, gymMin: s.gymMin } : null;
 }
@@ -166,11 +246,11 @@ export const hardOn = (ctx: Ctx, d: ISODate) =>
   repo.listWorkouts(ctx.db, ctx.userId, d, d).some((w) => w.status !== "dropped" && HARD.has(w.type));
 
 /** Steps from the client, accepted only if they read back the same through the parser. */
-function stepsParam(v: unknown, ctx: Ctx): WorkoutSteps {
+function stepsParam(v: unknown, ctx: Ctx, sport: Discipline = "run"): WorkoutSteps {
   if (!v || typeof v !== "object") throw new BadRequest("steps must be an object");
   let text: string;
   try { text = stepsText(v as WorkoutSteps, "en", ctx.settings.units); } catch { throw new BadRequest("steps can't be read"); }
-  const parsed = parseSteps(text, ctx.settings.units, "en");
+  const parsed = parseSteps(text, ctx.settings.units, sport);
   if (parsed.errors.length || !parsed.steps) throw new BadRequest("steps can't be read");
   return parsed.steps;
 }
@@ -194,7 +274,11 @@ export function parseItems(ctx: Ctx, raw: unknown, weekStart: ISODate, label = "
     if (d < weekStart || d > end) throw new BadRequest(`${label}[${i}].date must be in the week`);
     const type = oneOf(x.type, TYPES, `${label}[${i}].type`);
     const slot = x.slot != null ? { slot: oneOf(x.slot, SLOTS, `${label}[${i}].slot`) } : {};
-    if (type === "cross" || type === "strength") return { date: d, type, km: 0, durationMin: num(x.durationMin, `${label}[${i}].durationMin`, 5, 600), steps: null, ...slot };
+    if (type === "cross" || type === "strength") {
+      const sport = type === "cross" && x.sport != null ? oneOf(x.sport, CROSS_SPORTS, `${label}[${i}].sport`) : null;
+      const effort = isTriSport(sport) && x.effort != null ? { effort: oneOf(x.effort, EFFORTS, `${label}[${i}].effort`) } : {};
+      return { date: d, type, km: 0, durationMin: num(x.durationMin, `${label}[${i}].durationMin`, 5, 600), steps: null, ...slot, ...(sport ? { sport, ...effort } : {}) };
+    }
     const steps = x.steps != null ? stepsParam(x.steps, ctx) : null;
     // VO2 intervals are a threshold session to the engine and saved as intervals (docs/decisions/fartlek-vo2-intervals.md).
     const vo2 = type === "threshold" && x.vo2 === true ? { vo2: true } : {};
@@ -216,10 +300,12 @@ export function insertItems(tx: Tx, ctx: Ctx, items: SuggestItem[]): number[] {
       // Hill repeats are saved as intervals and a fartlek as fartlek; the engine reads them back by their focus.
       userId: ctx.userId, date: it.date, type: it.vo2 || it.focus === "hills" ? "intervals" : it.focus === "fartlek" ? "fartlek" : it.type, ...amount, zone2: false,
       steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null, focus: it.focus ?? it.spice ?? null, treadmill: !!it.treadmill && it.focus === "hills", slot: it.slot ?? null,
+      sport: it.type === "cross" ? it.sport ?? null : null, effort: effortFor(ctx.settings, it.type, it.sport ?? null, it.effort ?? null),
     }).returning().get().id;
   });
 }
 
+const FOCUSES = ["tempo", "fartlek", "hills", "progressive", "fastFinish", "hilly"] as const;
 /** Undo rows: the sessions a suggestion replaced, as the client sent them back, each inside [from, to]. */
 export function restoreRows(ctx: Ctx, raw: unknown, from: ISODate, to: ISODate) {
   const restore = Array.isArray(raw) ? raw as Record<string, unknown>[] : [];
@@ -229,26 +315,43 @@ export function restoreRows(ctx: Ctx, raw: unknown, from: ISODate, to: ISODate) 
     const d = date(w.date, `restore[${i}].date`);
     if (d < from || d > to) throw new BadRequest(`restore[${i}].date must be in the range`);
     const type = oneOf(w.type, WORKOUT_TYPES, `restore[${i}].type`);
+    const sport = type === "cross" && w.sport != null ? oneOf(w.sport, CROSS_SPORTS, `restore[${i}].sport`) : null;
+    const focus = w.focus != null ? oneOf(w.focus, FOCUSES, `restore[${i}].focus`) : null;
     return {
       id: Number.isInteger(w.id) ? (w.id as number) : undefined,
-      date: d, type, sport: type === "cross" && w.sport != null ? oneOf(w.sport, CROSS_SPORTS, `restore[${i}].sport`) : null,
+      // As it was, also a ride saved without an effort: putting back is not planning anew.
+      date: d, type, sport, effort: isTriSport(sport) && w.effort != null ? oneOf(w.effort, EFFORTS, `restore[${i}].effort`) : null,
+      brickOf: Number.isInteger(w.brickOf) ? (w.brickOf as number) : null,
+      focus, treadmill: focus === "hills" && w.treadmill === true,
+      manualActivityId: optStr(w.manualActivityId, `restore[${i}].manualActivityId`, 100), manualUnlinked: w.manualUnlinked === true,
       distanceKm: optNum(w.distanceKm, `restore[${i}].distanceKm`, 0, 500), durationMin: optNum(w.durationMin, `restore[${i}].durationMin`, 0, 1440),
       zone2: w.zone2 === true, notes: optStr(w.notes, `restore[${i}].notes`, 2000),
       status: oneOf(w.status ?? "planned", WORKOUT_STATUSES, `restore[${i}].status`), skipReason: optStr(w.skipReason, `restore[${i}].skipReason`, 60),
-      steps: w.steps ? JSON.stringify(stepsParam(w.steps, ctx)) : null, blueprint: blueprintOf(w.blueprint, `restore[${i}].blueprint`).blueprint ?? null,
+      steps: w.steps ? JSON.stringify(stepsParam(w.steps, ctx, workoutDiscipline({ type, sport }) ?? "run")) : null, blueprint: blueprintOf(w.blueprint, `restore[${i}].blueprint`).blueprint ?? null,
       slot: w.slot != null ? oneOf(w.slot, SLOTS, `restore[${i}].slot`) : null,
     };
   });
 }
 
-/** Remove `ids` (inside [from, to]) and put the restored rows back, with their ids when free. */
+/**
+ * Remove `ids` (inside [from, to]) and put the restored rows back, with their ids when free. A brick link follows its first
+ * session to a new id. A link from a ride that stayed to a run that was replaced works again by itself: the run has its id back.
+ */
 export function runUndo(tx: Tx, ctx: Ctx, ids: number[], rows: ReturnType<typeof restoreRows>, from: ISODate, to: ISODate) {
   for (const id of ids) {
     tx.delete(t.workouts).where(and(eq(t.workouts.userId, ctx.userId), eq(t.workouts.id, id), gte(t.workouts.date, from), lte(t.workouts.date, to))).run();
   }
+  const now = new Map<number, number>();
   for (const { id, ...row } of rows) {
     const free = id != null && !tx.select({ id: t.workouts.id }).from(t.workouts).where(eq(t.workouts.id, id)).get();
-    tx.insert(t.workouts).values({ ...(free ? { id } : {}), userId: ctx.userId, ...row }).run();
+    const put = tx.insert(t.workouts).values({ ...(free ? { id } : {}), userId: ctx.userId, ...row, brickOf: null }).returning({ id: t.workouts.id }).get();
+    if (id != null) now.set(id, put.id);
+  }
+  for (const { id, date: d, brickOf } of rows) {
+    if (id == null || brickOf == null) continue;
+    const first = now.get(brickOf) ?? brickOf;
+    if (!tx.select({ id: t.workouts.id }).from(t.workouts).where(and(eq(t.workouts.userId, ctx.userId), eq(t.workouts.id, first), eq(t.workouts.date, d))).get()) continue;
+    tx.update(t.workouts).set({ brickOf: first }).where(and(eq(t.workouts.userId, ctx.userId), eq(t.workouts.id, now.get(id)!))).run();
   }
 }
 
@@ -275,7 +378,7 @@ export function nextWeekRoutes(db: Db) {
           ? () => { const s = suggestWeek({ ...seed, extra: { ...seed.extra!, doubles: "gym" } }); return [{ weekStart, targetKm: s.targetKm, items: s.items }]; } : undefined });
       return { suggestion, advice };
     });
-    return c.json({ weekStart, ok: true, seed, suggestion, replaces, advice, racePace: phaseView(ctx, weekStart, 1) });
+    return c.json({ weekStart, ok: true, seed, suggestion, replaces, kept: keptIn(ctx, weekStart, addDays(weekStart, 6)), advice, racePace: phaseView(ctx, weekStart, 1) });
   });
 
   r.post("/plan/next-week", async (c) => {

@@ -2,11 +2,11 @@ import type { Slot } from "./slot";
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import type { PhaseSeed } from "./racephase";
 import type { RecoveryRace } from "./blockplan";
-import { FORM, formPct, underFloor, plusLoad, stepLoad } from "./load";
+import { FORM, formPct, underFloor, plusLoad, stepLoad, type DayLoad } from "./load";
 import { COACH, crossLoadPerDay, itemLoad } from "./coach";
 import { easyPaceOf, stepTotals, stridesRepeat, SUB_SHARE, THRESHOLD_WARM_COOL_MIN, withStrides, type StepDef, type StepRefs, type StepTarget, type WorkoutSteps } from "./steps";
 import type { SessionView } from "./compliance";
-import type { Threshold, Workout } from "./types";
+import type { CrossSport, Effort, Threshold, Workout } from "./types";
 import { longShareAt, tune } from "./tuning";
 import { activeGuards, intensityOf, isKeySession, loadKm, longLimits, mayFollowLong, mayPrecedeLong, qualityShareFor, roomBesideLong, type IntensityClass } from "./guards";
 import { floorHalf, half, r1, r2 } from "./num";
@@ -394,7 +394,13 @@ export interface ExtraDays { gym: number[]; cross: { day: number; min: number }[
    */
   doubles?: DoublesMode;
   /** Minutes of a gym session; missing = `GYM_MIN`. */
-  gymMin?: number }
+  gymMin?: number;
+  /**
+   * Load of rides, swims and the habit of them per day, counted beside the sessions but never suggested, moved or offered a day for
+   * (docs/decisions/fartlek-triathlon.md): what the runner planned by hand, and the bike and swim days that hold nothing yet. The
+   * server sets it, by date, so every week of a block has its own. Missing for a runner without other sports turned on.
+   */
+  beside?: Record<ISODate, DayLoad> }
 export type DoublesMode = "off" | "gym" | "all" | "runs";
 
 /** The days a double may go on this week: gym days, then cross-training days when allowed; never the day before the long run. */
@@ -410,6 +416,8 @@ export function doubleDays(seed: Pick<WeekSeed, "extra" | "longRunDay">, days: I
 }
 /** The weekdays an `ExtraDays` takes from running. */
 export const extraDaysOf = (x: ExtraDays | null | undefined) => (x ? [...new Set([...x.gym, ...x.cross.map((c) => c.day)])] : []);
+/** The load of a day beside its suggested sessions: the other-sports habit, and the rides and swims of the date. */
+export const besideLoad = (x: ExtraDays | null | undefined, d: ISODate, habit: DayLoad): DayLoad => (x?.beside?.[d] ? plusLoad(habit, x.beside[d]) : habit);
 export interface SuggestItem {
   date: ISODate; type: SuggestType; km: number; durationMin: number | null; steps: WorkoutSteps | null;
   /** Race-phase blueprint tag (shared/blueprints.ts), kept through writing, undo and copying. */
@@ -433,6 +441,9 @@ export interface SuggestItem {
   offers?: { progressive: WorkoutSteps; fastFinish: WorkoutSteps } | null;
   /** The spice chosen for a long run; absent = easy. */
   spice?: Spice;
+  /** A cross session's sport and what kind of ride or swim it is, when it was planned with them. The engine never sets either. */
+  sport?: CrossSport;
+  effort?: Effort;
   /** When on the day the runner put it (shared/slot.ts). The engine never sets it; it is kept when a plan is edited. */
   slot?: Slot;
 }
@@ -766,10 +777,10 @@ export function evaluate(seed: WeekSeed, items: SuggestItem[]): WeekEval {
   const hosts = items.filter((it) => it.type === "easy" && !it.shakeout && !it.double);
   const shaken = hosts.length ? items.filter((it) => it.shakeout) : [];
   const share = shaken.reduce((s, it) => plusLoad(s, loadOf(it)), { fitness: 0, fatigue: 0 });
-  const judged = (d: ISODate) => items.filter((it) => it.date === d && !shaken.includes(it)).reduce((s, it) => plusLoad(s, loadOf(it)), cross);
+  const judged = (d: ISODate) => items.filter((it) => it.date === d && !shaken.includes(it)).reduce((s, it) => plusLoad(s, loadOf(it)), besideLoad(seed.extra, d, cross));
   let rc = ctl, ra = atl;
   for (const d of days) {
-    const real = items.filter((it) => it.date === d).reduce((s, it) => plusLoad(s, loadOf(it)), cross);
+    const real = items.filter((it) => it.date === d).reduce((s, it) => plusLoad(s, loadOf(it)), besideLoad(seed.extra, d, cross));
     const n = hosts.filter((it) => it.date === d).length;
     const load = n ? plusLoad(judged(d), { fitness: (share.fitness * n) / hosts.length, fatigue: (share.fatigue * n) / hosts.length }) : judged(d);
     low = Math.min(low, rc - ra);
