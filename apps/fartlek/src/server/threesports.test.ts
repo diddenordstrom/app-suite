@@ -1,3 +1,4 @@
+import { sumCrossByDay } from "../shared/sports";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
 import { cpOn, ctxFor, loadOf, pinToday, withSportWeek, weekSummaries } from "./analysis";
@@ -107,7 +108,9 @@ describe("settings", () => {
     expect(db.select({ v: t.userSettings.crossDays }).from(t.userSettings).get()!.v).toBe("2:75:bike,2:30:swim,2:20,3:55:swim");
     expect((await call<Settings>("/settings")).crossDays).toEqual(crossDays);
     // The engine looks a day up once, so it gets the day's minutes together, and nobody the same day twice.
-    expect(extraOf({ ...DEFAULT_SETTINGS, crossDays })!.cross).toEqual([{ day: 2, min: 125 }, { day: 3, min: 55 }]);
+    expect(sumCrossByDay(crossDays)).toEqual([{ day: 2, min: 125 }, { day: 3, min: 55 }]);
+    // Bike and swim days take no run day, on or off: only the one without a sport is planned around.
+    expect(extraOf({ ...DEFAULT_SETTINGS, crossDays })!.cross).toEqual([{ day: 2, min: 20 }]);
     await call("/settings", json({ ...settings, crossDays: [{ day: 2, min: 30, sport: "row" }] }, "PUT"), 400);
   });
 

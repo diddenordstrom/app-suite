@@ -10,7 +10,9 @@ import type { Provider, ProviderActivity, ProviderDetail } from "./types";
  * The demo triathlete (development only, DEMO_ATHLETE=tri): fourteen weeks in three sports with everything a watch gives, and the
  * plan they were done against. Everything is made up. Kept apart from demo.ts, so the runner's demo stays exactly as it is.
  */
-export const TRI_WEEKS_BACK = 14;
+export const TRI_WEEKS_BACK = 26;
+/** The ramp starts this many weeks back; before it the weeks are all alike, so fitness has settled. */
+const RAMP_BACK = 14;
 /** This week is the fourth of the build block's eight. */
 export const TRI_BUILD_FROM = -3;
 const WATCH_ZONES: ZoneBounds = [135, 150, 161, 172];
@@ -67,7 +69,7 @@ export const TRI_LAST_WEEK = 4;
 /** The sessions of a week, by its distance from this one. */
 export function triWeek(w: number): TriSession[] {
   if (BUILD[w]) return BUILD[w];
-  const i = w + TRI_WEEKS_BACK, k = isLighterWeek(w) ? 0.75 : 1; // 0 = the first week
+  const i = Math.max(8, w + RAMP_BACK), k = isLighterWeek(w) ? 0.75 : 1; // 0 = the first week of the ramp
   const five = (v: number) => Math.round((v * k) / 5) * 5, hundred = (v: number) => Math.round((v * k) / 100) * 100, km = (v: number) => Math.round(v * k);
   return [gym, swim(MON, hundred(1500), five(38), { slot: "pm" }), bike(TUE, "easy", five(50 + i * 1.5), { done: { min: five(50 + i * 1.5) + 2, watts: 146 + (i >> 1) } }),
     swim(WED, hundred(1800), five(45), { slot: "am" }), run(WED, "easy", km(6 + i / 6), { slot: "pm", ...(i === 6 ? { done: null } : {}) }), run(FRI, "easy", km(6 + i / 5), i === 3 ? { done: null } : {}),
