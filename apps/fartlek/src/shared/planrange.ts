@@ -1,3 +1,4 @@
+import { bySlot } from "./slot";
 import { addDays, daysBetween, weekStartOf, type ISODate, type WeekStart } from "./dates";
 import { plannedKmOf } from "./compliance";
 import { evaluateBlock, suggestBlock, weekKm, type BlockEval, type BlockSeed, type BlockSuggestion } from "./blockplan";
@@ -64,13 +65,14 @@ export function workoutWeeks(workouts: Workout[], startWeek: ISODate, weeks: num
     if (w.status !== "planned" || w.type === "rest" || w.type === "race") continue;
     const i = Math.floor(daysBetween(startWeek, w.date) / 7);
     if (i < 0 || i >= weeks) continue;
+    const slot = w.slot ? { slot: w.slot } : {};
     // Gym is kept with the weeks (docs/decisions/fartlek-gym-cross-days.md): a plan that replaces them writes it back.
-    if (w.type === "strength") { out[i].push({ date: w.date, type: "strength", km: 0, durationMin: w.durationMin ?? GYM_MIN, steps: null }); continue; }
+    if (w.type === "strength") { out[i].push({ date: w.date, type: "strength", km: 0, durationMin: w.durationMin ?? GYM_MIN, steps: null, ...slot }); continue; }
     const type = w.type === "cross" ? "cross" : w.type === "easy" || w.type === "long" ? w.type : "threshold";
-    out[i].push({ date: w.date, type, km: type === "cross" ? 0 : plannedKmOf(w), durationMin: w.durationMin, steps: w.steps, ...(w.blueprint ? { blueprint: w.blueprint } : {}),
+    out[i].push({ date: w.date, type, km: type === "cross" ? 0 : plannedKmOf(w), durationMin: w.durationMin, steps: w.steps, ...slot, ...(w.blueprint ? { blueprint: w.blueprint } : {}),
       ...(w.focus === "progressive" || w.focus === "fastFinish" || w.focus === "hilly" ? { spice: w.focus } : w.focus ? { focus: w.focus, ...(w.treadmill ? { treadmill: true } : {}) } : w.type === "intervals" ? { vo2: true } : {}) });
   }
-  return out.map((items) => items.sort((a, b) => a.date.localeCompare(b.date)));
+  return out.map((items) => items.sort((a, b) => a.date.localeCompare(b.date) || bySlot(a, b)));
 }
 
 export interface DayChange { date: ISODate; kind: "added" | "removed" | "changed"; before: SuggestItem | null; after: SuggestItem | null }
@@ -96,6 +98,26 @@ export interface PlanDiff {
 
 const same = (a: SuggestItem, b: SuggestItem) => a.type === b.type && Math.abs(a.km - b.km) < 0.05 && (a.durationMin ?? 0) === (b.durationMin ?? 0);
 
+/** A day's sessions before and after, paired: unchanged ones first, then the same type, then in order; what is left over was added or removed. */
+function dayChanges(date: ISODate, before: SuggestItem[], after: SuggestItem[]): DayChange[] {
+  const out: DayChange[] = [];
+  const pair = (fits: (b: SuggestItem, a: SuggestItem) => boolean) => {
+    before = before.filter((b) => {
+      const a = after.find((x) => fits(b, x));
+      if (!a) return true;
+      after = after.filter((x) => x !== a);
+      if (!same(b, a)) out.push({ date, kind: "changed", before: b, after: a });
+      return false;
+    });
+  };
+  pair(same);
+  pair((b, a) => a.type === b.type);
+  pair(() => true);
+  for (const it of before) out.push({ date, kind: "removed", before: it, after: null });
+  for (const it of after) out.push({ date, kind: "added", before: null, after: it });
+  return out;
+}
+
 function snapshot(seed: BlockSeed, weeks: SuggestItem[][]): PlanSnapshot {
   const e = evaluateBlock(seed, weeks);
   const peak = e.weeks.reduce<PlanSnapshot["peak"]>((m, w) => (!m || w.km > m.km ? { weekStart: w.weekStart, km: w.km } : m), null);
@@ -111,14 +133,9 @@ export function diffPlans(seed: BlockSeed, before: SuggestItem[][], after: Sugge
   const n = Math.max(before.length, after.length);
   const weeks: WeekDiff[] = Array.from({ length: n }, (_, i) => {
     const b = before[i] ?? [], a = after[i] ?? [];
-    const changes: DayChange[] = [];
-    for (const it of b) {
-      const now = a.find((x) => x.date === it.date) ?? null;
-      if (!now) changes.push({ date: it.date, kind: "removed", before: it, after: null });
-      else if (!same(it, now)) changes.push({ date: it.date, kind: "changed", before: it, after: now });
-    }
-    for (const it of a) if (!b.some((x) => x.date === it.date)) changes.push({ date: it.date, kind: "added", before: null, after: it });
-    return { weekStart: addDays(seed.startWeek, i * 7), kmBefore: weekKm(b), kmAfter: weekKm(a), changes: changes.sort((x, y) => x.date.localeCompare(y.date)) };
+    const dates = [...new Set([...b, ...a].map((x) => x.date))].sort();
+    const changes = dates.flatMap((d) => dayChanges(d, b.filter((x) => x.date === d), a.filter((x) => x.date === d)));
+    return { weekStart: addDays(seed.startWeek, i * 7), kmBefore: weekKm(b), kmAfter: weekKm(a), changes };
   });
   const had = before.some((w) => w.length);
   return { weeks, before: had ? snapshot(seed, before) : null, after: snapshot(seed, after) };

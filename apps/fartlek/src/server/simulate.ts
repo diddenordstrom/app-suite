@@ -17,7 +17,7 @@ import { thresholdReps, type SuggestItem } from "../shared/nextweek";
 import { plannedLoad } from "../shared/load";
 import type { BlockSuggestion, WeekRole } from "../shared/blockplan";
 import type { RaceRoad } from "../shared/raceplan";
-import { PAIN_AREAS, type Approach, type CrossDay, type StyleId, type Workout } from "../shared/types";
+import { PAIN_AREAS, type Approach, type CrossDay, type GymMin, type StyleId, type Workout } from "../shared/types";
 import type { TuningOverrides } from "../shared/tuning";
 import { r1 } from "../shared/num";
 import { plannedKmOf } from "../shared/compliance";
@@ -32,6 +32,8 @@ export interface SimInput {
   qualityDay?: number;
   gymDays?: number[];
   crossDays?: CrossDay[];
+  /** Minutes of a gym session; missing = 60. */
+  gymMin?: GymMin;
   doubles?: "off" | "gym" | "all" | "runs";
   /** Threshold pace (s/km) and heart rate. */
   threshold?: { pace: number; hr: number };
@@ -171,7 +173,7 @@ export async function simulate(input: SimInput): Promise<SimResult> {
   const runDays = input.runDays ?? [2, 4, 6, 0], longRunDay = input.longRunDay ?? 0;
   const thr = input.threshold ?? { pace: 270, hr: 170 };
   const settings = await get<Record<string, unknown>>("/api/settings");
-  await send("/api/settings", { ...settings, runDays, longRunDay, gymDays: input.gymDays ?? [], crossDays: input.crossDays ?? [], doubles: input.doubles ?? "off", ...(input.qualityDay != null ? { qualityDay: input.qualityDay } : {}), maxHr: input.maxHr ?? null, approach: input.approach ?? "normal", style: input.style ?? "fartlek" }, "PUT");
+  await send("/api/settings", { ...settings, runDays, longRunDay, gymDays: input.gymDays ?? [], crossDays: input.crossDays ?? [], gymMin: input.gymMin ?? 60, doubles: input.doubles ?? "off", ...(input.qualityDay != null ? { qualityDay: input.qualityDay } : {}), maxHr: input.maxHr ?? null, approach: input.approach ?? "normal", style: input.style ?? "fartlek" }, "PUT");
   for (const p of input.away ?? []) await send("/api/away", p);
   if (input.tuning) await send("/api/admin/tuning", { values: input.tuning }, "PUT");
   await send("/api/thresholds", { effectiveDate: addDays(start, -400), paceSecPerKm: thr.pace, hr: thr.hr });

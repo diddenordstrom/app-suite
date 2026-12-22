@@ -165,14 +165,14 @@ const dayList = (days: number[]) => days.map((d) => WEEKDAY_LONG[d].toLowerCase(
  */
 function DaysStep({ onBack, onNext }: { onBack: () => void; onNext: (changed: boolean) => void }) {
   const { settings, setSettings } = useSettings();
-  const [days, setDays] = useState<WeekDays>({ runDays: settings.runDays, longRunDay: settings.longRunDay, qualityDay: settings.qualityDay, gymDays: settings.gymDays, crossDays: settings.crossDays, doubles: settings.doubles });
+  const [days, setDays] = useState<WeekDays>({ runDays: settings.runDays, longRunDay: settings.longRunDay, qualityDay: settings.qualityDay, gymDays: settings.gymDays, crossDays: settings.crossDays, gymMin: settings.gymMin, doubles: settings.doubles });
   /** The week is asked on two screens: the days first, then the long run among the run days. */
   const [screen, setScreen] = useState<"days" | "long">("days");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const before = gymBeforeLong(days);
   const next = async () => {
-    const changed = (["runDays", "longRunDay", "qualityDay", "gymDays", "crossDays", "doubles"] as const).some((k) => JSON.stringify(days[k]) !== JSON.stringify(settings[k]));
+    const changed = (["runDays", "longRunDay", "qualityDay", "gymDays", "crossDays", "gymMin", "doubles"] as const).some((k) => JSON.stringify(days[k]) !== JSON.stringify(settings[k]));
     if (!changed) { onNext(false); return; }
     setBusy(true); setErr(null);
     try {
@@ -844,7 +844,7 @@ function ReplanEditor({ res, options, startWith, onClose, onSaved }: { res: Extr
                 <td className="py-2.5 font-semibold">{t("plan.weekShort", { week: weekNumber(w.weekStart) })}</td>
                 <td className="py-2.5 text-muted-foreground">{w.kmBefore > 0 ? <span className="line-through">{fmt.dist(w.kmBefore)}</span> : "–"}</td>
                 <td className="py-2.5 font-semibold">{fmt.dist(w.kmAfter)}</td>
-                <td className="py-2.5 pr-2 text-xs text-muted-foreground">{w.changes.length ? w.changes.map((c) => <div key={c.date}>{changeText(c, fmt)}</div>) : "–"}</td>
+                <td className="py-2.5 pr-2 text-xs text-muted-foreground">{w.changes.length ? w.changes.map((c, k) => <div key={`${c.date}-${k}`}>{changeText(c, fmt)}</div>) : "–"}</td>
                 <td className="py-2.5 text-xs text-muted-foreground">{why(i)}</td>
               </tr>
             ))}

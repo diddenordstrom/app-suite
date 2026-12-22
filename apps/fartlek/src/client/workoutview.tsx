@@ -2,11 +2,12 @@ import type { ReactNode } from "react";
 import { Button, Dialog, DialogActions } from "./ui";
 import { fmtDay, workoutName, workoutWhy } from "./bits";
 import { stepsSummaryFor, stepsTextFor } from "./steps";
+import { slotName } from "./slot";
 import { useFmt } from "./prefs";
 import { ToWatch } from "./watch";
 import { locale, t } from "./i18n";
 import { KEY_TYPES, type Workout } from "@/shared/types";
-import { flattenSteps, resolveTarget, type StepDef, type StepItem, type StepRefs, type StepTarget } from "@/shared/steps";
+import { flattenSteps, resolveTarget, stridesOf, type StepDef, type StepItem, type StepRefs, type StepTarget } from "@/shared/steps";
 import { activityLoad, plannedLoad } from "@/shared/load";
 import { statusesOf, verdictOf, type StepMatchResult, type StepResult, type StepStatus } from "@/shared/stepmatch";
 import type { Activity } from "@/shared/types";
@@ -100,7 +101,7 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, act
   return (
     <Dialog open onClose={onClose} title={<span className="font-serif text-[26px] leading-8 font-medium">{workoutName(workout)}</span>} className="sm:max-w-2xl">
       <div className="space-y-4">
-        <p className="text-[13px] text-muted-foreground first-letter:uppercase">{fmtDay(date, { weekday: "long", day: "numeric", month: "long" })}{key && ` · ${t("home.keySession")}`}</p>
+        <p className="text-[13px] text-muted-foreground first-letter:uppercase">{fmtDay(date, { weekday: "long", day: "numeric", month: "long" })}{workout.slot && ` · ${slotName(workout.slot).toLowerCase()}`}{key && ` · ${t("home.keySession")}`}</p>
         {verdict ? (
           <section aria-labelledby="why" className="rounded-inset bg-muted px-4 py-3.5">
             <h3 id="why" className={`mb-1 text-[13px] font-semibold ${verdict === "ok" ? "text-success" : verdict === "short" ? "text-muted-foreground" : "text-warning"}`}>{t(`session.verdict.${verdict}.head`, { done: workSteps.filter((r) => r.status !== "missing").length, total: workSteps.length })}</h3>
@@ -227,12 +228,12 @@ export function TodaySession({ workout, sent, onOpen }: { workout: Workout; sent
   const items = workout.steps?.items ?? [];
   const summary = stepsSummaryFor(workout.steps, fmt.units);
   // The distance is one of the figures below, so a plain run is named by its type alone.
-  const headline = [workoutName(workout), summary].filter(Boolean).join(", ");
+  const headline = [workoutName(workout), summary].filter(Boolean).join(stridesOf(workout.steps) ? " " : ", ");
   const stat = (label: string, value: ReactNode) => <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 font-display text-2xl leading-7 font-bold tabular-nums">{value}</dd></div>;
   return (
     <div className="space-y-3.5">
       <div className="flex items-center justify-between gap-2 text-[13px] font-semibold">
-        <span className="text-muted-foreground">{t("today.session")}</span>
+        <span className="text-muted-foreground">{t("today.session")}{workout.slot && ` · ${slotName(workout.slot).toLowerCase()}`}</span>
         {key && <span className="text-signature-foreground">{t("home.keySession")}</span>}
       </div>
       <div className="space-y-1.5">

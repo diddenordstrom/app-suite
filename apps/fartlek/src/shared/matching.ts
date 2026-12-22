@@ -1,3 +1,4 @@
+import { slotGap } from "./slot";
 import { daysBetween } from "./dates";
 import { countsAsEasy, easyScore, type ZoneSecs } from "./zones";
 import { crossSportOf, isStrengthType, type Activity, type Workout } from "./types";
@@ -11,6 +12,8 @@ import { crossSportOf, isStrengthType, type Activity, type Workout } from "./typ
  * 4. Gym activities (and gym sessions logged in Fartlek, shared/gymlink.ts) fill strength workouts, the one a
  *    session was started from first, else the nearest day; other non-run activities fill cross-train workouts, never a gym one:
  *    one of the session's sport when it has one (yoga only ever fills yoga), the nearest day first.
+ * 5. Two sessions of the same kind on one day with a time of day (shared/slot.ts): the morning's run goes to the morning's
+ *    session, when the sizes are close enough that it could be either.
  * No long-run floor: closest gap wins (D10).
  */
 export type MatchedBy = "manual" | "threshold" | "closest" | "cross";
@@ -39,6 +42,37 @@ function gap(w: Workout, a: Activity): number {
   if (w.distanceKm != null) return Math.abs(a.distanceM / 1000 - w.distanceKm);
   if (w.durationMin != null) return Math.abs(a.durationS / 60 - w.durationMin) / 6;
   return 0;
+}
+
+/** How much worse in size (km) a pairing may be when the time of day says it is the right one. */
+const SLOT_SLACK_KM = 2;
+const slotKind = (w: Workout) => (w.type === "threshold" || w.type === "intervals" ? "hard" : w.type === "cross" ? `cross:${w.sport ?? ""}` : w.type);
+
+/**
+ * Size decides which session a run fills, so two much alike on one day (a double threshold) can land the wrong way round,
+ * or the morning's run on the afternoon's session. Trades activities between such a pair when the start times fit better.
+ */
+function bySlots(matches: Match[], open: Workout[], byId: Map<string, Activity>): void {
+  const of = (w: Workout) => matches.find((m) => m.workoutId === w.id);
+  const timed = open.filter((w) => w.slot && w.type !== "strength");
+  for (const w of timed) for (const v of timed) {
+    if (w.id === v.id || w.date !== v.date || w.slot === v.slot || slotKind(w) !== slotKind(v)) continue;
+    const mw = of(w), mv = of(v);
+    if (!mw) continue;
+    const a = byId.get(mw.activityId)!, b = mv ? byId.get(mv.activityId)! : null;
+    if (a.date !== w.date || (b && b.date !== v.date)) continue;
+    const now = slotGap(w, a) + (b ? slotGap(v, b) : 0), then = slotGap(v, a) + (b ? slotGap(w, b) : 0);
+    const worse = gap(v, a) + (b ? gap(w, b) : 0) - gap(w, a) - (b ? gap(v, b) : 0);
+    // Both runs are from v's time of day (a session and its cool-down saved apart): the one that fits v best has it, w is still open.
+    if (mv && b && !slotGap(v, a) && !slotGap(v, b) && slotGap(w, a) && gap(v, a) < gap(v, b) && gap(v, a) - gap(w, a) <= SLOT_SLACK_KM) {
+      mw.workoutId = v.id;
+      matches.splice(matches.indexOf(mv), 1);
+      continue;
+    }
+    if (then >= now || worse > SLOT_SLACK_KM) continue;
+    mw.workoutId = v.id;
+    if (mv) mv.workoutId = w.id;
+  }
 }
 
 const planSize = (w: Workout) => w.distanceKm ?? (w.durationMin != null ? w.durationMin / 6 : 0);
@@ -124,6 +158,7 @@ export function matchWeek(workouts: Workout[], activities: Activity[], zonesOf?:
     usedA.add(a.id);
     usedW.add(w.id);
   }
+  bySlots(matches, open, byId);
   return matches;
 }
 

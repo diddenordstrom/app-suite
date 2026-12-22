@@ -1,6 +1,7 @@
+import { useId, useState, type ReactNode } from "react";
 import { t, WEEKDAY_LONG, WEEKDAY_SHORT } from "./i18n";
 import { Input, Select, cn } from "./ui";
-import type { CrossDay, Settings } from "@/shared/types";
+import { GYM_MINS, type CrossDay, type GymMin, type Settings } from "@/shared/types";
 
 /*
  * The runner's week in one place (docs/decisions/fartlek-gym-cross-days.md): each weekday is a rest day, a run day, the
@@ -8,7 +9,7 @@ import type { CrossDay, Settings } from "@/shared/types";
  * page; it edits the settings that hold it (runDays, longRunDay, qualityDay, gymDays, crossDays).
  */
 
-export type WeekDays = Pick<Settings, "runDays" | "longRunDay" | "qualityDay" | "gymDays" | "crossDays" | "doubles">;
+export type WeekDays = Pick<Settings, "runDays" | "longRunDay" | "qualityDay" | "gymDays" | "crossDays" | "gymMin" | "doubles">;
 type Role = "rest" | "run" | "long" | "gym" | "cross";
 const CROSS_MIN = 45;
 
@@ -41,7 +42,7 @@ export function withRole(v: WeekDays, d: number, role: Role, order: number[]): W
   const is = (r: Role) => order.filter((x) => roles.get(x) === r);
   const long = is("long")[0];
   return {
-    doubles: v.doubles,
+    doubles: v.doubles, gymMin: v.gymMin,
     runDays: [...is("run"), ...is("long")].sort(),
     longRunDay: long,
     // The quality day stays only while it is a run day other than the long run's; else Fartlek picks again.
@@ -79,11 +80,16 @@ function DayChip({ d, on, next, onChange, label, title }: { d: number; on: boole
  * day is the long run, on a screen of its own where the week is asked in steps. Each day is picked once; a day taken by one question shows dashed in the others.
  */
 /**
- * `part`: the whole week (settings), or one screen of it, the days or the long run (Skapa block, the start wizard). `quality`: ask for the
+ * `part`: the whole week (settings: one row per question with its answer, one open at a time), or one screen of it, the days or the long run (Skapa block, the start wizard). `quality`: ask for the
  * quality day beside the long run (off in the start wizard, which asks as little as it can; Fartlek picks there).
  */
 export function WeekDaysEditor({ value, onChange, weekStart, part = "all", quality = true }: { value: WeekDays; onChange: (v: WeekDays) => void; weekStart: Settings["weekStart"]; part?: "all" | "days" | "long"; quality?: boolean }) {
   const order = weekOrder(weekStart);
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const uid = useId();
+  const fold = (key: string, title: string, answer: string, body: ReactNode, keep = false) => (
+    <Fold id={`${uid}-${key}`} title={title} value={answer} open={keep || openRow === key} onToggle={() => setOpenRow(openRow === key ? null : key)}>{body}</Fold>
+  );
   const setMin = (d: number, min: number) => onChange({ ...value, crossDays: value.crossDays.map((c) => (c.day === d ? { ...c, min } : c)) });
   const taken = (d: number) => { const r = roleOf(value, d); return r === "rest" ? undefined : t("wd.taken", { role: t(`wd.${r}`).toLowerCase() }); };
   const row = (role: "run" | "gym" | "cross", label: string) => (
@@ -98,83 +104,127 @@ export function WeekDaysEditor({ value, onChange, weekStart, part = "all", quali
     </div>
   );
   const runs = order.filter((d) => value.runDays.includes(d));
+  // Each question's controls, without its heading: under headings here, under rows on the settings page.
+  const runDays = <>{row("run", t("wd.run"))}<p className="text-xs text-muted-foreground">{t("wd.runCount", { n: runs.length })}</p></>;
+  const long = (
+    <div role="radiogroup" aria-label={t("wd.long")} className="flex flex-wrap gap-1.5 sm:gap-2">
+      {runs.map((d) => <Pill key={d} on={d === value.longRunDay} onPick={() => onChange(withRole(value, d, "long", order)!)}>{dayShort(d)}</Pill>)}
+    </div>
+  );
+  // The quality day (docs/decisions/fartlek-block-planner.md): beside the long-run day, a run day other than it, or Fartlek picks.
+  const qualityDay = quality && runs.length > 1 && (
+    <>
+      <div role="radiogroup" aria-label={t("wd.quality")} className="flex flex-wrap gap-1.5 sm:gap-2">
+        {[...runs.filter((d) => d !== value.longRunDay), null].map((d) => (
+          <Pill key={d ?? "auto"} on={d === value.qualityDay} onPick={() => onChange({ ...value, qualityDay: d })}>{d == null ? t("wd.qualityAuto") : dayShort(d)}</Pill>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">{t("wd.qualityHint")}</p>
+    </>
+  );
+  const gym = <>{row("gym", t("wd.gym"))}{value.gymDays.length > 0 && <GymMinPicker value={value.gymMin} onChange={(gymMin) => onChange({ ...value, gymMin })} />}</>;
+  const crossDays = order.flatMap((d) => value.crossDays.filter((c) => c.day === d));
+  const cross = (
+    <>
+      {row("cross", t("wd.crossLong"))}
+      {crossDays.length > 0 && (
+        <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
+          {crossDays.map((c) => (
+            <label key={c.day} className="flex items-center gap-2 text-sm">
+              <span className="capitalize">{dayShort(c.day)}</span>
+              <Input type="number" inputMode="numeric" min={5} max={600} step={15} className="h-9 w-20" aria-label={t("wd.min", { day: WEEKDAY_LONG[c.day].toLowerCase() })}
+                value={Number.isFinite(c.min) ? c.min : ""} onChange={(e) => setMin(c.day, e.target.value === "" ? NaN : Math.round(Number(e.target.value)))} />
+              <span className="text-muted-foreground">min</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </>
+  );
+  const otherHint = <p className="text-xs text-muted-foreground">{t("wd.otherHint")}</p>;
+  // Doubles only make sense with a gym day (docs/decisions/fartlek-gym-cross-days.md).
+  const doubles = value.gymDays.length > 0 && (
+    <>
+      <Select className="h-9 w-full min-w-0 max-w-full" aria-label={t("wd.doubles")} value={value.doubles} onChange={(e) => onChange({ ...value, doubles: e.target.value as WeekDays["doubles"] })}>
+        {(["off", "gym", ...(value.crossDays.length ? ["all"] : []), "runs"] as WeekDays["doubles"][]).map((m) => <option key={m} value={m}>{t(`wd.doubles.${m}`)}</option>)}
+      </Select>
+      <p className="text-xs text-muted-foreground">{t("wd.doublesHint")}</p>
+    </>
+  );
+
+  if (part === "all") {
+    const days = (ds: number[]) => ds.map(dayShort).join(" ") || t("wd.none");
+    const gyms = order.filter((d) => value.gymDays.includes(d));
+    return (
+      <div className="divide-y divide-border rounded-md border border-border">
+        {fold("run", t("wd.runDays"), days(runs), runDays)}
+        {fold("long", t("wd.long"), dayShort(value.longRunDay), long)}
+        {qualityDay && fold("quality", t("wd.quality"), value.qualityDay == null ? t("wd.qualityAuto") : dayShort(value.qualityDay), qualityDay)}
+        {fold("gym", t("wd.gym"), gyms.length ? `${days(gyms)} · ${value.gymMin} min` : t("wd.none"), <>{gym}{otherHint}</>)}
+        {/* Minutes that can't be saved keep their row open, so the greyed-out Save has its reason on screen. */}
+        {fold("cross", t("wd.crossRow"), crossDays.length ? `${crossDays.map((c) => `${dayShort(c.day)} ${Number.isFinite(c.min) ? c.min : "–"}`).join(", ")}\u00a0min` : t("wd.none"), <>{cross}{otherHint}</>, !weekDaysValid(value))}
+        {doubles && fold("doubles", t("wd.doublesRow"), t(`wd.doublesShort.${value.doubles}`), <><p className="text-sm">{t("wd.doubles")}</p>{doubles}</>)}
+      </div>
+    );
+  }
+  const heading = "text-sm font-semibold";
   return (
     <div className="space-y-5" role="group" aria-label={t("wd.title")}>
-      {part !== "long" && <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold">{t("wd.runDays")}</legend>
-        {row("run", t("wd.run"))}
-        <p className="text-xs text-muted-foreground">{t("wd.runCount", { n: runs.length })}</p>
-      </fieldset>}
+      {part === "days" && <>
+        <fieldset className="space-y-2"><legend className={heading}>{t("wd.runDays")}</legend>{runDays}</fieldset>
+        <fieldset className="space-y-3">
+          <legend className={heading}>{t("wd.other")}</legend>
+          <div className="space-y-2"><p className="text-sm">{t("wd.gym")}</p>{gym}</div>
+          <div className="space-y-2"><p className="text-sm">{t("wd.crossLong")}</p>{cross}</div>
+          {otherHint}
+        </fieldset>
+        {doubles && <div className="space-y-1 text-sm"><p className="font-medium">{t("wd.doubles")}</p>{doubles}</div>}
+      </>}
+      {part === "long" && <>
+        <fieldset><legend className="sr-only">{t("wd.long")}</legend>{long}</fieldset>
+        {qualityDay && <fieldset className="space-y-2"><legend className={heading}>{t("wd.quality")}</legend>{qualityDay}</fieldset>}
+      </>}
+    </div>
+  );
+}
 
-      {part !== "days" && <fieldset className="space-y-2">
-        <legend className={part === "long" ? "sr-only" : "text-sm font-semibold"}>{t("wd.long")}</legend>
-        <div role="radiogroup" aria-label={t("wd.long")} className="flex flex-wrap gap-1.5 sm:gap-2">
-          {runs.map((d) => {
-            const on = d === value.longRunDay;
-            return (
-              <button key={d} type="button" role="radio" aria-checked={on} onClick={() => !on && onChange(withRole(value, d, "long", order)!)}
-                className={cn("h-11 rounded-full px-4 text-sm font-semibold capitalize transition-colors",
-                  on ? "bg-primary text-primary-foreground" : "border border-border text-foreground hover:bg-muted")}>
-                {WEEKDAY_SHORT[d].replace(".", "").slice(0, 3)}
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>}
+const dayShort = (d: number) => { const s = WEEKDAY_SHORT[d].replace(".", "").slice(0, 3); return s.charAt(0).toUpperCase() + s.slice(1); };
 
-      {/* The quality day (docs/decisions/fartlek-block-planner.md): beside the long-run day, a run day other than it, or Fartlek picks. */}
-      {quality && part !== "days" && runs.length > 1 && <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold">{t("wd.quality")}</legend>
-        <div role="radiogroup" aria-label={t("wd.quality")} className="flex flex-wrap gap-1.5 sm:gap-2">
-          {[...runs.filter((d) => d !== value.longRunDay), null].map((d) => {
-            const on = d === value.qualityDay;
-            return (
-              <button key={d ?? "auto"} type="button" role="radio" aria-checked={on} onClick={() => !on && onChange({ ...value, qualityDay: d })}
-                className={cn("h-11 rounded-full px-4 text-sm font-semibold transition-colors", d != null && "capitalize",
-                  on ? "bg-primary text-primary-foreground" : "border border-border text-foreground hover:bg-muted")}>
-                {d == null ? t("wd.qualityAuto") : WEEKDAY_SHORT[d].replace(".", "").slice(0, 3)}
-              </button>
-            );
-          })}
-        </div>
-        <p className="text-xs text-muted-foreground">{t("wd.qualityHint")}</p>
-      </fieldset>}
+function Pill({ on, onPick, children }: { on: boolean; onPick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" role="radio" aria-checked={on} onClick={() => !on && onPick()}
+      className={cn("h-11 rounded-full px-4 text-sm font-semibold transition-colors", on ? "bg-primary text-primary-foreground" : "border border-border text-foreground hover:bg-muted")}>
+      {children}
+    </button>
+  );
+}
 
-      {part !== "long" && <fieldset className="space-y-3">
-        <legend className="text-sm font-semibold">{t("wd.other")}</legend>
-        <div className="space-y-2">
-          <p className="text-sm">{t("wd.gym")}</p>
-          {row("gym", t("wd.gym"))}
-        </div>
-        <div className="space-y-2">
-          <p className="text-sm">{t("wd.crossLong")}</p>
-          {row("cross", t("wd.crossLong"))}
-          {value.crossDays.length > 0 && (
-            <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
-              {order.flatMap((d) => value.crossDays.filter((c) => c.day === d)).map((c) => (
-                <label key={c.day} className="flex items-center gap-2 text-sm">
-                  <span className="capitalize">{WEEKDAY_SHORT[c.day].replace(".", "").slice(0, 3)}</span>
-                  <Input type="number" inputMode="numeric" min={5} max={600} step={15} className="h-9 w-20" aria-label={t("wd.min", { day: WEEKDAY_LONG[c.day].toLowerCase() })}
-                    value={Number.isFinite(c.min) ? c.min : ""} onChange={(e) => setMin(c.day, e.target.value === "" ? NaN : Math.round(Number(e.target.value)))} />
-                  <span className="text-muted-foreground">min</span>
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
-        <p className="text-xs text-muted-foreground">{t("wd.otherHint")}</p>
-      </fieldset>}
+/** A question folded to its answer; a tap opens its controls. */
+function Fold({ id, title, value, open, onToggle, children }: { id: string; title: string; value: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <div>
+      <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={onToggle} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-accent">
+        <span className="shrink-0 font-medium">{title}</span>
+        <span className="min-w-0 flex-1 text-right text-muted-foreground">{value}</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-4.5 shrink-0 text-muted-foreground"><path d={open ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} /></svg>
+      </button>
+      {open && <div id={id} role="group" aria-label={title} className="space-y-2 px-3 pt-1 pb-4">{children}</div>}
+    </div>
+  );
+}
 
-      {/* Doubles only make sense with a gym day (docs/decisions/fartlek-gym-cross-days.md). */}
-      {part !== "long" && value.gymDays.length > 0 && (
-        <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span className="font-medium">{t("wd.doubles")}</span>
-          <Select className="h-9 w-full min-w-0 max-w-full" value={value.doubles} onChange={(e) => onChange({ ...value, doubles: e.target.value as WeekDays["doubles"] })}>
-            {(["off", "gym", ...(value.crossDays.length ? ["all"] : []), "runs"] as WeekDays["doubles"][]).map((m) => <option key={m} value={m}>{t(`wd.doubles.${m}`)}</option>)}
-          </Select>
-          <span className="basis-full text-xs text-muted-foreground">{t("wd.doublesHint")}</span>
-        </label>
-      )}
+/** How long the runner's gym sessions are: the planner's gym sessions get it, and their load follows. */
+export function GymMinPicker({ value, onChange }: { value: GymMin; onChange: (m: GymMin) => void }) {
+  return (
+    <div className="space-y-1.5 pt-1">
+      <p className="text-sm" id="gym-min">{t("wd.gymMin")}</p>
+      <div role="radiogroup" aria-labelledby="gym-min" className="flex flex-wrap gap-1.5 sm:gap-2">
+        {GYM_MINS.map((m) => (
+          <button key={m} type="button" role="radio" aria-checked={m === value} onClick={() => m !== value && onChange(m)}
+            className={cn("h-11 rounded-full px-4 text-sm font-semibold transition-colors", m === value ? "bg-primary text-primary-foreground" : "border border-border text-foreground hover:bg-muted")}>{m} min</button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">{t("wd.gymMinHint")}</p>
     </div>
   );
 }

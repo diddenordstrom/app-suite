@@ -83,7 +83,7 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
     },
     {
       name: "get_plan",
-      description: "The training plan for a date range (at most 200 days): workouts week by week with what was done, targets and races. Defaults to this week and five weeks ahead.",
+      description: "The training plan for a date range (at most 200 days): workouts week by week with what was done, targets and races. A workout's `slot` is when on the day the runner put it: am, noon, pm or null (not said). Defaults to this week and five weeks ahead.",
       inputSchema: schema({ from: date("First day"), to: date("Last day") }),
       run: (u, a) => get(u, "/plan", { from: a.from, to: a.to }),
     },

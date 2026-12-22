@@ -5,6 +5,7 @@ import * as repo from "../repo";
 import { ctxFor, loadsWithToday, stepRefs, weekSummaries, type Ctx } from "../analysis";
 import { crossHabit, kmByDay, longestRun, recoveryRaceFor, spikeFrom, weeksBefore } from "./blocks";
 import { BLOCK, tolerance } from "../../shared/blockplan";
+import { SLOTS } from "../../shared/slot";
 import { addDays, weekStartOf, type ISODate } from "../../shared/dates";
 import { mpFromThreshold } from "../../shared/distances";
 import { crossLoadPerDay } from "../../shared/coach";
@@ -113,7 +114,7 @@ export function extraOf(s: Settings): ExtraDays | null {
   const gym = s.gymDays.filter((d) => d !== s.longRunDay);
   const cross = s.crossDays.filter((c) => c.day !== s.longRunDay && !gym.includes(c.day));
   // Run-day doubles ("runs") need no gym or cross-training day to go after.
-  return gym.length || cross.length || s.doubles === "runs" ? { gym, cross, doubles: s.doubles } : null;
+  return gym.length || cross.length || s.doubles === "runs" ? { gym, cross, doubles: s.doubles, gymMin: s.gymMin } : null;
 }
 /** The run days left when the gym and other-sport days are taken out; all of them when that would leave none. */
 export function runDaysOf(s: Settings): number[] {
@@ -191,7 +192,8 @@ export function parseItems(ctx: Ctx, raw: unknown, weekStart: ISODate, label = "
     const d = date(x.date, `${label}[${i}].date`);
     if (d < weekStart || d > end) throw new BadRequest(`${label}[${i}].date must be in the week`);
     const type = oneOf(x.type, TYPES, `${label}[${i}].type`);
-    if (type === "cross" || type === "strength") return { date: d, type, km: 0, durationMin: num(x.durationMin, `${label}[${i}].durationMin`, 5, 600), steps: null };
+    const slot = x.slot != null ? { slot: oneOf(x.slot, SLOTS, `${label}[${i}].slot`) } : {};
+    if (type === "cross" || type === "strength") return { date: d, type, km: 0, durationMin: num(x.durationMin, `${label}[${i}].durationMin`, 5, 600), steps: null, ...slot };
     const steps = x.steps != null ? stepsParam(x.steps, ctx) : null;
     // VO2 intervals are a threshold session to the engine and saved as intervals (docs/decisions/fartlek-vo2-intervals.md).
     const vo2 = type === "threshold" && x.vo2 === true ? { vo2: true } : {};
@@ -201,7 +203,7 @@ export function parseItems(ctx: Ctx, raw: unknown, weekStart: ISODate, label = "
     // Hill repeats on a treadmill keep their focus and reps; only the place changes.
     const treadmill = focus.focus === "hills" && x.treadmill === true ? { treadmill: true } : {};
     const spice = type === "long" && (x.spice === "progressive" || x.spice === "fastFinish" || x.spice === "hilly") ? { spice: x.spice as Spice } : {};
-    return { date: d, type, km: num(x.km, `${label}[${i}].km`, 0.5, 200), durationMin: null, steps, ...vo2, ...focus, ...treadmill, ...spice, ...blueprintOf(x.blueprint, `${label}[${i}].blueprint`) };
+    return { date: d, type, km: num(x.km, `${label}[${i}].km`, 0.5, 200), durationMin: null, steps, ...slot, ...vo2, ...focus, ...treadmill, ...spice, ...blueprintOf(x.blueprint, `${label}[${i}].blueprint`) };
   });
 }
 
@@ -212,7 +214,7 @@ export function insertItems(tx: Tx, ctx: Ctx, items: SuggestItem[]): number[] {
     return tx.insert(t.workouts).values({
       // Hill repeats are saved as intervals and a fartlek as fartlek; the engine reads them back by their focus.
       userId: ctx.userId, date: it.date, type: it.vo2 || it.focus === "hills" ? "intervals" : it.focus === "fartlek" ? "fartlek" : it.type, ...amount, zone2: false,
-      steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null, focus: it.focus ?? it.spice ?? null, treadmill: !!it.treadmill && it.focus === "hills",
+      steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null, focus: it.focus ?? it.spice ?? null, treadmill: !!it.treadmill && it.focus === "hills", slot: it.slot ?? null,
     }).returning().get().id;
   });
 }
@@ -233,6 +235,7 @@ export function restoreRows(ctx: Ctx, raw: unknown, from: ISODate, to: ISODate) 
       zone2: w.zone2 === true, notes: optStr(w.notes, `restore[${i}].notes`, 2000),
       status: oneOf(w.status ?? "planned", WORKOUT_STATUSES, `restore[${i}].status`), skipReason: optStr(w.skipReason, `restore[${i}].skipReason`, 60),
       steps: w.steps ? JSON.stringify(stepsParam(w.steps, ctx)) : null, blueprint: blueprintOf(w.blueprint, `restore[${i}].blueprint`).blueprint ?? null,
+      slot: w.slot != null ? oneOf(w.slot, SLOTS, `restore[${i}].slot`) : null,
     };
   });
 }

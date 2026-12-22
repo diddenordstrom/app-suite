@@ -1,3 +1,4 @@
+import type { Slot } from "./slot";
 import { addDays, daysBetween, weekday, type ISODate } from "./dates";
 import type { PhaseSeed } from "./racephase";
 import type { RecoveryRace } from "./blockplan";
@@ -379,7 +380,7 @@ export function longRun(longestKm: number, lighter: boolean, easyPace: number | 
 export type SuggestType = "easy" | "long" | "threshold" | "fartlek" | "cross" | "strength";
 /** Sessions planned in minutes, not km: other sports and gym. They count for no run km. */
 export const isTimed = (type: SuggestType) => type === "cross" || type === "strength";
-/** Minutes a planned gym session gets, for its load (docs/decisions/fartlek-gym-cross-days.md). */
+/** Minutes a planned gym session gets, for its load, when the runner hasn't said (`Settings.gymMin`, docs/decisions/fartlek-gym-cross-days.md). */
 export const GYM_MIN = 60;
 
 /**
@@ -391,7 +392,9 @@ export interface ExtraDays { gym: number[]; cross: { day: number; min: number }[
    * Whether a short easy run may go after gym ("gym"), after gym and cross-training ("all"), or also as a second run on a run day
    * ("runs", docs/decisions/fartlek-volume-doubles.md) when the run days don't hold the week.
    */
-  doubles?: DoublesMode }
+  doubles?: DoublesMode;
+  /** Minutes of a gym session; missing = `GYM_MIN`. */
+  gymMin?: number }
 export type DoublesMode = "off" | "gym" | "all" | "runs";
 
 /** The days a double may go on this week: gym days, then cross-training days when allowed; never the day before the long run. */
@@ -430,6 +433,8 @@ export interface SuggestItem {
   offers?: { progressive: WorkoutSteps; fastFinish: WorkoutSteps } | null;
   /** The spice chosen for a long run; absent = easy. */
   spice?: Spice;
+  /** When on the day the runner put it (shared/slot.ts). The engine never sets it; it is kept when a plan is edited. */
+  slot?: Slot;
 }
 
 /** The short easy run of a double, after gym or cross-training. */

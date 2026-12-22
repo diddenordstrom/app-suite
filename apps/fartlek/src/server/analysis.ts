@@ -8,6 +8,7 @@ import { activityLoad, addLoad, powerBasedLoad, edwardsTrimp, NO_LOAD, plannedDa
 import { thresholdOn } from "../shared/threshold";
 import { easyScore, zoneSecsFor, type ZoneSecs } from "../shared/zones";
 import { isStrengthType, type Activity, type Settings, type Threshold, type Workout } from "../shared/types";
+import { bySlot, slotAt } from "../shared/slot";
 import type { StepRefs, WorkoutSteps } from "../shared/steps";
 import { matchSteps, type StepMatchResult } from "../shared/stepmatch";
 import { lapsFit, refineMerged, suggestFromStream, type StreamSuggestion } from "../shared/streamsteps";
@@ -210,12 +211,29 @@ export const loadOf = (ctx: Ctx, a: Activity): ActivityLoad => {
  * Today's planned sessions that haven't been run yet: a run session while no run is synced today, other
  * sports while no other activity is. Projections treat today as history and start the plan tomorrow, so
  * without these a morning projection drops the day's session (its km and its load).
+ *
+ * With two sessions of a kind planned today (docs/decisions/fartlek-two-sessions-a-day.md) the morning's run doesn't close
+ * the afternoon's: the ones matched to an activity today are done, and an unmatched activity closes one more, but not one
+ * whose time of day is later than it started.
  */
 export function openToday(ctx: Ctx): Workout[] {
   const acts = repo.listActivities(ctx.db, ctx.userId, { from: ctx.today, to: ctx.today });
   const ranToday = acts.some((a) => a.isRun), gymToday = acts.some((a) => isStrengthType(a.typeKey)), otherToday = acts.some((a) => !a.isRun && !isStrengthType(a.typeKey));
-  return repo.listWorkouts(ctx.db, ctx.userId, ctx.today, ctx.today).filter((w) =>
-    w.status === "planned" && w.type !== "rest" && (w.type === "strength" ? !gymToday : w.type === "cross" ? !otherToday : !ranToday));
+  const planned = repo.listWorkouts(ctx.db, ctx.userId, ctx.today, ctx.today).filter((w) => w.status === "planned" && w.type !== "rest");
+  const kindOf = (w: Workout) => (w.type === "strength" || w.type === "cross" ? w.type : "run");
+  const actKind = (a: Activity) => (a.isRun ? "run" : isStrengthType(a.typeKey) ? "strength" : "cross");
+  const synced = { run: ranToday, strength: gymToday, cross: otherToday };
+  const several = (["run", "strength", "cross"] as const).filter((k) => synced[k] && planned.filter((w) => kindOf(w) === k).length > 1);
+  if (!several.length) return planned.filter((w) => !synced[kindOf(w)]);
+
+  const sessions = weekSummaries(ctx, ctx.today, ctx.today).flatMap((w) => w.sessions).filter((s) => s.activity?.date === ctx.today);
+  const done = new Set(sessions.map((s) => s.workout.id)), used = new Set(sessions.map((s) => s.activity!.id));
+  for (const a of acts.filter((x) => !used.has(x.id))) {
+    const at = slotAt(a.startTimeLocal);
+    const w = [...planned].sort(bySlot).find((x) => !done.has(x.id) && kindOf(x) === actKind(a) && !(x.slot && at && bySlot(x, { slot: at }) > 0));
+    if (w) done.add(w.id);
+  }
+  return planned.filter((w) => (several.some((k) => k === kindOf(w)) ? !done.has(w.id) : !synced[kindOf(w)]));
 }
 
 /** Actual load per day, with today's not-yet-run sessions counted as planned (see openToday). */

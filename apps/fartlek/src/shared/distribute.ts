@@ -343,7 +343,7 @@ export function build(seed: Pick<WeekSeed, "weekStart" | "runDays" | "longRunDay
     // The days the runner gave: gym and other sport go there, beside a run only on the long-run day (it is never moved).
     for (const d of days) {
       const wd = weekday(d);
-      if (seed.extra.gym.includes(wd)) items.push({ date: d, type: "strength", km: 0, durationMin: GYM_MIN, steps: null });
+      if (seed.extra.gym.includes(wd)) items.push({ date: d, type: "strength", km: 0, durationMin: seed.extra.gymMin ?? GYM_MIN, steps: null });
       const c = seed.extra.cross.find((x) => x.day === wd);
       if (c && c.min > 0) items.push({ date: d, type: "cross", km: 0, durationMin: c.min, steps: null });
     }

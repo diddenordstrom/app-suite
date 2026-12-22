@@ -1,3 +1,4 @@
+import type { Slot } from "./slot";
 import type { ISODate, WeekStart } from "./dates";
 import type { Units } from "./format";
 import type { WorkoutSteps } from "./steps";
@@ -37,6 +38,8 @@ export interface Settings {
   gymDays: number[];
   /** Days and minutes of other sport (swimming, cycling), placed like gym. */
   crossDays: CrossDay[];
+  /** How long the runner's gym sessions are, in minutes: what the planner puts on the gym days, and so their planned load. */
+  gymMin: GymMin;
   /** A short easy run may go after gym, or after gym and cross-training, when the run days don't hold the week. Off by default. */
   doubles: "off" | "gym" | "all" | "runs";
   maxHr: number | null;
@@ -89,6 +92,10 @@ export type Level = (typeof LEVELS)[number];
 export const APPROACHES = ["veryCareful", "careful", "normal"] as const;
 export type Approach = (typeof APPROACHES)[number];
 
+/** The gym lengths to choose between (docs/decisions/fartlek-gym-cross-days.md). */
+export const GYM_MINS = [30, 45, 60] as const;
+export type GymMin = (typeof GYM_MINS)[number];
+
 export const DEFAULT_SETTINGS: Settings = {
   units: "metric",
   weekStart: "monday",
@@ -98,6 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   qualityDay: null,
   gymDays: [],
   crossDays: [],
+  gymMin: 60,
   doubles: "off",
   maxHr: null,
   zones: null,
@@ -147,6 +155,7 @@ export function parseSettings(input: unknown): Settings | null {
   if (s.qualityDay !== null && !isDay(s.qualityDay)) return null;
   if (!Array.isArray(s.gymDays) || !s.gymDays.every(isDay)) return null;
   if (!Array.isArray(s.crossDays) || !s.crossDays.every((c) => c && typeof c === "object" && isDay(c.day) && Number.isInteger(c.min) && c.min >= 5 && c.min <= 600)) return null;
+  if (!(GYM_MINS as readonly unknown[]).includes(s.gymMin)) return null;
   if (s.doubles !== "off" && s.doubles !== "gym" && s.doubles !== "all" && s.doubles !== "runs") return null;
   if (s.level !== null && !(LEVELS as readonly unknown[]).includes(s.level)) return null;
   if (!(APPROACHES as readonly unknown[]).includes(s.approach)) return null;
@@ -173,6 +182,7 @@ export function parseSettings(input: unknown): Settings | null {
     qualityDay: s.qualityDay as number | null,
     gymDays: [...new Set(s.gymDays as number[])].sort(),
     crossDays: [...cross.values()].sort((a, b) => a.day - b.day),
+    gymMin: s.gymMin as GymMin,
     doubles: s.doubles,
     maxHr: s.maxHr as number | null,
     zones: s.zones as ZoneBounds | null,
@@ -274,6 +284,8 @@ export interface Workout {
   focus?: "tempo" | "fartlek" | "hills" | "progressive" | "fastFinish" | "hilly" | null;
   /** Hill repeats on a treadmill at a 6–8 % incline (focus "hills"): the same reps. */
   treadmill?: boolean;
+  /** Morning, lunch or afternoon, for days with two sessions (shared/slot.ts); null or missing = not said. */
+  slot?: Slot | null;
 }
 
 export interface Race {
