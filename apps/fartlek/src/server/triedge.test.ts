@@ -58,6 +58,14 @@ describe("odd files", () => {
     }
   });
 
+  it("keeps the lengths when it is the session that has the wrong date", () => {
+    const lengths = Array.from({ length: 10 }, (_, k): [number, Record<string, unknown>] => [LENGTH, { timestamp: at(k * 30 + 27), startTime: at(k * 30), totalElapsedTime: 27, totalTimerTime: 27, lengthType: "active" }]);
+    const wrong = -31_536_000;
+    const d = parseFit(file([...lengths, [SESSION, { timestamp: at(wrong + 300), startTime: at(wrong), totalElapsedTime: 300, totalTimerTime: 300, totalDistance: 250, sport: "swimming", subSport: "lapSwimming", poolLength: 25 }]]), 5, { hint: { sport: "swim" } });
+    expect(d.swim).toMatchObject({ swimS: 270 });
+    expect(d.stream?.t.length ?? 0).toBeLessThan(100);
+  });
+
   it("keeps every leg of one file, however short", async () => {
     const { db } = await setup();
     const messages: [number, Record<string, unknown>][] = [];
@@ -77,9 +85,9 @@ describe("odd files", () => {
 });
 
 describe("a source or a type that changes", () => {
-  it("asks Garmin for a ride intervals.icu had no file for", async () => {
+  it.each(["icu:9", "garmin:1"])("asks Garmin for a ride intervals.icu had no file for (%s)", async (id) => {
     const { db } = await setup(["bike"]);
-    const icu = source("intervals.icu", () => [activity("icu:9", "cycling")], () => { throw new Error("no file"); }, { addOnly: true });
+    const icu = source("intervals.icu", () => [activity(id, "cycling")], () => { throw new Error("no file"); }, { addOnly: true });
     for (let i = 0; i < 4; i++) await sync(db, icu);
     await sync(db, source("garmin", () => [activity("garmin:1", "cycling")], () => rideFit()));
     expect(db.select({ id: t.activities.id, s: t.activities.detailStatus }).from(t.activities).all()).toEqual([{ id: "garmin:1", s: "done" }]);

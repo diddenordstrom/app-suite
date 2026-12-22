@@ -28,12 +28,13 @@ export interface SwimExtras { swim: SwimDetail; /** Per lap, in the file's order
 
 const DAY_MS = 864e5;
 /**
- * The lengths that can belong to the swim: within a day of its start (of the middle length's without a session). One wrong date
+ * The lengths that can belong to the swim: within a day of its start, or of the middle length's when most of them say the session's date is the wrong one. One wrong date
  * would otherwise move every offset, and make a curve of years at five seconds a sample.
  */
 export function sameDay<L extends { startTime?: Date }>(lengths: L[], start: Date | null | undefined): L[] {
   const at = lengths.flatMap((l) => (isDate(l.startTime) ? [l.startTime.getTime()] : [])).sort((a, b) => a - b);
-  const from = isDate(start) ? start.getTime() : at[at.length >> 1];
+  const near = (ms: number) => at.filter((x) => Math.abs(x - ms) <= DAY_MS).length;
+  const from = isDate(start) && near(start.getTime()) * 2 >= at.length ? start.getTime() : at[at.length >> 1];
   return from == null ? lengths : lengths.filter((l) => !isDate(l.startTime) || Math.abs(l.startTime.getTime() - from) <= DAY_MS);
 }
 

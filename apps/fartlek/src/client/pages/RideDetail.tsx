@@ -77,7 +77,7 @@ export function RideDetail({ data, detail, reload, log }: { data: ActivityDetail
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-muted-foreground">{t("tri.activities.bestHint")} <Link to="/stats#bike-power" className="text-primary hover:underline">{t("tri.activities.toCurve")}</Link></p>
+          <p className="mt-2 text-xs text-muted-foreground">{t("tri.activities.bestHint")} <Link to="/stats#bike-power" className="text-primary underline">{t("tri.activities.toCurve")}</Link></p>
         </Card>
       )}
 
