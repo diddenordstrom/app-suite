@@ -6,14 +6,15 @@ import { crossSportOf, isStrengthType, type Activity, type Workout } from "./typ
 /**
  * Auto-match runs to planned workouts within one week, with manual overrides (D10, D11).
  * 1. Manual links win; manually unlinked workouts are left alone.
- * 2. Threshold-like runs (flagged, or named so) take threshold/interval workouts, longest first.
- * 3. Remaining runs take remaining run workouts by smallest distance gap (date only breaks ties); an easy run
+ * 2. Threshold-like runs (flagged, or named so) take threshold/interval workouts.
+ * 3. Remaining runs take remaining run workouts by smallest distance gap; an easy run
  *    (80 % or more in zones 1–2) never takes a threshold or interval workout.
  * 4. Gym activities (and gym sessions logged in Fartlek, shared/gymlink.ts) fill strength workouts, the one a
  *    session was started from first, else the nearest day; other non-run activities fill cross-train workouts, never a gym one:
  *    one of the session's sport when it has one (yoga only ever fills yoga), the nearest day first.
  * 5. Two sessions of the same kind on one day with a time of day (shared/slot.ts): the morning's run goes to the morning's
  *    session, when the sizes are close enough that it could be either.
+ * In 2 and 3 a gap under `SAME_SIZE_KM` is no gap, and the nearest day decides: a 7.2 km run on a Tuesday is Tuesday's 7.0, not Wednesday's 7.1.
  * No long-run floor: closest gap wins (D10).
  */
 export type MatchedBy = "manual" | "threshold" | "closest" | "cross";
@@ -75,7 +76,13 @@ function bySlots(matches: Match[], open: Workout[], byId: Map<string, Activity>)
   }
 }
 
-const planSize = (w: Workout) => w.distanceKm ?? (w.durationMin != null ? w.durationMin / 6 : 0);
+/** Within this (km) a run was about as long as planned: which of two such sessions it was is decided by the day, not by the last hundred metres. */
+const SAME_SIZE_KM = 1;
+
+interface Pair { w: Workout; a: Activity; g: number; d: number }
+/** Best fits first: the size, where up to `SAME_SIZE_KM` off is no difference, then the nearest day, then the exact size. */
+const byFit = (x: Pair, y: Pair) => Math.max(0, x.g - SAME_SIZE_KM) - Math.max(0, y.g - SAME_SIZE_KM) || x.d - y.d || x.g - y.g;
+const pairOf = (w: Workout, a: Activity): Pair => ({ w, a, g: gap(w, a), d: Math.abs(daysBetween(w.date, a.date)) });
 
 /**
  * `zonesOf` gives a run's time in heart-rate zones (the user's own, else the watch's). A run that counts as easy
@@ -103,26 +110,19 @@ export function matchWeek(workouts: Workout[], activities: Activity[], zonesOf?:
   const open = workouts.filter((w) => !usedW.has(w.id) && !w.manualUnlinked && !w.manualActivityId && w.status !== "dropped" && w.type !== "rest");
   const runs = activities.filter((a) => a.isRun && !usedA.has(a.id));
 
-  const thrWorkouts = open.filter((w) => w.type === "threshold" || w.type === "intervals").sort((a, b) => planSize(b) - planSize(a));
-  for (const w of thrWorkouts) {
-    const cands = runs.filter((a) => !usedA.has(a.id) && looksLikeThreshold(a));
-    if (!cands.length) break;
-    cands.sort((x, y) => gap(w, x) - gap(w, y) || Math.abs(daysBetween(w.date, x.date)) - Math.abs(daysBetween(w.date, y.date)));
-    matches.push({ workoutId: w.id, activityId: cands[0].id, matchedBy: "threshold" });
-    usedA.add(cands[0].id);
-    usedW.add(w.id);
-  }
+  const take = (pairs: Pair[], matchedBy: MatchedBy) => {
+    for (const p of pairs.sort(byFit)) {
+      if (usedW.has(p.w.id) || usedA.has(p.a.id)) continue;
+      matches.push({ workoutId: p.w.id, activityId: p.a.id, matchedBy });
+      usedW.add(p.w.id);
+      usedA.add(p.a.id);
+    }
+  };
+  const isHard = (w: Workout) => w.type === "threshold" || w.type === "intervals";
+  take(open.filter(isHard).flatMap((w) => runs.filter(looksLikeThreshold).map((a) => pairOf(w, a))), "threshold");
 
   const runW = open.filter((w) => !usedW.has(w.id) && w.type !== "cross" && w.type !== "strength");
-  const pairs: { w: Workout; a: Activity; g: number; d: number }[] = [];
-  for (const w of runW) for (const a of runs) if (!usedA.has(a.id) && !((w.type === "threshold" || w.type === "intervals") && tooEasy(a))) pairs.push({ w, a, g: gap(w, a), d: Math.abs(daysBetween(w.date, a.date)) });
-  pairs.sort((x, y) => x.g - y.g || x.d - y.d);
-  for (const p of pairs) {
-    if (usedW.has(p.w.id) || usedA.has(p.a.id)) continue;
-    matches.push({ workoutId: p.w.id, activityId: p.a.id, matchedBy: "closest" });
-    usedW.add(p.w.id);
-    usedA.add(p.a.id);
-  }
+  take(runW.flatMap((w) => runs.filter((a) => !usedA.has(a.id) && !(isHard(w) && tooEasy(a))).map((a) => pairOf(w, a))), "closest");
 
   const gyms = activities.filter((a) => isStrengthType(a.typeKey) && !usedA.has(a.id));
   const gymW = open.filter((w) => w.type === "strength" && !usedW.has(w.id));

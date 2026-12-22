@@ -62,11 +62,24 @@ describe("dates + format", () => {
 });
 
 describe("matching", () => {
-  it("threshold runs take threshold sessions, rest by closest gap; date only breaks ties", () => {
+  it("threshold runs take threshold sessions, rest by closest gap", () => {
     const ws = [wo({ id: 1, date: "2026-11-03", distanceKm: 6 }), wo({ id: 2, date: "2026-11-05", type: "threshold", distanceKm: 9 }), wo({ id: 3, date: "2026-11-08", type: "long", distanceKm: 15 })];
     const as = [act({ id: "a", date: "2026-11-02", km: 14 }), act({ id: "b", date: "2026-11-04", km: 10, name: "Tröskel 3x10" }), act({ id: "c", date: "2026-11-07", km: 6.2 })];
     const m = Object.fromEntries(matchWeek(ws, as).map((x) => [x.workoutId, [x.activityId, x.matchedBy]]));
     expect(m).toEqual({ 1: ["c", "closest"], 2: ["b", "threshold"], 3: ["a", "closest"] });
+  });
+  it("a run about as long as planned fills its own day's session, not another day's that is a hair closer", () => {
+    const ws = [wo({ id: 1, date: "2026-12-22", distanceKm: 7 }), wo({ id: 2, date: "2026-12-23", distanceKm: 7.1 }), wo({ id: 3, date: "2026-12-27", type: "long", distanceKm: 15 })];
+    const of = (as: Activity[]) => Object.fromEntries(matchWeek(ws, as).map((m) => [m.workoutId, m.activityId]));
+    const tue = act({ id: "tue", date: "2026-12-22", km: 7.2 }), wed = act({ id: "wed", date: "2026-12-23", km: 7 });
+    expect(of([tue])).toEqual({ 1: "tue" });
+    expect(of([wed, tue])).toEqual({ 1: "tue", 2: "wed" });
+    // Clearly another session's size still wins over the day: the long run done on Tuesday.
+    expect(of([act({ id: "long", date: "2026-12-22", km: 14.6 })])).toEqual({ 3: "long" });
+    // The week so far then counts the day's session as planned and done.
+    const w = summarizeWeek("2026-12-21", ws, [tue], null, "2026-12-22");
+    expect(w.sessions.map((s) => s.activity?.id ?? null)).toEqual(["tue", null, null]);
+    expect(w.soFarKm).toBe(7);
   });
   it("an easy run never takes a threshold session by size; tempo effort, zones unknown or a threshold name still can", () => {
     const ws = [

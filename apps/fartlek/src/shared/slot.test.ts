@@ -28,8 +28,9 @@ describe("time of day", () => {
     // Only the morning is run: size alone would give it to the longer afternoon session.
     expect(pairs([am, pm], [run("a", "07:00", 9.6)])).toEqual({ 1: "a" });
     expect(pairs([am, pm], [run("a", "07:00", 10.5), run("b", "17:00", 9.9)])).toEqual({ 1: "a", 2: "b" });
-    // Without a time of day it stays as it was.
-    expect(pairs([{ ...am, slot: null }, { ...pm, slot: null }], [run("a", "07:00", 9.6)])).toEqual({ 2: "a" });
+    // Without a time of day the size decides.
+    expect(pairs([{ ...am, slot: null }, { ...pm, slot: null }], [run("a", "07:00", 9.6)])).toEqual({ 1: "a" });
+    expect(pairs([{ ...am, slot: null }, { ...pm, slot: null }], [run("a", "07:00", 12)])).toEqual({ 2: "a" });
   });
 
   it("lets size win when the runner clearly ran them the other way round, and never touches a manual link", () => {
