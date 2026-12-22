@@ -7,12 +7,11 @@ import { lockRacePace, phaseRace, racePaceView } from "../racephase";
 import { RACE_PHASE } from "../../shared/racephase";
 import { refreshSkeleton } from "../raceplan";
 import { offerFor, spiceable, SPICES } from "../spice";
-import { ctxFor, loadsWithToday, stepMatchFor, stepRefs, weekSummaries, withSportWeek, type Ctx } from "../analysis";
-import { thresholdOn } from "../../shared/threshold";
+import { ctxFor, loadsWithToday, stepMatchFor, planLoadOn, stepRefs, weekSummaries, withSportWeek, type Ctx } from "../analysis";
 import { effortFor, habitLoads } from "./nextweek";
 import { brickFits } from "../../shared/brick";
 import { workoutDiscipline } from "../../shared/sports";
-import { addLoad, NO_LOAD, plannedDayLoad, pmc, type DayLoad } from "../../shared/load";
+import { addLoad, NO_LOAD, pmc, type DayLoad } from "../../shared/load";
 import { stepSummary } from "../../shared/stepmatch";
 import { parseSteps, plannedFromSteps, readSteps, type WorkoutSteps } from "../../shared/steps";
 import { SLOTS } from "../../shared/slot";
@@ -44,11 +43,11 @@ export function planRoutes(db: Db) {
     // other-sports habit the engine adds (as seedFor and the block editor count it), so a week reads
     // the same word here and in the editor. The week's word reads it.
     const last = weeks.length ? addDays(weeks[weeks.length - 1].weekStart, 7) : to;
-    const thr = thresholdOn(ctx.thresholds, ctx.today);
+    const planLoad = planLoadOn(ctx, ctx.today);
     const future = new Map<string, DayLoad>();
     for (let d = addDays(ctx.today, 1); d <= last; d = addDays(d, 1)) future.set(d, NO_LOAD);
     for (const [d, l] of habitLoads(ctx, addDays(ctx.today, 1), last)) addLoad(future, d, l);
-    for (const w of repo.listWorkouts(db, ctx.userId, addDays(ctx.today, 1), last)) if (w.status === "planned") addLoad(future, w.date, plannedDayLoad(w, thr));
+    for (const w of repo.listWorkouts(db, ctx.userId, addDays(ctx.today, 1), last)) if (w.status === "planned") addLoad(future, w.date, planLoad(w));
     const points = new Map(pmc(loadsWithToday(ctx), weeks[0]?.weekStart ?? from, ctx.today, future).map((p) => [p.date, p]));
     return c.json({
       today: ctx.today,

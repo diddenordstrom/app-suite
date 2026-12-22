@@ -51,6 +51,7 @@ export const TARGET_VALUE: Partial<Record<TargetChoice, number>> = { pct: 90, pa
 export function choiceOf(t: StepTarget | null): TargetChoice {
   if (!t) return "none";
   if (t.kind === "zone") return `z${t.zone}` as TargetChoice;
+  if (t.kind === "ftp" || t.kind === "watts" || t.kind === "css" || t.kind === "pace100" || t.kind === "rest") return "none"; // a ride's or a swim's
   return t.kind;
 }
 

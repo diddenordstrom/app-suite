@@ -9,7 +9,7 @@ import { injuryStop, RACE_PHASE } from "../../shared/racephase";
 const INJURY_OFFER_DAYS = 5;
 import { r1 } from "../../shared/num";
 import * as repo from "../repo";
-import { ctxFor, loadOf, loadSeries, planEnd, runMetrics, stepRefs, weekSummaries, weekSummariesWithHistory, withSportWeek, type Ctx } from "../analysis";
+import { ctxFor, loadOf, loadSeries, planEnd, runMetrics, sportRefsOn, stepRefs, weekSummaries, weekSummariesWithHistory, withSportWeek, type Ctx } from "../analysis";
 import { blockEnd, blockOn } from "../../shared/blocks";
 import { addDays, monthEnd, monthStart, range, daysBetween, weekStartOf } from "../../shared/dates";
 import { summarizeMonth } from "../../shared/compliance";
@@ -136,7 +136,7 @@ export function overviewRoutes(db: Db) {
     const block = blockOn(ctx.today, repo.listBlocks(db, ctx.userId));
     // A session much harder than planned in the last days: the first step of the dial (docs/decisions/fartlek-adaptive-engine.md).
     const recent = sw.all.flatMap((w) => w.sessions).filter((x) => x.activity && (x.outcome === "done" || x.outcome === "short"));
-    const hard = hardSession(recent.map((x) => ({ workout: x.workout, actual: loadOf(ctx, x.activity!).load, planned: plannedLoad(x.workout, thresholdOn(ctx.thresholds, x.workout.date)) })), ctx.today);
+    const hard = hardSession(recent.map((x) => ({ workout: x.workout, actual: loadOf(ctx, x.activity!).load, planned: plannedLoad(x.workout, thresholdOn(ctx.thresholds, x.workout.date), sportRefsOn(ctx, x.workout.date)) })), ctx.today);
     const tooHard = hard ? tooHardPlan(hard, week.sessions, ctx.today, weekEnd, runDays, { score: ready.score, units: ctx.settings.units, thresholdPace: stepRefs(ctx, ctx.today).thresholdPace, easyPace: stepRefs(ctx, ctx.today).easyPace, repsByKm: ctx.settings.repsByKm }) : null;
     // Monday's check-in: how last week went (the card shows it through the first days of the week, docs/decisions/fartlek-adaptive-engine.md).
     const prevWeek = weeks.find((w) => w.weekStart === addDays(week.weekStart, -7));

@@ -11,6 +11,7 @@ import { loadDemoData } from "../seed";
 import { exportUserData } from "../export";
 import { revealOf, snapshot } from "../reveal";
 import { parseSettings, TRI_SPORTS, type Discipline, type ThresholdTest, type TriSport } from "../../shared/types";
+import { CSS_RANGE, fromTest, FTP_RANGE } from "../../shared/sporttest";
 import { daysBetween, todayIn } from "../../shared/dates";
 import { fitCriticalSpeed, fromThreeMinute, MAX_EFFORT_S, MIN_EFFORT_S, type CriticalSpeed, type Effort } from "../../shared/criticalspeed";
 import { body, date, idParam, num, oneOf, optNum, router, BadRequest } from "./util";
@@ -78,9 +79,7 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
     const x = v as Record<string, unknown>;
     if (x.kind === "ftp20" && sport === "bike") return { kind: "ftp20", watts: num(x.watts, "watts", 50, 650) };
     if (x.kind === "css" && sport === "swim") {
-      const t400 = num(x.t400, "t400", 180, 1500), t200 = num(x.t200, "t200", 80, 800);
-      if (t400 <= t200) throw new BadRequest("the 400 must take longer than the 200");
-      return { kind: "css", t400, t200 };
+      return { kind: "css", t400: num(x.t400, "t400", 180, 1500), t200: num(x.t200, "t200", 80, 800) };
     }
     throw new BadRequest("the test doesn't belong to the sport");
   };
@@ -94,10 +93,13 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
     const sport = sportOf(b.sport);
     const effectiveDate = date(b.effectiveDate, "effectiveDate");
     if (sport !== "run") {
-      const ftp = sport === "bike" ? optNum(b.ftp, "FTP", 50, 600) : null, css = sport === "swim" ? optNum(b.css, "CSS", 50, 300) : null;
+      const test = testOf(b.test, sport), tested = test && fromTest(test);
+      if (tested?.error) throw new BadRequest(test!.kind === "css" ? "the 400 must take more than twice as long as the 200" : "the test gives no sensible FTP");
+      // A test decides the number, so what is stored is always what the test says it came from.
+      const ftp = tested && "ftp" in tested ? tested.ftp : sport === "bike" ? optNum(b.ftp, "FTP", ...FTP_RANGE) : null;
+      const css = tested && "css" in tested ? tested.css : sport === "swim" ? optNum(b.css, "CSS", ...CSS_RANGE) : null;
       const hr = optNum(b.hr, "hr", 60, 230);
       if (ftp == null && css == null && hr == null) throw new BadRequest(`${sport === "bike" ? "FTP" : "CSS"} or heart rate is required`);
-      const test = testOf(b.test, sport);
       saveThreshold(uid(c), sport, effectiveDate, { ftp: ftp == null ? null : Math.round(ftp), css: css == null ? null : Math.round(css * 10) / 10, hr: hr == null ? null : Math.round(hr), test: test && JSON.stringify(test) });
       return c.json(thresholdsOf(uid(c), sport));
     }

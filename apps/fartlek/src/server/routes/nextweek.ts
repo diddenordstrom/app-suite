@@ -3,7 +3,7 @@ import { and, eq, gte, lte } from "drizzle-orm";
 import type { Db } from "../db";
 import * as t from "../db/schema";
 import * as repo from "../repo";
-import { ctxFor, loadOf, loadsWithToday, stepRefs, weekSummaries, type Ctx } from "../analysis";
+import { ctxFor, loadOf, loadsWithToday, planLoadOn, stepRefs, weekSummaries, type Ctx } from "../analysis";
 import { crossHabit, kmByDay, longestRun, recoveryRaceFor, spikeFrom, weeksBefore } from "./blocks";
 import { BLOCK, tolerance } from "../../shared/blockplan";
 import { SLOTS } from "../../shared/slot";
@@ -78,6 +78,7 @@ function weekParam(ctx: Ctx, v: unknown): ISODate {
  */
 export function seedFor(ctx: Ctx, weekStart: ISODate, o: { formOverTarget?: boolean; /** Weeks planned from `weekStart` (a block); the race phase may start in any of them. */ weeks?: number } = {}): WeekSeed {
   const thr = thresholdOn(ctx.thresholds, ctx.today);
+  const planLoad = planLoadOn(ctx, ctx.today);
   const habit = crossHabit(ctx);
   // Gym and other-sport days the runner gave are planned as sessions, so their load is not also counted as a habit.
   const extra = extraOf(ctx.settings);
@@ -90,7 +91,7 @@ export function seedFor(ctx: Ctx, weekStart: ISODate, o: { formOverTarget?: bool
   for (let d = addDays(ctx.today, 1); d <= dayBefore; d = addDays(d, 1)) future.set(d, NO_LOAD);
   for (const [d, l] of habitLoads(ctx, addDays(ctx.today, 1), dayBefore)) addLoad(future, d, l);
   for (const w of repo.listWorkouts(ctx.db, ctx.userId, addDays(ctx.today, 1), dayBefore)) {
-    if (future.has(w.date)) addLoad(future, w.date, plannedDayLoad(w, thr));
+    if (future.has(w.date)) addLoad(future, w.date, planLoad(w));
   }
   const from = addDays(weekStart, -7 * PAST_WEEKS);
   const points = new Map(pmc(loadsWithToday(ctx), from < ctx.today ? from : ctx.today, ctx.today, future).map((p) => [p.date, p]));
@@ -142,6 +143,7 @@ export function habitLoads(ctx: Ctx, from: ISODate, to: ISODate): Map<ISODate, D
   const s = ctx.settings, tagged = sportDays(s), given = tagged.length > 0 || extraOf(s) != null;
   const daily = given ? NO_LOAD : crossLoadPerDay(crossHabit(ctx));
   const thr = thresholdOn(ctx.thresholds, ctx.today);
+  const planLoad = planLoadOn(ctx, ctx.today);
   for (let ws = weekStartOf(from, s.weekStart); ws <= to; ws = addDays(ws, 7)) {
     const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
     const mine = repo.listWorkouts(ctx.db, ctx.userId, ws, addDays(ws, 6)).filter((w) => byHand(s, w));
@@ -160,7 +162,7 @@ export function habitLoads(ctx: Ctx, from: ISODate, to: ISODate): Map<ISODate, D
       for (const c of left) add(c.date, plannedDayLoad({ type: "cross", status: "planned", sport: c.sport, distanceKm: null, durationMin: c.min, steps: null }, thr));
       continue;
     }
-    const plan = mine.filter((w) => w.status === "planned").map((w) => plannedDayLoad(w, thr));
+    const plan = mine.filter((w) => w.status === "planned").map(planLoad);
     const rest = (k: keyof DayLoad) => (plan.length ? Math.max(0, daily[k] * 7 - plan.reduce((a, l) => a + l[k], 0)) / 7 : daily[k]);
     for (const d of days) add(d, { fitness: rest("fitness"), fatigue: rest("fatigue") });
   }
@@ -176,9 +178,9 @@ function besideFor(ctx: Ctx, weekStart: ISODate, weeks: number): Record<ISODate,
   const mine = repo.listWorkouts(ctx.db, ctx.userId, weekStart, end).filter((w) => byHand(ctx.settings, w));
   if (!mine.length && !sportDays(ctx.settings).length) return null;
   const from = weekStart > ctx.today ? weekStart : ctx.today;
-  const thr = thresholdOn(ctx.thresholds, ctx.today);
+  const planLoad = planLoadOn(ctx, ctx.today);
   const out = habitLoads(ctx, from, end);
-  for (const w of mine) if (w.date >= from && w.status === "planned") addLoad(out, w.date, plannedDayLoad(w, thr));
+  for (const w of mine) if (w.date >= from && w.status === "planned") addLoad(out, w.date, planLoad(w));
   if (weekStart < from) {
     for (const a of repo.listActivities(ctx.db, ctx.userId, { from: weekStart, to: addDays(from, -1) })) {
       if (!a.isRun && sportOf(a.typeKey) !== "walk" && sportOf(a.typeKey) !== "mobility") addLoad(out, a.date, loadOf(ctx, a));
