@@ -45,7 +45,7 @@ export function powerRoutes(db: Db) {
   r.get("/power", (c) => {
     const ctx = ctxFor(db, uid(c));
     const pending = ensureEfforts(db, ctx.userId, 1500);
-    const efforts = listPowerEfforts(db, ctx.userId);
+    const efforts = listPowerEfforts(db, ctx.userId, "run");
     const settings = ctx.settings.power;
     const resolve = cpOn(ctx);
     const now = resolve(ctx.today);

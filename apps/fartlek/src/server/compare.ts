@@ -3,6 +3,7 @@
  * signed-in runner's own data, and each column run through the simulator and summed up. Nothing of the runner's is
  * written: the simulator plays every column in its own in-memory database.
  */
+import { sumCrossByDay } from "../shared/sports";
 import * as repo from "./repo";
 import type { Ctx } from "./analysis";
 import { weeksBefore } from "./routes/blocks";
@@ -57,7 +58,7 @@ export function simInputFromUser(ctx: Ctx, raceId?: number): SimInput {
   const input: SimInput = {
     history, start, runDays,
     longRunDay: runDays.includes(s.longRunDay) ? s.longRunDay : runDays.at(-1)!,
-    gymDays: s.gymDays, crossDays: s.crossDays.map((c) => ({ day: c.day, min: clamp(Math.round(c.min), 5, 600) })), gymMin: s.gymMin, doubles: s.doubles,
+    gymDays: s.gymDays, crossDays: sumCrossByDay(s.crossDays).map((c) => ({ day: c.day, min: clamp(Math.round(c.min), 5, 600) })), gymMin: s.gymMin, doubles: s.doubles,
   };
   const thr = thresholdOn(ctx.thresholds, ctx.today);
   if (thr?.paceSecPerKm != null && thr.hr != null) input.threshold = { pace: clamp(thr.paceSecPerKm, 150, 600), hr: clamp(thr.hr, 100, 220) };

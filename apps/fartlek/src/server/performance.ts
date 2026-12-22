@@ -66,7 +66,7 @@ export function bestEffortsView(ctx: Ctx, d: PerfData) {
 
 /** The heart-rate curve for Utveckling: the last 84 days and all time, beside the threshold and max heart rate it can be checked against. */
 export function hrCurveView(ctx: Ctx) {
-  const efforts = listHrEfforts(ctx.db, ctx.userId);
+  const efforts = listHrEfforts(ctx.db, ctx.userId, "run");
   return {
     recent: bestHrCurve(efforts, addDays(ctx.today, -(AUTO_WINDOW_DAYS - 1)), ctx.today),
     allTime: bestHrCurve(efforts, null, ctx.today),

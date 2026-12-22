@@ -2,7 +2,9 @@ import { bySlot } from "./slot";
 import type { StepSummary } from "./stepmatch";
 import { addDays, daysBetween, type ISODate } from "./dates";
 import { matchWeek, type Match } from "./matching";
-import { KEY_TYPES, type Activity, type Msg, type Workout } from "./types";
+import type { Activity, Msg, Workout } from "./types";
+import { isKeySession, workoutDiscipline } from "./sports";
+import type { SportWeek } from "./sportweek";
 import type { ZoneSecs } from "./zones";
 import { r1 } from "./num";
 
@@ -51,6 +53,8 @@ export interface WeekSummary {
   backoff: boolean;
   /** Share of time in zones 1–2 on the sessions planned as easy or long that have a run linked; null when none. */
   easyShare: number | null;
+  /** The week in time and per sport; only from the API, and only when it holds a sport that is turned on (server/analysis.ts `withSportWeek`). */
+  sportWeek?: SportWeek;
 }
 
 /** Below this share of Z1–2 time, easy and long sessions are flagged as not easy (a signal, never a status). */
@@ -74,7 +78,12 @@ export function easySessionShare(sessions: SessionView[], zonesOf: (a: Activity)
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
+/**
+ * The run km a session plans. A ride or swim planned with an effort has km of its own sport, never of the run week; one without
+ * (planned before sports could be turned on) counts as it always did, so a runner's week keeps its numbers.
+ */
 export function plannedKmOf(w: Workout): number {
+  if (w.effort && workoutDiscipline(w) !== "run") return 0;
   if (w.distanceKm != null) return w.distanceKm;
   if (w.durationMin != null && w.type !== "cross" && w.type !== "strength" && w.type !== "rest") return w.durationMin / 6;
   return 0;
@@ -120,8 +129,8 @@ export function summarizeWeek(
   const actualKm = r1(sum(runs.map((a) => a.distanceM)) / 1000);
   const actualMin = Math.round(sum(activities.map((a) => a.durationS)) / 60);
   const targetKm = target?.km ?? (plannedKm || null);
-  const keyPlanned = active.filter((w) => KEY_TYPES.includes(w.type)).length;
-  const keyDone = sessions.filter((s) => KEY_TYPES.includes(s.workout.type) && (s.outcome === "done" || s.outcome === "short")).length;
+  const keyPlanned = active.filter(isKeySession).length;
+  const keyDone = sessions.filter((s) => isKeySession(s.workout) && (s.outcome === "done" || s.outcome === "short")).length;
   const missed = sessions.filter((s) => s.outcome === "missed").length;
   const extras = activities.filter((a) => !usedA.has(a.id));
 
@@ -130,7 +139,7 @@ export function summarizeWeek(
   const dueKm = sum(due.map((s) => plannedKmOf(s.workout)));
   const soFarKm = !targetKm ? null : phase === "past" ? targetKm : phase === "future" ? 0
     : r1(plannedKm ? (targetKm * dueKm) / plannedKm : (targetKm * daysBetween(weekStart, today)) / 7);
-  const keySoFar = phase === "past" ? keyPlanned : phase === "future" ? 0 : due.filter((s) => KEY_TYPES.includes(s.workout.type)).length;
+  const keySoFar = phase === "past" ? keyPlanned : phase === "future" ? 0 : due.filter((s) => isKeySession(s.workout)).length;
 
   const reasons: Msg[] = [];
   let status: WeekStatus;

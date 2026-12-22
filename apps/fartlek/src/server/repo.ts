@@ -1,4 +1,3 @@
-import { GYM_MINS } from "../shared/types";
 import { isSlot } from "../shared/slot";
 import type { AwayKind, AwayPeriod } from "../shared/away";
 import type { PauseReason } from "../shared/pause";
@@ -7,13 +6,15 @@ import { and, asc, desc, eq, gte, like, lte, sql } from "drizzle-orm";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import {
-  CROSS_SPORTS, DEFAULT_SETTINGS, LEVELS, parsePower, type Level, type Activity, type CrossSport, type Checkin, type Lap, type LapTrigger, type PainEntry, type Block, type BlockKind, type Race,
-  type BodyWeight, type PaceZoneBounds, type Settings, type StyleId, type Stream, type Threshold, type Wellness, type Workout, type WorkoutStatus, type WorkoutType, type ZoneBounds,
+  CROSS_SPORTS, DEFAULT_SETTINGS, EFFORTS, GYM_MINS, isTriSport, LEVELS, NO_SPORT_ZONES, parsePower, parseSportZones, SWIM_STROKES, TRI_SPORTS,
+  type Level, type Activity, type CrossDay, type CrossSport, type Checkin, type Effort, type Lap, type LapTrigger, type PainEntry, type Block, type BlockKind, type Race, type RaceLegs,
+  type BodyWeight, type PaceZoneBounds, type Settings, type SportThreshold, type StyleId, type Stream, type SwimDetail, type SwimStroke, type Threshold, type TriSport, type Wellness, type Workout, type WorkoutStatus, type WorkoutType, type ZoneBounds,
 } from "../shared/types";
 import type { WeekTarget } from "../shared/compliance";
 import { localDate, type ISODate } from "../shared/dates";
 import { EMPTY_LOG, type ActivityLog } from "../shared/activitylog";
 import { sportOf } from "../shared/load";
+import { disciplineOf } from "../shared/sports";
 import { readSteps } from "../shared/steps";
 import { parseTuning, withTuning, type TuningOverrides } from "../shared/tuning";
 import { styleById, withStyle } from "../shared/style";
@@ -21,6 +22,22 @@ import { withProfile } from "../shared/guards";
 import { profileOf } from "../shared/profile";
 
 /* Row ↔ shared type mapping and small queries, all scoped by user. */
+
+/** A stored JSON column; null when empty or broken, so one bad value never takes a page down. */
+function readJson<T>(json: string | null): T | null {
+  if (!json) return null;
+  try { return JSON.parse(json) as T; } catch { return null; }
+}
+
+/** "4:30,6:60:bike" → days with minutes; a day stored without a sport, as all were once, has none ("Annat"). */
+export function readCrossDays(stored: string): CrossDay[] {
+  if (!stored) return [];
+  return stored.split(",").map((x) => {
+    const [day, min, sport] = x.split(":");
+    return { day: Number(day), min: Number(min), ...(isTriSport(sport) ? { sport } : {}) };
+  });
+}
+export const writeCrossDays = (days: CrossDay[]) => days.map((c) => `${c.day}:${c.min}${c.sport ? `:${c.sport}` : ""}`).join(",");
 
 export function getSettings(db: Db, userId: number): Settings {
   const r = db.select().from(t.userSettings).where(eq(t.userSettings.userId, userId)).get();
@@ -33,7 +50,7 @@ export function getSettings(db: Db, userId: number): Settings {
     longRunDay: r.longRunDay,
     qualityDay: r.qualityDay != null && r.qualityDay >= 0 && r.qualityDay <= 6 ? r.qualityDay : null,
     gymDays: r.gymDays ? r.gymDays.split(",").map(Number) : [],
-    crossDays: r.crossDays ? r.crossDays.split(",").map((x) => { const [day, min] = x.split(":").map(Number); return { day, min }; }) : [],
+    crossDays: readCrossDays(r.crossDays),
     gymMin: GYM_MINS.find((m) => m === r.gymMin) ?? DEFAULT_SETTINGS.gymMin,
     doubles: r.doubles === "gym" || r.doubles === "all" || r.doubles === "runs" ? r.doubles : "off",
     maxHr: r.maxHr,
@@ -44,11 +61,13 @@ export function getSettings(db: Db, userId: number): Settings {
     approach: r.approach === "careful" || r.approach === "veryCareful" ? r.approach : "normal",
     repsByKm: r.repsByKm,
     style: styleById(r.style).id as StyleId,
+    sports: TRI_SPORTS.filter((s) => r.sports.split(",").includes(s)),
+    sportZones: parseSportZones(readJson(r.sportZones)) ?? NO_SPORT_ZONES,
   };
 }
 
 export function saveSettings(db: Db, userId: number, s: Settings) {
-  const row = { ...s, runDays: s.runDays.join(","), gymDays: s.gymDays.join(","), crossDays: s.crossDays.map((c) => `${c.day}:${c.min}`).join(","), zones: s.zones ? JSON.stringify(s.zones) : null, paceZones: s.paceZones ? JSON.stringify(s.paceZones) : null, power: JSON.stringify(s.power) };
+  const row = { ...s, runDays: s.runDays.join(","), gymDays: s.gymDays.join(","), crossDays: writeCrossDays(s.crossDays), sports: s.sports.join(","), sportZones: Object.values(s.sportZones).some((z) => z) ? JSON.stringify(s.sportZones) : null, zones: s.zones ? JSON.stringify(s.zones) : null, paceZones: s.paceZones ? JSON.stringify(s.paceZones) : null, power: JSON.stringify(s.power) };
   db.insert(t.userSettings).values({ userId, ...row }).onConflictDoUpdate({ target: t.userSettings.userId, set: row }).run();
 }
 
@@ -86,6 +105,7 @@ export function toActivity(r: ActivityRow): Activity {
     zoneSecs: z.every((v) => v == null) ? null : (z.map((v) => v ?? 0) as Activity["zoneSecs"]),
     isRun: r.isRun, thresholdFlag: r.thresholdFlag, hasDetail: r.detailStatus === "done", gapRatio: r.gapRatio,
     avgPower: r.avgPower, normPower: r.normPower,
+    ...(r.swimS != null ? { swimS: r.swimS } : {}), ...(r.poolM != null ? { poolM: r.poolM } : {}),
   };
 }
 
@@ -113,6 +133,10 @@ function toLap(l: LapRow): Lap {
   return {
     index: l.idx, distanceM: l.distanceM, durationS: l.durationS, avgHr: l.avgHr,
     startS: l.startS, trigger: l.trigger as LapTrigger | null, maxHr: l.maxHr, cadence: l.cadence, elevGain: l.elevGain, elevLoss: l.elevLoss,
+    // A run's lap has none of these: left out, so it reads as it always did.
+    ...(l.avgPower != null ? { avgPower: l.avgPower } : {}), ...(l.normPower != null ? { normPower: l.normPower } : {}), ...(l.maxPower != null ? { maxPower: l.maxPower } : {}),
+    ...(l.swimS != null ? { swimS: l.swimS } : {}), ...(l.activeLengths != null ? { activeLengths: l.activeLengths } : {}),
+    ...((SWIM_STROKES as readonly unknown[]).includes(l.stroke) ? { stroke: l.stroke as SwimStroke } : {}),
   };
 }
 
@@ -146,7 +170,7 @@ export function getStream(db: Db, userId: number, activityId: string): Stream | 
  */
 export function saveDetail(
   db: Db, userId: number, activityId: string,
-  detail: { laps: Lap[]; stream: Stream | null; fit?: Uint8Array }, version: number,
+  detail: { laps: Lap[]; stream: Stream | null; fit?: Uint8Array; swim?: SwimDetail | null }, version: number,
 ) {
   db.transaction((tx) => {
     tx.delete(t.laps).where(and(eq(t.laps.userId, userId), eq(t.laps.activityId, activityId))).run();
@@ -154,6 +178,7 @@ export function saveDetail(
       tx.insert(t.laps).values({
         userId, activityId, idx: l.index, distanceM: l.distanceM, durationS: l.durationS, avgHr: l.avgHr,
         startS: l.startS ?? null, trigger: l.trigger ?? null, maxHr: l.maxHr ?? null, cadence: l.cadence ?? null, elevGain: l.elevGain ?? null, elevLoss: l.elevLoss ?? null,
+        avgPower: l.avgPower ?? null, normPower: l.normPower ?? null, maxPower: l.maxPower ?? null, swimS: l.swimS ?? null, activeLengths: l.activeLengths ?? null, stroke: l.stroke ?? null,
       }).run();
     }
     tx.delete(t.streams).where(and(eq(t.streams.userId, userId), eq(t.streams.activityId, activityId))).run();
@@ -163,9 +188,19 @@ export function saveDetail(
       tx.insert(t.activityFiles).values({ userId, activityId, data, fetchedAt: Date.now() })
         .onConflictDoUpdate({ target: [t.activityFiles.userId, t.activityFiles.activityId], set: { data, fetchedAt: Date.now() } }).run();
     }
-    tx.update(t.activities).set({ detailStatus: "done", detailError: null, detailVersion: version, effortsVersion: 0 })
+    tx.delete(t.activityLengths).where(and(eq(t.activityLengths.userId, userId), eq(t.activityLengths.activityId, activityId))).run();
+    if (detail.swim) tx.insert(t.activityLengths).values({ userId, activityId, data: JSON.stringify(detail.swim) }).run();
+    // Without lengths to go on, a time swum that came with the activity itself stays.
+    const swim = detail.swim ? { poolM: detail.swim.poolM, ...(detail.swim.swimS != null ? { swimS: detail.swim.swimS } : {}) } : {};
+    tx.update(t.activities).set({ detailStatus: "done", detailError: null, detailVersion: version, effortsVersion: 0, ...swim })
       .where(and(eq(t.activities.userId, userId), eq(t.activities.id, activityId))).run();
   });
+}
+
+/** A swim's pool, time swum and lengths; null for other sports and before its detail is fetched. */
+export function getSwimDetail(db: Db, userId: number, activityId: string): SwimDetail | null {
+  const r = db.select({ data: t.activityLengths.data }).from(t.activityLengths).where(and(eq(t.activityLengths.userId, userId), eq(t.activityLengths.activityId, activityId))).get();
+  return readJson<SwimDetail>(r?.data ?? null);
 }
 
 export function getSplits(db: Db, userId: number, activityId: string): number[] {
@@ -201,6 +236,9 @@ export function toWorkout(r: WorkoutRow): Workout {
     steps: readSteps(r.steps), blueprint: r.blueprint, focus: ["tempo", "fartlek", "hills", "progressive", "fastFinish", "hilly"].includes(r.focus ?? "") ? r.focus as Workout["focus"] : null,
     ...(r.treadmill && r.focus === "hills" ? { treadmill: true } : {}),
     slot: isSlot(r.slot) ? r.slot : null,
+    // Only a ride or a swim has an effort; both are left out when unset, so a runner's sessions read as they always did.
+    ...(r.type === "cross" && isTriSport(r.sport) && (EFFORTS as readonly unknown[]).includes(r.effort) ? { effort: r.effort as Effort } : {}),
+    ...(r.brickOf != null ? { brickOf: r.brickOf } : {}),
   };
 }
 
@@ -214,9 +252,17 @@ export function getTargets(db: Db, userId: number, from: string, to: string): Ma
   return new Map(rows.map((r) => [r.weekStart, { km: r.km, minutes: r.minutes, note: r.note }]));
 }
 
-export function listThresholds(db: Db, userId: number): Threshold[] {
-  return db.select().from(t.thresholds).where(eq(t.thresholds.userId, userId)).orderBy(asc(t.thresholds.effectiveDate)).all()
-    .map((r) => ({ id: r.id, effectiveDate: r.effectiveDate, paceSecPerKm: r.paceSecPerKm, hr: r.hr }));
+const thresholdRows = (db: Db, userId: number, sport: "run" | TriSport) =>
+  db.select().from(t.thresholds).where(and(eq(t.thresholds.userId, userId), eq(t.thresholds.sport, sport))).orderBy(asc(t.thresholds.effectiveDate)).all();
+
+/** Running's thresholds, oldest first. The table holds every sport's, so there is no function that returns them all: a bike's heart rate must never set a run's load. */
+export function listRunThresholds(db: Db, userId: number): Threshold[] {
+  return thresholdRows(db, userId, "run").map((r) => ({ id: r.id, effectiveDate: r.effectiveDate, paceSecPerKm: r.paceSecPerKm, hr: r.hr }));
+}
+
+/** The bike's or the pool's thresholds, oldest first. */
+export function listSportThresholds(db: Db, userId: number, sport: TriSport): SportThreshold[] {
+  return thresholdRows(db, userId, sport).map((r) => ({ id: r.id, sport, effectiveDate: r.effectiveDate, ftp: r.ftp, css: r.css, hr: r.hr, test: readJson(r.test) }));
 }
 
 export function listWeights(db: Db, userId: number): BodyWeight[] {
@@ -226,12 +272,14 @@ export function listWeights(db: Db, userId: number): BodyWeight[] {
 export function listRaces(db: Db, userId: number): Race[] {
   return db.select().from(t.races).where(eq(t.races.userId, userId)).orderBy(asc(t.races.date)).all()
     .map((r) => ({ id: r.id, name: r.name, date: r.date, distanceKm: r.distanceKm, goalSeconds: r.goalSeconds, priority: r.priority as Race["priority"], resultSeconds: r.resultSeconds, activityId: r.activityId,
-      mpSec: r.mpSec, hmpSec: r.hmpSec, paceSource: r.paceSource, paceLockedOn: r.paceLockedOn, peakKm: r.peakKm }));
+      mpSec: r.mpSec, hmpSec: r.hmpSec, paceSource: r.paceSource, paceLockedOn: r.paceLockedOn, peakKm: r.peakKm,
+      ...(r.kind === "tri" ? { kind: "tri" as const, legs: readJson<RaceLegs>(r.legs) } : {}) }));
 }
 
 export function listBlocks(db: Db, userId: number): Block[] {
   return db.select().from(t.blocks).where(eq(t.blocks.userId, userId)).orderBy(asc(t.blocks.startWeek)).all()
-    .map((r) => ({ id: r.id, kind: r.kind as BlockKind, name: r.name, startWeek: r.startWeek, weeks: r.weeks, note: r.note, goalKm: r.goalKm }));
+    .map((r) => ({ id: r.id, kind: r.kind as BlockKind, name: r.name, startWeek: r.startWeek, weeks: r.weeks, note: r.note, goalKm: r.goalKm,
+      ...(r.goalMin != null ? { goalMin: r.goalMin } : {}), ...(r.goalSports ? { goalSports: readJson<NonNullable<Block["goalSports"]>>(r.goalSports) } : {}) }));
 }
 
 /** Date of the last planned (not dropped) workout, or null. */
@@ -312,7 +360,7 @@ export function saveLog(db: Db, userId: number, activityId: string, log: Activit
 
 /** Every per-user table that holds training data (not the account, settings or Garmin connection). */
 export const TRAINING_TABLES = [
-  t.laps, t.streams, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.cpTests, t.bestEfforts, t.powerEfforts, t.hrEfforts, t.distanceEfforts, t.activityBands, t.activityWeather, t.vo2max, t.activityShoes, t.shoes, t.activities, t.workouts,
+  t.laps, t.streams, t.activityLengths, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.cpTests, t.bestEfforts, t.powerEfforts, t.hrEfforts, t.distanceEfforts, t.activityBands, t.activityWeather, t.vo2max, t.activityShoes, t.shoes, t.activities, t.workouts,
   t.weekTargets, t.races, t.blocks, t.thresholds, t.painEntries, t.checkins, t.bodyWeights, t.wellness, t.sessionTemplates, t.raceChecks,
   t.gymSets, t.gymSessions, t.gymRoutines, t.gymExercises, t.racePlanWeeks, t.awayPeriods, t.injuryOffers,
 ];
@@ -382,22 +430,24 @@ export function hasWatchData(db: Db, userId: number): boolean {
 }
 
 /**
- * A hand-logged activity on `date` of the same sport, which a synced or uploaded one takes over: the
+ * A hand-logged activity on `date` of the same sport (a swim only takes over a swim, a ride a ride), which a synced or uploaded one takes over: the
  * watch wins, and the log, plan link and notes move to it (`renameActivity`). The earliest one when
  * there are several, so a second run logged by hand on a double day stays.
  */
 export function manualTwin(db: Db, userId: number, date: ISODate, typeKey: string, isRun: boolean) {
-  const sport = isRun ? "run" : sportOf(typeKey);
+  // Swimming has a discipline of its own: under `sportOf` it shares "other" with rowing and the like.
+  const of = (key: string, run: boolean) => (run ? "run" : disciplineOf(key) ?? sportOf(key));
   return db.select().from(t.activities)
     .where(and(eq(t.activities.userId, userId), eq(t.activities.date, date), like(t.activities.id, `${MANUAL_PREFIX}%`)))
     .orderBy(asc(t.activities.startTimeLocal)).all()
-    .find((r) => (r.isRun ? "run" : sportOf(r.typeKey)) === sport) ?? null;
+    .find((r) => of(r.typeKey, r.isRun) === of(typeKey, isRun)) ?? null;
 }
 
 /** Remove an activity logged by hand with what hangs off it; a planned session it ticked off is open again. */
 export function deleteManual(db: Db, userId: number, id: string) {
   db.transaction((tx) => {
     tx.delete(t.activityLogs).where(and(eq(t.activityLogs.userId, userId), eq(t.activityLogs.activityId, id))).run();
+    tx.delete(t.activityLengths).where(and(eq(t.activityLengths.userId, userId), eq(t.activityLengths.activityId, id))).run();
     tx.delete(t.activityShoes).where(and(eq(t.activityShoes.userId, userId), eq(t.activityShoes.activityId, id))).run();
     tx.update(t.painEntries).set({ activityId: null }).where(and(eq(t.painEntries.userId, userId), eq(t.painEntries.activityId, id))).run();
     tx.update(t.races).set({ activityId: null }).where(and(eq(t.races.userId, userId), eq(t.races.activityId, id))).run();
@@ -415,6 +465,7 @@ export function renameActivity(db: Db, userId: number, from: string, to: string)
     const set = { activityId: to };
     tx.update(t.laps).set(set).where(and(eq(t.laps.userId, userId), eq(t.laps.activityId, from))).run();
     tx.update(t.streams).set(set).where(and(eq(t.streams.userId, userId), eq(t.streams.activityId, from))).run();
+    tx.update(t.activityLengths).set(set).where(and(eq(t.activityLengths.userId, userId), eq(t.activityLengths.activityId, from))).run();
     tx.update(t.activityFiles).set(set).where(and(eq(t.activityFiles.userId, userId), eq(t.activityFiles.activityId, from))).run();
     tx.update(t.bestEfforts).set(set).where(and(eq(t.bestEfforts.userId, userId), eq(t.bestEfforts.activityId, from))).run();
     tx.update(t.powerEfforts).set(set).where(and(eq(t.powerEfforts.userId, userId), eq(t.powerEfforts.activityId, from))).run();

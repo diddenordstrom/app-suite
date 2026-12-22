@@ -1,5 +1,5 @@
 import type { ISODate } from "../../shared/dates";
-import type { Lap, Stream, Wellness } from "../../shared/types";
+import type { Lap, Stream, SwimDetail, Wellness } from "../../shared/types";
 
 /** Ingestion sits behind this interface (D19): Garmin first; Strava and FIT upload can be added later. */
 export interface ProviderActivity {
@@ -18,7 +18,7 @@ export interface ProviderActivity {
 }
 
 /** `fit` is the raw FIT file when the provider has one; it is kept so a later change can re-parse locally instead of resyncing. */
-export interface ProviderDetail { laps: Lap[]; stream: Stream | null; fit?: Uint8Array }
+export interface ProviderDetail { laps: Lap[]; stream: Stream | null; fit?: Uint8Array; /** Only on a swim. */ swim?: SwimDetail | null }
 
 export interface Provider {
   name: string;

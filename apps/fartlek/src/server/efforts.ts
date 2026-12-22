@@ -8,7 +8,7 @@ import { longRunDecoupling } from "../shared/racemodels";
 import { gapRatio } from "../shared/gap";
 import { extractPowerEfforts, powerStats, type DatedPowerEffort, type PowerEffort, type PowerStats } from "../shared/power";
 import { extractHrEfforts, type DatedHrEffort, type HrEffort } from "../shared/hrcurve";
-import type { Stream } from "../shared/types";
+import type { Discipline, Stream } from "../shared/types";
 
 /**
  * Bump when extraction changes; runs stored with an older version are extracted again from what is
@@ -96,15 +96,15 @@ export function listEfforts(db: Db, userId: number): DatedEffort[] {
     .map((r) => ({ activityId: r.activityId, date: r.date, durationS: r.durationS, distanceM: r.distanceM, startS: r.startS, gap: r.gap }));
 }
 
-/** Every run's best power per duration, oldest first (empty for runs without power). */
-export function listPowerEfforts(db: Db, userId: number): DatedPowerEffort[] {
-  return db.select().from(t.powerEfforts).where(eq(t.powerEfforts.userId, userId)).orderBy(asc(t.powerEfforts.date)).all()
+/** The best power per duration of every activity of one sport, oldest first. The sport has to be said: a ride's watts would lift a runner's critical power. */
+export function listPowerEfforts(db: Db, userId: number, sport: Discipline): DatedPowerEffort[] {
+  return db.select().from(t.powerEfforts).where(and(eq(t.powerEfforts.userId, userId), eq(t.powerEfforts.sport, sport))).orderBy(asc(t.powerEfforts.date)).all()
     .map((r) => ({ activityId: r.activityId, date: r.date, durationS: r.durationS, watts: r.watts, startS: r.startS }));
 }
 
-/** Every run's highest average heart rate per duration, oldest first. */
-export function listHrEfforts(db: Db, userId: number): DatedHrEffort[] {
-  return db.select().from(t.hrEfforts).where(eq(t.hrEfforts.userId, userId)).orderBy(asc(t.hrEfforts.date)).all()
+/** The highest average heart rate per duration of every activity of one sport, oldest first. */
+export function listHrEfforts(db: Db, userId: number, sport: Discipline): DatedHrEffort[] {
+  return db.select().from(t.hrEfforts).where(and(eq(t.hrEfforts.userId, userId), eq(t.hrEfforts.sport, sport))).orderBy(asc(t.hrEfforts.date)).all()
     .map((r) => ({ activityId: r.activityId, date: r.date, durationS: r.durationS, bpm: r.bpm, startS: r.startS }));
 }
 

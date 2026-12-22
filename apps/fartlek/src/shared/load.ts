@@ -1,6 +1,7 @@
 import { range, type ISODate } from "./dates";
 import { plannedKmOf } from "./compliance";
 import { crossSportOf, isRunType, isStrengthType, type Activity, type CrossSport, type Threshold, type Workout, type WorkoutType } from "./types";
+import { disciplineOf } from "./sports";
 import type { ZoneSecs } from "./zones";
 import { flattenSteps, type StepTarget, type WorkoutSteps } from "./steps";
 import { trustedRatio } from "./gap";
@@ -44,6 +45,7 @@ export interface ActivityLoad extends DayLoad { load: number; method: LoadMethod
 export const SPORT_FACTORS = {
   run: { fitness: 1, fatigue: 1 },
   bike: { fitness: 0.7, fatigue: 0.7 },
+  swim: { fitness: 0.7, fatigue: 0.7 },
   hike: { fitness: 0.5, fatigue: 0.7 },
   walk: { fitness: 0, fatigue: 0.3 },
   mobility: { fitness: 0, fatigue: 0 },
@@ -61,6 +63,9 @@ export function sportOf(typeKey: string): Sport {
   if (/cycl|bik|ride/.test(typeKey)) return "bike";
   return "other";
 }
+
+/** The sport an activity's load is counted in: `sportOf`, with swimming on its own. Its factors are "other"'s, so no number moves. */
+export const loadSportOf = (typeKey: string): Sport => (disciplineOf(typeKey) === "swim" ? "swim" : sportOf(typeKey));
 
 /** A gym session's load per hour, whatever the heart rate (it says little in the gym); a planned one has the same. */
 export const STRENGTH_PER_HOUR = 30;
@@ -86,7 +91,7 @@ export function activityLoad(
   t: Threshold | null, restingHr: number | null = null,
 ): ActivityLoad {
   const hours = a.durationS / 3600;
-  const sport: Sport = a.isRun ? "run" : sportOf(a.typeKey);
+  const sport: Sport = a.isRun ? "run" : loadSportOf(a.typeKey);
   const out = (load: number, method: LoadMethod): ActivityLoad => {
     const l = split(load, sport);
     return { load, method, sport, fitness: Math.round(l.fitness), fatigue: Math.round(l.fatigue) };

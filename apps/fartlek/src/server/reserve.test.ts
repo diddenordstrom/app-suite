@@ -54,6 +54,6 @@ describe("heart-rate curve", () => {
     const trends = await (await app.request("/api/trends?range=3m")).json() as { hrCurve: { recent: { durationS: number; bpm: number; activityId: string }[] } };
     expect(trends.hrCurve.recent.find((e) => e.durationS === 300)).toMatchObject({ bpm: 180, activityId: "a" });
     repo.renameActivity(db, 1, "a", "b");
-    expect(new Set(listHrEfforts(db, 1).map((e) => e.activityId))).toEqual(new Set(["b"]));
+    expect(new Set(listHrEfforts(db, 1, "run").map((e) => e.activityId))).toEqual(new Set(["b"]));
   });
 });

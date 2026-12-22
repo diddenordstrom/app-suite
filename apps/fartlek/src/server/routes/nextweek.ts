@@ -1,3 +1,4 @@
+import { sumCrossByDay } from "../../shared/sports";
 import { and, eq, gte, lte } from "drizzle-orm";
 import type { Db } from "../db";
 import * as t from "../db/schema";
@@ -112,7 +113,7 @@ export function seedFor(ctx: Ctx, weekStart: ISODate, o: { formOverTarget?: bool
  */
 export function extraOf(s: Settings): ExtraDays | null {
   const gym = s.gymDays.filter((d) => d !== s.longRunDay);
-  const cross = s.crossDays.filter((c) => c.day !== s.longRunDay && !gym.includes(c.day));
+  const cross = sumCrossByDay(s.crossDays).filter((c) => c.day !== s.longRunDay && !gym.includes(c.day));
   // Run-day doubles ("runs") need no gym or cross-training day to go after.
   return gym.length || cross.length || s.doubles === "runs" ? { gym, cross, doubles: s.doubles, gymMin: s.gymMin } : null;
 }

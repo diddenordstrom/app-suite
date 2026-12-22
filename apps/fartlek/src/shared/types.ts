@@ -21,6 +21,18 @@ export type PaceZoneBounds = [number, number, number, number];
 /** Power zone upper bounds in watts for zones 1–4 (zone 5 is everything above). */
 export type PowerZoneBounds = [number, number, number, number];
 
+/** The sports beside running that can be turned on (docs/decisions/fartlek-triathlon.md), and the three together. */
+export const TRI_SPORTS = ["bike", "swim"] as const;
+export type TriSport = (typeof TRI_SPORTS)[number];
+export type Discipline = "run" | TriSport;
+/** What a planned ride or swim is; the type stays `cross`, so everything that reads a type as a run stays right. */
+export const EFFORTS = ["easy", "long", "threshold", "intervals"] as const;
+export type Effort = (typeof EFFORTS)[number];
+
+/** Own zones per sport; null = automatic from the sport's threshold. `swimPace` is seconds per 100 m, slowest first. */
+export interface SportZones { bikePower: PowerZoneBounds | null; bikeHr: ZoneBounds | null; swimPace: PaceZoneBounds | null }
+export const NO_SPORT_ZONES: SportZones = { bikePower: null, bikeHr: null, swimPace: null };
+
 export interface Settings {
   units: Units;
   weekStart: WeekStart;
@@ -36,7 +48,7 @@ export interface Settings {
   qualityDay: number | null;
   /** Days the runner gyms (docs/decisions/fartlek-gym-cross-days.md): Skapa block puts gym there and no run. Asked in the block planner. */
   gymDays: number[];
-  /** Days and minutes of other sport (swimming, cycling), placed like gym. */
+  /** Days and minutes of other sport (swimming, cycling), placed like gym. A day can hold several, one per sport. */
   crossDays: CrossDay[];
   /** How long the runner's gym sessions are, in minutes: what the planner puts on the gym days, and so their planned load. */
   gymMin: GymMin;
@@ -60,13 +72,17 @@ export interface Settings {
   repsByKm: boolean;
   /** The training style the planner follows (shared/style.ts, docs/decisions/fartlek-training-styles.md); Fartlek's own by default. */
   style: StyleId;
+  /** Sports turned on beside running; empty = the app is a runner's. Off keeps what is stored. */
+  sports: TriSport[];
+  sportZones: SportZones;
 }
 
 /** The training styles there are (shared/style.ts `STYLES`; a test holds the two lists the same). */
 export const STYLE_IDS = ["fartlek", "norsk"] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 
-export interface CrossDay { day: number; min: number }
+/** `sport` missing or null = "Annat" (every day stored before it could be said). */
+export interface CrossDay { day: number; min: number; sport?: TriSport | null }
 
 export const POWER_SOURCES = ["auto", "test", "manual"] as const;
 export type PowerSource = (typeof POWER_SOURCES)[number];
@@ -115,6 +131,8 @@ export const DEFAULT_SETTINGS: Settings = {
   approach: "normal",
   repsByKm: false,
   style: "fartlek",
+  sports: [],
+  sportZones: NO_SPORT_ZONES,
 };
 
 const isDay = (d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6;
@@ -143,6 +161,23 @@ export function parsePower(input: unknown): PowerSettings | null {
   };
 }
 
+export const isTriSport = (v: unknown): v is TriSport => (TRI_SPORTS as readonly unknown[]).includes(v);
+const isSwimBound = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 40 && v <= 400;
+/** Four bounds that rise (`up`) or fall, each valid by `ok`. */
+const areBounds = (z: unknown, ok: (v: unknown) => boolean, up: boolean) =>
+  Array.isArray(z) && z.length === 4 && z.every(ok) && z.every((v, i) => i === 0 || (up ? v > z[i - 1] : v < z[i - 1]));
+
+/** Own zones per sport from stored or posted JSON; null when invalid. Missing keys are automatic. */
+export function parseSportZones(input: unknown): SportZones | null {
+  if (input == null) return NO_SPORT_ZONES;
+  if (typeof input !== "object") return null;
+  const z = { ...NO_SPORT_ZONES, ...(input as Record<string, unknown>) };
+  if (z.bikePower !== null && !areBounds(z.bikePower, isWatt, true)) return null;
+  if (z.bikeHr !== null && !areBounds(z.bikeHr, isHr, true)) return null;
+  if (z.swimPace !== null && !areBounds(z.swimPace, isSwimBound, false)) return null;
+  return { bikePower: z.bikePower, bikeHr: z.bikeHr, swimPace: z.swimPace };
+}
+
 export function parseSettings(input: unknown): Settings | null {
   if (typeof input !== "object" || input === null) return null;
   const s = { ...DEFAULT_SETTINGS, ...(input as Record<string, unknown>) } as Record<string, unknown>;
@@ -154,7 +189,7 @@ export function parseSettings(input: unknown): Settings | null {
   if (!Number.isInteger(s.longRunDay) || (s.longRunDay as number) < 0 || (s.longRunDay as number) > 6) return null;
   if (s.qualityDay !== null && !isDay(s.qualityDay)) return null;
   if (!Array.isArray(s.gymDays) || !s.gymDays.every(isDay)) return null;
-  if (!Array.isArray(s.crossDays) || !s.crossDays.every((c) => c && typeof c === "object" && isDay(c.day) && Number.isInteger(c.min) && c.min >= 5 && c.min <= 600)) return null;
+  if (!Array.isArray(s.crossDays) || !s.crossDays.every((c) => c && typeof c === "object" && isDay(c.day) && Number.isInteger(c.min) && c.min >= 5 && c.min <= 600 && (c.sport == null || isTriSport(c.sport)))) return null;
   if (!(GYM_MINS as readonly unknown[]).includes(s.gymMin)) return null;
   if (s.doubles !== "off" && s.doubles !== "gym" && s.doubles !== "all" && s.doubles !== "runs") return null;
   if (s.level !== null && !(LEVELS as readonly unknown[]).includes(s.level)) return null;
@@ -167,7 +202,12 @@ export function parseSettings(input: unknown): Settings | null {
   const power = parsePower(s.power);
   if (!power) return null;
   if (!(STYLE_IDS as readonly unknown[]).includes(s.style)) return null;
-  const cross = new Map((s.crossDays as CrossDay[]).map((c) => [c.day, { day: c.day, min: c.min }]));
+  if (!Array.isArray(s.sports) || !s.sports.every(isTriSport)) return null;
+  const sports = s.sports as TriSport[];
+  const sportZones = parseSportZones(s.sportZones);
+  if (!sportZones) return null;
+  // One entry per day and sport; the sport is left out when there is none, as it was before days could have one.
+  const cross = new Map((s.crossDays as CrossDay[]).map((c) => [`${c.day}:${c.sport ?? ""}`, { day: c.day, min: c.min, ...(c.sport ? { sport: c.sport } : {}) }]));
   for (const k of ["maxHr"] as const) if (s[k] !== null && !isHr(s[k])) return null;
   if (s.zones !== null) {
     const z = s.zones;
@@ -192,6 +232,8 @@ export function parseSettings(input: unknown): Settings | null {
     approach: s.approach as Approach,
     repsByKm: s.repsByKm,
     style: s.style as StyleId,
+    sports: TRI_SPORTS.filter((x) => sports.includes(x)),
+    sportZones,
   };
 }
 
@@ -223,6 +265,9 @@ export interface Activity {
   /** Running power, W: the average over moving time and the normalized power (shared/power.ts); null or missing without a power meter. */
   avgPower?: number | null;
   normPower?: number | null;
+  /** A swim's seconds in the water, without the rests at the wall (`durationS` has them), and its pool's length; missing on other sports. */
+  swimS?: number | null;
+  poolM?: number | null;
   /** A gym activity's planned workout, from the session logged in Fartlek (shared/gymlink.ts); matched to it first. */
   forWorkout?: number | null;
 }
@@ -286,6 +331,10 @@ export interface Workout {
   treadmill?: boolean;
   /** Morning, lunch or afternoon, for days with two sessions (shared/slot.ts); null or missing = not said. */
   slot?: Slot | null;
+  /** What a planned ride or swim is; missing on every other session, and on one planned without it. */
+  effort?: Effort | null;
+  /** On a brick's second session: the id of the first, on the same date and of another discipline. */
+  brickOf?: number | null;
 }
 
 export interface Race {
@@ -305,6 +354,15 @@ export interface Race {
   paceLockedOn: ISODate | null;
   /** The runner's cap on a build week's km on the way to this race; null = none (docs/decisions/fartlek-long-run-ceiling.md). */
   peakKm: number | null;
+  /** Missing = a run race. A triathlon has its legs, and `distanceKm`, `goalSeconds` and `resultSeconds` for the whole. */
+  kind?: "run" | "tri";
+  legs?: RaceLegs | null;
+}
+export interface RaceLeg { m: number; goalS: number | null }
+/** A triathlon's three legs in metres and seconds, the planned transitions, and the splits once it is done. */
+export interface RaceLegs {
+  swim: RaceLeg; bike: RaceLeg; run: RaceLeg; t1: number | null; t2: number | null;
+  results?: { swim: number | null; bike: number | null; run: number | null; t1: number | null; t2: number | null } | null;
 }
 
 export const BLOCK_KINDS = ["base", "build", "specific", "taper", "recovery"] as const;
@@ -314,13 +372,21 @@ export interface Block {
   id: number; kind: BlockKind; name: string | null; startWeek: ISODate; weeks: number; note: string | null;
   /** Run km the block aims at over all its weeks; null = none set (docs/decisions/fartlek-block-goals.md). */
   goalKm: number | null;
+  /** Or a goal in minutes, in total or per sport. At most one of the three kinds is set. */
+  goalMin?: number | null;
+  goalSports?: Partial<Record<Discipline, number>> | null;
 }
 /** Sessions a block's "key sessions" count (races are reminders, not part of a block's plan). */
 export const BLOCK_KEY_TYPES: WorkoutType[] = ["long", "threshold", "intervals"];
 
 /** One weigh-in. */
 export interface BodyWeight { date: ISODate; kg: number }
+/** Running's threshold. The bike and the pool have their own (`SportThreshold`), never mixed into a list of these. */
 export interface Threshold { id: number; effectiveDate: ISODate; paceSecPerKm: number | null; hr: number | null }
+/** The test a threshold was worked out from, as typed: 20 minutes' average watts, or the times (s) of 400 and 200 m. */
+export type ThresholdTest = { kind: "ftp20"; watts: number } | { kind: "css"; t400: number; t200: number };
+/** The bike's (`ftp`, W) or the pool's (`css`, s per 100 m) threshold from a date; `test` null = typed in. */
+export interface SportThreshold { id: number; sport: TriSport; effectiveDate: ISODate; ftp: number | null; css: number | null; hr: number | null; test: ThresholdTest | null }
 
 export const PAIN_AREAS = ["calf", "knee", "shin", "foot", "hip", "achilles", "hamstring", "back", "other"] as const;
 /**
@@ -370,13 +436,28 @@ export interface Lap {
   startS?: number | null;
   trigger?: LapTrigger | null;
   maxHr?: number | null;
-  /** Steps per minute (both feet). */
+  /** Steps per minute (both feet); a ride's is rpm, a swim's strokes per minute. */
   cadence?: number | null;
   elevGain?: number | null;
   elevLoss?: number | null;
+  /** A ride's power, W. Left out, not null, on a run, as are the swim fields below. */
+  avgPower?: number | null;
+  normPower?: number | null;
+  maxPower?: number | null;
+  /** A swim's time actually swum in the lap and its active lengths (0 = rest at the wall). */
+  swimS?: number | null;
+  activeLengths?: number | null;
+  stroke?: SwimStroke | null;
 }
 
-/** ~5 s samples. Arrays are parallel; null where the sensor had no value. `cad` (steps per minute) is missing in streams fetched before it was added. */
+export const SWIM_STROKES = ["freestyle", "backstroke", "breaststroke", "butterfly", "drill", "mixed", "im", "imByRound", "rimo"] as const;
+export type SwimStroke = (typeof SWIM_STROKES)[number];
+/** One length of a pool swim, or a rest at the wall (`active` false). `strokes` is null when the watch counted none, as in drills. */
+export interface SwimLength { startS: number; durationS: number; active: boolean; lap: number | null; stroke: SwimStroke | null; strokes: number | null }
+/** A swim beyond its laps: the pool, the time swum and every length. `poolM` null and no lengths = open water, or a watch that didn't say. */
+export interface SwimDetail { poolM: number | null; unit: "m" | "yd" | null; swimS: number | null; lengths: SwimLength[] }
+
+/** ~5 s samples. Arrays are parallel; null where the sensor had no value. `cad` (steps per minute; rpm on a ride, strokes per minute in a swim) is missing in streams fetched before it was added. */
 export interface Stream {
   t: number[]; hr: (number | null)[]; speed: (number | null)[]; alt: (number | null)[]; cad?: (number | null)[];
   /** Garmin's grade-adjusted speed (m/s); only in the on-demand fine parse for step detection, never stored. */

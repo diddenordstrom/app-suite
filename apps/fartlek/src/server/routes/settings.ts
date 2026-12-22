@@ -10,7 +10,7 @@ import { garminRelay, type SyncRunner } from "../sync";
 import { loadDemoData } from "../seed";
 import { exportUserData } from "../export";
 import { revealOf, snapshot } from "../reveal";
-import { parseSettings } from "../../shared/types";
+import { parseSettings, TRI_SPORTS, type Discipline, type ThresholdTest, type TriSport } from "../../shared/types";
 import { daysBetween, todayIn } from "../../shared/dates";
 import { fitCriticalSpeed, fromThreeMinute, MAX_EFFORT_S, MIN_EFFORT_S, type CriticalSpeed, type Effort } from "../../shared/criticalspeed";
 import { body, date, idParam, num, oneOf, optNum, router, BadRequest } from "./util";
@@ -21,7 +21,8 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
 
   r.get("/settings", (c) => c.json(repo.getSettings(db, uid(c))));
   r.put("/settings", async (c) => {
-    const s = parseSettings(await body(c));
+    // A key the body leaves out keeps what is stored: a phone with an older client cached sends the settings it knows of.
+    const s = parseSettings({ ...repo.getSettings(db, uid(c)), ...await body(c) });
     if (!s) throw new BadRequest("invalid settings");
     repo.saveSettings(db, uid(c), s);
     return c.json(s);
@@ -69,21 +70,48 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
     return c.json({ seen: kept });
   });
 
-  r.get("/thresholds", (c) => c.json(repo.listThresholds(db, uid(c))));
+  /** Running's unless `sport` says bike or swim: everything that asked before there were more sports means running. */
+  const sportOf = (v: unknown): Discipline => (v == null ? "run" : oneOf(v, ["run", ...TRI_SPORTS] as const, "sport"));
+  const thresholdsOf = (userId: number, sport: Discipline) => (sport === "run" ? repo.listRunThresholds(db, userId) : repo.listSportThresholds(db, userId, sport));
+  const testOf = (v: unknown, sport: TriSport): ThresholdTest | null => {
+    if (v == null) return null;
+    const x = v as Record<string, unknown>;
+    if (x.kind === "ftp20" && sport === "bike") return { kind: "ftp20", watts: num(x.watts, "watts", 50, 650) };
+    if (x.kind === "css" && sport === "swim") {
+      const t400 = num(x.t400, "t400", 180, 1500), t200 = num(x.t200, "t200", 80, 800);
+      if (t400 <= t200) throw new BadRequest("the 400 must take longer than the 200");
+      return { kind: "css", t400, t200 };
+    }
+    throw new BadRequest("the test doesn't belong to the sport");
+  };
+  const saveThreshold = (userId: number, sport: Discipline, effectiveDate: string, vals: { paceSecPerKm?: number | null; hr: number | null; ftp?: number | null; css?: number | null; test?: string | null }) =>
+    db.insert(t.thresholds).values({ userId, sport, effectiveDate, ...vals })
+      .onConflictDoUpdate({ target: [t.thresholds.userId, t.thresholds.sport, t.thresholds.effectiveDate], set: vals }).run();
+
+  r.get("/thresholds", (c) => c.json(thresholdsOf(uid(c), sportOf(c.req.query("sport")))));
   r.post("/thresholds", async (c) => {
     const b = await body(c);
+    const sport = sportOf(b.sport);
     const effectiveDate = date(b.effectiveDate, "effectiveDate");
+    if (sport !== "run") {
+      const ftp = sport === "bike" ? optNum(b.ftp, "FTP", 50, 600) : null, css = sport === "swim" ? optNum(b.css, "CSS", 50, 300) : null;
+      const hr = optNum(b.hr, "hr", 60, 230);
+      if (ftp == null && css == null && hr == null) throw new BadRequest(`${sport === "bike" ? "FTP" : "CSS"} or heart rate is required`);
+      const test = testOf(b.test, sport);
+      saveThreshold(uid(c), sport, effectiveDate, { ftp: ftp == null ? null : Math.round(ftp), css: css == null ? null : Math.round(css * 10) / 10, hr: hr == null ? null : Math.round(hr), test: test && JSON.stringify(test) });
+      return c.json(thresholdsOf(uid(c), sport));
+    }
     const paceSecPerKm = optNum(b.paceSecPerKm, "pace", 120, 900);
     const hr = optNum(b.hr, "hr", 100, 230);
     if (paceSecPerKm == null && hr == null) throw new BadRequest("pace or heart rate is required");
     const vals = { paceSecPerKm, hr: hr == null ? null : Math.round(hr) };
-    db.insert(t.thresholds).values({ userId: uid(c), effectiveDate, ...vals })
-      .onConflictDoUpdate({ target: [t.thresholds.userId, t.thresholds.effectiveDate], set: vals }).run();
-    return c.json(repo.listThresholds(db, uid(c)));
+    saveThreshold(uid(c), "run", effectiveDate, vals);
+    return c.json(thresholdsOf(uid(c), "run"));
   });
   r.delete("/thresholds/:id", (c) => {
-    db.delete(t.thresholds).where(and(eq(t.thresholds.userId, uid(c)), eq(t.thresholds.id, idParam(c.req.param("id"))))).run();
-    return c.json(repo.listThresholds(db, uid(c)));
+    const gone = db.delete(t.thresholds).where(and(eq(t.thresholds.userId, uid(c)), eq(t.thresholds.id, idParam(c.req.param("id"))))).returning({ sport: t.thresholds.sport }).get();
+    // What is left of the sport it was in.
+    return c.json(thresholdsOf(uid(c), sportOf(gone?.sport)));
   });
 
   /** Body weight history: one weigh-in per day, entering a day again replaces it (docs/decisions/fartlek-body-weight.md). */
@@ -193,7 +221,7 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
 
   /** Fill the account with generated training, a plan and races so the app can be tried without Garmin. */
   r.post("/demo", async (c) => {
-    return c.json(await loadDemoData(db, uid(c)));
+    return c.json(await loadDemoData(db, uid(c), config.demoAthlete));
   });
 
   r.delete("/data", (c) => {

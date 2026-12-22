@@ -9,7 +9,7 @@ import { injuryStop, RACE_PHASE } from "../../shared/racephase";
 const INJURY_OFFER_DAYS = 5;
 import { r1 } from "../../shared/num";
 import * as repo from "../repo";
-import { ctxFor, loadOf, loadSeries, planEnd, runMetrics, stepRefs, weekSummaries, weekSummariesWithHistory, type Ctx } from "../analysis";
+import { ctxFor, loadOf, loadSeries, planEnd, runMetrics, stepRefs, weekSummaries, weekSummariesWithHistory, withSportWeek, type Ctx } from "../analysis";
 import { blockEnd, blockOn } from "../../shared/blocks";
 import { addDays, monthEnd, monthStart, range, daysBetween, weekStartOf } from "../../shared/dates";
 import { summarizeMonth } from "../../shared/compliance";
@@ -182,7 +182,7 @@ export function overviewRoutes(db: Db) {
       pause,
       injuryOffer,
       hasData: repo.countActivities(db, ctx.userId) > 0,
-      week, ringGoal, ringGoalSource: week.targetKm ? "plan" : ringGoal ? "average" : null,
+      week: withSportWeek(ctx, week), ringGoal, ringGoalSource: week.targetKm ? "plan" : ringGoal ? "average" : null,
       remaining: week.sessions.filter((s) => s.outcome === "to_do"),
       month: { ...month, weeks: monthWeeks.map((w) => ({ weekStart: w.weekStart, actualKm: w.actualKm, targetKm: w.targetKm, status: w.status })) },
       readiness: ready,

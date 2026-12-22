@@ -7,7 +7,9 @@ import { blockEnd, markSpikes, runPoints, type RunPoint } from "../shared/blocks
 import { activityLoad, addLoad, powerBasedLoad, edwardsTrimp, NO_LOAD, plannedDayLoad, pmc, type ActivityLoad, type DayLoad, type PmcPoint } from "../shared/load";
 import { thresholdOn } from "../shared/threshold";
 import { easyScore, zoneSecsFor, type ZoneSecs } from "../shared/zones";
-import { isStrengthType, type Activity, type Settings, type Threshold, type Workout } from "../shared/types";
+import { isStrengthType, type Activity, type Settings, type SportThreshold, type Threshold, type TriSport, type Workout } from "../shared/types";
+import { mixedWeek, sportThresholdOn } from "../shared/sports";
+import { sportWeek, type PlanRefs } from "../shared/sportweek";
 import { bySlot, slotAt } from "../shared/slot";
 import type { StepRefs, WorkoutSteps } from "../shared/steps";
 import { matchSteps, type StepMatchResult } from "../shared/stepmatch";
@@ -16,7 +18,11 @@ import { parseFit } from "./providers/fit";
 import { listPowerEfforts } from "./efforts";
 import { resolveCp, type DatedPowerEffort, type ResolvedCp } from "../shared/power";
 
-export interface Ctx { db: Db; userId: number; settings: Settings; today: ISODate; thresholds: Threshold[] }
+export interface Ctx { db: Db; userId: number; settings: Settings; today: ISODate;
+  /** Running's only: what every run is judged on. */
+  thresholds: Threshold[];
+  /** The bike's and the pool's; empty for a sport that is off, so its load falls back to heart rate as a runner's does. */
+  sportThresholds: Record<TriSport, SportThreshold[]> }
 
 /** A clock pinned to a database (the simulator's in-memory one, simulate.ts); every other database reads the real date. */
 const pinned = new WeakMap<Db, () => ISODate>();
@@ -24,7 +30,11 @@ export const pinToday = (db: Db, today: () => ISODate) => { pinned.set(db, today
 
 export function ctxFor(db: Db, userId: number): Ctx {
   const settings = repo.getSettings(db, userId);
-  return { db, userId, settings, today: pinned.get(db)?.() ?? todayIn(settings.timezone), thresholds: repo.listThresholds(db, userId) };
+  const of = (sport: TriSport) => (settings.sports.includes(sport) ? repo.listSportThresholds(db, userId, sport) : []);
+  return {
+    db, userId, settings, today: pinned.get(db)?.() ?? todayIn(settings.timezone), thresholds: repo.listRunThresholds(db, userId),
+    sportThresholds: { bike: of("bike"), swim: of("swim") },
+  };
 }
 
 /**
@@ -123,6 +133,17 @@ export function weekSummaries(ctx: Ctx, from: ISODate, to: ISODate): WeekSummary
   return weekSummariesWithHistory(ctx, from, to).weeks;
 }
 
+/** What a planned session's time is worked out from on a date, when it only has a distance. */
+export const planRefsOn = (ctx: Ctx, date: ISODate): PlanRefs =>
+  ({ thresholdPace: thresholdOn(ctx.thresholds, date)?.paceSecPerKm ?? null, css: sportThresholdOn(ctx.sportThresholds.swim, date)?.css ?? null });
+
+/** The week with its time per sport, when it holds a sport the runner has turned on; any other week as it is. */
+export function withSportWeek<T extends WeekSummary>(ctx: Ctx, w: T): T {
+  if (!mixedWeek(ctx.settings.sports, w)) return w;
+  const end = addDays(w.weekStart, 6);
+  return { ...w, sportWeek: sportWeek(w, planRefsOn(ctx, end < ctx.today ? end : ctx.today), ctx.today) };
+}
+
 /** Where the plan ends: the later of the last block's end and the last planned workout; null if nothing lies ahead. */
 export function planEnd(ctx: Ctx, maxDays = 200): ISODate | null {
   const lastBlock = repo.listBlocks(ctx.db, ctx.userId).map(blockEnd).sort().at(-1) ?? null;
@@ -185,7 +206,7 @@ export function cpOn(ctx: Ctx): (date: ISODate) => ResolvedCp | null {
   let c = cpCache.get(ctx);
   if (!c) {
     const source = ctx.settings.power.source;
-    c = { efforts: source === "auto" ? listPowerEfforts(ctx.db, ctx.userId) : [], tests: source === "test" ? repo.listCpTests(ctx.db, ctx.userId) : [], byDate: new Map() };
+    c = { efforts: source === "auto" ? listPowerEfforts(ctx.db, ctx.userId, "run") : [], tests: source === "test" ? repo.listCpTests(ctx.db, ctx.userId) : [], byDate: new Map() };
     cpCache.set(ctx, c);
   }
   const state = c;

@@ -7,7 +7,7 @@ import { lockRacePace, phaseRace, racePaceView } from "../racephase";
 import { RACE_PHASE } from "../../shared/racephase";
 import { refreshSkeleton } from "../raceplan";
 import { offerFor, spiceable, SPICES } from "../spice";
-import { ctxFor, loadsWithToday, stepMatchFor, stepRefs, weekSummaries, type Ctx } from "../analysis";
+import { ctxFor, loadsWithToday, stepMatchFor, stepRefs, weekSummaries, withSportWeek, type Ctx } from "../analysis";
 import { thresholdOn } from "../../shared/threshold";
 import { crossLoadPerDay } from "../../shared/coach";
 import { crossHabit } from "./blocks";
@@ -34,7 +34,7 @@ export function planRoutes(db: Db) {
     const to = isDate(c.req.query("to")) ? c.req.query("to")! : addDays(from, 34);
     if (to < from || (Date.parse(to) - Date.parse(from)) / 864e5 > 200) throw new BadRequest("range too large");
     const weeks = weekSummaries(ctx, from, to).map((w) => ({
-      ...w,
+      ...withSportWeek(ctx, w),
       // Structured sessions that were run carry how their reps went, for the week chip.
       sessions: w.sessions.map((s) => (s.workout.steps && s.activity
         ? { ...s, stepSummary: stepSummary(stepMatchFor(ctx, s.activity, s.workout.steps, s.workout.date)) }
