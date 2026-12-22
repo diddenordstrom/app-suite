@@ -65,7 +65,8 @@ function sportStepRefs(ctx: Ctx, date: ISODate, sport: TriSport): StepRefs {
   return {
     sport, thresholdPace: null, thresholdHr: thr?.hr ?? null, easyPace: null,
     zones: ctx.settings.sports.includes(sport) ? sportHrZones(ctx, sport, date) : null,
-    ...(sport === "bike" ? { ftp: thr?.ftp ?? null, powerZones: own.bikePower } : { css: thr?.css ?? null, swimZones: own.swimPace }),
+    ftp: thr?.ftp ?? null, css: thr?.css ?? null,
+    ...(sport === "bike" && own.bikePower ? { powerZones: own.bikePower } : {}), ...(sport === "swim" && own.swimPace ? { swimZones: own.swimPace } : {}),
   };
 }
 
