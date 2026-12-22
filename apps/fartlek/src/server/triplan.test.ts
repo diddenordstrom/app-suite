@@ -244,7 +244,7 @@ describe("bike and swim days in Din vecka", () => {
   const load = (min: number) => plannedDayLoad({ type: "cross", status: "planned", distanceKm: null, durationMin: min, steps: null }, null);
   const TUE = addDays(NEXT, 1), WED = addDays(NEXT, 2);
 
-  it("take no run day and get no session; with the sport off they are any other-sport day", async () => {
+  it("take no run day and get no session; with the sport off they are left out, and running has all its days", async () => {
     const { db, call } = await setup({ ...base, crossDays: days });
     history(db);
     const s = repo.getSettings(db, 1);
@@ -254,8 +254,8 @@ describe("bike and swim days in Din vecka", () => {
     expect(g.suggestion.items.some((it) => it.type === "cross")).toBe(false);
     expect(g.suggestion.items.some((it) => it.date === TUE)).toBe(true);
     const off = { ...s, sports: [] };
-    expect(extraOf(off)!.cross).toEqual([{ day: 2, min: 75 }, { day: 3, min: 45 }]);
-    expect(runDaysOf(off)).not.toContain(2);
+    expect(extraOf(off)).toBeNull();
+    expect(runDaysOf(off)).toEqual([0, 2, 4, 6]);
   });
 
   it("count as the habit they are, once: a planned ride stands for its day, a moved one for the day it left", async () => {

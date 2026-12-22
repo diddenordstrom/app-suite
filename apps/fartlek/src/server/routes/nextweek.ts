@@ -129,7 +129,7 @@ export function seedFor(ctx: Ctx, weekStart: ISODate, o: { formOverTarget?: bool
   };
 }
 
-/** Bike and swim days of the sports that are on. They hold no suggested session and take no day from running; with the sport off they read as any other-sport day. */
+/** Bike and swim days of the sports that are on. They hold no suggested session and take no day from running; with the sport off they are left out altogether, as its page is what shows them. */
 const sportDays = (s: Settings) => s.crossDays.filter((c): c is { day: number; min: number; sport: TriSport } => isTriSport(c.sport) && s.sports.includes(c.sport));
 
 /**
@@ -191,11 +191,11 @@ function besideFor(ctx: Ctx, weekStart: ISODate, weeks: number): Record<ISODate,
 
 /**
  * The gym and other-sport days (docs/decisions/fartlek-gym-cross-days.md), never the long-run day (it stays a run day);
- * null when the runner gave none. Bike and swim days of a sport that is on are not among them (`sportDays`): a run may share them.
+ * null when the runner gave none. Bike and swim days are not among them (`sportDays`): a run may share them.
  */
 export function extraOf(s: Settings): ExtraDays | null {
   const gym = s.gymDays.filter((d) => d !== s.longRunDay);
-  const cross = sumCrossByDay(s.crossDays.filter((c) => !sportDays(s).some((x) => x === c))).filter((c) => c.day !== s.longRunDay && !gym.includes(c.day));
+  const cross = sumCrossByDay(s.crossDays.filter((c) => !isTriSport(c.sport))).filter((c) => c.day !== s.longRunDay && !gym.includes(c.day));
   // Run-day doubles ("runs") need no gym or cross-training day to go after.
   return gym.length || cross.length || s.doubles === "runs" ? { gym, cross, doubles: s.doubles, gymMin: s.gymMin } : null;
 }
