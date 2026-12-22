@@ -1,3 +1,4 @@
+import { BackArrow } from "../pagetitle";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, useFreshApi } from "../http";
@@ -166,9 +167,9 @@ function Setup({ day, draft, setDraft, rebuild, routineGone }: { day: GymDay; dr
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      <Link to="/" className="text-sm text-muted-foreground hover:underline">← {fmtDay(day.date, { weekday: "long", day: "numeric", month: "long" })}</Link>
       <div className="space-y-1">
-        <h1 className="font-display text-3xl font-medium">{t("gym.title")} · {heading}</h1>
+        <p className="text-sm text-muted-foreground first-letter:uppercase">{fmtDay(day.date, { weekday: "long", day: "numeric", month: "long" })}</p>
+        <div className="-ml-2.5 flex items-center gap-1"><BackArrow to="/" label={t("nav.today")} /><h1 className="min-w-0 font-display text-3xl font-medium">{t("gym.title")} · {heading}</h1></div>
         <p className="text-sm text-muted-foreground">{draft.template && <>{t(`gym.templateAbout.${tpl}`)} · </>}{t("gym.meta", { n: draft.entries.length, min: draft.template ? minutes : Math.max(10, Math.round(draft.entries.length * 7.5 / 5) * 5) })}</p>
       </div>
       <SegmentedControl aria-label={t("gym.chooseTemplate")} className="w-full [&>button]:px-1.5" value={(draft.template ?? "") as TemplateId}

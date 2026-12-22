@@ -1,3 +1,4 @@
+import { BackArrow } from "../pagetitle";
 import { SameSessionCard } from "../samesession";
 import { RaceBadge, RaceQuestion } from "../raceresults";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -425,8 +426,10 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
 function ActivityHeader({ name, sub, morph, children }: { name: string; sub: string; morph: boolean; children?: ReactNode }) {
   return (
     <div>
-      <Link to="/activities" viewTransition className="text-sm text-muted-foreground hover:underline">← {t("nav.activities")}</Link>
-      <h1 className="w-fit text-2xl font-semibold" style={morphStyle(morph)}>{name}</h1>
+      <div className="-ml-2.5 flex items-center gap-1">
+        <BackArrow to="/activities" label={t("nav.activities")} />
+        <h1 className="w-fit min-w-0 break-words text-2xl font-semibold" style={morphStyle(morph)}>{name}</h1>
+      </div>
       <p className="text-sm text-muted-foreground">{sub}</p>
       {children}
     </div>

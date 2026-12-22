@@ -1,5 +1,6 @@
+import { BackArrow } from "../pagetitle";
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { api, useAction, useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
 import { Badge, BusyButton, Button, Card, CardTitle, ErrorText, Field, InfoTip, Input, Select } from "../ui";
@@ -50,9 +51,9 @@ export function Races() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <header className="flex items-center justify-between">
+      <header className="-ml-2.5 flex items-center gap-1">
+        <BackArrow to="/plan" label={t("nav.plan")} />
         <h1 className="text-2xl font-semibold">{t("races.title")}</h1>
-        <Link to="/plan" className="text-sm text-muted-foreground hover:underline">← {t("nav.plan")}</Link>
       </header>
       <ErrorText>{error ?? del.error}</ErrorText>
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { isRunRace } from "@/shared/sports";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import { BackArrow } from "../pagetitle";
 import { api, useAction, useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
 import { BusyButton, Button, Card, ErrorText, Field, Input, Select, cn } from "../ui";
@@ -59,8 +60,7 @@ export function Compare() {
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <header className="space-y-1">
-        <Link to="/plan" className="text-sm text-muted-foreground hover:underline">← {t("nav.plan")}</Link>
-        <h1 className="text-2xl font-semibold">{t("cmp.title")}</h1>
+        <div className="-ml-2.5 flex items-center gap-1"><BackArrow to="/plan" label={t("nav.plan")} /><h1 className="text-2xl font-semibold">{t("cmp.title")}</h1></div>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {race ? t("cmp.intro", { race: `${race.name} (${fmtDay(race.date, { day: "numeric", month: "short", year: "numeric" })})` }) : races.data && t("cmp.noRace")}
         </p>

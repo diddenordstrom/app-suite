@@ -18,6 +18,7 @@ import { Connections } from "../connections";
 import { ShoesSection } from "../shoecard";
 import { WeekDaysEditor, weekDaysValid } from "../weekdays";
 import { NEWS } from "../news";
+import { PageTitle } from "../pagetitle";
 import { tShared } from "@homelab/i18n";
 import { fmtDay } from "../bits";
 import type { GarminInfo } from "../types";
@@ -162,8 +163,7 @@ function Section() {
   if (!s || (s === "developer" && (!isAdmin || demoMode)) || (s === "notifications" && demoMode)) return <Navigate replace to="/settings" />;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Link to="/settings" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">← {t("settings.title")}</Link>
-      <h1 className="font-display text-[26px] leading-8">{sectionTitle(s)}</h1>
+      <PageTitle back={{ to: "/settings", label: t("settings.title") }} title={sectionTitle(s)} />
       {s === "training" && (settings.sports.length ? <><WeekCard /><PreferencesCard week={false} /></> : <PreferencesCard />)}
       {s === "zones" && <><HeartRateCard /><PaceZonesCard /><ThresholdCard /><CriticalSpeedCard /></>}
       {s === "power" && <PowerSection />}

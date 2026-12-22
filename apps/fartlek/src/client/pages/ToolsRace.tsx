@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { isRunRace } from "@/shared/sports";
-import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useApi } from "../http";
 import { locale, t } from "../i18n";
@@ -53,8 +52,7 @@ export function RaceCalculator() {
   const appThr = thresholds ? thresholdOn(thresholds, todayIn(settings.timezone))?.paceSecPerKm ?? null : null;
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      {user && <Link to="/tools" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">← {t("tools.title")}</Link>}
-      <Head eyebrow={t("tools.title")} title={t("tools.race")} intro={t("race.intro")} />
+      <Head back={user ? { to: "/tools", label: t("tools.title") } : undefined} eyebrow={t("tools.title")} title={t("tools.race")} intro={t("race.intro")} />
       <RaceCalculatorForm signedIn={!!user} home={home} app={preds ? preds.predictions : null} appThreshold={appThr} />
       {!user && <p className="px-1 text-sm text-muted-foreground">{t("race.anon")} <a className="font-medium text-primary hover:underline" href="/api/auth/login">{t("race.anonLink")}</a></p>}
     </div>

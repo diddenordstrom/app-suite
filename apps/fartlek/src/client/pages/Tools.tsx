@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { isRunRace } from "@/shared/sports";
 import { Link } from "react-router-dom";
+import { BackArrow, type Back } from "../pagetitle";
 import { useAuth } from "../auth";
 import { useApi } from "../http";
 import { locale, t } from "../i18n";
@@ -19,11 +20,16 @@ const Chevron = () => (
 );
 
 /** The page head shared by the calculators: eyebrow, serif title, one line under it. */
-export function Head({ eyebrow, title, intro }: { eyebrow: string; title: string; intro: string }) {
+export function Head({ back, eyebrow, title, intro }: { back?: Back; eyebrow: string; title: string; intro: string }) {
   return (
     <header>
-      <div className="text-[13px] text-muted-foreground">{eyebrow}</div>
-      <h1 className="font-display text-[30px] leading-9">{title}</h1>
+      <div className={back ? "-ml-2.5 flex items-center gap-1" : undefined}>
+        {back && <BackArrow {...back} />}
+        <div>
+          <div className="text-[13px] text-muted-foreground">{eyebrow}</div>
+          <h1 className="font-display text-[30px] leading-9">{title}</h1>
+        </div>
+      </div>
       <p className="mt-1 text-[15px] text-muted-foreground">{intro}</p>
     </header>
   );
@@ -34,8 +40,7 @@ export function Tools() {
   const { user } = useAuth();
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      {user && <Link to="/settings" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">← {t("nav.settings")}</Link>}
-      <Head eyebrow={t("tools.eyebrow")} title={t("tools.title")} intro={t("tools.intro")} />
+      <Head back={user ? { to: "/settings", label: t("nav.settings") } : undefined} eyebrow={t("tools.eyebrow")} title={t("tools.title")} intro={t("tools.intro")} />
       <Link to="/tools/pace" className="flex items-center gap-3.5 rounded-[1.5rem] bg-card px-4 py-3 shadow-card transition hover:bg-accent motion-safe:active:scale-[0.99]">
         <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-accent text-primary">
           <svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="13" r="8" /><path d="M12 13l3.5-3.5M10 3h4" /></svg>
@@ -84,8 +89,7 @@ export function PaceCalculator() {
   const prefill = usePrefill(!!user);
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      {user && <Link to="/tools" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">← {t("tools.title")}</Link>}
-      <Head eyebrow={t("tools.title")} title={t("tools.pace")} intro={t("calc.intro")} />
+      <Head back={user ? { to: "/tools", label: t("tools.title") } : undefined} eyebrow={t("tools.title")} title={t("tools.pace")} intro={t("calc.intro")} />
       <PaceCalculatorForm prefill={prefill} />
       {!user && (
         <p className="px-1 text-sm text-muted-foreground">{t("calc.anon")} <a className="font-medium text-primary hover:underline" href="/api/auth/login">{t("calc.anonLink")}</a></p>
