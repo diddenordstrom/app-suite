@@ -7,7 +7,7 @@ import { ctxFor, loadOf, loadsWithToday, planLoadOn, stepRefs, weekSummaries, ty
 import { crossHabit, kmByDay, longestRun, recoveryRaceFor, spikeFrom, weeksBefore } from "./blocks";
 import { BLOCK, tolerance } from "../../shared/blockplan";
 import { SLOTS } from "../../shared/slot";
-import { addDays, daysBetween, weekday, weekStartOf, type ISODate } from "../../shared/dates";
+import { addDays, weekday, weekStartOf, type ISODate } from "../../shared/dates";
 import { mpFromThreshold } from "../../shared/distances";
 import { crossLoadPerDay } from "../../shared/coach";
 import { addLoad, NO_LOAD, plannedDayLoad, pmc, sportOf, type DayLoad } from "../../shared/load";
@@ -134,8 +134,8 @@ const sportDays = (s: Settings) => s.crossDays.filter((c): c is { day: number; m
 
 /**
  * The other-sports habit per day over [from, to], less what the plan already holds of it, so nothing is counted twice: the
- * minutes on the runner's bike and swim days, or without any days given the mean of the last weeks. A planned ride or swim
- * stands for its own day's minutes, else for the nearest day of its sport left in the week. Its own load comes from the session.
+ * minutes on the runner's bike and swim days, or without any days given the mean of the last weeks. A week that
+ * holds a planned ride is the runner's plan for the bike, so its usual days add nothing to it, and the same for swims.
  */
 export function habitLoads(ctx: Ctx, from: ISODate, to: ISODate): Map<ISODate, DayLoad> {
   const out = new Map<ISODate, DayLoad>();
@@ -149,16 +149,8 @@ export function habitLoads(ctx: Ctx, from: ISODate, to: ISODate): Map<ISODate, D
     const mine = repo.listWorkouts(ctx.db, ctx.userId, ws, addDays(ws, 6)).filter((w) => byHand(s, w));
     const add = (d: ISODate, l: DayLoad) => { if (d >= from && d <= to) addLoad(out, d, l); };
     if (given) {
-      let left = tagged.map((c) => ({ ...c, date: days.find((d) => weekday(d) === c.day)! }));
-      const stands = (w: Workout, near: (d: ISODate) => boolean) => {
-        const x = left.filter((c) => c.sport === w.sport && near(c.date)).sort((a, b) => Math.abs(daysBetween(w.date, a.date)) - Math.abs(daysBetween(w.date, b.date)))[0];
-        left = left.filter((c) => c !== x);
-        return !!x;
-      };
-      const moved = mine.filter((w) => !stands(w, (d) => d === w.date));
-      // A second one on the same day is more training, not another day's session moved.
-      const own = new Set(mine.filter((w) => !moved.includes(w)).map((w) => `${w.date}${w.sport}`));
-      for (const w of moved) if (!own.has(`${w.date}${w.sport}`)) stands(w, () => true);
+      const planned = new Set(mine.map((w) => w.sport as string | null));
+      const left = tagged.filter((c) => !planned.has(c.sport)).map((c) => ({ ...c, date: days.find((d) => weekday(d) === c.day)! }));
       for (const c of left) add(c.date, plannedDayLoad({ type: "cross", status: "planned", sport: c.sport, distanceKm: null, durationMin: c.min, steps: null }, thr));
       continue;
     }
@@ -251,7 +243,7 @@ export const hardOn = (ctx: Ctx, d: ISODate) =>
 function stepsParam(v: unknown, ctx: Ctx, sport: Discipline = "run"): WorkoutSteps {
   if (!v || typeof v !== "object") throw new BadRequest("steps must be an object");
   let text: string;
-  try { text = stepsText(v as WorkoutSteps, "en", ctx.settings.units); } catch { throw new BadRequest("steps can't be read"); }
+  try { text = stepsText(v as WorkoutSteps, "en", ctx.settings.units, sport); } catch { throw new BadRequest("steps can't be read"); }
   const parsed = parseSteps(text, ctx.settings.units, sport);
   if (parsed.errors.length || !parsed.steps) throw new BadRequest("steps can't be read");
   return parsed.steps;

@@ -88,7 +88,7 @@ const UNIT: [string, RegExp][] = [["km", /^(km|k)$/], ["mi", /^mi$/], ["m", /^(m
 /** One step: `<amount> [target]`. A bare number is what the sport is counted in: minutes on the bike, metres in the water. */
 export function parseSportStep(raw: string, sport: TriSport, rest: boolean): StepDef | Msg {
   const text = raw.trim();
-  const m = text.match(/^(\d+(?:[.,]\d+)?)\s*([a-zåäö]+)?(?![\wåäö:])\s*(.*)$/i);
+  const m = text.match(/^(\d+(?:[.,]\d+)?)\s*([a-zåäö]+)?(?![\wåäö]|:\d)\s*(.*)$/i);
   if (!m) return { key: "steps.cantRead", params: { text } };
   const n = Number(m[1].replace(",", ".")), word = (m[2] ?? "").toLowerCase();
   let unit = UNIT.find(([, re]) => re.test(word))?.[0], tail = m[3];
@@ -101,7 +101,7 @@ export function parseSportStep(raw: string, sport: TriSport, rest: boolean): Ste
   else if (sport === "swim") def.m = Math.round(metres!);
   else def.km = round(metres! / 1000);
   const far = def.m ?? (def.km ?? 0) * 1000;
-  if (!(Math.round(n * 1000) > 0) || def.s === 0 || def.m === 0 || far > (sport === "swim" ? SPORT_LIMITS.swimM : 500_000) || stepSecs(def)! > 600 * 60) return { key: "steps.badAmount", params: { text } };
+  if (!(Math.round(n * 1000) > 0) || def.s === 0 || def.m === 0 || def.km === 0 || far > (sport === "swim" ? SPORT_LIMITS.swimM : 500_000) || stepSecs(def)! > 600 * 60) return { key: "steps.badAmount", params: { text } };
   const t = parseSportTarget(tail, sport);
   if ("key" in t) return t;
   def.target = t.target;

@@ -34,6 +34,7 @@ import type { Slot } from "@/shared/slot";
 import type { PlannedLoadInput } from "@/shared/load";
 import { stridesOf } from "@/shared/steps";
 import { effortOf, isRunRace, workoutDiscipline } from "@/shared/sports";
+import { mixedStatus } from "@/shared/triday";
 import { kmIn, SportForm, type SessionDraft } from "../sportform";
 import { brickFirsts, brickGroups, brickOf, parts, passedBy, sportMonth, sumOf, type BrickPair } from "@/shared/plannerview";
 import { afterText, planAmount, planText, resultText, sportLines, SportRows, SportSums } from "../plansport";
@@ -299,7 +300,7 @@ function MonthNumbers({ data, month, onOpenWeek }: { data: PlanData; month: stri
   // A running month is judged on what was due so far, the same rule as the numbers; a finished one keeps its status.
   const status = tri?.status ?? (finished || m.status === "overreaching" ? m.status : markOf(m.actualKm, m.soFarKm, false) === "low" ? "behind" : "on_track");
   const tone = status === "on_track" ? "success" : "warning";
-  const notes = m.reasons.filter((r) => r.key !== "reason.kmOf");
+  const notes = tri ? tri.reasons : m.reasons.filter((r) => r.key !== "reason.kmOf");
   const times = tri && refs ? data.weeks.map((w) => w.sportWeek ?? sportWeek(w, refs, data.today)) : null;
   // A week's bar and numbers: hours in a mixed month, else km.
   const doneOf = (i: number) => times?.[i].doneS ?? data.weeks[i].actualKm, planOf = (i: number) => (times ? times[i].weekS || null : data.weeks[i].targetKm);
@@ -412,6 +413,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
   const list = !compact;
   // A week with a sport that is on is said in time and in each sport's own unit (docs/decisions/fartlek-triathlon.md).
   const time = week.sportWeek, mixed = !!time;
+  const status = mixedStatus(week, data.today);
 
   return (
     <Card className="p-0">
@@ -463,7 +465,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
               {week.backoff && <span>{block || data.blocks.length > 0 ? `· ${t("plan.backoff")}` : t("plan.backoff")}</span>}
             </div>
           )}
-          <span className={cn(week.status === "behind" || week.status === "overreaching" ? "text-warning" : undefined)}>{t(`status.${week.status}`)}</span>
+          <span className={cn(status === "behind" || status === "overreaching" ? "text-warning" : undefined)}>{t(`status.${status}`)}</span>
           {week.formPct != null && <WeekWordText formPct={week.formPct} />}
           {week.easyShare != null && week.easyShare < EASY_SHARE_FLAG && (
             <span className="text-warning">{t("plan.easyShare", { pct: Math.round(week.easyShare * 100) })}</span>

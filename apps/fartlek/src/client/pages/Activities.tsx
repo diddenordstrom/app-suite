@@ -113,7 +113,7 @@ export function Activities() {
                   {sport && a.distanceM > 0 && <span className="whitespace-nowrap text-right sm:w-16">{sport === "swim" ? fmt.metres(a.distanceM) : fmt.dist(a.distanceM / 1000)}</span>}
                   <span className="text-right text-muted-foreground sm:w-12">{fmtDuration(a.durationS)}</span>
                   {a.isRun && <span className="text-right text-muted-foreground sm:w-20">{fmt.pace(a.durationS / (a.distanceM / 1000))}</span>}
-                  {sport && <span className="whitespace-nowrap text-right text-muted-foreground empty:hidden sm:w-20 sm:empty:block">{sport === "bike" ? (a.avgPower != null ? fmt.watts(a.normPower ?? a.avgPower) : "") : a.distanceM > 0 && !isOpenWater(a.typeKey) ? fmt.pace100((a.swimS || a.durationS) / (a.distanceM / 100)) : ""}</span>}
+                  {sport && <span className="whitespace-nowrap text-right text-muted-foreground empty:hidden sm:w-20 sm:empty:block">{sport === "bike" ? (a.avgPower != null ? fmt.watts(a.avgPower) : "") : a.distanceM > 0 && !isOpenWater(a.typeKey) ? fmt.pace100((a.swimS || a.durationS) / (a.distanceM / 100)) : ""}</span>}
                   <span className="whitespace-nowrap text-right text-muted-foreground sm:w-14">{a.avgHr ? `${Math.round(a.avgHr)} bpm` : ""}</span>
                 </div>
                 {/* On a wide screen the badges sit under the name, so the name keeps the room instead of being cut short. */}

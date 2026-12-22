@@ -27,7 +27,7 @@ export function templateRoutes(db: Db) {
     const rows = db.select().from(t.sessionTemplates).where(eq(t.sessionTemplates.userId, ctx.userId)).orderBy(asc(t.sessionTemplates.name)).all();
     return c.json(rows.flatMap((x) => {
       const steps = readSteps(x.steps);
-      return steps ? [{ id: x.id, name: x.name, type: x.type as WorkoutType, ...(isTriSport(x.sport) ? { sport: x.sport, effort: x.effort as Effort | null } : {}), stepsText: stepsText(steps, lang, ctx.settings.units) }] : [];
+      return steps ? [{ id: x.id, name: x.name, type: x.type as WorkoutType, ...(isTriSport(x.sport) ? { sport: x.sport, effort: x.effort as Effort | null } : {}), stepsText: stepsText(steps, lang, ctx.settings.units, isTriSport(x.sport) ? x.sport : "run") }] : [];
     }));
   });
 

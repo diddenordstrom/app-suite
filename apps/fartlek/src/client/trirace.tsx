@@ -12,7 +12,7 @@ import { SportIcon, sportName, sportText } from "./sport";
 /** A leg's distance: swum in metres, ridden and run in the runner's unit. */
 export function useLegDistance() {
   const fmt = useFmt();
-  return (leg: (typeof TRI_LEGS)[number], m: number) => (leg === "swim" ? fmt.metres(m) : fmt.dist(m / 1000, m % 1000 ? 1 : 0));
+  return (leg: (typeof TRI_LEGS)[number], m: number) => (leg === "swim" ? fmt.metres(m) : fmt.dist(m / 1000, Number.isInteger(fmt.distNum(m / 1000)) ? 0 : 1));
 }
 
 /** `1 500 m · 40 km · 10 km`, for places with room for one line. */

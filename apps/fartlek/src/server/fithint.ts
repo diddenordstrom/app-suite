@@ -32,3 +32,11 @@ export function startTwin(db: Db, userId: number, startTimeLocal: string, typeKe
   }
   return null;
 }
+
+/** The stored copy of one leg of a race recorded as one file: of its sport, the nearest start, and not one another leg of the file already is. */
+export function legTwin(db: Db, userId: number, startTimeLocal: string, typeKey: string, taken: Set<string>) {
+  const off = (r: { startTimeLocal: string }) => repo.secsBetween(r.startTimeLocal, startTimeLocal);
+  return db.select().from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.date, localDate(startTimeLocal)))).all()
+    .filter((r) => !taken.has(r.id) && disciplineOf(r.typeKey) === disciplineOf(typeKey) && off(r) <= repo.SAME_START_S)
+    .sort((a, b) => off(a) - off(b))[0] ?? null;
+}

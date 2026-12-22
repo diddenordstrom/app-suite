@@ -173,7 +173,9 @@ export async function syncProvider(
           // The same run came in another way first (a FIT upload, intervals.icu): it becomes this
           // activity, keeping its detail and notes.
           renameActivity(db, userId, twin.id, a.id);
-          db.update(t.activities).set(row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
+          // What the other source couldn't give says nothing about this one.
+          const again = twin.detailStatus === "failed" && on(row.typeKey) ? { detailStatus: "none", detailVersion: 0, detailError: null } : {};
+          db.update(t.activities).set({ ...row, ...again }).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
           res.updated++;
           changed++;
         } else if (twin && !synced(a.id)) {
@@ -189,8 +191,9 @@ export async function syncProvider(
         continue;
       } else if (SAME_KEYS.some((k) => existing[k] !== row[k])) {
         // Typed as another sport at the source: a stored detail was read as the old one (cadence, power), so it is read again.
-        const reread = existing.detailStatus === "done" && disciplineOf(existing.typeKey) !== disciplineOf(row.typeKey) && (on(existing.typeKey) || on(row.typeKey));
-        db.update(t.activities).set(reread ? { ...row, detailVersion: 0 } : row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
+        // With the sport off it is only marked, and read again if the sport is ever turned on.
+        const reread = existing.detailStatus === "done" && disciplineOf(existing.typeKey) !== disciplineOf(row.typeKey) && (triOf(existing.typeKey) != null || triOf(row.typeKey) != null);
+        db.update(t.activities).set(reread ? { ...row, detailVersion: 0, swimS: null, poolM: null } : row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
         res.updated++;
         changed++;
       }

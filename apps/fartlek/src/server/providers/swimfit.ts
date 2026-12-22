@@ -26,6 +26,17 @@ const timer = (m: { totalTimerTime?: number; totalElapsedTime?: number }) => num
 
 export interface SwimExtras { swim: SwimDetail; /** Per lap, in the file's order. */ laps: Pick<Lap, "swimS" | "activeLengths" | "stroke">[]; /** The pool's speed over time from the lengths; null in open water. */ speedAt: ((t: number) => number | null) | null }
 
+const DAY_MS = 864e5;
+/**
+ * The lengths that can belong to the swim: within a day of its start (of the middle length's without a session). One wrong date
+ * would otherwise move every offset, and make a curve of years at five seconds a sample.
+ */
+export function sameDay<L extends { startTime?: Date }>(lengths: L[], start: Date | null | undefined): L[] {
+  const at = lengths.flatMap((l) => (isDate(l.startTime) ? [l.startTime.getTime()] : [])).sort((a, b) => a - b);
+  const from = isDate(start) ? start.getTime() : at[at.length >> 1];
+  return from == null ? lengths : lengths.filter((l) => !isDate(l.startTime) || Math.abs(l.startTime.getTime() - from) <= DAY_MS);
+}
+
 export function swimExtras(lengthMesgs: LengthMesg[], lapMesgs: SwimLapMesg[], session: SwimSessionMesg | null, t0: number | null): SwimExtras {
   const openWater = session?.subSport === "openWater";
   const secs = (d: Date) => (d.getTime() - (t0 ?? d.getTime())) / 1000;
@@ -90,7 +101,7 @@ export function swimExtras(lengthMesgs: LengthMesg[], lapMesgs: SwimLapMesg[], s
 /** A pool swim whose records are missing or carry no heart rate still gets a curve: the lengths' speed on an even clock. */
 export function streamFromLengths(x: SwimExtras, bucket: number): Stream | null {
   const last = x.swim.lengths.at(-1);
-  if (!x.speedAt || !last) return null;
+  if (!x.speedAt || !last || last.startS + last.durationS > 2 * 86_400) return null;
   const n = Math.ceil((last.startS + last.durationS) / bucket);
   const t = Array.from({ length: n }, (_, i) => i * bucket), none = t.map(() => null);
   return { t, hr: none, speed: t.map(x.speedAt), alt: none, cad: none };

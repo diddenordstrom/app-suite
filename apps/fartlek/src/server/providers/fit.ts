@@ -4,7 +4,7 @@ import type { Discipline, Lap, LapTrigger, Stream, ZoneBounds } from "../../shar
 import { MAX_BIKE_POWER, MAX_POWER, powerStats } from "../../shared/power";
 import { disciplineOf } from "../../shared/sports";
 import type { FitHint, ProviderDetail } from "./types";
-import { numIn, streamFromLengths, swimExtras, type LengthMesg, type SwimExtras } from "./swimfit";
+import { numIn, sameDay, streamFromLengths, swimExtras, type LengthMesg, type SwimExtras } from "./swimfit";
 
 /** Garmin's download endpoint returns a ZIP holding `<id>_ACTIVITY.fit`. Accepts a raw FIT too. */
 export function extractFit(bytes: Uint8Array): Uint8Array {
@@ -138,7 +138,7 @@ export function parseFit(bytes: Uint8Array, bucket = 5, opts: { gap?: boolean; h
   const sessions = (messages.sessionMesgs ?? []) as SessionMesg[];
   const session = leg?.session ?? sessions[0] ?? null;
   const lapMesgs = ((messages.lapMesgs ?? []) as LapMesg[]).filter((l) => inLeg(l.startTime));
-  const lengthMesgs = ((messages.lengthMesgs ?? []) as LengthMesg[]).filter((l) => inLeg(l.startTime));
+  const lengthMesgs = sameDay((messages.lengthMesgs ?? []) as LengthMesg[], session?.startTime).filter((l) => inLeg(l.startTime));
   const sport: Discipline = opts.hint?.sport ?? (isMultisport(legsOf(messages)) ? null : session ? sportOfMesg(session) : sportOfMesg(lapMesgs[0])) ?? "run";
   const run = sport === "run", bike = sport === "bike", swim = sport === "swim";
 

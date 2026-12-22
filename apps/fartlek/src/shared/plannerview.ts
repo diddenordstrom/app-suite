@@ -1,3 +1,5 @@
+import { mixedStatus } from "./triday";
+import type { Msg } from "./types";
 import { brickFits } from "./brick";
 import type { SessionView, WeekSummary } from "./compliance";
 import { OVERREACH, TOLERANCE } from "./compliance";
@@ -80,7 +82,7 @@ export function loadStory(steps: WorkoutSteps, sport: TriSport, refs: StepRefs, 
 }
 
 export type MonthWord = "on_track" | "behind" | "overreaching";
-export interface SportMonth extends SportWeek { status: MonthWord | null }
+export interface SportMonth extends SportWeek { status: MonthWord | null; reasons: Msg[] }
 
 /**
  * The month's weeks added up in time and per sport, every week by the same rule whether it holds one sport or three. Its verdict has
@@ -97,7 +99,7 @@ export function sportMonth(weeks: WeekSummary[], refs: PlanRefs, today: ISODate,
   }
   const sum = (k: "doneS" | "soFarS" | "weekS" | "sessionsDone" | "sessionsSoFar" | "sessionsWeek") => all.reduce((a, w) => a + w[k], 0);
   const doneS = sum("doneS"), soFarS = sum("soFarS"), weekS = sum("weekS");
-  const behind = weeks.filter((w) => w.status === "behind").length;
+  const behind = weeks.filter((w) => mixedStatus(w, today) === "behind").length;
   const ratio = weekS ? doneS / weekS : 0;
   const status = !weekS ? null : ratio > 1 + OVERREACH ? "overreaching"
     : finished ? (ratio >= 1 - TOLERANCE || (ratio >= 0.7 && behind <= 1) ? "on_track" : "behind")
@@ -106,5 +108,6 @@ export function sportMonth(weeks: WeekSummary[], refs: PlanRefs, today: ISODate,
   return {
     rows: [...rows.values()].sort((a, b) => order.indexOf(a.sport) - order.indexOf(b.sport)), doneS, soFarS, weekS,
     sessionsDone: sum("sessionsDone"), sessionsSoFar: sum("sessionsSoFar"), sessionsWeek: sum("sessionsWeek"), estimated: all.some((w) => w.estimated), status,
+    reasons: behind ? [{ key: "reason.weeksBehind", params: { count: behind } }] : [],
   };
 }

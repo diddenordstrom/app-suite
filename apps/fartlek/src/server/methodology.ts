@@ -28,7 +28,7 @@ Use these definitions when judging a runner's sessions. The numbers come from th
 Planned run sessions are easy, long, threshold, intervals and race. Long, threshold, intervals and race are the key sessions; the rest of the week is easy running and, for some runners, gym or other sport. Fartlek advises and never forces: a missed or changed session is data, not a failure.
 
 ## Bike and swim
-Only for a runner who has turned them on (get_profile, settings.sports). Rides and swims are planned by hand; Fartlek suggests none. Bike load is hours × (normalized power ÷ FTP, at most 1.2)² × 100; swim load is hours swum × (CSS ÷ pace, cubed, at most 1.44) × 100, rests at the wall not counted; without FTP or CSS it comes from heart rate. Each sport has its own fitness and fatigue, counting in full; the total is their sum, and the running numbers below still count other sports partly. A brick is two sessions back to back. A triathlon on the race list has no predicted time.
+Only for a runner who has turned them on (get_profile, settings.sports). Rides and swims are planned by hand; Fartlek suggests none. Bike load is hours × (normalized power ÷ FTP, at most 1.2)² × 100; swim load is hours swum × (CSS ÷ pace, cubed, at most 1.44) × 100, rests at the wall not counted; without FTP or CSS it comes from heart rate. Each sport has its own fitness and fatigue, counting in full; the total counts everything in full, gym and other sports too, and the running numbers below still count other sports partly. A brick is two sessions back to back. A triathlon on the race list has no predicted time.
 
 ## Heart-rate zones and the easy score
 Five heart-rate zones from the runner's max heart rate (get_profile shows maxHr and zones).

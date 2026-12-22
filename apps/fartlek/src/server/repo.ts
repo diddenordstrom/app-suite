@@ -409,10 +409,10 @@ export function listAway(db: Db, userId: number): AwayPeriod[] {
 }
 
 /** Two activities this close at the start are the same one (an upload and the synced copy). */
-const SAME_START_S = 120;
+export const SAME_START_S = 120;
 
 /** Seconds between two Garmin-style local timestamps (`2026-11-01 07:00:00`). */
-function secsBetween(a: string, b: string): number {
+export function secsBetween(a: string, b: string): number {
   const ms = (s: string) => Date.parse(`${s.replace(" ", "T")}Z`);
   return Math.abs(ms(a) - ms(b)) / 1000;
 }

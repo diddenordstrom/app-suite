@@ -232,8 +232,8 @@ function goalFields(b: Record<string, unknown>): Partial<Pick<typeof t.blocks.$i
     sports = {};
     for (const [k, v] of Object.entries(b.goalSports)) {
       const sport = oneOf(k, ["run", ...TRI_SPORTS] as const, "goalSports");
-      const min = optNum(v, `goalSports.${sport}`, 0, MAX_GOAL_MIN);
-      if (min) sports[sport] = Math.round(min);
+      const min = Math.round(optNum(v, `goalSports.${sport}`, 0, MAX_GOAL_MIN) ?? 0);
+      if (min) sports[sport] = min;
     }
     if (!Object.keys(sports).length) sports = null;
   }

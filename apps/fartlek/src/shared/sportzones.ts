@@ -32,6 +32,6 @@ export function swimZoneSecs(swim: { poolM: number | null; lengths: SwimLength[]
   const active = swim.lengths.filter((l) => l.active && l.durationS > 0);
   if (!swim.poolM || !active.length) return null;
   const out: ZoneSecs = [0, 0, 0, 0, 0];
-  for (const l of active) out[paceZoneOf((l.durationS / swim.poolM) * 100, b)] += l.durationS;
+  for (const l of active) out[paceZoneOf(Math.round((l.durationS / swim.poolM) * 1e4) / 100, b)] += l.durationS;
   return out;
 }

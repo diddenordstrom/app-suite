@@ -7,7 +7,7 @@ import { isRunType } from "../shared/types";
 import { disciplineOf } from "../shared/sports";
 import { fitLegs, fitProduct, fitSummary, parseFit, type FitSummary } from "./providers/fit";
 import type { ProviderDetail } from "./providers/types";
-import { startTwin } from "./fithint";
+import { legTwin, startTwin } from "./fithint";
 import { DETAIL_VERSION } from "./sync";
 import { ensureBikeEfforts, ensureEfforts } from "./efforts";
 import { ensureBands } from "./bands";
@@ -50,7 +50,12 @@ export function importFit(db: Db, userId: number, bytes: Uint8Array, opts: { fil
     const wanted = sport === "run" || (sport != null && sports.includes(sport));
     return { s, startTimeLocal, wanted, detail: wanted ? parseFit(bytes, undefined, { hint: { sport, startLocal: startTimeLocal } }) : null };
   });
-  const results = db.transaction(() => read.map((r) => importOne(db, userId, bytes, r, garminId, opts.name)));
+  const taken = new Set<string>(); // legs of one file are never each other's copies, however short
+  const results = db.transaction(() => read.map((r) => {
+    const res = importOne(db, userId, bytes, r, garminId, opts.name, legs.length > 1 ? taken : null);
+    taken.add(res.id);
+    return res;
+  }));
   const changed = results.filter((r) => r.status !== "exists");
   if (changed.some((r) => isRunType(r.typeKey))) refreshDerived(db, userId);
   if (changed.length) ensureBikeEfforts(db, userId, 3000);
@@ -64,11 +69,11 @@ const localStart = (db: Db, userId: number, s: FitSummary) => (s.utcOffsetS != n
 
 interface ReadLeg { s: FitSummary; startTimeLocal: string; /** Its detail is kept: a run, or a sport that is on. */ wanted: boolean; detail: ProviderDetail | null }
 
-function importOne(db: Db, userId: number, bytes: Uint8Array, { s, startTimeLocal, wanted, detail }: ReadLeg, garminId: string | null, givenName?: string | null): FitImportResult {
+function importOne(db: Db, userId: number, bytes: Uint8Array, { s, startTimeLocal, wanted, detail }: ReadLeg, garminId: string | null, givenName?: string | null, legsTaken: Set<string> | null = null): FitImportResult {
   const date = localDate(startTimeLocal);
   const isRun = isRunType(s.typeKey);
 
-  let existing = startTwin(db, userId, startTimeLocal, s.typeKey);
+  let existing = legsTaken ? legTwin(db, userId, startTimeLocal, s.typeKey, legsTaken) : startTwin(db, userId, startTimeLocal, s.typeKey);
   if (existing && isManualId(existing.id)) existing = null; // a run logged by hand is taken over below
   if (existing && garminId && existing.id.startsWith("fit:")) {
     renameActivity(db, userId, existing.id, garminId); // the same run again, now with its Garmin id
