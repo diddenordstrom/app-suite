@@ -62,7 +62,7 @@ export function WeekReviewCard({ data, onChanged }: { data: HomeData; onChanged:
   if (review.kind === "quiet" || (review.kind === "small" && !review.catchUp)) return null;
   return review.kind === "ask"
     ? <AskCard data={data} review={review} onIgnore={() => set("ignored")} onDone={() => { set("done"); onChanged(); }} />
-    : <SmallCard review={review} onIgnore={() => set("ignored")} onDone={() => { set("done"); onChanged(); }} />;
+    : <SmallCard review={review} tri={!!data.tri} onIgnore={() => set("ignored")} onDone={() => { set("done"); onChanged(); }} />;
 }
 
 type Review = NonNullable<HomeData["review"]>;
@@ -76,19 +76,20 @@ function Header({ ask }: { ask: boolean }) {
   );
 }
 
-function Stats({ review }: { review: Review }) {
+/** The check-in counts runs alone, and says so when the runner also rides or swims (`tri`): "4 pass" would read as every session. */
+function Stats({ review, tri }: { review: Review; tri: boolean }) {
   const fmt = useFmt();
   const num = (n: number) => fmt.num(n);
   return (
     <div className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
-      <span className="text-sm"><b className="text-2xl font-semibold">{review.doneRuns}</b> <span className="text-xs text-muted-foreground">{t("wr.stat.runs", { planned: review.plannedRuns })}</span></span>
+      <span className="text-sm"><b className="text-2xl font-semibold">{review.doneRuns}</b> <span className="text-xs text-muted-foreground">{t(tri ? "tri.home.review.runs" : "wr.stat.runs", { planned: review.plannedRuns })}</span></span>
       <span className="text-sm"><b className="text-2xl font-semibold">{num(review.doneKm)}</b> <span className="text-xs text-muted-foreground">{t("wr.stat.km", { planned: num(review.plannedKm), unit: fmt.unit })}</span></span>
     </div>
   );
 }
 
 /** One missed run, a long run that may be lifted a little: the reasoning is behind "Varför?". */
-function SmallCard({ review, onIgnore, onDone }: { review: Review; onIgnore: () => void; onDone: () => void }) {
+function SmallCard({ review, tri, onIgnore, onDone }: { review: Review; tri: boolean; onIgnore: () => void; onDone: () => void }) {
   const fmt = useFmt();
   const [why, setWhy] = useState(false);
   const c = review.catchUp!;
@@ -100,8 +101,8 @@ function SmallCard({ review, onIgnore, onDone }: { review: Review; onIgnore: () 
     <Card className="p-0">
       <Header ask={false} />
       <div className="space-y-3 px-4 pb-4">
-        <Stats review={review} />
-        <p className="text-sm">{t("wr.smallBody", { day, dist: fmt.dist(c.missedKm) })}</p>
+        <Stats review={review} tri={tri} />
+        <p className="text-sm">{t(tri ? "tri.home.review.small" : "wr.smallBody", { day, dist: fmt.dist(c.missedKm) })}</p>
         <div className="space-y-2">
           <h3 className="text-sm font-semibold">{t("wr.proposal")}</h3>
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-accent px-3 py-2.5 text-accent-foreground">
@@ -154,8 +155,8 @@ function AskCard({ data, review, onIgnore, onDone }: { data: HomeData; review: R
     <Card className="overflow-hidden p-0">
       <Header ask />
       <div className="space-y-3.5 px-4 pb-4 pt-3.5">
-        <Stats review={review} />
-        <p className="text-sm">{t("wr.askBody", { missed: review.missed.length, planned: review.plannedRuns })}</p>
+        <Stats review={review} tri={!!data.tri} />
+        <p className="text-sm">{t(data.tri ? "tri.home.review.ask" : "wr.askBody", { missed: review.missed.length, planned: review.plannedRuns })}</p>
         <div className="space-y-1">
           <h3 className="text-sm font-semibold">{t("wr.question")}</h3>
           <p className="text-xs text-muted-foreground">{t("wr.questionHint")}</p>

@@ -51,9 +51,9 @@ export function plannedSecs(w: Pick<Workout, "type" | "sport" | "effort" | "dist
 }
 
 const rowOf = (d: Discipline | null): SportKey => d ?? "other";
-const activityRow = (a: Pick<Activity, "typeKey" | "isRun">): SportKey => (a.isRun ? "run" : isStrengthType(a.typeKey) ? "gym" : rowOf(disciplineOf(a.typeKey)));
+export const activityRow = (a: Pick<Activity, "typeKey" | "isRun">): SportKey => (a.isRun ? "run" : isStrengthType(a.typeKey) ? "gym" : rowOf(disciplineOf(a.typeKey)));
 /** A session that doesn't say its sport is of the one it was done in, so its plan and its result stand in the same row. */
-function sessionRow(s: SessionView): SportKey {
+export function sessionRow(s: SessionView): SportKey {
   if (s.workout.type === "strength") return "gym";
   const d = workoutDiscipline(s.workout);
   return d ?? (s.activity ? activityRow(s.activity) : "other");

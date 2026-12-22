@@ -7,6 +7,7 @@ import { longestStep, spikeLimitOf, type RunPoint } from "./blocks";
 import { fitRung, longRun, NEXT, rung, rungBefore, rungIndex, repsByKm, spikeMax, thresholdReps, thresholdSteps, type Thr } from "./nextweek";
 import type { Units } from "./format";
 import { stepsText, type WorkoutSteps } from "./steps";
+import { isKeySession, workoutDiscipline } from "./sports";
 
 /*
  * Home's "Idag" card (docs/decisions/fartlek-today.md): today's session next to today's form, and
@@ -32,6 +33,9 @@ const isRun = (w: Workout) => RUN_WORKOUT_TYPES.includes(w.type);
 const isHard = (w: Workout) => KEY_TYPES.includes(w.type);
 const active = (s: SessionView) => s.workout.status === "planned" && s.workout.type !== "rest";
 
+/** Days with a long or hard ride still planned (docs/decisions/fartlek-triathlon.md): no hard run is suggested onto one. A swim spares the legs. */
+const rideDays = (sessions: SessionView[]) => new Set(sessions.filter((s) => active(s) && workoutDiscipline(s.workout) === "bike" && isKeySession(s.workout)).map((s) => s.workout.date));
+
 /** Today's planned sessions, rest days left out. */
 export function todaySessions(sessions: SessionView[], today: ISODate): SessionView[] {
   return sessions.filter((s) => s.workout.date === today && s.workout.type !== "rest" && s.workout.status !== "dropped");
@@ -52,8 +56,8 @@ export function missedSessions(sessions: SessionView[], today: ISODate): Session
 export function moveTarget(w: Workout, sessions: SessionView[], today: ISODate, weekEnd: ISODate, runDays: number[]): ISODate | null {
   const others = sessions.filter((s) => active(s) && s.workout.id !== w.id && isRun(s.workout)).map((s) => s.workout);
   const hardOn = new Set(others.filter(isHard).map((o) => o.date));
-  const runOn = new Set(others.map((o) => o.date));
-  const fits = (d: ISODate) => !runOn.has(d) && (!isHard(w) || (!hardOn.has(addDays(d, -1)) && !hardOn.has(addDays(d, 1))));
+  const runOn = new Set(others.map((o) => o.date)), rides = rideDays(sessions);
+  const fits = (d: ISODate) => !runOn.has(d) && (!isHard(w) || (!rides.has(d) && !hardOn.has(addDays(d, -1)) && !hardOn.has(addDays(d, 1))));
   const days = range(today, weekEnd).filter((d) => d > w.date);
   return days.find((d) => fits(d) && runDays.includes(weekday(d))) ?? days.find(fits) ?? null;
 }
@@ -105,8 +109,8 @@ export function lowFormPlan(verdict: Verdict, sessions: SessionView[], today: IS
   const key = todaySessions(sessions, today).find((s) => s.outcome === "to_do" && isHard(s.workout) && s.workout.type !== "race");
   if (!key) return null;
   const w = key.workout;
-  const hardOn = new Set(sessions.filter((s) => active(s) && s.workout.id !== w.id && isHard(s.workout)).map((s) => s.workout.date));
-  const easy = sessions.find((s) => active(s) && s.outcome === "to_do" && s.workout.type === "easy" && s.workout.date > today
+  const hardOn = new Set(sessions.filter((s) => active(s) && s.workout.id !== w.id && isHard(s.workout)).map((s) => s.workout.date)), rides = rideDays(sessions);
+  const easy = sessions.find((s) => active(s) && s.outcome === "to_do" && s.workout.type === "easy" && s.workout.date > today && !rides.has(s.workout.date)
     && !hardOn.has(addDays(s.workout.date, -1)) && !hardOn.has(addDays(s.workout.date, 1)) && !hardOn.has(s.workout.date));
   if (easy) return { kind: "swap", workout: w, other: easy.workout };
   const date = moveTarget(w, sessions, addDays(today, 1), weekEnd, runDays);
@@ -185,8 +189,8 @@ export function movePlan(w: Workout, sessions: SessionView[], today: ISODate, we
   if (free) return { kind: "move", date: free };
   if (!isHard(w)) return null;
   const others = sessions.filter((s) => active(s) && s.workout.id !== w.id && isRun(s.workout));
-  const hardOn = new Set(others.filter((s) => isHard(s.workout)).map((s) => s.workout.date));
-  const easy = others.filter((s) => s.workout.type === "easy" && s.outcome !== "done" && s.outcome !== "short" && s.workout.date >= today && s.workout.date > w.date
+  const hardOn = new Set(others.filter((s) => isHard(s.workout)).map((s) => s.workout.date)), rides = rideDays(sessions);
+  const easy = others.filter((s) => s.workout.type === "easy" && !rides.has(s.workout.date) && s.outcome !== "done" && s.outcome !== "short" && s.workout.date >= today && s.workout.date > w.date
     && !hardOn.has(addDays(s.workout.date, -1)) && !hardOn.has(addDays(s.workout.date, 1)))
     .sort((a, b) => a.workout.date.localeCompare(b.workout.date))[0];
   if (!easy) return null;

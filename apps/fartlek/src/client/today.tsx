@@ -4,7 +4,7 @@ import { api, useAction } from "./http";
 import { useSync } from "./garminSync";
 import { useFmt } from "./prefs";
 import { Badge, BusyButton, Button, CardInfoButton, ErrorText, InfoTip, LiftCard, Ring } from "./ui";
-import { fmtDay, workoutName } from "./bits";
+import { fmtDay, workoutName, workoutText } from "./bits";
 import { stepsSummaryFor } from "./steps";
 import { slotName } from "./slot";
 import { ToWatch, WatchAddOnHint } from "./watch";
@@ -19,6 +19,8 @@ import { KEY_SIGNALS } from "@/shared/recovery";
 import { useCountUp } from "./countup";
 import { KEY_TYPES, RUN_WORKOUT_TYPES, type Workout } from "@/shared/types";
 import { InjuryOffer, PauseCard } from "./pause";
+import { MixedDayCard } from "./triday";
+import { brickHalf } from "@/shared/triday";
 
 /*
  * Home's "Idag" card (docs/decisions/fartlek-today.md): today's form with today's session, and a
@@ -54,7 +56,7 @@ export function TodayCard({ data, onChanged, onInjuryPause, signals, className }
         {!offer && data.lowForm && <LowForm data={data} onChanged={onChanged} />}
         {!offer && data.keyFixes.map((f) => <KeyFixCard key={`${f.kind}-${f.workout.id}`} fix={f} onChanged={onChanged} />)}
         {!offer && data.spice && <SpiceCard key={data.spice.workout.id} offer={data.spice} onChanged={onChanged} />}
-        {!offer && data.tooHard && <TooHardCard key={`${data.tooHard.session.id}-${data.tooHard.step}`} p={data.tooHard} onChanged={onChanged} />}
+        {!offer && data.tooHard && <TooHardCard key={`${data.tooHard.session.id}-${data.tooHard.step}`} data={data} p={data.tooHard} onChanged={onChanged} />}
         {data.tooFast.map((w) => <p key={w.id} className="text-xs text-muted-foreground">{t("today.tooFast", { day: weekdayOf(w.date), session: t(`workout.${w.type}`).toLocaleLowerCase(locale) })}</p>)}
         <div className="mt-auto space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -178,6 +180,8 @@ function GymRow({ data }: { data: HomeData }) {
 export function Sessions({ data }: { data: HomeData }) {
   const fmt = useFmt();
   const [reading, setReading] = useState<{ workout: Workout; activityId?: string } | null>(null);
+  const watchHint = !data.watch && data.todaySessions.some((s) => s.workout.steps && s.workout.status === "planned" && s.outcome !== "done" && s.outcome !== "short") && <li className="px-1"><WatchAddOnHint /></li>;
+  if (data.tri?.day) return <MixedDayCard data={data} day={data.tri.day}><GymRow data={data} />{watchHint}</MixedDayCard>;
   if (!data.todaySessions.length) {
     return (
       <ul className="space-y-2">
@@ -210,11 +214,18 @@ export function Sessions({ data }: { data: HomeData }) {
         );
       })}
       <GymRow data={data} />
-      {!data.watch && data.todaySessions.some((s) => s.workout.steps && s.workout.status === "planned" && s.outcome !== "done" && s.outcome !== "short") && <li className="px-1"><WatchAddOnHint /></li>}
+      {watchHint}
     </ul>
     {reading && <WorkoutRead workout={reading.workout} date={reading.workout.date} activityId={reading.activityId} sent={!!data.watch?.sent.includes(reading.workout.id)} canLog={false} canSend={!!data.watch && reading.workout.status === "planned" && !!reading.workout.steps} onLog={() => undefined} onClose={() => setReading(null)} />}
     </>
   );
+}
+
+/** Said beside every offer that moves a session: a brick is two sessions on one day, so moving one takes it apart. */
+function BreaksBrick({ data, ids }: { data: HomeData; ids: number[] }) {
+  const fmt = useFmt();
+  const half = ids.map((id) => brickHalf(data.week.sessions, id)).find(Boolean);
+  return half ? <p className="text-xs text-muted-foreground">{t("tri.home.brickBreaks", { other: workoutText(half, (km) => fmt.dist(km)).toLocaleLowerCase(locale) })}</p> : null;
 }
 
 /** A run left behind earlier this week: move it to a day where it fits, or strike it and maybe spread its km. */
@@ -286,6 +297,7 @@ function Missed({ data, onChanged }: { data: HomeData; onChanged: () => void }) 
         {data.garmin.connected && <BusyButton variant="ghost" className="text-muted-foreground" busy={sync.busy} onClick={() => sync.run()}>{t("today.syncIt")}</BusyButton>}
       </div>
       {m.swap && <p className="text-xs text-muted-foreground">{m.swap.otherTo ? t("today.takeOverMoves", { other: label(m.swap.other), day: weekdayOf(m.swap.otherTo) }) : t("today.takeOverStrikes", { other: label(m.swap.other) })}</p>}
+      <BreaksBrick data={data} ids={[...(m.moveTo || m.swap ? [m.workout.id] : []), ...(m.swap ? [m.swap.other.id] : [])]} />
       {!m.moveTo && !m.swap && <p className="text-xs text-muted-foreground">{t("today.noDay")}</p>}
       <ErrorText>{move.error ?? swap.error ?? strike.error ?? sync.error}</ErrorText>
     </Suggestion>
@@ -324,6 +336,7 @@ function LowForm({ data, onChanged }: { data: HomeData; onChanged: () => void })
               ? t("today.swap", { session: label(p.workout), day: weekdayOf(p.other.date), other: label(p.other) })
               : t("today.move", { session: label(p.workout), day: weekdayOf(p.date) })}
           </p>
+          <BreaksBrick data={data} ids={[p.workout.id, ...(p.kind === "swap" ? [p.other.id] : [])]} />
           <div className="flex flex-wrap gap-2">
             <BusyButton busy={apply.busy} onClick={() => apply.run()}>{t("today.apply")}</BusyButton>
             <Button variant="outline" onClick={() => setKept(true)}>{t("today.keepPlan")}</Button>
@@ -438,7 +451,7 @@ const hardKey = (p: TooHard) => `fartlek.toohard.${p.session.id}.${p.step}`;
  * A session much harder than planned: the first step of the dial that applies (next day easy, a threshold session a rung
  * down, the week's easy runs shorter, the long run last). The long run keeps its step as long as anything else helps.
  */
-function TooHardCard({ p, onChanged }: { p: TooHard; onChanged: () => void }) {
+function TooHardCard({ data, p, onChanged }: { data: HomeData; p: TooHard; onChanged: () => void }) {
   const fmt = useFmt();
   const label = useLabel();
   const [kept, setKept] = useState(() => { try { return localStorage.getItem(hardKey(p)) === "1"; } catch { return false; } });
@@ -465,6 +478,7 @@ function TooHardCard({ p, onChanged }: { p: TooHard; onChanged: () => void }) {
     <Suggestion title={t("today.hard.title", { session: label(p.session), day: weekdayOf(p.session.date) })}>
       <p className="text-xs text-muted-foreground">{t("today.hard.body", { actual: Math.round(p.actual), planned: Math.round(p.planned) })}</p>
       <ul className="space-y-1 text-sm">{p.changes.map((c) => <li key={c.workoutId}>{what(c)}</li>)}</ul>
+      <BreaksBrick data={data} ids={p.changes.filter((c) => c.moveTo).map((c) => c.workoutId)} />
       <div className="flex flex-wrap gap-2">
         <BusyButton busy={apply.busy} onClick={() => apply.run()}>{t("today.apply")}</BusyButton>
         <Button variant="outline" onClick={keep}>{t("today.keepPlan")}</Button>
