@@ -71,7 +71,7 @@ function WeekBars({ bars, height, yFormat, aria, signedAxis = false, cap, refLin
       )}
       <div ref={ref} className="relative w-full" style={{ height }}>
         {width > 0 && (
-          <svg width={width} height={height} role="img" aria-label={aria} onPointerLeave={() => setHover(null)} className="touch-pan-y select-none">
+          <svg data-scrub width={width} height={height} role="img" aria-label={aria} onPointerLeave={() => setHover(null)} className="touch-pan-y select-none">
             {ticks.map((v) => (
               <g key={v}>
                 <line x1={m.l} x2={width - m.r} y1={sy(v)} y2={sy(v)} stroke={v === 0 && signedAxis ? AXIS : GRID} strokeWidth={v === 0 && signedAxis ? 1.25 : 1} />

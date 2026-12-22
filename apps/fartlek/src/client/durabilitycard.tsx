@@ -125,7 +125,7 @@ function DriftChart({ rows, sel, onPick }: { rows: DurabilityRow[]; sel: Durabil
   return (
     <div ref={ref} className="w-full" style={{ height: H }}>
       {W > 0 && (
-        <svg width={W} height={H} role="img" aria-label={t("durability.title")} onPointerDown={pick} onPointerMove={pick} className="block touch-pan-y select-none">
+        <svg data-scrub width={W} height={H} role="img" aria-label={t("durability.title")} onPointerDown={pick} onPointerMove={pick} className="block touch-pan-y select-none">
           {bands.map(([z, hi, lo]) => (
             <rect key={z} x={L} y={Y(hi)} width={W - L - R} height={Y(lo) - Y(hi)} fill={TONE[z]} fillOpacity={z === "high" ? 0.08 : z === "fading" ? 0.06 : 0.05} />
           ))}

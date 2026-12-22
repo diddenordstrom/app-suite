@@ -53,7 +53,7 @@ export function KmWeeksChart({ weeks, period, blocks, height = 200, onBlock }: {
     <div className="flex flex-col gap-1">
       <div ref={ref} className="relative w-full" style={{ height }}>
         {width > 0 && (
-          <svg width={width} height={height} onPointerLeave={() => setHover(null)} role="img" aria-label={t("stats.weeks.title")} className="touch-pan-y select-none">
+          <svg data-scrub width={width} height={height} onPointerLeave={() => setHover(null)} role="img" aria-label={t("stats.weeks.title")} className="touch-pan-y select-none">
             {ticks.map((v) => (
               <g key={v}>
                 <line x1={M.l} x2={width - M.r} y1={sy(v)} y2={sy(v)} stroke="var(--border)" />
