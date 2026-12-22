@@ -12,7 +12,6 @@ import { blockEnd, checkEdges, raceHints, summarizeBlock, type Push } from "../.
 import { RECOVERY, recoveryRoles, recoveryRow, type RecoveryRace } from "../../shared/blockplan";
 import { NEXT } from "../../shared/nextweek";
 import { RACE_PLAN } from "../../shared/raceplan";
-import { isRunRace } from "../../shared/sports";
 import { TRI_SPORTS, type Discipline, BLOCK_KINDS, type Block } from "../../shared/types";
 import { body, date, idParam, num, oneOf, optNum, optStr, router, BadRequest } from "./util";
 
@@ -131,9 +130,9 @@ export function breakBefore(ctx: Ctx, startWeek: ISODate): number {
 export function recoveryRaceFor(ctx: Ctx, startWeek: ISODate): (RecoveryRace & { name: string }) | null {
   const from = addDays(startWeek, -RECOVERY.lookbackDays);
   const before = startWeek > ctx.today ? startWeek : ctx.today;
-  const races = repo.listRaces(ctx.db, ctx.userId);
   // A triathlon's distance is mostly not run, so it says nothing about the legs.
-  const listed = races.filter((r) => isRunRace(r) && (r.priority === "A" || r.priority === "B") && r.distanceKm >= RECOVERY.minKm && r.date >= from && r.date < before)
+  const races = repo.listRunRaces(ctx.db, ctx.userId);
+  const listed = races.filter((r) => (r.priority === "A" || r.priority === "B") && r.distanceKm >= RECOVERY.minKm && r.date >= from && r.date < before)
     .map((r) => ({ name: r.name, date: r.date, distanceKm: r.distanceKm, priority: r.priority as "A" | "B" }));
   // A race session that isn't on the race list counts as B (the race list is where A is set); a dropped one was not run.
   const onList = new Set(races.map((r) => r.date));
@@ -255,7 +254,7 @@ export function blockRoutes(db: Db) {
   /** Upcoming races with a taper suggestion (A races) and volume / long-run hints for halves and marathons. */
   r.get("/races/hints", (c) => {
     const ctx = ctxFor(db, uid(c));
-    const races = repo.listRaces(db, ctx.userId).filter((x) => isRunRace(x) && x.date >= ctx.today && x.date <= addDays(ctx.today, 366));
+    const races = repo.listRunRaces(db, ctx.userId).filter((x) => x.date >= ctx.today && x.date <= addDays(ctx.today, 366));
     if (!races.length) return c.json({ today: ctx.today, hints: {} });
     const s = weekSummariesWithHistory(ctx, addDays(races[0].date, -7 * 7), races.at(-1)!.date);
     const ws = (d: string) => weekStartOf(d, ctx.settings.weekStart);

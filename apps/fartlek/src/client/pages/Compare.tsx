@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { isRunRace } from "@/shared/sports";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, useAction, useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
@@ -34,7 +35,7 @@ export function Compare() {
   const races = useApi<Race[]>("/races");
   const away = useApi<AwayPeriod[]>("/away");
   const asked = Number(params.get("race")) || null;
-  const race = (races.data ?? []).find((r) => (asked ? r.id === asked : r.priority === "A" && r.date >= today)) ?? null;
+  const race = (races.data ?? []).find((r) => isRunRace(r) && (asked ? r.id === asked : r.priority === "A" && r.date >= today)) ?? null;
   const nextMonday = weekStartOf(addDays(today, 7), "monday");
   const fresh = (kind: Kind): Variant => {
     // One more run day: the first free day in the week's order that isn't the day before the long run.

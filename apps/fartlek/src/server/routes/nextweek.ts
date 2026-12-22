@@ -61,7 +61,7 @@ export function effortFor(s: Pick<Settings, "sports">, type: string, sport: Cros
 /** A race in the week (on the race list or as a session) keeps the week out of suggestions. */
 const hasRace = (ctx: Ctx, weekStart: ISODate, workouts: Workout[]) => {
   const end = addDays(weekStart, 6);
-  return workouts.some((w) => w.type === "race") || repo.listRaces(ctx.db, ctx.userId).some((r) => r.date >= weekStart && r.date <= end);
+  return workouts.some((w) => w.type === "race") || repo.listRunRaces(ctx.db, ctx.userId).some((r) => r.date >= weekStart && r.date <= end);
 };
 
 function weekParam(ctx: Ctx, v: unknown): ISODate {
@@ -209,7 +209,7 @@ export function runDaysOf(s: Settings): number[] {
 /** Marathon pace for a long run's faster finish and spice (`Shape.tempo`, `SPICE`): from the A race's goal, else from threshold. */
 export function tempoPaceFor(ctx: Ctx, weekStart: ISODate): number | null {
   const T = NEXT.tempo;
-  const race = repo.listRaces(ctx.db, ctx.userId)
+  const race = repo.listRunRaces(ctx.db, ctx.userId)
     .filter((r) => r.priority === "A" && r.goalSeconds != null && r.date > weekStart && r.date <= addDays(weekStart, 7 * T.raceWeeks))
     .sort((a, b) => a.date.localeCompare(b.date))[0];
   const thr = thresholdOn(ctx.thresholds, ctx.today);

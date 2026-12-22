@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
+import { isRunRace } from "@/shared/sports";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useApi } from "../http";
@@ -36,7 +37,7 @@ function useLatestRace(signedIn: boolean): Home | null {
   const races = useApi<Race[]>(signedIn ? "/races" : null).data;
   return useMemo(() => {
     const done = (races ?? [])
-      .filter((r) => r.resultSeconds != null && r.resultSeconds > 0 && raceDistOf(r.distanceKm))
+      .filter((r) => isRunRace(r) && r.resultSeconds != null && r.resultSeconds > 0 && raceDistOf(r.distanceKm))
       .sort((a, b) => b.date.localeCompare(a.date))[0];
     return done ? { dist: raceDistOf(done.distanceKm)!, secs: done.resultSeconds! } : null;
   }, [races]);

@@ -1,4 +1,7 @@
 import { useEffect, useState, type DragEvent } from "react";
+import { fmtClock } from "@/shared/format";
+import { isRunRace } from "@/shared/sports";
+import { useLegsText } from "../trirace";
 import { Link } from "react-router-dom";
 import { api, useAction, useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
@@ -328,7 +331,7 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
   // Any week that isn't over can be suggested (the running week from today on), its planned sessions replaced; race weeks are left alone (shared/nextweek.ts).
   const weekEnd = addDays(week.weekStart, 6);
   const canSuggest = weekEnd > data.today && !week.sessions.some((s) => s.workout.type === "race")
-    && !data.races.some((r) => r.date >= week.weekStart && r.date <= weekEnd);
+    && !data.races.some((r) => isRunRace(r) && r.date >= week.weekStart && r.date <= weekEnd);
   const fmt = useFmt();
   const days = Array.from({ length: 7 }, (_, i) => addDays(week.weekStart, i));
   const block = blockOn(week.weekStart, data.blocks);
@@ -444,9 +447,10 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
 }
 
 function RaceChip({ race }: { race: Race }) {
+  const legsText = useLegsText();
   return (
     <Link to={`/plan/races?edit=${race.id}`} className="block truncate rounded bg-signature-soft px-1.5 py-0.5 text-xs font-medium text-signature-foreground hover:underline"
-      title={t("races.openEdit", { name: race.name })}>⚑ {race.name}</Link>
+      title={[t("races.openEdit", { name: race.name }), race.legs && legsText(race.legs), race.legs && race.goalSeconds && t("races.goal", { time: fmtClock(race.goalSeconds) })].filter(Boolean).join(" · ")}>⚑ {race.name}</Link>
   );
 }
 

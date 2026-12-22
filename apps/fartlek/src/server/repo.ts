@@ -15,7 +15,7 @@ import type { WeekTarget } from "../shared/compliance";
 import { localDate, type ISODate } from "../shared/dates";
 import { EMPTY_LOG, type ActivityLog } from "../shared/activitylog";
 import { sportOf } from "../shared/load";
-import { disciplineOf } from "../shared/sports";
+import { disciplineOf, isRunRace } from "../shared/sports";
 import { readSteps } from "../shared/steps";
 import { parseTuning, withTuning, type TuningOverrides } from "../shared/tuning";
 import { styleById, withStyle } from "../shared/style";
@@ -277,6 +277,9 @@ export function listRaces(db: Db, userId: number): Race[] {
       mpSec: r.mpSec, hmpSec: r.hmpSec, paceSource: r.paceSource, paceLockedOn: r.paceLockedOn, peakKm: r.peakKm,
       ...(r.kind === "tri" ? { kind: "tri" as const, legs: readJson<RaceLegs>(r.legs) } : {}) }));
 }
+
+/** The races everything about running reads: a triathlon is on the list, never in the engine. */
+export const listRunRaces = (db: Db, userId: number): Race[] => listRaces(db, userId).filter(isRunRace);
 
 export function listBlocks(db: Db, userId: number): Block[] {
   return db.select().from(t.blocks).where(eq(t.blocks.userId, userId)).orderBy(asc(t.blocks.startWeek)).all()

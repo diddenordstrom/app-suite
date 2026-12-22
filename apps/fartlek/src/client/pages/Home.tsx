@@ -1,4 +1,5 @@
 import { useLightMode, LightModeNote } from "../lightmode";
+import { TriLegs } from "../trirace";
 import { useAuth } from "../auth";
 import { ManualLogDialog } from "../manuallog";
 import { useState, type CSSProperties, type ReactNode } from "react";
@@ -251,12 +252,13 @@ function NextRace({ race: r, threshold }: { race: HomeData["races"][number]; thr
   const goal = r.goalSeconds ? fmtClock(r.goalSeconds) : null;
   return (
     <div className="flex items-center gap-3">
-      <DistanceBadge km={r.distanceKm} />
+      <DistanceBadge km={r.distanceKm} tri={r.kind === "tri"} />
       <div className="min-w-0 space-y-0.5 text-sm">
         <div className="text-[13px] leading-[18px] font-semibold text-muted-foreground">{fmtCountdown(r.countdown)}</div>
         <div className="text-lg leading-6 font-bold">{r.name} <Badge>{r.priority}</Badge></div>
         {/* The date sits under the name, so the countdown above stays one short line in a narrow card. */}
-        <div className="text-xs text-muted-foreground tabular-nums">{fmtDay(r.date, { weekday: "short", day: "numeric", month: "short" })} · {fmt.dist(r.distanceKm)}</div>
+        <div className="text-xs text-muted-foreground tabular-nums">{fmtDay(r.date, { weekday: "short", day: "numeric", month: "short" })} · {r.legs ? t("tri.races.tri") : fmt.dist(r.distanceKm)}</div>
+        {r.legs && <><TriLegs legs={r.legs} />{goal && <div className="tabular-nums">{t("tri.races.total")} {goal}</div>}</>}
         {goal && r.neededThreshold && (
           <div className="tabular-nums">
             {threshold ? t("races.needHave", { goal, need: fmt.pace(r.neededThreshold), have: fmt.pace(threshold) }) : t("races.needOnly", { goal, need: fmt.pace(r.neededThreshold) })}
@@ -388,12 +390,13 @@ function WeekBars({ data }: { data: HomeData }) {
 }
 
 /** A race's distance on a six-sided badge in the user's unit, the race's own mark on Home. */
-function DistanceBadge({ km }: { km: number }) {
+function DistanceBadge({ km, tri }: { km: number; tri?: boolean }) {
   const fmt = useFmt();
   return (
     <div className="flex h-[68px] w-[60px] shrink-0 flex-col items-center justify-center bg-signature-soft text-signature-foreground [clip-path:polygon(50%_0,100%_18%,100%_72%,50%_100%,0_72%,0_18%)]">
       <span className="text-base leading-none font-extrabold tabular-nums">{fmt.num(km)}</span>
       <span className="mt-0.5 text-[11px] leading-none font-semibold">{fmt.unit}</span>
+      {tri && <span className="mt-0.5 text-[10px] leading-none font-semibold">Tri</span>}
     </div>
   );
 }

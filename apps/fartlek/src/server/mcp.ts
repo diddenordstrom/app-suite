@@ -7,7 +7,10 @@ import { gymRoutes } from "./routes/gym";
 import { overviewRoutes } from "./routes/overview";
 import { planRoutes } from "./routes/plan";
 import { settingsRoutes } from "./routes/settings";
+import { sportRoutes } from "./routes/sports";
 import { statsRoutes } from "./routes/stats";
+import * as repo from "./repo";
+import type { Settings, SwimDetail } from "../shared/types";
 import type { Services } from "./app";
 import { METHODOLOGY } from "./methodology";
 
@@ -25,6 +28,7 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
   inner.route("/", settingsRoutes(db, config, services.syncer));
   inner.route("/", statsRoutes(db));
   inner.route("/", gymRoutes(db));
+  inner.route("/", sportRoutes(db));
 
   async function get(user: AuthUser, path: string, query: Record<string, unknown> = {}) {
     const qs = new URLSearchParams();
@@ -34,6 +38,10 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
     if (!res.ok) throw new Error(data?.error ?? `Request failed (${res.status})`);
     return data;
   }
+
+  /** The sports turned on; everything said about them is added to an answer, so a runner's answers are as before. */
+  const sportsOf = async (u: AuthUser) => (await get(u, "/settings") as Settings).sports;
+  const sportFitness = async (u: AuthUser, days: number) => ((await sportsOf(u)).length ? { sportFitness: await get(u, "/sports/fitness", { days }) } : {});
 
   const str = (d: string) => ({ type: "string", description: d });
   const num = (d: string) => ({ type: "number", description: d });
@@ -61,35 +69,39 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
     },
     {
       name: "get_activity",
-      description: "One activity in detail: laps, heart-rate histogram, planned session and how the steps went, `reserve` (the lowest share left of the reserve above critical speed or power, null when barely used), log and pain notes, and the weather during it when the weather add-on is on (model values from Open-Meteo: °C, m/s, wind direction it comes from, mm; samples every 10 min). The second-by-second series is left out unless include_series is true.",
+      description: "One activity in detail: laps, heart-rate histogram, planned session and how the steps went, `reserve` (the lowest share left of the reserve above critical speed or power, null when barely used), log and pain notes, and the weather during it when the weather add-on is on (model values from Open-Meteo: °C, m/s, wind direction it comes from, mm; samples every 10 min). The second-by-second series is left out unless include_series is true. A ride or swim also has `detailStatus` and `detailError` (whether the watch file was read), watts (`activity.avgPower`, `normPower`, per lap `maxPower`), `avgCadence` (rpm on a ride), and for a swim `activity.swimS` (time swum, without rests), `poolM`, `laps[].activeLengths` and `stroke`, and `swim`, a summary of the lengths.",
       inputSchema: schema({ id: str("The activity id from list_activities"), include_series: { type: "boolean" } }, ["id"]),
       run: async (u, a) => {
         const d = await get(u, `/activities/${encodeURIComponent(String(a.id))}`) as Record<string, unknown>;
         if (a.include_series !== true) delete d.series;
-        return d;
+        const swim = repo.getSwimDetail(db, u.id, String(a.id));
+        return swim ? { ...d, swim: lengthSummary(swim) } : d;
       },
     },
     {
       name: "get_stats",
       description: "Totals for a period compared with another: runs, distance, time, time in zones, easy share, planned against done, fitness and form, week by week. Without dates: the default periods.",
       inputSchema: schema({ from: date("Period start"), to: date("Period end"), cmpFrom: date("Comparison start"), cmpTo: date("Comparison end") }),
-      run: (u, a) => get(u, "/stats", { from: a.from, to: a.to, cmpFrom: a.cmpFrom, cmpTo: a.cmpTo }),
+      run: async (u, a) => ({ ...await get(u, "/stats", { from: a.from, to: a.to, cmpFrom: a.cmpFrom, cmpTo: a.cmpTo }) as object, ...await sportFitness(u, 90) }),
     },
     {
       name: "get_trends",
-      description: "Curves over time: fitness, fatigue, form, weekly km and more. range is 3m, 6m, 1y or all. `heat` (when the weather add-on has data) covers the last 12 months whatever the range: easy runs' heartbeats per km against temperature, see get_methodology.",
+      description: "Curves over time: fitness, fatigue, form, weekly km and more. range is 3m, 6m, 1y or all. `heat` (when the weather add-on has data) covers the last 12 months whatever the range: easy runs' heartbeats per km against temperature, see get_methodology. With bike or swim turned on, `sportFitness` has fitness, fatigue and form per sport and in total.",
       inputSchema: schema({ range: { type: "string", enum: ["3m", "6m", "1y", "all"] }, weeks: num("Weeks back when no range is given, 4–104") }),
-      run: (u, a) => get(u, "/trends", { range: a.range, weeks: a.weeks }),
+      run: async (u, a) => {
+        const days = a.range ? { "3m": 90, "6m": 180, "1y": 365, all: 1100 }[a.range as string] ?? 90 : Math.round((Number(a.weeks) || 12) * 7);
+        return { ...await get(u, "/trends", { range: a.range, weeks: a.weeks }) as object, ...await sportFitness(u, days) };
+      },
     },
     {
       name: "get_plan",
-      description: "The training plan for a date range (at most 200 days): workouts week by week with what was done, targets and races. A workout's `slot` is when on the day the runner put it: am, noon, pm or null (not said). Defaults to this week and five weeks ahead.",
+      description: "The training plan for a date range (at most 200 days): workouts week by week with what was done, targets and races. A workout's `slot` is when on the day the runner put it: am, noon, pm or null (not said). A ride or swim is `type:\"cross\"` with `sport` and `effort`; `brickOf` on a session is the id of the one it follows straight on (a brick). `sportWeek` gives a mixed week in time. Defaults to this week and five weeks ahead.",
       inputSchema: schema({ from: date("First day"), to: date("Last day") }),
       run: (u, a) => get(u, "/plan", { from: a.from, to: a.to }),
     },
     {
       name: "get_races",
-      description: "Planned and past races, and the results with what they predict.",
+      description: "Planned and past races, and the results with what they predict. A triathlon (`kind:\"tri\"`) has `legs` (metres, goal and result seconds, transitions) and no prediction.",
       inputSchema: schema(),
       run: async (u) => ({ races: await get(u, "/races"), results: await get(u, "/races/results"), predictions: await get(u, "/races/predictions") }),
     },
@@ -110,9 +122,24 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
     },
     {
       name: "get_profile",
-      description: "The runner's settings: run days, heart-rate zones and max heart rate, easy band, and the threshold pace history.",
+      description: "The runner's settings: run days, heart-rate zones and max heart rate, easy band, and the threshold pace history. With bike or swim turned on, `sports` has each one's FTP or CSS (seconds per 100 m), threshold heart rate, history and zones.",
       inputSchema: schema(),
-      run: async (u) => ({ settings: await get(u, "/settings"), thresholds: await get(u, "/thresholds") }),
+      run: async (u) => {
+        const settings = await get(u, "/settings") as Settings;
+        const sports = await Promise.all(settings.sports.map((s) => get(u, `/sports/${s}`)));
+        return { settings, thresholds: await get(u, "/thresholds"), ...(sports.length ? { sports } : {}) };
+      },
     },
   ];
+}
+
+/** A swim's lengths in figures: how many were swum, the strokes used and the rests at the wall. */
+function lengthSummary(d: SwimDetail) {
+  const active = d.lengths.filter((l) => l.active);
+  const strokes: Record<string, number> = {};
+  for (const l of active) strokes[l.stroke ?? "unknown"] = (strokes[l.stroke ?? "unknown"] ?? 0) + 1;
+  return {
+    poolM: d.poolM, unit: d.unit, swumS: d.swimS, lengths: d.lengths.length, activeLengths: active.length, strokes,
+    restS: Math.round(d.lengths.filter((l) => !l.active).reduce((n, l) => n + l.durationS, 0)),
+  };
 }

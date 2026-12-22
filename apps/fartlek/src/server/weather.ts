@@ -241,7 +241,7 @@ export function weatherRoutes(db: Db, config: Config, fetchFn?: FetchFn) {
     const userId = c.get("user").id;
     const none = (reason: FuelWeatherReason) => c.json({ weather: null, reason });
     if (!weatherOn(db, config, userId)) return none("off");
-    const race = repo.listRaces(db, userId).find((x) => x.id === Number(c.req.query("raceId")));
+    const race = repo.listRunRaces(db, userId).find((x) => x.id === Number(c.req.query("raceId")));
     if (!race) return none("norace");
     const city = matchCatalog(race.name, race.distanceKm);
     if (!city) return none("nomatch");

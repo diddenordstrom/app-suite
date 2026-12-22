@@ -15,6 +15,10 @@ import { fmtClock, parseGoalTime } from "@/shared/format";
 import { goalPace, neededThreshold, countdown } from "@/shared/recovery";
 import { todayIn } from "@/shared/dates";
 import { RacePicker } from "../racepicker";
+import { TriFields, useTriDraft } from "../triform";
+import { TriLegs } from "../trirace";
+import { SegmentedControl } from "../ui";
+import { isRunRace } from "@/shared/sports";
 
 const PRESETS = [{ label: () => "5 km", km: 5 }, { label: () => "10 km", km: 10 }, { label: () => t("races.half"), km: 21.0975 }, { label: () => t("races.marathon"), km: 42.195 }];
 
@@ -62,19 +66,21 @@ export function Races() {
         {upcoming.length ? (
           <ul className="divide-y divide-border">
             {upcoming.map((r) => {
-              const gp = r.goalSeconds ? goalPace(r.goalSeconds, r.distanceKm) : null;
+              const gp = r.goalSeconds && isRunRace(r) ? goalPace(r.goalSeconds, r.distanceKm) : null;
               return (
                 <li key={r.id} className="space-y-2 py-3 text-sm">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-medium">{r.name} <Badge>{r.priority}</Badge> <Badge className="uppercase">{fmtCountdown(countdown(today, r.date))}</Badge></div>
                       <div className="text-xs text-muted-foreground">
-                        {fmtDay(r.date)} · {fmt.dist(r.distanceKm, 2)}
+                        {fmtDay(r.date)} · {isRunRace(r) ? fmt.dist(r.distanceKm, 2) : t("tri.races.tri")}
+                        {!isRunRace(r) && r.goalSeconds != null && ` · ${t("races.goal", { time: fmtClock(r.goalSeconds) })}`}
                         {gp && <> · {t("races.goal", { time: fmtClock(r.goalSeconds!) })} = {fmt.pace(gp)} · {t("races.needsThreshold", { pace: fmt.pace(neededThreshold(gp, r.distanceKm)) })}</>}
                       </div>
                     </div>
                     <MoreMenu label={t("races.more", { name: r.name })} items={[{ label: t("common.edit"), onClick: () => edit(r) }, { label: t("common.remove"), onClick: () => remove(r), danger: true }]} />
                   </div>
+                  {r.legs && <TriLegs legs={r.legs} />}
                   {hints.data?.hints[r.id] && <Hints h={hints.data.hints[r.id]} />}
                   {pred(r.id) && (
                     <div className="w-full" data-tour={r.id === upcoming[0]?.id ? "race-prediction" : undefined}>
@@ -98,6 +104,13 @@ export function Races() {
 
 function RaceForm({ race, today, onDone, onCancel }: { race: Race | null; today: string; onDone: () => void; onCancel?: () => void }) {
   const fmt = useFmt();
+  const { settings } = useSettings();
+  // Offered when a sport is on; a triathlon already on the list opens as one either way.
+  const offered = settings.sports.length > 0 || race?.kind === "tri";
+  const [kind, setKind] = useState<"run" | "tri">(race?.kind ?? "run");
+  const tri = kind === "tri";
+  const triApi = useTriDraft(race);
+  const [draft, setDraft] = useState(triApi.initial);
   const [name, setName] = useState(race?.name ?? "");
   const [date, setDate] = useState(race?.date ?? "");
   const [dist, setDist] = useState(race ? String(Math.round(fmt.distNum(race.distanceKm) * 100) / 100) : String(fmt.distNum(42.195)));
@@ -109,48 +122,61 @@ function RaceForm({ race, today, onDone, onCancel }: { race: Race | null; today:
   const [pickKey, setPickKey] = useState(0);
   // A race that has been run (or is run today) can have its official time corrected or cleared here.
   const hasResult = !!date && date <= today;
+  const goalSum = tri ? triApi.total(draft, "goal") : null;
+  const resultSum = tri && hasResult ? triApi.total(draft, "result") : null;
   const save = useAction(async () => {
-    const goalSeconds = goal ? parseGoalTime(goal) : null;
-    if (goal && goalSeconds == null) throw new Error(t("races.goalFormat"));
-    const resultSeconds = hasResult && result ? parseGoalTime(result) : null;
+    const goalSeconds = goalSum ?? (goal ? parseGoalTime(goal) : null);
+    if (goalSum == null && goal && goalSeconds == null) throw new Error(t("races.goalFormat"));
+    const resultSeconds = resultSum ?? (hasResult && result ? parseGoalTime(result) : null);
     if (hasResult && result && resultSeconds == null) throw new Error(t("rr.timeFormat"));
     const raw = Number(dist.replace(",", "."));
     const distanceKm = PRESETS.find((p) => Math.abs(fmt.distNum(p.km) - raw) < 0.01)?.km ?? fmt.fromUser(raw);
-    const capRaw = cap ? Number(cap.replace(",", ".")) : null;
+    const capRaw = cap && !tri ? Number(cap.replace(",", ".")) : null;
     if (capRaw != null && !(capRaw > 0)) throw new Error(t("races.peakCapFormat"));
     const peakKm = capRaw != null ? Math.round(fmt.fromUser(capRaw) * 10) / 10 : null;
-    const body = { name, date, distanceKm, goalSeconds, priority, peakKm: priority === "A" ? peakKm : null, ...(hasResult || race?.resultSeconds != null ? { resultSeconds } : {}) };
+    const legs = tri ? triApi.read(draft, hasResult) : null;
+    const body = { name, date, ...(offered ? { kind, ...(legs ? { legs } : {}) } : {}), distanceKm, goalSeconds, priority, peakKm: priority === "A" ? peakKm : null, ...(hasResult || race?.resultSeconds != null ? { resultSeconds } : {}) };
     if (race) await api(`/races/${race.id}`, { method: "PUT", body });
     else await api("/races", { body });
-    if (!race) { setName(""); setDate(""); setGoal(""); setResult(""); setCap(""); setPickKey((k) => k + 1); }
+    if (!race) { setName(""); setDate(""); setGoal(""); setResult(""); setCap(""); setDraft(triApi.initial); setPickKey((k) => k + 1); }
   }, onDone);
   return (
     <div className="space-y-3">
-      {!race && <RacePicker key={pickKey} today={today} onPick={(r) => { setName(r.name); setDate(r.date ?? ""); setDist(String(Math.round(fmt.distNum(r.distanceKm) * 100) / 100)); }} />}
+      {offered && (
+        <SegmentedControl<"run" | "tri"> aria-label={t("tri.races.type")} value={kind} onChange={setKind}
+          options={[{ value: "run", label: t("tri.races.run") }, { value: "tri", label: t("tri.races.tri") }]} />
+      )}
+      {!race && !tri && <RacePicker key={pickKey} today={today} onPick={(r) => { setName(r.name); setDate(r.date ?? ""); setDist(String(Math.round(fmt.distNum(r.distanceKm) * 100) / 100)); }} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("settings.name")}><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
         <Field label={t("common.date")}><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label={t("session.distance", { unit: fmt.unit })}>
+        {!tri && <Field label={t("session.distance", { unit: fmt.unit })}>
           <div className="flex gap-1">
             <Input inputMode="decimal" value={dist} onChange={(e) => setDist(e.target.value)} />
             {PRESETS.map((p) => <Button key={p.km} variant="outline" className="h-10 px-2 text-xs" onClick={() => setDist(String(Math.round(fmt.distNum(p.km) * 100) / 100))}>{p.label()}</Button>)}
           </div>
-        </Field>
+        </Field>}
+        {tri && <div className="sm:col-span-2"><TriFields draft={draft} set={setDraft} api={triApi} hasResult={hasResult} /></div>}
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t("races.goalTime")} hint="3:30 / 1:35:00"><Input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder={t("common.optional").toLowerCase()} /></Field>
+          {goalSum != null ? (
+            <Field label={t("tri.races.total")} hint={t("tri.races.sum")}><Input readOnly value={fmtClock(goalSum)} className="tabular-nums" /></Field>
+          ) : (
+            <Field label={t(tri ? "tri.races.total" : "races.goalTime")} hint="3:30 / 1:35:00"><Input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder={t("common.optional").toLowerCase()} /></Field>
+          )}
           <Field label={t("races.priority")}>
             <Select value={priority} onChange={(e) => setPriority(e.target.value as Race["priority"])}>
               <option value="A">A · {t("races.goalRace")}</option><option value="B">B</option><option value="C">C</option>
             </Select>
           </Field>
         </div>
-        {priority === "A" && (
+        {priority === "A" && !tri && (
           <Field label={t("races.peakCap", { unit: fmt.unit })} hint={t("races.peakCapHint")}>
             <Input inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={t("common.optional").toLowerCase()} />
           </Field>
         )}
-        {hasResult && (
-          <Field label={t("rr.time")} hint="1:38:12"><Input value={result} onChange={(e) => setResult(e.target.value)} placeholder={t("common.optional").toLowerCase()} className="tabular-nums" /></Field>
+        {resultSum != null && <Field label={t("tri.races.totalResult")} hint={t("tri.races.sum")}><Input readOnly value={fmtClock(resultSum)} className="tabular-nums" /></Field>}
+        {hasResult && resultSum == null && (
+          <Field label={t(tri ? "tri.races.totalResult" : "rr.time")} hint="1:38:12"><Input value={result} onChange={(e) => setResult(e.target.value)} placeholder={t("common.optional").toLowerCase()} className="tabular-nums" /></Field>
         )}
       </div>
       <div className="flex gap-2">

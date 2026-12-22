@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { isRunRace } from "@/shared/sports";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useApi } from "../http";
@@ -286,7 +287,7 @@ export function usePrefill(signedIn: boolean): PacePrefill | null {
   return useMemo(() => {
     if (!races || !preds) return null;
     const next = races
-      .filter((r) => r.date >= preds.today && r.goalSeconds && r.resultSeconds == null)
+      .filter((r) => isRunRace(r) && r.date >= preds.today && r.goalSeconds && r.resultSeconds == null)
       .sort((a, b) => (a.priority === b.priority ? a.date.localeCompare(b.date) : a.priority.localeCompare(b.priority)))[0];
     if (!next) return null;
     return { race: next, predictedS: preds.predictions.find((p) => p.raceId === next.id)?.current?.seconds ?? null };

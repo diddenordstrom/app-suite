@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { TRI_LEGS } from "../shared/trirace";
 import { and, eq, gte, lte } from "drizzle-orm";
 import { Hono } from "hono";
 import { createCipher } from "@homelab/server-kit";
@@ -8,10 +9,10 @@ import * as t from "./db/schema";
 import { ctxFor, weekSummaries } from "./analysis";
 import { body, router } from "./routes/util";
 import { addDays } from "../shared/dates";
-import { fmtClock, fmtDist, fmtDuration, type Units } from "../shared/format";
+import { fmtClock, fmtDist, fmtDuration, type Units, fmtMetres } from "../shared/format";
 import { buildCalendar, type DayEvent } from "../shared/ical";
 import { readSteps, stepsSummary, stepsText, type StepLang } from "../shared/steps";
-import type { Activity, CrossSport, WorkoutType } from "../shared/types";
+import type { Activity, CrossSport, WorkoutType, Effort, RaceLegs } from "../shared/types";
 
 /*
  * The plan as a calendar subscription (docs/decisions/fartlek-calendar-feed.md): a secret link that
@@ -28,6 +29,13 @@ const LABELS: Record<StepLang, Record<WorkoutType, string>> = {
 const SPORTS: Record<StepLang, Record<CrossSport, string>> = {
   sv: { swim: "Simning", bike: "Cykling", elliptical: "Crosstrainer", row: "Rodd", ski: "Längdskidor", yoga: "Yoga", other: "Annat" },
   en: { swim: "Swim", bike: "Bike", elliptical: "Elliptical", row: "Row", ski: "Ski", yoga: "Yoga", other: "Other" },
+};
+/** A planned ride or swim with its effort, as the plan names it, and the leg names of a triathlon. */
+const TRI: Record<StepLang, { sport: Record<"swim" | "bike" | "run", string>; session: Record<"bike" | "swim", Record<Effort, string>>; brick: string }> = {
+  sv: { sport: { swim: "Sim", bike: "Cykel", run: "Löpning" }, brick: "Brick: direkt efter passet före.",
+    session: { bike: { easy: "Cykel lugnt", long: "Cykel långpass", threshold: "Cykel tröskel", intervals: "Cykel intervaller" }, swim: { easy: "Sim lugnt", long: "Sim långpass", threshold: "Sim tröskel", intervals: "Sim intervaller" } } },
+  en: { sport: { swim: "Swim", bike: "Bike", run: "Run" }, brick: "Brick: straight after the session before.",
+    session: { bike: { easy: "Easy ride", long: "Long ride", threshold: "Bike threshold", intervals: "Bike intervals" }, swim: { easy: "Easy swim", long: "Long swim", threshold: "Swim threshold", intervals: "Swim intervals" } } },
 };
 const WORDS = {
   sv: { calendar: "Fartlek – träningsplan", goal: "Mål", result: "Tid", done: "Gjort", open: "Öppna i Fartlek" },
@@ -53,11 +61,17 @@ export function feedEvents(db: Db, userId: number, lang: StepLang, publicUrl: st
   const planUrl = `${publicUrl.replace(/\/$/, "")}/plan`;
   const dist = (km: number) => fmtDist(km, units, Number.isInteger(km) ? 0 : 1, locale);
 
+  const legsText = (json: string | null) => {
+    const legs = JSON.parse(json ?? "null") as RaceLegs | null;
+    if (!legs) return "Triathlon";
+    return TRI_LEGS.map((k) => `${TRI[lang].sport[k]} ${k === "swim" ? fmtMetres(legs[k].m, locale) : dist(legs[k].m / 1000)}`).join(" · ");
+  };
+
   const races = db.select().from(t.races).where(and(eq(t.races.userId, userId), gte(t.races.date, from), lte(t.races.date, to))).all();
   const raceDays = new Set(races.map((r) => r.date));
   const events: DayEvent[] = races.map((r) => ({
     uid: `race-${r.id}@${host}`, date: r.date,
-    summary: `${r.resultSeconds ? DONE : ""}${LABELS[lang].race}: ${r.name} (${dist(r.distanceKm)})`,
+    summary: `${r.resultSeconds ? DONE : ""}${LABELS[lang].race}: ${r.name} (${r.kind === "tri" ? legsText(r.legs) : dist(r.distanceKm)})`,
     description: [
       r.resultSeconds ? `${WORDS[lang].result} ${fmtClock(r.resultSeconds)}` : "",
       r.goalSeconds ? `${WORDS[lang].goal} ${fmtClock(r.goalSeconds)}` : "",
@@ -80,14 +94,16 @@ export function feedEvents(db: Db, userId: number, lang: StepLang, publicUrl: st
     // A race session on a race's day is that race, which already has its event.
     if (type === "rest" || (type === "race" && raceDays.has(w.date))) continue;
     const steps = readSteps(w.steps);
-    const label = type === "cross" && w.sport ? SPORTS[lang][w.sport as CrossSport] ?? LABELS[lang].cross : LABELS[lang][type] ?? w.type;
-    const amount = w.distanceKm ? dist(w.distanceKm) : w.durationMin ? `${Math.round(w.durationMin)} min` : "";
+    // A ride or swim with an effort is named by it; any other cross session as before.
+    const tri = type === "cross" && w.effort && (w.sport === "bike" || w.sport === "swim") ? w.sport : null;
+    const label = tri ? TRI[lang].session[tri][w.effort as Effort] : type === "cross" && w.sport ? SPORTS[lang][w.sport as CrossSport] ?? LABELS[lang].cross : LABELS[lang][type] ?? w.type;
+    const amount = w.distanceKm ? (tri === "swim" ? fmtMetres(w.distanceKm * 1000, locale) : dist(w.distanceKm)) : w.durationMin ? `${Math.round(w.durationMin)} min` : "";
     const summary = stepsSummary(steps, lang, units);
     const done = runFor.get(w.id);
     events.push({
       uid: `workout-${w.id}@${host}`, date: w.date,
       summary: `${done ? DONE : ""}${label}${amount ? ` ${amount}` : ""}${summary ? ` (${summary})` : ""}`,
-      description: [done ? ran(done) : "", stepsText(steps, lang, units), w.notes ?? "", `${WORDS[lang].open}: ${planUrl}`].filter(Boolean).join("\n\n"),
+      description: [done ? ran(done) : "", w.brickOf != null ? TRI[lang].brick : "", stepsText(steps, lang, units), w.notes ?? "", `${WORDS[lang].open}: ${planUrl}`].filter(Boolean).join("\n\n"),
       url: planUrl,
     });
   }
