@@ -4,11 +4,12 @@ import { fmtDuration } from "../shared/format";
 import { amountText, targetText, type StepRole } from "../shared/steps";
 import type { StepMatch, StepMatchResult, StepResult, StepStatus } from "../shared/stepmatch";
 import type { StreamSuggestion } from "../shared/streamsteps";
-import type { Workout } from "../shared/types";
+import type { Discipline, Workout } from "../shared/types";
 import { api, useAction } from "./http";
 import { lang, t } from "./i18n";
 import { useFmt } from "./prefs";
 import { workoutText } from "./bits";
+import { workoutDiscipline } from "../shared/sports";
 import { BusyButton, Button, Card, CardTitle, ErrorText, Input } from "./ui";
 
 /*
@@ -31,7 +32,9 @@ const STATUS_STYLE: Record<StepStatus, string> = {
 
 /** "Drag 2", "Uppvärmning": the step's name as the runner reads it. */
 export function stepName(r: StepResult): string {
-  const base = t(`steps.role.${r.flat.role}` as never);
+  // A plain step of a ride or a swim is not "Löpning".
+  const other = r.flat.role !== "run" ? null : r.watts !== undefined ? "bike" : r.pace100 !== undefined ? "swim" : null;
+  const base = other ? t(`tri.sport.${other}`) : t(`steps.role.${r.flat.role}` as never);
   return r.flat.role === "work" && r.flat.of && r.flat.of > 1 ? `${base} ${r.flat.rep}` : base;
 }
 
@@ -48,6 +51,8 @@ function worst(m: StepMatch): string | null {
     .sort((a, b) => Math.abs(b.delta!) - Math.abs(a.delta!))[0];
   if (!out) return null;
   const n = Math.abs(out.delta!);
+  if (out.judge === "power") return t(out.delta! > 0 ? "tri.sessions.worst.watts.high" : "tri.sessions.worst.watts.low", { step: stepName(out), n });
+  if (out.judge === "pace" && out.pace100 !== undefined) return t(out.delta! > 0 ? "tri.sessions.worst.pace.slow" : "tri.sessions.worst.pace.fast", { step: stepName(out), n });
   const key = out.judge === "pace" ? (out.delta! > 0 ? "pva.slow" : "pva.fast") : (out.delta! > 0 ? "pva.high" : "pva.low");
   return t(key, { step: stepName(out), n });
 }
@@ -55,13 +60,16 @@ function worst(m: StepMatch): string | null {
 function why(r: StepResult): string | null {
   if (!r.delta) return null;
   const n = Math.abs(r.delta);
+  if (r.judge === "power") return t(r.delta > 0 ? "tri.sessions.watts.high" : "tri.sessions.watts.low", { n });
+  if (r.judge === "pace" && r.pace100 !== undefined) return t(r.delta > 0 ? "tri.sessions.pace.slow" : "tri.sessions.pace.fast", { n });
   return r.judge === "pace" ? t(r.delta > 0 ? "pva.why.slow" : "pva.why.fast", { n }) : t(r.delta > 0 ? "pva.why.high" : "pva.why.low", { n });
 }
 
+/** A ride's and a swim's results never turn red (docs/decisions/fartlek-triathlon.md). */
 function StatusBadge({ r }: { r: StepResult }) {
   if (r.merged) return <span className="inline-block whitespace-nowrap rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">{t("pva.status.merged", { lap: r.merged.lap })}</span>;
   if (r.status === "unjudged") return null;
-  return <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[r.status]}`}>{t(`pva.status.${r.status}`)}</span>;
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[r.status === "off" && (r.watts !== undefined || r.pace100 !== undefined) ? "near" : r.status]}`}>{t(`pva.status.${r.status}`)}</span>;
 }
 
 /** The grade-adjusted pace of a step judged on pace, when the hills move it by 2 s/km or more. */
@@ -76,6 +84,9 @@ export function stepBands(match: StepMatchResult | null | undefined) {
     .map((r) => ({ from: r.startS!, to: r.endS!, pace: r.judge === "pace" ? r.target.pace : null }));
 }
 
+/** Which sport a step's result is of: a ride has watts and a swim a pace per 100 m, even when they are empty. */
+const sportOfResult = (m: StepMatchResult): Discipline => (!m.ok ? "run" : m.steps.some((r) => r.watts !== undefined) ? "bike" : m.steps.some((r) => r.pace100 !== undefined) ? "swim" : "run");
+
 export function PlannedCard({ activityId, planned, lapStarts, onChange }: {
   activityId: string;
   planned: { workout: Workout; match: StepMatchResult | null; suggestion: StreamSuggestion | null };
@@ -87,6 +98,16 @@ export function PlannedCard({ activityId, planned, lapStarts, onChange }: {
   const base = `/activities/${encodeURIComponent(activityId)}/splits`;
   const undo = useAction(() => api(base, { method: "DELETE" }), onChange);
   if (!m) return null;
+  const sport = m.ok ? sportOfResult(m) : workoutDiscipline(planned.workout) ?? "run", run = sport === "run";
+  /** What the sport is held to, a run's pace, a ride's watts or a swim's pace per 100 m, and the target for it. */
+  const mainOf = (r: StepResult) => (sport === "bike" ? (r.watts != null ? fmt.watts(r.watts) : null) : sport === "swim" ? (r.pace100 != null ? fmt.pace100(r.pace100) : null) : r.pace != null ? fmt.pace(r.pace) : null);
+  const mainRange = (r: StepResult) => {
+    if (run) return range(r, "pace");
+    const w = r.target.watts, p = r.target.pace100, easy = r.target.hrCeiling;
+    if (sport === "bike") return w ? t("pva.target", { range: easy ? `≤ ${fmt.watts(w[1])}` : `${w[0]}–${fmt.watts(w[1])}` }) : null;
+    return p ? t("pva.target", { range: easy ? `≥ ${fmt.pace100(p[0])}` : `${fmt.pace100(p[0]).split("/")[0]}–${fmt.pace100(p[1])}` }) : null;
+  };
+  const onMain = (r: StepResult) => r.judge === "pace" || r.judge === "power";
 
   const range = (r: StepResult, kind: "pace" | "hr") => {
     const x = kind === "pace" ? r.target.pace : r.target.hr;
@@ -94,7 +115,7 @@ export function PlannedCard({ activityId, planned, lapStarts, onChange }: {
     return t("pva.target", { range: kind === "pace" ? `${fmt.pace(x[0]).split("/")[0]}–${fmt.pace(x[1]).split("/")[0]}` : r.target.hrCeiling ? `≤ ${x[1]}` : `${x[0]}–${x[1]}` });
   };
   const lapsText = (r: StepResult) => (r.laps.length > 1 ? t("pva.laps", { from: r.laps[0], to: r.laps.at(-1)! }) : r.laps.length ? t("pva.lap", { n: r.laps[0] }) : "");
-  const done = (r: StepResult) => (r.durationS == null ? "–" : `${fmtDuration(r.durationS)} · ${fmt.dist((r.distanceM ?? 0) / 1000, 2)}`);
+  const done = (r: StepResult) => (r.durationS == null ? "–" : [fmtDuration(r.durationS), run || r.distanceM ? (sport === "swim" ? fmt.metres(r.distanceM) : fmt.dist((r.distanceM ?? 0) / 1000, 2)) : null].filter(Boolean).join(" · "));
   const muted = (role: StepRole) => role === "recovery";
 
   return (
@@ -110,7 +131,7 @@ export function PlannedCard({ activityId, planned, lapStarts, onChange }: {
       {planned.suggestion && <StreamBox suggestion={planned.suggestion} auto={!m.ok} url={base} onDone={onChange} />}
 
       {!m.ok ? (
-        !planned.suggestion && <p className="text-sm text-muted-foreground">{t(m.reason === "noLaps" ? "pva.noLaps" : "pva.noManualLaps")}</p>
+        !planned.suggestion && <p className="text-sm text-muted-foreground">{t(m.reason === "noLaps" ? "pva.noLaps" : run ? "pva.noManualLaps" : "tri.sessions.noManualLaps")}</p>
       ) : (
         <>
           {planned.suggestion && <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("pva.byLaps")}</p>}
@@ -139,9 +160,9 @@ export function PlannedCard({ activityId, planned, lapStarts, onChange }: {
                     {stepName(r)} <span className="font-normal text-muted-foreground">· {planText(r, fmt.units)}</span>
                   </div>
                   <div className="text-xs tabular-nums text-muted-foreground">
-                    {r.durationS == null ? t("pva.status.missing") : [
+                    {r.durationS == null ? (r.status === "missing" ? t("pva.status.missing") : "–") : [
                       fmtDuration(r.durationS),
-                      r.pace != null ? fmt.pace(r.pace) : null,
+                      mainOf(r),
                       gapOf(r) != null ? t("pva.gap", { pace: fmt.pace(gapOf(r)!) }) : null,
                       r.hr != null ? `${t("stat.hr").toLowerCase()} ${r.hr}` : null,
                     ].filter(Boolean).join(" · ")}
@@ -160,7 +181,7 @@ export function PlannedCard({ activityId, planned, lapStarts, onChange }: {
                 <tr className="border-b border-border">
                   <th className="py-2 pr-3 font-medium">{t("pva.step")}</th>
                   <th className="pr-3 font-medium">{t("pva.done")}</th>
-                  <th className="pr-3 font-medium">{t("stat.pace")}</th>
+                  <th className="pr-3 font-medium">{t(sport === "bike" ? "tri.sessions.col.power" : "stat.pace")}</th>
                   <th className="pr-3 font-medium">{t("stat.hr")}</th>
                   <th className="pr-3 font-medium">{t("stat.cadence")}</th>
                   <th className="font-medium">{t("pva.result")}</th>
@@ -178,9 +199,9 @@ export function PlannedCard({ activityId, planned, lapStarts, onChange }: {
                       <div className="text-xs text-muted-foreground">{lapsText(r)}</div>
                     </td>
                     <td className="py-2 pr-3">
-                      <div className={r.judge === "pace" && !muted(r.flat.role) ? "font-semibold" : ""}>{r.pace != null ? fmt.pace(r.pace) : "–"}</div>
+                      <div className={onMain(r) && !muted(r.flat.role) ? "font-semibold" : ""}>{mainOf(r) ?? "–"}</div>
                       {gapOf(r) != null && !muted(r.flat.role) && <div className="text-xs font-medium">{t("pva.gap", { pace: fmt.pace(gapOf(r)!) })}</div>}
-                      {r.judge === "pace" && !muted(r.flat.role) && <div className="text-xs text-muted-foreground">{range(r, "pace")}</div>}
+                      {onMain(r) && !muted(r.flat.role) && <div className="text-xs text-muted-foreground">{mainRange(r)}</div>}
                     </td>
                     <td className="py-2 pr-3">
                       <div className={r.judge === "hr" && !muted(r.flat.role) ? "font-semibold" : ""}>{r.hr ?? "–"}</div>
@@ -196,8 +217,8 @@ export function PlannedCard({ activityId, planned, lapStarts, onChange }: {
               </tbody>
             </table>
           </div>
-          <p className="hidden text-xs text-muted-foreground sm:block">{t("pva.legend")}</p>
-          <p className="text-xs text-muted-foreground sm:hidden">{t("pva.legendShort")}</p>
+          <p className="hidden text-xs text-muted-foreground sm:block">{t(run ? "pva.legend" : `tri.sessions.legend.${sport}`)}</p>
+          <p className="text-xs text-muted-foreground sm:hidden">{t(run ? "pva.legendShort" : `tri.sessions.legend.${sport}`)}</p>
           {m.splits.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <BusyButton variant="ghost" className="h-8 text-xs" busy={undo.busy} onClick={() => undo.run()}>{t("pva.undoSplits", { n: m.splits.length })}</BusyButton>

@@ -4,6 +4,7 @@ import { crossSportOf, isRunType, isStrengthType, type Activity, type CrossSport
 import { disciplineOf, effortOf, EFFORT_IF, workoutDiscipline } from "./sports";
 import { BIKE_KMH_DEFAULT, bikeLoad, isOpenWater, plannedBikeLoad, plannedSwimLoad, swimHourly, swimLoad, SWIM_PACE_DEFAULT, type SportRef } from "./sportload";
 import type { ZoneSecs } from "./zones";
+import { stepMetres, stepSecs } from "./sportsteps";
 import { flattenSteps, type StepTarget, type WorkoutSteps } from "./steps";
 import { trustedRatio } from "./gap";
 import { r1 } from "./num";
@@ -206,8 +207,8 @@ function sportStepsLoad(s: WorkoutSteps, sport: TriSport, ref: SportRef | null):
   for (const { def } of flattenSteps(s)) {
     const intensity = sportStepIntensity(def.target, sport, ref);
     if (intensity <= 0) continue; // standing still
-    const km = def.km ?? 0;
-    const hours = def.min != null ? def.min / 60 : sport === "bike" ? km / BIKE_KMH_DEFAULT : (km * 10 * (ref?.css ? ref.css / intensity : SWIM_PACE_DEFAULT)) / 3600;
+    const km = (stepMetres(def) ?? 0) / 1000, secs = stepSecs(def);
+    const hours = secs != null ? secs / 3600 : sport === "bike" ? km / BIKE_KMH_DEFAULT : (km * 10 * (ref?.css ? ref.css / intensity : SWIM_PACE_DEFAULT)) / 3600;
     load += sport === "bike" ? tss(hours, intensity) : hours * swimHourly(intensity) * 100;
   }
   return Math.round(load);

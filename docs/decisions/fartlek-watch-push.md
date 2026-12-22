@@ -3,7 +3,7 @@ title: Fartlek workouts to the watch via intervals.icu
 summary: Structured workouts reach the Garmin watch through intervals.icu (API key now, OAuth later), not a .FIT download; how the push works and what it needs on the intervals.icu side
 type: decision
 status: accepted
-updated: 2026-11-13
+updated: 2026-12-22
 ---
 
 # Fartlek workouts to the watch via intervals.icu
@@ -44,8 +44,21 @@ Other add-ons looked at (Nov 2026):
 - **Home, today's session:** with the add-on connected and steps on the session, "✓ Skickat till klockan" when it went, and **Skicka till klockan** / **Skicka igen** to send that one workout now (`POST /api/intervals/push/:id`, sent even if unchanged). The automatic push stays; the button is for confirming and for "I just changed it, send it now". The same button sits in the plan's workout dialog, beside Stryk, for a saved and unchanged planned workout with steps within the two-week window.
 - **Disconnect** deletes the upcoming events Fartlek sent, then the key.
 
+## Rides and swims
+
+With bike or swim turned on ([triathlon](fartlek-triathlon.md)), their planned sessions with steps go the same way, as events of type `Ride` and `Swim`; turning a sport off deletes its upcoming ones there. The text follows intervals.icu's public syntax guide and API spec (`sportDoc` in `shared/intervalsdoc.ts`). A run's text is unchanged, pinned by a snapshot.
+
+- **Our numbers, written out.** Watts from our FTP and a pace per 100 m from our CSS, so another threshold there can't change the session. Without ours: a share of theirs, then (bike only) heart rate against the *ride's* LTHR, then a word such as "Tröskel". Fartlek never sends an invented threshold.
+- **Metres are `mtr`.** `100m` is a hundred minutes to intervals.icu.
+- **A swim's repeat is written whole**, `8x` with its rest: watches are reported to skip the last rest of a block, so (n−1) + a last rep would lose a rest that matters. A ride's reps are written out up to five.
+- **A swim's pace also stands in the step's name.** Users report that Garmin shows the target per km and adds the rests to the distance; the card says so once a swim has been sent. The pool length is written only when the last pool swim says it, as the watch locks to it.
+- **A brick is two events.** There is no workout of two sports; the second says "Direkt efter cykeln".
+- **Warnings are per sport** and only for a target something sent needed. When a missing threshold has been set there, that sport's events are deleted and made again: an update in place has been reported not to reach Garmin.
+- **The event's name has the effort**, so a changed one is sent again.
+
 ## Open
 
 - **Not yet tried against the real intervals.icu** (the build sandbox can't reach it): the request shapes follow intervals.icu's forum docs, tests use a stand-in. First real connect should check: upsert by `external_id` with an API key, step parsing of the description, pace targets on the watch.
+- **Rides and swims are not tried for real either**: whether watts and a pace per 100 m reach the watch, how the rests in a swim behave there, and whether the two events of a brick come in order.
 - **OAuth** ("Koppla ihop" without a key) once an app is registered with intervals.icu (by mail); a self-hosted copy keeps the key path since it can't share the client secret.
 - Maybe the same sent mark on the plan's week chips.

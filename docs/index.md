@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-22 · decision · Fartlek sends rides and swims to the watch ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: triathlon is settled, mocked and ready to build ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · note · Fartlek: triathlon handoff before mocking ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: the nearest day decides between sessions of about the same size ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-22 · decision · Fartlek: "Din vecka" in the settings is one row per question ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: gym sessions are 30, 45 or 60 minutes, and strides are written +4S ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: two sessions a day, with an optional time of day ([log/2026-12.md](log/2026-12.md))
-- 2026-12-22 · decision · Fartlek: a tap on a lifted card closes it, and the fuel timeline is a plain card ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -122,7 +122,7 @@
 - [Fartlek takes two sessions a day, stacked, with an optional time of day](decisions/fartlek-two-sessions-a-day.md): A day in the planner can hold two (or more) sessions stacked under each other; each session can say morning, lunch or afternoon, which orders the day and tells double sessions apart when runs come in; the day's km and load are summed; the engine doesn't plan them _(decision · accepted · 2026-12-22)_
 - [Fartlek plans VO2max intervals every other build week before a race's specific phase](decisions/fartlek-vo2-intervals.md): Saved as intervals and explained in the plan. In a race plan's build weeks 20–9 weeks out, every other one (even weeks out) from 35 km a week trades its first threshold session for VO2max intervals at threshold pace − 15 s/km, sized to 8 % of the week's km (4×3 → 6×4 min); the threshold ladder holds that week; "Behåll tröskel" puts the threshold session back _(decision · accepted · 2026-12-20)_
 - [Fartlek carries high volume with run-day doubles, caps the long run's share by run days, and stops the race plan's line over the proven peak](decisions/fartlek-volume-doubles.md): A new doubles mode "runs" puts a short easy second run (8 km) on run days when the week doesn't fit; the long run is at most 45/40/35 % of a week of 30 km+ on 3/4/5+ run days (40 % in a marathon plan's build week, 50 % on a long-run target or before the taper); a race plan's line stops 20 % over the proven peak at the plan's start, or 30 km less a tenth of it, whichever is more _(decision · accepted · 2026-12-19)_
-- [Fartlek workouts to the watch via intervals.icu](decisions/fartlek-watch-push.md): Structured workouts reach the Garmin watch through intervals.icu (API key now, OAuth later), not a .FIT download; how the push works and what it needs on the intervals.icu side _(decision · accepted · 2026-11-13)_
+- [Fartlek workouts to the watch via intervals.icu](decisions/fartlek-watch-push.md): Structured workouts reach the Garmin watch through intervals.icu (API key now, OAuth later), not a .FIT download; how the push works and what it needs on the intervals.icu side _(decision · accepted · 2026-12-22)_
 - [Fartlek weather add-on](decisions/fartlek-weather.md): Weather during each outdoor run from Open-Meteo, sampled every 10 minutes from start to finish; an opt-in add-on in Connections; what leaves the server and what is stored _(decision · accepted · 2026-12-10)_
 - [Fartlek Wrapped: the year as one scrolling timeline](decisions/fartlek-wrapped.md): A yearly look back built from data Fartlek already has, shown as one full-screen timeline where a route is drawn as you scroll and every swipe lands on the next card. Offered to everyone from a card on Home, 1 December to 15 January _(decision · open · 2026-12-18)_
 - [Brygga, the FIRE calculator: a login-free app that keeps everything in the browser](decisions/fire-calculator.md): Plan for moving the FIRE/bridge calculator (draft 4) into the suite: no server data, single/duo mode, ISK and pension tax in the simulation, build order _(decision · accepted · 2026-11-09)_

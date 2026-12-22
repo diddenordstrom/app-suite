@@ -1,14 +1,16 @@
 import { createHash } from "node:crypto";
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lte } from "drizzle-orm";
 import { createCipher } from "@homelab/server-kit";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import { ctxFor, stepRefs } from "./analysis";
-import { PUSH_DAYS, intervalsDoc } from "../shared/intervalsdoc";
+import { PUSH_DAYS, brickNote, intervalsDoc, plainNotes, sportDoc, sportEventName, type SportDoc } from "../shared/intervalsdoc";
+import { toWorkout } from "./repo";
+import { effortOf, workoutDiscipline } from "../shared/sports";
 import { readSteps, stepsName } from "../shared/steps";
 import { addDays } from "../shared/dates";
-import { RUN_WORKOUT_TYPES, type WorkoutType } from "../shared/types";
+import type { Discipline, TriSport } from "../shared/types";
 
 /*
  * Push structured workouts to intervals.icu, which sends them on to the Garmin calendar and the watch
@@ -18,6 +20,9 @@ import { RUN_WORKOUT_TYPES, type WorkoutType } from "../shared/types";
  * it) the user's planned workouts with steps in the coming two weeks are compared with what was sent
  * last time. Changed ones are upserted by external_id, ones that are gone or dropped are deleted.
  * Past events are left alone there; they're history.
+ *
+ * Rides and swims go the same way while their sport is on (docs/decisions/fartlek-triathlon.md), as events of their own type; a
+ * sport that is turned off has its upcoming ones deleted. A brick is two events, as intervals.icu has no workout of two sports.
  */
 
 export const PUSH = {
@@ -34,7 +39,9 @@ export class IntervalsError extends Error {
   constructor(message: string, readonly status?: number) { super(message); }
 }
 
-export interface Athlete { id: string; name: string | null; lthr: number | null; thresholdPace: number | null }
+export interface Athlete { id: string; name: string | null; lthr: number | null; thresholdPace: number | null;
+  /** The ride's and the swim's settings there: FTP in W, LTHR, and CSS in seconds per 100 m. */
+  bike: { ftp: number | null; lthr: number | null }; swim: { css: number | null } }
 
 /** Basic auth with the literal user name `API_KEY`. */
 const authHeader = (key: string) => `Basic ${Buffer.from(`API_KEY:${key}`).toString("base64")}`;
@@ -59,7 +66,14 @@ export function intervalsClient(baseUrl: string, key: string, fetchFn: FetchFn =
       const sports = Array.isArray(a.sportSettings) ? a.sportSettings as Record<string, unknown>[] : [];
       const run = sports.find((s) => Array.isArray(s.types) && (s.types as string[]).includes("Run"));
       const n = (v: unknown) => (typeof v === "number" && v > 0 ? v : null);
-      return { id: String(a.id), name: typeof a.name === "string" ? a.name : null, lthr: n(run?.lthr), thresholdPace: n(run?.threshold_pace) };
+      // The other two fall back to the settings marked as everything else's, as intervals.icu itself does.
+      const of = (type: string) => sports.find((s) => Array.isArray(s.types) && (s.types as string[]).includes(type)) ?? sports.find((s) => s.other === true);
+      const ride = of("Ride"), css = n(of("Swim")?.threshold_pace);
+      return {
+        id: String(a.id), name: typeof a.name === "string" ? a.name : null, lthr: n(run?.lthr), thresholdPace: n(run?.threshold_pace),
+        // Always metres per second there, whatever unit it is shown in.
+        bike: { ftp: n(ride?.ftp), lthr: n(ride?.lthr) }, swim: { css: css && Math.round(1000 / css) / 10 },
+      };
     },
     async upsert(events: unknown[]): Promise<Record<string, unknown>[]> {
       return (await call("/athlete/0/events/bulk?upsert=true", { method: "POST", body: events })) ?? [];
@@ -81,6 +95,13 @@ export function athleteWarnings(a: Athlete): string[] {
   return w;
 }
 
+/** The same for rides and swims: only what something sent actually needed (the bike's and the pool's own settings, never the run's). */
+const SPORT_WARNING: Record<TriSport, Partial<Record<SportDoc["missing"][number], string>>> = {
+  bike: { ftp: "tri.sessions.icu.noFtp", lthr: "tri.sessions.icu.noLthrBike" },
+  swim: { css: "tri.sessions.icu.noCss" },
+};
+const EVENT_TYPE: Record<TriSport, string> = { bike: "Ride", swim: "Swim" };
+
 export interface PushResult { sent: number; deleted: number; unchanged: number; unparsed: number }
 
 export function createIntervalsPusher(db: Db, config: Config, fetchFn: FetchFn = fetch) {
@@ -89,6 +110,10 @@ export function createIntervalsPusher(db: Db, config: Config, fetchFn: FetchFn =
   const running = new Map<number, Promise<PushResult | null>>();
 
   const account = (userId: number) => db.select().from(t.intervalsAccounts).where(eq(t.intervalsAccounts.userId, userId)).get();
+
+  /** The pool swum in last; the watch locks to the one the workout names, so it is only named when it is known. */
+  const poolOf = (userId: number) => db.select({ m: t.activities.poolM }).from(t.activities)
+    .where(and(eq(t.activities.userId, userId), isNotNull(t.activities.poolM))).orderBy(desc(t.activities.date), desc(t.activities.startTimeLocal)).limit(1).get()?.m ?? null;
 
   async function pushNow(userId: number): Promise<PushResult | null> {
     const acc = account(userId);
@@ -102,29 +127,55 @@ export function createIntervalsPusher(db: Db, config: Config, fetchFn: FetchFn =
 
       const rows = db.select().from(t.workouts)
         .where(and(eq(t.workouts.userId, userId), gte(t.workouts.date, today), lte(t.workouts.date, end), eq(t.workouts.status, "planned"))).all();
-      const wanted = new Map<number, { date: string; hash: string; event: Record<string, unknown>; steps: number }>();
+      const wanted = new Map<number, { date: string; hash: string; event: Record<string, unknown>; steps: number; sport: Discipline }>();
       let missingHr = false;
+      const sportMissing: Record<TriSport, Set<SportDoc["missing"][number]>> = { bike: new Set(), swim: new Set() };
+      const byId = new Map(rows.map((w) => [w.id, w]));
+      const on = (d: Discipline | null): d is Discipline => d === "run" || (d != null && ctx.settings.sports.includes(d));
+      /** What comes right before this session in a brick; null when that one is gone, moved or of a sport that is off. */
+      const brickFirst = (w: (typeof rows)[number]): Discipline | null => {
+        const first = w.brickOf != null ? byId.get(w.brickOf) : undefined, d = first && first.date === w.date ? workoutDiscipline(toWorkout(first)) : null;
+        return on(d) && d !== workoutDiscipline(toWorkout(w)) ? d : null;
+      };
       for (const w of rows) {
-        const steps = readSteps(w.steps);
-        if (!steps || !RUN_WORKOUT_TYPES.includes(w.type as WorkoutType) || w.type === "race") continue;
-        const doc = intervalsDoc(steps, stepRefs(ctx, w.date), athlete.lthr);
-        if (doc.missing.includes("hr")) missingHr = true;
+        const steps = readSteps(w.steps), planned = toWorkout(w), sport = workoutDiscipline(planned);
+        if (!steps || !on(sport) || w.type === "race") continue;
+        const refs = stepRefs(ctx, w.date, sport), first = brickFirst(w);
+        let text: string, name: string, count: number, notes = w.notes;
+        if (sport === "run") {
+          const doc = intervalsDoc(steps, refs, athlete.lthr);
+          if (doc.missing.includes("hr")) missingHr = true;
+          text = doc.text; count = doc.steps;
+          name = stepsName(steps, w, lang, ctx.settings.units) ?? "Fartlek";
+        } else {
+          const doc = sportDoc(steps, refs, sport, { ftp: athlete.bike.ftp, lthr: athlete.bike.lthr, css: athlete.swim.css }, lang, sport === "swim" ? poolOf(userId) : null);
+          for (const m of doc.missing) sportMissing[sport].add(m);
+          text = doc.text; count = doc.steps;
+          // The effort is in the name, so a changed one is sent again.
+          name = sportEventName(steps, sport, effortOf(planned), lang);
+          notes = notes && plainNotes(notes);
+        }
         const event = {
-          category: "WORKOUT", type: "Run", start_date_local: `${w.date}T00:00:00`, external_id: externalId(w.id),
-          name: stepsName(steps, w, lang, ctx.settings.units) ?? "Fartlek",
-          description: w.notes ? `${doc.text}\n\n${w.notes}` : doc.text,
+          category: "WORKOUT", type: sport === "run" ? "Run" : EVENT_TYPE[sport], start_date_local: `${w.date}T00:00:00`, external_id: externalId(w.id),
+          name, description: [text, first && brickNote(first, lang), notes].filter(Boolean).join("\n\n"),
         };
-        wanted.set(w.id, { date: w.date, hash: createHash("sha1").update(JSON.stringify(event)).digest("hex"), event, steps: doc.steps });
+        wanted.set(w.id, { date: w.date, hash: createHash("sha1").update(JSON.stringify(event)).digest("hex"), event, steps: count, sport });
       }
+      const sportWarnings = (["bike", "swim"] as const).flatMap((d) => [...sportMissing[d]].flatMap((m) => SPORT_WARNING[d][m] ?? []));
+      // A threshold set there since last time: an update in place has been seen not to reach Garmin again, so those are made anew.
+      const had = new Set(acc.warnings.split(","));
+      const cleared = (d: Discipline) => d !== "run" && Object.values(SPORT_WARNING[d]).some((k) => had.has(k) && !sportWarnings.includes(k));
 
       const sent = db.select().from(t.intervalsEvents).where(eq(t.intervalsEvents.userId, userId)).all();
       const sentBy = new Map(sent.map((s) => [s.workoutId, s]));
-      const changed = [...wanted.entries()].filter(([id, w]) => sentBy.get(id)?.hash !== w.hash);
+      const changed = [...wanted.entries()].filter(([id, w]) => sentBy.get(id)?.hash !== w.hash || cleared(w.sport));
+      const renew = changed.filter(([id, w]) => sentBy.has(id) && cleared(w.sport)).map(([id]) => externalId(id));
       // Gone from the window: deleted, dropped, moved out, steps removed. Past ones only leave our list.
       const gone = sent.filter((s) => !wanted.has(s.workoutId));
       const goneUpcoming = gone.filter((s) => s.date >= today);
 
       let unparsed = 0;
+      if (renew.length) await client.remove(renew);
       if (changed.length) {
         const res = await client.upsert(changed.map(([, w]) => w.event));
         for (const ev of res) {
@@ -144,7 +195,9 @@ export function createIntervalsPusher(db: Db, config: Config, fetchFn: FetchFn =
           tx.insert(t.intervalsEvents).values({ userId, workoutId, date: w.date, hash: w.hash })
             .onConflictDoUpdate({ target: [t.intervalsEvents.userId, t.intervalsEvents.workoutId], set: { date: w.date, hash: w.hash } }).run();
         }
-        const warnings = athleteWarnings(athlete).filter((k) => k !== "intervals.noLthr" || missingHr);
+        // Running's stand as they always have; with other sports on, only when a run was sent.
+        const warnings = ctx.settings.sports.length && ![...wanted.values()].some((w) => w.sport === "run") ? [] : athleteWarnings(athlete).filter((k) => k !== "intervals.noLthr" || missingHr);
+        warnings.push(...sportWarnings);
         if (unparsed) warnings.push("intervals.unparsed");
         tx.update(t.intervalsAccounts).set({ lastPushAt: Date.now(), lastError: null, warnings: warnings.join(","), athleteName: athlete.name })
           .where(eq(t.intervalsAccounts.userId, userId)).run();
