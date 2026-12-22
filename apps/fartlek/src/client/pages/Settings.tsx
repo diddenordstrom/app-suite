@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../auth";
 import { api, useAction, useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
-import { Badge, BusyButton, Button, Card, CardTitle, ErrorText, Field, Input, Select, SegmentedControl, NewsList, ThemeField, useTour } from "../ui";
+import { Badge, BusyButton, Button, Card, CardTitle, ErrorText, Field, FieldGroup, Input, Select, SegmentedControl, NewsList, ThemeField, useTour } from "../ui";
 import { PushSettings } from "@homelab/ui";
 import { onboardingTour } from "../guide";
 import { StartWizard } from "../startwizard";
@@ -243,9 +243,9 @@ function PreferencesCard() {
           {(["normal", "careful", "veryCareful"] as const).map((a) => <option key={a} value={a}>{t(`wizard.approach.${a}`)}</option>)}
         </Select>
       </Field>
-      <Field label={t("prefs.days")} hint={t("prefs.daysHint")}>
+      <FieldGroup label={t("prefs.days")} hint={t("prefs.daysHint")}>
         <WeekDaysEditor value={s} onChange={(v) => setS({ ...s, ...v })} weekStart={s.weekStart} />
-      </Field>
+      </FieldGroup>
       <div className="flex items-center gap-3">
         <BusyButton busy={busy} disabled={!weekDaysValid(s)} onClick={() => save(s)}>{t("common.save")}</BusyButton>
         {saved && <Badge tone="success">{t("common.saved")}</Badge>}
