@@ -36,7 +36,7 @@ import { qualityView } from "../quality";
 import { ensureBands, rowsOf, toZoneTimes } from "../bands";
 import { spiceOffer } from "../spice";
 import { bidView } from "../reveal";
-import { bestEffortsView, perfData, racePrediction, racePredictions, standardPredictions, vo2maxView } from "../performance";
+import { bestEffortsView, hrCurveView, perfData, racePrediction, racePredictions, standardPredictions, vo2maxView } from "../performance";
 
 /** Longest window the trend curves keep one point a day for. */
 export const TRENDS_DAILY_DAYS = 550;
@@ -366,6 +366,7 @@ export function overviewRoutes(db: Db) {
       today: ctx.today,
       from,
       weekly: weeks.map((w) => ({ weekStart: w.weekStart, actualKm: w.actualKm, plannedKm: w.targetKm, runs: w.runs, minutes: w.actualMin, status: w.status, future: w.weekStart > ctx.today })),
+      hrCurve: hrCurveView(ctx),
       load: { series: pmcSeries, race: nextA ?? null, planEnd: end },
       rhythm: { ramp, mean: meanRamp(ramp, ctlNow), ctlNow, weeks: weekRhythms(rhythmSeries, ctx.today, ctx.settings.weekStart) },
       zoneSecs: zoneSecs.map((s) => Math.round(s)) as ZoneSecs,

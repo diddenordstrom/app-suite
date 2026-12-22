@@ -15,7 +15,7 @@ import { useFmt } from "./prefs";
  */
 
 type Point = ActivityDetail["series"][number];
-type Key = "pace" | "hr" | "cad";
+type Key = "pace" | "res" | "hr" | "cad";
 
 /** Shortest stretch the zoom can show, in seconds. */
 const MIN_SPAN = 20;
@@ -102,6 +102,11 @@ export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Poi
       panels.push({ key: "pace", label: t("stat.pace"), color: "var(--metric-pace)", height: 140, invert: true,
         top: fmt.pace(dom[0]).split("/")[0], bottom: fmt.pace(dom[1]).split("/")[0], d: linePath(series, x, paceOf, y), area, targets });
     }
+    // The reserve above critical speed or power, always on its whole 0–100 % so empty looks empty.
+    if (seriesAll.some((p) => p.res != null)) {
+      panels.push({ key: "res", label: t("reserve.label"), color: "var(--metric-form)", height: 72, invert: false,
+        top: "100 %", bottom: "0 %", d: linePath(series, x, (p) => p.res ?? null, scale([0, 100], false)), area: null, targets: [] });
+    }
     const hrs = series.map((p) => p.hr).filter((v): v is number => v != null);
     if (hrs.length > 1) {
       const dom = domain(hrs);
@@ -166,6 +171,7 @@ export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Poi
   const readout = p ? [
     fmtDuration(p.t),
     paceOf(p) != null ? `${t("stat.pace").toLowerCase()} ${fmt.pace(paceOf(p))}` : null,
+    p.res != null ? `${t("reserve.label").toLowerCase()} ${Math.round(p.res)} %` : null,
     p.hr != null ? `${t("stat.hr").toLowerCase()} ${Math.round(p.hr)}` : null,
     p.cad != null && p.cad > 100 ? `${t("stat.cadence").toLowerCase()} ${Math.round(p.cad)}` : null,
     p.alt != null ? `${t("stat.elevation").toLowerCase()} ${elev(p.alt)}` : null,

@@ -20,6 +20,7 @@ import { DistributionCard, MonotonyCard, RampCard } from "../rhythmcards";
 import { DurabilityCard } from "../durabilitycard";
 import { HeatCard } from "../heatcard";
 import { SpeedCard, Vo2maxBody } from "../perf";
+import { HrCurveBody } from "../hrcurve";
 import { PowerTrendBody, usePowerTrend } from "../powercard";
 import { blockName, fmtDay, painArea } from "../bits";
 import { locale, t, tm } from "../i18n";
@@ -398,6 +399,13 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
             {infoText}
           </>}
         </LiftCard></WatchOnly>
+        {data.hrCurve.allTime.length > 1 && <WatchOnly light={light}><LiftCard className="flex flex-col gap-3" data-tour="trends-hr-curve" title={t("hrCurve.title")} info={t("hrCurve.info")}>
+          {({ lifted, infoButton, infoText }) => <>
+            <CardTitle className={cn("mb-0", lifted && "pr-10")}><span className="flex items-center gap-1">{t("hrCurve.title")}{infoButton}</span></CardTitle>
+            <HrCurveBody data={data.hrCurve} />
+            {infoText}
+          </>}
+        </LiftCard></WatchOnly>}
         {power && <WatchOnly light={light}><LiftCard className="flex flex-col gap-3" data-tour="trends-power" title={t("power.trend.title")} info={t("power.trend.info")}>
           {({ lifted, infoButton, infoText }) => <>
             <CardTitle className={cn("mb-0", lifted && "pr-10")}><span className="flex items-center gap-1">{t("power.trend.title")}{infoButton}</span></CardTitle>

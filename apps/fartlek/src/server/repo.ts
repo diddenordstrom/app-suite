@@ -312,7 +312,7 @@ export function saveLog(db: Db, userId: number, activityId: string, log: Activit
 
 /** Every per-user table that holds training data (not the account, settings or Garmin connection). */
 export const TRAINING_TABLES = [
-  t.laps, t.streams, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.cpTests, t.bestEfforts, t.powerEfforts, t.distanceEfforts, t.activityBands, t.activityWeather, t.vo2max, t.activityShoes, t.shoes, t.activities, t.workouts,
+  t.laps, t.streams, t.activityFiles, t.activitySplits, t.activityLogs, t.csTests, t.cpTests, t.bestEfforts, t.powerEfforts, t.hrEfforts, t.distanceEfforts, t.activityBands, t.activityWeather, t.vo2max, t.activityShoes, t.shoes, t.activities, t.workouts,
   t.weekTargets, t.races, t.blocks, t.thresholds, t.painEntries, t.checkins, t.bodyWeights, t.wellness, t.sessionTemplates, t.raceChecks,
   t.gymSets, t.gymSessions, t.gymRoutines, t.gymExercises, t.racePlanWeeks, t.awayPeriods, t.injuryOffers,
 ];
@@ -417,6 +417,8 @@ export function renameActivity(db: Db, userId: number, from: string, to: string)
     tx.update(t.streams).set(set).where(and(eq(t.streams.userId, userId), eq(t.streams.activityId, from))).run();
     tx.update(t.activityFiles).set(set).where(and(eq(t.activityFiles.userId, userId), eq(t.activityFiles.activityId, from))).run();
     tx.update(t.bestEfforts).set(set).where(and(eq(t.bestEfforts.userId, userId), eq(t.bestEfforts.activityId, from))).run();
+    tx.update(t.powerEfforts).set(set).where(and(eq(t.powerEfforts.userId, userId), eq(t.powerEfforts.activityId, from))).run();
+    tx.update(t.hrEfforts).set(set).where(and(eq(t.hrEfforts.userId, userId), eq(t.hrEfforts.activityId, from))).run();
     tx.update(t.distanceEfforts).set(set).where(and(eq(t.distanceEfforts.userId, userId), eq(t.distanceEfforts.activityId, from))).run();
     tx.update(t.activityBands).set(set).where(and(eq(t.activityBands.userId, userId), eq(t.activityBands.activityId, from))).run();
     tx.delete(t.activityWeather).where(and(eq(t.activityWeather.userId, userId), eq(t.activityWeather.activityId, to))).run();

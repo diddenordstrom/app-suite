@@ -28,6 +28,7 @@ const data = {
     proposal: null,
   },
   cs: { tests: [], latest: null, olderTest: null },
+  hrCurve: { recent: [], allTime: [], thresholdHr: null, maxHr: null },
   best: { pending: 0, allTime: [], distances: [], block: null, rolling, gapShare: null },
   vo2max: { points: [], latest: null, change8w: null },
   log: { fuel: [], fuelAdvice: { gPerH: 60, reason: { key: "fuel.reason.start" } }, durability: [] },
@@ -104,6 +105,18 @@ describe("Statistik, Utveckling tab", () => {
     expect(html).toMatch(/text-success[^"]*">−6 s (sedan|since)/);
     // Every existing card is still there.
     for (const re of [/Fart och bästa insatser|Speed and best efforts/, /VO2max/, /Lugna pass|Easy runs/, /Uthållighet|Durability/, /Smärta|Pain/, /Energi och mage|Fueling and stomach/, />(Kadens|Cadence)</]) expect(html).toMatch(re);
+  });
+
+  it("shows the heart-rate curve once there is one, and says when the threshold setting looks low", () => {
+    expect(render()).not.toMatch(/Pulskurva|Heart-rate curve/);
+    const e = (durationS: number, bpm: number) => ({ activityId: "r1", date: "2026-12-01", durationS, bpm, startS: 0 });
+    const curve = [e(60, 184), e(1200, 178), e(3600, 176)], was = data.hrCurve;
+    data.hrCurve = { recent: curve, allTime: curve, thresholdHr: 170, maxHr: 190 };
+    try {
+      const html = render();
+      expect(html).toMatch(/Pulskurva|Heart-rate curve/);
+      expect(html).toMatch(/(Du har hållit 176|You have held 176)/);
+    } finally { data.hrCurve = was; }
   });
 
   it("says the block bands open on the Period tab only when they can", () => {
