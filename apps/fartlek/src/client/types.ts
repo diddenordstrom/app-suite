@@ -1,3 +1,4 @@
+import type { ActivityGear } from "@/shared/gear";
 import type { SwimrunPage } from "@/shared/sportpage";
 import type { PauseReason } from "@/shared/pause";
 import type { GymSessionFull } from "@/shared/gymplan";
@@ -119,7 +120,8 @@ export interface ActivityDetail {
   /** The weather during the run (the weather add-on); null when it is off or has none. */
   weather: import("./weatheraddon").RunWeather | null;
   /** The pair the run was done in, and the pairs to choose from (the runner's own, not retired, plus the run's own) with their km. */
-  shoe: { id: string | null; options: { id: string; name: string; km: number }[] };
+  /** What the session was done with; null for a session of a sport that isn't on. */
+  gear: ActivityGear | null;
   /** The run's best efforts (fastest time per distance, best distance per duration) with where each starts, s into the activity. */
   /** Personal bests and a long-run badge this run earned (docs/decisions/fartlek-race-bid-reveal.md). */
   changes: { pbs: import("@/shared/runchanges").Pb[]; longest: import("@/shared/runchanges").Longest | null } | null;
@@ -210,9 +212,3 @@ export interface RacePredictionData {
 }
 
 export interface Vo2maxData { points: { date: string; value: number }[]; latest: { date: string; value: number } | null; change8w: number | null }
-
-/** A pair of shoes: the runner's own (`source` "manual", editable) or one a sync brought in. `km` is the total on the pair. */
-export interface ShoeRow {
-  id: string; source: string; name: string; model: string | null;
-  km: number; since: string | null; limitKm: number | null; retired: boolean; isDefault: boolean; runs: number; lastUsed: string | null;
-}
