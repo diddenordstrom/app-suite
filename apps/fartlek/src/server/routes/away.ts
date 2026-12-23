@@ -7,6 +7,7 @@ import { addDays, type ISODate } from "../../shared/dates";
 import { PAUSE, PAUSE_ACTIONS, PAUSE_REASONS, newPause, pauseKind, pauseOn, pauseSkip, pauseTo, pausesType, type PauseAction, type PauseReason } from "../../shared/pause";
 import { PAIN_AREAS, type WorkoutType } from "../../shared/types";
 import { ctxFor } from "../analysis";
+import { easeWeek, keepWeek, undoEase } from "../back";
 import { BadRequest, body, idParam, num, oneOf, optStr, router } from "./util";
 
 /*
@@ -52,6 +53,8 @@ export function awayRoutes(db: Db) {
     const fresh = newPause(reason, today);
     const { kind, runs } = pauseKind(reason);
     db.transaction((tx) => {
+      // Ill again in the week back: the plan's own sizes return first, so the next week back isn't 70 % of 70 %.
+      undoEase(tx, ctx, { answer: "kept" });
       if (now) {
         const to = fresh.to > now.to ? fresh.to : now.to;
         tx.update(t.awayPeriods).set({ toDate: to, kind, runs, reason, label }).where(and(eq(t.awayPeriods.userId, ctx.userId), eq(t.awayPeriods.id, now.id!))).run();
@@ -114,6 +117,17 @@ export function awayRoutes(db: Db) {
     return c.json({ ok: true, to });
   });
 
+  /** The first week back at 70 % (docs/decisions/fartlek-sick-mode.md): write what Idag showed, keep the plan, or undo. */
+  r.post("/pause/back", async (c) => {
+    const b = await body(c);
+    const action = oneOf(b.action, ["ease", "keep", "undo"] as const, "action");
+    const ctx = ctxFor(db, uid(c));
+    if (action === "ease" && !easeWeek(ctx, b.stamp)) return c.json({ error: "the plan changed since it was shown", conflict: "changed" }, 409);
+    if (action === "keep") keepWeek(ctx);
+    if (action === "undo") db.transaction((tx) => undoEase(tx, ctx));
+    return c.json({ ok: true });
+  });
+
   /** "Det är inget" on the injury offer: it stays away until pain is logged after today. */
   r.post("/injury/dismiss", (c) => {
     const ctx = ctxFor(db, uid(c));
@@ -151,7 +165,7 @@ function skipDays(tx: Tx, userId: number, reason: PauseReason, from: ISODate, to
 /** Sessions a pause skipped from `from` to `to` (as either reason, since a pause can change reason), planned again. */
 function restoreDays(tx: Tx, userId: number, from: ISODate, to: ISODate) {
   tx.update(t.workouts).set({ status: "planned", skipReason: null })
-    .where(and(eq(t.workouts.userId, userId), gte(t.workouts.date, from), lte(t.workouts.date, to), eq(t.workouts.status, "skipped"), inArray(t.workouts.skipReason, ["sick", "injury"]))).run();
+    .where(and(eq(t.workouts.userId, userId), gte(t.workouts.date, from), lte(t.workouts.date, to), eq(t.workouts.status, "skipped"), inArray(t.workouts.skipReason, ["sick", "injury", "tired"]))).run();
 }
 
 /** The injury offer waits for pain logged after `on`. */

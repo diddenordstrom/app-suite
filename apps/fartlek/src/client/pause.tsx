@@ -9,6 +9,7 @@ import type { HomeData } from "./types";
 import { newPause, pausesType, type PauseAction, type PauseReason } from "@/shared/pause";
 import { PAIN_AREAS } from "@/shared/types";
 import { painArea } from "./bits";
+import type { Floor } from "@/shared/floor";
 import { PainPicker, painValueOf, painWordText, type PainValue } from "./painpicker";
 
 /*
@@ -39,6 +40,7 @@ const iconProps = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", s
 const SickIcon = () => <svg {...iconProps}><path d="M12 3v10M9 16a3 3 0 1 0 6 0 3 3 0 0 0-6 0M9 6h2M9 9h2" /></svg>;
 const AwayIcon = () => <svg {...iconProps}><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3zM12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>;
 const HurtIcon = () => <svg {...iconProps}><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z" /></svg>;
+const TiredIcon = () => <svg {...iconProps}><path d="M3 8h15v9H3zM21 11v3M6 11v3" /></svg>;
 export const PauseIcon = () => <svg {...iconProps} width={22} height={22}><path d="M9 6v12M15 6v12" /></svg>;
 
 /** The sessions of this week a new pause would stop: planned, from today to the pause's first end. */
@@ -62,6 +64,20 @@ function Alternatives() {
   );
 }
 
+/** The floor (shared/floor.ts): the least that keeps fitness meanwhile. What is done is said; what isn't never is. */
+function FloorBox({ floor, done = 0 }: { floor: Floor; done?: number }) {
+  const { kind, sessions, min, brisk } = floor;
+  return (
+    <section className="space-y-1 rounded-inset bg-muted px-3.5 py-3 text-sm">
+      <h3 className="font-semibold">{t("pause.floor")}</h3>
+      <p>{t(`pause.floor.${kind}`, { n: sessions, min })}</p>
+      {brisk && <p>{t(kind === "cross" ? "pause.floor.briskCross" : "pause.floor.briskRun", { times: brisk.times, min: brisk.min })}</p>}
+      <p className="text-muted-foreground">{t(`pause.floor.${kind}Why`)}</p>
+      {done > 0 && <p className="font-semibold text-success">{done >= sessions ? t("pause.floor.met") : t("pause.floor.done", { done, n: sessions })}</p>}
+    </section>
+  );
+}
+
 /** When to see a physiotherapist. */
 const SeekHelp = () => (
   <div className="rounded-inset bg-muted px-3.5 py-3 text-sm">
@@ -76,19 +92,20 @@ const SeekHelp = () => (
  */
 export function PauseSheet({ data, start, onClose, onSaved }: { data: HomeData; start?: { area: string }; onClose: () => void; onSaved: () => void }) {
   const [step, setStep] = useState<Step>(start ? "proposal" : "reason");
-  const [why, setWhy] = useState<"sick" | "injury" | "away">("sick");
+  const [why, setWhy] = useState<"sick" | "injury" | "tired" | "away">("sick");
   const [reason, setReason] = useState<PauseReason>(start ? "injury" : "sickBody");
   const [area, setArea] = useState<string | null>(start?.area ?? null);
   const [away, setAway] = useState(false);
   const pause = useAction(() => api("/pause", { body: { reason, area: reason === "injury" ? area : undefined } }), onSaved);
   if (away) return <AwayDialog period={null} from={data.today} onClose={onClose} onSaved={onSaved} />;
-  const injury = reason === "injury";
+  const injury = reason === "injury", tired = reason === "tired";
   const sessions = pausedThisWeek(data, reason);
   const title = step === "reason" ? t("pause.title") : step === "where" ? t("pause.where") : step === "area" ? t("pause.areaTitle")
-    : t(injury ? "pause.injury.title" : reason === "sickBody" ? "pause.body.title" : "pause.head.title");
+    : t(injury ? "pause.injury.title" : tired ? "pause.tired.title" : reason === "sickBody" ? "pause.body.title" : "pause.head.title");
   const next = () => {
     if (why === "away") setAway(true);
     else if (why === "injury") { setReason("injury"); setStep("area"); }
+    else if (why === "tired") { setReason("tired"); setStep("proposal"); }
     else { setReason("sickBody"); setStep("where"); }
   };
   return (
@@ -99,9 +116,9 @@ export function PauseSheet({ data, start, onClose, onSaved }: { data: HomeData; 
           <div role="radiogroup" aria-label={t("pause.title")} className="space-y-2">
             <Choice checked={why === "sick"} onPick={() => setWhy("sick")} icon={<SickIcon />} label={t("pause.r.sick")} sub={t("pause.r.sick.sub")} />
             <Choice checked={why === "injury"} onPick={() => setWhy("injury")} icon={<HurtIcon />} label={t("pause.r.injury")} sub={t("pause.r.injury.sub")} />
+            <Choice checked={why === "tired"} onPick={() => setWhy("tired")} icon={<TiredIcon />} label={t("pause.r.tired")} sub={t("pause.r.tired.sub")} />
             <Choice checked={why === "away"} onPick={() => setWhy("away")} icon={<AwayIcon />} label={t("pause.r.away")} sub={t("pause.r.away.sub")} />
           </div>
-          <p className="text-xs text-muted-foreground">{t("pause.soonTired")}</p>
           <div className="flex gap-2">
             <Button onClick={next}>{t("pause.continue")}</Button>
             <Button variant="ghost" onClick={onClose}>{t("pause.cancel")}</Button>
@@ -146,7 +163,7 @@ export function PauseSheet({ data, start, onClose, onSaved }: { data: HomeData; 
       {step === "proposal" && (
         <div className="space-y-4">
           <p className="text-[13px] font-semibold text-muted-foreground">
-            {injury ? `${t("pause.injury")} · ${painArea(area!)}` : `${t("pause.step", { n: 2 })} · ${t(`pause.${reason}`)}`}
+            {injury ? `${t("pause.injury")} · ${painArea(area!)}` : tired ? t("pause.r.tired") : `${t("pause.step", { n: 2 })} · ${t(`pause.${reason}`)}`}
           </p>
           {injury ? <>
             <p className="text-sm text-muted-foreground">{t("pause.injury.body")}</p>
@@ -156,13 +173,15 @@ export function PauseSheet({ data, start, onClose, onSaved }: { data: HomeData; 
               <p className="font-semibold">{t("pause.body.whyTitle")}</p>
               <p className="text-muted-foreground">{t("pause.body.why")}</p>
             </div>
-          ) : <p className="text-sm text-muted-foreground">{t("pause.head.body")}</p>}
+          ) : <p className="text-sm text-muted-foreground">{t(tired ? "pause.tired.body" : "pause.head.body")}</p>}
+          <FloorBox floor={data.floors[reason]} />
           <section className="space-y-1 text-sm">
             <h3 className="font-semibold">{t("pause.week")}</h3>
             <p className="text-muted-foreground">{sessions.length ? tn("pause.weekSessions", sessions.length) : t("pause.weekNone")}</p>
             <p className="text-muted-foreground">{injury ? t("pause.injury.nothingToCatch") : t("pause.nothingToCatch")}</p>
           </section>
-          {injury ? <SeekHelp /> : (
+          {tired && <p className="text-sm text-muted-foreground">{t("pause.tired.help")}</p>}
+          {injury ? <SeekHelp /> : !tired && (
             <section className="space-y-1 text-sm">
               <h3 className="font-semibold">{t("pause.fitness")}</h3>
               <p className="text-muted-foreground">{t("pause.fitnessBody")}</p>
@@ -170,7 +189,7 @@ export function PauseSheet({ data, start, onClose, onSaved }: { data: HomeData; 
           )}
           <div className="flex flex-wrap gap-2">
             <BusyButton busy={pause.busy} onClick={() => pause.run()}>{injury ? t("pause.injury.confirm") : t("pause.confirm")}</BusyButton>
-            <Button variant="ghost" onClick={() => (start ? onClose() : setStep(injury ? "area" : "where"))}>{start ? t("pause.cancel") : t("pause.back")}</Button>
+            <Button variant="ghost" onClick={() => (start ? onClose() : setStep(injury ? "area" : tired ? "reason" : "where"))}>{start ? t("pause.cancel") : t("pause.back")}</Button>
           </div>
           <ErrorText>{pause.error}</ErrorText>
         </div>
@@ -218,16 +237,16 @@ function SickCard({ data, onChanged }: { data: HomeData; onChanged: () => void }
   const p = data.pause!;
   const [busy, setBusy] = useState<PauseAction | null>(null);
   const answer = useAction(async (action: PauseAction) => { setBusy(action); try { await api("/pause/answer", { body: { action } }); } finally { setBusy(null); } }, onChanged);
-  const body = p.reason === "sickBody";
+  const body = p.reason === "sickBody", tired = p.reason === "tired";
   const answers: { action: PauseAction; label: string }[] = body
     ? [{ action: "still", label: t("pause.still") }, { action: "feverFree", label: t("pause.feverFree") }]
-    : [{ action: "still", label: t("pause.stillHead") }, { action: "end", label: t("pause.well") }];
+    : [{ action: "still", label: t(tired ? "pause.stillTired" : "pause.stillHead") }, { action: "end", label: t(tired ? "pause.energyBack" : "pause.well") }];
   return (
     <div className="space-y-4">
-      <ModeLine text={t(`pause.mode.${p.reason as "sickHead" | "sickBody"}`, { day: p.day })} pushOff={p.pushOff} />
+      <ModeLine text={t(`pause.mode.${p.reason as "sickHead" | "sickBody" | "tired"}`, { day: p.day })} pushOff={p.pushOff} />
       <div className="space-y-1">
-        <h2 className="font-display text-[22px] leading-7">{body ? t("pause.restTitle") : t("pause.headTitle")}</h2>
-        <p className="text-sm text-muted-foreground">{body ? t("pause.restBody") : t("pause.headBody")}</p>
+        <h2 className="font-display text-[22px] leading-7">{t(body ? "pause.restTitle" : tired ? "pause.tiredTitle" : "pause.headTitle")}</h2>
+        <p className="text-sm text-muted-foreground">{t(body ? "pause.restBody" : tired ? "pause.tiredBody" : "pause.headBody")}</p>
       </div>
       <section className="space-y-2">
         <h3 className="text-[13px] font-semibold text-muted-foreground">{t("pause.how")}</h3>
@@ -238,6 +257,7 @@ function SickCard({ data, onChanged }: { data: HomeData; onChanged: () => void }
         </div>
         <p className="text-xs text-muted-foreground">{t("pause.until", { day: fmtDay(p.to, { weekday: "long", day: "numeric", month: "long" }) })} {body ? t("pause.bodyNote") : t("pause.headNote")}</p>
       </section>
+      <FloorBox floor={p.floor} done={p.floor.done} />
       <section className="space-y-2">
         <h3 className="text-[13px] font-semibold text-muted-foreground">{t("pause.meanwhile")}</h3>
         <ul className="space-y-2 text-sm">
@@ -245,7 +265,8 @@ function SickCard({ data, onChanged }: { data: HomeData; onChanged: () => void }
           <li><span className="block font-semibold">{t("pause.f.nothing")}</span><span className="text-muted-foreground">{t("pause.f.nothingSub")}</span></li>
         </ul>
       </section>
-      {p.before.sessions > 0 && <p className="text-xs text-muted-foreground">{tn("pause.before", p.before.sessions, { dist: fmt.dist(p.before.km) })}</p>}
+      {tired && <p className="text-xs text-muted-foreground">{t("pause.tired.help")}</p>}
+      {p.before.sessions > 0 && !tired && <p className="text-xs text-muted-foreground">{tn("pause.before", p.before.sessions, { dist: fmt.dist(p.before.km) })}</p>}
       <div>
         <BusyButton variant="ghost" className="h-11 px-0 text-muted-foreground" busy={busy === "end"} disabled={!!busy} onClick={() => answer.run("end")}>{t(body ? "pause.end" : "pause.endHead")}</BusyButton>
       </div>
@@ -310,6 +331,7 @@ function InjuryCard({ data, onChanged }: { data: HomeData; onChanged: () => void
           </div>
         )}
       </section>
+      <FloorBox floor={p.floor} done={p.floor.done} />
       <Alternatives />
       <SeekHelp />
       <div>

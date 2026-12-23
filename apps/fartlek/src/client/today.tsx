@@ -19,6 +19,7 @@ import { KEY_SIGNALS } from "@/shared/recovery";
 import { useCountUp } from "./countup";
 import { KEY_TYPES, RUN_WORKOUT_TYPES, type Workout } from "@/shared/types";
 import { InjuryOffer, PauseCard } from "./pause";
+import { planAmount } from "./plansport";
 import { MixedDayCard } from "./triday";
 import { brickHalf } from "@/shared/triday";
 
@@ -43,6 +44,7 @@ function useLabel() {
 export function TodayCard({ data, onChanged, onInjuryPause, signals, className }: { data: HomeData; onChanged: () => void; onInjuryPause: (area: string) => void; signals: ReactNode; className?: string }) {
   // The injury offer is the one suggestion while it stands: the others wait (docs/decisions/fartlek-roadmap.md, the three-question test).
   const offer = !!data.injuryOffer;
+  const waiting = offer || data.back?.state === "offer";
   const [showSignals, setShowSignals] = useState(false);
   // The card lifts like the chart cards (packages/ui liftcard.tsx); why the score is what it is slides out at its bottom.
   return (
@@ -50,13 +52,14 @@ export function TodayCard({ data, onChanged, onInjuryPause, signals, className }
       info={data.readiness.score != null ? <ScoreWhy data={data} /> : undefined}>
       {({ infoText }) => data.pause ? <PauseCard data={data} onChanged={onChanged} /> : <>
         {offer && <InjuryOffer data={data} onPause={onInjuryPause} onChanged={onChanged} />}
+        {!offer && data.back && <BackCard key={`${data.back.id}-${data.back.state}`} back={data.back} onChanged={onChanged} />}
         <Sessions data={data} />
         <Score data={data} compact />
-        {!offer && data.missed[0] && <Missed key={data.missed[0].workout.id} data={data} onChanged={onChanged} />}
-        {!offer && data.lowForm && <LowForm data={data} onChanged={onChanged} />}
-        {!offer && data.keyFixes.map((f) => <KeyFixCard key={`${f.kind}-${f.workout.id}`} fix={f} onChanged={onChanged} />)}
-        {!offer && data.spice && <SpiceCard key={data.spice.workout.id} offer={data.spice} onChanged={onChanged} />}
-        {!offer && data.tooHard && <TooHardCard key={`${data.tooHard.session.id}-${data.tooHard.step}`} data={data} p={data.tooHard} onChanged={onChanged} />}
+        {!waiting && data.missed[0] && <Missed key={data.missed[0].workout.id} data={data} onChanged={onChanged} />}
+        {!waiting && data.lowForm && <LowForm data={data} onChanged={onChanged} />}
+        {!waiting && data.keyFixes.map((f) => <KeyFixCard key={`${f.kind}-${f.workout.id}`} fix={f} onChanged={onChanged} />)}
+        {!waiting && data.spice && <SpiceCard key={data.spice.workout.id} offer={data.spice} onChanged={onChanged} />}
+        {!waiting && data.tooHard && <TooHardCard key={`${data.tooHard.session.id}-${data.tooHard.step}`} data={data} p={data.tooHard} onChanged={onChanged} />}
         {data.tooFast.map((w) => <p key={w.id} className="text-xs text-muted-foreground">{t("today.tooFast", { day: weekdayOf(w.date), session: t(`workout.${w.type}`).toLocaleLowerCase(locale) })}</p>)}
         <div className="mt-auto space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -226,6 +229,48 @@ function BreaksBrick({ data, ids }: { data: HomeData; ids: number[] }) {
   const fmt = useFmt();
   const half = ids.map((id) => brickHalf(data.week.sessions, id)).find(Boolean);
   return half ? <p className="text-xs text-muted-foreground">{t("tri.home.brickBreaks", { other: workoutText(half, (km) => fmt.dist(km)).toLocaleLowerCase(locale) })}</p> : null;
+}
+
+/**
+ * The first week back after a pause (docs/decisions/fartlek-sick-mode.md): its sessions at 70 %, before → after. Nothing changes
+ * without a yes, and it can be undone from the same place as long as the week lasts.
+ */
+function BackCard({ back, onChanged }: { back: NonNullable<HomeData["back"]>; onChanged: () => void }) {
+  const fmt = useFmt();
+  const act = useAction((action: "ease" | "keep" | "undo") => api("/pause/back", { body: { action, stamp: back.stamp } }), onChanged);
+  if (back.state === "eased") {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-x-2 rounded-inset bg-muted py-1 pr-1 pl-3.5 text-sm">
+        <span>{t("back.eased", { day: weekdayOf(back.to) })}</span>
+        <BusyButton variant="ghost" className="h-11 px-3" busy={act.busy} onClick={() => act.run("undo")}>{t("next.undo")}</BusyButton>
+        <ErrorText>{act.error}</ErrorText>
+      </div>
+    );
+  }
+  return (
+    <Suggestion title={back.km ? t("back.titleKm", { from: fmt.dist(back.km.from), to: fmt.dist(back.km.to) }) : t("back.title")}>
+      <p className="text-xs text-muted-foreground">{t("back.why")}</p>
+      <ul className="space-y-1 text-sm tabular-nums">
+        {back.sessions.map((s) => {
+          const was = { ...s, ...s.was }, turned = s.type !== s.was.type || s.effort !== (s.was.effort ?? null);
+          const text = (w: Workout) => workoutText(w, (km) => fmt.dist(km));
+          return (
+            <li key={s.id} className="flex flex-wrap items-baseline gap-x-2">
+              <span className="w-10 shrink-0 capitalize">{fmtDay(s.date, { weekday: "short" })}</span>
+              {turned ? <span><span className="text-muted-foreground">{text(was)} → </span><span className="font-semibold">{text(s)}</span></span>
+                : <><span className="flex-1">{workoutName(s)}</span><span><span className="text-xs text-muted-foreground">{planAmount(was, fmt)} → </span><span className="font-semibold">{planAmount(s, fmt)}</span></span></>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-xs text-muted-foreground">{t("back.free")}</p>
+      <div className="flex flex-wrap gap-2">
+        <BusyButton busy={act.busy} onClick={() => act.run("ease")}>{t("back.apply")}</BusyButton>
+        <Button variant="outline" disabled={act.busy} onClick={() => act.run("keep")}>{t("today.keepPlan")}</Button>
+      </div>
+      <ErrorText>{act.error}</ErrorText>
+    </Suggestion>
+  );
 }
 
 /** A run left behind earlier this week: move it to a day where it fits, or strike it and maybe spread its km. */
