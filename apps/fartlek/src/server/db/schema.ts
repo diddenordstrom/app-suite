@@ -1,5 +1,6 @@
 import { blob, integer, primaryKey, real, sqliteTable, text, uniqueIndex, index } from "drizzle-orm/sqlite-core";
 import { authTables, oauthTables, pushTables } from "@homelab/server-kit";
+import { GEAR_KINDS, GEAR_UNITS } from "../../shared/gear";
 
 export const { users, sessions } = authTables();
 /** Web Push devices and the VAPID keys (server-kit, docs/decisions/web-push.md). */
@@ -282,8 +283,9 @@ export const vo2max = sqliteTable("vo2max", {
 }, (t) => [primaryKey({ columns: [t.userId, t.date] })]);
 
 /**
- * The runner's shoes, fetched as gear from the sync source (Garmin Connect or intervals.icu) on every sync and
- * replaced as a whole per source. Running shoes only; `retired` pairs are kept but not counted as active.
+ * The runner's equipment (docs/decisions/fartlek-equipment.md), named after the shoes it first held. `distanceM` and `limitM` hold
+ * metres, seconds or sessions, as `unit` says (shared/gear.ts `UNIT_SIZE`). Rows that aren't `manual` are running shoes from the sync
+ * source's gear, replaced as a whole on every sync; `retired` things are kept but not counted as active.
  */
 export const shoes = sqliteTable("shoes", {
   userId: userRef(),
@@ -299,19 +301,25 @@ export const shoes = sqliteTable("shoes", {
   firstUsed: text("first_used"),
   retired: integer("retired", { mode: "boolean" }).notNull().default(false),
   fetchedAt: integer("fetched_at").notNull(),
-  /** Manual pairs only: new runs get this pair until the runner picks another (the sync leaves `manual` rows alone). */
-  isDefault: integer("is_default", { mode: "boolean" }).notNull().default(false),
+  kind: text("kind", { enum: GEAR_KINDS }).notNull().default("shoes"),
+  unit: text("unit", { enum: GEAR_UNITS }).notNull().default("km"),
+  /** Manual rows only (the sync leaves those alone): the sports whose new sessions get it by themselves, comma between. */
+  defaultSports: text("default_sports").notNull().default(""),
+  /** A part's bike (`shoes.id`). */
+  hostId: text("host_id"),
 }, (t) => [primaryKey({ columns: [t.userId, t.id] })]);
 
 /**
- * Which pair a run was done in, picked by the runner (Garmin's personal API has no gear). Kept apart from `activities`
- * so a re-sync never touches it; the km of a manual pair is its starting km plus the runs linked here.
+ * What a session was done with, picked by the runner (Garmin's personal API has no gear). Kept apart from `activities`
+ * so a re-sync never touches it; what a manual thing has done is its starting amount plus the sessions linked here.
  */
 export const activityShoes = sqliteTable("activity_shoes", {
   userId: userRef(),
   activityId: text("activity_id").notNull(),
   shoeId: text("shoe_id").notNull(),
-}, (t) => [primaryKey({ columns: [t.userId, t.activityId] }), index("activity_shoes_shoe").on(t.userId, t.shoeId)]);
+  /** The bike a part came along with; null for what was picked itself. */
+  via: text("via"),
+}, (t) => [primaryKey({ columns: [t.userId, t.activityId, t.shoeId] }), index("activity_shoes_shoe").on(t.userId, t.shoeId)]);
 
 export const laps = sqliteTable("laps", {
   userId: userRef(),

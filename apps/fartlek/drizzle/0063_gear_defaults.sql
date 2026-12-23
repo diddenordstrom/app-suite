@@ -1,0 +1,1 @@
+ALTER TABLE `shoes` DROP COLUMN `is_default`;

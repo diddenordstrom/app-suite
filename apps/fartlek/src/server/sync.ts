@@ -3,7 +3,7 @@ import type { Config } from "./config";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import { createCipher } from "@homelab/server-kit";
-import { applyDefaultShoe } from "./shoes";
+import { applyDefaultGear } from "./gear";
 import { getFit, getSettings, isManualId, manualTwin, renameActivity, saveDetail } from "./repo";
 import { addDays, localDate, todayIn, type ISODate } from "../shared/dates";
 import { isRunType, isSwimrunType, type SportChoice, type TriSport } from "../shared/types";
@@ -205,7 +205,8 @@ export async function syncProvider(
           db.insert(t.activities).values({ ...row, detailStatus: statusOf(row), ...(swum ? { swimS: swum.swumS } : {}) }).run();
           added.add(row.id);
           res.added++;
-          if (row.isRun) { res.newRuns.push({ id: row.id, name: row.name }); applyDefaultShoe(db, userId, row.id); }
+          if (row.isRun) res.newRuns.push({ id: row.id, name: row.name });
+          applyDefaultGear(db, userId, row.id);
           changed++;
         }
       } else if (provider.addOnly) {

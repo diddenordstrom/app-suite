@@ -16,7 +16,7 @@ import { MySportsPage } from "./MySports";
 import { RunningPage, SportPage, sportPath, useSportSummaries } from "./SportSettings";
 import { DeveloperCard } from "../devsettings";
 import { Connections } from "../connections";
-import { ShoesSection } from "../shoecard";
+import { EquipmentPage } from "./Equipment";
 import { WeekDaysEditor, weekDaysValid } from "../weekdays";
 import { NEWS } from "../news";
 import { PageTitle } from "../pagetitle";
@@ -140,6 +140,7 @@ export function SettingsSection() {
   const { settings: { sports }, loaded } = useSettings();
   const tri = TRI_SPORTS.find((x) => x === section), picked = triSports(sports), run = section === "zones" || section === "power";
   if (section === "sports") return <MySportsPage />;
+  if (section === "equipment") return loaded ? <EquipmentPage /> : null;
   if (!loaded && (tri || run || section === "running" || section === "training")) return null;
   if (tri) return picked.includes(tri) ? <SportPage key={tri} sport={tri} /> : <Navigate replace to="/settings/sports" />;
   if (section === "running") return sports.length ? <RunningPage /> : <Navigate replace to={{ pathname: "/settings/zones", hash }} />;
@@ -169,7 +170,6 @@ function Section() {
       {s === "zones" && <><HeartRateCard /><PaceZonesCard /><ThresholdCard /><CriticalSpeedCard /></>}
       {s === "power" && <PowerSection />}
       {s === "weight" && <WeightCard />}
-      {s === "equipment" && <EquipmentCard />}
       {s === "connections" && (demoMode ? <Card data-tour="settings-garmin"><CardTitle>Garmin</CardTitle><p className="text-sm text-muted-foreground">{t("demo.noGarmin")}</p></Card> : <Connections />)}
       {s === "notifications" && <NotificationsCard />}
       {s === "appearance" && <AppearanceCard />}
@@ -287,16 +287,6 @@ function PreferencesCard({ week = true }: { week?: boolean }) {
         )}
       </div>
       <ErrorText>{error}</ErrorText>
-    </Card>
-  );
-}
-
-/** Equipment: shoes for now (docs/decisions/fartlek-manual-shoes.md). */
-function EquipmentCard() {
-  return (
-    <Card id="equipment" className="scroll-mt-4 space-y-4">
-      <CardTitle>{t("equip.title")}</CardTitle>
-      <ShoesSection />
     </Card>
   );
 }

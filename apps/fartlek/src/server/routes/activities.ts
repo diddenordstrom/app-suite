@@ -17,7 +17,7 @@ import { ensureWeather, getWeather } from "../weather";
 import { effortsOfRun, ensureBikeEfforts, listDistanceEfforts, listRunSummaries } from "../efforts";
 import { activityReserve } from "../performance";
 import { longestOf, pbsOf } from "../../shared/runchanges";
-import * as shoes from "../shoes";
+import * as gear from "../gear";
 import { afterResult, raceCandidate } from "../races";
 import { brickLink, sportDetail, sportOn, swimrunDetail, swimrunPicked } from "../sportactivity";
 import { thresholdOn, intervalLaps, judgedPace, lapPace, rangeCheck, withGap } from "../../shared/threshold";
@@ -160,7 +160,7 @@ export function activityRoutes(db: Db, config: Config) {
       }).run();
       if (workout) tx.update(t.workouts).set({ manualActivityId: id, manualUnlinked: false }).where(eq(t.workouts.id, workout.id)).run();
     });
-    if (sport === "run") shoes.applyDefaultShoe(db, userId, id);
+    gear.applyDefaultGear(db, userId, id);
     if (rpe != null || note) repo.saveLog(db, userId, id, { ...EMPTY_LOG, rpe: rpe == null ? null : Math.round(rpe), note });
     return c.json({ id });
   });
@@ -236,7 +236,7 @@ export function activityRoutes(db: Db, config: Config) {
       weather: getWeather(db, ctx.userId, a.id),
       efforts: effortsOfRun(db, ctx.userId, a.id),
       changes: a.isRun ? { pbs: pbsOf(a.id, a.date, listDistanceEfforts(db, ctx.userId)), longest: longestOf(a, listRunSummaries(db, ctx.userId)) } : null,
-      shoe: shoes.runShoeChoice(db, ctx.userId, a.id),
+      gear: gear.gearOfActivity(db, ctx.userId, a),
       planned: plannedFor(ctx, a),
       ...raceCandidate(ctx, a.id),
       ...(sport ? { sport: sportDetail(ctx, a, sport, stream, laps) } : {}),
@@ -245,14 +245,14 @@ export function activityRoutes(db: Db, config: Config) {
     });
   });
 
-  /** Pick the pair a run was done in (`shoeId` null clears it). */
-  r.put("/activities/:id/shoe", async (c) => {
+  /** Change what a session was done with: `add` a thing, `remove` one, or both to swap. */
+  r.put("/activities/:id/gear", async (c) => {
     const ctx = ctxFor(db, uid(c));
     const a = repo.getActivity(db, ctx.userId, c.req.param("id"));
-    if (!a || !a.isRun) return c.json({ error: "not found" }, 404);
+    if (!a) return c.json({ error: "not found" }, 404);
     const b = await body(c);
-    const shoeId = optStr(b.shoeId, "shoeId", 80);
-    if (!shoes.setRunShoe(db, ctx.userId, a.id, shoeId)) throw new BadRequest("unknown pair");
+    const change = { add: optStr(b.add, "add", 80), remove: optStr(b.remove, "remove", 80) };
+    if (!gear.setActivityGear(db, ctx.userId, a, change)) throw new BadRequest("unknown equipment");
     return c.json({ ok: true });
   });
 

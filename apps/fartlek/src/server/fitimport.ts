@@ -11,7 +11,7 @@ import { legTwin, startTwin } from "./fithint";
 import { DETAIL_VERSION } from "./sync";
 import { ensureBikeEfforts, ensureEfforts } from "./efforts";
 import { ensureBands } from "./bands";
-import { applyDefaultShoe } from "./shoes";
+import { applyDefaultGear } from "./gear";
 
 /**
  * FIT file upload: the way in when no provider can sync (docs/decisions/fartlek-connectors.md).
@@ -129,7 +129,7 @@ function importOne(db: Db, userId: number, bytes: Uint8Array, { s, startTimeLoca
     db.update(t.activities).set(row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).run();
   } else {
     db.insert(t.activities).values(row).run();
-    if (isRun) applyDefaultShoe(db, userId, id);
+    applyDefaultGear(db, userId, id);
   }
   if (detail) saveDetail(db, userId, id, detail, DETAIL_VERSION);
   return { status: "added", id, date, typeKey: s.typeKey };
