@@ -17,6 +17,7 @@ import { stepsSummaryFor, stepsTextFor, useParsedSteps } from "../steps";
 import { SessionBuilder, TypeChips } from "../sessionbuilder";
 import { fmtClock, fmtDuration } from "@/shared/format";
 import { SuggestWeekDialog, type Applied } from "../suggestweek";
+import { RepeatWeekDialog, type Repeated } from "../repeatweek";
 import { ToWatch, WatchAddOnHint } from "../watch";
 import { PUSH_DAYS } from "@/shared/intervalsdoc";
 import { CreateBlockDialog, type BlockApplied } from "../suggestblock";
@@ -51,6 +52,7 @@ type Dialog =
   | { kind: "copyWeek"; weekStart: string }
   | { kind: "target"; week: WeekSummary }
   | { kind: "suggest"; weekStart: string }
+  | { kind: "repeat"; weekStart: string }
   | { kind: "suggestBlock" }
   | { kind: "away"; period: AwayPeriod | null; from: string };
 
@@ -99,6 +101,25 @@ export function Plan() {
     setApplied(null);
     try {
       await api("/plan/next-week/undo", { body: { weekStart, ids, restore: removed } });
+    } catch (err) {
+      setDragError((err as Error).message);
+    }
+    void reload();
+  };
+
+  // "Kopiera veckan" (docs/decisions/fartlek-repeat-week.md): the week and its target go back as they were.
+  const [repeated, setRepeated] = useState<Repeated | null>(null);
+  useEffect(() => {
+    if (!repeated) return;
+    const id = setTimeout(() => setRepeated(null), 10_000);
+    return () => clearTimeout(id);
+  }, [repeated]);
+  const undoRepeated = async () => {
+    if (!repeated) return;
+    const { weekStart, ids, removed, targetBefore } = repeated;
+    setRepeated(null);
+    try {
+      await api("/plan/repeat-week/undo", { body: { weekStart, ids, restore: removed, targetBefore } });
     } catch (err) {
       setDragError((err as Error).message);
     }
@@ -204,6 +225,7 @@ export function Plan() {
               onDrop={onDrop}
               onCopy={() => setDialog({ kind: "copyWeek", weekStart: w.weekStart })}
               onTarget={() => setDialog({ kind: "target", week: w })}
+              onRepeat={() => setDialog({ kind: "repeat", weekStart: w.weekStart })}
               onSuggest={() => setDialog({ kind: "suggest", weekStart: w.weekStart })} /></div>
           ))}
         </div>
@@ -218,7 +240,10 @@ export function Plan() {
       {dialog?.kind === "target" && <TargetDialog week={dialog.week} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void reload(); }} />}
       {dialog?.kind === "suggest" && (
         <SuggestWeekDialog weekStart={dialog.weekStart} onClose={() => setDialog(null)}
-          onApplied={(a) => { setApplied({ ...a, weekStart: dialog.weekStart }); setDialog(null); void reload(); }} />
+          onApplied={(a) => { setRepeated(null); setApplied({ ...a, weekStart: dialog.weekStart }); setDialog(null); void reload(); }} />
+      )}
+      {dialog?.kind === "repeat" && (
+        <RepeatWeekDialog weekStart={dialog.weekStart} onClose={() => setDialog(null)} onApplied={(r) => { setApplied(null); setRepeated(r); setDialog(null); void reload(); }} />
       )}
       {dialog?.kind === "suggestBlock" && (
         <CreateBlockDialog onClose={() => setDialog(null)}
@@ -227,6 +252,7 @@ export function Plan() {
       )}
       {blockApplied && <UndoToast onUndo={() => void undoBlock()}>{t("blk.applied", { from: weekNumber(blockApplied.from), to: weekNumber(addDays(blockApplied.to, -6)) })}</UndoToast>}
       {applied && <UndoToast onUndo={() => void undoApplied()}>{t("next.applied", { week: weekNumber(applied.weekStart) })}</UndoToast>}
+      {repeated && <UndoToast onUndo={() => void undoRepeated()}>{t("next.applied", { week: weekNumber(repeated.weekStart) })}</UndoToast>}
       {parted && <UndoToast onUndo={() => void undoParted()}>{t(parted.gone ? "tri.planner.partedGone" : "tri.planner.parted", { first: workoutName(parted.pair.first), second: workoutName(parted.pair.second) })}</UndoToast>}
     </div>
   );
@@ -398,16 +424,19 @@ function Check({ className, label }: { className: string; label?: string }) {
   );
 }
 
-function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onCopy, onTarget, onSuggest }: {
+function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onCopy, onRepeat, onTarget, onSuggest }: {
   week: PlanWeek; data: PlanData; away: AwayPeriod[] | null | undefined; onAway: (period: AwayPeriod | null, from: string) => void; compact: boolean; month: string | null;
-  onOpen: (w: Workout | null, date: string) => void; onDrop: (e: DragEvent, date: string) => void; onCopy: () => void; onTarget: () => void; onSuggest: () => void;
+  onOpen: (w: Workout | null, date: string) => void; onDrop: (e: DragEvent, date: string) => void; onCopy: () => void; onRepeat: () => void; onTarget: () => void; onSuggest: () => void;
 }) {
   // Any week that isn't over can be suggested (the running week from today on), its planned sessions replaced; race weeks are left alone (shared/nextweek.ts).
   const weekEnd = addDays(week.weekStart, 6);
   const canSuggest = weekEnd > data.today && !week.sessions.some((s) => s.workout.type === "race")
     && !data.races.some((r) => isRunRace(r) && r.date >= week.weekStart && r.date <= weekEnd);
+  // A copy is a whole week, so it is offered until the week has started; an empty one asks for it (docs/decisions/fartlek-repeat-week.md).
+  const canRepeat = week.weekStart >= data.today && !week.sessions.some((s) => s.workout.type === "race") && !data.races.some((r) => r.date >= week.weekStart && r.date <= weekEnd);
   const fmt = useFmt(), { settings } = useSettings();
   const days = Array.from({ length: 7 }, (_, i) => addDays(week.weekStart, i));
+  const empty = canRepeat && !compact && !week.sessions.length && !week.extras.length && days.some((d) => !awayOn(away, d));
   const block = blockOn(week.weekStart, data.blocks);
   const activities: Activity[] = [...week.sessions.flatMap((s) => (s.activity ? [s.activity] : [])), ...week.extras];
   const linked = new Map(week.sessions.filter((s) => s.activity).map((s) => [s.activity!.id, s]));
@@ -431,7 +460,8 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
             <MoreMenu className="h-6 w-6" label={t("plan.weekMenu")} items={[
               ...(canSuggest ? [{ label: t("next.button"), onClick: onSuggest }] : []),
               { label: t("plan.target"), onClick: onTarget },
-              { label: t("common.copy"), onClick: onCopy },
+              ...(canRepeat ? [{ label: t("repeat.menu"), onClick: onRepeat }] : []),
+              { label: t("copyWeek.menu"), onClick: onCopy },
               { label: `${t("away.mark")}…`, onClick: () => onAway(null, week.weekStart) },
             ]} />
           </div>
@@ -476,6 +506,14 @@ function WeekRow({ week, data, away, onAway, compact, month, onOpen, onDrop, onC
           )}
         </div>
       <div className={cn("grid", compact && "md:grid-cols-7")}>
+        {empty && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted px-3 py-3 md:rounded-tr-[var(--radius-card)]">
+            <span className="flex-1 basis-48 text-sm font-medium">{t("repeat.emptyWeek")}</span>
+            <Button onClick={onRepeat}>{t("repeat.button")}</Button>
+            {/* The engine suggests runs only, so with more sports it stays in the week's menu. */}
+            {canSuggest && settings.sports.length === 0 && <Button variant="outline" onClick={onSuggest}>{t("next.button")}</Button>}
+          </div>
+        )}
         {days.map((d) => {
           const sessions = week.sessions.filter((s) => s.workout.date === d);
           const acts = activities.filter((a) => a.date === d);

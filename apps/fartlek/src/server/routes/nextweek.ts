@@ -21,6 +21,7 @@ import { RACE_PHASE, wipOf, type PhaseSeed } from "../../shared/racephase";
 import { parseSteps, plannedFromSteps, stepsText, type WorkoutSteps } from "../../shared/steps";
 import { goalPace } from "../../shared/recovery";
 import { thresholdOn } from "../../shared/threshold";
+import { readCourse } from "../../shared/swimrun";
 import { CROSS_SPORTS, EFFORTS, isTriSport, WORKOUT_STATUSES, WORKOUT_TYPES, type CrossSport, type Discipline, type Effort, type Settings, type TriSport, type Workout } from "../../shared/types";
 import { body, date, num, oneOf, optNum, optStr, router, BadRequest } from "./util";
 
@@ -312,12 +313,15 @@ export function restoreRows(ctx: Ctx, raw: unknown, from: ISODate, to: ISODate) 
     const type = oneOf(w.type, WORKOUT_TYPES, `restore[${i}].type`);
     const sport = type === "cross" && w.sport != null ? oneOf(w.sport, CROSS_SPORTS, `restore[${i}].sport`) : null;
     const focus = w.focus != null ? oneOf(w.focus, FOCUSES, `restore[${i}].focus`) : null;
+    const course = sport === "swimrun" && w.course != null ? readCourse(w.course) : null;
     return {
       id: Number.isInteger(w.id) ? (w.id as number) : undefined,
       // As it was, also a ride saved without an effort: putting back is not planning anew.
-      date: d, type, sport, effort: isTriSport(sport) && w.effort != null ? oneOf(w.effort, EFFORTS, `restore[${i}].effort`) : null,
+      date: d, type, sport, effort: (isTriSport(sport) || sport === "swimrun") && w.effort != null ? oneOf(w.effort, EFFORTS, `restore[${i}].effort`) : null,
       brickOf: Number.isInteger(w.brickOf) ? (w.brickOf as number) : null,
       focus, treadmill: focus === "hills" && w.treadmill === true,
+      // A swimrun's legs: only "Kopiera veckan" replaces one, and undo puts it back whole.
+      course: course && JSON.stringify(course),
       manualActivityId: optStr(w.manualActivityId, `restore[${i}].manualActivityId`, 100), manualUnlinked: w.manualUnlinked === true,
       distanceKm: optNum(w.distanceKm, `restore[${i}].distanceKm`, 0, 500), durationMin: optNum(w.durationMin, `restore[${i}].durationMin`, 0, 1440),
       zone2: w.zone2 === true, notes: optStr(w.notes, `restore[${i}].notes`, 2000),

@@ -127,6 +127,7 @@ export const en = {
   "skip.tired": "tired",
   "skip.other": "other",
 
+  "copyWeek.menu": "Copy to other weeks",
   "copyWeek.title": "Copy week {week}",
   "copyWeek.count": "Number of weeks",
   "copyWeek.to": "Paste starting the week of",
@@ -423,6 +424,7 @@ export const sv: Record<keyof typeof en, string> = {
   "skip.tired": "trött",
   "skip.other": "annat",
 
+  "copyWeek.menu": "Kopiera till andra veckor",
   "copyWeek.title": "Kopiera vecka {week}",
   "copyWeek.count": "Antal veckor",
   "copyWeek.to": "Klistra in med start veckan från",
