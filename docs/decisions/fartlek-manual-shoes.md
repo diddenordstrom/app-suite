@@ -2,11 +2,13 @@
 title: Fartlek shoes are entered by hand and picked per run
 summary: Garmin's personal API gives no gear, so shoes live under Inställningar → Utrustning → Skor, a run gets its pair by picking one or by a default pair, and a pair's km are the km it was given plus the runs from that day on
 type: decision
-status: accepted
-updated: 2026-12-13
+status: superseded
+updated: 2026-12-23
 ---
 
 # Shoes entered by hand
+
+Superseded 2026-12-23 by [equipment for every sport](fartlek-equipment.md): shoes work the same, beside goggles, bikes and things the runner names. The reasons below (why by hand, how km are counted) still hold.
 
 ## Why
 

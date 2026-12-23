@@ -16,7 +16,7 @@ import type { ActivityDetail, ActivityRow } from "../types";
 import { PainPicker, painWordText, type PainValue } from "../painpicker";
 import { RunChanges } from "../reveal";
 import { Curves } from "../curves";
-import { RunShoe } from "../shoecard";
+import { GearChips, GearCounts } from "../gear";
 import { WeatherCard } from "../weatheraddon";
 import { exName, setsText } from "../gymlog";
 import { PlannedCard, stepBands } from "../stepresults";
@@ -161,10 +161,10 @@ export function ActivityPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <ActivityHeader name={head.name} morph={morph} sub={sub}>
-          {data && (data.race || a?.isRun) && (
+          {data && (data.race || data.gear) && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {data.race && <RaceBadge race={data.race} />}
-              {a?.isRun && <RunShoe activityId={a.id} shoe={data.shoe} onChange={reload} />}
+              {data.gear && <GearChips activityId={data.activity.id} gear={data.gear} onChange={reload} />}
             </div>
           )}
         </ActivityHeader>
@@ -175,6 +175,7 @@ export function ActivityPage() {
         )}
       </header>
       {data && isManual && <ManualNote id={id} />}
+      {data?.gear && <GearCounts gear={data.gear} />}
       {data ? <ActivityBody data={data} reload={reload} flagError={flag.error} /> : <ActivitySkeleton header={false} />}
     </div>
   );

@@ -11,7 +11,7 @@ import { listSessions } from "./gym";
 import { addDays, type ISODate } from "../shared/dates";
 import { ctxFor } from "./analysis";
 import { ensureEfforts, listDistanceEfforts } from "./efforts";
-import { shoeIns } from "./shoes";
+import { shoeIns } from "./gear";
 import { easyShareOf } from "../shared/bands";
 import { runKcal, weightOn } from "../shared/kcal";
 import { r1 } from "../shared/num";
