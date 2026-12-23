@@ -1,8 +1,9 @@
 import { Badge } from "./ui";
 import type { MonthStatus, SessionOutcome, WeekStatus } from "@/shared/compliance";
 import { countsAsEasy } from "@/shared/zones";
-import type { Block, Workout } from "@/shared/types";
-import { fmtDuration } from "@/shared/format";
+import { isTriSport, type Block, type Effort, type TriSport, type Workout } from "@/shared/types";
+import { effortOf } from "@/shared/sports";
+import { fmtDuration, fmtMetres, fmtPlanMin } from "@/shared/format";
 import { toDate } from "@/shared/dates";
 import type { Countdown } from "@/shared/recovery";
 import { locale, t, tn, type MsgKey } from "./i18n";
@@ -44,7 +45,15 @@ export const blockName = (b: Pick<Block, "name" | "kind">) => b.name || t(`block
 /** A base-rotation session (tempo, fartlek, hills) is stored as a threshold workout with a focus; it is named and explained as itself. */
 const rotated = (w: Partial<Pick<Workout, "type" | "focus">>) => w.type === "threshold" && (w.focus === "tempo" || w.focus === "fartlek" || w.focus === "hills") ? w.focus : null;
 
-export function workoutName(w: Pick<Workout, "type" | "zone2" | "sport"> & Partial<Pick<Workout, "focus">>): string {
+/** A planned ride or swim that says what it is ("Cykel tröskel"); null for everything else, which looks as it always did. */
+export function sportSession(w: Pick<Workout, "type" | "sport" | "effort">): { sport: TriSport; effort: Effort } | null {
+  const effort = effortOf(w);
+  return effort && isTriSport(w.sport) ? { sport: w.sport, effort } : null;
+}
+
+export function workoutName(w: Pick<Workout, "type" | "zone2" | "sport" | "effort"> & Partial<Pick<Workout, "focus">>): string {
+  const ride = sportSession(w);
+  if (ride) return t(`tri.session.${ride.sport}.${ride.effort}`);
   if (w.type === "cross" && w.sport && w.sport !== "other") return t(`sport.${w.sport}`);
   const focus = rotated(w);
   if (focus) return t(`workout.${focus}`);
@@ -58,6 +67,14 @@ export function workoutWhy(w: Pick<Workout, "type"> & Partial<Pick<Workout, "foc
 
 export function workoutText(w: Workout, dist: (km: number) => string): string {
   const parts = [workoutName(w)];
+  const ride = sportSession(w);
+  if (ride) {
+    // One amount, the sport's own: a swim in metres, a ride in time. The other only when it is all there is.
+    const time = w.durationMin != null ? fmtPlanMin(w.durationMin) : null, km = w.distanceKm;
+    const far = km == null ? null : ride.sport === "swim" ? fmtMetres(km * 1000, locale) : dist(km);
+    const amount = ride.sport === "swim" ? far ?? time : time ?? far;
+    return amount ? `${parts[0]} · ${amount}` : parts[0];
+  }
   if (w.distanceKm != null) parts.push(dist(w.distanceKm));
   if (w.durationMin != null) parts.push(fmtDuration(w.durationMin * 60));
   return parts.join(" · ");

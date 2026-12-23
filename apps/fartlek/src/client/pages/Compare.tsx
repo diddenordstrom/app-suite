@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { isRunRace } from "@/shared/sports";
+import { useSearchParams } from "react-router-dom";
+import { BackArrow } from "../pagetitle";
 import { api, useAction, useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
 import { BusyButton, Button, Card, ErrorText, Field, Input, Select, cn } from "../ui";
@@ -34,7 +36,7 @@ export function Compare() {
   const races = useApi<Race[]>("/races");
   const away = useApi<AwayPeriod[]>("/away");
   const asked = Number(params.get("race")) || null;
-  const race = (races.data ?? []).find((r) => (asked ? r.id === asked : r.priority === "A" && r.date >= today)) ?? null;
+  const race = (races.data ?? []).find((r) => isRunRace(r) && (asked ? r.id === asked : r.priority === "A" && r.date >= today)) ?? null;
   const nextMonday = weekStartOf(addDays(today, 7), "monday");
   const fresh = (kind: Kind): Variant => {
     // One more run day: the first free day in the week's order that isn't the day before the long run.
@@ -58,8 +60,7 @@ export function Compare() {
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <header className="space-y-1">
-        <Link to="/plan" className="text-sm text-muted-foreground hover:underline">← {t("nav.plan")}</Link>
-        <h1 className="text-2xl font-semibold">{t("cmp.title")}</h1>
+        <div className="-ml-2.5 flex items-center gap-1"><BackArrow to="/plan" label={t("nav.plan")} /><h1 className="text-2xl font-semibold">{t("cmp.title")}</h1></div>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {race ? t("cmp.intro", { race: `${race.name} (${fmtDay(race.date, { day: "numeric", month: "short", year: "numeric" })})` }) : races.data && t("cmp.noRace")}
         </p>

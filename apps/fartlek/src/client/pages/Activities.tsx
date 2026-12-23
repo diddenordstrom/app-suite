@@ -1,3 +1,4 @@
+import { BackArrow } from "../pagetitle";
 import { SameSessionCard } from "../samesession";
 import { RaceBadge, RaceQuestion } from "../raceresults";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -19,13 +20,19 @@ import { RunShoe } from "../shoecard";
 import { WeatherCard } from "../weatheraddon";
 import { exName, setsText } from "../gymlog";
 import { PlannedCard, stepBands } from "../stepresults";
-import { fmtClock, fmtDuration, fmtNum, toUserDist } from "@/shared/format";
+import { fmtClock, fmtDuration, fmtNum, fmtPlanMin, toUserDist } from "@/shared/format";
 import { distanceName, durationLabel } from "../perf";
 import { EASY_MIN, countsAsEasy } from "@/shared/zones";
 import type { PainEntry } from "@/shared/types";
 import { DRIFT, type ActivityLog } from "@/shared/activitylog";
 import { SPORT_FACTORS, type ActivityLoad } from "@/shared/load";
-import { activityIconKey, TypeTile } from "../typeicon";
+import { activityIconKey, SPORT_ICON, TypeTile } from "../typeicon";
+import { BrickRow } from "../sportdetail";
+import { RideDetail } from "./RideDetail";
+import { SwimDetail } from "./SwimDetail";
+import { disciplineOf } from "@/shared/sports";
+import { isOpenWater } from "@/shared/sportload";
+import { isTriSport, type TriSport } from "@/shared/types";
 import { ActivityLink, ActivityTitle, morphStyle, useActivityMorph, type ActivityHint } from "../transitions";
 
 /** How the load was measured, and for other sports how much of it counts towards fitness and fatigue. */
@@ -72,6 +79,9 @@ export function Activities() {
     });
   });
   const [logging, setLogging] = useState(false);
+  const { settings } = useSettings();
+  /** The bike or the pool while it is on: such a row has the sport's own icon and amounts. */
+  const own = (a: ActivityRow): TriSport | null => { const d = a.isRun ? null : disciplineOf(a.typeKey); return isTriSport(d) && settings.sports.includes(d) ? d : null; };
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -88,20 +98,22 @@ export function Activities() {
       {items.length > 0 && (
         <Card className="p-0">
           <ul className="divide-y divide-border">
-            {items.map((a) => (
+            {items.map((a) => { const sport = own(a); return (
               <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_auto]">
                 <ActivityLink id={a.id} hint={{ name: a.name, date: a.date, typeKey: a.typeKey }} morph={false}
                   className="press flex min-w-0 basis-full items-center gap-3 hover:underline sm:basis-auto">
-                  <TypeTile icon={activityIconKey(a, a.planned)} />
+                  <TypeTile icon={sport ? SPORT_ICON[sport] : activityIconKey(a, a.planned)} />
                   <div className="min-w-0">
                     <ActivityTitle id={a.id} className="w-fit max-w-full truncate font-medium">{a.name}</ActivityTitle>
-                    <div className="text-xs text-muted-foreground">{fmtDay(a.date)} · {activityTypeName(a.typeKey)}</div>
+                    <div className="text-xs text-muted-foreground">{fmtDay(a.date)} · {activityTypeName(a.typeKey)}{a.detail && ` · ${t(`tri.activities.list.${a.detail}`)}`}</div>
                   </div>
                 </ActivityLink>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-12 tabular-nums sm:col-start-2 sm:row-start-1 sm:pl-0">
                   {a.isRun && <span className="text-right sm:w-16">{fmt.dist(a.distanceM / 1000)}</span>}
-                  <span className="text-right text-muted-foreground sm:w-12">{fmtDuration(a.durationS)}</span>
+                  {sport && a.distanceM > 0 && <span className="whitespace-nowrap text-right sm:w-16">{sport === "swim" ? (isOpenWater(a.typeKey) ? t("tri.activities.about", { v: fmt.metres(a.distanceM) }) : fmt.metres(a.distanceM)) : fmt.dist(a.distanceM / 1000)}</span>}
+                  <span className="text-right text-muted-foreground sm:w-12 whitespace-nowrap">{settings.sports.length ? fmtPlanMin(a.durationS / 60) : fmtDuration(a.durationS)}</span>
                   {a.isRun && <span className="text-right text-muted-foreground sm:w-20">{fmt.pace(a.durationS / (a.distanceM / 1000))}</span>}
+                  {sport && <span className="whitespace-nowrap text-right text-muted-foreground empty:hidden sm:w-20 sm:empty:block">{sport === "bike" ? (a.avgPower != null ? fmt.watts(a.avgPower) : "") : a.distanceM > 0 && !isOpenWater(a.typeKey) ? fmt.pace100((a.swimS || a.durationS) / (a.distanceM / 100)) : ""}</span>}
                   <span className="whitespace-nowrap text-right text-muted-foreground sm:w-14">{a.avgHr ? `${Math.round(a.avgHr)} bpm` : ""}</span>
                 </div>
                 {/* On a wide screen the badges sit under the name, so the name keeps the room instead of being cut short. */}
@@ -114,7 +126,7 @@ export function Activities() {
                   {a.isRun && a.thresholdFlag && <Badge>{t("threshold.title")} ✓</Badge>}
                 </div>
               </li>
-            ))}
+            ); })}
           </ul>
         </Card>
       )}
@@ -219,6 +231,12 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
   const lapElev = data.laps.some((l) => l.elevGain != null || l.elevLoss != null);
   const hasIntervals = data.laps.some((l) => l.isInterval);
 
+  const log = (
+    <Card>
+      <CardTitle>{t("log.title")}</CardTitle>
+      <LogForm key={`${a.id}:${JSON.stringify(data.log)}`} activityId={a.id} log={data.log} metrics={data.logMetrics} onSaved={reload} />
+    </Card>
+  );
   const [params, setParams] = useSearchParams();
   const mark = effortMark(data, params.get("hl"), (m) => fmt.dist(m / 1000, 2));
   // Coming from a best-effort link the curves are what was asked for, and on a planned run they sit far down the page.
@@ -230,6 +248,11 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
   const easyVerdict = a.isRun && !a.thresholdFlag && score != null
     ? { yes: countsAsEasy(score), pct: Math.round(score * 100), where: t("easy.inZones12") }
     : null;
+
+  // A ride or a swim of a sport that is on has a page of its own.
+  const own = data.sport;
+  if (own?.ride) return <RideDetail data={data} detail={{ ...own, ride: own.ride }} reload={reload} log={log} />;
+  if (own?.swim) return <SwimDetail data={data} detail={{ ...own, swim: own.swim }} reload={reload} log={log} />;
 
   return (
     <>
@@ -266,6 +289,7 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
 
       {data.weather && <WeatherCard w={data.weather} />}
 
+      {data.brick && <BrickRow brick={data.brick} />}
       {data.planned?.match && (
         <PlannedCard activityId={a.id} planned={data.planned} lapStarts={data.laps.map((l) => l.startS ?? null)} onChange={reload} />
       )}
@@ -360,10 +384,7 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
         </Card>
       )}
 
-      <Card>
-        <CardTitle>{t("log.title")}</CardTitle>
-        <LogForm key={`${a.id}:${JSON.stringify(data.log)}`} activityId={a.id} log={data.log} metrics={data.logMetrics} onSaved={reload} />
-      </Card>
+      {log}
 
       {data.durability && (
         <Card>
@@ -405,8 +426,10 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
 function ActivityHeader({ name, sub, morph, children }: { name: string; sub: string; morph: boolean; children?: ReactNode }) {
   return (
     <div>
-      <Link to="/activities" viewTransition className="text-sm text-muted-foreground hover:underline">← {t("nav.activities")}</Link>
-      <h1 className="w-fit text-2xl font-semibold" style={morphStyle(morph)}>{name}</h1>
+      <div className="-ml-2.5 flex items-center gap-1">
+        <BackArrow to="/activities" label={t("nav.activities")} />
+        <h1 className="w-fit min-w-0 break-words text-2xl font-semibold" style={morphStyle(morph)}>{name}</h1>
+      </div>
       <p className="text-sm text-muted-foreground">{sub}</p>
       {children}
     </div>

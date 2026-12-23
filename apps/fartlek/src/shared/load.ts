@@ -1,7 +1,10 @@
 import { range, type ISODate } from "./dates";
 import { plannedKmOf } from "./compliance";
-import { crossSportOf, isRunType, isStrengthType, type Activity, type CrossSport, type Threshold, type Workout, type WorkoutType } from "./types";
+import { crossSportOf, isRunType, isStrengthType, type Activity, type CrossSport, type Discipline, type SportThreshold, type Threshold, type TriSport, type Workout, type WorkoutType } from "./types";
+import { disciplineOf, effortOf, EFFORT_IF, workoutDiscipline, ZONE_IF } from "./sports";
+import { BIKE_KMH_DEFAULT, bikeLoad, isOpenWater, plannedBikeLoad, plannedSwimLoad, swimHourly, swimLoad, SWIM_PACE_DEFAULT, type SportRef } from "./sportload";
 import type { ZoneSecs } from "./zones";
+import { stepMetres, stepSecs } from "./sportsteps";
 import { flattenSteps, type StepTarget, type WorkoutSteps } from "./steps";
 import { trustedRatio } from "./gap";
 import { r1 } from "./num";
@@ -24,14 +27,15 @@ const NO_PACE_TYPES = ["trail_running", "treadmill_running", "indoor_running", "
  * (`rpeIntensity`), so a run logged by hand without a watch still counts for what it was
  * (docs/decisions/fartlek-light-mode.md). Only without that too does the duration fallback apply.
  */
-export type LoadMethod = "rTSS" | "hrTSS" | "pTSS" | "sRPE" | "duration";
+export type LoadMethod = "rTSS" | "hrTSS" | "pTSS" | "sTSS" | "sRPE" | "duration";
 /** How a day's load feeds fitness (CTL) and fatigue (ATL); the two differ for other sports. */
 export interface DayLoad { fitness: number; fatigue: number }
 /**
  * `load` is the activity's own load; `fitness` and `fatigue` are what it adds to the two after its sport's factors.
- * `gap`: rTSS was judged on grade-adjusted pace.
+ * `gap`: rTSS was judged on grade-adjusted pace. `rough`: a swim's pace was judged on something shaky, the distance of open water or a
+ * time that has the rests at the wall in it.
  */
-export interface ActivityLoad extends DayLoad { load: number; method: LoadMethod; sport: Sport; gap?: boolean }
+export interface ActivityLoad extends DayLoad { load: number; method: LoadMethod; sport: Sport; gap?: boolean; rough?: "openWater" | "rests" }
 
 /**
  * How much of each sport's load counts towards a runner's fitness and fatigue. Other sports build the engine but
@@ -44,6 +48,7 @@ export interface ActivityLoad extends DayLoad { load: number; method: LoadMethod
 export const SPORT_FACTORS = {
   run: { fitness: 1, fatigue: 1 },
   bike: { fitness: 0.7, fatigue: 0.7 },
+  swim: { fitness: 0.7, fatigue: 0.7 },
   hike: { fitness: 0.5, fatigue: 0.7 },
   walk: { fitness: 0, fatigue: 0.3 },
   mobility: { fitness: 0, fatigue: 0 },
@@ -61,6 +66,9 @@ export function sportOf(typeKey: string): Sport {
   if (/cycl|bik|ride/.test(typeKey)) return "bike";
   return "other";
 }
+
+/** The sport an activity's load is counted in: `sportOf`, with swimming on its own. Its factors are "other"'s, so no number moves. */
+export const loadSportOf = (typeKey: string): Sport => (disciplineOf(typeKey) === "swim" ? "swim" : sportOf(typeKey));
 
 /** A gym session's load per hour, whatever the heart rate (it says little in the gym); a planned one has the same. */
 export const STRENGTH_PER_HOUR = 30;
@@ -81,12 +89,27 @@ export function hrIntensity(hr: number, thresholdHr: number, restingHr: number |
 /** Intensity (share of threshold) of a session RPE 0–10: 3 easy ≈ 0.68, 5 steady ≈ 0.80, 8 threshold ≈ 0.98, 10 = 1.1. */
 export const rpeIntensity = (rpe: number) => 0.5 + 0.06 * Math.min(Math.max(rpe, 0), 10);
 
+type LoadInput = Pick<Activity, "typeKey" | "isRun" | "distanceM" | "durationS" | "avgHr" | "gapRatio" | "avgPower" | "normPower" | "swimS"> & { rpe?: number | null };
+
+/** A ride against FTP or a swim against CSS; null when the threshold or what it is compared with is missing. */
+function sportScore(a: LoadInput, s: SportThreshold | null): { load: number; method: LoadMethod; rough?: ActivityLoad["rough"] } | null {
+  const d = a.isRun ? null : disciplineOf(a.typeKey), watts = a.normPower ?? a.avgPower;
+  if (d === "bike" && s?.ftp && watts) return { load: bikeLoad(a.durationS, watts, s.ftp), method: "pTSS" };
+  if (d !== "swim" || !s?.css || !(a.distanceM > 0) || !(a.durationS > 0)) return null;
+  const rough = isOpenWater(a.typeKey) ? "openWater" : a.swimS ? null : "rests";
+  return { load: swimLoad(a.swimS || a.durationS, a.distanceM, s.css), method: "sTSS", ...(rough ? { rough } : {}) };
+}
+
+/**
+ * `bySport`: the bike's or the pool's threshold on the activity's day, for a sport that is turned on. A ride with power is then judged
+ * against FTP and a swim against CSS, else heart rate against the sport's own threshold heart rate. Without any of them, and for every
+ * other sport, the load is worked out as it always was.
+ */
 export function activityLoad(
-  a: Pick<Activity, "typeKey" | "isRun" | "distanceM" | "durationS" | "avgHr" | "gapRatio"> & { rpe?: number | null },
-  t: Threshold | null, restingHr: number | null = null,
+  a: LoadInput, t: Threshold | null, restingHr: number | null = null, bySport: { threshold: SportThreshold | null } | null = null,
 ): ActivityLoad {
   const hours = a.durationS / 3600;
-  const sport: Sport = a.isRun ? "run" : sportOf(a.typeKey);
+  const sport: Sport = a.isRun ? "run" : loadSportOf(a.typeKey);
   const out = (load: number, method: LoadMethod): ActivityLoad => {
     const l = split(load, sport);
     return { load, method, sport, fitness: Math.round(l.fitness), fatigue: Math.round(l.fatigue) };
@@ -97,7 +120,10 @@ export function activityLoad(
     const pace = a.durationS / ((a.distanceM * (r ?? 1)) / 1000);
     return { ...out(Math.round(tss(hours, t.paceSecPerKm / pace)), "rTSS"), ...(r != null ? { gap: true } : {}) };
   }
-  if (a.avgHr && t?.hr) return out(Math.round(tss(hours, hrIntensity(a.avgHr, t.hr, restingHr))), "hrTSS");
+  const own = sportScore(a, bySport?.threshold ?? null), thresholdHr = (!a.isRun && bySport?.threshold?.hr) || t?.hr;
+  // Open water goes by heart rate first: its distance is the shakiest number a watch gives.
+  if (own && !(own.rough === "openWater" && a.avgHr && thresholdHr)) return { ...out(own.load, own.method), ...(own.rough ? { rough: own.rough } : {}) };
+  if (a.avgHr && thresholdHr) return out(Math.round(tss(hours, hrIntensity(a.avgHr, thresholdHr, restingHr))), "hrTSS");
   if (a.rpe != null) return out(Math.round(tss(hours, rpeIntensity(a.rpe))), "sRPE");
   return out(Math.round(hours * (a.isRun ? 55 : 40)), "duration");
 }
@@ -118,8 +144,34 @@ export const FALLBACK_THRESHOLD_PACE = 300;
 /** Intensity (share of threshold) a planned session of each type is loaded at; `cross` also loads the weekly other-sports habit. */
 export const PLAN_IF: Record<WorkoutType, number> = { easy: 0.72, long: 0.75, threshold: 0.9, intervals: 0.92, race: 1.0, fartlek: 0.88, cross: 0.6, strength: 0.55, rest: 0 };
 
-/** Intensity of one step's target relative to threshold (1.0 = threshold), for planned load. */
-export function stepIntensity(target: StepTarget | null, t: Threshold | null): number {
+/** A ride's or swim's step as a share of FTP (power) or CSS (speed); a target that needs a number nobody has set reads as easy. */
+function sportStepIntensity(target: StepTarget | null, sport: TriSport, ref: SportRef | null): number {
+  const easy = EFFORT_IF[sport].easy;
+  switch (target?.kind) {
+    case "rest": return 0;
+    case "jog": return ZONE_IF[sport][0];
+    case "threshold": return 1.0;
+    case "sub": return 0.96;
+    case "strides": return 1.1;
+    case "zone": return ZONE_IF[sport][target.zone - 1] ?? easy;
+    case "pct": return target.pct / 100;
+    case "ftp": return (target.lo + target.hi) / 200;
+    case "watts": return ref?.ftp ? (target.lo + target.hi) / 2 / ref.ftp : easy;
+    case "css": return ref?.css ? ref.css / (ref.css + (target.lo + target.hi) / 2) : 1.0;
+    case "pace100": return ref?.css ? ref.css / target.sec : easy;
+    case "hr": {
+      if (!ref?.hr) return easy;
+      const i = hrIntensity(target.bpm, ref.hr, null);
+      // Heart rate gives a load squared: the swim speed that is worth the same, cubed.
+      return sport === "swim" ? i ** (2 / 3) : i;
+    }
+    default: return easy;
+  }
+}
+
+/** Intensity of one step's target relative to threshold (1.0 = threshold), for planned load. `ref`: the sport's own threshold, on a ride or swim. */
+export function stepIntensity(target: StepTarget | null, t: Threshold | null, sport: Discipline = "run", ref: SportRef | null = null): number {
+  if (sport !== "run") return sportStepIntensity(target, sport, ref);
   switch (target?.kind) {
     case "jog": return 0.65;
     case "threshold": return 1.0;
@@ -134,7 +186,8 @@ export function stepIntensity(target: StepTarget | null, t: Threshold | null): n
 }
 
 /** Load of a structured workout, step by step: warm-up and jog at their own intensity, reps at theirs. */
-export function stepsLoad(s: WorkoutSteps, t: Threshold | null): number {
+export function stepsLoad(s: WorkoutSteps, t: Threshold | null, sport: Discipline = "run", ref: SportRef | null = null): number {
+  if (sport !== "run") return sportStepsLoad(s, sport, ref);
   const thrPace = t?.paceSecPerKm ?? FALLBACK_THRESHOLD_PACE;
   let load = 0;
   for (const f of flattenSteps(s)) {
@@ -145,12 +198,44 @@ export function stepsLoad(s: WorkoutSteps, t: Threshold | null): number {
   return Math.round(load);
 }
 
-/** A planned workout as the load needs it; `sport` only matters for a cross session (yoga carries none). */
-export type PlannedLoadInput = Pick<Workout, "type" | "status" | "distanceKm" | "durationMin" | "steps"> & { sport?: CrossSport | null };
+/** A ride's or swim's steps: a timed one is time in the saddle or in the water, the rests at the wall being steps of their own. */
+function sportStepsLoad(s: WorkoutSteps, sport: TriSport, ref: SportRef | null): number {
+  let load = 0;
+  for (const { def } of flattenSteps(s)) {
+    const intensity = sportStepIntensity(def.target, sport, ref);
+    if (intensity <= 0) continue; // standing still
+    const km = (stepMetres(def) ?? 0) / 1000, secs = stepSecs(def);
+    const hours = secs != null ? secs / 3600 : sport === "bike" ? km / BIKE_KMH_DEFAULT : (km * 10 * (ref?.css ? ref.css / intensity : SWIM_PACE_DEFAULT)) / 3600;
+    load += sport === "bike" ? tss(hours, intensity) : hours * swimHourly(intensity) * 100;
+  }
+  return Math.round(load);
+}
+
+/** A planned workout as the load needs it; `sport` and `effort` only matter for a cross session (yoga carries none). */
+export type PlannedLoadInput = Pick<Workout, "type" | "status" | "distanceKm" | "durationMin" | "steps" | "effort"> & { sport?: CrossSport | null };
+/** The bike's and the pool's thresholds a plan is judged on (server/analysis.ts `sportRefsOn`); a sport that is off or has none is missing or null. */
+export type SportRefs = Partial<Record<TriSport, SportRef | null>>;
+
+/**
+ * A planned ride or swim that says what it is. Without FTP or CSS it is loaded as any other cross session, on its time. Null for a session that says nothing: that one is counted as before there were sports.
+ */
+function plannedSportLoad(w: PlannedLoadInput, refs: SportRefs): number | null {
+  const sport = workoutDiscipline({ type: w.type, sport: w.sport ?? null }), effort = effortOf({ type: w.type, sport: w.sport ?? null, effort: w.effort });
+  if (!sport || sport === "run" || !(effort || w.steps)) return null;
+  const ref = refs[sport] ?? null, km = w.distanceKm ?? 0;
+  if (sport === "bike") {
+    const hours = w.durationMin != null ? w.durationMin / 60 : km / BIKE_KMH_DEFAULT;
+    return !ref?.ftp ? Math.round(tss(hours, PLAN_IF.cross)) : w.steps ? sportStepsLoad(w.steps, sport, ref) : plannedBikeLoad(hours, effort!);
+  }
+  const hours = w.durationMin != null ? w.durationMin / 60 : (km * 10 * SWIM_PACE_DEFAULT) / 3600;
+  return !ref?.css ? Math.round(tss(hours, PLAN_IF.cross)) : w.steps ? sportStepsLoad(w.steps, sport, ref) : plannedSwimLoad(w, effort!, ref.css);
+}
 
 /** Expected load of a planned workout, for projecting fitness to race day. A workout with steps is loaded per step. */
-export function plannedLoad(w: PlannedLoadInput, t: Threshold | null): number {
+export function plannedLoad(w: PlannedLoadInput, t: Threshold | null, refs: SportRefs = {}): number {
   if (w.type === "rest" || w.status === "dropped" || (w.type === "cross" && w.sport === "yoga")) return 0;
+  const own = plannedSportLoad(w, refs);
+  if (own != null) return own;
   if (w.steps) return stepsLoad(w.steps, t);
   if (w.type === "strength") return Math.round(((w.durationMin ?? 60) / 60) * STRENGTH_PER_HOUR);
   const intensity = PLAN_IF[w.type];
@@ -162,8 +247,8 @@ export function plannedLoad(w: PlannedLoadInput, t: Threshold | null): number {
 const WORKOUT_SPORT: Partial<Record<WorkoutType, Sport>> = { cross: "other", strength: "strength" };
 
 /** A planned workout's load split into fitness and fatigue by its sport (cross-training as "other"). */
-export function plannedDayLoad(w: PlannedLoadInput, t: Threshold | null): DayLoad {
-  return split(plannedLoad(w, t), WORKOUT_SPORT[w.type] ?? "run");
+export function plannedDayLoad(w: PlannedLoadInput, t: Threshold | null, refs: SportRefs = {}): DayLoad {
+  return split(plannedLoad(w, t, refs), WORKOUT_SPORT[w.type] ?? "run");
 }
 
 export const NO_LOAD: DayLoad = { fitness: 0, fatigue: 0 };

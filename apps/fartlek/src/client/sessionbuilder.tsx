@@ -1,23 +1,24 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { stepsLoad } from "../shared/load";
 import {
-  addItem, amountOf, bandOf, choiceOf, duplicateItem, moveItem, MP_PCT, paceText, profile, qualityMin, readPace, refsThreshold,
-  removeItem, setItem, TARGET_CHOICES, TEMPLATES, targetValue, withAmount, withTarget,
-  type AmountUnit, type Band, type NewItem, type Segment, type TargetChoice, type TemplateId,
+  addItem, amountOf, bandOf, choiceOf, duplicateItem, moveItem, MP_PCT, paceText, profile, qualityMin, readPace, readPace100, refsThreshold,
+  removeItem, setItem, SPORT_CHOICES, SPORT_REST_CHOICES, SPORT_TEMPLATES, TARGET_CHOICES, TEMPLATES, targetValue, withAmount, withRange, withTarget,
+  type AmountUnit, type NewItem, type Segment, type TargetChoice, type TemplateId,
 } from "../shared/stepedit";
 import {
-  flattenSteps, resolveTarget, stepsText, stepTotals, withJudge, withStrides,
+  amountText, flattenSteps, resolveTarget, stepsText, stepTotals, withJudge, withStrides,
   type Judge, type StepDef, type StepItem, type StepRefs, type StepRole, type WorkoutSteps,
 } from "../shared/steps";
 import { stepsKm, stridesRunKm, type SuggestItem } from "../shared/nextweek";
 import { parseSteps } from "../shared/steps";
-import type { WorkoutType } from "../shared/types";
+import type { Discipline, Effort, WorkoutType } from "../shared/types";
 import { TYPE_COLOR } from "./bits";
 import { TypeIcon, workoutIconKey } from "./typeicon";
 import { api, useApi } from "./http";
 import { lang, t, tm, type MsgKey } from "./i18n";
 import { useFmt } from "./prefs";
-import { useParsedSteps } from "./steps";
+import { stepRows } from "../shared/steprows";
+import { BAND_COLOR, stepRowText, useParsedSteps } from "./steps";
 import { Button, Dialog, DialogActions, Input, Textarea, cn } from "./ui";
 
 /*
@@ -30,12 +31,13 @@ import { Button, Dialog, DialogActions, Input, Textarea, cn } from "./ui";
 
 const stepLang = lang === "sv" ? "sv" : "en";
 
-const BAND_COLOR: Record<Band, string> = {
-  jog: "var(--border)", easy: "var(--type-easy)", steady: "var(--type-steady)", hard: "var(--type-threshold)", fast: "var(--type-intervals)",
-};
 const ROLE_KEY: Record<StepRole, MsgKey> = {
   warmup: "steps.role.warmup", run: "steps.role.run", work: "steps.role.work", recovery: "steps.role.recovery", cooldown: "steps.role.cooldown",
 };
+
+/** Targets only a ride or a swim has are named in their own dictionary. */
+const SPORT_TARGET: Partial<Record<TargetChoice, MsgKey>> = { ftp: "tri.sessions.t.ftp", watts: "tri.sessions.t.watts", css: "tri.sessions.t.css", pace100: "tri.sessions.t.pace100", rest: "tri.sessions.t.rest" };
+const targetName = (c: TargetChoice) => t(SPORT_TARGET[c] ?? (`builder.t.${c}` as MsgKey));
 
 /** `57 min`, `1 h 25 min`: a planned length, not a clock time. */
 export function minutesText(min: number): string {
@@ -60,12 +62,12 @@ function useNarrow(): boolean {
 /* ---------- Profile bar ---------- */
 
 /** The session's shape: width by time, height by intensity. */
-function ProfileBars({ segs, className, height }: { segs: Segment[]; className?: string; height: number }) {
+function ProfileBars({ segs, className, height, sport }: { segs: Segment[]; className?: string; height: number; sport: Discipline }) {
   return (
     <div aria-hidden className={cn("flex items-end gap-px", className)} style={{ height }}>
       {segs.map((s, i) => (
         <span key={i} className="block rounded-t-[3px]" style={{
-          flex: `${Math.max(s.min, 0.4)} 1 0`, background: BAND_COLOR[bandOf(s.intensity, s.target)],
+          flex: `${Math.max(s.min, 0.4)} 1 0`, background: BAND_COLOR[bandOf(s.intensity, s.target, sport)],
           height: `${Math.round(Math.min(1, Math.max(0.16, (s.intensity - 0.5) / 0.6)) * 100)}%`,
         }} />
       ))}
@@ -75,22 +77,23 @@ function ProfileBars({ segs, className, height }: { segs: Segment[]; className?:
 
 /* ---------- Small inputs that keep a draft while typing ---------- */
 
-function NumberInput({ value, onCommit, label, className, decimals = true, min = 0 }: {
-  value: number; onCommit: (n: number) => void; label: string; className?: string; decimals?: boolean; min?: number;
+const numberText = (n: number, signed: boolean) => `${signed && n > 0 ? "+" : ""}${stepLang === "sv" ? String(n).replace(".", ",") : n}`;
+
+function NumberInput({ value, onCommit, label, className, decimals = true, min = 0, signed = false }: {
+  value: number; onCommit: (n: number) => void; label: string; className?: string; decimals?: boolean; min?: number; signed?: boolean;
 }) {
-  const show = (n: number) => (stepLang === "sv" ? String(n).replace(".", ",") : String(n));
-  const [draft, setDraft] = useState(show(value));
+  const [draft, setDraft] = useState(numberText(value, signed));
   // Don't overwrite what is being typed ("1," on the way to "1,5") with the committed value.
   const focused = useRef(false);
-  useEffect(() => { if (!focused.current) setDraft(show(value)); }, [value]);
+  useEffect(() => { if (!focused.current) setDraft(numberText(value, signed)); }, [value, signed]);
   const commit = (s: string) => {
-    const n = Number(s.replace(",", "."));
-    if (Number.isFinite(n) && n > min && (decimals || Number.isInteger(n))) onCommit(n);
+    const n = Number(s.replace(",", ".").replace("−", "-"));
+    if (s.trim() && Number.isFinite(n) && n > min && (decimals || Number.isInteger(n))) onCommit(n);
   };
   return (
-    <Input inputMode={decimals ? "decimal" : "numeric"} aria-label={label} value={draft}
+    <Input inputMode={signed ? "text" : decimals ? "decimal" : "numeric"} aria-label={label} value={draft}
       onFocus={() => { focused.current = true; }} onChange={(e) => { setDraft(e.target.value); commit(e.target.value); }}
-      onBlur={() => { focused.current = false; setDraft(show(value)); }}
+      onBlur={() => { focused.current = false; setDraft(numberText(value, signed)); }}
       className={cn("h-9 text-right tabular-nums", className)} />
   );
 }
@@ -108,23 +111,39 @@ function PaceInput({ secPerKm, onCommit, label }: { secPerKm: number; onCommit: 
   );
 }
 
+/** A swim's pace, typed per 100 m. */
+function Pace100Input({ sec, onCommit, label }: { sec: number; onCommit: (s: number) => void; label: string }) {
+  const [draft, setDraft] = useState(paceText(sec, "metric"));
+  const focused = useRef(false);
+  useEffect(() => { if (!focused.current) setDraft(paceText(sec, "metric")); }, [sec]);
+  return (
+    <Input aria-label={label} value={draft} placeholder="1:52" title={t("tri.sessions.paceHint")}
+      onChange={(e) => { setDraft(e.target.value); const s = readPace100(e.target.value); if (s) onCommit(s); }}
+      onFocus={() => { focused.current = true; }} onBlur={() => { focused.current = false; setDraft(paceText(sec, "metric")); }}
+      className="h-9 w-20 text-right tabular-nums" />
+  );
+}
+
 const selectCls = "h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 
 /* ---------- One step's fields: amount, unit, intensity, target value ---------- */
 
-function AmountFields({ def, onChange, n, rest = false }: { def: StepDef; onChange: (d: StepDef) => void; n: number; rest?: boolean }) {
+/** The units each sport is planned in, its usual one first. */
+const UNITS: Record<Discipline, AmountUnit[]> = { run: ["dist", "m", "min", "s"], bike: ["min", "s", "dist"], swim: ["m", "s", "min"] };
+
+function AmountFields({ def, onChange, n, rest = false, sport }: { def: StepDef; onChange: (d: StepDef) => void; n: number; rest?: boolean; sport: Discipline }) {
   const fmt = useFmt();
   const a = amountOf(def, fmt.units);
-  const units: AmountUnit[] = ["dist", "m", "min", "s"];
+  const units = UNITS[sport].includes(a.unit) ? UNITS[sport] : [...UNITS[sport], a.unit];
   return (
     <>
-      <NumberInput value={a.value} label={t("builder.amount", { n })} className="w-[4.5rem]" onCommit={(v) => onChange(withAmount(def, { value: v, unit: a.unit }, fmt.units))} />
+      <NumberInput value={a.value} label={t("builder.amount", { n })} className="w-[4.5rem]" onCommit={(v) => onChange(withAmount(def, { value: v, unit: a.unit }, fmt.units, sport))} />
       <select aria-label={t("builder.unit", { n })} value={a.unit} className={cn(selectCls, "w-[4.25rem]")}
         onChange={(e) => {
           const unit = e.target.value as AmountUnit;
           // Switching unit keeps a sensible number rather than converting 2 km into 2000 m.
           const value = unit === "m" ? (a.unit === "dist" ? Math.round(a.value * 1000) : 400) : unit === "s" ? (a.unit === "min" ? Math.round(a.value * 60) : 30) : unit === "min" ? (a.unit === "s" ? Math.max(1, Math.round(a.value / 60)) : rest ? 2 : 10) : a.unit === "m" ? a.value / 1000 : 2;
-          onChange(withAmount(def, { value, unit }, fmt.units));
+          onChange(withAmount(def, { value, unit }, fmt.units, sport));
         }}>
         {units.map((u) => <option key={u} value={u}>{u === "dist" ? fmt.unit : u}</option>)}
       </select>
@@ -134,12 +153,12 @@ function AmountFields({ def, onChange, n, rest = false }: { def: StepDef; onChan
 
 function TargetFields({ def, onChange, n, choices = TARGET_CHOICES }: { def: StepDef; onChange: (d: StepDef) => void; n: number; choices?: TargetChoice[] }) {
   const c = choiceOf(def.target);
-  const v = targetValue(def.target);
+  const v = targetValue(def.target), x = def.target;
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className={cn("flex min-w-0 items-center gap-2", (x?.kind === "ftp" || x?.kind === "watts") && "flex-wrap")}>
       <select aria-label={t("builder.target", { n })} value={c} className={cn(selectCls, "min-w-0 flex-1")}
         onChange={(e) => onChange(withTarget(def, e.target.value as TargetChoice))}>
-        {choices.map((x) => <option key={x} value={x}>{t(`builder.t.${x}` as MsgKey)}</option>)}
+        {choices.map((x) => <option key={x} value={x}>{targetName(x)}</option>)}
       </select>
       {c === "pace" && v != null && <PaceInput secPerKm={v} label={t("builder.targetValue", { n })} onCommit={(s) => onChange(withTarget(def, "pace", s))} />}
       {(c === "pct" || c === "hr") && v != null && (
@@ -148,14 +167,41 @@ function TargetFields({ def, onChange, n, choices = TARGET_CHOICES }: { def: Ste
           <span className="text-xs text-muted-foreground">{c === "pct" ? "%" : "bpm"}</span>
         </span>
       )}
+      {(x?.kind === "ftp" || x?.kind === "watts") && (
+        <span className="flex items-center gap-1">
+          <NumberInput value={x.lo} decimals={false} min={29} label={t("tri.sessions.from", { n })} className="w-14" onCommit={(y) => onChange(withRange(def, "lo", y))} />
+          <span aria-hidden className="text-xs text-muted-foreground">–</span>
+          <NumberInput value={x.hi} decimals={false} min={x.lo - 1} label={t("tri.sessions.to", { n })} className="w-14" onCommit={(y) => onChange(withRange(def, "hi", y))} />
+          <span className="text-xs text-muted-foreground">{x.kind === "ftp" ? "%" : "W"}</span>
+        </span>
+      )}
+      {x?.kind === "css" && (
+        <span className="flex items-center gap-1" title={t("tri.sessions.cssHint")}>
+          <NumberInput value={x.lo} decimals={false} signed min={-61} label={t("tri.sessions.cssOff", { n })} className="w-14" onCommit={(y) => onChange(withTarget(def, "css", Math.min(60, y)))} />
+          <span className="text-xs text-muted-foreground">s</span>
+        </span>
+      )}
+      {x?.kind === "pace100" && <Pace100Input sec={x.sec} label={t("builder.targetValue", { n })} onCommit={(y) => onChange(withTarget(def, "pace100", y))} />}
     </div>
   );
+}
+
+/** A ride's or a swim's target in the runner's own numbers: `Mål: 233–245 W`. */
+function SportGoal({ def, refs }: { def: StepDef; refs: StepRefs }) {
+  if (!def.target || def.target.kind === "rest") return null;
+  const r = resolveTarget(def, refs), pace = (s: number) => paceText(s, "metric");
+  const text = r.judge === "power" ? t("tri.sessions.goal.power", { range: r.hrCeiling ? t("tri.sessions.goal.upTo", { n: r.watts![1] }) : `${r.watts![0]}–${r.watts![1]}` })
+    : r.judge === "pace" ? t("tri.sessions.goal.pace", { range: r.hrCeiling ? `≥ ${pace(r.pace100![0])}` : `${pace(r.pace100![0])}–${pace(r.pace100![1])}` })
+    : r.judge === "hr" ? t("tri.sessions.goal.hr", { range: r.hrCeiling ? t("tri.sessions.goal.upTo", { n: r.hr![1] }) : `${r.hr![0]}–${r.hr![1]}` })
+    : t("tri.sessions.goal.none");
+  return <span className="text-xs text-muted-foreground">{text}</span>;
 }
 
 /** "Target: pace 4:00–4:35/km · HR shown": what is judged first, the other as context (as the old text field showed it). */
 function Goal({ def, refs, onJudge }: { def: StepDef; refs: StepRefs | null; onJudge?: (j: Judge) => void }) {
   const fmt = useFmt();
   if (!refs) return null;
+  if (refs.sport === "bike" || refs.sport === "swim") return <SportGoal def={def} refs={refs} />;
   if (!def.target || def.target.kind === "jog" || def.target.kind === "strides") return <span className="text-xs text-muted-foreground">{t("steps.notJudged")}</span>;
   const r = resolveTarget(def, refs);
   if (!r.judge) return <span className="text-xs text-muted-foreground">{t("steps.noTarget")}</span>;
@@ -171,7 +217,7 @@ function Goal({ def, refs, onJudge }: { def: StepDef; refs: StepRefs | null; onJ
       {onJudge && canFlip && (
         <button type="button" title={t("steps.switchJudge")} onClick={() => onJudge(other)}
           className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
-          {t("steps.judgedOn", { what: t(`steps.judge.${r.judge}`) })}
+          {t("steps.judgedOn", { what: t(`steps.judge.${r.judge as "pace" | "hr"}`) })}
         </button>
       )}
     </span>
@@ -223,8 +269,20 @@ function Badge({ n, color, light = false }: { n: ReactNode; color: string; light
 /* ---------- Rows ---------- */
 
 interface RowProps {
-  item: StepItem; index: number; count: number; role: StepRole; refs: StepRefs | null; open: boolean; narrow: boolean;
+  item: StepItem; index: number; count: number; role: StepRole; refs: StepRefs | null; open: boolean; narrow: boolean; sport: Discipline;
   onChange: (it: StepItem) => void; onOpen: () => void; onMove: (d: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void;
+}
+
+/** A closed row on a phone. A ride's or a swim's reads as the list in the dialog does. */
+function useRowSummary(sport: Discipline, refs: StepRefs | null): (def: StepDef) => string {
+  const fmt = useFmt();
+  if (sport === "run") return (def) => rowSummary(def, fmt.units);
+  return (def) => {
+    const amount = def.m != null ? fmt.metres(def.m) : amountText(def, fmt.units);
+    const row = stepRows({ v: 1, items: [{ kind: "step", step: def }] }, refs ?? { thresholdPace: null, thresholdHr: null, zones: null, easyPace: null }, sport)[0];
+    // Only the first number: the share of threshold it comes from is in the open row.
+    return def.target ? `${amount} · ${stepRowText({ ...row, target: row.target.slice(0, 1) }, fmt).right}` : amount;
+  };
 }
 
 function rowSummary(def: StepDef, units: "metric" | "imperial"): string {
@@ -238,11 +296,11 @@ function rowSummary(def: StepDef, units: "metric" | "imperial"): string {
   return c === "none" ? amount : `${amount} ${word}`;
 }
 
-function StepRow({ item, index, count, role, refs, open, narrow, onChange, onOpen, onMove, onDuplicate, onRemove }: RowProps & { item: Extract<StepItem, { kind: "step" }> }) {
-  const fmt = useFmt();
+function StepRow({ item, index, count, role, refs, open, narrow, sport, onChange, onOpen, onMove, onDuplicate, onRemove }: RowProps & { item: Extract<StepItem, { kind: "step" }> }) {
+  const summary = useRowSummary(sport, refs);
   const n = index + 1;
   const def = item.step;
-  const segBand = refs ? bandOf(profile({ v: 1, items: [item] }, refs)[0]?.intensity ?? 0.7, def.target) : "easy";
+  const segBand = refs ? bandOf(profile({ v: 1, items: [item] }, refs)[0]?.intensity ?? 0.7, def.target, sport) : "easy";
   const color = BAND_COLOR[segBand];
   const menu = <RowMenu n={n} first={index === 0} last={index === count - 1} onMove={onMove} onDuplicate={onDuplicate} onRemove={onRemove} />;
   if (narrow && !open) {
@@ -251,8 +309,8 @@ function StepRow({ item, index, count, role, refs, open, narrow, onChange, onOpe
         <button type="button" onClick={onOpen} aria-label={t("builder.edit", { n })} className="flex min-h-12 flex-1 items-center gap-3 px-3 text-left">
           <span aria-hidden className="h-7 w-2.5 rounded-sm" style={{ background: color }} />
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold">{rowSummary(def, fmt.units)}</span>
-            <span className="text-xs text-muted-foreground">{t(ROLE_KEY[role])}</span>
+            <span className="block text-[15px] font-semibold">{summary(def)}</span>
+            <span className="text-xs text-muted-foreground">{t(role === "run" && sport !== "run" ? `tri.sport.${sport}` : ROLE_KEY[role])}</span>
           </span>
         </button>
         {menu}
@@ -263,9 +321,9 @@ function StepRow({ item, index, count, role, refs, open, narrow, onChange, onOpe
     <div className="space-y-1.5 rounded-md border border-border bg-card p-2">
       <div className="flex flex-wrap items-center gap-2">
         <Badge n={n} color={color} light={segBand === "easy" || segBand === "jog"} />
-        <span className="w-24 text-sm font-medium">{t(ROLE_KEY[role])}</span>
-        <AmountFields def={def} n={n} onChange={(d) => onChange({ kind: "step", step: d })} />
-        <div className="min-w-[9rem] flex-1"><TargetFields def={def} n={n} onChange={(d) => onChange({ kind: "step", step: d })} /></div>
+        <span className="w-24 text-sm font-medium">{t(role === "run" && sport !== "run" ? `tri.sport.${sport}` : ROLE_KEY[role])}</span>
+        <AmountFields sport={sport} def={def} n={n} onChange={(d) => onChange({ kind: "step", step: d })} />
+        <div className="min-w-[9rem] flex-1"><TargetFields choices={sport === "run" ? undefined : SPORT_CHOICES[sport]} def={def} n={n} onChange={(d) => onChange({ kind: "step", step: d })} /></div>
         {menu}
       </div>
       <div className="pl-8"><Goal def={def} refs={refs} onJudge={(j) => onChange(withJudge({ v: 1, items: [item] }, 0, "step", j).items[0])} /></div>
@@ -273,15 +331,15 @@ function StepRow({ item, index, count, role, refs, open, narrow, onChange, onOpe
   );
 }
 
-function RepeatRow({ item, index, count, refs, open, narrow, onChange, onOpen, onMove, onDuplicate, onRemove }: RowProps & { item: Extract<StepItem, { kind: "repeat" }> }) {
-  const fmt = useFmt();
+function RepeatRow({ item, index, count, refs, open, narrow, sport, onChange, onOpen, onMove, onDuplicate, onRemove }: RowProps & { item: Extract<StepItem, { kind: "repeat" }> }) {
+  const summary = useRowSummary(sport, refs);
   const n = index + 1;
   const strides = item.work.target?.kind === "strides";
   const color = strides ? BAND_COLOR.fast : "var(--signature)";
   const set = (patch: Partial<Extract<StepItem, { kind: "repeat" }>>) => onChange({ ...item, ...patch });
   const flip = (part: "work" | "rest", j: Judge) => onChange(withJudge({ v: 1, items: [item] }, 0, part, j).items[0]);
   const menu = <RowMenu n={n} first={index === 0} last={index === count - 1} onMove={onMove} onDuplicate={onDuplicate} onRemove={onRemove} />;
-  const title = `${item.times} × ${rowSummary(item.work, fmt.units)}`;
+  const title = `${item.times} × ${summary(item.work)}`;
   if (narrow && !open) {
     return (
       <div className="flex items-center gap-2 rounded-md border pr-1" style={{ borderColor: color }}>
@@ -289,7 +347,7 @@ function RepeatRow({ item, index, count, refs, open, narrow, onChange, onOpen, o
           <span aria-hidden className="h-7 w-2.5 rounded-sm" style={{ background: color }} />
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-semibold">{title}</span>
-            {item.rest && <span className="text-xs text-muted-foreground">{t("builder.rest")} {rowSummary(item.rest, fmt.units)}</span>}
+            {item.rest && <span className="text-xs text-muted-foreground">{t("builder.rest")} {summary(item.rest)}</span>}
           </span>
         </button>
         {menu}
@@ -311,19 +369,19 @@ function RepeatRow({ item, index, count, refs, open, narrow, onChange, onOpen, o
       <div className="space-y-1.5 pl-8">
         <div className="flex flex-wrap items-center gap-2">
           <span className="w-16 text-sm font-medium">{t("builder.work")}</span>
-          <AmountFields def={item.work} n={n} onChange={(d) => set({ work: d })} />
-          <div className="min-w-[9rem] flex-1"><TargetFields def={item.work} n={n} onChange={(d) => set({ work: d })} /></div>
+          <AmountFields sport={sport} def={item.work} n={n} onChange={(d) => set({ work: d })} />
+          <div className="min-w-[9rem] flex-1"><TargetFields choices={sport === "run" ? undefined : SPORT_CHOICES[sport]} def={item.work} n={n} onChange={(d) => set({ work: d })} /></div>
         </div>
         <Goal def={item.work} refs={refs} onJudge={(j) => flip("work", j)} />
         {item.rest ? (
           <div className="flex flex-wrap items-center gap-2">
             <span className="w-16 text-sm font-medium">{t("builder.rest")}</span>
-            <AmountFields def={item.rest} n={n} rest onChange={(d) => set({ rest: d })} />
-            <div className="min-w-[9rem] flex-1"><TargetFields def={item.rest} n={n} choices={["jog", "easy", "none", "z1", "z2", "pct", "pace", "hr"]} onChange={(d) => set({ rest: d })} /></div>
+            <AmountFields sport={sport} def={item.rest} n={n} rest onChange={(d) => set({ rest: d })} />
+            <div className="min-w-[9rem] flex-1"><TargetFields def={item.rest} n={n} choices={sport === "run" ? ["jog", "easy", "none", "z1", "z2", "pct", "pace", "hr"] : SPORT_REST_CHOICES[sport]} onChange={(d) => set({ rest: d })} /></div>
             <button type="button" onClick={() => set({ rest: null })} className="text-xs text-muted-foreground underline hover:text-foreground">{t("builder.noRest")}</button>
           </div>
         ) : (
-          <button type="button" onClick={() => set({ rest: { min: 1, target: { kind: "jog" } } })} className="text-sm text-primary hover:underline">{t("builder.addRest")}</button>
+          <button type="button" onClick={() => set({ rest: sport === "swim" ? { s: 20, target: { kind: "rest" } } : sport === "bike" ? { min: 3, target: { kind: "easy" } } : { min: 1, target: { kind: "jog" } } })} className="text-sm text-primary hover:underline">{t("builder.addRest")}</button>
         )}
       </div>
     </div>
@@ -348,21 +406,27 @@ export interface SessionBuilderProps {
   type?: WorkoutType;
   /** The session's km while it has no steps: "+ Strides" then keeps it as an easy run, strides at the end, same km. */
   runKm?: number | null;
+  /** A ride's or a swim's steps, with its own targets, units and templates. */
+  sport?: Discipline;
+  /** Called with the effort of a ride's or a swim's template when one is picked (instead of `onType`). */
+  onEffort?: (effort: Effort) => void;
 }
 
-export function SessionBuilder({ text, onText, date, onType, type, runKm }: SessionBuilderProps) {
+export function SessionBuilder({ text, onText, date, onType, type, runKm, sport = "run", onEffort }: SessionBuilderProps) {
   const fmt = useFmt();
   const narrow = useNarrow();
-  const parsed = useParsedSteps(text);
-  const { data: refs } = useApi<StepRefs>(date ? `/workouts/step-refs?date=${date}` : "/workouts/step-refs");
-  const lib = useApi<SessionTemplate[]>(`/templates?lang=${stepLang}`);
+  const parsed = useParsedSteps(text, sport);
+  const run = sport === "run", query = [date && `date=${date}`, !run && `sport=${sport}`].filter(Boolean).join("&");
+  const { data: got } = useApi<StepRefs>(query ? `/workouts/step-refs?${query}` : "/workouts/step-refs");
+  const refs = useMemo(() => (run || !got ? got : { ...got, sport }), [got, run, sport]);
+  const lib = useApi<SessionTemplate[]>(run ? `/templates?lang=${stepLang}` : null);
   const steps = parsed.steps;
   const [openRow, setOpenRow] = useState(0);
   const [asText, setAsText] = useState(parsed.errors.length > 0);
   const [saving, setSaving] = useState(false);
   const [mp, setMp] = useState(false);
 
-  const write = (s: WorkoutSteps | null) => onText(stepsText(s, stepLang, fmt.units));
+  const write = (s: WorkoutSteps | null) => onText(stepsText(s, stepLang, fmt.units, sport));
   const flat = useMemo(() => (steps ? flattenSteps(steps) : []), [steps]);
   const roleOf = (i: number) => flat.find((f) => f.item === i)?.role ?? "run";
 
@@ -376,14 +440,14 @@ export function SessionBuilder({ text, onText, date, onType, type, runKm }: Sess
   };
   const add = (kind: NewItem) => {
     // Strides on a session without steps go after its run, not in its place.
-    const next = kind === "strides" && !steps && runKm ? withStrides({ km: (refs && stridesRunKm(runKm, refs)) ?? runKm }) : addItem(steps, kind);
+    const next = kind === "strides" && !steps && runKm ? withStrides({ km: (refs && stridesRunKm(runKm, refs)) ?? runKm }) : addItem(steps, kind, sport);
     write(next);
     setOpenRow(next.items.length - 1);
   };
 
   const totals = steps && refs ? stepTotals(steps, refs) : null;
   const segs = useMemo(() => (steps && refs ? profile(steps, refs) : []), [steps, refs]);
-  const load = steps && refs ? stepsLoad(steps, refsThreshold(refs)) : null;
+  const load = run && steps && refs ? stepsLoad(steps, refsThreshold(refs)) : null;
   const quality = qualityMin(segs);
 
   return (
@@ -391,7 +455,11 @@ export function SessionBuilder({ text, onText, date, onType, type, runKm }: Sess
       <div className="space-y-1.5">
         <span className="text-xs font-medium text-muted-foreground">{t("builder.templates")}</span>
         <div className="flex flex-wrap gap-1.5">
-          {TEMPLATES.map((tpl) => (
+          {!run && SPORT_TEMPLATES[sport].map((tpl) => (
+            <TemplateChip key={tpl.id} label={t(`tri.sessions.tpl.${tpl.id}`)} color={TYPE_COLOR[tpl.effort]}
+              onClick={() => { write(tpl.steps); onEffort?.(tpl.effort); setOpenRow(Math.max(0, tpl.steps.items.findIndex((x) => x.kind === "repeat"))); }} />
+          ))}
+          {run && TEMPLATES.map((tpl) => (
             <TemplateChip key={tpl.id} label={t(`builder.tpl.${tpl.id}` as MsgKey)} color={TYPE_COLOR[tpl.type]} onClick={() => pick(tpl.id)} />
           ))}
           {(lib.data ?? []).map((tpl) => (
@@ -410,7 +478,7 @@ export function SessionBuilder({ text, onText, date, onType, type, runKm }: Sess
             <span className="font-medium">{t("builder.profile")}</span>
             {totals && <span className="tabular-nums">0 → {minutesText(totals.min)}</span>}
           </div>
-          <div className="rounded-md bg-muted p-1.5"><ProfileBars segs={segs} height={narrow ? 40 : 52} /></div>
+          <div className="rounded-md bg-muted p-1.5"><ProfileBars sport={sport} segs={segs} height={narrow ? 40 : 52} /></div>
         </div>
       )}
 
@@ -422,7 +490,7 @@ export function SessionBuilder({ text, onText, date, onType, type, runKm }: Sess
         )}
         {steps?.items.map((it, i) => {
           const common: RowProps = {
-            item: it, index: i, count: steps.items.length, role: roleOf(i), refs, open: openRow === i, narrow,
+            item: it, index: i, count: steps.items.length, role: roleOf(i), refs, open: openRow === i, narrow, sport,
             onChange: (x) => write(setItem(steps, i, x)), onOpen: () => setOpenRow(i),
             onMove: (d) => { write(moveItem(steps, i, d)); setOpenRow(i + d); },
             onDuplicate: () => { write(duplicateItem(steps, i)); setOpenRow(i + 1); },
@@ -433,15 +501,15 @@ export function SessionBuilder({ text, onText, date, onType, type, runKm }: Sess
         <div className="flex flex-wrap gap-2">
           <AddButton onClick={() => add("step")}>{t("builder.addStep")}</AddButton>
           <AddButton onClick={() => add("repeat")}>{t("builder.addRepeat")}</AddButton>
-          <AddButton onClick={() => add("strides")}>{t("builder.addStrides")}</AddButton>
+          {run && <AddButton onClick={() => add("strides")}>{t("builder.addStrides")}</AddButton>}
         </div>
       </div>
 
       {totals && (
         <div className="grid grid-cols-2 gap-2 rounded-md bg-muted p-3 sm:grid-cols-4">
-          <Total label={t("builder.distance")} value={fmt.dist(totals.km)} />
+          {(run || totals.km > 0) && <Total label={t("builder.distance")} value={sport === "swim" ? fmt.metres(totals.km * 1000) : fmt.dist(totals.km)} />}
           <Total label={t("builder.time")} value={`≈ ${minutesText(totals.min)}`} />
-          <Total label={t("builder.load")} value={load != null ? String(load) : "–"} />
+          {run && <Total label={t("builder.load")} value={load != null ? String(load) : "–"} />}
           <Total label={t("builder.quality")} value={quality > 0 ? minutesText(quality) : "–"} title={t("builder.qualityInfo")} />
         </div>
       )}
@@ -452,11 +520,11 @@ export function SessionBuilder({ text, onText, date, onType, type, runKm }: Sess
           <div className="mt-2 space-y-1">
             <Textarea rows={2} value={text} onChange={(e) => onText(e.target.value)} spellCheck={false} aria-label={t("steps.label")}
               aria-invalid={parsed.errors.length > 0} className={cn("font-mono text-xs", parsed.errors.length && "border-danger")}
-              placeholder={stepLang === "sv" ? "2 km lugnt, 3x8 min @tröskel / 2 min jogg, 1.5 km lugnt" : "2 km easy, 3x8 min @threshold / 2 min jog, 1.5 km easy"} />
-            <p className="text-xs text-muted-foreground">{t("steps.help")}</p>
+              placeholder={!run ? stepsText(SPORT_TEMPLATES[sport][2].steps, stepLang, fmt.units) : stepLang === "sv" ? "2 km lugnt, 3x8 min @tröskel / 2 min jogg, 1.5 km lugnt" : "2 km easy, 3x8 min @threshold / 2 min jog, 1.5 km easy"} />
+            <p className="text-xs text-muted-foreground">{t(run ? "steps.help" : `tri.sessions.help.${sport}`)}</p>
           </div>
         </details>
-        {steps && <button type="button" onClick={() => setSaving(true)} className="text-sm text-primary hover:underline">{t("lib.save")}</button>}
+        {run && steps && <button type="button" onClick={() => setSaving(true)} className="text-sm text-primary hover:underline">{t("lib.save")}</button>}
       </div>
       {saving && steps && <SaveTemplate text={text} type={type ?? "easy"} onClose={() => setSaving(false)} onSaved={() => { setSaving(false); lib.reload(); }} />}
     </div>

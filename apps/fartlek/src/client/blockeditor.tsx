@@ -8,6 +8,7 @@ import { tooHeavy, WeekWordText } from "./weekword";
 import { weekWord } from "@/shared/coach";
 import { DayCell, WentLine, editStep, editType, hillsOnTreadmill, hillsToFartlek, newEasy, spiceLong, signedInt, SpikeInfo, useDayDrag, vo2Back, Warnings } from "./suggestweek";
 import { addDays, daysBetween, weekNumber, weekday, type ISODate } from "@/shared/dates";
+import type { Workout } from "@/shared/types";
 import { BLOCK, doneKmOf, type BlockEval, type BlockSeed, type PlannedWeek, type WeekRole } from "@/shared/blockplan";
 import { withStrides } from "@/shared/steps";
 import { isTimed, markDoubles, type SuggestItem, type SuggestType } from "@/shared/nextweek";
@@ -198,11 +199,13 @@ function WeekHead({ b, i, ev, plan, deepest, editable, onRemove, compact, label 
  * week before it (a suggested block) or starts empty (one built by hand). Days before `lockedBefore` are over: shown
  * with what was run (`doneKm`), never edited.
  */
-export function WeekEditor({ b, ev, plan, canResize, canRetype, fillAdded, lockedBefore, doneKm, lockedDays, labels }: {
+export function WeekEditor({ b, ev, plan, canResize, canRetype, fillAdded, lockedBefore, doneKm, lockedDays, labels, kept = [] }: {
   b: BlockWeeks; ev: BlockEval; plan: PlannedWeek[]; canResize: boolean; canRetype: boolean; fillAdded: boolean;
   /** Block names over the weeks they start, when the weeks are more than one block. */
   labels?: Record<number, string>;
   lockedBefore?: ISODate; doneKm?: Record<ISODate, number>;
+  /** Rides and swims the runner planned: shown on their days, and never touched. */
+  kept?: Workout[];
   /** Days kept as they are, with what is on them (a race): shown locked like days that are over. */
   lockedDays?: Record<ISODate, string>;
 }) {
@@ -225,7 +228,7 @@ export function WeekEditor({ b, ev, plan, canResize, canRetype, fillAdded, locke
     const item = items.find((x) => x.date === date && !x.double) ?? null;
     const double = items.find((x) => x.date === date && x.double) ?? null;
     return (
-      <DayCell key={date} date={date} item={item} double={double} onDoubleStep={(dir) => b.stepDouble(date, (x) => stepItem(x, dir, seed))} onDoubleRemove={() => b.removeDouble(date)} refsKm={(x) => fmt.dist(x)} first={date === seed.startWeek || locked(addDays(date, -1))} last={date === blockEnd}
+      <DayCell key={date} date={date} item={item} double={double} kept={kept.filter((w) => w.date === date)} onDoubleStep={(dir) => b.stepDouble(date, (x) => stepItem(x, dir, seed))} onDoubleRemove={() => b.removeDouble(date)} refsKm={(x) => fmt.dist(x)} first={date === seed.startWeek || locked(addDays(date, -1))} last={date === blockEnd}
         over={drag.over === date && drag.from !== date} dragged={drag.from === date} dayName={dayName(date)}
         onStart={(p) => drag.start(p, date)} onType={(v) => b.setType(date, v)}
         onStep={(dir) => b.step(date, (x) => stepItem(x, dir, seed))}

@@ -43,7 +43,7 @@ export interface BlockWeek { weekStart: ISODate; km: number; role: WeekRole; lon
 
 /** The next A race on or after `startWeek` that is a marathon or a half. */
 function nextPlanRace(ctx: Ctx, startWeek: ISODate): (PlanRace & { window: number }) | null {
-  for (const race of repo.listRaces(ctx.db, ctx.userId)) {
+  for (const race of repo.listRunRaces(ctx.db, ctx.userId)) {
     if (race.priority !== "A" || race.date < startWeek) continue;
     const kind = raceKindOf(race.distanceKm);
     if (!kind) continue;
@@ -74,7 +74,7 @@ export const storedPlan = (ctx: Ctx, raceId: number) => repo.planWeeksOf(ctx.db,
 export const otherRacesOf = (ctx: Ctx, pr: { race: Race }, from: ISODate): OtherRace[] => othersOf(ctx, pr, from).filter((o) => o.date >= from);
 
 function othersOf(ctx: Ctx, pr: { race: Race }, from: ISODate): OtherRace[] {
-  return repo.listRaces(ctx.db, ctx.userId)
+  return repo.listRunRaces(ctx.db, ctx.userId)
     .filter((r) => r.id !== pr.race.id && r.priority !== "C" && r.date >= addDays(from, -RECOVERY.lookbackDays) && r.date < pr.race.date)
     .map((r) => ({ date: r.date, distanceKm: r.distanceKm, name: r.name }));
 }
@@ -137,7 +137,7 @@ export function buildFromOf(ctx: Ctx, pr: { race: Race; kind: RaceKind }, fallba
  * are the block's. Nothing to do without stored rows or with no skeleton week left.
  */
 export function refreshSkeleton(ctx: Ctx, raceId: number): void {
-  const race = repo.listRaces(ctx.db, ctx.userId).find((r) => r.id === raceId);
+  const race = repo.listRunRaces(ctx.db, ctx.userId).find((r) => r.id === raceId);
   const kind = race?.priority === "A" ? raceKindOf(race.distanceKm) : null;
   const rows = storedPlan(ctx, raceId);
   if (!race || !kind || !rows.length) return;
@@ -287,7 +287,7 @@ export function planRows(pr: { race: Race; kind: RaceKind }, planStart: ISODate,
 /** The earliest A marathon or half whose recovery has not ended by the running week. */
 export function activePlanRace(ctx: Ctx): PlanRace | null {
   const running = weekStartOf(ctx.today, ctx.settings.weekStart);
-  for (const race of repo.listRaces(ctx.db, ctx.userId)) {
+  for (const race of repo.listRunRaces(ctx.db, ctx.userId)) {
     const kind = race.priority === "A" ? raceKindOf(race.distanceKm) : null;
     if (!kind) continue;
     const raceWeek = weekStartOf(race.date, ctx.settings.weekStart);

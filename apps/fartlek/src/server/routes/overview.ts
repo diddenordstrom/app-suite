@@ -9,7 +9,7 @@ import { injuryStop, RACE_PHASE } from "../../shared/racephase";
 const INJURY_OFFER_DAYS = 5;
 import { r1 } from "../../shared/num";
 import * as repo from "../repo";
-import { ctxFor, loadOf, loadSeries, planEnd, runMetrics, stepRefs, weekSummaries, weekSummariesWithHistory, type Ctx } from "../analysis";
+import { ctxFor, loadOf, loadSeries, planEnd, runMetrics, sportRefsOn, planRefsOn, stepRefs, weekSummaries, weekSummariesWithHistory, withSportWeek, type Ctx } from "../analysis";
 import { blockEnd, blockOn } from "../../shared/blocks";
 import { addDays, monthEnd, monthStart, range, daysBetween, weekStartOf } from "../../shared/dates";
 import { summarizeMonth } from "../../shared/compliance";
@@ -27,6 +27,11 @@ import { guardsFor } from "../../shared/guards";
 import { profileOf } from "../../shared/profile";
 import { hardSession, keyFixes, lowFormPlan, missedSessions, movePlan, rebalance, todaySessions, tooFastEasy, tooHardPlan, TODAY } from "../../shared/today";
 import { plannedLoad } from "../../shared/load";
+import { effortOf, disciplineOf, isRunRace } from "../../shared/sports";
+import { sportWeek } from "../../shared/sportweek";
+import { mixedDay, mixedMonth, weekDays, type HomeTri } from "../../shared/triday";
+import type { WeekSummary } from "../../shared/compliance";
+import { isTriSport, type Activity } from "../../shared/types";
 import { router } from "./util";
 import { weatherTemps } from "../weather";
 import { HEAT, heatView } from "../../shared/heat";
@@ -82,6 +87,30 @@ export function readinessFor(ctx: Ctx) {
   return { readiness: ready, trends, wellness, checkins };
 }
 
+/**
+ * Home's numbers in time (docs/decisions/fartlek-triathlon.md): the bars, today's card and the month, each only when a sport that is
+ * turned on is part of it, and the latest ride or swim. Undefined for a runner, whose answer is as it always was.
+ */
+function triHome(ctx: Ctx, week: WeekSummary, month: WeekSummary[], lastRun: Activity | null): HomeTri | undefined {
+  const { sports } = ctx.settings, { today } = ctx;
+  if (!sports.length) return undefined;
+  const refs = planRefsOn(ctx, today), thr = thresholdOn(ctx.thresholds, today), own = sportRefsOn(ctx, today);
+  const timed = month.map((w) => withSportWeek(ctx, w));
+  // One unit for the whole month: its run weeks in time too, once one week has more than running.
+  const inTime = timed.some((w) => w.sportWeek) ? timed.map((w) => {
+    const end = addDays(w.weekStart, 6);
+    return { ...w, sportWeek: w.sportWeek ?? sportWeek(w, planRefsOn(ctx, end < today ? end : today), today) };
+  }) : null;
+  const newest = repo.listActivities(ctx.db, ctx.userId, { limit: 20 }).find((a) => { const d = a.isRun ? null : disciplineOf(a.typeKey); return isTriSport(d) && sports.includes(d); });
+  const newer = newest && (!lastRun || newest.startTimeLocal > lastRun.startTimeLocal) ? { ...newest, load: loadOf(ctx, newest).load } : undefined;
+  return {
+    days: withSportWeek(ctx, week).sportWeek && weekDays(week, refs, today),
+    day: mixedDay(week, sports, refs, today, { done: (a) => loadOf(ctx, a).load, planned: (w) => plannedLoad(w, thr, own) }),
+    month: inTime ? mixedMonth(inTime, today >= monthEnd(today), today) : undefined,
+    last: newer,
+  };
+}
+
 /** Threshold sessions as chart points. Each reads its stream for the laps' GAP, so `from` keeps Home to the proposal's window. */
 function thresholdPoints(ctx: Ctx, from?: string) {
   const flagged = repo.listActivities(ctx.db, ctx.userId, { from }).filter((a) => a.thresholdFlag);
@@ -127,16 +156,16 @@ export function overviewRoutes(db: Db) {
       const plan = movePlan(s.workout, week.sessions, ctx.today, weekEnd, runDays);
       return { ...s, moveTo: plan?.kind === "move" ? plan.date : null, swap: plan?.kind === "swap" ? plan : null };
     });
-    const lastRunA = repo.listActivities(db, ctx.userId, { limit: 20 }).find((a) => a.isRun) ?? null;
+    const lastRunA = repo.listActivities(db, ctx.userId, { limit: ctx.settings.sports.length ? 100 : 20 }).find((a) => a.isRun) ?? null;
     const series = loadSeries(ctx, 42);
     const latestW = [...wellness].reverse();
     const garmin = db.select().from(t.garminAccounts).where(eq(t.garminAccounts.userId, ctx.userId)).get();
     const icu = db.select().from(t.intervalsAccounts).where(eq(t.intervalsAccounts.userId, ctx.userId)).get();
     const icuPull = icu?.pull ? icu : null;
     const block = blockOn(ctx.today, repo.listBlocks(db, ctx.userId));
-    // A session much harder than planned in the last days: the first step of the dial (docs/decisions/fartlek-adaptive-engine.md).
-    const recent = sw.all.flatMap((w) => w.sessions).filter((x) => x.activity && (x.outcome === "done" || x.outcome === "short"));
-    const hard = hardSession(recent.map((x) => ({ workout: x.workout, actual: loadOf(ctx, x.activity!).load, planned: plannedLoad(x.workout, thresholdOn(ctx.thresholds, x.workout.date)) })), ctx.today);
+    // A session much harder than planned in the last days (a planned ride or swim has no part in this: the dial is about runs): the first step of the dial (docs/decisions/fartlek-adaptive-engine.md).
+    const recent = sw.all.flatMap((w) => w.sessions).filter((x) => x.activity && !effortOf(x.workout) && (x.outcome === "done" || x.outcome === "short"));
+    const hard = hardSession(recent.map((x) => ({ workout: x.workout, actual: loadOf(ctx, x.activity!).load, planned: plannedLoad(x.workout, thresholdOn(ctx.thresholds, x.workout.date), sportRefsOn(ctx, x.workout.date)) })), ctx.today);
     const tooHard = hard ? tooHardPlan(hard, week.sessions, ctx.today, weekEnd, runDays, { score: ready.score, units: ctx.settings.units, thresholdPace: stepRefs(ctx, ctx.today).thresholdPace, easyPace: stepRefs(ctx, ctx.today).easyPace, repsByKm: ctx.settings.repsByKm }) : null;
     // Monday's check-in: how last week went (the card shows it through the first days of the week, docs/decisions/fartlek-adaptive-engine.md).
     const prevWeek = weeks.find((w) => w.weekStart === addDays(week.weekStart, -7));
@@ -182,7 +211,7 @@ export function overviewRoutes(db: Db) {
       pause,
       injuryOffer,
       hasData: repo.countActivities(db, ctx.userId) > 0,
-      week, ringGoal, ringGoalSource: week.targetKm ? "plan" : ringGoal ? "average" : null,
+      week: withSportWeek(ctx, week), tri: triHome(ctx, week, monthWeeks, lastRunA), ringGoal, ringGoalSource: week.targetKm ? "plan" : ringGoal ? "average" : null,
       remaining: week.sessions.filter((s) => s.outcome === "to_do"),
       month: { ...month, weeks: monthWeeks.map((w) => ({ weekStart: w.weekStart, actualKm: w.actualKm, targetKm: w.targetKm, status: w.status })) },
       readiness: ready,
@@ -210,9 +239,10 @@ export function overviewRoutes(db: Db) {
       // Shown as a Garmin info row next to the signals; it doesn't affect today's form.
       bodyBattery: latestW.find((w) => w.bodyBatteryMax != null && daysBetween(w.date, ctx.today) <= 1) ?? null,
       races: races.map((x, i) => {
-        const gp = x.goalSeconds ? goalPace(x.goalSeconds, x.distanceKm) : null;
+        // A triathlon has no pace of its own to ask a threshold for, and nothing to predict.
+        const gp = x.goalSeconds && isRunRace(x) ? goalPace(x.goalSeconds, x.distanceKm) : null;
         // Only the first race gets a prediction on Home; the Races page has them all.
-        const p = i === 0 ? racePrediction(ctx, x, perf()) : null;
+        const p = i === 0 && isRunRace(x) ? racePrediction(ctx, x, perf()) : null;
         return {
           ...x, countdown: countdown(ctx.today, x.date), goalPace: gp, neededThreshold: gp ? neededThreshold(gp, x.distanceKm) : null,
           prediction: p && { seconds: p.current?.seconds ?? null, trendPerWeek: p.trendPerWeek },
@@ -281,7 +311,7 @@ export function overviewRoutes(db: Db) {
       };
     }).reverse();
 
-    const nextA = repo.listRaces(db, ctx.userId).find((x) => x.date > ctx.today && x.priority === "A" && daysBetween(ctx.today, x.date) <= 200);
+    const nextA = repo.listRunRaces(db, ctx.userId).find((x) => x.date > ctx.today && x.priority === "A" && daysBetween(ctx.today, x.date) <= 200);
     const end = planEnd(ctx);
     const pmcFull = loadSeries(ctx, span, end ?? undefined);
     const pmcSeries = weekly ? pmcFull.filter((p, i) => p.projected || i === pmcFull.length - 1 || daysBetween(p.date, ctx.today) % 7 === 0) : pmcFull;
@@ -413,7 +443,7 @@ export function overviewRoutes(db: Db) {
 
   r.get("/races/predictions", (c) => {
     const ctx = ctxFor(db, uid(c));
-    const races = repo.listRaces(db, ctx.userId).filter((x) => x.date >= ctx.today);
+    const races = repo.listRunRaces(db, ctx.userId).filter((x) => x.date >= ctx.today);
     return c.json({ today: ctx.today, predictions: racePredictions(ctx, perfData(ctx), races) });
   });
 

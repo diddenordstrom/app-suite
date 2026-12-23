@@ -21,7 +21,7 @@ export interface PhaseRace { race: Race; kind: "marathon" | "half"; /** Weeks in
 
 /** The next A race on or after the week, when it is a marathon or half and the week is inside its last 8 weeks. */
 export function phaseRace(ctx: Ctx, weekStart: ISODate): PhaseRace | null {
-  const race = repo.listRaces(ctx.db, ctx.userId).find((r) => r.priority === "A" && r.date >= weekStart);
+  const race = repo.listRunRaces(ctx.db, ctx.userId).find((r) => r.priority === "A" && r.date >= weekStart);
   const kind = race && raceKindOf(race.distanceKm);
   if (!race || !kind) return null;
   const wip = Math.floor(daysBetween(weekStart, race.date) / 7) + 1;
@@ -83,7 +83,7 @@ export function racePaceView(ctx: Ctx, ph: PhaseRace): RacePaceView {
   const source = (race.paceSource ?? "none") as PaceSource;
   const current: PaceView = { mp: race.mpSec, hmp: race.hmpSec, source, overCap: false };
   // A B race run after the paces were locked, inside the phase: the runner decides whether to take its news in.
-  const b = repo.listRaces(ctx.db, ctx.userId).some((x) => x.priority === "B" && x.resultSeconds != null && x.date > race.paceLockedOn! && x.date <= ctx.today && x.date < race.date);
+  const b = repo.listRunRaces(ctx.db, ctx.userId).some((x) => x.priority === "B" && x.resultSeconds != null && x.date > race.paceLockedOn! && x.date <= ctx.today && x.date < race.date);
   return { ...base, paces: current, locked: true, lockedOn: race.paceLockedOn,
     question: b ? { kind: "recalc", current, prediction: view(prediction), goal: goalPaces && view(goalPaces) } : null };
 }

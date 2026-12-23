@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { isRunRace } from "@/shared/sports";
 import { useAuth } from "../auth";
 import { useApi } from "../http";
 import { locale, t } from "../i18n";
@@ -36,7 +36,7 @@ function useLatestRace(signedIn: boolean): Home | null {
   const races = useApi<Race[]>(signedIn ? "/races" : null).data;
   return useMemo(() => {
     const done = (races ?? [])
-      .filter((r) => r.resultSeconds != null && r.resultSeconds > 0 && raceDistOf(r.distanceKm))
+      .filter((r) => isRunRace(r) && r.resultSeconds != null && r.resultSeconds > 0 && raceDistOf(r.distanceKm))
       .sort((a, b) => b.date.localeCompare(a.date))[0];
     return done ? { dist: raceDistOf(done.distanceKm)!, secs: done.resultSeconds! } : null;
   }, [races]);
@@ -52,8 +52,7 @@ export function RaceCalculator() {
   const appThr = thresholds ? thresholdOn(thresholds, todayIn(settings.timezone))?.paceSecPerKm ?? null : null;
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      {user && <Link to="/tools" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">← {t("tools.title")}</Link>}
-      <Head eyebrow={t("tools.title")} title={t("tools.race")} intro={t("race.intro")} />
+      <Head back={user ? { to: "/tools", label: t("tools.title") } : undefined} eyebrow={t("tools.title")} title={t("tools.race")} intro={t("race.intro")} />
       <RaceCalculatorForm signedIn={!!user} home={home} app={preds ? preds.predictions : null} appThreshold={appThr} />
       {!user && <p className="px-1 text-sm text-muted-foreground">{t("race.anon")} <a className="font-medium text-primary hover:underline" href="/api/auth/login">{t("race.anonLink")}</a></p>}
     </div>

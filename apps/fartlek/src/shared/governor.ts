@@ -8,7 +8,7 @@
  * its constants directly; a later step makes the guards read from a runner's `Profile`.
  */
 import { COACH, crossLoadPerDay, itemLoad } from "./coach";
-import { evaluate, liftLighter, marathonWeekCap, NEXT, weekCapWith, type SuggestItem, type WeekState } from "./nextweek";
+import { besideLoad, evaluate, liftLighter, marathonWeekCap, NEXT, weekCapWith, type SuggestItem, type WeekState } from "./nextweek";
 import { isBuild, isLighter, isRun, roleOf, trackOf, weekSeedOf, withDone, type BlockEval, type BlockSeed, type BlockWeekEval } from "./blockplan";
 import { addDays, daysBetween, type ISODate } from "./dates";
 import { TAPER, tune } from "./tuning";
@@ -291,7 +291,7 @@ function raceDayForm(seed: BlockSeed, weeks: SuggestItem[][], ev: BlockWeekEval[
   const ws = addDays(seed.startWeek, i * 7);
   const cross = crossLoadPerDay(seed.crossMin);
   for (let d = ws; d < race.date; d = addDays(d, 1)) {
-    const load = weeks[i].filter((it) => it.date === d).reduce((s, it) => plusLoad(s, itemLoad({ type: it.type, km: it.km, durationMin: it.durationMin, steps: it.steps }, seed.threshold)), cross);
+    const load = weeks[i].filter((it) => it.date === d).reduce((s, it) => plusLoad(s, itemLoad({ type: it.type, km: it.km, durationMin: it.durationMin, steps: it.steps }, seed.threshold)), besideLoad(seed.extra, d, cross));
     ({ ctl, atl } = stepLoad(ctl, atl, load));
   }
   const form = ctl - atl;

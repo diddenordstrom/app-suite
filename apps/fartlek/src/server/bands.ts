@@ -52,7 +52,7 @@ export function toZoneTimes(r: Row): ZoneTimes {
 /** The settings, thresholds and target every row of a user is judged against now. */
 function context(db: Db, userId: number) {
   const ctx = ctxFor(db, userId);
-  const target = targetRace(repo.listRaces(db, userId), ctx.today);
+  const target = targetRace(repo.listRunRaces(db, userId), ctx.today);
   return { ctx, settings: ctx.settings, thresholds: ctx.thresholds, targetPace: target?.pace ?? null, zonesKey: zonesKeyOf(ctx.settings) };
 }
 type Context = ReturnType<typeof context>;

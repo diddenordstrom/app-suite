@@ -1,5 +1,7 @@
-import type { Lap, Stream } from "./types";
+import type { Lap, Stream, SwimDetail } from "./types";
 import { gapMetres } from "./gap";
+import { sportStepS, stepMetres, stepSecs } from "./sportsteps";
+import { judgeSwim, matchSwim } from "./swimmatch";
 import { easyPaceOf, flattenSteps, resolveTarget, type FlatStep, type Judge, type ResolvedTarget, type StepRefs, type WorkoutSteps } from "./steps";
 
 /*
@@ -17,10 +19,15 @@ import { easyPaceOf, flattenSteps, resolveTarget, type FlatStep, type Judge, typ
  *    bpm) or off. Easy HR is a ceiling: below the band is in target. HR on reps leaves out the first HR_SKIP_S seconds, while HR is still climbing.
  *    Pace targets are flat-ground paces, so a step is judged on its grade-adjusted pace (GAP) when the
  *    stream has altitude, else on its raw pace. A rep up a hill is not "too slow" for the hill.
+ *
+ * A ride goes the same way on its watts, the lap's own first and else the stream's (docs/decisions/fartlek-triathlon.md). A swim is
+ * matched by its metres instead (shared/swimmatch.ts): the wall gives it rests the plan never had.
  */
 
 export const NEAR_PACE = 5;
 export const NEAR_HR = 5;
+/** Near for a ride: this share of the bound it missed. */
+export const NEAR_POWER = 0.05;
 export const HR_SKIP_S = 90;
 /** A segment covers a step and the next when it is clearly longer than the step and fits both better than one. */
 const MERGED_OVER = 1.15;
@@ -59,6 +66,9 @@ export interface StepResult {
   delta: number | null;
   /** The matched lap seems to cover this step and the next: split it at `at` (activity seconds). */
   merged: { lap: number; at: number } | null;
+  /** A ride's average watts, and a swim's seconds per 100 m of the time swum. Both are left out on a run, and `pace` is null on the other two; `delta` is then in W or s/100 m. */
+  watts?: number | null;
+  pace100?: number | null;
 }
 
 export interface StepMatch {
@@ -81,7 +91,7 @@ export type StepMatchResult = StepMatch | { ok: false; reason: "noLaps" | "noMan
 
 const AUTO = new Set(["distance", "time", "position"]);
 
-interface Seg { laps: number[]; startS: number | null; endS: number | null; durationS: number; distanceM: number; hrWeighted: number; hrSecs: number; cadWeighted: number; cadSecs: number }
+interface Seg { laps: number[]; startS: number | null; endS: number | null; durationS: number; distanceM: number; hrWeighted: number; hrSecs: number; cadWeighted: number; cadSecs: number; wattWeighted?: number; wattSecs?: number }
 
 const lapEnd = (laps: Lap[], i: number) => {
   const l = laps[i];
@@ -125,6 +135,12 @@ export function applySplits(laps: Lap[], splits: number[], stream: Stream | null
     };
     const a: Lap = { ...l, durationS: durA, distanceM: Math.round(l.distanceM * share), avgHr: avg(first, "hr") ?? l.avgHr, cadence: avg(first, "cad") ?? l.cadence, trigger: "manual", maxHr: null, elevGain: null, elevLoss: null };
     const b: Lap = { ...l, startS: at, durationS: l.durationS - durA, distanceM: l.distanceM - a.distanceM, avgHr: avg(second, "hr") ?? l.avgHr, cadence: avg(second, "cad") ?? l.cadence, maxHr: null, elevGain: null, elevLoss: null };
+    if (l.avgPower != null) {
+      // The lap's watts were of both parts together.
+      const watts = (ix: number[]) => { const m = mean(ix.map((k) => stream?.power?.[k]).filter((v): v is number => v != null)); return m == null ? l.avgPower : Math.round(m); };
+      Object.assign(a, { avgPower: watts(first), normPower: null, maxPower: null });
+      Object.assign(b, { avgPower: watts(second), normPower: null, maxPower: null });
+    }
     out = [...out.slice(0, i), a, b, ...out.slice(i + 1)].map((x, k) => ({ ...x, index: k }));
   }
   return out;
@@ -134,7 +150,7 @@ export function applySplits(laps: Lap[], splits: number[], stream: Stream | null
  * Laps become segments. With `edges` (a full set of step boundaries the runner accepted from the
  * stream), a lap ends a segment only where it ends on an edge; otherwise auto-laps are merged.
  */
-function segments(laps: Lap[], edges: number[] | null = null): { segs: Seg[]; autoMerged: number } {
+function segments(laps: Lap[], edges: number[] | null = null, ride = false): { segs: Seg[]; autoMerged: number } {
   const segs: Seg[] = [];
   let cur: Seg | null = null;
   let autoMerged = 0;
@@ -145,13 +161,15 @@ function segments(laps: Lap[], edges: number[] | null = null): { segs: Seg[]; au
     cur.distanceM += l.distanceM;
     if (l.avgHr != null) { cur.hrWeighted += l.avgHr * l.durationS; cur.hrSecs += l.durationS; }
     if (l.cadence != null) { cur.cadWeighted += l.cadence * l.durationS; cur.cadSecs += l.durationS; }
+    if (l.avgPower != null) { cur.wattWeighted = (cur.wattWeighted ?? 0) + l.avgPower * l.durationS; cur.wattSecs = (cur.wattSecs ?? 0) + l.durationS; }
     cur.endS = lapEnd(laps, i);
     // An auto-lap that ends exactly where a step changes (warm-up over at 2.00 km) is followed by a
     // lap at a clearly different pace: that is a step change too, not more of the same step.
     const next = laps[i + 1];
     const pace = (x: { durationS: number; distanceM: number }) => (x.distanceM > 0 ? x.durationS / x.distanceM : null);
     const pNow = pace(cur), pNext = next ? pace(next) : null;
-    const shift = pNow != null && pNext != null && Math.abs(pNext - pNow) / pNow > PACE_SHIFT;
+    // On the bike a hill changes the speed that much without changing the step.
+    const shift = !ride && pNow != null && pNext != null && Math.abs(pNext - pNow) / pNow > PACE_SHIFT;
     const end = lapEnd(laps, i);
     const auto = edges
       ? i < laps.length - 1 && !edges.some((e) => end != null && Math.abs(end - e) <= EDGE_S)
@@ -169,6 +187,7 @@ function segments(laps: Lap[], edges: number[] | null = null): { segs: Seg[]; au
     prev.distanceM += tail.distanceM;
     prev.hrWeighted += tail.hrWeighted; prev.hrSecs += tail.hrSecs;
     prev.cadWeighted += tail.cadWeighted; prev.cadSecs += tail.cadSecs;
+    if (tail.wattSecs) { prev.wattWeighted = (prev.wattWeighted ?? 0) + tail.wattWeighted!; prev.wattSecs = (prev.wattSecs ?? 0) + tail.wattSecs; }
     prev.endS = tail.endS;
     segs.pop();
   }
@@ -177,6 +196,7 @@ function segments(laps: Lap[], edges: number[] | null = null): { segs: Seg[]; au
 
 /** Expected seconds for a step: its time, or its distance at its target (else easy) pace. */
 function expectedS(f: FlatStep, refs: StepRefs): number {
+  if (refs.sport === "bike") return sportStepS(f.def, refs, "bike");
   if (f.def.min != null) return f.def.min * 60;
   const r = resolveTarget(f.def, refs);
   const pace = r.pace ? (r.pace[0] + r.pace[1]) / 2 : easyPaceOf(refs);
@@ -186,8 +206,9 @@ function expectedS(f: FlatStep, refs: StepRefs): number {
 /** Where a step ends inside a segment that covers it and the next: its time, or where its distance is reached. */
 function splitPoint(seg: Seg, f: FlatStep, stream: Stream | null, refs: StepRefs): number | null {
   if (seg.startS == null) return null;
-  if (f.def.min != null) return Math.round(seg.startS + f.def.min * 60);
-  const km = f.def.km ?? 0;
+  const secs = stepSecs(f.def);
+  if (secs != null) return Math.round(seg.startS + secs);
+  const km = (stepMetres(f.def) ?? 0) / 1000;
   if (stream && seg.endS != null) {
     let dist = 0;
     const ix = within(stream, seg.startS, seg.endS);
@@ -200,20 +221,22 @@ function splitPoint(seg: Seg, f: FlatStep, stream: Stream | null, refs: StepRefs
   return Math.round(seg.startS + expectedS(f, refs));
 }
 
-/** `ceiling`: only the top of the range counts, so below it is in target (easy HR). */
-function judge(value: number | null, range: [number, number] | null, near: number, ceiling = false): { status: StepStatus; delta: number | null } {
+/** `ceiling`: only the top of the range counts, so below it is in target (easy HR); `floor` the same for an easy pace, where slower is fine. */
+export function judge(value: number | null, range: [number, number] | null, near: number, ceiling = false, floor = false): { status: StepStatus; delta: number | null } {
   if (value == null || !range) return { status: "unjudged", delta: null };
-  const delta = value < range[0] && !ceiling ? value - range[0] : value > range[1] ? value - range[1] : 0;
+  const delta = value < range[0] && !ceiling ? value - range[0] : value > range[1] && !floor ? value - range[1] : 0;
   return { status: delta === 0 ? "in" : Math.abs(delta) <= near ? "near" : "off", delta: Math.round(delta) };
 }
 
-export function matchSteps(steps: WorkoutSteps, rawLaps: Lap[], stream: Stream | null, refs: StepRefs, splits: number[] = []): StepMatchResult {
+export function matchSteps(steps: WorkoutSteps, rawLaps: Lap[], stream: Stream | null, refs: StepRefs, splits: number[] = [], swim: SwimDetail | null = null): StepMatchResult {
+  if (refs.sport === "swim") return matchSwim(steps, rawLaps, stream, refs, swim);
+  const ride = refs.sport === "bike";
   const flat = flattenSteps(steps);
   if (!rawLaps.length) return { ok: false, reason: "noLaps" };
   const laps = applySplits(rawLaps, splits, stream);
   // As many splits as step changes: the runner took the stream's boundaries, so they alone mark the steps.
   const full = splits.length > 0 && splits.length === flat.length - 1 && laps.every((l) => l.startS != null);
-  const { segs, autoMerged } = segments(laps, full ? splits : null);
+  const { segs, autoMerged } = segments(laps, full ? splits : null, ride);
   if (segs.length === 1 && flat.length > 1) return { ok: false, reason: "noManualLaps" };
 
   const pairs: { seg: Seg | null; merged: { lap: number; at: number } | null }[] = flat.map(() => ({ seg: null, merged: null }));
@@ -239,12 +262,22 @@ export function matchSteps(steps: WorkoutSteps, rawLaps: Lap[], stream: Stream |
   const results: StepResult[] = flat.map((f, k) => {
     const { seg, merged } = pairs[k];
     const target = resolveTarget(f.def, refs);
-    if (!seg) return { flat: f, laps: [], startS: null, endS: null, durationS: null, distanceM: null, pace: null, gapPace: null, hr: null, hrTrimmed: false, cadence: null, target, judge: target.judge, status: "missing", delta: null, merged: null };
+    if (!seg) return { flat: f, laps: [], startS: null, endS: null, durationS: null, distanceM: null, pace: null, gapPace: null, hr: null, hrTrimmed: false, cadence: null, target, judge: target.judge, status: "missing", delta: null, merged: null, ...(ride ? { watts: null } : {}) };
     let hr = seg.hrSecs ? seg.hrWeighted / seg.hrSecs : null;
     let hrTrimmed = false;
     if (f.role === "work" && seg.startS != null && seg.endS != null && seg.endS - seg.startS > HR_SKIP_S * 2) {
       const tail = within(stream, seg.startS + HR_SKIP_S, seg.endS).map((x) => stream!.hr[x]).filter((v): v is number => v != null);
       if (tail.length >= 6) { hr = mean(tail); hrTrimmed = true; }
+    }
+    if (ride) {
+      const tail = seg.wattSecs ? [] : within(stream, seg.startS ?? 0, seg.startS == null ? 0 : seg.endS ?? 0).map((x) => stream!.power?.[x]).filter((v): v is number => v != null);
+      const w = seg.wattSecs ? seg.wattWeighted! / seg.wattSecs : mean(tail), watts = w == null ? null : Math.round(w);
+      const on = f.role === "recovery" || merged ? null : target.judge;
+      const res = on === "power" ? judgePower(watts, target) : on === "hr" ? judge(hr, target.hr, NEAR_HR, target.hrCeiling) : { status: "unjudged" as const, delta: null };
+      return {
+        flat: f, laps: seg.laps, startS: seg.startS, endS: seg.endS, durationS: seg.durationS, distanceM: seg.distanceM, pace: null, gapPace: null, hr: hr == null ? null : Math.round(hr), hrTrimmed,
+        cadence: seg.cadSecs ? Math.round(seg.cadWeighted / seg.cadSecs) : null, target, judge: target.judge, ...res, merged, watts,
+      };
     }
     const pace = seg.distanceM > 0 ? seg.durationS / (seg.distanceM / 1000) : null;
     // Same number as the same-session cards: the segment's time over its grade-adjusted metres.
@@ -258,11 +291,19 @@ export function matchSteps(steps: WorkoutSteps, rawLaps: Lap[], stream: Stream |
     };
   });
 
+  const used = pairs.filter((p) => p.seg).length;
+  return summed(results, { lapCount: laps.length, autoMerged, extraLaps: Math.max(0, segs.length - used), splits: [...splits].sort((a, b) => a - b) });
+}
+
+const judgePower = (watts: number | null, target: ResolvedTarget) =>
+  judge(watts, target.watts ?? null, Math.max(5, Math.round((target.watts?.[watts != null && watts < target.watts[0] ? 0 : 1] ?? 0) * NEAR_POWER)), target.hrCeiling);
+
+/** The match with its sums: the reps judged and in target, and how the heart rate moved over them. */
+export function summed(results: StepResult[], rest: Pick<StepMatch, "lapCount" | "autoMerged" | "extraLaps" | "splits">): StepMatch {
   // Reps with no target (strides) are not counted: "0 of 3 in target" for strides said nothing.
   const work = results.filter((r) => r.flat.role === "work" && r.target.judge != null);
   const judgedWork = work.filter((r) => r.status === "in" || r.status === "near" || r.status === "off");
   const withHr = work.filter((r) => r.hr != null);
-  const used = pairs.filter((p) => p.seg).length;
   return {
     ok: true,
     steps: results,
@@ -270,10 +311,7 @@ export function matchSteps(steps: WorkoutSteps, rawLaps: Lap[], stream: Stream |
     workJudged: judgedWork.length,
     workIn: judgedWork.filter((r) => r.status === "in").length,
     hrDrift: withHr.length >= 2 ? withHr.at(-1)!.hr! - withHr[0].hr! : null,
-    lapCount: laps.length,
-    autoMerged,
-    extraLaps: Math.max(0, segs.length - used),
-    splits: [...splits].sort((a, b) => a - b),
+    ...rest,
   };
 }
 
@@ -283,8 +321,14 @@ export function stepSummary(m: StepMatchResult): StepSummary | null {
   return m.ok && m.workTotal ? { workIn: m.workIn, workTotal: m.workTotal, workJudged: m.workJudged } : null;
 }
 
-/** Pace and HR each judged against their own range with the same cut-offs, whichever the step is judged on (the pass sheet shows both). */
-export function statusesOf(r: StepResult): { pace: { status: StepStatus; delta: number | null }; hr: { status: StepStatus; delta: number | null } } {
+/**
+ * Pace and HR each judged against their own range with the same cut-offs, whichever the step is judged on (the pass sheet shows both).
+ * `pace` is a swim's pace per 100 m; a ride has none, but `power` beside it.
+ */
+export function statusesOf(r: StepResult): { pace: { status: StepStatus; delta: number | null }; hr: { status: StepStatus; delta: number | null }; power?: { status: StepStatus; delta: number | null } } {
+  const missing = { status: "missing" as const, delta: null }, hr = judge(r.hr, r.target.hr, NEAR_HR, r.target.hrCeiling);
+  if (r.watts !== undefined) return r.status === "missing" ? { pace: missing, hr: missing, power: missing } : { pace: { status: "unjudged", delta: null }, hr, power: judgePower(r.watts, r.target) };
+  if (r.pace100 !== undefined) return r.status === "missing" ? { pace: missing, hr: missing } : { pace: judgeSwim(r.pace100, r.target), hr };
   if (r.status === "missing") return { pace: { status: "missing", delta: null }, hr: { status: "missing", delta: null } };
   return { pace: judge(r.gapPace ?? r.pace, r.target.pace, NEAR_PACE), hr: judge(r.hr, r.target.hr, NEAR_HR, r.target.hrCeiling) };
 }
@@ -301,8 +345,8 @@ export function verdictOf(m: StepMatch): Verdict {
   if (work.some((r) => r.status === "missing")) return "short";
   const s = work.map(statusesOf);
   const off = (x: { status: StepStatus; delta: number | null }, sign: number) => x.status === "off" && Math.sign(x.delta ?? 0) === sign;
-  if (s.some((x) => off(x.pace, -1))) return "hard";
+  if (s.some((x) => off(x.pace, -1) || (x.power && off(x.power, 1)))) return "hard";
   if (s.some((x) => off(x.hr, 1))) return "hrHigh";
-  if (s.some((x) => off(x.pace, 1))) return "easy";
+  if (s.some((x) => off(x.pace, 1) || (x.power && off(x.power, -1)))) return "easy";
   return "ok";
 }

@@ -1,12 +1,17 @@
 import { cn } from "./ui";
-import { crossSportOf, isStrengthType, RUN_WORKOUT_TYPES, type Activity, type CrossSport, type Workout, type WorkoutType } from "@/shared/types";
-import { TYPE_COLOR } from "./bits";
+import { crossSportOf, isStrengthType, RUN_WORKOUT_TYPES, type Activity, type CrossSport, type Discipline, type Workout, type WorkoutType } from "@/shared/types";
+import { sportSession, TYPE_COLOR } from "./bits";
 
 /**
  * One icon per session type, and per sport for cross-training (docs/decisions/fartlek-cross-sports.md). Line icons
  * in the type's colour, so the colour code the dots gave stays; the type is always written beside it as well.
  */
-type IconKey = Exclude<WorkoutType, "cross"> | CrossSport;
+export type IconKey = Exclude<WorkoutType, "cross"> | CrossSport | "run" | "ride" | "pool";
+
+const WAVES = ["M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1",
+  "M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1",
+  "M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"];
+const BIKE = ["M2 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0", "M15 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0", "M14 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0", "M12 17.5V14l-3-3 4-3 2 3h2"];
 
 const PATHS: Record<IconKey, string[]> = {
   // Footprints.
@@ -27,11 +32,9 @@ const PATHS: Record<IconKey, string[]> = {
   // A moon.
   rest: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"],
   // Waves.
-  swim: ["M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1",
-    "M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1",
-    "M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"],
+  swim: WAVES,
   // A bicycle.
-  bike: ["M2 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0", "M15 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0", "M14 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0", "M12 17.5V14l-3-3 4-3 2 3h2"],
+  bike: BIKE,
   // An elliptical's pedal path.
   elliptical: ["M3 12a9 5 0 1 0 18 0a9 5 0 1 0-18 0", "M8 12h8"],
   // An oar on the water.
@@ -40,12 +43,24 @@ const PATHS: Record<IconKey, string[]> = {
   ski: ["M3 20h18", "m7 20 4-14", "m13 20 4-14"],
   // A lotus.
   yoga: ["M12 20c-4 0-8-2-9-6 3-1 6 0 9 2 3-2 6-3 9-2-1 4-5 6-9 6Z", "M12 16c-2-2-3-5-2-9 1 0 2 1 2 1s1-1 2-1c1 4 0 7-2 9Z"],
+  // A runner mid-stride: running as a sport, beside the other two.
+  run: ["M13.2 4.5a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0", "m13.5 8.5-2.5 5 3.5 3-1 4.5", "m11 13.5-3 3.5-3.5.5", "m13.5 8.5-3.5 1.5-1.5 3", "m13.5 8.5 3.5 2.5 2.5-1"],
+  // A ride and a swim as sports of their own, in their own colours; `bike` and `swim` above are cross-training, in its grey.
+  ride: BIKE,
+  pool: WAVES,
   // A plus in a circle.
   other: ["M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M8 12h8", "M12 8v8"],
 };
 
-/** The icon for a planned session: its type, or its sport for cross-training (none named = "other"). */
-export const workoutIconKey = (w: Pick<Workout, "type" | "sport">): IconKey => (w.type === "cross" ? w.sport ?? "other" : w.type);
+/** A sport's own icon and colour, for a ride or swim that is more than cross-training. */
+export const SPORT_ICON: Record<Discipline, IconKey> = { run: "run", bike: "ride", swim: "pool" };
+
+/** The icon for a planned session: its type, or its sport for cross-training (none named = "other"). A ride or swim with an effort has the sport's own colour. */
+export function workoutIconKey(w: Pick<Workout, "type" | "sport" | "effort">): IconKey {
+  const ride = sportSession(w);
+  if (ride) return SPORT_ICON[ride.sport];
+  return w.type === "cross" ? w.sport ?? "other" : w.type;
+}
 
 /**
  * The icon for an activity: the planned run it filled, else threshold when flagged and easy otherwise;
@@ -58,7 +73,8 @@ export function activityIconKey(a: Pick<Activity, "typeKey" | "isRun" | "thresho
   return planned && RUN_WORKOUT_TYPES.includes(planned.type) ? planned.type as IconKey : "easy";
 }
 
-const colorOf = (k: IconKey) => (k in TYPE_COLOR ? TYPE_COLOR[k as WorkoutType] : TYPE_COLOR.cross);
+const SPORT_COLOR: Partial<Record<IconKey, string>> = { run: "var(--sport-run)", ride: "var(--sport-bike)", pool: "var(--sport-swim)" };
+const colorOf = (k: IconKey) => SPORT_COLOR[k] ?? (k in TYPE_COLOR ? TYPE_COLOR[k as WorkoutType] : TYPE_COLOR.cross);
 
 /** The bare icon, in the type's colour. Rest uses the muted text colour: its own (the border) is too faint for a line. */
 export function TypeIcon({ icon, className }: { icon: IconKey; className?: string }) {

@@ -1,9 +1,15 @@
 import { useLightMode, LightModeNote } from "../lightmode";
+import { TriLegs } from "../trirace";
+import { usePlanThresholds } from "../slot";
+import { sportSettingsPath } from "../sportdetail";
 import { useAuth } from "../auth";
 import { ManualLogDialog } from "../manuallog";
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { TodayCard } from "../today";
 import { PauseIcon, PauseSheet } from "../pause";
+import { LastSession, mixedText, monthText, SportLegend, TimeBars, TimeFigure, TimeMonth } from "../triday";
+import { mixedStatus, runParts, type RunPart } from "@/shared/triday";
+import { disciplineOf, isKeySession } from "@/shared/sports";
 import { WeekReviewCard } from "../weekreview";
 import { WrappedCard } from "../wrappedcard";
 import { Link } from "react-router-dom";
@@ -16,10 +22,10 @@ import { fmtKg } from "../gymlog";
 import { EasyBadge, OutcomeBadge, StatusBadge, SyncIcon, fmtAgo, fmtCountdown, fmtDay, workoutText, painArea } from "../bits";
 import { locale, t, tm, tn } from "../i18n";
 import type { HomeData } from "../types";
-import type { BodyWeight } from "@/shared/types";
+import type { BodyWeight, TriSport } from "@/shared/types";
 import { fmtClock, fmtDuration } from "@/shared/format";
 import { PainPicker } from "../painpicker";
-import { CHECKIN_PAIN_LEVELS, KEY_TYPES, SORENESS_LEVELS, nearestLevel, type Msg } from "@/shared/types";
+import { CHECKIN_PAIN_LEVELS, SORENESS_LEVELS, nearestLevel, type Msg } from "@/shared/types";
 import { addDays, toDate, todayIn, weekNumber, weekStartOf } from "@/shared/dates";
 import { PAUSE_SKIPS, plannedKmOf, type SessionView } from "@/shared/compliance";
 import { MarkIcon, SoFarBar, markOf } from "../progress";
@@ -80,7 +86,9 @@ export function Home() {
       </div>
     );
   }
-  const { week, garmin } = data;
+  // With more sports on this is running's fitness, which steers the plan, and not how fit the whole of you is.
+  const more = settings.sports.length > 0, fitName = t(more ? "tri.home.runFitness" : "load.fitness"), fitInfo = [t("load.info.fitness"), more && t("tri.home.runFitnessInfo")].filter(Boolean).join(" ");
+  const { week, garmin } = data, inTime = !!week.sportWeek, monthInTime = data.tri?.month;
   // Yesterday's check-in still feeds today's form, but only one made today counts as done here.
   const checkedIn = data.readiness.signals.find((s) => s.key === "soreness")?.detail.params?.date === data.today;
   const doesGym = settings.gymDays.length > 0 || week.sessions.some((s) => s.workout.type === "strength");
@@ -134,10 +142,10 @@ export function Home() {
           {view === "week" ? (
             <div className="space-y-4">
               <WeekFigure week={week} ringGoal={data.ringGoal} />
-              <WeekBars data={data} />
+              {week.sportWeek && data.tri?.days ? <><TimeBars days={data.tri.days} today={data.today} /><SportLegend rows={week.sportWeek.rows} /></> : <WeekBars data={data} />}
               <WeekList data={data} />
             </div>
-          ) : (
+          ) : monthInTime ? <TimeMonth month={monthInTime} colors={WEEK_COLORS} /> : (
             <div className="flex flex-wrap items-center gap-5">
               <Ring value={data.month.actualKm} goal={data.month.plannedKm || null} size={116}
                 segments={data.month.weeks.map((w, i) => ({ key: w.weekStart, value: w.actualKm, color: WEEK_COLORS[i % WEEK_COLORS.length] }))}>
@@ -159,12 +167,14 @@ export function Home() {
             </div>
           )}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <StatusBadge status={view === "week" ? week.status : data.month.status} />
-            {(view === "week" ? week.reasons.filter((r) => r.key !== "reason.kmOf") : data.month.reasons).map((r) => <span key={r.key}>{reason(r)}</span>)}
-            {view === "week" && data.ringGoalSource === "average" && <span>{t("home.goalIsAverage")}</span>}
+            <StatusBadge status={view === "week" ? mixedStatus(week, data.today) : (monthInTime ?? data.month).status} />
+            {/* In time the reasons about km say nothing: the key sessions stand, whatever sport they are. */}
+            {(view === "week" ? week.reasons.filter((r) => (inTime ? r.key.startsWith("reason.key") : r.key !== "reason.kmOf")) : monthInTime ? [] : data.month.reasons).map((r) => <span key={r.key}>{reason(r)}</span>)}
+            {view === "month" && monthInTime && monthInTime.weekS > 0 && <span className="tabular-nums">{monthText(monthInTime)}</span>}
+            {view === "week" && !inTime && data.ringGoalSource === "average" && <span>{t("home.goalIsAverage")}</span>}
             {view === "week" && week.backoff && <span>{t("home.backoffWeek")}</span>}
-            {view === "week" && week.runs > 0 && <span>{tn("home.runs", week.runs)} · {fmtDuration(week.actualMin * 60)}</span>}
-            {view === "month" && <span>{tn("home.runs", data.month.runs)}</span>}
+            {view === "week" && !inTime && week.runs > 0 && <span>{tn("home.runs", week.runs)} · {fmtDuration(week.actualMin * 60)}</span>}
+            {view === "month" && !monthInTime && <span>{tn("home.runs", data.month.runs)}</span>}
             <Link to="/plan" className="ml-auto hover:underline">{t("nav.plan")} →</Link>
           </div>
         </Card>
@@ -185,8 +195,8 @@ export function Home() {
         </Card>
 
         <Card className="lg:col-span-2">
-          <CardTitle>{t("home.lastRun")}</CardTitle>
-          {data.lastRun ? (
+          <CardTitle>{t(data.tri?.last ? "tri.home.lastSession" : "home.lastRun")}</CardTitle>
+          {data.tri?.last ? <LastSession last={data.tri.last} /> : data.lastRun ? (
             <Link to={`/activities/${encodeURIComponent(data.lastRun.id)}`} className="block space-y-2 hover:opacity-80">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium">{data.lastRun.name}</span>
@@ -200,12 +210,13 @@ export function Home() {
               <div className="flex gap-2"><EasyBadge score={data.lastRun.easyScore} /><Badge>{t("load.badge", { load: data.lastRun.load.load })}</Badge></div>
             </Link>
           ) : <p className="text-sm text-muted-foreground">{t("home.noRuns")}</p>}
-          <ThresholdBox data={data} onSaved={reload} />
+          {data.tri?.last ? <SportThresholdBox sport={disciplineOf(data.tri.last.typeKey) === "swim" ? "swim" : "bike"} /> : null}
+          {(!data.tri?.last || data.proposal) && <ThresholdBox data={data} onSaved={reload} />}
         </Card>
 
         <LiftCard data-tour="home-load" className="md:col-span-2 lg:col-span-2" infoClassName="mt-4" title={t("load.title")} info={data.fitness ? (
           <div className="space-y-2">
-            <p><span className="font-semibold">{t("load.fitness")}.</span> {t("load.info.fitness")}</p>
+            <p><span className="font-semibold">{fitName}.</span> {fitInfo}</p>
             <p><span className="font-semibold">{t("load.fatigue")}.</span> {t("load.info.fatigue")}</p>
             <p><span className="font-semibold">{t("load.form")}.</span> {t("load.info.form", { from: FORM.building, to: FORM.heavy, fresh: FORM.fresh })}</p>
           </div>
@@ -217,12 +228,12 @@ export function Home() {
                 {data.loadTrend.length > 7 && (
                   <LineChart height={120} directLabels={false} xFormat={dayLabel} yFormat={(v) => `${Math.round(v)}`}
                     series={[
-                      { key: "ctl", label: t("load.fitness"), color: "var(--metric-fitness)", area: true, points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.ctl })) },
+                      { key: "ctl", label: fitName, color: "var(--metric-fitness)", area: true, points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.ctl })) },
                       { key: "atl", label: t("load.fatigue"), color: "var(--metric-fatigue)", points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.atl })) },
                     ]} />
                 )}
                 <div className="mt-3 grid grid-cols-3 gap-3">
-                  <Stat label={t("load.fitness")} value={Math.round(data.fitness.ctl)} info={t("load.info.fitness")} />
+                  <Stat label={fitName} value={Math.round(data.fitness.ctl)} info={fitInfo} />
                   <Stat label={t("load.fatigue")} value={Math.round(data.fitness.atl)} info={t("load.info.fatigue")} />
                   <Stat label={t("load.form")} value={Math.round(data.fitness.tsb)} sub={`${t(`load.state.${formState(data.fitness.tsb, data.fitness.ctl)}`)} · ${Math.round(data.fitness.formPct)} %`}
                     info={t("load.info.form", { from: FORM.building, to: FORM.heavy, fresh: FORM.fresh })} />
@@ -246,12 +257,13 @@ function NextRace({ race: r, threshold }: { race: HomeData["races"][number]; thr
   const goal = r.goalSeconds ? fmtClock(r.goalSeconds) : null;
   return (
     <div className="flex items-center gap-3">
-      <DistanceBadge km={r.distanceKm} />
+      <DistanceBadge km={r.distanceKm} tri={r.kind === "tri"} />
       <div className="min-w-0 space-y-0.5 text-sm">
         <div className="text-[13px] leading-[18px] font-semibold text-muted-foreground">{fmtCountdown(r.countdown)}</div>
         <div className="text-lg leading-6 font-bold">{r.name} <Badge>{r.priority}</Badge></div>
         {/* The date sits under the name, so the countdown above stays one short line in a narrow card. */}
-        <div className="text-xs text-muted-foreground tabular-nums">{fmtDay(r.date, { weekday: "short", day: "numeric", month: "short" })} · {fmt.dist(r.distanceKm)}</div>
+        <div className="text-xs text-muted-foreground tabular-nums">{fmtDay(r.date, { weekday: "short", day: "numeric", month: "short" })} · {r.legs ? t("tri.races.tri") : fmt.dist(r.distanceKm)}</div>
+        {r.legs && <><TriLegs legs={r.legs} />{goal && <div className="tabular-nums">{t("tri.races.total")} {goal}</div>}</>}
         {goal && r.neededThreshold && (
           <div className="tabular-nums">
             {threshold ? t("races.needHave", { goal, need: fmt.pace(r.neededThreshold), have: fmt.pace(threshold) }) : t("races.needOnly", { goal, need: fmt.pace(r.neededThreshold) })}
@@ -272,6 +284,7 @@ function NextRace({ race: r, threshold }: { race: HomeData["races"][number]; thr
 /** The week's km on Idag: against the plan so far when the week has a target (docs/decisions/fartlek-numbers.md), else against the average. */
 export function WeekFigure({ week, ringGoal }: { week: HomeData["week"]; ringGoal: number | null }) {
   const fmt = useFmt();
+  if (week.sportWeek) return <TimeFigure week={week.sportWeek} />;
   if (!week.targetKm) return (
     <div className="flex items-baseline gap-1.5">
       <span className="font-display text-[34px] leading-[38px] tabular-nums">{fmt.num(week.actualKm)}</span>
@@ -301,22 +314,25 @@ export function WeekList({ data }: { data: HomeData }) {
   const fmt = useFmt();
   const sessions = data.week.sessions.filter((s) => s.workout.type !== "rest" && s.workout.status !== "dropped");
   if (!sessions.length) return <p className="flex-1 text-sm text-muted-foreground">{t("home.nothingPlanned")}</p>;
+  // With several sports a day often holds two or three: the day is named once, and what a colour says is also said in words.
+  const mixed = !!data.week.sportWeek;
   return (
     <ul className="min-w-40 flex-1 space-y-1.5">
-      {sessions.map((s) => {
-        const done = s.outcome === "done" || s.outcome === "short";
+      {sessions.map((s, i) => {
+        const done = s.outcome === "done" || s.outcome === "short", named = !mixed || sessions[i - 1]?.workout.date !== s.workout.date;
         const today = s.workout.date === data.today;
         // Paused (sick mode): muted and named, never late (docs/decisions/fartlek-sick-mode.md).
         const paused = !done && isPaused(s);
         const late = !done && !paused && s.workout.date < data.today;
-        const key = KEY_TYPES.includes(s.workout.type);
+        const key = isKeySession(s.workout), weekday = fmtDay(s.workout.date, { weekday: "short" });
         return (
           <li key={s.workout.id} className={`flex items-center gap-2 text-sm ${done || paused ? "text-muted-foreground" : late ? "text-warning" : ""} ${today && !done && !paused ? "font-semibold" : ""}`}>
             <span className="flex w-4 justify-center" aria-hidden>
               {done ? <CheckIcon /> : <span className={`size-2 rounded-full ${paused ? "border-[1.5px] border-dotted border-muted-foreground" : today ? "bg-signature" : late ? "bg-warning" : key ? "border-[1.5px] border-signature" : "border-[1.5px] border-muted-foreground"}`} />}
             </span>
-            <span className="w-9 capitalize tabular-nums">{fmtDay(s.workout.date, { weekday: "short" })}</span>
-            <span className="min-w-0 flex-1 truncate">{workoutText(s.workout, (km) => fmt.dist(km))}</span>
+            <span className="w-9 capitalize tabular-nums">{named ? weekday : <span className="sr-only">{weekday}</span>}</span>
+            <span className="min-w-0 flex-1 truncate">{mixed ? mixedText(s.workout, fmt) : workoutText(s.workout, (km) => fmt.dist(km))}{mixed && key && <span className="sr-only">, {t("home.keySession")}</span>}</span>
+            {mixed && (late ? <span className="shrink-0 text-xs">{t("tri.home.missed")}</span> : s.workout.brickOf != null && <span className="shrink-0 text-xs font-normal text-muted-foreground">{t("tri.home.brick")}</span>)}
             {done && s.outcome === "short" && <OutcomeBadge outcome={s.outcome} />}
             {paused && <span className="shrink-0 text-xs">{t("pause.outcome")}</span>}
           </li>
@@ -330,7 +346,8 @@ export function WeekList({ data }: { data: HomeData }) {
 /**
  * The week as one bar per day, as tall as the day's planned or run km, whichever is more. Planned is an outline
  * (the signature on today, amber when it was missed), what was run a solid bar inside it; a day with a gym session
- * has a small dot under its name. Days without a run keep a flat stub so the row reads as a week.
+ * has a small dot under its name. Days without a run keep a flat stub so the row reads as a week. Two runs on a day split the bar
+ * in two, the first at the bottom, each planned, done or missed on its own.
  */
 function WeekBars({ data }: { data: HomeData }) {
   const fmt = useFmt();
@@ -339,27 +356,35 @@ function WeekBars({ data }: { data: HomeData }) {
   const runs = data.week.sessions.filter((s) => s.workout.type !== "rest" && s.workout.type !== "strength" && s.workout.type !== "cross" && s.workout.status !== "dropped" && (!!s.activity || !isPaused(s)));
   const runKm = (a: { isRun: boolean; distanceM: number } | null) => (a?.isRun ? a.distanceM / 1000 : 0);
   const perDay = days.map((d) => {
-    const own = runs.filter((s) => s.workout.date === d);
-    const planned = own.reduce((sum, s) => sum + (plannedKmOf(s.workout) ?? 0), 0);
+    const own = runs.filter((s) => s.workout.date === d), mine = new Set(own.map((s) => s.activity?.id));
     // Run km go on the day they were run, which is not always the planned session's day.
-    const ran = [...data.week.sessions.map((s) => s.activity), ...data.week.extras].filter((a) => a?.date === d).reduce((sum, a) => sum + runKm(a), 0);
+    const others = [...data.week.sessions.map((s) => s.activity), ...data.week.extras].filter((a) => a?.date === d && !mine.has(a.id)).map(runKm);
+    const parts = runParts(own.map((s) => ({ planned: plannedKmOf(s.workout), ran: s.activity?.date === d ? runKm(s.activity) : 0 })), others);
+    const planned = parts.reduce((sum, p) => sum + p.planned, 0), ran = parts.reduce((sum, p) => sum + p.ran, 0);
     const gym = data.week.sessions.some((s) => s.workout.date === d && s.workout.type === "strength" && s.workout.status !== "dropped");
-    return { date: d, planned, ran, gym, missed: planned > 0 && ran === 0 && d < data.today };
+    return { date: d, parts, planned, ran, gym };
   });
-  const max = Math.max(...perDay.map((d) => Math.max(d.planned, d.ran)), 1);
+  const size = (p: RunPart) => Math.max(p.planned, p.ran);
+  const total = (d: { parts: RunPart[] }) => d.parts.reduce((sum, p) => sum + size(p), 0);
+  const max = Math.max(...perDay.map(total), 1);
   const h = (km: number) => Math.max(10, Math.round((km / max) * 72));
   return (
     <div className="grid h-24 grid-cols-7 items-end gap-2" aria-hidden>
       {perDay.map((d) => {
         const today = d.date === data.today;
-        const outline = today ? "border-signature" : d.missed ? "border-warning" : "border-muted-foreground/70";
+        const outline = (p: RunPart) => (!p.planned ? "" : `border-[1.5px] ${today ? "border-signature" : p.ran === 0 && d.date < data.today ? "border-warning" : "border-muted-foreground/70"}`);
+        const bar = (p: RunPart, className: string, style: CSSProperties, key?: number) => (
+          <div key={key} className={`relative w-full overflow-hidden ${className} ${outline(p)}`} style={style}>
+            {p.ran > 0 && <div className="absolute inset-x-0 bottom-0 bg-primary" style={{ height: `${Math.min(100, (p.ran / size(p)) * 100)}%` }} />}
+          </div>
+        );
         return (
           <div key={d.date} className="flex h-full flex-col items-center justify-end gap-1" title={[d.planned ? fmt.dist(d.planned) : null, d.ran ? fmt.dist(d.ran) : null].filter(Boolean).join(" → ") || undefined}>
-            {d.planned || d.ran ? (
-              <div className={`relative w-full overflow-hidden rounded-lg ${d.planned ? `border-[1.5px] ${outline}` : ""}`} style={{ height: h(Math.max(d.planned, d.ran)) }}>
-                {d.ran > 0 && <div className="absolute inset-x-0 bottom-0 bg-primary" style={{ height: `${Math.min(100, (d.ran / Math.max(d.planned, d.ran)) * 100)}%` }} />}
+            {d.parts.length > 1 ? (
+              <div className="flex w-full flex-col-reverse gap-0.5" style={{ height: h(total(d)) }}>
+                {d.parts.map((p, i) => bar(p, `min-h-1.5 rounded-[2px] ${i === 0 ? "rounded-b-lg" : ""} ${i === d.parts.length - 1 ? "rounded-t-lg" : ""}`, { flex: `${size(p)} 1 0` }, i))}
               </div>
-            ) : <div className="h-1.5 w-full rounded-full bg-border" />}
+            ) : d.parts.length ? bar(d.parts[0]!, "rounded-lg", { height: h(size(d.parts[0]!)) }) : <div className="h-1.5 w-full rounded-full bg-border" />}
             <span className={`text-xs ${today ? "font-bold text-signature-foreground" : "text-muted-foreground"}`}>{fmtDay(d.date, { weekday: "short" }).replace(".", "").slice(0, 2)}</span>
             <span className={`size-1.5 rounded-full ${d.gym ? "bg-chart-1" : "bg-transparent"}`} />
           </div>
@@ -370,12 +395,13 @@ function WeekBars({ data }: { data: HomeData }) {
 }
 
 /** A race's distance on a six-sided badge in the user's unit, the race's own mark on Home. */
-function DistanceBadge({ km }: { km: number }) {
+function DistanceBadge({ km, tri }: { km: number; tri?: boolean }) {
   const fmt = useFmt();
   return (
     <div className="flex h-[68px] w-[60px] shrink-0 flex-col items-center justify-center bg-signature-soft text-signature-foreground [clip-path:polygon(50%_0,100%_18%,100%_72%,50%_100%,0_72%,0_18%)]">
       <span className="text-base leading-none font-extrabold tabular-nums">{fmt.num(km)}</span>
       <span className="mt-0.5 text-[11px] leading-none font-semibold">{fmt.unit}</span>
+      {tri && <span className="mt-0.5 text-[10px] leading-none font-semibold">Tri</span>}
     </div>
   );
 }
@@ -506,6 +532,22 @@ function CheckinDialog({ open, today, checkin, onClose, onSaved }: { open: boole
     <Dialog open={open} onClose={onClose} title={t("checkin.title")}>
       {open && <CheckinForm today={today} checkin={checkin} onSaved={onSaved} />}
     </Dialog>
+  );
+}
+
+/** The latest ride's or swim's own threshold, in the place of running's. */
+function SportThresholdBox({ sport }: { sport: TriSport }) {
+  const fmt = useFmt(), ref = usePlanThresholds().sports?.[sport];
+  if (ref === undefined) return null;
+  const text = [ref?.ftp && `FTP ${fmt.watts(ref.ftp)}`, ref?.css && `CSS ${fmt.pace100(ref.css)}`, ref?.hr && `${ref.hr} bpm`].filter(Boolean).join(" · ");
+  return (
+    <div className="mt-4 space-y-1 border-t border-border pt-3 text-sm">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium">{t("threshold.title")}</span>
+        <Link to={sportSettingsPath(sport)} className="text-xs text-muted-foreground hover:underline">{t("common.edit")}</Link>
+      </div>
+      {text ? <div>{text}</div> : <div className="text-muted-foreground">{t("threshold.notSet")}</div>}
+    </div>
   );
 }
 

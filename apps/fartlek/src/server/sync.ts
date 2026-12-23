@@ -1,17 +1,19 @@
-import { and, desc, eq, gte, lt, ne } from "drizzle-orm";
+import { and, desc, eq, gte, lt, ne, or, sql } from "drizzle-orm";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import { createCipher } from "@homelab/server-kit";
 import { applyDefaultShoe } from "./shoes";
-import { getFit, getSettings, manualTwin, renameActivity, sameStart, saveDetail } from "./repo";
+import { getFit, getSettings, isManualId, manualTwin, renameActivity, saveDetail } from "./repo";
 import { addDays, localDate, todayIn, type ISODate } from "../shared/dates";
-import { isRunType } from "../shared/types";
+import { isRunType, type TriSport } from "../shared/types";
+import { disciplineOf } from "../shared/sports";
 import { createGarminProvider, type TokenRelay } from "./providers/garmin";
 import { createIntervalsProvider } from "./providers/intervalsicu";
 import { parseFit } from "./providers/fit";
 import type { Provider, ProviderActivity, ProviderDetail } from "./providers/types";
-import { ensureEfforts } from "./efforts";
+import { ensureBikeEfforts, ensureEfforts } from "./efforts";
+import { fitHintOf, startTwin } from "./fithint";
 import { ensureBands } from "./bands";
 import { ensureWeather } from "./weather";
 
@@ -24,11 +26,53 @@ export const DETAIL_VERSION = 1;
 
 /** Re-parse the kept FIT file when there is one, so a parser change needs no Garmin call. */
 export async function loadDetail(db: Db, userId: number, provider: Provider, id: string): Promise<ProviderDetail> {
-  const kept = getFit(db, userId, id);
+  const kept = getFit(db, userId, id), hint = fitHintOf(db, userId, id);
   if (kept) {
-    try { return parseFit(kept); } catch { /* a broken copy: fetch it again */ }
+    try { return parseFit(kept, undefined, { hint }); } catch { /* a broken copy: fetch it again */ }
   }
-  return provider.detail(id);
+  return provider.detail(id, hint);
+}
+
+/** The sport of a ride or a swim, null for a run and everything else. */
+const triOf = (typeKey: string): TriSport | null => { const d = disciplineOf(typeKey); return d === "run" ? null : d; };
+
+/** A ride or a swim this recent counts as new: its detail goes before the history's. As does any that came in with this sync. */
+export const NEW_DETAIL_DAYS = 14;
+/** Tries at a ride's or a swim's detail before the sync leaves it alone (one typed in at Garmin has no file at all). The button on its page still asks. */
+export const DETAIL_TRIES = 3;
+
+/** Whether the source can have the file: another source's id, or an upload without a kept file, would only fail. */
+function canFetch(db: Db, userId: number, provider: Provider, id: string): boolean {
+  if (isManualId(id)) return false;
+  const own = provider.name === "garmin" ? /^garmin:/ : provider.name === "intervals.icu" ? /^(garmin|icu):/ : /^(?!fit:)/;
+  return own.test(id) || !!db.select({ id: t.activityFiles.activityId }).from(t.activityFiles).where(and(eq(t.activityFiles.userId, userId), eq(t.activityFiles.activityId, id))).get();
+}
+
+/** Whether an error says something about the source just now and not about the file: refused, busy, down or no answer. */
+export function isPassing(e: unknown): boolean {
+  const { status, message = "", name = "" } = e as { status?: number; message?: string; name?: string };
+  return status != null ? [401, 403, 408, 429].includes(status) || status >= 500 : /fetch failed|timed? ?out|abort|network|terminated|ECONN|ENOTFOUND|EAI_AGAIN/i.test(`${name} ${message}`);
+}
+
+/** A failed try is written down with the source it was made at, since another one may well have the file. */
+const triedBy = (provider: Provider, error: string | null) => !!error?.startsWith(`${provider.name}: `);
+
+/**
+ * Rides and swims whose detail is wanted, of the sports that are on. Those from before a sport was turned on are marked "na" and
+ * count as missing from then on, without anything being written when the switch is flipped. New ones first, then the history;
+ * within each those never tried, then the failed ones. Failed tries are counted below zero in `detailVersion`, which means nothing
+ * else until a detail is stored.
+ */
+function pendingTri(db: Db, userId: number, provider: Provider, sports: TriSport[], today: ISODate, added: Set<string>): { id: string; refresh: boolean }[] {
+  if (!sports.length) return [];
+  const newFrom = addDays(today, -NEW_DETAIL_DAYS);
+  const rows = db.select({ id: t.activities.id, typeKey: t.activities.typeKey, date: t.activities.date, status: t.activities.detailStatus, version: t.activities.detailVersion, error: t.activities.detailError }).from(t.activities)
+    .where(and(eq(t.activities.userId, userId), eq(t.activities.isRun, false), or(ne(t.activities.detailStatus, "done"), lt(t.activities.detailVersion, DETAIL_VERSION))))
+    .orderBy(desc(t.activities.startTimeLocal)).all();
+  const rank = (r: (typeof rows)[number]) => (added.has(r.id) || r.date >= newFrom ? 0 : 2) + (r.version < 0 || r.status === "failed" ? 1 : 0);
+  return rows.filter((r) => { const s = triOf(r.typeKey); return s && sports.includes(s) && (r.version > -DETAIL_TRIES || !triedBy(provider, r.error)) && canFetch(db, userId, provider, r.id); })
+    .map((r) => ({ id: r.id, refresh: r.status === "done", rank: rank(r) })).sort((a, b) => a.rank - b.rank)
+    .map(({ id, refresh }) => ({ id, refresh }));
 }
 
 export interface SyncResult { added: number; /** The runs that came in new this sync, so the app can open or point at them. */ newRuns: { id: string; name: string }[]; updated: number; details: number; detailFailed: number; moreDetails: number; wellnessDays: number; vo2maxDays?: number; shoes?: number | null }
@@ -97,7 +141,8 @@ const SAME_KEYS = ["eventType", "name", "typeKey", "startTimeLocal", "distanceM"
 
 /**
  * Activities: newest first, upsert, stop at the first page where nothing is new or changed (old D35).
- * Details (laps + stream) for runs, a capped number per sync, so the first sync stays reasonably quick.
+ * Details (laps + stream) for runs, and for rides and swims when those sports are on, a capped number per sync, so the first
+ * sync stays reasonably quick. Every run goes before any ride or swim.
  * Wellness: last 35 days; today and yesterday always refetched, older days only once.
  */
 export async function syncProvider(
@@ -106,6 +151,10 @@ export async function syncProvider(
 ): Promise<SyncResult> {
   const res: SyncResult = { added: 0, newRuns: [], updated: 0, details: 0, detailFailed: 0, moreDetails: 0, wellnessDays: 0 };
   const maxPages = opts.maxPages ?? 40;
+  const { sports } = getSettings(db, userId);
+  const on = (typeKey: string) => { const s = triOf(typeKey); return !!s && sports.includes(s); };
+  const statusOf = (r: { isRun: boolean; typeKey: string }) => (r.isRun || on(r.typeKey) ? "none" : "na");
+  const added = new Set<string>();
 
   for (let page = 0; page < maxPages; page++) {
     const list = await provider.activities(page);
@@ -113,29 +162,36 @@ export async function syncProvider(
     for (const a of list) {
       if (!a.startTimeLocal) continue;
       const row = rowFrom(userId, a);
+      // A source that tells swum time from the whole: the session is as long as the runner was there.
+      const swum = a.swimTime && on(row.typeKey) ? a.swimTime : null;
+      if (swum) row.durationS = swum.wholeS;
       const existing = db.select().from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).get();
       if (!existing) {
-        const twin = sameStart(db, userId, row.startTimeLocal);
+        const twin = startTwin(db, userId, row.startTimeLocal, row.typeKey);
         const synced = (id: string) => id.startsWith("garmin:");
         const manual = manualTwin(db, userId, row.date, row.typeKey, row.isRun);
         if (manual) {
           // Logged by hand first: the watch's copy wins (docs/decisions/fartlek-light-mode.md).
           renameActivity(db, userId, manual.id, a.id);
-          db.update(t.activities).set({ ...row, detailStatus: row.isRun ? "none" : "na", detailError: null })
+          db.update(t.activities).set({ ...row, detailStatus: statusOf(row), detailError: null, ...(swum ? { swimS: swum.swumS } : {}) })
             .where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
+          added.add(a.id);
           res.updated++;
           changed++;
         } else if (twin && synced(a.id) && !synced(twin.id)) {
           // The same run came in another way first (a FIT upload, intervals.icu): it becomes this
           // activity, keeping its detail and notes.
           renameActivity(db, userId, twin.id, a.id);
-          db.update(t.activities).set(row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
+          // What the other source couldn't give says nothing about this one.
+          const again = twin.detailStatus === "failed" && on(row.typeKey) ? { detailStatus: "none", detailVersion: 0, detailError: null } : {};
+          db.update(t.activities).set({ ...row, ...again }).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
           res.updated++;
           changed++;
         } else if (twin && !synced(a.id)) {
           continue; // already here under another id
         } else {
-          db.insert(t.activities).values({ ...row, detailStatus: row.isRun ? "none" : "na" }).run();
+          db.insert(t.activities).values({ ...row, detailStatus: statusOf(row), ...(swum ? { swimS: swum.swumS } : {}) }).run();
+          added.add(row.id);
           res.added++;
           if (row.isRun) { res.newRuns.push({ id: row.id, name: row.name }); applyDefaultShoe(db, userId, row.id); }
           changed++;
@@ -143,7 +199,12 @@ export async function syncProvider(
       } else if (provider.addOnly) {
         continue;
       } else if (SAME_KEYS.some((k) => existing[k] !== row[k])) {
-        db.update(t.activities).set(row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
+        // Typed as another sport at the source: a stored detail was read as the old one (cadence, power), so it is read again.
+        // With the sport off it is only marked, and read again if the sport is ever turned on.
+        const reread = existing.detailStatus === "done" && disciplineOf(existing.typeKey) !== disciplineOf(row.typeKey) && (triOf(existing.typeKey) != null || triOf(row.typeKey) != null);
+        db.update(t.activities).set(reread ? { ...row, detailVersion: 0, swimS: null, poolM: null } : row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
+        // Its bests were set as another sport. A ride's or a swim's go with the sport off too: nothing would clear them later.
+        if (reread && (triOf(existing.typeKey) != null || on(row.typeKey))) for (const tbl of [t.bestEfforts, t.powerEfforts, t.hrEfforts, t.distanceEfforts]) db.delete(tbl).where(and(eq(tbl.userId, userId), eq(tbl.activityId, a.id))).run();
         res.updated++;
         changed++;
       }
@@ -152,13 +213,14 @@ export async function syncProvider(
   }
 
   // Missing details first, then ones stored by an older parser.
-  const missing = db.select({ id: t.activities.id }).from(t.activities)
+  const missing = db.select({ id: t.activities.id, typeKey: t.activities.typeKey }).from(t.activities)
     .where(and(eq(t.activities.userId, userId), eq(t.activities.detailStatus, "none")))
-    .orderBy(desc(t.activities.startTimeLocal)).all();
-  const outdated = db.select({ id: t.activities.id }).from(t.activities)
+    .orderBy(desc(t.activities.startTimeLocal)).all().filter((r) => !triOf(r.typeKey));
+  const outdated = db.select({ id: t.activities.id, typeKey: t.activities.typeKey }).from(t.activities)
     .where(and(eq(t.activities.userId, userId), eq(t.activities.detailStatus, "done"), lt(t.activities.detailVersion, DETAIL_VERSION)))
-    .orderBy(desc(t.activities.startTimeLocal)).all();
-  const pending = [...missing.map((r) => ({ id: r.id, refresh: false })), ...outdated.map((r) => ({ id: r.id, refresh: true }))];
+    .orderBy(desc(t.activities.startTimeLocal)).all().filter((r) => !triOf(r.typeKey));
+  const tri = pendingTri(db, userId, provider, sports, opts.today, added), isTri = new Set(tri.map((r) => r.id));
+  const pending = [...missing.map((r) => ({ id: r.id, refresh: false })), ...outdated.map((r) => ({ id: r.id, refresh: true })), ...tri];
   const batch = pending.slice(0, opts.maxDetails ?? 25);
   res.moreDetails = pending.length - batch.length;
   for (const { id, refresh } of batch) {
@@ -166,9 +228,10 @@ export async function syncProvider(
       saveDetail(db, userId, id, await loadDetail(db, userId, provider, id), DETAIL_VERSION);
       res.details++;
     } catch (e) {
-      const detailError = String((e as Error).message).slice(0, 300);
+      const detailError = `${isTri.has(id) ? `${provider.name}: ` : ""}${(e as Error).message}`.slice(0, 300);
       // A failed refresh keeps the detail the activity already has; it is tried again on the next sync.
-      db.update(t.activities).set(refresh ? { detailError } : { detailStatus: "failed", detailError })
+      const tried = isTri.has(id) && !isPassing(e) ? { detailVersion: sql`case when ${t.activities.detailError} like ${`${provider.name}: %`} then min(${t.activities.detailVersion}, 0) else 0 end - 1` } : {};
+      db.update(t.activities).set(refresh ? { detailError, ...tried } : { detailStatus: "failed", detailError, ...tried })
         .where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).run();
       res.detailFailed++;
     }
@@ -309,6 +372,7 @@ export function createSyncRunner(db: Db, config: Config, now: () => number = Dat
         const result = await syncProvider(db, userId, provider, { today: todayIn(getSettings(db, userId).timezone) });
         mark(userId, name, true, null);
         ensureEfforts(db, userId, 3000);
+        ensureBikeEfforts(db, userId, 2000);
         ensureBands(db, userId, 3000);
         // The weather add-on looks up new runs in the background; the sync answers without waiting for it.
         void ensureWeather(db, config, userId).catch((e) => console.warn(`weather failed: ${(e as Error).message}`));

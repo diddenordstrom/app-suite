@@ -1,14 +1,16 @@
-import { and, asc, desc, eq, lt } from "drizzle-orm";
+import { and, asc, desc, eq, lt, ne } from "drizzle-orm";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import * as repo from "./repo";
 import { parseFit } from "./providers/fit";
+import { fitHintOf } from "./fithint";
 import { extractDistanceEfforts, extractEfforts, type DatedDistanceEffort, type DatedEffort, type DistanceEffort, type RunEfforts, type RunSummary } from "../shared/bestefforts";
 import { longRunDecoupling } from "../shared/racemodels";
 import { gapRatio } from "../shared/gap";
-import { extractPowerEfforts, powerStats, type DatedPowerEffort, type PowerEffort, type PowerStats } from "../shared/power";
+import { extractPowerEfforts, MAX_BIKE_POWER, powerStats, type DatedPowerEffort, type PowerEffort, type PowerStats } from "../shared/power";
 import { extractHrEfforts, type DatedHrEffort, type HrEffort } from "../shared/hrcurve";
-import type { Stream } from "../shared/types";
+import { disciplineOf } from "../shared/sports";
+import type { Discipline, Stream } from "../shared/types";
 
 /**
  * Bump when extraction changes; runs stored with an older version are extracted again from what is
@@ -22,12 +24,19 @@ import type { Stream } from "../shared/types";
  */
 export const EFFORTS_VERSION = 6;
 
+/**
+ * The same for rides, in the same column. Negative, so the two never meet: an activity whose type changes at the source from
+ * ride to run, or back, is always extracted again as what it is now.
+ * -1: best watts and heart rate per duration, average and normalized power.
+ */
+export const BIKE_EFFORTS_VERSION = -1;
+
 /** The run's best stream: the kept FIT file at 1 s with grade-adjusted speed, else the stored ~5 s stream. */
 export function streamOf(db: Db, userId: number, activityId: string): Stream | null {
   const fit = repo.getFit(db, userId, activityId);
   if (fit) {
     try {
-      const s = parseFit(fit, 1, { gap: true }).stream;
+      const s = parseFit(fit, 1, { gap: true, hint: fitHintOf(db, userId, activityId) }).stream;
       if (s) return s;
     } catch { /* a broken file: the stored stream will do */ }
   }
@@ -83,11 +92,58 @@ function markDone(db: Db, userId: number, activityId: string) {
   db.update(t.activities).set({ effortsVersion: EFFORTS_VERSION }).where(and(eq(t.activities.userId, userId), eq(t.activities.id, activityId))).run();
 }
 
+/**
+ * One ride's best watts and heart rate per duration and its average and normalized power. Rides have no best times: speed on a bike
+ * says more about wind and hills. Rows left from when it was typed as a run go.
+ */
+export function saveBikeEfforts(db: Db, userId: number, activityId: string, date: string) {
+  const s = streamOf(db, userId, activityId);
+  const ps = powerStats(s, MAX_BIKE_POWER) ?? watchPower(db, userId, activityId);
+  const of = { userId, activityId, date, sport: "bike" };
+  db.transaction((tx) => {
+    for (const tbl of [t.bestEfforts, t.distanceEfforts, t.powerEfforts, t.hrEfforts]) tx.delete(tbl).where(and(eq(tbl.userId, userId), eq(tbl.activityId, activityId))).run();
+    for (const e of extractPowerEfforts(s, undefined, MAX_BIKE_POWER)) tx.insert(t.powerEfforts).values({ ...of, ...e }).run();
+    for (const e of extractHrEfforts(s)) tx.insert(t.hrEfforts).values({ ...of, ...e }).run();
+    tx.update(t.activities).set({ effortsVersion: BIKE_EFFORTS_VERSION, decoupling: null, gapRatio: null, avgPower: ps?.avg ?? null, normPower: ps?.np ?? null })
+      .where(and(eq(t.activities.userId, userId), eq(t.activities.id, activityId))).run();
+  });
+}
+
+/** The watch's own totals of a ride whose samples have no watts. */
+function watchPower(db: Db, userId: number, activityId: string): { avg: number; np: number | null } | null {
+  const fit = repo.getFit(db, userId, activityId);
+  try { return fit ? parseFit(fit, 5, { hint: fitHintOf(db, userId, activityId) }).power ?? null : null; } catch { return null; }
+}
+
+/**
+ * `ensureEfforts` for rides: a pass of its own, so a backlog of rides never keeps a run's efforts waiting. Only while cycling is on;
+ * turned on later, it takes what is stored. `first` is the ride being looked at. Returns how many rides are still waiting.
+ */
+export function ensureBikeEfforts(db: Db, userId: number, budgetMs = 1500, first?: string): number {
+  if (!repo.getSettings(db, userId).sports.includes("bike")) return 0;
+  const list = db.select({ id: t.activities.id, date: t.activities.date, typeKey: t.activities.typeKey }).from(t.activities)
+    .where(and(eq(t.activities.userId, userId), eq(t.activities.isRun, false), eq(t.activities.detailStatus, "done"), ne(t.activities.effortsVersion, BIKE_EFFORTS_VERSION)))
+    .orderBy(desc(t.activities.startTimeLocal)).all().filter((a) => disciplineOf(a.typeKey) === "bike")
+    .sort((a, b) => Number(b.id === first) - Number(a.id === first));
+  const start = Date.now();
+  let done = 0;
+  for (const a of list) {
+    if (Date.now() - start > budgetMs) break;
+    try { saveBikeEfforts(db, userId, a.id, a.date); } catch (e) {
+      console.warn(`ride efforts ${a.id}: ${(e as Error).message}`);
+      db.update(t.activities).set({ effortsVersion: BIKE_EFFORTS_VERSION }).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
+    }
+    done++;
+  }
+  return list.length - done;
+}
+
 /** Every user's backlog, a run at a time with a yield between, so the server stays responsive after a release. */
 export async function backfillEfforts(db: Db) {
   const users = db.select({ id: t.users.id }).from(t.users).all();
   for (const u of users) {
     while (ensureEfforts(db, u.id, 200) > 0) await new Promise((r) => setImmediate(r));
+    while (ensureBikeEfforts(db, u.id, 200) > 0) await new Promise((r) => setImmediate(r));
   }
 }
 
@@ -96,15 +152,15 @@ export function listEfforts(db: Db, userId: number): DatedEffort[] {
     .map((r) => ({ activityId: r.activityId, date: r.date, durationS: r.durationS, distanceM: r.distanceM, startS: r.startS, gap: r.gap }));
 }
 
-/** Every run's best power per duration, oldest first (empty for runs without power). */
-export function listPowerEfforts(db: Db, userId: number): DatedPowerEffort[] {
-  return db.select().from(t.powerEfforts).where(eq(t.powerEfforts.userId, userId)).orderBy(asc(t.powerEfforts.date)).all()
+/** The best power per duration of every activity of one sport, oldest first. The sport has to be said: a ride's watts would lift a runner's critical power. */
+export function listPowerEfforts(db: Db, userId: number, sport: Discipline): DatedPowerEffort[] {
+  return db.select().from(t.powerEfforts).where(and(eq(t.powerEfforts.userId, userId), eq(t.powerEfforts.sport, sport))).orderBy(asc(t.powerEfforts.date)).all()
     .map((r) => ({ activityId: r.activityId, date: r.date, durationS: r.durationS, watts: r.watts, startS: r.startS }));
 }
 
-/** Every run's highest average heart rate per duration, oldest first. */
-export function listHrEfforts(db: Db, userId: number): DatedHrEffort[] {
-  return db.select().from(t.hrEfforts).where(eq(t.hrEfforts.userId, userId)).orderBy(asc(t.hrEfforts.date)).all()
+/** The highest average heart rate per duration of every activity of one sport, oldest first. */
+export function listHrEfforts(db: Db, userId: number, sport: Discipline): DatedHrEffort[] {
+  return db.select().from(t.hrEfforts).where(and(eq(t.hrEfforts.userId, userId), eq(t.hrEfforts.sport, sport))).orderBy(asc(t.hrEfforts.date)).all()
     .map((r) => ({ activityId: r.activityId, date: r.date, durationS: r.durationS, bpm: r.bpm, startS: r.startS }));
 }
 

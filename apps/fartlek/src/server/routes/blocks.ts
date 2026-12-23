@@ -3,17 +3,21 @@ import type { Db } from "../db";
 import * as t from "../db/schema";
 import * as repo from "../repo";
 import { injuryNow, phaseRace } from "../racephase";
-import { ctxFor, loadSeries, openToday, weekSummariesWithHistory, type Ctx } from "../analysis";
+import { ctxFor, loadOf, loadSeries, openToday, planRefsOn, weekSummariesWithHistory, type Ctx } from "../analysis";
 import { addDays, daysBetween, weekStartOf, type ISODate } from "../../shared/dates";
 import { COACH } from "../../shared/coach";
-import { plannedKmOf } from "../../shared/compliance";
+import { plannedKmOf, type WeekSummary } from "../../shared/compliance";
 import { sportOf } from "../../shared/load";
 import { blockEnd, checkEdges, raceHints, summarizeBlock, type Push } from "../../shared/blocks";
 import { RECOVERY, recoveryRoles, recoveryRow, type RecoveryRace } from "../../shared/blockplan";
 import { NEXT } from "../../shared/nextweek";
 import { RACE_PLAN } from "../../shared/raceplan";
-import { BLOCK_KINDS, type Block } from "../../shared/types";
-import { body, date, idParam, num, oneOf, optStr, router, BadRequest } from "./util";
+import { mixedWeek } from "../../shared/sports";
+import { goalMinutes, summarizeBlockTime } from "../../shared/blocktime";
+import { activityRow } from "../../shared/sportweek";
+import { styleById } from "../../shared/style";
+import { TRI_SPORTS, type Discipline, BLOCK_KINDS, type Block } from "../../shared/types";
+import { body, date, idParam, num, oneOf, optNum, optStr, router, BadRequest } from "./util";
 
 const MAX_WEEKS = 52;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -130,7 +134,8 @@ export function breakBefore(ctx: Ctx, startWeek: ISODate): number {
 export function recoveryRaceFor(ctx: Ctx, startWeek: ISODate): (RecoveryRace & { name: string }) | null {
   const from = addDays(startWeek, -RECOVERY.lookbackDays);
   const before = startWeek > ctx.today ? startWeek : ctx.today;
-  const races = repo.listRaces(ctx.db, ctx.userId);
+  // A triathlon's distance is mostly not run, so it says nothing about the legs.
+  const races = repo.listRunRaces(ctx.db, ctx.userId);
   const listed = races.filter((r) => (r.priority === "A" || r.priority === "B") && r.distanceKm >= RECOVERY.minKm && r.date >= from && r.date < before)
     .map((r) => ({ name: r.name, date: r.date, distanceKm: r.distanceKm, priority: r.priority as "A" | "B" }));
   // A race session that isn't on the race list counts as B (the race list is where A is set); a dropped one was not run.
@@ -177,6 +182,67 @@ function edgeResponse(plan: { conflict: { reason: "overlap" | "started"; block: 
   return null;
 }
 
+/**
+ * Whether a block is shown in time: a sport is turned on, and the goal is in time or there is none and a week holds a ride or a swim.
+ * A block with a goal in run km is a run block whatever else its weeks hold.
+ */
+const inTime = (ctx: Ctx, b: Block, weeks: WeekSummary[]) => ctx.settings.sports.length > 0 && b.goalKm == null
+  && (goalMinutes(b) != null || weeks.some((w) => w.weekStart >= b.startWeek && w.weekStart <= blockEnd(b) && mixedWeek(ctx.settings.sports, w)));
+
+/** Build weeks before a lighter one, as "Skapa block" starts from: the style's, and 2:1 for a careful runner. */
+const buildWeeksOf = (ctx: Ctx) => {
+  const n = styleById(ctx.settings.style).rhythm.buildWeeks;
+  return n && ctx.settings.approach !== "normal" ? Math.min(n, 2) : n;
+};
+
+/** Minutes trained a week over the last four whole weeks, every sport and gym; a walk or stretching is not in it, as in the week's time. */
+function recentMin(ctx: Ctx): number {
+  const end = addDays(weekStartOf(ctx.today, ctx.settings.weekStart), -1);
+  const secs = repo.listActivities(ctx.db, ctx.userId, { from: addDays(end, -27), to: end })
+    .filter((a) => !["walk", "mobility"].includes(sportOf(a.typeKey))).reduce((s, a) => s + a.durationS, 0);
+  return Math.round(secs / 60 / 4);
+}
+
+/** The runner's own minutes for some of a block's weeks, from the body; null takes a week's away. */
+function weekMinutes(b: Record<string, unknown>, block: Pick<Block, "startWeek" | "weeks">): [ISODate, number | null][] {
+  if (b.weekMinutes == null) return [];
+  if (typeof b.weekMinutes !== "object" || Array.isArray(b.weekMinutes)) throw new BadRequest("weekMinutes must be minutes per week");
+  return Object.entries(b.weekMinutes).map(([ws, v]) => {
+    const at = daysBetween(block.startWeek, date(ws, "weekMinutes"));
+    if (at < 0 || at % 7 || at >= block.weeks * 7) throw new BadRequest("weekMinutes has a week outside the block");
+    const min = optNum(v, `weekMinutes.${ws}`, 0, 10_000);
+    return [ws, min == null ? null : Math.round(min)];
+  });
+}
+
+/** More than anyone trains in the longest block there is (minutes). */
+const MAX_GOAL_MIN = 100_000;
+const GOALS = ["goalKm", "goalMin", "goalSports"] as const;
+
+/**
+ * A block's goal from the body: km run, minutes in all, or minutes per sport. A block has one kind, so setting one takes the others
+ * away; all left out changes nothing, and null (or an empty `goalSports`) takes that goal away.
+ */
+function goalFields(b: Record<string, unknown>): Partial<Pick<typeof t.blocks.$inferInsert, "goalKm" | "goalMin" | "goalSports">> {
+  if (GOALS.every((k) => b[k] === undefined)) return {};
+  const goalKm = optNum(b.goalKm, "goalKm", 0.1, 20_000), goalMin = optNum(b.goalMin, "goalMin", 1, MAX_GOAL_MIN);
+  let sports: Partial<Record<Discipline, number>> | null = null;
+  if (b.goalSports != null) {
+    if (typeof b.goalSports !== "object" || Array.isArray(b.goalSports)) throw new BadRequest("goalSports must be minutes per sport");
+    sports = {};
+    for (const [k, v] of Object.entries(b.goalSports)) {
+      const sport = oneOf(k, ["run", ...TRI_SPORTS] as const, "goalSports");
+      const min = Math.round(optNum(v, `goalSports.${sport}`, 0, MAX_GOAL_MIN) ?? 0);
+      if (min) sports[sport] = min;
+    }
+    if (!Object.keys(sports).length) sports = null;
+  }
+  const set = [goalKm, goalMin, sports].filter((x) => x != null).length;
+  if (set > 1) throw new BadRequest("a block has one kind of goal");
+  if (set === 1) return { goalKm, goalMin: goalMin == null ? null : Math.round(goalMin), goalSports: sports ? JSON.stringify(sports) : null };
+  return Object.fromEntries(GOALS.filter((k) => b[k] !== undefined).map((k) => [k, null]));
+}
+
 export function blockRoutes(db: Db) {
   const r = router();
   const uid = (c: { get: (k: "user") => { id: number } }) => c.get("user").id;
@@ -211,44 +277,78 @@ export function blockRoutes(db: Db) {
     const races = repo.listRaces(db, ctx.userId);
     // Real injury while an A race's phase is on: the client offers a lighter re-plan (the runner chooses).
     const injury = phaseRace(ctx, weekStartOf(ctx.today, ctx.settings.weekStart)) ? injuryNow(ctx) : null;
-    if (!blocks.length) return c.json({ today: ctx.today, blocks: [], races, injury });
+    const recent = ctx.settings.sports.length ? { recentMin: recentMin(ctx) } : {};
+    if (!blocks.length) return c.json({ today: ctx.today, blocks: [], races, injury, ...recent });
     const from = blocks[0].startWeek, to = blocks.map(blockEnd).sort().at(-1)!;
     const s = weekSummariesWithHistory(ctx, from, to);
     const formOf = blockForm(ctx, from);
+    const targets = ctx.settings.sports.length ? repo.getTargets(db, ctx.userId, from, to) : null;
+    const timeOf = (b: Block) => (targets && inTime(ctx, b, s.weeks) ? { time: summarizeBlockTime(b, s.weeks, ctx.today, {
+      refsOn: (d) => planRefsOn(ctx, d), buildWeeks: buildWeeksOf(ctx), minutesOf: (ws) => targets.get(ws)?.minutes ?? null,
+      loadOf: (a) => ({ sport: activityRow(a), load: loadOf(ctx, a).load }),
+    }) } : {});
     return c.json({
       today: ctx.today,
-      races, injury,
-      blocks: blocks.map((b) => ({ ...b, summary: summarizeBlock(b, s.weeks, ctx.today, { zonesOf: s.zonesOf, history: s.history }), form: formOf(b) })),
+      races, injury, ...recent,
+      blocks: blocks.map((b) => ({ ...b, summary: { ...summarizeBlock(b, s.weeks, ctx.today, { zonesOf: s.zonesOf, history: s.history }), ...timeOf(b) }, form: formOf(b) })),
     });
   });
 
   /** Upcoming races with a taper suggestion (A races) and volume / long-run hints for halves and marathons. */
   r.get("/races/hints", (c) => {
     const ctx = ctxFor(db, uid(c));
-    const races = repo.listRaces(db, ctx.userId).filter((x) => x.date >= ctx.today && x.date <= addDays(ctx.today, 366));
+    const races = repo.listRunRaces(db, ctx.userId).filter((x) => x.date >= ctx.today && x.date <= addDays(ctx.today, 366));
     if (!races.length) return c.json({ today: ctx.today, hints: {} });
     const s = weekSummariesWithHistory(ctx, addDays(races[0].date, -7 * 7), races.at(-1)!.date);
     const ws = (d: string) => weekStartOf(d, ctx.settings.weekStart);
     return c.json({ today: ctx.today, hints: Object.fromEntries(races.map((x) => [x.id, raceHints(x, s.weeks, ws)])) });
   });
 
-  /** Change name, kind, note, start or length. Sessions stay where they are (they belong by date). */
+  /** A block the runner plans by hand: its weeks and an optional goal, no sessions. Skapa block writes its own (blockplan.ts). */
+  r.post("/blocks", async (c) => {
+    const b = await body(c);
+    const ctx = ctxFor(db, uid(c));
+    const f = { ...fields(b), ...goalFields(b) };
+    const startWeek = weekStartParam(ctx, b.startWeek);
+    const weeks = num(b.weeks, "weeks", 1, MAX_WEEKS);
+    if (!Number.isInteger(weeks)) throw new BadRequest("weeks must be a whole number");
+    const blocks = repo.listBlocks(db, ctx.userId);
+    const edge = checkEdges({ startWeek, weeks }, blocks, ctx.today);
+    const refused = edgeResponse(edge.ok ? { conflict: null, pushes: edge.pushes } : { conflict: { reason: edge.reason, block: edge.block }, pushes: [] }, !!b.pushNext);
+    if (refused) return c.json(refused, 409);
+    const id = db.transaction((tx) => {
+      if (edge.ok) runPushes(tx, ctx.userId, blocks, edge.pushes);
+      return tx.insert(t.blocks).values({ userId: ctx.userId, ...f, startWeek, weeks }).returning({ id: t.blocks.id }).get().id;
+    });
+    return c.json({ id }, 201);
+  });
+
+  /** Change name, kind, note, goal, start or length, and the runner's own minutes for its weeks. Sessions stay where they are (they belong by date). */
   r.patch("/blocks/:id", async (c) => {
     const b = await body(c);
     const ctx = ctxFor(db, uid(c));
     const existing = find(ctx, idParam(c.req.param("id")));
     if (!existing) return c.json({ error: "not found" }, 404);
-    const f = fields({ kind: existing.kind, name: existing.name, note: existing.note, ...b });
+    const f = fields({ kind: existing.kind, name: existing.name, note: existing.note, ...b }), goal = goalFields(b);
     const startWeek = b.startWeek === undefined ? existing.startWeek : weekStartParam(ctx, b.startWeek);
     const weeks = b.weeks === undefined ? existing.weeks : num(b.weeks, "weeks", 1, MAX_WEEKS);
     if (!Number.isInteger(weeks)) throw new BadRequest("weeks must be a whole number");
+    const minutes = weekMinutes(b, { startWeek, weeks });
     const blocks = repo.listBlocks(db, ctx.userId);
     const edge = checkEdges({ id: existing.id, startWeek, weeks }, blocks, ctx.today);
     const refused = edgeResponse(edge.ok ? { conflict: null, pushes: edge.pushes } : { conflict: { reason: edge.reason, block: edge.block }, pushes: [] }, !!b.pushNext);
     if (refused) return c.json(refused, 409);
     db.transaction((tx) => {
       if (edge.ok) runPushes(tx, ctx.userId, blocks, edge.pushes);
-      tx.update(t.blocks).set({ ...f, startWeek, weeks }).where(and(eq(t.blocks.userId, ctx.userId), eq(t.blocks.id, existing.id))).run();
+      tx.update(t.blocks).set({ ...f, ...goal, startWeek, weeks }).where(and(eq(t.blocks.userId, ctx.userId), eq(t.blocks.id, existing.id))).run();
+      // Only the minutes: a week's km and note stay as they are.
+      for (const [weekStart, min] of minutes) {
+        const own = and(eq(t.weekTargets.userId, ctx.userId), eq(t.weekTargets.weekStart, weekStart));
+        const was = tx.select().from(t.weekTargets).where(own).get();
+        if (was && min == null && was.km == null && !was.note) tx.delete(t.weekTargets).where(own).run();
+        else if (was) tx.update(t.weekTargets).set({ minutes: min }).where(own).run();
+        else if (min != null) tx.insert(t.weekTargets).values({ userId: ctx.userId, weekStart, minutes: min }).run();
+      }
     });
     return c.json({ ok: true });
   });

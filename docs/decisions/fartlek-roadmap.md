@@ -59,7 +59,7 @@ Trends already has threshold pace, threshold HR, easy pace in an HR band (pace a
 5. **Multi-sport foundation, during 2027** (ahead of a half or full Ironman in 2028), so there is a year of per-sport data when the push starts:
    - Today other sports count as hrTSS against the *running* threshold HR, which is wrong (bike HR runs lower, swim HR is its own thing). *Softened 2026-11-30:* heart-rate load is judged on heart-rate reserve and each sport counts by a factor towards fitness and fatigue ([load from other sports](fartlek-load-other-sports.md)).
    - Thresholds per sport (FTP, swim CSS, run threshold), power-based TSS for the bike and sTSS for the swim, fitness per sport plus total, zones per sport. Roughly 1–2 weeks of evenings.
-   - What to mock and settle first is in [the triathlon handoff](fartlek-triathlon.md) (added 2026-12-22).
+   - What it looks like and how it is stored is settled in [triathlon](fartlek-triathlon.md) (built in December 2026).
    - Then: a bike power curve (same code as item 2), sport per session ~~in the block text~~ (the block text was removed on 2026-12-07, [Fartlek drops the block text editor](fartlek-no-block-text.md)), race mode with three sports.
 
 ## Next (added 2026-11-20)
@@ -72,7 +72,7 @@ After comparing with Runna again (Fartlek should be an alternative to it, the on
 
 ## What changed
 
-The earlier comparison recommended skipping curves and multi-sport as intervals.icu territory and framed Fartlek as "a coach, not an analysis tool". This page narrows that: Fartlek *is* for people who love analysis, but each graph comes with Fartlek's interpretation on top, and multi-sport is only the data foundation, not plan generation. Separate graphs are still preferred over one overloaded graph ([structured workouts](fartlek-structured-workouts.md)).
+The earlier comparison recommended skipping curves and multi-sport as intervals.icu territory and framed Fartlek as "a coach, not an analysis tool". This page narrows that: Fartlek *is* for people who love analysis, but each graph comes with Fartlek's interpretation on top, and multi-sport is data and planning by hand ([triathlon](fartlek-triathlon.md)), not plan generation. Separate graphs are still preferred over one overloaded graph ([structured workouts](fartlek-structured-workouts.md)).
 
 ## Open
 

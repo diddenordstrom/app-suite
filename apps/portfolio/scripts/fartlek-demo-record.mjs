@@ -55,7 +55,7 @@ const activity = `/activities/${encodeURIComponent(run.id)}`;
 
 // Every GET the screens in screens.ts make. One that is missing shows up in the browser console.
 const paths = [
-  "/settings", "/tours", "/garmin", "/away", "/blocks", "/home", "/power", "/fuel/trained",
+  "/settings", "/tours", "/garmin", "/away", "/blocks", "/home", "/power", "/fuel/trained", "/workouts/step-refs",
   `/plan?from=${week}&to=${addDays(week, 6)}`, `/plan?from=${monthFrom}&to=${monthTo}`, `/plan?from=${today}&to=${today}`,
   "/races", "/races/results", "/races/hints", "/races/predictions",
   activity, `${activity}/same-session`,

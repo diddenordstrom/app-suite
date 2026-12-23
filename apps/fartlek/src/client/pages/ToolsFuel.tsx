@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useApi } from "../http";
 import { locale, t } from "../i18n";
@@ -69,8 +69,7 @@ export function FuelCalculator() {
   const onTab = (next: FuelTab) => setParams((p) => { const q = new URLSearchParams(p); if (next === "mix") q.set("tab", "mix"); else q.delete("tab"); return q; }, { replace: true });
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      {user && <Link to="/tools" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">← {t("tools.title")}</Link>}
-      <Head eyebrow={t("tools.title")} title={t("tools.fuel")} intro={t("fuel.intro")} />
+      <Head back={user ? { to: "/tools", label: t("tools.title") } : undefined} eyebrow={t("tools.title")} title={t("tools.fuel")} intro={t("fuel.intro")} />
       <FuelCalculatorForm prefill={prefill} signedIn={!!user} trained={trained ? trained.trained : undefined} tab={tab} onTab={onTab} />
       {!user && <p className="px-1 text-sm text-muted-foreground">{t("fuel.anon")} <a className="font-medium text-primary hover:underline" href="/api/auth/login">{t("fuel.anonLink")}</a></p>}
     </div>

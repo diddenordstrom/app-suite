@@ -1,8 +1,9 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Config } from "../config";
 import type { Db } from "../db";
 import * as t from "../db/schema";
 import { IntervalsError, athleteWarnings, type IntervalsPusher } from "../intervals";
+import { getSettings } from "../repo";
 import { body, idParam, router, BadRequest } from "./util";
 
 /** intervals.icu connection: send structured workouts on to Garmin (docs/decisions/fartlek-watch-push.md). */
@@ -14,9 +15,12 @@ export function intervalsRoutes(db: Db, config: Config, pusher: IntervalsPusher)
     const a = db.select().from(t.intervalsAccounts).where(eq(t.intervalsAccounts.userId, userId)).get();
     if (!a) return { connected: false as const };
     const sentIds = db.select({ id: t.intervalsEvents.workoutId }).from(t.intervalsEvents).where(eq(t.intervalsEvents.userId, userId)).all().map((r) => r.id);
+    // Garmin shows a structured swim wrong in two ways; the card says so once one has been sent.
+    const swims = sentIds.length > 0 && getSettings(db, userId).sports.includes("swim")
+      && !!db.select({ id: t.workouts.id }).from(t.workouts).where(and(eq(t.workouts.userId, userId), inArray(t.workouts.id, sentIds), eq(t.workouts.type, "cross"), eq(t.workouts.sport, "swim"))).limit(1).get();
     return { connected: true as const, athleteName: a.athleteName, connectedAt: a.connectedAt, lastPushAt: a.lastPushAt, lastError: a.lastError,
       warnings: a.warnings ? a.warnings.split(",") : [], sent: sentIds.length, sentIds,
-      pull: a.pull, lastSyncAt: a.lastSyncAt, syncError: a.syncError };
+      pull: a.pull, lastSyncAt: a.lastSyncAt, syncError: a.syncError, ...(swims ? { swims } : {}) };
   };
 
   r.get("/intervals", (c) => c.json(status(uid(c))));
@@ -65,12 +69,12 @@ export function intervalsRoutes(db: Db, config: Config, pusher: IntervalsPusher)
     }
   });
 
-  /** Send one workout now (Home's "Skicka till klockan"): only upcoming running workouts with steps can go. */
+  /** Send one workout now (Home's "Skicka till klockan"): only upcoming workouts with steps can go. */
   r.post("/intervals/push/:workoutId", async (c) => {
     if (!db.select().from(t.intervalsAccounts).where(eq(t.intervalsAccounts.userId, uid(c))).get()) return c.json({ error: "not connected" }, 404);
     try {
       const sent = await pusher.pushWorkout(uid(c), idParam(c.req.param("workoutId")));
-      if (!sent) throw new BadRequest("Only upcoming running workouts with steps (within two weeks) can be sent");
+      if (!sent) throw new BadRequest("Only upcoming workouts with steps (within two weeks) can be sent");
       return c.json({ sent });
     } catch (e) {
       if (e instanceof BadRequest) throw e;

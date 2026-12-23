@@ -1,21 +1,23 @@
 import { useEffect, useMemo, useState, type PointerEvent } from "react";
 import { niceTicks } from "@homelab/ui";
-import { fmtDuration } from "../shared/format";
+import { fmtDuration, fmtNum } from "../shared/format";
+import type { Discipline } from "../shared/types";
 import type { ActivityDetail } from "./types";
-import { t } from "./i18n";
+import { locale, t } from "./i18n";
 import { useFmt } from "./prefs";
 
 /*
  * The activity's curves as stacked panels on one time axis (docs/decisions/fartlek-structured-workouts.md):
  * pace with elevation shaded behind it (elevation is what explains a slow stretch), heart rate, and
- * cadence. Each panel stays readable on its own; one crosshair runs through all of them, and the line
+ * cadence. A ride has watts first and speed for pace; a swim has heart rate and strokes, its pace being in the chart of its
+ * lengths. Each panel stays readable on its own; one crosshair runs through all of them, and the line
  * above reads out every value at that moment. The time axis can be zoomed (drag a stretch with the
  * mouse, or use the buttons, which also work on touch); each panel then rescales to what is in view,
  * so a stride or the last kilometres of a marathon fill the panel instead of a sliver of it.
  */
 
 type Point = ActivityDetail["series"][number];
-type Key = "pace" | "res" | "hr" | "cad";
+type Key = "pace" | "watts" | "speed" | "res" | "hr" | "cad";
 
 /** Shortest stretch the zoom can show, in seconds. */
 const MIN_SPAN = 20;
@@ -27,7 +29,7 @@ const COLS = "grid grid-cols-[3.25rem_minmax(0,1fr)] sm:grid-cols-[4.5rem_minmax
 interface Panel { key: Key; label: string; color: string; height: number; invert: boolean; top: string; bottom: string; d: string; area: string | null; targets: { x: number; w: number; y: number; h: number }[] }
 
 /** A planned step's time span (activity seconds) and, when it is judged on pace, its target (s/km). */
-export interface CurveBand { from: number; to: number; pace: [number, number] | null; /** A stretch the runner came to look at (a best effort), stronger than a step's shading. */ highlight?: boolean }
+export interface CurveBand { from: number; to: number; pace: [number, number] | null; /** The same for a ride judged on watts. */ watts?: [number, number] | null; /** A stretch the runner came to look at (a best effort), stronger than a step's shading. */ highlight?: boolean }
 
 /** Domain from the 2nd to 98th percentile, padded, so one GPS spike doesn't flatten the curve. */
 function domain(vals: number[], pad = 0.08): [number, number] {
@@ -57,7 +59,7 @@ function lowerBound(series: Point[], tt: number): number {
   return lo;
 }
 
-export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Point[]; bands?: CurveBand[] }) {
+export function Curves({ series: seriesAll, bands: bandsIn = [], sport = "run" }: { series: Point[]; bands?: CurveBand[]; sport?: Discipline }) {
   // The caller builds bands on every render; keep the same array while they are the same, so the
   // paths aren't rebuilt on every pointer move.
   const bandsKey = JSON.stringify(bandsIn);
@@ -72,7 +74,16 @@ export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Poi
   const w0 = win?.[0] ?? T0, w1 = win?.[1] ?? T1;
   const imperial = fmt.units === "imperial";
   const elev = (m: number) => `${Math.round(imperial ? m * 3.28084 : m)} ${imperial ? "ft" : "m"}`;
-  const paceOf = (p: Point) => (p.pace && p.pace < 900 ? p.pace : null);
+  const run = sport === "run", bike = sport === "bike";
+  const { paceOf, speedOf, cadOf, cadLabel } = useMemo(() => {
+    const paceOf = (p: Point) => (run && p.pace && p.pace < 900 ? p.pace : null);
+    /** A ride's speed in the runner's unit an hour. */
+    const speedOf = (p: Point) => (bike && p.pace ? (3600 / p.pace) * (imperial ? 1 / 1.609344 : 1) : null);
+    // Cadence below 100 spm is standing or walking; leaving it out keeps the running range readable. On a bike it is coasting at 0.
+    const cadOf = (p: Point) => (p.cad != null && p.cad > (run ? 100 : 0) ? p.cad : null);
+    const cadLabel = t(bike ? "tri.activities.rpm" : run ? "stat.cadence" : "tri.activities.strokeRate");
+    return { paceOf, speedOf, cadOf, cadLabel };
+  }, [run, bike, imperial]);
 
   const view = useMemo(() => {
     const t0 = w0, t1 = w1;
@@ -82,25 +93,32 @@ export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Poi
     const scale = ([lo, hi]: [number, number], invert: boolean) => (v: number) => Math.min(H, Math.max(0, (invert ? (v - lo) / (hi - lo) : 1 - (v - lo) / (hi - lo)) * H));
     const panels: Panel[] = [];
 
+    /** Elevation in the lower 60 % of a panel, so it stays behind the line, not on it. */
+    const altArea = (): string | null => {
+      const alts = series.map((p) => p.alt).filter((v): v is number => v != null);
+      if (alts.length < 2) return null;
+      const [alo, ahi] = domain(alts, 0);
+      const top = linePath(series, x, (p) => p.alt, (v) => H - ((v - alo) / Math.max(1, ahi - alo)) * H * 0.6);
+      return top ? `${top} L1000 ${H} L0 ${H} Z` : null;
+    };
+    const targetsOf = (of: (b: CurveBand) => [number, number] | null | undefined, y: (v: number) => number) => bands.flatMap((b) => {
+      const goal = of(b);
+      if (!goal) return [];
+      const top = y(goal[0]), bottom = y(goal[1]);
+      return [{ x: x(b.from), w: x(b.to) - x(b.from), y: Math.min(top, bottom), h: Math.max(1.5, Math.abs(bottom - top)) }];
+    });
+    const watts = bike ? series.map((p) => p.w).filter((v): v is number => v != null) : [];
+    if (watts.length > 1) {
+      const dom = domain(watts), y = scale(dom, false);
+      panels.push({ key: "watts", label: t("tri.sessions.col.power"), color: "var(--sport-bike-foreground)", height: 140, invert: false,
+        top: String(Math.round(dom[1])), bottom: String(Math.max(0, Math.round(dom[0]))), d: linePath(series, x, (p) => p.w ?? null, y), area: null, targets: targetsOf((b) => b.watts, y) });
+    }
     const paces = series.map(paceOf).filter((v): v is number => v != null);
     if (paces.length > 1) {
       const dom = domain(paces);
-      const alts = series.map((p) => p.alt).filter((v): v is number => v != null);
-      let area: string | null = null;
-      if (alts.length > 1) {
-        // Elevation gets the lower 60 % of the panel so it stays behind the pace line, not on it.
-        const [alo, ahi] = domain(alts, 0);
-        const ay = (v: number) => H - ((v - alo) / Math.max(1, ahi - alo)) * H * 0.6;
-        const top = linePath(series, x, (p) => p.alt, ay);
-        if (top) area = `${top} L1000 ${H} L0 ${H} Z`;
-      }
       const y = scale(dom, true);
-      const targets = bands.filter((b) => b.pace).map((b) => {
-        const top = y(b.pace![0]), bottom = y(b.pace![1]);
-        return { x: x(b.from), w: x(b.to) - x(b.from), y: Math.min(top, bottom), h: Math.max(1.5, Math.abs(bottom - top)) };
-      });
       panels.push({ key: "pace", label: t("stat.pace"), color: "var(--metric-pace)", height: 140, invert: true,
-        top: fmt.pace(dom[0]).split("/")[0], bottom: fmt.pace(dom[1]).split("/")[0], d: linePath(series, x, paceOf, y), area, targets });
+        top: fmt.pace(dom[0]).split("/")[0], bottom: fmt.pace(dom[1]).split("/")[0], d: linePath(series, x, paceOf, y), area: altArea(), targets: targetsOf((b) => b.pace, y) });
     }
     // The reserve above critical speed or power, always on its whole 0–100 % so empty looks empty.
     if (seriesAll.some((p) => p.res != null)) {
@@ -113,18 +131,22 @@ export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Poi
       panels.push({ key: "hr", label: t("stat.heartRate"), color: "var(--metric-hr)", height: 96, invert: false,
         top: String(Math.round(dom[1])), bottom: String(Math.round(dom[0])), d: linePath(series, x, (p) => p.hr, scale(dom, false)), area: null, targets: [] });
     }
-    // Cadence below 100 spm is standing or walking; leaving it out keeps the running range readable.
-    const cadOf = (p: Point) => (p.cad != null && p.cad > 100 ? p.cad : null);
+    const speeds = series.map(speedOf).filter((v): v is number => v != null);
+    if (speeds.length > 1) {
+      const dom = domain(speeds);
+      panels.push({ key: "speed", label: t("tri.activities.speed"), color: "var(--metric-pace)", height: 96, invert: false,
+        top: String(Math.round(dom[1])), bottom: String(Math.max(0, Math.round(dom[0]))), d: linePath(series, x, speedOf, scale(dom, false)), area: altArea(), targets: [] });
+    }
     const cads = series.map(cadOf).filter((v): v is number => v != null);
     if (cads.length > 1) {
       const dom = domain(cads);
-      panels.push({ key: "cad", label: t("stat.cadence"), color: "var(--metric-cadence)", height: 72, invert: false,
+      panels.push({ key: "cad", label: cadLabel, color: "var(--metric-cadence)", height: 72, invert: false,
         top: String(Math.round(dom[1])), bottom: String(Math.round(dom[0])), d: linePath(series, x, cadOf, scale(dom, false)), area: null, targets: [] });
     }
     const ticks = niceTicks(t0 / 60, t1 / 60, 5).map((m) => ({ left: (x(m * 60) / 10), label: fmtDuration(m * 60) }));
     const spans = bands.map((b) => ({ x: x(b.from), w: x(b.to) - x(b.from), highlight: !!b.highlight }));
-    return { panels, ticks, spans, hasAlt: panels[0]?.area != null };
-  }, [seriesAll, fmt, bands, w0, w1]);
+    return { panels, ticks, spans, hasAlt: panels.some((p) => p.area != null) };
+  }, [seriesAll, fmt, bands, bike, paceOf, speedOf, cadOf, cadLabel, w0, w1]);
 
   if (!view.panels.length) return null;
 
@@ -171,13 +193,15 @@ export function Curves({ series: seriesAll, bands: bandsIn = [] }: { series: Poi
   const readout = p ? [
     fmtDuration(p.t),
     paceOf(p) != null ? `${t("stat.pace").toLowerCase()} ${fmt.pace(paceOf(p))}` : null,
+    bike && p.w != null ? fmt.watts(p.w) : null,
+    speedOf(p) != null ? `${fmtNum(speedOf(p)!, 1, 1, locale)} ${imperial ? "mph" : "km/h"}` : null,
     p.res != null ? `${t("reserve.label").toLowerCase()} ${Math.round(p.res)} %` : null,
     p.hr != null ? `${t("stat.hr").toLowerCase()} ${Math.round(p.hr)}` : null,
-    p.cad != null && p.cad > 100 ? `${t("stat.cadence").toLowerCase()} ${Math.round(p.cad)}` : null,
+    cadOf(p) != null ? `${cadLabel.toLowerCase()} ${Math.round(p.cad!)}` : null,
     p.alt != null ? `${t("stat.elevation").toLowerCase()} ${elev(p.alt)}` : null,
   ].filter(Boolean).join(" · ") : null;
 
-  const hint = [t("activity.curvesHint"), t("activity.zoomHint"), view.hasAlt ? t("activity.elevationBehind") : null, bands.some((b) => !b.highlight) ? t("pva.bandsLegend") : null].filter(Boolean).join(" ");
+  const hint = [t("activity.curvesHint"), t("activity.zoomHint"), view.hasAlt ? t(run ? "activity.elevationBehind" : "tri.activities.elevationBehind") : null, bands.some((b) => !b.highlight) ? t(run ? "pva.bandsLegend" : "tri.activities.bandsLegend") : null].filter(Boolean).join(" ");
 
   return (
     <div className="space-y-1.5">

@@ -2,12 +2,16 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PhaseWarningsNote, RacePaceCard, RacePaceNote } from "./racepace";
 import { phaseWarnings, type RacePaceView } from "@/shared/racephase";
-import { api, useFreshApi } from "./http";
+import { api, useApi, useFreshApi } from "./http";
+import type { BlocksData } from "./types";
+import { lastByHand } from "@/shared/blocktime";
+import { ReplacedBricks } from "./plansport";
 import { t, tn, WEEKDAY_LONG } from "./i18n";
 import { useFmt, useSettings } from "./prefs";
-import { Badge, Button, Dialog, DialogActions, ErrorText, Field, Input, Select, Spinner, cn } from "./ui";
+import { Badge, Button, Dialog, DialogActions, ErrorText, Field, Input, SegmentedControl, Select, Spinner, cn } from "./ui";
 import { blockName, fmtDay } from "./bits";
 import { MoreDays, PILL, signed, signedInt, SimLines, skipVerdict, type Line, type Tone } from "./suggestweek";
+import { HandBlockForm } from "./blocktime";
 import { BlockWarnings, useBlockWeeks, WeekEditor } from "./blockeditor";
 import { CapRow, RaceRoad } from "./raceroad";
 import type { PhaseLengths, PlanPhase, RaceRoad as Road } from "@/shared/raceplan";
@@ -35,7 +39,7 @@ type SugBase = { startWeek: ISODate; defaultStart: ISODate; earliest: ISODate; t
 type RacePlan = { race: Race & { priority: "A" | "B" }; weeksToRace: number; chunks: (RaceChunk & { blockKind?: BlockKind })[]; now: number };
 type SugOk = SugBase & { ok: true; seed: BlockSeed;
   /** The rhythms to offer, as build weeks before the lighter one (4:1 only at a steady, high volume); absent from an older server. */
-  rhythms?: number[]; suggestion: BlockSuggestion; replaces: Workout[]; race: Race | null; advice: DaysAdvice | null; racePlan: RacePlan | null;
+  rhythms?: number[]; suggestion: BlockSuggestion; replaces: Workout[]; /** The runner's own rides and swims, which stay. */ kept?: Workout[]; race: Race | null; advice: DaysAdvice | null; racePlan: RacePlan | null;
   /** Days before `today` in a block that starts in the running week are over: locked, with the km run. */
   doneDays: Record<ISODate, number>; racePace: RacePaceView | null;
   /** The race the goal step offers, also while "no race" is chosen. */
@@ -68,7 +72,7 @@ const rhythmsOf = (style: StyleId): { r: Rhythm; build: number }[] => styleById(
 const buildOf = (r: Rhythm) => (r === "form" ? FORM_BLOCK_WEEKS - 1 : Number(r.split(":")[0]));
 type Mode = "suggest" | "own";
 
-export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void; onApplied: (a: BlockApplied) => void }) {
+export function CreateBlockDialog({ onClose, onApplied, onCreated }: { onClose: () => void; onApplied: (a: BlockApplied) => void; /** A block planned by hand: no sessions, so nothing to undo. */ onCreated: (id: number) => void }) {
   // A careful runner (the start wizard's profile) starts from 2:1.
   const { settings: prefs } = useSettings();
   const [rhythm, setRhythm] = useState<Rhythm>(styleById(prefs.style).rhythm.buildWeeks === 0 ? "form" : prefs.approach !== "normal" ? "2:1" : "3:1");
@@ -81,6 +85,10 @@ export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void;
   // `rev` makes a new request after a run day was added, so the block is simulated again with it.
   const [rev, setRev] = useState(0);
   // The goal comes first; "start" is the Adjust page (rhythm, name, start week, who builds the weeks), reached from the editor.
+  // With more sports on it opens on the kind the latest block was, until the runner chooses.
+  const more = prefs.sports.length > 0, mine = useApi<BlocksData>(more ? "/blocks" : null).data;
+  const [chosen, setByHand] = useState<boolean | null>(null);
+  const byHand = chosen ?? (more && !!mine && lastByHand(mine.blocks));
   const [step, setStep] = useState<"goal" | "start" | "extra" | "sim" | "days" | "edit">("goal");
   const [goal, setGoal] = useState<Goal | null>(null);
   // Remembered from the first answer: asking for "no race" drops the race from the data.
@@ -105,6 +113,14 @@ export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void;
   const picker = data ? <StartPicker value={data.startWeek} first={data.earliest} today={data.today} onChange={setStart} busy={loading} /> : null;
   return (
     <Dialog open onClose={onClose} title={title} className={step === "edit" ? "sm:max-w-[min(100rem,96vw)]" : "sm:max-w-3xl"}>
+      {prefs.sports.length > 0 && step === "goal" && (
+        <div className="mb-4 space-y-1.5">
+          <SegmentedControl value={byHand ? "hand" : "run"} onChange={(v) => setByHand(v === "hand")} aria-label={t("tri.blocks.how")} className="flex w-full sm:w-80 [&_button]:min-h-9"
+            options={[{ value: "run", label: t("tri.blocks.howRun") }, { value: "hand", label: t("tri.blocks.howHand") }]} />
+          {!byHand && <p className="text-xs text-muted-foreground">{t("tri.blocks.howRunHint")}</p>}
+        </div>
+      )}
+      {byHand ? <HandBlockForm onClose={onClose} onCreated={onCreated} /> : <>
       <StepDots labels={[toward ? t("be.toward.legend") : t("be.stepGoal"), t("be.stepExtra"), t("be.stepPlan")]} at={step === "goal" ? 0 : step === "extra" ? 1 : 2} />
       <ErrorText>{error}</ErrorText>
       {step === "goal" && toward && <TowardStep data={data} loading={loading} toward={toward} name={titleName} plain={goal === "none"} onClose={onClose} onNext={() => setStep("extra")}
@@ -137,6 +153,7 @@ export function CreateBlockDialog({ onClose, onApplied }: { onClose: () => void;
             onApplied({ ...r, from: ok.startWeek, to: addDays(ok.startWeek, items.length * 7 - 1) });
           }} />
       )}
+      </>}
     </Dialog>
   );
 }
@@ -593,8 +610,9 @@ function BlockEditor({ res, own, rhythm, extended, names, onExtend, onUnextend, 
       <TwoColumns ev={ev}
         weeks={<>
           <p className="text-sm text-muted-foreground">{own ? t("be.ownIntro") : t("blk.intro")}</p>
+          <ReplacedBricks kept={res.kept} replaces={res.replaces} />
           <WeekEditor b={b} ev={ev} plan={s.weeks} canResize={!rp} canRetype fillAdded={!own} labels={labels}
-            lockedBefore={res.today} doneKm={res.doneDays} />
+            lockedBefore={res.today} doneKm={res.doneDays} kept={res.kept} />
         </>}
         panel={<>
           {ev.race && rp && <RaceForm ev={ev} name={rp.race.name} />}
@@ -732,7 +750,7 @@ function Footer({ seed, s, weeks, edited, busy, replaces, onBack, onAdjust, onCl
 
 type RpRes =
   | { ok: false; reason: "nothingLeft" }
-  | { ok: true; block: Block; seed: BlockSeed; suggestion: BlockSuggestion; replaces: Workout[]; diff: PlanDiff; extend: number; compressed: { by: "block" | "race"; name: string } | null; done: { km: number; weeks: number; sick: boolean; days: Record<ISODate, number> }; goal: number | null; before: { weekStart: ISODate; km: number }[]; today: ISODate; race: Race | null; raceDays: ISODate[]; racePace: RacePaceView | null };
+  | { ok: true; block: Block; seed: BlockSeed; suggestion: BlockSuggestion; replaces: Workout[]; kept?: Workout[]; diff: PlanDiff; extend: number; compressed: { by: "block" | "race"; name: string } | null; done: { km: number; weeks: number; sick: boolean; days: Record<ISODate, number> }; goal: number | null; before: { weekStart: ISODate; km: number }[]; today: ISODate; race: Race | null; raceDays: ISODate[]; racePace: RacePaceView | null };
 
 /** The input the engine is called with: which weeks, how many to add, lighter or not. "Räkna om resten" is the plain call. */
 export interface ReplanOptions { extend?: number; thisWeek?: boolean; light?: boolean; edit?: boolean }
@@ -823,8 +841,8 @@ function ReplanEditor({ res, options, startWith, onClose, onSaved }: { res: Extr
           </div>
         )}
       <TwoColumns ev={ev}
-        weeks={<WeekEditor b={b} ev={ev} plan={s.weeks} canResize={false} canRetype fillAdded lockedBefore={res.today} doneKm={res.done.days}
-          lockedDays={Object.fromEntries(res.raceDays.map((d) => [d, t("workout.race")]))} />}
+        weeks={<><ReplacedBricks kept={res.kept} replaces={res.replaces} /><WeekEditor b={b} ev={ev} plan={s.weeks} canResize={false} canRetype fillAdded lockedBefore={res.today} doneKm={res.done.days} kept={res.kept}
+          lockedDays={Object.fromEntries(res.raceDays.map((d) => [d, t("workout.race")]))} /></>}
         panel={<>
           {goalTile}
           <WhatIf diff={diff} />

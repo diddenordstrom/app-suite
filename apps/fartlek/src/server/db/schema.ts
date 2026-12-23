@@ -18,9 +18,13 @@ export const userSettings = sqliteTable("user_settings", {
   longRunDay: integer("long_run_day").notNull().default(0),
   /** The day the week's threshold session goes on (docs/decisions/fartlek-block-planner.md); null = Fartlek picks it. */
   qualityDay: integer("quality_day"),
-  /** Gym weekdays, comma-separated ("1"), and other-sport days with minutes ("4:30,6:60"). */
+  /** Gym weekdays, comma-separated ("1"), and other-sport days with minutes and maybe a sport ("4:30,6:60:bike"). */
   gymDays: text("gym_days").notNull().default(""),
   crossDays: text("cross_days").notNull().default(""),
+  /** Sports beside running that are turned on, comma-separated ("bike,swim"; docs/decisions/fartlek-triathlon.md). */
+  sports: text("sports").notNull().default(""),
+  /** Own zones per sport as JSON (`SportZones` in shared/types.ts); null = automatic from each sport's threshold. */
+  sportZones: text("sport_zones"),
   /** Minutes of a gym session the planner puts on the gym days: 30, 45 or 60. */
   gymMin: integer("gym_min").notNull().default(60),
   /** "off", "gym" or "all": where a short easy run may go when the run days don't hold the week. */
@@ -148,6 +152,9 @@ export const activities = sqliteTable("activities", {
   /** Running power (W) over moving time and normalized power, extracted with the efforts; null without a power meter (shared/power.ts). */
   avgPower: real("avg_power"),
   normPower: real("norm_power"),
+  /** A swim's time in the water, rests at the wall left out (null = not known), and the pool's length in metres (null in open water). */
+  swimS: real("swim_s"),
+  poolM: real("pool_m"),
   /** Garmin's event type (`race`, `training`, `uncategorized`…), null before it was synced. */
   eventType: text("event_type"),
   /** The runner answered "no" to "Was this a race?" (docs/decisions/fartlek-race-results.md). */
@@ -193,7 +200,7 @@ export const bestEfforts = sqliteTable("best_efforts", {
   gap: integer("gap", { mode: "boolean" }).notNull().default(false),
 }, (t) => [primaryKey({ columns: [t.userId, t.activityId, t.durationS] }), index("best_efforts_user_date").on(t.userId, t.date)]);
 
-/** Best average power per duration in one run (shared/power.ts `extractPowerEfforts`), extracted with `best_efforts`; runs without power have none. */
+/** Best average power per duration in one run or ride (shared/power.ts `extractPowerEfforts`), extracted with `best_efforts`; without power there are none. `sport` keeps the two apart: watts on a bike say nothing about running. */
 export const powerEfforts = sqliteTable("power_efforts", {
   userId: userRef(),
   activityId: text("activity_id").notNull(),
@@ -201,6 +208,7 @@ export const powerEfforts = sqliteTable("power_efforts", {
   durationS: integer("duration_s").notNull(),
   watts: real("watts").notNull(),
   startS: integer("start_s").notNull(),
+  sport: text("sport").notNull().default("run"),
 }, (t) => [primaryKey({ columns: [t.userId, t.activityId, t.durationS] }), index("power_efforts_user_date").on(t.userId, t.date)]);
 
 /** The highest average heart rate per duration in one run (shared/hrcurve.ts `extractHrEfforts`), extracted with `best_efforts`. */
@@ -211,6 +219,7 @@ export const hrEfforts = sqliteTable("hr_efforts", {
   durationS: integer("duration_s").notNull(),
   bpm: real("bpm").notNull(),
   startS: integer("start_s").notNull(),
+  sport: text("sport").notNull().default("run"),
 }, (t) => [primaryKey({ columns: [t.userId, t.activityId, t.durationS] }), index("hr_efforts_user_date").on(t.userId, t.date)]);
 
 /**
@@ -315,7 +324,21 @@ export const laps = sqliteTable("laps", {
   cadence: real("cadence"),
   elevGain: real("elev_gain"),
   elevLoss: real("elev_loss"),
+  /** Power (W) of a ride's lap; time swum, active lengths (0 = rest at the wall) and stroke of a swim's. */
+  avgPower: real("avg_power"),
+  normPower: real("norm_power"),
+  maxPower: real("max_power"),
+  swimS: real("swim_s"),
+  activeLengths: integer("active_lengths"),
+  stroke: text("stroke"),
 }, (t) => [primaryKey({ columns: [t.userId, t.activityId, t.idx] })]);
+
+/** A swim's lengths as the watch counted them (`SwimDetail` in shared/types.ts, JSON): one row per swim, as it is only read whole. */
+export const activityLengths = sqliteTable("activity_lengths", {
+  userId: userRef(),
+  activityId: text("activity_id").notNull(),
+  data: text("data").notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.activityId] })]);
 
 /**
  * Where the runner split a lap (seconds from the activity's start) to fix a forgotten lap press.
@@ -367,6 +390,10 @@ export const workouts = sqliteTable("workouts", {
   treadmill: integer("treadmill", { mode: "boolean" }).notNull().default(false),
   /** Time of day for days with two sessions (docs/decisions/fartlek-two-sessions-a-day.md): am, noon or pm; null = not said. */
   slot: text("slot"),
+  /** What a planned ride or swim is (shared/types.ts `EFFORTS`); null on every other session and on one planned without it. */
+  effort: text("effort"),
+  /** On a brick's second session: the id of the first, on the same date (docs/decisions/fartlek-triathlon.md). */
+  brickOf: integer("brick_of"),
 }, (t) => [index("workouts_user_date").on(t.userId, t.date)]);
 
 export const weekTargets = sqliteTable("week_targets", {
@@ -395,6 +422,9 @@ export const races = sqliteTable("races", {
   paceLockedOn: text("pace_locked_on"),
   /** The runner's cap on a build week's km on the way to this race (docs/decisions/fartlek-long-run-ceiling.md); null = none. */
   peakKm: real("peak_km"),
+  /** "run", or "tri" with its three legs as JSON (`RaceLegs` in shared/types.ts). */
+  kind: text("kind").notNull().default("run"),
+  legs: text("legs"),
 });
 
 /**
@@ -444,15 +474,26 @@ export const blocks = sqliteTable("blocks", {
   note: text("note"),
   /** Run km the block aims at over all its weeks (docs/decisions/fartlek-block-goals.md); null = no goal set. */
   goalKm: real("goal_km"),
+  /** Or a goal in minutes: the total, or per sport as JSON ({ bike: 2520 }). At most one of the three is set. */
+  goalMin: integer("goal_min"),
+  goalSports: text("goal_sports"),
 }, (t) => [index("blocks_user_start").on(t.userId, t.startWeek)]);
 
+/** Thresholds with the date they hold from, per sport: pace and heart rate for running, `ftp` and heart rate for the bike, `css` for swimming. */
 export const thresholds = sqliteTable("thresholds", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   userId: userRef(),
   effectiveDate: text("effective_date").notNull(),
   paceSecPerKm: real("pace_sec_per_km"),
   hr: integer("hr"),
-}, (t) => [uniqueIndex("thresholds_user_date").on(t.userId, t.effectiveDate)]);
+  sport: text("sport").notNull().default("run"),
+  /** Functional threshold power, W. */
+  ftp: real("ftp"),
+  /** Critical swim speed, seconds per 100 m. */
+  css: real("css"),
+  /** The test it was worked out from, as typed (`ThresholdTest`, JSON); null = typed in as it is. */
+  test: text("test"),
+}, (t) => [uniqueIndex("thresholds_user_sport_date").on(t.userId, t.sport, t.effectiveDate)]);
 
 export const painEntries = sqliteTable("pain_entries", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -494,6 +535,8 @@ export const sessionTemplates = sqliteTable("session_templates", {
   userId: userRef(),
   name: text("name").notNull(),
   type: text("type").notNull(),
+  sport: text("sport"),
+  effort: text("effort"),
   steps: text("steps").notNull(),
   createdAt: integer("created_at").notNull(),
 }, (t) => [index("session_templates_user").on(t.userId)]);

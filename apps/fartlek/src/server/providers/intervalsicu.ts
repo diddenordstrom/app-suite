@@ -44,9 +44,12 @@ export function typeKeyOfIcu(type: unknown, trainer = false): string {
  */
 export function mapIcuActivity(a: Record<string, unknown>): ProviderActivity | null {
   if (a.id == null || typeof a.start_date_local !== "string") return null; // Strava-only activities come back nearly empty
+  // The documented stub (a source whose data isn't passed on) has an id, a start and a note, and no type: it must not become a 0 km activity.
+  if (typeof a.type !== "string" || !a.type || a._note) return null;
   const ext = typeof a.external_id === "string" || typeof a.external_id === "number" ? String(a.external_id) : "";
   const fromGarmin = /garmin/i.test(String(a.source ?? "")) && /^\d+$/.test(ext);
   const typeKey = typeKeyOfIcu(a.type, a.trainer === true);
+  const swumS = num(a.moving_time), wholeS = num(a.icu_recording_time) ?? num(a.elapsed_time);
   return {
     id: fromGarmin ? `garmin:${ext}` : `icu:${String(a.id)}`,
     name: typeof a.name === "string" && a.name ? a.name : typeKey.replace(/_/g, " "),
@@ -59,6 +62,8 @@ export function mapIcuActivity(a: Record<string, unknown>): ProviderActivity | n
     elevationGain: num(a.total_elevation_gain),
     zoneSecs: null,
     eventType: String(a.sub_type ?? "").toUpperCase() === "RACE" ? "race" : undefined,
+    // For a swim intervals.icu's moving time leaves the rests out (its founder's word); the whole time is the session's.
+    ...(/swim/i.test(a.type) && swumS && wholeS ? { swimTime: { swumS, wholeS: Math.max(wholeS, swumS) } } : {}),
   };
 }
 
@@ -153,7 +158,7 @@ export function createIntervalsProvider(opts: {
       const newest = addDays(opts.today, -page * WINDOW_DAYS + 1); // tomorrow, for a run after midnight UTC
       return list(addDays(newest, -WINDOW_DAYS), newest);
     },
-    async detail(id) {
+    async detail(id, hint) {
       let icuId = icuIds.get(id) ?? (id.startsWith("icu:") ? id.slice(4) : null);
       if (!icuId) {
         const date = opts.dateOf(id);
@@ -162,7 +167,7 @@ export function createIntervalsProvider(opts: {
       }
       if (!icuId) throw new IntervalsSourceError("Not found on intervals.icu");
       const r = await get(`/activity/${icuId}/file`, "application/octet-stream, */*");
-      return parseFit(unpackFile(new Uint8Array(await r.arrayBuffer())));
+      return parseFit(unpackFile(new Uint8Array(await r.arrayBuffer())), undefined, { hint });
     },
     async wellness(dates) {
       if (!dates.length) return [];

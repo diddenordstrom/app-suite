@@ -3,6 +3,7 @@
  * signed-in runner's own data, and each column run through the simulator and summed up. Nothing of the runner's is
  * written: the simulator plays every column in its own in-memory database.
  */
+import { sumCrossByDay } from "../shared/sports";
 import * as repo from "./repo";
 import type { Ctx } from "./analysis";
 import { weeksBefore } from "./routes/blocks";
@@ -15,7 +16,7 @@ import { thresholdOn } from "../shared/threshold";
 import { AUTO_WINDOW_DAYS, bestCurve, riegelFromCurve } from "../shared/bestefforts";
 import { MARATHON_M } from "../shared/racemodels";
 import { summarizeScenario, type ScenarioChange, type ScenarioSummary } from "../shared/compare";
-import type { Race } from "../shared/types";
+import { isTriSport, type Race } from "../shared/types";
 import { clamp } from "../shared/num";
 
 /** The simulator's limits (parseSimInput): weeks of history, weeks to the race, absence periods. */
@@ -26,7 +27,7 @@ export const NO_RACE_WEEKS = 16;
 
 /** The race a comparison leads to: `raceId`, or the next A race from the plan's start. */
 export function compareRace(ctx: Ctx, start: string, raceId?: number): Race | null {
-  const races = repo.listRaces(ctx.db, ctx.userId);
+  const races = repo.listRunRaces(ctx.db, ctx.userId);
   if (raceId == null) return races.filter((r) => r.priority === "A" && r.date >= start).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
   const race = races.find((r) => r.id === raceId);
   if (!race) throw new BadRequest("no such race");
@@ -54,10 +55,11 @@ export function simInputFromUser(ctx: Ctx, raceId?: number): SimInput {
   const first = hist.findIndex((km) => km > 0);
   const history = first < 0 ? [0] : hist.slice(first);
   const runDays = runDaysOf(s);
+  // A day for cycling or swimming takes no run day (`extraOf`), and to the simulator every other-sport day does.
   const input: SimInput = {
     history, start, runDays,
     longRunDay: runDays.includes(s.longRunDay) ? s.longRunDay : runDays.at(-1)!,
-    gymDays: s.gymDays, crossDays: s.crossDays.map((c) => ({ day: c.day, min: clamp(Math.round(c.min), 5, 600) })), gymMin: s.gymMin, doubles: s.doubles,
+    gymDays: s.gymDays, crossDays: sumCrossByDay(s.crossDays.filter((c) => !isTriSport(c.sport))).map((c) => ({ day: c.day, min: clamp(Math.round(c.min), 5, 600) })), gymMin: s.gymMin, doubles: s.doubles,
   };
   const thr = thresholdOn(ctx.thresholds, ctx.today);
   if (thr?.paceSecPerKm != null && thr.hr != null) input.threshold = { pace: clamp(thr.paceSecPerKm, 150, 600), hr: clamp(thr.hr, 100, 220) };

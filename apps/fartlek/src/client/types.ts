@@ -1,6 +1,7 @@
 import type { PauseReason } from "@/shared/pause";
 import type { GymSessionFull } from "@/shared/gymplan";
 import type { Feel, KeyFix, LowFormPlan, MovePlan, TooHard } from "@/shared/today";
+import type { HomeTri } from "@/shared/triday";
 import type { InjuryStop } from "@/shared/racephase";
 import type { CatchUp, Overload, WeekReview } from "@/shared/weekreview";
 import type { MonthStatus, SessionView, WeekStatus, WeekSummary } from "@/shared/compliance";
@@ -34,6 +35,8 @@ export interface HomeData {
   injuryOffer: { reason: "severe" | "repeated"; level: number; dates: string[]; area: string | null; days: { date: string; level: number | null }[] } | null;
   hasData: boolean;
   week: WeekSummary;
+  /** The day, the bars and the month in time, when rides or swims are part of them (docs/decisions/fartlek-triathlon.md). */
+  tri?: HomeTri;
   ringGoal: number | null;
   ringGoalSource: "plan" | "average" | null;
   remaining: SessionView[];
@@ -80,11 +83,11 @@ export interface PlanData { today: string; weeks: PlanWeek[]; races: Race[]; blo
 /** Form (fitness − fatigue) into the block and out of it, or today while it runs; null before it starts. */
 export interface FormPoint { value: number; pct: number }
 export type BlockWithSummary = Block & { summary: BlockSummary; form: { start: FormPoint | null; end: FormPoint | null; running: boolean } | null };
-export interface BlocksData { today: string; blocks: BlockWithSummary[]; races: Race[]; /** Real injury while an A race's phase is on (shared/recovery.ts `injuryStop`); null otherwise. */ injury: InjuryStop | null }
+export interface BlocksData { today: string; blocks: BlockWithSummary[]; races: Race[]; /** Real injury while an A race's phase is on (shared/recovery.ts `injuryStop`); null otherwise. */ injury: InjuryStop | null; /** Minutes trained a week over the last four whole weeks; only when another sport is on. */ recentMin?: number }
 export interface RaceHintsData { today: string; hints: Record<string, RaceHints> }
 
 /** `planned`: the planned session the activity filled, for its icon; null when it filled none. */
-export type ActivityRow = Activity & { kcal: number | null; easyScore: number | null; load: ActivityLoad; suggestedThreshold: boolean; pain: PainEntry[]; planned: Pick<Workout, "type" | "sport"> | null };
+export type ActivityRow = Activity & { kcal: number | null; easyScore: number | null; load: ActivityLoad; suggestedThreshold: boolean; pain: PainEntry[]; planned: Pick<Workout, "type" | "sport" | "effort"> | null; /** A ride or swim whose file hasn't come, or couldn't be fetched. */ detail?: "pending" | "failed" };
 
 export interface ActivityDetail {
   activity: Activity;
@@ -102,7 +105,7 @@ export interface ActivityDetail {
   laps: (Lap & { pace: number | null; gapPace: number | null; isInterval: boolean; range: "in" | "above" | "below" | null })[];
   estimate: Threshold | null;
   histogram: { bpm: number; secs: number }[];
-  series: { t: number; hr: number | null; pace: number | null; alt: number | null; cad: number | null; /** Share left (%) of the reserve above critical speed or power. */ res?: number | null }[];
+  series: { t: number; hr: number | null; pace: number | null; alt: number | null; cad: number | null; /** Share left (%) of the reserve above critical speed or power. */ res?: number | null; /** A ride's watts. */ w?: number | null }[];
   reserve: (import("@/shared/reserve").ReserveLimit & Pick<import("@/shared/reserve").Reserve, "low" | "overdrawn">) | null;
   avgCadence: number | null;
   pain: PainEntry[];
@@ -123,6 +126,10 @@ export interface ActivityDetail {
   /** "Was this a race?" (raceresults.tsx), and the race this run was the result of. */
   candidate: import("./raceresults").RaceCandidate | null;
   race: Race | null;
+  /** A ride or a swim of a sport that is on (pages/RideDetail.tsx, pages/SwimDetail.tsx); left out for everything else. */
+  sport?: import("@/shared/sportpage").SportDetail;
+  /** The other half of a brick; left out when it isn't one. */
+  brick?: import("@/shared/sportpage").BrickLink;
 }
 
 export interface FuelRow { id: string; date: string; name: string; minutes: number; carbsG: number; gPerH: number; gi: number | null; nausea: number | null; bloating: number | null; cramps: number | null; feel: number | null }

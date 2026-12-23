@@ -357,6 +357,8 @@ export interface StreamSuggestion { splits: number[]; preview: StepMatch }
  * the stream is clear.
  */
 export function suggestFromStream(steps: WorkoutSteps, laps: Lap[], stream: Stream | null, fine: Stream | null, refs: StepRefs, splits: number[] = []): StreamSuggestion | null {
+  // Built on a run's grade-adjusted pace: a ride's hills and a swim's walls would give step changes that aren't there.
+  if (refs.sport && refs.sport !== "run") return null;
   const now = matchSteps(steps, laps, stream, refs, splits);
   if (!laps.length || laps.some((l) => l.startS == null) || lapsFit(now)) return null;
   const found = detectSteps(flattenSteps(steps), fine ?? stream, refs);

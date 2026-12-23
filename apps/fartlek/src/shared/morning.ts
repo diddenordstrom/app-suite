@@ -1,7 +1,7 @@
 import type { Readiness } from "./recovery";
 import type { SessionView } from "./compliance";
 import { plannedKmOf } from "./compliance";
-import type { CrossSport, WorkoutType } from "./types";
+import type { CrossSport, WorkoutType, Effort } from "./types";
 
 /*
  * The morning notification (docs/decisions/fartlek-morning-push.md): today's session and today's form, the
@@ -18,7 +18,8 @@ export const MORNING = {
 } as const;
 
 export interface MorningParts {
-  sessions: { type: WorkoutType; km: number | null; sport?: CrossSport | null }[];
+  /** `effort` and `brick` only for a ride or swim with an effort, and for the second half of a brick. */
+  sessions: { type: WorkoutType; km: number | null; sport?: CrossSport | null; effort?: Effort; brick?: boolean }[];
   score: number | null;
   verdict: Readiness["verdict"];
   uncertain: boolean;
@@ -29,7 +30,10 @@ export interface MorningParts {
 /** What the notification says, from what Home would show. Sessions already run today are left out. */
 export function morningParts(r: Readiness, today: SessionView[], suggestion: boolean): MorningParts {
   return {
-    sessions: today.filter((s) => s.outcome !== "done" && s.outcome !== "short").map((s) => ({ type: s.workout.type, km: plannedKmOf(s.workout) || null, sport: s.workout.sport })),
+    sessions: today.filter((s) => s.outcome !== "done" && s.outcome !== "short").map(({ workout: w }) => ({
+      type: w.type, km: (w.effort ? w.distanceKm : plannedKmOf(w)) || null, sport: w.sport,
+      ...(w.effort ? { effort: w.effort } : {}), ...(w.brickOf != null ? { brick: true } : {}),
+    })),
     score: r.score, verdict: r.verdict, uncertain: r.uncertain, suggestion,
   };
 }

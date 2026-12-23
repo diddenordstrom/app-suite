@@ -225,7 +225,7 @@ export function statsFor(db: Db, userId: number, q: Parameters<typeof parsePerio
     .map((bl) => ({ id: bl.id, name: bl.name ?? bl.kind, startWeek: bl.startWeek, weeks: bl.weeks }));
 
   const thr = thresholdOn(ctx.thresholds, ctx.today)?.paceSecPerKm ?? null;
-  const tgt = targetRace(repo.listRaces(db, userId), ctx.today);
+  const tgt = targetRace(repo.listRunRaces(db, userId), ctx.today);
   const pz = paceZonesIn(ctx.settings.paceZones, thr);
   const cp = cpOn(ctx)(ctx.today);
   const wz = powerZonesIn(ctx.settings.power.zones, cp?.cp ?? null);

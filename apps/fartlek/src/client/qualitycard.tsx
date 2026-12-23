@@ -1,4 +1,4 @@
-import { useFmt } from "./prefs";
+import { useFmt, useSettings } from "./prefs";
 import { ChartCard, cn } from "./ui";
 import { t } from "./i18n";
 import type { QualityView } from "@/shared/nextweek";
@@ -55,7 +55,7 @@ function Days({ have, need }: { have: number; need: number }) {
 export function QualityCard({ q, thresholdPace }: { q: QualityView; thresholdPace: number | null }) {
   const fmt = useFmt();
   const n = q.week.sessions;
-  const title = t("quality.title");
+  const title = t(useSettings().settings.sports.length ? "tri.activities.qualityRun" : "quality.title");
   const max = Math.round((n >= 3 ? NEXT.qualityMaxThree : NEXT.qualityMaxTwo) * 100);
   const info = t("quality.info", {
     pct: Math.round(NEXT.qualityMaxTwo * 100), km: q.fromKm != null ? fmt.dist(q.fromKm, 0) : "–",

@@ -31,7 +31,10 @@ export interface Config extends AuthConfig {
   privacyController: string | null;
   /** The MCP endpoint and its OAuth server, for connecting Claude (read-only). Off by default in production. */
   mcpEnabled: boolean;
+  /** Development only: who the demo data is. Null = the runner; a triathlete without a CSS, or with one (seedtri.ts). */
+  demoAthlete: DemoAthlete | null;
 }
+export type DemoAthlete = "tri" | "tri-css";
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const databasePath = env.DATABASE_PATH ?? "./data/app.db";
@@ -46,6 +49,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     garminTokenUrl: env.GARMIN_TOKEN_URL?.trim() || null,
     garminRelaySecret: readSecret(env, "GARMIN_RELAY_SECRET") || null,
     mcpEnabled: auth.authMode !== "demo" && (env.MCP_ENABLED ? env.MCP_ENABLED === "true" : !production),
+    demoAthlete: !production && (env.DEMO_ATHLETE === "tri" || env.DEMO_ATHLETE === "tri-css") ? env.DEMO_ATHLETE : null,
     privacyController: env.PRIVACY_CONTROLLER?.trim() || null,
     intervalsBaseUrl: (env.INTERVALS_BASE_URL ?? "https://intervals.icu").replace(/\/$/, ""),
     weather: {
