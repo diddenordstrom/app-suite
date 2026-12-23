@@ -1,3 +1,4 @@
+import type { SwimrunPage } from "@/shared/sportpage";
 import type { PauseReason } from "@/shared/pause";
 import type { GymSessionFull } from "@/shared/gymplan";
 import type { Feel, KeyFix, LowFormPlan, MovePlan, TooHard } from "@/shared/today";
@@ -90,6 +91,8 @@ export interface RaceHintsData { today: string; hints: Record<string, RaceHints>
 export type ActivityRow = Activity & { kcal: number | null; easyScore: number | null; load: ActivityLoad; suggestedThreshold: boolean; pain: PainEntry[]; planned: Pick<Workout, "type" | "sport" | "effort"> | null; /** A ride or swim whose file hasn't come, or couldn't be fetched. */ detail?: "pending" | "failed" };
 
 export interface ActivityDetail {
+  /** On a swimrun while swimrun is picked. */
+  swimrun?: SwimrunPage;
   activity: Activity;
   /** The gym session logged in Fartlek that is this Garmin gym activity. */
   gymSession: GymSessionFull | null;

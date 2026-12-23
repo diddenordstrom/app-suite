@@ -58,6 +58,10 @@
   --sport-swim: light-dark(#068f83, #35a79d);
   --sport-swim-soft: color-mix(in srgb, var(--sport-swim) 14%, var(--card));
   --sport-swim-foreground: light-dark(#04635b, #6fd0c6);
+  /* Plum and pale rose: apart from the other four also with colour vision deficiencies (docs/decisions/fartlek-swimrun.md). */
+  --sport-swimrun: light-dark(#7a2e58, #ffd1e8);
+  --sport-swimrun-soft: color-mix(in srgb, var(--sport-swimrun) 14%, var(--card));
+  --sport-swimrun-foreground: light-dark(#7a2e58, #ffd1e8);
   --sport-gym: light-dark(#8b8296, #857c98);
   --sport-gym-soft: color-mix(in srgb, var(--sport-gym) 14%, var(--card));
   --sport-gym-foreground: var(--muted-foreground);

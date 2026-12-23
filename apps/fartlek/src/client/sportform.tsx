@@ -1,4 +1,8 @@
 import { useState, type ReactNode } from "react";
+import { CourseFields, courseDraft, courseOf, courseSumText, type CourseDraft } from "./courseform";
+import { usePlanThresholds } from "./slot";
+import { plannedSwimrunLoad } from "@/shared/load";
+import { refsThreshold } from "@/shared/stepedit";
 import { Button, Field, FieldGroup, Input, cn } from "./ui";
 import { TypeIcon, type IconKey } from "./typeicon";
 import { sportName } from "./sport";
@@ -6,7 +10,7 @@ import { Note, planText } from "./plansport";
 import { SlotChips, slotName, useDayLoad, usePlanRefs } from "./slot";
 import { SessionBuilder } from "./sessionbuilder";
 import { SportStepRows } from "./steps";
-import { useApi } from "./http";
+import { api, useApi } from "./http";
 import { useFmt } from "./prefs";
 import { t } from "./i18n";
 import { loadStory } from "@/shared/plannerview";
@@ -15,7 +19,7 @@ import { workoutDiscipline } from "@/shared/sports";
 import { plannedSecs } from "@/shared/sportweek";
 import { plannedFromSteps, stepTotals, type StepRefs } from "@/shared/steps";
 import type { ParsedSteps } from "@/shared/steps";
-import { CROSS_SPORTS, EFFORTS, TRI_SPORTS, type CrossSport, type Discipline, type Effort, type TriSport, type Workout, type WorkoutType } from "@/shared/types";
+import { CROSS_SPORTS, EFFORTS, TRI_SPORTS, type CrossSport, type Discipline, type Effort, type SportChoice, type TriSport, type Workout, type WorkoutType, type Course } from "@/shared/types";
 import type { Slot } from "@/shared/slot";
 
 /*
@@ -24,13 +28,13 @@ import type { Slot } from "@/shared/slot";
  */
 
 /** What the runner is planning; amounts are the text in the fields. */
-export interface SessionDraft { type: WorkoutType; sport: CrossSport | null; effort: Effort; slot: Slot | null; brickId: number | null; dist: string; dur: string; steps: string }
+export interface SessionDraft { type: WorkoutType; sport: CrossSport | null; effort: Effort; slot: Slot | null; brickId: number | null; dist: string; dur: string; steps: string; course: CourseDraft }
 
-type Choice = Discipline | "other";
+type Choice = Discipline | "swimrun" | "other";
 /** Fartlek and a race last: the first four are what every sport has. */
 const RUN_TYPES: WorkoutType[] = ["easy", "long", "threshold", "intervals", "fartlek", "race"];
 const isEffort = (x: string): x is Effort => (EFFORTS as readonly string[]).includes(x);
-const SPORT_CHIP: Record<Choice, IconKey | null> = { run: "run", bike: "ride", swim: "pool", other: null };
+const SPORT_CHIP: Record<Choice, IconKey | null> = { run: "run", bike: "ride", swim: "pool", swimrun: "swimrun", other: null };
 
 interface Option { key: string; label: string; icon: IconKey | null }
 /** One choice of several. 36 px to look at, 44 to hit. */
@@ -56,16 +60,18 @@ export const kmIn = (dist: string, own: TriSport | null, fromUser: (n: number) =
   return n == null ? null : own === "swim" ? n / 1000 : fromUser(n);
 };
 
-export function SportForm({ draft: d, set, own, on, had, date, parsed, others, firsts, brick, gymMin, isNew, usual, children }: {
+export function SportForm({ draft: d, set, own, on, had, watch, date, parsed, others, firsts, brick, gymMin, isNew, usual, children }: {
   draft: SessionDraft; set: (x: Partial<SessionDraft>) => void;
   /** The ride's or the swim's sport, when that is what the session is. */ own: TriSport | null;
-  /** Sports turned on, and the one the session was saved with: it stays a choice when its sport is off. */ on: TriSport[]; had: TriSport | null;
+  /** Sports picked, and the one the session was saved with: it stays a choice when its sport is off. */ on: SportChoice[]; had: TriSport | "swimrun" | null;
+  /** A watch can be sent to, so a swimrun says why it isn't. */ watch: boolean;
   date: string; parsed: ParsedSteps; /** The day's other sessions. */ others: Workout[]; /** The ones this can go straight after. */ firsts: Workout[]; brick: Workout | null;
   gymMin: number; isNew: boolean; /** Minutes of the weekday's ride or swim in "Din vecka". */ usual: (s: TriSport) => number | null; /** What every session has after its amounts (a long run's zone 2). */ children?: ReactNode;
 }) {
   const fmt = useFmt();
   const dayLoad = useDayLoad(), planRefs = usePlanRefs();
-  const choice: Choice = own ?? (workoutDiscipline(d) === "run" ? "run" : "other");
+  const swimrun = d.type === "cross" && d.sport === "swimrun";
+  const choice: Choice = swimrun ? "swimrun" : own ?? (workoutDiscipline(d) === "run" ? "run" : "other");
   const { data: got } = useApi<StepRefs>(own ? `/workouts/step-refs?date=${date}&sport=${own}` : null);
   const refs = got?.sport === own ? got : null;
   const canSteps = !!own || (choice === "run" && d.type !== "race");
@@ -76,27 +82,28 @@ export function SportForm({ draft: d, set, own, on, had, date, parsed, others, f
   // Each sport keeps what was written for it, so a look at another one costs nothing.
   const [kept, setKept] = useState<Partial<Record<Choice, Pick<SessionDraft, "dist" | "steps">>>>({});
 
-  const sports: Choice[] = ["run", ...(["bike", "swim"] as const).filter((x) => on.includes(x) || had === x), "other"];
+  const sports: Choice[] = ["run", ...(["bike", "swim", "swimrun"] as const).filter((x) => on.includes(x) || had === x), "other"];
   // A new ride or swim starts at an amount that can be saved as it is: the day's own from "Din vecka", else an ordinary one.
   const start = (x: TriSport): { dur?: string; dist?: string } => (usual(x) != null ? { dur: String(usual(x)) } : x === "swim" ? { dist: "2000" } : { dur: "60" });
   const pickSport = (next: Choice) => {
     if (next === choice) return;
     setKept({ ...kept, [choice]: { dist: d.dist, steps: d.steps } });
     setBuilding(false);
-    const back = { dist: "", steps: "", ...kept[next] }, kind: Effort = own ? d.effort : isEffort(d.type) ? d.type : "easy";
+    const back = { dist: "", steps: "", ...kept[next] }, kind: Effort = own || swimrun ? d.effort : isEffort(d.type) ? d.type : "easy";
     // A length that came from the steps or the gym's own goes with them.
     const gymLength = d.steps || (d.type === "strength" && d.dur === String(gymMin)) || (isNew && own && d.dur === start(own).dur) ? { dur: "" } : {};
     if (next === "run") set({ ...back, ...gymLength, type: kind, sport: null });
+    else if (next === "swimrun") set({ ...gymLength, dist: "", steps: "", type: "cross", sport: next, effort: kind });
     else if (next === "other") set({ ...back, ...gymLength, type: "cross", sport: "other" });
     else set({ ...back, ...gymLength, ...(isNew && !back.dist && !back.steps && (!d.dur || gymLength.dur === "") ? start(next) : {}), type: "cross", sport: next, effort: kind });
   };
 
-  const crossOff = CROSS_SPORTS.filter((x) => !(TRI_SPORTS as readonly string[]).includes(x) || !(sports as string[]).includes(x));
-  const types: Option[] = own ? EFFORTS.map((x) => ({ key: x, label: t(`tri.effort.${x}`), icon: x }))
+  const crossOff = CROSS_SPORTS.filter((x) => x !== "swimrun" && (!(TRI_SPORTS as readonly string[]).includes(x) || !(sports as string[]).includes(x)));
+  const types: Option[] = own || swimrun ? EFFORTS.map((x) => ({ key: x, label: t(`tri.effort.${x}`), icon: x }))
     : choice === "run" ? RUN_TYPES.map((x) => ({ key: x, label: t(`workout.${x}`), icon: x as IconKey }))
     : [{ key: "strength", label: t("workout.strength"), icon: "strength" }, ...crossOff.map((x): Option => ({ key: x, label: x === "other" ? t("workout.cross") : t(`sport.${x}`), icon: x })), { key: "rest", label: t("workout.rest"), icon: "rest" }];
   const pickType = (key: string) => {
-    if (own) { set({ effort: key as Effort }); return; }
+    if (own || swimrun) { set({ effort: key as Effort }); return; }
     if (choice === "run") { set({ type: key as WorkoutType }); return; }
     const gymLength = isNew && d.type === "strength" && key !== "strength" && d.dur === String(gymMin) ? { dur: "" } : {};
     if (key === "strength") set({ type: "strength", sport: null, ...(isNew && !d.dur ? { dur: String(gymMin) } : {}) });
@@ -133,7 +140,7 @@ export function SportForm({ draft: d, set, own, on, had, date, parsed, others, f
         <Chips label={t("sport.label")} value={choice} onChange={(x) => pickSport(x as Choice)} options={sports.map((x) => ({ key: x, label: sportName(x), icon: SPORT_CHIP[x] }))} />
       </FieldGroup>
       <FieldGroup label={t("session.type")} hint={d.type === "fartlek" ? t("workout.fartlekHint") : d.sport === "yoga" ? t("sport.yogaHint") : undefined}>
-        <Chips label={t("session.type")} value={own ? d.effort : choice === "run" ? d.type : d.type === "cross" ? d.sport ?? "other" : d.type} onChange={pickType} options={types} />
+        <Chips label={t("session.type")} value={own || swimrun ? d.effort : choice === "run" ? d.type : d.type === "cross" ? d.sport ?? "other" : d.type} onChange={pickType} options={types} />
       </FieldGroup>
       {d.type !== "rest" && (
         <FieldGroup label={t("slot.label")} hint={hint}>
@@ -141,7 +148,8 @@ export function SportForm({ draft: d, set, own, on, had, date, parsed, others, f
             after={firsts.map((w) => ({ id: w.id, label: t(`tri.planner.straight.${workoutDiscipline(w) ?? "run"}`) }))} afterId={brick?.id ?? null} onAfter={(brickId) => set({ brickId, slot: null })} />
         </FieldGroup>
       )}
-      {d.type !== "rest" && (!hasSteps
+      {swimrun && <Swimrun d={d} set={set} watch={watch} />}
+      {d.type !== "rest" && !swimrun && (!hasSteps
         ? <div className="grid grid-cols-2 gap-3">{choice === "run" || own === "swim" ? <>{distance(true)}{time(false)}</> : <>{time(true)}{distance(false)}</>}</div>
         : own && refs && <FromSteps steps={parsed.steps!} refs={refs} sport={own} />)}
       {canSteps && (open ? (
@@ -162,6 +170,51 @@ export function SportForm({ draft: d, set, own, on, had, date, parsed, others, f
     </>
   );
 }
+
+/** A swimrun's legs, its time, what they come to and what it costs (docs/decisions/fartlek-swimrun.md). */
+function Swimrun({ d, set, watch }: { d: SessionDraft; set: (x: Partial<SessionDraft>) => void; watch: boolean }) {
+  const fmt = useFmt();
+  const { run, sports } = usePlanThresholds(), planRefs = usePlanRefs();
+  const { course } = courseOf(d.course, fmt), min = num(d.dur);
+  const mine: PlannedLoadInput = { type: "cross", status: "planned", steps: null, sport: "swimrun", effort: d.effort, distanceKm: null, durationMin: min, course, split: true };
+  const parts = run && sports && course ? plannedSwimrunLoad(mine, refsThreshold(run), sports) : null;
+  const whole = run && sports && !course && min ? plannedLoad(mine, refsThreshold(run), sports) : null;
+  const guess = !min && course && planRefs ? plannedSecs(mine as Parameters<typeof plannedSecs>[0], planRefs).s : null;
+  const lib = useApi<Template[]>("/templates"), mine_ = (lib.data ?? []).filter((x) => x.sport === "swimrun");
+  const [naming, setNaming] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const act = (p: Promise<unknown>) => p.then(() => { setNaming(null); setError(null); lib.reload(); }).catch((e: Error) => setError(e.message));
+  return (
+    <div className="space-y-3">
+      {mine_.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("builder.templates")}>
+          {mine_.map((x) => (
+            <span key={x.id} className="inline-flex items-center rounded-full border border-border bg-card text-sm">
+              <button type="button" className="min-h-11 rounded-l-full px-3 font-medium hover:bg-accent" onClick={() => set({ course: courseDraft(x.course, fmt), ...(x.effort ? { effort: x.effort } : {}) })}>{x.name}</button>
+              <button type="button" className="min-h-11 min-w-11 rounded-r-full text-muted-foreground hover:bg-accent" aria-label={`${t("common.delete")} ${x.name}`} onClick={() => void act(api(`/templates/${x.id}`, { method: "DELETE" }))}>×</button>
+            </span>
+          ))}
+        </div>
+      )}
+      <CourseFields draft={d.course} onChange={(course) => set({ course })} />
+      <p className="text-xs text-muted-foreground">{t("swimrun.optional")}</p>
+      <Field label={t("session.duration")}>
+        <Input inputMode="numeric" value={d.dur} onChange={(e) => set({ dur: e.target.value })} placeholder={guess ? t("tri.planner.about", { n: Math.round(guess / 60) }) : t("common.optional").toLowerCase()} />
+      </Field>
+      {parts && <Note>{t("swimrun.load", { load: parts.run + parts.swim, run: parts.run, swim: parts.swim })}</Note>}
+      {whole != null && <Note>{t("swimrun.loadWhole", { load: whole })}</Note>}
+      {course && (naming == null
+        ? <Button variant="outline" className="min-h-11" onClick={() => setNaming(courseSumText(course, fmt))}>{t("swimrun.save")}</Button>
+        : <div className="flex flex-wrap items-end gap-2">
+            <Field label={t("swimrun.saveName")} className="min-w-0 flex-1"><Input autoFocus value={naming} maxLength={40} onChange={(e) => setNaming(e.target.value)} /></Field>
+            <Button className="h-11" disabled={!naming.trim()} onClick={() => void act(api("/templates", { body: { name: naming.trim(), type: "cross", sport: "swimrun", effort: d.effort, course } }))}>{t("common.save")}</Button>
+          </div>)}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {watch && <p className="text-xs text-muted-foreground">{t("swimrun.noWatch")}</p>}
+    </div>
+  );
+}
+interface Template { id: number; name: string; sport?: string; effort?: Effort | null; course?: Course }
 
 /** The amount the steps come to: it follows them, so it is read here and changed there. */
 function FromSteps({ steps, refs, sport }: { steps: NonNullable<ParsedSteps["steps"]>; refs: StepRefs; sport: TriSport }) {

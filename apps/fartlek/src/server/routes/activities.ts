@@ -19,7 +19,7 @@ import { activityReserve } from "../performance";
 import { longestOf, pbsOf } from "../../shared/runchanges";
 import * as shoes from "../shoes";
 import { afterResult, raceCandidate } from "../races";
-import { brickLink, sportDetail, sportOn } from "../sportactivity";
+import { brickLink, sportDetail, sportOn, swimrunDetail, swimrunPicked } from "../sportactivity";
 import { thresholdOn, intervalLaps, judgedPace, lapPace, rangeCheck, withGap } from "../../shared/threshold";
 import { hrHistogram } from "../../shared/zones";
 import { suggestThreshold } from "../../shared/matching";
@@ -41,9 +41,9 @@ function kcalOf(weights: BodyWeight[], a: Activity): number | null {
   return kg != null && a.distanceM > 0 ? runKcal(a.distanceM, kg) : null;
 }
 
-/** The workout this run, or a ride or swim of a sport that is on, counts for and, when it has steps, how each step went. */
+/** The workout this run, or a ride, swim or swimrun of a sport that is on, counts for and, when it has steps, how each step went. */
 function plannedFor(ctx: Ctx, a: Activity) {
-  const s = a.isRun || sportOn(ctx, a) ? sessionForActivity(ctx, a) : null;
+  const s = a.isRun || sportOn(ctx, a) || swimrunPicked(ctx, a) ? sessionForActivity(ctx, a) : null;
   if (!s) return null;
   if (!s.workout.steps) return { workout: s.workout, match: null, suggestion: null };
   return { workout: s.workout, ...stepMatchWithStream(ctx, a, s.workout.steps, s.workout.date) };
@@ -69,7 +69,7 @@ export function activityRoutes(db: Db, config: Config) {
     }
     const weights = repo.listWeights(db, ctx.userId);
     // Rides and swims of a sport that is on say when their file is still to come.
-    const own = page.filter((a) => !a.hasDetail && sportOn(ctx, a)).map((a) => a.id);
+    const own = page.filter((a) => !a.hasDetail && (sportOn(ctx, a) || swimrunPicked(ctx, a))).map((a) => a.id);
     const detail = new Map<string, "pending" | "failed">();
     if (own.length) {
       for (const x of db.select({ id: t.activities.id, s: t.activities.detailStatus }).from(t.activities).where(and(eq(t.activities.userId, ctx.userId), inArray(t.activities.id, own))).all()) {
@@ -240,6 +240,7 @@ export function activityRoutes(db: Db, config: Config) {
       planned: plannedFor(ctx, a),
       ...raceCandidate(ctx, a.id),
       ...(sport ? { sport: sportDetail(ctx, a, sport, stream, laps) } : {}),
+      ...(swimrunPicked(ctx, a) ? { swimrun: swimrunDetail(ctx, a) } : {}),
       ...(brick ? { brick } : {}),
     });
   });

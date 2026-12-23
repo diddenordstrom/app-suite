@@ -1,30 +1,30 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useApi } from "../http";
 import { useFmt, useSettings } from "../prefs";
-import { Badge, BusyButton, Card, CardTitle, Dialog, ErrorText, Input, SegmentedControl, buttonClass, cn } from "../ui";
+import { Badge, BusyButton, Card, CardTitle, Dialog, ErrorText, Input, SegmentedControl, cn } from "../ui";
 import { PageTitle } from "../pagetitle";
 import { useSave } from "../usesave";
-import { SportIcon, sportName } from "../sport";
+import { sportName } from "../sport";
 import { DayChip, dayShort, WeekDaysEditor, weekOrder, type WeekDays } from "../weekdays";
 import { pickWeek } from "../weekgrid";
 import { fmtSince, SportThresholdDialog, thresholdLine, type SportInfo } from "../sportthreshold";
 import { bare100, OwnZonesDialog, paceColumn, risingColumn, textButton, ZonesCard, zonesFoot } from "../sportzones";
 import { CriticalSpeedCard, HeartRateCard, ThresholdCard } from "../runcards";
 import { PaceZonesCard, PowerSection } from "../powersettings";
-import { t, tm, WEEKDAY_LONG, type MsgKey } from "../i18n";
+import { t, tm, WEEKDAY_LONG } from "../i18n";
 import { todayIn } from "@/shared/dates";
 import { fmtDuration, fmtPace100, fmtWatts } from "@/shared/format";
 import { withSportDays } from "@/shared/sportsettings";
 import { paceZonesIn } from "@/shared/pacezones";
 import { thresholdOn } from "@/shared/threshold";
 import { zonesFromLthr } from "@/shared/zones";
-import { TRI_SPORTS, type Discipline, type Settings, type Threshold, type TriSport, type ZoneBounds } from "@/shared/types";
+import { triSports, type Discipline, type Settings, type Threshold, type TriSport, type ZoneBounds } from "@/shared/types";
 
 /*
  * One settings page per sport (docs/decisions/fartlek-triathlon.md): threshold, zones and days, for running too once more sports are
- * on. Without them a runner keeps "Puls och tempo", and all there is of this is the page behind "Fler sporter".
+ * on. Without them a runner keeps "Puls och tempo", and all there is of this is the page behind "Mina sporter".
  */
 
 export const sportPath = (s: Discipline) => `/settings/${s === "run" ? "running" : s}`;
@@ -56,7 +56,7 @@ function SportHeader({ sport }: { sport: Discipline }) {
     <PageTitle back={back()} title={sportName(sport)}>
       {/* A switch between pages of the same kind: Back leads to the menu, not through every sport looked at. */}
       <SegmentedControl<Discipline> id="sport-switch" className="max-lg:hidden [&>button]:min-h-9" aria-label={t("tri.settings.switch")} value={sport} onChange={(s) => void go(sportPath(s), { replace: true })}
-        options={(["run", ...settings.sports] as const).map((s) => ({ value: s, label: sportName(s) }))} />
+        options={(["run", ...triSports(settings.sports)] as const).map((s) => ({ value: s, label: sportName(s) }))} />
     </PageTitle>
   );
 }
@@ -271,40 +271,5 @@ function FoldRow({ title, sub, open, onToggle, controls }: { title: string; sub:
       <span className="min-w-0 flex-1"><span className="block">{title}</span><span className="block text-[13px] text-muted-foreground">{sub}</span></span>
       <svg viewBox="0 0 24 24" className="size-[18px] shrink-0 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={open ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} /></svg>
     </button>
-  );
-}
-
-/** `/settings/sports`, behind "Fler sporter": what bike and swim bring, one tap each to turn on, and what stays as it is. */
-export function MoreSportsPage() {
-  return (
-    <div className="mx-auto max-w-3xl space-y-4.5">
-      <PageTitle back={back()} title={t("tri.settings.more")} />
-      <p className="text-sm text-muted-foreground">{t("tri.settings.more.intro")}</p>
-      <div className="grid gap-4.5 md:grid-cols-2">{TRI_SPORTS.map((s) => <SportOffer key={s} sport={s} />)}</div>
-      <p className="rounded-inset bg-muted px-3 py-2.5 text-[13px] leading-[18px] text-muted-foreground">{t("tri.settings.more.run")}</p>
-    </div>
-  );
-}
-
-function SportOffer({ sport }: { sport: TriSport }) {
-  const { settings, save, busy, error } = useSave();
-  const on = settings.sports.includes(sport);
-  // The button that was pressed is gone once the sport is on: the way to its page takes the focus.
-  const link = useRef<HTMLAnchorElement>(null), pressed = useRef(false);
-  useEffect(() => { if (on && pressed.current) link.current?.focus(); }, [on]);
-  return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex items-center gap-3">
-        <SportIcon sport={sport} className="size-6" />
-        <h2 className="flex-1 font-medium">{sportName(sport)}</h2>
-        <span role="status">{on && <Badge tone="success">{t("tri.settings.more.isOn")}</Badge>}</span>
-      </div>
-      <ul className="flex-1 list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-        {[1, 2, 3].map((n) => <li key={n}>{t(`tri.settings.more.${sport}.${n}` as MsgKey)}</li>)}
-      </ul>
-      {on ? <Link ref={link} to={sportPath(sport)} className={cn(buttonClass("outline"), "h-11 self-start")}>{t(`tri.settings.more.open.${sport}`)}</Link>
-        : <BusyButton busy={busy} className="h-11 self-start" onClick={() => { pressed.current = true; void save({ sports: TRI_SPORTS.filter((s) => s === sport || settings.sports.includes(s)) }); }}>{t(`tri.settings.more.on.${sport}`)}</BusyButton>}
-      <ErrorText>{error}</ErrorText>
-    </Card>
   );
 }

@@ -28,6 +28,7 @@ import { DRIFT, type ActivityLog } from "@/shared/activitylog";
 import { SPORT_FACTORS, type ActivityLoad } from "@/shared/load";
 import { activityIconKey, SPORT_ICON, TypeTile } from "../typeicon";
 import { BrickRow } from "../sportdetail";
+import { SwimrunDetail } from "./SwimrunDetail";
 import { RideDetail } from "./RideDetail";
 import { SwimDetail } from "./SwimDetail";
 import { disciplineOf } from "@/shared/sports";
@@ -251,6 +252,7 @@ function ActivityBody({ data, reload, flagError }: { data: ActivityDetail; reloa
 
   // A ride or a swim of a sport that is on has a page of its own.
   const own = data.sport;
+  if (data.swimrun) return <SwimrunDetail data={data} reload={reload} log={log} />;
   if (own?.ride) return <RideDetail data={data} detail={{ ...own, ride: own.ride }} reload={reload} log={log} />;
   if (own?.swim) return <SwimDetail data={data} detail={{ ...own, swim: own.swim }} reload={reload} log={log} />;
 

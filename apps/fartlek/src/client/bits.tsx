@@ -1,4 +1,6 @@
 import { Badge } from "./ui";
+import { courseTotals } from "@/shared/swimrun";
+import { swimrunEffort } from "@/shared/sports";
 import type { MonthStatus, SessionOutcome, WeekStatus } from "@/shared/compliance";
 import { countsAsEasy } from "@/shared/zones";
 import { isTriSport, type Block, type Effort, type TriSport, type Workout } from "@/shared/types";
@@ -54,6 +56,8 @@ export function sportSession(w: Pick<Workout, "type" | "sport" | "effort">): { s
 export function workoutName(w: Pick<Workout, "type" | "zone2" | "sport" | "effort"> & Partial<Pick<Workout, "focus">>): string {
   const ride = sportSession(w);
   if (ride) return t(`tri.session.${ride.sport}.${ride.effort}`);
+  const swimrun = swimrunEffort(w);
+  if (swimrun) return t(`swimrun.session.${swimrun}`);
   if (w.type === "cross" && w.sport && w.sport !== "other") return t(`sport.${w.sport}`);
   const focus = rotated(w);
   if (focus) return t(`workout.${focus}`);
@@ -65,6 +69,12 @@ export function workoutWhy(w: Pick<Workout, "type"> & Partial<Pick<Workout, "foc
   return t(`session.why.${rotated(w) ?? w.type}`);
 }
 
+/** A swimrun's course in a line: "10 km + 2 000 m". */
+export const courseAmount = (c: Workout["course"], dist: (km: number) => string): string => {
+  const sums = courseTotals(c);
+  return [sums.runM ? dist(sums.runM / 1000) : null, sums.swimM ? fmtMetres(sums.swimM, locale) : null].filter(Boolean).join(" + ");
+};
+
 export function workoutText(w: Workout, dist: (km: number) => string): string {
   const parts = [workoutName(w)];
   const ride = sportSession(w);
@@ -75,6 +85,8 @@ export function workoutText(w: Workout, dist: (km: number) => string): string {
     const amount = ride.sport === "swim" ? far ?? time : time ?? far;
     return amount ? `${parts[0]} · ${amount}` : parts[0];
   }
+  const course = w.type === "cross" && w.sport === "swimrun" ? courseAmount(w.course, dist) : "";
+  if (course) parts.push(course);
   if (w.distanceKm != null) parts.push(dist(w.distanceKm));
   if (w.durationMin != null) parts.push(fmtDuration(w.durationMin * 60));
   return parts.join(" · ");

@@ -155,6 +155,8 @@ export const activities = sqliteTable("activities", {
   /** A swim's time in the water, rests at the wall left out (null = not known), and the pool's length in metres (null in open water). */
   swimS: real("swim_s"),
   poolM: real("pool_m"),
+  /** A swimrun's stretches as JSON (`Segment[]` in shared/types.ts); null when the file couldn't be parted, and on every other activity. */
+  segments: text("segments"),
   /** Garmin's event type (`race`, `training`, `uncategorized`…), null before it was synced. */
   eventType: text("event_type"),
   /** The runner answered "no" to "Was this a race?" (docs/decisions/fartlek-race-results.md). */
@@ -394,6 +396,8 @@ export const workouts = sqliteTable("workouts", {
   effort: text("effort"),
   /** On a brick's second session: the id of the first, on the same date (docs/decisions/fartlek-triathlon.md). */
   brickOf: integer("brick_of"),
+  /** A planned swimrun's legs as JSON (`Course` in shared/types.ts); null on every other session. */
+  course: text("course"),
   /** The day a suggested week or block put it in the plan; what was run before that day never fills it. Null = added by hand. */
   plannedOn: text("planned_on"),
 }, (t) => [index("workouts_user_date").on(t.userId, t.date)]);
@@ -424,7 +428,7 @@ export const races = sqliteTable("races", {
   paceLockedOn: text("pace_locked_on"),
   /** The runner's cap on a build week's km on the way to this race (docs/decisions/fartlek-long-run-ceiling.md); null = none. */
   peakKm: real("peak_km"),
-  /** "run", or "tri" with its three legs as JSON (`RaceLegs` in shared/types.ts). */
+  /** "run", "tri" with its three legs as JSON (`RaceLegs` in shared/types.ts) or "swimrun" with its course (`RaceCourse`). */
   kind: text("kind").notNull().default("run"),
   legs: text("legs"),
 });
@@ -540,6 +544,8 @@ export const sessionTemplates = sqliteTable("session_templates", {
   sport: text("sport"),
   effort: text("effort"),
   steps: text("steps").notNull(),
+  /** A swimrun's legs as JSON; its `steps` is then empty. */
+  course: text("course"),
   createdAt: integer("created_at").notNull(),
 }, (t) => [index("session_templates_user").on(t.userId)]);
 

@@ -27,7 +27,7 @@ export async function loadTriDemo(db: Db, userId: number, today: ISODate, athlet
   if (empty) {
     // Before the sync: which sports are on says what it fetches the detail of.
     repo.saveSettings(db, userId, {
-      ...repo.getSettings(db, userId), sports: ["bike", "swim"], runDays: [0, 3, 4, 6], longRunDay: 0, gymDays: [1], gymMin: 45, maxHr: 188, zones: zonesFromLthr(RUN_THRESHOLD.hr),
+      ...repo.getSettings(db, userId), sports: ["bike", "swim", "tri"], runDays: [0, 3, 4, 6], longRunDay: 0, gymDays: [1], gymMin: 45, maxHr: 188, zones: zonesFromLthr(RUN_THRESHOLD.hr),
       crossDays: [{ day: 1, min: 45, sport: "swim" }, { day: 2, min: 75, sport: "bike" }, { day: 3, min: 55, sport: "swim" }, { day: 4, min: 60, sport: "bike" }, { day: 5, min: 35, sport: "swim" }, { day: 6, min: 180, sport: "bike" }],
     });
   }

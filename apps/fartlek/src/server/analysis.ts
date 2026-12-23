@@ -6,11 +6,11 @@ import { addDays, range, todayIn, weekStartOf, type ISODate } from "../shared/da
 import { summarizeWeek, type WeekSummary } from "../shared/compliance";
 import { profileStart } from "../shared/profile";
 import { assumedPoint, blockEnd, markSpikes, runPoints, type RunPoint } from "../shared/blocks";
-import { activityLoad, addLoad, powerBasedLoad, edwardsTrimp, NO_LOAD, plannedDayLoad, pmc, type ActivityLoad, type DayLoad, type PlannedLoadInput, type PmcPoint } from "../shared/load";
+import { activityLoad, addLoad, powerBasedLoad, swimrunLoad, type SwimrunLoad, edwardsTrimp, NO_LOAD, plannedDayLoad, pmc, type ActivityLoad, type DayLoad, type PlannedLoadInput, type PmcPoint } from "../shared/load";
 import { thresholdOn } from "../shared/threshold";
 import { easyScore, zoneSecsFor, type ZoneSecs } from "../shared/zones";
 import { sportHrZonesIn } from "../shared/sportzones";
-import { isStrengthType, isTriSport, type Activity, type Discipline, type Settings, type SportThreshold, type Threshold, type TriSport, type Workout, type ZoneBounds } from "../shared/types";
+import { isStrengthType, isTriSport, triSports, type Activity, type Discipline, type Settings, type SportThreshold, type Threshold, type TriSport, type Workout, type ZoneBounds } from "../shared/types";
 import { disciplineOf, effortOf, mixedWeek, sportThresholdOn, workoutDiscipline } from "../shared/sports";
 import { sportWeek, type PlanRefs } from "../shared/sportweek";
 import { bySlot, slotAt } from "../shared/slot";
@@ -33,7 +33,7 @@ export const pinToday = (db: Db, today: () => ISODate) => { pinned.set(db, today
 
 export function ctxFor(db: Db, userId: number): Ctx {
   const settings = repo.getSettings(db, userId);
-  const of = (sport: TriSport) => (settings.sports.includes(sport) ? repo.listSportThresholds(db, userId, sport) : []);
+  const of = (sport: TriSport) => (triSports(settings.sports).includes(sport) ? repo.listSportThresholds(db, userId, sport) : []);
   return {
     db, userId, settings, today: pinned.get(db)?.() ?? todayIn(settings.timezone), thresholds: repo.listRunThresholds(db, userId),
     sportThresholds: { bike: of("bike"), swim: of("swim") },
@@ -262,12 +262,17 @@ export function cpOn(ctx: Ctx): (date: ISODate) => ResolvedCp | null {
  * FTP or CSS of its day, so a new threshold leaves what was done before it alone.
  */
 export const loadOf = (ctx: Ctx, a: Activity): ActivityLoad => {
+  if (a.segments) return { ...swimrunLoadOf(ctx, a), method: "parts", sport: "other" };
   const sport = ownSport(ctx, a);
   const base = () => activityLoad({ ...a, rpe: rpesOf(ctx).get(a.id) ?? null }, thresholdOn(ctx.thresholds, a.date), restingHrOn(ctx)(a.date), sport && { threshold: sportThresholdOn(ctx.sportThresholds[sport], a.date) });
   if (ctx.settings.power.loadBasis !== "power" || !a.isRun || !(a.normPower ?? a.avgPower)) return base();
   const cp = cpOn(ctx)(a.date);
   return cp ? powerBasedLoad(a, cp.cp) : base();
 };
+
+/** A done swimrun's load, stretch by stretch with the thresholds of its day. */
+export const swimrunLoadOf = (ctx: Ctx, a: Activity): SwimrunLoad =>
+  swimrunLoad(a.segments ?? [], thresholdOn(ctx.thresholds, a.date), sportThresholdOn(ctx.sportThresholds.swim, a.date), restingHrOn(ctx)(a.date));
 
 /** A planned session's load with the thresholds of `date` (a coming session has today's), in what it adds to running fitness and fatigue. */
 export const planLoadOn = (ctx: Ctx, date: ISODate) => {
@@ -342,13 +347,19 @@ export interface SportSeries { sports: Partial<Record<Discipline, PmcPoint[]>>; 
  * a measure of how tired all of it makes. Yoga and the like stay out, being recovery (`SPORT_FACTORS.mobility`).
  */
 export function sportSeries(ctx: Ctx, days: number): SportSeries {
-  const list: Discipline[] = ["run", ...ctx.settings.sports];
+  const list: Discipline[] = ["run", ...triSports(ctx.settings.sports)];
   const by = new Map(list.map((s) => [s, new Map<ISODate, DayLoad>()])), all = new Map<ISODate, DayLoad>();
   for (const a of repo.listActivities(ctx.db, ctx.userId)) {
     const l = loadOf(ctx, a);
     if (l.sport === "mobility") continue;
     const full = { fitness: l.load, fatigue: l.load }, d = a.isRun ? "run" : disciplineOf(a.typeKey);
     addLoad(all, a.date, full);
+    if (a.segments) {
+      // A swimrun's legs count in their own sport's curve.
+      const parts = swimrunLoadOf(ctx, a);
+      for (const k of ["run", "swim"] as const) { const m = by.get(k); if (m) addLoad(m, a.date, { fitness: parts[k], fatigue: parts[k] }); }
+      continue;
+    }
     const own = d && by.get(d);
     if (own) addLoad(own, a.date, full);
   }

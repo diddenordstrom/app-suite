@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6beacb09-fda7-489b-a98f-c81f0fcb91f0",
+  "id": "16a5113e-e249-40b3-b29d-a5b7c0d8ed99",
   "prevId": "b6bf4796-15a2-4c48-860f-1dba4bf4aaeb",
   "tables": {
     "activities": {
@@ -205,6 +205,13 @@
         "pool_m": {
           "name": "pool_m",
           "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "segments": {
+          "name": "segments",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -3796,6 +3803,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "course": {
+          "name": "course",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -4762,8 +4776,8 @@
           "notNull": false,
           "autoincrement": false
         },
-        "planned_on": {
-          "name": "planned_on",
+        "course": {
+          "name": "course",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

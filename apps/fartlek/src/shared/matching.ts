@@ -1,7 +1,7 @@
 import { slotGap } from "./slot";
 import { daysBetween } from "./dates";
 import { countsAsEasy, easyScore, type ZoneSecs } from "./zones";
-import { disciplineOf, effortOf, isKeySession, workoutDiscipline } from "./sports";
+import { disciplineOf, effortOf, isKeySession, workoutDiscipline, isSwimrun } from "./sports";
 import { crossSportOf, isStrengthType, type Activity, type Workout } from "./types";
 
 /**
@@ -218,7 +218,7 @@ export function matchWeek(workouts: Workout[], activities: Activity[], zonesOf?:
     usedA.add(a.id);
     usedW.add(w.id);
   }
-  bySlots(matches, open.filter((w) => !inBrick.has(w.id) && !effortOf(w)), byId);
+  bySlots(matches, open.filter((w) => !inBrick.has(w.id) && !effortOf(w) && !isSwimrun(w)), byId);
   return matches;
 }
 

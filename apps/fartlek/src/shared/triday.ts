@@ -4,7 +4,7 @@ import { sportOf } from "./load";
 import { slotAt } from "./slot";
 import { disciplineOf, workoutDiscipline } from "./sports";
 import { activityRow, plannedSecs, sessionRow, type PlanRefs, type SportKey, type SportWeek } from "./sportweek";
-import { isTriSport, type Activity, type TriSport, type Workout } from "./types";
+import { isTriSport, type Activity, type SportChoice, type Workout } from "./types";
 
 /*
  * Home when the week holds more than running (docs/decisions/fartlek-triathlon.md): the day's sessions in the order they go, what
@@ -15,7 +15,7 @@ import { isTriSport, type Activity, type TriSport, type Workout } from "./types"
 export interface DayPart { sport: SportKey; state: "done" | "planned" | "missed"; secs: number; /** Worked out from a distance. */ estimated: boolean; workout: Workout | null }
 export interface WeekDay { date: ISODate; parts: DayPart[] }
 
-type Done = Pick<Activity, "id" | "name" | "typeKey" | "isRun" | "date" | "startTimeLocal" | "distanceM" | "durationS">;
+type Done = Pick<Activity, "id" | "name" | "typeKey" | "isRun" | "date" | "startTimeLocal" | "distanceM" | "durationS" | "segments">;
 /** A row on the "Idag" card: a session planned today, or something done today that belonged to another day or to none. */
 export interface DayRow { sport: SportKey; state: "done" | "planned" | "skipped"; secs: number; estimated: boolean; load: number; workout: Workout | null; activity: Done | null }
 export interface MixedDay { rows: DayRow[]; secs: number; load: number; estimated: boolean }
@@ -73,18 +73,18 @@ export function weekDays(week: Week, refs: PlanRefs, today: ISODate): WeekDay[] 
 }
 
 /** Today's card, when a ride or a swim of a sport that is on is part of the day; else undefined, and the card is a runner's. */
-export function mixedDay(week: Week, sports: TriSport[], refs: PlanRefs, today: ISODate, loads: { done: (a: Activity) => number; planned: (w: Workout) => number }): MixedDay | undefined {
+export function mixedDay(week: Week, sports: readonly SportChoice[], refs: PlanRefs, today: ISODate, loads: { done: (a: Activity) => number; planned: (w: Workout) => number }): MixedDay | undefined {
   const rows = inOrder(week.sessions.filter((s) => s.workout.date === today && planned(s)), doneElsewhere(week, today), today).map(({ session, activity }): DayRow => {
     const workout = session?.workout ?? null;
     if (activity) {
-      const { id, name, typeKey, isRun, date, startTimeLocal, distanceM, durationS } = activity;
-      return { sport: activityRow(activity), state: "done", secs: Math.round(durationS), estimated: false, load: loads.done(activity), workout, activity: { id, name, typeKey, isRun, date, startTimeLocal, distanceM, durationS } };
+      const { id, name, typeKey, isRun, date, startTimeLocal, distanceM, durationS, segments } = activity;
+      return { sport: activityRow(activity), state: "done", secs: Math.round(durationS), estimated: false, load: loads.done(activity), workout, activity: { id, name, typeKey, isRun, date, startTimeLocal, distanceM, durationS, ...(segments ? { segments } : {}) } };
     }
     const p = plannedSecs(workout!, refs);
     return { sport: sessionRow(session!), state: workout!.status === "skipped" ? "skipped" : "planned", secs: p.s, estimated: p.estimated, load: loads.planned(workout!), workout, activity: null };
   });
   const on = (d: ReturnType<typeof disciplineOf>) => isTriSport(d) && sports.includes(d);
-  if (!rows.some((r) => (r.workout && on(workoutDiscipline(r.workout))) || (r.activity && on(disciplineOf(r.activity.typeKey))))) return undefined;
+  if (!rows.some((r) => r.sport === "swimrun" || (r.workout && on(workoutDiscipline(r.workout))) || (r.activity && on(disciplineOf(r.activity.typeKey))))) return undefined;
   // A session of today's that was done on another day took nothing of this one.
   const sum = rows.filter((r) => r.state === "planned" || r.activity?.date === today);
   return { rows, secs: sum.reduce((a, r) => a + r.secs, 0), load: sum.reduce((a, r) => a + r.load, 0), estimated: sum.some((r) => r.estimated) };

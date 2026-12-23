@@ -48,6 +48,8 @@ const PATHS: Record<IconKey, string[]> = {
   // A ride and a swim as sports of their own, in their own colours; `bike` and `swim` above are cross-training, in its grey.
   ride: BIKE,
   pool: WAVES,
+  // A runner over a wave.
+  swimrun: ["M13.2 3.5a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0", "m13.5 7-2.5 4 3.5 2.5-1 3", "m13.5 7-3.5 1-1.5 3", "m13.5 7 3 2.5 3-.5", "M2 20c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"],
   // A plus in a circle.
   other: ["M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M8 12h8", "M12 8v8"],
 };
@@ -73,7 +75,7 @@ export function activityIconKey(a: Pick<Activity, "typeKey" | "isRun" | "thresho
   return planned && RUN_WORKOUT_TYPES.includes(planned.type) ? planned.type as IconKey : "easy";
 }
 
-const SPORT_COLOR: Partial<Record<IconKey, string>> = { run: "var(--sport-run)", ride: "var(--sport-bike)", pool: "var(--sport-swim)" };
+const SPORT_COLOR: Partial<Record<IconKey, string>> = { run: "var(--sport-run)", ride: "var(--sport-bike)", pool: "var(--sport-swim)", swimrun: "var(--sport-swimrun)" };
 const colorOf = (k: IconKey) => SPORT_COLOR[k] ?? (k in TYPE_COLOR ? TYPE_COLOR[k as WorkoutType] : TYPE_COLOR.cross);
 
 /** The bare icon, in the type's colour. Rest uses the muted text colour: its own (the border) is too faint for a line. */

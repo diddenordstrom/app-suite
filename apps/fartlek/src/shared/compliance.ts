@@ -3,7 +3,8 @@ import type { StepSummary } from "./stepmatch";
 import { addDays, daysBetween, type ISODate } from "./dates";
 import { matchWeek, type Match } from "./matching";
 import type { Activity, Msg, Workout } from "./types";
-import { effortOf, isKeySession, workoutDiscipline } from "./sports";
+import { isKeySession, isSwimrun, sportEffortOf, workoutDiscipline } from "./sports";
+import { courseTotals } from "./swimrun";
 import type { SportWeek } from "./sportweek";
 import type { ZoneSecs } from "./zones";
 import { r1 } from "./num";
@@ -84,6 +85,8 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
  * (planned before sports could be turned on) counts as it always did, so a runner's week keeps its numbers.
  */
 export function plannedKmOf(w: Workout): number {
+  // A swimrun's run legs are run; its whole distance never is (docs/decisions/fartlek-swimrun.md).
+  if (isSwimrun(w)) return w.split ? courseTotals(w.course).runM / 1000 : 0;
   if (w.effort && workoutDiscipline(w) !== "run") return 0;
   if (w.distanceKm != null) return w.distanceKm;
   if (w.durationMin != null && w.type !== "cross" && w.type !== "strength" && w.type !== "rest") return w.durationMin / 6;
@@ -125,7 +128,9 @@ export function summarizeWeek(
   const plannedKm = r1(sum(active.map(plannedKmOf)));
   const plannedMin = sum(active.map((w) => w.durationMin ?? (w.distanceKm ?? 0) * 6));
   const runs = activities.filter((a) => a.isRun);
-  const actualKm = r1(sum(runs.map((a) => a.distanceM)) / 1000);
+  // The legs have run a swimrun's run legs, so they are in the week's km; it is still no run.
+  const onFoot = activities.flatMap((a) => a.segments ?? []).filter((s) => s.sport === "run");
+  const actualKm = r1(sum([...runs, ...onFoot].map((a) => a.distanceM)) / 1000);
   const actualMin = Math.round(sum(activities.map((a) => a.durationS)) / 60);
   const targetKm = target?.km ?? (plannedKm || null);
   const keyPlanned = active.filter(isKeySession).length;
@@ -141,9 +146,9 @@ export function summarizeWeek(
   const keySoFar = phase === "past" ? keyPlanned : phase === "future" ? 0 : due.filter((s) => isKeySession(s.workout)).length;
 
   // The run km are judged beside the runs missed; a ride or swim missed says nothing about them.
-  const missedRuns = sessions.filter((s) => s.outcome === "missed" && !effortOf(s.workout)).length;
+  const missedRuns = sessions.filter((s) => s.outcome === "missed" && !sportEffortOf(s.workout)).length;
   // A week of rides and swims has no km to judge, so its sessions are: behind only when two or more, and over 40 %, were not done.
-  const timed = active.filter((w) => effortOf(w)), left = timed.filter((w) => !byW.has(w.id)).length;
+  const timed = active.filter((w) => sportEffortOf(w)), left = timed.filter((w) => !byW.has(w.id)).length;
   const sessionsShort = !targetKm && left > 1 && left / timed.length > 0.4;
 
   const reasons: Msg[] = [];

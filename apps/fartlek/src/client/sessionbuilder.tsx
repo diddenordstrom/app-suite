@@ -390,7 +390,7 @@ function RepeatRow({ item, index, count, refs, open, narrow, sport, onChange, on
 
 /* ---------- Session library: the runner's own templates ---------- */
 
-export interface SessionTemplate { id: number; name: string; type: WorkoutType; stepsText: string }
+export interface SessionTemplate { id: number; name: string; type: WorkoutType; sport?: string; stepsText: string }
 
 /* ---------- The builder ---------- */
 
@@ -462,7 +462,7 @@ export function SessionBuilder({ text, onText, date, onType, type, runKm, sport 
           {run && TEMPLATES.map((tpl) => (
             <TemplateChip key={tpl.id} label={t(`builder.tpl.${tpl.id}` as MsgKey)} color={TYPE_COLOR[tpl.type]} onClick={() => pick(tpl.id)} />
           ))}
-          {(lib.data ?? []).map((tpl) => (
+          {(lib.data ?? []).filter((tpl) => tpl.sport !== "swimrun").map((tpl) => (
             <TemplateChip key={`lib-${tpl.id}`} label={tpl.name} color={TYPE_COLOR[tpl.type]} mine
               onClick={() => { setMp(false); onText(tpl.stepsText); onType?.(tpl.type); setOpenRow(0); }}
               onRemove={() => void api(`/templates/${tpl.id}`, { method: "DELETE" }).then(() => lib.reload())} />

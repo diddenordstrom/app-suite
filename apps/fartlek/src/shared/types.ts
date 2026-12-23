@@ -25,6 +25,29 @@ export type PowerZoneBounds = [number, number, number, number];
 export const TRI_SPORTS = ["bike", "swim"] as const;
 export type TriSport = (typeof TRI_SPORTS)[number];
 export type Discipline = "run" | TriSport;
+/**
+ * What the runner picks on "Mina sporter" (docs/decisions/fartlek-swimrun.md). Bike and swim have a threshold, zones and a load
+ * formula of their own (`TRI_SPORTS`); swimrun and triathlon are things to plan that are built on them.
+ */
+export const SPORT_CHOICES = ["bike", "swim", "swimrun", "tri"] as const;
+export type SportChoice = (typeof SPORT_CHOICES)[number];
+export const SPORT_NEEDS: Record<SportChoice, readonly SportChoice[]> = { bike: [], swim: [], swimrun: ["swim"], tri: ["bike", "swim"] };
+export const isSportChoice = (v: unknown): v is SportChoice => (SPORT_CHOICES as readonly unknown[]).includes(v);
+/** The choices with everything they need, each once, in the list's order. */
+export const withNeeds = (list: readonly SportChoice[]): SportChoice[] => SPORT_CHOICES.filter((c) => list.some((x) => x === c || SPORT_NEEDS[x].includes(c)));
+/** The sports with a threshold of their own among the choices: the one place they are read out of them. */
+export const triSports = (list: readonly SportChoice[]): TriSport[] => TRI_SPORTS.filter((s) => list.includes(s));
+
+/** A leg of a swimrun: on foot or in the water. */
+export type CourseSport = "run" | "swim";
+export interface CourseLeg { sport: CourseSport; m: number; name?: string }
+/** `times` laps of the same legs; 1 for legs done once. */
+export interface CoursePart { times: number; legs: CourseLeg[] }
+/** The legs of a planned swimrun or a swimrun race, in order. `totals`: only the run and swim totals were given, so there is no order. */
+export interface Course { v: 1; parts: CoursePart[]; totals?: true }
+/** One stretch of a done swimrun, read from the watch. A transition is a change over or standing still: time and nothing else. */
+export interface Segment { sport: CourseSport | "transition"; startS: number; durationS: number; distanceM: number; avgHr: number | null }
+
 /** What a planned ride or swim is; the type stays `cross`, so everything that reads a type as a run stays right. */
 export const EFFORTS = ["easy", "long", "threshold", "intervals"] as const;
 export type Effort = (typeof EFFORTS)[number];
@@ -72,8 +95,8 @@ export interface Settings {
   repsByKm: boolean;
   /** The training style the planner follows (shared/style.ts, docs/decisions/fartlek-training-styles.md); Fartlek's own by default. */
   style: StyleId;
-  /** Sports turned on beside running; empty = the app is a runner's. Off keeps what is stored. */
-  sports: TriSport[];
+  /** What is picked on "Mina sporter" beside running; empty = the app is a runner's. Off keeps what is stored. Read bike and swim through `triSports`. */
+  sports: SportChoice[];
   sportZones: SportZones;
 }
 
@@ -202,8 +225,8 @@ export function parseSettings(input: unknown): Settings | null {
   const power = parsePower(s.power);
   if (!power) return null;
   if (!(STYLE_IDS as readonly unknown[]).includes(s.style)) return null;
-  if (!Array.isArray(s.sports) || !s.sports.every(isTriSport)) return null;
-  const sports = s.sports as TriSport[];
+  if (!Array.isArray(s.sports) || !s.sports.every(isSportChoice)) return null;
+  const sports = s.sports as SportChoice[];
   const sportZones = parseSportZones(s.sportZones);
   if (!sportZones) return null;
   // One entry per day and sport; the sport is left out when there is none, as it was before days could have one.
@@ -232,7 +255,7 @@ export function parseSettings(input: unknown): Settings | null {
     approach: s.approach as Approach,
     repsByKm: s.repsByKm,
     style: s.style as StyleId,
-    sports: TRI_SPORTS.filter((x) => sports.includes(x)),
+    sports: withNeeds(sports),
     sportZones,
   };
 }
@@ -268,6 +291,8 @@ export interface Activity {
   /** A swim's seconds in the water, without the rests at the wall (`durationS` has them), and its pool's length; missing on other sports. */
   swimS?: number | null;
   poolM?: number | null;
+  /** A swimrun's stretches, while swimrun is picked and the file could be read; missing otherwise, and it is then counted as one whole. */
+  segments?: Segment[] | null;
   /** A gym activity's planned workout, from the session logged in Fartlek (shared/gymlink.ts); matched to it first. */
   forWorkout?: number | null;
 }
@@ -282,11 +307,15 @@ export type WorkoutType = (typeof WORKOUT_TYPES)[number];
  * What a cross-training session is (docs/decisions/fartlek-cross-sports.md): only a label and icon, except yoga, which
  * carries no load. Null on any other workout type, and on a cross session saved before the choice existed.
  */
-export const CROSS_SPORTS = ["swim", "bike", "elliptical", "row", "ski", "yoga", "other"] as const;
+export const CROSS_SPORTS = ["swim", "bike", "swimrun", "elliptical", "row", "ski", "yoga", "other"] as const;
 export type CrossSport = (typeof CROSS_SPORTS)[number];
+
+export const isSwimrunType = (typeKey: string) => /swim_?run/.test(typeKey);
 
 /** The cross sport of a watch activity type, so a planned swim takes a swim and yoga only yoga. */
 export function crossSportOf(typeKey: string): CrossSport {
+  // Before swimming: a swimrun is neither a swim nor a run.
+  if (isSwimrunType(typeKey)) return "swimrun";
   if (/swim/.test(typeKey)) return "swim";
   if (/yoga|pilates|stretch|breath|meditat|mobility/.test(typeKey)) return "yoga";
   if (/elliptical/.test(typeKey)) return "elliptical";
@@ -335,6 +364,10 @@ export interface Workout {
   effort?: Effort | null;
   /** On a brick's second session: the id of the first, on the same date and of another discipline. */
   brickOf?: number | null;
+  /** A planned swimrun's legs; null or missing when only its time is planned. */
+  course?: Course | null;
+  /** A planned swimrun while swimrun is picked: its legs are counted in their own sports. */
+  split?: true;
   /** The day a suggested plan made it, when that was in its own week: an activity before it never fills it by itself. */
   plannedOn?: ISODate;
 }
@@ -356,9 +389,10 @@ export interface Race {
   paceLockedOn: ISODate | null;
   /** The runner's cap on a build week's km on the way to this race; null = none (docs/decisions/fartlek-long-run-ceiling.md). */
   peakKm: number | null;
-  /** Missing = a run race. A triathlon has its legs, and `distanceKm`, `goalSeconds` and `resultSeconds` for the whole. */
-  kind?: "run" | "tri";
+  /** Missing = a run race. A triathlon has its legs and a swimrun its course, and `distanceKm`, `goalSeconds` and `resultSeconds` for the whole. */
+  kind?: "run" | "tri" | "swimrun";
   legs?: RaceLegs | null;
+  course?: RaceCourse | null;
 }
 export interface RaceLeg { m: number; goalS: number | null }
 /** A triathlon's three legs in metres and seconds, the planned transitions, and the splits once it is done. */
@@ -366,6 +400,9 @@ export interface RaceLegs {
   swim: RaceLeg; bike: RaceLeg; run: RaceLeg; t1: number | null; t2: number | null;
   results?: { swim: number | null; bike: number | null; run: number | null; t1: number | null; t2: number | null } | null;
 }
+
+/** A swimrun race's legs, and each one's time in the order they are done (null where not timed). */
+export interface RaceCourse extends Course { results?: (number | null)[] | null }
 
 export const BLOCK_KINDS = ["base", "build", "specific", "taper", "recovery"] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
