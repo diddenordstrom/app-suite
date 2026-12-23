@@ -372,7 +372,7 @@ function KeyFixCard({ fix, onChanged }: { fix: KeyFix; onChanged: () => void }) 
       : t("today.thrFixTitle", { day, from: reps(fix.from), to })}>
       <p className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
         <span>{fix.kind === "long"
-          ? t("today.longFixBody", { longest: fmt.dist(fix.longestKm) })
+          ? t(fix.assumed ? "today.longFixAssumed" : "today.longFixBody", { longest: fmt.dist(fix.longestKm) })
           : fix.lastRun ? t("today.thrFixBody", { last: reps(fix.lastRun), to }) : t("today.thrFixBodyNone", { to })}</span>
         {fix.kind === "long" && (
           <InfoTip label={t("today.longFixWhy")}>

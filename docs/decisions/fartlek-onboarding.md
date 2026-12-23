@@ -3,7 +3,7 @@ title: Fartlek onboarding for new runners: the start wizard ends in a plan
 summary: Finishing the start wizard makes the first block straight away (the engine's suggestion with every default), so a new runner lands on Home with sessions planned instead of in "Skapa block"; what comes next for runners who are not self-coached
 type: decision
 status: accepted
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 # Fartlek onboarding for new runners
@@ -33,6 +33,18 @@ A runner with a watch shouldn't have to answer what the watch already knows. So 
 ## Found on the way
 
 - A beginner's first, lighter week (8 km a week from the profile) left the long run at 0 km after the threshold session, and the server refused to save the block, so a new beginner could not use "Skapa block" either. A run under 0.5 km is now left out when a week is built (`build` in [nextweek.ts](../../apps/fartlek/src/shared/nextweek.ts)).
+
+## The first week (2026-12-23)
+
+Found by walking a new runner through the first days, with and without a watch, against a stand-in for intervals.icu. The wizard held; what came right after it didn't.
+
+- **The first long run isn't questioned by the plan's own short runs.** Home offered to cut the first plan's long run because "your longest run in the last 30 days" was the easy run planned the day before. The profile's longest run (`PROFILES`), which the first block is planned from, now counts in the 30-day check as an assumed point the day before the first run (`assumedPoint` in [blocks.ts](../../apps/fartlek/src/shared/blocks.ts)). It ages out 30 days after that run, and a warning that rests on it says so.
+- **What was run before a plan was made never fills it.** A plan made on a Wednesday counts Tuesday's run as done, and then Tuesday's run ticked off Thursday's session. A session written by a suggestion keeps the day it was made (`workouts.planned_on`), and matching skips activities before it. Sessions added by hand, linked by hand, or moved to before that day match as before.
+- **The threshold set on intervals.icu is offered.** The wizard shows it once connected, ticked, and saves it before the first plan, so threshold sessions reach the watch with a pace. Home has "Leta på intervals.icu" while no threshold is set. A heart rate without a pace is not offered. Never saved unseen, and never over a threshold Fartlek already has.
+- **The run days are filled in from the runs** (`habitDays` in [habits.ts](../../apps/fartlek/src/shared/habits.ts)): as many days as in a normal week of the last eight, on the weekdays run most, and the long run where the week's longest usually is. At least four weeks with runs, else the profile's days. Only in a new runner's wizard, and never over days they have changed.
+- **HRV counts without Garmin's baseline**, see [today's form](fartlek-readiness.md).
+
+Three questions ([roadmap](fartlek-roadmap.md#the-test-for-every-new-feature)): it teaches (the threshold is shown with what it means, the days with where they come from); ignoring it costs nothing (untick, change, or press on); and a runner without a watch meets none of the new questions.
 
 ## Next (agreed in the chat, not built)
 

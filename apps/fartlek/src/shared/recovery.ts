@@ -38,8 +38,12 @@ export function trendOf(levels: number[]): Trend {
  * and `to` instead of jumping at one cut-off.
  */
 export const READINESS = {
-  /** Mean of the last `nights` nights' HRV vs Garmin's baseline low; full deduction `fullBelowPct` % under it. */
-  hrv: { nights: 2, fullBelowPct: 20, max: 3 },
+  /**
+   * Mean of the last `nights` nights' HRV vs Garmin's baseline low; full deduction `fullBelowPct` % under it. Without Garmin's
+   * (intervals.icu doesn't pass it on) the runner's own (`ownHrvLow`): `sd` standard deviations under the mean of the nights before
+   * those, on a log scale, from the last `days` days and at least `minNights` nights.
+   */
+  hrv: { nights: 2, fullBelowPct: 20, max: 3, own: { days: 35, minNights: 14, sd: 1 } },
   /** Soreness from the latest check-in (today or yesterday): `from` costs 1, each step above 1 more. */
   soreness: { from: 3, max: 3 },
   /** Acute:chronic km, last 7 days vs the 28-day weekly average, today left out. Needs 28 days of history. */
@@ -117,12 +121,22 @@ export function readiness(i: ReadinessInput): Readiness {
   return { verdict, score, veto, uncertain, signals };
 }
 
+/** The lower edge of the runner's own normal HRV (docs/decisions/fartlek-readiness.md); null with too few nights. */
+export function ownHrvLow(wellness: Wellness[], today: ISODate): number | null {
+  const { nights, own } = READINESS.hrv;
+  const logs = wellness.filter((w) => w.hrvLastNight != null && w.hrvLastNight > 0 && within(w.date, today, own.days) && !within(w.date, today, nights)).map((w) => Math.log(w.hrvLastNight!));
+  if (logs.length < own.minNights) return null;
+  const m = mean(logs), sd = Math.sqrt(logs.reduce((a, x) => a + (x - m) ** 2, 0) / (logs.length - 1));
+  return Math.round(Math.exp(m - own.sd * sd));
+}
+
 function hrvSignal(i: ReadinessInput): Signal {
   const c = READINESS.hrv;
   const recent = i.wellness.filter((w) => within(w.date, i.today, 7));
   const nights = recent.filter((w) => w.hrvLastNight != null && within(w.date, i.today, c.nights)).map((w) => w.hrvLastNight!);
-  const low = recent.filter((w) => w.hrvBaselineLow != null).sort((a, b) => b.date.localeCompare(a.date))[0]?.hrvBaselineLow;
-  if (!nights.length || low == null) return missing("hrv");
+  const low = recent.filter((w) => w.hrvBaselineLow != null).sort((a, b) => b.date.localeCompare(a.date))[0]?.hrvBaselineLow ?? ownHrvLow(i.wellness, i.today);
+  if (!nights.length) return missing("hrv");
+  if (low == null) return missing("hrv", { key: "detail.hrvFew", params: { need: c.own.minNights } });
   const avg = Math.round(mean(nights));
   const belowPct = ((low - avg) / low) * 100;
   return { key: "hrv", points: slide(belowPct, 0, c.fullBelowPct, c.max), value: avg, partial: nights.length < c.nights, detail: { key: "detail.hrv", params: { avg, low, nights: nights.length } } };

@@ -398,6 +398,8 @@ export const workouts = sqliteTable("workouts", {
   brickOf: integer("brick_of"),
   /** A planned swimrun's legs as JSON (`Course` in shared/types.ts); null on every other session. */
   course: text("course"),
+  /** The day a suggested week or block put it in the plan; what was run before that day never fills it. Null = added by hand. */
+  plannedOn: text("planned_on"),
 }, (t) => [index("workouts_user_date").on(t.userId, t.date)]);
 
 export const weekTargets = sqliteTable("week_targets", {

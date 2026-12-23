@@ -614,7 +614,7 @@ function SessionChip({ s, compact, roomy = false, tourPick, onOpen, why = null, 
       className={cn("press -mx-1.5 grid w-full cursor-grab grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-1.5 rounded px-1.5 py-1 text-left hover:bg-accent active:cursor-grabbing", roomy ? "text-sm" : "text-xs")}>
       <TypeIcon icon={workoutIconKey(s.workout)} className={cn("size-3.5 justify-self-center", mixed && !compact && "mt-[3px] self-start", struck && "opacity-50")} />
       <span className={cn("flex min-w-0 items-baseline gap-2 font-medium", mixed && !compact && "flex-wrap gap-y-0", struck && "text-muted-foreground")}><span className={mixed && !compact ? "min-w-0" : "truncate"}>
-        {s.spike && <span className="mr-1 text-warning" title={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })} aria-label={t("plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })}>▲</span>}
+        {s.spike && <span className="mr-1 text-warning" title={t(s.spike.assumed ? "plan.spikeAssumed" : "plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })} aria-label={t(s.spike.assumed ? "plan.spikeAssumed" : "plan.spike", { pct: Math.round(s.spike.pct * 100), ref: fmt.dist(s.spike.refKm) })}>▲</span>}
         {title}</span>
         {slot && !compact && <span className="shrink-0 text-xs font-normal text-muted-foreground">{slotName(slot)}</span>}
       </span>

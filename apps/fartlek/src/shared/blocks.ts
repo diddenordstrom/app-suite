@@ -49,7 +49,13 @@ export function checkEdges(candidate: { id?: number; startWeek: ISODate; weeks: 
 
 /* ---------- Long-run step (spike) check ---------- */
 
-export interface RunPoint { date: ISODate; km: number }
+/** `assumed`: not a run but what the runner profile says they manage, for the first weeks without history. */
+export interface RunPoint { date: ISODate; km: number; assumed?: true }
+/**
+ * The longest run a new runner is taken to manage (the start wizard's profile, which the first block is planned from), as a point
+ * the day before their first run, so the 30-day check agrees with that plan. It ages out of the window by itself.
+ */
+export const assumedPoint = (longKm: number, firstRun: ISODate | null, today: ISODate): RunPoint => ({ date: addDays(firstRun && firstRun < today ? firstRun : today, -1), km: longKm, assumed: true });
 /** The engine's spike rule (`NEXT.spike`, `NEXT.spikeDays`), so the plan flags exactly what the engine refuses. */
 export const SPIKE_LIMIT: number = NEXT.spike;
 /** A long run lifted after an unexplained miss (docs/decisions/fartlek-adaptive-engine.md) carries this tag in its notes and may go this far over. */
@@ -58,11 +64,11 @@ export const CATCHUP_LIMIT = 0.15;
 export const spikeLimitOf = (w: { notes: string | null }) => (w.notes?.includes(CATCHUP_TAG) ? CATCHUP_LIMIT : SPIKE_LIMIT);
 
 /** Longest run in the `NEXT.spikeDays` (30) days before `date` and how much longer `km` is. */
-export function longestStep(date: ISODate, km: number, history: RunPoint[]): { refKm: number; pct: number } | null {
+export function longestStep(date: ISODate, km: number, history: RunPoint[]): { refKm: number; pct: number; assumed?: true } | null {
   const from = addDays(date, -NEXT.spikeDays);
-  let ref = 0;
-  for (const p of history) if (p.date >= from && p.date < date && p.km > ref) ref = p.km;
-  return ref > 0 ? { refKm: Math.round(ref * 10) / 10, pct: km / ref - 1 } : null;
+  let ref = 0, assumed = false;
+  for (const p of history) if (p.date >= from && p.date < date && p.km > ref) { ref = p.km; assumed = !!p.assumed; }
+  return ref > 0 ? { refKm: Math.round(ref * 10) / 10, pct: km / ref - 1, ...(assumed ? { assumed: true as const } : {}) } : null;
 }
 
 /**
@@ -72,7 +78,7 @@ export function longestStep(date: ISODate, km: number, history: RunPoint[]): { r
 export function spikeOf(date: ISODate, km: number, history: RunPoint[], limit = SPIKE_LIMIT): Spike | null {
   const s = longestStep(date, km, history);
   const max = s ? spikeMax(s.refKm, limit) : 0;
-  return s && s.pct > limit && km > max + 0.05 ? { km, refKm: s.refKm, pct: Math.round(s.pct * 100) / 100 } : null;
+  return s && s.pct > limit && km > max + 0.05 ? { km, refKm: s.refKm, pct: Math.round(s.pct * 100) / 100, ...(s.assumed ? { assumed: s.assumed } : {}) } : null;
 }
 
 const plannedRun = (s: SessionView) =>

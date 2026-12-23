@@ -368,6 +368,8 @@ export interface Workout {
   course?: Course | null;
   /** A planned swimrun while swimrun is picked: its legs are counted in their own sports. */
   split?: true;
+  /** The day a suggested plan made it, when that was in its own week: an activity before it never fills it by itself. */
+  plannedOn?: ISODate;
 }
 
 export interface Race {

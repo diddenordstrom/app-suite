@@ -45,7 +45,8 @@ describe("migration 0060", () => {
       expect(after, table).toMatchObject(rows[table]);
       for (const k of Object.keys(after[0])) if (!(k in rows[table][0])) { added.push(`${table}.${k}`); expect(after[0][k]).toBeNull(); }
     }
-    expect(added).toEqual(["activities.segments", "workouts.course", "session_templates.course"]);
+    // `createDb` runs every migration there is: `planned_on` is 0061's.
+    expect(added).toEqual(["activities.segments", "workouts.course", "workouts.planned_on", "session_templates.course"]);
     db.close();
   });
 });

@@ -86,6 +86,14 @@ export function intervalsClient(baseUrl: string, key: string, fetchFn: FetchFn =
 
 export const externalId = (workoutId: number) => `fartlek-${workoutId}`;
 
+/** The run threshold on intervals.icu (m/s and bpm) as Fartlek stores one; null without a pace it could be. A heart rate alone is not offered: pace is what the plan needs. */
+export function thresholdFrom(a: Athlete): { paceSecPerKm: number; hr: number | null } | null {
+  const pace = a.thresholdPace ? Math.round(1000 / a.thresholdPace) : null;
+  if (pace == null || pace < 120 || pace > 900) return null;
+  const hr = a.lthr == null ? null : Math.round(a.lthr);
+  return { paceSecPerKm: pace, hr: hr != null && hr >= 100 && hr <= 230 ? hr : null };
+}
+
 /** Message keys about the intervals.icu account that make targets go missing on the watch. */
 export function athleteWarnings(a: Athlete): string[] {
   const w: string[] = [];

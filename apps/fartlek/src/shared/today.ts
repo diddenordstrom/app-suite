@@ -119,7 +119,7 @@ export function lowFormPlan(verdict: Verdict, sessions: SessionView[], today: IS
 
 /** A key session ahead to bring back in line with what was run. Nothing changes until the runner accepts. */
 export type KeyFix =
-  | { kind: "long"; workout: Workout; fromKm: number; toKm: number; longestKm: number }
+  | { kind: "long"; workout: Workout; fromKm: number; toKm: number; longestKm: number; assumed?: true }
   | { kind: "threshold"; workout: Workout; from: { reps: number; min: number }; to: Thr; lastRun: { reps: number; min: number } | null; stepsText: string };
 
 const ahead = (s: SessionView, today: ISODate) =>
@@ -144,9 +144,9 @@ export function keyFixes(sessions: SessionView[], history: RunPoint[], today: IS
   const long = next("long");
   if (long && !long.workout.steps && long.workout.distanceKm) {
     const from = long.workout.distanceKm;
-    const ref = longestStep(long.workout.date, from, history)?.refKm ?? 0;
+    const longest = longestStep(long.workout.date, from, history), ref = longest?.refKm ?? 0;
     const step = ref > 0 ? longRun(ref, false, o.easyPace) : null;
-    if (step && from > spikeMax(ref, spikeLimitOf(long.workout)) + 0.05 && step.km < from) out.push({ kind: "long", workout: long.workout, fromKm: from, toKm: step.km, longestKm: ref });
+    if (step && from > spikeMax(ref, spikeLimitOf(long.workout)) + 0.05 && step.km < from) out.push({ kind: "long", workout: long.workout, fromKm: from, toKm: step.km, longestKm: ref, ...(longest?.assumed ? { assumed: true } : {}) });
   }
 
   const thr = next("threshold");

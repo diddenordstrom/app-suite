@@ -295,7 +295,7 @@ export function insertItems(tx: Tx, ctx: Ctx, items: SuggestItem[]): number[] {
       // Hill repeats are saved as intervals and a fartlek as fartlek; the engine reads them back by their focus.
       userId: ctx.userId, date: it.date, type: it.vo2 || it.focus === "hills" ? "intervals" : it.focus === "fartlek" ? "fartlek" : it.type, ...amount, zone2: false,
       steps: it.steps ? JSON.stringify(it.steps) : null, blueprint: it.blueprint ?? null, focus: it.focus ?? it.spice ?? null, treadmill: !!it.treadmill && it.focus === "hills", slot: it.slot ?? null,
-      sport: it.type === "cross" ? it.sport ?? null : null, effort: effortFor(ctx.settings, it.type, it.sport ?? null, it.effort ?? null),
+      sport: it.type === "cross" ? it.sport ?? null : null, effort: effortFor(ctx.settings, it.type, it.sport ?? null, it.effort ?? null), plannedOn: ctx.today,
     }).returning().get().id;
   });
 }
@@ -324,6 +324,7 @@ export function restoreRows(ctx: Ctx, raw: unknown, from: ISODate, to: ISODate) 
       status: oneOf(w.status ?? "planned", WORKOUT_STATUSES, `restore[${i}].status`), skipReason: optStr(w.skipReason, `restore[${i}].skipReason`, 60),
       steps: w.steps ? JSON.stringify(stepsParam(w.steps, ctx, workoutDiscipline({ type, sport }) ?? "run")) : null, blueprint: blueprintOf(w.blueprint, `restore[${i}].blueprint`).blueprint ?? null,
       slot: w.slot != null ? oneOf(w.slot, SLOTS, `restore[${i}].slot`) : null,
+      plannedOn: w.plannedOn != null ? date(w.plannedOn, `restore[${i}].plannedOn`) : null,
     };
   });
 }

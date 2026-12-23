@@ -83,6 +83,12 @@ function bySlots(matches: Match[], open: Workout[], byId: Map<string, Activity>)
 /** Within this (km) a run was about as long as planned: which of two such sessions it was is decided by the day, not by the last hundred metres. */
 const SAME_SIZE_KM = 1;
 
+/**
+ * Done before the plan was made: a plan made on a Wednesday already counts Tuesday's run as done and plans what comes on top, so
+ * Tuesday's run can't fill Thursday's session. Not for a session since moved to a day before that.
+ */
+const beforePlan = (w: Workout, a: Activity) => !!w.plannedOn && w.plannedOn <= w.date && a.date < w.plannedOn;
+
 interface Pair { w: Workout; a: Activity; g: number; d: number }
 /** Best fits first: the size, where up to `SAME_SIZE_KM` off is no difference, then the nearest day, then the exact size. */
 const byFit = (x: Pair, y: Pair) => Math.max(0, x.g - SAME_SIZE_KM) - Math.max(0, y.g - SAME_SIZE_KM) || x.d - y.d || x.g - y.g;
@@ -167,10 +173,10 @@ export function matchWeek(workouts: Workout[], activities: Activity[], zonesOf?:
     }
   };
   const isHard = (w: Workout) => w.type === "threshold" || w.type === "intervals";
-  take(open.filter(isHard).flatMap((w) => runs.filter(looksLikeThreshold).map((a) => pairOf(w, a))), "threshold");
+  take(open.filter(isHard).flatMap((w) => runs.filter((a) => looksLikeThreshold(a) && !beforePlan(w, a)).map((a) => pairOf(w, a))), "threshold");
 
   const runW = open.filter((w) => !usedW.has(w.id) && w.type !== "cross" && w.type !== "strength");
-  take(runW.flatMap((w) => runs.filter((a) => !usedA.has(a.id) && !(isHard(w) && tooEasy(a))).map((a) => pairOf(w, a))), "closest");
+  take(runW.flatMap((w) => runs.filter((a) => !usedA.has(a.id) && !beforePlan(w, a) && !(isHard(w) && tooEasy(a))).map((a) => pairOf(w, a))), "closest");
 
   const gyms = activities.filter((a) => isStrengthType(a.typeKey) && !usedA.has(a.id));
   const gymW = open.filter((w) => w.type === "strength" && !usedW.has(w.id));
@@ -183,15 +189,15 @@ export function matchWeek(workouts: Workout[], activities: Activity[], zonesOf?:
     usedW.add(w.id);
   }
   for (const w of gymW.filter((x) => !usedW.has(x.id))) {
-    const cands = gyms.filter((g) => !usedA.has(g.id));
-    if (!cands.length) break;
+    const cands = gyms.filter((g) => !usedA.has(g.id) && !beforePlan(w, g));
+    if (!cands.length) continue;
     cands.sort((x, y) => Math.abs(daysBetween(w.date, x.date)) - Math.abs(daysBetween(w.date, y.date)));
     matches.push({ workoutId: w.id, activityId: cands[0].id, matchedBy: "cross" });
     usedA.add(cands[0].id);
     usedW.add(w.id);
   }
 
-  const rides = open.filter((w) => effortOf(w) && !usedW.has(w.id)).flatMap((w) => activities.filter((a) => !usedA.has(a.id) && disciplineOf(a.typeKey) === w.sport).map((a) => {
+  const rides = open.filter((w) => effortOf(w) && !usedW.has(w.id)).flatMap((w) => activities.filter((a) => !usedA.has(a.id) && !beforePlan(w, a) && disciplineOf(a.typeKey) === w.sport).map((a) => {
     const { off, share } = minutesOff(w, a);
     return { w, a, d: Math.abs(daysBetween(w.date, a.date)), off, share, slot: slotGap(w, a), kind: Number(isKeySession(w) !== looksLikeThreshold(a)) };
   })).filter((p) => p.d === 0 || p.share >= OTHER_DAY_SHARE).sort(byRide);
@@ -205,7 +211,7 @@ export function matchWeek(workouts: Workout[], activities: Activity[], zonesOf?:
       const s = crossSportOf(o.typeKey);
       return w.sport && w.sport !== "other" ? s === w.sport : s !== "yoga";
     };
-    const a = others.filter((o) => !usedA.has(o.id) && fits(o))
+    const a = others.filter((o) => !usedA.has(o.id) && !beforePlan(w, o) && fits(o))
       .sort((x, y) => Math.abs(daysBetween(w.date, x.date)) - Math.abs(daysBetween(w.date, y.date)))[0];
     if (!a) continue;
     matches.push({ workoutId: w.id, activityId: a.id, matchedBy: "cross" });

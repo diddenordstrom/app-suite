@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge, BusyButton, Button, Dialog, ErrorText, Field, FieldGroup, Input, Select, cn, useTour } from "./ui";
 import { useAuth } from "./auth";
 import { onboardingTour } from "./guide";
 import { autoPlan } from "./autoplan";
 import { RacePicker } from "./racepicker";
 import { api, useAction } from "./http";
-import { useSettings } from "./prefs";
+import { useFmt, useSettings } from "./prefs";
 import { lang, t, tn, WEEKDAY_LONG } from "./i18n";
 import { GymMinPicker, WeekDaysEditor, weekDaysValid, weekOrder, type WeekDays } from "./weekdays";
 import { PROFILES } from "@/shared/profile";
@@ -14,6 +14,8 @@ import { LEVELS, type Approach, type Level, type Settings } from "@/shared/types
 
 type Watch = "yes" | "no";
 type Source = "intervals" | "garmin";
+interface FoundThreshold { paceSecPerKm: number; hr: number | null }
+interface Connected { source: Source; name: string | null; threshold?: FoundThreshold | null }
 /**
  * A welcome page first, then one question per page. "Har du en klocka?" comes first: with one, the next page connects it,
  * and the level question is left out once it is connected (the plan starts from the runs that come in). Without one, or
@@ -54,10 +56,13 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
   const { settings, setSettings } = useSettings();
   const { demoMode } = useAuth();
   const tour = useTour();
+  const fmt = useFmt();
   const [kind, setKind] = useState<Kind>("welcome");
   const [watch, setWatch] = useState<Watch | null>(null);
   const [source, setSource] = useState<Source>("intervals");
-  const [connected, setConnected] = useState<{ source: Source; name: string | null } | null>(null);
+  const [connected, setConnected] = useState<Connected | null>(null);
+  // The threshold found on intervals.icu is used unless the runner says no, so the sessions have a pace from the first day.
+  const [useFound, setUseFound] = useState(true);
   const [level, setLevel] = useState<Level>(settings.level ?? "medium");
   const [approach, setApproach] = useState<Approach>(settings.approach);
   const [noRace, setNoRace] = useState(false);
@@ -65,6 +70,11 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
   const [distance, setDistance] = useState(21.0975);
   const [raceDate, setRaceDate] = useState("");
   const [days, setDays] = useState<WeekDays>(settings.level ? settings : daysOf(level, settings));
+  // A new runner's days are filled in from the runs that came in, until they change them or have gone past the page.
+  const [fromRuns, setFromRuns] = useState(false);
+  const ownDays = useRef(!!settings.level);
+  const kindNow = useRef<Kind>("welcome");
+  const editDays = (v: WeekDays) => { ownDays.current = true; setDays(v); };
   // The gym page only asks when no gym day was picked on the week page; it starts with a day suggested.
   const [gymAsked, setGymAsked] = useState(false);
   // The first sync, started when the watch is connected: the plan waits for it so it starts from the runs, not the profile.
@@ -79,6 +89,18 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
 
   const pickLevel = (l: Level) => { setLevel(l); setDays(daysOf(l, settings)); };
   const go = (k: Kind) => setKind(k);
+  const fillDays = async () => {
+    const { habits } = await api<{ habits: { runDays: number[]; longRunDay: number } | null }>("/settings/habits");
+    if (!habits || ownDays.current || ["long", "gym", "done"].includes(kindNow.current)) return;
+    setDays((d) => ({ ...d, ...habits, gymDays: d.gymDays.filter((x) => !habits.runDays.includes(x)), crossDays: d.crossDays.filter((x) => !habits.runDays.includes(x.day)) }));
+    setFromRuns(true);
+  };
+  useEffect(() => {
+    kindNow.current = kind;
+    // The list of runs is in long before the sync is done with their files.
+    if (kind === "week" && connected) void fillDays().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind]);
   const next = () => {
     if (kind === "long") {
       const ask = days.gymDays.length === 0;
@@ -97,14 +119,17 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
     : kind === "race" ? noRace || raceDate > today
     : kind === "week" ? days.runDays.length > 0 && weekDaysValid(days) : true;
 
-  const onConnected = (c: { source: Source; name: string | null }) => {
+  const onConnected = (c: Connected) => {
     setConnected(c);
     // `auto=1`: the sync runs quietly, it doesn't open a run behind the wizard.
     firstSync.current = api("/sync?auto=1", { method: "POST" }).catch(() => null);
+    void firstSync.current.then(fillDays).catch(() => {});
   };
 
   const finish = useAction(async (showMe: boolean) => {
     const saved = await api<Settings>("/settings", { method: "PUT", body: { ...settings, ...days, level, approach } });
+    // Before the plan is made, so its sessions get their pace. A refusal must not stop the wizard: it can be set later.
+    if (connected?.threshold && useFound) await api("/thresholds", { body: { effectiveDate: today, ...connected.threshold } }).catch(() => null);
     if (!noRace && raceDate) {
       await api("/races", { body: { name: raceName.trim() || t("wizard.raceName", { dist: distLabel(distance) }), date: raceDate, distanceKm: distance, priority: "A" } });
     }
@@ -163,10 +188,21 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
 
         {kind === "connect" && (
           connected ? (
+            <>
             <div className="rounded-lg border border-success/40 bg-success/10 p-3 text-sm">
               <p className="font-semibold">{t(connected.source === "intervals" ? "wizard.connect.doneIntervals" : "wizard.connect.doneGarmin", { name: connected.name ? ` · ${connected.name}` : "" })}</p>
               <p className="text-muted-foreground">{t("wizard.connect.syncing")}</p>
             </div>
+            {connected.threshold && (
+              <label className="flex items-start gap-2 rounded-lg border border-border bg-card p-3 text-sm">
+                <input type="checkbox" className="mt-1" checked={useFound} onChange={(e) => setUseFound(e.target.checked)} />
+                <span>
+                  <span className="block font-semibold">{t("wizard.connect.threshold", { pace: fmt.pace(connected.threshold.paceSecPerKm) })}{connected.threshold.hr && ` ${t("threshold.atHr", { hr: connected.threshold.hr })}`}</span>
+                  <span className="block text-muted-foreground">{t("wizard.connect.thresholdText")}</span>
+                </span>
+              </label>
+            )}
+            </>
           ) : (
             <>
               <p className="text-sm text-muted-foreground">{t("wizard.connect.text")}</p>
@@ -224,7 +260,8 @@ export function StartWizard({ onDone, onClose }: { onDone: () => void; onClose?:
         {kind === "week" && (
           <>
             <p className="text-sm text-muted-foreground">{t("wizard.week.text")}</p>
-            <WeekDaysEditor value={days} onChange={setDays} weekStart={settings.weekStart} part="days" />
+            {fromRuns && <p className="text-sm" role="status">{t("wizard.week.fromRuns")}</p>}
+            <WeekDaysEditor value={days} onChange={editDays} weekStart={settings.weekStart} part="days" />
           </>
         )}
 
@@ -283,12 +320,13 @@ function DataNote({ source }: { source: Source }) {
 }
 
 /** intervals.icu as the source: the key is checked and stored, then the pull is turned on. */
-function IntervalsConnect({ onConnected }: { onConnected: (c: { source: Source; name: string | null }) => void }) {
+function IntervalsConnect({ onConnected }: { onConnected: (c: Connected) => void }) {
   const [key, setKey] = useState("");
   const connect = useAction(async () => {
     const r = await api<{ athleteName?: string | null }>("/intervals", { method: "PUT", body: { apiKey: key, lang } });
     await api("/intervals/pull", { method: "PUT", body: { pull: true } });
-    onConnected({ source: "intervals", name: r.athleteName ?? null });
+    const found = await api<{ threshold: FoundThreshold | null }>("/intervals/threshold").catch(() => null);
+    onConnected({ source: "intervals", name: r.athleteName ?? null, threshold: found?.threshold ?? null });
   });
   return (
     <div className="space-y-3">
@@ -307,7 +345,7 @@ function IntervalsConnect({ onConnected }: { onConnected: (c: { source: Source; 
 }
 
 /** Garmin with a personal API key, as under Settings. */
-function GarminConnect({ today, onConnected }: { today: string; onConnected: (c: { source: Source; name: string | null }) => void }) {
+function GarminConnect({ today, onConnected }: { today: string; onConnected: (c: Connected) => void }) {
   const [key, setKey] = useState("");
   const [expiry, setExpiry] = useState("90");
   const connect = useAction(async () => {
