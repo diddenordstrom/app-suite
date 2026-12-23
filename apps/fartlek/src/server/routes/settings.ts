@@ -12,7 +12,8 @@ import { exportUserData } from "../export";
 import { revealOf, snapshot } from "../reveal";
 import { parseSettings, TRI_SPORTS, type Discipline, type ThresholdTest, type TriSport } from "../../shared/types";
 import { CSS_RANGE, fromTest, FTP_RANGE } from "../../shared/sporttest";
-import { daysBetween, todayIn } from "../../shared/dates";
+import { HABIT, habitDays } from "../../shared/habits";
+import { addDays, daysBetween, todayIn } from "../../shared/dates";
 import { fitCriticalSpeed, fromThreeMinute, MAX_EFFORT_S, MIN_EFFORT_S, type CriticalSpeed, type Effort } from "../../shared/criticalspeed";
 import { body, date, idParam, num, oneOf, optNum, router, BadRequest } from "./util";
 
@@ -21,6 +22,12 @@ export function settingsRoutes(db: Db, config: Config, syncer: SyncRunner) {
   const uid = (c: { get: (k: "user") => { id: number } }) => c.get("user").id;
 
   r.get("/settings", (c) => c.json(repo.getSettings(db, uid(c))));
+  /** The days the runner usually runs, from the last weeks' runs; null with too few. The start wizard fills its week in with them. */
+  r.get("/settings/habits", (c) => {
+    const today = todayIn(repo.getSettings(db, uid(c)).timezone);
+    const runs = repo.listActivities(db, uid(c), { from: addDays(today, -7 * HABIT.weeks) }).filter((a) => a.isRun);
+    return c.json({ habits: habitDays(runs.map((a) => ({ date: a.date, km: a.distanceM / 1000 })), today) });
+  });
   r.put("/settings", async (c) => {
     // A key the body leaves out keeps what is stored: a phone with an older client cached sends the settings it knows of.
     const s = parseSettings({ ...repo.getSettings(db, uid(c)), ...await body(c) });

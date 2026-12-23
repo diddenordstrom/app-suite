@@ -335,6 +335,8 @@ export interface Workout {
   effort?: Effort | null;
   /** On a brick's second session: the id of the first, on the same date and of another discipline. */
   brickOf?: number | null;
+  /** The day a suggested plan made it, when that was in its own week: an activity before it never fills it by itself. */
+  plannedOn?: ISODate;
 }
 
 export interface Race {

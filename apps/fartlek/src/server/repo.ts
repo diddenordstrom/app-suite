@@ -12,7 +12,7 @@ import {
   type BodyWeight, type PaceZoneBounds, type Settings, type SportThreshold, type StyleId, type Stream, type SwimDetail, type SwimStroke, type Threshold, type TriSport, type Wellness, type Workout, type WorkoutStatus, type WorkoutType, type ZoneBounds,
 } from "../shared/types";
 import type { WeekTarget } from "../shared/compliance";
-import { localDate, type ISODate } from "../shared/dates";
+import { addDays, localDate, type ISODate } from "../shared/dates";
 import { EMPTY_LOG, type ActivityLog } from "../shared/activitylog";
 import { sportOf } from "../shared/load";
 import { disciplineOf, isRunRace } from "../shared/sports";
@@ -122,6 +122,11 @@ export function listActivities(db: Db, userId: number, opts: { from?: string; to
 /** The first activity's date, for "is there enough history" checks; null before any sync. */
 export function firstActivityDate(db: Db, userId: number): string | null {
   return db.select({ date: t.activities.date }).from(t.activities).where(eq(t.activities.userId, userId)).orderBy(asc(t.activities.date)).limit(1).get()?.date ?? null;
+}
+
+/** The first run's date; null before any. */
+export function firstRunDate(db: Db, userId: number): string | null {
+  return db.select({ date: t.activities.date }).from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.isRun, true))).orderBy(asc(t.activities.date)).limit(1).get()?.date ?? null;
 }
 
 export function getActivity(db: Db, userId: number, id: string): Activity | null {
@@ -240,6 +245,8 @@ export function toWorkout(r: WorkoutRow): Workout {
     // Only a ride or a swim has an effort; both are left out when unset, so a runner's sessions read as they always did.
     ...(r.type === "cross" && isTriSport(r.sport) && (EFFORTS as readonly unknown[]).includes(r.effort) ? { effort: r.effort as Effort } : {}),
     ...(r.brickOf != null ? { brickOf: r.brickOf } : {}),
+    // Only said when it can matter: the plan was made within the session's week.
+    ...(r.plannedOn && r.plannedOn <= r.date && r.plannedOn > addDays(r.date, -7) ? { plannedOn: r.plannedOn } : {}),
   };
 }
 

@@ -4,7 +4,8 @@ import { fitHintOf } from "./fithint";
 import { gymLinks } from "./gym";
 import { addDays, range, todayIn, weekStartOf, type ISODate } from "../shared/dates";
 import { summarizeWeek, type WeekSummary } from "../shared/compliance";
-import { blockEnd, markSpikes, runPoints, type RunPoint } from "../shared/blocks";
+import { profileStart } from "../shared/profile";
+import { assumedPoint, blockEnd, markSpikes, runPoints, type RunPoint } from "../shared/blocks";
 import { activityLoad, addLoad, powerBasedLoad, edwardsTrimp, NO_LOAD, plannedDayLoad, pmc, type ActivityLoad, type DayLoad, type PlannedLoadInput, type PmcPoint } from "../shared/load";
 import { thresholdOn } from "../shared/threshold";
 import { easyScore, zoneSecsFor, type ZoneSecs } from "../shared/zones";
@@ -161,7 +162,8 @@ export function weekSummariesWithHistory(ctx: Ctx, from: ISODate, to: ISODate): 
     const inWeek = <T extends { date: string }>(x: T) => x.date >= ws && x.date <= we;
     return summarizeWeek(ws, workouts.filter(inWeek), acts.filter(inWeek), targets.get(ws) ?? null, ctx.today, zonesOf);
   });
-  const history = runPoints(weeks);
+  const start = profileStart(ctx.settings);
+  const history = [...runPoints(weeks), ...(start ? [assumedPoint(start.longKm, repo.firstRunDate(ctx.db, ctx.userId), ctx.today)] : [])];
   markSpikes(weeks, history);
   return { weeks: weeks.filter((w) => w.weekStart >= starts[0]), all: weeks, history, zonesOf };
 }

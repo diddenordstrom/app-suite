@@ -394,6 +394,8 @@ export const workouts = sqliteTable("workouts", {
   effort: text("effort"),
   /** On a brick's second session: the id of the first, on the same date (docs/decisions/fartlek-triathlon.md). */
   brickOf: integer("brick_of"),
+  /** The day a suggested week or block put it in the plan; what was run before that day never fills it. Null = added by hand. */
+  plannedOn: text("planned_on"),
 }, (t) => [index("workouts_user_date").on(t.userId, t.date)]);
 
 export const weekTargets = sqliteTable("week_targets", {

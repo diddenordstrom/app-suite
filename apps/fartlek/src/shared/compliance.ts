@@ -24,7 +24,8 @@ export const PAUSE_SKIPS: readonly string[] = ["sick", "injury"];
 export type SessionOutcome = "done" | "short" | "to_do" | "missed" | "skipped" | "dropped" | "upcoming" | "rest";
 
 /** A planned run that is more than 10 % longer than the longest run in the 30 days before it (research §5). */
-export interface Spike { km: number; refKm: number; pct: number }
+/** `assumed`: against what the runner profile says a new runner manages, not a run (shared/blocks.ts `RunPoint`). */
+export interface Spike { km: number; refKm: number; pct: number; assumed?: true }
 export interface SessionView {
   workout: Workout; outcome: SessionOutcome; match: Match | null; activity: Activity | null; spike?: Spike | null;
   /** For a run session with steps: reps in target (added by the plan route). */

@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { Config } from "../config";
 import type { Db } from "../db";
 import * as t from "../db/schema";
-import { IntervalsError, athleteWarnings, type IntervalsPusher } from "../intervals";
+import { IntervalsError, athleteWarnings, thresholdFrom, type IntervalsPusher } from "../intervals";
 import { getSettings } from "../repo";
 import { body, idParam, router, BadRequest } from "./util";
 
@@ -56,6 +56,19 @@ export function intervalsRoutes(db: Db, config: Config, pusher: IntervalsPusher)
     const res = db.update(t.intervalsAccounts).set({ pull, syncError: null }).where(eq(t.intervalsAccounts.userId, uid(c))).run();
     if (!res.changes) return c.json({ error: "not connected" }, 404);
     return c.json(status(uid(c)));
+  });
+
+  /** The threshold set on intervals.icu, for the runner to say yes to; null when Fartlek has one or there is none there. */
+  r.get("/intervals/threshold", async (c) => {
+    const acc = db.select().from(t.intervalsAccounts).where(eq(t.intervalsAccounts.userId, uid(c))).get();
+    if (!acc) return c.json({ error: "not connected" }, 404);
+    if (db.select({ id: t.thresholds.id }).from(t.thresholds).where(and(eq(t.thresholds.userId, uid(c)), eq(t.thresholds.sport, "run"))).limit(1).get()) return c.json({ threshold: null });
+    try {
+      const a = await pusher.client(pusher.cipher.decrypt(acc.keyEnc)).athlete();
+      return c.json({ threshold: thresholdFrom(a) });
+    } catch (e) {
+      throw new BadRequest(e instanceof IntervalsError ? e.message : `Could not reach intervals.icu: ${(e as Error).message}`);
+    }
   });
 
   /** "Send now": push and wait, so the card can show the result. */

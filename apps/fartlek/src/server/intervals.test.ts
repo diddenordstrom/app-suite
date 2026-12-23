@@ -110,6 +110,16 @@ describe("intervals.icu push", () => {
     expect(fake.events.size).toBe(0);
   });
 
+  it("offers the threshold set there until Fartlek has one", async () => {
+    const own = createApp(createDb(":memory:"), config, { fetch: fakeIntervals({ id: "i8", name: "C", sportSettings: [{ types: ["Run"], lthr: 170, threshold_pace: 4.0 }] }).fetchFn });
+    const found = async () => (await own.request("/api/intervals/threshold")).json();
+    expect((await own.request("/api/intervals/threshold")).status).toBe(404);
+    await own.request("/api/intervals", json({ apiKey: "good-key-123" }, "PUT"));
+    expect(await found()).toEqual({ threshold: { paceSecPerKm: 250, hr: 170 } });
+    await own.request("/api/thresholds", json({ effectiveDate: "2020-01-01", paceSecPerKm: 250, hr: 170 }));
+    expect(await found()).toEqual({ threshold: null });
+  });
+
   it("warns when intervals.icu has no run threshold pace, and no LTHR when a step is judged on HR", async () => {
     const bare = fakeIntervals({ id: "i7", name: "B", sportSettings: [{ types: ["Run"] }] });
     const db2 = createDb(":memory:");

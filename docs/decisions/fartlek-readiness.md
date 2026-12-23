@@ -3,7 +3,7 @@ title: Fartlek's today's form is 10 minus a list of deductions
 summary: Dagsform is built from sliding, weighted deductions (HRV, soreness, km ACWR, resting HR, pain, form, sleep); the verdict follows the score; pain 8+ vetoes for 3 days; mood and Body Battery are out
 type: decision
 status: accepted
-updated: 2026-11-11
+updated: 2026-12-23
 ---
 
 # Fartlek's today's form is 10 minus a list of deductions
@@ -27,6 +27,7 @@ The question the score answers: **is the body up for today's planned session?** 
 - **Verdict follows the score:** 8–10 go, 6–7 take it easier, 5 or lower back off. The one exception is the **pain veto**: pain 8+ logged in the last 3 days (the day it was logged counts) says rest and caps the score at 2. After those days the same entry is an ordinary deduction.
 - **Home says what took it down**, e.g. "9/10 Kör på! Sänkt 1 för smärta. Kör som vanligt om du inte har några känningar." Each signal row shows its own deduction.
 - **Missing data costs nothing but is visible.** A signal without fresh data is grey ("ingen data"). When HRV or resting HR is missing, the score is shown grey with an asterisk ("8*") and a line saying what's missing. A value built on fewer days than its window (one HRV night, two resting-HR days) gets an asterisk on the row. The score stays null until something besides pain has data.
+- **Without Garmin's baseline, the runner's own** (2026-12-23). intervals.icu passes on the nightly HRV but not Garmin's baseline, so HRV never counted for those runners. Their lower edge is now one standard deviation under their own mean, on a log scale, over the last 35 days with the two judged nights left out (`ownHrvLow` in [recovery.ts](../../apps/fartlek/src/shared/recovery.ts)). Under 14 nights it stays out and the row says how many it needs. The width and the 14 nights are our own choice, to be checked against real data; Garmin's wins when there is one.
 - **Out of the model:** mood (removed from the check-in too), the old manual sleep value, and Body Battery. Body Battery stays on Home as a plain Garmin info row that takes nothing off. The `sleep` and `mood` columns stay in the database unused.
 
 ## Reasons

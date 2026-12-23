@@ -179,6 +179,7 @@ export const en = {
   "plan.noBlock": "no block",
   "plan.easyShare": "easy {pct}% Z1–2",
   "plan.spike": "{pct}% longer than your longest run in the 30 days before ({ref})",
+  "plan.spikeAssumed": "{pct}% longer than what the plan takes it you manage to start with ({ref})",
 
   "block.kind.base": "Base",
   "block.kind.build": "Build",
@@ -474,6 +475,7 @@ export const sv: Record<keyof typeof en, string> = {
   "plan.noBlock": "inget block",
   "plan.easyShare": "lätta {pct} % Z1–2",
   "plan.spike": "{pct} % längre än ditt längsta pass de 30 dagarna innan ({ref})",
+  "plan.spikeAssumed": "{pct} % längre än vad planen utgår från att du klarar till att börja med ({ref})",
 
   "block.kind.base": "Bas",
   "block.kind.build": "Uppbyggnad",

@@ -563,6 +563,7 @@ function ThresholdBox({ data, onSaved }: { data: HomeData; onSaved: () => void }
       {data.threshold ? (
         <div>{fmt.pace(data.threshold.paceSecPerKm)}{data.threshold.hr && <> · {data.threshold.hr} bpm</>} <span className="text-xs text-muted-foreground">{t("threshold.since", { date: fmtDay(data.threshold.effectiveDate) })}</span></div>
       ) : <div className="text-muted-foreground">{t("threshold.notSet")}</div>}
+      {!data.threshold && !data.proposal && data.watch && <FetchThreshold today={data.today} onSaved={onSaved} />}
       {data.proposal && (
         <div className="rounded-md bg-accent p-2 text-xs">
           {t("threshold.proposal", { count: data.proposal.basedOn, pace: fmt.pace(data.proposal.paceSecPerKm) })}{data.proposal.hr && ` ${t("threshold.atHr", { hr: data.proposal.hr })}`}.
@@ -570,6 +571,25 @@ function ThresholdBox({ data, onSaved }: { data: HomeData; onSaved: () => void }
           <ErrorText>{accept.error}</ErrorText>
         </div>
       )}
+    </div>
+  );
+}
+
+/** No threshold yet, but one may be set on intervals.icu: fetched on a tap, shown, and saved only when the runner says yes. */
+function FetchThreshold({ today, onSaved }: { today: string; onSaved: () => void }) {
+  const fmt = useFmt();
+  const [found, setFound] = useState<{ paceSecPerKm: number; hr: number | null } | null | undefined>(undefined);
+  const look = useAction(async () => setFound((await api<{ threshold: { paceSecPerKm: number; hr: number | null } | null }>("/intervals/threshold")).threshold));
+  const save = useAction(() => api("/thresholds", { body: { effectiveDate: today, ...found } }), onSaved);
+  return (
+    <div className="space-y-1.5 text-xs">
+      {found === undefined ? <BusyButton variant="outline" className="h-8 px-2 text-xs" busy={look.busy} onClick={() => look.run()}>{t("threshold.fetch")}</BusyButton>
+        : found === null ? <p className="text-muted-foreground">{t("threshold.fetchNone")}</p>
+        : <>
+          <p>{t("threshold.fetched", { pace: fmt.pace(found.paceSecPerKm) })}{found.hr && ` ${t("threshold.atHr", { hr: found.hr })}`}.</p>
+          <BusyButton className="h-8 px-2 text-xs" busy={save.busy} onClick={() => save.run()}>{t("threshold.fetchUse")}</BusyButton>
+        </>}
+      <ErrorText>{look.error ?? save.error}</ErrorText>
     </div>
   );
 }

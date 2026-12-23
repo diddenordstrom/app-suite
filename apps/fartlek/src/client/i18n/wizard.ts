@@ -47,6 +47,7 @@ export const en = {
 
   "wizard.week.title": "Which days do you run?",
   "wizard.week.text": "Pick the days you can run. Add gym on a day if you want to strengthen the running.",
+  "wizard.week.fromRuns": "Filled in from the days you have run lately. Change them if you like.",
   "wizard.long.title": "Which day is the long run?",
   "wizard.long.text": "The week's longest run. Put it where you have the most time.",
 
@@ -79,6 +80,8 @@ export const en = {
   "wizard.connect.doneIntervals": "Connected to intervals.icu{name}",
   "wizard.connect.doneGarmin": "Connected to Garmin",
   "wizard.connect.syncing": "Your runs are coming in while you answer the rest. The plan starts from them.",
+  "wizard.connect.threshold": "Use threshold {pace}",
+  "wizard.connect.thresholdText": "It is set on your intervals.icu account: about the pace you can hold for an hour. It gives your threshold sessions a target pace. Untick it if it looks wrong; you can change it later under Settings.",
   "wizard.planning": "Planning",
 };
 
@@ -130,6 +133,7 @@ export const sv: Record<keyof typeof en, string> = {
 
   "wizard.week.title": "Vilka dagar springer du?",
   "wizard.week.text": "Välj dagarna du kan springa. Lägg till gym en dag om du vill stärka löpningen.",
+  "wizard.week.fromRuns": "Ifyllt efter dagarna du brukar springa. Ändra om du vill.",
   "wizard.long.title": "Vilken dag är långpasset?",
   "wizard.long.text": "Veckans längsta pass. Lägg det där du har mest tid.",
 
@@ -162,5 +166,7 @@ export const sv: Record<keyof typeof en, string> = {
   "wizard.connect.doneIntervals": "Kopplad till intervals.icu{name}",
   "wizard.connect.doneGarmin": "Kopplad till Garmin",
   "wizard.connect.syncing": "Dina pass hämtas medan du svarar på resten. Planen utgår från dem.",
+  "wizard.connect.threshold": "Använd tröskel {pace}",
+  "wizard.connect.thresholdText": "Den är satt på ditt konto på intervals.icu: ungefär farten du kan hålla i en timme. Den ger dina tröskelpass ett måltempo. Bocka ur om den verkar fel; du kan ändra den sedan under Inställningar.",
   "wizard.planning": "Planerar",
 };
