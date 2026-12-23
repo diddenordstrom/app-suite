@@ -36,10 +36,12 @@ export function SwimrunDetail({ data, reload, log }: { data: ActivityDetail; rel
           {stat(t("stat.time"), fmtDuration(a.durationS), a.avgHr ? `${Math.round(a.avgHr)} bpm` : undefined)}
           {stat(t("load.title"), String(m.load), load ? `${t("swimrun.act.run")} ${load.run} · ${t("swimrun.act.swim")} ${load.swim}` : undefined)}
         </dl>
-        <div className="space-y-1 border-t border-border pt-3 text-sm">
-          {!segments && <p>{t("swimrun.act.unread")}</p>}
-          {load?.estimated && <p className="text-muted-foreground">{t("swimrun.act.estimated")}</p>}
-        </div>
+        {(!segments || load?.estimated) && (
+          <div className="space-y-1 border-t border-border pt-3 text-sm">
+            {!segments && <p>{t("swimrun.act.unread")}</p>}
+            {load?.estimated && <p className="text-muted-foreground">{t("swimrun.act.estimated")}</p>}
+          </div>
+        )}
       </Card>
       {segments && (
         <Card>

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useApi } from "../http";
 import { useSave } from "../usesave";
-import { Badge, Button, Card, ErrorText, buttonClass, cn } from "../ui";
+import { Badge, Button, Card, ErrorText } from "../ui";
 import { PageTitle } from "../pagetitle";
 import { TypeIcon, type IconKey } from "../typeicon";
 import { sportPath } from "./SportSettings";
@@ -23,8 +23,8 @@ export function MySportsPage() {
   const picked = settings.sports;
   // What the last press turned off, so it can be taken back.
   const [off, setOff] = useState<{ before: SportChoice[]; gone: SportChoice[] } | null>(null);
-  const history = useApi<Activity[]>(picked.includes("swimrun") ? null : "/activities?limit=200").data;
-  const had = !!history?.some((a) => isSwimrunType(a.typeKey));
+  const history = useApi<{ items: Activity[] }>(picked.includes("swimrun") ? null : "/activities?limit=200").data;
+  const had = !!history?.items.some((a) => isSwimrunType(a.typeKey));
   const dependents = (s: SportChoice) => picked.filter((x) => SPORT_NEEDS[x].includes(s));
   const turnOn = (s: SportChoice) => { setOff(null); void save({ sports: withNeeds([...picked, s]) }); };
   const turnOff = (s: SportChoice) => {
@@ -37,9 +37,9 @@ export function MySportsPage() {
     const on = s === "run" || picked.includes(s);
     const also = s === "run" ? [] : on ? dependents(s) : SPORT_NEEDS[s].filter((x) => !picked.includes(x));
     return (
-      <li key={s} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border py-3 first:border-t-0">
-        <TypeIcon icon={ICON[s]} className="size-6" />
-        <div className="min-w-0 flex-1 basis-48">
+      <li key={s} className="flex items-start gap-3 border-t border-border py-3 first:border-t-0">
+        <TypeIcon icon={ICON[s]} className="mt-0.5 size-6" />
+        <div className="min-w-0 flex-1">
           <h2 className="font-medium">{name(s)}</h2>
           <p className="text-sm text-muted-foreground">{t(`mysports.${s}`)}</p>
           {also.length > 0 && <p className="text-[13px] text-muted-foreground">{t(on ? "mysports.alsoOff" : "mysports.alsoOn", { sports: list(also) })}</p>}
@@ -47,9 +47,8 @@ export function MySportsPage() {
           {on && (s === "bike" || s === "swim") && <Link to={sportPath(s)} className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">{t("mysports.open", { sport: name(s) })}</Link>}
         </div>
         {s === "run" ? <Badge tone="success">{t("mysports.always")}</Badge> : (
-          <label className={cn(buttonClass("outline"), "h-11 min-w-28 cursor-pointer gap-2 has-focus-visible:outline-2 has-focus-visible:outline-ring")}>
-            <input type="checkbox" role="switch" className="size-4 accent-primary" checked={on} disabled={busy} aria-label={t("mysports.use", { sport: name(s) })} onChange={() => (on ? turnOff(s) : turnOn(s))} />
-            <span aria-hidden>{name(s)}</span>
+          <label className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-accent">
+            <input type="checkbox" className="size-5 accent-primary" checked={on} disabled={busy} aria-label={t("mysports.use", { sport: name(s) })} onChange={() => (on ? turnOff(s) : turnOn(s))} />
           </label>
         )}
       </li>

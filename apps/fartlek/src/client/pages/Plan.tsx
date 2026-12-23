@@ -820,7 +820,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
         )}
         {zone2Field}
         </>}
-        <Field label={t("session.notes")} hint={t(tri ? "tri.planner.notesHint" : "session.notesHint")}>
+        <Field label={t("session.notes")} hint={swimrun ? undefined : t(tri ? "tri.planner.notesHint" : "session.notesHint")}>
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
         </Field>
 
