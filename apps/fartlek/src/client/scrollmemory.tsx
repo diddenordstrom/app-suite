@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
+import { noteStep } from "./trail";
 
 /** Scroll offset per path, so Back lands where the page was left (cached pages render at full height at once). */
 const offsets = new Map<string, number>();
@@ -9,8 +10,9 @@ const offsets = new Map<string, number>();
  * where that page was. Only the path counts, so switching a view inside a page (?view=) keeps the spot.
  */
 export function ScrollMemory() {
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   const type = useNavigationType();
+  useLayoutEffect(() => noteStep(pathname, type === "PUSH"), [pathname, key, type]);
   const current = useRef(pathname);
   useEffect(() => {
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";

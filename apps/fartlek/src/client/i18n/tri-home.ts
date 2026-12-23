@@ -44,6 +44,8 @@ export const en = {
   "tri.home.review.runs": "of {planned} runs",
   "tri.home.lastSession": "Last session",
   "tri.home.power": "Power",
+  "tri.home.runFitness": "Running fitness",
+  "tri.home.runFitnessInfo": "It is your running fitness: running and gym count in full, bike and swim 70%. All sports together are under Progress, Form per sport.",
 } as const;
 
 export const sv: Record<keyof typeof en, string> = {
@@ -91,4 +93,6 @@ export const sv: Record<keyof typeof en, string> = {
   "tri.home.review.runs": "av {planned} löppass",
   "tri.home.lastSession": "Senaste passet",
   "tri.home.power": "Effekt",
+  "tri.home.runFitness": "Löpkondition",
+  "tri.home.runFitnessInfo": "Det är din löpkondition: löpning och gym räknas helt, cykel och sim till 70 %. Alla sporter tillsammans finns under Framsteg, Form per sport.",
 };

@@ -74,8 +74,8 @@ export function TriFields({ draft, set, api, hasResult }: { draft: TriDraft; set
           {input(t(of === "goal" ? "tri.races.legGoal" : "tri.races.legResult", { sport: sportName(k) }), draft[of][k], (v) => set({ ...draft, [of]: { ...draft[of], [k]: v } }), rate(k, draft[of][k]))}
         </div>
       ))}
-      {input(t(of === "goal" ? "tri.races.t1" : "tri.races.t1Result"), of === "goal" ? draft.t1 : draft.r1, (v) => set({ ...draft, [of === "goal" ? "t1" : "r1"]: v }), "1:30")}
-      {input(t(of === "goal" ? "tri.races.t2" : "tri.races.t2Result"), of === "goal" ? draft.t2 : draft.r2, (v) => set({ ...draft, [of === "goal" ? "t2" : "r2"]: v }), "1:00")}
+      {input(t(of === "goal" ? "tri.races.t1" : "tri.races.t1Result"), of === "goal" ? draft.t1 : draft.r1, (v) => set({ ...draft, [of === "goal" ? "t1" : "r1"]: v }), t("tri.races.example", { v: "1:30" }))}
+      {input(t(of === "goal" ? "tri.races.t2" : "tri.races.t2Result"), of === "goal" ? draft.t2 : draft.r2, (v) => set({ ...draft, [of === "goal" ? "t2" : "r2"]: v }), t("tri.races.example", { v: "1:00" }))}
     </>
   );
   return (

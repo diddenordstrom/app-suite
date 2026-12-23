@@ -160,7 +160,7 @@ function RaceForm({ race, today, onDone, onCancel }: { race: Race | null; today:
         {tri && <div className="sm:col-span-2"><TriFields draft={draft} set={setDraft} api={triApi} hasResult={hasResult} /></div>}
         <div className="grid grid-cols-2 gap-3">
           {goalSum != null ? (
-            <Field label={t("tri.races.total")} hint={t("tri.races.sum")}><Input readOnly value={fmtClock(goalSum)} className="tabular-nums" /></Field>
+            <Field label={t("tri.races.total")} hint={t(draft.t1.trim() || draft.t2.trim() ? "tri.races.sum" : "tri.races.sumWithout")}><Input readOnly value={fmtClock(goalSum)} className="tabular-nums" /></Field>
           ) : (
             <Field label={t(tri ? "tri.races.total" : "races.goalTime")} hint="3:30 / 1:35:00"><Input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder={t("common.optional").toLowerCase()} /></Field>
           )}
@@ -175,7 +175,7 @@ function RaceForm({ race, today, onDone, onCancel }: { race: Race | null; today:
             <Input inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={t("common.optional").toLowerCase()} />
           </Field>
         )}
-        {resultSum != null && <Field label={t("tri.races.totalResult")} hint={t("tri.races.sum")}><Input readOnly value={fmtClock(resultSum)} className="tabular-nums" /></Field>}
+        {resultSum != null && <Field label={t("tri.races.totalResult")} hint={t(draft.r1.trim() || draft.r2.trim() ? "tri.races.sum" : "tri.races.sumWithout")}><Input readOnly value={fmtClock(resultSum)} className="tabular-nums" /></Field>}
         {hasResult && resultSum == null && (
           <Field label={t(tri ? "tri.races.totalResult" : "rr.time")} hint="1:38:12"><Input value={result} onChange={(e) => setResult(e.target.value)} placeholder={t("common.optional").toLowerCase()} className="tabular-nums" /></Field>
         )}

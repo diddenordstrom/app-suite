@@ -3,11 +3,11 @@ import { Button, Dialog, DialogActions } from "./ui";
 import { fmtDay, sportSession, workoutName, workoutWhy } from "./bits";
 import { BAND_COLOR, stepRowText, stepsSummaryFor, stepsTextFor } from "./steps";
 import { slotName } from "./slot";
-import { useFmt } from "./prefs";
+import { useFmt, useSettings } from "./prefs";
 import { ToWatch } from "./watch";
 import { locale, t } from "./i18n";
 import type { Discipline, Workout } from "@/shared/types";
-import { isKeySession } from "@/shared/sports";
+import { isKeySession, workoutDiscipline } from "@/shared/sports";
 import { stepRows } from "@/shared/steprows";
 import type { ActivityLoad } from "@/shared/load";
 import { bandOf } from "@/shared/stepedit";
@@ -18,7 +18,7 @@ import { activityLoad, plannedLoad } from "@/shared/load";
 import { statusesOf, verdictOf, type StepMatchResult, type StepResult, type StepStatus } from "@/shared/stepmatch";
 import type { Activity } from "@/shared/types";
 import { stepName } from "./stepresults";
-import { resultText } from "./plansport";
+import { planText, resultText, sessionTitle } from "./plansport";
 import { ActivityLink } from "./transitions";
 import { useApi } from "./http";
 
@@ -68,11 +68,14 @@ function Mark({ v, j, harder, what }: { v: string; j: Judged; harder: boolean; w
   return <span aria-label={`${what} ${v}${word}`} className="justify-self-end font-sans text-[15px] font-semibold tabular-nums whitespace-nowrap">{v}{icon && <span aria-hidden className={`ml-1 text-xs ${tone}`}>{icon}</span>}</span>;
 }
 
-export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, activityId, after, onLog, onEdit, onClose }: {
-  workout: Workout; date: string; sent: boolean; canLog: boolean; /** Show "send to watch" (connected, within the push window). */ canSend: boolean; /** Where the session stands and the way on (the linked run, starting a gym session), shown above the buttons. */ outcome?: ReactNode; /** The run this session counts for: the sheet then shows how it went against the plan. */ activityId?: string; /** What a brick's second half goes straight after. */ after?: Discipline | null; onLog: () => void; /** Without it there is no "Redigera" (Today leaves editing to Plan). */ onEdit?: () => void; onClose: () => void;
+export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, activityId, after, then, onLog, onEdit, onClose }: {
+  workout: Workout; date: string; sent: boolean; canLog: boolean; /** Show "send to watch" (connected, within the push window). */ canSend: boolean; /** Where the session stands and the way on (the linked run, starting a gym session), shown above the buttons. */ outcome?: ReactNode; /** The run this session counts for: the sheet then shows how it went against the plan. */ activityId?: string; /** What a brick's second half goes straight after. */ after?: Discipline | null; /** What follows straight on a brick's first half. */ then?: Workout | null; onLog: () => void; /** Without it there is no "Redigera" (Today leaves editing to Plan). */ onEdit?: () => void; onClose: () => void;
 }) {
   const fmt = useFmt();
   const key = isKeySession(workout);
+  // Beside other sports a run is named as one, and its load is the number the others have.
+  const more = useSettings().settings.sports.length > 0, name = more ? sessionTitle(workout) : workoutName(workout);
+  const loadText = (n: number) => (more ? String(n) : t(`session.load.${loadLevel(n)}`));
   const items = workout.steps?.items ?? [];
   // A ride or a swim is read against its own FTP or CSS, in watts and per 100 m (docs/decisions/fartlek-triathlon.md).
   const own = sportSession(workout);
@@ -134,7 +137,7 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, act
   const stat = (label: string, value: ReactNode) => <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 font-sans text-[22px] leading-7 font-bold tabular-nums">{value}</dd></div>;
   const title = [workoutName(workout), items.length ? rows.map((r) => [r.title, r.sub].filter(Boolean).join(" ")).join(", ") : null].filter(Boolean).join(" · ");
   return (
-    <Dialog open onClose={onClose} title={<span className="font-serif text-[26px] leading-8 font-medium">{workoutName(workout)}</span>} className="sm:max-w-2xl">
+    <Dialog open onClose={onClose} title={<span className="font-serif text-[26px] leading-8 font-medium">{name}</span>} className="sm:max-w-2xl">
       <div className="space-y-4">
         <p className="text-[13px] text-muted-foreground first-letter:uppercase">{fmtDay(date, { weekday: "long", day: "numeric", month: "long" })}{workout.slot && ` · ${slotName(workout.slot).toLowerCase()}`}{after && ` · ${t("tri.planner.brick", { after: t(`tri.planner.after.${after}`) })}`}{key && ` · ${t("home.keySession")}`}</p>
         {verdict ? (
@@ -146,6 +149,8 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, act
           <section aria-labelledby="why" className="rounded-inset bg-muted px-4 py-3.5">
             <h3 id="why" className="mb-1 text-[13px] font-semibold text-muted-foreground">{t("session.whyTitle")}</h3>
             <p className="text-[15px] leading-[22px]">{why}</p>
+            {after && <p className="mt-2 text-[15px] leading-[22px]">{t(after === "bike" && workoutDiscipline(workout) === "run" ? "tri.planner.brickRun" : "tri.planner.brickOther")}</p>}
+            {then && <p className="mt-2 text-[15px] leading-[22px]">{t("tri.planner.then", { session: planText(then, fmt) })}</p>}
           </section>
         )}
         {items.length > 0 && (!own || ownRefs) && (
@@ -223,14 +228,14 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, act
             <dl className="grid grid-cols-3 gap-2">
               {stat(t("session.distanceShort"), <>{fmt.dist(a.distanceM / 1000)}{workout.distanceKm != null && plan(fmt.dist(workout.distanceKm))}</>)}
               {stat(t("session.duration"), <>{Math.round(a.durationS / 60).toLocaleString(locale)} <span className="text-[13px] font-medium text-muted-foreground">{t("today.minutes", { min: "" }).trim()}</span>{workout.durationMin != null && plan(workout.durationMin.toLocaleString(locale))}</>)}
-              {stat(t("load.title"), <>{t(`session.load.${loadLevel(actualLoad)}`)}{load > 0 && plan(t(`session.load.${loadLevel(load)}`))}</>)}
+              {stat(t("load.title"), <>{loadText(actualLoad)}{load > 0 && plan(loadText(load))}</>)}
             </dl>
           );
         })() : (
           <dl className="grid grid-cols-3 gap-2">
             {workout.distanceKm != null && stat(t("session.distanceShort"), <>{fmt.dist(workout.distanceKm)}</>)}
             {workout.durationMin != null && stat(t("session.duration"), <>{workout.durationMin.toLocaleString(locale)} <span className="text-[13px] font-medium text-muted-foreground">{t("today.minutes", { min: "" }).trim()}</span></>)}
-            {load > 0 && stat(t("load.title"), t(`session.load.${loadLevel(load)}`))}
+            {load > 0 && stat(t("load.title"), more ? t("tri.planner.about", { n: load }) : loadText(load))}
           </dl>
         )}
         {workout.notes && <p className="text-sm text-muted-foreground">{workout.notes}</p>}

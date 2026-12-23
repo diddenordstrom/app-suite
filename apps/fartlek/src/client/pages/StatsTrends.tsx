@@ -10,7 +10,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { QualityCard } from "../qualitycard";
 import { Link, useLocation } from "react-router-dom";
 import { useApi } from "../http";
-import { useFmt } from "../prefs";
+import { useFmt, useSettings } from "../prefs";
 import { TrendsSkeleton } from "../skeletons";
 import { Badge, BarChart, Card, CardTitle, ChartCard, ErrorText, LiftCard, LineChart, SegmentedControl, Sparkline, cn, useAutoTour, type ChartHeadline } from "../ui";
 import { trendsTour } from "../guide";
@@ -176,7 +176,7 @@ const MIN_ROWS = 2;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function ProgressCards({ data, onBlock, today = data.today }: { data: TrendsData; onBlock?: (id: number) => void; today?: ISODate }) {
-  const fmt = useFmt();
+  const fmt = useFmt(), more = useSettings().settings.sports.length > 0, fitName = t(more ? "tri.home.runFitness" : "load.fitness");
   const [easyTab, setEasyTab] = useState<"pace" | "score">("pace");
   const [bidKey, setBidKey] = useState<string | null>(null);
   const sameData = useSameSessions();
@@ -305,7 +305,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
       {xBands.some((b) => b.onClick) && <p className="text-xs text-muted-foreground">{t("progress.blockHint")}</p>}
 
       <Section q="load">
-        <ChartCard data-tour="trends-months" title={t("progress.months.title")} info={t("chartInfo.kmMonths")}
+        <ChartCard data-tour="trends-months" title={t(more ? "tri.activities.monthsRun" : "progress.months.title")} info={t("chartInfo.kmMonths")}
           sub={thisMonth ? t("progress.months.partial", { month: monthLabel(thisMonth.month, true), km: fmt.dist(thisMonth.km) }) : undefined}
           headline={monthMean != null ? { label: t("progress.months.mean"), value: fmt.num(monthMean), unit: fmt.unit } : undefined}>
           <BarChart height={170} yFormat={(v) => `${Math.round(v)}`} color="var(--chart-1)"
@@ -324,14 +324,14 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
             context: t("trends.fitFat", { ctl: Math.round(now.ctl), atl: Math.round(now.atl) }),
           } : undefined}
           stats={now ? [
-            { label: t("load.fitness"), value: Math.round(now.ctl), sub: fit && fit.first.date !== fit.last.date ? <Change from={fit.first.value} to={fit.last.value} better="up" fmt={whole} since={fit.first.date} /> : undefined },
+            { label: fitName, value: Math.round(now.ctl), sub: fit && fit.first.date !== fit.last.date ? <Change from={fit.first.value} to={fit.last.value} better="up" fmt={whole} since={fit.first.date} /> : undefined },
             ...(endPoint ? [{ label: showRace ? data.load.race!.name : t("trends.planEnd"), value: `${Math.round(endPoint.ctl)} · ${signedInt(endPoint.formPct)} %`, sub: t("trends.fitForm") }] : []),
           ] : undefined}>
           <LineChart height={220} {...chart} xDomain={[ms(data.from), Math.max(ms(today), ms(series.at(-1)?.date ?? today))]} yFormat={(v) => `${Math.round(v)}`}
             bands={[{ from: FORM.heavy, to: FORM.building, color: "var(--success)", label: t("trends.buildZone", { heavy: FORM.heavy, building: FORM.building }) }]}
             xLines={[...(projFrom ? [{ x: ms(data.today), label: t("trends.today"), color: "var(--signature)" }] : []), ...raceLines]}
             series={[
-              { key: "ctl", label: t("load.fitness"), color: "var(--metric-fitness)", area: true, points: series.map((p) => ({ x: ms(p.date), y: p.ctl })), dashedFrom: projFrom },
+              { key: "ctl", label: fitName, color: "var(--metric-fitness)", area: true, points: series.map((p) => ({ x: ms(p.date), y: p.ctl })), dashedFrom: projFrom },
               { key: "atl", label: t("load.fatigue"), color: "var(--metric-fatigue)", points: series.map((p) => ({ x: ms(p.date), y: p.atl })), dashedFrom: projFrom },
               { key: "form", label: t("trends.formPct"), color: "var(--metric-form)", points: series.map((p) => ({ x: ms(p.date), y: p.formPct })), dashedFrom: projFrom },
             ]} />

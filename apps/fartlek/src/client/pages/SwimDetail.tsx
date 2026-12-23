@@ -5,7 +5,7 @@ import { useFmt, useSettings } from "../prefs";
 import { t } from "../i18n";
 import { BrickRow, DetailNote, HeadCard, HrZones, PlannedPart, ThresholdOffer, ZoneBars } from "../sportdetail";
 import type { ActivityDetail } from "../types";
-import { fmtDuration, fmtPace100 } from "@/shared/format";
+import { fmtDuration, fmtPace100, fmtPlanMin } from "@/shared/format";
 import { bare100 } from "../sportzones";
 import { groupSets, swimBandOf, type SportDetail, type SwimSetGroup } from "@/shared/sportpage";
 
@@ -20,7 +20,7 @@ export function SwimDetail({ data, detail, reload, log }: { data: ActivityDetail
   const a = data.activity, s = detail.swim, css = detail.threshold?.css ?? null;
   const swum = a.swimS && !s.open ? a.swimS : null, rest = swum != null ? Math.max(0, a.durationS - swum) : null;
   const pace = a.distanceM > 0 ? (swum ?? a.durationS) / (a.distanceM / 100) : null;
-  const far = fmt.metres(a.distanceM), about = (v: string) => (s.open ? <><span className="font-sans text-sm font-normal">{t("tri.activities.about", { v: "" }).trim()} </span>{v}</> : v);
+  const far = fmt.metres(a.distanceM), about = (v: string) => (s.open ? t("tri.activities.about", { v }) : v);
   const pool = s.poolM == null ? null : t("tri.activities.pool", { size: s.unit === "yd" ? `${Math.round(s.poolM / 0.9144)} yd` : fmt.metres(s.poolM) });
   const zoneLabel = (b: readonly number[]) => (i: number) => (i === 0 ? `≥ ${bare100(b[0])}` : i === 4 ? `< ${bare100(b[3])}` : `${bare100(b[i])}–${bare100(b[i - 1])}`);
   const paceSub = s.open ? t("tri.activities.gps") : swum == null && a.distanceM > 0 ? t("tri.activities.restIn") : css && pace ? cssOff(pace - css) : undefined;
@@ -29,7 +29,7 @@ export function SwimDetail({ data, detail, reload, log }: { data: ActivityDetail
     <>
       <HeadCard data={data} detail={detail} offer={!css && !s.open ? <ThresholdOffer sport="swim" /> : null}>
         {a.distanceM > 0 && <Stat label={t("stat.distance")} value={about(far)} sub={pool ?? undefined} />}
-        <Stat label={t(swum != null ? "tri.activities.swum" : "stat.time")} value={fmtDuration(swum ?? a.durationS)} sub={swum != null && rest! > 0 ? t("tri.activities.ofTotal", { time: fmtDuration(a.durationS) }) : undefined} />
+        <Stat label={t(swum != null ? "tri.activities.swum" : "stat.time")} value={fmtPlanMin((swum ?? a.durationS) / 60)} sub={swum != null && rest! > 0 ? t("tri.activities.ofTotal", { time: fmtPlanMin(a.durationS / 60) }) : undefined} />
         {pace != null && <Stat label={t("stat.pace")} value={about(fmt.pace100(pace))} sub={paceSub} />}
         {a.avgHr && <Stat label={t("stat.avgHr")} value={Math.round(a.avgHr)} sub={a.maxHr ? t("tri.activities.max", { v: Math.round(a.maxHr) }) : undefined} />}
         {s.swolf != null && <Stat label="SWOLF" info={t("tri.activities.swolfInfo")} value={s.swolf} sub={t("tri.activities.strokes", { n: s.strokes! })} />}
@@ -129,12 +129,12 @@ function Lengths({ swim, css }: { swim: Swim; css: number | null }) {
     <Card>
       <CardTitle>{t("tri.activities.lengths", { n: rows.length })}</CardTitle>
       <LineChart height={190} invert yTime xDomain={[0.5, rows.length + 0.5]} xFormat={(x) => String(Math.min(rows.length, Math.max(1, Math.round(x))))} yFormat={bare100} legend={drills}
-        refLines={css ? [{ y: css, label: `CSS ${bare100(css)}` }] : []}
+        refLines={css ? [{ y: css, label: "" }] : []}
         series={[
           { key: "swim", label: t("tri.sport.swim"), color: "var(--sport-swim)", dots: rows.length <= 60, points: points(false) },
           ...(drills ? [{ key: "drill", label: t("tri.activities.drills"), color: "var(--sport-gym)", dots: rows.length <= 60, points: points(true) }] : []),
         ]} />
-      <p className="mt-2 text-xs text-muted-foreground">{t("tri.activities.lengthsHint")}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{[css && t("tri.activities.cssLine", { css: fmtPace100(css) }), t("tri.activities.lengthsHint")].filter(Boolean).join(" ")}</p>
       <div className="sr-only"><table>
         <caption>{t("tri.activities.lengths", { n: rows.length })}</caption>
         <thead><tr><th scope="col">#</th><th scope="col">{t("stat.pace")}</th><th scope="col">{t("tri.activities.strokesCol")}</th></tr></thead>

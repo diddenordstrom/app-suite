@@ -1,4 +1,5 @@
 import type { Ctx } from "./analysis";
+import * as repo from "./repo";
 import { phaseRace } from "./racephase";
 import { tempoPaceFor } from "./routes/nextweek";
 import type { WeekSummary } from "../shared/compliance";
@@ -24,6 +25,8 @@ export function spiceable(w: Workout, today: ISODate): boolean {
 export function spiceOffer(ctx: Ctx, week: WeekSummary, lighter: boolean): SpiceOffer | null {
   if (lighter || !spiceWeek(week.weekStart) || phaseRace(ctx, week.weekStart)) return null;
   if (week.sessions.some((s) => s.workout.type === "race")) return null;
+  // It speaks of a road race's pace; the runner whose next goal is a triathlon has none.
+  if (repo.listRaces(ctx.db, ctx.userId).filter((r) => r.priority === "A" && r.date >= ctx.today).sort((a, b) => a.date.localeCompare(b.date))[0]?.kind === "tri") return null;
   const long = week.sessions.find((s) => (s.outcome === "to_do" || s.outcome === "upcoming") && spiceable(s.workout, ctx.today))?.workout;
   if (!long || long.date > addDays(week.weekStart, 6)) return null;
   return offerFor(ctx, long, week.weekStart);

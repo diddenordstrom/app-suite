@@ -23,7 +23,9 @@ export function useLegsText() {
 
 /** One row per leg with its distance and the time given for it, goal or result. */
 export function TriLegs({ legs, of = "goal" }: { legs: RaceLegs; of?: "goal" | "result" }) {
-  const dist = useLegDistance();
+  const dist = useLegDistance(), by = of === "goal" ? legs : legs.results;
+  // The legs and this are the total beside them.
+  const change = (by?.t1 ?? 0) + (by?.t2 ?? 0);
   return (
     <ul className="space-y-0.5 text-xs tabular-nums">
       {TRI_LEGS.map((k) => {
@@ -37,6 +39,7 @@ export function TriLegs({ legs, of = "goal" }: { legs: RaceLegs; of?: "goal" | "
           </li>
         );
       })}
+      {change > 0 && <li>{t("tri.races.transitions", { time: fmtClock(change) })}</li>}
     </ul>
   );
 }

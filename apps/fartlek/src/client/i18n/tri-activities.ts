@@ -52,7 +52,7 @@ export const en = {
   "tri.activities.col.watts": "Watts",
   "tri.activities.col.np": "NP",
   "tri.activities.col.climb": "Climb",
-  "tri.activities.about": "about {v}",
+  "tri.activities.about": "≈\u00a0{v}",
   "tri.activities.pool": "{size} pool",
   "tri.activities.swum": "Swum",
   "tri.activities.ofTotal": "of {time} in the pool",
@@ -114,6 +114,11 @@ export const en = {
   "tri.activities.upload.unnamed": "Uploaded session",
   "tri.activities.upload.more_one": "and one more leg",
   "tri.activities.upload.more_other": "and {count} more legs",
+  "tri.activities.fit.onlyRun": "Running only",
+  "tri.activities.fit.other": "Gym and other",
+  "tri.activities.monthsRun": "Running km per month",
+  "tri.activities.qualityRun": "Quality sessions in running",
+  "tri.activities.cssLine": "The dashed line is your CSS, {css}.",
 } as const;
 
 export const sv: Record<keyof typeof en, string> = {
@@ -169,7 +174,7 @@ export const sv: Record<keyof typeof en, string> = {
   "tri.activities.col.watts": "Watt",
   "tri.activities.col.np": "NP",
   "tri.activities.col.climb": "Stigning",
-  "tri.activities.about": "cirka {v}",
+  "tri.activities.about": "≈\u00a0{v}",
   "tri.activities.pool": "{size} bassäng",
   "tri.activities.swum": "Simmat",
   "tri.activities.ofTotal": "av {time} i bassängen",
@@ -231,4 +236,9 @@ export const sv: Record<keyof typeof en, string> = {
   "tri.activities.upload.unnamed": "Uppladdat pass",
   "tri.activities.upload.more_one": "och en del till",
   "tri.activities.upload.more_other": "och {count} delar till",
+  "tri.activities.fit.onlyRun": "Bara löpning",
+  "tri.activities.fit.other": "Gym och annat",
+  "tri.activities.monthsRun": "Löpkm per månad",
+  "tri.activities.qualityRun": "Kvalitetspass i löpning",
+  "tri.activities.cssLine": "Den streckade linjen är din CSS, {css}.",
 };

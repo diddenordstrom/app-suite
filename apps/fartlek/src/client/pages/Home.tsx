@@ -1,5 +1,7 @@
 import { useLightMode, LightModeNote } from "../lightmode";
 import { TriLegs } from "../trirace";
+import { usePlanThresholds } from "../slot";
+import { sportSettingsPath } from "../sportdetail";
 import { useAuth } from "../auth";
 import { ManualLogDialog } from "../manuallog";
 import { useState, type CSSProperties, type ReactNode } from "react";
@@ -7,7 +9,7 @@ import { TodayCard } from "../today";
 import { PauseIcon, PauseSheet } from "../pause";
 import { LastSession, mixedText, monthText, SportLegend, TimeBars, TimeFigure, TimeMonth } from "../triday";
 import { mixedStatus, runParts, type RunPart } from "@/shared/triday";
-import { isKeySession } from "@/shared/sports";
+import { disciplineOf, isKeySession } from "@/shared/sports";
 import { WeekReviewCard } from "../weekreview";
 import { WrappedCard } from "../wrappedcard";
 import { Link } from "react-router-dom";
@@ -20,7 +22,7 @@ import { fmtKg } from "../gymlog";
 import { EasyBadge, OutcomeBadge, StatusBadge, SyncIcon, fmtAgo, fmtCountdown, fmtDay, workoutText, painArea } from "../bits";
 import { locale, t, tm, tn } from "../i18n";
 import type { HomeData } from "../types";
-import type { BodyWeight } from "@/shared/types";
+import type { BodyWeight, TriSport } from "@/shared/types";
 import { fmtClock, fmtDuration } from "@/shared/format";
 import { PainPicker } from "../painpicker";
 import { CHECKIN_PAIN_LEVELS, SORENESS_LEVELS, nearestLevel, type Msg } from "@/shared/types";
@@ -84,6 +86,8 @@ export function Home() {
       </div>
     );
   }
+  // With more sports on this is running's fitness, which steers the plan, and not how fit the whole of you is.
+  const more = settings.sports.length > 0, fitName = t(more ? "tri.home.runFitness" : "load.fitness"), fitInfo = [t("load.info.fitness"), more && t("tri.home.runFitnessInfo")].filter(Boolean).join(" ");
   const { week, garmin } = data, inTime = !!week.sportWeek, monthInTime = data.tri?.month;
   // Yesterday's check-in still feeds today's form, but only one made today counts as done here.
   const checkedIn = data.readiness.signals.find((s) => s.key === "soreness")?.detail.params?.date === data.today;
@@ -206,12 +210,13 @@ export function Home() {
               <div className="flex gap-2"><EasyBadge score={data.lastRun.easyScore} /><Badge>{t("load.badge", { load: data.lastRun.load.load })}</Badge></div>
             </Link>
           ) : <p className="text-sm text-muted-foreground">{t("home.noRuns")}</p>}
-          <ThresholdBox data={data} onSaved={reload} />
+          {data.tri?.last ? <SportThresholdBox sport={disciplineOf(data.tri.last.typeKey) === "swim" ? "swim" : "bike"} /> : null}
+          {(!data.tri?.last || data.proposal) && <ThresholdBox data={data} onSaved={reload} />}
         </Card>
 
         <LiftCard data-tour="home-load" className="md:col-span-2 lg:col-span-2" infoClassName="mt-4" title={t("load.title")} info={data.fitness ? (
           <div className="space-y-2">
-            <p><span className="font-semibold">{t("load.fitness")}.</span> {t("load.info.fitness")}</p>
+            <p><span className="font-semibold">{fitName}.</span> {fitInfo}</p>
             <p><span className="font-semibold">{t("load.fatigue")}.</span> {t("load.info.fatigue")}</p>
             <p><span className="font-semibold">{t("load.form")}.</span> {t("load.info.form", { from: FORM.building, to: FORM.heavy, fresh: FORM.fresh })}</p>
           </div>
@@ -223,12 +228,12 @@ export function Home() {
                 {data.loadTrend.length > 7 && (
                   <LineChart height={120} directLabels={false} xFormat={dayLabel} yFormat={(v) => `${Math.round(v)}`}
                     series={[
-                      { key: "ctl", label: t("load.fitness"), color: "var(--metric-fitness)", area: true, points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.ctl })) },
+                      { key: "ctl", label: fitName, color: "var(--metric-fitness)", area: true, points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.ctl })) },
                       { key: "atl", label: t("load.fatigue"), color: "var(--metric-fatigue)", points: data.loadTrend.map((p) => ({ x: ms(p.date), y: p.atl })) },
                     ]} />
                 )}
                 <div className="mt-3 grid grid-cols-3 gap-3">
-                  <Stat label={t("load.fitness")} value={Math.round(data.fitness.ctl)} info={t("load.info.fitness")} />
+                  <Stat label={fitName} value={Math.round(data.fitness.ctl)} info={fitInfo} />
                   <Stat label={t("load.fatigue")} value={Math.round(data.fitness.atl)} info={t("load.info.fatigue")} />
                   <Stat label={t("load.form")} value={Math.round(data.fitness.tsb)} sub={`${t(`load.state.${formState(data.fitness.tsb, data.fitness.ctl)}`)} · ${Math.round(data.fitness.formPct)} %`}
                     info={t("load.info.form", { from: FORM.building, to: FORM.heavy, fresh: FORM.fresh })} />
@@ -527,6 +532,22 @@ function CheckinDialog({ open, today, checkin, onClose, onSaved }: { open: boole
     <Dialog open={open} onClose={onClose} title={t("checkin.title")}>
       {open && <CheckinForm today={today} checkin={checkin} onSaved={onSaved} />}
     </Dialog>
+  );
+}
+
+/** The latest ride's or swim's own threshold, in the place of running's. */
+function SportThresholdBox({ sport }: { sport: TriSport }) {
+  const fmt = useFmt(), ref = usePlanThresholds().sports?.[sport];
+  if (ref === undefined) return null;
+  const text = [ref?.ftp && `FTP ${fmt.watts(ref.ftp)}`, ref?.css && `CSS ${fmt.pace100(ref.css)}`, ref?.hr && `${ref.hr} bpm`].filter(Boolean).join(" · ");
+  return (
+    <div className="mt-4 space-y-1 border-t border-border pt-3 text-sm">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium">{t("threshold.title")}</span>
+        <Link to={sportSettingsPath(sport)} className="text-xs text-muted-foreground hover:underline">{t("common.edit")}</Link>
+      </div>
+      {text ? <div>{text}</div> : <div className="text-muted-foreground">{t("threshold.notSet")}</div>}
+    </div>
   );
 }
 

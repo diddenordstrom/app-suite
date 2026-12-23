@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { PhaseWarningsNote, RacePaceCard, RacePaceNote } from "./racepace";
 import { phaseWarnings, type RacePaceView } from "@/shared/racephase";
 import { api, useFreshApi } from "./http";
+import { ReplacedBricks } from "./plansport";
 import { t, tn, WEEKDAY_LONG } from "./i18n";
 import { useFmt, useSettings } from "./prefs";
 import { Badge, Button, Dialog, DialogActions, ErrorText, Field, Input, SegmentedControl, Select, Spinner, cn } from "./ui";
@@ -604,6 +605,7 @@ function BlockEditor({ res, own, rhythm, extended, names, onExtend, onUnextend, 
       <TwoColumns ev={ev}
         weeks={<>
           <p className="text-sm text-muted-foreground">{own ? t("be.ownIntro") : t("blk.intro")}</p>
+          <ReplacedBricks kept={res.kept} replaces={res.replaces} />
           <WeekEditor b={b} ev={ev} plan={s.weeks} canResize={!rp} canRetype fillAdded={!own} labels={labels}
             lockedBefore={res.today} doneKm={res.doneDays} kept={res.kept} />
         </>}
@@ -834,8 +836,8 @@ function ReplanEditor({ res, options, startWith, onClose, onSaved }: { res: Extr
           </div>
         )}
       <TwoColumns ev={ev}
-        weeks={<WeekEditor b={b} ev={ev} plan={s.weeks} canResize={false} canRetype fillAdded lockedBefore={res.today} doneKm={res.done.days} kept={res.kept}
-          lockedDays={Object.fromEntries(res.raceDays.map((d) => [d, t("workout.race")]))} />}
+        weeks={<><ReplacedBricks kept={res.kept} replaces={res.replaces} /><WeekEditor b={b} ev={ev} plan={s.weeks} canResize={false} canRetype fillAdded lockedBefore={res.today} doneKm={res.done.days} kept={res.kept}
+          lockedDays={Object.fromEntries(res.raceDays.map((d) => [d, t("workout.race")]))} /></>}
         panel={<>
           {goalTile}
           <WhatIf diff={diff} />

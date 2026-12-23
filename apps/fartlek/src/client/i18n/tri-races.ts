@@ -23,6 +23,9 @@ export const en = {
   "tri.races.totalResult": "Total time",
   "tri.races.sum": "With transitions",
   "tri.races.distances": "Fill in all three distances",
+  "tri.races.sumWithout": "Without transitions",
+  "tri.races.transitions": "Transitions {time}",
+  "tri.races.example": "e.g. {v}",
 } as const;
 
 export const sv: Record<keyof typeof en, string> = {
@@ -49,4 +52,7 @@ export const sv: Record<keyof typeof en, string> = {
   "tri.races.totalResult": "Totaltid",
   "tri.races.sum": "Med växlingar",
   "tri.races.distances": "Fyll i alla tre distanserna",
+  "tri.races.sumWithout": "Utan växlingar",
+  "tri.races.transitions": "Växlingar {time}",
+  "tri.races.example": "t.ex. {v}",
 };

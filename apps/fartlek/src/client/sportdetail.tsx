@@ -21,12 +21,13 @@ export const sportSettingsPath = (sport: TriSport) => `/settings/${sport}`;
 
 /** The numbers at the top, and under them where the load comes from and how it feeds running. */
 export function HeadCard({ data, detail, children, offer }: { data: ActivityDetail; detail: SportDetail; children: ReactNode; /** A calm line about what the load couldn't be judged on. */ offer?: ReactNode }) {
-  const l = data.metrics.load;
+  const l = data.metrics.load, fmt = useFmt();
+  const why = detail.why.map((m) => ({ key: m.key, text: tm(typeof m.params?.metres === "number" ? { ...m, params: { ...m.params, metres: fmt.metres(m.params.metres).replace(/\sm$/, "") } } : m) }));
   return (
     <Card className="space-y-4">
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{children}</div>
       <div className="space-y-1 border-t border-border pt-3 text-sm">
-        {detail.why.length ? detail.why.map((m) => <p key={m.key}>{tm(m)}{/[.]$/.test(tm(m)) ? "" : "."}</p>) : <p>{t("tri.activities.loadBy", { method: t(`load.method.${l.method}`), load: l.load })}</p>}
+        {why.length ? why.map((m) => <p key={m.key}>{m.text}{/[.]$/.test(m.text) ? "" : "."}</p>) : <p>{t("tri.activities.loadBy", { method: t(`load.method.${l.method}`), load: l.load })}</p>}
         <p className="text-muted-foreground">{t(`tri.activities.feeds.${detail.sport}`, { pct: Math.round(SPORT_FACTORS[detail.sport].fitness * 100), n: l.fitness })}</p>
         {offer && <p className="text-muted-foreground">{offer}</p>}
       </div>
@@ -60,7 +61,7 @@ export function PlannedPart({ data, onChange }: { data: ActivityDetail; onChange
   if (p.match) return <PlannedCard activityId={a.id} planned={p} lapStarts={data.laps.map((l) => l.startS ?? null)} onChange={onChange} />;
   // Done in what it was planned in: a swim's metres, a ride's time.
   const byDistance = p.workout.distanceKm != null && (workoutDiscipline(p.workout) === "swim" || p.workout.durationMin == null);
-  const done = byDistance ? (data.sport?.sport === "swim" ? fmt.metres(a.distanceM) : fmt.dist(a.distanceM / 1000)) : fmtPlanMin(a.durationS / 60);
+  const done = byDistance ? (data.sport?.sport === "swim" ? (data.sport.swim?.open ? t("tri.activities.about", { v: fmt.metres(a.distanceM) }) : fmt.metres(a.distanceM)) : fmt.dist(a.distanceM / 1000)) : fmtPlanMin(a.durationS / 60);
   return (
     <Card className="space-y-2">
       <CardTitle className="mb-0">{t("pva.title")}</CardTitle>

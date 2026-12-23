@@ -1,3 +1,4 @@
+import { plannedSecs } from "@/shared/sportweek";
 import type { TriSport, Workout } from "@/shared/types";
 import { SLOTS, type Slot } from "@/shared/slot";
 import { plannedLoad, type PlannedLoadInput, type SportRefs } from "@/shared/load";
@@ -64,7 +65,7 @@ export function DaySum({ workouts, narrow = false, mixed = false }: { workouts: 
   const load = useDayLoad(), refs = usePlanRefs();
   const km = Math.round(workouts.reduce((sum, w) => sum + plannedKmOf(w), 0) * 10) / 10;
   const time = mixed && refs && sumInTime(workouts) ? timeOf(workouts, refs) : null;
-  const sum = time ? (time.s ? fmt.hours(time.s) : null) : km ? fmt.dist(km, km % 1 ? 1 : 0) : null;
+  const sum = time ? (!time.s ? null : workouts.every((w) => plannedSecs(w, refs!).s) ? fmt.hours(time.s) : t("tri.planner.atLeast", { time: fmt.hours(time.s) })) : km ? fmt.dist(km, km % 1 ? 1 : 0) : null;
   const about = time?.estimated ? { title: t("tri.planner.estimated") } : {};
   if (narrow) return sum && <span className="text-xs text-muted-foreground tabular-nums md:hidden" {...about}>{sum}</span>;
   return <span className="hidden shrink-0 text-xs text-muted-foreground tabular-nums md:inline" {...about}>{[sum, load && t("slot.dayLoad", { load: load(workouts) })].filter(Boolean).join(" · ")}</span>;

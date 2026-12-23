@@ -1,10 +1,13 @@
 import type { ReactNode } from "react";
 import { cn } from "./ui";
-import { workoutName, workoutText } from "./bits";
+import { fmtDay, sportSession, workoutName, workoutText } from "./bits";
+import { usePlanThresholds } from "./slot";
+import { stepRowText, stepsSummaryFor } from "./steps";
+import { stepRows } from "@/shared/steprows";
 import { useFmt } from "./prefs";
 import { MarkIcon, SoFarBar, markOf } from "./progress";
 import { SportIcon, sportColor, sportName } from "./sport";
-import { t } from "./i18n";
+import { locale, t } from "./i18n";
 import { fmtPlanMin } from "@/shared/format";
 import { disciplineOf, effortOf, workoutDiscipline } from "@/shared/sports";
 import type { SportWeekRow } from "@/shared/sportweek";
@@ -22,6 +25,43 @@ export function planAmount(w: Workout, fmt: Fmt): string {
   return w.distanceKm != null ? km(fmt)(w.distanceKm) : time;
 }
 export const planText = (w: Workout, fmt: Fmt): string => [workoutName(w), planAmount(w, fmt)].filter(Boolean).join(" · ");
+
+/** A sport as a word in a sentence ("cykling"), not the short name in a legend. */
+export const sportWord = (d: Discipline) => (d === "run" ? sportName("run") : t(`sport.${d}`)).toLocaleLowerCase(locale);
+
+/** The session on its own line: "Tröskel, löpning". A session that is no sport of the three stands by its name. */
+export function sessionTitle(w: Workout): string {
+  const d = workoutDiscipline(w), ride = sportSession(w);
+  if (ride) return t("tri.home.title", { session: t(`tri.effort.${ride.effort}`), sport: sportWord(ride.sport) });
+  return d === "run" ? t("tri.home.title", { session: workoutName(w), sport: sportWord("run") }) : workoutName(w);
+}
+
+/** A session's repeats in one line: a ride's and a swim's in the runner's own numbers ("3 × 12 min, 233–245 W", "8 × 100 m i CSS"), a run's as always. */
+export function useRepsLine(): (w: Workout) => string | null {
+  const fmt = useFmt(), { sports } = usePlanThresholds();
+  return (w) => {
+    const ride = sportSession(w);
+    if (!ride || !w.steps) return stepsSummaryFor(w.steps, fmt.units);
+    const own = sports?.[ride.sport];
+    const row = stepRows(w.steps, { sport: ride.sport, thresholdPace: null, thresholdHr: own?.hr ?? null, easyPace: null, zones: null, ftp: own?.ftp ?? null, css: own?.css ?? null }, ride.sport).find((r) => r.times);
+    if (!row) return null;
+    const css = row.target.find((x) => x.kind === "css" && x.lo === 0 && x.hi === 0);
+    const { left, right } = stepRowText({ ...row, target: css ? [css] : row.target.slice(0, 1) }, fmt);
+    return css ? t("tri.planner.repsAt", { reps: left, at: right }) : right ? `${left}, ${right}` : left;
+  };
+}
+
+/** The runs a suggestion takes out of a brick: said before it is saved, since the ride they follow stays. */
+export function ReplacedBricks({ kept = [], replaces }: { kept?: Workout[]; replaces: Workout[] }) {
+  const fmt = useFmt(), gone = replaces.filter((w) => w.brickOf != null && kept.some((k) => k.id === w.brickOf));
+  if (!gone.length) return null;
+  return (
+    <p className="text-sm text-muted-foreground">
+      <span className="font-medium text-foreground">{t("tri.planner.replacesTitle")}.</span>{" "}
+      {gone.map((w) => t("tri.planner.replaces", { session: planText(w, fmt), after: afterText(kept.find((k) => k.id === w.brickOf)!), day: fmtDay(w.date, { weekday: "long" }) })).join(" ")}
+    </p>
+  );
+}
 
 /** What was done, in the sport's own numbers: `78 min · 212 W`, `1 800 m · 45 min`, `9 km · 52 min`. */
 export function resultText(a: Activity, fmt: Fmt): string {
@@ -48,18 +88,21 @@ export function sportLines(rows: SportWeekRow[], fmt: Fmt, run?: { done: number;
 
 /** One row per sport: its bar with a tick at "so far", done / so far in its own unit, and the whole week or month under. */
 export function SportRows({ lines, finished, of, className }: { lines: SportLine[]; finished: boolean; /** "av {n}" */ of: (n: string) => string; className?: string }) {
+  // A sport whose sessions have no amount has nothing to show yet; one that was done without being planned has no plan to be set against.
+  const shown = lines.filter((l) => l.done > 0 || l.total > 0);
+  if (!shown.length) return null;
   return (
     <ul className={cn("divide-y divide-border rounded-xl bg-card px-3.5 py-1", className)}>
-      {lines.map((l) => {
+      {shown.map((l) => {
         const due = finished ? l.total : l.soFar;
         return (
           <li key={l.sport} className="grid grid-cols-[18px_62px_minmax(0,1fr)_minmax(7.375rem,auto)] items-center gap-x-2.5 py-[9px]" title={l.estimated ? t("tri.planner.estimated") : undefined}>
             <SportIcon sport={l.sport} className="size-[17px]" />
             <span className="text-sm font-medium">{sportName(l.sport)}</span>
-            <SoFarBar done={l.done} soFar={due} total={l.total} color={sportColor(l.sport)} />
+            {l.total > 0 ? <SoFarBar done={l.done} soFar={due} total={l.total} color={sportColor(l.sport)} /> : <span />}
             <span className="text-right tabular-nums">
-              <span className="block whitespace-nowrap text-sm leading-[18px]"><b className="font-bold">{l.text(l.done)}</b><span className="text-muted-foreground"> / {l.text(due)}{"\u00a0"}{l.unit}</span></span>
-              <span className="flex items-center justify-end gap-1 text-xs text-muted-foreground"><MarkIcon mark={markOf(l.done, due, finished)} />{of(`${l.text(l.total)}\u00a0${l.unit}`)}</span>
+              <span className="block whitespace-nowrap text-sm leading-[18px]"><b className="font-bold">{l.text(l.done)}</b><span className="text-muted-foreground">{l.total > 0 && ` / ${l.text(due)}`}{"\u00a0"}{l.unit}</span></span>
+              <span className="flex items-center justify-end gap-1 text-xs text-muted-foreground">{l.total > 0 ? <><MarkIcon mark={markOf(l.done, due, finished)} />{of(`${l.text(l.total)}\u00a0${l.unit}`)}</> : t("tri.planner.beside")}</span>
             </span>
           </li>
         );

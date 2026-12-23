@@ -56,12 +56,12 @@ export const kmIn = (dist: string, own: TriSport | null, fromUser: (n: number) =
   return n == null ? null : own === "swim" ? n / 1000 : fromUser(n);
 };
 
-export function SportForm({ draft: d, set, own, on, had, date, parsed, others, firsts, brick, gymMin, isNew, children }: {
+export function SportForm({ draft: d, set, own, on, had, date, parsed, others, firsts, brick, gymMin, isNew, usual, children }: {
   draft: SessionDraft; set: (x: Partial<SessionDraft>) => void;
   /** The ride's or the swim's sport, when that is what the session is. */ own: TriSport | null;
   /** Sports turned on, and the one the session was saved with: it stays a choice when its sport is off. */ on: TriSport[]; had: TriSport | null;
   date: string; parsed: ParsedSteps; /** The day's other sessions. */ others: Workout[]; /** The ones this can go straight after. */ firsts: Workout[]; brick: Workout | null;
-  gymMin: number; isNew: boolean; /** What every session has after its amounts (a long run's zone 2). */ children?: ReactNode;
+  gymMin: number; isNew: boolean; /** Minutes of the weekday's ride or swim in "Din vecka". */ usual: (s: TriSport) => number | null; /** What every session has after its amounts (a long run's zone 2). */ children?: ReactNode;
 }) {
   const fmt = useFmt();
   const dayLoad = useDayLoad(), planRefs = usePlanRefs();
@@ -77,16 +77,18 @@ export function SportForm({ draft: d, set, own, on, had, date, parsed, others, f
   const [kept, setKept] = useState<Partial<Record<Choice, Pick<SessionDraft, "dist" | "steps">>>>({});
 
   const sports: Choice[] = ["run", ...(["bike", "swim"] as const).filter((x) => on.includes(x) || had === x), "other"];
+  // A new ride or swim starts at an amount that can be saved as it is: the day's own from "Din vecka", else an ordinary one.
+  const start = (x: TriSport): { dur?: string; dist?: string } => (usual(x) != null ? { dur: String(usual(x)) } : x === "swim" ? { dist: "2000" } : { dur: "60" });
   const pickSport = (next: Choice) => {
     if (next === choice) return;
     setKept({ ...kept, [choice]: { dist: d.dist, steps: d.steps } });
     setBuilding(false);
     const back = { dist: "", steps: "", ...kept[next] }, kind: Effort = own ? d.effort : isEffort(d.type) ? d.type : "easy";
     // A length that came from the steps or the gym's own goes with them.
-    const gymLength = d.steps || (d.type === "strength" && d.dur === String(gymMin)) ? { dur: "" } : {};
+    const gymLength = d.steps || (d.type === "strength" && d.dur === String(gymMin)) || (isNew && own && d.dur === start(own).dur) ? { dur: "" } : {};
     if (next === "run") set({ ...back, ...gymLength, type: kind, sport: null });
     else if (next === "other") set({ ...back, ...gymLength, type: "cross", sport: "other" });
-    else set({ ...back, ...gymLength, type: "cross", sport: next, effort: kind });
+    else set({ ...back, ...gymLength, ...(isNew && !back.dist && !back.steps && (!d.dur || gymLength.dur === "") ? start(next) : {}), type: "cross", sport: next, effort: kind });
   };
 
   const crossOff = CROSS_SPORTS.filter((x) => !(TRI_SPORTS as readonly string[]).includes(x) || !(sports as string[]).includes(x));

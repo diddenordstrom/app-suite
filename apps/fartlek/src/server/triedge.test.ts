@@ -14,6 +14,8 @@ import { feedEvents } from "./calendar";
 import { ensureBikeEfforts, listPowerEfforts } from "./efforts";
 import { simInputFromUser } from "./compare";
 import { ctxFor } from "./analysis";
+import { addDays } from "../shared/dates";
+import { spiceOffer } from "./spice";
 import { brickFirsts } from "../shared/plannerview";
 import { parseSteps, stepsText } from "../shared/steps";
 import { swimPaceZones, swimZoneSecs } from "../shared/sportzones";
@@ -228,4 +230,19 @@ describe("with every other sport off", () => {
     expect(importFit(db, 1, triFit(), { fileName: "x.fit" }).status).toBe("exists");
     expect(ids(db)).toEqual(["garmin:1"]);
   });
+});
+
+it("doesn't offer a road race's pace in the long run when the next goal is a triathlon", async () => {
+  const { db } = await setup();
+  const today = "2026-11-16", race = (name: string, date: string, kind: "run" | "tri") => db.insert(t.races).values({ userId: 1, name, date, distanceKm: 42.2, goalSeconds: 12600, priority: "A", kind }).run();
+  db.insert(t.thresholds).values({ userId: 1, effectiveDate: "2026-01-01", paceSecPerKm: 280 }).run();
+  // One of two weeks in a row is an offer week.
+  const offers = () => [0, 7].map((n) => {
+    const day = addDays(today, n), ctx = { ...ctxFor(db, 1), today: day }, long = { id: 1, type: "long", status: "planned", date: addDays(day, 5), distanceKm: 20, steps: null, blueprint: null };
+    return spiceOffer(ctx, { weekStart: day, sessions: [{ workout: long, outcome: "upcoming" }] } as never, false);
+  }).filter(Boolean).length;
+  race("road", "2027-09-01", "run");
+  expect(offers()).toBeGreaterThan(0);
+  race("tri", "2027-08-01", "tri");
+  expect(offers()).toBe(0);
 });

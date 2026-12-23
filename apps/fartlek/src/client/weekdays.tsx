@@ -180,7 +180,7 @@ export function WeekDaysEditor({ value, onChange, weekStart, part = "all", quali
           {fold("gym", t("wd.gym"), gyms.length ? `${days(gyms)} · ${value.gymMin} min` : t("wd.none"), <>{gym}{otherHint}</>)}
           {/* Minutes that can't be saved keep their row open, so the greyed-out Save has its reason on screen. */}
           {fold("cross", more ? sportName("other") : t("wd.crossRow"), crossDays.length ? `${crossDays.map((c) => `${dayShort(c.day)} ${Number.isFinite(c.min) ? c.min : "–"}`).join(", ")}\u00a0min` : t("wd.none"), <>{cross}{otherHint}</>, !weekDaysValid(value))}
-          {doubles && fold("doubles", t("wd.doublesRow"), t(`wd.doublesShort.${value.doubles}`), <><p className="text-sm">{t("wd.doubles")}</p>{doubles}</>)}
+          {doubles && fold("doubles", t(more ? "tri.planner.doubles" : "wd.doublesRow"), t(`wd.doublesShort.${value.doubles}`), <><p className="text-sm">{t("wd.doubles")}</p>{doubles}</>)}
         </>}
       </div>
     );

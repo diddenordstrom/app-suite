@@ -40,6 +40,14 @@ export const en = {
   "tri.planner.verdict.hrHigh": "The effort was as planned, but your heart rate climbed above the range. Heat, sleep or tiredness often do that.",
   "tri.planner.verdict.easy": "The reps were easier than planned. If you had more to give, aim for the middle of the range next time.",
   "tri.planner.verdict.short": "You stopped early. That is fine: what you did still counts, and the rest of the week's plan stands.",
+  "tri.planner.repsAt": "{reps} at {at}",
+  "tri.planner.replacesTitle": "Replaced",
+  "tri.planner.replaces": "{session} {after} on {day} gives way to the suggestion, and the brick is taken apart.",
+  "tri.planner.beside": "beside the plan",
+  "tri.planner.atLeast": "at least {time}",
+  "tri.planner.then": "Straight after: {session}.",
+  "tri.planner.notesHint": "Anything else about the session, such as a route or what you want to think about. Reps are written under Steps.",
+  "tri.planner.doubles": "Double runs",
 } as const;
 
 export const sv: Record<keyof typeof en, string> = {
@@ -83,4 +91,12 @@ export const sv: Record<keyof typeof en, string> = {
   "tri.planner.verdict.hrHigh": "Ansträngningen var som planerat, men pulsen kröp över spannet. Ofta är det värme, sömn eller trötthet.",
   "tri.planner.verdict.easy": "Dragen gick lugnare än planerat. Hade du mer att ge kan du sikta på mitten av spannet nästa gång.",
   "tri.planner.verdict.short": "Du bröt tidigare. Det är helt okej: det du gjorde räknas, och planen för resten av veckan står kvar.",
+  "tri.planner.repsAt": "{reps} i {at}",
+  "tri.planner.replacesTitle": "Ersätts",
+  "tri.planner.replaces": "{session} {after} på {day} ger plats åt förslaget, och bricken delas.",
+  "tri.planner.beside": "utöver planen",
+  "tri.planner.atLeast": "minst {time}",
+  "tri.planner.then": "Direkt efter: {session}.",
+  "tri.planner.notesHint": "Annat om passet, t.ex. en runda eller vad du vill tänka på. Drag skrivs under Steg.",
+  "tri.planner.doubles": "Dubbla löppass",
 };

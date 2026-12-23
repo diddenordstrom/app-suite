@@ -1,4 +1,4 @@
-import { fmtHours, fmtPace100, fmtWatts } from "./format";
+import { fmtPlanMin, fmtPace100, fmtWatts } from "./format";
 import { hrIntensity, type ActivityLoad } from "./load";
 import { bikeLoad, swimLoad, type SportRef } from "./sportload";
 import type { Activity, Msg, TriSport } from "./types";
@@ -10,12 +10,12 @@ import type { Activity, Msg, TriSport } from "./types";
  * heart rate is judged on while the sport has none. Empty for a load that rests on time or how it felt: its method says all there is.
  */
 export function loadWhy(a: Pick<Activity, "distanceM" | "durationS" | "avgHr" | "avgPower" | "normPower" | "swimS">, l: ActivityLoad, ref: SportRef | null, runHr: number | null = null): Msg[] {
-  const load = l.load, time = fmtHours(a.durationS), hr = ref?.hr ?? runHr;
+  const load = l.load, time = fmtPlanMin(a.durationS / 60), hr = ref?.hr ?? runHr;
   // Normalized power is often a few watts over the average the page shows, so it is called by its name when the two differ.
   if (l.method === "pTSS" && ref?.ftp) return [{ key: a.normPower && a.normPower !== a.avgPower ? "tri.load.bikeNp" : "tri.load.bikePower", params: { watts: fmtWatts(a.normPower ?? a.avgPower), ftp: fmtWatts(ref.ftp), time, load } }];
   if (l.method === "sTSS" && ref?.css) {
     const swum = a.swimS || a.durationS;
-    const why: Msg = { key: "tri.load.swimPace", params: { metres: Math.round(a.distanceM), time: fmtHours(swum), pace: fmtPace100(swum / (a.distanceM / 100)), css: fmtPace100(ref.css), load } };
+    const why: Msg = { key: "tri.load.swimPace", params: { metres: Math.round(a.distanceM), time: fmtPlanMin(swum / 60), pace: fmtPace100(swum / (a.distanceM / 100)), css: fmtPace100(ref.css), load } };
     return l.rough ? [why, { key: `tri.load.${l.rough}` }] : [why];
   }
   if (l.method === "hrTSS" && a.avgHr && hr) return [{ key: "tri.load.hr", params: { bpm: a.avgHr, hr, time, load } }];

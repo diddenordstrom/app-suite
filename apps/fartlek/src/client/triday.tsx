@@ -6,9 +6,9 @@ import { MarkIcon, markOf, SoFarBar } from "./progress";
 import { useFmt } from "./prefs";
 import { slotName } from "./slot";
 import { SportIcon, sportColor, sportName, sportSoft } from "./sport";
-import { stepsSummaryFor } from "./steps";
 import { ActivityLink } from "./transitions";
 import { TypeIcon, workoutIconKey } from "./typeicon";
+import { sessionTitle, sportWord, useRepsLine } from "./plansport";
 import { Badge, InfoTip, Ring, Stat } from "./ui";
 import { WorkoutRead } from "./workoutview";
 import type { HomeData } from "./types";
@@ -16,7 +16,7 @@ import { weekNumber } from "@/shared/dates";
 import { fmtHours, fmtPlanMin } from "@/shared/format";
 import type { SportWeek, SportWeekRow } from "@/shared/sportweek";
 import { dayHead, type DayHead, type DayPart, type DayRow, type HomeTri, type MixedDay, type MixedMonth, type WeekDay } from "@/shared/triday";
-import { disciplineOf, workoutDiscipline } from "@/shared/sports";
+import { disciplineOf, isKeySession, workoutDiscipline } from "@/shared/sports";
 import type { Discipline, Workout } from "@/shared/types";
 
 /*
@@ -25,11 +25,8 @@ import type { Discipline, Workout } from "@/shared/types";
  */
 
 type Fmt = ReturnType<typeof useFmt>;
-const lower = (s: string) => s.toLocaleLowerCase(locale);
 /** `10 km`, `10,8 km`: three sports in one list have no use for a decimal that says nothing. */
 const shortDist = (km: number, fmt: Fmt) => `${fmt.num(km)} ${fmt.unit}`;
-/** A sport as a word in a sentence ("cykling"), not the short name in a legend. */
-const sportWord = (d: Discipline) => lower(d === "run" ? sportName("run") : t(`sport.${d}`));
 
 /** The one amount a session is thought of in: a run's distance, a swim's metres, a ride's and everything else's time. */
 function amount(d: Discipline | null, km: number | null, min: number | null, fmt: Fmt): string | null {
@@ -49,19 +46,12 @@ function roughly(secs: number): string {
   return half === 2 ? t("tri.home.hour") : half === 3 ? t("tri.home.hourHalf") : half % 2 ? fmtPlanMin(half * 30) : t("tri.home.hours", { n: half / 2 });
 }
 
-/** The session on its own line: "Tröskel, löpning". A session that is no sport of the three stands by its name. */
-function titleOf(w: Workout): string {
-  const d = workoutDiscipline(w), ride = sportSession(w);
-  if (ride) return t("tri.home.title", { session: t(`tri.effort.${ride.effort}`), sport: sportWord(ride.sport) });
-  return d === "run" ? t("tri.home.title", { session: workoutName(w), sport: sportWord("run") }) : workoutName(w);
-}
-
 function whyOf(w: Workout): string {
   const ride = sportSession(w);
   return ride ? t(`tri.home.why.${ride.sport}.${ride.effort}`) : w.treadmill ? t("next.focus.hillsTreadmill") : workoutWhy(w);
 }
 
-function headText({ next, brick, carry }: DayHead, fmt: Fmt): { title: string; text: string } {
+function headText({ next, brick, carry }: DayHead, fmt: Fmt, repsLine: (w: Workout) => string | null): { title: string; text: string } {
   const w = next!.workout!;
   if (brick) {
     const [a, b] = [next!, brick].map((r) => sportWord(workoutDiscipline(r.workout!)!));
@@ -69,15 +59,18 @@ function headText({ next, brick, carry }: DayHead, fmt: Fmt): { title: string; t
     const first = part(next!, a);
     return { title: t("tri.home.brickTitle", { first: a, second: b }), text: t("tri.home.brickText", { first: first.charAt(0).toLocaleUpperCase(locale) + first.slice(1), second: part(brick, b) }) };
   }
-  const steps = stepsSummaryFor(w.steps, fmt.units), reps = w.steps?.items.some((i) => i.kind === "repeat");
+  const steps = repsLine(w), reps = w.steps?.items.some((i) => i.kind === "repeat");
   const tired = carry && t(carry.sport === "run" ? "tri.home.carry.run" : reps ? "tri.home.carry.bikeReps" : "tri.home.carry.bike", { time: roughly(carry.secs) });
   // What the morning did to it says more today than why such sessions exist; that is one tap away.
-  return { title: titleOf(w), text: [steps && `${steps}.`, tired ?? whyOf(w)].filter(Boolean).join(" ") };
+  return { title: sessionTitle(w), text: [steps && `${steps}.`, tired ?? whyOf(w)].filter(Boolean).join(" ") };
 }
 
 const Check = ({ label }: { label?: string }) => (
   <svg viewBox="0 0 24 24" width="18" height="18" role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-success"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 );
+
+/** That a row opens. */
+const Chevron = () => <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted-foreground"><path d="M9 6l6 6-6 6" /></svg>;
 
 /** What a row is called: its session, else what the watch called the activity. A done one has what was done, not what was planned. */
 function rowText(r: DayRow, fmt: Fmt): string {
@@ -91,10 +84,10 @@ const rowClass = "flex min-h-16 w-full items-center gap-3 rounded-[18px] bg-mute
 
 /** Today with a ride or a swim in it: what is next and what the day has done to it, then every session of the day and their sum. */
 export function MixedDayCard({ data, day, children }: { data: HomeData; day: MixedDay; children?: ReactNode }) {
-  const fmt = useFmt();
+  const fmt = useFmt(), repsLine = useRepsLine();
   const [reading, setReading] = useState<{ workout: Workout; activityId?: string } | null>(null);
   const head = dayHead(day, data.today), done = day.rows.some((r) => r.state === "done");
-  const { title, text } = head.next ? headText(head, fmt) : { title: t(done ? "tri.home.done" : "tri.home.nothing"), text: done ? t("tri.home.noMore") : null };
+  const { title, text } = head.next ? headText(head, fmt, repsLine) : { title: t(done ? "tri.home.done" : "tri.home.nothing"), text: done ? t("tri.home.noMore") : null };
   return (
     <div className="space-y-3.5">
       <p className="text-[13px] leading-[18px] font-semibold text-muted-foreground">{t("today.session")}</p>
@@ -110,10 +103,10 @@ export function MixedDayCard({ data, day, children }: { data: HomeData; day: Mix
             <span className="min-w-0 flex-1">
               <span className="block text-base leading-[22px] font-semibold">{rowText(r, fmt)}</span>
               <span className="block text-[13px] leading-[18px] text-muted-foreground tabular-nums first-letter:uppercase">
-                {[after ? t(`tri.home.after.${after}`) : w?.slot && slotName(w.slot), r.state === "skipped" ? t("outcome.skipped") : t("slot.dayLoad", { load: r.load })].filter(Boolean).join(" · ")}
+                {[after ? t(`tri.home.after.${after}`) : w?.slot && slotName(w.slot), r.state === "planned" && w && isKeySession(w) && t("home.keySession"), r.state === "skipped" ? t("outcome.skipped") : t("slot.dayLoad", { load: r.load })].filter(Boolean).join(" · ")}
               </span>
             </span>
-            {r.state === "done" && <Check label={t("tri.home.doneRow")} />}
+            {r.state === "done" ? <Check label={t("tri.home.doneRow")} /> : w?.type !== "strength" && <Chevron />}
           </>;
           const a = r.activity;
           return (
@@ -131,7 +124,7 @@ export function MixedDayCard({ data, day, children }: { data: HomeData; day: Mix
         {children}
       </ul>
       {day.rows.length > 1 && <p className="text-[13px] leading-[18px] text-muted-foreground tabular-nums">{t(day.estimated ? "tri.home.dayApprox" : "tri.home.day", { time: fmt.hours(day.secs), load: day.load })}</p>}
-      {reading && <WorkoutRead workout={reading.workout} date={reading.workout.date} after={reading.workout.brickOf == null ? null : workoutDiscipline(day.rows.find((r) => r.workout?.id === reading.workout.brickOf)?.workout ?? { type: "rest", sport: null })} activityId={reading.activityId} sent={!!data.watch?.sent.includes(reading.workout.id)} canLog={false} canSend={!reading.activityId && !!data.watch && reading.workout.status === "planned" && !!reading.workout.steps} onLog={() => undefined} onClose={() => setReading(null)} />}
+      {reading && <WorkoutRead workout={reading.workout} date={reading.workout.date} after={reading.workout.brickOf == null ? null : workoutDiscipline(day.rows.find((r) => r.workout?.id === reading.workout.brickOf)?.workout ?? { type: "rest", sport: null })} then={reading.workout.status === "planned" ? day.rows.find((r) => r.workout?.brickOf === reading.workout.id)?.workout : null} activityId={reading.activityId} sent={!!data.watch?.sent.includes(reading.workout.id)} canLog={false} canSend={!reading.activityId && !!data.watch && reading.workout.status === "planned" && !!reading.workout.steps} onLog={() => undefined} onClose={() => setReading(null)} />}
     </div>
   );
 }
@@ -246,21 +239,21 @@ export const monthText = (m: MixedMonth) => t("tri.home.monthOf", { done: fmtHou
 
 /* ---------- The latest session ---------- */
 
-/** The latest ride or swim, in the place and look of the latest run. */
+/** The latest ride or swim, in the place and look of the latest run. Today's row can lead to the same page, and only one of the two may grow into its title. */
 export function LastSession({ last: a }: { last: NonNullable<HomeTri["last"]> }) {
   const fmt = useFmt();
   const swim = disciplineOf(a.typeKey) === "swim";
   const unit = (n: string, u: string) => <>{n}<span className="text-sm font-normal text-muted-foreground"> {u}</span></>;
   const hr = <Stat label={t("stat.avgHr")} value={a.avgHr ? Math.round(a.avgHr) : "–"} />;
   return (
-    <ActivityLink id={a.id} hint={{ name: a.name, date: a.date, typeKey: a.typeKey }} className="block space-y-2 hover:opacity-80">
+    <ActivityLink morph={false} id={a.id} hint={{ name: a.name, date: a.date, typeKey: a.typeKey }} className="block space-y-2 hover:opacity-80">
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2 font-medium"><SportIcon sport={swim ? "swim" : "bike"} /><span className="truncate">{a.name}</span></span>
         <span className="shrink-0 text-xs text-muted-foreground">{fmtDay(a.date)}</span>
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
         {a.distanceM > 0 && <Stat label={t("stat.distance")} value={swim ? unit(fmt.metres(a.distanceM).replace(/\s*m$/, ""), "m") : unit(fmt.num(a.distanceM / 1000), fmt.unit)} />}
-        <Stat label={t("stat.time")} value={unit(fmtHours(a.durationS, false), "h")} />
+        <Stat label={t("stat.time")} value={fmtPlanMin(a.durationS / 60)} />
         {/* A swim's pace is of the time swum; without that the rests would be in it. */}
         {swim && a.swimS && a.distanceM > 0 ? <Stat label={t("stat.pace")} value={unit(fmt.pace100(a.swimS / (a.distanceM / 100)).split("/")[0]!, "/100 m")} />
           : !swim && a.avgPower ? <Stat label={t("tri.home.power")} value={unit(String(Math.round(a.avgPower)), "W")} /> : hr}

@@ -8,7 +8,7 @@ import { durationLabel } from "../perf";
 import { stepBands } from "../stepresults";
 import { BrickRow, DetailNote, HeadCard, HrZones, PlannedPart, risingLabel, ThresholdOffer, ZoneBars } from "../sportdetail";
 import type { ActivityDetail } from "../types";
-import { fmtDuration, fmtNum, toUserDist } from "@/shared/format";
+import { fmtDuration, fmtNum, fmtPlanMin, toUserDist } from "@/shared/format";
 import type { SportDetail } from "@/shared/sportpage";
 
 /**
@@ -35,7 +35,7 @@ export function RideDetail({ data, detail, reload, log }: { data: ActivityDetail
   return (
     <>
       <HeadCard data={data} detail={detail} offer={!power ? (data.metrics.load.method === "hrTSS" && data.detailStatus === "done" ? t("tri.activities.noPower") : null) : !ftp ? <ThresholdOffer sport="bike" /> : null}>
-        <Stat label={t("stat.time")} value={fmtDuration(a.durationS)} />
+        <Stat label={t("stat.time")} value={fmtPlanMin(a.durationS / 60)} />
         {a.distanceM > 0 && <Stat label={t("stat.distance")} value={fmt.dist(a.distanceM / 1000, 1)}
           sub={[speed(a.distanceM / 1000, a.durationS), a.elevationGain ? t("activity.elevSub", { elev: climb(a.elevationGain) }) : null].filter(Boolean).join(" · ")} />}
         {power && <Stat label={t("tri.activities.np")} info={t("tri.activities.npInfo")} value={fmt.watts(np)} sub={ftp ? t("tri.activities.ofFtp", { pct: Math.round((np! / ftp) * 100) }) : undefined} />}

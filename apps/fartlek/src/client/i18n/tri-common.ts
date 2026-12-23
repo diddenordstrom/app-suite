@@ -32,6 +32,7 @@ export const en = {
   "tri.threshold.badTimes": "Enter how long each swim took, in minutes and seconds",
   "tri.threshold.swapped": "The 400 has to take longer than the 200",
   "tri.threshold.easy200": "The 400 has to take more than twice as long as the 200. Were both all-out?",
+  "tri.backPrevious": "Back to the previous page",
 };
 
 export const sv: Record<keyof typeof en, string> = {
@@ -67,4 +68,5 @@ export const sv: Record<keyof typeof en, string> = {
   "tri.threshold.badTimes": "Skriv hur lång tid varje simning tog, i minuter och sekunder",
   "tri.threshold.swapped": "400 meter måste ta längre tid än 200",
   "tri.threshold.easy200": "400 meter måste ta mer än dubbelt så lång tid som 200. Simmade du båda för fullt?",
+  "tri.backPrevious": "Tillbaka till förra sidan",
 };

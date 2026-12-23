@@ -26,7 +26,8 @@ Item 5 of the [roadmap](fartlek-roadmap.md#build-order), taken from "data founda
 - **Key sessions** are threshold, intervals and long sessions in any of the three sports, swimming included.
 - **Block goal**: hours, hours per sport, run km, or none. A block without the engine says "Planera v. N" where a run block says "Räkna om resten". The phase is a label with an explanation.
 - **Settings: one page per sport** with threshold, zones and days, and the whole week in one grid under the training settings. "Puls och tempo" becomes the Running page once more sports are on.
-- **Back is an arrow beside the page's title**, without text, on every page that has a way back.
+- **Back is an arrow beside the page's title**, without text, on every page that has a way back. It goes to the page the runner came from, else to the page's parent, and its screen-reader name says which.
+- **"Löpkondition"** is what Home and Framsteg call running fitness while a sport is on, since it counts bike and swim at 70 % and isn't how fit the whole body is. "Form per sport" has a row for gym and the rest, so its column adds up.
 
 ## Data structure
 
@@ -83,13 +84,14 @@ A pace on a bound belongs to the slower zone. The runner's own bounds always win
 **The session dialog**
 
 - With a sport on: Sport first, then what kind of session. "Annat" holds gym, cross-training by sport and rest. A sport that is off is offered only by a session that already has it.
+- A new session starts at the weekday's ride or swim from "Din vecka" with its minutes, unless the day has one. Without such a day a ride starts at 60 minutes and a swim at 2 000 m. An amount can still be left out: a day's sum then says "minst".
 - Steps give the amount, so the amount can't be typed while there are steps.
 - "Direkt efter ..." shows when the day holds a session of another of the three sports that has no session after it yet. It takes the place of a time of day.
 - The load line says where the load comes from only when it is true: more than half of it from steps at 90 % of threshold or harder.
 
 **A brick that is parted.** Moving either half, changing its sport or deleting the first leaves two ordinary sessions. A toast says so for ten seconds, with undo, which puts both the session and the link back. Copying a week keeps its bricks; copying one half makes an ordinary session. A dropped or skipped first half hides the link until it is planned again.
 
-**Suggestions.** Rides and swims planned by hand are never replaced or moved by a suggested week, a block or a replan; their load is counted, and the dialog lists them. Bike and swim days carry load in run weeks but take no run day, and count for nothing while the sport is off.
+**Suggestions.** Rides and swims planned by hand are never replaced or moved by a suggested week, a block or a replan; their load is counted, and the dialog lists them. A run that follows a ride straight on is a run like the others and is replaced; the dialog says so before anything is saved, and undo puts the brick back. Bike and swim days carry load in run weeks but take no run day, and count for nothing while the sport is off.
 
 **Matching.** A ride or swim fills a session of its own sport: the nearest day, then size, time of day and how hard it was. In a brick the run that starts within 90 minutes of the ride's end is the brick's run.
 
@@ -103,6 +105,8 @@ A pace on a bound belongs to the slower zone. The runner's own bounds always win
 
 **Races**
 
+- While the next A race is a triathlon the long run isn't offered a road race's pace ("Krydda långpasset?").
+- The transitions stand on a row of their own, so the legs add up to the total.
 - A triathlon is excluded from everything about running (`isRunRace` / `listRunRaces`).
 - Two-part leg times are m:ss when the leg can be done that fast, else h:mm.
 

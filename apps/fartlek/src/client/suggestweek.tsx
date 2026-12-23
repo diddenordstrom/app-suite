@@ -5,7 +5,7 @@ import { useFmt, useSettings } from "./prefs";
 import { Button, Dialog, ErrorText, InfoTip, Spinner, cn } from "./ui";
 import { TYPE_COLOR, workoutName } from "./bits";
 import { TypeIcon, workoutIconKey } from "./typeicon";
-import { planText } from "./plansport";
+import { planText, ReplacedBricks } from "./plansport";
 import { slotName } from "./slot";
 import { addDays, weekNumber, weekday, type ISODate } from "@/shared/dates";
 import { COACH } from "@/shared/coach";
@@ -272,6 +272,7 @@ function Editor({ seed, s, replaces, kept, onClose, onApplied }: { seed: WeekSee
       </div>
       <WhyLine why={s.why} />
       {kept.length > 0 && <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground">{t("tri.planner.keptTitle")}.</span> {t("tri.planner.kept")}</p>}
+      <ReplacedBricks kept={kept} replaces={replaces} />
 
       <div className="grid gap-2 md:grid-cols-7">
         {days.map(({ date, item, double }, i) => (
