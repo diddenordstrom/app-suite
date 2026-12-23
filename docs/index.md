@@ -5,13 +5,13 @@
 ## Recent activity
 
 - 2026-12-23 · decision · Fartlek: triathlon is built ([log/2026-12.md](log/2026-12.md))
+- 2026-12-22 · decision · Joke reviews on Fartlek's landing page ([log/2026-12.md](log/2026-12.md))
+- 2026-12-22 · decision · Fartlek's landing page rewritten in plainer language ([log/2026-12.md](log/2026-12.md))
+- 2026-12-22 · decision · Fartlek's landing page redesigned, with the app's real pages in the frames ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek sends rides and swims to the watch ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: triathlon is settled, mocked and ready to build ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · note · Fartlek: triathlon handoff before mocking ([log/2026-12.md](log/2026-12.md))
 - 2026-12-22 · decision · Fartlek: the nearest day decides between sessions of about the same size ([log/2026-12.md](log/2026-12.md))
-- 2026-12-22 · decision · Fartlek: the reserve through a run and a heart-rate curve ([log/2026-12.md](log/2026-12.md))
-- 2026-12-22 · decision · Fartlek: "Din vecka" in the settings is one row per question ([log/2026-12.md](log/2026-12.md))
-- 2026-12-22 · decision · Fartlek: gym sessions are 30, 45 or 60 minutes, and strides are written +4S ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -59,7 +59,7 @@
 - [Fartlek tab switches are instant (cached data, steady page frame)](decisions/fartlek-instant-tabs.md): Why Fartlek keeps GET data in a small in-house stale-while-revalidate cache, how it is invalidated, and why page headers and the footer no longer wait for data _(decision · accepted · 2026-12-03)_
 - [Fartlek finds interval laps against the threshold estimate](decisions/fartlek-interval-laps.md): Interval laps are ≥ 3 min and at most 10 % slower than the threshold estimate; without one, near the median of the work laps instead of the fastest lap _(decision · accepted · 2026-12-03)_
 - [Fartlek plans the key sessions first, with the long run on a 30-day ladder](decisions/fartlek-key-sessions-first.md): Week and block suggestions place the long run (longest run of 30 days + 1 km, never more than 10 % over it), then the next threshold rung, then fill with zone 2; one dial; the 35 % long-run share is gone; Home offers to fix a key session ahead after a missed one _(decision · accepted · 2026-12-07)_
-- [Fartlek gets its own landing page on the portfolio, built from live components](decisions/fartlek-landing-page.md): /fartlek on the portfolio renders Fartlek's real components on hand-tuned demo data (no screenshots), with a theme toggle; the Fartlek card says "Läs mer" instead of "Öppna appen"; "öppen källkod" (present tense); an anonymous about/contact with a link to GitHub for questions and ideas _(decision · accepted · 2026-12-20)_
+- [Fartlek gets its own landing page on the portfolio, built from live components](decisions/fartlek-landing-page.md): /fartlek on the portfolio shows Fartlek's real pages in phone and browser frames (iframes on a recorded demo, no screenshots), a dark hero in both themes, light/dark/auto; formulas and studies at /fartlek/formler _(decision · accepted · 2026-12-22)_
 - [Fartlek plans around known absence: days marked in advance, converted to what each week can hold](decisions/fartlek-life-calendar.md): Holiday, travel and heavy work days are marked ahead as periods (no running, easy only, no long run); the engine turns the days into each week's capacity, makes a heavy week the lighter week, moves a long-run target off it, caps the week back after a long stop, and the Monday check-in leaves the days alone _(decision · accepted · 2026-12-04)_
 - [Fartlek chart cards lift like a modal when tapped](decisions/fartlek-lift-cards.md): A tap on a chart card or its ⓘ lifts the card toward the user, with the ⓘ text under the chart; the page sinks back _(decision · open · 2026-12-22)_
 - [Fartlek without a watch: light mode, a start wizard with runner profiles, and manual logging](decisions/fartlek-light-mode.md): Fartlek works without Garmin or intervals.icu; a three-step start wizard (profile, race, data source) replaces the first-login tour; runs can be logged by hand from the plan or the activity list; Garmin wins over a manual log on the same day _(decision · accepted · 2026-12-11)_

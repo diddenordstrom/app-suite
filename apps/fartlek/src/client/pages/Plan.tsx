@@ -232,10 +232,18 @@ export function Plan() {
   );
 }
 
-/** Whether the latest block is one in time, planned by hand: its goal is in hours, or it has none and its weeks hold rides or swims. */
+/**
+ * Whether the latest block that says what kind it is was planned by hand: a goal in hours, or none and weeks that hold rides or
+ * swims. A goal in km is a run block; one without a goal whose weeks aren't loaded says nothing, so the one before it answers.
+ */
 function lastByHand(data: PlanData | null | undefined): boolean {
-  const b = data?.blocks.slice().sort((x, y) => x.startWeek.localeCompare(y.startWeek)).at(-1);
-  return !!b && b.goalKm == null && (goalMinutes(b) != null || data!.weeks.some((w) => w.sportWeek && w.weekStart >= b.startWeek && w.weekStart <= addDays(b.startWeek, 7 * (b.weeks - 1))));
+  const kinds = (data?.blocks ?? []).slice().sort((x, y) => y.startWeek.localeCompare(x.startWeek)).map((b) => {
+    if (b.goalKm != null) return false;
+    if (goalMinutes(b) != null) return true;
+    const weeks = data!.weeks.filter((w) => w.weekStart >= b.startWeek && w.weekStart <= addDays(b.startWeek, 7 * (b.weeks - 1)));
+    return weeks.length ? weeks.some((w) => w.sportWeek) : null;
+  });
+  return kinds.find((k) => k != null) ?? false;
 }
 
 function UndoToast({ onUndo, children }: { onUndo: () => void; children: ReactNode }) {

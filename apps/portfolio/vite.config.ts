@@ -7,8 +7,8 @@ const SRC = path.resolve(__dirname, "src");
 const FARTLEK_SRC = path.resolve(__dirname, "../fartlek/src");
 
 /**
- * "@/" means the importing app's own src: portfolio's, or Fartlek's for the Fartlek components the
- * /fartlek page renders live. "@fartlek/" always points at Fartlek's src.
+ * "@/" means the importing app's own src: portfolio's, or Fartlek's for the Fartlek pages
+ * that fartlek-demo.html renders. "@fartlek/" always points at Fartlek's src.
  */
 function appAlias(): Plugin {
   return {
@@ -26,7 +26,12 @@ export default defineConfig({
   root: "src/client",
   publicDir: path.resolve(__dirname, "public"),
   plugins: [appAlias(), react(), tailwindcss()],
-  build: { outDir: path.resolve(__dirname, "dist/client"), emptyOutDir: true },
+  build: {
+    outDir: path.resolve(__dirname, "dist/client"),
+    emptyOutDir: true,
+    // fartlek-demo.html is one Fartlek screen, shown in the frames on /fartlek.
+    rollupOptions: { input: ["index.html", "fartlek-demo.html"].map((f) => path.resolve(SRC, "client", f)) },
+  },
   server: { port: 5200, strictPort: true, proxy: { "/api/": "http://localhost:3300" } },
   test: {
     root: __dirname,
