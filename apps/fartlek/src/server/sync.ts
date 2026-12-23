@@ -203,8 +203,8 @@ export async function syncProvider(
         // With the sport off it is only marked, and read again if the sport is ever turned on.
         const reread = existing.detailStatus === "done" && disciplineOf(existing.typeKey) !== disciplineOf(row.typeKey) && (triOf(existing.typeKey) != null || triOf(row.typeKey) != null);
         db.update(t.activities).set(reread ? { ...row, detailVersion: 0, swimS: null, poolM: null } : row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
-        // Its bests were set as another sport.
-        if (reread && (on(existing.typeKey) || on(row.typeKey))) for (const tbl of [t.bestEfforts, t.powerEfforts, t.hrEfforts, t.distanceEfforts]) db.delete(tbl).where(and(eq(tbl.userId, userId), eq(tbl.activityId, a.id))).run();
+        // Its bests were set as another sport. A ride's or a swim's go with the sport off too: nothing would clear them later.
+        if (reread && (triOf(existing.typeKey) != null || on(row.typeKey))) for (const tbl of [t.bestEfforts, t.powerEfforts, t.hrEfforts, t.distanceEfforts]) db.delete(tbl).where(and(eq(tbl.userId, userId), eq(tbl.activityId, a.id))).run();
         res.updated++;
         changed++;
       }

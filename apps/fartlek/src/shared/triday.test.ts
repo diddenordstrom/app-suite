@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { summarizeWeek } from "./compliance";
+import { sportMonth } from "./plannerview";
 import { sportWeek } from "./sportweek";
 import { lowFormPlan, movePlan, moveTarget } from "./today";
 import { brickHalf, dayHead, mixedDay, mixedMonth, mixedStatus, runParts, weekDays } from "./triday";
@@ -98,6 +99,17 @@ describe("a finished week with more than running", () => {
     const sick = ws().map((w, i) => (i === 0 || i === 3 ? { ...w, status: "skipped" as const, skipReason: "sick" } : w));
     expect(mixedStatus(judged(sick, rides().slice(1)), "2026-11-30")).toBe("paused");
     expect(mixedStatus(judged(ws(), rides().slice(1), day(6)), day(6))).toBe("in_progress");
+  });
+
+  it("counts a run week on its time too in a month of both, the same on Home and in the planner", () => {
+    // The km fall short, the time doesn't.
+    const run = sum([wo(1, { distanceKm: 10, durationMin: 50 }), wo(3, { distanceKm: 10, durationMin: 50 })], [act(1, "running", 50, 7000), act(3, "running", 45, 6500)], "2026-11-30");
+    expect(run.status).toBe("behind");
+    const weeks = [judged(ws(), rides()), run];
+    const home = mixedMonth(weeks.map((w) => ({ ...w, sportWeek: w.sportWeek ?? sportWeek(w, REFS, "2026-11-30") })), true, "2026-11-30");
+    const plan = sportMonth(weeks, REFS, "2026-11-30", true);
+    expect([plan.status, plan.reasons]).toEqual(["on_track", []]);
+    expect(home.status).toBe(plan.status);
   });
 
   it("leaves a run week's verdict alone", () => {

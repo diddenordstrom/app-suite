@@ -119,6 +119,19 @@ describe("a source or a type that changes", () => {
     expect(listPowerEfforts(db, 1, "bike")).toEqual([]);
   });
 
+  it("does so with cycling off too, so they aren't back when it is turned on again", async () => {
+    const { db } = await setup(["bike"]);
+    let typeKey = "cycling";
+    const garmin = source("garmin", () => [activity("garmin:1", typeKey)], () => rideFit());
+    await sync(db, garmin);
+    ensureBikeEfforts(db, 1);
+    turn(db, []);
+    typeKey = "hiking";
+    await sync(db, garmin);
+    turn(db, ["bike"]);
+    expect(listPowerEfforts(db, 1, "bike")).toEqual([]);
+  });
+
   it("counts a try only when the file is the trouble, not when the source is down", async () => {
     const { db } = await setup(["bike"]);
     let down: Error | null = Object.assign(new Error("HTTP 503"), { status: 503 }), asked = 0;

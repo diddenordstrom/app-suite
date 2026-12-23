@@ -100,7 +100,7 @@ export function sportMonth(weeks: WeekSummary[], refs: PlanRefs, today: ISODate,
   }
   const sum = (k: "doneS" | "soFarS" | "weekS" | "sessionsDone" | "sessionsSoFar" | "sessionsWeek") => all.reduce((a, w) => a + w[k], 0);
   const doneS = sum("doneS"), soFarS = sum("soFarS"), weekS = sum("weekS");
-  const behind = weeks.filter((w) => mixedStatus(w, today) === "behind").length;
+  const behind = weeks.filter((w, i) => mixedStatus({ ...w, sportWeek: all[i] }, today) === "behind").length;
   const ratio = weekS ? doneS / weekS : 0;
   const status = !weekS ? null : ratio > 1 + OVERREACH ? "overreaching"
     : finished ? (ratio >= 1 - TOLERANCE || (ratio >= 0.7 && behind <= 1) ? "on_track" : "behind")
