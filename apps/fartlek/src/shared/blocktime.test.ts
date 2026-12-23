@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftMinutes, goalBody, goalDraft, hourCost, shareGoal, type BlockTime, type WeekShareInput } from "./blocktime";
+import { draftMinutes, goalBody, goalDraft, hourCost, lastByHand, shareGoal, type BlockTime, type WeekShareInput } from "./blocktime";
 
 /** A block in time (docs/decisions/fartlek-triathlon.md): the goal over its weeks, what an hour costs, and the goal as it is typed. */
 const weeks = (n: number, o: Record<number, Partial<WeekShareInput>> = {}): WeekShareInput[] => Array.from({ length: n }, (_, i) => ({ set: null, lighter: false, ...o[i] }));
@@ -82,4 +82,13 @@ describe("the goal as typed", () => {
     expect(goalBody({ ...d, sports: { ...d.sports, run: "abc" } }, same)).toBeNull();
     expect(goalBody({ ...d, sports: { ...d.sports, run: "" } }, same)).toMatchObject({ goalSports: { swim: 1200, bike: 2520 } });
   });
+});
+
+it("the latest block that says its kind decides which way a new one opens", () => {
+  const b = (startWeek: string, o: { goalKm?: number; time?: object; key?: number } = {}) => ({ startWeek, goalKm: o.goalKm ?? null, summary: { ...(o.time ? { time: o.time } : {}), key: { total: o.key ?? 0 }, volume: { totalKm: 0 } } });
+  const hand = b("2027-03-01", { time: {} }), empty = b("2027-05-03");
+  expect(lastByHand([hand, empty])).toBe(true);
+  expect(lastByHand([hand, b("2027-04-05", { key: 6 }), empty])).toBe(false);
+  expect(lastByHand([b("2027-04-05", { goalKm: 200 }), hand])).toBe(false);
+  expect(lastByHand([])).toBe(false);
 });

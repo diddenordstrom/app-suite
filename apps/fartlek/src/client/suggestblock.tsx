@@ -2,7 +2,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PhaseWarningsNote, RacePaceCard, RacePaceNote } from "./racepace";
 import { phaseWarnings, type RacePaceView } from "@/shared/racephase";
-import { api, useFreshApi } from "./http";
+import { api, useApi, useFreshApi } from "./http";
+import type { BlocksData } from "./types";
+import { lastByHand } from "@/shared/blocktime";
 import { ReplacedBricks } from "./plansport";
 import { t, tn, WEEKDAY_LONG } from "./i18n";
 import { useFmt, useSettings } from "./prefs";
@@ -70,7 +72,7 @@ const rhythmsOf = (style: StyleId): { r: Rhythm; build: number }[] => styleById(
 const buildOf = (r: Rhythm) => (r === "form" ? FORM_BLOCK_WEEKS - 1 : Number(r.split(":")[0]));
 type Mode = "suggest" | "own";
 
-export function CreateBlockDialog({ hand = false, onClose, onApplied, onCreated }: { /** Open on "Planera själv": the runner's latest block was planned by hand. */ hand?: boolean; onClose: () => void; onApplied: (a: BlockApplied) => void; /** A block planned by hand: no sessions, so nothing to undo. */ onCreated: (id: number) => void }) {
+export function CreateBlockDialog({ onClose, onApplied, onCreated }: { onClose: () => void; onApplied: (a: BlockApplied) => void; /** A block planned by hand: no sessions, so nothing to undo. */ onCreated: (id: number) => void }) {
   // A careful runner (the start wizard's profile) starts from 2:1.
   const { settings: prefs } = useSettings();
   const [rhythm, setRhythm] = useState<Rhythm>(styleById(prefs.style).rhythm.buildWeeks === 0 ? "form" : prefs.approach !== "normal" ? "2:1" : "3:1");
@@ -83,7 +85,10 @@ export function CreateBlockDialog({ hand = false, onClose, onApplied, onCreated 
   // `rev` makes a new request after a run day was added, so the block is simulated again with it.
   const [rev, setRev] = useState(0);
   // The goal comes first; "start" is the Adjust page (rhythm, name, start week, who builds the weeks), reached from the editor.
-  const [byHand, setByHand] = useState(hand && prefs.sports.length > 0);
+  // With more sports on it opens on the kind the latest block was, until the runner chooses.
+  const more = prefs.sports.length > 0, mine = useApi<BlocksData>(more ? "/blocks" : null).data;
+  const [chosen, setByHand] = useState<boolean | null>(null);
+  const byHand = chosen ?? (more && !!mine && lastByHand(mine.blocks));
   const [step, setStep] = useState<"goal" | "start" | "extra" | "sim" | "days" | "edit">("goal");
   const [goal, setGoal] = useState<Goal | null>(null);
   // Remembered from the first answer: asking for "no race" drops the race from the data.

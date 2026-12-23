@@ -33,7 +33,6 @@ import { DaySum, SlotChips, slotName, useDayLoad, usePlanRefs } from "../slot";
 import type { Slot } from "@/shared/slot";
 import type { PlannedLoadInput } from "@/shared/load";
 import { stridesOf } from "@/shared/steps";
-import { goalMinutes } from "@/shared/blocktime";
 import { disciplineOf, effortOf, isRunRace, workoutDiscipline } from "@/shared/sports";
 import { mixedStatus } from "@/shared/triday";
 import { kmIn, SportForm, type SessionDraft } from "../sportform";
@@ -221,7 +220,7 @@ export function Plan() {
           onApplied={(a) => { setApplied({ ...a, weekStart: dialog.weekStart }); setDialog(null); void reload(); }} />
       )}
       {dialog?.kind === "suggestBlock" && (
-        <CreateBlockDialog hand={lastByHand(data)} onClose={() => setDialog(null)}
+        <CreateBlockDialog onClose={() => setDialog(null)}
           onApplied={(a) => { setBlockApplied(a); setDialog(null); setSelectBlock(a.id); setView("block"); setBlockKey((k) => k + 1); void reload(); }}
           onCreated={(id) => { setDialog(null); setSelectBlock(id); setView("block"); setBlockKey((k) => k + 1); void reload(); }} />
       )}
@@ -230,20 +229,6 @@ export function Plan() {
       {parted && <UndoToast onUndo={() => void undoParted()}>{t(parted.gone ? "tri.planner.partedGone" : "tri.planner.parted", { first: workoutName(parted.pair.first), second: workoutName(parted.pair.second) })}</UndoToast>}
     </div>
   );
-}
-
-/**
- * Whether the latest block that says what kind it is was planned by hand: a goal in hours, or none and weeks that hold rides or
- * swims. A goal in km is a run block; one without a goal whose weeks aren't loaded says nothing, so the one before it answers.
- */
-function lastByHand(data: PlanData | null | undefined): boolean {
-  const kinds = (data?.blocks ?? []).slice().sort((x, y) => y.startWeek.localeCompare(x.startWeek)).map((b) => {
-    if (b.goalKm != null) return false;
-    if (goalMinutes(b) != null) return true;
-    const weeks = data!.weeks.filter((w) => w.weekStart >= b.startWeek && w.weekStart <= addDays(b.startWeek, 7 * (b.weeks - 1)));
-    return weeks.length ? weeks.some((w) => w.sportWeek) : null;
-  });
-  return kinds.find((k) => k != null) ?? false;
 }
 
 function UndoToast({ onUndo, children }: { onUndo: () => void; children: ReactNode }) {

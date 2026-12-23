@@ -18,6 +18,18 @@ export function goalMinutes(b: Pick<Block, "goalMin" | "goalSports">): number | 
   return sum || null;
 }
 
+/**
+ * Whether the latest block that says what kind it is was planned by hand, in time. A goal in km, or key runs without anything else,
+ * is a run block; one with neither goal nor sessions says nothing, so the one before it answers.
+ */
+export function lastByHand(blocks: (Pick<Block, "startWeek" | "goalKm"> & { summary: { time?: unknown; key: { total: number }; volume: { totalKm: number } } })[]): boolean {
+  for (const b of blocks.slice().sort((x, y) => y.startWeek.localeCompare(x.startWeek))) {
+    if (b.summary.time) return true;
+    if (b.goalKm != null || b.summary.key.total || b.summary.volume.totalKm) return false;
+  }
+  return false;
+}
+
 /* ---------- The goal shared out over the weeks ---------- */
 
 export interface WeekShareInput { /** The runner's own minutes for the week. */ set: number | null; /** The runner marked it as lighter. */ lighter: boolean; /** The week is over. */ past?: boolean }
