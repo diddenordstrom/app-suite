@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { triSports } from "../shared/types";
 import type { AuthEnv, AuthUser, McpTool } from "@homelab/server-kit";
 import type { Config } from "./config";
 import type { Db } from "./db";
@@ -69,7 +70,7 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
     },
     {
       name: "get_activity",
-      description: "One activity in detail: laps, heart-rate histogram, planned session and how the steps went, `reserve` (the lowest share left of the reserve above critical speed or power, null when barely used), log and pain notes, and the weather during it when the weather add-on is on (model values from Open-Meteo: °C, m/s, wind direction it comes from, mm; samples every 10 min). The second-by-second series is left out unless include_series is true. A ride or swim also has `detailStatus` and `detailError` (whether the watch file was read), watts (`activity.avgPower`, `normPower`, per lap `maxPower`), `avgCadence` (rpm on a ride), and for a swim `activity.swimS` (time swum, without rests), `poolM`, `laps[].activeLengths` and `stroke`, and `swim`, a summary of the lengths.",
+      description: "One activity in detail: laps, heart-rate histogram, planned session and how the steps went, `reserve` (the lowest share left of the reserve above critical speed or power, null when barely used), log and pain notes, and the weather during it when the weather add-on is on (model values from Open-Meteo: °C, m/s, wind direction it comes from, mm; samples every 10 min). The second-by-second series is left out unless include_series is true. A ride or swim also has `detailStatus` and `detailError` (whether the watch file was read), watts (`activity.avgPower`, `normPower`, per lap `maxPower`), `avgCadence` (rpm on a ride), and for a swim `activity.swimS` (time swum, without rests), `poolM`, `laps[].activeLengths` and `stroke`, and `swim`, a summary of the lengths. A swimrun, while swimrun is picked, has `activity.segments`: each stretch on foot, in the water and changing over, in order; its load is each stretch's own, added up.",
       inputSchema: schema({ id: str("The activity id from list_activities"), include_series: { type: "boolean" } }, ["id"]),
       run: async (u, a) => {
         const d = await get(u, `/activities/${encodeURIComponent(String(a.id))}`) as Record<string, unknown>;
@@ -101,7 +102,7 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
     },
     {
       name: "get_races",
-      description: "Planned and past races, and the results with what they predict. A triathlon (`kind:\"tri\"`) has `legs` (metres, goal and result seconds, transitions) and no prediction.",
+      description: "Planned and past races, and the results with what they predict. A triathlon (`kind:\"tri\"`) has `legs` (metres, goal and result seconds, transitions) and no prediction, and neither has a swimrun (`kind:\"swimrun\"`), which has `course` (its legs, run or swim, in metres).",
       inputSchema: schema(),
       run: async (u) => ({ races: await get(u, "/races"), results: await get(u, "/races/results"), predictions: await get(u, "/races/predictions") }),
     },
@@ -122,11 +123,11 @@ export function mcpTools(db: Db, config: Config, services: Services): McpTool[] 
     },
     {
       name: "get_profile",
-      description: "The runner's settings: run days, heart-rate zones and max heart rate, easy band, and the threshold pace history. With bike or swim turned on, `sports` has each one's FTP or CSS (seconds per 100 m), threshold heart rate, history and zones.",
+      description: "The runner's settings: run days, heart-rate zones and max heart rate, easy band, and the threshold pace history. `settings.sports` is what the runner picked beside running (bike, swim, swimrun, tri). With bike or swim among them, `sports` has each one's FTP or CSS (seconds per 100 m), threshold heart rate, history and zones.",
       inputSchema: schema(),
       run: async (u) => {
         const settings = await get(u, "/settings") as Settings;
-        const sports = await Promise.all(settings.sports.map((s) => get(u, `/sports/${s}`)));
+        const sports = await Promise.all(triSports(settings.sports).map((s) => get(u, `/sports/${s}`)));
         return { settings, thresholds: await get(u, "/thresholds"), ...(sports.length ? { sports } : {}) };
       },
     },

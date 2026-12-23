@@ -28,7 +28,7 @@ const TEXT = {
     verdict: { fine: "kör på!", trim: "ta det lite lugnare", backOff: "dra ner", stop: "vila" },
     tri: { bike: "cykel", swim: "sim" }, effort: { easy: "lugnt", long: "långpass", threshold: "tröskel", intervals: "intervaller" }, brick: " (brick)",
     type: { easy: "lugnt", long: "långpass", threshold: "tröskel", intervals: "intervaller", race: "lopp", fartlek: "fartlek", cross: "alternativträning", strength: "gym", rest: "vila" },
-    sport: { swim: "simning", bike: "cykling", elliptical: "crosstrainer", row: "rodd", ski: "längdskidor", yoga: "yoga", other: "alternativträning" },
+    sport: { swim: "simning", bike: "cykling", elliptical: "crosstrainer", row: "rodd", ski: "längdskidor", yoga: "yoga", swimrun: "swimrun", other: "alternativträning" },
   },
   en: {
     title: "Today: {sessions}", rest: "Rest day", and: " + ",
@@ -37,7 +37,7 @@ const TEXT = {
     verdict: { fine: "go for it!", trim: "take it a bit easier", backOff: "back off", stop: "rest" },
     tri: { bike: "bike", swim: "swim" }, effort: { easy: "easy", long: "long", threshold: "threshold", intervals: "intervals" }, brick: " (brick)",
     type: { easy: "easy", long: "long run", threshold: "threshold", intervals: "intervals", race: "race", fartlek: "fartlek", cross: "cross-train", strength: "gym", rest: "rest" },
-    sport: { swim: "swim", bike: "bike", elliptical: "elliptical", row: "row", ski: "ski", yoga: "yoga", other: "cross-train" },
+    sport: { swim: "swim", bike: "bike", elliptical: "elliptical", row: "row", ski: "ski", yoga: "yoga", swimrun: "swimrun", other: "cross-train" },
   },
 } as const;
 

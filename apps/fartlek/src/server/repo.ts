@@ -1,4 +1,5 @@
 import { liveBricks } from "../shared/brick";
+import { readCourse } from "../shared/swimrun";
 import { isSlot } from "../shared/slot";
 import type { AwayKind, AwayPeriod } from "../shared/away";
 import type { PauseReason } from "../shared/pause";
@@ -7,15 +8,14 @@ import { and, asc, desc, eq, gte, like, lte, sql } from "drizzle-orm";
 import type { Db } from "./db";
 import * as t from "./db/schema";
 import {
-  CROSS_SPORTS, DEFAULT_SETTINGS, EFFORTS, GYM_MINS, isTriSport, LEVELS, NO_SPORT_ZONES, parsePower, parseSportZones, SWIM_STROKES, TRI_SPORTS,
+  CROSS_SPORTS, DEFAULT_SETTINGS, EFFORTS, GYM_MINS, isTriSport, LEVELS, NO_SPORT_ZONES, parsePower, parseSportZones, SWIM_STROKES,
   type Level, type Activity, type CrossDay, type CrossSport, type Checkin, type Effort, type Lap, type LapTrigger, type PainEntry, type Block, type BlockKind, type Race, type RaceLegs,
-  type BodyWeight, type PaceZoneBounds, type Settings, type SportThreshold, type StyleId, type Stream, type SwimDetail, type SwimStroke, type Threshold, type TriSport, type Wellness, type Workout, type WorkoutStatus, type WorkoutType, type ZoneBounds,
-} from "../shared/types";
+  type BodyWeight, type PaceZoneBounds, type Settings, type SportThreshold, type StyleId, type Stream, type SwimDetail, type SwimStroke, type Threshold, type TriSport, type Wellness, type Workout, type WorkoutStatus, type WorkoutType, type ZoneBounds, isSwimrunType, withNeeds, SPORT_CHOICES, type Segment, type RaceCourse } from "../shared/types";
 import type { WeekTarget } from "../shared/compliance";
 import { localDate, type ISODate } from "../shared/dates";
 import { EMPTY_LOG, type ActivityLog } from "../shared/activitylog";
 import { sportOf } from "../shared/load";
-import { disciplineOf, isRunRace } from "../shared/sports";
+import { disciplineOf, isRunRace, isSwimrun } from "../shared/sports";
 import { readSteps } from "../shared/steps";
 import { parseTuning, withTuning, type TuningOverrides } from "../shared/tuning";
 import { styleById, withStyle } from "../shared/style";
@@ -62,7 +62,7 @@ export function getSettings(db: Db, userId: number): Settings {
     approach: r.approach === "careful" || r.approach === "veryCareful" ? r.approach : "normal",
     repsByKm: r.repsByKm,
     style: styleById(r.style).id as StyleId,
-    sports: TRI_SPORTS.filter((s) => r.sports.split(",").includes(s)),
+    sports: withNeeds(SPORT_CHOICES.filter((s) => r.sports.split(",").includes(s))),
     sportZones: parseSportZones(readJson(r.sportZones)) ?? NO_SPORT_ZONES,
   };
 }
@@ -98,7 +98,8 @@ export const tuned = <T>(db: Db, userId: number, fn: () => T): T => {
 };
 
 type ActivityRow = typeof t.activities.$inferSelect;
-export function toActivity(r: ActivityRow): Activity {
+/** `swimrun`: whether swimrun is picked. Only then are a swimrun's stretches handed out; without them it is counted as one whole, as before. */
+export function toActivity(r: ActivityRow, swimrun = false): Activity {
   const z = [r.zone1, r.zone2, r.zone3, r.zone4, r.zone5];
   return {
     id: r.id, name: r.name, typeKey: r.typeKey, startTimeLocal: r.startTimeLocal, date: r.date,
@@ -107,8 +108,35 @@ export function toActivity(r: ActivityRow): Activity {
     isRun: r.isRun, thresholdFlag: r.thresholdFlag, hasDetail: r.detailStatus === "done", gapRatio: r.gapRatio,
     avgPower: r.avgPower, normPower: r.normPower,
     ...(r.swimS != null ? { swimS: r.swimS } : {}), ...(r.poolM != null ? { poolM: r.poolM } : {}),
+    ...(swimrun && r.segments && isSwimrunType(r.typeKey) ? { segments: readJson<Segment[]>(r.segments) } : {}),
   };
 }
+
+const swimrunOn = (db: Db, userId: number) => getSettings(db, userId).sports.includes("swimrun");
+
+/**
+ * A source can list a swimrun both whole and leg by leg. The legs that lie inside the whole are left out, so nothing is counted
+ * twice; a whole whose own file couldn't be parted takes its stretches from them.
+ */
+function dropParts(list: Activity[]): Activity[] {
+  const wholes = list.filter((a) => isSwimrunType(a.typeKey));
+  if (!wholes.length) return list;
+  const at = (a: Activity) => Date.parse(`${a.startTimeLocal.replace(" ", "T")}Z`) / 1000;
+  const gone = new Set<string>(), filled = new Map<string, Segment[]>();
+  for (const w of wholes) {
+    const from = at(w) - PART_SLACK_S, to = at(w) + w.durationS + PART_SLACK_S;
+    const parts = list.filter((a) => { const d = disciplineOf(a.typeKey); return (d === "run" || d === "swim") && !gone.has(a.id) && at(a) >= from && at(a) + a.durationS <= to; })
+      .sort((a, b) => at(a) - at(b));
+    const both = parts.some((a) => a.isRun) && parts.some((a) => !a.isRun);
+    // Without the file's stretches and without both kinds listed, what lies inside may be something else: it stays.
+    if (!w.segments && !both) continue;
+    for (const a of parts) gone.add(a.id);
+    if (!w.segments) filled.set(w.id, parts.map((a) => ({ sport: a.isRun ? "run" : "swim", startS: Math.max(0, Math.round(at(a) - at(w))), durationS: a.durationS, distanceM: a.distanceM, avgHr: a.avgHr })));
+  }
+  return gone.size ? list.filter((a) => !gone.has(a.id)).map((a) => (filled.has(a.id) ? { ...a, segments: filled.get(a.id) } : a)) : list;
+}
+/** Clocks of the whole and its legs can be a little apart. */
+const PART_SLACK_S = 120;
 
 export function listActivities(db: Db, userId: number, opts: { from?: string; to?: string; limit?: number } = {}): Activity[] {
   const conds = [eq(t.activities.userId, userId)];
@@ -116,7 +144,8 @@ export function listActivities(db: Db, userId: number, opts: { from?: string; to
   if (opts.to) conds.push(lte(t.activities.date, opts.to));
   let q = db.select().from(t.activities).where(and(...conds)).orderBy(desc(t.activities.startTimeLocal)).$dynamic();
   if (opts.limit) q = q.limit(opts.limit);
-  return q.all().map(toActivity);
+  const on = swimrunOn(db, userId), list = q.all().map((r) => toActivity(r, on));
+  return on ? dropParts(list) : list;
 }
 
 /** The first activity's date, for "is there enough history" checks; null before any sync. */
@@ -126,7 +155,10 @@ export function firstActivityDate(db: Db, userId: number): string | null {
 
 export function getActivity(db: Db, userId: number, id: string): Activity | null {
   const r = db.select().from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).get();
-  return r ? toActivity(r) : null;
+  if (!r) return null;
+  const on = swimrunOn(db, userId);
+  // A whole swimrun is read with its day, which is where stretches listed apart are found.
+  return (on && isSwimrunType(r.typeKey) ? listActivities(db, userId, { from: r.date, to: r.date }).find((a) => a.id === id) : null) ?? toActivity(r, on);
 }
 
 type LapRow = typeof t.laps.$inferSelect;
@@ -171,7 +203,7 @@ export function getStream(db: Db, userId: number, activityId: string): Stream | 
  */
 export function saveDetail(
   db: Db, userId: number, activityId: string,
-  detail: { laps: Lap[]; stream: Stream | null; fit?: Uint8Array; swim?: SwimDetail | null }, version: number,
+  detail: { laps: Lap[]; stream: Stream | null; fit?: Uint8Array; swim?: SwimDetail | null; segments?: Segment[] | null }, version: number,
 ) {
   db.transaction((tx) => {
     tx.delete(t.laps).where(and(eq(t.laps.userId, userId), eq(t.laps.activityId, activityId))).run();
@@ -193,7 +225,8 @@ export function saveDetail(
     if (detail.swim) tx.insert(t.activityLengths).values({ userId, activityId, data: JSON.stringify(detail.swim) }).run();
     // Without lengths to go on, a time swum that came with the activity itself stays.
     const swim = detail.swim ? { poolM: detail.swim.poolM, ...(detail.swim.swimS != null ? { swimS: detail.swim.swimS } : {}) } : {};
-    tx.update(t.activities).set({ detailStatus: "done", detailError: null, detailVersion: version, effortsVersion: 0, ...swim })
+    const segments = detail.segments === undefined ? {} : { segments: detail.segments && JSON.stringify(detail.segments) };
+    tx.update(t.activities).set({ detailStatus: "done", detailError: null, detailVersion: version, effortsVersion: 0, ...swim, ...segments })
       .where(and(eq(t.activities.userId, userId), eq(t.activities.id, activityId))).run();
   });
 }
@@ -237,16 +270,19 @@ export function toWorkout(r: WorkoutRow): Workout {
     steps: readSteps(r.steps), blueprint: r.blueprint, focus: ["tempo", "fartlek", "hills", "progressive", "fastFinish", "hilly"].includes(r.focus ?? "") ? r.focus as Workout["focus"] : null,
     ...(r.treadmill && r.focus === "hills" ? { treadmill: true } : {}),
     slot: isSlot(r.slot) ? r.slot : null,
-    // Only a ride or a swim has an effort; both are left out when unset, so a runner's sessions read as they always did.
-    ...(r.type === "cross" && isTriSport(r.sport) && (EFFORTS as readonly unknown[]).includes(r.effort) ? { effort: r.effort as Effort } : {}),
+    // Only a ride, a swim or a swimrun has an effort; both are left out when unset, so a runner's sessions read as they always did.
+    ...(r.type === "cross" && (isTriSport(r.sport) || r.sport === "swimrun") && (EFFORTS as readonly unknown[]).includes(r.effort) ? { effort: r.effort as Effort } : {}),
+    ...(r.type === "cross" && r.sport === "swimrun" && r.course ? { course: readCourse(readJson(r.course)) } : {}),
     ...(r.brickOf != null ? { brickOf: r.brickOf } : {}),
   };
 }
 
 /** Planned sessions in [from, to]. A brick link that no longer holds is left out here, so nothing that reads the plan has to check it. */
 export function listWorkouts(db: Db, userId: number, from: string, to: string): Workout[] {
-  return liveBricks(db.select().from(t.workouts).where(and(eq(t.workouts.userId, userId), gte(t.workouts.date, from), lte(t.workouts.date, to)))
-    .orderBy(asc(t.workouts.date), asc(t.workouts.id)).all().map(toWorkout));
+  const list = db.select().from(t.workouts).where(and(eq(t.workouts.userId, userId), gte(t.workouts.date, from), lte(t.workouts.date, to)))
+    .orderBy(asc(t.workouts.date), asc(t.workouts.id)).all().map(toWorkout);
+  const split = list.some(isSwimrun) && swimrunOn(db, userId);
+  return liveBricks(split ? list.map((w) => (isSwimrun(w) ? { ...w, split: true as const } : w)) : list);
 }
 
 export function getTargets(db: Db, userId: number, from: string, to: string): Map<string, WeekTarget> {
@@ -275,10 +311,11 @@ export function listRaces(db: Db, userId: number): Race[] {
   return db.select().from(t.races).where(eq(t.races.userId, userId)).orderBy(asc(t.races.date)).all()
     .map((r) => ({ id: r.id, name: r.name, date: r.date, distanceKm: r.distanceKm, goalSeconds: r.goalSeconds, priority: r.priority as Race["priority"], resultSeconds: r.resultSeconds, activityId: r.activityId,
       mpSec: r.mpSec, hmpSec: r.hmpSec, paceSource: r.paceSource, paceLockedOn: r.paceLockedOn, peakKm: r.peakKm,
-      ...(r.kind === "tri" ? { kind: "tri" as const, legs: readJson<RaceLegs>(r.legs) } : {}) }));
+      ...(r.kind === "tri" ? { kind: "tri" as const, legs: readJson<RaceLegs>(r.legs) } : {}),
+      ...(r.kind === "swimrun" ? { kind: "swimrun" as const, course: readJson<RaceCourse>(r.legs) } : {}) }));
 }
 
-/** The races everything about running reads: a triathlon is on the list, never in the engine. */
+/** The races everything about running reads: a triathlon or a swimrun is on the list, never in the engine. */
 export const listRunRaces = (db: Db, userId: number): Race[] => listRaces(db, userId).filter(isRunRace);
 
 export function listBlocks(db: Db, userId: number): Block[] {
@@ -442,7 +479,7 @@ export function hasWatchData(db: Db, userId: number): boolean {
 export function manualTwin(db: Db, userId: number, date: ISODate, typeKey: string, isRun: boolean) {
   // Swimming has a discipline of its own once a sport is on: under `sportOf` it shares "other" with rowing and the like.
   const apart = getSettings(db, userId).sports.length > 0;
-  const of = (key: string, run: boolean) => (run ? "run" : (apart ? disciplineOf(key) : null) ?? sportOf(key));
+  const of = (key: string, run: boolean) => (run ? "run" : isSwimrunType(key) ? "swimrun" : (apart ? disciplineOf(key) : null) ?? sportOf(key));
   return db.select().from(t.activities)
     .where(and(eq(t.activities.userId, userId), eq(t.activities.date, date), like(t.activities.id, `${MANUAL_PREFIX}%`)))
     .orderBy(asc(t.activities.startTimeLocal)).all()

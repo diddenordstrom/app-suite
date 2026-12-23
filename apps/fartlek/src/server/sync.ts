@@ -6,7 +6,7 @@ import { createCipher } from "@homelab/server-kit";
 import { applyDefaultShoe } from "./shoes";
 import { getFit, getSettings, isManualId, manualTwin, renameActivity, saveDetail } from "./repo";
 import { addDays, localDate, todayIn, type ISODate } from "../shared/dates";
-import { isRunType, type TriSport } from "../shared/types";
+import { isRunType, isSwimrunType, type SportChoice, type TriSport } from "../shared/types";
 import { disciplineOf } from "../shared/sports";
 import { createGarminProvider, type TokenRelay } from "./providers/garmin";
 import { createIntervalsProvider } from "./providers/intervalsicu";
@@ -58,19 +58,25 @@ export function isPassing(e: unknown): boolean {
 const triedBy = (provider: Provider, error: string | null) => !!error?.startsWith(`${provider.name}: `);
 
 /**
- * Rides and swims whose detail is wanted, of the sports that are on. Those from before a sport was turned on are marked "na" and
+ * Rides, swims and swimruns whose detail is wanted, of the sports that are picked (and, with swimrun, a multisport whole whose
+ * file is the only thing that says whether it is one). Those from before a sport was turned on are marked "na" and
  * count as missing from then on, without anything being written when the switch is flipped. New ones first, then the history;
  * within each those never tried, then the failed ones. Failed tries are counted below zero in `detailVersion`, which means nothing
  * else until a detail is stored.
  */
-function pendingTri(db: Db, userId: number, provider: Provider, sports: TriSport[], today: ISODate, added: Set<string>): { id: string; refresh: boolean }[] {
+function pendingTri(db: Db, userId: number, provider: Provider, sports: SportChoice[], today: ISODate, added: Set<string>): { id: string; refresh: boolean }[] {
   if (!sports.length) return [];
   const newFrom = addDays(today, -NEW_DETAIL_DAYS);
   const rows = db.select({ id: t.activities.id, typeKey: t.activities.typeKey, date: t.activities.date, status: t.activities.detailStatus, version: t.activities.detailVersion, error: t.activities.detailError }).from(t.activities)
     .where(and(eq(t.activities.userId, userId), eq(t.activities.isRun, false), or(ne(t.activities.detailStatus, "done"), lt(t.activities.detailVersion, DETAIL_VERSION))))
     .orderBy(desc(t.activities.startTimeLocal)).all();
   const rank = (r: (typeof rows)[number]) => (added.has(r.id) || r.date >= newFrom ? 0 : 2) + (r.version < 0 || r.status === "failed" ? 1 : 0);
-  return rows.filter((r) => { const s = triOf(r.typeKey); return s && sports.includes(s) && (r.version > -DETAIL_TRIES || !triedBy(provider, r.error)) && canFetch(db, userId, provider, r.id); })
+  const wanted = (r: { typeKey: string; version: number }) => {
+    const s = triOf(r.typeKey);
+    if (s) return sports.includes(s);
+    return sports.includes("swimrun") && (isSwimrunType(r.typeKey) || (r.typeKey === "multi_sport" && r.version <= 0));
+  };
+  return rows.filter((r) => { return wanted(r) && (r.version > -DETAIL_TRIES || !triedBy(provider, r.error)) && canFetch(db, userId, provider, r.id); })
     .map((r) => ({ id: r.id, refresh: r.status === "done", rank: rank(r) })).sort((a, b) => a.rank - b.rank)
     .map(({ id, refresh }) => ({ id, refresh }));
 }
@@ -151,9 +157,11 @@ export async function syncProvider(
 ): Promise<SyncResult> {
   const res: SyncResult = { added: 0, newRuns: [], updated: 0, details: 0, detailFailed: 0, moreDetails: 0, wellnessDays: 0 };
   const maxPages = opts.maxPages ?? 40;
-  const { sports } = getSettings(db, userId);
+  const { sports } = getSettings(db, userId), swimrun = sports.includes("swimrun");
   const on = (typeKey: string) => { const s = triOf(typeKey); return !!s && sports.includes(s); };
-  const statusOf = (r: { isRun: boolean; typeKey: string }) => (r.isRun || on(r.typeKey) ? "none" : "na");
+  const statusOf = (r: { isRun: boolean; typeKey: string }) => (r.isRun || on(r.typeKey) || (swimrun && isSwimrunType(r.typeKey)) ? "none" : "na");
+  /** Read on their own list (`pendingTri`), never as a run's detail. */
+  const apart = (typeKey: string) => !!triOf(typeKey) || isSwimrunType(typeKey) || typeKey === "multi_sport";
   const added = new Set<string>();
 
   for (let page = 0; page < maxPages; page++) {
@@ -166,8 +174,12 @@ export async function syncProvider(
       const swum = a.swimTime && on(row.typeKey) ? a.swimTime : null;
       if (swum) row.durationS = swum.wholeS;
       const existing = db.select().from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).get();
+      // A multisport whole that its file showed to be a swimrun stays one.
+      if (existing && isSwimrunType(existing.typeKey) && row.typeKey === "multi_sport") row.typeKey = existing.typeKey;
       if (!existing) {
-        const twin = startTwin(db, userId, row.startTimeLocal, row.typeKey);
+        const found = startTwin(db, userId, row.startTimeLocal, row.typeKey);
+        // A swimrun's first leg starts when the whole does: it is a part of it and not a copy.
+        const twin = found && swimrun && isSwimrunType(row.typeKey) && !isSwimrunType(found.typeKey) && found.typeKey !== "multi_sport" ? null : found;
         const synced = (id: string) => id.startsWith("garmin:");
         const manual = manualTwin(db, userId, row.date, row.typeKey, row.isRun);
         if (manual) {
@@ -202,7 +214,8 @@ export async function syncProvider(
         // Typed as another sport at the source: a stored detail was read as the old one (cadence, power), so it is read again.
         // With the sport off it is only marked, and read again if the sport is ever turned on.
         const reread = existing.detailStatus === "done" && disciplineOf(existing.typeKey) !== disciplineOf(row.typeKey) && (triOf(existing.typeKey) != null || triOf(row.typeKey) != null);
-        db.update(t.activities).set(reread ? { ...row, detailVersion: 0, swimS: null, poolM: null } : row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
+        const nowSwimrun = swimrun && isSwimrunType(row.typeKey) && !isSwimrunType(existing.typeKey);
+        db.update(t.activities).set(reread ? { ...row, detailVersion: 0, swimS: null, poolM: null } : nowSwimrun ? { ...row, detailStatus: "none", detailVersion: 0 } : row).where(and(eq(t.activities.userId, userId), eq(t.activities.id, a.id))).run();
         // Its bests were set as another sport. A ride's or a swim's go with the sport off too: nothing would clear them later.
         if (reread && (triOf(existing.typeKey) != null || on(row.typeKey))) for (const tbl of [t.bestEfforts, t.powerEfforts, t.hrEfforts, t.distanceEfforts]) db.delete(tbl).where(and(eq(tbl.userId, userId), eq(tbl.activityId, a.id))).run();
         res.updated++;
@@ -215,17 +228,25 @@ export async function syncProvider(
   // Missing details first, then ones stored by an older parser.
   const missing = db.select({ id: t.activities.id, typeKey: t.activities.typeKey }).from(t.activities)
     .where(and(eq(t.activities.userId, userId), eq(t.activities.detailStatus, "none")))
-    .orderBy(desc(t.activities.startTimeLocal)).all().filter((r) => !triOf(r.typeKey));
+    .orderBy(desc(t.activities.startTimeLocal)).all().filter((r) => !apart(r.typeKey));
   const outdated = db.select({ id: t.activities.id, typeKey: t.activities.typeKey }).from(t.activities)
     .where(and(eq(t.activities.userId, userId), eq(t.activities.detailStatus, "done"), lt(t.activities.detailVersion, DETAIL_VERSION)))
-    .orderBy(desc(t.activities.startTimeLocal)).all().filter((r) => !triOf(r.typeKey));
+    .orderBy(desc(t.activities.startTimeLocal)).all().filter((r) => !apart(r.typeKey));
   const tri = pendingTri(db, userId, provider, sports, opts.today, added), isTri = new Set(tri.map((r) => r.id));
   const pending = [...missing.map((r) => ({ id: r.id, refresh: false })), ...outdated.map((r) => ({ id: r.id, refresh: true })), ...tri];
   const batch = pending.slice(0, opts.maxDetails ?? 25);
   res.moreDetails = pending.length - batch.length;
   for (const { id, refresh } of batch) {
     try {
-      saveDetail(db, userId, id, await loadDetail(db, userId, provider, id), DETAIL_VERSION);
+      const whole = isTri.has(id) && db.select({ k: t.activities.typeKey }).from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).get()?.k === "multi_sport";
+      const detail = await loadDetail(db, userId, provider, id);
+      if (whole && detail.segments === undefined) {
+        // Not a swimrun: its legs are listed beside it, and it isn't looked at again.
+        db.update(t.activities).set({ detailStatus: "na", detailVersion: DETAIL_VERSION }).where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).run();
+        continue;
+      }
+      saveDetail(db, userId, id, detail, DETAIL_VERSION);
+      if (whole) db.update(t.activities).set({ typeKey: "swimrun" }).where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).run();
       res.details++;
     } catch (e) {
       const detailError = `${isTri.has(id) ? `${provider.name}: ` : ""}${(e as Error).message}`.slice(0, 300);

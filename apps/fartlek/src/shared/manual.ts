@@ -7,5 +7,5 @@ export type ManualSport = (typeof MANUAL_SPORTS)[number];
 /** The watch activity type a hand-logged session is stored as, so the rest of Fartlek reads it like a synced one. */
 export const MANUAL_TYPE_KEYS: Record<ManualSport, string> = {
   run: "running", swim: "lap_swimming", bike: "cycling", elliptical: "elliptical", row: "indoor_rowing",
-  ski: "cross_country_skiing", yoga: "yoga", other: "other", strength: "strength_training",
+  ski: "cross_country_skiing", yoga: "yoga", swimrun: "swimrun", other: "other", strength: "strength_training",
 };

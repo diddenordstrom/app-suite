@@ -4,11 +4,14 @@ import * as t from "./db/schema";
 import * as repo from "./repo";
 import { localDate, type ISODate } from "../shared/dates";
 import { disciplineOf } from "../shared/sports";
+import { isSwimrunType } from "../shared/types";
 import type { FitHint } from "./providers/types";
 
 /** What an activity's FIT file is read as (`parseFit`): its sport and start, so a triathlon's file gives each leg its own part. Null for other sports, whose files are read as before. */
 export function fitHintOf(db: Db, userId: number, id: string): FitHint | null {
   const a = db.select({ typeKey: t.activities.typeKey, startLocal: t.activities.startTimeLocal }).from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).get();
+  const swimrun = a && repo.getSettings(db, userId).sports.includes("swimrun") ? (isSwimrunType(a.typeKey) ? "listed" : isWhole(a.typeKey) ? "maybe" : null) : null;
+  if (swimrun) return { swimrun, startLocal: a!.startLocal };
   const sport = a ? disciplineOf(a.typeKey) : null;
   return a && sport ? { sport, startLocal: a.startLocal } : null;
 }

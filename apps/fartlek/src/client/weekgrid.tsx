@@ -8,7 +8,7 @@ import { TypeIcon } from "./typeicon";
 import { WeekDaysEditor, weekDaysValid, weekOrder, type WeekDays } from "./weekdays";
 import { fmtHours } from "@/shared/format";
 import { weekGrid } from "@/shared/sportsettings";
-import type { Settings } from "@/shared/types";
+import { triSports, type Settings } from "@/shared/types";
 
 const list = (days: number[]) => {
   const s = new Intl.ListFormat(locale, { type: "conjunction" }).format(days.map((d) => WEEKDAY_LONG[d]));
@@ -17,14 +17,14 @@ const list = (days: number[]) => {
 
 /** What the week adds up to beside running, and which days hold more than one session. */
 export function weekSentence(v: WeekDays, sports: Settings["sports"], order: number[]): string {
-  const g = weekGrid(v, sports);
+  const g = weekGrid(v, triSports(sports));
   const of = (key: "two" | "three" | "many", is: (n: number) => boolean) => { const d = order.filter((x) => is(g.perDay[x])); return d.length ? [tn(`tri.settings.week.${key}`, d.length, { days: list(d) })] : []; };
   return [g.otherMin ? t("tri.settings.week.sum", { time: fmtHours(g.otherMin * 60) }) : t("tri.settings.week.onlyRun"), ...of("two", (n) => n === 2), ...of("three", (n) => n === 3), ...of("many", (n) => n > 3)].join(" ");
 }
 
 /** The whole week in one grid: sports over days, minutes in each cell and running as its icons. */
 function Grid({ v, sports, order }: { v: WeekDays; sports: Settings["sports"]; order: number[] }) {
-  const g = weekGrid(v, sports);
+  const g = weekGrid(v, triSports(sports));
   const cell = "h-[30px] rounded-md p-0 text-center text-xs font-semibold tabular-nums";
   const none = <td className={cn(cell, "bg-muted/55")}><span className="sr-only">–</span></td>;
   return (
@@ -79,7 +79,7 @@ export function WeekCard() {
       <WeekDaysEditor value={v} onChange={setV} weekStart={settings.weekStart} part="other" />
       <p className="flex flex-wrap items-center gap-x-4 text-[13px] text-muted-foreground">
         {t("tri.settings.week.edit")}
-        {(["run", ...settings.sports] as const).map((s) => <Link key={s} to={`/settings/${s === "run" ? "running" : s}`} className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">{sportName(s)}</Link>)}
+        {(["run", ...triSports(settings.sports)] as const).map((s) => <Link key={s} to={`/settings/${s === "run" ? "running" : s}`} className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">{sportName(s)}</Link>)}
       </p>
       <div className="flex items-center gap-3">
         <BusyButton busy={busy} className="h-11" disabled={!weekDaysValid(v)} onClick={() => void save(v)}>{t("common.save")}</BusyButton>

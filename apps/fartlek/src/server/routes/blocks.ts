@@ -1,9 +1,10 @@
 import { and, eq, gt, gte, lte, sql } from "drizzle-orm";
+import { segmentSums } from "../../shared/swimrun";
 import type { Db } from "../db";
 import * as t from "../db/schema";
 import * as repo from "../repo";
 import { injuryNow, phaseRace } from "../racephase";
-import { ctxFor, loadOf, loadSeries, openToday, planRefsOn, weekSummariesWithHistory, type Ctx } from "../analysis";
+import { ctxFor, loadOf, swimrunLoadOf, loadSeries, openToday, planRefsOn, weekSummariesWithHistory, type Ctx } from "../analysis";
 import { addDays, daysBetween, weekStartOf, type ISODate } from "../../shared/dates";
 import { COACH } from "../../shared/coach";
 import { plannedKmOf, type WeekSummary } from "../../shared/compliance";
@@ -43,12 +44,16 @@ export interface KmOptions { planned?: boolean }
 export function kmByDay(ctx: Ctx, from: ISODate, to: ISODate, o: KmOptions = {}): Map<ISODate, number> {
   const m = new Map<ISODate, number>();
   const add = (d: ISODate, km: number) => m.set(d, (m.get(d) ?? 0) + km);
-  for (const a of repo.listActivities(ctx.db, ctx.userId, { from, to: to < ctx.today ? to : ctx.today })) if (a.isRun) add(a.date, a.distanceM / 1000);
+  for (const a of repo.listActivities(ctx.db, ctx.userId, { from, to: to < ctx.today ? to : ctx.today })) {
+    if (a.isRun) add(a.date, a.distanceM / 1000);
+    // A swimrun's run legs were run.
+    else if (a.segments) add(a.date, segmentSums(a.segments).runM / 1000);
+  }
   if (o.planned === false) return m;
-  if (from <= ctx.today && ctx.today <= to) for (const w of openToday(ctx)) if (w.type !== "cross") add(w.date, plannedKmOf(w));
+  if (from <= ctx.today && ctx.today <= to) for (const w of openToday(ctx)) if (w.type !== "cross" || w.split) add(w.date, plannedKmOf(w));
   if (to > ctx.today) {
     for (const w of repo.listWorkouts(ctx.db, ctx.userId, addDays(ctx.today, 1), to)) {
-      if (w.status !== "dropped" && w.date >= from && w.type !== "cross" && w.type !== "rest") add(w.date, plannedKmOf(w));
+      if (w.status !== "dropped" && w.date >= from && (w.type !== "cross" || w.split) && w.type !== "rest") add(w.date, plannedKmOf(w));
     }
   }
   return m;
@@ -285,7 +290,11 @@ export function blockRoutes(db: Db) {
     const targets = ctx.settings.sports.length ? repo.getTargets(db, ctx.userId, from, to) : null;
     const timeOf = (b: Block) => (targets && inTime(ctx, b, s.weeks) ? { time: summarizeBlockTime(b, s.weeks, ctx.today, {
       refsOn: (d) => planRefsOn(ctx, d), buildWeeks: buildWeeksOf(ctx), minutesOf: (ws) => targets.get(ws)?.minutes ?? null,
-      loadOf: (a) => ({ sport: activityRow(a), load: loadOf(ctx, a).load }),
+      loadOf: (a) => {
+        if (!a.segments) return { sport: activityRow(a), load: loadOf(ctx, a).load };
+        const parts = swimrunLoadOf(ctx, a);
+        return [{ sport: "run", load: parts.run }, { sport: "swim", load: parts.swim }];
+      },
     }) } : {});
     return c.json({
       today: ctx.today,

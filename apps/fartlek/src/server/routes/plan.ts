@@ -1,5 +1,6 @@
 import { and, eq, gte, lte } from "drizzle-orm";
-import type { Race, RaceLegs } from "../../shared/types";
+import type { Race, RaceCourse, RaceLegs } from "../../shared/types";
+import { courseLegs, courseTotals, readCourse } from "../../shared/swimrun";
 import { triKm, triTotal, type TriLeg } from "../../shared/trirace";
 import type { Db } from "../db";
 import * as t from "../db/schema";
@@ -79,6 +80,12 @@ export function planRoutes(db: Db) {
     if (b.sport !== undefined) out.sport = b.sport === null ? null : oneOf(b.sport, CROSS_SPORTS, "sport");
     // Only a cross session has a sport (docs/decisions/fartlek-cross-sports.md).
     if (out.type !== undefined && out.type !== "cross") out.sport = null;
+    // A swimrun's legs (docs/decisions/fartlek-swimrun.md).
+    if (b.course !== undefined) {
+      const course = b.course === null ? null : readCourse(b.course);
+      if (b.course !== null && !course) throw new BadRequest("course must be legs of run and swim");
+      out.course = course && JSON.stringify(course);
+    }
     if (b.effort !== undefined) out.effort = b.effort === null ? null : oneOf(b.effort, EFFORTS, "effort");
     if (b.slot !== undefined) out.slot = b.slot === null ? null : oneOf(b.slot, SLOTS, "slot");
     if (b.notes !== undefined) out.notes = optStr(b.notes, "notes", 500);
@@ -106,8 +113,13 @@ export function planRoutes(db: Db) {
   const applyEffort = (ctx: Ctx, f: Partial<typeof t.workouts.$inferInsert>, current: Row | null) => {
     const w = merged(f, current);
     const effort = effortFor(ctx.settings, w.type, w.sport, (f.effort !== undefined ? f.effort : current?.effort ?? null) as Effort | null);
-    if (f.effort && !effort) throw new BadRequest("only a ride or a swim has an effort");
+    if (f.effort && !effort) throw new BadRequest("only a ride, a swim or a swimrun has an effort");
     f.effort = effort;
+    // Legs go with the swimrun: a session turned into something else leaves them.
+    if (w.sport !== "swimrun") {
+      if (f.course) throw new BadRequest("only a swimrun has legs");
+      f.course = null;
+    } else if (f.course || current?.course) f.distanceKm = null;
   };
 
   /**
@@ -237,7 +249,7 @@ export function planRoutes(db: Db) {
     const to = date((await body(c)).date);
     const src = db.select().from(t.workouts).where(own(t.workouts, uid(c), idParam(c.req.param("id")))).get();
     if (!src) return c.json({ error: "not found" }, 404);
-    const row = db.insert(t.workouts).values({ userId: src.userId, date: to, type: src.type, distanceKm: src.distanceKm, durationMin: src.durationMin, zone2: src.zone2, sport: src.sport, effort: src.effort, notes: src.notes, steps: src.steps, blueprint: src.blueprint, focus: src.focus, treadmill: src.treadmill, slot: src.slot }).returning().get();
+    const row = db.insert(t.workouts).values({ userId: src.userId, date: to, type: src.type, distanceKm: src.distanceKm, durationMin: src.durationMin, zone2: src.zone2, sport: src.sport, effort: src.effort, course: src.course, notes: src.notes, steps: src.steps, blueprint: src.blueprint, focus: src.focus, treadmill: src.treadmill, slot: src.slot }).returning().get();
     return c.json(repo.toWorkout(row));
   });
 
@@ -256,7 +268,7 @@ export function planRoutes(db: Db) {
       const copyOf = new Map<number, number>();
       for (const w of src) {
         const copy = tx.insert(t.workouts).values({
-          userId: ctx.userId, date: addDays(w.date, shift), type: w.type, distanceKm: w.distanceKm, durationMin: w.durationMin, zone2: w.zone2, sport: w.sport, effort: w.effort ?? null, notes: w.notes,
+          userId: ctx.userId, date: addDays(w.date, shift), type: w.type, distanceKm: w.distanceKm, durationMin: w.durationMin, zone2: w.zone2, sport: w.sport, effort: w.effort ?? null, course: w.course ? JSON.stringify(w.course) : null, notes: w.notes,
           steps: w.steps ? JSON.stringify(w.steps) : null, blueprint: w.blueprint, focus: w.focus ?? null, treadmill: !!w.treadmill, slot: w.slot ?? null,
         }).returning({ id: t.workouts.id }).get();
         copyOf.set(w.id, copy.id);
@@ -289,7 +301,9 @@ export function planRoutes(db: Db) {
   const raceFields = (b: Record<string, unknown>, before?: Race) => {
     const name = optStr(b.name, "name", 80);
     if (!name) throw new BadRequest("name is required");
-    const kind = oneOf(b.kind ?? before?.kind ?? "run", ["run", "tri"] as const, "kind");
+    const kind = oneOf(b.kind ?? before?.kind ?? "run", ["run", "tri", "swimrun"] as const, "kind");
+    const course = kind === "swimrun" ? raceCourse(b.course ?? before?.course) : null;
+    const sums = course && courseTotals(course);
     const legs = kind === "tri" ? raceLegs(b.legs ?? before?.legs) : null;
     const goalSum = legs && triTotal({ swim: legs.swim.goalS, bike: legs.bike.goalS, run: legs.run.goalS }, legs.t1, legs.t2);
     const resultSum = legs?.results ? triTotal(legs.results, legs.results.t1, legs.results.t2) : null;
@@ -297,16 +311,28 @@ export function planRoutes(db: Db) {
       name,
       date: date(b.date),
       kind,
-      legs: legs && JSON.stringify(legs),
-      distanceKm: legs ? triKm(legs) : optNum(b.distanceKm, "distance", 0.1, 1000) ?? 42.195,
+      // A swimrun's legs are stored in the same column, in their own shape.
+      legs: course || legs ? JSON.stringify(course ?? legs) : null,
+      distanceKm: sums ? (sums.runM + sums.swimM) / 1000 : legs ? triKm(legs) : optNum(b.distanceKm, "distance", 0.1, 1000) ?? 42.195,
       goalSeconds: optNum(goalSum ?? b.goalSeconds, "goal", 60, 7 * 86400),
       priority: oneOf(b.priority ?? "A", ["A", "B", "C"] as const, "priority"),
       // Left out of an edit that doesn't send it, so changing the goal keeps the result.
       ...(resultSum != null ? { resultSeconds: optNum(resultSum, "result", 60, 7 * 86400) }
         : "resultSeconds" in b ? { resultSeconds: optNum(b.resultSeconds, "result", 60, 7 * 86400) } : {}),
       // The same for the peak-week cap (docs/decisions/fartlek-long-run-ceiling.md), in km.
-      ...(legs ? { peakKm: null } : "peakKm" in b ? { peakKm: optNum(b.peakKm, "peakKm", 10, 400) } : {}),
+      ...(legs || course ? { peakKm: null } : "peakKm" in b ? { peakKm: optNum(b.peakKm, "peakKm", 10, 400) } : {}),
     };
+  };
+  /** A swimrun race: its legs, and each one's result in the order they are done. */
+  const raceCourse = (raw: unknown): RaceCourse => {
+    const course = readCourse(raw);
+    if (!course) throw new BadRequest("a swimrun needs its legs, run or swim in metres");
+    const given = (raw as { results?: unknown }).results;
+    if (given == null) return course;
+    const n = courseLegs(course).length;
+    if (!Array.isArray(given) || given.length > n) throw new BadRequest("one result per leg");
+    const results = Array.from({ length: n }, (_, i) => optNum(given[i], `leg ${i + 1} result`, 1, 7 * 86400));
+    return results.some((s) => s != null) ? { ...course, results } : course;
   };
   const raceLegs = (raw: unknown): RaceLegs => {
     const obj = (v: unknown, label: string) => {
@@ -342,8 +368,8 @@ export function planRoutes(db: Db) {
     const before = repo.listRaces(db, uid(c)).find((x) => x.id === id);
     const fields = raceFields(await body(c), before);
     db.update(t.races).set(fields).where(own(t.races, uid(c), id)).run();
-    // A race turned into a triathlon leaves what only a run race has: its run, locked paces and the logged prediction.
-    if (before && fields.kind === "tri" && before.kind !== "tri") {
+    // A race turned into a triathlon or a swimrun leaves what only a run race has: its run, locked paces and the logged prediction.
+    if (before && fields.kind !== "run" && (before.kind ?? "run") === "run") {
       db.update(t.races).set({ activityId: null, mpSec: null, hmpSec: null, paceSource: null, paceLockedOn: null }).where(own(t.races, uid(c), id)).run();
       db.delete(t.raceChecks).where(and(eq(t.raceChecks.userId, uid(c)), eq(t.raceChecks.raceId, id))).run();
     }

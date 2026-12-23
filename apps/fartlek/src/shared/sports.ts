@@ -1,6 +1,6 @@
 import {
-  BLOCK_KEY_TYPES, crossSportOf, isRunType, isTriSport, KEY_TYPES, RUN_WORKOUT_TYPES,
-  type Activity, type CrossDay, type Discipline, type Effort, type Race, type SportThreshold, type TriSport, type Workout,
+  BLOCK_KEY_TYPES, crossSportOf, isRunType, isSwimrunType, isTriSport, KEY_TYPES, RUN_WORKOUT_TYPES,
+  type Activity, type CrossDay, type Discipline, type Effort, type Race, type SportChoice, type SportThreshold, type TriSport, type Workout,
 } from "./types";
 import type { ISODate } from "./dates";
 
@@ -8,7 +8,7 @@ import type { ISODate } from "./dates";
 
 /** The discipline of a watch activity type; null for everything that is none of the three. A swimrun is both, so its distance over its time is neither's pace. */
 export function disciplineOf(typeKey: string): Discipline | null {
-  if (/swim_?run/.test(typeKey)) return null;
+  if (isSwimrunType(typeKey)) return null;
   if (isRunType(typeKey)) return "run";
   const s = crossSportOf(typeKey);
   return isTriSport(s) ? s : null;
@@ -24,21 +24,28 @@ export function workoutDiscipline(w: Pick<Workout, "type" | "sport">): Disciplin
 export const effortOf = (w: Pick<Workout, "type" | "sport" | "effort">): Effort | null => (w.effort && w.type === "cross" && isTriSport(w.sport) ? w.effort : null);
 const hardOrLong = (e: Effort | null) => e != null && e !== "easy";
 
+export const isSwimrun = (w: Pick<Workout, "type" | "sport">): boolean => w.type === "cross" && w.sport === "swimrun";
+/** A planned swimrun's effort; easy when it was saved without one. Null for any other session. */
+export const swimrunEffort = (w: Pick<Workout, "type" | "sport" | "effort">): Effort | null => (isSwimrun(w) ? w.effort ?? "easy" : null);
+/** A planned session of a sport beside running that says what it is: a ride, a swim or a swimrun. */
+export const sportEffortOf = (w: Pick<Workout, "type" | "sport" | "effort">): Effort | null => swimrunEffort(w) ?? effortOf(w);
+
 type KeyInput = Pick<Workout, "type" | "sport" | "effort">;
 /** A key session: long, threshold, intervals or a race, in any of the three sports. */
-export const isKeySession = (w: KeyInput): boolean => KEY_TYPES.includes(w.type) || hardOrLong(effortOf(w));
+export const isKeySession = (w: KeyInput): boolean => KEY_TYPES.includes(w.type) || hardOrLong(sportEffortOf(w));
 /** The same for a block's count, where a race is a reminder and not part of the plan. */
-export const isBlockKey = (w: KeyInput): boolean => BLOCK_KEY_TYPES.includes(w.type) || hardOrLong(effortOf(w));
+export const isBlockKey = (w: KeyInput): boolean => BLOCK_KEY_TYPES.includes(w.type) || hardOrLong(sportEffortOf(w));
 
 /** A race everything about running may read: predictions, race pace, the race plan. A triathlon's one distance says nothing there. */
-export const isRunRace = (r: Pick<Race, "kind">): boolean => r.kind !== "tri";
+export const isRunRace = (r: Pick<Race, "kind">): boolean => (r.kind ?? "run") === "run";
 
 /** Whether a week is shown in time: something in it, planned or done, is of a sport that is turned on. A dropped session is no longer in it. */
-export function mixedWeek(sports: TriSport[], week: { sessions: { workout: Workout; activity: Pick<Activity, "typeKey"> | null }[]; extras: Pick<Activity, "typeKey">[] }): boolean {
+export function mixedWeek(sports: readonly SportChoice[], week: { sessions: { workout: Workout; activity: Pick<Activity, "typeKey" | "segments"> | null }[]; extras: Pick<Activity, "typeKey" | "segments">[] }): boolean {
   if (!sports.length) return false;
   const on = (d: Discipline | null) => d != null && d !== "run" && sports.includes(d);
-  return week.sessions.some((s) => (s.workout.status !== "dropped" && on(workoutDiscipline(s.workout))) || (!!s.activity && on(disciplineOf(s.activity.typeKey))))
-    || week.extras.some((a) => on(disciplineOf(a.typeKey)));
+  const done = (a: Pick<Activity, "typeKey" | "segments">) => !!a.segments || on(disciplineOf(a.typeKey));
+  return week.sessions.some((s) => (s.workout.status !== "dropped" && (on(workoutDiscipline(s.workout)) || !!s.workout.split)) || (!!s.activity && done(s.activity)))
+    || week.extras.some(done);
 }
 
 /** Other-sport minutes per weekday whatever the sport, one entry a day, for the engine: it plans runs around them and looks each day up once. */

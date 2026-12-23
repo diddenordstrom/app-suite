@@ -14,6 +14,9 @@
   --color-sport-swim: var(--sport-swim);
   --color-sport-swim-soft: var(--sport-swim-soft);
   --color-sport-swim-foreground: var(--sport-swim-foreground);
+  --color-sport-swimrun: var(--sport-swimrun);
+  --color-sport-swimrun-soft: var(--sport-swimrun-soft);
+  --color-sport-swimrun-foreground: var(--sport-swimrun-foreground);
   --color-sport-gym: var(--sport-gym);
   --color-sport-gym-soft: var(--sport-gym-soft);
   --color-sport-gym-foreground: var(--sport-gym-foreground);

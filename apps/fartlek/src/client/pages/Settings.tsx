@@ -12,7 +12,8 @@ import { PaceZonesCard, PowerSection } from "../powersettings";
 import { CriticalSpeedCard, HeartRateCard, ThresholdCard } from "../runcards";
 import { SportIcon, sportName } from "../sport";
 import { WeekCard } from "../weekgrid";
-import { MoreSportsPage, RunningPage, SportPage, sportPath, useSportSummaries } from "./SportSettings";
+import { MySportsPage } from "./MySports";
+import { RunningPage, SportPage, sportPath, useSportSummaries } from "./SportSettings";
 import { DeveloperCard } from "../devsettings";
 import { Connections } from "../connections";
 import { ShoesSection } from "../shoecard";
@@ -25,7 +26,7 @@ import type { GarminInfo } from "../types";
 import { todayIn } from "@/shared/dates";
 import { lang, LANGS, setLang, t, type Lang } from "../i18n";
 import { fmtKg } from "../gymlog";
-import { STYLE_IDS, TRI_SPORTS, type BodyWeight, type Settings as SettingsT } from "@/shared/types";
+import { STYLE_IDS, TRI_SPORTS, triSports, type BodyWeight, type Settings as SettingsT } from "@/shared/types";
 
 /**
  * Settings as a hub (docs/decisions/fartlek-calculators.md, "Settings in sections"): the profile, then rows in
@@ -83,7 +84,7 @@ export function Settings() {
   const { user, demoMode, devMode, isAdmin, logout } = useAuth();
   const { hash } = useLocation();
   const { settings } = useSettings();
-  const { sports } = settings, summary = useSportSummaries(settings), off = TRI_SPORTS.filter((s) => !sports.includes(s));
+  const sports = triSports(settings.sports), summary = useSportSummaries(settings);
   // The Effekt row shows only when a run has power (docs/decisions/fartlek-pace-power-zones.md).
   const power = useApi<{ runs: number }>(demoMode ? null : "/power/summary").data;
   const old = hash.slice(1);
@@ -101,7 +102,7 @@ export function Settings() {
       {sports.length > 0 && (
         <Group title={t("tri.settings.group")}>
           {(["run", ...sports] as const).map((x) => <Row key={x} to={sportPath(x)} icon={<SportIcon sport={x} />} title={sportName(x)} sub={summary[x]} />)}
-          {off.length > 0 && <Row to="/settings/sports" title={t("tri.settings.more")} sub={off.map(sportName).join(", ")} />}
+          <Row to="/settings/sports" title={t("mysports.title")} sub={settings.sports.map((s) => (s === "tri" ? t("tri.races.tri") : sportName(s))).join(", ")} />
         </Group>
       )}
       <Group title={t("hub.training")}>
@@ -110,7 +111,7 @@ export function Settings() {
         {!sports.length && !!power?.runs && <Row to="/settings/power" title={t("hub.power")} sub={t("hub.powerSub", { n: power.runs })} />}
         <Row to="/settings/weight" title={t("weight.title")} sub={t("hub.weightSub")} />
         <Row to="/settings/equipment" title={t("equip.title")} sub={t("hub.equipSub")} />
-        {!sports.length && <Row to="/settings/sports" title={t("tri.settings.more")} sub={t("tri.settings.moreBoth")} />}
+        {!sports.length && <Row to="/settings/sports" title={t("mysports.title")} sub={t("mysports.moreSub")} />}
       </Group>
       <Group title={t("hub.connections")}>
         <Row to="/settings/connections" title={t("addons.title")} sub={t("hub.connectionsSub")} />
@@ -137,10 +138,10 @@ export function SettingsSection() {
   const { section } = useParams();
   const { hash } = useLocation();
   const { settings: { sports }, loaded } = useSettings();
-  const tri = TRI_SPORTS.find((x) => x === section), run = section === "zones" || section === "power";
-  if (section === "sports") return <MoreSportsPage />;
+  const tri = TRI_SPORTS.find((x) => x === section), picked = triSports(sports), run = section === "zones" || section === "power";
+  if (section === "sports") return <MySportsPage />;
   if (!loaded && (tri || run || section === "running" || section === "training")) return null;
-  if (tri) return sports.includes(tri) ? <SportPage key={tri} sport={tri} /> : <Navigate replace to="/settings/sports" />;
+  if (tri) return picked.includes(tri) ? <SportPage key={tri} sport={tri} /> : <Navigate replace to="/settings/sports" />;
   if (section === "running") return sports.length ? <RunningPage /> : <Navigate replace to={{ pathname: "/settings/zones", hash }} />;
   if (run && sports.length) return <Navigate replace to={{ pathname: "/settings/running", hash: section === "power" ? hash || "#power" : hash }} />;
   return <Section />;

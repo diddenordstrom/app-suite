@@ -3,7 +3,7 @@ import type { Db } from "./db";
 import * as t from "./db/schema";
 import { getFit, getSettings, isManualId, manualTwin, renameActivity, saveDetail } from "./repo";
 import { localDate, localTimeIn } from "../shared/dates";
-import { isRunType } from "../shared/types";
+import { isRunType, isSwimrunType, triSports } from "../shared/types";
 import { disciplineOf } from "../shared/sports";
 import { fitLegs, fitProduct, fitSummary, parseFit, type FitSummary } from "./providers/fit";
 import type { ProviderDetail } from "./providers/types";
@@ -42,13 +42,17 @@ export function garminIdFromName(fileName: string): string | null {
  */
 export function importFit(db: Db, userId: number, bytes: Uint8Array, opts: { fileName: string; name?: string | null }): FitImportResult {
   const { sports } = getSettings(db, userId);
-  const legs = sports.length ? fitLegs(bytes) : [fitSummary(bytes)];
+  // With swimrun picked a swimrun's file is one activity; otherwise a file of several sports is one per leg, as before.
+  const swimrun = sports.includes("swimrun");
+  const legs = sports.length ? fitLegs(bytes, { swimrun }) : [fitSummary(bytes)];
   // The id in the file's name is the whole race's, so no leg may have it.
   const garminId = legs.length > 1 ? null : garminIdFromName(opts.fileName);
   const read = legs.map((s) => {
     const sport = disciplineOf(s.typeKey), startTimeLocal = localStart(db, userId, s);
-    const wanted = sport === "run" || (sport != null && sports.includes(sport));
-    return { s, startTimeLocal, wanted, detail: wanted ? parseFit(bytes, undefined, { hint: { sport, startLocal: startTimeLocal } }) : null };
+    const whole = swimrun && isSwimrunType(s.typeKey);
+    const wanted = whole || sport === "run" || (sport != null && triSports(sports).includes(sport));
+    const hint = whole ? { swimrun: "listed" as const, startLocal: startTimeLocal } : { sport: sport ?? undefined, startLocal: startTimeLocal };
+    return { s, startTimeLocal, wanted, detail: wanted ? parseFit(bytes, undefined, { hint }) : null };
   });
   const taken = new Set<string>(); // legs of one file are never each other's copies, however short
   const results = db.transaction(() => read.map((r) => {
@@ -75,6 +79,9 @@ function importOne(db: Db, userId: number, bytes: Uint8Array, { s, startTimeLoca
 
   let existing = legsTaken ? legTwin(db, userId, startTimeLocal, s.typeKey, legsTaken) : startTwin(db, userId, startTimeLocal, s.typeKey);
   if (existing && isManualId(existing.id)) existing = null; // a run logged by hand is taken over below
+  // A swimrun's first leg, stored on its own, starts when it does: it is a part of it and not a copy.
+  const whole = isSwimrunType(s.typeKey) && !!detail && detail.segments !== undefined;
+  if (whole && existing && !isSwimrunType(existing.typeKey) && existing.typeKey !== "multi_sport") existing = null;
   if (existing && garminId && existing.id.startsWith("fit:")) {
     renameActivity(db, userId, existing.id, garminId); // the same run again, now with its Garmin id
     existing = { ...existing, id: garminId };
@@ -95,6 +102,11 @@ function importOne(db: Db, userId: number, bytes: Uint8Array, { s, startTimeLoca
   }
   if (existing) {
     const { id, typeKey } = existing, sport = disciplineOf(typeKey);
+    if (whole && (existing.detailStatus !== "done" || !isSwimrunType(typeKey))) {
+      saveDetail(db, userId, id, detail!, DETAIL_VERSION);
+      db.update(t.activities).set({ typeKey: "swimrun" }).where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).run();
+      return { status: "detail", id, date: existing.date, typeKey: "swimrun" };
+    }
     // A ride or a swim from before its detail was kept takes it from the file, as a run without laps does.
     const lacks = existing.detailStatus !== "done" && (existing.isRun || (sport != null && sport === disciplineOf(s.typeKey) && wanted));
     if (!lacks) return { status: "exists", id, date: existing.date, typeKey };

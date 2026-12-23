@@ -1,4 +1,4 @@
-import { effortOf, sumCrossByDay, workoutDiscipline } from "../../shared/sports";
+import { effortOf, isSwimrun, sumCrossByDay, workoutDiscipline } from "../../shared/sports";
 import { and, eq, gte, lte } from "drizzle-orm";
 import type { Db } from "../db";
 import * as t from "../db/schema";
@@ -46,14 +46,15 @@ const planned = (ctx: Ctx, weekStart: ISODate) => repo.listWorkouts(ctx.db, ctx.
  */
 export function byHand(s: Pick<Settings, "sports">, w: Pick<Workout, "type" | "sport" | "effort">): boolean {
   const d = workoutDiscipline(w);
-  return effortOf(w) != null || (d != null && d !== "run" && s.sports.includes(d));
+  return isSwimrun(w) || effortOf(w) != null || (d != null && d !== "run" && s.sports.includes(d));
 }
 /** The rides and swims a suggestion for [from, to] leaves where they are, for the dialog to show. */
 export const keptIn = (ctx: Ctx, from: ISODate, to: ISODate) =>
   repo.listWorkouts(ctx.db, ctx.userId, from < ctx.today ? ctx.today : from, to).filter((w) => byHand(ctx.settings, w));
 
-/** The effort a session is saved with: only a ride or a swim has one, and it is easy until the runner says otherwise once its sport is on. */
+/** The effort a session is saved with: only a ride, a swim or a swimrun has one, and it is easy until the runner says otherwise once its sport is on. */
 export function effortFor(s: Pick<Settings, "sports">, type: string, sport: CrossSport | null, effort: Effort | null): Effort | null {
+  if (type === "cross" && sport === "swimrun") return effort ?? "easy";
   if (type !== "cross" || !isTriSport(sport)) return null;
   return effort ?? (s.sports.includes(sport) ? "easy" : null);
 }

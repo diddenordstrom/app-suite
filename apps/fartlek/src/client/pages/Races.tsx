@@ -8,7 +8,7 @@ import { PredictionBody } from "../perf";
 import { MoreMenu } from "../moremenu";
 import { AnswerKey, PastRaces } from "../raceresults";
 import { fmtCountdown, fmtDay } from "../bits";
-import { t } from "../i18n";
+import { locale, t, tm } from "../i18n";
 import type { PlanData, RacePredictionData, RaceHintsData } from "../types";
 import type { Race } from "@/shared/types";
 import type { RaceHints } from "@/shared/blocks";
@@ -20,6 +20,8 @@ import { TriFields, useTriDraft } from "../triform";
 import { TriLegs } from "../trirace";
 import { SegmentedControl } from "../ui";
 import { isRunRace } from "@/shared/sports";
+import { courseLegs, legDistance } from "@/shared/swimrun";
+import { CourseFields, courseDraft, courseOf, courseSumText, emptyCourse } from "../courseform";
 
 const PRESETS = [{ label: () => "5 km", km: 5 }, { label: () => "10 km", km: 10 }, { label: () => t("races.half"), km: 21.0975 }, { label: () => t("races.marathon"), km: 42.195 }];
 
@@ -74,7 +76,7 @@ export function Races() {
                     <div className="min-w-0">
                       <div className="font-medium">{r.name} <Badge>{r.priority}</Badge> <Badge className="uppercase">{fmtCountdown(countdown(today, r.date))}</Badge></div>
                       <div className="text-xs text-muted-foreground">
-                        {fmtDay(r.date)} · {isRunRace(r) ? fmt.dist(r.distanceKm, 2) : t("tri.races.tri")}
+                        {fmtDay(r.date)} · {isRunRace(r) ? fmt.dist(r.distanceKm, 2) : r.kind === "swimrun" ? `${t("sport.swimrun")} · ${courseSumText(r.course, fmt)}` : t("tri.races.tri")}
                         {!isRunRace(r) && r.goalSeconds != null && ` · ${t("races.goal", { time: fmtClock(r.goalSeconds) })}`}
                         {gp && <> · {t("races.goal", { time: fmtClock(r.goalSeconds!) })} = {fmt.pace(gp)} · {t("races.needsThreshold", { pace: fmt.pace(neededThreshold(gp, r.distanceKm)) })}</>}
                       </div>
@@ -106,10 +108,14 @@ export function Races() {
 function RaceForm({ race, today, onDone, onCancel }: { race: Race | null; today: string; onDone: () => void; onCancel?: () => void }) {
   const fmt = useFmt();
   const { settings } = useSettings();
-  // Offered when a sport is on; a triathlon already on the list opens as one either way.
-  const offered = settings.sports.length > 0 || race?.kind === "tri";
-  const [kind, setKind] = useState<"run" | "tri">(race?.kind ?? "run");
-  const tri = kind === "tri";
+  // A kind is offered when it is picked; one already on the list opens as what it is either way.
+  const others = (["swimrun", "tri"] as const).filter((k) => settings.sports.includes(k) || race?.kind === k);
+  const offered = others.length > 0;
+  const [kind, setKind] = useState<NonNullable<Race["kind"]>>(race?.kind ?? "run");
+  const tri = kind === "tri", swimrun = kind === "swimrun";
+  const [course, setCourse] = useState(() => courseDraft(race?.course, fmt));
+  const [splits, setSplits] = useState<string[]>(() => (race?.course?.results ?? []).map((s) => (s ? fmtClock(s) : "")));
+  const read = courseOf(course, fmt), legs_ = read.course ? courseLegs(read.course) : [];
   const triApi = useTriDraft(race);
   const [draft, setDraft] = useState(triApi.initial);
   const [name, setName] = useState(race?.name ?? "");
@@ -132,37 +138,62 @@ function RaceForm({ race, today, onDone, onCancel }: { race: Race | null; today:
     if (hasResult && result && resultSeconds == null) throw new Error(t("rr.timeFormat"));
     const raw = Number(dist.replace(",", "."));
     const distanceKm = PRESETS.find((p) => Math.abs(fmt.distNum(p.km) - raw) < 0.01)?.km ?? fmt.fromUser(raw);
-    const capRaw = cap && !tri ? Number(cap.replace(",", ".")) : null;
+    const capRaw = cap && !tri && !swimrun ? Number(cap.replace(",", ".")) : null;
     if (capRaw != null && !(capRaw > 0)) throw new Error(t("races.peakCapFormat"));
     const peakKm = capRaw != null ? Math.round(fmt.fromUser(capRaw) * 10) / 10 : null;
     const legs = tri ? triApi.read(draft, hasResult) : null;
-    const body = { name, date, ...(offered ? { kind, ...(legs ? { legs } : {}) } : {}), distanceKm, goalSeconds, priority, peakKm: priority === "A" ? peakKm : null, ...(hasResult || race?.resultSeconds != null ? { resultSeconds } : {}) };
+    let swim = {};
+    if (swimrun) {
+      if (!read.course) throw new Error(read.errors.length ? read.errors.map(tm).join(" ") : t("swimrun.race.legs"));
+      const results = legs_.map((_, i) => (splits[i]?.trim() ? parseGoalTime(splits[i]) : null));
+      if (hasResult && results.some((s, i) => s == null && splits[i]?.trim())) throw new Error(t("rr.timeFormat"));
+      swim = { course: { ...read.course, ...(hasResult && results.some((s) => s != null) ? { results } : {}) } };
+    }
+    const body = { name, date, ...(offered ? { kind, ...(legs ? { legs } : {}), ...swim } : {}), distanceKm, goalSeconds, priority, peakKm: priority === "A" ? peakKm : null, ...(hasResult || race?.resultSeconds != null ? { resultSeconds } : {}) };
     if (race) await api(`/races/${race.id}`, { method: "PUT", body });
     else await api("/races", { body });
-    if (!race) { setName(""); setDate(""); setGoal(""); setResult(""); setCap(""); setDraft(triApi.initial); setPickKey((k) => k + 1); }
+    if (!race) { setName(""); setDate(""); setGoal(""); setResult(""); setCap(""); setCourse(emptyCourse); setSplits([]); setDraft(triApi.initial); setPickKey((k) => k + 1); }
   }, onDone);
   return (
     <div className="space-y-3">
       {offered && (
-        <SegmentedControl<"run" | "tri"> aria-label={t("tri.races.type")} value={kind} onChange={setKind}
-          options={[{ value: "run", label: t("tri.races.run") }, { value: "tri", label: t("tri.races.tri") }]} />
+        <SegmentedControl<NonNullable<Race["kind"]>> aria-label={t("tri.races.type")} value={kind} onChange={setKind} className="[&>button]:min-h-11"
+          options={[{ value: "run", label: t("tri.races.run") }, ...others.map((k) => ({ value: k, label: k === "tri" ? t("tri.races.tri") : t("sport.swimrun") }))]} />
       )}
-      {!race && !tri && <RacePicker key={pickKey} today={today} onPick={(r) => { setName(r.name); setDate(r.date ?? ""); setDist(String(Math.round(fmt.distNum(r.distanceKm) * 100) / 100)); }} />}
+      {!race && !tri && !swimrun && <RacePicker key={pickKey} today={today} onPick={(r) => { setName(r.name); setDate(r.date ?? ""); setDist(String(Math.round(fmt.distNum(r.distanceKm) * 100) / 100)); }} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("settings.name")}><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
         <Field label={t("common.date")}><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        {!tri && <Field label={t("session.distance", { unit: fmt.unit })}>
+        {!tri && !swimrun && <Field label={t("session.distance", { unit: fmt.unit })}>
           <div className="flex gap-1">
             <Input inputMode="decimal" value={dist} onChange={(e) => setDist(e.target.value)} />
             {PRESETS.map((p) => <Button key={p.km} variant="outline" className="h-10 px-2 text-xs" onClick={() => setDist(String(Math.round(fmt.distNum(p.km) * 100) / 100))}>{p.label()}</Button>)}
           </div>
         </Field>}
         {tri && <div className="sm:col-span-2"><TriFields draft={draft} set={setDraft} api={triApi} hasResult={hasResult} /></div>}
+        {swimrun && (
+          <div className="space-y-2 sm:col-span-2">
+            <CourseFields draft={course} onChange={setCourse} />
+            {hasResult && legs_.length > 1 && !read.course?.totals && (
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">{t("swimrun.race.results")}</legend>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {legs_.map((l, i) => (
+                    <Field key={i} label={t("swimrun.race.legResult", { n: i + 1, leg: `${legDistance(l, fmt.units, locale)} ${t(l.sport === "run" ? "swimrun.act.run" : "swimrun.act.swim").toLocaleLowerCase(locale)}` })}>
+                      <Input value={splits[i] ?? ""} onChange={(e) => setSplits(Array.from({ length: legs_.length }, (_, j) => (j === i ? e.target.value : splits[j] ?? "")))} placeholder={t("common.optional").toLowerCase()} className="tabular-nums" />
+                    </Field>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <p className="text-xs text-muted-foreground">{t("swimrun.race.noPrediction")}</p>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
           {goalSum != null ? (
             <Field label={t("tri.races.total")} hint={t(draft.t1.trim() || draft.t2.trim() ? "tri.races.sum" : "tri.races.sumWithout")}><Input readOnly value={fmtClock(goalSum)} className="tabular-nums" /></Field>
           ) : (
-            <Field label={t(tri ? "tri.races.total" : "races.goalTime")} hint="3:30 / 1:35:00"><Input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder={t("common.optional").toLowerCase()} /></Field>
+            <Field label={t(tri || swimrun ? "tri.races.total" : "races.goalTime")} hint="3:30 / 1:35:00"><Input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder={t("common.optional").toLowerCase()} /></Field>
           )}
           <Field label={t("races.priority")}>
             <Select value={priority} onChange={(e) => setPriority(e.target.value as Race["priority"])}>
@@ -170,14 +201,14 @@ function RaceForm({ race, today, onDone, onCancel }: { race: Race | null; today:
             </Select>
           </Field>
         </div>
-        {priority === "A" && !tri && (
+        {priority === "A" && !tri && !swimrun && (
           <Field label={t("races.peakCap", { unit: fmt.unit })} hint={t("races.peakCapHint")}>
             <Input inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={t("common.optional").toLowerCase()} />
           </Field>
         )}
         {resultSum != null && <Field label={t("tri.races.totalResult")} hint={t(draft.r1.trim() || draft.r2.trim() ? "tri.races.sum" : "tri.races.sumWithout")}><Input readOnly value={fmtClock(resultSum)} className="tabular-nums" /></Field>}
         {hasResult && resultSum == null && (
-          <Field label={t(tri ? "tri.races.totalResult" : "rr.time")} hint="1:38:12"><Input value={result} onChange={(e) => setResult(e.target.value)} placeholder={t("common.optional").toLowerCase()} className="tabular-nums" /></Field>
+          <Field label={t(tri || swimrun ? "tri.races.totalResult" : "rr.time")} hint="1:38:12"><Input value={result} onChange={(e) => setResult(e.target.value)} placeholder={t("common.optional").toLowerCase()} className="tabular-nums" /></Field>
         )}
       </div>
       <div className="flex gap-2">

@@ -70,7 +70,7 @@ export function ManualLogDialog({ workout, date, onClose, onSaved }: {
         {!workout && (
           <FieldGroup label={t("sport.label")}>
             <div role="radiogroup" aria-label={t("sport.label")} className="flex flex-wrap gap-1.5">
-              {MANUAL_SPORTS.map((x) => (
+              {MANUAL_SPORTS.filter((x) => x !== "swimrun" || settings.sports.includes(x)).map((x) => (
                 <button key={x} type="button" role="radio" aria-checked={sport === x} onClick={() => pickSport(x)}
                   className={cn("inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
                     sport === x ? "border-primary bg-accent text-accent-foreground" : "border-border bg-card hover:bg-accent")}>

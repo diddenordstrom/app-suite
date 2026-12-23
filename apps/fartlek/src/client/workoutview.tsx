@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
+import { courseSumText } from "./courseform";
+import { courseText } from "@/shared/swimrun";
 import { Button, Dialog, DialogActions } from "./ui";
 import { fmtDay, sportSession, workoutName, workoutWhy } from "./bits";
 import { BAND_COLOR, stepRowText, stepsSummaryFor, stepsTextFor } from "./steps";
-import { slotName } from "./slot";
+import { slotName, useDayLoad } from "./slot";
 import { useFmt, useSettings } from "./prefs";
 import { ToWatch } from "./watch";
-import { locale, t } from "./i18n";
+import { locale, t, lang } from "./i18n";
 import type { Discipline, Workout } from "@/shared/types";
 import { isKeySession, workoutDiscipline } from "@/shared/sports";
 import { stepRows } from "@/shared/steprows";
@@ -79,6 +81,7 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, act
   const items = workout.steps?.items ?? [];
   // A ride or a swim is read against its own FTP or CSS, in watts and per 100 m (docs/decisions/fartlek-triathlon.md).
   const own = sportSession(workout);
+  const swimrun = workout.type === "cross" && workout.sport === "swimrun";
   const { data: refs } = useApi<StepRefs>(`/workouts/step-refs?date=${date}${own ? `&sport=${own.sport}` : ""}`);
   const ownRefs: OwnRefs | null = own && refs ? { ...refs, sport: own.sport } : null;
   const text = (i: StepItem) => stepsTextFor({ v: 1, items: [i] }, fmt.units);
@@ -132,8 +135,9 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, act
   const colorAt = (item: number) => { const x = ownRefs && workout.steps ? stepRows(workout.steps, ownRefs, ownRefs.sport).find((r) => r.item === item) : null; return x ? BAND_COLOR[x.band] : "var(--type-easy)"; };
   const verdict = match ? verdictOf(match) : null;
   const workSteps = match?.steps.filter((r) => r.flat.role === "work") ?? [];
-  const load = refs && own ? plannedLoad(workout, null, { [own.sport]: { ftp: refs.ftp ?? null, css: refs.css ?? null, hr: refs.thresholdHr } }) : refs && workout.type !== "rest" ? plannedLoad(workout, { id: 0, effectiveDate: date, paceSecPerKm: refs.thresholdPace, hr: refs.thresholdHr }) : 0;
-  const why = own ? t(`tri.home.why.${own.sport}.${own.effort}`) : workoutWhy(workout);
+  const dayLoad = useDayLoad();
+  const load = swimrun ? dayLoad?.([workout]) ?? 0 : refs && own ? plannedLoad(workout, null, { [own.sport]: { ftp: refs.ftp ?? null, css: refs.css ?? null, hr: refs.thresholdHr } }) : refs && workout.type !== "rest" ? plannedLoad(workout, { id: 0, effectiveDate: date, paceSecPerKm: refs.thresholdPace, hr: refs.thresholdHr }) : 0;
+  const why = own ? t(`tri.home.why.${own.sport}.${own.effort}`) : swimrun ? t("swimrun.why") : workoutWhy(workout);
   const stat = (label: string, value: ReactNode) => <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 font-sans text-[22px] leading-7 font-bold tabular-nums">{value}</dd></div>;
   const title = [workoutName(workout), items.length ? rows.map((r) => [r.title, r.sub].filter(Boolean).join(" ")).join(", ") : null].filter(Boolean).join(" · ");
   return (
@@ -152,6 +156,13 @@ export function WorkoutRead({ workout, date, sent, canLog, canSend, outcome, act
             {after && <p className="mt-2 text-[15px] leading-[22px]">{t(after === "bike" && workoutDiscipline(workout) === "run" ? "tri.planner.brickRun" : "tri.planner.brickOther")}</p>}
             {then && <p className="mt-2 text-[15px] leading-[22px]">{t("tri.planner.then", { session: planText(then, fmt) })}</p>}
           </section>
+        )}
+        {workout.course && (
+          <div>
+            <h3 className="mb-1 text-[13px] font-semibold text-muted-foreground">{t("swimrun.legs")}</h3>
+            <p className="text-[15px] font-semibold tabular-nums">{courseSumText(workout.course, fmt)}</p>
+            {!workout.course.totals && <p className="text-sm tabular-nums text-muted-foreground">{courseText(workout.course, fmt.units, lang === "sv" ? "sv" : "en")}</p>}
+          </div>
         )}
         {items.length > 0 && (!own || ownRefs) && (
           <div>
