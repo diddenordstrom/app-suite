@@ -33,6 +33,7 @@ import { DaySum, SlotChips, slotName, useDayLoad, usePlanRefs } from "../slot";
 import type { Slot } from "@/shared/slot";
 import type { PlannedLoadInput } from "@/shared/load";
 import { stridesOf } from "@/shared/steps";
+import { goalMinutes } from "@/shared/blocktime";
 import { disciplineOf, effortOf, isRunRace, workoutDiscipline } from "@/shared/sports";
 import { mixedStatus } from "@/shared/triday";
 import { kmIn, SportForm, type SessionDraft } from "../sportform";
@@ -220,7 +221,7 @@ export function Plan() {
           onApplied={(a) => { setApplied({ ...a, weekStart: dialog.weekStart }); setDialog(null); void reload(); }} />
       )}
       {dialog?.kind === "suggestBlock" && (
-        <CreateBlockDialog onClose={() => setDialog(null)}
+        <CreateBlockDialog hand={lastByHand(data)} onClose={() => setDialog(null)}
           onApplied={(a) => { setBlockApplied(a); setDialog(null); setSelectBlock(a.id); setView("block"); setBlockKey((k) => k + 1); void reload(); }}
           onCreated={(id) => { setDialog(null); setSelectBlock(id); setView("block"); setBlockKey((k) => k + 1); void reload(); }} />
       )}
@@ -229,6 +230,12 @@ export function Plan() {
       {parted && <UndoToast onUndo={() => void undoParted()}>{t(parted.gone ? "tri.planner.partedGone" : "tri.planner.parted", { first: workoutName(parted.pair.first), second: workoutName(parted.pair.second) })}</UndoToast>}
     </div>
   );
+}
+
+/** Whether the latest block is one in time, planned by hand: its goal is in hours, or it has none and its weeks hold rides or swims. */
+function lastByHand(data: PlanData | null | undefined): boolean {
+  const b = data?.blocks.slice().sort((x, y) => x.startWeek.localeCompare(y.startWeek)).at(-1);
+  return !!b && b.goalKm == null && (goalMinutes(b) != null || data!.weeks.some((w) => w.sportWeek && w.weekStart >= b.startWeek && w.weekStart <= addDays(b.startWeek, 7 * (b.weeks - 1))));
 }
 
 function UndoToast({ onUndo, children }: { onUndo: () => void; children: ReactNode }) {

@@ -64,3 +64,10 @@ describe("a week in time", () => {
     expect([w.sessionsDone, w.sessionsWeek]).toEqual([1, 1]);
   });
 });
+
+it("a swim planned in minutes has metres in its row, worked out from CSS, and its time is still its own", () => {
+  const w = week([swim(1, { durationMin: 55 })], [], day(0)), r = w.rows[0];
+  // 55 min less the rests is 46:45 at 1:54 / 0.88 = 2:10 per 100 m.
+  expect([r.sport, r.weekM, r.weekS, r.metresGuessed, w.estimated]).toEqual(["swim", 2150, 3300, true, false]);
+  expect(week([swim(1, { durationMin: 55, distanceKm: 2 })], [], day(0)).rows[0]).toMatchObject({ weekM: 2000, weekS: 3300 });
+});

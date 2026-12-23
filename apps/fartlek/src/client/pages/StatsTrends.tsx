@@ -261,7 +261,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
   const tiles: Tile[] = [
     {
       q: "load", verdict: state ? cap(t(`load.state.${state}`)) : "–", tone: state === "heavy" ? "warn" : null,
-      value: now ? t("progress.ov.form", { form: signedInt(now.formPct), ctl: Math.round(now.ctl) }) : "",
+      value: now ? t(more ? "tri.activities.runForm" : "progress.ov.form", { form: signedInt(now.formPct), ctl: Math.round(now.ctl) }) : "",
       trend: done.map((p) => p.ctl), color: "var(--metric-fitness)",
     },
     {
@@ -321,7 +321,7 @@ export function ProgressCards({ data, onBlock, today = data.today }: { data: Tre
             value: <>{signedInt(now.formPct)}<span className="ml-1 text-2xl">%</span></>,
             tone: formState(now.tsb, now.ctl) === "heavy" ? "danger" : undefined,
             badge: { label: t(`load.state.${formState(now.tsb, now.ctl)}`), tone: FORM_BADGE[formState(now.tsb, now.ctl)] },
-            context: t("trends.fitFat", { ctl: Math.round(now.ctl), atl: Math.round(now.atl) }),
+            context: t(more ? "tri.activities.runFitFat" : "trends.fitFat", { ctl: Math.round(now.ctl), atl: Math.round(now.atl) }),
           } : undefined}
           stats={now ? [
             { label: fitName, value: Math.round(now.ctl), sub: fit && fit.first.date !== fit.last.date ? <Change from={fit.first.value} to={fit.last.value} better="up" fmt={whole} since={fit.first.date} /> : undefined },

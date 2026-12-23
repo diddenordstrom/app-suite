@@ -97,6 +97,7 @@ export function sportMonth(weeks: WeekSummary[], refs: PlanRefs, today: ISODate,
     if (!x) { rows.set(r.sport, { ...r }); continue; }
     for (const k of ["doneS", "soFarS", "weekS", "doneM", "soFarM", "weekM"] as const) x[k] += r[k];
     x.estimated ||= r.estimated;
+    x.metresGuessed ||= r.metresGuessed;
   }
   const sum = (k: "doneS" | "soFarS" | "weekS" | "sessionsDone" | "sessionsSoFar" | "sessionsWeek") => all.reduce((a, w) => a + w[k], 0);
   const doneS = sum("doneS"), soFarS = sum("soFarS"), weekS = sum("weekS");

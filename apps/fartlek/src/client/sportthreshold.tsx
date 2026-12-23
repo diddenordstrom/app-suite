@@ -154,7 +154,7 @@ function Preview({ sport, draft, effect, date, today, typed, own }: {
       <p className="mt-1 text-[13px] leading-[18px] text-muted-foreground">{lines.join(" ")}</p>
       {bands && (
         <dl className="mt-2 text-sm tabular-nums">
-          {[[t("tri.settings.dialog.easy"), t("tri.settings.dialog.andSlower", { v: bare100(bands.easyFrom) })], [t("tri.settings.threshold"), `${bare100(bands.fastUnder)}–${bare100(bands.easyFrom)}`], [t("tri.settings.dialog.fast"), t("tri.settings.under", { v: bare100(bands.fastUnder) })]].map(([k, v]) => (
+          {[[t("tri.settings.dialog.easy"), t("tri.settings.dialog.andSlower", { v: bare100(bands.easyFrom) })], [t("tri.settings.dialog.nearCss"), `${bare100(bands.fastUnder)}–${bare100(bands.easyFrom)}`], [t("tri.settings.dialog.fast"), t("tri.settings.under", { v: bare100(bands.fastUnder) })]].map(([k, v]) => (
             <div key={k} className="flex justify-between gap-3 border-t border-border py-2 last:pb-0"><dt className="font-medium">{k}</dt><dd>{v}</dd></div>
           ))}
         </dl>

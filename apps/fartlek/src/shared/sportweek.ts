@@ -1,5 +1,5 @@
 import { FALLBACK_THRESHOLD_PACE, PLAN_IF, sportOf } from "./load";
-import { BIKE_KMH_DEFAULT, SWIM_PACE_DEFAULT } from "./sportload";
+import { BIKE_KMH_DEFAULT, SWIM_PACE_DEFAULT, SWIM_POOL_SHARE } from "./sportload";
 import { disciplineOf, effortOf, EFFORT_IF, workoutDiscipline } from "./sports";
 import { isStrengthType, type Activity, type Discipline, type Workout } from "./types";
 import { addDays, type ISODate } from "./dates";
@@ -18,6 +18,8 @@ export interface SportWeekRow {
   sport: SportKey; doneS: number; soFarS: number; weekS: number; doneM: number; soFarM: number; weekM: number;
   /** Some of the planned time is worked out from a distance. */
   estimated: boolean;
+  /** Some of a swim's planned metres are worked out from its minutes. */
+  metresGuessed?: true;
 }
 export interface SportWeek {
   /** Only sports with something planned or done. */
@@ -48,6 +50,12 @@ export function plannedSecs(w: Pick<Workout, "type" | "sport" | "effort" | "dist
     case "bike": return est((km / BIKE_KMH_DEFAULT) * 3600);
     default: return est(km * 360); // as the week's planned minutes always read a distance without a time
   }
+}
+
+/** Metres of a planned swim that only has minutes, to the nearest 50: what fits between the rests at its kind of session's pace. A swim is counted in metres, so without them its row would say nothing. */
+export function plannedSwimM(w: Pick<Workout, "type" | "sport" | "effort" | "durationMin">, refs: PlanRefs): number {
+  const per100 = refs.css ? refs.css / EFFORT_IF.swim[effortOf(w) ?? "easy"] : SWIM_PACE_DEFAULT;
+  return Math.round(((w.durationMin ?? 0) * 60 * SWIM_POOL_SHARE * 100) / per100 / 50) * 50;
 }
 
 const rowOf = (d: Discipline | null): SportKey => d ?? "other";
@@ -81,10 +89,12 @@ export function sportWeek(week: Pick<WeekSummary, "weekStart" | "sessions" | "ex
     if (s.activity) done(s.activity);
     if (w.type === "rest" || w.status === "dropped") continue;
     if (s.activity) sessionsDone++;
-    const plan = plannedSecs(w, refs), r = row(sessionRow(s)), m = metres(r.sport) ? Math.round((w.distanceKm ?? 0) * 1000) : 0;
+    const plan = plannedSecs(w, refs), r = row(sessionRow(s)), guess = r.sport === "swim" && !w.distanceKm && !!w.durationMin;
+    const m = guess ? plannedSwimM(w, refs) : metres(r.sport) ? Math.round((w.distanceKm ?? 0) * 1000) : 0;
     r.weekS += plan.s;
     r.weekM += m;
     r.estimated ||= plan.estimated;
+    if (guess) r.metresGuessed = true;
     sessionsWeek++;
     if (past || (!future && (w.date < today || (w.date === today && !!s.activity)))) {
       r.soFarS += plan.s;

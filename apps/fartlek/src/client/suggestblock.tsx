@@ -70,7 +70,7 @@ const rhythmsOf = (style: StyleId): { r: Rhythm; build: number }[] => styleById(
 const buildOf = (r: Rhythm) => (r === "form" ? FORM_BLOCK_WEEKS - 1 : Number(r.split(":")[0]));
 type Mode = "suggest" | "own";
 
-export function CreateBlockDialog({ onClose, onApplied, onCreated }: { onClose: () => void; onApplied: (a: BlockApplied) => void; /** A block planned by hand: no sessions, so nothing to undo. */ onCreated: (id: number) => void }) {
+export function CreateBlockDialog({ hand = false, onClose, onApplied, onCreated }: { /** Open on "Planera själv": the runner's latest block was planned by hand. */ hand?: boolean; onClose: () => void; onApplied: (a: BlockApplied) => void; /** A block planned by hand: no sessions, so nothing to undo. */ onCreated: (id: number) => void }) {
   // A careful runner (the start wizard's profile) starts from 2:1.
   const { settings: prefs } = useSettings();
   const [rhythm, setRhythm] = useState<Rhythm>(styleById(prefs.style).rhythm.buildWeeks === 0 ? "form" : prefs.approach !== "normal" ? "2:1" : "3:1");
@@ -83,7 +83,7 @@ export function CreateBlockDialog({ onClose, onApplied, onCreated }: { onClose: 
   // `rev` makes a new request after a run day was added, so the block is simulated again with it.
   const [rev, setRev] = useState(0);
   // The goal comes first; "start" is the Adjust page (rhythm, name, start week, who builds the weeks), reached from the editor.
-  const [byHand, setByHand] = useState(false);
+  const [byHand, setByHand] = useState(hand && prefs.sports.length > 0);
   const [step, setStep] = useState<"goal" | "start" | "extra" | "sim" | "days" | "edit">("goal");
   const [goal, setGoal] = useState<Goal | null>(null);
   // Remembered from the first answer: asking for "no race" drops the race from the data.

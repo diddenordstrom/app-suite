@@ -76,9 +76,9 @@ export const en = {
   "tri.activities.drill": "drill",
   "tri.activities.drills": "Drills",
   "tri.activities.band.easy": "easy",
-  "tri.activities.band.threshold": "threshold",
+  "tri.activities.band.threshold": "near CSS",
   "tri.activities.band.fast": "fast",
-  "tri.activities.bandNote": "Against your CSS of {css}: easy is {easy} and slower, fast is under {fast}, threshold is between. Drills aren't judged.",
+  "tri.activities.bandNote": "Against your CSS of {css}: easy is {easy} and slower, fast is under {fast}, near CSS is between. Drills aren't judged.",
   "tri.activities.lengths": "Every length ({n})",
   "tri.activities.lengthsHint": "Pace per 100 m, faster higher up. The line breaks where you rested.",
   "tri.activities.stroke.freestyle": "freestyle",
@@ -119,6 +119,8 @@ export const en = {
   "tri.activities.monthsRun": "Running km per month",
   "tri.activities.qualityRun": "Quality sessions in running",
   "tri.activities.cssLine": "The dashed line is your CSS, {css}.",
+  "tri.activities.runFitFat": "running fitness {ctl} · fatigue {atl}",
+  "tri.activities.runForm": "form {form} % · running fitness {ctl}",
 } as const;
 
 export const sv: Record<keyof typeof en, string> = {
@@ -198,9 +200,9 @@ export const sv: Record<keyof typeof en, string> = {
   "tri.activities.drill": "teknik",
   "tri.activities.drills": "Teknik",
   "tri.activities.band.easy": "lugnt",
-  "tri.activities.band.threshold": "tröskel",
+  "tri.activities.band.threshold": "nära CSS",
   "tri.activities.band.fast": "snabbt",
-  "tri.activities.bandNote": "Mot din CSS {css}: lugnt är {easy} och långsammare, snabbt är under {fast}, tröskel är däremellan. Teknik bedöms inte.",
+  "tri.activities.bandNote": "Mot din CSS {css}: lugnt är {easy} och långsammare, snabbt är under {fast}, nära CSS är däremellan. Teknik bedöms inte.",
   "tri.activities.lengths": "Varje längd ({n})",
   "tri.activities.lengthsHint": "Tempo per 100 m, snabbare högre upp. Linjen bryts där du vilade.",
   "tri.activities.stroke.freestyle": "frisim",
@@ -241,4 +243,6 @@ export const sv: Record<keyof typeof en, string> = {
   "tri.activities.monthsRun": "Löpkm per månad",
   "tri.activities.qualityRun": "Kvalitetspass i löpning",
   "tri.activities.cssLine": "Den streckade linjen är din CSS, {css}.",
+  "tri.activities.runFitFat": "löpkondition {ctl} · trötthet {atl}",
+  "tri.activities.runForm": "form {form} % · löpkondition {ctl}",
 };

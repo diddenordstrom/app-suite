@@ -111,7 +111,7 @@ export function Activities() {
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-12 tabular-nums sm:col-start-2 sm:row-start-1 sm:pl-0">
                   {a.isRun && <span className="text-right sm:w-16">{fmt.dist(a.distanceM / 1000)}</span>}
                   {sport && a.distanceM > 0 && <span className="whitespace-nowrap text-right sm:w-16">{sport === "swim" ? (isOpenWater(a.typeKey) ? t("tri.activities.about", { v: fmt.metres(a.distanceM) }) : fmt.metres(a.distanceM)) : fmt.dist(a.distanceM / 1000)}</span>}
-                  <span className="text-right text-muted-foreground sm:w-12 whitespace-nowrap">{sport ? fmtPlanMin(a.durationS / 60) : fmtDuration(a.durationS)}</span>
+                  <span className="text-right text-muted-foreground sm:w-12 whitespace-nowrap">{settings.sports.length ? fmtPlanMin(a.durationS / 60) : fmtDuration(a.durationS)}</span>
                   {a.isRun && <span className="text-right text-muted-foreground sm:w-20">{fmt.pace(a.durationS / (a.distanceM / 1000))}</span>}
                   {sport && <span className="whitespace-nowrap text-right text-muted-foreground empty:hidden sm:w-20 sm:empty:block">{sport === "bike" ? (a.avgPower != null ? fmt.watts(a.avgPower) : "") : a.distanceM > 0 && !isOpenWater(a.typeKey) ? fmt.pace100((a.swimS || a.durationS) / (a.distanceM / 100)) : ""}</span>}
                   <span className="whitespace-nowrap text-right text-muted-foreground sm:w-14">{a.avgHr ? `${Math.round(a.avgHr)} bpm` : ""}</span>

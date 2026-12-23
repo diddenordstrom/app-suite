@@ -103,6 +103,9 @@ A pace on a bound belongs to the slower zone. The runner's own bounds always win
 - A day saved without minutes gets 60 (bike) or 45 (swim).
 - Running's heart-rate zones can be the watch's, so the line under the table says where each column comes from.
 
+- What lies around CSS in a set (more than the threshold zone holds) is called "Nära CSS", so "Tröskel" is only the zone.
+- "Skapa block" opens on "Planera själv" when the latest block was planned by hand.
+
 **Races**
 
 - While the next A race is a triathlon the long run isn't offered a road race's pace ("Krydda långpasset?").

@@ -75,12 +75,12 @@ export function resultText(a: Activity, fmt: Fmt): string {
 /** "efter cykeln", for the second half of a brick. */
 export const afterText = (first: Pick<Workout, "type" | "sport">): string => t(`tri.planner.after.${workoutDiscipline(first) ?? "run"}`);
 
-export interface SportLine { sport: Discipline; done: number; soFar: number; total: number; text: (n: number) => string; unit: string; estimated?: boolean }
+export interface SportLine { sport: Discipline; done: number; soFar: number; total: number; text: (n: number) => string; unit: string; /** What in the sums is worked out. */ note?: string }
 /** Rows for the three sports; gym and the rest only count in the time. `run`: the week's own km, which know its target. */
 export function sportLines(rows: SportWeekRow[], fmt: Fmt, run?: { done: number; soFar: number; total: number }): SportLine[] {
   return rows.flatMap((r): SportLine[] => {
-    if (r.sport === "swim") return [{ sport: "swim", done: r.doneM, soFar: r.soFarM, total: r.weekM, text: (n) => fmt.metres(n).replace(/\sm$/, ""), unit: "m" }];
-    if (r.sport === "bike") return [{ sport: "bike", done: r.doneS, soFar: r.soFarS, total: r.weekS, text: (n) => fmt.hours(n).replace(/\sh$/, ""), unit: "h", estimated: r.estimated }];
+    if (r.sport === "swim") return [{ sport: "swim", done: r.doneM, soFar: r.soFarM, total: r.weekM, text: (n) => fmt.metres(n).replace(/\sm$/, ""), unit: "m", ...(r.metresGuessed ? { note: t("tri.planner.metresGuessed") } : {}) }];
+    if (r.sport === "bike") return [{ sport: "bike", done: r.doneS, soFar: r.soFarS, total: r.weekS, text: (n) => fmt.hours(n).replace(/\sh$/, ""), unit: "h", ...(r.estimated ? { note: t("tri.planner.estimated") } : {}) }];
     if (r.sport === "run") return [{ sport: "run", ...(run ?? { done: r.doneM / 1000, soFar: r.soFarM / 1000, total: r.weekM / 1000 }), text: (n) => fmt.num(n), unit: fmt.unit }];
     return [];
   });
@@ -96,7 +96,7 @@ export function SportRows({ lines, finished, of, className }: { lines: SportLine
       {shown.map((l) => {
         const due = finished ? l.total : l.soFar;
         return (
-          <li key={l.sport} className="grid grid-cols-[18px_62px_minmax(0,1fr)_minmax(7.375rem,auto)] items-center gap-x-2.5 py-[9px]" title={l.estimated ? t("tri.planner.estimated") : undefined}>
+          <li key={l.sport} className="grid grid-cols-[18px_62px_minmax(0,1fr)_minmax(7.375rem,auto)] items-center gap-x-2.5 py-[9px]" title={l.note}>
             <SportIcon sport={l.sport} className="size-[17px]" />
             <span className="text-sm font-medium">{sportName(l.sport)}</span>
             {l.total > 0 ? <SoFarBar done={l.done} soFar={due} total={l.total} color={sportColor(l.sport)} /> : <span />}

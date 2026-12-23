@@ -48,6 +48,7 @@ export const en = {
   "tri.planner.then": "Straight after: {session}.",
   "tri.planner.notesHint": "Anything else about the session, such as a route or what you want to think about. Reps are written under Steps.",
   "tri.planner.doubles": "Double runs",
+  "tri.planner.metresGuessed": "Partly estimated: swims planned in minutes get metres from your pace.",
 } as const;
 
 export const sv: Record<keyof typeof en, string> = {
@@ -99,4 +100,5 @@ export const sv: Record<keyof typeof en, string> = {
   "tri.planner.then": "Direkt efter: {session}.",
   "tri.planner.notesHint": "Annat om passet, t.ex. en runda eller vad du vill tänka på. Drag skrivs under Steg.",
   "tri.planner.doubles": "Dubbla löppass",
+  "tri.planner.metresGuessed": "Delvis uppskattad: simpass som är planerade i minuter får meter efter ditt tempo.",
 };
