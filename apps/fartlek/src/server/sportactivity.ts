@@ -1,19 +1,27 @@
 import * as repo from "./repo";
-import { runMetrics, sportRefsOn, weekSummaries, type Ctx } from "./analysis";
+import { runMetrics, sportRefsOn, swimrunLoadOf, weekSummaries, type Ctx } from "./analysis";
 import { listPowerEfforts } from "./efforts";
 import { addDays } from "../shared/dates";
 import { loadWhy } from "../shared/loadwhy";
 import { isOpenWater } from "../shared/sportload";
 import { bikePowerZonesIn, bikeZoneSecs, sportHrZonesIn, swimBands, swimPaceZonesIn, swimZoneSecs } from "../shared/sportzones";
 import { disciplineOf } from "../shared/sports";
-import { lengthRows, rideRpm, swimSets, swolfOf, type BrickLink, type RideBest, type SportDetail, type ZoneCard } from "../shared/sportpage";
+import { lengthRows, rideRpm, swimSets, swolfOf, type BrickLink, type RideBest, type SportDetail, type SwimrunPage, type ZoneCard } from "../shared/sportpage";
 import { thresholdOn } from "../shared/threshold";
-import { isTriSport, type Activity, type Lap, type Stream, type TriSport } from "../shared/types";
+import { isSwimrunType, isTriSport, type Activity, type Lap, type Stream, type TriSport } from "../shared/types";
 
 /** The bike or the pool when the activity is of it and it is turned on; null for a run, other sports and a sport that is off. */
 export function sportOn(ctx: Ctx, a: Pick<Activity, "isRun" | "typeKey">): TriSport | null {
   const d = a.isRun ? null : disciplineOf(a.typeKey);
   return isTriSport(d) && ctx.settings.sports.includes(d) ? d : null;
+}
+
+/** A swimrun while swimrun is picked: it has a page of its own. */
+export const swimrunPicked = (ctx: Ctx, a: Pick<Activity, "typeKey">): boolean => isSwimrunType(a.typeKey) && ctx.settings.sports.includes("swimrun");
+
+/** A swimrun's page: each stretch's load, and what the whole rests on when its stretches couldn't be read. */
+export function swimrunDetail(ctx: Ctx, a: Activity): SwimrunPage {
+  return { load: a.segments ? swimrunLoadOf(ctx, a) : null };
 }
 
 /** How far back a best effort is called recent. */

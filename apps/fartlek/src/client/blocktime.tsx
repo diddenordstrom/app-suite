@@ -199,6 +199,9 @@ function Amount({ label, unit, value, onChange }: { label: string; unit: string;
 /** The kind of goal, its amount, and what it comes to a week beside what the last four weeks were. */
 function GoalFields({ draft, onChange, weeks, recentMin }: { draft: GoalDraft; onChange: (d: GoalDraft) => void; weeks: number; recentMin: number | undefined }) {
   const fmt = useFmt();
+  const { settings } = useSettings();
+  // Running, and each sport that is picked or already has a goal.
+  const sports = GOAL_SPORTS.filter((s) => s === "run" || settings.sports.includes(s) || !!draft.sports[s]);
   const min = draftMinutes(draft);
   const set = (p: Partial<GoalDraft>) => onChange({ ...draft, ...p });
   const lines = [
@@ -215,7 +218,7 @@ function GoalFields({ draft, onChange, weeks, recentMin }: { draft: GoalDraft; o
       {draft.kind === "km" && <div className="w-40"><Amount label={t("tri.blocks.runKm", { unit: fmt.unit })} unit={fmt.unit} value={draft.km} onChange={(km) => set({ km })} /></div>}
       {draft.kind === "sports" && (
         <div className="grid grid-cols-3 gap-2.5">
-          {GOAL_SPORTS.map((s) => <Amount key={s} label={sportName(s)} unit="h" value={draft.sports[s]} onChange={(v) => set({ sports: { ...draft.sports, [s]: v } })} />)}
+          {sports.map((s) => <Amount key={s} label={sportName(s)} unit="h" value={draft.sports[s]} onChange={(v) => set({ sports: { ...draft.sports, [s]: v } })} />)}
         </div>
       )}
       {lines.length > 0 && <p aria-live="polite" className="rounded-xl bg-muted px-3 py-2.5 text-[13px] leading-[18px] text-muted-foreground tabular-nums">{lines.join(" ")}</p>}

@@ -3,7 +3,7 @@ title: Fartlek takes triathlon: three sports in the planner, planned by hand
 summary: How bike and swim become full sports in Fartlek - bars in time stacked by session, thresholds and zones per sport, one settings page per sport, bricks, block goals per sport - the numbers and their sources, what a run-only runner sees (almost nothing new) and what is still unverified
 type: decision
 status: accepted
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Fartlek takes triathlon
@@ -14,6 +14,7 @@ Item 5 of the [roadmap](fartlek-roadmap.md#build-order), taken from "data founda
 
 - **Fartlek doesn't suggest triathlon weeks.** The runner plans them by hand ([what we won't build](fartlek-roadmap.md#what-we-wont-build)). The engine keeps suggesting run weeks.
 - **The planner keeps its design.** Triathlon goes into the rows, slots and dialogs that exist ([two sessions a day](fartlek-two-sessions-a-day.md)).
+- **Which sports are a choice is picked in "Mina sporter"** ([swimrun](fartlek-swimrun.md)), which replaced "Fler sporter": triathlon is a choice of its own there, and a swimrun is its own sport with legs.
 - **Bike and swim are off from the start.** With only running on, every number and suggestion is as before. Three small things show anyway: the row "Fler sporter" in the settings, two runs on a day split into two parts of Home's bar, and the back arrow.
 
 ## What the runner sees
@@ -199,8 +200,6 @@ For the pages that had no mock:
 - **Typed bike sessions** (`type: "threshold"` for a ride). Every place that reads a type as a run would have to be found and changed.
 - **Replacing `isRun` with a sport.** Same reason: large, and nothing a runner notices.
 - **A brick as one session with two parts.** Matching, load and results would all need a second way of working.
-
-- **Swimrun.** A race is swim, bike and run once each, and a brick is two sessions. A swimrun recorded as one activity is loaded on heart rate as any other sport, since its distance over its time is neither sport's pace.
 
 ## Unverified
 

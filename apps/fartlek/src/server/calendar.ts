@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { courseText, courseTotals, readCourse } from "../shared/swimrun";
 import { TRI_LEGS } from "../shared/trirace";
 import { and, eq, gte, lte } from "drizzle-orm";
 import { Hono } from "hono";
@@ -14,7 +15,7 @@ import { fmtClock, fmtDist, fmtDuration, toUserDist, type Units, fmtMetres } fro
 import { disciplineOf, workoutDiscipline } from "../shared/sports";
 import { buildCalendar, type DayEvent } from "../shared/ical";
 import { readSteps, stepsSummary, stepsText, type StepLang } from "../shared/steps";
-import type { Activity, CrossSport, WorkoutType, Effort, RaceLegs } from "../shared/types";
+import type { Activity, Course, CrossSport, WorkoutType, Effort, RaceLegs } from "../shared/types";
 
 /*
  * The plan as a calendar subscription (docs/decisions/fartlek-calendar-feed.md): a secret link that
@@ -29,8 +30,8 @@ const LABELS: Record<StepLang, Record<WorkoutType, string>> = {
   en: { easy: "Easy", long: "Long run", threshold: "Threshold", intervals: "Intervals", race: "Race", fartlek: "Fartlek", cross: "Cross-train", strength: "Gym", rest: "Rest" },
 };
 const SPORTS: Record<StepLang, Record<CrossSport, string>> = {
-  sv: { swim: "Simning", bike: "Cykling", elliptical: "Crosstrainer", row: "Rodd", ski: "Längdskidor", yoga: "Yoga", other: "Annat" },
-  en: { swim: "Swim", bike: "Bike", elliptical: "Elliptical", row: "Row", ski: "Ski", yoga: "Yoga", other: "Other" },
+  sv: { swim: "Simning", bike: "Cykling", swimrun: "Swimrun", elliptical: "Crosstrainer", row: "Rodd", ski: "Längdskidor", yoga: "Yoga", other: "Annat" },
+  en: { swim: "Swim", bike: "Bike", swimrun: "Swimrun", elliptical: "Elliptical", row: "Row", ski: "Ski", yoga: "Yoga", other: "Other" },
 };
 /** A planned ride or swim with its effort, as the plan names it, and the leg names of a triathlon. */
 const TRI: Record<StepLang, { sport: Record<"swim" | "bike" | "run", string>; session: Record<"bike" | "swim", Record<Effort, string>>; brick: string }> = {
@@ -39,10 +40,17 @@ const TRI: Record<StepLang, { sport: Record<"swim" | "bike" | "run", string>; se
   en: { sport: { swim: "Swim", bike: "Bike", run: "Run" }, brick: "Brick: straight after the session before.",
     session: { bike: { easy: "Easy ride", long: "Long ride", threshold: "Bike threshold", intervals: "Bike intervals" }, swim: { easy: "Easy swim", long: "Long swim", threshold: "Swim threshold", intervals: "Swim intervals" } } },
 };
+/** A planned swimrun with its effort, as the plan names it. */
+const SWIMRUN: Record<StepLang, Record<Effort, string>> = {
+  sv: { easy: "Swimrun lugnt", long: "Swimrun långpass", threshold: "Swimrun tröskel", intervals: "Swimrun intervaller" },
+  en: { easy: "Easy swimrun", long: "Long swimrun", threshold: "Swimrun threshold", intervals: "Swimrun intervals" },
+};
 const WORDS = {
   sv: { calendar: "Fartlek – träningsplan", goal: "Mål", result: "Tid", done: "Gjort", open: "Öppna i Fartlek" },
   en: { calendar: "Fartlek – training plan", goal: "Goal", result: "Time", done: "Done", open: "Open in Fartlek" },
 };
+
+const json = (s: string | null): unknown => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
@@ -71,11 +79,18 @@ export function feedEvents(db: Db, userId: number, lang: StepLang, publicUrl: st
     return TRI_LEGS.map((k) => `${TRI[lang].sport[k]} ${k === "swim" ? fmtMetres(legs[k].m, locale) : far(legs[k].m / 1000)}`).join(" · ");
   };
 
+  /** A swimrun's run and swim totals. */
+  const courseSums = (c: Course | null) => {
+    const sums = courseTotals(c);
+    if (!c) return "Swimrun";
+    return [sums.runM ? `${TRI[lang].sport.run} ${far(sums.runM / 1000)}` : "", sums.swimM ? `${TRI[lang].sport.swim} ${fmtMetres(sums.swimM, locale)}` : ""].filter(Boolean).join(" · ");
+  };
+
   const races = db.select().from(t.races).where(and(eq(t.races.userId, userId), gte(t.races.date, from), lte(t.races.date, to))).all();
   const raceDays = new Set(races.map((r) => r.date));
   const events: DayEvent[] = races.map((r) => ({
     uid: `race-${r.id}@${host}`, date: r.date,
-    summary: `${r.resultSeconds ? DONE : ""}${LABELS[lang].race}: ${r.name} (${r.kind === "tri" ? legsText(r.legs) : dist(r.distanceKm)})`,
+    summary: `${r.resultSeconds ? DONE : ""}${LABELS[lang].race}: ${r.name} (${r.kind === "tri" ? legsText(r.legs) : r.kind === "swimrun" ? courseSums(readCourse(json(r.legs))) : dist(r.distanceKm)})`,
     description: [
       r.resultSeconds ? `${WORDS[lang].result} ${fmtClock(r.resultSeconds)}` : "",
       r.goalSeconds ? `${WORDS[lang].goal} ${fmtClock(r.goalSeconds)}` : "",
@@ -101,14 +116,15 @@ export function feedEvents(db: Db, userId: number, lang: StepLang, publicUrl: st
     const steps = readSteps(w.steps);
     // A ride or swim with an effort is named by it; any other cross session as before.
     const tri = type === "cross" && w.effort && (w.sport === "bike" || w.sport === "swim") ? w.sport : null;
-    const label = tri ? TRI[lang].session[tri][w.effort as Effort] : type === "cross" && w.sport ? SPORTS[lang][w.sport as CrossSport] ?? LABELS[lang].cross : LABELS[lang][type] ?? w.type;
-    const amount = w.distanceKm ? (tri === "swim" ? fmtMetres(w.distanceKm * 1000, locale) : dist(w.distanceKm)) : w.durationMin ? `${Math.round(w.durationMin)} min` : "";
+    const course = type === "cross" && w.sport === "swimrun" ? readCourse(json(w.course)) : null;
+    const label = tri ? TRI[lang].session[tri][w.effort as Effort] : type === "cross" && w.sport === "swimrun" ? SWIMRUN[lang][(w.effort ?? "easy") as Effort] : type === "cross" && w.sport ? SPORTS[lang][w.sport as CrossSport] ?? LABELS[lang].cross : LABELS[lang][type] ?? w.type;
+    const amount = course ? courseSums(course) : w.distanceKm ? (tri === "swim" ? fmtMetres(w.distanceKm * 1000, locale) : dist(w.distanceKm)) : w.durationMin ? `${Math.round(w.durationMin)} min` : "";
     const summary = stepsSummary(steps, lang, units);
     const done = runFor.get(w.id);
     events.push({
       uid: `workout-${w.id}@${host}`, date: w.date,
       summary: `${done ? DONE : ""}${label}${amount ? ` ${amount}` : ""}${summary ? ` (${summary})` : ""}`,
-      description: [done ? ran(done) : "", bricks.has(w.id) ? TRI[lang].brick : "", stepsText(steps, lang, units, workoutDiscipline({ type, sport: w.sport as CrossSport | null }) ?? "run"), w.notes ?? "", `${WORDS[lang].open}: ${planUrl}`].filter(Boolean).join("\n\n"),
+      description: [done ? ran(done) : "", bricks.has(w.id) ? TRI[lang].brick : "", course && !course.totals ? courseText(course, units, lang) : "", stepsText(steps, lang, units, workoutDiscipline({ type, sport: w.sport as CrossSport | null }) ?? "run"), w.notes ?? "", `${WORDS[lang].open}: ${planUrl}`].filter(Boolean).join("\n\n"),
       url: planUrl,
     });
   }

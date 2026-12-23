@@ -1,5 +1,5 @@
 import type { ISODate } from "../../shared/dates";
-import type { Discipline, Lap, Stream, SwimDetail, Wellness } from "../../shared/types";
+import type { Discipline, Lap, Stream, SwimDetail, Wellness, Segment } from "../../shared/types";
 
 /** Ingestion sits behind this interface (D19): Garmin first; Strava and FIT upload can be added later. */
 export interface ProviderActivity {
@@ -20,10 +20,16 @@ export interface ProviderActivity {
 }
 
 /** Which activity a FIT file is read for: a file of several sports holds them all. */
-export interface FitHint { sport: Discipline; /** The activity's own start, `2026-11-01 07:00:00`, for a sport that comes twice in the file. */ startLocal?: string }
+export interface FitHint {
+  sport?: Discipline;
+  /** The activity's own start, `2026-11-01 07:00:00`, for a sport that comes twice in the file. */
+  startLocal?: string;
+  /** Read the file as a swimrun while swimrun is picked: `listed` when the source calls it one, `maybe` when only the file can say. */
+  swimrun?: "listed" | "maybe";
+}
 
 /** `fit` is the raw FIT file when the provider has one; it is kept so a later change can re-parse locally instead of resyncing. */
-export interface ProviderDetail { laps: Lap[]; stream: Stream | null; fit?: Uint8Array; /** Only on a swim. */ swim?: SwimDetail | null; /** A ride's watts by the watch's own totals, only when its records have none. */ power?: { avg: number; np: number | null } }
+export interface ProviderDetail { laps: Lap[]; stream: Stream | null; fit?: Uint8Array; /** Only on a swim. */ swim?: SwimDetail | null; /** A ride's watts by the watch's own totals, only when its records have none. */ power?: { avg: number; np: number | null }; /** A swimrun's stretches; null when the file's can't be told apart. Missing on everything else. */ segments?: Segment[] | null }
 
 export interface Provider {
   name: string;

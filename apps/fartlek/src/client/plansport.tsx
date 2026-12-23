@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "./ui";
-import { fmtDay, sportSession, workoutName, workoutText } from "./bits";
+import { courseAmount, fmtDay, sportSession, workoutName, workoutText } from "./bits";
 import { usePlanThresholds } from "./slot";
 import { stepRowText, stepsSummaryFor } from "./steps";
 import { stepRows } from "@/shared/steprows";
@@ -22,6 +22,7 @@ const km = (fmt: Fmt) => (n: number) => fmt.dist(n, Number.isInteger(fmt.distNum
 export function planAmount(w: Workout, fmt: Fmt): string {
   const time = w.durationMin != null ? fmtPlanMin(w.durationMin) : "";
   if (effortOf(w)) return workoutText(w, km(fmt)).slice(workoutName(w).length + 3);
+  if (w.course) return courseAmount(w.course, km(fmt)) || time;
   return w.distanceKm != null ? km(fmt)(w.distanceKm) : time;
 }
 export const planText = (w: Workout, fmt: Fmt): string => [workoutName(w), planAmount(w, fmt)].filter(Boolean).join(" · ");

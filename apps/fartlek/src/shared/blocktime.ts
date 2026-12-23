@@ -128,7 +128,7 @@ export function summarizeBlockTime(
     /** Minutes the runner set for a week. */
     minutesOf: (weekStart: ISODate) => number | null;
     /** The load of what was done, in the sport's own measure, and which row it stands in. */
-    loadOf: (a: Activity) => { sport: SportKey; load: number } | null;
+    loadOf: (a: Activity) => { sport: SportKey; load: number } | { sport: SportKey; load: number }[] | null;
   },
 ): BlockTime {
   const end = addDays(block.startWeek, block.weeks * 7 - 1);
@@ -143,9 +143,8 @@ export function summarizeBlockTime(
     const last = addDays(w.weekStart, 6), sw = sportWeek(w, o.refsOn(last < today ? last : today), today);
     for (const r of sw.rows) if (r.doneS) row(r.sport).s += r.doneS;
     for (const a of [...w.sessions.flatMap((s) => s.activity ?? []), ...w.extras]) {
-      const l = o.loadOf(a);
-      // Only what the time counts: a walk of its own is in neither.
-      if (l && done.has(l.sport) && sw.rows.some((r) => r.sport === l.sport && r.doneS)) row(l.sport).load += l.load;
+      // Only what the time counts: a walk of its own is in neither. A swimrun's load is in two rows, by its legs.
+      for (const l of [o.loadOf(a) ?? []].flat()) if (done.has(l.sport) && sw.rows.some((r) => r.sport === l.sport && r.doneS)) row(l.sport).load += l.load;
     }
     soFar += (shares[i].min ?? 0) * 60 * dueShare(sw, w.weekStart, today);
     return {
@@ -157,7 +156,7 @@ export function summarizeBlockTime(
     goalMin: goal,
     doneS: out.reduce((s, w) => s + w.doneS, 0),
     soFarS: goal == null ? null : Math.round(soFar),
-    rows: ORDER.flatMap((k) => { const d = done.get(k); return d ? [{ sport: k, doneS: d.s, goalMin: (k !== "gym" && k !== "other" && block.goalSports?.[k]) || null, load: Math.round(d.load) }] : []; }),
+    rows: ORDER.flatMap((k) => { const d = done.get(k); return d ? [{ sport: k, doneS: d.s, goalMin: (k !== "gym" && k !== "other" && k !== "swimrun" && block.goalSports?.[k]) || null, load: Math.round(d.load) }] : []; }),
     weeks: out,
   };
 }

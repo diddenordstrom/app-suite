@@ -60,6 +60,7 @@ Trends already has threshold pace, threshold HR, easy pace in an HR band (pace a
    - Today other sports count as hrTSS against the *running* threshold HR, which is wrong (bike HR runs lower, swim HR is its own thing). *Softened 2026-11-30:* heart-rate load is judged on heart-rate reserve and each sport counts by a factor towards fitness and fatigue ([load from other sports](fartlek-load-other-sports.md)).
    - Thresholds per sport (FTP, swim CSS, run threshold), power-based TSS for the bike and sTSS for the swim, fitness per sport plus total, zones per sport. Roughly 1–2 weeks of evenings.
    - What it looks like and how it is stored is settled in [triathlon](fartlek-triathlon.md) (built in December 2026).
+   - [Swimrun](fartlek-swimrun.md), as a session and a race with load per leg, and "Mina sporter" (December 2026).
    - Then: a bike power curve (same code as item 2), sport per session ~~in the block text~~ (the block text was removed on 2026-12-07, [Fartlek drops the block text editor](fartlek-no-block-text.md)), race mode with three sports.
 
 ## Next (added 2026-11-20)

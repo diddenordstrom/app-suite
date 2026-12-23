@@ -12,7 +12,7 @@ import { EASY_SHARE_FLAG, PAUSE_SKIPS, summarizeMonth } from "@/shared/complianc
 import type { PlanData, PlanWeek, SessionView, WeekSummary } from "../types";
 import { addDays, addMonths, monthEnd, monthStart, todayIn, weekNumber, weekStartOf, weekday } from "@/shared/dates";
 import { t, tm, tn, WEEKDAY_SHORT } from "../i18n";
-import { CROSS_SPORTS, RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type Activity, type CrossSport, type Effort, type Race, type TriSport, type Workout, type WorkoutType } from "@/shared/types";
+import { CROSS_SPORTS, triSports, RUN_WORKOUT_TYPES, SKIP_REASONS, WORKOUT_TYPES, type Activity, type CrossSport, type Effort, type Race, type TriSport, type Workout, type WorkoutType } from "@/shared/types";
 import { stepsSummaryFor, stepsTextFor, useParsedSteps } from "../steps";
 import { SessionBuilder, TypeChips } from "../sessionbuilder";
 import { fmtClock, fmtDuration } from "@/shared/format";
@@ -36,6 +36,7 @@ import { stridesOf } from "@/shared/steps";
 import { disciplineOf, effortOf, isRunRace, workoutDiscipline } from "@/shared/sports";
 import { mixedStatus } from "@/shared/triday";
 import { kmIn, SportForm, type SessionDraft } from "../sportform";
+import { courseDraft, courseOf } from "../courseform";
 import { brickFirsts, brickGroups, brickOf, parts, passedBy, sportMonth, sumOf, type BrickPair } from "@/shared/plannerview";
 import { afterText, planAmount, planText, resultText, sportLines, SportRows, SportSums, useRepsLine } from "../plansport";
 import type { AwayPeriod } from "@/shared/away";
@@ -632,15 +633,16 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   const fmt = useFmt();
   const { settings } = useSettings();
   // With the bike or the pool on, the form starts with the sport (sportform.tsx). A ride or swim saved while its sport was on keeps it.
-  const tri = settings.sports.length > 0, had = workout && effortOf(workout) ? workout.sport as TriSport : null;
+  const own_ = triSports(settings.sports), isSwimrunSession = workout?.type === "cross" && workout.sport === "swimrun";
+  const tri = settings.sports.length > 0, had = isSwimrunSession ? "swimrun" as const : workout && effortOf(workout) ? workout.sport as TriSport : null;
   const ownOf = (w: Pick<Workout, "type" | "sport">): TriSport | null => {
     const d = tri ? workoutDiscipline(w) : null;
-    return d && d !== "run" && (settings.sports.includes(d) || had === d) ? d : null;
+    return d && d !== "run" && (own_.includes(d) || had === d) ? d : null;
   };
   // The weekday's ride or swim from "Din vecka", unless the day already has one.
   const usual = (s: TriSport) => settings.crossDays.find((c) => c.day === weekday(date) && c.sport === s)?.min ?? null;
   const has = (s: TriSport) => week.sessions.some((x) => x.workout.date === date && x.workout.sport === s && x.workout.status !== "dropped") || week.extras.some((a) => a.date === date && disciplineOf(a.typeKey) === s);
-  const habit = workout ? null : settings.sports.find((s) => usual(s) != null && !has(s)) ?? null;
+  const habit = workout ? null : own_.find((s) => usual(s) != null && !has(s)) ?? null;
   const [type, setType] = useState<WorkoutType>(workout?.type ?? (habit ? "cross" : "easy"));
   const [dist, setDist] = useState(workout?.distanceKm == null ? "" : ownOf(workout) === "swim" ? String(Math.round(workout.distanceKm * 1000)) : String(fmt.distNum(workout.distanceKm)));
   const [dur, setDur] = useState(workout?.durationMin != null ? String(workout.durationMin) : habit ? String(usual(habit)) : "");
@@ -649,6 +651,8 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   const [effort, setEffort] = useState<Effort>(workout?.effort ?? "easy");
   const [brickId, setBrickId] = useState<number | null>(workout?.brickOf ?? null);
   const own = ownOf({ type, sport });
+  const [course, setCourse] = useState(() => courseDraft(workout?.course, fmt));
+  const swimrun = type === "cross" && sport === "swimrun", swimrunCourse = courseOf(course, fmt);
   const [notes, setNotes] = useState(workout?.notes ?? "");
   const [slot, setSlot] = useState<Slot | null>(workout?.slot ?? null);
   const dayLoad = useDayLoad();
@@ -685,7 +689,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   // Another week's day is read on its own, so what is on it shows there too.
   const away = useApi<PlanData>(tri && editing && day && (day < week.weekStart || day > weekEnd) ? `/plan?from=${day}&to=${day}` : null);
   const onDay = [...week.sessions, ...(away.data?.weeks.flatMap((w) => w.sessions) ?? [])].map((s) => s.workout).filter((w, i, all) => w.date === day && all.findIndex((x) => x.id === w.id) === i);
-  const firsts = tri ? brickFirsts({ id: workout?.id ?? 0, date: day, type, sport, brickOf: workout?.brickOf }, onDay) : [];
+  const firsts = tri && (settings.sports.includes("tri") || workout?.brickOf != null) ? brickFirsts({ id: workout?.id ?? 0, date: day, type, sport, brickOf: workout?.brickOf }, onDay) : [];
   const brick = firsts.find((w) => w.id === brickId) ?? null;
 
   // A change that takes a brick apart says so on the way out, with what puts it back.
@@ -706,8 +710,10 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
   const save = useAction(async () => {
     const body: Record<string, unknown> = {
       date: day, type, zone2: type === "long" && zone2, sport: type === "cross" ? sport : null, slot: type === "rest" || brick ? null : slot, notes: notes || null,
-      distanceKm: tri ? kmIn(dist, own, fmt.fromUser) : dist ? fmt.fromUser(Number(dist.replace(",", "."))) : null, durationMin: dur ? Number(dur) : null,
-      ...(tri ? { effort: own ? effort : null } : {}),
+      distanceKm: swimrun ? null : tri ? kmIn(dist, own, fmt.fromUser) : dist ? fmt.fromUser(Number(dist.replace(",", "."))) : null, durationMin: dur ? Number(dur) : null,
+      ...(tri ? { effort: own || swimrun ? effort : null } : {}),
+      // Only the form with the sports has the legs' fields; elsewhere the stored ones are left as they are.
+      ...(tri && swimrun ? { course: swimrunCourse.course } : {}),
       // Only when it changed: a link that is hidden while the first half is skipped would be lost by an edit of something else.
       ...(tri && (brick?.id ?? null) !== (workout?.brickOf ?? null) ? { brickOf: brick?.id ?? null } : {}),
     };
@@ -757,6 +763,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
     if (x.dist !== undefined) setDist(x.dist);
     if (x.dur !== undefined) setDur(x.dur);
     if (x.steps !== undefined) setStepsTxt(x.steps);
+    if (x.course !== undefined) setCourse(x.course);
   };
   const dayField = (
     <Field label={t("session.day")} hint={t("session.dayHint")}>
@@ -778,7 +785,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
         )}
         {tri ? <>
           {workout && dayField}
-          <SportForm draft={{ type, sport, effort, slot, brickId, dist, dur, steps: stepsTxt }} set={setDraft} own={own} on={settings.sports} had={had} date={day} parsed={parsedSteps}
+          <SportForm draft={{ type, sport, effort, slot, brickId, dist, dur, steps: stepsTxt, course }} set={setDraft} own={own} on={settings.sports} had={had} watch={!!watch.data?.connected} date={day} parsed={parsedSteps}
             others={others} firsts={firsts} brick={brick} gymMin={settings.gymMin} isNew={!workout} usual={usual}>{zone2Field}</SportForm>
           {!workout && dayField}
         </> : <>
@@ -813,7 +820,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
         )}
         {zone2Field}
         </>}
-        <Field label={t("session.notes")} hint={t(tri ? "tri.planner.notesHint" : "session.notesHint")}>
+        <Field label={t("session.notes")} hint={swimrun ? undefined : t(tri ? "tri.planner.notesHint" : "session.notesHint")}>
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
         </Field>
 
@@ -885,7 +892,7 @@ function WorkoutDialog({ workout, date, week, onClose, onSaved }: { workout: Wor
       </div>
       {/* Save stays pinned to the bottom while the sheet scrolls; the session's other actions are above it. */}
       <DialogActions className="justify-start">
-        <BusyButton busy={save.busy} disabled={canHaveSteps && parsedSteps.errors.length > 0} onClick={() => save.run()}>{workout ? t("common.save") : t("session.add")}</BusyButton>
+        <BusyButton busy={save.busy} disabled={(canHaveSteps && parsedSteps.errors.length > 0) || (tri && swimrun && swimrunCourse.errors.length > 0)} onClick={() => save.run()}>{workout ? t("common.save") : t("session.add")}</BusyButton>
         <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
       </DialogActions>
     </Dialog>
@@ -971,9 +978,10 @@ function ClearDialog({ from: f, to: toDate, onClose, onSaved }: { from: string; 
 
 /** What a cross session is (docs/decisions/fartlek-cross-sports.md); tapping the chosen one again clears it. */
 function SportChips({ value, onChange }: { value: CrossSport | null; onChange: (s: CrossSport | null) => void }) {
+  const { settings } = useSettings();
   return (
     <div role="radiogroup" aria-label={t("sport.label")} className="flex flex-wrap gap-1.5">
-      {CROSS_SPORTS.map((x) => (
+      {CROSS_SPORTS.filter((x) => x !== "swimrun" || value === x || settings.sports.includes(x)).map((x) => (
         <button key={x} type="button" role="radio" aria-checked={value === x} onClick={() => onChange(value === x ? null : x)}
           className={cn("inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
             value === x ? "border-primary bg-accent text-accent-foreground" : "border-border bg-card hover:bg-accent")}>

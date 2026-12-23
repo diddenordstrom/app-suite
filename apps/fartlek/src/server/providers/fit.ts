@@ -1,6 +1,7 @@
 import { Decoder, Stream as FitStream } from "@garmin/fitsdk";
 import { unzipSync } from "fflate";
-import type { Discipline, Lap, LapTrigger, Stream, ZoneBounds } from "../../shared/types";
+import type { Discipline, Lap, LapTrigger, Segment, Stream, ZoneBounds } from "../../shared/types";
+import { MAX_SEGMENTS } from "../../shared/swimrun";
 import { MAX_BIKE_POWER, MAX_POWER, powerStats } from "../../shared/power";
 import { disciplineOf } from "../../shared/sports";
 import type { FitHint, ProviderDetail } from "./types";
@@ -102,8 +103,95 @@ function legsOf(messages: Messages): Leg[] {
 /** Several sessions of one sport are one activity, as before; only different sports make legs. */
 const isMultisport = (legs: Leg[]) => new Set(legs.map((l) => l.session.sport)).size > 1;
 
+/* ---------- Swimrun (docs/decisions/fartlek-swimrun.md) ---------- */
+
+/** The sessions of a file in order, the change overs between them included. */
+const sessionsInOrder = (messages: Messages): SessionMesg[] =>
+  ((messages.sessionMesgs ?? []) as SessionMesg[]).filter((s) => s.startTime).sort((a, b) => a.startTime!.getTime() - b.startTime!.getTime());
+
+/** A session or a lap on foot, in the water or changing over; null for anything else, and for one that doesn't say. */
+function stretchSport(m: { sport?: unknown }): Segment["sport"] | null {
+  if (m.sport === "running" || m.sport === "walking" || m.sport === "hiking") return "run";
+  if (m.sport === "swimming") return "swim";
+  return m.sport === "transition" ? "transition" : null;
+}
+
+/** Fewer legs of running and open water than this are a run-swim-run or a swim and a run, not a swimrun. */
+const SWIMRUN_MIN_LEGS = 4;
+
+/**
+ * Whether a file says it is a swimrun: the watch marks it, or it is legs of running and open water in turns, several of them.
+ * A triathlon (with its ride) and a pool swim followed by a run are not.
+ */
+function isSwimrunFile(messages: Messages): boolean {
+  const sessions = sessionsInOrder(messages);
+  if (sessions.some((s) => s.sport === "cycling")) return false;
+  if (sessions.some((s) => s.subSport === "swimRun")) return true;
+  const legs = sessions.filter((s) => s.sport !== "transition");
+  return legs.length >= SWIMRUN_MIN_LEGS && legs.every((s) => (s.sport === "running" || s.sport === "swimming") && s.subSport !== "lapSwimming")
+    && new Set(legs.map((s) => s.sport)).size === 2;
+}
+
+/**
+ * A swimrun's stretches: the file's sessions when it has several, else the one session's laps. Laps of the same sport in a row are
+ * one stretch. Null when any of them doesn't say what it is, or when it isn't both on foot and in the water: nothing is guessed.
+ */
+function segmentsOf(messages: Messages): Segment[] | null {
+  const sessions = sessionsInOrder(messages);
+  const parts: (LapMesg | SessionMesg)[] = sessions.length > 1 ? sessions
+    : ((messages.lapMesgs ?? []) as LapMesg[]).filter((l) => l.startTime).sort((a, b) => a.startTime!.getTime() - b.startTime!.getTime());
+  const t0 = sessions[0]?.startTime?.getTime() ?? parts[0]?.startTime?.getTime();
+  if (t0 == null || !parts.length) return null;
+  const out: (Segment & { hrS: number })[] = [];
+  for (const p of parts) {
+    let sport = stretchSport(p);
+    const durationS = numIn(p.totalTimerTime, 0, MAX_SWIMRUN_S) ?? numIn(p.totalElapsedTime, 0, MAX_SWIMRUN_S);
+    const startS = numIn(Math.round((p.startTime!.getTime() - t0) / 1000), 0, MAX_SWIMRUN_S);
+    // A time or a start no session could have says the file is not to be trusted.
+    if (!sport || durationS == null || startS == null) return null;
+    if (!(durationS > 0)) continue;
+    const distanceM = numIn(p.totalDistance, 0, 1_000_000) ?? 0;
+    // Standing still on land: a lap on foot that went nowhere.
+    if (sport === "run" && distanceM < 1) sport = "transition";
+    const hr = numIn(p.avgHeartRate, 20, 250), last = out.at(-1);
+    if (last?.sport === sport) {
+      if (hr != null) { last.avgHr = ((last.avgHr ?? 0) * last.hrS + hr * durationS) / (last.hrS + durationS); last.hrS += durationS; }
+      last.durationS += durationS;
+      last.distanceM += distanceM;
+    } else out.push({ sport, startS, durationS, distanceM, avgHr: hr, hrS: hr == null ? 0 : durationS });
+    if (out.length > MAX_SEGMENTS) return null;
+  }
+  if (!out.some((s) => s.sport === "run") || !out.some((s) => s.sport === "swim")) return null;
+  return out.map((s) => ({ sport: s.sport, startS: s.startS, durationS: Math.round(s.durationS), distanceM: Math.round(s.distanceM), avgHr: s.avgHr == null ? null : Math.round(s.avgHr) }));
+}
+/** No swimrun is longer than this (s). */
+const MAX_SWIMRUN_S = 2 * 86400;
+
+/** The whole of a swimrun's file as one activity. Change overs are in its time, so it is the time from start to end. */
+function swimrunSummary(messages: Messages): FitSummary {
+  const sessions = sessionsInOrder(messages);
+  if (sessions.length < 2) {
+    const one = summaryOf(messages), s = sessions[0];
+    return { ...one, typeKey: "swimrun", durationS: numIn(s?.totalElapsedTime, 0, MAX_SWIMRUN_S) ?? one.durationS };
+  }
+  const all = sessions.map((session) => summaryOf(messages, { session, index: ((messages.sessionMesgs ?? []) as SessionMesg[]).indexOf(session), from: session.startTime!.getTime(), to: Infinity, sport: null }));
+  const first = all[0], sum = (f: (s: FitSummary) => number) => all.reduce((a, s) => a + f(s), 0);
+  const end = Math.max(...sessions.map((s) => s.startTime!.getTime() + (numIn(s.totalElapsedTime ?? s.totalTimerTime, 0, MAX_SWIMRUN_S) ?? 0) * 1000));
+  const withHr = all.filter((s) => s.avgHr != null && s.durationS > 0), hrS = withHr.reduce((a, s) => a + s.durationS, 0);
+  const zones = all.filter((s) => s.zoneSecs);
+  return {
+    startMs: first.startMs, utcOffsetS: first.utcOffsetS, typeKey: "swimrun",
+    distanceM: sum((s) => s.distanceM),
+    durationS: numIn((end - first.startMs) / 1000, 0, MAX_SWIMRUN_S) ?? sum((s) => s.durationS),
+    avgHr: hrS ? Math.round(withHr.reduce((a, s) => a + s.avgHr! * s.durationS, 0) / hrS) : null,
+    maxHr: all.some((s) => s.maxHr != null) ? Math.max(...all.map((s) => s.maxHr ?? 0)) : null,
+    elevationGain: all.some((s) => s.elevationGain != null) ? sum((s) => s.elevationGain ?? 0) : null,
+    zoneSecs: zones.length ? ([0, 1, 2, 3, 4].map((i) => zones.reduce((a, s) => a + s.zoneSecs![i], 0)) as FitSummary["zoneSecs"]) : null,
+  };
+}
+
 /** The leg an activity is: its sport, the nearest start when the sport comes twice. The first leg when none fits. */
-function legFor(messages: Messages, hint: FitHint): Leg | null {
+function legFor(messages: Messages, hint: FitHint & { sport: Discipline }): Leg | null {
   const legs = legsOf(messages);
   if (!isMultisport(legs)) return null;
   const same = legs.filter((l) => l.sport === hint.sport);
@@ -133,13 +221,15 @@ export function parseFit(bytes: Uint8Array, bucket = 5, opts: { gap?: boolean; h
   if (!decoder.isFIT()) throw new Error("not a FIT file");
   const { messages, errors } = decoder.read(opts.gap ? { includeUnknownData: true } : undefined);
 
-  const leg = opts.hint ? legFor(messages, opts.hint) : null;
+  const swimrun = opts.hint?.swimrun === "listed" || (opts.hint?.swimrun === "maybe" && isSwimrunFile(messages));
+  const leg = opts.hint?.sport && !swimrun ? legFor(messages, { ...opts.hint, sport: opts.hint.sport }) : null;
   const inLeg = (d: Date | undefined) => !leg || (d != null && d.getTime() >= leg.from && d.getTime() < leg.to);
   const sessions = (messages.sessionMesgs ?? []) as SessionMesg[];
   const session = leg?.session ?? sessions[0] ?? null;
   const lapMesgs = ((messages.lapMesgs ?? []) as LapMesg[]).filter((l) => inLeg(l.startTime));
   const lengthMesgs = sameDay((messages.lengthMesgs ?? []) as LengthMesg[], session?.startTime).filter((l) => inLeg(l.startTime));
-  const sport: Discipline = opts.hint?.sport ?? (isMultisport(legsOf(messages)) ? null : session ? sportOfMesg(session) : sportOfMesg(lapMesgs[0])) ?? "run";
+  // A swimrun is read whole and as none of the three.
+  const sport: Discipline | null = swimrun ? null : opts.hint?.sport ?? (isMultisport(legsOf(messages)) ? null : session ? sportOfMesg(session) : sportOfMesg(lapMesgs[0])) ?? "run";
   const run = sport === "run", bike = sport === "bike", swim = sport === "swim";
 
   // A cut-off file: a ride or a swim is still worth its laps or lengths.
@@ -231,7 +321,7 @@ export function parseFit(bytes: Uint8Array, bucket = 5, opts: { gap?: boolean; h
     if (stream?.hr.some((v) => v != null)) stream.speed = stream.t.map(extras.speedAt);
     else stream = streamFromLengths(extras, bucket) ?? stream;
   }
-  return { laps, stream, fit, ...(swim ? { swim: extras?.swim ?? null } : {}), ...(bike && !pSource ? sessionPower(session) : {}) };
+  return { laps, stream, fit, ...(swimrun ? { segments: segmentsOf(messages) } : {}), ...(swim ? { swim: extras?.swim ?? null } : {}), ...(bike && !pSource ? sessionPower(session) : {}) };
 }
 
 /** A ride's watts in one lap: the watch's own figures, and what the records give where it has none. */
@@ -343,8 +433,9 @@ export function fitSummary(bytes: Uint8Array): FitSummary {
 }
 
 /** One summary per leg of a multisport file, transitions left out; any other file gives its one. */
-export function fitLegs(bytes: Uint8Array): FitSummary[] {
+export function fitLegs(bytes: Uint8Array, { swimrun = false }: { swimrun?: boolean } = {}): FitSummary[] {
   const messages = readSummary(bytes), legs = legsOf(messages);
+  if (swimrun && isSwimrunFile(messages)) return [swimrunSummary(messages)];
   return isMultisport(legs) ? legs.map((l) => summaryOf(messages, l)) : [summaryOf(messages)];
 }
 

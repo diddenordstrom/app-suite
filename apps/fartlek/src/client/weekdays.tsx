@@ -4,7 +4,7 @@ import { Input, Select, cn } from "./ui";
 import { useSettings } from "./prefs";
 import { plainCross } from "@/shared/sportsettings";
 import { sportName } from "./sport";
-import { GYM_MINS, type CrossDay, type GymMin, type Settings } from "@/shared/types";
+import { GYM_MINS, triSports, type CrossDay, type GymMin, type Settings } from "@/shared/types";
 
 /*
  * The runner's week in one place (docs/decisions/fartlek-gym-cross-days.md): each weekday is a rest day, a run day, the
@@ -93,7 +93,7 @@ export function DayChip({ d, on, disabled = false, onPick, label, title }: { d: 
 export function WeekDaysEditor({ value, onChange, weekStart, part = "all", quality = true }: { value: WeekDays; onChange: (v: WeekDays) => void; weekStart: Settings["weekStart"]; part?: "all" | "run" | "other" | "days" | "long"; quality?: boolean }) {
   const order = weekOrder(weekStart);
   // With bike or swim on, what is left of other training is called that ("Annat"), and doubles go after it.
-  const { sports } = useSettings().settings, more = sports.length > 0;
+  const sports = triSports(useSettings().settings.sports), more = sports.length > 0;
   const [openRow, setOpenRow] = useState<string | null>(null);
   const uid = useId();
   const fold = (key: string, title: string, answer: string, body: ReactNode, keep = false) => (

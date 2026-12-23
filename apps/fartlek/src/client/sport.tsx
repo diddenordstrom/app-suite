@@ -7,7 +7,7 @@ import { t } from "./i18n";
  * sports side by side. The name is always written beside the colour, never colour alone.
  */
 
-const ICON: Record<SportKey, IconKey> = { run: "run", bike: "ride", swim: "pool", gym: "strength", other: "other" };
+const ICON: Record<SportKey, IconKey> = { run: "run", bike: "ride", swim: "pool", swimrun: "swimrun", gym: "strength", other: "other" };
 
 /** The sport's icon in its colour (running as a runner in lavender; a planned run keeps its type's icon). */
 export const SportIcon = ({ sport, className = "size-5" }: { sport: SportKey; className?: string }) => <TypeIcon icon={ICON[sport]} className={className} />;

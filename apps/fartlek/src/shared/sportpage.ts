@@ -1,3 +1,4 @@
+import type { SwimrunLoad } from "./load";
 import type { AutoCp } from "./power";
 import type { ISODate } from "./dates";
 import type { Lap, Msg, SportThreshold, Stream, SwimDetail, SwimStroke, TriSport, Workout } from "./types";
@@ -141,3 +142,6 @@ export function believableCp(cp: Pick<AutoCp, "wPrimeJ" | "r2"> & { efforts: { d
 
 export interface PowerCurveSide { from: ISODate | null; curve: { activityId: string; date: ISODate; durationS: number; watts: number; wPerKg: number | null }[]; cp: { cp: number; wPrimeJ: number; r2: number | null; efforts: { durationS: number; watts: number }[]; wPerKg: number | null } | null }
 export interface BikeCurveData { rides: number; pending: number; kg: number | null; ftp: number | null; ftpPerKg: number | null; recent: PowerCurveSide; allTime: PowerCurveSide }
+
+/** What a swimrun's page shows beyond the activity; `load` null when its stretches couldn't be read, so it is counted whole. */
+export interface SwimrunPage { load: SwimrunLoad | null }
