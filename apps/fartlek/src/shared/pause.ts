@@ -6,7 +6,7 @@ import { CHECKIN_PAIN_LEVELS, RUN_WORKOUT_TYPES, type PainEntry, type WorkoutTyp
  * Sick mode (docs/decisions/fartlek-sick-mode.md): a pause any day, saved as a life-calendar period with a reason, so the race
  * skeleton reads it at once. The days are not known ahead: a pause starts today with a short guess at its end, which the runner
  * stretches ("Fortfarande sjuk") or cuts ("Feberfri", "Avsluta") from Idag. The planned sessions on its days are skipped with the
- * reason `sick` (`injury` for an injury), so nothing is caught up (the block re-plan already reads that) and they come back
+ * reason `sick` (`injury` for an injury, `tired` for no energy), so nothing is caught up (the block re-plan already reads that) and they come back
  * when the pause ends early. An injury keeps its area in the period's `label` and is ended by the way back (`injuryWay`).
  */
 
@@ -14,15 +14,16 @@ import { CHECKIN_PAIN_LEVELS, RUN_WORKOUT_TYPES, type PainEntry, type WorkoutTyp
  * sickHead: above the neck (runny or blocked nose, a mild sore throat): walks in place of runs, no key sessions.
  * sickBody: below the neck (fever, aches, chills, a chest cough): rest completely until two days after the fever is gone.
  * injury: something hurts when running: no running while it hurts, other training that doesn't hurt is fine.
+ * tired: no energy: the plan's runs go, and only the floor is left (shared/floor.ts).
  */
-export const PAUSE_REASONS = ["sickHead", "sickBody", "injury"] as const;
+export const PAUSE_REASONS = ["sickHead", "sickBody", "injury", "tired"] as const;
 export type PauseReason = (typeof PAUSE_REASONS)[number];
 
 export const PAUSE = {
   /** The days a new pause covers, today included: a guess, stretched from Idag while still ill. */
-  firstDays: { sickHead: 3, sickBody: 4, injury: 7 } as Record<PauseReason, number>,
+  firstDays: { sickHead: 3, sickBody: 4, injury: 7, tired: 4 } as Record<PauseReason, number>,
   /** "Still ill" keeps the pause on to at least this many days from today, today included. */
-  stillDays: { sickHead: 2, sickBody: 3, injury: 3 } as Record<PauseReason, number>,
+  stillDays: { sickHead: 2, sickBody: 3, injury: 3, tired: 3 } as Record<PauseReason, number>,
   /** Fever-free days in a row before the first run back (whole-body illness). */
   feverFreeDays: 2,
   /** A pause is at most this long: past it the runner marks a break in the life calendar. */
@@ -33,7 +34,7 @@ export const PAUSE = {
   lowPain: 3,
 } as const;
 
-/** What the engine reads: no running at all with a fever; with a head cold or an injury no runs, but gym and other sport are fine. */
+/** What the engine reads: no running at all with a fever; with a head cold, an injury or no energy no runs, but gym and other sport are fine. */
 export const pauseKind = (r: PauseReason): { kind: AwayKind; runs: number | null } =>
   r === "sickBody" ? { kind: "off", runs: null } : { kind: "easy", runs: 0 };
 
@@ -44,7 +45,7 @@ export function pausesType(r: PauseReason, type: WorkoutType): boolean {
 }
 
 /** The skip reason a pause's sessions get: the block re-plan and the Monday check-in read both as nothing to catch up. */
-export const pauseSkip = (r: PauseReason): "sick" | "injury" => (r === "injury" ? "injury" : "sick");
+export const pauseSkip = (r: PauseReason): "sick" | "injury" | "tired" => (r === "injury" || r === "tired" ? r : "sick");
 
 /** The pause today falls in (a period with a reason), if any. */
 export const pauseOn = (periods: AwayPeriod[], d: ISODate): (AwayPeriod & { reason: PauseReason }) | null =>

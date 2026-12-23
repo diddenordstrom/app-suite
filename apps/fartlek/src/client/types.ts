@@ -1,6 +1,8 @@
 import type { ActivityGear } from "@/shared/gear";
 import type { SwimrunPage } from "@/shared/sportpage";
 import type { PauseReason } from "@/shared/pause";
+import type { Floor } from "@/shared/floor";
+import type { BackFields } from "@/shared/backweek";
 import type { GymSessionFull } from "@/shared/gymplan";
 import type { Feel, KeyFix, LowFormPlan, MovePlan, TooHard } from "@/shared/today";
 import type { HomeTri } from "@/shared/triday";
@@ -28,11 +30,16 @@ export interface HomeData {
   today: string;
   /** Sick mode: the pause today falls in, with what the week held before it (docs/decisions/fartlek-sick-mode.md). */
   pause: { id: number; reason: PauseReason; from: string; to: string; day: number; before: { sessions: number; km: number };
+    /** The least that keeps fitness meanwhile, and how much of it the last seven days hold (shared/floor.ts). */
+    floor: Floor & { done: number };
     /** The morning push is on and silenced while paused. */
     pushOff: boolean;
     /** An injury's area (shared/types.ts PAIN_AREAS) and its way back; null for illness. */
     area: string | null;
     way: { step: 1 | 2 | 3; lowDays: number; today: number | null; yesterday: number | null } | null } | null;
+  floors: Record<PauseReason, Floor>;
+  /** The first week back after a pause at 70 % (shared/backweek.ts): offered, or taken and still possible to undo. */
+  back: { id: number; state: "offer" | "eased"; to: string; sessions: (Workout & { was: BackFields })[]; km: { from: number; to: number } | null; stamp: string } | null;
   /** The engine's offer of injury mode (shared/racephase.ts `injuryStop`), with the pain of the last days; null when paused or dismissed. */
   injuryOffer: { reason: "severe" | "repeated"; level: number; dates: string[]; area: string | null; days: { date: string; level: number | null }[] } | null;
   hasData: boolean;

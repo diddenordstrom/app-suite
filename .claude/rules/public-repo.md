@@ -8,7 +8,7 @@ app-suite is public on GitHub (see [docs/decisions/open-source.md](../../docs/de
 
 ## Private notes
 
-Strategy, money, hosting costs, beta plans and who takes part, competitor comparisons, user feedback and the owner's own needs go in the private notes repo `diddenordstrom/ai-brain` (folder `app-suite/`), not in `docs/`. See [docs/decisions/private-notes.md](../../docs/decisions/private-notes.md).
+The backlog (what is left to build and in what order), strategy, money, hosting costs, beta plans and who takes part, competitor comparisons, user feedback and the owner's own needs go in the private notes repo `diddenordstrom/ai-brain` (folder `app-suite/`), not in `docs/`. See [docs/decisions/private-notes.md](../../docs/decisions/private-notes.md).
 
 - When a task needs those notes, or settles something that belongs there, attach the repo with `add_repo` (owner `diddenordstrom`, repo `ai-brain`), clone it to `/home/user/ai-brain` and follow its `CLAUDE.md`.
 - When unsure whether something is private, put it there.

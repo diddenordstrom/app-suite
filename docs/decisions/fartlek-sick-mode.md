@@ -1,9 +1,9 @@
 ---
 title: "Fartlek: a sick mode and a minimum week, so a missed week doesn't feel like failing"
-summary: Partly built (the pause flow for illness and injury). A "Jag är sjuk" button any day asks how ill the runner is (above or below the neck), recommends rest or walks, re-plans the race at once and says honestly what the week costs; every week gets a low floor that counts as done, and a walk may stand in for a zone 2 run as done but not as load; a followed plan is still celebrated, a miss is shown neutral
+summary: The pause flow for illness, injury and no energy is built, with the floor and a first week back at 70 % offered on Idag. A "Jag är sjuk" button any day asks how ill the runner is (above or below the neck), recommends rest or walks, re-plans the race at once and says honestly what the week costs; every week gets a low floor that counts as done, and a walk may stand in for a zone 2 run as done but not as load; a followed plan is still celebrated, a miss is shown neutral
 type: decision
 status: accepted
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 
 # Fartlek: a sick mode and a minimum week
@@ -101,7 +101,7 @@ Illness, injury, travel and no energy share one flow: the button opens "Vad hän
 
 The pause flow for illness, the first slice:
 
-- **"Pausa" on Home** opens "Vad händer?" with Sjuk and Bortrest. Bortrest opens the existing life-calendar dialog. Ont eller skada and Ingen ork are not built yet; the sheet says so.
+- **"Pausa" on Home** opens "Vad händer?" with Sjuk and Bortrest. Bortrest opens the existing life-calendar dialog. Ont eller skada came the same day and Ingen ork on 2026-12-23 (below).
 - **Sjuk** asks above or below the neck ("Vet inte" picks the careful one), then shows the recommendation, how many of this week's sessions the pause stops, "nothing to catch up" and the line on fitness. The honest re-plan text about the race ("Toppveckan blir 52 km i stället för 56") is **not** shown yet: until it is computed, the sheet says nothing about the race at all.
 - **A pause is a life-calendar period with a reason** (`away_periods.reason`, [pause.ts](../../apps/fartlek/src/shared/pause.ts)): above the neck is read as no runs (gym and other sport are fine), below the neck as off days. The race skeleton reads it at once, like any period.
 - **Its end is a guess that the runner moves.** Illness has no known end, so a pause starts today with a short end (3 days above the neck, 4 below) and Idag asks every day: "Fortfarande sjuk" keeps it on at least 2 or 3 more days, "Feberfri idag" ends it two fever-free days on, "Frisk igen" or "Avsluta sjukläge" ends it yesterday. At most 42 days; longer is a break for the life calendar.
@@ -116,16 +116,36 @@ The pause flow for illness, the first slice:
 - **The engine reads an injury as no runs**, like a head cold: gym and other sport stay planned, the runs are skipped with the reason `injury`. The area is kept in the period's `label`.
 - **Idag asks "Ont i knät idag?"** with the app's one pain scale (Nej is 0; on 2026-12-21 it replaced Inget, Lite, Ont, Kan inte springa: 0, 3, 5, 8). The answer goes to the pain log for the area and replaces that day's earlier no-run entry for it, so the last answer of a day counts. Each answer keeps the pause on at least three more days, since only the test jog ends it.
 - **The way back** is counted from the answers since the pause began: the first day at Märks knappt or less is "Smärtfri i vardagen", the next ones the pain-free walk, and after three days in a row the test jog is offered. "Det gick bra" ends the pause and the sessions from today come back; "Det gjorde ont" logs Ändrar hur jag springer and the way starts over. A day not answered breaks the row.
-- **Not built:** the first week back at 70 % (the restored sessions come back as they were planned), the floor, and the alternatives as planned sessions in the week.
 
 **Pain and soreness as words in the check-in (built 2026-12-21):** "Ont någonstans?" in the check-in writes one pain-log entry for the day (no run attached), replaced when the runner checks in again the same day; "Nej" removes it. Soreness is the four words above.
 
-Still to build: no energy and the floor, the streak, the one-tap check-in ("Som vanligt"), the word scales after a run, the computed race text, and the bands in Plan's week and month views.
+### The first week back, and the floor (built 2026-12-23)
+
+**The first week back at 70 % is an offer, never automatic.** When a pause is over, Idag shows the planned sessions of the seven days after it, before → after, with "Gör veckan lättare" and "Behåll planen" ([backweek.ts](../../apps/fartlek/src/shared/backweek.ts), [back.ts](../../apps/fartlek/src/server/back.ts)).
+
+- It eases the runner's own sessions with the same rules as a lighter copied week ([repeat week](fartlek-repeat-week.md)): days stay, amounts go down, hard sessions keep their effort with fewer reps. Hard sessions in the first three days become easy, since the first runs after a fever or an injury are the ones to be careful with.
+- After a fever or an injury it is always offered; after a head cold or no energy only from four paused days, since a shorter stop takes nothing. Never with a race in the week.
+- The week's km target follows, so an eased week isn't read as one that fell short. "Ångra" stays on Idag all week; a session run or edited since is left alone. A new pause in the eased week first puts the plan's own sizes back, so the next one isn't 70 % of 70 %.
+- The three days and the four days are judgement, not taken from a study.
+
+**The floor is shown, never planned** ([floor.ts](../../apps/fartlek/src/shared/floor.ts)): the least that keeps fitness without loading a body that needs rest. It stands in the pause sheet and on Idag while paused.
+
+| Pause | Floor |
+|---|---|
+| Whole body (fever) | Rest. No session helps. |
+| Head cold | Two walks of 20 minutes, if the runner feels like it |
+| Injury | Two sessions on a bike or cross-trainer, a few brisk minutes in one, only if it doesn't hurt |
+| No energy | Two easy runs, a few brisk minutes in one if the legs want to; a walk counts |
+
+The size is a third of the runner's usual running time over the four weeks before the pause, in two sessions of 20–40 minutes. That is the low end of the reduced-training studies below, which cut by a third to two thirds; the brisk minutes are there because intensity is what holds VO2max. Idag says what is done ("1 av 2 gjorda", "Golvet är nått") and never what isn't.
+
+**Ingen ork** is a pause like the others: the runs are skipped with the reason `tired`, nothing is caught up, and Idag asks each day. It says to talk to a doctor when it lasts more than two weeks. A session skipped as tired, from the Monday check-in too, now reads "Pausat" like one skipped as sick.
+
+**Three questions.** 1. It teaches: the week is shown before → after with why, and the floor says why short and brisk is enough. 2. Ignoring it costs nothing: "Behåll planen" closes the offer, undo is there all week, and a floor not met is never mentioned. 3. It works untouched: without an answer the plan comes back as it was.
 
 ## Open
 
 - **The form curve over-punishes a break.** The 42-day fitness falls about 30 % in two weeks, far more than real fitness does ([real life in the matrix](fartlek-edge-life.md)), so a sick week looks like a collapse on the chart. Fix the model, or show the drop differently during and after sick mode.
-- **The floor's size.** How low, per runner, and whether it is a number of minutes or sessions.
 
 ## Sources
 
