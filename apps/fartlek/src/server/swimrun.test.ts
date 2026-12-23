@@ -254,4 +254,45 @@ describe("a swimrun's file", () => {
     await sync();
     expect(repo.getActivity(s.db, 1, "garmin:5")).toMatchObject({ typeKey: "swimrun", segments: expect.any(Array) });
   });
+
+  const act = (id: string, typeKey: string, distanceM: number, durationS: number): ProviderActivity => ({ id, name: "x", typeKey, startTimeLocal: "", distanceM, durationS, avgHr: 140, maxHr: 150, elevationGain: null, zoneSecs: null });
+  const listing = (...acts: ProviderActivity[]): Provider => ({ name: "garmin", pageSize: 100, activities: async (page) => (page ? [] : acts), detail: async (_id, hint) => parseFit(manySessions(), 5, { hint }), wellness: async () => [] });
+  const uploaded = async () => {
+    const s = await setup();
+    importFit(s.db, 1, manySessions(), { fileName: "made-up.fit" });
+    return { s, start: repo.listActivities(s.db, 1)[0].startTimeLocal };
+  };
+  const stored = (s: Awaited<ReturnType<typeof setup>>) => s.db.$client.prepare("select type_key as typeKey, distance_m as m from activities order by type_key").all();
+
+  it("a synced or uploaded first leg never takes over the whole", async () => {
+    const { s, start } = await uploaded();
+    await syncProvider(s.db, 1, listing({ ...act("garmin:7", "running", 2000, 600), startTimeLocal: start }), { today: TODAY, wellnessDays: 1 });
+    expect(stored(s)).toEqual([{ typeKey: "running", m: 2000 }, { typeKey: "swimrun", m: 4800 }]);
+    importFit(s.db, 1, file([part(SESSION, 0, 600, 2000, "running")]), { fileName: "12345_ACTIVITY.fit" });
+    expect(stored(s)).toContainEqual({ typeKey: "swimrun", m: 4800 });
+  });
+
+  it("uploaded and then listed as multisport, is stored once", async () => {
+    const { s, start } = await uploaded();
+    await syncProvider(s.db, 1, listing({ ...act("garmin:8", "multi_sport", 4800, 2220), startTimeLocal: start }), { today: TODAY, wellnessDays: 1 });
+    expect(stored(s)).toEqual([{ typeKey: "swimrun", m: 4800 }]);
+  });
+
+  it("uploaded again after swimrun was picked, gets its whole although the first leg has its id", async () => {
+    const s = await setup();
+    repo.saveSettings(s.db, 1, { ...repo.getSettings(s.db, 1), sports: ["swim"] });
+    importFit(s.db, 1, manySessions(), { fileName: "made-up.fit" });
+    repo.saveSettings(s.db, 1, { ...repo.getSettings(s.db, 1), sports: ["swim", "swimrun"] });
+    importFit(s.db, 1, manySessions(), { fileName: "made-up.fit" });
+    importFit(s.db, 1, manySessions(), { fileName: "made-up.fit" });
+    expect(repo.listActivities(s.db, 1).map((a) => a.typeKey)).toEqual(["swimrun"]);
+    expect(stored(s).filter((r) => (r as { typeKey: string }).typeKey === "swimrun")).toHaveLength(1);
+  });
+
+  it("hidden legs don't end the list early, and a session logged by hand is never hidden", async () => {
+    const s = await setup();
+    const at = (id: string, typeKey: string, when: string) => row(id, typeKey, { startTimeLocal: when, date: when.slice(0, 10), durationS: 600, distanceM: 2000, isRun: typeKey === "running", segments: null });
+    add(s.db, swimrunRow(), at("garmin:2", "running", "2026-12-16 07:00:00"), at("garmin:3", "open_water_swimming", "2026-12-16 07:10:00"), at("manual:4", "running", "2026-12-16 07:05:00"), at("garmin:5", "running", "2026-12-10 07:00:00"));
+    expect(repo.listActivities(s.db, 1, { limit: 3 }).map((a) => a.id)).toEqual(["manual:4", "garmin:1", "garmin:5"]);
+  });
 });

@@ -125,7 +125,7 @@ function dropParts(list: Activity[]): Activity[] {
   const gone = new Set<string>(), filled = new Map<string, Segment[]>();
   for (const w of wholes) {
     const from = at(w) - PART_SLACK_S, to = at(w) + w.durationS + PART_SLACK_S;
-    const parts = list.filter((a) => { const d = disciplineOf(a.typeKey); return (d === "run" || d === "swim") && !gone.has(a.id) && at(a) >= from && at(a) + a.durationS <= to; })
+    const parts = list.filter((a) => { const d = disciplineOf(a.typeKey); return (d === "run" || d === "swim") && !isManualId(a.id) && !gone.has(a.id) && at(a) >= from && at(a) + a.durationS <= to; })
       .sort((a, b) => at(a) - at(b));
     const both = parts.some((a) => a.isRun) && parts.some((a) => !a.isRun);
     // Without the file's stretches and without both kinds listed, what lies inside may be something else: it stays.
@@ -143,9 +143,11 @@ export function listActivities(db: Db, userId: number, opts: { from?: string; to
   if (opts.from) conds.push(gte(t.activities.date, opts.from));
   if (opts.to) conds.push(lte(t.activities.date, opts.to));
   let q = db.select().from(t.activities).where(and(...conds)).orderBy(desc(t.activities.startTimeLocal)).$dynamic();
-  if (opts.limit) q = q.limit(opts.limit);
-  const on = swimrunOn(db, userId), list = q.all().map((r) => toActivity(r, on));
-  return on ? dropParts(list) : list;
+  const on = swimrunOn(db, userId);
+  // With swimrun picked, rows drop out after the read, so the limit is taken from what is left.
+  if (opts.limit && !on) q = q.limit(opts.limit);
+  const list = q.all().map((r) => toActivity(r, on));
+  return on ? dropParts(list).slice(0, opts.limit || undefined) : list;
 }
 
 /** The first activity's date, for "is there enough history" checks; null before any sync. */

@@ -161,7 +161,7 @@ export async function syncProvider(
   const on = (typeKey: string) => { const s = triOf(typeKey); return !!s && sports.includes(s); };
   const statusOf = (r: { isRun: boolean; typeKey: string }) => (r.isRun || on(r.typeKey) || (swimrun && isSwimrunType(r.typeKey)) ? "none" : "na");
   /** Read on their own list (`pendingTri`), never as a run's detail. */
-  const apart = (typeKey: string) => !!triOf(typeKey) || isSwimrunType(typeKey) || typeKey === "multi_sport";
+  const apart = (typeKey: string) => !!triOf(typeKey) || (swimrun && (isSwimrunType(typeKey) || typeKey === "multi_sport"));
   const added = new Set<string>();
 
   for (let page = 0; page < maxPages; page++) {
@@ -177,9 +177,9 @@ export async function syncProvider(
       // A multisport whole that its file showed to be a swimrun stays one.
       if (existing && isSwimrunType(existing.typeKey) && row.typeKey === "multi_sport") row.typeKey = existing.typeKey;
       if (!existing) {
-        const found = startTwin(db, userId, row.startTimeLocal, row.typeKey);
-        // A swimrun's first leg starts when the whole does: it is a part of it and not a copy.
-        const twin = found && swimrun && isSwimrunType(row.typeKey) && !isSwimrunType(found.typeKey) && found.typeKey !== "multi_sport" ? null : found;
+        const twin = startTwin(db, userId, row.startTimeLocal, row.typeKey);
+        // A file already showed the copy to be a swimrun.
+        if (twin && isSwimrunType(twin.typeKey) && row.typeKey === "multi_sport") row.typeKey = twin.typeKey;
         const synced = (id: string) => id.startsWith("garmin:");
         const manual = manualTwin(db, userId, row.date, row.typeKey, row.isRun);
         if (manual) {

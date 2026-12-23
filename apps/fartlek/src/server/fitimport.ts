@@ -79,9 +79,7 @@ function importOne(db: Db, userId: number, bytes: Uint8Array, { s, startTimeLoca
 
   let existing = legsTaken ? legTwin(db, userId, startTimeLocal, s.typeKey, legsTaken) : startTwin(db, userId, startTimeLocal, s.typeKey);
   if (existing && isManualId(existing.id)) existing = null; // a run logged by hand is taken over below
-  // A swimrun's first leg, stored on its own, starts when it does: it is a part of it and not a copy.
   const whole = isSwimrunType(s.typeKey) && !!detail && detail.segments !== undefined;
-  if (whole && existing && !isSwimrunType(existing.typeKey) && existing.typeKey !== "multi_sport") existing = null;
   if (existing && garminId && existing.id.startsWith("fit:")) {
     renameActivity(db, userId, existing.id, garminId); // the same run again, now with its Garmin id
     existing = { ...existing, id: garminId };
@@ -114,8 +112,12 @@ function importOne(db: Db, userId: number, bytes: Uint8Array, { s, startTimeLoca
     return { status: "detail", id, date: existing.date, typeKey };
   }
 
-  const id = garminId ?? `fit:${Math.round(s.startMs / 1000)}`;
-  if (db.select({ id: t.activities.id }).from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).get()) {
+  let id = garminId ?? `fit:${Math.round(s.startMs / 1000)}`;
+  const taken = (id: string) => db.select({ typeKey: t.activities.typeKey }).from(t.activities).where(and(eq(t.activities.userId, userId), eq(t.activities.id, id))).get();
+  // A file read leg by leg before swimrun was picked gave its first leg the id the whole would have.
+  const first = whole && !garminId ? taken(id) : null;
+  if (first && !isSwimrunType(first.typeKey)) id = `${id}-swimrun`;
+  if (taken(id)) {
     return { status: "exists", id, date, typeKey: s.typeKey };
   }
   const name = (givenName?.trim() || s.typeKey.replace(/_/g, " ")).slice(0, 200);
