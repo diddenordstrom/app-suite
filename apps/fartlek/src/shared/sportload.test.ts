@@ -172,11 +172,11 @@ describe("the load of a planned ride or swim", () => {
 describe("where a load comes from", () => {
   const why = (a: Done, t: SportThreshold | null) => loadWhy({ avgPower: null, normPower: null, ...a }, activityLoad(a, RUN, 50, { threshold: t }), t, RUN.hr).map((m) => ({ ...m, params: m.params && Object.fromEntries(Object.entries(m.params).map(([k, v]) => [k, typeof v === "string" ? v.replace(/\u00a0/g, " ") : v])) }));
   it("is said in the runner's own numbers", () => {
-    expect(why(ride(78, { avgPower: 212 }), FTP)).toEqual([{ key: "tri.load.bikePower", params: { watts: "212 W", ftp: "245 W", time: "78\u00a0min", load: 97 } }]);
+    expect(why(ride(78, { avgPower: 212 }), FTP)).toEqual([{ key: "tri.load.bikePower", params: { watts: "212 W", ftp: "245 W", time: "78 min", load: 97 } }]);
     expect(why(ride(78, { avgPower: 212, normPower: 217 }), FTP)[0]).toMatchObject({ key: "tri.load.bikeNp", params: { watts: "217 W", load: 102 } });
-    expect(why(swim(2400, 3120, { swimS: 2640 }), CSS)).toEqual([{ key: "tri.load.swimPace", params: { metres: 2400, time: "44\u00a0min", pace: "1:50/100 m", css: "1:54/100 m", load: 82 } }]);
+    expect(why(swim(2400, 3120, { swimS: 2640 }), CSS)).toEqual([{ key: "tri.load.swimPace", params: { metres: 2400, time: "44 min", pace: "1:50/100 m", css: "1:54/100 m", load: 82 } }]);
     expect(why(swim(2400, 3120), CSS)[1]).toMatchObject({ key: "tri.load.rests" });
-    expect(why(ride(60), thr({ hr: 162 }))).toEqual([{ key: "tri.load.hr", params: { bpm: 135, hr: 162, time: "60\u00a0min", load: 58 } }]);
+    expect(why(ride(60), thr({ hr: 162 }))).toEqual([{ key: "tri.load.hr", params: { bpm: 135, hr: 162, time: "60 min", load: 58 } }]);
     expect(why(ride(60), null)[0].params).toMatchObject({ hr: 169, load: 51 });
     expect(why(ride(60, { avgHr: null }), null)).toEqual([]);
   });
