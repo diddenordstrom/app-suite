@@ -277,12 +277,13 @@ export function stepsName(s: WorkoutSteps | null, planned: { distanceKm: number 
 export type StepRole = "warmup" | "run" | "work" | "recovery" | "cooldown";
 export interface FlatStep { item: number; role: StepRole; def: StepDef; rep: number | null; of: number | null }
 
-const hard = (t: StepTarget | null) => !!t && (t.kind === "threshold" || t.kind === "sub" || t.kind === "pct" || t.kind === "pace" || (t.kind === "zone" && t.zone >= 4) || isSportHard(t));
+/** A target that is hard work: threshold and up, never easy, jog, strides or rest. */
+export const isHardTarget = (t: StepTarget | null) => !!t && (t.kind === "threshold" || t.kind === "sub" || t.kind === "pct" || t.kind === "pace" || (t.kind === "zone" && t.zone >= 4) || isSportHard(t));
 
 /** Every step in running order (repeats expanded, rest between reps), with its role. */
 export function flattenSteps(s: WorkoutSteps): FlatStep[] {
   // Strides are a finish to an easy run, so the run before them stays a run rather than a warm-up.
-  const isHard = s.items.map((it) => (it.kind === "repeat" ? it.work.target?.kind !== "strides" : hard(it.step.target)));
+  const isHard = s.items.map((it) => (it.kind === "repeat" ? it.work.target?.kind !== "strides" : isHardTarget(it.step.target)));
   const firstHard = isHard.indexOf(true), lastHard = isHard.lastIndexOf(true);
   const out: FlatStep[] = [];
   s.items.forEach((it, i) => {
