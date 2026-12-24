@@ -1,0 +1,26 @@
+/*
+ * Notis: newsprint and ink instead of Skymning's paper and lavender. No cards or shadows; hairlines and type do
+ * the work. The one colour is a plum ink, for tags and links. Text pairs are AA (4.5:1) in both modes.
+ */
+@import "@homelab/ui/skymning.css";
+
+:root {
+  --background: light-dark(#f5f3ee, #17151b);
+  --foreground: light-dark(#1f1b26, #ece8e0);
+  --card: light-dark(#f5f3ee, #17151b);
+  --muted: light-dark(#e9e6de, #26232c);
+  --muted-foreground: light-dark(#5e5866, #aaa4b2);
+  --border: light-dark(#cfcac0, #3a3641);
+  --control: light-dark(#fbfaf7, #221f28);
+  /* Ink on paper is the main action; the plum is for what can be followed. */
+  --primary: light-dark(#1f1b26, #ece8e0);
+  --primary-foreground: light-dark(#f5f3ee, #17151b);
+  --signature: light-dark(#54448f, #bdaef0);
+  --signature-soft: light-dark(#e4dff2, #342c4e);
+  --signature-foreground: light-dark(#453777, #d6cbf8);
+  --accent: light-dark(#e9e6de, #26232c);
+  --accent-foreground: var(--foreground);
+  --ring: var(--signature);
+  --paper-glow: none;
+  --radius: 2px;
+}

@@ -1,0 +1,4 @@
+faster-whisper==1.2.1
+ctranslate2==4.9.4
+# faster-whisper 1.2.1 opens sound with an argument that newer PyAV versions removed.
+av==16.1.0

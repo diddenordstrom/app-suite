@@ -1,0 +1,39 @@
+import path from "node:path";
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import { VitePWA } from "vite-plugin-pwa";
+
+export default defineConfig({
+  root: "src/client",
+  publicDir: path.resolve(__dirname, "public"),
+  resolve: { alias: { "@": path.resolve(__dirname, "src") } },
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: "autoUpdate",
+      manifest: {
+        name: "Notis",
+        short_name: "Notis",
+        description: "Prata in det du vill minnas",
+        start_url: "/",
+        display: "standalone",
+        background_color: "#f5f3ee",
+        theme_color: "#f5f3ee",
+        icons: [
+          { src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" },
+          { src: "apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+        ],
+      },
+      workbox: { navigateFallbackDenylist: [/^\/api\//] },
+    }),
+  ],
+  build: { outDir: path.resolve(__dirname, "dist/client"), emptyOutDir: true },
+  server: { port: 5230, strictPort: true, proxy: { "/api/": "http://localhost:3700" } },
+  test: {
+    root: __dirname,
+    include: ["src/**/*.test.{ts,tsx}"],
+    environment: "node",
+  },
+});

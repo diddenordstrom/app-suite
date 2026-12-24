@@ -1,0 +1,20 @@
+services:
+  app:
+    image: ghcr.io/diddenordstrom/notis:latest  # built from the app-suite monorepo
+    container_name: notis
+    restart: unless-stopped
+    env_file: .env
+    environment: { TRANSCRIBE_URL: "http://transcribe:9000" }
+    volumes: ["./data:/data"]
+    networks: [proxy, notis]
+  transcribe:
+    image: ghcr.io/diddenordstrom/transcribe:latest  # services/transcribe
+    restart: unless-stopped
+    mem_limit: 1200m
+    networks: [notis]
+networks:
+  proxy:
+    external: true
+  notis:
+    internal: true
+# Notes and recordings live in SQLite (/data/app.db).

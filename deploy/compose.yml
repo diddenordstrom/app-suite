@@ -145,6 +145,37 @@ services:
       # /demo gives each visitor a throwaway database in /data/demo/ (max 100, 2 h idle); never touches app.db.
       DEMO_ENABLED: "true"
 
+  notis:
+    <<: *app
+    image: ghcr.io/diddenordstrom/notis:latest
+    container_name: notis
+    networks: [proxy, notis]
+    volumes: ["${DATA_DIR}/notis:/data"] # app.db, recordings included
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy # it is on two networks; Traefik is only on this one
+      traefik.http.routers.notis.rule: Host(`notis.${DOMAIN}`)
+      traefik.http.services.notis.loadbalancer.server.port: "3000"
+    environment:
+      AUTH_MODE: oidc
+      PUBLIC_URL: https://notis.${DOMAIN}
+      OIDC_ISSUER: ${OIDC_ISSUER}
+      OIDC_CLIENT_ID: ${NOTIS_OIDC_CLIENT_ID}
+      OIDC_CLIENT_SECRET: ${NOTIS_OIDC_CLIENT_SECRET}
+      SESSION_SECRET: ${NOTIS_SESSION_SECRET}
+      TRANSCRIBE_URL: http://transcribe:9000
+
+  # Swedish speech to text for Notis (services/transcribe). About 0.8 GB while it writes down a memo and next to
+  # nothing in between. The limit makes it, and not another app, the one that stops if the memory runs out.
+  transcribe:
+    image: ghcr.io/diddenordstrom/transcribe:latest
+    container_name: transcribe
+    restart: unless-stopped
+    networks: [notis]
+    mem_limit: 1200m
+    memswap_limit: 1200m
+    cpu_shares: 256 # the apps go first when both want the processor
+
   # Nightly backup of every app's database (backup.sh) at 03:15 to the backup disk; its output is in this
   # container's log in Komodo. Only BACKUP_DIR is mounted, never the disk around it, and it must already
   # exist on the host: an unmounted disk stops the container instead of filling the system disk.
@@ -165,5 +196,7 @@ services:
     command: ["apk add --no-cache sqlite bash tzdata >/dev/null && echo '15 3 * * * /usr/local/bin/backup.sh > /proc/1/fd/1 2>&1' > /etc/crontabs/root && echo 'backup: every night at 03:15' && exec crond -f -l 8"]
 
 networks:
+  notis:
+    internal: true # no way in or out: only Notis reaches the transcription
   proxy:
     external: true # shared with cloudflared, Traefik and Komodo (`docker network create proxy` if it doesn't exist)

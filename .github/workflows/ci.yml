@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [fartlek, kvitt, etapp, garden, portfolio, brygga, pil]
+        app: [fartlek, kvitt, etapp, garden, portfolio, brygga, pil, notis]
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -97,7 +97,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [fartlek, kvitt, etapp, garden, portfolio, brygga, pil]
+        app: [fartlek, kvitt, etapp, garden, portfolio, brygga, pil, notis]
     steps:
       - uses: actions/checkout@v7
       # Only rebuild an app's image when it, a shared package, or the build setup changed.
@@ -139,11 +139,38 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
+  # Notis' speech to text (services/transcribe): its own Dockerfile, with the model in the image. Built on pull
+  # requests too, but pushed only from main.
+  transcribe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: changes
+        with:
+          filters: |
+            transcribe:
+              - 'services/transcribe/**'
+      - if: steps.changes.outputs.transcribe == 'true'
+        run: |
+          docker build -t ghcr.io/${{ github.repository_owner }}/transcribe:latest services/transcribe
+          docker run -d --name transcribe --memory 1200m -p 9000:9000 ghcr.io/${{ github.repository_owner }}/transcribe:latest
+          # A second of silence goes through the whole chain, the model included, and must come back as no text.
+          python3 -c "import wave; w=wave.open('silence.wav','wb'); w.setparams((1,2,16000,0,'NONE','')); w.writeframes(bytes(32000))"
+          python3 -c "import base64,json; print(json.dumps({'audio': base64.b64encode(open('silence.wav','rb').read()).decode()}))" > memo.json
+          for i in $(seq 1 15); do curl -fsS http://localhost:9000/health && break; sleep 1; done
+          curl -fsS http://localhost:9000/transcribe -d @memo.json | tee /dev/stderr | grep -q '"text": ""' || { docker logs transcribe; exit 1; }
+      - if: steps.changes.outputs.transcribe == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - if: steps.changes.outputs.transcribe == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker push ghcr.io/${{ github.repository_owner }}/transcribe:latest
+
   # Tell Komodo to redeploy the stack (pull + up) once the images are pushed. The request is
   # signed like a GitHub webhook (X-Hub-Signature-256), which Komodo's listener verifies.
   # Skipped until the KOMODO_DEPLOY_URL secret is set; Komodo's daily auto update is the fallback.
   deploy:
-    needs: [image]
+    needs: [image, transcribe]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:

@@ -1,0 +1,12 @@
+@import "tailwindcss";
+@import "@homelab/ui/theme.css";
+@import "./ui/tokens.css";
+
+/* The double rule under a newspaper's masthead. */
+@utility rule-double { border-top: 3px double var(--foreground); }
+
+/* What the recorder hears, drawn as bars; the height is set from script. */
+.wave > span { width: 3px; border-radius: 0; background: var(--foreground); }
+
+/* The browser's own clear button is bright blue. */
+input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); }

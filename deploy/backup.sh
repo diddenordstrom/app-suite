@@ -21,7 +21,7 @@ case "$(cd "$BACKUP_DIR" && pwd -P)" in
   /|/media|/mnt|/home) echo "error: BACKUP_DIR must be its own folder, e.g. /media/backup" >&2; exit 1 ;;
 esac
 
-APPS="runplan:fartlek shopsplit:kvitt etapp:etapp garden:garden pil:pil"
+APPS="runplan:fartlek shopsplit:kvitt etapp:etapp garden:garden pil:pil notis:notis"
 
 # Data folder → app name. Fartlek and Kvitt still keep their data in runplan/ and shopsplit/.
 for pair in $APPS; do
