@@ -14,6 +14,7 @@
     "dev:portfolio": "npm run dev -w apps/portfolio",
     "dev:brygga": "npm run dev -w apps/brygga",
     "dev:pil": "npm run dev -w apps/pil",
+    "dev:notis": "npm run dev -w apps/notis",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "npm test --workspaces --if-present",

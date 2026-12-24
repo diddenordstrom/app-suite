@@ -4,14 +4,14 @@
 
 ## Recent activity
 
+- 2026-12-24 · decision · Notis: Markdown, pictures and renaming tags ([log/2026-12.md](log/2026-12.md))
+- 2026-12-24 · decision · Notis: one view, visible rules, people, lists, links and MCP ([log/2026-12.md](log/2026-12.md))
+- 2026-12-24 · decision · Notis: one heap of tagged notes, spoken or written ([log/2026-12.md](log/2026-12.md))
 - 2026-12-23 · decision · Fartlek: "Kopiera veckan" ([log/2026-12.md](log/2026-12.md))
 - 2026-12-23 · decision · Fartlek: equipment for every sport, with parts on a bike ([log/2026-12.md](log/2026-12.md))
 - 2026-12-23 · decision · Fartlek: five fixes to a new runner's first week ([log/2026-12.md](log/2026-12.md))
 - 2026-12-23 · decision · Fartlek: "Mina sporter" and swimrun ([log/2026-12.md](log/2026-12.md))
 - 2026-12-23 · decision · Fartlek: triathlon is built ([log/2026-12.md](log/2026-12.md))
-- 2026-12-22 · decision · Joke reviews on Fartlek's landing page ([log/2026-12.md](log/2026-12.md))
-- 2026-12-22 · decision · Fartlek's landing page rewritten in plainer language ([log/2026-12.md](log/2026-12.md))
-- 2026-12-22 · decision · Fartlek's landing page redesigned, with the app's real pages in the frames ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -137,6 +137,7 @@
 - [The whole repo is under FSL-1.1-MIT, not MIT](decisions/license-fsl.md): Why the licence changed from MIT to the Functional Source License (no competing hosted copies, money kept possible), what it means for wording like "open source", and what stays MIT _(decision · accepted · 2026-12-13)_
 - [Metric explanations live in ⓘ tips, not in the tours](decisions/metric-info-tips.md): Values like CTL/ATL/TSB get a short ⓘ explanation next to them; tours only point to the ⓘ; no separate glossary page _(decision · accepted · 2026-11-14)_
 - [Apps never answer 502 or 504 themselves](decisions/no-502-behind-cloudflare.md): Cloudflare replaces an origin 502/504 with its own HTML page, so upstream failures use 424 and the client tolerates non-JSON answers _(decision · accepted · 2026-12-04)_
+- [Notis: one heap of notes, sorted by date, tags, search and links](decisions/notis.md): Why Notis has no folders, one view for writing, speaking and editing, rules the user can see for tags and links, people to keep in touch with, speech to text in its own memory-limited container, Markdown and pictures, the MCP connection, and what is not built yet _(decision · accepted · 2026-12-24)_
 - [app-suite is open source under MIT, with the wiki included](decisions/open-source.md): Why the repo went public, what was scrubbed first (home coordinates, homelab services outside the suite), why docs/ stays in the repo, and what stays private _(decision · superseded · 2026-12-13)_
 - [Pil, a manual dart scorer with shared statistics per group](decisions/pil-darts.md): Decisions behind the darts app: groups joined by code instead of login, tap-the-board input, X01 and Cricket rules, every dart stored and replayed, statistics for both games, training, ghost and tips _(decision · accepted · 2026-12-08)_
 - [Portfolio is a static app in the suite](decisions/portfolio-app.md): apps/portfolio presents the apps and links to <app>.didrik.dev and blog.didrik.dev; it shows the apps, not the source _(decision · accepted · 2026-12-01)_

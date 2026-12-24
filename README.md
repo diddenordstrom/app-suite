@@ -14,6 +14,7 @@ Every app is a PWA in Swedish and English and stores its data in a single SQLite
 | [Autarki](apps/garden) | Self-sufficiency garden planner with calorie accounting and succession planting | |
 | [Brygga](apps/brygga) | FIRE / bridge calculator: when can you stop working? No login, numbers stay in the browser | |
 | [Pil](apps/pil) | Manual darts scorer with statistics per gang (group); join with a code; admins sign in to create groups, playing needs no account | |
+| [Notis](apps/notis) | Notes in one heap, spoken or written, found by tag, date, search and link; reminds you to keep in touch | |
 | [Portfolio](apps/portfolio) | Static showcase of the apps above | |
 
 The demos give each visitor a throwaway account, so no sign-up is needed.
@@ -33,6 +34,7 @@ apps/<app>/           one app: src/server, src/client, src/shared (pure logic), 
 packages/ui/          shared UI kit: palette, components, app shell, charts
 packages/i18n/        shared Swedish/English strings and t()
 packages/server-kit/  sign-in, demo mode, SQLite bootstrap, secret encryption
+services/transcribe/  Swedish speech to text for Notis, its own image
 deploy/               Compose stack and Komodo setup for the homelab
 docs/                 the suite's wiki: decisions, open questions, notes (start at docs/index.md)
 scripts/              build and docs tooling
@@ -58,6 +60,7 @@ Dev mode signs you in automatically, so no identity provider is needed. Several 
 | `npm run dev:portfolio` | Portfolio | 3300 | 5200 |
 | `npm run dev:brygga` | Brygga | 3400 | 5210 |
 | `npm run dev:pil` | Pil | 3600 | 5220 |
+| `npm run dev:notis` | Notis | 3700 | 5230 |
 | `npm run dev:garden` | Autarki | 3500 | 4200 |
 
 Open the web port in a browser. Each app has its own `.env.example` with the settings it reads.

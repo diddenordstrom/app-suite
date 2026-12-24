@@ -1,0 +1,33 @@
+import { useEffect } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { Spinner } from "./ui";
+import { Notices } from "./components/Notices";
+import { Heap } from "./pages/Heap";
+import { NotePage } from "./pages/NotePage";
+import { People } from "./pages/People";
+import { PersonPage } from "./pages/Person";
+import { RulesPage } from "./pages/RulesPage";
+import { Settings } from "./pages/Settings";
+import { SignIn } from "./pages/SignIn";
+import { start, useStore } from "./store";
+
+export function App() {
+  const { user } = useStore();
+  useEffect(() => { void start(); }, []);
+  if (user === undefined) return <div className="grid min-h-dvh place-items-center text-muted-foreground"><Spinner className="size-6" /></div>;
+  if (!user) return <SignIn />;
+  return (
+    <>
+      <Routes>
+        <Route path="/" element={<Heap />} />
+        <Route path="/folk" element={<People />} />
+        <Route path="/folk/:name" element={<PersonPage />} />
+        <Route path="/lapp/:id" element={<NotePage />} />
+        <Route path="/regler" element={<RulesPage />} />
+        <Route path="/installningar" element={<Settings />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <Notices />
+    </>
+  );
+}

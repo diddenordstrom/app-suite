@@ -62,6 +62,10 @@ GARDEN_SESSION_SECRET=[[GARDEN_SESSION_SECRET]]
 PIL_OIDC_CLIENT_ID=[[PIL_OIDC_CLIENT_ID]]
 PIL_OIDC_CLIENT_SECRET=[[PIL_OIDC_CLIENT_SECRET]]
 PIL_SESSION_SECRET=[[PIL_SESSION_SECRET]]
+
+NOTIS_OIDC_CLIENT_ID=[[NOTIS_OIDC_CLIENT_ID]]
+NOTIS_OIDC_CLIENT_SECRET=[[NOTIS_OIDC_CLIENT_SECRET]]
+NOTIS_SESSION_SECRET=[[NOTIS_SESSION_SECRET]]
 """
 
 # Images built by Komodo on marvin instead of GitHub Actions: run the procedure "release" (or point a
@@ -159,6 +163,30 @@ build_args = "APP=pil"
 image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
 webhook_enabled = false # only the release procedure builds
 
+[[build]]
+name = "notis"
+description = "ghcr.io/diddenordstrom/notis, built from the root Dockerfile"
+[build.config]
+builder = "marvin"
+git_account = "diddenordstrom"
+repo = "diddenordstrom/app-suite"
+branch = "main"
+build_args = "APP=notis"
+image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
+webhook_enabled = false # only the release procedure builds
+
+[[build]]
+name = "transcribe"
+description = "ghcr.io/diddenordstrom/transcribe, Notis' speech to text, built from services/transcribe"
+[build.config]
+builder = "marvin"
+git_account = "diddenordstrom"
+repo = "diddenordstrom/app-suite"
+branch = "main"
+build_path = "services/transcribe"
+image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
+webhook_enabled = false # only the release procedure builds
+
 # One app per stage, so marvin builds one image at a time next to the running apps.
 [[procedure]]
 name = "release"
@@ -190,6 +218,14 @@ executions = [{ execution.type = "RunBuild", execution.params.build = "brygga", 
 [[procedure.config.stage]]
 name = "Build pil"
 executions = [{ execution.type = "RunBuild", execution.params.build = "pil", enabled = true }]
+
+[[procedure.config.stage]]
+name = "Build notis"
+executions = [{ execution.type = "RunBuild", execution.params.build = "notis", enabled = true }]
+
+[[procedure.config.stage]]
+name = "Build transcribe"
+executions = [{ execution.type = "RunBuild", execution.params.build = "transcribe", enabled = true }]
 
 [[procedure.config.stage]]
 name = "Deploy"

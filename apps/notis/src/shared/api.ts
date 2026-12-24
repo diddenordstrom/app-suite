@@ -1,0 +1,86 @@
+/** What the server and the client say to each other. */
+
+/** "waiting": the sound is saved, its text is not written yet. "failed": it could not be written down; the sound is still there. */
+export type RecordingStatus = "ready" | "waiting" | "failed";
+export interface Recording { id: string; status: RecordingStatus }
+
+/** A picture in a note, as the phone made it: a JPEG for looking at and a small one for the heap. */
+export interface Picture { id: string; width: number; height: number }
+
+/** Typed, spoken or both: a note is its text, and a recording is one way of adding to it. */
+export interface Note {
+  /** Made by the client, so a note saved offline can be sent twice without becoming two. */
+  id: string;
+  text: string;
+  /** Labels as shown, with their sign: "@Karin", "#bilen". */
+  tags: string[];
+  /** Ids of the notes it is linked with; a link always goes both ways. */
+  links: string[];
+  /** The sounds that are still kept (for a while after their text is written). */
+  recordings: Recording[];
+  pictures: Picture[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** What happens by itself, what is only suggested, and what is left alone. */
+export type Mode = "auto" | "suggest" | "off";
+/** The user's own: a note that has any of the words gets the tags and the link. */
+export interface OwnRule { id: string; words: string[]; tags: string[]; linkTo: string | null }
+export interface Rules {
+  /** Ask about tags and links when a new note is saved. */
+  ask: boolean;
+  /** "Packlista: ..." becomes a list. */
+  lists: boolean;
+  /** A misheard name is spelled the way the user spells it: at once, or after a question. */
+  names: "auto" | "suggest";
+  /** Tags for people and subjects a note mentions without writing the tag. */
+  people: Mode;
+  topics: Mode;
+  /** Links to notes that seem to be about the same thing. */
+  links: Mode;
+  own: OwnRule[];
+}
+
+/** What the user has written down about someone they have an "@" tag for. */
+export interface Person {
+  tag: string;
+  /** Days between contacts; null = the usual (people.ts), 0 = no suggestions. */
+  every: number | null;
+  /** "YYYY-MM-DD". */
+  birthday: string | null;
+  town: string;
+  phone: string;
+  /** Other names for the same person, found in notes as well. */
+  also: string[];
+  /** When the user last said they had been in touch. */
+  contactAt: number | null;
+  snoozedUntil: number | null;
+  addedAt: number;
+}
+export type PersonPatch = Partial<Omit<Person, "tag" | "addedAt">>;
+
+export interface NotesResponse { notes: Note[]; people: Person[]; rules: Rules }
+
+/** When the weekly nudge comes, and what a connected assistant may see. */
+export interface Prefs {
+  /** 0 = Sunday; null = no nudges. */
+  nudgeDay: number | null;
+  /** "HH:MM" */
+  nudgeTime: string;
+  timeZone: string;
+  /** Whether an assistant connected over MCP also sees notes about people. */
+  sharePeople: boolean;
+}
+
+/** A memo is at most a minute. */
+export const MAX_SECONDS = 60;
+export const MAX_AUDIO_BYTES = 6 * 1024 * 1024;
+/** A long document in Markdown fits. */
+export const MAX_TEXT = 100_000;
+export const MAX_PICTURE_BYTES = 6 * 1024 * 1024;
+export const MAX_PICTURES = 30;
+export const MAX_TAG = 40;
+export const MAX_TAGS = 30;
+export const MAX_LINKS = 50;
+export const MAX_RULES = 50;
