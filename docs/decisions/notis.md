@@ -1,6 +1,6 @@
 ---
 title: Notis: one heap of notes, sorted by date, tags, search and links
-summary: Why Notis has no folders, one view for writing, speaking and editing, rules the user can see for tags and links, people to keep in touch with, speech to text in its own memory-limited container, the MCP connection, and what is not built yet
+summary: Why Notis has no folders, one view for writing, speaking and editing, rules the user can see for tags and links, people to keep in touch with, speech to text in its own memory-limited container, Markdown and pictures, the MCP connection, and what is not built yet
 type: decision
 status: accepted
 updated: 2026-12-24
@@ -16,6 +16,13 @@ An app for remembering things about people and everyday life, and for ideas: say
 - **One view for a note.** New or old, typed or spoken, read or changed: the same page ([`NotePage.tsx`](../../apps/notis/src/client/pages/NotePage.tsx)). A recording is only a way of adding text; it goes last in the note, also in one that is being typed in, and becomes rows on a list.
 - **A question when a new note is saved.** A sheet shows the tags and links the rules set and those they only suggest. It can be turned off. Leaving a note any other way saves it without asking.
 - **Newsprint, not Skymning's paper and lavender.** No cards or shadows; type, hairlines and one plum ink, in the app's own `tokens.css`.
+
+## Text and pictures
+
+- **Notes are Markdown.** An open note is shown as print, and is the Markdown itself from the moment it is tapped until it is left, with the caret where the tap was. Still one view: plain text looks the same either way. A row of buttons (heading, bold, bullets, checklist, quote) is one tap away for those who don't remember the marks. No rich-text editor: the text stays readable in any program, and documents that are Markdown already can be pasted as they are.
+- Rendered with react-markdown: HTML in a note is shown as text, and a picture from another site becomes a link, since loading it would tell that site the note was read. Tags in code, colours and package names are not tags.
+- **Pictures** are attached to a note, not placed in its text, so the text stays clean. The phone makes them small (1800 px, a few hundred kB) and draws them anew, which also leaves out where they were taken. They are in the database like the recordings, so backup and offline work the same way; the export writes them as files.
+- **Renaming a tag** changes it on notes, in what is written and in the user's own rules. A name that is taken joins the two, after saying so. A person keeps their details, and the old name still finds them.
 
 ## Rules for tags and links
 
@@ -64,4 +71,4 @@ Everything done in the app is an op ([`ops.ts`](../../apps/notis/src/client/ops.
 
 - Demo mode and a place in the portfolio wait until the app has been used for a while.
 - Not tried yet: an iPhone's own recorder in the installed app, memos recorded in noise, and the speed on the server.
-- Not built: a front page with the calendar and news, sending "köp mjölk" on to Kvitt, renaming or merging tags, importing notes from other apps.
+- Not built: a front page with the calendar and news, sending "köp mjölk" on to Kvitt, importing notes from other apps, sending things to Notis from an iPhone's share menu.

@@ -5,7 +5,7 @@ import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, related, suggestT
 const known = ["@Karin", "@Kristoffer", "#huset", "#bilen"];
 const rules = (r: Partial<Rules> = {}): Rules => ({ ...DEFAULT_RULES, ...r });
 let k = 0;
-const note = (text: string, tags: string[] = [], id = `n${k++}`): Note => ({ id, text, tags, links: [], recordings: [], createdAt: k, updatedAt: 0 });
+const note = (text: string, tags: string[] = [], id = `n${k++}`): Note => ({ id, text, tags, links: [], recordings: [], pictures: [], createdAt: k, updatedAt: 0 });
 
 describe("tags by the rules", () => {
   const text = "Karin var i nya huset";

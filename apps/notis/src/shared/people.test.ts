@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Note, Person } from "./api";
-import { everyone, lastTopics, newPerson, snoozeUntil, suggestions } from "./people";
+import { everyone, lastTopics, newPerson, renamePerson, snoozeUntil, suggestions } from "./people";
 import { nextDate, whenIn } from "./when";
 
 const at = (day: string) => new Date(`${day}T12:00:00Z`).getTime();
 let n = 0;
-const note = (day: string, text: string, tags = ["@Karin"]): Note => ({ id: String(n++), text, tags, links: [], recordings: [], createdAt: at(day), updatedAt: 0 });
+const note = (day: string, text: string, tags = ["@Karin"]): Note => ({ id: String(n++), text, tags, links: [], recordings: [], pictures: [], createdAt: at(day), updatedAt: 0 });
 const person = (patch: Partial<Person> = {}): Person => ({ ...newPerson("@Karin", at("2026-01-01")), ...patch });
 const on = (day: string, notes: Note[], people: Person[] = []) => suggestions(notes, people, { now: at(day), timeZone: "Europe/Stockholm" });
 
@@ -58,6 +58,18 @@ describe("suggestions", () => {
   });
   it("leave someone just added alone", () => {
     expect(on("2026-12-24", [], [person({ addedAt: at("2026-12-20") })])).toEqual([]);
+  });
+});
+
+describe("a new name", () => {
+  it("keeps the details and still answers to the old one", () => {
+    expect(renamePerson([person({ town: "Umeå" })], "@Karin", "@Karin Ek")).toMatchObject({ tag: "@Karin Ek", town: "Umeå", also: ["Karin"] });
+    expect(renamePerson([person({ also: ["Kajsa"] })], "@Karin", "@Kajsa")).toMatchObject({ tag: "@Kajsa", also: ["Karin"] });
+    expect(renamePerson([], "@Karin", "@Kajsa")).toBeNull();
+  });
+  it("that someone has makes them one", () => {
+    const both = [person({ phone: "1", birthday: "1980-01-01" }), { ...person({ phone: "2" }), tag: "@Kajsa" }];
+    expect(renamePerson(both, "@Karin", "@Kajsa")).toMatchObject({ tag: "@Kajsa", phone: "2", birthday: "1980-01-01", also: ["Karin"] });
   });
 });
 

@@ -1,7 +1,7 @@
-import type { Note, Person, PersonPatch, Rules } from "@/shared/api";
-import { newPerson } from "@/shared/people";
+import type { Note, Person, PersonPatch, Picture, Rules } from "@/shared/api";
+import { newPerson, renamePerson } from "@/shared/people";
 import { autoLinks, mergeText, polish, taggerFor } from "@/shared/rules";
-import { type Known, retag, splitTags, tagKey, uniqueTags } from "@/shared/tags";
+import { type Known, renameIn, renameInText, retag, splitTags, tagKey, uniqueTags } from "@/shared/tags";
 
 /**
  * Everything the user does is an op: shown at once, kept on the phone until the server has it, and safe to send
@@ -15,6 +15,10 @@ export type Op =
   | { kind: "remove"; id: string }
   | { kind: "restore"; note: Note }
   | { kind: "retry"; id: string; rec: string }
+  | { kind: "picture"; id: string; picture: Picture; tags: string[]; createdAt: number; data: ArrayBuffer; small: ArrayBuffer }
+  | { kind: "unpicture"; id: string; pic: string }
+  | { kind: "repicture"; id: string; picture: Picture }
+  | { kind: "rename"; from: string; to: string }
   | { kind: "rules"; rules: Rules }
   | { kind: "person"; tag: string; patch: PersonPatch; at: number }
   | { kind: "forget"; tag: string };
@@ -44,6 +48,15 @@ function withLinks(notes: readonly Note[], id: string, links: readonly string[])
 
 export function applyOp(world: World, op: Op): World {
   if (op.kind === "rules") return { ...world, rules: op.rules };
+  if (op.kind === "rename") {
+    const has = (n: Note) => n.tags.some((t) => tagKey(t) === tagKey(op.from));
+    const next = renamePerson(world.people, op.from, op.to);
+    return {
+      notes: world.notes.map((n) => (has(n) ? { ...n, tags: renameIn(n.tags, op.from, op.to), text: renameInText(n.text, op.from, op.to) } : n)),
+      people: next ? [...world.people.filter((p) => ![tagKey(op.from), tagKey(op.to)].includes(tagKey(p.tag))), next] : world.people,
+      rules: { ...world.rules, own: world.rules.own.map((x) => ({ ...x, tags: renameIn(x.tags, op.from, op.to) })) },
+    };
+  }
   if (op.kind === "forget") return { ...world, people: world.people.filter((p) => tagKey(p.tag) !== tagKey(op.tag)) };
   if (op.kind === "person") {
     const old = world.people.find((p) => tagKey(p.tag) === tagKey(op.tag));
@@ -53,13 +66,13 @@ export function applyOp(world: World, op: Op): World {
   return { ...world, notes: applyToNotes(world, op) };
 }
 
-function applyToNotes(world: World, op: Exclude<Op, { kind: "person" | "forget" | "rules" }>): Note[] {
+function applyToNotes(world: World, op: Exclude<Op, { kind: "person" | "forget" | "rules" | "rename" }>): Note[] {
   const { notes, rules } = world;
   const known = knownTags(world);
   const tagger = taggerFor(known, rules);
   const change = (id: string, f: (n: Note) => Note) => notes.map((n) => (n.id === id ? f(n) : n));
   const add = (n: Note) => (notes.some((x) => x.id === n.id) ? [...notes] : withLinks(byNewest([...notes, n]), n.id, n.links));
-  const blank = { text: "", links: [], recordings: [] };
+  const blank = { text: "", links: [], recordings: [], pictures: [] };
   switch (op.kind) {
     case "text": {
       const text = polish(op.text, known, rules);
@@ -71,6 +84,11 @@ function applyToNotes(world: World, op: Exclude<Op, { kind: "person" | "forget" 
       if (!notes.some((n) => n.id === op.id)) return add({ ...blank, id: op.id, tags: op.tags, recordings: [rec], createdAt: op.createdAt, updatedAt: op.createdAt });
       return change(op.id, (n) => (n.recordings.some((x) => x.id === op.rec) ? n : { ...n, recordings: [...n.recordings, rec] }));
     }
+    case "picture":
+      if (!notes.some((n) => n.id === op.id)) return add({ ...blank, id: op.id, tags: op.tags, pictures: [op.picture], createdAt: op.createdAt, updatedAt: op.createdAt });
+      return change(op.id, (n) => (n.pictures.some((p) => p.id === op.picture.id) ? n : { ...n, pictures: [...n.pictures, op.picture] }));
+    case "unpicture": return change(op.id, (n) => ({ ...n, pictures: n.pictures.filter((p) => p.id !== op.pic) }));
+    case "repicture": return change(op.id, (n) => ({ ...n, pictures: [...n.pictures.filter((p) => p.id !== op.picture.id), op.picture] }));
     case "update": {
       const next = change(op.id, (n) => {
         const text = op.text === undefined ? n.text : mergeText(op.base ?? n.text, op.text, n.text);
@@ -82,7 +100,7 @@ function applyToNotes(world: World, op: Exclude<Op, { kind: "person" | "forget" 
       const n = notes.find((x) => x.id === op.id);
       if (!n) return [...notes];
       const tags = splitTags(n.tags, op.pieces.map((p) => p.text), tagger);
-      const pieces = op.pieces.map((p, i): Note => ({ ...n, id: p.id, text: p.text, tags: tags[i], ...(i > 0 && { links: [], recordings: [] }), createdAt: n.createdAt - i }));
+      const pieces = op.pieces.map((p, i): Note => ({ ...n, id: p.id, text: p.text, tags: tags[i], ...(i > 0 && { links: [], recordings: [], pictures: [] }), createdAt: n.createdAt - i }));
       const ids = new Set(pieces.map((p) => p.id));
       const all = byNewest([...notes.filter((x) => !ids.has(x.id)), ...pieces]);
       return withLinks(all, op.id, [...n.links, ...op.pieces.slice(1).map((p) => p.id)]);

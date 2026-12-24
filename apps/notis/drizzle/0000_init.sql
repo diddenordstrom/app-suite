@@ -71,6 +71,19 @@ CREATE TABLE `people` (
 	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
+CREATE TABLE `pictures` (
+	`id` text PRIMARY KEY NOT NULL,
+	`note_id` text NOT NULL,
+	`width` integer NOT NULL,
+	`height` integer NOT NULL,
+	`data` blob NOT NULL,
+	`small` blob NOT NULL,
+	`created_at` integer NOT NULL,
+	`deleted_at` integer,
+	FOREIGN KEY (`note_id`) REFERENCES `notes`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE INDEX `pictures_note` ON `pictures` (`note_id`);--> statement-breakpoint
 CREATE TABLE `prefs` (
 	`user_id` integer PRIMARY KEY NOT NULL,
 	`nudge_day` integer,

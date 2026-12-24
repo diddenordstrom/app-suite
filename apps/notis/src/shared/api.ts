@@ -4,6 +4,9 @@
 export type RecordingStatus = "ready" | "waiting" | "failed";
 export interface Recording { id: string; status: RecordingStatus }
 
+/** A picture in a note, as the phone made it: a JPEG for looking at and a small one for the heap. */
+export interface Picture { id: string; width: number; height: number }
+
 /** Typed, spoken or both: a note is its text, and a recording is one way of adding to it. */
 export interface Note {
   /** Made by the client, so a note saved offline can be sent twice without becoming two. */
@@ -15,6 +18,7 @@ export interface Note {
   links: string[];
   /** The sounds that are still kept (for a while after their text is written). */
   recordings: Recording[];
+  pictures: Picture[];
   createdAt: number;
   updatedAt: number;
 }
@@ -72,7 +76,10 @@ export interface Prefs {
 /** A memo is at most a minute. */
 export const MAX_SECONDS = 60;
 export const MAX_AUDIO_BYTES = 6 * 1024 * 1024;
-export const MAX_TEXT = 20_000;
+/** A long document in Markdown fits. */
+export const MAX_TEXT = 100_000;
+export const MAX_PICTURE_BYTES = 6 * 1024 * 1024;
+export const MAX_PICTURES = 30;
 export const MAX_TAG = 40;
 export const MAX_TAGS = 30;
 export const MAX_LINKS = 50;

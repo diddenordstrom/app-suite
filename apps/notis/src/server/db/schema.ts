@@ -60,6 +60,25 @@ export const recordings = sqliteTable(
   (t) => [index("recordings_note").on(t.noteId), index("recordings_status").on(t.status)],
 );
 
+/**
+ * Pictures in a note, already made small by the phone (and without the place they were taken). In the database like the
+ * recordings, so one file is the whole heap and its backup. The small one is what the heap shows.
+ */
+export const pictures = sqliteTable(
+  "pictures",
+  {
+    id: text("id").primaryKey(),
+    noteId: text("note_id").notNull().references(() => notes.id, { onDelete: "cascade" }),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    data: blob("data", { mode: "buffer" }).notNull(),
+    small: blob("small", { mode: "buffer" }).notNull(),
+    createdAt: integer("created_at").notNull(),
+    deletedAt: integer("deleted_at"),
+  },
+  (t) => [index("pictures_note").on(t.noteId)],
+);
+
 /** Details about someone with an "@" tag. A person without a row is only a tag so far. */
 export const people = sqliteTable(
   "people",

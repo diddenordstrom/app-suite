@@ -10,3 +10,30 @@
 
 /* The browser's own clear button is bright blue. */
 input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); }
+
+/* An open note, set as print. Sizes follow the note's own, so plain text looks the same read and written. */
+@layer components {
+  .note-prose {
+    & > * + * { margin-top: 1lh; }
+    & > :is(h1, h2, h3, h4, h5, h6) { font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
+    & h1 { font-size: 1.5em; }
+    & h2 { font-size: 1.25em; }
+    & h3 { font-size: 1.1em; }
+    & > :is(h1, h2, h3, h4, h5, h6) + * { margin-top: 0.5lh; }
+    & strong { font-weight: 650; }
+    & ul { list-style: disc; padding-left: 1.1em; }
+    & ol { list-style: decimal; padding-left: 1.4em; }
+    & li { margin-top: 0.15em; }
+    & li::marker { color: var(--muted-foreground); }
+    & ul.contains-task-list { list-style: none; padding-left: 0; }
+    & blockquote { border-left: 1px solid var(--foreground); padding-left: 1em; font-style: italic; color: var(--muted-foreground); }
+    & hr { border: 0; border-top: 3px double var(--border); }
+    & :is(code, pre) { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.8em; background: var(--muted); }
+    & code { padding: 0.1em 0.3em; }
+    & pre { overflow-x: auto; padding: 0.8em 1em; font-size: 0.68em; line-height: 1.5; }
+    & pre code { padding: 0; font-size: 1em; background: none; }
+    & table { font-family: var(--font-sans); font-size: 0.7em; line-height: 1.5; border-collapse: collapse; }
+    & :is(th, td) { border-bottom: 1px solid var(--border); padding: 0.5em 1.2em 0.5em 0; text-align: left; vertical-align: top; }
+    & th { font-weight: 600; border-bottom-color: var(--foreground); }
+  }
+}

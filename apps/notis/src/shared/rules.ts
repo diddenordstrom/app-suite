@@ -40,6 +40,8 @@ function newNames(text: string, known: readonly Known[]): string[] {
 
 /** Tags to offer: what the text mentions but the rules don't set, then what usually goes with the tags it has, then everyday subjects (subjects.ts) and names that are new. */
 export function suggestTags(text: string, tags: readonly string[], known: readonly Known[], notes: readonly Note[], rules: Rules, max = 6): string[] {
+  // Everything comes up somewhere in a long document; what it is about is said at the start.
+  const start = text.slice(0, 1000);
   const taken = new Set(tags.map(tagKey));
   const free = (t: string) => !taken.has(tagKey(t));
   const mentioned = findTags(text, known.filter((k) => modeOf(k, rules) === "suggest")).filter(free);
@@ -51,14 +53,22 @@ export function suggestTags(text: string, tags: readonly string[], known: readon
   // Once is chance.
   const usual = [...together.values()].filter((c) => c.n > 1).sort((a, b) => b.n - a.n).map((c) => c.tag);
   const spelling = new Map(known.map((k) => [tagKey(tagOf(k)), tagOf(k)]));
-  const everyday = rules.topics === "off" ? [] : Object.entries(SUBJECTS).filter(([, ws]) => ws.some((w) => has(text, w))).map(([t]) => spelling.get(tagKey(t)) ?? t).filter(free);
-  return uniqueTags([...mentioned, ...usual, ...everyday, ...(rules.people === "off" ? [] : newNames(text, known).filter(free))]).slice(0, max);
+  const everyday = rules.topics === "off" ? [] : Object.entries(SUBJECTS).filter(([, ws]) => ws.some((w) => has(start, w))).map(([t]) => spelling.get(tagKey(t)) ?? t).filter(free);
+  return uniqueTags([...mentioned, ...usual, ...everyday, ...(rules.people === "off" ? [] : newNames(start, known).filter(free))]).slice(0, max);
 }
 
 /** A word without its Swedish ending, near enough: "båten", "båtar" and "båt" are one. */
 const ENDING = /(?<=.{3})(?:arna|erna|orna|ande|aren|are|ade|en|et|ar|er|or|na|ns|a|e|s|n|t)$/u;
 const stem = (w: string) => w.replace(ENDING, "").replace(ENDING, "");
-const words = (text: string) => new Set((fold(text).match(/(?<![@#\p{L}\p{N}])\p{L}{4,}/gu) ?? []).map(stem).filter((w) => w.length >= 3));
+const tokens = (text: string) => new Set((fold(text).match(/(?<![@#\p{L}\p{N}])\p{L}{4,}/gu) ?? []).map(stem).filter((w) => w.length >= 3));
+
+/** Kept between calls: a heap of long documents is slow to read through at every tap. */
+const seen = new Map<string, Set<string>>();
+function words(text: string): Set<string> {
+  let w = seen.get(text);
+  if (!w) { if (seen.size > 5000) seen.clear(); seen.set(text, (w = tokens(text))); }
+  return w;
+}
 
 export interface Related { note: Note; strong: boolean }
 /**

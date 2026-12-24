@@ -1,3 +1,5 @@
+import { plain } from "./markdown";
+
 /**
  * A list is a note whose text is a Markdown checklist under an optional title. It is still plain text, so search,
  * tags, export and other programs read it with nothing special.
@@ -50,4 +52,10 @@ export function makeList(text: string): List {
   const last = parts.pop() ?? "";
   const items = [...parts, ...(parts.length || title ? last.split(/\s+(?:och|and)\s+/) : [last])].map(bare).map((s) => s.replace(/^(?:och|and)\s+/, "")).filter(Boolean);
   return { title: [title, ...tags].filter(Boolean).join(" "), items: items.map((t) => ({ text: upperFirst(t), done: false })) };
+}
+
+/** A note's text in one line: a list's name, a heading or the first line, without the tags written last. */
+export function lineOf(text: string): string {
+  const first = plain(parseList(text)?.title || text).split("\n")[0] ?? "";
+  return first.replace(/(?:\s+[@#][\p{L}\p{N}_-]+)+$/u, "").replace(/@(?=\p{L})/gu, "");
 }

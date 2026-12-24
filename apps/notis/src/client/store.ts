@@ -35,6 +35,15 @@ function show() {
   set({ ...q.reduce<World>((w, { op }) => applyOp(w, op), server), unsent: new Set(q.flatMap(({ op }) => noteOf(op) ?? [])), failed: q.filter((x) => x.failed).length });
 }
 
+/** Pictures the server may not have yet, as addresses; kept while the app is open so they don't blink when sent. */
+const local = new Map<string, { data: string; small: string }>();
+const jpeg = (b: ArrayBuffer) => URL.createObjectURL(new Blob([b], { type: "image/jpeg" }));
+export function pictureUrl(note: string, pic: string, size: "data" | "small"): string {
+  const waiting = queue.find((q) => q.op.kind === "picture" && q.op.picture.id === pic)?.op;
+  if (waiting?.kind === "picture" && !local.has(pic)) local.set(pic, { data: jpeg(waiting.data), small: jpeg(waiting.small) });
+  return local.get(pic)?.[size] ?? `/api/notes/${note}/pictures/${pic}${size === "small" ? "?small=1" : ""}`;
+}
+
 /** Counts up with every change, so an answer that was on its way when the user did something is not trusted. */
 let changes = 0;
 
@@ -74,7 +83,7 @@ async function flush() {
       const status = err instanceof ApiError ? err.status : 0;
       if (status === 0 || status === 401 || status >= 500 || status === 429) throw err;
       // Changing a note that is gone is not worth a warning; a note that can't be saved is.
-      if (status !== 404 || q.op.kind === "text" || q.op.kind === "voice") {
+      if (status !== 404 || q.op.kind === "text" || q.op.kind === "voice" || q.op.kind === "picture") {
         q.failed = true;
         if (q.n > 0) await requeue(q).catch(() => {});
         continue;

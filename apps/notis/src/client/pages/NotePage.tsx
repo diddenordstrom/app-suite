@@ -1,22 +1,28 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { MAX_TEXT } from "@/shared/api";
-import { listText, makeList, parseList } from "@/shared/list";
+import { lineOf, parseList } from "@/shared/list";
+import { continueList, type Edit, toggleBox } from "@/shared/markdown";
 import { mergeText } from "@/shared/rules";
 import { parseTag, splitSentences } from "@/shared/tags";
 import { audioUrl } from "../api";
 import { Filing } from "../components/Filing";
-import { BackIcon, ListIcon, MicIcon, TrashIcon } from "../components/icons";
+import { FormatRow } from "../components/FormatRow";
+import { BackIcon, MicIcon, PictureIcon, TrashIcon } from "../components/icons";
 import { ListEditor } from "../components/ListEditor";
+import { Markdown } from "../components/Markdown";
 import { recordingState } from "../components/NoteText";
+import { Pictures } from "../components/Pictures";
 import { IconAction, inkButton, Page, proseField, textButton, Title } from "../components/Page";
 import { RecordBar } from "../components/RecordBar";
 import { useKeyboard } from "../components/useKeyboard";
 import { dayLabel } from "../format";
 import { t, tn } from "../i18n";
+import { shrink } from "../pictures";
 import type { Recording } from "../recorder";
 import { act, offerUndo, useStore } from "../store";
-import { cn, Dialog, DialogActions } from "../ui";
+import { cn, Dialog, DialogActions, ErrorText } from "../ui";
 
 const DRAFT = "notis:draft";
 const readDraft = () => { try { return localStorage.getItem(DRAFT) ?? ""; } catch { return ""; } };
@@ -33,7 +39,8 @@ export function NotePage() {
 }
 
 /**
- * The one view of a note: new or old, typed or spoken, read or changed. A new one becomes a note when it is saved,
+ * The one view of a note: new or old, typed or spoken, read or changed. It reads as print, and is the Markdown itself
+ * from the moment it is tapped until it is left. A new one becomes a note when it is saved,
  * left or spoken into; from then on everything is saved as it happens.
  */
 function OpenNote({ id: given }: { id: string | null }) {
@@ -46,6 +53,10 @@ function OpenNote({ id: given }: { id: string | null }) {
   const spoken = useRef(!given && params.get("rost") === "1");
   const [recording, setRecording] = useState(spoken.current);
   const [text, setText] = useState(() => (given ? note!.text : spoken.current ? "" : readDraft()));
+  const area = useRef<HTMLTextAreaElement>(null);
+  const [writing, setWriting] = useState(!given && !recording);
+  const [format, setFormat] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [pieces, setPieces] = useState<string[] | null>(null);
   const [tag] = useState(() => (given ? null : parseTag(params.get("tagg") ?? "")));
@@ -119,13 +130,34 @@ function OpenNote({ id: given }: { id: string | null }) {
   };
   const change = (next: string) => { setText(next); if (!created.current) saveDraft(next); };
   const list = parseList(text);
-  const toList = () => {
-    const before = text;
-    const made = listText(makeList(text));
-    change(made);
-    offerUndo(t("list.made"), () => change(before));
+  /** From reading to writing, at the place that was tapped. In one go: the keyboard only comes up inside the tap. */
+  const write = (at?: number) => {
+    flushSync(() => setWriting(true));
+    const el = area.current;
+    el?.focus({ preventScroll: true });
+    if (at !== undefined) el?.setSelectionRange(at, at);
   };
-  const sentences = list ? [] : splitSentences(text);
+  const apply = (e: Edit) => {
+    flushSync(() => change(e.text));
+    area.current?.focus({ preventScroll: true });
+    area.current?.setSelectionRange(e.start, e.end);
+  };
+  const addPictures = async (files: Iterable<File>) => {
+    setProblem(null);
+    for (const f of files) {
+      try {
+        const made = await shrink(f);
+        // Typed text first, as with a memo: it is the note the picture goes in.
+        saveRef.current();
+        created.current = true;
+        await act({ kind: "picture", id, ...made, tags: tag ? [tag] : [], createdAt: Date.now() });
+      } catch { setProblem(t("picture.failed")); }
+    }
+  };
+  // Splitting is for what was said in one breath, not for a document.
+  const sentences = list || text.length > 1500 || /^(?:#{1,6} |[-*+] |\||```|> )/m.test(text) ? [] : splitSentences(text);
+  const reading = !writing && !!text.trim();
+  const size = text.length > 600 ? "text-xl leading-8" : "text-2xl leading-8";
   const state = note && recordingState(note, unsent.has(id));
 
   if (pieces) return (
@@ -144,14 +176,28 @@ function OpenNote({ id: given }: { id: string | null }) {
       </div>
 
       <div className="-mx-6 mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6">
-        {list ? <ListEditor list={list} save={change} /> : (
-          // The field grows with its text: the hidden copy behind it sets the height.
-          <label className="rule-double grid pt-4 font-display text-2xl leading-8 *:[grid-area:1/1]">
-            <span className="sr-only">{t("note.text")}</span>
-            <span aria-hidden="true" className="invisible min-h-24 whitespace-pre-wrap wrap-break-word">{text + " "}</span>
-            <textarea autoFocus={!given && !recording} value={text} maxLength={MAX_TEXT} onChange={(e) => change(e.target.value)} placeholder={recording || state ? "" : t("note.placeholder")} className={`${proseField} resize-none overflow-hidden wrap-break-word`} />
-          </label>
+        {list && !writing ? <ListEditor list={list} save={change} /> : (
+          <div className={cn("rule-double font-display", size)}>
+            {reading ? <Markdown text={text} onEdit={write} onTick={(at) => change(toggleBox(text, at))} /> : (
+              // The field grows with its text: the hidden copy behind it sets the height.
+              <label className="grid pt-4 *:[grid-area:1/1]">
+                <span className="sr-only">{t("note.text")}</span>
+                <span aria-hidden="true" className="invisible min-h-24 whitespace-pre-wrap wrap-break-word">{text + " "}</span>
+                <textarea ref={area} autoFocus={writing} value={text} maxLength={MAX_TEXT} placeholder={recording || state || note?.pictures.length ? "" : t("note.placeholder")}
+                  onChange={(e) => change(e.target.value)} onFocus={() => setWriting(true)} onBlur={() => setWriting(false)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.currentTarget.selectionStart !== e.currentTarget.selectionEnd) return;
+                    const next = continueList(text, e.currentTarget.selectionStart);
+                    if (next) { e.preventDefault(); apply(next); }
+                  }}
+                  onPaste={(e) => { const files = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/")); if (files.length) { e.preventDefault(); void addPictures(files); } }}
+                  className={`${proseField} resize-none overflow-hidden wrap-break-word`} />
+              </label>
+            )}
+          </div>
         )}
+        {note && note.pictures.length > 0 && <Pictures note={note} />}
+        <ErrorText>{problem}</ErrorText>
         {recording && <p className="font-display text-xl text-muted-foreground italic">{t("talk.listening")}</p>}
         {state && <p role="status" className="mt-1 font-display text-xl text-muted-foreground italic">{state}</p>}
 
@@ -173,24 +219,35 @@ function OpenNote({ id: given }: { id: string | null }) {
 
       <div className="pb-[calc(1rem+env(safe-area-inset-bottom))]">
         {recording ? <RecordBar onDone={heard} /> : (
-          <div className="flex gap-3 border-t border-foreground pt-3">
+          <>
+          {format && writing && <FormatRow area={() => area.current} apply={apply} />}
+          <div className="flex gap-2.5 border-t border-foreground pt-3">
             <BarButton label={t("note.speak")} onClick={() => setRecording(true)}><MicIcon className="size-6" /></BarButton>
-            {!list && <BarButton label={t("list.make")} disabled={!text.trim()} onClick={toList}><ListIcon className="size-6" /></BarButton>}
+            <label title={t("picture.add")} className={cn(barClass, "cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring")}>
+              <PictureIcon className="size-6" /><span className="sr-only">{t("picture.add")}</span>
+              <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; void addPictures(files); }} />
+            </label>
+            <BarButton label={t("format.title")} pressed={format && writing} keepFocus onClick={() => { if (writing) setFormat(!format); else { setFormat(true); write(text.length); } }}><span className="font-display text-xl font-medium">Aa</span></BarButton>
             <button type="button" className={cn(inkButton, "w-auto flex-1 shrink")} disabled={!text.trim() && !note} onClick={done}>{t("common.done")}</button>
           </div>
+          </>
         )}
       </div>
 
       <Dialog open={asking} onClose={leave} title={<span className="font-display text-2xl font-medium tracking-tight">{t("ask.title")}</span>} className="rounded-none sm:rounded-none">
-        {note && <><p className="mb-5 line-clamp-3 font-display text-lg leading-7 text-muted-foreground">{note.text ? (list?.title ?? note.text) : t("ask.waiting")}</p><Filing note={note} before={save} inSheet /></>}
+        {note && <><p className="mb-5 line-clamp-3 font-display text-lg leading-7 text-muted-foreground">{lineOf(note.text) || t(note.pictures.length ? "note.picture" : "ask.waiting")}</p><Filing note={note} before={save} inSheet /></>}
         <DialogActions className="mt-6 border-foreground"><button type="button" className={inkButton} onClick={leave}>{t("ask.save")}</button></DialogActions>
       </Dialog>
     </Page>
   );
 }
 
-const BarButton = ({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) =>
-  <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="inline-flex size-13 shrink-0 items-center justify-center border border-foreground disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-95">{children}</button>;
+const barClass = "inline-flex size-13 shrink-0 items-center justify-center border border-foreground motion-safe:active:scale-95";
+/** `keepFocus`: a tap leaves the field being written in as it is, keyboard and all. */
+const BarButton = ({ label, onClick, pressed, keepFocus, children }: { label: string; onClick: () => void; pressed?: boolean; keepFocus?: boolean; children: React.ReactNode }) => (
+  <button type="button" aria-label={label} title={label} aria-pressed={pressed} onClick={onClick} {...(keepFocus && { onPointerDown: (e) => e.preventDefault(), onMouseDown: (e) => e.preventDefault() })}
+    className={cn(barClass, "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", pressed && "bg-foreground text-background")}>{children}</button>
+);
 
 function SplitView({ pieces, setPieces, onCancel, onSave }: { pieces: string[]; setPieces: (p: string[]) => void; onCancel: () => void; onSave: () => void }) {
   const join = (i: number) => setPieces([...pieces.slice(0, i - 1), `${pieces[i - 1]} ${pieces[i]}`, ...pieces.slice(i + 1)]);

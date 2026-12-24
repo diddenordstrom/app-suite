@@ -1,9 +1,9 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
-import type { Note, Rules } from "../shared/api";
+import { MAX_PICTURES, type Note, type Rules } from "../shared/api";
 import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, taggerFor } from "../shared/rules";
-import { isPerson, type Known, retag, splitTags, tagKey, tagName, uniqueTags } from "../shared/tags";
+import { isPerson, type Known, renameIn, renameInText, retag, splitTags, tagKey, tagName, uniqueTags } from "../shared/tags";
 import type { Db } from "./db";
-import { noteLinks, notes, noteTags, people, prefs, recordings } from "./db/schema";
+import { noteLinks, notes, noteTags, people, pictures, prefs, recordings } from "./db/schema";
 import { ApiError } from "./http";
 
 const DAY = 86_400_000;
@@ -15,6 +15,7 @@ export const MAX_ATTEMPTS = 4;
 
 export interface NewNote { text: string; tags: string[]; createdAt: number }
 export interface NewRecording { id: string; mime: string; data: Buffer; tags: string[]; createdAt: number }
+export interface NewPicture { id: string; width: number; height: number; data: Buffer; small: Buffer; tags: string[]; createdAt: number }
 export interface NotePatch { text?: string; /** The text the edit was made on (rules.ts, mergeText). */ base?: string; tags?: string[]; links?: string[] }
 
 /** Every read and write of notes. All of it takes the user's id, so no route can reach another user's heap. */
@@ -64,11 +65,13 @@ export function createNotes(db: Db) {
 
   function list(userId: number): Note[] {
     const rows = db.select().from(notes).where(and(eq(notes.userId, userId), isNull(notes.deletedAt))).orderBy(desc(notes.createdAt), desc(notes.id)).all();
-    const out = new Map(rows.map((r) => [r.id, { id: r.id, text: r.text, tags: [], links: [], recordings: [], createdAt: r.createdAt, updatedAt: r.updatedAt } as Note]));
+    const out = new Map(rows.map((r) => [r.id, { id: r.id, text: r.text, tags: [], links: [], recordings: [], pictures: [], createdAt: r.createdAt, updatedAt: r.updatedAt } as Note]));
     const mine = eq(notes.userId, userId);
     for (const t of db.select({ id: noteTags.noteId, label: noteTags.label }).from(noteTags).innerJoin(notes, eq(notes.id, noteTags.noteId)).where(mine).orderBy(asc(noteTags.position)).all()) out.get(t.id)?.tags.push(t.label);
     for (const r of db.select({ note: recordings.noteId, id: recordings.id, status: recordings.status }).from(recordings).innerJoin(notes, eq(notes.id, recordings.noteId)).where(mine).orderBy(asc(recordings.createdAt)).all())
       out.get(r.note)?.recordings.push({ id: r.id, status: r.status });
+    for (const { note, ...p } of db.select({ note: pictures.noteId, id: pictures.id, width: pictures.width, height: pictures.height }).from(pictures).innerJoin(notes, eq(notes.id, pictures.noteId))
+      .where(and(mine, isNull(pictures.deletedAt))).orderBy(asc(pictures.createdAt)).all()) out.get(note)?.pictures.push(p);
     for (const { a, b } of db.select({ a: noteLinks.a, b: noteLinks.b }).from(noteLinks).innerJoin(notes, eq(notes.id, noteLinks.a)).where(mine).all()) {
       const [x, y] = [out.get(a), out.get(b)];
       // Not to a note in the bin; the link is there again if the note comes back.
@@ -100,13 +103,53 @@ export function createNotes(db: Db) {
     });
   }
 
+  /** What a recording or picture is put in: the note that is there, or a new one without text. */
+  function noteFor(userId: number, id: string, n: { tags: string[]; createdAt: number }, now: number) {
+    if (!isNew(userId, id)) return;
+    db.insert(notes).values({ id, userId, text: "", createdAt: n.createdAt, updatedAt: now }).run();
+    setTags(id, n.tags);
+  }
+
+  function addPicture(userId: number, noteId: string, p: NewPicture, now: number) {
+    db.transaction(() => {
+      noteFor(userId, noteId, p, now);
+      const old = db.select({ note: pictures.noteId }).from(pictures).where(eq(pictures.id, p.id)).get();
+      if (old) { if (old.note !== noteId) throw new ApiError(409, "id is taken"); return; }
+      if (db.select({ id: pictures.id }).from(pictures).where(and(eq(pictures.noteId, noteId), isNull(pictures.deletedAt))).all().length >= MAX_PICTURES) throw new ApiError(413, "too many pictures");
+      db.insert(pictures).values({ id: p.id, noteId, width: p.width, height: p.height, data: p.data, small: p.small, createdAt: p.createdAt }).run();
+    });
+  }
+  /** Taken away, or brought back when `now` is null. */
+  function removePicture(userId: number, noteId: string, id: string, now: number | null) {
+    rowOf(userId, noteId);
+    if (!db.update(pictures).set({ deletedAt: now }).where(and(eq(pictures.id, id), eq(pictures.noteId, noteId))).run().changes) throw new ApiError(404, "no picture");
+  }
+  function picture(userId: number, noteId: string, id: string, size: "data" | "small"): Buffer {
+    rowOf(userId, noteId);
+    const p = db.select({ bytes: pictures[size] }).from(pictures).where(and(eq(pictures.id, id), eq(pictures.noteId, noteId))).get();
+    if (!p) throw new ApiError(404, "no picture");
+    return p.bytes;
+  }
+
+  /** A tag gets another name everywhere: on notes, in what is written, and in the user's own rules. One that is there already becomes the same tag. */
+  function renameTag(userId: number, from: string, to: string, now: number) {
+    db.transaction(() => {
+      const tagged = db.select({ id: notes.id, text: notes.text }).from(notes).innerJoin(noteTags, eq(noteTags.noteId, notes.id)).where(and(eq(notes.userId, userId), eq(noteTags.key, tagKey(from)))).all();
+      for (const n of tagged) {
+        setTags(n.id, renameIn(tagsOf(n.id), from, to));
+        const text = renameInText(n.text, from, to);
+        if (text !== n.text) db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, n.id)).run();
+      }
+      const rules = rulesOf(userId);
+      if (rules.own.some((r) => r.tags.some((t) => tagKey(t) === tagKey(from))))
+        db.update(prefs).set({ rules: JSON.stringify({ ...rules, own: rules.own.map((r) => ({ ...r, tags: renameIn(r.tags, from, to) })) }) }).where(eq(prefs.userId, userId)).run();
+    });
+  }
+
   /** Something said, into a new note or one that is there. */
   function addRecording(userId: number, noteId: string, r: NewRecording, now: number) {
     db.transaction(() => {
-      if (isNew(userId, noteId)) {
-        db.insert(notes).values({ id: noteId, userId, text: "", createdAt: r.createdAt, updatedAt: now }).run();
-        setTags(noteId, r.tags);
-      }
+      noteFor(userId, noteId, r, now);
       const old = db.select({ note: recordings.noteId }).from(recordings).where(eq(recordings.id, r.id)).get();
       if (old && old.note !== noteId) throw new ApiError(409, "id is taken");
       if (!old) db.insert(recordings).values({ id: r.id, noteId, mime: r.mime, data: r.data, createdAt: r.createdAt }).run();
@@ -133,7 +176,7 @@ export function createNotes(db: Db) {
     db.update(notes).set({ deletedAt: null, updatedAt: now }).where(eq(notes.id, id)).run();
   }
 
-  /** One note becomes several, linked to each other. The first piece keeps the note (and its recordings); `ids` are the client's for the rest. */
+  /** One note becomes several, linked to each other. The first piece keeps the note (and its recordings and pictures); `ids` are the client's for the rest. */
   function split(userId: number, id: string, pieces: { id: string; text: string }[], now: number) {
     db.transaction(() => {
       const row = rowOf(userId, id);
@@ -199,9 +242,10 @@ export function createNotes(db: Db) {
   /** Empties the bin and drops recordings whose text has been written for a while. A failed one is never dropped. */
   function cleanup(now: number) {
     db.delete(notes).where(and(isNotNull(notes.deletedAt), lt(notes.deletedAt, now - KEEP_DELETED_MS))).run();
+    db.delete(pictures).where(lt(pictures.deletedAt, now - KEEP_DELETED_MS)).run();
     db.delete(recordings).where(and(eq(recordings.status, "ready"), lt(recordings.transcribedAt, now - KEEP_AUDIO_MS))).run();
   }
 
-  return { list, createText, addRecording, update, remove, restore, split, audio: recordingOf, retry, nextRecording, transcribed, transcribeFailed, cleanup, rules: rulesOf };
+  return { list, createText, addPicture, removePicture, picture, renameTag, addRecording, update, remove, restore, split, audio: recordingOf, retry, nextRecording, transcribed, transcribeFailed, cleanup, rules: rulesOf };
 }
 export type Notes = ReturnType<typeof createNotes>;

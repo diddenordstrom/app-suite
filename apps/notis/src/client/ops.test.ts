@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Note } from "@/shared/api";
+import { newPerson } from "@/shared/people";
 import { DEFAULT_RULES } from "@/shared/rules";
 import { filterNotes } from "@/shared/search";
 import { applyOp, type Op, type World } from "./ops";
 
-const note = (id: string, text: string, tags: string[] = [], createdAt = 1): Note => ({ id, text, tags, links: [], recordings: [], createdAt, updatedAt: 1 });
+const note = (id: string, text: string, tags: string[] = [], createdAt = 1): Note => ({ id, text, tags, links: [], recordings: [], pictures: [], createdAt, updatedAt: 1 });
 const run = (start: Note[], ...ops: Op[]) => ops.reduce<World>(applyOp, { notes: start, people: [], rules: DEFAULT_RULES }).notes;
 
 describe("applyOp", () => {
@@ -24,6 +25,15 @@ describe("applyOp", () => {
     expect(linked.map((n) => n.links)).toEqual([["b"], ["a"]]);
     expect(run(linked, { kind: "remove", id: "b" }).map((n) => n.links)).toEqual([[]]);
     expect(run(linked, { kind: "update", id: "b", links: [] }).map((n) => n.links)).toEqual([[], []]);
+  });
+  it("adds a picture to a note or as one, and takes it away", () => {
+    const picture = { id: "p", width: 4, height: 3 };
+    const snap: Op = { kind: "picture", id: "a", picture, tags: ["#x"], createdAt: 5, data: new ArrayBuffer(1), small: new ArrayBuffer(1) };
+    const after = run([], snap, snap);
+    expect(after).toMatchObject([{ id: "a", text: "", tags: ["#x"], pictures: [picture] }]);
+    const gone = run(after, { kind: "unpicture", id: "a", pic: "p" });
+    expect(gone[0].pictures).toEqual([]);
+    expect(run(gone, { kind: "repicture", id: "a", picture })[0].pictures).toEqual([picture]);
   });
   it("splits in place and can be repeated", () => {
     const op: Op = { kind: "split", id: "b", pieces: [{ id: "b", text: "Ett." }, { id: "c", text: "Två #x" }] };
@@ -50,6 +60,12 @@ describe("people", () => {
     expect(world.notes[0].tags).toEqual(["@Karl"]);
     expect(applyOp(world, { kind: "forget", tag: "@Karl" }).people).toEqual([]);
   });
+});
+
+it("a renamed tag changes on notes, people and rules at once", () => {
+  const own = [{ id: "r", words: ["x"], tags: ["@Karin"], linkTo: null }];
+  const world = applyOp({ notes: [note("a", "Hej @Karin", ["@Karin"])], people: [{ ...newPerson("@Karin", 1), town: "Umeå" }], rules: { ...DEFAULT_RULES, own } }, { kind: "rename", from: "@Karin", to: "@Kajsa" });
+  expect(world).toMatchObject({ notes: [{ text: "Hej @Kajsa", tags: ["@Kajsa"] }], people: [{ tag: "@Kajsa", town: "Umeå", also: ["Karin"] }], rules: { own: [{ tags: ["@Kajsa"] }] } });
 });
 
 describe("filterNotes", () => {

@@ -1,16 +1,17 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createAuth, createMcp, createOAuth, parseTime, type AuthEnv, type Push } from "@homelab/server-kit";
-import { MAX_AUDIO_BYTES, MAX_LINKS, MAX_RULES, MAX_TAGS, MAX_TEXT, type Mode, type NotesResponse, type PersonPatch, type Prefs, type Rules } from "../shared/api";
-import { parseTag, uniqueTags } from "../shared/tags";
+import { MAX_AUDIO_BYTES, MAX_LINKS, MAX_PICTURE_BYTES, MAX_RULES, MAX_TAGS, MAX_TEXT, type Mode, type NotesResponse, type PersonPatch, type Prefs, type Rules } from "../shared/api";
+import { isPerson, parseTag, uniqueTags } from "../shared/tags";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import { oauthClients, oauthCodes, oauthTokens, sessions, users } from "./db/schema";
-import { exportName, exportZip } from "./export";
+import { exportFiles, exportName } from "./export";
 import { ApiError } from "./http";
 import { MCP_ACCESS, MCP_INSTRUCTIONS, mcpTools } from "./mcp";
 import type { Notes } from "./notes";
 import { createPeople } from "./people";
+import { zipStream } from "./zip";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const bad = (msg: string) => new ApiError(400, msg);
@@ -97,8 +98,8 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
   api.route("/auth", auth.routes());
 
   api.use("/notes/*", auth.requireUser);
-  for (const path of ["/export", "/people/*", "/prefs", "/rules", "/push/*", "/mcp/*"]) api.use(path, auth.requireUser);
-  const json = bodyLimit({ maxSize: 512 * 1024, onError: (c) => c.json({ error: "too large" }, 413) });
+  for (const path of ["/export", "/tags/*", "/people/*", "/prefs", "/rules", "/push/*", "/mcp/*"]) api.use(path, auth.requireUser);
+  const json = bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: "too large" }, 413) });
   const body = async (c: { req: { json(): Promise<unknown> } }) => readObject(await c.req.json().catch(() => null));
 
   api.get("/notes", (c) => {
@@ -135,6 +136,38 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
     return c.body(new Uint8Array(data.subarray(from, to + 1)), 206, { ...headers, "content-range": `bytes ${from}-${to}/${data.length}` });
   });
   api.post(`${SOUND}/retry`, (c) => { notes.retry(c.get("user").id, readId(c.req.param("id")), readId(c.req.param("rec"))); onRecording(); return c.json({ ok: true }); });
+
+  const PICTURE = "/notes/:id/pictures/:pic";
+  const jpeg = async (v: unknown) => {
+    const data = v instanceof File ? Buffer.from(await v.arrayBuffer()) : null;
+    // The phone always makes a JPEG; anything else is not from the app.
+    if (!data || data.length < 4 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) throw bad("not a picture");
+    return data;
+  };
+  const side = (v: unknown) => { const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 10_000) throw bad("bad size"); return n; };
+  api.put(PICTURE, bodyLimit({ maxSize: MAX_PICTURE_BYTES, onError: (c) => c.json({ error: "too large" }, 413) }), async (c) => {
+    const form = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+    notes.addPicture(c.get("user").id, readId(c.req.param("id")), {
+      id: readId(c.req.param("pic")), width: side(c.req.query("width")), height: side(c.req.query("height")),
+      data: await jpeg(form.data), small: await jpeg(form.small), tags: readTags(c.req.queries("tag")), createdAt: readTime(c.req.query("createdAt"), now()),
+    }, now());
+    return c.json({ ok: true });
+  });
+  api.get(PICTURE, (c) => c.body(new Uint8Array(notes.picture(c.get("user").id, readId(c.req.param("id")), readId(c.req.param("pic")), c.req.query("small") ? "small" : "data")), 200, {
+    // A picture never changes, so the phone can keep it and show it without a connection.
+    "content-type": "image/jpeg", "cache-control": "private, max-age=31536000, immutable", vary: "Cookie", "x-content-type-options": "nosniff",
+  }));
+  api.delete(PICTURE, (c) => { notes.removePicture(c.get("user").id, readId(c.req.param("id")), readId(c.req.param("pic")), now()); return c.json({ ok: true }); });
+  api.post(`${PICTURE}/restore`, (c) => { notes.removePicture(c.get("user").id, readId(c.req.param("id")), readId(c.req.param("pic")), null); return c.json({ ok: true }); });
+
+  api.post("/tags/rename", json, async (c) => {
+    const b = await body(c);
+    const [from, to] = [b.from, b.to].map((v) => (typeof v === "string" ? parseTag(v) : null));
+    if (!from || !to || isPerson(from) !== isPerson(to)) throw bad("bad tag");
+    const userId = c.get("user").id;
+    if (from !== to) { notes.renameTag(userId, from, to, now()); if (isPerson(from)) people.rename(userId, from, to); }
+    return c.json({ ok: true });
+  });
 
   api.patch("/notes/:id", json, async (c) => {
     const b = await body(c);
@@ -179,9 +212,11 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
     api.delete("/mcp/connections/:id", (c) => { oauth.revoke(c.get("user").id, c.req.param("id")); return c.json({ ok: true }); });
   } else api.get("/mcp/connections", (c) => c.json({ url: null, connections: [] }));
 
-  api.get("/export", (c) => c.body(new Uint8Array(exportZip(notes.list(c.get("user").id), people.list(c.get("user").id), new Date(now()))), 200, {
-    "content-type": "application/zip", "content-disposition": `attachment; filename="${exportName(new Date(now()))}"`, "cache-control": "no-store",
-  }));
+  api.get("/export", (c) => {
+    const userId = c.get("user").id;
+    const files = exportFiles(notes.list(userId), people.list(userId), new Date(now()), (note, pic) => notes.picture(userId, note, pic, "data"));
+    return c.body(zipStream(files), 200, { "content-type": "application/zip", "content-disposition": `attachment; filename="${exportName(new Date(now()))}"`, "cache-control": "no-store" });
+  });
   api.all("*", (c) => c.json({ error: "not found" }, 404));
   app.route("/api", api);
   return app;

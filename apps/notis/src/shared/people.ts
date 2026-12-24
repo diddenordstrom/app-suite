@@ -1,5 +1,6 @@
 import type { Note, Person } from "./api";
 import { parseList } from "./list";
+import { plain } from "./markdown";
 import { isPerson, splitSentences, tagKey, tagName } from "./tags";
 import { addDays, daysBetween, localDay, nextDate, whenIn } from "./when";
 
@@ -23,6 +24,23 @@ export const newPerson = (tag: string, addedAt: number): Person =>
   ({ tag, every: null, birthday: null, town: "", phone: "", also: [], contactAt: null, snoozedUntil: null, addedAt });
 
 const has = (n: Note, tag: string) => n.tags.some((t) => tagKey(t) === tagKey(tag));
+/** Two entries about the same person, made one: what the kept one lacks is filled in from the other. */
+export const mergePerson = (kept: Person, other: Person): Person => ({
+  ...kept,
+  every: kept.every ?? other.every, birthday: kept.birthday ?? other.birthday, town: kept.town || other.town, phone: kept.phone || other.phone,
+  also: [...new Set([...kept.also, ...other.also])].slice(0, 10),
+  contactAt: Math.max(kept.contactAt ?? 0, other.contactAt ?? 0) || null, addedAt: Math.min(kept.addedAt, other.addedAt),
+});
+/** After a new name the old one is still found in what is said. Null when there is no entry to change. */
+export function renamePerson(people: readonly Person[], from: string, to: string): Person | null {
+  const old = people.find((p) => tagKey(p.tag) === tagKey(from));
+  const there = tagKey(from) === tagKey(to) ? undefined : people.find((p) => tagKey(p.tag) === tagKey(to));
+  const base = there ? mergePerson(there, old ?? { ...newPerson(from, there.addedAt) }) : old && { ...old, tag: to };
+  if (!base) return null;
+  const same = (n: string) => tagKey(`@${n}`) === tagKey(to);
+  return { ...base, also: [...new Set([...base.also, tagName(from)])].filter((n) => !same(n)).slice(0, 10) };
+}
+
 export const notesAbout = (notes: readonly Note[], tag: string): Note[] => notes.filter((n) => has(n, tag));
 export const isGift = (n: Note): boolean => has(n, GIFTS);
 
@@ -52,7 +70,7 @@ export function lastTopics(about: readonly Note[], max = 2): string[] {
   const out: string[] = [];
   for (const n of [...about].sort((a, b) => b.createdAt - a.createdAt)) {
     if (!n.text || isGift(n) || parseList(n.text)) continue;
-    for (const s of splitSentences(n.text).map(tidy)) {
+    for (const s of splitSentences(plain(n.text.slice(0, 1500))).map(tidy)) {
       // "Det var kul" says nothing next time.
       if (s.split(/\s+/).length < 4) continue;
       out.push(cut(s));
@@ -92,7 +110,7 @@ export function suggestions(notes: readonly Note[], people: readonly Person[], {
     const about = notesAbout(notes, p.tag);
     const last = lastContact(p, about);
     const since = last === null ? null : daysBetween(localDay(last, timeZone), today);
-    const base = { tag: p.tag, name: tagName(p.tag), days: since, topics: lastTopics(about), gifts: about.filter(isGift).map((n) => cut(tidy(n.text))) };
+    const base = { tag: p.tag, name: tagName(p.tag), days: since, topics: lastTopics(about), gifts: about.filter(isGift).map((n) => cut(tidy(plain(n.text)))) };
     const snoozed = p.snoozedUntil !== null && p.snoozedUntil > now;
     if (snoozed) continue;
 

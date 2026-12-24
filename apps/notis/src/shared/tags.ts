@@ -31,6 +31,13 @@ const mentions = (text: string, name: string) =>
   // A Swedish genitive counts too: "Karins".
   new RegExp(`(?<![\\p{L}\\p{N}_@#-])${escape(name)}s?(?![\\p{L}\\p{N}_-])`, "iu").test(text);
 
+/** What looks like a tag: not in an address or a package name ("a@b.se", "@types/node"). */
+const TAG = /(?<![\p{L}\p{N}_&/])[@#][\p{L}\p{N}_][\p{L}\p{N}_-]*(?![\p{L}\p{N}_-]|\/\p{L})/u;
+/** "#12" is a number and "#1f1b26" a colour. */
+const isTag = (s: string) => !/^#(?:\d+|[\da-f]{6}|[\da-f]{8}|(?=.*\d)[\da-f]{3,4})$/i.test(s);
+/** Markdown's code says nothing about where a note belongs. */
+const withoutCode = (text: string) => text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`/g, " ");
+
 /** A tag the user has, with other names that mean the same person ("Kalle" for @Karl). */
 export type Known = string | { tag: string; also: readonly string[] };
 export const tagOf = (k: Known) => (typeof k === "string" ? k : k.tag);
@@ -40,11 +47,12 @@ const namesOf = (k: Known) => [tagName(tagOf(k)).replace(/-/g, " "), ...(typeof 
 export function findTags(text: string, known: readonly Known[]): string[] {
   // "@Kalle" is @Karl too, when that is one of his names.
   const spelling = new Map(known.flatMap((k) => [...namesOf(k).slice(1).map((n): [string, string] => [tagKey(`@${n}`), tagOf(k)]), [tagKey(tagOf(k)), tagOf(k)]]));
-  const written = [...text.matchAll(/(?<![\p{L}\p{N}_&/])[@#][\p{L}\p{N}_][\p{L}\p{N}_-]*/gu)].flatMap((m) => {
-    const tag = parseTag(m[0]);
+  const said = withoutCode(text);
+  const written = [...said.matchAll(new RegExp(TAG, "gu"))].flatMap((m) => {
+    const tag = isTag(m[0]) ? parseTag(m[0]) : null;
     return tag ? [spelling.get(tagKey(tag)) ?? tag] : [];
   });
-  return uniqueTags([...written, ...known.filter((k) => namesOf(k).some((n) => mentions(text, n))).map(tagOf)]);
+  return uniqueTags([...written, ...known.filter((k) => namesOf(k).some((n) => mentions(said, n))).map(tagOf)]);
 }
 
 /** The tags a text gets by itself, by the user's rules (rules.ts). */
@@ -109,10 +117,17 @@ export function splitTags(tags: readonly string[], pieces: readonly string[], ta
 
 /** The text cut at its tags, so they can be shown in their colour. */
 export function markTags(text: string): { text: string; tag: boolean }[] {
-  return text.split(/((?<![\p{L}\p{N}_&/])[@#][\p{L}\p{N}_][\p{L}\p{N}_-]*)/u).filter(Boolean).map((t) => ({ text: t, tag: /^[@#][\p{L}\p{N}_]/u.test(t) }));
+  return text.split(new RegExp(`(${TAG.source})`, "u")).filter(Boolean).map((t) => ({ text: t, tag: TAG.test(t) && /^[@#]/.test(t) && isTag(t) }));
 }
 /** The tags that can't already be read in the text. */
 export function tagsNotIn(text: string, tags: readonly string[]): string[] {
   const written = new Set(markTags(text).filter((p) => p.tag).map((p) => tagKey(p.text)));
   return tags.filter((t) => !written.has(tagKey(t)));
 }
+
+/** A tag written in a text, exchanged for another. One with a space can't be written, so there the text stays. */
+export function renameInText(text: string, from: string, to: string): string {
+  if (/\s/.test(to)) return text;
+  return text.replace(new RegExp(TAG, "gu"), (t) => (isTag(t) && tagKey(parseTag(t) ?? "") === tagKey(from) ? to : t));
+}
+export const renameIn = (tags: readonly string[], from: string, to: string): string[] => uniqueTags(tags.map((t) => (tagKey(t) === tagKey(from) ? to : t)));

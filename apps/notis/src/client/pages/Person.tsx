@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { Person as PersonData, PersonPatch } from "@/shared/api";
-import { parseList } from "@/shared/list";
+import { lineOf, parseList } from "@/shared/list";
+import { plain } from "@/shared/markdown";
 import { DEFAULT_EVERY, everyone, isGift, lastContact, notesAbout, RHYTHMS, suggestions, threads } from "@/shared/people";
 import { parseTag, tagKey, tagName } from "@/shared/tags";
 import { daysBetween, localDay } from "@/shared/when";
 import { BackIcon } from "../components/icons";
-import { headline, snooze, Topics } from "../components/Lead";
+import { headline, personPath, snooze, Topics } from "../components/Lead";
 import { NewBar } from "../components/NewBar";
 import { IconAction, inkButton, Page, textButton, Title } from "../components/Page";
 import { agoLabel, birthdayLabel, dateLabel } from "../format";
 import { t, tn } from "../i18n";
+import { RenameTag } from "../components/RenameTag";
 import { act, offerUndo, savePerson, useStore } from "../store";
 import { cn } from "../ui";
 import { Days } from "./Heap";
@@ -86,7 +88,7 @@ export function PersonPage() {
 
 const Part = ({ title, children }: { title: string; children: ReactNode }) => <section className="border-t border-foreground pt-4 pb-6"><h2 className="font-display text-2xl font-medium tracking-tight">{title}</h2>{children}</section>;
 const Plain = ({ notes }: { notes: Parameters<typeof Days>[0]["notes"] }) => (
-  <ul className="mt-1 divide-y divide-border">{notes.map((n) => <li key={n.id}><Link to={`/lapp/${n.id}`} className="block py-3 font-display text-lg leading-7 focus-visible:outline-2 focus-visible:outline-ring">{parseList(n.text)?.title || n.text.replace(/\s*[@#][\p{L}\p{N}_-]+/gu, "") || n.text}</Link></li>)}</ul>
+  <ul className="mt-1 divide-y divide-border">{notes.map((n) => <li key={n.id}><Link to={`/lapp/${n.id}`} className="block py-3 font-display text-lg leading-7 focus-visible:outline-2 focus-visible:outline-ring">{lineOf(n.text) || n.text}</Link></li>)}</ul>
 );
 
 /** When nothing is due: what to pick up next time all the same. */
@@ -97,7 +99,7 @@ function NextTime({ about, name, ahead }: { about: Parameters<typeof notesAbout>
   return (
     <>
       <h2 className="text-sm font-semibold text-muted-foreground">{t("person.nextTime")}</h2>
-      <p className="mt-1 line-clamp-5 font-display text-2xl leading-8 italic">“{note.text.replace(/\s*[@#][\p{L}\p{N}_-]+(?=\s*$)/gu, "").replace(/@(?=\p{L})/gu, "")}”</p>
+      <p className="mt-1 line-clamp-5 font-display text-2xl leading-8 italic">“{plain(note.text.slice(0, 600)).replace(/\s*[@#][\p{L}\p{N}_-]+(?=\s*$)/gu, "").replace(/@(?=\p{L})/gu, "")}”</p>
       {ahead && <p className="mt-2 text-base text-muted-foreground">{t("person.comesBack", { date: dateLabel(ahead.day) })}</p>}
     </>
   );
@@ -124,6 +126,8 @@ function Kept({ label, hint, value, save, clean = (v) => v.trim(), ...input }: {
 /** Everything here is optional. */
 function Details({ p, canForget, onForget }: { p: PersonData; canForget: boolean; onForget: () => void }) {
   const save = (patch: PersonPatch) => void savePerson(p.tag, patch);
+  const navigate = useNavigate();
+  const [renaming, setRenaming] = useState(false);
   return (
     <details className="group border-t border-foreground py-1">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-base font-medium focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">{t("person.details")}<BackIcon className="size-5 -rotate-90 group-open:rotate-90" /></summary>
@@ -137,6 +141,8 @@ function Details({ p, canForget, onForget }: { p: PersonData; canForget: boolean
         <Kept label={t("person.town")} maxLength={80} value={p.town} save={(town) => save({ town })} />
         <Kept label={t("person.birthday")} type="date" value={p.birthday ?? ""} save={(v) => save({ birthday: v || null })} />
         <Kept label={t("person.also")} hint={t("person.alsoHint")} maxLength={200} value={p.also.join(", ")} clean={(v) => namesIn(v).join(", ")} save={(v) => save({ also: namesIn(v) })} />
+        <button type="button" className="min-h-11 justify-self-start text-base font-medium text-signature focus-visible:outline-2 focus-visible:outline-ring" onClick={() => setRenaming(true)}>{t("rename.open", { tag: tagName(p.tag) })}</button>
+        {renaming && <RenameTag tag={p.tag} onClose={() => setRenaming(false)} onDone={(to) => navigate(personPath(to), { replace: true })} />}
         {canForget && <button type="button" className="min-h-11 justify-self-start text-base text-danger focus-visible:outline-2 focus-visible:outline-ring" onClick={onForget}>{t("person.forget")}</button>}
       </div>
     </details>

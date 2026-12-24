@@ -7,9 +7,11 @@ import { filterNotes } from "@/shared/search";
 import { isPerson, tagKey, tagName, tagsNotIn } from "@/shared/tags";
 import { BackIcon, LinkIcon, SearchIcon } from "../components/icons";
 import { Lead, personPath } from "../components/Lead";
+import { Thumbs } from "../components/Pictures";
 import { NewBar } from "../components/NewBar";
 import { NoteText, recordingState } from "../components/NoteText";
 import { Page, TagList, textButton } from "../components/Page";
+import { RenameTag } from "../components/RenameTag";
 import { Tabs } from "../components/Tabs";
 import { dayLabel } from "../format";
 import { t, tn } from "../i18n";
@@ -35,6 +37,7 @@ export function Heap() {
   // Kept here and copied to the address (for going back to it): the address follows in a transition, too late for typing.
   const [{ tag, search }, setView] = useState({ tag: params.get("tagg") ?? "", search: params.get("q") ?? "" });
   const [limit, setLimit] = useState(PAGE);
+  const [renaming, setRenaming] = useState(false);
   const show = (view: { tag: string; search: string }) => {
     setLimit(PAGE);
     setView(view);
@@ -76,6 +79,8 @@ export function Heap() {
 
       {plain && lead && <Lead s={lead} />}
       {tag && isPerson(tag) && <Link to={personPath(tag)} className={cn(textButton, "min-h-13 justify-between border-b border-border font-semibold")}>{t("heap.person", { name: tagName(tag) })}<BackIcon className="size-5 rotate-180" /></Link>}
+      {tag && !isPerson(tag) && <button type="button" className={cn(textButton, "min-h-13 w-full border-b border-border text-muted-foreground")} onClick={() => setRenaming(true)}>{t("rename.open", { tag })}</button>}
+      {renaming && tag && <RenameTag tag={tag} onClose={() => setRenaming(false)} onDone={(to) => show({ tag: to, search })} />}
       {pinned.length > 0 && <ol className="divide-y divide-border border-b border-foreground">{pinned.map((n) => <li key={n.id}><HeapNote note={n} unsent={unsent.has(n.id)} /></li>)}</ol>}
       <Days notes={rest.slice(0, limit)} unsent={unsent} />
       {rest.length > limit && <button type="button" className={textButton} onClick={() => setLimit(limit + PAGE)}>{t("heap.more")}</button>}
@@ -119,6 +124,7 @@ function HeapNote({ note, unsent }: { note: Note; unsent: boolean }) {
   return (
     <Link to={`/lapp/${note.id}`} className="block py-3.5 focus-visible:outline-2 focus-visible:outline-ring">
       {note.text && <NoteText note={note} />}
+      {note.pictures.length > 0 && <Thumbs note={note} className={note.text ? "mt-2" : ""} />}
       {state && <p className={cn("font-display text-muted-foreground italic", note.text ? "text-base" : "text-xl leading-7")}>{state}</p>}
       {(tags.length > 0 || note.links.length > 0) && (
         <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">

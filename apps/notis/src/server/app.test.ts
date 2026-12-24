@@ -119,7 +119,7 @@ describe("text notes", () => {
     expect((await call("PUT", `/notes/${id()}`, { text: "  " })).status).toBe(400);
     expect((await call("PUT", `/notes/${id()}`, [])).status).toBe(400);
     expect((await call("PUT", `/notes/${id()}`, { text: "x", tags: ["!"] })).status).toBe(400);
-    expect((await call("PUT", `/notes/${id()}`, { text: "x".repeat(20_001) })).status).toBe(413);
+    expect((await call("PUT", `/notes/${id()}`, { text: "x".repeat(100_001) })).status).toBe(413);
   });
 
   it("belong to one user", async () => {
@@ -233,5 +233,80 @@ describe("speaking", () => {
   it("must be sound", async () => {
     const r = await app.request(`/api/notes/${id()}/audio/${id()}`, { method: "PUT", headers: { "content-type": "text/html" }, body: "<b>" });
     expect(r.status).toBe(400);
+  });
+});
+
+describe("pictures", () => {
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  async function snap(noteId = id(), pic = id(), bytes: Buffer = JPEG) {
+    const form = new FormData();
+    form.set("data", new File([new Uint8Array(bytes)], "p.jpg"));
+    form.set("small", new File([new Uint8Array(JPEG.subarray(0, 5))], "s.jpg"));
+    const r = await app.request(`/api/notes/${noteId}/pictures/${pic}?width=1600&height=1200&tag=%23huset&createdAt=${++clock}`, { method: "PUT", body: form });
+    return { status: r.status, noteId, pic, url: `/notes/${noteId}/pictures/${pic}` };
+  }
+  const get = (url: string) => app.request(`/api${url}`);
+
+  it("make a note of their own or join one, once", async () => {
+    const { noteId, pic, url } = await snap();
+    expect((await snap(noteId, pic)).status).toBe(200);
+    expect(await list()).toMatchObject([{ id: noteId, text: "", tags: ["#huset"], pictures: [{ id: pic, width: 1600, height: 1200 }] }]);
+    const r = await get(url);
+    expect([r.headers.get("content-type"), Buffer.from(await r.arrayBuffer())]).toEqual(["image/jpeg", JPEG]);
+    expect((await (await get(`${url}?small=1`)).arrayBuffer()).byteLength).toBe(5);
+    const text = await write("Med text");
+    await snap(text);
+    expect((await list()).find((n) => n.id === text)).toMatchObject({ text: "Med text", tags: [], pictures: [{}] });
+  });
+  it("can be taken away and brought back", async () => {
+    const { url } = await snap();
+    await call("DELETE", url);
+    expect((await list())[0].pictures).toEqual([]);
+    await call("POST", `${url}/restore`);
+    expect((await list())[0].pictures).toHaveLength(1);
+    await call("DELETE", url);
+    notes.cleanup(clock + KEEP_DELETED_MS + 1);
+    expect((await get(url)).status).toBe(404);
+  });
+  it("must be JPEGs, and are the user's own", async () => {
+    expect((await snap(id(), id(), Buffer.from("<svg onload=alert(1)>"))).status).toBe(400);
+    expect((await call("PUT", `/notes/${id()}/pictures/${id()}?width=1&height=1`, {})).status).toBe(400);
+    const other = db.insert(users).values({ sub: "other", createdAt: 1 }).returning().get();
+    const theirs = id(), pic = id();
+    notes.addPicture(other.id, theirs, { id: pic, width: 1, height: 1, data: JPEG, small: JPEG, tags: [], createdAt: 1 }, 1);
+    expect((await get(`/notes/${theirs}/pictures/${pic}`)).status).toBe(404);
+    expect((await call("DELETE", `/notes/${theirs}/pictures/${pic}`)).status).toBe(404);
+    expect((await snap(theirs)).status).toBe(409);
+  });
+  it("come with the export", async () => {
+    await snap();
+    const zipped = Buffer.from(await (await get("/export")).arrayBuffer());
+    expect(zipped.includes(JPEG) && zipped.includes("Bilder/")).toBe(true);
+  });
+});
+
+describe("renaming a tag", () => {
+  const rename = (from: string, to: string) => call("POST", "/tags/rename", { from, to });
+  it("changes it on notes, in what is written and in the rules", async () => {
+    await call("PUT", "/rules", { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "off", own: [{ id: id(), words: ["däck"], tags: ["#bil"], linkTo: null }] });
+    await write("Tvätta #bil och #båt");
+    await write("Olja", ["#Bil", "#bilen"]);
+    expect((await rename("#bil", "#bilen")).status).toBe(200);
+    expect((await list()).map((n) => [n.text, n.tags])).toEqual([["Olja", ["#bilen"]], ["Tvätta #bilen och #båt", ["#bilen", "#båt"]]]);
+    await write("Nya däck");
+    expect((await list())[0].tags).toEqual(["#bilen"]);
+  });
+  it("takes a person's details along, and still knows the old name", async () => {
+    await write("Fikade med @Karin");
+    await call("PUT", "/people/@Karin", { town: "Umeå" });
+    await rename("@Karin", "@Karin Ek");
+    await write("Karin ringde");
+    const all = (await (await call("GET", "/notes")).json()) as { people: unknown[] };
+    expect(all.people).toMatchObject([{ tag: "@Karin Ek", town: "Umeå", also: ["Karin"] }]);
+    expect((await list()).map((n) => n.tags)).toEqual([["@Karin Ek"], ["@Karin Ek"]]);
+  });
+  it("does not make a person a subject", async () => {
+    expect((await rename("@Karin", "#karin")).status).toBe(400);
+    expect((await rename("#a", "!")).status).toBe(400);
   });
 });

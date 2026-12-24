@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findTags, fixName, guessNames, markTags, parseTag, tagsNotIn, retag, soundKey, splitSentences, splitTags } from "./tags";
+import { renameIn, renameInText, findTags, fixName, guessNames, markTags, parseTag, tagsNotIn, retag, soundKey, splitSentences, splitTags } from "./tags";
 
 const known = ["@Karin", "@Kristoffer", "@Bo", "#bilen", "#dad-lore"];
 
@@ -47,6 +47,23 @@ describe("showing tags", () => {
 });
 
 const tagger = (text: string) => findTags(text, known);
+describe("tags in Markdown", () => {
+  it("are not headings, code, numbers, colours or packages", () => {
+    expect(findTags("# Rubrik\n## Bilen\nse #12, `#kod` och #1f1b26\n```\n#define x\n```\n@types/node", [])).toEqual([]);
+    expect(findTags("**#viktigt** och (#idé) #fade", [])).toEqual(["#viktigt", "#idé", "#fade"]);
+  });
+});
+
+describe("renaming", () => {
+  it("changes the tag and where it is written, nothing like it", () => {
+    expect(renameInText("Hej #Bil, #bilen och #bil.", "#bil", "#bilen")).toBe("Hej #bilen, #bilen och #bilen.");
+    expect(renameIn(["#bil", "@Bo", "#bilen"], "#bil", "#bilen")).toEqual(["#bilen", "@Bo"]);
+  });
+  it("leaves the text when the new name has a space", () => {
+    expect(renameInText("Med @Bo", "@Bo", "@Bo Ek")).toBe("Med @Bo");
+  });
+});
+
 describe("retag", () => {
   it("keeps a tag added by hand and does not bring back one taken off", () => {
     expect(retag(["#huset"], "Karin ringde", "Karin ringde igen", tagger)).toEqual(["#huset"]);

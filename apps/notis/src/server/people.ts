@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { Person, PersonPatch, Prefs, Rules } from "../shared/api";
+import { renamePerson } from "../shared/people";
 import { tagKey } from "../shared/tags";
 import type { Db } from "./db";
 import { people, prefs } from "./db/schema";
@@ -23,6 +24,14 @@ export function createPeople(db: Db) {
   }
   const remove = (userId: number, tag: string) => { db.delete(people).where(mine(userId, tag)).run(); };
 
+  /** The details follow a person to a new name (shared/people.ts). */
+  function rename(userId: number, from: string, to: string) {
+    const next = renamePerson(list(userId), from, to);
+    if (!next) return;
+    const { tag, addedAt, ...details } = next;
+    db.transaction(() => { remove(userId, from); remove(userId, to); save(userId, tag, details, addedAt); });
+  }
+
   const row = (userId: number) => db.select().from(prefs).where(eq(prefs.userId, userId)).get();
   function prefsOf(userId: number): Prefs {
     const p = row(userId);
@@ -41,6 +50,6 @@ export function createPeople(db: Db) {
     db.insert(prefs).values({ userId, ...prefsOf(userId), nudgedOn: day }).onConflictDoUpdate({ target: prefs.userId, set: { nudgedOn: day } }).run();
   }
 
-  return { list, save, remove, prefs: prefsOf, savePrefs, saveRules, nudgedOn, setNudged };
+  return { list, save, remove, rename, prefs: prefsOf, savePrefs, saveRules, nudgedOn, setNudged };
 }
 export type People = ReturnType<typeof createPeople>;

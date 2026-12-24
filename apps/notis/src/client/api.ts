@@ -40,6 +40,17 @@ export function sendOp(op: Op): Promise<Response> {
       return send(`/notes/${op.id}/audio/${op.rec}?${query}`, { method: "PUT", headers: { "content-type": op.mime }, body: op.data });
     }
     case "update": return send(`/notes/${op.id}`, json("PATCH", { text: op.text, base: op.base, tags: op.tags, links: op.links }));
+    case "picture": {
+      const { id, width, height } = op.picture;
+      const query = new URLSearchParams([["width", String(width)], ["height", String(height)], ["createdAt", String(op.createdAt)], ...op.tags.map((t) => ["tag", t])]);
+      const form = new FormData();
+      form.set("data", new Blob([op.data], { type: "image/jpeg" }), "p.jpg");
+      form.set("small", new Blob([op.small], { type: "image/jpeg" }), "s.jpg");
+      return send(`/notes/${op.id}/pictures/${id}?${query}`, { method: "PUT", body: form });
+    }
+    case "unpicture": return send(`/notes/${op.id}/pictures/${op.pic}`, { method: "DELETE" });
+    case "repicture": return send(`/notes/${op.id}/pictures/${op.picture.id}/restore`, { method: "POST" });
+    case "rename": return send("/tags/rename", json("POST", { from: op.from, to: op.to }));
     case "rules": return send("/rules", json("PUT", op.rules));
     case "split": return send(`/notes/${op.id}/split`, json("POST", { pieces: op.pieces }));
     case "remove": return send(`/notes/${op.id}`, { method: "DELETE" });
