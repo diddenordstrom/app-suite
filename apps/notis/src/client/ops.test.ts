@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Note } from "@/shared/api";
-import { tagKey } from "@/shared/tags";
-import { applyOp, filterNotes, type Op } from "./ops";
+import { DEFAULT_RULES } from "@/shared/rules";
+import { filterNotes } from "@/shared/search";
+import { applyOp, type Op, type World } from "./ops";
 
-const note = (id: string, text: string, tags: string[] = [], createdAt = 1): Note => ({ id, text, tags, voice: false, status: "ready", hasAudio: false, createdAt, updatedAt: 1 });
-const run = (start: Note[], ...ops: Op[]) => ops.reduce<Note[]>(applyOp, start);
+const note = (id: string, text: string, tags: string[] = [], createdAt = 1): Note => ({ id, text, tags, links: [], recordings: [], createdAt, updatedAt: 1 });
+const run = (start: Note[], ...ops: Op[]) => ops.reduce<World>(applyOp, { notes: start, people: [], rules: DEFAULT_RULES }).notes;
 
 describe("applyOp", () => {
   it("adds a written note on top, tagged, and only once", () => {
@@ -12,14 +13,22 @@ describe("applyOp", () => {
     const after = run([note("a", "Hej", ["@Karin"])], op, op);
     expect(after.map((n) => [n.id, n.tags])).toEqual([["b", ["@Karin"]], ["a", ["@Karin"]]]);
   });
-  it("writing the text of a waiting memo settles it", () => {
-    const [n] = run([], { kind: "voice", id: "a", tags: [], createdAt: 1, mime: "audio/mp4", data: new ArrayBuffer(1) }, { kind: "update", id: "a", text: "Själv" });
-    expect(n).toMatchObject({ status: "ready", text: "Själv" });
+  it("puts what was said in the note that is there, or a new one", () => {
+    const voice = (id: string): Op => ({ kind: "voice", id, rec: `r-${id}`, tags: ["#x"], createdAt: 9, mime: "audio/mp4", data: new ArrayBuffer(1) });
+    const after = run([note("a", "Hej")], voice("a"), voice("a"), voice("b"));
+    expect(after).toMatchObject([{ id: "b", text: "", tags: ["#x"], recordings: [{ status: "waiting" }] }, { id: "a", text: "Hej", tags: [], recordings: [{ id: "r-a" }] }]);
+    expect(after[1].recordings).toHaveLength(1);
+  });
+  it("links both ways, and lets go both ways", () => {
+    const linked = run([note("a", "1"), note("b", "2")], { kind: "update", id: "a", links: ["b", "gone"] });
+    expect(linked.map((n) => n.links)).toEqual([["b"], ["a"]]);
+    expect(run(linked, { kind: "remove", id: "b" }).map((n) => n.links)).toEqual([[]]);
+    expect(run(linked, { kind: "update", id: "b", links: [] }).map((n) => n.links)).toEqual([[], []]);
   });
   it("splits in place and can be repeated", () => {
     const op: Op = { kind: "split", id: "b", pieces: [{ id: "b", text: "Ett." }, { id: "c", text: "Två #x" }] };
     const after = run([note("b", "Ett. Två #x", ["@Karin", "#x"], 10), note("a", "Hej", [], 1)], op);
-    expect(after.map((n) => [n.id, n.tags])).toEqual([["b", ["@Karin"]], ["c", ["@Karin", "#x"]], ["a", []]]);
+    expect(after.map((n) => [n.id, n.tags, n.links])).toEqual([["b", ["@Karin"], ["c"]], ["c", ["@Karin", "#x"], ["b"]], ["a", [], []]]);
   });
   it("removes and brings back in the same place", () => {
     const start = [note("c", "3", [], 3), note("b", "2", [], 2), note("a", "1", [], 1)];
@@ -33,13 +42,24 @@ describe("applyOp", () => {
   });
 });
 
+describe("people", () => {
+  it("are added by the first detail and found by another name at once", () => {
+    const world = ([{ kind: "person", tag: "@Karl", patch: { also: ["Kalle"] }, at: 5 }, { kind: "person", tag: "@karl", patch: { town: "Umeå" }, at: 9 }, { kind: "text", id: "a", text: "Kalle ringde", tags: [], createdAt: 1 }] satisfies Op[])
+      .reduce<World>(applyOp, { notes: [], people: [], rules: DEFAULT_RULES });
+    expect(world.people).toMatchObject([{ tag: "@Karl", town: "Umeå", also: ["Kalle"], addedAt: 5 }]);
+    expect(world.notes[0].tags).toEqual(["@Karl"]);
+    expect(applyOp(world, { kind: "forget", tag: "@Karl" }).people).toEqual([]);
+  });
+});
+
 describe("filterNotes", () => {
   const notes = [note("a", "Köp däck till våren", ["#bilen"]), note("b", "Karin har däck i garaget", ["@Karin"])];
   it("needs every word, in text or tags, and the tag", () => {
-    const ids = (q: string, tag: string | null = null) => filterNotes(notes, q, tag, tagKey).map((n) => n.id);
+    const ids = (q: string, tag: string | null = null) => filterNotes(notes, q, tag).map((n) => n.id);
     expect(ids("DÄCK")).toEqual(["a", "b"]);
     expect(ids("däck bilen")).toEqual(["a"]);
     expect(ids("däck", "@karin")).toEqual(["b"]);
     expect(ids("cykel")).toEqual([]);
+    expect(ids("januari 1970 däck köp")).toEqual(["a"]);
   });
 });

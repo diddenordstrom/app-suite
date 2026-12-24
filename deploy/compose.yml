@@ -164,6 +164,8 @@ services:
       OIDC_CLIENT_SECRET: ${NOTIS_OIDC_CLIENT_SECRET}
       SESSION_SECRET: ${NOTIS_SESSION_SECRET}
       TRANSCRIBE_URL: http://transcribe:9000
+      # Lets Claude search and add a signed-in user's own notes at /mcp (OAuth through the same sign-in).
+      MCP_ENABLED: "true"
 
   # Swedish speech to text for Notis (services/transcribe). About 0.8 GB while it writes down a memo and next to
   # nothing in between. The limit makes it, and not another app, the one that stops if the memory runs out.

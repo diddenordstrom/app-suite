@@ -10,8 +10,8 @@ import type { Auth, AuthConfig, AuthUser, authTables } from "./auth";
  * A small OAuth 2.1 authorization server for MCP clients (Claude): dynamic client registration, authorization
  * code with PKCE (S256 only), rotating refresh tokens. The sign-in itself is the app's own (Pocket ID over OIDC,
  * see ./auth.ts): `/oauth/authorize` sends a signed-out user through `/api/auth/login` and back, then asks them
- * to allow the client. Tokens are random strings stored as SHA-256 hashes and carry one scope, `read`, so a
- * connected client can read the user's data and never change it.
+ * to allow the client. Tokens are random strings stored as SHA-256 hashes and carry one scope: `read` by
+ * default (a connected client can read the user's data and never change it), or the app's own when its tools also write.
  */
 
 export const OAUTH_SCOPE = "read";
@@ -67,12 +67,17 @@ export function validRedirectUri(u: unknown): u is string {
 export interface OAuthOptions {
   /** Name shown on the allow page and in the connection list, e.g. "Fartlek". */
   appName: string;
+  /** The one scope tokens carry; `read` unless the app's tools also write. */
+  scope?: string;
+  /** What the client asks for and may do, as plain text on the allow page. Say it when the tools write. */
+  access?: string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function createOAuth(db: BetterSQLite3Database<any>, config: AuthConfig, auth: Auth, tables: Tables, opts: OAuthOptions) {
   const { oauthClients, oauthCodes, oauthTokens, users } = tables;
   const issuer = config.publicUrl;
+  const scope = opts.scope ?? OAUTH_SCOPE;
   const resource = `${issuer}/mcp`;
   const metadataUrl = `${issuer}/.well-known/oauth-protected-resource`;
 
@@ -93,7 +98,7 @@ export function createOAuth(db: BetterSQLite3Database<any>, config: AuthConfig, 
       { hash: sha256(refresh), kind: "refresh", clientId, userId, expiresAt: now + REFRESH_TTL_MS },
     ]).run();
     return {
-      access_token: access, token_type: "Bearer", expires_in: ACCESS_TTL_MS / 1000, refresh_token: refresh, scope: OAUTH_SCOPE,
+      access_token: access, token_type: "Bearer", expires_in: ACCESS_TTL_MS / 1000, refresh_token: refresh, scope,
     };
   }
 
@@ -101,7 +106,7 @@ export function createOAuth(db: BetterSQLite3Database<any>, config: AuthConfig, 
   function routes() {
     const app = new Hono();
 
-    const protectedResource = (c: Context) => c.json({ resource, authorization_servers: [issuer], scopes_supported: [OAUTH_SCOPE], bearer_methods_supported: ["header"] });
+    const protectedResource = (c: Context) => c.json({ resource, authorization_servers: [issuer], scopes_supported: [scope], bearer_methods_supported: ["header"] });
     app.get("/.well-known/oauth-protected-resource", protectedResource);
     app.get("/.well-known/oauth-protected-resource/mcp", protectedResource);
     app.get("/.well-known/oauth-authorization-server", (c) => c.json({
@@ -113,7 +118,7 @@ export function createOAuth(db: BetterSQLite3Database<any>, config: AuthConfig, 
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
-      scopes_supported: [OAUTH_SCOPE],
+      scopes_supported: [scope],
     }));
 
     // Dynamic client registration (RFC 7591): public clients only, PKCE instead of a secret.
@@ -129,7 +134,7 @@ export function createOAuth(db: BetterSQLite3Database<any>, config: AuthConfig, 
       db.insert(oauthClients).values({ id, name, redirectUris: JSON.stringify(uris), createdAt: Date.now() }).run();
       return c.json({
         client_id: id, client_name: name, redirect_uris: uris, grant_types: ["authorization_code", "refresh_token"],
-        response_types: ["code"], token_endpoint_auth_method: "none", scope: OAUTH_SCOPE,
+        response_types: ["code"], token_endpoint_auth_method: "none", scope,
       }, 201, { "cache-control": "no-store" });
     });
 
@@ -166,7 +171,7 @@ export function createOAuth(db: BetterSQLite3Database<any>, config: AuthConfig, 
       const hidden = Object.entries({ client_id: p.client.id, redirect_uri: p.redirectUri, state: p.state, code_challenge: p.challenge, resource: p.resource })
         .filter(([, v]) => v !== undefined).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(String(v))}">`).join("");
       return page(c, `Connect to ${opts.appName}`, `<h1>Connect to ${esc(opts.appName)}</h1>
-<p><strong>${esc(p.client.name)}</strong> wants to read your ${esc(opts.appName)} data as ${esc(user.name ?? user.email ?? "you")}. It sees only your own data, and only to read it: your runs, plan and stats. It cannot change anything, and nobody else's data is reachable from your connection.</p>
+<p><strong>${esc(p.client.name)}</strong> wants to ${opts.access ? "use" : "read"} your ${esc(opts.appName)} data as ${esc(user.name ?? user.email ?? "you")}. ${opts.access ? esc(opts.access) : "It sees only your own data, and only to read it: your runs, plan and stats. It cannot change anything, and nobody else's data is reachable from your connection."}</p>
 <form method="post" action="/oauth/authorize">${hidden}<div class="row"><button class="go" name="decision" value="allow">Allow</button><button name="decision" value="deny">Cancel</button></div></form>`);
     });
 

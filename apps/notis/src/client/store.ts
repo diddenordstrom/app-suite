@@ -1,24 +1,25 @@
 import { useSyncExternalStore } from "react";
-import type { Note } from "@/shared/api";
-import { ApiError, getMe, getNotes, sendOp, signOut as signOutOnServer, type User } from "./api";
-import { applyOp, opId, type Op } from "./ops";
+import type { PersonPatch } from "@/shared/api";
+import { DEFAULT_RULES } from "@/shared/rules";
+import { ApiError, getHeap, getMe, sendOp, signOut as signOutOnServer, type User } from "./api";
+import { applyOp, noteOf, type Op, type World } from "./ops";
 import { clearSnapshot, dequeue, enqueue, type QueuedOp, readQueue, readSnapshot, requeue, writeSnapshot } from "./phoneDb";
 
-export interface State {
+/** What the server last said, with the queue on top. */
+export interface State extends World {
   /** undefined: not known yet. null: signed out. */
   user: User | null | undefined;
-  /** What the server last said, with the queue on top. */
-  notes: Note[];
   /** Notes with something the server doesn't have yet. */
   unsent: ReadonlySet<string>;
   failed: number;
   loaded: boolean;
-  /** Just deleted, and possible to bring back from the message at the bottom. */
-  undo: Note | null;
+  /** Just done, and possible to take back from the message at the bottom. */
+  undo: { text: string; back: () => void } | null;
 }
 
-let state: State = { user: undefined, notes: [], unsent: new Set(), failed: 0, loaded: false, undo: null };
-let server: Note[] = [];
+const EMPTY: World = { notes: [], people: [], rules: DEFAULT_RULES };
+let state: State = { user: undefined, ...EMPTY, unsent: new Set(), failed: 0, loaded: false, undo: null };
+let server = EMPTY;
 let queue: QueuedOp[] = [];
 const listeners = new Set<() => void>();
 
@@ -31,7 +32,7 @@ export const useStore = () => useSyncExternalStore((l) => { listeners.add(l); re
 const mine = () => queue.filter((q) => q.userId === state.user?.id);
 function show() {
   const q = mine();
-  set({ notes: q.reduce<Note[]>((n, { op }) => applyOp(n, op), server), unsent: new Set(q.map(({ op }) => opId(op))), failed: q.filter((x) => x.failed).length });
+  set({ ...q.reduce<World>((w, { op }) => applyOp(w, op), server), unsent: new Set(q.flatMap(({ op }) => noteOf(op) ?? [])), failed: q.filter((x) => x.failed).length });
 }
 
 /** Counts up with every change, so an answer that was on its way when the user did something is not trusted. */
@@ -49,17 +50,20 @@ export async function act(op: Op): Promise<void> {
 }
 
 let undoTimer: ReturnType<typeof setTimeout> | undefined;
-export async function removeNote(note: Note) {
-  await act({ kind: "remove", id: note.id });
+/** Says what was just done and offers to take it back. */
+export function offerUndo(text: string, back: () => void) {
   clearTimeout(undoTimer);
-  set({ undo: note });
+  set({ undo: { text, back } });
   undoTimer = setTimeout(() => set({ undo: null }), 8000);
 }
-export function undoRemove() {
-  const note = state.undo;
+export function undo() {
+  const { undo: u } = state;
   set({ undo: null });
-  if (note) void act({ kind: "restore", note });
+  u?.back();
 }
+
+/** Changes a person's details; the person is added when there are none yet. */
+export const savePerson = (tag: string, patch: PersonPatch) => act({ kind: "person", tag, patch, at: Date.now() });
 
 /** Sends the queue in order. Stops when the server can't be reached; sets aside what it refuses. */
 async function flush() {
@@ -94,12 +98,12 @@ export function sync(): Promise<void> {
         if (!state.user) return;
         await flush();
         const before = changes;
-        const fresh = await getNotes();
+        const fresh = await getHeap();
         if (before !== changes) { again = true; continue; }
         server = fresh;
         show();
         set({ loaded: true });
-        await writeSnapshot({ user: state.user, notes: server }).catch(() => {});
+        await writeSnapshot({ user: state.user, ...server }).catch(() => {});
       } while (again);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) set({ user: null });
@@ -132,11 +136,11 @@ export async function start() {
   started = true;
   const [snapshot, saved] = await Promise.all([readSnapshot().catch(() => undefined), readQueue().catch(() => [] as QueuedOp[])]);
   queue = saved;
-  if (snapshot) { server = snapshot.notes; set({ user: snapshot.user, loaded: true }); show(); }
+  if (snapshot) { server = { notes: snapshot.notes, people: snapshot.people, rules: snapshot.rules }; set({ user: snapshot.user, loaded: true }); show(); }
   const refresh = async () => {
     try {
       const user = await getMe();
-      if (user?.id !== state.user?.id) { server = []; set({ user, notes: [], loaded: false }); if (!user) await clearSnapshot().catch(() => {}); }
+      if (user?.id !== state.user?.id) { server = EMPTY; set({ user, ...server, loaded: false }); if (!user) await clearSnapshot().catch(() => {}); }
       else set({ user });
     } catch { if (state.user === undefined) set({ user: null }); }
     await sync();
@@ -146,6 +150,6 @@ export async function start() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void refresh(); });
   setInterval(() => {
     if (document.hidden || !state.user) return;
-    if (mine().some((q) => !q.failed) || state.notes.some((n) => n.status === "waiting")) void sync();
+    if (mine().some((q) => !q.failed) || state.notes.some((n) => n.recordings.some((x) => x.status === "waiting"))) void sync();
   }, POLL_MS);
 }

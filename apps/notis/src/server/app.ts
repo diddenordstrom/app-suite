@@ -1,14 +1,16 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { createAuth, type AuthEnv } from "@homelab/server-kit";
-import { MAX_AUDIO_BYTES, MAX_TAGS, MAX_TEXT, type NotesResponse } from "../shared/api";
+import { createAuth, createMcp, createOAuth, parseTime, type AuthEnv, type Push } from "@homelab/server-kit";
+import { MAX_AUDIO_BYTES, MAX_LINKS, MAX_RULES, MAX_TAGS, MAX_TEXT, type Mode, type NotesResponse, type PersonPatch, type Prefs, type Rules } from "../shared/api";
 import { parseTag, uniqueTags } from "../shared/tags";
 import type { Config } from "./config";
 import type { Db } from "./db";
-import { sessions, users } from "./db/schema";
+import { oauthClients, oauthCodes, oauthTokens, sessions, users } from "./db/schema";
 import { exportName, exportZip } from "./export";
 import { ApiError } from "./http";
+import { MCP_ACCESS, MCP_INSTRUCTIONS, mcpTools } from "./mcp";
 import type { Notes } from "./notes";
+import { createPeople } from "./people";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const bad = (msg: string) => new ApiError(400, msg);
@@ -31,6 +33,23 @@ function readTags(v: unknown): string[] {
     return tag;
   }));
 }
+function readLinks(v: unknown): string[] {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > MAX_LINKS) throw bad("bad links");
+  return [...new Set(v.map(readId))];
+}
+function readRules(b: Record<string, unknown>): Rules {
+  const mode = (v: unknown): Mode => { if (v !== "auto" && v !== "suggest" && v !== "off") throw bad("bad rule"); return v; };
+  if (typeof b.ask !== "boolean" || typeof b.lists !== "boolean" || (b.names !== "auto" && b.names !== "suggest") || !Array.isArray(b.own) || b.own.length > MAX_RULES) throw bad("bad rules");
+  return {
+    ask: b.ask, lists: b.lists, names: b.names, people: mode(b.people), topics: mode(b.topics), links: mode(b.links),
+    own: b.own.map((x) => {
+      const o = readObject(x);
+      if (!Array.isArray(o.words) || o.words.length > 30) throw bad("bad words");
+      return { id: readId(o.id), words: o.words.map((w) => short(w, 60)).filter(Boolean), tags: readTags(o.tags), linkTo: o.linkTo === null || o.linkTo === undefined ? null : readId(o.linkTo) };
+    }),
+  };
+}
 /** When it was written on the phone; a clock that is ahead does not put notes in the future. */
 function readTime(v: unknown, now: number): number {
   const n = Number(v);
@@ -41,7 +60,30 @@ function readObject(v: unknown): Record<string, unknown> {
   return v as Record<string, unknown>;
 }
 
-export function createApp(db: Db, notes: Notes, config: Config, { onRecording = () => {}, now = Date.now }: { onRecording?: () => void; now?: () => number } = {}) {
+const short = (v: unknown, max = 80): string => { if (typeof v !== "string" || v.length > max) throw bad("bad text"); return v.trim(); };
+const time = (v: unknown): number | null => { if (v === null) return null; if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0) throw bad("bad time"); return v; };
+function readPerson(b: Record<string, unknown>): PersonPatch {
+  const p: PersonPatch = {};
+  if (b.every !== undefined) { if (b.every !== null && !(Number.isInteger(b.every) && (b.every as number) >= 0 && (b.every as number) <= 3650)) throw bad("bad rhythm"); p.every = b.every as number | null; }
+  if (b.birthday !== undefined) { if (b.birthday !== null && !(typeof b.birthday === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.birthday) && !Number.isNaN(Date.parse(b.birthday)))) throw bad("bad birthday"); p.birthday = b.birthday as string | null; }
+  if (b.town !== undefined) p.town = short(b.town);
+  if (b.phone !== undefined) { p.phone = short(b.phone, 30); if (!/^[+\d ()-]*$/.test(p.phone)) throw bad("bad phone"); }
+  if (b.also !== undefined) { if (!Array.isArray(b.also) || b.also.length > 10) throw bad("bad names"); p.also = b.also.map((n) => parseTag(`@${short(n, 40)}`)?.slice(1)).filter((n) => n !== undefined); }
+  if (b.contactAt !== undefined) p.contactAt = time(b.contactAt);
+  if (b.snoozedUntil !== undefined) p.snoozedUntil = time(b.snoozedUntil);
+  return p;
+}
+function readPrefs(b: Record<string, unknown>): Partial<Prefs> {
+  const p: Partial<Prefs> = {};
+  if (b.nudgeDay !== undefined) { if (b.nudgeDay !== null && ![0, 1, 2, 3, 4, 5, 6].includes(b.nudgeDay as number)) throw bad("bad day"); p.nudgeDay = b.nudgeDay as number | null; }
+  if (b.nudgeTime !== undefined) { const t = parseTime(b.nudgeTime); if (!t) throw bad("bad time"); p.nudgeTime = t; }
+  if (b.timeZone !== undefined) { try { new Intl.DateTimeFormat("sv", { timeZone: short(b.timeZone) }); } catch { throw bad("bad time zone"); } p.timeZone = short(b.timeZone); }
+  if (b.sharePeople !== undefined) { if (typeof b.sharePeople !== "boolean") throw bad("bad choice"); p.sharePeople = b.sharePeople; }
+  return p;
+}
+
+export function createApp(db: Db, notes: Notes, config: Config, { onRecording = () => {}, now = Date.now, push }: { onRecording?: () => void; now?: () => number; push?: Push } = {}) {
+  const people = createPeople(db);
   const auth = createAuth(db, config, { users, sessions });
   const app = new Hono();
   const api = new Hono<AuthEnv>();
@@ -55,11 +97,14 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
   api.route("/auth", auth.routes());
 
   api.use("/notes/*", auth.requireUser);
-  api.use("/export", auth.requireUser);
+  for (const path of ["/export", "/people/*", "/prefs", "/rules", "/push/*", "/mcp/*"]) api.use(path, auth.requireUser);
   const json = bodyLimit({ maxSize: 512 * 1024, onError: (c) => c.json({ error: "too large" }, 413) });
   const body = async (c: { req: { json(): Promise<unknown> } }) => readObject(await c.req.json().catch(() => null));
 
-  api.get("/notes", (c) => c.json({ notes: notes.list(c.get("user").id) } satisfies NotesResponse));
+  api.get("/notes", (c) => {
+    const userId = c.get("user").id;
+    return c.json({ notes: notes.list(userId), people: people.list(userId), rules: notes.rules(userId) } satisfies NotesResponse);
+  });
 
   api.put("/notes/:id", json, async (c) => {
     const b = await body(c);
@@ -68,18 +113,18 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
   });
 
   // The sound itself is the body, as the phone recorded it.
-  api.put("/notes/:id/audio", bodyLimit({ maxSize: MAX_AUDIO_BYTES, onError: (c) => c.json({ error: "too large" }, 413) }), async (c) => {
+  const SOUND = "/notes/:id/audio/:rec";
+  api.put(SOUND, bodyLimit({ maxSize: MAX_AUDIO_BYTES, onError: (c) => c.json({ error: "too large" }, 413) }), async (c) => {
     const mime = (c.req.header("content-type") ?? "").split(";")[0].trim();
     if (!/^audio\/[\w.+-]+$/.test(mime)) throw bad("not a recording");
     const data = Buffer.from(await c.req.arrayBuffer());
     if (!data.length) throw bad("empty recording");
-    const tags = readTags(c.req.queries("tag"));
-    notes.createVoice(c.get("user").id, readId(c.req.param("id")), { mime, data, tags, createdAt: readTime(c.req.query("createdAt"), now()) }, now());
+    notes.addRecording(c.get("user").id, readId(c.req.param("id")), { id: readId(c.req.param("rec")), mime, data, tags: readTags(c.req.queries("tag")), createdAt: readTime(c.req.query("createdAt"), now()) }, now());
     onRecording();
     return c.json({ ok: true });
   });
-  api.get("/notes/:id/audio", (c) => {
-    const { mime, data } = notes.audio(c.get("user").id, readId(c.req.param("id")));
+  api.get(SOUND, (c) => {
+    const { mime, data } = notes.audio(c.get("user").id, readId(c.req.param("id")), readId(c.req.param("rec")));
     const headers = { "content-type": mime, "accept-ranges": "bytes", "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
     // Safari plays sound only from a server that answers range requests.
     const range = /^bytes=(\d+)-(\d*)$/.exec(c.req.header("range") ?? "");
@@ -89,18 +134,20 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
     if (from > to) return c.body(null, 416, { "content-range": `bytes */${data.length}` });
     return c.body(new Uint8Array(data.subarray(from, to + 1)), 206, { ...headers, "content-range": `bytes ${from}-${to}/${data.length}` });
   });
+  api.post(`${SOUND}/retry`, (c) => { notes.retry(c.get("user").id, readId(c.req.param("id")), readId(c.req.param("rec"))); onRecording(); return c.json({ ok: true }); });
 
   api.patch("/notes/:id", json, async (c) => {
     const b = await body(c);
     notes.update(c.get("user").id, readId(c.req.param("id")), {
       ...(b.text === undefined ? {} : { text: readText(b.text) }),
+      ...(typeof b.base === "string" ? { base: b.base } : {}),
       ...(b.tags === undefined ? {} : { tags: readTags(b.tags) }),
+      ...(b.links === undefined ? {} : { links: readLinks(b.links) }),
     }, now());
     return c.json({ ok: true });
   });
   api.delete("/notes/:id", (c) => { notes.remove(c.get("user").id, readId(c.req.param("id")), now()); return c.json({ ok: true }); });
   api.post("/notes/:id/restore", (c) => { notes.restore(c.get("user").id, readId(c.req.param("id")), now()); return c.json({ ok: true }); });
-  api.post("/notes/:id/retry", (c) => { notes.retry(c.get("user").id, readId(c.req.param("id")), now()); onRecording(); return c.json({ ok: true }); });
   api.post("/notes/:id/split", json, async (c) => {
     const id = readId(c.req.param("id"));
     const b = await body(c);
@@ -111,7 +158,28 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
     return c.json({ ok: true });
   });
 
-  api.get("/export", (c) => c.body(new Uint8Array(exportZip(notes.list(c.get("user").id))), 200, {
+  api.put("/people/:tag", json, async (c) => {
+    const tag = parseTag(c.req.param("tag"));
+    if (!tag?.startsWith("@")) throw bad("bad person");
+    people.save(c.get("user").id, tag, readPerson(await body(c)), now());
+    return c.json({ ok: true });
+  });
+  api.delete("/people/:tag", (c) => { people.remove(c.get("user").id, c.req.param("tag")); return c.json({ ok: true }); });
+  api.get("/prefs", (c) => c.json(people.prefs(c.get("user").id)));
+  api.patch("/prefs", json, async (c) => { people.savePrefs(c.get("user").id, readPrefs(await body(c))); return c.json(people.prefs(c.get("user").id)); });
+  api.put("/rules", json, async (c) => { people.saveRules(c.get("user").id, readRules(await body(c))); return c.json({ ok: true }); });
+  if (push) api.route("/", push.routes());
+
+  // Claude connects here: OAuth through the app's own sign-in, and tools that search and add notes.
+  if (config.mcpEnabled) {
+    const oauth = createOAuth(db, config, auth, { users, oauthClients, oauthCodes, oauthTokens }, { appName: "Notis", scope: "notes", access: MCP_ACCESS });
+    app.route("/", oauth.routes());
+    app.route("/", createMcp(oauth, { name: "notis", version: "1.0.0", instructions: MCP_INSTRUCTIONS }, mcpTools(notes, people, now)).routes());
+    api.get("/mcp/connections", (c) => c.json({ url: oauth.resource, connections: oauth.connectionsOf(c.get("user").id) }));
+    api.delete("/mcp/connections/:id", (c) => { oauth.revoke(c.get("user").id, c.req.param("id")); return c.json({ ok: true }); });
+  } else api.get("/mcp/connections", (c) => c.json({ url: null, connections: [] }));
+
+  api.get("/export", (c) => c.body(new Uint8Array(exportZip(notes.list(c.get("user").id), people.list(c.get("user").id), new Date(now()))), 200, {
     "content-type": "application/zip", "content-disposition": `attachment; filename="${exportName(new Date(now()))}"`, "cache-control": "no-store",
   }));
   api.all("*", (c) => c.json({ error: "not found" }, 404));

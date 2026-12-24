@@ -22,5 +22,7 @@
   --accent-foreground: var(--foreground);
   --ring: var(--signature);
   --paper-glow: none;
+  --shadow-card: none;
+  --card-edge: var(--border);
   --radius: 2px;
 }

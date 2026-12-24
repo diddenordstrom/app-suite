@@ -9,9 +9,9 @@ export const BARS = 48;
 
 /**
  * Records from the moment the page opens until `finish`, the minute is up, or the page is left; every one of those
- * hands the sound to `onDone`. Only `discard` throws it away, so nothing said is lost by a stray swipe.
+ * hands the sound to `onDone`. `discard` does too, marked as not kept, so that it can still be taken back.
  */
-export function useRecorder(onDone: (r: Recording | null) => void) {
+export function useRecorder(onDone: (r: Recording | null, kept: boolean) => void) {
   const [state, setState] = useState<RecorderState>("starting");
   const [seconds, setSeconds] = useState(0);
   const [levels, setLevels] = useState<number[]>([]);
@@ -48,7 +48,7 @@ export function useRecorder(onDone: (r: Recording | null) => void) {
         stream.getTracks().forEach((t) => t.stop());
         void context.close();
         const blob = new Blob(chunks);
-        done.current(keep && length >= MIN_SECONDS && blob.size ? { mime: (rec.mimeType || type || "audio/mp4").split(";")[0], data: await blob.arrayBuffer(), seconds: length } : null);
+        done.current(length >= MIN_SECONDS && blob.size ? { mime: (rec.mimeType || type || "audio/mp4").split(";")[0], data: await blob.arrayBuffer(), seconds: length } : null, keep);
       };
       stop.current = (k) => { if (rec.state === "inactive") return; keep = k; length = elapsed(); rec.stop(); };
       const timer = setInterval(() => {

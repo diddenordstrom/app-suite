@@ -1,6 +1,6 @@
 ---
-title: Notis: one heap of tagged notes, with speech written down on the server
-summary: Why Notis has no folders, how tags find their notes, how a voice memo becomes text with KB-Whisper in its own memory-limited container, how it works offline, and what is not built yet
+title: Notis: one heap of notes, sorted by date, tags, search and links
+summary: Why Notis has no folders, one view for writing, speaking and editing, rules the user can see for tags and links, people to keep in touch with, speech to text in its own memory-limited container, the MCP connection, and what is not built yet
 type: decision
 status: accepted
 updated: 2026-12-24
@@ -8,35 +8,60 @@ updated: 2026-12-24
 
 # Notis
 
-An app for remembering things about people and everyday life: say it or write it, and find it again where it belongs. Named for the word's three meanings: a short note, a small item in a newspaper, and *att ta notis om* someone, to pay attention to them. Folder `apps/notis`, image `notis`, host `notis.didrik.dev`.
+An app for remembering things about people and everyday life, and for ideas: say it or write it, and find it again where it belongs. Named for the word's three meanings: a short note, a small item in a newspaper, and *att ta notis om* someone, to pay attention to them. Folder `apps/notis`, image `notis`, host `notis.didrik.dev`.
 
 ## Decision
 
-- **One heap, no folders.** Notes are sorted by tags only: `@` for a person, `#` for everything else. A tag is written in the text, added by hand, or found because the text mentions one that already exists ("Karin" when `@Karin` is in use). The rules are in [`tags.ts`](../../apps/notis/src/shared/tags.ts) and run the same on the phone and on the server. No language model is involved.
-- **A tag changed by hand stays that way.** Editing a text only adds or removes the tags the edit itself brought in or took out.
-- **One thought per note, but the user decides.** A memo can be split at its sentences; people follow along to every piece. It is not done automatically: speech to text puts full stops where someone paused, so half sentences would become notes of their own.
-- **Newsprint, not Skymning's paper and lavender.** No cards or shadows; type, hairlines and one plum ink. It overrides the suite's tokens in its own `tokens.css`.
+- **One heap, no folders.** Everything lies in one place and is found by date, tag, search and links. `@` is a person, `#` is everything else.
+- **One view for a note.** New or old, typed or spoken, read or changed: the same page ([`NotePage.tsx`](../../apps/notis/src/client/pages/NotePage.tsx)). A recording is only a way of adding text; it goes last in the note, also in one that is being typed in, and becomes rows on a list.
+- **A question when a new note is saved.** A sheet shows the tags and links the rules set and those they only suggest. It can be turned off. Leaving a note any other way saves it without asking.
+- **Newsprint, not Skymning's paper and lavender.** No cards or shadows; type, hairlines and one plum ink, in the app's own `tokens.css`.
+
+## Rules for tags and links
+
+The rules are the user's, on their own page, and run the same on the phone and on the server ([`rules.ts`](../../apps/notis/src/shared/rules.ts)). No language model is involved: the speech model only turns sound into text.
+
+- **Tags.** One written in the text always counts. People mentioned by a name (or nickname) that has a tag are tagged by themselves; subjects are only suggested, because "their new house" is not `#huset`. Both can be set to by itself, suggest or off.
+- **A first time.** Names that are new and everyday subjects ([`subjects.ts`](../../apps/notis/src/shared/subjects.ts), about 150 words behind 14 tags) are offered, never set.
+- **Links** go both ways. Notes that share unusual words and a tag are linked by themselves when it is clear, and suggested when it is less so.
+- **Own rules:** a note with certain words gets a tag or a link to a chosen note.
+- **A change by hand stays.** Editing a text only adds or removes the tags the edit itself brought in or took out, and a removed link is not made again.
+
+## People
+
+- Each `@` has a page: what to pick up next time, gift ideas (`#klappar`), lists, notes, and optional details (rhythm, phone, town, birthday, other names).
+- **One suggestion at a time:** a birthday, something that was to happen and now has ("börjar i mars", read by [`when.ts`](../../apps/notis/src/shared/when.ts)), or that it has been a while (three months unless something else is chosen). It quotes the user's own words from last time.
+- **Ignoring it costs nothing:** nothing turns red, "Inte nu" waits two weeks, and there are no points or streaks on people. A push comes once a week and on birthdays, if turned on.
+
+## Lists
+
+A list is a note whose text is a Markdown checklist, so search, tags and export need nothing special. Looking at a tag, its lists come first. Shared shopping lists stay in Kvitt.
 
 ## Speech to text
 
-- **KB-Whisper small** (National Library of Sweden, Apache 2.0) through faster-whisper, int8 on the CPU. Its published error rates on Swedish are about a third of OpenAI's Whisper of the same size. The base size is faster and lighter but dropped words in a first test; large needs almost 4 GB.
-- **Its own container** ([services/transcribe](../../services/transcribe)) on a private network, with a memory limit of 1.2 GB. The server is small: if the memory runs out, the transcription stops and not the other apps. Each memo runs in its own process, so the 0.9 GB it peaked at is given back afterwards (13 MB at rest).
-- **The database is the queue.** A recording is saved first and written down when its turn comes, one at a time. If the service is down it waits for as long as it takes; if the service refuses a recording four times the note says so and keeps the sound.
-- **Names.** The user's `@` names go along with the memo as hints. They help but do not always win, so a name that sounds like a known one but is spelled another way gives a question ("Menade du ...?") on the note.
-- **Recordings live in the database** and so in the nightly backup, and are deleted 7 days after the text is written. A note is at most a minute.
+- **KB-Whisper small** (National Library of Sweden, Apache 2.0) through faster-whisper, int8 on the CPU. The base size is faster and lighter but dropped words in a first test; large needs almost 4 GB.
+- **Its own container** ([services/transcribe](../../services/transcribe)) on a private network, with a memory limit of 1.2 GB. The server is small: if the memory runs out, the transcription stops and not the other apps. Each memo runs in its own process, so the 0.9 GB it peaked at is given back afterwards.
+- **The database is the queue.** A recording is saved first and written down when its turn comes. If the service is down it waits; if the service refuses a recording four times the note says so and keeps the sound.
+- **Names.** The user's names go along as hints. One that sounds like a known name but is spelled another way gives a question on the note.
+- Recordings live in the database, so the nightly backup has them, and go 7 days after the text is written. A memo is at most a minute.
 
 ## Offline
 
-Everything done in the app is an op ([`ops.ts`](../../apps/notis/src/client/ops.ts)) saved on the phone (IndexedDB) before it is shown, then sent in order. Ids are made on the phone, so sending twice is safe. Leaving the recorder any way but the cross saves what was said.
+Everything done in the app is an op ([`ops.ts`](../../apps/notis/src/client/ops.ts)) saved on the phone before it is shown, then sent in order. Ids are made on the phone, so sending twice is safe. An edit carries the text it was made on, so what was added elsewhere in the meantime is kept.
+
+## Claude over MCP
+
+`/mcp` lets a connected assistant search notes, add new ones, and add text or tags to those that are there. It can't delete or rewrite. Notes with a person's tag are left out unless the user turns them on. The shared `createOAuth` and `createMcp` in server-kit took a scope, an access text and a `writes` flag for this; Fartlek's connection is unchanged.
 
 ## Passed over
 
-- **Speech to text in the app's own image:** Python and a 0.5 GB model in it, and no memory limit of its own.
-- **whisper.cpp's own server:** keeps the model in memory all the time.
-- **An outside transcription service:** the notes are about other people.
+- **Splitting every memo into one note per sentence:** speech to text puts full stops where someone paused, so half sentences became notes of their own. The user can split a note by hand.
+- **Separate pages for recording, writing and editing:** built first, then replaced by the one view.
+- **Speech to text in the app's own image, or whisper.cpp's server:** no memory limit of its own, or the model in memory all the time.
+- **An outside transcription service or language model:** the notes are about other people.
 
 ## Open
 
 - Demo mode and a place in the portfolio wait until the app has been used for a while.
 - Not tried yet: an iPhone's own recorder in the installed app, memos recorded in noise, and the speed on the server.
-- Next, in this order: a page per person with a reminder to get in touch, notes that work as lists, a front page with the calendar and news.
+- Not built: a front page with the calendar and news, sending "köp mjölk" on to Kvitt, renaming or merging tags, importing notes from other apps.

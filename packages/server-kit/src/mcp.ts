@@ -3,7 +3,7 @@ import type { AuthUser } from "./auth";
 import type { OAuth } from "./oauth";
 
 /**
- * A read-only MCP server over Streamable HTTP (POST /mcp, one JSON-RPC message per request, JSON replies, no
+ * An MCP server over Streamable HTTP (POST /mcp, one JSON-RPC message per request, JSON replies, no
  * streaming or sessions). The app lists its tools; calls arrive with the user the bearer token stands for.
  */
 
@@ -11,6 +11,8 @@ export interface McpTool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  /** The tool changes something; clients are told, so they can ask first. Leave out for tools that only read. */
+  writes?: boolean;
   /** The result as JSON-able data, or a thrown Error whose message goes back to the model. */
   run(user: AuthUser, args: Record<string, unknown>): Promise<unknown> | unknown;
 }
@@ -40,7 +42,7 @@ export function createMcp(oauth: OAuth, info: { name: string; version: string; i
       }
       case "ping": return reply(id, {});
       case "tools/list":
-        return reply(id, { tools: tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, annotations: { readOnlyHint: true } })) });
+        return reply(id, { tools: tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, annotations: t.writes ? { readOnlyHint: false, destructiveHint: false } : { readOnlyHint: true } })) });
       case "tools/call": {
         const tool = tools.find((t) => t.name === params.name);
         if (!tool) return fail(id, -32602, `Unknown tool: ${String(params.name)}`);

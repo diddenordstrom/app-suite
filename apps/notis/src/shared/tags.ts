@@ -31,23 +31,32 @@ const mentions = (text: string, name: string) =>
   // A Swedish genitive counts too: "Karins".
   new RegExp(`(?<![\\p{L}\\p{N}_@#-])${escape(name)}s?(?![\\p{L}\\p{N}_-])`, "iu").test(text);
 
+/** A tag the user has, with other names that mean the same person ("Kalle" for @Karl). */
+export type Known = string | { tag: string; also: readonly string[] };
+export const tagOf = (k: Known) => (typeof k === "string" ? k : k.tag);
+const namesOf = (k: Known) => [tagName(tagOf(k)).replace(/-/g, " "), ...(typeof k === "string" ? [] : k.also)];
+
 /** The tags a text calls for: those written in it, and those among `known` that it mentions by name. */
-export function findTags(text: string, known: readonly string[]): string[] {
-  const spelling = new Map(known.map((t) => [tagKey(t), t]));
+export function findTags(text: string, known: readonly Known[]): string[] {
+  // "@Kalle" is @Karl too, when that is one of his names.
+  const spelling = new Map(known.flatMap((k) => [...namesOf(k).slice(1).map((n): [string, string] => [tagKey(`@${n}`), tagOf(k)]), [tagKey(tagOf(k)), tagOf(k)]]));
   const written = [...text.matchAll(/(?<![\p{L}\p{N}_&/])[@#][\p{L}\p{N}_][\p{L}\p{N}_-]*/gu)].flatMap((m) => {
     const tag = parseTag(m[0]);
     return tag ? [spelling.get(tagKey(tag)) ?? tag] : [];
   });
-  return uniqueTags([...written, ...known.filter((t) => mentions(text, tagName(t).replace(/-/g, " ")))]);
+  return uniqueTags([...written, ...known.filter((k) => namesOf(k).some((n) => mentions(text, n))).map(tagOf)]);
 }
+
+/** The tags a text gets by itself, by the user's rules (rules.ts). */
+export type Tagger = (text: string) => string[];
 
 /**
  * The tags after the text changed. Only what the edit itself brought in or took out changes, so a tag that was
  * added by hand stays and one that was taken off by hand does not come back.
  */
-export function retag(tags: readonly string[], before: string, after: string, known: readonly string[]): string[] {
-  const old = new Set(findTags(before, known).map(tagKey));
-  const now = findTags(after, known);
+export function retag(tags: readonly string[], before: string, after: string, tagger: Tagger): string[] {
+  const old = new Set(tagger(before).map(tagKey));
+  const now = tagger(after);
   const nowKeys = new Set(now.map(tagKey));
   return uniqueTags([...tags.filter((t) => !old.has(tagKey(t)) || nowKeys.has(tagKey(t))), ...now.filter((t) => !old.has(tagKey(t)))]);
 }
@@ -59,24 +68,24 @@ export function soundKey(name: string): string {
     .replace(/[^\p{L}]/gu, "").replace(/(.)\1+/gu, "$1").replace(/(?<=[aeiouåäö])h(?=[^aeiouåäö]|$)/g, "");
 }
 
-export interface NameGuess { heard: string; tag: string }
-/** Capitalised words that sound like someone the user has a tag for but are spelled another way. */
-export function guessNames(text: string, known: readonly string[]): NameGuess[] {
-  const people = known.filter(isPerson);
-  const spelled = new Set(people.map((t) => fold(tagName(t))));
-  const bySound = new Map(people.map((t) => [soundKey(tagName(t)), t]));
+export interface NameGuess { heard: string; /** The spelling to use. */ name: string }
+/** Capitalised words that sound like someone the user has a tag for (or one of their other names) but are spelled another way. */
+export function guessNames(text: string, known: readonly Known[]): NameGuess[] {
+  const names = known.filter((k) => isPerson(tagOf(k))).flatMap(namesOf);
+  const spelled = new Set(names.map(fold));
+  const bySound = new Map(names.map((n) => [soundKey(n), n]));
   const out = new Map<string, NameGuess>();
   for (const [word] of text.matchAll(/(?<![\p{L}@#])\p{Lu}[\p{L}]{2,}/gu)) {
     const w = fold(word);
     if (spelled.has(w) || (w.endsWith("s") && spelled.has(w.slice(0, -1)))) continue;
-    const tag = bySound.get(soundKey(word));
-    if (tag) out.set(w, { heard: word, tag });
+    const name = bySound.get(soundKey(word));
+    if (name) out.set(w, { heard: word, name });
   }
   return [...out.values()];
 }
 /** The text with a misheard name spelled right. */
-export const fixName = (text: string, { heard, tag }: NameGuess): string =>
-  text.replace(new RegExp(`(?<![\\p{L}])${escape(heard)}(?![\\p{L}])`, "gu"), () => tagName(tag));
+export const fixName = (text: string, { heard, name }: NameGuess): string =>
+  text.replace(new RegExp(`(?<![\\p{L}])${escape(heard)}(?![\\p{L}])`, "gu"), () => name);
 
 /** One piece per sentence; the user joins those that belong together. Tags written last belong to the sentence before. */
 export function splitSentences(text: string): string[] {
@@ -91,10 +100,19 @@ export function splitSentences(text: string): string[] {
  * Tags for each piece of a note that is split: people follow along to every piece, and so does a topic no piece
  * mentions. A topic that some piece mentions goes only there.
  */
-export function splitTags(tags: readonly string[], pieces: readonly string[], known: readonly string[]): string[][] {
-  const all = uniqueTags([...tags, ...known]);
-  const found = pieces.map((p) => findTags(p, all));
+export function splitTags(tags: readonly string[], pieces: readonly string[], tagger: Tagger): string[][] {
+  const found = pieces.map((p) => uniqueTags([...findTags(p, tags), ...tagger(p)]));
   const mentioned = new Set(found.flat().map(tagKey));
   const shared = tags.filter((t) => isPerson(t) || !mentioned.has(tagKey(t)));
   return found.map((f) => uniqueTags([...shared, ...f]));
+}
+
+/** The text cut at its tags, so they can be shown in their colour. */
+export function markTags(text: string): { text: string; tag: boolean }[] {
+  return text.split(/((?<![\p{L}\p{N}_&/])[@#][\p{L}\p{N}_][\p{L}\p{N}_-]*)/u).filter(Boolean).map((t) => ({ text: t, tag: /^[@#][\p{L}\p{N}_]/u.test(t) }));
+}
+/** The tags that can't already be read in the text. */
+export function tagsNotIn(text: string, tags: readonly string[]): string[] {
+  const written = new Set(markTags(text).filter((p) => p.tag).map((p) => tagKey(p.text)));
+  return tags.filter((t) => !written.has(tagKey(t)));
 }

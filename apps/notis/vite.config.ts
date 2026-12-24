@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { pushServiceWorker, PUSH_SW } from "@homelab/ui/vite";
 
 export default defineConfig({
   root: "src/client",
@@ -11,6 +12,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    pushServiceWorker(),
     VitePWA({
       registerType: "autoUpdate",
       manifest: {
@@ -26,7 +28,7 @@ export default defineConfig({
           { src: "apple-touch-icon.png", sizes: "180x180", type: "image/png" },
         ],
       },
-      workbox: { navigateFallbackDenylist: [/^\/api\//] },
+      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/oauth\//, /^\/mcp$/, /^\/\.well-known\//], importScripts: [PUSH_SW] },
     }),
   ],
   build: { outDir: path.resolve(__dirname, "dist/client"), emptyOutDir: true },

@@ -1,12 +1,18 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { Note } from "@/shared/api";
-import { tagKey } from "@/shared/tags";
-import { GearIcon, MicIcon, PenIcon, SearchIcon } from "../components/icons";
-import { IconLink, Page, TagList, textButton, Title } from "../components/Page";
+import { parseList } from "@/shared/list";
+import { suggestions } from "@/shared/people";
+import { filterNotes } from "@/shared/search";
+import { isPerson, tagKey, tagName, tagsNotIn } from "@/shared/tags";
+import { BackIcon, LinkIcon, SearchIcon } from "../components/icons";
+import { Lead, personPath } from "../components/Lead";
+import { NewBar } from "../components/NewBar";
+import { NoteText, recordingState } from "../components/NoteText";
+import { Page, TagList, textButton } from "../components/Page";
+import { Tabs } from "../components/Tabs";
 import { dayLabel } from "../format";
-import { t } from "../i18n";
-import { filterNotes } from "../ops";
+import { t, tn } from "../i18n";
 import { useStore } from "../store";
 import { cn } from "../ui";
 
@@ -24,7 +30,7 @@ function tagsByUse(notes: readonly Note[]): string[] {
 }
 
 export function Heap() {
-  const { notes, unsent, loaded } = useStore();
+  const { notes, people, unsent, loaded } = useStore();
   const [params, setParams] = useSearchParams();
   // Kept here and copied to the address (for going back to it): the address follows in a transition, too late for typing.
   const [{ tag, search }, setView] = useState({ tag: params.get("tagg") ?? "", search: params.get("q") ?? "" });
@@ -35,19 +41,19 @@ export function Heap() {
     setParams({ ...(view.tag && { tagg: view.tag }), ...(view.search && { q: view.search }) }, { replace: true });
   };
   const tags = useMemo(() => tagsByUse(notes), [notes]);
-  const hits = useMemo(() => filterNotes(notes, search, tag ? tagKey(tag) : null, tagKey), [notes, search, tag]);
-  // A new note made while looking at a tag gets that tag.
-  const onto = tag ? `?tagg=${encodeURIComponent(tag)}` : "";
+  const hits = useMemo(() => filterNotes(notes, search, tag ? tagKey(tag) : null), [notes, search, tag]);
+  const lead = useMemo(() => suggestions(notes, people, { now: Date.now() })[0], [notes, people]);
+  const plain = !tag && !search;
+  // Looking at a tag, its lists come first: they are what one comes back to.
+  const pinned = tag && !search ? hits.filter((n) => parseList(n.text)) : [];
+  const rest = pinned.length ? hits.filter((n) => !pinned.includes(n)) : hits;
 
   return (
     <Page className="pb-32">
-      <div className="mt-2 flex items-center justify-between">
-        <Title className="text-5xl">{t("heap.title")}</Title>
-        <IconLink to="/installningar" label={t("nav.settings")}><GearIcon /></IconLink>
-      </div>
-
-      <div className="sticky top-0 z-10 -mx-6 mt-2 bg-background px-6 pt-[env(safe-area-inset-top)]">
-        <label className="flex h-13 items-center gap-2.5 border-b border-foreground text-muted-foreground focus-within:border-signature">
+      <Tabs />
+      <h1 className="sr-only">{t("heap.title")}</h1>
+      <div className="sticky top-0 z-10 -mx-6 bg-background px-6 pt-[env(safe-area-inset-top)]">
+        <label className="flex h-14 items-center gap-2.5 border-b border-foreground text-muted-foreground focus-within:border-signature">
           <SearchIcon />
           <span className="sr-only">{t("heap.search")}</span>
           <input type="search" value={search} onChange={(e) => show({ tag, search: e.target.value })} placeholder={t("heap.search")}
@@ -68,12 +74,11 @@ export function Heap() {
         )}
       </div>
 
-      {hits.length > 0 && (
-        <ol className="divide-y divide-border">
-          {hits.slice(0, limit).map((n) => <li key={n.id}><HeapNote note={n} unsent={unsent.has(n.id)} /></li>)}
-        </ol>
-      )}
-      {hits.length > limit && <button type="button" className={textButton} onClick={() => setLimit(limit + PAGE)}>{t("heap.more")}</button>}
+      {plain && lead && <Lead s={lead} />}
+      {tag && isPerson(tag) && <Link to={personPath(tag)} className={cn(textButton, "min-h-13 justify-between border-b border-border font-semibold")}>{t("heap.person", { name: tagName(tag) })}<BackIcon className="size-5 rotate-180" /></Link>}
+      {pinned.length > 0 && <ol className="divide-y divide-border border-b border-foreground">{pinned.map((n) => <li key={n.id}><HeapNote note={n} unsent={unsent.has(n.id)} /></li>)}</ol>}
+      <Days notes={rest.slice(0, limit)} unsent={unsent} />
+      {rest.length > limit && <button type="button" className={textButton} onClick={() => setLimit(limit + PAGE)}>{t("heap.more")}</button>}
       {!hits.length && notes.length > 0 && (
         <div className="py-8">
           <p className="font-display text-lg leading-7 text-muted-foreground">{t("heap.noMatch")}</p>
@@ -82,32 +87,45 @@ export function Heap() {
       )}
       {!notes.length && loaded && (
         <div className="py-12">
-          <h2 className="font-display text-2xl">{t("heap.empty")}</h2>
-          <p className="mt-2 font-display text-lg leading-7 text-muted-foreground text-pretty">{t("heap.emptyText")}</p>
+          <h2 className="font-display text-3xl font-medium tracking-tight">{t("heap.empty")}</h2>
+          <p className="mt-3 font-display text-xl leading-8 text-muted-foreground text-pretty">{t("heap.emptyText")}</p>
+          <Link to="/folk" className={cn(textButton, "mt-2")}>{t("heap.emptyPeople")}</Link>
         </div>
       )}
-
-      <nav className="fixed inset-x-0 bottom-0 z-20 bg-background">
-        <div className="mx-auto max-w-xl px-6">
-          <div className="flex justify-center gap-5 border-t border-foreground pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-            <Link to={`/skriv${onto}`} aria-label={t("new.write")} className="inline-flex size-15 items-center justify-center rounded-full border-[1.5px] border-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-95"><PenIcon className="size-7" /></Link>
-            <Link to={`/prata${onto}`} aria-label={t("new.talk")} className="inline-flex size-15 items-center justify-center rounded-full bg-primary text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-95"><MicIcon className="size-7" /></Link>
-          </div>
-        </div>
-      </nav>
+      <NewBar tag={tag || undefined} />
     </Page>
   );
 }
 
+/** Notes under the day they were made, so the day is said once. */
+export function Days({ notes, unsent }: { notes: Note[]; unsent: ReadonlySet<string> }) {
+  const days: { label: string; notes: Note[] }[] = [];
+  for (const n of notes) {
+    const label = dayLabel(n.createdAt);
+    if (days.at(-1)?.label === label) days.at(-1)!.notes.push(n);
+    else days.push({ label, notes: [n] });
+  }
+  return days.map((d) => (
+    <section key={d.label}>
+      <h2 className="pt-5 text-sm font-semibold text-muted-foreground">{d.label}</h2>
+      <ol className="divide-y divide-border border-b border-border">{d.notes.map((n) => <li key={n.id}><HeapNote note={n} unsent={unsent.has(n.id)} /></li>)}</ol>
+    </section>
+  ));
+}
+
 function HeapNote({ note, unsent }: { note: Note; unsent: boolean }) {
-  const state = note.status === "failed" ? t("note.failed") : note.status === "waiting" ? t(unsent ? "note.queued" : "note.waiting") : null;
+  const state = recordingState(note, unsent);
+  const tags = tagsNotIn(note.text, note.tags);
   return (
-    <Link to={`/lapp/${note.id}`} className="block py-4 focus-visible:outline-2 focus-visible:outline-ring">
-      <p className={cn("line-clamp-6 font-display text-xl leading-7 whitespace-pre-line wrap-break-word", state && "text-muted-foreground italic")}>{state ?? note.text}</p>
-      <p className="mt-1.5 flex gap-3 text-sm">
-        <span className="min-w-0 flex-1 wrap-break-word whitespace-pre-wrap"><TagList tags={note.tags} /></span>
-        <time dateTime={new Date(note.createdAt).toISOString()} className="shrink-0 text-muted-foreground">{dayLabel(note.createdAt)}</time>
-      </p>
+    <Link to={`/lapp/${note.id}`} className="block py-3.5 focus-visible:outline-2 focus-visible:outline-ring">
+      {note.text && <NoteText note={note} />}
+      {state && <p className={cn("font-display text-muted-foreground italic", note.text ? "text-base" : "text-xl leading-7")}>{state}</p>}
+      {(tags.length > 0 || note.links.length > 0) && (
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
+          <span className="whitespace-pre-wrap wrap-break-word"><TagList tags={tags} /></span>
+          {note.links.length > 0 && <span className="inline-flex items-center gap-1 text-muted-foreground"><LinkIcon className="size-4" />{tn("note.links", note.links.length)}</span>}
+        </p>
+      )}
     </Link>
   );
 }

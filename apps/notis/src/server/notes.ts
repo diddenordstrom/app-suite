@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte } from "drizzle-orm";
-import type { Note } from "../shared/api";
-import { findTags, isPerson, retag, splitTags, tagKey, tagName, uniqueTags } from "../shared/tags";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
+import type { Note, Rules } from "../shared/api";
+import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, taggerFor } from "../shared/rules";
+import { isPerson, type Known, retag, splitTags, tagKey, tagName, uniqueTags } from "../shared/tags";
 import type { Db } from "./db";
-import { notes, noteTags, recordings } from "./db/schema";
+import { noteLinks, notes, noteTags, people, prefs, recordings } from "./db/schema";
 import { ApiError } from "./http";
 
 const DAY = 86_400_000;
@@ -11,6 +12,10 @@ export const KEEP_DELETED_MS = 30 * DAY;
 export const KEEP_AUDIO_MS = 7 * DAY;
 /** Tries before giving up on a recording the service answers but cannot handle. */
 export const MAX_ATTEMPTS = 4;
+
+export interface NewNote { text: string; tags: string[]; createdAt: number }
+export interface NewRecording { id: string; mime: string; data: Buffer; tags: string[]; createdAt: number }
+export interface NotePatch { text?: string; /** The text the edit was made on (rules.ts, mergeText). */ base?: string; tags?: string[]; links?: string[] }
 
 /** Every read and write of notes. All of it takes the user's id, so no route can reach another user's heap. */
 export function createNotes(db: Db) {
@@ -21,28 +26,55 @@ export function createNotes(db: Db) {
   };
   const tagsOf = (id: string) =>
     db.select({ label: noteTags.label }).from(noteTags).where(eq(noteTags.noteId, id)).orderBy(asc(noteTags.position)).all().map((r) => r.label);
+  const linksOf = (id: string) => db.select().from(noteLinks).where(or(eq(noteLinks.a, id), eq(noteLinks.b, id))).all().map((l) => (l.a === id ? l.b : l.a));
 
   function setTags(id: string, tags: readonly string[]) {
     db.delete(noteTags).where(eq(noteTags.noteId, id)).run();
     const rows = uniqueTags(tags).map((label, position) => ({ noteId: id, key: tagKey(label), label, position }));
     if (rows.length) db.insert(noteTags).values(rows).run();
   }
+  /** Only to the user's own notes; an id that is gone is passed over. */
+  function addLinks(userId: number, id: string, to: readonly string[]) {
+    const others = to.filter((x) => x !== id);
+    if (!others.length) return;
+    const mine = db.select({ id: notes.id }).from(notes).where(and(eq(notes.userId, userId), inArray(notes.id, others))).all();
+    if (mine.length) db.insert(noteLinks).values(mine.map((n) => (n.id < id ? { a: n.id, b: id } : { a: id, b: n.id }))).onConflictDoNothing().run();
+  }
+  function setLinks(userId: number, id: string, to: readonly string[]) {
+    db.delete(noteLinks).where(or(eq(noteLinks.a, id), eq(noteLinks.b, id))).run();
+    addLinks(userId, id, to);
+  }
 
-  /** The user's tags, the most recently used first. */
-  function knownTags(userId: number): string[] {
+  function rulesOf(userId: number): Rules {
+    const row = db.select({ rules: prefs.rules }).from(prefs).where(eq(prefs.userId, userId)).get();
+    return { ...DEFAULT_RULES, ...(row?.rules ? (JSON.parse(row.rules) as Rules) : {}) };
+  }
+  function usedTags(userId: number): string[] {
     return uniqueTags(
       db.select({ label: noteTags.label }).from(noteTags).innerJoin(notes, eq(notes.id, noteTags.noteId))
         .where(and(eq(notes.userId, userId), isNull(notes.deletedAt))).orderBy(desc(notes.createdAt), asc(noteTags.position)).all().map((r) => r.label),
     );
   }
+  /** The user's tags, the most recently used first, with the other names people go by. */
+  function knownTags(userId: number): Known[] {
+    const rows = db.select({ key: people.key, tag: people.tag, also: people.also }).from(people).where(eq(people.userId, userId)).all();
+    const also = new Map(rows.map((p) => [p.key, JSON.parse(p.also) as string[]]));
+    return uniqueTags([...usedTags(userId), ...rows.map((p) => p.tag)]).map((tag) => (also.get(tagKey(tag))?.length ? { tag, also: also.get(tagKey(tag))! } : tag));
+  }
 
   function list(userId: number): Note[] {
     const rows = db.select().from(notes).where(and(eq(notes.userId, userId), isNull(notes.deletedAt))).orderBy(desc(notes.createdAt), desc(notes.id)).all();
-    const tags = new Map<string, string[]>();
-    for (const t of db.select({ id: noteTags.noteId, label: noteTags.label }).from(noteTags).innerJoin(notes, eq(notes.id, noteTags.noteId))
-      .where(eq(notes.userId, userId)).orderBy(asc(noteTags.position)).all()) tags.set(t.id, [...(tags.get(t.id) ?? []), t.label]);
-    const audio = new Set(db.select({ id: recordings.noteId }).from(recordings).innerJoin(notes, eq(notes.id, recordings.noteId)).where(eq(notes.userId, userId)).all().map((r) => r.id));
-    return rows.map((r) => ({ id: r.id, text: r.text, tags: tags.get(r.id) ?? [], voice: r.voice, status: r.status, hasAudio: audio.has(r.id), createdAt: r.createdAt, updatedAt: r.updatedAt }));
+    const out = new Map(rows.map((r) => [r.id, { id: r.id, text: r.text, tags: [], links: [], recordings: [], createdAt: r.createdAt, updatedAt: r.updatedAt } as Note]));
+    const mine = eq(notes.userId, userId);
+    for (const t of db.select({ id: noteTags.noteId, label: noteTags.label }).from(noteTags).innerJoin(notes, eq(notes.id, noteTags.noteId)).where(mine).orderBy(asc(noteTags.position)).all()) out.get(t.id)?.tags.push(t.label);
+    for (const r of db.select({ note: recordings.noteId, id: recordings.id, status: recordings.status }).from(recordings).innerJoin(notes, eq(notes.id, recordings.noteId)).where(mine).orderBy(asc(recordings.createdAt)).all())
+      out.get(r.note)?.recordings.push({ id: r.id, status: r.status });
+    for (const { a, b } of db.select({ a: noteLinks.a, b: noteLinks.b }).from(noteLinks).innerJoin(notes, eq(notes.id, noteLinks.a)).where(mine).all()) {
+      const [x, y] = [out.get(a), out.get(b)];
+      // Not to a note in the bin; the link is there again if the note comes back.
+      if (x && y) { x.links.push(b); y.links.push(a); }
+    }
+    return [...out.values()];
   }
 
   /** False when the note is already there (sent twice); a note id that belongs to someone else is refused. */
@@ -52,36 +84,43 @@ export function createNotes(db: Db) {
     return !row;
   }
 
-  function createText(userId: number, id: string, n: { text: string; tags: string[]; createdAt: number }, now: number) {
+  /** The links the rules give a note, as it now stands. */
+  function linkByRules(userId: number, id: string, text: string, rules: Rules) {
+    addLinks(userId, id, autoLinks({ id, text, tags: tagsOf(id), links: linksOf(id) }, list(userId), rules));
+  }
+
+  function createText(userId: number, id: string, n: NewNote, now: number) {
     if (!isNew(userId, id)) return;
     db.transaction(() => {
-      const known = knownTags(userId);
-      db.insert(notes).values({ id, userId, text: n.text, createdAt: n.createdAt, updatedAt: now }).run();
-      setTags(id, [...n.tags, ...findTags(n.text, known)]);
+      const [known, rules] = [knownTags(userId), rulesOf(userId)];
+      const text = polish(n.text, known, rules);
+      db.insert(notes).values({ id, userId, text, createdAt: n.createdAt, updatedAt: now }).run();
+      setTags(id, [...n.tags, ...taggerFor(known, rules)(text)]);
+      linkByRules(userId, id, text, rules);
     });
   }
 
-  function createVoice(userId: number, id: string, n: { mime: string; data: Buffer; tags: string[]; createdAt: number }, now: number) {
-    if (!isNew(userId, id)) return;
+  /** Something said, into a new note or one that is there. */
+  function addRecording(userId: number, noteId: string, r: NewRecording, now: number) {
     db.transaction(() => {
-      db.insert(notes).values({ id, userId, text: "", voice: true, status: "waiting", createdAt: n.createdAt, updatedAt: now }).run();
-      db.insert(recordings).values({ noteId: id, mime: n.mime, data: n.data }).run();
-      setTags(id, n.tags);
+      if (isNew(userId, noteId)) {
+        db.insert(notes).values({ id: noteId, userId, text: "", createdAt: r.createdAt, updatedAt: now }).run();
+        setTags(noteId, r.tags);
+      }
+      const old = db.select({ note: recordings.noteId }).from(recordings).where(eq(recordings.id, r.id)).get();
+      if (old && old.note !== noteId) throw new ApiError(409, "id is taken");
+      if (!old) db.insert(recordings).values({ id: r.id, noteId, mime: r.mime, data: r.data, createdAt: r.createdAt }).run();
     });
   }
 
-  function update(userId: number, id: string, patch: { text?: string; tags?: string[] }, now: number) {
+  function update(userId: number, id: string, patch: NotePatch, now: number) {
     db.transaction(() => {
       const row = rowOf(userId, id);
-      let tags = patch.tags ?? tagsOf(id);
-      if (patch.text !== undefined && patch.text !== row.text) {
-        // Text and tags in one go: the client has already worked the tags out.
-        if (!patch.tags) tags = retag(tags, row.text, patch.text, knownTags(userId));
-      }
-      // Writing the text by hand settles a note that was waiting for it.
-      db.update(notes).set({ updatedAt: now, ...(patch.text === undefined ? {} : { text: patch.text, status: "ready" as const }) }).where(eq(notes.id, id)).run();
-      if (patch.text !== undefined && row.status !== "ready") db.update(recordings).set({ transcribedAt: now }).where(eq(recordings.noteId, id)).run();
-      setTags(id, tags);
+      const text = patch.text === undefined ? row.text : mergeText(patch.base ?? row.text, patch.text, row.text);
+      const tags = patch.tags ?? (text === row.text ? null : retag(tagsOf(id), row.text, text, taggerFor(knownTags(userId), rulesOf(userId))));
+      db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, id)).run();
+      if (tags) setTags(id, tags);
+      if (patch.links) setLinks(userId, id, patch.links);
     });
   }
 
@@ -94,52 +133,55 @@ export function createNotes(db: Db) {
     db.update(notes).set({ deletedAt: null, updatedAt: now }).where(eq(notes.id, id)).run();
   }
 
-  /** One note becomes several. The first piece keeps the note (and its recording); `ids` are the client's for the rest. */
+  /** One note becomes several, linked to each other. The first piece keeps the note (and its recordings); `ids` are the client's for the rest. */
   function split(userId: number, id: string, pieces: { id: string; text: string }[], now: number) {
     db.transaction(() => {
       const row = rowOf(userId, id);
       // Sent twice: the new pieces are already there, and doing it again would undo edits made since.
       if (pieces.slice(1).every((p) => !isNew(userId, p.id))) return;
-      const tags = splitTags(tagsOf(id), pieces.map((p) => p.text), knownTags(userId));
+      const tags = splitTags(tagsOf(id), pieces.map((p) => p.text), taggerFor(knownTags(userId), rulesOf(userId)));
       pieces.forEach((p, i) => {
         if (i === 0) db.update(notes).set({ text: p.text, updatedAt: now }).where(eq(notes.id, id)).run();
         // A millisecond apart, so the pieces stay in the order they were said in a newest-first heap.
-        else db.insert(notes).values({ id: p.id, userId, text: p.text, voice: row.voice, createdAt: row.createdAt - i, updatedAt: now }).run();
+        else db.insert(notes).values({ id: p.id, userId, text: p.text, createdAt: row.createdAt - i, updatedAt: now }).run();
         setTags(p.id, tags[i]);
       });
+      for (const p of pieces.slice(1)) addLinks(userId, p.id, [id]);
     });
   }
 
-  function audio(userId: number, id: string) {
-    rowOf(userId, id);
-    const r = db.select({ mime: recordings.mime, data: recordings.data }).from(recordings).where(eq(recordings.noteId, id)).get();
+  function recordingOf(userId: number, noteId: string, id: string) {
+    rowOf(userId, noteId);
+    const r = db.select().from(recordings).where(and(eq(recordings.id, id), eq(recordings.noteId, noteId))).get();
     if (!r) throw new ApiError(404, "no recording");
     return r;
   }
-
-  function retry(userId: number, id: string, now: number) {
-    if (rowOf(userId, id).status !== "failed") return;
-    audio(userId, id);
-    db.update(recordings).set({ attempts: 0, nextTryAt: 0 }).where(eq(recordings.noteId, id)).run();
-    db.update(notes).set({ status: "waiting", updatedAt: now }).where(eq(notes.id, id)).run();
+  function retry(userId: number, noteId: string, id: string) {
+    if (recordingOf(userId, noteId, id).status === "failed") db.update(recordings).set({ status: "waiting", attempts: 0, nextTryAt: 0 }).where(eq(recordings.id, id)).run();
   }
 
   /** The oldest recording whose turn it is, with the names that help the model spell. */
   function nextRecording(now: number) {
-    const r = db.select({ id: notes.id, userId: notes.userId, mime: recordings.mime, data: recordings.data, attempts: recordings.attempts })
+    const r = db.select({ id: recordings.id, userId: notes.userId, data: recordings.data })
       .from(recordings).innerJoin(notes, eq(notes.id, recordings.noteId))
-      .where(and(eq(notes.status, "waiting"), isNull(notes.deletedAt), lte(recordings.nextTryAt, now))).orderBy(asc(notes.createdAt)).limit(1).get();
-    return r && { ...r, names: knownTags(r.userId).filter(isPerson).map(tagName).slice(0, 40) };
+      .where(and(eq(recordings.status, "waiting"), isNull(notes.deletedAt), lte(recordings.nextTryAt, now))).orderBy(asc(recordings.createdAt)).limit(1).get();
+    return r && { ...r, names: knownTags(r.userId).flatMap((k) => (typeof k === "string" ? (isPerson(k) ? [tagName(k)] : []) : [tagName(k.tag), ...k.also])).slice(0, 40) };
   }
 
-  /** Saves what was heard, unless the user wrote the text (or removed the note) in the meantime. */
-  function transcribed(id: string, text: string, now: number) {
+  /** Adds what was heard to the end of the note, and tags and links it by the user's rules. */
+  function transcribed(id: string, heard: string, now: number) {
     db.transaction(() => {
-      const row = db.select().from(notes).where(eq(notes.id, id)).get();
-      if (!row || row.status !== "waiting") return;
-      db.update(notes).set({ text, status: text ? "ready" : "failed", updatedAt: now }).where(eq(notes.id, id)).run();
-      db.update(recordings).set({ transcribedAt: text ? now : null }).where(eq(recordings.noteId, id)).run();
-      setTags(id, [...tagsOf(id), ...findTags(text, knownTags(row.userId))]);
+      const rec = db.select().from(recordings).where(eq(recordings.id, id)).get();
+      if (!rec || rec.status !== "waiting") return;
+      db.update(recordings).set({ status: heard ? "ready" : "failed", transcribedAt: heard ? now : null }).where(eq(recordings.id, id)).run();
+      if (!heard) return;
+      const row = db.select().from(notes).where(eq(notes.id, rec.noteId)).get()!;
+      const [known, rules] = [knownTags(row.userId), rulesOf(row.userId)];
+      const said = polish(heard, known, rules);
+      const text = addText(row.text, said);
+      db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, row.id)).run();
+      setTags(row.id, [...tagsOf(row.id), ...taggerFor(known, rules)(said)]);
+      linkByRules(row.userId, row.id, text, rules);
     });
   }
 
@@ -148,21 +190,18 @@ export function createNotes(db: Db) {
    * a service that is down says nothing about the recording.
    */
   function transcribeFailed(id: string, refused: boolean, now: number) {
-    const r = db.select({ attempts: recordings.attempts }).from(recordings).where(eq(recordings.noteId, id)).get();
+    const r = db.select({ attempts: recordings.attempts }).from(recordings).where(eq(recordings.id, id)).get();
     if (!r) return;
     const attempts = r.attempts + (refused ? 1 : 0);
-    db.update(recordings).set({ attempts, nextTryAt: now + (refused ? 30_000 * 2 ** attempts : 60_000) }).where(eq(recordings.noteId, id)).run();
-    if (attempts >= MAX_ATTEMPTS) db.update(notes).set({ status: "failed", updatedAt: now }).where(and(eq(notes.id, id), eq(notes.status, "waiting"))).run();
+    db.update(recordings).set({ attempts, nextTryAt: now + (refused ? 30_000 * 2 ** attempts : 60_000), ...(attempts >= MAX_ATTEMPTS && { status: "failed" as const }) }).where(eq(recordings.id, id)).run();
   }
 
   /** Empties the bin and drops recordings whose text has been written for a while. A failed one is never dropped. */
   function cleanup(now: number) {
     db.delete(notes).where(and(isNotNull(notes.deletedAt), lt(notes.deletedAt, now - KEEP_DELETED_MS))).run();
-    const done = db.select({ id: recordings.noteId }).from(recordings).innerJoin(notes, eq(notes.id, recordings.noteId))
-      .where(and(eq(notes.status, "ready"), isNotNull(recordings.transcribedAt), lt(recordings.transcribedAt, now - KEEP_AUDIO_MS))).all().map((r) => r.id);
-    if (done.length) db.delete(recordings).where(inArray(recordings.noteId, done)).run();
+    db.delete(recordings).where(and(eq(recordings.status, "ready"), lt(recordings.transcribedAt, now - KEEP_AUDIO_MS))).run();
   }
 
-  return { list, createText, createVoice, update, remove, restore, split, audio, retry, nextRecording, transcribed, transcribeFailed, cleanup };
+  return { list, createText, addRecording, update, remove, restore, split, audio: recordingOf, retry, nextRecording, transcribed, transcribeFailed, cleanup, rules: rulesOf };
 }
 export type Notes = ReturnType<typeof createNotes>;

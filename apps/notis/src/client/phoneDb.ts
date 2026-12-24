@@ -1,10 +1,9 @@
-import type { Note } from "@/shared/api";
 import type { User } from "./api";
-import type { Op } from "./ops";
+import type { Op, World } from "./ops";
 
 /** What is kept on the phone (IndexedDB): the last heap seen, and the ops the server doesn't have yet. */
 export interface QueuedOp { n: number; userId: number; op: Op; /** The server refused it; kept until the user tries again. */ failed?: boolean }
-export interface Snapshot { user: User; notes: Note[] }
+export interface Snapshot extends World { user: User }
 
 let opening: Promise<IDBDatabase> | undefined;
 const open = () => (opening ??= new Promise<IDBDatabase>((resolve, reject) => {

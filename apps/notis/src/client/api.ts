@@ -1,4 +1,4 @@
-import type { NotesResponse } from "@/shared/api";
+import type { NotesResponse, Prefs } from "@/shared/api";
 import type { Op } from "./ops";
 
 export interface User { id: number; name: string | null; email: string | null }
@@ -19,10 +19,17 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 export const getMe = async () => ((await (await send("/auth/me")).json()) as { user: User | null }).user;
-export const getNotes = async () => ((await (await send("/notes")).json()) as NotesResponse).notes;
+export const getHeap = async () => (await (await send("/notes")).json()) as NotesResponse;
+export const getPrefs = async () => (await (await send("/prefs")).json()) as Prefs;
+export const savePrefs = async (patch: Partial<Prefs>) => (await (await send("/prefs", json("PATCH", patch))).json()) as Prefs;
+/** For the shared notifications card (@homelab/ui). */
+export const pushRequest = async (path: string, opts?: { method?: string; body?: unknown }): Promise<unknown> => (await send(path, opts?.method ? json(opts.method, opts.body ?? {}) : undefined)).json();
+export interface Connections { url: string | null; connections: { clientId: string; name: string }[] }
+export const getConnections = async () => (await (await send("/mcp/connections")).json()) as Connections;
+export const disconnect = (id: string) => send(`/mcp/connections/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const signOut = () => send("/auth/logout", { method: "POST" });
 export const loginHref = () => `/api/auth/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`;
-export const audioUrl = (id: string) => `/api/notes/${id}/audio`;
+export const audioUrl = (note: string, rec: string) => `/api/notes/${note}/audio/${rec}`;
 export const EXPORT_URL = "/api/export";
 
 export function sendOp(op: Op): Promise<Response> {
@@ -30,12 +37,15 @@ export function sendOp(op: Op): Promise<Response> {
     case "text": return send(`/notes/${op.id}`, json("PUT", { text: op.text, tags: op.tags, createdAt: op.createdAt }));
     case "voice": {
       const query = new URLSearchParams([["createdAt", String(op.createdAt)], ...op.tags.map((t) => ["tag", t])]);
-      return send(`/notes/${op.id}/audio?${query}`, { method: "PUT", headers: { "content-type": op.mime }, body: op.data });
+      return send(`/notes/${op.id}/audio/${op.rec}?${query}`, { method: "PUT", headers: { "content-type": op.mime }, body: op.data });
     }
-    case "update": return send(`/notes/${op.id}`, json("PATCH", { text: op.text, tags: op.tags }));
+    case "update": return send(`/notes/${op.id}`, json("PATCH", { text: op.text, base: op.base, tags: op.tags, links: op.links }));
+    case "rules": return send("/rules", json("PUT", op.rules));
     case "split": return send(`/notes/${op.id}/split`, json("POST", { pieces: op.pieces }));
     case "remove": return send(`/notes/${op.id}`, { method: "DELETE" });
     case "restore": return send(`/notes/${op.note.id}/restore`, { method: "POST" });
-    case "retry": return send(`/notes/${op.id}/retry`, { method: "POST" });
+    case "person": return send(`/people/${encodeURIComponent(op.tag)}`, json("PUT", op.patch));
+    case "forget": return send(`/people/${encodeURIComponent(op.tag)}`, { method: "DELETE" });
+    case "retry": return send(`/notes/${op.id}/audio/${op.rec}/retry`, { method: "POST" });
   }
 }
