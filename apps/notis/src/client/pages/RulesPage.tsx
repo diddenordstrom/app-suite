@@ -1,12 +1,15 @@
 import { useState, type ReactNode } from "react";
-import type { Mode, OwnRule, Rules } from "@/shared/api";
-import { parseTag } from "@/shared/tags";
+import { DIARY, type Listen, MAX_WORDS, type Mode, type OwnRule, type Rules, TELL } from "@/shared/api";
+import { isAim, rowsIn, tagOfKind, tellIn } from "@/shared/rows";
+import { taggerFor } from "@/shared/rules";
+import { parseTag, tagKey } from "@/shared/tags";
 import { BackIcon, CloseIcon, LinkIcon } from "../components/icons";
 import { NotePicker } from "../components/NotePicker";
 import { lineOf } from "../components/NoteText";
 import { IconLink, inkButton, Page, textButton, Title } from "../components/Page";
 import { t } from "../i18n";
-import { act, offerUndo, useStore } from "../store";
+import { knownTags } from "../ops";
+import { act, now, offerUndo, useStore } from "../store";
 import { cn, SegmentedControl } from "../ui";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => <section className="border-t border-foreground pt-4 pb-7"><h2 className="mb-1 font-display text-2xl font-medium tracking-tight">{title}</h2><div className="grid gap-5">{children}</div></section>;
@@ -33,6 +36,7 @@ export function RulesPage() {
       <Title className="mt-3">{t("rules.title")}</Title>
       <p className="mt-3 mb-7 font-display text-lg leading-7 text-muted-foreground text-pretty">{t("rules.lead")}</p>
 
+      <Section title={t("listen.title")}><Listening /></Section>
       <Section title={t("rules.saving")}><span />{check("ask")}{check("lists")}
         <Choice title={t("rules.names")} text={t(`rules.names.${rules.names}`)}>
           <SegmentedControl<"auto" | "suggest"> className="flex w-full" aria-label={t("rules.names")} value={rules.names} onChange={(names) => save({ names })} options={[{ value: "auto", label: t("mode.fix") }, { value: "suggest", label: t("mode.ask") }]} />
@@ -86,5 +90,55 @@ function OwnForm({ rule, onSave, onCancel }: { rule: OwnRule; onSave: (r: OwnRul
         : <NotePicker not={[]} onPick={setLinkTo} />}
       <div className="flex gap-6"><button type="submit" disabled={!ok} className={cn(inkButton, "w-auto flex-1 shrink")}>{t("rules.save")}</button><button type="button" className={cn(textButton, "text-muted-foreground")} onClick={onCancel}>{t("common.cancel")}</button></div>
     </form>
+  );
+}
+
+const LISTS = [["todo", "todo.title"], ["buy", "buy.title"], ["tell", "tell.title"]] as const;
+
+/** The words that put a note in a list, and a place to see what they do before saying anything. */
+function Listening() {
+  const { rules, notes, people } = useStore();
+  const [text, setText] = useState(() => t("listen.example"));
+  const save = (kind: keyof Listen, key: "on" | "not", words: string[]) => { const r = now().rules; void act({ kind: "rules", rules: { ...r, listen: { ...r.listen, [kind]: { ...r.listen[kind], [key]: words } } } }); };
+  const story = tellIn(text, rules.listen, true);
+  const tags = taggerFor(knownTags({ notes, people }), rules)(story ?? text);
+  const rows = rowsIn({ text: story ?? text, tags }, rules.listen);
+  const whole = [...(story ? [TELL] : []), ...tags.filter((x) => !isAim(x) && tagKey(x) !== DIARY)];
+  const words = (kind: keyof Listen, key: "on" | "not", label: string) => {
+    const list = rules.listen[kind][key];
+    return (
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        {list.map((w) => (
+          <button key={w} type="button" aria-label={t("listen.remove", { word: w })} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-signature/15 px-4 text-base font-medium text-signature focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            onClick={() => { save(kind, key, list.filter((x) => x !== w)); offerUndo(t("listen.removed", { word: w }), () => { const l = now().rules.listen[kind][key]; if (!l.includes(w)) save(kind, key, [...l, w]); }); }}>{w}<CloseIcon className="size-3.5" /></button>
+        ))}
+        {list.length < MAX_WORDS && (
+          <form onSubmit={(e) => { e.preventDefault(); const f = e.currentTarget.elements[0] as HTMLInputElement; const w = f.value.trim().toLocaleLowerCase("sv"); f.value = ""; if (w && !list.includes(w)) save(kind, key, [...list, w]); }}>
+            <input aria-label={label} placeholder={t("listen.word")} maxLength={60} autoCapitalize="none" autoComplete="off" enterKeyHint="done" className="h-11 w-30 rounded-full border border-dashed border-muted-foreground bg-transparent px-4 text-base outline-none placeholder:text-muted-foreground focus:border-solid focus:border-foreground" />
+          </form>
+        )}
+      </div>
+    );
+  };
+  return (
+    <>
+      <p className="text-base text-muted-foreground text-pretty">{t("listen.text")}</p>
+      <div>
+        <label className="block text-sm text-muted-foreground">{t("listen.try")}<textarea value={text} rows={2} maxLength={500} onChange={(e) => setText(e.target.value)} className="mt-1.5 block w-full resize-none border border-foreground bg-transparent p-3 font-display text-xl leading-7 text-foreground outline-none" /></label>
+        <ul aria-live="polite" className="mt-2 font-display text-lg leading-7">
+          {rows.map((r) => <li key={r.from}><span className="mr-2 font-sans text-sm font-medium text-signature">{tagOfKind(r.kind)}</span>{r.text}</li>)}
+          {whole.map((x) => <li key={x}><span className="mr-2 font-sans text-sm font-medium text-signature">{x}</span>{t("listen.whole")}</li>)}
+          {!rows.length && !whole.length && <li className="text-muted-foreground">{t("listen.nothing")}</li>}
+        </ul>
+      </div>
+      {LISTS.map(([kind, name]) => (
+        <div key={kind}>
+          <h3 className="text-base font-medium">{t(name)}</h3>
+          <p className="text-sm text-muted-foreground">{t(`listen.${kind}`)}</p>
+          {words(kind, "on", t("listen.add", { list: t(name) }))}
+          {kind !== "tell" && <><p className="mt-3 text-sm text-muted-foreground">{t("listen.not")}</p>{words(kind, "not", t("listen.addNot", { list: t(name) }))}</>}
+        </div>
+      ))}
+    </>
   );
 }

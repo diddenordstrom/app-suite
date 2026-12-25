@@ -1,3 +1,4 @@
+import { withoutStrikes } from "./rows";
 import { startsWord } from "./search";
 import type { Day, Note, Person, PersonPatch } from "./api";
 import { parseList } from "./list";
@@ -78,7 +79,7 @@ export function excerpts(people: readonly Pick<Person, "tag" | "also" | "outside
     const known = withNames(n.tags.filter(isPerson), people);
     let who = new Set<string>();
     let row = false;
-    parts = n.text.split(/\n+/).flatMap(splitSentences).map((text) => {
+    parts = withoutStrikes(n.text).split(/\n+/).flatMap(splitSentences).map((text) => {
       const named = findTags(text, known).filter(isPerson).map(tagKey);
       // "Karin fick:" with what she got in rows below.
       if (named.length) who = new Set(named);

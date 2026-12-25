@@ -4,8 +4,9 @@ import type { Note } from "../shared/api";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb, type Db } from "./db";
-import { notes as notesTable, users } from "./db/schema";
+import { notes as notesTable, prefs, users } from "./db/schema";
 import { createNotes, KEEP_AUDIO_MS, KEEP_DELETED_MS, MAX_ATTEMPTS, type Notes } from "./notes";
+import { DEFAULT_PREFS } from "./people";
 import { createReminders } from "./reminders";
 import { createTranscriber } from "./transcriber";
 import type { PushMessage } from "@homelab/server-kit";
@@ -79,7 +80,7 @@ describe("text notes", () => {
     const hub = await write("Allt om bilen");
     const own = [{ id: id(), words: ["däck*"], tags: ["#bilen"], linkTo: hub }];
     expect((await call("PUT", "/rules", { ask: false, lists: true, names: "suggest", people: "auto", topics: "off", links: "off", own })).status).toBe(200);
-    await write("Däcken är slut");
+    await write("Däcken är slitna");
     expect((await list())[0]).toMatchObject({ tags: ["#bilen"], links: [hub] });
     expect((await call("PUT", "/rules", { ask: true })).status).toBe(400);
   });
@@ -428,42 +429,51 @@ describe("the phone's calendar", () => {
   });
 });
 
-describe("projects", () => {
+it("keeps the words to listen for with the rules, also when an app does not know of them", async () => {
   const rules = { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "off", own: [] };
-  it("are kept with the rules, and by an app that does not know of them", async () => {
-    const [todo, talk, listId] = [id(), id(), id()];
-    expect((await call("PUT", "/rules", { ...rules, todo, talk, projects: [{ tag: "#Altanen", list: listId }, { tag: "#resan", list: null }] })).status).toBe(200);
-    await call("PUT", "/rules", { ...rules, ask: false });
-    expect(notes.rules(1)).toMatchObject({ ask: false, todo, talk, projects: [{ tag: "#altanen", list: listId }, { tag: "#resan", list: null }] });
-    for (const projects of ["x", [{ tag: "" }], [{ tag: "#a", list: "x" }]]) expect((await call("PUT", "/rules", { ...rules, projects })).status).toBe(400);
-  });
-  it("follow their tag when it is renamed, joined or taken away", async () => {
-    await call("PUT", "/rules", { ...rules, projects: [{ tag: "#altanen", list: null }, { tag: "#resan", list: null }, { tag: "#huset", list: null }] });
-    await call("POST", "/tags/rename", { from: "#altanen", to: "#trallen" });
-    await call("POST", "/tags/rename", { from: "#huset", to: "#resan" });
-    expect(notes.rules(1).projects.map((p) => p.tag)).toEqual(["#trallen", "#resan"]);
-    await call("POST", "/tags/drop", { tag: "#resan" });
-    expect(notes.rules(1).projects.map((p) => p.tag)).toEqual(["#trallen"]);
-  });
+  const listen = { todo: { on: ["Får fan", "får fan"], not: ["säga"] }, buy: { on: ["köp"], not: [] }, tell: { on: [], not: [] } };
+  expect((await call("PUT", "/rules", { ...rules, listen })).status).toBe(200);
+  await call("PUT", "/rules", { ...rules, ask: false });
+  expect(notes.rules(1)).toMatchObject({ ask: false, listen: { ...listen, todo: { on: ["får fan"], not: ["säga"] } } });
+  for (const bad of ["x", {}, { ...listen, buy: { on: "x", not: [] } }, { ...listen, buy: { on: Array(41).fill("x"), not: [] } }]) expect((await call("PUT", "/rules", { ...rules, listen: bad })).status).toBe(400);
 });
 
-it("puts what is said to be done in its list, and the memo in the bin", async () => {
-  await call("PUT", "/rules", { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "off", own: [], projects: [{ tag: "#altanen", list: null }] });
+it("keeps what is said as one note, with tags for what is to be done in it", async () => {
   const say = async (text: string, tags: string[] = []) => { const { noteId } = await speak(tags); await service(heard(text)).transcriber.kick(); return noteId; };
-  const first = await say("att göra ring försäkringsbolaget.");
-  const second = await say("Att göra, boka tid för däckbyte.");
-  await say("Att göra på altanen köp skruv.");
-  await say("Att göra: mät räcket", ["#altanen"]);
+  await say("att göra ring försäkringsbolaget.");
+  await say("Gick en runda. Vi behöver mjölk. Och jag måste boka tid.", ["#dagbok"]);
   await say("Att göra en altan kostar mycket.");
   expect((await list()).map((n) => [n.text, n.tags])).toEqual([
-    ["Att göra en altan kostar mycket.", []], ["Altanen\n- [ ] Mät räcket\n- [ ] Köp skruv", ["#altanen"]], ["Att göra\n- [ ] Boka tid för däckbyte\n- [ ] Ring försäkringsbolaget", []],
+    ["Att göra en altan kostar mycket.", []], ["Gick en runda. Vi behöver mjölk. Och jag måste boka tid.", ["#dagbok", "#att-göra", "#inköp"]], ["att göra ring försäkringsbolaget.", ["#att-göra"]],
   ]);
-  expect(notes.rules(1).todo).toBe(first);
-  expect(notes.trash(1).map((x) => x.note.id)).toContain(second);
-  const told = await say("Prata om en kille som rastade en katt, i koppel.");
-  await say("Prata om: serien om fyrvaktare.");
-  await say("Vi måste prata om semestern.");
-  expect(notes.rules(1)).toMatchObject({ todo: first, talk: told });
-  expect((await list()).find((n) => n.id === told)!.text).toBe("Prata om\n- [ ] Serien om fyrvaktare\n- [ ] En kille som rastade en katt, i koppel");
-  expect((await list()).map((n) => n.text)).toContain("Vi måste prata om semestern.");
+});
+
+it("keeps what is said to be told as a note, with the tag for it", async () => {
+  const say = async (text: string, tags: string[] = []) => { const { noteId } = await speak(tags); await service(heard(text)).transcriber.kick(); return noteId; };
+  const cat = await say("Prata om en kille som rastade en katt, i koppel.");
+  const boat = await say("Prata om: båten utan motor.", ["@Karin"]);
+  const holiday = await say("Vi måste prata om semestern.");
+  const by = new Map((await list()).map((n) => [n.id, [n.text, n.tags]]));
+  expect(by.get(cat)).toEqual(["En kille som rastade en katt, i koppel.", ["#prata-om"]]);
+  expect(by.get(boat)).toEqual(["Båten utan motor.", ["@Karin", "#prata-om"]]);
+  expect(by.get(holiday)).toEqual(["Vi måste prata om semestern.", ["#att-göra"]]);
+});
+
+it("turns the lists there used to be into tags, once", async () => {
+  await list(); // Makes the user.
+  const [talk, todo, deck] = [id(), id(), id()];
+  const put = (x: string, text: string, tags: string[], createdAt: number) => notes.createText(1, x, { text, tags, createdAt }, createdAt);
+  put(talk, "Prata om\n- [ ] Båten @Karin\n- [x] Fyrvaktarna", [], 5000);
+  put(todo, "Göra\n- [ ] Däcken", [], 4000);
+  put(deck, "Altanen\n- [ ] Räcket", ["#altanen"], 3000);
+  const old = { ask: false, talk, todo, projects: [{ tag: "#altanen", list: deck }, { tag: "#fjäll-resan", list: null }] };
+  db.insert(prefs).values({ userId: 1, ...DEFAULT_PREFS, rules: JSON.stringify({ ...notes.rules(1), ...old }) }).run();
+  notes.listsToTags(6000);
+  notes.listsToTags(7000);
+  expect((await list()).map((n) => [n.text, n.tags, n.createdAt])).toEqual([
+    ["Båten @Karin", ["#prata-om", "@Karin"], 5000], ["Fyrvaktarna", [], 4999], ["Göra\n- [ ] Däcken", ["#att-göra"], 4000], ["Altanen\n- [ ] Räcket", ["#att-göra", "#altanen"], 3000],
+  ]);
+  expect(notes.trash(1).map((x) => x.note.id)).toEqual([talk]);
+  expect(notes.rules(1)).toMatchObject({ ask: false, own: [{ words: ["altanen"], tags: ["#altanen"] }, { words: ["fjäll resan"], tags: ["#fjäll-resan"] }] });
+  for (const gone of ["talk", "todo", "projects"]) expect(notes.rules(1)).not.toHaveProperty(gone);
 });

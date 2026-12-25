@@ -42,13 +42,11 @@ export interface Rules {
   /** Links to notes that seem to be about the same thing. */
   links: Mode;
   own: OwnRule[];
-  /** The list that loose things to do go in; null until there is one. */
-  todo: string | null;
-  /** The list of things worth telling someone. */
-  talk: string | null;
-  projects: Project[];
+  /** The words that say that something is to be done, bought or told. */
+  listen: Listen;
 }
-/** A tag the user has chosen to follow: a page of its own, with a list of what is left to do (null until there is one). */
+export interface Words { on: string[]; /** It does not count when one of these comes right after. */ not: string[] }
+export interface Listen { todo: Words; buy: Words; tell: Words }
 export interface Project { tag: string; list: string | null }
 
 /** A day to remember, with the user's own word for it: "Bröllopsdag", "Namnsdag", "Opereras". */
@@ -84,6 +82,11 @@ export const TRASH_DAYS = 30;
 
 /** What makes a note one for the diary. */
 export const DIARY = "#dagbok";
+/** On what is worth telling someone, until it has been told. A tag like any other: the note is in the heap either way. */
+export const TELL = "#prata-om";
+/** On notes with something to do or to buy in them (rows.ts). */
+export const TODO = "#att-göra";
+export const BUY = "#inköp";
 
 /** When the weekly nudge and the diary question come, and what a connected assistant may see. */
 export interface Prefs {
@@ -114,6 +117,7 @@ export const MAX_TAGS = 30;
 export const MAX_LINKS = 50;
 export const MAX_DAYS = 20;
 export const MAX_RULES = 50;
-export const MAX_PROJECTS = 100;
+/** Words to listen for, of each kind. */
+export const MAX_WORDS = 40;
 /** Notes in one go, when many get a tag. */
 export const MAX_MANY = 1000;

@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createAuth, createMcp, createOAuth, dailyDue, parseTime, type AuthEnv, type Push } from "@homelab/server-kit";
-import { type CalendarEvent, MAX_AUDIO_BYTES, MAX_DAYS, MAX_EVENT_TITLE, MAX_LINKS, MAX_PICTURE_BYTES, MAX_MANY, MAX_PROJECTS, MAX_RULES, MAX_TAGS, MAX_TEXT, type Mode, type NotesResponse, type PersonPatch, type Prefs, type Rules } from "../shared/api";
+import { type CalendarEvent, MAX_AUDIO_BYTES, MAX_DAYS, MAX_EVENT_TITLE, MAX_LINKS, MAX_PICTURE_BYTES, MAX_MANY, MAX_RULES, MAX_TAGS, MAX_TEXT, MAX_WORDS, type Mode, type NotesResponse, type PersonPatch, type Prefs, type Rules, type Words } from "../shared/api";
 import { isPerson, parseTag, uniqueTags } from "../shared/tags";
 import { createCalendarLinks, eventFile } from "./calendar";
 import type { Config } from "./config";
@@ -45,12 +45,11 @@ function readLinks(v: unknown): string[] {
 function readRules(b: Record<string, unknown>, old: Rules): Rules {
   const mode = (v: unknown): Mode => { if (v !== "auto" && v !== "suggest" && v !== "off") throw bad("bad rule"); return v; };
   if (typeof b.ask !== "boolean" || typeof b.lists !== "boolean" || (b.names !== "auto" && b.names !== "suggest") || !Array.isArray(b.own) || b.own.length > MAX_RULES) throw bad("bad rules");
-  if (b.projects !== undefined && (!Array.isArray(b.projects) || b.projects.length > MAX_PROJECTS)) throw bad("bad projects");
-  const idOrNull = (v: unknown) => (v === null || v === undefined ? null : readId(v));
+  const words = (v: unknown): string[] => { if (!Array.isArray(v) || v.length > MAX_WORDS) throw bad("bad words"); return [...new Set(v.map((w) => short(w, 60).toLocaleLowerCase("sv")).filter(Boolean))]; };
+  const readWords = (v: unknown): Words => { const w = readObject(v); return { on: words(w.on), not: words(w.not) }; };
+  const listen = b.listen === undefined ? null : readObject(b.listen);
   return {
-    todo: b.todo === undefined ? old.todo : idOrNull(b.todo),
-    talk: b.talk === undefined ? old.talk : idOrNull(b.talk),
-    projects: b.projects === undefined ? old.projects : (b.projects as unknown[]).map((x) => { const p = readObject(x); return { tag: readTags([p.tag])[0], list: idOrNull(p.list) }; }),
+    listen: listen ? { todo: readWords(listen.todo), buy: readWords(listen.buy), tell: readWords(listen.tell) } : old.listen,
     ask: b.ask, lists: b.lists, names: b.names, people: mode(b.people), topics: mode(b.topics), links: mode(b.links),
     own: b.own.map((x) => {
       const o = readObject(x);

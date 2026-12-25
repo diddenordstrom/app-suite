@@ -1,102 +1,84 @@
-import type { Note, Rules } from "@/shared/api";
-import { type Item, type List, listText, parseList } from "@/shared/list";
-import { tagKey, tagName } from "@/shared/tags";
-import { listIdOf, type Place, projectName, rowsFor, withListId, withRows } from "@/shared/todo";
+import { DIARY, type Listen, type Note, type OwnRule, TELL } from "@/shared/api";
+import { type Kind, isAim, type Row, rowsIn, tellIn, tickRow } from "@/shared/rows";
+import { findTags, isPerson, tagKey, tagName, uniqueTags } from "@/shared/tags";
 import { t } from "./i18n";
 import { act, now, offerUndo } from "./store";
 
-export const projectPath = (tag: string) => `/projekt/${encodeURIComponent(tagName(tag))}`;
-export const TALK_PATH = "/prata-om";
-export const placePath = (place: Place) => (place === "talk" ? TALK_PATH : place ? projectPath(place.tag) : "/listor");
-export const placeName = (place: Place) => (place === "talk" ? t("tell.title") : place ? projectName(place.tag) : t("todo.title"));
-export const projectIn = (rules: Rules, tag: string) => rules.projects.find((p) => tagKey(p.tag) === tagKey(tag));
+/** The lists are ways of looking at the heap: nothing is kept anywhere else. */
+export const TELL_PATH = "/prata-om";
+export const BUY_PATH = "/inkop";
+export const tagPath = (tag: string) => `/tagg/${encodeURIComponent(tagName(tag))}`;
 
-/** The note that holds a place's list, and what is in it; an empty list when there is none yet. */
-export function listAt(notes: readonly Note[], rules: Rules, place: Place): { note: Note | undefined; list: List } {
-  const id = listIdOf(rules, place);
-  const note = id ? notes.find((n) => n.id === id) : undefined;
-  return { note, list: (note && parseList(note.text)) ?? { title: placeName(place), items: [] } };
+export interface Found { note: Note; row: Row }
+const known = new WeakMap<Note, { listen: Listen; rows: Row[] }>();
+/** What is to be done in a note. Kept, since a heap is read through at every change. */
+export function rowsOf(note: Note, listen: Listen): Row[] {
+  let k = known.get(note);
+  if (k?.listen !== listen) known.set(note, (k = { listen, rows: rowsIn(note, listen) }));
+  return k.rows;
+}
+const same = (a: Row, b: Row) => a.kind === b.kind && a.text.toLocaleLowerCase("sv") === b.text.toLocaleLowerCase("sv");
+
+/** Everything of a kind, the newest note first. What is on the list to buy twice is there once. */
+export function found(notes: readonly Note[], listen: Listen, kind: Kind): Found[] {
+  const seen = new Set<string>();
+  return notes.flatMap((note) => rowsOf(note, listen).filter((r) => r.kind === kind).map((row) => ({ note, row }))).filter(({ row }) => {
+    if (kind !== "buy") return true;
+    const key = `${row.done} ${row.text.toLocaleLowerCase("sv")}`;
+    return !seen.has(key) && !!seen.add(key);
+  });
 }
 
-/** The list that was written in last, for saying where something just said ended up. */
-export function latestPlace(notes: readonly Note[], rules: Rules): Place {
-  const at = (p: Place) => listAt(notes, rules, p).note?.updatedAt ?? 0;
-  return [null, "talk" as const, ...rules.projects].reduce<Place>((a, b) => (at(b) > at(a) ? b : a), null);
+/** What is to be done about a tag: rows whose own words are about it, and all in a note the user put it on. */
+export function about(notes: readonly Note[], listen: Listen, own: readonly OwnRule[], tag: string): Found[] {
+  const key = tagKey(tag);
+  const words = own.filter((r) => r.tags.some((x) => tagKey(x) === key)).flatMap((r) => r.words).map((w) => w.replace(/\*$/, "").toLocaleLowerCase("sv"));
+  const says = (text: string) => { const low = text.toLocaleLowerCase("sv"); return words.some((w) => w && low.includes(w)) || findTags(text, [tag]).some((x) => tagKey(x) === key); };
+  return notes.filter((n) => n.tags.some((x) => tagKey(x) === key)).flatMap((note) => {
+    const byHand = !says(note.text);
+    return rowsOf(note, listen).filter((r) => byHand || says(r.about)).map((row) => ({ note, row }));
+  });
 }
 
-/** Lists just made, until the rules know of them: two rows written in a hurry go in the same one. */
-const made = new Map<string, string>();
-export function saveList(place: Place, text: string) {
+/** The tags worth a row of their own under Listor: those with something left, and those with a rule. */
+export function subjects(notes: readonly Note[], listen: Listen, own: readonly OwnRule[]): { tag: string; left: number }[] {
+  const tags = uniqueTags([...own.flatMap((r) => r.tags), ...notes.filter((n) => rowsOf(n, listen).some((r) => !r.done)).flatMap((n) => n.tags)]);
+  const ruled = new Set(own.flatMap((r) => r.tags.map(tagKey)));
+  return tags.filter((x) => !isPerson(x) && !isAim(x) && tagKey(x) !== DIARY)
+    .map((tag) => ({ tag, left: about(notes, listen, own, tag).filter((f) => !f.row.done).length })).filter((x) => x.left || ruled.has(tagKey(x.tag)));
+}
+
+/** Done, wherever it is written: the same thing to buy in three notes is done in all of them. */
+export function tick({ note, row }: Found, done: boolean) {
   const { notes, rules } = now();
-  const { note } = listAt(notes, rules, place);
-  const project = place === "talk" ? null : place;
-  const key = project ? tagKey(project.tag) : place === "talk" ? "talk" : "";
-  const known = listIdOf(rules, place);
-  const fresh = made.get(key);
-  if (note) return void act({ kind: "update", id: note.id, text, base: note.text });
-  if (fresh && fresh !== known) return void act({ kind: "update", id: fresh, text });
-  const id = crypto.randomUUID();
-  made.set(key, id);
-  void act({ kind: "text", id, text, tags: project ? [project.tag] : [], createdAt: Date.now() });
-  void act({ kind: "rules", rules: withListId(rules, place, id) });
+  const where = row.kind === "buy" ? notes.filter((n) => rowsOf(n, rules.listen).some((r) => same(r, row) && r.done !== done)) : [note];
+  const set = (ids: string[], to: boolean) => {
+    for (const id of ids) {
+      const n = now().notes.find((x) => x.id === id);
+      if (!n) continue;
+      const text = rowsOf(n, now().rules.listen).filter((r) => same(r, row) && r.done !== to).reduce((x, r) => tickRow(x, r, to), n.text);
+      if (text !== n.text) void act({ kind: "update", id, text, base: n.text });
+    }
+  };
+  const ids = where.map((n) => n.id);
+  set(ids, done);
+  if (done) offerUndo(t("todo.done", { item: row.text }), () => set(ids, false));
 }
 
-/** A list with nothing in it is no list; the note goes, and comes back if that is taken back. */
-export function emptied(note: Note | undefined) {
+const without = (tags: readonly string[]) => tags.filter((x) => tagKey(x) !== TELL);
+export const toTell = (n: Note) => n.tags.some((x) => tagKey(x) === TELL);
+
+/** Told: only the tag goes. The note is where it was. */
+export function told(id: string) {
+  const note = now().notes.find((n) => n.id === id);
   if (!note) return;
-  void act({ kind: "remove", id: note.id });
-  offerUndo(t("todo.cleared"), () => void act({ kind: "restore", note }));
+  void act({ kind: "update", id, tags: without(note.tags) });
+  offerUndo(t("tell.told"), () => { const n = now().notes.find((x) => x.id === id); if (n) void act({ kind: "update", id, tags: uniqueTags([TELL, ...n.tags]) }); });
 }
 
-/** Something ticked can be taken back, whatever has happened to the list since. */
-export function ticked(id: string, item: string) {
-  offerUndo(t("todo.done", { item }), () => {
-    const note = now().notes.find((n) => n.id === id);
-    const list = note && parseList(note.text);
-    if (!list) return;
-    const at = list.items.findIndex((i) => i.done && i.text === item);
-    if (at >= 0) void act({ kind: "update", id, text: listText({ ...list, items: list.items.map((i, k) => (k === at ? { ...i, done: false } : i)) }), base: note.text });
-  });
-}
-
-/** "Köp skruv #altanen" goes to that project, wherever it is written. False when it names none, or the one it is in. */
-export function sendToProject(text: string, here: Place): boolean {
-  // What there is to tell is told as it is written.
-  if (here === "talk") return false;
-  const { rules } = now();
-  const project = rules.projects.find((p) => (!here || tagKey(p.tag) !== tagKey(here.tag)) && text.toLocaleLowerCase("sv").split(/\s+/).includes(tagKey(p.tag)));
-  if (!project) return false;
-  const item = text.split(/\s+/).filter((w) => w.toLocaleLowerCase("sv") !== tagKey(project.tag)).join(" ");
-  if (!item) return false;
-  addRows(project, [{ text: item, done: false }]);
-  return true;
-}
-
-/** Puts rows in a list from somewhere else, says where they went and can take them out again. */
-function addRows(place: Place, items: Item[], undone?: () => void) {
-  saveList(place, withRows(listAt(now().notes, now().rules, place).list, items));
-  offerUndo(t("todo.sent", { project: placeName(place) }), () => {
-    undone?.();
-    const { note, list } = listAt(now().notes, now().rules, place);
-    const left = [...list.items];
-    for (const i of items) { const at = left.findIndex((x) => x.text === i.text); if (at >= 0) left.splice(at, 1); }
-    if (left.length) saveList(place, listText({ ...list, items: left }));
-    else if (note) void act({ kind: "remove", id: note.id });
-  });
-}
-
-/** "Att göra: ring Karin" or "Prata om: ...", written as a new note, is rows for a list. False when it is a note like any other. */
-export function takeRows(text: string, tags: readonly string[]): boolean {
-  const rows = rowsFor(text, now().rules, tags, false);
-  if (rows) addRows(rows.place, rows.items);
-  return !!rows;
-}
-
-/** The same for a note that is there already: put right by hand, or older than the list. The note goes in the bin. */
-export function moveToList(note: Note, text: string) {
-  const rows = rowsFor(text, now().rules, note.tags, false);
-  if (!rows) return;
-  // In this order: a tag that only this note has is known until it is gone.
-  addRows(rows.place, rows.items, () => void act({ kind: "restore", note: { ...note, text } }));
-  void act({ kind: "remove", id: note.id });
+/** What a new note, or an older one, says at its start that it is for telling. Null when it does not. */
+export const storyIn = (text: string, tags: readonly string[]): string | null => (tags.some((x) => tagKey(x) === DIARY) ? null : tellIn(text, now().rules.listen, false));
+/** An older note that begins with "Prata om: ..." gets the tag, and loses those words. */
+export function markToTell(note: Note, story: string) {
+  void act({ kind: "update", id: note.id, text: story, base: note.text, tags: uniqueTags([TELL, ...note.tags]) });
 }
