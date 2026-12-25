@@ -1,0 +1,63 @@
+import type { Project, Rules } from "./api";
+import { type Item, type List, listText } from "./list";
+import { isPerson, tagKey, tagName } from "./tags";
+
+/** "Att göra: ring Karin", said or written: rows for a list instead of a note of its own. */
+
+const HEAD = /^\s*(?:att göra|todo|to[- ]do)(?![\p{L}\p{N}])\s*/iu;
+const MARK = /^\s*[:,.]\s*/;
+/** "Att göra en altan kostar mycket" is about something else. */
+const SENTENCE = /^(?:en|ett|det|den|de|detta|något|någonting|allt|sig|så|om|är|med|a|an|the|it|this|that|is)(?!\p{L})/iu;
+const DOING = "ring|boka|köp|hämta|lämna|skicka|fixa|kolla|betala|mejla|maila|beställ|fråga|städa|tvätta|mät|skriv|läs|byt|laga|gör|ta|call|book|buy|fetch|send|fix|check|pay|order|ask|clean";
+const NEXT = new RegExp(`^(?:${DOING})(?!\\p{L})`, "iu");
+/** What goes on about the row before: "ring Karin, hon vill veta om båten". */
+const GOES_ON = /^(?:hon|han|hen|de|dom|som|så|för|men|eller|innan|när|om|att|helst|she|he|they|who|so|but|or|before|when|if)(?!\p{L})/iu;
+/** Shopping is one errand: "köp mjölk, bröd och ost". */
+const ERRAND = /^(?:köp|handla|packa|buy|pack)(?!\p{L})/iu;
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const words = (tag: string) => tagName(tag).replace(/-/g, " ");
+
+function rowsIn(text: string): Item[] {
+  const rows: string[] = [];
+  for (const line of text.split(/\n+|(?<=[.!?])\s+(?=\p{Lu})/u)) {
+    let first = true;
+    for (const part of line.split(new RegExp(`[,;]\\s+(?:och\\s+|and\\s+)?|\\s+(?:och|and)\\s+(?=(?:${DOING})(?!\\p{L}))`, "iu"))) {
+      const row = part.replace(/^\s*(?:[-*•]|\d+[.)])\s+(?:\[[ x]\]\s+)?/i, "").trim();
+      if (!row) continue;
+      if (!first && (GOES_ON.test(row) || (ERRAND.test(rows.at(-1)!) && !NEXT.test(row)))) rows.push(`${rows.pop()}, ${row}`);
+      else rows.push(row);
+      first = false;
+    }
+  }
+  return rows.map((r) => r.replace(/(?:\s+(?:och|and))?[\s.,;…]*$/iu, "")).filter(Boolean).map((r) => ({ text: r.charAt(0).toLocaleUpperCase("sv") + r.slice(1), done: false }));
+}
+
+/**
+ * The rows, and the project they are for (null: the loose ones). Null when the text is a note like any other. Written,
+ * it takes a colon, a comma or a full stop after the words; said, it does not, since speech to text often leaves it out.
+ */
+export function todoIn(text: string, rules: Pick<Rules, "projects">, tags: readonly string[], spoken: boolean): { project: Project | null; items: Item[] } | null {
+  const head = HEAD.exec(text);
+  if (!head) return null;
+  // From a project's page it is for that project; a note for the diary or about a person stays one.
+  const own = tags.map((x) => rules.projects.find((p) => tagKey(p.tag) === tagKey(x)));
+  if (own.some((p) => !p)) return null;
+  let rest = text.slice(head[0].length);
+  let project = own[0] ?? null;
+  for (const p of [...rules.projects].sort((a, b) => b.tag.length - a.tag.length)) {
+    const named = new RegExp(`^(?:(?:på|för|i|med|till|on|for|in)\\s+)?(?:${escape(p.tag)}|${escape(words(p.tag))})(?![\\p{L}\\p{N}-])`, "iu").exec(rest);
+    if (!named) continue;
+    project = p;
+    rest = rest.slice(named[0].length);
+    break;
+  }
+  const mark = MARK.exec(rest);
+  if (!mark && (!spoken || SENTENCE.test(rest))) return null;
+  const items = rowsIn(rest.slice(mark?.[0].length ?? 0));
+  return items.length ? { project, items } : null;
+}
+
+/** New rows go on top, in the order they came. */
+export const withRows = (list: List, items: readonly Item[]): string => listText({ ...list, items: [...items, ...list.items] });
+/** What a project's tag is called where it is a name: "#fjäll-resan" is "Fjäll resan". */
+export const projectName = (tag: string): string => { const s = isPerson(tag) ? tagName(tag) : words(tag); return s.charAt(0).toLocaleUpperCase("sv") + s.slice(1); };

@@ -446,3 +446,18 @@ describe("projects", () => {
     expect(notes.rules(1).projects.map((p) => p.tag)).toEqual(["#trallen"]);
   });
 });
+
+it("puts what is said to be done in its list, and the memo in the bin", async () => {
+  await call("PUT", "/rules", { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "off", own: [], projects: [{ tag: "#altanen", list: null }] });
+  const say = async (text: string, tags: string[] = []) => { const { noteId } = await speak(tags); await service(heard(text)).transcriber.kick(); return noteId; };
+  const first = await say("att göra ring försäkringsbolaget.");
+  const second = await say("Att göra, boka tid för däckbyte.");
+  await say("Att göra på altanen köp skruv.");
+  await say("Att göra: mät räcket", ["#altanen"]);
+  await say("Att göra en altan kostar mycket.");
+  expect((await list()).map((n) => [n.text, n.tags])).toEqual([
+    ["Att göra en altan kostar mycket.", []], ["Altanen\n- [ ] Mät räcket\n- [ ] Köp skruv", ["#altanen"]], ["Att göra\n- [ ] Boka tid för däckbyte\n- [ ] Ring försäkringsbolaget", []],
+  ]);
+  expect(notes.rules(1).todo).toBe(first);
+  expect(notes.trash(1).map((x) => x.note.id)).toContain(second);
+});

@@ -4,6 +4,7 @@ import { DIARY, MAX_TAG, type Note } from "@/shared/api";
 import { lineOf, listText, parseList } from "@/shared/list";
 import { tagUse } from "@/shared/search";
 import { isPerson, parseTag, tagKey } from "@/shared/tags";
+import { projectName } from "@/shared/todo";
 import { BackIcon, PlusIcon } from "../components/icons";
 import { ListEditor } from "../components/ListEditor";
 import { NewBar } from "../components/NewBar";
@@ -11,7 +12,7 @@ import { IconAction, IconLink, inkButton, Page } from "../components/Page";
 import { PlaceList } from "../components/PlaceList";
 import { Tabs } from "../components/Tabs";
 import { t } from "../i18n";
-import { listAt, projectIn, projectName, projectPath } from "../lists";
+import { listAt, projectIn, projectPath } from "../lists";
 import { act, useStore } from "../store";
 import { Dialog } from "../ui";
 

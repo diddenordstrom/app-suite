@@ -1,13 +1,13 @@
 import type { Note, Project, Rules } from "@/shared/api";
-import { type List, listText, parseList } from "@/shared/list";
+import { type Item, type List, listText, parseList } from "@/shared/list";
 import { tagKey, tagName } from "@/shared/tags";
+import { projectName, todoIn, withRows } from "@/shared/todo";
 import { t } from "./i18n";
 import { act, now, offerUndo } from "./store";
 
 /** Where something to do goes: a project, or the loose ones (null). Both are ordinary notes with a list in them. */
 export type Place = Project | null;
 
-export const projectName = (tag: string) => { const s = tagName(tag).replace(/-/g, " "); return s.charAt(0).toLocaleUpperCase("sv") + s.slice(1); };
 export const projectPath = (tag: string) => `/projekt/${encodeURIComponent(tagName(tag))}`;
 export const placeName = (place: Place) => (place ? projectName(place.tag) : t("todo.title"));
 export const projectIn = (rules: Rules, tag: string) => rules.projects.find((p) => tagKey(p.tag) === tagKey(tag));
@@ -56,18 +56,30 @@ export function ticked(id: string, item: string) {
 
 /** "Köp skruv #altanen" goes to that project, wherever it is written. False when it names none, or the one it is in. */
 export function sendToProject(text: string, here: Place): boolean {
-  const { notes, rules } = now();
+  const { rules } = now();
   const project = rules.projects.find((p) => (!here || tagKey(p.tag) !== tagKey(here.tag)) && text.toLocaleLowerCase("sv").split(/\s+/).includes(tagKey(p.tag)));
   if (!project) return false;
   const item = text.split(/\s+/).filter((w) => w.toLocaleLowerCase("sv") !== tagKey(project.tag)).join(" ");
   if (!item) return false;
-  const { list } = listAt(notes, rules, project);
-  saveList(project, listText({ ...list, items: [{ text: item, done: false }, ...list.items] }));
-  offerUndo(t("todo.sent", { project: projectName(project.tag) }), () => {
-    const at = listAt(now().notes, now().rules, project);
-    const items = at.list.items.filter((i, k) => k !== at.list.items.findIndex((x) => x.text === item) || i.text !== item);
-    if (items.length) saveList(project, listText({ ...at.list, items }));
-    else if (at.note) void act({ kind: "remove", id: at.note.id });
-  });
+  addRows(project, [{ text: item, done: false }]);
   return true;
+}
+
+/** Puts rows in a list from somewhere else, says where they went and can take them out again. */
+function addRows(place: Place, items: Item[]) {
+  saveList(place, withRows(listAt(now().notes, now().rules, place).list, items));
+  offerUndo(t("todo.sent", { project: placeName(place) }), () => {
+    const { note, list } = listAt(now().notes, now().rules, place);
+    const left = [...list.items];
+    for (const i of items) { const at = left.findIndex((x) => x.text === i.text); if (at >= 0) left.splice(at, 1); }
+    if (left.length) saveList(place, listText({ ...list, items: left }));
+    else if (note) void act({ kind: "remove", id: note.id });
+  });
+}
+
+/** "Att göra: ring Karin", written as a new note, is rows for a list. False when it is a note like any other. */
+export function takeTodo(text: string, tags: readonly string[]): boolean {
+  const todo = todoIn(text, now().rules, tags, false);
+  if (todo) addRows(todo.project, todo.items);
+  return !!todo;
 }
