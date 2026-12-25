@@ -8,6 +8,7 @@ import { People } from "./pages/People";
 import { PersonPage } from "./pages/Person";
 import { RulesPage } from "./pages/RulesPage";
 import { Settings } from "./pages/Settings";
+import { TrashPage } from "./pages/TrashPage";
 import { SignIn } from "./pages/SignIn";
 import { start, useStore } from "./store";
 
@@ -24,6 +25,7 @@ export function App() {
         <Route path="/folk/:name" element={<PersonPage />} />
         <Route path="/lapp/:id" element={<NotePage />} />
         <Route path="/regler" element={<RulesPage />} />
+        <Route path="/papperskorg" element={<TrashPage />} />
         <Route path="/installningar" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

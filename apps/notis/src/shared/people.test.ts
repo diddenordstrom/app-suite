@@ -5,9 +5,9 @@ import { nextDate, whenIn } from "./when";
 
 const at = (day: string) => new Date(`${day}T12:00:00Z`).getTime();
 let n = 0;
-const note = (day: string, text: string, tags = ["@Karin"]): Note => ({ id: String(n++), text, tags, links: [], recordings: [], pictures: [], createdAt: at(day), updatedAt: 0 });
-const person = (patch: Partial<Person> = {}): Person => ({ ...newPerson("@Karin", at("2026-01-01")), ...patch });
-const on = (day: string, notes: Note[], people: Person[] = []) => suggestions(notes, people, { now: at(day), timeZone: "Europe/Stockholm" });
+const note = (day: string, text: string, tags = ["@Karin"]): Note => ({ id: String(n++), text, tags, links: [], recordings: [], pictures: [], remindAt: null, createdAt: at(day), updatedAt: 0 });
+const person = (patch: Partial<Person> = {}): Person => ({ ...newPerson("@Karin", at("2026-01-01")), every: 90, ...patch });
+const on = (day: string, notes: Note[], people: Person[] = [person()]) => suggestions(notes, people, { now: at(day), timeZone: "Europe/Stockholm" });
 
 describe("whenIn", () => {
   // 24 December 2026 is a Thursday.
@@ -28,6 +28,10 @@ describe("suggestions", () => {
     expect(on("2026-10-01", notes)).toEqual([]);
     expect(on("2026-12-01", notes)).toMatchObject([{ tag: "@Karin", reason: "time", days: 91, topics: ["Karin bygger om köket hemma", "Hon springer maraton igen"] }]);
   });
+  it("are only about those the user wants to keep in touch with", () => {
+    expect(on("2028-12-05", [note("2026-11-01", "Fikade på stan med Karin")], [])).toEqual([]);
+    expect(on("2028-12-05", [note("2026-11-01", "Fikade på stan med Karin")], [person({ every: null })])).toEqual([]);
+  });
   it("follow the chosen rhythm, and never means never", () => {
     const notes = [note("2026-11-01", "Fikade på stan med Karin")];
     expect(on("2026-12-05", notes, [person({ every: 30 })])).toHaveLength(1);
@@ -41,7 +45,7 @@ describe("suggestions", () => {
   });
   it("tell of a birthday with gift ideas, first of all", () => {
     const notes = [note("2026-12-01", "En bok om fåglar @Karin #klappar", ["@Karin", "#klappar"]), note("2026-01-01", "Bodde i Umeå förr i tiden", ["@Johan"])];
-    const all = on("2026-12-10", notes, [person({ birthday: "1980-12-14" })]);
+    const all = on("2026-12-10", notes, [person({ birthday: "1980-12-14" }), { ...person(), tag: "@Johan" }]);
     expect(all.map((s) => [s.name, s.reason])).toEqual([["Karin", "birthday"], ["Johan", "time"]]);
     expect(all[0]).toMatchObject({ days: 4, gifts: ["En bok om fåglar"] });
   });

@@ -5,7 +5,7 @@ import { DEFAULT_RULES } from "@/shared/rules";
 import { filterNotes } from "@/shared/search";
 import { applyOp, type Op, type World } from "./ops";
 
-const note = (id: string, text: string, tags: string[] = [], createdAt = 1): Note => ({ id, text, tags, links: [], recordings: [], pictures: [], createdAt, updatedAt: 1 });
+const note = (id: string, text: string, tags: string[] = [], createdAt = 1): Note => ({ id, text, tags, links: [], recordings: [], pictures: [], remindAt: null, createdAt, updatedAt: 1 });
 const run = (start: Note[], ...ops: Op[]) => ops.reduce<World>(applyOp, { notes: start, people: [], rules: DEFAULT_RULES }).notes;
 
 describe("applyOp", () => {

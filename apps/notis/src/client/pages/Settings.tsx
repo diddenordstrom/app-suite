@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { Prefs } from "@/shared/api";
+import { type Prefs, TRASH_DAYS } from "@/shared/api";
 import { lang, LANGS, setLang } from "@homelab/i18n";
 import { Link } from "react-router-dom";
 import { type Connections, disconnect, EXPORT_URL, getConnections, getPrefs, pushRequest, savePrefs } from "../api";
@@ -58,6 +58,10 @@ export function Settings() {
           {mcp.connections.map((c) => <p key={c.clientId} className="flex items-center justify-between text-base">{c.name}<button type="button" className={textButton} onClick={() => { disconnect(c.clientId).then(getConnections).then(setMcp, () => setError(t("error.network"))); }}>{t("settings.mcpEnd")}</button></p>)}
         </Section>
       )}
+      <Section title={t("trash.title")}>
+        <p className="text-base text-muted-foreground text-pretty">{t("trash.text", { days: TRASH_DAYS })}</p>
+        <Link to="/papperskorg" className={textButton}>{t("trash.open")}</Link>
+      </Section>
       <Section title={t("settings.export")}>
         <p className="text-base text-muted-foreground text-pretty">{t("settings.exportText")}</p>
         <a href={EXPORT_URL} download className={textButton}>{t("settings.exportButton")}</a>

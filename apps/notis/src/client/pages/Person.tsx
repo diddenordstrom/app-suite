@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import type { Note, Person as PersonData, PersonPatch } from "@/shared/api";
 import { lineOf, parseList } from "@/shared/list";
 import { plain } from "@/shared/markdown";
-import { DEFAULT_EVERY, everyone, families, familyOf, isGift, lastContact, nextDay, notesAbout, type Family, RHYTHMS, suggestions, threads, untagged } from "@/shared/people";
+import { everyone, families, familyOf, isGift, lastContact, nextDay, notesAbout, type Family, RHYTHMS, suggestions, threads, untagged } from "@/shared/people";
 import { parseTag, tagKey, tagName } from "@/shared/tags";
 import { daysBetween, localDay } from "@/shared/when";
 import { BackIcon } from "../components/icons";
@@ -87,6 +87,7 @@ export function PersonPage() {
         )}
       </section>
 
+      {p.every === null && <KeepInTouch p={p} />}
       <Details key={p.tag} p={p} />
       {gifts.length > 0 && <Part title={t("person.gifts")}><Plain notes={gifts} /></Part>}
       {lists.length > 0 && <Part title={t("person.lists")}><Plain notes={lists} /></Part>}
@@ -127,6 +128,22 @@ function FamilyPage({ family: f, notes, back }: { family: Family; notes: Note[];
       {removing && <RenameTag tag={f.tag} only="remove" onClose={() => setRemoving(false)} onDone={() => {}} />}
       <NewBar tag={f.tag} />
     </Page>
+  );
+}
+
+/** Asked once per person. Most names in a heap are just names, so nobody is suggested before this is answered. */
+function KeepInTouch({ p }: { p: PersonData }) {
+  const answer = (every: number) => { void savePerson(p.tag, { every }); offerUndo(every ? t("keep.yes", { name: tagName(p.tag) }) : t("keep.no", { name: tagName(p.tag) }), () => void savePerson(p.tag, { every: null })); };
+  const option = "min-h-11 rounded-full border border-border px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  return (
+    <section className="border-t border-foreground pt-4 pb-5">
+      <h2 className="font-display text-2xl font-medium tracking-tight">{t("keep.title")}</h2>
+      <p className="mt-1 text-base text-muted-foreground text-pretty">{t("keep.text")}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {([30, 90, 182] as const).map((d) => <button key={d} type="button" className={option} onClick={() => answer(d)}>{t(`every.${d}`)}</button>)}
+        <button type="button" className={cn(option, "border-transparent px-2 text-muted-foreground")} onClick={() => answer(0)}>{t("keep.not")}</button>
+      </div>
+    </section>
   );
 }
 
@@ -181,7 +198,7 @@ function Details({ p }: { p: PersonData }) {
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-base font-medium focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">{t("person.details")}<BackIcon className="size-5 -rotate-90 group-open:rotate-90" /></summary>
       <div className="grid gap-5 pt-2 pb-6">
         <label className="block text-sm text-muted-foreground">{t("person.every")}
-          <select value={p.every ?? DEFAULT_EVERY} onChange={(e) => save({ every: Number(e.target.value) })} className={fieldClass}>
+          <select value={p.every ?? 0} onChange={(e) => save({ every: Number(e.target.value) })} className={fieldClass}>
             {RHYTHMS.map((d) => <option key={d} value={d}>{t(`every.${d}`)}</option>)}
           </select>
         </label>

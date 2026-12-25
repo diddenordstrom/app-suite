@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
-import { MAX_PICTURES, type Note, type Rules } from "../shared/api";
+import { MAX_PICTURES, type Note, type Rules, TRASH_DAYS, type Trashed } from "../shared/api";
 import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, rulesWithout, taggerFor } from "../shared/rules";
 import { dropInText, isPerson, type Known, renameIn, renameInText, retag, splitTags, tagKey, tagName, uniqueTags, withNames } from "../shared/tags";
 import type { Db } from "./db";
@@ -8,7 +8,7 @@ import { ApiError } from "./http";
 
 const DAY = 86_400_000;
 /** How long a deleted note can be brought back, and how long a recording is kept after its text is written. */
-export const KEEP_DELETED_MS = 30 * DAY;
+export const KEEP_DELETED_MS = TRASH_DAYS * DAY;
 export const KEEP_AUDIO_MS = 7 * DAY;
 /** Tries before giving up on a recording the service answers but cannot handle. */
 export const MAX_ATTEMPTS = 4;
@@ -16,7 +16,7 @@ export const MAX_ATTEMPTS = 4;
 export interface NewNote { text: string; tags: string[]; createdAt: number }
 export interface NewRecording { id: string; mime: string; data: Buffer; tags: string[]; createdAt: number }
 export interface NewPicture { id: string; width: number; height: number; data: Buffer; small: Buffer; tags: string[]; createdAt: number }
-export interface NotePatch { text?: string; /** The text the edit was made on (rules.ts, mergeText). */ base?: string; tags?: string[]; links?: string[] }
+export interface NotePatch { text?: string; /** The text the edit was made on (rules.ts, mergeText). */ base?: string; tags?: string[]; links?: string[]; remindAt?: number | null }
 
 /** Every read and write of notes. All of it takes the user's id, so no route can reach another user's heap. */
 export function createNotes(db: Db) {
@@ -62,9 +62,10 @@ export function createNotes(db: Db) {
     return withNames([...usedTags(userId), ...rows.map((p) => p.tag)], rows.map((p) => ({ ...p, also: JSON.parse(p.also) as string[] })));
   }
 
-  function list(userId: number): Note[] {
-    const rows = db.select().from(notes).where(and(eq(notes.userId, userId), isNull(notes.deletedAt))).orderBy(desc(notes.createdAt), desc(notes.id)).all();
-    const out = new Map(rows.map((r) => [r.id, { id: r.id, text: r.text, tags: [], links: [], recordings: [], pictures: [], createdAt: r.createdAt, updatedAt: r.updatedAt } as Note]));
+  /** The heap, or what is in the bin. */
+  function list(userId: number, bin = false): Note[] {
+    const rows = db.select().from(notes).where(and(eq(notes.userId, userId), bin ? isNotNull(notes.deletedAt) : isNull(notes.deletedAt))).orderBy(desc(notes.createdAt), desc(notes.id)).all();
+    const out = new Map(rows.map((r) => [r.id, { id: r.id, text: r.text, tags: [], links: [], recordings: [], pictures: [], remindAt: r.remindAt, createdAt: r.createdAt, updatedAt: r.updatedAt } as Note]));
     const mine = eq(notes.userId, userId);
     for (const t of db.select({ id: noteTags.noteId, label: noteTags.label }).from(noteTags).innerJoin(notes, eq(notes.id, noteTags.noteId)).where(mine).orderBy(asc(noteTags.position)).all()) out.get(t.id)?.tags.push(t.label);
     for (const r of db.select({ note: recordings.noteId, id: recordings.id, status: recordings.status }).from(recordings).innerJoin(notes, eq(notes.id, recordings.noteId)).where(mine).orderBy(asc(recordings.createdAt)).all())
@@ -181,7 +182,7 @@ export function createNotes(db: Db) {
       const row = rowOf(userId, id);
       const text = patch.text === undefined ? row.text : mergeText(patch.base ?? row.text, patch.text, row.text);
       const tags = patch.tags ?? (text === row.text ? null : retag(tagsOf(id), row.text, text, taggerFor(knownTags(userId), rulesOf(userId))));
-      db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, id)).run();
+      db.update(notes).set({ text, updatedAt: now, ...(patch.remindAt !== undefined && { remindAt: patch.remindAt, remindedAt: null }) }).where(eq(notes.id, id)).run();
       if (tags) setTags(id, tags);
       if (patch.links) setLinks(userId, id, patch.links);
     });
@@ -259,6 +260,22 @@ export function createNotes(db: Db) {
     db.update(recordings).set({ attempts, nextTryAt: now + (refused ? 30_000 * 2 ** attempts : 60_000), ...(attempts >= MAX_ATTEMPTS && { status: "failed" as const }) }).where(eq(recordings.id, id)).run();
   }
 
+  /** What is in the bin, the latest first. */
+  function trash(userId: number): Trashed[] {
+    const when = new Map(db.select({ id: notes.id, at: notes.deletedAt }).from(notes).where(and(eq(notes.userId, userId), isNotNull(notes.deletedAt))).all().map((n) => [n.id, n.at!]));
+    return list(userId, true).map((note) => ({ note, deletedAt: when.get(note.id)! })).sort((a, b) => b.deletedAt - a.deletedAt);
+  }
+  /** For good. */
+  const emptyTrash = (userId: number) => { db.delete(notes).where(and(eq(notes.userId, userId), isNotNull(notes.deletedAt))).run(); };
+
+  /** Notes whose time has come and that nobody has been told of. Marked at once: better one missed than one every minute. */
+  function takeReminders(now: number): { userId: number; id: string; text: string }[] {
+    const due = and(lte(notes.remindAt, now), isNull(notes.remindedAt), isNull(notes.deletedAt));
+    const rows = db.select({ userId: notes.userId, id: notes.id, text: notes.text }).from(notes).where(due).orderBy(asc(notes.remindAt)).all();
+    if (rows.length) db.update(notes).set({ remindedAt: now }).where(due).run();
+    return rows;
+  }
+
   /** Empties the bin and drops recordings whose text has been written for a while. A failed one is never dropped. */
   function cleanup(now: number) {
     db.delete(notes).where(and(isNotNull(notes.deletedAt), lt(notes.deletedAt, now - KEEP_DELETED_MS))).run();
@@ -266,6 +283,6 @@ export function createNotes(db: Db) {
     db.delete(recordings).where(and(eq(recordings.status, "ready"), lt(recordings.transcribedAt, now - KEEP_AUDIO_MS))).run();
   }
 
-  return { list, createText, addPicture, removePicture, picture, renameTag, dropTag, tagMany, addRecording, update, remove, restore, split, audio: recordingOf, retry, nextRecording, transcribed, transcribeFailed, cleanup, rules: rulesOf };
+  return { list, trash, emptyTrash, takeReminders, createText, addPicture, removePicture, picture, renameTag, dropTag, tagMany, addRecording, update, remove, restore, split, audio: recordingOf, retry, nextRecording, transcribed, transcribeFailed, cleanup, rules: rulesOf };
 }
 export type Notes = ReturnType<typeof createNotes>;

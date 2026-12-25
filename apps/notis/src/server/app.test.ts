@@ -6,7 +6,9 @@ import { loadConfig } from "./config";
 import { createDb, type Db } from "./db";
 import { notes as notesTable, users } from "./db/schema";
 import { createNotes, KEEP_AUDIO_MS, KEEP_DELETED_MS, MAX_ATTEMPTS, type Notes } from "./notes";
+import { createReminders } from "./reminders";
 import { createTranscriber } from "./transcriber";
+import type { PushMessage } from "@homelab/server-kit";
 
 let db: Db;
 let notes: Notes;
@@ -341,4 +343,68 @@ it("a tag can be taken away everywhere; the notes and words stay", async () => {
   await write("Karin igen");
   const all = (await (await call("GET", "/notes")).json()) as { people: unknown[]; notes: Note[] };
   expect([all.people, all.notes[0].tags, all.notes[1].text]).toEqual([[], [], "Hej Karin"]);
+});
+
+describe("the bin", () => {
+  const trash = async () => ((await (await call("GET", "/trash")).json()) as { trash: { note: Note; deletedAt: number }[] }).trash;
+  it("holds what was deleted, whole, until it is taken back or emptied", async () => {
+    const [a, b] = [await write("Ett #x"), await write("Två")];
+    await call("DELETE", `/notes/${a}`);
+    clock += 1000;
+    await call("DELETE", `/notes/${b}`);
+    expect(await trash()).toMatchObject([{ note: { id: b } }, { note: { id: a, tags: ["#x"] }, deletedAt: clock - 1000 }]);
+    await call("POST", `/notes/${a}/restore`);
+    await call("DELETE", "/trash");
+    expect(await trash()).toEqual([]);
+    expect((await list()).map((n) => n.id)).toEqual([a]);
+    expect((await call("POST", `/notes/${b}/restore`)).status).toBe(404);
+  });
+  it("is the user's own", async () => {
+    const other = db.insert(users).values({ sub: "other", createdAt: 1 }).returning().get();
+    const theirs = id();
+    notes.createText(other.id, theirs, { text: "x", tags: [], createdAt: 1 }, 1);
+    notes.remove(other.id, theirs, 1);
+    expect(await trash()).toEqual([]);
+    await call("DELETE", "/trash");
+    expect(notes.trash(other.id)).toHaveLength(1);
+  });
+});
+
+describe("reminders", () => {
+  function reminders() {
+    const sent: PushMessage[] = [];
+    const push = { sendTo: async (_: number, m: PushMessage | ((l: "sv" | "en") => PushMessage)) => { sent.push(typeof m === "function" ? m("sv") : m); return { sent: 1, removed: 0, failed: 0 }; } };
+    return { sent, tick: createReminders(notes, push, now).tick };
+  }
+  it("come once, when it is time, and again when moved", async () => {
+    const noteId = await write("Ring **verkstan** #bilen\nFråga om däcken");
+    await call("PATCH", `/notes/${noteId}`, { remindAt: clock + 60_000 });
+    const { sent, tick } = reminders();
+    await tick();
+    expect(sent).toEqual([]);
+    clock += 60_000;
+    await tick();
+    await tick();
+    expect(sent).toEqual([{ title: "Ring verkstan", body: "Fråga om däcken", url: `/lapp/${noteId}`, tag: `notis-${noteId}` }]);
+    expect((await list())[0].remindAt).toBe(clock);
+    await call("PATCH", `/notes/${noteId}`, { text: "Ring verkstan nu" });
+    await tick();
+    await call("PATCH", `/notes/${noteId}`, { remindAt: clock + 1 });
+    clock += 1;
+    await tick();
+    expect(sent).toHaveLength(2);
+  });
+  it("say what is left on a list, and nothing about deleted or done ones", async () => {
+    const listId = await write("Handla\n- [x] Ost\n- [ ] Mjölk\n- [ ] Bröd");
+    const gone = await write("Borta");
+    const done = await write("Klar");
+    for (const n of [listId, gone, done]) await call("PATCH", `/notes/${n}`, { remindAt: clock + 5 });
+    await call("DELETE", `/notes/${gone}`);
+    await call("PATCH", `/notes/${done}`, { remindAt: null });
+    clock += 10;
+    const { sent, tick } = reminders();
+    await tick();
+    expect(sent.map((m) => [m.title, m.body])).toEqual([["Handla", "Mjölk, Bröd"]]);
+    expect((await call("PATCH", `/notes/${done}`, { remindAt: "snart" })).status).toBe(400);
+  });
 });

@@ -19,6 +19,8 @@ export interface Note {
   /** The sounds that are still kept (for a while after their text is written). */
   recordings: Recording[];
   pictures: Picture[];
+  /** When to be told of it; null = never. It stays on the heap's front until it is done. */
+  remindAt: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -48,7 +50,7 @@ export interface Day { id: string; label: string; /** "YYYY-MM-DD" */ date: stri
 /** What the user has written down about someone they have an "@" tag for. */
 export interface Person {
   tag: string;
-  /** Days between contacts; null = the usual (people.ts), 0 = no suggestions. */
+  /** Days between contacts; null = not asked yet, 0 = no. Neither gives suggestions because it has been a while. */
   every: number | null;
   /** "YYYY-MM-DD". */
   birthday: string | null;
@@ -68,6 +70,10 @@ export interface Person {
 export type PersonPatch = Partial<Omit<Person, "tag" | "addedAt">>;
 
 export interface NotesResponse { notes: Note[]; people: Person[]; rules: Rules }
+
+/** A deleted note and when it was; it can be taken back until it is removed for good. */
+export interface Trashed { note: Note; deletedAt: number }
+export const TRASH_DAYS = 30;
 
 /** When the weekly nudge comes, and what a connected assistant may see. */
 export interface Prefs {

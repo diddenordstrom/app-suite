@@ -16,8 +16,11 @@ export const notes = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
     /** Taken away but possible to bring back; removed for good after a while (cleanup.ts). */
     deletedAt: integer("deleted_at"),
+    remindAt: integer("remind_at"),
+    /** When the push for `remindAt` went out, so it goes once. */
+    remindedAt: integer("reminded_at"),
   },
-  (t) => [index("notes_user_created").on(t.userId, t.createdAt)],
+  (t) => [index("notes_remind").on(t.remindAt), index("notes_user_created").on(t.userId, t.createdAt)],
 );
 
 /** Which notes a tag shows. `key` is the folded spelling (shared/tags.ts), `label` what is shown. */

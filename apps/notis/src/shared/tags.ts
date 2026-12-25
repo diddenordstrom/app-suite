@@ -49,6 +49,8 @@ function mentions(text: string, name: string, person: boolean): boolean {
 
 /** What looks like a tag: not in an address or a package name ("a@b.se", "@types/node"). */
 const TAG = /(?<![\p{L}\p{N}_&/])[@#][\p{L}\p{N}_][\p{L}\p{N}_-]*(?![\p{L}\p{N}_-]|\/\p{L})/u;
+/** A person written with a last name: "@Bo Holm". The second word needs its capital. */
+const FULL = /(?<![\p{L}\p{N}_&/])@\p{Lu}[\p{L}-]* \p{Lu}\p{Ll}[\p{L}-]*(?![\p{L}\p{N}_-])/u;
 /** "#12" is a number and "#1f1b26" a colour. */
 const isTag = (s: string) => !/^#(?:\d+|[\da-f]{6}|[\da-f]{8}|(?=.*\d)[\da-f]{3,4})$/i.test(s);
 /** Markdown's code says nothing about where a note belongs. */
@@ -104,6 +106,14 @@ export function findTags(text: string, known: readonly Known[]): string[] {
   for (const [name, who] of first) spelling.set(`@${name}`, who.length === 1 ? who[0].tag : null);
   for (const c of all) for (const n of c.names.slice(1)) if (!families.has(fold(n))) spelling.set(tagKey(`@${n}`), c.tag);
   for (const c of all) spelling.set(tagKey(c.tag), c.tag);
+  // "@Bo Holm", written the first time, is one person and not "@Bo", unless he is @Bo already.
+  const givenTag = new Set(all.flatMap((c) => c.names.map((n) => tagKey(`@${n}`))));
+  said = said.replace(new RegExp(FULL, "gu"), (it) => {
+    const [one, ...rest] = it.split(" ");
+    if (givenTag.has(tagKey(one))) return it;
+    written.push([one, ...rest].join(" "));
+    return " ";
+  });
   for (const m of said.matchAll(new RegExp(TAG, "gu"))) {
     const tag = isTag(m[0]) ? parseTag(m[0]) : null;
     if (tag) written.push(...[spelling.has(tagKey(tag)) ? spelling.get(tagKey(tag))! : tag].filter(Boolean));
@@ -187,7 +197,7 @@ export function splitTags(tags: readonly string[], pieces: readonly string[], ta
 
 /** The text cut at its tags, so they can be shown in their colour. */
 export function markTags(text: string): { text: string; tag: boolean }[] {
-  return text.split(new RegExp(`(${TAG.source})`, "u")).filter(Boolean).map((t) => ({ text: t, tag: TAG.test(t) && /^[@#]/.test(t) && isTag(t) }));
+  return text.split(new RegExp(`(${FULL.source}|${TAG.source})`, "u")).filter(Boolean).map((t) => ({ text: t, tag: /^[@#]/.test(t) && TAG.test(t) && isTag(t) }));
 }
 /** The tags that can't already be read in the text. */
 export function tagsNotIn(text: string, tags: readonly string[]): string[] {

@@ -8,7 +8,7 @@ import { newPerson } from "../shared/people";
 import { exportFiles } from "./export";
 import { zip } from "./zip";
 
-const note = (text: string, tags: string[] = []): Note => ({ id: text, text, tags, links: [], recordings: [], pictures: [], createdAt: new Date(2027, 0, 5, 9, 7).getTime(), updatedAt: 0 });
+const note = (text: string, tags: string[] = []): Note => ({ id: text, text, tags, links: [], recordings: [], pictures: [], remindAt: null, createdAt: new Date(2027, 0, 5, 9, 7).getTime(), updatedAt: 0 });
 const files = (notes: Note[], people: Person[] = []) => [...exportFiles(notes, people, new Date(), (n, p) => Buffer.from(`${n}/${p}`))].map((f) => ({ name: f.name, content: f.content().toString() }));
 
 describe("export", () => {

@@ -57,6 +57,7 @@ it("a family is found by its last name, without those outside it", async () => {
 });
 
 describe("the weekly nudge", () => {
+  beforeEach(async () => { await call("PUT", "/people/@Karin", { every: 90 }); });
   function nudge() {
     const sent: PushMessage[] = [];
     const push = { subscribedUsers: () => [1], sendTo: async (_: number, m: PushMessage | ((l: "sv" | "en") => PushMessage)) => { sent.push(typeof m === "function" ? m("sv") : m); return { sent: 1, removed: 0, failed: 0 }; } };

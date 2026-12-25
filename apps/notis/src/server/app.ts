@@ -108,7 +108,7 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
   api.route("/auth", auth.routes());
 
   api.use("/notes/*", auth.requireUser);
-  for (const path of ["/export", "/tags/*", "/people/*", "/prefs", "/rules", "/push/*", "/mcp/*"]) api.use(path, auth.requireUser);
+  for (const path of ["/export", "/trash", "/tags/*", "/people/*", "/prefs", "/rules", "/push/*", "/mcp/*"]) api.use(path, auth.requireUser);
   const json = bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: "too large" }, 413) });
   const body = async (c: { req: { json(): Promise<unknown> } }) => readObject(await c.req.json().catch(() => null));
 
@@ -116,6 +116,9 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
     const userId = c.get("user").id;
     return c.json({ notes: notes.list(userId), people: people.list(userId), rules: notes.rules(userId) } satisfies NotesResponse);
   });
+
+  api.get("/trash", (c) => c.json({ trash: notes.trash(c.get("user").id) }));
+  api.delete("/trash", (c) => { notes.emptyTrash(c.get("user").id); return c.json({ ok: true }); });
 
   api.put("/notes/:id", json, async (c) => {
     const b = await body(c);
@@ -203,6 +206,7 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
       ...(typeof b.base === "string" ? { base: b.base } : {}),
       ...(b.tags === undefined ? {} : { tags: readTags(b.tags) }),
       ...(b.links === undefined ? {} : { links: readLinks(b.links) }),
+      ...(b.remindAt === undefined ? {} : { remindAt: time(b.remindAt) }),
     }, now());
     return c.json({ ok: true });
   });

@@ -64,6 +64,14 @@ describe("full names", () => {
     expect(findTags("Middag hos Anderssons", alone)).toEqual([]);
     expect(findTags("Nils ringde", alone)).toEqual(["@Nils Andersson"]);
   });
+  it("written with a last name the first time is one new person", () => {
+    expect(findTags("Pratade med @Bo Holm i dag", ["@Eva Holm"])).toEqual(["@Bo Holm"]);
+    expect(findTags("Pratade med @Sven Nilsson", one)).toEqual(["@Sven Nilsson"]);
+    expect(findTags("Fikade med @Bo Holm", ["@Bo"])).toEqual(["@Bo"]);
+    expect(findTags("Fikade med @Bo och Eva", [])).toEqual(["@Bo"]);
+    expect(markTags("Hej @Bo Holm nu").filter((p) => p.tag).map((p) => p.text)).toEqual(["@Bo Holm"]);
+    expect(tagsNotIn("Hej @Bo Holm", ["@Bo Holm", "#x"])).toEqual(["#x"]);
+  });
   it("a first name two share is a question", () => {
     expect(findTags("Sven ringde, och @Sven igen", two)).toEqual([]);
     expect(sharedNames("Sven ringde", two)).toEqual(["@Sven Andersson", "@Sven Nilsson"]);

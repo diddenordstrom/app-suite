@@ -22,6 +22,7 @@ An app for remembering things about people and everyday life, and for ideas: say
 - **Notes are Markdown.** An open note is shown as print, and is the Markdown itself from the moment it is tapped until it is left, with the caret where the tap was. Still one view: plain text looks the same either way. A row of buttons (heading, bold, bullets, checklist, quote) is one tap away for those who don't remember the marks. No rich-text editor: the text stays readable in any program, and documents that are Markdown already can be pasted as they are.
 - Rendered with react-markdown: HTML in a note is shown as text, and a picture from another site becomes a link, since loading it would tell that site the note was read. Tags in code, colours and package names are not tags.
 - **Pictures** are attached to a note, not placed in its text, so the text stays clean. The phone makes them small (1800 px, a few hundred kB) and draws them anew, which also leaves out where they were taken. They are in the database like the recordings, so backup and offline work the same way; the export writes them as files.
+- **The row of tags** has the eight subjects most in use lately and a sheet with all of them. People are not in it: they have their own tab, and searching the heap finds people and tags before notes. A person shows in the row only while the heap is filtered on them.
 - **Renaming a tag** changes it on notes, in what is written and in the user's own rules. A name that is taken joins the two, after saying so. A person keeps their details, and the old name still finds them. **Removing a tag** takes it from every note and rule, with an undo; the notes and the written word stay, a person's details go.
 
 ## Rules for tags and links
@@ -41,8 +42,14 @@ The rules are the user's, on their own page, and run the same on the phone and o
 - **Days.** Besides the birthday, any day with the user's own word for it ("Bröllopsdag"), yearly or once. They are suggested from ten days before, and pushed a week ahead and on the day, like birthdays.
 - **Other names.** "Pappa", "farsan" or "min tjej" find the same person. An everyday word in lower case does not count when it is someone else's: after "hans", "din", a name ("Lisas pappa") or a person ("grannens pappa"). A word with a capital is taken as a name, so "Lars Karin" is still Karin.
 - **Older notes** that mention a name just added are shown in a sheet, all ticked, and get the tag in one go. They are never tagged without asking, since a tag taken off by hand looks the same as one that was never there.
-- **One suggestion at a time:** a birthday, something that was to happen and now has ("börjar i mars", read by [`when.ts`](../../apps/notis/src/shared/when.ts)), or that it has been a while (three months unless something else is chosen). It quotes the user's own words from last time.
+- **"Vill du hålla kontakten?"** is asked once on each person's page, and until it is answered nobody is suggested for having been quiet. With sixty people and a rhythm for all, there would be a suggestion every day. Those there before the question kept the three months they had.
+- **One suggestion at a time:** a birthday, something that was to happen and now has ("börjar i mars", read by [`when.ts`](../../apps/notis/src/shared/when.ts)), or that it has been a while (only for those the user wants to keep in touch with). It quotes the user's own words from last time.
 - **Ignoring it costs nothing:** nothing turns red, "Inte nu" waits two weeks, and there are no points or streaks on people. A push comes once a week and for birthdays and other days, if turned on.
+
+## Reminders and the bin
+
+- **A note can remind.** What its text says is offered first ("på måndag kl 15", "om en timme"; [`remind.ts`](../../apps/notis/src/shared/remind.ts)), read on the phone so that it is the user's own clock. It is never set by itself. When the time comes there is a push, and the note stays on the heap's front until it is done or put off, so nothing depends on the push. No repeats: chores that come back suit the phone's own reminders.
+- **Deleted notes** are in a bin for 30 days, reached from Settings. Emptying it is the one thing that asks first, since it can't be undone.
 
 ## Lists
 

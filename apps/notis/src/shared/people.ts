@@ -10,8 +10,6 @@ import { addDays, daysBetween, localDay, nextDate, whenIn } from "./when";
  * calm suggestion at a time: nothing turns red, and "not now" is always an answer (docs/decisions/notis.md).
  */
 
-/** Days between contacts when nothing is chosen. 0 = never suggest. */
-export const DEFAULT_EVERY = 90;
 export const RHYTHMS = [7, 30, 60, 90, 182, 365, 0] as const;
 /** Presents are tagged with this. */
 export const GIFTS = "#klappar";
@@ -149,7 +147,8 @@ export function suggestions(notes: readonly Note[], people: readonly Person[], {
   const today = localDay(now, timeZone);
   const out: { s: Suggestion; weight: number }[] = [];
   for (const p of everyone(notes, people)) {
-    const every = p.every ?? DEFAULT_EVERY;
+    // Only those the user has said they want to keep in touch with; most names are just names.
+    const every = p.every ?? 0;
     const about = notesAbout(notes, p);
     const last = lastContact(p, about);
     const since = last === null ? null : daysBetween(localDay(last, timeZone), today);

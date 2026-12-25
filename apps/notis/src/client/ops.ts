@@ -10,7 +10,7 @@ import { dropInText, type Known, renameIn, renameInText, retag, splitTags, tagKe
 export type Op =
   | { kind: "text"; id: string; text: string; tags: string[]; createdAt: number }
   | { kind: "voice"; id: string; rec: string; tags: string[]; createdAt: number; mime: string; data: ArrayBuffer }
-  | { kind: "update"; id: string; text?: string; /** The text the edit was made on. */ base?: string; tags?: string[]; links?: string[] }
+  | { kind: "update"; id: string; text?: string; /** The text the edit was made on. */ base?: string; tags?: string[]; links?: string[]; remindAt?: number | null }
   | { kind: "split"; id: string; pieces: { id: string; text: string }[] }
   | { kind: "remove"; id: string }
   | { kind: "restore"; note: Note }
@@ -80,7 +80,7 @@ function applyToNotes(world: World, op: Exclude<Op, { kind: "person" | "forget" 
   const tagger = taggerFor(known, rules);
   const change = (id: string, f: (n: Note) => Note) => notes.map((n) => (n.id === id ? f(n) : n));
   const add = (n: Note) => (notes.some((x) => x.id === n.id) ? [...notes] : withLinks(byNewest([...notes, n]), n.id, n.links));
-  const blank = { text: "", links: [], recordings: [], pictures: [] };
+  const blank = { text: "", links: [], recordings: [], pictures: [], remindAt: null };
   switch (op.kind) {
     case "text": {
       const text = polish(op.text, known, rules);
@@ -104,7 +104,7 @@ function applyToNotes(world: World, op: Exclude<Op, { kind: "person" | "forget" 
     case "update": {
       const next = change(op.id, (n) => {
         const text = op.text === undefined ? n.text : mergeText(op.base ?? n.text, op.text, n.text);
-        return { ...n, text, tags: op.tags ?? (text === n.text ? n.tags : retag(n.tags, n.text, text, tagger)) };
+        return { ...n, text, ...(op.remindAt !== undefined && { remindAt: op.remindAt }), tags: op.tags ?? (text === n.text ? n.tags : retag(n.tags, n.text, text, tagger)) };
       });
       return op.links ? withLinks(next, op.id, op.links) : next;
     }
@@ -112,7 +112,7 @@ function applyToNotes(world: World, op: Exclude<Op, { kind: "person" | "forget" 
       const n = notes.find((x) => x.id === op.id);
       if (!n) return [...notes];
       const tags = splitTags(n.tags, op.pieces.map((p) => p.text), tagger);
-      const pieces = op.pieces.map((p, i): Note => ({ ...n, id: p.id, text: p.text, tags: tags[i], ...(i > 0 && { links: [], recordings: [], pictures: [] }), createdAt: n.createdAt - i }));
+      const pieces = op.pieces.map((p, i): Note => ({ ...n, id: p.id, text: p.text, tags: tags[i], ...(i > 0 && { links: [], recordings: [], pictures: [], remindAt: null }), createdAt: n.createdAt - i }));
       const ids = new Set(pieces.map((p) => p.id));
       const all = byNewest([...notes.filter((x) => !ids.has(x.id)), ...pieces]);
       return withLinks(all, op.id, [...n.links, ...op.pieces.slice(1).map((p) => p.id)]);
