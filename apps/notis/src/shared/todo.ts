@@ -1,4 +1,4 @@
-import type { Project, Rules } from "./api";
+import { DIARY, type Project, type Rules } from "./api";
 import { type Item, type List, listText } from "./list";
 import { isPerson, tagKey, tagName } from "./tags";
 
@@ -46,11 +46,9 @@ function rowsIn(text: string): Item[] {
 export function todoIn(text: string, rules: Pick<Rules, "projects">, tags: readonly string[], spoken: boolean): { project: Project | null; items: Item[] } | null {
   const head = HEAD.exec(text);
   if (!head) return null;
-  // From a project's page it is for that project; a note for the diary or about a person stays one.
-  const own = tags.map((x) => rules.projects.find((p) => tagKey(p.tag) === tagKey(x)));
-  if (own.some((p) => !p)) return null;
   let rest = text.slice(head[0].length);
-  let project = own[0] ?? null;
+  // From a project's page it is for that project.
+  let project = rules.projects.find((p) => tags.some((x) => tagKey(x) === tagKey(p.tag))) ?? null;
   for (const p of [...rules.projects].sort((a, b) => b.tag.length - a.tag.length)) {
     const named = new RegExp(`^(?:(?:på|för|i|med|till|on|for|in)\\s+)?(?:${escape(p.tag)}|${escape(words(p.tag))})(?![\\p{L}\\p{N}-])`, "iu").exec(rest);
     if (!named) continue;
@@ -66,11 +64,11 @@ export function todoIn(text: string, rules: Pick<Rules, "projects">, tags: reado
 
 /**
  * Something to tell is a story, commas and all: said, it is one row however long it is; written, one row for each line.
- * Null when the text is a note like any other; so is one that is said on somebody's page, in the diary or on a project.
+ * Null when the text is a note like any other.
  */
-function talkIn(text: string, tags: readonly string[], spoken: boolean): Item[] | null {
+function talkIn(text: string, spoken: boolean): Item[] | null {
   const head = TALK.exec(text);
-  if (!head || tags.length) return null;
+  if (!head) return null;
   const rest = text.slice(head[0].length);
   const mark = MARK.exec(rest);
   if (!mark && !spoken) return null;
@@ -79,12 +77,20 @@ function talkIn(text: string, tags: readonly string[], spoken: boolean): Item[] 
   return rows.length ? rows.map(item) : null;
 }
 
-/** The list a new note is rows for, if it says so at its start. */
+/**
+ * The list a note is rows for, if it says so at its start: also when it is written on somebody's page, whose tag then
+ * goes along unless the row names them. Only the diary keeps what is told to it.
+ */
 export function rowsFor(text: string, rules: Pick<Rules, "projects">, tags: readonly string[], spoken: boolean): { place: Place; items: Item[] } | null {
-  const talk = talkIn(text, tags, spoken);
-  if (talk) return { place: "talk", items: talk };
-  const todo = todoIn(text, rules, tags, spoken);
-  return todo && { place: todo.project, items: todo.items };
+  if (tags.some((x) => tagKey(x) === tagKey(DIARY))) return null;
+  const talk = talkIn(text, spoken);
+  const todo = talk ? null : todoIn(text, rules, tags, spoken);
+  if (!talk && !todo) return null;
+  const place = talk ? "talk" : todo!.project;
+  const fold = (s: string) => s.toLocaleLowerCase("sv");
+  const about = tags.filter((x) => !todo?.project || tagKey(x) !== tagKey(todo.project.tag));
+  const items = (talk ?? todo!.items).map((i) => ({ ...i, text: [i.text, ...about.filter((x) => !fold(i.text).includes(fold(words(x))))].join(" ") }));
+  return { place, items };
 }
 
 /** The note that holds a place's list; null until there is one. */

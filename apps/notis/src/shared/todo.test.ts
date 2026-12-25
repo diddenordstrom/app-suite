@@ -24,7 +24,7 @@ describe("todoIn", () => {
   });
   it("goes to the project it is said on, and leaves the diary alone", () => {
     expect(rows("Att göra: mät räcket", true, ["#altanen"])).toEqual(["#altanen", "Mät räcket"]);
-    expect(rows("Att göra: mät räcket", true, ["#dagbok"])).toBeNull();
+    expect(rowsFor("Att göra: mät räcket", { projects }, ["#dagbok"], true)).toBeNull();
   });
 });
 
@@ -42,5 +42,10 @@ describe("rowsFor", () => {
     expect(talk("Prata om:\n- katten, den i koppel\n- fyrvaktarna", false)).toEqual(["talk", "Katten, den i koppel", "Fyrvaktarna"]);
   });
   it.each(["Vi måste prata om semestern", "Prata om", "Prata om.", "Prata omkull någon"])("a note like any other: %s", (text) => expect(talk(text)).toBeNull());
-  it("leaves the diary and people's pages alone", () => { for (const tag of ["#dagbok", "@Karin", "#altanen"]) expect(talk("Prata om: båten", true, [tag])).toBeNull(); });
+  it("counts on somebody's page too, and remembers whose it was", () => {
+    expect(talk("Prata om: Karin drack ur fel glas.", false, ["@Karin"])).toEqual(["talk", "Karin drack ur fel glas"]);
+    expect(talk("Prata om: båten", true, ["@Karin"])).toEqual(["talk", "Båten @Karin"]);
+    expect(talk("Att göra: köp present", false, ["@Karin"])).toEqual([null, "Köp present @Karin"]);
+  });
+  it("leaves the diary alone", () => expect(talk("Prata om: båten", true, ["#dagbok"])).toBeNull());
 });

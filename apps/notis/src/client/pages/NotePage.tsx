@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { rowsFor } from "@/shared/todo";
 import { DIARY, MAX_TEXT } from "@/shared/api";
 import { lineOf, parseList } from "@/shared/list";
 import { continueList, type Edit, toggleBox } from "@/shared/markdown";
@@ -20,7 +21,7 @@ import { useKeyboard } from "../components/useKeyboard";
 import { dayLabel } from "../format";
 import { t, tn } from "../i18n";
 import { shrink } from "../pictures";
-import { latestPlace, placeName, placePath, takeRows } from "../lists";
+import { latestPlace, moveToList, placeName, placePath, takeRows } from "../lists";
 import type { Recording } from "../recorder";
 import { act, offerUndo, useStore } from "../store";
 import { cn, Dialog, DialogActions, ErrorText } from "../ui";
@@ -164,6 +165,7 @@ function OpenNote({ id: given }: { id: string | null }) {
   };
   // Splitting is for what was said in one breath, not for a document.
   const sentences = list || text.length > 1500 || /^(?:#{1,6} |[-*+] |\||```|> )/m.test(text) ? [] : splitSentences(text);
+  const belongs = given && note && !list && !note.pictures.length ? rowsFor(text, rules, note.tags, false) : null;
   const reading = !writing && !!text.trim();
   const size = text.length > 600 ? "text-xl leading-8" : "text-2xl leading-8";
   // Speaking into an empty note: the whole page is for that.
@@ -211,7 +213,8 @@ function OpenNote({ id: given }: { id: string | null }) {
         {recording && tag && tagKey(tag) === tagKey(DIARY) && <Questions />}
         {state && <p role="status" className="mt-1 font-display text-xl text-muted-foreground italic">{state}</p>}
 
-        {note && given && <div className="mt-8 border-t border-border pt-5"><Filing note={note} before={save} /></div>}
+        {belongs && <button type="button" className={cn(textButton, "mt-4 min-h-13 w-full border-t border-border font-semibold")} onClick={() => { save(); gone.current = true; moveToList(note!, text.trim()); leave(); }}>{t("todo.move", { list: placeName(belongs.place) })}</button>}
+        {note && given && <div className={cn("border-t border-border pt-5", !belongs && "mt-8")}><Filing note={note} before={save} /></div>}
         {note && given && note.recordings.length > 0 && !unsent.has(id) && (
           <section className="mt-6">
             <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{t("note.listen")}</h2>
