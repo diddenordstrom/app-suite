@@ -6,7 +6,7 @@ import type { Db } from "./db";
 import { people, prefs } from "./db/schema";
 
 /** Sunday at five: the week is over and there is time to call. */
-export const DEFAULT_PREFS: Prefs = { nudgeDay: 0, nudgeTime: "17:00", timeZone: "Europe/Stockholm", sharePeople: false };
+export const DEFAULT_PREFS: Prefs = { nudgeDay: 0, nudgeTime: "17:00", diaryTime: null, timeZone: "Europe/Stockholm", sharePeople: false };
 
 /** Details about people, and the user's settings. */
 export function createPeople(db: Db) {
@@ -35,7 +35,7 @@ export function createPeople(db: Db) {
   const row = (userId: number) => db.select().from(prefs).where(eq(prefs.userId, userId)).get();
   function prefsOf(userId: number): Prefs {
     const p = row(userId);
-    return p ? { nudgeDay: p.nudgeDay, nudgeTime: p.nudgeTime, timeZone: p.timeZone, sharePeople: p.sharePeople } : DEFAULT_PREFS;
+    return p ? { nudgeDay: p.nudgeDay, nudgeTime: p.nudgeTime, diaryTime: p.diaryTime, timeZone: p.timeZone, sharePeople: p.sharePeople } : DEFAULT_PREFS;
   }
   function savePrefs(userId: number, patch: Partial<Prefs>) {
     const v = { ...prefsOf(userId), ...patch };
@@ -49,7 +49,11 @@ export function createPeople(db: Db) {
   function setNudged(userId: number, day: string) {
     db.insert(prefs).values({ userId, ...prefsOf(userId), nudgedOn: day }).onConflictDoUpdate({ target: prefs.userId, set: { nudgedOn: day } }).run();
   }
+  const diaryOn = (userId: number) => row(userId)?.diaryOn ?? null;
+  function setDiaryOn(userId: number, day: string | null) {
+    db.insert(prefs).values({ userId, ...prefsOf(userId), diaryOn: day }).onConflictDoUpdate({ target: prefs.userId, set: { diaryOn: day } }).run();
+  }
 
-  return { list, save, remove, rename, prefs: prefsOf, savePrefs, saveRules, nudgedOn, setNudged };
+  return { diaryOn, setDiaryOn, list, save, remove, rename, prefs: prefsOf, savePrefs, saveRules, nudgedOn, setNudged };
 }
 export type People = ReturnType<typeof createPeople>;

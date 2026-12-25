@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-25 · decision · Notis: a question for the diary ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: a town, not an address ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: room for sixty people, reminders and a bin ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: what people are called, families and days ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-24 · decision · Notis: one view, visible rules, people, lists, links and MCP ([log/2026-12.md](log/2026-12.md))
 - 2026-12-24 · decision · Notis: one heap of tagged notes, spoken or written ([log/2026-12.md](log/2026-12.md))
 - 2026-12-23 · decision · Fartlek: "Kopiera veckan" ([log/2026-12.md](log/2026-12.md))
-- 2026-12-23 · decision · Fartlek: equipment for every sport, with parts on a bike ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

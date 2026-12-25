@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { createAuth, createMcp, createOAuth, parseTime, type AuthEnv, type Push } from "@homelab/server-kit";
+import { createAuth, createMcp, createOAuth, dailyDue, parseTime, type AuthEnv, type Push } from "@homelab/server-kit";
 import { MAX_AUDIO_BYTES, MAX_DAYS, MAX_LINKS, MAX_PICTURE_BYTES, MAX_MANY, MAX_RULES, MAX_TAGS, MAX_TEXT, type Mode, type NotesResponse, type PersonPatch, type Prefs, type Rules } from "../shared/api";
 import { isPerson, parseTag, uniqueTags } from "../shared/tags";
 import type { Config } from "./config";
@@ -88,6 +88,7 @@ function readPrefs(b: Record<string, unknown>): Partial<Prefs> {
   const p: Partial<Prefs> = {};
   if (b.nudgeDay !== undefined) { if (b.nudgeDay !== null && ![0, 1, 2, 3, 4, 5, 6].includes(b.nudgeDay as number)) throw bad("bad day"); p.nudgeDay = b.nudgeDay as number | null; }
   if (b.nudgeTime !== undefined) { const t = parseTime(b.nudgeTime); if (!t) throw bad("bad time"); p.nudgeTime = t; }
+  if (b.diaryTime !== undefined) { const t = b.diaryTime === null ? null : parseTime(b.diaryTime); if (b.diaryTime !== null && !t) throw bad("bad time"); p.diaryTime = t; }
   if (b.timeZone !== undefined) { try { new Intl.DateTimeFormat("sv", { timeZone: short(b.timeZone) }); } catch { throw bad("bad time zone"); } p.timeZone = short(b.timeZone); }
   if (b.sharePeople !== undefined) { if (typeof b.sharePeople !== "boolean") throw bad("bad choice"); p.sharePeople = b.sharePeople; }
   return p;
@@ -230,7 +231,18 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
   });
   api.delete("/people/:tag", (c) => { people.remove(c.get("user").id, c.req.param("tag")); return c.json({ ok: true }); });
   api.get("/prefs", (c) => c.json(people.prefs(c.get("user").id)));
-  api.patch("/prefs", json, async (c) => { people.savePrefs(c.get("user").id, readPrefs(await body(c))); return c.json(people.prefs(c.get("user").id)); });
+  api.patch("/prefs", json, async (c) => {
+    const userId = c.get("user").id;
+    const patch = readPrefs(await body(c));
+    people.savePrefs(userId, patch);
+    const saved = people.prefs(userId);
+    if (patch.diaryTime !== undefined) {
+      // A time that has passed today starts tomorrow, instead of asking the moment it is picked.
+      const { due, date } = dailyDue(new Date(now()), saved.timeZone, saved.diaryTime, null);
+      people.setDiaryOn(userId, due ? date : null);
+    }
+    return c.json(saved);
+  });
   api.put("/rules", json, async (c) => { people.saveRules(c.get("user").id, readRules(await body(c))); return c.json({ ok: true }); });
   if (push) api.route("/", push.routes());
 

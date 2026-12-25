@@ -75,12 +75,17 @@ export interface NotesResponse { notes: Note[]; people: Person[]; rules: Rules }
 export interface Trashed { note: Note; deletedAt: number }
 export const TRASH_DAYS = 30;
 
-/** When the weekly nudge comes, and what a connected assistant may see. */
+/** What makes a note one for the diary. */
+export const DIARY = "#dagbok";
+
+/** When the weekly nudge and the diary question come, and what a connected assistant may see. */
 export interface Prefs {
   /** 0 = Sunday; null = no nudges. */
   nudgeDay: number | null;
   /** "HH:MM" */
   nudgeTime: string;
+  /** "HH:MM" to be asked for today's note; null = never. */
+  diaryTime: string | null;
   timeZone: string;
   /** Whether an assistant connected over MCP also sees notes about people. */
   sharePeople: boolean;

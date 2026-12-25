@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { MAX_TEXT } from "@/shared/api";
+import { DIARY, MAX_TEXT } from "@/shared/api";
 import { lineOf, parseList } from "@/shared/list";
 import { continueList, type Edit, toggleBox } from "@/shared/markdown";
 import { mergeText } from "@/shared/rules";
-import { parseTag, splitSentences } from "@/shared/tags";
+import { parseTag, splitSentences, tagKey } from "@/shared/tags";
 import { audioUrl } from "../api";
 import { Filing } from "../components/Filing";
 import { FormatRow } from "../components/FormatRow";
@@ -183,7 +183,7 @@ function OpenNote({ id: given }: { id: string | null }) {
               <label className="grid pt-4 *:[grid-area:1/1]">
                 <span className="sr-only">{t("note.text")}</span>
                 <span aria-hidden="true" className="invisible min-h-24 whitespace-pre-wrap wrap-break-word">{text + " "}</span>
-                <textarea ref={area} autoFocus={writing} value={text} maxLength={MAX_TEXT} placeholder={recording || state || note?.pictures.length ? "" : t("note.placeholder")}
+                <textarea ref={area} autoFocus={writing} value={text} maxLength={MAX_TEXT} placeholder={recording || state || note?.pictures.length ? "" : t(tag && tagKey(tag) === tagKey(DIARY) ? "note.diary" : "note.placeholder")}
                   onChange={(e) => change(e.target.value)} onFocus={() => setWriting(true)} onBlur={() => setWriting(false)}
                   onKeyDown={(e) => {
                     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.currentTarget.selectionStart !== e.currentTarget.selectionEnd) return;

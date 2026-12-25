@@ -116,4 +116,8 @@ export const prefs = sqliteTable("prefs", {
   rules: text("rules"),
   /** The local date the nudge was last looked at, so it goes out once a day at most. */
   nudgedOn: text("nudged_on"),
+  /** When to be asked for today's diary note; null = never. */
+  diaryTime: text("diary_time"),
+  /** The local date that was last looked at. */
+  diaryOn: text("diary_on"),
 });
