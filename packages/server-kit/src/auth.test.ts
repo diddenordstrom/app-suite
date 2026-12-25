@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { Hono } from "hono";
 import { setSignedCookie } from "hono/cookie";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { authTables, createAuth, groupsFromClaim, loadAuthConfig, safeReturnTo, type AuthConfig, type AuthEnv } from "./auth";
 
 const DEFAULTS = { databasePath: "/data/app.db", publicUrl: "http://localhost:5173" };
@@ -124,3 +124,29 @@ describe("admin group", () => {
   });
 });
 
+
+describe("a new sign-in", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  /** Goes to the provider and back; its answer says when the user last proved who they are. */
+  async function signIn(query: string, authTime: (now: number) => number | undefined) {
+    const part = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
+    vi.stubGlobal("fetch", async (input: string | URL | Request) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.pathname.includes(".well-known")) return Response.json({ issuer: "https://i", authorization_endpoint: "https://i/authorize", token_endpoint: "https://i/token", id_token_signing_alg_values_supported: ["RS256"] });
+      const s = Math.floor(Date.now() / 1000);
+      const token = `${part({ alg: "RS256" })}.${part({ iss: "https://i", aud: "c", sub: "alice", iat: s, exp: s + 60, groups: [], auth_time: authTime(s) })}.${part("x")}`;
+      return Response.json({ access_token: "a", token_type: "bearer", id_token: token });
+    });
+    const { app } = setup(loadAuthConfig(OIDC, DEFAULTS));
+    const out = await app.request(`/api/auth/login?returnTo=${encodeURIComponent("/lapp/1?olast=x")}${query}`);
+    const to = new URL(out.headers.get("location")!);
+    const back = await app.request(`/api/auth/callback?code=1&state=${to.searchParams.get("state")}`, { headers: { cookie: out.headers.get("set-cookie")!.split(";")[0] } });
+    return { prompt: to.searchParams.get("prompt"), location: back.headers.get("location") };
+  }
+  it("is asked for, and only one made now goes back to where the lock waits", async () => {
+    expect(await signIn("&fresh=1", (s) => s)).toEqual({ prompt: "login", location: "/lapp/1?olast=x" });
+    expect(await signIn("&fresh=1", (s) => s - 3600)).toEqual({ prompt: "login", location: "/?inte-ny" });
+    expect(await signIn("&fresh=1", () => undefined)).toEqual({ prompt: "login", location: "/?inte-ny" });
+  });
+  it("is not needed otherwise", async () => expect(await signIn("", (s) => s - 3600)).toEqual({ prompt: null, location: "/lapp/1?olast=x" }));
+});

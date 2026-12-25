@@ -56,3 +56,8 @@ export function whenIn(text: string, said: string, exact = false): string | null
   if (!exact) for (const [re, monthDay] of SEASONS) if (word(re.source)) found.push(nextDate(monthDay, addDays(said, 1)));
   return found.sort()[0] ?? null;
 }
+
+/** Whether one has been away too long. Not knowing since when, or a clock that has gone back, counts as too long. */
+export function awayTooLong(minutes: number, since: number | null, now: number): boolean {
+  return since === null || !Number.isFinite(since) || now < since || now - since >= minutes * 60_000;
+}

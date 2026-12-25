@@ -1,7 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Spinner } from "./ui";
+import { LockScreen } from "./components/LockScreen";
 import { Notices } from "./components/Notices";
+import { useLock } from "./lock";
 import { Heap } from "./pages/Heap";
 import { BuyPage, Lists, NewList } from "./pages/Lists";
 import { TimePage } from "./pages/TimePage";
@@ -18,11 +20,17 @@ import { start, useStore } from "./store";
 
 export function App() {
   const { user } = useStore();
+  const { phase } = useLock();
+  // Nothing is drawn before it has been opened once; after that what is under way stays, behind the lock.
+  const [seen, setSeen] = useState(phase === "open");
+  if (phase === "open" && !seen) setSeen(true);
   useEffect(() => { void start(); }, []);
   if (user === undefined) return <div className="grid min-h-dvh place-items-center text-muted-foreground"><Spinner className="size-6" /></div>;
   if (!user) return <SignIn />;
+  if (!seen) return <LockScreen />;
   return (
     <>
+      {phase !== "open" && <LockScreen />}
       <Routes>
         <Route path="/" element={<Heap />} />
         <Route path="/listor" element={<Lists />} />
