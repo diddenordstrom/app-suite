@@ -49,7 +49,6 @@ function readRules(b: Record<string, unknown>, old: Rules): Rules {
   const idOrNull = (v: unknown) => (v === null || v === undefined ? null : readId(v));
   return {
     todo: b.todo === undefined ? old.todo : idOrNull(b.todo),
-    talk: b.talk === undefined ? old.talk : idOrNull(b.talk),
     projects: b.projects === undefined ? old.projects : (b.projects as unknown[]).map((x) => { const p = readObject(x); return { tag: readTags([p.tag])[0], list: idOrNull(p.list) }; }),
     ask: b.ask, lists: b.lists, names: b.names, people: mode(b.people), topics: mode(b.topics), links: mode(b.links),
     own: b.own.map((x) => {

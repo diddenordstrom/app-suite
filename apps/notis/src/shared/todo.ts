@@ -2,11 +2,15 @@ import { DIARY, type Project, type Rules } from "./api";
 import { type Item, type List, listText } from "./list";
 import { isPerson, tagKey, tagName } from "./tags";
 
-/** "Att göra: ring Karin" and "Prata om: katten i koppel", said or written: rows for a list instead of a note of their own. */
+/**
+ * What a new note says of itself at its start. Errands are rows in a list ("Att göra: ring Karin"); what is worth
+ * remembering is a note ("Prata om: katten i koppel").
+ */
 
-/** Where a row goes: a project, the list of things to tell, or the loose things to do (null). Each is an ordinary note with a list in it. */
-export type Place = Project | "talk" | null;
+/** Where something to do goes: a project, or the loose ones (null). Both are ordinary notes with a list in them. */
+export type Place = Project | null;
 
+const isDiary = (tag: string) => tagKey(tag) === tagKey(DIARY);
 const HEAD = /^\s*(?:att göra|todo|to[- ]do)(?![\p{L}\p{N}])\s*/iu;
 const TALK = /^\s*(?:(?:att )?prata om|(?:to )?talk about)(?![\p{L}\p{N}])\s*/iu;
 const MARK = /^\s*[:,.]\s*/;
@@ -63,18 +67,17 @@ export function todoIn(text: string, rules: Pick<Rules, "projects">, tags: reado
 }
 
 /**
- * Something to tell is a story, commas and all: said, it is one row however long it is; written, one row for each line.
- * Null when the text is a note like any other.
+ * "Prata om: Karin drack ur fel glas": the text without those words, for a note tagged TELL. Null when it is a note
+ * like any other. A story and not an errand, so it stays a note of its own.
  */
-function talkIn(text: string, spoken: boolean): Item[] | null {
-  const head = TALK.exec(text);
+export function tellIn(text: string, tags: readonly string[], spoken: boolean): string | null {
+  const head = tags.some(isDiary) ? null : TALK.exec(text);
   if (!head) return null;
   const rest = text.slice(head[0].length);
   const mark = MARK.exec(rest);
   if (!mark && !spoken) return null;
-  const said = rest.slice(mark?.[0].length ?? 0);
-  const rows = (spoken ? [said.replace(/\s+/g, " ")] : said.split("\n")).map((r) => bare(r).replace(/(?<!\.)\.$/, "")).filter((r) => /[\p{L}\p{N}]/u.test(r));
-  return rows.length ? rows.map(item) : null;
+  const story = rest.slice(mark?.[0].length ?? 0).trim();
+  return /[\p{L}\p{N}]/u.test(story) ? story.charAt(0).toLocaleUpperCase("sv") + story.slice(1) : null;
 }
 
 /**
@@ -82,22 +85,18 @@ function talkIn(text: string, spoken: boolean): Item[] | null {
  * goes along unless the row names them. Only the diary keeps what is told to it.
  */
 export function rowsFor(text: string, rules: Pick<Rules, "projects">, tags: readonly string[], spoken: boolean): { place: Place; items: Item[] } | null {
-  if (tags.some((x) => tagKey(x) === tagKey(DIARY))) return null;
-  const talk = talkIn(text, spoken);
-  const todo = talk ? null : todoIn(text, rules, tags, spoken);
-  if (!talk && !todo) return null;
-  const place = talk ? "talk" : todo!.project;
+  const todo = tags.some(isDiary) ? null : todoIn(text, rules, tags, spoken);
+  if (!todo) return null;
   const fold = (s: string) => s.toLocaleLowerCase("sv");
-  const about = tags.filter((x) => !todo?.project || tagKey(x) !== tagKey(todo.project.tag));
-  const items = (talk ?? todo!.items).map((i) => ({ ...i, text: [i.text, ...about.filter((x) => !fold(i.text).includes(fold(words(x))))].join(" ") }));
-  return { place, items };
+  const about = tags.filter((x) => !todo.project || tagKey(x) !== tagKey(todo.project.tag));
+  const items = todo.items.map((i) => ({ ...i, text: [i.text, ...about.filter((x) => !fold(i.text).includes(fold(words(x))))].join(" ") }));
+  return { place: todo.project, items };
 }
 
 /** The note that holds a place's list; null until there is one. */
-export const listIdOf = (rules: Rules, place: Place): string | null =>
-  place === "talk" ? rules.talk : place ? rules.projects.find((p) => tagKey(p.tag) === tagKey(place.tag))?.list ?? null : rules.todo;
+export const listIdOf = (rules: Rules, place: Place): string | null => (place ? rules.projects.find((p) => tagKey(p.tag) === tagKey(place.tag))?.list ?? null : rules.todo);
 export const withListId = (rules: Rules, place: Place, id: string): Rules =>
-  place === "talk" ? { ...rules, talk: id } : place ? { ...rules, projects: rules.projects.map((p) => (tagKey(p.tag) === tagKey(place.tag) ? { ...p, list: id } : p)) } : { ...rules, todo: id };
+  place ? { ...rules, projects: rules.projects.map((p) => (tagKey(p.tag) === tagKey(place.tag) ? { ...p, list: id } : p)) } : { ...rules, todo: id };
 
 /** New rows go on top, in the order they came. */
 export const withRows = (list: List, items: readonly Item[]): string => listText({ ...list, items: [...items, ...list.items] });

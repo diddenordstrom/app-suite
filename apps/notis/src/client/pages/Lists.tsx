@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { DIARY, MAX_TAG, type Note } from "@/shared/api";
+import { DIARY, MAX_TAG, type Note, TELL } from "@/shared/api";
 import { lineOf, listText, parseList } from "@/shared/list";
 import { tagUse } from "@/shared/search";
 import { isPerson, parseTag, tagKey } from "@/shared/tags";
@@ -8,11 +8,11 @@ import { projectName } from "@/shared/todo";
 import { BackIcon, PlusIcon } from "../components/icons";
 import { ListEditor } from "../components/ListEditor";
 import { NewBar } from "../components/NewBar";
-import { IconAction, IconLink, inkButton, Page, Title } from "../components/Page";
+import { IconAction, IconLink, inkButton, Page } from "../components/Page";
 import { PlaceList } from "../components/PlaceList";
 import { Tabs } from "../components/Tabs";
 import { t } from "../i18n";
-import { listAt, projectIn, projectPath, TALK_PATH } from "../lists";
+import { listAt, projectIn, projectPath, TELL_PATH, toTell } from "../lists";
 import { act, useStore } from "../store";
 import { Dialog } from "../ui";
 
@@ -29,11 +29,11 @@ export const ListRows = ({ lists }: { lists: Note[] }) => (
 export function Lists() {
   const { notes, rules } = useStore();
   const [making, setMaking] = useState<"project" | "list" | null>(null);
-  const { projects, lists, talk } = useMemo(() => {
-    const taken = new Set([rules.todo, rules.talk, ...rules.projects.map((p) => p.list)]);
+  const { projects, lists, tell } = useMemo(() => {
+    const taken = new Set([rules.todo, ...rules.projects.map((p) => p.list)]);
     const followed = new Set(rules.projects.map((p) => tagKey(p.tag)));
     return {
-      talk: listAt(notes, rules, "talk").list.items,
+      tell: notes.filter(toTell).length,
       projects: rules.projects.map((p) => { const { items } = listAt(notes, rules, p).list; return { p, left: items.filter((i) => !i.done).length, any: items.length > 0 }; }),
       // A project's lists are on its page.
       lists: notes.filter((n) => !taken.has(n.id) && !n.tags.some((x) => followed.has(tagKey(x))) && parseList(n.text)),
@@ -49,7 +49,7 @@ export function Lists() {
         <button type="button" className={more} onClick={() => setMaking("project")}><PlusIcon className="size-4" />{t("projects.new")}</button>
       </Part>
       <Part title={t("lists.title")}>
-        <ul><Row to={TALK_PATH} name={t("tell.title")} left={talk.filter((i) => !i.done).length} any={talk.length > 0} /></ul>
+        <ul><Row to={TELL_PATH} name={t("tell.title")} left={tell} any={tell > 0} /></ul>
         <ListRows lists={lists} />
         <button type="button" className={more} onClick={() => setMaking("list")}><PlusIcon className="size-4" />{t("lists.new")}</button>
       </Part>
@@ -64,7 +64,7 @@ function NameSheet({ what, onClose }: { what: "project" | "list"; onClose: () =>
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const tag = parseTag(`#${name.replace(/^#/, "")}`);
-  const offers = what === "project" ? tagUse(notes, Date.now(), (x) => !isPerson(x) && !projectIn(rules, x) && tagKey(x) !== tagKey(DIARY)).slice(0, 8) : [];
+  const offers = what === "project" ? tagUse(notes, Date.now(), (x) => !isPerson(x) && !projectIn(rules, x) && tagKey(x) !== tagKey(DIARY) && tagKey(x) !== TELL).slice(0, 8) : [];
   const follow = (x: string) => {
     if (!projectIn(rules, x)) void act({ kind: "rules", rules: { ...rules, projects: [...rules.projects, { tag: x, list: null }] } });
     navigate(projectPath(x));
@@ -84,21 +84,6 @@ function NameSheet({ what, onClose }: { what: "project" | "list"; onClose: () =>
         <button type="submit" disabled={what === "list" ? !name.trim() : !tag} className={inkButton}>{t("lists.make")}</button>
       </form>
     </Dialog>
-  );
-}
-
-/** What there is to tell. Opened on the way to people, so it is only the list. */
-export function TalkPage() {
-  const { notes, rules, loaded } = useStore();
-  const navigate = useNavigate();
-  const back = () => { if ((window.history.state as { idx?: number } | null)?.idx) navigate(-1); else navigate("/listor", { replace: true }); };
-  return (
-    <Page className="pb-12">
-      <div><IconAction label={t("note.back")} onClick={back}><BackIcon /></IconAction></div>
-      <Title className="mt-1 mb-3 text-5xl tracking-tighter">{t("tell.title")}</Title>
-      <PlaceList place="talk" />
-      {loaded && !listAt(notes, rules, "talk").list.items.length && <p className="py-5 font-display text-lg leading-7 text-muted-foreground text-pretty">{t("tell.empty")}</p>}
-    </Page>
   );
 }
 

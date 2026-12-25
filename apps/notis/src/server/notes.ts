@@ -1,9 +1,9 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
-import { MAX_PICTURES, type Note, type Rules, TRASH_DAYS, type Trashed } from "../shared/api";
+import { MAX_PICTURES, type Note, type Rules, TELL, TRASH_DAYS, type Trashed } from "../shared/api";
 import { parseList } from "../shared/list";
 import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, rulesRenamed, rulesWithout, taggerFor } from "../shared/rules";
 import { dropInText, isPerson, type Known, renameIn, renameInText, retag, splitTags, tagKey, tagName, uniqueTags, withNames } from "../shared/tags";
-import { listIdOf, projectName, rowsFor, withListId, withRows } from "../shared/todo";
+import { listIdOf, projectName, rowsFor, tellIn, withListId, withRows } from "../shared/todo";
 import type { Db } from "./db";
 import { DEFAULT_PREFS } from "./people";
 import { noteLinks, notes, noteTags, people, pictures, prefs, recordings } from "./db/schema";
@@ -241,7 +241,7 @@ export function createNotes(db: Db) {
   }
 
   /**
-   * "Att göra: ..." and "Prata om: ...": the rows go in the list they are for, and the memo to the bin with its sound. Without such a list
+   * "Att göra: ...": the rows go in the list they are for, and the memo to the bin with its sound. Without such a list
    * the note becomes it.
    */
   function putInList(userId: number, id: string, { place, items }: NonNullable<ReturnType<typeof rowsFor>>, now: number): void {
@@ -257,9 +257,9 @@ export function createNotes(db: Db) {
       remove(userId, id, now);
       return;
     }
-    const text = withRows({ title: place === "talk" ? "Prata om" : place ? projectName(place.tag) : "Att göra", items: [] }, items);
+    const text = withRows({ title: place ? projectName(place.tag) : "Att göra", items: [] }, items);
     db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, id)).run();
-    setTags(id, [...(place && place !== "talk" ? [place.tag] : []), ...tagger(text)]);
+    setTags(id, [...(place ? [place.tag] : []), ...tagger(text)]);
     const next = JSON.stringify(withListId(rules, place, id));
     db.insert(prefs).values({ userId, ...DEFAULT_PREFS, rules: next }).onConflictDoUpdate({ target: prefs.userId, set: { rules: next } }).run();
   }
@@ -273,13 +273,15 @@ export function createNotes(db: Db) {
       if (!heard) return;
       const row = db.select().from(notes).where(eq(notes.id, rec.noteId)).get()!;
       const [known, rules] = [knownTags(row.userId), rulesOf(row.userId)];
-      const said = polish(heard, known, rules);
+      const all = polish(heard, known, rules);
+      const told = row.text ? null : tellIn(all, tagsOf(row.id), true);
+      const said = told ?? all;
       const only = !row.text && !db.select({ id: pictures.id }).from(pictures).where(and(eq(pictures.noteId, row.id), isNull(pictures.deletedAt))).get();
-      const rows = only ? rowsFor(said, rules, tagsOf(row.id), true) : null;
+      const rows = only && !told ? rowsFor(said, rules, tagsOf(row.id), true) : null;
       if (rows) return putInList(row.userId, row.id, rows, now);
       const text = addText(row.text, said);
       db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, row.id)).run();
-      setTags(row.id, [...tagsOf(row.id), ...taggerFor(known, rules)(said)]);
+      setTags(row.id, [...tagsOf(row.id), ...(told ? [TELL] : []), ...taggerFor(known, rules)(said)]);
       linkByRules(row.userId, row.id, text, rules);
     });
   }
@@ -311,6 +313,32 @@ export function createNotes(db: Db) {
     return rows;
   }
 
+  /**
+   * For a day, "Prata om: ..." was rows in one list, which the rules pointed at. Each row becomes a note of its own;
+   * the list goes in the bin. Does nothing once it is done.
+   */
+  function splitTold(now: number) {
+    for (const { userId, rules } of db.select({ userId: prefs.userId, rules: prefs.rules }).from(prefs).where(isNotNull(prefs.rules)).all()) {
+      const { talk, ...rest } = JSON.parse(rules!) as Rules & { talk?: string | null };
+      if (talk === undefined) continue;
+      db.transaction(() => {
+        const row = talk ? db.select().from(notes).where(and(eq(notes.id, talk), eq(notes.userId, userId), isNull(notes.deletedAt))).get() : undefined;
+        const list = row && parseList(row.text);
+        if (row && list) {
+          const tagger = taggerFor(knownTags(userId), { ...DEFAULT_RULES, ...rest });
+          list.items.forEach((i, k) => {
+            const id = crypto.randomUUID();
+            // The newest was on top.
+            db.insert(notes).values({ id, userId, text: i.text, createdAt: row.createdAt - k, updatedAt: now }).run();
+            setTags(id, [...(i.done ? [] : [TELL]), ...tagger(i.text)]);
+          });
+          remove(userId, row.id, now);
+        }
+        db.update(prefs).set({ rules: JSON.stringify(rest) }).where(eq(prefs.userId, userId)).run();
+      });
+    }
+  }
+
   /** Empties the bin and drops recordings whose text has been written for a while. A failed one is never dropped. */
   function cleanup(now: number) {
     db.delete(notes).where(and(isNotNull(notes.deletedAt), lt(notes.deletedAt, now - KEEP_DELETED_MS))).run();
@@ -318,6 +346,6 @@ export function createNotes(db: Db) {
     db.delete(recordings).where(and(eq(recordings.status, "ready"), lt(recordings.transcribedAt, now - KEEP_AUDIO_MS))).run();
   }
 
-  return { list, trash, emptyTrash, takeReminders, createText, addPicture, removePicture, picture, renameTag, dropTag, tagMany, addRecording, update, remove, restore, split, audio: recordingOf, retry, nextRecording, transcribed, transcribeFailed, cleanup, rules: rulesOf };
+  return { list, trash, emptyTrash, takeReminders, createText, addPicture, removePicture, picture, renameTag, dropTag, tagMany, addRecording, update, remove, restore, split, audio: recordingOf, retry, nextRecording, transcribed, transcribeFailed, splitTold, cleanup, rules: rulesOf };
 }
 export type Notes = ReturnType<typeof createNotes>;

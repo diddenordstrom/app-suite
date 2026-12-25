@@ -1,4 +1,4 @@
-import type { Note, Rules } from "./api";
+import { type Note, type Rules, TELL } from "./api";
 import { listText, makeList, parseList, soundsLikeList } from "./list";
 import { SUBJECTS } from "./subjects";
 import { findTags, fixName, guessNames, isPerson, renameIn, sharedNames, type Known, tagKey, tagName, tagOf, type Tagger, uniqueTags } from "./tags";
@@ -8,7 +8,7 @@ import { findTags, fixName, guessNames, isPerson, renameIn, sharedNames, type Kn
  * do can be seen on the note and undone there, and nothing here is a language model.
  */
 
-export const DEFAULT_RULES: Rules = { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "auto", own: [], todo: null, talk: null, projects: [] };
+export const DEFAULT_RULES: Rules = { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "auto", own: [], todo: null, projects: [] };
 
 const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("sv");
 /** Whether a text has a word (or phrase). One ending in * matches its beginning: "däck*" is also "däcken". */
@@ -64,7 +64,7 @@ export function suggestTags(text: string, tags: readonly string[], known: readon
   const together = new Map<string, { tag: string; n: number }>();
   for (const n of notes) {
     if (!n.tags.some((t) => taken.has(tagKey(t)))) continue;
-    for (const t of n.tags.filter((x) => free(x) && !isPerson(x))) { const c = together.get(tagKey(t)) ?? { tag: t, n: 0 }; c.n++; together.set(tagKey(t), c); }
+    for (const t of n.tags.filter((x) => free(x) && !isPerson(x) && tagKey(x) !== TELL)) { const c = together.get(tagKey(t)) ?? { tag: t, n: 0 }; c.n++; together.set(tagKey(t), c); }
   }
   // Once is chance.
   const usual = [...together.values()].filter((c) => c.n > 1).sort((a, b) => b.n - a.n).map((c) => c.tag);
@@ -100,7 +100,8 @@ export function related(note: Pick<Note, "id" | "text" | "tags" | "links">, note
   const names = new Set(all.flatMap((n) => n.tags).filter(isPerson).flatMap((t) => [...words(tagName(t))]));
   const common = Math.max(4, all.length * 0.04);
   const mine = [...words(note.text)].filter((w) => !names.has(w) && (count.get(w) ?? 0) <= common);
-  const tags = new Set(note.tags.map(tagKey));
+  // Two things to tell need not have anything to do with each other.
+  const tags = new Set(note.tags.map(tagKey).filter((x) => x !== TELL));
   return all.flatMap((n) => {
     if (n.id === note.id || note.links.includes(n.id)) return [];
     const shared = mine.filter((w) => sets.get(n.id)!.has(w)).length;

@@ -44,8 +44,6 @@ export interface Rules {
   own: OwnRule[];
   /** The list that loose things to do go in; null until there is one. */
   todo: string | null;
-  /** The list of things worth telling someone. */
-  talk: string | null;
   projects: Project[];
 }
 /** A tag the user has chosen to follow: a page of its own, with a list of what is left to do (null until there is one). */
@@ -84,6 +82,8 @@ export const TRASH_DAYS = 30;
 
 /** What makes a note one for the diary. */
 export const DIARY = "#dagbok";
+/** On what is worth telling someone, until it has been told. A tag like any other: the note is in the heap either way. */
+export const TELL = "#prata-om";
 
 /** When the weekly nudge and the diary question come, and what a connected assistant may see. */
 export interface Prefs {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rowsFor, todoIn } from "./todo";
+import { rowsFor, tellIn, todoIn } from "./todo";
 
 const projects = [{ tag: "#altanen", list: null }, { tag: "#fjäll-resan", list: null }];
 const rows = (text: string, spoken = true, tags: string[] = []) => { const x = todoIn(text, { projects }, tags, spoken); return x && [x.project?.tag ?? null, ...x.items.map((i) => i.text)]; };
@@ -28,24 +28,24 @@ describe("todoIn", () => {
   });
 });
 
-describe("rowsFor", () => {
-  const talk = (text: string, spoken = true, tags: string[] = []) => { const x = rowsFor(text, { projects }, tags, spoken); return x && [x.place, ...x.items.map((i) => i.text)]; };
+it("puts what is to be done on somebody's page in the list too, and remembers whose it was", () => {
+  const items = (text: string, tags: string[]) => rowsFor(text, { projects }, tags, false)?.items.map((i) => i.text);
+  expect(items("Att göra: köp present", ["@Karin"])).toEqual(["Köp present @Karin"]);
+  expect(items("Att göra: ring Karin", ["@Karin"])).toEqual(["Ring Karin"]);
+  expect(items("Att göra: ring Karin", ["#dagbok"])).toBeUndefined();
+});
+
+describe("tellIn", () => {
   it.each([
-    ["Prata om: killen som rastade en katt i koppel.", ["talk", "Killen som rastade en katt i koppel"]],
+    ["Prata om: killen som rastade en katt i koppel.", "Killen som rastade en katt i koppel."],
     // As speech to text writes it, in paragraphs when it is long.
-    ["Prata om en kille som rastade en katt, och katten bestämde.\n\nHan bara följde med.", ["talk", "En kille som rastade en katt, och katten bestämde. Han bara följde med"]],
-    ["Att prata om, serien om fyrvaktare...", ["talk", "Serien om fyrvaktare..."]],
-    ["Att göra: ring Karin", [null, "Ring Karin"]],
-  ])("%s", (text, want) => expect(talk(text)).toEqual(want));
-  it("takes a mark when it is written, and a row for each line", () => {
-    expect(talk("Prata om katten i koppel", false)).toBeNull();
-    expect(talk("Prata om:\n- katten, den i koppel\n- fyrvaktarna", false)).toEqual(["talk", "Katten, den i koppel", "Fyrvaktarna"]);
+    ["Prata om en kille som rastade en katt.\n\nHan bara följde med.", "En kille som rastade en katt.\n\nHan bara följde med."],
+    ["Att prata om, serien om fyrvaktare", "Serien om fyrvaktare"],
+  ])("%s", (text, want) => expect(tellIn(text, ["@Karin"], true)).toBe(want));
+  it.each(["Vi måste prata om semestern", "Prata om", "Prata om.", "Prata omkull någon"])("a note like any other: %s", (text) => expect(tellIn(text, [], true)).toBeNull());
+  it("takes a mark when it is written, and leaves the diary alone", () => {
+    expect(tellIn("Prata om katten i koppel", [], false)).toBeNull();
+    expect(tellIn("Prata om: katten i koppel", [], false)).toBe("Katten i koppel");
+    expect(tellIn("Prata om: katten i koppel", ["#dagbok"], true)).toBeNull();
   });
-  it.each(["Vi måste prata om semestern", "Prata om", "Prata om.", "Prata omkull någon"])("a note like any other: %s", (text) => expect(talk(text)).toBeNull());
-  it("counts on somebody's page too, and remembers whose it was", () => {
-    expect(talk("Prata om: Karin drack ur fel glas.", false, ["@Karin"])).toEqual(["talk", "Karin drack ur fel glas"]);
-    expect(talk("Prata om: båten", true, ["@Karin"])).toEqual(["talk", "Båten @Karin"]);
-    expect(talk("Att göra: köp present", false, ["@Karin"])).toEqual([null, "Köp present @Karin"]);
-  });
-  it("leaves the diary alone", () => expect(talk("Prata om: båten", true, ["#dagbok"])).toBeNull());
 });

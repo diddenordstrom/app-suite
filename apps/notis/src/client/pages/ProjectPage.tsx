@@ -26,10 +26,10 @@ export function ProjectPage() {
   const [renaming, setRenaming] = useState(false);
   const project = projectIn(rules, tag);
   const { lists, rest } = useMemo(() => {
-    const about = notes.filter((n) => n.id !== project?.list && n.id !== rules.todo && n.id !== rules.talk && n.tags.some((x) => tagKey(x) === tagKey(tag)));
+    const about = notes.filter((n) => n.id !== project?.list && n.id !== rules.todo && n.tags.some((x) => tagKey(x) === tagKey(tag)));
     const all = about.filter((n) => parseList(n.text));
     return { lists: all, rest: about.filter((n) => !all.includes(n)) };
-  }, [notes, project?.list, rules.todo, rules.talk, tag]);
+  }, [notes, project?.list, rules.todo, tag]);
   const back = () => { if ((window.history.state as { idx?: number } | null)?.idx) navigate(-1); else navigate("/listor", { replace: true }); };
   if (!project) return loaded ? <Page className="gap-4"><p className="mt-16 font-display text-xl">{t("projects.missing")}</p><Link to="/listor" className={textButton}>{t("note.back")}</Link></Page> : null;
   const stop = () => {

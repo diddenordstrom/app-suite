@@ -19,6 +19,7 @@ const transcriber = createTranscriber(notes, config.transcribeUrl);
 const push = createPush(db, config, { pushSubscriptions, pushKeys });
 const app = createApp(db, notes, config, { push, onRecording: () => void transcriber.kick() });
 
+notes.splitTold(Date.now());
 notes.cleanup(Date.now());
 setInterval(() => notes.cleanup(Date.now()), 6 * 3600_000).unref();
 transcriber.start();

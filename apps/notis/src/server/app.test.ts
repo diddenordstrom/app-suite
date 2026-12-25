@@ -4,8 +4,9 @@ import type { Note } from "../shared/api";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb, type Db } from "./db";
-import { notes as notesTable, users } from "./db/schema";
+import { notes as notesTable, prefs, users } from "./db/schema";
 import { createNotes, KEEP_AUDIO_MS, KEEP_DELETED_MS, MAX_ATTEMPTS, type Notes } from "./notes";
+import { DEFAULT_PREFS } from "./people";
 import { createReminders } from "./reminders";
 import { createTranscriber } from "./transcriber";
 import type { PushMessage } from "@homelab/server-kit";
@@ -431,10 +432,10 @@ describe("the phone's calendar", () => {
 describe("projects", () => {
   const rules = { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "off", own: [] };
   it("are kept with the rules, and by an app that does not know of them", async () => {
-    const [todo, talk, listId] = [id(), id(), id()];
-    expect((await call("PUT", "/rules", { ...rules, todo, talk, projects: [{ tag: "#Altanen", list: listId }, { tag: "#resan", list: null }] })).status).toBe(200);
+    const [todo, listId] = [id(), id()];
+    expect((await call("PUT", "/rules", { ...rules, todo, projects: [{ tag: "#Altanen", list: listId }, { tag: "#resan", list: null }] })).status).toBe(200);
     await call("PUT", "/rules", { ...rules, ask: false });
-    expect(notes.rules(1)).toMatchObject({ ask: false, todo, talk, projects: [{ tag: "#altanen", list: listId }, { tag: "#resan", list: null }] });
+    expect(notes.rules(1)).toMatchObject({ ask: false, todo, projects: [{ tag: "#altanen", list: listId }, { tag: "#resan", list: null }] });
     for (const projects of ["x", [{ tag: "" }], [{ tag: "#a", list: "x" }]]) expect((await call("PUT", "/rules", { ...rules, projects })).status).toBe(400);
   });
   it("follow their tag when it is renamed, joined or taken away", async () => {
@@ -460,10 +461,28 @@ it("puts what is said to be done in its list, and the memo in the bin", async ()
   ]);
   expect(notes.rules(1).todo).toBe(first);
   expect(notes.trash(1).map((x) => x.note.id)).toContain(second);
-  const told = await say("Prata om en kille som rastade en katt, i koppel.");
-  await say("Prata om: serien om fyrvaktare.");
-  await say("Vi måste prata om semestern.");
-  expect(notes.rules(1)).toMatchObject({ todo: first, talk: told });
-  expect((await list()).find((n) => n.id === told)!.text).toBe("Prata om\n- [ ] Serien om fyrvaktare\n- [ ] En kille som rastade en katt, i koppel");
-  expect((await list()).map((n) => n.text)).toContain("Vi måste prata om semestern.");
+});
+
+it("keeps what is said to be told as a note, with the tag for it", async () => {
+  const say = async (text: string, tags: string[] = []) => { const { noteId } = await speak(tags); await service(heard(text)).transcriber.kick(); return noteId; };
+  const cat = await say("Prata om en kille som rastade en katt, i koppel.");
+  const boat = await say("Prata om: båten utan motor.", ["@Karin"]);
+  const holiday = await say("Vi måste prata om semestern.");
+  const by = new Map((await list()).map((n) => [n.id, [n.text, n.tags]]));
+  expect(by.get(cat)).toEqual(["En kille som rastade en katt, i koppel.", ["#prata-om"]]);
+  expect(by.get(boat)).toEqual(["Båten utan motor.", ["@Karin", "#prata-om"]]);
+  expect(by.get(holiday)).toEqual(["Vi måste prata om semestern.", []]);
+});
+
+it("makes notes of the list that things to tell used to be, once", async () => {
+  const talk = id();
+  await list(); // Makes the user.
+  notes.createText(1, talk, { text: "Prata om\n- [ ] Båten @Karin\n- [x] Fyrvaktarna", tags: [], createdAt: 5000 }, 5000);
+  db.insert(prefs).values({ userId: 1, ...DEFAULT_PREFS, rules: JSON.stringify({ ...notes.rules(1), ask: false, talk }) }).run();
+  notes.splitTold(6000);
+  notes.splitTold(7000);
+  expect((await list()).map((n) => [n.text, n.tags, n.createdAt])).toEqual([["Båten @Karin", ["#prata-om", "@Karin"], 5000], ["Fyrvaktarna", [], 4999]]);
+  expect(notes.trash(1).map((x) => x.note.id)).toEqual([talk]);
+  expect(notes.rules(1)).toMatchObject({ ask: false });
+  expect(notes.rules(1)).not.toHaveProperty("talk");
 });
