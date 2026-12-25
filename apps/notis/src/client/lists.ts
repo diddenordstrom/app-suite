@@ -73,9 +73,10 @@ export function sendToProject(text: string, here: Place): boolean {
 }
 
 /** Puts rows in a list from somewhere else, says where they went and can take them out again. */
-function addRows(place: Place, items: Item[]) {
+function addRows(place: Place, items: Item[], undone?: () => void) {
   saveList(place, withRows(listAt(now().notes, now().rules, place).list, items));
   offerUndo(t("todo.sent", { project: placeName(place) }), () => {
+    undone?.();
     const { note, list } = listAt(now().notes, now().rules, place);
     const left = [...list.items];
     for (const i of items) { const at = left.findIndex((x) => x.text === i.text); if (at >= 0) left.splice(at, 1); }
@@ -89,4 +90,13 @@ export function takeRows(text: string, tags: readonly string[]): boolean {
   const rows = rowsFor(text, now().rules, tags, false);
   if (rows) addRows(rows.place, rows.items);
   return !!rows;
+}
+
+/** The same for a note that is there already: put right by hand, or older than the list. The note goes in the bin. */
+export function moveToList(note: Note, text: string) {
+  const rows = rowsFor(text, now().rules, note.tags, false);
+  if (!rows) return;
+  // In this order: a tag that only this note has is known until it is gone.
+  addRows(rows.place, rows.items, () => void act({ kind: "restore", note: { ...note, text } }));
+  void act({ kind: "remove", id: note.id });
 }
