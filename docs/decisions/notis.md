@@ -79,6 +79,13 @@ A list is a note whose text is a Markdown checklist, so search, tags and export 
 
 The fourth tab, Tid, shows every note as a line of ink; those in the middle open up to be read. It answers "what was I on about a month ago" at a glance, with a filter for each tag, jumps back and a rail to drag with the months on it. Drawn on the phone from the notes it already has, and only while something moves. Two others were mocked: a flight through a galaxy, which was the most fun and the worst for finding anything, and a wheel with one turn a week. The lines fit an app that looks like a newspaper.
 
+## The lock
+
+- **Face ID in the app, not at the sign-in.** iPhone can't ask for Face ID before a web app on the home screen, and making the identity provider ask every time takes several taps and a connection. Notis can lock itself instead ([`lock.ts`](../../apps/notis/src/client/lock.ts)): the phone's own check, through a passkey made only for this, started without a tap where the phone allows it. It works offline. Off by default, set for each phone, and one can choose how long to be away before it locks (five minutes at first).
+- **The other way in is a new sign-in.** The app asks the provider for one (`prompt=login`) and the server looks at when it was made (`auth_time`), since a session from before proves nothing. It has to be the same account.
+- **No PIN.** The phone's passcode is already the way in when Face ID does not work, so another code would be one more to forget.
+- **A door, not a safe.** It is for somebody who holds an open phone. What is kept on the phone is not encrypted by it. The app is covered as soon as it is left, so that the notes are not in the picture among open apps, and what is being written stays behind the lock.
+
 ## Speech to text
 
 - **KB-Whisper small** (National Library of Sweden, Apache 2.0) through faster-whisper, int8 on the CPU. The base size is faster and lighter but dropped words in a first test; large needs almost 4 GB.

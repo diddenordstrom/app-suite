@@ -3,6 +3,7 @@ import type { PersonPatch } from "@/shared/api";
 import { newPerson } from "@/shared/people";
 import { DEFAULT_RULES } from "@/shared/rules";
 import { ApiError, getHeap, getMe, sendOp, signOut as signOutOnServer, type User } from "./api";
+import { turnOff } from "./lock";
 import { applyOp, noteOf, type Op, type World } from "./ops";
 import { clearSnapshot, dequeue, enqueue, type QueuedOp, readQueue, readSnapshot, requeue, writeSnapshot } from "./phoneDb";
 
@@ -137,6 +138,7 @@ export async function signOut(): Promise<boolean> {
   if (mine().length) return false;
   await signOutOnServer();
   await clearSnapshot().catch(() => {});
+  turnOff();
   location.href = "/";
   return true;
 }

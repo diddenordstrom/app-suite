@@ -66,6 +66,15 @@ export function safeReturnTo(value: unknown): string {
   return value;
 }
 
+/**
+ * Whether the sign-in was made for this occasion, and not one from before that the provider let through. A provider
+ * that does not say when it was is not taken at its word.
+ */
+export function isFresh(authTime: unknown, askedAt: number): boolean {
+  // The two clocks may differ a little.
+  return typeof authTime === "number" && authTime * 1000 >= askedAt - 30_000;
+}
+
 /** The users and sessions tables; every app exports these from its schema so its migrations include them. */
 export function authTables() {
   const users = sqliteTable("users", {
@@ -182,9 +191,11 @@ export function createAuth(db: BetterSQLite3Database<any>, config: AuthConfig, {
       return c.json({ user, authMode: config.authMode, isAdmin: user ? await isAdmin(c, user) : false });
     });
 
-    // `?returnTo=/some/path` comes back to that page after signing in (an invite link, say).
+    // `?returnTo=/some/path` comes back to that page after signing in (an invite link, say). With `fresh=1` the user has
+    // to prove who they are again, also with a session at the provider; when that did not happen it goes to "/?inte-ny".
     app.get("/login", async (c) => {
       const returnTo = safeReturnTo(c.req.query("returnTo"));
+      const fresh = c.req.query("fresh") === "1";
       if (config.authMode !== "oidc") {
         deleteCookie(c, DEV_ANON_COOKIE, { path: "/" });
         return c.redirect(returnTo);
@@ -198,8 +209,9 @@ export function createAuth(db: BetterSQLite3Database<any>, config: AuthConfig, {
         code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
         code_challenge_method: "S256",
         state,
+        ...(fresh && { prompt: "login" }),
       });
-      await setSignedCookie(c, FLOW_COOKIE, JSON.stringify({ verifier, state, returnTo }), config.sessionSecret, { ...cookieOpts, maxAge: 600 });
+      await setSignedCookie(c, FLOW_COOKIE, JSON.stringify({ verifier, state, returnTo, ...(fresh && { askedAt: Date.now() }) }), config.sessionSecret, { ...cookieOpts, maxAge: 600 });
       return c.redirect(url.href);
     });
 
@@ -207,7 +219,7 @@ export function createAuth(db: BetterSQLite3Database<any>, config: AuthConfig, {
       if (config.authMode !== "oidc") return c.redirect("/");
       const raw = await getSignedCookie(c, config.sessionSecret, FLOW_COOKIE);
       if (!raw) return c.text("Login expired, try again", 400);
-      const { verifier, state, returnTo } = JSON.parse(raw) as { verifier: string; state: string; returnTo?: string };
+      const { verifier, state, returnTo, askedAt } = JSON.parse(raw) as { verifier: string; state: string; returnTo?: string; askedAt?: number };
       deleteCookie(c, FLOW_COOKIE, { path: "/" });
       const cfg = await getOidc();
       const callbackUrl = new URL(redirectUri);
@@ -234,6 +246,7 @@ export function createAuth(db: BetterSQLite3Database<any>, config: AuthConfig, {
       const maxAge = SESSION_TTL_MS / 1000;
       await setSignedCookie(c, SESSION_COOKIE, createSession(user.id), config.sessionSecret, { ...cookieOpts, maxAge });
       await setSignedCookie(c, GROUPS_COOKIE, JSON.stringify({ sub: user.sub, groups: groups ?? [] }), config.sessionSecret, { ...cookieOpts, maxAge });
+      if (askedAt !== undefined && !isFresh(claims.auth_time, askedAt)) return c.redirect("/?inte-ny");
       return c.redirect(safeReturnTo(returnTo));
     });
 

@@ -5,7 +5,8 @@ import { Link } from "react-router-dom";
 import { type Connections, disconnect, EXPORT_URL, getConnections, getPrefs, pushRequest, savePrefs } from "../api";
 import { BackIcon } from "../components/icons";
 import { IconLink, Page, textButton, Title } from "../components/Page";
-import { locale, t } from "../i18n";
+import { locale, t, tn } from "../i18n";
+import { canLock, LOCK_MINUTES, setMinutes, turnOff, turnOn, useLock } from "../lock";
 import { signOut, useStore } from "../store";
 import { ErrorText, PushSettings, SegmentedControl, SuiteLink, ThemeField } from "../ui";
 
@@ -35,6 +36,7 @@ export function Settings() {
         <p className="text-base text-muted-foreground text-pretty">{t("settings.rulesText")}</p>
         <Link to="/regler" className={textButton}>{t("settings.rules")}</Link>
       </Section>
+      <LockSettings />
       <Section title={t("settings.nudge")}>
         <p className="mb-3 text-base text-muted-foreground text-pretty">{t("settings.nudgeText")}</p>
         {prefs && (
@@ -91,5 +93,35 @@ export function Settings() {
       </Section>
       <div className="mt-auto flex justify-center pt-8"><SuiteLink /></div>
     </Page>
+  );
+}
+
+/** Only where the phone can tell who holds it. */
+function LockSettings() {
+  const { user } = useStore();
+  const { lock } = useLock();
+  const [can, setCan] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { void canLock().then(setCan); }, []);
+  if (!lock && !can) return null;
+  const toggle = (on: boolean) => {
+    setFailed(false);
+    if (!on) turnOff();
+    else if (user) turnOn({ id: user.id, name: user.name ?? user.email ?? "Notis" }, 5).catch(() => setFailed(true));
+  };
+  return (
+    <Section title={t("lock.title")}>
+      <p className="mb-2 text-base text-muted-foreground text-pretty">{t("lock.text")}</p>
+      <label className="flex min-h-11 items-center gap-3 text-base"><input type="checkbox" checked={!!lock} onChange={(e) => toggle(e.target.checked)} className="size-5 shrink-0 accent-foreground" />{t("lock.require")}</label>
+      {lock && (
+        <label className="mt-2 block text-sm text-muted-foreground">{t("lock.after")}
+          <select value={lock.minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="h-12 w-full border-0 border-b border-border bg-transparent text-base text-foreground outline-none focus:border-foreground">
+            {LOCK_MINUTES.map((m) => <option key={m} value={m}>{m === 0 ? t("lock.atOnce") : m === 60 ? t("lock.hour") : tn("lock.minutes", m)}</option>)}
+          </select>
+        </label>
+      )}
+      {lock && <p className="mt-3 text-sm text-muted-foreground text-pretty">{t("lock.keep")}</p>}
+      <ErrorText>{failed ? t("lock.failed") : null}</ErrorText>
+    </Section>
   );
 }
