@@ -1,4 +1,4 @@
-import type { NotesResponse, Prefs, Trashed } from "@/shared/api";
+import type { CalendarEvent, NotesResponse, Prefs, Trashed } from "@/shared/api";
 import type { Op } from "./ops";
 
 export interface User { id: number; name: string | null; email: string | null }
@@ -32,6 +32,10 @@ export const disconnect = (id: string) => send(`/mcp/connections/${encodeURIComp
 export const signOut = () => send("/auth/logout", { method: "POST" });
 export const loginHref = () => `/api/auth/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`;
 export const audioUrl = (note: string, rec: string) => `/api/notes/${note}/audio/${rec}`;
+/** The words of a memo so far. Throws when there are none to be had now. */
+export const sendLive = async (sound: Blob, signal: AbortSignal) => ((await (await send("/live", { method: "POST", headers: { "content-type": sound.type }, body: sound, signal })).json()) as { text: string }).text;
+/** Where the phone's calendar can fetch an event, for ten minutes. */
+export const calendarLink = async (note: string, event: CalendarEvent) => ((await (await send(`/notes/${note}/event`, json("POST", event))).json()) as { path: string }).path;
 export const EXPORT_URL = "/api/export";
 
 export function sendOp(op: Op): Promise<Response> {

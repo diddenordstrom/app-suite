@@ -20,6 +20,7 @@ import { useKeyboard } from "../components/useKeyboard";
 import { dayLabel } from "../format";
 import { t, tn } from "../i18n";
 import { shrink } from "../pictures";
+import type { Live } from "../live";
 import type { Recording } from "../recorder";
 import { act, offerUndo, useStore } from "../store";
 import { cn, Dialog, DialogActions, ErrorText } from "../ui";
@@ -52,6 +53,7 @@ function OpenNote({ id: given }: { id: string | null }) {
   const note = notes.find((n) => n.id === id);
   const spoken = useRef(!given && params.get("rost") === "1");
   const [recording, setRecording] = useState(spoken.current);
+  const [live, setLive] = useState<Live | null>(null);
   const [text, setText] = useState(() => (given ? note!.text : spoken.current ? "" : readDraft()));
   const area = useRef<HTMLTextAreaElement>(null);
   const [writing, setWriting] = useState(!given && !recording);
@@ -198,7 +200,8 @@ function OpenNote({ id: given }: { id: string | null }) {
         )}
         {note && note.pictures.length > 0 && <Pictures note={note} />}
         <ErrorText>{problem}</ErrorText>
-        {recording && <p className="font-display text-xl text-muted-foreground italic">{t("talk.listening")}</p>}
+        {(recording || state) && live && <LiveText live={live} />}
+        {recording && !live && <p className="font-display text-xl text-muted-foreground italic">{t("talk.listening")}</p>}
         {state && <p role="status" className="mt-1 font-display text-xl text-muted-foreground italic">{state}</p>}
 
         {note && given && <div className="mt-8 border-t border-border pt-5"><Filing note={note} before={save} /></div>}
@@ -218,11 +221,11 @@ function OpenNote({ id: given }: { id: string | null }) {
       </div>
 
       <div className="pb-[calc(1rem+env(safe-area-inset-bottom))]">
-        {recording ? <RecordBar onDone={heard} /> : (
+        {recording ? <RecordBar onDone={heard} onWords={setLive} /> : (
           <>
           {format && writing && <FormatRow area={() => area.current} apply={apply} />}
           <div className="flex gap-2.5 border-t border-foreground pt-3">
-            <BarButton label={t("note.speak")} onClick={() => setRecording(true)}><MicIcon className="size-6" /></BarButton>
+            <BarButton label={t("note.speak")} onClick={() => { setLive(null); setRecording(true); }}><MicIcon className="size-6" /></BarButton>
             <label title={t("picture.add")} className={cn(barClass, "cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring")}>
               <PictureIcon className="size-6" /><span className="sr-only">{t("picture.add")}</span>
               <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; void addPictures(files); }} />
@@ -235,11 +238,18 @@ function OpenNote({ id: given }: { id: string | null }) {
       </div>
 
       <Dialog open={asking} onClose={leave} title={<span className="font-display text-2xl font-medium tracking-tight">{t("ask.title")}</span>} className="rounded-none sm:rounded-none">
-        {note && <><p className="mb-5 line-clamp-3 font-display text-lg leading-7 text-muted-foreground">{lineOf(note.text) || t(note.pictures.length ? "note.picture" : "ask.waiting")}</p><Filing note={note} before={save} inSheet /></>}
+        {note && <><p className="mb-5 line-clamp-3 font-display text-lg leading-7 text-muted-foreground">{lineOf(note.text) || (live && `${live.sure} ${live.rest}`.trim()) || t(note.pictures.length ? "note.picture" : "ask.waiting")}</p><Filing note={note} before={save} inSheet /></>}
         <DialogActions className="mt-6 border-foreground"><button type="button" className={inkButton} onClick={leave}>{t("ask.save")}</button></DialogActions>
       </Dialog>
     </Page>
   );
+}
+
+/** What is heard while someone speaks. The page follows along; the finished text takes its place. */
+function LiveText({ live }: { live: Live }) {
+  const end = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [live]);
+  return <p ref={end} className="pt-1 pb-3 font-display text-2xl leading-8 wrap-break-word">{live.sure} <span className="text-muted-foreground">{live.rest}</span></p>;
 }
 
 const barClass = "inline-flex size-13 shrink-0 items-center justify-center border border-foreground motion-safe:active:scale-95";

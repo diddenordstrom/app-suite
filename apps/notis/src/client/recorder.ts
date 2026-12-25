@@ -18,6 +18,7 @@ export function useRecorder(onDone: (r: Recording | null, kept: boolean) => void
   const done = useRef(onDone);
   useEffect(() => { done.current = onDone; });
   const stop = useRef<(keep: boolean) => void>(() => {});
+  const sofar = useRef<() => Blob | null>(() => null);
 
   useEffect(() => {
     let gone = false;
@@ -43,6 +44,7 @@ export function useRecorder(onDone: (r: Recording | null, kept: boolean) => void
       let keep = true;
       let length = 0;
       rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      sofar.current = () => (chunks.length && rec.state === "recording" ? new Blob(chunks, { type: (rec.mimeType || type || "audio/mp4").split(";")[0] }) : null);
       rec.onstop = async () => {
         clearInterval(timer);
         stream.getTracks().forEach((t) => t.stop());
@@ -74,5 +76,5 @@ export function useRecorder(onDone: (r: Recording | null, kept: boolean) => void
     return () => { gone = true; cleanup(); };
   }, []);
 
-  return { state, seconds, levels, finish: useCallback(() => stop.current(true), []), discard: useCallback(() => stop.current(false), []) };
+  return { state, seconds, levels, finish: useCallback(() => stop.current(true), []), discard: useCallback(() => stop.current(false), []), /** What is recorded so far; null when it is not recording. */ soFar: useCallback(() => sofar.current(), []) };
 }

@@ -13,4 +13,5 @@ export const TrashIcon = icon(<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" />);
 export const LinkIcon = icon(<path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.700-5.700l-1.300 1.300M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.700 5.700l1.300-1.300" />);
 export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
 export const PictureIcon = icon(<><rect x="3.5" y="5" width="17" height="14" rx="1.500" /><circle cx="9" cy="10" r="1.600" /><path d="M4 17l5-4 3.500 3 3-2.500 5 4" /></>);
+export const CalendarIcon = icon(<><rect x="4" y="5.500" width="16" height="14.500" rx="1.500" /><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4" /></>);
 export const BellIcon = icon(<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4" />);
