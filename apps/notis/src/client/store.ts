@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { PersonPatch } from "@/shared/api";
+import { newPerson } from "@/shared/people";
 import { DEFAULT_RULES } from "@/shared/rules";
 import { ApiError, getHeap, getMe, sendOp, signOut as signOutOnServer, type User } from "./api";
 import { applyOp, noteOf, type Op, type World } from "./ops";
@@ -145,7 +146,8 @@ export async function start() {
   started = true;
   const [snapshot, saved] = await Promise.all([readSnapshot().catch(() => undefined), readQueue().catch(() => [] as QueuedOp[])]);
   queue = saved;
-  if (snapshot) { server = { notes: snapshot.notes, people: snapshot.people, rules: snapshot.rules }; set({ user: snapshot.user, loaded: true }); show(); }
+  if (snapshot) { server = { notes: snapshot.notes.map((n) => ({ ...n, remindAt: n.remindAt ?? null })), // Saved by an earlier version, a person may lack what has been added since.
+    people: snapshot.people.map((p) => ({ ...newPerson(p.tag, p.addedAt), ...p })), rules: snapshot.rules }; set({ user: snapshot.user, loaded: true }); show(); }
   const refresh = async () => {
     try {
       const user = await getMe();

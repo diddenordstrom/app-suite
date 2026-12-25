@@ -9,6 +9,7 @@ export const personPath = (tag: string) => `/folk/${encodeURIComponent(tag.slice
 
 export function headline(s: Suggestion): string {
   if (s.reason === "birthday") return s.days ? t("lead.birthdaySoon", { name: s.name, when: inDaysLabel(s.days) }) : t("lead.birthday", { name: s.name });
+  if (s.reason === "day") return t("lead.day", { name: s.name, label: s.day!.years ? t("lead.years", { label: s.day!.label, n: s.day!.years }) : s.day!.label, when: s.days ? inDaysLabel(s.days) : t("ago.today") });
   return t(s.reason === "thread" ? "lead.thread" : "lead.time", { name: s.name });
 }
 export function snooze(s: Suggestion, before: number | null = null) {
@@ -18,9 +19,10 @@ export function snooze(s: Suggestion, before: number | null = null) {
 
 /** What there is to say, in the user's own words. */
 export function Topics({ s }: { s: Suggestion }) {
-  if (s.reason === "birthday" && s.gifts.length) return <Quotes label={t("lead.gifts")} lines={s.gifts.slice(0, 3)} />;
+  const dated = s.reason === "birthday" || s.reason === "day";
+  if (dated && s.gifts.length) return <Quotes label={t("lead.gifts")} lines={s.gifts.slice(0, 3)} />;
   if (s.topics.length) return <Quotes label={t(s.reason === "thread" ? "lead.said" : "lead.last")} lines={s.topics} />;
-  return s.days === null || s.reason === "birthday" ? null : <p className="mt-2 text-base text-muted-foreground">{t("lead.ago", { ago: agoLabel(s.days) })}</p>;
+  return s.days === null || dated ? null : <p className="mt-2 text-base text-muted-foreground">{t("lead.ago", { ago: agoLabel(s.days) })}</p>;
 }
 const Quotes = ({ label, lines }: { label: string; lines: string[] }) => (
   <div className="mt-2"><p className="text-sm text-muted-foreground">{label}</p>

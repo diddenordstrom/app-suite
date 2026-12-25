@@ -8,6 +8,7 @@ import { pushKeys, pushSubscriptions } from "./db/schema";
 import { createNotes } from "./notes";
 import { createNudge } from "./nudge";
 import { createPeople } from "./people";
+import { createReminders } from "./reminders";
 import { createTranscriber } from "./transcriber";
 
 const config = loadConfig();
@@ -20,6 +21,7 @@ const app = createApp(db, notes, config, { push, onRecording: () => void transcr
 notes.cleanup(Date.now());
 setInterval(() => notes.cleanup(Date.now()), 6 * 3600_000).unref();
 transcriber.start();
+startTicker(createReminders(notes, push).tick);
 startTicker(createNudge(notes, createPeople(db), push).tick);
 
 // In production the server also serves the built page.

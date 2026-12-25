@@ -41,7 +41,7 @@ export function mcpTools(notes: Notes, people: People, now: () => number): McpTo
       inputSchema: { type: "object", properties: { query: { type: "string" }, tag: { type: "string", description: "Only notes with this tag, e.g. #fartlek" }, limit: { type: "integer", minimum: 1, maximum: 100, description: "Default 30" } } },
       run(user, a) {
         const tag = a.tag === undefined ? null : parseTag(str(a.tag, "tag", 60));
-        const hits = filterNotes(visible(user.id).filter((n) => n.text), typeof a.query === "string" ? a.query : "", tag && tagKey(tag));
+        const hits = filterNotes(visible(user.id).filter((n) => n.text), typeof a.query === "string" ? a.query : "", tag ? [tagKey(tag)] : null);
         const limit = Math.min(100, Math.max(1, Number(a.limit) || 30));
         return { found: hits.length, notes: hits.slice(0, limit).map(show) };
       },

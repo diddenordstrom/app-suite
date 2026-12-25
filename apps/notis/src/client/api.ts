@@ -1,4 +1,4 @@
-import type { NotesResponse, Prefs } from "@/shared/api";
+import type { NotesResponse, Prefs, Trashed } from "@/shared/api";
 import type { Op } from "./ops";
 
 export interface User { id: number; name: string | null; email: string | null }
@@ -20,6 +20,8 @@ const json = (method: string, body: unknown): RequestInit => ({ method, headers:
 
 export const getMe = async () => ((await (await send("/auth/me")).json()) as { user: User | null }).user;
 export const getHeap = async () => (await (await send("/notes")).json()) as NotesResponse;
+export const getTrash = async () => ((await (await send("/trash")).json()) as { trash: Trashed[] }).trash;
+export const emptyTrash = () => send("/trash", { method: "DELETE" });
 export const getPrefs = async () => (await (await send("/prefs")).json()) as Prefs;
 export const savePrefs = async (patch: Partial<Prefs>) => (await (await send("/prefs", json("PATCH", patch))).json()) as Prefs;
 /** For the shared notifications card (@homelab/ui). */
@@ -39,7 +41,7 @@ export function sendOp(op: Op): Promise<Response> {
       const query = new URLSearchParams([["createdAt", String(op.createdAt)], ...op.tags.map((t) => ["tag", t])]);
       return send(`/notes/${op.id}/audio/${op.rec}?${query}`, { method: "PUT", headers: { "content-type": op.mime }, body: op.data });
     }
-    case "update": return send(`/notes/${op.id}`, json("PATCH", { text: op.text, base: op.base, tags: op.tags, links: op.links }));
+    case "update": return send(`/notes/${op.id}`, json("PATCH", { text: op.text, base: op.base, tags: op.tags, links: op.links, remindAt: op.remindAt }));
     case "picture": {
       const { id, width, height } = op.picture;
       const query = new URLSearchParams([["width", String(width)], ["height", String(height)], ["createdAt", String(op.createdAt)], ...op.tags.map((t) => ["tag", t])]);
@@ -51,6 +53,8 @@ export function sendOp(op: Op): Promise<Response> {
     case "unpicture": return send(`/notes/${op.id}/pictures/${op.pic}`, { method: "DELETE" });
     case "repicture": return send(`/notes/${op.id}/pictures/${op.picture.id}/restore`, { method: "POST" });
     case "rename": return send("/tags/rename", json("POST", { from: op.from, to: op.to }));
+    case "dropTag": return send("/tags/drop", json("POST", { tag: op.tag }));
+    case "tagMany": return send("/tags/many", json("POST", { tag: op.tag, ids: op.ids, off: op.off }));
     case "rules": return send("/rules", json("PUT", op.rules));
     case "split": return send(`/notes/${op.id}/split`, json("POST", { pieces: op.pieces }));
     case "remove": return send(`/notes/${op.id}`, { method: "DELETE" });

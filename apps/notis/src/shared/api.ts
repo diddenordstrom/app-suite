@@ -19,6 +19,8 @@ export interface Note {
   /** The sounds that are still kept (for a while after their text is written). */
   recordings: Recording[];
   pictures: Picture[];
+  /** When to be told of it; null = never. It stays on the heap's front until it is done. */
+  remindAt: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -42,13 +44,20 @@ export interface Rules {
   own: OwnRule[];
 }
 
+/** A day to remember, with the user's own word for it: "Bröllopsdag", "Namnsdag", "Opereras". */
+export interface Day { id: string; label: string; /** "YYYY-MM-DD" */ date: string; yearly: boolean }
+
 /** What the user has written down about someone they have an "@" tag for. */
 export interface Person {
   tag: string;
-  /** Days between contacts; null = the usual (people.ts), 0 = no suggestions. */
+  /** Days between contacts; null = not asked yet, 0 = no. Neither gives suggestions because it has been a while. */
   every: number | null;
   /** "YYYY-MM-DD". */
   birthday: string | null;
+  /** Other dates to remember. */
+  days: Day[];
+  /** Has the same last name as a family without being one of it. */
+  outside: boolean;
   town: string;
   phone: string;
   /** Other names for the same person, found in notes as well. */
@@ -61,6 +70,10 @@ export interface Person {
 export type PersonPatch = Partial<Omit<Person, "tag" | "addedAt">>;
 
 export interface NotesResponse { notes: Note[]; people: Person[]; rules: Rules }
+
+/** A deleted note and when it was; it can be taken back until it is removed for good. */
+export interface Trashed { note: Note; deletedAt: number }
+export const TRASH_DAYS = 30;
 
 /** When the weekly nudge comes, and what a connected assistant may see. */
 export interface Prefs {
@@ -83,4 +96,7 @@ export const MAX_PICTURES = 30;
 export const MAX_TAG = 40;
 export const MAX_TAGS = 30;
 export const MAX_LINKS = 50;
+export const MAX_DAYS = 20;
 export const MAX_RULES = 50;
+/** Notes in one go, when many get a tag. */
+export const MAX_MANY = 1000;

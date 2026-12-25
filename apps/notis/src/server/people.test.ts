@@ -37,7 +37,7 @@ describe("people", () => {
     expect(n.tags).toEqual(["@Karl"]);
   });
   it("refuse nonsense", async () => {
-    for (const [tag, body] of [["%23x", {}], ["@K", { every: -1 }], ["@K", { birthday: "2020-13-45" }], ["@K", { phone: "ring mig" }], ["@K", { also: "x" }], ["@K", { contactAt: "nu" }]] as const)
+    for (const [tag, body] of [["%23x", {}], ["@K", { every: -1 }], ["@K", { birthday: "2020-13-45" }], ["@K", { phone: "ring mig" }], ["@K", { also: "x" }], ["@K", { days: [{ id: "x", label: "a", date: "2020-01-01", yearly: true }] }], ["@K", { days: [{ id: crypto.randomUUID(), label: " ", date: "2020-01-01", yearly: true }] }], ["@K", { outside: "ja" }], ["@K", { contactAt: "nu" }]] as const)
       expect((await call("PUT", `/people/${tag}`, body)).status, JSON.stringify(body)).toBe(400);
     expect((await all()).people).toEqual([]);
   });
@@ -46,7 +46,18 @@ describe("people", () => {
   });
 });
 
+it("a family is found by its last name, without those outside it", async () => {
+  await call("PUT", "/people/@Eva%20Andersson", {});
+  await call("PUT", "/people/@Nils%20Andersson", { outside: true });
+  await write("Middag hos Anderssons med Nils");
+  expect((await all()).notes[0].tags).toEqual(["@Nils Andersson", "@Andersson"]);
+  await call("PUT", "/people/@Eva%20Andersson", { outside: true });
+  await write("Middag hos Anderssons med Eva");
+  expect((await all()).people.map((p) => p.outside)).toEqual([true, true]);
+});
+
 describe("the weekly nudge", () => {
+  beforeEach(async () => { await call("PUT", "/people/@Karin", { every: 90 }); });
   function nudge() {
     const sent: PushMessage[] = [];
     const push = { subscribedUsers: () => [1], sendTo: async (_: number, m: PushMessage | ((l: "sv" | "en") => PushMessage)) => { sent.push(typeof m === "function" ? m("sv") : m); return { sent: 1, removed: 0, failed: 0 }; } };
@@ -72,6 +83,12 @@ describe("the weekly nudge", () => {
     await call("PUT", "/people/@Bo", { birthday: "1970-03-09" });
     await tick();
     expect(sent.map((m) => m.title)).toEqual(["Bo fyller år i dag"]);
+  });
+  it("tells of a day a week ahead and when it comes", async () => {
+    await call("PUT", "/people/@Bo", { every: 0, days: [{ id: crypto.randomUUID(), label: "Bröllopsdag", date: "2017-03-14", yearly: true }] });
+    const { sent, tick } = nudge();
+    for (let i = 0; i < 8; i++) { await tick(); clock += 24 * HOUR; }
+    expect(sent.map((m) => m.title)).toEqual(["Bo: Bröllopsdag, 10 år, om en vecka", "Bo: Bröllopsdag, 10 år, i dag"]);
   });
   it("is silent when turned off or when nobody is due", async () => {
     const { sent, tick } = nudge();

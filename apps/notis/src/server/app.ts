@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createAuth, createMcp, createOAuth, parseTime, type AuthEnv, type Push } from "@homelab/server-kit";
-import { MAX_AUDIO_BYTES, MAX_LINKS, MAX_PICTURE_BYTES, MAX_RULES, MAX_TAGS, MAX_TEXT, type Mode, type NotesResponse, type PersonPatch, type Prefs, type Rules } from "../shared/api";
+import { MAX_AUDIO_BYTES, MAX_DAYS, MAX_LINKS, MAX_PICTURE_BYTES, MAX_MANY, MAX_RULES, MAX_TAGS, MAX_TEXT, type Mode, type NotesResponse, type PersonPatch, type Prefs, type Rules } from "../shared/api";
 import { isPerson, parseTag, uniqueTags } from "../shared/tags";
 import type { Config } from "./config";
 import type { Db } from "./db";
@@ -63,10 +63,20 @@ function readObject(v: unknown): Record<string, unknown> {
 
 const short = (v: unknown, max = 80): string => { if (typeof v !== "string" || v.length > max) throw bad("bad text"); return v.trim(); };
 const time = (v: unknown): number | null => { if (v === null) return null; if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0) throw bad("bad time"); return v; };
+const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 function readPerson(b: Record<string, unknown>): PersonPatch {
   const p: PersonPatch = {};
   if (b.every !== undefined) { if (b.every !== null && !(Number.isInteger(b.every) && (b.every as number) >= 0 && (b.every as number) <= 3650)) throw bad("bad rhythm"); p.every = b.every as number | null; }
-  if (b.birthday !== undefined) { if (b.birthday !== null && !(typeof b.birthday === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.birthday) && !Number.isNaN(Date.parse(b.birthday)))) throw bad("bad birthday"); p.birthday = b.birthday as string | null; }
+  if (b.birthday !== undefined) { if (b.birthday !== null && !isDate(b.birthday)) throw bad("bad birthday"); p.birthday = b.birthday as string | null; }
+  if (b.days !== undefined) {
+    if (!Array.isArray(b.days) || b.days.length > MAX_DAYS) throw bad("bad days");
+    p.days = b.days.map((x) => {
+      const d = readObject(x);
+      if (!short(d.label, 60) || typeof d.yearly !== "boolean" || !isDate(d.date)) throw bad("bad day");
+      return { id: readId(d.id), label: short(d.label, 60), date: d.date, yearly: d.yearly };
+    });
+  }
+  if (b.outside !== undefined) { if (typeof b.outside !== "boolean") throw bad("bad choice"); p.outside = b.outside; }
   if (b.town !== undefined) p.town = short(b.town);
   if (b.phone !== undefined) { p.phone = short(b.phone, 30); if (!/^[+\d ()-]*$/.test(p.phone)) throw bad("bad phone"); }
   if (b.also !== undefined) { if (!Array.isArray(b.also) || b.also.length > 10) throw bad("bad names"); p.also = b.also.map((n) => parseTag(`@${short(n, 40)}`)?.slice(1)).filter((n) => n !== undefined); }
@@ -98,7 +108,7 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
   api.route("/auth", auth.routes());
 
   api.use("/notes/*", auth.requireUser);
-  for (const path of ["/export", "/tags/*", "/people/*", "/prefs", "/rules", "/push/*", "/mcp/*"]) api.use(path, auth.requireUser);
+  for (const path of ["/export", "/trash", "/tags/*", "/people/*", "/prefs", "/rules", "/push/*", "/mcp/*"]) api.use(path, auth.requireUser);
   const json = bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: "too large" }, 413) });
   const body = async (c: { req: { json(): Promise<unknown> } }) => readObject(await c.req.json().catch(() => null));
 
@@ -106,6 +116,9 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
     const userId = c.get("user").id;
     return c.json({ notes: notes.list(userId), people: people.list(userId), rules: notes.rules(userId) } satisfies NotesResponse);
   });
+
+  api.get("/trash", (c) => c.json({ trash: notes.trash(c.get("user").id) }));
+  api.delete("/trash", (c) => { notes.emptyTrash(c.get("user").id); return c.json({ ok: true }); });
 
   api.put("/notes/:id", json, async (c) => {
     const b = await body(c);
@@ -169,6 +182,23 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
     return c.json({ ok: true });
   });
 
+  api.post("/tags/drop", json, async (c) => {
+    const b = await body(c);
+    const tag = typeof b.tag === "string" ? parseTag(b.tag) : null;
+    if (!tag) throw bad("bad tag");
+    const userId = c.get("user").id;
+    notes.dropTag(userId, tag, now());
+    if (isPerson(tag)) people.remove(userId, tag);
+    return c.json({ ok: true });
+  });
+  api.post("/tags/many", json, async (c) => {
+    const b = await body(c);
+    const tag = typeof b.tag === "string" ? parseTag(b.tag) : null;
+    if (!tag || !Array.isArray(b.ids) || b.ids.length > MAX_MANY) throw bad("bad tag");
+    notes.tagMany(c.get("user").id, tag, b.ids.map(readId), b.off === true);
+    return c.json({ ok: true });
+  });
+
   api.patch("/notes/:id", json, async (c) => {
     const b = await body(c);
     notes.update(c.get("user").id, readId(c.req.param("id")), {
@@ -176,6 +206,7 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
       ...(typeof b.base === "string" ? { base: b.base } : {}),
       ...(b.tags === undefined ? {} : { tags: readTags(b.tags) }),
       ...(b.links === undefined ? {} : { links: readLinks(b.links) }),
+      ...(b.remindAt === undefined ? {} : { remindAt: time(b.remindAt) }),
     }, now());
     return c.json({ ok: true });
   });

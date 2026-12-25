@@ -5,7 +5,7 @@ import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, related, suggestT
 const known = ["@Karin", "@Kristoffer", "#huset", "#bilen"];
 const rules = (r: Partial<Rules> = {}): Rules => ({ ...DEFAULT_RULES, ...r });
 let k = 0;
-const note = (text: string, tags: string[] = [], id = `n${k++}`): Note => ({ id, text, tags, links: [], recordings: [], pictures: [], createdAt: k, updatedAt: 0 });
+const note = (text: string, tags: string[] = [], id = `n${k++}`): Note => ({ id, text, tags, links: [], recordings: [], pictures: [], remindAt: null, createdAt: k, updatedAt: 0 });
 
 describe("tags by the rules", () => {
   const text = "Karin var i nya huset";
@@ -40,6 +40,8 @@ describe("everyday subjects", () => {
   });
   it("come with names that are new, but not places", () => {
     expect(offered("Fikade med Kristoffer i Umeå")).toEqual(["@Kristoffer"]);
+    expect(offered("Pratade med Nils Holm")).toEqual(["@Nils Holm"]);
+    expect(suggestTags("Sven ringde", [], ["@Sven Ek", "@Sven Holm"], [], rules())).toEqual(["@Sven Ek", "@Sven Holm"]);
     expect(offered("Hon flyttar till Umeå men ringde till Kristoffer")).toEqual(["@Kristoffer"]);
     expect(suggestTags("Karin och Kristoffers katt", ["@Karin"], known, [], rules())).toEqual([]);
     expect(offered("Fikade med Kristoffer", rules({ people: "off" }))).toEqual([]);

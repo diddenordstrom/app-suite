@@ -8,6 +8,20 @@
       "when": 1798142786093,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798156935584,
+      "tag": "0001_days",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798157700708,
+      "tag": "0002_reminders",
+      "breakpoints": true
     }
   ]
 }

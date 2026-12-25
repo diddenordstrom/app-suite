@@ -11,6 +11,7 @@ import { CloseIcon, LinkIcon, PlusIcon } from "./icons";
 import { NotePicker, PickRow } from "./NotePicker";
 import { lineOf } from "./NoteText";
 import { textButton } from "./Page";
+import { Reminder } from "./Reminder";
 
 const DECLINED = "notis:declined";
 const readDeclined = (): string[] => { try { return JSON.parse(localStorage.getItem(DECLINED) ?? "[]") as string[]; } catch { return []; } };
@@ -69,6 +70,7 @@ export function Filing({ note, before, inSheet }: { note: Note; /** Saves what i
           {input.trim() && <button type="submit" className={cn(textButton, "pl-3")}>{t("common.add")}</button>}
         </form>
       </section>
+      <Reminder note={note} before={before} />
       <section>
         <h2 className={small}>{t("links.title")}</h2>
         <ul>

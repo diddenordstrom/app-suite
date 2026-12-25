@@ -1,3 +1,4 @@
+import { localDay } from "@/shared/when";
 import { locale, t } from "./i18n";
 
 export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -25,3 +26,14 @@ export const inDaysLabel = (days: number): string => (days === 1 ? t("in.tomorro
 /** A "YYYY-MM-DD" as "14 maj". */
 export const dateLabel = (day: string): string => new Date(`${day}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "long" });
 export const birthdayLabel = (day: string): string => t("person.born", { date: dateLabel(day) });
+/** With its year: "14 juni 2016". */
+export const fullDate = (day: string): string => new Date(`${day}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
+
+/** A day and time as one says it: "i dag 18:00", "på torsdag 09:00", "14 maj 09:00". */
+export function momentLabel(ms: number, now: number): string {
+  const time = new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  const days = Math.round((midnight(ms) - midnight(now)) / 86_400_000);
+  const day = days === 0 ? t("ago.today") : days === 1 ? t("in.tomorrow") : days === -1 ? t("ago.yesterday")
+    : days > 1 && days < 7 ? t("in.weekday", { day: new Date(ms).toLocaleDateString(locale, { weekday: "long" }) }) : dateLabel(localDay(ms));
+  return `${day} ${time}`;
+}
