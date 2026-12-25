@@ -1,8 +1,11 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
 import { MAX_PICTURES, type Note, type Rules, TRASH_DAYS, type Trashed } from "../shared/api";
-import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, rulesWithout, taggerFor } from "../shared/rules";
+import { parseList } from "../shared/list";
+import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, rulesRenamed, rulesWithout, taggerFor } from "../shared/rules";
 import { dropInText, isPerson, type Known, renameIn, renameInText, retag, splitTags, tagKey, tagName, uniqueTags, withNames } from "../shared/tags";
+import { projectName, todoIn, withRows } from "../shared/todo";
 import type { Db } from "./db";
+import { DEFAULT_PREFS } from "./people";
 import { noteLinks, notes, noteTags, people, pictures, prefs, recordings } from "./db/schema";
 import { ApiError } from "./http";
 
@@ -141,8 +144,8 @@ export function createNotes(db: Db) {
         if (text !== n.text) db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, n.id)).run();
       }
       const rules = rulesOf(userId);
-      if (rules.own.some((r) => r.tags.some((t) => tagKey(t) === tagKey(from))))
-        db.update(prefs).set({ rules: JSON.stringify({ ...rules, own: rules.own.map((r) => ({ ...r, tags: renameIn(r.tags, from, to) })) }) }).where(eq(prefs.userId, userId)).run();
+      const next = JSON.stringify(rulesRenamed(rules, from, to));
+      if (next !== JSON.stringify(rules)) db.update(prefs).set({ rules: next }).where(eq(prefs.userId, userId)).run();
     });
   }
 
@@ -155,7 +158,8 @@ export function createNotes(db: Db) {
         if (text !== n.text) db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, n.id)).run();
       }
       const rules = rulesOf(userId);
-      if (rules.own.some((r) => r.tags.some((t) => tagKey(t) === tagKey(tag)))) db.update(prefs).set({ rules: JSON.stringify(rulesWithout(rules, tag)) }).where(eq(prefs.userId, userId)).run();
+      const next = JSON.stringify(rulesWithout(rules, tag));
+      if (next !== JSON.stringify(rules)) db.update(prefs).set({ rules: next }).where(eq(prefs.userId, userId)).run();
     });
   }
 
@@ -224,9 +228,9 @@ export function createNotes(db: Db) {
     if (recordingOf(userId, noteId, id).status === "failed") db.update(recordings).set({ status: "waiting", attempts: 0, nextTryAt: 0 }).where(eq(recordings.id, id)).run();
   }
 
-  /** The names that help the model spell. */
+  /** The names that help the model spell: projects first, since they are few and a list can be asked for by name. */
   const spokenNames = (userId: number) =>
-    knownTags(userId).flatMap((k) => (typeof k === "string" ? (isPerson(k) ? [tagName(k)] : []) : [tagName(k.tag), ...k.also])).slice(0, 40);
+    [...rulesOf(userId).projects.map((p) => projectName(p.tag)), ...knownTags(userId).flatMap((k) => (typeof k === "string" ? (isPerson(k) ? [tagName(k)] : []) : [tagName(k.tag), ...k.also]))].slice(0, 40);
 
   /** The oldest recording whose turn it is. */
   function nextRecording(now: number) {
@@ -234,6 +238,30 @@ export function createNotes(db: Db) {
       .from(recordings).innerJoin(notes, eq(notes.id, recordings.noteId))
       .where(and(eq(recordings.status, "waiting"), isNull(notes.deletedAt), lte(recordings.nextTryAt, now))).orderBy(asc(recordings.createdAt)).limit(1).get();
     return r && { ...r, names: spokenNames(r.userId) };
+  }
+
+  /**
+   * "Att göra: ...": the rows go in the list they are for, and the memo to the bin with its sound. Without such a list
+   * the note becomes it.
+   */
+  function putInList(userId: number, id: string, { project, items }: NonNullable<ReturnType<typeof todoIn>>, now: number): void {
+    const [known, rules] = [knownTags(userId), rulesOf(userId)];
+    const tagger = taggerFor(known, rules);
+    const listId = project ? project.list : rules.todo;
+    const there = listId ? db.select().from(notes).where(and(eq(notes.id, listId), eq(notes.userId, userId), isNull(notes.deletedAt))).get() : undefined;
+    const list = there && parseList(there.text);
+    if (there && list) {
+      const text = withRows(list, items);
+      db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, there.id)).run();
+      setTags(there.id, retag(tagsOf(there.id), there.text, text, tagger));
+      remove(userId, id, now);
+      return;
+    }
+    const text = withRows({ title: project ? projectName(project.tag) : "Att göra", items: [] }, items);
+    db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, id)).run();
+    setTags(id, [...(project ? [project.tag] : []), ...tagger(text)]);
+    const next = JSON.stringify(project ? { ...rules, projects: rules.projects.map((p) => (tagKey(p.tag) === tagKey(project.tag) ? { ...p, list: id } : p)) } : { ...rules, todo: id });
+    db.insert(prefs).values({ userId, ...DEFAULT_PREFS, rules: next }).onConflictDoUpdate({ target: prefs.userId, set: { rules: next } }).run();
   }
 
   /** Adds what was heard to the end of the note, and tags and links it by the user's rules. */
@@ -246,6 +274,9 @@ export function createNotes(db: Db) {
       const row = db.select().from(notes).where(eq(notes.id, rec.noteId)).get()!;
       const [known, rules] = [knownTags(row.userId), rulesOf(row.userId)];
       const said = polish(heard, known, rules);
+      const only = !row.text && !db.select({ id: pictures.id }).from(pictures).where(and(eq(pictures.noteId, row.id), isNull(pictures.deletedAt))).get();
+      const todo = only ? todoIn(said, rules, tagsOf(row.id), true) : null;
+      if (todo) return putInList(row.userId, row.id, todo, now);
       const text = addText(row.text, said);
       db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, row.id)).run();
       setTags(row.id, [...tagsOf(row.id), ...taggerFor(known, rules)(said)]);

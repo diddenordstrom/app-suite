@@ -20,6 +20,7 @@ import { useKeyboard } from "../components/useKeyboard";
 import { dayLabel } from "../format";
 import { t, tn } from "../i18n";
 import { shrink } from "../pictures";
+import { takeTodo } from "../lists";
 import type { Recording } from "../recorder";
 import { act, offerUndo, useStore } from "../store";
 import { cn, Dialog, DialogActions, ErrorText } from "../ui";
@@ -82,14 +83,20 @@ function OpenNote({ id: given }: { id: string | null }) {
     setText((mine) => (mine.trim() === theirs ? mine : mergeText(base, mine, theirs)));
   }, [theirs]);
 
+  // Said to be done: when it is written down, the server puts it in the list, and the note is gone.
+  const [was, setWas] = useState(!!note);
+  if (note && !was) setWas(true);
+  const moved = asking && was && !note;
+
   const latest = useRef(text);
   useEffect(() => { latest.current = text; });
   const save = () => {
     const now = latest.current.trim();
     if (gone.current || !now || now === seen.current) return;
     if (!created.current) {
-      created.current = true;
       saveDraft("");
+      if (takeTodo(now, tag ? [tag] : [])) { gone.current = true; return; }
+      created.current = true;
       void act({ kind: "text", id, text: now, tags: tag ? [tag] : [], createdAt: Date.now() });
     } else void act({ kind: "update", id, text: now, base: seen.current });
     seen.current = now;
@@ -178,7 +185,7 @@ function OpenNote({ id: given }: { id: string | null }) {
       </div>
 
       <div className={cn("-mx-6 mt-2 min-h-0 overflow-y-auto overscroll-contain px-6", speaking ? "max-h-1/2 shrink-0" : "flex-1")}>
-        {speaking ? <div className="rule-double pt-5" /> : list && !writing ? <ListEditor list={list} save={change} /> : (
+        {speaking ? <div className="rule-double pt-5" /> : list && !writing ? <ListEditor list={list} titled save={change} /> : (
           <div className={cn("rule-double font-display", size)}>
             {reading ? <Markdown text={text} onEdit={write} onTick={(at) => change(toggleBox(text, at))} /> : (
               // The field grows with its text: the hidden copy behind it sets the height.
@@ -236,9 +243,10 @@ function OpenNote({ id: given }: { id: string | null }) {
         )}
       </div>
 
-      <Dialog open={asking} onClose={leave} title={<span className="font-display text-2xl font-medium tracking-tight">{t("ask.title")}</span>} className="rounded-none sm:rounded-none">
+      <Dialog open={asking} onClose={leave} title={<span className="font-display text-2xl font-medium tracking-tight">{t(moved ? "todo.title" : "ask.title")}</span>} className="rounded-none sm:rounded-none">
         {note && <><p className="mb-5 line-clamp-3 font-display text-lg leading-7 text-muted-foreground">{lineOf(note.text) || t(note.pictures.length ? "note.picture" : "ask.waiting")}</p><Filing note={note} before={save} inSheet /></>}
-        <DialogActions className="mt-6 border-foreground"><button type="button" className={inkButton} onClick={leave}>{t("ask.save")}</button></DialogActions>
+        {moved && <p role="status" className="font-display text-lg leading-7">{t("todo.moved")} <Link to="/listor" replace className="text-signature underline underline-offset-4">{t("todo.see")}</Link></p>}
+        <DialogActions className="mt-6 border-foreground"><button type="button" className={inkButton} onClick={leave}>{t(moved ? "common.done" : "ask.save")}</button></DialogActions>
       </Dialog>
     </Page>
   );

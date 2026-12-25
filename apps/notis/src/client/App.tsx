@@ -3,9 +3,11 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { Spinner } from "./ui";
 import { Notices } from "./components/Notices";
 import { Heap } from "./pages/Heap";
+import { Lists, NewList } from "./pages/Lists";
 import { NotePage } from "./pages/NotePage";
 import { People } from "./pages/People";
 import { PersonPage } from "./pages/Person";
+import { ProjectPage } from "./pages/ProjectPage";
 import { RulesPage } from "./pages/RulesPage";
 import { Settings } from "./pages/Settings";
 import { TrashPage } from "./pages/TrashPage";
@@ -21,6 +23,9 @@ export function App() {
     <>
       <Routes>
         <Route path="/" element={<Heap />} />
+        <Route path="/listor" element={<Lists />} />
+        <Route path="/listor/ny" element={<NewList />} />
+        <Route path="/projekt/:name" element={<ProjectPage />} />
         <Route path="/folk" element={<People />} />
         <Route path="/folk/:name" element={<PersonPage />} />
         <Route path="/lapp/:id" element={<NotePage />} />
