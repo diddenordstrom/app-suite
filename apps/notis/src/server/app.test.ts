@@ -408,3 +408,40 @@ describe("reminders", () => {
     expect((await call("PATCH", `/notes/${done}`, { remindAt: "snart" })).status).toBe(400);
   });
 });
+
+describe("the words while speaking", () => {
+  const ask = (a: typeof app, body = "0123") => a.request("/api/live", { method: "POST", headers: { "content-type": "audio/mp4" }, body });
+  const withService = (reply: () => Response) => { const s = service(reply); return { ...s, app: createApp(db, notes, loadConfig({}), { now, live: s.transcriber.live }) }; };
+
+  it("come with the user's names as hints, and nothing is saved", async () => {
+    await write("Fikade med @Karin");
+    const s = withService(heard("Karin ringde"));
+    expect(await (await ask(s.app)).json()).toEqual({ text: "Karin ringde" });
+    expect(s.sent).toEqual([{ audio: Buffer.from("0123").toString("base64"), names: ["Karin"] }]);
+    expect(await list()).toHaveLength(1);
+  });
+  it("are left out when the service is busy, down or not there", async () => {
+    expect((await ask(withService(() => new Response("busy", { status: 503 })).app)).status).toBe(503);
+    expect((await ask(withService(() => { throw new Error("down"); }).app)).status).toBe(503);
+    expect((await ask(app)).status).toBe(503);
+  });
+});
+
+describe("the phone's calendar", () => {
+  const put = async (event: unknown, noteId = id()) => call("POST", `/notes/${noteId}/event`, event);
+  it("gets a moment or a whole day, from a link that ends", async () => {
+    const noteId = id();
+    const { path } = (await (await put({ title: "Fika, med Karin", start: Date.UTC(2027, 0, 12, 9) }, noteId)).json()) as { path: string };
+    const res = await app.request(path);
+    expect(res.headers.get("content-type")).toContain("text/calendar");
+    const file = await res.text();
+    for (const line of [`UID:${noteId}-`, "DTSTART:20270112T090000Z", "DTEND:20270112T100000Z", "SUMMARY:Fika\\, med Karin"]) expect(file).toContain(line);
+    clock += 11 * 60_000;
+    expect((await app.request(path)).status).toBe(404);
+    const day = (await (await put({ title: "Kalas", day: "2027-12-31" })).json()) as { path: string };
+    expect(await (await app.request(day.path)).text()).toContain("DTSTART;VALUE=DATE:20271231\r\nDTEND;VALUE=DATE:20280101\r\n");
+  });
+  it("refuses what is not an event", async () => {
+    for (const e of [{ title: "", start: 1 }, { title: "x" }, { title: "x", day: "2027-13-40" }, { title: "x", start: "nu" }]) expect((await put(e)).status).toBe(400);
+  });
+});

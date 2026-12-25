@@ -224,12 +224,16 @@ export function createNotes(db: Db) {
     if (recordingOf(userId, noteId, id).status === "failed") db.update(recordings).set({ status: "waiting", attempts: 0, nextTryAt: 0 }).where(eq(recordings.id, id)).run();
   }
 
-  /** The oldest recording whose turn it is, with the names that help the model spell. */
+  /** The names that help the model spell. */
+  const spokenNames = (userId: number) =>
+    knownTags(userId).flatMap((k) => (typeof k === "string" ? (isPerson(k) ? [tagName(k)] : []) : [tagName(k.tag), ...k.also])).slice(0, 40);
+
+  /** The oldest recording whose turn it is. */
   function nextRecording(now: number) {
     const r = db.select({ id: recordings.id, userId: notes.userId, data: recordings.data })
       .from(recordings).innerJoin(notes, eq(notes.id, recordings.noteId))
       .where(and(eq(recordings.status, "waiting"), isNull(notes.deletedAt), lte(recordings.nextTryAt, now))).orderBy(asc(recordings.createdAt)).limit(1).get();
-    return r && { ...r, names: knownTags(r.userId).flatMap((k) => (typeof k === "string" ? (isPerson(k) ? [tagName(k)] : []) : [tagName(k.tag), ...k.also])).slice(0, 40) };
+    return r && { ...r, names: spokenNames(r.userId) };
   }
 
   /** Adds what was heard to the end of the note, and tags and links it by the user's rules. */
@@ -283,6 +287,6 @@ export function createNotes(db: Db) {
     db.delete(recordings).where(and(eq(recordings.status, "ready"), lt(recordings.transcribedAt, now - KEEP_AUDIO_MS))).run();
   }
 
-  return { list, trash, emptyTrash, takeReminders, createText, addPicture, removePicture, picture, renameTag, dropTag, tagMany, addRecording, update, remove, restore, split, audio: recordingOf, retry, nextRecording, transcribed, transcribeFailed, cleanup, rules: rulesOf };
+  return { list, trash, emptyTrash, takeReminders, createText, addPicture, removePicture, picture, renameTag, dropTag, tagMany, addRecording, update, remove, restore, split, audio: recordingOf, retry, spokenNames, nextRecording, transcribed, transcribeFailed, cleanup, rules: rulesOf };
 }
 export type Notes = ReturnType<typeof createNotes>;

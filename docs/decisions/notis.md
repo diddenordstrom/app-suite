@@ -3,7 +3,7 @@ title: Notis: one heap of notes, sorted by date, tags, search and links
 summary: Why Notis has no folders, one view for writing, speaking and editing, rules the user can see for tags and links, people to keep in touch with, speech to text in its own memory-limited container, Markdown and pictures, the MCP connection, and what is not built yet
 type: decision
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Notis
@@ -51,6 +51,13 @@ The rules are the user's, on their own page, and run the same on the phone and o
 
 A diary is notes with `#dagbok`, not a mode of its own. A push can ask for "dagens lapp" at a time the user picks, off from the start, and is silent on days that already have one. It opens a new note with the tag set and one question. No moods, templates or streaks: they make it homework, and a broken streak is a reason to stop.
 
+## The phone's calendar
+
+- **A day in a note can go in the calendar.** Each sentence that names one ("tandläkaren på fredag klockan tio") is offered with its own time, next to the reminder, and nothing is added without a tap. Without a time it is a whole day. "Till sommaren" and "nästa vecka" are not days.
+- **A file, not a calendar of its own.** The reminder covers being told; Notis does not show days or handle clashes, which the phone's calendar already does.
+- **The link needs no sign-in and ends after ten minutes.** In an app on an iPhone's home screen a calendar file opens as a blank page, so it is opened in Safari (`x-safari-https:`), which doesn't share the app's session.
+- **Hours said aloud** from one to six are in the afternoon unless the text says morning or night, or writes the minutes.
+
 ## Reminders and the bin
 
 - **A note can remind.** What its text says is offered first ("på måndag kl 15", "om en timme"; [`remind.ts`](../../apps/notis/src/shared/remind.ts)), read on the phone so that it is the user's own clock. It is never set by itself. When the time comes there is a push, and the note stays on the heap's front until it is done or put off, so nothing depends on the push. No repeats: chores that come back suit the phone's own reminders.
@@ -66,6 +73,8 @@ A list is a note whose text is a Markdown checklist, so search, tags and export 
 - **Its own container** ([services/transcribe](../../services/transcribe)) on a private network, with a memory limit of 1.2 GB. The server is small: if the memory runs out, the transcription stops and not the other apps. Each memo runs in its own process, so the 0.9 GB it peaked at is given back afterwards.
 - **The database is the queue.** A recording is saved first and written down when its turn comes. If the service is down it waits; if the service refuses a recording four times the note says so and keeps the sound.
 - **Names.** The user's names go along as hints. One that sounds like a known name but is spelled another way gives a question on the note.
+- **Words while speaking.** The phone sends the memo so far, over and over, to `/api/live`, and shows what comes back; words heard the same way twice are settled, the rest are grey. It is only a preview: nothing of it is saved, and the whole memo is written down afterwards as before. The preview uses the base size, which answered in 0.8 to 2 seconds on two cores where small took 1.9 to 5, and in half the memory. The two are never loaded at once, since they would not fit in the container's limit; a finished memo goes first.
+- **A slow server gets fewer questions, not a queue:** one at a time, with a rest as long as the answer took. Without a connection or an answer it only records. Settings says how long the answers took last time.
 - Recordings live in the database, so the nightly backup has them, and go 7 days after the text is written. A memo is at most a minute.
 
 ## Offline
@@ -82,9 +91,11 @@ Everything done in the app is an op ([`ops.ts`](../../apps/notis/src/client/ops.
 - **Separate pages for recording, writing and editing:** built first, then replaced by the one view.
 - **Speech to text in the app's own image, or whisper.cpp's server:** no memory limit of its own, or the model in memory all the time.
 - **An outside transcription service or language model:** the notes are about other people.
+- **The browser's own speech recognition (Web Speech) for the words while speaking:** reports differ on whether it works in apps on an iPhone's home screen, it can mute the microphone for the recording, and it doesn't know the user's names.
+- **A calendar feed to subscribe to**, as in Fartlek: the phone fetches it when it likes, and a day just spoken of should be there at once.
 
 ## Open
 
 - Demo mode and a place in the portfolio wait until the app has been used for a while.
-- Not tried yet: an iPhone's own recorder in the installed app, memos recorded in noise, and the speed on the server.
+- Not tried yet: the words while speaking and the calendar link on an iPhone, an iPhone's own recorder in the installed app, memos recorded in noise, and the speed on the server.
 - Not built: a front page with the calendar and news, sending "köp mjölk" on to Kvitt, importing notes from other apps, sending things to Notis from an iPhone's share menu.

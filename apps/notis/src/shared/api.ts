@@ -91,6 +91,10 @@ export interface Prefs {
   sharePeople: boolean;
 }
 
+/** What is put in the phone's calendar: an hour from `start`, or all of `day` ("YYYY-MM-DD"). */
+export type CalendarEvent = { title: string } & ({ start: number } | { day: string });
+export const MAX_EVENT_TITLE = 200;
+
 /** A memo is at most a minute. */
 export const MAX_SECONDS = 60;
 export const MAX_AUDIO_BYTES = 6 * 1024 * 1024;

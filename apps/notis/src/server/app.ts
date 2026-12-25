@@ -1,8 +1,10 @@
+import crypto from "node:crypto";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createAuth, createMcp, createOAuth, dailyDue, parseTime, type AuthEnv, type Push } from "@homelab/server-kit";
-import { MAX_AUDIO_BYTES, MAX_DAYS, MAX_LINKS, MAX_PICTURE_BYTES, MAX_MANY, MAX_RULES, MAX_TAGS, MAX_TEXT, type Mode, type NotesResponse, type PersonPatch, type Prefs, type Rules } from "../shared/api";
+import { type CalendarEvent, MAX_AUDIO_BYTES, MAX_DAYS, MAX_EVENT_TITLE, MAX_LINKS, MAX_PICTURE_BYTES, MAX_MANY, MAX_RULES, MAX_TAGS, MAX_TEXT, type Mode, type NotesResponse, type PersonPatch, type Prefs, type Rules } from "../shared/api";
 import { isPerson, parseTag, uniqueTags } from "../shared/tags";
+import { createCalendarLinks, eventFile } from "./calendar";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import { oauthClients, oauthCodes, oauthTokens, sessions, users } from "./db/schema";
@@ -94,7 +96,25 @@ function readPrefs(b: Record<string, unknown>): Partial<Prefs> {
   return p;
 }
 
-export function createApp(db: Db, notes: Notes, config: Config, { onRecording = () => {}, now = Date.now, push }: { onRecording?: () => void; now?: () => number; push?: Push } = {}) {
+function readEvent(b: Record<string, unknown>): CalendarEvent {
+  const title = short(b.title, MAX_EVENT_TITLE);
+  if (!title) throw bad("title is required");
+  if (b.day !== undefined) { if (!isDate(b.day)) throw bad("bad day"); return { title, day: b.day }; }
+  const start = time(b.start);
+  // The year 9999 is where the format ends.
+  if (start === null || start > 253_370_000_000_000) throw bad("bad time");
+  return { title, start };
+}
+
+interface Hooks {
+  onRecording?: () => void;
+  /** What has been said so far in a memo that is still being recorded; null when that can't be told now. */
+  live?: (userId: number, data: Buffer) => Promise<string | null>;
+  now?: () => number;
+  push?: Push;
+}
+
+export function createApp(db: Db, notes: Notes, config: Config, { onRecording = () => {}, live = async () => null, now = Date.now, push }: Hooks = {}) {
   const people = createPeople(db);
   const auth = createAuth(db, config, { users, sessions });
   const app = new Hono();
@@ -109,7 +129,7 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
   api.route("/auth", auth.routes());
 
   api.use("/notes/*", auth.requireUser);
-  for (const path of ["/export", "/trash", "/tags/*", "/people/*", "/prefs", "/rules", "/push/*", "/mcp/*"]) api.use(path, auth.requireUser);
+  for (const path of ["/live", "/export", "/trash", "/tags/*", "/people/*", "/prefs", "/rules", "/push/*", "/mcp/*"]) api.use(path, auth.requireUser);
   const json = bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: "too large" }, 413) });
   const body = async (c: { req: { json(): Promise<unknown> } }) => readObject(await c.req.json().catch(() => null));
 
@@ -129,11 +149,21 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
 
   // The sound itself is the body, as the phone recorded it.
   const SOUND = "/notes/:id/audio/:rec";
-  api.put(SOUND, bodyLimit({ maxSize: MAX_AUDIO_BYTES, onError: (c) => c.json({ error: "too large" }, 413) }), async (c) => {
-    const mime = (c.req.header("content-type") ?? "").split(";")[0].trim();
+  const soundLimit = bodyLimit({ maxSize: MAX_AUDIO_BYTES, onError: (c) => c.json({ error: "too large" }, 413) });
+  const sound = async (req: { header(name: string): string | undefined; arrayBuffer(): Promise<ArrayBuffer> }) => {
+    const mime = (req.header("content-type") ?? "").split(";")[0].trim();
     if (!/^audio\/[\w.+-]+$/.test(mime)) throw bad("not a recording");
-    const data = Buffer.from(await c.req.arrayBuffer());
+    const data = Buffer.from(await req.arrayBuffer());
     if (!data.length) throw bad("empty recording");
+    return { mime, data };
+  };
+  // A memo so far, while it is being recorded. Nothing is saved: the whole memo comes when it is done.
+  api.post("/live", soundLimit, async (c) => {
+    const text = await live(c.get("user").id, (await sound(c.req)).data);
+    return text === null ? c.json({ error: "not now" }, 503) : c.json({ text });
+  });
+  api.put(SOUND, soundLimit, async (c) => {
+    const { mime, data } = await sound(c.req);
     notes.addRecording(c.get("user").id, readId(c.req.param("id")), { id: readId(c.req.param("rec")), mime, data, tags: readTags(c.req.queries("tag")), createdAt: readTime(c.req.query("createdAt"), now()) }, now());
     onRecording();
     return c.json({ ok: true });
@@ -221,6 +251,20 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
     if (pieces[0].id !== id || new Set(pieces.map((p) => p.id)).size !== pieces.length) throw bad("bad pieces");
     notes.split(c.get("user").id, id, pieces, now());
     return c.json({ ok: true });
+  });
+
+  const links = createCalendarLinks(now);
+  api.post("/notes/:id/event", json, async (c) => {
+    const id = readId(c.req.param("id"));
+    const event = readEvent(await body(c));
+    // The same id for the same words, so putting it in twice does not make two.
+    const uid = `${id}-${crypto.createHash("sha256").update(event.title).digest("hex").slice(0, 12)}@notis`;
+    return c.json({ path: `/api/event/${links.add(eventFile(event, uid, `${config.publicUrl}/lapp/${id}`, now()))}/notis.ics` });
+  });
+  api.get("/event/:key/notis.ics", (c) => {
+    const file = links.get(c.req.param("key"));
+    if (!file) throw new ApiError(404, "the link has expired");
+    return c.body(file, 200, { "content-type": "text/calendar; charset=utf-8", "content-disposition": "inline; filename=notis.ics", "cache-control": "private, no-store", "x-content-type-options": "nosniff" });
   });
 
   api.put("/people/:tag", json, async (c) => {

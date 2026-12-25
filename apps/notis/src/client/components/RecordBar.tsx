@@ -3,12 +3,14 @@ import { MAX_SECONDS } from "@/shared/api";
 import { clock } from "../format";
 import { t } from "../i18n";
 import { BARS, type Recording, useRecorder } from "../recorder";
+import { type Live, useLive } from "../live";
 import { CloseIcon } from "./icons";
 import { textButton } from "./Page";
 
 /** Takes the place of the note's bar while it listens. Leaving the page keeps what was said. */
-export function RecordBar({ onDone }: { onDone: (r: Recording | null, kept: boolean) => void }) {
-  const { state, seconds, levels, finish, discard } = useRecorder(onDone);
+export function RecordBar({ onDone, onWords }: { onDone: (r: Recording | null, kept: boolean) => void; onWords: (l: Live) => void }) {
+  const { state, seconds, levels, finish, discard, soFar } = useRecorder(onDone);
+  useLive(state === "recording", soFar, onWords);
   const gone = useRef(false);
   if (state === "denied" || state === "unsupported") return (
     <div role="alert" className="border-t border-foreground py-3">

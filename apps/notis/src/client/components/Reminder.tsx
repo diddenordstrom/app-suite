@@ -10,6 +10,7 @@ import { cn } from "../ui";
 import { BellIcon, CloseIcon, PlusIcon } from "./icons";
 import { lineOf } from "./NoteText";
 import { textButton } from "./Page";
+import { ToCalendar } from "./ToCalendar";
 import { useNow } from "./useNow";
 
 export const remind = (note: Note, remindAt: number | null) => void act({ kind: "update", id: note.id, remindAt });
@@ -39,6 +40,7 @@ export function Reminder({ note, before }: { note: Note; before: () => void }) {
           </>
         )}
       </div>
+      <ToCalendar note={note} now={now} className={chip} />
       {picking && (
         <form className="mt-2 flex items-end gap-4" onSubmit={(e) => { e.preventDefault(); const ms = new Date(String(new FormData(e.currentTarget).get("when"))).getTime(); if (ms) set(ms); }}>
           <label className="flex-1 text-sm text-muted-foreground">{t("remind.when")}
