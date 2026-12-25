@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import type { Note } from "@/shared/api";
+import { DIARY, type Note } from "@/shared/api";
 import { parseList } from "@/shared/list";
 import { everyone, newPerson, suggestions, tagsFor, whoIn } from "@/shared/people";
 import { filterNotes, startsWord, tagUse } from "@/shared/search";
 import { isPerson, tagKey, tagName, tagsNotIn } from "@/shared/tags";
 import { daysBetween, localDay } from "@/shared/when";
 import { AllTags } from "../components/AllTags";
-import { BackIcon, BellIcon, CloseIcon, LinkIcon, SearchIcon } from "../components/icons";
+import { BackIcon, BellIcon, CloseIcon, LinkIcon, MicIcon, SearchIcon } from "../components/icons";
 import { Lead, personPath } from "../components/Lead";
 import { Thumbs } from "../components/Pictures";
 import { NewBar } from "../components/NewBar";
@@ -63,6 +63,9 @@ export function Heap() {
     return filterNotes(notes, search, tag ? (person ? tagsFor(person) : [tagKey(tag)]) : null);
   }, [notes, people, search, tag, coming, reminders]);
   const lead = useMemo(() => suggestions(notes, people, { now: Date.now() })[0], [notes, people]);
+  // Gone once something is said, and it never counts the days that were missed.
+  const today = localDay(now);
+  const toldToday = useMemo(() => notes.some((n) => localDay(n.createdAt) === today && n.tags.some((x) => tagKey(x) === tagKey(DIARY))), [notes, today]);
   const plain = !tag && !search && !coming;
   // Looking at a tag, its lists come first: they are what one comes back to.
   const pinned = tag && !search ? hits.filter((n) => parseList(n.text)) : [];
@@ -104,6 +107,7 @@ export function Heap() {
       )}
       {plain && <Due notes={reminders.filter((n) => n.remindAt! <= now)} />}
       {plain && lead && <Lead s={lead} />}
+      {plain && loaded && !toldToday && <Link to={`/lapp/ny?rost=1&tagg=${encodeURIComponent(DIARY)}`} className={cn(textButton, "min-h-13 justify-between border-b border-border font-semibold")}>{t("diary.start")}<MicIcon className="size-5" /></Link>}
       {tag && isPerson(tag) && <Link to={personPath(tag)} className={cn(textButton, "min-h-13 justify-between border-b border-border font-semibold")}>{t("heap.person", { name: tagName(tag) })}<BackIcon className="size-5 rotate-180" /></Link>}
       {tag && !isPerson(tag) && <button type="button" className={cn(textButton, "min-h-13 w-full border-b border-border text-muted-foreground")} onClick={() => setRenaming(true)}>{t("rename.open", { tag })}</button>}
       {renaming && tag && <RenameTag tag={tag} onClose={() => setRenaming(false)} onDone={(to) => show({ tag: to ?? "", search })} />}

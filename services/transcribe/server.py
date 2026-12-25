@@ -1,9 +1,8 @@
 """Swedish speech to text over HTTP, for the apps on the same private network. No sign-in: never publish it.
 
 POST /transcribe {"audio": base64, "names": [...]} -> {"text": "..."}
-POST /live       the same, for a memo that is still being recorded: quicker and rougher. 503 = busy, ask again later
 GET  /health
-One thing at a time, in processes of their own (transcribe.py). Nothing said is logged or saved.
+One memo at a time, each in its own process (transcribe.py). Nothing said is logged or saved.
 """
 
 import json
@@ -16,64 +15,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_BODY = 10 * 1024 * 1024
-TIMEOUT = 240
-LIVE_TIMEOUT = 20
-"""How long the live model stays loaded after it was last asked."""
-LIVE_IDLE = 20
-SCRIPT = os.path.join(HERE, "transcribe.py")
+TIMEOUT = 285
 one_at_a_time = threading.Lock()
-
-
-class Live:
-    """The process that keeps the small model loaded while someone speaks. Only touched with the lock held."""
-
-    def __init__(self) -> None:
-        self.process: subprocess.Popen | None = None
-        self.used = 0.0
-
-    def ask(self, job: dict) -> dict | None:
-        """The answer, or None when the process died or took too long."""
-        if self.process is None or self.process.poll() is not None:
-            self.stop()
-            self.process = subprocess.Popen([sys.executable, SCRIPT, "live"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-        process = self.process
-        too_long = threading.Timer(LIVE_TIMEOUT, process.kill)
-        too_long.start()
-        try:
-            process.stdin.write(json.dumps(job).encode() + b"\n")
-            process.stdin.flush()
-            line = process.stdout.readline()
-        except OSError:
-            line = b""
-        finally:
-            too_long.cancel()
-        self.used = time.monotonic()
-        if line:
-            return json.loads(line)
-        self.stop()
-        return None
-
-    def stop(self) -> None:
-        if self.process is None:
-            return
-        self.process.kill()
-        self.process.wait()
-        for pipe in (self.process.stdin, self.process.stdout):
-            try:
-                pipe.close()
-            except OSError:  # what was not sent yet has nowhere to go
-                pass
-        self.process = None
-
-    def stop_when_idle(self) -> None:
-        while True:
-            time.sleep(5)
-            with one_at_a_time:
-                if self.process is not None and time.monotonic() - self.used > LIVE_IDLE:
-                    self.stop()
-
-
-live = Live()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -91,7 +34,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, {"ok": True}) if self.path == "/health" else self.reply(404, {"error": "not found"})
 
     def do_POST(self) -> None:
-        if self.path not in ("/transcribe", "/live"):
+        if self.path != "/transcribe":
             return self.reply(404, {"error": "not found"})
         try:
             size = int(self.headers.get("content-length", ""))
@@ -107,14 +50,10 @@ class Handler(BaseHTTPRequestHandler):
             valid = False
         if not valid:
             return self.reply(400, {"error": "bad body"})
-        if self.path == "/live":
-            return self.live(job)
         with one_at_a_time:
-            # Both models at once do not fit in the container's memory.
-            live.stop()
             started = time.monotonic()
             try:
-                run = subprocess.run([sys.executable, SCRIPT], input=body, capture_output=True, timeout=TIMEOUT)
+                run = subprocess.run([sys.executable, os.path.join(HERE, "transcribe.py")], input=body, capture_output=True, timeout=TIMEOUT)
             except subprocess.TimeoutExpired:
                 return self.reply(500, {"error": "took too long"})
             print(f"memo: exit {run.returncode}, {time.monotonic() - started:.1f} s", flush=True)
@@ -124,26 +63,11 @@ class Handler(BaseHTTPRequestHandler):
         print(run.stderr.decode(errors="replace")[-2000:], flush=True)
         self.reply(422 if run.returncode == 3 else 500, {"error": "could not transcribe"})
 
-    def live(self, job: dict) -> None:
-        # Never waits in line: by then the speaker has said more, and asks again with that.
-        if not one_at_a_time.acquire(blocking=False):
-            return self.reply(503, {"error": "busy"})
-        try:
-            started = time.monotonic()
-            answer = live.ask(job)
-            print(f"live: {'ok' if answer else 'failed'}, {time.monotonic() - started:.1f} s", flush=True)
-        finally:
-            one_at_a_time.release()
-        if answer is None:
-            return self.reply(500, {"error": "could not transcribe"})
-        self.reply(422 if "error" in answer else 200, answer)
-
     def log_message(self, *_: object) -> None:
         pass
 
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "9000"))
-    threading.Thread(target=live.stop_when_idle, daemon=True).start()
     print(f"transcribe: listening on :{port}", flush=True)
     ThreadingHTTPServer(("", port), Handler).serve_forever()

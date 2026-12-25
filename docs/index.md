@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-25 · decision · Notis: talk for five minutes, and find what concerns each person ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: words while speaking, and the phone's calendar ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: a question for the diary ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: a town, not an address ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-25 · decision · Notis: what people are called, families and days ([log/2026-12.md](log/2026-12.md))
 - 2026-12-24 · decision · Notis: Markdown, pictures and renaming tags ([log/2026-12.md](log/2026-12.md))
 - 2026-12-24 · decision · Notis: one view, visible rules, people, lists, links and MCP ([log/2026-12.md](log/2026-12.md))
-- 2026-12-24 · decision · Notis: one heap of tagged notes, spoken or written ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

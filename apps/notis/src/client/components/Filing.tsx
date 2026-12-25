@@ -44,7 +44,7 @@ export function Filing({ note, before, inSheet }: { note: Note; /** Saves what i
   const small = "text-sm font-semibold text-muted-foreground";
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       {guess && (
         <div role="status">
           <p className="text-base">{t("note.guess", { heard: guess.heard, name: guess.name })}</p>

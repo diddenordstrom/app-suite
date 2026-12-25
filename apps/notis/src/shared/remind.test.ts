@@ -26,7 +26,7 @@ describe("eventIn", () => {
   it.each([
     ["Tandläkaren på måndag klockan tio", { start: at("2026-12-28", 10) }], ["Kristoffer fyller år 14 maj", { day: "2027-05-14" }], ["Middag i kväll kl 19", { start: at("2026-12-24", 19) }], ["Åker om två veckor", { day: "2027-01-07" }],
   ])("%s", (text, event) => expect(eventIn(text, said)).toEqual(event));
-  it.each(["Köp mjölk", "De flyttar i mars", "Ta tag i förrådet till sommaren", "Ring nästa vecka", "Träning varje fredag kväll", "Möte i dag kl 9", "Halv sju-tåget var sent", "Mamma ringde i fredags"])("nothing in: %s", (text) => expect(eventIn(text, said)).toBeNull());
+  it.each(["Köp mjölk", "Karin ringde idag", "De flyttar i mars", "Ta tag i förrådet till sommaren", "Ring nästa vecka", "Träning varje fredag kväll", "Möte i dag kl 9", "Halv sju-tåget var sent", "Mamma ringde i fredags"])("nothing in: %s", (text) => expect(eventIn(text, said)).toBeNull());
   it("is over when it has been", () => expect(eventIn("Kalas på måndag", said, at("2026-12-29", 9))).toBeNull());
 });
 

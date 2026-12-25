@@ -5,7 +5,6 @@ import { Link } from "react-router-dom";
 import { type Connections, disconnect, EXPORT_URL, getConnections, getPrefs, pushRequest, savePrefs } from "../api";
 import { BackIcon } from "../components/icons";
 import { IconLink, Page, textButton, Title } from "../components/Page";
-import { useLastLive } from "../live";
 import { locale, t } from "../i18n";
 import { signOut, useStore } from "../store";
 import { ErrorText, PushSettings, SegmentedControl, SuiteLink, ThemeField } from "../ui";
@@ -18,7 +17,6 @@ export function Settings() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
-  const live = useLastLive();
   const [mcp, setMcp] = useState<Connections | null>(null);
   useEffect(() => { getPrefs().then(setPrefs, () => {}); getConnections().then(setMcp, () => {}); }, []);
   const change = (patch: Partial<Prefs>) => { setError(null); savePrefs({ ...patch, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }).then(setPrefs, () => setError(t("error.network"))); };
@@ -36,10 +34,6 @@ export function Settings() {
       <Section title={t("rules.title")}>
         <p className="text-base text-muted-foreground text-pretty">{t("settings.rulesText")}</p>
         <Link to="/regler" className={textButton}>{t("settings.rules")}</Link>
-      </Section>
-      <Section title={t("settings.talk")}>
-        <p className="text-base text-muted-foreground text-pretty">{t("settings.talkText")}</p>
-        {live !== undefined && <p className="mt-2 text-base">{live === null ? t("settings.talkNone") : t("settings.talkTook", { n: (live / 1000).toLocaleString(locale, { maximumFractionDigits: 1 }) })}</p>}
       </Section>
       <Section title={t("settings.nudge")}>
         <p className="mb-3 text-base text-muted-foreground text-pretty">{t("settings.nudgeText")}</p>
