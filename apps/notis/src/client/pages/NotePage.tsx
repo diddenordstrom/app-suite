@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { rowsFor, tellIn } from "@/shared/todo";
+import { marked } from "@/shared/rows";
 import { TELL, DIARY, MAX_TEXT } from "@/shared/api";
 import { lineOf, parseList } from "@/shared/list";
 import { continueList, type Edit, toggleBox } from "@/shared/markdown";
@@ -21,7 +21,7 @@ import { useKeyboard } from "../components/useKeyboard";
 import { dayLabel } from "../format";
 import { t, tn } from "../i18n";
 import { shrink } from "../pictures";
-import { latestPlace, markToTell, moveToList, placeName, placePath, takeRows } from "../lists";
+import { markToTell, storyIn } from "../lists";
 import type { Recording } from "../recorder";
 import { act, offerUndo, useStore } from "../store";
 import { cn, Dialog, DialogActions, ErrorText } from "../ui";
@@ -84,12 +84,6 @@ function OpenNote({ id: given }: { id: string | null }) {
     setText((mine) => (mine.trim() === theirs ? mine : mergeText(base, mine, theirs)));
   }, [theirs]);
 
-  // Said to be done: when it is written down, the server puts it in the list, and the note is gone; or it is the list now, if there was none.
-  const [was, setWas] = useState(!!note);
-  if (note && !was) setWas(true);
-  const moved = asking && was && (!note || [rules.todo, ...rules.projects.map((p) => p.list)].includes(note.id));
-  const place = moved ? latestPlace(notes, rules) : null;
-
   const latest = useRef(text);
   useEffect(() => { latest.current = text; });
   const save = () => {
@@ -98,9 +92,8 @@ function OpenNote({ id: given }: { id: string | null }) {
     if (!created.current) {
       saveDraft("");
       const tags = tag ? [tag] : [];
-      if (takeRows(now, tags)) { gone.current = true; return; }
       created.current = true;
-      const story = tellIn(now, tags, false);
+      const story = storyIn(now, tags);
       void act({ kind: "text", id, text: story ?? now, tags: story ? [TELL, ...tags] : tags, createdAt: Date.now() });
       if (story) { seen.current = latest.current = story; setText(story); return; }
     } else void act({ kind: "update", id, text: now, base: seen.current });
@@ -168,8 +161,7 @@ function OpenNote({ id: given }: { id: string | null }) {
   };
   // Splitting is for what was said in one breath, not for a document.
   const sentences = list || text.length > 1500 || /^(?:#{1,6} |[-*+] |\||```|> )/m.test(text) ? [] : splitSentences(text);
-  const belongs = given && note && !list && !note.pictures.length ? rowsFor(text, rules, note.tags, false) : null;
-  const tells = !!given && !!note && !!tellIn(text, note.tags, false);
+  const story = given && note ? storyIn(text, note.tags) : null;
   const reading = !writing && !!text.trim();
   const size = text.length > 600 ? "text-xl leading-8" : "text-2xl leading-8";
   // Speaking into an empty note: the whole page is for that.
@@ -194,7 +186,7 @@ function OpenNote({ id: given }: { id: string | null }) {
       <div className={cn("-mx-6 mt-2 min-h-0 overflow-y-auto overscroll-contain px-6", speaking ? "max-h-1/2 shrink-0" : "flex-1")}>
         {speaking ? <div className="rule-double pt-5" /> : list && !writing ? <ListEditor list={list} titled save={change} /> : (
           <div className={cn("rule-double font-display", size)}>
-            {reading ? <Markdown text={text} onEdit={write} onTick={(at) => change(toggleBox(text, at))} /> : (
+            {reading ? <Markdown text={text} heard={note ? marked({ text, tags: note.tags }, rules.listen).filter((p) => p.row === "open").map((p) => p.text).join("\n") : ""} onEdit={write} onTick={(at) => change(toggleBox(text, at))} /> : (
               // The field grows with its text: the hidden copy behind it sets the height.
               <label className="grid pt-4 *:[grid-area:1/1]">
                 <span className="sr-only">{t("note.text")}</span>
@@ -217,9 +209,8 @@ function OpenNote({ id: given }: { id: string | null }) {
         {recording && tag && tagKey(tag) === tagKey(DIARY) && <Questions />}
         {state && <p role="status" className="mt-1 font-display text-xl text-muted-foreground italic">{state}</p>}
 
-        {belongs && <button type="button" className={cn(textButton, "mt-4 min-h-13 w-full border-t border-border font-semibold")} onClick={() => { save(); gone.current = true; moveToList(note!, text.trim()); leave(); }}>{t("todo.move", { list: placeName(belongs.place) })}</button>}
-        {tells && <button type="button" className={cn(textButton, "mt-4 min-h-13 w-full border-t border-border font-semibold")} onClick={() => { const story = markToTell(note!, text.trim()); seen.current = story; setText(story); }}>{t("todo.move", { list: t("tell.title") })}</button>}
-        {note && given && <div className={cn("border-t border-border pt-5", !belongs && !tells && "mt-8")}><Filing note={note} before={save} /></div>}
+        {story && <button type="button" className={cn(textButton, "mt-4 min-h-13 w-full border-t border-border font-semibold")} onClick={() => { markToTell(note!, story); seen.current = story; setText(story); }}>{t("todo.move", { list: t("tell.title") })}</button>}
+        {note && given && <div className={cn("border-t border-border pt-5", !story && "mt-8")}><Filing note={note} before={save} /></div>}
         {note && given && note.recordings.length > 0 && !unsent.has(id) && (
           <section className="mt-6">
             <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{t("note.listen")}</h2>
@@ -252,10 +243,9 @@ function OpenNote({ id: given }: { id: string | null }) {
         )}
       </div>
 
-      <Dialog open={asking} onClose={leave} title={<span className="font-display text-2xl font-medium tracking-tight">{moved ? placeName(place) : t("ask.title")}</span>} className="rounded-none sm:rounded-none">
-        {note && !moved && <><p className="mb-5 line-clamp-3 font-display text-lg leading-7 text-muted-foreground">{lineOf(note.text) || t(note.pictures.length ? "note.picture" : "ask.waiting")}</p><Filing note={note} before={save} inSheet /></>}
-        {moved && <p role="status" className="font-display text-lg leading-7">{t("todo.moved")} <Link to={placePath(place)} replace className="text-signature underline underline-offset-4">{t("todo.see")}</Link></p>}
-        <DialogActions className="mt-6 border-foreground"><button type="button" className={inkButton} onClick={leave}>{t(moved ? "common.done" : "ask.save")}</button></DialogActions>
+      <Dialog open={asking} onClose={leave} title={<span className="font-display text-2xl font-medium tracking-tight">{t("ask.title")}</span>} className="rounded-none sm:rounded-none">
+        {note && <><p className="mb-5 line-clamp-3 font-display text-lg leading-7 text-muted-foreground">{lineOf(note.text) || t(note.pictures.length ? "note.picture" : "ask.waiting")}</p><Filing note={note} before={save} inSheet /></>}
+        <DialogActions className="mt-6 border-foreground"><button type="button" className={inkButton} onClick={leave}>{t("ask.save")}</button></DialogActions>
       </Dialog>
     </Page>
   );

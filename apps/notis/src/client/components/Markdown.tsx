@@ -6,14 +6,26 @@ import { markTags } from "@/shared/tags";
 
 interface Node { type: string; tagName?: string; value?: string; properties?: Record<string, unknown>; children?: Node[]; position?: { start: { offset?: number }; end: { offset?: number } } }
 
+const inked = (text: string): Node[] => markTags(text).map((p): Node => (p.tag ? { type: "element", tagName: "span", properties: { className: ["text-signature"] }, children: [{ type: "text", value: p.text }] } : { type: "text", value: p.text }));
+/** What was heard in the text is underlined, so that one sees what is in the lists. What is done is struck already. */
+function underlined(text: string, open: string[]): Node[] {
+  for (const o of open) {
+    const at = text.indexOf(o);
+    if (at < 0) continue;
+    return [...underlined(text.slice(0, at), open), { type: "element", tagName: "span", properties: { className: ["heard"] }, children: inked(o) }, ...underlined(text.slice(at + o.length), open)];
+  }
+  return text ? inked(text) : [];
+}
+
 /** Tells where in the text each part comes from, and gives tags their ink. */
-function placesAndTags() {
+function placesAndTags({ open }: { open: string[] }) {
   const walk = (node: Node, plain: boolean) => {
     if (node.type === "element" && node.position) node.properties = { ...node.properties, dataStart: node.position.start.offset, dataEnd: node.position.end.offset };
     const quiet = plain || node.tagName === "code" || node.tagName === "a";
+    const struck = node.tagName === "del";
     node.children = node.children?.flatMap((c) => {
       if (c.type !== "text" || quiet) { walk(c, quiet); return [c]; }
-      return markTags(c.value ?? "").map((p): Node => (p.tag ? { type: "element", tagName: "span", properties: { className: ["text-signature"] }, children: [{ type: "text", value: p.text }] } : { type: "text", value: p.text }));
+      return struck ? inked(c.value ?? "") : underlined(c.value ?? "", open);
     });
   };
   return (tree: Node) => walk(tree, false);
@@ -31,7 +43,7 @@ const parts: Components = {
 };
 
 /** A note as it reads. A tap says where in the text it was, and a box that is tapped says which. */
-export const Markdown = memo(function Markdown({ text, onEdit, onTick }: { text: string; onEdit: (at: number) => void; onTick: (at: number) => void }) {
+export const Markdown = memo(function Markdown({ text, heard = "", onEdit, onTick }: { text: string; /** What was heard and is not done, a line for each. */ heard?: string; onEdit: (at: number) => void; onTick: (at: number) => void }) {
   const click = (e: MouseEvent<HTMLElement>) => {
     const el = e.target as HTMLElement;
     if (el.closest("a")) return;
@@ -42,7 +54,7 @@ export const Markdown = memo(function Markdown({ text, onEdit, onTick }: { text:
   };
   return (
     <div className="note-prose min-h-24 cursor-text pt-4 wrap-break-word" onClick={click}>
-      <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} rehypePlugins={[placesAndTags]} components={parts}>{text}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} rehypePlugins={[[placesAndTags, { open: heard ? heard.split("\n") : [] }]]} components={parts}>{text}</ReactMarkdown>
     </div>
   );
 });

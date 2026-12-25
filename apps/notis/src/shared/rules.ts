@@ -1,5 +1,6 @@
-import { type Note, type Rules, TELL } from "./api";
+import type { Note, Rules } from "./api";
 import { listText, makeList, parseList, soundsLikeList } from "./list";
+import { DEFAULT_LISTEN, heardTags, isAim } from "./rows";
 import { SUBJECTS } from "./subjects";
 import { findTags, fixName, guessNames, isPerson, renameIn, sharedNames, type Known, tagKey, tagName, tagOf, type Tagger, uniqueTags } from "./tags";
 
@@ -8,7 +9,7 @@ import { findTags, fixName, guessNames, isPerson, renameIn, sharedNames, type Kn
  * do can be seen on the note and undone there, and nothing here is a language model.
  */
 
-export const DEFAULT_RULES: Rules = { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "auto", own: [], todo: null, projects: [] };
+export const DEFAULT_RULES: Rules = { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "auto", own: [], listen: DEFAULT_LISTEN };
 
 const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("sv");
 /** Whether a text has a word (or phrase). One ending in * matches its beginning: "däck*" is also "däcken". */
@@ -23,16 +24,9 @@ const met = (text: string, rules: Rules) => rules.own.filter((r) => r.words.some
 /** The user's own rules without a tag that is gone; one that then does nothing goes too. */
 export const rulesWithout = (rules: Rules, tag: string): Rules => ({
   ...rules, own: rules.own.map((r) => ({ ...r, tags: r.tags.filter((t) => tagKey(t) !== tagKey(tag)) })).filter((r) => r.tags.length || r.linkTo),
-  projects: rules.projects.filter((p) => tagKey(p.tag) !== tagKey(tag)),
 });
-/** A tag's new name, in the user's own rules and projects. Two projects that become one keep the list of the one that was there. */
-export function rulesRenamed(rules: Rules, from: string, to: string): Rules {
-  const there = rules.projects.some((p) => tagKey(p.tag) === tagKey(to) && tagKey(from) !== tagKey(to));
-  return {
-    ...rules, own: rules.own.map((r) => ({ ...r, tags: renameIn(r.tags, from, to) })),
-    projects: rules.projects.flatMap((p) => (tagKey(p.tag) !== tagKey(from) ? [p] : there ? [] : [{ ...p, tag: to }])),
-  };
-}
+/** A tag's new name, in the user's own rules. */
+export const rulesRenamed = (rules: Rules, from: string, to: string): Rules => ({ ...rules, own: rules.own.map((r) => ({ ...r, tags: renameIn(r.tags, from, to) })) });
 
 const modeOf = (k: Known, rules: Rules) => (isPerson(tagOf(k)) ? rules.people : rules.topics);
 
@@ -40,7 +34,7 @@ const modeOf = (k: Known, rules: Rules) => (isPerson(tagOf(k)) ? rules.people : 
 export const taggerFor = (known: readonly Known[], rules: Rules): Tagger => {
   const auto = known.filter((k) => modeOf(k, rules) === "auto");
   const spelling = new Map(known.map((k) => [tagKey(tagOf(k)), tagOf(k)]));
-  return (text) => uniqueTags([...findTags(text, auto).map((t) => spelling.get(tagKey(t)) ?? t), ...met(text, rules).flatMap((r) => r.tags)]);
+  return (text) => uniqueTags([...findTags(text, auto).map((t) => spelling.get(tagKey(t)) ?? t), ...met(text, rules).flatMap((r) => r.tags), ...heardTags(text, rules.listen)]);
 };
 
 /**
@@ -64,7 +58,7 @@ export function suggestTags(text: string, tags: readonly string[], known: readon
   const together = new Map<string, { tag: string; n: number }>();
   for (const n of notes) {
     if (!n.tags.some((t) => taken.has(tagKey(t)))) continue;
-    for (const t of n.tags.filter((x) => free(x) && !isPerson(x) && tagKey(x) !== TELL)) { const c = together.get(tagKey(t)) ?? { tag: t, n: 0 }; c.n++; together.set(tagKey(t), c); }
+    for (const t of n.tags.filter((x) => free(x) && !isPerson(x) && !isAim(x))) { const c = together.get(tagKey(t)) ?? { tag: t, n: 0 }; c.n++; together.set(tagKey(t), c); }
   }
   // Once is chance.
   const usual = [...together.values()].filter((c) => c.n > 1).sort((a, b) => b.n - a.n).map((c) => c.tag);
@@ -100,8 +94,8 @@ export function related(note: Pick<Note, "id" | "text" | "tags" | "links">, note
   const names = new Set(all.flatMap((n) => n.tags).filter(isPerson).flatMap((t) => [...words(tagName(t))]));
   const common = Math.max(4, all.length * 0.04);
   const mine = [...words(note.text)].filter((w) => !names.has(w) && (count.get(w) ?? 0) <= common);
-  // Two things to tell need not have anything to do with each other.
-  const tags = new Set(note.tags.map(tagKey).filter((x) => x !== TELL));
+  // Two things to tell, or to do, need not have anything to do with each other.
+  const tags = new Set(note.tags.map(tagKey).filter((x) => !isAim(x)));
   return all.flatMap((n) => {
     if (n.id === note.id || note.links.includes(n.id)) return [];
     const shared = mine.filter((w) => sets.get(n.id)!.has(w)).length;

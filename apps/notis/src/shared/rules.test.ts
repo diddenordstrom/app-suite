@@ -20,7 +20,7 @@ describe("tags by the rules", () => {
   });
   it("follows the user's own", () => {
     const own = rules({ own: [{ id: "1", words: ["däck*", "besiktning"], tags: ["#bilen"], linkTo: null }] });
-    expect(taggerFor(known, own)("Däcken är slut")).toEqual(["#bilen"]);
+    expect(taggerFor(known, own)("Däcken är slitna")).toEqual(["#bilen"]);
     expect(taggerFor(known, own)("Besiktningen är bokad")).toEqual([]);
   });
   it("suggests what usually goes together, not what did once", () => {
@@ -32,11 +32,11 @@ describe("tags by the rules", () => {
 describe("everyday subjects", () => {
   const offered = (text: string, r = rules()) => suggestTags(text, [], [], [], r);
   it("are offered the first time they come up", () => {
-    expect(offered("Sommardäcken är slut")).toEqual(["#bilen"]);
+    expect(offered("Sommardäcken är slitna")).toEqual(["#bilen"]);
     expect(offered("Diskmaskinen läcker igen")).toEqual(["#huset"]);
     expect(offered("Karin önskar sig en stekpanna")).toEqual(["#klappar"]);
     expect(offered("Hej på dig")).toEqual([]);
-    expect(offered("Sommardäcken är slut", rules({ topics: "off" }))).toEqual([]);
+    expect(offered("Sommardäcken är slitna", rules({ topics: "off" }))).toEqual([]);
   });
   it("come with names that are new, but not places", () => {
     expect(offered("Fikade med Kristoffer i Umeå")).toEqual(["@Kristoffer"]);
@@ -47,7 +47,7 @@ describe("everyday subjects", () => {
     expect(offered("Fikade med Kristoffer", rules({ people: "off" }))).toEqual([]);
   });
   it("are never set by themselves", () => {
-    expect(taggerFor([], rules({ topics: "auto" }))("Sommardäcken är slut")).toEqual([]);
+    expect(taggerFor([], rules({ topics: "auto" }))("Sommardäcken är slitna")).toEqual([]);
   });
 });
 

@@ -13,17 +13,11 @@ const quiet = "min-h-11 text-base text-muted-foreground focus-visible:outline-2 
  * A list: write at the top, tap a row to tick it. What is ticked is out of the way but still there. Every change is
  * handed to `save` at once. Changing the words is a mode of its own, so that a tap on the way through the shop always ticks.
  */
-export function ListEditor({ list, save, titled, adding: hint, send, onTick, onEmpty, focus }: {
+export function ListEditor({ list, save, titled, focus }: {
   list: List;
   save: (text: string) => void;
   /** Shows the list's name. */
   titled?: boolean;
-  adding?: string;
-  /** Takes a new row somewhere else; true when it did. */
-  send?: (text: string) => boolean;
-  onTick?: (item: string) => void;
-  /** For lists of things to do once: ticked rows can be cleared, also the last one. The others are unticked to be used again. */
-  onEmpty?: () => void;
   focus?: boolean;
 }) {
   const [value, setValue] = useState(list);
@@ -41,10 +35,7 @@ export function ListEditor({ list, save, titled, adding: hint, send, onTick, onE
     if (now === sent.current) { setValue(clean); return; }
     if (!clean.items.length) {
       // A list needs a row to be a list; the last one can't be emptied away.
-      if (!onEmpty) { setValue(list); return; }
-      setValue(clean);
-      sent.current = now;
-      onEmpty();
+      setValue(list);
       return;
     }
     setValue(clean);
@@ -56,13 +47,12 @@ export function ListEditor({ list, save, titled, adding: hint, send, onTick, onE
     const row = text.trim();
     if (!row) return;
     setText("");
-    if (!send?.(row)) commit({ ...value, items: [{ text: row, done: false }, ...value.items] });
+    commit({ ...value, items: [{ text: row, done: false }, ...value.items] });
   };
   const tick = (k: number) => {
     const { text: row, done } = value.items[k];
     commit(set(k, { done: !done }));
     if (done) return;
-    onTick?.(row);
     setLeaving((x) => new Set([...x, row]));
     setTimeout(() => setLeaving((x) => new Set([...x].filter((y) => y !== row))), STAY_MS);
   };
@@ -86,7 +76,7 @@ export function ListEditor({ list, save, titled, adding: hint, send, onTick, onE
         ? <input aria-label={t("list.title")} placeholder={t("list.title")} value={value.title} onChange={(e) => setValue({ ...value, title: e.target.value })} onBlur={() => commit(value)} className={`${field} w-full py-3 font-medium`} style={{ fontSize: "1.875rem" }} />
         : <h1 className="py-3 text-3xl leading-tight font-medium tracking-tight wrap-anywhere"><Tagged text={value.title || t("list.untitled")} /></h1>)}
       <form className={cn("flex items-center border-b border-foreground focus-within:border-signature", titled && "rule-double")} onSubmit={(e) => { e.preventDefault(); add(); input.current?.focus(); }}>
-        <input ref={input} autoFocus={focus} value={text} onChange={(e) => setText(e.target.value)} onBlur={add} aria-label={hint ?? t("list.new")} placeholder={hint ?? t("list.new")} autoComplete="off" enterKeyHint="done" className={`${field} h-14`} />
+        <input ref={input} autoFocus={focus} value={text} onChange={(e) => setText(e.target.value)} onBlur={add} aria-label={t("list.new")} placeholder={t("list.new")} autoComplete="off" enterKeyHint="done" className={`${field} h-14`} />
         <button type="submit" className={`${textButton} pl-3 font-sans`} onMouseDown={(e) => e.preventDefault()}>{t("common.add")}</button>
       </form>
       {editing ? (
@@ -102,9 +92,7 @@ export function ListEditor({ list, save, titled, adding: hint, send, onTick, onE
       {value.items.length > 0 && (
         <div className="flex flex-wrap gap-x-6 font-sans">
           {!editing && done.length > 0 && <button type="button" aria-expanded={open} className={quiet} onClick={() => setOpen(!open)}>{t(open ? "list.hideDone" : "list.showDone", { count: done.length })}</button>}
-          {!editing && open && done.length > 0 && (onEmpty
-            ? <button type="button" className={quiet} onClick={() => commit({ ...value, items: value.items.filter((i) => !i.done) })}>{t("list.clear")}</button>
-            : <button type="button" className={quiet} onClick={() => commit({ ...value, items: value.items.map((i) => ({ ...i, done: false })) })}>{t("list.untick")}</button>)}
+          {!editing && open && done.length > 0 && <button type="button" className={quiet} onClick={() => commit({ ...value, items: value.items.map((i) => ({ ...i, done: false })) })}>{t("list.untick")}</button>}
           <button type="button" className={cn(quiet, "ml-auto", editing && "font-medium text-signature")} onClick={() => { commit(value); setEditing(!editing); }}>{t(editing ? "common.done" : "list.edit")}</button>
         </div>
       )}

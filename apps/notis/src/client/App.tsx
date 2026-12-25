@@ -3,12 +3,13 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { Spinner } from "./ui";
 import { Notices } from "./components/Notices";
 import { Heap } from "./pages/Heap";
-import { Lists, NewList } from "./pages/Lists";
+import { BuyPage, Lists, NewList } from "./pages/Lists";
+import { TimePage } from "./pages/TimePage";
 import { TellPage } from "./pages/TellPage";
 import { NotePage } from "./pages/NotePage";
 import { People } from "./pages/People";
 import { PersonPage } from "./pages/Person";
-import { ProjectPage } from "./pages/ProjectPage";
+import { TagPage } from "./pages/TagPage";
 import { RulesPage } from "./pages/RulesPage";
 import { Settings } from "./pages/Settings";
 import { TrashPage } from "./pages/TrashPage";
@@ -27,7 +28,9 @@ export function App() {
         <Route path="/listor" element={<Lists />} />
         <Route path="/prata-om" element={<TellPage />} />
         <Route path="/listor/ny" element={<NewList />} />
-        <Route path="/projekt/:name" element={<ProjectPage />} />
+        <Route path="/inkop" element={<BuyPage />} />
+        <Route path="/tagg/:name" element={<TagPage />} />
+        <Route path="/tid" element={<TimePage />} />
         <Route path="/folk" element={<People />} />
         <Route path="/folk/:name" element={<PersonPage />} />
         <Route path="/lapp/:id" element={<NotePage />} />
