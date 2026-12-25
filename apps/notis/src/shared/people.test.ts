@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Note, Person } from "./api";
-import { everyone, families, lastTopics, newPerson, nextDay, notesAbout, renamePerson, sameTown, snoozeUntil, suggestions, townOffers, townsOf, untagged, whoIn } from "./people";
+import { everyone, excerpts, families, lastTopics, newPerson, nextDay, notesAbout, renamePerson, sameTown, snoozeUntil, suggestions, townOffers, townsOf, untagged, whoIn } from "./people";
 import { nextDate, whenIn } from "./when";
 
 const at = (day: string) => new Date(`${day}T12:00:00Z`).getTime();
@@ -132,5 +132,37 @@ describe("towns", () => {
     expect(whoIn([], people, "göte").map((x) => [x.p.tag, x.last])).toEqual([["@Lisa", 100], ["@Micke", 500]]);
     expect(whoIn([], people, "Frölunda").map((x) => x.p.tag)).toEqual(["@Bo"]);
     for (const q of ["g", " ", "#göteborg", "@Göteborg"]) expect(whoIn([], people, q), q).toEqual([]);
+  });
+});
+
+describe("a note about many", () => {
+  const all = ["@Karin", "@Johan", "@Lisa Berg"];
+  const about = (tag: string, text: string, tags = all) => excerpts([])(note("2026-12-24", text, tags), newPerson(tag, 0)).text;
+  const evening = "Firade jul hemma hos mig, de här personerna var där.\n\nKarin fick: bok, strumpor, choklad\nJohan fick: en panna. Han ska börja träna i mars.\nLisa fick:\n- pussel\n- te\nDet snöade hela kvällen.";
+  it("shows what is said of one of them, and what goes on about them", () => {
+    expect(about("@Karin", evening)).toBe("Karin fick: bok, strumpor, choklad");
+    expect(about("@Johan", evening)).toBe("Johan fick: en panna.\nHan ska börja träna i mars.");
+    expect(about("@Lisa Berg", evening)).toBe("Lisa fick:\n- pussel\n- te");
+  });
+  it("reads names without @, a letter for a name, and passes over who was there", () => {
+    const kim = { ...newPerson("@Kristoffer", 0), also: ["K", "Kricke"] };
+    const text = "Firade juldagen med @Berg hemma hos oss.\n@Johan, @Pappa, @Kricke.\nK fick: akvarellkurs, penslar och mer.\nPappa fick: klockarmband, bok…";
+    const of = (p: Person) => excerpts([kim])(note("2026-12-25", text, ["@Berg", "@Johan", "@Pappa", "@Kristoffer"]), p).text;
+    expect(of(kim)).toBe("K fick: akvarellkurs, penslar och mer.");
+    expect(of(newPerson("@Pappa", 0))).toBe("Pappa fick: klockarmband, bok…");
+    expect(of(newPerson("@Johan", 0))).toBe(text);
+    expect(of(newPerson("@Lisa Berg", 0))).toBe("Firade juldagen med @Berg hemma hos oss.");
+  });
+  it("is whole when it is about one, or does not name them", () => {
+    expect(about("@Karin", "Bra dag. Karin ringde.", ["@Karin"])).toBe("Bra dag. Karin ringde.");
+    expect(about("@Karin", "Johan ringde. Fint väder.", ["@Karin", "@Johan"])).toBe("Johan ringde. Fint väder.");
+  });
+  it("gives nobody someone else's words to be asked about", () => {
+    const notes = [note("2026-09-01", "Karin bygger om köket hemma. Johan har köpt en gammal båt.", ["@Karin", "@Johan"])];
+    expect(on("2026-12-24", notes)[0].topics).toEqual(["Karin bygger om köket hemma"]);
+  });
+  it("does not offer what was given as an idea", () => {
+    const notes = [note("2026-12-24", "Karin fick en bok om fåglar", ["@Karin", "#klappar"])];
+    expect(on("2027-01-01", notes, [person({ birthday: "1990-01-05" })])[0].gifts).toEqual([]);
   });
 });

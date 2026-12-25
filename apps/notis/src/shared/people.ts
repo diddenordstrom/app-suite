@@ -3,7 +3,7 @@ import type { Day, Note, Person, PersonPatch } from "./api";
 import { parseList } from "./list";
 import { partsOf } from "./names";
 import { plain } from "./markdown";
-import { findTags, isPerson, type Known, splitSentences, tagKey, tagName } from "./tags";
+import { findTags, isPerson, type Known, splitSentences, tagKey, tagName, withNames } from "./tags";
 import { addDays, daysBetween, localDay, nextDate, whenIn } from "./when";
 
 /**
@@ -57,7 +57,45 @@ export function notesAbout(notes: readonly Note[], p: Who): Note[] {
 }
 /** Notes that mention someone but were made before the name was known: they lack the tag. */
 export const untagged = (notes: readonly Note[], tag: string, known: readonly Known[]): Note[] => notes.filter((n) => n.text && !has(n, tag) && findTags(n.text, known).some((t) => tagKey(t) === tagKey(tag)));
-export const isGift = (n: Note): boolean => has(n, GIFTS);
+/** An idea for a present. "Karin fick en bok" is about one that has been given. */
+export const isGift = (n: Note): boolean => has(n, GIFTS) && !/(?<!\p{L})(?:fick|har fått)(?!\p{L})/iu.test(n.text);
+
+/** "Hon börjar i mars" goes on about whoever the sentence before was about. */
+const GOES_ON = /^(?:och |men |sen |sedan )?(?:hon|han|hen|de|dom|henne|honom|dem|hennes|hans|deras)(?!\p{L})/iu;
+/** "@Karin, Johan och Lisa." says who was there, and nothing about any of them. */
+const ONLY_NAMES = /^(?:(?:@?\p{Lu}[\p{L}-]*|@\p{L}[\p{L}-]*|och|samt|&)[\s,.]*)+$/u;
+const BULLET = /^\s*[-*•] /;
+/**
+ * Notes as they concern one person. An evening told in one go names many; on Karin's page only what is said of her
+ * is wanted. A note about her alone, or one that has her tag without naming her, is left whole. Each note is read
+ * once, whoever asks.
+ */
+export function excerpts(people: readonly Pick<Person, "tag" | "also" | "outside">[]): (n: Note, p: Who) => Note {
+  const read = new Map<string, { text: string; who: Set<string> }[]>();
+  const partsOfNote = (n: Note) => {
+    let parts = read.get(n.id);
+    if (parts) return parts;
+    const known = withNames(n.tags.filter(isPerson), people);
+    let who = new Set<string>();
+    let row = false;
+    parts = n.text.split(/\n+/).flatMap(splitSentences).map((text) => {
+      const named = findTags(text, known).filter(isPerson).map(tagKey);
+      // "Karin fick:" with what she got in rows below.
+      if (named.length) who = new Set(named);
+      else if (!GOES_ON.test(text) && !(row && BULLET.test(text))) who = new Set();
+      row = (named.length > 0 && text.endsWith(":")) || (row && BULLET.test(text));
+      return { text, who };
+    });
+    read.set(n.id, parts);
+    return parts;
+  };
+  return (n, p) => {
+    if (!n.text || n.tags.filter(isPerson).length < 2 || parseList(n.text)) return n;
+    const keys = tagsFor(p);
+    const mine = partsOfNote(n).filter((s) => !ONLY_NAMES.test(s.text) && keys.some((k) => s.who.has(k)));
+    return mine.length ? { ...n, text: mine.map((s) => s.text).join("\n") } : n;
+  };
+}
 
 export interface Family { name: string; tag: string; members: Person[]; /** Same last name, but not one of them. */ outside: Person[] }
 /** Last names that two people share, or that have notes of their own. */
@@ -146,11 +184,15 @@ export interface Suggestion {
 
 export function suggestions(notes: readonly Note[], people: readonly Person[], { now, timeZone }: { now: number; timeZone?: string }): Suggestion[] {
   const today = localDay(now, timeZone);
+  const only = excerpts(people);
   const out: { s: Suggestion; weight: number }[] = [];
   for (const p of everyone(notes, people)) {
     // Only those the user has said they want to keep in touch with; most names are just names.
     const every = p.every ?? 0;
-    const about = notesAbout(notes, p);
+    const dated = p.birthday !== null || p.days.length > 0;
+    // Most names in a heap are just names: nothing is suggested for them, so nothing is worked out either.
+    if (!every && !dated) continue;
+    const about = notesAbout(notes, p).map((n) => only(n, p));
     const last = lastContact(p, about);
     const since = last === null ? null : daysBetween(localDay(last, timeZone), today);
     const base = { tag: p.tag, name: tagName(p.tag), days: since, topics: lastTopics(about), gifts: about.filter(isGift).map((n) => cut(tidy(plain(n.text)))) };

@@ -95,8 +95,8 @@ export interface Prefs {
 export type CalendarEvent = { title: string } & ({ start: number } | { day: string });
 export const MAX_EVENT_TITLE = 200;
 
-/** A memo is at most a minute. */
-export const MAX_SECONDS = 60;
+/** A memo is at most five minutes: a whole evening, told on the way home. */
+export const MAX_SECONDS = 300;
 export const MAX_AUDIO_BYTES = 6 * 1024 * 1024;
 /** A long document in Markdown fits. */
 export const MAX_TEXT = 100_000;

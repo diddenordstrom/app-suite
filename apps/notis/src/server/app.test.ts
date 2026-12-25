@@ -409,24 +409,6 @@ describe("reminders", () => {
   });
 });
 
-describe("the words while speaking", () => {
-  const ask = (a: typeof app, body = "0123") => a.request("/api/live", { method: "POST", headers: { "content-type": "audio/mp4" }, body });
-  const withService = (reply: () => Response) => { const s = service(reply); return { ...s, app: createApp(db, notes, loadConfig({}), { now, live: s.transcriber.live }) }; };
-
-  it("come with the user's names as hints, and nothing is saved", async () => {
-    await write("Fikade med @Karin");
-    const s = withService(heard("Karin ringde"));
-    expect(await (await ask(s.app)).json()).toEqual({ text: "Karin ringde" });
-    expect(s.sent).toEqual([{ audio: Buffer.from("0123").toString("base64"), names: ["Karin"] }]);
-    expect(await list()).toHaveLength(1);
-  });
-  it("are left out when the service is busy, down or not there", async () => {
-    expect((await ask(withService(() => new Response("busy", { status: 503 })).app)).status).toBe(503);
-    expect((await ask(withService(() => { throw new Error("down"); }).app)).status).toBe(503);
-    expect((await ask(app)).status).toBe(503);
-  });
-});
-
 describe("the phone's calendar", () => {
   const put = async (event: unknown, noteId = id()) => call("POST", `/notes/${noteId}/event`, event);
   it("gets a moment or a whole day, from a link that ends", async () => {

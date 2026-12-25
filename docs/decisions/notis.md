@@ -42,6 +42,7 @@ The rules are the user's, on their own page, and run the same on the phone and o
 - **Full names and families** ([`names.ts`](../../apps/notis/src/shared/names.ts)). A first name is enough while only one person has it; two who share it are both suggested and neither is set. A last name is a family: "hos Anderssons" gets one tag, `@Andersson`, that shows on the page of everyone in it, those added later included. Someone who only has the same last name is unticked on the family's page. One tag rather than one per member, so a note stays readable and the family can change.
 - **Days.** Besides the birthday, any day with the user's own word for it ("Bröllopsdag"), yearly or once. They are suggested from ten days before, and pushed a week ahead and on the day, like birthdays.
 - **Other names.** "Pappa", "farsan" or "min tjej" find the same person. An everyday word in lower case does not count when it is someone else's: after "hans", "din", a name ("Lisas pappa") or a person ("grannens pappa"). A word with a capital is taken as a name, so "Lars Karin" is still Karin.
+- **A note about many** shows, on each person's page, only the sentences about them ("Karin fick: ..." from a whole Christmas), and those that go on with "hon" or "han". Opening it gives the whole note. What to ask about next time is read from the same sentences, so nobody is given someone else's news.
 - **Older notes** that mention a name just added are shown in a sheet, all ticked, and get the tag in one go. They are never tagged without asking, since a tag taken off by hand looks the same as one that was never there.
 - **"Vill du hålla kontakten?"** is asked once on each person's page, and until it is answered nobody is suggested for having been quiet. With sixty people and a rhythm for all, there would be a suggestion every day. Those there before the question kept the three months they had.
 - **One suggestion at a time:** a birthday, something that was to happen and now has ("börjar i mars", read by [`when.ts`](../../apps/notis/src/shared/when.ts)), or that it has been a while (only for those the user wants to keep in touch with). It quotes the user's own words from last time.
@@ -49,7 +50,7 @@ The rules are the user's, on their own page, and run the same on the phone and o
 
 ## The diary
 
-A diary is notes with `#dagbok`, not a mode of its own. A push can ask for "dagens lapp" at a time the user picks, off from the start, and is silent on days that already have one. It opens a new note with the tag set and one question. No moods, templates or streaks: they make it homework, and a broken streak is a reason to stop.
+A diary is notes with `#dagbok`, not a mode of its own. A push can ask for "dagens lapp" at a time the user picks, off from the start, and is silent on days that already have one. It opens a new note with the tag set and one question. The heap has a row, "Prata av dig om dagen", until something is said that day; it starts recording and shows one question at a time to begin from, with another a tap away. No moods, templates or streaks: they make it homework, and a broken streak is a reason to stop.
 
 ## The phone's calendar
 
@@ -70,12 +71,11 @@ A list is a note whose text is a Markdown checklist, so search, tags and export 
 ## Speech to text
 
 - **KB-Whisper small** (National Library of Sweden, Apache 2.0) through faster-whisper, int8 on the CPU. The base size is faster and lighter but dropped words in a first test; large needs almost 4 GB.
-- **Its own container** ([services/transcribe](../../services/transcribe)) on a private network, with a memory limit of 1.2 GB. The server is small: if the memory runs out, the transcription stops and not the other apps. Each memo runs in its own process, so the 0.9 GB it peaked at is given back afterwards.
+- **Its own container** ([services/transcribe](../../services/transcribe)) on a private network, with a memory limit of 1.2 GB. The server is small: if the memory runs out, the transcription stops and not the other apps. Each memo runs in its own process, so the 1 GB it peaks at is given back afterwards.
 - **The database is the queue.** A recording is saved first and written down when its turn comes. If the service is down it waits; if the service refuses a recording four times the note says so and keeps the sound.
 - **Names.** The user's names go along as hints. One that sounds like a known name but is spelled another way gives a question on the note.
-- **Words while speaking.** The phone sends the memo so far, over and over, to `/api/live`, and shows what comes back; words heard the same way twice are settled, the rest are grey. It is only a preview: nothing of it is saved, and the whole memo is written down afterwards as before. The preview uses the base size, which answered in 0.8 to 2 seconds on two cores where small took 1.9 to 5, and in half the memory. The two are never loaded at once, since they would not fit in the container's limit; a finished memo goes first.
-- **A slow server gets fewer questions, not a queue:** one at a time, with a rest as long as the answer took. Without a connection or an answer it only records. Settings says how long the answers took last time.
-- Recordings live in the database, so the nightly backup has them, and go 7 days after the text is written. A memo is at most a minute.
+- **A memo is at most five minutes,** long enough for an evening told on the way home. The text comes when it is done: one job per memo and nothing in between, which keeps the server idle otherwise. Hard parts are tried again once and not five times; five minutes of speech then took 45 seconds and 1 GB on two cores, against more than 160 seconds before. Long texts are cut into paragraphs. The rings on the recording page are one large button that pauses, chosen from four mocks since it shows at a glance whether it listens and can be hit while walking; a pause leaves no silence in the memo, and draws nothing. The screen is kept on while it records, since a locked iPhone stops the microphone.
+- Recordings live in the database, so the nightly backup has them, and go 7 days after the text is written.
 
 ## Offline
 
@@ -91,11 +91,12 @@ Everything done in the app is an op ([`ops.ts`](../../apps/notis/src/client/ops.
 - **Separate pages for recording, writing and editing:** built first, then replaced by the one view.
 - **Speech to text in the app's own image, or whisper.cpp's server:** no memory limit of its own, or the model in memory all the time.
 - **An outside transcription service or language model:** the notes are about other people.
-- **The browser's own speech recognition (Web Speech) for the words while speaking:** reports differ on whether it works in apps on an iPhone's home screen, it can mute the microphone for the recording, and it doesn't know the user's names.
+- **Words shown while speaking:** built with a smaller model, then removed the same day. Misheard words disturb someone who is talking freely, nobody looks at the screen on a walk, and it cost battery, data and a busy server for a text that was thrown away.
+- **Keeping track of presents:** "Karin fick: ..." on her own page is enough. Notis is a memory for people, not a register.
 - **A calendar feed to subscribe to**, as in Fartlek: the phone fetches it when it likes, and a day just spoken of should be there at once.
 
 ## Open
 
 - Demo mode and a place in the portfolio wait until the app has been used for a while.
-- Not tried yet: the words while speaking and the calendar link on an iPhone, an iPhone's own recorder in the installed app, memos recorded in noise, and the speed on the server.
+- Not tried yet: the calendar link and five minutes of recording on an iPhone, an iPhone's own recorder in the installed app, memos recorded in noise, and the speed on the server.
 - Not built: a front page with the calendar and news, sending "köp mjölk" on to Kvitt, importing notes from other apps, sending things to Notis from an iPhone's share menu.

@@ -17,7 +17,7 @@ const db = createDb(config.databasePath);
 const notes = createNotes(db);
 const transcriber = createTranscriber(notes, config.transcribeUrl);
 const push = createPush(db, config, { pushSubscriptions, pushKeys });
-const app = createApp(db, notes, config, { push, onRecording: () => void transcriber.kick(), live: transcriber.live });
+const app = createApp(db, notes, config, { push, onRecording: () => void transcriber.kick() });
 
 notes.cleanup(Date.now());
 setInterval(() => notes.cleanup(Date.now()), 6 * 3600_000).unref();

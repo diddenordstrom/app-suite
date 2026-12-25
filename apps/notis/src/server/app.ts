@@ -108,13 +108,11 @@ function readEvent(b: Record<string, unknown>): CalendarEvent {
 
 interface Hooks {
   onRecording?: () => void;
-  /** What has been said so far in a memo that is still being recorded; null when that can't be told now. */
-  live?: (userId: number, data: Buffer) => Promise<string | null>;
   now?: () => number;
   push?: Push;
 }
 
-export function createApp(db: Db, notes: Notes, config: Config, { onRecording = () => {}, live = async () => null, now = Date.now, push }: Hooks = {}) {
+export function createApp(db: Db, notes: Notes, config: Config, { onRecording = () => {}, now = Date.now, push }: Hooks = {}) {
   const people = createPeople(db);
   const auth = createAuth(db, config, { users, sessions });
   const app = new Hono();
@@ -129,7 +127,7 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
   api.route("/auth", auth.routes());
 
   api.use("/notes/*", auth.requireUser);
-  for (const path of ["/live", "/export", "/trash", "/tags/*", "/people/*", "/prefs", "/rules", "/push/*", "/mcp/*"]) api.use(path, auth.requireUser);
+  for (const path of ["/export", "/trash", "/tags/*", "/people/*", "/prefs", "/rules", "/push/*", "/mcp/*"]) api.use(path, auth.requireUser);
   const json = bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: "too large" }, 413) });
   const body = async (c: { req: { json(): Promise<unknown> } }) => readObject(await c.req.json().catch(() => null));
 
@@ -157,11 +155,6 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
     if (!data.length) throw bad("empty recording");
     return { mime, data };
   };
-  // A memo so far, while it is being recorded. Nothing is saved: the whole memo comes when it is done.
-  api.post("/live", soundLimit, async (c) => {
-    const text = await live(c.get("user").id, (await sound(c.req)).data);
-    return text === null ? c.json({ error: "not now" }, 503) : c.json({ text });
-  });
   api.put(SOUND, soundLimit, async (c) => {
     const { mime, data } = await sound(c.req);
     notes.addRecording(c.get("user").id, readId(c.req.param("id")), { id: readId(c.req.param("rec")), mime, data, tags: readTags(c.req.queries("tag")), createdAt: readTime(c.req.query("createdAt"), now()) }, now());

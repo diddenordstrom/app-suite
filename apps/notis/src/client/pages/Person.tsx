@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import type { Note, Person as PersonData, PersonPatch } from "@/shared/api";
 import { lineOf, parseList } from "@/shared/list";
 import { plain } from "@/shared/markdown";
-import { everyone, families, familyOf, isGift, lastContact, nextDay, notesAbout, type Family, RHYTHMS, suggestions, threads, untagged, sameTown, townOffers, townsOf } from "@/shared/people";
+import { everyone, excerpts, families, familyOf, isGift, lastContact, nextDay, notesAbout, type Family, RHYTHMS, suggestions, threads, untagged, sameTown, townOffers, townsOf } from "@/shared/people";
 import { parseTag, tagKey, tagName } from "@/shared/tags";
 import { daysBetween, localDay } from "@/shared/when";
 import { BackIcon } from "../components/icons";
@@ -31,7 +31,8 @@ export function PersonPage() {
   const found = useMemo(() => {
     const p = everyone(notes, people).find((x) => tagKey(x.tag) === key);
     if (!p) return null;
-    const about = notesAbout(notes, p);
+    const only = excerpts(people);
+    const about = notesAbout(notes, p).map((n) => only(n, p));
     const now = Date.now();
     return { p, about, last: lastContact(p, about), s: suggestions(notes, people, { now }).find((x) => tagKey(x.tag) === key), ahead: threads(about, localDay(now)).filter((x) => x.day > localDay(now)) };
   }, [notes, people, key]);

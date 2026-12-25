@@ -66,7 +66,8 @@ export function eventIn(text: string, said: number, now = said): { start: number
   const day = whenIn(text, today, true) ?? (word(t, "i\\s?dag|i\\s?kväll|i eftermiddag") ? today : null);
   if (!day || day < localDay(now)) return null;
   const time = timeIn(t);
-  if (!time) return { day };
+  // "Karin ringde i dag" has been; only a time makes today something to come.
+  if (!time) return day > today ? { day } : null;
   const start = at(day, time.hour, time.minute);
   return start > now ? { start } : null;
 }

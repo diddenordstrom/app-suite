@@ -1,16 +1,16 @@
 import { useRef } from "react";
 import { MAX_SECONDS } from "@/shared/api";
+import { cn } from "../ui";
 import { clock } from "../format";
 import { t } from "../i18n";
-import { BARS, type Recording, useRecorder } from "../recorder";
-import { type Live, useLive } from "../live";
+import { type Recording, useRecorder } from "../recorder";
 import { CloseIcon } from "./icons";
 import { textButton } from "./Page";
+import { Rings } from "./Rings";
 
-/** Takes the place of the note's bar while it listens. Leaving the page keeps what was said. */
-export function RecordBar({ onDone, onWords }: { onDone: (r: Recording | null, kept: boolean) => void; onWords: (l: Live) => void }) {
-  const { state, seconds, levels, finish, discard, soFar } = useRecorder(onDone);
-  useLive(state === "recording", soFar, onWords);
+/** Takes the place of the note's bar while it listens. The rings are one large button: a tap pauses, another goes on. Leaving the page keeps what was said. */
+export function RecordBar({ onDone, large }: { onDone: (r: Recording | null, kept: boolean) => void; /** Nothing else on the page needs the room. */ large: boolean }) {
+  const { state, seconds, level, pause, finish, discard } = useRecorder(onDone);
   const gone = useRef(false);
   if (state === "denied" || state === "unsupported") return (
     <div role="alert" className="border-t border-foreground py-3">
@@ -18,17 +18,15 @@ export function RecordBar({ onDone, onWords }: { onDone: (r: Recording | null, k
       <button type="button" className={textButton} onClick={() => { if (!gone.current) { gone.current = true; onDone(null, true); } }}>{t("talk.instead")}</button>
     </div>
   );
+  const [on, ready] = [state === "recording", state !== "starting"];
   return (
-    <div className="border-t border-foreground pt-3">
-      <div className="flex items-center gap-4">
-        <div aria-hidden="true" className="wave flex h-12 min-w-0 flex-1 items-center justify-between overflow-hidden">
-          {Array.from({ length: BARS }, (_, i) => <span key={i} style={{ height: i < levels.length ? `${Math.max(4, levels[i] * 48)}px` : "3px", opacity: i < levels.length ? 1 : 0.25 }} />)}
-        </div>
-        <span role="timer" className="shrink-0 text-base tabular-nums"><strong className="font-semibold">{clock(seconds)}</strong> <span className="text-muted-foreground">/ {clock(MAX_SECONDS)}</span></span>
-      </div>
-      <div className="mt-3 flex gap-3">
-        <button type="button" aria-label={t("talk.cancel")} onClick={discard} disabled={state !== "recording"} className="inline-flex size-13 shrink-0 items-center justify-center border border-foreground disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><CloseIcon /></button>
-        <button type="button" onClick={finish} disabled={state !== "recording"} className="inline-flex min-h-13 flex-1 items-center justify-center gap-2.5 bg-primary text-base font-semibold text-primary-foreground disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-[0.98]"><span aria-hidden="true" className="size-3 bg-primary-foreground" />{t(state === "starting" ? "talk.starting" : "talk.done")}</button>
+    <div className={cn("flex flex-col", large ? "min-h-0 flex-1" : "border-t border-border pt-2")}>
+      <button type="button" aria-label={t(on ? "talk.pause" : "talk.goOn")} onClick={pause} disabled={!ready} className={cn("relative w-full touch-manipulation focus-visible:outline-2 focus-visible:outline-ring", large ? "min-h-40 flex-1" : "h-44")}><Rings on={on} level={level} /></button>
+      <p aria-live="polite" className="mt-2 text-center font-display text-lg text-muted-foreground italic">{t(state === "starting" ? "talk.starting" : on ? "talk.listening" : "talk.paused")}</p>
+      <p role="timer" className="mb-3 text-center text-base text-muted-foreground tabular-nums"><strong className="font-semibold text-foreground">{clock(seconds)}</strong> / {clock(MAX_SECONDS)}</p>
+      <div className="flex gap-3 border-t border-foreground pt-3">
+        <button type="button" aria-label={t("talk.cancel")} onClick={discard} disabled={!ready} className="inline-flex size-13 shrink-0 items-center justify-center border border-foreground disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><CloseIcon /></button>
+        <button type="button" onClick={finish} disabled={!ready} className="inline-flex min-h-13 flex-1 items-center justify-center gap-2.5 bg-primary text-base font-semibold text-primary-foreground disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-[0.98]"><span aria-hidden="true" className="size-3 bg-primary-foreground" />{t("talk.done")}</button>
       </div>
     </div>
   );
