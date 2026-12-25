@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createAuth, createMcp, createOAuth, dailyDue, parseTime, type AuthEnv, type Push } from "@homelab/server-kit";
-import { type CalendarEvent, MAX_AUDIO_BYTES, MAX_DAYS, MAX_EVENT_TITLE, MAX_LINKS, MAX_PICTURE_BYTES, MAX_MANY, MAX_RULES, MAX_TAGS, MAX_TEXT, type Mode, type NotesResponse, type PersonPatch, type Prefs, type Rules } from "../shared/api";
+import { type CalendarEvent, MAX_AUDIO_BYTES, MAX_DAYS, MAX_EVENT_TITLE, MAX_LINKS, MAX_PICTURE_BYTES, MAX_MANY, MAX_PROJECTS, MAX_RULES, MAX_TAGS, MAX_TEXT, type Mode, type NotesResponse, type PersonPatch, type Prefs, type Rules } from "../shared/api";
 import { isPerson, parseTag, uniqueTags } from "../shared/tags";
 import { createCalendarLinks, eventFile } from "./calendar";
 import type { Config } from "./config";
@@ -41,10 +41,15 @@ function readLinks(v: unknown): string[] {
   if (!Array.isArray(v) || v.length > MAX_LINKS) throw bad("bad links");
   return [...new Set(v.map(readId))];
 }
-function readRules(b: Record<string, unknown>): Rules {
+/** `old`: what an app that has not been updated yet does not know of stays as it was. */
+function readRules(b: Record<string, unknown>, old: Rules): Rules {
   const mode = (v: unknown): Mode => { if (v !== "auto" && v !== "suggest" && v !== "off") throw bad("bad rule"); return v; };
   if (typeof b.ask !== "boolean" || typeof b.lists !== "boolean" || (b.names !== "auto" && b.names !== "suggest") || !Array.isArray(b.own) || b.own.length > MAX_RULES) throw bad("bad rules");
+  if (b.projects !== undefined && (!Array.isArray(b.projects) || b.projects.length > MAX_PROJECTS)) throw bad("bad projects");
+  const idOrNull = (v: unknown) => (v === null || v === undefined ? null : readId(v));
   return {
+    todo: b.todo === undefined ? old.todo : idOrNull(b.todo),
+    projects: b.projects === undefined ? old.projects : (b.projects as unknown[]).map((x) => { const p = readObject(x); return { tag: readTags([p.tag])[0], list: idOrNull(p.list) }; }),
     ask: b.ask, lists: b.lists, names: b.names, people: mode(b.people), topics: mode(b.topics), links: mode(b.links),
     own: b.own.map((x) => {
       const o = readObject(x);
@@ -280,7 +285,7 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
     }
     return c.json(saved);
   });
-  api.put("/rules", json, async (c) => { people.saveRules(c.get("user").id, readRules(await body(c))); return c.json({ ok: true }); });
+  api.put("/rules", json, async (c) => { people.saveRules(c.get("user").id, readRules(await body(c), notes.rules(c.get("user").id))); return c.json({ ok: true }); });
   if (push) api.route("/", push.routes());
 
   // Claude connects here: OAuth through the app's own sign-in, and tools that search and add notes.

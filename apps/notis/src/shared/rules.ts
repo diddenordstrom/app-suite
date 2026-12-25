@@ -1,14 +1,14 @@
 import type { Note, Rules } from "./api";
 import { listText, makeList, parseList, soundsLikeList } from "./list";
 import { SUBJECTS } from "./subjects";
-import { findTags, fixName, guessNames, isPerson, sharedNames, type Known, tagKey, tagName, tagOf, type Tagger, uniqueTags } from "./tags";
+import { findTags, fixName, guessNames, isPerson, renameIn, sharedNames, type Known, tagKey, tagName, tagOf, type Tagger, uniqueTags } from "./tags";
 
 /**
  * How notes are tagged and linked: the user's rules, run the same on the phone and on the server. Everything they
  * do can be seen on the note and undone there, and nothing here is a language model.
  */
 
-export const DEFAULT_RULES: Rules = { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "auto", own: [] };
+export const DEFAULT_RULES: Rules = { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "auto", own: [], todo: null, projects: [] };
 
 const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("sv");
 /** Whether a text has a word (or phrase). One ending in * matches its beginning: "däck*" is also "däcken". */
@@ -23,7 +23,16 @@ const met = (text: string, rules: Rules) => rules.own.filter((r) => r.words.some
 /** The user's own rules without a tag that is gone; one that then does nothing goes too. */
 export const rulesWithout = (rules: Rules, tag: string): Rules => ({
   ...rules, own: rules.own.map((r) => ({ ...r, tags: r.tags.filter((t) => tagKey(t) !== tagKey(tag)) })).filter((r) => r.tags.length || r.linkTo),
+  projects: rules.projects.filter((p) => tagKey(p.tag) !== tagKey(tag)),
 });
+/** A tag's new name, in the user's own rules and projects. Two projects that become one keep the list of the one that was there. */
+export function rulesRenamed(rules: Rules, from: string, to: string): Rules {
+  const there = rules.projects.some((p) => tagKey(p.tag) === tagKey(to) && tagKey(from) !== tagKey(to));
+  return {
+    ...rules, own: rules.own.map((r) => ({ ...r, tags: renameIn(r.tags, from, to) })),
+    projects: rules.projects.flatMap((p) => (tagKey(p.tag) !== tagKey(from) ? [p] : there ? [] : [{ ...p, tag: to }])),
+  };
+}
 
 const modeOf = (k: Known, rules: Rules) => (isPerson(tagOf(k)) ? rules.people : rules.topics);
 

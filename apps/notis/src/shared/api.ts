@@ -42,7 +42,12 @@ export interface Rules {
   /** Links to notes that seem to be about the same thing. */
   links: Mode;
   own: OwnRule[];
+  /** The list that loose things to do go in; null until there is one. */
+  todo: string | null;
+  projects: Project[];
 }
+/** A tag the user has chosen to follow: a page of its own, with a list of what is left to do (null until there is one). */
+export interface Project { tag: string; list: string | null }
 
 /** A day to remember, with the user's own word for it: "Bröllopsdag", "Namnsdag", "Opereras". */
 export interface Day { id: string; label: string; /** "YYYY-MM-DD" */ date: string; yearly: boolean }
@@ -107,5 +112,6 @@ export const MAX_TAGS = 30;
 export const MAX_LINKS = 50;
 export const MAX_DAYS = 20;
 export const MAX_RULES = 50;
+export const MAX_PROJECTS = 100;
 /** Notes in one go, when many get a tag. */
 export const MAX_MANY = 1000;

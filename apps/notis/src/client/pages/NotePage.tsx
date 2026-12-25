@@ -178,7 +178,7 @@ function OpenNote({ id: given }: { id: string | null }) {
       </div>
 
       <div className={cn("-mx-6 mt-2 min-h-0 overflow-y-auto overscroll-contain px-6", speaking ? "max-h-1/2 shrink-0" : "flex-1")}>
-        {speaking ? <div className="rule-double pt-5" /> : list && !writing ? <ListEditor list={list} save={change} /> : (
+        {speaking ? <div className="rule-double pt-5" /> : list && !writing ? <ListEditor list={list} titled save={change} /> : (
           <div className={cn("rule-double font-display", size)}>
             {reading ? <Markdown text={text} onEdit={write} onTick={(at) => change(toggleBox(text, at))} /> : (
               // The field grows with its text: the hidden copy behind it sets the height.

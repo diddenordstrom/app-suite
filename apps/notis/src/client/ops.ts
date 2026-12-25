@@ -1,6 +1,6 @@
 import type { Note, Person, PersonPatch, Picture, Rules } from "@/shared/api";
 import { newPerson, renamePerson } from "@/shared/people";
-import { autoLinks, mergeText, polish, rulesWithout, taggerFor } from "@/shared/rules";
+import { autoLinks, mergeText, polish, rulesRenamed, rulesWithout, taggerFor } from "@/shared/rules";
 import { dropInText, type Known, renameIn, renameInText, retag, splitTags, tagKey, uniqueTags, withNames } from "@/shared/tags";
 
 /**
@@ -48,14 +48,17 @@ function withLinks(notes: readonly Note[], id: string, links: readonly string[])
 }
 
 export function applyOp(world: World, op: Op): World {
-  if (op.kind === "rules") return { ...world, rules: op.rules };
+  if (op.kind === "rules") {
+    // One that waited on the phone since an earlier version may lack what has been added since.
+    return { ...world, rules: { ...world.rules, ...op.rules } };
+  }
   if (op.kind === "rename") {
     const has = (n: Note) => n.tags.some((t) => tagKey(t) === tagKey(op.from));
     const next = renamePerson(world.people, op.from, op.to);
     return {
       notes: world.notes.map((n) => (has(n) ? { ...n, tags: renameIn(n.tags, op.from, op.to), text: renameInText(n.text, op.from, op.to) } : n)),
       people: next ? [...world.people.filter((p) => ![tagKey(op.from), tagKey(op.to)].includes(tagKey(p.tag))), next] : world.people,
-      rules: { ...world.rules, own: world.rules.own.map((x) => ({ ...x, tags: renameIn(x.tags, op.from, op.to) })) },
+      rules: rulesRenamed(world.rules, op.from, op.to),
     };
   }
   if (op.kind === "dropTag") {

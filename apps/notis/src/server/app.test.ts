@@ -427,3 +427,22 @@ describe("the phone's calendar", () => {
     for (const e of [{ title: "", start: 1 }, { title: "x" }, { title: "x", day: "2027-13-40" }, { title: "x", start: "nu" }]) expect((await put(e)).status).toBe(400);
   });
 });
+
+describe("projects", () => {
+  const rules = { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "off", own: [] };
+  it("are kept with the rules, and by an app that does not know of them", async () => {
+    const [todo, listId] = [id(), id()];
+    expect((await call("PUT", "/rules", { ...rules, todo, projects: [{ tag: "#Altanen", list: listId }, { tag: "#resan", list: null }] })).status).toBe(200);
+    await call("PUT", "/rules", { ...rules, ask: false });
+    expect(notes.rules(1)).toMatchObject({ ask: false, todo, projects: [{ tag: "#altanen", list: listId }, { tag: "#resan", list: null }] });
+    for (const projects of ["x", [{ tag: "" }], [{ tag: "#a", list: "x" }]]) expect((await call("PUT", "/rules", { ...rules, projects })).status).toBe(400);
+  });
+  it("follow their tag when it is renamed, joined or taken away", async () => {
+    await call("PUT", "/rules", { ...rules, projects: [{ tag: "#altanen", list: null }, { tag: "#resan", list: null }, { tag: "#huset", list: null }] });
+    await call("POST", "/tags/rename", { from: "#altanen", to: "#trallen" });
+    await call("POST", "/tags/rename", { from: "#huset", to: "#resan" });
+    expect(notes.rules(1).projects.map((p) => p.tag)).toEqual(["#trallen", "#resan"]);
+    await call("POST", "/tags/drop", { tag: "#resan" });
+    expect(notes.rules(1).projects.map((p) => p.tag)).toEqual(["#trallen"]);
+  });
+});

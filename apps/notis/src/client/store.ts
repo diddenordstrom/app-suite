@@ -30,6 +30,9 @@ function set(patch: Partial<State>) {
 }
 export const useStore = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => state);
 
+/** As it is now, for what is done outside a render. */
+export const now = (): State => state;
+
 const mine = () => queue.filter((q) => q.userId === state.user?.id);
 function show() {
   const q = mine();
@@ -147,7 +150,7 @@ export async function start() {
   const [snapshot, saved] = await Promise.all([readSnapshot().catch(() => undefined), readQueue().catch(() => [] as QueuedOp[])]);
   queue = saved;
   if (snapshot) { server = { notes: snapshot.notes.map((n) => ({ ...n, remindAt: n.remindAt ?? null })), // Saved by an earlier version, a person may lack what has been added since.
-    people: snapshot.people.map((p) => ({ ...newPerson(p.tag, p.addedAt), ...p })), rules: snapshot.rules }; set({ user: snapshot.user, loaded: true }); show(); }
+    people: snapshot.people.map((p) => ({ ...newPerson(p.tag, p.addedAt), ...p })), rules: { ...DEFAULT_RULES, ...snapshot.rules } }; set({ user: snapshot.user, loaded: true }); show(); }
   const refresh = async () => {
     try {
       const user = await getMe();

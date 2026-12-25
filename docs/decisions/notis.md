@@ -68,6 +68,11 @@ A diary is notes with `#dagbok`, not a mode of its own. A push can ask for "dage
 
 A list is a note whose text is a Markdown checklist, so search, tags and export need nothing special. Looking at a tag, its lists come first. Shared shopping lists stay in Kvitt.
 
+- **One tab, "Listor".** Loose things to do are at the top, then projects, then every other list. One tab and not one each for to-dos and projects. What a project has left stays on its page, so that the loose ones are few.
+- **A project is a tag the user follows,** not a folder: its page has what is left to do and under it everything written with the tag. Notes need not be moved to become part of one, and stopping leaves them as they are. "Köp skruv #altanen" goes to the project from any list.
+- **Kept as notes.** The loose list and a project's list are ordinary notes, so they work offline and in the export like the rest. Which note is which, and the tags followed, are saved with the user's rules; an app that has not been updated yet leaves them alone.
+- **A tap on a row ticks it,** all the way across, and the row goes out of the way with an undo. Changing the words is behind "Ändra". Lists of things to do can be cleared of what is done; the others are unticked, to be used again.
+
 ## Speech to text
 
 - **KB-Whisper small** (National Library of Sweden, Apache 2.0) through faster-whisper, int8 on the CPU. The base size is faster and lighter but dropped words in a first test; large needs almost 4 GB.

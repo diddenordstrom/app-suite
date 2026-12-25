@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
 import { MAX_PICTURES, type Note, type Rules, TRASH_DAYS, type Trashed } from "../shared/api";
-import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, rulesWithout, taggerFor } from "../shared/rules";
+import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, rulesRenamed, rulesWithout, taggerFor } from "../shared/rules";
 import { dropInText, isPerson, type Known, renameIn, renameInText, retag, splitTags, tagKey, tagName, uniqueTags, withNames } from "../shared/tags";
 import type { Db } from "./db";
 import { noteLinks, notes, noteTags, people, pictures, prefs, recordings } from "./db/schema";
@@ -141,8 +141,8 @@ export function createNotes(db: Db) {
         if (text !== n.text) db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, n.id)).run();
       }
       const rules = rulesOf(userId);
-      if (rules.own.some((r) => r.tags.some((t) => tagKey(t) === tagKey(from))))
-        db.update(prefs).set({ rules: JSON.stringify({ ...rules, own: rules.own.map((r) => ({ ...r, tags: renameIn(r.tags, from, to) })) }) }).where(eq(prefs.userId, userId)).run();
+      const next = JSON.stringify(rulesRenamed(rules, from, to));
+      if (next !== JSON.stringify(rules)) db.update(prefs).set({ rules: next }).where(eq(prefs.userId, userId)).run();
     });
   }
 
@@ -155,7 +155,8 @@ export function createNotes(db: Db) {
         if (text !== n.text) db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, n.id)).run();
       }
       const rules = rulesOf(userId);
-      if (rules.own.some((r) => r.tags.some((t) => tagKey(t) === tagKey(tag)))) db.update(prefs).set({ rules: JSON.stringify(rulesWithout(rules, tag)) }).where(eq(prefs.userId, userId)).run();
+      const next = JSON.stringify(rulesWithout(rules, tag));
+      if (next !== JSON.stringify(rules)) db.update(prefs).set({ rules: next }).where(eq(prefs.userId, userId)).run();
     });
   }
 
