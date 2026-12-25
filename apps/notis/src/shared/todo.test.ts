@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { todoIn } from "./todo";
+import { rowsFor, todoIn } from "./todo";
 
 const projects = [{ tag: "#altanen", list: null }, { tag: "#fjäll-resan", list: null }];
 const rows = (text: string, spoken = true, tags: string[] = []) => { const x = todoIn(text, { projects }, tags, spoken); return x && [x.project?.tag ?? null, ...x.items.map((i) => i.text)]; };
@@ -26,4 +26,21 @@ describe("todoIn", () => {
     expect(rows("Att göra: mät räcket", true, ["#altanen"])).toEqual(["#altanen", "Mät räcket"]);
     expect(rows("Att göra: mät räcket", true, ["#dagbok"])).toBeNull();
   });
+});
+
+describe("rowsFor", () => {
+  const talk = (text: string, spoken = true, tags: string[] = []) => { const x = rowsFor(text, { projects }, tags, spoken); return x && [x.place, ...x.items.map((i) => i.text)]; };
+  it.each([
+    ["Prata om: killen som rastade en katt i koppel.", ["talk", "Killen som rastade en katt i koppel"]],
+    // As speech to text writes it, in paragraphs when it is long.
+    ["Prata om en kille som rastade en katt, och katten bestämde.\n\nHan bara följde med.", ["talk", "En kille som rastade en katt, och katten bestämde. Han bara följde med"]],
+    ["Att prata om, serien om fyrvaktare...", ["talk", "Serien om fyrvaktare..."]],
+    ["Att göra: ring Karin", [null, "Ring Karin"]],
+  ])("%s", (text, want) => expect(talk(text)).toEqual(want));
+  it("takes a mark when it is written, and a row for each line", () => {
+    expect(talk("Prata om katten i koppel", false)).toBeNull();
+    expect(talk("Prata om:\n- katten, den i koppel\n- fyrvaktarna", false)).toEqual(["talk", "Katten, den i koppel", "Fyrvaktarna"]);
+  });
+  it.each(["Vi måste prata om semestern", "Prata om", "Prata om.", "Prata omkull någon"])("a note like any other: %s", (text) => expect(talk(text)).toBeNull());
+  it("leaves the diary and people's pages alone", () => { for (const tag of ["#dagbok", "@Karin", "#altanen"]) expect(talk("Prata om: båten", true, [tag])).toBeNull(); });
 });

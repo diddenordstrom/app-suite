@@ -1,23 +1,27 @@
-import type { Note, Project, Rules } from "@/shared/api";
+import type { Note, Rules } from "@/shared/api";
 import { type Item, type List, listText, parseList } from "@/shared/list";
 import { tagKey, tagName } from "@/shared/tags";
-import { projectName, todoIn, withRows } from "@/shared/todo";
+import { listIdOf, type Place, projectName, rowsFor, withListId, withRows } from "@/shared/todo";
 import { t } from "./i18n";
 import { act, now, offerUndo } from "./store";
 
-/** Where something to do goes: a project, or the loose ones (null). Both are ordinary notes with a list in them. */
-export type Place = Project | null;
-
 export const projectPath = (tag: string) => `/projekt/${encodeURIComponent(tagName(tag))}`;
-export const placeName = (place: Place) => (place ? projectName(place.tag) : t("todo.title"));
+export const TALK_PATH = "/prata-om";
+export const placePath = (place: Place) => (place === "talk" ? TALK_PATH : place ? projectPath(place.tag) : "/listor");
+export const placeName = (place: Place) => (place === "talk" ? t("tell.title") : place ? projectName(place.tag) : t("todo.title"));
 export const projectIn = (rules: Rules, tag: string) => rules.projects.find((p) => tagKey(p.tag) === tagKey(tag));
 
-const listId = (rules: Rules, place: Place) => (place ? projectIn(rules, place.tag)?.list ?? null : rules.todo);
 /** The note that holds a place's list, and what is in it; an empty list when there is none yet. */
 export function listAt(notes: readonly Note[], rules: Rules, place: Place): { note: Note | undefined; list: List } {
-  const id = listId(rules, place);
+  const id = listIdOf(rules, place);
   const note = id ? notes.find((n) => n.id === id) : undefined;
   return { note, list: (note && parseList(note.text)) ?? { title: placeName(place), items: [] } };
+}
+
+/** The list that was written in last, for saying where something just said ended up. */
+export function latestPlace(notes: readonly Note[], rules: Rules): Place {
+  const at = (p: Place) => listAt(notes, rules, p).note?.updatedAt ?? 0;
+  return [null, "talk" as const, ...rules.projects].reduce<Place>((a, b) => (at(b) > at(a) ? b : a), null);
 }
 
 /** Lists just made, until the rules know of them: two rows written in a hurry go in the same one. */
@@ -25,15 +29,16 @@ const made = new Map<string, string>();
 export function saveList(place: Place, text: string) {
   const { notes, rules } = now();
   const { note } = listAt(notes, rules, place);
-  const key = place ? tagKey(place.tag) : "";
-  const known = listId(rules, place);
+  const project = place === "talk" ? null : place;
+  const key = project ? tagKey(project.tag) : place === "talk" ? "talk" : "";
+  const known = listIdOf(rules, place);
   const fresh = made.get(key);
   if (note) return void act({ kind: "update", id: note.id, text, base: note.text });
   if (fresh && fresh !== known) return void act({ kind: "update", id: fresh, text });
   const id = crypto.randomUUID();
   made.set(key, id);
-  void act({ kind: "text", id, text, tags: place ? [place.tag] : [], createdAt: Date.now() });
-  void act({ kind: "rules", rules: place ? { ...rules, projects: rules.projects.map((p) => (tagKey(p.tag) === key ? { ...p, list: id } : p)) } : { ...rules, todo: id } });
+  void act({ kind: "text", id, text, tags: project ? [project.tag] : [], createdAt: Date.now() });
+  void act({ kind: "rules", rules: withListId(rules, place, id) });
 }
 
 /** A list with nothing in it is no list; the note goes, and comes back if that is taken back. */
@@ -56,6 +61,8 @@ export function ticked(id: string, item: string) {
 
 /** "Köp skruv #altanen" goes to that project, wherever it is written. False when it names none, or the one it is in. */
 export function sendToProject(text: string, here: Place): boolean {
+  // What there is to tell is told as it is written.
+  if (here === "talk") return false;
   const { rules } = now();
   const project = rules.projects.find((p) => (!here || tagKey(p.tag) !== tagKey(here.tag)) && text.toLocaleLowerCase("sv").split(/\s+/).includes(tagKey(p.tag)));
   if (!project) return false;
@@ -77,9 +84,9 @@ function addRows(place: Place, items: Item[]) {
   });
 }
 
-/** "Att göra: ring Karin", written as a new note, is rows for a list. False when it is a note like any other. */
-export function takeTodo(text: string, tags: readonly string[]): boolean {
-  const todo = todoIn(text, now().rules, tags, false);
-  if (todo) addRows(todo.project, todo.items);
-  return !!todo;
+/** "Att göra: ring Karin" or "Prata om: ...", written as a new note, is rows for a list. False when it is a note like any other. */
+export function takeRows(text: string, tags: readonly string[]): boolean {
+  const rows = rowsFor(text, now().rules, tags, false);
+  if (rows) addRows(rows.place, rows.items);
+  return !!rows;
 }

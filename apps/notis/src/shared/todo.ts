@@ -2,9 +2,13 @@ import type { Project, Rules } from "./api";
 import { type Item, type List, listText } from "./list";
 import { isPerson, tagKey, tagName } from "./tags";
 
-/** "Att göra: ring Karin", said or written: rows for a list instead of a note of its own. */
+/** "Att göra: ring Karin" and "Prata om: katten i koppel", said or written: rows for a list instead of a note of their own. */
+
+/** Where a row goes: a project, the list of things to tell, or the loose things to do (null). Each is an ordinary note with a list in it. */
+export type Place = Project | "talk" | null;
 
 const HEAD = /^\s*(?:att göra|todo|to[- ]do)(?![\p{L}\p{N}])\s*/iu;
+const TALK = /^\s*(?:(?:att )?prata om|(?:to )?talk about)(?![\p{L}\p{N}])\s*/iu;
 const MARK = /^\s*[:,.]\s*/;
 /** "Att göra en altan kostar mycket" is about something else. */
 const SENTENCE = /^(?:en|ett|det|den|de|detta|något|någonting|allt|sig|så|om|är|med|a|an|the|it|this|that|is)(?!\p{L})/iu;
@@ -17,19 +21,22 @@ const ERRAND = /^(?:köp|handla|packa|buy|pack)(?!\p{L})/iu;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const words = (tag: string) => tagName(tag).replace(/-/g, " ");
 
+const bare = (s: string) => s.replace(/^\s*(?:[-*•]|\d+[.)])\s+(?:\[[ x]\]\s+)?/i, "").trim();
+const item = (s: string): Item => ({ text: s.charAt(0).toLocaleUpperCase("sv") + s.slice(1), done: false });
+
 function rowsIn(text: string): Item[] {
   const rows: string[] = [];
   for (const line of text.split(/\n+|(?<=[.!?])\s+(?=\p{Lu})/u)) {
     let first = true;
     for (const part of line.split(new RegExp(`[,;]\\s+(?:och\\s+|and\\s+)?|\\s+(?:och|and)\\s+(?=(?:${DOING})(?!\\p{L}))`, "iu"))) {
-      const row = part.replace(/^\s*(?:[-*•]|\d+[.)])\s+(?:\[[ x]\]\s+)?/i, "").trim();
+      const row = bare(part);
       if (!row) continue;
       if (!first && (GOES_ON.test(row) || (ERRAND.test(rows.at(-1)!) && !NEXT.test(row)))) rows.push(`${rows.pop()}, ${row}`);
       else rows.push(row);
       first = false;
     }
   }
-  return rows.map((r) => r.replace(/(?:\s+(?:och|and))?[\s.,;…]*$/iu, "")).filter(Boolean).map((r) => ({ text: r.charAt(0).toLocaleUpperCase("sv") + r.slice(1), done: false }));
+  return rows.map((r) => r.replace(/(?:\s+(?:och|and))?[\s.,;…]*$/iu, "")).filter(Boolean).map(item);
 }
 
 /**
@@ -56,6 +63,35 @@ export function todoIn(text: string, rules: Pick<Rules, "projects">, tags: reado
   const items = rowsIn(rest.slice(mark?.[0].length ?? 0));
   return items.length ? { project, items } : null;
 }
+
+/**
+ * Something to tell is a story, commas and all: said, it is one row however long it is; written, one row for each line.
+ * Null when the text is a note like any other; so is one that is said on somebody's page, in the diary or on a project.
+ */
+function talkIn(text: string, tags: readonly string[], spoken: boolean): Item[] | null {
+  const head = TALK.exec(text);
+  if (!head || tags.length) return null;
+  const rest = text.slice(head[0].length);
+  const mark = MARK.exec(rest);
+  if (!mark && !spoken) return null;
+  const said = rest.slice(mark?.[0].length ?? 0);
+  const rows = (spoken ? [said.replace(/\s+/g, " ")] : said.split("\n")).map((r) => bare(r).replace(/(?<!\.)\.$/, "")).filter((r) => /[\p{L}\p{N}]/u.test(r));
+  return rows.length ? rows.map(item) : null;
+}
+
+/** The list a new note is rows for, if it says so at its start. */
+export function rowsFor(text: string, rules: Pick<Rules, "projects">, tags: readonly string[], spoken: boolean): { place: Place; items: Item[] } | null {
+  const talk = talkIn(text, tags, spoken);
+  if (talk) return { place: "talk", items: talk };
+  const todo = todoIn(text, rules, tags, spoken);
+  return todo && { place: todo.project, items: todo.items };
+}
+
+/** The note that holds a place's list; null until there is one. */
+export const listIdOf = (rules: Rules, place: Place): string | null =>
+  place === "talk" ? rules.talk : place ? rules.projects.find((p) => tagKey(p.tag) === tagKey(place.tag))?.list ?? null : rules.todo;
+export const withListId = (rules: Rules, place: Place, id: string): Rules =>
+  place === "talk" ? { ...rules, talk: id } : place ? { ...rules, projects: rules.projects.map((p) => (tagKey(p.tag) === tagKey(place.tag) ? { ...p, list: id } : p)) } : { ...rules, todo: id };
 
 /** New rows go on top, in the order they came. */
 export const withRows = (list: List, items: readonly Item[]): string => listText({ ...list, items: [...items, ...list.items] });

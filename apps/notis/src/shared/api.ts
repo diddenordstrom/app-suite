@@ -44,6 +44,8 @@ export interface Rules {
   own: OwnRule[];
   /** The list that loose things to do go in; null until there is one. */
   todo: string | null;
+  /** The list of things worth telling someone. */
+  talk: string | null;
   projects: Project[];
 }
 /** A tag the user has chosen to follow: a page of its own, with a list of what is left to do (null until there is one). */

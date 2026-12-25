@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-25 · decision · Notis: things to talk about ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: say what is to be done ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: a tab for lists, and projects that are tags ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: talk for five minutes, and find what concerns each person ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-25 · decision · Notis: a question for the diary ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: a town, not an address ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: room for sixty people, reminders and a bin ([log/2026-12.md](log/2026-12.md))
-- 2026-12-25 · decision · Notis: what people are called, families and days ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

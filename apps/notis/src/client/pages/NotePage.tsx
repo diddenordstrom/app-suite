@@ -20,7 +20,7 @@ import { useKeyboard } from "../components/useKeyboard";
 import { dayLabel } from "../format";
 import { t, tn } from "../i18n";
 import { shrink } from "../pictures";
-import { takeTodo } from "../lists";
+import { latestPlace, placeName, placePath, takeRows } from "../lists";
 import type { Recording } from "../recorder";
 import { act, offerUndo, useStore } from "../store";
 import { cn, Dialog, DialogActions, ErrorText } from "../ui";
@@ -83,10 +83,11 @@ function OpenNote({ id: given }: { id: string | null }) {
     setText((mine) => (mine.trim() === theirs ? mine : mergeText(base, mine, theirs)));
   }, [theirs]);
 
-  // Said to be done: when it is written down, the server puts it in the list, and the note is gone.
+  // Said for a list ("Att göra", "Prata om"): when it is written down, the server puts it in the list, and the note is gone; or it is the list now, if there was none.
   const [was, setWas] = useState(!!note);
   if (note && !was) setWas(true);
-  const moved = asking && was && !note;
+  const moved = asking && was && (!note || [rules.todo, rules.talk, ...rules.projects.map((p) => p.list)].includes(note.id));
+  const place = moved ? latestPlace(notes, rules) : null;
 
   const latest = useRef(text);
   useEffect(() => { latest.current = text; });
@@ -95,7 +96,7 @@ function OpenNote({ id: given }: { id: string | null }) {
     if (gone.current || !now || now === seen.current) return;
     if (!created.current) {
       saveDraft("");
-      if (takeTodo(now, tag ? [tag] : [])) { gone.current = true; return; }
+      if (takeRows(now, tag ? [tag] : [])) { gone.current = true; return; }
       created.current = true;
       void act({ kind: "text", id, text: now, tags: tag ? [tag] : [], createdAt: Date.now() });
     } else void act({ kind: "update", id, text: now, base: seen.current });
@@ -243,9 +244,9 @@ function OpenNote({ id: given }: { id: string | null }) {
         )}
       </div>
 
-      <Dialog open={asking} onClose={leave} title={<span className="font-display text-2xl font-medium tracking-tight">{t(moved ? "todo.title" : "ask.title")}</span>} className="rounded-none sm:rounded-none">
-        {note && <><p className="mb-5 line-clamp-3 font-display text-lg leading-7 text-muted-foreground">{lineOf(note.text) || t(note.pictures.length ? "note.picture" : "ask.waiting")}</p><Filing note={note} before={save} inSheet /></>}
-        {moved && <p role="status" className="font-display text-lg leading-7">{t("todo.moved")} <Link to="/listor" replace className="text-signature underline underline-offset-4">{t("todo.see")}</Link></p>}
+      <Dialog open={asking} onClose={leave} title={<span className="font-display text-2xl font-medium tracking-tight">{moved ? placeName(place) : t("ask.title")}</span>} className="rounded-none sm:rounded-none">
+        {note && !moved && <><p className="mb-5 line-clamp-3 font-display text-lg leading-7 text-muted-foreground">{lineOf(note.text) || t(note.pictures.length ? "note.picture" : "ask.waiting")}</p><Filing note={note} before={save} inSheet /></>}
+        {moved && <p role="status" className="font-display text-lg leading-7">{t("todo.moved")} <Link to={placePath(place)} replace className="text-signature underline underline-offset-4">{t("todo.see")}</Link></p>}
         <DialogActions className="mt-6 border-foreground"><button type="button" className={inkButton} onClick={leave}>{t(moved ? "common.done" : "ask.save")}</button></DialogActions>
       </Dialog>
     </Page>

@@ -8,7 +8,7 @@ import { findTags, fixName, guessNames, isPerson, renameIn, sharedNames, type Kn
  * do can be seen on the note and undone there, and nothing here is a language model.
  */
 
-export const DEFAULT_RULES: Rules = { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "auto", own: [], todo: null, projects: [] };
+export const DEFAULT_RULES: Rules = { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "auto", own: [], todo: null, talk: null, projects: [] };
 
 const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("sv");
 /** Whether a text has a word (or phrase). One ending in * matches its beginning: "däck*" is also "däcken". */
