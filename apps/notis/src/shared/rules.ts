@@ -1,7 +1,7 @@
 import type { Note, Rules } from "./api";
 import { listText, makeList, parseList, soundsLikeList } from "./list";
 import { SUBJECTS } from "./subjects";
-import { findTags, fixName, guessNames, isPerson, type Known, tagKey, tagName, tagOf, type Tagger, uniqueTags } from "./tags";
+import { findTags, fixName, guessNames, isPerson, sharedNames, type Known, tagKey, tagName, tagOf, type Tagger, uniqueTags } from "./tags";
 
 /**
  * How notes are tagged and linked: the user's rules, run the same on the phone and on the server. Everything they
@@ -35,7 +35,7 @@ export const taggerFor = (known: readonly Known[], rules: Rules): Tagger => {
  */
 function newNames(text: string, known: readonly Known[]): string[] {
   const taken = new Set(findTags(text, known).map(tagKey));
-  return [...text.matchAll(/(?<=\p{Ll}+,? )(?<!(?<!\p{L})(?:i|på|från|via|över|(?:flytt|åk|res|kör|flyg|gå|drar)\p{L}* till) )\p{Lu}\p{Ll}{2,}(?!\p{L})/gu)].map((m) => `@${m[0]}`).filter((t) => !taken.has(tagKey(t)) && !(t.endsWith("s") && taken.has(tagKey(t.slice(0, -1))))).slice(0, 2);
+  return [...text.matchAll(/(?<=\p{Ll}+,? )(?<!(?<!\p{L})(?:i|på|från|via|över|(?:flytt|åk|res|kör|flyg|gå|drar)\p{L}* till) )\p{Lu}\p{Ll}{2,}(?: \p{Lu}\p{Ll}{2,})?(?!\p{L})/gu)].map((m) => `@${m[0]}`).filter((t) => !taken.has(tagKey(t)) && !(t.endsWith("s") && taken.has(tagKey(t.slice(0, -1))))).slice(0, 2);
 }
 
 /** Tags to offer: what the text mentions but the rules don't set, then what usually goes with the tags it has, then everyday subjects (subjects.ts) and names that are new. */
@@ -45,6 +45,8 @@ export function suggestTags(text: string, tags: readonly string[], known: readon
   const taken = new Set(tags.map(tagKey));
   const free = (t: string) => !taken.has(tagKey(t));
   const mentioned = findTags(text, known.filter((k) => modeOf(k, rules) === "suggest")).filter(free);
+  // Two called Sven: the user knows which.
+  const which = rules.people === "off" ? [] : sharedNames(text, known).filter(free);
   const together = new Map<string, { tag: string; n: number }>();
   for (const n of notes) {
     if (!n.tags.some((t) => taken.has(tagKey(t)))) continue;
@@ -54,7 +56,7 @@ export function suggestTags(text: string, tags: readonly string[], known: readon
   const usual = [...together.values()].filter((c) => c.n > 1).sort((a, b) => b.n - a.n).map((c) => c.tag);
   const spelling = new Map(known.map((k) => [tagKey(tagOf(k)), tagOf(k)]));
   const everyday = rules.topics === "off" ? [] : Object.entries(SUBJECTS).filter(([, ws]) => ws.some((w) => has(start, w))).map(([t]) => spelling.get(tagKey(t)) ?? t).filter(free);
-  return uniqueTags([...mentioned, ...usual, ...everyday, ...(rules.people === "off" ? [] : newNames(start, known).filter(free))]).slice(0, max);
+  return uniqueTags([...mentioned, ...which, ...usual, ...everyday, ...(rules.people === "off" ? [] : newNames(start, known).filter(free))]).slice(0, max);
 }
 
 /** A word without its Swedish ending, near enough: "båten", "båtar" and "båt" are one. */

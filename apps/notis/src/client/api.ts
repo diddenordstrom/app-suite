@@ -51,6 +51,7 @@ export function sendOp(op: Op): Promise<Response> {
     case "unpicture": return send(`/notes/${op.id}/pictures/${op.pic}`, { method: "DELETE" });
     case "repicture": return send(`/notes/${op.id}/pictures/${op.picture.id}/restore`, { method: "POST" });
     case "rename": return send("/tags/rename", json("POST", { from: op.from, to: op.to }));
+    case "tagMany": return send("/tags/many", json("POST", { tag: op.tag, ids: op.ids, off: op.off }));
     case "rules": return send("/rules", json("PUT", op.rules));
     case "split": return send(`/notes/${op.id}/split`, json("POST", { pieces: op.pieces }));
     case "remove": return send(`/notes/${op.id}`, { method: "DELETE" });

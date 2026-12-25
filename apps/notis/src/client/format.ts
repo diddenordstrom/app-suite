@@ -25,3 +25,5 @@ export const inDaysLabel = (days: number): string => (days === 1 ? t("in.tomorro
 /** A "YYYY-MM-DD" as "14 maj". */
 export const dateLabel = (day: string): string => new Date(`${day}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "long" });
 export const birthdayLabel = (day: string): string => t("person.born", { date: dateLabel(day) });
+/** With its year: "14 juni 2016". */
+export const fullDate = (day: string): string => new Date(`${day}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });

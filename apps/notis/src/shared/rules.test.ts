@@ -40,6 +40,8 @@ describe("everyday subjects", () => {
   });
   it("come with names that are new, but not places", () => {
     expect(offered("Fikade med Kristoffer i Umeå")).toEqual(["@Kristoffer"]);
+    expect(offered("Pratade med Nils Holm")).toEqual(["@Nils Holm"]);
+    expect(suggestTags("Sven ringde", [], ["@Sven Ek", "@Sven Holm"], [], rules())).toEqual(["@Sven Ek", "@Sven Holm"]);
     expect(offered("Hon flyttar till Umeå men ringde till Kristoffer")).toEqual(["@Kristoffer"]);
     expect(suggestTags("Karin och Kristoffers katt", ["@Karin"], known, [], rules())).toEqual([]);
     expect(offered("Fikade med Kristoffer", rules({ people: "off" }))).toEqual([]);

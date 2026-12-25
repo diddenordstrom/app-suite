@@ -88,6 +88,9 @@ export const people = sqliteTable(
     tag: text("tag").notNull(),
     every: integer("every"),
     birthday: text("birthday"),
+    /** JSON: Day[]. */
+    days: text("days").notNull().default("[]"),
+    outside: integer("outside", { mode: "boolean" }).notNull().default(false),
     town: text("town").notNull().default(""),
     phone: text("phone").notNull().default(""),
     /** JSON: string[]. */

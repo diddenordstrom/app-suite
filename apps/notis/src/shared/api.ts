@@ -42,6 +42,9 @@ export interface Rules {
   own: OwnRule[];
 }
 
+/** A day to remember, with the user's own word for it: "Bröllopsdag", "Namnsdag", "Opereras". */
+export interface Day { id: string; label: string; /** "YYYY-MM-DD" */ date: string; yearly: boolean }
+
 /** What the user has written down about someone they have an "@" tag for. */
 export interface Person {
   tag: string;
@@ -49,6 +52,10 @@ export interface Person {
   every: number | null;
   /** "YYYY-MM-DD". */
   birthday: string | null;
+  /** Other dates to remember. */
+  days: Day[];
+  /** Has the same last name as a family without being one of it. */
+  outside: boolean;
   town: string;
   phone: string;
   /** Other names for the same person, found in notes as well. */
@@ -83,4 +90,7 @@ export const MAX_PICTURES = 30;
 export const MAX_TAG = 40;
 export const MAX_TAGS = 30;
 export const MAX_LINKS = 50;
+export const MAX_DAYS = 20;
 export const MAX_RULES = 50;
+/** Notes in one go, when many get a tag. */
+export const MAX_MANY = 1000;

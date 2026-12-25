@@ -1,7 +1,7 @@
 import type { Note, Person, PersonPatch, Picture, Rules } from "@/shared/api";
 import { newPerson, renamePerson } from "@/shared/people";
 import { autoLinks, mergeText, polish, taggerFor } from "@/shared/rules";
-import { type Known, renameIn, renameInText, retag, splitTags, tagKey, uniqueTags } from "@/shared/tags";
+import { type Known, renameIn, renameInText, retag, splitTags, tagKey, uniqueTags, withNames } from "@/shared/tags";
 
 /**
  * Everything the user does is an op: shown at once, kept on the phone until the server has it, and safe to send
@@ -19,6 +19,7 @@ export type Op =
   | { kind: "unpicture"; id: string; pic: string }
   | { kind: "repicture"; id: string; picture: Picture }
   | { kind: "rename"; from: string; to: string }
+  | { kind: "tagMany"; tag: string; ids: string[]; /** Takes it off instead. */ off?: boolean }
   | { kind: "rules"; rules: Rules }
   | { kind: "person"; tag: string; patch: PersonPatch; at: number }
   | { kind: "forget"; tag: string };
@@ -30,8 +31,7 @@ export interface World { notes: Note[]; people: Person[]; rules: Rules }
 
 /** Every tag in use, with the other names people go by. */
 export function knownTags({ notes, people }: Pick<World, "notes" | "people">): Known[] {
-  const also = new Map(people.map((p) => [tagKey(p.tag), p.also]));
-  return uniqueTags([...notes.flatMap((n) => n.tags), ...people.map((p) => p.tag)]).map((tag) => (also.get(tagKey(tag))?.length ? { tag, also: also.get(tagKey(tag))! } : tag));
+  return withNames([...notes.flatMap((n) => n.tags), ...people.map((p) => p.tag)], people);
 }
 
 const byNewest = (notes: Note[]) => notes.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1));
@@ -83,6 +83,10 @@ function applyToNotes(world: World, op: Exclude<Op, { kind: "person" | "forget" 
       const rec = { id: op.rec, status: "waiting" as const };
       if (!notes.some((n) => n.id === op.id)) return add({ ...blank, id: op.id, tags: op.tags, recordings: [rec], createdAt: op.createdAt, updatedAt: op.createdAt });
       return change(op.id, (n) => (n.recordings.some((x) => x.id === op.rec) ? n : { ...n, recordings: [...n.recordings, rec] }));
+    }
+    case "tagMany": {
+      const ids = new Set(op.ids);
+      return notes.map((n) => (!ids.has(n.id) ? n : { ...n, tags: op.off ? n.tags.filter((t) => tagKey(t) !== tagKey(op.tag)) : uniqueTags([...n.tags, op.tag]) }));
     }
     case "picture":
       if (!notes.some((n) => n.id === op.id)) return add({ ...blank, id: op.id, tags: op.tags, pictures: [op.picture], createdAt: op.createdAt, updatedAt: op.createdAt });

@@ -35,6 +35,12 @@ describe("applyOp", () => {
     expect(gone[0].pictures).toEqual([]);
     expect(run(gone, { kind: "repicture", id: "a", picture })[0].pictures).toEqual([picture]);
   });
+  it("tags many at once, and takes it off again", () => {
+    const start = [note("a", "1", ["#x"]), note("b", "2"), note("c", "3")];
+    const tagged = run(start, { kind: "tagMany", tag: "@Karl", ids: ["a", "b"] });
+    expect(tagged.map((n) => n.tags)).toEqual([["#x", "@Karl"], ["@Karl"], []]);
+    expect(run(tagged, { kind: "tagMany", tag: "@Karl", ids: ["a", "b"], off: true })).toEqual(start);
+  });
   it("splits in place and can be repeated", () => {
     const op: Op = { kind: "split", id: "b", pieces: [{ id: "b", text: "Ett." }, { id: "c", text: "Två #x" }] };
     const after = run([note("b", "Ett. Två #x", ["@Karin", "#x"], 10), note("a", "Hej", [], 1)], op);
@@ -71,7 +77,7 @@ it("a renamed tag changes on notes, people and rules at once", () => {
 describe("filterNotes", () => {
   const notes = [note("a", "Köp däck till våren", ["#bilen"]), note("b", "Karin har däck i garaget", ["@Karin"])];
   it("needs every word, in text or tags, and the tag", () => {
-    const ids = (q: string, tag: string | null = null) => filterNotes(notes, q, tag).map((n) => n.id);
+    const ids = (q: string, tag: string | null = null) => filterNotes(notes, q, tag ? [tag] : null).map((n) => n.id);
     expect(ids("DÄCK")).toEqual(["a", "b"]);
     expect(ids("däck bilen")).toEqual(["a"]);
     expect(ids("däck", "@karin")).toEqual(["b"]);

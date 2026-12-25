@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { Note } from "@/shared/api";
 import { parseList } from "@/shared/list";
-import { suggestions } from "@/shared/people";
+import { newPerson, suggestions, tagsFor } from "@/shared/people";
 import { filterNotes } from "@/shared/search";
 import { isPerson, tagKey, tagName, tagsNotIn } from "@/shared/tags";
 import { BackIcon, LinkIcon, SearchIcon } from "../components/icons";
@@ -44,7 +44,11 @@ export function Heap() {
     setParams({ ...(view.tag && { tagg: view.tag }), ...(view.search && { q: view.search }) }, { replace: true });
   };
   const tags = useMemo(() => tagsByUse(notes), [notes]);
-  const hits = useMemo(() => filterNotes(notes, search, tag ? tagKey(tag) : null), [notes, search, tag]);
+  const hits = useMemo(() => {
+    // What is about someone's family is about them too.
+    const person = people.find((p) => tag && tagKey(p.tag) === tagKey(tag)) ?? (tag && isPerson(tag) ? newPerson(tag, 0) : null);
+    return filterNotes(notes, search, tag ? (person ? tagsFor(person) : [tagKey(tag)]) : null);
+  }, [notes, people, search, tag]);
   const lead = useMemo(() => suggestions(notes, people, { now: Date.now() })[0], [notes, people]);
   const plain = !tag && !search;
   // Looking at a tag, its lists come first: they are what one comes back to.

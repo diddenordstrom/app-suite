@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renameIn, renameInText, findTags, fixName, guessNames, markTags, parseTag, tagsNotIn, retag, soundKey, splitSentences, splitTags } from "./tags";
+import { renameIn, renameInText, findTags, fixName, guessNames, markTags, sharedNames, parseTag, tagsNotIn, retag, soundKey, splitSentences, splitTags } from "./tags";
 
 const known = ["@Karin", "@Kristoffer", "@Bo", "#bilen", "#dad-lore"];
 
@@ -36,6 +36,47 @@ describe("other names", () => {
   });
   it("are suggested when misheard", () => {
     expect(guessNames("Calle ringde", karl)).toEqual([{ heard: "Calle", name: "Kalle" }]);
+  });
+});
+
+describe("someone else's", () => {
+  const dad = [{ tag: "@Karl", also: ["Pappa", "farsan", "min tjej"] }];
+  it.each(["Pappa ringde", "Fikade hos pappa", "Hos pappa i dag", "Lagade mat medans pappa sov", "Vår pappa fyller år", "Min pappa och Lisas mamma", "pappas bil", "Bilen är pappas", "Lisas pappa ringde pappa", "Åkte till stan. Tills pappa kom", "Köpte is, pappa åt", "Åt med min tjej"])("mine: %s", (s) =>
+    expect(findTags(s, dad)).toEqual(["@Karl"]));
+  it.each(["Lisas pappa är sjuk", "Lars pappa", "Micke och hans pappa fiskar", "Hennes gamla pappa", "Är din pappa hemma?", "Hon ringde sin pappa", "Grannens farsan", "kompisens pappa", "barnens pappa", "Max pappa", "Lisa's pappa", "hans pappas bil"])("not mine: %s", (s) =>
+    expect(findTags(s, dad)).toEqual([]));
+  it("is not about names, or subjects", () => {
+    expect(findTags("Träffade Lars Karin och Bo", ["@Karin"])).toEqual(["@Karin"]);
+    expect(findTags("Tvättade Lisas bil", ["#bil"])).toEqual(["#bil"]);
+  });
+});
+
+describe("full names", () => {
+  const one = ["@Eva Andersson", "@Sven Andersson", "@Bo Ek"];
+  const two = [...one, "@Sven Nilsson"];
+  it.each([
+    ["Fikade med Eva", "@Eva Andersson"], ["Evas kaka", "@Eva Andersson"], ["Sven Andersson ringde", "@Sven Andersson"], ["@Sven har fyllt år", "@Sven Andersson"], ["Lunch med @Eva Andersson i dag", "@Eva Andersson"],
+    ["Middag hos Anderssons", "@Andersson"], ["Familjen Andersson kom", "@Andersson"], ["Besökte Andersson i Umeå", "@Andersson"], ["@Andersson bjöd på mat", "@Andersson"], ["Eva bjöd hem oss till Anderssons", "@Eva Andersson @Andersson"],
+    ["Träffade Sven Nilsson", ""], ["Pratade med Nils Andersson", ""], ["En ek föll", ""], ["Evakuering", ""],
+  ])("%s", (text, tags) => expect(findTags(text, one).join(" ")).toBe(tags));
+  it("someone outside the family is not counted in, but is still found", () => {
+    const alone = [{ tag: "@Nils Andersson", also: [], outside: true }];
+    expect(findTags("Middag hos Anderssons", alone)).toEqual([]);
+    expect(findTags("Nils ringde", alone)).toEqual(["@Nils Andersson"]);
+  });
+  it("a first name two share is a question", () => {
+    expect(findTags("Sven ringde, och @Sven igen", two)).toEqual([]);
+    expect(sharedNames("Sven ringde", two)).toEqual(["@Sven Andersson", "@Sven Nilsson"]);
+    expect(sharedNames("Sven Nilsson ringde", two)).toEqual([]);
+    expect(findTags("Sven Nilsson ringde", two)).toEqual(["@Sven Nilsson"]);
+  });
+  it("unless one of them has been given it", () => {
+    expect(findTags("Sven ringde", [...one, { tag: "@Sven Nilsson", also: ["Sven"] }])).toEqual(["@Sven Nilsson"]);
+    expect(findTags("Sven ringde", [...one, "@Sven"])).toEqual(["@Sven"]);
+  });
+  it("a title is no first name, and what follows it no family", () => {
+    expect(findTags("Bo ringde", ["@Farbror Bo"])).toEqual(["@Farbror Bo"]);
+    expect(findTags("Micke kom", ["@Micke jobbet"])).toEqual(["@Micke jobbet"]);
   });
 });
 

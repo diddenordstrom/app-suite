@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { Person, PersonPatch, Prefs, Rules } from "../shared/api";
+import type { Day, Person, PersonPatch, Prefs, Rules } from "../shared/api";
 import { renamePerson } from "../shared/people";
 import { tagKey } from "../shared/tags";
 import type { Db } from "./db";
@@ -13,12 +13,12 @@ export function createPeople(db: Db) {
   const mine = (userId: number, tag: string) => and(eq(people.userId, userId), eq(people.key, tagKey(tag)));
 
   function list(userId: number): Person[] {
-    const { tag, every, birthday, town, phone, also, contactAt, snoozedUntil, addedAt } = people;
-    return db.select({ tag, every, birthday, town, phone, also, contactAt, snoozedUntil, addedAt }).from(people).where(eq(people.userId, userId)).all().map((p) => ({ ...p, also: JSON.parse(p.also) as string[] }));
+    const { tag, every, birthday, days, outside, town, phone, also, contactAt, snoozedUntil, addedAt } = people;
+    return db.select({ tag, every, birthday, days, outside, town, phone, also, contactAt, snoozedUntil, addedAt }).from(people).where(eq(people.userId, userId)).all().map((p) => ({ ...p, also: JSON.parse(p.also) as string[], days: JSON.parse(p.days) as Day[] }));
   }
   /** Only what is in the patch changes; the person is added when new. */
-  function save(userId: number, tag: string, { also, ...patch }: PersonPatch, now: number) {
-    const set = { ...patch, ...(also && { also: JSON.stringify(also) }) };
+  function save(userId: number, tag: string, { also, days, ...patch }: PersonPatch, now: number) {
+    const set = { ...patch, ...(also && { also: JSON.stringify(also) }), ...(days && { days: JSON.stringify(days) }) };
     db.insert(people).values({ userId, key: tagKey(tag), tag, addedAt: now, ...set }).onConflictDoNothing().run();
     if (Object.keys(set).length) db.update(people).set(set).where(mine(userId, tag)).run();
   }

@@ -1,7 +1,8 @@
-import type { Note, Person } from "./api";
+import type { Day, Note, Person } from "./api";
 import { parseList } from "./list";
+import { partsOf } from "./names";
 import { plain } from "./markdown";
-import { isPerson, splitSentences, tagKey, tagName } from "./tags";
+import { findTags, isPerson, type Known, splitSentences, tagKey, tagName } from "./tags";
 import { addDays, daysBetween, localDay, nextDate, whenIn } from "./when";
 
 /**
@@ -21,13 +22,13 @@ const DAY = 86_400_000;
 export const SNOOZE_DAYS = 14;
 
 export const newPerson = (tag: string, addedAt: number): Person =>
-  ({ tag, every: null, birthday: null, town: "", phone: "", also: [], contactAt: null, snoozedUntil: null, addedAt });
+  ({ tag, every: null, birthday: null, days: [], outside: false, town: "", phone: "", also: [], contactAt: null, snoozedUntil: null, addedAt });
 
-const has = (n: Note, tag: string) => n.tags.some((t) => tagKey(t) === tagKey(tag));
 /** Two entries about the same person, made one: what the kept one lacks is filled in from the other. */
 export const mergePerson = (kept: Person, other: Person): Person => ({
   ...kept,
   every: kept.every ?? other.every, birthday: kept.birthday ?? other.birthday, town: kept.town || other.town, phone: kept.phone || other.phone,
+  days: [...kept.days, ...other.days.filter((d) => !kept.days.some((k) => k.date === d.date && k.label === d.label))], outside: kept.outside && other.outside,
   also: [...new Set([...kept.also, ...other.also])].slice(0, 10),
   contactAt: Math.max(kept.contactAt ?? 0, other.contactAt ?? 0) || null, addedAt: Math.min(kept.addedAt, other.addedAt),
 });
@@ -41,11 +42,42 @@ export function renamePerson(people: readonly Person[], from: string, to: string
   return { ...base, also: [...new Set([...base.also, tagName(from)])].filter((n) => !same(n)).slice(0, 10) };
 }
 
-export const notesAbout = (notes: readonly Note[], tag: string): Note[] => notes.filter((n) => has(n, tag));
+type Who = Pick<Person, "tag" | "also" | "outside">;
+/** The family's tag for someone with a last name; null for those who only share it. */
+export const familyOf = (p: Pick<Person, "tag" | "outside">): string | null => { const { last } = partsOf(tagName(p.tag)); return last && !p.outside ? `@${last}` : null; };
+/** The tags whose notes are about someone: their own, and their family's. A family can also be given as another name. */
+export const tagsFor = (p: Who): string[] => [p.tag, ...(familyOf(p) ? [familyOf(p)!] : []), ...p.also.map((n) => `@${n}`)].map(tagKey);
+
+const has = (n: Note, tag: string) => n.tags.some((t) => tagKey(t) === tagKey(tag));
+export function notesAbout(notes: readonly Note[], p: Who): Note[] {
+  const keys = new Set(tagsFor(p));
+  return notes.filter((n) => n.tags.some((t) => keys.has(tagKey(t))));
+}
+/** Notes that mention someone but were made before the name was known: they lack the tag. */
+export const untagged = (notes: readonly Note[], tag: string, known: readonly Known[]): Note[] => notes.filter((n) => n.text && !has(n, tag) && findTags(n.text, known).some((t) => tagKey(t) === tagKey(tag)));
 export const isGift = (n: Note): boolean => has(n, GIFTS);
 
-/** Everyone: those with details of their own and those only mentioned in a tag so far. */
+export interface Family { name: string; tag: string; members: Person[]; /** Same last name, but not one of them. */ outside: Person[] }
+/** Last names that two people share, or that have notes of their own. */
+export function families(notes: readonly Note[], people: readonly Person[]): Family[] {
+  const all = new Map<string, Family>();
+  for (const p of allTagged(notes, people)) {
+    const { last } = partsOf(tagName(p.tag));
+    if (!last) continue;
+    const f = all.get(tagKey(last)) ?? { name: last, tag: `@${last}`, members: [], outside: [] };
+    (p.outside ? f.outside : f.members).push(p);
+    all.set(tagKey(last), f);
+  }
+  return [...all.values()].filter((f) => f.members.length + f.outside.length > 1 || (f.members.length > 0 && notes.some((n) => has(n, f.tag))));
+}
+
+/** Everyone: those with details of their own and those only mentioned in a tag so far. A family is no person. */
 export function everyone(notes: readonly Note[], people: readonly Person[]): Person[] {
+  const all = allTagged(notes, people);
+  const last = new Set(all.flatMap((p) => familyOf(p) ?? []).map(tagKey));
+  return all.filter((p) => !last.has(tagKey(p.tag)));
+}
+function allTagged(notes: readonly Note[], people: readonly Person[]): Person[] {
   const all = new Map(people.map((p) => [tagKey(p.tag), p]));
   for (const n of notes) for (const t of n.tags) {
     if (!isPerson(t)) continue;
@@ -54,6 +86,12 @@ export function everyone(notes: readonly Note[], people: readonly Person[]): Per
     else if (!people.includes(p) && n.createdAt < p.addedAt) all.set(tagKey(t), { ...p, addedAt: n.createdAt });
   }
   return [...all.values()];
+}
+
+/** The next time a day comes, and how many years it will be; null for one that has been and does not come back. */
+export function nextDay(d: Day, today: string): { on: string; years: number } | null {
+  const on = d.yearly && d.date < today ? nextDate(d.date.slice(5), today) : d.date;
+  return on < today ? null : { on, years: Number(on.slice(0, 4)) - Number(d.date.slice(0, 4)) };
 }
 
 /** The last time they were in touch: when the user said so, or else the last note about them (a gift idea or a list is no talk). */
@@ -93,9 +131,11 @@ export function threads(about: readonly Note[], today: string, timeZone?: string
 export interface Suggestion {
   tag: string;
   name: string;
-  /** birthday: soon. thread: something they were to do has come. time: it has been a while. */
-  reason: "birthday" | "thread" | "time";
-  /** Days to the birthday; days since the last contact for the others (null: never). */
+  /** birthday: soon. day: another of their days is soon. thread: something they were to do has come. time: it has been a while. */
+  reason: "birthday" | "day" | "thread" | "time";
+  /** The user's word for the day, and how many years it is (0: the first time). */
+  day?: { label: string; years: number };
+  /** Days to the birthday or day; days since the last contact for the others (null: never). */
   days: number | null;
   /** What to talk about, in the user's own words. */
   topics: string[];
@@ -107,7 +147,7 @@ export function suggestions(notes: readonly Note[], people: readonly Person[], {
   const out: { s: Suggestion; weight: number }[] = [];
   for (const p of everyone(notes, people)) {
     const every = p.every ?? DEFAULT_EVERY;
-    const about = notesAbout(notes, p.tag);
+    const about = notesAbout(notes, p);
     const last = lastContact(p, about);
     const since = last === null ? null : daysBetween(localDay(last, timeZone), today);
     const base = { tag: p.tag, name: tagName(p.tag), days: since, topics: lastTopics(about), gifts: about.filter(isGift).map((n) => cut(tidy(plain(n.text)))) };
@@ -117,6 +157,11 @@ export function suggestions(notes: readonly Note[], people: readonly Person[], {
     const birthday = p.birthday && daysBetween(today, nextDate(p.birthday.slice(5), today));
     if (birthday !== null && birthday !== "" && birthday <= BIRTHDAY_AHEAD && !(birthday === 0 && since === 0 && p.contactAt)) {
       out.push({ s: { ...base, reason: "birthday", days: birthday }, weight: 1000 - birthday });
+      continue;
+    }
+    const day = p.days.flatMap((d) => { const next = nextDay(d, today); return next ? [{ label: d.label, years: next.years, in: daysBetween(today, next.on) }] : []; }).sort((a, b) => a.in - b.in)[0];
+    if (day && day.in <= BIRTHDAY_AHEAD) {
+      out.push({ s: { ...base, reason: "day", days: day.in, day: { label: day.label, years: day.years } }, weight: 990 - day.in });
       continue;
     }
     if (!every) continue;
@@ -132,9 +177,9 @@ export function suggestions(notes: readonly Note[], people: readonly Person[], {
   return out.sort((a, b) => b.weight - a.weight || a.s.name.localeCompare(b.s.name, "sv")).map((x) => x.s);
 }
 
-/** "Not now": a while, but a birthday comes back on the day itself. */
+/** "Not now": a while, but a birthday or other day comes back on the day itself. */
 export function snoozeUntil(s: Pick<Suggestion, "reason" | "days">, now: number, timeZone?: string): number {
-  if (s.reason !== "birthday" || !s.days) return now + SNOOZE_DAYS * DAY;
+  if ((s.reason !== "birthday" && s.reason !== "day") || !s.days) return now + SNOOZE_DAYS * DAY;
   // Midnight as UTC can be a few hours off where the user is, which does not matter for a birthday.
   return new Date(`${addDays(localDay(now, timeZone), s.days)}T00:00:00Z`).getTime() - 2 * 3_600_000;
 }

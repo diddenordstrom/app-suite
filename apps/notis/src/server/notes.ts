@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
 import { MAX_PICTURES, type Note, type Rules } from "../shared/api";
 import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, taggerFor } from "../shared/rules";
-import { isPerson, type Known, renameIn, renameInText, retag, splitTags, tagKey, tagName, uniqueTags } from "../shared/tags";
+import { isPerson, type Known, renameIn, renameInText, retag, splitTags, tagKey, tagName, uniqueTags, withNames } from "../shared/tags";
 import type { Db } from "./db";
 import { noteLinks, notes, noteTags, people, pictures, prefs, recordings } from "./db/schema";
 import { ApiError } from "./http";
@@ -58,9 +58,8 @@ export function createNotes(db: Db) {
   }
   /** The user's tags, the most recently used first, with the other names people go by. */
   function knownTags(userId: number): Known[] {
-    const rows = db.select({ key: people.key, tag: people.tag, also: people.also }).from(people).where(eq(people.userId, userId)).all();
-    const also = new Map(rows.map((p) => [p.key, JSON.parse(p.also) as string[]]));
-    return uniqueTags([...usedTags(userId), ...rows.map((p) => p.tag)]).map((tag) => (also.get(tagKey(tag))?.length ? { tag, also: also.get(tagKey(tag))! } : tag));
+    const rows = db.select({ key: people.key, tag: people.tag, also: people.also, outside: people.outside }).from(people).where(eq(people.userId, userId)).all();
+    return withNames([...usedTags(userId), ...rows.map((p) => p.tag)], rows.map((p) => ({ ...p, also: JSON.parse(p.also) as string[] })));
   }
 
   function list(userId: number): Note[] {
@@ -143,6 +142,14 @@ export function createNotes(db: Db) {
       const rules = rulesOf(userId);
       if (rules.own.some((r) => r.tags.some((t) => tagKey(t) === tagKey(from))))
         db.update(prefs).set({ rules: JSON.stringify({ ...rules, own: rules.own.map((r) => ({ ...r, tags: renameIn(r.tags, from, to) })) }) }).where(eq(prefs.userId, userId)).run();
+    });
+  }
+
+  /** Puts a tag on many notes at once, or takes it off them again. Ids that are not the user's are passed over. */
+  function tagMany(userId: number, tag: string, ids: readonly string[], off: boolean) {
+    db.transaction(() => {
+      for (const { id } of db.select({ id: notes.id }).from(notes).where(and(eq(notes.userId, userId), inArray(notes.id, [...ids]))).all())
+        setTags(id, off ? tagsOf(id).filter((t) => tagKey(t) !== tagKey(tag)) : [...tagsOf(id), tag]);
     });
   }
 
@@ -246,6 +253,6 @@ export function createNotes(db: Db) {
     db.delete(recordings).where(and(eq(recordings.status, "ready"), lt(recordings.transcribedAt, now - KEEP_AUDIO_MS))).run();
   }
 
-  return { list, createText, addPicture, removePicture, picture, renameTag, addRecording, update, remove, restore, split, audio: recordingOf, retry, nextRecording, transcribed, transcribeFailed, cleanup, rules: rulesOf };
+  return { list, createText, addPicture, removePicture, picture, renameTag, tagMany, addRecording, update, remove, restore, split, audio: recordingOf, retry, nextRecording, transcribed, transcribeFailed, cleanup, rules: rulesOf };
 }
 export type Notes = ReturnType<typeof createNotes>;

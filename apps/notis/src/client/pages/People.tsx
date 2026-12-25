@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { MAX_TAG } from "@/shared/api";
-import { everyone, lastContact, notesAbout, suggestions } from "@/shared/people";
+import { everyone, families, lastContact, notesAbout, suggestions } from "@/shared/people";
 import { parseTag, tagKey, tagName } from "@/shared/tags";
 import { daysBetween, localDay } from "@/shared/when";
 import { headline, personPath } from "../components/Lead";
@@ -9,20 +9,20 @@ import { NewBar } from "../components/NewBar";
 import { Page, textButton } from "../components/Page";
 import { Tabs } from "../components/Tabs";
 import { agoLabel } from "../format";
-import { t } from "../i18n";
+import { t, tn } from "../i18n";
 import { savePerson, useStore } from "../store";
 
 export function People() {
   const { notes, people, loaded } = useStore();
   const navigate = useNavigate();
   const [name, setName] = useState("");
-  const { due, all } = useMemo(() => {
+  const { due, all, kin } = useMemo(() => {
     const now = Date.now();
     const list = everyone(notes, people).map((p) => {
-      const last = lastContact(p, notesAbout(notes, p.tag));
+      const last = lastContact(p, notesAbout(notes, p));
       return { p, days: last === null ? null : daysBetween(localDay(last), localDay(now)) };
     });
-    return { due: suggestions(notes, people, { now }).slice(0, 3), all: list.sort((a, b) => a.p.tag.localeCompare(b.p.tag, "sv")) };
+    return { kin: families(notes, people), due: suggestions(notes, people, { now }).slice(0, 3), all: list.sort((a, b) => a.p.tag.localeCompare(b.p.tag, "sv")) };
   }, [notes, people]);
   const add = () => {
     const tag = parseTag(`@${name}`);
@@ -53,6 +53,21 @@ export function People() {
             </li>
           ))}
         </ul>
+      )}
+      {kin.length > 0 && (
+        <section className="pt-6">
+          <h2 className="text-sm font-semibold text-muted-foreground">{t("family.title")}</h2>
+          <ul className="divide-y divide-border border-b border-border">
+            {kin.map((f) => (
+              <li key={f.tag}>
+                <Link to={personPath(f.tag)} className="flex min-h-14 items-baseline gap-4 py-3 focus-visible:outline-2 focus-visible:outline-ring">
+                  <span className="min-w-0 flex-1 font-display text-xl leading-7 wrap-break-word">{f.name}</span>
+                  <span className="shrink-0 text-sm text-muted-foreground">{tn("family.members", f.members.length)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {!all.length && loaded && <p className="pt-10 font-display text-xl leading-8 text-muted-foreground text-pretty">{t("people.empty")}</p>}
       <form className="mt-6" onSubmit={(e) => { e.preventDefault(); add(); }}>

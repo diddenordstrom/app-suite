@@ -35,7 +35,7 @@ export function* exportFiles(notes: Note[], people: Person[], now: Date, read: (
 /** What is known about each person besides the notes, in one file. */
 export function peopleFile(people: Person[]): string {
   const line = (label: string, value: string | null) => (value ? [`- ${label}: ${value}`] : []);
-  return people.map((p) => [`# ${tagName(p.tag)}`, ...line("birthday", p.birthday), ...line("town", p.town), ...line("phone", p.phone), ...line("also called", p.also.join(", ")),
+  return people.map((p) => [`# ${tagName(p.tag)}`, ...line("birthday", p.birthday), ...p.days.flatMap((d) => line(d.label, d.yearly ? `${d.date}, yearly` : d.date)), ...line("town", p.town), ...line("phone", p.phone), ...line("also called", p.also.join(", ")),
     ...line("last in touch", p.contactAt ? new Date(p.contactAt).toISOString().slice(0, 10) : null)].join("\n")).join("\n\n") + "\n";
 }
 export const exportName = (now: Date) => `notis-${day(now)}.zip`;

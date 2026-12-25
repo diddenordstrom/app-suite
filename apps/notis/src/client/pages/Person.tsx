@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import type { Person as PersonData, PersonPatch } from "@/shared/api";
+import type { Note, Person as PersonData, PersonPatch } from "@/shared/api";
 import { lineOf, parseList } from "@/shared/list";
 import { plain } from "@/shared/markdown";
-import { DEFAULT_EVERY, everyone, isGift, lastContact, notesAbout, RHYTHMS, suggestions, threads } from "@/shared/people";
+import { DEFAULT_EVERY, everyone, families, familyOf, isGift, lastContact, nextDay, notesAbout, type Family, RHYTHMS, suggestions, threads, untagged } from "@/shared/people";
 import { parseTag, tagKey, tagName } from "@/shared/tags";
 import { daysBetween, localDay } from "@/shared/when";
 import { BackIcon } from "../components/icons";
@@ -12,7 +12,10 @@ import { NewBar } from "../components/NewBar";
 import { IconAction, inkButton, Page, textButton, Title } from "../components/Page";
 import { agoLabel, birthdayLabel, dateLabel } from "../format";
 import { t, tn } from "../i18n";
+import { DayEditor } from "../components/DayEditor";
+import { TagOlder } from "../components/TagOlder";
 import { RenameTag } from "../components/RenameTag";
+import { knownTags } from "../ops";
 import { act, offerUndo, savePerson, useStore } from "../store";
 import { cn } from "../ui";
 import { Days } from "./Heap";
@@ -28,15 +31,19 @@ export function PersonPage() {
   const found = useMemo(() => {
     const p = everyone(notes, people).find((x) => tagKey(x.tag) === key);
     if (!p) return null;
-    const about = notesAbout(notes, p.tag);
+    const about = notesAbout(notes, p);
     const now = Date.now();
     return { p, about, last: lastContact(p, about), s: suggestions(notes, people, { now }).find((x) => tagKey(x.tag) === key), ahead: threads(about, localDay(now)).filter((x) => x.day > localDay(now)) };
   }, [notes, people, key]);
 
   const back = () => { if ((window.history.state as { idx?: number } | null)?.idx) navigate(-1); else navigate("/folk", { replace: true }); };
+  const family = found ? null : families(notes, people).find((f) => tagKey(f.tag) === key);
+  if (family) return <FamilyPage family={family} notes={notes.filter((n) => n.tags.some((x) => tagKey(x) === key))} back={back} />;
   if (!found) return loaded ? <Page className="gap-4"><p className="mt-16 font-display text-xl">{t("person.missing")}</p><Link to="/folk" className={textButton}>{t("person.back")}</Link></Page> : null;
   const { p, about, last, s, ahead } = found;
   const label = tagName(p.tag);
+  const own = familyOf(p);
+  const kin = own && families(notes, people).some((f) => tagKey(f.tag) === tagKey(own)) ? own : null;
   const onto = `/lapp/ny?tagg=${encodeURIComponent(p.tag)}`;
   const gifts = about.filter(isGift);
   const lists = about.filter((n) => !isGift(n) && parseList(n.text));
@@ -47,13 +54,16 @@ export function PersonPage() {
     setJustTalked(true);
     offerUndo(t("person.noted"), () => { setJustTalked(false); void savePerson(p.tag, before); });
   };
-  const facts = [p.town, p.birthday && birthdayLabel(p.birthday), last !== null && t("person.last", { ago: agoLabel(daysBetween(localDay(last), localDay(Date.now()))) })].filter(Boolean);
+  const today = localDay(Date.now());
+  const next = p.days.flatMap((d) => { const n = nextDay(d, today); return n ? [{ label: d.label, on: n.on }] : []; }).sort((a, b) => (a.on < b.on ? -1 : 1))[0];
+  const facts = [p.town, p.birthday && birthdayLabel(p.birthday), next && `${next.label} ${dateLabel(next.on)}`, last !== null && t("person.last", { ago: agoLabel(daysBetween(localDay(last), localDay(Date.now()))) })].filter(Boolean);
 
   return (
     <Page className="pb-32">
       <div><IconAction label={t("person.back")} onClick={back}><BackIcon /></IconAction></div>
       <Title className="mt-2 text-6xl tracking-tighter wrap-break-word">{label}</Title>
       {facts.length > 0 && <p className="mt-3 font-display text-lg leading-7 text-muted-foreground">{facts.join(". ")}.</p>}
+      {kin && <Link to={personPath(kin)} className={cn(textButton, "self-start")}>{t("family.of", { name: tagName(kin) })}</Link>}
 
       <section className="rule-double mt-5 pt-5 pb-5">
         {justTalked ? (
@@ -91,6 +101,32 @@ const Plain = ({ notes }: { notes: Parameters<typeof Days>[0]["notes"] }) => (
   <ul className="mt-1 divide-y divide-border">{notes.map((n) => <li key={n.id}><Link to={`/lapp/${n.id}`} className="block py-3 font-display text-lg leading-7 focus-visible:outline-2 focus-visible:outline-ring">{lineOf(n.text) || n.text}</Link></li>)}</ul>
 );
 
+/** A last name several share: what is about them all, and who they are. Those who only have the name are unticked. */
+function FamilyPage({ family: f, notes, back }: { family: Family; notes: Note[]; back: () => void }) {
+  const all = [...f.members, ...f.outside].sort((a, b) => a.tag.localeCompare(b.tag, "sv"));
+  return (
+    <Page className="pb-32">
+      <div><IconAction label={t("person.back")} onClick={back}><BackIcon /></IconAction></div>
+      <Title className="mt-2 text-6xl tracking-tighter wrap-break-word">{f.name}</Title>
+      <p className="mt-3 font-display text-lg leading-7 text-muted-foreground text-pretty">{t("family.text", { name: f.name })}</p>
+      <section className="rule-double mt-5 pt-4 pb-6">
+        <h2 className="font-display text-2xl font-medium tracking-tight">{t("family.who")}</h2>
+        <p className="mt-1 text-base text-muted-foreground">{t("family.whoText")}</p>
+        <ul className="mt-2 divide-y divide-border border-b border-border">
+          {all.map((p) => (
+            <li key={p.tag} className="flex items-center">
+              <label className="-ml-3 inline-flex size-12 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked={!p.outside} aria-label={t("family.belongs", { name: tagName(p.tag) })} onChange={() => void savePerson(p.tag, { outside: !p.outside })} className="size-5 accent-foreground" /></label>
+              <Link to={personPath(p.tag)} className={cn("flex min-h-12 flex-1 items-center font-display text-xl focus-visible:outline-2 focus-visible:outline-ring", p.outside && "text-muted-foreground")}>{tagName(p.tag)}</Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+      {notes.length > 0 && <Part title={tn("person.notes", notes.length)}><Days notes={notes} unsent={new Set()} /></Part>}
+      <NewBar tag={f.tag} />
+    </Page>
+  );
+}
+
 /** When nothing is due: what to pick up next time all the same. */
 function NextTime({ about, name, ahead }: { about: Parameters<typeof notesAbout>[0]; name: string; ahead?: ReturnType<typeof threads>[number] }) {
   const latest = [...about].filter((n) => n.text && !isGift(n) && !parseList(n.text)).sort((a, b) => b.createdAt - a.createdAt)[0];
@@ -109,15 +145,15 @@ const fieldClass = "h-12 w-full border-0 border-b border-border bg-transparent t
 const namesIn = (v: string) => v.split(",").flatMap((x) => parseTag(`@${x}`)?.slice(1) ?? []).slice(0, 10);
 
 /** A field that is saved when it is left, and when the whole page is: a tap on "back" need not leave the field first. */
-function Kept({ label, hint, value, save, clean = (v) => v.trim(), ...input }: { label: string; hint?: string; value: string; save: (v: string) => void; clean?: (v: string) => string; type?: string; maxLength?: number }) {
+function Kept({ label, hint, value, save, clean = (v) => v.trim(), ...input }: { label: string; hint?: string; value: string; save: (v: string, /** False when the page is being left. */ here: boolean) => void; clean?: (v: string) => string; type?: string; maxLength?: number }) {
   const [text, setText] = useState(value);
-  const keep = () => { const v = clean(text); setText(v); if (v !== value) save(v); };
+  const keep = (here: boolean) => { const v = clean(text); setText(v); if (v !== value) save(v, here); };
   const latest = useRef(keep);
   useEffect(() => { latest.current = keep; });
-  useEffect(() => () => latest.current(), []);
+  useEffect(() => () => latest.current(false), []);
   return (
     <label className="block text-sm text-muted-foreground">{label}
-      <input {...input} value={text} onChange={(e) => setText(e.target.value)} onBlur={keep} autoComplete="off" className={fieldClass} />
+      <input {...input} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => keep(true)} autoComplete="off" className={fieldClass} />
       {hint && <span className="mt-1.5 block">{hint}</span>}
     </label>
   );
@@ -128,6 +164,15 @@ function Details({ p, canForget, onForget }: { p: PersonData; canForget: boolean
   const save = (patch: PersonPatch) => void savePerson(p.tag, patch);
   const navigate = useNavigate();
   const [renaming, setRenaming] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const { notes, people, rules } = useStore();
+  const older = useMemo(() => (rules.people === "off" ? [] : untagged(notes, p.tag, knownTags({ notes, people }))), [notes, people, rules.people, p.tag]);
+  /** A new name asks about the notes that already have it. Leaving the page saves the name without asking; the row below stays. */
+  const saveNames = (also: string[], here: boolean) => {
+    const added = also.filter((n) => !p.also.includes(n));
+    save({ also });
+    if (here && added.length && rules.people !== "off" && untagged(notes, p.tag, knownTags({ notes, people: [...people.filter((x) => x.tag !== p.tag), { ...p, also }] })).length) setAsking(true);
+  };
   return (
     <details className="group border-t border-foreground py-1">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-base font-medium focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">{t("person.details")}<BackIcon className="size-5 -rotate-90 group-open:rotate-90" /></summary>
@@ -140,7 +185,10 @@ function Details({ p, canForget, onForget }: { p: PersonData; canForget: boolean
         <Kept label={t("person.phone")} type="tel" maxLength={30} value={p.phone} clean={(v) => v.replace(/[^+\d ()-]/g, "").trim()} save={(phone) => save({ phone })} />
         <Kept label={t("person.town")} maxLength={80} value={p.town} save={(town) => save({ town })} />
         <Kept label={t("person.birthday")} type="date" value={p.birthday ?? ""} save={(v) => save({ birthday: v || null })} />
-        <Kept label={t("person.also")} hint={t("person.alsoHint")} maxLength={200} value={p.also.join(", ")} clean={(v) => namesIn(v).join(", ")} save={(v) => save({ also: namesIn(v) })} />
+        <DayEditor days={p.days} save={(days) => save({ days })} />
+        <Kept label={t("person.also")} hint={t("person.alsoHint")} maxLength={200} value={p.also.join(", ")} clean={(v) => namesIn(v).join(", ")} save={(v, here) => saveNames(namesIn(v), here)} />
+        {older.length > 0 && <button type="button" className="min-h-11 justify-self-start text-left text-base font-medium text-signature focus-visible:outline-2 focus-visible:outline-ring" onClick={() => setAsking(true)}>{tn("older.open", older.length, { name: tagName(p.tag) })}</button>}
+        {asking && older.length > 0 && <TagOlder key={p.also.join()} tag={p.tag} notes={older} onClose={() => setAsking(false)} />}
         <button type="button" className="min-h-11 justify-self-start text-base font-medium text-signature focus-visible:outline-2 focus-visible:outline-ring" onClick={() => setRenaming(true)}>{t("rename.open", { tag: tagName(p.tag) })}</button>
         {renaming && <RenameTag tag={p.tag} onClose={() => setRenaming(false)} onDone={(to) => navigate(personPath(to), { replace: true })} />}
         {canForget && <button type="button" className="min-h-11 justify-self-start text-base text-danger focus-visible:outline-2 focus-visible:outline-ring" onClick={onForget}>{t("person.forget")}</button>}

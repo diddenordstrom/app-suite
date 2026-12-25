@@ -36,9 +36,13 @@ The rules are the user's, on their own page, and run the same on the phone and o
 
 ## People
 
-- Each `@` has a page: what to pick up next time, gift ideas (`#klappar`), lists, notes, and optional details (rhythm, phone, town, birthday, other names).
+- Each `@` has a page: what to pick up next time, gift ideas (`#klappar`), lists, notes, and optional details (rhythm, phone, town, birthday and other days, other names).
+- **Full names and families** ([`names.ts`](../../apps/notis/src/shared/names.ts)). A first name is enough while only one person has it; two who share it are both suggested and neither is set. A last name is a family: "hos Anderssons" gets one tag, `@Andersson`, that shows on the page of everyone in it, those added later included. Someone who only has the same last name is unticked on the family's page. One tag rather than one per member, so a note stays readable and the family can change.
+- **Days.** Besides the birthday, any day with the user's own word for it ("Bröllopsdag"), yearly or once. They are suggested from ten days before, and pushed a week ahead and on the day, like birthdays.
+- **Other names.** "Pappa", "farsan" or "min tjej" find the same person. An everyday word in lower case does not count when it is someone else's: after "hans", "din", a name ("Lisas pappa") or a person ("grannens pappa"). A word with a capital is taken as a name, so "Lars Karin" is still Karin.
+- **Older notes** that mention a name just added are shown in a sheet, all ticked, and get the tag in one go. They are never tagged without asking, since a tag taken off by hand looks the same as one that was never there.
 - **One suggestion at a time:** a birthday, something that was to happen and now has ("börjar i mars", read by [`when.ts`](../../apps/notis/src/shared/when.ts)), or that it has been a while (three months unless something else is chosen). It quotes the user's own words from last time.
-- **Ignoring it costs nothing:** nothing turns red, "Inte nu" waits two weeks, and there are no points or streaks on people. A push comes once a week and on birthdays, if turned on.
+- **Ignoring it costs nothing:** nothing turns red, "Inte nu" waits two weeks, and there are no points or streaks on people. A push comes once a week and for birthdays and other days, if turned on.
 
 ## Lists
 

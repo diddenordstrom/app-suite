@@ -310,3 +310,18 @@ describe("renaming a tag", () => {
     expect((await rename("#a", "!")).status).toBe(400);
   });
 });
+
+it("many notes get a tag at once, and lose it again", async () => {
+  const [a, b] = [await write("Ett", ["#x"]), await write("Två")];
+  const other = db.insert(users).values({ sub: "other", createdAt: 1 }).returning().get();
+  const theirs = id();
+  notes.createText(other.id, theirs, { text: "x", tags: [], createdAt: 1 }, 1);
+  const many = (off: boolean) => call("POST", "/tags/many", { tag: "@Karl", ids: [a, b, theirs], off });
+  expect((await many(false)).status).toBe(200);
+  await many(false);
+  expect((await list()).map((n) => n.tags)).toEqual([["@Karl"], ["#x", "@Karl"]]);
+  expect(notes.list(other.id)[0].tags).toEqual([]);
+  await many(true);
+  expect((await list()).map((n) => n.tags)).toEqual([[], ["#x"]]);
+  expect((await call("POST", "/tags/many", { tag: "@Karl", ids: ["x"] })).status).toBe(400);
+});
