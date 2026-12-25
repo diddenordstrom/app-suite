@@ -3,7 +3,7 @@ import { MAX_PICTURES, type Note, type Rules, TRASH_DAYS, type Trashed } from ".
 import { parseList } from "../shared/list";
 import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, rulesRenamed, rulesWithout, taggerFor } from "../shared/rules";
 import { dropInText, isPerson, type Known, renameIn, renameInText, retag, splitTags, tagKey, tagName, uniqueTags, withNames } from "../shared/tags";
-import { projectName, todoIn, withRows } from "../shared/todo";
+import { listIdOf, projectName, rowsFor, withListId, withRows } from "../shared/todo";
 import type { Db } from "./db";
 import { DEFAULT_PREFS } from "./people";
 import { noteLinks, notes, noteTags, people, pictures, prefs, recordings } from "./db/schema";
@@ -241,13 +241,13 @@ export function createNotes(db: Db) {
   }
 
   /**
-   * "Att göra: ...": the rows go in the list they are for, and the memo to the bin with its sound. Without such a list
+   * "Att göra: ..." and "Prata om: ...": the rows go in the list they are for, and the memo to the bin with its sound. Without such a list
    * the note becomes it.
    */
-  function putInList(userId: number, id: string, { project, items }: NonNullable<ReturnType<typeof todoIn>>, now: number): void {
+  function putInList(userId: number, id: string, { place, items }: NonNullable<ReturnType<typeof rowsFor>>, now: number): void {
     const [known, rules] = [knownTags(userId), rulesOf(userId)];
     const tagger = taggerFor(known, rules);
-    const listId = project ? project.list : rules.todo;
+    const listId = listIdOf(rules, place);
     const there = listId ? db.select().from(notes).where(and(eq(notes.id, listId), eq(notes.userId, userId), isNull(notes.deletedAt))).get() : undefined;
     const list = there && parseList(there.text);
     if (there && list) {
@@ -257,10 +257,10 @@ export function createNotes(db: Db) {
       remove(userId, id, now);
       return;
     }
-    const text = withRows({ title: project ? projectName(project.tag) : "Att göra", items: [] }, items);
+    const text = withRows({ title: place === "talk" ? "Prata om" : place ? projectName(place.tag) : "Att göra", items: [] }, items);
     db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, id)).run();
-    setTags(id, [...(project ? [project.tag] : []), ...tagger(text)]);
-    const next = JSON.stringify(project ? { ...rules, projects: rules.projects.map((p) => (tagKey(p.tag) === tagKey(project.tag) ? { ...p, list: id } : p)) } : { ...rules, todo: id });
+    setTags(id, [...(place && place !== "talk" ? [place.tag] : []), ...tagger(text)]);
+    const next = JSON.stringify(withListId(rules, place, id));
     db.insert(prefs).values({ userId, ...DEFAULT_PREFS, rules: next }).onConflictDoUpdate({ target: prefs.userId, set: { rules: next } }).run();
   }
 
@@ -275,8 +275,8 @@ export function createNotes(db: Db) {
       const [known, rules] = [knownTags(row.userId), rulesOf(row.userId)];
       const said = polish(heard, known, rules);
       const only = !row.text && !db.select({ id: pictures.id }).from(pictures).where(and(eq(pictures.noteId, row.id), isNull(pictures.deletedAt))).get();
-      const todo = only ? todoIn(said, rules, tagsOf(row.id), true) : null;
-      if (todo) return putInList(row.userId, row.id, todo, now);
+      const rows = only ? rowsFor(said, rules, tagsOf(row.id), true) : null;
+      if (rows) return putInList(row.userId, row.id, rows, now);
       const text = addText(row.text, said);
       db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, row.id)).run();
       setTags(row.id, [...tagsOf(row.id), ...taggerFor(known, rules)(said)]);

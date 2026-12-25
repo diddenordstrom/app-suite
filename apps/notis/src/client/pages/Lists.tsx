@@ -8,11 +8,11 @@ import { projectName } from "@/shared/todo";
 import { BackIcon, PlusIcon } from "../components/icons";
 import { ListEditor } from "../components/ListEditor";
 import { NewBar } from "../components/NewBar";
-import { IconAction, IconLink, inkButton, Page } from "../components/Page";
+import { IconAction, IconLink, inkButton, Page, Title } from "../components/Page";
 import { PlaceList } from "../components/PlaceList";
 import { Tabs } from "../components/Tabs";
 import { t } from "../i18n";
-import { listAt, projectIn, projectPath } from "../lists";
+import { listAt, projectIn, projectPath, TALK_PATH } from "../lists";
 import { act, useStore } from "../store";
 import { Dialog } from "../ui";
 
@@ -25,14 +25,15 @@ export const ListRows = ({ lists }: { lists: Note[] }) => (
   <ul>{lists.map((n) => { const { items, title } = parseList(n.text)!; return <Row key={n.id} to={`/lapp/${n.id}`} name={title ? lineOf(n.text) : t("list.untitled")} left={items.filter((i) => !i.done).length} any />; })}</ul>
 );
 
-/** Loose things to do first, then projects, then every other list. */
+/** Loose things to do first, then projects, then every other list, with what there is to tell on top. */
 export function Lists() {
   const { notes, rules } = useStore();
   const [making, setMaking] = useState<"project" | "list" | null>(null);
-  const { projects, lists } = useMemo(() => {
-    const taken = new Set([rules.todo, ...rules.projects.map((p) => p.list)]);
+  const { projects, lists, talk } = useMemo(() => {
+    const taken = new Set([rules.todo, rules.talk, ...rules.projects.map((p) => p.list)]);
     const followed = new Set(rules.projects.map((p) => tagKey(p.tag)));
     return {
+      talk: listAt(notes, rules, "talk").list.items,
       projects: rules.projects.map((p) => { const { items } = listAt(notes, rules, p).list; return { p, left: items.filter((i) => !i.done).length, any: items.length > 0 }; }),
       // A project's lists are on its page.
       lists: notes.filter((n) => !taken.has(n.id) && !n.tags.some((x) => followed.has(tagKey(x))) && parseList(n.text)),
@@ -48,6 +49,7 @@ export function Lists() {
         <button type="button" className={more} onClick={() => setMaking("project")}><PlusIcon className="size-4" />{t("projects.new")}</button>
       </Part>
       <Part title={t("lists.title")}>
+        <ul><Row to={TALK_PATH} name={t("tell.title")} left={talk.filter((i) => !i.done).length} any={talk.length > 0} /></ul>
         <ListRows lists={lists} />
         <button type="button" className={more} onClick={() => setMaking("list")}><PlusIcon className="size-4" />{t("lists.new")}</button>
       </Part>
@@ -82,6 +84,21 @@ function NameSheet({ what, onClose }: { what: "project" | "list"; onClose: () =>
         <button type="submit" disabled={what === "list" ? !name.trim() : !tag} className={inkButton}>{t("lists.make")}</button>
       </form>
     </Dialog>
+  );
+}
+
+/** What there is to tell. Opened on the way to people, so it is only the list. */
+export function TalkPage() {
+  const { notes, rules, loaded } = useStore();
+  const navigate = useNavigate();
+  const back = () => { if ((window.history.state as { idx?: number } | null)?.idx) navigate(-1); else navigate("/listor", { replace: true }); };
+  return (
+    <Page className="pb-12">
+      <div><IconAction label={t("note.back")} onClick={back}><BackIcon /></IconAction></div>
+      <Title className="mt-1 mb-3 text-5xl tracking-tighter">{t("tell.title")}</Title>
+      <PlaceList place="talk" />
+      {loaded && !listAt(notes, rules, "talk").list.items.length && <p className="py-5 font-display text-lg leading-7 text-muted-foreground text-pretty">{t("tell.empty")}</p>}
+    </Page>
   );
 }
 

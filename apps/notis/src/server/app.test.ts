@@ -431,10 +431,10 @@ describe("the phone's calendar", () => {
 describe("projects", () => {
   const rules = { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "off", own: [] };
   it("are kept with the rules, and by an app that does not know of them", async () => {
-    const [todo, listId] = [id(), id()];
-    expect((await call("PUT", "/rules", { ...rules, todo, projects: [{ tag: "#Altanen", list: listId }, { tag: "#resan", list: null }] })).status).toBe(200);
+    const [todo, talk, listId] = [id(), id(), id()];
+    expect((await call("PUT", "/rules", { ...rules, todo, talk, projects: [{ tag: "#Altanen", list: listId }, { tag: "#resan", list: null }] })).status).toBe(200);
     await call("PUT", "/rules", { ...rules, ask: false });
-    expect(notes.rules(1)).toMatchObject({ ask: false, todo, projects: [{ tag: "#altanen", list: listId }, { tag: "#resan", list: null }] });
+    expect(notes.rules(1)).toMatchObject({ ask: false, todo, talk, projects: [{ tag: "#altanen", list: listId }, { tag: "#resan", list: null }] });
     for (const projects of ["x", [{ tag: "" }], [{ tag: "#a", list: "x" }]]) expect((await call("PUT", "/rules", { ...rules, projects })).status).toBe(400);
   });
   it("follow their tag when it is renamed, joined or taken away", async () => {
@@ -460,4 +460,10 @@ it("puts what is said to be done in its list, and the memo in the bin", async ()
   ]);
   expect(notes.rules(1).todo).toBe(first);
   expect(notes.trash(1).map((x) => x.note.id)).toContain(second);
+  const told = await say("Prata om en kille som rastade en katt, i koppel.");
+  await say("Prata om: serien om fyrvaktare.");
+  await say("Vi måste prata om semestern.");
+  expect(notes.rules(1)).toMatchObject({ todo: first, talk: told });
+  expect((await list()).find((n) => n.id === told)!.text).toBe("Prata om\n- [ ] Serien om fyrvaktare\n- [ ] En kille som rastade en katt, i koppel");
+  expect((await list()).map((n) => n.text)).toContain("Vi måste prata om semestern.");
 });
