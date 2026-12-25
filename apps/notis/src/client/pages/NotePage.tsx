@@ -158,6 +158,8 @@ function OpenNote({ id: given }: { id: string | null }) {
   const sentences = list || text.length > 1500 || /^(?:#{1,6} |[-*+] |\||```|> )/m.test(text) ? [] : splitSentences(text);
   const reading = !writing && !!text.trim();
   const size = text.length > 600 ? "text-xl leading-8" : "text-2xl leading-8";
+  // Speaking into an empty note: the whole page is for that.
+  const speaking = recording && !text.trim() && !note?.pictures.length;
   const state = note && recordingState(note, unsent.has(id));
 
   if (pieces) return (
@@ -175,8 +177,8 @@ function OpenNote({ id: given }: { id: string | null }) {
         {note ? <IconAction label={t("common.delete")} onClick={() => { gone.current = true; void act({ kind: "remove", id }); offerUndo(t("note.deleted"), () => void act({ kind: "restore", note })); leave(); }}><TrashIcon /></IconAction> : <span className="size-11" />}
       </div>
 
-      <div className="-mx-6 mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6">
-        {list && !writing ? <ListEditor list={list} save={change} /> : (
+      <div className={cn("-mx-6 mt-2 min-h-0 overflow-y-auto overscroll-contain px-6", speaking ? "max-h-1/2 shrink-0" : "flex-1")}>
+        {speaking ? <div className="rule-double pt-5" /> : list && !writing ? <ListEditor list={list} save={change} /> : (
           <div className={cn("rule-double font-display", size)}>
             {reading ? <Markdown text={text} onEdit={write} onTick={(at) => change(toggleBox(text, at))} /> : (
               // The field grows with its text: the hidden copy behind it sets the height.
@@ -198,7 +200,7 @@ function OpenNote({ id: given }: { id: string | null }) {
         )}
         {note && note.pictures.length > 0 && <Pictures note={note} />}
         <ErrorText>{problem}</ErrorText>
-        {recording && (tag && tagKey(tag) === tagKey(DIARY) ? <Questions /> : <p className="font-display text-xl text-muted-foreground italic">{t("talk.listening")}</p>)}
+        {recording && tag && tagKey(tag) === tagKey(DIARY) && <Questions />}
         {state && <p role="status" className="mt-1 font-display text-xl text-muted-foreground italic">{state}</p>}
 
         {note && given && <div className="mt-8 border-t border-border pt-5"><Filing note={note} before={save} /></div>}
@@ -214,11 +216,11 @@ function OpenNote({ id: given }: { id: string | null }) {
           </section>
         )}
         {given && sentences.length > 1 && <button type="button" className={`${textButton} mt-4`} onClick={() => { save(); setPieces(sentences); }}>{t("note.split")}</button>}
-        <div className="h-6" />
+        {!speaking && <div className="h-6" />}
       </div>
 
-      <div className="pb-[calc(1rem+env(safe-area-inset-bottom))]">
-        {recording ? <RecordBar onDone={heard} /> : (
+      <div className={cn("pb-[calc(1rem+env(safe-area-inset-bottom))]", speaking && "flex min-h-0 flex-1 flex-col")}>
+        {recording ? <RecordBar onDone={heard} large={speaking} /> : (
           <>
           {format && writing && <FormatRow area={() => area.current} apply={apply} />}
           <div className="flex gap-2.5 border-t border-foreground pt-3">
