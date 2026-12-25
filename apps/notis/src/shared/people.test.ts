@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Note, Person } from "./api";
-import { everyone, families, nextDay, notesAbout, lastTopics, newPerson, renamePerson, untagged, snoozeUntil, suggestions } from "./people";
+import { everyone, families, lastTopics, newPerson, nextDay, notesAbout, renamePerson, sameTown, snoozeUntil, suggestions, townOffers, townsOf, untagged, whoIn } from "./people";
 import { nextDate, whenIn } from "./when";
 
 const at = (day: string) => new Date(`${day}T12:00:00Z`).getTime();
@@ -113,4 +113,24 @@ it("everyone counts those with only a tag, once", () => {
 });
 it("topics skip lists and presents", () => {
   expect(lastTopics([note("2026-01-03", "- [ ] Ett två tre fyra fem"), note("2026-01-02", "En bok om fåglar", ["@Karin", "#klappar"])])).toEqual([]);
+});
+
+describe("towns", () => {
+  const lives = (tag: string, town: string) => ({ ...newPerson(tag, 1), town });
+  const all = [lives("@Karin", "Umeå"), lives("@Micke", "Göteborg"), lives("@Lisa", "göteborg "), lives("@Bo", "Västra Frölunda"), lives("@Johan", "")];
+  it("are listed once each, the most common first", () => expect(townsOf(all)).toEqual(["Göteborg", "Umeå", "Västra Frölunda"]));
+  it("are offered while typing, and kept to one spelling", () => {
+    const towns = townsOf(all);
+    expect(townOffers(towns, "")).toEqual(towns);
+    expect(townOffers(towns, "g")).toEqual(["Göteborg"]);
+    expect(townOffers(towns, "GÖTEBORG")).toEqual([]);
+    expect(townOffers(towns, "Lund")).toEqual([]);
+    expect([sameTown(towns, "göteborg "), sameTown(towns, " Lund ")]).toEqual(["Göteborg", "Lund"]);
+  });
+  it("find who lives there, the one it has been longest since first", () => {
+    const people = [{ ...all[1], contactAt: 500 }, { ...all[2], contactAt: 100 }, all[0], all[3]];
+    expect(whoIn([], people, "göte").map((x) => [x.p.tag, x.last])).toEqual([["@Lisa", 100], ["@Micke", 500]]);
+    expect(whoIn([], people, "Frölunda").map((x) => x.p.tag)).toEqual(["@Bo"]);
+    for (const q of ["g", " ", "#göteborg", "@Göteborg"]) expect(whoIn([], people, q), q).toEqual([]);
+  });
 });

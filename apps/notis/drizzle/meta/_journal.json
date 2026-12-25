@@ -22,6 +22,13 @@
       "when": 1798157700708,
       "tag": "0002_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798186328450,
+      "tag": "0003_diary",
+      "breakpoints": true
     }
   ]
 }

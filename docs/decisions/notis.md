@@ -23,6 +23,7 @@ An app for remembering things about people and everyday life, and for ideas: say
 - Rendered with react-markdown: HTML in a note is shown as text, and a picture from another site becomes a link, since loading it would tell that site the note was read. Tags in code, colours and package names are not tags.
 - **Pictures** are attached to a note, not placed in its text, so the text stays clean. The phone makes them small (1800 px, a few hundred kB) and draws them anew, which also leaves out where they were taken. They are in the database like the recordings, so backup and offline work the same way; the export writes them as files.
 - **The row of tags** has the eight subjects most in use lately and a sheet with all of them. People are not in it: they have their own tab, and searching the heap finds people and tags before notes. A person shows in the row only while the heap is filtered on them.
+- **Town, not address.** The phone's contacts keep addresses; Notis has the town so that it can answer who to meet there. Searching for a town on the heap or among people lists who lives there, the one it has been longest since first. Towns already used are offered in the field, so that each is spelled one way.
 - **Renaming a tag** changes it on notes, in what is written and in the user's own rules. A name that is taken joins the two, after saying so. A person keeps their details, and the old name still finds them. **Removing a tag** takes it from every note and rule, with an undo; the notes and the written word stay, a person's details go.
 
 ## Rules for tags and links
@@ -44,7 +45,11 @@ The rules are the user's, on their own page, and run the same on the phone and o
 - **Older notes** that mention a name just added are shown in a sheet, all ticked, and get the tag in one go. They are never tagged without asking, since a tag taken off by hand looks the same as one that was never there.
 - **"Vill du hålla kontakten?"** is asked once on each person's page, and until it is answered nobody is suggested for having been quiet. With sixty people and a rhythm for all, there would be a suggestion every day. Those there before the question kept the three months they had.
 - **One suggestion at a time:** a birthday, something that was to happen and now has ("börjar i mars", read by [`when.ts`](../../apps/notis/src/shared/when.ts)), or that it has been a while (only for those the user wants to keep in touch with). It quotes the user's own words from last time.
-- **Ignoring it costs nothing:** nothing turns red, "Inte nu" waits two weeks, and there are no points or streaks on people. A push comes once a week and for birthdays and other days, if turned on.
+- **Ignoring it costs nothing:** nothing turns red, "Inte nu" waits two weeks, and there are no points or streaks on people. A push comes once a week and for birthdays and other days, if turned on; the question for the diary is a choice of its own.
+
+## The diary
+
+A diary is notes with `#dagbok`, not a mode of its own. A push can ask for "dagens lapp" at a time the user picks, off from the start, and is silent on days that already have one. It opens a new note with the tag set and one question. No moods, templates or streaks: they make it homework, and a broken streak is a reason to stop.
 
 ## Reminders and the bin
 

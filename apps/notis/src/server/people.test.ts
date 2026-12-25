@@ -7,6 +7,7 @@ import { loadConfig } from "./config";
 import { createDb, type Db } from "./db";
 import { oauthClients, oauthTokens, users } from "./db/schema";
 import { createNotes, type Notes } from "./notes";
+import { createDiary } from "./diary";
 import { createNudge } from "./nudge";
 import { createPeople, type People } from "./people";
 
@@ -98,6 +99,64 @@ describe("the weekly nudge", () => {
     clock += 7 * 24 * HOUR;
     await tick();
     expect(sent).toEqual([]);
+  });
+});
+
+describe("the diary question", () => {
+  const HOUR = 3_600_000;
+  function diary() {
+    const sent: PushMessage[] = [];
+    const push = { subscribedUsers: () => [1], sendTo: async (_: number, m: PushMessage | ((l: "sv" | "en") => PushMessage)) => { sent.push(typeof m === "function" ? m("sv") : m); return { sent: 1, removed: 0, failed: 0 }; } };
+    return { sent, tick: createDiary(notes, people, push, now).tick };
+  }
+  it("is off until a time is picked, and then comes once a day at that time", async () => {
+    const { sent, tick } = diary();
+    clock += 4 * HOUR;
+    await tick();
+    clock -= 4 * HOUR;
+    await call("PATCH", "/prefs", { diaryTime: "21:00" });
+    await tick();
+    expect(sent).toEqual([]);
+    clock += 3 * HOUR;
+    await tick();
+    await tick();
+    expect(sent).toEqual([{ title: "Skriv dagens lapp", body: "Vad vill du minnas av i dag? En mening räcker.", url: "/lapp/ny?tagg=%23dagbok", tag: "notis-diary" }]);
+    clock += 24 * HOUR;
+    await tick();
+    expect(sent).toHaveLength(2);
+    await call("PATCH", "/prefs", { diaryTime: null });
+    clock += 24 * HOUR;
+    await tick();
+    expect(sent).toHaveLength(2);
+  });
+  it("is not asked when today has its note; other notes, yesterday's and deleted ones don't count", async () => {
+    await call("PATCH", "/prefs", { diaryTime: "21:00" });
+    const { sent, tick } = diary();
+    await write("Åt lunch i parken", ["#Dagbok"]);
+    clock += 3 * HOUR;
+    await tick();
+    expect(sent).toEqual([]);
+    clock += 24 * HOUR;
+    await write("Köp mjölk");
+    await tick();
+    expect(sent).toHaveLength(1);
+    clock += 24 * HOUR;
+    await call("DELETE", `/notes/${await write("Fel", ["#dagbok"])}`);
+    await tick();
+    expect(sent).toHaveLength(2);
+  });
+  it("starts tomorrow when the time has passed, and refuses nonsense", async () => {
+    const { sent, tick } = diary();
+    await call("PATCH", "/prefs", { diaryTime: "02:00" });
+    await tick();
+    expect(sent).toEqual([]);
+    // Typing "21:00" may save "02:00" on the way; today is then still to come.
+    await call("PATCH", "/prefs", { diaryTime: "21:00" });
+    clock += 3 * HOUR;
+    await tick();
+    expect(sent).toHaveLength(1);
+    expect((await call("PATCH", "/prefs", { diaryTime: "25:00" })).status).toBe(400);
+    expect(((await (await call("PATCH", "/prefs", { nudgeTime: "08:00" })).json()) as Prefs).diaryTime).toBe("21:00");
   });
 });
 

@@ -6,6 +6,7 @@ import { loadConfig } from "./config";
 import { createDb } from "./db";
 import { pushKeys, pushSubscriptions } from "./db/schema";
 import { createNotes } from "./notes";
+import { createDiary } from "./diary";
 import { createNudge } from "./nudge";
 import { createPeople } from "./people";
 import { createReminders } from "./reminders";
@@ -23,6 +24,7 @@ setInterval(() => notes.cleanup(Date.now()), 6 * 3600_000).unref();
 transcriber.start();
 startTicker(createReminders(notes, push).tick);
 startTicker(createNudge(notes, createPeople(db), push).tick);
+startTicker(createDiary(notes, createPeople(db), push).tick);
 
 // In production the server also serves the built page.
 if (fs.existsSync("dist/client")) serveClient(app);

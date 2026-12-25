@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { type Prefs, TRASH_DAYS } from "@/shared/api";
+import { DIARY, type Prefs, TRASH_DAYS } from "@/shared/api";
 import { lang, LANGS, setLang } from "@homelab/i18n";
 import { Link } from "react-router-dom";
 import { type Connections, disconnect, EXPORT_URL, getConnections, getPrefs, pushRequest, savePrefs } from "../api";
@@ -38,7 +38,7 @@ export function Settings() {
       <Section title={t("settings.nudge")}>
         <p className="mb-3 text-base text-muted-foreground text-pretty">{t("settings.nudgeText")}</p>
         {prefs && (
-          <div className="mb-4 flex gap-4">
+          <div className="flex gap-4">
             <label className="flex-1 text-sm text-muted-foreground">{t("settings.nudgeDay")}
               <select className={`${field} w-full`} value={prefs.nudgeDay ?? ""} onChange={(e) => change({ nudgeDay: e.target.value === "" ? null : Number(e.target.value) })}>
                 {[1, 2, 3, 4, 5, 6, 0].map((d) => <option key={d} value={d}>{new Date(Date.UTC(2027, 1, 7 + d)).toLocaleDateString(locale, { weekday: "long", timeZone: "UTC" })}</option>)}
@@ -48,6 +48,18 @@ export function Settings() {
             <label className="text-sm text-muted-foreground">{t("settings.nudgeTime")}<br /><input type="time" className={field} value={prefs.nudgeTime} disabled={prefs.nudgeDay === null} onChange={(e) => { if (e.target.value) change({ nudgeTime: e.target.value }); }} /></label>
           </div>
         )}
+      </Section>
+      <Section title={t("settings.diary")}>
+        <p className="mb-2 text-base text-muted-foreground text-pretty">{t("settings.diaryText", { tag: DIARY })}</p>
+        {prefs && (
+          <div className="flex min-h-12 items-center justify-between gap-4">
+            <label className="flex min-h-11 items-center gap-3 text-base"><input type="checkbox" checked={prefs.diaryTime !== null} onChange={(e) => change({ diaryTime: e.target.checked ? "21:00" : null })} className="size-5 shrink-0 accent-foreground" />{t("settings.diaryAsk")}</label>
+            {prefs.diaryTime !== null && <input type="time" aria-label={t("settings.diaryTime")} className={field} value={prefs.diaryTime} onChange={(e) => { if (e.target.value) change({ diaryTime: e.target.value }); }} />}
+          </div>
+        )}
+      </Section>
+      <Section title={t("settings.push")}>
+        <p className="mb-3 text-base text-muted-foreground text-pretty">{t("settings.pushText")}</p>
         <PushSettings request={pushRequest} />
       </Section>
       {mcp?.url && prefs && (
