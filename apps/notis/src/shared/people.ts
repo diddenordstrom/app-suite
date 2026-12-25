@@ -1,3 +1,4 @@
+import { startsWord } from "./search";
 import type { Day, Note, Person, PersonPatch } from "./api";
 import { parseList } from "./list";
 import { partsOf } from "./names";
@@ -184,4 +185,31 @@ export function snoozeUntil(s: Pick<Suggestion, "reason" | "days">, now: number,
   if ((s.reason !== "birthday" && s.reason !== "day") || !s.days) return now + SNOOZE_DAYS * DAY;
   // Midnight as UTC can be a few hours off where the user is, which does not matter for a birthday.
   return new Date(`${addDays(localDay(now, timeZone), s.days)}T00:00:00Z`).getTime() - 2 * 3_600_000;
+}
+
+const low = (s: string) => s.trim().toLocaleLowerCase("sv");
+/** The towns people live in, the most common first, each spelled one way. */
+export function townsOf(people: readonly Pick<Person, "town">[]): string[] {
+  const all = new Map<string, { town: string; count: number }>();
+  for (const { town } of people) {
+    if (!town.trim()) continue;
+    const x = all.get(low(town)) ?? { town: town.trim(), count: 0 };
+    x.count++;
+    all.set(low(town), x);
+  }
+  return [...all.values()].sort((a, b) => b.count - a.count || a.town.localeCompare(b.town, "sv")).map((x) => x.town);
+}
+/** What to offer in the town field: those that begin like it, or the usual ones when it is empty. None once it is one of them. */
+export const townOffers = (towns: readonly string[], typed: string): string[] =>
+  towns.some((x) => low(x) === low(typed)) ? [] : towns.filter((x) => startsWord(x, typed)).slice(0, 3);
+/** "göteborg" is saved as the "Göteborg" already there. */
+export const sameTown = (towns: readonly string[], typed: string): string => towns.find((x) => low(x) === low(typed)) ?? typed.trim();
+
+export interface Neighbour { p: Person; /** When you last talked; null = never. */ last: number | null }
+/** Who lives in a town that begins like the search, the one it has been longest since first. One letter is too little to go by. */
+export function whoIn(notes: readonly Note[], people: readonly Person[], search: string): Neighbour[] {
+  if (search.trim().length < 2 || /^[@#]/.test(search.trim())) return [];
+  return people.filter((p) => p.town && startsWord(p.town, search))
+    .map((p) => ({ p, last: lastContact(p, notesAbout(notes, p)) }))
+    .sort((a, b) => (a.last ?? 0) - (b.last ?? 0) || a.p.tag.localeCompare(b.p.tag, "sv"));
 }

@@ -276,10 +276,13 @@ export const en = {
   "trash.sureText": "Pictures and recordings go too. This can't be undone.",
   "trash.yes_one": "Remove {count} note",
   "trash.yes_other": "Remove {count} notes",
-  "people.search": "Search, or add someone",
+  "people.search": "Name or town, or add someone",
   "people.addNamed": "Add {name}",
   "people.recent": "Lately",
-  "people.none": "Nobody by that name.",
+  "people.none": "Nobody by that name or in that town.",
+  "people.in": "In {town}",
+  "person.offers": "Suggestions: {label}",
+  "heap.allLocal": "See all {count} there",
 };
 
 export const sv: Record<keyof typeof en, string> = {
@@ -559,8 +562,11 @@ export const sv: Record<keyof typeof en, string> = {
   "trash.sureText": "Bilder och inspelningar följer med. Det går inte att ångra.",
   "trash.yes_one": "Radera {count} lapp",
   "trash.yes_other": "Radera {count} lappar",
-  "people.search": "Sök, eller lägg till någon",
+  "people.search": "Namn eller stad, eller lägg till",
   "people.addNamed": "Lägg till {name}",
   "people.recent": "Senast",
-  "people.none": "Ingen med det namnet.",
+  "people.none": "Ingen med det namnet eller i den staden.",
+  "people.in": "I {town}",
+  "person.offers": "Förslag: {label}",
+  "heap.allLocal": "Visa alla {count} där",
 };

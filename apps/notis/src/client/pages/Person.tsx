@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import type { Note, Person as PersonData, PersonPatch } from "@/shared/api";
 import { lineOf, parseList } from "@/shared/list";
 import { plain } from "@/shared/markdown";
-import { everyone, families, familyOf, isGift, lastContact, nextDay, notesAbout, type Family, RHYTHMS, suggestions, threads, untagged } from "@/shared/people";
+import { everyone, families, familyOf, isGift, lastContact, nextDay, notesAbout, type Family, RHYTHMS, suggestions, threads, untagged, sameTown, townOffers, townsOf } from "@/shared/people";
 import { parseTag, tagKey, tagName } from "@/shared/tags";
 import { daysBetween, localDay } from "@/shared/when";
 import { BackIcon } from "../components/icons";
@@ -165,17 +165,25 @@ const fieldClass = "h-12 w-full border-0 border-b border-border bg-transparent t
 const namesIn = (v: string) => v.split(",").flatMap((x) => parseTag(`@${x}`)?.slice(1) ?? []).slice(0, 10);
 
 /** A field that is saved when it is left, and when the whole page is: a tap on "back" need not leave the field first. */
-function Kept({ label, hint, value, save, clean = (v) => v.trim(), ...input }: { label: string; hint?: string; value: string; save: (v: string, /** False when the page is being left. */ here: boolean) => void; clean?: (v: string) => string; type?: string; maxLength?: number }) {
+function Kept({ label, hint, value, save, clean = (v) => v.trim(), offers, ...input }: { label: string; hint?: string; value: string; save: (v: string, /** False when the page is being left. */ here: boolean) => void; clean?: (v: string) => string; /** What to pick from instead of writing it all. */ offers?: (v: string) => string[]; type?: string; maxLength?: number }) {
   const [text, setText] = useState(value);
   const keep = (here: boolean) => { const v = clean(text); setText(v); if (v !== value) save(v, here); };
+  const picks = offers?.(text) ?? [];
   const latest = useRef(keep);
   useEffect(() => { latest.current = keep; });
   useEffect(() => () => latest.current(false), []);
   return (
-    <label className="block text-sm text-muted-foreground">{label}
-      <input {...input} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => keep(true)} autoComplete="off" className={fieldClass} />
-      {hint && <span className="mt-1.5 block">{hint}</span>}
-    </label>
+    <div>
+      <label className="block text-sm text-muted-foreground">{label}
+        <input {...input} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => keep(true)} autoComplete="off" className={fieldClass} />
+        {hint && <span className="mt-1.5 block">{hint}</span>}
+      </label>
+      {picks.length > 0 && (
+        <div role="group" aria-label={t("person.offers", { label })} className="mt-2 flex flex-wrap gap-2">
+          {picks.map((v) => <button key={v} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setText(v); if (v !== value) save(v, true); }} className="min-h-11 rounded-full border border-border px-4 text-base wrap-anywhere text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{v}</button>)}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -186,6 +194,7 @@ function Details({ p }: { p: PersonData }) {
   const [renaming, setRenaming] = useState(false);
   const [asking, setAsking] = useState(false);
   const { notes, people, rules } = useStore();
+  const towns = useMemo(() => townsOf(people.filter((x) => x.tag !== p.tag)), [people, p.tag]);
   const older = useMemo(() => (rules.people === "off" ? [] : untagged(notes, p.tag, knownTags({ notes, people }))), [notes, people, rules.people, p.tag]);
   /** A new name asks about the notes that already have it. Leaving the page saves the name without asking; the row below stays. */
   const saveNames = (also: string[], here: boolean) => {
@@ -203,7 +212,7 @@ function Details({ p }: { p: PersonData }) {
           </select>
         </label>
         <Kept label={t("person.phone")} type="tel" maxLength={30} value={p.phone} clean={(v) => v.replace(/[^+\d ()-]/g, "").trim()} save={(phone) => save({ phone })} />
-        <Kept label={t("person.town")} maxLength={80} value={p.town} save={(town) => save({ town })} />
+        <Kept label={t("person.town")} maxLength={80} value={p.town} clean={(v) => sameTown(towns, v)} offers={(v) => townOffers(towns, v)} save={(town) => save({ town })} />
         <Kept label={t("person.birthday")} type="date" value={p.birthday ?? ""} save={(v) => save({ birthday: v || null })} />
         <DayEditor days={p.days} save={(days) => save({ days })} />
         <Kept label={t("person.also")} hint={t("person.alsoHint")} maxLength={200} value={p.also.join(", ")} clean={(v) => namesIn(v).join(", ")} save={(v, here) => saveNames(namesIn(v), here)} />

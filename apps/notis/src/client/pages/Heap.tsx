@@ -2,9 +2,10 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { Note } from "@/shared/api";
 import { parseList } from "@/shared/list";
-import { everyone, newPerson, suggestions, tagsFor } from "@/shared/people";
+import { everyone, newPerson, suggestions, tagsFor, whoIn } from "@/shared/people";
 import { filterNotes, startsWord, tagUse } from "@/shared/search";
 import { isPerson, tagKey, tagName, tagsNotIn } from "@/shared/tags";
+import { daysBetween, localDay } from "@/shared/when";
 import { AllTags } from "../components/AllTags";
 import { BackIcon, BellIcon, CloseIcon, LinkIcon, SearchIcon } from "../components/icons";
 import { Lead, personPath } from "../components/Lead";
@@ -16,7 +17,7 @@ import { Due } from "../components/Reminder";
 import { useNow } from "../components/useNow";
 import { RenameTag } from "../components/RenameTag";
 import { Tabs } from "../components/Tabs";
-import { dayLabel, momentLabel } from "../format";
+import { agoLabel, dayLabel, momentLabel } from "../format";
 import { t, tn } from "../i18n";
 import { useStore } from "../store";
 import { cn } from "../ui";
@@ -25,6 +26,8 @@ const PAGE = 60;
 
 /** What the row has room for before it is a list to read. */
 const QUICK = 8;
+/** People found by their town, before the rest are left to the People page. */
+const LOCAL = 5;
 const quick = "h-12 shrink-0 text-[15px] decoration-2 underline-offset-8 focus-visible:outline-2 focus-visible:outline-ring";
 const quickOn = "font-semibold text-foreground underline";
 
@@ -49,9 +52,9 @@ export function Heap() {
   const extra = tag && !row.some((x) => tagKey(x) === tagKey(tag)) ? tag : null;
   const reminders = useMemo(() => notes.filter((n) => n.remindAt !== null).sort((a, b) => a.remindAt! - b.remindAt!), [notes]);
   const found = useMemo(() => {
-    if (!search.trim() || tag) return { who: [], what: [] };
+    if (!search.trim() || tag) return { who: [], what: [], local: [] };
     const who = everyone(notes, people).filter((p) => [p.tag, ...p.also].some((n) => startsWord(n, search))).slice(0, 4);
-    return { who, what: topics.filter((x) => startsWord(x.tag, search)).slice(0, 4) };
+    return { who, local: whoIn(notes, people, search).filter(({ p }) => !who.some((x) => x.tag === p.tag)), what: topics.filter((x) => startsWord(x.tag, search)).slice(0, 4) };
   }, [notes, people, topics, search, tag]);
   const hits = useMemo(() => {
     if (coming) return reminders;
@@ -91,9 +94,11 @@ export function Heap() {
       </div>
 
       {all && <AllTags tags={topics} onClose={() => setAll(false)} onPick={(x) => { setAll(false); show({ tag: x }); }} />}
-      {(found.who.length > 0 || found.what.length > 0) && (
+      {(found.who.length > 0 || found.what.length > 0 || found.local.length > 0) && (
         <ul aria-label={t("heap.found")} className="divide-y divide-border border-b border-foreground">
           {found.who.map((p) => <li key={p.tag}><Link to={personPath(p.tag)} className="flex min-h-13 items-center justify-between gap-4 font-display text-xl focus-visible:outline-2 focus-visible:outline-ring">{tagName(p.tag)}<BackIcon className="size-5 rotate-180 text-muted-foreground" /></Link></li>)}
+          {found.local.slice(0, LOCAL).map(({ p, last }) => <li key={p.tag}><Link to={personPath(p.tag)} className="flex min-h-13 items-center justify-between gap-4 py-2 font-display text-xl focus-visible:outline-2 focus-visible:outline-ring"><span className="min-w-0 wrap-break-word">{tagName(p.tag)}<span className="text-muted-foreground">, {p.town}</span></span><span className="shrink-0 font-sans text-sm text-muted-foreground">{last === null ? t("people.never") : agoLabel(daysBetween(localDay(last), localDay(now)))}</span></Link></li>)}
+          {found.local.length > LOCAL && <li><Link to={`/folk?q=${encodeURIComponent(search.trim())}`} className={cn(textButton, "min-h-13")}>{t("heap.allLocal", { count: found.local.length })}</Link></li>}
           {found.what.map((x) => <li key={x.tag}><button type="button" onClick={() => show({ tag: x.tag })} className="flex min-h-13 w-full items-center justify-between gap-4 text-left text-base font-medium text-signature focus-visible:outline-2 focus-visible:outline-ring">{x.tag}<span className="text-sm font-normal text-muted-foreground">{tn("person.notes", x.count)}</span></button></li>)}
         </ul>
       )}
@@ -105,7 +110,7 @@ export function Heap() {
       {pinned.length > 0 && <ol className="divide-y divide-border border-b border-foreground">{pinned.map((n) => <li key={n.id}><HeapNote note={n} unsent={unsent.has(n.id)} /></li>)}</ol>}
       {coming ? <ol className="divide-y divide-border">{rest.map((n) => <li key={n.id}><HeapNote note={n} unsent={unsent.has(n.id)} /></li>)}</ol> : <Days notes={rest.slice(0, limit)} unsent={unsent} />}
       {rest.length > limit && <button type="button" className={textButton} onClick={() => setLimit(limit + PAGE)}>{t("heap.more")}</button>}
-      {!hits.length && notes.length > 0 && !found.who.length && !found.what.length && (
+      {!hits.length && notes.length > 0 && !found.who.length && !found.what.length && !found.local.length && (
         <div className="py-8">
           <p className="font-display text-lg leading-7 text-muted-foreground">{t("heap.noMatch")}</p>
           <button type="button" className={textButton} onClick={() => show({})}>{t("heap.clear")}</button>
