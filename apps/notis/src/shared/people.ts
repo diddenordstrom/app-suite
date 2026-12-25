@@ -1,4 +1,4 @@
-import type { Day, Note, Person } from "./api";
+import type { Day, Note, Person, PersonPatch } from "./api";
 import { parseList } from "./list";
 import { partsOf } from "./names";
 import { plain } from "./markdown";
@@ -41,6 +41,9 @@ export function renamePerson(people: readonly Person[], from: string, to: string
   const same = (n: string) => tagKey(`@${n}`) === tagKey(to);
   return { ...base, also: [...new Set([...base.also, tagName(from)])].filter((n) => !same(n)).slice(0, 10) };
 }
+
+/** What can be saved about someone, to put it back as it was. */
+export const personDetails = ({ every, birthday, days, outside, town, phone, also, contactAt, snoozedUntil }: Person): PersonPatch => ({ every, birthday, days, outside, town, phone, also, contactAt, snoozedUntil });
 
 type Who = Pick<Person, "tag" | "also" | "outside">;
 /** The family's tag for someone with a last name; null for those who only share it. */

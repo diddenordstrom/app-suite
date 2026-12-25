@@ -325,3 +325,20 @@ it("many notes get a tag at once, and lose it again", async () => {
   expect((await list()).map((n) => n.tags)).toEqual([[], ["#x"]]);
   expect((await call("POST", "/tags/many", { tag: "@Karl", ids: ["x"] })).status).toBe(400);
 });
+
+it("a tag can be taken away everywhere; the notes and words stay", async () => {
+  const rule = (words: string, tags: string[], linkTo: string | null = null) => ({ id: id(), words: [words], tags, linkTo });
+  const hub = await write("Samling");
+  await call("PUT", "/rules", { ask: true, lists: true, names: "suggest", people: "auto", topics: "suggest", links: "off", own: [rule("a", ["#fel"]), rule("b", ["#fel", "#x"]), rule("c", ["#fel"], hub)] });
+  await write("Tvätta #fel och #x");
+  await write("Olja", ["#Fel"]);
+  expect((await call("POST", "/tags/drop", { tag: "#fel" })).status).toBe(200);
+  expect((await list()).map((n) => [n.text, n.tags])).toEqual([["Olja", []], ["Tvätta fel och #x", ["#x"]], ["Samling", []]]);
+  expect(notes.rules(1).own.map((r) => r.tags)).toEqual([["#x"], []]);
+  await call("PUT", "/people/@Karin", { town: "Umeå" });
+  await write("Hej @Karin");
+  await call("POST", "/tags/drop", { tag: "@Karin" });
+  await write("Karin igen");
+  const all = (await (await call("GET", "/notes")).json()) as { people: unknown[]; notes: Note[] };
+  expect([all.people, all.notes[0].tags, all.notes[1].text]).toEqual([[], [], "Hej Karin"]);
+});

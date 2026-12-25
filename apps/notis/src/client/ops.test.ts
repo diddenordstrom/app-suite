@@ -74,6 +74,11 @@ it("a renamed tag changes on notes, people and rules at once", () => {
   expect(world).toMatchObject({ notes: [{ text: "Hej @Kajsa", tags: ["@Kajsa"] }], people: [{ tag: "@Kajsa", town: "Umeå", also: ["Karin"] }], rules: { own: [{ tags: ["@Kajsa"] }] } });
 });
 
+it("a tag that is taken away goes from notes, people and rules", () => {
+  const world = applyOp({ notes: [note("a", "Hej @Karin", ["@Karin", "#x"])], people: [newPerson("@Karin", 1)], rules: { ...DEFAULT_RULES, own: [{ id: "r", words: ["x"], tags: ["@Karin"], linkTo: null }] } }, { kind: "dropTag", tag: "@karin" });
+  expect(world).toMatchObject({ notes: [{ text: "Hej Karin", tags: ["#x"] }], people: [], rules: { own: [] } });
+});
+
 describe("filterNotes", () => {
   const notes = [note("a", "Köp däck till våren", ["#bilen"]), note("b", "Karin har däck i garaget", ["@Karin"])];
   it("needs every word, in text or tags, and the tag", () => {

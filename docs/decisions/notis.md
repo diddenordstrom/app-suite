@@ -22,7 +22,7 @@ An app for remembering things about people and everyday life, and for ideas: say
 - **Notes are Markdown.** An open note is shown as print, and is the Markdown itself from the moment it is tapped until it is left, with the caret where the tap was. Still one view: plain text looks the same either way. A row of buttons (heading, bold, bullets, checklist, quote) is one tap away for those who don't remember the marks. No rich-text editor: the text stays readable in any program, and documents that are Markdown already can be pasted as they are.
 - Rendered with react-markdown: HTML in a note is shown as text, and a picture from another site becomes a link, since loading it would tell that site the note was read. Tags in code, colours and package names are not tags.
 - **Pictures** are attached to a note, not placed in its text, so the text stays clean. The phone makes them small (1800 px, a few hundred kB) and draws them anew, which also leaves out where they were taken. They are in the database like the recordings, so backup and offline work the same way; the export writes them as files.
-- **Renaming a tag** changes it on notes, in what is written and in the user's own rules. A name that is taken joins the two, after saying so. A person keeps their details, and the old name still finds them.
+- **Renaming a tag** changes it on notes, in what is written and in the user's own rules. A name that is taken joins the two, after saying so. A person keeps their details, and the old name still finds them. **Removing a tag** takes it from every note and rule, with an undo; the notes and the written word stay, a person's details go.
 
 ## Rules for tags and links
 

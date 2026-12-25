@@ -179,6 +179,15 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
     return c.json({ ok: true });
   });
 
+  api.post("/tags/drop", json, async (c) => {
+    const b = await body(c);
+    const tag = typeof b.tag === "string" ? parseTag(b.tag) : null;
+    if (!tag) throw bad("bad tag");
+    const userId = c.get("user").id;
+    notes.dropTag(userId, tag, now());
+    if (isPerson(tag)) people.remove(userId, tag);
+    return c.json({ ok: true });
+  });
   api.post("/tags/many", json, async (c) => {
     const b = await body(c);
     const tag = typeof b.tag === "string" ? parseTag(b.tag) : null;

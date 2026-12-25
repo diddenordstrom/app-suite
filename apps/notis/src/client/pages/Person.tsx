@@ -16,7 +16,7 @@ import { DayEditor } from "../components/DayEditor";
 import { TagOlder } from "../components/TagOlder";
 import { RenameTag } from "../components/RenameTag";
 import { knownTags } from "../ops";
-import { act, offerUndo, savePerson, useStore } from "../store";
+import { offerUndo, savePerson, useStore } from "../store";
 import { cn } from "../ui";
 import { Days } from "./Heap";
 
@@ -87,7 +87,7 @@ export function PersonPage() {
         )}
       </section>
 
-      <Details key={p.tag} p={p} canForget={!about.length} onForget={() => { void act({ kind: "forget", tag: p.tag }); back(); }} />
+      <Details key={p.tag} p={p} />
       {gifts.length > 0 && <Part title={t("person.gifts")}><Plain notes={gifts} /></Part>}
       {lists.length > 0 && <Part title={t("person.lists")}><Plain notes={lists} /></Part>}
       {rest.length > 0 && <Part title={tn("person.notes", rest.length)}><Days notes={rest} unsent={new Set()} /></Part>}
@@ -103,6 +103,7 @@ const Plain = ({ notes }: { notes: Parameters<typeof Days>[0]["notes"] }) => (
 
 /** A last name several share: what is about them all, and who they are. Those who only have the name are unticked. */
 function FamilyPage({ family: f, notes, back }: { family: Family; notes: Note[]; back: () => void }) {
+  const [removing, setRemoving] = useState(false);
   const all = [...f.members, ...f.outside].sort((a, b) => a.tag.localeCompare(b.tag, "sv"));
   return (
     <Page className="pb-32">
@@ -122,6 +123,8 @@ function FamilyPage({ family: f, notes, back }: { family: Family; notes: Note[];
         </ul>
       </section>
       {notes.length > 0 && <Part title={tn("person.notes", notes.length)}><Days notes={notes} unsent={new Set()} /></Part>}
+      {notes.length > 0 && <button type="button" className={cn(quiet, "self-start text-left")} onClick={() => setRemoving(true)}>{t("rename.open", { tag: f.tag })}</button>}
+      {removing && <RenameTag tag={f.tag} only="remove" onClose={() => setRemoving(false)} onDone={() => {}} />}
       <NewBar tag={f.tag} />
     </Page>
   );
@@ -160,7 +163,7 @@ function Kept({ label, hint, value, save, clean = (v) => v.trim(), ...input }: {
 }
 
 /** Everything here is optional. */
-function Details({ p, canForget, onForget }: { p: PersonData; canForget: boolean; onForget: () => void }) {
+function Details({ p }: { p: PersonData }) {
   const save = (patch: PersonPatch) => void savePerson(p.tag, patch);
   const navigate = useNavigate();
   const [renaming, setRenaming] = useState(false);
@@ -190,8 +193,7 @@ function Details({ p, canForget, onForget }: { p: PersonData; canForget: boolean
         {older.length > 0 && <button type="button" className="min-h-11 justify-self-start text-left text-base font-medium text-signature focus-visible:outline-2 focus-visible:outline-ring" onClick={() => setAsking(true)}>{tn("older.open", older.length, { name: tagName(p.tag) })}</button>}
         {asking && older.length > 0 && <TagOlder key={p.also.join()} tag={p.tag} notes={older} onClose={() => setAsking(false)} />}
         <button type="button" className="min-h-11 justify-self-start text-base font-medium text-signature focus-visible:outline-2 focus-visible:outline-ring" onClick={() => setRenaming(true)}>{t("rename.open", { tag: tagName(p.tag) })}</button>
-        {renaming && <RenameTag tag={p.tag} onClose={() => setRenaming(false)} onDone={(to) => navigate(personPath(to), { replace: true })} />}
-        {canForget && <button type="button" className="min-h-11 justify-self-start text-base text-danger focus-visible:outline-2 focus-visible:outline-ring" onClick={onForget}>{t("person.forget")}</button>}
+        {renaming && <RenameTag tag={p.tag} onClose={() => setRenaming(false)} onDone={(to) => navigate(to ? personPath(to) : "/folk", { replace: true })} />}
       </div>
     </details>
   );

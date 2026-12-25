@@ -20,6 +20,11 @@ function has(text: string, word: string): boolean {
 /** The user's own rules that a text meets. */
 const met = (text: string, rules: Rules) => rules.own.filter((r) => r.words.some((w) => has(text, w)));
 
+/** The user's own rules without a tag that is gone; one that then does nothing goes too. */
+export const rulesWithout = (rules: Rules, tag: string): Rules => ({
+  ...rules, own: rules.own.map((r) => ({ ...r, tags: r.tags.filter((t) => tagKey(t) !== tagKey(tag)) })).filter((r) => r.tags.length || r.linkTo),
+});
+
 const modeOf = (k: Known, rules: Rules) => (isPerson(tagOf(k)) ? rules.people : rules.topics);
 
 /** The tags a text gets by itself. Those written in it always count. */

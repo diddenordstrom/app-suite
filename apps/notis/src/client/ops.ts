@@ -1,7 +1,7 @@
 import type { Note, Person, PersonPatch, Picture, Rules } from "@/shared/api";
 import { newPerson, renamePerson } from "@/shared/people";
-import { autoLinks, mergeText, polish, taggerFor } from "@/shared/rules";
-import { type Known, renameIn, renameInText, retag, splitTags, tagKey, uniqueTags, withNames } from "@/shared/tags";
+import { autoLinks, mergeText, polish, rulesWithout, taggerFor } from "@/shared/rules";
+import { dropInText, type Known, renameIn, renameInText, retag, splitTags, tagKey, uniqueTags, withNames } from "@/shared/tags";
 
 /**
  * Everything the user does is an op: shown at once, kept on the phone until the server has it, and safe to send
@@ -19,6 +19,7 @@ export type Op =
   | { kind: "unpicture"; id: string; pic: string }
   | { kind: "repicture"; id: string; picture: Picture }
   | { kind: "rename"; from: string; to: string }
+  | { kind: "dropTag"; tag: string }
   | { kind: "tagMany"; tag: string; ids: string[]; /** Takes it off instead. */ off?: boolean }
   | { kind: "rules"; rules: Rules }
   | { kind: "person"; tag: string; patch: PersonPatch; at: number }
@@ -57,6 +58,13 @@ export function applyOp(world: World, op: Op): World {
       rules: { ...world.rules, own: world.rules.own.map((x) => ({ ...x, tags: renameIn(x.tags, op.from, op.to) })) },
     };
   }
+  if (op.kind === "dropTag") {
+    const is = (t: string) => tagKey(t) === tagKey(op.tag);
+    return {
+      notes: world.notes.map((n) => (n.tags.some(is) ? { ...n, tags: n.tags.filter((t) => !is(t)), text: dropInText(n.text, op.tag) } : n)),
+      people: world.people.filter((p) => !is(p.tag)), rules: rulesWithout(world.rules, op.tag),
+    };
+  }
   if (op.kind === "forget") return { ...world, people: world.people.filter((p) => tagKey(p.tag) !== tagKey(op.tag)) };
   if (op.kind === "person") {
     const old = world.people.find((p) => tagKey(p.tag) === tagKey(op.tag));
@@ -66,7 +74,7 @@ export function applyOp(world: World, op: Op): World {
   return { ...world, notes: applyToNotes(world, op) };
 }
 
-function applyToNotes(world: World, op: Exclude<Op, { kind: "person" | "forget" | "rules" | "rename" }>): Note[] {
+function applyToNotes(world: World, op: Exclude<Op, { kind: "person" | "forget" | "rules" | "rename" | "dropTag" }>): Note[] {
   const { notes, rules } = world;
   const known = knownTags(world);
   const tagger = taggerFor(known, rules);

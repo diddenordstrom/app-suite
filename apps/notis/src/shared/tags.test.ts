@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renameIn, renameInText, findTags, fixName, guessNames, markTags, sharedNames, parseTag, tagsNotIn, retag, soundKey, splitSentences, splitTags } from "./tags";
+import { dropInText, renameIn, renameInText, findTags, fixName, guessNames, markTags, sharedNames, parseTag, tagsNotIn, retag, soundKey, splitSentences, splitTags } from "./tags";
 
 const known = ["@Karin", "@Kristoffer", "@Bo", "#bilen", "#dad-lore"];
 
@@ -99,6 +99,10 @@ describe("renaming", () => {
   it("changes the tag and where it is written, nothing like it", () => {
     expect(renameInText("Hej #Bil, #bilen och #bil.", "#bil", "#bilen")).toBe("Hej #bilen, #bilen och #bilen.");
     expect(renameIn(["#bil", "@Bo", "#bilen"], "#bil", "#bilen")).toEqual(["#bilen", "@Bo"]);
+  });
+  it("leaves the word when the tag goes", () => {
+    expect(dropInText("Tvätta #bil och #bilen", "#bil")).toBe("Tvätta bil och #bilen");
+    expect(dropInText("Med @Eva Ek, @Eva", "@Eva Ek")).toBe("Med Eva Ek, @Eva");
   });
   it("leaves the text when the new name has a space", () => {
     expect(renameInText("Med @Bo", "@Bo", "@Bo Ek")).toBe("Med @Bo");

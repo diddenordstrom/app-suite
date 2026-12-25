@@ -84,7 +84,7 @@ export function Heap() {
       {plain && lead && <Lead s={lead} />}
       {tag && isPerson(tag) && <Link to={personPath(tag)} className={cn(textButton, "min-h-13 justify-between border-b border-border font-semibold")}>{t("heap.person", { name: tagName(tag) })}<BackIcon className="size-5 rotate-180" /></Link>}
       {tag && !isPerson(tag) && <button type="button" className={cn(textButton, "min-h-13 w-full border-b border-border text-muted-foreground")} onClick={() => setRenaming(true)}>{t("rename.open", { tag })}</button>}
-      {renaming && tag && <RenameTag tag={tag} onClose={() => setRenaming(false)} onDone={(to) => show({ tag: to, search })} />}
+      {renaming && tag && <RenameTag tag={tag} onClose={() => setRenaming(false)} onDone={(to) => show({ tag: to ?? "", search })} />}
       {pinned.length > 0 && <ol className="divide-y divide-border border-b border-foreground">{pinned.map((n) => <li key={n.id}><HeapNote note={n} unsent={unsent.has(n.id)} /></li>)}</ol>}
       <Days notes={rest.slice(0, limit)} unsent={unsent} />
       {rest.length > limit && <button type="button" className={textButton} onClick={() => setLimit(limit + PAGE)}>{t("heap.more")}</button>}

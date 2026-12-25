@@ -200,6 +200,11 @@ export function renameInText(text: string, from: string, to: string): string {
   if (/\s/.test(to)) return text;
   return text.replace(new RegExp(TAG, "gu"), (t) => (isTag(t) && tagKey(parseTag(t) ?? "") === tagKey(from) ? to : t));
 }
+/** A tag that is no longer one: where it is written, its sign goes and the word stays. */
+export function dropInText(text: string, tag: string): string {
+  if (tag.includes(" ")) return text.replace(new RegExp(`(?<![\\p{L}\\p{N}_&/])${escape(tag)}(?![\\p{L}\\p{N}_-])`, "giu"), (t) => t.slice(1));
+  return text.replace(new RegExp(TAG, "gu"), (t) => (isTag(t) && tagKey(parseTag(t) ?? "") === tagKey(tag) ? t.slice(1) : t));
+}
 export const renameIn = (tags: readonly string[], from: string, to: string): string[] => uniqueTags(tags.map((t) => (tagKey(t) === tagKey(from) ? to : t)));
 
 /** Tags together with what is known about the people among them. */

@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
 import { MAX_PICTURES, type Note, type Rules } from "../shared/api";
-import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, taggerFor } from "../shared/rules";
-import { isPerson, type Known, renameIn, renameInText, retag, splitTags, tagKey, tagName, uniqueTags, withNames } from "../shared/tags";
+import { addText, autoLinks, DEFAULT_RULES, mergeText, polish, rulesWithout, taggerFor } from "../shared/rules";
+import { dropInText, isPerson, type Known, renameIn, renameInText, retag, splitTags, tagKey, tagName, uniqueTags, withNames } from "../shared/tags";
 import type { Db } from "./db";
 import { noteLinks, notes, noteTags, people, pictures, prefs, recordings } from "./db/schema";
 import { ApiError } from "./http";
@@ -145,6 +145,19 @@ export function createNotes(db: Db) {
     });
   }
 
+  /** A tag goes from every note and rule. The notes stay, and so does the word where it was written. */
+  function dropTag(userId: number, tag: string, now: number) {
+    db.transaction(() => {
+      for (const n of db.select({ id: notes.id, text: notes.text }).from(notes).innerJoin(noteTags, eq(noteTags.noteId, notes.id)).where(and(eq(notes.userId, userId), eq(noteTags.key, tagKey(tag)))).all()) {
+        setTags(n.id, tagsOf(n.id).filter((t) => tagKey(t) !== tagKey(tag)));
+        const text = dropInText(n.text, tag);
+        if (text !== n.text) db.update(notes).set({ text, updatedAt: now }).where(eq(notes.id, n.id)).run();
+      }
+      const rules = rulesOf(userId);
+      if (rules.own.some((r) => r.tags.some((t) => tagKey(t) === tagKey(tag)))) db.update(prefs).set({ rules: JSON.stringify(rulesWithout(rules, tag)) }).where(eq(prefs.userId, userId)).run();
+    });
+  }
+
   /** Puts a tag on many notes at once, or takes it off them again. Ids that are not the user's are passed over. */
   function tagMany(userId: number, tag: string, ids: readonly string[], off: boolean) {
     db.transaction(() => {
@@ -253,6 +266,6 @@ export function createNotes(db: Db) {
     db.delete(recordings).where(and(eq(recordings.status, "ready"), lt(recordings.transcribedAt, now - KEEP_AUDIO_MS))).run();
   }
 
-  return { list, createText, addPicture, removePicture, picture, renameTag, tagMany, addRecording, update, remove, restore, split, audio: recordingOf, retry, nextRecording, transcribed, transcribeFailed, cleanup, rules: rulesOf };
+  return { list, createText, addPicture, removePicture, picture, renameTag, dropTag, tagMany, addRecording, update, remove, restore, split, audio: recordingOf, retry, nextRecording, transcribed, transcribeFailed, cleanup, rules: rulesOf };
 }
 export type Notes = ReturnType<typeof createNotes>;
