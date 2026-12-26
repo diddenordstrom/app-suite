@@ -1,15 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { lang, LANGS, setLang } from "@homelab/i18n";
-import { MAX_PEOPLE, type Member, type State } from "@/shared/api";
+import { COLD_GROUPS, MAX_PEOPLE, type Member, type State } from "@/shared/api";
 import { type Connections, disconnect, EXPORT_URL, getConnections, getInvite, newInvite, removeMember, savePrefs } from "../api";
 import { Link } from "react-router-dom";
 import { MinusIcon, PlusIcon } from "../components/icons";
 import { ReminderPart } from "../components/ReminderPart";
-import { Back, Heading, IconAction, inkButton, Page, textButton, Title } from "../components/Page";
+import { Back, Heading, IconAction, inkButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
 import { t } from "../i18n";
 import { IcaPart } from "../components/IcaPart";
 import { act, problem, signOut, useStore } from "../store";
-import { Dialog, DialogActions, ErrorText, SegmentedControl, SuiteLink, ThemeField } from "../ui";
+import { cn, Dialog, DialogActions, ErrorText, SegmentedControl, SuiteLink, ThemeField } from "../ui";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => <section className="pb-7"><Heading>{title}</Heading><div className="mt-2">{children}</div></section>;
 const address = "my-3 bg-muted px-3 py-2.5 font-mono text-sm break-all select-all";
@@ -27,7 +27,7 @@ export function SettingsPage({ state }: { state: State }) {
   const attempt = (what: Promise<unknown>) => { setError(null); what.catch((e: unknown) => setError(problem(e))); };
   const takeOut = (m: Member) => { setAsking(null); attempt(act(removeMember(m.id)).then(getInvite).then(setInvite)); };
   const changeLink = () => { setAsking(null); attempt(act(newInvite()).then((u) => { setInvite(u); setCopied(false); })); };
-  const { people, lunches } = state.prefs;
+  const { people, lunches, frozen } = state.prefs;
   const me = asking !== "link" && asking?.id === state.me;
 
   return (
@@ -64,6 +64,19 @@ export function SettingsPage({ state }: { state: State }) {
           <IconAction label={t("prefs.more")} disabled={people >= MAX_PEOPLE} onClick={() => attempt(act(savePrefs({ people: people + 1, lunches })))} className="-mr-3"><PlusIcon /></IconAction>
         </div>
         <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4"><span>{t("prefs.lunches")}</span><input type="checkbox" checked={lunches} onChange={(e) => attempt(act(savePrefs({ people, lunches: e.target.checked })))} className="size-6 shrink-0 accent-foreground" /></label>
+      </Section>
+      <Section title={t("cold.title")}>
+        <p className="mb-2 text-muted-foreground text-pretty">{t("cold.text")}</p>
+        {COLD_GROUPS.map((g) => (
+          <div key={g} role="group" aria-label={t(`cold.${g}`)} className="flex min-h-14 items-center justify-between gap-4 border-t border-border">
+            <span className="font-semibold">{t(`cold.${g}`)}</span>
+            <span className={cn(tray, "w-44 shrink-0")}>{[true, false].map((on) => <button key={String(on)} type="button" aria-pressed={frozen[g] === on} className={trayPiece(frozen[g] === on)} onClick={() => attempt(act(savePrefs({ people, lunches, frozen: { [g]: on } })))}>{t(on ? "cold.frozen" : "cold.fresh")}</button>)}</span>
+          </div>
+        ))}
+      </Section>
+      <Section title={t("staples.name")}>
+        <p className="text-muted-foreground text-pretty">{t("staples.lead")}</p>
+        <Link to="/handla/basvaror?fran=installningar" className={textButton}>{t("staples.open")}</Link>
       </Section>
       <Section title={t("thaw.title")}><ReminderPart /></Section>
       <Section title={t("edit.tags")}>

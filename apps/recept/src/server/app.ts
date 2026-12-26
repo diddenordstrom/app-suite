@@ -2,9 +2,9 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import { createAuth, createMcp, createOAuth, createPush, type AuthEnv, type Push, zipStream } from "@homelab/server-kit";
-import { type LinkInfo, MAX_GUEST_NAME, MAX_PEOPLE, MAX_PICTURE_BYTES, MAX_STAPLES, type State } from "../shared/api";
+import { COLD_GROUPS, type LinkInfo, MAX_GUEST_NAME, MAX_PEOPLE, MAX_PICTURE_BYTES, MAX_STAPLES, type Prefs, type State } from "../shared/api";
 import { countTags } from "../shared/recipes";
-import { type Good, goodsFor } from "../shared/shopping";
+import { type Good, goodsFor, listName } from "../shared/shopping";
 import { PERIOD_DAYS, sentParts, takes } from "../shared/trips";
 import { parseTag, QUICK } from "../shared/tags";
 import { addDays, today, weekday } from "../shared/week";
@@ -142,7 +142,7 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   authed.put("/meals/:id/thawed", async (c) => { kitchen.setThawed(c.get("hid"), readId(c.req.param("id")), (await body(c)).done === true); return c.json({ ok: true }); });
   authed.post("/periods", async (c) => {
     const b = await body(c), start = readDay(b.start);
-    if (weekday(start) !== 0) throw bad("start must be a Sunday");
+    if (weekday(start) !== 1) throw bad("start must be a Monday");
     if (!Array.isArray(b.meals) || b.meals.length > PERIOD_DAYS) throw bad("meals must be a list");
     const meals = b.meals.map((v) => { const m = readObject(v, "each meal"); return { recipeId: readId(m.recipeId, "recipeId"), date: readDay(m.date), servings: readServings(m.servings) }; });
     if (meals.some((m) => m.date < start || m.date >= addDays(start, PERIOD_DAYS))) throw bad("every meal must be within the two weeks");
@@ -152,8 +152,8 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   authed.put("/prefs", async (c) => {
     const b = await body(c);
     if (typeof b.people !== "number" || !Number.isInteger(b.people) || b.people < 1 || b.people > MAX_PEOPLE) throw bad(`people must be 1 to ${MAX_PEOPLE}`);
-    const people = b.people, lunches = b.lunches === true;
-    kitchen.setPrefs(c.get("hid"), (p) => ({ ...p, people, lunches }));
+    const people = b.people, lunches = b.lunches === true, cold = b.frozen === undefined ? {} : readObject(b.frozen, "frozen");
+    kitchen.setPrefs(c.get("hid"), (p) => ({ ...p, people, lunches, frozen: Object.fromEntries(COLD_GROUPS.map((g) => [g, typeof cold[g] === "boolean" ? cold[g] : p.frozen[g]])) as Prefs["frozen"] }));
     return c.json({ ok: true });
   });
   /** One thing at a time, so that two phones don't undo each other. */
@@ -183,8 +183,8 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
     if (!title) throw bad("title is required");
     const parts = takes(kitchen.mealsOf(hid), readDay(b.start), trip, day());
     if (parts.length !== ids.length || !parts.every((p) => ids.includes(p.meal.id))) throw new ApiError(409, "the week has changed");
-    const { staples } = kitchen.prefsOf(hid), out = staples.filter((s) => s.out).map((s) => s.name);
-    const goods = goodsFor(parts, kitchen.list(hid), staples).filter((g) => !skip.has(g.key)).map((g) => ({ ...g, name: g.name.charAt(0).toLocaleUpperCase("sv") + g.name.slice(1) }));
+    const prefs = kitchen.prefsOf(hid), out = prefs.staples.filter((s) => s.out).map((s) => s.name);
+    const goods = goodsFor(parts, kitchen.list(hid), prefs).filter((g) => !skip.has(g.key)).map((g) => ({ ...g, name: g.name.charAt(0).toLocaleUpperCase("sv") + listName(g).slice(1) }));
     const claims = parts.map((p) => ({ id: p.meal.id, keeps: p.keeps, fresh: p.fresh }));
     if (!kitchen.claim(hid, claims, out)) throw new ApiError(409, "the week has changed");
     if (goods.length) try { await send(title, goods); } catch (err) { kitchen.release(hid, claims, out); throw err; }

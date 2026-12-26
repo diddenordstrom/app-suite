@@ -30,9 +30,9 @@ A small app for not getting stuck in the same ten dishes: recipes with tags and 
 
 The aim is what a meal kit gives: somebody has already chosen, everything is at home, and nothing has to be decided at five o'clock. The rules are few and fixed, and tags are all that steers them.
 
-- **A fortnight starts on a Sunday.** The user says how many dishes a week (3, 4 or 5) and maybe a theme for each week, which is any tag of theirs. Each dish is then a yes or a no; a no gives three others to choose from. After that only the empty days are shown, to fill by hand or leave.
+- **A fortnight is two calendar weeks, from Monday.** (The first version began on Sunday, to have its batch cooking first; a week begins on Monday for those who use it.) The user says how many dishes a week (3, 4 or 5) and maybe a theme for each week, which is any tag of theirs. Each dish is then a yes or a no; a no gives three others to choose from. After that only the empty days are shown, to fill by hand or leave.
 - **Which days:** Sunday to Thursday, since those dinners are lunch the day after. With four dishes Wednesday is open, with three Monday too. Friday and Saturday are for the user to fill.
-- **Servings follow from that:** twice the number of people from Sunday to Thursday, once at the weekend, and on Sunday one more round for every open weekday, so that no working day is without lunch. How many eat, and whether lunches are made, is a setting.
+- **Servings follow from that:** twice the number of people from Sunday to Thursday, once at the weekend, and on Sunday one more round for every open weekday of the week after, so that no working day is without lunch. A week that isn't planned yet is taken to be like the one before it. How many eat, and whether lunches are made, is a setting.
 - **What is suggested:** rested for two weeks, then the theme (a kitchen gets half of its week, `#protein`, `#billig` and `#vego` all of it), then what keeps (`#färskt` not in the second week, and early in the first), then what suits the day: `#storkok` on Sunday, `#helg` at the weekend only, quick, easy or `#vardag` otherwise and nothing advanced. By chance among equals.
 - **An evening without a dish is not a gap.** It offers three dishes tagged `#nödrätt`, then easy and quick ones, longest ago first. They are never suggested for a planned day.
 - **"Orkar inte"** puts something simple in tonight's place and moves the dish to the next empty day.
@@ -41,15 +41,16 @@ Passed over: choosing on a list of all the dishes at once, and drawings for dish
 
 ## Two shops
 
-- **The big one** before the fortnight has the first week whole and what keeps for the second. Meat for the second week is a part of its own, straight in the freezer, with a bag for each dish. **The small one**, on the Saturday between, has that day's dinner and the second week's fresh things. A dish put in after the big one is bought whole at the small one.
-- **How a thing keeps is told by its name**, from word lists (`shared/trips.ts`). What isn't known is taken to keep. A household can't correct it yet.
+- **The big one**, the Saturday before, has what keeps for the whole fortnight and what is fresh until the first Friday. Frozen things are a part of their own, with a bag for each dish. **The small one**, on the Saturday between, has what is fresh from that day on, chilled meat too. A dish put in after the big one is bought whole at the small one.
+- **How a thing keeps is told by its name**, from word lists (`shared/keeping.ts`). What isn't known is taken to keep.
+- **Frozen or fresh:** the word in the ingredient decides ("fryst kyckling", "färsk lax"). When there is none, a setting for each of chicken, mince, other meat, bacon and sausage, fish, and shellfish says what the household usually buys. At first all meat for the second week was taken to be frozen and all for the first fresh, whatever one bought. On a list that goes to ICA or Kvitt, what is taken to be frozen says so.
 - **Staples** (salt, flour, butter) are not bought for recipes. One tap says that one is out, and it is on the list until a list is sent.
 - **A list that was thrown away can be sent again.** The apps on the other side don't say that a list is gone, so it is a button and not something Recept finds out.
 - Without a planned fortnight there is one list for everything, as before.
 
 ## The freezer
 
-The evening before a dish from a planned second week, "take out 500 g nötfärs" stands on the first page, and comes as a notification to those who have asked for it, at a time of their own (19:00 from the start). Only when something has to thaw, only once, and not when somebody has ticked it. It is counted from the plan; there is no stock to keep.
+The evening before a dish with something frozen, planned by the fortnight or by hand, "take out 500 g nötfärs" stands on the first page, and comes as a notification to those who have asked for it, at a time of their own (19:00 from the start). Only when something has to thaw, only once, and not when somebody has ticked it. Meat and fish always count; vegetables, bread and prawns, which often go in as they are, only when the recipe speaks of them as thawed. It is counted from the plan; there is no stock to keep.
 
 ## The look
 

@@ -58,11 +58,11 @@ export interface Meal {
   /** YYYY-MM-DD. */
   date: string;
   servings: number;
-  /** What keeps (meat for the freezer, tins, pasta) is on a shopping list, or it needs no shopping. */
+  /** What keeps (frozen things, tins, pasta) is on a shopping list, or it needs no shopping. */
   sent: boolean;
   /** What doesn't keep is. Bought apart from the rest for the second week (shared/trips.ts). */
   freshSent: boolean;
-  /** Its meat has been taken out of the freezer. */
+  /** What it needs has been taken out of the freezer. */
   thawed: boolean;
 }
 
@@ -70,10 +70,14 @@ export interface Meal {
 export const NOTES = ["leftovers", "out"] as const;
 export type NoteKind = (typeof NOTES)[number];
 
+/** What can be bought chilled or frozen. */
+export const COLD_GROUPS = ["chicken", "mince", "meat", "cured", "fish", "seafood"] as const;
+export type ColdGroup = (typeof COLD_GROUPS)[number];
+
 /** What a home has without thinking of it. `easy`: for the evenings nothing is planned, and bought only when it is out. */
 export interface Staple { name: string; easy: boolean; out: boolean }
 export const MAX_STAPLES = 60;
-export interface Prefs { people: number; /** Dinner from Sunday to Thursday is made for lunch the day after too. */ lunches: boolean; staples: Staple[] }
+export interface Prefs { people: number; /** Dinner from Sunday to Thursday is made for lunch the day after too. */ lunches: boolean; staples: Staple[]; /** Bought frozen when the recipe doesn't say. */ frozen: Record<ColdGroup, boolean> }
 export const MAX_PEOPLE = 12;
 
 export interface DayNote { date: string; kind: NoteKind }
@@ -89,7 +93,7 @@ export interface State {
   recipes: Recipe[];
   meals: Meal[];
   notes: DayNote[];
-  /** The Sundays that planned fortnights start on. */
+  /** The Mondays that planned fortnights start on. */
   periods: string[];
   prefs: Prefs;
   /** This user can send to Kvitt: it is set up, and they have an account. */

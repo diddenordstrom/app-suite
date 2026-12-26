@@ -5,29 +5,36 @@ import { addDays, daysBetween, weekday } from "./week";
 
 /** From Sunday to Thursday: the dinners that become lunch at work the day after. */
 export const PER_WEEK = [3, 4, 5] as const;
-/** Weekdays in the order they get a dish: with four Wednesday is open, with three Monday too. */
-const ORDER = [0, 4, 2, 1, 3];
+/** Days from Monday in the order they get a dish: with four Wednesday is open, with three Monday too. */
+const ORDER = [6, 3, 1, 0, 2];
 export const isTreatDay = (day: string): boolean => weekday(day) >= 5;
 
-/** The days of a week, from its Sunday, that are to have a dish when it should have `n`. Those that have one already count. */
-export function dishDays(sunday: string, n: number, taken: string[]): string[] {
-  const days = ORDER.map((d) => addDays(sunday, d));
+/** The days of a week, from its Monday, that are to have a dish when it should have `n`. Those that have one already count. */
+export function dishDays(monday: string, n: number, taken: string[]): string[] {
+  const days = ORDER.map((d) => addDays(monday, d));
   const own = days.filter((d) => taken.includes(d));
   return [...own, ...days.filter((d) => !taken.includes(d))].slice(0, Math.max(n, own.length)).sort();
 }
 
-/** Sunday to Thursday for lunch too; Sunday also for the lunches that the open weekdays give none to. */
+/** Monday to Thursday after a Sunday that have no dish. A week that isn't planned yet is taken to be like the one before it. */
+function openAfter(sunday: string, dishes: string[]): string[] {
+  const open = (from: string) => [0, 1, 2, 3].map((n) => addDays(from, n)).filter((d) => !dishes.includes(d));
+  const next = open(addDays(sunday, 1)), before = open(addDays(sunday, -6));
+  return next.length < 4 ? next : before.length < 4 ? before.map((d) => addDays(d, 7)) : [];
+}
+
+/** Sunday to Thursday for lunch too; Sunday also for the lunches that next week's open weekdays give none to. */
 export function servingsFor(day: string, prefs: Pick<Prefs, "people" | "lunches">, dishes: string[]): number {
   const { people, lunches } = prefs;
   if (!lunches || isTreatDay(day)) return people;
-  const open = weekday(day) === 0 ? [1, 2, 3, 4].filter((n) => !dishes.includes(addDays(day, n))).length : 0;
+  const open = weekday(day) === 0 ? openAfter(day, dishes).length : 0;
   return people * (2 + open);
 }
 /** The days whose lunch a meal is: the day after, and with more servings the days after open evenings. */
 export function lunchDays(meal: Meal, meals: Meal[], prefs: Pick<Prefs, "people" | "lunches">): string[] {
   if (!prefs.lunches || isTreatDay(meal.date)) return [];
-  const boxes = Math.floor(meal.servings / prefs.people) - 1, sunday = addDays(meal.date, -weekday(meal.date));
-  const open = weekday(meal.date) === 0 ? [1, 2, 3, 4].map((n) => addDays(sunday, n)).filter((d) => !meals.some((m) => m.date === d)) : [];
+  const boxes = Math.floor(meal.servings / prefs.people) - 1;
+  const open = weekday(meal.date) === 0 ? openAfter(meal.date, meals.map((m) => m.date)) : [];
   return [meal.date, ...open].map((d) => addDays(d, 1)).slice(0, Math.max(0, boxes));
 }
 
@@ -49,7 +56,7 @@ export function ideasFor(recipes: Recipe[], meals: Meal[], today: string, { day,
   const place = (r: Recipe) => {
     const tags = shownTags(r), fresh = tags.includes(FRESH);
     const well = sunday ? tags.includes(BATCH) : treat ? tags.includes(WEEKEND) : r.difficulty === "easy" || WEEKDAY.some((t) => tags.includes(t));
-    return (recent.has(r.id) ? 16 : 0) + (theme && !tags.includes(theme) ? 8 : 0) + (late && fresh ? 4 : 0) + (well ? 0 : 2) + (r.difficulty === "hard" && !sunday && !treat ? 2 : 0) - (!late && fresh && weekday(day) < 3 ? 1 : 0) + random();
+    return (recent.has(r.id) ? 16 : 0) + (theme && !tags.includes(theme) ? 8 : 0) + (late && fresh ? 4 : 0) + (well ? 0 : 2) + (r.difficulty === "hard" && !sunday && !treat ? 2 : 0) - (!late && fresh && weekday(day) > 0 && weekday(day) < 4 ? 1 : 0) + random();
   };
   return recipes.filter((r) => !isHidden(r) && !planned.has(r.id) && !r.tags.includes(EASY) && (sunday || treat || !r.tags.includes(WEEKEND)))
     .map((r) => ({ r, at: place(r) })).sort((a, b) => a.at - b.at).map((x) => x.r);

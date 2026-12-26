@@ -1,7 +1,7 @@
 import { type AuthEnv, dailyDue, parseTime, type Push } from "@homelab/server-kit";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { toThaw } from "../shared/trips";
+import { toThaw } from "../shared/keeping";
 import { addDays } from "../shared/week";
 import type { Db } from "./db";
 import { reminders } from "./db/schema";
@@ -21,9 +21,9 @@ export function createReminder(db: Db, kitchen: Kitchen, push: Push, timeZone: s
       if (!due) continue;
       // Asked once an evening: a dish put in later gives no late notification.
       save(userId, { sentOn: date });
-      const hid = kitchen.householdOf(userId), recipes = kitchen.list(hid), periods = kitchen.periodsOf(hid);
+      const hid = kitchen.householdOf(userId), recipes = kitchen.list(hid), { frozen } = kitchen.prefsOf(hid);
       for (const m of kitchen.mealsOf(hid).filter((x) => x.date === addDays(date, 1) && !x.thawed)) {
-        const dish = recipes.find((x) => x.id === m.recipeId), things = toThaw(m, dish, periods);
+        const dish = recipes.find((x) => x.id === m.recipeId), things = toThaw(m, dish, frozen);
         if (!dish || !things.length) continue;
         await push.sendTo(userId, (lang) => lang === "en"
           ? { title: `Take out ${things.join(" and ")}`, body: `For tomorrow: ${dish.title}`, tag: `thaw-${m.id}` }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { State } from "@/shared/api";
 import { setStaple } from "../api";
 import { CloseIcon } from "../components/icons";
@@ -11,12 +11,14 @@ import { cn, ErrorText } from "../ui";
 
 /** What is taken to be at home. One tap says that it is out, and it is on the list until the list is sent. */
 export function StaplesPage({ state }: { state: State }) {
+  // Reached from the shopping, and from the settings.
+  const [params] = useSearchParams(), home = params.get("fran") === "installningar" ? "/installningar" : "/handla";
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = (what: Promise<unknown>) => { setError(null); act(what).catch((e: unknown) => setError(problem(e))); };
   return (
     <Page>
-      <div className="flex items-center justify-between"><Back to="/handla" /><button type="button" className={textButton} onClick={() => setEditing(!editing)}>{editing ? t("common.done") : t("staples.edit")}</button></div>
+      <div className="flex items-center justify-between"><Back to={home} /><button type="button" className={textButton} onClick={() => setEditing(!editing)}>{editing ? t("common.done") : t("staples.edit")}</button></div>
       <Title className="mt-2">{t("staples.title")}</Title>
       <p className="mt-2 mb-5 text-muted-foreground text-pretty">{t("staples.text")}</p>
       <ErrorText>{error}</ErrorText>
@@ -34,7 +36,7 @@ export function StaplesPage({ state }: { state: State }) {
           {editing && <NewStaple onAdd={(name) => run(setStaple({ name, easy }))} />}
         </section>
       ))}
-      <Link to="/handla" className={inkButton}>{t("common.done")}</Link>
+      <Link to={home} className={inkButton}>{t("common.done")}</Link>
     </Page>
   );
 }

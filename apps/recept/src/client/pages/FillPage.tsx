@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { State } from "@/shared/api";
 import { ideasFor, isTreatDay, servingsFor } from "@/shared/planning";
-import { periodAt, periodDays, REFILL_DAY } from "@/shared/trips";
-import { addDays, isDay, today } from "@/shared/week";
+import { periodAt, periodDays } from "@/shared/trips";
+import { addDays, isDay, today, weekNumber } from "@/shared/week";
 import { addMeal, setNote } from "../api";
 import { DayRow, DayText, MealRow } from "../components/MealRow";
 import { Back, Heading, inkButton, Page, smallButton, textButton, Title } from "../components/Page";
@@ -18,13 +18,13 @@ export function FillPage({ state }: { state: State }) {
   const { start } = periodAt(state.periods, isDay(asked) ? asked : now);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const days = periodDays(start).filter((d) => d >= now), refill = addDays(start, REFILL_DAY);
+  const days = periodDays(start).filter((d) => d >= now);
   const dinner = (d: string) => state.meals.filter((m) => m.date === d);
   // Weekdays that get a dish here go away from the page, so those are the ones that had none when it was opened.
   const [open] = useState(() => days.filter((d) => isTreatDay(d) || !dinner(d).length));
   const run = async (what: Promise<unknown>) => { setBusy(true); setError(null); try { await act(what); } catch (e) { setError(problem(e)); } setBusy(false); };
   const suggest = (day: string) => {
-    const r = ideasFor(state.recipes, state.meals, now, { day, late: day > refill }, [])[0];
+    const r = ideasFor(state.recipes, state.meals, now, { day, late: day >= addDays(start, 7) }, [])[0];
     if (r) void run(addMeal({ recipeId: r.id, date: day, servings: servingsFor(day, state.prefs, []) })); else setError(t("plan.noMore"));
   };
   const own = (day: string) => `/veckan/${day}?resten=${start}`;
@@ -51,7 +51,7 @@ export function FillPage({ state }: { state: State }) {
       <Title className="mt-2">{t("fill.title")}</Title>
       <p className="mt-2 mb-5 text-muted-foreground text-pretty">{t("fill.text")}</p>
       <ErrorText>{error}</ErrorText>
-      {[0, 7].map((n) => { const week = open.filter((d) => d >= addDays(start, n) && d < addDays(start, n + 7)); return week.length > 0 && <section key={n} className="mb-6"><Heading>{t(n ? "week.second" : "week.first")}</Heading><ol className="mt-1.5">{week.map(row)}</ol></section>; })}
+      {[0, 7].map((n) => { const week = open.filter((d) => d >= addDays(start, n) && d < addDays(start, n + 7)); return week.length > 0 && <section key={n} className="mb-6"><Heading side={t("week.number", { n: weekNumber(addDays(start, n)) })}>{t(n ? "week.second" : "week.first")}</Heading><ol className="mt-1.5">{week.map(row)}</ol></section>; })}
       <Link to={`/handla?v=${start}`} className={inkButton}>{t("fill.done")}</Link>
       <Link to={`/veckan?v=${start}`} className={cn(textButton, "mt-1 w-full justify-center")}>{t("fill.all")}</Link>
     </Page>

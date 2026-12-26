@@ -71,7 +71,7 @@ export const meals = sqliteTable("meals", {
   thawedAt: integer("thawed_at"),
 }, (t) => [index("meals_household_date").on(t.householdId, t.date)]);
 
-/** Fortnights that have been planned, by the Sunday they start on. */
+/** Fortnights that have been planned, by the Monday they start on. */
 export const periods = sqliteTable("periods", {
   householdId: integer("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),
   start: text("start").notNull(),

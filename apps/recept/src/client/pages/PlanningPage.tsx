@@ -4,7 +4,7 @@ import type { Recipe, State } from "@/shared/api";
 import { dishDays, ideasFor, isTheme, PER_WEEK, planFor, servingsFor } from "@/shared/planning";
 import { countTags, isHidden } from "@/shared/recipes";
 import { nextStart, PERIOD_DAYS } from "@/shared/trips";
-import { addDays, daysBetween, sundayOf, today, weekday } from "@/shared/week";
+import { addDays, daysBetween, mondayOf, today, weekday, weekNumber } from "@/shared/week";
 import { pictureUrl, planPeriod } from "../api";
 import { BackIcon, NextIcon } from "../components/icons";
 import { Back, dishName, Heading, IconAction, inkButton, outlineButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
@@ -48,8 +48,8 @@ function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) =>
   const tags = countTags(state.recipes.filter((r) => !isHidden(r))).filter((x) => x.count >= ENOUGH && isTheme(x.tag)).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).map((x) => x.tag);
   const taken = [...state.meals.map((m) => m.date), ...state.notes.map((n) => n.date)];
   const plan = [0, 7].map((n) => dishDays(addDays(start, n), perWeek, taken));
-  const free = (n: number) => [1, 2, 3, 4].map((d) => addDays(start, n + d)).filter((d) => !plan.flat().includes(d));
-  const sunday = servingsFor(start, state.prefs, plan.flat());
+  const free = (n: number) => [0, 1, 2, 3].map((d) => addDays(start, n + d)).filter((d) => !plan.flat().includes(d));
+  const sunday = servingsFor(addDays(start, 6), state.prefs, plan.flat());
   const go = () => {
     const days = plan.flat().filter((d) => d >= now && !taken.includes(d));
     onGo({ made: now, start, perWeek, themes, said: 0, no: [], dishes: planFor(state.recipes, state.meals, now, days, start, themes) });
@@ -60,7 +60,7 @@ function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) =>
       <header className="mt-2 mb-5 flex items-end justify-between">
         <div><Title>{t("plan.title2")}</Title><p className="mt-1 text-muted-foreground">{t("week.span", { from: dayMonth(start), to: dayMonth(addDays(start, PERIOD_DAYS - 1)) })}</p></div>
         <div className="-mr-3 flex">
-          <IconAction label={t("plan.earlier")} disabled={start <= sundayOf(now)} onClick={() => setStart(addDays(start, -7))}><BackIcon /></IconAction>
+          <IconAction label={t("plan.earlier")} disabled={start <= mondayOf(now)} onClick={() => setStart(addDays(start, -7))}><BackIcon /></IconAction>
           <IconAction label={t("plan.later")} disabled={daysBetween(now, start) > 28} onClick={() => setStart(addDays(start, 7))}><NextIcon /></IconAction>
         </div>
       </header>
@@ -69,7 +69,7 @@ function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) =>
       <p className="mt-2.5 mb-6 text-[0.95rem] text-muted-foreground text-pretty">{free(0).length ? t("plan.open", { days: inWords(free(0).map(weekdayName)) }) : t("plan.full")}{state.prefs.lunches && ` ${t("plan.sunday", { n: sunday })}`}</p>
       {[0, 1].map((w) => (
         <section key={w} className="mb-6">
-          <Heading>{t(w ? "week.second" : "week.first")}</Heading>
+          <Heading side={t("week.number", { n: weekNumber(addDays(start, w * 7)) })}>{t(w ? "week.second" : "week.first")}</Heading>
           <div role="group" aria-label={t("plan.theme")} className="mt-2.5 flex flex-wrap gap-2">
             {[undefined, ...tags].map((tag) => <button key={tag ?? ""} type="button" aria-pressed={themes[w] === tag} onClick={() => setThemes(themes.map((x, n) => (n === w ? tag : x)))} className={cn("min-h-11 rounded-md border px-3.5 text-[0.95rem] font-semibold focus-visible:outline-2 focus-visible:outline-ring", themes[w] === tag ? "border-foreground bg-foreground text-background" : "border-border")}>{tag ? upper(tag) : t("plan.mixed")}</button>)}
           </div>
