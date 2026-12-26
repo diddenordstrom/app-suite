@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { DIFFICULTIES, type Recipe, type State } from "@/shared/api";
 import { byLongestSince, cooked, filterRecipes, isHidden, suggest } from "@/shared/recipes";
 import { today } from "@/shared/week";
+import { pictureUrl } from "../api";
 import { recipeMeta } from "../format";
 import { t, tn } from "../i18n";
 import { SearchIcon } from "./icons";
@@ -48,11 +49,14 @@ export function Finder({ state, row, choose }: { state: State; row: (r: Recipe, 
   };
   const idea = shown.find((r) => r.id === offered.at(-1));
   const content = (r: Recipe) => (
-    <>
-      <span className={dishName}>{r.title}</span>
-      <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{recipeMeta(r, last.get(r.id)?.last)}</span>
-      <TagLine recipe={r} className="mt-0.5" />
-    </>
+    <span className="flex items-center gap-3.5">
+      <span className="min-w-0 flex-1">
+        <span className={dishName}>{r.title}</span>
+        <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{recipeMeta(r, last.get(r.id)?.last)}</span>
+        <TagLine recipe={r} className="mt-0.5" />
+      </span>
+      {r.picture !== null && <img src={pictureUrl(r.id, r.picture)} alt="" loading="lazy" decoding="async" className="size-20 shrink-0 rounded-md bg-muted object-cover" />}
+    </span>
   );
 
   return (
