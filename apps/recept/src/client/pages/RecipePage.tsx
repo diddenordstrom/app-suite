@@ -4,13 +4,16 @@ import { formatAmount } from "@/shared/amounts";
 import { type Ingredient, MAX_COMMENT, MAX_SERVINGS, type Recipe, type State, VERDICTS, type Verdict } from "@/shared/api";
 import { cooked } from "@/shared/recipes";
 import { withSteps } from "@/shared/steps";
-import { addDays, mondayOf, today } from "@/shared/week";
+import { timesIn } from "@/shared/times";
+import { mondayOf, today } from "@/shared/week";
 import { addMeal, pictureUrl, saveReview } from "../api";
 import { CheckIcon, MinusIcon, PenIcon, PlusIcon } from "../components/icons";
 import { Back, choice, Heading, IconAction, IconLink, inkButton, Page, textButton, Title } from "../components/Page";
 import { TagLine } from "../components/Tags";
+import { DayList } from "../components/DayList";
+import { StepTimer } from "../components/Timers";
 import { useWide } from "../components/useWide";
-import { dayName, lastText, shortWeekday, upper } from "../format";
+import { dayName, lastText } from "../format";
 import { t, tn } from "../i18n";
 import { load, save } from "../keep";
 import { act, problem } from "../store";
@@ -66,6 +69,7 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
               <span className="block font-display text-xl leading-[1.45] text-pretty">{s}</span>
             </span>
           </button>
+          {!done.includes(n) && <div className="pl-11">{timesIn(s).map((seconds, i) => <StepTimer key={`${i}:${seconds}`} id={`${r.id}:${n}:${i}`} recipe={r.id} title={r.title} step={n} seconds={seconds} />)}</div>}
         </li>
       ))}
       {done.length > 0 && <li><button type="button" className={textButton} onClick={() => tick([])}>{t("recipe.startOver")}</button></li>}
@@ -161,16 +165,7 @@ function PlanPart({ recipe: r, state, servings }: { recipe: Recipe; state: State
       {!state.meals.some((m) => m.recipeId === r.id && m.date === now) && <button type="button" disabled={busy} className={cn(textButton, "mt-1")} onClick={() => void put(now, true)}>{t("recipe.cookedToday")}</button>}
       {!open && <ErrorText>{error}</ErrorText>}
       <Dialog open={open} onClose={() => setOpen(false)} title={t("plan.title")}>
-        <ul>
-          {Array.from({ length: 14 }, (_, n) => addDays(now, n)).map((day) => (
-            <li key={day} className="border-t border-border">
-              <button type="button" disabled={busy} onClick={() => void put(day, false)} className="grid min-h-12 w-full grid-cols-[4.5rem_minmax(0,1fr)] items-center text-left focus-visible:outline-2 focus-visible:outline-ring">
-                <span className="font-semibold">{shortWeekday(day)} {Number(day.slice(8))}</span>
-                <span className="truncate text-muted-foreground">{state.meals.filter((m) => m.date === day).map((m) => state.recipes.find((x) => x.id === m.recipeId)?.title).join(", ") || (day === now && upper(t("recipe.today")))}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <DayList state={state} busy={busy} onPick={(day) => void put(day, false)} />
         <ErrorText>{error}</ErrorText>
       </Dialog>
     </section>

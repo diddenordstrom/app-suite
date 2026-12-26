@@ -4,7 +4,7 @@ import { ingredientLine, parseIngredient } from "@/shared/amounts";
 import { type Draft, type Ingredient, MAX_SERVINGS, MAX_TAGS, MAX_TITLE, type Recipe, type RecipeInput, type State } from "@/shared/api";
 import { countTags } from "@/shared/recipes";
 import { oddUnits, usualUnits } from "@/shared/shopping";
-import { FIRST_TAGS, parseTag, QUICK, QUICK_MINUTES } from "@/shared/tags";
+import { FIRST_TAGS, parseTag, QUICK, QUICK_MINUTES, tagsInTitle } from "@/shared/tags";
 import { addRecipe, ApiError, pictureUrl, readLink, removePicture, removeRecipe, savePicture, saveRecipe } from "../api";
 import { Back, field, inkButton, Page, textButton, Title } from "../components/Page";
 import { useAutosave } from "../components/useAutosave";
@@ -70,6 +70,15 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
       setLinkSaid(!known ? problem(e) : e.message === "no recipe" ? t("edit.linkNone") : t("edit.linkFailed"));
     }
     setBusy(null);
+  };
+  /** Tags the title gave while it was typed, which go again if the word does. One taken off by hand stays off. */
+  const given = useRef<string[]>([]);
+  const rename = (next: string) => {
+    const own = countTags(state.recipes).map((x) => x.tag), was = tagsInTitle(title, own), is = tagsInTitle(next, own);
+    const come = is.filter((x) => !was.includes(x) && !tags.includes(x)), go = given.current.filter((x) => !is.includes(x));
+    given.current = [...given.current.filter((x) => !go.includes(x)), ...come];
+    setTitle(next);
+    if (come.length || go.length) setTags([...tags.filter((x) => !go.includes(x)), ...come].slice(0, MAX_TAGS));
   };
   const addTag = () => {
     const tag = parseTag(newTag);
@@ -145,7 +154,7 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
         </form>
       )}
       <form className="rule-double mt-3 space-y-6 pt-5" onSubmit={(e) => { e.preventDefault(); if (recipe) void auto.flush(); else void save(); }}>
-        <Label text={t("edit.name")}><input required maxLength={MAX_TITLE} value={title} onChange={(e) => setTitle(e.target.value)} className={cn(field, "font-display text-2xl")} /></Label>
+        <Label text={t("edit.name")}><input required maxLength={MAX_TITLE} value={title} onChange={(e) => rename(e.target.value)} className={cn(field, "font-display text-2xl")} /></Label>
         <div className="grid grid-cols-2 gap-6">
           <Label text={t("edit.minutes")}><input type="number" inputMode="numeric" min={1} max={6000} value={minutes} onChange={(e) => setMinutes(e.target.value)} className={field} /></Label>
           <Label text={t("edit.servings")}><input required type="number" inputMode="numeric" min={1} max={MAX_SERVINGS} value={servings} onChange={(e) => setServings(e.target.value)} className={field} /></Label>
@@ -174,7 +183,7 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
           </div>
         </div>
         {!recipe && (
-          <div className="sticky bottom-0 -mx-6 bg-background px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="sticky bottom-[var(--timers,0px)] -mx-6 bg-background px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             <ErrorText>{error}</ErrorText>
             <button type="submit" disabled={busy !== null} className={inkButton}>{busy === "save" ? <Spinner /> : t("common.save")}</button>
           </div>

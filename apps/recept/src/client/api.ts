@@ -1,4 +1,4 @@
-import type { Draft, KvittHousehold, LinkInfo, RecipeInput, SendRequest, State, Verdict } from "@/shared/api";
+import type { Draft, KvittHousehold, LinkInfo, NoteKind, RecipeInput, SendRequest, State, Verdict } from "@/shared/api";
 
 export interface User { id: number; name: string | null; email: string | null; /** Came in by the household's link. */ guest: boolean }
 
@@ -34,6 +34,8 @@ export const savePicture = (id: number, data: Blob) => send(`/recipes/${id}/pict
 export const removePicture = (id: number) => send(`/recipes/${id}/picture`, { method: "DELETE" });
 
 export const addMeal = (m: { recipeId: number; date: string; servings: number; cooked?: boolean }) => send("/meals", json("POST", m));
+export const moveMeal = (id: number, date: string) => send(`/meals/${id}`, json("PATCH", { date }));
+export const setNote = (date: string, kind: NoteKind | null) => send(`/days/${date}`, json("PUT", { kind }));
 export const removeMeal = (id: number) => send(`/meals/${id}`, { method: "DELETE" });
 export const getKvitt = async () => (await read<{ households: KvittHousehold[] }>("/kvitt")).households;
 export const sendToKvitt = (r: SendRequest) => read<{ sent: number }>("/kvitt", json("POST", r));

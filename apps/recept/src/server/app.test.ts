@@ -97,6 +97,8 @@ describe("a household", () => {
   it("is joined with what one had, and each has their own review", async () => {
     const id = await add(anna);
     await add(bo, { ...soup, title: "Tacos" });
+    await anna.call("PUT", "/days/2026-12-30", { kind: "out" });
+    for (const day of ["30", "31"]) await bo.call("PUT", `/days/2026-12-${day}`, { kind: "leftovers" });
     const invite = await code(anna);
     expect((await bo.call("GET", `/guest/${invite}`)).body).toEqual({ members: [{ id: anna.id, name: "anna", guest: false }], inside: false });
     await bo.call("POST", `/join/${invite}`);
@@ -105,6 +107,7 @@ describe("a household", () => {
     const s = await anna.state();
     expect(s.members.map((m) => m.name)).toEqual(["anna", "bo"]);
     expect(s.recipes.map((r) => r.title)).toEqual(["Tomatsoppa", "Tacos"]);
+    expect(s.notes.map((n) => n.kind)).toEqual(["out", "leftovers"]);
     expect(s.recipes[0]!.reviews).toEqual([{ userId: anna.id, verdict: "again", comment: "" }, { userId: bo.id, verdict: "no", comment: "Mer salt" }]);
     await anna.call("PUT", `/recipes/${id}/review`, {});
     expect((await anna.state()).recipes[0]!.reviews).toHaveLength(1);
@@ -200,6 +203,19 @@ describe("the week", () => {
     await plan("2026-12-25"); await plan("2026-12-26", { cooked: true }); await plan("2026-12-26");
     expect((await anna.state()).meals.map((m) => m.sent)).toEqual([true, true, false]);
   });
+  it("moves a dish, keeps that it was sent, and takes a dish over leftovers", async () => {
+    const id = await plan("2026-12-28");
+    await shop([id]);
+    await anna.call("PUT", "/days/2026-12-30", { kind: "leftovers" });
+    await anna.call("PUT", "/days/2026-12-31", { kind: "out" });
+    expect((await anna.state()).notes).toEqual([{ date: "2026-12-30", kind: "leftovers" }, { date: "2026-12-31", kind: "out" }]);
+    await anna.call("PATCH", `/meals/${id}`, { date: "2026-12-30" });
+    await anna.call("PUT", "/days/2026-12-31", { kind: null });
+    const s = await anna.state();
+    expect([s.meals.map((m) => [m.date, m.sent]), s.notes]).toEqual([[["2026-12-30", true]], []]);
+    expect((await bo.call("PATCH", `/meals/${id}`, { date: "2026-12-29" })).status).toBe(404);
+    expect((await anna.call("PUT", "/days/2026-12-31", { kind: "fasta" })).status).toBe(400);
+  });
   it("goes to Kvitt once, without what is at home", async () => {
     const id = await plan("2026-12-28");
     expect((await shop([id], ["salt|-"])).body).toEqual({ sent: 1 });
@@ -232,7 +248,7 @@ describe("mcp", () => {
 
   it("needs a token, and says which tools write", async () => {
     expect((await rpc("tools/list", {}, "wrong")).status).toBe(401);
-    expect((await rpc("tools/list", {})).result!.tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual(["add_recipes", "update_recipe", "review_recipe", "plan_meal", "unplan_meal"]);
+    expect((await rpc("tools/list", {})).result!.tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual(["add_recipes", "update_recipe", "review_recipe", "plan_meal", "move_meal", "mark_day", "unplan_meal"]);
   });
   it("lets the browser go back to the client after Allow", async () => {
     const uri = "https://claude.example/cb";
@@ -250,6 +266,10 @@ describe("mcp", () => {
     expect((await tool("get_recipe", { id: s.recipes[0]!.id })).ingredients[0].step).toBe(2);
     expect(await tool("get_kitchen")).toMatchObject({ recipes: 2, tags: [{ tag: "vego", count: 2 }], ingredients: { "röda linser": "dl" } });
   });
+  it("sets a tag that stands in the title", async () => {
+    await tool("add_recipes", { recipes: [{ ...stew, title: "Kycklingpasta", tags: ["helg"] }] });
+    expect((await anna.state()).recipes[0]!.tags).toEqual(["helg", "pasta", "kyckling"]);
+  });
   it("saves none when one is wrong, and says which", async () => {
     expect(await tool("add_recipes", { recipes: [stew, { ...stew, title: "Fel", ingredients: [{ name: "lök", step: 3 }] }] })).toBe("Nothing was saved. Recipe 2: lök points at a step that is not there");
     expect((await anna.state()).recipes).toEqual([]);
@@ -262,7 +282,10 @@ describe("mcp", () => {
     await tool("plan_meal", { recipe_id: id, date: "2026-10-12" });
     const planned = await tool("plan_meal", { recipe_id: id, date: "2026-12-29", servings: 2 });
     expect(await tool("search_recipes", { tags: ["helg"] })).toMatchObject({ found: 1, recipes: [{ cooked: 1, last_cooked: "2026-10-12" }] });
-    expect(await tool("get_meals")).toEqual({ today: "2026-12-26", meals: [{ id: planned.id, date: "2026-12-29", recipe_id: id, title: "Tomatsoppa", servings: 2 }] });
+    expect(await tool("get_meals")).toEqual({ today: "2026-12-26", meals: [{ id: planned.id, date: "2026-12-29", recipe_id: id, title: "Tomatsoppa", servings: 2 }], no_dish_needed: [] });
+    await tool("mark_day", { date: "2026-12-30", kind: "out" });
+    await tool("move_meal", { id: planned.id, date: "2026-12-31" });
+    expect(await tool("get_meals")).toMatchObject({ meals: [{ date: "2026-12-31" }], no_dish_needed: [{ date: "2026-12-30", kind: "out" }] });
     await tool("unplan_meal", { id: planned.id });
     expect((await tool("get_meals")).meals).toEqual([]);
   });

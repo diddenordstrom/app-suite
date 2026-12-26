@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
+import { TimerBar } from "./components/Timers";
 import { useAwake } from "./components/useAwake";
 import { EditPage } from "./pages/EditPage";
 import { GuestPage } from "./pages/GuestPage";
@@ -30,17 +31,20 @@ export function App() {
   );
   if (!user || !state) return <div className="grid min-h-dvh place-items-center text-muted-foreground"><Spinner className="size-6" /></div>;
   return (
-    <Routes>
-      <Route path="/" element={<ListPage state={state} />} />
-      <Route path="/recept/ny" element={<EditPage key="ny" state={state} />} />
-      <Route path="/recept/:id" element={<RecipePage state={state} />} />
-      <Route path="/recept/:id/andra" element={<EditPage state={state} />} />
-      <Route path="/veckan" element={<WeekPage state={state} />} />
-      <Route path="/veckan/handla" element={<ShopPage state={state} />} />
-      <Route path="/veckan/:day" element={<PickPage state={state} />} />
-      <Route path="/installningar" element={<SettingsPage state={state} />} />
-      <Route path="/ga-med/:code" element={user.guest ? <GuestPage /> : <JoinPage state={state} />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+      <Routes>
+        <Route path="/" element={<ListPage state={state} />} />
+        <Route path="/recept/ny" element={<EditPage key="ny" state={state} />} />
+        <Route path="/recept/:id" element={<RecipePage state={state} />} />
+        <Route path="/recept/:id/andra" element={<EditPage state={state} />} />
+        <Route path="/veckan" element={<WeekPage state={state} />} />
+        <Route path="/veckan/handla" element={<ShopPage state={state} />} />
+        <Route path="/veckan/:day" element={<PickPage state={state} />} />
+        <Route path="/installningar" element={<SettingsPage state={state} />} />
+        <Route path="/ga-med/:code" element={user.guest ? <GuestPage /> : <JoinPage state={state} />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <TimerBar />
+    </>
   );
 }

@@ -12,6 +12,12 @@ export function parseTag(v: string): string | null {
   return tag.length <= MAX_TAG && /^[\p{L}\p{N}][\p{L}\p{N}-]*$/u.test(tag) ? tag : null;
 }
 
+/** Tags that stand in a title, also inside a word: "Krämig tomatpasta" is pasta. "snabb" goes by the time instead. */
+export function tagsInTitle(title: string, own: string[] = []): string[] {
+  const low = title.toLocaleLowerCase("sv");
+  return [...new Set([...FIRST_TAGS, ...own])].filter((t) => t !== QUICK && t.length > 2 && low.includes(t.replaceAll("-", " ")));
+}
+
 /** "snabb" follows from the time and is never stored when the time is known. */
 export const storedTags = (tags: string[], minutes: number | null): string[] => [...new Set(tags)].filter((t) => minutes === null || t !== QUICK);
 export const shownTags = (r: { tags: string[]; minutes: number | null }): string[] =>
