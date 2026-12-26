@@ -1,6 +1,6 @@
 import type { Meal, Recipe } from "./api";
-import { shownTags } from "./tags";
-import { addDays } from "./week";
+import { shownTags, WEEKEND } from "./tags";
+import { addDays, isWeekend } from "./week";
 
 /** When a dish was last on the table, and how often. A planned day counts once it is here. */
 export function cooked(meals: Meal[], today: string): Map<number, { last: string; times: number }> {
@@ -55,3 +55,14 @@ export function suggest(recipes: Recipe[], meals: Meal[], today: string, count: 
   const shuffled = free.map((r) => ({ r, at: random() + (recent.has(r.id) ? 1 : 0) })).sort((a, b) => a.at - b.at);
   return shuffled.slice(0, count).map((x) => x.r);
 }
+
+/** Something for each of the days. A dish tagged helg waits for the weekend; the other days choose first, so there is something left for it. */
+export function suggestDays(recipes: Recipe[], meals: Meal[], today: string, days: string[], not: number[] = [], random = Math.random): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const day of [...days].sort((a, b) => Number(isWeekend(a)) - Number(isWeekend(b)))) {
+    const [r] = suggest(fitsDay(recipes, day), meals, today, 1, [...not, ...Object.values(out)], random);
+    if (r) out[day] = r.id;
+  }
+  return out;
+}
+export const fitsDay = (recipes: Recipe[], day: string): Recipe[] => (isWeekend(day) ? recipes : recipes.filter((r) => !r.tags.includes(WEEKEND)));

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { Meal, State } from "@/shared/api";
-import { suggest } from "@/shared/recipes";
+import { suggestDays } from "@/shared/recipes";
 import { toShop } from "@/shared/shopping";
 import { addDays, isDay, mondayOf, today, weekDays, weekNumber } from "@/shared/week";
 import { addMeal, moveMeal, removeMeal, setNote } from "../api";
@@ -37,8 +37,10 @@ function Week({ state, monday }: { state: State; monday: string }) {
   const [busy, setBusy] = useState(false);
   const open = days.filter((d) => d >= now && !state.meals.some((m) => m.date === d) && !state.notes.some((n) => n.date === d));
   const offered = open.filter((d) => ideas[d] !== undefined);
-  const fill = () => { const found = suggest(state.recipes, state.meals, now, open.length); setIdeas(Object.fromEntries(found.map((r, i) => [open[i]!, r.id]))); };
-  const swap = (day: string) => { const r = suggest(state.recipes, state.meals, now, 1, Object.values(ideas))[0]; if (r) setIdeas({ ...ideas, [day]: r.id }); };
+  const fill = () => setIdeas(suggestDays(state.recipes, state.meals, now, open));
+  /** What a day could have instead, as long as there is anything. */
+  const other = (day: string) => suggestDays(state.recipes, state.meals, now, [day], Object.values(ideas))[day];
+  const swap = (day: string) => { const id = other(day); if (id !== undefined) setIdeas({ ...ideas, [day]: id }); };
   const drop = (day: string) => setIdeas(Object.fromEntries(Object.entries(ideas).filter(([d]) => d !== day)));
   const accept = async () => {
     setBusy(true); setError(null);
@@ -48,7 +50,6 @@ function Week({ state, monday }: { state: State; monday: string }) {
     } catch (e) { setError(problem(e)); refresh().catch(() => {}); }
     setBusy(false);
   };
-  const more = suggest(state.recipes, state.meals, now, 1, Object.values(ideas)).length > 0;
   const [moving, setMoving] = useState<Meal | null>(null);
   const move = async (day: string) => {
     if (!moving) return;
@@ -109,7 +110,7 @@ function Week({ state, monday }: { state: State; monday: string }) {
                       <span className={cn(dishName, "italic")}>{idea.title}</span>
                       <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{[t("suggest.idea"), idea.minutes && t("recipe.minutes", { n: idea.minutes })].filter(Boolean).join(", ")}</span>
                     </Link>
-                    {more && <button type="button" className={textButton} aria-label={t("suggest.swapFor", { title: idea.title })} onClick={() => swap(day)}>{t("suggest.swap")}</button>}
+                    {other(day) !== undefined && <button type="button" className={textButton} aria-label={t("suggest.swapFor", { title: idea.title })} onClick={() => swap(day)}>{t("suggest.swap")}</button>}
                     <IconAction onClick={() => drop(day)} label={t("week.remove", { title: idea.title })} className="-mr-3 text-muted-foreground"><CloseIcon /></IconAction>
                   </div>
                 )}
@@ -126,7 +127,7 @@ function Week({ state, monday }: { state: State; monday: string }) {
             <button type="button" disabled={busy} className={textButton} onClick={() => setIdeas({})}>{t("suggest.forget")}</button>
           </div>
         )}
-        {!offered.length && open.length > 0 && more && <button type="button" className={cn(textButton, "mb-2")} onClick={fill}>{tn("suggest.week", open.length)}</button>}
+        {!offered.length && open.some((d) => other(d) !== undefined) && <button type="button" className={cn(textButton, "mb-2")} onClick={fill}>{tn("suggest.week", open.length)}</button>}
         {!offered.length && left.length > 0 && <Link to={`/veckan/handla?v=${monday}`} className={inkButton}>{t("week.shop")}</Link>}
         {!left.length && ahead && (state.kvitt || state.ica !== "off") && <p className="font-display text-xl leading-7 text-pretty">{t("week.allSent")}</p>}
       </div>

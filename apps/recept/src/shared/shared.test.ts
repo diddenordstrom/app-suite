@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseIngredient } from "./amounts";
 import type { Meal, Recipe } from "./api";
-import { byLongestSince, cooked, countTags, filterRecipes, isHidden, suggest } from "./recipes";
+import { byLongestSince, cooked, countTags, filterRecipes, isHidden, suggest, suggestDays } from "./recipes";
 import { oddUnits, shoppingList, toShop, usualUnits } from "./shopping";
 import { parseTag, shownTags, storedTags, tagColour, tagsInTitle, FIRST_TAGS } from "./tags";
 import { addDays, isDay, mondayOf, today, weekDays, weekNumber } from "./week";
@@ -61,6 +61,15 @@ describe("finding something to eat", () => {
     expect(pick(9).sort()).toEqual([1, 3, 4]);
     expect(pick(9, [4]).sort()).toEqual([1, 3]);
     expect(suggest([a, b, c, d], [], "2026-12-26", 4, [], () => 0.5)).toHaveLength(4);
+  });
+  it("keeps what is tagged helg for Friday to Sunday", () => {
+    const week = weekDays("2026-12-28"), many = [a, ...Array.from({ length: 6 }, (_, i) => recipe(10 + i, `Rätt ${i}`))];
+    for (let i = 0; i < 30; i++) {
+      const got = suggestDays(many, [], "2026-12-26", week);
+      expect(Object.keys(got)).toHaveLength(7);
+      expect(["2027-01-01", "2027-01-02", "2027-01-03"]).toContain(week.find((d) => got[d] === 1));
+    }
+    expect(suggestDays([a], [], "2026-12-26", ["2026-12-29"])).toEqual({});
   });
   it("hides what someone does not want and nobody else loves", () => {
     const no = { userId: 1, verdict: "no" as const, comment: "" }, again = { userId: 2, verdict: "again" as const, comment: "" };
