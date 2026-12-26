@@ -6,7 +6,7 @@ export const { users, sessions } = authTables();
 export const { oauthClients, oauthCodes, oauthTokens } = oauthTables(users);
 export const { pushSubscriptions, pushKeys } = pushTables(users);
 
-/** Recipes and weeks belong to a household; every account gets one of its own and can join another's. */
+/** Weeks and what is thought of a dish belong to a household, recipes to everyone; every account gets a household of its own and can join another's. */
 export const households = sqliteTable("households", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   /** The secret in the household's link. Whoever has it gets in, with or without an account (guest.ts). */
@@ -26,11 +26,13 @@ export const members = sqliteTable("members", {
 
 export const recipes = sqliteTable("recipes", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  /** Who added it. Everyone sees it (kitchen.ts). */
   householdId: integer("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   minutes: integer("minutes"),
   difficulty: text("difficulty").$type<Difficulty>(),
   servings: integer("servings").notNull(),
+  /** Everyone's, together with the ones the plan goes by (STEERS) of the household that added it. */
   tags: text("tags", { mode: "json" }).$type<string[]>().notNull(),
   ingredients: text("ingredients", { mode: "json" }).$type<Ingredient[]>().notNull(),
   steps: text("steps", { mode: "json" }).$type<string[]>().notNull(),
@@ -39,6 +41,13 @@ export const recipes = sqliteTable("recipes", {
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
 }, (t) => [index("recipes_household").on(t.householdId)]);
+
+/** What the plan goes by (STEERS), for a household that has it otherwise than the one that added the recipe. */
+export const householdTags = sqliteTable("household_tags", {
+  householdId: integer("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),
+  recipeId: integer("recipe_id").notNull().references(() => recipes.id, { onDelete: "cascade" }),
+  tags: text("tags", { mode: "json" }).$type<string[]>().notNull(),
+}, (t) => [primaryKey({ columns: [t.householdId, t.recipeId] })]);
 
 /** In the database, so one file is everything and the nightly backup has it. */
 export const pictures = sqliteTable("pictures", {

@@ -14,9 +14,9 @@ export const withDefaults = (p: Partial<Prefs> | null | undefined): Prefs => ({ 
 /** Other words for the same thing in recipes. */
 const ALSO: Record<string, string[]> = {
   salt: ["flingsalt", "salt och peppar", "salt & peppar"], svartpeppar: ["peppar", "salt och peppar", "salt & peppar"],
-  olja: ["olivolja", "rapsolja", "neutral olja"], smör: ["margarin", "svenskt smör från arla®", "smör- & rapsolja"], socker: ["strösocker"], soja: ["kinesisk soja", "japansk soja"],
+  olja: ["olivolja", "rapsolja", "matolja", "neutral olja"], smör: ["margarin", "svenskt smör från arla®", "smör- & rapsolja"], socker: ["strösocker"], soja: ["kinesisk soja", "japansk soja"],
 };
-const endsWith = new Set(["buljong", "buljongtärning"]);
+const endsWith = new Set(["buljong", "buljongtärning", "buljongtärningar"]);
 
 /** Is `name`, as written in a recipe, this staple? "smör eller margarin" is smör, "smördeg" is not. */
 export function isStaple(name: string, staple: string): boolean {

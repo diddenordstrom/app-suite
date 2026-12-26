@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseIngredient } from "./amounts";
+import { ingredientLine, parseIngredient, toMetric } from "./amounts";
 import type { Meal, Prefs, Recipe } from "./api";
 import { byLongestSince, cooked, countTags, filterRecipes, isHidden, suggest } from "./recipes";
 import { dishDays, easyDishes, ideasFor, lunchDays, nextFree, planFor, servingsFor } from "./planning";
 import { goodsFor, listName, oddUnits, shoppingList, usualUnits } from "./shopping";
+import { buyName } from "./packs";
 import { FIRST_PREFS, isStaple } from "./staples";
 import { parseTag, shownTags, storedTags, tagColour, tagsInTitle, FIRST_TAGS } from "./tags";
 import { kindOf, toThaw } from "./keeping";
@@ -11,7 +12,7 @@ import { nextStart, periodAt, periodDays, sentParts, takes } from "./trips";
 import { addDays, isDay, mondayOf, today, weekNumber } from "./week";
 
 const recipe = (id: number, title: string, lines: string[] = [], over: Partial<Recipe> = {}): Recipe => ({
-  id, title, minutes: 40, difficulty: null, servings: 4, tags: [], ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, reviews: [], createdAt: id, ...over,
+  id, mine: true, title, minutes: 40, difficulty: null, servings: 4, tags: [], ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, reviews: [], createdAt: id, ...over,
 });
 const meal = (id: number, recipeId: number, date: string, over: Partial<Meal> = {}): Meal => ({ id, recipeId, date, servings: 4, sent: false, freshSent: false, thawed: false, ...over });
 
@@ -31,6 +32,29 @@ describe("the shopping list", () => {
     const goods = shoppingList([meal(1, 1, "2026-12-28"), meal(2, 2, "2026-12-29")], [tomato, stew], FIRST_PREFS);
     expect(goods[0]!.dishes).toEqual(["Tomatsoppa", "Gryta"]);
     expect(goods.filter((g) => g.staple).map((g) => g.name)).toEqual(["salt"]);
+  });
+  it("says what one buys: packets, no spoons, and spices as at home", () => {
+    const buy = (...lines: string[]) => shoppingList([meal(1, 1, "2026-12-28")], [recipe(1, "Kaka", lines)]).map((g) => [g.name, g.amount, g.need, g.staple]);
+    expect(buy("5 dl socker", "2 msk socker", "12 dl strösocker")).toEqual([["socker", "2 paket", "1,7 l + 2 msk", false]]);
+    expect(buy("1200 g pasta", "1 burk krossade tomater", "400 g krossade tomater", "4 dl kokosmjölk")).toEqual([["pasta", "3 paket", "1,2 kg", false], ["krossade tomater", "2 burkar", "1 burk + 400 g", false], ["kokosmjölk", "1 burk", "4 dl", false]]);
+    expect(buy("1 tsk torkad oregano", "2 krm spiskummin", "2 lagerblad")).toEqual([["torkad oregano", "", "1 tsk", true], ["spiskummin", "", "2 krm", true], ["lagerblad", "", "2", true]]);
+    // Not in every kitchen, so it is bought, but nobody looks for two spoons of it.
+    expect(buy("2 msk gochujang", "3 klyftor vitlök", "2 msk röd currypasta")).toEqual([["gochujang", "", "2 msk", false], ["vitlök", "1", "3 klyftor", false], ["röd currypasta", "", "2 msk", false]]);
+    // In a size that isn't known, or bought by weight, it stays as it is.
+    expect(buy("2 dl grädde", "2 msk grädde", "100 g torkade tomater", "800 g potatis")).toEqual([["grädde", "2 dl", "2 dl + 2 msk", false], ["torkade tomater", "100 g", "", false], ["potatis", "800 g", "", false]]);
+  });
+  it("calls things what they are called in a shop", () => {
+    const names = (...n: string[]) => n.map(buyName);
+    expect(names("riven vitlöksklyfta", "Vitlöksklyftor", "Svenskt Smör från Arla®", "Arla Köket® Smör- & rapsolja", "port penne (eller annan kort pasta)", "Några droppar kinesisk soja")).toEqual(["vitlök", "vitlök", "smör", "smör", "penne", "kinesisk soja"]);
+    expect(names("tunt skivade salladslökar", "rostade vita sesamfrön", "hackad färsk rosmarin alt torkad", "torkad rosmarin", "malen eller finstött kryddpeppar", "ev färsk koriander", "finrivet citronskal", "äggulor", "riven mozzarella", "färsk lax")).toEqual(["salladslök", "sesamfrön", "rosmarin", "torkad rosmarin", "kryddpeppar", "koriander", "citron", "ägg", "riven mozzarella", "färsk lax"]);
+  });
+  it("adds up what recipes measure in different ways", () => {
+    const buy = (...lines: string[]) => shoppingList([meal(1, 1, "2026-12-28")], [recipe(1, "Allt", lines)]).map((g) => `${g.name} ${g.amount}`.trim());
+    expect(buy("4 port penne", "45 g persilja", "2 msk hackad persilja", "2 salladslökar", "1 knippe salladslök", "½ gul lök", "2 gula lökar", "1 kg potatis", "2 potatis", "3 dl riven mozzarella", "4 dl rött vin", "1½ dl sweet chilisås")).toEqual(["penne 1 paket", "persilja 1 kruka", "salladslök 2 knippen", "gul lök 3", "potatis 1,2 kg", "riven mozzarella 120 g", "rödvin 4 dl", "sweet chilisås"]);
+  });
+  it("turns American measures into ours", () => {
+    const to = (l: string) => ingredientLine(toMetric(parseIngredient(l)!));
+    expect(["2 cups flour", "1/4 cup sugar", "1/8 cup oil", "8 oz cheese", "1 lb beef", "2 dl mjölk", "salt"].map(to)).toEqual(["4¾ dl flour", "½ dl sugar", "2 msk oil", "225 g cheese", "450 g beef", "2 dl mjölk", "salt"]);
   });
   it("tells when a thing is written in another measure than usual", () => {
     const usual = usualUnits([tomato, tomato, stew]);
@@ -147,7 +171,7 @@ describe("two weeks and their shops", () => {
   it("puts a staple that is out on the list, once, and takes the others to be at home", () => {
     const staples = FIRST_PREFS.staples.map((s) => ({ ...s, out: ["smör", "ägg"].includes(s.name) }));
     const got = goods([meal(1, 1, "2027-01-04")], "first", before, { staples });
-    expect(got.filter((x) => /smör|ägg|salt/.test(x))).toEqual(["dry: 2 msk smör", "dry:  ägg"]);
+    expect(got.filter((x) => /smör|ägg|salt/.test(x))).toEqual(["dry:  smör", "dry:  ägg"]);
     expect([isStaple("smör eller margarin", "smör"), isStaple("smördeg", "smör"), isStaple("Olivolja, till stekning", "olja"), isStaple("hönsbuljongtärning", "buljong"), isStaple("rismjöl", "ris"), isStaple("Svenskt Smör från Arla®", "smör")]).toEqual([true, false, true, true, false, true]);
   });
   it("can put back what one list has, and not the other's", () => {

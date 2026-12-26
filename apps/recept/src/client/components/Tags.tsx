@@ -6,6 +6,9 @@ import { cn } from "../ui";
 
 export const colour = (tag: string) => `var(--tag-${tagColour(tag)})`;
 
+/** "#helg, #storkok och #vardag" */
+export const tagNames = (tags: string[]) => new Intl.ListFormat(locale).format(tags.map((x) => `#${x}`));
+
 /** A recipe's tags as text; the names are always there, so nothing hangs on telling the colours apart. */
 export function TagLine({ recipe, className }: { recipe: Pick<Recipe, "tags" | "minutes">; className?: string }) {
   const tags = shownTags(recipe);

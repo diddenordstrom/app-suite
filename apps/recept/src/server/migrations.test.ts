@@ -7,23 +7,36 @@ import { createDb } from "./db";
 import * as schema from "./db/schema";
 import { createKitchen } from "./kitchen";
 
-/** The database as the first release (0000) left it, opened by this version. */
-it("keeps what the first release had, and sets the tags that stand in titles", () => {
+/** A database as the release with the first `n` migrations left it, filled with `sql` and opened by this version. */
+function upgraded(n: number, sql: string, check: (kitchen: ReturnType<typeof createKitchen>) => void) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "recept-"));
   try {
-    fs.cpSync("drizzle", path.join(dir, "first"), { recursive: true });
-    const journal = path.join(dir, "first/meta/_journal.json");
+    fs.cpSync("drizzle", path.join(dir, "old"), { recursive: true });
+    const journal = path.join(dir, "old/meta/_journal.json");
     const all = JSON.parse(fs.readFileSync(journal, "utf8")) as { entries: unknown[] };
-    fs.writeFileSync(journal, JSON.stringify({ ...all, entries: all.entries.slice(0, 1) }));
-    const file = path.join(dir, "app.db");
-    const first = openDb(file, schema, path.join(dir, "first")).$client;
-    const row = (title: string, tags: string) => `insert into recipes (household_id, title, servings, tags, ingredients, steps, created_at, updated_at) values (1, '${title}', 4, '${tags}', '[]', '[]', 1, 1);`;
-    first.exec(`insert into users (id, sub, created_at) values (1, 'a', 1); insert into households (id, invite_code, created_at) values (1, 'x', 1); insert into members (user_id, household_id, joined_at) values (1, 1, 1);
-      ${row("Krämig tomatpasta", "[]")} ${row("Fisksoppa", '["fisk","helg"]')} ${row("Scones", '["kvällsfika"]')} ${row("Toast", '["enkel","ost"]')}`);
-    first.close();
-    const kitchen = createKitchen(createDb(file));
-    expect(kitchen.list(1).map((r) => r.tags)).toEqual([["pasta"], ["fisk", "helg", "soppa"], ["kvällsfika"], ["ost"]]);
-    expect(kitchen.list(1).map((r) => r.difficulty)).toEqual([null, null, null, "easy"]);
-    expect(kitchen.notesOf(1)).toEqual([]);
+    fs.writeFileSync(journal, JSON.stringify({ ...all, entries: all.entries.slice(0, n) }));
+    const file = path.join(dir, "app.db"), old = openDb(file, schema, path.join(dir, "old")).$client;
+    old.exec(sql);
+    old.close();
+    check(createKitchen(createDb(file)));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-});
+}
+const HOME = "insert into users (id, sub, name, created_at) values (1, 'a', 'A', 1); insert into households (id, invite_code, created_at) values (1, 'x', 1); insert into members (user_id, household_id, joined_at) values (1, 1, 1);";
+
+it("keeps recipes, tags, pictures, reviews and weeks when the cookbook becomes everyone's", () => upgraded(5, `${HOME}
+  insert into recipes (id, household_id, title, servings, tags, ingredients, steps, created_at, updated_at) values (1, 1, 'Gryta', 4, '["nödrätt","gryta"]', '[]', '[]', 1, 1);
+  insert into pictures (recipe_id, mime, data, updated_at) values (1, 'image/jpeg', x'ffd8', 5);
+  insert into reviews (recipe_id, user_id, verdict, comment, updated_at) values (1, 1, 'again', 'Gott', 1);
+  insert into meals (household_id, recipe_id, date, servings) values (1, 1, '2026-12-28', 4);`, (kitchen) => {
+  expect(kitchen.list(1)).toMatchObject([{ mine: true, title: "Gryta", tags: ["nödrätt", "gryta"], picture: 5, reviews: [{ verdict: "again", comment: "Gott" }] }]);
+  expect(kitchen.picture(1).data).toEqual(Buffer.from([0xff, 0xd8]));
+  expect(kitchen.mealsOf(1)).toMatchObject([{ recipeId: 1, date: "2026-12-28" }]);
+}));
+
+const row = (title: string, tags: string) => `insert into recipes (household_id, title, servings, tags, ingredients, steps, created_at, updated_at) values (1, '${title}', 4, '${tags}', '[]', '[]', 1, 1);`;
+it("keeps what the first release had, and sets the tags that stand in titles", () => upgraded(1, `${HOME}
+  ${row("Krämig tomatpasta", "[]")} ${row("Fisksoppa", '["fisk","helg"]')} ${row("Scones", '["kvällsfika"]')} ${row("Toast", '["enkel","ost"]')}`, (kitchen) => {
+  expect(kitchen.list(1).map((r) => r.tags)).toEqual([["pasta"], ["fisk", "helg", "soppa"], ["kvällsfika"], ["ost"]]);
+  expect(kitchen.list(1).map((r) => r.difficulty)).toEqual([null, null, null, "easy"]);
+  expect(kitchen.notesOf(1)).toEqual([]);
+}));

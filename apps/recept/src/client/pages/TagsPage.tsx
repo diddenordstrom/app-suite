@@ -43,7 +43,7 @@ function TagDialog({ tag, count, all, onClose }: { tag: string; count: number; a
   const save = () => { if (!to || to === QUICK) setError(t("edit.badTag")); else if (to === tag) onClose(); else void run(to); };
   return (
     <Dialog open onClose={onClose} title={`#${tag}`}>
-      {STEERS.includes(tag) && <p className="mb-3 text-[0.95rem] text-muted-foreground text-pretty">{t("tags.steers")}</p>}
+      <p className="mb-3 text-[0.95rem] text-muted-foreground text-pretty">{t(STEERS.includes(tag) ? "tags.steers" : "tags.shared")}</p>
       {removing ? (
         <><p className="mb-4 text-pretty">{tn("tags.confirm", count, { tag })}</p><button type="button" disabled={busy} className={inkButton} onClick={() => void run(null)}>{t("tags.remove")}</button></>
       ) : (

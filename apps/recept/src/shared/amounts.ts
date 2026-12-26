@@ -7,11 +7,11 @@ const SPELLINGS: Record<string, string[]> = {
   krm: ["krm", "kryddmått"], tsk: ["tsk", "tesked", "teskedar", "tsp", "teaspoon", "teaspoons"], msk: ["msk", "matsked", "matskedar", "tbsp", "tablespoon", "tablespoons"],
   "": ["st", "st.", "styck", "stycken"],
   burk: ["burk", "burkar", "can", "cans", "tin", "tins"], paket: ["paket", "pkt", "pkt.", "förp", "förp.", "förpackning", "förpackningar"], påse: ["påse", "påsar"],
-  klyfta: ["klyfta", "klyftor", "clove", "cloves"], kruka: ["kruka", "krukor"], knippe: ["knippe", "knippen", "bunch"], bit: ["bit", "bitar"],
+  klyfta: ["klyfta", "klyftor", "clove", "cloves"], kruka: ["kruka", "krukor"], ask: ["ask", "askar"], port: ["port", "port.", "portion", "portioner"], knippe: ["knippe", "knippen", "bunch"], bit: ["bit", "bitar"],
   kvist: ["kvist", "kvistar"], skiva: ["skiva", "skivor", "slice", "slices"], näve: ["näve", "nävar", "handful"], nypa: ["nypa", "nypor", "pinch"], cup: ["cup", "cups"], oz: ["oz"], lb: ["lb", "lbs"],
 };
 const UNIT = new Map(Object.entries(SPELLINGS).flatMap(([unit, ways]) => ways.map((w) => [w, unit] as const)));
-const MANY: Record<string, string> = { burk: "burkar", påse: "påsar", klyfta: "klyftor", kruka: "krukor", knippe: "knippen", bit: "bitar", kvist: "kvistar", skiva: "skivor", näve: "nävar", nypa: "nypor", cup: "cups" };
+const MANY: Record<string, string> = { burk: "burkar", påse: "påsar", klyfta: "klyftor", kruka: "krukor", ask: "askar", knippe: "knippen", bit: "bitar", kvist: "kvistar", skiva: "skivor", näve: "nävar", nypa: "nypor", cup: "cups" };
 
 /** Measures of the same kind are added in one of them: 1 kg and 500 g is 1.5 kg. */
 const BASE: Record<string, { unit: string; times: number }> = {
@@ -72,6 +72,18 @@ export function parseIngredient(line: string): Ingredient | null {
   const unit = UNIT.get(first.toLocaleLowerCase("sv"));
   if (unit !== undefined && rest.length) return { amount, unit, name: rest.join(" "), step: null };
   return { amount, unit: "", name: m[3], step: null };
+}
+
+/** American measures in ours, rounded to what one can measure up: a cup is 2.4 dl. */
+const FOREIGN: Record<string, { unit: string; times: number; to: number }> = { cup: { unit: "dl", times: 2.4, to: 0.25 }, oz: { unit: "g", times: 28.35, to: 5 }, lb: { unit: "g", times: 453.6, to: 10 } };
+export const isForeign = (i: Pick<Ingredient, "amount" | "unit">): boolean => i.amount !== null && i.unit in FOREIGN;
+export function toMetric<T extends Pick<Ingredient, "amount" | "unit">>(i: T): T {
+  const f = FOREIGN[i.unit];
+  if (!f || i.amount === null) return i;
+  const n = i.amount * f.times;
+  // A quarter of a cup is more than half a dl, and an eighth is spoons.
+  if (f.unit === "dl" && n < 0.5) return { ...i, amount: Math.max(1, Math.round(n / 0.15)), unit: "msk" };
+  return { ...i, amount: Math.max(f.to, Math.round(n / f.to) * f.to), unit: f.unit };
 }
 
 /** The line that parseIngredient reads back as the same thing. */

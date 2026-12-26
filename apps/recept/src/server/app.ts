@@ -16,7 +16,7 @@ import { createGuests } from "./guest";
 import { ApiError, bad } from "./http";
 import { readDay, readId, readNote, readObject, readRecipe, readReview, readServings, readText, readTrip, readUrl } from "./input";
 import { createIca, fullNumber, type Ica } from "./ica";
-import { createKitchen } from "./kitchen";
+import { createKitchen, type Who } from "./kitchen";
 import { createKvitt, type Kvitt } from "./kvitt";
 import { type Get, getPicture, pictureType, readLink } from "./link";
 import { createReminder } from "./reminder";
@@ -65,29 +65,31 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   });
   api.delete("/guest", (c) => { guests.leave(c); return c.json({ ok: true }); });
 
-  const authed = new Hono<AuthEnv & { Variables: { hid: number; guest: boolean } }>();
+  const authed = new Hono<AuthEnv & { Variables: { hid: number; guest: boolean; who: Who } }>();
   authed.use("*", async (c, next) => {
     const user = await auth.currentUser(c), guest = user ? null : await guests.current(c);
     const u = user ?? guest;
     if (!u) return c.json({ error: "unauthorized" }, 401);
     c.set("user", u);
     c.set("guest", !!guest);
-    c.set("hid", kitchen.householdOf(u.id));
+    const hid = kitchen.householdOf(u.id);
+    c.set("hid", hid);
+    c.set("who", { hid, guest: !!guest, admin: !!user && (await auth.isAdmin(c, user)) });
     await next();
   });
-  /** Who is in the household, Kvitt and Claude: those take an account. A guest can do everything with recipes and weeks. */
+  /** Who is in the household, Kvitt, Claude and the tags that every household has: those take an account. A guest can do everything with weeks and with the recipes of their household. */
   const account = createMiddleware<AuthEnv & { Variables: { guest: boolean } }>(async (c, next) => { if (c.get("guest")) throw new ApiError(403, "sign in to do this"); await next(); });
-  for (const path of ["/kvitt", "/ica/*", "/household/invite", "/household/members/*", "/join/*", "/mcp/*"]) authed.use(path, account);
+  for (const path of ["/tags", "/kvitt", "/ica/*", "/household/invite", "/household/members/*", "/join/*", "/mcp/*"]) authed.use(path, account);
   authed.use("*", async (c, next) => (c.req.path.endsWith("/picture") ? tooLarge(MAX_PICTURE_BYTES) : tooLarge(512 * 1024))(c, next));
 
   authed.get("/state", (c) => {
-    const hid = c.get("hid");
-    return c.json({ me: c.get("user").id, members: kitchen.membersOf(hid), recipes: kitchen.list(hid), meals: kitchen.mealsOf(hid), notes: kitchen.notesOf(hid), periods: kitchen.periodsOf(hid), prefs: kitchen.prefsOf(hid), kvitt: kvitt.on && !c.get("guest"), ica: !ica.on || c.get("guest") ? "off" : ica.connected(c.get("user").id) ? "connected" : "possible" } satisfies State);
+    const { hid, guest, admin } = c.get("who");
+    return c.json({ me: c.get("user").id, rights: { guest, admin }, members: kitchen.membersOf(hid), recipes: kitchen.list(hid), meals: kitchen.mealsOf(hid), notes: kitchen.notesOf(hid), periods: kitchen.periodsOf(hid), prefs: kitchen.prefsOf(hid), kvitt: kvitt.on && !c.get("guest"), ica: !ica.on || c.get("guest") ? "off" : ica.connected(c.get("user").id) ? "connected" : "possible" } satisfies State);
   });
 
   authed.get("/export", (c) => {
     const hid = c.get("hid");
-    return c.body(zipStream(exportFiles(kitchen.list(hid), kitchen.mealsOf(hid), kitchen.membersOf(hid), day(), (id) => kitchen.picture(hid, id))), 200, {
+    return c.body(zipStream(exportFiles(kitchen.list(hid), kitchen.mealsOf(hid), kitchen.membersOf(hid), day(), kitchen.picture)), 200, {
       "content-type": "application/zip", "content-disposition": `attachment; filename="recept-${day()}.zip"`, "cache-control": "no-store",
     });
   });
@@ -102,15 +104,15 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
     const [id] = kitchen.add(c.get("hid"), [readRecipe(b)]);
     // A recipe without its picture is better than none.
     const p = imageUrl ? await getPicture(imageUrl, fetchPage) : null;
-    if (p) kitchen.setPicture(c.get("hid"), id!, p);
+    if (p) kitchen.setPicture(c.get("who"), id!, p);
     return c.json({ id });
   });
   authed.put("/recipes/:id", async (c) => {
     const id = readId(c.req.param("id"));
-    kitchen.update(c.get("hid"), id, readRecipe(await body(c), kitchen.recipe(c.get("hid"), id)));
+    kitchen.update(c.get("who"), id, readRecipe(await body(c), kitchen.recipe(c.get("hid"), id)));
     return c.json({ id });
   });
-  authed.delete("/recipes/:id", (c) => { kitchen.remove(c.get("hid"), readId(c.req.param("id"))); return c.json({ ok: true }); });
+  authed.delete("/recipes/:id", (c) => { kitchen.remove(c.get("who"), readId(c.req.param("id")), day()); return c.json({ ok: true }); });
   authed.post("/tags", async (c) => {
     const b = await body(c), tag = (v: unknown) => (typeof v === "string" ? parseTag(v) : null), from = tag(b.from), to = tag(b.to);
     if (!from || (b.to !== null && !to) || from === QUICK || to === QUICK) throw bad("not a tag");
@@ -119,7 +121,7 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   authed.put("/recipes/:id/review", async (c) => { kitchen.review(c.get("hid"), readId(c.req.param("id")), c.get("user").id, readReview(await body(c))); return c.json({ ok: true }); });
 
   authed.get("/recipes/:id/picture", (c) => {
-    const p = kitchen.picture(c.get("hid"), readId(c.req.param("id")));
+    const p = kitchen.picture(readId(c.req.param("id")));
     // The address has the picture's version in it (Recipe.picture).
     return c.body(new Uint8Array(p.data), 200, { "content-type": p.mime, "cache-control": "private, max-age=31536000, immutable", "x-content-type-options": "nosniff" });
   });
@@ -127,10 +129,10 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
     const data = Buffer.from(await c.req.arrayBuffer());
     const mime = pictureType(data);
     if (!mime) throw bad("not a picture");
-    kitchen.setPicture(c.get("hid"), readId(c.req.param("id")), { mime, data });
+    kitchen.setPicture(c.get("who"), readId(c.req.param("id")), { mime, data });
     return c.json({ ok: true });
   });
-  authed.delete("/recipes/:id/picture", (c) => { kitchen.setPicture(c.get("hid"), readId(c.req.param("id")), null); return c.json({ ok: true }); });
+  authed.delete("/recipes/:id/picture", (c) => { kitchen.setPicture(c.get("who"), readId(c.req.param("id")), null); return c.json({ ok: true }); });
 
   authed.post("/meals", async (c) => {
     const b = await body(c);

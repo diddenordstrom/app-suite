@@ -79,10 +79,10 @@ export function SettingsPage({ state }: { state: State }) {
         <Link to="/handla/basvaror?fran=installningar" className={textButton}>{t("staples.open")}</Link>
       </Section>
       <Section title={t("thaw.title")}><ReminderPart /></Section>
-      <Section title={t("edit.tags")}>
+      {!state.rights.guest && <Section title={t("edit.tags")}>
         <p className="text-muted-foreground text-pretty">{t("tags.lead")}</p>
         <Link to="/installningar/taggar" className={textButton}>{t("tags.open")}</Link>
-      </Section>
+      </Section>}
       {mcp?.url && (
         <Section title={t("settings.mcp")}>
           <p className="text-muted-foreground text-pretty">{t("settings.mcpText")}</p>

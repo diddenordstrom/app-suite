@@ -27,10 +27,11 @@ const icaSend = vi.fn<Ica["send"]>(), connect = vi.fn<Ica["connect"]>();
 const ica: Ica = { on: true, connected: (id) => id === 1, connect, disconnect: () => {}, send: icaSend };
 
 /** A signed-in person with a session of their own. */
-async function person(sub: string) {
+async function person(sub: string, groups?: string[]) {
   const u = db.insert(users).values({ sub, name: sub, createdAt: 1 }).returning().get();
   db.insert(sessions).values({ id: `sid-${sub}`, userId: u.id, expiresAt: Date.now() + 1e8 }).run();
-  const cookie = (await serializeSigned("sid", `sid-${sub}`, SECRET)).split(";")[0]!;
+  const signed = async (name: string, value: string) => (await serializeSigned(name, value, SECRET)).split(";")[0]!;
+  const cookie = [await signed("sid", `sid-${sub}`), ...(groups ? [await signed("grp", JSON.stringify({ sub, groups }))] : [])].join("; ");
   const call = async (method: string, path: string, body?: unknown) => {
     const raw = body instanceof Uint8Array;
     const r = await app.request(`/api${path}`, { method, headers: { cookie, ...(body !== undefined && !raw && { "content-type": "application/json" }) }, body: raw ? new Blob([new Uint8Array(body)]) : body === undefined ? undefined : JSON.stringify(body) });
@@ -70,13 +71,42 @@ describe("recipes", () => {
   it.each([{ title: " " }, { servings: 0 }, { ingredients: [{ name: "x", step: 9 }] }, { ingredients: [{ name: "x", amount: -1 }] }, { tags: ["a,b"] }, { sourceUrl: "javascript:alert(1)" }, { steps: "Koka" }, { minutes: 1.5 }, { difficulty: "enkel" }])("are refused with %j", async (wrong) => {
     expect((await anna.call("POST", "/recipes", { ...soup, ...wrong })).status).toBe(400);
   });
-  it("are out of reach for another household", async () => {
+  it("are everyone's to read, correct and plan, but not to remove", async () => {
     const id = await add(anna);
     await anna.call("PUT", `/recipes/${id}/picture`, JPEG);
+    expect((await bo.state()).recipes).toMatchObject([{ id, mine: false, title: "Tomatsoppa" }]);
+    expect((await bo.call("GET", `/recipes/${id}/picture`)).status).toBe(200);
+    expect((await bo.call("PUT", `/recipes/${id}`, { title: "Tomatsoppa med grädde" })).status).toBe(200);
+    expect((await anna.state()).recipes).toMatchObject([{ mine: true, title: "Tomatsoppa med grädde" }]);
+    expect((await bo.call("DELETE", `/recipes/${id}`)).status).toBe(403);
+    expect((await bo.call("POST", "/meals", { recipeId: id, date: "2026-12-26", servings: 4 })).status).toBe(200);
+    expect(await anna.call("DELETE", `/recipes/${id}`)).toMatchObject({ status: 409, body: { error: "planned by another household" } });
+    expect((await anna.state()).recipes).toHaveLength(1);
+    await bo.call("DELETE", `/meals/${(await bo.state()).meals[0]!.id}`);
+    await bo.call("POST", "/meals", { recipeId: id, date: "2026-12-25", servings: 4 });
+    expect((await anna.call("DELETE", `/recipes/${id}`)).status).toBe(200);
+  });
+  it("can all be removed by an admin, also when planned", async () => {
+    const id = await add(anna), root = await person("root", ["admin"]), other = await person("other", ["users"]);
+    await bo.call("POST", "/meals", { recipeId: id, date: "2026-12-28", servings: 4 });
+    expect([(await root.state()).rights, (await other.state()).rights]).toEqual([{ guest: false, admin: true }, { guest: false, admin: false }]);
+    expect((await other.call("DELETE", `/recipes/${id}`)).status).toBe(403);
+    expect((await root.call("DELETE", `/recipes/${id}`)).status).toBe(200);
+    expect(await bo.state()).toMatchObject({ recipes: [], meals: [] });
+  });
+  it("leave weeks, reviews, notes and settings within the household", async () => {
+    const id = await add(anna);
     const { body } = await anna.call("POST", "/meals", { recipeId: id, date: "2026-12-28", servings: 4 });
-    expect((await bo.state()).recipes).toEqual([]);
-    for (const [m, path, b] of [["PUT", `/recipes/${id}`, soup], ["DELETE", `/recipes/${id}`], ["GET", `/recipes/${id}/picture`], ["PUT", `/recipes/${id}/picture`, JPEG], ["PUT", `/recipes/${id}/review`, { verdict: "ok" }], ["POST", "/meals", { recipeId: id, date: "2026-12-28", servings: 4 }], ["DELETE", `/meals/${String(body!.id)}`]] as const) expect((await bo.call(m, path, b)).status, `${m} ${path}`).toBe(404);
+    await anna.call("PUT", `/recipes/${id}/review`, { verdict: "no", comment: "Trist" });
+    await anna.call("PUT", "/days/2026-12-30", { kind: "out" });
+    await anna.call("PUT", "/prefs", { people: 7, lunches: false });
+    const s = await bo.state();
+    expect(s).toMatchObject({ recipes: [{ reviews: [] }], meals: [], notes: [], periods: [] });
+    expect([s.prefs.people, s.members.map((m) => m.name)]).toEqual([2, ["bo"]]);
+    expect((await bo.call("DELETE", `/meals/${String(body!.id)}`)).status).toBe(404);
     expect((await bo.call("POST", "/kvitt", { start: "2026-12-27", trip: "all", mealIds: [body!.id], skip: [], householdId: 7, title: "x" })).status).toBe(409);
+    await bo.call("PUT", `/recipes/${id}/review`, { verdict: "again" });
+    expect((await anna.state()).recipes[0]!.reviews).toEqual([{ userId: anna.id, verdict: "no", comment: "Trist" }]);
   });
   it("have a picture, and only a picture", async () => {
     const id = await add(anna);
@@ -99,10 +129,10 @@ describe("recipes", () => {
 });
 
 describe("the export", () => {
-  it("has every recipe of the household and no other, in a form a cookbook reads back", async () => {
+  it("has every recipe, with only the household's own reviews, in a form a cookbook reads back", async () => {
     const id = await add(anna, { ...soup, title: "Soppa/../<b>", minutes: 75, sourceUrl: "https://mat.example/x" });
     await add(anna, { ...soup, title: "soppab" });
-    await add(bo, { ...soup, title: "Hemlig" });
+    await bo.call("PUT", `/recipes/${id}/review`, { verdict: "no", comment: "Hemlig" });
     await anna.call("PUT", `/recipes/${id}/picture`, JPEG);
     await anna.call("PUT", `/recipes/${id}/review`, { verdict: "again", comment: "Mer lime" });
     await anna.call("POST", "/meals", { recipeId: id, date: "2026-12-01", servings: 4 });
@@ -138,14 +168,28 @@ describe("a household", () => {
     await anna.call("PUT", `/recipes/${id}/review`, {});
     expect((await anna.state()).recipes[0]!.reviews).toHaveLength(1);
   });
-  it("keeps its recipes when someone leaves", async () => {
+  it("is joined with one's own tags, but has the word itself", async () => {
+    const [a, b, c] = [await add(anna), await add(bo), await add(bo)];
+    await bo.call("PUT", `/recipes/${a}`, { tags: ["soppa", "helg"] });
+    await anna.call("PUT", `/recipes/${b}`, { tags: ["soppa", "storkok"] });
+    const eva = await person("eva"), third = await add(eva);
+    await bo.call("PUT", `/recipes/${third}`, { tags: ["soppa", "vardag"] });
+    await bo.call("POST", `/join/${await code(anna)}`);
+    const tags = async (p: Person) => Object.fromEntries((await p.state()).recipes.map((r) => [r.id, r.tags]));
+    expect(await tags(anna)).toEqual({ [a]: ["soppa"], [b]: ["soppa", "storkok"], [c]: ["soppa"], [third]: ["soppa", "vardag"] });
+    expect((await bo.state()).recipes.map((r) => r.mine)).toEqual([true, true, true, false]);
+    await anna.call("PUT", `/recipes/${b}`, { tags: ["soppa"] });
+    expect((await tags(bo))[b]).toEqual(["soppa"]);
+  });
+  it("keeps what it added when someone leaves", async () => {
     const id = await add(anna);
     const invite = await code(anna);
     await bo.call("POST", `/join/${invite}`);
     await bo.call("PUT", `/recipes/${id}/review`, { verdict: "no" });
     await bo.call("DELETE", `/household/members/${bo.id}`);
-    expect((await bo.state()).recipes).toEqual([]);
-    expect((await anna.state()).recipes[0]!.reviews).toEqual([]);
+    // What one thinks of a dish comes along.
+    expect((await bo.state()).recipes).toMatchObject([{ mine: false, reviews: [{ verdict: "no" }] }]);
+    expect((await anna.state()).recipes).toMatchObject([{ mine: true, reviews: [] }]);
     expect((await anna.call("DELETE", `/household/members/${anna.id}`)).status).toBe(409);
     expect((await anna.call("DELETE", `/household/members/${bo.id}`)).status).toBe(404);
   });
@@ -178,6 +222,13 @@ describe("a guest", () => {
     expect(s.members.map((m) => [m.name, m.guest])).toEqual([["anna", false], ["Eva", true]]);
     expect(s.recipes[0]!.reviews).toMatchObject([{ userId: s.members[1]!.id, verdict: "again" }]);
     expect(s.meals).toHaveLength(1);
+  });
+  it("changes only what the household has added", async () => {
+    const own = await add(anna), other = await add(bo), eva = phone();
+    await eva.call("POST", `/guest/${await link(anna)}`, { name: "Eva" });
+    expect(await eva.state()).toMatchObject({ rights: { guest: true, admin: false }, recipes: [{ mine: true }, { mine: false }] });
+    for (const [m, path, body] of [["PUT", `/recipes/${other}`, soup], ["DELETE", `/recipes/${other}`], ["DELETE", `/recipes/${other}/picture`], ["POST", "/tags", { from: "soppa", to: null }]] as const) expect((await eva.call(m, path, body)).status, `${m} ${path}`).toBe(403);
+    for (const [m, path, body] of [["PUT", `/recipes/${other}/review`, { verdict: "ok" }], ["POST", "/meals", { recipeId: other, date: "2026-12-28", servings: 2 }], ["PUT", `/recipes/${own}`, soup], ["DELETE", `/recipes/${own}`]] as const) expect((await eva.call(m, path, body)).status, `${m} ${path}`).toBe(200);
   });
   it("is out when the link is changed, and the same person again by the new one", async () => {
     const eva = phone();
@@ -332,11 +383,13 @@ describe("mcp", () => {
     await tool("unplan_meal", { id: planned.id });
     expect((await tool("get_meals")).meals).toEqual([]);
   });
-  it("reaches only the user's own household", async () => {
+  it("reaches everyone's recipes, and only the user's own household otherwise", async () => {
     const id = await add(bo);
-    expect(await tool("search_recipes")).toEqual({ found: 0, recipes: [] });
-    expect(await tool("get_recipe", { id })).toBe("there is no such recipe");
-    expect(await tool("update_recipe", { id, title: "Mitt" })).toBe("there is no such recipe");
+    await bo.call("PUT", `/recipes/${id}/review`, { verdict: "again", comment: "Hemlig" });
+    await bo.call("POST", "/meals", { recipeId: id, date: "2026-12-20", servings: 2 });
+    expect(await tool("search_recipes")).toMatchObject({ found: 1, recipes: [{ id, cooked: 0, reviews: [] }] });
+    expect(await tool("update_recipe", { id, title: "Vår" })).toMatchObject({ title: "Vår" });
+    expect((await tool("get_meals", { from: "2026-12-01" })).meals).toEqual([]);
   });
   it("is gone when turned off", async () => {
     app = createApp(db, { ...config, mcpEnabled: false }, { now });
@@ -432,11 +485,41 @@ describe("two weeks", () => {
 it("gives a tag another name in every recipe, joins two, and takes one away", async () => {
   const tags = async (p: Person) => (await p.state()).recipes.map((r) => r.tags);
   await add(anna, { ...soup, tags: ["soppa", "mustig"] }); await add(anna, { ...soup, tags: ["mustig"] }); await add(bo, { ...soup, tags: ["mustig"] });
-  expect((await anna.call("POST", "/tags", { from: "mustig", to: "#Gryta" })).body).toEqual({ changed: 2 });
-  expect([await tags(anna), await tags(bo)]).toEqual([[["soppa", "gryta"], ["gryta"]], [["mustig"]]]);
+  expect((await anna.call("POST", "/tags", { from: "mustig", to: "#Gryta" })).body).toEqual({ changed: 3 });
+  expect(await tags(bo)).toEqual([["soppa", "gryta"], ["gryta"], ["gryta"]]);
   await anna.call("POST", "/tags", { from: "gryta", to: "soppa" });
-  expect(await tags(anna)).toEqual([["soppa"], ["soppa"]]);
+  expect(await tags(anna)).toEqual([["soppa"], ["soppa"], ["soppa"]]);
   await anna.call("POST", "/tags", { from: "soppa", to: null });
-  expect(await tags(anna)).toEqual([[], []]);
+  expect(await tags(anna)).toEqual([[], [], []]);
   for (const wrong of [{ from: "soppa", to: "a,b" }, { from: "snabb", to: "x" }, { from: "soppa", to: "snabb" }, { from: "soppa" }]) expect((await anna.call("POST", "/tags", wrong)).status).toBe(400);
+});
+
+describe("the tags the plan goes by", () => {
+  const tags = async (p: Person) => (await p.state()).recipes.map((r) => r.tags);
+  it("are each household's own, from those of the one that added the recipe", async () => {
+    const id = await add(anna, { ...soup, tags: ["soppa", "nödrätt"] });
+    expect(await tags(bo)).toEqual([["soppa", "nödrätt"]]);
+    // A change to something else is no word about the tags.
+    await bo.call("PUT", `/recipes/${id}`, { ...soup, title: "Soppa", tags: ["soppa", "nödrätt"] });
+    await anna.call("PUT", `/recipes/${id}`, { tags: ["soppa", "nödrätt", "vardag"] });
+    expect(await tags(bo)).toEqual([["soppa", "nödrätt", "vardag"]]);
+    await bo.call("PUT", `/recipes/${id}`, { tags: ["soppa", "grekisk", "storkok"] });
+    expect([await tags(anna), await tags(bo)]).toEqual([[["soppa", "grekisk", "nödrätt", "vardag"]], [["soppa", "grekisk", "storkok"]]]);
+    await anna.call("PUT", `/recipes/${id}`, { tags: ["grekisk", "färskt"] });
+    expect(await tags(bo)).toEqual([["grekisk", "storkok"]]);
+    await bo.call("PUT", `/recipes/${id}`, { tags: ["grekisk"] });
+    expect([await tags(anna), await tags(bo)]).toEqual([[["grekisk", "färskt"]], [["grekisk"]]]);
+  });
+  it("are renamed and removed for the household alone", async () => {
+    await add(anna, { ...soup, tags: ["helg"] });
+    expect((await bo.call("POST", "/tags", { from: "helg", to: "vardag" })).body).toEqual({ changed: 1 });
+    expect([await tags(anna), await tags(bo)]).toEqual([[["helg"]], [["vardag"]]]);
+    await bo.call("POST", "/tags", { from: "vardag", to: null });
+    expect([await tags(anna), await tags(bo)]).toEqual([[["helg"]], [[]]]);
+  });
+  it("are never in the way of a full set of the others", async () => {
+    const many = Array.from({ length: 12 }, (_, i) => `tagg${i}`), id = await add(anna, { ...soup, tags: many });
+    expect((await bo.call("PUT", `/recipes/${id}`, { tags: [...many, "helg"] })).status).toBe(200);
+    expect((await bo.call("PUT", `/recipes/${id}`, { tags: [...many, "en-till"] })).status).toBe(400);
+  });
 });

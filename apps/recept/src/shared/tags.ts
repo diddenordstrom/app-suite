@@ -10,8 +10,10 @@ export const QUICK = "snabb";
 export const WEEKDAY = [QUICK, "vardag"];
 /** Suggested from Friday to Sunday, first then and never else. */
 export const WEEKEND = "helg";
-/** What the plan and "Orkar inte" go by; under another name they do nothing. */
+/** What the plan and "Orkar inte" go by; under another name they do nothing. Each household has its own, the other tags are everyone's. */
 export const STEERS = [EASY, BATCH, FRESH, WEEKEND, "vardag"];
+export const steersIn = (tags: string[]): string[] => tags.filter((t) => STEERS.includes(t));
+export const sharedIn = (tags: string[]): string[] => tags.filter((t) => !STEERS.includes(t));
 export const QUICK_MINUTES = 30;
 export const MAX_TAG = 30;
 /** Colours in ui/tokens.css for the household's own tags: --tag-1 … --tag-9. The suggested ones have theirs by their place, so new ones go last. */
