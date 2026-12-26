@@ -38,7 +38,10 @@ export const moveMeal = (id: number, date: string) => send(`/meals/${id}`, json(
 export const setNote = (date: string, kind: NoteKind | null) => send(`/days/${date}`, json("PUT", { kind }));
 export const removeMeal = (id: number) => send(`/meals/${id}`, { method: "DELETE" });
 export const getKvitt = async () => (await read<{ households: KvittHousehold[] }>("/kvitt")).households;
-export const sendToKvitt = (r: SendRequest) => read<{ sent: number }>("/kvitt", json("POST", r));
+export const sendToIca = (r: SendRequest) => read<{ sent: number }>("/ica/list", json("POST", r));
+export const connectIca = (number: string, pin: string) => send("/ica/account", json("POST", { number, pin }));
+export const disconnectIca = () => send("/ica/account", { method: "DELETE" });
+export const sendToKvitt = (r: SendRequest & { householdId: number }) => read<{ sent: number }>("/kvitt", json("POST", r));
 
 export const EXPORT_URL = "/api/export";
 export const getInvite = async () => (await read<{ inviteUrl: string }>("/household")).inviteUrl;

@@ -90,7 +90,7 @@ function Week({ state, monday }: { state: State; monday: string }) {
                     <div key={m.id} className="flex items-center justify-between gap-2">
                       <Link to={`/recept/${r.id}?port=${m.servings}`} className="min-w-0 flex-1 py-2 focus-visible:outline-2 focus-visible:outline-ring">
                         <span className={dishName}>{r.title}</span>
-                        <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{[r.minutes && t("recipe.minutes", { n: r.minutes }), t("recipe.servings", { n: m.servings }), m.sent && m.date >= now && state.kvitt && t("week.inKvitt")].filter(Boolean).join(", ")}</span>
+                        <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{[r.minutes && t("recipe.minutes", { n: r.minutes }), t("recipe.servings", { n: m.servings }), m.sent && m.date >= now && (state.kvitt || state.ica !== "off") && t("week.sent")].filter(Boolean).join(", ")}</span>
                       </Link>
                       {m.date >= now && <IconAction onClick={() => setMoving(m)} label={t("week.move", { title: r.title })} className="-mr-3 text-muted-foreground"><MoveIcon /></IconAction>}
                       <IconAction onClick={() => remove(m)} label={t("week.remove", { title: r.title })} className="-mr-3 text-muted-foreground"><CloseIcon /></IconAction>
@@ -128,7 +128,7 @@ function Week({ state, monday }: { state: State; monday: string }) {
         )}
         {!offered.length && open.length > 0 && more && <button type="button" className={cn(textButton, "mb-2")} onClick={fill}>{tn("suggest.week", open.length)}</button>}
         {!offered.length && left.length > 0 && <Link to={`/veckan/handla?v=${monday}`} className={inkButton}>{t("week.shop")}</Link>}
-        {!left.length && ahead && state.kvitt && <p className="font-display text-xl leading-7 text-pretty">{t("week.allSent")}</p>}
+        {!left.length && ahead && (state.kvitt || state.ica !== "off") && <p className="font-display text-xl leading-7 text-pretty">{t("week.allSent")}</p>}
       </div>
       <Dialog open={moving !== null} onClose={() => setMoving(null)} title={t("week.moveTo")}>
         {moving && <DayList state={state} from={monday} not={moving.date} busy={busy} onPick={(day) => void move(day)} />}

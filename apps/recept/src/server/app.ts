@@ -4,7 +4,7 @@ import { createMiddleware } from "hono/factory";
 import { createAuth, createMcp, createOAuth, type AuthEnv, zipStream } from "@homelab/server-kit";
 import { type LinkInfo, MAX_GUEST_NAME, MAX_PICTURE_BYTES, type State } from "../shared/api";
 import { countTags } from "../shared/recipes";
-import { shoppingList } from "../shared/shopping";
+import { type Good, shoppingList } from "../shared/shopping";
 import { today } from "../shared/week";
 import type { Config } from "./config";
 import type { Db } from "./db";
@@ -13,14 +13,15 @@ import { exportFiles } from "./export";
 import { createGuests } from "./guest";
 import { ApiError, bad } from "./http";
 import { readDay, readId, readNote, readObject, readRecipe, readReview, readServings, readText, readUrl } from "./input";
+import { createIca, fullNumber, type Ica } from "./ica";
 import { createKitchen } from "./kitchen";
 import { createKvitt, type Kvitt } from "./kvitt";
 import { type Get, getPicture, pictureType, readLink } from "./link";
 import { MCP_ACCESS, MCP_INSTRUCTIONS, mcpTools } from "./mcp";
 
-interface Hooks { now?: () => Date; fetchPage?: Get; kvitt?: Kvitt }
+interface Hooks { now?: () => Date; fetchPage?: Get; kvitt?: Kvitt; ica?: Ica }
 
-export function createApp(db: Db, config: Config, { now = () => new Date(), fetchPage, kvitt = createKvitt(config.kvitt) }: Hooks = {}) {
+export function createApp(db: Db, config: Config, { now = () => new Date(), fetchPage, kvitt = createKvitt(config.kvitt), ica = createIca(db, config) }: Hooks = {}) {
   const kitchen = createKitchen(db);
   const auth = createAuth(db, config, { users, sessions });
   const guests = createGuests(kitchen, config);
@@ -72,12 +73,12 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   });
   /** Who is in the household, Kvitt and Claude: those take an account. A guest can do everything with recipes and weeks. */
   const account = createMiddleware<AuthEnv & { Variables: { guest: boolean } }>(async (c, next) => { if (c.get("guest")) throw new ApiError(403, "sign in to do this"); await next(); });
-  for (const path of ["/kvitt", "/household/invite", "/household/members/*", "/join/*", "/mcp/*"]) authed.use(path, account);
+  for (const path of ["/kvitt", "/ica/*", "/household/invite", "/household/members/*", "/join/*", "/mcp/*"]) authed.use(path, account);
   authed.use("*", async (c, next) => (c.req.path.endsWith("/picture") ? tooLarge(MAX_PICTURE_BYTES) : tooLarge(512 * 1024))(c, next));
 
   authed.get("/state", (c) => {
     const hid = c.get("hid");
-    return c.json({ me: c.get("user").id, members: kitchen.membersOf(hid), recipes: kitchen.list(hid), meals: kitchen.mealsOf(hid), notes: kitchen.notesOf(hid), kvitt: kvitt.on && !c.get("guest") } satisfies State);
+    return c.json({ me: c.get("user").id, members: kitchen.membersOf(hid), recipes: kitchen.list(hid), meals: kitchen.mealsOf(hid), notes: kitchen.notesOf(hid), kvitt: kvitt.on && !c.get("guest"), ica: !ica.on || c.get("guest") ? "off" : ica.connected(c.get("user").id) ? "connected" : "possible" } satisfies State);
   });
 
   authed.get("/export", (c) => {
@@ -133,24 +134,40 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   authed.delete("/meals/:id", (c) => { kitchen.unplan(c.get("hid"), readId(c.req.param("id"))); return c.json({ ok: true }); });
 
   authed.get("/kvitt", async (c) => c.json({ households: kvitt.on ? await kvitt.households(c.get("user").sub) : [] }));
-  authed.post("/kvitt", async (c) => {
-    if (!kvitt.on) throw new ApiError(404, "kvitt is not set up");
-    const b = await body(c);
+  /** The things for the meals, without what is at home, handed to `send`. The meals are marked first, so it is done once. */
+  async function sendGoods(hid: number, b: Record<string, unknown>, send: (title: string, goods: Good[]) => Promise<unknown>): Promise<number> {
     if (!Array.isArray(b.mealIds) || !b.mealIds.length || b.mealIds.length > 100 || !Array.isArray(b.skip)) throw bad("mealIds and skip must be lists");
-    const hid = c.get("hid");
     const ids = [...new Set(b.mealIds.map((id) => readId(id, "mealIds")))];
     const skip = new Set(b.skip);
-    const householdId = readId(b.householdId, "householdId");
     const title = readText(b.title, "title", 100);
     if (!title) throw bad("title is required");
-    const goods = shoppingList(kitchen.mealsOf(hid).filter((m) => ids.includes(m.id)), kitchen.list(hid)).filter((g) => !skip.has(g.key));
+    const goods = shoppingList(kitchen.mealsOf(hid).filter((m) => ids.includes(m.id)), kitchen.list(hid)).filter((g) => !skip.has(g.key)).map((g) => ({ ...g, name: g.name.charAt(0).toLocaleUpperCase("sv") + g.name.slice(1) }));
     if (!kitchen.claim(hid, ids)) throw new ApiError(409, "the week has changed");
-    if (goods.length) {
-      const items = goods.map((g) => ({ text: g.name.charAt(0).toLocaleUpperCase("sv") + g.name.slice(1), quantity: g.amount || null, note: g.dishes.join(", ").slice(0, 300) }));
-      try { await kvitt.send(c.get("user").sub, householdId, title, items); } catch (err) { kitchen.release(hid, ids); throw err; }
-    }
-    return c.json({ sent: goods.length });
+    if (goods.length) try { await send(title, goods); } catch (err) { kitchen.release(hid, ids); throw err; }
+    return goods.length;
+  }
+  authed.post("/kvitt", async (c) => {
+    if (!kvitt.on) throw new ApiError(404, "kvitt is not set up");
+    const b = await body(c), householdId = readId(b.householdId, "householdId");
+    return c.json({ sent: await sendGoods(c.get("hid"), b, (title, goods) => kvitt.send(c.get("user").sub, householdId, title, goods.map((g) => ({ text: g.name, quantity: g.amount || null, note: g.dishes.join(", ").slice(0, 300) })))) });
   });
+
+  authed.use("/ica/*", async (_c, next) => { if (!ica.on) throw new ApiError(404, "ica is not set up"); await next(); });
+  /** When each user last tried: ICA locks an account after too many wrong PINs. */
+  const tried = new Map<number, number[]>();
+  authed.post("/ica/account", async (c) => {
+    const b = await body(c), userId = c.get("user").id, at = Date.now();
+    const number = typeof b.number === "string" ? fullNumber(b.number) : null;
+    if (!number || typeof b.pin !== "string" || !b.pin || b.pin.length > 100) throw bad("ica number");
+    const recent = (tried.get(userId) ?? []).filter((x) => at - x < 3600_000);
+    if (recent.length >= 3) throw new ApiError(409, "ica too many tries");
+    tried.set(userId, [...recent, at]);
+    await ica.connect(userId, number, b.pin);
+    tried.delete(userId);
+    return c.json({ ok: true });
+  });
+  authed.delete("/ica/account", (c) => { ica.disconnect(c.get("user").id); return c.json({ ok: true }); });
+  authed.post("/ica/list", async (c) => c.json({ sent: await sendGoods(c.get("hid"), await body(c), (title, goods) => ica.send(c.get("user").id, title, goods.map((g) => ({ text: `${g.name} ${g.amount}`.trim() })))) }));
 
   const inviteUrl = (code: string) => `${config.publicUrl}/ga-med/${code}`;
   authed.get("/household", (c) => c.json({ inviteUrl: inviteUrl(kitchen.inviteCode(c.get("hid"))) }));

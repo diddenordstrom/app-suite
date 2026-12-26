@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-26 · decision · Recept: the shopping can go to ICA ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: recipes can be taken along ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: a timer in the steps, and a draw for those without ideas ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · note · Allow did nothing in Chrome when connecting Claude ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-25 · decision · Notis: a lock with Face ID ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: the heap as lines, by time ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: one way in, and lists that are only views ([log/2026-12.md](log/2026-12.md))
-- 2026-12-25 · decision · Notis: things to talk about ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

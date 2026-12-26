@@ -190,6 +190,8 @@ services:
       # The week's shopping goes to Kvitt straight between the containers, with a key only the two have.
       KVITT_URL: http://kvitt:3000
       KVITT_KEY: ${RECEPT_KVITT_KEY:-}
+      # Lets a user send the shopping to a list at ICA (docs/decisions/recept.md); empty = off.
+      ICA_APP_SECRET: ${RECEPT_ICA_APP_SECRET:-}
 
   # Swedish speech to text for Notis (services/transcribe). About 0.8 GB while it writes down a memo and next to
   # nothing in between. The limit makes it, and not another app, the one that stops if the memory runs out.

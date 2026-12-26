@@ -6,6 +6,7 @@ import { loadConfig } from "./config";
 import { createDb, type Db } from "./db";
 import { oauthClients, oauthTokens, sessions, users } from "./db/schema";
 import { ApiError } from "./http";
+import type { Ica } from "./ica";
 import type { Kvitt } from "./kvitt";
 import { type Get, recipeIn } from "./link";
 import { serializeSigned } from "hono/utils/cookie";
@@ -20,6 +21,9 @@ let app: ReturnType<typeof createApp>;
 const send = vi.fn<Kvitt["send"]>();
 const fetchPage = vi.fn<Get>();
 const kvitt: Kvitt = { on: true, households: async (sub) => (sub === "anna" ? [{ id: 7, name: "Hemma" }] : []), send };
+
+const icaSend = vi.fn<Ica["send"]>(), connect = vi.fn<Ica["connect"]>();
+const ica: Ica = { on: true, connected: (id) => id === 1, connect, disconnect: () => {}, send: icaSend };
 
 /** A signed-in person with a session of their own. */
 async function person(sub: string) {
@@ -42,7 +46,8 @@ beforeEach(async () => {
   db = createDb(":memory:");
   send.mockReset().mockResolvedValue({ listId: 1 });
   fetchPage.mockReset().mockRejectedValue(new ApiError(424, "unreachable"));
-  app = createApp(db, config, { now, kvitt, fetchPage });
+  icaSend.mockReset().mockResolvedValue(); connect.mockReset().mockRejectedValue(new ApiError(400, "ica refused"));
+  app = createApp(db, config, { now, kvitt, fetchPage, ica });
   [anna, bo] = [await person("anna"), await person("bo")];
 });
 
@@ -105,7 +110,7 @@ describe("the export", () => {
     const text = Buffer.from(await r.arrayBuffer()).toString("utf8");
     expect([...new Set(text.match(/[\w ]+\/(?:recipe\.json|full\.jpg)/g))]).toEqual(["Soppab/recipe.json", "Soppab/full.jpg", "soppab 2/recipe.json"]);
     expect(text).not.toContain("Hemlig");
-    const first = JSON.parse(text.slice(text.indexOf("{"), text.indexOf("\n}") + 2)) as Record<string, unknown>;
+    const first = JSON.parse(text.slice(text.indexOf('{\n  "@context"'), text.indexOf("\n}") + 2)) as Record<string, unknown>;
     expect(first).toMatchObject({ "@type": "Recipe", totalTime: "PT1H15M", recipeYield: 4, recipeIngredient: ["2 dl grädde", "salt"], recipeInstructions: ["Hacka.", "Koka."], recept: { cookedOn: ["2026-12-01"], reviews: [{ by: "anna", verdict: "again", comment: "Mer lime" }] } });
     expect(recipeIn(`<script type="application/ld+json">${JSON.stringify(first)}</script>`, "https://a.example/")).toMatchObject({ minutes: 75, servings: 4, steps: ["Hacka.", "Koka."] });
     expect((await app.request("/api/export")).status).toBe(401);
@@ -186,8 +191,8 @@ describe("a guest", () => {
   it("can't touch the household, Kvitt or Claude, and shows Kvitt as off", async () => {
     const eva = phone();
     await eva.call("POST", `/guest/${await link(anna)}`, { name: "Eva" });
-    expect((await eva.state()).kvitt).toBe(false);
-    for (const [m, path] of [["GET", "/kvitt"], ["POST", "/kvitt"], ["POST", "/household/invite"], ["DELETE", `/household/members/${anna.id}`], ["POST", `/join/${await link(bo)}`], ["GET", "/mcp/connections"]] as const) expect((await eva.call(m, path, m === "GET" ? undefined : {})).status, path).toBe(403);
+    expect(await eva.state()).toMatchObject({ kvitt: false, ica: "off" });
+    for (const [m, path] of [["GET", "/kvitt"], ["POST", "/kvitt"], ["POST", "/ica/account"], ["POST", "/ica/list"], ["POST", "/household/invite"], ["DELETE", `/household/members/${anna.id}`], ["POST", `/join/${await link(bo)}`], ["GET", "/mcp/connections"]] as const) expect((await eva.call(m, path, m === "GET" ? undefined : {})).status, path).toBe(403);
     app = createApp(db, { ...config, mcpEnabled: true }, { now, kvitt });
     const uri = "https://claude.example/cb";
     const { client_id } = (await (await app.request("/oauth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ redirect_uris: [uri] }) })).json()) as { client_id: string };
@@ -242,6 +247,23 @@ describe("the week", () => {
     expect(send.mock.calls).toEqual([["anna", 7, "Vecka 53", [{ text: "Grädde", quantity: "1 dl", note: "Tomatsoppa" }]]]);
     expect((await shop([id])).status).toBe(409);
     expect(send).toHaveBeenCalledTimes(1);
+  });
+  it("goes to ICA as text, and not to Kvitt as well", async () => {
+    const id = await plan("2026-12-28"), week = { mealIds: [id], skip: ["salt|-"], title: "Vecka 53" };
+    icaSend.mockRejectedValueOnce(new ApiError(424, "ica: add to the list (503)"));
+    expect((await anna.call("POST", "/ica/list", week)).body).toEqual({ error: "ica: add to the list (503)" });
+    expect((await anna.call("POST", "/ica/list", week)).body).toEqual({ sent: 1 });
+    expect(icaSend.mock.lastCall).toEqual([anna.id, "Vecka 53", [{ text: "Grädde 1 dl" }]]);
+    expect((await shop([id])).status).toBe(409);
+  });
+  it("lets nobody lock their ICA account by guessing", async () => {
+    const tryPin = (number = "19121212-1212") => anna.call("POST", "/ica/account", { number, pin: "1" });
+    expect((await tryPin("19121212-1213")).body).toEqual({ error: "ica number" });
+    for (let i = 0; i < 3; i++) expect((await tryPin()).body).toEqual({ error: "ica refused" });
+    expect((await tryPin()).body).toEqual({ error: "ica too many tries" });
+    expect(connect).toHaveBeenCalledTimes(3);
+    expect(connect.mock.lastCall).toEqual([anna.id, "191212121212", "1"]);
+    expect((await bo.state()).ica).toBe("possible");
   });
   it("can be sent again when Kvitt was away", async () => {
     const id = await plan("2026-12-28");
