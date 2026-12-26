@@ -18,7 +18,7 @@ A small app for not getting stuck in the same ten dishes: recipes with tags and 
 - **Recipes belong to a household**, like the week. Every account gets one of its own and can join another's by its link; the only account in a household brings its recipes along.
 - **`#snabb` follows from the time** (30 minutes or less) and is never stored when the time is known. A tag's colour is worked out from its name, so it is the same on every phone; with many tags some share one, and the name is always shown.
 - **Steps can be ticked off**, remembered on the phone for the day, and the screen stays lit while the app is open: it is used on a worktop with wet hands.
-- **Three views of a recipe:** ingredients, method, and both, where each step has its own ingredients above it. Both is only offered when it is known which step uses what.
+- **Three views of a recipe:** ingredients, method, and both, where each step has its own ingredients above it. Recipes that Claude saves say which step uses what. Those from links don't, so an ingredient is shown with the first step that names it, and above the steps when none does. That is worked out for showing and never saved. The tab was first left out for them, and was missed at once.
 
 ## The link
 

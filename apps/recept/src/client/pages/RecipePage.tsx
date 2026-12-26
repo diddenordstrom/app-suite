@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { formatAmount } from "@/shared/amounts";
 import { type Ingredient, MAX_COMMENT, MAX_SERVINGS, type Recipe, type State, VERDICTS, type Verdict } from "@/shared/api";
 import { cooked } from "@/shared/recipes";
+import { withSteps } from "@/shared/steps";
 import { addDays, mondayOf, today } from "@/shared/week";
 import { addMeal, pictureUrl, saveReview } from "../api";
 import { CheckIcon, MinusIcon, PenIcon, PlusIcon } from "../components/icons";
@@ -32,8 +33,8 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
   const [params] = useSearchParams();
   const asked = Number(params.get("port"));
   const [servings, setServings] = useState(Number.isInteger(asked) && asked > 0 && asked <= MAX_SERVINGS ? asked : r.servings);
-  // Side by side only when it is known which step uses what.
-  const views = VIEWS.filter((v) => v !== "both" || r.ingredients.some((i) => i.step !== null));
+  const views = VIEWS.filter((v) => v !== "both" || (r.ingredients.length > 0 && r.steps.length > 0));
+  const placed = withSteps(r.ingredients, r.steps);
   const [wanted, setWanted] = useState<View>(() => load<View>(VIEW) ?? "ingredients");
   const view = views.includes(wanted) ? wanted : "ingredients";
   const [done, setDone] = useState<number[]>(() => { const d = load<Done>(DONE); return d?.recipe === r.id && d.day === today() ? d.steps : []; });
@@ -42,7 +43,7 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
   const c = cooked(state.meals, today()).get(r.id);
   const amount = (i: Ingredient) => formatAmount(i.amount === null ? null : (i.amount * servings) / r.servings, i.unit);
   const step = servings % 2 === 0 && servings > 2 ? 2 : 1;
-  const loose = r.ingredients.filter((i) => i.step === null);
+  const loose = placed.filter((i) => i.step === null);
   const line = (i: Ingredient, n: number) => <span key={n} className="block font-semibold">{`${amount(i)} ${i.name}`.trim()}</span>;
 
   return (
@@ -82,7 +83,7 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
                   className={cn("grid w-full grid-cols-[2.75rem_minmax(0,1fr)] text-left select-text focus-visible:outline-2 focus-visible:outline-ring", done.includes(n) && "text-muted-foreground line-through")}>
                   <span className={cn("grid size-7 place-items-center border-[1.5px] border-foreground text-base font-semibold no-underline", done.includes(n) && "bg-foreground text-background")}>{done.includes(n) ? <CheckIcon className="size-5" /> : n + 1}</span>
                   <span>
-                    {view === "both" && <span className="mb-1 block leading-relaxed empty:hidden">{r.ingredients.filter((i) => i.step === n).map(line)}</span>}
+                    {view === "both" && <span className="mb-1 block leading-relaxed empty:hidden">{placed.filter((i) => i.step === n).map(line)}</span>}
                     <span className="block font-display text-xl leading-[1.45] text-pretty">{s}</span>
                   </span>
                 </button>
