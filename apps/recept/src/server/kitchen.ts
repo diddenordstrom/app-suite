@@ -4,9 +4,9 @@ import type { AuthUser } from "@homelab/server-kit";
 import { canEdit, canRemove } from "../shared/recipes";
 import { sharedIn, steersIn, storedTags } from "../shared/tags";
 import { withDefaults } from "../shared/staples";
-import type { DayNote, Meal, Member, NoteKind, Prefs, Recipe, RecipeInput, Rights, Verdict } from "../shared/api";
+import type { DayNote, Meal, Member, NoteKind, Prefs, Recipe, RecipeInput, Rights } from "../shared/api";
 import type { Db } from "./db";
-import { dayNotes, households, householdTags, meals, members, periods, pictures, recipes, reviews, users } from "./db/schema";
+import { dayNotes, excludedRecipes, households, householdTags, meals, members, periods, pictures, recipes, reviews, users } from "./db/schema";
 import { ApiError } from "./http";
 import type { Picture } from "./link";
 
@@ -24,7 +24,7 @@ const sameTags = (a: string[], b: string[]) => a.length === b.length && a.every(
 
 /**
  * Everything stored. Recipes are everyone's; the rest is always asked for by household, and what belongs to another one
- * (weeks, reviews, notes, prefs, its own tags) is simply not there.
+ * (weeks, remarks, what it leaves out, notes, prefs, its own tags) is simply not there.
  */
 export function createKitchen(db: Db) {
   function newHousehold(userId: number, now: number): number {
@@ -55,7 +55,7 @@ export function createKitchen(db: Db) {
       .where(and(eq(members.userId, userId), eq(members.guest, true), eq(households.inviteCode, code))).get();
     return row ? { id: row.u.id, sub: row.u.sub, email: null, name: row.u.name } : null;
   }
-  /** The same name is the same person: on a new phone, or after the link was changed, they get their reviews back. */
+  /** The same name is the same person: on a new phone, or after the link was changed, they get their remarks back. */
   function addGuest(code: string, name: string, now = Date.now()): number {
     return db.transaction(() => {
       const h = byCode(code);
@@ -87,6 +87,7 @@ export function createKitchen(db: Db) {
         for (const start of periodsOf(from)) db.insert(periods).values({ start, householdId: to.id }).onConflictDoNothing().run();
         for (const n of notesOf(from)) db.insert(dayNotes).values({ ...n, householdId: to.id }).onConflictDoNothing().run();
         for (const [recipeId, tags] of tagsOf(from)) db.insert(householdTags).values({ householdId: to.id, recipeId, tags }).onConflictDoNothing().run();
+        for (const recipeId of excludedOf(from)) exclude(to.id, recipeId, true);
         // For what it added itself, the recipe's own tags are the household's.
         const its = db.select({ id: recipes.id }).from(recipes).where(eq(recipes.householdId, to.id));
         db.delete(householdTags).where(and(eq(householdTags.householdId, to.id), inArray(householdTags.recipeId, its))).run();
@@ -111,17 +112,18 @@ export function createKitchen(db: Db) {
 
   /** The household's own tags for recipes where they differ from those of the household that added them. */
   const tagsOf = (hid: number) => new Map(db.select().from(householdTags).where(eq(householdTags.householdId, hid)).all().map((x) => [x.recipeId, x.tags]));
+  const excludedOf = (hid: number) => new Set(db.select().from(excludedRecipes).where(eq(excludedRecipes.householdId, hid)).all().map((x) => x.recipeId));
   function list(hid: number): Recipe[] {
-    const rows = db.select().from(recipes).orderBy(recipes.id).all(), own = tagsOf(hid);
+    const rows = db.select().from(recipes).orderBy(recipes.id).all(), own = tagsOf(hid), excluded = excludedOf(hid);
     const pics = new Map(db.select({ id: pictures.recipeId, at: pictures.updatedAt }).from(pictures).all().map((p) => [p.id, p.at]));
-    const said = new Map<number, Recipe["reviews"]>();
+    const said = new Map<number, Recipe["remarks"]>();
     for (const v of db.select().from(reviews).where(inArray(reviews.userId, membersOf(hid).map((m) => m.id))).orderBy(reviews.userId).all())
-      said.set(v.recipeId, [...(said.get(v.recipeId) ?? []), { userId: v.userId, verdict: v.verdict, comment: v.comment }]);
+      if (v.comment) said.set(v.recipeId, [...(said.get(v.recipeId) ?? []), { userId: v.userId, comment: v.comment }]);
     return rows.map((r) => {
       const steers = own.get(r.id);
       return {
         id: r.id, mine: r.householdId === hid, title: r.title, minutes: r.minutes, difficulty: r.difficulty, servings: r.servings, tags: steers ? [...sharedIn(r.tags), ...steers] : r.tags, ingredients: r.ingredients, steps: r.steps, source: r.source, sourceUrl: r.sourceUrl,
-        picture: pics.get(r.id) ?? null, reviews: said.get(r.id) ?? [], createdAt: r.createdAt,
+        picture: pics.get(r.id) ?? null, excluded: excluded.has(r.id), remarks: said.get(r.id) ?? [], createdAt: r.createdAt,
       };
     });
   }
@@ -152,7 +154,7 @@ export function createKitchen(db: Db) {
     const steers = steersIn(tags);
     if (!sameTags(steers, steersIn(old.tags))) db.insert(householdTags).values({ householdId: hid, recipeId: old.id, tags: steers }).onConflictDoUpdate({ target: [householdTags.householdId, householdTags.recipeId], set: { tags: steers } }).run();
   }
-  /** Everyone's reviews and days go with it, so not while another household is going to cook it. An admin may all the same. */
+  /** Everyone's remarks and days go with it, so not while another household is going to cook it. An admin may all the same. */
   function remove(who: Who, id: number, today: string): void {
     db.transaction(() => {
       if (!canRemove(recipe(who.hid, id), who)) throw refused();
@@ -181,10 +183,17 @@ export function createKitchen(db: Db) {
     return p;
   }
 
-  function review(hid: number, id: number, userId: number, v: { verdict: Verdict | null; comment: string }, now = Date.now()): void {
+  function remark(hid: number, id: number, userId: number, comment: string, now = Date.now()): void {
     recipe(hid, id);
-    if (!v.verdict && !v.comment) db.delete(reviews).where(and(eq(reviews.recipeId, id), eq(reviews.userId, userId))).run();
-    else db.insert(reviews).values({ recipeId: id, userId, ...v, updatedAt: now }).onConflictDoUpdate({ target: [reviews.recipeId, reviews.userId], set: { ...v, updatedAt: now } }).run();
+    if (!comment) db.delete(reviews).where(and(eq(reviews.recipeId, id), eq(reviews.userId, userId))).run();
+    else db.insert(reviews).values({ recipeId: id, userId, comment, updatedAt: now }).onConflictDoUpdate({ target: [reviews.recipeId, reviews.userId], set: { comment, updatedAt: now } }).run();
+  }
+
+  /** Out of the household's suggestions, or in again. What is planned already stays. */
+  function exclude(hid: number, recipeId: number, out: boolean): void {
+    recipe(hid, recipeId);
+    if (out) db.insert(excludedRecipes).values({ householdId: hid, recipeId }).onConflictDoNothing().run();
+    else db.delete(excludedRecipes).where(and(eq(excludedRecipes.householdId, hid), eq(excludedRecipes.recipeId, recipeId))).run();
   }
 
   const mealsOf = (hid: number): Meal[] => db.select().from(meals).where(eq(meals.householdId, hid)).orderBy(meals.date, meals.id).all()
@@ -238,6 +247,6 @@ export function createKitchen(db: Db) {
   /** The list was thrown away: these are to be bought again. */
   const unsend = (parts: Claim[]): void => { db.transaction(() => mark(parts, null)); };
 
-  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, changeTag, setPicture, picture, review, mealsOf, plan, change, setThawed, periodsOf, planWeeks, prefsOf, setPrefs, setOut, unplan, notesOf, setNote, claim, release, unsend };
+  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, changeTag, setPicture, picture, remark, exclude, mealsOf, plan, change, setThawed, periodsOf, planWeeks, prefsOf, setPrefs, setOut, unplan, notesOf, setNote, claim, release, unsend };
 }
 export type Kitchen = ReturnType<typeof createKitchen>;

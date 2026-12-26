@@ -17,9 +17,6 @@ export function cooked(meals: Meal[], today: string): Map<number, { last: string
 export const canEdit = (r: Pick<Recipe, "mine">, who: Rights): boolean => r.mine || !who.guest;
 export const canRemove = (r: Pick<Recipe, "mine">, who: Rights): boolean => r.mine || who.admin;
 
-/** Someone has said "not again", and nobody would gladly have it. */
-export const isHidden = (r: Recipe): boolean => r.reviews.some((v) => v.verdict === "no") && !r.reviews.some((v) => v.verdict === "again");
-
 /** What there was longest since comes first, never cooked before that. This order is all the suggesting there is. */
 export function byLongestSince(recipes: Recipe[], meals: Meal[], today: string): Recipe[] {
   const c = cooked(meals, today);
@@ -57,7 +54,7 @@ function suits(r: Recipe, day: string): "well" | "yes" | "no" {
 
 /**
  * "Choose for me": by chance among the dishes that suit the day best, that the household hasn't had for two weeks, hasn't
- * planned and hasn't said no to. When those run out come the other dishes, and last the ones had lately.
+ * planned and hasn't left out. When those run out come the other dishes, and last the ones had lately.
  * `any` leaves out what suits the day, for when a tag was asked for.
  */
 export function suggest(recipes: Recipe[], meals: Meal[], today: string, day: string, not: number[] = [], any = false, random = Math.random): Recipe | undefined {
@@ -65,6 +62,6 @@ export function suggest(recipes: Recipe[], meals: Meal[], today: string, day: st
   const planned = new Set([...not, ...meals.filter((m) => m.date >= today).map((m) => m.recipeId)]);
   const recent = new Set(meals.filter((m) => m.date >= from && m.date < today).map((m) => m.recipeId));
   const place = (r: Recipe) => (recent.has(r.id) ? 2 : 0) + (any || suits(r, day) === "well" ? 0 : 1) + random();
-  return recipes.filter((r) => !isHidden(r) && !planned.has(r.id) && (any || suits(r, day) !== "no"))
+  return recipes.filter((r) => !r.excluded && !planned.has(r.id) && (any || suits(r, day) !== "no"))
     .map((r) => ({ r, at: place(r) })).sort((a, b) => a.at - b.at)[0]?.r;
 }

@@ -1,14 +1,14 @@
 import { useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { formatAmount } from "@/shared/amounts";
-import { type Ingredient, MAX_COMMENT, MAX_SERVINGS, type Recipe, type State, VERDICTS, type Verdict } from "@/shared/api";
+import { type Ingredient, MAX_COMMENT, MAX_SERVINGS, type Recipe, type State } from "@/shared/api";
 import { canEdit, cooked } from "@/shared/recipes";
 import { withSteps } from "@/shared/steps";
 import { timesIn } from "@/shared/times";
 import { today } from "@/shared/week";
-import { addMeal, pictureUrl, saveReview } from "../api";
+import { addMeal, pictureUrl, saveRemark, setExcluded } from "../api";
 import { CheckIcon, MinusIcon, PenIcon, PlusIcon } from "../components/icons";
-import { Back, choice, Heading, IconAction, IconLink, inkButton, outlineButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
+import { Back, Heading, IconAction, IconLink, inkButton, outlineButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
 import { TagLine } from "../components/Tags";
 import { DayList } from "../components/DayList";
 import { StepTimer } from "../components/Timers";
@@ -121,27 +121,29 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
       )}
 
       <div className="w-full max-w-xl">
-        <ReviewPart recipe={r} state={state} />
+        <HomePart recipe={r} state={state} />
       </div>
     </Page>
   );
 }
 
-function ReviewPart({ recipe: r, state }: { recipe: Recipe; state: State }) {
-  const mine = r.reviews.find((v) => v.userId === state.me);
-  const [comment, setComment] = useState(mine?.comment ?? "");
+/** Yes or no for the household, and what each of them wants to remember. */
+function HomePart({ recipe: r, state }: { recipe: Recipe; state: State }) {
+  const mine = r.remarks.find((v) => v.userId === state.me)?.comment ?? "";
+  const [comment, setComment] = useState(mine);
   const [error, setError] = useState<string | null>(null);
-  const put = (verdict: Verdict | null) => { setError(null); act(saveReview(r.id, verdict, comment.trim())).catch((e: unknown) => setError(problem(e))); };
+  const run = (what: Promise<unknown>) => { setError(null); act(what).catch((e: unknown) => setError(problem(e))); };
   return (
     <section className="mt-8">
-      <Heading>{t("review.title")}</Heading>
-      <div className="mt-1 flex gap-6">
-        {VERDICTS.map((v) => <button key={v} type="button" aria-pressed={mine?.verdict === v} className={choice(mine?.verdict === v)} onClick={() => put(mine?.verdict === v ? null : v)}>{t(`review.${v}`)}</button>)}
+      <Heading>{t("home.title")}</Heading>
+      <div role="group" aria-label={t("home.title")} className={cn(tray, "mt-3 max-w-xs")}>
+        {[false, true].map((out) => <button key={String(out)} type="button" aria-pressed={r.excluded === out} className={trayPiece(r.excluded === out)} onClick={() => { if (r.excluded !== out) run(setExcluded(r.id, out)); }}>{t(out ? "plan.no" : "plan.yes")}</button>)}
       </div>
-      <textarea value={comment} onChange={(e) => setComment(e.target.value)} onBlur={() => { if (comment.trim() !== (mine?.comment ?? "")) put(mine?.verdict ?? null); }} maxLength={MAX_COMMENT} rows={1} aria-label={t("review.comment")} placeholder={t("review.comment")}
-        className="mt-2 field-sizing-content w-full resize-none border-b border-border bg-transparent py-2 font-display text-xl leading-snug italic outline-none placeholder:text-muted-foreground/75 focus:border-signature" />
-      {r.reviews.filter((v) => v.userId !== state.me).map((v) => (
-        <p key={v.userId} className="mt-3"><span className="font-semibold">{state.members.find((m) => m.id === v.userId)?.name}</span>{v.verdict && `: ${t(`review.${v.verdict}`).toLocaleLowerCase()}`}{v.comment && <span className="block font-display text-xl leading-snug italic">{v.comment}</span>}</p>
+      <p className="mt-2 text-[0.95rem] text-muted-foreground text-pretty">{t(r.excluded ? "home.out" : "home.in")}</p>
+      <textarea value={comment} onChange={(e) => setComment(e.target.value)} onBlur={() => { if (comment.trim() !== mine) run(saveRemark(r.id, comment.trim())); }} maxLength={MAX_COMMENT} rows={1} aria-label={t("home.comment")} placeholder={t("home.comment")}
+        className="mt-3 field-sizing-content w-full resize-none border-b border-border bg-transparent py-2 font-display text-xl leading-snug italic outline-none placeholder:text-muted-foreground/75 focus:border-signature" />
+      {r.remarks.filter((v) => v.userId !== state.me).map((v) => (
+        <p key={v.userId} className="mt-3"><span className="font-semibold">{state.members.find((m) => m.id === v.userId)?.name}</span><span className="block font-display text-xl leading-snug italic">{v.comment}</span></p>
       ))}
       <ErrorText>{error}</ErrorText>
     </section>

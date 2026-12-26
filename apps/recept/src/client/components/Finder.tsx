@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { DIFFICULTIES, type Recipe, type State } from "@/shared/api";
-import { byLongestSince, cooked, filterRecipes, isHidden, suggest } from "@/shared/recipes";
+import { byLongestSince, cooked, filterRecipes, suggest } from "@/shared/recipes";
 import { today } from "@/shared/week";
 import { pictureUrl } from "../api";
 import { recipeMeta } from "../format";
@@ -37,8 +37,8 @@ export function Finder({ state, row, choose }: { state: State; row: (r: Recipe, 
   const day = today();
   const last = useMemo(() => cooked(state.meals, day), [state.meals, day]);
   const fit = byLongestSince(filterRecipes(state.recipes, query, tags, difficulty), state.meals, day);
-  const hidden = fit.filter(isHidden).length;
-  const shown = showHidden ? fit : fit.filter((r) => !isHidden(r));
+  const hidden = fit.filter((r) => r.excluded).length;
+  const shown = showHidden ? fit : fit.filter((r) => !r.excluded);
 
   // With tags chosen the user has said what they want, whatever the day.
   const draw = (not: number[]) => (choose ? suggest(shown, state.meals, day, choose, not, tags.length > 0 || difficulty !== null) : undefined);

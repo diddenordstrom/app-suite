@@ -50,6 +50,13 @@
       "when": 1798318718994,
       "tag": "0006_planned_weeks",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798324342713,
+      "tag": "0007_excluded_recipes",
+      "breakpoints": true
     }
   ]
 }

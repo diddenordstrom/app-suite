@@ -1,8 +1,9 @@
 import { type ReactNode, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { COLD_GROUPS, type Prefs, type Recipe, type State } from "@/shared/api";
-import { dishDays, ideasFor, isTheme, PER_WEEK, planFor, servingsFor } from "@/shared/planning";
-import { countTags, isHidden } from "@/shared/recipes";
+import { fromOpened } from "@/shared/mix";
+import { asMeals, dishDays, ideasFor, isTheme, PER_WEEK, planFor, servingsFor } from "@/shared/planning";
+import { countTags } from "@/shared/recipes";
 import { MAX_WEEKS, nextStart } from "@/shared/trips";
 import { addDays, daysBetween, isDay, mondayOf, today, weekday, weekNumber } from "@/shared/week";
 import { pictureUrl, planWeeks, savePrefs } from "../api";
@@ -47,7 +48,7 @@ function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) =>
   const [perWeek, setPerWeek] = useState(4);
   const [weeks, setWeeks] = useState(state.prefs.weeks), each = Array.from({ length: weeks }, (_, w) => w);
   const [themes, setThemes] = useState<(string | undefined)[]>(() => Array.from({ length: MAX_WEEKS }, () => undefined));
-  const tags = countTags(state.recipes.filter((r) => !isHidden(r))).filter((x) => x.count >= ENOUGH && isTheme(x.tag)).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).map((x) => x.tag);
+  const tags = countTags(state.recipes.filter((r) => !r.excluded)).filter((x) => x.count >= ENOUGH && isTheme(x.tag)).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).map((x) => x.tag);
   const taken = [...state.meals.map((m) => m.date), ...state.notes.map((n) => n.date)];
   const plan = each.map((w) => dishDays(addDays(start, w * 7), perWeek, taken));
   const free = (n: number) => [0, 1, 2, 3].map((d) => addDays(start, n + d)).filter((d) => !plan.flat().includes(d));
@@ -56,7 +57,7 @@ function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) =>
     const days = plan.flat().filter((d) => d >= now && !taken.includes(d));
     // As many the next time.
     if (weeks !== state.prefs.weeks) act(savePrefs({ people: state.prefs.people, lunches: state.prefs.lunches, weeks })).catch(() => {});
-    onGo({ made: now, start, weeks, perWeek, themes, said: 0, no: [], dishes: planFor(state.recipes, state.meals, now, days, start, themes) });
+    onGo({ made: now, start, weeks, perWeek, themes, said: 0, no: [], dishes: planFor(state.recipes, state.meals, now, days, start, themes, state.prefs) });
   };
   return (
     <Page>
@@ -103,13 +104,15 @@ function Ideas({ state, draft, set, finish, busy, error }: { state: State; draft
   const [three, setThree] = useState<Recipe[] | null>(null);
   const r = state.recipes.find((x) => x.id === draft.dishes[day])!;
   const all = [...days, ...state.meals.map((m) => m.date)];
+  const pack = state.prefs.lessWaste ? fromOpened(day, [...state.meals, ...asMeals(draft.dishes, state.prefs, all)], new Map(state.recipes.map((x) => [x.id, x]))) : null;
   const on = (d: Draft) => { setThree(null); const next = { ...d, said: at + 1 }; if (at + 1 < days.length) set(next); else finish(next); };
   const no = () => {
-    const w = Math.floor(daysBetween(draft.start, day) / 7), not = [...draft.no, ...Object.values(draft.dishes)];
+    const w = Math.floor(daysBetween(draft.start, day) / 7), others = Object.fromEntries(Object.entries(draft.dishes).filter(([d]) => d !== day));
+    const meals = [...state.meals, ...asMeals(others, state.prefs, all)];
     const wish = { day, late: w > 0, theme: draft.themes[w] };
-    const more = ideasFor(state.recipes, state.meals, today(), wish, not);
+    const more = ideasFor(state.recipes, meals, today(), wish, [...draft.no, r.id], state.prefs);
     // When everything has been said no to, those come again.
-    setThree((more.length ? more : ideasFor(state.recipes, state.meals, today(), wish, Object.values(draft.dishes))).slice(0, 3));
+    setThree((more.length ? more : ideasFor(state.recipes, meals, today(), wish, [r.id], state.prefs)).slice(0, 3));
   };
   const meta = (x: Recipe) => [x.minutes && t("recipe.minutes", { n: x.minutes }), level(x), t("recipe.servings", { n: servingsFor(day, state.prefs, all) })].filter(Boolean).join(", ");
   return (
@@ -139,6 +142,7 @@ function Ideas({ state, draft, set, finish, busy, error }: { state: State; draft
             <Title>{r.title}</Title>
             <p className="text-muted-foreground">{meta(r)}{weekday(day) === 0 && state.prefs.lunches && `. ${t("plan.lasts")}`}</p>
             <TagLine recipe={r} />
+            {pack && <p className="text-muted-foreground">{t("plan.sharesPack", { what: pack.name, day: weekdayName(pack.day) })}</p>}
           </div>
           <div className="mt-6 grid grid-cols-2 gap-2.5"><button type="button" disabled={busy} className={outlineButton} onClick={no}>{t("plan.no")}</button><button type="button" disabled={busy} className={inkButton} onClick={() => on(draft)}>{t("plan.yes")}</button></div>
           {days.length - at > 1 && <button type="button" disabled={busy} className={cn(textButton, "mt-1 w-full justify-center")} onClick={() => finish(draft)}>{tn("plan.yesAll", days.length - at)}</button>}

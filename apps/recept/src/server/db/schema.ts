@@ -1,6 +1,6 @@
 import { blob, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { authTables, oauthTables, pushTables } from "@homelab/server-kit";
-import type { Difficulty, Ingredient, NoteKind, Prefs, Verdict } from "../../shared/api";
+import type { Difficulty, Ingredient, NoteKind, Prefs } from "../../shared/api";
 
 export const { users, sessions } = authTables();
 export const { oauthClients, oauthCodes, oauthTokens } = oauthTables(users);
@@ -49,6 +49,12 @@ export const householdTags = sqliteTable("household_tags", {
   tags: text("tags", { mode: "json" }).$type<string[]>().notNull(),
 }, (t) => [primaryKey({ columns: [t.householdId, t.recipeId] })]);
 
+/** Dishes a household doesn't want among its suggestions. The others are in, so nothing has to be said about a recipe. */
+export const excludedRecipes = sqliteTable("excluded_recipes", {
+  householdId: integer("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),
+  recipeId: integer("recipe_id").notNull().references(() => recipes.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.householdId, t.recipeId] })]);
+
 /** In the database, so one file is everything and the nightly backup has it. */
 export const pictures = sqliteTable("pictures", {
   recipeId: integer("recipe_id").primaryKey().references(() => recipes.id, { onDelete: "cascade" }),
@@ -57,11 +63,12 @@ export const pictures = sqliteTable("pictures", {
   updatedAt: integer("updated_at").notNull(),
 });
 
-/** What each person thinks of a dish now; one row per person, not a history. */
+/** What each person wants to remember about a dish; one row per person, not a history. */
 export const reviews = sqliteTable("reviews", {
   recipeId: integer("recipe_id").notNull().references(() => recipes.id, { onDelete: "cascade" }),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  verdict: text("verdict").$type<Verdict>(),
+  /** again, ok or no, from before a household had one yes or no (excludedRecipes). Kept, and not read. */
+  verdict: text("verdict"),
   comment: text("comment").notNull().default(""),
   updatedAt: integer("updated_at").notNull(),
 }, (t) => [primaryKey({ columns: [t.recipeId, t.userId] })]);

@@ -12,6 +12,6 @@ Add `https://<host>/mcp` as a custom connector in Claude (the address is in Sett
 
 ## Layout
 
-- `src/shared`: amounts and measures (`amounts.ts`), the shopping list (`shopping.ts`), order and filters (`recipes.ts`), tags and weeks.
+- `src/shared`: amounts and measures (`amounts.ts`), the shopping list (`shopping.ts`), order and filters (`recipes.ts`), what is suggested (`planning.ts`) and how the dishes of a week go together (`mix.ts`), tags and weeks.
 - `src/server`: storage: recipes for everyone, the rest by household (`kitchen.ts`), reading links (`link.ts`), the MCP tools (`mcp.ts`), sending to Kvitt (`kvitt.ts`; its other end is `apps/kvitt/src/server/routes/recept.ts`).
 - `src/client`: the app. The last state is kept on the phone, so recipes can be read without a connection.

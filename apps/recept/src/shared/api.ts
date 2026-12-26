@@ -42,9 +42,8 @@ export interface RecipeInput {
 /** A guest came by the household's link; an admin is in the sign-in's admin group. */
 export interface Rights { guest: boolean; admin: boolean }
 
-export const VERDICTS = ["again", "ok", "no"] as const;
-export type Verdict = (typeof VERDICTS)[number];
-export interface Review { userId: number; verdict: Verdict | null; comment: string }
+/** What somebody wants to remember about a dish. */
+export interface Remark { userId: number; comment: string }
 
 export interface Recipe extends RecipeInput {
   id: number;
@@ -52,7 +51,9 @@ export interface Recipe extends RecipeInput {
   mine: boolean;
   /** Changes with the picture, so it can be cached for good; null = no picture. */
   picture: number | null;
-  reviews: Review[];
+  /** The household doesn't want it among its suggestions. */
+  excluded: boolean;
+  remarks: Remark[];
   createdAt: number;
 }
 
@@ -82,7 +83,7 @@ export type ColdGroup = (typeof COLD_GROUPS)[number];
 /** What a home has without thinking of it. `easy`: for the evenings nothing is planned, and bought only when it is out. */
 export interface Staple { name: string; easy: boolean; out: boolean }
 export const MAX_STAPLES = 60;
-export interface Prefs { people: number; /** Dinner from Sunday to Thursday is made for lunch the day after too. */ lunches: boolean; staples: Staple[]; /** Bought frozen when the recipe doesn't say. */ frozen: Record<ColdGroup, boolean>; /** How many were planned at once the last time: 1 to 4. */ weeks: number; /** Somebody has closed the note on how the app works. */ introDone?: boolean }
+export interface Prefs { people: number; /** Dinner from Sunday to Thursday is made for lunch the day after too. */ lunches: boolean; staples: Staple[]; /** Bought frozen when the recipe doesn't say. */ frozen: Record<ColdGroup, boolean>; /** How many were planned at once the last time: 1 to 4. */ weeks: number; /** Suggest dishes that use up what others open. */ lessWaste: boolean; /** Somebody has closed the note on how the app works. */ introDone?: boolean }
 export const MAX_PEOPLE = 12;
 
 /** Days to shop for, both ends with. */

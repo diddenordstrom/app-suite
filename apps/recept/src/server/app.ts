@@ -14,7 +14,7 @@ import { oauthClients, oauthCodes, oauthTokens, pushKeys, pushSubscriptions, ses
 import { exportFiles } from "./export";
 import { createGuests } from "./guest";
 import { ApiError, bad } from "./http";
-import { readDay, readId, readNote, readObject, readRecipe, readReview, readServings, readSpan, readText, readUrl } from "./input";
+import { readDay, readId, readNote, readObject, readRecipe, readRemark, readServings, readSpan, readText, readUrl } from "./input";
 import { createIca, fullNumber, type Ica } from "./ica";
 import { createKitchen, type Who } from "./kitchen";
 import { createKvitt, type Kvitt } from "./kvitt";
@@ -120,7 +120,13 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
     if (!from || (b.to !== null && !to) || from === QUICK || to === QUICK) throw bad("not a tag");
     return c.json({ changed: kitchen.changeTag(c.get("hid"), from, to) });
   });
-  authed.put("/recipes/:id/review", async (c) => { kitchen.review(c.get("hid"), readId(c.req.param("id")), c.get("user").id, readReview(await body(c))); return c.json({ ok: true }); });
+  authed.put("/recipes/:id/remark", async (c) => { kitchen.remark(c.get("hid"), readId(c.req.param("id")), c.get("user").id, readRemark((await body(c)).comment)); return c.json({ ok: true }); });
+  authed.put("/recipes/:id/excluded", async (c) => {
+    const { excluded } = await body(c);
+    if (typeof excluded !== "boolean") throw bad("excluded must be true or false");
+    kitchen.exclude(c.get("hid"), readId(c.req.param("id")), excluded);
+    return c.json({ ok: true });
+  });
 
   authed.get("/recipes/:id/picture", (c) => {
     const p = kitchen.picture(readId(c.req.param("id")));
@@ -158,7 +164,7 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
     const b = await body(c);
     if (typeof b.people !== "number" || !Number.isInteger(b.people) || b.people < 1 || b.people > MAX_PEOPLE) throw bad(`people must be 1 to ${MAX_PEOPLE}`);
     const people = b.people, lunches = b.lunches === true, weeks = b.weeks === undefined ? null : readWeeks(b.weeks), cold = b.frozen === undefined ? {} : readObject(b.frozen, "frozen");
-    kitchen.setPrefs(c.get("hid"), (p) => ({ ...p, people, lunches, weeks: weeks ?? p.weeks, frozen: Object.fromEntries(COLD_GROUPS.map((g) => [g, typeof cold[g] === "boolean" ? cold[g] : p.frozen[g]])) as Prefs["frozen"] }));
+    kitchen.setPrefs(c.get("hid"), (p) => ({ ...p, people, lunches, weeks: weeks ?? p.weeks, lessWaste: typeof b.lessWaste === "boolean" ? b.lessWaste : p.lessWaste, frozen: Object.fromEntries(COLD_GROUPS.map((g) => [g, typeof cold[g] === "boolean" ? cold[g] : p.frozen[g]])) as Prefs["frozen"] }));
     return c.json({ ok: true });
   });
   authed.post("/intro", (c) => { kitchen.setPrefs(c.get("hid"), (p) => ({ ...p, introDone: true })); return c.json({ ok: true }); });
