@@ -1,8 +1,8 @@
 {
+  "id": "b0f73d11-f303-484e-998e-c072559275b7",
+  "prevId": "ee5f7a3e-3da2-40c9-98a2-2a11ef83fdb4",
   "version": "6",
   "dialect": "sqlite",
-  "id": "7c2bcd33-bed2-439c-91e5-732d5b65ad93",
-  "prevId": "ee5f7a3e-3da2-40c9-98a2-2a11ef83fdb4",
   "tables": {
     "day_notes": {
       "name": "day_notes",
@@ -34,15 +34,15 @@
         "day_notes_household_id_households_id_fk": {
           "name": "day_notes_household_id_households_id_fk",
           "tableFrom": "day_notes",
-          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
+          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -87,28 +87,28 @@
         "household_tags_household_id_households_id_fk": {
           "name": "household_tags_household_id_households_id_fk",
           "tableFrom": "household_tags",
-          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
+          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "household_tags_recipe_id_recipes_id_fk": {
           "name": "household_tags_recipe_id_recipes_id_fk",
           "tableFrom": "household_tags",
-          "tableTo": "recipes",
           "columnsFrom": [
             "recipe_id"
           ],
+          "tableTo": "recipes",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -199,15 +199,15 @@
         "ica_accounts_user_id_users_id_fk": {
           "name": "ica_accounts_user_id_users_id_fk",
           "tableFrom": "ica_accounts",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -288,28 +288,28 @@
         "meals_household_id_households_id_fk": {
           "name": "meals_household_id_households_id_fk",
           "tableFrom": "meals",
-          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
+          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "meals_recipe_id_recipes_id_fk": {
           "name": "meals_recipe_id_recipes_id_fk",
           "tableFrom": "meals",
-          "tableTo": "recipes",
           "columnsFrom": [
             "recipe_id"
           ],
+          "tableTo": "recipes",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -362,28 +362,28 @@
         "members_user_id_users_id_fk": {
           "name": "members_user_id_users_id_fk",
           "tableFrom": "members",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "members_household_id_households_id_fk": {
           "name": "members_household_id_households_id_fk",
           "tableFrom": "members",
-          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
+          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -479,28 +479,28 @@
         "oauth_codes_client_id_oauth_clients_id_fk": {
           "name": "oauth_codes_client_id_oauth_clients_id_fk",
           "tableFrom": "oauth_codes",
-          "tableTo": "oauth_clients",
           "columnsFrom": [
             "client_id"
           ],
+          "tableTo": "oauth_clients",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "oauth_codes_user_id_users_id_fk": {
           "name": "oauth_codes_user_id_users_id_fk",
           "tableFrom": "oauth_codes",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -551,28 +551,28 @@
         "oauth_tokens_client_id_oauth_clients_id_fk": {
           "name": "oauth_tokens_client_id_oauth_clients_id_fk",
           "tableFrom": "oauth_tokens",
-          "tableTo": "oauth_clients",
           "columnsFrom": [
             "client_id"
           ],
+          "tableTo": "oauth_clients",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "oauth_tokens_user_id_users_id_fk": {
           "name": "oauth_tokens_user_id_users_id_fk",
           "tableFrom": "oauth_tokens",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -595,14 +595,6 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "weeks": {
-          "name": "weeks",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 2
         }
       },
       "indexes": {},
@@ -610,15 +602,15 @@
         "periods_household_id_households_id_fk": {
           "name": "periods_household_id_households_id_fk",
           "tableFrom": "periods",
-          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
+          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -670,15 +662,15 @@
         "pictures_recipe_id_recipes_id_fk": {
           "name": "pictures_recipe_id_recipes_id_fk",
           "tableFrom": "pictures",
-          "tableTo": "recipes",
           "columnsFrom": [
             "recipe_id"
           ],
+          "tableTo": "recipes",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -783,15 +775,15 @@
         "push_subscriptions_user_id_users_id_fk": {
           "name": "push_subscriptions_user_id_users_id_fk",
           "tableFrom": "push_subscriptions",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -907,15 +899,15 @@
         "recipes_household_id_households_id_fk": {
           "name": "recipes_household_id_households_id_fk",
           "tableFrom": "recipes",
-          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
+          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -952,15 +944,15 @@
         "reminders_user_id_users_id_fk": {
           "name": "reminders_user_id_users_id_fk",
           "tableFrom": "reminders",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1012,28 +1004,28 @@
         "reviews_recipe_id_recipes_id_fk": {
           "name": "reviews_recipe_id_recipes_id_fk",
           "tableFrom": "reviews",
-          "tableTo": "recipes",
           "columnsFrom": [
             "recipe_id"
           ],
+          "tableTo": "recipes",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "reviews_user_id_users_id_fk": {
           "name": "reviews_user_id_users_id_fk",
           "tableFrom": "reviews",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1078,15 +1070,15 @@
         "sessions_user_id_users_id_fk": {
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1150,9 +1142,9 @@
   "views": {},
   "enums": {},
   "_meta": {
+    "columns": {},
     "schemas": {},
-    "tables": {},
-    "columns": {}
+    "tables": {}
   },
   "internal": {
     "indexes": {}

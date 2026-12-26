@@ -2,19 +2,19 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import { createAuth, createMcp, createOAuth, createPush, type AuthEnv, type Push, zipStream } from "@homelab/server-kit";
-import { COLD_GROUPS, type LinkInfo, MAX_GUEST_NAME, MAX_PEOPLE, MAX_PICTURE_BYTES, MAX_STAPLES, type Period, type Prefs, type State } from "../shared/api";
+import { COLD_GROUPS, type LinkInfo, MAX_GUEST_NAME, MAX_PEOPLE, MAX_PICTURE_BYTES, MAX_STAPLES, type Prefs, type State } from "../shared/api";
 import { countTags } from "../shared/recipes";
 import { type Good, goodsFor, listName } from "../shared/shopping";
-import { endOf, MAX_WEEKS, periodAt, sentParts, takes } from "../shared/trips";
+import { MAX_WEEKS, sentParts, takes } from "../shared/trips";
 import { parseTag, QUICK } from "../shared/tags";
-import { today, weekday } from "../shared/week";
+import { addDays, today, weekday } from "../shared/week";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import { oauthClients, oauthCodes, oauthTokens, pushKeys, pushSubscriptions, sessions, users } from "./db/schema";
 import { exportFiles } from "./export";
 import { createGuests } from "./guest";
 import { ApiError, bad } from "./http";
-import { readDay, readId, readNote, readObject, readRecipe, readReview, readServings, readText, readTrip, readUrl } from "./input";
+import { readDay, readId, readNote, readObject, readRecipe, readReview, readServings, readSpan, readText, readUrl } from "./input";
 import { createIca, fullNumber, type Ica } from "./ica";
 import { createKitchen, type Who } from "./kitchen";
 import { createKvitt, type Kvitt } from "./kvitt";
@@ -82,8 +82,6 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   for (const path of ["/tags", "/kvitt", "/ica/*", "/household/invite", "/household/members/*", "/join/*", "/mcp/*"]) authed.use(path, account);
   authed.use("*", async (c, next) => (c.req.path.endsWith("/picture") ? tooLarge(MAX_PICTURE_BYTES) : tooLarge(512 * 1024))(c, next));
 
-  /** The weeks that begin on a day, as they were planned, or as many as the household is used to (the app reckons the same way). */
-  const periodFrom = (hid: number, start: string): Period => { const p = periodAt(kitchen.periodsOf(hid), start, kitchen.prefsOf(hid).weeks); return p.planned ? p : { ...p, start }; };
   const readWeeks = (v: unknown): number => { if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > MAX_WEEKS) throw bad(`weeks must be 1 to ${MAX_WEEKS}`); return v; };
 
   authed.get("/state", (c) => {
@@ -149,11 +147,11 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   authed.post("/periods", async (c) => {
     const b = await body(c), start = readDay(b.start);
     if (weekday(start) !== 1) throw bad("start must be a Monday");
-    const period = { start, weeks: b.weeks === undefined ? 2 : readWeeks(b.weeks) };
-    if (!Array.isArray(b.meals) || b.meals.length > period.weeks * 7) throw bad("meals must be a list");
+    const mondays = Array.from({ length: b.weeks === undefined ? 2 : readWeeks(b.weeks) }, (_, w) => addDays(start, w * 7)), end = addDays(mondays.at(-1)!, 7);
+    if (!Array.isArray(b.meals) || b.meals.length > mondays.length * 7) throw bad("meals must be a list");
     const meals = b.meals.map((v) => { const m = readObject(v, "each meal"); return { recipeId: readId(m.recipeId, "recipeId"), date: readDay(m.date), servings: readServings(m.servings) }; });
-    if (meals.some((m) => m.date < start || m.date >= endOf(period))) throw bad("every meal must be within the weeks");
-    kitchen.planPeriod(c.get("hid"), period, meals);
+    if (meals.some((m) => m.date < start || m.date >= end)) throw bad("every meal must be within the weeks");
+    kitchen.planWeeks(c.get("hid"), mondays, meals);
     return c.json({ ok: true });
   });
   authed.put("/prefs", async (c) => {
@@ -186,10 +184,9 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   /** A shop's things, without what is at home, handed to `send`. They are marked first, so it is done once. */
   async function sendGoods(hid: number, b: Record<string, unknown>, send: (title: string, goods: Good[]) => Promise<unknown>): Promise<number> {
     if (!Array.isArray(b.mealIds) || b.mealIds.length > 100 || !Array.isArray(b.skip)) throw bad("mealIds and skip must be lists");
-    const trip = readTrip(b.trip);
     const ids = [...new Set(b.mealIds.map((id) => readId(id, "mealIds")))], skip = new Set(b.skip), title = readText(b.title, "title", 100);
     if (!title) throw bad("title is required");
-    const parts = takes(kitchen.mealsOf(hid), periodFrom(hid, readDay(b.start)), trip, day());
+    const parts = takes(kitchen.mealsOf(hid), readSpan(b), day());
     if (parts.length !== ids.length || !parts.every((p) => ids.includes(p.meal.id))) throw new ApiError(409, "the week has changed");
     const prefs = kitchen.prefsOf(hid), out = prefs.staples.filter((s) => s.out).map((s) => s.name);
     const goods = goodsFor(parts, kitchen.list(hid), prefs).filter((g) => !skip.has(g.key)).map((g) => ({ ...g, name: g.name.charAt(0).toLocaleUpperCase("sv") + listName(g).slice(1) }));
@@ -200,7 +197,7 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   }
   authed.post("/shopping/again", async (c) => {
     const b = await body(c);
-    kitchen.unsend(sentParts(kitchen.mealsOf(c.get("hid")), periodFrom(c.get("hid"), readDay(b.start)), readTrip(b.trip), day()).map((p) => ({ id: p.meal.id, keeps: p.keeps, fresh: p.fresh })));
+    kitchen.unsend(sentParts(kitchen.mealsOf(c.get("hid")), readSpan(b), day()).map((p) => ({ id: p.meal.id, keeps: p.keeps, fresh: p.fresh })));
     return c.json({ ok: true });
   });
   authed.post("/kvitt", async (c) => {

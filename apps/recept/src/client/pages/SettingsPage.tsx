@@ -6,9 +6,8 @@ import { Link, useLocation } from "react-router-dom";
 import { MinusIcon, PlusIcon } from "../components/icons";
 import { ReminderPart } from "../components/ReminderPart";
 import { Back, Heading, IconAction, inkButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
-import { MAX_WEEKS } from "@/shared/trips";
 import { HowItWorks } from "../components/Intro";
-import { t, tn } from "../i18n";
+import { t } from "../i18n";
 import { IcaPart } from "../components/IcaPart";
 import { act, problem, signOut, useStore } from "../store";
 import { cn, Dialog, DialogActions, ErrorText, SegmentedControl, SuiteLink, ThemeField } from "../ui";
@@ -29,7 +28,7 @@ export function SettingsPage({ state }: { state: State }) {
   const attempt = (what: Promise<unknown>) => { setError(null); what.catch((e: unknown) => setError(problem(e))); };
   const takeOut = (m: Member) => { setAsking(null); attempt(act(removeMember(m.id)).then(getInvite).then(setInvite)); };
   const changeLink = () => { setAsking(null); attempt(act(newInvite()).then((u) => { setInvite(u); setCopied(false); })); };
-  const { people, lunches, frozen, weeks } = state.prefs;
+  const { people, lunches, frozen } = state.prefs;
   // To the part that was asked for, again when what comes from the server has pushed it down.
   const { hash } = useLocation(), loaded = `${invite !== null}${mcp !== null}`;
   useEffect(() => { if (hash) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView()); }, [hash, loaded]);
@@ -69,11 +68,6 @@ export function SettingsPage({ state }: { state: State }) {
           <IconAction label={t("prefs.more")} disabled={people >= MAX_PEOPLE} onClick={() => attempt(act(savePrefs({ people: people + 1, lunches })))} className="-mr-3"><PlusIcon /></IconAction>
         </div>
         <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4"><span>{t("prefs.lunches")}</span><input type="checkbox" checked={lunches} onChange={(e) => attempt(act(savePrefs({ people, lunches: e.target.checked })))} className="size-6 shrink-0 accent-foreground" /></label>
-        <div role="group" aria-label={t("prefs.weeks")} className="mt-3">
-          <span>{t("prefs.weeks")}</span>
-          <div className={cn(tray, "mt-2")}>{Array.from({ length: MAX_WEEKS }, (_, i) => i + 1).map((n) => <button key={n} type="button" aria-pressed={weeks === n} className={trayPiece(weeks === n)} onClick={() => attempt(act(savePrefs({ people, lunches, weeks: n })))}>{tn("prefs.everyWeeks", n)}</button>)}</div>
-          <p className="mt-2 text-[0.95rem] text-muted-foreground text-pretty">{t(weeks > 1 ? "prefs.weeksText" : "prefs.weekText")}</p>
-        </div>
       </Section>
       <Section title={t("cold.title")}>
         <p className="mb-2 text-muted-foreground text-pretty">{t("cold.text")}</p>

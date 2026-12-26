@@ -80,11 +80,10 @@ export const meals = sqliteTable("meals", {
   thawedAt: integer("thawed_at"),
 }, (t) => [index("meals_household_date").on(t.householdId, t.date)]);
 
-/** Weeks that have been planned together, by the Monday they start on. */
+/** Weeks that have been planned, by their Monday. */
 export const periods = sqliteTable("periods", {
   householdId: integer("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),
   start: text("start").notNull(),
-  weeks: integer("weeks").notNull().default(2),
 }, (t) => [primaryKey({ columns: [t.householdId, t.start] })]);
 
 /** When each person wants to hear about the freezer, and the day they last did (reminder.ts). */

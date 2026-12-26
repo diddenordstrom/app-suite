@@ -1,6 +1,6 @@
 ---
 title: Recept, a shared cookbook without an algorithm
-summary: What households share and what is each one's own, how one to four weeks are planned, bought in a big shop and small ones and thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
+summary: What households share and what is each one's own, how the menu goes by weeks and shopping by days, how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
 type: decision
 status: accepted
 updated: 2026-12-26
@@ -40,12 +40,13 @@ At first recipes belonged to a household, like the week. That was changed (2026-
 
 There is no setting to keep the cookbooks of an installation apart; it can be added when somebody asks for it.
 
-## Some weeks at a time
+## A menu for each week
 
 The aim is what a meal kit gives: somebody has already chosen, everything is at home, and nothing has to be decided at five o'clock. The rules are few and fixed, and tags are all that steers them.
 
-- **As many weeks as there are between the big shops: one to four**, a setting that starts at two. At first it was always two, which doesn't suit everyone. The number is all that differs; nothing else is reckoned in another way, and a plan keeps the length it was made with. Dishes don't come twice in a plan, so four weeks take a cookbook of some size; days there is nothing for are left open.
-- **They are calendar weeks, from Monday.** (The first version began on Sunday, to have its batch cooking first; a week begins on Monday for those who use it.) The user says how many dishes a week (3, 4 or 5) and maybe a theme for each week (folded away when there are more than two), which is any tag of theirs. Each dish is then a yes or a no; a no gives three others to choose from. After that only the empty days are shown, to fill by hand or leave.
+- **A menu is a calendar week, by its number** ("v47 matsedel"), and one to four are planned at once, as many as the last time. Dishes don't come twice in what is planned at once, so four weeks take a cookbook of some size; days there is nothing for are left open.
+- **A plan and a shop are two things.** At first a plan was two weeks and had its shops built in, on set Saturdays. That fits only those who shop then: whoever shops on a Sunday got the Sunday's dish a week early or not at all. Passed over: letting the week begin on a Sunday, or on a chosen shopping day, which makes weeks that no calendar has.
+- **To plan:** The user says how many dishes a week (3, 4 or 5) and maybe a theme for each week (folded away when there are more than two), which is any tag of theirs. Each dish is then a yes or a no; a no gives three others to choose from. After that only the empty days are shown, to fill by hand or leave.
 - **Which days:** Sunday to Thursday, since those dinners are lunch the day after. With four dishes Wednesday is open, with three Monday too. Friday and Saturday are for the user to fill.
 - **Servings follow from that:** twice the number of people from Sunday to Thursday, once at the weekend, and on Sunday one more round for every open weekday of the week after, so that no working day is without lunch. A week that isn't planned yet is taken to be like the one before it. How many eat, and whether lunches are made, is a setting.
 - **What is suggested:** rested for two weeks, then the theme (a kitchen gets half of its week, `#protein`, `#billig` and `#vego` all of it), then what keeps (`#färskt` not after the first week, and early in the first), then what suits the day: `#storkok` on Sunday, `#helg` at the weekend only, quick, easy or `#vardag` otherwise and nothing advanced. By chance among equals.
@@ -60,16 +61,15 @@ It opens in the cookbook, which is full from the start, and asks nothing. A note
 
 Passed over: three questions before the first recipe, and a guided tour with a spotlight as in Fartlek. Both make somebody decide or read before there is any use of it; a cookbook that needs a tour has another problem.
 
-## A big shop and small ones
+## Shopping from one day to another
 
-- **The big one**, the Saturday before, has what keeps for the whole plan and what is fresh until the first Friday. Frozen things are a part of their own, with a bag for each dish. **The small ones**, on each Saturday between, have what is fresh from that day on, chilled meat too. A dish put in after the big one is bought whole at the small one.
+- **From today, for as long as the last time** (one to four weeks) or to any other day. Nothing has to be chosen, and no setting says when or how often one shops.
+- **What keeps is bought for all of the days, what is fresh for the nearest seven.** The rest waits, the page says for how many dishes, and it is on the list the next time by itself. That is all there is to a big shop once a month with small ones between. One tap takes all of the fresh things at once.
+- **Nothing is bought twice**, as each dish remembers what of it is on a list. The days of two shops may overlap.
 - **How a thing keeps is told by its name**, from word lists (`shared/keeping.ts`). What isn't known is taken to keep.
 - **Frozen or fresh:** the word in the ingredient decides ("fryst kyckling", "färsk lax"). When there is none, a setting for each of chicken, mince, other meat, bacon and sausage, fish, and shellfish says what the household usually buys. At first all meat for the second week was taken to be frozen and all for the first fresh, whatever one bought. On a list that goes to ICA or Kvitt, what is taken to be frozen says so.
 - **Staples** (salt, flour, butter) are not bought for recipes. One tap says that one is out, and it is on the list until a list is sent.
 - **A list that was thrown away can be sent again.** The apps on the other side don't say that a list is gone, so it is a button and not something Recept finds out.
-- **A plan of one week has only the big shop**, with everything.
-- **What isn't planned ends where the next plan starts**, so that no dish is on two lists.
-- Without a plan there is one list for everything, as before.
 
 ## The freezer
 
@@ -115,7 +115,7 @@ Shopping lists stay in Kvitt, which has shared lists, ticking off offline and sp
 
 - Server to server, inside the Docker network, with a key only the two apps have (`RECEPT_KVITT_KEY`). Kvitt's door (`/api/recept`) can list the names of a person's households and add things to that person's own list, nothing more. It is closed without a key.
 - Both apps sign in with the same provider, so the person is the same `sub` in both. Passed over: Kvitt as an OAuth server that Recept connects to, which would have asked each user for an approval between two apps they already trust.
-- A list is named after the week and grows while it is open. Dishes are marked as sent before the call and unmarked if it fails, so two phones can't send the same week twice.
+- A list is named after its days and grows while it is open. Dishes are marked as sent before the call and unmarked if it fails, so two phones can't send the same week twice.
 
 ## To ICA
 
@@ -124,7 +124,7 @@ The week's shopping can go to a list in the ICA app instead, for a household tha
 - **Personnummer and password are used for one sign-in**, sent to ICA's sign-in server and nowhere else, and never stored or logged. The refresh token it gives is kept, encrypted with a key from `SESSION_SECRET`. It opens the ICA account and not only the lists, so only an account of our own can connect and send, never a guest by the link.
 - **A refused password is never tried again by itself**, and a user gets three tries an hour: ICA locks accounts.
 - **What the ICA app registers itself with** is in the open in those projects, but isn't ours to publish, so it is kept with the secrets (`RECEPT_ICA_APP_SECRET`). Without it there is no trace of ICA in the app.
-- Things are sent as text with the amount in it ("Grädde 2 dl"), in one call, to a list named after the week. ICA sorts them by itself.
+- Things are sent as text with the amount in it ("Grädde 2 dl"), in one call, to a list named after its days. ICA sorts them by itself.
 - ICA answers only from Sweden, where the server is.
 
 ## Taking them along

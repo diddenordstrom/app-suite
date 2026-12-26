@@ -4,14 +4,14 @@ import type { Meal, Recipe, State } from "@/shared/api";
 import { easyDishes, lunchDays, nextFree } from "@/shared/planning";
 import { cooked } from "@/shared/recipes";
 import { toThaw } from "@/shared/keeping";
-import { endOf, nextStart } from "@/shared/trips";
-import { addDays, daysBetween, today } from "@/shared/week";
+import { nextStart } from "@/shared/trips";
+import { addDays, daysBetween, today, weekNumber } from "@/shared/week";
 import { addMeal, changeMeal, pictureUrl, setNote, setThawed } from "../api";
 import { NextIcon } from "../components/icons";
 import { Back, dishName, Heading, inkButton, outlineButton, Page, panel, textButton, Title } from "../components/Page";
 import { Sections } from "../components/Sections";
-import { dayMonth, dayName, inWords, recipeMeta, upper, weekdayName } from "../format";
-import { t, tn } from "../i18n";
+import { dayName, inWords, recipeMeta, upper, weekdayName } from "../format";
+import { t } from "../i18n";
 import { act, problem } from "../store";
 import { cn, ErrorText } from "../ui";
 
@@ -50,10 +50,10 @@ export function TonightPage({ state }: { state: State }) {
           ))}
         </section>
       )}
-      {(!ahead || daysBetween(now, ahead) < (weeks > 1 ? 7 : 3)) && !state.periods.some((p) => p.start === start) && (
+      {(!ahead || daysBetween(now, ahead) < (weeks > 1 ? 7 : 3)) && (
         <section className="mt-6">
-          <Heading side={t("week.span", { from: dayMonth(start), to: dayMonth(addDays(endOf({ start, weeks }), -1)) })}>{t("tonight.nextWeeks")}</Heading>
-          <Link to="/planera" className={cn(outlineButton, "mt-3")}>{tn("plan.start", weeks)}</Link>
+          <Heading>{t("tonight.nextWeeks")}</Heading>
+          <Link to="/planera" className={cn(outlineButton, "mt-3")}>{t("plan.start", { n: weekNumber(start) })}</Link>
         </section>
       )}
     </Page>

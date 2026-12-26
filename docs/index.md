@@ -4,7 +4,7 @@
 
 ## Recent activity
 
-- 2026-12-26 · decision · Recept: one to four weeks, and a start without questions ([log/2026-12.md](log/2026-12.md))
+- 2026-12-26 · decision · Recept: menus by week, shopping by days, and a start without questions ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: the list says what one buys ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: one cookbook for every household ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: the household says what it buys frozen ([log/2026-12.md](log/2026-12.md))
@@ -143,7 +143,7 @@
 - [Portfolio is a static app in the suite](decisions/portfolio-app.md): apps/portfolio presents the apps and links to <app>.didrik.dev and blog.didrik.dev; it shows the apps, not the source _(decision · accepted · 2026-12-01)_
 - [Strategy and business notes live in a private repo, not in docs/](decisions/private-notes.md): The public wiki keeps technical decisions that explain the code; strategy, money, hosting costs, beta plans, competitor comparisons and anything about people go to a separate private notes repo _(decision · accepted · 2026-12-14)_
 - [The status bar in the installed iOS app: trying black-translucent in Fartlek](decisions/pwa-status-bar.md): A solid strip under the status bar (PR #89) did not stop iOS blurring it; Fartlek tries the status bar style black-translucent, so the page draws the area itself; the other apps follow if it works on a phone _(decision · open · 2026-12-14)_
-- [Recept, a shared cookbook without an algorithm](decisions/recept.md): What households share and what is each one's own, how one to four weeks are planned, bought in a big shop and small ones and thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt _(decision · accepted · 2026-12-26)_
+- [Recept, a shared cookbook without an algorithm](decisions/recept.md): What households share and what is each one's own, how the menu goes by weeks and shopping by days, how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt _(decision · accepted · 2026-12-26)_
 - [Test the release, not only the code, before it reaches main](decisions/release-testing.md): Proposed CI gates now that Dependabot merges weekly and the apps have real users - image smoke test on PRs, checked deploys, E2E smoke per app, migrations against old data _(decision · open · 2026-11-11)_
 - [runplan plans in training blocks](decisions/runplan-training-blocks.md): Blocks replace phases; the plan is judged per block (the text editor it was written in was dropped on 2026-12-07); races are reminders with taper suggestions _(decision · accepted · 2026-12-07)_
 - [Skymning depth: soft cards and controls, big shadow only for floating things](decisions/skymning-depth.md): The suite look: soft depth, Geist + Newsreader, the dusk horizon in a few places, chart areas and paper grain _(decision · accepted · 2026-11-22)_

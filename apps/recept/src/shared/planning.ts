@@ -44,7 +44,7 @@ const WHOLE = new Set(["protein", "billig", "vego", QUICK]);
 const STEER = new Set([EASY, BATCH, WEEKEND, FRESH, "vardag"]);
 export const isTheme = (tag: string): boolean => !STEER.has(tag);
 
-export interface Wish { day: string; /** After the first week, a week or more from the big shop. */ late: boolean; theme?: string }
+export interface Wish { day: string; /** After the first of the weeks that are planned. */ late: boolean; theme?: string }
 /**
  * Dishes for a day, the best first: rested for two weeks, then the theme, then what keeps, then what suits the day, with
  * nothing advanced on a weekday, and by chance among equals. Never what is planned, disliked, or meant for evenings without a plan.
