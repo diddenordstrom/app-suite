@@ -56,6 +56,11 @@ export interface Meal {
   sent: boolean;
 }
 
+/** A day that needs no dish: it is planned all the same. */
+export const NOTES = ["leftovers", "out"] as const;
+export type NoteKind = (typeof NOTES)[number];
+export interface DayNote { date: string; kind: NoteKind }
+
 /** A guest came in by the household's link and has no account. */
 export interface Member { id: number; name: string; guest: boolean }
 export const MAX_GUEST_NAME = 40;
@@ -66,6 +71,7 @@ export interface State {
   members: Member[];
   recipes: Recipe[];
   meals: Meal[];
+  notes: DayNote[];
   /** This user can send to Kvitt: it is set up, and they have an account. */
   kvitt: boolean;
 }

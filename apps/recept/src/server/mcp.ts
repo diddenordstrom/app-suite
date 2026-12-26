@@ -6,7 +6,7 @@ import { usualUnits } from "../shared/shopping";
 import { parseTag, FIRST_TAGS } from "../shared/tags";
 import { addDays } from "../shared/week";
 import { bad } from "./http";
-import { readDay, readId, readObject, readRecipe, readReview, readServings, readUrl } from "./input";
+import { readDay, readId, readNote, readObject, readRecipe, readReview, readServings, readUrl } from "./input";
 import type { Kitchen } from "./kitchen";
 import { getPicture, type Get, readLink } from "./link";
 
@@ -158,7 +158,7 @@ export function mcpTools(kitchen: Kitchen, now: () => string, fetchPage?: Get): 
         const from = a.from === undefined ? now() : readDay(a.from);
         const to = a.to === undefined ? addDays(from, 14) : readDay(a.to);
         if (to > addDays(from, 366)) throw bad("at most a year at a time");
-        return { today: now(), meals: h.meals.filter((m) => m.date >= from && m.date <= to).map((m) => meal(m, h)) };
+        return { today: now(), meals: h.meals.filter((m) => m.date >= from && m.date <= to).map((m) => meal(m, h)), no_dish_needed: kitchen.notesOf(h.hid).filter((n) => n.date >= from && n.date <= to) };
       },
     },
     {
@@ -173,6 +173,20 @@ export function mcpTools(kitchen: Kitchen, now: () => string, fetchPage?: Get): 
         const m = { recipeId: r.id, date, servings: a.servings === undefined ? r.servings : readServings(a.servings), sent: date < now() };
         return meal({ ...m, id: kitchen.plan(h.hid, m) }, h);
       },
+    },
+    {
+      name: "move_meal",
+      description: "Puts a planned dish on another day. The id is the meal's, from get_meals.",
+      writes: true,
+      inputSchema: { type: "object", properties: { id: { type: "integer" }, date: { type: "string", description: "YYYY-MM-DD" } }, required: ["id", "date"] },
+      run(user, a) { kitchen.move(home(user).hid, readId(a.id), readDay(a.date)); return { ok: true }; },
+    },
+    {
+      name: "mark_day",
+      description: "Says that a day needs no dish: leftovers, or eating out. none takes it back.",
+      writes: true,
+      inputSchema: { type: "object", properties: { date: { type: "string", description: "YYYY-MM-DD" }, kind: { type: "string", enum: ["leftovers", "out", "none"] } }, required: ["date", "kind"] },
+      run(user, a) { kitchen.setNote(home(user).hid, readDay(a.date), readNote(a.kind === "none" ? null : a.kind)); return { ok: true }; },
     },
     {
       name: "unplan_meal",

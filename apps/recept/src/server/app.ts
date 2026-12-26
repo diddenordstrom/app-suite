@@ -11,7 +11,7 @@ import type { Db } from "./db";
 import { oauthClients, oauthCodes, oauthTokens, sessions, users } from "./db/schema";
 import { createGuests } from "./guest";
 import { ApiError, bad } from "./http";
-import { readDay, readId, readObject, readRecipe, readReview, readServings, readText, readUrl } from "./input";
+import { readDay, readId, readNote, readObject, readRecipe, readReview, readServings, readText, readUrl } from "./input";
 import { createKitchen } from "./kitchen";
 import { createKvitt, type Kvitt } from "./kvitt";
 import { type Get, getPicture, pictureType, readLink } from "./link";
@@ -76,7 +76,7 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
 
   authed.get("/state", (c) => {
     const hid = c.get("hid");
-    return c.json({ me: c.get("user").id, members: kitchen.membersOf(hid), recipes: kitchen.list(hid), meals: kitchen.mealsOf(hid), kvitt: kvitt.on && !c.get("guest") } satisfies State);
+    return c.json({ me: c.get("user").id, members: kitchen.membersOf(hid), recipes: kitchen.list(hid), meals: kitchen.mealsOf(hid), notes: kitchen.notesOf(hid), kvitt: kvitt.on && !c.get("guest") } satisfies State);
   });
 
   authed.post("/link", async (c) => {
@@ -121,6 +121,8 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
     const id = kitchen.plan(c.get("hid"), { recipeId: readId(b.recipeId, "recipeId"), date, servings: readServings(b.servings), sent: b.cooked === true || date < day() });
     return c.json({ id });
   });
+  authed.patch("/meals/:id", async (c) => { kitchen.move(c.get("hid"), readId(c.req.param("id")), readDay((await body(c)).date)); return c.json({ ok: true }); });
+  authed.put("/days/:date", async (c) => { kitchen.setNote(c.get("hid"), readDay(c.req.param("date")), readNote((await body(c)).kind)); return c.json({ ok: true }); });
   authed.delete("/meals/:id", (c) => { kitchen.unplan(c.get("hid"), readId(c.req.param("id"))); return c.json({ ok: true }); });
 
   authed.get("/kvitt", async (c) => c.json({ households: kvitt.on ? await kvitt.households(c.get("user").sub) : [] }));

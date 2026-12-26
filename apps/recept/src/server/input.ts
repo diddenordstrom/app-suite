@@ -1,5 +1,5 @@
 import { foldUnit } from "../shared/amounts";
-import { type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, type RecipeInput, VERDICTS, type Verdict } from "../shared/api";
+import { type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type RecipeInput, VERDICTS, type Verdict } from "../shared/api";
 import { parseTag, storedTags } from "../shared/tags";
 import { isDay } from "../shared/week";
 import { bad } from "./http";
@@ -23,6 +23,12 @@ export function readId(v: unknown, name = "id"): number {
 export function readDay(v: unknown): string {
   if (!isDay(v)) throw bad("date must be YYYY-MM-DD");
   return v;
+}
+/** null = nothing said about the day. */
+export function readNote(v: unknown): NoteKind | null {
+  if (v === null) return null;
+  if (!NOTES.includes(v as NoteKind)) throw bad(`kind must be one of ${NOTES.join(", ")}`);
+  return v as NoteKind;
 }
 export function readServings(v: unknown): number {
   if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > MAX_SERVINGS) throw bad(`servings must be 1 to ${MAX_SERVINGS}`);

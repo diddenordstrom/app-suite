@@ -4,14 +4,15 @@ import type { Meal, State } from "@/shared/api";
 import { suggest } from "@/shared/recipes";
 import { toShop } from "@/shared/shopping";
 import { addDays, isDay, mondayOf, today, weekDays, weekNumber } from "@/shared/week";
-import { addMeal, removeMeal } from "../api";
-import { BackIcon, CloseIcon, NextIcon } from "../components/icons";
+import { addMeal, moveMeal, removeMeal, setNote } from "../api";
+import { DayList } from "../components/DayList";
+import { BackIcon, CloseIcon, MoveIcon, NextIcon } from "../components/icons";
 import { dishName, IconAction, IconLink, inkButton, Page, textButton, Title } from "../components/Page";
 import { Sections } from "../components/Sections";
 import { dayMonth, shortWeekday } from "../format";
 import { t, tn } from "../i18n";
 import { act, problem, refresh } from "../store";
-import { cn, ErrorText } from "../ui";
+import { cn, Dialog, ErrorText } from "../ui";
 
 export function WeekPage({ state }: { state: State }) {
   const [params] = useSearchParams();
@@ -34,7 +35,7 @@ function Week({ state, monday }: { state: State; monday: string }) {
   const [ideas, show] = useState<Record<string, number>>(() => kept.get(monday) ?? {});
   const setIdeas = (next: Record<string, number>) => { kept.set(monday, next); show(next); };
   const [busy, setBusy] = useState(false);
-  const open = days.filter((d) => d >= now && !state.meals.some((m) => m.date === d));
+  const open = days.filter((d) => d >= now && !state.meals.some((m) => m.date === d) && !state.notes.some((n) => n.date === d));
   const offered = open.filter((d) => ideas[d] !== undefined);
   const fill = () => { const found = suggest(state.recipes, state.meals, now, open.length); setIdeas(Object.fromEntries(found.map((r, i) => [open[i]!, r.id]))); };
   const swap = (day: string) => { const r = suggest(state.recipes, state.meals, now, 1, Object.values(ideas))[0]; if (r) setIdeas({ ...ideas, [day]: r.id }); };
@@ -48,6 +49,13 @@ function Week({ state, monday }: { state: State; monday: string }) {
     setBusy(false);
   };
   const more = suggest(state.recipes, state.meals, now, 1, Object.values(ideas)).length > 0;
+  const [moving, setMoving] = useState<Meal | null>(null);
+  const move = async (day: string) => {
+    if (!moving) return;
+    setBusy(true); setError(null);
+    try { await act(moveMeal(moving.id, day)); } catch (e) { setError(problem(e)); }
+    setBusy(false); setMoving(null);
+  };
   const go = (weeks: number) => `/veckan?v=${addDays(monday, weeks * 7)}`;
 
   return (
@@ -67,7 +75,8 @@ function Week({ state, monday }: { state: State; monday: string }) {
       <ol className="border-t-2 border-foreground">
         {days.map((day) => {
           const meals = state.meals.filter((m) => m.date === day);
-          const idea = meals.length ? undefined : state.recipes.find((r) => r.id === ideas[day]);
+          const note = meals.length ? undefined : state.notes.find((n) => n.date === day);
+          const idea = meals.length || note ? undefined : state.recipes.find((r) => r.id === ideas[day]);
           return (
             <li key={day} aria-current={day === now ? "date" : undefined} className="grid min-h-20 grid-cols-[3.6rem_minmax(0,1fr)] items-center border-b border-border py-2">
               <div className="self-start pt-2 leading-tight">
@@ -83,10 +92,17 @@ function Week({ state, monday }: { state: State; monday: string }) {
                         <span className={dishName}>{r.title}</span>
                         <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{[r.minutes && t("recipe.minutes", { n: r.minutes }), t("recipe.servings", { n: m.servings }), m.sent && m.date >= now && state.kvitt && t("week.inKvitt")].filter(Boolean).join(", ")}</span>
                       </Link>
+                      {m.date >= now && <IconAction onClick={() => setMoving(m)} label={t("week.move", { title: r.title })} className="-mr-3 text-muted-foreground"><MoveIcon /></IconAction>}
                       <IconAction onClick={() => remove(m)} label={t("week.remove", { title: r.title })} className="-mr-3 text-muted-foreground"><CloseIcon /></IconAction>
                     </div>
                   );
                 })}
+                {note && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="py-2 text-muted-foreground">{t(`note.${note.kind}`)}</span>
+                    <IconAction onClick={() => { setError(null); act(setNote(day, null)).catch((e: unknown) => setError(problem(e))); }} label={t("week.remove", { title: t(`note.${note.kind}`) })} className="-mr-3 text-muted-foreground"><CloseIcon /></IconAction>
+                  </div>
+                )}
                 {idea && (
                   <div className="flex items-center justify-between gap-2">
                     <Link to={`/recept/${idea.id}`} className="min-w-0 flex-1 py-2 focus-visible:outline-2 focus-visible:outline-ring">
@@ -97,7 +113,7 @@ function Week({ state, monday }: { state: State; monday: string }) {
                     <IconAction onClick={() => drop(day)} label={t("week.remove", { title: idea.title })} className="-mr-3 text-muted-foreground"><CloseIcon /></IconAction>
                   </div>
                 )}
-                {meals.length === 0 && !idea && <Link to={`/veckan/${day}`} className={cn(textButton, "min-h-14 w-full")}>{t("week.choose")}</Link>}
+                {meals.length === 0 && !idea && !note && <Link to={`/veckan/${day}`} className={cn(textButton, "min-h-14 w-full")}>{t("week.choose")}</Link>}
               </div>
             </li>
           );
@@ -114,6 +130,9 @@ function Week({ state, monday }: { state: State; monday: string }) {
         {!offered.length && left.length > 0 && <Link to={`/veckan/handla?v=${monday}`} className={inkButton}>{t("week.shop")}</Link>}
         {!left.length && ahead && state.kvitt && <p className="font-display text-xl leading-7 text-pretty">{t("week.allSent")}</p>}
       </div>
+      <Dialog open={moving !== null} onClose={() => setMoving(null)} title={t("week.moveTo")}>
+        {moving && <DayList state={state} from={monday} not={moving.date} busy={busy} onPick={(day) => void move(day)} />}
+      </Dialog>
     </Page>
   );
 }

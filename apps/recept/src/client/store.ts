@@ -31,7 +31,7 @@ export async function refresh(): Promise<void> {
 
 export async function start(): Promise<void> {
   const kept = load<{ user: api.User; state: State }>(KEPT);
-  if (kept?.user && kept.state) set({ user: kept.user, state: kept.state });
+  if (kept?.user && kept.state) set({ user: kept.user, state: { ...kept.state, notes: kept.state.notes ?? [] } });
   try {
     const user = await api.getMe();
     if (!user || (kept && kept.user?.id !== user.id)) { drop(KEPT); set({ state: null }); }

@@ -1,6 +1,6 @@
 import { blob, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { authTables, oauthTables } from "@homelab/server-kit";
-import type { Ingredient, Verdict } from "../../shared/api";
+import type { Ingredient, NoteKind, Verdict } from "../../shared/api";
 
 export const { users, sessions } = authTables();
 export const { oauthClients, oauthCodes, oauthTokens } = oauthTables(users);
@@ -63,3 +63,10 @@ export const meals = sqliteTable("meals", {
   /** When its things went to Kvitt, or it was put in as already cooked. */
   sentAt: integer("sent_at"),
 }, (t) => [index("meals_household_date").on(t.householdId, t.date)]);
+
+/** Leftovers, or dinner somewhere else. A dish put on the day takes its place. */
+export const dayNotes = sqliteTable("day_notes", {
+  householdId: integer("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),
+  date: text("date").notNull(),
+  kind: text("kind").$type<NoteKind>().notNull(),
+}, (t) => [primaryKey({ columns: [t.householdId, t.date] })]);

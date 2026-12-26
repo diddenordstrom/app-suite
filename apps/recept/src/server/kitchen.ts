@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { AuthUser } from "@homelab/server-kit";
-import type { Meal, Member, Recipe, RecipeInput, Verdict } from "../shared/api";
+import type { DayNote, Meal, Member, NoteKind, Recipe, RecipeInput, Verdict } from "../shared/api";
 import type { Db } from "./db";
-import { households, meals, members, pictures, recipes, reviews, users } from "./db/schema";
+import { dayNotes, households, meals, members, pictures, recipes, reviews, users } from "./db/schema";
 import { ApiError } from "./http";
 import type { Picture } from "./link";
 
@@ -64,7 +64,11 @@ export function createKitchen(db: Db) {
       const from = householdOf(userId, now);
       if (from === to.id) return;
       const alone = accountsOf(from).length === 1;
-      if (alone) for (const table of [recipes, meals]) db.update(table).set({ householdId: to.id }).where(eq(table.householdId, from)).run();
+      if (alone) {
+        for (const table of [recipes, meals]) db.update(table).set({ householdId: to.id }).where(eq(table.householdId, from)).run();
+        // Where both have said something about a day, the household that is joined has the word.
+        for (const n of notesOf(from)) db.insert(dayNotes).values({ ...n, householdId: to.id }).onConflictDoNothing().run();
+      }
       db.update(members).set({ householdId: to.id, joinedAt: now }).where(eq(members.userId, userId)).run();
       if (alone) {
         dropUsers(membersOf(from).map((m) => m.id));
@@ -130,7 +134,18 @@ export function createKitchen(db: Db) {
     .map((m) => ({ id: m.id, recipeId: m.recipeId, date: m.date, servings: m.servings, sent: m.sentAt !== null }));
   function plan(hid: number, m: { recipeId: number; date: string; servings: number; sent: boolean }, now = Date.now()): number {
     recipe(hid, m.recipeId);
+    setNote(hid, m.date, null);
     return db.insert(meals).values({ householdId: hid, recipeId: m.recipeId, date: m.date, servings: m.servings, sentAt: m.sent ? now : null }).returning({ id: meals.id }).get().id;
+  }
+  /** Another day. What was sent to Kvitt is still sent. */
+  function move(hid: number, id: number, date: string): void {
+    if (!db.update(meals).set({ date }).where(and(eq(meals.id, id), eq(meals.householdId, hid))).run().changes) throw gone("meal");
+    setNote(hid, date, null);
+  }
+  const notesOf = (hid: number): DayNote[] => db.select({ date: dayNotes.date, kind: dayNotes.kind }).from(dayNotes).where(eq(dayNotes.householdId, hid)).orderBy(dayNotes.date).all();
+  function setNote(hid: number, date: string, kind: NoteKind | null): void {
+    if (kind) db.insert(dayNotes).values({ householdId: hid, date, kind }).onConflictDoUpdate({ target: [dayNotes.householdId, dayNotes.date], set: { kind } }).run();
+    else db.delete(dayNotes).where(and(eq(dayNotes.householdId, hid), eq(dayNotes.date, date))).run();
   }
   function unplan(hid: number, id: number): void {
     if (!db.delete(meals).where(and(eq(meals.id, id), eq(meals.householdId, hid))).run().changes) throw gone("meal");
@@ -146,6 +161,6 @@ export function createKitchen(db: Db) {
   }
   const release = (hid: number, ids: number[]): void => { db.update(meals).set({ sentAt: null }).where(and(inArray(meals.id, ids), eq(meals.householdId, hid))).run(); };
 
-  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, setPicture, picture, review, mealsOf, plan, unplan, claim, release };
+  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, setPicture, picture, review, mealsOf, plan, move, unplan, notesOf, setNote, claim, release };
 }
 export type Kitchen = ReturnType<typeof createKitchen>;
