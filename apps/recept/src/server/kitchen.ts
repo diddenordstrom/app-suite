@@ -203,10 +203,10 @@ export function createKitchen(db: Db) {
     if (!db.update(meals).set({ thawedAt: done ? now : null }).where(and(eq(meals.id, id), eq(meals.householdId, hid))).run().changes) throw gone("meal");
   }
   const periodsOf = (hid: number): string[] => db.select({ start: periods.start }).from(periods).where(eq(periods.householdId, hid)).orderBy(periods.start).all().map((p) => p.start);
-  /** A fortnight and its dishes, all or none. A day that got a dish meanwhile keeps the one it has. */
-  function planPeriod(hid: number, start: string, dishes: { recipeId: number; date: string; servings: number }[]): void {
+  /** Some weeks, from their Mondays, and their dishes: all or none. A day that got a dish meanwhile keeps the one it has. */
+  function planWeeks(hid: number, mondays: string[], dishes: { recipeId: number; date: string; servings: number }[]): void {
     db.transaction(() => {
-      db.insert(periods).values({ householdId: hid, start }).onConflictDoNothing().run();
+      for (const start of mondays) db.insert(periods).values({ householdId: hid, start }).onConflictDoNothing().run();
       const taken = new Set(mealsOf(hid).map((m) => m.date));
       for (const m of dishes) if (!taken.has(m.date)) plan(hid, { ...m, sent: false });
     });
@@ -238,6 +238,6 @@ export function createKitchen(db: Db) {
   /** The list was thrown away: these are to be bought again. */
   const unsend = (parts: Claim[]): void => { db.transaction(() => mark(parts, null)); };
 
-  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, changeTag, setPicture, picture, review, mealsOf, plan, change, setThawed, periodsOf, planPeriod, prefsOf, setPrefs, setOut, unplan, notesOf, setNote, claim, release, unsend };
+  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, changeTag, setPicture, picture, review, mealsOf, plan, change, setThawed, periodsOf, planWeeks, prefsOf, setPrefs, setOut, unplan, notesOf, setNote, claim, release, unsend };
 }
 export type Kitchen = ReturnType<typeof createKitchen>;

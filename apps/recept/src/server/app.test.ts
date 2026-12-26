@@ -104,7 +104,7 @@ describe("recipes", () => {
     expect(s).toMatchObject({ recipes: [{ reviews: [] }], meals: [], notes: [], periods: [] });
     expect([s.prefs.people, s.members.map((m) => m.name)]).toEqual([2, ["bo"]]);
     expect((await bo.call("DELETE", `/meals/${String(body!.id)}`)).status).toBe(404);
-    expect((await bo.call("POST", "/kvitt", { start: "2026-12-27", trip: "all", mealIds: [body!.id], skip: [], householdId: 7, title: "x" })).status).toBe(409);
+    expect((await bo.call("POST", "/kvitt", { from: "2026-12-27", to: "2027-01-02", mealIds: [body!.id], skip: [], householdId: 7, title: "x" })).status).toBe(409);
     await bo.call("PUT", `/recipes/${id}/review`, { verdict: "again" });
     expect((await anna.state()).recipes[0]!.reviews).toEqual([{ userId: anna.id, verdict: "no", comment: "Trist" }]);
   });
@@ -273,7 +273,7 @@ describe("a guest", () => {
 
 describe("the week", () => {
   const plan = async (date: string, over: object = {}) => (await anna.call("POST", "/meals", { recipeId: (await anna.state()).recipes[0]!.id, date, servings: 2, ...over })).body!.id as number;
-  const shop = (mealIds: number[], skip: string[] = []) => anna.call("POST", "/kvitt", { start: "2026-12-20", trip: "all", mealIds, skip, householdId: 7, title: "Vecka 53" });
+  const shop = (mealIds: number[], skip: string[] = []) => anna.call("POST", "/kvitt", { from: "2026-12-26", to: "2027-01-01", mealIds, skip, householdId: 7, title: "Vecka 53" });
   beforeEach(async () => { await add(anna); });
 
   it("needs no shopping for what is cooked", async () => {
@@ -301,7 +301,7 @@ describe("the week", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
   it("goes to ICA as text, and not to Kvitt as well", async () => {
-    const id = await plan("2026-12-28"), week = { start: "2026-12-20", trip: "all", mealIds: [id], skip: ["salt|-"], title: "Vecka 53" };
+    const id = await plan("2026-12-28"), week = { from: "2026-12-26", to: "2027-01-01", mealIds: [id], skip: ["salt|-"], title: "Vecka 53" };
     icaSend.mockRejectedValueOnce(new ApiError(424, "ica: add to the list (503)"));
     expect((await anna.call("POST", "/ica/list", week)).body).toEqual({ error: "ica: add to the list (503)" });
     expect((await anna.call("POST", "/ica/list", week)).body).toEqual({ sent: 1 });
@@ -397,8 +397,8 @@ describe("mcp", () => {
   });
 });
 
-describe("two weeks", () => {
-  const START = "2026-12-28", trip = (p: Person, body: object) => p.call("POST", "/ica/list", { start: START, title: "Lista", skip: [], ...body });
+describe("weeks and shopping", () => {
+  const START = "2026-12-28", days = { from: START, to: "2027-01-10" }, shop = (p: Person, body: object) => p.call("POST", "/ica/list", { ...days, title: "Lista", skip: [], ...body });
   const stew = { ...soup, title: "Gryta", ingredients: [{ amount: 500, unit: "g", name: "nötfärs" }, { amount: 2, unit: "dl", name: "grädde" }], steps: [] };
   let early: number, late: number;
   beforeEach(async () => {
@@ -414,19 +414,41 @@ describe("two weeks", () => {
     expect((await anna.state()).meals).toHaveLength(2);
     for (const wrong of [{ start: "2026-12-27", meals: [] }, { start: START, meals: [{ recipeId: id, date: "2027-01-11", servings: 2 }] }]) expect((await anna.call("POST", "/periods", wrong)).status).toBe(400);
     expect((await anna.call("POST", "/periods", { start: "2027-01-11", meals: [{ recipeId: id, date: "2027-01-13", servings: 2 }, { recipeId: 999, date: "2027-01-12", servings: 2 }] })).status).toBe(404);
-    expect(await anna.state()).toMatchObject({ periods: [START], meals: [{ servings: 4 }, { servings: 2 }] });
+    expect(await anna.state()).toMatchObject({ periods: [START, "2027-01-04"], meals: [{ servings: 4 }, { servings: 2 }] });
   });
-  it("are bought in two trips, each once, and again when a list was thrown away", async () => {
-    expect((await trip(anna, { trip: "first", mealIds: [early] })).status).toBe(409);
-    expect((await trip(anna, { trip: "first", mealIds: [early, late] })).body).toEqual({ sent: 2 });
+  it("are one to four at a time, as many as the last time", async () => {
+    const id = (await anna.state()).recipes[0]!.id, start = "2027-01-25";
+    for (const weeks of [0, 5, 1.5, "2"]) {
+      expect((await anna.call("POST", "/periods", { start, weeks, meals: [] })).status).toBe(400);
+      expect((await anna.call("PUT", "/prefs", { people: 2, lunches: true, weeks })).status).toBe(400);
+    }
+    expect((await anna.call("POST", "/periods", { start, weeks: 1, meals: [{ recipeId: id, date: "2027-02-01", servings: 2 }] })).status).toBe(400);
+    await anna.call("POST", "/periods", { start, weeks: 3, meals: [{ recipeId: id, date: "2027-02-14", servings: 4 }] });
+    expect((await anna.state()).periods).toEqual([START, "2027-01-04", "2027-01-25", "2027-02-01", "2027-02-08"]);
+    await anna.call("PUT", "/prefs", { people: 2, lunches: true, weeks: 3 });
+    await anna.call("PUT", "/prefs", { people: 3, lunches: true });
+    expect([(await anna.state()).prefs, (await bo.state()).prefs]).toMatchObject([{ weeks: 3, people: 3 }, { weeks: 2 }]);
+  });
+  it("have a note on how they work, closed for the whole household", async () => {
+    await anna.call("POST", "/intro");
+    expect([(await anna.state()).prefs.introDone, (await bo.state()).prefs.introDone]).toEqual([true, undefined]);
+  });
+  it("are shopped for once, the fresh things when they are near, and again when a list was thrown away", async () => {
+    expect((await shop(anna, { mealIds: [early] })).status).toBe(409);
+    expect((await shop(anna, { mealIds: [early, late] })).body).toEqual({ sent: 2 });
     expect(icaSend.mock.lastCall![2].map((g) => g.text)).toEqual(["Nötfärs (fryst) 750 g", "Grädde 2 dl"]);
     expect((await anna.state()).meals.map((m) => [m.sent, m.freshSent])).toEqual([[true, true], [true, false]]);
-    expect((await trip(anna, { trip: "first", mealIds: [early, late] })).status).toBe(409);
-    expect((await trip(anna, { trip: "refill", mealIds: [late] })).body).toEqual({ sent: 1 });
-    await bo.call("POST", "/shopping/again", { start: START, trip: "first" });
-    await anna.call("POST", "/shopping/again", { start: START, trip: "first" });
-    expect((await anna.state()).meals.map((m) => [m.sent, m.freshSent])).toEqual([[false, false], [false, true]]);
-    expect((await trip(anna, { trip: "nu", mealIds: [] })).status).toBe(400);
+    expect((await shop(anna, { mealIds: [early, late] })).status).toBe(409);
+    expect((await shop(anna, { from: "2027-01-03", to: "2027-01-09", mealIds: [late] })).body).toEqual({ sent: 1 });
+    await bo.call("POST", "/shopping/again", days);
+    expect((await anna.state()).meals[0]!.sent).toBe(true);
+    await anna.call("POST", "/shopping/again", { from: START, to: "2027-01-03" });
+    expect((await anna.state()).meals.map((m) => [m.sent, m.freshSent])).toEqual([[false, false], [true, true]]);
+    expect((await shop(anna, { from: "2027-01-03", to: "2027-01-02", mealIds: [] })).status).toBe(400);
+  });
+  it("can be shopped for with all the fresh things at once", async () => {
+    expect((await shop(anna, { allFresh: true, mealIds: [early, late] })).body).toEqual({ sent: 2 });
+    expect((await anna.state()).meals.every((m) => m.sent && m.freshSent)).toBe(true);
   });
   it("put a staple that is out on the list, until the list is sent", async () => {
     await anna.call("POST", "/staples", { name: "Smör", out: true });
@@ -435,9 +457,9 @@ describe("two weeks", () => {
     const names = async (out: boolean) => (await anna.state()).prefs.staples.filter((s) => s.out === out).map((s) => s.name);
     expect([await names(true), (await names(false)).includes("miso"), (await names(false)).includes("ris")]).toEqual([["smör"], true, false]);
     icaSend.mockRejectedValueOnce(new ApiError(424, "ica: x"));
-    await trip(anna, { trip: "first", mealIds: [early, late] });
+    await shop(anna, { mealIds: [early, late] });
     expect(await names(true)).toEqual(["smör"]);
-    await trip(anna, { trip: "first", mealIds: [early, late] });
+    await shop(anna, { mealIds: [early, late] });
     expect(icaSend.mock.lastCall![2].map((g) => g.text)).toContain("Smör");
     expect(await names(true)).toEqual([]);
     expect((await bo.state()).prefs.staples.some((s) => s.name === "ris")).toBe(true);

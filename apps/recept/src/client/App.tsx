@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
+import { isNew } from "./components/Intro";
 import { TimerBar } from "./components/Timers";
 import { useAwake } from "./components/useAwake";
 import { EditPage } from "./pages/EditPage";
@@ -22,7 +23,9 @@ import { Spinner } from "./ui";
 
 export function App() {
   const { user, state } = useStore();
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
+  // A new household opens in the cookbook, as there is nothing for tonight. The tab still goes to tonight.
+  const first = key === "default";
   const how = useNavigationType();
   useAwake();
   useEffect(() => { void start(); }, []);
@@ -38,7 +41,7 @@ export function App() {
   return (
     <>
       <Routes>
-        <Route path="/" element={<TonightPage state={state} />} />
+        <Route path="/" element={first && isNew(state) ? <Navigate to="/recept" replace /> : <TonightPage state={state} />} />
         <Route path="/orkar-inte" element={<TiredPage state={state} />} />
         <Route path="/recept" element={<ListPage state={state} />} />
         <Route path="/recept/ny" element={<EditPage key="ny" state={state} />} />

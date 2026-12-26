@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { State } from "@/shared/api";
 import { ideasFor, isTreatDay, servingsFor } from "@/shared/planning";
-import { periodAt, periodDays } from "@/shared/trips";
-import { addDays, isDay, today, weekNumber } from "@/shared/week";
+import { MAX_WEEKS } from "@/shared/trips";
+import { addDays, isDay, mondayOf, today, weekDays, weekNumber } from "@/shared/week";
 import { addMeal, setNote } from "../api";
 import { DayRow, DayText, MealRow } from "../components/MealRow";
 import { Back, Heading, inkButton, Page, smallButton, textButton, Title } from "../components/Page";
@@ -15,10 +15,10 @@ import { cn, ErrorText } from "../ui";
 export function FillPage({ state }: { state: State }) {
   const [params] = useSearchParams();
   const asked = params.get("v"), now = today();
-  const { start } = periodAt(state.periods, isDay(asked) ? asked : now);
+  const start = mondayOf(isDay(asked) ? asked : now), weeks = Math.min(MAX_WEEKS, Math.max(1, Number(params.get("antal")) || 1)), mondays = Array.from({ length: weeks }, (_, w) => addDays(start, w * 7));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const days = periodDays(start).filter((d) => d >= now);
+  const days = mondays.flatMap(weekDays).filter((d) => d >= now);
   const dinner = (d: string) => state.meals.filter((m) => m.date === d);
   // Weekdays that get a dish here go away from the page, so those are the ones that had none when it was opened.
   const [open] = useState(() => days.filter((d) => isTreatDay(d) || !dinner(d).length));
@@ -27,7 +27,7 @@ export function FillPage({ state }: { state: State }) {
     const r = ideasFor(state.recipes, state.meals, now, { day, late: day >= addDays(start, 7) }, [])[0];
     if (r) void run(addMeal({ recipeId: r.id, date: day, servings: servingsFor(day, state.prefs, []) })); else setError(t("plan.noMore"));
   };
-  const own = (day: string) => `/veckan/${day}?resten=${start}`;
+  const own = (day: string) => `/veckan/${day}?resten=${start}&antal=${weeks}`;
   const row = (day: string) => {
     const meals = dinner(day), note = meals.length ? undefined : state.notes.find((n) => n.date === day), asks = !meals.length && !note && isTreatDay(day);
     return (
@@ -51,8 +51,8 @@ export function FillPage({ state }: { state: State }) {
       <Title className="mt-2">{t("fill.title")}</Title>
       <p className="mt-2 mb-5 text-muted-foreground text-pretty">{t("fill.text")}</p>
       <ErrorText>{error}</ErrorText>
-      {[0, 7].map((n) => { const week = open.filter((d) => d >= addDays(start, n) && d < addDays(start, n + 7)); return week.length > 0 && <section key={n} className="mb-6"><Heading side={t("week.number", { n: weekNumber(addDays(start, n)) })}>{t(n ? "week.second" : "week.first")}</Heading><ol className="mt-1.5">{week.map(row)}</ol></section>; })}
-      <Link to={`/handla?v=${start}`} className={inkButton}>{t("fill.done")}</Link>
+      {mondays.map((monday) => { const week = open.filter((d) => mondayOf(d) === monday); return week.length > 0 && <section key={monday} className="mb-6"><Heading>{t("week.number", { n: weekNumber(monday) })}</Heading><ol className="mt-1.5">{week.map(row)}</ol></section>; })}
+      <Link to="/handla" className={inkButton}>{t("fill.done")}</Link>
       <Link to={`/veckan?v=${start}`} className={cn(textButton, "mt-1 w-full justify-center")}>{t("fill.all")}</Link>
     </Page>
   );

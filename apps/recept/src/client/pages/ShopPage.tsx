@@ -1,48 +1,42 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import type { KvittHousehold, State, Trip } from "@/shared/api";
+import type { KvittHousehold, Span, State } from "@/shared/api";
 import { type Good, goodsFor, listName, type Shelf } from "@/shared/shopping";
-import { BIG_DAY, nextStart, periodAt, REFILL_DAY, sentParts, takes } from "@/shared/trips";
-import { addDays, isDay, today, weekNumber } from "@/shared/week";
+import { FRESH_DAYS, MAX_WEEKS, nextStart, sentParts, spanFor, takes, waiting } from "@/shared/trips";
+import { addDays, daysBetween, isDay, today, weekNumber } from "@/shared/week";
 import { ApiError, buyAgain, getKvitt, sendToIca, sendToKvitt } from "../api";
 import { CheckIcon, NextIcon } from "../components/icons";
 import { field, Heading, inkButton, Page, panel, textButton, Title, tray, trayPiece } from "../components/Page";
 import { Sections } from "../components/Sections";
-import { dayMonth, inWords, upper } from "../format";
+import { dayMonth, inWords, shortDay, upper, weekdayName } from "../format";
 import { t, tn } from "../i18n";
-import { load, save } from "../keep";
+import { drop, load, save } from "../keep";
 import { act, problem, refresh } from "../store";
 import { cn, ErrorText } from "../ui";
 
 const HOUSEHOLD = "recept:kvitt";
+/** For how many weeks this phone shopped the last time. */
+const LENGTH = "recept:handla";
+/** What is crossed off, for as long as it takes to look through the kitchen and go to the shop. */
+const HOME = "recept:hemma";
+interface AtHome { day: string; goods: Record<string, boolean> }
 const SHELVES: Shelf[] = ["fresh", "freezer", "dry"];
 
-/** Which fortnight is shown when none is asked for: the first, from now on, that has something to buy. */
-function startFor(state: State, now: string): { start: string; planned: boolean } {
-  const here = periodAt(state.periods, now), later = state.periods.filter((p) => p > now);
-  const all = [here, ...later.filter((p) => p !== here.start).map((start) => ({ start, planned: true }))];
-  return all.find((p) => (p.planned ? (["first", "refill"] as const) : (["all"] as const)).some((trip) => takes(state.meals, p.start, trip, now).length)) ?? here;
-}
-
-/** A shop's things, added up. What is crossed off is remembered on the phone while one walks around the kitchen. */
+/** What there is to buy from one day to another, added up. */
 export function ShopPage({ state }: { state: State }) {
-  const [params] = useSearchParams();
-  const now = today(), asked = params.get("v");
-  const { start, planned } = isDay(asked) ? periodAt(state.periods, asked) : startFor(state, now);
-  const said = params.get("resa"), trip: Trip = !planned ? "all" : said === "first" || said === "refill" ? said : now >= addDays(start, 4) ? "refill" : "first";
-  return <Shop key={`${start}:${trip}`} state={state} start={start} trip={trip} />;
-}
-
-function Shop({ state, start, trip }: { state: State; start: string; trip: Trip }) {
-  const navigate = useNavigate(), now = today(), { staples } = state.prefs;
-  const parts = useMemo(() => takes(state.meals, start, trip, now), [state.meals, start, trip, now]);
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate(), now = today(), { staples, weeks } = state.prefs;
+  const usual = spanFor(state.meals, now, load<number>(LENGTH) ?? weeks), asked = { from: params.get("fran"), to: params.get("till") };
+  const from = isDay(asked.from) && asked.from >= now ? asked.from : usual.from, to = isDay(asked.to) && asked.to >= from ? asked.to : from === usual.from ? usual.to : addDays(from, daysBetween(usual.from, usual.to));
+  const allFresh = params.get("farskt") === "allt";
+  const shopFor = (s: Span) => setParams({ fran: s.from, till: s.to, ...(s.allFresh && { farskt: "allt" }) }, { replace: true });
+  const parts = useMemo(() => takes(state.meals, { from, to, allFresh }, now), [state.meals, from, to, allFresh, now]);
   const goods = useMemo(() => goodsFor(parts, state.recipes, state.prefs), [parts, state.recipes, state.prefs]);
-  const onList = sentParts(state.meals, start, trip, now), out = staples.filter((s) => s.out);
-  const shopDay = trip === "refill" ? addDays(start, REFILL_DAY) : addDays(start, BIG_DAY);
-  const KEPT = `recept:hemma:${start}:${trip}`;
-  const [home, setHome] = useState<Record<string, boolean>>(() => load(KEPT) ?? {});
+  const later = waiting(state.meals, { from, to, allFresh }, now).filter((p) => goodsFor([p], state.recipes, { staples: [], frozen: state.prefs.frozen }).length > 0).length;
+  const onList = sentParts(state.meals, { from, to }, now), out = staples.filter((s) => s.out);
+  const [home, setHome] = useState<Record<string, boolean>>(() => { const h = load<AtHome>(HOME); return h && daysBetween(h.day, now) <= 2 ? h.goods : {}; });
   const atHome = (g: Good) => home[g.key] ?? g.staple;
-  const toggle = (g: Good) => { const next = { ...home, [g.key]: !atHome(g) }; setHome(next); save(KEPT, next); };
+  const toggle = (g: Good) => { const next = { ...home, [g.key]: !atHome(g) }; setHome(next); save(HOME, { day: now, goods: next } satisfies AtHome); };
 
   const [places, setPlaces] = useState<KvittHousehold[] | null>(null);
   const [place, setPlace] = useState<number | null>(() => load(HOUSEHOLD));
@@ -54,14 +48,13 @@ function Shop({ state, start, trip }: { state: State; start: string; trip: Trip 
   const chosen = places?.find((p) => p.id === place) ?? places?.[0];
 
   const buy = goods.filter((g) => !atHome(g));
-  const week = `/veckan?v=${start}`;
-  const title = trip === "all" ? t("week.number", { n: weekNumber(now) }) : `${t(`shop.${trip}`)} ${dayMonth(shopDay)}`;
-  const what = () => ({ start, trip, mealIds: parts.map((p) => p.meal.id), skip: goods.filter(atHome).map((g) => g.key), title });
-  const again = async () => { setBusy(true); setError(null); try { await act(buyAgain(start, trip)); } catch (e) { setError(problem(e)); } setBusy(false); };
+  const title = t("shop.listTitle", { from: shortDay(from), to: shortDay(to) });
+  const what = () => ({ from, to, allFresh, mealIds: parts.map((p) => p.meal.id), skip: goods.filter(atHome).map((g) => g.key), title });
+  const again = async () => { setBusy(true); setError(null); try { await act(buyAgain({ from, to })); } catch (e) { setError(problem(e)); } setBusy(false); };
   const sendIca = async () => {
     setBusy(true);
     setError(null);
-    try { await act(sendToIca(what())); navigate(week, { replace: true }); } catch (e) {
+    try { await act(sendToIca(what())); drop(HOME); navigate("/veckan", { replace: true }); } catch (e) {
       const why = e instanceof ApiError ? e.message : "";
       setError(why === "ica signed out" ? t("shop.icaOut") : e instanceof ApiError && e.status === 409 ? t("shop.changed") : e instanceof ApiError && e.status === 424 ? t("shop.icaFailed", { why: why.replace("ica: ", "") }) : problem(e));
       refresh().catch(() => {});
@@ -75,7 +68,8 @@ function Shop({ state, start, trip }: { state: State; start: string; trip: Trip 
     try {
       await act(sendToKvitt({ ...what(), householdId: chosen.id }));
       save(HOUSEHOLD, chosen.id);
-      navigate(week, { replace: true });
+      drop(HOME);
+      navigate("/veckan", { replace: true });
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
       setError(status === 409 ? t("shop.changed") : status === 424 || status === 0 ? t("shop.kvittAway") : problem(e));
@@ -100,24 +94,28 @@ function Shop({ state, start, trip }: { state: State; start: string; trip: Trip 
       </li>
     );
   };
+  const next = nextStart(state.periods, now);
   const kept = goods.filter((g) => g.staple);
 
   return (
     <Page>
       <Sections />
       <Title className="mt-4">{t("shop.title")}</Title>
-      {trip !== "all" && (
-        <nav aria-label={t("shop.trips")} className={cn(tray, "mt-4")}>
-          {(["first", "refill"] as const).map((x) => <Link key={x} to={`/handla?v=${start}&resa=${x}`} replace aria-current={x === trip ? "page" : undefined} className={cn(trayPiece(x === trip), "flex flex-col items-center py-1.5 leading-tight")}>{t(`shop.${x}`)}<span className="text-sm font-normal text-muted-foreground">{dayMonth(x === "refill" ? addDays(start, REFILL_DAY) : addDays(start, BIG_DAY))}</span></Link>)}
-        </nav>
-      )}
+      <section aria-label={t("shop.days")} className="mt-4">
+        <div className="grid grid-cols-2 gap-5">
+          <label className="text-sm text-muted-foreground">{t("shop.from", { day: weekdayName(from) })}<input type="date" required min={now} value={from} onChange={(e) => { if (isDay(e.target.value)) shopFor({ from: e.target.value, to: addDays(e.target.value, daysBetween(from, to)), allFresh }); }} className={field} /></label>
+          <label className="text-sm text-muted-foreground">{t("shop.to", { day: weekdayName(to) })}<input type="date" required min={from} value={to} onChange={(e) => { if (isDay(e.target.value)) shopFor({ from, to: e.target.value, allFresh }); }} className={field} /></label>
+        </div>
+        <div role="group" aria-label={t("shop.howLong")} className={cn(tray, "mt-3")}>{Array.from({ length: MAX_WEEKS }, (_, i) => i + 1).map((n) => { const end = addDays(from, n * 7 - 1); return <button key={n} type="button" aria-pressed={to === end} className={trayPiece(to === end)} onClick={() => { save(LENGTH, n); shopFor({ from, to: end, allFresh }); }}>{t("shop.weeks", { n })}</button>; })}</div>
+      </section>
+      {later > 0 && <div className="mt-3"><p className="text-[0.95rem] text-muted-foreground text-pretty">{tn("shop.waits", later, { day: dayMonth(addDays(from, FRESH_DAYS - 1)) })}</p><button type="button" className={textButton} onClick={() => shopFor({ from, to, allFresh: true })}>{t("shop.takeNow")}</button></div>}
       <Link to="/handla/basvaror" className={cn(panel, "mt-4 flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-ring")}>
         <span className="flex-1 leading-snug"><span className="block font-semibold">{t("staples.ask")}</span><span className="block text-[0.95rem] text-muted-foreground">{out.length ? t("staples.onList", { names: inWords(out.map((s) => s.name)) }) : t("staples.askText")}</span></span><NextIcon className="size-4 text-muted-foreground" />
       </Link>
       {goods.length === 0 ? (
         <div className="mt-5">
           <p className="font-display text-xl leading-7 text-pretty">{onList.length ? t("week.allSent") : t("shop.none")}</p>
-          <Link to={onList.length || state.periods.includes(nextStart(state.periods, now)) ? week : "/planera"} className={cn(textButton, "mr-6")}>{onList.length || state.periods.includes(nextStart(state.periods, now)) ? t("shop.backToWeek") : t("plan.start")}</Link>
+          <Link to={onList.length ? "/veckan" : `/planera?v=${next}`} className={cn(textButton, "mr-6")}>{onList.length ? t("shop.backToWeek") : t("plan.start", { n: weekNumber(next) })}</Link>
         </div>
       ) : (
         <>

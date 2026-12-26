@@ -65,7 +65,7 @@ export interface Meal {
   servings: number;
   /** What keeps (frozen things, tins, pasta) is on a shopping list, or it needs no shopping. */
   sent: boolean;
-  /** What doesn't keep is. Bought apart from the rest for the second week (shared/trips.ts). */
+  /** What doesn't keep is. Bought for a week at a time (shared/trips.ts). */
   freshSent: boolean;
   /** What it needs has been taken out of the freezer. */
   thawed: boolean;
@@ -82,8 +82,11 @@ export type ColdGroup = (typeof COLD_GROUPS)[number];
 /** What a home has without thinking of it. `easy`: for the evenings nothing is planned, and bought only when it is out. */
 export interface Staple { name: string; easy: boolean; out: boolean }
 export const MAX_STAPLES = 60;
-export interface Prefs { people: number; /** Dinner from Sunday to Thursday is made for lunch the day after too. */ lunches: boolean; staples: Staple[]; /** Bought frozen when the recipe doesn't say. */ frozen: Record<ColdGroup, boolean> }
+export interface Prefs { people: number; /** Dinner from Sunday to Thursday is made for lunch the day after too. */ lunches: boolean; staples: Staple[]; /** Bought frozen when the recipe doesn't say. */ frozen: Record<ColdGroup, boolean>; /** How many were planned at once the last time: 1 to 4. */ weeks: number; /** Somebody has closed the note on how the app works. */ introDone?: boolean }
 export const MAX_PEOPLE = 12;
+
+/** Days to shop for, both ends with. */
+export interface Span { from: string; to: string; /** Fresh things for all of it, not only the nearest week. */ allFresh?: boolean }
 
 export interface DayNote { date: string; kind: NoteKind }
 
@@ -100,7 +103,7 @@ export interface State {
   recipes: Recipe[];
   meals: Meal[];
   notes: DayNote[];
-  /** The Mondays that planned fortnights start on. */
+  /** The Mondays of the weeks that are planned. */
   periods: string[];
   prefs: Prefs;
   /** This user can send to Kvitt: it is set up, and they have an account. */
@@ -114,7 +117,4 @@ export interface Draft extends RecipeInput { imageUrl: string | null }
 
 export interface KvittHousehold { id: number; name: string }
 /** `mealIds`: the meals the list was made of, so that a list that has changed since isn't sent. */
-export interface SendRequest { start: string; trip: Trip; mealIds: number[]; skip: string[]; title: string }
-/** The big shop before a fortnight, the small one before its second week, or everything when no fortnight is planned. */
-export const TRIPS = ["all", "first", "refill"] as const;
-export type Trip = (typeof TRIPS)[number];
+export interface SendRequest extends Span { mealIds: number[]; skip: string[]; title: string }

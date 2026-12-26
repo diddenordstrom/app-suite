@@ -43,6 +43,13 @@
       "when": 1798313981943,
       "tag": "0005_household_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798318718994,
+      "tag": "0006_planned_weeks",
+      "breakpoints": true
     }
   ]
 }

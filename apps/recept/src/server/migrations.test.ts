@@ -27,9 +27,11 @@ it("keeps recipes, tags, pictures, reviews and weeks when the cookbook becomes e
   insert into recipes (id, household_id, title, servings, tags, ingredients, steps, created_at, updated_at) values (1, 1, 'Gryta', 4, '["nödrätt","gryta"]', '[]', '[]', 1, 1);
   insert into pictures (recipe_id, mime, data, updated_at) values (1, 'image/jpeg', x'ffd8', 5);
   insert into reviews (recipe_id, user_id, verdict, comment, updated_at) values (1, 1, 'again', 'Gott', 1);
-  insert into meals (household_id, recipe_id, date, servings) values (1, 1, '2026-12-28', 4);`, (kitchen) => {
+  insert into meals (household_id, recipe_id, date, servings) values (1, 1, '2026-12-28', 4);
+  insert into periods (household_id, start) values (1, '2026-12-28'), (1, '2026-12-13');`, (kitchen) => {
   expect(kitchen.list(1)).toMatchObject([{ mine: true, title: "Gryta", tags: ["nödrätt", "gryta"], picture: 5, reviews: [{ verdict: "again", comment: "Gott" }] }]);
   expect(kitchen.picture(1).data).toEqual(Buffer.from([0xff, 0xd8]));
+  expect(kitchen.periodsOf(1)).toEqual(["2026-12-14", "2026-12-21", "2026-12-28", "2027-01-04"]);
   expect(kitchen.mealsOf(1)).toMatchObject([{ recipeId: 1, date: "2026-12-28" }]);
 }));
 

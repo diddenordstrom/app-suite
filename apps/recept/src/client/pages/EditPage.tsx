@@ -1,15 +1,13 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ingredientLine, isForeign, parseIngredient, toMetric } from "@/shared/amounts";
 import { DIFFICULTIES, type Difficulty, type Draft, type Ingredient, MAX_SERVINGS, MAX_TAGS, MAX_TITLE, type Recipe, type RecipeInput, type State } from "@/shared/api";
 import { canEdit, canRemove, countTags } from "@/shared/recipes";
-import { oddUnits, usualUnits } from "@/shared/shopping";
 import { FIRST_TAGS, parseTag, QUICK, QUICK_MINUTES, STEERS, tagsInTitle } from "@/shared/tags";
 import { addRecipe, ApiError, pictureUrl, readLink, removePicture, removeRecipe, savePicture, saveRecipe } from "../api";
 import { Back, field, inkButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
 import { useAutosave } from "../components/useAutosave";
 import { inOrder, TagButton, tagNames } from "../components/Tags";
-import { upper } from "../format";
 import { t } from "../i18n";
 import { shrink } from "../picture";
 import { act, problem } from "../store";
@@ -48,8 +46,6 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
   /** A new recipe is saved but its picture is not: the next try must not save it a second time. */
   const saved = useRef<number | null>(null);
 
-  const others = useMemo(() => state.recipes.filter((r) => r.id !== recipe?.id), [state.recipes, recipe?.id]);
-  const usual = useMemo(() => usualUnits(others), [others]);
   const known = [...new Set([...FIRST_TAGS, ...countTags(state.recipes).map((x) => x.tag), ...tags])].filter((x) => x !== QUICK || !minutes).sort(inOrder);
 
   /** A line that was not touched is the same ingredient as before, with the step it belongs to. */
@@ -58,7 +54,7 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
     const byName = new Map(from?.ingredients.map((i) => [i.name, i.step]));
     return lines(ingredients).flatMap((l) => { const i = before.get(l) ?? parseIngredient(l); return i ? [{ ...i, step: i.step ?? byName.get(i.name) ?? null }] : []; });
   }
-  const odd = oddUnits(read().filter((i) => !isForeign(i)), usual), foreign = read().some(isForeign);
+  const foreign = read().some(isForeign);
   /** Only the lines it is about; the others stay as they were typed. */
   const convert = () => setIngredients(ingredients.split("\n").map((l) => { const i = parseIngredient(l); return i && isForeign(i) ? ingredientLine(toMetric(i)) : l; }).join("\n"));
 
@@ -182,7 +178,6 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
         <div>
           <Label text={t("edit.ingredients")}><textarea value={ingredients} onChange={(e) => setIngredients(e.target.value)} rows={5} placeholder={t("edit.ingredientsHint")} className={cn(field, "field-sizing-content min-h-36 resize-none font-display text-xl leading-relaxed")} /></Label>
           {foreign && <button type="button" className={textButton} onClick={convert}>{t("edit.convert")}</button>}
-          {odd.map((o, n) => <p key={n} className="mt-2 text-sm text-pretty">{t("edit.oddUnit", { name: upper(o.name), usual: o.usual || t("edit.counted") })}</p>)}
         </div>
         <Label text={t("edit.steps")}><textarea value={steps} onChange={(e) => setSteps(e.target.value)} rows={5} className={cn(field, "field-sizing-content min-h-36 resize-none font-display text-xl leading-relaxed")} /></Label>
         <Label text={t("edit.source")}><input maxLength={200} value={source} onChange={(e) => setSource(e.target.value)} placeholder={t("edit.sourceHint")} className={field} /></Label>

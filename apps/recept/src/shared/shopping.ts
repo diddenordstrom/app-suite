@@ -1,7 +1,7 @@
 import { formatAmount, fromBase, shopName, toBase } from "./amounts";
 import type { Ingredient, Meal, Prefs, Recipe } from "./api";
 import { groupOf, kindOf } from "./keeping";
-import { buyName, buyUnit, isJar, isPinch, isSpice, packOf, packs, wholePacks } from "./packs";
+import { buyName, buyUnit, fromSpoons, inSpoons, isJar, isLittle, isPinch, isSpice, packOf, packs, wholePacks } from "./packs";
 import { FIRST_PREFS, isStaple } from "./staples";
 import type { Take } from "./trips";
 
@@ -40,7 +40,7 @@ export function goodsFor(parts: Take[], recipes: Recipe[], { staples, frozen }: 
     for (const i of r.ingredients) {
       const name = buyName(i.name), kind = kindOf(i.name, frozen), cold = kind === "frozen";
       if (FREE.has(name) || !(kind === "fresh" ? fresh : keeps)) continue;
-      const base = i.amount === null ? null : toBase((i.amount * m.servings) / r.servings, buyUnit(i.name, i.unit));
+      const written = buyUnit(i.name, i.unit), whole = i.amount === null ? null : toBase((i.amount * m.servings) / r.servings, written), base = whole && fromSpoons(whole.amount, whole.unit);
       const pack = cold ? undefined : packOf(name), part = pack && base ? packs(pack, base.amount, base.unit) : null;
       const unit = part !== null ? pack!.unit : base && !isPinch(base.unit) && !(kind === "dry" && isJar(name, base.unit)) ? base.unit : null;
       const key = `${name}|${unit ?? "-"}${cold ? "|frys" : ""}`;
@@ -48,14 +48,14 @@ export function goodsFor(parts: Take[], recipes: Recipe[], { staples, frozen }: 
       if (base) line.needs.set(base.unit, (line.needs.get(base.unit) ?? 0) + base.amount);
       if (part !== null) line.packs += part;
       else if (base && unit !== null) { line.sum = (line.sum ?? 0) + base.amount; if (cold && groupOf(name)) line.bags.push(say(base.amount, base.unit)); }
-      line.spice &&= isSpice(name, base?.unit ?? "");
+      line.spice &&= isSpice(name, base ? written : "");
       if (!line.dishes.includes(r.title)) line.dishes.push(r.title);
       lines.set(key, line);
     }
   }
   // "Salt" and "2 msk grädde" need no line of their own when the thing is bought by the measure anyway.
   for (const [key, l] of lines) {
-    if (l.sum !== null || l.packs) continue;
+    if (l.packs || (l.sum !== null && !isLittle(l.sum, l.unit))) continue;
     const other = [...lines.values()].find((o) => o !== l && o.name === l.name && o.shelf === l.shelf);
     if (!other) continue;
     for (const [unit, n] of l.needs) other.needs.set(unit, (other.needs.get(unit) ?? 0) + n);
@@ -64,7 +64,7 @@ export function goodsFor(parts: Take[], recipes: Recipe[], { staples, frozen }: 
   }
   const goods = [...lines].map(([key, l]): Good => {
     const own = staples.filter((s) => isStaple(l.name, s.name));
-    const amount = l.spice ? "" : l.packs ? say(wholePacks(l.packs, l.unit), l.unit) : l.sum === null ? "" : say(l.unit === "" || l.unit === "paket" || l.unit === "burk" ? Math.ceil(l.sum - 0.1) : l.sum, l.unit), need = [...l.needs].map(([unit, n]) => say(n, unit)).join(" + ");
+    const amount = l.spice ? "" : l.packs ? say(wholePacks(l.packs, l.unit), l.unit) : l.sum === null || isLittle(l.sum, l.unit) ? "" : say(l.unit === "" || l.unit === "paket" || l.unit === "burk" ? Math.ceil(l.sum - 0.1) : l.sum, l.unit), need = [...l.needs].map(([unit, n]) => { const x = isLittle(n, unit) ? inSpoons(n) : { amount: unit === "dl" ? Math.round(n * 20) / 20 : n, unit }; return say(x.amount, x.unit); }).join(" + ");
     return { key, name: l.name, amount, need: need === amount ? "" : need, dishes: l.dishes, shelf: l.shelf, bags: l.bags.length > 1 ? l.bags : [], staple: (l.spice || own.some((s) => !s.easy)) && !own.some((s) => s.out) };
   });
   const out = staples.filter((s) => s.out && !goods.some((g) => isStaple(g.name, s.name)));
@@ -85,13 +85,4 @@ export function usualUnits(recipes: { ingredients: Ingredient[] }[]): Map<string
     seen.set(shopName(i.name), units);
   }
   return new Map([...seen].map(([name, units]) => [name, [...units].sort((a, b) => b[1] - a[1])[0]![0]]));
-}
-
-/** Ingredients written in another kind of measure than in the household's other recipes; they would not add up. */
-export function oddUnits(ingredients: Ingredient[], usual: Map<string, string>): { name: string; unit: string; usual: string }[] {
-  return ingredients.flatMap((i) => {
-    if (i.amount === null) return [];
-    const name = shopName(i.name), { unit } = toBase(1, i.unit), u = usual.get(name);
-    return u === undefined || u === unit ? [] : [{ name, unit, usual: u }];
-  });
 }

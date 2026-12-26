@@ -19,8 +19,8 @@ export function PickPage({ state }: { state: State }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!isDay(day)) return <Navigate to="/veckan" replace />;
-  // Back to where the day was asked for: the plan being made, or the two weeks.
-  const week = params.get("resten") ? `/planera/resten?v=${params.get("resten")}` : `/veckan?v=${day}`;
+  // Back to where the day was asked for: the plan being made, or the week.
+  const week = params.get("resten") ? `/planera/resten?v=${params.get("resten")}&antal=${params.get("antal") ?? 1}` : `/veckan?v=${day}`;
   const pick = (r: Recipe) => put(() => addMeal({ recipeId: r.id, date: day, servings: servingsFor(day, state.prefs, state.meals.map((m) => m.date)) }));
   const put = async (what: () => Promise<unknown>) => {
     setBusy(true);

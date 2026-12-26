@@ -1,5 +1,5 @@
 import { foldUnit } from "../shared/amounts";
-import { DIFFICULTIES, type Difficulty, type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type RecipeInput, type Trip, TRIPS, VERDICTS, type Verdict } from "../shared/api";
+import { DIFFICULTIES, type Difficulty, type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type RecipeInput, type Span, VERDICTS, type Verdict } from "../shared/api";
 import { parseTag, sharedIn, STEERS, storedTags } from "../shared/tags";
 import { isDay } from "../shared/week";
 import { bad } from "./http";
@@ -30,9 +30,11 @@ export function readNote(v: unknown): NoteKind | null {
   if (!NOTES.includes(v as NoteKind)) throw bad(`kind must be one of ${NOTES.join(", ")}`);
   return v as NoteKind;
 }
-export function readTrip(v: unknown): Trip {
-  if (!TRIPS.includes(v as Trip)) throw bad(`trip must be one of ${TRIPS.join(", ")}`);
-  return v as Trip;
+/** The days that are shopped for. */
+export function readSpan(b: Record<string, unknown>): Span {
+  const from = readDay(b.from), to = readDay(b.to);
+  if (to < from) throw bad("to must not be before from");
+  return { from, to, allFresh: b.allFresh === true };
 }
 export function readServings(v: unknown): number {
   if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > MAX_SERVINGS) throw bad(`servings must be 1 to ${MAX_SERVINGS}`);

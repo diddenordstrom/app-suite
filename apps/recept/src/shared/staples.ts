@@ -4,7 +4,7 @@ import { shopName } from "./amounts";
 const from = (names: string[], easy: boolean): Staple[] => names.map((name) => ({ name, easy, out: false }));
 export const FIRST_PREFS: Prefs = {
   frozen: { chicken: true, mince: false, meat: false, cured: false, fish: true, seafood: true },
-  people: 2, lunches: true,
+  people: 2, lunches: true, weeks: 2,
   staples: [...from(["salt", "svartpeppar", "vetemjöl", "smör", "olja", "socker", "ris", "soja", "buljong"], false), ...from(["bröd", "ost", "ägg", "mjölk", "bakpulver", "sylt"], true)],
 };
 

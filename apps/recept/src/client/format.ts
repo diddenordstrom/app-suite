@@ -18,3 +18,6 @@ export const level = (r: Pick<Recipe, "difficulty">): string | null => r.difficu
 /** "35 min, senast 12 oktober". */
 export const recipeMeta = (r: Recipe, last: string | undefined): string =>
   [r.minutes && t("recipe.minutes", { n: r.minutes }), level(r), last ? t("recipe.last", { day: lastText(last) }) : t("recipe.never")].filter(Boolean).join(", ");
+
+/** 27/12. */
+export const shortDay = (day: string): string => `${Number(day.slice(8))}/${Number(day.slice(5, 7))}`;

@@ -2,16 +2,17 @@ import { useEffect, useState, type ReactNode } from "react";
 import { lang, LANGS, setLang } from "@homelab/i18n";
 import { COLD_GROUPS, MAX_PEOPLE, type Member, type State } from "@/shared/api";
 import { type Connections, disconnect, EXPORT_URL, getConnections, getInvite, newInvite, removeMember, savePrefs } from "../api";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { MinusIcon, PlusIcon } from "../components/icons";
 import { ReminderPart } from "../components/ReminderPart";
 import { Back, Heading, IconAction, inkButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
+import { HowItWorks } from "../components/Intro";
 import { t } from "../i18n";
 import { IcaPart } from "../components/IcaPart";
 import { act, problem, signOut, useStore } from "../store";
 import { cn, Dialog, DialogActions, ErrorText, SegmentedControl, SuiteLink, ThemeField } from "../ui";
 
-const Section = ({ title, children }: { title: string; children: ReactNode }) => <section className="pb-7"><Heading>{title}</Heading><div className="mt-2">{children}</div></section>;
+const Section = ({ id, title, children }: { id?: string; title: string; children: ReactNode }) => <section id={id} className="scroll-mt-4 pb-7"><Heading>{title}</Heading><div className="mt-2">{children}</div></section>;
 const address = "my-3 bg-muted px-3 py-2.5 font-mono text-sm break-all select-all";
 
 export function SettingsPage({ state }: { state: State }) {
@@ -28,6 +29,9 @@ export function SettingsPage({ state }: { state: State }) {
   const takeOut = (m: Member) => { setAsking(null); attempt(act(removeMember(m.id)).then(getInvite).then(setInvite)); };
   const changeLink = () => { setAsking(null); attempt(act(newInvite()).then((u) => { setInvite(u); setCopied(false); })); };
   const { people, lunches, frozen } = state.prefs;
+  // To the part that was asked for, again when what comes from the server has pushed it down.
+  const { hash } = useLocation(), loaded = `${invite !== null}${mcp !== null}`;
+  useEffect(() => { if (hash) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView()); }, [hash, loaded]);
   const me = asking !== "link" && asking?.id === state.me;
 
   return (
@@ -56,7 +60,7 @@ export function SettingsPage({ state }: { state: State }) {
           </>
         )}
       </Section>
-      <Section title={t("prefs.title")}>
+      <Section id="middagarna" title={t("prefs.title")}>
         <div className="flex items-center">
           <span className="mr-auto">{t("prefs.people")}</span>
           <IconAction label={t("prefs.fewer")} disabled={people <= 1} onClick={() => attempt(act(savePrefs({ people: people - 1, lunches })))}><MinusIcon /></IconAction>
@@ -78,7 +82,7 @@ export function SettingsPage({ state }: { state: State }) {
         <p className="text-muted-foreground text-pretty">{t("staples.lead")}</p>
         <Link to="/handla/basvaror?fran=installningar" className={textButton}>{t("staples.open")}</Link>
       </Section>
-      <Section title={t("thaw.title")}><ReminderPart /></Section>
+      <Section id="frysen" title={t("thaw.title")}><ReminderPart /></Section>
       {!state.rights.guest && <Section title={t("edit.tags")}>
         <p className="text-muted-foreground text-pretty">{t("tags.lead")}</p>
         <Link to="/installningar/taggar" className={textButton}>{t("tags.open")}</Link>
@@ -90,13 +94,14 @@ export function SettingsPage({ state }: { state: State }) {
           {mcp.connections.map((c) => <p key={c.clientId} className="flex items-center justify-between">{c.name}<button type="button" className={textButton} onClick={() => attempt(disconnect(c.clientId).then(getConnections).then(setMcp))}>{t("settings.mcpEnd")}</button></p>)}
         </Section>
       )}
-      {state.ica !== "off" && <Section title={t("ica.title")}><IcaPart connected={state.ica === "connected"} /></Section>}
+      {state.ica !== "off" && <Section id="ica" title={t("ica.title")}><IcaPart connected={state.ica === "connected"} /></Section>}
       {state.recipes.length > 0 && (
         <Section title={t("settings.export")}>
           <p className="text-muted-foreground text-pretty">{t("settings.exportText")}</p>
           <a href={EXPORT_URL} download className={textButton}>{t("settings.exportButton")}</a>
         </Section>
       )}
+      <Section title={t("intro.title")}><HowItWorks state={state} /></Section>
       <Section title={t("settings.languageAndTheme")}>
         <div className="space-y-4">
           <SegmentedControl className="flex w-full" aria-label={t("settings.language")} value={lang} options={LANGS} onChange={setLang} />
