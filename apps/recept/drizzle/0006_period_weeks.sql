@@ -1,0 +1,1 @@
+ALTER TABLE `periods` ADD `weeks` integer DEFAULT 2 NOT NULL;

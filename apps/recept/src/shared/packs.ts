@@ -32,11 +32,17 @@ export function buyName(written: string): string {
 /** The unit, where the name has it: "4 port penne", "3 vitlöksklyftor". */
 export const buyUnit = (written: string, unit: string): string => (unit ? unit : /^port(?:ioner)? /i.test(written) ? "port" : /vitlöksklyft/i.test(written) ? "klyfta" : unit);
 
-/** So little that the measure says nothing in a shop. */
-const PINCHES = new Set(["krm", "tsk", "msk", "nypa", "klyfta", "kvist", "näve"]);
+/** Measures that say nothing in a shop. Spoons are volume, and added up with it. */
+const PINCHES = new Set(["nypa", "klyfta", "kvist", "näve"]);
 export const isPinch = (unit: string): boolean => PINCHES.has(unit);
-/** In dl. */
+/** In dl: 1, 5 and 15 ml. */
 const SPOONS: Record<string, number> = { krm: 0.01, tsk: 0.05, msk: 0.15 };
+export const isSpoon = (unit: string): boolean => unit in SPOONS;
+export const fromSpoons = (amount: number, unit: string): { amount: number; unit: string } => (isSpoon(unit) ? { amount: amount * SPOONS[unit]!, unit: "dl" } : { amount, unit });
+/** Less than half a dl: bought all the same, but nobody looks at how much. */
+export const isLittle = (amount: number, unit: string): boolean => unit === "dl" && amount < 0.495;
+/** So little volume in spoons again, for reading. */
+export const inSpoons = (dl: number): { amount: number; unit: string } => (dl >= 0.145 ? { amount: dl / 0.15, unit: "msk" } : dl >= 0.024 ? { amount: dl / 0.05, unit: "tsk" } : { amount: dl / 0.01, unit: "krm" });
 
 /** How it is sold, and how much of each measure is in one. The sizes are the usual ones in a Swedish shop. */
 interface Pack { is: RegExp; unit: string; has: Record<string, number> }
@@ -54,7 +60,9 @@ const PACKS: Pack[] = [
   { is: /^(?:rucola|babyspenat|bladspenat)$/, unit: "påse", has: { påse: 1, paket: 1, g: 65, dl: 10 } }, { is: /^bacon$/, unit: "paket", has: { paket: 1, g: 140 } }, { is: /^(?:vit|röd|spets)kål$/, unit: "", has: { "": 1, g: 1000, dl: 15 } },
   { is: /^vitlök$/, unit: "", has: { "": 1, klyfta: 10 } },
   // Bought by the weight, also when a recipe counts them.
-  { is: /^potatis$/, unit: "g", has: { g: 1, "": 0.01 } },
+  { is: /^potatis$/, unit: "g", has: { g: 1, "": 0.01 } }, { is: /^morötter$/, unit: "g", has: { g: 1, "": 0.0125, paket: 0.002 } },
+  { is: /^smör$/, unit: "g", has: { g: 1, dl: 0.0107 } },
+  { is: /^citron$/, unit: "", has: { "": 1, dl: 0.5 } }, { is: /^lime$/, unit: "", has: { "": 1, dl: 0.3 } },
   { is: /^(?:riven |lagrad |lagrad riven )?(?:ost|mozzarella|parmesan|gruyère|cheddar|prästost|västerbottensost|pizzaost)$/, unit: "g", has: { g: 1, dl: 0.025 } },
 ];
 
@@ -63,9 +71,7 @@ export const packOf = (name: string): Pack | undefined => PACKS.find((p) => p.is
 /** How much of a packet an amount is; null when it can't be told. */
 export function packs(p: Pack, amount: number, unit: string): number | null {
   const has = p.has[unit];
-  if (has) return amount / has;
-  const spoon = SPOONS[unit];
-  return spoon && p.has.dl ? (amount * spoon) / p.has.dl : null;
+  return has ? amount / has : null;
 }
 /** Whole ones. A trifle over is no reason to buy one more. */
 export const wholePacks = (n: number, unit: string): number => (unit === "g" ? n : Math.max(1, Math.ceil(n - 0.2)));
@@ -75,4 +81,4 @@ export const isJar = (name: string, unit: string): boolean => unit === "dl" && !
 
 const SPICE = /\btorkad(?:e|t)? |krydd(?:a|or|blandning|mix|peppar)(?![a-zåäö])|^oregano$|kummin|^curry$|gurkmeja|^kanel|kardemumma|muskot|nejlika|peppar(?:korn)?$|cayenne|lagerblad|(?:fänkåls|koriander|senaps)frön?$|flakes|garam masala|(?:paprika|chili|lök|vitlöks|ingefärs)pulver|vaniljsocker|bikarbonat|bakpulver|maizena|örtsalt/;
 /** A jar in the spice rack: taken to be at home, like a staple, when it is asked for by the spoon. */
-export const isSpice = (name: string, unit: string): boolean => (unit === "" || isPinch(unit)) && SPICE.test(name);
+export const isSpice = (name: string, unit: string): boolean => (unit === "" || isPinch(unit) || isSpoon(unit)) && SPICE.test(name);

@@ -1,6 +1,6 @@
 ---
 title: Recept, a shared cookbook without an algorithm
-summary: What households share and what is each one's own, how two weeks are planned, bought in two trips and thawed in time, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
+summary: What households share and what is each one's own, how one to four weeks are planned, bought in a big shop and small ones and thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
 type: decision
 status: accepted
 updated: 2026-12-26
@@ -40,31 +40,40 @@ At first recipes belonged to a household, like the week. That was changed (2026-
 
 There is no setting to keep the cookbooks of an installation apart; it can be added when somebody asks for it.
 
-## Two weeks at a time
+## Some weeks at a time
 
 The aim is what a meal kit gives: somebody has already chosen, everything is at home, and nothing has to be decided at five o'clock. The rules are few and fixed, and tags are all that steers them.
 
-- **A fortnight is two calendar weeks, from Monday.** (The first version began on Sunday, to have its batch cooking first; a week begins on Monday for those who use it.) The user says how many dishes a week (3, 4 or 5) and maybe a theme for each week, which is any tag of theirs. Each dish is then a yes or a no; a no gives three others to choose from. After that only the empty days are shown, to fill by hand or leave.
+- **As many weeks as there are between the big shops: one to four**, a setting that starts at two. At first it was always two, which doesn't suit everyone. The number is all that differs; nothing else is reckoned in another way, and a plan keeps the length it was made with. Dishes don't come twice in a plan, so four weeks take a cookbook of some size; days there is nothing for are left open.
+- **They are calendar weeks, from Monday.** (The first version began on Sunday, to have its batch cooking first; a week begins on Monday for those who use it.) The user says how many dishes a week (3, 4 or 5) and maybe a theme for each week (folded away when there are more than two), which is any tag of theirs. Each dish is then a yes or a no; a no gives three others to choose from. After that only the empty days are shown, to fill by hand or leave.
 - **Which days:** Sunday to Thursday, since those dinners are lunch the day after. With four dishes Wednesday is open, with three Monday too. Friday and Saturday are for the user to fill.
 - **Servings follow from that:** twice the number of people from Sunday to Thursday, once at the weekend, and on Sunday one more round for every open weekday of the week after, so that no working day is without lunch. A week that isn't planned yet is taken to be like the one before it. How many eat, and whether lunches are made, is a setting.
-- **What is suggested:** rested for two weeks, then the theme (a kitchen gets half of its week, `#protein`, `#billig` and `#vego` all of it), then what keeps (`#färskt` not in the second week, and early in the first), then what suits the day: `#storkok` on Sunday, `#helg` at the weekend only, quick, easy or `#vardag` otherwise and nothing advanced. By chance among equals.
+- **What is suggested:** rested for two weeks, then the theme (a kitchen gets half of its week, `#protein`, `#billig` and `#vego` all of it), then what keeps (`#färskt` not after the first week, and early in the first), then what suits the day: `#storkok` on Sunday, `#helg` at the weekend only, quick, easy or `#vardag` otherwise and nothing advanced. By chance among equals.
 - **An evening without a dish is not a gap.** It offers three dishes tagged `#nödrätt`, then easy and quick ones, longest ago first. They are never suggested for a planned day.
 - **"Orkar inte"** puts something simple in tonight's place and moves the dish to the next empty day.
 
 Passed over: choosing on a list of all the dishes at once, and drawings for dishes without a picture (they looked childish; a name in serif is enough).
 
-## Two shops
+## A new household
 
-- **The big one**, the Saturday before, has what keeps for the whole fortnight and what is fresh until the first Friday. Frozen things are a part of their own, with a bag for each dish. **The small one**, on the Saturday between, has what is fresh from that day on, chilled meat too. A dish put in after the big one is bought whole at the small one.
+It opens in the cookbook, which is full from the start, and asks nothing. A note above the recipes says how the app works in three lines (plan, shop, reminders), with the way to connect ICA and to turn reminders on. It is gone when it is closed or something is planned, and can be read again in Settings. What the plan takes for granted (how many eat, lunches, what is bought frozen) stands in a sentence at the top of it, with a link to change it.
+
+Passed over: three questions before the first recipe, and a guided tour with a spotlight as in Fartlek. Both make somebody decide or read before there is any use of it; a cookbook that needs a tour has another problem.
+
+## A big shop and small ones
+
+- **The big one**, the Saturday before, has what keeps for the whole plan and what is fresh until the first Friday. Frozen things are a part of their own, with a bag for each dish. **The small ones**, on each Saturday between, have what is fresh from that day on, chilled meat too. A dish put in after the big one is bought whole at the small one.
 - **How a thing keeps is told by its name**, from word lists (`shared/keeping.ts`). What isn't known is taken to keep.
 - **Frozen or fresh:** the word in the ingredient decides ("fryst kyckling", "färsk lax"). When there is none, a setting for each of chicken, mince, other meat, bacon and sausage, fish, and shellfish says what the household usually buys. At first all meat for the second week was taken to be frozen and all for the first fresh, whatever one bought. On a list that goes to ICA or Kvitt, what is taken to be frozen says so.
 - **Staples** (salt, flour, butter) are not bought for recipes. One tap says that one is out, and it is on the list until a list is sent.
 - **A list that was thrown away can be sent again.** The apps on the other side don't say that a list is gone, so it is a button and not something Recept finds out.
-- Without a planned fortnight there is one list for everything, as before.
+- **A plan of one week has only the big shop**, with everything.
+- **What isn't planned ends where the next plan starts**, so that no dish is on two lists.
+- Without a plan there is one list for everything, as before.
 
 ## The freezer
 
-The evening before a dish with something frozen, planned by the fortnight or by hand, "take out 500 g nötfärs" stands on the first page, and comes as a notification to those who have asked for it, at a time of their own (19:00 from the start). Only when something has to thaw, only once, and not when somebody has ticked it. Meat and fish always count; vegetables, bread and prawns, which often go in as they are, only when the recipe speaks of them as thawed. It is counted from the plan; there is no stock to keep.
+The evening before a dish with something frozen, planned by the app or by hand, "take out 500 g nötfärs" stands on the first page, and comes as a notification to those who have asked for it, at a time of their own (19:00 from the start). Only when something has to thaw, only once, and not when somebody has ticked it. Meat and fish always count; vegetables, bread and prawns, which often go in as they are, only when the recipe speaks of them as thawed. It is counted from the plan; there is no stock to keep.
 
 ## The look
 
@@ -87,7 +96,7 @@ Whoever has the household's link gets in without an account. Recipes aren't sens
 
 ## Measures
 
-Things are added up when the name and the kind of measure are the same: 1 kg and 500 g is one line, 2 dl and 1 can of cream are two. For most things the size of a packet is not guessed (the exceptions are under [What one buys](#what-one-buys)). Instead the same measure is used from the start: Claude is told to use g, dl, msk, tsk and krm and sees which measure each thing already has in the household, and the editor says so when a line differs. Cups, oz and lb, from American recipes, are changed to dl and g with a button in the editor; it is shown only when there are any.
+Things are added up when the name and the kind of measure are the same: 1 kg and 500 g is one line, 2 dl and 1 can of cream are two. For most things the size of a packet is not guessed (the exceptions are under [What one buys](#what-one-buys)). Instead the same measure is used from the start: Claude is told to use g, dl, msk, tsk and krm and sees which measure each thing already has. The editor used to say so when a line differed from the other recipes; that went when the list learned to add up by itself. Cups, oz and lb, from American recipes, are changed to dl and g with a button in the editor; it is shown only when there are any.
 
 ### What one buys
 
@@ -95,7 +104,8 @@ A recipe's measure is of little use in a shop: nobody looks for 5 dl sugar or a 
 
 - **One name for one thing.** "Riven vitlöksklyfta", "3 vitlöksklyftor" and "vitlök" are one line, "Svenskt Smör från Arla®" is butter and "port penne" is penne. How it is prepared and whose brand it is go from the name; of "a eller b" the first is bought. Recipes keep their own words, only the list is changed, so it works for links as they come. Tried on all the ingredients of a household's first thirty recipes.
 - **Weight, volume or a number, as a shop has it:** a pot of parsley and not 45 g, grated cheese in g and not dl, whole onions. Packets and cans for what nearly always comes in one size (sugar, flour, rice, pasta, lentils, crushed tomatoes, coconut milk, beans). This goes back on "never guess what a can holds", for those only; the sizes are the usual ones, from general knowledge. Cream, wine, meat and potatoes keep how much it is.
-- **What says nothing in a shop is left out**: spoons and pinches, and dl of what comes in a jar or a bottle ("Ketchup", "Gochujang").
+- **Everything in volume is one sum**, spoons too (5 and 15 ml), and potatoes and carrots are weighed also when a recipe counts them.
+- **What says nothing in a shop is left out**: less than half a dl, pinches, and dl of what comes in a jar or a bottle ("Ketchup", "Gochujang").
 - **Spices asked for by the spoon are taken to be at home**, folded away with the staples. One that is out is ticked there. Other things by the spoon are still bought, since not every kitchen has them.
 - **Claude is told to write the same way from the start:** the shop's name first, how it is prepared after a comma.
 

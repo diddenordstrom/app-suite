@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { ingredientLine, parseIngredient, toMetric } from "./amounts";
-import type { Meal, Prefs, Recipe } from "./api";
+import type { Meal, Prefs, Recipe, Trip } from "./api";
 import { byLongestSince, cooked, countTags, filterRecipes, isHidden, suggest } from "./recipes";
 import { dishDays, easyDishes, ideasFor, lunchDays, nextFree, planFor, servingsFor } from "./planning";
-import { goodsFor, listName, oddUnits, shoppingList, usualUnits } from "./shopping";
+import { goodsFor, listName, shoppingList, usualUnits } from "./shopping";
 import { buyName } from "./packs";
 import { FIRST_PREFS, isStaple } from "./staples";
 import { parseTag, shownTags, storedTags, tagColour, tagsInTitle, FIRST_TAGS } from "./tags";
 import { kindOf, toThaw } from "./keeping";
-import { nextStart, periodAt, periodDays, sentParts, takes } from "./trips";
-import { addDays, isDay, mondayOf, today, weekNumber } from "./week";
+import { nextStart, periodAt, periodDays, periodNow, sentParts, shopDay, takes, tripAt, tripsOf } from "./trips";
+import { addDays, daysBetween, isDay, mondayOf, today, weekNumber } from "./week";
 
 const recipe = (id: number, title: string, lines: string[] = [], over: Partial<Recipe> = {}): Recipe => ({
   id, mine: true, title, minutes: 40, difficulty: null, servings: 4, tags: [], ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, reviews: [], createdAt: id, ...over,
@@ -35,13 +35,13 @@ describe("the shopping list", () => {
   });
   it("says what one buys: packets, no spoons, and spices as at home", () => {
     const buy = (...lines: string[]) => shoppingList([meal(1, 1, "2026-12-28")], [recipe(1, "Kaka", lines)]).map((g) => [g.name, g.amount, g.need, g.staple]);
-    expect(buy("5 dl socker", "2 msk socker", "12 dl strösocker")).toEqual([["socker", "2 paket", "1,7 l + 2 msk", false]]);
+    expect(buy("5 dl socker", "2 msk socker", "12 dl strösocker")).toEqual([["socker", "2 paket", "1,7 l", false]]);
     expect(buy("1200 g pasta", "1 burk krossade tomater", "400 g krossade tomater", "4 dl kokosmjölk")).toEqual([["pasta", "3 paket", "1,2 kg", false], ["krossade tomater", "2 burkar", "1 burk + 400 g", false], ["kokosmjölk", "1 burk", "4 dl", false]]);
     expect(buy("1 tsk torkad oregano", "2 krm spiskummin", "2 lagerblad")).toEqual([["torkad oregano", "", "1 tsk", true], ["spiskummin", "", "2 krm", true], ["lagerblad", "", "2", true]]);
     // Not in every kitchen, so it is bought, but nobody looks for two spoons of it.
     expect(buy("2 msk gochujang", "3 klyftor vitlök", "2 msk röd currypasta")).toEqual([["gochujang", "", "2 msk", false], ["vitlök", "1", "3 klyftor", false], ["röd currypasta", "", "2 msk", false]]);
     // In a size that isn't known, or bought by weight, it stays as it is.
-    expect(buy("2 dl grädde", "2 msk grädde", "100 g torkade tomater", "800 g potatis")).toEqual([["grädde", "2 dl", "2 dl + 2 msk", false], ["torkade tomater", "100 g", "", false], ["potatis", "800 g", "", false]]);
+    expect(buy("2 dl grädde", "2 msk grädde", "100 g torkade tomater", "800 g potatis")).toEqual([["grädde", "2,3 dl", "", false], ["torkade tomater", "100 g", "", false], ["potatis", "800 g", "", false]]);
   });
   it("calls things what they are called in a shop", () => {
     const names = (...n: string[]) => n.map(buyName);
@@ -56,10 +56,16 @@ describe("the shopping list", () => {
     const to = (l: string) => ingredientLine(toMetric(parseIngredient(l)!));
     expect(["2 cups flour", "1/4 cup sugar", "1/8 cup oil", "8 oz cheese", "1 lb beef", "2 dl mjölk", "salt"].map(to)).toEqual(["4¾ dl flour", "½ dl sugar", "2 msk oil", "225 g cheese", "450 g beef", "2 dl mjölk", "salt"]);
   });
-  it("tells when a thing is written in another measure than usual", () => {
+  it("knows the measure most recipes have a thing in", () => {
     const usual = usualUnits([tomato, tomato, stew]);
-    expect(usual.get("grädde")).toBe("dl");
-    expect(oddUnits(["1 burk grädde", "1 kg potatis", "2 msk miso", "salt"].map((l) => parseIngredient(l)!), usual)).toEqual([{ name: "grädde", unit: "burk", usual: "dl" }]);
+    expect([usual.get("grädde"), usual.get("potatis")]).toEqual(["dl", "g"]);
+  });
+  it("adds up spoons, dl and litres as one volume", () => {
+    const buy = (...lines: string[]) => shoppingList([meal(1, 1, "2026-12-28")], [recipe(1, "Allt", lines)]).map((g) => [g.name, g.amount, g.need]);
+    expect(buy("1 msk dijonsenap", "2 tsk dijonsenap", "1 tsk majsstärkelse", "½ dl majsstärkelse", "1 msk majsstärkelse")).toEqual([["dijonsenap", "", "1⅔ msk"], ["majsstärkelse", "", "0,7 dl"]]);
+    expect(buy("2 dl grädde", "4 msk grädde", "5 cl grädde")).toEqual([["grädde", "3,1 dl", ""]]);
+    expect(buy("2 msk crème fraiche", "1 msk citronjuice", "1 citron", "25 g färsk ingefära", "1 msk finriven ingefära")).toEqual([["crème fraiche", "", "2 msk"], ["citron", "2", "1 msk + 1"], ["ingefära", "25 g", "25 g + 1 msk"]]);
+    expect(buy("250 g morot", "3 morötter", "1 paket morötter")).toEqual([["morötter", "990 g", "250 g + 3 + 1 paket"]]);
   });
 });
 
@@ -127,10 +133,10 @@ it("counts weeks", () => {
 });
 
 describe("two weeks and their shops", () => {
-  const START = "2027-01-04", before = "2027-01-01", prefs = { people: 2, lunches: true };
+  const START = "2027-01-04", TWO = { start: START, weeks: 2 }, before = "2027-01-01", prefs = { people: 2, lunches: true };
   const taco = recipe(1, "Tacogryta", ["500 g nötfärs", "2 dl crème fraiche", "1 burk krossade tomater", "1 tsk salt", "2 msk smör"]), wok = recipe(2, "Wok", ["400 g ryggbiff", "1 broccoli"]);
   const all = [taco, wok];
-  const goods = (meals: Meal[], trip: "first" | "refill" | "all", today = before, own: Partial<Prefs> = {}) => goodsFor(takes(meals, START, trip, today), all, { ...FIRST_PREFS, ...own }).filter((g) => !g.staple).map((g) => `${g.shelf}: ${g.amount} ${g.name}`);
+  const goods = (meals: Meal[], trip: Trip, today = before, own: Partial<Prefs> = {}, weeks = 2) => goodsFor(takes(meals, { start: START, weeks }, trip, today), all, { ...FIRST_PREFS, ...own }).filter((g) => !g.staple).map((g) => `${g.shelf}: ${g.amount} ${g.name}`);
 
   const frozen = { ...FIRST_PREFS.frozen, mince: true };
   const kinds = (names: string[]) => names.map((n) => kindOf(n, frozen));
@@ -163,7 +169,7 @@ describe("two weeks and their shops", () => {
     expect(goods([meal(1, 2, "2027-01-04")], "first", "2027-01-05")).toEqual([]);
   });
   it("adds up what is frozen, with a bag for each dish, and says so on a list that leaves the app", () => {
-    const g = goodsFor(takes([meal(1, 1, "2027-01-04"), meal(3, 1, "2027-01-13", { servings: 6 })], START, "first", before), all, { staples: [], frozen });
+    const g = goodsFor(takes([meal(1, 1, "2027-01-04"), meal(3, 1, "2027-01-13", { servings: 6 })], TWO, "first", before), all, { staples: [], frozen });
     const mince = g.find((x) => x.name === "nötfärs")!;
     expect([mince.shelf, mince.amount, mince.bags, listName(mince)]).toEqual(["freezer", "1¼ kg", ["500 g", "750 g"], "nötfärs (fryst)"]);
     expect(listName({ ...mince, name: "fryst spenat" })).toBe("fryst spenat");
@@ -171,12 +177,12 @@ describe("two weeks and their shops", () => {
   it("puts a staple that is out on the list, once, and takes the others to be at home", () => {
     const staples = FIRST_PREFS.staples.map((s) => ({ ...s, out: ["smör", "ägg"].includes(s.name) }));
     const got = goods([meal(1, 1, "2027-01-04")], "first", before, { staples });
-    expect(got.filter((x) => /smör|ägg|salt/.test(x))).toEqual(["dry:  smör", "dry:  ägg"]);
+    expect(got.filter((x) => /smör|ägg|salt/.test(x))).toEqual(["dry: 28 g smör", "dry:  ägg"]);
     expect([isStaple("smör eller margarin", "smör"), isStaple("smördeg", "smör"), isStaple("Olivolja, till stekning", "olja"), isStaple("hönsbuljongtärning", "buljong"), isStaple("rismjöl", "ris"), isStaple("Svenskt Smör från Arla®", "smör")]).toEqual([true, false, true, true, false, true]);
   });
   it("can put back what one list has, and not the other's", () => {
     const m = [meal(1, 2, "2027-01-04", { sent: true, freshSent: true }), meal(2, 1, "2027-01-12", { sent: true, freshSent: true })];
-    const back = (trip: "first" | "refill", today: string) => sentParts(m, START, trip, today).map((p) => [p.meal.id, p.keeps, p.fresh]);
+    const back = (trip: "first" | "refill", today: string) => sentParts(m, TWO, trip, today).map((p) => [p.meal.id, p.keeps, p.fresh]);
     expect(back("first", before)).toEqual([[1, true, true], [2, true, false]]);
     expect(back("refill", "2027-01-06")).toEqual([[2, false, true]]);
   });
@@ -188,10 +194,38 @@ describe("two weeks and their shops", () => {
     expect(out(["2 dl frysta tinade sojabönor"])).toEqual(["2 dl frysta tinade sojabönor"]);
     expect(toThaw({ servings: 4 }, taco, { ...frozen, mince: false })).toEqual([]);
   });
-  it("finds the fortnight of a day, and the next to plan", () => {
-    expect([periodAt([START], "2027-01-17"), periodAt([START], "2027-01-18"), periodAt([], "2026-12-27")]).toEqual([{ start: START, planned: true }, { start: "2027-01-18", planned: false }, { start: "2026-12-21", planned: false }]);
-// The last: planned from a Sunday, as the first version did.
-    expect([nextStart([], "2026-12-26"), nextStart([], "2026-12-28"), nextStart([START], "2027-01-05"), nextStart(["2026-01-05"], "2026-12-26"), nextStart(["2026-12-27"], "2027-01-02")]).toEqual(["2026-12-28", "2026-12-28", "2027-01-18", "2026-12-28", "2027-01-11"]);
+  it("finds the period of a day, and the next to plan", () => {
+    expect([periodAt([TWO], "2027-01-17", 2), periodAt([TWO], "2027-01-18", 3), periodAt([], "2026-12-27", 1)]).toEqual([{ ...TWO, planned: true }, { start: "2027-01-18", weeks: 3, planned: false }, { start: "2026-12-21", weeks: 1, planned: false }]);
+    const two = (start: string) => ({ start, weeks: 2 });
+    // The last: planned from a Sunday, as the first version did.
+    expect([nextStart([], "2026-12-26"), nextStart([], "2026-12-28"), nextStart([TWO], "2027-01-05"), nextStart([two("2026-01-05")], "2026-12-26"), nextStart([two("2026-12-27")], "2027-01-02")]).toEqual(["2026-12-28", "2026-12-28", "2027-01-18", "2026-12-28", "2027-01-11"]);
+    expect([nextStart([{ start: START, weeks: 1 }], before), nextStart([{ start: START, weeks: 4 }], before)]).toEqual(["2027-01-11", "2027-02-01"]);
+  });
+  it("keeps what isn't planned apart from what is", () => {
+    const next = { start: START, weeks: 3 };
+    // The week before a plan ends where the plan starts, so that no dish is on two lists.
+    expect(periodAt([next], "2027-01-01", 4)).toEqual({ start: "2026-12-28", weeks: 1, planned: false });
+    expect(periodNow([next], [meal(1, 1, START)], before, 4)).toEqual({ ...next, planned: true });
+    expect(periodNow([next], [meal(1, 1, "2027-01-02")], before, 4)).toMatchObject({ start: "2026-12-28", weeks: 1 });
+    expect(periodNow([], [], before, 4)).toMatchObject({ start: "2026-12-28", weeks: 4 });
+  });
+  it("buys everything at once for a single week", () => {
+    const m = [meal(1, 2, "2027-01-09"), meal(2, 1, "2027-01-05")], one = { start: START, weeks: 1, planned: true };
+    expect([tripsOf(one), tripAt(one, "2027-01-08")]).toEqual([["first"], "first"]);
+    expect(goods(m, "first", before, { frozen }, 1)).toEqual(["freezer: 500 g nötfärs", "fresh: 2 dl crème fraiche", "dry: 1 burk krossade tomater", "fresh: 400 g ryggbiff", "fresh: 1 broccoli"]);
+  });
+  it.each([1, 2, 3, 4])("buys everything exactly once in a period of %i weeks, and what is fresh no earlier than the Saturday before", (weeks) => {
+    const p = { start: START, weeks, planned: true }, m = periodDays(p).map((d, i) => meal(i, 1, d)), trips = tripsOf(p);
+    const got = trips.map((trip) => ({ day: shopDay(p, trip), parts: takes(m, p, trip, before) }));
+    expect(got.flatMap((g) => g.parts.filter((x) => x.keeps).map((x) => x.meal.id))).toEqual(m.map((x) => x.id));
+    expect(got.flatMap((g) => g.parts.filter((x) => x.fresh).map((x) => x.meal.id))).toEqual(m.map((x) => x.id));
+    for (const g of got) for (const x of g.parts) if (x.fresh) expect(daysBetween(g.day, x.meal.date)).toBeLessThanOrEqual(8);
+    expect(got[0]!.parts.every((x) => x.keeps)).toBe(true);
+  });
+  it("shows the shop that is next", () => {
+    const four = { start: START, weeks: 4, planned: true };
+    expect(["2027-01-01", "2027-01-07", "2027-01-08", "2027-01-14", "2027-01-15", "2027-01-22", "2027-01-31"].map((d) => tripAt(four, d))).toEqual(["first", "first", "refill", "refill", "refill2", "refill3", "refill3"]);
+    expect(tripAt({ ...four, planned: false }, before)).toBe("all");
   });
 
   it("leaves Wednesday open with four dishes, and Monday too with three", () => {
@@ -241,6 +275,6 @@ describe("two weeks and their shops", () => {
     expect(easyDishes([quick, plain, toast], [], before).map((r) => r.title)).toEqual(["Toast", "Enkel", "Snabb"]);
     expect(easyDishes([quick, toast, scones, recipe(7, "Lång")], [meal(1, 4, "2026-12-30")], before).map((r) => r.title)).toEqual(["Scones", "Toast", "Snabb"]);
     expect(nextFree([meal(1, 1, "2027-01-02")], [{ date: "2027-01-03", kind: "out" }], before)).toBe("2027-01-04");
-    expect(periodDays(START).at(-1)).toBe("2027-01-17");
+    expect(periodDays(TWO).at(-1)).toBe("2027-01-17");
   });
 });

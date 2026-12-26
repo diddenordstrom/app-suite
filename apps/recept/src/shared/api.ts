@@ -82,8 +82,11 @@ export type ColdGroup = (typeof COLD_GROUPS)[number];
 /** What a home has without thinking of it. `easy`: for the evenings nothing is planned, and bought only when it is out. */
 export interface Staple { name: string; easy: boolean; out: boolean }
 export const MAX_STAPLES = 60;
-export interface Prefs { people: number; /** Dinner from Sunday to Thursday is made for lunch the day after too. */ lunches: boolean; staples: Staple[]; /** Bought frozen when the recipe doesn't say. */ frozen: Record<ColdGroup, boolean> }
+export interface Prefs { people: number; /** Dinner from Sunday to Thursday is made for lunch the day after too. */ lunches: boolean; staples: Staple[]; /** Bought frozen when the recipe doesn't say. */ frozen: Record<ColdGroup, boolean>; /** Between the big shops, and so in a plan: 1 to 4. */ weeks: number; /** Somebody has closed the note on how the app works. */ introDone?: boolean }
 export const MAX_PEOPLE = 12;
+
+/** Weeks that were planned together, from a Monday. */
+export interface Period { start: string; weeks: number }
 
 export interface DayNote { date: string; kind: NoteKind }
 
@@ -100,8 +103,8 @@ export interface State {
   recipes: Recipe[];
   meals: Meal[];
   notes: DayNote[];
-  /** The Mondays that planned fortnights start on. */
-  periods: string[];
+  /** The weeks that are planned (shared/trips.ts). */
+  periods: Period[];
   prefs: Prefs;
   /** This user can send to Kvitt: it is set up, and they have an account. */
   kvitt: boolean;
@@ -115,6 +118,6 @@ export interface Draft extends RecipeInput { imageUrl: string | null }
 export interface KvittHousehold { id: number; name: string }
 /** `mealIds`: the meals the list was made of, so that a list that has changed since isn't sent. */
 export interface SendRequest { start: string; trip: Trip; mealIds: number[]; skip: string[]; title: string }
-/** The big shop before a fortnight, the small one before its second week, or everything when no fortnight is planned. */
-export const TRIPS = ["all", "first", "refill"] as const;
+/** The big shop before a period, the small ones on the Saturdays in it, or everything when no period is planned. */
+export const TRIPS = ["all", "first", "refill", "refill2", "refill3"] as const;
 export type Trip = (typeof TRIPS)[number];

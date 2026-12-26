@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { State } from "@/shared/api";
+import type { Period, State } from "@/shared/api";
 import { withDefaults } from "@/shared/staples";
 import * as api from "./api";
 import { t } from "./i18n";
@@ -32,7 +32,7 @@ export async function refresh(): Promise<void> {
 
 export async function start(): Promise<void> {
   const kept = load<{ user: api.User; state: State }>(KEPT);
-  if (kept?.user && kept.state) set({ user: kept.user, state: { ...kept.state, recipes: kept.state.recipes.map((r) => ({ ...r, difficulty: r.difficulty ?? null, mine: r.mine ?? true })), rights: kept.state.rights ?? { guest: kept.user.guest, admin: false }, notes: kept.state.notes ?? [], ica: kept.state.ica ?? "off", periods: kept.state.periods ?? [], prefs: withDefaults(kept.state.prefs) } });
+  if (kept?.user && kept.state) set({ user: kept.user, state: { ...kept.state, recipes: kept.state.recipes.map((r) => ({ ...r, difficulty: r.difficulty ?? null, mine: r.mine ?? true })), rights: kept.state.rights ?? { guest: kept.user.guest, admin: false }, notes: kept.state.notes ?? [], ica: kept.state.ica ?? "off", periods: (kept.state.periods ?? []).map((p: Period | string) => (typeof p === "string" ? { start: p, weeks: 2 } : p)), prefs: withDefaults(kept.state.prefs) } });
   try {
     const user = await api.getMe();
     if (!user || (kept && kept.user?.id !== user.id)) { drop(KEPT); set({ state: null }); }

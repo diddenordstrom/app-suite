@@ -18,3 +18,6 @@ export const level = (r: Pick<Recipe, "difficulty">): string | null => r.difficu
 /** "35 min, senast 12 oktober". */
 export const recipeMeta = (r: Recipe, last: string | undefined): string =>
   [r.minutes && t("recipe.minutes", { n: r.minutes }), level(r), last ? t("recipe.last", { day: lastText(last) }) : t("recipe.never")].filter(Boolean).join(", ");
+
+/** What the weeks of a plan are called. */
+export const WEEKS = ["week.first", "week.second", "week.third", "week.fourth"] as const;

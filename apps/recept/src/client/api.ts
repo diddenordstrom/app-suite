@@ -1,4 +1,4 @@
-import type { Draft, KvittHousehold, LinkInfo, NoteKind, Prefs, RecipeInput, SendRequest, State, Trip, Verdict } from "@/shared/api";
+import type { Draft, KvittHousehold, LinkInfo, NoteKind, Period, Prefs, RecipeInput, SendRequest, State, Trip, Verdict } from "@/shared/api";
 
 export interface User { id: number; name: string | null; email: string | null; /** Came in by the household's link. */ guest: boolean }
 
@@ -38,8 +38,10 @@ export const removePicture = (id: number) => send(`/recipes/${id}/picture`, { me
 export const addMeal = (m: { recipeId: number; date: string; servings: number; cooked?: boolean }) => send("/meals", json("POST", m));
 export const changeMeal = (id: number, to: { date?: string; servings?: number }) => send(`/meals/${id}`, json("PATCH", to));
 export const setThawed = (id: number, done: boolean) => send(`/meals/${id}/thawed`, json("PUT", { done }));
-export const planPeriod = (start: string, meals: { recipeId: number; date: string; servings: number }[]) => send("/periods", json("POST", { start, meals }));
-export const savePrefs = (p: Pick<Prefs, "people" | "lunches"> & { frozen?: Partial<Prefs["frozen"]> }) => send("/prefs", json("PUT", p));
+export const planPeriod = (period: Period, meals: { recipeId: number; date: string; servings: number }[]) => send("/periods", json("POST", { ...period, meals }));
+export const savePrefs = (p: Pick<Prefs, "people" | "lunches"> & { weeks?: number; frozen?: Partial<Prefs["frozen"]> }) => send("/prefs", json("PUT", p));
+/** The note on how it works is read. */
+export const closeIntro = () => send("/intro", { method: "POST" });
 export const setStaple = (s: { name: string; easy?: boolean; out?: boolean; remove?: boolean }) => send("/staples", json("POST", s));
 export const buyAgain = (start: string, trip: Trip) => send("/shopping/again", json("POST", { start, trip }));
 export const getReminder = async () => (await read<{ time: string }>("/reminder")).time;

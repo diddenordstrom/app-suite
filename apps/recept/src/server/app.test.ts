@@ -414,7 +414,29 @@ describe("two weeks", () => {
     expect((await anna.state()).meals).toHaveLength(2);
     for (const wrong of [{ start: "2026-12-27", meals: [] }, { start: START, meals: [{ recipeId: id, date: "2027-01-11", servings: 2 }] }]) expect((await anna.call("POST", "/periods", wrong)).status).toBe(400);
     expect((await anna.call("POST", "/periods", { start: "2027-01-11", meals: [{ recipeId: id, date: "2027-01-13", servings: 2 }, { recipeId: 999, date: "2027-01-12", servings: 2 }] })).status).toBe(404);
-    expect(await anna.state()).toMatchObject({ periods: [START], meals: [{ servings: 4 }, { servings: 2 }] });
+    expect(await anna.state()).toMatchObject({ periods: [{ start: START, weeks: 2 }], meals: [{ servings: 4 }, { servings: 2 }] });
+  });
+  it("can be one to four, with a small shop on every Saturday between", async () => {
+    const id = (await anna.state()).recipes[0]!.id, start = "2027-01-25";
+    for (const weeks of [0, 5, 1.5, "2"]) {
+      expect((await anna.call("POST", "/periods", { start, weeks, meals: [] })).status).toBe(400);
+      expect((await anna.call("PUT", "/prefs", { people: 2, lunches: true, weeks })).status).toBe(400);
+    }
+    expect((await anna.call("POST", "/periods", { start, weeks: 3, meals: [{ recipeId: id, date: "2027-02-16", servings: 2 }] })).status).toBe(400);
+    await anna.call("POST", "/periods", { start, weeks: 4, meals: [{ recipeId: id, date: "2027-01-26", servings: 4 }, { recipeId: id, date: "2027-02-16", servings: 4 }] });
+    const s = await anna.state(), own = s.meals.filter((m) => m.date >= start).map((m) => m.id);
+    expect(s.periods).toEqual([{ start: START, weeks: 2 }, { start, weeks: 4 }]);
+    expect((await trip(anna, { start, trip: "first", mealIds: own })).status).toBe(200);
+    expect(icaSend.mock.lastCall![2].map((g) => g.text)).toEqual(["Nötfärs (fryst) 1 kg", "Grädde 2 dl"]);
+    expect((await trip(anna, { start, trip: "refill3", mealIds: [own[1]] })).body).toEqual({ sent: 1 });
+  });
+  it("are as many as the household is used to, and the note on how it works is closed for all of it", async () => {
+    await anna.call("PUT", "/prefs", { people: 2, lunches: true, weeks: 3 });
+    await anna.call("PUT", "/prefs", { people: 3, lunches: true });
+    expect((await anna.state()).prefs).toMatchObject({ weeks: 3, people: 3 });
+    expect((await bo.state()).prefs).toMatchObject({ weeks: 2 });
+    await anna.call("POST", "/intro");
+    expect([(await anna.state()).prefs.introDone, (await bo.state()).prefs.introDone]).toEqual([true, undefined]);
   });
   it("are bought in two trips, each once, and again when a list was thrown away", async () => {
     expect((await trip(anna, { trip: "first", mealIds: [early] })).status).toBe(409);

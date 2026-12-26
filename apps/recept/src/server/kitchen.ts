@@ -4,7 +4,7 @@ import type { AuthUser } from "@homelab/server-kit";
 import { canEdit, canRemove } from "../shared/recipes";
 import { sharedIn, steersIn, storedTags } from "../shared/tags";
 import { withDefaults } from "../shared/staples";
-import type { DayNote, Meal, Member, NoteKind, Prefs, Recipe, RecipeInput, Rights, Verdict } from "../shared/api";
+import type { DayNote, Meal, Member, NoteKind, Period, Prefs, Recipe, RecipeInput, Rights, Verdict } from "../shared/api";
 import type { Db } from "./db";
 import { dayNotes, households, householdTags, meals, members, periods, pictures, recipes, reviews, users } from "./db/schema";
 import { ApiError } from "./http";
@@ -84,7 +84,7 @@ export function createKitchen(db: Db) {
         for (const r of added) if (own.has(r.id)) db.update(recipes).set({ tags: [...sharedIn(r.tags), ...own.get(r.id)!] }).where(eq(recipes.id, r.id)).run();
         for (const table of [recipes, meals]) db.update(table).set({ householdId: to.id }).where(eq(table.householdId, from)).run();
         // Where both have said something about a day, the household that is joined has the word.
-        for (const start of periodsOf(from)) db.insert(periods).values({ start, householdId: to.id }).onConflictDoNothing().run();
+        for (const p of periodsOf(from)) db.insert(periods).values({ ...p, householdId: to.id }).onConflictDoNothing().run();
         for (const n of notesOf(from)) db.insert(dayNotes).values({ ...n, householdId: to.id }).onConflictDoNothing().run();
         for (const [recipeId, tags] of tagsOf(from)) db.insert(householdTags).values({ householdId: to.id, recipeId, tags }).onConflictDoNothing().run();
         // For what it added itself, the recipe's own tags are the household's.
@@ -202,11 +202,11 @@ export function createKitchen(db: Db) {
   function setThawed(hid: number, id: number, done: boolean, now = Date.now()): void {
     if (!db.update(meals).set({ thawedAt: done ? now : null }).where(and(eq(meals.id, id), eq(meals.householdId, hid))).run().changes) throw gone("meal");
   }
-  const periodsOf = (hid: number): string[] => db.select({ start: periods.start }).from(periods).where(eq(periods.householdId, hid)).orderBy(periods.start).all().map((p) => p.start);
-  /** A fortnight and its dishes, all or none. A day that got a dish meanwhile keeps the one it has. */
-  function planPeriod(hid: number, start: string, dishes: { recipeId: number; date: string; servings: number }[]): void {
+  const periodsOf = (hid: number): Period[] => db.select({ start: periods.start, weeks: periods.weeks }).from(periods).where(eq(periods.householdId, hid)).orderBy(periods.start).all();
+  /** A period and its dishes, all or none. A day that got a dish meanwhile keeps the one it has. */
+  function planPeriod(hid: number, { start, weeks }: Period, dishes: { recipeId: number; date: string; servings: number }[]): void {
     db.transaction(() => {
-      db.insert(periods).values({ householdId: hid, start }).onConflictDoNothing().run();
+      db.insert(periods).values({ householdId: hid, start, weeks }).onConflictDoUpdate({ target: [periods.householdId, periods.start], set: { weeks } }).run();
       const taken = new Set(mealsOf(hid).map((m) => m.date));
       for (const m of dishes) if (!taken.has(m.date)) plan(hid, { ...m, sent: false });
     });
