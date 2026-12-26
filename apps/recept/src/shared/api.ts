@@ -93,7 +93,7 @@ export interface State {
   recipes: Recipe[];
   meals: Meal[];
   notes: DayNote[];
-  /** The Sundays that planned fortnights start on. */
+  /** The Mondays that planned fortnights start on. */
   periods: string[];
   prefs: Prefs;
   /** This user can send to Kvitt: it is set up, and they have an account. */

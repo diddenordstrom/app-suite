@@ -345,7 +345,7 @@ describe("mcp", () => {
 });
 
 describe("two weeks", () => {
-  const START = "2026-12-27", trip = (p: Person, body: object) => p.call("POST", "/ica/list", { start: START, title: "Lista", skip: [], ...body });
+  const START = "2026-12-28", trip = (p: Person, body: object) => p.call("POST", "/ica/list", { start: START, title: "Lista", skip: [], ...body });
   const stew = { ...soup, title: "Gryta", ingredients: [{ amount: 500, unit: "g", name: "nötfärs" }, { amount: 2, unit: "dl", name: "grädde" }], steps: [] };
   let early: number, late: number;
   beforeEach(async () => {
@@ -359,8 +359,8 @@ describe("two weeks", () => {
     const id = (await anna.state()).recipes[0]!.id;
     await anna.call("POST", "/periods", { start: START, meals: [{ recipeId: id, date: "2026-12-28", servings: 2 }] });
     expect((await anna.state()).meals).toHaveLength(2);
-    for (const wrong of [{ start: "2026-12-28", meals: [] }, { start: START, meals: [{ recipeId: id, date: "2027-01-10", servings: 2 }] }]) expect((await anna.call("POST", "/periods", wrong)).status).toBe(400);
-    expect((await anna.call("POST", "/periods", { start: "2027-01-10", meals: [{ recipeId: id, date: "2027-01-11", servings: 2 }, { recipeId: 999, date: "2027-01-12", servings: 2 }] })).status).toBe(404);
+    for (const wrong of [{ start: "2026-12-27", meals: [] }, { start: START, meals: [{ recipeId: id, date: "2027-01-11", servings: 2 }] }]) expect((await anna.call("POST", "/periods", wrong)).status).toBe(400);
+    expect((await anna.call("POST", "/periods", { start: "2027-01-11", meals: [{ recipeId: id, date: "2027-01-13", servings: 2 }, { recipeId: 999, date: "2027-01-12", servings: 2 }] })).status).toBe(404);
     expect(await anna.state()).toMatchObject({ periods: [START], meals: [{ servings: 4 }, { servings: 2 }] });
   });
   it("are bought in two trips, each once, and again when a list was thrown away", async () => {

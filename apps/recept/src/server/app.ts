@@ -142,7 +142,7 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   authed.put("/meals/:id/thawed", async (c) => { kitchen.setThawed(c.get("hid"), readId(c.req.param("id")), (await body(c)).done === true); return c.json({ ok: true }); });
   authed.post("/periods", async (c) => {
     const b = await body(c), start = readDay(b.start);
-    if (weekday(start) !== 0) throw bad("start must be a Sunday");
+    if (weekday(start) !== 1) throw bad("start must be a Monday");
     if (!Array.isArray(b.meals) || b.meals.length > PERIOD_DAYS) throw bad("meals must be a list");
     const meals = b.meals.map((v) => { const m = readObject(v, "each meal"); return { recipeId: readId(m.recipeId, "recipeId"), date: readDay(m.date), servings: readServings(m.servings) }; });
     if (meals.some((m) => m.date < start || m.date >= addDays(start, PERIOD_DAYS))) throw bad("every meal must be within the two weeks");

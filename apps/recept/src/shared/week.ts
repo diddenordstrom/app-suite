@@ -5,7 +5,6 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 export const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(at(v).getTime()) && iso(at(v)) === v;
 export function addDays(day: string, n: number): string { const d = at(day); d.setUTCDate(d.getUTCDate() + n); return iso(d); }
 export const mondayOf = (day: string): string => addDays(day, -((at(day).getUTCDay() + 6) % 7));
-export const sundayOf = (day: string): string => addDays(day, -at(day).getUTCDay());
 /** 0 = Sunday. */
 export const weekday = (day: string): number => at(day).getUTCDay();
 export const daysBetween = (from: string, to: string): number => Math.round((at(to).getTime() - at(from).getTime()) / 86_400_000);

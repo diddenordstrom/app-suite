@@ -4,7 +4,7 @@ import type { State } from "@/shared/api";
 import { toThaw } from "@/shared/keeping";
 import { isTreatDay } from "@/shared/planning";
 import { nextStart, PERIOD_DAYS, periodAt, periodDays, takes } from "@/shared/trips";
-import { addDays, isDay, today } from "@/shared/week";
+import { addDays, isDay, today, weekNumber } from "@/shared/week";
 import { setNote } from "../api";
 import { BackIcon, NextIcon } from "../components/icons";
 import { DayRow, DayText, MealRow } from "../components/MealRow";
@@ -45,9 +45,9 @@ export function WeekPage({ state }: { state: State }) {
         </div>
       </header>
       <ErrorText>{error}</ErrorText>
-      <Heading>{t("week.first")}</Heading>
+      <Heading side={t("week.number", { n: weekNumber(start) })}>{t("week.first")}</Heading>
       <ol className="mb-6">{days.slice(0, 7).map(row)}</ol>
-      <Heading>{t("week.second")}</Heading>
+      <Heading side={t("week.number", { n: weekNumber(days[7]!) })}>{t("week.second")}</Heading>
       <ol className="mb-5">{days.slice(7).map(row)}</ol>
       <div className="space-y-2.5">
         {left && <Link to={`/handla?v=${start}`} className={inkButton}>{t("week.shop")}</Link>}

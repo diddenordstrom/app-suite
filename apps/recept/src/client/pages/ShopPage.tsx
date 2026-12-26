@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { KvittHousehold, State, Trip } from "@/shared/api";
 import { type Good, goodsFor, listName, type Shelf } from "@/shared/shopping";
-import { nextStart, periodAt, REFILL_DAY, sentParts, takes } from "@/shared/trips";
+import { BIG_DAY, nextStart, periodAt, REFILL_DAY, sentParts, takes } from "@/shared/trips";
 import { addDays, isDay, today, weekNumber } from "@/shared/week";
 import { ApiError, buyAgain, getKvitt, sendToIca, sendToKvitt } from "../api";
 import { CheckIcon, NextIcon } from "../components/icons";
@@ -38,7 +38,7 @@ function Shop({ state, start, trip }: { state: State; start: string; trip: Trip 
   const parts = useMemo(() => takes(state.meals, start, trip, now), [state.meals, start, trip, now]);
   const goods = useMemo(() => goodsFor(parts, state.recipes, state.prefs), [parts, state.recipes, state.prefs]);
   const onList = sentParts(state.meals, start, trip, now), out = staples.filter((s) => s.out);
-  const shopDay = trip === "refill" ? addDays(start, REFILL_DAY) : addDays(start, -1);
+  const shopDay = trip === "refill" ? addDays(start, REFILL_DAY) : addDays(start, BIG_DAY);
   const KEPT = `recept:hemma:${start}:${trip}`;
   const [home, setHome] = useState<Record<string, boolean>>(() => load(KEPT) ?? {});
   const atHome = (g: Good) => home[g.key] ?? g.staple;
@@ -108,7 +108,7 @@ function Shop({ state, start, trip }: { state: State; start: string; trip: Trip 
       <Title className="mt-4">{t("shop.title")}</Title>
       {trip !== "all" && (
         <nav aria-label={t("shop.trips")} className={cn(tray, "mt-4")}>
-          {(["first", "refill"] as const).map((x) => <Link key={x} to={`/handla?v=${start}&resa=${x}`} replace aria-current={x === trip ? "page" : undefined} className={cn(trayPiece(x === trip), "flex flex-col items-center py-1.5 leading-tight")}>{t(`shop.${x}`)}<span className="text-sm font-normal text-muted-foreground">{dayMonth(x === "refill" ? addDays(start, REFILL_DAY) : addDays(start, -1))}</span></Link>)}
+          {(["first", "refill"] as const).map((x) => <Link key={x} to={`/handla?v=${start}&resa=${x}`} replace aria-current={x === trip ? "page" : undefined} className={cn(trayPiece(x === trip), "flex flex-col items-center py-1.5 leading-tight")}>{t(`shop.${x}`)}<span className="text-sm font-normal text-muted-foreground">{dayMonth(x === "refill" ? addDays(start, REFILL_DAY) : addDays(start, BIG_DAY))}</span></Link>)}
         </nav>
       )}
       <Link to="/handla/basvaror" className={cn(panel, "mt-4 flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-ring")}>
