@@ -9,6 +9,7 @@ import { addMeal, pictureUrl, saveReview } from "../api";
 import { CheckIcon, MinusIcon, PenIcon, PlusIcon } from "../components/icons";
 import { Back, choice, Heading, IconAction, IconLink, inkButton, Page, textButton, Title } from "../components/Page";
 import { TagLine } from "../components/Tags";
+import { useWide } from "../components/useWide";
 import { dayName, lastText, shortWeekday, upper } from "../format";
 import { t, tn } from "../i18n";
 import { load, save } from "../keep";
@@ -35,6 +36,7 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
   const [servings, setServings] = useState(Number.isInteger(asked) && asked > 0 && asked <= MAX_SERVINGS ? asked : r.servings);
   const views = VIEWS.filter((v) => v !== "both" || (r.ingredients.length > 0 && r.steps.length > 0));
   const placed = withSteps(r.ingredients, r.steps);
+  const wide = useWide();
   const [wanted, setWanted] = useState<View>(() => load<View>(VIEW) ?? "ingredients");
   const view = views.includes(wanted) ? wanted : "ingredients";
   const [done, setDone] = useState<number[]>(() => { const d = load<Done>(DONE); return d?.recipe === r.id && d.day === today() ? d.steps : []; });
@@ -46,10 +48,42 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
   const loose = placed.filter((i) => i.step === null);
   const line = (i: Ingredient, n: number) => <span key={n} className="block font-semibold">{`${amount(i)} ${i.name}`.trim()}</span>;
 
+  const list = r.ingredients.length ? (
+    <ul className="font-display text-xl leading-snug">
+      {r.ingredients.map((i, n) => <li key={n} className="grid grid-cols-[6rem_minmax(0,1fr)] border-b border-border py-2"><span className="text-muted-foreground">{amount(i)}</span><span>{i.name}</span></li>)}
+    </ul>
+  ) : <p className="py-4 font-display text-xl">{t("recipe.noIngredients")}</p>;
+  /** `together`: each step with what it uses above it. */
+  const method = (together: boolean) => r.steps.length ? (
+    <ol className="mt-4 space-y-5">
+      {r.steps.map((s, n) => (
+        <li key={n}>
+          <button type="button" role="checkbox" aria-checked={done.includes(n)} onClick={() => tick(done.includes(n) ? done.filter((x) => x !== n) : [...done, n])}
+            className={cn("grid w-full grid-cols-[2.75rem_minmax(0,1fr)] text-left select-text focus-visible:outline-2 focus-visible:outline-ring", done.includes(n) && "text-muted-foreground line-through")}>
+            <span className={cn("grid size-7 place-items-center border-[1.5px] border-foreground text-base font-semibold no-underline", done.includes(n) && "bg-foreground text-background")}>{done.includes(n) ? <CheckIcon className="size-5" /> : n + 1}</span>
+            <span>
+              {together && <span className="mb-1 block leading-relaxed empty:hidden">{placed.filter((i) => i.step === n).map(line)}</span>}
+              <span className="block font-display text-xl leading-[1.45] text-pretty">{s}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+      {done.length > 0 && <li><button type="button" className={textButton} onClick={() => tick([])}>{t("recipe.startOver")}</button></li>}
+    </ol>
+  ) : <p className="py-4 font-display text-xl">{t("recipe.noSteps")}</p>;
+  const amountsFor = r.ingredients.length > 0 && (
+    <div className="mt-2 flex items-center">
+      <span className="mr-auto text-muted-foreground">{t("recipe.amountFor")}</span>
+      <IconAction label={t("recipe.fewer")} disabled={servings <= 1} onClick={() => setServings(servings - step)}><MinusIcon /></IconAction>
+      <span role="status" className="min-w-18 text-center font-semibold">{t("recipe.servings", { n: servings })}</span>
+      <IconAction label={t("recipe.more")} disabled={servings >= MAX_SERVINGS} onClick={() => setServings(Math.min(MAX_SERVINGS, servings + (servings % 2 === 0 ? 2 : 1)))} className="-mr-3"><PlusIcon /></IconAction>
+    </div>
+  );
+
   return (
-    <Page>
+    <Page className={wide ? "max-w-5xl pr-[max(1.5rem,env(safe-area-inset-right))] pl-[max(1.5rem,env(safe-area-inset-left))]" : undefined}>
       <div className="flex justify-between"><Back to="/" /><IconLink to={`/recept/${r.id}/andra`} label={t("edit.title")} className="-mr-3"><PenIcon /></IconLink></div>
-      {r.picture !== null && <img src={pictureUrl(r.id, r.picture)} alt="" className="mt-1 mb-4 aspect-[4/3] w-full bg-muted object-cover" />}
+      {r.picture !== null && <img src={pictureUrl(r.id, r.picture)} alt="" className={cn("mt-1 mb-4 w-full bg-muted object-cover", wide ? "h-52" : "aspect-[4/3]")} />}
       <Title className="mt-1">{r.title}</Title>
       <p className="mt-3 text-muted-foreground">
         {[r.minutes && `${t("recipe.minutes", { n: r.minutes })}.`, c ? tn("recipe.cooked", c.times, { day: lastText(c.last) }) : t("recipe.neverLong")].filter(Boolean).join(" ")}
@@ -57,45 +91,28 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
       </p>
       <TagLine recipe={r} className="mt-1 text-base" />
 
-      <section className="rule-double mt-5">
-        <div role="group" aria-label={t("recipe.views")} className="flex gap-6 border-b border-border">
-          {views.map((v) => <button key={v} type="button" aria-pressed={view === v} className={choice(view === v)} onClick={() => { setWanted(v); save(VIEW, v); }}>{t(`recipe.${v}`)}</button>)}
+      {wide ? (
+        <div className="rule-double mt-5 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-x-10 pt-4">
+          {/* Stays while the steps scroll by; a list longer than the screen scrolls by itself. */}
+          <section className="sticky top-0 max-h-dvh overflow-y-auto pt-1 pb-4"><Heading>{t("recipe.ingredients")}</Heading>{amountsFor}{list}</section>
+          <section className="pt-1"><Heading>{t("recipe.steps")}</Heading>{method(false)}</section>
         </div>
-        {view !== "steps" && r.ingredients.length > 0 && (
-          <div className="mt-2 flex items-center">
-            <span className="mr-auto text-muted-foreground">{t("recipe.amountFor")}</span>
-            <IconAction label={t("recipe.fewer")} disabled={servings <= 1} onClick={() => setServings(servings - step)}><MinusIcon /></IconAction>
-            <span role="status" className="min-w-18 text-center font-semibold">{t("recipe.servings", { n: servings })}</span>
-            <IconAction label={t("recipe.more")} disabled={servings >= MAX_SERVINGS} onClick={() => setServings(Math.min(MAX_SERVINGS, servings + (servings % 2 === 0 ? 2 : 1)))} className="-mr-3"><PlusIcon /></IconAction>
+      ) : (
+        <section className="rule-double mt-5">
+          <div role="group" aria-label={t("recipe.views")} className="flex gap-6 border-b border-border">
+            {views.map((v) => <button key={v} type="button" aria-pressed={view === v} className={choice(view === v)} onClick={() => { setWanted(v); save(VIEW, v); }}>{t(`recipe.${v}`)}</button>)}
           </div>
-        )}
-        {view === "ingredients" && (r.ingredients.length ? (
-          <ul className="font-display text-xl leading-snug">
-            {r.ingredients.map((i, n) => <li key={n} className="grid grid-cols-[6rem_minmax(0,1fr)] border-b border-border py-2"><span className="text-muted-foreground">{amount(i)}</span><span>{i.name}</span></li>)}
-          </ul>
-        ) : <p className="py-4 font-display text-xl">{t("recipe.noIngredients")}</p>)}
-        {view === "both" && loose.length > 0 && <div className="mt-2 border-b border-border pb-4 leading-relaxed"><span className="block text-muted-foreground">{t("recipe.loose")}</span>{loose.map(line)}</div>}
-        {view !== "ingredients" && (r.steps.length ? (
-          <ol className="mt-4 space-y-5">
-            {r.steps.map((s, n) => (
-              <li key={n}>
-                <button type="button" role="checkbox" aria-checked={done.includes(n)} onClick={() => tick(done.includes(n) ? done.filter((x) => x !== n) : [...done, n])}
-                  className={cn("grid w-full grid-cols-[2.75rem_minmax(0,1fr)] text-left select-text focus-visible:outline-2 focus-visible:outline-ring", done.includes(n) && "text-muted-foreground line-through")}>
-                  <span className={cn("grid size-7 place-items-center border-[1.5px] border-foreground text-base font-semibold no-underline", done.includes(n) && "bg-foreground text-background")}>{done.includes(n) ? <CheckIcon className="size-5" /> : n + 1}</span>
-                  <span>
-                    {view === "both" && <span className="mb-1 block leading-relaxed empty:hidden">{placed.filter((i) => i.step === n).map(line)}</span>}
-                    <span className="block font-display text-xl leading-[1.45] text-pretty">{s}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-            {done.length > 0 && <li><button type="button" className={textButton} onClick={() => tick([])}>{t("recipe.startOver")}</button></li>}
-          </ol>
-        ) : <p className="py-4 font-display text-xl">{t("recipe.noSteps")}</p>)}
-      </section>
+          {view !== "steps" && amountsFor}
+          {view === "ingredients" && list}
+          {view === "both" && loose.length > 0 && <div className="mt-2 border-b border-border pb-4 leading-relaxed"><span className="block text-muted-foreground">{t("recipe.loose")}</span>{loose.map(line)}</div>}
+          {view !== "ingredients" && method(view === "both")}
+        </section>
+      )}
 
-      <ReviewPart recipe={r} state={state} />
-      <PlanPart recipe={r} state={state} servings={servings} />
+      <div className="w-full max-w-xl">
+        <ReviewPart recipe={r} state={state} />
+        <PlanPart recipe={r} state={state} servings={servings} />
+      </div>
     </Page>
   );
 }
