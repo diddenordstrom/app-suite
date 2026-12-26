@@ -17,7 +17,7 @@ export function SignInPage() {
   return (
     <Page className="justify-center gap-8">
       <Logo className="size-14" />
-      <div className="rule-double pt-6">
+      <div className="border-t-2 border-foreground pt-6">
         <h1 className="font-display text-6xl font-medium tracking-tighter">Recept</h1>
         <p className="mt-4 font-display text-xl leading-7 text-muted-foreground text-pretty">{t("signin.lead")}</p>
       </div>

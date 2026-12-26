@@ -30,7 +30,8 @@ const INGREDIENT = {
 };
 const FIELDS = {
   title: { type: "string" }, minutes: { type: "integer", description: "From start to table. Leave out if not said" }, servings: { type: "integer", description: "Default 4" },
-  tags: { type: "array", items: { type: "string" }, description: 'From get_kitchen when they fit. "snabb" is set by itself at 30 minutes or less, and so is a tag that stands in the title' },
+  difficulty: { type: "string", enum: ["easy", "medium", "hard"], description: "Enkel, medel or avancerad, when the recipe says so or it is plain to see. Never as a tag" },
+  tags: { type: "array", items: { type: "string" }, description: 'From get_kitchen when they fit. "nödrätt" is only for what is made of things that are always at home, and "färskt" for what does not keep for a week. "snabb" is set by itself at 30 minutes or less, and so is a tag that stands in the title' },
   ingredients: { type: "array", items: INGREDIENT }, steps: { type: "array", items: { type: "string" }, description: "One thing to do in each, without numbers" },
   source: { type: "string", description: "The cookbook and page, or the site" }, source_url: { type: "string" }, image_url: { type: "string", description: "A picture of the dish on the web, only one the page itself gives" },
 };
@@ -48,14 +49,14 @@ export function mcpTools(kitchen: Kitchen, now: () => string, fetchPage?: Get): 
   const brief = (r: Recipe, h: Home) => {
     const c = cooked(h.meals, now()).get(r.id);
     return {
-      id: r.id, title: r.title, minutes: r.minutes, tags: r.tags, cooked: c?.times ?? 0, last_cooked: c?.last ?? null,
+      id: r.id, title: r.title, minutes: r.minutes, difficulty: r.difficulty, tags: r.tags, cooked: c?.times ?? 0, last_cooked: c?.last ?? null,
       reviews: r.reviews.map((v) => ({ by: h.names.get(v.userId), verdict: v.verdict, ...(v.comment && { comment: v.comment }) })),
     };
   };
   const whole = (r: Recipe, h: Home) => ({
     ...brief(r, h), servings: r.servings, ingredients: r.ingredients.map(({ step, ...i }) => ({ ...i, step: step === null ? null : step + 1 })), steps: r.steps, source: r.source, source_url: r.sourceUrl,
   });
-  const meal = (m: Meal, h: Home) => ({ id: m.id, date: m.date, recipe_id: m.recipeId, title: h.recipes.find((r) => r.id === m.recipeId)?.title, servings: m.servings });
+  const meal = (m: Omit<Meal, "sent" | "freshSent" | "thawed">, h: Home) => ({ id: m.id, date: m.date, recipe_id: m.recipeId, title: h.recipes.find((r) => r.id === m.recipeId)?.title, servings: m.servings });
   async function picture(hid: number, id: number, v: unknown) {
     const url = readUrl(readObject(v).image_url, "image_url");
     if (!url) return undefined;
@@ -180,7 +181,7 @@ export function mcpTools(kitchen: Kitchen, now: () => string, fetchPage?: Get): 
       description: "Puts a planned dish on another day. The id is the meal's, from get_meals.",
       writes: true,
       inputSchema: { type: "object", properties: { id: { type: "integer" }, date: { type: "string", description: "YYYY-MM-DD" } }, required: ["id", "date"] },
-      run(user, a) { kitchen.move(home(user).hid, readId(a.id), readDay(a.date)); return { ok: true }; },
+      run(user, a) { kitchen.change(home(user).hid, readId(a.id), { date: readDay(a.date) }); return { ok: true }; },
     },
     {
       name: "mark_day",

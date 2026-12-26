@@ -19,10 +19,11 @@ it("keeps what the first release had, and sets the tags that stand in titles", (
     const first = openDb(file, schema, path.join(dir, "first")).$client;
     const row = (title: string, tags: string) => `insert into recipes (household_id, title, servings, tags, ingredients, steps, created_at, updated_at) values (1, '${title}', 4, '${tags}', '[]', '[]', 1, 1);`;
     first.exec(`insert into users (id, sub, created_at) values (1, 'a', 1); insert into households (id, invite_code, created_at) values (1, 'x', 1); insert into members (user_id, household_id, joined_at) values (1, 1, 1);
-      ${row("Krämig tomatpasta", "[]")} ${row("Fisksoppa", '["fisk","helg"]')} ${row("Scones", '["kvällsfika"]')}`);
+      ${row("Krämig tomatpasta", "[]")} ${row("Fisksoppa", '["fisk","helg"]')} ${row("Scones", '["kvällsfika"]')} ${row("Toast", '["enkel","ost"]')}`);
     first.close();
     const kitchen = createKitchen(createDb(file));
-    expect(kitchen.list(1).map((r) => r.tags)).toEqual([["pasta"], ["fisk", "helg", "soppa"], ["kvällsfika"]]);
+    expect(kitchen.list(1).map((r) => r.tags)).toEqual([["pasta"], ["fisk", "helg", "soppa"], ["kvällsfika"], ["ost"]]);
+    expect(kitchen.list(1).map((r) => r.difficulty)).toEqual([null, null, null, "easy"]);
     expect(kitchen.notesOf(1)).toEqual([]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

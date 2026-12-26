@@ -5,7 +5,7 @@ import net from "node:net";
 import type { Readable } from "node:stream";
 import zlib from "node:zlib";
 import { parseIngredient } from "../shared/amounts";
-import { type Draft, MAX_INGREDIENTS, MAX_NAME, MAX_PICTURE_BYTES, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE } from "../shared/api";
+import { type Difficulty, type Draft, MAX_INGREDIENTS, MAX_NAME, MAX_PICTURE_BYTES, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE } from "../shared/api";
 import { parseTag, storedTags, tagsInTitle } from "../shared/tags";
 import { ApiError } from "./http";
 
@@ -134,6 +134,13 @@ function imageOf(v: unknown): string | null {
   return first && typeof first === "object" ? imageOf((first as Json).url ?? (first as Json).contentUrl) : null;
 }
 
+const LEVELS: Record<string, Difficulty> = { enkel: "easy", enkelt: "easy", lätt: "easy", easy: "easy", medel: "medium", medium: "medium", avancerad: "hard", avancerat: "hard", svår: "hard", svårt: "hard", hard: "hard", advanced: "hard", difficult: "hard" };
+/** schema.org has no place for it, so it is looked for in the recipe and then in the data the page's own script reads. The first is the page's recipe; others come after it. */
+function difficultyOf(r: Json, html: string): Difficulty | null {
+  const said = plain(r.difficulty) || decode(/\\?"(?:difficulty|difficultyLevel|svårighetsgrad)\\?"\s*:\s*\\?"([^"\\]{1,30})/i.exec(html)?.[1] ?? "");
+  return LEVELS[said.trim().toLocaleLowerCase("sv")] ?? null;
+}
+
 /** The recipe that sites put in their pages for search engines (schema.org/Recipe). No recipe there = null. */
 export function recipeIn(html: string, url: string, knownTags: string[] = []): Draft | null {
   let r: Json | null = null;
@@ -158,7 +165,7 @@ export function recipeIn(html: string, url: string, knownTags: string[] = []): D
   let imageUrl: string | null = null;
   try { const i = imageOf(r.image); if (i) imageUrl = new URL(decode(i), url).href; } catch { /* no picture then */ }
   return {
-    title, minutes, servings: servings >= 1 && servings <= MAX_SERVINGS ? servings : 4, ingredients, steps,
+    title, minutes, difficulty: difficultyOf(r, html), servings: servings >= 1 && servings <= MAX_SERVINGS ? servings : 4, ingredients, steps,
     // Only tags the household has already: sites have dozens of their own.
     tags: storedTags([...tagsInTitle(title, knownTags), ...knownTags.filter((t) => words.has(t))], minutes).slice(0, MAX_TAGS),
     source: new URL(url).hostname.replace(/^www\./, ""), sourceUrl: url, imageUrl,

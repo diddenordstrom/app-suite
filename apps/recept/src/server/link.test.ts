@@ -14,7 +14,7 @@ describe("a recipe in a page", () => {
       ...base, "@type": ["Recipe"], name: "Linsgryta &amp; lime", totalTime: "PT1H15M", recipeYield: ["6", "6 portioner"], keywords: "Vego, Middag", image: [{ url: "/bild.jpg" }],
       recipeInstructions: [{ "@type": "HowToSection", itemListElement: [{ "@type": "HowToStep", text: "1. Hacka <b>löken</b>." }] }, { "@type": "HowToStep", text: "Koka i 20&nbsp;minuter." }],
     }] }, ["vego", "soppa"])).toEqual({
-      title: "Linsgryta & lime", minutes: 75, servings: 6, tags: ["vego"], source: "mat.example", sourceUrl: "https://www.mat.example/recept/linsgryta", imageUrl: "https://www.mat.example/bild.jpg",
+      title: "Linsgryta & lime", minutes: 75, difficulty: null, servings: 6, tags: ["vego"], source: "mat.example", sourceUrl: "https://www.mat.example/recept/linsgryta", imageUrl: "https://www.mat.example/bild.jpg",
       ingredients: [{ amount: 3, unit: "dl", name: "röda linser", step: null }, { amount: null, unit: "", name: "salt", step: null }], steps: ["Hacka löken.", "Koka i 20 minuter."],
     });
   });
@@ -65,4 +65,11 @@ describe("fetching", () => {
     expect(pictureType(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
     expect(pictureType(Buffer.from("<svg onload='x'>"))).toBeNull();
   });
+});
+
+it("finds how hard a recipe is where the site keeps it, and leaves it when the word is unknown", () => {
+  const page = (own: object, after = "") => `<script type="application/ld+json">${JSON.stringify({ "@type": "Recipe", name: "Paj", recipeIngredient: ["2 ägg"], ...own })}</script>${after}`;
+  const level = (html: string) => recipeIn(html, "https://mat.example/")!.difficulty;
+  expect([level(page({ difficulty: "Medel" })), level(page({}, '<script>var x = {"difficulty":"Enkel"}, y = {"difficulty":"Avancerad"}</script>')), level(page({}, '<script>"{\\"difficulty\\":\\"Avancerad\\"}"</script>'))]).toEqual(["medium", "easy", "hard"]);
+  expect([level(page({})), level(page({ difficulty: "Kul" }))]).toEqual([null, null]);
 });

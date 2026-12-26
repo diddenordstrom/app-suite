@@ -1,0 +1,67 @@
+import { type ReactNode, useState } from "react";
+import { Link } from "react-router-dom";
+import { MAX_SERVINGS, type Meal, type Recipe, type State } from "@/shared/api";
+import { changeMeal, removeMeal } from "../api";
+import { shortWeekday } from "../format";
+import { t } from "../i18n";
+import { act, problem } from "../store";
+import { cn, Dialog, ErrorText } from "../ui";
+import { DayList } from "./DayList";
+import { MinusIcon, PlusIcon } from "./icons";
+import { dishName, IconAction, textButton } from "./Page";
+
+/** A day with its date to the left. */
+export function DayRow({ day, now, children, lit }: { day: string; now: boolean; children: ReactNode; /** Waits for an answer. */ lit?: boolean }) {
+  return (
+    <li aria-current={now ? "date" : undefined} className={cn("grid min-h-17 grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-2.5 border-t border-border py-2 first:border-t-0", lit && "-mx-6 bg-muted px-6 py-3.5")}>
+      <div className="self-start pt-1.5 leading-tight">
+        <span className={cn("block text-[0.95rem] text-muted-foreground", now && "font-semibold text-signature")}>{shortWeekday(day).toLocaleLowerCase()}</span>
+        <span className={cn("block text-[1.35rem] leading-6 font-semibold tabular-nums", now && "text-signature")}>{Number(day.slice(8))}</span>
+      </div>
+      <div className="min-w-0">{children}</div>
+    </li>
+  );
+}
+/** What there is of a day without a dish, and what can be done about it. */
+export const DayText = ({ children, action }: { children: ReactNode; action?: ReactNode }) => <div className="flex min-h-11 items-center justify-between gap-3"><span className="text-[1.05rem] text-muted-foreground">{children}</span>{action}</div>;
+
+/** A planned dish. Everything that can be done with it is behind one word. */
+export function MealRow({ meal, recipe, state, note, fixed }: { meal: Meal; recipe: Recipe; state: State; note?: string | false; /** A day that has been: only taken away. */ fixed?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <Link to={`/recept/${recipe.id}?port=${meal.servings}`} className="min-w-0 flex-1 py-1.5 focus-visible:outline-2 focus-visible:outline-ring">
+        <span className={dishName}>{recipe.title}</span>
+        <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{[recipe.minutes && t("recipe.minutes", { n: recipe.minutes }), t("recipe.servings", { n: meal.servings }), note].filter(Boolean).join(", ")}</span>
+      </Link>
+      <button type="button" className={textButton} aria-label={t("meal.changeFor", { title: recipe.title })} onClick={() => setOpen(true)}>{t("meal.change")}</button>
+      {open && <MealDialog meal={meal} title={recipe.title} state={state} fixed={fixed} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function MealDialog({ meal, title, state, fixed, onClose }: { meal: Meal; title: string; state: State; fixed?: boolean; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (what: Promise<unknown>, close: boolean) => { setBusy(true); setError(null); try { await act(what); if (close) onClose(); } catch (e) { setError(problem(e)); } setBusy(false); };
+  const serve = (n: number) => void run(changeMeal(meal.id, { servings: n }), false);
+  return (
+    <Dialog open onClose={onClose} title={title}>
+      <ErrorText>{error}</ErrorText>
+      {!fixed && (
+        <>
+          <div className="flex items-center">
+            <span className="mr-auto font-semibold">{t("meal.servings")}</span>
+            <IconAction label={t("recipe.fewer")} disabled={busy || meal.servings <= 1} onClick={() => serve(meal.servings - 1)}><MinusIcon /></IconAction>
+            <span role="status" className="min-w-10 text-center font-semibold tabular-nums">{meal.servings}</span>
+            <IconAction label={t("recipe.more")} disabled={busy || meal.servings >= MAX_SERVINGS} onClick={() => serve(meal.servings + 1)} className="-mr-3"><PlusIcon /></IconAction>
+          </div>
+          {(meal.sent || meal.freshSent) && <p className="pb-2 text-[0.95rem] text-muted-foreground">{t("meal.onList")}</p>}
+          <p className="pt-2 pb-1 font-semibold">{t("week.moveTo")}</p>
+          <DayList state={state} not={meal.date} busy={busy} onPick={(date) => void run(changeMeal(meal.id, { date }), true)} />
+        </>
+      )}
+      <button type="button" disabled={busy} className={cn(textButton, "mt-2")} onClick={() => void run(removeMeal(meal.id), true)}>{t("meal.remove")}</button>
+    </Dialog>
+  );
+}

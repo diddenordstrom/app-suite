@@ -1,15 +1,18 @@
 import { blob, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { authTables, oauthTables } from "@homelab/server-kit";
-import type { Ingredient, NoteKind, Verdict } from "../../shared/api";
+import { authTables, oauthTables, pushTables } from "@homelab/server-kit";
+import type { Difficulty, Ingredient, NoteKind, Prefs, Verdict } from "../../shared/api";
 
 export const { users, sessions } = authTables();
 export const { oauthClients, oauthCodes, oauthTokens } = oauthTables(users);
+export const { pushSubscriptions, pushKeys } = pushTables(users);
 
 /** Recipes and weeks belong to a household; every account gets one of its own and can join another's. */
 export const households = sqliteTable("households", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   /** The secret in the household's link. Whoever has it gets in, with or without an account (guest.ts). */
   inviteCode: text("invite_code").notNull().unique(),
+  /** null = as from the start (shared/staples.ts). */
+  prefs: text("prefs", { mode: "json" }).$type<Prefs>(),
   createdAt: integer("created_at").notNull(),
 });
 
@@ -26,6 +29,7 @@ export const recipes = sqliteTable("recipes", {
   householdId: integer("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   minutes: integer("minutes"),
+  difficulty: text("difficulty").$type<Difficulty>(),
   servings: integer("servings").notNull(),
   tags: text("tags", { mode: "json" }).$type<string[]>().notNull(),
   ingredients: text("ingredients", { mode: "json" }).$type<Ingredient[]>().notNull(),
@@ -62,7 +66,23 @@ export const meals = sqliteTable("meals", {
   servings: integer("servings").notNull(),
   /** When its things went to Kvitt, or it was put in as already cooked. */
   sentAt: integer("sent_at"),
+  /** The same for what doesn't keep. */
+  freshSentAt: integer("fresh_sent_at"),
+  thawedAt: integer("thawed_at"),
 }, (t) => [index("meals_household_date").on(t.householdId, t.date)]);
+
+/** Fortnights that have been planned, by the Sunday they start on. */
+export const periods = sqliteTable("periods", {
+  householdId: integer("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),
+  start: text("start").notNull(),
+}, (t) => [primaryKey({ columns: [t.householdId, t.start] })]);
+
+/** When each person wants to hear about the freezer, and the day they last did (reminder.ts). */
+export const reminders = sqliteTable("reminders", {
+  userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  time: text("time").notNull(),
+  sentOn: text("sent_on"),
+});
 
 /** Leftovers, or dinner somewhere else. A dish put on the day takes its place. */
 export const dayNotes = sqliteTable("day_notes", {

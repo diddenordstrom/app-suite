@@ -15,7 +15,7 @@ export function recipeFile(r: Recipe, members: Member[], cookedOn: string[]) {
     keywords: shownTags(r).join(","), dateCreated: new Date(r.createdAt).toISOString(),
     recipeIngredient: r.ingredients.map(ingredientLine), recipeInstructions: r.steps, tool: [],
     recept: {
-      source: r.source, ingredients: r.ingredients, cookedOn,
+      source: r.source, difficulty: r.difficulty, ingredients: r.ingredients, cookedOn,
       reviews: r.reviews.map((v) => ({ by: members.find((m) => m.id === v.userId)?.name, verdict: v.verdict, comment: v.comment })),
     },
   };

@@ -1,31 +1,35 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
-import { createAuth, createMcp, createOAuth, type AuthEnv, zipStream } from "@homelab/server-kit";
-import { type LinkInfo, MAX_GUEST_NAME, MAX_PICTURE_BYTES, type State } from "../shared/api";
+import { createAuth, createMcp, createOAuth, createPush, type AuthEnv, type Push, zipStream } from "@homelab/server-kit";
+import { type LinkInfo, MAX_GUEST_NAME, MAX_PEOPLE, MAX_PICTURE_BYTES, MAX_STAPLES, type State } from "../shared/api";
 import { countTags } from "../shared/recipes";
-import { type Good, shoppingList } from "../shared/shopping";
-import { today } from "../shared/week";
+import { type Good, goodsFor } from "../shared/shopping";
+import { PERIOD_DAYS, sentParts, takes } from "../shared/trips";
+import { parseTag, QUICK } from "../shared/tags";
+import { addDays, today, weekday } from "../shared/week";
 import type { Config } from "./config";
 import type { Db } from "./db";
-import { oauthClients, oauthCodes, oauthTokens, sessions, users } from "./db/schema";
+import { oauthClients, oauthCodes, oauthTokens, pushKeys, pushSubscriptions, sessions, users } from "./db/schema";
 import { exportFiles } from "./export";
 import { createGuests } from "./guest";
 import { ApiError, bad } from "./http";
-import { readDay, readId, readNote, readObject, readRecipe, readReview, readServings, readText, readUrl } from "./input";
+import { readDay, readId, readNote, readObject, readRecipe, readReview, readServings, readText, readTrip, readUrl } from "./input";
 import { createIca, fullNumber, type Ica } from "./ica";
 import { createKitchen } from "./kitchen";
 import { createKvitt, type Kvitt } from "./kvitt";
 import { type Get, getPicture, pictureType, readLink } from "./link";
+import { createReminder } from "./reminder";
 import { MCP_ACCESS, MCP_INSTRUCTIONS, mcpTools } from "./mcp";
 
-interface Hooks { now?: () => Date; fetchPage?: Get; kvitt?: Kvitt; ica?: Ica }
+interface Hooks { now?: () => Date; fetchPage?: Get; kvitt?: Kvitt; ica?: Ica; push?: Push }
 
-export function createApp(db: Db, config: Config, { now = () => new Date(), fetchPage, kvitt = createKvitt(config.kvitt), ica = createIca(db, config) }: Hooks = {}) {
+export function createApp(db: Db, config: Config, { now = () => new Date(), fetchPage, kvitt = createKvitt(config.kvitt), ica = createIca(db, config), push = createPush(db, config, { pushSubscriptions, pushKeys }) }: Hooks = {}) {
   const kitchen = createKitchen(db);
   const auth = createAuth(db, config, { users, sessions });
   const guests = createGuests(kitchen, config);
   const day = () => today(now(), config.timeZone);
+  const reminder = createReminder(db, kitchen, push, config.timeZone, now);
   const app = new Hono();
   const api = new Hono<AuthEnv>();
 
@@ -78,7 +82,7 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
 
   authed.get("/state", (c) => {
     const hid = c.get("hid");
-    return c.json({ me: c.get("user").id, members: kitchen.membersOf(hid), recipes: kitchen.list(hid), meals: kitchen.mealsOf(hid), notes: kitchen.notesOf(hid), kvitt: kvitt.on && !c.get("guest"), ica: !ica.on || c.get("guest") ? "off" : ica.connected(c.get("user").id) ? "connected" : "possible" } satisfies State);
+    return c.json({ me: c.get("user").id, members: kitchen.membersOf(hid), recipes: kitchen.list(hid), meals: kitchen.mealsOf(hid), notes: kitchen.notesOf(hid), periods: kitchen.periodsOf(hid), prefs: kitchen.prefsOf(hid), kvitt: kvitt.on && !c.get("guest"), ica: !ica.on || c.get("guest") ? "off" : ica.connected(c.get("user").id) ? "connected" : "possible" } satisfies State);
   });
 
   authed.get("/export", (c) => {
@@ -107,6 +111,11 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
     return c.json({ id });
   });
   authed.delete("/recipes/:id", (c) => { kitchen.remove(c.get("hid"), readId(c.req.param("id"))); return c.json({ ok: true }); });
+  authed.post("/tags", async (c) => {
+    const b = await body(c), tag = (v: unknown) => (typeof v === "string" ? parseTag(v) : null), from = tag(b.from), to = tag(b.to);
+    if (!from || (b.to !== null && !to) || from === QUICK || to === QUICK) throw bad("not a tag");
+    return c.json({ changed: kitchen.changeTag(c.get("hid"), from, to) });
+  });
   authed.put("/recipes/:id/review", async (c) => { kitchen.review(c.get("hid"), readId(c.req.param("id")), c.get("user").id, readReview(await body(c))); return c.json({ ok: true }); });
 
   authed.get("/recipes/:id/picture", (c) => {
@@ -129,23 +138,63 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
     const id = kitchen.plan(c.get("hid"), { recipeId: readId(b.recipeId, "recipeId"), date, servings: readServings(b.servings), sent: b.cooked === true || date < day() });
     return c.json({ id });
   });
-  authed.patch("/meals/:id", async (c) => { kitchen.move(c.get("hid"), readId(c.req.param("id")), readDay((await body(c)).date)); return c.json({ ok: true }); });
+  authed.patch("/meals/:id", async (c) => { const b = await body(c); if (b.date === undefined && b.servings === undefined) throw bad("date or servings is required"); kitchen.change(c.get("hid"), readId(c.req.param("id")), { ...(b.date !== undefined && { date: readDay(b.date) }), ...(b.servings !== undefined && { servings: readServings(b.servings) }) }); return c.json({ ok: true }); });
+  authed.put("/meals/:id/thawed", async (c) => { kitchen.setThawed(c.get("hid"), readId(c.req.param("id")), (await body(c)).done === true); return c.json({ ok: true }); });
+  authed.post("/periods", async (c) => {
+    const b = await body(c), start = readDay(b.start);
+    if (weekday(start) !== 0) throw bad("start must be a Sunday");
+    if (!Array.isArray(b.meals) || b.meals.length > PERIOD_DAYS) throw bad("meals must be a list");
+    const meals = b.meals.map((v) => { const m = readObject(v, "each meal"); return { recipeId: readId(m.recipeId, "recipeId"), date: readDay(m.date), servings: readServings(m.servings) }; });
+    if (meals.some((m) => m.date < start || m.date >= addDays(start, PERIOD_DAYS))) throw bad("every meal must be within the two weeks");
+    kitchen.planPeriod(c.get("hid"), start, meals);
+    return c.json({ ok: true });
+  });
+  authed.put("/prefs", async (c) => {
+    const b = await body(c);
+    if (typeof b.people !== "number" || !Number.isInteger(b.people) || b.people < 1 || b.people > MAX_PEOPLE) throw bad(`people must be 1 to ${MAX_PEOPLE}`);
+    const people = b.people, lunches = b.lunches === true;
+    kitchen.setPrefs(c.get("hid"), (p) => ({ ...p, people, lunches }));
+    return c.json({ ok: true });
+  });
+  /** One thing at a time, so that two phones don't undo each other. */
+  authed.post("/staples", async (c) => {
+    const b = await body(c), name = readText(b.name, "name", 40).toLocaleLowerCase("sv");
+    if (!name) throw bad("name is required");
+    kitchen.setPrefs(c.get("hid"), (p) => {
+      const old = p.staples.find((s) => s.name === name), others = p.staples.filter((s) => s.name !== name);
+      if (b.remove === true) return { ...p, staples: others };
+      if (old) return { ...p, staples: p.staples.map((s) => (s === old ? { ...s, out: b.out === true } : s)) };
+      if (others.length >= MAX_STAPLES) throw bad(`at most ${MAX_STAPLES} staples`);
+      return { ...p, staples: [...others, { name, easy: b.easy === true, out: b.out === true }] };
+    });
+    return c.json({ ok: true });
+  });
+  authed.route("/", push.routes());
+  authed.route("/", reminder.routes());
   authed.put("/days/:date", async (c) => { kitchen.setNote(c.get("hid"), readDay(c.req.param("date")), readNote((await body(c)).kind)); return c.json({ ok: true }); });
   authed.delete("/meals/:id", (c) => { kitchen.unplan(c.get("hid"), readId(c.req.param("id"))); return c.json({ ok: true }); });
 
   authed.get("/kvitt", async (c) => c.json({ households: kvitt.on ? await kvitt.households(c.get("user").sub) : [] }));
-  /** The things for the meals, without what is at home, handed to `send`. The meals are marked first, so it is done once. */
+  /** A shop's things, without what is at home, handed to `send`. They are marked first, so it is done once. */
   async function sendGoods(hid: number, b: Record<string, unknown>, send: (title: string, goods: Good[]) => Promise<unknown>): Promise<number> {
-    if (!Array.isArray(b.mealIds) || !b.mealIds.length || b.mealIds.length > 100 || !Array.isArray(b.skip)) throw bad("mealIds and skip must be lists");
-    const ids = [...new Set(b.mealIds.map((id) => readId(id, "mealIds")))];
-    const skip = new Set(b.skip);
-    const title = readText(b.title, "title", 100);
+    if (!Array.isArray(b.mealIds) || b.mealIds.length > 100 || !Array.isArray(b.skip)) throw bad("mealIds and skip must be lists");
+    const trip = readTrip(b.trip);
+    const ids = [...new Set(b.mealIds.map((id) => readId(id, "mealIds")))], skip = new Set(b.skip), title = readText(b.title, "title", 100);
     if (!title) throw bad("title is required");
-    const goods = shoppingList(kitchen.mealsOf(hid).filter((m) => ids.includes(m.id)), kitchen.list(hid)).filter((g) => !skip.has(g.key)).map((g) => ({ ...g, name: g.name.charAt(0).toLocaleUpperCase("sv") + g.name.slice(1) }));
-    if (!kitchen.claim(hid, ids)) throw new ApiError(409, "the week has changed");
-    if (goods.length) try { await send(title, goods); } catch (err) { kitchen.release(hid, ids); throw err; }
+    const parts = takes(kitchen.mealsOf(hid), readDay(b.start), trip, day());
+    if (parts.length !== ids.length || !parts.every((p) => ids.includes(p.meal.id))) throw new ApiError(409, "the week has changed");
+    const { staples } = kitchen.prefsOf(hid), out = staples.filter((s) => s.out).map((s) => s.name);
+    const goods = goodsFor(parts, kitchen.list(hid), staples).filter((g) => !skip.has(g.key)).map((g) => ({ ...g, name: g.name.charAt(0).toLocaleUpperCase("sv") + g.name.slice(1) }));
+    const claims = parts.map((p) => ({ id: p.meal.id, keeps: p.keeps, fresh: p.fresh }));
+    if (!kitchen.claim(hid, claims, out)) throw new ApiError(409, "the week has changed");
+    if (goods.length) try { await send(title, goods); } catch (err) { kitchen.release(hid, claims, out); throw err; }
     return goods.length;
   }
+  authed.post("/shopping/again", async (c) => {
+    const b = await body(c);
+    kitchen.unsend(sentParts(kitchen.mealsOf(c.get("hid")), readDay(b.start), readTrip(b.trip), day()).map((p) => ({ id: p.meal.id, keeps: p.keeps, fresh: p.fresh })));
+    return c.json({ ok: true });
+  });
   authed.post("/kvitt", async (c) => {
     if (!kvitt.on) throw new ApiError(404, "kvitt is not set up");
     const b = await body(c), householdId = readId(b.householdId, "householdId");
@@ -186,5 +235,5 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   api.route("/", authed);
   api.all("*", (c) => c.json({ error: "not found" }, 404));
   app.route("/api", api);
-  return app;
+  return Object.assign(app, { tick: reminder.tick });
 }

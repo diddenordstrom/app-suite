@@ -10,7 +10,7 @@
   --card: light-dark(#fcfbf8, #131116);
   --muted: light-dark(#efece5, #242129);
   --muted-foreground: light-dark(#47424d, #bdb7c4);
-  --border: light-dark(#a8a399, #57515f);
+  --border: light-dark(#d8d3ca, #3b3742);
   --control: light-dark(#ffffff, #1e1b23);
   --primary: light-dark(#121014, #f5f2ec);
   --primary-foreground: light-dark(#fcfbf8, #131116);
@@ -25,9 +25,10 @@
   --paper-grain: 0;
   --shadow-card: none;
   --card-edge: var(--border);
-  --radius: 2px;
+  --radius: 3px;
 
-  /* In the order of FIRST_TAGS (shared/tags.ts): snabb, enkel, soppa, pasta, vego, fisk, kyckling, helg, storkok, vardag. */
+  /* In the order of FIRST_TAGS (shared/tags.ts): snabb, nödrätt, soppa, pasta, vego, fisk, kyckling, helg, storkok, vardag,
+     protein, billig, färskt. */
   --tag-1: light-dark(#b02a1c, #f59a8c);
   --tag-2: light-dark(#1d5fa6, #8fc0f2);
   --tag-3: light-dark(#94500a, #efb36c);
@@ -38,4 +39,7 @@
   --tag-8: light-dark(#5b3fa6, #c3aff5);
   --tag-9: light-dark(#4a4f57, #bcc2cb);
   --tag-10: light-dark(#8a3a5c, #e8a9c0);
+  --tag-11: light-dark(#8c2f2f, #eda3a3);
+  --tag-12: light-dark(#7a4a2a, #dcb08e);
+  --tag-13: light-dark(#3a6a4a, #9ccdab);
 }

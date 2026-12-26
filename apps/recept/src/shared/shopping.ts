@@ -1,45 +1,55 @@
 import { formatAmount, fromBase, shopName, toBase } from "./amounts";
-import type { Ingredient, Meal, Recipe } from "./api";
+import type { Ingredient, Meal, Recipe, Staple } from "./api";
+import { isStaple } from "./staples";
+import { kindOf, type Take } from "./trips";
 
+export type Shelf = "fresh" | "freezer" | "dry";
 export interface Good {
   key: string;
   name: string;
   amount: string;
-  /** The dishes that need it. */
+  /** The dishes that need it; none for a staple that is out. */
   dishes: string[];
   /** In most kitchens already, so not bought unless asked for. */
   staple: boolean;
+  shelf: Shelf;
+  /** What each dish takes of something that is to be frozen, when there are several: one bag for each. */
+  bags: string[];
 }
 
 const FREE = new Set(["vatten", "water"]);
-const STAPLES = new Set(["salt", "flingsalt", "peppar", "svartpeppar", "salt och peppar", "salt & peppar", "olja", "olivolja", "rapsolja", "neutral olja"]);
+const whole = (meal: Meal): Take => ({ meal, keeps: true, fresh: true, freeze: false });
+const say = (amount: number, unit: string) => { const b = fromBase(amount, unit); return formatAmount(b.amount, b.unit); };
 
 /** What the meals need, added up where the name and the kind of measure are the same. Anything else gets a line of its own. */
-export function shoppingList(meals: Meal[], recipes: Recipe[]): Good[] {
+export const shoppingList = (meals: Meal[], recipes: Recipe[], staples: Staple[] = []): Good[] => goodsFor(meals.map(whole), recipes, staples);
+
+/** The same for the parts of meals that one shop is for (trips.ts), with the staples that are out. */
+export function goodsFor(parts: Take[], recipes: Recipe[], staples: Staple[]): Good[] {
   const byId = new Map(recipes.map((r) => [r.id, r]));
-  const lines = new Map<string, { name: string; unit: string; sum: number | null; dishes: string[] }>();
-  for (const m of [...meals].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)) {
+  const lines = new Map<string, { name: string; unit: string; sum: number | null; dishes: string[]; shelf: Shelf; bags: string[] }>();
+  for (const { meal: m, keeps, fresh, freeze } of [...parts].sort((a, b) => a.meal.date.localeCompare(b.meal.date) || a.meal.id - b.meal.id)) {
     const r = byId.get(m.recipeId);
     if (!r) continue;
     for (const i of r.ingredients) {
-      const name = shopName(i.name);
-      if (FREE.has(name)) continue;
+      const name = shopName(i.name), kind = kindOf(name);
+      if (FREE.has(name) || !(kind === "fresh" ? fresh : keeps)) continue;
+      const cold = kind === "frozen" || (kind === "meat" && freeze);
       const base = i.amount === null ? null : toBase((i.amount * m.servings) / r.servings, i.unit);
-      const key = `${name}|${base ? base.unit : "-"}`;
-      const line = lines.get(key) ?? { name, unit: base?.unit ?? "", sum: base && 0, dishes: [] };
-      if (base) line.sum = (line.sum ?? 0) + base.amount;
+      const key = `${name}|${base ? base.unit : "-"}${cold ? "|frys" : ""}`;
+      const line = lines.get(key) ?? { name, unit: base?.unit ?? "", sum: base && 0, dishes: [], shelf: cold ? "freezer" as const : kind === "dry" ? "dry" as const : "fresh" as const, bags: [] };
+      if (base) { line.sum = (line.sum ?? 0) + base.amount; if (cold && kind === "meat") line.bags.push(say(base.amount, base.unit)); }
       if (!line.dishes.includes(r.title)) line.dishes.push(r.title);
       lines.set(key, line);
     }
   }
-  return [...lines].map(([key, l]) => {
-    const said = l.sum === null ? null : fromBase(l.sum, l.unit);
-    return { key, name: l.name, amount: said ? formatAmount(said.amount, said.unit) : "", dishes: l.dishes, staple: STAPLES.has(l.name) };
+  const goods = [...lines].map(([key, l]): Good => {
+    const own = staples.filter((s) => isStaple(l.name, s.name));
+    return { key, name: l.name, amount: l.sum === null ? "" : say(l.sum, l.unit), dishes: l.dishes, shelf: l.shelf, bags: l.bags.length > 1 ? l.bags : [], staple: own.some((s) => !s.easy) && !own.some((s) => s.out) };
   });
+  const out = staples.filter((s) => s.out && !goods.some((g) => isStaple(g.name, s.name)));
+  return [...goods, ...out.map((s): Good => ({ key: `slut|${s.name}`, name: s.name, amount: "", dishes: [], staple: false, shelf: kindOf(s.name) === "dry" ? "dry" : "fresh", bags: [] }))];
 }
-
-/** Meals still to shop for: not sent before, and not a day that has been. */
-export const toShop = (meals: Meal[], days: string[], today: string): Meal[] => meals.filter((m) => !m.sent && m.date >= today && days.includes(m.date));
 
 /** The measure each thing is mostly written in, to keep to the same one: grädde → dl. */
 export function usualUnits(recipes: { ingredients: Ingredient[] }[]): Map<string, string> {

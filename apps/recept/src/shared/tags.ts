@@ -1,10 +1,17 @@
 /** Suggested from the start; the user's own come beside them. */
-export const FIRST_TAGS = ["snabb", "enkel", "soppa", "pasta", "vego", "fisk", "kyckling", "helg", "storkok", "vardag"];
+export const FIRST_TAGS = ["snabb", "nödrätt", "soppa", "pasta", "vego", "fisk", "kyckling", "helg", "storkok", "vardag", "protein", "billig", "färskt"];
+/** So simple that it is what one makes when nothing else gets made. For open evenings, never suggested for a planned one. */
+export const EASY = "nödrätt";
+export const BATCH = "storkok";
+/** Doesn't keep until the second week. */
+export const FRESH = "färskt";
 export const QUICK = "snabb";
 /** Suggested first from Monday to Thursday. */
 export const WEEKDAY = [QUICK, "vardag"];
 /** Suggested from Friday to Sunday, first then and never else. */
 export const WEEKEND = "helg";
+/** What the plan and "Orkar inte" go by; under another name they do nothing. */
+export const STEERS = [EASY, BATCH, FRESH, WEEKEND, "vardag"];
 export const QUICK_MINUTES = 30;
 export const MAX_TAG = 30;
 /** Colours in ui/tokens.css for the household's own tags: --tag-1 … --tag-9. The suggested ones have theirs by their place, so new ones go last. */

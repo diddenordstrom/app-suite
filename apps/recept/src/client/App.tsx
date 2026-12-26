@@ -3,14 +3,19 @@ import { Navigate, Route, Routes, useLocation, useNavigationType } from "react-r
 import { TimerBar } from "./components/Timers";
 import { useAwake } from "./components/useAwake";
 import { EditPage } from "./pages/EditPage";
+import { FillPage } from "./pages/FillPage";
 import { GuestPage } from "./pages/GuestPage";
 import { JoinPage } from "./pages/JoinPage";
 import { ListPage } from "./pages/ListPage";
 import { PickPage } from "./pages/PickPage";
+import { PlanningPage } from "./pages/PlanningPage";
 import { RecipePage } from "./pages/RecipePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { ShopPage } from "./pages/ShopPage";
 import { SignInPage } from "./pages/SignInPage";
+import { StaplesPage } from "./pages/StaplesPage";
+import { TagsPage } from "./pages/TagsPage";
+import { TiredPage, TonightPage } from "./pages/TonightPage";
 import { WeekPage } from "./pages/WeekPage";
 import { start, useStore } from "./store";
 import { Spinner } from "./ui";
@@ -33,14 +38,21 @@ export function App() {
   return (
     <>
       <Routes>
-        <Route path="/" element={<ListPage state={state} />} />
+        <Route path="/" element={<TonightPage state={state} />} />
+        <Route path="/orkar-inte" element={<TiredPage state={state} />} />
+        <Route path="/recept" element={<ListPage state={state} />} />
         <Route path="/recept/ny" element={<EditPage key="ny" state={state} />} />
         <Route path="/recept/:id" element={<RecipePage state={state} />} />
         <Route path="/recept/:id/andra" element={<EditPage state={state} />} />
         <Route path="/veckan" element={<WeekPage state={state} />} />
-        <Route path="/veckan/handla" element={<ShopPage state={state} />} />
+        <Route path="/veckan/handla" element={<Navigate to="/handla" replace />} />
+        <Route path="/handla" element={<ShopPage state={state} />} />
+        <Route path="/handla/basvaror" element={<StaplesPage state={state} />} />
+        <Route path="/planera" element={<PlanningPage state={state} />} />
+        <Route path="/planera/resten" element={<FillPage state={state} />} />
         <Route path="/veckan/:day" element={<PickPage state={state} />} />
         <Route path="/installningar" element={<SettingsPage state={state} />} />
+        <Route path="/installningar/taggar" element={<TagsPage state={state} />} />
         <Route path="/ga-med/:code" element={user.guest ? <GuestPage /> : <JoinPage state={state} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
