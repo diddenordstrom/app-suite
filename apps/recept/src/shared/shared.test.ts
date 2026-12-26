@@ -3,7 +3,7 @@ import { parseIngredient } from "./amounts";
 import type { Meal, Recipe } from "./api";
 import { byLongestSince, cooked, countTags, filterRecipes, isHidden, suggest } from "./recipes";
 import { oddUnits, shoppingList, toShop, usualUnits } from "./shopping";
-import { parseTag, shownTags, storedTags, tagColour, FIRST_TAGS } from "./tags";
+import { parseTag, shownTags, storedTags, tagColour, tagsInTitle, FIRST_TAGS } from "./tags";
 import { addDays, isDay, mondayOf, today, weekDays, weekNumber } from "./week";
 
 const recipe = (id: number, title: string, lines: string[] = [], over: Partial<Recipe> = {}): Recipe => ({
@@ -67,6 +67,11 @@ describe("finding something to eat", () => {
     expect(isHidden({ ...a, reviews: [no] })).toBe(true);
     expect(isHidden({ ...a, reviews: [no, again] })).toBe(false);
   });
+});
+
+it("finds tags in a title, inside words too", () => {
+  expect(["Krämig tomatpasta med citron", "Fisksoppa", "Snabb KYCKLING", "Scones"].map((x) => tagsInTitle(x))).toEqual([["pasta"], ["soppa", "fisk"], ["kyckling"], []]);
+  expect(tagsInTitle("Barn vänlig gryta", ["barn-vänlig", "gryta", "gr"])).toEqual(["barn-vänlig", "gryta"]);
 });
 
 it("reads tags, and gives snabb by the time alone", () => {

@@ -1,9 +1,9 @@
 import type { AuthUser, McpTool } from "@homelab/server-kit";
 import { ingredientLine } from "../shared/amounts";
-import type { Meal, Recipe, RecipeInput } from "../shared/api";
+import { MAX_TAGS, type Meal, type Recipe, type RecipeInput } from "../shared/api";
 import { byLongestSince, cooked, countTags, filterRecipes, isHidden } from "../shared/recipes";
 import { usualUnits } from "../shared/shopping";
-import { parseTag, FIRST_TAGS } from "../shared/tags";
+import { FIRST_TAGS, parseTag, tagsInTitle } from "../shared/tags";
 import { addDays } from "../shared/week";
 import { bad } from "./http";
 import { readDay, readId, readNote, readObject, readRecipe, readReview, readServings, readUrl } from "./input";
@@ -30,7 +30,7 @@ const INGREDIENT = {
 };
 const FIELDS = {
   title: { type: "string" }, minutes: { type: "integer", description: "From start to table. Leave out if not said" }, servings: { type: "integer", description: "Default 4" },
-  tags: { type: "array", items: { type: "string" }, description: 'From get_kitchen when they fit. "snabb" is set by itself at 30 minutes or less' },
+  tags: { type: "array", items: { type: "string" }, description: 'From get_kitchen when they fit. "snabb" is set by itself at 30 minutes or less, and so is a tag that stands in the title' },
   ingredients: { type: "array", items: INGREDIENT }, steps: { type: "array", items: { type: "string" }, description: "One thing to do in each, without numbers" },
   source: { type: "string", description: "The cookbook and page, or the site" }, source_url: { type: "string" }, image_url: { type: "string", description: "A picture of the dish on the web, only one the page itself gives" },
 };
@@ -113,7 +113,8 @@ export function mcpTools(kitchen: Kitchen, now: () => string, fetchPage?: Get): 
       async run(user, a) {
         if (!Array.isArray(a.recipes) || !a.recipes.length || a.recipes.length > 25) throw bad("recipes must be a list of 1 to 25");
         const h = home(user);
-        const all = a.recipes.map((v, i) => { try { readUrl(readObject(v).image_url, "image_url"); return input(v); } catch (e) { throw new Error(`Nothing was saved. Recipe ${i + 1}: ${(e as Error).message}`, { cause: e }); } });
+        const own = countTags(h.recipes).map((t) => t.tag);
+        const all = a.recipes.map((v, i) => { try { readUrl(readObject(v).image_url, "image_url"); const r = input(v); return { ...r, tags: [...new Set([...r.tags, ...tagsInTitle(r.title, own)])].slice(0, MAX_TAGS) }; } catch (e) { throw new Error(`Nothing was saved. Recipe ${i + 1}: ${(e as Error).message}`, { cause: e }); } });
         const taken = new Map(h.recipes.map((r) => [r.title.toLocaleLowerCase("sv"), r.id]));
         const twice = all.filter((r) => taken.has(r.title.toLocaleLowerCase("sv")));
         if (twice.length && a.again !== true) throw new Error(`Nothing was saved. Already there: ${twice.map((r) => `${r.title} (id ${taken.get(r.title.toLocaleLowerCase("sv"))})`).join(", ")}`);

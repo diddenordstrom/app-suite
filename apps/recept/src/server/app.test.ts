@@ -266,6 +266,10 @@ describe("mcp", () => {
     expect((await tool("get_recipe", { id: s.recipes[0]!.id })).ingredients[0].step).toBe(2);
     expect(await tool("get_kitchen")).toMatchObject({ recipes: 2, tags: [{ tag: "vego", count: 2 }], ingredients: { "röda linser": "dl" } });
   });
+  it("sets a tag that stands in the title", async () => {
+    await tool("add_recipes", { recipes: [{ ...stew, title: "Kycklingpasta", tags: ["helg"] }] });
+    expect((await anna.state()).recipes[0]!.tags).toEqual(["helg", "pasta", "kyckling"]);
+  });
   it("saves none when one is wrong, and says which", async () => {
     expect(await tool("add_recipes", { recipes: [stew, { ...stew, title: "Fel", ingredients: [{ name: "lök", step: 3 }] }] })).toBe("Nothing was saved. Recipe 2: lök points at a step that is not there");
     expect((await anna.state()).recipes).toEqual([]);

@@ -5,8 +5,8 @@ import net from "node:net";
 import type { Readable } from "node:stream";
 import zlib from "node:zlib";
 import { parseIngredient } from "../shared/amounts";
-import { type Draft, MAX_INGREDIENTS, MAX_NAME, MAX_PICTURE_BYTES, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TITLE } from "../shared/api";
-import { parseTag, storedTags } from "../shared/tags";
+import { type Draft, MAX_INGREDIENTS, MAX_NAME, MAX_PICTURE_BYTES, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE } from "../shared/api";
+import { parseTag, storedTags, tagsInTitle } from "../shared/tags";
 import { ApiError } from "./http";
 
 export interface Picture { mime: string; data: Buffer }
@@ -160,7 +160,7 @@ export function recipeIn(html: string, url: string, knownTags: string[] = []): D
   return {
     title, minutes, servings: servings >= 1 && servings <= MAX_SERVINGS ? servings : 4, ingredients, steps,
     // Only tags the household has already: sites have dozens of their own.
-    tags: storedTags(knownTags.filter((t) => words.has(t)), minutes),
+    tags: storedTags([...tagsInTitle(title, knownTags), ...knownTags.filter((t) => words.has(t))], minutes).slice(0, MAX_TAGS),
     source: new URL(url).hostname.replace(/^www\./, ""), sourceUrl: url, imageUrl,
   };
 }
