@@ -15,7 +15,7 @@ Every app is a PWA in Swedish and English and stores its data in a single SQLite
 | [Brygga](apps/brygga) | FIRE / bridge calculator: when can you stop working? No login, numbers stay in the browser | |
 | [Pil](apps/pil) | Manual darts scorer with statistics per gang (group); join with a code; admins sign in to create groups, playing needs no account | |
 | [Notis](apps/notis) | Notes in one heap, spoken or written, found by tag, date, search and link; reminds you to keep in touch | |
-| [Recept](apps/recept) | A household's own cookbook: tags, reviews, what was cooked long ago, two weeks planned at a time, the shopping sent to Kvitt or ICA, and a reminder about the freezer; Claude can add recipes from photos | |
+| [Recept](apps/recept) | A cookbook that households share, with a week and reviews for each: tags, what was cooked long ago, two weeks planned at a time, the shopping sent to Kvitt or ICA, and a reminder about the freezer; Claude can add recipes from photos | |
 | [Portfolio](apps/portfolio) | Static showcase of the apps above | |
 
 The demos give each visitor a throwaway account, so no sign-up is needed.

@@ -1,4 +1,4 @@
-import type { Difficulty, Meal, Recipe } from "./api";
+import type { Difficulty, Meal, Recipe, Rights } from "./api";
 import { shownTags, WEEKDAY, WEEKEND } from "./tags";
 import { addDays, isWeekend } from "./week";
 
@@ -12,6 +12,10 @@ export function cooked(meals: Meal[], today: string): Map<number, { last: string
   }
   return out;
 }
+
+/** Everyone with an account may put a recipe right; a guest only what their household added. */
+export const canEdit = (r: Pick<Recipe, "mine">, who: Rights): boolean => r.mine || !who.guest;
+export const canRemove = (r: Pick<Recipe, "mine">, who: Rights): boolean => r.mine || who.admin;
 
 /** Someone has said "not again", and nobody would gladly have it. */
 export const isHidden = (r: Recipe): boolean => r.reviews.some((v) => v.verdict === "no") && !r.reviews.some((v) => v.verdict === "again");

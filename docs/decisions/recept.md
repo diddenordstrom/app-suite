@@ -1,12 +1,12 @@
 ---
-title: Recept, a household's cookbook without an algorithm
-summary: How two weeks are planned, bought in two trips and thawed in time, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
+title: Recept, a shared cookbook without an algorithm
+summary: What households share and what is each one's own, how two weeks are planned, bought in two trips and thawed in time, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
 type: decision
 status: accepted
 updated: 2026-12-26
 ---
 
-# Recept, a household's cookbook without an algorithm
+# Recept, a shared cookbook without an algorithm
 
 ## Decision
 
@@ -17,7 +17,7 @@ A small app for not getting stuck in the same ten dishes: recipes with tags and 
 - **The plan is the memory.** A dish on a day is one row (`meals`). When the day has passed it counts as cooked; if it wasn't, it is taken off the week. "Lagade den i dag" is the same row, put in as shopped for. There is no separate log to keep.
 - **Leftovers and eating out** can be said of a day, so it is not shown as empty nor given a suggestion. A dish put on the day takes their place. A dish can be moved to another day and stays sent to Kvitt.
 - **A review is three words and a comment**: again, ok, not again. One per person, what they think now, not a history. "Not again" hides a dish unless somebody else in the household would gladly have it; it can always be shown.
-- **Recipes belong to a household**, like the week. Every account gets one of its own and can join another's by its link; the only account in a household brings its recipes along.
+- **Recipes are everyone's, what one makes of them is the household's**: see [One cookbook, many households](#one-cookbook-many-households). Every account gets a household of its own and can join another's by its link; the only account in a household brings its weeks along.
 - **How hard a dish is, is a scale and not a tag**: easy, medium, advanced, or not said. Recipe sites have it so, and as a tag it could contradict itself. It is read from a link when the site has it in its data; schema.org has no field for it.
 - **Tags are changed in one place** (Settings): another name, two joined into one, or gone from every recipe. A tag that the plan goes by says so before it is renamed.
 - **`#snabb` follows from the time** (30 minutes or less) and is never stored when the time is known. A tag that stands in the title is set by itself ("tomatpasta" → pasta), when a recipe comes in or is renamed, and stays off once taken off. A tag's colour is worked out from its name, so it is the same on every phone; with many tags some share one, and the name is always shown.
@@ -25,6 +25,20 @@ A small app for not getting stuck in the same ten dishes: recipes with tags and 
 - **Steps can be ticked off**, remembered on the phone for the day, and the screen stays lit while the app is open: it is used on a worktop with wet hands.
 - **Times in a step get a timer**, set to the shorter one of "10-12 minutes" so that one looks in time. Several can run, shown at the bottom of every page and kept through a reload. They ring only while the app is open: a web app put away gets no time to run, and a push for it was left out.
 - **Three views of a recipe:** ingredients, method, and both, where each step has its own ingredients above it. Recipes that Claude saves say which step uses what. Those from links don't, so an ingredient is shown with the first step that names it, and above the steps when none does. That is worked out for showing and never saved. The tab was first left out for them, and was missed at once. On its side, a phone or tablet shows the list and the method next to each other instead of tabs, as does a computer; the list stays put while the steps scroll.
+
+## One cookbook, many households
+
+At first recipes belonged to a household, like the week. That was changed (2026-12-26) for an installation where a few households know each other: a new one has a full cookbook from the first day, and nobody writes in the same recipe twice.
+
+- **Shared:** a recipe with its picture, and the tags that say what a dish is (`#soppa`, `#grekisk`). **Each household's own:** weeks, reviews, notes, staples, settings, when a dish was last cooked, and the five tags the plan goes by (`#nödrätt`, `#storkok`, `#helg`, `#vardag`, `#färskt`). What is an emergency dish in one home isn't in another, and whether a dish keeps depends on what the household buys frozen.
+- **Those five start as what the household that added the recipe has**, and follow it until one's own are changed on that recipe. Only from then on are they kept apart (`household_tags`).
+- **Every account may correct a recipe, for everyone.** Only the household that added it may remove it, and not while another has it planned, since everyone's reviews and days go with it. An admin (the sign-in's admin group, as in the other apps) may remove any. Passed over: a copy for a household that changes something, which makes two of everything.
+- **A guest by the link changes only what their own household added**, but plans and reviews everything. Tags in Settings take an account, as they change for everyone.
+- **When a household is joined to another**, what it added is the other's from then on. A recipe always has a household that added it, so the column and its data stayed as they were: rebuilding the table in a migration would have taken pictures, reviews and weeks with it, as foreign keys can't be turned off inside one.
+- **The export has the whole cookbook**, with only the household's own reviews and days.
+- Claude can change every recipe as an account can, never as an admin.
+
+There is no setting to keep the cookbooks of an installation apart; it can be added when somebody asks for it.
 
 ## Two weeks at a time
 
@@ -62,7 +76,7 @@ Whoever has the household's link gets in without an account. Recipes aren't sens
 
 - They write a name, so that reviews have a person behind them. The same name is the same person, so a new phone or a new link gives back what they had. Anyone with the link could therefore write as someone else in the household, which is accepted.
 - A signed cookie holds who they are and the link they came by. Changing the link is what puts everyone who used the old one out; it never happens by itself, not when somebody leaves either.
-- A guest can do everything with recipes and weeks. An account is needed for what reaches further: who is in the household, changing the link, connecting Claude, and sending to Kvitt, which writes in another app as that person. A guest can copy the shopping list.
+- A guest can do everything with weeks, and with the recipes their household added. An account is needed for what reaches further: other households' recipes, tags in Settings, who is in the household, changing the link, connecting Claude, and sending to Kvitt, which writes in another app as that person. A guest can copy the shopping list.
 - The sign-in page takes a pasted link, since an app on the home screen may not share the browser's cookies and has no address bar.
 
 ## How recipes come in

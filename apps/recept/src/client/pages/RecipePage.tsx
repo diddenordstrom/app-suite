@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { formatAmount } from "@/shared/amounts";
 import { type Ingredient, MAX_COMMENT, MAX_SERVINGS, type Recipe, type State, VERDICTS, type Verdict } from "@/shared/api";
-import { cooked } from "@/shared/recipes";
+import { canEdit, cooked } from "@/shared/recipes";
 import { withSteps } from "@/shared/steps";
 import { timesIn } from "@/shared/times";
 import { today } from "@/shared/week";
@@ -89,7 +89,7 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
 
   return (
     <Page className={wide ? "max-w-5xl pr-[max(1.5rem,env(safe-area-inset-right))] pl-[max(1.5rem,env(safe-area-inset-left))]" : undefined}>
-      <div className="flex justify-between"><Back to="/recept" /><IconLink to={`/recept/${r.id}/andra`} label={t("edit.title")} className="-mr-3"><PenIcon /></IconLink></div>
+      <div className="flex justify-between"><Back to="/recept" />{canEdit(r, state.rights) && <IconLink to={`/recept/${r.id}/andra`} label={t("edit.title")} className="-mr-3"><PenIcon /></IconLink>}</div>
       {r.picture !== null && <img src={pictureUrl(r.id, r.picture)} alt="" className={cn("mt-1 mb-5 bg-muted object-cover", wide ? "h-64 w-full" : "-mx-6 aspect-[4/3] w-[calc(100%+3rem)] max-w-none")} />}
       <Title className="mt-1">{r.title}</Title>
       <p className="mt-3 text-muted-foreground">

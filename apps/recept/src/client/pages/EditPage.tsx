@@ -2,13 +2,13 @@ import { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ingredientLine, parseIngredient } from "@/shared/amounts";
 import { DIFFICULTIES, type Difficulty, type Draft, type Ingredient, MAX_SERVINGS, MAX_TAGS, MAX_TITLE, type Recipe, type RecipeInput, type State } from "@/shared/api";
-import { countTags } from "@/shared/recipes";
+import { canEdit, canRemove, countTags } from "@/shared/recipes";
 import { oddUnits, usualUnits } from "@/shared/shopping";
-import { FIRST_TAGS, parseTag, QUICK, QUICK_MINUTES, tagsInTitle } from "@/shared/tags";
+import { FIRST_TAGS, parseTag, QUICK, QUICK_MINUTES, STEERS, tagsInTitle } from "@/shared/tags";
 import { addRecipe, ApiError, pictureUrl, readLink, removePicture, removeRecipe, savePicture, saveRecipe } from "../api";
 import { Back, field, inkButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
 import { useAutosave } from "../components/useAutosave";
-import { inOrder, TagButton } from "../components/Tags";
+import { inOrder, TagButton, tagNames } from "../components/Tags";
 import { upper } from "../format";
 import { t } from "../i18n";
 import { shrink } from "../picture";
@@ -19,6 +19,7 @@ export function EditPage({ state }: { state: State }) {
   const { id } = useParams();
   const recipe = state.recipes.find((r) => r.id === Number(id));
   if (id && !recipe) return <Page className="gap-4"><div><Back to="/recept" /></div><p className="mt-8 font-display text-xl">{t("recipe.missing")}</p></Page>;
+  if (recipe && !canEdit(recipe, state.rights)) return <Page className="gap-4"><div><Back to={`/recept/${recipe.id}`} /></div><p className="mt-8 font-display text-xl text-pretty">{t("edit.notYours")}</p></Page>;
   return <Editor key={id ?? "ny"} recipe={recipe} state={state} />;
 }
 
@@ -72,6 +73,8 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
     }
     setBusy(null);
   };
+  /** None that is there goes to make room: together with everyone's, the household's own can be more than one may add. */
+  const atMost = (next: string[]) => next.slice(0, Math.max(MAX_TAGS, tags.length));
   /** Tags the title gave while it was typed, which go again if the word does. One taken off by hand stays off. */
   const given = useRef<string[]>([]);
   const rename = (next: string) => {
@@ -79,13 +82,13 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
     const come = is.filter((x) => !was.includes(x) && !tags.includes(x)), go = given.current.filter((x) => !is.includes(x));
     given.current = [...given.current.filter((x) => !go.includes(x)), ...come];
     setTitle(next);
-    if (come.length || go.length) setTags([...tags.filter((x) => !go.includes(x)), ...come].slice(0, MAX_TAGS));
+    if (come.length || go.length) setTags(atMost([...tags.filter((x) => !go.includes(x)), ...come]));
   };
   const addTag = () => {
     const tag = parseTag(newTag);
     if (!tag) return setError(t("edit.badTag"));
     setError(null); setNewTag("");
-    if (!tags.includes(tag)) setTags([...tags, tag].slice(0, MAX_TAGS));
+    if (!tags.includes(tag)) setTags(atMost([...tags, tag]));
   };
   const choose = async (file: File | undefined) => {
     if (!file) return;
@@ -130,7 +133,7 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
   };
   const remove = async () => {
     setBusy("save");
-    try { await auto.stop(); await act(removeRecipe(recipe!.id)); navigate("/recept", { replace: true }); } catch (e) { setError(problem(e)); setBusy(null); setAsking(false); }
+    try { await auto.stop(); await act(removeRecipe(recipe!.id)); navigate("/recept", { replace: true }); } catch (e) { setError(e instanceof ApiError && e.status === 409 ? t("edit.plannedElsewhere") : problem(e)); setBusy(null); setAsking(false); }
   };
 
   const shown = picture === "none" ? null : picture?.url ?? (recipe?.picture ? pictureUrl(recipe.id, recipe.picture) : null);
@@ -142,6 +145,7 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
       </div>
       {recipe && <ErrorText>{error}</ErrorText>}
       <Title className="mt-2">{recipe ? t("edit.title") : t("edit.new")}</Title>
+      {recipe && !recipe.mine && <p className="mt-2 text-muted-foreground text-pretty">{t("edit.shared")}</p>}
       {!recipe && (
         <form className="mt-5" onSubmit={(e) => { e.preventDefault(); if (link.trim()) void fetchLink(); }}>
           <Label text={t("edit.link")}>
@@ -166,12 +170,12 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
         </fieldset>
         <fieldset>
           <legend className="text-sm text-muted-foreground">{t("edit.tags")}</legend>
-          <div className="-mx-2.5 flex flex-wrap gap-x-1">{known.map((tag) => <TagButton key={tag} tag={tag} on={tags.includes(tag)} onClick={() => setTags(tags.includes(tag) ? tags.filter((x) => x !== tag) : [...tags, tag].slice(0, MAX_TAGS))} />)}</div>
+          <div className="-mx-2.5 flex flex-wrap gap-x-1">{known.map((tag) => <TagButton key={tag} tag={tag} on={tags.includes(tag)} onClick={() => setTags(tags.includes(tag) ? tags.filter((x) => x !== tag) : atMost([...tags, tag]))} />)}</div>
           <span className="flex items-end gap-3">
             <input value={newTag} onChange={(e) => setNewTag(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (newTag.trim()) addTag(); } }} aria-label={t("edit.newTag")} placeholder={t("edit.newTag")} autoCapitalize="none" className={field} />
             <button type="button" disabled={!newTag.trim()} onClick={addTag} className={textButton}>{t("common.add")}</button>
           </span>
-          <p className="mt-2 text-sm text-muted-foreground">{t("edit.quick", { n: QUICK_MINUTES })}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{t("edit.quick", { n: QUICK_MINUTES })} {t("edit.steers", { tags: tagNames(STEERS) })}</p>
         </fieldset>
         <div>
           <Label text={t("edit.ingredients")}><textarea value={ingredients} onChange={(e) => setIngredients(e.target.value)} rows={5} placeholder={t("edit.ingredientsHint")} className={cn(field, "field-sizing-content min-h-36 resize-none font-display text-xl leading-relaxed")} /></Label>
@@ -193,10 +197,10 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
             <button type="submit" disabled={busy !== null} className={inkButton}>{busy === "save" ? <Spinner /> : t("common.save")}</button>
           </div>
         )}
-        {recipe && <button type="button" className={cn(textButton, "text-danger")} onClick={() => setAsking(true)}>{t("edit.remove")}</button>}
+        {recipe && canRemove(recipe, state.rights) && <button type="button" className={cn(textButton, "text-danger")} onClick={() => setAsking(true)}>{t("edit.remove")}</button>}
       </form>
       <Dialog open={asking} onClose={() => setAsking(false)} title={t("edit.remove")}>
-        <p className="text-pretty">{t("edit.confirmRemove", { title: recipe?.title ?? "" })}</p>
+        <p className="text-pretty">{t("edit.confirmRemove", { title: recipe?.title ?? "" })}{state.rights.admin && ` ${t("edit.confirmAdmin")}`}</p>
         <DialogActions><button type="button" disabled={busy !== null} className={inkButton} onClick={() => void remove()}>{t("common.remove")}</button></DialogActions>
       </Dialog>
     </Page>

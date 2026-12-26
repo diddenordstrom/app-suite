@@ -39,12 +39,17 @@ export interface RecipeInput {
   sourceUrl: string | null;
 }
 
+/** A guest came by the household's link; an admin is in the sign-in's admin group. */
+export interface Rights { guest: boolean; admin: boolean }
+
 export const VERDICTS = ["again", "ok", "no"] as const;
 export type Verdict = (typeof VERDICTS)[number];
 export interface Review { userId: number; verdict: Verdict | null; comment: string }
 
 export interface Recipe extends RecipeInput {
   id: number;
+  /** Added by the user's own household. */
+  mine: boolean;
   /** Changes with the picture, so it can be cached for good; null = no picture. */
   picture: number | null;
   reviews: Review[];
@@ -89,6 +94,8 @@ export interface LinkInfo { members: Member[]; /** This phone is already in. */ 
 
 export interface State {
   me: number;
+  /** What the user may do with recipes (shared/recipes.ts). */
+  rights: Rights;
   members: Member[];
   recipes: Recipe[];
   meals: Meal[];

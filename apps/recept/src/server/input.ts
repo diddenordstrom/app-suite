@@ -1,6 +1,6 @@
 import { foldUnit } from "../shared/amounts";
 import { DIFFICULTIES, type Difficulty, type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type RecipeInput, type Trip, TRIPS, VERDICTS, type Verdict } from "../shared/api";
-import { parseTag, storedTags } from "../shared/tags";
+import { parseTag, sharedIn, STEERS, storedTags } from "../shared/tags";
 import { isDay } from "../shared/week";
 import { bad } from "./http";
 
@@ -79,11 +79,13 @@ export function readRecipe(b: Record<string, unknown>, old?: RecipeInput): Recip
   const ingredients = b.ingredients !== undefined || !old
     ? readList(b.ingredients ?? [], "ingredients", MAX_INGREDIENTS).map((i) => readIngredient(i, steps.length))
     : followSteps(old.ingredients, old.steps, steps);
-  const tags = part("tags", (v) => readList(v, "tags", MAX_TAGS).map((t) => {
+  const tags = part("tags", (v) => readList(v, "tags", MAX_TAGS + STEERS.length).map((t) => {
     const tag = typeof t === "string" ? parseTag(t) : null;
     if (!tag) throw bad(`not a tag: ${String(t)}`);
     return tag;
   }), []);
+  // The household's own come on top, so that nobody's tags are in the way of another's.
+  if (sharedIn(tags).length > MAX_TAGS) throw bad(`tags has too many entries (at most ${MAX_TAGS})`);
   return {
     title, minutes, difficulty, servings: part("servings", readServings, 4), steps, ingredients, tags: storedTags(tags, minutes),
     source: part("source", (v) => readText(v, "source", 200), ""), sourceUrl: part("sourceUrl", (v) => readUrl(v, "sourceUrl"), null),
