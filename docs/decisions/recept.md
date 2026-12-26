@@ -87,7 +87,15 @@ Whoever has the household's link gets in without an account. Recipes aren't sens
 
 ## Measures
 
-Things are added up when the name and the kind of measure are the same: 1 kg and 500 g is one line, 2 dl and 1 can of cream are two. What a can holds is not guessed. Instead the same measure is used from the start: Claude is told to use g, dl, msk, tsk and krm and sees which measure each thing already has in the household, and the editor says so when a line differs.
+Things are added up when the name and the kind of measure are the same: 1 kg and 500 g is one line, 2 dl and 1 can of cream are two. For most things the size of a packet is not guessed (the exceptions are under [What one buys](#what-one-buys)). Instead the same measure is used from the start: Claude is told to use g, dl, msk, tsk and krm and sees which measure each thing already has in the household, and the editor says so when a line differs. Cups, oz and lb, from American recipes, are changed to dl and g with a button in the editor; it is shown only when there are any.
+
+### What one buys
+
+A recipe's measure is of little use in a shop: nobody looks for 5 dl sugar or a teaspoon of oregano. The list says what one buys (`shared/packs.ts`), and that is what goes to ICA, Kvitt and the clipboard. In the app the recipe's measure stands in small print, to compare with what is at home.
+
+- **Packets and cans** for what nearly always comes in one size: sugar, flour, rice, pasta, lentils, crushed tomatoes, coconut milk, beans. This goes back on "never guess what a can holds", for those only; the sizes are the usual ones, from general knowledge. Everything else keeps its weight or volume, such as cream, meat and potatoes.
+- **Spoons, pinches and cloves are left out**: "Gochujang", not "Gochujang 2 msk".
+- **Spices asked for by the spoon are taken to be at home**, folded away with the staples. One that is out is ticked there. Other things by the spoon are still bought, since not every kitchen has them.
 
 ## To Kvitt
 

@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-26 · decision · Recept: the list says what one buys ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: one cookbook for every household ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: the household says what it buys frozen ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: two weeks at a time, like a meal kit ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-26 · decision · Recept: recipes can be taken along ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: a timer in the steps, and a draw for those without ideas ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · note · Allow did nothing in Chrome when connecting Claude ([log/2026-12.md](log/2026-12.md))
-- 2026-12-26 · decision · Recept: a cookbook without an algorithm ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

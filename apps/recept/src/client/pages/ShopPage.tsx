@@ -93,7 +93,7 @@ function Shop({ state, start, trip }: { state: State; start: string; trip: Trip 
           <span className={cn("grid size-5 place-items-center rounded-[2px] border-[1.5px]", got ? "border-muted-foreground" : "border-foreground bg-foreground text-background")}>{!got && <CheckIcon className="size-4" />}</span>
           <span className="leading-tight">
             <span className={cn("block text-[1.06rem] font-semibold", got && "text-muted-foreground line-through")}>{upper(g.name)}</span>
-            <span className="block text-sm text-muted-foreground empty:hidden">{got ? t("shop.atHome") : g.bags.length ? t("shop.bags", { bags: inWords(g.bags) }) : g.dishes.map((d) => d.split(" med ")[0]).join(", ") || t("shop.staple")}</span>
+            <span className="block text-sm text-muted-foreground empty:hidden">{got ? t("shop.atHome") : g.bags.length ? t("shop.bags", { bags: inWords(g.bags) }) : [g.need, ...g.dishes.map((d) => d.split(" med ")[0])].filter(Boolean).join(", ") || t("shop.staple")}</span>
           </span>
           <span className={cn("pl-3 whitespace-nowrap tabular-nums", got && "text-muted-foreground line-through")}>{g.amount}</span>
         </button>

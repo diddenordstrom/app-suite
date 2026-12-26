@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseIngredient } from "./amounts";
+import { ingredientLine, parseIngredient, toMetric } from "./amounts";
 import type { Meal, Prefs, Recipe } from "./api";
 import { byLongestSince, cooked, countTags, filterRecipes, isHidden, suggest } from "./recipes";
 import { dishDays, easyDishes, ideasFor, lunchDays, nextFree, planFor, servingsFor } from "./planning";
@@ -31,6 +31,20 @@ describe("the shopping list", () => {
     const goods = shoppingList([meal(1, 1, "2026-12-28"), meal(2, 2, "2026-12-29")], [tomato, stew], FIRST_PREFS);
     expect(goods[0]!.dishes).toEqual(["Tomatsoppa", "Gryta"]);
     expect(goods.filter((g) => g.staple).map((g) => g.name)).toEqual(["salt"]);
+  });
+  it("says what one buys: packets, no spoons, and spices as at home", () => {
+    const buy = (...lines: string[]) => shoppingList([meal(1, 1, "2026-12-28")], [recipe(1, "Kaka", lines)]).map((g) => [g.name, g.amount, g.need, g.staple]);
+    expect(buy("5 dl socker", "2 msk socker", "12 dl strösocker")).toEqual([["socker", "1 paket", "5 dl + 2 msk", false], ["strösocker", "1 paket", "1,2 l", false]]);
+    expect(buy("1200 g pasta", "1 burk krossade tomater", "400 g krossade tomater", "4 dl kokosmjölk")).toEqual([["pasta", "3 paket", "1,2 kg", false], ["krossade tomater", "2 burkar", "1 burk + 400 g", false], ["kokosmjölk", "1 burk", "4 dl", false]]);
+    expect(buy("1 tsk torkad oregano", "2 krm spiskummin", "2 lagerblad")).toEqual([["torkad oregano", "", "1 tsk", true], ["spiskummin", "", "2 krm", true], ["lagerblad", "2", "", true]]);
+    // Not in every kitchen, so it is bought, but nobody looks for two spoons of it.
+    expect(buy("2 msk gochujang", "3 klyftor vitlök", "2 msk röd currypasta")).toEqual([["gochujang", "", "2 msk", false], ["vitlök", "", "3 klyftor", false], ["röd currypasta", "", "2 msk", false]]);
+    // In a size that isn't known, or bought by weight, it stays as it is.
+    expect(buy("2 dl grädde", "2 msk grädde", "100 g torkade tomater", "800 g potatis")).toEqual([["grädde", "2 dl", "2 dl + 2 msk", false], ["torkade tomater", "100 g", "", false], ["potatis", "800 g", "", false]]);
+  });
+  it("turns American measures into ours", () => {
+    const to = (l: string) => ingredientLine(toMetric(parseIngredient(l)!));
+    expect(["2 cups flour", "1/4 cup sugar", "1/8 cup oil", "8 oz cheese", "1 lb beef", "2 dl mjölk", "salt"].map(to)).toEqual(["4¾ dl flour", "½ dl sugar", "2 msk oil", "225 g cheese", "450 g beef", "2 dl mjölk", "salt"]);
   });
   it("tells when a thing is written in another measure than usual", () => {
     const usual = usualUnits([tomato, tomato, stew]);
@@ -147,7 +161,7 @@ describe("two weeks and their shops", () => {
   it("puts a staple that is out on the list, once, and takes the others to be at home", () => {
     const staples = FIRST_PREFS.staples.map((s) => ({ ...s, out: ["smör", "ägg"].includes(s.name) }));
     const got = goods([meal(1, 1, "2027-01-04")], "first", before, { staples });
-    expect(got.filter((x) => /smör|ägg|salt/.test(x))).toEqual(["dry: 2 msk smör", "dry:  ägg"]);
+    expect(got.filter((x) => /smör|ägg|salt/.test(x))).toEqual(["dry:  smör", "dry:  ägg"]);
     expect([isStaple("smör eller margarin", "smör"), isStaple("smördeg", "smör"), isStaple("Olivolja, till stekning", "olja"), isStaple("hönsbuljongtärning", "buljong"), isStaple("rismjöl", "ris"), isStaple("Svenskt Smör från Arla®", "smör")]).toEqual([true, false, true, true, false, true]);
   });
   it("can put back what one list has, and not the other's", () => {
