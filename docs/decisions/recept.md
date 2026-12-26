@@ -55,8 +55,8 @@ Shopping lists stay in Kvitt, which has shared lists, ticking off offline and sp
 
 The week's shopping can go to a list in the ICA app instead, for a household that shops there. ICA has no open API: this uses the one its own app uses, worked out by others ([ha-ica](https://github.com/douglasstier/ha-ica), [ICA_Lists_HA](https://github.com/osterbergdesign/ICA_Lists_HA), [ica-mcp](https://github.com/kanylbullen/ica-mcp), all MIT). It may stop working any day, so it is an extra: Kvitt and copying the list stay, and an error names the step that failed.
 
-- **Personnummer and PIN are used for one sign-in**, sent to ICA's sign-in server and nowhere else, and never stored or logged. The refresh token it gives is kept, encrypted with a key from `SESSION_SECRET`. It opens the ICA account and not only the lists, so only an account of our own can connect and send, never a guest by the link.
-- **A refused PIN is never tried again by itself**, and a user gets three tries an hour: ICA locks accounts.
+- **Personnummer and password are used for one sign-in**, sent to ICA's sign-in server and nowhere else, and never stored or logged. The refresh token it gives is kept, encrypted with a key from `SESSION_SECRET`. It opens the ICA account and not only the lists, so only an account of our own can connect and send, never a guest by the link.
+- **A refused password is never tried again by itself**, and a user gets three tries an hour: ICA locks accounts.
 - **What the ICA app registers itself with** is in the open in those projects, but isn't ours to publish, so it is kept with the secrets (`RECEPT_ICA_APP_SECRET`). Without it there is no trace of ICA in the app.
 - Things are sent as text with the amount in it ("Grädde 2 dl"), in one call, to a list named after the week. ICA sorts them by itself.
 - ICA answers only from Sweden, where the server is.
