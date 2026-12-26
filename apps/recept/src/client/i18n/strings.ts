@@ -273,6 +273,9 @@ export const en = {
   "cold.cured": "Bacon and sausage",
   "cold.fish": "Fish",
   "cold.seafood": "Prawns and shellfish",
+  "staples.name": "Staples",
+  "staples.lead": "What you always have at home, and what is out right now.",
+  "staples.open": "Change the staples",
 };
 
 export const sv: Record<keyof typeof en, string> = {
@@ -549,4 +552,7 @@ export const sv: Record<keyof typeof en, string> = {
   "cold.cured": "Bacon och korv",
   "cold.fish": "Fisk",
   "cold.seafood": "Räkor och skaldjur",
+  "staples.name": "Basvaror",
+  "staples.lead": "Det ni alltid har hemma, och det som är slut just nu.",
+  "staples.open": "Ändra basvarorna",
 };

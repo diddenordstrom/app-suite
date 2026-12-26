@@ -74,6 +74,10 @@ export function SettingsPage({ state }: { state: State }) {
           </div>
         ))}
       </Section>
+      <Section title={t("staples.name")}>
+        <p className="text-muted-foreground text-pretty">{t("staples.lead")}</p>
+        <Link to="/handla/basvaror?fran=installningar" className={textButton}>{t("staples.open")}</Link>
+      </Section>
       <Section title={t("thaw.title")}><ReminderPart /></Section>
       <Section title={t("edit.tags")}>
         <p className="text-muted-foreground text-pretty">{t("tags.lead")}</p>
