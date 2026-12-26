@@ -7,11 +7,11 @@ const SPELLINGS: Record<string, string[]> = {
   krm: ["krm", "kryddmått"], tsk: ["tsk", "tesked", "teskedar", "tsp", "teaspoon", "teaspoons"], msk: ["msk", "matsked", "matskedar", "tbsp", "tablespoon", "tablespoons"],
   "": ["st", "st.", "styck", "stycken"],
   burk: ["burk", "burkar", "can", "cans", "tin", "tins"], paket: ["paket", "pkt", "pkt.", "förp", "förp.", "förpackning", "förpackningar"], påse: ["påse", "påsar"],
-  klyfta: ["klyfta", "klyftor", "clove", "cloves"], kruka: ["kruka", "krukor"], knippe: ["knippe", "knippen", "bunch"], bit: ["bit", "bitar"],
+  klyfta: ["klyfta", "klyftor", "clove", "cloves"], kruka: ["kruka", "krukor"], ask: ["ask", "askar"], port: ["port", "port.", "portion", "portioner"], knippe: ["knippe", "knippen", "bunch"], bit: ["bit", "bitar"],
   kvist: ["kvist", "kvistar"], skiva: ["skiva", "skivor", "slice", "slices"], näve: ["näve", "nävar", "handful"], nypa: ["nypa", "nypor", "pinch"], cup: ["cup", "cups"], oz: ["oz"], lb: ["lb", "lbs"],
 };
 const UNIT = new Map(Object.entries(SPELLINGS).flatMap(([unit, ways]) => ways.map((w) => [w, unit] as const)));
-const MANY: Record<string, string> = { burk: "burkar", påse: "påsar", klyfta: "klyftor", kruka: "krukor", knippe: "knippen", bit: "bitar", kvist: "kvistar", skiva: "skivor", näve: "nävar", nypa: "nypor", cup: "cups" };
+const MANY: Record<string, string> = { burk: "burkar", påse: "påsar", klyfta: "klyftor", kruka: "krukor", ask: "askar", knippe: "knippen", bit: "bitar", kvist: "kvistar", skiva: "skivor", näve: "nävar", nypa: "nypor", cup: "cups" };
 
 /** Measures of the same kind are added in one of them: 1 kg and 500 g is 1.5 kg. */
 const BASE: Record<string, { unit: string; times: number }> = {

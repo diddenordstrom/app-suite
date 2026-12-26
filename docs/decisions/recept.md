@@ -93,9 +93,11 @@ Things are added up when the name and the kind of measure are the same: 1 kg and
 
 A recipe's measure is of little use in a shop: nobody looks for 5 dl sugar or a teaspoon of oregano. The list says what one buys (`shared/packs.ts`), and that is what goes to ICA, Kvitt and the clipboard. In the app the recipe's measure stands in small print, to compare with what is at home.
 
-- **Packets and cans** for what nearly always comes in one size: sugar, flour, rice, pasta, lentils, crushed tomatoes, coconut milk, beans. This goes back on "never guess what a can holds", for those only; the sizes are the usual ones, from general knowledge. Everything else keeps its weight or volume, such as cream, meat and potatoes.
-- **Spoons, pinches and cloves are left out**: "Gochujang", not "Gochujang 2 msk".
+- **One name for one thing.** "Riven vitlöksklyfta", "3 vitlöksklyftor" and "vitlök" are one line, "Svenskt Smör från Arla®" is butter and "port penne" is penne. How it is prepared and whose brand it is go from the name; of "a eller b" the first is bought. Recipes keep their own words, only the list is changed, so it works for links as they come. Tried on all the ingredients of a household's first thirty recipes.
+- **Weight, volume or a number, as a shop has it:** a pot of parsley and not 45 g, grated cheese in g and not dl, whole onions. Packets and cans for what nearly always comes in one size (sugar, flour, rice, pasta, lentils, crushed tomatoes, coconut milk, beans). This goes back on "never guess what a can holds", for those only; the sizes are the usual ones, from general knowledge. Cream, wine, meat and potatoes keep how much it is.
+- **What says nothing in a shop is left out**: spoons and pinches, and dl of what comes in a jar or a bottle ("Ketchup", "Gochujang").
 - **Spices asked for by the spoon are taken to be at home**, folded away with the staples. One that is out is ticked there. Other things by the spoon are still bought, since not every kitchen has them.
+- **Claude is told to write the same way from the start:** the shop's name first, how it is prepared after a comma.
 
 ## To Kvitt
 

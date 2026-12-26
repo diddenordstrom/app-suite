@@ -1,7 +1,7 @@
 import { formatAmount, fromBase, shopName, toBase } from "./amounts";
 import type { Ingredient, Meal, Prefs, Recipe } from "./api";
 import { groupOf, kindOf } from "./keeping";
-import { isPinch, isSpice, packOf, packs, wholePacks } from "./packs";
+import { buyName, buyUnit, isJar, isPinch, isSpice, packOf, packs, wholePacks } from "./packs";
 import { FIRST_PREFS, isStaple } from "./staples";
 import type { Take } from "./trips";
 
@@ -38,17 +38,17 @@ export function goodsFor(parts: Take[], recipes: Recipe[], { staples, frozen }: 
     const r = byId.get(m.recipeId);
     if (!r) continue;
     for (const i of r.ingredients) {
-      const name = shopName(i.name), kind = kindOf(i.name, frozen), cold = kind === "frozen";
+      const name = buyName(i.name), kind = kindOf(i.name, frozen), cold = kind === "frozen";
       if (FREE.has(name) || !(kind === "fresh" ? fresh : keeps)) continue;
-      const base = i.amount === null ? null : toBase((i.amount * m.servings) / r.servings, i.unit);
-      const pack = kind === "dry" ? packOf(name) : undefined, part = pack && base ? packs(pack, base.amount, base.unit) : null;
-      const unit = part !== null ? pack!.unit : base && !isPinch(base.unit) ? base.unit : null;
+      const base = i.amount === null ? null : toBase((i.amount * m.servings) / r.servings, buyUnit(i.name, i.unit));
+      const pack = cold ? undefined : packOf(name), part = pack && base ? packs(pack, base.amount, base.unit) : null;
+      const unit = part !== null ? pack!.unit : base && !isPinch(base.unit) && !(kind === "dry" && isJar(name, base.unit)) ? base.unit : null;
       const key = `${name}|${unit ?? "-"}${cold ? "|frys" : ""}`;
       const line: Line = lines.get(key) ?? { name, needs: new Map<string, number>(), unit: unit ?? "", sum: unit === null || part !== null ? null : 0, packs: 0, dishes: [], shelf: cold ? "freezer" as const : kind === "dry" ? "dry" as const : "fresh" as const, bags: [], spice: true };
       if (base) line.needs.set(base.unit, (line.needs.get(base.unit) ?? 0) + base.amount);
       if (part !== null) line.packs += part;
       else if (base && unit !== null) { line.sum = (line.sum ?? 0) + base.amount; if (cold && groupOf(name)) line.bags.push(say(base.amount, base.unit)); }
-      line.spice &&= kind === "dry" && isSpice(name, base?.unit ?? "");
+      line.spice &&= isSpice(name, base?.unit ?? "");
       if (!line.dishes.includes(r.title)) line.dishes.push(r.title);
       lines.set(key, line);
     }
@@ -64,7 +64,7 @@ export function goodsFor(parts: Take[], recipes: Recipe[], { staples, frozen }: 
   }
   const goods = [...lines].map(([key, l]): Good => {
     const own = staples.filter((s) => isStaple(l.name, s.name));
-    const amount = l.packs ? formatAmount(wholePacks(l.packs), l.unit) : l.sum === null ? "" : say(l.sum, l.unit), need = [...l.needs].map(([unit, n]) => say(n, unit)).join(" + ");
+    const amount = l.spice ? "" : l.packs ? say(wholePacks(l.packs, l.unit), l.unit) : l.sum === null ? "" : say(l.unit === "" || l.unit === "paket" || l.unit === "burk" ? Math.ceil(l.sum - 0.1) : l.sum, l.unit), need = [...l.needs].map(([unit, n]) => say(n, unit)).join(" + ");
     return { key, name: l.name, amount, need: need === amount ? "" : need, dishes: l.dishes, shelf: l.shelf, bags: l.bags.length > 1 ? l.bags : [], staple: (l.spice || own.some((s) => !s.easy)) && !own.some((s) => s.out) };
   });
   const out = staples.filter((s) => s.out && !goods.some((g) => isStaple(g.name, s.name)));

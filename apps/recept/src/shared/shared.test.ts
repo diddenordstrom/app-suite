@@ -4,6 +4,7 @@ import type { Meal, Prefs, Recipe } from "./api";
 import { byLongestSince, cooked, countTags, filterRecipes, isHidden, suggest } from "./recipes";
 import { dishDays, easyDishes, ideasFor, lunchDays, nextFree, planFor, servingsFor } from "./planning";
 import { goodsFor, listName, oddUnits, shoppingList, usualUnits } from "./shopping";
+import { buyName } from "./packs";
 import { FIRST_PREFS, isStaple } from "./staples";
 import { parseTag, shownTags, storedTags, tagColour, tagsInTitle, FIRST_TAGS } from "./tags";
 import { kindOf, toThaw } from "./keeping";
@@ -34,13 +35,22 @@ describe("the shopping list", () => {
   });
   it("says what one buys: packets, no spoons, and spices as at home", () => {
     const buy = (...lines: string[]) => shoppingList([meal(1, 1, "2026-12-28")], [recipe(1, "Kaka", lines)]).map((g) => [g.name, g.amount, g.need, g.staple]);
-    expect(buy("5 dl socker", "2 msk socker", "12 dl strösocker")).toEqual([["socker", "1 paket", "5 dl + 2 msk", false], ["strösocker", "1 paket", "1,2 l", false]]);
+    expect(buy("5 dl socker", "2 msk socker", "12 dl strösocker")).toEqual([["socker", "2 paket", "1,7 l + 2 msk", false]]);
     expect(buy("1200 g pasta", "1 burk krossade tomater", "400 g krossade tomater", "4 dl kokosmjölk")).toEqual([["pasta", "3 paket", "1,2 kg", false], ["krossade tomater", "2 burkar", "1 burk + 400 g", false], ["kokosmjölk", "1 burk", "4 dl", false]]);
-    expect(buy("1 tsk torkad oregano", "2 krm spiskummin", "2 lagerblad")).toEqual([["torkad oregano", "", "1 tsk", true], ["spiskummin", "", "2 krm", true], ["lagerblad", "2", "", true]]);
+    expect(buy("1 tsk torkad oregano", "2 krm spiskummin", "2 lagerblad")).toEqual([["torkad oregano", "", "1 tsk", true], ["spiskummin", "", "2 krm", true], ["lagerblad", "", "2", true]]);
     // Not in every kitchen, so it is bought, but nobody looks for two spoons of it.
-    expect(buy("2 msk gochujang", "3 klyftor vitlök", "2 msk röd currypasta")).toEqual([["gochujang", "", "2 msk", false], ["vitlök", "", "3 klyftor", false], ["röd currypasta", "", "2 msk", false]]);
+    expect(buy("2 msk gochujang", "3 klyftor vitlök", "2 msk röd currypasta")).toEqual([["gochujang", "", "2 msk", false], ["vitlök", "1", "3 klyftor", false], ["röd currypasta", "", "2 msk", false]]);
     // In a size that isn't known, or bought by weight, it stays as it is.
     expect(buy("2 dl grädde", "2 msk grädde", "100 g torkade tomater", "800 g potatis")).toEqual([["grädde", "2 dl", "2 dl + 2 msk", false], ["torkade tomater", "100 g", "", false], ["potatis", "800 g", "", false]]);
+  });
+  it("calls things what they are called in a shop", () => {
+    const names = (...n: string[]) => n.map(buyName);
+    expect(names("riven vitlöksklyfta", "Vitlöksklyftor", "Svenskt Smör från Arla®", "Arla Köket® Smör- & rapsolja", "port penne (eller annan kort pasta)", "Några droppar kinesisk soja")).toEqual(["vitlök", "vitlök", "smör", "smör", "penne", "kinesisk soja"]);
+    expect(names("tunt skivade salladslökar", "rostade vita sesamfrön", "hackad färsk rosmarin alt torkad", "torkad rosmarin", "malen eller finstött kryddpeppar", "ev färsk koriander", "finrivet citronskal", "äggulor", "riven mozzarella", "färsk lax")).toEqual(["salladslök", "sesamfrön", "rosmarin", "torkad rosmarin", "kryddpeppar", "koriander", "citron", "ägg", "riven mozzarella", "färsk lax"]);
+  });
+  it("adds up what recipes measure in different ways", () => {
+    const buy = (...lines: string[]) => shoppingList([meal(1, 1, "2026-12-28")], [recipe(1, "Allt", lines)]).map((g) => `${g.name} ${g.amount}`.trim());
+    expect(buy("4 port penne", "45 g persilja", "2 msk hackad persilja", "2 salladslökar", "1 knippe salladslök", "½ gul lök", "2 gula lökar", "1 kg potatis", "2 potatis", "3 dl riven mozzarella", "4 dl rött vin", "1½ dl sweet chilisås")).toEqual(["penne 1 paket", "persilja 1 kruka", "salladslök 2 knippen", "gul lök 3", "potatis 1,2 kg", "riven mozzarella 120 g", "rödvin 4 dl", "sweet chilisås"]);
   });
   it("turns American measures into ours", () => {
     const to = (l: string) => ingredientLine(toMetric(parseIngredient(l)!));
