@@ -8,11 +8,11 @@ export const daysBetween = (from: string, to: string): number => Math.round((utc
 /** The date where the user is; the server passes their time zone, the phone uses its own. */
 export const localDay = (ms: number, timeZone?: string): string => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
 
-const MONTHS = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
-const WEEKDAYS = ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"];
+export const MONTHS = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
+export const WEEKDAYS = ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"];
 const NUMBERS: Record<string, number> = { en: 1, ett: 1, två: 2, tre: 3, fyra: 4, fem: 5, sex: 6, sju: 7, åtta: 8, nio: 9, tio: 10 };
 /** "Den tolfte januari", as speech to text may write it. */
-const ORDINALS = ["första", "andra", "tredje", "fjärde", "femte", "sjätte", "sjunde", "åttonde", "nionde", "tionde", "elfte", "tolfte", "trettonde", "fjortonde", "femtonde", "sextonde", "sjuttonde", "artonde", "nittonde", "tjugonde",
+export const ORDINALS = ["första", "andra", "tredje", "fjärde", "femte", "sjätte", "sjunde", "åttonde", "nionde", "tionde", "elfte", "tolfte", "trettonde", "fjortonde", "femtonde", "sextonde", "sjuttonde", "artonde", "nittonde", "tjugonde",
   "tjugoförsta", "tjugoandra", "tjugotredje", "tjugofjärde", "tjugofemte", "tjugosjätte", "tjugosjunde", "tjugoåttonde", "tjugonionde", "trettionde", "trettioförsta"];
 /** Roughly when a season has come. */
 const SEASONS: [RegExp, string][] = [[/(?:i vår|till våren|på våren)/, "04-01"], [/(?:i sommar|till sommaren|på sommaren)/, "06-20"], [/(?:i höst|till hösten|på hösten)/, "09-15"], [/(?:i vinter|till vintern|på vintern)/, "12-01"], [/efter nyår/, "01-03"], [/(?:till|i|före|innan) jul(?:en)?/, "12-15"]];

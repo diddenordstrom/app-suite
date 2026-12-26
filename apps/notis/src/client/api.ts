@@ -43,7 +43,7 @@ export function sendOp(op: Op): Promise<Response> {
       const query = new URLSearchParams([["createdAt", String(op.createdAt)], ...op.tags.map((t) => ["tag", t])]);
       return send(`/notes/${op.id}/audio/${op.rec}?${query}`, { method: "PUT", headers: { "content-type": op.mime }, body: op.data });
     }
-    case "update": return send(`/notes/${op.id}`, json("PATCH", { text: op.text, base: op.base, tags: op.tags, links: op.links, remindAt: op.remindAt }));
+    case "update": return send(`/notes/${op.id}`, json("PATCH", { text: op.text, base: op.base, tags: op.tags, links: op.links, remindAt: op.remindAt, happenedOn: op.happenedOn }));
     case "picture": {
       const { id, width, height } = op.picture;
       const query = new URLSearchParams([["width", String(width)], ["height", String(height)], ["createdAt", String(op.createdAt)], ...op.tags.map((t) => ["tag", t])]);

@@ -12,6 +12,8 @@ export const notes = sqliteTable(
     id: text("id").primaryKey(),
     userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     text: text("text").notNull(),
+    /** "YYYY-MM-DD", when it is about another day than the one it was written. */
+    happenedOn: text("happened_on"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
     /** Taken away but possible to bring back; removed for good after a while (cleanup.ts). */

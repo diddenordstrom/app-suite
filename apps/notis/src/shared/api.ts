@@ -21,6 +21,8 @@ export interface Note {
   pictures: Picture[];
   /** When to be told of it; null = never. It stays on the heap's front until it is done. */
   remindAt: number | null;
+  /** "YYYY-MM-DD": the day it is about, when that is not the day it was written. Its place in the heap (happened.ts). */
+  happenedOn: string | null;
   createdAt: number;
   updatedAt: number;
 }

@@ -1,3 +1,4 @@
+import { noteTime } from "@/shared/happened";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { dayLabel } from "../format";
@@ -36,7 +37,7 @@ export function Rows({ rows, empty }: { rows: Found[]; empty: string }) {
         <button type="button" role="checkbox" aria-checked={on} aria-label={f.row.text} onClick={() => press(f)} className={boxButton}><Box on={on} /></button>
         <Link to={`/lapp/${f.note.id}`} className="min-w-0 flex-1 py-3 pl-1 font-display text-xl leading-7 wrap-break-word focus-visible:outline-2 focus-visible:outline-ring">
           <span className={on ? "line-through" : ""}><Tagged text={f.row.text} /></span>
-          <span className="block font-sans text-sm leading-5 text-muted-foreground">{t("rows.from", { day: dayLabel(f.note.createdAt).toLocaleLowerCase() })}</span>
+          <span className="block font-sans text-sm leading-5 text-muted-foreground">{t("rows.from", { day: dayLabel(noteTime(f.note)).toLocaleLowerCase() })}</span>
         </Link>
       </li>
     );

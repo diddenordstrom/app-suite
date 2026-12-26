@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { Note, Person as PersonData, PersonPatch } from "@/shared/api";
+import { newestFirst } from "@/shared/happened";
 import { lineOf, parseList } from "@/shared/list";
 import { plain } from "@/shared/markdown";
 import { everyone, excerpts, families, familyOf, isGift, lastContact, nextDay, notesAbout, type Family, RHYTHMS, suggestions, threads, untagged, sameTown, townOffers, townsOf } from "@/shared/people";
@@ -150,7 +151,7 @@ function KeepInTouch({ p }: { p: PersonData }) {
 
 /** When nothing is due: what to pick up next time all the same. */
 function NextTime({ about, name, ahead }: { about: Parameters<typeof notesAbout>[0]; name: string; ahead?: ReturnType<typeof threads>[number] }) {
-  const latest = [...about].filter((n) => n.text && !isGift(n) && !parseList(n.text)).sort((a, b) => b.createdAt - a.createdAt)[0];
+  const latest = [...about].filter((n) => n.text && !isGift(n) && !parseList(n.text)).sort(newestFirst)[0];
   if (!latest) return <p className="font-display text-xl leading-8 text-muted-foreground text-pretty">{t("person.empty", { name })}</p>;
   const note = ahead?.note ?? latest;
   return (

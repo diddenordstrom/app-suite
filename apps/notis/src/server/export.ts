@@ -13,7 +13,7 @@ export function* exportFiles(notes: Note[], people: Person[], now: Date, read: (
   const names = new Map(notes.map((n) => {
     const at = new Date(n.createdAt);
     const words = lineOf(n.text).split(/\s+/).slice(0, 6).join(" ").replace(/[^\p{L}\p{N} -]/gu, "").trim().slice(0, 60).trim() || (n.pictures.length ? "bild" : "utan text");
-    const base = `${day(at)} ${pad(at.getHours())}${pad(at.getMinutes())} ${words}`;
+    const base = n.happenedOn ? `${n.happenedOn} ${words}` : `${day(at)} ${pad(at.getHours())}${pad(at.getMinutes())} ${words}`;
     let name = base;
     for (let i = 2; used.has(name.toLowerCase()); i++) name = `${base} ${i}`;
     used.add(name.toLowerCase());
@@ -25,7 +25,7 @@ export function* exportFiles(notes: Note[], people: Person[], now: Date, read: (
     const at = new Date(n.createdAt);
     const pictures = n.pictures.map((p, i) => ({ id: p.id, file: `Bilder/${name}${n.pictures.length > 1 ? ` ${i + 1}` : ""}.jpg` }));
     const after = [...pictures.map((p) => `![[${p.file}]]`), ...n.links.flatMap((id) => (names.has(id) ? [`[[${names.get(id)!}]]`] : []))];
-    const head = ["---", `created: ${at.toISOString()}`, `tags: ${list(n.tags.filter((t) => !isPerson(t)))}`, `people: ${list(n.tags.filter(isPerson))}`, "---", ""];
+    const head = ["---", `created: ${at.toISOString()}`, ...(n.happenedOn ? [`happened: ${n.happenedOn}`] : []), `tags: ${list(n.tags.filter((t) => !isPerson(t)))}`, `people: ${list(n.tags.filter(isPerson))}`, "---", ""];
     yield { name: `${name}.md`, at, content: text(`${head.join("\n")}\n${n.text}\n${after.length ? `\n${after.join("\n")}\n` : ""}`) };
     for (const p of pictures) yield { name: p.file, at, content: () => read(n.id, p.id) };
   }

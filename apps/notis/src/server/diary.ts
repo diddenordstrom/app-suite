@@ -1,8 +1,8 @@
 import { dailyDue, type Push, type PushLang, type PushMessage } from "@homelab/server-kit";
 import { DIARY } from "../shared/api";
 import { QUESTIONS, questionOf } from "../shared/diary";
+import { noteDay } from "../shared/happened";
 import { tagKey } from "../shared/tags";
-import { localDay } from "../shared/when";
 import type { Notes } from "./notes";
 import type { People } from "./people";
 
@@ -24,7 +24,7 @@ export function createDiary(notes: Pick<Notes, "list">, people: People, push: Pi
       if (!due) continue;
       // Marked first: better one missed than the same one every minute.
       people.setDiaryOn(userId, date);
-      const written = notes.list(userId).some((n) => localDay(n.createdAt, timeZone) === date && n.tags.some((t) => tagKey(t) === tagKey(DIARY)));
+      const written = notes.list(userId).some((n) => noteDay(n, timeZone) === date && n.tags.some((t) => tagKey(t) === tagKey(DIARY)));
       if (!written) await push.sendTo(userId, diaryText(date));
     }
   }

@@ -32,7 +32,7 @@ export function mcpTools(notes: Notes, people: People, now: () => number): McpTo
     const names = new Set(people.list(userId).map((p) => tagKey(p.tag)));
     return notes.list(userId).filter((n) => share || !n.tags.some((t) => isPerson(t) || names.has(tagKey(t))));
   };
-  const show = (n: Note) => ({ id: n.id, text: n.text, tags: n.tags, ...(n.pictures.length && { pictures: n.pictures.length }), created: new Date(n.createdAt).toISOString() });
+  const show = (n: Note) => ({ id: n.id, text: n.text, tags: n.tags, ...(n.pictures.length && { pictures: n.pictures.length }), created: new Date(n.createdAt).toISOString(), ...(n.happenedOn && { happened: n.happenedOn }) });
 
   return [
     {

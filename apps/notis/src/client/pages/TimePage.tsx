@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Note } from "@/shared/api";
+import { noteTime } from "@/shared/happened";
 import { plain } from "@/shared/markdown";
 import { newPerson, tagsFor } from "@/shared/people";
 import { filterNotes, tagUse } from "@/shared/search";
@@ -36,8 +37,8 @@ const monthKey = (ts: number) => { const d = new Date(ts); return d.getFullYear(
 /** The note closest to a time; they are the newest first. */
 function nearest(notes: readonly Note[], ts: number): number {
   let [lo, hi] = [0, notes.length - 1];
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (notes[mid].createdAt > ts) lo = mid + 1; else hi = mid; }
-  return lo > 0 && Math.abs(notes[lo - 1].createdAt - ts) < Math.abs(notes[lo].createdAt - ts) ? lo - 1 : lo;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (noteTime(notes[mid]) > ts) lo = mid + 1; else hi = mid; }
+  return lo > 0 && Math.abs(noteTime(notes[lo - 1]) - ts) < Math.abs(noteTime(notes[lo]) - ts) ? lo - 1 : lo;
 }
 
 /** Kept for when one comes back from a note. */
@@ -56,7 +57,7 @@ export function TimePage() {
   const pick = (x: string) => { last.tag = x; setTag(x); };
   const chip = "min-h-12 shrink-0 text-[15px] focus-visible:outline-2 focus-visible:outline-ring";
   // The first jump is always there; the others when there is something that old.
-  const oldest = shown.at(-1)?.createdAt ?? 0;
+  const oldest = shown.length ? noteTime(shown.at(-1)!) : 0;
   return (
     <Page className="h-dvh min-h-0 overflow-hidden pb-[env(safe-area-inset-bottom)]">
       <Tabs />
@@ -99,11 +100,11 @@ function Strip({ notes, unsent, go }: { notes: Note[]; unsent: ReadonlySet<strin
     const out: { y: number; label: string }[] = [];
     let was = -1;
     notes.forEach((n, i) => {
-      const key = monthKey(n.createdAt);
+      const key = monthKey(noteTime(n));
       if (key === was) return;
       was = key;
       const y = PAD + (notes.length > 1 ? i / (notes.length - 1) : 0) * (size.h - 2 * PAD);
-      if (y - (out.at(-1)?.y ?? -99) >= 24) out.push({ y, label: month(n.createdAt) });
+      if (y - (out.at(-1)?.y ?? -99) >= 24) out.push({ y, label: month(noteTime(n)) });
     });
     return out;
   }, [notes, size.h]);
@@ -139,10 +140,10 @@ function Strip({ notes, unsent, go }: { notes: Note[]; unsent: ReadonlySet<strin
         g.globalAlpha = o * (1 - Math.min(1, Math.abs(y - center) / (h * 0.6)) * 0.6);
         g.fillStyle = n.tags.some(isPerson) ? ink.person : ink.text;
         g.fillRect(LEFT, y - 1, Math.min(w - LEFT - RIGHT - 8, 22 + Math.sqrt(n.text.length) * 17), 2);
-        const key = monthKey(n.createdAt);
+        const key = monthKey(noteTime(n));
         if (key !== was) {
           was = key;
-          if (o > 0.5 && y - labelled > 20 && y > 12) { g.globalAlpha = 1; g.fillStyle = ink.dim; g.font = `500 14px ${font}`; g.fillText(month(n.createdAt), 0, y + 5); labelled = y; }
+          if (o > 0.5 && y - labelled > 20 && y > 12) { g.globalAlpha = 1; g.fillStyle = ink.dim; g.font = `500 14px ${font}`; g.fillText(month(noteTime(n)), 0, y + 5); labelled = y; }
         }
       }
       g.globalAlpha = 1;
@@ -156,7 +157,7 @@ function Strip({ notes, unsent, go }: { notes: Note[]; unsent: ReadonlySet<strin
       }
       const y = PAD + (notes.length > 1 ? f / (notes.length - 1) : 0) * (h - 2 * PAD);
       knob.current!.style.transform = `translateY(${y}px)`;
-      if (dragging.current) { bubble.current!.style.transform = `translateY(${Math.max(26, Math.min(h - 26, y))}px) translateY(-50%)`; bubble.current!.textContent = dayLabel(notes[at].createdAt); }
+      if (dragging.current) { bubble.current!.style.transform = `translateY(${Math.max(26, Math.min(h - 26, y))}px) translateY(-50%)`; bubble.current!.textContent = dayLabel(noteTime(notes[at])); }
       last.id = notes[at].id;
       setMid(at);
     };
@@ -207,7 +208,7 @@ function Strip({ notes, unsent, go }: { notes: Note[]; unsent: ReadonlySet<strin
             return (
               <button key={n.id} ref={(el) => { texts.current[k] = el; }} type="button" data-i={i} onClick={(e) => { e.stopPropagation(); navigate(`/lapp/${n.id}`); }}
                 className="absolute inset-x-0 top-0 flex h-22 origin-left items-center text-left will-change-transform focus-visible:outline-2 focus-visible:outline-ring" style={{ visibility: "hidden", paddingRight: RIGHT }}>
-                <span className={cn("shrink-0 text-[15px]", i === mid ? "font-semibold" : "text-muted-foreground")} style={{ width: LEFT }}>{dayLabel(n.createdAt)}</span>
+                <span className={cn("shrink-0 text-[15px]", i === mid ? "font-semibold" : "text-muted-foreground")} style={{ width: LEFT }}>{dayLabel(noteTime(n))}</span>
                 <span className="min-w-0 flex-1">
                   <span className={cn("line-clamp-2 font-display text-xl leading-6.5 wrap-anywhere", !words && "text-muted-foreground italic")}>{words || recordingState(n, unsent.has(n.id)) || t(n.pictures.length ? "note.picture" : "note.noText")}</span>
                   {n.tags.length > 0 && <span className="mt-0.5 line-clamp-1 text-sm font-medium text-signature">{n.tags.join("  ")}</span>}

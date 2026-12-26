@@ -4,7 +4,7 @@ import { newPerson } from "@/shared/people";
 import { DEFAULT_RULES } from "@/shared/rules";
 import { ApiError, getHeap, getMe, sendOp, signOut as signOutOnServer, type User } from "./api";
 import { turnOff } from "./lock";
-import { applyOp, noteOf, type Op, type World } from "./ops";
+import { applyOp, byNewest, noteOf, type Op, type World } from "./ops";
 import { clearSnapshot, dequeue, enqueue, type QueuedOp, readQueue, readSnapshot, requeue, writeSnapshot } from "./phoneDb";
 
 /** What the server last said, with the queue on top. */
@@ -114,7 +114,8 @@ export function sync(): Promise<void> {
         const before = changes;
         const fresh = await getHeap();
         if (before !== changes) { again = true; continue; }
-        server = fresh;
+        // Again, in the phone's own time zone.
+        server = { ...fresh, notes: byNewest(fresh.notes) };
         show();
         set({ loaded: true });
         await writeSnapshot({ user: state.user, ...server }).catch(() => {});
@@ -151,7 +152,7 @@ export async function start() {
   started = true;
   const [snapshot, saved] = await Promise.all([readSnapshot().catch(() => undefined), readQueue().catch(() => [] as QueuedOp[])]);
   queue = saved;
-  if (snapshot) { server = { notes: snapshot.notes.map((n) => ({ ...n, remindAt: n.remindAt ?? null })), // Saved by an earlier version, a person may lack what has been added since.
+  if (snapshot) { server = { notes: snapshot.notes.map((n) => ({ ...n, remindAt: n.remindAt ?? null, happenedOn: n.happenedOn ?? null })), // Saved by an earlier version, a person may lack what has been added since.
     people: snapshot.people.map((p) => ({ ...newPerson(p.tag, p.addedAt), ...p })), rules: { ...DEFAULT_RULES, ...snapshot.rules } }; set({ user: snapshot.user, loaded: true }); show(); }
   const refresh = async () => {
     try {

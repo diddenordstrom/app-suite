@@ -5,7 +5,7 @@ import { nextDate, whenIn } from "./when";
 
 const at = (day: string) => new Date(`${day}T12:00:00Z`).getTime();
 let n = 0;
-const note = (day: string, text: string, tags = ["@Karin"]): Note => ({ id: String(n++), text, tags, links: [], recordings: [], pictures: [], remindAt: null, createdAt: at(day), updatedAt: 0 });
+const note = (day: string, text: string, tags = ["@Karin"]): Note => ({ id: String(n++), text, tags, links: [], recordings: [], pictures: [], remindAt: null, happenedOn: null, createdAt: at(day), updatedAt: 0 });
 const person = (patch: Partial<Person> = {}): Person => ({ ...newPerson("@Karin", at("2026-01-01")), every: 90, ...patch });
 const on = (day: string, notes: Note[], people: Person[] = [person()]) => suggestions(notes, people, { now: at(day), timeZone: "Europe/Stockholm" });
 

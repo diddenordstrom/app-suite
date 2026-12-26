@@ -8,7 +8,7 @@ import { newPerson } from "../shared/people";
 import { exportFiles } from "./export";
 import { zip } from "./zip";
 
-const note = (text: string, tags: string[] = []): Note => ({ id: text, text, tags, links: [], recordings: [], pictures: [], remindAt: null, createdAt: new Date(2027, 0, 5, 9, 7).getTime(), updatedAt: 0 });
+const note = (text: string, tags: string[] = []): Note => ({ id: text, text, tags, links: [], recordings: [], pictures: [], remindAt: null, happenedOn: null, createdAt: new Date(2027, 0, 5, 9, 7).getTime(), updatedAt: 0 });
 const files = (notes: Note[], people: Person[] = []) => [...exportFiles(notes, people, new Date(), (n, p) => Buffer.from(`${n}/${p}`))].map((f) => ({ name: f.name, content: f.content().toString() }));
 
 describe("export", () => {
@@ -17,6 +17,12 @@ describe("export", () => {
     expect(out.map((f) => f.name)).toEqual(["2027-01-05 0907 Köp däck  fälgar till bilen.md", "2027-01-05 0907 Hej.md", "2027-01-05 0907 hej 2.md", "2027-01-05 0907 utan text.md"]);
     expect(out[0].content).toContain('tags: ["bilen"]\npeople: ["Karin"]');
     expect(out[0].content.endsWith("\nKöp däck / fälgar till bilen i vår snart\n")).toBe(true);
+  });
+
+  it("names a note after the day it happened, and tells both", () => {
+    const [f] = files([{ ...note("Vi åt ute"), happenedOn: "2026-12-12" }]);
+    expect(f.name).toBe("2026-12-12 Vi åt ute.md");
+    expect(f.content).toMatch(/created: 2027-01-05T.*\nhappened: 2026-12-12\n/);
   });
 
   it("writes links and pictures the way Obsidian reads them", () => {

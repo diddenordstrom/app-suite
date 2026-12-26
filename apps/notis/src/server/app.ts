@@ -71,6 +71,11 @@ function readObject(v: unknown): Record<string, unknown> {
 const short = (v: unknown, max = 80): string => { if (typeof v !== "string" || v.length > max) throw bad("bad text"); return v.trim(); };
 const time = (v: unknown): number | null => { if (v === null) return null; if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0) throw bad("bad time"); return v; };
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+/** A day that has been. The phone may be a day ahead of the server's clock. */
+function readPast(v: unknown, now: number): string | null {
+  if (v !== null && !(isDate(v) && Date.parse(v) <= now + 86_400_000)) throw bad("bad day");
+  return v;
+}
 function readPerson(b: Record<string, unknown>): PersonPatch {
   const p: PersonPatch = {};
   if (b.every !== undefined) { if (b.every !== null && !(Number.isInteger(b.every) && (b.every as number) >= 0 && (b.every as number) <= 3650)) throw bad("bad rhythm"); p.every = b.every as number | null; }
@@ -236,6 +241,7 @@ export function createApp(db: Db, notes: Notes, config: Config, { onRecording = 
       ...(b.tags === undefined ? {} : { tags: readTags(b.tags) }),
       ...(b.links === undefined ? {} : { links: readLinks(b.links) }),
       ...(b.remindAt === undefined ? {} : { remindAt: time(b.remindAt) }),
+      ...(b.happenedOn === undefined ? {} : { happenedOn: readPast(b.happenedOn, now()) }),
     }, now());
     return c.json({ ok: true });
   });

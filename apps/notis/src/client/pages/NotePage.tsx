@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { marked } from "@/shared/rows";
 import { TELL, DIARY, MAX_TEXT } from "@/shared/api";
 import { anotherQuestion, QUESTIONS, questionOf } from "@/shared/diary";
+import { noteTime } from "@/shared/happened";
 import { lineOf, parseList } from "@/shared/list";
 import { continueList, type Edit, toggleBox } from "@/shared/markdown";
 import { mergeText } from "@/shared/rules";
@@ -196,7 +197,7 @@ function OpenNote({ id: given }: { id: string | null }) {
     <Page className="h-[var(--screen-h,100dvh)] min-h-0 pb-0">
       <div className="flex items-center justify-between">
         <IconAction label={t("note.back")} onClick={leave}><BackIcon /></IconAction>
-        <p className="text-sm text-muted-foreground" aria-live="polite">{!note ? t("note.new") : `${dayLabel(note.createdAt)}, ${text.trim() === note.text || !text.trim() ? t("note.saved") : t("note.saving")}`}</p>
+        <p className="text-sm text-muted-foreground" aria-live="polite">{!note ? t("note.new") : `${dayLabel(noteTime(note))}, ${text.trim() === note.text || !text.trim() ? t("note.saved") : t("note.saving")}`}</p>
         {note ? <IconAction label={t("common.delete")} onClick={() => { gone.current = true; void act({ kind: "remove", id }); offerUndo(t("note.deleted"), () => void act({ kind: "restore", note })); leave(); }}><TrashIcon /></IconAction> : <span className="size-11" />}
       </div>
 

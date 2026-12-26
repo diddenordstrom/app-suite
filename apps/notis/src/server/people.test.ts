@@ -147,6 +147,14 @@ describe("the diary question", () => {
     await tick();
     expect(sent).toHaveLength(2);
   });
+  it("is still asked when what was written today is about yesterday", async () => {
+    await call("PATCH", "/prefs", { diaryTime: "21:00" });
+    const { sent, tick } = diary();
+    await call("PATCH", `/notes/${await write("Åt ute i går", ["#dagbok"])}`, { happenedOn: "2027-03-06" });
+    clock += 3 * HOUR;
+    await tick();
+    expect(sent).toHaveLength(1);
+  });
   it("starts tomorrow when the time has passed, and refuses nonsense", async () => {
     const { sent, tick } = diary();
     await call("PATCH", "/prefs", { diaryTime: "02:00" });

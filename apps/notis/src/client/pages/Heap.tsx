@@ -5,6 +5,7 @@ import { parseList } from "@/shared/list";
 import { everyone, newPerson, suggestions, tagsFor, whoIn } from "@/shared/people";
 import { filterNotes, startsWord, tagUse } from "@/shared/search";
 import { isPerson, tagKey, tagName, tagsNotIn } from "@/shared/tags";
+import { noteDay, noteTime } from "@/shared/happened";
 import { daysBetween, localDay } from "@/shared/when";
 import { AllTags } from "../components/AllTags";
 import { BackIcon, BellIcon, CloseIcon, LinkIcon, MicIcon, PenIcon, SearchIcon } from "../components/icons";
@@ -65,7 +66,7 @@ export function Heap() {
   const lead = useMemo(() => suggestions(notes, people, { now: Date.now() })[0], [notes, people]);
   // Gone once something is said, and it never counts the days that were missed.
   const today = localDay(now);
-  const toldToday = useMemo(() => notes.some((n) => localDay(n.createdAt) === today && n.tags.some((x) => tagKey(x) === tagKey(DIARY))), [notes, today]);
+  const toldToday = useMemo(() => notes.some((n) => noteDay(n) === today && n.tags.some((x) => tagKey(x) === tagKey(DIARY))), [notes, today]);
   const plain = !tag && !search && !coming;
   // Looking at a tag, its lists come first: they are what one comes back to.
   const pinned = tag && !search ? hits.filter((n) => parseList(n.text)) : [];
@@ -137,11 +138,11 @@ export function Heap() {
   );
 }
 
-/** Notes under the day they were made, so the day is said once. */
+/** Notes under the day they were made or are about, so the day is said once. */
 export function Days({ notes, unsent }: { notes: Note[]; unsent: ReadonlySet<string> }) {
   const days: { label: string; notes: Note[] }[] = [];
   for (const n of notes) {
-    const label = dayLabel(n.createdAt);
+    const label = dayLabel(noteTime(n));
     if (days.at(-1)?.label === label) days.at(-1)!.notes.push(n);
     else days.push({ label, notes: [n] });
   }
