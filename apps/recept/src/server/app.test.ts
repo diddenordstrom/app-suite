@@ -31,7 +31,7 @@ async function person(sub: string) {
     const r = await app.request(`/api${path}`, { method, headers: { cookie, ...(body !== undefined && !raw && { "content-type": "application/json" }) }, body: raw ? new Blob([new Uint8Array(body)]) : body === undefined ? undefined : JSON.stringify(body) });
     return { status: r.status, headers: r.headers, body: r.headers.get("content-type")?.includes("json") ? ((await r.json()) as Record<string, unknown>) : null };
   };
-  return { id: u.id, call, state: async () => (await call("GET", "/state")).body as unknown as State };
+  return { id: u.id, cookie, call, state: async () => (await call("GET", "/state")).body as unknown as State };
 }
 type Person = Awaited<ReturnType<typeof person>>;
 const soup = { title: "Tomatsoppa", minutes: 25, servings: 4, tags: ["soppa"], ingredients: [{ amount: 2, unit: "dl", name: "grädde", step: 1 }, { amount: null, unit: "", name: "salt", step: null }], steps: ["Hacka.", "Koka."] };
@@ -233,6 +233,14 @@ describe("mcp", () => {
   it("needs a token, and says which tools write", async () => {
     expect((await rpc("tools/list", {}, "wrong")).status).toBe(401);
     expect((await rpc("tools/list", {})).result!.tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual(["add_recipes", "update_recipe", "review_recipe", "plan_meal", "unplan_meal"]);
+  });
+  it("lets the browser go back to the client after Allow", async () => {
+    const uri = "https://claude.example/cb";
+    const { client_id } = (await (await app.request("/oauth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ redirect_uris: [uri] }) })).json()) as { client_id: string };
+    const page = await app.request(`/oauth/authorize?${new URLSearchParams({ client_id, redirect_uri: uri, response_type: "code", code_challenge: "x", code_challenge_method: "S256" })}`, { headers: { cookie: anna.cookie } });
+    expect(page.status).toBe(200);
+    // Chrome checks the redirect after the form against this as well.
+    expect(page.headers.get("content-security-policy")).toMatch(/form-action 'self' https:/);
   });
   it("saves many at once, steps counted from 1, and not the same twice", async () => {
     expect((await tool("add_recipes", { recipes: [stew, { ...stew, title: "Tacos" }] })).saved).toMatchObject([{ title: "Linsgryta", ingredients: ["3 dl röda linser", "salt"] }, { title: "Tacos" }]);
