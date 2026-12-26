@@ -16,11 +16,11 @@ export function IconLink({ to, label, children, className }: { to: string; label
 export function IconAction({ onClick, label, children, className, disabled }: { onClick: () => void; label: string; children: ReactNode; className?: string; disabled?: boolean }) {
   return <button type="button" onClick={onClick} aria-label={label} disabled={disabled} className={cn(iconClass, className)}>{children}</button>;
 }
-/** To where one came from, or to `to` when the page was opened by its address. */
-export function Back({ to }: { to: string }) {
+/** To where one came from, or to `to` when the page was opened by its address. `before` can say no, with what is unsaved. */
+export function Back({ to, before }: { to: string; before?: () => Promise<boolean> }) {
   const navigate = useNavigate();
-  const back = () => { if ((window.history.state as { idx?: number } | null)?.idx) navigate(-1); else navigate(to, { replace: true }); };
-  return <IconAction onClick={back} label={t("nav.back")} className="-ml-3"><BackIcon /></IconAction>;
+  const back = async () => { if (before && !(await before())) return; if ((window.history.state as { idx?: number } | null)?.idx) navigate(-1); else navigate(to, { replace: true }); };
+  return <IconAction onClick={() => void back()} label={t("nav.back")} className="-ml-3"><BackIcon /></IconAction>;
 }
 
 export const Title = ({ children, className }: { children: ReactNode; className?: string }) =>

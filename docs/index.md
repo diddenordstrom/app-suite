@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-26 · note · Allow did nothing in Chrome when connecting Claude ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: a cookbook without an algorithm ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: a lock with Face ID ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: the heap as lines, by time ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-25 · decision · Notis: things to talk about ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: say what is to be done ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: a tab for lists, and projects that are tags ([log/2026-12.md](log/2026-12.md))
-- 2026-12-25 · decision · Notis: talk for five minutes, and find what concerns each person ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -72,7 +72,7 @@
 - [Fartlek marathon plan for a low-volume runner: long runs over 30 km need their own track](decisions/fartlek-marathon-long-run-plan.md): Why a marathon plan for a runner with a 35 km proven peak week never gets a long run past about 21 km, and what was decided: five long runs (three 30+ km, two 26–30 km) on a long-run track planned back from the race, 30 km as the target and 32 only when the cap allows, 55–60 km weeks with up to 50 % long run, a hard cap at 1.75 × proven peak that follows the proven peak as it grows _(decision · accepted · 2026-12-01)_
 - [Fartlek lets an A marathon's build weeks grow faster, and plans a second marathon of the season as a short road](decisions/fartlek-marathon-weekly-growth.md): In the build and specific weeks of an A marathon's plan a week may grow 17.5 % on the growth base (at most 30 % over two weeks, inside the km ramp); base weeks, halves and blocks outside a plan keep +10 %; the 30-day session rule and the form guard stay; the skeleton keeps the careful projection; a marathon soon after another gets three recovery weeks and no base (agreed, not built) _(decision · accepted · 2026-12-01)_
 - [Fartlek: which run fills which session](decisions/fartlek-match-by-intensity.md): Matching planned and done goes by size, then the nearest day when a run is within 1 km of the plan; an easy run never fills a threshold or interval session _(decision · accepted · 2026-12-22)_
-- [Fartlek over MCP, so Claude can read the training data](decisions/fartlek-mcp.md): Why Fartlek has its own small OAuth server and a read-only MCP endpoint instead of handing Claude Pocket ID tokens or an API key, what it exposes, and how to connect and revoke _(decision · accepted · 2026-12-07)_
+- [Fartlek over MCP, so Claude can read the training data](decisions/fartlek-mcp.md): Why Fartlek has its own small OAuth server and a read-only MCP endpoint instead of handing Claude Pocket ID tokens or an API key, what it exposes, and how to connect and revoke _(decision · accepted · 2026-12-26)_
 - [Fartlek's morning notification: today's session and today's form](decisions/fartlek-morning-push.md): A push at a time the runner picks with today's sessions and form score; with a data source it syncs first and waits up to two hours for last night's HRV or sleep _(decision · accepted · 2026-11-20)_
 - [Fartlek muscle map: tags from an open dataset, weighted sets, 2D for everyday and 3D after the session](decisions/fartlek-muscle-map.md): Which muscles each gym exercise trains (free-exercise-db, public domain, plus a few of our own), how a session's sets are counted per muscle, where the 2D and 3D maps go, and the build order _(decision · open · 2026-12-21)_
 - [Fartlek drops the block text editor](decisions/fartlek-no-block-text.md): Blocks are no longer written, edited or shown as text; Skapa block is the only way to make and change one, and the text editor's coach, its tips and the per-block other-sports habit went with it _(decision · accepted · 2026-12-07)_

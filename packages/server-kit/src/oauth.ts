@@ -152,7 +152,9 @@ export function createOAuth(db: BetterSQLite3Database<any>, config: AuthConfig, 
     };
     const page = (c: Context, title: string, body: string, status: 200 | 400 = 200) => {
       c.header("x-frame-options", "DENY");
-      c.header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
+      // Chrome holds form-action against the redirect after the post too, and against where that one leads: with only
+      // 'self' nothing happens on Allow. So every address a client may register (validRedirectUri) has to be let through.
+      c.header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https: http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'");
       c.header("cache-control", "no-store");
       return c.html(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:26rem;margin:12vh auto;padding:0 1rem;color:#1c1c1e}button{font:inherit;padding:.6rem 1.1rem;border-radius:.5rem;border:1px solid #888;background:#fff;cursor:pointer}button.go{background:#1c1c1e;color:#fff;border-color:#1c1c1e}.row{display:flex;gap:.6rem;margin-top:1.5rem}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}button{background:#222;color:#eee}button.go{background:#eee;color:#111}}</style></head><body>${body}</body></html>`, status);

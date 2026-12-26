@@ -7,6 +7,7 @@ import { oddUnits, usualUnits } from "@/shared/shopping";
 import { FIRST_TAGS, parseTag, QUICK, QUICK_MINUTES } from "@/shared/tags";
 import { addRecipe, ApiError, pictureUrl, readLink, removePicture, removeRecipe, savePicture, saveRecipe } from "../api";
 import { Back, field, inkButton, Page, textButton, Title } from "../components/Page";
+import { useAutosave } from "../components/useAutosave";
 import { inOrder, TagButton } from "../components/Tags";
 import { upper } from "../format";
 import { t } from "../i18n";
@@ -42,8 +43,8 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState<"link" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** The recipe is saved but its picture is not: the next try must not save it a second time. */
-  const saved = useRef(recipe?.id ?? null);
+  /** A new recipe is saved but its picture is not: the next try must not save it a second time. */
+  const saved = useRef<number | null>(null);
 
   const others = useMemo(() => state.recipes.filter((r) => r.id !== recipe?.id), [state.recipes, recipe?.id]);
   const usual = useMemo(() => usualUnits(others), [others]);
@@ -79,41 +80,57 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
   const choose = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
-    try { const data = await shrink(file); setPicture({ data, url: URL.createObjectURL(data) }); } catch { setError(t("edit.badPicture")); }
+    try { const data = await shrink(file); await putPicture({ data, url: URL.createObjectURL(data) }); } catch { setError(t("edit.badPicture")); }
+  };
+
+  const nextSteps = lines(steps);
+  // The steps an ingredient points at may have moved or gone.
+  const place = (i: Ingredient): Ingredient => {
+    if (i.step === null) return i;
+    const same = nextSteps.indexOf(from?.steps[i.step] ?? "");
+    return { ...i, step: same >= 0 ? same : nextSteps.length === from?.steps.length ? i.step : null };
+  };
+  const input: RecipeInput = {
+    title: title.trim(), minutes: Number(minutes) || null, servings: Number(servings) || 4, tags, ingredients: read().map(place), steps: nextSteps, source: source.trim(),
+    sourceUrl: source.trim() ? from?.sourceUrl ?? null : null,
+  };
+  const tell = (e: unknown) => setError(e instanceof ApiError && e.status === 400 ? e.message : problem(e));
+
+  // A recipe that is there is saved as it is changed. `from` stays what it was when the page was opened, so a line
+  // that is half typed at one save finds its step again at the next.
+  const auto = useAutosave(recipe && input.title ? input : null, async (r) => { await act(saveRecipe(recipe!.id, r)); setError(null); }, tell);
+  const leave = async () => { if (await auto.flush()) return true; if (!input.title) setError(t("edit.needsName")); return false; };
+  const putPicture = async (p: { data: Blob; url: string } | "none") => {
+    setPicture(p);
+    if (!recipe) return;
+    try { await act(p === "none" ? removePicture(recipe.id) : savePicture(recipe.id, p.data)); } catch (e) { setPicture(null); tell(e); }
   };
 
   const save = async () => {
     setBusy("save"); setError(null);
-    const nextSteps = lines(steps);
-    // The steps an ingredient points at may have moved or gone.
-    const place = (i: Ingredient): Ingredient => {
-      if (i.step === null) return i;
-      const same = nextSteps.indexOf(from?.steps[i.step] ?? "");
-      return { ...i, step: same >= 0 ? same : nextSteps.length === from?.steps.length ? i.step : null };
-    };
-    const input: RecipeInput = {
-      title: title.trim(), minutes: Number(minutes) || null, servings: Number(servings) || 4, tags, ingredients: read().map(place), steps: nextSteps, source: source.trim(),
-      sourceUrl: source.trim() ? from?.sourceUrl ?? null : null,
-    };
     try {
       await act((async () => {
         if (saved.current) await saveRecipe(saved.current, input);
         else saved.current = await addRecipe({ ...input, imageUrl: picture ? null : imageUrl });
-        if (picture === "none") { if (recipe?.picture) await removePicture(saved.current); } else if (picture) await savePicture(saved.current, picture.data);
+        if (picture && picture !== "none") await savePicture(saved.current, picture.data);
       })());
-      // Editing goes back to the recipe; a new one takes this page's place.
-      if (recipe) navigate(-1); else navigate(`/recept/${saved.current}`, { replace: true });
-    } catch (e) { setError(e instanceof ApiError && e.status === 400 ? e.message : problem(e)); setBusy(null); }
+      // The new recipe takes this page's place.
+      navigate(`/recept/${saved.current}`, { replace: true });
+    } catch (e) { tell(e); setBusy(null); }
   };
   const remove = async () => {
     setBusy("save");
-    try { await act(removeRecipe(recipe!.id)); navigate("/", { replace: true }); } catch (e) { setError(problem(e)); setBusy(null); setAsking(false); }
+    try { await auto.stop(); await act(removeRecipe(recipe!.id)); navigate("/", { replace: true }); } catch (e) { setError(problem(e)); setBusy(null); setAsking(false); }
   };
 
   const shown = picture === "none" ? null : picture?.url ?? (recipe?.picture ? pictureUrl(recipe.id, recipe.picture) : null);
   return (
     <Page>
-      <div><Back to={recipe ? `/recept/${recipe.id}` : "/"} /></div>
+      <div className="sticky top-0 z-10 -mx-6 flex items-center justify-between bg-background px-6">
+        <Back to={recipe ? `/recept/${recipe.id}` : "/"} before={recipe && leave} />
+        <span role="status" className="text-muted-foreground">{auto.status === "saving" ? t("edit.saving") : auto.status === "saved" ? t("common.saved") : ""}</span>
+      </div>
+      {recipe && <ErrorText>{error}</ErrorText>}
       <Title className="mt-2">{recipe ? t("edit.title") : t("edit.new")}</Title>
       {!recipe && (
         <form className="mt-5" onSubmit={(e) => { e.preventDefault(); if (link.trim()) void fetchLink(); }}>
@@ -127,7 +144,7 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
           <p className="mt-6 text-muted-foreground">{t("edit.or")}</p>
         </form>
       )}
-      <form className="rule-double mt-3 space-y-6 pt-5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form className="rule-double mt-3 space-y-6 pt-5" onSubmit={(e) => { e.preventDefault(); if (recipe) void auto.flush(); else void save(); }}>
         <Label text={t("edit.name")}><input required maxLength={MAX_TITLE} value={title} onChange={(e) => setTitle(e.target.value)} className={cn(field, "font-display text-2xl")} /></Label>
         <div className="grid grid-cols-2 gap-6">
           <Label text={t("edit.minutes")}><input type="number" inputMode="numeric" min={1} max={6000} value={minutes} onChange={(e) => setMinutes(e.target.value)} className={field} /></Label>
@@ -153,11 +170,15 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
           {shown && <img src={shown} alt="" className="mt-2 aspect-[4/3] w-full bg-muted object-cover" />}
           <div className="flex flex-wrap gap-x-6">
             <label className={cn(textButton, "cursor-pointer focus-within:outline-2 focus-within:outline-ring")}>{shown ? t("edit.changePicture") : t("edit.addPicture")}<input type="file" accept="image/*" className="sr-only" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} /></label>
-            {shown && <button type="button" className={textButton} onClick={() => setPicture("none")}>{t("edit.removePicture")}</button>}
+            {shown && <button type="button" className={textButton} onClick={() => void putPicture("none")}>{t("edit.removePicture")}</button>}
           </div>
         </div>
-        <ErrorText>{error}</ErrorText>
-        <button type="submit" disabled={busy !== null} className={inkButton}>{busy === "save" ? <Spinner /> : t("common.save")}</button>
+        {!recipe && (
+          <div className="sticky bottom-0 -mx-6 bg-background px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            <ErrorText>{error}</ErrorText>
+            <button type="submit" disabled={busy !== null} className={inkButton}>{busy === "save" ? <Spinner /> : t("common.save")}</button>
+          </div>
+        )}
         {recipe && <button type="button" className={cn(textButton, "text-danger")} onClick={() => setAsking(true)}>{t("edit.remove")}</button>}
       </form>
       <Dialog open={asking} onClose={() => setAsking(false)} title={t("edit.remove")}>
