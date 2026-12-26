@@ -1,0 +1,92 @@
+import { foldUnit } from "../shared/amounts";
+import { type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, type RecipeInput, VERDICTS, type Verdict } from "../shared/api";
+import { parseTag, storedTags } from "../shared/tags";
+import { isDay } from "../shared/week";
+import { bad } from "./http";
+
+/** Checks what comes from the app and from Claude alike; the messages are written so that Claude can put things right. */
+
+export function readObject(v: unknown, what = "body"): Record<string, unknown> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw bad(`${what} must be an object`);
+  return v as Record<string, unknown>;
+}
+export function readText(v: unknown, name: string, max: number): string {
+  if (typeof v !== "string") throw bad(`${name} must be text`);
+  if (v.trim().length > max) throw bad(`${name} is too long (at most ${max} characters)`);
+  return v.trim();
+}
+export function readId(v: unknown, name = "id"): number {
+  const n = typeof v === "string" ? Number(v) : v;
+  if (typeof n !== "number" || !Number.isSafeInteger(n) || n <= 0) throw bad(`${name} must be a positive whole number`);
+  return n;
+}
+export function readDay(v: unknown): string {
+  if (!isDay(v)) throw bad("date must be YYYY-MM-DD");
+  return v;
+}
+export function readServings(v: unknown): number {
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > MAX_SERVINGS) throw bad(`servings must be 1 to ${MAX_SERVINGS}`);
+  return v;
+}
+/** An http(s) address, or null. */
+export function readUrl(v: unknown, name: string): string | null {
+  if (v === undefined || v === null || v === "") return null;
+  const s = readText(v, name, 2000);
+  try { if (/^https?:$/.test(new URL(s).protocol)) return s; } catch { /* below */ }
+  throw bad(`${name} must be a http or https address`);
+}
+function readList(v: unknown, name: string, max: number): unknown[] {
+  if (!Array.isArray(v)) throw bad(`${name} must be a list`);
+  if (v.length > max) throw bad(`${name} has too many entries (at most ${max})`);
+  return v;
+}
+
+function readIngredient(v: unknown, steps: number): Ingredient {
+  const o = readObject(v, "each ingredient");
+  const name = readText(o.name, "ingredient name", MAX_NAME);
+  if (!name) throw bad("an ingredient needs a name");
+  const amount = o.amount ?? null;
+  if (amount !== null && (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0 || amount > 100_000)) throw bad(`the amount of ${name} must be a number above 0, or left out`);
+  const step = o.step ?? null;
+  if (step !== null && (typeof step !== "number" || !Number.isInteger(step) || step < 0 || step >= steps)) throw bad(`${name} points at a step that is not there`);
+  return { amount, unit: amount === null ? "" : foldUnit(readText(o.unit ?? "", `unit of ${name}`, 20)), name, step };
+}
+
+/** A whole recipe, or with `old` the parts of it that are to change. */
+export function readRecipe(b: Record<string, unknown>, old?: RecipeInput): RecipeInput {
+  const part = <T>(key: keyof RecipeInput, read: (v: unknown) => T, otherwise: T): T => (b[key] !== undefined ? read(b[key]) : old ? (old[key] as T) : otherwise);
+  const title = part("title", (v) => readText(v, "title", MAX_TITLE), "");
+  if (!title) throw bad("title is required");
+  const minutes = part<number | null>("minutes", (v) => {
+    if (v !== null && (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 6000)) throw bad("minutes must be a whole number of minutes, or left out");
+    return v as number | null;
+  }, null);
+  const steps = part("steps", (v) => readList(v, "steps", MAX_STEPS).map((s) => readText(s, "a step", MAX_STEP)).filter(Boolean), []);
+  const ingredients = b.ingredients !== undefined || !old
+    ? readList(b.ingredients ?? [], "ingredients", MAX_INGREDIENTS).map((i) => readIngredient(i, steps.length))
+    : followSteps(old.ingredients, old.steps, steps);
+  const tags = part("tags", (v) => readList(v, "tags", MAX_TAGS).map((t) => {
+    const tag = typeof t === "string" ? parseTag(t) : null;
+    if (!tag) throw bad(`not a tag: ${String(t)}`);
+    return tag;
+  }), []);
+  return {
+    title, minutes, servings: part("servings", readServings, 4), steps, ingredients, tags: storedTags(tags, minutes),
+    source: part("source", (v) => readText(v, "source", 200), ""), sourceUrl: part("sourceUrl", (v) => readUrl(v, "sourceUrl"), null),
+  };
+}
+
+/** When only the steps are changed: an ingredient stays with its step where that can be told, and is loose otherwise. */
+export function followSteps(ingredients: Ingredient[], before: string[], after: string[]): Ingredient[] {
+  return ingredients.map((i) => {
+    if (i.step === null) return i;
+    const same = after.indexOf(before[i.step] ?? "");
+    return { ...i, step: same >= 0 ? same : before.length === after.length ? i.step : null };
+  });
+}
+
+export function readReview(b: Record<string, unknown>): { verdict: Verdict | null; comment: string } {
+  const verdict = b.verdict ?? null;
+  if (verdict !== null && !VERDICTS.includes(verdict as Verdict)) throw bad(`verdict must be one of ${VERDICTS.join(", ")}`);
+  return { verdict: verdict as Verdict | null, comment: readText(b.comment ?? "", "comment", MAX_COMMENT) };
+}

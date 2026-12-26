@@ -1,0 +1,271 @@
+import crypto from "node:crypto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { State } from "../shared/api";
+import { createApp } from "./app";
+import { loadConfig } from "./config";
+import { createDb, type Db } from "./db";
+import { oauthClients, oauthTokens, sessions, users } from "./db/schema";
+import { ApiError } from "./http";
+import type { Kvitt } from "./kvitt";
+import type { Get } from "./link";
+import { serializeSigned } from "hono/utils/cookie";
+
+const SECRET = "s".repeat(32);
+const config = loadConfig({ AUTH_MODE: "oidc", OIDC_ISSUER: "https://sso.example", OIDC_CLIENT_ID: "x", SESSION_SECRET: SECRET, PUBLIC_URL: "https://recept.example" } as NodeJS.ProcessEnv);
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+const now = () => new Date("2026-12-26T12:00:00Z");
+
+let db: Db;
+let app: ReturnType<typeof createApp>;
+const send = vi.fn<Kvitt["send"]>();
+const fetchPage = vi.fn<Get>();
+const kvitt: Kvitt = { on: true, households: async (sub) => (sub === "anna" ? [{ id: 7, name: "Hemma" }] : []), send };
+
+/** A signed-in person with a session of their own. */
+async function person(sub: string) {
+  const u = db.insert(users).values({ sub, name: sub, createdAt: 1 }).returning().get();
+  db.insert(sessions).values({ id: `sid-${sub}`, userId: u.id, expiresAt: Date.now() + 1e8 }).run();
+  const cookie = (await serializeSigned("sid", `sid-${sub}`, SECRET)).split(";")[0]!;
+  const call = async (method: string, path: string, body?: unknown) => {
+    const raw = body instanceof Uint8Array;
+    const r = await app.request(`/api${path}`, { method, headers: { cookie, ...(body !== undefined && !raw && { "content-type": "application/json" }) }, body: raw ? new Blob([new Uint8Array(body)]) : body === undefined ? undefined : JSON.stringify(body) });
+    return { status: r.status, headers: r.headers, body: r.headers.get("content-type")?.includes("json") ? ((await r.json()) as Record<string, unknown>) : null };
+  };
+  return { id: u.id, call, state: async () => (await call("GET", "/state")).body as unknown as State };
+}
+type Person = Awaited<ReturnType<typeof person>>;
+const soup = { title: "Tomatsoppa", minutes: 25, servings: 4, tags: ["soppa"], ingredients: [{ amount: 2, unit: "dl", name: "grädde", step: 1 }, { amount: null, unit: "", name: "salt", step: null }], steps: ["Hacka.", "Koka."] };
+const add = async (p: Person, r: object = soup) => (await p.call("POST", "/recipes", r)).body!.id as number;
+
+let anna: Person, bo: Person;
+beforeEach(async () => {
+  db = createDb(":memory:");
+  send.mockReset().mockResolvedValue({ listId: 1 });
+  fetchPage.mockReset().mockRejectedValue(new ApiError(424, "unreachable"));
+  app = createApp(db, config, { now, kvitt, fetchPage });
+  [anna, bo] = [await person("anna"), await person("bo")];
+});
+
+describe("recipes", () => {
+  it("need a sign-in", async () => {
+    for (const path of ["/state", "/kvitt", "/mcp/connections", "/recipes/1/picture"]) expect((await app.request(`/api${path}`)).status, path).toBe(401);
+    expect((await app.request("/api/health")).status).toBe(200);
+  });
+  it("are saved, changed and removed", async () => {
+    const id = await add(anna);
+    expect((await anna.state()).recipes).toMatchObject([{ id, ...soup, source: "", picture: null, reviews: [] }]);
+    await anna.call("PUT", `/recipes/${id}`, { steps: ["Koka.", "Hacka.", "Ät."] });
+    expect((await anna.state()).recipes[0]!.ingredients[0]!.step).toBe(0);
+    await anna.call("PUT", `/recipes/${id}`, { steps: ["Allt på en gång."] });
+    expect((await anna.state()).recipes[0]!.ingredients[0]!.step).toBeNull();
+    await anna.call("DELETE", `/recipes/${id}`);
+    expect((await anna.state()).recipes).toEqual([]);
+  });
+  it.each([{ title: " " }, { servings: 0 }, { ingredients: [{ name: "x", step: 9 }] }, { ingredients: [{ name: "x", amount: -1 }] }, { tags: ["a,b"] }, { sourceUrl: "javascript:alert(1)" }, { steps: "Koka" }, { minutes: 1.5 }])("are refused with %j", async (wrong) => {
+    expect((await anna.call("POST", "/recipes", { ...soup, ...wrong })).status).toBe(400);
+  });
+  it("are out of reach for another household", async () => {
+    const id = await add(anna);
+    await anna.call("PUT", `/recipes/${id}/picture`, JPEG);
+    const { body } = await anna.call("POST", "/meals", { recipeId: id, date: "2026-12-28", servings: 4 });
+    expect((await bo.state()).recipes).toEqual([]);
+    for (const [m, path, b] of [["PUT", `/recipes/${id}`, soup], ["DELETE", `/recipes/${id}`], ["GET", `/recipes/${id}/picture`], ["PUT", `/recipes/${id}/picture`, JPEG], ["PUT", `/recipes/${id}/review`, { verdict: "ok" }], ["POST", "/meals", { recipeId: id, date: "2026-12-28", servings: 4 }], ["DELETE", `/meals/${String(body!.id)}`]] as const) expect((await bo.call(m, path, b)).status, `${m} ${path}`).toBe(404);
+    expect((await bo.call("POST", "/kvitt", { mealIds: [body!.id], skip: [], householdId: 7, title: "x" })).status).toBe(409);
+  });
+  it("have a picture, and only a picture", async () => {
+    const id = await add(anna);
+    expect((await anna.call("PUT", `/recipes/${id}/picture`, new TextEncoder().encode("<svg/>"))).status).toBe(400);
+    await anna.call("PUT", `/recipes/${id}/picture`, JPEG);
+    expect((await anna.state()).recipes[0]!.picture).toBeTypeOf("number");
+    expect((await anna.call("GET", `/recipes/${id}/picture`)).headers.get("content-type")).toBe("image/jpeg");
+  });
+  it("come from a link, with the picture, and are not saved before that is asked for", async () => {
+    const ld = { "@type": "Recipe", name: "Linsgryta", recipeIngredient: ["3 dl linser"], recipeInstructions: ["Koka."], image: "https://mat.example/b.jpg" };
+    fetchPage.mockImplementation(async (url) => (url.endsWith(".jpg") ? { url, type: "", data: JPEG } : { url, type: "text/html", data: Buffer.from(`<script type="application/ld+json">${JSON.stringify(ld)}</script>`) }));
+    const draft = (await anna.call("POST", "/link", { url: "https://mat.example/linsgryta" })).body!;
+    expect(draft).toMatchObject({ title: "Linsgryta", imageUrl: "https://mat.example/b.jpg" });
+    expect((await anna.state()).recipes).toEqual([]);
+    await add(anna, draft);
+    expect((await anna.state()).recipes[0]!.picture).not.toBeNull();
+    fetchPage.mockResolvedValue({ url: "https://mat.example/", type: "text/html", data: Buffer.from("<p>Hej") });
+    expect(await anna.call("POST", "/link", { url: "https://mat.example/" })).toMatchObject({ status: 424, body: { error: "no recipe" } });
+  });
+});
+
+describe("a household", () => {
+  const code = async (p: Person) => String((await p.call("GET", "/household")).body!.inviteUrl).split("/").at(-1)!;
+  it("is joined with what one had, and each has their own review", async () => {
+    const id = await add(anna);
+    await add(bo, { ...soup, title: "Tacos" });
+    const invite = await code(anna);
+    expect((await bo.call("GET", `/guest/${invite}`)).body).toEqual({ members: [{ id: anna.id, name: "anna", guest: false }], inside: false });
+    await bo.call("POST", `/join/${invite}`);
+    await bo.call("PUT", `/recipes/${id}/review`, { verdict: "no", comment: "Mer salt" });
+    await anna.call("PUT", `/recipes/${id}/review`, { verdict: "again" });
+    const s = await anna.state();
+    expect(s.members.map((m) => m.name)).toEqual(["anna", "bo"]);
+    expect(s.recipes.map((r) => r.title)).toEqual(["Tomatsoppa", "Tacos"]);
+    expect(s.recipes[0]!.reviews).toEqual([{ userId: anna.id, verdict: "again", comment: "" }, { userId: bo.id, verdict: "no", comment: "Mer salt" }]);
+    await anna.call("PUT", `/recipes/${id}/review`, {});
+    expect((await anna.state()).recipes[0]!.reviews).toHaveLength(1);
+  });
+  it("keeps its recipes when someone leaves", async () => {
+    const id = await add(anna);
+    const invite = await code(anna);
+    await bo.call("POST", `/join/${invite}`);
+    await bo.call("PUT", `/recipes/${id}/review`, { verdict: "no" });
+    await bo.call("DELETE", `/household/members/${bo.id}`);
+    expect((await bo.state()).recipes).toEqual([]);
+    expect((await anna.state()).recipes[0]!.reviews).toEqual([]);
+    expect((await anna.call("DELETE", `/household/members/${anna.id}`)).status).toBe(409);
+    expect((await anna.call("DELETE", `/household/members/${bo.id}`)).status).toBe(404);
+  });
+});
+
+describe("a guest", () => {
+  /** A phone without an account, keeping its cookies. */
+  function phone() {
+    let cookie = "";
+    const call = async (method: string, path: string, body?: unknown) => {
+      const r = await app.request(`/api${path}`, { method, headers: { cookie, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+      const set = r.headers.get("set-cookie");
+      if (set) cookie = set.split(";")[0]!;
+      return { status: r.status, body: (await r.json()) as Record<string, unknown> };
+    };
+    return { call, cookie: () => cookie, state: async () => (await call("GET", "/state")).body as unknown as State };
+  }
+  const link = async (p: Person) => String((await p.call("GET", "/household")).body!.inviteUrl).split("/").at(-1)!;
+
+  it("gets in by the link and shares recipes and week, with reviews of their own", async () => {
+    const id = await add(anna);
+    const eva = phone();
+    expect((await eva.call("GET", "/state")).status).toBe(401);
+    expect((await eva.call("POST", "/guest/fel", { name: "Eva" })).status).toBe(404);
+    expect((await eva.call("POST", `/guest/${await link(anna)}`, { name: " Eva " })).status).toBe(200);
+    expect((await eva.call("GET", "/me")).body).toMatchObject({ user: { name: "Eva", guest: true } });
+    await eva.call("PUT", `/recipes/${id}/review`, { verdict: "again" });
+    expect((await eva.call("POST", "/meals", { recipeId: id, date: "2026-12-28", servings: 4 })).status).toBe(200);
+    const s = await anna.state();
+    expect(s.members.map((m) => [m.name, m.guest])).toEqual([["anna", false], ["Eva", true]]);
+    expect(s.recipes[0]!.reviews).toMatchObject([{ userId: s.members[1]!.id, verdict: "again" }]);
+    expect(s.meals).toHaveLength(1);
+  });
+  it("is out when the link is changed, and the same person again by the new one", async () => {
+    const eva = phone();
+    await eva.call("POST", `/guest/${await link(anna)}`, { name: "Eva" });
+    const me = (await eva.state()).me;
+    await anna.call("POST", "/household/invite");
+    expect((await eva.call("GET", "/state")).status).toBe(401);
+    await eva.call("POST", `/guest/${await link(anna)}`, { name: "eva" });
+    expect((await eva.state()).me).toBe(me);
+    expect((await anna.state()).members).toHaveLength(2);
+  });
+  it("can't touch the household, Kvitt or Claude, and shows Kvitt as off", async () => {
+    const eva = phone();
+    await eva.call("POST", `/guest/${await link(anna)}`, { name: "Eva" });
+    expect((await eva.state()).kvitt).toBe(false);
+    for (const [m, path] of [["GET", "/kvitt"], ["POST", "/kvitt"], ["POST", "/household/invite"], ["DELETE", `/household/members/${anna.id}`], ["POST", `/join/${await link(bo)}`], ["GET", "/mcp/connections"]] as const) expect((await eva.call(m, path, m === "GET" ? undefined : {})).status, path).toBe(403);
+    app = createApp(db, { ...config, mcpEnabled: true }, { now, kvitt });
+    const uri = "https://claude.example/cb";
+    const { client_id } = (await (await app.request("/oauth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ redirect_uris: [uri] }) })).json()) as { client_id: string };
+    const asked = await app.request(`/oauth/authorize?${new URLSearchParams({ client_id, redirect_uri: uri, response_type: "code", code_challenge: "x", code_challenge_method: "S256" })}`, { headers: { cookie: eva.cookie() } });
+    expect(asked.headers.get("location")).toMatch(/^\/api\/auth\/login/);
+  });
+  it("can't be made up, nor point at someone with an account", async () => {
+    const code = await link(anna);
+    expect((await app.request("/api/state", { headers: { cookie: `gast=${anna.id}.${code}` } })).status).toBe(401);
+    const signed = (await serializeSigned("gast", `${anna.id}.${code}`, SECRET)).split(";")[0]!;
+    expect((await app.request("/api/state", { headers: { cookie: signed } })).status).toBe(401);
+  });
+  it("is gone when taken out, and does not keep an account from moving", async () => {
+    const eva = phone();
+    await add(anna);
+    await eva.call("POST", `/guest/${await link(anna)}`, { name: "Eva" });
+    await anna.call("DELETE", `/household/members/${(await eva.state()).me}`);
+    expect((await eva.call("GET", "/state")).status).toBe(401);
+    await eva.call("POST", `/guest/${await link(anna)}`, { name: "Eva" });
+    expect((await anna.call("DELETE", `/household/members/${anna.id}`)).status).toBe(409);
+    await anna.call("POST", `/join/${await link(bo)}`);
+    expect((await bo.state()).recipes).toHaveLength(1);
+    expect((await eva.call("GET", "/state")).status).toBe(401);
+  });
+});
+
+describe("the week", () => {
+  const plan = async (date: string, over: object = {}) => (await anna.call("POST", "/meals", { recipeId: (await anna.state()).recipes[0]!.id, date, servings: 2, ...over })).body!.id as number;
+  const shop = (mealIds: number[], skip: string[] = []) => anna.call("POST", "/kvitt", { mealIds, skip, householdId: 7, title: "Vecka 53" });
+  beforeEach(async () => { await add(anna); });
+
+  it("needs no shopping for what is cooked", async () => {
+    await plan("2026-12-25"); await plan("2026-12-26", { cooked: true }); await plan("2026-12-26");
+    expect((await anna.state()).meals.map((m) => m.sent)).toEqual([true, true, false]);
+  });
+  it("goes to Kvitt once, without what is at home", async () => {
+    const id = await plan("2026-12-28");
+    expect((await shop([id], ["salt|-"])).body).toEqual({ sent: 1 });
+    expect(send.mock.calls).toEqual([["anna", 7, "Vecka 53", [{ text: "Grädde", quantity: "1 dl", note: "Tomatsoppa" }]]]);
+    expect((await shop([id])).status).toBe(409);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+  it("can be sent again when Kvitt was away", async () => {
+    const id = await plan("2026-12-28");
+    send.mockRejectedValueOnce(new ApiError(424, "kvitt can't be reached"));
+    expect((await shop([id])).status).toBe(424);
+    expect((await anna.state()).meals[0]!.sent).toBe(false);
+    expect((await shop([id])).status).toBe(200);
+  });
+});
+
+describe("mcp", () => {
+  const rpc = async (method: string, params: unknown, token = "t") => {
+    const r = await app.request("/mcp", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+    return { status: r.status, result: ((await r.json()) as { result?: { isError?: boolean; content: { text: string }[]; tools: { name: string; annotations: { readOnlyHint: boolean } }[] } }).result };
+  };
+  const tool = async (name: string, args: unknown = {}) => { const { result } = await rpc("tools/call", { name, arguments: args }); return result!.isError ? result!.content[0]!.text : JSON.parse(result!.content[0]!.text); };
+  const enabled = () => {
+    app = createApp(db, { ...config, mcpEnabled: true }, { now, kvitt, fetchPage });
+    db.insert(oauthClients).values({ id: "c", name: "Claude", redirectUris: "[]", createdAt: 1 }).run();
+    db.insert(oauthTokens).values({ hash: crypto.createHash("sha256").update("t").digest("hex"), kind: "access", clientId: "c", userId: anna.id, expiresAt: Date.now() + 1e6 }).run();
+  };
+  const stew = { title: "Linsgryta", minutes: 35, tags: ["#Vego"], ingredients: [{ name: "röda linser", amount: 3, unit: "deciliter", step: 2 }, { name: "salt" }], steps: ["Hacka.", "Koka."] };
+  beforeEach(enabled);
+
+  it("needs a token, and says which tools write", async () => {
+    expect((await rpc("tools/list", {}, "wrong")).status).toBe(401);
+    expect((await rpc("tools/list", {})).result!.tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual(["add_recipes", "update_recipe", "review_recipe", "plan_meal", "unplan_meal"]);
+  });
+  it("saves many at once, steps counted from 1, and not the same twice", async () => {
+    expect((await tool("add_recipes", { recipes: [stew, { ...stew, title: "Tacos" }] })).saved).toMatchObject([{ title: "Linsgryta", ingredients: ["3 dl röda linser", "salt"] }, { title: "Tacos" }]);
+    const s = await anna.state();
+    expect(s.recipes[0]).toMatchObject({ tags: ["vego"], servings: 4, ingredients: [{ amount: 3, unit: "dl", name: "röda linser", step: 1 }, { amount: null, step: null }] });
+    expect(await tool("add_recipes", { recipes: [stew] })).toMatch(/^Nothing was saved\. Already there: Linsgryta \(id \d+\)$/);
+    expect((await tool("get_recipe", { id: s.recipes[0]!.id })).ingredients[0].step).toBe(2);
+    expect(await tool("get_kitchen")).toMatchObject({ recipes: 2, tags: [{ tag: "vego", count: 2 }], ingredients: { "röda linser": "dl" } });
+  });
+  it("saves none when one is wrong, and says which", async () => {
+    expect(await tool("add_recipes", { recipes: [stew, { ...stew, title: "Fel", ingredients: [{ name: "lök", step: 3 }] }] })).toBe("Nothing was saved. Recipe 2: lök points at a step that is not there");
+    expect((await anna.state()).recipes).toEqual([]);
+  });
+  it("changes, reviews and plans", async () => {
+    const id = await add(anna);
+    expect(await tool("update_recipe", { id, tags: ["helg"], ingredients: [{ name: "grädde", amount: 2, unit: "dl", step: 1 }] })).toMatchObject({ title: "Tomatsoppa", tags: ["helg"], ingredients: [{ step: 1 }], steps: soup.steps });
+    await tool("review_recipe", { id, verdict: "again" });
+    expect(await tool("review_recipe", { id, comment: "Mer lime" })).toMatchObject({ reviews: [{ by: "anna", verdict: "again", comment: "Mer lime" }] });
+    await tool("plan_meal", { recipe_id: id, date: "2026-10-12" });
+    const planned = await tool("plan_meal", { recipe_id: id, date: "2026-12-29", servings: 2 });
+    expect(await tool("search_recipes", { tags: ["helg"] })).toMatchObject({ found: 1, recipes: [{ cooked: 1, last_cooked: "2026-10-12" }] });
+    expect(await tool("get_meals")).toEqual({ today: "2026-12-26", meals: [{ id: planned.id, date: "2026-12-29", recipe_id: id, title: "Tomatsoppa", servings: 2 }] });
+    await tool("unplan_meal", { id: planned.id });
+    expect((await tool("get_meals")).meals).toEqual([]);
+  });
+  it("reaches only the user's own household", async () => {
+    const id = await add(bo);
+    expect(await tool("search_recipes")).toEqual({ found: 0, recipes: [] });
+    expect(await tool("get_recipe", { id })).toBe("there is no such recipe");
+    expect(await tool("update_recipe", { id, title: "Mitt" })).toBe("there is no such recipe");
+  });
+  it("is gone when turned off", async () => {
+    app = createApp(db, { ...config, mcpEnabled: false }, { now });
+    expect((await app.request("/mcp", { method: "POST" })).status).toBe(404);
+  });
+});

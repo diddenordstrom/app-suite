@@ -69,6 +69,8 @@ services:
       OIDC_CLIENT_ID: ${SHOPSPLIT_OIDC_CLIENT_ID}
       OIDC_CLIENT_SECRET: ${SHOPSPLIT_OIDC_CLIENT_SECRET}
       SESSION_SECRET: ${SHOPSPLIT_SESSION_SECRET}
+      # Lets Recept put a week's shopping on a list (the same key as KVITT_KEY there); empty = off.
+      RECEPT_KEY: ${RECEPT_KVITT_KEY:-}
       # /demo gives each visitor a throwaway database in /data/demo/ (max 100, 2 h idle); never touches app.db.
       DEMO_ENABLED: "true"
 
@@ -166,6 +168,28 @@ services:
       TRANSCRIBE_URL: http://transcribe:9000
       # Lets Claude search and add a signed-in user's own notes at /mcp (OAuth through the same sign-in).
       MCP_ENABLED: "true"
+
+  recept:
+    <<: *app
+    image: ghcr.io/diddenordstrom/recept:latest
+    container_name: recept
+    volumes: ["${DATA_DIR}/recept:/data"] # app.db, pictures included
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.recept.rule: Host(`recept.${DOMAIN}`)
+      traefik.http.services.recept.loadbalancer.server.port: "3000"
+    environment:
+      AUTH_MODE: oidc
+      PUBLIC_URL: https://recept.${DOMAIN}
+      OIDC_ISSUER: ${OIDC_ISSUER}
+      OIDC_CLIENT_ID: ${RECEPT_OIDC_CLIENT_ID}
+      OIDC_CLIENT_SECRET: ${RECEPT_OIDC_CLIENT_SECRET}
+      SESSION_SECRET: ${RECEPT_SESSION_SECRET}
+      # Lets Claude read, add and plan the user's household's recipes at /mcp (OAuth through the same sign-in).
+      MCP_ENABLED: "true"
+      # The week's shopping goes to Kvitt straight between the containers, with a key only the two have.
+      KVITT_URL: http://kvitt:3000
+      KVITT_KEY: ${RECEPT_KVITT_KEY:-}
 
   # Swedish speech to text for Notis (services/transcribe). About 0.8 GB while it writes down a memo and next to
   # nothing in between. The limit makes it, and not another app, the one that stops if the memory runs out.

@@ -1,0 +1,50 @@
+import type { Draft, KvittHousehold, LinkInfo, RecipeInput, SendRequest, State, Verdict } from "@/shared/api";
+
+export interface User { id: number; name: string | null; email: string | null; /** Came in by the household's link. */ guest: boolean }
+
+/** `status` 0: the server could not be reached. */
+export class ApiError extends Error {
+  constructor(readonly status: number, message = `request failed (${status})`) { super(message); }
+}
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  let res: Response;
+  try { res = await fetch(`/api${path}`, { cache: "no-store", ...init }); } catch { throw new ApiError(0); }
+  // The proxy in front of the app answers with these when the app itself is down.
+  if ([502, 503, 504].includes(res.status) || res.status >= 520) throw new ApiError(0);
+  if (!res.ok) throw new ApiError(res.status, ((await res.json().catch(() => null)) as { error?: string } | null)?.error);
+  return res;
+}
+const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const read = async <T>(path: string, init?: RequestInit): Promise<T> => (await send(path, init)).json() as Promise<T>;
+
+export const getMe = async () => (await read<{ user: User | null }>("/me")).user;
+export const getState = () => read<State>("/state");
+export const signOut = () => send("/auth/logout", { method: "POST" });
+export const leaveAsGuest = () => send("/guest", { method: "DELETE" });
+export const loginHref = () => `/api/auth/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`;
+
+export const readLink = (url: string) => read<Draft>("/link", json("POST", { url }));
+export const addRecipe = async (r: RecipeInput & { imageUrl?: string | null }) => (await read<{ id: number }>("/recipes", json("POST", r))).id;
+export const saveRecipe = (id: number, r: RecipeInput) => send(`/recipes/${id}`, json("PUT", r));
+export const removeRecipe = (id: number) => send(`/recipes/${id}`, { method: "DELETE" });
+export const saveReview = (id: number, verdict: Verdict | null, comment: string) => send(`/recipes/${id}/review`, json("PUT", { verdict, comment }));
+export const pictureUrl = (id: number, version: number) => `/api/recipes/${id}/picture?v=${version}`;
+export const savePicture = (id: number, data: Blob) => send(`/recipes/${id}/picture`, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: data });
+export const removePicture = (id: number) => send(`/recipes/${id}/picture`, { method: "DELETE" });
+
+export const addMeal = (m: { recipeId: number; date: string; servings: number; cooked?: boolean }) => send("/meals", json("POST", m));
+export const removeMeal = (id: number) => send(`/meals/${id}`, { method: "DELETE" });
+export const getKvitt = async () => (await read<{ households: KvittHousehold[] }>("/kvitt")).households;
+export const sendToKvitt = (r: SendRequest) => read<{ sent: number }>("/kvitt", json("POST", r));
+
+export const getInvite = async () => (await read<{ inviteUrl: string }>("/household")).inviteUrl;
+export const newInvite = async () => (await read<{ inviteUrl: string }>("/household/invite", { method: "POST" })).inviteUrl;
+export const removeMember = (id: number) => send(`/household/members/${id}`, { method: "DELETE" });
+export const getLink = (code: string) => read<LinkInfo>(`/guest/${encodeURIComponent(code)}`);
+export const enterAsGuest = (code: string, name: string) => send(`/guest/${encodeURIComponent(code)}`, json("POST", { name }));
+export const join = (code: string) => send(`/join/${encodeURIComponent(code)}`, { method: "POST" });
+
+export interface Connections { url: string | null; connections: { clientId: string; name: string }[] }
+export const getConnections = () => read<Connections>("/mcp/connections");
+export const disconnect = (id: string) => send(`/mcp/connections/${encodeURIComponent(id)}`, { method: "DELETE" });

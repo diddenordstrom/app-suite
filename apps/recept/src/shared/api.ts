@@ -1,0 +1,77 @@
+/** What the server and the app say to each other. */
+
+export const MAX_TITLE = 120;
+export const MAX_INGREDIENTS = 80;
+export const MAX_STEPS = 60;
+export const MAX_STEP = 2000;
+export const MAX_NAME = 120;
+export const MAX_TAGS = 12;
+export const MAX_COMMENT = 1000;
+export const MAX_SERVINGS = 50;
+export const MAX_PICTURE_BYTES = 3 * 1024 * 1024;
+
+export interface Ingredient {
+  /** null: "salt", "olja till stekning". */
+  amount: number | null;
+  /** "" for things that are counted: 2 gul lök. */
+  unit: string;
+  name: string;
+  /** Which step uses it, from 0; null = not said. */
+  step: number | null;
+}
+
+export interface RecipeInput {
+  title: string;
+  minutes: number | null;
+  servings: number;
+  /** Without the sign; "snabb" comes by itself (shared/tags.ts). */
+  tags: string[];
+  ingredients: Ingredient[];
+  steps: string[];
+  /** A cookbook and page, or a site's name. */
+  source: string;
+  sourceUrl: string | null;
+}
+
+export const VERDICTS = ["again", "ok", "no"] as const;
+export type Verdict = (typeof VERDICTS)[number];
+export interface Review { userId: number; verdict: Verdict | null; comment: string }
+
+export interface Recipe extends RecipeInput {
+  id: number;
+  /** Changes with the picture, so it can be cached for good; null = no picture. */
+  picture: number | null;
+  reviews: Review[];
+  createdAt: number;
+}
+
+/** A dish on a day. What was planned and what was cooked are the same thing: a day that has passed was cooked. */
+export interface Meal {
+  id: number;
+  recipeId: number;
+  /** YYYY-MM-DD. */
+  date: string;
+  servings: number;
+  /** Its things are in Kvitt, or it needs no shopping. */
+  sent: boolean;
+}
+
+/** A guest came in by the household's link and has no account. */
+export interface Member { id: number; name: string; guest: boolean }
+export const MAX_GUEST_NAME = 40;
+export interface LinkInfo { members: Member[]; /** This phone is already in. */ inside: boolean }
+
+export interface State {
+  me: number;
+  members: Member[];
+  recipes: Recipe[];
+  meals: Meal[];
+  /** This user can send to Kvitt: it is set up, and they have an account. */
+  kvitt: boolean;
+}
+
+/** What a link gave; nothing is saved until the user says so. */
+export interface Draft extends RecipeInput { imageUrl: string | null }
+
+export interface KvittHousehold { id: number; name: string }
+export interface SendRequest { mealIds: number[]; skip: string[]; householdId: number; title: string }
