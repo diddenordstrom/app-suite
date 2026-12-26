@@ -27,7 +27,7 @@ export function PickPage({ state }: { state: State }) {
       <div><Back to={week} /></div>
       <Title className="mt-2 text-[2rem]">{upper(dayName(day))}</Title>
       <ErrorText>{error}</ErrorText>
-      <Finder state={state} row={(r, content) => <button type="button" disabled={busy} onClick={() => void pick(r)} className={rowClass}>{content}</button>} />
+      <Finder state={state} choose row={(r, content) => <button type="button" disabled={busy} onClick={() => void pick(r)} className={rowClass}>{content}</button>} />
     </Page>
   );
 }

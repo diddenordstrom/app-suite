@@ -174,7 +174,7 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
           </div>
         </div>
         {!recipe && (
-          <div className="sticky bottom-0 -mx-6 bg-background px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="sticky bottom-[var(--timers,0px)] -mx-6 bg-background px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             <ErrorText>{error}</ErrorText>
             <button type="submit" disabled={busy !== null} className={inkButton}>{busy === "save" ? <Spinner /> : t("common.save")}</button>
           </div>

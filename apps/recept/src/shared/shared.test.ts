@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseIngredient } from "./amounts";
 import type { Meal, Recipe } from "./api";
-import { byLongestSince, cooked, countTags, filterRecipes, isHidden } from "./recipes";
+import { byLongestSince, cooked, countTags, filterRecipes, isHidden, suggest } from "./recipes";
 import { oddUnits, shoppingList, toShop, usualUnits } from "./shopping";
 import { parseTag, shownTags, storedTags, tagColour, FIRST_TAGS } from "./tags";
 import { addDays, isDay, mondayOf, today, weekDays, weekNumber } from "./week";
@@ -51,6 +51,16 @@ describe("finding something to eat", () => {
     expect(filterRecipes([a, b, c], "", ["soppa", "snabb"])).toEqual([b]);
     expect(filterRecipes([a, b, c], "vitkål PUDDING", [])).toEqual([a]);
     expect(countTags([a, b, c], ["fisk"])).toEqual([{ tag: "fisk", count: 0 }, { tag: "helg", count: 1 }, { tag: "snabb", count: 1 }, { tag: "soppa", count: 2 }]);
+  });
+  it("chooses by chance among what has rested, is not planned and is not disliked", () => {
+    const d = recipe(4, "Lax"), e = recipe(5, "Blodpudding", [], { reviews: [{ userId: 1, verdict: "no", comment: "" }] });
+    const meals = [meal(1, 1, "2026-12-20"), meal(2, 2, "2026-12-29"), meal(3, 3, "2026-12-12")];
+    const pick = (count: number, not: number[] = [], random = Math.random) => suggest([a, b, c, d, e], meals, "2026-12-26", count, not, random).map((r) => r.id);
+    // Tacos was 14 days ago to the day: still resting, like the pudding.
+    for (let i = 0; i < 20; i++) expect(pick(1)).toEqual([4]);
+    expect(pick(9).sort()).toEqual([1, 3, 4]);
+    expect(pick(9, [4]).sort()).toEqual([1, 3]);
+    expect(suggest([a, b, c, d], [], "2026-12-26", 4, [], () => 0.5)).toHaveLength(4);
   });
   it("hides what someone does not want and nobody else loves", () => {
     const no = { userId: 1, verdict: "no" as const, comment: "" }, again = { userId: 2, verdict: "again" as const, comment: "" };

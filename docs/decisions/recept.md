@@ -13,12 +13,14 @@ updated: 2026-12-26
 A small app for not getting stuck in the same ten dishes: recipes with tags and reviews, a week, and its shopping.
 
 - **No suggestion engine.** The list is sorted by when a dish was last on the table, never cooked before that, and tags narrow it down. "A quick soup we haven't had in a long time" is two taps. A mix of safe, old and new dishes was proposed and dropped: a planner that has to be tuned is what this app should not become.
+- **"Choose for me" is a draw, not a planner.** For one day (among the tags chosen) or for the week's empty days: any dish not had for two weeks, not planned and not disliked, by chance and without weights. For the week they are suggestions on the page, each can be swapped or taken away, and nothing is saved before it is accepted.
 - **The plan is the memory.** A dish on a day is one row (`meals`). When the day has passed it counts as cooked; if it wasn't, it is taken off the week. "Lagade den i dag" is the same row, put in as shopped for. There is no separate log to keep.
 - **A review is three words and a comment**: again, ok, not again. One per person, what they think now, not a history. "Not again" hides a dish unless somebody else in the household would gladly have it; it can always be shown.
 - **Recipes belong to a household**, like the week. Every account gets one of its own and can join another's by its link; the only account in a household brings its recipes along.
 - **`#snabb` follows from the time** (30 minutes or less) and is never stored when the time is known. A tag's colour is worked out from its name, so it is the same on every phone; with many tags some share one, and the name is always shown.
 - **Changes to a recipe are saved as they are made**, tags with one tap and nothing to scroll down to. Only a new recipe has a Save button, always in view.
 - **Steps can be ticked off**, remembered on the phone for the day, and the screen stays lit while the app is open: it is used on a worktop with wet hands.
+- **Times in a step get a timer**, set to the shorter one of "10-12 minutes" so that one looks in time. Several can run, shown at the bottom of every page and kept through a reload. They ring only while the app is open: a web app put away gets no time to run, and a push for it was left out.
 - **Three views of a recipe:** ingredients, method, and both, where each step has its own ingredients above it. Recipes that Claude saves say which step uses what. Those from links don't, so an ingredient is shown with the first step that names it, and above the steps when none does. That is worked out for showing and never saved. The tab was first left out for them, and was missed at once. On its side, a phone or tablet shows the list and the method next to each other instead of tabs, as does a computer; the list stays put while the steps scroll.
 
 ## The link

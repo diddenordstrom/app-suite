@@ -4,11 +4,13 @@ import { formatAmount } from "@/shared/amounts";
 import { type Ingredient, MAX_COMMENT, MAX_SERVINGS, type Recipe, type State, VERDICTS, type Verdict } from "@/shared/api";
 import { cooked } from "@/shared/recipes";
 import { withSteps } from "@/shared/steps";
+import { timesIn } from "@/shared/times";
 import { addDays, mondayOf, today } from "@/shared/week";
 import { addMeal, pictureUrl, saveReview } from "../api";
 import { CheckIcon, MinusIcon, PenIcon, PlusIcon } from "../components/icons";
 import { Back, choice, Heading, IconAction, IconLink, inkButton, Page, textButton, Title } from "../components/Page";
 import { TagLine } from "../components/Tags";
+import { StepTimer } from "../components/Timers";
 import { useWide } from "../components/useWide";
 import { dayName, lastText, shortWeekday, upper } from "../format";
 import { t, tn } from "../i18n";
@@ -66,6 +68,7 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
               <span className="block font-display text-xl leading-[1.45] text-pretty">{s}</span>
             </span>
           </button>
+          {!done.includes(n) && <div className="pl-11">{timesIn(s).map((seconds, i) => <StepTimer key={`${i}:${seconds}`} id={`${r.id}:${n}:${i}`} recipe={r.id} title={r.title} step={n} seconds={seconds} />)}</div>}
         </li>
       ))}
       {done.length > 0 && <li><button type="button" className={textButton} onClick={() => tick([])}>{t("recipe.startOver")}</button></li>}

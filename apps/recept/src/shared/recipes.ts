@@ -1,5 +1,6 @@
 import type { Meal, Recipe } from "./api";
 import { shownTags } from "./tags";
+import { addDays } from "./week";
 
 /** When a dish was last on the table, and how often. A planned day counts once it is here. */
 export function cooked(meals: Meal[], today: string): Map<number, { last: string; times: number }> {
@@ -37,4 +38,20 @@ export function countTags(recipes: Recipe[], keep: string[] = []): { tag: string
   const n = new Map<string, number>(keep.map((t) => [t, 0]));
   for (const t of recipes.flatMap(shownTags)) n.set(t, (n.get(t) ?? 0) + 1);
   return [...n].map(([tag, count]) => ({ tag, count }));
+}
+
+/** How long a dish rests before it is suggested again. */
+export const REST_DAYS = 14;
+
+/**
+ * "Choose for me": any dish the household hasn't had for two weeks, hasn't planned and hasn't said no to, by chance.
+ * When there are too few of those the rest goes too, as long as it isn't planned. No weights, on purpose.
+ */
+export function suggest(recipes: Recipe[], meals: Meal[], today: string, count: number, not: number[] = [], random = Math.random): Recipe[] {
+  const from = addDays(today, -REST_DAYS);
+  const planned = new Set([...not, ...meals.filter((m) => m.date >= today).map((m) => m.recipeId)]);
+  const recent = new Set(meals.filter((m) => m.date >= from && m.date < today).map((m) => m.recipeId));
+  const free = recipes.filter((r) => !isHidden(r) && !planned.has(r.id));
+  const shuffled = free.map((r) => ({ r, at: random() + (recent.has(r.id) ? 1 : 0) })).sort((a, b) => a.at - b.at);
+  return shuffled.slice(0, count).map((x) => x.r);
 }
