@@ -10,7 +10,7 @@ import { dishName, textButton } from "./Page";
 import { TagFilter, TagLine } from "./Tags";
 
 /** Search, tags and the recipes that fit, longest since first. The same in the list and when a day needs a dish. */
-export function Finder({ state, row, choose }: { state: State; row: (r: Recipe, content: ReactNode) => ReactNode; /** With it, one can be chosen by chance among those on show. */ choose?: boolean }) {
+export function Finder({ state, row, choose }: { state: State; row: (r: Recipe, content: ReactNode) => ReactNode; /** A day one can be chosen for by chance, among those on show. */ choose?: string }) {
   const id = useId();
   // In the address, so the same list is there after a look at one of the recipes.
   const [params, setParams] = useSearchParams();
@@ -36,9 +36,11 @@ export function Finder({ state, row, choose }: { state: State; row: (r: Recipe, 
   const hidden = fit.filter(isHidden).length;
   const shown = showHidden ? fit : fit.filter((r) => !isHidden(r));
 
+  // With tags chosen the user has said what they want, whatever the day.
+  const draw = (not: number[]) => (choose ? suggest(shown, state.meals, day, choose, not, tags.length > 0) : undefined);
   const offer = () => {
     // When all have been offered it starts over, though not with the same one again.
-    const next = suggest(shown, state.meals, day, 1, offered)[0] ?? suggest(shown, state.meals, day, 1, offered.slice(-1))[0];
+    const next = draw(offered) ?? draw(offered.slice(-1));
     if (next) setOffered(offered.includes(next.id) ? [next.id] : [...offered, next.id]);
   };
   const idea = shown.find((r) => r.id === offered.at(-1));
@@ -58,7 +60,7 @@ export function Finder({ state, row, choose }: { state: State; row: (r: Recipe, 
           className="h-12 min-w-0 flex-1 bg-transparent font-display text-xl text-foreground outline-none placeholder:text-muted-foreground/75" />
       </div>
       <div className="mt-2 mb-3"><TagFilter recipes={shown} chosen={tags} onChange={(ts) => change(query, ts)} /></div>
-      {choose && suggest(shown, state.meals, day, 1).length > 0 && (
+      {draw([]) && (
         <div className="mb-4 bg-muted px-4 py-2" role="status">
           {idea && row(idea, content(idea))}
           <button type="button" className={textButton} onClick={offer}>{idea ? t("suggest.another") : t("suggest.one")}</button>

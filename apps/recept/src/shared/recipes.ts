@@ -1,6 +1,6 @@
 import type { Meal, Recipe } from "./api";
-import { shownTags } from "./tags";
-import { addDays } from "./week";
+import { shownTags, WEEKDAY, WEEKEND } from "./tags";
+import { addDays, isWeekend } from "./week";
 
 /** When a dish was last on the table, and how often. A planned day counts once it is here. */
 export function cooked(meals: Meal[], today: string): Map<number, { last: string; times: number }> {
@@ -43,15 +43,33 @@ export function countTags(recipes: Recipe[], keep: string[] = []): { tag: string
 /** How long a dish rests before it is suggested again. */
 export const REST_DAYS = 14;
 
+/** What suits a day: from Friday to Sunday helg first, on the others quick and everyday dishes first and no helg at all. */
+function suits(r: Recipe, day: string): "well" | "yes" | "no" {
+  const treat = r.tags.includes(WEEKEND);
+  if (isWeekend(day)) return treat ? "well" : "yes";
+  return treat ? "no" : shownTags(r).some((t) => WEEKDAY.includes(t)) ? "well" : "yes";
+}
+
 /**
- * "Choose for me": any dish the household hasn't had for two weeks, hasn't planned and hasn't said no to, by chance.
- * When there are too few of those the rest goes too, as long as it isn't planned. No weights, on purpose.
+ * "Choose for me": by chance among the dishes that suit the day best, that the household hasn't had for two weeks, hasn't
+ * planned and hasn't said no to. When those run out come the other dishes, and last the ones had lately.
+ * `any` leaves out what suits the day, for when a tag was asked for.
  */
-export function suggest(recipes: Recipe[], meals: Meal[], today: string, count: number, not: number[] = [], random = Math.random): Recipe[] {
+export function suggest(recipes: Recipe[], meals: Meal[], today: string, day: string, not: number[] = [], any = false, random = Math.random): Recipe | undefined {
   const from = addDays(today, -REST_DAYS);
   const planned = new Set([...not, ...meals.filter((m) => m.date >= today).map((m) => m.recipeId)]);
   const recent = new Set(meals.filter((m) => m.date >= from && m.date < today).map((m) => m.recipeId));
-  const free = recipes.filter((r) => !isHidden(r) && !planned.has(r.id));
-  const shuffled = free.map((r) => ({ r, at: random() + (recent.has(r.id) ? 1 : 0) })).sort((a, b) => a.at - b.at);
-  return shuffled.slice(0, count).map((x) => x.r);
+  const place = (r: Recipe) => (recent.has(r.id) ? 2 : 0) + (any || suits(r, day) === "well" ? 0 : 1) + random();
+  return recipes.filter((r) => !isHidden(r) && !planned.has(r.id) && (any || suits(r, day) !== "no"))
+    .map((r) => ({ r, at: place(r) })).sort((a, b) => a.at - b.at)[0]?.r;
+}
+
+/** Something for each of the days. The weekend chooses last, as it can have what the others can't. */
+export function suggestDays(recipes: Recipe[], meals: Meal[], today: string, days: string[], not: number[] = []): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const day of [...days].sort((a, b) => Number(isWeekend(a)) - Number(isWeekend(b)))) {
+    const r = suggest(recipes, meals, today, day, [...not, ...Object.values(out)]);
+    if (r) out[day] = r.id;
+  }
+  return out;
 }

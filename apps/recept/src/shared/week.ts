@@ -6,6 +6,8 @@ export const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{
 export function addDays(day: string, n: number): string { const d = at(day); d.setUTCDate(d.getUTCDate() + n); return iso(d); }
 export const mondayOf = (day: string): string => addDays(day, -((at(day).getUTCDay() + 6) % 7));
 export const weekDays = (monday: string): string[] => Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+/** Friday to Sunday: when there is time for what is tagged helg. */
+export const isWeekend = (day: string): boolean => [5, 6, 0].includes(at(day).getUTCDay());
 /** ISO week: the one its Thursday is in. */
 export function weekNumber(day: string): number {
   const thursday = addDays(mondayOf(day), 3);

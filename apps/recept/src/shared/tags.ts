@@ -1,9 +1,13 @@
 /** Suggested from the start; the user's own come beside them. */
-export const FIRST_TAGS = ["snabb", "enkel", "soppa", "pasta", "vego", "fisk", "kyckling", "helg", "storkok"];
+export const FIRST_TAGS = ["snabb", "enkel", "soppa", "pasta", "vego", "fisk", "kyckling", "helg", "storkok", "vardag"];
 export const QUICK = "snabb";
+/** Suggested first from Monday to Thursday. */
+export const WEEKDAY = [QUICK, "vardag"];
+/** Suggested from Friday to Sunday, first then and never else. */
+export const WEEKEND = "helg";
 export const QUICK_MINUTES = 30;
 export const MAX_TAG = 30;
-/** Colours in ui/tokens.css: --tag-1 … --tag-9. */
+/** Colours in ui/tokens.css for the household's own tags: --tag-1 … --tag-9. The suggested ones have theirs by their place, so new ones go last. */
 export const TAG_COLOURS = 9;
 
 /** "#Storkok " → "storkok"; null when it is not a tag. */

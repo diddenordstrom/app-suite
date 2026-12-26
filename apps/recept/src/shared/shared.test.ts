@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseIngredient } from "./amounts";
 import type { Meal, Recipe } from "./api";
-import { byLongestSince, cooked, countTags, filterRecipes, isHidden, suggest } from "./recipes";
+import { byLongestSince, cooked, countTags, filterRecipes, isHidden, suggest, suggestDays } from "./recipes";
 import { oddUnits, shoppingList, toShop, usualUnits } from "./shopping";
 import { parseTag, shownTags, storedTags, tagColour, tagsInTitle, FIRST_TAGS } from "./tags";
 import { addDays, isDay, mondayOf, today, weekDays, weekNumber } from "./week";
@@ -52,15 +52,35 @@ describe("finding something to eat", () => {
     expect(filterRecipes([a, b, c], "vitkål PUDDING", [])).toEqual([a]);
     expect(countTags([a, b, c], ["fisk"])).toEqual([{ tag: "fisk", count: 0 }, { tag: "helg", count: 1 }, { tag: "snabb", count: 1 }, { tag: "soppa", count: 2 }]);
   });
-  it("chooses by chance among what has rested, is not planned and is not disliked", () => {
+  describe("choosing by chance", () => {
     const d = recipe(4, "Lax"), e = recipe(5, "Blodpudding", [], { reviews: [{ userId: 1, verdict: "no", comment: "" }] });
-    const meals = [meal(1, 1, "2026-12-20"), meal(2, 2, "2026-12-29"), meal(3, 3, "2026-12-12")];
-    const pick = (count: number, not: number[] = [], random = Math.random) => suggest([a, b, c, d, e], meals, "2026-12-26", count, not, random).map((r) => r.id);
-    // Tacos was 14 days ago to the day: still resting, like the pudding.
-    for (let i = 0; i < 20; i++) expect(pick(1)).toEqual([4]);
-    expect(pick(9).sort()).toEqual([1, 3, 4]);
-    expect(pick(9, [4]).sort()).toEqual([1, 3]);
-    expect(suggest([a, b, c, d], [], "2026-12-26", 4, [], () => 0.5)).toHaveLength(4);
+    const saturday = "2027-01-02", tuesday = "2026-12-29";
+    /** Every dish in the order they would be offered. */
+    const order = (from: Recipe[], meals: Meal[], day: string, any = false) => { const out: number[] = []; for (let r; (r = suggest(from, meals, "2026-12-26", day, out, any)); ) out.push(r.id); return out; };
+    it("takes what has rested first, and never what is planned or disliked", () => {
+      // Tacos was 14 days ago to the day: still resting, like the pudding.
+      const meals = [meal(1, 1, "2026-12-20"), meal(2, 2, "2026-12-29"), meal(3, 3, "2026-12-12")];
+      for (let i = 0; i < 20; i++) { const got = order([a, b, c, d, e], meals, saturday); expect([got[0], got.slice(1).sort()]).toEqual([4, [1, 3]]); }
+    });
+    it("takes quick and everyday dishes first from Monday to Thursday, and no helg", () => {
+      const f = recipe(6, "Gryta", [], { tags: ["vardag"] });
+      for (let i = 0; i < 20; i++) { const got = order([a, b, c, d, f], [], tuesday); expect([got.slice(0, 2).sort(), got.slice(2).sort()]).toEqual([[2, 6], [3, 4]]); }
+      const treat = order([a, b, c, d, f], [], saturday);
+      expect([treat[0], treat.slice(1).sort()]).toEqual([1, [2, 3, 4, 6]]);
+      expect(order([a, b], [], "2027-01-01")[0]).toBe(1);
+      expect(order([a], [], tuesday)).toEqual([]);
+      expect(order([a], [], tuesday, true)).toEqual([1]);
+      // Rested before quick: something else rather than the same soup again.
+      expect(order([b, d], [meal(1, 2, "2026-12-22")], tuesday)).toEqual([4, 2]);
+    });
+    it("fills a week, with helg at the weekend", () => {
+      const week = weekDays("2026-12-28"), many = [a, ...Array.from({ length: 6 }, (_, i) => recipe(10 + i, `Rätt ${i}`))];
+      for (let i = 0; i < 30; i++) {
+        const got = suggestDays(many, [], "2026-12-26", week);
+        expect(new Set(Object.values(got)).size).toBe(7);
+        expect(["2027-01-01", saturday, "2027-01-03"]).toContain(week.find((x) => got[x] === 1));
+      }
+    });
   });
   it("hides what someone does not want and nobody else loves", () => {
     const no = { userId: 1, verdict: "no" as const, comment: "" }, again = { userId: 2, verdict: "again" as const, comment: "" };
@@ -79,7 +99,7 @@ it("reads tags, and gives snabb by the time alone", () => {
   expect(shownTags({ tags: ["soppa"], minutes: 30 })).toEqual(["snabb", "soppa"]);
   expect(shownTags({ tags: ["snabb"], minutes: null })).toEqual(["snabb"]);
   expect(storedTags(["snabb", "soppa", "soppa"], 45)).toEqual(["soppa"]);
-  expect(new Set(FIRST_TAGS.map(tagColour)).size).toBe(9);
+  expect(new Set(FIRST_TAGS.map(tagColour)).size).toBe(FIRST_TAGS.length);
   expect(tagColour("barnvänlig")).toBe(tagColour("barnvänlig"));
 });
 

@@ -30,7 +30,7 @@ export function PickPage({ state }: { state: State }) {
       <Title className="mt-2 text-[2rem]">{upper(dayName(day))}</Title>
       <ErrorText>{error}</ErrorText>
       {!state.meals.some((m) => m.date === day) && <div className="flex gap-7">{NOTES.map((kind) => <button key={kind} type="button" disabled={busy} className={textButton} onClick={() => void put(() => setNote(day, kind))}>{t(`note.${kind}`)}</button>)}</div>}
-      <Finder state={state} choose row={(r, content) => <button type="button" disabled={busy} onClick={() => void pick(r)} className={rowClass}>{content}</button>} />
+      <Finder state={state} choose={day} row={(r, content) => <button type="button" disabled={busy} onClick={() => void pick(r)} className={rowClass}>{content}</button>} />
     </Page>
   );
 }
