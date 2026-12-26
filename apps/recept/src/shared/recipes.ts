@@ -1,4 +1,4 @@
-import type { Meal, Recipe } from "./api";
+import type { Difficulty, Meal, Recipe } from "./api";
 import { shownTags, WEEKDAY, WEEKEND } from "./tags";
 import { addDays, isWeekend } from "./week";
 
@@ -23,10 +23,11 @@ export function byLongestSince(recipes: Recipe[], meals: Meal[], today: string):
 }
 
 /** Every tag and every word have to fit; words are looked for in the title and the ingredients. */
-export function filterRecipes(recipes: Recipe[], query: string, tags: string[]): Recipe[] {
+export function filterRecipes(recipes: Recipe[], query: string, tags: string[], difficulty: Difficulty | null = null): Recipe[] {
   const words = query.toLocaleLowerCase("sv").split(/\s+/).filter(Boolean);
   return recipes.filter((r) => {
     const own = shownTags(r);
+    if (difficulty && r.difficulty !== difficulty) return false;
     if (!tags.every((t) => own.includes(t))) return false;
     const text = `${r.title} ${r.ingredients.map((i) => i.name).join(" ")}`.toLocaleLowerCase("sv");
     return words.every((w) => text.includes(w));
@@ -62,14 +63,4 @@ export function suggest(recipes: Recipe[], meals: Meal[], today: string, day: st
   const place = (r: Recipe) => (recent.has(r.id) ? 2 : 0) + (any || suits(r, day) === "well" ? 0 : 1) + random();
   return recipes.filter((r) => !isHidden(r) && !planned.has(r.id) && (any || suits(r, day) !== "no"))
     .map((r) => ({ r, at: place(r) })).sort((a, b) => a.at - b.at)[0]?.r;
-}
-
-/** Something for each of the days. The weekend chooses last, as it can have what the others can't. */
-export function suggestDays(recipes: Recipe[], meals: Meal[], today: string, days: string[], not: number[] = []): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const day of [...days].sort((a, b) => Number(isWeekend(a)) - Number(isWeekend(b)))) {
-    const r = suggest(recipes, meals, today, day, [...not, ...Object.values(out)]);
-    if (r) out[day] = r.id;
-  }
-  return out;
 }

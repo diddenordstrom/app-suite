@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { NOTES, type Recipe, type State } from "@/shared/api";
-import { isDay, mondayOf } from "@/shared/week";
+import { servingsFor } from "@/shared/planning";
+import { isDay } from "@/shared/week";
 import { addMeal, setNote } from "../api";
 import { Finder, rowClass } from "../components/Finder";
 import { Back, Page, textButton, Title } from "../components/Page";
@@ -14,11 +15,13 @@ import { ErrorText } from "../ui";
 export function PickPage({ state }: { state: State }) {
   const { day } = useParams();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!isDay(day)) return <Navigate to="/veckan" replace />;
-  const week = `/veckan?v=${mondayOf(day)}`;
-  const pick = (r: Recipe) => put(() => addMeal({ recipeId: r.id, date: day, servings: r.servings }));
+  // Back to where the day was asked for: the plan being made, or the two weeks.
+  const week = params.get("resten") ? `/planera/resten?v=${params.get("resten")}` : `/veckan?v=${day}`;
+  const pick = (r: Recipe) => put(() => addMeal({ recipeId: r.id, date: day, servings: servingsFor(day, state.prefs, state.meals.map((m) => m.date)) }));
   const put = async (what: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);

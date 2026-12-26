@@ -32,7 +32,7 @@ export function JoinPage({ state }: { state: State }) {
         </>
       )}
       <ErrorText>{error}</ErrorText>
-      {(already || error) && <Link to="/" className={textButton}>{t("list.title")}</Link>}
+      {(already || error) && <Link to="/" className={textButton}>{t("tonight.title")}</Link>}
     </Page>
   );
 }

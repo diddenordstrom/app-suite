@@ -20,9 +20,15 @@ export interface Ingredient {
   step: number | null;
 }
 
+/** A scale and not tags, as recipe sites have it. */
+export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
 export interface RecipeInput {
   title: string;
   minutes: number | null;
+  /** null = not said. */
+  difficulty: Difficulty | null;
   servings: number;
   /** Without the sign; "snabb" comes by itself (shared/tags.ts). */
   tags: string[];
@@ -52,13 +58,24 @@ export interface Meal {
   /** YYYY-MM-DD. */
   date: string;
   servings: number;
-  /** Its things are in Kvitt, or it needs no shopping. */
+  /** What keeps (meat for the freezer, tins, pasta) is on a shopping list, or it needs no shopping. */
   sent: boolean;
+  /** What doesn't keep is. Bought apart from the rest for the second week (shared/trips.ts). */
+  freshSent: boolean;
+  /** Its meat has been taken out of the freezer. */
+  thawed: boolean;
 }
 
 /** A day that needs no dish: it is planned all the same. */
 export const NOTES = ["leftovers", "out"] as const;
 export type NoteKind = (typeof NOTES)[number];
+
+/** What a home has without thinking of it. `easy`: for the evenings nothing is planned, and bought only when it is out. */
+export interface Staple { name: string; easy: boolean; out: boolean }
+export const MAX_STAPLES = 60;
+export interface Prefs { people: number; /** Dinner from Sunday to Thursday is made for lunch the day after too. */ lunches: boolean; staples: Staple[] }
+export const MAX_PEOPLE = 12;
+
 export interface DayNote { date: string; kind: NoteKind }
 
 /** A guest came in by the household's link and has no account. */
@@ -72,6 +89,9 @@ export interface State {
   recipes: Recipe[];
   meals: Meal[];
   notes: DayNote[];
+  /** The Sundays that planned fortnights start on. */
+  periods: string[];
+  prefs: Prefs;
   /** This user can send to Kvitt: it is set up, and they have an account. */
   kvitt: boolean;
   /** Sending to a list at ICA: not set up here (or a guest), possible to connect, or connected. */
@@ -82,4 +102,8 @@ export interface State {
 export interface Draft extends RecipeInput { imageUrl: string | null }
 
 export interface KvittHousehold { id: number; name: string }
-export interface SendRequest { mealIds: number[]; skip: string[]; title: string }
+/** `mealIds`: the meals the list was made of, so that a list that has changed since isn't sent. */
+export interface SendRequest { start: string; trip: Trip; mealIds: number[]; skip: string[]; title: string }
+/** The big shop before a fortnight, the small one before its second week, or everything when no fortnight is planned. */
+export const TRIPS = ["all", "first", "refill"] as const;
+export type Trip = (typeof TRIPS)[number];

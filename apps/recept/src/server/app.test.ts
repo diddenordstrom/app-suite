@@ -4,11 +4,12 @@ import type { State } from "../shared/api";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb, type Db } from "./db";
-import { oauthClients, oauthTokens, sessions, users } from "./db/schema";
+import { oauthClients, oauthTokens, pushKeys, pushSubscriptions, sessions, users } from "./db/schema";
 import { ApiError } from "./http";
 import type { Ica } from "./ica";
 import type { Kvitt } from "./kvitt";
 import { type Get, recipeIn } from "./link";
+import { createPush, type Push } from "@homelab/server-kit";
 import { serializeSigned } from "hono/utils/cookie";
 
 const SECRET = "s".repeat(32);
@@ -66,7 +67,7 @@ describe("recipes", () => {
     await anna.call("DELETE", `/recipes/${id}`);
     expect((await anna.state()).recipes).toEqual([]);
   });
-  it.each([{ title: " " }, { servings: 0 }, { ingredients: [{ name: "x", step: 9 }] }, { ingredients: [{ name: "x", amount: -1 }] }, { tags: ["a,b"] }, { sourceUrl: "javascript:alert(1)" }, { steps: "Koka" }, { minutes: 1.5 }])("are refused with %j", async (wrong) => {
+  it.each([{ title: " " }, { servings: 0 }, { ingredients: [{ name: "x", step: 9 }] }, { ingredients: [{ name: "x", amount: -1 }] }, { tags: ["a,b"] }, { sourceUrl: "javascript:alert(1)" }, { steps: "Koka" }, { minutes: 1.5 }, { difficulty: "enkel" }])("are refused with %j", async (wrong) => {
     expect((await anna.call("POST", "/recipes", { ...soup, ...wrong })).status).toBe(400);
   });
   it("are out of reach for another household", async () => {
@@ -75,7 +76,7 @@ describe("recipes", () => {
     const { body } = await anna.call("POST", "/meals", { recipeId: id, date: "2026-12-28", servings: 4 });
     expect((await bo.state()).recipes).toEqual([]);
     for (const [m, path, b] of [["PUT", `/recipes/${id}`, soup], ["DELETE", `/recipes/${id}`], ["GET", `/recipes/${id}/picture`], ["PUT", `/recipes/${id}/picture`, JPEG], ["PUT", `/recipes/${id}/review`, { verdict: "ok" }], ["POST", "/meals", { recipeId: id, date: "2026-12-28", servings: 4 }], ["DELETE", `/meals/${String(body!.id)}`]] as const) expect((await bo.call(m, path, b)).status, `${m} ${path}`).toBe(404);
-    expect((await bo.call("POST", "/kvitt", { mealIds: [body!.id], skip: [], householdId: 7, title: "x" })).status).toBe(409);
+    expect((await bo.call("POST", "/kvitt", { start: "2026-12-27", trip: "all", mealIds: [body!.id], skip: [], householdId: 7, title: "x" })).status).toBe(409);
   });
   it("have a picture, and only a picture", async () => {
     const id = await add(anna);
@@ -221,7 +222,7 @@ describe("a guest", () => {
 
 describe("the week", () => {
   const plan = async (date: string, over: object = {}) => (await anna.call("POST", "/meals", { recipeId: (await anna.state()).recipes[0]!.id, date, servings: 2, ...over })).body!.id as number;
-  const shop = (mealIds: number[], skip: string[] = []) => anna.call("POST", "/kvitt", { mealIds, skip, householdId: 7, title: "Vecka 53" });
+  const shop = (mealIds: number[], skip: string[] = []) => anna.call("POST", "/kvitt", { start: "2026-12-20", trip: "all", mealIds, skip, householdId: 7, title: "Vecka 53" });
   beforeEach(async () => { await add(anna); });
 
   it("needs no shopping for what is cooked", async () => {
@@ -249,7 +250,7 @@ describe("the week", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
   it("goes to ICA as text, and not to Kvitt as well", async () => {
-    const id = await plan("2026-12-28"), week = { mealIds: [id], skip: ["salt|-"], title: "Vecka 53" };
+    const id = await plan("2026-12-28"), week = { start: "2026-12-20", trip: "all", mealIds: [id], skip: ["salt|-"], title: "Vecka 53" };
     icaSend.mockRejectedValueOnce(new ApiError(424, "ica: add to the list (503)"));
     expect((await anna.call("POST", "/ica/list", week)).body).toEqual({ error: "ica: add to the list (503)" });
     expect((await anna.call("POST", "/ica/list", week)).body).toEqual({ sent: 1 });
@@ -341,4 +342,95 @@ describe("mcp", () => {
     app = createApp(db, { ...config, mcpEnabled: false }, { now });
     expect((await app.request("/mcp", { method: "POST" })).status).toBe(404);
   });
+});
+
+describe("two weeks", () => {
+  const START = "2026-12-27", trip = (p: Person, body: object) => p.call("POST", "/ica/list", { start: START, title: "Lista", skip: [], ...body });
+  const stew = { ...soup, title: "Gryta", ingredients: [{ amount: 500, unit: "g", name: "nötfärs" }, { amount: 2, unit: "dl", name: "grädde" }], steps: [] };
+  let early: number, late: number;
+  beforeEach(async () => {
+    const id = await add(anna, stew);
+    expect((await anna.call("POST", "/periods", { start: START, meals: [{ recipeId: id, date: "2026-12-28", servings: 4 }, { recipeId: id, date: "2027-01-05", servings: 2 }] })).status).toBe(200);
+    [early, late] = (await anna.state()).meals.map((m) => m.id) as [number, number];
+  });
+
+  it("are saved as a whole or not at all, and leave a day that has a dish alone", async () => {
+    const id = (await anna.state()).recipes[0]!.id;
+    await anna.call("POST", "/periods", { start: START, meals: [{ recipeId: id, date: "2026-12-28", servings: 2 }] });
+    expect((await anna.state()).meals).toHaveLength(2);
+    for (const wrong of [{ start: "2026-12-28", meals: [] }, { start: START, meals: [{ recipeId: id, date: "2027-01-10", servings: 2 }] }]) expect((await anna.call("POST", "/periods", wrong)).status).toBe(400);
+    expect((await anna.call("POST", "/periods", { start: "2027-01-10", meals: [{ recipeId: id, date: "2027-01-11", servings: 2 }, { recipeId: 999, date: "2027-01-12", servings: 2 }] })).status).toBe(404);
+    expect(await anna.state()).toMatchObject({ periods: [START], meals: [{ servings: 4 }, { servings: 2 }] });
+  });
+  it("are bought in two trips, each once, and again when a list was thrown away", async () => {
+    expect((await trip(anna, { trip: "first", mealIds: [early] })).status).toBe(409);
+    expect((await trip(anna, { trip: "first", mealIds: [early, late] })).body).toEqual({ sent: 3 });
+    expect(icaSend.mock.lastCall![2].map((g) => g.text)).toEqual(["Nötfärs 500 g", "Grädde 2 dl", "Nötfärs 250 g"]);
+    expect((await anna.state()).meals.map((m) => [m.sent, m.freshSent])).toEqual([[true, true], [true, false]]);
+    expect((await trip(anna, { trip: "first", mealIds: [early, late] })).status).toBe(409);
+    expect((await trip(anna, { trip: "refill", mealIds: [late] })).body).toEqual({ sent: 1 });
+    await bo.call("POST", "/shopping/again", { start: START, trip: "first" });
+    await anna.call("POST", "/shopping/again", { start: START, trip: "first" });
+    expect((await anna.state()).meals.map((m) => [m.sent, m.freshSent])).toEqual([[false, false], [false, true]]);
+    expect((await trip(anna, { trip: "nu", mealIds: [] })).status).toBe(400);
+  });
+  it("put a staple that is out on the list, until the list is sent", async () => {
+    await anna.call("POST", "/staples", { name: "Smör", out: true });
+    await anna.call("POST", "/staples", { name: "Miso", easy: false });
+    await anna.call("POST", "/staples", { name: "ris", remove: true });
+    const names = async (out: boolean) => (await anna.state()).prefs.staples.filter((s) => s.out === out).map((s) => s.name);
+    expect([await names(true), (await names(false)).includes("miso"), (await names(false)).includes("ris")]).toEqual([["smör"], true, false]);
+    icaSend.mockRejectedValueOnce(new ApiError(424, "ica: x"));
+    await trip(anna, { trip: "first", mealIds: [early, late] });
+    expect(await names(true)).toEqual(["smör"]);
+    await trip(anna, { trip: "first", mealIds: [early, late] });
+    expect(icaSend.mock.lastCall![2].map((g) => g.text)).toContain("Smör");
+    expect(await names(true)).toEqual([]);
+    expect((await bo.state()).prefs.staples.some((s) => s.name === "ris")).toBe(true);
+  });
+  it("change servings, and how many eat", async () => {
+    await anna.call("PATCH", `/meals/${early}`, { servings: 6 });
+    expect((await anna.state()).meals[0]).toMatchObject({ date: "2026-12-28", servings: 6 });
+    expect([(await anna.call("PATCH", `/meals/${early}`, {})).status, (await anna.call("PATCH", `/meals/${early}`, { servings: 0 })).status]).toEqual([400, 400]);
+    await anna.call("PUT", "/prefs", { people: 3, lunches: false });
+    expect((await anna.state()).prefs).toMatchObject({ people: 3, lunches: false });
+    expect((await anna.call("PUT", "/prefs", { people: 0 })).status).toBe(400);
+  });
+
+  describe("the evening before", () => {
+    const sendTo = vi.fn<Push["sendTo"]>();
+    let at = "2027-01-04T17:59:00Z";
+    const evening = async (time: string) => { at = time; await app.tick(); return sendTo.mock.calls.map(([id, m]) => [id, typeof m === "function" ? m("sv").title : m.title]); };
+    beforeEach(() => {
+      sendTo.mockReset().mockResolvedValue({ sent: 1, removed: 0, failed: 0 });
+      const push = { ...createPush(db, config, { pushSubscriptions, pushKeys }), subscribedUsers: () => [anna.id, bo.id], sendTo };
+      app = createApp(db, config, { now: () => new Date(at), kvitt, fetchPage, ica, push });
+    });
+    it("says once what to take out, at the time each wants, and only to that household", async () => {
+      expect(await evening("2027-01-04T17:59:00Z")).toEqual([]);
+      expect(await evening("2027-01-04T18:00:00Z")).toEqual([[anna.id, "Ta fram 250 g nötfärs"]]);
+      expect(await evening("2027-01-04T18:01:00Z")).toHaveLength(1);
+      await anna.call("PUT", "/reminder", { time: "20:30" });
+      expect((await anna.call("GET", "/reminder")).body).toEqual({ time: "20:30" });
+      expect((await anna.call("PUT", "/reminder", { time: "25:00" })).status).toBe(400);
+    });
+    it("says nothing when it is done, nor for the first week", async () => {
+      await anna.call("PUT", `/meals/${late}/thawed`, { done: true });
+      expect((await bo.call("PUT", `/meals/${late}/thawed`, { done: false })).status).toBe(404);
+      expect(await evening("2027-01-04T18:00:00Z")).toEqual([]);
+      expect(await evening("2026-12-27T18:00:00Z")).toEqual([]);
+    });
+  });
+});
+
+it("gives a tag another name in every recipe, joins two, and takes one away", async () => {
+  const tags = async (p: Person) => (await p.state()).recipes.map((r) => r.tags);
+  await add(anna, { ...soup, tags: ["soppa", "mustig"] }); await add(anna, { ...soup, tags: ["mustig"] }); await add(bo, { ...soup, tags: ["mustig"] });
+  expect((await anna.call("POST", "/tags", { from: "mustig", to: "#Gryta" })).body).toEqual({ changed: 2 });
+  expect([await tags(anna), await tags(bo)]).toEqual([[["soppa", "gryta"], ["gryta"]], [["mustig"]]]);
+  await anna.call("POST", "/tags", { from: "gryta", to: "soppa" });
+  expect(await tags(anna)).toEqual([["soppa"], ["soppa"]]);
+  await anna.call("POST", "/tags", { from: "soppa", to: null });
+  expect(await tags(anna)).toEqual([[], []]);
+  for (const wrong of [{ from: "soppa", to: "a,b" }, { from: "snabb", to: "x" }, { from: "soppa", to: "snabb" }, { from: "soppa" }]) expect((await anna.call("POST", "/tags", wrong)).status).toBe(400);
 });

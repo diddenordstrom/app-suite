@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ingredientLine, parseIngredient } from "@/shared/amounts";
-import { type Draft, type Ingredient, MAX_SERVINGS, MAX_TAGS, MAX_TITLE, type Recipe, type RecipeInput, type State } from "@/shared/api";
+import { DIFFICULTIES, type Difficulty, type Draft, type Ingredient, MAX_SERVINGS, MAX_TAGS, MAX_TITLE, type Recipe, type RecipeInput, type State } from "@/shared/api";
 import { countTags } from "@/shared/recipes";
 import { oddUnits, usualUnits } from "@/shared/shopping";
 import { FIRST_TAGS, parseTag, QUICK, QUICK_MINUTES, tagsInTitle } from "@/shared/tags";
 import { addRecipe, ApiError, pictureUrl, readLink, removePicture, removeRecipe, savePicture, saveRecipe } from "../api";
-import { Back, field, inkButton, Page, textButton, Title } from "../components/Page";
+import { Back, field, inkButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
 import { useAutosave } from "../components/useAutosave";
 import { inOrder, TagButton } from "../components/Tags";
 import { upper } from "../format";
@@ -18,7 +18,7 @@ import { cn, Dialog, DialogActions, ErrorText, Spinner } from "../ui";
 export function EditPage({ state }: { state: State }) {
   const { id } = useParams();
   const recipe = state.recipes.find((r) => r.id === Number(id));
-  if (id && !recipe) return <Page className="gap-4"><div><Back to="/" /></div><p className="mt-8 font-display text-xl">{t("recipe.missing")}</p></Page>;
+  if (id && !recipe) return <Page className="gap-4"><div><Back to="/recept" /></div><p className="mt-8 font-display text-xl">{t("recipe.missing")}</p></Page>;
   return <Editor key={id ?? "ny"} recipe={recipe} state={state} />;
 }
 
@@ -30,6 +30,7 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
   const [from, setFrom] = useState<RecipeInput | undefined>(recipe);
   const [title, setTitle] = useState(recipe?.title ?? "");
   const [minutes, setMinutes] = useState(recipe?.minutes ? String(recipe.minutes) : "");
+  const [difficulty, setDifficulty] = useState<Difficulty | null>(recipe?.difficulty ?? null);
   const [servings, setServings] = useState(String(recipe?.servings ?? 4));
   const [tags, setTags] = useState(recipe?.tags ?? []);
   const [ingredients, setIngredients] = useState(recipe?.ingredients.map(ingredientLine).join("\n") ?? "");
@@ -59,7 +60,7 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
   const odd = oddUnits(read(), usual);
 
   function fill(d: Draft) {
-    setFrom(d); setTitle(d.title); setMinutes(d.minutes ? String(d.minutes) : ""); setServings(String(d.servings)); setTags(d.tags);
+    setFrom(d); setTitle(d.title); setMinutes(d.minutes ? String(d.minutes) : ""); setDifficulty(d.difficulty); setServings(String(d.servings)); setTags(d.tags);
     setIngredients(d.ingredients.map(ingredientLine).join("\n")); setSteps(d.steps.join("\n")); setSource(d.source); setImageUrl(d.imageUrl);
   }
   const fetchLink = async () => {
@@ -100,7 +101,7 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
     return { ...i, step: same >= 0 ? same : nextSteps.length === from?.steps.length ? i.step : null };
   };
   const input: RecipeInput = {
-    title: title.trim(), minutes: Number(minutes) || null, servings: Number(servings) || 4, tags, ingredients: read().map(place), steps: nextSteps, source: source.trim(),
+    title: title.trim(), minutes: Number(minutes) || null, difficulty, servings: Number(servings) || 4, tags, ingredients: read().map(place), steps: nextSteps, source: source.trim(),
     sourceUrl: source.trim() ? from?.sourceUrl ?? null : null,
   };
   const tell = (e: unknown) => setError(e instanceof ApiError && e.status === 400 ? e.message : problem(e));
@@ -129,14 +130,14 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
   };
   const remove = async () => {
     setBusy("save");
-    try { await auto.stop(); await act(removeRecipe(recipe!.id)); navigate("/", { replace: true }); } catch (e) { setError(problem(e)); setBusy(null); setAsking(false); }
+    try { await auto.stop(); await act(removeRecipe(recipe!.id)); navigate("/recept", { replace: true }); } catch (e) { setError(problem(e)); setBusy(null); setAsking(false); }
   };
 
   const shown = picture === "none" ? null : picture?.url ?? (recipe?.picture ? pictureUrl(recipe.id, recipe.picture) : null);
   return (
     <Page>
       <div className="sticky top-0 z-10 -mx-6 flex items-center justify-between bg-background px-6">
-        <Back to={recipe ? `/recept/${recipe.id}` : "/"} before={recipe && leave} />
+        <Back to={recipe ? `/recept/${recipe.id}` : "/recept"} before={recipe && leave} />
         <span role="status" className="text-muted-foreground">{auto.status === "saving" ? t("edit.saving") : auto.status === "saved" ? t("common.saved") : ""}</span>
       </div>
       {recipe && <ErrorText>{error}</ErrorText>}
@@ -153,12 +154,16 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
           <p className="mt-6 text-muted-foreground">{t("edit.or")}</p>
         </form>
       )}
-      <form className="rule-double mt-3 space-y-6 pt-5" onSubmit={(e) => { e.preventDefault(); if (recipe) void auto.flush(); else void save(); }}>
+      <form className="mt-3 border-t-2 border-foreground space-y-6 pt-5" onSubmit={(e) => { e.preventDefault(); if (recipe) void auto.flush(); else void save(); }}>
         <Label text={t("edit.name")}><input required maxLength={MAX_TITLE} value={title} onChange={(e) => rename(e.target.value)} className={cn(field, "font-display text-2xl")} /></Label>
         <div className="grid grid-cols-2 gap-6">
           <Label text={t("edit.minutes")}><input type="number" inputMode="numeric" min={1} max={6000} value={minutes} onChange={(e) => setMinutes(e.target.value)} className={field} /></Label>
           <Label text={t("edit.servings")}><input required type="number" inputMode="numeric" min={1} max={MAX_SERVINGS} value={servings} onChange={(e) => setServings(e.target.value)} className={field} /></Label>
         </div>
+        <fieldset>
+          <legend className="text-sm text-muted-foreground">{t("difficulty.title")}</legend>
+          <div className={cn(tray, "mt-2")}>{DIFFICULTIES.map((d) => <button key={d} type="button" aria-pressed={difficulty === d} className={trayPiece(difficulty === d)} onClick={() => setDifficulty(difficulty === d ? null : d)}>{t(`difficulty.${d}`)}</button>)}</div>
+        </fieldset>
         <fieldset>
           <legend className="text-sm text-muted-foreground">{t("edit.tags")}</legend>
           <div className="-mx-2.5 flex flex-wrap gap-x-1">{known.map((tag) => <TagButton key={tag} tag={tag} on={tags.includes(tag)} onClick={() => setTags(tags.includes(tag) ? tags.filter((x) => x !== tag) : [...tags, tag].slice(0, MAX_TAGS))} />)}</div>

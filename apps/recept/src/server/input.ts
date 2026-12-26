@@ -1,5 +1,5 @@
 import { foldUnit } from "../shared/amounts";
-import { type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type RecipeInput, VERDICTS, type Verdict } from "../shared/api";
+import { DIFFICULTIES, type Difficulty, type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type RecipeInput, type Trip, TRIPS, VERDICTS, type Verdict } from "../shared/api";
 import { parseTag, storedTags } from "../shared/tags";
 import { isDay } from "../shared/week";
 import { bad } from "./http";
@@ -29,6 +29,10 @@ export function readNote(v: unknown): NoteKind | null {
   if (v === null) return null;
   if (!NOTES.includes(v as NoteKind)) throw bad(`kind must be one of ${NOTES.join(", ")}`);
   return v as NoteKind;
+}
+export function readTrip(v: unknown): Trip {
+  if (!TRIPS.includes(v as Trip)) throw bad(`trip must be one of ${TRIPS.join(", ")}`);
+  return v as Trip;
 }
 export function readServings(v: unknown): number {
   if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > MAX_SERVINGS) throw bad(`servings must be 1 to ${MAX_SERVINGS}`);
@@ -67,6 +71,10 @@ export function readRecipe(b: Record<string, unknown>, old?: RecipeInput): Recip
     if (v !== null && (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 6000)) throw bad("minutes must be a whole number of minutes, or left out");
     return v as number | null;
   }, null);
+  const difficulty = part<Difficulty | null>("difficulty", (v) => {
+    if (v !== null && !DIFFICULTIES.includes(v as Difficulty)) throw bad(`difficulty must be one of ${DIFFICULTIES.join(", ")}, or left out`);
+    return v as Difficulty | null;
+  }, null);
   const steps = part("steps", (v) => readList(v, "steps", MAX_STEPS).map((s) => readText(s, "a step", MAX_STEP)).filter(Boolean), []);
   const ingredients = b.ingredients !== undefined || !old
     ? readList(b.ingredients ?? [], "ingredients", MAX_INGREDIENTS).map((i) => readIngredient(i, steps.length))
@@ -77,7 +85,7 @@ export function readRecipe(b: Record<string, unknown>, old?: RecipeInput): Recip
     return tag;
   }), []);
   return {
-    title, minutes, servings: part("servings", readServings, 4), steps, ingredients, tags: storedTags(tags, minutes),
+    title, minutes, difficulty, servings: part("servings", readServings, 4), steps, ingredients, tags: storedTags(tags, minutes),
     source: part("source", (v) => readText(v, "source", 200), ""), sourceUrl: part("sourceUrl", (v) => readUrl(v, "sourceUrl"), null),
   };
 }

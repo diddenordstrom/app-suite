@@ -9,7 +9,8 @@ import { t } from "../i18n";
 export function ListPage({ state }: { state: State }) {
   return (
     <Page>
-      <Sections><IconLink to="/recept/ny" label={t("list.new")}><PlusIcon /></IconLink></Sections>
+      <Sections />
+      <div className="mt-4 flex items-center justify-between"><Title>{t("list.title")}</Title><IconLink to="/recept/ny" label={t("list.new")} className="rounded-md border-[1.5px] border-foreground"><PlusIcon /></IconLink></div>
       {state.recipes.length ? (
         <Finder state={state} row={(r, content) => <Link to={`/recept/${r.id}`} className={rowClass}>{content}</Link>} />
       ) : (

@@ -1,6 +1,6 @@
 ---
 title: Recept, a household's cookbook without an algorithm
-summary: Why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
+summary: How two weeks are planned, bought in two trips and thawed in time, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
 type: decision
 status: accepted
 updated: 2026-12-26
@@ -13,16 +13,47 @@ updated: 2026-12-26
 A small app for not getting stuck in the same ten dishes: recipes with tags and reviews, a week, and its shopping.
 
 - **No suggestion engine.** The list is sorted by when a dish was last on the table, never cooked before that, and tags narrow it down. "A quick soup we haven't had in a long time" is two taps. A mix of safe, old and new dishes was proposed and dropped: a planner that has to be tuned is what this app should not become.
-- **"Choose for me" is a draw, not a planner.** For one day (among the tags chosen) or for the week's empty days: any dish not had for two weeks, not planned and not disliked, by chance and without weights. The day counts in one way: `#helg` comes first from Friday to Sunday and is not suggested on the other days, where `#snabb` and `#vardag` come first. A dish that has rested still goes before one that hasn't. With a tag chosen it is that tag, whatever the day. For the week they are suggestions on the page, each can be swapped or taken away, and nothing is saved before it is accepted.
+- **"Choose for me" is a draw, not a planner.** For one day, among the tags chosen: any dish not had for two weeks, not planned and not disliked, by chance and without weights.
 - **The plan is the memory.** A dish on a day is one row (`meals`). When the day has passed it counts as cooked; if it wasn't, it is taken off the week. "Lagade den i dag" is the same row, put in as shopped for. There is no separate log to keep.
 - **Leftovers and eating out** can be said of a day, so it is not shown as empty nor given a suggestion. A dish put on the day takes their place. A dish can be moved to another day and stays sent to Kvitt.
 - **A review is three words and a comment**: again, ok, not again. One per person, what they think now, not a history. "Not again" hides a dish unless somebody else in the household would gladly have it; it can always be shown.
 - **Recipes belong to a household**, like the week. Every account gets one of its own and can join another's by its link; the only account in a household brings its recipes along.
+- **How hard a dish is, is a scale and not a tag**: easy, medium, advanced, or not said. Recipe sites have it so, and as a tag it could contradict itself. It is read from a link when the site has it in its data; schema.org has no field for it.
+- **Tags are changed in one place** (Settings): another name, two joined into one, or gone from every recipe. A tag that the plan goes by says so before it is renamed.
 - **`#snabb` follows from the time** (30 minutes or less) and is never stored when the time is known. A tag that stands in the title is set by itself ("tomatpasta" → pasta), when a recipe comes in or is renamed, and stays off once taken off. A tag's colour is worked out from its name, so it is the same on every phone; with many tags some share one, and the name is always shown.
 - **Changes to a recipe are saved as they are made**, tags with one tap and nothing to scroll down to. Only a new recipe has a Save button, always in view.
 - **Steps can be ticked off**, remembered on the phone for the day, and the screen stays lit while the app is open: it is used on a worktop with wet hands.
 - **Times in a step get a timer**, set to the shorter one of "10-12 minutes" so that one looks in time. Several can run, shown at the bottom of every page and kept through a reload. They ring only while the app is open: a web app put away gets no time to run, and a push for it was left out.
 - **Three views of a recipe:** ingredients, method, and both, where each step has its own ingredients above it. Recipes that Claude saves say which step uses what. Those from links don't, so an ingredient is shown with the first step that names it, and above the steps when none does. That is worked out for showing and never saved. The tab was first left out for them, and was missed at once. On its side, a phone or tablet shows the list and the method next to each other instead of tabs, as does a computer; the list stays put while the steps scroll.
+
+## Two weeks at a time
+
+The aim is what a meal kit gives: somebody has already chosen, everything is at home, and nothing has to be decided at five o'clock. The rules are few and fixed, and tags are all that steers them.
+
+- **A fortnight starts on a Sunday.** The user says how many dishes a week (3, 4 or 5) and maybe a theme for each week, which is any tag of theirs. Each dish is then a yes or a no; a no gives three others to choose from. After that only the empty days are shown, to fill by hand or leave.
+- **Which days:** Sunday to Thursday, since those dinners are lunch the day after. With four dishes Wednesday is open, with three Monday too. Friday and Saturday are for the user to fill.
+- **Servings follow from that:** twice the number of people from Sunday to Thursday, once at the weekend, and on Sunday one more round for every open weekday, so that no working day is without lunch. How many eat, and whether lunches are made, is a setting.
+- **What is suggested:** rested for two weeks, then the theme (a kitchen gets half of its week, `#protein`, `#billig` and `#vego` all of it), then what keeps (`#färskt` not in the second week, and early in the first), then what suits the day: `#storkok` on Sunday, `#helg` at the weekend only, quick, easy or `#vardag` otherwise and nothing advanced. By chance among equals.
+- **An evening without a dish is not a gap.** It offers three dishes tagged `#nödrätt`, then easy and quick ones, longest ago first. They are never suggested for a planned day.
+- **"Orkar inte"** puts something simple in tonight's place and moves the dish to the next empty day.
+
+Passed over: choosing on a list of all the dishes at once, and drawings for dishes without a picture (they looked childish; a name in serif is enough).
+
+## Two shops
+
+- **The big one** before the fortnight has the first week whole and what keeps for the second. Meat for the second week is a part of its own, straight in the freezer, with a bag for each dish. **The small one**, on the Saturday between, has that day's dinner and the second week's fresh things. A dish put in after the big one is bought whole at the small one.
+- **How a thing keeps is told by its name**, from word lists (`shared/trips.ts`). What isn't known is taken to keep. A household can't correct it yet.
+- **Staples** (salt, flour, butter) are not bought for recipes. One tap says that one is out, and it is on the list until a list is sent.
+- **A list that was thrown away can be sent again.** The apps on the other side don't say that a list is gone, so it is a button and not something Recept finds out.
+- Without a planned fortnight there is one list for everything, as before.
+
+## The freezer
+
+The evening before a dish from a planned second week, "take out 500 g nötfärs" stands on the first page, and comes as a notification to those who have asked for it, at a time of their own (19:00 from the start). Only when something has to thaw, only once, and not when somebody has ticked it. It is counted from the plan; there is no stock to keep.
+
+## The look
+
+Chosen from three mocks: the same print as before, with a clearer part for each thing. Serif is only for titles and dishes, what can be pressed has an outline or a fill, what is to be done now lies on a plate of its own, a part starts with a heavy rule, and pictures go out to the edges.
 
 ## The link
 
@@ -68,4 +99,4 @@ The export is a zip with a folder for each recipe, `recipe.json` in schema.org's
 ## Not built
 
 - Demo mode and a place in the portfolio wait until the app has been used for a while, as with [Notis](notis.md).
-- Taking a dish off the week does not take its things back out of Kvitt.
+- Taking a dish off the week, or changing its servings, does not take its things back out of Kvitt.

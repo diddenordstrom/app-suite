@@ -1,4 +1,4 @@
-import type { Draft, KvittHousehold, LinkInfo, NoteKind, RecipeInput, SendRequest, State, Verdict } from "@/shared/api";
+import type { Draft, KvittHousehold, LinkInfo, NoteKind, RecipeInput, SendRequest, State, Trip, Verdict } from "@/shared/api";
 
 export interface User { id: number; name: string | null; email: string | null; /** Came in by the household's link. */ guest: boolean }
 
@@ -28,13 +28,24 @@ export const readLink = (url: string) => read<Draft>("/link", json("POST", { url
 export const addRecipe = async (r: RecipeInput & { imageUrl?: string | null }) => (await read<{ id: number }>("/recipes", json("POST", r))).id;
 export const saveRecipe = (id: number, r: RecipeInput) => send(`/recipes/${id}`, json("PUT", r));
 export const removeRecipe = (id: number) => send(`/recipes/${id}`, { method: "DELETE" });
+/** null takes the tag away from every recipe. */
+export const changeTag = (from: string, to: string | null) => send("/tags", json("POST", { from, to }));
 export const saveReview = (id: number, verdict: Verdict | null, comment: string) => send(`/recipes/${id}/review`, json("PUT", { verdict, comment }));
 export const pictureUrl = (id: number, version: number) => `/api/recipes/${id}/picture?v=${version}`;
 export const savePicture = (id: number, data: Blob) => send(`/recipes/${id}/picture`, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: data });
 export const removePicture = (id: number) => send(`/recipes/${id}/picture`, { method: "DELETE" });
 
 export const addMeal = (m: { recipeId: number; date: string; servings: number; cooked?: boolean }) => send("/meals", json("POST", m));
-export const moveMeal = (id: number, date: string) => send(`/meals/${id}`, json("PATCH", { date }));
+export const changeMeal = (id: number, to: { date?: string; servings?: number }) => send(`/meals/${id}`, json("PATCH", to));
+export const setThawed = (id: number, done: boolean) => send(`/meals/${id}/thawed`, json("PUT", { done }));
+export const planPeriod = (start: string, meals: { recipeId: number; date: string; servings: number }[]) => send("/periods", json("POST", { start, meals }));
+export const savePrefs = (p: { people: number; lunches: boolean }) => send("/prefs", json("PUT", p));
+export const setStaple = (s: { name: string; easy?: boolean; out?: boolean; remove?: boolean }) => send("/staples", json("POST", s));
+export const buyAgain = (start: string, trip: Trip) => send("/shopping/again", json("POST", { start, trip }));
+export const getReminder = async () => (await read<{ time: string }>("/reminder")).time;
+export const saveReminder = (time: string) => send("/reminder", json("PUT", { time }));
+/** For the shared notification hook (usePush). */
+export const pushRequest = (path: string, o: { method?: string; body?: unknown } = {}) => read<unknown>(path, o.method ? json(o.method, o.body ?? {}) : undefined);
 export const setNote = (date: string, kind: NoteKind | null) => send(`/days/${date}`, json("PUT", { kind }));
 export const removeMeal = (id: number) => send(`/meals/${id}`, { method: "DELETE" });
 export const getKvitt = async () => (await read<{ households: KvittHousehold[] }>("/kvitt")).households;

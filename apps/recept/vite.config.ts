@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { PUSH_SW, pushServiceWorker } from "@homelab/ui/vite";
 
 export default defineConfig({
   root: "src/client",
@@ -11,6 +12,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    pushServiceWorker(),
     VitePWA({
       registerType: "autoUpdate",
       manifest: {
@@ -27,6 +29,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: [PUSH_SW],
         navigateFallbackDenylist: [/^\/api\//, /^\/oauth\//, /^\/mcp$/, /^\/\.well-known\//],
         // A picture seen once is there without a connection too; its address changes when it does.
         runtimeCaching: [{ urlPattern: /\/api\/recipes\/\d+\/picture/, handler: "CacheFirst", options: { cacheName: "pictures", expiration: { maxEntries: 200 }, cacheableResponse: { statuses: [200] } } }],

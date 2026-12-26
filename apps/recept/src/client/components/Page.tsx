@@ -25,13 +25,24 @@ export function Back({ to, before }: { to: string; before?: () => Promise<boolea
 
 export const Title = ({ children, className }: { children: ReactNode; className?: string }) =>
   <h1 className={cn("font-display text-[2.6rem] leading-[1.05] font-medium tracking-tight text-balance hyphens-auto", className)}>{children}</h1>;
-export const Heading = ({ children }: { children: ReactNode }) => <h2 className="font-display text-2xl font-medium tracking-tight">{children}</h2>;
+/** Starts a part of a page: a heavy rule and a plain bold word, so that only titles and dishes are in serif. */
+export const Heading = ({ children, side }: { children: ReactNode; side?: ReactNode }) => (
+  <div className="flex items-baseline justify-between gap-3 border-t-2 border-foreground pt-2.5"><h2 className="text-[1.06rem] font-bold">{children}</h2>{side && <span className="text-[0.95rem] text-muted-foreground">{side}</span>}</div>
+);
+/** Something to do or to know now, apart from what is there to read. */
+export const panel = "rounded-md bg-muted px-4 py-3.5";
 /** A dish's name in a list. */
 export const dishName = "block font-display text-[1.4rem] leading-tight font-medium tracking-[-0.01em] text-balance";
 
 /** The one main action of a page: a block of ink. */
-export const inkButton = "inline-flex min-h-13 w-full shrink-0 items-center justify-center gap-2.5 bg-primary px-4 text-base font-semibold text-primary-foreground transition duration-100 disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-[0.98]";
+export const inkButton = "inline-flex min-h-13 w-full shrink-0 items-center justify-center gap-2.5 rounded-md bg-primary px-4 text-base font-semibold text-primary-foreground transition duration-100 disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-[0.98]";
+/** Beside the main one. */
+export const outlineButton = "inline-flex min-h-13 w-full shrink-0 items-center justify-center gap-2.5 rounded-md border-[1.5px] border-foreground px-4 text-base font-semibold transition duration-100 disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:active:scale-[0.98]";
+export const smallButton = "inline-flex min-h-11 items-center justify-center rounded-md border border-foreground bg-background px-3 text-[0.95rem] font-semibold disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-ring motion-safe:active:scale-[0.98]";
 export const textButton = "inline-flex min-h-11 shrink-0 items-center gap-2 text-left text-base font-semibold text-signature disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-ring";
 export const field = "w-full border-0 border-b border-foreground bg-transparent py-2 text-lg text-foreground outline-none placeholder:text-muted-foreground/75 focus:border-signature focus:shadow-[0_1px_0_var(--signature)]";
+/** The chosen one of a few, as a raised piece in a tray. */
+export const tray = "grid auto-cols-fr grid-flow-col rounded-md bg-muted p-[3px]";
+export const trayPiece = (on: boolean) => cn("min-h-11 rounded-[2px] px-1.5 text-base focus-visible:outline-2 focus-visible:outline-ring", on ? "bg-background font-semibold" : "text-muted-foreground");
 /** The chosen one of several words in a row, underlined as in a paper's menu. */
 export const choice = (on: boolean) => cn("inline-flex min-h-12 items-center text-base focus-visible:outline-2 focus-visible:outline-ring", on ? "font-semibold shadow-[inset_0_-3px_0_var(--foreground)]" : "text-muted-foreground");
