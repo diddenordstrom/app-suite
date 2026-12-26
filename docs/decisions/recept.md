@@ -51,6 +51,10 @@ Shopping lists stay in Kvitt, which has shared lists, ticking off offline and sp
 - Both apps sign in with the same provider, so the person is the same `sub` in both. Passed over: Kvitt as an OAuth server that Recept connects to, which would have asked each user for an approval between two apps they already trust.
 - A list is named after the week and grows while it is open. Dishes are marked as sent before the call and unmarked if it fails, so two phones can't send the same week twice.
 
+## Taking them along
+
+The export is a zip with a folder for each recipe, `recipe.json` in schema.org's form and the picture: how Nextcloud Cookbook keeps its own, so it can be put straight in there. Reviews, the days it was cooked and which step uses what have no place in that form and are under a key of their own.
+
 ## Not built
 
 - Demo mode and a place in the portfolio wait until the app has been used for a while, as with [Notis](notis.md).

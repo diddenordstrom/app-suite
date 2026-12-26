@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { lang, LANGS, setLang } from "@homelab/i18n";
 import type { Member, State } from "@/shared/api";
-import { type Connections, disconnect, getConnections, getInvite, newInvite, removeMember } from "../api";
+import { type Connections, disconnect, EXPORT_URL, getConnections, getInvite, newInvite, removeMember } from "../api";
 import { Back, Heading, inkButton, Page, textButton, Title } from "../components/Page";
 import { t } from "../i18n";
 import { act, problem, signOut, useStore } from "../store";
@@ -56,6 +56,12 @@ export function SettingsPage({ state }: { state: State }) {
           <p className="text-muted-foreground text-pretty">{t("settings.mcpText")}</p>
           <p className={address}>{mcp.url}</p>
           {mcp.connections.map((c) => <p key={c.clientId} className="flex items-center justify-between">{c.name}<button type="button" className={textButton} onClick={() => attempt(disconnect(c.clientId).then(getConnections).then(setMcp))}>{t("settings.mcpEnd")}</button></p>)}
+        </Section>
+      )}
+      {state.recipes.length > 0 && (
+        <Section title={t("settings.export")}>
+          <p className="text-muted-foreground text-pretty">{t("settings.exportText")}</p>
+          <a href={EXPORT_URL} download className={textButton}>{t("settings.exportButton")}</a>
         </Section>
       )}
       <Section title={t("settings.languageAndTheme")}>

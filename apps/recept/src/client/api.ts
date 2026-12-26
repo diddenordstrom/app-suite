@@ -40,6 +40,7 @@ export const removeMeal = (id: number) => send(`/meals/${id}`, { method: "DELETE
 export const getKvitt = async () => (await read<{ households: KvittHousehold[] }>("/kvitt")).households;
 export const sendToKvitt = (r: SendRequest) => read<{ sent: number }>("/kvitt", json("POST", r));
 
+export const EXPORT_URL = "/api/export";
 export const getInvite = async () => (await read<{ inviteUrl: string }>("/household")).inviteUrl;
 export const newInvite = async () => (await read<{ inviteUrl: string }>("/household/invite", { method: "POST" })).inviteUrl;
 export const removeMember = (id: number) => send(`/household/members/${id}`, { method: "DELETE" });

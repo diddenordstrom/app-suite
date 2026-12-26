@@ -1,7 +1,7 @@
 import type { Note, Person } from "../shared/api";
 import { lineOf } from "../shared/list";
 import { isPerson, tagName } from "../shared/tags";
-import type { ZipFile } from "./zip";
+import type { ZipFile } from "@homelab/server-kit";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const day = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

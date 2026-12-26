@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
-import { createAuth, createMcp, createOAuth, type AuthEnv } from "@homelab/server-kit";
+import { createAuth, createMcp, createOAuth, type AuthEnv, zipStream } from "@homelab/server-kit";
 import { type LinkInfo, MAX_GUEST_NAME, MAX_PICTURE_BYTES, type State } from "../shared/api";
 import { countTags } from "../shared/recipes";
 import { shoppingList } from "../shared/shopping";
@@ -9,6 +9,7 @@ import { today } from "../shared/week";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import { oauthClients, oauthCodes, oauthTokens, sessions, users } from "./db/schema";
+import { exportFiles } from "./export";
 import { createGuests } from "./guest";
 import { ApiError, bad } from "./http";
 import { readDay, readId, readNote, readObject, readRecipe, readReview, readServings, readText, readUrl } from "./input";
@@ -79,6 +80,12 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
     return c.json({ me: c.get("user").id, members: kitchen.membersOf(hid), recipes: kitchen.list(hid), meals: kitchen.mealsOf(hid), notes: kitchen.notesOf(hid), kvitt: kvitt.on && !c.get("guest") } satisfies State);
   });
 
+  authed.get("/export", (c) => {
+    const hid = c.get("hid");
+    return c.body(zipStream(exportFiles(kitchen.list(hid), kitchen.mealsOf(hid), kitchen.membersOf(hid), day(), (id) => kitchen.picture(hid, id))), 200, {
+      "content-type": "application/zip", "content-disposition": `attachment; filename="recept-${day()}.zip"`, "cache-control": "no-store",
+    });
+  });
   authed.post("/link", async (c) => {
     const url = readUrl((await body(c)).url, "url");
     if (!url) throw bad("url is required");

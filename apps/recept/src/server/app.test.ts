@@ -7,7 +7,7 @@ import { createDb, type Db } from "./db";
 import { oauthClients, oauthTokens, sessions, users } from "./db/schema";
 import { ApiError } from "./http";
 import type { Kvitt } from "./kvitt";
-import type { Get } from "./link";
+import { type Get, recipeIn } from "./link";
 import { serializeSigned } from "hono/utils/cookie";
 
 const SECRET = "s".repeat(32);
@@ -89,6 +89,26 @@ describe("recipes", () => {
     expect((await anna.state()).recipes[0]!.picture).not.toBeNull();
     fetchPage.mockResolvedValue({ url: "https://mat.example/", type: "text/html", data: Buffer.from("<p>Hej") });
     expect(await anna.call("POST", "/link", { url: "https://mat.example/" })).toMatchObject({ status: 424, body: { error: "no recipe" } });
+  });
+});
+
+describe("the export", () => {
+  it("has every recipe of the household and no other, in a form a cookbook reads back", async () => {
+    const id = await add(anna, { ...soup, title: "Soppa/../<b>", minutes: 75, sourceUrl: "https://mat.example/x" });
+    await add(anna, { ...soup, title: "soppab" });
+    await add(bo, { ...soup, title: "Hemlig" });
+    await anna.call("PUT", `/recipes/${id}/picture`, JPEG);
+    await anna.call("PUT", `/recipes/${id}/review`, { verdict: "again", comment: "Mer lime" });
+    await anna.call("POST", "/meals", { recipeId: id, date: "2026-12-01", servings: 4 });
+    const r = await app.request("/api/export", { headers: { cookie: anna.cookie } });
+    expect(r.headers.get("content-disposition")).toBe('attachment; filename="recept-2026-12-26.zip"');
+    const text = Buffer.from(await r.arrayBuffer()).toString("utf8");
+    expect([...new Set(text.match(/[\w ]+\/(?:recipe\.json|full\.jpg)/g))]).toEqual(["Soppab/recipe.json", "Soppab/full.jpg", "soppab 2/recipe.json"]);
+    expect(text).not.toContain("Hemlig");
+    const first = JSON.parse(text.slice(text.indexOf("{"), text.indexOf("\n}") + 2)) as Record<string, unknown>;
+    expect(first).toMatchObject({ "@type": "Recipe", totalTime: "PT1H15M", recipeYield: 4, recipeIngredient: ["2 dl grädde", "salt"], recipeInstructions: ["Hacka.", "Koka."], recept: { cookedOn: ["2026-12-01"], reviews: [{ by: "anna", verdict: "again", comment: "Mer lime" }] } });
+    expect(recipeIn(`<script type="application/ld+json">${JSON.stringify(first)}</script>`, "https://a.example/")).toMatchObject({ minutes: 75, servings: 4, steps: ["Hacka.", "Koka."] });
+    expect((await app.request("/api/export")).status).toBe(401);
   });
 });
 

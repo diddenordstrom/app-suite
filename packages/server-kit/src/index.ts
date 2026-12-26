@@ -7,3 +7,4 @@ export { createPush, pushTables, dailyDue, localNow, minutesBetween, parseTime, 
 export { createOAuth, oauthTables, validRedirectUri, OAUTH_SCOPE, type OAuth } from "./oauth";
 export { foldLine, icalStamp, icalText } from "./ical";
 export { createMcp, type McpTool } from "./mcp";
+export { zip, zipStream, type ZipFile } from "./zip";
