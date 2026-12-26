@@ -7,7 +7,7 @@ import { filterNotes, startsWord, tagUse } from "@/shared/search";
 import { isPerson, tagKey, tagName, tagsNotIn } from "@/shared/tags";
 import { daysBetween, localDay } from "@/shared/when";
 import { AllTags } from "../components/AllTags";
-import { BackIcon, BellIcon, CloseIcon, LinkIcon, MicIcon, SearchIcon } from "../components/icons";
+import { BackIcon, BellIcon, CloseIcon, LinkIcon, MicIcon, PenIcon, SearchIcon } from "../components/icons";
 import { Lead, personPath } from "../components/Lead";
 import { Thumbs } from "../components/Pictures";
 import { NewBar } from "../components/NewBar";
@@ -107,7 +107,12 @@ export function Heap() {
       )}
       {plain && <Due notes={reminders.filter((n) => n.remindAt! <= now)} />}
       {plain && lead && <Lead s={lead} />}
-      {plain && loaded && !toldToday && <Link to={`/lapp/ny?rost=1&tagg=${encodeURIComponent(DIARY)}`} className={cn(textButton, "min-h-13 justify-between border-b border-border font-semibold")}>{t("diary.start")}<MicIcon className="size-5" /></Link>}
+      {plain && loaded && !toldToday && (
+        <div className="flex border-b border-border">
+          <Link to={`/lapp/ny?rost=1&tagg=${encodeURIComponent(DIARY)}`} className={cn(textButton, "min-h-13 flex-1 justify-between font-semibold")}>{t("diary.start")}<MicIcon className="size-5" /></Link>
+          <Link to={`/lapp/ny?tagg=${encodeURIComponent(DIARY)}`} aria-label={t("diary.write")} title={t("diary.write")} className={cn(textButton, "-mr-3 ml-2 min-h-13 w-11 justify-center")}><PenIcon className="size-5" /></Link>
+        </div>
+      )}
       {tag && isPerson(tag) && <Link to={personPath(tag)} className={cn(textButton, "min-h-13 justify-between border-b border-border font-semibold")}>{t("heap.person", { name: tagName(tag) })}<BackIcon className="size-5 rotate-180" /></Link>}
       {tag && !isPerson(tag) && <button type="button" className={cn(textButton, "min-h-13 w-full border-b border-border text-muted-foreground")} onClick={() => setRenaming(true)}>{t("rename.open", { tag })}</button>}
       {renaming && tag && <RenameTag tag={tag} onClose={() => setRenaming(false)} onDone={(to) => show({ tag: to ?? "", search })} />}

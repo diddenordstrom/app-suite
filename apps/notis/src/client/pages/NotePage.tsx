@@ -62,6 +62,10 @@ function OpenNote({ id: given }: { id: string | null }) {
   const [asking, setAsking] = useState(false);
   const [pieces, setPieces] = useState<string[] | null>(null);
   const [tag] = useState(() => (given ? null : parseTag(params.get("tagg") ?? "")));
+  const diary = !!tag && tagKey(tag) === tagKey(DIARY);
+  const [question, setQuestion] = useState(0);
+  /** Left the microphone for the keyboard: what little it heard is not meant to be kept. */
+  const typing = useRef(false);
   const created = useRef(!!given);
   /** The note's text as last seen here: what an edit is made on. */
   const seen = useRef(given ? note!.text : "");
@@ -116,7 +120,9 @@ function OpenNote({ id: given }: { id: string | null }) {
     if (fresh && created.current && rules.ask) setAsking(true);
     else leave();
   };
-  const heard = (r: Recording | null, kept: boolean) => {
+  const heard = (r: Recording | null, finished: boolean) => {
+    const kept = finished && !typing.current;
+    typing.current = false;
     if (r) {
       const put = () => {
         // Typed text first: it is what the sound is added to.
@@ -141,6 +147,13 @@ function OpenNote({ id: given }: { id: string | null }) {
     const el = area.current;
     el?.focus({ preventScroll: true });
     if (at !== undefined) el?.setSelectionRange(at, at);
+  };
+  const writeInstead = () => {
+    typing.current = true;
+    spoken.current = false;
+    // The microphone lets go when its bar leaves the page.
+    setRecording(false);
+    write();
   };
   const apply = (e: Edit) => {
     flushSync(() => change(e.text));
@@ -184,14 +197,15 @@ function OpenNote({ id: given }: { id: string | null }) {
       </div>
 
       <div className={cn("-mx-6 mt-2 min-h-0 overflow-y-auto overscroll-contain px-6", speaking ? "max-h-1/2 shrink-0" : "flex-1")}>
-        {speaking ? <div className="rule-double pt-5" /> : list && !writing ? <ListEditor list={list} titled save={change} /> : (
+        {diary && <Questions at={question} next={() => setQuestion((question + 1) % QUESTIONS.length)} large={speaking} onWrite={speaking ? writeInstead : undefined} />}
+        {speaking ? !diary && <div className="rule-double pt-5" /> : list && !writing ? <ListEditor list={list} titled save={change} /> : (
           <div className={cn("rule-double font-display", size)}>
             {reading ? <Markdown text={text} heard={note ? marked({ text, tags: note.tags }, rules.listen).filter((p) => p.row === "open").map((p) => p.text).join("\n") : ""} onEdit={write} onTick={(at) => change(toggleBox(text, at))} /> : (
               // The field grows with its text: the hidden copy behind it sets the height.
               <label className="grid pt-4 *:[grid-area:1/1]">
                 <span className="sr-only">{t("note.text")}</span>
                 <span aria-hidden="true" className="invisible min-h-24 whitespace-pre-wrap wrap-break-word">{text + " "}</span>
-                <textarea ref={area} autoFocus={writing} value={text} maxLength={MAX_TEXT} placeholder={recording || state || note?.pictures.length ? "" : t(tag && tagKey(tag) === tagKey(DIARY) ? "note.diary" : "note.placeholder")}
+                <textarea ref={area} autoFocus={writing} value={text} maxLength={MAX_TEXT} placeholder={recording || state || note?.pictures.length ? "" : t("note.placeholder")}
                   onChange={(e) => change(e.target.value)} onFocus={() => setWriting(true)} onBlur={() => setWriting(false)}
                   onKeyDown={(e) => {
                     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.currentTarget.selectionStart !== e.currentTarget.selectionEnd) return;
@@ -206,7 +220,6 @@ function OpenNote({ id: given }: { id: string | null }) {
         )}
         {note && note.pictures.length > 0 && <Pictures note={note} />}
         <ErrorText>{problem}</ErrorText>
-        {recording && tag && tagKey(tag) === tagKey(DIARY) && <Questions />}
         {state && <p role="status" className="mt-1 font-display text-xl text-muted-foreground italic">{state}</p>}
 
         {story && <button type="button" className={cn(textButton, "mt-4 min-h-13 w-full border-t border-border font-semibold")} onClick={() => { markToTell(note!, story); seen.current = story; setText(story); }}>{t("todo.move", { list: t("tell.title") })}</button>}
@@ -231,7 +244,7 @@ function OpenNote({ id: given }: { id: string | null }) {
           <>
           {format && writing && <FormatRow area={() => area.current} apply={apply} />}
           <div className="flex gap-2.5 border-t border-foreground pt-3">
-            <BarButton label={t("note.speak")} onClick={() => setRecording(true)}><MicIcon className="size-6" /></BarButton>
+            <BarButton label={t("note.speak")} onClick={() => { typing.current = false; setRecording(true); }}><MicIcon className="size-6" /></BarButton>
             <label title={t("picture.add")} className={cn(barClass, "cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring")}>
               <PictureIcon className="size-6" /><span className="sr-only">{t("picture.add")}</span>
               <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; void addPictures(files); }} />
@@ -253,12 +266,15 @@ function OpenNote({ id: given }: { id: string | null }) {
 
 const QUESTIONS = ["diary.q1", "diary.q2", "diary.q3", "diary.q4", "diary.q5", "diary.q6"] as const;
 /** Something to begin with, or to go on from when it gets quiet. None needs an answer. */
-function Questions() {
-  const [i, setI] = useState(0);
+function Questions({ at, next, large, onWrite }: { at: number; next: () => void; large: boolean; onWrite?: () => void }) {
   return (
-    <div>
-      <p aria-live="polite" className="font-display text-3xl leading-10 text-balance">{t(QUESTIONS[i])}</p>
-      <button type="button" className={cn(textButton, "mt-2 text-muted-foreground")} onClick={() => setI((i + 1) % QUESTIONS.length)}>{t("diary.next")}</button>
+    <div className={cn(large ? "rule-double pt-5" : "pb-2")}>
+      <p aria-live="polite" className={cn("font-display text-balance", large ? "text-3xl leading-10" : "text-xl leading-7 text-muted-foreground")}>{t(QUESTIONS[at])}</p>
+      <div className={cn("flex flex-wrap gap-x-7", large && "mt-2")}>
+        {/* A tap leaves the keyboard up for whoever is writing. */}
+        <button type="button" className={cn(textButton, "text-muted-foreground")} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={next}>{t("diary.next")}</button>
+        {onWrite && <button type="button" className={textButton} onClick={onWrite}>{t("talk.instead")}</button>}
+      </div>
     </div>
   );
 }

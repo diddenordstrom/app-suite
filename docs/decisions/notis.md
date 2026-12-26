@@ -3,7 +3,7 @@ title: Notis: one heap of notes, sorted by date, tags, search and links
 summary: Why Notis has no folders, one view for writing, speaking and editing, rules the user can see for tags and links, people to keep in touch with, speech to text in its own memory-limited container, Markdown and pictures, the MCP connection, and what is not built yet
 type: decision
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Notis
@@ -50,7 +50,7 @@ The rules are the user's, on their own page, and run the same on the phone and o
 
 ## The diary
 
-A diary is notes with `#dagbok`, not a mode of its own. A push can ask for "dagens lapp" at a time the user picks, off from the start, and is silent on days that already have one. It opens a new note with the tag set and one question. The heap has a row, "Prata av dig om dagen", until something is said that day; it starts recording and shows one question at a time to begin from, with another a tap away. No moods, templates or streaks: they make it homework, and a broken streak is a reason to stop.
+A diary is notes with `#dagbok`, not a mode of its own. A push can ask for "dagens lapp" at a time the user picks, off from the start, and is silent on days that already have one. It opens a new note with the tag set and one question. The heap has a row, "Prata av dig om dagen", until something is said that day; it starts recording and shows one question at a time to begin from, with another a tap away. Writing is as near: a pen on the same row, which never asks for the microphone, and "Skriv i stället" while it records, which throws away what was recorded (it can be taken back) and keeps the question above the field. No moods, templates or streaks: they make it homework, and a broken streak is a reason to stop.
 
 ## The phone's calendar
 

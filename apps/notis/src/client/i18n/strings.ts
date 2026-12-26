@@ -267,6 +267,7 @@ export const en = {
   "tags.dropped": "{tag} is removed",
   "calendar.title": "Put in the calendar",
   "diary.start": "Talk about your day",
+  "diary.write": "Write about your day",
   "diary.next": "Another question",
   "diary.q1": "What do you want to remember of today?",
   "diary.q2": "Who did you meet, and what did you talk about?",
@@ -362,7 +363,6 @@ export const en = {
   "settings.diaryTime": "Time for today's note",
   "settings.push": "Notifications",
   "settings.pushText": "Needed on each device that should get the nudge, today's note and reminders.",
-  "note.diary": "What do you want to remember of today?",
 };
 
 export const sv: Record<keyof typeof en, string> = {
@@ -633,6 +633,7 @@ export const sv: Record<keyof typeof en, string> = {
   "tags.dropped": "{tag} är borttagen",
   "calendar.title": "Lägg in i kalendern",
   "diary.start": "Prata av dig om dagen",
+  "diary.write": "Skriv om dagen",
   "diary.next": "En annan fråga",
   "diary.q1": "Vad vill du minnas av i dag?",
   "diary.q2": "Vem träffade du, och vad pratade ni om?",
@@ -728,5 +729,4 @@ export const sv: Record<keyof typeof en, string> = {
   "settings.diaryTime": "Tid för dagens lapp",
   "settings.push": "Notiser",
   "settings.pushText": "Behövs på varje enhet som ska få knuffen, dagens lapp och påminnelser.",
-  "note.diary": "Vad vill du minnas av i dag?",
 };
