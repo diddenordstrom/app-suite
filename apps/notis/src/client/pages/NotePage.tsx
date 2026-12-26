@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { marked } from "@/shared/rows";
 import { TELL, DIARY, MAX_TEXT } from "@/shared/api";
+import { anotherQuestion, QUESTIONS, questionOf } from "@/shared/diary";
 import { lineOf, parseList } from "@/shared/list";
 import { continueList, type Edit, toggleBox } from "@/shared/markdown";
 import { mergeText } from "@/shared/rules";
@@ -18,8 +19,9 @@ import { Pictures } from "../components/Pictures";
 import { IconAction, inkButton, Page, proseField, textButton, Title } from "../components/Page";
 import { RecordBar } from "../components/RecordBar";
 import { useKeyboard } from "../components/useKeyboard";
+import { localDay } from "@/shared/when";
 import { dayLabel } from "../format";
-import { t, tn } from "../i18n";
+import { lang, t, tn } from "../i18n";
 import { shrink } from "../pictures";
 import { markToTell, storyIn } from "../lists";
 import type { Recording } from "../recorder";
@@ -63,9 +65,11 @@ function OpenNote({ id: given }: { id: string | null }) {
   const [pieces, setPieces] = useState<string[] | null>(null);
   const [tag] = useState(() => (given ? null : parseTag(params.get("tagg") ?? "")));
   const diary = !!tag && tagKey(tag) === tagKey(DIARY);
-  const [question, setQuestion] = useState(0);
+  const [question, setQuestion] = useState(() => questionOf(localDay(Date.now())));
   /** Left the microphone for the keyboard: what little it heard is not meant to be kept. */
   const typing = useRef(false);
+  /** The diary has its tag already, and is not to end in a form. */
+  const ask = rules.ask && !diary;
   const created = useRef(!!given);
   /** The note's text as last seen here: what an edit is made on. */
   const seen = useRef(given ? note!.text : "");
@@ -117,7 +121,7 @@ function OpenNote({ id: given }: { id: string | null }) {
   const done = () => {
     const fresh = !given;
     save();
-    if (fresh && created.current && rules.ask) setAsking(true);
+    if (fresh && created.current && ask) setAsking(true);
     else leave();
   };
   const heard = (r: Recording | null, finished: boolean) => {
@@ -137,7 +141,7 @@ function OpenNote({ id: given }: { id: string | null }) {
     if (!spoken.current) return;
     // Came here to speak: saying it was the whole errand.
     spoken.current = false;
-    if (!r || !kept) { if (!latest.current.trim() && !kept) leave(); } else if (rules.ask) setAsking(true); else leave();
+    if (!r || !kept) { if (!latest.current.trim() && !kept) leave(); } else if (ask) setAsking(true); else leave();
   };
   const change = (next: string) => { setText(next); if (!created.current) saveDraft(next); };
   const list = parseList(text);
@@ -197,7 +201,7 @@ function OpenNote({ id: given }: { id: string | null }) {
       </div>
 
       <div className={cn("-mx-6 mt-2 min-h-0 overflow-y-auto overscroll-contain px-6", speaking ? "max-h-1/2 shrink-0" : "flex-1")}>
-        {diary && <Questions at={question} next={() => setQuestion((question + 1) % QUESTIONS.length)} large={speaking} onWrite={speaking ? writeInstead : undefined} />}
+        {diary && <Questions at={question} next={() => setQuestion(anotherQuestion(question))} large={speaking} onWrite={speaking ? writeInstead : undefined} />}
         {speaking ? !diary && <div className="rule-double pt-5" /> : list && !writing ? <ListEditor list={list} titled save={change} /> : (
           <div className={cn("rule-double font-display", size)}>
             {reading ? <Markdown text={text} heard={note ? marked({ text, tags: note.tags }, rules.listen).filter((p) => p.row === "open").map((p) => p.text).join("\n") : ""} onEdit={write} onTick={(at) => change(toggleBox(text, at))} /> : (
@@ -264,12 +268,11 @@ function OpenNote({ id: given }: { id: string | null }) {
   );
 }
 
-const QUESTIONS = ["diary.q1", "diary.q2", "diary.q3", "diary.q4", "diary.q5", "diary.q6"] as const;
 /** Something to begin with, or to go on from when it gets quiet. None needs an answer. */
 function Questions({ at, next, large, onWrite }: { at: number; next: () => void; large: boolean; onWrite?: () => void }) {
   return (
     <div className={cn(large ? "rule-double pt-5" : "pb-2")}>
-      <p aria-live="polite" className={cn("font-display text-balance", large ? "text-3xl leading-10" : "text-xl leading-7 text-muted-foreground")}>{t(QUESTIONS[at])}</p>
+      <p aria-live="polite" className={cn("font-display text-balance", large ? "text-3xl leading-10" : "text-xl leading-7 text-muted-foreground")}>{QUESTIONS[at][lang]}</p>
       <div className={cn("flex flex-wrap gap-x-7", large && "mt-2")}>
         {/* A tap leaves the keyboard up for whoever is writing. */}
         <button type="button" className={cn(textButton, "text-muted-foreground")} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={next}>{t("diary.next")}</button>

@@ -14,7 +14,7 @@ An app for remembering things about people and everyday life, and for ideas: say
 
 - **One heap, no folders.** Everything lies in one place and is found by date, tag, search and links. `@` is a person, `#` is everything else.
 - **One view for a note.** New or old, typed or spoken, read or changed: the same page ([`NotePage.tsx`](../../apps/notis/src/client/pages/NotePage.tsx)). A recording is only a way of adding text; it goes last in the note, also in one that is being typed in, and becomes rows on a list.
-- **A question when a new note is saved.** A sheet shows the tags and links the rules set and those they only suggest. It can be turned off. Leaving a note any other way saves it without asking.
+- **A question when a new note is saved.** A sheet shows the tags and links the rules set and those they only suggest. It can be turned off, and never comes for the diary. Leaving a note any other way saves it without asking.
 - **Newsprint, not Skymning's paper and lavender.** No cards or shadows; type, hairlines and one plum ink, in the app's own `tokens.css`.
 
 ## Text and pictures
@@ -50,7 +50,7 @@ The rules are the user's, on their own page, and run the same on the phone and o
 
 ## The diary
 
-A diary is notes with `#dagbok`, not a mode of its own. A push can ask for "dagens lapp" at a time the user picks, off from the start, and is silent on days that already have one. It opens a new note with the tag set and one question. The heap has a row, "Prata av dig om dagen", until something is said that day; it starts recording and shows one question at a time to begin from, with another a tap away. Writing is as near: a pen on the same row, which never asks for the microphone, and "Skriv i stället" while it records, which throws away what was recorded (it can be taken back) and keeps the question above the field. No moods, templates or streaks: they make it homework, and a broken streak is a reason to stop.
+A diary is notes with `#dagbok`, not a mode of its own. A push can ask for "dagens lapp" at a time the user picks, off from the start, and is silent on days that already have one. It opens a new note with the tag set and one question. The heap has a row, "Prata av dig om dagen", until something is said that day; it starts recording and shows one question at a time to begin from, with another a tap away. Writing is as near: a pen on the same row, which never asks for the microphone, and "Skriv i stället" while it records, which throws away what was recorded (it can be taken back) and keeps the question above the field. Each day has its own question, the same in the push and on the page, from a list of nineteen in [`diary.ts`](../../apps/notis/src/shared/diary.ts), mostly about oneself: the same first question every day stops being read. One and not three, since three every day is a form. "Var hör den hemma?" is not asked after a diary note, so that it takes a minute and ends there. No moods, templates or streaks: they make it homework, and a broken streak is a reason to stop.
 
 ## The phone's calendar
 

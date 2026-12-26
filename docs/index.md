@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-26 · decision · Notis: a question for each day ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Notis: the diary can be written too ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: a lock with Face ID ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: the heap as lines, by time ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-25 · decision · Notis: things to talk about ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: say what is to be done ([log/2026-12.md](log/2026-12.md))
 - 2026-12-25 · decision · Notis: a tab for lists, and projects that are tags ([log/2026-12.md](log/2026-12.md))
-- 2026-12-25 · decision · Notis: talk for five minutes, and find what concerns each person ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
