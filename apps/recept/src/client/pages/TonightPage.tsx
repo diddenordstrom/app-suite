@@ -3,7 +3,8 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import type { Meal, Recipe, State } from "@/shared/api";
 import { easyDishes, lunchDays, nextFree } from "@/shared/planning";
 import { cooked } from "@/shared/recipes";
-import { nextStart, PERIOD_DAYS, toThaw } from "@/shared/trips";
+import { toThaw } from "@/shared/keeping";
+import { nextStart, PERIOD_DAYS } from "@/shared/trips";
 import { addDays, daysBetween, today } from "@/shared/week";
 import { addMeal, changeMeal, pictureUrl, setNote, setThawed } from "../api";
 import { NextIcon } from "../components/icons";
@@ -36,7 +37,7 @@ export function TonightPage({ state }: { state: State }) {
       {tonight.map(({ meal, recipe }, n) => <Dinner key={meal.id} meal={meal} recipe={recipe} state={state} first={n === 0} />)}
       {note && <header className="mt-5 space-y-1.5"><p className="text-muted-foreground">{upper(dayName(now))}</p><Title>{t(`note.${note.kind}`)}</Title></header>}
       {!tonight.length && !note && <OpenEvening state={state} />}
-      {next.map(({ meal, recipe }) => { const things = toThaw(meal, recipe, state.periods); return things.length > 0 && <Thaw key={meal.id} meal={meal} text={inWords(things)} title={recipe.title} />; })}
+      {next.map(({ meal, recipe }) => { const things = toThaw(meal, recipe, state.prefs.frozen); return things.length > 0 && <Thaw key={meal.id} meal={meal} text={inWords(things)} title={recipe.title} />; })}
       {next.length > 0 && (
         <section className="mt-6">
           <Heading>{t("tonight.tomorrow")}</Heading>
@@ -138,7 +139,7 @@ export function TiredPage({ state }: { state: State }) {
   const tonight = state.meals.filter((m) => m.date === now), first = tonight[0];
   if (!first && !busy) return <Navigate to="/" replace />;
   const to = nextFree(state.meals, state.notes, now), dish = state.recipes.find((r) => r.id === first?.recipeId);
-  const waits = first && toThaw(first, dish, state.periods).length > 0 && daysBetween(now, to) > 2;
+  const waits = first && toThaw(first, dish, state.prefs.frozen).length > 0 && daysBetween(now, to) > 2;
   const instead = async (what?: () => Promise<unknown>, path = "/") => {
     setBusy(true); setError(null);
     try {

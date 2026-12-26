@@ -41,15 +41,16 @@ Passed over: choosing on a list of all the dishes at once, and drawings for dish
 
 ## Two shops
 
-- **The big one** before the fortnight has the first week whole and what keeps for the second. Meat for the second week is a part of its own, straight in the freezer, with a bag for each dish. **The small one**, on the Saturday between, has that day's dinner and the second week's fresh things. A dish put in after the big one is bought whole at the small one.
-- **How a thing keeps is told by its name**, from word lists (`shared/trips.ts`). What isn't known is taken to keep. A household can't correct it yet.
+- **The big one** before the fortnight has the first week whole and what keeps for the second. Frozen things are a part of their own, with a bag for each dish. **The small one**, on the Saturday between, has that day's dinner and the second week's fresh things, chilled meat too. A dish put in after the big one is bought whole at the small one.
+- **How a thing keeps is told by its name**, from word lists (`shared/keeping.ts`). What isn't known is taken to keep.
+- **Frozen or fresh:** the word in the ingredient decides ("fryst kyckling", "färsk lax"). When there is none, a setting for each of chicken, mince, other meat, bacon and sausage, fish, and shellfish says what the household usually buys. At first all meat for the second week was taken to be frozen and all for the first fresh, whatever one bought. On a list that goes to ICA or Kvitt, what is taken to be frozen says so.
 - **Staples** (salt, flour, butter) are not bought for recipes. One tap says that one is out, and it is on the list until a list is sent.
 - **A list that was thrown away can be sent again.** The apps on the other side don't say that a list is gone, so it is a button and not something Recept finds out.
 - Without a planned fortnight there is one list for everything, as before.
 
 ## The freezer
 
-The evening before a dish from a planned second week, "take out 500 g nötfärs" stands on the first page, and comes as a notification to those who have asked for it, at a time of their own (19:00 from the start). Only when something has to thaw, only once, and not when somebody has ticked it. It is counted from the plan; there is no stock to keep.
+The evening before a dish with something frozen, planned by the fortnight or by hand, "take out 500 g nötfärs" stands on the first page, and comes as a notification to those who have asked for it, at a time of their own (19:00 from the start). Only when something has to thaw, only once, and not when somebody has ticked it. Meat and fish always count; vegetables, bread and prawns, which often go in as they are, only when the recipe speaks of them as thawed. It is counted from the plan; there is no stock to keep.
 
 ## The look
 

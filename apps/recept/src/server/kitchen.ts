@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import type { AuthUser } from "@homelab/server-kit";
 import { storedTags } from "../shared/tags";
-import { FIRST_PREFS } from "../shared/staples";
+import { withDefaults } from "../shared/staples";
 import type { DayNote, Meal, Member, NoteKind, Prefs, Recipe, RecipeInput, Verdict } from "../shared/api";
 import type { Db } from "./db";
 import { dayNotes, households, meals, members, periods, pictures, recipes, reviews, users } from "./db/schema";
@@ -172,7 +172,7 @@ export function createKitchen(db: Db) {
       for (const m of dishes) if (!taken.has(m.date)) plan(hid, { ...m, sent: false });
     });
   }
-  const prefsOf = (hid: number): Prefs => db.select({ prefs: households.prefs }).from(households).where(eq(households.id, hid)).get()?.prefs ?? FIRST_PREFS;
+  const prefsOf = (hid: number): Prefs => withDefaults(db.select({ prefs: households.prefs }).from(households).where(eq(households.id, hid)).get()?.prefs);
   const setPrefs = (hid: number, to: (old: Prefs) => Prefs): void => { db.transaction(() => { db.update(households).set({ prefs: to(prefsOf(hid)) }).where(eq(households.id, hid)).run(); }); };
   const notesOf = (hid: number): DayNote[] => db.select({ date: dayNotes.date, kind: dayNotes.kind }).from(dayNotes).where(eq(dayNotes.householdId, hid)).orderBy(dayNotes.date).all();
   function setNote(hid: number, date: string, kind: NoteKind | null): void {

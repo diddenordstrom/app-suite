@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { KvittHousehold, State, Trip } from "@/shared/api";
-import { type Good, goodsFor, type Shelf } from "@/shared/shopping";
+import { type Good, goodsFor, listName, type Shelf } from "@/shared/shopping";
 import { nextStart, periodAt, REFILL_DAY, sentParts, takes } from "@/shared/trips";
 import { addDays, isDay, today, weekNumber } from "@/shared/week";
 import { ApiError, buyAgain, getKvitt, sendToIca, sendToKvitt } from "../api";
@@ -36,7 +36,7 @@ export function ShopPage({ state }: { state: State }) {
 function Shop({ state, start, trip }: { state: State; start: string; trip: Trip }) {
   const navigate = useNavigate(), now = today(), { staples } = state.prefs;
   const parts = useMemo(() => takes(state.meals, start, trip, now), [state.meals, start, trip, now]);
-  const goods = useMemo(() => goodsFor(parts, state.recipes, staples), [parts, state.recipes, staples]);
+  const goods = useMemo(() => goodsFor(parts, state.recipes, state.prefs), [parts, state.recipes, state.prefs]);
   const onList = sentParts(state.meals, start, trip, now), out = staples.filter((s) => s.out);
   const shopDay = trip === "refill" ? addDays(start, REFILL_DAY) : addDays(start, -1);
   const KEPT = `recept:hemma:${start}:${trip}`;
@@ -83,7 +83,7 @@ function Shop({ state, start, trip }: { state: State; start: string; trip: Trip 
       setBusy(false);
     }
   };
-  const copy = () => { navigator.clipboard.writeText(buy.map((g) => `${upper(g.name)}${g.amount && ` ${g.amount}`}`).join("\n")).then(() => setCopied(true), () => setError(t("error.generic"))); };
+  const copy = () => { navigator.clipboard.writeText(buy.map((g) => `${upper(listName(g))}${g.amount && ` ${g.amount}`}`).join("\n")).then(() => setCopied(true), () => setError(t("error.generic"))); };
 
   const line = (g: Good) => {
     const got = atHome(g);

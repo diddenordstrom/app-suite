@@ -3,9 +3,13 @@ import { shopName } from "./amounts";
 
 const from = (names: string[], easy: boolean): Staple[] => names.map((name) => ({ name, easy, out: false }));
 export const FIRST_PREFS: Prefs = {
+  frozen: { chicken: true, mince: false, meat: false, cured: false, fish: true, seafood: true },
   people: 2, lunches: true,
   staples: [...from(["salt", "svartpeppar", "vetemjöl", "smör", "olja", "socker", "ris", "soja", "buljong"], false), ...from(["bröd", "ost", "ägg", "mjölk", "bakpulver", "sylt"], true)],
 };
+
+/** What is stored may be from before a setting was there. */
+export const withDefaults = (p: Partial<Prefs> | null | undefined): Prefs => ({ ...FIRST_PREFS, ...p, frozen: { ...FIRST_PREFS.frozen, ...p?.frozen } });
 
 /** Other words for the same thing in recipes. */
 const ALSO: Record<string, string[]> = {

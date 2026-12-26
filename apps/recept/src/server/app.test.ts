@@ -351,6 +351,7 @@ describe("two weeks", () => {
   beforeEach(async () => {
     const id = await add(anna, stew);
     expect((await anna.call("POST", "/periods", { start: START, meals: [{ recipeId: id, date: "2026-12-28", servings: 4 }, { recipeId: id, date: "2027-01-05", servings: 2 }] })).status).toBe(200);
+    await anna.call("PUT", "/prefs", { people: 2, lunches: true, frozen: { mince: true } });
     [early, late] = (await anna.state()).meals.map((m) => m.id) as [number, number];
   });
 
@@ -364,8 +365,8 @@ describe("two weeks", () => {
   });
   it("are bought in two trips, each once, and again when a list was thrown away", async () => {
     expect((await trip(anna, { trip: "first", mealIds: [early] })).status).toBe(409);
-    expect((await trip(anna, { trip: "first", mealIds: [early, late] })).body).toEqual({ sent: 3 });
-    expect(icaSend.mock.lastCall![2].map((g) => g.text)).toEqual(["Nötfärs 500 g", "Grädde 2 dl", "Nötfärs 250 g"]);
+    expect((await trip(anna, { trip: "first", mealIds: [early, late] })).body).toEqual({ sent: 2 });
+    expect(icaSend.mock.lastCall![2].map((g) => g.text)).toEqual(["Nötfärs (fryst) 750 g", "Grädde 2 dl"]);
     expect((await anna.state()).meals.map((m) => [m.sent, m.freshSent])).toEqual([[true, true], [true, false]]);
     expect((await trip(anna, { trip: "first", mealIds: [early, late] })).status).toBe(409);
     expect((await trip(anna, { trip: "refill", mealIds: [late] })).body).toEqual({ sent: 1 });
@@ -393,7 +394,7 @@ describe("two weeks", () => {
     expect((await anna.state()).meals[0]).toMatchObject({ date: "2026-12-28", servings: 6 });
     expect([(await anna.call("PATCH", `/meals/${early}`, {})).status, (await anna.call("PATCH", `/meals/${early}`, { servings: 0 })).status]).toEqual([400, 400]);
     await anna.call("PUT", "/prefs", { people: 3, lunches: false });
-    expect((await anna.state()).prefs).toMatchObject({ people: 3, lunches: false });
+    expect((await anna.state()).prefs).toMatchObject({ people: 3, lunches: false, frozen: { mince: true, chicken: true, meat: false } });
     expect((await anna.call("PUT", "/prefs", { people: 0 })).status).toBe(400);
   });
 
@@ -414,11 +415,16 @@ describe("two weeks", () => {
       expect((await anna.call("GET", "/reminder")).body).toEqual({ time: "20:30" });
       expect((await anna.call("PUT", "/reminder", { time: "25:00" })).status).toBe(400);
     });
-    it("says nothing when it is done, nor for the first week", async () => {
+    it("says it for the first week too, and not when it is done", async () => {
+      expect(await evening("2026-12-27T18:00:00Z")).toEqual([[anna.id, "Ta fram 500 g nötfärs"]]);
+      sendTo.mockClear();
       await anna.call("PUT", `/meals/${late}/thawed`, { done: true });
       expect((await bo.call("PUT", `/meals/${late}/thawed`, { done: false })).status).toBe(404);
       expect(await evening("2027-01-04T18:00:00Z")).toEqual([]);
-      expect(await evening("2026-12-27T18:00:00Z")).toEqual([]);
+    });
+    it("says nothing about what is bought fresh", async () => {
+      await anna.call("PUT", "/prefs", { people: 2, lunches: true, frozen: { mince: false } });
+      expect(await evening("2027-01-04T18:00:00Z")).toEqual([]);
     });
   });
 });

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { State } from "@/shared/api";
+import { toThaw } from "@/shared/keeping";
 import { isTreatDay } from "@/shared/planning";
-import { nextStart, PERIOD_DAYS, periodAt, periodDays, takes, toThaw } from "@/shared/trips";
+import { nextStart, PERIOD_DAYS, periodAt, periodDays, takes } from "@/shared/trips";
 import { addDays, isDay, today } from "@/shared/week";
 import { setNote } from "../api";
 import { BackIcon, NextIcon } from "../components/icons";
@@ -27,7 +28,7 @@ export function WeekPage({ state }: { state: State }) {
     const meals = state.meals.filter((m) => m.date === day), note = meals.length ? undefined : state.notes.find((n) => n.date === day), past = day < now;
     return (
       <DayRow key={day} day={day} now={day === now}>
-        {meals.map((m) => { const r = state.recipes.find((x) => x.id === m.recipeId); return r && <MealRow key={m.id} meal={m} recipe={r} state={state} fixed={past} note={!past && [toThaw(m, r, state.periods).length > 0 && !m.thawed && t("week.frozen"), m.sent && t("week.sent")].filter(Boolean).join(", ")} />; })}
+        {meals.map((m) => { const r = state.recipes.find((x) => x.id === m.recipeId); return r && <MealRow key={m.id} meal={m} recipe={r} state={state} fixed={past} note={!past && [toThaw(m, r, state.prefs.frozen).length > 0 && !m.thawed && t("week.frozen"), m.sent && t("week.sent")].filter(Boolean).join(", ")} />; })}
         {note && <DayText action={<button type="button" className={textButton} onClick={() => clear(day)}>{t("meal.change")}</button>}>{t(`note.${note.kind}`)}</DayText>}
         {!meals.length && !note && <DayText action={!past && <Link to={`/veckan/${day}`} className={textButton}>{t("week.choose")}</Link>}>{past ? t("week.nothing") : isTreatDay(day) ? t("week.empty") : t("week.easy")}</DayText>}
       </DayRow>
