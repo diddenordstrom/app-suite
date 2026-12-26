@@ -1,0 +1,65 @@
+import { blob, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { authTables, oauthTables } from "@homelab/server-kit";
+import type { Ingredient, Verdict } from "../../shared/api";
+
+export const { users, sessions } = authTables();
+export const { oauthClients, oauthCodes, oauthTokens } = oauthTables(users);
+
+/** Recipes and weeks belong to a household; every account gets one of its own and can join another's. */
+export const households = sqliteTable("households", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  /** The secret in the household's link. Whoever has it gets in, with or without an account (guest.ts). */
+  inviteCode: text("invite_code").notNull().unique(),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const members = sqliteTable("members", {
+  userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  householdId: integer("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),
+  /** Came in by the link, without an account. */
+  guest: integer("guest", { mode: "boolean" }).notNull().default(false),
+  joinedAt: integer("joined_at").notNull(),
+}, (t) => [index("members_household").on(t.householdId)]);
+
+export const recipes = sqliteTable("recipes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  householdId: integer("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  minutes: integer("minutes"),
+  servings: integer("servings").notNull(),
+  tags: text("tags", { mode: "json" }).$type<string[]>().notNull(),
+  ingredients: text("ingredients", { mode: "json" }).$type<Ingredient[]>().notNull(),
+  steps: text("steps", { mode: "json" }).$type<string[]>().notNull(),
+  source: text("source").notNull().default(""),
+  sourceUrl: text("source_url"),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, (t) => [index("recipes_household").on(t.householdId)]);
+
+/** In the database, so one file is everything and the nightly backup has it. */
+export const pictures = sqliteTable("pictures", {
+  recipeId: integer("recipe_id").primaryKey().references(() => recipes.id, { onDelete: "cascade" }),
+  mime: text("mime").notNull(),
+  data: blob("data", { mode: "buffer" }).notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
+/** What each person thinks of a dish now; one row per person, not a history. */
+export const reviews = sqliteTable("reviews", {
+  recipeId: integer("recipe_id").notNull().references(() => recipes.id, { onDelete: "cascade" }),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  verdict: text("verdict").$type<Verdict>(),
+  comment: text("comment").notNull().default(""),
+  updatedAt: integer("updated_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.recipeId, t.userId] })]);
+
+/** A dish on a day, both the plan and the memory of what was cooked. */
+export const meals = sqliteTable("meals", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  householdId: integer("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),
+  recipeId: integer("recipe_id").notNull().references(() => recipes.id, { onDelete: "cascade" }),
+  date: text("date").notNull(),
+  servings: integer("servings").notNull(),
+  /** When its things went to Kvitt, or it was put in as already cooked. */
+  sentAt: integer("sent_at"),
+}, (t) => [index("meals_household_date").on(t.householdId, t.date)]);

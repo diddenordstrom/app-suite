@@ -1,6 +1,6 @@
 # app-suite
 
-npm-workspaces monorepo of small self-hosted apps (`apps/fartlek`, `kvitt`, `etapp`, `portfolio`, `brygga`, `garden` (Autarki), `notis`) sharing `packages/ui`, `packages/i18n` and `packages/server-kit`.
+npm-workspaces monorepo of small self-hosted apps (`apps/fartlek`, `kvitt`, `etapp`, `portfolio`, `brygga`, `garden` (Autarki), `notis`, `recept`) sharing `packages/ui`, `packages/i18n` and `packages/server-kit`.
 
 - Layout, dev ports, shipping and deploy: [README.md](README.md).
 - Conventions and how to add an app (sign-in, demo mode, push): [CONTRIBUTING.md](CONTRIBUTING.md).

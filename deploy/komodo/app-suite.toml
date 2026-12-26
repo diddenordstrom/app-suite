@@ -66,6 +66,12 @@ PIL_SESSION_SECRET=[[PIL_SESSION_SECRET]]
 NOTIS_OIDC_CLIENT_ID=[[NOTIS_OIDC_CLIENT_ID]]
 NOTIS_OIDC_CLIENT_SECRET=[[NOTIS_OIDC_CLIENT_SECRET]]
 NOTIS_SESSION_SECRET=[[NOTIS_SESSION_SECRET]]
+
+RECEPT_OIDC_CLIENT_ID=[[RECEPT_OIDC_CLIENT_ID]]
+RECEPT_OIDC_CLIENT_SECRET=[[RECEPT_OIDC_CLIENT_SECRET]]
+RECEPT_SESSION_SECRET=[[RECEPT_SESSION_SECRET]]
+# Shared by Recept and Kvitt, so the week's shopping can go from one to the other.
+RECEPT_KVITT_KEY=[[RECEPT_KVITT_KEY]]
 """
 
 # Images built by Komodo on marvin instead of GitHub Actions: run the procedure "release" (or point a
@@ -176,6 +182,18 @@ image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
 webhook_enabled = false # only the release procedure builds
 
 [[build]]
+name = "recept"
+description = "ghcr.io/diddenordstrom/recept, built from the root Dockerfile"
+[build.config]
+builder = "marvin"
+git_account = "diddenordstrom"
+repo = "diddenordstrom/app-suite"
+branch = "main"
+build_args = "APP=recept"
+image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
+webhook_enabled = false # only the release procedure builds
+
+[[build]]
 name = "transcribe"
 description = "ghcr.io/diddenordstrom/transcribe, Notis' speech to text, built from services/transcribe"
 [build.config]
@@ -222,6 +240,10 @@ executions = [{ execution.type = "RunBuild", execution.params.build = "pil", ena
 [[procedure.config.stage]]
 name = "Build notis"
 executions = [{ execution.type = "RunBuild", execution.params.build = "notis", enabled = true }]
+
+[[procedure.config.stage]]
+name = "Build recept"
+executions = [{ execution.type = "RunBuild", execution.params.build = "recept", enabled = true }]
 
 [[procedure.config.stage]]
 name = "Build transcribe"

@@ -1,0 +1,53 @@
+---
+title: Recept, a household's cookbook without an algorithm
+summary: Why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
+type: decision
+status: accepted
+updated: 2026-12-26
+---
+
+# Recept, a household's cookbook without an algorithm
+
+## Decision
+
+A small app for not getting stuck in the same ten dishes: recipes with tags and reviews, a week, and its shopping.
+
+- **No suggestion engine.** The list is sorted by when a dish was last on the table, never cooked before that, and tags narrow it down. "A quick soup we haven't had in a long time" is two taps. A mix of safe, old and new dishes was proposed and dropped: a planner that has to be tuned is what this app should not become.
+- **The plan is the memory.** A dish on a day is one row (`meals`). When the day has passed it counts as cooked; if it wasn't, it is taken off the week. "Lagade den i dag" is the same row, put in as shopped for. There is no separate log to keep.
+- **A review is three words and a comment**: again, ok, not again. One per person, what they think now, not a history. "Not again" hides a dish unless somebody else in the household would gladly have it; it can always be shown.
+- **Recipes belong to a household**, like the week. Every account gets one of its own and can join another's by its link; the only account in a household brings its recipes along.
+- **`#snabb` follows from the time** (30 minutes or less) and is never stored when the time is known. A tag's colour is worked out from its name, so it is the same on every phone; with many tags some share one, and the name is always shown.
+- **Steps can be ticked off**, remembered on the phone for the day, and the screen stays lit while the app is open: it is used on a worktop with wet hands.
+- **Three views of a recipe:** ingredients, method, and both, where each step has its own ingredients above it. Both is only offered when it is known which step uses what.
+
+## The link
+
+Whoever has the household's link gets in without an account. Recipes aren't sensitive, and a sign-in is what would keep the others in a home from using the app.
+
+- They write a name, so that reviews have a person behind them. The same name is the same person, so a new phone or a new link gives back what they had. Anyone with the link could therefore write as someone else in the household, which is accepted.
+- A signed cookie holds who they are and the link they came by. Changing the link is what puts everyone who used the old one out; it never happens by itself, not when somebody leaves either.
+- A guest can do everything with recipes and weeks. An account is needed for what reaches further: who is in the household, changing the link, connecting Claude, and sending to Kvitt, which writes in another app as that person. A guest can copy the shopping list.
+- The sign-in page takes a pasted link, since an app on the home screen may not share the browser's cookies and has no address bar.
+
+## How recipes come in
+
+- **Links** are read from the `schema.org/Recipe` data that sites put in their pages, so no AI and no key is needed. The result is shown for looking through before anything is saved. A page without that data is a case for Claude or for writing it in.
+- **Photos go through Claude over MCP**, with the shared OAuth server ([fartlek-mcp.md](fartlek-mcp.md)). Claude reads the picture and saves text; the app needs no key and has no cost per picture. It can add, change, review and plan, but not delete recipes or send anything to Kvitt.
+- **The server fetches addresses users give it**, so it refuses everything that isn't the open internet: the address is checked when the connection is made, not before, and again for every redirect. Only the standard ports, with limits on time and unpacked size.
+
+## Measures
+
+Things are added up when the name and the kind of measure are the same: 1 kg and 500 g is one line, 2 dl and 1 can of cream are two. What a can holds is not guessed. Instead the same measure is used from the start: Claude is told to use g, dl, msk, tsk and krm and sees which measure each thing already has in the household, and the editor says so when a line differs.
+
+## To Kvitt
+
+Shopping lists stay in Kvitt, which has shared lists, ticking off offline and splitting the bill. Recept adds the week up, the user crosses off what is at home, and the rest is sent.
+
+- Server to server, inside the Docker network, with a key only the two apps have (`RECEPT_KVITT_KEY`). Kvitt's door (`/api/recept`) can list the names of a person's households and add things to that person's own list, nothing more. It is closed without a key.
+- Both apps sign in with the same provider, so the person is the same `sub` in both. Passed over: Kvitt as an OAuth server that Recept connects to, which would have asked each user for an approval between two apps they already trust.
+- A list is named after the week and grows while it is open. Dishes are marked as sent before the call and unmarked if it fails, so two phones can't send the same week twice.
+
+## Not built
+
+- Demo mode and a place in the portfolio wait until the app has been used for a while, as with [Notis](notis.md).
+- Taking a dish off the week does not take its things back out of Kvitt.
