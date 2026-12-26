@@ -11,7 +11,7 @@ import type { Kitchen } from "./kitchen";
 import { getPicture, type Get, readLink } from "./link";
 
 /** Shown on the page where the user allows the connection. */
-export const MCP_ACCESS = "It can read your household's recipes, reviews and weeks, add and change recipes, plan dishes and write your own review. It can't delete recipes or send anything to Kvitt.";
+export const MCP_ACCESS = "It can read your household's recipes, reviews and weeks, add and change recipes, plan dishes and write your own review. It can't delete recipes or send anything to Kvitt or ICA.";
 export const MCP_INSTRUCTIONS =
   "Recept is a household's own cookbook: recipes, what they thought of them, and what is for dinner each day. " +
   "To put in a recipe from a photo or a text: call get_kitchen first (tags and measures in use), then add_recipes. Write in the language of the household's other recipes, Swedish if there are none. " +

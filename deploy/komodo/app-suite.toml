@@ -72,6 +72,8 @@ RECEPT_OIDC_CLIENT_SECRET=[[RECEPT_OIDC_CLIENT_SECRET]]
 RECEPT_SESSION_SECRET=[[RECEPT_SESSION_SECRET]]
 # Shared by Recept and Kvitt, so the week's shopping can go from one to the other.
 RECEPT_KVITT_KEY=[[RECEPT_KVITT_KEY]]
+# What ICA's own app registers itself with; not ours to publish. See docs/decisions/recept.md.
+RECEPT_ICA_APP_SECRET=[[RECEPT_ICA_APP_SECRET]]
 """
 
 # Images built by Komodo on marvin instead of GitHub Actions: run the procedure "release" (or point a

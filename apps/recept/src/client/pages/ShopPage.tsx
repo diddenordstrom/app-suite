@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { KvittHousehold, State } from "@/shared/api";
 import { shoppingList, toShop } from "@/shared/shopping";
 import { isDay, mondayOf, today, weekDays, weekNumber } from "@/shared/week";
-import { ApiError, getKvitt, sendToKvitt } from "../api";
+import { ApiError, getKvitt, sendToIca, sendToKvitt } from "../api";
 import { CheckIcon } from "../components/icons";
 import { Back, field, inkButton, Page, textButton, Title } from "../components/Page";
 import { upper } from "../format";
@@ -34,16 +34,28 @@ export function ShopPage({ state }: { state: State }) {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { if (state.kvitt) getKvitt().then(setPlaces, () => setError(t("shop.kvittAway"))); }, [state.kvitt]);
+  const toIca = state.ica === "connected";
   const chosen = places?.find((p) => p.id === place) ?? places?.[0];
 
   const buy = goods.filter((g) => !atHome(g));
   const week = `/veckan?v=${monday}`;
+  const what = () => ({ mealIds: meals.map((m) => m.id), skip: goods.filter(atHome).map((g) => g.key), title: t("week.number", { n: weekNumber(monday) }) });
+  const sendIca = async () => {
+    setBusy(true);
+    setError(null);
+    try { await act(sendToIca(what())); navigate(week, { replace: true }); } catch (e) {
+      const why = e instanceof ApiError ? e.message : "";
+      setError(why === "ica signed out" ? t("shop.icaOut") : e instanceof ApiError && e.status === 409 ? t("shop.changed") : e instanceof ApiError && e.status === 424 ? t("shop.icaFailed", { why: why.replace("ica: ", "") }) : problem(e));
+      refresh().catch(() => {});
+      setBusy(false);
+    }
+  };
   const send = async () => {
     if (!chosen) return;
     setBusy(true);
     setError(null);
     try {
-      await act(sendToKvitt({ mealIds: meals.map((m) => m.id), skip: goods.filter(atHome).map((g) => g.key), householdId: chosen.id, title: t("week.number", { n: weekNumber(monday) }) }));
+      await act(sendToKvitt({ ...what(), householdId: chosen.id }));
       save(HOUSEHOLD, chosen.id);
       navigate(week, { replace: true });
     } catch (e) {
@@ -82,15 +94,17 @@ export function ShopPage({ state }: { state: State }) {
             })}
           </ul>
           <div className="mt-5 space-y-2">
+            {toIca && <button type="button" className={inkButton} disabled={busy} onClick={() => void sendIca()}>{buy.length ? tn("shop.sendIca", buy.length) : t("shop.allHome")}</button>}
             {places && places.length > 1 && (
               <label className="block text-sm text-muted-foreground">{t("shop.household")}
                 <select value={chosen?.id} onChange={(e) => setPlace(Number(e.target.value))} className={field}>{places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
               </label>
             )}
-            {places?.length === 0 && <p className="text-pretty">{t("shop.noHousehold")}</p>}
+            {places?.length === 0 && !toIca && <p className="text-pretty">{t("shop.noHousehold")}</p>}
             <ErrorText>{error}</ErrorText>
-            {chosen && <button type="button" className={inkButton} disabled={busy} onClick={() => void send()}>{buy.length ? tn("shop.send", buy.length) : t("shop.allHome")}</button>}
-            {buy.length > 0 && <button type="button" className={chosen ? textButton : inkButton} onClick={copy}>{copied ? t("common.copied") : t("shop.copy")}</button>}
+            {chosen && !(toIca && !buy.length) && <button type="button" className={toIca ? cn(textButton, "mr-6") : inkButton} disabled={busy} onClick={() => void send()}>{toIca ? t("shop.kvittInstead") : buy.length ? tn("shop.send", buy.length) : t("shop.allHome")}</button>}
+            {buy.length > 0 && <button type="button" className={chosen || toIca ? textButton : inkButton} onClick={copy}>{copied ? t("common.copied") : t("shop.copy")}</button>}
+            {state.ica === "possible" && <p><Link to="/installningar" className={textButton}>{t("shop.connectIca")}</Link></p>}
           </div>
         </>
       )}

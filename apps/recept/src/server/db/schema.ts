@@ -70,3 +70,10 @@ export const dayNotes = sqliteTable("day_notes", {
   date: text("date").notNull(),
   kind: text("kind").$type<NoteKind>().notNull(),
 }, (t) => [primaryKey({ columns: [t.householdId, t.date] })]);
+
+/** A user's way in to their ICA account, encrypted (ica.ts). Their personnummer and PIN are never here. */
+export const icaAccounts = sqliteTable("ica_accounts", {
+  userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  keys: text("keys").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});

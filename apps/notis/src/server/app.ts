@@ -13,7 +13,7 @@ import { ApiError } from "./http";
 import { MCP_ACCESS, MCP_INSTRUCTIONS, mcpTools } from "./mcp";
 import type { Notes } from "./notes";
 import { createPeople } from "./people";
-import { zipStream } from "./zip";
+import { zipStream } from "@homelab/server-kit";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const bad = (msg: string) => new ApiError(400, msg);

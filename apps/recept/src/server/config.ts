@@ -9,6 +9,8 @@ export interface Config extends AuthConfig {
   mcpEnabled: boolean;
   /** Kvitt on the inside network and the key both apps share. Either one empty = the shopping list can only be copied. */
   kvitt: { url: string; key: string };
+  /** What ICA's own app registers itself with (ica.ts). Not ours to publish, so it is kept with the secrets. Empty = no ICA. */
+  icaAppSecret: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -22,5 +24,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ...auth, port, databasePath, timeZone: env.TIME_ZONE || "Europe/Stockholm",
     mcpEnabled: env.MCP_ENABLED ? env.MCP_ENABLED === "true" : !auth.production,
     kvitt: { url: (env.KVITT_URL ?? "").replace(/\/$/, ""), key },
+    icaAppSecret: env.ICA_APP_SECRET ?? "",
   };
 }

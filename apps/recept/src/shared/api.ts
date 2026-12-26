@@ -74,10 +74,12 @@ export interface State {
   notes: DayNote[];
   /** This user can send to Kvitt: it is set up, and they have an account. */
   kvitt: boolean;
+  /** Sending to a list at ICA: not set up here (or a guest), possible to connect, or connected. */
+  ica: "off" | "possible" | "connected";
 }
 
 /** What a link gave; nothing is saved until the user says so. */
 export interface Draft extends RecipeInput { imageUrl: string | null }
 
 export interface KvittHousehold { id: number; name: string }
-export interface SendRequest { mealIds: number[]; skip: string[]; householdId: number; title: string }
+export interface SendRequest { mealIds: number[]; skip: string[]; title: string }
