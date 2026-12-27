@@ -1,29 +1,37 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { State } from "@/shared/api";
 import { toThaw } from "@/shared/keeping";
 import { isTreatDay } from "@/shared/planning";
 import { goodsFor } from "@/shared/shopping";
 import { nextStart, spanFor, takes, weekNow } from "@/shared/trips";
 import { addDays, isDay, mondayOf, today, weekDays, weekNumber } from "@/shared/week";
-import { setNote } from "../api";
+import { clearWeek, setNote } from "../api";
 import { BackIcon, NextIcon } from "../components/icons";
 import { DayRow, DayText, MealRow } from "../components/MealRow";
-import { IconLink, inkButton, outlineButton, Page, textButton, Title } from "../components/Page";
+import { dishName, IconLink, inkButton, outlineButton, Page, textButton, Title } from "../components/Page";
 import { Sections } from "../components/Sections";
+import { dayName, upper } from "../format";
 import { t } from "../i18n";
 import { act, problem } from "../store";
-import { cn, ErrorText } from "../ui";
+import { cn, Dialog, DialogActions, ErrorText } from "../ui";
 
 /** The menu of a week. */
 export function WeekPage({ state }: { state: State }) {
-  const [params] = useSearchParams();
+  const [params] = useSearchParams(), navigate = useNavigate();
   const asked = params.get("v"), now = today();
   const [error, setError] = useState<string | null>(null);
   const start = isDay(asked) ? mondayOf(asked) : weekNow(state.periods, state.meals, now), planned = state.periods.includes(start);
   const days = weekDays(start), end = days[6]!, next = !planned && start > now ? start : nextStart(state.periods, now);
   const left = goodsFor(takes(state.meals, spanFor(state.meals, now, state.prefs.weeks), now), state.recipes, state.prefs).some((g) => !g.staple);
   const clear = (day: string) => { setError(null); act(setNote(day, null)).catch((e: unknown) => setError(problem(e))); };
+  const [redoing, setRedoing] = useState(false), [busy, setBusy] = useState(false);
+  // Tonight's stays: it may be on the stove. It can be changed by itself.
+  const ahead = state.meals.filter((m) => m.date > now && m.date >= start && m.date <= end);
+  const redo = async () => {
+    setBusy(true); setError(null);
+    try { await act(clearWeek(start)); navigate(`/planera?v=${start}`); } catch (e) { setError(problem(e)); setBusy(false); setRedoing(false); }
+  };
   const row = (day: string) => {
     const meals = state.meals.filter((m) => m.date === day), note = meals.length ? undefined : state.notes.find((n) => n.date === day), past = day < now;
     return (
@@ -50,7 +58,14 @@ export function WeekPage({ state }: { state: State }) {
         {left && <Link to="/handla" className={inkButton}>{t("week.shop")}</Link>}
         <Link to={`/planera?v=${next}`} className={left ? outlineButton : inkButton}>{t("plan.start", { n: weekNumber(next) })}</Link>
         {planned && end >= now && <Link to={`/planera/resten?v=${start}`} className={cn(textButton, "w-full justify-center")}>{t("fill.title")}</Link>}
+        {ahead.length > 0 && <button type="button" className={cn(textButton, "w-full justify-center")} onClick={() => setRedoing(true)}>{t("week.redo")}</button>}
       </div>
+      <Dialog open={redoing} onClose={() => setRedoing(false)} title={t("week.redo")}>
+        <p>{t("week.redoText")}</p>
+        <ul className="my-3">{ahead.map((m) => <li key={m.id} className="border-t border-border py-2"><span className="block text-[0.95rem] text-muted-foreground">{upper(dayName(m.date))}</span><span className={dishName}>{state.recipes.find((r) => r.id === m.recipeId)?.title}</span></li>)}</ul>
+        {ahead.some((m) => m.sent || m.freshSent) && <p className="text-muted-foreground text-pretty">{t("week.redoList")}</p>}
+        <DialogActions><button type="button" disabled={busy} className={inkButton} onClick={() => void redo()}>{t("week.redoGo")}</button></DialogActions>
+      </Dialog>
     </Page>
   );
 }

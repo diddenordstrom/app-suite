@@ -7,7 +7,7 @@ import { countTags } from "../shared/recipes";
 import { type Good, goodsFor, listName } from "../shared/shopping";
 import { MAX_WEEKS, sentParts, takes } from "../shared/trips";
 import { parseTag, QUICK } from "../shared/tags";
-import { addDays, today, weekday } from "../shared/week";
+import { addDays, mondayOf, today, weekday } from "../shared/week";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import { oauthClients, oauthCodes, oauthTokens, pushKeys, pushSubscriptions, sessions, users } from "./db/schema";
@@ -158,6 +158,12 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
     const meals = b.meals.map((v) => { const m = readObject(v, "each meal"); return { recipeId: readId(m.recipeId, "recipeId"), date: readDay(m.date), servings: readServings(m.servings) }; });
     if (meals.some((m) => m.date < start || m.date >= end)) throw bad("every meal must be within the weeks");
     kitchen.planWeeks(c.get("hid"), mondays, meals);
+    return c.json({ ok: true });
+  });
+  authed.delete("/periods/:start", (c) => {
+    const start = readDay(c.req.param("start"));
+    if (mondayOf(start) !== start) throw bad("start must be a Monday");
+    kitchen.clearWeek(c.get("hid"), start, day());
     return c.json({ ok: true });
   });
   authed.put("/prefs", async (c) => {

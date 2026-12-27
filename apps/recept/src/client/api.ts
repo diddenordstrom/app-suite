@@ -50,6 +50,7 @@ export const saveReminder = (time: string) => send("/reminder", json("PUT", { ti
 /** For the shared notification hook (usePush). */
 export const pushRequest = (path: string, o: { method?: string; body?: unknown } = {}) => read<unknown>(path, o.method ? json(o.method, o.body ?? {}) : undefined);
 export const setNote = (date: string, kind: NoteKind | null) => send(`/days/${date}`, json("PUT", { kind }));
+export const clearWeek = (monday: string) => send(`/periods/${monday}`, { method: "DELETE" });
 export const removeMeal = (id: number) => send(`/meals/${id}`, { method: "DELETE" });
 export const getKvitt = async () => (await read<{ households: KvittHousehold[] }>("/kvitt")).households;
 export const sendToIca = (r: SendRequest) => read<{ sent: number }>("/ica/list", json("POST", r));
