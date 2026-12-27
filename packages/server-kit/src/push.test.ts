@@ -62,6 +62,16 @@ describe("push", () => {
     await app.request("/api/push/subscriptions", body({ endpoint: sub(1).endpoint }, "DELETE"));
     expect((await (await app.request("/api/push")).json()).devices).toBe(0);
   });
+
+  it("sends what is urgent at once, and doesn't keep it for long", async () => {
+    const sent: unknown[][] = [];
+    const { app, push } = setup(((...a: unknown[]) => { sent.push(a); return Promise.resolve({}); }) as never);
+    await app.request("/api/push/subscriptions", body(sub(1)));
+    await push.sendTo(1, { title: "a", body: "b", urgentFor: 900 });
+    await push.sendTo(1, { title: "a", body: "b" });
+    expect(sent.map((a) => a[2])).toMatchObject([{ TTL: 900, urgency: "high" }, { TTL: 6 * 3600, urgency: "normal" }]);
+    expect(JSON.parse(sent[0]![1] as string)).toEqual({ url: "/", title: "a", body: "b" });
+  });
 });
 
 describe("daily schedule", () => {

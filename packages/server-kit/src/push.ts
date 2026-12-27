@@ -36,7 +36,7 @@ export function pushTables(users: any) {
 type Tables = ReturnType<typeof pushTables>;
 
 export type PushLang = "sv" | "en";
-export interface PushMessage { title: string; body: string; /** Opened on tap; defaults to "/". */ url?: string; /** Same tag replaces an earlier notification. */ tag?: string }
+export interface PushMessage { title: string; body: string; /** Opened on tap; defaults to "/". */ url?: string; /** Same tag replaces an earlier notification. */ tag?: string; /** Worth nothing after this many seconds, so it is sent at once and not kept for later. */ urgentFor?: number }
 export interface PushConfig { publicUrl: string; authMode: string; env?: NodeJS.ProcessEnv }
 export interface PushResult { sent: number; removed: number; failed: number }
 
@@ -77,10 +77,10 @@ export function createPush(db: BetterSQLite3Database<any>, config: PushConfig, {
     const k = vapid();
     const res: PushResult = { sent: 0, removed: 0, failed: 0 };
     for (const s of devices(userId)) {
-      const m = typeof message === "function" ? message(langOf(s.lang)) : message;
+      const { urgentFor, ...m } = typeof message === "function" ? message(langOf(s.lang)) : message;
       try {
         await send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ url: "/", ...m }), {
-          TTL: 6 * 3600, urgency: "normal", vapidDetails: { subject: subject(), publicKey: k.publicKey, privateKey: k.privateKey },
+          TTL: urgentFor ?? 6 * 3600, urgency: urgentFor ? "high" : "normal", vapidDetails: { subject: subject(), publicKey: k.publicKey, privateKey: k.privateKey },
         });
         res.sent++;
       } catch (e) {

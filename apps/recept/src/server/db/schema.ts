@@ -106,6 +106,15 @@ export const reminders = sqliteTable("reminders", {
   sentOn: text("sent_on"),
 });
 
+/** Kitchen timers that are going, so that the phone can be told when the app is closed (timers.ts). The phone has its own. */
+export const timers = sqliteTable("timers", {
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  id: text("id").notNull(),
+  recipeId: integer("recipe_id").notNull().references(() => recipes.id, { onDelete: "cascade" }),
+  step: integer("step").notNull(),
+  endsAt: integer("ends_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.id] })]);
+
 /** Leftovers, or dinner somewhere else. A dish put on the day takes its place. */
 export const dayNotes = sqliteTable("day_notes", {
   householdId: integer("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),

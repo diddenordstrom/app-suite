@@ -20,6 +20,7 @@ import { createKitchen, type Who } from "./kitchen";
 import { createKvitt, type Kvitt } from "./kvitt";
 import { type Get, getPicture, pictureType, readLink } from "./link";
 import { createReminder } from "./reminder";
+import { createTimers } from "./timers";
 import { MCP_ACCESS, MCP_INSTRUCTIONS, mcpTools } from "./mcp";
 
 interface Hooks { now?: () => Date; fetchPage?: Get; kvitt?: Kvitt; ica?: Ica; push?: Push }
@@ -29,7 +30,7 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   const auth = createAuth(db, config, { users, sessions });
   const guests = createGuests(kitchen, config);
   const day = () => today(now(), config.timeZone);
-  const reminder = createReminder(db, kitchen, push, config.timeZone, now);
+  const reminder = createReminder(db, kitchen, push, config.timeZone, now), timers = createTimers(db, push);
   const app = new Hono();
   const api = new Hono<AuthEnv>();
 
@@ -195,6 +196,7 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   });
   authed.route("/", push.routes());
   authed.route("/", reminder.routes());
+  authed.route("/", timers.routes());
   authed.put("/days/:date", async (c) => { kitchen.setNote(c.get("hid"), readDay(c.req.param("date")), readNote((await body(c)).kind)); return c.json({ ok: true }); });
   authed.delete("/meals/:id", (c) => { kitchen.unplan(c.get("hid"), readId(c.req.param("id"))); return c.json({ ok: true }); });
 
