@@ -16,6 +16,7 @@ Every app is a PWA in Swedish and English and stores its data in a single SQLite
 | [Pil](apps/pil) | Manual darts scorer with statistics per gang (group); join with a code; admins sign in to create groups, playing needs no account | |
 | [Notis](apps/notis) | Notes in one heap, spoken or written, found by tag, date, search and link; reminds you to keep in touch | |
 | [Recept](apps/recept) | A cookbook that households share, with a week and reviews for each: tags, what was cooked long ago, one to four weeks planned at a time, the shopping sent to Kvitt or ICA, and a reminder about the freezer; Claude can add recipes from photos | |
+| [Röse](apps/rose) | Mountains and trails as painted prints for the wall, in beta: paint that follows the heights or is splattered, four palettes, the way one went, words of one's own, and one-offs with a number; a free PDF made in the browser, no account | |
 | [Portfolio](apps/portfolio) | Static showcase of the apps above | |
 
 The demos give each visitor a throwaway account, so no sign-up is needed.
@@ -63,6 +64,7 @@ Dev mode signs you in automatically, so no identity provider is needed. Several 
 | `npm run dev:pil` | Pil | 3600 | 5220 |
 | `npm run dev:notis` | Notis | 3700 | 5230 |
 | `npm run dev:recept` | Recept | 3800 | 5240 |
+| `npm run dev:rose` | Röse | 3900 | 5250 |
 | `npm run dev:garden` | Autarki | 3500 | 4200 |
 
 Open the web port in a browser. Each app has its own `.env.example` with the settings it reads.
