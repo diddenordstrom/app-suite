@@ -35,7 +35,13 @@ export function startTimer(t: Omit<Timer, "end" | "quiet">, seconds: number): vo
   tellOf(t.id);
 }
 export const stopTimer = (id: string): void => { set(timers.filter((t) => t.id !== id)); tell(() => dropTimer(id)); };
-export const addMinute = (id: string): void => { wakeSound(); set(timers.map((t) => (t.id === id ? { ...t, end: Math.max(t.end, Date.now()) + 60_000, quiet: false } : t)).sort((a, b) => a.end - b.end)); tellOf(id); };
+/** Another time left for one that is going, or that has run out. */
+export function setTimer(id: string, seconds: number): void {
+  wakeSound();
+  set(timers.map((t) => (t.id === id ? { ...t, end: Date.now() + Math.min(seconds, 24 * 3600) * 1000, quiet: false } : t)).sort((a, b) => a.end - b.end));
+  tellOf(id);
+}
+export const addMinute = (id: string): void => { const t = timers.find((x) => x.id === id); if (t) setTimer(id, Math.max(0, t.end - Date.now()) / 1000 + 60); };
 
 let sound: AudioContext | null = null;
 /** "playback" is heard on an iPhone with the ring switch off, but stops the music in another app, which when it goes on again takes the sound from us. So only while ringing. */

@@ -4,3 +4,7 @@
 
 /* The browser's own clear button is bright blue. */
 input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); }
+
+/* A timer that is opened from its row comes up from there (components/TimerSheet.tsx). */
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
