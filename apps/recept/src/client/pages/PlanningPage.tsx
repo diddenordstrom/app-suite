@@ -7,7 +7,7 @@ import { countTags } from "@/shared/recipes";
 import { MAX_WEEKS, nextStart } from "@/shared/trips";
 import { addDays, daysBetween, isDay, mondayOf, today, weekday, weekNumber } from "@/shared/week";
 import { pictureUrl, planWeeks, savePrefs } from "../api";
-import { BackIcon, NextIcon } from "../components/icons";
+import { BackIcon, HeartIcon, NextIcon } from "../components/icons";
 import { Back, dishName, Heading, IconAction, inkButton, outlineButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
 import { TagLine } from "../components/Tags";
 import { dayName, inWords, level, upper, weekdayName } from "../format";
@@ -142,6 +142,7 @@ function Ideas({ state, draft, set, finish, busy, error }: { state: State; draft
             <Title>{r.title}</Title>
             <p className="text-muted-foreground">{meta(r)}{weekday(day) === 0 && state.prefs.lunches && `. ${t("plan.lasts")}`}</p>
             <TagLine recipe={r} />
+            {r.favourite && <p className="flex items-center gap-1.5 text-muted-foreground"><HeartIcon on className="size-[1.1rem] text-signature" />{t("plan.favourite")}</p>}
             {pack && <p className="text-muted-foreground">{t("plan.sharesPack", { what: pack.name, day: weekdayName(pack.day) })}</p>}
           </div>
           <div className="mt-6 grid grid-cols-2 gap-2.5"><button type="button" disabled={busy} className={outlineButton} onClick={no}>{t("plan.no")}</button><button type="button" disabled={busy} className={inkButton} onClick={() => on(draft)}>{t("plan.yes")}</button></div>

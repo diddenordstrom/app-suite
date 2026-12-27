@@ -32,6 +32,7 @@ export const removeRecipe = (id: number) => send(`/recipes/${id}`, { method: "DE
 export const changeTag = (from: string, to: string | null) => send("/tags", json("POST", { from, to }));
 export const saveRemark = (id: number, comment: string) => send(`/recipes/${id}/remark`, json("PUT", { comment }));
 export const setExcluded = (id: number, excluded: boolean) => send(`/recipes/${id}/excluded`, json("PUT", { excluded }));
+export const setFavourite = (id: number, favourite: boolean) => send(`/recipes/${id}/favourite`, json("PUT", { favourite }));
 export const pictureUrl = (id: number, version: number) => `/api/recipes/${id}/picture?v=${version}`;
 export const savePicture = (id: number, data: Blob) => send(`/recipes/${id}/picture`, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: data });
 export const removePicture = (id: number) => send(`/recipes/${id}/picture`, { method: "DELETE" });

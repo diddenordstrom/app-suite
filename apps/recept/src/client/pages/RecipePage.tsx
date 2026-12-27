@@ -6,8 +6,8 @@ import { canEdit, cooked } from "@/shared/recipes";
 import { withSteps } from "@/shared/steps";
 import { timesIn } from "@/shared/times";
 import { today } from "@/shared/week";
-import { addMeal, pictureUrl, saveRemark, setExcluded } from "../api";
-import { CheckIcon, MinusIcon, PenIcon, PlusIcon } from "../components/icons";
+import { addMeal, pictureUrl, saveRemark, setExcluded, setFavourite } from "../api";
+import { CheckIcon, HeartIcon, MinusIcon, PenIcon, PlusIcon } from "../components/icons";
 import { Back, Heading, IconAction, IconLink, inkButton, outlineButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
 import { TagLine } from "../components/Tags";
 import { DayList } from "../components/DayList";
@@ -42,6 +42,7 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
   const wide = useWide();
   const [wanted, setWanted] = useState<View>(() => (params.get("laga") ? "both" : load<View>(VIEW) ?? "ingredients"));
   const stepsAt = useRef<HTMLElement>(null);
+  const [heartError, setHeartError] = useState<string | null>(null);
   const [planning, setPlanning] = useState(false);
   /** To the steps, with what each needs. */
   const cook = () => { setWanted("both"); requestAnimationFrame(() => stepsAt.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })); };
@@ -89,7 +90,13 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
 
   return (
     <Page className={wide ? "max-w-5xl pr-[max(1.5rem,env(safe-area-inset-right))] pl-[max(1.5rem,env(safe-area-inset-left))]" : undefined}>
-      <div className="flex justify-between"><Back to="/recept" />{canEdit(r, state.rights) && <IconLink to={`/recept/${r.id}/andra`} label={t("edit.title")} className="-mr-3"><PenIcon /></IconLink>}</div>
+      <div className="flex justify-between"><Back to="/recept" />
+        <div className="-mr-3 flex">
+          <IconAction label={t("home.favourite")} pressed={r.favourite} className="text-signature" onClick={() => { setHeartError(null); act(setFavourite(r.id, !r.favourite)).catch((e: unknown) => setHeartError(problem(e))); }}><HeartIcon on={r.favourite} /></IconAction>
+          {canEdit(r, state.rights) && <IconLink to={`/recept/${r.id}/andra`} label={t("edit.title")}><PenIcon /></IconLink>}
+        </div>
+      </div>
+      <ErrorText>{heartError}</ErrorText>
       {r.picture !== null && <img src={pictureUrl(r.id, r.picture)} alt="" className={cn("mt-1 mb-5 bg-muted object-cover", wide ? "h-64 w-full" : "-mx-6 aspect-[4/3] w-[calc(100%+3rem)] max-w-none")} />}
       <Title className="mt-1">{r.title}</Title>
       <p className="mt-3 text-muted-foreground">
@@ -139,7 +146,7 @@ function HomePart({ recipe: r, state }: { recipe: Recipe; state: State }) {
       <div role="group" aria-label={t("home.title")} className={cn(tray, "mt-3 max-w-xs")}>
         {[false, true].map((out) => <button key={String(out)} type="button" aria-pressed={r.excluded === out} className={trayPiece(r.excluded === out)} onClick={() => { if (r.excluded !== out) run(setExcluded(r.id, out)); }}>{t(out ? "plan.no" : "plan.yes")}</button>)}
       </div>
-      <p className="mt-2 text-[0.95rem] text-muted-foreground text-pretty">{t(r.excluded ? "home.out" : "home.in")}</p>
+      <p className="mt-2 text-[0.95rem] text-muted-foreground text-pretty">{t(r.excluded ? "home.out" : r.favourite ? "home.loved" : "home.in")}</p>
       <textarea value={comment} onChange={(e) => setComment(e.target.value)} onBlur={() => { if (comment.trim() !== mine) run(saveRemark(r.id, comment.trim())); }} maxLength={MAX_COMMENT} rows={1} aria-label={t("home.comment")} placeholder={t("home.comment")}
         className="mt-3 field-sizing-content w-full resize-none border-b border-border bg-transparent py-2 font-display text-xl leading-snug italic outline-none placeholder:text-muted-foreground/75 focus:border-signature" />
       {r.remarks.filter((v) => v.userId !== state.me).map((v) => (

@@ -13,8 +13,8 @@ const iconClass = "inline-flex size-11 shrink-0 items-center justify-center text
 export function IconLink({ to, label, children, className }: { to: string; label: string; children: ReactNode; className?: string }) {
   return <Link to={to} aria-label={label} className={cn(iconClass, className)}>{children}</Link>;
 }
-export function IconAction({ onClick, label, children, className, disabled }: { onClick: () => void; label: string; children: ReactNode; className?: string; disabled?: boolean }) {
-  return <button type="button" onClick={onClick} aria-label={label} disabled={disabled} className={cn(iconClass, className)}>{children}</button>;
+export function IconAction({ onClick, label, children, className, disabled, pressed }: { onClick: () => void; label: string; children: ReactNode; className?: string; disabled?: boolean; /** For one that is on or off. */ pressed?: boolean }) {
+  return <button type="button" onClick={onClick} aria-label={label} aria-pressed={pressed} disabled={disabled} className={cn(iconClass, className)}>{children}</button>;
 }
 /** To where one came from, or to `to` when the page was opened by its address. `before` can say no, with what is unsaved. */
 export function Back({ to, before }: { to: string; before?: () => Promise<boolean> }) {

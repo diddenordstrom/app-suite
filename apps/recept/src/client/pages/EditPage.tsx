@@ -7,7 +7,7 @@ import { FIRST_TAGS, parseTag, QUICK, QUICK_MINUTES, STEERS, tagsInTitle } from 
 import { addRecipe, ApiError, pictureUrl, readLink, removePicture, removeRecipe, savePicture, saveRecipe } from "../api";
 import { Back, field, inkButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
 import { useAutosave } from "../components/useAutosave";
-import { inOrder, TagButton, tagNames } from "../components/Tags";
+import { inOrder, TagButton } from "../components/Tags";
 import { t } from "../i18n";
 import { shrink } from "../picture";
 import { act, problem } from "../store";
@@ -46,7 +46,8 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
   /** A new recipe is saved but its picture is not: the next try must not save it a second time. */
   const saved = useRef<number | null>(null);
 
-  const known = [...new Set([...FIRST_TAGS, ...countTags(state.recipes).map((x) => x.tag), ...tags])].filter((x) => x !== QUICK || !minutes).sort(inOrder);
+  const known = [...new Set([...FIRST_TAGS, ...countTags(state.recipes).map((x) => x.tag), ...tags])].filter((x) => !STEERS.includes(x) && (x !== QUICK || !minutes)).sort(inOrder);
+  const choices = (some: string[]) => <div className="-mx-2.5 flex flex-wrap gap-x-1">{some.map((tag) => <TagButton key={tag} tag={tag} on={tags.includes(tag)} onClick={() => setTags(tags.includes(tag) ? tags.filter((x) => x !== tag) : atMost([...tags, tag]))} />)}</div>;
 
   /** A line that was not touched is the same ingredient as before, with the step it belongs to. */
   function read(): Ingredient[] {
@@ -167,13 +168,18 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
           <div className={cn(tray, "mt-2")}>{DIFFICULTIES.map((d) => <button key={d} type="button" aria-pressed={difficulty === d} className={trayPiece(difficulty === d)} onClick={() => setDifficulty(difficulty === d ? null : d)}>{t(`difficulty.${d}`)}</button>)}</div>
         </fieldset>
         <fieldset>
-          <legend className="text-sm text-muted-foreground">{t("edit.tags")}</legend>
-          <div className="-mx-2.5 flex flex-wrap gap-x-1">{known.map((tag) => <TagButton key={tag} tag={tag} on={tags.includes(tag)} onClick={() => setTags(tags.includes(tag) ? tags.filter((x) => x !== tag) : atMost([...tags, tag]))} />)}</div>
+          <legend className="text-sm text-muted-foreground">{t("edit.categories")}</legend>
+          {choices(known)}
           <span className="flex items-end gap-3">
             <input value={newTag} onChange={(e) => setNewTag(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (newTag.trim()) addTag(); } }} aria-label={t("edit.newTag")} placeholder={t("edit.newTag")} autoCapitalize="none" className={field} />
             <button type="button" disabled={!newTag.trim()} onClick={addTag} className={textButton}>{t("common.add")}</button>
           </span>
-          <p className="mt-2 text-sm text-muted-foreground">{t("edit.quick", { n: QUICK_MINUTES })} {t("edit.steers", { tags: tagNames(STEERS) })}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{t("edit.quick", { n: QUICK_MINUTES })}</p>
+        </fieldset>
+        <fieldset>
+          <legend className="text-sm text-muted-foreground">{t("edit.tags")}</legend>
+          {choices(STEERS)}
+          <p className="mt-2 text-sm text-muted-foreground text-pretty">{t("edit.steers")}</p>
         </fieldset>
         <div>
           <Label text={t("edit.ingredients")}><textarea value={ingredients} onChange={(e) => setIngredients(e.target.value)} rows={5} placeholder={t("edit.ingredientsHint")} className={cn(field, "field-sizing-content min-h-36 resize-none font-display text-xl leading-relaxed")} /></Label>

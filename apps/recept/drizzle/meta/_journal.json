@@ -57,6 +57,13 @@
       "when": 1798324342713,
       "tag": "0007_excluded_recipes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798390852758,
+      "tag": "0008_favourite_recipes",
+      "breakpoints": true
     }
   ]
 }

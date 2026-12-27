@@ -7,7 +7,7 @@ import { withDefaults } from "../shared/staples";
 import { addDays } from "../shared/week";
 import type { DayNote, Meal, Member, NoteKind, Prefs, Recipe, RecipeInput, Rights } from "../shared/api";
 import type { Db } from "./db";
-import { dayNotes, excludedRecipes, households, householdTags, meals, members, periods, pictures, recipes, reviews, users } from "./db/schema";
+import { dayNotes, excludedRecipes, favouriteRecipes, households, householdTags, meals, members, periods, pictures, recipes, reviews, users } from "./db/schema";
 import { ApiError } from "./http";
 import type { Picture } from "./link";
 
@@ -25,7 +25,7 @@ const sameTags = (a: string[], b: string[]) => a.length === b.length && a.every(
 
 /**
  * Everything stored. Recipes are everyone's; the rest is always asked for by household, and what belongs to another one
- * (weeks, remarks, what it leaves out, notes, prefs, its own tags) is simply not there.
+ * (weeks, remarks, what it leaves out and likes best, notes, prefs, its own tags) is simply not there.
  */
 export function createKitchen(db: Db) {
   function newHousehold(userId: number, now: number): number {
@@ -88,7 +88,9 @@ export function createKitchen(db: Db) {
         for (const start of periodsOf(from)) db.insert(periods).values({ start, householdId: to.id }).onConflictDoNothing().run();
         for (const n of notesOf(from)) db.insert(dayNotes).values({ ...n, householdId: to.id }).onConflictDoNothing().run();
         for (const [recipeId, tags] of tagsOf(from)) db.insert(householdTags).values({ householdId: to.id, recipeId, tags }).onConflictDoNothing().run();
-        for (const recipeId of excludedOf(from)) exclude(to.id, recipeId, true);
+        const out = excludedOf(to.id), liked = favouritesOf(to.id);
+        for (const recipeId of excludedOf(from)) if (!liked.has(recipeId)) exclude(to.id, recipeId, true);
+        for (const recipeId of favouritesOf(from)) if (!out.has(recipeId)) favour(to.id, recipeId, true);
         // For what it added itself, the recipe's own tags are the household's.
         const its = db.select({ id: recipes.id }).from(recipes).where(eq(recipes.householdId, to.id));
         db.delete(householdTags).where(and(eq(householdTags.householdId, to.id), inArray(householdTags.recipeId, its))).run();
@@ -114,8 +116,9 @@ export function createKitchen(db: Db) {
   /** The household's own tags for recipes where they differ from those of the household that added them. */
   const tagsOf = (hid: number) => new Map(db.select().from(householdTags).where(eq(householdTags.householdId, hid)).all().map((x) => [x.recipeId, x.tags]));
   const excludedOf = (hid: number) => new Set(db.select().from(excludedRecipes).where(eq(excludedRecipes.householdId, hid)).all().map((x) => x.recipeId));
+  const favouritesOf = (hid: number) => new Set(db.select().from(favouriteRecipes).where(eq(favouriteRecipes.householdId, hid)).all().map((x) => x.recipeId));
   function list(hid: number): Recipe[] {
-    const rows = db.select().from(recipes).orderBy(recipes.id).all(), own = tagsOf(hid), excluded = excludedOf(hid);
+    const rows = db.select().from(recipes).orderBy(recipes.id).all(), own = tagsOf(hid), excluded = excludedOf(hid), liked = favouritesOf(hid);
     const pics = new Map(db.select({ id: pictures.recipeId, at: pictures.updatedAt }).from(pictures).all().map((p) => [p.id, p.at]));
     const said = new Map<number, Recipe["remarks"]>();
     for (const v of db.select().from(reviews).where(inArray(reviews.userId, membersOf(hid).map((m) => m.id))).orderBy(reviews.userId).all())
@@ -124,7 +127,7 @@ export function createKitchen(db: Db) {
       const steers = own.get(r.id);
       return {
         id: r.id, mine: r.householdId === hid, title: r.title, minutes: r.minutes, difficulty: r.difficulty, servings: r.servings, tags: steers ? [...sharedIn(r.tags), ...steers] : r.tags, ingredients: r.ingredients, steps: r.steps, source: r.source, sourceUrl: r.sourceUrl,
-        picture: pics.get(r.id) ?? null, excluded: excluded.has(r.id), remarks: said.get(r.id) ?? [], createdAt: r.createdAt,
+        picture: pics.get(r.id) ?? null, excluded: excluded.has(r.id), favourite: liked.has(r.id), remarks: said.get(r.id) ?? [], createdAt: r.createdAt,
       };
     });
   }
@@ -190,11 +193,24 @@ export function createKitchen(db: Db) {
     else db.insert(reviews).values({ recipeId: id, userId, comment, updatedAt: now }).onConflictDoUpdate({ target: [reviews.recipeId, reviews.userId], set: { comment, updatedAt: now } }).run();
   }
 
-  /** Out of the household's suggestions, or in again. What is planned already stays. */
+  /** Out of the household's suggestions, and then no favourite either, or in again. What is planned already stays. */
   function exclude(hid: number, recipeId: number, out: boolean): void {
     recipe(hid, recipeId);
-    if (out) db.insert(excludedRecipes).values({ householdId: hid, recipeId }).onConflictDoNothing().run();
+    if (out) {
+      favour(hid, recipeId, false);
+      db.insert(excludedRecipes).values({ householdId: hid, recipeId }).onConflictDoNothing().run();
+    }
     else db.delete(excludedRecipes).where(and(eq(excludedRecipes.householdId, hid), eq(excludedRecipes.recipeId, recipeId))).run();
+  }
+
+  /** A heart takes a dish in again that was left out. */
+  function favour(hid: number, recipeId: number, on: boolean): void {
+    recipe(hid, recipeId);
+    if (on) {
+      exclude(hid, recipeId, false);
+      db.insert(favouriteRecipes).values({ householdId: hid, recipeId }).onConflictDoNothing().run();
+    }
+    else db.delete(favouriteRecipes).where(and(eq(favouriteRecipes.householdId, hid), eq(favouriteRecipes.recipeId, recipeId))).run();
   }
 
   const mealsOf = (hid: number): Meal[] => db.select().from(meals).where(eq(meals.householdId, hid)).orderBy(meals.date, meals.id).all()
@@ -255,6 +271,6 @@ export function createKitchen(db: Db) {
   /** The list was thrown away: these are to be bought again. */
   const unsend = (parts: Claim[]): void => { db.transaction(() => mark(parts, null)); };
 
-  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, changeTag, setPicture, picture, remark, exclude, mealsOf, plan, change, setThawed, periodsOf, planWeeks, clearWeek, prefsOf, setPrefs, setOut, unplan, notesOf, setNote, claim, release, unsend };
+  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, changeTag, setPicture, picture, remark, exclude, favour, mealsOf, plan, change, setThawed, periodsOf, planWeeks, clearWeek, prefsOf, setPrefs, setOut, unplan, notesOf, setNote, claim, release, unsend };
 }
 export type Kitchen = ReturnType<typeof createKitchen>;
