@@ -2,9 +2,9 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import type { Motif } from "@/shared/paint";
 import { paletteOf, PALETTES, TRAILS, type Way } from "@/shared/palettes";
-import { placeOf, routePoints, type Place, type Route } from "@/shared/places";
+import { bordersOf, placeOf, routePoints, type Place, type Route } from "@/shared/places";
 import { PAGE, SIZES, wording } from "@/shared/print";
-import { fading, groundMarks, LAND, land, levels, MIDDLE, onPage, trailMarks, walk } from "@/shared/scene";
+import { borderMarks, fading, groundMarks, LAND, land, levels, MIDDLE, onPage, trailMarks, walk } from "@/shared/scene";
 import { Beta } from "../components/Beta";
 import { Drawing, Paint } from "../components/Drawing";
 import { Finder } from "../components/Finder";
@@ -65,7 +65,7 @@ function Studio({ place }: { place: Place }) {
   const failed = glyphs.state === "failed" || near.state === "failed" || spilled;
 
   const lines = useMemo(() => (grid ? levels(grid, place.view, PAGE, MIDDLE, place.view.step) : null), [grid, place]);
-  const drawn = useMemo(() => (lines && now ? groundMarks(lines, palette.ink, fading, now.dark) : null), [lines, now, palette]);
+  const drawn = useMemo(() => (lines && now ? [...groundMarks(lines, palette.ink, fading, now.dark), ...borderMarks(bordersOf(place.id).map((b) => onPage(place, b)), palette.ink, now.dark)] : null), [lines, now, palette, place]);
   const gone = useMemo(() => (grid ? onPage(place, walk(grid, routePoints(route.id)).points) : null), [grid, place, route]);
   const trails = useMemo(() => (gone && now ? trailMarks(gone, way, colour, palette, now.dark) : null), [gone, now, way, colour, palette]);
   const note = number === null ? t("note.standard", { palette: t(`palette.${palette.id}`) }) : t("note.own", { motif: t(`motif.${motif}`), number, palette: t(`palette.${palette.id}`) });

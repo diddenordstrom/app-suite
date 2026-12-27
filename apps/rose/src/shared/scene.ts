@@ -124,6 +124,26 @@ export function trailMarks(points: readonly Point[], way: Way, colour: string, p
   return [...[...paths].map(([stroke, path]) => ({ path, stroke, width: 0.125 })), { path: circle(ex, ey, 0.17), fill: tone(ex, ey) }];
 }
 
+/** Borders as small dots, fainter towards the edges like the lines of the ground. */
+export function borderMarks(borders: readonly (readonly Point[])[], ink: string, dark: Dark | null): Mark[] {
+  const STEP = 0.36, paths = new Map<string, Path>();
+  for (const line of borders) {
+    let left = STEP;
+    for (let i = 1; i < line.length; i++) {
+      const [ax, ay] = line[i - 1], [bx, by] = line[i], long = Math.hypot(bx - ax, by - ay);
+      for (; left <= long; left += STEP) {
+        const x = ax + ((bx - ax) * left) / long, y = ay + ((by - ay) * left) / long, share = Math.round(clamp01(fading(x, y)) * BANDS);
+        if (share < 1) continue;
+        const key = `${share} ${dark && isDark(dark, x, y) ? ON_DARK : ink}`, d = circle(x, y, 0.055), all = paths.get(key);
+        if (all) all.push(...d);
+        else paths.set(key, d);
+      }
+      left -= long;
+    }
+  }
+  return [...paths].map(([key, path]) => { const [share, fill] = key.split(" "); return { path, fill, alpha: (Number(share) / BANDS) * 0.85 }; });
+}
+
 /** The ground around a print, in the scale of its map; the middle of the picture is 80 cm in and 50 cm down. */
 export const LAND = { w: 160, h: 100 };
 export const land = (place: Place, grid: Grid): Mark[] => groundMarks(levels(grid, { ...place.view, calm: grid.cell }, LAND, [80, 50], place.view.step * 2), "#000000", () => 1, null, 1, 0.055);

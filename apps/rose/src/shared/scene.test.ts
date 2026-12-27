@@ -8,9 +8,9 @@ import { contour, heightAt, readGrid, type Grid } from "./heights";
 import { darkness, dice, isDark, paint, shapeOf, type Order } from "./paint";
 import { PALETTES } from "./palettes";
 import { alphas, pdfContent, pdfFile } from "./pdf";
-import { findPlaces, grids, PLACES, routePoints, type PlaceId } from "./places";
+import { bordersOf, findPlaces, grids, PLACES, routePoints, type PlaceId } from "./places";
 import { LONGEST, PAGE, SIZES, wording } from "./print";
-import { climbOf, fading, groundMarks, LAND, land, levels, MIDDLE, onPage, trailMarks, walk } from "./scene";
+import { climbOf, borderMarks, fading, groundMarks, LAND, land, levels, MIDDLE, onPage, trailMarks, walk } from "./scene";
 import { missing, textWidth, type Glyphs } from "./text";
 
 const pub = path.resolve(import.meta.dirname, "../../public");
@@ -156,6 +156,15 @@ describe("the route", () => {
   });
 });
 
+it("draws the three borders from the point where the parks meet, which is where the route ends", () => {
+  const place = PLACES.find((p) => p.id === "treparksmotet")!, borders = bordersOf(place.id), end = routePoints("treparksmotet").at(-1)!;
+  expect(borders).toHaveLength(3);
+  for (const b of borders) expect(Math.hypot(b[0][0] - end[0], b[0][1] - end[1])).toBeLessThan(5);
+  const far = reach(borderMarks(borders.map((b) => onPage(place, b)), "#000000", null));
+  expect(far.x0).toBeGreaterThan(0); expect(far.x1).toBeLessThan(PAGE.w); expect(far.y1).toBeLessThan(58);
+  expect(bordersOf("kebnekaise")).toEqual([]);
+});
+
 describe("words", () => {
   const palette = PALETTES[0], words = { title: "Kebnekaise", under: "Västra leden, 8,7 km", own: "" };
   it("take no room when empty, and always leave the credit", () => {
@@ -203,6 +212,7 @@ it("finds a place with or without its dots, and by what is near it", () => {
   expect(names("stadjan")).toEqual(["stadjan"]);
   expect(names("Galdhøp")).toEqual(["galdhopiggen"]);
   expect(names("abisko")).toEqual(["kungsleden"]);
-  expect(names("")).toHaveLength(4);
+  expect(names("akka")).toEqual(["treparksmotet"]);
+  expect(names("")).toHaveLength(PLACES.length);
   expect(names("everest")).toEqual([]);
 });

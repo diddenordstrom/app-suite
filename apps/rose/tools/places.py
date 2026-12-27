@@ -19,7 +19,10 @@ PLACES = {
     "kungsleden": dict(origin=(18.6313, 68.1040), near=(-44000, -46000, 44000, 36500, 170), far=(-114000, -76000, 114000, 68000, 600), smooth=75),
     "galdhopiggen": dict(origin=(8.3585, 61.6306), near=(-4900, -5300, 4900, 5400, 25), far=(-15500, -10000, 15500, 10000, 85), smooth=26),
     "stadjan": dict(origin=(12.8637, 61.9394), near=(-5300, -5400, 5300, 6200, 25), far=(-15500, -10000, 15500, 10000, 85), smooth=32),
+    "treparksmotet": dict(origin=(17.3600, 67.5870), near=(-9900, -10900, 9900, 11100, 40), far=(-33000, -21000, 33000, 21000, 180), smooth=45),
 }
+# parks whose borders are drawn from the point where they meet: relation ids, and the point
+BORDERS = {"treparksmotet": dict(relations=[62327, 62328], at=(17.211781, 67.563996))}
 # where the route's ways are found: relation ids, or a box; then from and to (lon, lat), and points it has to pass
 ROUTES = {
     "keb-vastra": dict(place="kebnekaise", boxes=[(18.45, 67.86, 18.68, 67.93)], via=[(18.6205155, 67.8680445), (18.553015, 67.8724078), (18.4988, 67.8823), (18.512786, 67.894442), (18.517227, 67.900833)], end=(18.5169032, 67.9007815)),
@@ -27,6 +30,7 @@ ROUTES = {
     "kungsleden": dict(place="kungsleden", relations=[8344292], via=[(18.7781189, 68.3579251), (19.0131931, 67.8506437)]),
     "galdhopiggen": dict(place="galdhopiggen", relations=[2294378], via=[(8.4045517, 61.6251287), (8.3124426, 61.6364721)]),
     "stadjan": dict(place="stadjan", boxes=[(12.80, 61.90, 12.88, 61.95), (12.88, 61.90, 12.96, 61.95), (12.80, 61.95, 12.88, 62.00)], via=[(12.8482452, 61.9600419), (12.8787614, 61.9189127)]),
+    "treparksmotet": dict(place="treparksmotet", boxes=[(17.10, 67.53, 17.25, 67.60), (17.25, 67.53, 17.42, 67.60), (17.10, 67.60, 17.25, 67.67), (17.25, 67.60, 17.42, 67.67)], via=[(17.3694604, 67.6470207), (17.3607980, 67.6346431), (17.2118, 67.5640)], end=(17.211781, 67.563996)),
 }
 
 
@@ -72,6 +76,29 @@ def route(r):
             leg.append(came[leg[-1]])
         out += leg[::-1][1 if out else 0:]
     return [nodes[i] for i in out] + ([r["end"]] if "end" in r else [])
+
+
+def borders(b):
+    """The borders that run from the point where the parks meet, each from there and out."""
+    ways, nodes = {}, {}
+    for i in b["relations"]:
+        doc = osm(f"relation/{i}/full")
+        for n in doc.iter("node"):
+            nodes[n.get("id")] = (float(n.get("lon")), float(n.get("lat")))
+        for w in doc.iter("way"):
+            ways[w.get("id")] = [x.get("ref") for x in w.findall("nd")]
+    left, out = list(ways.values()), []
+    for w in list(left):
+        ends = [dist(nodes[w[0]], b["at"]) < 5, dist(nodes[w[-1]], b["at"]) < 5]
+        if any(ends):
+            left.remove(w)
+            out.append(w if ends[0] else w[::-1])
+    # A border is in pieces: go on for as long as there is one that takes over.
+    for line in out:
+        while more := next((w for w in left if line[-1] in (w[0], w[-1])), None):
+            left.remove(more)
+            line += (more if more[0] == line[-1] else more[::-1])[1:]
+    return [[nodes[i] for i in line] for line in out]
 
 
 def tile(lat, lon, shape):
@@ -125,4 +152,11 @@ if __name__ == "__main__":
         kx = 111320 * math.cos(math.radians(lat0))
         out["routes"][name] = [[round((x - lon0) * kx), round((y - lat0) * KY)] for x, y in pts]
         print(name, len(pts), round(sum(dist(a, b) for a, b in zip(pts, pts[1:]))), "m")
+    for name, b in BORDERS.items():
+        if only and name not in only:
+            continue
+        lon0, lat0 = PLACES[name]["origin"]
+        kx = 111320 * math.cos(math.radians(lat0))
+        out.setdefault("borders", {})[name] = [[[round((x - lon0) * kx), round((y - lat0) * KY)] for x, y in line] for line in borders(b)]
+        print(name, "borders", [len(x) for x in out["borders"][name]])
     file.write_text(json.dumps(out, separators=(",", ":")) + "\n")
