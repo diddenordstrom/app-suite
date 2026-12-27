@@ -55,9 +55,9 @@ export const PLACES: readonly Place[] = [
   },
   {
     id: "treparksmotet", name: "Treparksmötet", standard: 11,
-    routes: [{ id: "treparksmotet", slug: "akka", km: 12.3, climb: 200 }],
+    routes: [{ id: "treparksmotet", slug: "ritsem", km: 14.0, climb: 250 }],
     view: { x: 0, y: 100, scale: 385, soft: 170, calm: 90, levels: [830, 1230, 1640], close: 2300, step: 100 },
-    words: "akka áhkká sarek padjelanta stora sjöfallet laponia gisuris kisuris padjelantaleden lappland nationalpark sverige fjällen",
+    words: "akka áhkká ritsem änonjálmme sarek padjelanta stora sjöfallet laponia gisuris kisuris padjelantaleden lappland nationalpark sverige fjällen",
   },
 ];
 

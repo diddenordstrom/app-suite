@@ -35,8 +35,8 @@ export const en = {
   "route.galdhopiggen.note": "Up along the ridge, without a glacier.",
   "route.stadjan": "From Nipfjället",
   "route.stadjan.note": "Across the moor to the peak on its own.",
-  "route.treparksmotet": "From Akka",
-  "route.treparksmotet.note": "Along Padjelantaleden to where Sarek, Padjelanta and Stora Sjöfallet meet.",
+  "route.treparksmotet": "From the Ritsem boat",
+  "route.treparksmotet.note": "From the landing at Änonjálmme along Padjelantaleden, to where Sarek, Padjelanta and Stora Sjöfallet meet.",
   "words.under": "{route}, {km} km",
 
   "tab.label": "What to change",
@@ -149,8 +149,8 @@ export const sv: Record<keyof typeof en, string> = {
   "route.galdhopiggen.note": "Upp längs ryggen, utan glaciär.",
   "route.stadjan": "Från Nipfjället",
   "route.stadjan.note": "Över fjällheden till den ensamma toppen.",
-  "route.treparksmotet": "Från Akka",
-  "route.treparksmotet.note": "Längs Padjelantaleden till där Sarek, Padjelanta och Stora Sjöfallet möts.",
+  "route.treparksmotet": "Från Ritsembåten",
+  "route.treparksmotet.note": "Från bryggan i Änonjálmme längs Padjelantaleden, till där Sarek, Padjelanta och Stora Sjöfallet möts.",
   "words.under": "{route}, {km} km",
 
   "tab.label": "Vad du vill ändra",
