@@ -5,10 +5,10 @@ import { type Ingredient, MAX_COMMENT, MAX_SERVINGS, type Recipe, type State } f
 import { canEdit, cooked } from "@/shared/recipes";
 import { withSteps } from "@/shared/steps";
 import { timesIn } from "@/shared/times";
-import { today } from "@/shared/week";
+import { addDays, today } from "@/shared/week";
 import { addMeal, pictureUrl, saveRemark, setExcluded, setFavourite } from "../api";
 import { CheckIcon, HeartIcon, MinusIcon, PenIcon, PlusIcon } from "../components/icons";
-import { Back, Heading, IconAction, IconLink, inkButton, outlineButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
+import { Back, field, Heading, IconAction, IconLink, inkButton, outlineButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
 import { TagLine } from "../components/Tags";
 import { DayList } from "../components/DayList";
 import { StepTimer } from "../components/Timers";
@@ -162,24 +162,39 @@ function PlanPart({ recipe: r, state, servings, open, setOpen }: { recipe: Recip
   const [said, setSaid] = useState<{ text: string; week?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const now = today();
+  /** The day it was cooked, while that is asked for. */
+  const [before, setBefore] = useState<string | null>(null);
+  const had = (day: string) => state.meals.some((m) => m.recipeId === r.id && m.date === day);
   const put = async (date: string, isCooked: boolean) => {
     setBusy(true);
     setError(null);
     try {
       await act(addMeal({ recipeId: r.id, date, servings, cooked: isCooked }));
-      setSaid(isCooked ? { text: t("recipe.cookedSaved") } : { text: t("plan.done", { day: dayName(date) }), week: `/veckan?v=${date}` });
+      setSaid(isCooked ? { text: date === now ? t("recipe.cookedSaved") : t("recipe.cookedSavedFor", { day: dayName(date) }), ...(date !== now && { week: `/veckan?v=${date}` }) } : { text: t("plan.done", { day: dayName(date) }), week: `/veckan?v=${date}` });
       setOpen(false);
+      setBefore(null);
     } catch (e) { setError(problem(e)); }
     setBusy(false);
   };
   return (
     <section className="max-w-xl">
       {said && <p role="status" className="mt-3 flex flex-wrap items-center gap-x-3 font-display text-xl">{said.text}{said.week && <Link to={said.week} className={cn(textButton, "font-sans")}>{t("plan.see")}</Link>}</p>}
-      {!state.meals.some((m) => m.recipeId === r.id && m.date === now) && <button type="button" disabled={busy} className={cn(textButton, "mt-1")} onClick={() => void put(now, true)}>{t("recipe.cookedToday")}</button>}
-      {!open && <ErrorText>{error}</ErrorText>}
+      <div className="mt-1 flex flex-wrap gap-x-6">
+        {!had(now) && <button type="button" disabled={busy} className={textButton} onClick={() => void put(now, true)}>{t("recipe.cookedToday")}</button>}
+        <button type="button" disabled={busy} className={textButton} onClick={() => { setError(null); setBefore(addDays(now, -1)); }}>{t("recipe.cookedBefore")}</button>
+      </div>
+      {!open && before === null && <ErrorText>{error}</ErrorText>}
       <Dialog open={open} onClose={() => setOpen(false)} title={t("plan.title")}>
         <DayList state={state} busy={busy} onPick={(day) => void put(day, false)} />
         <ErrorText>{error}</ErrorText>
+      </Dialog>
+      <Dialog open={before !== null} onClose={() => setBefore(null)} title={t("recipe.cookedWhen")}>
+        <form onSubmit={(e) => { e.preventDefault(); if (before && !had(before)) void put(before, true); }}>
+          <input type="date" required max={now} aria-label={t("recipe.cookedWhen")} value={before ?? ""} onChange={(e) => setBefore(e.target.value)} className={field} />
+          <p className="mt-2 min-h-6 text-[0.95rem] text-muted-foreground">{before && had(before) ? t("recipe.cookedHad") : before && before <= now ? dayName(before) : ""}</p>
+          <button type="submit" disabled={busy || !before || before > now || had(before)} className={cn(inkButton, "mt-3")}>{t("common.save")}</button>
+          <ErrorText>{error}</ErrorText>
+        </form>
       </Dialog>
     </section>
   );

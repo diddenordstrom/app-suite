@@ -15,6 +15,9 @@ it("puts ingredients with the step that names them first", () => {
 it("knows them by their last word and in the definite form, but not inside other words", () => {
   expect(where(["3 dl röda linser", "1 gul lök", "2 morötter", "1 dl ris", "1 kg potatis, skalad", "dill"], ["Hacka löken och morötterna.", "Koka linserna och potatisen till en krispig risotto."])).toEqual([1, 0, 0, null, 1, null]);
 });
+it("doesn't mind how strong or fat they are", () => {
+  expect(where(["½ dl ättika 12%", "2 dl gräddfil 12 %"], ["Koka.", "Rör ihop ättika och socker. Servera med gräddfil."])).toEqual([1, 1]);
+});
 it("leaves a recipe alone where it is said", () => {
   expect(withSteps([{ amount: 1, unit: "", name: "lök", step: 1 }, { amount: null, unit: "", name: "salt", step: null }], ["Salta. Lägg i salt.", "Hacka lök."]).map((i) => i.step)).toEqual([1, null]);
 });
