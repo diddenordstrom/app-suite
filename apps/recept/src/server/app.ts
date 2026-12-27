@@ -121,6 +121,12 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
     return c.json({ changed: kitchen.changeTag(c.get("hid"), from, to) });
   });
   authed.put("/recipes/:id/remark", async (c) => { kitchen.remark(c.get("hid"), readId(c.req.param("id")), c.get("user").id, readRemark((await body(c)).comment)); return c.json({ ok: true }); });
+  authed.put("/recipes/:id/favourite", async (c) => {
+    const { favourite } = await body(c);
+    if (typeof favourite !== "boolean") throw bad("favourite must be true or false");
+    kitchen.favour(c.get("hid"), readId(c.req.param("id")), favourite);
+    return c.json({ ok: true });
+  });
   authed.put("/recipes/:id/excluded", async (c) => {
     const { excluded } = await body(c);
     if (typeof excluded !== "boolean") throw bad("excluded must be true or false");

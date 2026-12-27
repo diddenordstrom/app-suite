@@ -53,6 +53,8 @@ export interface Recipe extends RecipeInput {
   picture: number | null;
   /** The household doesn't want it among its suggestions. */
   excluded: boolean;
+  /** The household's heart: one a week is planned. Never together with `excluded`. */
+  favourite: boolean;
   remarks: Remark[];
   createdAt: number;
 }

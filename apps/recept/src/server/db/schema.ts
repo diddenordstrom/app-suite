@@ -55,6 +55,12 @@ export const excludedRecipes = sqliteTable("excluded_recipes", {
   recipeId: integer("recipe_id").notNull().references(() => recipes.id, { onDelete: "cascade" }),
 }, (t) => [primaryKey({ columns: [t.householdId, t.recipeId] })]);
 
+/** A household's hearts. Not a tag: it says what they think of a dish, not what it is or when it is made. */
+export const favouriteRecipes = sqliteTable("favourite_recipes", {
+  householdId: integer("household_id").notNull().references(() => households.id, { onDelete: "cascade" }),
+  recipeId: integer("recipe_id").notNull().references(() => recipes.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.householdId, t.recipeId] })]);
+
 /** In the database, so one file is everything and the nightly backup has it. */
 export const pictures = sqliteTable("pictures", {
   recipeId: integer("recipe_id").primaryKey().references(() => recipes.id, { onDelete: "cascade" }),

@@ -84,7 +84,7 @@ export function SettingsPage({ state }: { state: State }) {
         <Link to="/handla/basvaror?fran=installningar" className={textButton}>{t("staples.open")}</Link>
       </Section>
       <Section id="frysen" title={t("thaw.title")}><ReminderPart /></Section>
-      {!state.rights.guest && <Section title={t("edit.tags")}>
+      {!state.rights.guest && <Section title={t("edit.categories")}>
         <p className="text-muted-foreground text-pretty">{t("tags.lead")}</p>
         <Link to="/installningar/taggar" className={textButton}>{t("tags.open")}</Link>
       </Section>}

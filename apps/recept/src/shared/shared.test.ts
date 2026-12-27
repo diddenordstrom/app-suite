@@ -12,7 +12,7 @@ import { nextStart, sentParts, spanFor, takes, waiting, weekNow } from "./trips"
 import { addDays, daysBetween, isDay, mondayOf, today, weekNumber } from "./week";
 
 const recipe = (id: number, title: string, lines: string[] = [], over: Partial<Recipe> = {}): Recipe => ({
-  id, mine: true, title, minutes: 40, difficulty: null, servings: 4, tags: [], ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, excluded: false, remarks: [], createdAt: id, ...over,
+  id, mine: true, title, minutes: 40, difficulty: null, servings: 4, tags: [], ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, excluded: false, favourite: false, remarks: [], createdAt: id, ...over,
 });
 const meal = (id: number, recipeId: number, date: string, over: Partial<Meal> = {}): Meal => ({ id, recipeId, date, servings: 4, sent: false, freshSent: false, thawed: false, ...over });
 
@@ -244,6 +244,39 @@ describe("weeks and shopping", () => {
       expect(new Set(Object.values(got)).size).toBe(8);
       expect(days.slice(4).filter((d) => got[d]! < 16).length).toBeGreaterThanOrEqual(2);
     }
+  });
+  it("plans one favourite a week, the one had longest ago, and never one just had", () => {
+    const many = Array.from({ length: 20 }, (_, i) => recipe(10 + i, `Rätt ${i}`, [], { difficulty: "easy" }));
+    const love = (id: number, over: Partial<Recipe> = {}) => recipe(id, `Favorit ${id}`, [], { favourite: true, difficulty: "medium", ...over });
+    const days = [...dishDays(START, 4, []), ...dishDays("2027-01-11", 4, [])], had = [meal(1, 50, "2026-11-01"), meal(2, 51, "2026-10-01"), meal(3, 52, "2026-12-28")];
+    const got = (favourites: Recipe[], meals: Meal[] = had, themes: (string | undefined)[] = []) => {
+      const plan = planFor([...many, ...favourites], meals, before, days, START, themes);
+      expect(Object.keys(plan)).toHaveLength(8);
+      return [0, 4].map((n) => days.slice(n, n + 4).map((d) => plan[d]!).filter((id) => id >= 50));
+    };
+    for (let i = 0; i < 20; i++) {
+      expect(got([love(50), love(51), love(52)])).toEqual([[51], [50]]);
+      expect(got([love(50)])).toEqual([[50], []]);
+      expect(got([love(52)])).toEqual([[], []]);
+      expect(got([love(50, { tags: ["färskt"] }), love(51)])).toEqual([[51], []]);
+      // One is there already, and a theme for the whole week goes before it.
+      expect(got([love(50), love(51)], [...had, meal(4, 51, "2027-01-08")])).toEqual([[], [50]]);
+      expect(got([love(50)], had, ["vego", "vego"])).toEqual([[], []]);
+    }
+    const stew = love(53, { tags: ["storkok"] });
+    expect(planFor([...many, stew], [], before, dishDays(START, 4, []), START, [])["2027-01-10"]).toBe(53);
+  });
+  it("goes through the cookbook: never cooked first, then what was longest ago", () => {
+    const all = [recipe(1, "Ny"), recipe(2, "Nyss", [], { difficulty: "easy" }), recipe(3, "Länge sedan", [], { difficulty: "easy" })];
+    for (let i = 0; i < 20; i++) expect(ideasFor(all, [meal(1, 2, "2026-12-10"), meal(2, 3, "2026-07-01")], before, { day: "2027-01-05", late: false }, []).map((r) => r.id)).toEqual([3, 1, 2]);
+    for (let i = 0; i < 20; i++) expect(ideasFor(all, [meal(1, 2, "2026-12-10"), meal(2, 3, "2026-11-20")], before, { day: "2027-01-05", late: false }, [])[0]!.id).toBe(1);
+  });
+  it("never has a dessert for dinner, and a nödrätt only when it is everyday food too", () => {
+    const pie = recipe(1, "Paj", [], { tags: ["efterrätt", "helg"], difficulty: "easy" }), toast = recipe(2, "Toast", [], { tags: ["nödrätt"] }), scones = recipe(3, "Scones", [], { tags: ["nödrätt", "vardag"] });
+    for (const day of ["2027-01-05", "2027-01-08", "2027-01-10"]) expect(ideasFor([pie, toast, scones], [], before, { day, late: false }, [])).toEqual([scones]);
+    expect(easyDishes([pie, toast, scones], [], before)).toEqual([toast, scones]);
+    expect(suggest([pie], [], before, "2027-01-08")).toBeUndefined();
+    expect(suggest([pie], [], before, "2027-01-08", [], true)).toBe(pie);
   });
   it("has nödrätter first for an open evening, and finds where a dish can wait", () => {
     const toast = recipe(4, "Toast", [], { tags: ["nödrätt"] }), scones = recipe(5, "Scones", [], { tags: ["nödrätt"] }), quick = recipe(6, "Snabb", [], { minutes: 20 });

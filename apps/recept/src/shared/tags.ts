@@ -1,17 +1,20 @@
-/** Suggested from the start; the user's own come beside them. */
-export const FIRST_TAGS = ["snabb", "nödrätt", "soppa", "pasta", "vego", "fisk", "kyckling", "helg", "storkok", "vardag", "protein", "billig", "färskt"];
-/** So simple that it is what one makes when nothing else gets made. For open evenings, never suggested for a planned one. */
+/** Suggested from the start; what is added comes beside them. In the app the ones in STEERS are called tags, and the others categories. */
+export const FIRST_TAGS = ["snabb", "nödrätt", "soppa", "pasta", "vego", "fisk", "kyckling", "helg", "storkok", "vardag", "protein", "billig", "färskt", "efterrätt"];
+/** So simple that it is what one makes when nothing else gets made. For open evenings; suggested for a planned one only when it is EVERYDAY food too. */
 export const EASY = "nödrätt";
 export const BATCH = "storkok";
 /** Doesn't keep until the second week. */
 export const FRESH = "färskt";
 export const QUICK = "snabb";
+/** Never dinner. */
+export const DESSERT = "efterrätt";
+export const EVERYDAY = "vardag";
 /** Suggested first from Monday to Thursday. */
-export const WEEKDAY = [QUICK, "vardag"];
+export const WEEKDAY = [QUICK, EVERYDAY];
 /** Suggested from Friday to Sunday, first then and never else. */
 export const WEEKEND = "helg";
-/** What the plan and "Orkar inte" go by; under another name they do nothing. Each household has its own, the other tags are everyone's. */
-export const STEERS = [EASY, BATCH, FRESH, WEEKEND, "vardag"];
+/** What the plan and "Orkar inte" go by: how a household uses a dish. Each has its own; the other tags (categories: what a dish is) are everyone's. */
+export const STEERS = [EASY, BATCH, FRESH, WEEKEND, EVERYDAY];
 export const steersIn = (tags: string[]): string[] => tags.filter((t) => STEERS.includes(t));
 export const sharedIn = (tags: string[]): string[] => tags.filter((t) => !STEERS.includes(t));
 export const QUICK_MINUTES = 30;

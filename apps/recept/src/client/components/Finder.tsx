@@ -6,9 +6,9 @@ import { today } from "@/shared/week";
 import { pictureUrl } from "../api";
 import { recipeMeta } from "../format";
 import { t, tn } from "../i18n";
-import { SearchIcon } from "./icons";
+import { HeartIcon, SearchIcon } from "./icons";
 import { cn } from "../ui";
-import { dishName, textButton, tray, trayPiece } from "./Page";
+import { dishName, IconAction, textButton, tray, trayPiece } from "./Page";
 import { TagFilter, TagLine } from "./Tags";
 
 /** Search, tags and the recipes that fit, longest since first. The same in the list and when a day needs a dish. */
@@ -19,6 +19,7 @@ export function Finder({ state, row, choose }: { state: State; row: (r: Recipe, 
   const query = params.get("q") ?? "";
   const tags = params.getAll("tagg");
   const difficulty = DIFFICULTIES.find((d) => d === params.get("niva")) ?? null;
+  const hearts = params.get("favorit") !== null;
   const [showHidden, setShowHidden] = useState(false);
   /** The ones offered so far, the present one last. */
   const [offered, setOffered] = useState<number[]>([]);
@@ -30,18 +31,18 @@ export function Finder({ state, row, choose }: { state: State; row: (r: Recipe, 
     return next;
   }, { replace: true });
   // Other tags, another draw.
-  const filters = [query, difficulty, ...tags].join(" ");
+  const filters = [query, difficulty, hearts, ...tags].join(" ");
   const [drawnFor, setDrawnFor] = useState("");
   if (drawnFor !== filters) { setDrawnFor(filters); setOffered([]); }
 
   const day = today();
   const last = useMemo(() => cooked(state.meals, day), [state.meals, day]);
-  const fit = byLongestSince(filterRecipes(state.recipes, query, tags, difficulty), state.meals, day);
+  const fit = byLongestSince(filterRecipes(state.recipes, query, tags, difficulty, hearts), state.meals, day);
   const hidden = fit.filter((r) => r.excluded).length;
   const shown = showHidden ? fit : fit.filter((r) => !r.excluded);
 
   // With tags chosen the user has said what they want, whatever the day.
-  const draw = (not: number[]) => (choose ? suggest(shown, state.meals, day, choose, not, tags.length > 0 || difficulty !== null) : undefined);
+  const draw = (not: number[]) => (choose ? suggest(shown, state.meals, day, choose, not, tags.length > 0 || difficulty !== null || hearts) : undefined);
   const offer = () => {
     // When all have been offered it starts over, though not with the same one again.
     const next = draw(offered) ?? draw(offered.slice(-1));
@@ -51,7 +52,7 @@ export function Finder({ state, row, choose }: { state: State; row: (r: Recipe, 
   const content = (r: Recipe) => (
     <span className="flex items-center gap-3.5">
       <span className="min-w-0 flex-1">
-        <span className={dishName}>{r.title}</span>
+        <span className={dishName}>{r.title}{r.favourite && <><span className="sr-only">, {t("home.favourite")}</span><HeartIcon on className="ml-1.5 inline size-[1.1rem] align-[-0.1rem] text-signature" /></>}</span>
         <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{recipeMeta(r, last.get(r.id)?.last)}</span>
         <TagLine recipe={r} className="mt-0.5" />
       </span>
@@ -65,6 +66,7 @@ export function Finder({ state, row, choose }: { state: State; row: (r: Recipe, 
         <label htmlFor={id} aria-label={t("list.search")}><SearchIcon /></label>
         <input id={id} type="search" value={query} onChange={(e) => change(e.target.value, tags)} placeholder={t("list.search")} enterKeyHint="search"
           className="h-12 min-w-0 flex-1 bg-transparent font-display text-xl text-foreground outline-none placeholder:text-muted-foreground/75" />
+        {(hearts || state.recipes.some((r) => r.favourite)) && <IconAction label={t("list.favourites")} pressed={hearts} className="-mr-2.5 text-signature" onClick={() => setParams((old) => { const next = new URLSearchParams(old); if (hearts) next.delete("favorit"); else next.set("favorit", "1"); return next; }, { replace: true })}><HeartIcon on={hearts} /></IconAction>}
       </div>
       <div className="mt-2 mb-3"><TagFilter recipes={shown} chosen={tags} onChange={(ts) => change(query, ts)} /></div>
       {state.recipes.some((r) => r.difficulty) && (
@@ -81,7 +83,7 @@ export function Finder({ state, row, choose }: { state: State; row: (r: Recipe, 
       <section className="border-t-2 border-foreground pt-1" aria-label={t("list.title")}>
         <div className="flex min-h-11 items-center justify-between text-muted-foreground">
           <span role="status">{tn("list.count", shown.length)}</span>
-          {(query || tags.length > 0 || difficulty) && <button type="button" className={textButton} onClick={() => setParams((old) => { const next = new URLSearchParams(old); for (const k of ["q", "tagg", "niva"]) next.delete(k); return next; }, { replace: true })}>{t("list.clear")}</button>}
+          {(query || tags.length > 0 || difficulty || hearts) && <button type="button" className={textButton} onClick={() => setParams((old) => { const next = new URLSearchParams(old); for (const k of ["q", "tagg", "niva", "favorit"]) next.delete(k); return next; }, { replace: true })}>{t("list.clear")}</button>}
         </div>
         <ul>
           {shown.map((r) => (

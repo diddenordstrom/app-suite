@@ -1,8 +1,8 @@
 import type { DayNote, Meal, Prefs, Recipe } from "./api";
 import { alike, hurry, waste } from "./mix";
-import { REST_DAYS } from "./recipes";
+import { cooked, REST_DAYS } from "./recipes";
 import { FIRST_PREFS } from "./staples";
-import { BATCH, EASY, FRESH, QUICK, shownTags, WEEKDAY, WEEKEND } from "./tags";
+import { BATCH, DESSERT, EASY, EVERYDAY, FRESH, QUICK, shownTags, WEEKDAY, WEEKEND } from "./tags";
 import { addDays, daysBetween, mondayOf, weekday } from "./week";
 
 /** From Sunday to Thursday: the dinners that become lunch at work the day after. */
@@ -43,7 +43,7 @@ export function lunchDays(meal: Meal, meals: Meal[], prefs: Pick<Prefs, "people"
 /** A theme that says how the food is goes for the whole week; a kitchen is for two or three evenings of it. */
 const WHOLE = new Set(["protein", "billig", "vego", QUICK]);
 /** Tags that already steer the plan, and so are no themes. */
-const STEER = new Set([EASY, BATCH, WEEKEND, FRESH, "vardag"]);
+const STEER = new Set([EASY, BATCH, WEEKEND, FRESH, EVERYDAY, DESSERT]);
 export const isTheme = (tag: string): boolean => !STEER.has(tag);
 
 /** What of the household's settings a plan goes by. */
@@ -54,16 +54,24 @@ const MAX_ALIKE = 3;
 const ALONE = 0.8;
 
 export interface Wish { day: string; /** After the first of the weeks that are planned. */ late: boolean; theme?: string }
+/** A dish that was just had weighs more than one that doesn't suit the day, so that in time the whole cookbook gets its turn. After this many days it weighs the least. */
+const LONG_AGO = 180;
+/** Suggested for a planned day at all. A nödrätt that is everyday food too is dinner like any other. */
+const isDinner = (r: Recipe) => !r.excluded && !r.tags.includes(DESSERT) && (!r.tags.includes(EASY) || r.tags.includes(EVERYDAY));
 /**
  * Dishes for a day, the best first: rested for two weeks, then the theme, then what keeps, then what suits the day, with
  * nothing advanced on a weekday, and nothing like the other dishes that week. Two things in common weigh as much as a dish
- * that doesn't suit the day. Then what leaves the least in opened packets, if the household wants that, and by chance among
- * equals. Never what is planned, left out by the household, or meant for evenings without a plan.
+ * that doesn't suit the day. What was never cooked goes before
+ * what was, and that by how long ago. Then what leaves the least in opened packets, if the household wants that, and by
+ * chance among equals. Never what is planned, left out by the household, a dessert, or only for evenings without a plan.
  */
 export function ideasFor(recipes: Recipe[], meals: Meal[], today: string, { day, late, theme }: Wish, not: number[], prefs: Plans = FIRST_PREFS, random = Math.random): Recipe[] {
   const from = addDays(today, -REST_DAYS), sunday = weekday(day) === 0, treat = isTreatDay(day);
   const planned = new Set([...not, ...meals.filter((m) => m.date >= today).map((m) => m.recipeId)]);
   const recent = new Set(meals.filter((m) => m.date >= from && m.date < today).map((m) => m.recipeId));
+  const had = cooked(meals, today);
+  // By chance among those never cooked; the others wait their turn, with a little chance so that a week planned anew can differ.
+  const turn = (r: Recipe) => { const last = had.get(r.id)?.last; return last ? 1 + 2 * Math.max(0, 1 - daysBetween(last, today) / LONG_AGO) + random() / 5 : random() / 2; };
   const byId = new Map(recipes.map((r) => [r.id, r])), near = meals.filter((m) => Math.abs(daysBetween(m.date, day)) <= 7);
   const before = prefs.lessWaste ? waste(near, byId) : 0, servings = servingsFor(day, prefs, [...near.map((m) => m.date), day]);
   // Mostly what sharing a packet saves. If all that is left counted, no cream at all would be the best plan.
@@ -76,9 +84,9 @@ export function ideasFor(recipes: Recipe[], meals: Meal[], today: string, { day,
     const tags = shownTags(r), fresh = tags.includes(FRESH);
     const well = sunday ? tags.includes(BATCH) : treat ? tags.includes(WEEKEND) : r.difficulty === "easy" || WEEKDAY.some((t) => tags.includes(t));
     return (recent.has(r.id) ? 16 : 0) + (theme && !tags.includes(theme) ? 8 : 0) + (late && fresh ? 4 : 0) + (well ? 0 : 2) + (r.difficulty === "hard" && !sunday && !treat ? 2 : 0) - (!late && fresh && weekday(day) > 0 && weekday(day) < 4 ? 1 : 0)
-      + Math.min(MAX_ALIKE, alike(r, day, near, byId, theme)) + (spill(r) + random()) / 2;
+      + Math.min(MAX_ALIKE, alike(r, day, near, byId, theme)) + turn(r) + spill(r) / 2;
   };
-  return recipes.filter((r) => !r.excluded && !planned.has(r.id) && !r.tags.includes(EASY) && (sunday || treat || !r.tags.includes(WEEKEND)))
+  return recipes.filter((r) => isDinner(r) && !planned.has(r.id) && (sunday || treat || !r.tags.includes(WEEKEND)))
     .map((r) => ({ r, at: place(r) })).sort((a, b) => a.at - b.at).map((x) => x.r);
 }
 
@@ -99,16 +107,35 @@ function hurryFirst(dishes: Record<string, number>, recipes: Recipe[], frozen: P
   return out;
 }
 
-/** A dish for each day. Sundays choose first, since few dishes are made to last. */
+/**
+ * The favourite of a week and its day: the one had longest ago that has rested, on the day it fits best. None when there is
+ * one that week already, when none has rested, or when it would take a day that the week's theme needs (`themed` of them).
+ */
+function favouriteFor(recipes: Recipe[], meals: Meal[], today: string, days: string[], monday: string, late: boolean, theme: string | undefined, themed: number, prefs: Plans, random: () => number): { day: string; id: number } | undefined {
+  const byId = new Map(recipes.map((r) => [r.id, r])), had = cooked(meals, today), from = addDays(today, -REST_DAYS);
+  if (meals.some((m) => mondayOf(m.date) === monday && byId.get(m.recipeId)?.favourite)) return undefined;
+  const last = (r: Recipe) => had.get(r.id)?.last ?? "";
+  const fits = (r: Recipe) => r.favourite && last(r) < from && !(late && r.tags.includes(FRESH)) && (!theme || days.length > themed || shownTags(r).includes(theme));
+  // Its place among all the dishes of a day, so that one made to last gets the Sunday.
+  const all = days.flatMap((day) => ideasFor(recipes, meals, today, { day, late, theme }, [], prefs, random).map((r, at) => ({ day, r, at })));
+  const best = all.filter((x) => fits(x.r)).sort((a, b) => last(a.r).localeCompare(last(b.r)) || a.at - b.at)[0];
+  return best && { day: best.day, id: best.r.id };
+}
+
+/** A dish for each day: a favourite for each week first, then the Sundays, since few dishes are made to last. */
 export function planFor(recipes: Recipe[], meals: Meal[], today: string, days: string[], start: string, themes: (string | undefined)[], prefs: Plans = FIRST_PREFS, random = Math.random): Record<string, number> {
   const out: Record<string, number> = {};
   const left = themes.map((t, w) => (t && !WHOLE.has(t) ? Math.min(3, Math.ceil(days.filter((d) => Math.floor(daysBetween(start, d) / 7) === w).length / 2)) : Infinity));
-  for (const day of [...days].sort((a, b) => Number(weekday(a) !== 0) - Number(weekday(b) !== 0) || a.localeCompare(b))) {
-    const w = Math.floor(daysBetween(start, day) / 7), theme = left[w]! > 0 ? themes[w] : undefined;
+  const weekOf = (d: string) => Math.floor(daysBetween(start, d) / 7);
+  const take = (day: string, r: Recipe) => { const w = weekOf(day), theme = themes[w]; out[day] = r.id; if (theme && shownTags(r).includes(theme)) left[w]!--; };
+  for (const w of new Set(days.map(weekOf))) {
+    const f = favouriteFor(recipes, [...meals, ...asMeals(out, prefs, days)], today, days.filter((d) => weekOf(d) === w), addDays(start, w * 7), w > 0, themes[w], left[w] ?? 0, prefs, random);
+    if (f) take(f.day, recipes.find((r) => r.id === f.id)!);
+  }
+  for (const day of days.filter((d) => !out[d]).sort((a, b) => Number(weekday(a) !== 0) - Number(weekday(b) !== 0) || a.localeCompare(b))) {
+    const w = weekOf(day), theme = left[w]! > 0 ? themes[w] : undefined;
     const r = ideasFor(recipes, [...meals, ...asMeals(out, prefs, days)], today, { day, late: w > 0, theme }, [], prefs, random)[0];
-    if (!r) continue;
-    out[day] = r.id;
-    if (theme && shownTags(r).includes(theme)) left[w]!--;
+    if (r) take(day, r);
   }
   return hurryFirst(out, recipes, prefs.frozen);
 }
@@ -119,7 +146,7 @@ export function easyDishes(recipes: Recipe[], meals: Meal[], today: string): Rec
   for (const m of meals) if (m.date <= today && m.date > (last.get(m.recipeId) ?? "")) last.set(m.recipeId, m.date);
   const planned = new Set(meals.filter((m) => m.date >= today).map((m) => m.recipeId));
   const tier = (r: Recipe) => (r.tags.includes(EASY) ? 0 : r.difficulty === "easy" ? 1 : shownTags(r).includes(QUICK) ? 2 : 3);
-  return recipes.filter((r) => tier(r) < 3 && !r.excluded && !planned.has(r.id))
+  return recipes.filter((r) => tier(r) < 3 && !r.excluded && !r.tags.includes(DESSERT) && !planned.has(r.id))
     .sort((a, b) => tier(a) - tier(b) || (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? "") || a.id - b.id);
 }
 

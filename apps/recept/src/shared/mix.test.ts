@@ -7,7 +7,7 @@ import { FIRST_PREFS } from "./staples";
 import { addDays } from "./week";
 
 const recipe = (id: number, lines: string[] = [], tags: string[] = []): Recipe => ({
-  id, mine: true, title: `Rätt ${id}`, minutes: 20, difficulty: "easy", servings: 4, tags, ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, excluded: false, remarks: [], createdAt: id,
+  id, mine: true, title: `Rätt ${id}`, minutes: 20, difficulty: "easy", servings: 4, tags, ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, excluded: false, favourite: false, remarks: [], createdAt: id,
 });
 const meal = (recipeId: number, date: string, servings = 4): Meal => ({ id: recipeId, recipeId, date, servings, sent: false, freshSent: false, thawed: false });
 const map = (...all: Recipe[]) => new Map(all.map((r) => [r.id, r]));

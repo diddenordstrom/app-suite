@@ -3,6 +3,10 @@ import type { ReactNode } from "react";
 const icon = (d: ReactNode) => function Icon({ className = "size-5" }: { className?: string }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">{d}</svg>;
 };
+/** Filled when it is a favourite. */
+export const HeartIcon = ({ on, className = "size-6" }: { on: boolean; className?: string }) => (
+  <svg viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" className={className} aria-hidden="true"><path d="M12 20C6 15.8 3.5 12.6 3.5 9.2A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 8.5 1.8C20.5 12.6 18 15.8 12 20z" /></svg>
+);
 export const BackIcon = icon(<path d="M15 5l-7 7 7 7" />);
 export const NextIcon = icon(<path d="M9 5l7 7-7 7" />);
 export const CloseIcon = icon(<path d="M7 7l10 10M17 7L7 17" />);

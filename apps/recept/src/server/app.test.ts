@@ -112,6 +112,18 @@ describe("recipes", () => {
     await anna.call("PUT", `/recipes/${id}/excluded`, { excluded: false });
     expect((await anna.state()).recipes[0]!.excluded).toBe(false);
   });
+  it("have a heart from each household, which can't be together with a no", async () => {
+    const id = await add(anna), heart = async (p: Person) => { const r = (await p.state()).recipes[0]!; return [r.favourite, r.excluded]; };
+    const put = (what: string, on: unknown) => anna.call("PUT", `/recipes/${id}/${what}`, { [what]: on });
+    await put("excluded", true); await put("favourite", true);
+    expect([await heart(anna), await heart(bo)]).toEqual([[true, false], [false, false]]);
+    await put("excluded", true);
+    expect(await heart(anna)).toEqual([false, true]);
+    await put("favourite", false);
+    expect(await heart(anna)).toEqual([false, true]);
+    expect((await put("favourite", 1)).status).toBe(400);
+    expect((await anna.call("PUT", "/recipes/999/favourite", { favourite: true })).status).toBe(404);
+  });
   it("have a picture, and only a picture", async () => {
     const id = await add(anna);
     expect((await anna.call("PUT", `/recipes/${id}/picture`, new TextEncoder().encode("<svg/>"))).status).toBe(400);
@@ -174,6 +186,15 @@ describe("a household", () => {
     expect(s.recipes[0]!.remarks).toEqual([{ userId: anna.id, comment: "Gott" }, { userId: bo.id, comment: "Mer salt" }]);
     await anna.call("PUT", `/recipes/${id}/remark`, {});
     expect((await anna.state()).recipes[0]!.remarks).toHaveLength(1);
+  });
+  it("is joined with one's hearts, but has the word about its own", async () => {
+    const [a, b, c] = [await add(anna), await add(anna), await add(anna)];
+    for (const id of [a, b]) await bo.call("PUT", `/recipes/${id}/favourite`, { favourite: true });
+    await bo.call("PUT", `/recipes/${c}/excluded`, { excluded: true });
+    await anna.call("PUT", `/recipes/${b}/excluded`, { excluded: true });
+    await anna.call("PUT", `/recipes/${c}/favourite`, { favourite: true });
+    await bo.call("POST", `/join/${await code(anna)}`);
+    expect((await anna.state()).recipes.map((r) => [r.favourite, r.excluded])).toEqual([[true, false], [false, true], [true, false]]);
   });
   it("is joined with one's own tags, but has the word itself", async () => {
     const [a, b, c] = [await add(anna), await add(bo), await add(bo)];
@@ -382,6 +403,10 @@ describe("mcp", () => {
     expect(await tool("review_recipe", { id, suggest: false })).toMatchObject({ excluded: true, comments: [] });
     expect([await tool("search_recipes"), await tool("search_recipes", { include_excluded: true })]).toMatchObject([{ found: 0 }, { found: 1 }]);
     expect(await tool("review_recipe", { id, suggest: true })).not.toHaveProperty("excluded");
+    expect(await tool("review_recipe", { id, favourite: true })).toMatchObject({ favourite: true });
+    expect(await tool("search_recipes", { favourites: true })).toMatchObject({ found: 1 });
+    expect(await tool("review_recipe", { id, favourite: false })).not.toHaveProperty("favourite");
+    expect(await tool("search_recipes", { favourites: true })).toMatchObject({ found: 0 });
     expect(await tool("review_recipe", { id, comment: "Mer lime" })).toMatchObject({ comments: [{ by: "anna", comment: "Mer lime" }] });
     await tool("plan_meal", { recipe_id: id, date: "2026-10-12" });
     const planned = await tool("plan_meal", { recipe_id: id, date: "2026-12-29", servings: 2 });
