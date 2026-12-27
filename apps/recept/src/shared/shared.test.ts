@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ingredientLine, parseIngredient, toMetric } from "./amounts";
 import type { Meal, Prefs, Recipe, Span } from "./api";
-import { byLongestSince, cooked, countTags, filterRecipes, isHidden, suggest } from "./recipes";
+import { byLongestSince, cooked, countTags, filterRecipes, suggest } from "./recipes";
 import { dishDays, easyDishes, ideasFor, lunchDays, nextFree, planFor, servingsFor } from "./planning";
 import { goodsFor, listName, shoppingList, usualUnits } from "./shopping";
 import { buyName } from "./packs";
@@ -12,7 +12,7 @@ import { nextStart, sentParts, spanFor, takes, waiting, weekNow } from "./trips"
 import { addDays, daysBetween, isDay, mondayOf, today, weekNumber } from "./week";
 
 const recipe = (id: number, title: string, lines: string[] = [], over: Partial<Recipe> = {}): Recipe => ({
-  id, mine: true, title, minutes: 40, difficulty: null, servings: 4, tags: [], ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, reviews: [], createdAt: id, ...over,
+  id, mine: true, title, minutes: 40, difficulty: null, servings: 4, tags: [], ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, excluded: false, remarks: [], createdAt: id, ...over,
 });
 const meal = (id: number, recipeId: number, date: string, over: Partial<Meal> = {}): Meal => ({ id, recipeId, date, servings: 4, sent: false, freshSent: false, thawed: false, ...over });
 
@@ -83,11 +83,11 @@ describe("finding something to eat", () => {
     expect(countTags([a, b, c], ["fisk"])).toEqual([{ tag: "fisk", count: 0 }, { tag: "helg", count: 1 }, { tag: "snabb", count: 1 }, { tag: "soppa", count: 2 }]);
   });
   describe("choosing by chance", () => {
-    const d = recipe(4, "Lax"), e = recipe(5, "Blodpudding", [], { reviews: [{ userId: 1, verdict: "no", comment: "" }] });
+    const d = recipe(4, "Lax"), e = recipe(5, "Blodpudding", [], { excluded: true });
     const saturday = "2027-01-02", tuesday = "2026-12-29";
     /** Every dish in the order they would be offered. */
     const order = (from: Recipe[], meals: Meal[], day: string, any = false) => { const out: number[] = []; for (let r; (r = suggest(from, meals, "2026-12-26", day, out, any)); ) out.push(r.id); return out; };
-    it("takes what has rested first, and never what is planned or disliked", () => {
+    it("takes what has rested first, and never what is planned or left out", () => {
       // Tacos was 14 days ago to the day: still resting, like the pudding.
       const meals = [meal(1, 1, "2026-12-20"), meal(2, 2, "2026-12-29"), meal(3, 3, "2026-12-12")];
       for (let i = 0; i < 20; i++) { const got = order([a, b, c, d, e], meals, saturday); expect([got[0], got.slice(1).sort()]).toEqual([4, [1, 3]]); }
@@ -103,11 +103,6 @@ describe("finding something to eat", () => {
       // Rested before quick: something else rather than the same soup again.
       expect(order([b, d], [meal(1, 2, "2026-12-22")], tuesday)).toEqual([4, 2]);
     });
-  });
-  it("hides what someone does not want and nobody else loves", () => {
-    const no = { userId: 1, verdict: "no" as const, comment: "" }, again = { userId: 2, verdict: "again" as const, comment: "" };
-    expect(isHidden({ ...a, reviews: [no] })).toBe(true);
-    expect(isHidden({ ...a, reviews: [no, again] })).toBe(false);
   });
 });
 

@@ -24,7 +24,7 @@ export function FillPage({ state }: { state: State }) {
   const [open] = useState(() => days.filter((d) => isTreatDay(d) || !dinner(d).length));
   const run = async (what: Promise<unknown>) => { setBusy(true); setError(null); try { await act(what); } catch (e) { setError(problem(e)); } setBusy(false); };
   const suggest = (day: string) => {
-    const r = ideasFor(state.recipes, state.meals, now, { day, late: day >= addDays(start, 7) }, [])[0];
+    const r = ideasFor(state.recipes, state.meals, now, { day, late: day >= addDays(start, 7) }, [], state.prefs)[0];
     if (r) void run(addMeal({ recipeId: r.id, date: day, servings: servingsFor(day, state.prefs, []) })); else setError(t("plan.noMore"));
   };
   const own = (day: string) => `/veckan/${day}?resten=${start}&antal=${weeks}`;

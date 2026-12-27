@@ -28,7 +28,7 @@ export function SettingsPage({ state }: { state: State }) {
   const attempt = (what: Promise<unknown>) => { setError(null); what.catch((e: unknown) => setError(problem(e))); };
   const takeOut = (m: Member) => { setAsking(null); attempt(act(removeMember(m.id)).then(getInvite).then(setInvite)); };
   const changeLink = () => { setAsking(null); attempt(act(newInvite()).then((u) => { setInvite(u); setCopied(false); })); };
-  const { people, lunches, frozen } = state.prefs;
+  const { people, lunches, frozen, lessWaste } = state.prefs;
   // To the part that was asked for, again when what comes from the server has pushed it down.
   const { hash } = useLocation(), loaded = `${invite !== null}${mcp !== null}`;
   useEffect(() => { if (hash) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView()); }, [hash, loaded]);
@@ -68,6 +68,7 @@ export function SettingsPage({ state }: { state: State }) {
           <IconAction label={t("prefs.more")} disabled={people >= MAX_PEOPLE} onClick={() => attempt(act(savePrefs({ people: people + 1, lunches })))} className="-mr-3"><PlusIcon /></IconAction>
         </div>
         <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4"><span>{t("prefs.lunches")}</span><input type="checkbox" checked={lunches} onChange={(e) => attempt(act(savePrefs({ people, lunches: e.target.checked })))} className="size-6 shrink-0 accent-foreground" /></label>
+        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-1.5"><span>{t("prefs.lessWaste")}<span className="block text-[0.95rem] text-muted-foreground text-pretty">{t("prefs.lessWasteText")}</span></span><input type="checkbox" checked={lessWaste} onChange={(e) => attempt(act(savePrefs({ people, lunches, lessWaste: e.target.checked })))} className="size-6 shrink-0 accent-foreground" /></label>
       </Section>
       <Section title={t("cold.title")}>
         <p className="mb-2 text-muted-foreground text-pretty">{t("cold.text")}</p>

@@ -1,5 +1,5 @@
 import { foldUnit } from "../shared/amounts";
-import { DIFFICULTIES, type Difficulty, type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type RecipeInput, type Span, VERDICTS, type Verdict } from "../shared/api";
+import { DIFFICULTIES, type Difficulty, type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type RecipeInput, type Span } from "../shared/api";
 import { parseTag, sharedIn, STEERS, storedTags } from "../shared/tags";
 import { isDay } from "../shared/week";
 import { bad } from "./http";
@@ -103,8 +103,4 @@ export function followSteps(ingredients: Ingredient[], before: string[], after: 
   });
 }
 
-export function readReview(b: Record<string, unknown>): { verdict: Verdict | null; comment: string } {
-  const verdict = b.verdict ?? null;
-  if (verdict !== null && !VERDICTS.includes(verdict as Verdict)) throw bad(`verdict must be one of ${VERDICTS.join(", ")}`);
-  return { verdict: verdict as Verdict | null, comment: readText(b.comment ?? "", "comment", MAX_COMMENT) };
-}
+export const readRemark = (v: unknown): string => readText(v ?? "", "comment", MAX_COMMENT);

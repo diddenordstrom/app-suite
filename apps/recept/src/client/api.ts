@@ -1,4 +1,4 @@
-import type { Draft, KvittHousehold, LinkInfo, NoteKind, Prefs, RecipeInput, SendRequest, Span, State, Verdict } from "@/shared/api";
+import type { Draft, KvittHousehold, LinkInfo, NoteKind, Prefs, RecipeInput, SendRequest, Span, State } from "@/shared/api";
 
 export interface User { id: number; name: string | null; email: string | null; /** Came in by the household's link. */ guest: boolean }
 
@@ -30,7 +30,8 @@ export const saveRecipe = (id: number, r: RecipeInput) => send(`/recipes/${id}`,
 export const removeRecipe = (id: number) => send(`/recipes/${id}`, { method: "DELETE" });
 /** null takes the tag away from every recipe. */
 export const changeTag = (from: string, to: string | null) => send("/tags", json("POST", { from, to }));
-export const saveReview = (id: number, verdict: Verdict | null, comment: string) => send(`/recipes/${id}/review`, json("PUT", { verdict, comment }));
+export const saveRemark = (id: number, comment: string) => send(`/recipes/${id}/remark`, json("PUT", { comment }));
+export const setExcluded = (id: number, excluded: boolean) => send(`/recipes/${id}/excluded`, json("PUT", { excluded }));
 export const pictureUrl = (id: number, version: number) => `/api/recipes/${id}/picture?v=${version}`;
 export const savePicture = (id: number, data: Blob) => send(`/recipes/${id}/picture`, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: data });
 export const removePicture = (id: number) => send(`/recipes/${id}/picture`, { method: "DELETE" });
@@ -39,7 +40,7 @@ export const addMeal = (m: { recipeId: number; date: string; servings: number; c
 export const changeMeal = (id: number, to: { date?: string; servings?: number }) => send(`/meals/${id}`, json("PATCH", to));
 export const setThawed = (id: number, done: boolean) => send(`/meals/${id}/thawed`, json("PUT", { done }));
 export const planWeeks = (start: string, weeks: number, meals: { recipeId: number; date: string; servings: number }[]) => send("/periods", json("POST", { start, weeks, meals }));
-export const savePrefs = (p: Pick<Prefs, "people" | "lunches"> & { weeks?: number; frozen?: Partial<Prefs["frozen"]> }) => send("/prefs", json("PUT", p));
+export const savePrefs = (p: Pick<Prefs, "people" | "lunches"> & { weeks?: number; lessWaste?: boolean; frozen?: Partial<Prefs["frozen"]> }) => send("/prefs", json("PUT", p));
 /** The note on how it works is read. */
 export const closeIntro = () => send("/intro", { method: "POST" });
 export const setStaple = (s: { name: string; easy?: boolean; out?: boolean; remove?: boolean }) => send("/staples", json("POST", s));

@@ -1,6 +1,6 @@
 ---
 title: Recept, a shared cookbook without an algorithm
-summary: What households share and what is each one's own, how the menu goes by weeks and shopping by days, how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
+summary: What households share and what is each one's own, how the menu goes by weeks and shopping by days, how the dishes of a week go together (variety, what keeps shortest first, less waste), how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
 type: decision
 status: accepted
 updated: 2026-12-26
@@ -10,13 +10,13 @@ updated: 2026-12-26
 
 ## Decision
 
-A small app for not getting stuck in the same ten dishes: recipes with tags and reviews, a week, and its shopping.
+A small app for not getting stuck in the same ten dishes: recipes with tags, a week, and its shopping.
 
 - **No suggestion engine.** The list is sorted by when a dish was last on the table, never cooked before that, and tags narrow it down. "A quick soup we haven't had in a long time" is two taps. A mix of safe, old and new dishes was proposed and dropped: a planner that has to be tuned is what this app should not become.
-- **"Choose for me" is a draw, not a planner.** For one day, among the tags chosen: any dish not had for two weeks, not planned and not disliked, by chance and without weights.
+- **"Choose for me" is a draw, not a planner.** For one day, among the tags chosen: any dish not had for two weeks, not planned and not left out, by chance and without weights.
 - **The plan is the memory.** A dish on a day is one row (`meals`). When the day has passed it counts as cooked; if it wasn't, it is taken off the week. "Lagade den i dag" is the same row, put in as shopped for. There is no separate log to keep.
 - **Leftovers and eating out** can be said of a day, so it is not shown as empty nor given a suggestion. A dish put on the day takes their place. A dish can be moved to another day and stays sent to Kvitt.
-- **A review is three words and a comment**: again, ok, not again. One per person, what they think now, not a history. "Not again" hides a dish unless somebody else in the household would gladly have it; it can always be shown.
+- **A dish is in or out, for the whole household.** Everything is among the suggestions until somebody says no on the recipe; other households are not affected. What is out can always be shown, and what is planned stays. It was first a review for each person (again, ok, not again), where "ok" and "again" did nothing and two people could disagree about whether a dish was hidden. What was hidden then still is. Each person's comment, something to remember for the next time, stayed.
 - **Recipes are everyone's, what one makes of them is the household's**: see [One cookbook, many households](#one-cookbook-many-households). Every account gets a household of its own and can join another's by its link; the only account in a household brings its weeks along.
 - **How hard a dish is, is a scale and not a tag**: easy, medium, advanced, or not said. Recipe sites have it so, and as a tag it could contradict itself. It is read from a link when the site has it in its data; schema.org has no field for it.
 - **Tags are changed in one place** (Settings): another name, two joined into one, or gone from every recipe. A tag that the plan goes by says so before it is renamed.
@@ -30,12 +30,12 @@ A small app for not getting stuck in the same ten dishes: recipes with tags and 
 
 At first recipes belonged to a household, like the week. That was changed (2026-12-26) for an installation where a few households know each other: a new one has a full cookbook from the first day, and nobody writes in the same recipe twice.
 
-- **Shared:** a recipe with its picture, and the tags that say what a dish is (`#soppa`, `#grekisk`). **Each household's own:** weeks, reviews, notes, staples, settings, when a dish was last cooked, and the five tags the plan goes by (`#nödrätt`, `#storkok`, `#helg`, `#vardag`, `#färskt`). What is an emergency dish in one home isn't in another, and whether a dish keeps depends on what the household buys frozen.
+- **Shared:** a recipe with its picture, and the tags that say what a dish is (`#soppa`, `#grekisk`). **Each household's own:** weeks, what it leaves out, comments, notes, staples, settings, when a dish was last cooked, and the five tags the plan goes by (`#nödrätt`, `#storkok`, `#helg`, `#vardag`, `#färskt`). What is an emergency dish in one home isn't in another, and whether a dish keeps depends on what the household buys frozen.
 - **Those five start as what the household that added the recipe has**, and follow it until one's own are changed on that recipe. Only from then on are they kept apart (`household_tags`).
-- **Every account may correct a recipe, for everyone.** Only the household that added it may remove it, and not while another has it planned, since everyone's reviews and days go with it. An admin (the sign-in's admin group, as in the other apps) may remove any. Passed over: a copy for a household that changes something, which makes two of everything.
-- **A guest by the link changes only what their own household added**, but plans and reviews everything. Tags in Settings take an account, as they change for everyone.
+- **Every account may correct a recipe, for everyone.** Only the household that added it may remove it, and not while another has it planned, since everyone's comments and days go with it. An admin (the sign-in's admin group, as in the other apps) may remove any. Passed over: a copy for a household that changes something, which makes two of everything.
+- **A guest by the link changes only what their own household added**, but plans, comments and leaves out everything. Tags in Settings take an account, as they change for everyone.
 - **When a household is joined to another**, what it added is the other's from then on. A recipe always has a household that added it, so the column and its data stayed as they were: rebuilding the table in a migration would have taken pictures, reviews and weeks with it, as foreign keys can't be turned off inside one.
-- **The export has the whole cookbook**, with only the household's own reviews and days.
+- **The export has the whole cookbook**, with only the household's own comments and days.
 - Claude can change every recipe as an account can, never as an admin.
 
 There is no setting to keep the cookbooks of an installation apart; it can be added when somebody asks for it.
@@ -49,11 +49,22 @@ The aim is what a meal kit gives: somebody has already chosen, everything is at 
 - **To plan:** The user says how many dishes a week (3, 4 or 5) and maybe a theme for each week (folded away when there are more than two), which is any tag of theirs. Each dish is then a yes or a no; a no gives three others to choose from. After that only the empty days are shown, to fill by hand or leave.
 - **Which days:** Sunday to Thursday, since those dinners are lunch the day after. With four dishes Wednesday is open, with three Monday too. Friday and Saturday are for the user to fill.
 - **Servings follow from that:** twice the number of people from Sunday to Thursday, once at the weekend, and on Sunday one more round for every open weekday of the week after, so that no working day is without lunch. A week that isn't planned yet is taken to be like the one before it. How many eat, and whether lunches are made, is a setting.
-- **What is suggested:** rested for two weeks, then the theme (a kitchen gets half of its week, `#protein`, `#billig` and `#vego` all of it), then what keeps (`#färskt` not after the first week, and early in the first), then what suits the day: `#storkok` on Sunday, `#helg` at the weekend only, quick, easy or `#vardag` otherwise and nothing advanced. By chance among equals.
+- **What is suggested:** rested for two weeks, then the theme (a kitchen gets half of its week, `#protein`, `#billig` and `#vego` all of it), then what keeps (`#färskt` not after the first week, and early in the first), then what suits the day: `#storkok` on Sunday, `#helg` at the weekend only, quick, easy or `#vardag` otherwise and nothing advanced. Then how it goes with [the rest of the week](#dishes-that-go-together), and by chance among equals.
 - **An evening without a dish is not a gap.** It offers three dishes tagged `#nödrätt`, then easy and quick ones, longest ago first. They are never suggested for a planned day.
 - **"Orkar inte"** puts something simple in tonight's place and moves the dish to the next empty day.
 
 Passed over: choosing on a list of all the dishes at once, and drawings for dishes without a picture (they looked childish; a name in serif is enough).
+
+## Dishes that go together
+
+The rules only choose between dishes that would do anyway (`shared/mix.ts`), and nothing has to be filled in for them.
+
+- **Variety comes first.** For each thing a dish has in common with another that week (a tag that says what it is, the kind of meat or fish, pasta) it goes further down the list. Two such things weigh as much as a dish that doesn't suit the day, and three is the most that counts, so a small cookbook still gets a week. The theme of a week doesn't count, as it is meant to come again, nor do tags that say how a dish is (`#vardag`, `#billig`), or bacon, which is in everything.
+- **What keeps shortest is cooked first.** From Monday to Thursday the days are alike, so the dishes change places within the week: fresh fish and mince, then other fresh meat, then the rest. Fresh or frozen is told as in the shopping, so a household that buys its fish frozen has it any day. A dish that the user moves stays where it was put.
+- **Less waste is a setting**, on from the start. Of dishes that are as good otherwise, it takes the one that uses up what another opens: cream, crème fraiche, soured cream, coconut milk, cream cheese and pots of herbs, within four days. The plan says so ("shares a packet with Sunday's dish"). The sizes are the usual ones in a Swedish shop.
+- **Counting all that is left was tried and dropped:** the least waste is had by never cooking with cream, and dishes with it were halved. So what a dish would leave by itself mostly isn't held against it, and what is saved by sharing counts. On a real cookbook what was left went down by about 70 percent, and most of the cream dishes stayed.
+
+Passed over: making many plans and taking the best. It did as well, but is one more thing to understand, and can't rank the three dishes one gets after a no.
 
 ## A new household
 
@@ -83,7 +94,7 @@ Chosen from three mocks: the same print as before, with a clearer part for each 
 
 Whoever has the household's link gets in without an account. Recipes aren't sensitive, and a sign-in is what would keep the others in a home from using the app.
 
-- They write a name, so that reviews have a person behind them. The same name is the same person, so a new phone or a new link gives back what they had. Anyone with the link could therefore write as someone else in the household, which is accepted.
+- They write a name, so that comments have a person behind them. The same name is the same person, so a new phone or a new link gives back what they had. Anyone with the link could therefore write as someone else in the household, which is accepted.
 - A signed cookie holds who they are and the link they came by. Changing the link is what puts everyone who used the old one out; it never happens by itself, not when somebody leaves either.
 - A guest can do everything with weeks, and with the recipes their household added. An account is needed for what reaches further: other households' recipes, tags in Settings, who is in the household, changing the link, connecting Claude, and sending to Kvitt, which writes in another app as that person. A guest can copy the shopping list.
 - The sign-in page takes a pasted link, since an app on the home screen may not share the browser's cookies and has no address bar.
@@ -129,7 +140,7 @@ The week's shopping can go to a list in the ICA app instead, for a household tha
 
 ## Taking them along
 
-The export is a zip with a folder for each recipe, `recipe.json` in schema.org's form and the picture: how Nextcloud Cookbook keeps its own, so it can be put straight in there. Reviews, the days it was cooked and which step uses what have no place in that form and are under a key of their own.
+The export is a zip with a folder for each recipe, `recipe.json` in schema.org's form and the picture: how Nextcloud Cookbook keeps its own, so it can be put straight in there. Comments, whether it is left out, the days it was cooked and which step uses what have no place in that form and are under a key of their own.
 
 ## Not built
 
