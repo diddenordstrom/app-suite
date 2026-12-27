@@ -1,33 +1,33 @@
-import { CLOSE, CURVE, INK, LINE, MOVE, type Mark, type Path } from "./draw";
+import { CLOSE, CURVE, LINE, MOVE, type Mark, type Path } from "./draw";
 
-export type Weight = 300 | 500 | 700;
-/** For each weight and letter: how wide it is and its outline, in thousandths. Made by tools/glyphs.py. */
-export type Glyphs = Record<`${Weight}`, Record<string, [number, string]>>;
+export type Face = "serif" | "italic" | "sans";
+/** For each letter how wide it is and its outline, and for pairs how much closer they stand, all in thousandths. Made by tools/glyphs.py. */
+export type Glyphs = Record<Face, { letters: Record<string, [number, string]>; kern: Record<string, number> }>;
 
-export interface TextStyle { size: number; weight: Weight; /** Extra room after each letter, as a share of the size. */ spacing: number }
-export interface TextSpot extends TextStyle { x: number; y: number; anchor: "start" | "middle" | "end"; /** Degrees, clockwise. */ angle?: number; fill?: string }
+export interface TextStyle { size: number; face: Face }
+export interface TextSpot extends TextStyle { x: number; y: number; anchor: "start" | "end"; fill: string }
 
-const letters = (glyphs: Glyphs, text: string, weight: Weight) => [...text.normalize("NFC")].map((c) => glyphs[weight][c]).filter((g) => g !== undefined);
-export function textWidth(glyphs: Glyphs, text: string, { size, weight, spacing }: TextStyle): number {
-  const all = letters(glyphs, text, weight);
-  return all.reduce((sum, g) => sum + (g[0] / 1000 + spacing) * size, 0) - (all.length ? spacing * size : 0);
+/** The letters that are there, each with the distance to the next. */
+function set(glyphs: Glyphs, text: string, face: Face) {
+  const { letters, kern } = glyphs[face], known = [...text.normalize("NFC")].filter((c) => letters[c]);
+  return known.map((c, i) => ({ wide: letters[c][0] + (kern[c + (known[i + 1] ?? "")] ?? 0), outline: letters[c][1] }));
 }
-/** Letters the font hasn't got, which are left out of a print (emoji, other alphabets). */
-export const missing = (glyphs: Glyphs, text: string) => [...new Set([...text.normalize("NFC")].filter((c) => !glyphs[500][c]))];
+export const textWidth = (glyphs: Glyphs, text: string, { size, face }: TextStyle) => (set(glyphs, text, face).reduce((sum, l) => sum + l.wide, 0) / 1000) * size;
+/** Letters the fonts haven't got, which are left out of a print (emoji, other alphabets). */
+export const missing = (glyphs: Glyphs, text: string) => [...new Set([...text.normalize("NFC")].filter((c) => !glyphs.serif.letters[c]))];
 
 const ops: Record<string, number> = { M: MOVE, L: LINE, C: CURVE, Z: CLOSE };
-export function textMark(glyphs: Glyphs, text: string, spot: TextSpot): { mark: Mark; width: number } {
-  const width = textWidth(glyphs, text, spot), k = spot.size / 1000, turn = ((spot.angle ?? 0) * Math.PI) / 180, cos = Math.cos(turn), sin = Math.sin(turn);
-  let along = spot.anchor === "start" ? 0 : spot.anchor === "end" ? -width : -width / 2;
-  const path: Path = [];
-  for (const [wide, outline] of letters(glyphs, text, spot.weight)) {
+export function textMark(glyphs: Glyphs, text: string, spot: TextSpot): Mark {
+  const k = spot.size / 1000, path: Path = [];
+  let along = spot.x - (spot.anchor === "end" ? textWidth(glyphs, text, spot) : 0);
+  for (const { wide, outline } of set(glyphs, text, spot.face)) {
     for (const [, op, numbers] of outline.matchAll(/([MLCZ])([^MLCZ]*)/g)) {
       path.push(ops[op]);
       if (!numbers) continue;
       const v = numbers.split(" ").map(Number);
-      for (let i = 0; i < v.length; i += 2) { const x = along + v[i] * k, y = -v[i + 1] * k; path.push(spot.x + x * cos - y * sin, spot.y + x * sin + y * cos); }
+      for (let i = 0; i < v.length; i += 2) path.push(along + v[i] * k, spot.y - v[i + 1] * k);
     }
-    along += wide * k + spot.spacing * spot.size;
+    along += wide * k;
   }
-  return { mark: { path, fill: spot.fill ?? INK }, width };
+  return { path, fill: spot.fill };
 }

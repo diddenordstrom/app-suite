@@ -18,7 +18,7 @@ export function Leave() {
       {state !== "done" && <>
         <p className="text-lg">{t("leave.body")}</p>
         {state === "failed" && <p role="alert" className="font-semibold text-trail">{t("leave.failed")}</p>}
-        <button type="button" disabled={state === "busy"} onClick={() => void leave()} className="min-h-14 rounded-full bg-primary px-6 text-lg font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50">{t("leave.button")}</button>
+        <button type="button" disabled={state === "busy"} onClick={() => void leave()} className="dab min-h-14 px-6 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50">{t("leave.button")}</button>
       </>}
     </main>
   );

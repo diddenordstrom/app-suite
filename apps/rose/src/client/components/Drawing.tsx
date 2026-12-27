@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { CLOSE, CURVE, LINE, MOVE, type Mark, type Path } from "@/shared/draw";
+import type { Painting } from "@/shared/paint";
 import { cn } from "../ui";
 
 const ready = new WeakMap<Path, Path2D>();
@@ -34,6 +35,7 @@ function draw(canvas: HTMLCanvasElement, marks: readonly Mark[], page: { w: numb
     c.save();
     if (m.clip) { c.beginPath(); c.rect(m.clip.x0, m.clip.y0, m.clip.x1 - m.clip.x0, m.clip.y1 - m.clip.y0); c.clip(); }
     const p = shape(m.path);
+    c.globalAlpha = m.alpha ?? 1;
     if (m.fill) { c.fillStyle = m.fill; c.fill(p); }
     // On a small screen the thinnest lines would fade away, so none is drawn thinner than a fifth of a pixel.
     if (m.stroke) { c.strokeStyle = m.stroke; c.lineWidth = Math.max(m.width ?? 0.02, 0.2 / k); c.stroke(p); }
@@ -54,4 +56,17 @@ export function Drawing({ marks, page, className }: { marks: readonly Mark[]; pa
     return () => watch.disconnect();
   }, [marks, page]);
   return <canvas ref={ref} aria-hidden="true" className={cn("pointer-events-none absolute inset-0 size-full", className)} />;
+}
+
+/** The paint under the lines. White is left to the paper it lies on. */
+export function Paint({ painting, className }: { painting: Painting; className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    canvas.width = painting.width;
+    canvas.height = painting.height;
+    canvas.getContext("2d")?.putImageData(new ImageData(painting.data, painting.width, painting.height), 0, 0);
+  }, [painting]);
+  return <canvas ref={ref} aria-hidden="true" className={cn("pointer-events-none absolute inset-0 size-full mix-blend-multiply", className)} />;
 }

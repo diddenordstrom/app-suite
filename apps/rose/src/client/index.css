@@ -3,16 +3,45 @@
 @import "./ui/tokens.css";
 
 @theme inline {
-  --color-terrain: var(--terrain);
+  --color-wall: var(--wall);
   --color-trail: var(--trail);
+  --color-edge: var(--edge);
 }
 
-/* What lies on the map: panels, the search and a print. */
-@utility float { background: var(--card); box-shadow: 0 1px 3px var(--shade), 0 14px 36px var(--shade); }
+/* What lies on the wall: panels and the search. Cut by hand, so no two corners are the same. */
+@utility float { background: var(--card); box-shadow: 0 1px 3px var(--shade), 0 16px 40px var(--shade); }
+@utility cut { border-radius: 1.9rem 1.5rem 2rem 1.6rem / 1.6rem 1.9rem 1.5rem 2rem; }
 @utility no-bar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+
+/* The main thing to press: a stroke of thick paint, darker where it dried along the edge. */
+@utility dab {
+  color: var(--primary-foreground);
+  background: radial-gradient(130% 170% at 28% 12%, color-mix(in oklab, var(--primary) 86%, white), var(--primary) 62%);
+  border-radius: 1.6rem 2.2rem 1.8rem 2.4rem / 1.9rem 1.6rem 2.3rem 1.7rem;
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--primary) 80%, black), inset 0 -3px 12px color-mix(in oklab, var(--primary) 78%, black), 0 6px 18px var(--shade);
+  transition: border-radius 0.35s, transform 0.12s, filter 0.2s;
+  &:hover { filter: brightness(1.07); border-radius: 2.3rem 1.7rem 2.4rem 1.6rem / 1.6rem 2.2rem 1.7rem 2.2rem; }
+  &:active { transform: scale(0.985); }
+  @media (prefers-reduced-motion: reduce) { transition: none; &:active { transform: none; } }
+}
+/* Beside it: the same shape in outline. */
+@utility rim {
+  border: 1.5px solid var(--edge);
+  border-radius: 1.4rem 1.8rem 1.5rem 1.9rem / 1.6rem 1.4rem 1.9rem 1.5rem;
+  transition: background-color 0.2s, transform 0.12s;
+  &:hover { background: var(--muted); }
+}
+
+/* An oak frame, lit from the upper left. */
+@utility oak {
+  padding: 3.2%;
+  background: repeating-linear-gradient(91deg, rgb(120 82 44 / 0.1) 0 1px, transparent 1px 4px, rgb(255 236 206 / 0.12) 4px 5px, transparent 5px 9px), linear-gradient(135deg, #d0a777, #bd915f 55%, #ad8152);
+  box-shadow: inset 0 0 0 1px rgb(110 74 38 / 0.45), 0 2px 4px var(--shade), 0 18px 34px var(--shade);
+  & > * { box-shadow: 0 0 0 1px rgb(110 74 38 / 0.55), inset 0 2px 6px rgb(60 40 20 / 0.25); }
+}
+
+/* The land around a print is drawn in ink; on a dark wall it is turned to light. */
+@utility land { @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) & { filter: invert(1); } } :root[data-theme="dark"] & { filter: invert(1); } }
 
 /* The browser's own clear button is bright blue. */
 input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); }
-
-/* The land is drawn in ink; on a dark ground it is turned to light. */
-@utility land { @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) & { filter: invert(1); } } :root[data-theme="dark"] & { filter: invert(1); } }

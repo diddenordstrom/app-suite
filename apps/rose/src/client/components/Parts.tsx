@@ -1,36 +1,83 @@
 /** The choices for a print; the same ones on a wide screen's panels and under a phone's tabs. */
-import type { Motif, Route, RouteId } from "@/shared/places";
+import type { Motif } from "@/shared/paint";
+import { PALETTES, TRAILS, type Palette, type PaletteId, type Way } from "@/shared/palettes";
+import type { Place, Route, RouteId } from "@/shared/places";
 import { LONGEST, SIZES, type SizeId, type Words } from "@/shared/print";
 import type { Walk } from "@/shared/scene";
 import { missing, type Glyphs } from "@/shared/text";
 import { factsOf, sizeName } from "../format";
 import { t } from "../i18n";
 import { cn } from "../ui";
+import { Dabs } from "./Dabs";
+import { LockIcon, UndoIcon, UnlockIcon } from "./icons";
 
-export function Tray<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { id: T; label: string }[]; onChange: (v: T) => void }) {
+const ring = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const note = "px-1 text-[0.95rem] leading-snug text-muted-foreground";
+
+export function Tray<T extends string>({ label, value, options, onChange, tight = false }: { label: string; value: T; options: readonly { id: T; label: string }[]; onChange: (v: T) => void; tight?: boolean }) {
   return (
-    <div role="group" aria-label={label} className="grid auto-cols-fr grid-flow-col rounded-[1.35rem] bg-muted p-1">
+    <div role="group" aria-label={label} className={cn("grid grid-flow-col rounded-[1.3rem_1.6rem_1.4rem_1.7rem] bg-muted p-1", tight ? "auto-cols-auto" : "auto-cols-fr")}>
       {options.map((o) => (
-        <button key={o.id} type="button" aria-pressed={o.id === value} onClick={() => onChange(o.id)} className={cn("min-h-11 rounded-[1.1rem] px-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-ring", o.id === value ? "bg-foreground font-semibold text-background" : "hover:bg-foreground/8")}>{o.label}</button>
+        <button key={o.id} type="button" aria-pressed={o.id === value} onClick={() => onChange(o.id)} className={cn("min-h-11 rounded-[1.1rem_1.35rem_1.2rem_1.4rem] px-2 whitespace-nowrap", ring, o.id === value ? "bg-primary font-semibold text-primary-foreground" : "hover:bg-foreground/6")}>{o.label}</button>
       ))}
     </div>
   );
 }
 
-export const MotifPart = ({ value, onChange }: { value: Motif; onChange: (m: Motif) => void }) =>
-  <Tray label={t("tab.motif")} value={value} onChange={onChange} options={[{ id: "map", label: t("motif.map") }, { id: "lines", label: t("motif.lines") }]} />;
+export const MotifPart = ({ value, onChange }: { value: Motif; onChange: (m: Motif) => void }) => <>
+  <Tray label={t("tab.motif")} value={value} onChange={onChange} options={[{ id: "height", label: t("motif.height") }, { id: "splatter", label: t("motif.splatter") }]} />
+  <p className={cn(note, "max-lg:hidden")}>{t(`motif.${value}.note`)}</p>
+</>;
+
+/** The one we picked, or one of its own with a number. A lock keeps a finger from painting over one that has been found. */
+export function VersionPart({ place, number, locked, before, onNumber, onNew, onBack, onLock }: { place: Place; number: number | null; locked: boolean; before: boolean; onNumber: (own: boolean) => void; onNew: () => void; onBack: () => void; onLock: () => void }) {
+  const small = cn("inline-flex size-11 shrink-0 items-center justify-center rim disabled:opacity-40", ring);
+  return <>
+    <Tray label={t("version")} value={number === null ? "standard" : "own"} onChange={(v) => { if ((v === "own") !== (number !== null)) onNumber(v === "own"); }} options={[{ id: "standard", label: t("version.standard") }, { id: "own", label: t("version.own") }]} />
+    {number === null ? <p className={note}>{t("version.standard.note", { place: place.name })}</p> : (
+      <div className="flex items-center gap-2">
+        <span role="status" className="min-w-0 flex-1 pl-1 font-display text-[1.35rem] leading-none font-medium whitespace-nowrap">{t("version.number", { number })}</span>
+        <button type="button" disabled={locked || !before} onClick={onBack} aria-label={t("version.back")} title={t("version.back")} className={small}><UndoIcon /></button>
+        <button type="button" aria-pressed={locked} onClick={onLock} aria-label={locked ? t("version.unlock") : t("version.lock")} title={locked ? t("version.unlock") : t("version.lock")} className={cn(small, locked && "border-primary bg-primary text-primary-foreground hover:bg-primary")}>{locked ? <LockIcon /> : <UnlockIcon />}</button>
+        <button type="button" disabled={locked} onClick={onNew} className={cn("rim min-h-11 px-4 font-semibold whitespace-nowrap disabled:opacity-40", ring)}>{t("version.new")}</button>
+      </div>
+    )}
+  </>;
+}
+
+export function PalettePart({ value, onChange }: { value: PaletteId; onChange: (p: PaletteId) => void }) {
+  return (
+    <div role="group" aria-label={t("palette")} className="grid grid-cols-4 gap-1.5">
+      {PALETTES.map((p) => (
+        <button key={p.id} type="button" aria-pressed={p.id === value} title={t(`palette.${p.id}.note`)} onClick={() => onChange(p.id)} className={cn("flex min-h-11 flex-col items-center gap-1.5 rounded-[1.2rem_1.5rem_1.3rem_1.6rem] px-1 pt-2.5 pb-2 text-[0.95rem] leading-none", ring, p.id === value ? "bg-muted font-semibold shadow-[inset_0_0_0_2px_var(--primary)]" : "hover:bg-muted")}>
+          <Dabs palette={p} className="h-10 w-14" />{t(`palette.${p.id}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function WayPart({ way, colour, palette, onWay, onColour }: { way: Way; colour: string | null; palette: Palette; onWay: (w: Way) => void; onColour: (id: string | null) => void }) {
+  const colours = [{ id: null, hex: palette.trail, label: t("trail.own") }, ...TRAILS.filter((c) => c.hex !== palette.trail).map((c) => ({ id: c.id as string, hex: c.hex as string, label: t(`trail.${c.id}`) }))];
+  // A colour that is the palette's own already stands first.
+  const chosen = colours.find((c) => c.id === colour) ?? colours[0];
+  return <>
+    <Tray label={t("way")} value={way} onChange={onWay} options={(["line", "dashed", "none"] as const).map((id) => ({ id, label: t(`way.${id}`) }))} />
+    {way !== "none" && (
+      <div role="group" aria-label={t("trail")} className="flex items-center">
+        {colours.map((c) => (
+          <button key={c.id ?? "own"} type="button" aria-pressed={c === chosen} aria-label={c.label} title={c.label} onClick={() => onColour(c.id)} className={cn("inline-flex size-11 items-center justify-center rounded-full", ring)}>
+            <span style={{ background: c.hex }} className={cn("block size-6 rounded-[46%_54%_52%_48%/55%_47%_53%_45%] transition-shadow", c === chosen ? "shadow-[0_0_0_3px_var(--card),0_0_0_5px_var(--foreground)]" : "shadow-[0_0_0_1px_var(--border)]")} />
+          </button>
+        ))}
+        <span className="min-w-0 truncate pl-1 text-[0.95rem] text-muted-foreground">{chosen.label}</span>
+      </div>
+    )}
+  </>;
+}
 
 export const SizePart = ({ value, onChange }: { value: SizeId; onChange: (s: SizeId) => void }) =>
   <Tray label={t("size.title")} value={value} onChange={onChange} options={SIZES.map((s) => ({ id: s.id, label: sizeName(s) }))} />;
-
-export function ProfilePart({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-1 text-left font-semibold focus-visible:outline-2 focus-visible:outline-ring">
-      {t("profile")}
-      <span className={cn("w-12 shrink-0 rounded-full p-[3px] transition-colors", on ? "bg-primary" : "bg-[#72807c]")}><span className={cn("block size-[22px] rounded-full bg-white transition-transform motion-reduce:transition-none", on && "translate-x-5")} /></span>
-    </button>
-  );
-}
 
 /** The climb as a small line, so that two ways up can be told apart at a glance. */
 function Side({ walk }: { walk?: Walk }) {
@@ -45,26 +92,26 @@ export function RoutePart({ routes, chosen, sides, onChoose }: { routes: readonl
     <div className="flex flex-col gap-2">
       {routes.map((r) => {
         const inside = <>
-          <span className="flex items-center justify-between gap-3"><span className="text-[1.06rem] font-bold">{t(`route.${r.id}`)}</span><Side walk={sides[r.id]} /></span>
+          <span className="flex items-center justify-between gap-3"><span className="text-[1.06rem] leading-tight font-semibold">{t(`route.${r.id}`)}</span><Side walk={sides[r.id]} /></span>
           <span className="block text-[0.95rem]">{factsOf(r)}</span>
           <span className="block text-[0.95rem] leading-snug text-muted-foreground">{t(`route.${r.id}.note`)}</span>
         </>;
-        return only ? <div key={r.id} className="px-1.5 pb-1">{inside}</div>
-          : <button key={r.id} type="button" aria-pressed={r === chosen} onClick={() => onChoose(r)} className={cn("block w-full rounded-[1.25rem] px-3.5 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", r === chosen ? "shadow-[inset_0_0_0_2.5px_var(--foreground)]" : "bg-muted hover:brightness-97")}>{inside}</button>;
+        return only ? <div key={r.id} className="px-1">{inside}</div>
+          : <button key={r.id} type="button" aria-pressed={r === chosen} onClick={() => onChoose(r)} className={cn("block w-full rounded-[1.3rem_1.6rem_1.4rem_1.7rem] px-3.5 py-2 text-left", ring, r === chosen ? "bg-muted shadow-[inset_0_0_0_2px_var(--primary)]" : "hover:bg-muted")}>{inside}</button>;
       })}
     </div>
   );
 }
 
-const FIELDS = ["title", "under", "own", "foot"] as const;
+const FIELDS = ["title", "under", "own"] as const;
 export function TextPart({ id, words, onWord, glyphs }: { id: string; words: Words; onWord: (k: keyof Words, v: string) => void; glyphs: Glyphs | null }) {
   const lost = glyphs ? missing(glyphs, FIELDS.map((k) => words[k]).join("")) : [];
   return (
-    <div data-words className="grid grid-cols-2 gap-2.5 lg:grid-cols-1 lg:px-1.5 lg:pb-1.5">
+    <div data-words className="grid grid-cols-2 gap-2.5 lg:grid-cols-1">
       {FIELDS.map((k) => (
-        <div key={k} className="min-w-0">
-          <label htmlFor={`${id}-${k}`} className="mb-1 block text-[0.95rem] font-semibold">{t(`text.${k}`)}</label>
-          <input id={`${id}-${k}`} value={words[k]} maxLength={LONGEST[k]} autoComplete="off" spellCheck={false} placeholder={k === "own" ? t("text.ownHint") : undefined} onChange={(e) => onWord(k, e.target.value)} className="h-11.5 w-full rounded-[0.9rem] border-[1.5px] border-[#72807c] bg-card px-3 text-base outline-none placeholder:text-muted-foreground focus:border-signature focus:shadow-[0_0_0_1px_var(--signature)]" />
+        <div key={k} className="min-w-0 first:col-span-full">
+          <label htmlFor={`${id}-${k}`} className="mb-1 block px-1 text-[0.95rem] font-semibold">{t(`text.${k}`)}</label>
+          <input id={`${id}-${k}`} value={words[k]} maxLength={LONGEST[k]} autoComplete="off" spellCheck={false} placeholder={k === "own" ? t("text.ownHint") : undefined} onChange={(e) => onWord(k, e.target.value)} className="h-11 w-full rounded-[1rem_1.2rem_1rem_1.3rem] border-[1.5px] border-edge bg-card px-3.5 text-base outline-none placeholder:text-muted-foreground focus:border-ring focus:shadow-[0_0_0_1px_var(--ring)]" />
         </div>
       ))}
       {lost.length > 0 && <p role="status" className="col-span-full text-[0.95rem] leading-snug">{t("text.missing", { letters: lost.join(" ") })}</p>}

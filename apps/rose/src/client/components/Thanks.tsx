@@ -26,8 +26,8 @@ function Newsletter() {
       <h3 className="text-[1.06rem] font-bold">{t("news.join")}</h3>
       <label htmlFor="email" className="sr-only">{t("news.email")}</label>
       <div className="flex flex-wrap gap-2">
-        <input id="email" type="email" inputMode="email" autoComplete="email" value={email} maxLength={254} placeholder={t("news.placeholder")} onChange={(e) => { setEmail(e.target.value); setError(null); }} aria-invalid={error === "email"} aria-describedby="email-about" className="h-12 min-w-0 flex-[1_1_11rem] rounded-full border-[1.5px] border-[#72807c] bg-card px-4 text-base outline-none placeholder:text-muted-foreground focus:border-signature focus:shadow-[0_0_0_1px_var(--signature)]" />
-        <button type="submit" disabled={state === "busy"} className="min-h-12 rounded-full border-[1.5px] border-foreground px-5 font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 motion-safe:active:scale-[0.98]">{t("news.button")}</button>
+        <input id="email" type="email" inputMode="email" autoComplete="email" value={email} maxLength={254} placeholder={t("news.placeholder")} onChange={(e) => { setEmail(e.target.value); setError(null); }} aria-invalid={error === "email"} aria-describedby="email-about" className="h-12 min-w-0 flex-[1_1_11rem] rounded-[1.4rem_1.8rem_1.5rem_1.9rem] border-[1.5px] border-edge bg-card px-4 text-base outline-none placeholder:text-muted-foreground focus:border-ring focus:shadow-[0_0_0_1px_var(--ring)]" />
+        <button type="submit" disabled={state === "busy"} className="rim min-h-12 px-5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50">{t("news.button")}</button>
       </div>
       {error && <p role="alert" className="font-semibold text-trail">{t(`news.error.${error}`)}</p>}
       <p id="email-about" className="text-sm leading-snug text-muted-foreground">{t("news.terms")}</p>
@@ -46,9 +46,9 @@ export function Thanks({ pdf, size, onClose }: { pdf: MadePdf; size: string; onC
           <a href={pdf.url} download={pdf.name} className="inline-flex min-h-11 items-center font-semibold text-signature underline underline-offset-3">{t("thanks.again")}</a>
         </div>
         {url && (
-          <div className="flex flex-col gap-3.5 rounded-[1.25rem] bg-muted p-4.5">
+          <div className="flex flex-col gap-3.5 cut bg-muted p-5">
             <div><h3 className="text-[1.06rem] font-bold">{t("coffee.title")}</h3><p className="text-muted-foreground">{t("coffee.body")}</p></div>
-            <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-13 items-center justify-center rounded-full bg-primary px-5 text-lg font-semibold text-primary-foreground hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{t("coffee.button")}</a>
+            <a href={url} target="_blank" rel="noopener noreferrer" className="dab inline-flex min-h-13 items-center justify-center px-5 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring">{t("coffee.button")}</a>
           </div>
         )}
         <Newsletter />

@@ -1,20 +1,36 @@
 import fs from "node:fs";
 import path from "node:path";
-import { gunzipSync, inflateSync, deflateSync } from "node:zlib";
+import { deflateSync, gunzipSync, inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { MOVE, soft, faded } from "./draw";
+import { blurred } from "./blur";
+import { MOVE, soft, type Mark } from "./draw";
 import { contour, heightAt, readGrid, type Grid } from "./heights";
-import { pdfContent, pdfFile } from "./pdf";
+import { darkness, dice, isDark, paint, shapeOf, type Order } from "./paint";
+import { PALETTES } from "./palettes";
+import { alphas, pdfContent, pdfFile } from "./pdf";
 import { findPlaces, grids, PLACES, routePoints, type PlaceId } from "./places";
-import { around, LONGEST, PAGE, rows, SIZES } from "./print";
-import { climbOf, land, picture, walk } from "./scene";
+import { LONGEST, PAGE, SIZES, wording } from "./print";
+import { climbOf, fading, groundMarks, LAND, land, levels, MIDDLE, onPage, trailMarks, walk } from "./scene";
 import { missing, textWidth, type Glyphs } from "./text";
 
 const pub = path.resolve(import.meta.dirname, "../../public");
 const glyphs = JSON.parse(fs.readFileSync(path.join(pub, "glyphs.json"), "utf8")) as Glyphs;
-const load = (id: PlaceId, part: "near" | "far"): Grid => { const b = gunzipSync(fs.readFileSync(path.join(pub, `places/${id}-${part}.bin.gz`))); return readGrid(grids(id)[part], b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer); };
+const load = (id: PlaceId, part: "near" | "far"): Grid => {
+  const b = gunzipSync(fs.readFileSync(path.join(pub, `places/${id}-${part}.bin.gz`)));
+  return readGrid(grids(id)[part], b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
+};
 const hill = (n: number, f: (x: number, y: number) => number): Grid => ({ west: 0, south: 0, cell: 1, nx: n, ny: n, z: Float32Array.from({ length: n * n }, (_, k) => f(k % n, Math.floor(k / n))) });
 const all = { x0: 0, y0: 0, x1: 99, y1: 99 };
+/** The furthest any mark reaches, in centimetres. */
+function reach(marks: readonly Mark[]) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const m of marks) for (let i = 0; i < m.path.length;) {
+    const op = m.path[i++], n = op === 3 ? 0 : op === 2 ? 6 : 2;
+    for (let c = 0; c < n; c += 2) { x0 = Math.min(x0, m.path[i + c]); x1 = Math.max(x1, m.path[i + c]); y0 = Math.min(y0, m.path[i + c + 1]); y1 = Math.max(y1, m.path[i + c + 1]); }
+    i += n;
+  }
+  return { x0, y0, x1, y1 };
+}
 
 describe("height lines", () => {
   it("draw a ring around a top", () => {
@@ -41,74 +57,145 @@ describe("height lines", () => {
     const d = soft([[0, 0], [1, 1], [2, 0], [3, 1]], false);
     expect(d.slice(0, 3)).toEqual([MOVE, 0, 0]);
     expect(d.slice(-2)).toEqual([3, 1]);
-    expect(faded("#000000", 0.5)).toBe("#808080");
+  });
+  it("lose nothing when they are evened out", () => {
+    const spike = new Float32Array(400);
+    spike[210] = 400;
+    for (const spread of [0.8, 3]) expect(blurred(spike, 20, 20, spread, spread, true).reduce((a, b) => a + b, 0)).toBeCloseTo(400, 1);
   });
 });
 
 describe.each(PLACES.map((p) => [p.id, p] as const))("%s", (id, place) => {
-  const near = load(id, "near");
+  const near = load(id, "near"), shape = shapeOf(place, near);
+  const order = (o: Partial<Order> = {}): Order => ({ place, motif: "height", palette: PALETTES[0], seed: place.standard, free: false, ...o });
+
   it("has the length and the climb that is written", () => {
     for (const r of place.routes) {
       const w = walk(near, routePoints(r.id));
       expect(w.at[w.at.length - 1] / 1000).toBeCloseTo(r.km, 0);
       expect(Math.abs(climbOf(w) - r.climb)).toBeLessThan(Math.max(60, r.climb * 0.05));
-      expect(Math.min(...w.z)).toBeGreaterThan(place.profile.low);
-      expect(Math.max(...w.z)).toBeLessThan(place.profile.high);
     }
   });
-  it("can be drawn in every way, inside the page", () => {
-    for (const r of place.routes) for (const motif of ["map", "lines"] as const) for (const profile of [false, true]) {
-      const marks = picture(place, r, motif, profile, near, glyphs);
-      expect(marks.length).toBeGreaterThanOrEqual(4);
-      for (const m of marks) {
-        expect(m.path.every(Number.isFinite)).toBe(true);
-        if (m.clip) expect(m.clip.y1).toBeLessThan(PAGE.h);
-      }
+  it("has ground as far as its lines can be seen", () => {
+    const { x, y, scale } = place.view;
+    for (let i = 0; i <= 50; i++) for (let j = 0; j <= 56; j++) {
+      if (fading(i, j) < 0.1) continue;
+      const gx = x + (i - 25) * scale, gy = y - (j - 28) * scale;
+      expect(gx).toBeGreaterThanOrEqual(near.west); expect(gx).toBeLessThanOrEqual(near.west + (near.nx - 1) * near.cell);
+      expect(gy).toBeGreaterThanOrEqual(near.south); expect(gy).toBeLessThanOrEqual(near.south + (near.ny - 1) * near.cell);
     }
   });
-  it("has ground for the whole map, and around it", () => {
-    for (const [v, w, h] of [[place.map, 44, 55], [place.small, 41, 30.5]] as const) {
-      expect(near.west).toBeLessThanOrEqual(v.x - (w / 2) * v.scale);
-      expect(near.west + (near.nx - 1) * near.cell).toBeGreaterThanOrEqual(v.x + (w / 2) * v.scale);
-      expect(near.south).toBeLessThanOrEqual(v.y - (h / 2) * v.scale);
-      expect(near.south + (near.ny - 1) * near.cell).toBeGreaterThanOrEqual(v.y + (h / 2) * v.scale);
+  it("has its whole route in the picture", () => {
+    for (const r of place.routes) for (const [x, y] of onPage(place, routePoints(r.id))) {
+      expect(x).toBeGreaterThan(3); expect(x).toBeLessThan(47); expect(y).toBeGreaterThan(3); expect(y).toBeLessThan(54);
     }
+  });
+  it("has all three paints in both motifs, and white around them", () => {
+    for (const motif of ["height", "splatter"] as const) {
+      const { data, width, height } = paint(order({ motif }), shape, 4), seen = new Set<number>();
+      for (let i = 0; i < width * height; i++) seen.add(Math.round(data[i * 4] / 40));
+      expect(seen.size).toBeGreaterThanOrEqual(4);
+      // Paint keeps off the edge of the paper.
+      for (let i = 0; i < width; i++) expect(data[i * 4]).toBe(255);
+      for (let j = 0; j < height; j++) expect([data[j * width * 4], data[(j * width + width - 1) * 4]]).toEqual([255, 255]);
+      for (const corner of [0, width - 1, (height - 1) * width]) expect([...data.slice(corner * 4, corner * 4 + 4)]).toEqual([255, 255, 255, 255]);
+    }
+  });
+  it("has lines that end inside the page, light where the paint is dark", () => {
+    const dark = darkness(order(), shape), marks = groundMarks(levels(near, place.view, PAGE, MIDDLE, place.view.step), "#000000", fading, dark), far = reach(marks);
+    expect(new Set(marks.map((m) => m.stroke)).size).toBe(2);
+    expect(marks.every((m) => m.path.every(Number.isFinite) && m.alpha! > 0 && m.alpha! <= 0.6)).toBe(true);
+    expect(far.x0).toBeGreaterThanOrEqual(0); expect(far.x1).toBeLessThanOrEqual(PAGE.w); expect(far.y0).toBeGreaterThanOrEqual(0); expect(far.y1).toBeLessThan(58);
     expect(land(place, load(id, "far")).length).toBeGreaterThan(0);
+    expect(LAND.w).toBeGreaterThan(PAGE.w);
+  });
+});
+
+describe("a number", () => {
+  const place = PLACES[0], shape = shapeOf(place, load(place.id, "near"));
+  const of = (seed: number, motif: Order["motif"], perCm = 3) => Buffer.from(paint({ place, motif, palette: PALETTES[1], seed, free: true }, shape, perCm).data);
+  it("always gives the same painting, and another number another one", () => {
+    for (const motif of ["height", "splatter"] as const) {
+      expect(of(4821, motif).equals(of(4821, motif))).toBe(true);
+      expect(of(4821, motif).equals(of(4822, motif))).toBe(false);
+    }
+  });
+  it("gives the same painting large as small", () => {
+    const small = of(77, "splatter", 2), large = of(77, "splatter", 6), w = 100;
+    let off = 0;
+    for (let j = 0; j < 140; j++) for (let i = 0; i < w; i++) off += Math.abs(small[(j * w + i) * 4] - large[((j * 3 + 1) * w * 3 + i * 3 + 1) * 4]);
+    expect(off / (w * 140)).toBeLessThan(1);
+  });
+  it("is known: a change here would paint over what people have saved", () => {
+    const roll = dice(4821);
+    expect([roll(), roll(), roll()].map((v) => Math.round(v * 1e6))).toMatchInlineSnapshot(`
+      [
+        281861,
+        845876,
+        381912,
+      ]
+    `);
+  });
+});
+
+describe("the route", () => {
+  const line = Array.from({ length: 50 }, (_, i) => [5 + i * 0.5, 20] as const), palette = PALETTES[0];
+  const dark = { width: 250, height: 350, is: new Uint8Array(250 * 350).fill(1, 0, 250 * 350) };
+  it("can be left out, whole or in dashes of its own length", () => {
+    expect(trailMarks(line, "none", palette.trail, palette, null)).toEqual([]);
+    expect(trailMarks(line, "line", "#123456", palette, null)[0].stroke).toBe("#123456");
+    const [dashes] = trailMarks(line, "dashed", palette.trail, palette, null);
+    expect(dashes.path.filter((v, i) => v === MOVE && (i % 3 === 0)).length).toBeGreaterThan(40);
+    expect(reach([dashes]).x1).toBeLessThanOrEqual(29.5);
+  });
+  it("has dashes that can be seen: ink on light, light on dark, and a chosen colour on both", () => {
+    expect(isDark(dark, 10, 10)).toBe(true);
+    expect(trailMarks(line, "dashed", palette.trail, palette, null)[0].stroke).toBe(palette.ink);
+    expect(trailMarks(line, "dashed", palette.trail, palette, dark)[0].stroke).not.toBe(palette.ink);
+    expect(trailMarks(line, "dashed", "#cf9440", palette, dark)[0].stroke).toBe("#cf9440");
   });
 });
 
 describe("words", () => {
-  const words = { title: "KEBNEKAISE", under: "SVERIGE", own: "", foot: "67° N" };
-  it("take no room when empty, and the title stays above the rule", () => {
-    const without = rows(glyphs, words), own = rows(glyphs, { ...words, own: "14 juli" });
-    expect(without.rows.map((r) => r.key)).toEqual(["foot", "under", "title"]);
-    expect(own.rows.find((r) => r.key === "title")!.y).toBeLessThan(without.rows.find((r) => r.key === "title")!.y);
-    expect(rows(glyphs, { title: " ", under: "", own: "", foot: "" })).toEqual({ rows: [], rule: null });
+  const palette = PALETTES[0], words = { title: "Kebnekaise", under: "Västra leden, 8,7 km", own: "" };
+  it("take no room when empty, and always leave the credit", () => {
+    expect(wording(glyphs, words, palette, "Röse")).toHaveLength(4);
+    expect(wording(glyphs, { title: " ", under: "", own: "" }, palette, "")).toHaveLength(1);
   });
-  it("are made to fit however long they are", () => {
-    for (const r of rows(glyphs, { title: "W".repeat(LONGEST.title), under: "W".repeat(LONGEST.under), own: "W".repeat(LONGEST.own), foot: "W".repeat(LONGEST.foot) }).rows) expect(textWidth(glyphs, r.text, r.style)).toBeLessThanOrEqual(37.001);
+  it("stay on the page however long they are, and never run into each other", () => {
+    const long = wording(glyphs, { title: "W".repeat(LONGEST.title), under: "W".repeat(LONGEST.under), own: "W".repeat(LONGEST.own) }, palette, "Splatter nr 9999 · Isbjörn");
+    for (const m of long) { const r = reach([m]); expect(r.x0).toBeGreaterThan(4.9); expect(r.x1).toBeLessThan(45.1); }
+    expect(reach([long[1]]).x1).toBeLessThan(reach([long[2]]).x0);
+    expect(reach([long[3]]).x1).toBeLessThan(reach([long[4]]).x0);
   });
   it("can be Swedish, Norwegian and Sámi, and say which letters are missing", () => {
     expect(missing(glyphs, "GALDHØPIGGEN Åre Siŋŋi Čievrračohkka Đ – “hej”")).toEqual([]);
     expect(missing(glyphs, "vi ❤ fjäll")).toEqual(["❤"]);
   });
+  it("are kerned", () => expect(textWidth(glyphs, "Vä", { size: 1000, face: "serif" })).toBeLessThan(textWidth(glyphs, "V", { size: 1000, face: "serif" }) + textWidth(glyphs, "ä", { size: 1000, face: "serif" })));
 });
 
 describe("the PDF", () => {
-  const marks = around(glyphs, { title: "Å", under: "", own: "", foot: "" });
+  const marks: Mark[] = [...wording(glyphs, { title: "Å", under: "", own: "" }, PALETTES[0], ""), { path: [0, 1, 1, 1, 2, 2], stroke: "#000000", width: 0.1, alpha: 0.42 }];
+  const jpeg = { data: new Uint8Array([0xff, 0xd8, 1, 2, 3, 0xff, 0xd9]), width: 2, height: 3 };
   it.each(SIZES)("is one page of $w × $h cm with every object where it says", (size) => {
-    const content = pdfContent(marks, PAGE, size);
+    const content = pdfContent(marks, PAGE, size, true);
     expect(content).not.toMatch(/NaN|undefined|e-/);
-    const file = Buffer.from(pdfFile(deflateSync(content), size, "Röse – Å")), text = file.toString("latin1");
+    expect(content.startsWith("q ")).toBe(true);
+    expect(content).toContain("/A42 gs");
+    const file = Buffer.from(pdfFile(deflateSync(content), size, "Röse – Å", alphas(marks), jpeg)), text = file.toString("latin1");
     const box = text.match(/MediaBox \[0 0 (\S+) (\S+)\]/)!;
     expect((Number(box[1]) / 72) * 2.54).toBeCloseTo(size.w, 1);
     expect((Number(box[2]) / 72) * 2.54).toBeCloseTo(size.h, 1);
-    const xref = Number(text.match(/startxref\n(\d+)/)![1]);
+    expect(text).toContain("/A42 << /CA 0.42 /ca 0.42 >>");
+    const xref = Number(text.match(/startxref\n(\d+)/)![1]), entries = [...text.slice(xref).matchAll(/^(\d{10}) 00000 n/gm)];
     expect(text.slice(xref, xref + 4)).toBe("xref");
-    [...text.slice(xref).matchAll(/^(\d{10}) 00000 n/gm)].forEach((m, i) => expect(text.slice(Number(m[1])).startsWith(`${i + 1} 0 obj`)).toBe(true));
+    expect(entries).toHaveLength(6);
+    entries.forEach((m, i) => expect(text.slice(Number(m[1])).startsWith(`${i + 1} 0 obj`)).toBe(true));
     const start = text.indexOf("stream\n") + 7;
     expect(inflateSync(file.subarray(start, start + Number(text.match(/Length (\d+)/)![1]))).toString()).toBe(content);
   });
+  it("has a painting a phone can hold", () => { for (const s of SIZES) expect(s.dots * s.dots * 1.4).toBeLessThan(16_700_000); });
 });
 
 it("finds a place with or without its dots, and by what is near it", () => {

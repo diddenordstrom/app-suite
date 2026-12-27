@@ -3,7 +3,7 @@
 A height file is gzipped little-endian int16: the first height of a row, then the difference to the one before, in
 decimetres. Rows go from south to north. Its size and scale are in src/shared/routes.json, in metres from the place's origin.
 """
-import gzip, heapq, json, math, os, pathlib, urllib.request, xml.etree.ElementTree as ET
+import gzip, heapq, json, math, os, pathlib, sys, urllib.request, xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, rasterio
 from rasterio.enums import Resampling
@@ -15,10 +15,10 @@ KY = 111412.0
 
 # origin lon, lat; near/far = west, south, east, north in metres and the size of a cell; smooth = metres
 PLACES = {
-    "kebnekaise": dict(origin=(18.5621, 67.8909), near=(-5600, -5900, 5600, 6600, 25), far=(-17000, -11000, 17000, 11000, 90), smooth=26),
+    "kebnekaise": dict(origin=(18.5621, 67.8909), near=(-5700, -6200, 5700, 6600, 25), far=(-17000, -11000, 17000, 11000, 90), smooth=26),
     "kungsleden": dict(origin=(18.6313, 68.1040), near=(-44000, -46000, 44000, 36500, 170), far=(-114000, -76000, 114000, 68000, 600), smooth=75),
-    "galdhopiggen": dict(origin=(8.3585, 61.6306), near=(-4900, -5300, 4900, 5100, 25), far=(-15500, -10000, 15500, 10000, 85), smooth=26),
-    "stadjan": dict(origin=(12.8637, 61.9394), near=(-5000, -5400, 5000, 4900, 25), far=(-15500, -10000, 15500, 10000, 85), smooth=32),
+    "galdhopiggen": dict(origin=(8.3585, 61.6306), near=(-4900, -5300, 4900, 5400, 25), far=(-15500, -10000, 15500, 10000, 85), smooth=26),
+    "stadjan": dict(origin=(12.8637, 61.9394), near=(-5300, -5400, 5300, 6200, 25), far=(-15500, -10000, 15500, 10000, 85), smooth=32),
 }
 # where the route's ways are found: relation ids, or a box; then from and to (lon, lat), and points it has to pass
 ROUTES = {
@@ -105,8 +105,12 @@ def heights(origin, box, smooth):
 
 
 if __name__ == "__main__":
-    out = {"places": {}, "routes": {}}
+    # Names after the script make only those; the rest is kept as it is.
+    only, file = sys.argv[1:], APP / "src/shared/routes.json"
+    out = json.loads(file.read_text()) if only else {"places": {}, "routes": {}}
     for name, p in PLACES.items():
+        if only and name not in only:
+            continue
         meta = {"origin": p["origin"]}
         for part in ("near", "far"):
             meta[part], data = heights(p["origin"], p[part], p["smooth"])
@@ -114,9 +118,11 @@ if __name__ == "__main__":
             print(name, part, meta[part], len(data))
         out["places"][name] = meta
     for name, r in ROUTES.items():
+        if only and r["place"] not in only:
+            continue
         pts = route(r)
         lon0, lat0 = PLACES[r["place"]]["origin"]
         kx = 111320 * math.cos(math.radians(lat0))
         out["routes"][name] = [[round((x - lon0) * kx), round((y - lat0) * KY)] for x, y in pts]
         print(name, len(pts), round(sum(dist(a, b) for a, b in zip(pts, pts[1:]))), "m")
-    (APP / "src/shared/routes.json").write_text(json.dumps(out, separators=(",", ":")) + "\n")
+    file.write_text(json.dumps(out, separators=(",", ":")) + "\n")

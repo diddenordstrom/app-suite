@@ -1,54 +1,32 @@
-import { INK, polyline, rect, type Mark } from "./draw";
+import type { Mark } from "./draw";
+import type { Palette } from "./palettes";
 import { textMark, textWidth, type Glyphs, type TextStyle } from "./text";
 
 /** Prints are laid out on 50 × 70 cm and scaled to the paper. */
 export const PAGE = { w: 50, h: 70 };
-export const SIZES = [{ id: "21x30", w: 21, h: 30 }, { id: "50x70", w: 50, h: 70 }, { id: "70x100", w: 70, h: 100 }] as const;
+/** `dots` is how wide the painting is in the PDF. The largest stays under what a phone's canvas can hold. */
+export const SIZES = [{ id: "21x30", w: 21, h: 30, dots: 2000 }, { id: "50x70", w: 50, h: 70, dots: 2800 }, { id: "70x100", w: 70, h: 100, dots: 3300 }] as const;
 export type SizeId = (typeof SIZES)[number]["id"];
 
-export interface Words { title: string; under: string; own: string; foot: string }
+export interface Words { title: string; under: string; own: string }
 /** As long as still can be read when it has been made to fit. */
-export const LONGEST: Record<keyof Words, number> = { title: 22, under: 32, own: 48, foot: 48 };
+export const LONGEST: Record<keyof Words, number> = { title: 28, under: 44, own: 44 };
 export const CREDIT = "© OpenStreetMap contributors · Copernicus DEM";
 
-const STYLES: Record<keyof Words, TextStyle> = {
-  title: { size: 4, weight: 700, spacing: 0.09 },
-  under: { size: 1.75, weight: 300, spacing: 0.24 },
-  own: { size: 1.15, weight: 500, spacing: 0.05 },
-  foot: { size: 0.88, weight: 500, spacing: 0.12 },
-};
-const WIDEST = 37;
-
-export interface Row { key: keyof Words; text: string; y: number; style: TextStyle }
-/** Where each row of words stands, from the bottom up. An empty row takes no room. */
-export function rows(glyphs: Glyphs, words: Words): { rows: Row[]; rule: number | null } {
-  const out: Row[] = [];
-  let y = 65.3;
-  const put = (key: keyof Words, step: number) => {
-    const text = words[key].trim();
-    if (!text) return;
-    const style = STYLES[key], wide = textWidth(glyphs, text, style);
-    out.push({ key, text, y, style: wide > WIDEST ? { ...style, size: (style.size * WIDEST) / wide } : style });
-    y -= step;
+const LEFT = 5, RIGHT = 45;
+/** The words of a print, all in its lower margin; `note` is what stands across from the credit. */
+export function wording(glyphs: Glyphs, words: Words, palette: Palette, note: string): Mark[] {
+  const marks: Mark[] = [];
+  const put = (text: string, style: TextStyle, y: number, anchor: "start" | "end", fill: string, room: number) => {
+    const wide = textWidth(glyphs, text, style);
+    if (text.trim()) marks.push(textMark(glyphs, text.trim(), { ...style, size: wide > room ? (style.size * room) / wide : style.size, x: anchor === "start" ? LEFT : RIGHT, y, anchor, fill }));
   };
-  put("foot", 1.8);
-  put("own", 2);
-  put("under", 2.1);
-  const rule = words.title.trim() ? y : null;
-  y -= 1.1;
-  put("title", 0);
-  return { rows: out, rule };
-}
-
-/** The frame and the words around a picture. */
-export function around(glyphs: Glyphs, words: Words): Mark[] {
-  const text = rows(glyphs, words), middle = PAGE.w / 2;
-  const marks: Mark[] = [
-    { path: rect({ x0: 2.4, y0: 2.4, x1: 47.6, y1: 67.6 }), stroke: INK, width: 0.14 },
-    { path: rect({ x0: 2.85, y0: 2.85, x1: 47.15, y1: 67.15 }), stroke: INK, width: 0.04 },
-    textMark(glyphs, CREDIT, { x: middle, y: 68.75, size: 0.45, weight: 500, spacing: 0.02, anchor: "middle", fill: "#6f6f6f" }).mark,
-  ];
-  if (text.rule !== null) marks.push({ path: polyline([[middle - 11, text.rule], [middle + 11, text.rule]]), stroke: INK, width: 0.06 });
-  for (const r of text.rows) marks.push(textMark(glyphs, r.text, { ...r.style, x: middle, y: r.y, anchor: "middle" }).mark);
+  // The two rows share a line, and each gets more than half of it when the other is empty.
+  const share = words.under.trim() && words.own.trim() ? 19.4 : RIGHT - LEFT;
+  put(words.title, { size: 3.2, face: "serif" }, 62.6, "start", palette.ink, RIGHT - LEFT);
+  put(words.under, { size: 1.05, face: "sans" }, 64.9, "start", palette.softInk, share);
+  put(words.own, { size: 1.25, face: "italic" }, 64.9, "end", palette.softInk, share);
+  put(CREDIT, { size: 0.46, face: "sans" }, 67.6, "start", palette.softInk, 24);
+  put(note, { size: 0.46, face: "sans" }, 67.6, "end", palette.softInk, 14);
   return marks;
 }

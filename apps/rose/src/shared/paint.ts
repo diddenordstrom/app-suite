@@ -1,0 +1,213 @@
+/**
+ * Paint, from a number. The same number is the same painting on every screen and at every size: everything is reckoned in
+ * centimetres on a page of 50 × 70, and what looks like chance comes from `dice(number)` alone. Runs in a worker.
+ */
+import { blurred } from "./blur";
+import { heightAt, type Grid } from "./heights";
+import type { Palette } from "./palettes";
+import type { Place } from "./places";
+
+export type Motif = "height" | "splatter";
+const PAGE_W = 50, PAGE_H = 70;
+
+/** Chance that can be had again (mulberry32). */
+export function dice(seed: number): () => number {
+  let a = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- unevenness: a few fields that repeat, ten squares to a centimetre ----------
+const FW = 512, FH = 768, PER_CM = 10;
+type Field = Float32Array;
+
+function even(f: Field): Field {
+  let sum = 0, square = 0;
+  for (const v of f) { sum += v; square += v * v; }
+  const mean = sum / f.length, dev = Math.sqrt(square / f.length - mean * mean) || 1;
+  for (let i = 0; i < f.length; i++) f[i] = (f[i] - mean) / dev;
+  return f;
+}
+/** Grains spread out by so many squares down and across. */
+function grains(seed: number, down: number, across: number): Field {
+  const roll = dice(seed), f = new Float32Array(FW * FH);
+  for (let i = 0; i < f.length; i++) f[i] = roll() + roll() + roll() - 1.5;
+  return even(blurred(f, FW, FH, across, down, true));
+}
+function mixed(parts: readonly [number, Field][]): Field {
+  const out = new Float32Array(FW * FH);
+  for (const [share, f] of parts) for (let i = 0; i < out.length; i++) out[i] += f[i] * share;
+  return out;
+}
+interface Fields {
+  /** Cloth under the paint: long threads both ways. */
+  weave: Field;
+  cloud: Field;
+  drift: Field;
+  ragged: Field;
+}
+let fields: Fields | null = null;
+function unevenness(): Fields {
+  return (fields ??= {
+    weave: mixed([[0.55, grains(1, 22, 30)], [0.35, grains(2, 3, 26)], [0.3, grains(3, 26, 2.5)], [0.22, grains(4, 0.6, 5)], [0.22, grains(5, 5, 0.6)]]),
+    cloud: even(mixed([[1, grains(6, 30, 30)], [0.5, grains(7, 15, 15)]])),
+    drift: even(mixed([[1, grains(8, 32, 32)], [0.5, grains(9, 16, 16)], [0.25, grains(10, 8, 8)], [0.125, grains(11, 4, 4)]])),
+    ragged: even(mixed([[1, grains(12, 5, 5)], [0.5, grains(13, 2.5, 2.5)], [0.25, grains(14, 1.25, 1.25)]])),
+  });
+}
+/** A field at a place on the page, in centimetres. It starts over at its edges, so any shift will do. */
+function at(f: Field, x: number, y: number): number {
+  const gx = x * PER_CM, gy = y * PER_CM, i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j;
+  const a = i & (FW - 1), b = (i + 1) & (FW - 1), c = (((j % FH) + FH) % FH) * FW, d = ((((j + 1) % FH) + FH) % FH) * FW;
+  return (f[c + a] * (1 - u) + f[c + b] * u) * (1 - v) + (f[d + a] * (1 - u) + f[d + b] * u) * v;
+}
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/** One coat over one point: `c` is what is there already, red, green and blue from 0 to 255, and is changed. */
+type Coat = (x: number, y: number, c: Float64Array) => void;
+
+// ---------- splatter: paint that lands where it wants ----------
+function splatter(palette: Palette, seed: number): Coat[] {
+  const roll = dice(seed), between = (a: number, b: number) => a + (b - a) * roll();
+  const { weave, cloud, drift, ragged } = unevenness();
+  const sx = between(0, 51), sy = between(0, 76), tx = between(0, 51), ty = between(0, 76), rx = between(0, 51), ry = between(0, 76), turn = between(0, Math.PI * 2);
+  // How large, how far from the middle, and how much of it: the lightest is under everything.
+  const plan = [[13.8, 1.5, 1], [9.8, 6.5, 1], [6.9, 8, 0.95], [4, 6.5, 0.97]];
+  // Where the paint has run to at the point being painted: the same for every coat, so it is worked out once.
+  let mx = 0, my = 0;
+  const run: Coat = (x, y) => {
+    const fine = at(ragged, x + rx, y + ry) * 0.16;
+    mx = x + at(drift, x + sx, y + sy) * 1.5 + fine;
+    my = y + at(drift, x + tx, y + ty) * 1.5 + fine;
+  };
+  const coats = plan.map(([size, off, share], k): Coat => {
+    const angle = turn + k * 2.4 + between(-0.5, 0.5), px = 24.5 + off * Math.cos(angle) * 0.95, py = 27 + off * Math.sin(angle) * 1.05, paint = rgb(palette.paints[k]);
+    const lumps = Array.from({ length: 4 }, (_, n) => {
+      const q = between(0, Math.PI * 2), far = n ? size * between(0.15, 0.75) : 0, r = size * (n ? between(0.4, 0.62) : 0.78);
+      return [px + far * Math.cos(q), py + far * Math.sin(q), 1.1 / (r * r)];
+    });
+    // Drops that flew off, most of them tiny and close by.
+    const drops: number[][] = [];
+    for (let n = Math.floor(between(9, 20)); n > 0; n--) {
+      const q = between(0, Math.PI * 2), far = size * (0.95 - Math.log(1 - roll()) * 0.28), r = Math.min(0.05 + ((1 - roll()) ** (-1 / 2.2) - 1) * 0.09, 0.62), long = between(0.85, 1.1);
+      const x = px + far * Math.cos(q), y = py + far * Math.sin(q);
+      if (x > 1.6 && x < 48.4 && y > 1.6 && y < 53) drops.push([x, y, r, long]);
+    }
+    const wx = between(0, 51), wy = between(0, 76), cx = between(0, 51), cy = between(0, 76), reach = size * 1.6 + 5;
+    return (x, y, c) => {
+      const dx = x - px, dy = y - py;
+      if (dx * dx + dy * dy > reach * reach && !drops.some((d) => Math.abs(x - d[0]) < 0.8 && Math.abs(y - d[1]) < 0.8)) return;
+      let f = 0, gx = 0, gy = 0;
+      for (const [lx, ly, tight] of lumps) {
+        const ax = mx - lx, ay = my - ly, e = (ax * ax + ay * ay) * tight;
+        if (e < 8) { const v = Math.exp(-e); f += v; gx -= 2 * ax * tight * v; gy -= 2 * ay * tight * v; }
+      }
+      // How far inside the edge this is, in centimetres; outside it is below nought.
+      let inside = (f - 0.42) / Math.max(Math.sqrt(gx * gx + gy * gy), 0.02);
+      for (const [lx, ly, r, long] of drops) {
+        const ax = x - lx, ay = (y - ly) * long;
+        if (ax < 0.8 && ax > -0.8 && ay < 0.8 && ay > -0.8) inside = Math.max(inside, r - Math.sqrt(ax * ax + ay * ay));
+      }
+      if (inside < -0.05) return;
+      const cover = clamp01(inside / 0.08 + 0.5) * share;
+      // Dried paint: more of it along the edge, uneven inside, and what is under shows through.
+      const rim = 0.225 * Math.exp(-(inside * inside) / 0.08);
+      const much = Math.min(1.08, Math.max(0, cover * (0.78 + 0.13 * at(cloud, x + cx, y + cy) + 0.066 * at(weave, x + wx, y + wy) + rim)));
+      for (let i = 0; i < 3; i++) c[i] *= Math.max(0, 1 - much * (1 - paint[i] / 255));
+    };
+  });
+  return [run, ...coats];
+}
+
+// ---------- height: the mountain itself, in three shapes ----------
+/** Heights on the page, evened out, and sinking towards the edges so that the shapes close by themselves. */
+export interface Shape { z: Float32Array; steep: Float32Array }
+const SW = PAGE_W * PER_CM + 1, SH = PAGE_H * PER_CM + 1;
+export function shapeOf(place: Place, grid: Grid): Shape {
+  const v = place.view, soft: Grid = { ...grid, z: blurred(grid.z, grid.nx, grid.ny, v.soft / grid.cell, v.soft / grid.cell, false) }, { cloud } = unevenness();
+  const z = new Float32Array(SW * SH), steep = new Float32Array(SW * SH);
+  for (let j = 0; j < SH; j++) {
+    for (let i = 0; i < SW; i++) {
+      const x = i / PER_CM, y = j / PER_CM, far = Math.sqrt(((x - 25) / 23) ** 2 + ((y - 28) / 25.5) ** 2) + at(cloud, x, y) * 0.012;
+      z[j * SW + i] = heightAt(soft, v.x + (x - 25) * v.scale, v.y - (y - 28) * v.scale) - Math.max(0, far - 0.62) ** 1.6 * v.close;
+    }
+  }
+  for (let j = 0; j < SH; j++) {
+    for (let i = 0; i < SW; i++) {
+      const a = z[j * SW + Math.min(SW - 1, i + 1)] - z[j * SW + Math.max(0, i - 1)], b = z[Math.min(SH - 1, j + 1) * SW + i] - z[Math.max(0, j - 1) * SW + i];
+      steep[j * SW + i] = (Math.sqrt(a * a + b * b) * PER_CM) / 2;
+    }
+  }
+  return { z, steep };
+}
+
+function height(place: Place, shape: Shape, palette: Palette, seed: number, free: boolean): Coat[] {
+  const roll = dice(seed), between = (a: number, b: number) => a + (b - a) * roll(), { weave } = unevenness(), levels = place.view.levels;
+  const read = (f: Float32Array, x: number, y: number) => {
+    const gx = Math.min(Math.max(x, 0), PAGE_W - 0.001) * PER_CM, gy = Math.min(Math.max(y, 0), PAGE_H - 0.001) * PER_CM;
+    const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * SW + i;
+    return (f[k] * (1 - u) + f[k + 1] * u) * (1 - v) + (f[k + SW] * (1 - u) + f[k + SW + 1] * u) * v;
+  };
+  return levels.map((level, k): Coat => {
+    const paint = rgb(palette.paints[[0, 2, 3][k]]), wx = between(0, 51), wy = between(0, 76), gap = k ? level - levels[k - 1] : levels[1] - level;
+    // One of its own is like a print pulled by hand: each colour a little beside the lines, and more or less of it.
+    const line = level + (free ? between(-0.3, 0.3) * gap : 0), sx = free ? between(-0.7, 0.7) : 0, sy = free ? between(-0.7, 0.7) : 0;
+    return (x, y, c) => {
+      const px = x + sx, py = y + sy, above = read(shape.z, px, py) - line;
+      if (above < -40 - gap * 0.2) return;
+      const n = at(weave, x + wx, y + wy), inside = above / Math.max(read(shape.steep, px, py), 1) + n * 0.025;
+      if (inside < -0.06) return;
+      const cover = clamp01(inside / 0.11 + 0.5) * (1 - 0.05 * Math.max(0, n) ** 2);
+      for (let i = 0; i < 3; i++) c[i] = c[i] * (1 - cover) + Math.min(255, paint[i] + n * 7) * cover;
+    };
+  });
+}
+
+export interface Order {
+  place: Place;
+  motif: Motif;
+  palette: Palette;
+  seed: number;
+  /** One of its own, not the standard one. */
+  free: boolean;
+}
+export interface Painting { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer> }
+
+/** The painting on white, `perCm` dots to a centimetre on 50 × 70: red, green, blue and full cover for each dot. */
+export function paint(order: Order, shape: Shape, perCm: number): Painting {
+  const coats = order.motif === "splatter" ? splatter(order.palette, order.seed) : height(order.place, shape, order.palette, order.seed, order.free);
+  const width = Math.round(PAGE_W * perCm), high = Math.round(PAGE_H * perCm), data = new Uint8ClampedArray(width * high * 4).fill(255), c = new Float64Array(3);
+  for (let j = 0; j < high; j++) {
+    const y = (j + 0.5) / perCm;
+    // Below the picture there are only words.
+    if (y > 57) break;
+    for (let i = 0; i < width; i++) {
+      c[0] = c[1] = c[2] = 255;
+      const x = (i + 0.5) / perCm, k = (j * width + i) * 4;
+      for (const coat of coats) coat(x, y, c);
+      data[k] = c[0];
+      data[k + 1] = c[1];
+      data[k + 2] = c[2];
+    }
+  }
+  return { width, height: high, data };
+}
+
+/** Where the paint is so dark that ink wouldn't show, on squares of a fifth of a centimetre. */
+export interface Dark { width: number; height: number; is: Uint8Array<ArrayBuffer> }
+const DARK_PER_CM = 5;
+export function darkness(order: Order, shape: Shape): Dark {
+  const { width, height, data } = paint(order, shape, DARK_PER_CM), is = new Uint8Array(width * height);
+  for (let i = 0; i < is.length; i++) is[i] = data[i * 4] * 0.3 + data[i * 4 + 1] * 0.55 + data[i * 4 + 2] * 0.15 < 96 ? 1 : 0;
+  return { width, height, is };
+}
+export function isDark(d: Dark, x: number, y: number): boolean {
+  const i = Math.min(d.width - 1, Math.max(0, Math.floor(x * DARK_PER_CM))), j = Math.min(d.height - 1, Math.max(0, Math.floor(y * DARK_PER_CM)));
+  return d.is[j * d.width + i] === 1;
+}

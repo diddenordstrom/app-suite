@@ -1,21 +1,20 @@
-import { useEffect, useState } from "react";
-import type { Place } from "@/shared/places";
+import { useEffect, useMemo, useState } from "react";
+import type { Place, Route } from "@/shared/places";
 import type { Words } from "@/shared/print";
+import { locale, t } from "./i18n";
 
-const start = (p: Place): Words => ({ title: p.title, under: p.under, own: "", foot: p.foot });
-const key = (p: Place) => `rose:words:${p.id}`;
-function read(p: Place): Words {
+const key = (p: Place) => `rose:words:2:${p.id}`;
+function read(p: Place): Partial<Words> {
   try {
-    const had = JSON.parse(sessionStorage.getItem(key(p)) ?? "null") as Partial<Words> | null;
-    const from = start(p);
-    for (const k of Object.keys(from) as (keyof Words)[]) if (typeof had?.[k] === "string") from[k] = had[k];
-    return from;
-  } catch { return start(p); }
+    const had = JSON.parse(sessionStorage.getItem(key(p)) ?? "{}") as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(had).filter(([k, v]) => ["title", "under", "own"].includes(k) && typeof v === "string"));
+  } catch { return {}; }
 }
 
-/** The words on a print. They stay in this tab, through a reload too, and never leave the browser. */
-export function useWords(place: Place) {
-  const [words, setWords] = useState(() => read(place));
-  useEffect(() => { try { sessionStorage.setItem(key(place), JSON.stringify(words)); } catch { /* no storage: they last as long as the page */ } }, [place, words]);
-  return [words, (k: keyof Words, v: string) => setWords((w) => ({ ...w, [k]: v }))] as const;
+/** The words on a print: the place and the route until something else is written. They stay in this tab and never leave the browser. */
+export function useWords(place: Place, route: Route) {
+  const [own, setOwn] = useState(() => read(place));
+  useEffect(() => { try { sessionStorage.setItem(key(place), JSON.stringify(own)); } catch { /* no storage: they last as long as the page */ } }, [place, own]);
+  const words = useMemo<Words>(() => ({ title: place.name, under: t("words.under", { route: t(`route.${route.id}`), km: route.km.toLocaleString(locale) }), own: "", ...own }), [place, route, own]);
+  return [words, (k: keyof Words, v: string) => setOwn((w) => ({ ...w, [k]: v }))] as const;
 }
