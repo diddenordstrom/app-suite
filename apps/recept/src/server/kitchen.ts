@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
-import { and, eq, gte, inArray, ne } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, lt, ne } from "drizzle-orm";
 import type { AuthUser } from "@homelab/server-kit";
 import { canEdit, canRemove } from "../shared/recipes";
 import { sharedIn, steersIn, storedTags } from "../shared/tags";
 import { withDefaults } from "../shared/staples";
+import { addDays } from "../shared/week";
 import type { DayNote, Meal, Member, NoteKind, Prefs, Recipe, RecipeInput, Rights } from "../shared/api";
 import type { Db } from "./db";
 import { dayNotes, excludedRecipes, households, householdTags, meals, members, periods, pictures, recipes, reviews, users } from "./db/schema";
@@ -220,6 +221,13 @@ export function createKitchen(db: Db) {
       for (const m of dishes) if (!taken.has(m.date)) plan(hid, { ...m, sent: false });
     });
   }
+  /** Takes a week off the plan, from its Monday, to plan it anew. The dishes of `today` and before stay: they are cooked, or about to be. */
+  function clearWeek(hid: number, monday: string, today: string): void {
+    db.transaction(() => {
+      db.delete(meals).where(and(eq(meals.householdId, hid), gte(meals.date, monday), lt(meals.date, addDays(monday, 7)), gt(meals.date, today))).run();
+      db.delete(periods).where(and(eq(periods.householdId, hid), eq(periods.start, monday))).run();
+    });
+  }
   const prefsOf = (hid: number): Prefs => withDefaults(db.select({ prefs: households.prefs }).from(households).where(eq(households.id, hid)).get()?.prefs);
   const setPrefs = (hid: number, to: (old: Prefs) => Prefs): void => { db.transaction(() => { db.update(households).set({ prefs: to(prefsOf(hid)) }).where(eq(households.id, hid)).run(); }); };
   const notesOf = (hid: number): DayNote[] => db.select({ date: dayNotes.date, kind: dayNotes.kind }).from(dayNotes).where(eq(dayNotes.householdId, hid)).orderBy(dayNotes.date).all();
@@ -247,6 +255,6 @@ export function createKitchen(db: Db) {
   /** The list was thrown away: these are to be bought again. */
   const unsend = (parts: Claim[]): void => { db.transaction(() => mark(parts, null)); };
 
-  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, changeTag, setPicture, picture, remark, exclude, mealsOf, plan, change, setThawed, periodsOf, planWeeks, prefsOf, setPrefs, setOut, unplan, notesOf, setNote, claim, release, unsend };
+  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, changeTag, setPicture, picture, remark, exclude, mealsOf, plan, change, setThawed, periodsOf, planWeeks, clearWeek, prefsOf, setPrefs, setOut, unplan, notesOf, setNote, claim, release, unsend };
 }
 export type Kitchen = ReturnType<typeof createKitchen>;

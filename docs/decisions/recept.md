@@ -3,7 +3,7 @@ title: Recept, a shared cookbook without an algorithm
 summary: What households share and what is each one's own, how the menu goes by weeks and shopping by days, how the dishes of a week go together (variety, what keeps shortest first, less waste), how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
 type: decision
 status: accepted
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Recept, a shared cookbook without an algorithm
@@ -51,6 +51,7 @@ The aim is what a meal kit gives: somebody has already chosen, everything is at 
 - **Servings follow from that:** twice the number of people from Sunday to Thursday, once at the weekend, and on Sunday one more round for every open weekday of the week after, so that no working day is without lunch. A week that isn't planned yet is taken to be like the one before it. How many eat, and whether lunches are made, is a setting.
 - **What is suggested:** rested for two weeks, then the theme (a kitchen gets half of its week, `#protein`, `#billig` and `#vego` all of it), then what keeps (`#färskt` not after the first week, and early in the first), then what suits the day: `#storkok` on Sunday, `#helg` at the weekend only, quick, easy or `#vardag` otherwise and nothing advanced. Then how it goes with [the rest of the week](#dishes-that-go-together), and by chance among equals.
 - **An evening without a dish is not a gap.** It offers three dishes tagged `#nödrätt`, then easy and quick ones, longest ago first. They are never suggested for a planned day.
+- **"Gör om veckan"** shows which dishes go, takes them all off and opens the plan for that week. Tonight's stays, and so does a shopping list that was sent. Passed over: a swipe to take a dish off, which nobody sees is there and which is in the way of going back on an iPhone.
 - **"Orkar inte"** puts something simple in tonight's place and moves the dish to the next empty day.
 
 Passed over: choosing on a list of all the dishes at once, and drawings for dishes without a picture (they looked childish; a name in serif is enough).

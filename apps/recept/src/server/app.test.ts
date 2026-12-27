@@ -440,6 +440,17 @@ describe("weeks and shopping", () => {
     await anna.call("PUT", "/prefs", { people: 3, lunches: true });
     expect([(await anna.state()).prefs, (await bo.state()).prefs]).toMatchObject([{ weeks: 3, people: 3, lessWaste: false }, { weeks: 2, lessWaste: true }]);
   });
+  it("takes a week off to plan it anew, but not today's dish, another week or another household's", async () => {
+    const id = await add(anna);
+    for (const date of ["2026-12-22", "2026-12-26", "2026-12-27", "2027-01-03"]) await anna.call("POST", "/meals", { recipeId: id, date, servings: 2 });
+    await bo.call("POST", "/meals", { recipeId: id, date: "2026-12-29", servings: 2 });
+    const days = async (p: Person) => (await p.state()).meals.map((m) => m.date);
+    expect((await anna.call("DELETE", "/periods/2026-12-29")).status).toBe(400);
+    expect((await anna.call("DELETE", "/periods/2026-12-21")).status).toBe(200);
+    expect(await days(anna)).toEqual(["2026-12-22", "2026-12-26", "2026-12-28", "2027-01-03", "2027-01-05"]);
+    await anna.call("DELETE", "/periods/2026-12-28");
+    expect([await days(anna), (await anna.state()).periods, await days(bo)]).toEqual([["2026-12-22", "2026-12-26", "2027-01-05"], ["2027-01-04"], ["2026-12-29"]]);
+  });
   it("have a note on how they work, closed for the whole household", async () => {
     await anna.call("POST", "/intro");
     expect([(await anna.state()).prefs.introDone, (await bo.state()).prefs.introDone]).toEqual([true, undefined]);
