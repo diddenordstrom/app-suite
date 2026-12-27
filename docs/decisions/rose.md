@@ -33,6 +33,7 @@ There are plenty of city maps for the wall. Röse does mountains and trails inst
 - **Paper is white in the PDF** and slightly warm on screen, so nobody prints a tint over the whole sheet.
 - **Heights are squares of 25 m** around a place (170 m for Kungsleden), from Copernicus DEM GLO-30, with a coarser set for the land around. Sharp peaks come out a little rounded.
 - **A place is data**: a line in `tools/places.py` and one in `shared/places.ts` with its crop and the heights where each paint begins. Those are set by eye.
+- **Borders where they are the point.** Treparksmötet is where three national parks meet, which a print of only ground and trail wouldn't show, so it has their borders as small dots. `BORDERS` in `tools/places.py` follows them out from the point; other places have none.
 - **The nearest known trail, not one's own track.** Routes come from OpenStreetMap. Uploading a track would be more exact, but is much more to build and to ask for.
 
 ## How it is used
@@ -53,6 +54,6 @@ The PDF is free and needs no account or address. When it has been downloaded, an
 ## Open
 
 - **Sending the newsletter.** Nothing sends mail yet, so no address has been confirmed by its owner. The first letter should ask for that before anything else is sent.
-- **Any mountain.** Finding trails near a place and a good crop by itself, instead of four places set by hand.
+- **Any mountain.** Finding trails near a place and a good crop by itself, instead of places set by hand one at a time.
 - **A test print** on paper, above all of the thinnest lines at 21 × 30.
 - **The portfolio** doesn't list Röse yet.
