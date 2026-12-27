@@ -9,7 +9,7 @@ import { anyNumber } from "../number";
 import { Logo, SegmentedControl, SuiteLink, ThemePicker } from "../ui";
 
 /** How each print hangs on the wall; public/wall/ has pictures of just these (tools/wall.mjs). */
-const HUNG: Record<string, string> = { kebnekaise: "?motiv=splatter", kungsleden: "?farg=isbjorn", galdhopiggen: "?motiv=splatter&farg=padda", stadjan: "?farg=rav" };
+const HUNG: Record<string, string> = { kebnekaise: "?motiv=splatter", kungsleden: "?farg=isbjorn", galdhopiggen: "?motiv=splatter&farg=padda", stadjan: "?farg=rav", treparksmotet: "" };
 const heading = "font-display text-[2.1rem] leading-[1.05] font-medium tracking-[-0.025em] text-balance sm:text-[2.9rem]";
 const ring = "focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-ring";
 
@@ -21,7 +21,7 @@ export function Wall() {
       <main className="flex flex-1 flex-col">
         <div className="relative px-5 pt-7 pb-8 sm:px-10 sm:pt-12 sm:pb-14">
           {/* A splatter off to the side, from the same paint as the prints. */}
-          <img src="/wall/farg.webp" alt="" width={900} height={900} className="pointer-events-none absolute rotate-180 -top-24 -right-32 w-[24rem] opacity-55 mix-blend-multiply dark:hidden sm:-top-44 sm:-right-10 sm:w-[46rem] sm:opacity-80" />
+          <img src="/wall/farg.webp" alt="" width={900} height={900} className="pointer-events-none absolute rotate-180 -top-24 -right-32 w-[24rem] opacity-55 mix-blend-multiply dark:hidden sm:-right-44 sm:w-[30rem] lg:-top-44 lg:-right-10 lg:w-[46rem] lg:opacity-80" />
           <div className="relative flex flex-wrap items-end justify-between gap-x-16 gap-y-7">
             <div>
               <h1 className="max-w-[8.8em] font-display text-[2.75rem] leading-none font-medium tracking-[-0.035em] text-balance sm:text-[5rem]">{t("wall.title")}</h1>
@@ -31,7 +31,7 @@ export function Wall() {
           </div>
         </div>
 
-        <ul className="no-bar relative mx-3 flex snap-x scroll-px-6 gap-6 overflow-x-auto rounded-[2.4rem_1.8rem_2.6rem_2rem] bg-wall px-6 pt-8 pb-7 sm:mx-6 sm:grid sm:grid-cols-2 sm:gap-12 sm:p-14 sm:pb-11 lg:grid-cols-4">
+        <ul className="no-bar relative mx-3 flex snap-x scroll-px-6 gap-6 overflow-x-auto rounded-[2.4rem_1.8rem_2.6rem_2rem] bg-wall px-6 pt-8 pb-7 sm:mx-6 sm:grid sm:grid-cols-3 sm:gap-10 sm:p-12 sm:pb-10 lg:grid-cols-5 lg:gap-9">
           {PLACES.map((p) => (
             <li key={p.id} className="w-[13.5rem] flex-none snap-start sm:w-auto">
               <Link to={`/${p.id}${HUNG[p.id]}`} aria-label={t("wall.open", { place: p.name })} className={`group block rounded-sm ${ring}`}>

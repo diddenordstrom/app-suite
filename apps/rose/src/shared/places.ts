@@ -2,7 +2,7 @@ import type { Point } from "./draw";
 import type { GridInfo } from "./heights";
 import data from "./routes.json";
 
-export type PlaceId = "kebnekaise" | "kungsleden" | "galdhopiggen" | "stadjan";
+export type PlaceId = "kebnekaise" | "kungsleden" | "galdhopiggen" | "stadjan" | "treparksmotet";
 export type RouteId = keyof typeof data.routes;
 
 /** Kilometres, and metres up to the nearest fifty (checked against the heights in scene.test.ts). */
@@ -53,11 +53,19 @@ export const PLACES: readonly Place[] = [
     view: { x: 0, y: 150, scale: 205, soft: 70, calm: 45, levels: [780, 900, 1010], close: 2600, step: 30 },
     words: "nipfjället idre dalarna sverige fjällen",
   },
+  {
+    id: "treparksmotet", name: "Treparksmötet", standard: 11,
+    routes: [{ id: "treparksmotet", slug: "akka", km: 12.3, climb: 200 }],
+    view: { x: 0, y: 100, scale: 385, soft: 170, calm: 90, levels: [830, 1230, 1640], close: 2300, step: 100 },
+    words: "akka áhkká sarek padjelanta stora sjöfallet laponia gisuris kisuris padjelantaleden lappland nationalpark sverige fjällen",
+  },
 ];
 
 export const placeOf = (id: string | undefined) => PLACES.find((p) => p.id === id);
 
 export const grids = (id: PlaceId) => data.places[id] as unknown as { origin: [number, number]; near: GridInfo; far: GridInfo };
+/** Borders of national parks, from the point where they meet and out; most places have none. */
+export const bordersOf = (id: PlaceId) => ((data.borders as Record<string, unknown>)[id] ?? []) as Point[][];
 export const routePoints = (id: RouteId) => data.routes[id] as unknown as Point[];
 
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ø/g, "o");
