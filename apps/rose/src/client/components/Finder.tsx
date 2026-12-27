@@ -1,0 +1,49 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { findPlaces, PLACES, type Place } from "@/shared/places";
+import { factsOf } from "../format";
+import { t } from "../i18n";
+import { cn } from "../ui";
+import { SearchIcon } from "./icons";
+
+const list = PLACES.map((p) => p.name).join(", ");
+export const factsFor = (p: Place) => (p.routes.length > 1 ? t("wall.routes", { count: p.routes.length }) : factsOf(p.routes[0]));
+
+/** Search with the places right under it. `floating` is the one on the map, where the label is for screen readers only. */
+export function Finder({ floating = false, before, className }: { floating?: boolean; before?: ReactNode; className?: string }) {
+  const [query, setQuery] = useState(""), [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null), navigate = useNavigate();
+  const found = findPlaces(query);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("focusin", away);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("focusin", away); };
+  }, [open]);
+  const go = (p: Place) => { setOpen(false); setQuery(""); navigate(`/${p.id}`); };
+  return (
+    <div ref={box} className={cn("relative", className)} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
+      <form role="search" onSubmit={(e) => { e.preventDefault(); if (query.trim() && found[0]) go(found[0]); }}>
+        <label htmlFor="find" className={floating ? "sr-only" : "mb-2 block font-semibold"}>{t("search.label")}</label>
+        <div className={cn("flex h-14 items-center gap-2.5 px-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring", floating ? "float rounded-full" : "rounded-2xl border-[1.5px] border-foreground bg-card")}>
+          {before}
+          <SearchIcon className={cn("size-5", floating && "order-last")} />
+          <input id="find" type="search" autoComplete="off" enterKeyHint="go" value={query} placeholder={floating ? t("search.label") : "Kebnekaise"} onChange={(e) => { setQuery(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} className="h-full min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground" />
+        </div>
+      </form>
+      {open && (found.length ? (
+        <ul className="float absolute inset-x-0 top-full z-30 mt-2 rounded-2xl p-1.5">
+          {found.map((p) => (
+            <li key={p.id}>
+              <button type="button" onClick={() => go(p)} className="flex min-h-13 w-full flex-wrap items-baseline justify-between gap-x-3 rounded-[11px] px-3 py-2.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                <span className="font-display text-[1.3rem] leading-tight font-medium">{p.name}</span>
+                <span className="text-[0.95rem] text-muted-foreground">{factsFor(p)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p role="status" className="float absolute inset-x-0 top-full z-30 mt-2 rounded-2xl px-4 py-3.5">{t("search.none", { query: query.trim(), places: list })}</p>)}
+    </div>
+  );
+}

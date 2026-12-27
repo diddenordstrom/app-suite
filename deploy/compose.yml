@@ -193,6 +193,18 @@ services:
       # Lets a user send the shopping to a list at ICA (docs/decisions/recept.md); empty = off.
       ICA_APP_SECRET: ${RECEPT_ICA_APP_SECRET:-}
 
+  rose:
+    <<: *app
+    image: ghcr.io/diddenordstrom/rose:latest
+    container_name: rose # no sign-in or secrets: prints are drawn in the visitor's browser
+    volumes: ["${DATA_DIR}/rose:/data"] # app.db: the newsletter's addresses
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.rose.rule: Host(`rose.${DOMAIN}`)
+      traefik.http.services.rose.loadbalancer.server.port: "3000"
+    environment:
+      COFFEE_URL: ${ROSE_COFFEE_URL:-} # empty: nobody is asked for a coffee
+
   # Swedish speech to text for Notis (services/transcribe). About 0.8 GB while it writes down a memo and next to
   # nothing in between. The limit makes it, and not another app, the one that stops if the memory runs out.
   transcribe:

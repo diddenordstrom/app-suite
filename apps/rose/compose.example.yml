@@ -1,0 +1,12 @@
+services:
+  app:
+    image: ghcr.io/diddenordstrom/rose:latest  # built from the app-suite monorepo
+    container_name: rose
+    restart: unless-stopped
+    volumes: ["./data:/data"]  # app.db: only the newsletter's addresses
+    environment:
+      COFFEE_URL: ${COFFEE_URL:-}
+    networks: [proxy]
+networks:
+  proxy:
+    external: true

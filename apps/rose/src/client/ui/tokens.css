@@ -1,0 +1,32 @@
+/*
+ * Röse: Recept's paper and ink with round corners, on the green of a mountain map. Red is the trail, and the one thing
+ * to press. Text pairs are AA (4.5:1) in both modes. A print is always ink on white paper.
+ */
+@import "@homelab/ui/skymning.css";
+
+:root {
+  --background: light-dark(#fcfbf8, #131514);
+  --foreground: light-dark(#121014, #f3f2ec);
+  --card: light-dark(#ffffff, #1c211f);
+  --muted: light-dark(#e6ecea, #28302d);
+  --muted-foreground: light-dark(#45504d, #b4beba);
+  --border: light-dark(#cbd5d2, #3a4541);
+  --control: light-dark(#ffffff, #1c211f);
+  --primary: light-dark(#b93725, #c2412e);
+  --primary-foreground: #ffffff;
+  --signature: light-dark(#43309a, #c0b2f5);
+  --signature-soft: light-dark(#e4dff2, #342c4e);
+  --signature-foreground: light-dark(#43309a, #d6cbf8);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --ring: var(--signature);
+  --paper-glow: none;
+  --paper-grain: 0;
+  --shadow-card: none;
+  --card-edge: var(--border);
+  --radius: 14px;
+
+  --terrain: light-dark(#d5dfdc, #1f2926);
+  --trail: light-dark(#b93725, #ef7a68);
+  --shade: light-dark(rgb(20 32 31 / 0.14), rgb(0 0 0 / 0.4));
+}
