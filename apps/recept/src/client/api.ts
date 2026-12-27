@@ -37,7 +37,7 @@ export const pictureUrl = (id: number, version: number) => `/api/recipes/${id}/p
 export const savePicture = (id: number, data: Blob) => send(`/recipes/${id}/picture`, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: data });
 export const removePicture = (id: number) => send(`/recipes/${id}/picture`, { method: "DELETE" });
 
-export const addMeal = (m: { recipeId: number; date: string; servings: number; cooked?: boolean }) => send("/meals", json("POST", m));
+export const addMeal = async (m: { recipeId: number; date: string; servings: number; cooked?: boolean }) => (await read<{ id: number }>("/meals", json("POST", m))).id;
 export const changeMeal = (id: number, to: { date?: string; servings?: number }) => send(`/meals/${id}`, json("PATCH", to));
 export const setThawed = (id: number, done: boolean) => send(`/meals/${id}/thawed`, json("PUT", { done }));
 export const planWeeks = (start: string, weeks: number, meals: { recipeId: number; date: string; servings: number }[]) => send("/periods", json("POST", { start, weeks, meals }));

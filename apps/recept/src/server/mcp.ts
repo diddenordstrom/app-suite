@@ -31,7 +31,7 @@ const INGREDIENT = {
 const FIELDS = {
   title: { type: "string" }, minutes: { type: "integer", description: "From start to table. Leave out if not said" }, servings: { type: "integer", description: "Default 4" },
   difficulty: { type: "string", enum: ["easy", "medium", "hard"], description: "Enkel, medel or avancerad, when the recipe says so or it is plain to see. Never as a tag" },
-  tags: { type: "array", items: { type: "string" }, description: 'From get_kitchen when they fit. "nödrätt" is only for what is made of things that are always at home, and is planned only together with "vardag"; "efterrätt" is never planned as dinner, and "färskt" for what does not keep for a week. "snabb" is set by itself at 30 minutes or less, and so is a tag that stands in the title' },
+  tags: { type: "array", items: { type: "string" }, description: 'From get_kitchen when they fit. "nödrätt" is only for what is made of things that are always at home, and is planned only together with "vardag"; "förrätt" and "efterrätt" go with a dinner and are never planned as one, and "färskt" for what does not keep for a week. "snabb" is set by itself at 30 minutes or less, and so is a tag that stands in the title' },
   ingredients: { type: "array", items: INGREDIENT }, steps: { type: "array", items: { type: "string" }, description: "One thing to do in each, without numbers" },
   source: { type: "string", description: "The cookbook and page, or the site" }, source_url: { type: "string" }, image_url: { type: "string", description: "A picture of the dish on the web, only one the page itself gives" },
 };
@@ -172,7 +172,7 @@ export function mcpTools(kitchen: Kitchen, now: () => string, fetchPage?: Get): 
     },
     {
       name: "plan_meal",
-      description: "Puts a dish on a day. A day that has been means it was cooked then.",
+      description: "Puts a dish on a day. A day can have any number of dishes, as for a dinner of several courses. A day that has been means it was cooked then.",
       writes: true,
       inputSchema: { type: "object", properties: { recipe_id: { type: "integer" }, date: { type: "string", description: "YYYY-MM-DD" }, servings: { type: "integer" } }, required: ["recipe_id", "date"] },
       run(user, a) {

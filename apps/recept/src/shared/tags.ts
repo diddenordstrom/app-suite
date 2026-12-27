@@ -1,13 +1,15 @@
 /** Suggested from the start; what is added comes beside them. In the app the ones in STEERS are called tags, and the others categories. */
-export const FIRST_TAGS = ["snabb", "nödrätt", "soppa", "pasta", "vego", "fisk", "kyckling", "helg", "storkok", "vardag", "protein", "billig", "färskt", "efterrätt"];
+export const FIRST_TAGS = ["snabb", "nödrätt", "soppa", "pasta", "vego", "fisk", "kyckling", "helg", "storkok", "vardag", "protein", "billig", "färskt", "efterrätt", "förrätt"];
 /** So simple that it is what one makes when nothing else gets made. For open evenings; suggested for a planned one only when it is EVERYDAY food too. */
 export const EASY = "nödrätt";
 export const BATCH = "storkok";
 /** Doesn't keep until the second week. */
 export const FRESH = "färskt";
 export const QUICK = "snabb";
-/** Never dinner. */
 export const DESSERT = "efterrätt";
+export const STARTER = "förrätt";
+/** Goes with a dinner and is never one by itself. */
+export const isSide = (r: { tags: string[] }): boolean => r.tags.includes(DESSERT) || r.tags.includes(STARTER);
 export const EVERYDAY = "vardag";
 /** Suggested first from Monday to Thursday. */
 export const WEEKDAY = [QUICK, EVERYDAY];

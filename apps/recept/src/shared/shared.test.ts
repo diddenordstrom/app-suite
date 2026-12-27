@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ingredientLine, parseIngredient, toMetric } from "./amounts";
 import type { Meal, Prefs, Recipe, Span } from "./api";
 import { byLongestSince, cooked, countTags, filterRecipes, suggest } from "./recipes";
-import { dishDays, easyDishes, ideasFor, lunchDays, nextFree, planFor, servingsFor } from "./planning";
+import { dishDays, easyDishes, ideasFor, lunchDays, nextFree, planFor, served, servingsBeside, servingsFor } from "./planning";
 import { goodsFor, listName, shoppingList, usualUnits } from "./shopping";
 import { buyName } from "./packs";
 import { FIRST_PREFS, isStaple } from "./staples";
@@ -270,6 +270,14 @@ describe("weeks and shopping", () => {
     const all = [recipe(1, "Ny"), recipe(2, "Nyss", [], { difficulty: "easy" }), recipe(3, "Länge sedan", [], { difficulty: "easy" })];
     for (let i = 0; i < 20; i++) expect(ideasFor(all, [meal(1, 2, "2026-12-10"), meal(2, 3, "2026-07-01")], before, { day: "2027-01-05", late: false }, []).map((r) => r.id)).toEqual([3, 1, 2]);
     for (let i = 0; i < 20; i++) expect(ideasFor(all, [meal(1, 2, "2026-12-10"), meal(2, 3, "2026-11-20")], before, { day: "2027-01-05", late: false }, [])[0]!.id).toBe(1);
+  });
+  it("takes any number of dishes a day, starters first and desserts last, and makes lunch of one", () => {
+    const main = recipe(1, "Stek"), second = recipe(2, "Fisk"), pie = recipe(3, "Paj", [], { tags: ["efterrätt"] }), toast = recipe(4, "Skagen", [], { tags: ["förrätt"] }), recipes = [main, second, pie, toast];
+    const day = "2027-01-05", meals = [3, 1, 4, 2].map((id, i) => meal(i, id, day)), prefs = { ...FIRST_PREFS, people: 2, lunches: true };
+    expect(served(day, [...meals, meal(9, 1, "2027-01-06")], recipes).map((x) => x.recipe.title)).toEqual(["Skagen", "Stek", "Fisk", "Paj"]);
+    const n = (r: Recipe, there: Meal[]) => servingsBeside(r, day, { meals: there, recipes, prefs });
+    expect([n(main, []), n(toast, []), n(main, [meal(1, 4, day)]), n(second, [meal(1, 1, day)])]).toEqual([4, 2, 4, 2]);
+    expect(ideasFor([toast], [], before, { day, late: false }, [])).toEqual([]);
   });
   it("never has a dessert for dinner, and a nödrätt only when it is everyday food too", () => {
     const pie = recipe(1, "Paj", [], { tags: ["efterrätt", "helg"], difficulty: "easy" }), toast = recipe(2, "Toast", [], { tags: ["nödrätt"] }), scones = recipe(3, "Scones", [], { tags: ["nödrätt", "vardag"] });
