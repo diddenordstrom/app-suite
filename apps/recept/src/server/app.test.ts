@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { State } from "../shared/api";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
@@ -548,6 +548,59 @@ describe("weeks and shopping", () => {
       await anna.call("PUT", "/prefs", { people: 2, lunches: true, frozen: { mince: false } });
       expect(await evening("2027-01-04T18:00:00Z")).toEqual([]);
     });
+  });
+});
+
+describe("a timer", () => {
+  const sendTo = vi.fn<Push["sendTo"]>(), said = () => sendTo.mock.calls.map(([id, m]) => { const x = typeof m === "function" ? m("sv") : m; return [id, x.title, x.body, x.url]; });
+  const start = () => { app = createApp(db, config, { now, kvitt, fetchPage, ica, push: { ...createPush(db, config, { pushSubscriptions, pushKeys }), sendTo } }); };
+  let id: number;
+  const put = (key: string, left: unknown, p = anna) => p.call("PUT", `/timers/${key}`, { recipe: id, step: 1, left });
+  beforeEach(async () => {
+    sendTo.mockReset().mockResolvedValue({ sent: 1, removed: 0, failed: 0 });
+    id = await add(anna);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    start();
+  });
+  afterEach(() => { vi.useRealTimers(); });
+  it("is told of once when it runs out, to the one who set it", async () => {
+    await put("1:1:0", 60_000); await put("1:2:0", 120_000, bo);
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(said()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(said()).toEqual([[anna.id, "Steg 2: tiden är ute", "Tomatsoppa", `/recept/${id}?laga=1`]]);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(said().map(([who]) => who)).toEqual([anna.id, bo.id]);
+  });
+  it("can get another minute, and be stopped, only by oneself", async () => {
+    await put("1:1:0", 60_000); await put("1:1:0", 120_000);
+    await bo.call("DELETE", "/timers/1:1:0");
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(said()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(said()).toHaveLength(1);
+    await put("1:1:0", 60_000); await anna.call("DELETE", "/timers/1:1:0");
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect(said()).toHaveLength(1);
+  });
+  it("lives through a restart, and is not told of long after", async () => {
+    await put("1:1:0", 60_000);
+    vi.clearAllTimers();
+    vi.setSystemTime(Date.now() + 90_000);
+    start(); await vi.advanceTimersByTimeAsync(1);
+    expect(said()).toHaveLength(1);
+    await put("1:1:0", 60_000);
+    vi.clearAllTimers();
+    vi.setSystemTime(Date.now() + 3600_000);
+    start(); await vi.advanceTimersByTimeAsync(1);
+    expect(said()).toHaveLength(1);
+  });
+  it("has to make sense", async () => {
+    const wrong = [await put("a", 1000), await put("1", 0), await put("1", 25 * 3600_000), await put("1", "x"), await anna.call("PUT", "/timers/1", { recipe: id, step: -1, left: 1000 })];
+    expect(wrong.map((r) => r.status)).toEqual([400, 400, 400, 400, 400]);
+    expect((await anna.call("PUT", "/timers/1", { recipe: 999, step: 0, left: 1000 })).status).toBe(404);
+    for (let i = 0; i < 20; i++) expect((await put(String(i), 60_000)).status).toBe(200);
+    expect([(await put("20", 60_000)).status, (await put("3", 60_000)).status]).toEqual([409, 200]);
   });
 });
 

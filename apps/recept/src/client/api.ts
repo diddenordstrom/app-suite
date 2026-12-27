@@ -48,6 +48,9 @@ export const setStaple = (s: { name: string; easy?: boolean; out?: boolean; remo
 export const buyAgain = (span: Span) => send("/shopping/again", json("POST", span));
 export const getReminder = async () => (await read<{ time: string }>("/reminder")).time;
 export const saveReminder = (time: string) => send("/reminder", json("PUT", { time }));
+/** So that the server can tell the phone when a timer runs out while the app is closed. */
+export const putTimer = (id: string, recipe: number, step: number, left: number) => send(`/timers/${id}`, json("PUT", { recipe, step, left }));
+export const dropTimer = (id: string) => send(`/timers/${id}`, { method: "DELETE" });
 /** For the shared notification hook (usePush). */
 export const pushRequest = (path: string, o: { method?: string; body?: unknown } = {}) => read<unknown>(path, o.method ? json(o.method, o.body ?? {}) : undefined);
 export const setNote = (date: string, kind: NoteKind | null) => send(`/days/${date}`, json("PUT", { kind }));

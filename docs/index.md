@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-27 · decision · Recept: a timer is heard with the app closed ([log/2026-12.md](log/2026-12.md))
 - 2026-12-27 · decision · Recept: favourites, everything gets its turn, and categories apart from tags ([log/2026-12.md](log/2026-12.md))
 - 2026-12-27 · decision · Recept: a week can be planned again ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: dishes that go together, and in or out for the household ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-26 · decision · Recept: the list says what one buys ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: one cookbook for every household ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: the household says what it buys frozen ([log/2026-12.md](log/2026-12.md))
-- 2026-12-26 · decision · Recept: two weeks at a time, like a meal kit ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
