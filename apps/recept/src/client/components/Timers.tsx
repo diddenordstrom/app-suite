@@ -4,7 +4,7 @@ import { clock } from "@/shared/times";
 import { t } from "../i18n";
 import { addMinute, startTimer, stopTimer, useNow, useTimers } from "../timers";
 import { cn } from "../ui";
-import { MinusIcon, PlusIcon } from "./icons";
+import { CloseIcon, MinusIcon, PlusIcon } from "./icons";
 import { IconAction, textButton } from "./Page";
 
 /** Under a step that speaks of a time: set to that time, can be changed, and counts down once started. */
@@ -50,13 +50,13 @@ export function TimerBar() {
         {timers.map((x) => {
           const left = (x.end - now) / 1000;
           return (
-            <li key={x.id} className="mx-auto flex h-14 max-w-xl items-center gap-4 px-6">
+            <li key={x.id} className="mx-auto flex h-14 max-w-xl items-center gap-1 px-6">
               <Link to={`/recept/${x.recipe}`} className="flex min-w-0 flex-1 items-baseline gap-3 py-3 focus-visible:outline-2 focus-visible:outline-background">
                 <span role={left <= 0 ? "alert" : undefined} className="shrink-0 text-lg tabular-nums">{t("timer.step", { n: x.step + 1 })}: <span className="font-semibold">{left > 0 ? clock(left) : t("timer.done")}</span></span>
                 {dishes > 1 && <span className="truncate">{x.title}</span>}
               </Link>
-              {left <= 0 && <button type="button" className="min-h-11 shrink-0 font-semibold" onClick={() => addMinute(x.id)}>{t("timer.again")}</button>}
-              <button type="button" className="min-h-11 shrink-0 font-semibold" onClick={() => stopTimer(x.id)}>{left > 0 ? t("timer.stop") : t("timer.off")}</button>
+              <button type="button" className="min-h-11 shrink-0 px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-background" onClick={() => addMinute(x.id)}>{t("timer.again")}</button>
+              <IconAction label={left > 0 ? t("timer.stop") : t("timer.off")} onClick={() => stopTimer(x.id)} className="-mr-3 text-background focus-visible:outline-background"><CloseIcon /></IconAction>
             </li>
           );
         })}
