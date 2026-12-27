@@ -5,10 +5,10 @@ import { type Ingredient, MAX_COMMENT, MAX_SERVINGS, type Recipe, type State } f
 import { canEdit, cooked } from "@/shared/recipes";
 import { withSteps } from "@/shared/steps";
 import { timesIn } from "@/shared/times";
-import { today } from "@/shared/week";
-import { addMeal, pictureUrl, saveRemark, setExcluded, setFavourite } from "../api";
+import { addDays, today } from "@/shared/week";
+import { addMeal, pictureUrl, removeMeal, saveRemark, setExcluded, setFavourite } from "../api";
 import { CheckIcon, HeartIcon, MinusIcon, PenIcon, PlusIcon } from "../components/icons";
-import { Back, Heading, IconAction, IconLink, inkButton, outlineButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
+import { Back, field, Heading, IconAction, IconLink, inkButton, outlineButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
 import { TagLine } from "../components/Tags";
 import { DayList } from "../components/DayList";
 import { StepTimer } from "../components/Timers";
@@ -159,27 +159,56 @@ function HomePart({ recipe: r, state }: { recipe: Recipe; state: State }) {
 
 function PlanPart({ recipe: r, state, servings, open, setOpen }: { recipe: Recipe; state: State; servings: number; open: boolean; setOpen: (v: boolean) => void }) {
   const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<{ text: string; week?: string } | null>(null);
+  const [said, setSaid] = useState<{ text: string; week?: string; /** The meal, when it can be taken back. */ undo?: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const now = today();
+  /** The day it was cooked, while that is asked for. */
+  const [before, setBefore] = useState<string | null>(null);
+  const own = state.meals.filter((m) => m.recipeId === r.id && m.date <= now).sort((a, b) => b.date.localeCompare(a.date)), had = (day: string) => own.some((m) => m.date === day);
+  const take = async (id: number) => {
+    setBusy(true);
+    setError(null);
+    try { await act(removeMeal(id)); setSaid(null); } catch (e) { setError(problem(e)); }
+    setBusy(false);
+  };
   const put = async (date: string, isCooked: boolean) => {
     setBusy(true);
     setError(null);
     try {
-      await act(addMeal({ recipeId: r.id, date, servings, cooked: isCooked }));
-      setSaid(isCooked ? { text: t("recipe.cookedSaved") } : { text: t("plan.done", { day: dayName(date) }), week: `/veckan?v=${date}` });
+      const id = await act(addMeal({ recipeId: r.id, date, servings, cooked: isCooked }));
+      setSaid(isCooked ? { undo: id, text: date === now ? t("recipe.cookedSaved") : t("recipe.cookedSavedFor", { day: dayName(date) }), ...(date !== now && { week: `/veckan?v=${date}` }) } : { text: t("plan.done", { day: dayName(date) }), week: `/veckan?v=${date}` });
       setOpen(false);
+      setBefore(null);
     } catch (e) { setError(problem(e)); }
     setBusy(false);
   };
   return (
     <section className="max-w-xl">
-      {said && <p role="status" className="mt-3 flex flex-wrap items-center gap-x-3 font-display text-xl">{said.text}{said.week && <Link to={said.week} className={cn(textButton, "font-sans")}>{t("plan.see")}</Link>}</p>}
-      {!state.meals.some((m) => m.recipeId === r.id && m.date === now) && <button type="button" disabled={busy} className={cn(textButton, "mt-1")} onClick={() => void put(now, true)}>{t("recipe.cookedToday")}</button>}
-      {!open && <ErrorText>{error}</ErrorText>}
+      {said && <p role="status" className="mt-3 flex flex-wrap items-center gap-x-3 font-display text-xl">{said.text}{said.week && <Link to={said.week} className={cn(textButton, "font-sans")}>{t("plan.see")}</Link>}{said.undo !== undefined && <button type="button" disabled={busy} className={cn(textButton, "font-sans")} onClick={() => void take(said.undo!)}>{t("recipe.cookedUndo")}</button>}</p>}
+      <div className="mt-1 flex flex-wrap gap-x-6">
+        {!had(now) && <button type="button" disabled={busy} className={textButton} onClick={() => void put(now, true)}>{t("recipe.cookedToday")}</button>}
+        <button type="button" disabled={busy} className={textButton} onClick={() => { setError(null); setBefore(addDays(now, -1)); }}>{t("recipe.cookedBefore")}</button>
+      </div>
+      {!open && before === null && <ErrorText>{error}</ErrorText>}
       <Dialog open={open} onClose={() => setOpen(false)} title={t("plan.title")}>
         <DayList state={state} busy={busy} onPick={(day) => void put(day, false)} />
         <ErrorText>{error}</ErrorText>
+      </Dialog>
+      <Dialog open={before !== null} onClose={() => setBefore(null)} title={t("recipe.cookedWhen")}>
+        <form onSubmit={(e) => { e.preventDefault(); if (before && !had(before)) void put(before, true); }}>
+          <input type="date" required max={now} aria-label={t("recipe.cookedWhen")} value={before ?? ""} onChange={(e) => setBefore(e.target.value)} className={field} />
+          <p className="mt-2 min-h-6 text-[0.95rem] text-muted-foreground">{before && had(before) ? t("recipe.cookedHad") : before && before <= now ? dayName(before) : ""}</p>
+          <button type="submit" disabled={busy || !before || before > now || had(before)} className={cn(inkButton, "mt-3")}>{t("common.save")}</button>
+          <ErrorText>{error}</ErrorText>
+        </form>
+        {own.length > 0 && (
+          <section className="mt-6">
+            <Heading>{t("recipe.cookedDays")}</Heading>
+            <ul className="mt-1.5">
+              {own.map((m) => <li key={m.id} className="flex min-h-12 items-center justify-between gap-4 border-b border-border">{upper(dayName(m.date))}<button type="button" disabled={busy} aria-label={t("recipe.cookedRemove", { day: dayName(m.date) })} className={textButton} onClick={() => void take(m.id)}>{t("common.remove")}</button></li>)}
+            </ul>
+          </section>
+        )}
       </Dialog>
     </section>
   );

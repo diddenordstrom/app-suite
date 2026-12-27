@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { State } from "@/shared/api";
-import { ideasFor, isTreatDay, servingsFor } from "@/shared/planning";
+import { ideasFor, isTreatDay, served, servingsFor } from "@/shared/planning";
 import { MAX_WEEKS } from "@/shared/trips";
 import { addDays, isDay, mondayOf, today, weekDays, weekNumber } from "@/shared/week";
 import { addMeal, setNote } from "../api";
@@ -19,7 +19,7 @@ export function FillPage({ state }: { state: State }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const days = mondays.flatMap(weekDays).filter((d) => d >= now);
-  const dinner = (d: string) => state.meals.filter((m) => m.date === d);
+  const dinner = (d: string) => served(d, state.meals, state.recipes);
   // Weekdays that get a dish here go away from the page, so those are the ones that had none when it was opened.
   const [open] = useState(() => days.filter((d) => isTreatDay(d) || !dinner(d).length));
   const run = async (what: Promise<unknown>) => { setBusy(true); setError(null); try { await act(what); } catch (e) { setError(problem(e)); } setBusy(false); };
@@ -31,8 +31,8 @@ export function FillPage({ state }: { state: State }) {
   const row = (day: string) => {
     const meals = dinner(day), note = meals.length ? undefined : state.notes.find((n) => n.date === day), asks = !meals.length && !note && isTreatDay(day);
     return (
-      <DayRow key={day} day={day} now={day === now} lit={asks}>
-        {meals.map((m) => { const r = state.recipes.find((x) => x.id === m.recipeId); return r && <MealRow key={m.id} meal={m} recipe={r} state={state} />; })}
+      <DayRow key={day} day={day} now={day === now} lit={asks} more={meals.length > 0 && own(day)}>
+        {meals.map(({ meal: m, recipe: r }) => <MealRow key={m.id} meal={m} recipe={r} state={state} />)}
         {note && <DayText action={<button type="button" disabled={busy} className={textButton} onClick={() => void run(setNote(day, null))}>{t("meal.change")}</button>}>{t(`note.${note.kind}`)}</DayText>}
         {asks && (
           <div className="flex flex-wrap gap-2">

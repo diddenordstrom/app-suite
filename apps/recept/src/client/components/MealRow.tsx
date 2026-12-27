@@ -2,21 +2,24 @@ import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import { MAX_SERVINGS, type Meal, type Recipe, type State } from "@/shared/api";
 import { changeMeal, removeMeal } from "../api";
-import { shortWeekday } from "../format";
+import { dayName, shortWeekday } from "../format";
 import { t } from "../i18n";
 import { act, problem } from "../store";
 import { cn, Dialog, ErrorText } from "../ui";
 import { DayList } from "./DayList";
 import { MinusIcon, PlusIcon } from "./icons";
-import { dishName, IconAction, textButton } from "./Page";
+import { dishName, IconAction, IconLink, textButton } from "./Page";
 
-/** A day with its date to the left. */
-export function DayRow({ day, now, children, lit }: { day: string; now: boolean; children: ReactNode; /** Waits for an answer. */ lit?: boolean }) {
+/** A day with its date to the left, and a way to put one more dish on it: there can be as many as one likes. */
+export function DayRow({ day, now, children, lit, more }: { day: string; now: boolean; children: ReactNode; /** Where one more dish is chosen. */ more?: string | false; /** Waits for an answer. */ lit?: boolean }) {
   return (
-    <li aria-current={now ? "date" : undefined} className={cn("grid min-h-17 grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-2.5 border-t border-border py-2 first:border-t-0", lit && "-mx-6 bg-muted px-6 py-3.5")}>
-      <div className="self-start pt-1.5 leading-tight">
+    <li aria-current={now ? "date" : undefined} className={cn("grid min-h-17 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-1 border-t border-border py-2 first:border-t-0", lit && "-mx-6 bg-muted px-6 py-3.5")}>
+      <div className="flex items-center self-start">
+        <div className="min-w-7 pt-1.5 leading-tight">
         <span className={cn("block text-[0.95rem] text-muted-foreground", now && "font-semibold text-signature")}>{shortWeekday(day).toLocaleLowerCase()}</span>
         <span className={cn("block text-[1.35rem] leading-6 font-semibold tabular-nums", now && "text-signature")}>{Number(day.slice(8))}</span>
+        </div>
+        {more && <IconLink to={more} label={t("week.more", { day: dayName(day) })} className="text-signature"><PlusIcon /></IconLink>}
       </div>
       <div className="min-w-0">{children}</div>
     </li>
