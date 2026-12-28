@@ -1,14 +1,15 @@
 /** The choices for a print; the same ones on a wide screen's panels and under a phone's tabs. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Mark } from "@/shared/draw";
 import { FORMATS, type Format } from "@/shared/files";
 import type { Motif } from "@/shared/paint";
 import { arranged, coloursIn, isOurs, ownPalette, PALETTES, paletteOf, TRAILS, type Palette, type Way } from "@/shared/palettes";
 import type { Track } from "../studio";
-import { LONGEST, SIZES, type SizeId, type Words } from "@/shared/print";
+import { LONGEST, SIZES, tooSmall, type SizeId, type Words } from "@/shared/print";
 import type { Walk } from "@/shared/scene";
 import { missing, type Glyphs } from "@/shared/text";
 import { sizeName } from "../format";
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
 import { cn } from "../ui";
 import { Dabs } from "./Dabs";
 import { LockIcon, PlusIcon, UndoIcon, UnlockIcon } from "./icons";
@@ -121,6 +122,19 @@ export const WayPart = ({ way, onWay, ...rest }: { way: Way; colour: string | nu
 
 export const SizePart = ({ value, onChange }: { value: SizeId; onChange: (s: SizeId) => void }) =>
   <Tray label={t("size.title")} value={value} onChange={onChange} options={SIZES.map((s) => ({ id: s.id, label: sizeName(s) }))} />;
+
+/** What to say when the words of a print would be too small to read, with the size to go up to. */
+export function SizeNote({ marks, size, onChange }: { marks: readonly Mark[]; size: { id: SizeId }; onChange: (s: SizeId) => void }) {
+  const small = tooSmall(marks, size);
+  if (!small) return null;
+  const better = sizeName(small.better), height = small.height.toLocaleString(locale, { maximumFractionDigits: 1 });
+  return (
+    <div role="status" className="flex flex-col gap-2 px-1 text-[0.95rem] leading-snug">
+      <p>{t("size.small", { height, better })}</p>
+      <button type="button" onClick={() => onChange(small.better.id)} className={cn("rim min-h-11 self-start px-4 font-semibold", ring)}>{t("size.change", { better })}</button>
+    </div>
+  );
+}
 
 export const FormatPart = ({ value, onChange }: { value: Format; onChange: (f: Format) => void }) => (
   <div className="flex flex-col gap-2">

@@ -50,7 +50,7 @@ async function loadScene(alone: boolean, lying: boolean): Promise<Scene> {
 
 /** All of Sweden's national parks on one print: on a map, or one by one. */
 export function Parks() {
-  const { query, choose, motif, palette, number, trailOn, format, size, parts } = usePicks({ standardNote: t("parks.standard") });
+  const { query, choose, motif, palette, number, trailOn, format, size, parts, sizesFor } = usePicks({ standardNote: t("parks.standard") });
   const alone = query.get("visa") === "alla", lying = query.get("liggande") === "1", key = `${alone}-${lying}`;
   const loaded = useLoaded(key, () => loadScene(alone, lying)), glyphs = useLoaded("glyphs", loadGlyphs), scene = loaded.state === "ready" ? loaded.value : null;
   const name = t("parks.title"), [words, setWord] = useWords("nationalparker", name, t("parks.under", { count: 31 })), [tab, setTab] = useState<"parks" | "colour" | "motif" | "text" | "size">("parks");
@@ -67,6 +67,7 @@ export function Parks() {
   const note = palette.bare || number === null ? t("note.standard", { palette: paletteName(palette) }) : t("note.own", { motif: t(`motif.${motif}`), number, palette: paletteName(palette) });
   const written = useMemo(() => (glyphs.state === "ready" && scene ? wording(glyphs.value, words, palette, note, CREDIT, scene.rows) : null), [glyphs, scene, words, palette, note]);
 
+  const sizes = sizesFor([...names, ...(written ?? [])]);
   const make = async () => {
     const { painting } = await painted(wish!, scene!.ground, size.dots / 50), title = words.title.trim() || name;
     return makeFile(format, { marks: [...drawn!, ...parks!, ...names, ...written!], painting, bare: !!palette.bare, size: paper, page: scene!.frame, title, name: `${title} ${paletteName(palette)} ${number ?? ""}` });
@@ -92,7 +93,7 @@ export function Parks() {
       right={<>
         <Part title={t("palette")}>{parts.colours}</Part>
         {!palette.bare && <><Part title={t("tab.motif")}>{parts.motif}</Part><Part title={t("version")}>{parts.version}</Part></>}
-        <Part title={t("size.title")}>{parts.sizes}</Part>
+        <Part title={t("size.title")}>{sizes}</Part>
         <Part title={t("format.title")}>{parts.formats}</Part>
       </>}
       tab={tab === "motif" && palette.bare ? "colour" : tab} onTab={setTab} tabs={[
@@ -100,7 +101,7 @@ export function Parks() {
         { id: "colour", label: t("tab.colour"), body: <>{parts.colours}<p className="text-center text-muted-foreground">{palette.bare ? t("palette.bare") : paletteNote(palette)}</p></> },
         ...(palette.bare ? [] : [{ id: "motif" as const, label: t("tab.motif"), body: <>{parts.motif}{parts.version}</> }]),
         { id: "text", label: t("tab.text"), body: text("small") },
-        { id: "size", label: t("tab.size"), body: <>{head(t("size.title"))}{parts.sizes}{head(t("format.title"))}{parts.formats}</> },
+        { id: "size", label: t("tab.size"), body: <>{head(t("size.title"))}{sizes}{head(t("format.title"))}{parts.formats}</> },
       ]} />
   );
 }

@@ -13,6 +13,19 @@ export interface Words { title: string; under: string; own: string }
 export const LONGEST: Record<keyof Words, number> = { title: 28, under: 44, own: 44 };
 export const CREDIT = "© OpenStreetMap contributors · Copernicus DEM";
 
+/** Credit and number: there for whoever looks for them, and small on every print. */
+export const SMALL_PRINT = 0.46;
+/** A capital, as a share of the size of its letters, and the lowest that still can be read, in millimetres. */
+const CAPITAL = 0.72, LOWEST = 1.8;
+/** How high the smallest words become on paper, when that is too low to be read, and the size to go up to. It is the same for a print that lies. */
+export function tooSmall(marks: readonly Mark[], size: { id: SizeId }): { height: number; better: (typeof SIZES)[number] } | null {
+  const least = Math.min(...marks.flatMap((m) => (m.letters && m.letters !== SMALL_PRINT ? [m.letters] : [])));
+  const on = (s: (typeof SIZES)[number]) => least * Math.min(s.w / PAGE.w, s.h / PAGE.h) * CAPITAL * 10, now = SIZES.findIndex((s) => s.id === size.id);
+  if (!Number.isFinite(least) || on(SIZES[now]) >= LOWEST) return null;
+  const better = SIZES.slice(now + 1).find((s) => on(s) >= LOWEST) ?? SIZES[SIZES.length - 1];
+  return better.id === size.id ? null : { height: on(SIZES[now]), better };
+}
+
 const LEFT = 5, RIGHT = 45;
 /** Where the words stand: how far right they reach, and how far down each row is. */
 export interface Rows { right: number; title: number; size: number; under: number; foot: number; /** How far right the small note stands, when it is further than the words. */ note?: number }
@@ -29,7 +42,7 @@ export function wording(glyphs: Glyphs, words: Words, palette: Palette, note: st
   put(words.title, { size: rows.size, face: "serif" }, rows.title, "start", palette.ink, rows.right - LEFT);
   put(words.under, { size: 1.05, face: "sans" }, rows.under, "start", palette.softInk, share);
   put(words.own, { size: 1.25, face: "italic" }, rows.under, "end", palette.softInk, share);
-  put(credit, { size: 0.46, face: "sans" }, rows.foot, "start", palette.softInk, 24);
-  put(note, { size: 0.46, face: "sans" }, rows.foot, "end", palette.softInk, 14, rows.note);
+  put(credit, { size: SMALL_PRINT, face: "sans" }, rows.foot, "start", palette.softInk, 24);
+  put(note, { size: SMALL_PRINT, face: "sans" }, rows.foot, "end", palette.softInk, 14, rows.note);
   return marks;
 }

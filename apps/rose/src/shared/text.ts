@@ -29,5 +29,5 @@ export function textMark(glyphs: Glyphs, text: string, spot: TextSpot): Mark {
     }
     along += wide * k;
   }
-  return { path, fill: spot.fill };
+  return { path, fill: spot.fill, letters: spot.size };
 }

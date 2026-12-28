@@ -79,7 +79,7 @@ const EDGES: Record<string, Edge> = { tonad: "faded", splatter: "splatter" };
 
 function PhotoStudio({ hung }: { hung: Hung | null }) {
   const name = hung ? t(`photo.${hung.id}`) : t("photo.nameless");
-  const { query, choose, number, format, size, parts } = usePicks({ standardNote: t(hung ? "photo.standard" : "photo.standard.own"), first: hung?.size });
+  const { query, choose, number, format, size, parts, sizesFor } = usePicks({ standardNote: t(hung ? "photo.standard" : "photo.standard.own"), first: hung?.size });
   const lying = query.get("liggande") === "1", sheet = lying ? LYING : UPRIGHT, edge: Edge = EDGES[query.get("kant") ?? ""] ?? "straight", box = boxOf(sheet, edge);
   const own = !PALETTES.some((p) => p.id === query.get("farg")) && !ownPalette(query.get("farg")), palette = paletteOf(query.get("farg"));
   const loaded = useLoaded(`photo-${hung?.id ?? "egen"}`, () => (hung ? fetchPhoto(hung.id) : Promise.resolve(ownPhoto()!))), again = loaded.again;
@@ -132,7 +132,7 @@ function PhotoStudio({ hung }: { hung: Hung | null }) {
     {!own && <PalettePart value={palette.id} onChange={(p) => choose({ farg: p })} />}
   </>;
   const text = (id: string) => <TextPart id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />;
-  const sizes = <>{parts.sizes}{soft && <p role="status" className="px-1 text-[0.95rem] leading-snug font-semibold">{t("photo.soft", { size: sizeName(paper) })}</p>}</>;
+  const sizes = <>{sizesFor(written ?? [])}{soft && <p role="status" className="px-1 text-[0.95rem] leading-snug font-semibold">{t("photo.soft", { size: sizeName(paper) })}</p>}</>;
   const head = (said: string) => <h2 className="px-1 font-semibold">{said}</h2>;
 
   return (

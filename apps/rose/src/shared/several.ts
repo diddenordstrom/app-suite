@@ -2,7 +2,7 @@
 import { CLOSE, CURVE, type Mark, type Path } from "./draw";
 import type { Painting } from "./paint";
 import type { Palette } from "./palettes";
-import { CREDIT, PAGE } from "./print";
+import { CREDIT, PAGE, SMALL_PRINT } from "./print";
 import { MIDDLE } from "./scene";
 import { textMark, textWidth, type Glyphs, type TextStyle } from "./text";
 
@@ -36,7 +36,7 @@ export function moved(marks: readonly Mark[], { x, y, s }: Spot): Mark[] {
       i++;
       for (let n = op === CLOSE ? 0 : op === CURVE ? 3 : 1; n > 0; n--) { path[i] = m.path[i] * s + dx; path[i + 1] = m.path[i + 1] * s + dy; i += 2; }
     }
-    return { ...m, path, ...(m.width !== undefined && { width: m.width * s }) };
+    return { ...m, path, ...(m.width !== undefined && { width: m.width * s }), ...(m.letters !== undefined && { letters: m.letters * s }) };
   });
 }
 
@@ -74,7 +74,7 @@ export function severalWords(glyphs: Glyphs, title: string, under: string, each:
   });
   put(title, { size: 3, face: "serif" }, 5, 63.2, "start", main.ink, 40);
   put(under, { size: 1.05, face: "sans" }, 5, 65.3, "start", main.softInk, 40);
-  put(CREDIT, { size: 0.46, face: "sans" }, 5, 67.6, "start", main.softInk, 24);
-  put(note, { size: 0.46, face: "sans" }, 45, 67.6, "end", main.softInk, 14);
+  put(CREDIT, { size: SMALL_PRINT, face: "sans" }, 5, 67.6, "start", main.softInk, 24);
+  put(note, { size: SMALL_PRINT, face: "sans" }, 45, 67.6, "end", main.softInk, 14);
   return marks;
 }

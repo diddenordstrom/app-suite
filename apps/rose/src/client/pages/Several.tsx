@@ -43,7 +43,7 @@ const COUNTS = { 2: "several.2", 3: "several.3", 4: "several.4" } as const;
 const ring = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function Several() {
-  const { query, choose, motif, palette, number, way, trailOn, named, sami, format, size, parts } = usePicks({ standardNote: t("several.standard") });
+  const { query, choose, motif, palette, number, way, trailOn, named, sami, format, size, parts, sizesFor } = usePicks({ standardNote: t("several.standard") });
   const list = query.get("berg"), walks = useMemo(() => walkedOf(list), [list]), keys = walks.map(keyOf);
   const own = query.get("farger")?.split(",") ?? null, palettes = walks.map((_, i) => (own ? paletteOf(own[i] ?? null) : palette)), mixed = own !== null;
   const setWalks = (next: Walked[], colours: readonly Palette[] = palettes) => choose({ berg: next.map(keyOf).join(","), ...(mixed && { farger: colours.map((p) => p.id).join(",") }) });
@@ -91,6 +91,7 @@ export function Several() {
   const written = now && glyphs.state === "ready" ? severalWords(glyphs.value, words.title, words.under, now.walks.map((w, i) => ({ name: (sami && w.place.sami) || w.place.name, under: way === "none" ? "" : w.place.part ? factsOf(w.route) : underOf(w.route), own: rows[keyOf(w)] ?? "", palette: now.palettes[i] })), note) : null;
   const busy = now !== null && now.key !== key, ready = !!(now && drawn && written && !busy);
 
+  const sizes = sizesFor([...names, ...(written ?? [])]);
   const make = async () => {
     const { whole } = await paintAll(now!.grids, size.dots / PAGE.w), name = words.title.trim() || title;
     return makeFile(format, { marks: [...ground!, ...trails!, ...names, ...written!], painting: whole, bare: palettes.every((p) => p.bare), size, title: name, name: `${name} ${same ? paletteName(palettes[0]) : ""} ${number ?? ""}` });
@@ -153,7 +154,7 @@ export function Several() {
         <Part title={t("palette")}>{colours}</Part>
         {!bare && <><Part title={t("tab.motif")}>{parts.motif}</Part><Part title={t("version")}>{parts.version}</Part></>}
         <Part title={t("way")}>{parts.ways}</Part>
-        <Part title={t("size.title")}>{parts.sizes}</Part>
+        <Part title={t("size.title")}>{sizes}</Part>
         <Part title={t("format.title")}>{parts.formats}</Part>
       </>}
       tab={tab === "motif" && bare ? "colour" : tab} onTab={setTab} tabs={[
@@ -162,7 +163,7 @@ export function Several() {
         ...(bare ? [] : [{ id: "motif" as const, label: t("tab.motif"), body: <>{parts.motif}{parts.version}</> }]),
         { id: "route", label: t("tab.route"), body: parts.ways },
         { id: "text", label: t("tab.text"), body: <>{head(t("names"))}{parts.names}{text("small")}</> },
-        { id: "size", label: t("tab.size"), body: <>{head(t("size.title"))}{parts.sizes}{head(t("format.title"))}{parts.formats}</> },
+        { id: "size", label: t("tab.size"), body: <>{head(t("size.title"))}{sizes}{head(t("format.title"))}{parts.formats}</> },
       ]} />
   );
 }

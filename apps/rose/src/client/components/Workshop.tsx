@@ -59,7 +59,7 @@ export interface WorkshopProps {
 }
 
 export function Workshop({ ground, name: swedish, sami, keep, failed: lost, onAgain, land: loadLand, crop, notice, trailsNote, namesNote, more, standardNote, credit, onMove }: WorkshopProps) {
-  const { query, choose, motif, palette, number, way, trailOn, named, sami: inSami, format, size, parts } = usePicks({ standardNote: standardNote ?? t("version.standard.note", { place: swedish }), namesNote });
+  const { query, choose, motif, palette, number, way, trailOn, named, sami: inSami, format, size, parts, sizesFor } = usePicks({ standardNote: standardNote ?? t("version.standard.note", { place: swedish }), namesNote });
   const name = inSami && sami ? sami : swedish;
   const tracks = ground?.tracks ?? NO_TRACKS, track: Track | null = tracks.find((r) => r.slug === query.get("led")) ?? tracks[0] ?? null, colour = trailOn(palette);
   const [words, setWord, resetWord] = useWords(keep, name, way === "none" || !track ? (ground?.under ?? "") : track.under), [tab, setTab] = useState<Tab | "text">(crop ? "crop" : "colour");
@@ -92,6 +92,7 @@ export function Workshop({ ground, name: swedish, sami, keep, failed: lost, onAg
   </>;
   // The name is the title, also when something else was written there before.
   const called = sami && <SamiPart name={swedish} sami={sami} value={inSami} onChange={(on) => { resetWord("title"); choose({ namn: on ? "samiska" : null }); }} />;
+  const sizes = sizesFor([...names, ...(written ?? [])]);
   const text = (id: string) => <TextPart id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />;
   const head = (said: string) => <h2 className="px-1 font-semibold">{said}</h2>;
 
@@ -108,7 +109,7 @@ export function Workshop({ ground, name: swedish, sami, keep, failed: lost, onAg
       right={<>
         <Part title={t("palette")}>{parts.colours}{bare}</Part>
         {!palette.bare && <><Part title={t("tab.motif")}>{parts.motif}</Part><Part title={t("version")}>{parts.version}</Part></>}
-        <Part title={t("size.title")}>{parts.sizes}</Part>
+        <Part title={t("size.title")}>{sizes}</Part>
         <Part title={t("format.title")}>{parts.formats}</Part>
       </>}
       tab={tab} onTab={setTab} tabs={[
@@ -117,7 +118,7 @@ export function Workshop({ ground, name: swedish, sami, keep, failed: lost, onAg
         ...(palette.bare ? [] : [{ id: "motif" as const, label: t("tab.motif"), body: <>{parts.motif}{parts.version}</> }]),
         { id: "route", label: t("tab.route"), body: routes },
         { id: "text", label: t("tab.text"), body: <>{called}{head(t("names"))}{parts.names}{text("small")}</> },
-        { id: "size", label: t("tab.size"), body: <>{head(t("size.title"))}{parts.sizes}{head(t("format.title"))}{parts.formats}</> },
+        { id: "size", label: t("tab.size"), body: <>{head(t("size.title"))}{sizes}{head(t("format.title"))}{parts.formats}</> },
       ]} />
   );
 }
