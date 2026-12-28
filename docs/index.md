@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-28 · decision · Röse: several walks in one print, all of Kungsleden, and questions and answers ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: names of the peaks, colour first, and an icon ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: PDF, JPG, TIFF or SVG ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: places of one's own, and black and white ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-27 · note · Röse: Treparksmötet ([log/2026-12.md](log/2026-12.md))
 - 2026-12-27 · decision · Röse: mountains and trails as painted prints ([log/2026-12.md](log/2026-12.md))
 - 2026-12-27 · decision · Recept: as many dishes a day as one likes ([log/2026-12.md](log/2026-12.md))
-- 2026-12-27 · decision · Recept: a timer is heard with the app closed ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
