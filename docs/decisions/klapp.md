@@ -26,6 +26,8 @@ Nothing is built. The screens are drawn as clickable mocks. The rules marked *as
 - **Opening is a press, never a page load.** Chat apps fetch links to make previews, which must neither open a slip nor show a name.
 - **It is opened once.** After that the link goes straight to the open slip. If somebody looked first, the owner finds it already open.
 - **The tomte takes part too** and sees who has opened, never who got whom. The tomte holds everyone's links and could look; the mark shows that it happened, but nothing prevents it. Whoever runs the server could also read the database. This is a game among people who trust each other.
+- **Finding the way back needs no saving.** The slip says to press the same link in the message again, since that is where it already is.
+- **"Lägg på hemskärmen" is an extra.** On Android the button can bring up the browser's own question. An iPhone has no way to do that from a page, so there it opens a short guide with pictures. No browser lets a page add a bookmark. The button is hidden where it can't work, such as in the browser inside a chat app. The shortcut must open that person's own slip, not the first page.
 
 ## Who may get whom
 
