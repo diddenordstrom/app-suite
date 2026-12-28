@@ -60,7 +60,7 @@ First a wall with ready-made prints, which says what this is without explaining,
 
 **A photo of one's own is never saved,** so it goes when the page is loaded anew; the page then says so. If the same photo is picked again, known by its size, its words and its crop come back. Another photo begins without words.
 
-**The reader is "du",** also about who walked; "ni" is not used.
+**The reader is "ni",** for one seldom walks alone; "du" is not used.
 
 Where the crop is moved by dragging, the arrow keys move it too.
 
