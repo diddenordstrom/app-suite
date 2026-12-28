@@ -66,8 +66,8 @@ describe("height lines", () => {
 });
 
 describe.each(PLACES.map((p) => [p.id, p] as const))("%s", (id, place) => {
-  const near = load(id, "near"), shape = shapeOf(place, near);
-  const order = (o: Partial<Order> = {}): Order => ({ place, motif: "height", palette: PALETTES[0], seed: place.standard, free: false, ...o });
+  const near = load(id, "near"), shape = shapeOf(place.view, near);
+  const order = (o: Partial<Order> = {}): Order => ({ view: place.view, motif: "height", palette: PALETTES[0], seed: place.standard, free: false, ...o });
 
   it("has the length and the climb that is written", () => {
     for (const r of place.routes) {
@@ -86,7 +86,7 @@ describe.each(PLACES.map((p) => [p.id, p] as const))("%s", (id, place) => {
     }
   });
   it("has its whole route in the picture", () => {
-    for (const r of place.routes) for (const [x, y] of onPage(place, routePoints(r.id))) {
+    for (const r of place.routes) for (const [x, y] of onPage(place.view, routePoints(r.id))) {
       expect(x).toBeGreaterThan(3); expect(x).toBeLessThan(47); expect(y).toBeGreaterThan(3); expect(y).toBeLessThan(54);
     }
   });
@@ -106,14 +106,14 @@ describe.each(PLACES.map((p) => [p.id, p] as const))("%s", (id, place) => {
     expect(new Set(marks.map((m) => m.stroke)).size).toBe(2);
     expect(marks.every((m) => m.path.every(Number.isFinite) && m.alpha! > 0 && m.alpha! <= 0.6)).toBe(true);
     expect(far.x0).toBeGreaterThanOrEqual(0); expect(far.x1).toBeLessThanOrEqual(PAGE.w); expect(far.y0).toBeGreaterThanOrEqual(0); expect(far.y1).toBeLessThan(58);
-    expect(land(place, load(id, "far")).length).toBeGreaterThan(0);
+    expect(land(place.view, load(id, "far")).length).toBeGreaterThan(0);
     expect(LAND.w).toBeGreaterThan(PAGE.w);
   });
 });
 
 describe("a number", () => {
-  const place = PLACES[0], shape = shapeOf(place, load(place.id, "near"));
-  const of = (seed: number, motif: Order["motif"], perCm = 3) => Buffer.from(paint({ place, motif, palette: PALETTES[1], seed, free: true }, shape, perCm).data);
+  const place = PLACES[0], shape = shapeOf(place.view, load(place.id, "near"));
+  const of = (seed: number, motif: Order["motif"], perCm = 3) => Buffer.from(paint({ view: place.view, motif, palette: PALETTES[1], seed, free: true }, shape, perCm).data);
   it("always gives the same painting, and another number another one", () => {
     for (const motif of ["height", "splatter"] as const) {
       expect(of(4821, motif).equals(of(4821, motif))).toBe(true);
@@ -160,7 +160,7 @@ it("draws the three borders from the point where the parks meet, which is where 
   const place = PLACES.find((p) => p.id === "treparksmotet")!, borders = bordersOf(place.id), end = routePoints("treparksmotet").at(-1)!;
   expect(borders).toHaveLength(3);
   for (const b of borders) expect(Math.hypot(b[0][0] - end[0], b[0][1] - end[1])).toBeLessThan(5);
-  const far = reach(borderMarks(borders.map((b) => onPage(place, b)), "#000000", null));
+  const far = reach(borderMarks(borders.map((b) => onPage(place.view, b)), "#000000", null));
   expect(far.x0).toBeGreaterThan(0); expect(far.x1).toBeLessThan(PAGE.w); expect(far.y1).toBeLessThan(58);
   expect(bordersOf("kebnekaise")).toEqual([]);
 });

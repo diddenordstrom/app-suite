@@ -5,6 +5,7 @@ import { PLACES } from "@/shared/places";
 import { Beta } from "../components/Beta";
 import { factsFor, Finder } from "../components/Finder";
 import { LANGS, lang, setLang, t, type Lang } from "../i18n";
+import { Experiment } from "./Own";
 import { anyNumber } from "../number";
 import { Logo, SegmentedControl, SuiteLink, ThemePicker } from "../ui";
 
@@ -24,7 +25,7 @@ export function Wall() {
           <img src="/wall/farg.webp" alt="" width={900} height={900} className="pointer-events-none absolute rotate-180 -top-24 -right-32 w-[24rem] opacity-55 mix-blend-multiply dark:hidden sm:-right-44 sm:w-[30rem] lg:-top-44 lg:-right-10 lg:w-[46rem] lg:opacity-80" />
           <div className="relative flex flex-wrap items-end justify-between gap-x-16 gap-y-7">
             <div>
-              <h1 className="max-w-[8.8em] font-display text-[2.75rem] leading-none font-medium tracking-[-0.035em] text-balance sm:text-[5rem]">{t("wall.title")}</h1>
+              <h1 className="max-w-[9.6em] font-display text-[2.75rem] leading-none font-medium tracking-[-0.035em] text-balance sm:text-[4.6rem]">{t("wall.title")}</h1>
               <p className="mt-5 max-w-[30rem] text-lg leading-snug sm:text-xl">{t("wall.lead")}</p>
             </div>
             <Finder className="w-full sm:w-[25rem]" />
@@ -44,9 +45,17 @@ export function Wall() {
         </ul>
         <p className="mx-auto max-w-[44rem] px-5 pt-7 text-center text-lg leading-snug text-balance"><Beta className="mr-2 align-[0.1em]" />{t("beta.wall")}</p>
 
+        <section className="mx-3 mt-12 grid items-center gap-x-16 gap-y-5 rounded-[2rem_2.6rem_1.8rem_2.4rem] bg-muted px-6 py-9 sm:mx-6 sm:mt-16 sm:px-12 sm:py-12 lg:grid-cols-[1fr_1.2fr]">
+          <div><Experiment /><h2 className={`${heading} mt-3`}>{t("own.link")}</h2></div>
+          <div>
+            <p className="max-w-[62ch] text-lg leading-relaxed">{t("own.linkBody")}</p>
+            <Link to="/egen" className="dab mt-6 inline-flex min-h-14 items-center px-8 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring">{t("own.link")}</Link>
+          </div>
+        </section>
+
         <section className="px-5 pt-16 sm:px-10 sm:pt-24">
           <h2 className={heading}>{t("wall.palettes")}</h2>
-          <ul className="mt-7 grid grid-cols-2 gap-x-4 gap-y-8 sm:mt-10 sm:gap-x-8 lg:grid-cols-4">
+          <ul className="mt-7 grid grid-cols-2 gap-x-4 gap-y-8 sm:mt-10 sm:gap-x-8 lg:grid-cols-5">
             {PALETTES.map((p, i) => (
               <li key={p.id}>
                 <Link to={`/kebnekaise?motiv=splatter${i ? `&farg=${p.id}` : ""}`} className={`group block rounded-3xl ${ring}`}>
