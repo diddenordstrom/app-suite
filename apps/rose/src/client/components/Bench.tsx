@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import type { Mark } from "@/shared/draw";
 import type { Painting } from "@/shared/paint";
 import type { Palette } from "@/shared/palettes";
-import { PAGE, type SIZES } from "@/shared/print";
+import { PAGE } from "@/shared/print";
 import { Beta } from "./Beta";
 import { Drawing, Paint } from "./Drawing";
 import { Finder } from "./Finder";
@@ -39,7 +39,11 @@ export interface BenchProps<T extends string> {
   /** The same painting, finer. */
   fine: () => Promise<Painting>;
   make: () => Promise<MadeFile>;
-  size: (typeof SIZES)[number];
+  size: { w: number; h: number };
+  /** What the print is laid out on, when that isn't an upright 50 × 70. */
+  page?: { w: number; h: number };
+  /** What to say when it can't be shown. */
+  sorry?: string;
   terrain?: ReactNode;
   notice?: ReactNode;
   /** The panels are higher than the screen, so the print follows along. */
@@ -53,7 +57,7 @@ export interface BenchProps<T extends string> {
   onMove?: (x: number, y: number) => void;
 }
 
-export function Bench<T extends string>({ place, palette, painting, layers, written, busy, ready, failed, onAgain, fine: paintFine, make, size, terrain, notice, tall, left, right, tabs, tab, onTab, onMove }: BenchProps<T>) {
+export function Bench<T extends string>({ place, palette, painting, layers, written, busy, ready, failed, onAgain, fine: paintFine, make, size, terrain, notice, tall, left, right, tabs, tab, onTab, onMove, page = PAGE, sorry }: BenchProps<T>) {
   const [work, setWork] = useState<"idle" | "busy" | "failed">("idle"), [made, setMade] = useState<MadeFile | null>(null);
   const download = async () => {
     if (!ready) return;
@@ -87,7 +91,7 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
       const f = from.current;
       from.current = null;
       if (!f) return;
-      const k = PAGE.w / f.wide, x = (e.clientX - f.x) * k, y = (e.clientY - f.y) * k;
+      const k = page.w / f.wide, x = (e.clientX - f.x) * k, y = (e.clientY - f.y) * k;
       // A tap lifts the print; only a drag moves it.
       moved.current = Math.hypot(e.clientX - f.x, e.clientY - f.y) > 8;
       if (moved.current) onMove(x, y); else setPull(null);
@@ -125,17 +129,17 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
         </div>
 
         <div className={cn("@container-size flex min-h-0 flex-1 items-center justify-center p-4 lg:h-[calc(100dvh-8.5rem)] lg:min-h-[36rem] lg:p-0", tall && "lg:sticky lg:top-6 lg:h-[calc(100dvh-10rem)]")}>
-          <div className="relative aspect-[5/7] w-[min(100cqw,71.4cqh)] flex-none">
+          <div style={{ aspectRatio: `${page.w} / ${page.h}`, width: `min(100cqw, ${(page.w / page.h) * 100}cqh)` }} className="relative flex-none">
             {terrain}
             <div ref={paper} role="img" data-painted={ready ? "yes" : "no"} aria-label={t("studio.preview", { place })} className={cn("absolute inset-0 overflow-hidden bg-[#fbf9f5]", lifted && "invisible", "shadow-[0_1px_2px_var(--shade),0_30px_70px_var(--shade)]")}>
               <div className="absolute inset-0" style={pull ? { transform: `translate(${pull.x}px, ${pull.y}px)` } : undefined}>
               {painting && <Paint painting={painting} className={cn("transition-opacity duration-300", busy && "opacity-60")} />}
-              {layers.map((marks, i) => marks && marks.length > 0 && <Drawing key={i} marks={marks} page={PAGE} />)}
+              {layers.map((marks, i) => marks && marks.length > 0 && <Drawing key={i} marks={marks} page={page} />)}
               </div>
-              {written && <Drawing marks={written} page={PAGE} />}
+              {written && <Drawing marks={written} page={page} />}
             </div>
             {!painting && !failed && <p role="status" className="absolute inset-x-0 top-[38%] flex items-center justify-center gap-2.5 text-[#665a5c]"><Spinner />{t("studio.loading")}</p>}
-            {failed && <div role="alert" className="absolute inset-x-[12%] top-[32%] flex flex-col items-center gap-3 text-center text-[#2f272a]"><p>{t("studio.failed")}</p><button type="button" onClick={onAgain} className="min-h-11 rounded-[1.4rem_1.8rem_1.5rem_1.9rem] border-[1.5px] border-current px-5 font-semibold">{t("common.tryAgain")}</button></div>}
+            {failed && <div role="alert" className="absolute inset-x-[12%] top-[32%] flex flex-col items-center gap-3 text-center text-[#2f272a]"><p>{sorry ?? t("studio.failed")}</p><button type="button" onClick={onAgain} className="min-h-11 rounded-[1.4rem_1.8rem_1.5rem_1.9rem] border-[1.5px] border-current px-5 font-semibold">{t("common.tryAgain")}</button></div>}
             {ready && <button type="button" {...drag} onClick={() => { if (moved.current) moved.current = false; else lift(); }} aria-label={t("studio.lift")} title={t("studio.lift")} className={cn("absolute inset-0 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring", onMove ? "cursor-grab touch-none active:cursor-grabbing" : "cursor-zoom-in")} />}
             {written && <button type="button" onClick={editText} aria-label={t("text.edit")} title={t("text.edit")} className="absolute inset-x-[7%] top-[84%] bottom-[4%] hidden cursor-text lg:block rounded-xl hover:outline-2 hover:outline-[#8a3f2c]/40 focus-visible:outline-2 focus-visible:outline-[#8a3f2c]" />}
           </div>
@@ -153,10 +157,10 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
         </div>
       </main>
       {lifted && painting && (
-        <Preview from={hangs} label={t("studio.preview", { place })} onDown={putDown}>
+        <Preview page={page} from={hangs} label={t("studio.preview", { place })} onDown={putDown}>
           <Paint painting={fine ?? painting} />
-          {layers.map((marks, i) => marks && marks.length > 0 && <Drawing key={i} marks={marks} page={PAGE} />)}
-          {written && <Drawing marks={written} page={PAGE} />}
+          {layers.map((marks, i) => marks && marks.length > 0 && <Drawing key={i} marks={marks} page={page} />)}
+          {written && <Drawing marks={written} page={page} />}
         </Preview>
       )}
       {made && <Thanks file={made} size={sizeName(size)} onClose={() => setMade(null)} />}
