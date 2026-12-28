@@ -4,18 +4,18 @@ import { useSearchParams } from "react-router-dom";
 import { formatOf } from "@/shared/files";
 import type { Motif } from "@/shared/paint";
 import { paletteOf, PALETTES, TRAILS, type Palette, type Way } from "@/shared/palettes";
-import { SIZES } from "@/shared/print";
+import { SIZES, type SizeId } from "@/shared/print";
 import { anyNumber } from "../number";
 import { FormatPart, MotifPart, NamesPart, PalettePart, SizePart, VersionPart, WayPart } from "./Parts";
 
 const WAYS: Record<string, Way> = { streckad: "dashed", ingen: "none" };
 
-export function usePicks({ standardNote, namesNote }: { standardNote: string; namesNote?: ReactNode }) {
+export function usePicks({ standardNote, namesNote, first = SIZES[1].id }: { standardNote: string; namesNote?: ReactNode; /** The size before another is chosen. */ first?: SizeId }) {
   const [query, setQuery] = useSearchParams(), [past, setPast] = useState<number[]>([]);
   const motif: Motif = query.get("motiv") === "splatter" ? "splatter" : "height", palette = paletteOf(query.get("farg"));
   const asked = Number(query.get("nr")), number = !palette.bare && Number.isInteger(asked) && asked >= 1 && asked <= 9999 ? asked : null, locked = number !== null && query.get("last") === "1";
   const way: Way = WAYS[query.get("vag") ?? ""] ?? "line", trail = TRAILS.find((c) => c.id === query.get("vagfarg")) ?? null;
-  const named = query.get("toppar") === "1", format = formatOf(query.get("format")), size = SIZES.find((s) => s.id === query.get("storlek")) ?? SIZES[1];
+  const named = query.get("toppar") === "1", format = formatOf(query.get("format")), size = SIZES.find((s) => s.id === query.get("storlek")) ?? SIZES.find((s) => s.id === first)!;
   const choose = (what: Record<string, string | null>) => setQuery((q) => { for (const [k, v] of Object.entries(what)) if (v) q.set(k, v); else q.delete(k); return q; }, { replace: true, preventScrollReset: true });
   return {
     query, choose, motif, palette, number, way, named, format, size,
@@ -32,7 +32,7 @@ export function usePicks({ standardNote, namesNote }: { standardNote: string; na
       ways: <WayPart way={way} colour={trail?.id ?? null} palette={palette} onWay={(w) => choose({ vag: w === "dashed" ? "streckad" : w === "none" ? "ingen" : null })} onColour={(c) => choose({ vagfarg: c })} />,
       names: <NamesPart value={named} onChange={(on) => choose({ toppar: on ? "1" : null })}>{named && namesNote}</NamesPart>,
       formats: <FormatPart value={format} onChange={(f) => choose({ format: f === "pdf" ? null : f })} />,
-      sizes: <SizePart value={size.id} onChange={(s) => choose({ storlek: s === SIZES[1].id ? null : s })} />,
+      sizes: <SizePart value={size.id} onChange={(s) => choose({ storlek: s === first ? null : s })} />,
     },
   };
 }

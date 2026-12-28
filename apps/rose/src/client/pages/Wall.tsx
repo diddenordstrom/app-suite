@@ -7,6 +7,7 @@ import { factsFor, Finder } from "../components/Finder";
 import { LANGS, lang, setLang, t, type Lang } from "../i18n";
 import { Experiment } from "./Own";
 import { Questions } from "../components/Questions";
+import { Hanging, Pick } from "./Photo";
 import { WHOLE } from "./Several";
 import { anyNumber } from "../number";
 import { Logo, SegmentedControl, SuiteLink, ThemePicker } from "../ui";
@@ -60,6 +61,15 @@ export function Wall() {
               <Link to={WHOLE} className="rim inline-flex min-h-14 items-center px-6 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring">{t("several.whole")}</Link>
             </div>
           </div>
+        </section>
+
+        <section className="grid items-center gap-x-16 gap-y-7 px-5 pt-16 sm:px-10 sm:pt-24 lg:grid-cols-[1.2fr_1fr]">
+          <div>
+            <h2 className={heading}>{t("photo.wall")}</h2>
+            <p className="mt-5 max-w-[62ch] text-lg leading-relaxed">{t("photo.wallBody")}</p>
+            <Pick className="mt-6" />
+          </div>
+          <Hanging className="flex flex-wrap justify-center gap-8" />
         </section>
 
         <section className="mx-3 mt-16 grid items-center gap-x-16 gap-y-5 rounded-[2rem_2.6rem_1.8rem_2.4rem] bg-muted px-6 py-9 sm:mx-6 sm:mt-24 sm:px-12 sm:py-12 lg:grid-cols-[1fr_1.2fr]">

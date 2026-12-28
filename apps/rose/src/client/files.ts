@@ -6,8 +6,8 @@ import { PAGE, type SIZES } from "@/shared/print";
 import { ink } from "./ink";
 
 export interface MadeFile { url: string; name: string }
-type Size = (typeof SIZES)[number];
-export interface Print { marks: readonly Mark[]; painting: Painting; /** Nothing is painted, so there is no picture to put under the lines. */ bare: boolean; size: Size; title: string; name: string }
+type Size = { id: (typeof SIZES)[number]["id"]; w: number; h: number };
+export interface Print { marks: readonly Mark[]; painting: Painting; /** Nothing is painted, so there is no picture to put under the lines. */ bare: boolean; size: Size; title: string; name: string; /** What it is laid out on, when that isn't an upright 50 × 70. */ page?: { w: number; h: number } }
 
 const slug = (s: string) => s.toLowerCase().replace(/ø/g, "o").replace(/æ/g, "ae").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tavla";
 
@@ -30,13 +30,13 @@ async function jpegOf(canvas: HTMLCanvasElement, quality: number) {
 
 /** The part of the whole print that begins `top` dots down. */
 function part(c: CanvasRenderingContext2D, print: Print, picture: HTMLCanvasElement, wide: number, high: number, top: number, rows: number) {
-  const k = Math.min(wide / PAGE.w, high / PAGE.h), dx = (wide - PAGE.w * k) / 2, dy = (high - PAGE.h * k) / 2 - top;
+  const page = print.page ?? PAGE, k = Math.min(wide / page.w, high / page.h), dx = (wide - page.w * k) / 2, dy = (high - page.h * k) / 2 - top;
   c.fillStyle = "#ffffff";
   c.fillRect(0, 0, wide, rows);
   c.save();
   c.translate(dx, dy);
   c.imageSmoothingQuality = "high";
-  if (!print.bare) c.drawImage(picture, 0, 0, PAGE.w * k, PAGE.h * k);
+  if (!print.bare) c.drawImage(picture, 0, 0, page.w * k, page.h * k);
   ink(c, print.marks, k);
   c.restore();
 }
@@ -74,14 +74,14 @@ async function tiff(print: Print, picture: HTMLCanvasElement): Promise<Blob> {
   return new Blob(parts, { type: "image/tiff" });
 }
 
-async function pdf({ marks, painting, size, title }: Print, picture: HTMLCanvasElement): Promise<Blob> {
-  const jpeg = await jpegOf(picture, 0.93), content = pdfContent(marks, PAGE, size, true);
+async function pdf({ marks, painting, size, title, page = PAGE }: Print, picture: HTMLCanvasElement): Promise<Blob> {
+  const jpeg = await jpegOf(picture, 0.93), content = pdfContent(marks, page, size, true);
   const packed = new Uint8Array(await new Response(new Blob([content]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
   return new Blob([pdfFile(packed, size, `${title} – Röse`, alphas(marks), { data: jpeg, width: painting.width, height: painting.height }) as BlobPart], { type: "application/pdf" });
 }
 
-async function svg({ marks, size, title, bare }: Print, picture: HTMLCanvasElement): Promise<Blob> {
-  return new Blob([svgFile(marks, PAGE, size, `${title} – Röse`, bare ? null : picture.toDataURL("image/jpeg", 0.93))], { type: "image/svg+xml" });
+async function svg({ marks, size, title, bare, page = PAGE }: Print, picture: HTMLCanvasElement): Promise<Blob> {
+  return new Blob([svgFile(marks, page, size, `${title} – Röse`, bare ? null : picture.toDataURL("image/jpeg", 0.93))], { type: "image/svg+xml" });
 }
 
 export async function makeFile(format: Format, print: Print): Promise<MadeFile> {

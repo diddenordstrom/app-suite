@@ -125,6 +125,14 @@ function splatter(palette: Palette, seed: number): Coat[] {
   return [run, ...coats];
 }
 
+/** How much of the paper a splatter hides at a point of its page, from 0 to nearly 1: what a photo can be seen through. */
+export function splatterCover(seed: number): (x: number, y: number) => number {
+  const coats = splatter({ paints: ["#000000", "#000000", "#000000", "#000000"] } as unknown as Palette, seed), c = new Float64Array(3);
+  return (x, y) => { c.fill(255); for (const coat of coats) coat(x, y, c); return 1 - c[0] / 255; };
+}
+/** The unevenness that paint has, for edges and cloth on other things than paint; at any place, around 0. */
+export function unevenAt(kind: "weave" | "drift" | "ragged", x: number, y: number): number { return at(unevenness()[kind], x, y); }
+
 // ---------- height: the mountain itself, in three shapes ----------
 /** Heights on the page, evened out, and sinking towards the edges so that the shapes close by themselves. */
 export interface Shape { z: Float32Array; steep: Float32Array }
