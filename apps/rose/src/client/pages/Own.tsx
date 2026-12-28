@@ -9,7 +9,7 @@ import { useLoaded } from "../data";
 import { locale, t } from "../i18n";
 import type { Ground } from "../studio";
 import { Spinner } from "../ui";
-import { ownGround, ownLand, search, trails, type Found } from "../world";
+import { ownGround, ownLand, peaks, search, trails, type Found } from "../world";
 
 const ring = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 export const Experiment = () => <span className="inline-flex shrink-0 items-center rounded-[0.8rem_1.1rem_0.9rem_1.2rem] bg-signature-soft px-2.5 py-1 font-sans text-sm leading-none font-semibold text-signature-foreground">{t("own.experiment")}</span>;
@@ -64,14 +64,16 @@ function Choose({ first }: { first: string }) {
 
 /** A print of any place. The settings that were made by eye for the wall are worked out from the heights. */
 function OwnStudio({ name, where, lat, lon, scale }: { name: string; where: string; lat: number; lon: number; scale: number }) {
-  const [, setQuery] = useSearchParams();
+  const [query, setQuery] = useSearchParams(), named = query.get("toppar") === "1";
   const mid = useMemo(() => ({ lat, lon }), [lat, lon]), id = `egen:${lat},${lon},${scale}`, close = scale <= SCALES.trails;
   const near = useLoaded(`${id}-near`, () => ownGround(mid, scale)), ways = useLoaded(`${id}-trails`, () => (close ? trails(mid, scale) : Promise.resolve([])));
+  // Asked for only when they are wanted, for the servers are run by volunteers.
+  const tops = useLoaded(`${id}-peaks-${named}`, () => (close && named ? peaks(mid, scale) : Promise.resolve([]))), topsFound = tops.state === "ready" ? tops.value : null;
   const found = ways.state === "ready" ? ways.value : null;
   const ground = useMemo<Ground | null>(() => near.state === "ready" ? {
-    id, name, under: where, view: near.value.view, grid: near.value.grid, borders: [], standard: 23,
+    id, name, under: where, view: near.value.view, grid: near.value.grid, borders: [], standard: 23, peaks: topsFound,
     tracks: (found ?? []).map((r) => { const km = r.km.toLocaleString(locale, { maximumFractionDigits: 1 }); return { slug: r.slug, title: r.name, facts: t("own.facts", { km }), under: r.name, lines: r.lines }; }),
-  } : null, [near, found, id, name, where]);
+  } : null, [near, found, topsFound, id, name, where]);
   const to = useCallback((what: { lat: number; lon: number; scale: number }) => setQuery((q) => { q.set("lat", what.lat.toFixed(5)); q.set("lon", what.lon.toFixed(5)); q.set("skala", String(Math.round(what.scale))); return q; }, { replace: true, preventScrollReset: true }), [setQuery]);
   const move = useCallback((x: number, y: number) => to({ ...fromFlat(mid, -x * scale, y * scale), scale }), [mid, scale, to]);
   const zoom = (by: number) => to({ ...mid, scale: Math.min(SCALES.most, Math.max(SCALES.least, scale * by)) });
@@ -87,5 +89,6 @@ function OwnStudio({ name, where, lat, lon, scale }: { name: string; where: stri
   const note = !close ? t("own.trailsFar") : ways.state === "loading" ? t("own.trailsLooking") : ways.state === "failed" ? t("own.trailsFailed") : found!.length ? t("own.trailsSome") : t("own.trailsNone");
   return <Workshop ground={ground} name={name} keep={`egen:${name}`} failed={near.state === "failed"} onAgain={near.again} land={land} crop={crop} onMove={move} standardNote={t("own.standard")} credit="© OpenStreetMap contributors · Terrain Tiles"
     notice={<><Experiment /> <span className="ml-1.5">{t("own.notice")}</span></>}
+    namesNote={!close ? t("names.far") : tops.state === "loading" ? t("names.looking") : tops.state === "failed" ? <>{t("names.failed")} <button type="button" onClick={tops.again} className="min-h-11 font-semibold underline underline-offset-3">{t("common.tryAgain")}</button></> : tops.value.length ? null : t("names.none")}
     trailsNote={<p className="px-1 text-[0.95rem] leading-snug text-muted-foreground">{note}{ways.state === "failed" && <> <button type="button" onClick={ways.again} className="min-h-11 font-semibold underline underline-offset-3">{t("common.tryAgain")}</button></>}</p>} />;
 }

@@ -9,6 +9,7 @@ import { darkness, dice, isDark, paint, shapeOf, type Order } from "./paint";
 import { PALETTES } from "./palettes";
 import { alphas, pdfContent, pdfFile } from "./pdf";
 import { bordersOf, findPlaces, grids, PLACES, routePoints, type PlaceId } from "./places";
+import { contrast, nameMarks } from "./names";
 import { LONGEST, PAGE, SIZES, wording } from "./print";
 import { climbOf, borderMarks, fading, groundMarks, LAND, land, levels, MIDDLE, onPage, trailMarks, walk } from "./scene";
 import { missing, textWidth, type Glyphs } from "./text";
@@ -215,4 +216,27 @@ it("finds a place with or without its dots, and by what is near it", () => {
   expect(names("akka")).toEqual(["treparksmotet"]);
   expect(names("")).toHaveLength(PLACES.length);
   expect(names("everest")).toEqual([]);
+});
+
+describe("names of peaks", () => {
+  it.each(PLACES.map((p) => [p.id, p] as const))("%s: stand on real peaks, and can be read in every palette", (_, place) => {
+    const grid = load(place.id, "near"), gone = place.routes.slice(0, 1).map((r) => onPage(place.view, routePoints(r.id)));
+    for (const p of place.peaks) {
+      // A top is higher than what is around it.
+      const around = Array.from({ length: 16 }, (_, i) => heightAt(grid, p.x + Math.cos(i) * place.view.scale * 1.5, p.y + Math.sin(i) * place.view.scale * 1.5));
+      expect(heightAt(grid, p.x, p.y), p.name).toBeGreaterThan(around.reduce((a, b) => a + b, 0) / 16);
+      expect(missing(glyphs, p.name)).toEqual([]);
+    }
+    const at = place.peaks.map((p) => ({ name: p.name, at: onPage(place.view, [[p.x, p.y]])[0] }));
+    for (const palette of PALETTES) {
+      const order: Order = { view: place.view, motif: "height", palette, seed: 1, free: false };
+      const marks = nameMarks(glyphs, at, palette.bare ? null : paint(order, shapeOf(place.view, grid), 6), palette, gone);
+      const halos = marks.flatMap((m, i) => (m.stroke ? [[m, marks.slice(i + 1).find((n) => n.path === m.path)!] as const] : []));
+      expect(halos.length).toBeGreaterThan(1);
+      for (const [glow, text] of halos) expect(contrast(glow.stroke!, text.fill!)).toBeGreaterThanOrEqual(5);
+      const r = reach(marks);
+      expect(r.x0).toBeGreaterThan(1.5);
+      expect(r.x1).toBeLessThan(PAGE.w - 1.5);
+    }
+  });
 });

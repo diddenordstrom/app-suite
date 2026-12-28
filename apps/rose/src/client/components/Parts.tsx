@@ -1,4 +1,5 @@
 /** The choices for a print; the same ones on a wide screen's panels and under a phone's tabs. */
+import type { ReactNode } from "react";
 import { FORMATS, type Format } from "@/shared/files";
 import type { Motif } from "@/shared/paint";
 import { PALETTES, TRAILS, type Palette, type PaletteId, type Way } from "@/shared/palettes";
@@ -110,6 +111,14 @@ export function RoutePart({ tracks, chosen, sides, onChoose }: { tracks: readonl
     </div>
   );
 }
+
+/** Yes or no to the names of the peaks. */
+export const NamesPart = ({ value, onChange, children }: { value: boolean; onChange: (on: boolean) => void; children?: ReactNode }) => (
+  <div className="flex flex-col gap-2">
+    <Tray label={t("names")} value={value ? "yes" : "no"} onChange={(v) => onChange(v === "yes")} options={[{ id: "no", label: t("names.no") }, { id: "yes", label: t("names.yes") }]} />
+    {children && <p className={note}>{children}</p>}
+  </div>
+);
 
 const FIELDS = ["title", "under", "own"] as const;
 export function TextPart({ id, words, onWord, glyphs }: { id: string; words: Words; onWord: (k: keyof Words, v: string) => void; glyphs: Glyphs | null }) {

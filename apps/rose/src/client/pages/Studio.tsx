@@ -17,7 +17,7 @@ export function StudioPage() {
 function Studio({ place }: { place: Place }) {
   const near = useLoaded(`${place.id}-near`, () => loadGrid(place.id, "near"));
   const ground = useMemo<Ground | null>(() => near.state === "ready" ? {
-    id: place.id, name: place.name, under: "", view: place.view, grid: near.value, borders: bordersOf(place.id), standard: place.standard,
+    id: place.id, name: place.name, under: "", view: place.view, grid: near.value, borders: bordersOf(place.id), standard: place.standard, peaks: place.peaks,
     tracks: place.routes.map((r) => ({ slug: r.slug, title: t(`route.${r.id}`), facts: factsOf(r), note: t(`route.${r.id}.note`), under: t("words.under", { route: t(`route.${r.id}`), km: r.km.toLocaleString(locale) }), lines: [routePoints(r.id)] })),
   } : null, [near, place]);
   const land = useCallback(() => loadGrid(place.id, "far"), [place]);

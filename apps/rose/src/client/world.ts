@@ -3,6 +3,7 @@ import type { Point } from "@/shared/draw";
 import { autoView, type Auto } from "@/shared/auto";
 import { fromFlat, gridFor, gridFrom, TILE, tilesFor, toFlat, zoomFor, type Spot } from "@/shared/geo";
 import type { Grid } from "@/shared/heights";
+import type { Peak } from "@/shared/names";
 import { PAGE } from "@/shared/print";
 import { SCALES } from "@/shared/ranges";
 import { LAND, LAND_MIDDLE, MIDDLE } from "@/shared/scene";
@@ -100,11 +101,12 @@ export function joined(pieces: readonly Point[][]): Point[][] {
 }
 
 type Box = readonly [south: number, west: number, north: number, east: number];
-async function overpass(server: string, box: Box, wait: number): Promise<Piece[]> {
-  const b = box.map((v) => v.toFixed(5)).join(","), ask = `[out:json][timeout:20];(relation[route~"^(hiking|foot)$"](${b});way[highway=path][name](${b}););out geom(${b});`;
+const written = (box: Box) => box.map((v) => v.toFixed(5)).join(",");
+const askTrails = (box: Box) => { const b = written(box); return `[out:json][timeout:20];(relation[route~"^(hiking|foot)$"](${b});way[highway=path][name](${b}););out geom(${b});`; };
+async function overpass<T>(server: string, ask: string, wait: number): Promise<T[]> {
   const res = await fetch(server, { method: "POST", body: new URLSearchParams({ data: ask }), signal: AbortSignal.timeout(wait) });
   if (!res.ok) throw new Error(`trails: ${res.status}`);
-  return ((await res.json()) as { elements: Piece[] }).elements;
+  return ((await res.json()) as { elements: T[] }).elements;
 }
 
 const WORLD = 20037508.34;
@@ -130,14 +132,20 @@ async function marked([s, w, n, e]: Box): Promise<Piece[]> {
   return all.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
 }
 
-/** The marked trails in the picture. First the one with most of its way close to the middle, for that is what was looked for. */
-export async function trails(mid: Spot, scale: number): Promise<OwnTrail[]> {
+/** What of the ground is in the picture. */
+function around(mid: Spot, scale: number) {
   const reach = { x: 22 * scale, up: 25 * scale, down: 24 * scale };
   const corners = [fromFlat(mid, -reach.x, reach.up), fromFlat(mid, reach.x, reach.up), fromFlat(mid, -reach.x, -reach.down), fromFlat(mid, reach.x, -reach.down)];
   const lat = corners.map((c) => c.lat), lon = corners.map((c) => c.lon), box: Box = [Math.min(...lat), Math.min(...lon), Math.max(...lat), Math.max(...lon)];
+  return { reach, box };
+}
+
+/** The marked trails in the picture. First the one with most of its way close to the middle, for that is what was looked for. */
+export async function trails(mid: Spot, scale: number): Promise<OwnTrail[]> {
+  const { reach, box } = around(mid, scale), ask = askTrails(box);
   let pieces: Piece[] | null = null;
-  for (const ask of [() => overpass(OVERPASS[0], box, 9_000), () => marked(box), () => overpass(OVERPASS[1], box, 20_000)]) {
-    try { pieces = await ask(); break; } catch { /* the next one */ }
+  for (const from of [() => overpass<Piece>(OVERPASS[0], ask, 9_000), () => marked(box), () => overpass<Piece>(OVERPASS[1], ask, 20_000)]) {
+    try { pieces = await from(); break; } catch { /* the next one */ }
   }
   if (!pieces) throw new Error("no trails");
   const flat = (g: Piece["geometry"]) => {
@@ -157,4 +165,26 @@ export async function trails(mid: Spot, scale: number): Promise<OwnTrail[]> {
   }
   return [...all.values()].map(({ slug, name, pieces }) => { const lines = joined(pieces); return { slug, name, lines, km: lines.reduce((s, l) => s + long(l), 0) / 1000, near: lines.reduce((s, l) => s + long(l.filter((p) => Math.hypot(p[0], p[1]) < scale * 13)), 0) }; })
     .filter((x) => x.km * 1000 > scale * 3).sort((a, b) => b.near - a.near || b.km - a.km).slice(0, 12).map(({ slug, name, km, lines }) => ({ slug, name, km, lines }));
+}
+
+// ---------- peaks ----------
+interface Top { lat: number; lon: number; tags: Record<string, string> }
+/** The same peaks from the server for names, which gives forty at most, for when Overpass has too much to do. */
+async function topsByName([s, w, n, e]: Box): Promise<Top[]> {
+  const res = await fetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q: "[natural=peak]", viewbox: [w, n, e, s].map((v) => v.toFixed(5)).join(","), bounded: "1", format: "jsonv2", limit: "40", extratags: "1", "accept-language": `${lang},en` })}`, { signal: AbortSignal.timeout(12_000) });
+  if (!res.ok) throw new Error(`peaks: ${res.status}`);
+  return ((await res.json()) as { lat: string; lon: string; name: string; extratags?: Record<string, string> | null }[]).filter((h) => h.name).map((h) => ({ lat: Number(h.lat), lon: Number(h.lon), tags: { name: h.name, ele: h.extratags?.ele ?? "" } }));
+}
+
+/** The named peaks in the picture, the highest first; one whose height nobody has written down comes last. Lesser tops right beside a higher one are left out. */
+export async function peaks(mid: Spot, scale: number): Promise<Peak[]> {
+  const ask = `[out:json][timeout:20];node[natural~"^(peak|volcano)$"][name](${written(around(mid, scale).box)});out 400;`;
+  for (const from of [() => overpass<Top>(OVERPASS[0], ask, 9_000), () => topsByName(around(mid, scale).box), () => overpass<Top>(OVERPASS[1], ask, 20_000)]) {
+    try {
+      const found = await from(), high = (p: Top) => parseFloat(p.tags.ele ?? "") || 0;
+      return found.sort((a, b) => high(b) - high(a)).map((p) => { const [x, y] = toFlat(mid, p.lon, p.lat); return { name: p.tags[`name:${lang}`] ?? p.tags.name, x, y }; })
+        .reduce<Peak[]>((kept, p) => (kept.some((k) => Math.hypot(k.x - p.x, k.y - p.y) < scale * 3.2) ? kept : [...kept, p]), []);
+    } catch { /* the next one */ }
+  }
+  throw new Error("no peaks");
 }

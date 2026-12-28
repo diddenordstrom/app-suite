@@ -4,6 +4,7 @@ import type { Motif, Painting } from "@/shared/paint";
 import { paletteOf, PALETTES, TRAILS, type Way } from "@/shared/palettes";
 import { formatOf } from "@/shared/files";
 import type { Grid } from "@/shared/heights";
+import { nameMarks } from "@/shared/names";
 import type { View } from "@/shared/places";
 import { PAGE, SIZES, wording } from "@/shared/print";
 import { borderMarks, fading, groundMarks, LAND, land, levels, MIDDLE, onPage, trailMarks, walk } from "@/shared/scene";
@@ -11,7 +12,7 @@ import { Beta } from "./Beta";
 import { Drawing, Paint } from "./Drawing";
 import { Finder } from "./Finder";
 import { BackIcon } from "./icons";
-import { FormatPart, MotifPart, PalettePart, RoutePart, SizePart, TextPart, Tray, VersionPart, WayPart } from "./Parts";
+import { FormatPart, MotifPart, NamesPart, PalettePart, RoutePart, SizePart, TextPart, Tray, VersionPart, WayPart } from "./Parts";
 import { Preview } from "./Preview";
 import { Thanks } from "./Thanks";
 import { loadGlyphs, useLoaded } from "../data";
@@ -58,6 +59,8 @@ export interface WorkshopProps {
   crop?: ReactNode;
   notice?: ReactNode;
   trailsNote?: ReactNode;
+  /** Why no names of peaks show, when they are asked for. */
+  namesNote?: ReactNode;
   /** Said of the standard version when nobody picked it for this place. */
   standardNote?: string;
   /** Where the heights are from, for the small print. */
@@ -65,18 +68,18 @@ export interface WorkshopProps {
   onMove?: (x: number, y: number) => void;
 }
 
-export function Workshop({ ground, name, keep, failed: lost, onAgain, land: loadLand, crop, notice, trailsNote, standardNote, credit, onMove }: WorkshopProps) {
+export function Workshop({ ground, name, keep, failed: lost, onAgain, land: loadLand, crop, notice, trailsNote, namesNote, standardNote, credit, onMove }: WorkshopProps) {
   const [query, setQuery] = useSearchParams();
   const tracks = ground?.tracks ?? NO_TRACKS, track: Track | null = tracks.find((r) => r.slug === query.get("led")) ?? tracks[0] ?? null;
   const motif: Motif = query.get("motiv") === "splatter" ? "splatter" : "height", palette = paletteOf(query.get("farg"));
   const asked = Number(query.get("nr")), number = !palette.bare && Number.isInteger(asked) && asked >= 1 && asked <= 9999 ? asked : null, locked = number !== null && query.get("last") === "1";
   const way: Way = WAYS[query.get("vag") ?? ""] ?? "line", trail = TRAILS.find((c) => c.id === query.get("vagfarg")) ?? null, colour = trail?.hex ?? palette.trail;
-  const format = formatOf(query.get("format"));
+  const named = query.get("toppar") === "1", format = formatOf(query.get("format"));
   const size = SIZES.find((s) => s.id === query.get("storlek")) ?? SIZES[1];
   const choose = (what: Record<string, string | null>) => setQuery((q) => { for (const [k, v] of Object.entries(what)) if (v) q.set(k, v); else q.delete(k); return q; }, { replace: true, preventScrollReset: true });
 
   const [words, setWord] = useWords(keep, name, way === "none" || !track ? (ground?.under ?? "") : track.under);
-  const [tab, setTab] = useState<Tab>(crop ? "crop" : "motif"), [past, setPast] = useState<number[]>([]);
+  const [tab, setTab] = useState<Tab>(crop ? "crop" : "colour"), [past, setPast] = useState<number[]>([]);
   const [work, setWork] = useState<"idle" | "busy" | "failed">("idle"), [made, setMade] = useState<MadeFile | null>(null);
 
   const glyphs = useLoaded("glyphs", loadGlyphs), grid = ground?.grid ?? null, view = ground?.view ?? null;
@@ -88,6 +91,7 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
   const drawn = useMemo(() => (lines && now && ground && view ? [...groundMarks(lines, palette.ink, fading, palette.bare ? null : now.dark, palette.bare ? 0.9 : 0.6), ...borderMarks(ground.borders.map((b) => onPage(view, b)), palette.ink, now.dark)] : null), [lines, now, palette, ground, view]);
   const gone = useMemo(() => (track && grid && view ? track.lines.map((l) => onPage(view, l.length > 900 || l.length < 200 ? walk(grid, l).points : l)) : []), [track, grid, view]);
   const trails = useMemo(() => (now ? gone.flatMap((l) => trailMarks(l, way, colour, palette, now.dark, gone.length === 1 && !onMove)) : null), [gone, now, way, colour, palette, onMove]);
+  const names = useMemo(() => (named && now && view && ground?.peaks && glyphs.state === "ready" ? nameMarks(glyphs.value, ground.peaks.map((p) => ({ name: p.name, at: onPage(view, [[p.x, p.y]])[0] })), palette.bare ? null : now.painting, palette, way === "none" ? [] : gone) : []), [named, now, view, ground, glyphs, palette, way, gone]);
   const note = palette.bare || number === null ? t("note.standard", { palette: t(`palette.${palette.id}`) }) : t("note.own", { motif: t(`motif.${motif}`), number, palette: t(`palette.${palette.id}`) });
   const written = useMemo(() => (glyphs.state === "ready" ? wording(glyphs.value, words, palette, note, credit) : null), [glyphs, words, palette, note, credit]);
   const sides = useMemo(() => (grid ? Object.fromEntries(tracks.filter((r) => r.note && r.lines.length === 1).map((r) => [r.slug, walk(grid, r.lines[0], 60)])) : {}), [grid, tracks]);
@@ -98,7 +102,7 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
     setWork("busy");
     try {
       const { painting } = await painted(wish, grid, size.dots / PAGE.w);
-      const title = words.title.trim() || name, file = await makeFile(format, { marks: [...drawn, ...trails, ...written], painting, bare: !!palette.bare, size, title, name: `${title} ${t(`palette.${palette.id}`)} ${number ?? ""}` });
+      const title = words.title.trim() || name, file = await makeFile(format, { marks: [...drawn, ...trails, ...names, ...written], painting, bare: !!palette.bare, size, title, name: `${title} ${t(`palette.${palette.id}`)} ${number ?? ""}` });
       save(file);
       setMade(file);
       setWork("idle");
@@ -140,17 +144,17 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
     requestAnimationFrame(() => [...document.querySelectorAll<HTMLInputElement>("[data-words] input")].find((i) => i.offsetParent)?.focus());
   };
 
-  const bare = <p className="px-1 text-[0.95rem] leading-snug text-muted-foreground">{t("palette.bare")}</p>;
-  const motifs = palette.bare ? bare : <MotifPart value={motif} onChange={(m) => choose({ motiv: m === "splatter" ? m : null })} />;
+  const motifs = <MotifPart value={motif} onChange={(m) => choose({ motiv: m === "splatter" ? m : null })} />;
   const version = <VersionPart note={standardNote ?? t("version.standard.note", { place: name })} number={number} locked={locked} before={past.length > 0}
     onNumber={(own) => { choose({ nr: own ? String(past.at(-1) ?? anyNumber()) : null, last: null }); setPast((p) => (own ? p.slice(0, -1) : number === null ? p : [...p, number])); }}
     onNew={() => { if (number !== null) setPast((p) => [...p, number]); choose({ nr: String(anyNumber()) }); }}
     onBack={() => { choose({ nr: String(past.at(-1)) }); setPast((p) => p.slice(0, -1)); }}
     onLock={() => choose({ last: locked ? null : "1" })} />;
   const colours = <PalettePart value={palette.id} onChange={(p) => choose({ farg: p === PALETTES[0].id ? null : p })} />;
-  const routes = tracks.length > 0 && <RoutePart tracks={tracks} chosen={track} sides={sides} onChoose={(r) => choose({ led: r === tracks[0] ? null : r.slug })} />;
+  const routes = tracks.length > 0 && way !== "none" && <RoutePart tracks={tracks} chosen={track} sides={sides} onChoose={(r) => choose({ led: r === tracks[0] ? null : r.slug })} />;
   const ways = tracks.length > 0 && <WayPart way={way} colour={trail?.id ?? null} palette={palette} onWay={(w) => choose({ vag: w === "dashed" ? "streckad" : w === "none" ? "ingen" : null })} onColour={(c) => choose({ vagfarg: c })} />;
   const text = (id: string) => <TextPart id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />;
+  const peaks = <NamesPart value={named} onChange={(on) => choose({ toppar: on ? "1" : null })}>{named && namesNote}</NamesPart>;
   const formats = <FormatPart value={format} onChange={(f) => choose({ format: f === "pdf" ? null : f })} />;
   const sizes = <SizePart value={size.id} onChange={(s) => choose({ storlek: s === SIZES[1].id ? null : s })} />;
   const button = (
@@ -174,8 +178,8 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
       <main className={cn("flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(17rem,19.5rem)_minmax(0,1fr)_minmax(20rem,22rem)] lg:gap-8 lg:px-8 lg:py-6 xl:px-12", crop ? "lg:items-start" : "lg:items-center")}>
         <div className="relative z-10 hidden flex-col gap-4 lg:flex">
           {crop && <Panel>{crop}</Panel>}
-          <Panel><Part large title={crop ? t("own.trails") : tracks.length > 1 ? t("route.which") : t("route.one")}>{routes}{ways}{trailsNote}</Part></Panel>
-          <Panel><Part large title={t("tab.text")}>{text("wide")}</Part></Panel>
+          <Panel><Part large title={crop ? t("own.trails") : tracks.length > 1 ? t("route.which") : t("route.one")}>{ways}{routes}{(way !== "none" || !tracks.length) && trailsNote}</Part></Panel>
+          <Panel><Part large title={t("tab.text")}>{text("wide")}</Part><Part title={t("names")}>{peaks}</Part></Panel>
         </div>
 
         <div className={cn("@container-size flex min-h-0 flex-1 items-center justify-center p-4 lg:h-[calc(100dvh-8.5rem)] lg:min-h-[36rem] lg:p-0", crop && "lg:sticky lg:top-6 lg:h-[calc(100dvh-10rem)]")}>
@@ -186,6 +190,7 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
               {now && <Paint painting={now.painting} className={cn("transition-opacity duration-300", busy && "opacity-60")} />}
               {drawn && <Drawing marks={drawn} page={PAGE} />}
               {trails && <Drawing marks={trails} page={PAGE} />}
+              {names.length > 0 && <Drawing marks={names} page={PAGE} />}
               </div>
               {written && <Drawing marks={written} page={PAGE} />}
             </div>
@@ -197,18 +202,17 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
         </div>
 
         <Panel className="relative z-10 hidden gap-5 lg:flex">
-          <Part title={t("tab.motif")}>{motifs}</Part>
-          <Part title={t("palette")}>{colours}</Part>
-          {!palette.bare && <Part title={t("version")}>{version}</Part>}
+          <Part title={t("palette")}>{colours}{palette.bare && <p className="px-1 text-[0.95rem] leading-snug text-muted-foreground">{t("palette.bare")}</p>}</Part>
+          {!palette.bare && <><Part title={t("tab.motif")}>{motifs}</Part><Part title={t("version")}>{version}</Part></>}
           <Part title={t("size.title")}>{sizes}</Part>
           <Part title={t("format.title")}>{formats}</Part>
           {button}
         </Panel>
 
         <div className="float relative z-10 flex flex-col gap-3 rounded-t-[2.2rem_1.7rem] px-4 pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:hidden">
-          <Tray tight label={t("tab.label")} value={tab} onChange={setTab} options={([...(crop ? ["crop" as const] : []), "motif", "colour", "route", "text", "size"] as const).map((id) => ({ id, label: t(`tab.${id}`) }))} />
+          <Tray tight label={t("tab.label")} value={tab} onChange={setTab} options={([...(crop ? ["crop" as const] : []), "colour", ...(palette.bare ? [] : ["motif" as const]), "route", "text", "size"] as const).map((id) => ({ id, label: t(`tab.${id}`) }))} />
           <div className="no-bar flex h-[11.25rem] flex-col gap-2.5 overflow-y-auto p-0.5 [&>:first-child]:mt-auto [&>:last-child]:mb-auto">
-            {tab === "crop" ? <>{crop}{notice && <p className="px-1 text-[0.95rem] leading-snug">{notice}</p>}</> : tab === "motif" ? <>{motifs}{!palette.bare && version}</> : tab === "colour" ? <>{colours}<p className="text-center text-muted-foreground">{t(`palette.${palette.id}.note`)}</p></> : tab === "route" ? <>{ways}{routes}{trailsNote}</> : tab === "text" ? text("small") : <><h2 className="px-1 font-semibold">{t("size.title")}</h2>{sizes}<h2 className="px-1 font-semibold">{t("format.title")}</h2>{formats}</>}
+            {tab === "crop" ? <>{crop}{notice && <p className="px-1 text-[0.95rem] leading-snug">{notice}</p>}</> : tab === "motif" ? <>{motifs}{version}</> : tab === "colour" ? <>{colours}<p className="text-center text-muted-foreground">{palette.bare ? t("palette.bare") : t(`palette.${palette.id}.note`)}</p></> : tab === "route" ? <>{ways}{routes}{(way !== "none" || !tracks.length) && trailsNote}</> : tab === "text" ? <><h2 className="px-1 font-semibold">{t("names")}</h2>{peaks}{text("small")}</> : <><h2 className="px-1 font-semibold">{t("size.title")}</h2>{sizes}<h2 className="px-1 font-semibold">{t("format.title")}</h2>{formats}</>}
           </div>
           {button}
         </div>
@@ -218,6 +222,7 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
           <Paint painting={fine ?? now.painting} />
           {drawn && <Drawing marks={drawn} page={PAGE} />}
           {trails && <Drawing marks={trails} page={PAGE} />}
+          {names.length > 0 && <Drawing marks={names} page={PAGE} />}
           {written && <Drawing marks={written} page={PAGE} />}
         </Preview>
       )}
