@@ -9,6 +9,9 @@ import { Experiment } from "./Own";
 import { anyNumber } from "../number";
 import { Logo, SegmentedControl, SuiteLink, ThemePicker } from "../ui";
 
+/** Counts up when the pictures are taken anew: the network in between keeps an old answer for hours, a missing one too. */
+const TAKE = "?2";
+
 /** How each print hangs on the wall; public/wall/ has pictures of just these (tools/wall.mjs). */
 const HUNG: Record<string, string> = { kebnekaise: "?motiv=splatter", kungsleden: "?farg=isbjorn", galdhopiggen: "?motiv=splatter&farg=padda", stadjan: "?farg=rav", treparksmotet: "", sonfjallet: "?farg=padda" };
 const heading = "font-display text-[2.1rem] leading-[1.05] font-medium tracking-[-0.025em] text-balance sm:text-[2.9rem]";
@@ -22,7 +25,7 @@ export function Wall() {
       <main className="flex flex-1 flex-col">
         <div className="relative px-5 pt-7 pb-8 sm:px-10 sm:pt-12 sm:pb-14">
           {/* A splatter off to the side, from the same paint as the prints. */}
-          <img src="/wall/farg.webp" alt="" width={900} height={900} className="pointer-events-none absolute rotate-180 -top-24 -right-32 w-[24rem] opacity-55 mix-blend-multiply dark:hidden sm:-right-44 sm:w-[30rem] lg:-top-44 lg:-right-10 lg:w-[46rem] lg:opacity-80" />
+          <img src={`/wall/farg.webp${TAKE}`} alt="" width={900} height={900} className="pointer-events-none absolute rotate-180 -top-24 -right-32 w-[24rem] opacity-55 mix-blend-multiply dark:hidden sm:-right-44 sm:w-[30rem] lg:-top-44 lg:-right-10 lg:w-[46rem] lg:opacity-80" />
           <div className="relative flex flex-wrap items-end justify-between gap-x-16 gap-y-7">
             <div>
               <h1 className="max-w-[9.6em] font-display text-[2.75rem] leading-none font-medium tracking-[-0.035em] text-balance sm:text-[4.6rem]">{t("wall.title")}</h1>
@@ -36,7 +39,7 @@ export function Wall() {
           {PLACES.map((p) => (
             <li key={p.id} className="w-[13.5rem] flex-none snap-start sm:w-auto">
               <Link to={`/${p.id}${HUNG[p.id]}`} aria-label={t("wall.open", { place: p.name })} className={`group block rounded-sm ${ring}`}>
-                <span className="oak block transition-transform duration-300 motion-safe:group-hover:-translate-y-1.5"><img src={`/wall/${p.id}.webp`} alt="" width={700} height={980} className="block h-auto w-full bg-[#fbf9f5]" /></span>
+                <span className="oak block transition-transform duration-300 motion-safe:group-hover:-translate-y-1.5"><img src={`/wall/${p.id}.webp${TAKE}`} alt="" width={700} height={980} className="block h-auto w-full bg-[#fbf9f5]" /></span>
                 <span className="mt-5 block font-display text-[1.5rem] leading-tight font-medium tracking-[-0.01em]">{p.name}</span>
                 <span className="mt-0.5 block text-muted-foreground">{factsFor(p)}</span>
               </Link>
@@ -59,7 +62,7 @@ export function Wall() {
             {PALETTES.map((p, i) => (
               <li key={p.id}>
                 <Link to={`/kebnekaise?motiv=splatter${i ? `&farg=${p.id}` : ""}`} className={`group block rounded-3xl ${ring}`}>
-                  <span style={{ background: p.wall[0] }} className="block overflow-hidden rounded-[2.2rem_1.7rem_2.4rem_1.8rem/1.8rem_2.2rem_1.7rem_2.3rem]"><img src={`/wall/farg-${p.id}.webp`} alt="" width={600} height={600} loading="lazy" className="block h-auto w-full mix-blend-multiply transition-transform duration-700 motion-safe:group-hover:scale-104" /></span>
+                  <span style={{ background: p.wall[0] }} className="block overflow-hidden rounded-[2.2rem_1.7rem_2.4rem_1.8rem/1.8rem_2.2rem_1.7rem_2.3rem]"><img src={`/wall/farg-${p.id}.webp${TAKE}`} alt="" width={600} height={600} loading="lazy" className="block h-auto w-full mix-blend-multiply transition-transform duration-700 motion-safe:group-hover:scale-104" /></span>
                   <span className="mt-4 block font-display text-[1.5rem] leading-tight font-medium">{t(`palette.${p.id}`)}</span>
                   <span className="mt-0.5 block text-muted-foreground">{t(`palette.${p.id}.note`)}</span>
                 </Link>
