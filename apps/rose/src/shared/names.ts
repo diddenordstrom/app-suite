@@ -44,6 +44,7 @@ const crosses = (a: Room, b: Room) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 
 export function nameMarks(glyphs: Glyphs, peaks: readonly { name: string; at: Point; /** How far out from there the name begins, when it isn't a peak but something that is drawn already. */ away?: number }[], painting: Painting | null, palette: Palette, trails: readonly (readonly Point[])[], most = 8, big = 1, page = PAGE): Mark[] {
   const STYLE: TextStyle = { size: SIZE * big, face: "sans" }, GLOW = HALO * big, near = 0.3 * big;
   const marks: Mark[] = [], taken: Room[] = [], ends = trails.length === 1 && trails[0].length ? [trails[0][trails[0].length - 1]] : [];
+  const pen = palette.night?.pen ?? palette.ink;
   let count = 0;
   const seen = peaks.filter(({ at: [x, y], away }) => away !== undefined || (fading(x, y) > 0.35 && y < 56)), reach = (p: { away?: number }) => (p.away === undefined ? near : p.away * 0.8);
   for (const { name, at: [x, y], away } of seen) {
@@ -67,11 +68,11 @@ export function nameMarks(glyphs: Glyphs, peaks: readonly { name: string; at: Po
     if (!best) continue;
     count++;
     taken.push(best.room, { x0: x - near, x1: x + near, y0: y - near, y1: y + near });
-    const { fill, glow } = readable(best.colour, palette.ink), text = textMark(glyphs, name, { ...STYLE, x: best.left, y: best.base, anchor: "start", fill });
+    const { fill, glow } = readable(best.colour, pen), text = textMark(glyphs, name, { ...STYLE, x: best.left, y: best.base, anchor: "start", fill });
     marks.push({ path: text.path, stroke: glow, width: GLOW * 2, alpha: 0.8 });
     // Where the way ends there is a dot already.
     if (away === undefined && !ends.some((e) => Math.hypot(e[0] - x, e[1] - y) < 0.5 * big)) {
-      const here = readable(under(painting, { x0: x - near, x1: x + near, y0: y - near, y1: y + near }, page.w).colour, palette.ink);
+      const here = readable(under(painting, { x0: x - near, x1: x + near, y0: y - near, y1: y + near }, page.w).colour, pen);
       marks.push({ path: circle(x, y, near), fill: here.glow, alpha: 0.8 }, { path: triangle(x, y, 0.2 * big), fill: here.fill });
     }
     marks.push(text);

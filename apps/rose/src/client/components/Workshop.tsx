@@ -3,7 +3,7 @@ import type { Grid } from "@/shared/heights";
 import { nameMarks } from "@/shared/names";
 import type { View } from "@/shared/places";
 import { PAGE, wording } from "@/shared/print";
-import { borderMarks, fading, groundMarks, LAND, land, levels, MIDDLE, onPage, trailMarks, walk } from "@/shared/scene";
+import { borderMarks, fading, groundMarks, LAND, land, levels, linesOn, MIDDLE, onPage, trailMarks, walk } from "@/shared/scene";
 import { Bench, Panel, Part } from "./Bench";
 import { Drawing } from "./Drawing";
 import { RoutePart, SamiPart, TextPart } from "./Parts";
@@ -59,27 +59,31 @@ export interface WorkshopProps {
 }
 
 export function Workshop({ ground, name: swedish, sami, keep, failed: lost, onAgain, land: loadLand, crop, notice, trailsNote, namesNote, more, standardNote, credit, onMove }: WorkshopProps) {
-  const { query, choose, motif, palette, number, way, trailOn, named, sami: inSami, format, size, parts, sizesFor } = usePicks({ standardNote: standardNote ?? t("version.standard.note", { place: swedish }), namesNote });
+  const { query, choose, motif, palette, night, number, way, trailOn, named, sami: inSami, format, size, parts, sizesFor } = usePicks({ standardNote: standardNote ?? t("version.standard.note", { place: swedish }), namesNote });
   const name = inSami && sami ? sami : swedish;
   const tracks = ground?.tracks ?? NO_TRACKS, track: Track | null = tracks.find((r) => r.slug === query.get("led")) ?? tracks[0] ?? null, colour = trailOn(palette);
   const [words, setWord, resetWord, ownWords] = useWords(keep, name, way === "none" || !track ? (ground?.under ?? "") : track.under), [tab, setTab] = useState<Tab | "text">(crop ? "crop" : "colour");
 
   const glyphs = useLoaded("glyphs", loadGlyphs), grid = ground?.grid ?? null, view = ground?.view ?? null;
-  const wish: Wish | null = ground && { ground: ground.id, view: ground.view, motif, palette: palette.id, seed: number ?? ground.standard, free: number !== null };
+  const wish: Wish | null = ground && { ground: ground.id, view: ground.view, motif, palette: palette.id, seed: number ?? ground.standard, free: number !== null, night: palette.night?.paper };
   const { now, busy, failed: spilled } = usePainting(wish, grid);
 
   const lines = useMemo(() => (grid && view ? levels(grid, view, PAGE, MIDDLE, view.step) : null), [grid, view]);
-  const drawn = useMemo(() => (lines && now && ground && view ? [...groundMarks(lines, palette.ink, fading, palette.bare ? null : now.dark, palette.bare ? 0.9 : 0.6), ...borderMarks(ground.borders.map((b) => onPage(view, b)), palette.ink, now.dark)] : null), [lines, now, palette, ground, view]);
+  const drawn = useMemo(() => {
+    if (!lines || !now || !ground || !view) return null;
+    const { ink, dark, strength, pen } = linesOn(palette, now.dark);
+    return [...groundMarks(lines, ink, fading, dark, strength, 0.032 * pen), ...borderMarks(ground.borders.map((b) => onPage(view, b)), ink, now.dark)];
+  }, [lines, now, palette, ground, view]);
   const gone = useMemo(() => (track && grid && view ? track.lines.map((l) => onPage(view, l.length > 900 || l.length < 200 ? walk(grid, l).points : l)) : []), [track, grid, view]);
   const trails = useMemo(() => (now ? gone.flatMap((l) => trailMarks(l, way, colour, palette, now.dark, gone.length === 1 && !onMove)) : null), [gone, now, way, colour, palette, onMove]);
-  const names = useMemo(() => (named && now && view && ground?.peaks && glyphs.state === "ready" ? nameMarks(glyphs.value, ground.peaks.map((p) => ({ name: (inSami && sami && p.sami) || p.name, at: onPage(view, [[p.x, p.y]])[0] })), palette.bare ? null : now.painting, palette, way === "none" ? [] : gone) : []), [named, now, view, ground, glyphs, palette, way, gone, inSami, sami]);
+  const names = useMemo(() => (named && now && view && ground?.peaks && glyphs.state === "ready" ? nameMarks(glyphs.value, ground.peaks.map((p) => ({ name: (inSami && sami && p.sami) || p.name, at: onPage(view, [[p.x, p.y]])[0] })), palette.bare && !night ? null : now.painting, palette, way === "none" ? [] : gone) : []), [named, now, view, ground, glyphs, palette, night, way, gone, inSami, sami]);
   const note = palette.bare || number === null ? t("note.standard", { palette: paletteName(palette) }) : t("note.own", { motif: t(`motif.${motif}`), number, palette: paletteName(palette) });
   const written = useMemo(() => (glyphs.state === "ready" ? wording(glyphs.value, words, palette, note, credit) : null), [glyphs, words, palette, note, credit]);
   const sides = useMemo(() => (grid ? Object.fromEntries(tracks.filter((r) => r.note && r.lines.length === 1).map((r) => [r.slug, walk(grid, r.lines[0], 60)])) : {}), [grid, tracks]);
 
   const make = async () => {
     const { painting } = await painted(wish!, grid!, size.dots / PAGE.w), title = words.title.trim() || name;
-    return makeFile(format, { marks: [...drawn!, ...trails!, ...names, ...written!], painting, bare: !!palette.bare, size, title, name: `${title} ${paletteName(palette)} ${number ?? ""}` });
+    return makeFile(format, { marks: [...drawn!, ...trails!, ...names, ...written!], painting, bare: !!palette.bare, paper: palette.night?.paper, size, title, name: `${title} ${paletteName(palette)} ${number ?? ""}` });
   };
   const again = () => { if (spilled) location.reload(); if (glyphs.state === "failed") glyphs.again(); if (lost) onAgain(); };
 

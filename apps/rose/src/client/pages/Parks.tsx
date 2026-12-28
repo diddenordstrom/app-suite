@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { Mark } from "@/shared/draw";
 import type { Frame } from "@/shared/edge";
 import type { Grid } from "@/shared/heights";
+import { nightOf } from "@/shared/night";
 import { nameMarks } from "@/shared/names";
 import type { Dark, Painting, Pieces } from "@/shared/paint";
 import { isOurs, paletteOf, PALETTES, type Palette } from "@/shared/palettes";
@@ -60,7 +61,7 @@ async function loadScene(alone: boolean, lying: boolean): Promise<Scene> {
 
 /** All of Sweden's national parks on one print: on a map, or one by one. */
 export function Parks() {
-  const { query, choose, motif, palette, number, trailOn, format, size, phone, parts, sizesFor } = usePicks({ standardNote: t("parks.standard") });
+  const { query, choose, motif, palette, day, night, number, trailOn, format, size, phone, parts, sizesFor } = usePicks({ standardNote: t("parks.standard") });
   const alone = query.get("visa") === "alla", lying = !phone && query.get("liggande") === "1", key = `${alone}-${lying}`;
   const loaded = useLoaded(key, () => loadScene(alone, lying)), glyphs = useLoaded("glyphs", loadGlyphs), scene = loaded.state === "ready" ? loaded.value : null;
   // One by one they can have several palettes, and say when one was there or something else.
@@ -70,28 +71,28 @@ export function Parks() {
   const chosen = useMemo(() => Object.fromEntries((query.get("park") ?? "").split(",").filter(Boolean).map((p) => { const [k, ...id] = p.split("."); return [k, id.join(".")]; })), [query]);
   // One that has been given a palette keeps it, whatever the others have.
   const own = !!list?.names.some((n) => chosen[slug(n)]), many = !!mix || own;
-  const palettes = useMemo(() => (list ? (mix ? dealt(list.pieces, mix, deal) : list.names.map(() => palette)).map((p, i) => (chosen[slug(list.names[i])] ? paletteOf(chosen[slug(list.names[i])]) : p)) : []), [list, mix, deal, chosen, palette]);
-  const wet = list?.names.map((n) => !seen || !!visits[n]?.trim()).join() ?? "", each = useMemo(() => palettes.map((p, i) => (wet.split(",")[i] === "true" ? p : unpainted(p))), [palettes, wet]);
+  const palettes = useMemo(() => (list ? (mix ? dealt(list.pieces, mix, deal) : list.names.map(() => day)).map((p, i) => (chosen[slug(list.names[i])] ? paletteOf(chosen[slug(list.names[i])]) : p)) : []), [list, mix, deal, chosen, day]);
+  const wet = list?.names.map((n) => !seen || !!visits[n]?.trim()).join() ?? "", each = useMemo(() => palettes.map((p, i) => (wet.split(",")[i] === "true" ? p : unpainted(p))).map((p) => (palette.night ? nightOf(p, palette.night.paper) : p)), [palettes, wet, palette]);
   const name = t("parks.title"), [words, setWord, , ownWords] = useWords("nationalparker", name, dated && been ? t("parks.been", { been, count: 31 }) : t("parks.under", { count: 31 })), [tab, setTab] = useState<"parks" | "list" | "colour" | "motif" | "text" | "size">("parks");
   // Here the names are what one is after, so they are there until taken away.
   const named = query.get("toppar") !== "0", colour = trailOn(palette), paper = lying ? { ...size, w: size.h, h: size.w } : size;
 
-  const wish: Wish | null = scene && { ground: scene.id, view: scene.view, motif, palette: palette.id, seed: number ?? PARKS_STANDARD, free: number !== null, page: scene.frame, ...(list && (many || seen) && { each: each.map((p, i) => [p.id, wet.split(",")[i] === "true"] as const) }) };
+  const wish: Wish | null = scene && { ground: scene.id, view: scene.view, motif, palette: palette.id, seed: number ?? PARKS_STANDARD, free: number !== null, night: palette.night?.paper, page: scene.frame, ...(list && (many || seen) && { each: each.map((p, i) => [p.id, wet.split(",")[i] === "true"] as const) }) };
   const { now, ground, busy, failed: spilled } = usePainting(wish, scene?.ground ?? null);
   // While another way to show them is being painted, the one before isn't drawn on.
   const fits = scene && ground === scene.id ? now : null;
-  const drawn = useMemo(() => (scene && fits ? scene.lines(palette, palette.bare && !many ? null : fits.dark, each) : null), [scene, fits, palette, many, each]);
+  const drawn = useMemo(() => (scene && fits ? scene.lines(palette, fits.dark, each) : null), [scene, fits, palette, each]);
   const parks = useMemo(() => scene?.parks(colour) ?? null, [scene, colour]);
   const kept = dated ? visits : texted ? texts : null, setKept = dated ? setVisit : setText;
   const rows = useMemo<Own | null>(() => (kept && list ? { texts: list.names.map((n) => kept[n] ?? ""), dates: dated } : null), [kept, list, dated]);
-  const names = useMemo(() => (named && scene && fits && glyphs.state === "ready" ? scene.names(glyphs.value, palette, palette.bare ? null : fits.painting, rows) : []), [named, scene, fits, glyphs, palette, rows]);
+  const names = useMemo(() => (named && scene && fits && glyphs.state === "ready" ? scene.names(glyphs.value, palette, palette.bare && !night ? null : fits.painting, rows) : []), [named, scene, fits, glyphs, palette, night, rows]);
   const note = many ? (number === null ? "Röse" : t("note.several", { motif: t(`motif.${motif}`), number })) : palette.bare || number === null ? t("note.standard", { palette: paletteName(palette) }) : t("note.own", { motif: t(`motif.${motif}`), number, palette: paletteName(palette) });
   const written = useMemo(() => (glyphs.state === "ready" && scene ? wording(glyphs.value, words, palette, note, CREDIT, scene.rows) : null), [glyphs, scene, words, palette, note]);
 
   const sizes = sizesFor([...names, ...(written ?? [])]);
   const make = async () => {
     const { painting } = await painted(wish!, scene!.ground, size.dots / 50), title = words.title.trim() || name;
-    return makeFile(format, { marks: [...drawn!, ...parks!, ...names, ...written!], painting, bare: many ? each.every((p) => p.bare) : !!palette.bare, size: paper, page: scene!.frame, title, name: `${title} ${many ? "" : paletteName(palette)} ${number ?? ""}` });
+    return makeFile(format, { marks: [...drawn!, ...parks!, ...names, ...written!], painting, bare: many ? each.every((p) => p.bare) : !!palette.bare, paper: palette.night?.paper, size: paper, page: scene!.frame, title, name: `${title} ${many ? "" : paletteName(palette)} ${number ?? ""}` });
   };
   const again = () => { if (spilled) location.reload(); if (glyphs.state === "failed") glyphs.again(); if (loaded.state === "failed") loaded.again(); };
 
@@ -104,7 +105,7 @@ export function Parks() {
   </>;
   const said = "px-1 text-[0.95rem] leading-snug text-muted-foreground", ring = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
   // Ours, and those of one's own that are on the print or were made last.
-  const mine = [...(mix ?? []), ...Object.values(chosen).map(paletteOf), palette, keptPalette()].filter((p): p is Palette => !!p && !isOurs(p.id)), choices = [...PALETTES, ...mine.filter((p, i) => mine.findIndex((o) => o.id === p.id) === i)];
+  const mine = [...(mix ?? []), ...Object.values(chosen).map(paletteOf), day, keptPalette()].filter((p): p is Palette => !!p && !isOurs(p.id)), choices = [...PALETTES, ...mine.filter((p, i) => mine.findIndex((o) => o.id === p.id) === i)];
   const had = useRef<readonly Palette[] | null>(null);
   const setMix = (next: readonly Palette[]) => choose({ farger: choices.filter((c) => next.some((n) => n.id === c.id)).map((c) => c.id).join(",") });
   const colours = !alone ? parts.colours : <>

@@ -12,6 +12,8 @@ export interface Palette {
   softInk: string;
   /** The wall around a print, in light and in dark mode. */
   wall: readonly [string, string];
+  /** Set in the dark mode of a background: what the paper is then, and what is drawn with where the paint is light. */
+  night?: { paper: string; pen: string };
 }
 export const PALETTES: readonly (Palette & { id: PaletteId })[] = [
   { id: "utter", paints: ["#e2d5c9", "#c3ab9f", "#9c8482", "#4d3d40"], trail: "#b4553f", ink: "#3a3033", softInk: "#75686a", wall: ["#e6ddd4", "#2b2526"] },

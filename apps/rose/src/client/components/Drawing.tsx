@@ -30,8 +30,8 @@ export function Drawing({ marks, page, className }: { marks: readonly Mark[]; pa
   return <canvas ref={ref} aria-hidden="true" className={cn("pointer-events-none absolute inset-0 size-full", className)} />;
 }
 
-/** The paint under the lines. White is left to the paper it lies on. */
-export function Paint({ painting, className }: { painting: Painting; className?: string }) {
+/** The paint under the lines. White is left to the paper it lies on; what is painted for the night has its paper with it. */
+export function Paint({ painting, night, className }: { painting: Painting; night?: boolean; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -40,5 +40,5 @@ export function Paint({ painting, className }: { painting: Painting; className?:
     canvas.height = painting.height;
     canvas.getContext("2d")?.putImageData(new ImageData(painting.data, painting.width, painting.height), 0, 0);
   }, [painting]);
-  return <canvas ref={ref} aria-hidden="true" className={cn("pointer-events-none absolute inset-0 size-full mix-blend-multiply", className)} />;
+  return <canvas ref={ref} aria-hidden="true" className={cn("pointer-events-none absolute inset-0 size-full", !night && "mix-blend-multiply", className)} />;
 }

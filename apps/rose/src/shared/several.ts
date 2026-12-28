@@ -41,14 +41,16 @@ export function moved(marks: readonly Mark[], { x, y, s }: Spot): Mark[] {
 }
 
 /** One painting of them all, `perCm` dots to a centimetre; each small one has been painted with `perCm * s`. */
-export function together(parts: readonly { painting: Painting; spot: Spot }[], perCm: number): Painting {
-  const width = Math.round(PAGE.w * perCm), height = Math.round(PAGE.h * perCm), data = new Uint8ClampedArray(width * height * 4).fill(255);
+export function together(parts: readonly { painting: Painting; spot: Spot }[], perCm: number, /** At night, when what is painted is laid on dark paper. */ paper?: string): Painting {
+  const width = Math.round(PAGE.w * perCm), height = Math.round(PAGE.h * perCm), data = new Uint8ClampedArray(width * height * 4).fill(255), under = paper ? [1, 3, 5].map((i) => parseInt(paper.slice(i, i + 2), 16)) : null;
+  if (under) for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) data[i + c] = under[c];
   for (const { painting: p, spot } of parts) {
     const left = Math.round((spot.x - MIDDLE[0] * spot.s) * perCm), top = Math.round((spot.y - MIDDLE[1] * spot.s) * perCm);
     for (let j = Math.max(0, -top); j < Math.min(p.height, height - top); j++) for (let i = Math.max(0, -left); i < Math.min(p.width, width - left); i++) {
       const from = (j * p.width + i) * 4, to = ((j + top) * width + i + left) * 4;
       // White paper stays white, and where two meet both show through.
-      for (let c = 0; c < 3; c++) if (p.data[from + c] !== 255) data[to + c] = (data[to + c] * p.data[from + c]) / 255;
+      if (under) for (let c = 0; c < 3; c++) data[to + c] += p.data[from + c] - under[c];
+      else for (let c = 0; c < 3; c++) if (p.data[from + c] !== 255) data[to + c] = (data[to + c] * p.data[from + c]) / 255;
     }
   }
   return { width, height, data };

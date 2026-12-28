@@ -29,7 +29,7 @@ const ring = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visib
 const LOOKS: Record<string, Look> = { stjarnor: "stars", solen: "sun", spar: "trails" }, EDGES: Record<string, SkyEdge> = { rak: "straight", tonad: "faded", splatter: "splatter" };
 const askedAs = <T extends string>(names: Record<string, T>, v: T) => Object.entries(names).find(([, is]) => is === v)?.[0] ?? null;
 /** Nothing is painted: the colour is a shape among the others. */
-const blank = (page: { w: number; h: number }): Painting => { const width = Math.round(page.w / 10), height = Math.round(page.h / 10); return { width, height, data: new Uint8ClampedArray(width * height * 4).fill(255) }; };
+const blank = (page: { w: number; h: number }, paper = "#ffffff"): Painting => { const width = Math.round(page.w / 10), height = Math.round(page.h / 10), dot = [...[1, 3, 5].map((i) => parseInt(paper.slice(i, i + 2), 16)), 255]; return { width, height, data: new Uint8ClampedArray(width * height * 4).map((_, i) => dot[i % 4]) }; };
 const signName = (id: SkyId) => t(`sign.${id}`), starName = (sign: Sign) => (sign.brightest === "Polaris" ? t("sky.polaris") : sign.brightest);
 
 export function SkyPage() {
@@ -44,16 +44,16 @@ export function SkyBefore() {
 type Tab = "sign" | "colour" | "size";
 /** A print of one, or of twelve. */
 function Studio({ id: which, sign }: { id: string; sign: Sign | null }) {
-  const { query, choose, number, format, size, phone, parts, sizesFor } = usePicks({ standardNote: t("sky.standard") }), navigate = useNavigate();
+  const { query, choose, number, format, size, phone, night, parts, sizesFor } = usePicks({ standardNote: t("sky.standard") }), navigate = useNavigate();
   const lying = !phone && query.get("liggande") === "1", page = phone ? SKY_PHONE : lying ? SKY_LYING : SKY_STANDING, paper = lying ? { ...size, w: size.h, h: size.w } : size;
   const asked = LOOKS[query.get("stil") ?? ""] ?? "drawn", look: Look = sign || asked === "stars" ? asked : "drawn", wanted = EDGES[query.get("kant") ?? ""] ?? "full", skied = !!sign && (look === "drawn" || look === "stars") && query.get("himmel") === "1", edgesOf = skied ? SKY_EDGES : EDGES_OF[look], edge = sign && edgesOf.includes(wanted) ? wanted : "full", figure = !!sign && isFigure(sign), group = GROUPS[which] ?? SIGNS;
-  const picked = groundOf(query.get("bakgrund")), { hex } = picked, painted = edge === "faded" || edge === "splatter", named = query.get("namn") !== "0";
+  const picked = groundOf(query.get("bakgrund")), painted = edge === "faded" || edge === "splatter", named = query.get("namn") !== "0";
   const name = sign ? signName(sign.id) : t(group === FIGURES ? "sky.all.figures" : "sky.all.signs"), [words, setWord, , ownWords] = useWords(`sky:${which}`, sign ? name : "", sign && look === "sun" && !figure ? t(`sign.${sign.id}.when`) : "", sign ? starName(sign) : ""), [tab, setTab] = useState<Tab | "text">("sign");
   const glyphs = useLoaded("glyphs", loadGlyphs), starry = look === "trails" || skied, stars = useLoaded(skied ? `sky-${which}` : starry ? "stars" : "no stars", async () => (skied ? (await loadAround())(which) : starry ? loadStars() : []));
 
-  const ground = useMemo(() => groundFor(hex, look, edge, page), [hex, look, edge, page]), at = useMemo(() => (sign ? placed(sign, look === "sun" ? page.mid : [page.mid[0] - (look === "trails" ? 1 : 0), page.mid[1]], roomOf(page, look, edge)) : null), [sign, look, edge, page]);
-  const wish = (perCm: number): Wash | null => (at && painted ? { hex, edge: edge as Wash["edge"], page, seed: number ?? STANDARD, perCm, keep: keepOf(at) } : null);
-  const key = JSON.stringify(painted ? [hex, edge, lying, phone, number, sign?.id] : [lying, phone]), [made, setMade] = useState<{ key: string; painting: Painting } | null>(null), [spilled, setSpilled] = useState(false);
+  const ground = useMemo(() => groundFor(picked.hex, look, edge, page, night), [picked.hex, look, edge, page, night]), at = useMemo(() => (sign ? placed(sign, look === "sun" ? page.mid : [page.mid[0] - (look === "trails" ? 1 : 0), page.mid[1]], roomOf(page, look, edge)) : null), [sign, look, edge, page]);
+  const wish = (perCm: number): Wash | null => (at && painted ? { hex: ground.hex, paper: ground.paper, edge: edge as Wash["edge"], page, seed: number ?? STANDARD, perCm, keep: keepOf(at) } : null);
+  const key = JSON.stringify(painted ? [ground.hex, edge, lying, phone, number, sign?.id] : [lying, phone]), [made, setMade] = useState<{ key: string; painting: Painting } | null>(null), [spilled, setSpilled] = useState(false);
   useEffect(() => {
     if (!painted) return;
     let here = true;
@@ -61,22 +61,22 @@ function Studio({ id: which, sign }: { id: string; sign: Sign | null }) {
     return () => { here = false; clearTimeout(soon); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` says all that is painted
   }, [key]);
-  const paint = useMemo(() => blank(page), [page]), painting = painted ? (made?.painting ?? null) : paint, busy = painted && made?.key !== key;
+  const paint = useMemo(() => blank(page, ground.paper), [page, ground.paper]), painting = painted ? (made?.painting ?? null) : paint, busy = painted && made?.key !== key;
 
   const drawn = useMemo((): Mark[] | null => {
     if (!at) return glyphs.state === "ready" ? boardOf(glyphs.value, page, ground.ink, look, named ? signName : null, !!(words.title + words.under + words.own).trim(), group) : null;
     if (stars.state !== "ready") return null;
     const big = look === "sun" ? 0.85 : edge === "full" ? 1 : 0.9;
     if (skied) return [...fieldOf(at, stars.value, page, edge, ground.ink), ...signMarks(standsOut(at), ground.ink, look, big * STANDS_OUT)];
-    return [...(look === "trails" ? trailsOf(at, stars.value, page, edge, ground.ink, strongOn(hex)) : []), ...signMarks(at, ground.ink, look, big)];
-  }, [at, glyphs, page, ground, look, named, words, stars, edge, hex, skied, group]);
+    return [...(look === "trails" ? trailsOf(at, stars.value, page, edge, ground.ink, strongOn(ground.hex)) : []), ...signMarks(at, ground.ink, look, big)];
+  }, [at, glyphs, page, ground, look, named, words, stars, edge, skied, group]);
   const written = useMemo(() => (glyphs.state === "ready" ? skyWords(glyphs.value, words, page, ground) : null), [glyphs, words, page, ground]);
   // The light around the print is that of its colour.
-  const palette = useMemo((): Palette => ({ ...PALETTES[0], wall: [mix(hex, "#ede5da", 0.8), mix(hex, "#1c1a1b", 0.75)] }), [hex]);
+  const palette = useMemo((): Palette => ({ ...PALETTES[0], wall: [mix(picked.hex, "#ede5da", 0.8), mix(picked.hex, "#1c1a1b", 0.75)], ...(ground.paper && { night: { paper: ground.paper, pen: ground.ink } }) }), [picked.hex, ground]);
 
   const make = async () => {
     const wet = wish(size.dots / 50), title = words.title.trim() || name;
-    return makeFile(format, { marks: [...ground.marks, ...drawn!, ...written!], painting: wet ? await washed(wet) : paint, bare: !wet, size: paper, page, title, name: title, bleed: ground.full && hex !== "#ffffff" ? 0.3 : 0 });
+    return makeFile(format, { marks: [...ground.marks, ...drawn!, ...written!], painting: wet ? await washed(wet) : paint, bare: !wet, paper: ground.paper, size: paper, page, title, name: title, bleed: ground.full && ground.hex !== "#ffffff" ? 0.3 : 0 });
   };
   const again = () => { if (spilled) location.reload(); if (glyphs.state === "failed") glyphs.again(); if (stars.state === "failed") stars.again(); };
 

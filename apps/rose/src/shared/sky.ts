@@ -2,6 +2,7 @@
 import { circle, polyline, rect, soft, type Box, type Mark, type Point } from "./draw";
 import { splatterCover, unevenAt, type Painting } from "./paint";
 import { contrast, light, mix, readable } from "./palettes";
+import { groundAt } from "./night";
 import type { Words } from "./print";
 import others from "./figures.json";
 import data from "./signs.json";
@@ -117,27 +118,35 @@ export function trailsOf(at: Placed, sky: readonly Star[], page: SkyPage, edge: 
 export const strongOn = (ground: string) => ["#b4582f", "#efb86a", "#f3d9b0", COAL].find((c) => contrast(c, ground) >= 3) ?? inkOn(ground);
 
 // ---------- the ground ----------
-export interface Ground { /** Drawn under everything. */ marks: Mark[]; /** What the sign is written with, and the words. */ ink: string; words: string; quiet: string; /** The colour goes all the way out. */ full: boolean }
+export interface Ground { /** Drawn under everything. */ marks: Mark[]; /** What the sign is written with, and the words. */ ink: string; words: string; quiet: string; /** The colour goes all the way out. */ full: boolean; /** The colour itself, and the paper around it when that is dark. */ hex: string; paper?: string }
 /** The colour, as shapes; what is faded or splattered is painted instead, by `wash`. */
-export function groundFor(hex: string, look: Look, edge: SkyEdge, page: SkyPage): Ground {
+export function groundFor(hex: string, look: Look, edge: SkyEdge, page: SkyPage, night = false): Ground {
+  if (night) return darkFor(hex, look, edge, page);
   const out = { x0: -2, y0: -2, x1: page.w + 2, y1: page.h + 2 }, all = (fill: string): Mark[] => (fill === "#ffffff" ? [] : [{ path: rect(out), fill }]), ink = inkOn(hex);
   if (look === "sun") {
     // A light sun needs a darker sky.
     const sky = light(hex) > 0.85 ? "#e6dac6" : mix(hex, CREAM, 0.86), words = readable(mix(hex, COAL, 0.7), 9);
-    return { marks: [...all(sky), { path: circle(page.mid[0], page.mid[1], sunSize(page)), fill: hex }], ink, words, quiet: mix(words, sky, 0.25), full: true };
+    return { marks: [...all(sky), { path: circle(page.mid[0], page.mid[1], sunSize(page)), fill: hex }], ink, words, quiet: mix(words, sky, 0.25), full: true, hex };
   }
-  if (edge === "full") return { marks: all(hex), ink, words: ink, quiet: ink, full: true };
+  if (edge === "full") return { marks: all(hex), ink, words: ink, quiet: ink, full: true, hex };
   const words = readable(mix(hex, COAL, 0.7), 9);
-  return { marks: edge === "straight" && hex !== "#ffffff" ? [{ path: rect(page.straight), fill: hex }] : [], ink, words, quiet: words, full: false };
+  return { marks: edge === "straight" && hex !== "#ffffff" ? [{ path: rect(page.straight), fill: hex }] : [], ink, words, quiet: words, full: false, hex };
+}
+/** The dark mode of a background: every colour in a deep shade of its own, and light stars. */
+function darkFor(asked: string, look: Look, edge: SkyEdge, page: SkyPage): Ground {
+  const { full, patch, paper } = groundAt(asked), whole = look !== "sun" && edge === "full", hex = whole ? full : patch, words = mix(asked, CREAM, 0.86), out = rect({ x0: -2, y0: -2, x1: page.w + 2, y1: page.h + 2 });
+  const marks: Mark[] = whole ? [{ path: out, fill: full }] : look === "sun" ? [{ path: out, fill: paper }, { path: circle(page.mid[0], page.mid[1], sunSize(page)), fill: patch }] : edge === "straight" ? [{ path: rect(page.straight), fill: patch }] : [];
+  return { marks, ink: whole ? words : mix(asked, CREAM, 0.92), words, quiet: words, full: whole || look === "sun", hex, paper: whole ? full : paper };
 }
 export const sunSize = (page: SkyPage) => Math.min(page.w, page.h) * 0.345;
 /** The room of a sign: what is left by the edge, or by the sun. */
 export const roomOf = (page: SkyPage, look: Look, edge: SkyEdge): Point => { if (look !== "sun") return edge === "full" ? page.full : page.less; const r = sunSize(page) * 0.62; return [r, r]; };
 
-export interface Wash { hex: string; edge: "faded" | "splatter"; page: SkyPage; seed: number; perCm: number; /** The lines of the sign, which always lie on colour. */ keep: readonly (readonly [Point, Point])[] }
+export interface Wash { hex: string; /** What it lands on, when that isn't white. */ paper?: string; edge: "faded" | "splatter"; page: SkyPage; seed: number; perCm: number; /** The lines of the sign, which always lie on colour. */ keep: readonly (readonly [Point, Point])[] }
 /** Colour that fades out into the paper, or lands where it wants to but always under the sign. */
-export function wash({ hex, edge, page, seed, perCm, keep }: Wash): Painting {
-  const width = Math.round(page.w * perCm), height = Math.round(page.h * perCm), data = new Uint8ClampedArray(width * height * 4).fill(255), rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+export function wash({ hex, edge, page, seed, perCm, keep, paper = "#ffffff" }: Wash): Painting {
+  const width = Math.round(page.w * perCm), height = Math.round(page.h * perCm), data = new Uint8ClampedArray(width * height * 4).fill(255), [rgb, under] = [hex, paper].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  if (paper !== "#ffffff") for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) data[i + c] = under[c];
   const { x0, y0, x1, y1 } = page.loose, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = x1 - x0, h = y1 - y0, wide = w / 40, high = h / 48, shift = (seed * 7.3) % 50, cover = edge === "splatter" ? splatterCover(seed) : null;
   const off = (x: number, y: number) => {
     let best = Infinity;
@@ -157,7 +166,7 @@ export function wash({ hex, edge, page, seed, perCm, keep }: Wash): Painting {
     }
     if (share <= 0) continue;
     const o = (j * width + i) * 4, cloth = unevenAt("weave", x, y) * 2.5;
-    for (let c = 0; c < 3; c++) data[o + c] = 255 + (rgb[c] + cloth - 255) * share;
+    for (let c = 0; c < 3; c++) data[o + c] = under[c] + (rgb[c] + cloth - under[c]) * share;
   }
   return { width, height, data };
 }

@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-28 · note · Röse: a dark mode for the backgrounds of a phone ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · note · Röse: constellations, with or without the sky around ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · note · Röse: a palette and a text for each park ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · note · Röse: seven things left from the sweep ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-28 · decision · Röse: the national parks as a checklist, in mixed palettes ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: Humla, and Grävling instead of Tvättbjörn ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: a kit of backgrounds ([log/2026-12.md](log/2026-12.md))
-- 2026-12-28 · decision · Röse: prints as the background of a phone ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
