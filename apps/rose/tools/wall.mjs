@@ -21,6 +21,7 @@ const PICTURES = {
   "farg-utter": [...splatter(), square, "lines"],
   "farg-isbjorn": [...splatter("isbjorn"), square, "lines"],
   "farg-padda": [...splatter("padda"), square, "lines"],
+  "farg-tvattbjorn": [...splatter("tvattbjorn"), square, "lines"],
   "farg-rav": [...splatter("rav"), square, "lines"],
 };
 

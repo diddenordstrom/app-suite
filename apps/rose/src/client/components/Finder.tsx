@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { findPlaces, PLACES, type Place } from "@/shared/places";
 import { factsOf } from "../format";
 import { t } from "../i18n";
@@ -43,7 +43,7 @@ export function Finder({ floating = false, before, className }: { floating?: boo
             </li>
           ))}
         </ul>
-      ) : <p role="status" className="float absolute inset-x-0 top-full z-30 mt-2 cut px-4 py-3.5">{t("search.none", { query: query.trim(), places: list })}</p>)}
+      ) : <p role="status" className="float absolute inset-x-0 top-full z-30 mt-2 cut px-4 py-3.5">{t("search.none", { query: query.trim(), places: list })} <Link to={`/egen?sok=${encodeURIComponent(query.trim())}`} className="inline-flex min-h-11 items-center font-semibold text-signature underline underline-offset-3">{t("search.world")}</Link></p>)}
     </div>
   );
 }

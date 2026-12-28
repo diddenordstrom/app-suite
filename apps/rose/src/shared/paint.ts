@@ -5,7 +5,7 @@
 import { blurred } from "./blur";
 import { heightAt, type Grid } from "./heights";
 import type { Palette } from "./palettes";
-import type { Place } from "./places";
+import type { View } from "./places";
 
 export type Motif = "height" | "splatter";
 const PAGE_W = 50, PAGE_H = 70;
@@ -129,8 +129,8 @@ function splatter(palette: Palette, seed: number): Coat[] {
 /** Heights on the page, evened out, and sinking towards the edges so that the shapes close by themselves. */
 export interface Shape { z: Float32Array; steep: Float32Array }
 const SW = PAGE_W * PER_CM + 1, SH = PAGE_H * PER_CM + 1;
-export function shapeOf(place: Place, grid: Grid): Shape {
-  const v = place.view, soft: Grid = { ...grid, z: blurred(grid.z, grid.nx, grid.ny, v.soft / grid.cell, v.soft / grid.cell, false) }, { cloud } = unevenness();
+export function shapeOf(v: View, grid: Grid): Shape {
+  const soft: Grid = { ...grid, z: blurred(grid.z, grid.nx, grid.ny, v.soft / grid.cell, v.soft / grid.cell, false) }, { cloud } = unevenness();
   const z = new Float32Array(SW * SH), steep = new Float32Array(SW * SH);
   for (let j = 0; j < SH; j++) {
     for (let i = 0; i < SW; i++) {
@@ -147,8 +147,8 @@ export function shapeOf(place: Place, grid: Grid): Shape {
   return { z, steep };
 }
 
-function height(place: Place, shape: Shape, palette: Palette, seed: number, free: boolean): Coat[] {
-  const roll = dice(seed), between = (a: number, b: number) => a + (b - a) * roll(), { weave } = unevenness(), levels = place.view.levels;
+function height(view: View, shape: Shape, palette: Palette, seed: number, free: boolean): Coat[] {
+  const roll = dice(seed), between = (a: number, b: number) => a + (b - a) * roll(), { weave } = unevenness(), levels = view.levels;
   const read = (f: Float32Array, x: number, y: number) => {
     const gx = Math.min(Math.max(x, 0), PAGE_W - 0.001) * PER_CM, gy = Math.min(Math.max(y, 0), PAGE_H - 0.001) * PER_CM;
     const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * SW + i;
@@ -170,7 +170,7 @@ function height(place: Place, shape: Shape, palette: Palette, seed: number, free
 }
 
 export interface Order {
-  place: Place;
+  view: View;
   motif: Motif;
   palette: Palette;
   seed: number;
@@ -181,7 +181,7 @@ export interface Painting { width: number; height: number; data: Uint8ClampedArr
 
 /** The painting on white, `perCm` dots to a centimetre on 50 × 70: red, green, blue and full cover for each dot. */
 export function paint(order: Order, shape: Shape, perCm: number): Painting {
-  const coats = order.motif === "splatter" ? splatter(order.palette, order.seed) : height(order.place, shape, order.palette, order.seed, order.free);
+  const coats = order.palette.bare ? [] : order.motif === "splatter" ? splatter(order.palette, order.seed) : height(order.view, shape, order.palette, order.seed, order.free);
   const width = Math.round(PAGE_W * perCm), high = Math.round(PAGE_H * perCm), data = new Uint8ClampedArray(width * high * 4).fill(255), c = new Float64Array(3);
   for (let j = 0; j < high; j++) {
     const y = (j + 0.5) / perCm;

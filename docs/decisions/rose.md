@@ -14,7 +14,7 @@ There are plenty of city maps for the wall. Röse does mountains and trails inst
 
 - **Paint, not a map in a frame.** The first version had black frames, wide capitals and coordinates, like most map posters. It was too hard, and too much like others. Paint with uneven edges, a serif in lower case and much empty paper took its place.
 - **Two motifs.** *Höjd* paints the mountain itself in three shapes, by height. *Splatter* lets the paint land where it wants, with the lines running through it. Passed over: ridges behind each other (one couldn't tell which mountain it was), dry brush strokes, a height profile as the motif.
-- **Four palettes named for animals:** Utter, Isbjörn, Padda, Räv. Each has four paints, a colour for the route and one for the wall around the print (`shared/palettes.ts`).
+- **Five palettes named for animals:** Utter, Isbjörn, Padda, Räv, and Tvättbjörn, which is black and white: no paint, only the lines, and so no motif or version to pick. Each of the others has four paints, a colour for the route and one for the wall around the print (`shared/palettes.ts`).
 - **The route** is whole, dashed or left out, in the palette's colour or another. Dashes without a colour of their own are dark on light paint and light on dark, as the height lines are.
 - **What can be pressed looks like dried paint:** corners that differ, a darker edge, plum instead of black. Colours come from tokens, and the wall behind a print follows its palette.
 
@@ -40,6 +40,19 @@ There are plenty of city maps for the wall. Röse does mountains and trails inst
 
 First a wall with ready-made prints, which says what this is without explaining, then the print in its own terrain, where it is changed. What is chosen stands in the address, so a print can be linked to. The words don't: they stay in the tab.
 
+## Places of one's own (an experiment)
+
+Any place in the world, found by name or coordinates, or one of eight whole ranges. It is marked as an experiment, since nobody has looked at the result.
+
+- **The browser fetches everything itself**, so our server does no work and keeps nothing: names from Nominatim (once for each search, never while typing), heights from Terrain Tiles, trails from Overpass with Waymarked Trails when it is too busy. The page says that they learn what is looked for.
+- **The settings are worked out from the heights** (`shared/auto.ts`): where each paint begins, how much is evened out and the metres between lines. It suits mountains and islands; on ground with less than 90 m between low and high the page suggests Splatter. The places on the wall keep their settings made by eye.
+- **Trails are looked for, not promised.** The page says so, and asks people to check that it is the way they went. First comes the one that goes most around the middle. From further out than 35 km across there are none.
+- **The crop** is moved by dragging the print, and made closer or wider with two buttons.
+
+## Seeing it large
+
+A tap on the print lifts it off the wall until it nearly fills the screen, with everything else in shade; a tap anywhere puts it back. It is painted anew, finer, while it rises. With reduced motion it only fades.
+
 ## Credits
 
 OpenStreetMap and Copernicus have to be named. A small line does it on every print, and the first page has the whole wording.
@@ -54,6 +67,6 @@ The PDF is free and needs no account or address. When it has been downloaded, an
 ## Open
 
 - **Sending the newsletter.** Nothing sends mail yet, so no address has been confirmed by its owner. The first letter should ask for that before anything else is sent.
-- **Any mountain.** Finding trails near a place and a good crop by itself, instead of places set by hand one at a time.
+- **Places of one's own:** a route from a GPX file; and names the map lacks (Sylarna is there only by its highest peak).
 - **A test print** on paper, above all of the thinnest lines at 21 × 30.
 - **The portfolio** doesn't list Röse yet.

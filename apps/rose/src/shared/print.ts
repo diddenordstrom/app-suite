@@ -15,7 +15,7 @@ export const CREDIT = "© OpenStreetMap contributors · Copernicus DEM";
 
 const LEFT = 5, RIGHT = 45;
 /** The words of a print, all in its lower margin; `note` is what stands across from the credit. */
-export function wording(glyphs: Glyphs, words: Words, palette: Palette, note: string): Mark[] {
+export function wording(glyphs: Glyphs, words: Words, palette: Palette, note: string, credit = CREDIT): Mark[] {
   const marks: Mark[] = [];
   const put = (text: string, style: TextStyle, y: number, anchor: "start" | "end", fill: string, room: number) => {
     const wide = textWidth(glyphs, text, style);
@@ -26,7 +26,7 @@ export function wording(glyphs: Glyphs, words: Words, palette: Palette, note: st
   put(words.title, { size: 3.2, face: "serif" }, 62.6, "start", palette.ink, RIGHT - LEFT);
   put(words.under, { size: 1.05, face: "sans" }, 64.9, "start", palette.softInk, share);
   put(words.own, { size: 1.25, face: "italic" }, 64.9, "end", palette.softInk, share);
-  put(CREDIT, { size: 0.46, face: "sans" }, 67.6, "start", palette.softInk, 24);
+  put(credit, { size: 0.46, face: "sans" }, 67.6, "start", palette.softInk, 24);
   put(note, { size: 0.46, face: "sans" }, 67.6, "end", palette.softInk, 14);
   return marks;
 }

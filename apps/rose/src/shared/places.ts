@@ -9,19 +9,20 @@ export type RouteId = keyof typeof data.routes;
 export interface Route { id: RouteId; slug: string; km: number; climb: number }
 
 /** How a place is laid out. Metres are from the place's origin; `scale` is metres on the ground for a centimetre on a 50 × 70 print. */
+export interface View {
+  x: number; y: number; scale: number;
+  /** Metres that the painted shapes and the lines are evened out over. */
+  soft: number; calm: number;
+  /** Where each painted shape begins, in metres above the sea, and how fast they close towards the edges. */
+  levels: readonly [number, number, number]; close: number;
+  /** Metres between lines; every fifth is heavier. */
+  step: number;
+}
 export interface Place {
   id: PlaceId;
   name: string;
   routes: Route[];
-  view: {
-    x: number; y: number; scale: number;
-    /** Metres that the painted shapes and the lines are evened out over. */
-    soft: number; calm: number;
-    /** Where each painted shape begins, in metres above the sea, and how fast they close towards the edges. */
-    levels: readonly [number, number, number]; close: number;
-    /** Metres between lines; every fifth is heavier. */
-    step: number;
-  };
+  view: View;
   /** The number of the standard splatter, picked by eye. */
   standard: number;
   /** What it can be found by, besides its name. */

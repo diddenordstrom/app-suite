@@ -4,7 +4,7 @@ import { circle, polyline, soft, type Mark, type Path, type Point } from "./draw
 import { contour, heightAt, type Grid } from "./heights";
 import { isDark, type Dark } from "./paint";
 import type { Palette, Way } from "./palettes";
-import type { Place } from "./places";
+import type { View } from "./places";
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const ON_DARK = "#f3ece4";
@@ -34,7 +34,7 @@ export const climbOf = (w: Walk) => w.z.reduce((sum, v, i) => sum + Math.max(0, 
 // ---------- the ground ----------
 export interface Level { points: Point[]; closed: boolean; heavy: boolean }
 /** The height lines within a page of `w` × `h` cm whose point `mid` is the middle of the view. */
-export function levels(grid: Grid, view: Place["view"], page: { w: number; h: number }, mid: Point, step: number): Level[] {
+export function levels(grid: Grid, view: View, page: { w: number; h: number }, mid: Point, step: number): Level[] {
   const s = view.scale, window = { x0: view.x - mid[0] * s, x1: view.x + (page.w - mid[0]) * s, y0: view.y - (page.h - mid[1]) * s, y1: view.y + mid[1] * s };
   const calm: Grid = { ...grid, z: blurred(grid.z, grid.nx, grid.ny, view.calm / grid.cell, view.calm / grid.cell, false) };
   let low = Infinity, high = -Infinity;
@@ -84,13 +84,13 @@ export function fading(x: number, y: number): number {
 
 /** The middle of the picture on a page. */
 export const MIDDLE: Point = [25, 28];
-export const onPage = (place: Place, points: readonly Point[]): Point[] => points.map(([x, y]) => [MIDDLE[0] + (x - place.view.x) / place.view.scale, MIDDLE[1] - (y - place.view.y) / place.view.scale]);
+export const onPage = (view: View, points: readonly Point[]): Point[] => points.map(([x, y]) => [MIDDLE[0] + (x - view.x) / view.scale, MIDDLE[1] - (y - view.y) / view.scale]);
 
 /** The route in its colour, or as dashes that are ink on light paint and light on dark. */
-export function trailMarks(points: readonly Point[], way: Way, colour: string, palette: Palette, dark: Dark | null): Mark[] {
+export function trailMarks(points: readonly Point[], way: Way, colour: string, palette: Palette, dark: Dark | null, dot = true): Mark[] {
   if (way === "none" || points.length < 2) return [];
   const [ex, ey] = points[points.length - 1];
-  if (way === "line") return [{ path: polyline(points), stroke: colour, width: 0.12 }, { path: circle(ex, ey, 0.17), fill: colour }];
+  if (way === "line") return [{ path: polyline(points), stroke: colour, width: 0.12 }, ...(dot ? [{ path: circle(ex, ey, 0.17), fill: colour }] : [])];
   // With a colour chosen the dashes keep it; without one they are ink that can be seen everywhere.
   const tone = (x: number, y: number) => (colour === palette.trail ? (dark && isDark(dark, x, y) ? ON_DARK : palette.ink) : colour);
   const DASH = 0.19, GAP = 0.33, paths = new Map<string, Path>();
@@ -121,7 +121,7 @@ export function trailMarks(points: readonly Point[], way: Way, colour: string, p
     piece.push([tx, ty]);
   }
   end();
-  return [...[...paths].map(([stroke, path]) => ({ path, stroke, width: 0.125 })), { path: circle(ex, ey, 0.17), fill: tone(ex, ey) }];
+  return [...[...paths].map(([stroke, path]) => ({ path, stroke, width: 0.125 })), ...(dot ? [{ path: circle(ex, ey, 0.17), fill: tone(ex, ey) }] : [])];
 }
 
 /** Borders as small dots, fainter towards the edges like the lines of the ground. */
@@ -146,4 +146,5 @@ export function borderMarks(borders: readonly (readonly Point[])[], ink: string,
 
 /** The ground around a print, in the scale of its map; the middle of the picture is 80 cm in and 50 cm down. */
 export const LAND = { w: 160, h: 100 };
-export const land = (place: Place, grid: Grid): Mark[] => groundMarks(levels(grid, { ...place.view, calm: grid.cell }, LAND, [80, 50], place.view.step * 2), "#000000", () => 1, null, 1, 0.055);
+export const LAND_MIDDLE: Point = [80, 50];
+export const land = (view: View, grid: Grid): Mark[] => groundMarks(levels(grid, { ...view, calm: grid.cell }, LAND, LAND_MIDDLE, view.step * 2), "#000000", () => 1, null, 1, 0.055);
