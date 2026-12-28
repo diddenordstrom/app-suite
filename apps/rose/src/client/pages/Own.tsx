@@ -17,6 +17,20 @@ export const Experiment = () => <span className="inline-flex shrink-0 items-cent
 const address = (p: { name: string; where: string; lat: number; lon: number; scale: number }) => `/egen?${new URLSearchParams({ namn: p.name, om: p.where, lat: p.lat.toFixed(5), lon: p.lon.toFixed(5), skala: String(Math.round(p.scale)) })}`;
 const within = (v: string | null, low: number, high: number) => { const n = v === null || v === "" ? NaN : Number(v); return Number.isFinite(n) && n >= low && n <= high ? n : null; };
 
+const Ranges = ({ className }: { className: string }) => (
+  <ul className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${className}`}>{RANGES.map((r) => (
+        <li key={r.id}><Link to={address({ name: t(`range.${r.id}`), where: t(`range.${r.id}.in`), lat: r.lat, lon: r.lon, scale: r.scale })} className={`rim flex h-full flex-col justify-center px-5 py-4 ${ring}`}><span className="font-display text-[1.35rem] leading-tight font-medium">{t(`range.${r.id}`)}</span><span className="text-[0.95rem] leading-snug text-muted-foreground">{t(`range.${r.id}.in`)}</span></Link></li>
+      ))}</ul>
+);
+/** On the first page. */
+export const RangesWall = ({ heading }: { heading: string }) => (
+  <section className="px-5 pt-16 sm:px-10 sm:pt-24">
+    <h2 className={heading}>{t("ranges.wall")}</h2>
+    <p className="mt-5 max-w-[62ch] text-lg leading-relaxed">{t("ranges.wallBody")}</p>
+    <Ranges className="mt-7" />
+  </section>
+);
+
 export function Own() {
   const [query] = useSearchParams();
   const lat = within(query.get("lat"), -80, 80), lon = within(query.get("lon"), -180, 180), scale = within(query.get("skala"), SCALES.least, SCALES.most), name = (query.get("namn") ?? "").slice(0, 60);
@@ -54,9 +68,7 @@ function Choose({ first }: { first: string }) {
         )}
       </div>
       <h2 className="mt-12 font-display text-[2rem] leading-tight font-medium tracking-tight">{t("own.ranges")}</h2>
-      <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">{RANGES.map((r) => (
-        <li key={r.id}><Link to={address({ name: t(`range.${r.id}`), where: t(`range.${r.id}.in`), lat: r.lat, lon: r.lon, scale: r.scale })} className={`rim flex h-full flex-col justify-center px-5 py-4 ${ring}`}><span className="font-display text-[1.35rem] leading-tight font-medium">{t(`range.${r.id}`)}</span><span className="text-[0.95rem] leading-snug text-muted-foreground">{t(`range.${r.id}.in`)}</span></Link></li>
-      ))}</ul>
+      <Ranges className="mt-5" />
       <p className="mt-10 max-w-[46rem] leading-relaxed text-muted-foreground">{t("own.about")}</p>
     </main>
   );

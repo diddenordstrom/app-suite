@@ -50,6 +50,8 @@ Every print can also be the background of a phone: *Mobil* among the sizes, a JP
 
 First a wall with ready-made prints, which says what this is without explaining, then the print in its own terrain, where it is changed. What is chosen stands in the address, so a print can be linked to. The words don't: they stay in the tab.
 
+The first page goes from the mountains and outwards: mountains and trails, several on one print, whole ranges, national parks, a place of one's own, photos, star signs, and last the backgrounds for a phone, which are made of all the others. How it works and the questions come after.
+
 ## Places of one's own (an experiment)
 
 Any place in the world, found by name or coordinates, or one of eight whole ranges. It is marked as an experiment, since nobody has looked at the result.
