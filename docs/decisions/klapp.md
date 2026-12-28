@@ -10,7 +10,7 @@ updated: 2026-12-28
 
 One person (the *tomte*) writes down who takes part, the app draws, and each of the others (*nissar*) gets a link that shows whom they give to and what that person wishes for. It is for families and groups of friends, so the oldest one in the family must manage it on a phone zoomed to 200 %.
 
-The app is called **Klapp** (`apps/klapp`, `ghcr.io/<owner>/klapp`), short and Swedish like the others ([app-names.md](app-names.md)). "Julklappsleken" is also a well-known game with dice, so it was passed over. The address is `tomten.<domain>`, since that is who the link is from. The screens were drawn as clickable mocks first.
+The app is called **Klapp** (`apps/klapp`, `ghcr.io/<owner>/klapp`, `klapp.<domain>`), short and Swedish like the others ([app-names.md](app-names.md)). "Julklappsleken" is also a well-known game with dice, so it was passed over. The screens were drawn as clickable mocks first.
 
 ## Links instead of accounts
 
@@ -71,7 +71,7 @@ The draw is never redone. The app repairs it with as few new slips as possible.
 
 ## What is stored
 
-Names, wishes, rules, the draw, who has bought and for whom, the date and the highest price. No mail addresses or phone numbers. Everything is deleted 30 days after the date, or 60 days after the draw when no date is given. Pages are kept out of search engines.
+Names, wishes, rules, the draw, who has bought and for whom, the date and the highest price. No mail addresses or phone numbers. Everything is deleted 30 days after the date, or 60 days after the draw when no date is given; the nightly backups keep a copy for two weeks more. Pages are kept out of search engines.
 
 Everything stored about a draw is gone after that, so next year starts from nothing. Starting from last year's names and avoiding the same pairs was passed over for now.
 

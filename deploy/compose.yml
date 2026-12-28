@@ -205,6 +205,16 @@ services:
     environment:
       COFFEE_URL: ${ROSE_COFFEE_URL:-} # empty: nobody is asked for a coffee
 
+  klapp:
+    <<: *app
+    image: ghcr.io/diddenordstrom/klapp:latest
+    container_name: klapp # no sign-in or secrets: whoever has a link may use it
+    volumes: ["${DATA_DIR}/klapp:/data"] # app.db; a draw is deleted a month after the gifts are exchanged
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.klapp.rule: Host(`klapp.${DOMAIN}`)
+      traefik.http.services.klapp.loadbalancer.server.port: "3000"
+
   # Swedish speech to text for Notis (services/transcribe). About 0.8 GB while it writes down a memo and next to
   # nothing in between. The limit makes it, and not another app, the one that stops if the memory runs out.
   transcribe:

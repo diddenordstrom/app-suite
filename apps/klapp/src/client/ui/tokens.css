@@ -1,0 +1,20 @@
+/*
+ * Klapp: Skymning's paper with ink for what can be pressed, and one colour, the red of a gift tag. Read by people of
+ * 82 on a phone at 200 %, so contrast is high and borders are ink. Text pairs are AA (4.5:1) in both modes.
+ */
+@import "@homelab/ui/skymning.css";
+
+:root {
+  --primary: light-dark(#2b2536, #f2edf9);
+  --primary-foreground: light-dark(#fbf7f2, #16121f);
+  --signature: light-dark(#b3202e, #f5969c);
+  --signature-soft: light-dark(#fbdfe0, #4e2229);
+  --signature-foreground: light-dark(#8c1a24, #ffc9cc);
+  --ring: var(--signature);
+  /* A closed slip. The same in both modes: it is a thing, not a theme. */
+  --slip: #b3202e;
+  --slip-foreground: #ffffff;
+  --slip-ink: light-dark(#2b2536, #f2edf9);
+  --paper-glow: none;
+  --paper-grain: 0;
+}

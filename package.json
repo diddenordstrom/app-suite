@@ -17,6 +17,7 @@
     "dev:notis": "npm run dev -w apps/notis",
     "dev:recept": "npm run dev -w apps/recept",
     "dev:rose": "npm run dev -w apps/rose",
+    "dev:klapp": "npm run dev -w apps/klapp",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "npm test --workspaces --if-present",
