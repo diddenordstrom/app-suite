@@ -4,6 +4,7 @@ import { Own } from "./pages/Own";
 import { Several } from "./pages/Several";
 import { Parks, PARKS } from "./pages/Parks";
 import { PhotoPage, Photos } from "./pages/Photo";
+import { Signs, SKY, SkyPage } from "./pages/Sky";
 import { StudioPage } from "./pages/Studio";
 import { Wall } from "./pages/Wall";
 
@@ -16,6 +17,8 @@ const router = createBrowserRouter([
       { path: "/egen", element: <Own /> },
       { path: "/flera", element: <Several /> },
       { path: PARKS, element: <Parks /> },
+      { path: SKY, element: <Signs /> },
+      { path: `${SKY}/:sign`, element: <SkyPage /> },
       { path: "/foto", element: <Photos /> },
       { path: "/foto/:id", element: <PhotoPage /> },
       { path: "/:place", element: <StudioPage /> },

@@ -119,9 +119,9 @@ export const bordersOf = (id: PlaceId) => ((data.borders as Record<string, unkno
 export const routePoints = (id: RouteId) => data.routes[id] as unknown as Point[];
 
 /** What the print of all national parks can be found by. */
-const PARKS_WORDS = "sveriges alla nationalparker national parks of sweden karta";
+export const PARKS_WORDS = "sveriges alla nationalparker national parks of sweden karta";
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ø/g, "o");
-export const findsParks = (query: string) => { const words = plain(query).split(/\s+/).filter(Boolean); return words.length > 0 && words.every((w) => PARKS_WORDS.includes(w)); };
+export const matches = (text: string, query: string) => { const words = plain(query).split(/\s+/).filter(Boolean), all = plain(text); return words.length > 0 && words.every((w) => all.includes(w)); };
 /** Every word has to be there, with or without its dots and rings. Parts of a trail come last, and only when something is looked for. */
 export function findPlaces(query: string): Place[] {
   const words = plain(query).split(/\s+/).filter(Boolean);

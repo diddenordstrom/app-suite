@@ -10,10 +10,10 @@ function read(id: string): Partial<Words> {
 }
 
 /** The words on a print: `title` and `under` until something else is written. They stay in this tab and never leave the browser. */
-export function useWords(id: string, title: string, under: string) {
+export function useWords(id: string, title: string, under: string, right = "") {
   const [own, setOwn] = useState(() => read(id));
   useEffect(() => { try { sessionStorage.setItem(key(id), JSON.stringify(own)); } catch { /* no storage: they last as long as the page */ } }, [id, own]);
-  const words = useMemo<Words>(() => ({ title, under, own: "", ...own }), [title, under, own]);
+  const words = useMemo<Words>(() => ({ title, under, own: right, ...own }), [title, under, right, own]);
   return [words, (k: keyof Words, v: string) => setOwn((w) => ({ ...w, [k]: v })), /** Back to what it says by itself. */ (k: keyof Words) => setOwn((w) => Object.fromEntries(Object.entries(w).filter(([o]) => o !== k)))] as const;
 }
 

@@ -7,7 +7,7 @@ import { ink } from "./ink";
 
 export interface MadeFile { url: string; name: string }
 type Size = { id: (typeof SIZES)[number]["id"]; w: number; h: number };
-export interface Print { marks: readonly Mark[]; painting: Painting; /** Nothing is painted, so there is no picture to put under the lines. */ bare: boolean; size: Size; title: string; name: string; /** What it is laid out on, when that isn't an upright 50 × 70. */ page?: { w: number; h: number } }
+export interface Print { marks: readonly Mark[]; painting: Painting; /** Nothing is painted, so there is no picture to put under the lines. */ bare: boolean; size: Size; title: string; name: string; /** What it is laid out on, when that isn't an upright 50 × 70. */ page?: { w: number; h: number }; /** Colour all the way out: the PDF has a little more of it than the page, in centimetres. */ bleed?: number }
 
 const slug = (s: string) => s.toLowerCase().replace(/ø/g, "o").replace(/æ/g, "ae").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tavla";
 
@@ -74,10 +74,10 @@ async function tiff(print: Print, picture: HTMLCanvasElement): Promise<Blob> {
   return new Blob(parts, { type: "image/tiff" });
 }
 
-async function pdf({ marks, painting, size, title, page = PAGE }: Print, picture: HTMLCanvasElement): Promise<Blob> {
-  const jpeg = await jpegOf(picture, 0.93), content = pdfContent(marks, page, size, true);
+async function pdf({ marks, painting, size, title, bare, bleed, page = PAGE }: Print, picture: HTMLCanvasElement): Promise<Blob> {
+  const jpeg = bare ? null : await jpegOf(picture, 0.93), content = pdfContent(marks, page, size, !bare);
   const packed = new Uint8Array(await new Response(new Blob([content]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
-  return new Blob([pdfFile(packed, size, `${title} – Röse`, alphas(marks), { data: jpeg, width: painting.width, height: painting.height }) as BlobPart], { type: "application/pdf" });
+  return new Blob([pdfFile(packed, size, `${title} – Röse`, alphas(marks), jpeg && { data: jpeg, width: painting.width, height: painting.height }, bleed) as BlobPart], { type: "application/pdf" });
 }
 
 async function svg({ marks, size, title, bare, page = PAGE }: Print, picture: HTMLCanvasElement): Promise<Blob> {

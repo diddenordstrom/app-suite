@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { readGrid, type Grid, type GridInfo } from "@/shared/heights";
 import { readAlone, type Alone, type Country } from "@/shared/parks";
 import { grids, type PlaceId } from "@/shared/places";
+import type { Star } from "@/shared/sky";
 import type { Glyphs } from "@/shared/text";
 
 /** Fetched once and kept; one that failed is fetched again the next time. */
@@ -27,6 +28,8 @@ export const loadCountry = () => once("country", async () => {
   const country = (await (await get("/places/nationalparker.json")).json()) as Country;
   return { ...country, heights: { ...(await unpacked("nationalparker", country.grid)), outline: country.outline } };
 });
+/** The stars that can be seen without a telescope, the brightest first. */
+export const loadStars = () => once("stars", async () => (await (await get("/places/stars.json")).json()) as Star[]);
 /** The same parks one by one. */
 export const loadAlone = () => once("alone", async () => {
   const parks = (await (await get("/places/nationalparker-alla.json")).json()) as Alone[];

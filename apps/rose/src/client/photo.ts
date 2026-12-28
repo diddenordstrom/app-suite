@@ -1,5 +1,6 @@
 import type { Painting } from "@/shared/paint";
 import { boxOf, type Box, type Work } from "@/shared/photo";
+import type { Wash } from "@/shared/sky";
 import type { PhotoAnswer, PhotoAsk } from "./photo.worker";
 
 /** More than a 70 × 100 can show, and as much as an older phone's canvas holds. */
@@ -32,6 +33,11 @@ export async function developed(photo: ImageBitmap, cut: Box, work: Work): Promi
   c.drawImage(photo, cut.x, cut.y, cut.w, cut.h, 0, 0, width, height);
   const { data } = c.getImageData(0, 0, width, height);
   canvas.width = canvas.height = 0;
+  return sent((id) => ({ id, cut: { width, height, data: data as Painting["data"] }, work }), [data.buffer]);
+}
+/** Colour on paper, faded or splattered. */
+export const washed = (wash: Wash) => sent((id) => ({ id, wash }));
+function sent(ask: (id: number) => PhotoAsk, transfer: Transferable[] = []): Promise<Painting> {
   if (!worker) {
     worker = new Worker(new URL("./photo.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = ({ data: got }: MessageEvent<PhotoAnswer>) => {
@@ -41,6 +47,6 @@ export async function developed(photo: ImageBitmap, cut: Box, work: Work): Promi
     };
     worker.onerror = (e) => { for (const w of waiting.values()) w.fail(new Error(e.message)); waiting.clear(); worker?.terminate(); worker = null; };
   }
-  const ask: PhotoAsk = { id: ++last, cut: { width, height, data: data as Painting["data"] }, work };
-  return new Promise((done, fail) => { waiting.set(ask.id, { done, fail }); worker!.postMessage(ask, [data.buffer]); });
+  const id = ++last;
+  return new Promise((done, fail) => { waiting.set(id, { done, fail }); worker!.postMessage(ask(id), transfer); });
 }

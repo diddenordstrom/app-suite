@@ -6,6 +6,7 @@ import { Beta } from "../components/Beta";
 import { factsFor, Finder } from "../components/Finder";
 import { LANGS, lang, setLang, t, type Lang } from "../i18n";
 import { Experiment } from "./Own";
+import { SkyWall } from "./Sky";
 import { Questions } from "../components/Questions";
 import { ParksWall } from "./Parks";
 import { Hanging, Pick } from "./Photo";
@@ -53,6 +54,7 @@ export function Wall() {
         <p className="mx-auto max-w-[44rem] px-5 pt-7 text-center text-lg leading-snug text-balance"><Beta className="mr-2 align-[0.1em]" />{t("beta.wall")}</p>
 
         <ParksWall heading={heading} ring={ring} />
+        <SkyWall heading={heading} ring={ring} />
 
         <section className="grid items-center gap-x-16 gap-y-7 px-5 pt-16 sm:px-10 sm:pt-24 lg:grid-cols-[1fr_1.2fr]">
           <Link to={WHOLE} aria-label={t("several.whole")} className={`order-last mx-auto block w-full max-w-[21rem] rounded-sm lg:order-none ${ring}`}><span className="oak block transition-transform duration-300 motion-safe:hover:-translate-y-1.5"><img src={`/wall/flera.webp${TAKE}`} alt="" width={700} height={980} loading="lazy" className="block h-auto w-full bg-[#fbf9f5]" /></span></Link>
@@ -103,6 +105,14 @@ export function Wall() {
           <div>
             <p className="max-w-[62ch] text-lg leading-relaxed">{t("wall.ownBody")}</p>
             <Link to={`/kebnekaise?motiv=splatter&nr=${number}`} className="dab mt-6 inline-flex min-h-14 items-center px-8 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring">{t("wall.ownButton")}</Link>
+          </div>
+        </section>
+
+        <section className="grid gap-x-16 gap-y-5 px-5 pt-16 sm:px-10 sm:pt-24 lg:grid-cols-[1fr_1.2fr]">
+          <h2 className={heading}>{t("made.title")}</h2>
+          <div className="max-w-[62ch] text-lg leading-relaxed">
+            <p>{t("made.body")}</p>
+            <dl className="mt-6 grid gap-x-8 gap-y-3 sm:grid-cols-[auto_1fr]">{(["ground", "ways", "stars"] as const).map((k) => <div key={k} className="contents"><dt className="font-semibold max-sm:-mb-3">{t(`made.${k}`)}</dt><dd className="text-muted-foreground">{t(`made.${k}.from`)}</dd></div>)}</dl>
           </div>
         </section>
 
