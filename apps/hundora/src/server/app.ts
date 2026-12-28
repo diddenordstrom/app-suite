@@ -2,15 +2,19 @@ import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { createAuth } from "@homelab/server-kit";
+import { createCatalogue, noCatalogue, type Catalogue } from "./catalogue";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import { sessions, users } from "./db/schema";
 import { ApiError } from "./http";
 import { viewerMiddleware, type AppEnv } from "./viewer";
 import { accountRoutes } from "./routes/account";
+import { bookRoutes } from "./routes/books";
 import { clubRoutes } from "./routes/clubs";
+import { readingRoutes } from "./routes/reading";
 
-export function createApp(db: Db, config: Config) {
+/** A demo calls no catalogue: it only finds the books it came with. */
+export function createApp(db: Db, config: Config, catalogue: Catalogue = config.authMode === "demo" ? noCatalogue : createCatalogue()) {
   const app = new Hono();
   const api = new Hono<AppEnv>();
 
@@ -29,6 +33,9 @@ export function createApp(db: Db, config: Config) {
   api.use("*", viewerMiddleware(db, config, auth));
   api.route("/", accountRoutes(db, config, () => 0));
   api.route("/clubs", clubRoutes(db, config));
+
+  api.route("/books", bookRoutes(db, catalogue));
+  api.route("/", readingRoutes(db));
 
   app.route("/api", api);
   return app;

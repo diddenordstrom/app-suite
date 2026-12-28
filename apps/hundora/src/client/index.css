@@ -26,14 +26,18 @@
 body { font-size: 1rem; line-height: 1.45; overflow-wrap: break-word; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
-:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
-h1:focus, main:focus { outline: none; }
+@layer base {
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+  main:focus { outline: none; }
+}
 
 @layer components {
 /* A block of colour: takes its ground and ink from a tone-* utility. */
 .block-tone { background: var(--tone); color: var(--tone-ink); --ring: var(--tone-ink); }
 
 .display { font-weight: 700; letter-spacing: -0.05em; line-height: 0.95; text-wrap: balance; hyphens: auto; overflow-wrap: anywhere; }
+/* The first line of a heading beside a folded corner stops before it. */
+.beside-fold::before { content: ""; float: right; width: 4rem; height: 0.4em; }
 .heading { font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; font-size: 1.875rem; text-wrap: balance; }
 .subheading { font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; font-size: 1.375rem; }
 
@@ -41,7 +45,7 @@ h1:focus, main:focus { outline: none; }
 .pill {
   display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; min-height: 3.5rem; padding: 0.5rem 1.25rem;
   border-radius: 1.75rem; border: 2px solid transparent; font-weight: 700; font-size: 1.125rem; line-height: 1.15;
-  background: var(--tone-ink); color: var(--tone);
+  background: var(--tone-ink); color: var(--tone-on);
 }
 .pill:disabled { opacity: 0.55; cursor: default; }
 .pill-orange { background: var(--orange); color: var(--dark); }
@@ -53,7 +57,8 @@ h1:focus, main:focus { outline: none; }
 .chip[aria-pressed="true"] { background: var(--orange); border-color: var(--orange); color: var(--dark); }
 /* The size is a variable: the shared stylesheet sets one on every field on a phone, and only !important gets past it. */
 .field { font-size: var(--field, 1.125rem) !important; width: 100%; border: 0; background: transparent; color: inherit; font-weight: 700; letter-spacing: -0.03em; line-height: 1.12; padding: 0; }
-.field:focus-visible { outline: none; }
+.field:focus-visible { outline: none; background: linear-gradient(currentColor, currentColor) bottom / 100% 2px no-repeat; }
+.field::-webkit-search-cancel-button { appearance: none; }
 .field::placeholder { color: inherit; opacity: 0.7; }
 textarea.field { resize: none; display: block; }
 /* A field with a box of its own, for the plain forms. */

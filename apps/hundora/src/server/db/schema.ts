@@ -42,6 +42,8 @@ export const books = sqliteTable("books", {
   year: integer("year"),
   language: text("language"),
   source: text("source", { enum: ["libris", "openlibrary", "manual"] }).notNull(),
+  /** Open Library's work ("OL1265023W"), where more covers are found. */
+  work: text("work"),
   /** Unknown until a reader fills it in; without it, positions are percent. */
   chapters: integer("chapters"),
   addedBy: integer("added_by").references(() => readers.id, { onDelete: "set null" }),
@@ -53,6 +55,8 @@ export const covers = sqliteTable("covers", {
   bookId: integer("book_id").primaryKey().references(() => books.id, { onDelete: "cascade" }),
   type: text("type").notNull(),
   data: blob("data", { mode: "buffer" }).notNull(),
+  /** When it was put there: in the picture's address, so that a changed cover isn't taken from a cache. */
+  setAt: integer("set_at").notNull(),
 });
 
 export const READING_STATUS = ["want", "reading", "finished", "given_up"] as const;

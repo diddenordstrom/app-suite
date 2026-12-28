@@ -14,6 +14,7 @@ CREATE TABLE `books` (
 	`year` integer,
 	`language` text,
 	`source` text NOT NULL,
+	`work` text,
 	`chapters` integer,
 	`added_by` integer,
 	`created_at` integer NOT NULL,
@@ -34,6 +35,7 @@ CREATE TABLE `covers` (
 	`book_id` integer PRIMARY KEY NOT NULL,
 	`type` text NOT NULL,
 	`data` blob NOT NULL,
+	`set_at` integer NOT NULL,
 	FOREIGN KEY (`book_id`) REFERENCES `books`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint

@@ -6,7 +6,7 @@ import { drawing, wrapTitle } from "./cover";
 /** The book's picture, or one drawn from its title in the app's own colours when there is none. */
 export function Cover({ book, className }: { book: Pick<BookBrief, "id" | "title" | "cover">; className?: string }) {
   const box = cn("block aspect-[2/3] shrink-0 rounded-[2px_5px_5px_2px]", className);
-  if (book.cover) return <img src={`/api/books/${book.id}/cover`} alt={t("book.cover", { title: book.title })} loading="lazy" className={cn(box, "bg-empty object-cover")} />;
+  if (book.cover !== null) return <img src={`/api/books/${book.id}/cover?v=${book.cover}`} alt={t("book.cover", { title: book.title })} loading="lazy" className={cn(box, "bg-empty object-cover")} />;
   return <DrawnCover title={book.title} className={box} />;
 }
 

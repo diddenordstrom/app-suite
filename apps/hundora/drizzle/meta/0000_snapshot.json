@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7593e927-b4a6-4654-aec0-7aa2a1f71662",
+  "id": "7fb4db21-2b56-4fd7-b5ea-df6dc8662cfe",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "attendance": {
@@ -113,6 +113,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "work": {
+          "name": "work",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "chapters": {
@@ -238,6 +245,13 @@
         "data": {
           "name": "data",
           "type": "blob",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "set_at": {
+          "name": "set_at",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false

@@ -13,9 +13,9 @@ export type BookRow = typeof books.$inferSelect;
 export function briefs(db: Db, ids: Iterable<number>): Map<number, BookBrief> {
   const list = [...new Set(ids)];
   if (!list.length) return new Map();
-  const withCover = new Set(db.select({ id: covers.bookId }).from(covers).where(inArray(covers.bookId, list)).all().map((c) => c.id));
+  const pictures = new Map(db.select({ id: covers.bookId, setAt: covers.setAt }).from(covers).where(inArray(covers.bookId, list)).all().map((c) => [c.id, c.setAt]));
   return new Map(db.select().from(books).where(inArray(books.id, list)).all().map((b) => [b.id, {
-    id: b.id, title: b.title, author: b.author, year: b.year, chapters: b.chapters, cover: withCover.has(b.id),
+    id: b.id, title: b.title, author: b.author, year: b.year, chapters: b.chapters, cover: pictures.get(b.id) ?? null,
   }]));
 }
 

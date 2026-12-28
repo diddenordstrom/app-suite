@@ -18,7 +18,7 @@ export function ClubPage() {
       <section className="tone-green block-tone relative flex flex-col gap-4 px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-6">
         <Fold size={84} />
         <Back />
-        <h1 lang="sv" className="display pr-12" style={{ fontSize: titleSize(club.name, 54) }}>{club.name}</h1>
+        <h1 lang="sv" className="display beside-fold" style={{ fontSize: titleSize(club.name, 54) }}>{club.name}</h1>
         <div className="flex items-center justify-between gap-3.5"><Faces people={club.members} /><InviteButton club={club} /></div>
       </section>
       <Turns club={club} me={me.id} />

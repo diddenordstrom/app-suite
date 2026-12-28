@@ -1,0 +1,275 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { cn, Dialog } from "@homelab/ui";
+import { LINE_MAX, type Average, type BookBrief, type BookPage, type MyReading, type Slip, type Verdict } from "@/shared/api";
+import { api, refresh, useAction, useQuery } from "../api";
+import { dayMonth, decimal, t, tn, upper, inWords } from "../i18n";
+import { Ask, Back, Bookmarks, ErrorLine, Face, faceColor, Fold, Screen, Waiting } from "../ui/kit";
+import { Cover, DrawnCover } from "../ui/Cover";
+import { titleSize } from "../ui/cover";
+
+export function BookScreen() {
+  const { id = "" } = useParams();
+  const { data, error } = useQuery<BookPage>(`/books/${id}`);
+  if (!data) return <Waiting error={error} />;
+  const { book, mine } = data;
+  const started = mine && mine.status !== "want";
+  return (
+    <Screen>
+      <section className="tone-orange block-tone relative flex flex-col gap-3.5 px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-6">
+        <Fold size={92} />
+        <Back />
+        <h1 lang="sv" className="display beside-fold" style={{ fontSize: titleSize(book.title, 58) }}>{book.title}</h1>
+        <p className="text-[1.0625rem]">{book.author}{book.year ? `, ${book.year}` : ""}</p>
+        <div className="grid grid-cols-[150px_minmax(0,1fr)] items-end gap-4.5">
+          <Cover book={book} className="w-[150px]" />
+          <Shelve id={book.id} mine={mine} />
+        </div>
+        {mine?.status === "reading" && <Onwards page={data} mine={mine} />}
+        {mine && (mine.status === "finished" || mine.status === "given_up") && <Closed page={data} mine={mine} />}
+      </section>
+      <section className="grid grid-cols-2">
+        <Score tone="tone-pink" title={t("book.friends")} average={data.friends} color="var(--tone-ink)" empty="light-dark(#e58fb0, #6e3c54)" />
+        <Score tone="tone-green" title={t("book.all")} average={data.all} color="var(--pink)" empty="#2f7a62" />
+      </section>
+      <Slips page={data} mayWrite={!!started} />
+      {data.verdicts.length > 0 && <section className="px-5 pt-8">
+        <h2 className="heading">{t("verdicts.title")}</h2>
+        <div className="mt-3.5 flex flex-col gap-3">{data.verdicts.map((v, i) => <VerdictCard key={v.by.id} verdict={v} tone={i % 3 === 0 ? "tone-mist" : "tone-blush"} />)}</div>
+      </section>}
+      <Edges page={data} />
+    </Screen>
+  );
+}
+
+/** Reading, read or want to: which shelf the book is on. */
+function Shelve({ id, mine }: { id: number; mine: MyReading | null }) {
+  const navigate = useNavigate();
+  const { run, busy, error } = useAction();
+  const put = (status: "want" | "reading") => void run(async () => { await api("PUT", `/books/${id}/reading`, { status }); await refresh(); });
+  const button = (label: string, on: boolean, act: () => void) => (
+    <button type="button" aria-pressed={on} disabled={busy} onClick={act} className={cn("pill min-h-12 text-base", !on && "pill-line")}>{label}</button>
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      {button(t("book.reading"), mine?.status === "reading", () => { if (mine?.status !== "reading") put("reading"); })}
+      {button(t("book.read"), mine?.status === "finished", () => navigate(`/bok/${id}/logga`))}
+      {(!mine || mine.status === "want") && button(t("book.want"), mine?.status === "want", () => { if (mine?.status !== "want") put("want"); })}
+      <ErrorLine>{error}</ErrorLine>
+    </div>
+  );
+}
+
+export const placeText = (pos: number, chapters: number | null) =>
+  chapters ? t("book.chapterOf", { pos, total: chapters }) : t("book.percentOf", { pos });
+
+/** How far, and the one big button: done with the next chapter. */
+function Onwards({ page: { book }, mine }: { page: BookPage; mine: MyReading }) {
+  const navigate = useNavigate();
+  const { run, busy, error } = useAction();
+  const [fixing, setFixing] = useState(false);
+  const full = book.chapters ?? 100;
+  const atEnd = mine.pos >= full;
+  const next = mine.pos + 1;
+  const done = () => void run(async () => {
+    await api("POST", `/books/${book.id}/progress`, { pos: next });
+    navigate(next >= full ? `/bok/${book.id}/klar` : `/bok/${book.id}/lapp?klar=${next}`);
+  });
+  return (
+    <div className="mt-1 flex flex-col gap-3">
+      <div>
+        <div className="flex items-baseline justify-between gap-3"><b aria-live="polite">{placeText(mine.pos, book.chapters)}</b><button type="button" className="quiet" onClick={() => setFixing(true)}>{t("book.fix")}</button></div>
+        <div aria-hidden className="h-2.5 rounded-full bg-[light-dark(#ffb08a,#7a3a1e)]"><div className="h-2.5 rounded-full bg-tone-ink" style={{ width: `${(mine.pos / full) * 100}%` }} /></div>
+      </div>
+      {atEnd ? <Link to={`/bok/${book.id}/klar`} className="pill">{t("book.close")}</Link>
+        : book.chapters ? <button type="button" className="pill" disabled={busy} onClick={done}>{next >= full ? t("book.lastDone") : t("book.doneWith", { n: next })}</button>
+          : <button type="button" className="pill" onClick={() => setFixing(true)}>{t("book.setPercent")}</button>}
+      <ErrorLine>{error}</ErrorLine>
+      <Dialog open={fixing} onClose={() => setFixing(false)} title={t("book.where")}>{fixing && <Where bookId={book.id} chapters={book.chapters} pos={mine.pos} onDone={() => setFixing(false)} />}</Dialog>
+    </div>
+  );
+}
+
+function Where({ bookId, chapters, pos: now, onDone }: { bookId: number; chapters: number | null; pos: number; onDone: () => void }) {
+  const [pos, setPos] = useState(now);
+  const navigate = useNavigate();
+  const { run, busy, error } = useAction();
+  const full = chapters ?? 100;
+  const step = (by: number) => setPos((p) => Math.min(full, Math.max(0, p + by)));
+  const round = "flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-current text-2xl leading-none font-bold";
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      await api("POST", `/books/${bookId}/progress`, { pos });
+      onDone();
+      // In percent this is how one moves on, so the same question follows as after a chapter.
+      if (pos >= full) navigate(`/bok/${bookId}/klar`);
+      else if (!chapters && pos > now) navigate(`/bok/${bookId}/lapp?klar=${pos}&fran=${now}`);
+      else await refresh();
+    });
+  };
+  return (
+    <form onSubmit={save} className="tone-page flex flex-col gap-4">
+      <div className="tone-mist block-tone flex items-center justify-between gap-2 rounded-full p-2">
+        <button type="button" aria-label={t("book.less")} className={round} onClick={() => step(-1)}>−</button>
+        <label className="flex flex-col items-center text-[0.9375rem]">{t(chapters ? "book.whereChapter" : "book.wherePercent")}
+          <input type="number" inputMode="numeric" min={0} max={full} value={pos} onChange={(e) => setPos(Math.min(full, Math.max(0, Math.round(Number(e.target.value)))))} onFocus={(e) => e.target.select()} className="field w-24 text-center [--field:1.75rem]" /></label>
+        <button type="button" aria-label={t("book.more")} className={round} onClick={() => step(1)}>+</button>
+      </div>
+      <input type="range" min={0} max={full} value={pos} onChange={(e) => setPos(Number(e.target.value))} aria-label={t("book.where")} className="h-11 w-full accent-orange" />
+      <ErrorLine>{error}</ErrorLine>
+      <button className="pill" disabled={busy}>{t("book.setPercent")}</button>
+    </form>
+  );
+}
+
+function Closed({ page: { book }, mine }: { page: BookPage; mine: MyReading }) {
+  const { run, busy, error } = useAction();
+  const again = () => void run(async () => { await api("PUT", `/books/${book.id}/reading`, { status: "reading" }); await refresh(); });
+  const date = mine.endedOn ? dayMonth(mine.endedOn) : "";
+  return (
+    <div className="mt-1 flex flex-col gap-1">
+      <p className="flex flex-wrap items-center gap-3 font-bold">{t(mine.status === "finished" ? "book.finished" : "book.gaveUp", { date })}{mine.rating !== null && <Bookmarks rating={mine.rating} color="var(--tone-ink)" empty="light-dark(#ffb08a, #7a3a1e)" />}</p>
+      {mine.line && <p className="text-xl leading-snug font-medium">{mine.line}</p>}
+      <div className="flex flex-wrap gap-x-5">
+        {mine.status === "finished" && <Link to={`/bok/${book.id}/logga`} className="quiet">{t("book.change")}</Link>}
+        <button type="button" className="quiet" disabled={busy} onClick={again}>{t("book.again")}</button>
+      </div>
+      <ErrorLine>{error}</ErrorLine>
+    </div>
+  );
+}
+
+function Score({ tone, title, average, color, empty }: { tone: string; title: string; average: Average | null; color: string; empty: string }) {
+  return (
+    <div className={cn("block-tone flex flex-col gap-2 p-5", tone)}>
+      <b>{title}</b>
+      <span className="text-[4.25rem] leading-[0.9] font-bold tracking-[-0.05em]">{average ? decimal(average.rating / 2, 1) : "–"}</span>
+      <Bookmarks rating={average?.rating ?? 0} color={color} empty={empty} />
+      <span className="text-[0.9375rem]">{average ? tn("book.ratings", average.count) : t("book.noRatings")}</span>
+    </div>
+  );
+}
+
+function Slips({ page, mayWrite }: { page: BookPage; mayWrite: boolean }) {
+  const places = [...new Set(page.slips.map((s) => s.pos))];
+  const { chapters } = page.book;
+  return (
+    <section className="flex flex-col gap-4 px-5 pt-8">
+      <div><h2 className="heading">{t("slips.title")}</h2><p className="mt-1 text-[0.9375rem]">{t(page.slips.length ? "slips.text" : "slips.none")}</p></div>
+      {places.map((pos) => {
+        const here = page.slips.filter((s) => s.pos === pos);
+        const open = here.filter((s) => s.text !== null);
+        const folded = here.filter((s) => s.text === null && s.folded);
+        const ahead = here.filter((s) => s.text === null && !s.folded);
+        return (
+          <div key={pos} className="grid grid-cols-[44px_minmax(0,1fr)] items-start gap-3">
+            <div className="text-center"><span className="text-sm text-muted-foreground">{chapters ? t("slips.chapter") : "%"}</span><div className="text-3xl leading-[0.95] font-bold tracking-[-0.04em]">{pos}</div></div>
+            <div className="flex flex-col gap-2">
+              {open.map((s) => <OpenSlip key={s.id} slip={s} />)}
+              {folded.map((s) => (
+                <div key={s.id} className="flex items-center gap-3 border-2 border-dashed border-muted-foreground px-4 py-3">
+                  <svg width="26" height="26" viewBox="0 0 10 10" aria-hidden className="shrink-0"><path d="M0 0h10v10H0z" fill={s.mine ? "var(--pink)" : faceColor(s.by)} /><path d="M0 0l5 5.4L10 0z" fill="var(--dark)" opacity=".25" /></svg>
+                  <span className="flex-1"><b>{s.mine ? t("slips.hidden") : t("slips.folded", { name: s.by.name })}</b><br />{t("slips.hiddenText")}</span>
+                  {s.mine && <TakeAway id={s.id} />}
+                </div>))}
+              {ahead.length > 0 && <div className="tone-mist block-tone px-4 py-3.5"><b>{upper(tn("slips.waiting", ahead.length, { count: inWords(ahead.length) }))}</b><br />{chapters ? t("slips.waitingChapter", { n: pos }) : t("slips.waitingPercent", { n: pos })}</div>}
+            </div>
+          </div>
+        );
+      })}
+      {mayWrite && <Link to={`/bok/${page.book.id}/lapp`} className="pill pill-line">{t("slips.write")}</Link>}
+    </section>
+  );
+}
+
+const OpenSlip = ({ slip }: { slip: Slip }) => (
+  <div className="px-4 pt-3 pb-3 text-dark [--ring:var(--dark)]" style={{ background: slip.mine ? "var(--pink)" : faceColor(slip.by) }}>
+    <p className="text-[1.1875rem] leading-tight font-medium tracking-[-0.01em]">{slip.text}</p>
+    <div className="mt-1.5 flex items-center justify-between gap-3 text-sm"><b>{slip.mine ? t("club.you") : slip.by.name}</b>{slip.mine && <TakeAway id={slip.id} />}</div>
+  </div>
+);
+
+const TakeAway = ({ id }: { id: number }) => (
+  <Ask className="-my-2 min-h-11 text-sm underline underline-offset-3" label={t("slips.takeAway")} title={t("slips.takeAway")} text={t("slips.takeAwayText")} yes={t("slips.takeAway")} onYes={async () => { await api("DELETE", `/slips/${id}`); await refresh(); }} />
+);
+
+export function VerdictCard({ verdict: v, tone, book }: { verdict: Verdict; tone: string; book?: ReactNode }) {
+  return (
+    <article className={cn("block-tone relative flex flex-col gap-2.5 py-4.5 pr-11 pl-4.5", tone)}>
+      <Fold size={30} />
+      {v.lineHeld ? <p className="text-muted-foreground">{t("verdicts.held")}</p> : v.line && <p className="text-[1.375rem] leading-[1.15] font-medium tracking-[-0.015em]">{v.line}</p>}
+      <div className="flex flex-wrap items-center gap-2 text-[0.9375rem]"><Face person={v.by} size={28} /><b>{v.by.name}</b>{v.status === "given_up" && <span>{t("verdicts.gaveUp")}</span>}{book}{v.rating !== null && <Bookmarks rating={v.rating} />}</div>
+    </article>
+  );
+}
+
+/** What one seldom needs: chapters, giving up, taking away, the title. */
+function Edges({ page: { book, mine, mayEdit } }: { page: BookPage }) {
+  const [open, setOpen] = useState<"chapters" | "down" | "title" | "cover" | null>(null);
+  const shut = () => setOpen(null);
+  const { run, busy, error } = useAction();
+  const save = (fn: () => Promise<unknown>) => (e: FormEvent) => { e.preventDefault(); void run(async () => { await fn(); await refresh(); }).then((ok) => { if (ok) shut(); }); };
+  const [chapters, setChapters] = useState(book.chapters ? String(book.chapters) : "");
+  const [line, setLine] = useState("");
+  const [title, setTitle] = useState(book.title);
+  const [author, setAuthor] = useState(book.author);
+  return (
+    <section className="flex flex-col gap-4 px-5 pt-8 pb-8">
+      {!book.chapters && mine && mine.status !== "want" && (
+        <form onSubmit={save(() => api("PATCH", `/books/${book.id}`, { chapters: Number(chapters) }))} className="tone-apricot block-tone flex flex-col gap-3 p-4.5">
+          <h2 className="subheading">{t("book.howMany")}</h2>
+          <p>{t("book.howManyText")}</p>
+          <div className="flex gap-2"><input className="box" inputMode="numeric" aria-label={t("book.chapters")} value={chapters} onChange={(e) => setChapters(e.target.value.replace(/\D/g, "").slice(0, 3))} /><button className="pill pill-small" disabled={busy || !Number(chapters)}>{t("common.save")}</button></div>
+          {!open && <ErrorLine>{error}</ErrorLine>}
+        </form>)}
+      <div className="flex flex-wrap justify-center gap-x-5.5 gap-y-1">
+        {mine?.status === "reading" && <button type="button" className="quiet" onClick={() => setOpen("down")}>{t("book.giveUp")}</button>}
+        {book.chapters && <button type="button" className="quiet" onClick={() => setOpen("chapters")}>{t("book.howManyFix", { n: book.chapters })}</button>}
+        <button type="button" className="quiet" onClick={() => setOpen("cover")}>{t("book.changeCover")}</button>
+        {mayEdit && <button type="button" className="quiet" onClick={() => setOpen("title")}>{t("book.edit")}</button>}
+        {mine && <Ask label={t("book.remove")} title={t("book.remove")} text={t("book.removeText")} yes={t("book.remove")} onYes={async () => { await api("DELETE", `/books/${book.id}/reading`); await refresh(); }} />}
+      </div>
+      <Dialog open={open === "cover"} onClose={shut} title={t("book.changeCover")}>{open === "cover" && <Covers book={book} onDone={shut} />}</Dialog>
+      <Dialog open={open === "down"} onClose={shut} title={t("book.giveUpTitle")}>
+        <form className="tone-page flex flex-col gap-3" onSubmit={save(() => api("PUT", `/books/${book.id}/reading`, { status: "given_up", line }))}>
+          <p>{t("book.giveUpText")}</p>
+          <input className="box" aria-label={t("book.giveUpLine")} placeholder={t("book.giveUpLine")} value={line} maxLength={LINE_MAX} onChange={(e) => setLine(e.target.value)} />
+          <ErrorLine>{error}</ErrorLine>
+          <button className="pill" disabled={busy}>{t("book.giveUp")}</button>
+        </form>
+      </Dialog>
+      <Dialog open={open === "chapters"} onClose={shut} title={t("book.howMany")}>
+        <form className="tone-page flex flex-col gap-3" onSubmit={save(() => api("PATCH", `/books/${book.id}`, { chapters: Number(chapters) }))}>
+          <input className="box" inputMode="numeric" aria-label={t("book.chapters")} value={chapters} onChange={(e) => setChapters(e.target.value.replace(/\D/g, "").slice(0, 3))} />
+          <ErrorLine>{error}</ErrorLine>
+          <button className="pill" disabled={busy || !Number(chapters)}>{t("common.save")}</button>
+        </form>
+      </Dialog>
+      <Dialog open={open === "title"} onClose={shut} title={t("book.edit")}>
+        <form className="tone-page flex flex-col gap-3" onSubmit={save(() => api("PATCH", `/books/${book.id}`, { title, author }))}>
+          <label className="flex flex-col gap-1 font-bold">{t("search.bookTitle")}<input className="box" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></label>
+          <label className="flex flex-col gap-1 font-bold">{t("search.author")}<input className="box" value={author} maxLength={120} onChange={(e) => setAuthor(e.target.value)} /></label>
+          <ErrorLine>{error}</ErrorLine>
+          <button className="pill" disabled={busy || !title.trim() || !author.trim()}>{t("common.save")}</button>
+        </form>
+      </Dialog>
+    </section>
+  );
+}
+
+function Covers({ book, onDone }: { book: BookBrief; onDone: () => void }) {
+  const { data, error: failed } = useQuery<number[]>(`/books/${book.id}/covers`);
+  const { run, busy, error } = useAction();
+  const pick = (coverId: number | null) => void run(async () => { await api("PUT", `/books/${book.id}/cover`, { coverId }); onDone(); await refresh(); });
+  return (
+    <div className="flex flex-col gap-3">
+      <p>{data && !data.length ? t("book.noCovers") : t("book.changeCoverText")}</p>
+      <ErrorLine>{failed?.message ?? error}</ErrorLine>
+      <ul className="grid grid-cols-3 gap-3">
+        <li><button type="button" disabled={busy} onClick={() => pick(null)} aria-label={t("book.drawn")} className="w-full"><DrawnCover title={book.title} className="block aspect-[2/3] w-full rounded-[2px_5px_5px_2px]" /></button></li>
+        {data?.map((id, i) => <li key={id}><button type="button" disabled={busy} onClick={() => pick(id)} aria-label={`${t("book.changeCover")} ${i + 1}`} className="w-full"><img src={`/api/books/found-cover/${id}`} alt="" loading="lazy" className="block aspect-[2/3] w-full rounded-[2px_5px_5px_2px] bg-empty object-cover" /></button></li>)}
+      </ul>
+    </div>
+  );
+}

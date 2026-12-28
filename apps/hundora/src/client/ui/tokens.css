@@ -53,12 +53,12 @@
   --shelf: light-dark(#0c231b, #3f7a62);
 }
 
-@utility tone-page { --tone: var(--background); --tone-ink: var(--foreground); --tone-fold: light-dark(#8fd0b4, #3f7a62); }
-@utility tone-green { --tone: var(--green); --tone-ink: #ffffff; --tone-fold: var(--mint); }
-@utility tone-pink { --tone: light-dark(#ffb5d0, #4b2236); --tone-ink: light-dark(#0c231b, #ffd0e1); --tone-fold: light-dark(#ffe3ec, #8f4766); }
-@utility tone-blush { --tone: light-dark(#ffe3ec, #38222d); --tone-ink: light-dark(#0c231b, #f1f6f0); --tone-fold: light-dark(#ffb5d0, #8f4766); }
-@utility tone-mist { --tone: light-dark(#e9f3ee, #1b2c24); --tone-ink: light-dark(#0c231b, #f1f6f0); --tone-fold: light-dark(#8fd0b4, #3f7a62); }
-@utility tone-orange { --tone: light-dark(#ff6a2b, #52230f); --tone-ink: light-dark(#0c231b, #ffd3bd); --tone-fold: light-dark(#ffd9a0, #a84a22); }
-@utility tone-apricot { --tone: light-dark(#ffd9a0, #3b2a12); --tone-ink: light-dark(#0c231b, #ffe3bc); --tone-fold: var(--orange); }
-@utility tone-mint { --tone: light-dark(#8fd0b4, #17392c); --tone-ink: light-dark(#0c231b, #d6f2e3); --tone-fold: var(--green); }
-@utility tone-night { --tone: light-dark(#0c231b, #0a110e); --tone-ink: #ffffff; --tone-fold: var(--mint); }
+@utility tone-page { --tone: var(--background); --tone-ink: var(--foreground); --tone-fold: light-dark(#8fd0b4, #3f7a62); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-green { --tone: var(--green); --tone-ink: #ffffff; --tone-fold: var(--mint); --tone-on: var(--dark); }
+@utility tone-pink { --tone: light-dark(#ffb5d0, #4b2236); --tone-ink: light-dark(#0c231b, #ffd0e1); --tone-fold: light-dark(#ffe3ec, #8f4766); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-blush { --tone: light-dark(#ffe3ec, #38222d); --tone-ink: light-dark(#0c231b, #f1f6f0); --tone-fold: light-dark(#ffb5d0, #8f4766); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-mist { --tone: light-dark(#e9f3ee, #1b2c24); --tone-ink: light-dark(#0c231b, #f1f6f0); --tone-fold: light-dark(#8fd0b4, #3f7a62); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-orange { --tone: light-dark(#ff6a2b, #52230f); --tone-ink: light-dark(#0c231b, #ffd3bd); --tone-fold: light-dark(#ffd9a0, #a84a22); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-apricot { --tone: light-dark(#ffd9a0, #3b2a12); --tone-ink: light-dark(#0c231b, #ffe3bc); --tone-fold: var(--orange); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-mint { --tone: light-dark(#8fd0b4, #17392c); --tone-ink: light-dark(#0c231b, #d6f2e3); --tone-fold: var(--green); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-night { --tone: light-dark(#0c231b, #0a110e); --tone-ink: #ffffff; --tone-fold: var(--mint); --tone-on: var(--dark); }
