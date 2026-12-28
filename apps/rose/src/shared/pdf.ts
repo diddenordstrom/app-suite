@@ -43,8 +43,9 @@ export function pdfContent(marks: readonly Mark[], page: { w: number; h: number 
 
 const utf16 = (s: string) => `<FEFF${[...Array(s.length).keys()].map((i) => s.charCodeAt(i).toString(16).padStart(4, "0")).join("").toUpperCase()}>`;
 
-/** One page. `content` is packed with zlib, as `CompressionStream("deflate")` does it. */
-export function pdfFile(content: Uint8Array, size: { w: number; h: number }, title: string, seeThrough: readonly number[] = [], painting: Jpeg | null = null): Uint8Array {
+/** One page. `content` is packed with zlib, as `CompressionStream("deflate")` does it. `bleed` is how many centimetres are drawn outside the page, for a print shop to cut away; nobody else sees them. */
+export function pdfFile(content: Uint8Array, size: { w: number; h: number }, title: string, seeThrough: readonly number[] = [], painting: Jpeg | null = null, bleed = 0): Uint8Array {
+  const box = (o: number) => `[${n(-o * PT)} ${n(-o * PT)} ${n((size.w + o) * PT)} ${n((size.h + o) * PT)}]`;
   const enc = new TextEncoder(), parts: Uint8Array[] = [], offsets: number[] = [];
   let length = 0;
   const add = (b: string | Uint8Array) => { const bytes = typeof b === "string" ? enc.encode(b) : b; parts.push(bytes); length += bytes.length; };
@@ -54,7 +55,7 @@ export function pdfFile(content: Uint8Array, size: { w: number; h: number }, tit
   add(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
   object(1, "<< /Type /Catalog /Pages 2 0 R >>");
   object(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  object(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(size.w * PT)} ${n(size.h * PT)}] /Resources << ${states}${painting ? "/XObject << /Painting 6 0 R >> " : ""}>> /Contents 4 0 R >>`);
+  object(3, `<< /Type /Page /Parent 2 0 R /MediaBox ${box(bleed)} ${bleed ? `/BleedBox ${box(bleed)} /TrimBox ${box(0)} /CropBox ${box(0)} ` : ""}/Resources << ${states}${painting ? "/XObject << /Painting 6 0 R >> " : ""}>> /Contents 4 0 R >>`);
   object(4, `<< /Length ${content.length} /Filter /FlateDecode >>\nstream\n`, content, "\nendstream");
   object(5, `<< /Title ${utf16(title)} /Creator (Rose) >>`);
   if (painting) object(6, `<< /Type /XObject /Subtype /Image /Width ${painting.width} /Height ${painting.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${painting.data.length} >>\nstream\n`, painting.data, "\nendstream");

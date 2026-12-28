@@ -26,8 +26,9 @@ export const isOurs = (id: string): id is PaletteId => PALETTES.some((p) => p.id
 // ---------- one of somebody's own ----------
 type Rgb = [number, number, number];
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
-const mix = (a: string, b: string, t: number) => { const to = rgb(b); return `#${rgb(a).map((v, i) => Math.round(v + (to[i] - v) * t).toString(16).padStart(2, "0")).join("")}`; };
-const light = (hex: string) => { const [r, g, b] = rgb(hex).map((v) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+export const mix = (a: string, b: string, t: number) => { const to = rgb(b); return `#${rgb(a).map((v, i) => Math.round(v + (to[i] - v) * t).toString(16).padStart(2, "0")).join("")}`; };
+/** How much light a colour gives back, from 0 to 1. */
+export const light = (hex: string) => { const [r, g, b] = rgb(hex).map((v) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 /** How well two colours can be told apart, from 1 to 21, as in WCAG. */
 export function contrast(a: string, b: string): number {
   const [low, high] = [light(a), light(b)].sort((x, y) => x - y);
@@ -36,7 +37,7 @@ export function contrast(a: string, b: string): number {
 const strong = (hex: string) => { const c = rgb(hex); return Math.max(...c) - Math.min(...c); };
 const far = (a: string, b: string) => { const p = rgb(a), q = rgb(b); return Math.hypot(...p.map((v, i) => v - q[i])); };
 /** Darker until it can be read on white paper. */
-function readable(hex: string, least: number): string {
+export function readable(hex: string, least: number): string {
   for (let t = 0; t < 1; t += 0.05) { const c = mix(hex, "#000000", t); if (contrast(c, "#ffffff") >= least) return c; }
   return "#000000";
 }
