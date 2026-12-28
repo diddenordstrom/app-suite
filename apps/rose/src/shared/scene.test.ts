@@ -8,7 +8,7 @@ import { contour, heightAt, readGrid, type Grid } from "./heights";
 import { darkness, dice, isDark, paint, shapeOf, type Order } from "./paint";
 import { PALETTES } from "./palettes";
 import { alphas, pdfContent, pdfFile } from "./pdf";
-import { bordersOf, findPlaces, grids, PLACES, routePoints, type PlaceId } from "./places";
+import { bordersOf, findPlaces, grids, PLACES, routePoints, WALL, type PlaceId } from "./places";
 import { contrast, nameMarks } from "./names";
 import { LONGEST, PAGE, SIZES, wording } from "./print";
 import { climbOf, borderMarks, fading, groundMarks, LAND, land, levels, MIDDLE, onPage, trailMarks, walk } from "./scene";
@@ -73,8 +73,9 @@ describe.each(PLACES.map((p) => [p.id, p] as const))("%s", (id, place) => {
   it("has the length and the climb that is written", () => {
     for (const r of place.routes) {
       const w = walk(near, routePoints(r.id));
-      expect(w.at[w.at.length - 1] / 1000).toBeCloseTo(r.km, 0);
-      expect(Math.abs(climbOf(w) - r.climb)).toBeLessThan(Math.max(60, r.climb * 0.05));
+      // A long way is drawn with fewer points, which cuts its smallest bends.
+      expect(Math.abs(w.at[w.at.length - 1] / 1000 - r.km)).toBeLessThan(place.part ? r.km * 0.04 : 0.5);
+      if (r.climb !== undefined) expect(Math.abs(climbOf(w) - r.climb)).toBeLessThan(Math.max(60, r.climb * 0.05));
     }
   });
   it("has ground as far as its lines can be seen", () => {
@@ -212,9 +213,10 @@ it("finds a place with or without its dots, and by what is near it", () => {
   const names = (q: string) => findPlaces(q).map((p) => p.id);
   expect(names("stadjan")).toEqual(["stadjan"]);
   expect(names("Galdhøp")).toEqual(["galdhopiggen"]);
-  expect(names("abisko")).toEqual(["kungsleden"]);
+  expect(names("abisko")).toEqual(["kungsleden", "kungsleden-1"]);
+  expect(names("hemavan")).toEqual(["kungsleden-4"]);
   expect(names("akka")).toEqual(["treparksmotet"]);
-  expect(names("")).toHaveLength(PLACES.length);
+  expect(names("")).toHaveLength(WALL.length);
   expect(names("everest")).toEqual([]);
 });
 

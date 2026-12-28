@@ -16,3 +16,13 @@ export function useWords(id: string, title: string, under: string) {
   const words = useMemo<Words>(() => ({ title, under, own: "", ...own }), [title, under, own]);
   return [words, (k: keyof Words, v: string) => setOwn((w) => ({ ...w, [k]: v }))] as const;
 }
+
+const ROWS = "rose:rows:1";
+/** A row for each of several on a print, kept by which it is, so that it follows along when they change places. */
+export function useRows() {
+  const [rows, setRows] = useState<Record<string, string>>(() => {
+    try { return Object.fromEntries(Object.entries(JSON.parse(sessionStorage.getItem(ROWS) ?? "{}") as Record<string, unknown>).filter((r): r is [string, string] => typeof r[1] === "string")); } catch { return {}; }
+  });
+  useEffect(() => { try { sessionStorage.setItem(ROWS, JSON.stringify(rows)); } catch { /* as above */ } }, [rows]);
+  return [rows, (k: string, v: string) => setRows((r) => ({ ...r, [k]: v }))] as const;
+}

@@ -86,14 +86,14 @@ export function fading(x: number, y: number): number {
 export const MIDDLE: Point = [25, 28];
 export const onPage = (view: View, points: readonly Point[]): Point[] => points.map(([x, y]) => [MIDDLE[0] + (x - view.x) / view.scale, MIDDLE[1] - (y - view.y) / view.scale]);
 
-/** The route in its colour, or as dashes that are ink on light paint and light on dark. */
-export function trailMarks(points: readonly Point[], way: Way, colour: string, palette: Palette, dark: Dark | null, dot = true): Mark[] {
+/** The route in its colour, or as dashes that are ink on light paint and light on dark; `big` is how much larger it is drawn. */
+export function trailMarks(points: readonly Point[], way: Way, colour: string, palette: Palette, dark: Dark | null, dot = true, big = 1): Mark[] {
   if (way === "none" || points.length < 2) return [];
   const [ex, ey] = points[points.length - 1];
-  if (way === "line") return [{ path: polyline(points), stroke: colour, width: 0.12 }, ...(dot ? [{ path: circle(ex, ey, 0.17), fill: colour }] : [])];
+  if (way === "line") return [{ path: polyline(points), stroke: colour, width: 0.12 * big }, ...(dot ? [{ path: circle(ex, ey, 0.17 * big), fill: colour }] : [])];
   // With a colour chosen the dashes keep it; without one they are ink that can be seen everywhere.
   const tone = (x: number, y: number) => (colour === palette.trail ? (dark && isDark(dark, x, y) ? ON_DARK : palette.ink) : colour);
-  const DASH = 0.19, GAP = 0.33, paths = new Map<string, Path>();
+  const DASH = 0.19 * big, GAP = 0.33 * big, paths = new Map<string, Path>();
   let left = DASH, on = true, piece: Point[] = [points[0]];
   const end = () => {
     if (on && piece.length > 1) {
@@ -121,12 +121,12 @@ export function trailMarks(points: readonly Point[], way: Way, colour: string, p
     piece.push([tx, ty]);
   }
   end();
-  return [...[...paths].map(([stroke, path]) => ({ path, stroke, width: 0.125 })), ...(dot ? [{ path: circle(ex, ey, 0.17), fill: tone(ex, ey) }] : [])];
+  return [...[...paths].map(([stroke, path]) => ({ path, stroke, width: 0.125 * big })), ...(dot ? [{ path: circle(ex, ey, 0.17 * big), fill: tone(ex, ey) }] : [])];
 }
 
 /** Borders as small dots, fainter towards the edges like the lines of the ground. */
-export function borderMarks(borders: readonly (readonly Point[])[], ink: string, dark: Dark | null): Mark[] {
-  const STEP = 0.36, paths = new Map<string, Path>();
+export function borderMarks(borders: readonly (readonly Point[])[], ink: string, dark: Dark | null, big = 1): Mark[] {
+  const STEP = 0.36 * big, paths = new Map<string, Path>();
   for (const line of borders) {
     let left = STEP;
     for (let i = 1; i < line.length; i++) {
@@ -134,7 +134,7 @@ export function borderMarks(borders: readonly (readonly Point[])[], ink: string,
       for (; left <= long; left += STEP) {
         const x = ax + ((bx - ax) * left) / long, y = ay + ((by - ay) * left) / long, share = Math.round(clamp01(fading(x, y)) * BANDS);
         if (share < 1) continue;
-        const key = `${share} ${dark && isDark(dark, x, y) ? ON_DARK : ink}`, d = circle(x, y, 0.055), all = paths.get(key);
+        const key = `${share} ${dark && isDark(dark, x, y) ? ON_DARK : ink}`, d = circle(x, y, 0.055 * big), all = paths.get(key);
         if (all) all.push(...d);
         else paths.set(key, d);
       }

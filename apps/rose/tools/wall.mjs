@@ -17,6 +17,7 @@ const PICTURES = {
   stadjan: ["/stadjan", "?farg=rav", whole, "all"],
   treparksmotet: ["/treparksmotet", "", whole, "all"],
   sonfjallet: ["/sonfjallet", "?farg=padda", whole, "all"],
+  flera: ["/flera", "?berg=kungsleden-1,kungsleden-2,kungsleden-3,kungsleden-4&farg=isbjorn", whole, "all"],
   farg: [...splatter(), { ...square, wide: 900, high: 900 }, "paint"],
   "farg-utter": [...splatter(), square, "lines"],
   "farg-isbjorn": [...splatter("isbjorn"), square, "lines"],
