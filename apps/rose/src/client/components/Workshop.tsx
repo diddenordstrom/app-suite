@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Link, useSearchParams } from "react-router-dom";
 import type { Motif, Painting } from "@/shared/paint";
 import { paletteOf, PALETTES, TRAILS, type Way } from "@/shared/palettes";
+import { formatOf } from "@/shared/files";
 import type { Grid } from "@/shared/heights";
 import type { View } from "@/shared/places";
 import { PAGE, SIZES, wording } from "@/shared/print";
@@ -10,7 +11,7 @@ import { Beta } from "./Beta";
 import { Drawing, Paint } from "./Drawing";
 import { Finder } from "./Finder";
 import { BackIcon } from "./icons";
-import { MotifPart, PalettePart, RoutePart, SizePart, TextPart, Tray, VersionPart, WayPart } from "./Parts";
+import { FormatPart, MotifPart, PalettePart, RoutePart, SizePart, TextPart, Tray, VersionPart, WayPart } from "./Parts";
 import { Preview } from "./Preview";
 import { Thanks } from "./Thanks";
 import { loadGlyphs, useLoaded } from "../data";
@@ -19,7 +20,7 @@ import { t } from "../i18n";
 import { anyNumber } from "../number";
 import type { Wish } from "../paint.worker";
 import { painted, usePainting } from "../painting";
-import { makePdf, save, type MadePdf } from "../pdf";
+import { makeFile, save, type MadeFile } from "../files";
 import { cn, Spinner } from "../ui";
 import type { Ground, Track } from "../studio";
 import { useWords } from "../words";
@@ -70,12 +71,13 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
   const motif: Motif = query.get("motiv") === "splatter" ? "splatter" : "height", palette = paletteOf(query.get("farg"));
   const asked = Number(query.get("nr")), number = !palette.bare && Number.isInteger(asked) && asked >= 1 && asked <= 9999 ? asked : null, locked = number !== null && query.get("last") === "1";
   const way: Way = WAYS[query.get("vag") ?? ""] ?? "line", trail = TRAILS.find((c) => c.id === query.get("vagfarg")) ?? null, colour = trail?.hex ?? palette.trail;
+  const format = formatOf(query.get("format"));
   const size = SIZES.find((s) => s.id === query.get("storlek")) ?? SIZES[1];
   const choose = (what: Record<string, string | null>) => setQuery((q) => { for (const [k, v] of Object.entries(what)) if (v) q.set(k, v); else q.delete(k); return q; }, { replace: true, preventScrollReset: true });
 
   const [words, setWord] = useWords(keep, name, way === "none" || !track ? (ground?.under ?? "") : track.under);
   const [tab, setTab] = useState<Tab>(crop ? "crop" : "motif"), [past, setPast] = useState<number[]>([]);
-  const [work, setWork] = useState<"idle" | "busy" | "failed">("idle"), [made, setMade] = useState<MadePdf | null>(null);
+  const [work, setWork] = useState<"idle" | "busy" | "failed">("idle"), [made, setMade] = useState<MadeFile | null>(null);
 
   const glyphs = useLoaded("glyphs", loadGlyphs), grid = ground?.grid ?? null, view = ground?.view ?? null;
   const wish: Wish | null = ground && { ground: ground.id, view: ground.view, motif, palette: palette.id, seed: number ?? ground.standard, free: number !== null };
@@ -96,9 +98,9 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
     setWork("busy");
     try {
       const { painting } = await painted(wish, grid, size.dots / PAGE.w);
-      const pdf = await makePdf([...drawn, ...trails, ...written], painting, size, words.title.trim() || name, `${words.title.trim() || name} ${t(`palette.${palette.id}`)} ${number ?? ""}`);
-      save(pdf);
-      setMade(pdf);
+      const title = words.title.trim() || name, file = await makeFile(format, { marks: [...drawn, ...trails, ...written], painting, bare: !!palette.bare, size, title, name: `${title} ${t(`palette.${palette.id}`)} ${number ?? ""}` });
+      save(file);
+      setMade(file);
       setWork("idle");
     } catch (e) {
       console.error(e);
@@ -149,6 +151,7 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
   const routes = tracks.length > 0 && <RoutePart tracks={tracks} chosen={track} sides={sides} onChoose={(r) => choose({ led: r === tracks[0] ? null : r.slug })} />;
   const ways = tracks.length > 0 && <WayPart way={way} colour={trail?.id ?? null} palette={palette} onWay={(w) => choose({ vag: w === "dashed" ? "streckad" : w === "none" ? "ingen" : null })} onColour={(c) => choose({ vagfarg: c })} />;
   const text = (id: string) => <TextPart id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />;
+  const formats = <FormatPart value={format} onChange={(f) => choose({ format: f === "pdf" ? null : f })} />;
   const sizes = <SizePart value={size.id} onChange={(s) => choose({ storlek: s === SIZES[1].id ? null : s })} />;
   const button = (
     <div className="flex flex-col gap-2">
@@ -198,13 +201,14 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
           <Part title={t("palette")}>{colours}</Part>
           {!palette.bare && <Part title={t("version")}>{version}</Part>}
           <Part title={t("size.title")}>{sizes}</Part>
+          <Part title={t("format.title")}>{formats}</Part>
           {button}
         </Panel>
 
         <div className="float relative z-10 flex flex-col gap-3 rounded-t-[2.2rem_1.7rem] px-4 pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:hidden">
           <Tray tight label={t("tab.label")} value={tab} onChange={setTab} options={([...(crop ? ["crop" as const] : []), "motif", "colour", "route", "text", "size"] as const).map((id) => ({ id, label: t(`tab.${id}`) }))} />
           <div className="no-bar flex h-[11.25rem] flex-col gap-2.5 overflow-y-auto p-0.5 [&>:first-child]:mt-auto [&>:last-child]:mb-auto">
-            {tab === "crop" ? <>{crop}{notice && <p className="px-1 text-[0.95rem] leading-snug">{notice}</p>}</> : tab === "motif" ? <>{motifs}{!palette.bare && version}</> : tab === "colour" ? <>{colours}<p className="text-center text-muted-foreground">{t(`palette.${palette.id}.note`)}</p></> : tab === "route" ? <>{ways}{routes}{trailsNote}</> : tab === "text" ? text("small") : <><h2 className="px-1 font-semibold">{t("size.title")}</h2>{sizes}<p className="px-1 text-[0.95rem] text-muted-foreground">{t("download.free")}</p></>}
+            {tab === "crop" ? <>{crop}{notice && <p className="px-1 text-[0.95rem] leading-snug">{notice}</p>}</> : tab === "motif" ? <>{motifs}{!palette.bare && version}</> : tab === "colour" ? <>{colours}<p className="text-center text-muted-foreground">{t(`palette.${palette.id}.note`)}</p></> : tab === "route" ? <>{ways}{routes}{trailsNote}</> : tab === "text" ? text("small") : <><h2 className="px-1 font-semibold">{t("size.title")}</h2>{sizes}<h2 className="px-1 font-semibold">{t("format.title")}</h2>{formats}</>}
           </div>
           {button}
         </div>
@@ -217,7 +221,7 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
           {written && <Drawing marks={written} page={PAGE} />}
         </Preview>
       )}
-      {made && <Thanks pdf={made} size={sizeName(size)} onClose={() => setMade(null)} />}
+      {made && <Thanks file={made} size={sizeName(size)} onClose={() => setMade(null)} />}
     </div>
   );
 }

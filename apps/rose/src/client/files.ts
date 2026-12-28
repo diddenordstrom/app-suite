@@ -1,0 +1,102 @@
+import type { Mark } from "@/shared/draw";
+import { DPI, dotsOf, svgFile, tiffHead, withDpi, type Format } from "@/shared/files";
+import type { Painting } from "@/shared/paint";
+import { alphas, pdfContent, pdfFile } from "@/shared/pdf";
+import { PAGE, type SIZES } from "@/shared/print";
+import { ink } from "./ink";
+
+export interface MadeFile { url: string; name: string }
+type Size = (typeof SIZES)[number];
+export interface Print { marks: readonly Mark[]; painting: Painting; /** Nothing is painted, so there is no picture to put under the lines. */ bare: boolean; size: Size; title: string; name: string }
+
+const slug = (s: string) => s.toLowerCase().replace(/ø/g, "o").replace(/æ/g, "ae").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tavla";
+
+function canvasOf(width: number, height: number) {
+  const canvas = Object.assign(document.createElement("canvas"), { width, height }), c = canvas.getContext("2d", { willReadFrequently: true });
+  if (!c) throw new Error("no canvas");
+  // Gives the memory back at once; a phone may need it.
+  return { canvas, c, free: () => { canvas.width = canvas.height = 0; } };
+}
+function pictureOf({ width, height, data }: Painting) {
+  const it = canvasOf(width, height);
+  it.c.putImageData(new ImageData(data, width, height), 0, 0);
+  return it;
+}
+async function jpegOf(canvas: HTMLCanvasElement, quality: number) {
+  const file = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", quality));
+  if (!file || file.type !== "image/jpeg") throw new Error("the picture couldn't be saved");
+  return new Uint8Array(await file.arrayBuffer());
+}
+
+/** The part of the whole print that begins `top` dots down. */
+function part(c: CanvasRenderingContext2D, print: Print, picture: HTMLCanvasElement, wide: number, high: number, top: number, rows: number) {
+  const k = Math.min(wide / PAGE.w, high / PAGE.h), dx = (wide - PAGE.w * k) / 2, dy = (high - PAGE.h * k) / 2 - top;
+  c.fillStyle = "#ffffff";
+  c.fillRect(0, 0, wide, rows);
+  c.save();
+  c.translate(dx, dy);
+  c.imageSmoothingQuality = "high";
+  if (!print.bare) c.drawImage(picture, 0, 0, PAGE.w * k, PAGE.h * k);
+  ink(c, print.marks, k);
+  c.restore();
+}
+
+/** More dots than this in one canvas and an older iPhone draws nothing, without a word. */
+const SAFE = 16_700_000;
+async function jpg(print: Print, picture: HTMLCanvasElement): Promise<Blob> {
+  const { size } = print, full: number = DPI[size.id];
+  for (const dpi of [full, Math.min(full, Math.floor(Math.sqrt(SAFE / ((size.w * size.h) / 2.54 ** 2))))]) {
+    const wide = dotsOf(size.w, dpi), high = dotsOf(size.h, dpi), { canvas, c, free } = canvasOf(wide, high);
+    try {
+      part(c, print, picture, wide, high, 0, high);
+      // White paper all the way down in the corner says that the canvas held.
+      if (c.getImageData(wide - 1, high - 1, 1, 1).data[3] === 255) return new Blob([withDpi(await jpegOf(canvas, 0.95), dpi) as BlobPart], { type: "image/jpeg" });
+    } catch (e) { if (dpi !== full) throw e; } finally { free(); }
+  }
+  throw new Error("the picture is too large here");
+}
+
+/** Made a strip at a time, so that the whole never has to fit in one canvas. */
+async function tiff(print: Print, picture: HTMLCanvasElement): Promise<Blob> {
+  const { size } = print, dpi = DPI[size.id], wide = dotsOf(size.w, dpi), high = dotsOf(size.h, dpi), rows = 512, parts: Blob[] = [new Blob([tiffHead(wide, high, rows, dpi) as BlobPart])];
+  const { c, free } = canvasOf(wide, rows);
+  try {
+    for (let top = 0; top < high; top += rows) {
+      const here = Math.min(rows, high - top);
+      part(c, print, picture, wide, high, top, rows);
+      const dots = c.getImageData(0, 0, wide, here).data, out = new Uint8Array(wide * here * 3);
+      for (let i = 0, o = 0; i < dots.length; i += 4) { out[o++] = dots[i]; out[o++] = dots[i + 1]; out[o++] = dots[i + 2]; }
+      parts.push(new Blob([out]));
+      // Lets the page breathe between strips.
+      await new Promise((r) => setTimeout(r));
+    }
+  } finally { free(); }
+  return new Blob(parts, { type: "image/tiff" });
+}
+
+async function pdf({ marks, painting, size, title }: Print, picture: HTMLCanvasElement): Promise<Blob> {
+  const jpeg = await jpegOf(picture, 0.93), content = pdfContent(marks, PAGE, size, true);
+  const packed = new Uint8Array(await new Response(new Blob([content]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+  return new Blob([pdfFile(packed, size, `${title} – Röse`, alphas(marks), { data: jpeg, width: painting.width, height: painting.height }) as BlobPart], { type: "application/pdf" });
+}
+
+async function svg({ marks, size, title, bare }: Print, picture: HTMLCanvasElement): Promise<Blob> {
+  return new Blob([svgFile(marks, PAGE, size, `${title} – Röse`, bare ? null : picture.toDataURL("image/jpeg", 0.93))], { type: "image/svg+xml" });
+}
+
+export async function makeFile(format: Format, print: Print): Promise<MadeFile> {
+  const { canvas, free } = pictureOf(print.painting);
+  try {
+    const file = await { pdf, jpg, tiff, svg }[format](print, canvas);
+    return { url: URL.createObjectURL(file), name: `rose-${slug(print.name)}-${print.size.id}.${format}` };
+  } finally { free(); }
+}
+
+export function save(file: MadeFile) {
+  const a = document.createElement("a");
+  a.href = file.url;
+  a.download = file.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+}

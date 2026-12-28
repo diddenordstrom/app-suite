@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { loadCoffee, useLoaded } from "../data";
 import { lang, t } from "../i18n";
-import type { MadePdf } from "../pdf";
+import type { MadeFile } from "../files";
 import { Dialog } from "../ui";
 import { CheckIcon } from "./icons";
 
@@ -36,14 +36,14 @@ function Newsletter() {
 }
 
 /** After a download: the file is theirs already, so what is asked here can all be left. */
-export function Thanks({ pdf, size, onClose }: { pdf: MadePdf; size: string; onClose: () => void }) {
+export function Thanks({ file, size, onClose }: { file: MadeFile; size: string; onClose: () => void }) {
   const coffee = useLoaded("config", loadCoffee), url = coffee.state === "ready" ? coffee.value : null;
   return (
     <Dialog open onClose={onClose} title={<span className="font-display text-[1.8rem] leading-tight font-medium tracking-tight">{t("thanks.title")}</span>} className="rounded-t-[2rem] p-6 sm:max-w-md sm:rounded-[2rem]">
       <div className="flex flex-col gap-6">
         <div>
           <p>{t("thanks.body", { size })}</p>
-          <a href={pdf.url} download={pdf.name} className="inline-flex min-h-11 items-center font-semibold text-signature underline underline-offset-3">{t("thanks.again")}</a>
+          <a href={file.url} download={file.name} className="inline-flex min-h-11 items-center font-semibold text-signature underline underline-offset-3">{t("thanks.again")}</a>
         </div>
         {url && (
           <div className="flex flex-col gap-3.5 cut bg-muted p-5">
