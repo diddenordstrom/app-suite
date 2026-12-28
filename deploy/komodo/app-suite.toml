@@ -211,6 +211,18 @@ image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
 webhook_enabled = false # only the release procedure builds
 
 [[build]]
+name = "klapp"
+description = "ghcr.io/diddenordstrom/klapp, built from the root Dockerfile"
+[build.config]
+builder = "marvin"
+git_account = "diddenordstrom"
+repo = "diddenordstrom/app-suite"
+branch = "main"
+build_args = "APP=klapp"
+image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
+webhook_enabled = false # only the release procedure builds
+
+[[build]]
 name = "transcribe"
 description = "ghcr.io/diddenordstrom/transcribe, Notis' speech to text, built from services/transcribe"
 [build.config]
@@ -265,6 +277,10 @@ executions = [{ execution.type = "RunBuild", execution.params.build = "recept", 
 [[procedure.config.stage]]
 name = "Build rose"
 executions = [{ execution.type = "RunBuild", execution.params.build = "rose", enabled = true }]
+
+[[procedure.config.stage]]
+name = "Build klapp"
+executions = [{ execution.type = "RunBuild", execution.params.build = "klapp", enabled = true }]
 
 [[procedure.config.stage]]
 name = "Build transcribe"

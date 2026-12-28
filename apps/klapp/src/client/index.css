@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@import "@homelab/ui/theme.css";
+@import "./ui/tokens.css";
+
+@theme inline {
+  --color-slip: var(--slip);
+  --color-slip-foreground: var(--slip-foreground);
+  --color-slip-ink: var(--slip-ink);
+}
+
+/* Sizes are in rem so that the phone's own text size counts too. Nothing has a fixed height. */
+body { font-size: 1.25rem; line-height: 1.45; overflow-wrap: break-word; }
+h1, h2 { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.015em; text-wrap: balance; }
+p { text-wrap: pretty; }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+h1:focus { outline: none; }
+
+/* The slip turns over when it is opened. */
+@keyframes turn { from { transform: rotateY(80deg); opacity: 0.4; } to { transform: none; opacity: 1; } }
+.turn { animation: turn 450ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .turn { animation: none; } }

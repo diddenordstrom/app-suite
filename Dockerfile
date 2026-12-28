@@ -19,6 +19,7 @@ COPY apps/pil/package.json apps/pil/
 COPY apps/notis/package.json apps/notis/
 COPY apps/recept/package.json apps/recept/
 COPY apps/rose/package.json apps/rose/
+COPY apps/klapp/package.json apps/klapp/
 RUN npm ci
 COPY . .
 # Apps without a database (portfolio, brygga) have no drizzle/ folder.
