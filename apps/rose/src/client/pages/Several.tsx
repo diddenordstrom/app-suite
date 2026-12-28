@@ -120,7 +120,7 @@ export function Several() {
   // Ours, and those of one's own that are on the print or were made last.
   const mine = [...palettes, keptPalette()].filter((p): p is Palette => !!p && !isOurs(p.id)), choices = [...PALETTES, ...mine.filter((p, i) => mine.findIndex((o) => o.id === p.id) === i)];
   const colours = <>
-    <Tray label={t("several.colours")} value={mixed ? "each" : "same"} onChange={(v) => { if ((v === "each") !== mixed) choose(v === "each" ? { farger: walks.map((_, i) => (i ? PALETTES[(Math.max(0, PALETTES.findIndex((p) => p.id === palette.id)) + i) % 4] : palette).id).join(",") } : { farger: null, farg: palettes[0] === PALETTES[0] ? null : palettes[0].id }); }} options={[{ id: "same", label: t("several.same") }, { id: "each", label: t("several.each") }]} />
+    <Tray label={t("several.colours")} value={mixed ? "each" : "same"} onChange={(v) => { if ((v === "each") !== mixed) choose(v === "each" ? { farger: walks.map((_, i) => (i ? PALETTES[(Math.max(0, PALETTES.findIndex((p) => p.id === palette.id)) + i) % (PALETTES.length - 1)] : palette).id).join(",") } : { farger: null, farg: palettes[0] === PALETTES[0] ? null : palettes[0].id }); }} options={[{ id: "same", label: t("several.same") }, { id: "each", label: t("several.each") }]} />
     {!mixed ? parts.colours : walks.map((w, i) => (
       <div key={i} role="group" aria-label={t("several.paletteOf", { place: w.place.name })} className="flex flex-col">
         <span className="px-1 text-[0.95rem] font-semibold">{w.place.name}</span>

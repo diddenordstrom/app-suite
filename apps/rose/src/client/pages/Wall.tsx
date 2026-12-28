@@ -93,7 +93,7 @@ export function Wall() {
 
         <section className="px-5 pt-16 sm:px-10 sm:pt-24">
           <h2 className={heading}>{t("wall.palettes")}</h2>
-          <ul className="mt-7 grid grid-cols-2 gap-x-4 gap-y-8 sm:mt-10 sm:gap-x-8 lg:grid-cols-5">
+          <ul className="mt-7 grid grid-cols-2 gap-x-4 gap-y-8 sm:mt-10 sm:grid-cols-3 sm:gap-x-8 lg:grid-cols-6">
             {PALETTES.map((p, i) => (
               <li key={p.id}>
                 <Link to={`/kebnekaise?motiv=splatter${i ? `&farg=${p.id}` : ""}`} className={`group block rounded-3xl ${ring}`}>

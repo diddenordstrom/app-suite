@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { ownPalette, paletteOf, PALETTES } from "@/shared/palettes";
+import { oursOf, ownPalette, paletteOf } from "@/shared/palettes";
 import type { Painting } from "@/shared/paint";
 import { boxOf, CLOSEST, cutOf, LYING, PHOTOS, sharpness, SOFT, UPRIGHT, type Edge, type Hung, type Work } from "@/shared/photo";
 import { wording } from "@/shared/print";
@@ -81,7 +81,7 @@ function PhotoStudio({ hung }: { hung: Hung | null }) {
   const name = hung ? t(`photo.${hung.id}`) : t("photo.nameless");
   const { query, choose, number, format, size, phone, parts, sizesFor } = usePicks({ standardNote: t(hung ? "photo.standard" : "photo.standard.own"), first: hung?.size });
   const lying = !phone && query.get("liggande") === "1", sheet = lying ? LYING : UPRIGHT, edge: Edge = EDGES[query.get("kant") ?? ""] ?? "straight", box = boxOf(sheet, edge);
-  const own = !PALETTES.some((p) => p.id === query.get("farg")) && !ownPalette(query.get("farg")), palette = paletteOf(query.get("farg"));
+  const own = !oursOf(query.get("farg")) && !ownPalette(query.get("farg")), palette = paletteOf(query.get("farg"));
   const loaded = useLoaded(`photo-${hung?.id ?? "egen"}`, () => (hung ? fetchPhoto(hung.id) : Promise.resolve(ownPhoto()!))), again = loaded.again;
   // Another photo can be picked while this page is open.
   const photo = hung ? (loaded.state === "ready" ? loaded.value : null) : ownPhoto();

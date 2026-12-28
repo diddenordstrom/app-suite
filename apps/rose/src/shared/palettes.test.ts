@@ -22,3 +22,7 @@ it("is a palette whose words can be read, whatever the colours", () => {
   }
   for (const bad of ["ffffff", "ffffff-000000", "zzzzzz-ffffff-ffffff-ffffff-ffffff", "", null]) { expect(ownPalette(bad)).toBeNull(); expect(paletteOf(bad)).toBe(PALETTES[0]); }
 });
+
+it("still finds the black and white one by the name it had first", () => {
+  expect(paletteOf("tvattbjorn")).toMatchObject({ id: "gravling", bare: true });
+});

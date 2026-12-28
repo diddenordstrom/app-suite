@@ -86,10 +86,10 @@ export function PalettePart({ value, onChange }: { value: string; onChange: (p: 
   // One of one's own begins with the colours that are there.
   const start = () => { const { paints, trail } = paletteOf(value); return [...paints, trail].map((c) => c.slice(1)).join("-"); };
   return <>
-    <div role="group" aria-label={t("palette")} className="grid grid-cols-[1fr_1.1fr_1fr_0.9fr_1.5fr] gap-0.5">
+    <div role="group" aria-label={t("palette")} className="grid grid-cols-[0.95fr_1.1fr_1.05fr_0.8fr_1.1fr_1.4fr] gap-0.5">
       {PALETTES.map((p) => (
-        <button key={p.id} type="button" aria-pressed={p.id === value} title={t(`palette.${p.id}.note`)} onClick={() => onChange(p.id)} className={cn("flex min-h-11 flex-col items-center gap-1.5 rounded-[1.2rem_1.5rem_1.3rem_1.6rem] px-0.5 pt-2.5 pb-2 text-[0.88rem] leading-none tracking-tight", ring, p.id === value ? "bg-muted font-semibold shadow-[inset_0_0_0_2px_var(--primary)]" : "hover:bg-muted")}>
-          <Dabs palette={p} className="h-9 w-12" />{t(`palette.${p.id}`)}
+        <button key={p.id} type="button" aria-pressed={p.id === value} title={t(`palette.${p.id}.note`)} onClick={() => onChange(p.id)} className={cn("flex min-h-11 flex-col items-center gap-1.5 rounded-[1.2rem_1.5rem_1.3rem_1.6rem] px-0.5 pt-2.5 pb-2 text-[0.82rem] leading-none tracking-tight", ring, p.id === value ? "bg-muted font-semibold shadow-[inset_0_0_0_2px_var(--primary)]" : "hover:bg-muted")}>
+          <Dabs palette={p} className="h-8 w-11 max-w-full" />{t(`palette.${p.id}`)}
         </button>
       ))}
     </div>

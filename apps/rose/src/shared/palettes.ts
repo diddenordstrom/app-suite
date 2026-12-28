@@ -1,5 +1,5 @@
 /** The paints, light to dark, and what goes with them. Each is named for an animal. */
-export type PaletteId = "utter" | "isbjorn" | "padda" | "rav" | "tvattbjorn";
+export type PaletteId = "utter" | "isbjorn" | "padda" | "rav" | "humla" | "gravling";
 export interface Palette {
   /** One of ours, or the colours themselves for one of somebody's own: 1a2b3c-…, light to dark, and last the route's. */
   id: string;
@@ -18,9 +18,12 @@ export const PALETTES: readonly (Palette & { id: PaletteId })[] = [
   { id: "isbjorn", paints: ["#dfe7ec", "#b7c8d4", "#839bb0", "#2f4358"], trail: "#c57a35", ink: "#28323d", softInk: "#5f6d7a", wall: ["#dbe4ea", "#1f272e"] },
   { id: "padda", paints: ["#e6e2cf", "#c8c4a4", "#9a9a74", "#474a33"], trail: "#b8542f", ink: "#30362a", softInk: "#656b58", wall: ["#e2e1d0", "#26281f"] },
   { id: "rav", paints: ["#f0dcc6", "#e0af85", "#bf7048", "#4f2f2a"], trail: "#2f5560", ink: "#3d2b28", softInk: "#7d6459", wall: ["#efe0d1", "#2e2320"] },
-  { id: "tvattbjorn", bare: true, paints: ["#ececea", "#c8c8c5", "#8b8b89", "#2a2a2b"], trail: "#1c1b1c", ink: "#1c1b1c", softInk: "#666466", wall: ["#e7e6e3", "#232323"] },
+  { id: "humla", paints: ["#f3e7c2", "#e6c878", "#cf9f3e", "#3d342c"], trail: "#7a3f4e", ink: "#37302a", softInk: "#75684f", wall: ["#f0e6cb", "#2a2620"] },
+  { id: "gravling", bare: true, paints: ["#ececea", "#c8c8c5", "#8b8b89", "#2a2a2b"], trail: "#1c1b1c", ink: "#1c1b1c", softInk: "#666466", wall: ["#e7e6e3", "#232323"] },
 ];
-export const paletteOf = (id: string | null): Palette => PALETTES.find((p) => p.id === id) ?? ownPalette(id) ?? PALETTES[0];
+/** One of ours; Grävling was called Tvättbjörn at first, and links with that name still lead to it. */
+export const oursOf = (id: string | null) => PALETTES.find((p) => p.id === (id === "tvattbjorn" ? "gravling" : id));
+export const paletteOf = (id: string | null): Palette => oursOf(id) ?? ownPalette(id) ?? PALETTES[0];
 export const isOurs = (id: string): id is PaletteId => PALETTES.some((p) => p.id === id);
 
 // ---------- one of somebody's own ----------
