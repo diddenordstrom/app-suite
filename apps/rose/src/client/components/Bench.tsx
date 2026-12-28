@@ -4,7 +4,9 @@ import { Link } from "react-router-dom";
 import type { Mark } from "@/shared/draw";
 import type { Painting } from "@/shared/paint";
 import type { Palette } from "@/shared/palettes";
+import { downOf, PAPER, PHONE, SCREEN } from "@/shared/phone";
 import { PAGE } from "@/shared/print";
+import { inkOn } from "@/shared/sky";
 import { Beta } from "./Beta";
 import { Drawing, Paint } from "./Drawing";
 import { Finder } from "./Finder";
@@ -12,7 +14,7 @@ import { BackIcon } from "./icons";
 import { Tray } from "./Parts";
 import { Preview } from "./Preview";
 import { Thanks } from "./Thanks";
-import { save, type MadeFile } from "../files";
+import { canHand, save, type MadeFile } from "../files";
 import { sizeName } from "../format";
 import { t } from "../i18n";
 import { cn, Spinner } from "../ui";
@@ -39,7 +41,7 @@ export interface BenchProps<T extends string> {
   /** The same painting, finer. */
   fine: () => Promise<Painting>;
   make: () => Promise<MadeFile>;
-  size: { w: number; h: number };
+  size: { id: string; w: number; h: number };
   /** What the print is laid out on, when that isn't an upright 50 × 70. */
   page?: { w: number; h: number };
   /** What to say when it can't be shown. */
@@ -57,6 +59,9 @@ export interface BenchProps<T extends string> {
   onMove?: (x: number, y: number) => void;
 }
 
+/** Where the clock of a phone will be, so that the empty space explains itself; it isn't in the picture. */
+const Clock = ({ on }: { on?: Mark }) => <span aria-hidden="true" style={{ color: inkOn(on?.fill && on.path[1] < 0 ? on.fill : PAPER) }} className="absolute inset-x-0 top-[8%] text-center text-[clamp(2rem,9cqh,5.5rem)] leading-none font-medium tracking-tight opacity-25">9:41</span>;
+
 export function Bench<T extends string>({ place, palette, painting, layers, written, busy, ready, failed, onAgain, fine: paintFine, make, size, terrain, notice, tall, left, right, tabs, tab, onTab, onMove, page = PAGE, sorry }: BenchProps<T>) {
   const [work, setWork] = useState<"idle" | "busy" | "failed">("idle"), [made, setMade] = useState<MadeFile | null>(null);
   const download = async () => {
@@ -64,7 +69,7 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
     setWork("busy");
     try {
       const file = await make();
-      save(file);
+      if (!canHand(file)) save(file);
       setMade(file);
       setWork("idle");
     } catch (e) {
@@ -98,6 +103,8 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
     },
     onPointerCancel: () => { from.current = null; setPull(null); },
   };
+  // On a phone the page lies on a taller screen, a bit down.
+  const phone = size.id === PHONE.id, frame = phone ? SCREEN : page, lies = phone ? { top: `${(downOf(page) / SCREEN.h) * 100}%`, height: `${(page.h / SCREEN.h) * 100}%` } : { top: 0, height: "100%" };
   /** The words on the print lead to where they are changed. */
   const editText = () => {
     onTab("text");
@@ -108,7 +115,7 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
   const button = (
     <div className="flex flex-col gap-2">
       <button type="button" onClick={() => void download()} disabled={!ready || work === "busy"} aria-busy={work === "busy"} className="dab inline-flex min-h-14 w-full items-center justify-center gap-2.5 px-6 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring disabled:opacity-60">{work === "busy" ? <><Spinner className="border-current border-t-transparent" />{t("download.busy")}</> : t("download")}</button>
-      {work === "failed" ? <p role="alert" className="text-center font-semibold text-trail">{t("download.failed")}</p> : <p className="text-center text-[0.95rem] text-muted-foreground max-lg:sr-only">{t("download.free")}</p>}
+      {work === "failed" ? <p role="alert" className="text-center font-semibold text-trail">{t("download.failed")}</p> : <p className="text-center text-[0.95rem] text-muted-foreground max-lg:sr-only">{t(phone ? "download.free.phone" : "download.free")}</p>}
     </div>
   );
 
@@ -129,19 +136,22 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
         </div>
 
         <div className={cn("@container-size flex min-h-0 flex-1 items-center justify-center p-4 lg:h-[calc(100dvh-8.5rem)] lg:min-h-[36rem] lg:p-0", tall && "lg:sticky lg:top-6 lg:h-[calc(100dvh-10rem)]")}>
-          <div style={{ aspectRatio: `${page.w} / ${page.h}`, width: `min(100cqw, ${(page.w / page.h) * 100}cqh)` }} className="relative flex-none">
-            {terrain}
-            <div ref={paper} role="img" data-painted={ready ? "yes" : "no"} aria-label={t("studio.preview", { place })} className={cn("absolute inset-0 overflow-hidden bg-[#fbf9f5]", lifted && "invisible", "shadow-[0_1px_2px_var(--shade),0_30px_70px_var(--shade)]")}>
+          <div style={{ aspectRatio: `${frame.w} / ${frame.h}`, width: `min(100cqw, ${(frame.w / frame.h) * 100}cqh)` }} className="relative flex-none">
+            {terrain && <div style={lies} className="absolute inset-x-0">{terrain}</div>}
+            <div ref={paper} role="img" data-painted={ready ? "yes" : "no"} aria-label={t("studio.preview", { place })} className={cn("absolute inset-0 overflow-hidden bg-[#fbf9f5]", lifted && "invisible", phone && "rounded-[9%/4.15%]", "shadow-[0_1px_2px_var(--shade),0_30px_70px_var(--shade)]")}>
+              <div style={lies} className="absolute inset-x-0">
               <div className="absolute inset-0" style={pull ? { transform: `translate(${pull.x}px, ${pull.y}px)` } : undefined}>
               {painting && <Paint painting={painting} className={cn("transition-opacity duration-300", busy && "opacity-60")} />}
               {layers.map((marks, i) => marks && marks.length > 0 && <Drawing key={i} marks={marks} page={page} />)}
               </div>
               {written && <Drawing marks={written} page={page} />}
+              </div>
+              {phone && <Clock on={layers[0]?.[0]} />}
             </div>
             {!painting && !failed && <p role="status" className="absolute inset-x-0 top-[38%] flex items-center justify-center gap-2.5 text-[#665a5c]"><Spinner />{t("studio.loading")}</p>}
             {failed && <div role="alert" className="absolute inset-x-[12%] top-[32%] flex flex-col items-center gap-3 text-center text-[#2f272a]"><p>{sorry ?? t("studio.failed")}</p><button type="button" onClick={onAgain} className="min-h-11 rounded-[1.4rem_1.8rem_1.5rem_1.9rem] border-[1.5px] border-current px-5 font-semibold">{t("common.tryAgain")}</button></div>}
             {ready && <button type="button" {...drag} onClick={() => { if (moved.current) moved.current = false; else lift(); }} aria-label={t("studio.lift")} title={t("studio.lift")} className={cn("absolute inset-0 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring", onMove ? "cursor-grab touch-none active:cursor-grabbing" : "cursor-zoom-in")} />}
-            {written && <button type="button" onClick={editText} aria-label={t("text.edit")} title={t("text.edit")} className="absolute inset-x-[7%] top-[84%] bottom-[4%] hidden cursor-text lg:block rounded-xl hover:outline-2 hover:outline-[#8a3f2c]/40 focus-visible:outline-2 focus-visible:outline-[#8a3f2c]" />}
+            {written && <div style={lies} className="pointer-events-none absolute inset-x-0"><button type="button" onClick={editText} aria-label={t("text.edit")} title={t("text.edit")} className="absolute inset-x-[7%] top-[84%] bottom-[4%] pointer-events-auto hidden cursor-text lg:block rounded-xl hover:outline-2 hover:outline-[#8a3f2c]/40 focus-visible:outline-2 focus-visible:outline-[#8a3f2c]" /></div>}
           </div>
         </div>
 
@@ -157,10 +167,12 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
         </div>
       </main>
       {lifted && painting && (
-        <Preview page={page} from={hangs} label={t("studio.preview", { place })} onDown={putDown}>
-          <Paint painting={fine ?? painting} />
-          {layers.map((marks, i) => marks && marks.length > 0 && <Drawing key={i} marks={marks} page={page} />)}
-          {written && <Drawing marks={written} page={page} />}
+        <Preview page={frame} from={hangs} label={t("studio.preview", { place })} onDown={putDown}>
+          <div style={lies} className="absolute inset-x-0">
+            <Paint painting={fine ?? painting} />
+            {layers.map((marks, i) => marks && marks.length > 0 && <Drawing key={i} marks={marks} page={page} />)}
+            {written && <Drawing marks={written} page={page} />}
+          </div>
         </Preview>
       )}
       {made && <Thanks file={made} size={sizeName(size)} onClose={() => setMade(null)} />}

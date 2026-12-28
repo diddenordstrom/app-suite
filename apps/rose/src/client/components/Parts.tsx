@@ -5,6 +5,7 @@ import { FORMATS, type Format } from "@/shared/files";
 import type { Motif } from "@/shared/paint";
 import { arranged, coloursIn, isOurs, ownPalette, PALETTES, paletteOf, TRAILS, type Palette, type Way } from "@/shared/palettes";
 import type { Track } from "../studio";
+import { PHONE } from "@/shared/phone";
 import { LONGEST, SIZES, tooSmall, type SizeId, type Words } from "@/shared/print";
 import type { Walk } from "@/shared/scene";
 import { missing, type Glyphs } from "@/shared/text";
@@ -120,8 +121,9 @@ export const WayPart = ({ way, onWay, ...rest }: { way: Way; colour: string | nu
   {way !== "none" && <TrailPart label={t("trail")} {...rest} />}
 </>;
 
-export const SizePart = ({ value, onChange }: { value: SizeId; onChange: (s: SizeId) => void }) =>
-  <Tray label={t("size.title")} value={value} onChange={onChange} options={SIZES.map((s) => ({ id: s.id, label: sizeName(s) }))} />;
+export type SizeChoice = SizeId | typeof PHONE.id;
+export const SizePart = ({ value, onChange }: { value: SizeChoice; onChange: (s: SizeChoice) => void }) =>
+  <Tray<SizeChoice> tight label={t("size.title")} value={value} onChange={onChange} options={[...SIZES.map((s) => ({ id: s.id, label: sizeName(s) })), { id: PHONE.id, label: t("size.phone") }]} />;
 
 /** What to say when the words of a print would be too small to read, with the size to go up to. */
 export function SizeNote({ marks, size, onChange }: { marks: readonly Mark[]; size: { id: SizeId }; onChange: (s: SizeId) => void }) {

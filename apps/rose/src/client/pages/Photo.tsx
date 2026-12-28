@@ -79,8 +79,8 @@ const EDGES: Record<string, Edge> = { tonad: "faded", splatter: "splatter" };
 
 function PhotoStudio({ hung }: { hung: Hung | null }) {
   const name = hung ? t(`photo.${hung.id}`) : t("photo.nameless");
-  const { query, choose, number, format, size, parts, sizesFor } = usePicks({ standardNote: t(hung ? "photo.standard" : "photo.standard.own"), first: hung?.size });
-  const lying = query.get("liggande") === "1", sheet = lying ? LYING : UPRIGHT, edge: Edge = EDGES[query.get("kant") ?? ""] ?? "straight", box = boxOf(sheet, edge);
+  const { query, choose, number, format, size, phone, parts, sizesFor } = usePicks({ standardNote: t(hung ? "photo.standard" : "photo.standard.own"), first: hung?.size });
+  const lying = !phone && query.get("liggande") === "1", sheet = lying ? LYING : UPRIGHT, edge: Edge = EDGES[query.get("kant") ?? ""] ?? "straight", box = boxOf(sheet, edge);
   const own = !PALETTES.some((p) => p.id === query.get("farg")) && !ownPalette(query.get("farg")), palette = paletteOf(query.get("farg"));
   const loaded = useLoaded(`photo-${hung?.id ?? "egen"}`, () => (hung ? fetchPhoto(hung.id) : Promise.resolve(ownPhoto()!))), again = loaded.again;
   // Another photo can be picked while this page is open.
@@ -105,7 +105,7 @@ function PhotoStudio({ hung }: { hung: Hung | null }) {
   const written = useMemo(() => (glyphs.state === "ready" ? wording(glyphs.value, words, palette, own ? "Röse" : t("note.standard", { palette: paletteName(palette) }), "", sheet.rows) : null), [glyphs, words, palette, own, sheet]);
   // A page that has been turned has nothing on it until the photo has been developed for it.
   const shown = now && now.page === sheet.page && now.photo === photo ? now.painting : null, busy = now !== null && (now.key !== key || now.photo !== photo), ready = !!(shown && written && !busy);
-  const paper = lying ? { ...size, w: size.h, h: size.w } : size, dots = size.dots / 50, soft = cut && sharpness(cut, box, sheet.page, paper.w) < SOFT;
+  const paper = lying ? { ...size, w: size.h, h: size.w } : size, dots = size.dots / 50, soft = !phone && cut && sharpness(cut, box, sheet.page, paper.w) < SOFT;
   const make = async () => {
     const painting = await developed(photo!, cut!, work(dots)), title = words.title.trim() || name;
     return makeFile(format, { marks: written!, painting, bare: false, size: paper, page: sheet.page, title, name: title });
@@ -118,7 +118,7 @@ function PhotoStudio({ hung }: { hung: Hung | null }) {
   const small = cn("rim min-h-11 flex-1 px-3 font-semibold disabled:opacity-40", ring);
   const crop = (
     <div className="flex flex-col gap-2.5">
-      <Tray label={t("photo.way")} value={lying ? "lying" : "upright"} onChange={(v) => choose({ liggande: v === "lying" ? "1" : null })} options={[{ id: "upright", label: t("photo.upright") }, { id: "lying", label: t("photo.lying") }]} />
+      {!phone && <Tray label={t("photo.way")} value={lying ? "lying" : "upright"} onChange={(v) => choose({ liggande: v === "lying" ? "1" : null })} options={[{ id: "upright", label: t("photo.upright") }, { id: "lying", label: t("photo.lying") }]} />}
       <div className="flex gap-2"><button type="button" onClick={() => closer(1.25)} disabled={!cut || cut.crop.zoom >= CLOSEST} className={small}>{t("own.in")}</button><button type="button" onClick={() => closer(1 / 1.25)} disabled={!cut || cut.crop.zoom <= 1} className={small}>{t("own.out")}</button></div>
       <p className="px-1 text-[0.95rem] leading-snug text-muted-foreground">{t("own.drag")}</p>
     </div>

@@ -4,24 +4,28 @@ import { useSearchParams } from "react-router-dom";
 import type { Mark } from "@/shared/draw";
 import { formatOf } from "@/shared/files";
 import type { Motif } from "@/shared/paint";
+import { PHONE } from "@/shared/phone";
 import { paletteOf, PALETTES, TRAILS, type Palette, type Way } from "@/shared/palettes";
-import { SIZES, type SizeId } from "@/shared/print";
+import { SIZES } from "@/shared/print";
 import { t } from "../i18n";
 import { anyNumber } from "../number";
+import type { SizeChoice } from "./Parts";
 import { FormatPart, MotifPart, NamesPart, PalettePart, SizeNote, SizePart, TrailPart, VersionPart, WayPart } from "./Parts";
 
 const WAYS: Record<string, Way> = { streckad: "dashed", ingen: "none" };
 
-export function usePicks({ standardNote, namesNote, first = SIZES[1].id }: { standardNote: string; namesNote?: ReactNode; /** The size before another is chosen. */ first?: SizeId }) {
+export function usePicks({ standardNote, namesNote, first = SIZES[1].id }: { standardNote: string; namesNote?: ReactNode; /** The size before another is chosen. */ first?: SizeChoice }) {
   const [query, setQuery] = useSearchParams(), [past, setPast] = useState<number[]>([]);
   const motif: Motif = query.get("motiv") === "splatter" ? "splatter" : "height", palette = paletteOf(query.get("farg"));
   const asked = Number(query.get("nr")), number = !palette.bare && Number.isInteger(asked) && asked >= 1 && asked <= 9999 ? asked : null, locked = number !== null && query.get("last") === "1";
   const way: Way = WAYS[query.get("vag") ?? ""] ?? "line", trail = TRAILS.find((c) => c.id === query.get("vagfarg")) ?? null;
-  const named = query.get("toppar") === "1", format = formatOf(query.get("format")), size = SIZES.find((s) => s.id === query.get("storlek")) ?? SIZES.find((s) => s.id === first)!;
+  const named = query.get("toppar") === "1", phone = query.get("storlek") === PHONE.id, format = formatOf(query.get("format")), size = phone ? PHONE : SIZES.find((s) => s.id === query.get("storlek")) ?? SIZES.find((s) => s.id === first)!;
   const choose = (what: Record<string, string | null>) => setQuery((q) => { for (const [k, v] of Object.entries(what)) if (v) q.set(k, v); else q.delete(k); return q; }, { replace: true, preventScrollReset: true });
-  const setSize = (s: SizeId) => choose({ storlek: s === first ? null : s });
+  const setSize = (s: SizeChoice) => choose({ storlek: s === first ? null : s });
   return {
     query, choose, motif, palette, number, way, named, format, size,
+    /** It is for the screen of a phone, not for paper. */
+    phone,
     /** The Sámi names are asked for. */
     sami: query.get("namn") === "samiska",
     /** The colour of the trail on a palette: its own, when no other is chosen. */
@@ -37,9 +41,9 @@ export function usePicks({ standardNote, namesNote, first = SIZES[1].id }: { sta
       ways: <WayPart way={way} colour={trail?.id ?? null} palette={palette} onWay={(w) => choose({ vag: w === "dashed" ? "streckad" : w === "none" ? "ingen" : null })} onColour={(c) => choose({ vagfarg: c })} />,
       trail: <TrailPart label={t("parks.colour")} colour={trail?.id ?? null} palette={palette} onColour={(c) => choose({ vagfarg: c })} />,
       names: <NamesPart value={named} onChange={(on) => choose({ toppar: on ? "1" : null })}>{named && namesNote}</NamesPart>,
-      formats: <FormatPart value={format} onChange={(f) => choose({ format: f === "pdf" ? null : f })} />,
+      formats: phone ? <p className="px-1 text-[0.95rem] leading-snug text-muted-foreground">{t("format.phone")}</p> : <FormatPart value={format} onChange={(f) => choose({ format: f === "pdf" ? null : f })} />,
     },
     /** The sizes, and a word about it when what is written becomes too small on the one chosen. */
-    sizesFor: (marks: readonly Mark[]) => <><SizePart value={size.id} onChange={setSize} /><SizeNote marks={marks} size={size} onChange={setSize} /></>,
+    sizesFor: (marks: readonly Mark[]) => <><SizePart value={size.id} onChange={setSize} />{size.id !== PHONE.id && <SizeNote marks={marks} size={size} onChange={setSize} />}</>,
   };
 }

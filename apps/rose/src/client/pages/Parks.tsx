@@ -50,8 +50,8 @@ async function loadScene(alone: boolean, lying: boolean): Promise<Scene> {
 
 /** All of Sweden's national parks on one print: on a map, or one by one. */
 export function Parks() {
-  const { query, choose, motif, palette, number, trailOn, format, size, parts, sizesFor } = usePicks({ standardNote: t("parks.standard") });
-  const alone = query.get("visa") === "alla", lying = query.get("liggande") === "1", key = `${alone}-${lying}`;
+  const { query, choose, motif, palette, number, trailOn, format, size, phone, parts, sizesFor } = usePicks({ standardNote: t("parks.standard") });
+  const alone = query.get("visa") === "alla", lying = !phone && query.get("liggande") === "1", key = `${alone}-${lying}`;
   const loaded = useLoaded(key, () => loadScene(alone, lying)), glyphs = useLoaded("glyphs", loadGlyphs), scene = loaded.state === "ready" ? loaded.value : null;
   const name = t("parks.title"), [words, setWord] = useWords("nationalparker", name, t("parks.under", { count: 31 })), [tab, setTab] = useState<"parks" | "colour" | "motif" | "text" | "size">("parks");
   // Here the names are what one is after, so they are there until taken away.
@@ -79,7 +79,7 @@ export function Parks() {
   const shown = <NamesPart label={t("parks.names")} value={named} onChange={(on) => choose({ toppar: on ? null : "0" })} />;
   const ways = <>
     <Tray label={t("tab.parks")} value={alone ? "alone" : "map"} onChange={(v) => choose({ visa: v === "alone" ? "alla" : null })} options={[{ id: "map", label: t("parks.map") }, { id: "alone", label: t("parks.alone") }]} />
-    <Tray label={t("photo.way")} value={lying ? "lying" : "upright"} onChange={(v) => choose({ liggande: v === "lying" ? "1" : null })} options={[{ id: "upright", label: t("photo.upright") }, { id: "lying", label: t("photo.lying") }]} />
+    {!phone && <Tray label={t("photo.way")} value={lying ? "lying" : "upright"} onChange={(v) => choose({ liggande: v === "lying" ? "1" : null })} options={[{ id: "upright", label: t("photo.upright") }, { id: "lying", label: t("photo.lying") }]} />}
   </>;
   const about = <p className="px-1 text-[0.95rem] leading-snug text-muted-foreground">{t(alone ? "parks.aboutAlone" : "parks.about")}</p>;
   return (

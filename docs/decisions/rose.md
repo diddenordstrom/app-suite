@@ -36,6 +36,15 @@ There are plenty of city maps for the wall. Röse does mountains and trails inst
 - **Borders where they are the point.** Treparksmötet is where three national parks meet, which a print of only ground and trail wouldn't show, so it has their borders as small dots. `BORDERS` in `tools/places.py` follows them out from the point; other places have none.
 - **The nearest known trail, not one's own track.** Routes come from OpenStreetMap. Uploading a track would be more exact, but is much more to build and to ask for.
 
+## On a phone
+
+Every print can also be the background of a phone: *Mobil* among the sizes, a JPG of 1440 × 3120, as tall as the tallest phones (others cut a little from it).
+
+- **The same picture, further down** (`shared/phone.ts`), so that the clock has the empty space above it. The preview shows a faint clock there, which isn't in the file. Star signs have a page of their own, since their colour and trails fill the screen.
+- **On warm paper, not white,** since white glares on a screen.
+- **Handed over, not downloaded,** where the browser can: a download on an iPhone ends up among files, and a background is chosen among pictures.
+- Lying prints and other file types are not offered for it.
+
 ## How it is used
 
 First a wall with ready-made prints, which says what this is without explaining, then the print in its own terrain, where it is changed. What is chosen stands in the address, so a print can be linked to. The words don't: they stay in the tab.
