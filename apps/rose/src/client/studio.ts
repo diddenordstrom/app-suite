@@ -1,5 +1,6 @@
 import type { Point } from "@/shared/draw";
 import type { Grid } from "@/shared/heights";
+import type { Peak } from "@/shared/names";
 import type { View } from "@/shared/places";
 
 /** A way to draw on a print; most are one line, some come in pieces. Metres from the middle of the place. */
@@ -17,4 +18,6 @@ export interface Ground {
   tracks: readonly Track[];
   borders: readonly (readonly Point[])[];
   standard: number;
+  /** Peaks that can be named; null while they are being looked for. */
+  peaks: readonly Peak[] | null;
 }

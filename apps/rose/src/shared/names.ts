@@ -1,0 +1,83 @@
+/** The names of the peaks, small on the picture. Each finds its own spot beside its peak, and its own colour against the paint there. */
+import { circle, CLOSE, LINE, MOVE, type Mark, type Point } from "./draw";
+import type { Painting } from "./paint";
+import type { Palette } from "./palettes";
+import { PAGE } from "./print";
+import { fading } from "./scene";
+import { textMark, textWidth, type Glyphs, type TextStyle } from "./text";
+
+/** Metres from the middle of the place, like a route. The most important stands first, and gets its spot first. */
+export interface Peak { name: string; x: number; y: number }
+
+type Rgb = readonly [number, number, number];
+const STYLE: TextStyle = { size: 0.92, face: "sans" };
+const LIGHT = "#fffaf3", PAPER: Rgb = [255, 255, 255];
+/** Between the peak and its name, and how far the glow around the letters reaches. */
+const AWAY = 0.46, GLOW = 0.2;
+
+const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as unknown as Rgb;
+const hexOf = (c: Rgb) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+const light = (c: Rgb) => { const [r, g, b] = c.map((v) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+/** How well two colours can be told apart, from 1 to 21, as in WCAG. */
+export function contrast(a: string, b: string): number {
+  const [low, high] = [light(rgb(a)), light(rgb(b))].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+
+interface Room { x0: number; y0: number; x1: number; y1: number }
+/** The paint in a box: its colour in the middle of the road, and how much it varies. */
+function under(p: Painting | null, b: Room): { colour: Rgb; mixed: number } {
+  if (!p) return { colour: PAPER, mixed: 0 };
+  const k = p.width / PAGE.w, sum = [0, 0, 0];
+  let n = 0, grey = 0, square = 0;
+  for (let j = Math.max(0, Math.floor(b.y0 * k)); j < Math.min(p.height, b.y1 * k); j += 2) for (let i = Math.max(0, Math.floor(b.x0 * k)); i < Math.min(p.width, b.x1 * k); i += 2) {
+    const at = (j * p.width + i) * 4, [r, g, bl] = [p.data[at], p.data[at + 1], p.data[at + 2]], v = r * 0.3 + g * 0.55 + bl * 0.15;
+    sum[0] += r; sum[1] += g; sum[2] += bl;
+    grey += v; square += v * v; n++;
+  }
+  if (!n) return { colour: PAPER, mixed: 0 };
+  return { colour: sum.map((v) => v / n) as unknown as Rgb, mixed: Math.sqrt(Math.max(0, square / n - (grey / n) ** 2)) };
+}
+/** Paint that is neither light nor dark is moved a little, so that the letters always can be read on their glow. */
+function readable(colour: Rgb, ink: string): { fill: string; glow: string } {
+  const c = hexOf(colour), dark = contrast(c, LIGHT) > contrast(c, ink), fill = dark ? LIGHT : ink, to = dark ? 0 : 255;
+  for (let t = 0; t <= 1; t += 0.05) { const glow = hexOf(colour.map((v) => v + (to - v) * t) as unknown as Rgb); if (contrast(glow, fill) >= 5) return { fill, glow }; }
+  return { fill, glow: hexOf([to, to, to]) };
+}
+
+const triangle = (x: number, y: number, r: number) => [MOVE, x, y - r, LINE, x + r * 0.95, y + r * 0.72, LINE, x - r * 0.95, y + r * 0.72, CLOSE];
+const crosses = (a: Room, b: Room) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/** `peaks` are where they stand on the page, and `trails` what the names keep off. A name without room is left out. */
+export function nameMarks(glyphs: Glyphs, peaks: readonly { name: string; at: Point }[], painting: Painting | null, palette: Palette, trails: readonly (readonly Point[])[], most = 8): Mark[] {
+  const marks: Mark[] = [], taken: Room[] = [], ends = trails.length === 1 && trails[0].length ? [trails[0][trails[0].length - 1]] : [];
+  let count = 0;
+  const seen = peaks.filter(({ at: [x, y] }) => fading(x, y) > 0.35 && y < 56);
+  for (const { name, at: [x, y] } of seen) {
+    if (count >= most) break;
+    const wide = textWidth(glyphs, name, STYLE), tall = STYLE.size * 0.72;
+    const spots: [number, number, number][] = [[x + AWAY, y + tall / 2, 0], [x - AWAY - wide, y + tall / 2, 3], [x - wide / 2, y - AWAY - 0.12, 5], [x - wide / 2, y + AWAY + tall + 0.1, 6], [x + AWAY * 0.8, y - AWAY * 0.6, 4], [x + AWAY * 0.8, y + AWAY * 0.6 + tall, 4], [x - AWAY * 0.8 - wide, y - AWAY * 0.6, 7], [x - AWAY * 0.8 - wide, y + AWAY * 0.6 + tall, 7]];
+    let best: { left: number; base: number; room: Room; cost: number; colour: Rgb } | null = null;
+    for (const [left, base, dislike] of spots) {
+      const room = { x0: left - GLOW, x1: left + wide + GLOW, y0: base - tall - GLOW, y1: base + 0.2 + GLOW };
+      if (room.x0 < 2 || room.x1 > PAGE.w - 2 || room.y0 < 1.5 || taken.some((r) => crosses(r, room))) continue;
+      // Other peaks may be named later, and their marks shouldn't be written over.
+      const over = seen.filter((p) => p.name !== name && crosses(room, { x0: p.at[0] - 0.3, x1: p.at[0] + 0.3, y0: p.at[1] - 0.3, y1: p.at[1] + 0.3 })).length;
+      const walked = trails.reduce((sum, l) => sum + l.filter(([a, b]) => a > room.x0 && a < room.x1 && b > room.y0 && b < room.y1).length, 0);
+      const { colour, mixed } = under(painting, room), cost = dislike + mixed * 0.5 + over * 40 + (walked ? 25 + Math.min(walked, 25) : 0);
+      if (!best || cost < best.cost) best = { left, base, room, cost, colour };
+    }
+    if (!best) continue;
+    count++;
+    taken.push(best.room, { x0: x - 0.3, x1: x + 0.3, y0: y - 0.3, y1: y + 0.3 });
+    const { fill, glow } = readable(best.colour, palette.ink), text = textMark(glyphs, name, { ...STYLE, x: best.left, y: best.base, anchor: "start", fill });
+    marks.push({ path: text.path, stroke: glow, width: GLOW * 2, alpha: 0.8 });
+    // Where the way ends there is a dot already.
+    if (!ends.some((e) => Math.hypot(e[0] - x, e[1] - y) < 0.5)) {
+      const here = readable(under(painting, { x0: x - 0.3, x1: x + 0.3, y0: y - 0.3, y1: y + 0.3 }).colour, palette.ink);
+      marks.push({ path: circle(x, y, 0.3), fill: here.glow, alpha: 0.8 }, { path: triangle(x, y, 0.2), fill: here.fill });
+    }
+    marks.push(text);
+  }
+  return marks;
+}

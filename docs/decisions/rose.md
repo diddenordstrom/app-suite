@@ -49,6 +49,20 @@ Any place in the world, found by name or coordinates, or one of eight whole rang
 - **Trails are looked for, not promised.** The page says so, and asks people to check that it is the way they went. First comes the one that goes most around the middle. From further out than 35 km across there are none.
 - **The crop** is moved by dragging the print, and made closer or wider with two buttons.
 
+## Names of the peaks
+
+- **Yes or no, under the text, and no from the start.** A small triangle and the name, for the peaks one would look for; the places on the wall have a list of their own (`peaks` in `places.ts`, from OpenStreetMap), the most important first.
+- **Each name finds its own spot and colour** (`names.ts`). Of eight spots around the peak it takes the one with the most even paint, off the trail and off other names. It is light on dark paint and ink on light, with a glow in the paint's own colour that hides the lines behind it; the contrast is at least 5:1 in every palette, and a test holds it there. A name without room is left out.
+- **On places of one's own** the peaks are asked for only when somebody says yes, from Overpass with Nominatim when it is too busy, and not for whole ranges. Lesser tops right beside a higher one are left out.
+
+## Colour before picture
+
+The palette is chosen first, since black and white has no paint and so no choice of picture; that choice is then not shown at all. In the same way the trails are not shown when none is to be drawn.
+
+## The icon
+
+A cairn of four stones in the paints of Utter, the top one in the colour of its trail. The files have names of their own (`rose-icon…`), because phones keep an old icon for as long as its address is the same: a new icon needs a new name. `icon.svg` and `apple-touch-icon.png` are the same pictures, for browsers that guess.
+
 ## File types
 
 PDF is the first choice; JPG, TIFF and SVG are there because print shops differ, and some take no PDF. All are made in the browser, from the same marks and the same painting.
