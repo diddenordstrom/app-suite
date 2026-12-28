@@ -68,5 +68,6 @@ export function ownPalette(id: string | null): Palette | null {
 }
 
 /** Colours for the route besides the palette's own. */
-export const TRAILS = [{ id: "rost", hex: "#b4553f" }, { id: "ockra", hex: "#cf9440" }, { id: "petrol", hex: "#2f5560" }, { id: "kol", hex: "#2e2a2c" }] as const;
+export const COAL = "#2e2a2c";
+export const TRAILS = [{ id: "rost", hex: "#b4553f" }, { id: "ockra", hex: "#cf9440" }, { id: "petrol", hex: "#2f5560" }, { id: "kol", hex: COAL }] as const;
 export type Way = "line" | "dashed" | "none";

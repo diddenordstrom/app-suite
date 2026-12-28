@@ -107,7 +107,7 @@ export function TrailPart({ label, colour, palette, onColour }: { label: string;
   return (
       <div role="group" aria-label={label} className="flex items-center">
         {colours.map((c) => (
-          <button key={c.id ?? "own"} type="button" aria-pressed={c === chosen} aria-label={c.label} title={c.label} onClick={() => onColour(c.id)} className={cn("inline-flex size-11 items-center justify-center rounded-full", ring)}>
+          <button key={c.id ?? "own"} type="button" aria-pressed={c === chosen} aria-label={c.label} title={c.label} onClick={() => onColour(c.id)} className={cn("inline-flex h-11 w-9.5 shrink-0 items-center justify-center rounded-full", ring)}>
             <span style={{ background: c.hex }} className={cn("block size-6 rounded-[46%_54%_52%_48%/55%_47%_53%_45%] transition-shadow", c === chosen ? "shadow-[0_0_0_3px_var(--card),0_0_0_5px_var(--foreground)]" : "shadow-[0_0_0_1px_var(--border)]")} />
           </button>
         ))}

@@ -15,7 +15,7 @@ There are plenty of city maps for the wall. Röse does mountains and trails inst
 - **Paint, not a map in a frame.** The first version had black frames, wide capitals and coordinates, like most map posters. It was too hard, and too much like others. Paint with uneven edges, a serif in lower case and much empty paper took its place.
 - **Two motifs.** *Höjd* paints the mountain itself in three shapes, by height. *Splatter* lets the paint land where it wants, with the lines running through it. Passed over: ridges behind each other (one couldn't tell which mountain it was), dry brush strokes, a height profile as the motif.
 - **Five palettes named for animals:** Utter, Isbjörn, Padda, Räv, and Tvättbjörn, which is black and white: no paint, only the lines, and so no motif or version to pick. Each of the others has four paints, a colour for the route and one for the wall around the print (`shared/palettes.ts`).
-- **The route** is whole, dashed or left out, in the palette's colour or another. Dashes without a colour of their own are dark on light paint and light on dark, as the height lines are.
+- **The route** is whole, dashed or left out, in the palette's colour or another. Dashes have the same colour as the whole line would; only black ones turn light on dark paint, as the height lines do.
 - **What can be pressed looks like dried paint:** corners that differ, a darker edge, plum instead of black. Colours come from tokens, and the wall behind a print follows its palette.
 
 ## Standard and one-offs

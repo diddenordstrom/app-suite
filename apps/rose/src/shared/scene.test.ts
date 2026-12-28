@@ -6,7 +6,7 @@ import { blurred } from "./blur";
 import { MOVE, soft, type Mark } from "./draw";
 import { contour, heightAt, readGrid, type Grid } from "./heights";
 import { darkness, dice, isDark, paint, shapeOf, type Order } from "./paint";
-import { contrast, PALETTES } from "./palettes";
+import { COAL, contrast, PALETTES } from "./palettes";
 import { alphas, pdfContent, pdfFile } from "./pdf";
 import { bordersOf, findPlaces, grids, PLACES, routePoints, WALL, type PlaceId } from "./places";
 import { nameMarks } from "./names";
@@ -150,10 +150,12 @@ describe("the route", () => {
     expect(dashes.path.filter((v, i) => v === MOVE && (i % 3 === 0)).length).toBeGreaterThan(40);
     expect(reach([dashes]).x1).toBeLessThanOrEqual(29.5);
   });
-  it("has dashes that can be seen: ink on light, light on dark, and a chosen colour on both", () => {
+  it("has dashes in the colour of the route, and black ones turn light on dark paint", () => {
     expect(isDark(dark, 10, 10)).toBe(true);
-    expect(trailMarks(line, "dashed", palette.trail, palette, null)[0].stroke).toBe(palette.ink);
-    expect(trailMarks(line, "dashed", palette.trail, palette, dark)[0].stroke).not.toBe(palette.ink);
+    for (const p of PALETTES) expect(trailMarks(line, "dashed", p.trail, p, null)[0].stroke).toBe(p.trail);
+    expect(trailMarks(line, "dashed", palette.trail, palette, dark)[0].stroke).toBe(palette.trail);
+    expect(trailMarks(line, "dashed", COAL, palette, null)[0].stroke).toBe(COAL);
+    expect(trailMarks(line, "dashed", COAL, palette, dark)[0].stroke).not.toBe(COAL);
     expect(trailMarks(line, "dashed", "#cf9440", palette, dark)[0].stroke).toBe("#cf9440");
   });
 });

@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-28 · decision · Röse: dashes in the palette's colour ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: star signs ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: say when the words are too small for the paper ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: all national parks, Sámi names and a palette of one's own ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-28 · decision · Röse: several walks in one print, all of Kungsleden, and questions and answers ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: names of the peaks, colour first, and an icon ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: PDF, JPG, TIFF or SVG ([log/2026-12.md](log/2026-12.md))
-- 2026-12-28 · decision · Röse: places of one's own, and black and white ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
