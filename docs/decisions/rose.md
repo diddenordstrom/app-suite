@@ -110,9 +110,13 @@ A photo as a print (`/foto`): ours, which hang on the first page, or one of the 
 - **Where a park is mostly water,** the shapes are what stands out of it.
 - **Its own page and data** (`shared/parks.ts`, `tools/parks.py`, `tools/parks_sheet.py`), not a place: it has no trail, and is drawn in SWEREF 99 TM so that Skåne and Lappland are to the same scale.
 
-## Star signs
+## Constellations and star signs
 
-- **A department of its own** (`/stjarntecken`), and simpler than the mountains on purpose: one colour, a few stars and a name. Height lines around the stars and a splatter over them were tried first; they showed the technique and not the sign.
+- **Constellations come first, star signs after them.** Twelve that people know from the night sky (the Big Dipper, Orion and his belt, Cassiopeia and others) and the twelve of the zodiac share a page, `/stjarnbilder`; links to `/stjarntecken` lead there. The Big Dipper, the belt and the Pleiades aren't constellations of their own but are what people look for, so they have lines of their own in `tools/sky.py`.
+- **With or without the sky around.** Off to begin with. The stars around are real and in their places (`fieldOf`), but there are only as many as there is room for, and they are always smaller and fainter than those of the figure; drawn by how bright they are, Sirius outshone Orion. Only the figure has lines. Three ways were tried: a few close by looked like dust, and further out the figure lost its strength.
+- **Small ones borrow fainter stars** (`stars-near.json`), since few that one can see are that close to the belt, the Pleiades or the Lyre.
+- **A circle, not a sun,** behind a constellation: the sun only passes through the zodiac.
+- **A department of its own**, and simpler than the mountains on purpose: one colour, a few stars and a name. Height lines around the stars and a splatter over them were tried first; they showed the technique and not the sign.
 - **Real stars, not a drawing.** Each stands where it stands in the sky, north up and east to the left as one sees it from the ground, and its dot is larger the brighter it is (`shared/sky.ts`, `tools/sky.py`). The dates are the usual ones of the zodiac.
 - **Four looks:** drawn, only the stars, in the sun, and with the trails they leave as the sky turns. All twelve can also stand on one print.
 - **Any colour behind.** The ink is worked out from it, so that it always can be read. The colour goes all the way out, or has the edges a photo can have. A splatter always lands under the stars, whatever its number: around them there is colour of its own.

@@ -1,17 +1,23 @@
-/** The twelve signs of the zodiac, as they stand in the sky: where each star is and how bright. Made by tools/sky.py. */
+/** The twelve signs of the zodiac and twelve other constellations, as they stand in the sky: where each star is and how bright. Made by tools/sky.py. */
 import { circle, polyline, rect, soft, type Box, type Mark, type Point } from "./draw";
 import { splatterCover, unevenAt, type Painting } from "./paint";
 import { contrast, light, mix, readable } from "./palettes";
 import type { Words } from "./print";
+import others from "./figures.json";
 import data from "./signs.json";
 import { textMark, textWidth, type Glyphs, type TextStyle } from "./text";
 
 /** Degrees along and above the sky's equator, and magnitude: the lower, the brighter. */
 export type Star = readonly [number, number, number];
 export type SignId = "vaduren" | "oxen" | "tvillingarna" | "kraftan" | "lejonet" | "jungfrun" | "vagen" | "skorpionen" | "skytten" | "stenbocken" | "vattumannen" | "fiskarna";
-export interface Sign { id: SignId; brightest: string; stars: readonly Star[]; lines: readonly (readonly number[])[] }
+export type FigureId = "karlavagnen" | "orion" | "cassiopeja" | "lillabjornen" | "orionsbalte" | "svanen" | "storabjornen" | "plejaderna" | "lyran" | "pegasus" | "ornen" | "draken";
+export type SkyId = SignId | FigureId;
+export interface Sign { id: SkyId; brightest: string; stars: readonly Star[]; lines: readonly (readonly number[])[] }
 export const SIGNS = data as unknown as readonly Sign[];
-export const signOf = (id: string | undefined) => SIGNS.find((s) => s.id === id);
+/** The best known first. */
+export const FIGURES = others as unknown as readonly Sign[];
+export const signOf = (id: string | undefined) => [...FIGURES, ...SIGNS].find((s) => s.id === id);
+export const isFigure = (sign: Sign) => FIGURES.includes(sign);
 
 /** `drawn` has lines between the stars, `stars` hasn't, `sun` stands in the sun and `trails` leave a line behind as the sky turns. */
 export type Look = "drawn" | "stars" | "sun" | "trails";
@@ -39,6 +45,7 @@ export const SKY_STANDING: SkyPage = { w: 50, h: 70, mid: [25, 28.5], full: [12.
 export const SKY_LYING: SkyPage = { w: 70, h: 50, mid: [35, 21.4], full: [18, 13.6], less: [14.5, 10.6], straight: { x0: 5, y0: 4.4, x1: 65, y1: 41 }, loose: { x0: 2, y0: 1.2, x1: 68, y1: 41.8 }, margin: 5, title: 45.4 };
 
 const RAD = Math.PI / 180;
+const smooth = (v: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 type Three = readonly [number, number, number];
 const vector = (a: number, d: number): Three => [Math.cos(d * RAD) * Math.cos(a * RAD), Math.cos(d * RAD) * Math.sin(a * RAD), Math.sin(d * RAD)];
 export interface Placed { sign: Sign; stars: Point[]; to: (a: number, d: number) => Point; /** Whether that part of the sky is in front. */ front: (a: number, d: number) => boolean }
@@ -64,6 +71,30 @@ export function signMarks({ sign, stars }: Placed, ink: string, look: Look, big 
     return polyline([[ax + (bx - ax) * t, ay + (by - ay) * t], [bx - (bx - ax) * t, by - (by - ay) * t]]);
   }));
   return [{ path: lines.flat(), stroke: ink, width: 0.09 * big }, ...dots];
+}
+
+// ---------- the sky around it ----------
+/** Where the stars around a sign can be: on colour that goes all the way out, or has straight edges. The others end in white paper, where they wouldn't be seen. */
+export const SKY_EDGES: readonly SkyEdge[] = ["full", "straight"];
+/** How much larger the stars of a sign are when there are others around them. */
+export const STANDS_OUT = 1.3;
+/** The faint ones too have to stand out from those around. */
+export const standsOut = (at: Placed): Placed => ({ ...at, sign: { ...at.sign, stars: at.sign.stars.map(([a, d, m]) => [a, d, Math.min(m, 2.9)] as const) } });
+const awayFrom = ([x, y]: Point, [ax, ay]: Point, [bx, by]: Point) => { const dx = bx - ax, dy = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - ax - dx * t, y - ay - dy * t); };
+/** The brightest of the real stars around a sign, each in its place, with some air between them. They are always smaller and fainter than those of the sign, for otherwise Sirius would outshine Orion. */
+export function fieldOf(at: Placed, sky: readonly Star[], page: SkyPage, edge: SkyEdge, ink: string): Mark[] {
+  const all = edge === "straight" ? page.straight : { x0: 0, y0: 0, x1: page.w, y1: page.title - 3.7 }, box = { x0: all.x0 + 1.8, y0: all.y0 + 1.8, x1: all.x1 - 1.8, y1: all.y1 - 1.8 }, most = Math.round((box.x1 - box.x0) * (box.y1 - box.y0) * 0.046), lines = keepOf(at), put: Point[] = [];
+  for (const [a, d] of [...sky].sort((p, q) => p[2] - q[2])) {
+    if (put.length >= most) break;
+    if (!at.front(a, d)) continue;
+    const p = at.to(a, d), near = (q: Point, by: number) => Math.hypot(p[0] - q[0], p[1] - q[1]) < by;
+    if (p[0] < box.x0 || p[0] > box.x1 || p[1] < box.y0 || p[1] > box.y1 || at.stars.some((q) => near(q, 1.8)) || put.some((q) => near(q, 1.7)) || lines.some(([q, r]) => awayFrom(p, q, r) < 1.3)) continue;
+    put.push(p);
+  }
+  return put.map(([x, y], i): Mark => {
+    const t = Math.sqrt(i / Math.max(1, put.length - 1)), low = edge === "straight" ? 1 : 1 - 0.75 * smooth(y, page.title - 14, page.title - 5);
+    return { path: circle(x, y, 0.32 - 0.21 * t), fill: ink, alpha: Math.round((0.65 - 0.27 * t) * low * 100) / 100 };
+  });
 }
 
 /** How far the sky turns in a little less than an hour, in degrees. */
@@ -104,7 +135,6 @@ export const sunSize = (page: SkyPage) => Math.min(page.w, page.h) * 0.345;
 export const roomOf = (page: SkyPage, look: Look, edge: SkyEdge): Point => { if (look !== "sun") return edge === "full" ? page.full : page.less; const r = sunSize(page) * 0.62; return [r, r]; };
 
 export interface Wash { hex: string; edge: "faded" | "splatter"; page: SkyPage; seed: number; perCm: number; /** The lines of the sign, which always lie on colour. */ keep: readonly (readonly [Point, Point])[] }
-const smooth = (v: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Colour that fades out into the paper, or lands where it wants to but always under the sign. */
 export function wash({ hex, edge, page, seed, perCm, keep }: Wash): Painting {
   const width = Math.round(page.w * perCm), height = Math.round(page.h * perCm), data = new Uint8ClampedArray(width * height * 4).fill(255), rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -149,10 +179,10 @@ export function skyWords(glyphs: Glyphs, words: Words, page: SkyPage, ground: Pi
   return marks;
 }
 
-/** All twelve on one page, each with its name; they stand closer when there are words below them. */
-export function boardOf(glyphs: Glyphs, page: SkyPage, ink: string, look: Look, named: ((id: SignId) => string) | null, worded: boolean): Mark[] {
+/** Twelve on one page, each with its name; they stand closer when there are words below them. */
+export function boardOf(glyphs: Glyphs, page: SkyPage, ink: string, look: Look, named: ((id: SkyId) => string) | null, worded: boolean, group: readonly Sign[] = SIGNS): Mark[] {
   const across = page.w > page.h ? 4 : 3, down = 12 / across, x = page.w > page.h ? 5 : 4.5, top = page.board?.y0 ?? (page.w > page.h ? 3 : 4.2), wide = (page.w - x * 2) / across, high = ((worded ? page.title - 4.2 : (page.board?.y1 ?? page.h - top)) - top) / down, style: TextStyle = { size: 1.25, face: "serif" };
-  return SIGNS.flatMap((sign, i) => {
+  return group.flatMap((sign, i) => {
     const cx = x + ((i % across) + 0.5) * wide, y = top + Math.floor(i / across) * high, tall = high - (named ? 4 : 2), at = placed(sign, [cx, y + 1 + tall / 2], [Math.min(4.3, wide / 2 - 1.4), Math.min(4.3, tall / 2)]);
     const name = named?.(sign.id), marks = signMarks(at, ink, look, 0.55);
     return name ? [...marks, textMark(glyphs, name, { ...style, x: cx - textWidth(glyphs, name, style) / 2, y: y + high - 1.1, anchor: "start", fill: ink })] : marks;

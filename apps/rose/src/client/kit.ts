@@ -7,7 +7,7 @@ import { SKY_PHONE } from "@/shared/phone";
 import { bordersOf, routePoints, WALL, type Place } from "@/shared/places";
 import { CREDIT, PAGE, wording } from "@/shared/print";
 import { borderMarks, fading, groundMarks, levels, MIDDLE, onPage, trailMarks, walk } from "@/shared/scene";
-import { groundFor, groundOf, placed, signMarks, SIGNS, skyWords, type GroundId } from "@/shared/sky";
+import { groundFor, groundOf, placed, signMarks, skyWords, type GroundId, type Sign } from "@/shared/sky";
 import { loadCountry, loadGlyphs, loadGrid } from "./data";
 import { paletteName, underOf } from "./format";
 import { t } from "./i18n";
@@ -59,14 +59,14 @@ export function mountains(look: Look, colour: string | null): Piece[] {
 }
 
 /** The signs, each on a colour of `grounds`, taken in turn. */
-export function signs(grounds: readonly (GroundId | string)[], worded: boolean): Piece[] {
-  return SIGNS.map((sign, i) => {
+export function signs(group: readonly Sign[], grounds: readonly (GroundId | string)[], worded: boolean): Piece[] {
+  return group.map((sign, i) => {
     const colour = grounds[i % grounds.length], { hex } = groundOf(colour), name = t(`sign.${sign.id}`);
     return {
-      id: sign.id, name, to: `/stjarntecken/${sign.id}?${asked({ storlek: "mobil", bakgrund: colour })}`,
+      id: sign.id, name, to: `/stjarnbilder/${sign.id}?${asked({ storlek: "mobil", bakgrund: colour })}`,
       make: async () => {
         const page = SKY_PHONE, ground = groundFor(hex, "drawn", "full", page);
-        return { page, painting: null, marks: [...ground.marks, ...signMarks(placed(sign, page.mid, page.full), ground.ink, "drawn"), ...(worded ? skyWords(await loadGlyphs(), { title: name, under: "", own: sign.brightest }, page, ground) : [])] };
+        return { page, painting: null, marks: [...ground.marks, ...signMarks(placed(sign, page.mid, page.full), ground.ink, "drawn"), ...(worded ? skyWords(await loadGlyphs(), { title: name, under: "", own: sign.brightest === "Polaris" ? t("sky.polaris") : sign.brightest }, page, ground) : [])] };
       },
     };
   });

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { paletteOf } from "@/shared/palettes";
 import { downOf, PAPER, SCREEN } from "@/shared/phone";
-import { groundOf, GROUNDS } from "@/shared/sky";
+import { FIGURES, groundOf, GROUNDS, SIGNS } from "@/shared/sky";
 import { Drawing, Paint } from "../components/Drawing";
 import { BackIcon } from "../components/icons";
 import { NamesPart, Tray } from "../components/Parts";
@@ -13,7 +13,7 @@ import { t } from "../i18n";
 import { mountains, signs, type Piece, type Sheet } from "../kit";
 import { useTitle } from "../title";
 import { Spinner } from "../ui";
-import { Colours, HUNG } from "./Sky";
+import { Colours, FIGURES_HUNG, HUNG } from "./Sky";
 
 export const KIT = "/bakgrunder";
 const ring = "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring";
@@ -49,16 +49,16 @@ function useSmall(key: string, pieces: readonly Piece[]) {
 /** Many backgrounds for a phone at once, in colours of one's own. */
 export function Backgrounds() {
   useTitle(t("kit.title"));
-  const { query, choose, motif, palette, parts } = usePicks({ standardNote: "" }), sky = query.get("kit") === "stjarntecken", worded = query.get("text") !== "0", ground = query.get("bakgrund");
-  const key = JSON.stringify(sky ? ["sky", ground, worded] : [palette.id, motif, worded]);
+  const { query, choose, motif, palette, parts } = usePicks({ standardNote: "" }), figures = query.get("kit") === "stjarnbilder", sky = figures || query.get("kit") === "stjarntecken", worded = query.get("text") !== "0", ground = query.get("bakgrund");
+  const key = JSON.stringify(sky ? ["sky", figures, ground, worded] : [palette.id, motif, worded]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` says all that is chosen
-  const pieces = useMemo(() => (sky ? signs(ground ? [ground] : HUNG, worded) : mountains({ palette, motif, worded }, query.get("farg"))), [key]), { sheets, lost, again } = useSmall(key, pieces);
+  const pieces = useMemo(() => (sky ? signs(figures ? FIGURES : SIGNS, ground ? [ground] : figures ? FIGURES_HUNG : HUNG, worded) : mountains({ palette, motif, worded }, query.get("farg"))), [key]), { sheets, lost, again } = useSmall(key, pieces);
   const [now, setNow] = useState<number | null>(null), [failed, setFailed] = useState(false), [made, setMade] = useState<MadeFile | null>(null);
   const download = async () => {
     setNow(0);
     setFailed(false);
     try {
-      const kit = await makeKit(`${t(sky ? "kit.signs" : "kit.mountains")} ${sky ? "" : palette.id.slice(0, 12)}`, pieces, setNow);
+      const kit = await makeKit(`${t(figures ? "kit.figures" : sky ? "kit.signs" : "kit.mountains")} ${sky ? "" : palette.id.slice(0, 12)}`, pieces, setNow);
       if (!canHand(kit)) save(kit);
       setMade(kit);
     } catch (e) { console.error(e); setFailed(true); }
@@ -73,7 +73,7 @@ export function Backgrounds() {
       <div className="mt-9 grid items-start gap-x-14 gap-y-10 lg:grid-cols-[22rem_1fr]">
         {/* While it paints, what is painted stays as it was chosen. */}
         <section inert={busy} className="float cut flex flex-col gap-4 p-5 lg:sticky lg:top-6">
-          <Tray label={t("kit.what")} value={sky ? "signs" : "mountains"} onChange={(v) => choose({ kit: v === "signs" ? "stjarntecken" : null })} options={[{ id: "mountains", label: t("kit.mountains") }, { id: "signs", label: t("kit.signs") }]} />
+          <Tray tight label={t("kit.what")} value={figures ? "figures" : sky ? "signs" : "mountains"} onChange={(v) => choose({ kit: v === "signs" ? "stjarntecken" : v === "figures" ? "stjarnbilder" : null })} options={[{ id: "mountains", label: t("kit.mountains") }, { id: "figures", label: t("kit.figures") }, { id: "signs", label: t("kit.signs") }]} />
           {sky ? <div className="flex flex-col gap-2">{head(t("sky.ground"))}
             <Tray label={t("sky.ground")} value={ground ? "same" : "each"} onChange={(v) => choose({ bakgrund: v === "same" ? GROUNDS[1].id : null })} options={[{ id: "each", label: t("kit.each") }, { id: "same", label: t("kit.same") }]} />
             {ground && <Colours value={groundOf(ground)} onChange={(v) => choose({ bakgrund: v })} />}
@@ -110,7 +110,7 @@ export function KitWall({ heading, ring: around }: { heading: string; ring: stri
     watch.observe(box);
     return () => watch.disconnect();
   }, [box]);
-  const pieces = useMemo(() => (near ? [...SHOWN.map(({ colour, at }) => mountains({ palette: paletteOf(colour), motif: "height", worded: true }, colour)[at]), signs(["terrakotta"], true)[7]] : []), [near]), { sheets } = useSmall(String(near), pieces);
+  const pieces = useMemo(() => (near ? [...SHOWN.map(({ colour, at }) => mountains({ palette: paletteOf(colour), motif: "height", worded: true }, colour)[at]), signs(FIGURES, ["terrakotta"], true)[0]] : []), [near]), { sheets } = useSmall(String(near), pieces);
   return (
     <section ref={setBox} className="grid items-center gap-x-16 gap-y-9 px-5 pt-16 sm:px-10 sm:pt-24 lg:grid-cols-[1fr_1.2fr]">
       <div>
