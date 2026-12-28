@@ -16,7 +16,8 @@ group("planning scenarios", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(`${TODAY}T10:00:00Z`));
     for (const sc of SCENARIOS) results.set(sc.name, await runScenario(sc, TODAY));
-  });
+    // Takes about 5 s alone, and more than the usual 10 s beside the other suites on a busy machine.
+  }, 60_000);
   afterAll(() => { vi.useRealTimers(); });
   const r = (name: string) => results.get(name)!;
 
