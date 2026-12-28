@@ -72,6 +72,10 @@ describe("the meeting", () => {
     // Changing it keeps the answers.
     await sixten.put(`/clubs/${id}/meeting`, { date: "2027-01-29", place: null });
     expect(await get()).toMatchObject({ date: "2027-01-29", place: null, coming: [{ name: "Sixten" }] });
+    // Whoever leaves the club isn't coming.
+    await vera.put(`/clubs/${id}/meeting/${m.id}/coming`, { coming: true });
+    await vera.post(`/clubs/${id}/leave`);
+    expect((await get())?.coming.map((p) => p.name)).toEqual(["Sixten"]);
     at("2027-01-30T12:00:00Z");
     expect(await get()).toBeNull();
     await sixten.put(`/clubs/${id}/meeting/${m.id}/coming`, { coming: true }, 404);

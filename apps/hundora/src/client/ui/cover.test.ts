@@ -5,6 +5,9 @@ describe("a drawn cover", () => {
   it("looks the same every time", () => {
     expect(drawing("Doktor Glas")).toEqual(drawing("doktor glas"));
   });
+  it("is never green on green", () => {
+    for (const title of "ABCDEFGHIJKLMNOPQRSTUVXYZ") expect(drawing(title, true).paper).not.toBe("#0b5a43");
+  });
   it("fits any title above the picture", () => {
     for (const title of ["Ö", "Doktor Glas", "Hundraåringen som klev ut genom fönstret och försvann", "Tomorrow, and Tomorrow, and Tomorrow", "Världsomseglingsupplevelser", "Lättläst-serien"]) {
       const { lines, size } = wrapTitle(title);

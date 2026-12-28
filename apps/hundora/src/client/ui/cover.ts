@@ -10,12 +10,12 @@ const DARK = "#0c231b", WHITE = "#ffffff", GREEN = "#0b5a43", ORANGE = "#ff6a2b"
 interface Colors { paper: string; ink: string; a: string; b: string; c: string }
 const COLORS: Colors[] = [
   { paper: PINK, ink: DARK, a: ORANGE, b: WHITE, c: DARK },
-  { paper: GREEN, ink: WHITE, a: PINK, b: ORANGE, c: WHITE },
-  { paper: ORANGE, ink: DARK, a: DARK, b: PINK, c: WHITE },
+  { paper: GREEN, ink: WHITE, a: PINK, b: ORANGE, c: MINT },
+  { paper: ORANGE, ink: DARK, a: DARK, b: PINK, c: APRICOT },
   { paper: DARK, ink: WHITE, a: PINK, b: GREEN, c: ORANGE },
   { paper: PALE, ink: DARK, a: GREEN, b: ORANGE, c: DARK },
   { paper: APRICOT, ink: DARK, a: GREEN, b: ORANGE, c: DARK },
-  { paper: LAVENDER, ink: DARK, a: DARK, b: ORANGE, c: WHITE },
+  { paper: LAVENDER, ink: DARK, a: DARK, b: ORANGE, c: PINK },
   { paper: MINT, ink: DARK, a: WHITE, b: GREEN, c: ORANGE },
 ];
 interface Shape { d: string; fill: string }
@@ -35,9 +35,11 @@ const MOTIFS: ((c: Colors) => Shape[])[] = [
   (c) => [{ d: "M10 112a40 40 0 0 1 80 0z", fill: c.a }, { d: "M10 116a40 34 0 0 0 80 0z", fill: c.b }, { d: circle(50, 112, 9), fill: c.c }],
 ];
 
-export function drawing(title: string) {
+/** `onGreen`: it lies on a green ground, where a green cover would have no edge. */
+export function drawing(title: string, onGreen = false) {
   const h = hash(title);
-  const c = COLORS[h % COLORS.length];
+  const i = (h >>> 4) % COLORS.length;
+  const c = onGreen && COLORS[i].paper === GREEN ? COLORS[i + 1] : COLORS[i];
   return { paper: c.paper, ink: c.ink, motif: MOTIFS[(h >>> 8) % MOTIFS.length](c) };
 }
 
@@ -83,6 +85,6 @@ export function spines(titles: string[]) {
 /** A size for a big heading that keeps a long title on a phone: from the length and the longest word. */
 export function titleSize(title: string, max: number): string {
   const longest = Math.max(...title.split(/[\s-]+/).map((w) => w.length));
-  const px = Math.max(26, Math.min(max, max * (11 / Math.max(11, longest)), title.length > 24 ? max * Math.sqrt(24 / title.length) : max));
+  const px = Math.max(26, Math.min(max, max * (10 / Math.max(10, longest)), title.length > 24 ? max * Math.sqrt(24 / title.length) : max));
   return `${(px / 16).toFixed(3)}rem`;
 }

@@ -85,7 +85,7 @@ export function Invitation() {
             : <div className="border-b-[3px] border-orange pt-1.5 pb-0.5">
               <input aria-label={t("invite.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={30} autoComplete="given-name" enterKeyHint="go" placeholder={t("invite.placeholder")} className="field min-h-11.5 [--field:1.6875rem] placeholder:text-cream-ink placeholder:opacity-100" />
             </div>)}
-          {invite.book && <div className="flex items-center gap-3.5"><Cover book={invite.book} className="w-[58px]" /><p className="text-[1.0625rem] leading-snug"><b>{t("invite.reading", { title: invite.book.title })}</b><br />{t("invite.whenever")}</p></div>}
+          {invite.book && <div className="flex items-center gap-3.5"><Cover book={invite.book} className="w-[58px]" onGreen /><p className="text-[1.0625rem] leading-snug"><b>{t("invite.reading", { title: invite.book.title })}</b><br />{t("invite.whenever")}</p></div>}
         </div>
         <div className="flex flex-col gap-2">
           <ErrorLine>{error}</ErrorLine>

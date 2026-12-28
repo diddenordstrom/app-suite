@@ -58,7 +58,7 @@ function Placard({ head: { club, pick, joined, next, meeting } }: { head: Home["
       </div> : <>
         {pick.placard && <Link to={`/bok/${pick.book.id}`} className="tone-pink block-tone relative block px-4.5 pt-6 pb-6.5"><Fold size={78} under="var(--green)" /><h2 lang="sv" className="display beside-fold leading-[0.89] tracking-[-0.06em]" style={{ fontSize: titleSize(pick.placard, 65) }}>{pick.placard}</h2></Link>}
         <div className="grid grid-cols-[120px_minmax(0,1fr)] items-end gap-4.5">
-          <Link to={`/bok/${pick.book.id}`}><Cover book={pick.book} className="w-[120px]" /></Link>
+          <Link to={`/bok/${pick.book.id}`}><Cover book={pick.book} className="w-[120px]" onGreen /></Link>
           <div className="flex flex-col gap-2">
             <p className="text-[1.5625rem] leading-[1.02] font-bold tracking-[-0.03em]">{pick.book.title}</p>
             {pick.why && <p className="text-[1.0625rem] leading-tight">”{pick.why}”</p>}

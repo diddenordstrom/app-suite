@@ -35,7 +35,7 @@ button { cursor: pointer; }
 /* A block of colour: takes its ground and ink from a tone-* utility. */
 .block-tone { background: var(--tone); color: var(--tone-ink); --ring: var(--tone-ink); }
 
-.display { font-weight: 700; letter-spacing: -0.05em; line-height: 0.95; text-wrap: balance; hyphens: auto; overflow-wrap: anywhere; }
+.display { font-weight: 700; letter-spacing: -0.05em; line-height: 0.95; text-wrap: balance; overflow-wrap: anywhere; }
 /* The first line of a heading beside a folded corner stops before it. */
 .beside-fold::before { content: ""; float: right; width: 4rem; height: 0.4em; }
 .heading { font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; font-size: 1.875rem; text-wrap: balance; }
