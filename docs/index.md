@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-28 · note · Röse: Sonfjället, and a way over Lillnipen ([log/2026-12.md](log/2026-12.md))
 - 2026-12-27 · note · Röse: Treparksmötet ([log/2026-12.md](log/2026-12.md))
 - 2026-12-27 · decision · Röse: mountains and trails as painted prints ([log/2026-12.md](log/2026-12.md))
 - 2026-12-27 · decision · Recept: as many dishes a day as one likes ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-27 · decision · Recept: favourites, everything gets its turn, and categories apart from tags ([log/2026-12.md](log/2026-12.md))
 - 2026-12-27 · decision · Recept: a week can be planned again ([log/2026-12.md](log/2026-12.md))
 - 2026-12-26 · decision · Recept: dishes that go together, and in or out for the household ([log/2026-12.md](log/2026-12.md))
-- 2026-12-26 · decision · Recept: menus by week, shopping by days, and a start without questions ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

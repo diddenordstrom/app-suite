@@ -37,6 +37,10 @@ export const en = {
   "route.stadjan.note": "Across the moor to the peak on its own.",
   "route.treparksmotet": "From the Ritsem boat",
   "route.treparksmotet.note": "From the landing at Änonjálmme along Padjelantaleden, to where Sarek, Padjelanta and Stora Sjöfallet meet.",
+  "route.stadjan-lillnipen": "Lillnipen and Städjan",
+  "route.stadjan-lillnipen.note": "From the top by the car park, down and across the moor to the next.",
+  "route.sonfjallet": "Up Lillfjället",
+  "route.sonfjallet.note": "Short and steep from the entrance at Nyvallen.",
   "words.under": "{route}, {km} km",
 
   "tab.label": "What to change",
@@ -151,6 +155,10 @@ export const sv: Record<keyof typeof en, string> = {
   "route.stadjan.note": "Över fjällheden till den ensamma toppen.",
   "route.treparksmotet": "Från Ritsembåten",
   "route.treparksmotet.note": "Från bryggan i Änonjálmme längs Padjelantaleden, till där Sarek, Padjelanta och Stora Sjöfallet möts.",
+  "route.stadjan-lillnipen": "Lillnipen och Städjan",
+  "route.stadjan-lillnipen.note": "Från toppen vid parkeringen, ner och över fjällheden till nästa.",
+  "route.sonfjallet": "Upp på Lillfjället",
+  "route.sonfjallet.note": "Kort och brant från entrén vid Nyvallen.",
   "words.under": "{route}, {km} km",
 
   "tab.label": "Vad du vill ändra",

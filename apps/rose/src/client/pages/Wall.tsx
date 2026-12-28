@@ -9,7 +9,7 @@ import { anyNumber } from "../number";
 import { Logo, SegmentedControl, SuiteLink, ThemePicker } from "../ui";
 
 /** How each print hangs on the wall; public/wall/ has pictures of just these (tools/wall.mjs). */
-const HUNG: Record<string, string> = { kebnekaise: "?motiv=splatter", kungsleden: "?farg=isbjorn", galdhopiggen: "?motiv=splatter&farg=padda", stadjan: "?farg=rav", treparksmotet: "" };
+const HUNG: Record<string, string> = { kebnekaise: "?motiv=splatter", kungsleden: "?farg=isbjorn", galdhopiggen: "?motiv=splatter&farg=padda", stadjan: "?farg=rav", treparksmotet: "", sonfjallet: "?farg=padda" };
 const heading = "font-display text-[2.1rem] leading-[1.05] font-medium tracking-[-0.025em] text-balance sm:text-[2.9rem]";
 const ring = "focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-ring";
 
@@ -31,7 +31,7 @@ export function Wall() {
           </div>
         </div>
 
-        <ul className="no-bar relative mx-3 flex snap-x scroll-px-6 gap-6 overflow-x-auto rounded-[2.4rem_1.8rem_2.6rem_2rem] bg-wall px-6 pt-8 pb-7 sm:mx-6 sm:grid sm:grid-cols-3 sm:gap-10 sm:p-12 sm:pb-10 lg:grid-cols-5 lg:gap-9">
+        <ul className="no-bar relative mx-3 flex snap-x scroll-px-6 gap-6 overflow-x-auto rounded-[2.4rem_1.8rem_2.6rem_2rem] bg-wall px-6 pt-8 pb-7 sm:mx-6 sm:grid sm:grid-cols-3 sm:gap-x-10 sm:gap-y-12 sm:p-12 lg:gap-x-20 lg:gap-y-16 lg:px-24 lg:py-20">
           {PLACES.map((p) => (
             <li key={p.id} className="w-[13.5rem] flex-none snap-start sm:w-auto">
               <Link to={`/${p.id}${HUNG[p.id]}`} aria-label={t("wall.open", { place: p.name })} className={`group block rounded-sm ${ring}`}>
