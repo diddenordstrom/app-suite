@@ -5,11 +5,12 @@ import type { Catalogue } from "../catalogue";
 import type { Db } from "../db";
 import { books, covers, readings } from "../db/schema";
 import { maySeeLine, reached } from "../hold";
-import { ApiError, badRequest, forbidden, idParam, int, notFound, oneOf, readBody, str } from "../http";
+import { ApiError, badRequest, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
 import { setChapters, slipsIn, slipView } from "../reading";
 import { friendsOf, isInside, me, peopleById, type AppEnv } from "../viewer";
 import { briefs } from "../views";
 import { bookKey, words } from "../../shared/bookkey";
+import { PLACARD_MAX } from "../../shared/api";
 import type { Average, BookPage, Feel, Guess, SearchResult } from "../../shared/api";
 
 export const CHAPTERS_MAX = 400;
@@ -131,7 +132,7 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
           return { by: people.get(r.readerId)!, friend: ours(r), status: r.status as "finished" | "given_up", rating: r.rating, feel: r.feel as Feel | null, line: open ? r.line : null, lineHeld: !open && r.line !== null, at: r.endedAt ?? 0 };
         }),
       readers: rows.filter((r) => r.readerId !== reader.id && friends.has(r.readerId) && r.status !== "want").map((r) => ({ by: people.get(r.readerId)!, pos: r.pos, status: r.status })),
-      mayEdit: book.addedBy === reader.id || c.get("admin"),
+      placard: book.placard, admin: c.get("admin"), mayEdit: book.addedBy === reader.id || c.get("admin"),
     };
     return c.json(body);
   });
@@ -148,6 +149,10 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
       const taken = db.select({ id: books.id }).from(books).where(eq(books.key, key)).get();
       if (taken && taken.id !== book.id) throw new ApiError(409, "that book is already here");
       db.update(books).set({ title, author, key }).where(eq(books.id, book.id)).run();
+    }
+    if (b.placard !== undefined) {
+      if (!c.get("admin")) throw forbidden("only the admin");
+      db.update(books).set({ placard: optStr(b, "placard", PLACARD_MAX) }).where(eq(books.id, book.id)).run();
     }
     if (b.chapters !== undefined) {
       const n = int(b.chapters, "chapters", 1);

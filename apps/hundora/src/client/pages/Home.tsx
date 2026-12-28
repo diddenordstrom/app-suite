@@ -56,13 +56,13 @@ function Placard({ head: { club, pick, joined, next, meeting } }: { head: Home["
         {next && <p className="text-lg">{next.me ? t("home.yourPick", { month: month(next.month) }) : t("home.noPickText", { name: next.name })}</p>}
         {next?.me && <Link to={`/klubb/${club.id}/valj/${next.month}`} className="pill pill-pink">{t("home.choose")}</Link>}
       </div> : <>
-        {pick.placard && <Link to={`/bok/${pick.book.id}`} className="tone-pink block-tone relative block px-4.5 pt-6 pb-6.5"><Fold size={78} under="var(--green)" /><h2 lang="sv" className="display beside-fold leading-[0.89] tracking-[-0.06em]" style={{ fontSize: titleSize(pick.placard, 65) }}>{pick.placard}</h2></Link>}
+        <Link to={`/bok/${pick.book.id}`} className="tone-pink block-tone relative block px-4.5 pt-6 pb-6.5"><Fold size={78} under="var(--green)" /><h2 lang="sv" className="display beside-fold leading-[0.89] tracking-[-0.06em]" style={{ fontSize: titleSize(pick.placard ?? pick.book.title, 65) }}>{pick.placard ?? pick.book.title}</h2></Link>
         <div className="grid grid-cols-[120px_minmax(0,1fr)] items-end gap-4.5">
           <Link to={`/bok/${pick.book.id}`}><Cover book={pick.book} className="w-[120px]" onGreen /></Link>
           <div className="flex flex-col gap-2">
-            <p className="text-[1.5625rem] leading-[1.02] font-bold tracking-[-0.03em]">{pick.book.title}</p>
+            {pick.placard ? <p className="text-[1.5625rem] leading-[1.02] font-bold tracking-[-0.03em]">{pick.book.title}</p> : <p className="text-lg font-bold">{pick.book.author}</p>}
             {pick.why && <p className="text-[1.0625rem] leading-tight">”{pick.why}”</p>}
-            <p className="text-[0.9375rem]">{[pick.by && t("home.by", { name: pick.by.name }) + ".", chooses].filter(Boolean).join(" ")}</p>
+            <p className="text-[0.9375rem]">{[pick.by && pick.own && t("home.by", { name: pick.by.name }) + ".", chooses].filter(Boolean).join(" ")}</p>
           </div>
         </div>
         <ErrorLine>{error}</ErrorLine>

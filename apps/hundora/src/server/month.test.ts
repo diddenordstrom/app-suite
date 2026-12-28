@@ -30,6 +30,26 @@ describe("the book of the month", () => {
     expect((await view()).pick?.book.title).toBe("Två");
   });
 
+  it("has the club's placard, else the admin's for the book, else none", async () => {
+    at("2027-01-05T12:00:00Z");
+    const { admin, id, people: [vera] } = await club(["Vera"]);
+    const a = await add(vera, "Ett");
+    const pick = async () => (await vera.get<Home>("/home")).picks[0].pick;
+    await admin.put(`/clubs/${id}/picks/2027-01`, { bookId: a });
+    expect(await pick()).toMatchObject({ own: null, placard: null });
+    // Not even the one who added the book: it is seen by everyone.
+    await vera.patch(`/books/${a}`, { placard: "Min" }, 403);
+    await admin.patch(`/books/${a}`, { placard: "x".repeat(61) }, 400);
+    await admin.patch(`/books/${a}`, { placard: "Katten lever." });
+    expect(await pick()).toMatchObject({ own: null, placard: "Katten lever." });
+    expect(await vera.get<BookPage>(`/books/${a}`)).toMatchObject({ placard: "Katten lever.", admin: false });
+    await admin.put(`/clubs/${id}/picks/2027-01`, { bookId: a, placard: "Vår egen." });
+    expect(await pick()).toMatchObject({ own: "Vår egen.", placard: "Vår egen." });
+    await admin.put(`/clubs/${id}/picks/2027-01`, { bookId: a });
+    await admin.patch(`/books/${a}`, { placard: "" });
+    expect(await pick()).toMatchObject({ placard: null });
+  });
+
   it("stays when the one who chose it leaves, and the others' months only move when they must", async () => {
     at("2027-01-05T12:00:00Z");
     const { admin, id, people: [vera, sixten, noor] } = await club(["Vera", "Sixten", "Noor"]);

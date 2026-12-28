@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { cn, Dialog } from "@homelab/ui";
-import { LINE_MAX, type Average, type BookBrief, type BookPage, type MyReading, type Slip, type Verdict } from "@/shared/api";
+import { LINE_MAX, PLACARD_MAX, type Average, type BookBrief, type BookPage, type MyReading, type Slip, type Verdict } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
 import { dayMonth, decimal, t, tn, upper, inWords } from "../i18n";
 import { Ask, Back, Bookmarks, ErrorLine, Face, faceColor, Fold, Screen, Waiting } from "../ui/kit";
@@ -28,6 +28,7 @@ export function BookScreen() {
         {mine?.status === "reading" && <Onwards page={data} mine={mine} />}
         {mine && (mine.status === "finished" || mine.status === "given_up") && <Closed page={data} mine={mine} />}
       </section>
+      {data.placard && <section className="tone-blush block-tone relative px-5 pt-5 pb-5.5"><Fold size={46} /><h2 className="text-[0.9375rem] font-bold">{t("pick.placard")}</h2><p lang="sv" className="display mt-1.5 pr-10" style={{ fontSize: titleSize(data.placard, 40) }}>{data.placard}</p></section>}
       <section className="grid grid-cols-2">
         <Score tone="tone-pink" title={t("book.friends")} average={data.friends} color="var(--tone-ink)" empty="light-dark(#e58fb0, #6e3c54)" />
         <Score tone="tone-green" title={t("book.all")} average={data.all} color="var(--pink)" empty="#2f7a62" />
@@ -205,13 +206,14 @@ export function VerdictCard({ verdict: v, tone, book }: { verdict: Verdict; tone
 }
 
 /** What one seldom needs: chapters, giving up, taking away, the title. */
-function Edges({ page: { book, mine, mayEdit } }: { page: BookPage }) {
-  const [open, setOpen] = useState<"chapters" | "down" | "title" | "cover" | null>(null);
+function Edges({ page: { book, mine, mayEdit, admin, placard: placardNow } }: { page: BookPage }) {
+  const [open, setOpen] = useState<"chapters" | "down" | "title" | "cover" | "placard" | null>(null);
   const shut = () => setOpen(null);
   const { run, busy, error } = useAction();
   const save = (fn: () => Promise<unknown>) => (e: FormEvent) => { e.preventDefault(); void run(async () => { await fn(); await refresh(); }).then((ok) => { if (ok) shut(); }); };
   const [chapters, setChapters] = useState(book.chapters ? String(book.chapters) : "");
   const [line, setLine] = useState("");
+  const [placard, setPlacard] = useState(placardNow ?? "");
   const [title, setTitle] = useState(book.title);
   const [author, setAuthor] = useState(book.author);
   return (
@@ -227,6 +229,7 @@ function Edges({ page: { book, mine, mayEdit } }: { page: BookPage }) {
         {mine?.status === "reading" && <button type="button" className="quiet" onClick={() => setOpen("down")}>{t("book.giveUp")}</button>}
         {book.chapters && <button type="button" className="quiet" onClick={() => setOpen("chapters")}>{t("book.howManyFix", { n: book.chapters })}</button>}
         <button type="button" className="quiet" onClick={() => setOpen("cover")}>{t("book.changeCover")}</button>
+        {admin && <button type="button" className="quiet" onClick={() => setOpen("placard")}>{t(placardNow ? "book.placardChange" : "book.placardWrite")}</button>}
         {mayEdit && <button type="button" className="quiet" onClick={() => setOpen("title")}>{t("book.edit")}</button>}
         {mine && <Ask label={t("book.remove")} title={t("book.remove")} text={t("book.removeText")} yes={t("book.remove")} onYes={async () => { await api("DELETE", `/books/${book.id}/reading`); await refresh(); }} />}
       </div>
@@ -244,6 +247,14 @@ function Edges({ page: { book, mine, mayEdit } }: { page: BookPage }) {
           <input className="box" inputMode="numeric" aria-label={t("book.chapters")} value={chapters} onChange={(e) => setChapters(e.target.value.replace(/\D/g, "").slice(0, 3))} />
           <ErrorLine>{error}</ErrorLine>
           <button className="pill" disabled={busy || !Number(chapters)}>{t("common.save")}</button>
+        </form>
+      </Dialog>
+      <Dialog open={open === "placard"} onClose={shut} title={t("pick.placard")}>
+        <form className="tone-page flex flex-col gap-3" onSubmit={save(() => api("PATCH", `/books/${book.id}`, { placard }))}>
+          <p>{t("book.placardText")}</p>
+          <textarea className="box" rows={2} aria-label={t("pick.placard")} placeholder={t("pick.placardExample")} value={placard} maxLength={PLACARD_MAX} onChange={(e) => setPlacard(e.target.value.replace(/\n/g, " "))} />
+          <ErrorLine>{error}</ErrorLine>
+          <button className="pill" disabled={busy}>{t("common.save")}</button>
         </form>
       </Dialog>
       <Dialog open={open === "title"} onClose={shut} title={t("book.edit")}>

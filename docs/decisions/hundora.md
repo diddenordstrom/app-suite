@@ -40,6 +40,8 @@ A book is one row per title and author, not per edition. A translation is a book
 
 A club has a queue of members and the month that belongs to the first of them. The next ones get the months after. When a month has passed, its member goes last. A newcomer goes last. When someone leaves, the months after theirs move up with the books already chosen, but the book being read stays. A club started on the 20th or later begins with the next month. Until a new book is chosen, the last one stays up.
 
+**The placard** sells a book before it is read; a one-liner is what somebody thought afterwards, so they are two fields. What hangs on the front page is the first that exists of the club's own, written by whoever chose the book; the admin's for the book, which everyone sees on the book's page too; and the title. The admin writes theirs in the app, from the book's page.
+
 ## Book data
 
 Tried on 2026-12-28 with about 25 Swedish and English titles, old and new:

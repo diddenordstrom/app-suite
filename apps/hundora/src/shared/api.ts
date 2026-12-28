@@ -55,7 +55,16 @@ export interface Invite {
 
 export interface Joined { clubId: number; name: string; month: string }
 
-export interface Pick { month: string; by: Person | null; book: BookBrief; placard: string | null; why: string | null }
+export interface Pick {
+  month: string;
+  by: Person | null;
+  book: BookBrief;
+  /** What the chooser wrote. */
+  own: string | null;
+  /** What hangs outside: the chooser's, else the admin's for the book, else nothing and the title does. */
+  placard: string | null;
+  why: string | null;
+}
 export interface Meeting { id: number; date: string; place: string | null; readTo: number | null; coming: Person[] }
 
 export interface Club {
@@ -107,6 +116,9 @@ export interface BookPage {
   slips: Slip[];
   verdicts: Verdict[];
   readers: { by: Person; pos: number; status: Status }[];
+  /** The admin's placard for the book, for everyone. */
+  placard: string | null;
+  admin: boolean;
   /** Only the one who added a book, and the admin, may correct its title. */
   mayEdit: boolean;
 }

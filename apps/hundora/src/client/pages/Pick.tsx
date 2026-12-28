@@ -18,7 +18,7 @@ export function PickPage() {
   if (!club || !shelf) return <Waiting error={error} />;
   const turn = club.turns.find((x) => x.month === month);
   const now = club.pick?.month === month ? club.pick : null;
-  return <Picking club={club} month={month} own={(now?.by?.id ?? turn?.person.id) === me.id} shelf={shelf} start={now?.book ?? turn?.book ?? null} placard={now?.placard ?? ""} why={now?.why ?? ""} />;
+  return <Picking club={club} month={month} own={(now?.by?.id ?? turn?.person.id) === me.id} shelf={shelf} start={now?.book ?? turn?.book ?? null} placard={now?.own ?? ""} why={now?.why ?? ""} />;
 }
 
 function Picking({ club, month, own, shelf, start, placard: placard0, why: why0 }: { club: Club; month: string; own: boolean; shelf: ShelfBook[]; start: BookBrief | null; placard: string; why: string }) {

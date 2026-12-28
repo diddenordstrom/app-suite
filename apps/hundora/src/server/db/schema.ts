@@ -48,6 +48,8 @@ export const books = sqliteTable("books", {
   work: text("work"),
   /** Unknown until a reader fills it in; without it, positions are percent. */
   chapters: integer("chapters"),
+  /** The admin's placard, for a club that hasn't written its own. */
+  placard: text("placard"),
   addedBy: integer("added_by").references(() => readers.id, { onDelete: "set null" }),
   createdAt: integer("created_at").notNull(),
 });

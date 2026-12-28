@@ -25,9 +25,10 @@ export function currentPick(db: Db, clubId: number): Pick | null {
   const p = db.select().from(picks).where(and(eq(picks.clubId, clubId), lte(picks.month, month))).orderBy(desc(picks.month)).get()
     ?? [...picksFrom(db, clubId, month).values()].sort((a, b) => a.month.localeCompare(b.month))[0];
   if (!p) return null;
+  const shared = db.select({ placard: books.placard }).from(books).where(eq(books.id, p.bookId)).get()?.placard ?? null;
   return {
     month: p.month, by: p.readerId === null ? null : peopleById(db, [p.readerId]).get(p.readerId) ?? null,
-    book: briefs(db, [p.bookId]).get(p.bookId)!, placard: p.placard, why: p.why,
+    book: briefs(db, [p.bookId]).get(p.bookId)!, own: p.placard, placard: p.placard ?? shared, why: p.why,
   };
 }
 
