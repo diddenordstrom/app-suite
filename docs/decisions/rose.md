@@ -73,7 +73,9 @@ A photo as a print (`/foto`): ours, which hang on the first page, or one of the 
 
 - **Sweden on one print** (`/nationalparker`), with every national park in its place. The country is painted by height and ends at its own borders; the largest parks have their true shape, and the small ones are dots, or they wouldn't be seen. There are 31 since Nämdöskärgården was opened in 2025.
 - **The names are there from the start,** since they are what one is after, and can be taken away. They stand in the same spots whatever is painted; a test checks that all have room.
-- **Its own page and data** (`shared/parks.ts`, `tools/parks.py`), not a place: it has no trail, and is drawn in SWEREF 99 TM so that Skåne and Lappland are to the same scale.
+- **On a map or one by one.** The second shows each park by itself, in its own scale and painted by its own heights, with its year and size; one splatter over them all left some of them empty, so there each has a cut of its own. They stand from north to south. 31 parks and a title over four squares fill 5 × 7 or 7 × 5 exactly, which is how both an upright and a lying print work out.
+- **Where a park is mostly water,** the shapes are what stands out of it.
+- **Its own page and data** (`shared/parks.ts`, `tools/parks.py`, `tools/parks_sheet.py`), not a place: it has no trail, and is drawn in SWEREF 99 TM so that Skåne and Lappland are to the same scale.
 
 ## Questions and answers
 
