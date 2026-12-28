@@ -22,7 +22,7 @@ export function Tray<T extends string>({ label, value, options, onChange, tight 
   return (
     <div role="group" aria-label={label} className={cn("grid grid-flow-col rounded-[1.3rem_1.6rem_1.4rem_1.7rem] bg-muted p-1", tight ? "auto-cols-auto" : "auto-cols-fr")}>
       {options.map((o) => (
-        <button key={o.id} type="button" aria-pressed={o.id === value} onClick={() => onChange(o.id)} className={cn("min-h-11 rounded-[1.1rem_1.35rem_1.2rem_1.4rem] px-2 whitespace-nowrap", ring, o.id === value ? "bg-primary font-semibold text-primary-foreground" : "hover:bg-foreground/6")}>{o.label}</button>
+        <button key={o.id} type="button" aria-pressed={o.id === value} onClick={() => onChange(o.id)} className={cn("min-h-11 rounded-[1.1rem_1.35rem_1.2rem_1.4rem] px-2 whitespace-nowrap", tight && "max-[359px]:px-1 max-[359px]:text-[0.85rem]", ring, o.id === value ? "bg-primary font-semibold text-primary-foreground" : "hover:bg-foreground/6")}>{o.label}</button>
       ))}
     </div>
   );

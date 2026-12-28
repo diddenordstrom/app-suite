@@ -109,22 +109,22 @@ export function dealt<T>({ pieces }: Pieces, from: readonly T[], seed: number): 
 export const unpainted = (palette: Palette): Palette => ({ ...palette, bare: true });
 
 const DATE: TextStyle = { size: 0.66, face: "italic" };
-/** Under the names: when one was there, or a line to write it on. */
-export function boardDates(glyphs: Glyphs, pieces: Pieces, board: Board, palette: Palette, dates: readonly string[]): Mark[] {
-  return pieces.pieces.map(({ at: [x, y] }, i): Mark => {
+/** Under the names: what one has written there. With `lines`, those without anything get a line to write it on. */
+export function boardDates(glyphs: Glyphs, pieces: Pieces, board: Board, palette: Palette, dates: readonly string[], lines = true): Mark[] {
+  return pieces.pieces.flatMap(({ at: [x, y] }, i): Mark | Mark[] => {
     const text = dates[i]?.trim(), foot = y + (board.high - 2.3) / 2, room = board.wide - 0.8;
-    if (!text) return { path: polyline([[x - 1.7, foot + 1.72], [x + 1.7, foot + 1.72]]), stroke: palette.softInk, width: 0.022, alpha: 0.7 };
+    if (!text) return !lines ? [] : { path: polyline([[x - 1.7, foot + 1.72], [x + 1.7, foot + 1.72]]), stroke: palette.softInk, width: 0.022, alpha: 0.7 };
     const wide = textWidth(glyphs, text, DATE);
     return textMark(glyphs, text, { ...DATE, size: DATE.size * Math.min(1, room / wide), x: x - Math.min(wide, room) / 2, y: foot + 1.58, anchor: "start", fill: palette.ink });
   });
 }
 /** Their names in the middle under each, with what `facts` says of it. */
-export function boardNames(glyphs: Glyphs, parks: readonly Alone[], pieces: Pieces, board: Board, palette: Palette, facts: ((p: Alone) => string) | null): Mark[] {
+export function boardNames(glyphs: Glyphs, parks: readonly Alone[], pieces: Pieces, board: Board, palette: Palette, facts: ((p: Alone, i: number) => string | null) | null): Mark[] {
   return parks.flatMap((p, i) => {
-    const [x, y] = pieces.pieces[i].at, foot = y + (board.high - 2.3) / 2, put = (text: string, style: TextStyle, down: number, fill: string) => {
+    const [x, y] = pieces.pieces[i].at, said = facts?.(p, i), foot = y + (board.high - 2.3) / 2, put = (text: string, style: TextStyle, down: number, fill: string) => {
       const wide = textWidth(glyphs, text, style), size = style.size * Math.min(1, (board.wide - 0.4) / wide);
       return textMark(glyphs, text, { ...style, size, x: x - Math.min(wide, board.wide - 0.4) / 2, y: foot + down, anchor: "start", fill });
     };
-    return [put(p.name, NAME, 0.72, palette.ink), ...(facts ? [put(facts(p), FACTS, 1.5, palette.softInk)] : [])];
+    return [put(p.name, NAME, 0.72, palette.ink), ...(said ? [put(said, FACTS, 1.5, palette.softInk)] : [])];
   });
 }

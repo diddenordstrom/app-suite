@@ -40,7 +40,10 @@ There are plenty of city maps for the wall. Röse does mountains and trails inst
 
 One by one, the parks can have several palettes and say when one was there.
 
-- **Mixed palettes are dealt by chance** (`dealt` in `shared/parks.ts`): one picks which to use, and gets about as many of each with none beside or above its like. Dealing again gives another number, which stands in the address. Any park can be given a palette of its own in the list.
+- **Mixed palettes are dealt by chance** (`dealt` in `shared/parks.ts`): one picks which to use, and gets about as many of each with none beside or above its like. Dealing again gives another number, which stands in the address.
+- **Any park can have a palette of its own,** also when the others share one. It keeps it when the others change, until it is taken back.
+- **A text of one's own** can stand under a name instead of the year and size, which the others keep. It says nothing about having been there, so it isn't counted as a visit and is kept apart from the dates.
+- **All 31 are always in the list,** under *Park för park* or a tab of its own on a phone; it used to be folded away and was hard to find.
 - **When you went takes the place of the year and size** under the names. A park without a date gets a line to fill in with a pen, so the print works as a checklist on the wall as well as on the screen.
 - **Only those visited in colour** is a choice: the others are drawn with lines alone.
 

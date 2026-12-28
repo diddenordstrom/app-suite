@@ -9,7 +9,7 @@ import { paint, piecesShape, shapeOf } from "./paint";
 import { PALETTES } from "./palettes";
 import { BOARD_LYING, BOARD_STANDING, BOARD_VIEW, boardDates, boardMarks, boardNames, coast, countryMarks, dealt, MAP_LYING, MAP_STANDING, PARKS_STANDARD, piecesOf, pinned, readAlone, unpainted, type Alone, type Country } from "./parks";
 import { onPage } from "./scene";
-import type { Glyphs } from "./text";
+import { textWidth, type Glyphs } from "./text";
 
 const dir = path.resolve(import.meta.dirname, "../../public"), read = (f: string) => readFileSync(path.join(dir, f));
 const { grid: info, outline, parks } = JSON.parse(read("places/nationalparker.json").toString()) as Country, glyphs = JSON.parse(read("glyphs.json").toString()) as Glyphs;
@@ -87,5 +87,11 @@ describe.each([["standing", BOARD_STANDING], ["lying", BOARD_LYING]] as const)("
     const marks = boardDates(glyphs, sheet, board, PALETTES[0], ["juli 2023"]);
     expect(marks).toHaveLength(31);
     expect(marks.filter((m) => m.letters)).toHaveLength(1);
+  });
+  it("keeps the year and size where nothing else is written, and a long text inside its square", () => {
+    const text = "W".repeat(36), marks = boardDates(glyphs, sheet, board, PALETTES[0], [text], false), names = (own: boolean) => boardNames(glyphs, alone, sheet, board, PALETTES[0], (p, i) => (own && !i ? null : String(p.year)));
+    expect(marks).toHaveLength(1);
+    expect(names(false).length - names(true).length).toBe(1);
+    expect(textWidth(glyphs, text, { size: marks[0].letters!, face: "italic" })).toBeLessThan(board.wide);
   });
 });
