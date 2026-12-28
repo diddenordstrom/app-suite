@@ -49,6 +49,20 @@ Any place in the world, found by name or coordinates, or one of eight whole rang
 - **Trails are looked for, not promised.** The page says so, and asks people to check that it is the way they went. First comes the one that goes most around the middle. From further out than 35 km across there are none.
 - **The crop** is moved by dragging the print, and made closer or wider with two buttons.
 
+## Several walks in one print
+
+Two to four mountains or trails on one page (`/flera`), for those who walked day after day. They stand in the order they were walked.
+
+- **The number decides the layout** (`shared/several.ts`): two and three go from side to side with their words beside them, four stand in a square with their words under. A test holds the words off the pictures and off each other.
+- **Each is a print of its own, made small**: the same paint, with lines, trail and names drawn bolder and fewer height lines, so that nothing gets lost. All that is said of a print holds for them too, one-offs included.
+- **One palette for all, or one each.** A common title, and a row of one's own for each walk, for a date. The rows follow their walk when the order changes.
+- **All of Kungsleden** is ready-made: Abisko – Vakkotavare, Saltoluokta – Kvikkjokk, Kvikkjokk – Ammarnäs and Ammarnäs – Hemavan, 440 km. The parts are places like any other (`part` in `places.ts`), but aren't on the wall; one finds them by searching. Between the first two one takes a bus and a boat, so nothing is drawn there. Their climb isn't given, since heights this coarse would say too little.
+- Places of one's own can't be among them yet.
+
+## Questions and answers
+
+At the foot of the first page. The first is whether the prints are made by AI. They are not: map data is simplified to lines, and an algorithm paints with set palettes, so no AI service is used for any print and none has to exist for the site to work. AI has helped with working out the algorithms and building the site, and the answer says so.
+
 ## Names of the peaks
 
 - **Yes or no, under the text, and no from the start.** A small triangle and the name, for the peaks one would look for; the places on the wall have a list of their own (`peaks` in `places.ts`, from OpenStreetMap), the most important first.
@@ -89,6 +103,7 @@ The PDF is free and needs no account or address. When it has been downloaded, an
 ## Open
 
 - **Sending the newsletter.** Nothing sends mail yet, so no address has been confirmed by its owner. The first letter should ask for that before anything else is sent.
+- **Several in one:** Kungsleden by the stages one walked, hut to hut; and places of one's own among them.
 - **Places of one's own:** a route from a GPX file; and names the map lacks (Sylarna is there only by its highest peak).
 - **A test print** on paper, above all of the thinnest lines at 21 × 30.
 - **The portfolio** doesn't list Röse yet.

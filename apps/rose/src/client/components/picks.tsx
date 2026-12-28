@@ -1,0 +1,38 @@
+/** The choices that every print has, kept in the address so that it can be linked to, and what one makes them with. */
+import { useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
+import { formatOf } from "@/shared/files";
+import type { Motif } from "@/shared/paint";
+import { paletteOf, PALETTES, TRAILS, type Palette, type Way } from "@/shared/palettes";
+import { SIZES } from "@/shared/print";
+import { anyNumber } from "../number";
+import { FormatPart, MotifPart, NamesPart, PalettePart, SizePart, VersionPart, WayPart } from "./Parts";
+
+const WAYS: Record<string, Way> = { streckad: "dashed", ingen: "none" };
+
+export function usePicks({ standardNote, namesNote }: { standardNote: string; namesNote?: ReactNode }) {
+  const [query, setQuery] = useSearchParams(), [past, setPast] = useState<number[]>([]);
+  const motif: Motif = query.get("motiv") === "splatter" ? "splatter" : "height", palette = paletteOf(query.get("farg"));
+  const asked = Number(query.get("nr")), number = !palette.bare && Number.isInteger(asked) && asked >= 1 && asked <= 9999 ? asked : null, locked = number !== null && query.get("last") === "1";
+  const way: Way = WAYS[query.get("vag") ?? ""] ?? "line", trail = TRAILS.find((c) => c.id === query.get("vagfarg")) ?? null;
+  const named = query.get("toppar") === "1", format = formatOf(query.get("format")), size = SIZES.find((s) => s.id === query.get("storlek")) ?? SIZES[1];
+  const choose = (what: Record<string, string | null>) => setQuery((q) => { for (const [k, v] of Object.entries(what)) if (v) q.set(k, v); else q.delete(k); return q; }, { replace: true, preventScrollReset: true });
+  return {
+    query, choose, motif, palette, number, way, named, format, size,
+    /** The colour of the trail on a palette: its own, when no other is chosen. */
+    trailOn: (p: Palette) => trail?.hex ?? p.trail,
+    parts: {
+      motif: <MotifPart value={motif} onChange={(m) => choose({ motiv: m === "splatter" ? m : null })} />,
+      version: <VersionPart note={standardNote} number={number} locked={locked} before={past.length > 0}
+        onNumber={(own) => { choose({ nr: own ? String(past.at(-1) ?? anyNumber()) : null, last: null }); setPast((p) => (own ? p.slice(0, -1) : number === null ? p : [...p, number])); }}
+        onNew={() => { if (number !== null) setPast((p) => [...p, number]); choose({ nr: String(anyNumber()) }); }}
+        onBack={() => { choose({ nr: String(past.at(-1)) }); setPast((p) => p.slice(0, -1)); }}
+        onLock={() => choose({ last: locked ? null : "1" })} />,
+      colours: <PalettePart value={palette.id} onChange={(p) => choose({ farg: p === PALETTES[0].id ? null : p })} />,
+      ways: <WayPart way={way} colour={trail?.id ?? null} palette={palette} onWay={(w) => choose({ vag: w === "dashed" ? "streckad" : w === "none" ? "ingen" : null })} onColour={(c) => choose({ vagfarg: c })} />,
+      names: <NamesPart value={named} onChange={(on) => choose({ toppar: on ? "1" : null })}>{named && namesNote}</NamesPart>,
+      formats: <FormatPart value={format} onChange={(f) => choose({ format: f === "pdf" ? null : f })} />,
+      sizes: <SizePart value={size.id} onChange={(s) => choose({ storlek: s === SIZES[1].id ? null : s })} />,
+    },
+  };
+}

@@ -4,6 +4,7 @@ const icon = (children: ReactNode) => function Icon({ className = "size-5" }: { 
   return <svg viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
 };
 export const BackIcon = icon(<path d="M15 5l-7 7 7 7" />);
+export const UpIcon = icon(<path d="M12 19V5M6 11l6-6 6 6" />);
 export const SearchIcon = icon(<><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" /></>);
 export const CheckIcon = icon(<path d="M5 12.5l4.5 4.5L19 7.5" />);
 export const UndoIcon = icon(<path d="M8 5L4 9l4 4M4.5 9H14a5 5 0 010 10h-4" />);

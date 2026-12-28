@@ -120,6 +120,13 @@ export const NamesPart = ({ value, onChange, children }: { value: boolean; onCha
   </div>
 );
 
+export const Field = ({ id, label, value, most, hint, onChange }: { id: string; label: string; value: string; most: number; hint?: string; onChange: (v: string) => void }) => (
+  <div className="min-w-0">
+    <label htmlFor={id} className="mb-1 block px-1 text-[0.95rem] font-semibold">{label}</label>
+    <input id={id} value={value} maxLength={most} autoComplete="off" spellCheck={false} placeholder={hint} onChange={(e) => onChange(e.target.value)} className="h-11 w-full rounded-[1rem_1.2rem_1rem_1.3rem] border-[1.5px] border-edge bg-card px-3.5 text-base outline-none placeholder:text-muted-foreground focus:border-ring focus:shadow-[0_0_0_1px_var(--ring)]" />
+  </div>
+);
+
 const FIELDS = ["title", "under", "own"] as const;
 export function TextPart({ id, words, onWord, glyphs }: { id: string; words: Words; onWord: (k: keyof Words, v: string) => void; glyphs: Glyphs | null }) {
   const lost = glyphs ? missing(glyphs, FIELDS.map((k) => words[k]).join("")) : [];
@@ -127,8 +134,7 @@ export function TextPart({ id, words, onWord, glyphs }: { id: string; words: Wor
     <div data-words className="grid grid-cols-2 gap-2.5 lg:grid-cols-1">
       {FIELDS.map((k) => (
         <div key={k} className="min-w-0 first:col-span-full">
-          <label htmlFor={`${id}-${k}`} className="mb-1 block px-1 text-[0.95rem] font-semibold">{t(`text.${k}`)}</label>
-          <input id={`${id}-${k}`} value={words[k]} maxLength={LONGEST[k]} autoComplete="off" spellCheck={false} placeholder={k === "own" ? t("text.ownHint") : undefined} onChange={(e) => onWord(k, e.target.value)} className="h-11 w-full rounded-[1rem_1.2rem_1rem_1.3rem] border-[1.5px] border-edge bg-card px-3.5 text-base outline-none placeholder:text-muted-foreground focus:border-ring focus:shadow-[0_0_0_1px_var(--ring)]" />
+          <Field id={`${id}-${k}`} label={t(`text.${k}`)} value={words[k]} most={LONGEST[k]} hint={k === "own" ? t("text.ownHint") : undefined} onChange={(v) => onWord(k, v)} />
         </div>
       ))}
       {lost.length > 0 && <p role="status" className="col-span-full text-[0.95rem] leading-snug">{t("text.missing", { letters: lost.join(" ") })}</p>}

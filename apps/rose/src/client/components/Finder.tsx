@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { findPlaces, PLACES, type Place } from "@/shared/places";
+import { findPlaces, WALL, type Place } from "@/shared/places";
 import { factsOf } from "../format";
 import { t } from "../i18n";
 import { cn } from "../ui";
 import { SearchIcon } from "./icons";
 
-const list = PLACES.map((p) => p.name).join(", ");
+const list = WALL.map((p) => p.name).join(", ");
 export const factsFor = (p: Place) => (p.routes.length > 1 ? t("wall.routes", { count: p.routes.length }) : factsOf(p.routes[0]));
 
 /** Search with the places right under it. `floating` is the one on the map, where the label is for screen readers only. */

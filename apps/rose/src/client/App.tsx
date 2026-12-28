@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, RouterProvider, ScrollRestoration, Outlet } from "react-router-dom";
 import { Leave } from "./pages/Leave";
 import { Own } from "./pages/Own";
+import { Several } from "./pages/Several";
 import { StudioPage } from "./pages/Studio";
 import { Wall } from "./pages/Wall";
 
@@ -11,6 +12,7 @@ const router = createBrowserRouter([
       { path: "/", element: <Wall /> },
       { path: "/avsluta/:token", element: <Leave /> },
       { path: "/egen", element: <Own /> },
+      { path: "/flera", element: <Several /> },
       { path: "/:place", element: <StudioPage /> },
       { path: "*", element: <Navigate to="/" replace /> },
     ],

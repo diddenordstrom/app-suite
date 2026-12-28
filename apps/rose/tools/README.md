@@ -10,4 +10,6 @@ Run by hand when a place is added or changed; their output is committed, so neit
 
 Heights are from Copernicus DEM GLO-30 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA). Routes are from OpenStreetMap (© OpenStreetMap contributors, ODbL). Newsreader and Geist are under the SIL Open Font License 1.1.
 
+A route may cross water where the map has no boat; `places.py` then goes straight to the nearest shore and says so. `thin` leaves out points that wouldn't be seen.
+
 To add a place: add it to `PLACES` and `ROUTES` in `places.py`, run it, then describe it in `src/shared/places.ts`.

@@ -17,6 +17,10 @@ KY = 111412.0
 PLACES = {
     "kebnekaise": dict(origin=(18.5621, 67.8909), near=(-5700, -6200, 5700, 6600, 25), far=(-17000, -11000, 17000, 11000, 90), smooth=26),
     "kungsleden": dict(origin=(18.6313, 68.1040), near=(-44000, -46000, 44000, 36500, 170), far=(-114000, -76000, 114000, 68000, 600), smooth=75),
+    "kungsleden-1": dict(origin=(18.4382, 67.9698), near=(-59400, -63800, 59400, 68200, 280), far=(-180400, -114400, 180400, 114400, 990), smooth=123),
+    "kungsleden-2": dict(origin=(18.1220, 67.1743), near=(-35100, -37700, 35100, 40300, 160), far=(-106600, -67600, 106600, 67600, 580), smooth=73),
+    "kungsleden-3": dict(origin=(16.8888, 66.4585), near=(-77000, -82600, 77000, 88400, 360), far=(-233700, -148200, 233700, 148200, 1280), smooth=160),
+    "kungsleden-4": dict(origin=(15.6503, 65.9017), near=(-44600, -47800, 44600, 51200, 210), far=(-135300, -85800, 135300, 85800, 740), smooth=92),
     "galdhopiggen": dict(origin=(8.3585, 61.6306), near=(-4900, -5300, 4900, 5400, 25), far=(-15500, -10000, 15500, 10000, 85), smooth=26),
     "stadjan": dict(origin=(12.8637, 61.9394), near=(-5300, -5400, 5300, 6200, 25), far=(-15500, -10000, 15500, 10000, 85), smooth=32),
     "treparksmotet": dict(origin=(17.3600, 67.5870), near=(-9900, -10900, 9900, 11100, 40), far=(-33000, -21000, 33000, 21000, 180), smooth=45),
@@ -29,6 +33,11 @@ ROUTES = {
     "keb-vastra": dict(place="kebnekaise", boxes=[(18.45, 67.86, 18.68, 67.93)], via=[(18.6205155, 67.8680445), (18.553015, 67.8724078), (18.4988, 67.8823), (18.512786, 67.894442), (18.517227, 67.900833)], end=(18.5169032, 67.9007815)),
     "keb-ostra": dict(place="kebnekaise", boxes=[(18.45, 67.86, 18.68, 67.93)], via=[(18.6205155, 67.8680445), (18.5864034, 67.871148), (18.512786, 67.894442), (18.517227, 67.900833)], avoid=[(18.553015, 67.8724078)], end=(18.5169032, 67.9007815)),
     "kungsleden": dict(place="kungsleden", relations=[8344292], via=[(18.7781189, 68.3579251), (19.0131931, 67.8506437)]),
+    # The whole trail in four parts. OpenStreetMap has it stage by stage; between the first two one takes a bus and a boat.
+    "kungsleden-1": dict(place="kungsleden-1", thin=44, relations=[6289365, 8928539, 10861495, 10861494, 17080095, 17080115, 17085864, 17085863], via=[(18.7781189, 68.3579251), (18.1010445, 67.5815816)]),
+    "kungsleden-2": dict(place="kungsleden-2", thin=26, relations=[18864487, 18864488, 18864489, 18864490], via=[(18.5204549, 67.3940048), (17.7196067, 66.9537277)]),
+    "kungsleden-3": dict(place="kungsleden-3", thin=57, relations=[18864491, 18864492, 18864493, 18864494, 18864495, 18864496, 18864497, 18864498], via=[(17.7196067, 66.9537277), (16.2057392, 65.9605725)]),
+    "kungsleden-4": dict(place="kungsleden-4", thin=33, relations=[18709391, 18709392, 18709393, 18709394, 18707918, 18707919], via=[(16.2057392, 65.9605725), (15.08528, 65.8152777)]),
     "galdhopiggen": dict(place="galdhopiggen", relations=[2294378], via=[(8.4045517, 61.6251287), (8.3124426, 61.6364721)]),
     "stadjan": dict(place="stadjan", boxes=[(12.80, 61.90, 12.88, 61.95), (12.88, 61.90, 12.96, 61.95), (12.80, 61.95, 12.88, 62.00)], via=[(12.8482452, 61.9600419), (12.8787614, 61.9189127)]),
     "stadjan-lillnipen": dict(place="stadjan", boxes=[(12.80, 61.90, 12.88, 61.95), (12.88, 61.90, 12.96, 61.95), (12.80, 61.95, 12.88, 62.00)], via=[(12.8468493, 61.9661350), (12.8482452, 61.9600419), (12.8787614, 61.9189127)]),
@@ -46,6 +55,32 @@ def dist(a, b):
     return KY * math.hypot((a[0] - b[0]) * math.cos(math.radians(a[1])), a[1] - b[1])
 
 
+def thinned(p, m):
+    """The same line with fewer points, none of them more than `m` metres off."""
+    if len(p) < 3:
+        return p
+    (ax, ay), (bx, by) = p[0], p[-1]
+    long = math.hypot(bx - ax, by - ay)
+    off = [abs((bx - ax) * (ay - y) - (ax - x) * (by - ay)) / long if long else math.hypot(x - ax, y - ay) for x, y in p]
+    i = max(range(len(p)), key=off.__getitem__)
+    return [p[0], p[-1]] if off[i] <= m else thinned(p[: i + 1], m)[:-1] + thinned(p[i:], m)
+
+
+def reached(graph, a):
+    seen, todo = {a}, [a]
+    while todo:
+        for b in graph[todo.pop()]:
+            if b not in seen:
+                seen.add(b)
+                todo.append(b)
+    return seen
+
+
+def ends(graph, of):
+    """Where paths stop; the only places to go on from."""
+    return [i for i in of if len(graph[i]) == 1] or list(of)
+
+
 def route(r):
     nodes, graph = {}, {}
     docs = [osm("map?bbox=" + ",".join(map(str, b))) for b in r.get("boxes", [])] + [osm(f"relation/{i}/full") for i in r.get("relations", [])]
@@ -53,7 +88,7 @@ def route(r):
         for n in doc.iter("node"):
             nodes[n.get("id")] = (float(n.get("lon")), float(n.get("lat")))
         for w in doc.iter("way"):
-            if not any(t.get("k") == "highway" for t in w.findall("tag")):
+            if not any(t.get("k") == "highway" or (t.get("k"), t.get("v")) == ("route", "ferry") for t in w.findall("tag")):
                 continue
             ids = [x.get("ref") for x in w.findall("nd") if x.get("ref") in nodes]
             for a, b in zip(ids, ids[1:]):
@@ -64,6 +99,13 @@ def route(r):
         for b in graph.pop(gone):
             graph[b].pop(gone, None)
     stops, out = [near(p) for p in r["via"]], []
+    # Where the way goes over water by a boat that isn't on the map, go straight to the nearest shore with a path.
+    for a, b in zip(stops, stops[1:]):
+        while b not in (here := reached(graph, a)):
+            there = [i for i in graph if i not in here]
+            d, i, j = min((dist(nodes[i], nodes[j]), i, j) for i in ends(graph, here) for j in there)
+            print("  over", round(d), "m at", nodes[i])
+            graph[i][j] = graph[j][i] = d
     for a, b in zip(stops, stops[1:]):
         best, came, heap = {a: 0}, {}, [(0, a)]
         while heap:
@@ -153,7 +195,9 @@ if __name__ == "__main__":
         pts = route(r)
         lon0, lat0 = PLACES[r["place"]]["origin"]
         kx = 111320 * math.cos(math.radians(lat0))
-        out["routes"][name] = [[round((x - lon0) * kx), round((y - lat0) * KY)] for x, y in pts]
+        flat = [[round((x - lon0) * kx), round((y - lat0) * KY)] for x, y in pts]
+        # A long way in a small scale needs no more than what can be seen: a fiftieth of a centimetre on the print.
+        out["routes"][name] = thinned(flat, r["thin"]) if "thin" in r else flat
         print(name, len(pts), round(sum(dist(a, b) for a, b in zip(pts, pts[1:]))), "m")
     for name, b in BORDERS.items():
         if only and name not in only:
