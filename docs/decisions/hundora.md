@@ -1,6 +1,6 @@
 ---
 title: Hundöra, a book club for friends
-summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and what the first version leaves out
+summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, and what is left out
 type: decision
 status: accepted
 updated: 2026-12-28
@@ -61,15 +61,46 @@ Tried on 2026-12-28 with about 25 Swedish and English titles, old and new:
 - **A cover is drawn when there is none**, from the title: always the same for the same book.
 - Google Books was over its quota without a key. The Swedish bookshops have the covers, but nothing says that they may be used.
 
+## Lists
+
+- **A list is seen by oneself, a club or everyone.** The admin gets nothing extra. "Let others add" is on or off, and adding is all it gives them: they take away only what they added themselves, and only the owner puts a ranked list in order. What others add goes last.
+- **"Nästa bok?" is a list without an owner**, one for each club, made the first time somebody looks so that older clubs have it too. A suggestion the club has since chosen is hidden, not deleted, and comes back if they change their minds. *Vill läsa* and *Lästa ihop* aren't stored as lists; they are read from the shelf and the picks.
+- **A reason is held back like a one-liner.** It has no place in the book, so its writer says whether it gives the end away, and then it waits for the end.
+- **A reason keeps the audience it was written for.** Each remembers whether everyone saw the list when it was written. A club's list that is later opened to everyone doesn't open what the others in the club wrote in it, not even their names.
+- **Leaving a club ends it in both directions**, like the slips. What one showed the club is private again, and doesn't come back by itself. A book one added to somebody else's list stays, without the name and the reason.
+
+## The year's shelf
+
+- **A goal is a row of empty places** that fill when a book is finished. There is no pace and no "behind", and a book that was given up isn't mentioned. In December the next year can be set.
+- **It is private until shown to a club**, one club at a time. To anybody else the answer is the same as if there were none.
+- **The club's goal is a number of its own**, typed in by somebody in it. It is never added up from or compared with the members' own, and the app's suggestion comes from how many they are. The total counts every member's finished books, which they see from each other anyway, whether they have a goal or not. A test asks for everything a friend can ask for and checks that not one byte changes when somebody sets a private goal, in a club of two.
+
+## Series
+
+Tried on 2026-12-28 with some 30 Swedish and English titles:
+
+| | Swedish series | English series |
+| --- | --- | --- |
+| Libris | Often a name, but mixed with publishers' series (*Månpocket*), and the number is nearly always missing | The same |
+| Open Library | Only a few (*Millennium*) | Most well-known ones, with numbers and covers |
+| Wikidata | 8 of 10 whole, with Swedish titles and numbers, also in-between books | Many of those Open Library lacks |
+
+- **Wikidata is asked first for a Swedish book, Open Library first for an English one**, and the other after it. Libris isn't used for this. Only title and language are sent. A series counts only when it has a book with the same title *and* writer.
+- **The series comes along when a book is added**, and all its parts become books here, so that the next one can be put on the pile. Wikidata has no covers; one is looked for when somebody opens the book.
+- **Anybody in a club can correct a series, or put one together**, and everyone sees the same one. A catalogue never overwrites that. A book is in one series at most.
+- **Whole numbers are the series**; 1.5 is shown but not needed for it to be complete.
+- **Which part somebody is on is only sent to their friends.** That they have finished a book is seen by everyone who sees the talk, as before.
+- **The back of a later part is folded on the server** until the parts before are finished. A reader can unfold one at a time by asking for it. The texts come only from Open Library and can't be written in the app, or they would be a way around the slips. They are mostly in English.
+
 ## Made by hand
 
-Turning the last page, putting the book on the shelf and laying a slip are done by dragging. Each can also be done with a button and with the keyboard, and without motion for those who have asked for that. The book is saved when it is shut; every step after that saves by itself and can be skipped. Putting a book down is as short as finishing one.
+Turning the last page, putting the book on the shelf, laying a slip and ordering a ranked list are done by dragging. Each can also be done with a button and with the keyboard, and without motion for those who have asked for that. The book is saved when it is shut; every step after that saves by itself and can be skipped. Putting a book down is as short as finishing one.
 
 ## The look
 
 Not [Skymning](skymning-depth.md): flat colour, big type (Familjen Grotesk) and folded corners. A page is built of *tones*, blocks with a ground, an ink and the colour of the fold ([tokens.css](../../apps/hundora/src/client/ui/tokens.css)). In dark mode the big blocks go deep, while small things (slips, faces, bookmarks) keep their colour. Only Skymning's token names are used, so the shared parts follow along.
 
-## Left out of the first version
+## Left out so far
 
 Audiobookshelf, import from Goodreads, notifications, envelopes to those who come after, top four, dictation, new releases, critics, and asking again after a month.
 
@@ -80,4 +111,6 @@ Audiobookshelf, import from Goodreads, notifications, envelopes to those who com
 - A club that reads one book in two languages: two books today, with separate slips.
 - Reading a book again replaces the first time.
 - There is no way to put a stranger out of the whole installation; removing them from their clubs leaves them only their own shelf.
+- A Swedish and an English edition are two books, so a series read in both languages is two series.
+- There is no history of who changed a series, and no way to undo it but to change it back.
 - Not listed in the portfolio.
