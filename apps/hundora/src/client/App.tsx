@@ -8,6 +8,7 @@ import { TalkPage } from "./pages/Talk";
 import { PickPage } from "./pages/Pick";
 import { ClubPage, NewClub } from "./pages/Club";
 import { MePage } from "./pages/Me";
+import { KeepPage } from "./pages/Keep";
 import { SearchPage } from "./pages/Search";
 import { BookScreen } from "./pages/Book";
 import { SlipScreen } from "./pages/Slip";
@@ -35,6 +36,7 @@ function Inside() {
       <Route path="/snacket" element={<TalkPage />} />
       <Route path="/ny-klubb" element={<NewClub />} />
       <Route path="/jag" element={<MePage />} />
+      <Route path="/spara" element={<KeepPage />} />
       <Route path="/sok" element={<SearchPage />} />
       <Route path="/bok/:id" element={<BookScreen />} />
       <Route path="/logga" element={<LogPage />} />

@@ -6,6 +6,8 @@ import { api, refresh, useAction, useQuery } from "../api";
 import { list, t } from "../i18n";
 import { CloseIcon, ErrorLine, faceColor, Moment, Waiting } from "../ui/kit";
 import { useDrag } from "../ui/drag";
+import { useMe } from "../me";
+import { shouldAskToKeep, type KeepState } from "./Keep";
 
 const CHIPS = ["slip.chip.lost", "slip.chip.hooked", "slip.chip.scared", "slip.chip.wrong", "slip.chip.suspect"] as const;
 const SPRING = "transform 350ms cubic-bezier(0.3, 1.35, 0.5, 1)";
@@ -34,6 +36,7 @@ function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; mid
   const pageRef = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const { run, busy, error } = useAction();
+  const me = useMe().data!;
   const has = text.trim().length > 0;
   const back = `/bok/${book.id}`;
 
@@ -61,7 +64,7 @@ function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; mid
       <div ref={pageRef} className="relative aspect-[330/240] w-full text-dark">
         <OpenBook label={t("slip.book", { n: pos })} />
         {shown.map((s, i) => laid
-          ? <div key={s.id} className="absolute left-[5%] w-[41%] px-2.5 py-2" style={{ top: `${9 + i * 37}%`, background: faceColor(s.by), transform: `rotate(${i ? 2 : -3}deg)` }}><p className="line-clamp-4 text-[0.9375rem] leading-[1.13] font-medium">{s.text}</p><b className="text-[0.8125rem]">{s.by.name}</b></div>
+          ? <div key={s.id} className="absolute left-[5%] w-[41%] px-2.5 py-2" style={{ top: `${9 + i * 37}%`, background: faceColor(s.by), transform: `rotate(${i ? 2 : -3}deg)` }}><p className={cn("line-clamp-4 leading-[1.13] font-medium", s.text!.length > 40 ? "text-[0.75rem]" : "text-[0.9375rem]")}>{s.text}</p><b className="text-[0.8125rem]">{s.by.name}</b></div>
           : <div key={s.id} role="img" aria-label={t("slip.from", { name: s.by.name })} className="absolute left-[7%] flex h-[29%] w-[36%] items-center justify-center text-[1.375rem] font-bold" style={{ top: `${15 + i * 35}%`, background: faceColor(s.by), transform: `rotate(${i ? 2 : -3}deg)` }}>{s.by.name[0].toUpperCase()}</div>)}
         {!laid && <div aria-hidden className={cn("absolute top-[29%] left-[55%] flex h-[40%] w-[37%] items-center justify-center border-2 border-dashed border-[#8a6a58] p-2 text-center text-[0.9375rem] leading-[1.15] text-cream-ink", over && "bg-mint")}>{t("slip.here")}</div>}
         {laid && !laid.folded && <div className="absolute min-h-[38%] w-[38%] -rotate-3 bg-pink px-2.5 py-2" style={{ left: `${spot.x}%`, top: `${spot.y}%` }}><p className="text-[1.0625rem] leading-[1.1] font-bold tracking-[-0.02em] [overflow-wrap:anywhere]" style={{ fontSize: text.length > 45 ? "0.8125rem" : undefined }}>{text}</p></div>}
@@ -99,7 +102,9 @@ function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; mid
           <ErrorLine>{error}</ErrorLine>
         </div>
         <div className="flex flex-col gap-0.5">
-          <Link to={back} replace className="pill pill-orange">{t("slip.readOn")}</Link>
+          {shouldAskToKeep(me) && !laid.folded
+            ? <Link to="/spara" replace state={{ to: back, slip: { title: `${t("slip.yours")}, ${place.toLowerCase()}`, text: text.trim() } } satisfies KeepState} className="pill pill-orange">{t("slip.readOn")}</Link>
+            : <Link to={back} replace className="pill pill-orange">{t("slip.readOn")}</Link>}
           <button type="button" className="quiet" disabled={busy} onClick={takeBack}>{t("slip.takeBack")}</button>
         </div>
       </>}

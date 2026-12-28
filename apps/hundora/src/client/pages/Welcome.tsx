@@ -3,12 +3,14 @@ import { DemoSignIn } from "@homelab/ui";
 import type { Me } from "@/shared/api";
 import { api, forgetAll, refresh, useAction } from "../api";
 import { t } from "../i18n";
+import { canUsePasskeys, enterWithPasskey, hasFaceId } from "../passkey";
 import { ErrorLine, Marks, Moment } from "../ui/kit";
 
 /** For a phone nobody is signed in on. */
 export function Welcome({ me }: { me: Me }) {
   const [link, setLink] = useState("");
   const { run, busy, error } = useAction();
+  const key = useAction();
   const failed = error || new URLSearchParams(location.search).get("fel") === "lank";
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -22,6 +24,8 @@ export function Welcome({ me }: { me: Me }) {
       <p className="text-lg leading-snug font-bold">{t("welcome.needLink")}</p>
       <div className="mt-auto flex flex-col gap-3 pt-6">
         <h2 className="subheading">{t("welcome.before")}</h2>
+        {canUsePasskeys() && <button type="button" className="pill pill-pink" disabled={busy} onClick={() => void key.run(async () => { if (await enterWithPasskey()) { forgetAll(); await refresh(); } })}>{t(hasFaceId ? "keep.enterFace" : "keep.enterKey")}</button>}
+        {key.error && <ErrorLine>{t("keep.unknown")}</ErrorLine>}
         <form onSubmit={submit} className="flex flex-col gap-3">
           <input className="box" value={link} onChange={(e) => setLink(e.target.value)} aria-label={t("welcome.paste")} placeholder={t("welcome.paste")} autoComplete="off" autoCapitalize="none" spellCheck={false} />
           {link.trim() && <button className="pill pill-pink" disabled={busy}>{t("welcome.open")}</button>}

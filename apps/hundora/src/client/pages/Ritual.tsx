@@ -8,6 +8,8 @@ import { BackIcon, CloseIcon, ErrorLine, Face, Moment, Waiting } from "../ui/kit
 import { BigSpine, BooksBeside, LineField, openedText, PullBookmarks, ratingWord, Spoils } from "../ui/closing";
 import { Cover } from "../ui/Cover";
 import { useDrag } from "../ui/drag";
+import { useMe } from "../me";
+import { afterwards } from "./Keep";
 import { tookText } from "./Log";
 
 type Step = "close" | "back" | "rate" | "stamp" | "line" | "shelf";
@@ -36,6 +38,7 @@ function Steps({ page, finished, ending }: { page: BookPage; finished: boolean; 
   const [spoils, setSpoils] = useState(mine?.lineSpoils ?? false);
   const { run, busy, error } = useAction();
   const navigate = useNavigate();
+  const me = useMe().data!;
   const top = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (step !== "close") { scrollTo(0, 0); top.current?.focus(); } }, [step]);
 
@@ -144,7 +147,7 @@ function Steps({ page, finished, ending }: { page: BookPage; finished: boolean; 
     </Moment>
   );
 
-  return <Moment tone="tone-green">{head}<Shelf page={page} rating={rating || (mine?.rating ?? 0)} ending={ending} onLeave={(to) => navigate(to, { replace: true })} title={title} /></Moment>;
+  return <Moment tone="tone-green">{head}<Shelf page={page} rating={rating || (mine?.rating ?? 0)} ending={ending} onLeave={(to) => { const next = afterwards(me, to); navigate(next.to, { replace: true, state: next.state }); }} title={title} /></Moment>;
 }
 
 const Chips = ({ label, children }: { label: string; children: ReactNode }) => <div role="group" aria-label={label}><h2 className="subheading mt-1 mb-2.5">{label}</h2><div className="flex flex-wrap gap-2">{children}</div></div>;

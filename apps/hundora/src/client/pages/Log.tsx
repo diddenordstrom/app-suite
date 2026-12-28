@@ -7,7 +7,9 @@ import { CloseIcon, ErrorLine, Moment, Screen, Waiting } from "../ui/kit";
 import { BigSpine, BooksBeside, LineField, openedText, PullBookmarks, ratingWord, Spoils } from "../ui/closing";
 import { Cover } from "../ui/Cover";
 import { titleSize } from "../ui/cover";
+import { useMe } from "../me";
 import { placeText } from "./Book";
+import { afterwards } from "./Keep";
 
 /** The orange button: which book is it about? */
 export function LogPage() {
@@ -97,6 +99,7 @@ function Form({ page: { book, mine }, onSaved }: { page: BookPage; onSaved: () =
 
 function Saved({ page: { book, mine }, onChange }: { page: BookPage; onChange: () => void }) {
   const { data: ending } = useQuery<Ending>(`/books/${book.id}/ending`);
+  const me = useMe().data!;
   return (
     <Moment tone="tone-green">
       <div className="flex flex-1 flex-col justify-center gap-6">
@@ -108,7 +111,7 @@ function Saved({ page: { book, mine }, onChange }: { page: BookPage; onChange: (
         {!!ending?.opened.count && <p className="text-lg leading-snug"><b>{t("log.opened")}</b> {openedText(ending.opened)}</p>}
       </div>
       <div className="flex flex-col gap-1">
-        <Link to={`/bok/${book.id}`} replace className="pill pill-pink">{t(ending?.opened.count ? "log.readThem" : "log.toBook")}</Link>
+        <Link {...afterwards(me, `/bok/${book.id}`)} replace className="pill pill-pink">{t(ending?.opened.count ? "log.readThem" : "log.toBook")}</Link>
         <button type="button" className="quiet" onClick={onChange}>{t("log.change")}</button>
       </div>
     </Moment>

@@ -1,4 +1,4 @@
-import { authTables } from "@homelab/server-kit";
+import { authTables, passkeyTables } from "@homelab/server-kit";
 import { blob, index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 /** Pocket ID users: the admin. Everybody else is only a reader. */
@@ -12,6 +12,8 @@ export const readers = sqliteTable("readers", {
   userId: integer("user_id").unique().references(() => users.id, { onDelete: "set null" }),
   createdAt: integer("created_at").notNull(),
 });
+
+export const { passkeys } = passkeyTables(readers);
 
 export const clubs = sqliteTable("clubs", {
   id: integer("id").primaryKey({ autoIncrement: true }),

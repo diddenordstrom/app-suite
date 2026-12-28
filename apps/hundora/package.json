@@ -22,6 +22,8 @@
     "@homelab/server-kit": "*",
     "@homelab/i18n": "*",
     "@homelab/ui": "*",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@hono/node-server": "^2.2.0",
     "better-sqlite3": "^13.2.0",
     "clsx": "^2.1.1",

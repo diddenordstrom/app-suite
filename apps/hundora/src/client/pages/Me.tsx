@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { SuiteLink, ThemePicker, SegmentedControl } from "@homelab/ui";
 import type { ShelfBook } from "@/shared/api";
 import { api, forgetAll, refresh, useAction, useQuery } from "../api";
 import { useMe } from "../me";
-import { lang, LANGS, setLang, t } from "../i18n";
+import { lang, LANGS, setLang, t, tn } from "../i18n";
+import { canUsePasskeys, hasFaceId, savePasskey } from "../passkey";
 import { Ask, Bookmarks, ErrorLine, Face, Screen } from "../ui/kit";
 import { Cover } from "../ui/Cover";
 
@@ -23,7 +24,13 @@ export function MePage() {
       </section>
       <section className="flex flex-col gap-3">
         <h2 className="heading">{t("me.find")}</h2>
+        {data.authMode !== "demo" && canUsePasskeys() && <Keys count={data.passkeys} />}
         <SecretLink />
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="heading">{t("me.yours")}</h2>
+        <a href="/api/me/export" download="hundora.json" className="pill pill-line">{t("me.export")}</a>
+        <Ask label={t("me.delete")} title={t("me.delete")} text={t("me.deleteText")} yes={t("me.deleteYes")} onYes={async () => { await api("DELETE", "/me"); forgetAll(); location.assign("/"); }} />
       </section>
       <section className="flex flex-col gap-4">
         <h2 className="heading">{t("me.app")}</h2>
@@ -57,6 +64,18 @@ function Shelves() {
   );
 }
 
+function Keys({ count }: { count: number }) {
+  const { run, busy, error } = useAction();
+  return (
+    <div className="flex flex-col gap-3">
+      <p>{count ? tn("me.keys", count) : t("me.keysNone")}</p>
+      <ErrorLine>{error}</ErrorLine>
+      <button type="button" className={count ? "pill pill-line" : "pill pill-orange"} disabled={busy} onClick={() => void run(async () => { if (await savePasskey()) await refresh(); })}>{t(hasFaceId ? "keep.face" : "keep.key")}</button>
+      {count > 0 && <Ask label={t("me.keyRemove")} title={t("me.keyRemove")} text={t("me.keyRemoveText")} yes={t("me.keyRemove")} onYes={async () => { for (const k of await api<{ id: string }[]>("GET", "/passkeys")) await api("DELETE", `/passkeys/${encodeURIComponent(k.id)}`); await refresh(); }} />}
+    </div>
+  );
+}
+
 function NameForm({ name: now }: { name: string }) {
   const [name, setName] = useState(now);
   const { run, busy, error } = useAction();
@@ -71,11 +90,12 @@ function NameForm({ name: now }: { name: string }) {
   );
 }
 
-export function SecretLink() {
+export function SecretLink({ open = false }: { open?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const { run, error } = useAction();
   const fetchLink = (method: string) => async () => { setUrl((await api<{ url: string }>(method, "/me/link")).url); setCopied(false); };
+  useEffect(() => { if (open) void run(async () => { setUrl((await api<{ url: string }>("GET", "/me/link")).url); }); }, [open, run]);
   return (
     <div className="flex flex-col gap-3">
       <p>{t("me.linkText")}</p>

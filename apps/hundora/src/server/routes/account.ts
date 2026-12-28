@@ -4,8 +4,9 @@ import { eq } from "drizzle-orm";
 import { clientIp, createRateLimiter } from "@homelab/server-kit";
 import type { Config } from "../config";
 import type { Db } from "../db";
-import { clubs, readers } from "../db/schema";
-import { addMember, clubsOf, queueOf } from "../clubs";
+import { books, clubs, readers, readings, slips, users } from "../db/schema";
+import { addMember, clubsOf, queueOf, removeMember } from "../clubs";
+import { maySeeSlip, reached } from "../hold";
 import { ApiError, notFound, randomToken, readBody, str } from "../http";
 import { addMonths, monthOf } from "../turns";
 import { createReader, forgetReader, isInside, me, rememberReader, toPerson, type AppEnv } from "../viewer";
@@ -43,6 +44,32 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
     db.update(readers).set({ token }).where(eq(readers.id, me(c).id)).run();
     await rememberReader(c, config, token);
     return c.json(linkFor(token));
+  });
+  /** Everything about the reader, to take along. A slip folded until the end is folded here too. */
+  app.get("/me/export", (c) => {
+    const r = me(c);
+    const by = db.select().from(readings).innerJoin(books, eq(books.id, readings.bookId)).where(eq(readings.readerId, r.id)).all();
+    const own = db.select().from(slips).where(eq(slips.readerId, r.id)).all();
+    c.header("content-disposition", 'attachment; filename="hundora.json"');
+    return c.json({
+      name: r.name, since: new Date(r.createdAt).toISOString(), clubs: clubsOf(db, r.id).map((k) => k.name),
+      books: by.map(({ readings: x, books: b }) => ({
+        title: b.title, author: b.author, year: b.year, chapters: b.chapters, status: x.status, position: x.pos, unit: b.chapters ? "chapters" : "percent",
+        started: x.startedOn, ended: x.endedOn, rating: x.rating === null ? null : x.rating / 2, feeling: x.feel, guess: x.guess, line: x.line,
+        slips: own.filter((s) => s.bookId === b.id).map((s) => ({ position: s.pos, written: new Date(s.createdAt).toISOString(), folded: s.folded, text: maySeeSlip(s, r.id, reached(x)) ? s.text : null })),
+      })),
+    });
+  });
+  /** Gone for good, with everything the reader wrote. Their clubs, and the books they chose or added, stay. */
+  app.delete("/me", (c) => {
+    const r = me(c);
+    for (const k of clubsOf(db, r.id)) removeMember(db, k.id, r.id);
+    db.transaction((tx) => {
+      tx.delete(readers).where(eq(readers.id, r.id)).run();
+      if (r.userId !== null) tx.delete(users).where(eq(users.id, r.userId)).run();
+    });
+    forgetReader(c);
+    return c.json({ ok: true });
   });
   app.post("/me/forget", (c) => { forgetReader(c); return c.json({ ok: true }); });
 

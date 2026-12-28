@@ -60,6 +60,7 @@ button { cursor: pointer; }
 .field:focus-visible { outline: none; background: linear-gradient(currentColor, currentColor) bottom / 100% 2px no-repeat; }
 .field::-webkit-search-cancel-button { appearance: none; }
 .field::placeholder { color: inherit; opacity: 0.7; }
+.box::placeholder { color: inherit; opacity: 0.8; }
 textarea.field { resize: none; display: block; }
 /* A field with a box of its own, for the plain forms. */
 .box { width: 100%; min-height: 3.25rem; border: 2px solid currentColor; border-radius: 0.5rem; padding: 0.5rem 0.875rem; background: transparent; color: inherit; font-weight: 500; font-size: 1.125rem !important; }

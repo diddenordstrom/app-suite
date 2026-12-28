@@ -1,11 +1,11 @@
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { createAuth } from "@homelab/server-kit";
+import { createAuth, createPasskeys } from "@homelab/server-kit";
 import { createCatalogue, noCatalogue, type Catalogue } from "./catalogue";
 import type { Config } from "./config";
 import type { Db } from "./db";
-import { sessions, users } from "./db/schema";
+import { passkeys, sessions, users } from "./db/schema";
 import { ApiError } from "./http";
 import { viewerMiddleware, type AppEnv } from "./viewer";
 import { accountRoutes } from "./routes/account";
@@ -13,6 +13,7 @@ import { bookRoutes } from "./routes/books";
 import { clubRoutes } from "./routes/clubs";
 import { feedRoutes } from "./routes/feed";
 import { monthRoutes } from "./routes/month";
+import { passkeyRoutes } from "./routes/passkeys";
 import { readingRoutes } from "./routes/reading";
 
 /** A demo calls no catalogue: it only finds the books it came with. */
@@ -33,7 +34,9 @@ export function createApp(db: Db, config: Config, catalogue: Catalogue = config.
   api.route("/auth", auth.routes());
 
   api.use("*", viewerMiddleware(db, config, auth));
-  api.route("/", accountRoutes(db, config, () => 0));
+  const keys = createPasskeys(db, config, { passkeys }, { name: "Hundöra" });
+  api.route("/", accountRoutes(db, config, keys.count));
+  api.route("/passkeys", passkeyRoutes(db, config, keys));
   api.route("/clubs", clubRoutes(db, config));
 
   api.route("/clubs", monthRoutes(db));
