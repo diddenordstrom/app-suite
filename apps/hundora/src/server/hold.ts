@@ -32,3 +32,9 @@ type Why = Pick<typeof listBooks.$inferSelect, "readerId" | "whySpoils" | "toAll
 export const maySeeAdder = (w: Why, viewerId: number, friends: Set<number>) => w.toAll || w.readerId === viewerId || friends.has(w.readerId);
 export const maySeeWhy = (w: Why, viewerId: number, friends: Set<number>, at: { finished: boolean }) =>
   maySeeAdder(w, viewerId, friends) && (!w.whySpoils || w.readerId === viewerId || at.finished);
+
+/**
+ * The back of a later part gives away the earlier ones, so it is sent along only when those before it are finished. Until
+ * then the reader has to ask for that very one. In-between parts don't count, neither as before nor as needed.
+ */
+export const blurbOpen = (num: number, parts: { num: number; finished: boolean }[]) => parts.every((p) => p.num >= num || p.num < 1 || !Number.isInteger(p.num) || p.finished);

@@ -8,6 +8,7 @@ import { books, clubs, goals, listBooks, lists, readers, readings, slips, users 
 import { addMember, clubsOf, queueOf, removeMember } from "../clubs";
 import { maySeeSlip, reached } from "../hold";
 import { maySeeList, viewerOf } from "../lists";
+import { inSeries } from "../series";
 import { ApiError, notFound, randomToken, readBody, str } from "../http";
 import { addMonths, monthOf } from "../turns";
 import { createReader, forgetReader, isInside, me, rememberReader, toPerson, type AppEnv } from "../viewer";
@@ -60,7 +61,7 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
     return c.json({
       name: r.name, since: new Date(r.createdAt).toISOString(), clubs: clubsOf(db, r.id).map((k) => k.name),
       books: by.map(({ readings: x, books: b }) => ({
-        title: b.title, author: b.author, year: b.year, chapters: b.chapters, status: x.status, position: x.pos, unit: b.chapters ? "chapters" : "percent",
+        title: b.title, author: b.author, year: b.year, series: inSeries(db, b.id), chapters: b.chapters, status: x.status, position: x.pos, unit: b.chapters ? "chapters" : "percent",
         started: x.startedOn, ended: x.endedOn, rating: x.rating === null ? null : x.rating / 2, feeling: x.feel, guess: x.guess, line: x.line,
         slips: own.filter((s) => s.bookId === b.id).map((s) => ({ position: s.pos, written: new Date(s.createdAt).toISOString(), folded: s.folded, text: maySeeSlip(s, r.id, reached(x)) ? s.text : null })),
       })),

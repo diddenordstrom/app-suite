@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { maySeeLine, maySeeSlip, reached } from "./hold";
 import { club, type Browser } from "./testing";
+import { today } from "./viewer";
 import type { BookPage, Ending, ListPage, Lists, Opened, Slip } from "../shared/api";
 
 afterEach(() => { vi.useRealTimers(); });
@@ -39,7 +40,9 @@ describe("the rule", () => {
 async function everything(b: Browser, book: number, clubId: number) {
   const paths = [`/books/${book}`, `/books/${book}/ending`, `/clubs/${clubId}`, "/home", "/feed?scope=club", "/feed?scope=all", "/shelf", "/me", "/me/export", "/books/search?q=grannen"];
   const { mine, clubs, all } = await b.get<Lists>("/lists");
-  paths.push(...[...mine, ...clubs, ...all].map((l) => `/lists/${l.id}`), `/lists?book=${book}`);
+  paths.push(...[...mine, ...clubs, ...all].map((l) => `/lists/${l.id}`), `/lists?book=${book}`, "/goals", `/goals/${today().slice(0, 4)}`);
+  const { series } = await b.get<BookPage>(`/books/${book}`);
+  if (series) paths.push(`/series/${series.id}`);
   return (await Promise.all(paths.map(async (p) => {
     const r = await b.req("GET", p);
     // The ending answers only for someone who has finished, and a club only for its members; the rest always.
@@ -53,6 +56,7 @@ async function setup(chapters: number | null = 38) {
   const [vera, sixten] = c.people;
   const { id: book } = await vera.post<{ id: number }>("/books", { title: "Grannen", author: "Ida Berg" });
   if (chapters) await vera.patch(`/books/${book}`, { chapters });
+  await vera.post("/series", { name: "Huset", parts: [{ bookId: book, num: 1 }] });
   return { ...c, vera, sixten, book, page: (b: Browser) => b.get<BookPage>(`/books/${book}`), all: (b: Browser) => everything(b, book, c.id) };
 }
 

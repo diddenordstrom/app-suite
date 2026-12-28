@@ -85,11 +85,11 @@ function Row({ item, place, total, owner, busy, open, y, held, onHold, onDrop, o
   /** The reason, and who wrote it when it is somebody else. */
   const said = [item.whyHeld ? t("verdicts.held") : item.why, !item.mine && item.by?.name].filter(Boolean).join(" · ");
   const small = "min-h-11 rounded-full border-2 border-current px-2.5 text-[0.9375rem] font-bold disabled:opacity-40";
-  const quiet = "min-h-10 text-[0.9375rem] font-bold underline underline-offset-3";
+  const quiet = "min-h-10 whitespace-nowrap text-[0.9375rem] font-bold underline underline-offset-3";
   return (
-    <li aria-setsize={total} aria-posinset={place + 1} className={cn("absolute top-0 right-0 left-13.5 grid items-center gap-3.5", owner ? "grid-cols-[54px_minmax(0,1fr)_46px]" : "grid-cols-[54px_minmax(0,1fr)]", (held || open) && "bg-muted", held && "z-10")}
+    <li aria-setsize={total} aria-posinset={place + 1} className={cn("absolute top-0 right-0 left-13.5 grid items-center gap-3.5", owner ? "grid-cols-[54px_minmax(0,1fr)_46px]" : "grid-cols-[54px_minmax(0,1fr)]", open && "max-[374px]:grid-cols-[minmax(0,1fr)_46px]", (held || open) && "bg-muted", held && "z-10")}
       style={{ height: ROW - 8, transform: `translateY(${y}px)${held ? " rotate(-1.5deg)" : ""}`, transition: held ? "none" : "transform 250ms" }}>
-      <Link to={`/bok/${book.id}`} tabIndex={-1} aria-hidden><Cover book={book} className="w-13.5" /></Link>
+      <Link to={`/bok/${book.id}`} tabIndex={-1} aria-hidden className={cn(open && "max-[374px]:hidden")}><Cover book={book} className="w-13.5" /></Link>
       {open ? <div className="flex flex-col">
         <div className="flex gap-1.5">
           <button type="button" className={small} disabled={place === 0} onClick={() => onMove(0)}>{t("list.top")}</button>

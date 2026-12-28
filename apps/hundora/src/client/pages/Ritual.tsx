@@ -7,6 +7,7 @@ import { dayMonth, decimal, inWords, t, tn, upper, type MsgKey } from "../i18n";
 import { BackIcon, CloseIcon, ErrorLine, Face, Moment, Waiting } from "../ui/kit";
 import { BigSpine, BooksBeside, InTheYear, LineField, openedText, PullBookmarks, ratingWord, Spoils } from "../ui/closing";
 import { Cover } from "../ui/Cover";
+import { NextPart } from "../ui/series";
 import { useDrag } from "../ui/drag";
 import { useMe } from "../me";
 import { afterwards } from "./Keep";
@@ -217,6 +218,9 @@ function Shelf({ page, rating, ending, onLeave, title }: { page: BookPage; ratin
   const DOWN = 252;
   const [placed, setPlaced] = useState(false);
   const [near, setNear] = useState(false);
+  // The book is seen landing on the shelf before the whole year's takes its place.
+  const [landed, setLanded] = useState(false);
+  useEffect(() => { if (!placed) return; const timer = setTimeout(() => setLanded(true), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1100); return () => clearTimeout(timer); }, [placed]);
   const away = (p: { dx: number; dy: number }) => Math.hypot(p.dx, DOWN + p.dy);
   const drag = useDrag((p) => { setNear(false); if (placed || away(p) >= 70) return false; setPlaced(true); return true; }, (p) => setNear(away(p) < 70));
   const x = placed ? 0 : drag.dx;
@@ -227,7 +231,7 @@ function Shelf({ page, rating, ending, onLeave, title }: { page: BookPage; ratin
     <>
       <div className="flex flex-1 flex-col gap-4.5">
         <div role="status">{title(t(placed ? "ritual.there" : "ritual.shelve"))}</div>
-        <div className="flex min-h-[266px] flex-col justify-end pt-6.5">
+        {landed && ending?.year ? <InTheYear year={ending.year} /> : <div className="flex min-h-[266px] flex-col justify-end pt-6.5">
           <BooksBeside titles={ending?.shelf ?? []}>
             <div className="relative z-10 h-[206px] w-[54px] shrink-0">
               {!placed && <span aria-hidden className={cn("absolute inset-0 rounded-t-[3px] border-2 border-b-0 border-dashed border-mint", near && "bg-pink")} />}
@@ -236,8 +240,8 @@ function Shelf({ page, rating, ending, onLeave, title }: { page: BookPage; ratin
                 style={{ transform: `translate(${x}px, ${y}px) rotate(${tilt}deg)`, transition: drag.dragging ? "none" : SPRING }}><BigSpine title={book.title} rating={rating} /></button>
             </div>
           </BooksBeside>
-        </div>
-        {placed && ending?.year && <InTheYear year={ending.year} />}
+        </div>}
+        {placed && ending?.next && <NextPart next={ending.next} />}
         {placed && !!ending?.opened.count && <div className="flex items-center gap-3"><span className="flex">{people.slice(0, 3).map((p) => <span key={p.id} className="-mr-2 flex"><Face person={p} size={38} /></span>)}</span><p className="ml-2 text-lg leading-tight"><b>{t("log.opened")}</b> {openedText(ending.opened)}</p></div>}
       </div>
       <div className="flex flex-col gap-1">

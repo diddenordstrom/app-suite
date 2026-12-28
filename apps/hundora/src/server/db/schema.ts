@@ -1,5 +1,5 @@
 import { authTables, passkeyTables } from "@homelab/server-kit";
-import { blob, index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { blob, index, integer, primaryKey, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 /** Pocket ID users: the admin. Everybody else is only a reader. */
 export const { users, sessions } = authTables();
@@ -43,13 +43,18 @@ export const books = sqliteTable("books", {
   author: text("author").notNull(),
   year: integer("year"),
   language: text("language"),
-  source: text("source", { enum: ["libris", "openlibrary", "manual"] }).notNull(),
+  source: text("source", { enum: ["libris", "openlibrary", "manual", "wikidata"] }).notNull(),
   /** Open Library's work ("OL1265023W"), where more covers are found. */
   work: text("work"),
   /** Unknown until a reader fills it in; without it, positions are percent. */
   chapters: integer("chapters"),
   /** The admin's placard, for a club that hasn't written its own. */
   placard: text("placard"),
+  /**
+   * What the back of the book says, from Open Library: null until it has been asked for, empty when there is nothing.
+   * No reader can write it, or it would be a place for what the slips hold back.
+   */
+  blurb: text("blurb"),
   addedBy: integer("added_by").references(() => readers.id, { onDelete: "set null" }),
   createdAt: integer("created_at").notNull(),
 });
@@ -184,3 +189,16 @@ export const clubGoals = sqliteTable("club_goals", {
   year: integer("year").notNull(),
   target: integer("target").notNull(),
 }, (t) => [primaryKey({ columns: [t.clubId, t.year] })]);
+
+export const series = sqliteTable("series", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  createdAt: integer("created_at").notNull(),
+});
+
+/** A book is in one series at most. 1.5 is a book in between, which nobody has to read. */
+export const seriesParts = sqliteTable("series_parts", {
+  bookId: integer("book_id").primaryKey().references(() => books.id, { onDelete: "cascade" }),
+  seriesId: integer("series_id").notNull().references(() => series.id, { onDelete: "cascade" }),
+  num: real("num").notNull(),
+}, (t) => [index("series_parts_series").on(t.seriesId, t.num)]);

@@ -16,6 +16,7 @@ import { LogPage, QuickLog } from "./pages/Log";
 import { Ritual } from "./pages/Ritual";
 import { EditList, ListsPage, NewList } from "./pages/Lists";
 import { ListScreen } from "./pages/List";
+import { EditSeries, FindSeries, SeriesScreen } from "./pages/Series";
 import { Earlier, GoalScreen, TheirShelf } from "./pages/Goal";
 
 export function App() {
@@ -54,6 +55,9 @@ function Inside() {
       <Route path="/mal/tidigare" element={<Earlier />} />
       <Route path="/mal/:year" element={<GoalScreen />} />
       <Route path="/hylla/:reader/:year" element={<TheirShelf />} />
+      <Route path="/serie/:id" element={<SeriesScreen />} />
+      <Route path="/serie/:id/ratta" element={<EditSeries />} />
+      <Route path="/bok/:id/serie" element={<FindSeries />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

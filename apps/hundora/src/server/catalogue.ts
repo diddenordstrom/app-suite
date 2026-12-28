@@ -1,6 +1,7 @@
 /**
  * Finding books: Libris for what is published in Sweden, Open Library for the rest and for covers. What each is good
- * for was tried with some twenty titles (docs/decisions/hundora.md). Only fixed hosts are called.
+ * for was tried with some twenty titles (docs/decisions/hundora.md). Series come from Wikidata and Open Library. Only
+ * fixed hosts are called.
  */
 import { bookKey, mainTitle, personName, words } from "../shared/bookkey";
 import type { Found } from "../shared/api";
@@ -16,6 +17,61 @@ interface OpenDoc {
 }
 /** One edition, before the editions of a book are put together. */
 interface Hit extends Found { editions: number }
+
+export interface FoundPart { num: number; title: string; author: string; year: number | null; work: string | null; coverId: number | null }
+export interface FoundSeries { name: string; source: "openlibrary" | "wikidata"; parts: FoundPart[] }
+interface Asked { title: string; author: string; language: string | null; work: string | null }
+
+const PARTS_MAX = 60;
+/** "2" and "1.5", but not "1-7": a box with the whole series is no part of it. */
+const partNumber = (s: string | undefined) => (s && /^\d{1,3}(\.\d{1,2})?$/.test(s) ? Number(s) : null);
+const inOrder = (parts: FoundPart[]) => {
+  const seen = new Set<number>();
+  return parts.sort((a, b) => a.num - b.num).filter((p) => !seen.has(p.num) && seen.add(p.num)).slice(0, PARTS_MAX);
+};
+
+interface SeriesDoc extends OpenDoc { series_key?: string[]; series_name?: string[]; series_position?: string[] }
+export function openLibrarySeries(docs: SeriesDoc[], key: string, name: string, swedish: boolean): FoundSeries | null {
+  const parts = inOrder(docs.flatMap((d) => {
+    const num = partNumber(d.series_position?.[d.series_key?.indexOf(key) ?? -1]);
+    const author = d.author_name?.[0];
+    if (num === null || !d.title || !author) return [];
+    // The edition is whichever they had, often in a third language; only a Swedish one is of use, and only to a Swedish series.
+    const e = d.editions?.docs?.[0];
+    const own = swedish && e?.language?.[0] === "swe" ? e : null;
+    return [{ num, title: mainTitle(own?.title ?? d.title), author, year: d.first_publish_year ?? null, work: d.key?.match(/OL\d+W$/)?.[0] ?? null, coverId: (own ? own.cover_i : swedish ? null : d.cover_i) ?? null }];
+  }));
+  return parts.length > 1 ? { name, source: "openlibrary", parts } : null;
+}
+
+type Cell = { value: string; "xml:lang"?: string };
+export interface WikidataRow { s: Cell; name?: Cell; n: Cell; book: Cell; title: Cell; by: Cell }
+/** The series that has the book that was asked about, by title and author: a title alone is shared by many. */
+export function wikidataSeries(rows: WikidataRow[], asked: Asked, lang: string): FoundSeries | null {
+  // "Sjöwall/Wahlöö" there is "Maj Sjöwall" in Libris.
+  const wrote = (by: string) => words(by).includes(words(asked.author).at(-1) ?? "");
+  const found = [...new Set(rows.filter((r) => bookKey(r.title.value, "") === bookKey(asked.title, "") && wrote(r.by.value)).map((r) => r.s.value))].map((s) => {
+    const mine = rows.filter((r) => r.s.value === s);
+    const name = [lang, "mul", "en"].map((l) => mine.find((r) => r.name?.["xml:lang"] === l)?.name?.value).find((n) => n !== undefined);
+    const parts = inOrder([...new Set(mine.map((r) => r.book.value))].flatMap((id) => {
+      const of = mine.filter((r) => r.book.value === id);
+      const num = partNumber(of[0].n.value);
+      // Two who write together are one author to the other catalogues: the one the reader's book has.
+      const author = of.some((r) => wrote(r.by.value)) ? asked.author : of[0].by.value;
+      return num === null ? [] : [{ num, title: of[0].title.value, author, year: null, work: null, coverId: null }];
+    }));
+    return { name, parts };
+  }).filter((s) => s.name && s.parts.length > 1).sort((a, b) => b.parts.length - a.parts.length)[0];
+  return found ? { name: found.name!, source: "wikidata", parts: found.parts } : null;
+}
+
+/** Open Library's descriptions are written by its readers: links, sources and lists of editions are cut away. */
+export function cleanBlurb(text: string): string {
+  const t = text.replace(/\r/g, "").split(/\n\s*(?:-{3,}|\*{3,}|={3,}|_{3,}|(?:also )?contain(?:s|ed in)\b|see also\b|source\b)/i)[0]
+    .replace(/\(?\[(?:source|\d+)\](?:\[\d+\]|\([^)]*\))?\)?/gi, "").replace(/\[([^\]]+)\](?:\([^)]*\)|\[\d+\])/g, "$1").replace(/^\s*\[\d+\]:.*$/gm, "").replace(/https?:\/\/\S+/g, "")
+    .replace(/<[^>]*>|[*_]{2,}/g, "").replace(/\n{3,}/g, "\n\n").trim();
+  return t.length < 40 ? "" : t.length <= 1200 ? t : `${t.slice(0, 1200).replace(/\s+\S*$/, "")} …`;
+}
 
 const arr = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 const yearOf = (v: string | string[] | undefined) => { const y = arr(v).join(" ").match(/\b(1[5-9]|20)\d\d\b/); return y ? Number(y[0]) : null; };
@@ -145,8 +201,45 @@ export function createCatalogue(get: Fetch = fetch) {
     return [...new Set((d.entries ?? []).filter((e) => e.covers?.length).sort((a, b) => rank(a) - rank(b)).map((e) => e.covers![0]))].filter((id) => id > 0).slice(0, 18);
   }
 
-  return { search, cover, coverFor, coversOf };
+  const wikidata = async (book: Asked, lang: string) => {
+    const title = JSON.stringify(book.title);
+    // The Swedish name of a series is often missing where its books have theirs.
+    const d = (await json(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(`SELECT DISTINCT ?s ?name ?n ?book ?title ?by WHERE {
+      VALUES ?t { ${title}@${lang} ${title}@mul } ?x rdfs:label ?t; wdt:P50 []; wdt:P179 ?s.
+      ?book p:P179 ?m; wdt:P50 ?a. ?m ps:P179 ?s; pq:P1545 ?n.
+      ?book rdfs:label ?title. FILTER(LANG(?title) = "${lang}")
+      ?a rdfs:label ?by. FILTER(LANG(?by) IN ("${lang}", "mul"))
+      OPTIONAL { ?s rdfs:label ?name. FILTER(LANG(?name) IN ("${lang}", "mul", "en")) }
+    } LIMIT 600`)}`)) as { results?: { bindings?: WikidataRow[] } };
+    return wikidataSeries(d.results?.bindings ?? [], book, lang);
+  };
+  const openLibraryOf = async (book: Asked) => {
+    const fields = "key,title,author_name,first_publish_year,cover_i,series_key,series_name,series_position,editions,editions.key,editions.title,editions.language,editions.cover_i";
+    const ask = async (q: string, limit: number) => ((await json(`https://openlibrary.org/search.json?limit=${limit}&lang=sv&fields=${fields}&q=${encodeURIComponent(q)}`)) as { docs?: SeriesDoc[] }).docs ?? [];
+    const key = bookKey(book.title, book.author);
+    const docs = await ask(book.work ? `key:"/works/${book.work}"` : words(`${book.title} ${book.author}`).join(" "), 5);
+    const mine = docs.find((d) => d.series_key?.length && (d.key?.endsWith(`/${book.work}`) || [d.title, d.editions?.docs?.[0]?.title].some((t) => t && bookKey(t, d.author_name?.[0] ?? "") === key)));
+    const id = mine?.series_key?.[0];
+    return id && /^OL\d+L$/.test(id) ? openLibrarySeries(await ask(`series_key:${id}`, 100), id, mine.series_name?.[0] ?? book.title, book.language === "swe") : null;
+  };
+  /** The series a book is part of. Wikidata knows the Swedish ones, Open Library more of the English, and its covers. */
+  async function seriesOf(book: Asked): Promise<FoundSeries | null> {
+    const swedish = book.language === "swe";
+    const ways = [() => wikidata(book, swedish ? "sv" : "en"), () => openLibraryOf(book)];
+    for (const way of swedish ? ways : ways.reverse()) {
+      const found = await way().catch((e: unknown) => { console.warn(`series: ${(e as Error).message}`); return null; });
+      if (found) return found;
+    }
+    return null;
+  }
+  async function blurbOf(work: string): Promise<string> {
+    if (!/^OL\d+W$/.test(work)) return "";
+    const { description: d } = (await json(`https://openlibrary.org/works/${work}.json`)) as { description?: string | { value?: string } };
+    return cleanBlurb((typeof d === "string" ? d : d?.value) ?? "");
+  }
+
+  return { search, cover, coverFor, coversOf, seriesOf, blurbOf };
 }
 export type Catalogue = ReturnType<typeof createCatalogue>;
 /** For the demo: it calls nobody. */
-export const noCatalogue: Catalogue = { search: async () => ({ found: [], partial: false }), cover: async () => null, coverFor: async () => null, coversOf: async () => [] };
+export const noCatalogue: Catalogue = { search: async () => ({ found: [], partial: false }), cover: async () => null, coverFor: async () => null, coversOf: async () => [], seriesOf: async () => null, blurbOf: async () => "" };

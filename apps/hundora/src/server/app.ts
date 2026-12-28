@@ -16,6 +16,7 @@ import { goalRoutes } from "./routes/goals";
 import { listRoutes } from "./routes/lists";
 import { monthRoutes } from "./routes/month";
 import { passkeyRoutes } from "./routes/passkeys";
+import { seriesRoutes } from "./routes/series";
 import { readingRoutes } from "./routes/reading";
 
 /** A demo calls no catalogue: it only finds the books it came with. */
@@ -47,6 +48,7 @@ export function createApp(db: Db, config: Config, catalogue: Catalogue = config.
   api.route("/", readingRoutes(db));
   api.route("/lists", listRoutes(db));
   api.route("/", goalRoutes(db));
+  api.route("/series", seriesRoutes(db, catalogue));
 
   app.route("/api", api);
   return app;

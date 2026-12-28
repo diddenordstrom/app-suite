@@ -122,6 +122,7 @@ export interface BookPage {
   /** The admin's placard for the book, for everyone. */
   placard: string | null;
   admin: boolean;
+  series: InSeries | null;
   /** Only the one who added a book, and the admin, may correct its title. */
   mayEdit: boolean;
 }
@@ -141,6 +142,8 @@ export interface Ending {
   shelf: string[];
   /** The year's shelf with this book on it, for someone who has a goal for the year. */
   year: { year: number; target: number; titles: string[] } | null;
+  /** The part that comes after, unless it is already being read or has been put down. */
+  next: (InSeries & { book: BookBrief; wanted: boolean }) | null;
 }
 export interface ShelfBook { book: BookBrief; status: Status; pos: number; rating: number | null; line: string | null; endedOn: string | null }
 
@@ -255,3 +258,28 @@ export interface GoalPage {
 }
 export const GOAL_MAX = 365;
 export const CLUB_GOAL_MAX = 5000;
+
+export interface InSeries { id: number; name: string; num: number; total: number }
+export interface SeriesPart {
+  num: number;
+  book: BookBrief;
+  status: Status | null;
+  pos: number;
+  /** The back of the book, when the reader has finished the parts before. */
+  blurb: string | null;
+  /** There is one, but it may give away the parts before: it is asked for by itself. */
+  blurbFolded: boolean;
+  /** Friends who are here in the series. Never anybody else. */
+  here: Person[];
+}
+export interface SeriesPage {
+  id: number;
+  name: string;
+  /** Whole parts, 1 to `total`. The ones in between aren't needed. */
+  total: number;
+  read: number;
+  complete: boolean;
+  parts: SeriesPart[];
+  mayEdit: boolean;
+}
+export const SERIES_NAME_MAX = 80;

@@ -1,10 +1,11 @@
+import { eq } from "drizzle-orm";
 import { createAuth, type DemoInstance } from "@homelab/server-kit";
 import { bookKey } from "../shared/bookkey";
 import { createApp } from "./app";
 import { newInviteCode } from "./clubs";
 import type { Config } from "./config";
 import { createDb, type Db } from "./db";
-import { attendance, books, clubGoals, clubs, goalClubs, goals, listBooks, lists, meetings, memberships, picks, progress, readings, sessions, slips, users } from "./db/schema";
+import { attendance, books, clubGoals, clubs, goalClubs, goals, listBooks, lists, meetings, memberships, picks, progress, readings, series, seriesParts, sessions, slips, users } from "./db/schema";
 import { addMonths } from "./turns";
 import { createReader, today } from "./viewer";
 
@@ -66,6 +67,13 @@ export function seedHundoraDemo(db: Db, userId: number) {
     for (const readerId of [ebba, samira, nils]) db.insert(attendance).values({ meetingId: meeting, readerId }).run();
     // The visitor is next, so that choosing a book can be tried.
     db.insert(picks).values({ clubId: club.id, month: addMonths(month, 2), readerId: nils, bookId: dune }).run();
+
+    const huset = db.insert(series).values({ name: "Huset på Lindgatan", createdAt: now }).returning().get().id;
+    ([[granne, 1, "En hiss som luktar mandel, en granne ingen har sett och en nyckel som passar i fel dörr. Första delen om huset på Lindgatan."],
+      [book("Hissen", "Ida Berg", 2024, 9), 1.5, "En lång novell från natten innan allt började."],
+      [book("Källaren under oss", "Ida Berg", 2025, 40), 2, "När grannen är borta och huset är lugnt igen hittar vaktmästaren en trappa till."],
+      [book("Alla har flyttat", "Ida Berg", 2026, 44), 3, "Bara ett namn är kvar på tavlan i porten, och det är ditt."]] as const)
+      .forEach(([bookId, num, blurb]) => { db.insert(seriesParts).values({ seriesId: huset, bookId, num }).run(); db.update(books).set({ blurb }).where(eq(books.id, bookId)).run(); });
 
     const year = Number(today().slice(0, 4));
     db.insert(goals).values([{ readerId: me, year, target: 12 }, { readerId: ebba, year, target: 20 }, { readerId: samira, year, target: 6 }]).run();

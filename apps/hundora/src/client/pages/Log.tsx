@@ -10,6 +10,7 @@ import { titleSize } from "../ui/cover";
 import { useMe } from "../me";
 import { placeText } from "./Book";
 import { afterwards } from "./Keep";
+import { NextPart } from "../ui/series";
 
 /** The orange button: which book is it about? */
 export function LogPage() {
@@ -103,13 +104,13 @@ function Saved({ page: { book, mine }, onChange }: { page: BookPage; onChange: (
   return (
     <Moment tone="tone-green">
       <div className="flex flex-1 flex-col justify-center gap-6">
-        <BooksBeside titles={ending?.shelf ?? []}>
+        {ending?.year ? <InTheYear year={ending.year} /> : <BooksBeside titles={ending?.shelf ?? []}>
           <div className="relative h-[206px] w-[54px] shrink-0"><BigSpine title={book.title} rating={mine?.rating ?? 0} /></div>
-        </BooksBeside>
+        </BooksBeside>}
         <h1 role="status" className="display text-[3.625rem]">{t("log.saved")}</h1>
         {mine?.line && <p className="-mt-2 text-[1.3125rem] leading-snug">{mine.line}</p>}
         {!!ending?.opened.count && <p className="text-lg leading-snug"><b>{t("log.opened")}</b> {openedText(ending.opened)}</p>}
-        {ending?.year && <InTheYear year={ending.year} />}
+        {ending?.next && <NextPart next={ending.next} />}
       </div>
       <div className="flex flex-col gap-1">
         <Link {...afterwards(me, `/bok/${book.id}`)} replace className="pill pill-pink">{t(ending?.opened.count ? "log.readThem" : "log.toBook")}</Link>
