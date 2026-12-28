@@ -137,7 +137,7 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
   );
 
   return (
-    <div style={{ "--wall": `light-dark(${palette.wall[0]}, ${palette.wall[1]})` } as CSSProperties} className="relative flex h-dvh flex-col overflow-hidden bg-wall transition-colors duration-700 lg:h-auto lg:min-h-dvh">
+    <div style={{ "--wall": `light-dark(${palette.wall[0]}, ${palette.wall[1]})` } as CSSProperties} className="relative flex h-dvh flex-col overflow-hidden bg-wall transition-colors duration-700 lg:h-auto lg:overflow-clip lg:min-h-dvh">
       <h1 className="sr-only">{t("studio.preview", { place })}</h1>
       <header className="relative z-20 flex items-center gap-3 px-3.5 pt-[calc(0.875rem+env(safe-area-inset-top))] lg:px-5 lg:pt-5">
         <Link to="/" className="float cut hidden h-14 items-center gap-1.5 pr-5 pl-3.5 text-[1.05rem] font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:inline-flex"><BackIcon />{t("studio.back")}</Link>
