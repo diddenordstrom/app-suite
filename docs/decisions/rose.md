@@ -118,6 +118,11 @@ PDF is the first choice; JPG, TIFF and SVG are there because print shops differ,
 
 A tap on the print lifts it off the wall until it nearly fills the screen, with everything else in shade; a tap anywhere puts it back. It is painted anew, finer, while it rises. With reduced motion it only fades.
 
+## Words that can be read
+
+- **Every print says so when its smallest letters become too low on the paper chosen,** how high they are, and which size to go up to, with a button for it. The limit is capitals of 1.8 mm, about seven points. It is reckoned from the words that are on the print (`tooSmall` in `shared/print.ts`), so it goes for one's own long lines too, and for prints yet to come.
+- It recommends and never stops anyone. The credit and the number are left out: they are small print on purpose.
+
 ## Credits
 
 OpenStreetMap and Copernicus have to be named. A small line does it on every print, and the first page has the whole wording.
