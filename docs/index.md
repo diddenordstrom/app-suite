@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-28 · decision · Klapp: a Secret Santa by link, drawn but not built ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · note · Röse: a palette and a text for each park ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · note · Röse: seven things left from the sweep ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · note · Röse: a sweep for bugs before it is shared ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-28 · decision · Röse: Humla, and Grävling instead of Tvättbjörn ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: a kit of backgrounds ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: prints as the background of a phone ([log/2026-12.md](log/2026-12.md))
-- 2026-12-28 · decision · Röse: dashes in the palette's colour ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -129,6 +129,7 @@
 - [Fartlek weather add-on](decisions/fartlek-weather.md): Weather during each outdoor run from Open-Meteo, sampled every 10 minutes from start to finish; an opt-in add-on in Connections; what leaves the server and what is stored _(decision · accepted · 2026-12-10)_
 - [Fartlek Wrapped: the year as one scrolling timeline](decisions/fartlek-wrapped.md): A yearly look back built from data Fartlek already has, shown as one full-screen timeline where a route is drawn as you scroll and every swipe lands on the next card. Offered to everyone from a card on Home, 1 December to 15 January _(decision · open · 2026-12-18)_
 - [Brygga, the FIRE calculator: a login-free app that keeps everything in the browser](decisions/fire-calculator.md): Plan for moving the FIRE/bridge calculator (draft 4) into the suite: no server data, single/duo mode, ISK and pension tax in the simulation, build order _(decision · accepted · 2026-11-09)_
+- [Klapp, a Secret Santa by link](decisions/klapp.md): Planned app where one person sets up a gift draw and everyone else opens a link of their own; no accounts, pairs that don't give to each other, wishes, and how the draw is repaired when someone leaves or joins _(decision · open · 2026-12-28)_
 - [Kvitt: bjudningar, gäster och en grön zon](decisions/kvitt-bjudningar.md): How treats (bjudningar) stay out of the ledger, how an anonymous guest and a green zone work, the data and API changes, and build order _(decision · accepted · 2026-11-10)_
 - [Kvitt: an optional price on list items](decisions/kvitt-item-prices.md): Why a list item can carry a price per piece, how the total is counted from the quantity, and what was passed over _(decision · accepted · 2026-11-26)_
 - [Kvitt landing page on the portfolio](decisions/kvitt-landing-page.md): What /kvitt pitches (free, open source, one account per group, trip or ongoing), how it compares with Splitwise and Steven, and why its screen is drawn rather than live _(decision · accepted · 2026-11-22)_
