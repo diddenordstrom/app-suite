@@ -77,7 +77,18 @@ A photo as a print (`/foto`): ours, which hang on the first page, or one of the 
 - **Where a park is mostly water,** the shapes are what stands out of it.
 - **Its own page and data** (`shared/parks.ts`, `tools/parks.py`, `tools/parks_sheet.py`), not a place: it has no trail, and is drawn in SWEREF 99 TM so that Skåne and Lappland are to the same scale.
 
+## Star signs
+
+- **A department of its own** (`/stjarntecken`), and simpler than the mountains on purpose: one colour, a few stars and a name. Height lines around the stars and a splatter over them were tried first; they showed the technique and not the sign.
+- **Real stars, not a drawing.** Each stands where it stands in the sky, north up and east to the left as one sees it from the ground, and its dot is larger the brighter it is (`shared/sky.ts`, `tools/sky.py`). The dates are the usual ones of the zodiac.
+- **Four looks:** drawn, only the stars, in the sun, and with the trails they leave as the sky turns. All twelve can also stand on one print.
+- **Any colour behind.** The ink is worked out from it, so that it always can be read. The colour goes all the way out, or has the edges a photo can have. A splatter always lands under the stars, whatever its number: around them there is colour of its own.
+- **The words are one's own.** To the right stands the brightest star until something else is written, like the name of a child.
+- **Colour all the way out needs bleed:** the PDF has 3 mm more on each side, marked so that a print shop finds it and nobody else sees it (`TrimBox` and `CropBox`).
+
 ## Questions and answers
+
+- **"Så blir tavlorna till"** stands above them on the first page: an algorithm draws from measurements that are published, and where each of them comes from.
 
 At the foot of the first page. The first is whether the prints are made by AI. They are not: map data is simplified to lines, and an algorithm paints with set palettes, so no AI service is used for any print and none has to exist for the site to work. AI has helped with working out the algorithms and building the site, and the answer says so.
 
