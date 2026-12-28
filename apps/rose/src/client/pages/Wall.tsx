@@ -5,6 +5,7 @@ import { WALL } from "@/shared/places";
 import { Beta } from "../components/Beta";
 import { factsFor, Finder } from "../components/Finder";
 import { LANGS, lang, setLang, t, type Lang } from "../i18n";
+import { KitWall } from "./Backgrounds";
 import { Experiment } from "./Own";
 import { SkyWall } from "./Sky";
 import { Questions } from "../components/Questions";
@@ -55,6 +56,7 @@ export function Wall() {
 
         <ParksWall heading={heading} ring={ring} />
         <SkyWall heading={heading} ring={ring} />
+        <KitWall heading={heading} ring={ring} />
 
         <section className="grid items-center gap-x-16 gap-y-7 px-5 pt-16 sm:px-10 sm:pt-24 lg:grid-cols-[1fr_1.2fr]">
           <Link to={WHOLE} aria-label={t("several.whole")} className={`order-last mx-auto block w-full max-w-[21rem] rounded-sm lg:order-none ${ring}`}><span className="oak block transition-transform duration-300 motion-safe:hover:-translate-y-1.5"><img src={`/wall/flera.webp${TAKE}`} alt="" width={700} height={980} loading="lazy" className="block h-auto w-full bg-[#fbf9f5]" /></span></Link>

@@ -44,6 +44,7 @@ Every print can also be the background of a phone: *Mobil* among the sizes, a JP
 - **On warm paper, not white,** since white glares on a screen.
 - **Handed over, not downloaded,** where the browser can: a download on an iPhone ends up among files, and a background is chosen among pictures.
 - Lying prints and other file types are not offered for it.
+- **A kit of them** (`/bakgrunder`): the six mountains and the map of the parks in one palette, or the twelve star signs, with or without names. Handed over together on a phone, else in a ZIP that the browser packs itself (`shared/zip.ts`), so the server still never sees them. Pressing one of them opens it on its own.
 
 ## How it is used
 

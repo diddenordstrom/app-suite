@@ -4,9 +4,11 @@ import type { Painting } from "@/shared/paint";
 import { alphas, pdfContent, pdfFile } from "@/shared/pdf";
 import { downOf, PAPER, PHONE, SCREEN } from "@/shared/phone";
 import { PAGE, type SizeId } from "@/shared/print";
+import { zipOf } from "@/shared/zip";
 import { ink } from "./ink";
+import type { Piece } from "./kit";
 
-export interface MadeFile { url: string; name: string; /** For a phone: the picture itself, to be put among its others. */ picture?: File }
+export interface MadeFile { url: string; name: string; /** For a phone: the pictures themselves, to be put among its others. */ pictures?: File[] }
 type Size<Id> = { id: Id; w: number; h: number };
 type Print = Order & { size: Size<SizeId> };
 export interface Order { marks: readonly Mark[]; painting: Painting; /** Nothing is painted, so there is no picture to put under the lines. */ bare: boolean; size: Size<SizeId | typeof PHONE.id>; title: string; name: string; /** What it is laid out on, when that isn't an upright 50 × 70. */ page?: { w: number; h: number }; /** Colour all the way out: the PDF has a little more of it than the page, in centimetres. */ bleed?: number }
@@ -87,7 +89,7 @@ async function svg({ marks, size, title, bare, page = PAGE }: Print, picture: HT
 }
 
 /** As large as the screens it is for, on paper that doesn't glare. */
-async function wallpaper({ marks, painting, bare, page = PAGE, name }: Order, picture: HTMLCanvasElement): Promise<File> {
+async function wallpaper({ marks, painting, bare, page = PAGE, name }: Order, picture: HTMLCanvasElement | null): Promise<File> {
   const { canvas, c, free } = canvasOf(PHONE.dots, SCREEN.high), k = PHONE.dots / SCREEN.w;
   try {
     c.fillStyle = PAPER;
@@ -95,7 +97,7 @@ async function wallpaper({ marks, painting, bare, page = PAGE, name }: Order, pi
     c.translate(0, downOf(page) * k);
     c.imageSmoothingQuality = "high";
     c.globalCompositeOperation = "multiply";
-    if (!bare) c.drawImage(picture, 0, 0, painting.width, painting.height, 0, 0, page.w * k, page.h * k);
+    if (!bare && picture) c.drawImage(picture, 0, 0, painting.width, painting.height, 0, 0, page.w * k, page.h * k);
     c.globalCompositeOperation = "source-over";
     ink(c, marks, k);
     return new File([(await jpegOf(canvas, 0.95)) as BlobPart], `rose-${slug(name)}-${PHONE.id}.jpg`, { type: "image/jpeg" });
@@ -108,15 +110,29 @@ export async function makeFile(format: Format, print: Order): Promise<MadeFile> 
   try {
     if (!onPaper(print)) {
       const picture = await wallpaper(print, canvas);
-      return { url: URL.createObjectURL(picture), name: picture.name, picture };
+      return { url: URL.createObjectURL(picture), name: picture.name, pictures: [picture] };
     }
     const file = await { pdf, jpg, tiff, svg }[format](print, canvas);
     return { url: URL.createObjectURL(file), name: `rose-${slug(print.name)}-${print.size.id}.${format}` };
   } finally { free(); }
 }
 
-/** Whether a picture can go straight to where a phone keeps its others; a download would end up among files there. */
-export const canHand = (file: MadeFile) => !!file.picture && matchMedia("(pointer: coarse)").matches && !!navigator.canShare?.({ files: [file.picture] });
+/** Every background of a kit, one after another so that a phone can hold them, and all of them in one file. */
+export async function makeKit(name: string, pieces: readonly Piece[], onDone: (count: number) => void): Promise<MadeFile> {
+  const pictures: File[] = [];
+  for (const piece of pieces) {
+    const { page, marks, painting } = await piece.make(PHONE.dots / PAGE.w), paint = painting && pictureOf(painting);
+    try {
+      pictures.push(await wallpaper({ marks, painting: painting ?? { width: 1, height: 1, data: new Uint8ClampedArray(4) }, bare: !paint, page, name: piece.name, title: piece.name, size: PHONE }, paint?.canvas ?? null));
+    } finally { paint?.free(); }
+    onDone(pictures.length);
+  }
+  const zip = zipOf(await Promise.all(pictures.map(async (p) => ({ name: p.name, data: new Uint8Array(await p.arrayBuffer()) }))));
+  return { url: URL.createObjectURL(new Blob([zip as BlobPart], { type: "application/zip" })), name: `rose-${slug(name)}.zip`, pictures };
+}
+
+/** Whether pictures can go straight to where a phone keeps its others; a download would end up among files there. */
+export const canHand = (file: MadeFile) => !!file.pictures && matchMedia("(pointer: coarse)").matches && !!navigator.canShare?.({ files: file.pictures });
 
 export function save(file: MadeFile) {
   const a = document.createElement("a");

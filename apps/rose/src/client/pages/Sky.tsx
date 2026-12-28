@@ -112,7 +112,7 @@ function Studio({ sign }: { sign: Sign | null }) {
 }
 
 /** Ours, and any other. */
-function Colours({ value, onChange }: { value: { id: string | null; hex: string }; onChange: (v: string) => void }) {
+export function Colours({ value, onChange }: { value: { id: string | null; hex: string }; onChange: (v: string) => void }) {
   const [now, setNow] = useState(value.hex);
   useEffect(() => setNow(value.hex), [value.hex]);
   // Only where a finger stays on the colour wheel goes to the print.
@@ -131,7 +131,8 @@ function Colours({ value, onChange }: { value: { id: string | null; hex: string 
   );
 }
 
-const HUNG = ["terrakotta", "sand", "midnatt", "salvia", "vit", "ockra", "sand", "midnatt", "vit", "ockra", "salvia", "terrakotta"] as const;
+/** The colour that each sign hangs on. */
+export const HUNG = ["terrakotta", "sand", "midnatt", "salvia", "vit", "ockra", "sand", "midnatt", "vit", "ockra", "salvia", "terrakotta"] as const;
 /** All twelve, each on a colour of its own, drawn here and now. */
 export function Signs() {
   const glyphs = useLoaded("glyphs", loadGlyphs);

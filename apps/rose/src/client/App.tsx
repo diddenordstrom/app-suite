@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate, RouterProvider, ScrollRestoration, Outlet } from "react-router-dom";
+import { Backgrounds, KIT } from "./pages/Backgrounds";
 import { Leave } from "./pages/Leave";
 import { Own } from "./pages/Own";
 import { Several } from "./pages/Several";
@@ -19,6 +20,7 @@ const router = createBrowserRouter([
       { path: PARKS, element: <Parks /> },
       { path: SKY, element: <Signs /> },
       { path: `${SKY}/:sign`, element: <SkyPage /> },
+      { path: KIT, element: <Backgrounds /> },
       { path: "/foto", element: <Photos /> },
       { path: "/foto/:id", element: <PhotoPage /> },
       { path: "/:place", element: <StudioPage /> },
