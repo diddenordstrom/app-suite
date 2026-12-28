@@ -59,6 +59,16 @@ Two to four mountains or trails on one page (`/flera`), for those who walked day
 - **All of Kungsleden** is ready-made: Abisko – Vakkotavare, Saltoluokta – Kvikkjokk, Kvikkjokk – Ammarnäs and Ammarnäs – Hemavan, 440 km. The parts are places like any other (`part` in `places.ts`), but aren't on the wall; one finds them by searching. Between the first two one takes a bus and a boat, so nothing is drawn there. Their climb isn't given, since heights this coarse would say too little.
 - Places of one's own can't be among them yet.
 
+## Photos
+
+A photo as a print (`/foto`): ours, which hang on the first page, or one of the visitor's own.
+
+- **One's own photo never leaves the browser.** It is read, cut and developed there (`shared/photo.ts` in a worker), so there is nothing to store, look through or delete. It is gone when the page is loaded anew, and the page says that it isn't sent.
+- **Three edges:** straight with a white border, faded out into the paper, or seen through a splatter, which has numbers like the painted ones. Upright or lying, moved by dragging.
+- **The photo's own colours, or mixed from a palette:** every tone goes from the darkest paint to the lightest, and what is pink takes the colour of the trail, so a photo can hang beside a mountain. Flat fields of paint were tried and passed over, since the mountains in the photo were lost.
+- **It warns when a photo has too few dots** for the size (under 100 to an inch). Ours start in the largest size they are sharp in.
+- **Ours are saved without anything about where, when or with what they were taken.** A new one is a file in `public/photos`, a row in `PHOTOS` and its names in `strings.ts`.
+
 ## Questions and answers
 
 At the foot of the first page. The first is whether the prints are made by AI. They are not: map data is simplified to lines, and an algorithm paints with set palettes, so no AI service is used for any print and none has to exist for the site to work. AI has helped with working out the algorithms and building the site, and the answer says so.
@@ -103,6 +113,7 @@ The PDF is free and needs no account or address. When it has been downloaded, an
 ## Open
 
 - **Sending the newsletter.** Nothing sends mail yet, so no address has been confirmed by its owner. The first letter should ask for that before anything else is sent.
+- **Photos:** the original of the first one, for prints larger than 21 × 30; and photos and mountains together in one print.
 - **Several in one:** Kungsleden by the stages one walked, hut to hut; and places of one's own among them.
 - **Places of one's own:** a route from a GPX file; and names the map lacks (Sylarna is there only by its highest peak).
 - **A test print** on paper, above all of the thinnest lines at 21 × 30.
