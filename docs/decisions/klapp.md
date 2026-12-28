@@ -22,7 +22,7 @@ Nothing is built. The screens are drawn as clickable mocks. The rules marked *as
 
 ## The slip
 
-- **Closed until its owner presses "Öppna lappen"** (*a gift card by link, asked for*). Closed is red, open is white, so the name of the one who opens is never taken for the one to give to.
+- **Closed until its owner presses "Öppna lappen" or the slip itself** (*a gift card by link, asked for*). The slip is pressable too, so nobody is stuck when the button is below the edge of the screen. Closed is red, open is white, so the name of the one who opens is never taken for the one to give to.
 - **Opening is a press, never a page load.** Chat apps fetch links to make previews, which must neither open a slip nor show a name.
 - **It is opened once.** After that the link goes straight to the open slip. If somebody looked first, the owner finds it already open.
 - **The tomte takes part too** and sees who has opened, never who got whom. The tomte holds everyone's links and could look; the mark shows that it happened, but nothing prevents it. Whoever runs the server could also read the database. This is a game among people who trust each other.
