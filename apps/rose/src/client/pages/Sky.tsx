@@ -41,7 +41,7 @@ function Studio({ sign }: { sign: Sign | null }) {
   const lying = !phone && query.get("liggande") === "1", page = phone ? SKY_PHONE : lying ? SKY_LYING : SKY_STANDING, paper = lying ? { ...size, w: size.h, h: size.w } : size;
   const asked = LOOKS[query.get("stil") ?? ""] ?? "drawn", look: Look = sign || asked === "stars" ? asked : "drawn", wanted = EDGES[query.get("kant") ?? ""] ?? "full", edge = sign && EDGES_OF[look].includes(wanted) ? wanted : "full";
   const picked = groundOf(query.get("bakgrund")), { hex } = picked, painted = edge === "faded" || edge === "splatter", named = query.get("namn") !== "0";
-  const name = sign ? signName(sign.id) : t("sky.all"), [words, setWord] = useWords(`sky:${sign?.id ?? ALL}`, sign ? name : "", sign && look === "sun" ? t(`sign.${sign.id}.when`) : "", sign?.brightest ?? ""), [tab, setTab] = useState<Tab | "text">("sign");
+  const name = sign ? signName(sign.id) : t("sky.all"), [words, setWord, , ownWords] = useWords(`sky:${sign?.id ?? ALL}`, sign ? name : "", sign && look === "sun" ? t(`sign.${sign.id}.when`) : "", sign?.brightest ?? ""), [tab, setTab] = useState<Tab | "text">("sign");
   const glyphs = useLoaded("glyphs", loadGlyphs), stars = useLoaded(look === "trails" ? "stars" : "no stars", () => (look === "trails" ? loadStars() : Promise.resolve([])));
 
   const ground = useMemo(() => groundFor(hex, look, edge, page), [hex, look, edge, page]), at = useMemo(() => (sign ? placed(sign, look === "sun" ? page.mid : [page.mid[0] - (look === "trails" ? 1 : 0), page.mid[1]], roomOf(page, look, edge)) : null), [sign, look, edge, page]);
@@ -89,7 +89,7 @@ function Studio({ sign }: { sign: Sign | null }) {
     <Tray label={t("photo.edge")} value={edge} onChange={(v) => choose({ kant: askedAs(EDGES, v) })} options={EDGES_OF[look].map((id) => ({ id, label: t(id === "full" ? "sky.edge.full" : `photo.edge.${id}`) }))} />
     {painted && parts.version}
   </>;
-  const text = (id: string) => <TextPart id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />, sizes = sizesFor([...(written ?? []), ...(sign ? [] : (drawn ?? []))]);
+  const text = (id: string) => <TextPart written={ownWords} id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />, sizes = sizesFor([...(written ?? []), ...(sign ? [] : (drawn ?? []))]);
   return (
     <Bench<Tab> place={name} palette={palette} page={page} painting={painting} layers={[ground.marks, drawn]} written={written} busy={busy} ready={!!(painting && drawn && written && !busy)}
       failed={glyphs.state === "failed" || stars.state === "failed" || spilled} sorry={t("sky.failed")} onAgain={again} fine={() => { const wet = wish(34); return wet ? washed(wet) : Promise.resolve(paint); }} make={make} size={paper}

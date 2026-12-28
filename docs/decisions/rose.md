@@ -56,7 +56,13 @@ Every print can also be the background of a phone: *Mobil* among the sizes, a JP
 
 ## How it is used
 
-First a wall with ready-made prints, which says what this is without explaining, then the print in its own terrain, where it is changed. What is chosen stands in the address, so a print can be linked to. The words don't: they stay in the tab, except the list of parks one has been to, which grows over the years and is kept in the browser. None of it is ever sent.
+First a wall with ready-made prints, which says what this is without explaining, then the print in its own terrain, where it is changed. What is chosen stands in the address, so a print can be linked to. The words don't: they stay in the tab, except the list of parks one has been to, which grows over the years and is kept in the browser. None of it is ever sent. Once something is written, a line under it says that a link doesn't carry it.
+
+**A photo of one's own is never saved,** so it goes when the page is loaded anew; the page then says so. If the same photo is picked again, known by its size, its words and its crop come back. Another photo begins without words.
+
+**The reader is "du",** also about who walked; "ni" is not used.
+
+Where the crop is moved by dragging, the arrow keys move it too.
 
 The first page goes from the mountains and outwards: mountains and trails, several on one print, whole ranges, national parks, a place of one's own, photos, star signs, and last the backgrounds for a phone, which are made of all the others. How it works and the questions come after.
 

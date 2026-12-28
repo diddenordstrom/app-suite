@@ -68,7 +68,7 @@ export function Parks() {
   const chosen = useMemo(() => Object.fromEntries((query.get("park") ?? "").split(",").filter(Boolean).map((p) => { const [k, ...id] = p.split("."); return [k, id.join(".")]; })), [query]);
   const palettes = useMemo(() => (list ? (mix ? dealt(list.pieces, mix, deal) : list.names.map(() => palette)).map((p, i) => (mix && chosen[slug(list.names[i])] ? paletteOf(chosen[slug(list.names[i])]) : p)) : []), [list, mix, deal, chosen, palette]);
   const wet = list?.names.map((n) => !seen || !!visits[n]?.trim()).join() ?? "", each = useMemo(() => palettes.map((p, i) => (wet.split(",")[i] === "true" ? p : unpainted(p))), [palettes, wet]);
-  const name = t("parks.title"), [words, setWord] = useWords("nationalparker", name, dated && been ? t("parks.been", { been, count: 31 }) : t("parks.under", { count: 31 })), [tab, setTab] = useState<"parks" | "colour" | "motif" | "text" | "size">("parks");
+  const name = t("parks.title"), [words, setWord, , ownWords] = useWords("nationalparker", name, dated && been ? t("parks.been", { been, count: 31 }) : t("parks.under", { count: 31 })), [tab, setTab] = useState<"parks" | "colour" | "motif" | "text" | "size">("parks");
   // Here the names are what one is after, so they are there until taken away.
   const named = query.get("toppar") !== "0", colour = trailOn(palette), paper = lying ? { ...size, w: size.h, h: size.w } : size;
 
@@ -90,7 +90,7 @@ export function Parks() {
   const again = () => { if (spilled) location.reload(); if (glyphs.state === "failed") glyphs.again(); if (loaded.state === "failed") loaded.again(); };
 
   const head = (said: string) => <h2 className="px-1 font-semibold">{said}</h2>;
-  const text = (id: string) => <TextPart id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />;
+  const text = (id: string) => <TextPart written={ownWords} id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />;
   const shown = <NamesPart label={t("parks.names")} value={named} onChange={(on) => choose({ toppar: on ? null : "0" })} />;
   const ways = <>
     <Tray label={t("tab.parks")} value={alone ? "alone" : "map"} onChange={(v) => choose({ visa: v === "alone" ? "alla" : null })} options={[{ id: "map", label: t("parks.map") }, { id: "alone", label: t("parks.alone") }]} />

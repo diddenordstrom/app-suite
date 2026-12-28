@@ -145,20 +145,20 @@ export const FormatPart = ({ value, onChange }: { value: Format; onChange: (f: F
   </div>
 );
 
-/** The climb as a small line, so that two ways up can be told apart at a glance. */
-function Side({ walk }: { walk?: Walk }) {
+/** The climb as a small line, so that two ways up can be told apart at a glance. It has the colour of the trail, lighter where the panel is dark. */
+function Side({ walk, colour }: { walk?: Walk; colour: string }) {
   if (!walk) return <span className="h-7 w-20 shrink-0" />;
   const low = Math.min(...walk.z), high = Math.max(...walk.z), total = walk.at[walk.at.length - 1];
-  return <svg viewBox="0 0 100 34" className="h-7 w-20 shrink-0 text-trail" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={walk.z.map((z, i) => `${i ? "L" : "M"}${(2 + (walk.at[i] / total) * 96).toFixed(1)} ${(31 - ((z - low) / (high - low)) * 28).toFixed(1)}`).join("")} /></svg>;
+  return <svg viewBox="0 0 100 34" style={{ color: `light-dark(${colour}, color-mix(in oklab, ${colour} 55%, white))` }} className="h-7 w-20 shrink-0" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={walk.z.map((z, i) => `${i ? "L" : "M"}${(2 + (walk.at[i] / total) * 96).toFixed(1)} ${(31 - ((z - low) / (high - low)) * 28).toFixed(1)}`).join("")} /></svg>;
 }
 
-export function RoutePart({ tracks, chosen, sides, onChoose }: { tracks: readonly Track[]; chosen: Track | null; sides: Record<string, Walk>; onChoose: (t: Track) => void }) {
+export function RoutePart({ tracks, chosen, sides, colour, onChoose }: { colour: string; tracks: readonly Track[]; chosen: Track | null; sides: Record<string, Walk>; onChoose: (t: Track) => void }) {
   const only = tracks.length === 1;
   return (
     <div className="no-bar -m-1 flex flex-col gap-2 p-1 lg:max-h-[17rem] lg:overflow-y-auto">
       {tracks.map((r) => {
         const inside = <>
-          <span className="flex items-center justify-between gap-3"><span className="min-w-0 text-[1.06rem] leading-tight font-semibold">{r.title}</span>{r.lines.length === 1 && r.note && <Side walk={sides[r.slug]} />}</span>
+          <span className="flex items-center justify-between gap-3"><span className="min-w-0 text-[1.06rem] leading-tight font-semibold">{r.title}</span>{r.lines.length === 1 && r.note && <Side walk={sides[r.slug]} colour={colour} />}</span>
           <span className="block text-[0.95rem]">{r.facts}</span>
           {r.note && <span className="block text-[0.95rem] leading-snug text-muted-foreground">{r.note}</span>}
         </>;
@@ -189,7 +189,10 @@ export const Field = ({ id, label, value, most, hint, onChange }: { id: string; 
 );
 
 const FIELDS = ["title", "under", "own"] as const;
-export function TextPart({ id, words, onWord, glyphs }: { id: string; words: Words; onWord: (k: keyof Words, v: string) => void; glyphs: Glyphs | null }) {
+/** Said once something is written: a link to the print doesn't carry it. */
+export const LinkNote = () => <p className={cn(note, "col-span-full")}>{t("text.link")}</p>;
+
+export function TextPart({ id, words, onWord, glyphs, written }: { /** Something of one's own is written. */ written: boolean; id: string; words: Words; onWord: (k: keyof Words, v: string) => void; glyphs: Glyphs | null }) {
   const lost = glyphs ? missing(glyphs, FIELDS.map((k) => words[k]).join("")) : [];
   return (
     <div data-words className="grid grid-cols-2 gap-2.5 lg:grid-cols-1">
@@ -199,6 +202,7 @@ export function TextPart({ id, words, onWord, glyphs }: { id: string; words: Wor
         </div>
       ))}
       {lost.length > 0 && <p role="status" className="col-span-full text-[0.95rem] leading-snug">{t("text.missing", { letters: lost.join(" ") })}</p>}
+      {written && <LinkNote />}
     </div>
   );
 }

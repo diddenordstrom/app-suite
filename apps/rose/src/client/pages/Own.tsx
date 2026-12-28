@@ -102,7 +102,7 @@ function OwnStudio({ name, where, lat, lon, scale }: { name: string; where: stri
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-3 px-1"><h2 className="font-semibold">{t("own.crop")}</h2><span className="text-[0.95rem] text-muted-foreground">{t("own.wide", { km: wide.toLocaleString(locale, { maximumFractionDigits: wide < 20 ? 1 : 0 }) })}</span></div>
       <div className="flex gap-2"><button type="button" onClick={() => zoom(1 / 1.35)} disabled={scale <= SCALES.least} className={small}>{t("own.in")}</button><button type="button" onClick={() => zoom(1.35)} disabled={scale >= SCALES.most} className={small}>{t("own.out")}</button></div>
-      <p className="px-1 text-[0.95rem] leading-snug text-muted-foreground">{near.state === "ready" && near.value.relief < FLAT ? t("own.flat") : t("own.drag")}</p>
+      <p className="px-1 text-[0.95rem] leading-snug text-muted-foreground">{near.state === "ready" && near.value.relief < FLAT ? t("own.flat") : <>{t("own.drag")}<span className="max-lg:hidden"> {t("own.keys")}</span></>}</p>
     </div>
   );
   const note = !close ? t("own.trailsFar") : ways.state === "loading" ? t("own.trailsLooking") : ways.state === "failed" ? t("own.trailsFailed") : found!.length ? t("own.trailsSome") : t("own.trailsNone");

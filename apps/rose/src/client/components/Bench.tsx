@@ -1,5 +1,5 @@
 /** Where a print is made: the print in the middle, what can be changed around it or under tabs, and how it is lifted, dragged and downloaded. */
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { Mark } from "@/shared/draw";
 import type { Painting } from "@/shared/paint";
@@ -60,6 +60,10 @@ export interface BenchProps<T extends string> {
   onMove?: (x: number, y: number) => boolean;
 }
 
+const ARROWS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+/** How far an arrow moves the picture, in centimetres of the print. */
+const STEP = 2;
+
 /** Where the clock of a phone will be, so that the empty space explains itself; it isn't in the picture. */
 const Clock = ({ on }: { on?: Mark }) => <span aria-hidden="true" style={{ color: inkOn(on?.fill && on.path[1] < 0 ? on.fill : PAPER) }} className="absolute inset-x-0 top-[8%] text-center text-[clamp(2rem,9cqh,5.5rem)] leading-none font-medium tracking-tight opacity-25">9:41</span>;
 
@@ -95,7 +99,7 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
   };
   const hangs = useCallback(() => paper.current?.getBoundingClientRect() ?? null, []), putDown = useCallback(() => setLifted(false), []);
   const drag = onMove && {
-    onPointerDown: (e: PointerEvent<HTMLButtonElement>) => { e.currentTarget.setPointerCapture(e.pointerId); from.current = { x: e.clientX, y: e.clientY, wide: e.currentTarget.clientWidth }; },
+    onPointerDown: (e: PointerEvent<HTMLButtonElement>) => { if (!ready) return; e.currentTarget.setPointerCapture(e.pointerId); from.current = { x: e.clientX, y: e.clientY, wide: e.currentTarget.clientWidth }; },
     onPointerMove: (e: PointerEvent<HTMLButtonElement>) => { if (from.current) setPull({ x: e.clientX - from.current.x, y: e.clientY - from.current.y }); },
     onPointerUp: (e: PointerEvent<HTMLButtonElement>) => {
       const f = from.current;
@@ -107,6 +111,14 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
       if (!moved.current || !onMove(x, y)) setPull(null);
     },
     onPointerCancel: () => { from.current = null; setPull(null); },
+    // The arrows do what a drag that way does.
+    onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => {
+      const way = ARROWS[e.key];
+      if (!way || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      if (ready) onMove(way[0] * STEP, way[1] * STEP);
+    },
+    "aria-keyshortcuts": Object.keys(ARROWS).join(" "),
   };
   // On a phone the page lies on a taller screen, a bit down.
   const phone = size.id === PHONE.id, frame = phone ? SCREEN : page, lies = phone ? { top: `${(downOf(page) / SCREEN.h) * 100}%`, height: `${(page.h / SCREEN.h) * 100}%` } : { top: 0, height: "100%" };
@@ -155,7 +167,8 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
             </div>
             {!painting && !failed && <p role="status" className="absolute inset-x-0 top-[38%] flex items-center justify-center gap-2.5 text-[#665a5c]"><Spinner />{t("studio.loading")}</p>}
             {failed && <div role="alert" className="absolute inset-x-[12%] top-[32%] flex flex-col items-center gap-3 text-center text-[#2f272a]"><p>{sorry ?? t("studio.failed")}</p><button type="button" onClick={onAgain} className="min-h-11 rounded-[1.4rem_1.8rem_1.5rem_1.9rem] border-[1.5px] border-current px-5 font-semibold">{t("common.tryAgain")}</button></div>}
-            {ready && <button type="button" {...drag} onClick={() => { if (moved.current) moved.current = false; else lift(); }} aria-label={t("studio.lift")} title={t("studio.lift")} className={cn("absolute inset-0 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring", onMove ? "cursor-grab touch-none active:cursor-grabbing" : "cursor-zoom-in")} />}
+            {/* It stays while the next is being painted, or the keyboard would lose its place. */}
+            {painting && !failed && <button type="button" aria-disabled={!ready} {...drag} onClick={() => { if (moved.current) moved.current = false; else lift(); }} aria-label={t("studio.lift")} title={t("studio.lift")} className={cn("absolute inset-0 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring", onMove ? "cursor-grab touch-none active:cursor-grabbing" : "cursor-zoom-in")} />}
             {written && <div style={lies} className="pointer-events-none absolute inset-x-0"><button type="button" onClick={editText} aria-label={t("text.edit")} title={t("text.edit")} className="absolute inset-x-[7%] top-[84%] bottom-[4%] pointer-events-auto hidden cursor-text lg:block rounded-xl hover:outline-2 hover:outline-[#8a3f2c]/40 focus-visible:outline-2 focus-visible:outline-[#8a3f2c]" /></div>}
           </div>
         </div>
