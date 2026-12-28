@@ -55,7 +55,7 @@ export interface WorkshopProps {
   standardNote?: string;
   /** Where the heights are from, for the small print. */
   credit?: string;
-  onMove?: (x: number, y: number) => void;
+  onMove?: (x: number, y: number) => boolean;
 }
 
 export function Workshop({ ground, name: swedish, sami, keep, failed: lost, onAgain, land: loadLand, crop, notice, trailsNote, namesNote, more, standardNote, credit, onMove }: WorkshopProps) {
@@ -112,7 +112,7 @@ export function Workshop({ ground, name: swedish, sami, keep, failed: lost, onAg
         <Part title={t("size.title")}>{sizes}</Part>
         <Part title={t("format.title")}>{parts.formats}</Part>
       </>}
-      tab={tab} onTab={setTab} tabs={[
+      tab={tab === "motif" && palette.bare ? "colour" : tab} onTab={setTab} tabs={[
         ...(crop ? [{ id: "crop" as const, label: t("tab.crop"), body: <>{crop}{notice && <p className="px-1 text-[0.95rem] leading-snug">{notice}</p>}</> }] : []),
         { id: "colour", label: t("tab.colour"), body: <>{parts.colours}<p className="text-center text-muted-foreground">{palette.bare ? t("palette.bare") : paletteNote(palette)}</p></> },
         ...(palette.bare ? [] : [{ id: "motif" as const, label: t("tab.motif"), body: <>{parts.motif}{parts.version}</> }]),

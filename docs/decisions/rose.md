@@ -60,6 +60,10 @@ First a wall with ready-made prints, which says what this is without explaining,
 
 The first page goes from the mountains and outwards: mountains and trails, several on one print, whole ranges, national parks, a place of one's own, photos, star signs, and last the backgrounds for a phone, which are made of all the others. How it works and the questions come after.
 
+On a wide screen the print stays in view while the panels scroll. A phone on its side has them beside each other. A search puts what is called what one has written first, and Enter goes there.
+
+A link in a chat shows three of the prints (`public/dela.jpg`), and each print names its tab.
+
 ## Places of one's own (an experiment)
 
 Any place in the world, found by name or coordinates, or one of eight whole ranges. It is marked as an experiment, since nobody has looked at the result.
@@ -67,7 +71,7 @@ Any place in the world, found by name or coordinates, or one of eight whole rang
 - **The browser fetches everything itself**, so our server does no work and keeps nothing: names from Nominatim (once for each search, never while typing), heights from Terrain Tiles, trails from Overpass with Waymarked Trails when it is too busy. The page says that they learn what is looked for.
 - **The settings are worked out from the heights** (`shared/auto.ts`): where each paint begins, how much is evened out and the metres between lines. It suits mountains and islands; on ground with less than 90 m between low and high the page suggests Splatter. The places on the wall keep their settings made by eye.
 - **Trails are looked for, not promised.** The page says so, and asks people to check that it is the way they went. First comes the one that goes most around the middle. From further out than 35 km across there are none.
-- **The crop** is moved by dragging the print, and made closer or wider with two buttons.
+- **The crop** is moved by dragging the print, and made closer or wider with two buttons. The trail that is drawn stays when the crop changes, though another one may then be closer to the middle.
 
 ## Several walks in one print
 

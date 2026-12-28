@@ -8,6 +8,7 @@ import { BackIcon, SearchIcon } from "../components/icons";
 import { useLoaded } from "../data";
 import { locale, t } from "../i18n";
 import type { Ground } from "../studio";
+import { useTitle } from "../title";
 import { Spinner } from "../ui";
 import { ownGround, ownLand, peaks, search, trails, type Found } from "../world";
 
@@ -39,6 +40,7 @@ export function Own() {
 
 /** Where to: a search in all the world, or a whole range. */
 function Choose({ first }: { first: string }) {
+  useTitle(t("own.title"));
   const [text, setText] = useState(first), [state, setState] = useState<"idle" | "busy" | "failed">("idle"), [found, setFound] = useState<Found[] | null>(null);
   const navigate = useNavigate();
   const look = useCallback(async (q: string) => {
@@ -86,8 +88,13 @@ function OwnStudio({ name, where, lat, lon, scale }: { name: string; where: stri
     id, name, under: where, view: near.value.view, grid: near.value.grid, borders: [], standard: 23, peaks: topsFound,
     tracks: (found ?? []).map((r) => { const km = r.km.toLocaleString(locale, { maximumFractionDigits: 1 }); return { slug: r.slug, title: r.name, facts: t("own.facts", { km }), under: r.name, lines: r.lines }; }),
   } : null, [near, found, topsFound, id, name, where]);
-  const to = useCallback((what: { lat: number; lon: number; scale: number }) => setQuery((q) => { q.set("lat", what.lat.toFixed(5)); q.set("lon", what.lon.toFixed(5)); q.set("skala", String(Math.round(what.scale))); return q; }, { replace: true, preventScrollReset: true }), [setQuery]);
-  const move = useCallback((x: number, y: number) => to({ ...fromFlat(mid, -x * scale, y * scale), scale }), [mid, scale, to]);
+  const first = found?.[0]?.slug;
+  const to = useCallback((what: { lat: number; lon: number; scale: number }) => setQuery((q) => { q.set("lat", what.lat.toFixed(5)); q.set("lon", what.lon.toFixed(5)); q.set("skala", String(Math.round(what.scale)));
+    // Another crop puts the trails in another order, and the one that is drawn should stay.
+    if (first && !q.get("led")) q.set("led", first);
+    return q;
+  }, { replace: true, preventScrollReset: true }), [setQuery, first]);
+  const move = useCallback((x: number, y: number) => { to({ ...fromFlat(mid, -x * scale, y * scale), scale }); return true; }, [mid, scale, to]);
   const zoom = (by: number) => to({ ...mid, scale: Math.min(SCALES.most, Math.max(SCALES.least, scale * by)) });
   const land = useCallback(() => ownLand(mid, scale), [mid, scale]);
   const wide = (scale * 50) / 1000, small = `rim min-h-11 flex-1 px-3 font-semibold disabled:opacity-40 ${ring}`;

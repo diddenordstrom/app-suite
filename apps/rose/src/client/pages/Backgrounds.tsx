@@ -11,6 +11,7 @@ import { Thanks } from "../components/Thanks";
 import { canHand, makeKit, save, type MadeFile } from "../files";
 import { t } from "../i18n";
 import { mountains, signs, type Piece, type Sheet } from "../kit";
+import { useTitle } from "../title";
 import { Spinner } from "../ui";
 import { Colours, HUNG } from "./Sky";
 
@@ -47,6 +48,7 @@ function useSmall(key: string, pieces: readonly Piece[]) {
 
 /** Many backgrounds for a phone at once, in colours of one's own. */
 export function Backgrounds() {
+  useTitle(t("kit.title"));
   const { query, choose, motif, palette, parts } = usePicks({ standardNote: "" }), sky = query.get("kit") === "stjarntecken", worded = query.get("text") !== "0", ground = query.get("bakgrund");
   const key = JSON.stringify(sky ? ["sky", ground, worded] : [palette.id, motif, worded]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` says all that is chosen

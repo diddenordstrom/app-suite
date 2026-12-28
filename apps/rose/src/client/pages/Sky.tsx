@@ -14,6 +14,7 @@ import { loadGlyphs, loadStars, useLoaded } from "../data";
 import { makeFile } from "../files";
 import { t } from "../i18n";
 import { washed } from "../photo";
+import { useTitle } from "../title";
 import { cn } from "../ui";
 import { useWords } from "../words";
 
@@ -94,7 +95,7 @@ function Studio({ sign }: { sign: Sign | null }) {
       failed={glyphs.state === "failed" || stars.state === "failed" || spilled} sorry={t("sky.failed")} onAgain={again} fine={() => { const wet = wish(34); return wet ? washed(wet) : Promise.resolve(paint); }} make={make} size={paper}
       left={<>
         <Panel><Part large title={t("sky.which")}>{chooser("wide")}{looks}{note(t(`sky.look.${look}.note`))}{shown && <Part title={t("sky.names")}>{shown}</Part>}{ways}</Part></Panel>
-        <Panel><Part large title={t("tab.text")}>{note(t("sky.words"))}{text("wide")}</Part></Panel>
+        <Panel><Part large title={t("tab.text")}>{note(t(sign ? "sky.words" : "sky.words.all"))}{text("wide")}</Part></Panel>
       </>}
       right={<>
         <Part title={t("sky.ground")}>{colours}</Part>
@@ -105,7 +106,7 @@ function Studio({ sign }: { sign: Sign | null }) {
       tab={tab} onTab={setTab} tabs={[
         { id: "sign", label: t("tab.sign"), body: <>{chooser("small")}{looks}{ways}{shown && <>{head(t("sky.names"))}{shown}</>}</> },
         { id: "colour", label: t("tab.colour"), body: <>{colours}{edges}</> },
-        { id: "text", label: t("tab.text"), body: <>{text("small")}{note(t("sky.words"))}</> },
+        { id: "text", label: t("tab.text"), body: <>{text("small")}{note(t(sign ? "sky.words" : "sky.words.all"))}</> },
         { id: "size", label: t("tab.size"), body: <>{head(t("size.title"))}{sizes}{head(t("format.title"))}{parts.formats}</> },
       ]} />
   );
@@ -135,6 +136,7 @@ export function Colours({ value, onChange }: { value: { id: string | null; hex: 
 export const HUNG = ["terrakotta", "sand", "midnatt", "salvia", "vit", "ockra", "sand", "midnatt", "vit", "ockra", "salvia", "terrakotta"] as const;
 /** All twelve, each on a colour of its own, drawn here and now. */
 export function Signs() {
+  useTitle(t("sky.title"));
   const glyphs = useLoaded("glyphs", loadGlyphs);
   const prints = useMemo(() => {
     if (glyphs.state !== "ready") return null;

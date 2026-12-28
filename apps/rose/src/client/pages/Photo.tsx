@@ -13,6 +13,7 @@ import { makeFile } from "../files";
 import { paletteName, sizeName } from "../format";
 import { t } from "../i18n";
 import { developed, fetchPhoto, ownPhoto, readPhoto, setOwnPhoto } from "../photo";
+import { useTitle } from "../title";
 import { cn, Spinner } from "../ui";
 import { useWords } from "../words";
 
@@ -56,6 +57,7 @@ export const Hanging = ({ className }: { className?: string }) => (
 
 /** Ours, and the way to one's own. */
 export function Photos() {
+  useTitle(t("photo.title"));
   return (
     <main className="mx-auto flex min-h-dvh max-w-[72rem] flex-col px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-16 sm:px-10 sm:pt-6">
       <Link to="/" className={`-ml-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-xl px-2 font-semibold ${ring}`}><BackIcon />{t("studio.back")}</Link>
@@ -111,7 +113,14 @@ function PhotoStudio({ hung }: { hung: Hung | null }) {
     return makeFile(format, { marks: written!, painting, bare: false, size: paper, page: sheet.page, title, name: title });
   };
   const goTo = useCallback((c: { x: number; y: number; zoom: number }) => choose({ x: c.x.toFixed(4), y: c.y.toFixed(4), zoom: c.zoom > 1.001 ? c.zoom.toFixed(3) : null }), [choose]);
-  const move = (dx: number, dy: number) => { if (photo && cut) goTo(cutOf(photo, box, { ...cut.crop, x: cut.crop.x - (dx * cut.w) / box.w / photo.width, y: cut.crop.y - (dy * cut.h) / box.h / photo.height }).crop); };
+  const move = (dx: number, dy: number) => {
+    if (!photo || !cut) return false;
+    const next = cutOf(photo, box, { ...cut.crop, x: cut.crop.x - (dx * cut.w) / box.w / photo.width, y: cut.crop.y - (dy * cut.h) / box.h / photo.height });
+    // At the end of the photo there is nothing more to show, and it goes back to where it was.
+    if (Math.hypot(next.x - cut.x, next.y - cut.y) < 1) return false;
+    goTo(next.crop);
+    return true;
+  };
   const closer = (by: number) => { if (photo && cut) goTo(cutOf(photo, box, { ...cut.crop, zoom: cut.crop.zoom * by }).crop); };
 
   const [tab, setTab] = useState<Tab | "text">("crop");

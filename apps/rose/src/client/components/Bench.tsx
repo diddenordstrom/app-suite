@@ -17,6 +17,7 @@ import { Thanks } from "./Thanks";
 import { canHand, save, type MadeFile } from "../files";
 import { sizeName } from "../format";
 import { t } from "../i18n";
+import { useTitle } from "../title";
 import { cn, Spinner } from "../ui";
 
 export const Panel = ({ children, className }: { children: ReactNode; className?: string }) => <section className={cn("float cut flex flex-col gap-3 p-5", className)}>{children}</section>;
@@ -55,21 +56,25 @@ export interface BenchProps<T extends string> {
   tabs: readonly Tab<T | "text">[];
   tab: T | "text";
   onTab: (t: T | "text") => void;
-  /** What a drag across the print does, in centimetres of it. */
-  onMove?: (x: number, y: number) => void;
+  /** What a drag across the print does, in centimetres of it. It answers false when the picture couldn't be moved any further. */
+  onMove?: (x: number, y: number) => boolean;
 }
 
 /** Where the clock of a phone will be, so that the empty space explains itself; it isn't in the picture. */
 const Clock = ({ on }: { on?: Mark }) => <span aria-hidden="true" style={{ color: inkOn(on?.fill && on.path[1] < 0 ? on.fill : PAPER) }} className="absolute inset-x-0 top-[8%] text-center text-[clamp(2rem,9cqh,5.5rem)] leading-none font-medium tracking-tight opacity-25">9:41</span>;
 
 export function Bench<T extends string>({ place, palette, painting, layers, written, busy, ready, failed, onAgain, fine: paintFine, make, size, terrain, notice, tall, left, right, tabs, tab, onTab, onMove, page = PAGE, sorry }: BenchProps<T>) {
-  const [work, setWork] = useState<"idle" | "busy" | "failed">("idle"), [made, setMade] = useState<MadeFile | null>(null);
+  useTitle(place);
+  const [work, setWork] = useState<"idle" | "busy" | "failed">("idle"), [made, setMade] = useState<MadeFile | null>(null), last = useRef<string | null>(null);
   const download = async () => {
     if (!ready) return;
     setWork("busy");
     try {
       const file = await make();
       if (!canHand(file)) save(file);
+      // A TIFF can be a hundred megabytes, so the one before is let go of.
+      if (last.current) URL.revokeObjectURL(last.current);
+      last.current = file.url;
       setMade(file);
       setWork("idle");
     } catch (e) {
@@ -99,7 +104,7 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
       const k = page.w / f.wide, x = (e.clientX - f.x) * k, y = (e.clientY - f.y) * k;
       // A tap lifts the print; only a drag moves it.
       moved.current = Math.hypot(e.clientX - f.x, e.clientY - f.y) > 8;
-      if (moved.current) onMove(x, y); else setPull(null);
+      if (!moved.current || !onMove(x, y)) setPull(null);
     },
     onPointerCancel: () => { from.current = null; setPull(null); },
   };
@@ -130,12 +135,12 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
       </header>
 
       {notice && <p className="relative z-10 mx-auto mt-3 max-w-[60rem] px-4 text-center text-[0.95rem] leading-snug max-lg:hidden">{notice}</p>}
-      <main className={cn("flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(17rem,19.5rem)_minmax(0,1fr)_minmax(20rem,22rem)] lg:gap-8 lg:px-8 lg:py-6 xl:px-12", tall ? "lg:items-start" : "lg:items-center")}>
+      <main className={cn("flex min-h-0 flex-1 flex-col flat:flex-row lg:grid lg:grid-cols-[minmax(17rem,19.5rem)_minmax(0,1fr)_minmax(20rem,22rem)] lg:gap-8 lg:px-8 lg:py-6 xl:px-12", tall ? "lg:items-start" : "lg:items-center")}>
         <div className="relative z-10 hidden flex-col gap-4 lg:flex">
           {left}
         </div>
 
-        <div className={cn("@container-size flex min-h-0 flex-1 items-center justify-center p-4 lg:h-[calc(100dvh-8.5rem)] lg:min-h-[36rem] lg:p-0", tall && "lg:sticky lg:top-6 lg:h-[calc(100dvh-10rem)]")}>
+        <div className={cn("@container-size flex min-h-0 flex-1 items-center justify-center p-4 lg:sticky lg:top-6 lg:h-[calc(100dvh-8.5rem)] lg:min-h-[36rem] lg:self-start lg:p-0", tall && "lg:h-[calc(100dvh-10rem)]")}>
           <div style={{ aspectRatio: `${frame.w} / ${frame.h}`, width: `min(100cqw, ${(frame.w / frame.h) * 100}cqh)` }} className="relative flex-none">
             {terrain && <div style={lies} className="absolute inset-x-0">{terrain}</div>}
             <div ref={paper} role="img" data-painted={ready ? "yes" : "no"} aria-label={t("studio.preview", { place })} className={cn("absolute inset-0 overflow-hidden bg-[#fbf9f5]", lifted && "invisible", phone && "rounded-[9%/4.15%]", "shadow-[0_1px_2px_var(--shade),0_30px_70px_var(--shade)]")}>
@@ -155,14 +160,17 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
           </div>
         </div>
 
-        <Panel className="relative z-10 hidden gap-5 lg:flex">
-          {right}
-          {button}
-        </Panel>
+        {/* In the middle of the screen when there is room, and otherwise from the top, so that the button is as high up as it can be. */}
+        <div className={cn("relative z-10 hidden flex-col justify-center self-start lg:flex", !tall && "min-h-[calc(100dvh-8.5rem)]")}>
+          <Panel className="gap-5">
+            {right}
+            {button}
+          </Panel>
+        </div>
 
-        <div className="float relative z-10 flex flex-col gap-3 rounded-t-[2.2rem_1.7rem] px-4 pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:hidden">
+        <div className="float relative z-10 flex flex-col gap-3 rounded-t-[2.2rem_1.7rem] px-4 pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] flat:w-[min(24rem,58%)] flat:rounded-tr-none flat:pr-[calc(1rem+env(safe-area-inset-right))] lg:hidden">
           <Tray tight label={t("tab.label")} value={tab} onChange={onTab} options={tabs} />
-          <div className="no-bar flex h-[11.25rem] flex-col gap-2.5 overflow-y-auto p-0.5 [&>:first-child]:mt-auto [&>:last-child]:mb-auto">{tabs.find((o) => o.id === tab)?.body}</div>
+          <div className="no-bar flex h-[11.25rem] flat:h-auto flat:min-h-0 flat:flex-1 flex-col gap-2.5 overflow-y-auto p-0.5 [&>:first-child]:mt-auto [&>:last-child]:mb-auto">{tabs.find((o) => o.id === tab)?.body}</div>
           {button}
         </div>
       </main>

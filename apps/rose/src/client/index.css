@@ -2,6 +2,9 @@
 @import "@homelab/ui/theme.css";
 @import "./ui/tokens.css";
 
+/* A phone on its side: the print and its choices stand beside each other, for there is no room for both on top of each other. */
+@custom-variant flat (@media (max-width: 63.99rem) and (max-height: 32rem) and (orientation: landscape));
+
 @theme inline {
   --color-wall: var(--wall);
   --color-trail: var(--trail);
