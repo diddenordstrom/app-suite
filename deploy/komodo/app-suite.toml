@@ -67,6 +67,10 @@ NOTIS_OIDC_CLIENT_ID=[[NOTIS_OIDC_CLIENT_ID]]
 NOTIS_OIDC_CLIENT_SECRET=[[NOTIS_OIDC_CLIENT_SECRET]]
 NOTIS_SESSION_SECRET=[[NOTIS_SESSION_SECRET]]
 
+HUNDORA_OIDC_CLIENT_ID=[[HUNDORA_OIDC_CLIENT_ID]]
+HUNDORA_OIDC_CLIENT_SECRET=[[HUNDORA_OIDC_CLIENT_SECRET]]
+HUNDORA_SESSION_SECRET=[[HUNDORA_SESSION_SECRET]]
+
 RECEPT_OIDC_CLIENT_ID=[[RECEPT_OIDC_CLIENT_ID]]
 RECEPT_OIDC_CLIENT_SECRET=[[RECEPT_OIDC_CLIENT_SECRET]]
 RECEPT_SESSION_SECRET=[[RECEPT_SESSION_SECRET]]
@@ -223,6 +227,18 @@ image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
 webhook_enabled = false # only the release procedure builds
 
 [[build]]
+name = "hundora"
+description = "ghcr.io/diddenordstrom/hundora, built from the root Dockerfile"
+[build.config]
+builder = "marvin"
+git_account = "diddenordstrom"
+repo = "diddenordstrom/app-suite"
+branch = "main"
+build_args = "APP=hundora"
+image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
+webhook_enabled = false # only the release procedure builds
+
+[[build]]
 name = "transcribe"
 description = "ghcr.io/diddenordstrom/transcribe, Notis' speech to text, built from services/transcribe"
 [build.config]
@@ -281,6 +297,10 @@ executions = [{ execution.type = "RunBuild", execution.params.build = "rose", en
 [[procedure.config.stage]]
 name = "Build klapp"
 executions = [{ execution.type = "RunBuild", execution.params.build = "klapp", enabled = true }]
+
+[[procedure.config.stage]]
+name = "Build hundora"
+executions = [{ execution.type = "RunBuild", execution.params.build = "hundora", enabled = true }]
 
 [[procedure.config.stage]]
 name = "Build transcribe"

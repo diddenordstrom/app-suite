@@ -1,0 +1,28 @@
+/** Hundöra's strings on top of the suite's shared ones (@homelab/i18n). `en` is the source of truth for the keys. */
+import { createI18n, lang, locale } from "@homelab/i18n";
+import * as core from "./core";
+import * as books from "./books";
+import * as reading from "./reading";
+import * as talk from "./talk";
+
+export { lang, locale, setLang, LANGS } from "@homelab/i18n";
+export const { t, tn } = createI18n({ en: { ...core.en, ...books.en, ...reading.en, ...talk.en }, sv: { ...core.sv, ...books.sv, ...reading.sv, ...talk.sv } });
+export type MsgKey = Parameters<typeof t>[0];
+
+const WORDS = {
+  sv: ["noll", "en", "två", "tre", "fyra", "fem", "sex", "sju", "åtta", "nio", "tio", "elva", "tolv"],
+  en: ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
+}[lang];
+/** Small numbers in words, the way one writes them. */
+export const inWords = (n: number) => WORDS[n] ?? String(n);
+export const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export const list = (names: string[]) => new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
+const day = (iso: string) => new Date(`${iso}T12:00:00`);
+/** "2027-01" → "januari", with the year when it isn't within the coming twelve months. */
+export const month = (m: string) => new Intl.DateTimeFormat(locale, { month: "long" }).format(day(`${m}-15`));
+export const dayMonth = (iso: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(day(iso));
+export const weekday = (iso: string) => upper(new Intl.DateTimeFormat(locale, { weekday: "long" }).format(day(iso)));
+/** The reader's own calendar day, as the server writes days. */
+export const todayIso = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date());
+export const decimal = (n: number, digits = 0) => n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: 1 });

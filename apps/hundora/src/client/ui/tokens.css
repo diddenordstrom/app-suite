@@ -1,0 +1,64 @@
+/*
+ * Hundöra: flat colour, big type and folded corners. Not Skymning: only its token names are used, so that the shared
+ * parts (dialogs, demo banner, theme picker) follow along. A page is built of tones, blocks with a ground, an ink and
+ * the colour of the folded corner. In dark mode the big blocks go deep and the small things keep their colour.
+ */
+@import "@homelab/ui/skymning.css";
+@import "@fontsource-variable/familjen-grotesk";
+
+:root {
+  --font-sans: "Familjen Grotesk Variable", system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --radius: 1.5rem;
+  --paper-grain: 0 !important;
+  --paper-glow: none !important;
+
+  --background: light-dark(#ffffff, #101a15);
+  --foreground: light-dark(#0c231b, #f1f6f0);
+  --muted: light-dark(#e9f3ee, #1b2c24);
+  --muted-foreground: light-dark(#40564c, #b5c4bb);
+  --card: var(--muted);
+  --border: light-dark(#d5deda, #3b4a43);
+  --control: light-dark(#ffffff, #2b3f36);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --signature: #ff6a2b;
+  --signature-soft: light-dark(#ffe3ec, #38222d);
+  --signature-foreground: light-dark(#0c231b, #ffd0e1);
+  --ring: light-dark(#8f4766, #8fd0b4);
+
+  /* The colours of things: the same in both modes. Ink on them is always --dark, on green and dark --paper. */
+  --dark: #0c231b;
+  --white: #ffffff;
+  --green: #0b5a43;
+  --orange: #ff6a2b;
+  --pink: #ffb5d0;
+  --hot: #ff9cc0;
+  --mint: #8fd0b4;
+  --apricot: #ffd9a0;
+  --lavender: #d9c8ff;
+  --sky: #a9d4ff;
+  --sun: #ffe07a;
+  --cream: #fff6ee;
+  --cream-line: #d9b9a6;
+  --cream-ink: #6b4a39;
+  --stamp: #a83a0a;
+
+  --bar: light-dark(#0b5a43, #1b2c24);
+  --empty: light-dark(#d5deda, #3b4a43);
+  --bars: light-dark(#0b5a43, #8fd0b4);
+  --spine-dark: light-dark(#0c231b, #33493f);
+  --shelf: light-dark(#0c231b, #3f7a62);
+}
+
+@utility tone-page { --tone: var(--background); --tone-ink: var(--foreground); --tone-fold: light-dark(#8fd0b4, #3f7a62); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-green { --tone: var(--green); --tone-ink: #ffffff; --tone-fold: var(--mint); --tone-on: var(--dark); }
+@utility tone-pink { --tone: light-dark(#ffb5d0, #4b2236); --tone-ink: light-dark(#0c231b, #ffd0e1); --tone-fold: light-dark(#ffe3ec, #8f4766); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-blush { --tone: light-dark(#ffe3ec, #38222d); --tone-ink: light-dark(#0c231b, #f1f6f0); --tone-fold: light-dark(#ffb5d0, #8f4766); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-mist { --tone: light-dark(#e9f3ee, #1b2c24); --tone-ink: light-dark(#0c231b, #f1f6f0); --tone-fold: light-dark(#8fd0b4, #3f7a62); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-orange { --tone: light-dark(#ff6a2b, #52230f); --tone-ink: light-dark(#0c231b, #ffd3bd); --tone-fold: light-dark(#ffd9a0, #a84a22); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-apricot { --tone: light-dark(#ffd9a0, #3b2a12); --tone-ink: light-dark(#0c231b, #ffe3bc); --tone-fold: var(--orange); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-mint { --tone: light-dark(#8fd0b4, #17392c); --tone-ink: light-dark(#0c231b, #d6f2e3); --tone-fold: var(--green); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-night { --tone: light-dark(#0c231b, #0a110e); --tone-ink: #ffffff; --tone-fold: var(--mint); --tone-on: var(--dark); }

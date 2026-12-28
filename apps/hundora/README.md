@@ -1,0 +1,19 @@
+# Hundöra
+
+A book club for friends ("dog-ear" in Swedish). A club reads the same book, writes slips to each other in it, and nobody sees further than they have read. It works for one person too, as a reading diary. Built on the app-suite stack (Hono + React/Vite PWA + SQLite/Drizzle, one Docker image).
+
+## Run locally
+`cp .env.example .env` (if missing), `npm install`, `npm run dev:hundora` in the root → http://localhost:5270. Dev mode signs you in as the admin. To come in as somebody else, open a club's invite link in a private window. `/demo` gives a club in the middle of a book.
+
+## How it works
+- **Getting in.** A club's link (`/in/<code>`) and a name. The phone gets a long-lived signed cookie. After the first slip or rating the app asks once whether to save a passkey; the other way back is a personal link (`/api/recover/<token>`), which can also be pasted into the app. The admin signs in with Pocket ID and must be in the admin group.
+- **Friends and everyone.** Friends are those one shares a club with. Slips are for friends, ratings and one-liners for everyone who is in a club. Someone who is in no club sees only their own shelf.
+- **Held back.** A slip lies at a chapter (or at a percentage until somebody has filled in the number of chapters). Its text is sent only to a reader who has finished that chapter; a folded slip only to one who has finished the book, its writer included. The rule is in `src/server/hold.ts`, and `hold.test.ts` looks for the text in every answer the server gives.
+- **Closing a book.** The quick log on one page, or the ritual in six steps. The book is saved when it is shut; each step after that saves by itself and can be skipped. Whatever is dragged can also be tapped or done with the keyboard.
+- **The month's book.** Members take turns, one month each (`src/server/turns.ts`), and write a placard. One meeting at a time, with who is coming.
+- **Finding books.** Libris and Open Library, put together to one list (`src/server/catalogue.ts`), or by hand. Covers are fetched by the server and kept in the database; a book without one gets a cover drawn from its title.
+
+## Layout
+`src/server` Hono API (`routes/`, `hold.ts`, `reading.ts`, `clubs.ts`, `turns.ts`, `catalogue.ts`, `demo.ts`) · `src/client` React PWA (`pages/`, `ui/` = the look, covers and dragging) · `src/shared` types and telling books apart.
+
+Why things are as they are: [docs/decisions/hundora.md](../../docs/decisions/hundora.md) and [docs/decisions/passkeys.md](../../docs/decisions/passkeys.md).

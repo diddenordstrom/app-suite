@@ -1,0 +1,132 @@
+import { authTables, passkeyTables } from "@homelab/server-kit";
+import { blob, index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+
+/** Pocket ID users: the admin. Everybody else is only a reader. */
+export const { users, sessions } = authTables();
+
+/** A person: a name and a secret. The same secret sits in the phone's cookie and in the recovery link. */
+export const readers = sqliteTable("readers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  token: text("token").notNull().unique(),
+  userId: integer("user_id").unique().references(() => users.id, { onDelete: "set null" }),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const { passkeys } = passkeyTables(readers);
+
+export const clubs = sqliteTable("clubs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  inviteCode: text("invite_code").notNull().unique(),
+  /** The month ("2027-01") that belongs to whoever is first in the queue (turns.ts). */
+  turnMonth: text("turn_month").notNull(),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const memberships = sqliteTable("memberships", {
+  clubId: integer("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  /** The host can remove people. When a host leaves, whoever has been there longest takes over. */
+  host: integer("host", { mode: "boolean" }).notNull().default(false),
+  /** Place in the queue to choose a book: lowest is next. */
+  turn: integer("turn").notNull(),
+  joinedAt: integer("joined_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.clubId, t.readerId] }), index("memberships_reader").on(t.readerId)]);
+
+/** One row per title and author, not per edition: the edition's number of chapters is close enough to share. */
+export const books = sqliteTable("books", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  /** Title and author without case, accents or subtitle, so the same book isn't added twice (shared/bookkey.ts). */
+  key: text("key").notNull().unique(),
+  title: text("title").notNull(),
+  author: text("author").notNull(),
+  year: integer("year"),
+  language: text("language"),
+  source: text("source", { enum: ["libris", "openlibrary", "manual"] }).notNull(),
+  /** Open Library's work ("OL1265023W"), where more covers are found. */
+  work: text("work"),
+  /** Unknown until a reader fills it in; without it, positions are percent. */
+  chapters: integer("chapters"),
+  /** The admin's placard, for a club that hasn't written its own. */
+  placard: text("placard"),
+  addedBy: integer("added_by").references(() => readers.id, { onDelete: "set null" }),
+  createdAt: integer("created_at").notNull(),
+});
+
+/** Cover pictures, kept here so that readers' phones never call Open Library. */
+export const covers = sqliteTable("covers", {
+  bookId: integer("book_id").primaryKey().references(() => books.id, { onDelete: "cascade" }),
+  type: text("type").notNull(),
+  data: blob("data", { mode: "buffer" }).notNull(),
+  /** When it was put there: in the picture's address, so that a changed cover isn't taken from a cache. */
+  setAt: integer("set_at").notNull(),
+});
+
+export const READING_STATUS = ["want", "reading", "finished", "given_up"] as const;
+
+export const readings = sqliteTable("readings", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  status: text("status", { enum: READING_STATUS }).notNull(),
+  /** How far: finished chapters when the book has a number of chapters, else percent. */
+  pos: integer("pos").notNull().default(0),
+  /** `pos` just before the book was finished: what was held back until then. */
+  posBefore: integer("pos_before"),
+  startedOn: text("started_on"),
+  endedOn: text("ended_on"),
+  /** Half bookmarks: 1 to 10. */
+  rating: integer("rating"),
+  feel: text("feel"),
+  guess: text("guess"),
+  line: text("line"),
+  lineSpoils: integer("line_spoils", { mode: "boolean" }).notNull().default(false),
+  /** When it was finished or given up, for the feed. */
+  endedAt: integer("ended_at"),
+  updatedAt: integer("updated_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.readerId, t.bookId] }), index("readings_book").on(t.bookId), index("readings_ended").on(t.endedAt)]);
+
+/** Where a reader was at the end of each day they read, for the bars in the ritual. */
+export const progress = sqliteTable("progress", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  day: text("day").notNull(),
+  pos: integer("pos").notNull(),
+}, (t) => [primaryKey({ columns: [t.readerId, t.bookId, t.day] })]);
+
+export const slips = sqliteTable("slips", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  /** Same unit as readings.pos. */
+  pos: integer("pos").notNull(),
+  text: text("text").notNull(),
+  /** Folded: nobody reads it, not even its writer, until they have finished the book. */
+  folded: integer("folded", { mode: "boolean" }).notNull().default(false),
+  createdAt: integer("created_at").notNull(),
+}, (t) => [index("slips_book").on(t.bookId, t.pos)]);
+
+/** A book chosen for a month, with the chooser's placard. */
+export const picks = sqliteTable("picks", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  clubId: integer("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
+  month: text("month").notNull(),
+  readerId: integer("reader_id").references(() => readers.id, { onDelete: "set null" }),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  placard: text("placard"),
+  why: text("why"),
+}, (t) => [unique("picks_month").on(t.clubId, t.month)]);
+
+export const meetings = sqliteTable("meetings", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  clubId: integer("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
+  date: text("date").notNull(),
+  place: text("place"),
+  /** "Read to here", in the unit of the month's book. */
+  readTo: integer("read_to"),
+}, (t) => [index("meetings_club").on(t.clubId, t.date)]);
+
+export const attendance = sqliteTable("attendance", {
+  meetingId: integer("meeting_id").notNull().references(() => meetings.id, { onDelete: "cascade" }),
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.meetingId, t.readerId] })]);

@@ -1,0 +1,75 @@
+@import "tailwindcss";
+@import "@homelab/ui/theme.css";
+@import "./ui/tokens.css";
+
+@theme inline {
+  --color-tone: var(--tone);
+  --color-tone-ink: var(--tone-ink);
+  --color-dark: var(--dark);
+  --color-green: var(--green);
+  --color-orange: var(--orange);
+  --color-pink: var(--pink);
+  --color-hot: var(--hot);
+  --color-mint: var(--mint);
+  --color-apricot: var(--apricot);
+  --color-cream: var(--cream);
+  --color-cream-line: var(--cream-line);
+  --color-cream-ink: var(--cream-ink);
+  --color-stamp: var(--stamp);
+  --color-bar: var(--bar);
+  --color-empty: var(--empty);
+  --color-shelf: var(--shelf);
+  --color-spine-dark: var(--spine-dark);
+  --color-bars: var(--bars);
+}
+
+body { font-size: 1rem; line-height: 1.45; overflow-wrap: break-word; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+@layer base {
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+  main:focus { outline: none; }
+}
+
+@layer components {
+/* A block of colour: takes its ground and ink from a tone-* utility. */
+.block-tone { background: var(--tone); color: var(--tone-ink); --ring: var(--tone-ink); }
+
+.display { font-weight: 700; letter-spacing: -0.05em; line-height: 0.95; text-wrap: balance; overflow-wrap: anywhere; }
+/* The first line of a heading beside a folded corner stops before it. */
+.beside-fold::before { content: ""; float: right; width: 4rem; height: 0.4em; }
+.heading { font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; font-size: 1.875rem; text-wrap: balance; }
+.subheading { font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; font-size: 1.375rem; }
+
+/* Buttons are pills. `pill` fills with the ink of the tone it lies on; the others say their colour. */
+.pill {
+  display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; min-height: 3.5rem; padding: 0.5rem 1.25rem;
+  border-radius: 1.75rem; border: 2px solid transparent; font-weight: 700; font-size: 1.125rem; line-height: 1.15;
+  background: var(--tone-ink); color: var(--tone-on);
+}
+.pill:disabled { opacity: 0.55; cursor: default; }
+.pill-orange { background: var(--orange); color: var(--dark); }
+.pill-pink { background: var(--pink); color: var(--dark); }
+.pill-line { background: none; color: inherit; border-color: currentColor; }
+.pill-small { width: auto; min-height: 3rem; font-size: 1rem; padding-inline: 1.125rem; }
+.quiet { min-height: 2.875rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; justify-content: center; }
+.chip { min-height: 2.75rem; padding: 0.25rem 0.875rem; border-radius: 1.375rem; border: 2px solid currentColor; font-weight: 700; }
+.chip[aria-pressed="true"] { background: var(--orange); border-color: var(--orange); color: var(--dark); }
+/* The size is a variable: the shared stylesheet sets one on every field on a phone, and only !important gets past it. */
+.field { font-size: var(--field, 1.125rem) !important; width: 100%; border: 0; background: transparent; color: inherit; font-weight: 700; letter-spacing: -0.03em; line-height: 1.12; padding: 0; }
+.field:focus-visible { outline: none; background: linear-gradient(currentColor, currentColor) bottom / 100% 2px no-repeat; }
+.field::-webkit-search-cancel-button { appearance: none; }
+.field::placeholder { color: inherit; opacity: 0.7; }
+.box::placeholder { color: inherit; opacity: 0.8; }
+textarea.field { resize: none; display: block; }
+/* A field with a box of its own, for the plain forms. */
+.box { width: 100%; min-height: 3.25rem; border: 2px solid currentColor; border-radius: 0.5rem; padding: 0.5rem 0.875rem; background: transparent; color: inherit; font-weight: 500; font-size: 1.125rem !important; }
+
+.flap { clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%); }
+}
+
+@keyframes stamp { from { transform: rotate(-12deg) scale(1.8); opacity: 0; } to { transform: rotate(-12deg); opacity: 1; } }
+.stamp { animation: stamp 320ms cubic-bezier(0.3, 1.4, 0.5, 1) 150ms both; transform: rotate(-12deg); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

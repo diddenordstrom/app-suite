@@ -215,6 +215,26 @@ services:
       traefik.http.routers.klapp.rule: Host(`klapp.${DOMAIN}`)
       traefik.http.services.klapp.loadbalancer.server.port: "3000"
 
+  hundora:
+    <<: *app
+    image: ghcr.io/diddenordstrom/hundora:latest
+    container_name: hundora
+    volumes: ["${DATA_DIR}/hundora:/data"] # app.db, covers included
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.hundora.rule: Host(`hundora.${DOMAIN}`)
+      traefik.http.services.hundora.loadbalancer.server.port: "3000"
+    environment:
+      AUTH_MODE: oidc # only the admin; readers come in by a club's link
+      # Readers' passkeys are tied to this hostname: changing it makes every one of them useless.
+      PUBLIC_URL: https://hundora.${DOMAIN}
+      OIDC_ISSUER: ${OIDC_ISSUER}
+      OIDC_CLIENT_ID: ${HUNDORA_OIDC_CLIENT_ID}
+      OIDC_CLIENT_SECRET: ${HUNDORA_OIDC_CLIENT_SECRET}
+      SESSION_SECRET: ${HUNDORA_SESSION_SECRET}
+      # /demo gives each visitor a throwaway database in /data/demo/ (max 100, 2 h idle); never touches app.db.
+      DEMO_ENABLED: "true"
+
   # Swedish speech to text for Notis (services/transcribe). About 0.8 GB while it writes down a memo and next to
   # nothing in between. The limit makes it, and not another app, the one that stops if the memory runs out.
   transcribe:

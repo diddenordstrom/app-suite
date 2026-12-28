@@ -36,6 +36,14 @@ Sign-in comes from `@homelab/server-kit`, so a new app writes none of it:
 - `db/schema.ts`: `export const { users, sessions } = authTables();` (the same tables in every app).
 - `app.ts`: `const auth = createAuth(db, config, { users, sessions })`, then `api.route("/auth", auth.routes())`, and `auth.requireUser` (or `auth.currentUser(c)`) where routes need a user.
 
+### Passkeys
+
+For people who have no account, only a name and a link. See [docs/decisions/passkeys.md](docs/decisions/passkeys.md).
+
+1. `@simplewebauthn/server` and `@simplewebauthn/browser` in the app's dependencies; `db/schema.ts`: `export const { passkeys } = passkeyTables(owners)`, with the table the passkeys belong to.
+2. `app.ts`: `createPasskeys(db, config, { passkeys }, { name: "App" })`, and routes of the app's own around it: only the app knows who may save one and what being signed in means. Hundöra's `routes/passkeys.ts` is the example.
+3. Refuse them when `authMode === "demo"`, and settle the hostname before anybody saves one.
+
 ### Demo mode
 
 Each visitor at `<app>/demo` gets their own throwaway SQLite file. See [docs/decisions/demo-mode.md](docs/decisions/demo-mode.md).

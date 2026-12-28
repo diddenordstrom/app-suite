@@ -8,3 +8,4 @@ export { createOAuth, oauthTables, validRedirectUri, OAUTH_SCOPE, type OAuth } f
 export { foldLine, icalStamp, icalText } from "./ical";
 export { createMcp, type McpTool } from "./mcp";
 export { zip, zipStream, type ZipFile } from "./zip";
+export { createPasskeys, passkeyTables, type PasskeyConfig, type Passkeys } from "./passkeys";

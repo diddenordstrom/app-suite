@@ -4,14 +4,14 @@
 
 ## Recent activity
 
+- 2026-12-28 · decision · Passkeys for people without an account ([log/2026-12.md](log/2026-12.md))
+- 2026-12-28 · decision · Hundöra: a book club for friends ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Klapp: settled and being built ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · note · Röse: a dark mode for the backgrounds of a phone ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · note · Röse: constellations, with or without the sky around ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Klapp: a Secret Santa by link, drawn but not built ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · note · Röse: a palette and a text for each park ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · note · Röse: seven things left from the sweep ([log/2026-12.md](log/2026-12.md))
-- 2026-12-28 · note · Röse: a sweep for bugs before it is shared ([log/2026-12.md](log/2026-12.md))
-- 2026-12-28 · decision · Röse: the national parks as a checklist, in mixed palettes ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -129,6 +129,7 @@
 - [Fartlek weather add-on](decisions/fartlek-weather.md): Weather during each outdoor run from Open-Meteo, sampled every 10 minutes from start to finish; an opt-in add-on in Connections; what leaves the server and what is stored _(decision · accepted · 2026-12-10)_
 - [Fartlek Wrapped: the year as one scrolling timeline](decisions/fartlek-wrapped.md): A yearly look back built from data Fartlek already has, shown as one full-screen timeline where a route is drawn as you scroll and every swipe lands on the next card. Offered to everyone from a card on Home, 1 December to 15 January _(decision · open · 2026-12-18)_
 - [Brygga, the FIRE calculator: a login-free app that keeps everything in the browser](decisions/fire-calculator.md): Plan for moving the FIRE/bridge calculator (draft 4) into the suite: no server data, single/duo mode, ISK and pension tax in the simulation, build order _(decision · accepted · 2026-11-09)_
+- [Hundöra, a book club for friends](decisions/hundora.md): How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and what the first version leaves out _(decision · accepted · 2026-12-28)_
 - [Klapp, a Secret Santa by link](decisions/klapp.md): One person sets up a gift draw and everyone else opens a link of their own; no accounts, pairs that don't give to each other, wishes, who bought for whom, and how the draw is repaired when someone leaves or joins _(decision · accepted · 2026-12-28)_
 - [Kvitt: bjudningar, gäster och en grön zon](decisions/kvitt-bjudningar.md): How treats (bjudningar) stay out of the ledger, how an anonymous guest and a green zone work, the data and API changes, and build order _(decision · accepted · 2026-11-10)_
 - [Kvitt: an optional price on list items](decisions/kvitt-item-prices.md): Why a list item can carry a price per piece, how the total is counted from the quantity, and what was passed over _(decision · accepted · 2026-11-26)_
@@ -140,6 +141,7 @@
 - [Apps never answer 502 or 504 themselves](decisions/no-502-behind-cloudflare.md): Cloudflare replaces an origin 502/504 with its own HTML page, so upstream failures use 424 and the client tolerates non-JSON answers _(decision · accepted · 2026-12-04)_
 - [Notis: one heap of notes, sorted by date, tags, search and links](decisions/notis.md): Why Notis has no folders, one view for writing, speaking and editing, rules the user can see for tags and links, people to keep in touch with, speech to text in its own memory-limited container, Markdown and pictures, the MCP connection, and what is not built yet _(decision · accepted · 2026-12-25)_
 - [app-suite is open source under MIT, with the wiki included](decisions/open-source.md): Why the repo went public, what was scrubbed first (home coordinates, homelab services outside the suite), why docs/ stays in the repo, and what stays private _(decision · superseded · 2026-12-13)_
+- [Passkeys for people without an account](decisions/passkeys.md): server-kit saves and checks passkeys with SimpleWebAuthn for apps whose users only have a name and a link; what is required, how challenges are kept, and why the hostname can't change _(decision · accepted · 2026-12-28)_
 - [Pil, a manual dart scorer with shared statistics per group](decisions/pil-darts.md): Decisions behind the darts app: groups joined by code instead of login, tap-the-board input, X01 and Cricket rules, every dart stored and replayed, statistics for both games, training, ghost and tips _(decision · accepted · 2026-12-08)_
 - [Portfolio is a static app in the suite](decisions/portfolio-app.md): apps/portfolio presents the apps and links to <app>.didrik.dev and blog.didrik.dev; it shows the apps, not the source _(decision · accepted · 2026-12-01)_
 - [Strategy and business notes live in a private repo, not in docs/](decisions/private-notes.md): The public wiki keeps technical decisions that explain the code; strategy, money, hosting costs, beta plans, competitor comparisons and anything about people go to a separate private notes repo _(decision · accepted · 2026-12-14)_
