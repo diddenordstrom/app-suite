@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import type { BookBrief, Found, SearchResult } from "@/shared/api";
 import { api, useAction } from "../api";
 import { t } from "../i18n";
@@ -10,12 +10,22 @@ import { Cover, DrawnCover } from "../ui/Cover";
 const memory = { q: "", result: null as SearchResult | null };
 
 export function SearchPage() {
+  const navigate = useNavigate();
+  return (
+    <Screen className="gap-5 px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-8">
+      <h1 className="display text-[3.125rem]">{t("search.title")}</h1>
+      <BookSearch onPick={(id) => navigate(`/bok/${id}`)} />
+    </Screen>
+  );
+}
+
+/** Finds a book, adds it if it is new, and hands over its number. */
+export function BookSearch({ onPick }: { onPick: (id: number) => void }) {
   const [q, setQ] = useState(memory.q);
   const [result, setResult] = useState(memory.result);
   const [waiting, setWaiting] = useState(false);
   const [byHand, setByHand] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const navigate = useNavigate();
   const { run, busy, error } = useAction();
   const asked = q.trim();
 
@@ -35,13 +45,12 @@ export function SearchPage() {
 
   const add = (book: Found | { title: string; author: string }) => void run(async () => {
     const { id } = await api<{ id: number }>("POST", "/books", book);
-    navigate(`/bok/${id}`);
+    onPick(id);
   });
   const empty = result && !result.books.length && !result.found.length;
 
   return (
-    <Screen className="gap-5 px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-8">
-      <h1 className="display text-[3.125rem]">{t("search.title")}</h1>
+    <>
       <div className="tone-mist block-tone px-4 py-3">
         <label htmlFor="q" className="text-[0.9375rem] font-bold">{t("search.field")}</label>
         <input id="q" type="search" className="field min-h-10 [--field:1.5rem]" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" autoComplete="off" autoCorrect="off" />
@@ -52,20 +61,20 @@ export function SearchPage() {
         <ErrorLine>{failed ?? error}</ErrorLine>
         {!waiting && result && <>
           {empty && <p>{t("search.none")}</p>}
-          {result.books.length > 0 && <Hits title={t("search.here")}>{result.books.map((b) => <li key={b.id}><Link to={`/bok/${b.id}`} className={ROW}><Cover book={b} className="w-14" /><Words {...b} /></Link></li>)}</Hits>}
+          {result.books.length > 0 && <Hits title={t("search.here")}>{result.books.map((b) => <li key={b.id}><button type="button" onClick={() => onPick(b.id)} className={ROW}><Cover book={b} className="w-14" /><Words {...b} /></button></li>)}</Hits>}
           {result.found.length > 0 && <Hits title={t("search.found")}>{result.found.map((f) => (
             <li key={`${f.title}|${f.author}`}><button type="button" disabled={busy} onClick={() => add(f)} className={ROW}><FoundCover found={f} /><Words {...f} /></button></li>))}</Hits>}
           {result.partial && <p className="text-muted-foreground">{t("search.partial")}</p>}
         </>}
       </div>
       {byHand ? <ByHand title={asked} busy={busy} onAdd={add} /> : <button type="button" className="quiet self-center" onClick={() => setByHand(true)}>{t("search.byHand")}</button>}
-    </Screen>
+    </>
   );
 }
 
-const ROW = "grid w-full grid-cols-[56px_minmax(0,1fr)] items-center gap-4 border-b-2 border-border py-3 text-left disabled:opacity-60";
-const Hits = ({ title, children }: { title: string; children: ReactNode }) => <section><h2 className="subheading">{title}</h2><ul>{children}</ul></section>;
-const Words = ({ title, author, year }: Pick<BookBrief, "title" | "author" | "year">) => (
+export const ROW = "grid w-full grid-cols-[56px_minmax(0,1fr)] items-center gap-4 border-b-2 border-border py-3 text-left disabled:opacity-60";
+export const Hits = ({ title, children }: { title: string; children: ReactNode }) => <section><h2 className="subheading">{title}</h2><ul>{children}</ul></section>;
+export const Words = ({ title, author, year }: Pick<BookBrief, "title" | "author" | "year">) => (
   <span><b className="block text-lg leading-tight tracking-[-0.02em]">{title}</b><span className="text-muted-foreground">{author}{year ? `, ${year}` : ""}</span></span>
 );
 

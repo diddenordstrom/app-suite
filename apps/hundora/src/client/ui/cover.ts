@@ -64,8 +64,20 @@ const SPINES = [["var(--orange)", DARK], ["var(--pink)", DARK], ["var(--green)",
 /** Colour and size of a spine, for the shelf and the night table. */
 export function spine(title: string) {
   const h = hash(title);
-  const [ground, ink] = SPINES[h % SPINES.length];
+  const [ground, ink]: readonly [string, string] = SPINES[h % SPINES.length];
   return { ground, ink, width: 34 + ((h >>> 5) % 5) * 5, height: Math.min(200, Math.max(142 + ((h >>> 9) % 6) * 7, 40 + title.length * 8.2)) };
+}
+
+/** Spines side by side: a book that would have its neighbour's colour takes the next one. */
+export function spines(titles: string[]) {
+  let last = "";
+  return titles.map((title) => {
+    const s = spine(title);
+    let { ground, ink } = s;
+    if (ground === last) [ground, ink] = SPINES[(SPINES.findIndex(([g]) => g === ground) + 1 + (hash(title) % 3)) % SPINES.length];
+    last = ground;
+    return { title, ...s, ground, ink };
+  });
 }
 
 /** A size for a big heading that keeps a long title on a phone: from the length and the longest word. */

@@ -11,6 +11,8 @@ import { viewerMiddleware, type AppEnv } from "./viewer";
 import { accountRoutes } from "./routes/account";
 import { bookRoutes } from "./routes/books";
 import { clubRoutes } from "./routes/clubs";
+import { feedRoutes } from "./routes/feed";
+import { monthRoutes } from "./routes/month";
 import { readingRoutes } from "./routes/reading";
 
 /** A demo calls no catalogue: it only finds the books it came with. */
@@ -34,6 +36,8 @@ export function createApp(db: Db, config: Config, catalogue: Catalogue = config.
   api.route("/", accountRoutes(db, config, () => 0));
   api.route("/clubs", clubRoutes(db, config));
 
+  api.route("/clubs", monthRoutes(db));
+  api.route("/", feedRoutes(db));
   api.route("/books", bookRoutes(db, catalogue));
   api.route("/", readingRoutes(db));
 

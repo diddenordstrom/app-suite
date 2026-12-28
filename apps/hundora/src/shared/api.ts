@@ -129,3 +129,41 @@ export interface ShelfBook { book: BookBrief; status: Status; pos: number; ratin
 
 export const SLIP_MAX = 90;
 export const LINE_MAX = 120;
+
+
+export interface FeedItem {
+  /** "slip-12", "end-3-7": one of a kind in the feed. */
+  id: string;
+  by: Person;
+  book: BookBrief;
+  at: number;
+  what: "slip" | "finished" | "given_up";
+  /** For a slip: where, and the text once the reader has come there. */
+  pos: number | null;
+  folded: boolean;
+  text: string | null;
+  held: boolean;
+  /** How far the reader is, for "you are at chapter 6". */
+  mine: number;
+  rating: number | null;
+}
+export interface Feed {
+  people: number;
+  items: FeedItem[];
+  /** One book the friends and everybody see differently, or at least have rated both. */
+  truths: { book: BookBrief; friends: Average; all: Average } | null;
+}
+
+export interface Home {
+  picks: { club: { id: number; name: string }; pick: Pick | null; joined: boolean; next: { name: string; month: string; me: boolean } | null; meeting: Meeting | null }[];
+  /** What the reader and their friends are reading. */
+  night: { book: BookBrief; readers: number }[];
+  nightPeople: number;
+  /** The reader's own open books, last touched first. */
+  mine: { book: BookBrief; pos: number }[];
+  popular: { book: BookBrief; rating: number | null; readers: number }[];
+  verdicts: (Verdict & { book: BookBrief })[];
+}
+
+export const PLACARD_MAX = 60;
+export const WHY_MAX = 120;

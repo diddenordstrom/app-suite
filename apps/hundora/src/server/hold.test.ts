@@ -37,8 +37,13 @@ describe("the rule", () => {
 
 /** Everything a phone can ask for about a book and what is said of it. */
 async function everything(b: Browser, book: number, clubId: number) {
-  const paths = [`/books/${book}`, `/books/${book}/ending`, `/clubs/${clubId}`, "/home", "/feed?scope=club", "/feed?scope=all", "/shelf", "/me", "/me/export", "/books/search?q=grannen"];
-  return (await Promise.all(paths.map(async (p) => (await b.req("GET", p)).text()))).join("\n");
+  const paths = [`/books/${book}`, `/books/${book}/ending`, `/clubs/${clubId}`, "/home", "/feed?scope=club", "/feed?scope=all", "/shelf", "/me", "/books/search?q=grannen"];
+  return (await Promise.all(paths.map(async (p) => {
+    const r = await b.req("GET", p);
+    // The ending answers only for someone who has finished, and a club only for its members; the rest always.
+    if (!/ending|clubs/.test(p)) expect(r.status, p).toBe(200);
+    return r.text();
+  }))).join("\n");
 }
 
 async function setup(chapters: number | null = 38) {

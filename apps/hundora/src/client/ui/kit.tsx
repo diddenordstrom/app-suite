@@ -32,10 +32,11 @@ const FACES = ["var(--orange)", "var(--mint)", "var(--pink)", "var(--apricot)", 
 export const faceColor = (p: Person) => FACES[p.id % FACES.length];
 
 /** A drop with an initial, always the same colour for the same person. Beside a name, so hidden from screen readers. */
-export function Face({ person, size = 32, me = false }: { person: Person; size?: number; me?: boolean }) {
+export function Face({ person, size = 32, me = false, onPink = false }: { person: Person; size?: number; me?: boolean; onPink?: boolean }) {
+  const ground = onPink && faceColor(person) === "var(--pink)" ? "light-dark(#ffffff, #ffb5d0)" : faceColor(person);
   return (
     <span aria-hidden className="inline-flex shrink-0 items-center justify-center font-bold"
-      style={{ width: size, height: size, fontSize: me ? size * 0.38 : size * 0.46, borderRadius: "50% 50% 50% 0", background: me ? "var(--foreground)" : faceColor(person), color: me ? "var(--background)" : "var(--dark)" }}>
+      style={{ width: size, height: size, fontSize: me ? size * 0.38 : size * 0.46, borderRadius: "50% 50% 50% 0", background: me ? "var(--foreground)" : ground, color: me ? "var(--background)" : "var(--dark)" }}>
       {me ? t("club.you") : [...person.name][0]?.toUpperCase()}
     </span>
   );

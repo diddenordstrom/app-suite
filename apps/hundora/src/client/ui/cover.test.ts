@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawing, titleSize, wrapTitle } from "./cover";
+import { drawing, spines, titleSize, wrapTitle } from "./cover";
 
 describe("a drawn cover", () => {
   it("looks the same every time", () => {
@@ -12,6 +12,10 @@ describe("a drawn cover", () => {
       for (const l of lines) expect(l.length * size * 0.66, `${title}: ${l}`).toBeLessThanOrEqual(87);
       expect(lines.join("").replace(/[\s-]/g, "")).toBe(title.toUpperCase().replace(/[\s-]/g, ""));
     }
+  });
+  it("never puts two spines of one colour side by side", () => {
+    const row = spines(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "A", "A", "A"]);
+    row.slice(1).forEach((s, i) => expect(s.ground).not.toBe(row[i].ground));
   });
   it("makes room for long titles in headings", () => {
     expect(titleSize("Dune", 58)).toBe("3.625rem");
