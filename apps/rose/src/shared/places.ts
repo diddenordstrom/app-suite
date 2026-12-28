@@ -2,7 +2,7 @@ import type { Point } from "./draw";
 import type { GridInfo } from "./heights";
 import data from "./routes.json";
 
-export type PlaceId = "kebnekaise" | "kungsleden" | "galdhopiggen" | "stadjan" | "treparksmotet";
+export type PlaceId = "kebnekaise" | "kungsleden" | "galdhopiggen" | "stadjan" | "treparksmotet" | "sonfjallet";
 export type RouteId = keyof typeof data.routes;
 
 /** Kilometres, and metres up to the nearest fifty (checked against the heights in scene.test.ts). */
@@ -49,15 +49,21 @@ export const PLACES: readonly Place[] = [
   },
   {
     id: "stadjan", name: "Städjan", standard: 2,
-    routes: [{ id: "stadjan", slug: "nipfjallet", km: 6.6, climb: 250 }],
+    routes: [{ id: "stadjan", slug: "nipfjallet", km: 6.6, climb: 250 }, { id: "stadjan-lillnipen", slug: "lillnipen", km: 7.3, climb: 250 }],
     view: { x: 0, y: 150, scale: 205, soft: 70, calm: 45, levels: [780, 900, 1010], close: 2600, step: 30 },
-    words: "nipfjället idre dalarna sverige fjällen",
+    words: "nipfjället lillnipen idre dalarna sverige fjällen",
   },
   {
     id: "treparksmotet", name: "Treparksmötet", standard: 11,
     routes: [{ id: "treparksmotet", slug: "ritsem", km: 14.0, climb: 250 }],
     view: { x: 0, y: 100, scale: 385, soft: 170, calm: 90, levels: [830, 1230, 1640], close: 2300, step: 100 },
     words: "akka áhkká ritsem änonjálmme sarek padjelanta stora sjöfallet laponia gisuris kisuris padjelantaleden lappland nationalpark sverige fjällen",
+  },
+  {
+    id: "sonfjallet", name: "Sonfjället", standard: 28,
+    routes: [{ id: "sonfjallet", slug: "lillfjallet", km: 1.2, climb: 250 }],
+    view: { x: 0, y: 0, scale: 218, soft: 85, calm: 45, levels: [830, 1010, 1150], close: 1500, step: 40 },
+    words: "sånfjället lillfjället högfjället nyvallen härjedalen hede björn nationalpark sverige fjällen",
   },
 ];
 

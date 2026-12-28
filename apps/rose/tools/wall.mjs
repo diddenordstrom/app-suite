@@ -16,6 +16,7 @@ const PICTURES = {
   galdhopiggen: ["/galdhopiggen", "?motiv=splatter&farg=padda", whole, "all"],
   stadjan: ["/stadjan", "?farg=rav", whole, "all"],
   treparksmotet: ["/treparksmotet", "", whole, "all"],
+  sonfjallet: ["/sonfjallet", "?farg=padda", whole, "all"],
   farg: [...splatter(), { ...square, wide: 900, high: 900 }, "paint"],
   "farg-utter": [...splatter(), square, "lines"],
   "farg-isbjorn": [...splatter("isbjorn"), square, "lines"],
