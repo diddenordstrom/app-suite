@@ -65,7 +65,7 @@ const ARROWS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], 
 const STEP = 2;
 
 /** Where the clock of a phone will be, so that the empty space explains itself; it isn't in the picture. */
-const Clock = ({ on }: { on?: Mark }) => <span aria-hidden="true" style={{ color: inkOn(on?.fill && on.path[1] < 0 ? on.fill : PAPER) }} className="absolute inset-x-0 top-[8%] text-center text-[clamp(2rem,9cqh,5.5rem)] leading-none font-medium tracking-tight opacity-25">9:41</span>;
+const Clock = ({ on, paper }: { on?: Mark; paper: string }) => <span aria-hidden="true" style={{ color: inkOn(on?.fill && on.path[1] < 0 ? on.fill : paper) }} className="absolute inset-x-0 top-[8%] text-center text-[clamp(2rem,9cqh,5.5rem)] leading-none font-medium tracking-tight opacity-25">9:41</span>;
 
 export function Bench<T extends string>({ place, palette, painting, layers, written, busy, ready, failed, onAgain, fine: paintFine, make, size, terrain, notice, tall, left, right, tabs, tab, onTab, onMove, page = PAGE, sorry }: BenchProps<T>) {
   useTitle(place);
@@ -121,7 +121,7 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
     "aria-keyshortcuts": Object.keys(ARROWS).join(" "),
   };
   // On a phone the page lies on a taller screen, a bit down.
-  const phone = size.id === PHONE.id, frame = phone ? SCREEN : page, lies = phone ? { top: `${(downOf(page) / SCREEN.h) * 100}%`, height: `${(page.h / SCREEN.h) * 100}%` } : { top: 0, height: "100%" };
+  const night = !!palette.night, paperHex = palette.night?.paper ?? PAPER, phone = size.id === PHONE.id, frame = phone ? SCREEN : page, lies = phone ? { top: `${(downOf(page) / SCREEN.h) * 100}%`, height: `${(page.h / SCREEN.h) * 100}%` } : { top: 0, height: "100%" };
   /** The words on the print lead to where they are changed. */
   const editText = () => {
     onTab("text");
@@ -155,18 +155,18 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
         <div className={cn("@container-size flex min-h-0 flex-1 items-center justify-center p-4 lg:sticky lg:top-6 lg:h-[calc(100dvh-8.5rem)] lg:min-h-[36rem] lg:self-start lg:p-0", tall && "lg:h-[calc(100dvh-10rem)]")}>
           <div style={{ aspectRatio: `${frame.w} / ${frame.h}`, width: `min(100cqw, ${(frame.w / frame.h) * 100}cqh)` }} className="relative flex-none">
             {terrain && <div style={lies} className="absolute inset-x-0">{terrain}</div>}
-            <div ref={paper} role="img" data-painted={ready ? "yes" : "no"} aria-label={t("studio.preview", { place })} className={cn("absolute inset-0 overflow-hidden bg-[#fbf9f5]", lifted && "invisible", phone && "rounded-[9%/4.15%]", "shadow-[0_1px_2px_var(--shade),0_30px_70px_var(--shade)]")}>
+            <div ref={paper} style={{ background: paperHex }} role="img" data-painted={ready ? "yes" : "no"} aria-label={t("studio.preview", { place })} className={cn("absolute inset-0 overflow-hidden", lifted && "invisible", phone && "rounded-[9%/4.15%]", "shadow-[0_1px_2px_var(--shade),0_30px_70px_var(--shade)]")}>
               <div style={lies} className="absolute inset-x-0">
               <div className="absolute inset-0" style={pull ? { transform: `translate(${pull.x}px, ${pull.y}px)` } : undefined}>
-              {painting && <Paint painting={painting} className={cn("transition-opacity duration-300", busy && "opacity-60")} />}
+              {painting && <Paint painting={painting} night={night} className={cn("transition-opacity duration-300", busy && "opacity-60")} />}
               {layers.map((marks, i) => marks && marks.length > 0 && <Drawing key={i} marks={marks} page={page} />)}
               </div>
               {written && <Drawing marks={written} page={page} />}
               </div>
-              {phone && <Clock on={layers[0]?.[0]} />}
+              {phone && <Clock on={layers[0]?.[0]} paper={paperHex} />}
             </div>
-            {!painting && !failed && <p role="status" className="absolute inset-x-0 top-[38%] flex items-center justify-center gap-2.5 text-[#665a5c]"><Spinner />{t("studio.loading")}</p>}
-            {failed && <div role="alert" className="absolute inset-x-[12%] top-[32%] flex flex-col items-center gap-3 text-center text-[#2f272a]"><p>{sorry ?? t("studio.failed")}</p><button type="button" onClick={onAgain} className="min-h-11 rounded-[1.4rem_1.8rem_1.5rem_1.9rem] border-[1.5px] border-current px-5 font-semibold">{t("common.tryAgain")}</button></div>}
+            {!painting && !failed && <p role="status" className={cn("absolute inset-x-0 top-[38%] flex items-center justify-center gap-2.5", night ? "text-[#cfc6c0]" : "text-[#665a5c]")}><Spinner />{t("studio.loading")}</p>}
+            {failed && <div role="alert" className={cn("absolute inset-x-[12%] top-[32%] flex flex-col items-center gap-3 text-center", night ? "text-[#f3ece4]" : "text-[#2f272a]")}><p>{sorry ?? t("studio.failed")}</p><button type="button" onClick={onAgain} className="min-h-11 rounded-[1.4rem_1.8rem_1.5rem_1.9rem] border-[1.5px] border-current px-5 font-semibold">{t("common.tryAgain")}</button></div>}
             {/* It stays while the next is being painted, or the keyboard would lose its place. */}
             {painting && !failed && <button type="button" aria-disabled={!ready} {...drag} onClick={() => { if (moved.current) moved.current = false; else lift(); }} aria-label={t("studio.lift")} title={t("studio.lift")} className={cn("absolute inset-0 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring", onMove ? "cursor-grab touch-none active:cursor-grabbing" : "cursor-zoom-in")} />}
             {written && <div style={lies} className="pointer-events-none absolute inset-x-0"><button type="button" onClick={editText} aria-label={t("text.edit")} title={t("text.edit")} className="absolute inset-x-[7%] top-[84%] bottom-[4%] pointer-events-auto hidden cursor-text lg:block rounded-xl hover:outline-2 hover:outline-[#8a3f2c]/40 focus-visible:outline-2 focus-visible:outline-[#8a3f2c]" /></div>}
@@ -188,9 +188,9 @@ export function Bench<T extends string>({ place, palette, painting, layers, writ
         </div>
       </main>
       {lifted && painting && (
-        <Preview page={frame} from={hangs} label={t("studio.preview", { place })} onDown={putDown}>
+        <Preview page={frame} paper={night ? paperHex : undefined} from={hangs} label={t("studio.preview", { place })} onDown={putDown}>
           <div style={lies} className="absolute inset-x-0">
-            <Paint painting={fine ?? painting} />
+            <Paint painting={fine ?? painting} night={night} />
             {layers.map((marks, i) => marks && marks.length > 0 && <Drawing key={i} marks={marks} page={page} />)}
             {written && <Drawing marks={written} page={page} />}
           </div>

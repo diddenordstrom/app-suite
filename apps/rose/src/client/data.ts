@@ -30,6 +30,11 @@ export const loadCountry = () => once("country", async () => {
 });
 /** The stars that can be seen without a telescope, the brightest first. */
 export const loadStars = () => once("stars", async () => (await (await get("/places/stars.json")).json()) as Star[]);
+/** Those around a sign: a small one has fainter ones too, or its sky would be empty. */
+export const loadAround = () => once("stars-near", async () => {
+  const [all, near] = await Promise.all([loadStars(), get("/places/stars-near.json").then((r) => r.json() as Promise<Record<string, Star[]>>)]);
+  return (id: string): readonly Star[] => (near[id] ? [...all, ...near[id]] : all);
+});
 /** The same parks one by one. */
 export const loadAlone = () => once("alone", async () => {
   const parks = (await (await get("/places/nationalparker-alla.json")).json()) as Alone[];

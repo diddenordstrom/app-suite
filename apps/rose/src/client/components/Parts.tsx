@@ -125,6 +125,10 @@ export type SizeChoice = SizeId | typeof PHONE.id;
 export const SizePart = ({ value, onChange }: { value: SizeChoice; onChange: (s: SizeChoice) => void }) =>
   <Tray<SizeChoice> tight label={t("size.title")} value={value} onChange={onChange} options={[...SIZES.map((s) => ({ id: s.id, label: sizeName(s) })), { id: PHONE.id, label: t("size.phone") }]} />;
 
+/** For the light or the dark mode of a phone. */
+export const ModePart = ({ night, onChange }: { night: boolean; onChange: (night: boolean) => void }) =>
+  <Tray label={t("mode")} value={night ? "dark" : "light"} onChange={(v) => onChange(v === "dark")} options={[{ id: "light", label: t("mode.light") }, { id: "dark", label: t("mode.dark") }]} />;
+
 /** What to say when the words of a print would be too small to read, with the size to go up to. */
 export function SizeNote({ marks, size, onChange }: { marks: readonly Mark[]; size: { id: SizeId }; onChange: (s: SizeId) => void }) {
   const small = tooSmall(marks, size);

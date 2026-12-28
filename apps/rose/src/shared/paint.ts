@@ -120,7 +120,9 @@ function splatter(palette: Palette, seed: number): Coat[] {
       // Dried paint: more of it along the edge, uneven inside, and what is under shows through.
       const rim = 0.225 * Math.exp(-(inside * inside) / 0.08);
       const much = Math.min(1.08, Math.max(0, cover * (0.78 + 0.13 * at(cloud, x + cx, y + cy) + 0.066 * at(weave, x + wx, y + wy) + rim)));
-      for (let i = 0; i < 3; i++) c[i] *= Math.max(0, 1 - much * (1 - paint[i] / 255));
+      // On dark paper it has to cover what is under it, for there is no light to take away.
+      if (palette.night) for (let i = 0; i < 3; i++) c[i] += (paint[i] - c[i]) * Math.min(1, much * 0.92);
+      else for (let i = 0; i < 3; i++) c[i] *= Math.max(0, 1 - much * (1 - paint[i] / 255));
     };
   });
   return [run, ...coats];
@@ -223,10 +225,11 @@ function valueAt(f: Float32Array, page: Frame, x: number, y: number): number {
   return (f[k] * (1 - u) + f[k + 1] * u) * (1 - v) + (f[k + wide] * (1 - u) + f[k + wide + 1] * u) * v;
 }
 
-/** The painting on white, `perCm` dots to a centimetre on 50 × 70: red, green, blue and full cover for each dot. */
+/** The painting on white, or on the dark paper of a palette at night; `perCm` dots to a centimetre on 50 × 70: red, green, blue and full cover for each dot. */
 export function paint(order: Order, shape: Shape, perCm: number): Painting {
   const { page, edge, spots } = shape, splash = order.motif === "splatter", each = spots && order.each, coats = order.palette.bare || each ? [] : splash ? splatter(order.palette, order.seed) : height(order.view, shape, order.palette, order.seed, order.free);
-  const width = Math.round(page.w * perCm), high = Math.round(page.h * perCm), data = new Uint8ClampedArray(width * high * 4).fill(255), c = new Float64Array(3);
+  const width = Math.round(page.w * perCm), high = Math.round(page.h * perCm), data = new Uint8ClampedArray(width * high * 4).fill(255), c = new Float64Array(3), paper = order.palette.night ? rgb(order.palette.night.paper) : [255, 255, 255], [p0, p1, p2] = paper;
+  if (order.palette.night) for (let i = 0; i < data.length; i += 4) { data[i] = p0; data[i + 1] = p1; data[i + 2] = p2; }
   if (each && !splash) {
     // The coats of a palette are the same for every ground that has it.
     const made = new Map<Palette, Coat[]>();
@@ -236,7 +239,7 @@ export function paint(order: Order, shape: Shape, perCm: number): Painting {
       const own = made.get(palette) ?? height(order.view, shape, palette, order.seed, order.free), a = w / 2 + BESIDE, b = h / 2 + BESIDE;
       made.set(palette, own);
       for (let j = Math.max(0, Math.floor((my - b) * perCm)); j < Math.min(high, (my + b) * perCm); j++) for (let i = Math.max(0, Math.floor((mx - a) * perCm)); i < Math.min(width, (mx + a) * perCm); i++) {
-        c[0] = c[1] = c[2] = 255;
+        c[0] = p0; c[1] = p1; c[2] = p2;
         for (const coat of own) coat((i + 0.5) / perCm, (j + 0.5) / perCm, c);
         for (let q = 0; q < 3; q++) data[(j * width + i) * 4 + q] = c[q];
       }
@@ -251,9 +254,9 @@ export function paint(order: Order, shape: Shape, perCm: number): Painting {
       for (let j = Math.max(0, Math.floor((my - h / 2) * perCm)); j < Math.min(high, (my + h / 2) * perCm); j++) for (let i = Math.max(0, Math.floor((mx - w / 2) * perCm)); i < Math.min(width, (mx + w / 2) * perCm); i++) {
         const x = (i + 0.5) / perCm, y = (j + 0.5) / perCm, inside = clamp01(valueAt(edge, page, x, y) / 0.08 + 0.5), o = (j * width + i) * 4;
         if (!inside) continue;
-        c[0] = c[1] = c[2] = 255;
+        c[0] = p0; c[1] = p1; c[2] = p2;
         for (const coat of own) coat(24.5 + (x - mx) * k, 27 + (y - my) * k, c);
-        for (let q = 0; q < 3; q++) data[o + q] = 255 + (c[q] - 255) * inside;
+        for (let q = 0; q < 3; q++) data[o + q] = paper[q] + (c[q] - paper[q]) * inside;
       }
     });
     return { width, height: high, data };
@@ -265,7 +268,7 @@ export function paint(order: Order, shape: Shape, perCm: number): Painting {
     // Below the picture there are only words.
     if (y > page.foot) break;
     for (let i = 0; i < width; i++) {
-      c[0] = c[1] = c[2] = 255;
+      c[0] = p0; c[1] = p1; c[2] = p2;
       const x = (i + 0.5) / perCm, o = (j * width + i) * 4;
       if (lying) for (const coat of coats) coat(24.5 + (x - page.mid[0]) * 1.2, 27 + (y - page.mid[1]) * 1.2, c);
       else for (const coat of coats) coat(x, y, c);
@@ -277,12 +280,12 @@ export function paint(order: Order, shape: Shape, perCm: number): Painting {
   return { width, height: high, data };
 }
 
-/** Where the paint is so dark that ink wouldn't show, on squares of a fifth of a centimetre. */
+/** Where the paint is so dark that ink wouldn't show, on squares of a fifth of a centimetre. At night that is all but the summits, or the lines would change back and forth on the paint in the middle. */
 export interface Dark { width: number; height: number; is: Uint8Array<ArrayBuffer> }
 const DARK_PER_CM = 5;
 export function darkness(order: Order, shape: Shape): Dark {
-  const { width, height, data } = paint(order, shape, DARK_PER_CM), is = new Uint8Array(width * height);
-  for (let i = 0; i < is.length; i++) is[i] = data[i * 4] * 0.3 + data[i * 4 + 1] * 0.55 + data[i * 4 + 2] * 0.15 < 96 ? 1 : 0;
+  const { width, height, data } = paint(order, shape, DARK_PER_CM), is = new Uint8Array(width * height), most = order.palette.night ? 140 : 96;
+  for (let i = 0; i < is.length; i++) is[i] = data[i * 4] * 0.3 + data[i * 4 + 1] * 0.55 + data[i * 4 + 2] * 0.15 < most ? 1 : 0;
   return { width, height, is };
 }
 export function isDark(d: Dark, x: number, y: number): boolean {

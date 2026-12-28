@@ -6,7 +6,7 @@ import { dice, PIECE_LEVELS, type Dark, type Piece, type Pieces } from "./paint"
 import type { Palette } from "./palettes";
 import type { View } from "./places";
 import { ROWS, type Rows } from "./print";
-import { groundMarks, levels, onPage, type Level } from "./scene";
+import { groundMarks, linesOn, levels, onPage, type Level } from "./scene";
 import { textMark, textWidth, type Glyphs, type TextStyle } from "./text";
 
 /** A ring with points close enough that its corners stay when it is drawn softly, and that none is missed when something is to keep off it. */
@@ -26,9 +26,9 @@ export const MAP_LYING: Layout = { frame: { w: 70, h: 50, mid: [46.5, 24.3], foo
 export const PARKS_STANDARD = 22;
 
 /** The country as thin lines: its coast and borders, and its heights inside them. */
-export function countryMarks(grid: Grid, { frame, view }: Layout, palette: Palette, dark: Dark | null): Mark[] {
-  const outline = (grid.outline ?? []).map((r) => dense(onPage(view, r, frame.mid))), edge = edgeOf(outline, frame), strength = palette.bare ? 0.9 : 0.6;
-  return [...groundMarks(levels(grid, view, frame, frame.mid, view.step), palette.ink, (x, y) => edgeAt(edge, frame, x, y) * 12, dark, strength * 0.8), ...groundMarks(outline.map((points): Level => ({ points, closed: true, heavy: true })), palette.ink, () => 1, dark, strength, 0.022)];
+export function countryMarks(grid: Grid, { frame, view }: Layout, palette: Palette, painted: Dark | null): Mark[] {
+  const outline = (grid.outline ?? []).map((r) => dense(onPage(view, r, frame.mid))), edge = edgeOf(outline, frame), { ink, dark, strength, pen } = linesOn(palette, painted);
+  return [...groundMarks(levels(grid, view, frame, frame.mid, view.step), ink, (x, y) => edgeAt(edge, frame, x, y) * 12, dark, strength * 0.8, 0.032 * pen), ...groundMarks(outline.map((points): Level => ({ points, closed: true, heavy: true })), ink, () => 1, dark, strength, 0.022 * pen)];
 }
 
 /** The smallest that a park is drawn, as a dot, in centimetres from its middle. */
@@ -80,9 +80,9 @@ export function piecesOf(parks: readonly Alone[], grids: readonly Grid[], board:
 }
 export function boardMarks({ page, pieces }: Pieces, parks: readonly Alone[], palettes: readonly Palette[], painted: Dark | null): Mark[] {
   return pieces.flatMap(({ grid, at, scale }, i) => {
-    const palette = palettes[i], strength = palette.bare ? 0.9 : 0.6, dark = palette.bare ? null : painted, view: View = { ...VIEW, scale, calm: grid.cell * 1.2 }, outline = (grid.outline ?? []).map((r) => dense(onPage(view, r, at))), edge = edges(outline, page);
+    const { ink, dark, strength, pen } = linesOn(palettes[i], painted), view: View = { ...VIEW, scale, calm: grid.cell * 1.2 }, outline = (grid.outline ?? []).map((r) => dense(onPage(view, r, at))), edge = edges(outline, page);
     const lines = levels(grid, view, page, at, parks[i].step);
-    return [...groundMarks(lines, palette.ink, (x, y) => edge(x, y) * 14, dark, strength * 0.75, 0.017), ...groundMarks(outline.map((points): Level => ({ points, closed: true, heavy: true })), palette.ink, () => 1, dark, strength, 0.024)];
+    return [...groundMarks(lines, ink, (x, y) => edge(x, y) * 14, dark, strength * 0.75, 0.017 * pen), ...groundMarks(outline.map((points): Level => ({ points, closed: true, heavy: true })), ink, () => 1, dark, strength, 0.024 * pen)];
   });
 }
 /** The end of one piece, reckoned only where it is. */

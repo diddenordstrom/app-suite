@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { downOf, PHONE, SCREEN, SKY_PHONE } from "./phone";
 import { PAGE } from "./print";
-import { boardOf, placed, roomOf, SIGNS, sunSize } from "./sky";
+import { boardOf, placed, FIGURES, roomOf, SIGNS, sunSize } from "./sky";
 import type { Glyphs } from "./text";
 
 const glyphs = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../public/glyphs.json"), "utf8")) as Glyphs;
@@ -19,7 +19,7 @@ describe("the background of a phone", () => {
     expect(downOf(SKY_PHONE)).toBe(0);
   });
   it("keeps every sign below the clock and above the words", () => {
-    for (const s of SIGNS) for (const look of ["drawn", "sun"] as const) {
+    for (const s of [...FIGURES, ...SIGNS]) for (const look of ["drawn", "sun"] as const) {
       const ys = placed(s, SKY_PHONE.mid, roomOf(SKY_PHONE, look, "full")).stars.map((p) => p[1]);
       expect(Math.min(...ys) / SCREEN.h).toBeGreaterThan(CLOCK);
       expect(Math.max(...ys)).toBeLessThan(SKY_PHONE.title - 5);

@@ -3,16 +3,18 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { contrast } from "./palettes";
 import { pdfFile } from "./pdf";
-import { boardOf, EDGES_OF, groundFor, groundOf, GROUNDS, inkOn, keepOf, placed, roomOf, signMarks, SIGNS, SKY_LYING, SKY_STANDING, skyWords, sunSize, trailsOf, wash, type Look, type Star } from "./sky";
+import { boardOf, EDGES_OF, fieldOf, FIGURES, groundFor, groundOf, GROUNDS, inkOn, keepOf, placed, roomOf, signMarks, SIGNS, SKY_EDGES, SKY_LYING, SKY_STANDING, skyWords, STANDS_OUT, standsOut, sunSize, trailsOf, wash, type Look, type Star } from "./sky";
 import { tooSmall } from "./print";
 import type { Glyphs } from "./text";
 
-const read = (f: string) => JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../public", f), "utf8")) as unknown, glyphs = read("glyphs.json") as Glyphs, sky = read("places/stars.json") as Star[];
-const pages = [["standing", SKY_STANDING], ["lying", SKY_LYING]] as const, LOOKS = Object.keys(EDGES_OF) as Look[];
+const read = (f: string) => JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../public", f), "utf8")) as unknown, glyphs = read("glyphs.json") as Glyphs, sky = read("places/stars.json") as Star[], near = read("places/stars-near.json") as Record<string, Star[]>;
+const pages = [["standing", SKY_STANDING], ["lying", SKY_LYING]] as const, LOOKS = Object.keys(EDGES_OF) as Look[], EVERY = [...FIGURES, ...SIGNS];
 
-it("has the twelve signs, with stars that are in the sky and lines between them", () => {
+it("has the twelve signs and twelve others, with stars that are in the sky and lines between them", () => {
   expect(SIGNS).toHaveLength(12);
-  for (const s of SIGNS) {
+  expect(FIGURES).toHaveLength(12);
+  expect(new Set(EVERY.map((s) => s.id)).size).toBe(24);
+  for (const s of EVERY) {
     for (const [a, d] of s.stars) expect(sky.some(([x, y]) => Math.abs(((x - a + 540) % 360) - 180) < 0.1 && Math.abs(y - d) < 0.1), s.id).toBe(true);
     for (const way of s.lines) for (const i of way) expect(s.stars[i], s.id).toBeDefined();
   }
@@ -27,7 +29,7 @@ it("shows a sign as one sees it from the ground: north up and east to the left",
 
 describe.each(pages)("a sign on a page, %s", (_, page) => {
   it("stays inside its colour, clear of the words", () => {
-    for (const s of SIGNS) for (const look of LOOKS) for (const edge of EDGES_OF[look]) {
+    for (const s of EVERY) for (const look of LOOKS) for (const edge of EDGES_OF[look]) {
       const box = edge === "straight" ? page.straight : page.loose;
       for (const [x, y] of placed(s, page.mid, roomOf(page, look, edge)).stars) {
         expect(x).toBeGreaterThan(box.x0 + 2); expect(x).toBeLessThan(box.x1 - 2); expect(y).toBeGreaterThan(box.y0 + 2); expect(y).toBeLessThan(Math.min(box.y1, page.title - 3));
@@ -36,13 +38,13 @@ describe.each(pages)("a sign on a page, %s", (_, page) => {
     }
   });
   it("always has colour under every star, whatever the number", () => {
-    for (const s of SIGNS) for (const [edge, seed] of [["splatter", 3], ["splatter", 4821], ["faded", 9999]] as const) {
+    for (const s of EVERY) for (const [edge, seed] of [["splatter", 3], ["splatter", 4821], ["faded", 9999]] as const) {
       const at = placed(s, page.mid, page.less), { width, data } = wash({ hex: "#1f2c3d", edge, page, seed, perCm: 4, keep: keepOf(at) });
       for (const [x, y] of at.stars) expect(data[(Math.floor(y * 4) * width + Math.floor(x * 4)) * 4], `${s.id} ${edge} ${seed}`).toBeLessThan(110);
       // And none on the paper's own edge.
       for (let x = 0; x < width; x++) expect(data[x * 4]).toBe(255);
     }
-  });
+  }, 30_000);
   it("draws trails that keep off the words", () => {
     const at = placed(SIGNS[7], page.mid, page.full), marks = trailsOf(at, sky, page, "full", "#111111", "#ff0000");
     expect(marks.filter((m) => m.stroke === "#ff0000")).toHaveLength(SIGNS[7].stars.length);
@@ -50,9 +52,18 @@ describe.each(pages)("a sign on a page, %s", (_, page) => {
     for (const m of marks) expect(m.path[m.path.length - 1]).toBeLessThan(page.title - 4);
     expect(trailsOf(at, sky, page, "straight", "#111111", "#ff0000").every((m) => m.clip === page.straight)).toBe(true);
   });
+  it("has a sky around it that never outshines it, nor touches its lines or the words", () => {
+    const radius = (m: { path: number[] }) => { const xs = m.path.filter((_, k, p) => p[k - 1] === 0 || p[k - 1] === 2); return Math.max(...xs) - Math.min(...xs); };
+    for (const s of EVERY) for (const edge of SKY_EDGES) {
+      const at = placed(s, page.mid, roomOf(page, "drawn", edge)), field = fieldOf(at, [...sky, ...(near[s.id] ?? [])], page, edge, "#111111"), own = signMarks(standsOut(at), "#111111", "drawn", STANDS_OUT * 0.9).slice(1), box = edge === "straight" ? page.straight : { x0: 0, y0: 0, x1: page.w, y1: page.title - 5 };
+      expect(field.length, s.id).toBeGreaterThan(10);
+      expect(Math.max(...field.map(radius)), s.id).toBeLessThan(Math.min(...own.map(radius)));
+      for (const m of field) { expect(m.alpha).toBeLessThan(0.7); expect(m.path[1]).toBeGreaterThan(box.x0 + 1); expect(m.path[1]).toBeLessThan(box.x1 - 1); expect(m.path[2]).toBeLessThan(box.y1 - 0.3); }
+    }
+  });
   it("has room for all twelve and their names, and for words under them", () => {
-    for (const worded of [false, true]) {
-      const marks = boardOf(glyphs, page, "#000000", "drawn", (id) => id, worded), names = marks.filter((m) => m.letters);
+    for (const group of [SIGNS, FIGURES]) for (const worded of [false, true]) {
+      const marks = boardOf(glyphs, page, "#000000", "drawn", (id) => id, worded, group), names = marks.filter((m) => m.letters);
       expect(names).toHaveLength(12);
       for (const m of marks) for (let i = 0; i < m.path.length; i += m.path[i] === 2 ? 7 : m.path[i] === 3 ? 1 : 3) if (m.path[i] < 2) { expect(m.path[i + 1]).toBeGreaterThan(1.5); expect(m.path[i + 1]).toBeLessThan(page.w - 1.5); expect(m.path[i + 2]).toBeLessThan(worded ? page.title - 3 : page.h - 1.5); }
       expect(tooSmall(marks, { id: "21x30" })).toBeNull();

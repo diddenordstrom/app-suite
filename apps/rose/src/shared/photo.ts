@@ -62,10 +62,11 @@ export function mixed({ data }: Painting, palette: Palette): void {
 
 const smooth = (v: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export interface Work { sheet: Sheet; edge: Edge; /** Null for the photo's own colours. */ palette: Palette | null; seed: number; perCm: number }
+export interface Work { sheet: Sheet; edge: Edge; /** Null for the photo's own colours. */ palette: Palette | null; seed: number; perCm: number; /** What it lies on, when that isn't white. */ paper?: string }
 /** The whole page with the photo on it. `cut` is what fills its box, `perCm` dots to a centimetre. */
-export function develop(cut: Painting, { sheet, edge, palette, seed, perCm }: Work): Painting {
-  const { page } = sheet, box = boxOf(sheet, edge), width = Math.round(page.w * perCm), height = Math.round(page.h * perCm), data = new Uint8ClampedArray(width * height * 4).fill(255);
+export function develop(cut: Painting, { sheet, edge, palette, seed, perCm, paper = "#ffffff" }: Work): Painting {
+  const { page } = sheet, box = boxOf(sheet, edge), width = Math.round(page.w * perCm), height = Math.round(page.h * perCm), data = new Uint8ClampedArray(width * height * 4).fill(255), under = rgb(paper);
+  if (paper !== "#ffffff") for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) data[i + c] = under[c];
   if (palette) mixed(cut, palette);
   const left = Math.round(box.x * perCm), top = Math.round(box.y * perCm), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const cover = edge === "splatter" ? splatterCover(seed) : null, wide = box.w / 37, high = box.h / 44, shift = (seed * 7.3) % 50;
@@ -88,7 +89,7 @@ export function develop(cut: Painting, { sheet, edge, palette, seed, perCm }: Wo
         if (share <= 0) continue;
       }
     }
-    for (let c = 0; c < 3; c++) data[to + c] = 255 + (cut.data[from + c] + cloth - 255) * share;
+    for (let c = 0; c < 3; c++) data[to + c] = under[c] + (cut.data[from + c] + cloth - under[c]) * share;
   }
   return { width, height, data };
 }
