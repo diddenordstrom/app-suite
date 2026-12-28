@@ -84,9 +84,9 @@ const EDGES: Record<string, Edge> = { tonad: "faded", splatter: "splatter" };
 
 function PhotoStudio({ hung }: { hung: Hung | null }) {
   const name = hung ? t(`photo.${hung.id}`) : t("photo.nameless");
-  const { query, choose, number, format, size, phone, parts, sizesFor } = usePicks({ standardNote: t(hung ? "photo.standard" : "photo.standard.own"), first: hung?.size });
+  const { query, choose, number, format, size, phone, night, lit, parts, sizesFor } = usePicks({ standardNote: t(hung ? "photo.standard" : "photo.standard.own"), first: hung?.size });
   const lying = !phone && query.get("liggande") === "1", sheet = lying ? LYING : UPRIGHT, edge: Edge = EDGES[query.get("kant") ?? ""] ?? "straight", box = boxOf(sheet, edge);
-  const own = !oursOf(query.get("farg")) && !ownPalette(query.get("farg")), palette = paletteOf(query.get("farg"));
+  const own = !oursOf(query.get("farg")) && !ownPalette(query.get("farg")), day = paletteOf(query.get("farg")), palette = lit(day);
   const loaded = useLoaded(`photo-${hung?.id ?? "egen"}`, () => (hung ? fetchPhoto(hung.id) : Promise.resolve(ownPhoto()!))), again = loaded.again;
   // Another photo can be picked while this page is open.
   const photo = hung ? (loaded.state === "ready" ? loaded.value : null) : ownPhoto();
@@ -94,11 +94,11 @@ function PhotoStudio({ hung }: { hung: Hung | null }) {
   const [mx, my] = hung?.mid ?? [0.5, 0.5], x = num("x", mx), y = num("y", my), zoom = num("zoom", 1);
   const cut = useMemo(() => (photo ? cutOf(photo, box, { x, y, zoom }) : null), [photo, box, x, y, zoom]);
   const seed = number ?? hung?.standard ?? 9;
-  const work = (perCm: number): Work => ({ sheet, edge, palette: own ? null : palette, seed, perCm });
+  const work = (perCm: number): Work => ({ sheet, edge, palette: own ? null : day, seed, perCm, paper: palette.night?.paper });
 
   const glyphs = useLoaded("glyphs", loadGlyphs), [words, setWord, , ownWords] = useWords(`foto:${hung?.id ?? `egen:${ownMark()}`}`, hung ? name : "", hung ? t(`photo.${hung.id}.under`) : "");
   const [now, setNow] = useState<{ key: string; photo: ImageBitmap; painting: Painting; page: typeof sheet.page } | null>(null), [spilled, setSpilled] = useState(false);
-  const key = JSON.stringify([lying, edge, own ? null : palette.id, edge === "straight" ? 0 : seed, cut]);
+  const key = JSON.stringify([lying, edge, own ? null : palette.id, edge === "straight" ? 0 : seed, cut, night]);
   useEffect(() => {
     if (!photo || !cut) return;
     let here = true;
@@ -113,7 +113,7 @@ function PhotoStudio({ hung }: { hung: Hung | null }) {
   const paper = lying ? { ...size, w: size.h, h: size.w } : size, dots = size.dots / 50, soft = !phone && cut && sharpness(cut, box, sheet.page, paper.w) < SOFT;
   const make = async () => {
     const painting = await developed(photo!, cut!, work(dots)), title = words.title.trim() || name;
-    return makeFile(format, { marks: written!, painting, bare: false, size: paper, page: sheet.page, title, name: title });
+    return makeFile(format, { marks: written!, painting, bare: false, paper: palette.night?.paper, size: paper, page: sheet.page, title, name: title });
   };
   const goTo = useCallback((c: { x: number; y: number; zoom: number }) => choose({ x: c.x.toFixed(4), y: c.y.toFixed(4), zoom: c.zoom > 1.001 ? c.zoom.toFixed(3) : null }), [choose]);
   const move = (dx: number, dy: number) => {

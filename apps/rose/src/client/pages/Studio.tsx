@@ -18,7 +18,7 @@ function Studio({ place }: { place: Place }) {
   const [query] = useSearchParams(), led = query.get("led");
   // What is chosen here comes along to a print of several.
   const along = new URLSearchParams({ berg: `${place.id}${led ? `.${led}` : ""}` });
-  for (const k of ["farg", "motiv", "vag", "vagfarg", "toppar", "namn", "storlek", "format"]) { const v = query.get(k); if (v) along.set(k, v); }
+  for (const k of ["farg", "motiv", "vag", "vagfarg", "toppar", "namn", "storlek", "lage", "format"]) { const v = query.get(k); if (v) along.set(k, v); }
   const near = useLoaded(`${place.id}-near`, () => loadGrid(place.id, "near"));
   const ground = useMemo<Ground | null>(() => near.state === "ready" ? {
     id: place.id, name: place.name, under: "", view: place.view, grid: near.value, borders: bordersOf(place.id), standard: place.standard, peaks: place.peaks,

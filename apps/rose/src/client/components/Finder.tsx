@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { findPlaces, matches, PARKS_WORDS, plain, WALL, type Place } from "@/shared/places";
-import { SIGNS } from "@/shared/sky";
+import { FIGURES, SIGNS } from "@/shared/sky";
 import { factsOf } from "../format";
 import { t } from "../i18n";
 import { cn } from "../ui";
@@ -13,8 +13,8 @@ export const factsFor = (p: Place) => (p.routes.length > 1 ? t("wall.routes", { 
 /** What isn't a place, and its words to be found by. */
 const EXTRAS = [
   { to: "/nationalparker", name: t("parks.title"), facts: t("parks.facts"), words: PARKS_WORDS },
-  { to: "/stjarntecken", name: t("sky.title"), facts: t("sky.facts"), words: `stjärntecken stjärnbilder zodiaken stjärnor rymden himlen star signs zodiac ${t("sky.title")}` },
-  ...SIGNS.map((s) => ({ to: `/stjarntecken/${s.id}`, name: t(`sign.${s.id}`), facts: t(`sign.${s.id}.when`), words: `${t(`sign.${s.id}`)} ${s.brightest}` })),
+  { to: "/stjarnbilder", name: t("sky.title"), facts: t("sky.facts"), words: `stjärntecken stjärnbilder zodiaken stjärnor rymden himlen star signs zodiac ${t("sky.title")}` },
+  ...[...FIGURES, ...SIGNS].map((s) => ({ to: `/stjarnbilder/${s.id}`, name: t(`sign.${s.id}`), facts: t(`sign.${s.id}.when`), words: `${t(`sign.${s.id}`)} ${FIGURES.includes(s) ? t(`sign.${s.id}.when`) : ""} ${s.brightest} ${s.brightest === "Polaris" ? t("sky.polaris") : ""}` })),
 ];
 
 /** Search with the places right under it. `floating` is the one on the map, where the label is for screen readers only. */

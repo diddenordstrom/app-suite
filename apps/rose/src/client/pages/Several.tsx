@@ -3,9 +3,10 @@ import { bordersOf, PLACES, routePoints, WALL, type Place, type Route } from "@/
 import { isOurs, paletteOf, PALETTES, type Palette } from "@/shared/palettes";
 import type { Grid } from "@/shared/heights";
 import { nameMarks } from "@/shared/names";
+import { nightOf } from "@/shared/night";
 import type { Painting } from "@/shared/paint";
 import { LONGEST, PAGE } from "@/shared/print";
-import { borderMarks, fading, groundMarks, levels, MIDDLE, onPage, trailMarks, walk } from "@/shared/scene";
+import { borderMarks, fading, groundMarks, levels, linesOn, MIDDLE, onPage, trailMarks, walk } from "@/shared/scene";
 import { bolder, FEWEST, MOST, moved, namesUp, severalWords, sparser, spotsFor, together } from "@/shared/several";
 import { missing } from "@/shared/text";
 import { Bench, Panel, Part } from "../components/Bench";
@@ -43,9 +44,9 @@ const COUNTS = { 2: "several.2", 3: "several.3", 4: "several.4" } as const;
 const ring = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function Several() {
-  const { query, choose, motif, palette, number, way, trailOn, named, sami, format, size, parts, sizesFor } = usePicks({ standardNote: t("several.standard") });
+  const { query, choose, motif, day: palette, lit, number, way, trailOn, named, sami, format, size, parts, sizesFor } = usePicks({ standardNote: t("several.standard") });
   const list = query.get("berg"), walks = useMemo(() => walkedOf(list), [list]), keys = walks.map(keyOf);
-  const own = query.get("farger")?.split(",") ?? null, palettes = walks.map((_, i) => (own ? paletteOf(own[i] ?? null) : palette)), mixed = own !== null;
+  const own = query.get("farger")?.split(",") ?? null, palettes = walks.map((_, i) => (own ? paletteOf(own[i] ?? null) : palette)), mixed = own !== null, paper = lit(palettes[0]).night?.paper;
   const setWalks = (next: Walked[], colours: readonly Palette[] = palettes) => choose({ berg: next.map(keyOf).join(","), ...(mixed && { farger: colours.map((p) => p.id).join(",") }) });
 
   // The parts of a long trail, one after another, are that trail.
@@ -57,34 +58,34 @@ export function Several() {
   const [tab, setTab] = useState<Tab | "text">("walks");
 
   const glyphs = useLoaded("glyphs", loadGlyphs), ids = walks.map((w) => w.place.id), heights = useLoaded(ids.join(), () => Promise.all(ids.map((id) => loadGrid(id, "near"))));
-  const wishes = walks.map((w, i): Wish => ({ ground: w.place.id, view: w.place.view, motif, palette: palettes[i].id, seed: number === null ? w.place.standard : ((number + i * 2417 - 1) % 9999) + 1, free: number !== null }));
+  const wishes = walks.map((w, i): Wish => ({ ground: w.place.id, view: w.place.view, motif, palette: palettes[i].id, seed: number === null ? w.place.standard : ((number + i * 2417 - 1) % 9999) + 1, free: number !== null, night: paper }));
   /** All of them painted, `perCm` dots to a centimetre of the whole page. */
   const paintAll = async (grids: readonly Grid[], perCm: number) => {
     const spots = spotsFor(wishes.length), done = await Promise.all(wishes.map((w, i) => painted(w, grids[i], perCm * spots[i].s)));
-    return { done, whole: together(done.map(({ painting }, i) => ({ painting, spot: spots[i] })), perCm) };
+    return { done, whole: together(done.map(({ painting }, i) => ({ painting, spot: spots[i] })), perCm, paper) };
   };
   const [now, setNow] = useState<Now | null>(null), [spilled, setSpilled] = useState(false), key = JSON.stringify([keys, wishes]);
   useEffect(() => {
     if (heights.state !== "ready") return;
     let here = true;
     const grids = heights.value, soon = setTimeout(() => {
-      paintAll(grids, 20).then((made) => here && setNow({ key, walks, palettes, grids, ...made }), (e: unknown) => { console.error(e); if (here) setSpilled(true); });
+      paintAll(grids, 20).then((made) => here && setNow({ key, walks, palettes: palettes.map((p) => (paper ? nightOf(p, paper) : p)), grids, ...made }), (e: unknown) => { console.error(e); if (here) setSpilled(true); });
     }, 30);
     return () => { here = false; clearTimeout(soon); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` says all that is painted
   }, [key, heights.state]);
 
   const drawn = useMemo(() => now && now.walks.map(({ place, route }, i) => {
-    const spot = spotsFor(now.walks.length)[i], view = place.view, paint = now.palettes[i], { dark } = now.done[i], up = bolder(spot.s);
-    const lines = groundMarks(levels(now.grids[i], view, PAGE, MIDDLE, view.step * sparser(spot.s)), paint.ink, fading, paint.bare ? null : dark, paint.bare ? 0.9 : 0.6, 0.032 * up);
-    const borders = borderMarks(bordersOf(place.id).map((b) => onPage(view, b)), paint.ink, dark, up);
+    const spot = spotsFor(now.walks.length)[i], view = place.view, paint = now.palettes[i], { dark } = now.done[i], up = bolder(spot.s), by = linesOn(paint, dark);
+    const lines = groundMarks(levels(now.grids[i], view, PAGE, MIDDLE, view.step * sparser(spot.s)), by.ink, fading, by.dark, by.strength, 0.032 * up * by.pen);
+    const borders = borderMarks(bordersOf(place.id).map((b) => onPage(view, b)), by.ink, dark, up);
     return { ground: moved([...lines, ...borders], spot), gone: onPage(view, walk(now.grids[i], routePoints(route.id)).points), spot, up };
   }), [now]);
   const ground = useMemo(() => drawn?.flatMap((d) => d.ground) ?? null, [drawn]);
   const trails = now && drawn && drawn.flatMap((d, i) => moved(trailMarks(d.gone, way, trailOn(now.palettes[i]), now.palettes[i], now.done[i].dark, true, d.up), d.spot));
   const names = now && drawn && named && glyphs.state === "ready" ? drawn.flatMap((d, i) => {
     const { place } = now.walks[i], paint = now.palettes[i];
-    return moved(nameMarks(glyphs.value, place.peaks.map((p) => ({ name: (sami && p.sami) || p.name, at: onPage(place.view, [[p.x, p.y]])[0] })), paint.bare ? null : now.done[i].painting, paint, way === "none" ? [] : [d.gone], 4, namesUp(d.spot.s)), d.spot);
+    return moved(nameMarks(glyphs.value, place.peaks.map((p) => ({ name: (sami && p.sami) || p.name, at: onPage(place.view, [[p.x, p.y]])[0] })), paint.bare && !paint.night ? null : now.done[i].painting, paint, way === "none" ? [] : [d.gone], 4, namesUp(d.spot.s)), d.spot);
   }) : [];
   const same = !mixed || palettes.every((p) => p.id === palettes[0].id);
   const note = [number === null || palettes.every((p) => p.bare) ? "Röse" : t("note.several", { motif: t(`motif.${motif}`), number }), same && paletteName(palettes[0])].filter(Boolean).join(" · ");
@@ -94,7 +95,7 @@ export function Several() {
   const sizes = sizesFor([...names, ...(written ?? [])]);
   const make = async () => {
     const { whole } = await paintAll(now!.grids, size.dots / PAGE.w), name = words.title.trim() || title;
-    return makeFile(format, { marks: [...ground!, ...trails!, ...names, ...written!], painting: whole, bare: palettes.every((p) => p.bare), size, title: name, name: `${name} ${same ? paletteName(palettes[0]) : ""} ${number ?? ""}` });
+    return makeFile(format, { marks: [...ground!, ...trails!, ...names, ...written!], painting: whole, bare: palettes.every((p) => p.bare), paper, size, title: name, name: `${name} ${same ? paletteName(palettes[0]) : ""} ${number ?? ""}` });
   };
   const again = () => { if (spilled) location.reload(); if (glyphs.state === "failed") glyphs.again(); if (heights.state === "failed") heights.again(); };
 
@@ -147,7 +148,7 @@ export function Several() {
   const head = (said: string) => <h2 className="px-1 font-semibold">{said}</h2>, loadLand = () => loadGrid(ids[0], "far");
 
   return (
-    <Bench<Tab> place={walks.map((w) => w.place.name).join(", ")} palette={palettes[0]} painting={now?.whole ?? null} layers={[ground, trails, names]} written={written}
+    <Bench<Tab> place={walks.map((w) => w.place.name).join(", ")} palette={lit(palettes[0])} painting={now?.whole ?? null} layers={[ground, trails, names]} written={written}
       busy={busy} ready={ready} failed={glyphs.state === "failed" || heights.state === "failed" || spilled} onAgain={again}
       fine={() => paintAll(now!.grids, 34).then((p) => p.whole)} make={make} size={size} tall
       terrain={<Terrain id={ids[0]} view={walks[0].place.view} load={loadLand} />}

@@ -46,6 +46,12 @@ export function levels(grid: Grid, view: View, page: { w: number; h: number }, m
   return out;
 }
 
+/** What the lines of the ground are drawn with on a palette. At night they are a little stronger, for light lines on dark paint look thinner than dark ones on light. */
+export function linesOn(p: Palette, dark: Dark | null): { ink: string; dark: Dark | null; strength: number; pen: number } {
+  if (p.night) return { ink: p.night.pen, dark, strength: p.bare ? 1 : 0.85, pen: 1.16 };
+  return { ink: p.ink, dark: p.bare ? null : dark, strength: p.bare ? 0.9 : 0.6, pen: 1 };
+}
+
 const BANDS = 10;
 /** Levels as marks: `share` says how much of the ink is left at a point, and on dark paint the ink is light. */
 export function groundMarks(lines: readonly Level[], ink: string, share: (x: number, y: number) => number, dark: Dark | null, strength = 0.6, pen = 0.032): Mark[] {
@@ -90,9 +96,20 @@ export const onPage = (view: View, points: readonly Point[], [mx, my] = MIDDLE):
 export function trailMarks(points: readonly Point[], way: Way, colour: string, palette: Palette, dark: Dark | null, dot = true, big = 1): Mark[] {
   if (way === "none" || points.length < 2) return [];
   const [ex, ey] = points[points.length - 1];
+  // Black dashes would be lost on the darkest paint, so there they turn light; at night a whole line does too.
+  const black = colour === palette.ink || colour === COAL, tone = (x: number, y: number) => (black && dark && isDark(dark, x, y) ? ON_DARK : colour), last: Mark[] = dot ? [{ path: circle(ex, ey, 0.17 * big), fill: tone(ex, ey) }] : [];
+  if (way === "line" && black && palette.night) {
+    const parts: Mark[] = [];
+    for (let i = 0; i < points.length - 1;) {
+      const stroke = tone(...points[i]);
+      let j = i + 1;
+      while (j < points.length - 1 && tone(...points[j]) === stroke) j++;
+      parts.push({ path: polyline(points.slice(i, j + 1)), stroke, width: 0.12 * big });
+      i = j;
+    }
+    return [...parts, ...last];
+  }
   if (way === "line") return [{ path: polyline(points), stroke: colour, width: 0.12 * big }, ...(dot ? [{ path: circle(ex, ey, 0.17 * big), fill: colour }] : [])];
-  // Black dashes would be lost on the darkest paint, so there they turn light.
-  const black = colour === palette.ink || colour === COAL, tone = (x: number, y: number) => (black && dark && isDark(dark, x, y) ? ON_DARK : colour);
   const DASH = 0.19 * big, GAP = 0.33 * big, paths = new Map<string, Path>();
   let left = DASH, on = true, piece: Point[] = [points[0]];
   const end = () => {
@@ -121,7 +138,7 @@ export function trailMarks(points: readonly Point[], way: Way, colour: string, p
     piece.push([tx, ty]);
   }
   end();
-  return [...[...paths].map(([stroke, path]) => ({ path, stroke, width: 0.125 * big })), ...(dot ? [{ path: circle(ex, ey, 0.17 * big), fill: tone(ex, ey) }] : [])];
+  return [...[...paths].map(([stroke, path]) => ({ path, stroke, width: 0.125 * big })), ...last];
 }
 
 /** Borders as small dots, fainter towards the edges like the lines of the ground. */
