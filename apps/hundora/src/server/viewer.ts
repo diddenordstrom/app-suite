@@ -10,7 +10,7 @@ import { ApiError, randomToken } from "./http";
 import type { Person } from "../shared/api";
 
 export type Reader = typeof readers.$inferSelect;
-export type AppEnv = { Variables: { user: AuthUser | null; reader: Reader | null } };
+export type AppEnv = { Variables: { user: AuthUser | null; admin: boolean; reader: Reader | null } };
 
 const COOKIE = "reader";
 /** The longest a browser keeps a cookie. It is set again on every visit, so it only runs out for someone who is gone that long. */
@@ -29,13 +29,15 @@ export function createReader(db: Db, name: string, userId: number | null = null)
 
 /**
  * Who is asking: the reader of the Pocket ID user, else the one in the cookie. Someone who came by a club's link and
- * then signs in keeps their shelf: the reader in the cookie becomes the user's.
+ * then signs in keeps their shelf: the reader in the cookie becomes the user's. An account alone lets nobody in, since
+ * the suite's other apps have accounts for people who weren't invited here: only the admin gets a reader by signing in.
  */
 export function viewerMiddleware(db: Db, config: Config, auth: Auth) {
   return createMiddleware<AppEnv>(async (c, next) => {
     const user = await auth.currentUser(c);
     const token = await getSignedCookie(c, config.sessionSecret, COOKIE);
     const fromCookie = token ? db.select().from(readers).where(eq(readers.token, token)).get() ?? null : null;
+    const admin = user !== null && (await auth.isAdmin(c, user));
     let reader = fromCookie;
     if (user) {
       reader = db.select().from(readers).where(eq(readers.userId, user.id)).get() ?? null;
@@ -43,9 +45,10 @@ export function viewerMiddleware(db: Db, config: Config, auth: Auth) {
         db.update(readers).set({ userId: user.id }).where(and(eq(readers.id, fromCookie.id), isNull(readers.userId))).run();
         reader = { ...fromCookie, userId: user.id };
       }
-      reader ??= createReader(db, (user.name ?? "").trim().split(/\s+/)[0] || "Admin", user.id);
+      if (!reader && admin) reader = createReader(db, (user.name ?? "").trim().split(/\s+/)[0] || "Admin", user.id);
     }
     c.set("user", user);
+    c.set("admin", admin);
     c.set("reader", reader);
     await next();
   });
@@ -66,11 +69,11 @@ export function friendsOf(db: Db, readerId: number): Set<number> {
 }
 
 /**
- * Whether the reader sees what everyone says. In a club, or signed in as admin; someone who was removed from their only
+ * Whether the reader sees what everyone says: in a club, or signed in as admin. Someone who was removed from their only
  * club keeps their own shelf and nothing else, and can't start a club to get back in.
  */
-export const isInside = (db: Db, r: Reader) =>
-  r.userId !== null || !!db.select({ id: memberships.clubId }).from(memberships).where(eq(memberships.readerId, r.id)).get();
+export const isInside = (db: Db, r: Reader, admin: boolean) =>
+  admin || !!db.select({ id: memberships.clubId }).from(memberships).where(eq(memberships.readerId, r.id)).get();
 
 export const toPerson = (r: { id: number; name: string }): Person => ({ id: r.id, name: r.name });
 /** People by id, for the names beside what they wrote. */

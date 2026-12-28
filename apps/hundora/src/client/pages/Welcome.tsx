@@ -21,7 +21,7 @@ export function Welcome({ me }: { me: Me }) {
       <div className="flex items-center justify-between"><b className="text-[1.625rem] tracking-[-0.045em]">hundöra</b><Marks onGreen className="w-[65px]" /></div>
       <h1 className="display text-[3.625rem]">{t("welcome.title")}</h1>
       <p className="text-lg leading-snug">{t("welcome.text")}</p>
-      <p className="text-lg leading-snug font-bold">{t("welcome.needLink")}</p>
+      <p className="text-lg leading-snug font-bold">{t(me.signedIn ? "welcome.notAdmin" : "welcome.needLink")}</p>
       <div className="mt-auto flex flex-col gap-3 pt-6">
         <h2 className="subheading">{t("welcome.before")}</h2>
         {canUsePasskeys() && <button type="button" className="pill pill-pink" disabled={busy} onClick={() => void key.run(async () => { if (await enterWithPasskey()) { forgetAll(); await refresh(); } })}>{t(hasFaceId ? "keep.enterFace" : "keep.enterKey")}</button>}

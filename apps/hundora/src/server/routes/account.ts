@@ -25,7 +25,7 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
     const body: Me = {
       authMode: config.authMode, signedIn: c.get("user") !== null, me: r && toPerson(r),
       clubs: r ? clubsOf(db, r.id).map((k) => ({ id: k.id, name: k.name })) : [],
-      mayStartClub: !!r && isInside(db, r), passkeys: r ? countPasskeys(r.id) : 0,
+      mayStartClub: !!r && isInside(db, r, c.get("admin")), passkeys: r ? countPasskeys(r.id) : 0,
     };
     return c.json(body);
   });

@@ -22,9 +22,10 @@ export function MePage() {
         {data.clubs.map((c) => <Link key={c.id} to={`/klubb/${c.id}`} className="pill pill-line">{c.name}</Link>)}
         {data.mayStartClub ? <Link to="/ny-klubb" className="quiet">{t("club.new")}</Link> : <p>{t("welcome.outside")}</p>}
       </section>
+      {data.authMode !== "demo" && <>
       <section className="flex flex-col gap-3">
         <h2 className="heading">{t("me.find")}</h2>
-        {data.authMode !== "demo" && canUsePasskeys() && <Keys count={data.passkeys} />}
+        {canUsePasskeys() && <Keys count={data.passkeys} />}
         <SecretLink />
       </section>
       <section className="flex flex-col gap-3">
@@ -32,6 +33,7 @@ export function MePage() {
         <a href="/api/me/export" download="hundora.json" className="pill pill-line">{t("me.export")}</a>
         <Ask label={t("me.delete")} title={t("me.delete")} text={t("me.deleteText")} yes={t("me.deleteYes")} onYes={async () => { await api("DELETE", "/me"); forgetAll(); location.assign("/"); }} />
       </section>
+      </>}
       <section className="flex flex-col gap-4">
         <h2 className="heading">{t("me.app")}</h2>
         <NameForm name={me.name} />

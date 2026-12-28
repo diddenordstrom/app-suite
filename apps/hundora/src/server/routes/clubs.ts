@@ -16,7 +16,7 @@ export function clubOf(db: Db, c: Context<AppEnv>) {
   const m = db.select().from(memberships).where(and(eq(memberships.clubId, id), eq(memberships.readerId, reader.id))).get();
   const club = m && db.select().from(clubs).where(eq(clubs.id, id)).get();
   if (!club) throw notFound();
-  return { club, reader, host: m.host || reader.userId !== null };
+  return { club, reader, host: m.host || c.get("admin") };
 }
 
 export function clubRoutes(db: Db, config: Config) {
@@ -24,7 +24,7 @@ export function clubRoutes(db: Db, config: Config) {
 
   app.post("/", async (c) => {
     const r = me(c);
-    if (!isInside(db, r)) throw forbidden("only someone in a club can start one");
+    if (!isInside(db, r, c.get("admin"))) throw forbidden("only someone in a club can start one");
     const club = db.insert(clubs).values({
       name: str(await readBody(c), "name", 40), inviteCode: newInviteCode(), turnMonth: firstMonth(today()), createdAt: Date.now(),
     }).returning().get();
@@ -34,7 +34,7 @@ export function clubRoutes(db: Db, config: Config) {
 
   app.get("/:id", (c) => {
     const { club, reader } = clubOf(db, c);
-    return c.json(clubView(db, config, club, reader));
+    return c.json(clubView(db, config, club, reader, c.get("admin")));
   });
 
   app.patch("/:id", async (c) => {

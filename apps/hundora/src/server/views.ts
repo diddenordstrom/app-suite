@@ -38,7 +38,7 @@ export function nextMeeting(db: Db, clubId: number): Meeting | null {
   return { id: m.id, date: m.date, place: m.place, readTo: m.readTo, coming: [...peopleById(db, ids).values()] };
 }
 
-export function clubView(db: Db, config: Config, club: ClubRow, viewer: Reader): Club {
+export function clubView(db: Db, config: Config, club: ClubRow, viewer: Reader, admin: boolean): Club {
   const { turnMonth, members } = queueOf(db, club);
   const chosen = picksFrom(db, club.id, turnMonth);
   const turnBooks = briefs(db, [...chosen.values()].map((p) => p.bookId));
@@ -49,7 +49,7 @@ export function clubView(db: Db, config: Config, club: ClubRow, viewer: Reader):
   const full = pick?.book.chapters ?? 100;
   return {
     id: club.id, name: club.name, inviteUrl: `${config.publicUrl}/in/${club.inviteCode}`,
-    host: viewer.userId !== null || members.some((m) => m.id === viewer.id && m.host),
+    host: admin || members.some((m) => m.id === viewer.id && m.host),
     members: members.map(toPerson),
     pick,
     progress: pick ? members.map((m) => {

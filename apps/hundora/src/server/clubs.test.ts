@@ -1,8 +1,10 @@
+import { Hono } from "hono";
+import { setSignedCookie } from "hono/cookie";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { addMember } from "./clubs";
 import { createDb } from "./db";
-import { clubs } from "./db/schema";
+import { clubs, sessions, users } from "./db/schema";
 import { anon, browser, club, config } from "./testing";
 import { createReader } from "./viewer";
 import type { Club, Invite, Joined, Me } from "../shared/api";
@@ -67,6 +69,26 @@ describe("getting in", () => {
     expect(await b.get<Me>("/me")).toMatchObject({ me: { name: "Alex" }, signedIn: true, clubs: [{ name: "A" }] });
     // From now on signing in is enough, on any phone.
     expect((await browser(app).get<Me>("/me")).me?.name).toBe("Alex");
+  });
+
+  it("doesn't let an account in that isn't the admin's", async () => {
+    const db = createDb(":memory:");
+    const oidc = { ...config, authMode: "oidc" as const, oidc: { issuer: "https://i", clientId: "c", clientSecret: "" } };
+    const app = createApp(db, oidc);
+    db.insert(users).values({ sub: "x", name: "Fia Ek", createdAt: 1 }).run();
+    db.insert(sessions).values({ id: "sid", userId: 1, expiresAt: Date.now() + 60_000 }).run();
+    const sign = async (name: string, value: string) => {
+      const a = new Hono();
+      a.get("/", async (c) => { await setSignedCookie(c, name, value, oidc.sessionSecret); return c.text(""); });
+      return (await a.request("/")).headers.get("set-cookie")!.split(";")[0].split("=").slice(1).join("=");
+    };
+    const sid = await sign("sid", "sid");
+    const plain = browser(app, { sid, grp: await sign("grp", JSON.stringify({ sub: "x", groups: ["fartlek"] })) });
+    expect(await plain.get<Me>("/me")).toMatchObject({ signedIn: true, me: null, mayStartClub: false });
+    await plain.get("/feed?scope=all", 401);
+    await plain.post("/clubs", { name: "Min" }, 401);
+    const admin = browser(app, { sid, grp: await sign("grp", JSON.stringify({ sub: "x", groups: ["admin"] })) });
+    expect(await admin.get<Me>("/me")).toMatchObject({ me: { name: "Fia" }, mayStartClub: true });
   });
 });
 

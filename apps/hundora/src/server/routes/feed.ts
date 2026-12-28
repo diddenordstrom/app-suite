@@ -18,9 +18,9 @@ export function feedRoutes(db: Db) {
   const app = new Hono<AppEnv>();
 
   /** The people a scope is about, the reader included. */
-  const scopeOf = (reader: Reader, all: boolean) => {
+  const scopeOf = (reader: Reader, all: boolean, admin: boolean) => {
     const near = [reader.id, ...friendsOf(db, reader.id)];
-    return all && isInside(db, reader) ? db.select({ id: readers.id }).from(readers).all().map((r) => r.id) : near;
+    return all && isInside(db, reader, admin) ? db.select({ id: readers.id }).from(readers).all().map((r) => r.id) : near;
   };
   const placesOf = (readerId: number) => new Map(db.select().from(readings).where(eq(readings.readerId, readerId)).all().map((r) => [r.bookId, r]));
   const average = (rows: Row[]): Average => ({ rating: rows.reduce((a, r) => a + r.rating!, 0) / rows.length, count: rows.length });
@@ -28,8 +28,8 @@ export function feedRoutes(db: Db) {
   app.get("/feed", (c) => {
     const reader = me(c);
     const all = c.req.query("scope") === "all";
-    const people = scopeOf(reader, all);
-    const near = new Set(scopeOf(reader, false));
+    const people = scopeOf(reader, all, c.get("admin"));
+    const near = new Set(scopeOf(reader, false, false));
     const mine = placesOf(reader.id);
 
     const ends = db.select().from(readings).where(and(inArray(readings.readerId, people), isNotNull(readings.endedAt), or(eq(readings.status, "finished"), eq(readings.status, "given_up"))))
@@ -53,7 +53,7 @@ export function feedRoutes(db: Db) {
 
     // The latest book that friends have rated and somebody outside them too.
     let truths: Feed["truths"] = null;
-    if (isInside(db, reader)) {
+    if (isInside(db, reader, c.get("admin"))) {
       const rated = db.select().from(readings).where(isNotNull(readings.rating)).orderBy(desc(readings.updatedAt)).all();
       const id = rated.find((r) => near.has(r.readerId) && rated.some((o) => o.bookId === r.bookId && !near.has(o.readerId)))?.bookId;
       if (id !== undefined) {
@@ -66,8 +66,8 @@ export function feedRoutes(db: Db) {
 
   app.get("/home", (c) => {
     const reader = me(c);
-    const near = scopeOf(reader, false);
-    const everyone = scopeOf(reader, true);
+    const near = scopeOf(reader, false, false);
+    const everyone = scopeOf(reader, true, c.get("admin"));
     const mine = placesOf(reader.id);
     const month = today().slice(0, 7);
 

@@ -109,7 +109,7 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
     const reader = me(c);
     const book = bookOf(db, c);
     const friends = friendsOf(db, reader.id);
-    const inside = isInside(db, reader);
+    const inside = isInside(db, reader, c.get("admin"));
     const rows = db.select().from(readings).where(inside ? eq(readings.bookId, book.id) : inArray(readings.readerId, [reader.id])).all().filter((r) => r.bookId === book.id);
     const mine = rows.find((r) => r.readerId === reader.id);
     const at = reached(mine);
@@ -131,7 +131,7 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
           return { by: people.get(r.readerId)!, friend: ours(r), status: r.status as "finished" | "given_up", rating: r.rating, feel: r.feel as Feel | null, line: open ? r.line : null, lineHeld: !open && r.line !== null, at: r.endedAt ?? 0 };
         }),
       readers: rows.filter((r) => r.readerId !== reader.id && friends.has(r.readerId) && r.status !== "want").map((r) => ({ by: people.get(r.readerId)!, pos: r.pos, status: r.status })),
-      mayEdit: book.addedBy === reader.id || reader.userId !== null,
+      mayEdit: book.addedBy === reader.id || c.get("admin"),
     };
     return c.json(body);
   });
@@ -141,7 +141,7 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
     const book = bookOf(db, c);
     const b = await readBody(c);
     if (b.title !== undefined || b.author !== undefined) {
-      if (book.addedBy !== reader.id && reader.userId === null) throw forbidden();
+      if (book.addedBy !== reader.id && !c.get("admin")) throw forbidden();
       const title = b.title === undefined ? book.title : str(b, "title", 200);
       const author = b.author === undefined ? book.author : str(b, "author", 120);
       const key = bookKey(title, author);

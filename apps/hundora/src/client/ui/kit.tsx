@@ -1,10 +1,11 @@
 /** Hundöra's own pieces: folded corners, faces, bookmarks, the menu. */
 import { useState, type ReactNode } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { cn, Dialog } from "@homelab/ui";
+import { cn, DemoBanner, Dialog } from "@homelab/ui";
 import type { Person } from "@/shared/api";
 import { t, decimal } from "../i18n";
-import { useAction } from "../api";
+import { api, forgetAll, useAction } from "../api";
+import { useMe } from "../me";
 
 /** The folded corner. `under` is the colour of what lies behind, seen where the corner is gone. */
 export function Fold({ size, under = "var(--background)", fold = "var(--tone-fold)" }: { size: number; under?: string; fold?: string }) {
@@ -70,9 +71,18 @@ export function Back() {
   return <button type="button" aria-label={t("nav.back")} onClick={back} className="-ml-1.5 flex size-11 items-center"><BackIcon /></button>;
 }
 
+/** In a demo, above every page with a menu: that it is one, and the way out. */
+function Demo() {
+  const demo = useMe().data?.authMode === "demo";
+  if (!demo) return null;
+  const end = async () => { try { await api("POST", "/auth/logout"); } finally { forgetAll(); location.assign("/"); } };
+  return <div className="px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] [&>*]:mb-3"><DemoBanner onEnd={() => void end()} /></div>;
+}
+
 export function Screen({ children, className, menu = true }: { children: ReactNode; className?: string; menu?: boolean }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col overflow-x-clip bg-background text-foreground">
+      <Demo />
       <main tabIndex={-1} className={cn("flex flex-1 flex-col", className)}>{children}</main>
       {menu && <Menu />}
     </div>
