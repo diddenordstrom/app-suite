@@ -36,6 +36,14 @@ There are plenty of city maps for the wall. Röse does mountains and trails inst
 - **Borders where they are the point.** Treparksmötet is where three national parks meet, which a print of only ground and trail wouldn't show, so it has their borders as small dots. `BORDERS` in `tools/places.py` follows them out from the point; other places have none.
 - **The nearest known trail, not one's own track.** Routes come from OpenStreetMap. Uploading a track would be more exact, but is much more to build and to ask for.
 
+## The parks as a checklist
+
+One by one, the parks can have several palettes and say when one was there.
+
+- **Mixed palettes are dealt by chance** (`dealt` in `shared/parks.ts`): one picks which to use, and gets about as many of each with none beside or above its like. Dealing again gives another number, which stands in the address. Any park can be given a palette of its own in the list.
+- **When you went takes the place of the year and size** under the names. A park without a date gets a line to fill in with a pen, so the print works as a checklist on the wall as well as on the screen.
+- **Only those visited in colour** is a choice: the others are drawn with lines alone.
+
 ## On a phone
 
 Every print can also be the background of a phone: *Mobil* among the sizes, a JPG of 1440 × 3120, as tall as the tallest phones (others cut a little from it).
@@ -48,7 +56,7 @@ Every print can also be the background of a phone: *Mobil* among the sizes, a JP
 
 ## How it is used
 
-First a wall with ready-made prints, which says what this is without explaining, then the print in its own terrain, where it is changed. What is chosen stands in the address, so a print can be linked to. The words don't: they stay in the tab.
+First a wall with ready-made prints, which says what this is without explaining, then the print in its own terrain, where it is changed. What is chosen stands in the address, so a print can be linked to. The words don't: they stay in the tab, except the list of parks one has been to, which grows over the years and is kept in the browser. None of it is ever sent.
 
 The first page goes from the mountains and outwards: mountains and trails, several on one print, whole ranges, national parks, a place of one's own, photos, star signs, and last the backgrounds for a phone, which are made of all the others. How it works and the questions come after.
 

@@ -26,3 +26,13 @@ export function useRows() {
   useEffect(() => { try { sessionStorage.setItem(ROWS, JSON.stringify(rows)); } catch { /* as above */ } }, [rows]);
   return [rows, (k: string, v: string) => setRows((r) => ({ ...r, [k]: v }))] as const;
 }
+
+const VISITS = "rose:visits:1";
+/** When one was at each park, by its name. It is a list that grows over the years, so unlike the words it stays on the device; it never leaves the browser either. */
+export function useVisits() {
+  const [visits, setVisits] = useState<Record<string, string>>(() => {
+    try { return Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(VISITS) ?? "{}") as Record<string, unknown>).filter((r): r is [string, string] => typeof r[1] === "string")); } catch { return {}; }
+  });
+  useEffect(() => { try { localStorage.setItem(VISITS, JSON.stringify(visits)); } catch { /* as above */ } }, [visits]);
+  return [visits, (k: string, v: string) => setVisits((r) => ({ ...r, [k]: v }))] as const;
+}

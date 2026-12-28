@@ -2,7 +2,7 @@
 import { circle, polyline, type Mark, type Point } from "./draw";
 import { edgeAt, edgeOf, STANDING, type Frame } from "./edge";
 import { readGrid, type Grid, type GridInfo } from "./heights";
-import { PIECE_LEVELS, type Dark, type Piece, type Pieces } from "./paint";
+import { dice, PIECE_LEVELS, type Dark, type Piece, type Pieces } from "./paint";
 import type { Palette } from "./palettes";
 import type { View } from "./places";
 import { ROWS, type Rows } from "./print";
@@ -78,10 +78,9 @@ export function piecesOf(parks: readonly Alone[], grids: readonly Grid[], board:
     return { grid: grids[i], levels: p.levels, scale, at: [board.left + (column + 0.5) * board.wide, board.top + row * board.high + (board.high - 2.3) / 2] };
   }) };
 }
-export function boardMarks({ page, pieces }: Pieces, parks: readonly Alone[], palette: Palette, dark: Dark | null): Mark[] {
-  const strength = palette.bare ? 0.9 : 0.6;
+export function boardMarks({ page, pieces }: Pieces, parks: readonly Alone[], palettes: readonly Palette[], painted: Dark | null): Mark[] {
   return pieces.flatMap(({ grid, at, scale }, i) => {
-    const view: View = { ...VIEW, scale, calm: grid.cell * 1.2 }, outline = (grid.outline ?? []).map((r) => dense(onPage(view, r, at))), edge = edges(outline, page);
+    const palette = palettes[i], strength = palette.bare ? 0.9 : 0.6, dark = palette.bare ? null : painted, view: View = { ...VIEW, scale, calm: grid.cell * 1.2 }, outline = (grid.outline ?? []).map((r) => dense(onPage(view, r, at))), edge = edges(outline, page);
     const lines = levels(grid, view, page, at, parks[i].step);
     return [...groundMarks(lines, palette.ink, (x, y) => edge(x, y) * 14, dark, strength * 0.75, 0.017), ...groundMarks(outline.map((points): Level => ({ points, closed: true, heavy: true })), palette.ink, () => 1, dark, strength, 0.024)];
   });
@@ -94,13 +93,38 @@ function edges(rings: readonly Point[][], page: Frame) {
   const box = { w: Math.ceil(x1) + 1 - x0, h: Math.ceil(y1) + 1 - y0 }, f = edgeOf(rings.map((r) => r.map(([x, y]): Point => [x - x0, y - y0])), box);
   return (x: number, y: number) => (x < x0 || y < y0 || x > x0 + box.w || y > y0 + box.h ? -1 : edgeAt(f, box, x - x0, y - y0));
 }
-/** Their names in the middle under each, with the year they were founded and how large they are. */
-export function boardNames(glyphs: Glyphs, parks: readonly Alone[], pieces: Pieces, board: Board, palette: Palette, facts: (p: Alone) => string): Mark[] {
+/** A palette for each piece out of `from`: about as many of each, and none beside or above its like when there are enough to choose from. */
+export function dealt<T>({ pieces }: Pieces, from: readonly T[], seed: number): T[] {
+  const roll = dice(seed), out: T[] = [], used = from.map(() => 0);
+  pieces.forEach(({ at: [x, y] }) => {
+    const near = pieces.slice(0, out.length).map(({ at: [px, py] }, i) => ({ i, dx: Math.abs(px - x), dy: Math.abs(py - y) })).filter(({ dx, dy }) => dx < 9.5 && dy < 9.5);
+    // Beside or above is worst; one across a corner only matters among equals.
+    const cost = from.map((p, k) => near.reduce((sum, n) => sum + (out[n.i] === p ? (n.dx < 1 || n.dy < 1 ? 100 : 1.2) : 0), 0) + used[k] + roll() * 0.9), k = cost.indexOf(Math.min(...cost));
+    used[k]++;
+    out.push(from[k]);
+  });
+  return out;
+}
+/** Parks that nobody has been to, among those that have their colours: only lines. */
+export const unpainted = (palette: Palette): Palette => ({ ...palette, bare: true });
+
+const DATE: TextStyle = { size: 0.66, face: "italic" };
+/** Under the names: when one was there, or a line to write it on. */
+export function boardDates(glyphs: Glyphs, pieces: Pieces, board: Board, palette: Palette, dates: readonly string[]): Mark[] {
+  return pieces.pieces.map(({ at: [x, y] }, i): Mark => {
+    const text = dates[i]?.trim(), foot = y + (board.high - 2.3) / 2, room = board.wide - 0.8;
+    if (!text) return { path: polyline([[x - 1.7, foot + 1.72], [x + 1.7, foot + 1.72]]), stroke: palette.softInk, width: 0.022, alpha: 0.7 };
+    const wide = textWidth(glyphs, text, DATE);
+    return textMark(glyphs, text, { ...DATE, size: DATE.size * Math.min(1, room / wide), x: x - Math.min(wide, room) / 2, y: foot + 1.58, anchor: "start", fill: palette.ink });
+  });
+}
+/** Their names in the middle under each, with what `facts` says of it. */
+export function boardNames(glyphs: Glyphs, parks: readonly Alone[], pieces: Pieces, board: Board, palette: Palette, facts: ((p: Alone) => string) | null): Mark[] {
   return parks.flatMap((p, i) => {
     const [x, y] = pieces.pieces[i].at, foot = y + (board.high - 2.3) / 2, put = (text: string, style: TextStyle, down: number, fill: string) => {
       const wide = textWidth(glyphs, text, style), size = style.size * Math.min(1, (board.wide - 0.4) / wide);
       return textMark(glyphs, text, { ...style, size, x: x - Math.min(wide, board.wide - 0.4) / 2, y: foot + down, anchor: "start", fill });
     };
-    return [put(p.name, NAME, 0.72, palette.ink), put(facts(p), FACTS, 1.5, palette.softInk)];
+    return [put(p.name, NAME, 0.72, palette.ink), ...(facts ? [put(facts(p), FACTS, 1.5, palette.softInk)] : [])];
   });
 }

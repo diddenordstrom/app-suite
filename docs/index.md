@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-28 · decision · Röse: the national parks as a checklist, in mixed palettes ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: Humla, and Grävling instead of Tvättbjörn ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: a kit of backgrounds ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: prints as the background of a phone ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-28 · decision · Röse: star signs ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: say when the words are too small for the paper ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: all national parks, Sámi names and a palette of one's own ([log/2026-12.md](log/2026-12.md))
-- 2026-12-28 · decision · Röse: photos as prints ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
