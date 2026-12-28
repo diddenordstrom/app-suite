@@ -3,7 +3,7 @@ title: Röse, mountains and trails as painted prints
 summary: Decisions behind Röse: real terrain under paint that follows the heights or is splattered, one-offs that come from a number, painting in the browser with lines as vectors in the PDF, free downloads, and a newsletter with nothing but an address
 type: decision
 status: accepted
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Röse: painted prints of mountains and trails
@@ -69,6 +69,12 @@ A photo as a print (`/foto`): ours, which hang on the first page, or one of the 
 - **It warns when a photo has too few dots** for the size (under 100 to an inch). Ours start in the largest size they are sharp in.
 - **Ours are saved without anything about where, when or with what they were taken.** A new one is a file in `public/photos`, a row in `PHOTOS` and its names in `strings.ts`.
 
+## All national parks
+
+- **Sweden on one print** (`/nationalparker`), with every national park in its place. The country is painted by height and ends at its own borders; the largest parks have their true shape, and the small ones are dots, or they wouldn't be seen. There are 31 since Nämdöskärgården was opened in 2025.
+- **The names are there from the start,** since they are what one is after, and can be taken away. They stand in the same spots whatever is painted; a test checks that all have room.
+- **Its own page and data** (`shared/parks.ts`, `tools/parks.py`), not a place: it has no trail, and is drawn in SWEREF 99 TM so that Skåne and Lappland are to the same scale.
+
 ## Questions and answers
 
 At the foot of the first page. The first is whether the prints are made by AI. They are not: map data is simplified to lines, and an algorithm paints with set palettes, so no AI service is used for any print and none has to exist for the site to work. AI has helped with working out the algorithms and building the site, and the answer says so.
@@ -78,6 +84,17 @@ At the foot of the first page. The first is whether the prints are made by AI. T
 - **Yes or no, under the text, and no from the start.** A small triangle and the name, for the peaks one would look for; the places on the wall have a list of their own (`peaks` in `places.ts`, from OpenStreetMap), the most important first.
 - **Each name finds its own spot and colour** (`names.ts`). Of eight spots around the peak it takes the one with the most even paint, off the trail and off other names. It is light on dark paint and ink on light, with a glow in the paint's own colour that hides the lines behind it; the contrast is at least 5:1 in every palette, and a test holds it there. A name without room is left out.
 - **On places of one's own** the peaks are asked for only when somebody says yes, from Overpass with Nominatim when it is too busy, and not for whole ranges. Lesser tops right beside a higher one are left out.
+
+## Sámi names
+
+- **Kebnekaise or Giebmegáisi,** with one press beside the title. The neighbouring peaks follow along where OpenStreetMap has their Sámi name. Both Giebmegáisi and Giebnegáisi are in use; the first is the more common, and both are found by the search.
+- Only for a place that has its name in `shared/places.ts` (`sami`), so none is guessed.
+
+## A palette of one's own
+
+- **Five colours,** changed one by one or pasted all at once, as codes or as a link that has them in it. They are sorted from light to dark; of five or more the strongest becomes the trail. Fewer are blended into four paints, and the trail gets the one of ours that stands out the most.
+- **The colours are the palette's name in the address,** so it can be linked to and works wherever a palette does. The last one is kept on the device and nowhere else.
+- **Ink is worked out** from the darkest colour, and darkened until it can be read on white, whatever was chosen.
 
 ## Colour before picture
 
