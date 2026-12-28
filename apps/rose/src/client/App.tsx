@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, RouterProvider, ScrollRestoration, Outle
 import { Leave } from "./pages/Leave";
 import { Own } from "./pages/Own";
 import { Several } from "./pages/Several";
+import { Parks, PARKS } from "./pages/Parks";
 import { PhotoPage, Photos } from "./pages/Photo";
 import { StudioPage } from "./pages/Studio";
 import { Wall } from "./pages/Wall";
@@ -14,6 +15,7 @@ const router = createBrowserRouter([
       { path: "/avsluta/:token", element: <Leave /> },
       { path: "/egen", element: <Own /> },
       { path: "/flera", element: <Several /> },
+      { path: PARKS, element: <Parks /> },
       { path: "/foto", element: <Photos /> },
       { path: "/foto/:id", element: <PhotoPage /> },
       { path: "/:place", element: <StudioPage /> },

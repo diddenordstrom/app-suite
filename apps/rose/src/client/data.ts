@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { readGrid, type Grid } from "@/shared/heights";
+import { readGrid, type Grid, type GridInfo } from "@/shared/heights";
+import { readAlone, type Alone, type Country } from "@/shared/parks";
 import { grids, type PlaceId } from "@/shared/places";
 import type { Glyphs } from "@/shared/text";
 
@@ -20,12 +21,24 @@ async function get(url: string): Promise<Response> {
 }
 
 export const loadGlyphs = () => once("glyphs", async () => (await get("/glyphs.json")).json() as Promise<Glyphs>);
-export const loadGrid = (id: PlaceId, part: "near" | "far") => once(`${id}-${part}`, async (): Promise<Grid> => {
-  const packed = await (await get(`/places/${id}-${part}.bin.gz`)).arrayBuffer();
+export const loadGrid = (id: PlaceId, part: "near" | "far") => once(`${id}-${part}`, () => unpacked(`${id}-${part}`, grids(id)[part]));
+/** Sweden and its national parks. */
+export const loadCountry = () => once("country", async () => {
+  const country = (await (await get("/places/nationalparker.json")).json()) as Country;
+  return { ...country, heights: { ...(await unpacked("nationalparker", country.grid)), outline: country.outline } };
+});
+/** The same parks one by one. */
+export const loadAlone = () => once("alone", async () => {
+  const parks = (await (await get("/places/nationalparker-alla.json")).json()) as Alone[];
+  return { parks, grids: readAlone(parks, await bytes("nationalparker-alla")) };
+});
+const unpacked = async (file: string, info: GridInfo): Promise<Grid> => readGrid(info, await bytes(file));
+async function bytes(file: string): Promise<ArrayBuffer> {
+  const packed = await (await get(`/places/${file}.bin.gz`)).arrayBuffer();
   // Some servers say what .gz is, and then the browser has unpacked it already.
   const head = new Uint8Array(packed, 0, 2), zipped = head[0] === 0x1f && head[1] === 0x8b;
-  return readGrid(grids(id)[part], zipped ? await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : packed);
-});
+  return zipped ? new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : packed;
+}
 export const loadCoffee = () => once("config", async () => ((await (await get("/api/config")).json()) as { coffeeUrl: string | null }).coffeeUrl);
 
 export type Loaded<T> = { state: "loading" } | { state: "failed" } | { state: "ready"; value: T };

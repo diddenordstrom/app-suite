@@ -22,6 +22,6 @@ function Studio({ place }: { place: Place }) {
     tracks: place.routes.map((r) => ({ slug: r.slug, title: t(`route.${r.id}`), facts: factsOf(r), note: t(`route.${r.id}.note`), under: underOf(r), lines: [routePoints(r.id)] })),
   } : null, [near, place]);
   const land = useCallback(() => loadGrid(place.id, "far"), [place]);
-  return <Workshop ground={ground} name={place.name} keep={place.id} failed={near.state === "failed"} onAgain={near.again} land={land}
+  return <Workshop ground={ground} name={place.name} sami={place.sami} keep={place.id} failed={near.state === "failed"} onAgain={near.again} land={land}
     more={<Link to={`/flera?berg=${place.id}${led ? `.${led}` : ""}${colour ? `&farg=${colour}` : ""}`} className="inline-flex min-h-11 items-center self-start rounded-xl px-1 font-semibold underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-ring">{t("several.link")}</Link>} />;
 }

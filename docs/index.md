@@ -4,14 +4,14 @@
 
 ## Recent activity
 
+- 2026-12-28 · decision · Röse: say when the words are too small for the paper ([log/2026-12.md](log/2026-12.md))
+- 2026-12-28 · decision · Röse: all national parks, Sámi names and a palette of one's own ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: photos as prints ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: several walks in one print, all of Kungsleden, and questions and answers ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: names of the peaks, colour first, and an icon ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: PDF, JPG, TIFF or SVG ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Röse: places of one's own, and black and white ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · note · Röse: Sonfjället, and a way over Lillnipen ([log/2026-12.md](log/2026-12.md))
-- 2026-12-27 · note · Röse: Treparksmötet ([log/2026-12.md](log/2026-12.md))
-- 2026-12-27 · decision · Röse: mountains and trails as painted prints ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -145,7 +145,7 @@
 - [The status bar in the installed iOS app: trying black-translucent in Fartlek](decisions/pwa-status-bar.md): A solid strip under the status bar (PR #89) did not stop iOS blurring it; Fartlek tries the status bar style black-translucent, so the page draws the area itself; the other apps follow if it works on a phone _(decision · open · 2026-12-14)_
 - [Recept, a shared cookbook without an algorithm](decisions/recept.md): What households share and what is each one's own, how the menu goes by weeks and shopping by days, how categories and tags differ, how favourites and the turn of each dish work, how the dishes of a week go together (variety, what keeps shortest first, less waste), how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt _(decision · accepted · 2026-12-27)_
 - [Test the release, not only the code, before it reaches main](decisions/release-testing.md): Proposed CI gates now that Dependabot merges weekly and the apps have real users - image smoke test on PRs, checked deploys, E2E smoke per app, migrations against old data _(decision · open · 2026-11-11)_
-- [Röse, mountains and trails as painted prints](decisions/rose.md): Decisions behind Röse: real terrain under paint that follows the heights or is splattered, one-offs that come from a number, painting in the browser with lines as vectors in the PDF, free downloads, and a newsletter with nothing but an address _(decision · accepted · 2026-12-27)_
+- [Röse, mountains and trails as painted prints](decisions/rose.md): Decisions behind Röse: real terrain under paint that follows the heights or is splattered, one-offs that come from a number, painting in the browser with lines as vectors in the PDF, free downloads, and a newsletter with nothing but an address _(decision · accepted · 2026-12-28)_
 - [runplan plans in training blocks](decisions/runplan-training-blocks.md): Blocks replace phases; the plan is judged per block (the text editor it was written in was dropped on 2026-12-07); races are reminders with taper suggestions _(decision · accepted · 2026-12-07)_
 - [Skymning depth: soft cards and controls, big shadow only for floating things](decisions/skymning-depth.md): The suite look: soft depth, Geist + Newsreader, the dusk horizon in a few places, chart areas and paper grain _(decision · accepted · 2026-11-22)_
 - [Web Push is shared: server-kit sends, packages/ui subscribes](decisions/web-push.md): How every app can send notifications to the installed PWA (iOS home screen included): VAPID keys made on first use, one subscription per device, the app decides what and when _(decision · accepted · 2026-11-20)_

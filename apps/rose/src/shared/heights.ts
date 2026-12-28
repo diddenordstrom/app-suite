@@ -2,7 +2,7 @@ import type { Point } from "./draw";
 
 /** Heights in metres on squares, from south-west. Made by tools/places.py. */
 export interface GridInfo { west: number; south: number; cell: number; nx: number; ny: number }
-export interface Grid extends GridInfo { z: Float32Array }
+export interface Grid extends GridInfo { z: Float32Array; /** Where the ground ends, when the picture is of a whole country: rings, those inside another are holes. */ outline?: readonly (readonly Point[])[] }
 
 /** Undoes what tools/places.py did: a row's first height, then the steps, in decimetres. */
 export function readGrid(info: GridInfo, data: ArrayBuffer): Grid {

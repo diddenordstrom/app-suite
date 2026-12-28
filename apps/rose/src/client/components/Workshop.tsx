@@ -6,13 +6,14 @@ import { PAGE, wording } from "@/shared/print";
 import { borderMarks, fading, groundMarks, LAND, land, levels, MIDDLE, onPage, trailMarks, walk } from "@/shared/scene";
 import { Bench, Panel, Part } from "./Bench";
 import { Drawing } from "./Drawing";
-import { RoutePart, TextPart } from "./Parts";
+import { RoutePart, SamiPart, TextPart } from "./Parts";
 import { usePicks } from "./picks";
 import { loadGlyphs, useLoaded } from "../data";
 import { t } from "../i18n";
 import type { Wish } from "../paint.worker";
 import { painted, usePainting } from "../painting";
 import { makeFile } from "../files";
+import { paletteName, paletteNote } from "../format";
 import type { Ground, Track } from "../studio";
 import { useWords } from "../words";
 
@@ -37,6 +38,8 @@ export interface WorkshopProps {
   /** Said before the ground is there, and what the words are kept by; the same for every crop of a place. */
   name: string;
   keep: string;
+  /** Its Sámi name, when there is one to change to. */
+  sami?: string;
   failed: boolean;
   onAgain: () => void;
   land: () => Promise<Grid>;
@@ -55,10 +58,11 @@ export interface WorkshopProps {
   onMove?: (x: number, y: number) => void;
 }
 
-export function Workshop({ ground, name, keep, failed: lost, onAgain, land: loadLand, crop, notice, trailsNote, namesNote, more, standardNote, credit, onMove }: WorkshopProps) {
-  const { query, choose, motif, palette, number, way, trailOn, named, format, size, parts } = usePicks({ standardNote: standardNote ?? t("version.standard.note", { place: name }), namesNote });
+export function Workshop({ ground, name: swedish, sami, keep, failed: lost, onAgain, land: loadLand, crop, notice, trailsNote, namesNote, more, standardNote, credit, onMove }: WorkshopProps) {
+  const { query, choose, motif, palette, number, way, trailOn, named, sami: inSami, format, size, parts, sizesFor } = usePicks({ standardNote: standardNote ?? t("version.standard.note", { place: swedish }), namesNote });
+  const name = inSami && sami ? sami : swedish;
   const tracks = ground?.tracks ?? NO_TRACKS, track: Track | null = tracks.find((r) => r.slug === query.get("led")) ?? tracks[0] ?? null, colour = trailOn(palette);
-  const [words, setWord] = useWords(keep, name, way === "none" || !track ? (ground?.under ?? "") : track.under), [tab, setTab] = useState<Tab | "text">(crop ? "crop" : "colour");
+  const [words, setWord, resetWord] = useWords(keep, name, way === "none" || !track ? (ground?.under ?? "") : track.under), [tab, setTab] = useState<Tab | "text">(crop ? "crop" : "colour");
 
   const glyphs = useLoaded("glyphs", loadGlyphs), grid = ground?.grid ?? null, view = ground?.view ?? null;
   const wish: Wish | null = ground && { ground: ground.id, view: ground.view, motif, palette: palette.id, seed: number ?? ground.standard, free: number !== null };
@@ -68,14 +72,14 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
   const drawn = useMemo(() => (lines && now && ground && view ? [...groundMarks(lines, palette.ink, fading, palette.bare ? null : now.dark, palette.bare ? 0.9 : 0.6), ...borderMarks(ground.borders.map((b) => onPage(view, b)), palette.ink, now.dark)] : null), [lines, now, palette, ground, view]);
   const gone = useMemo(() => (track && grid && view ? track.lines.map((l) => onPage(view, l.length > 900 || l.length < 200 ? walk(grid, l).points : l)) : []), [track, grid, view]);
   const trails = useMemo(() => (now ? gone.flatMap((l) => trailMarks(l, way, colour, palette, now.dark, gone.length === 1 && !onMove)) : null), [gone, now, way, colour, palette, onMove]);
-  const names = useMemo(() => (named && now && view && ground?.peaks && glyphs.state === "ready" ? nameMarks(glyphs.value, ground.peaks.map((p) => ({ name: p.name, at: onPage(view, [[p.x, p.y]])[0] })), palette.bare ? null : now.painting, palette, way === "none" ? [] : gone) : []), [named, now, view, ground, glyphs, palette, way, gone]);
-  const note = palette.bare || number === null ? t("note.standard", { palette: t(`palette.${palette.id}`) }) : t("note.own", { motif: t(`motif.${motif}`), number, palette: t(`palette.${palette.id}`) });
+  const names = useMemo(() => (named && now && view && ground?.peaks && glyphs.state === "ready" ? nameMarks(glyphs.value, ground.peaks.map((p) => ({ name: (inSami && sami && p.sami) || p.name, at: onPage(view, [[p.x, p.y]])[0] })), palette.bare ? null : now.painting, palette, way === "none" ? [] : gone) : []), [named, now, view, ground, glyphs, palette, way, gone, inSami, sami]);
+  const note = palette.bare || number === null ? t("note.standard", { palette: paletteName(palette) }) : t("note.own", { motif: t(`motif.${motif}`), number, palette: paletteName(palette) });
   const written = useMemo(() => (glyphs.state === "ready" ? wording(glyphs.value, words, palette, note, credit) : null), [glyphs, words, palette, note, credit]);
   const sides = useMemo(() => (grid ? Object.fromEntries(tracks.filter((r) => r.note && r.lines.length === 1).map((r) => [r.slug, walk(grid, r.lines[0], 60)])) : {}), [grid, tracks]);
 
   const make = async () => {
     const { painting } = await painted(wish!, grid!, size.dots / PAGE.w), title = words.title.trim() || name;
-    return makeFile(format, { marks: [...drawn!, ...trails!, ...names, ...written!], painting, bare: !!palette.bare, size, title, name: `${title} ${t(`palette.${palette.id}`)} ${number ?? ""}` });
+    return makeFile(format, { marks: [...drawn!, ...trails!, ...names, ...written!], painting, bare: !!palette.bare, size, title, name: `${title} ${paletteName(palette)} ${number ?? ""}` });
   };
   const again = () => { if (spilled) location.reload(); if (glyphs.state === "failed") glyphs.again(); if (lost) onAgain(); };
 
@@ -86,6 +90,9 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
     {(way !== "none" || !tracks.length) && trailsNote}
     {more}
   </>;
+  // The name is the title, also when something else was written there before.
+  const called = sami && <SamiPart name={swedish} sami={sami} value={inSami} onChange={(on) => { resetWord("title"); choose({ namn: on ? "samiska" : null }); }} />;
+  const sizes = sizesFor([...names, ...(written ?? [])]);
   const text = (id: string) => <TextPart id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />;
   const head = (said: string) => <h2 className="px-1 font-semibold">{said}</h2>;
 
@@ -97,21 +104,21 @@ export function Workshop({ ground, name, keep, failed: lost, onAgain, land: load
       left={<>
         {crop && <Panel>{crop}</Panel>}
         <Panel><Part large title={crop ? t("own.trails") : tracks.length > 1 ? t("route.which") : t("route.one")}>{routes}</Part></Panel>
-        <Panel><Part large title={t("tab.text")}>{text("wide")}</Part><Part title={t("names")}>{parts.names}</Part></Panel>
+        <Panel><Part large title={t("tab.text")}>{called}{text("wide")}</Part><Part title={t("names")}>{parts.names}</Part></Panel>
       </>}
       right={<>
         <Part title={t("palette")}>{parts.colours}{bare}</Part>
         {!palette.bare && <><Part title={t("tab.motif")}>{parts.motif}</Part><Part title={t("version")}>{parts.version}</Part></>}
-        <Part title={t("size.title")}>{parts.sizes}</Part>
+        <Part title={t("size.title")}>{sizes}</Part>
         <Part title={t("format.title")}>{parts.formats}</Part>
       </>}
       tab={tab} onTab={setTab} tabs={[
         ...(crop ? [{ id: "crop" as const, label: t("tab.crop"), body: <>{crop}{notice && <p className="px-1 text-[0.95rem] leading-snug">{notice}</p>}</> }] : []),
-        { id: "colour", label: t("tab.colour"), body: <>{parts.colours}<p className="text-center text-muted-foreground">{palette.bare ? t("palette.bare") : t(`palette.${palette.id}.note`)}</p></> },
+        { id: "colour", label: t("tab.colour"), body: <>{parts.colours}<p className="text-center text-muted-foreground">{palette.bare ? t("palette.bare") : paletteNote(palette)}</p></> },
         ...(palette.bare ? [] : [{ id: "motif" as const, label: t("tab.motif"), body: <>{parts.motif}{parts.version}</> }]),
         { id: "route", label: t("tab.route"), body: routes },
-        { id: "text", label: t("tab.text"), body: <>{head(t("names"))}{parts.names}{text("small")}</> },
-        { id: "size", label: t("tab.size"), body: <>{head(t("size.title"))}{parts.sizes}{head(t("format.title"))}{parts.formats}</> },
+        { id: "text", label: t("tab.text"), body: <>{called}{head(t("names"))}{parts.names}{text("small")}</> },
+        { id: "size", label: t("tab.size"), body: <>{head(t("size.title"))}{sizes}{head(t("format.title"))}{parts.formats}</> },
       ]} />
   );
 }

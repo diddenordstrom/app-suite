@@ -14,7 +14,7 @@ export function useWords(id: string, title: string, under: string) {
   const [own, setOwn] = useState(() => read(id));
   useEffect(() => { try { sessionStorage.setItem(key(id), JSON.stringify(own)); } catch { /* no storage: they last as long as the page */ } }, [id, own]);
   const words = useMemo<Words>(() => ({ title, under, own: "", ...own }), [title, under, own]);
-  return [words, (k: keyof Words, v: string) => setOwn((w) => ({ ...w, [k]: v }))] as const;
+  return [words, (k: keyof Words, v: string) => setOwn((w) => ({ ...w, [k]: v })), /** Back to what it says by itself. */ (k: keyof Words) => setOwn((w) => Object.fromEntries(Object.entries(w).filter(([o]) => o !== k)))] as const;
 }
 
 const ROWS = "rose:rows:1";

@@ -1,17 +1,18 @@
 /** The choices for a print; the same ones on a wide screen's panels and under a phone's tabs. */
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Mark } from "@/shared/draw";
 import { FORMATS, type Format } from "@/shared/files";
 import type { Motif } from "@/shared/paint";
-import { PALETTES, TRAILS, type Palette, type PaletteId, type Way } from "@/shared/palettes";
+import { arranged, coloursIn, isOurs, ownPalette, PALETTES, paletteOf, TRAILS, type Palette, type Way } from "@/shared/palettes";
 import type { Track } from "../studio";
-import { LONGEST, SIZES, type SizeId, type Words } from "@/shared/print";
+import { LONGEST, SIZES, tooSmall, type SizeId, type Words } from "@/shared/print";
 import type { Walk } from "@/shared/scene";
 import { missing, type Glyphs } from "@/shared/text";
 import { sizeName } from "../format";
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
 import { cn } from "../ui";
 import { Dabs } from "./Dabs";
-import { LockIcon, UndoIcon, UnlockIcon } from "./icons";
+import { LockIcon, PlusIcon, UndoIcon, UnlockIcon } from "./icons";
 
 const ring = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const note = "px-1 text-[0.95rem] leading-snug text-muted-foreground";
@@ -47,8 +48,43 @@ export function VersionPart({ note: said, number, locked, before, onNumber, onNe
   </>;
 }
 
-export function PalettePart({ value, onChange }: { value: PaletteId; onChange: (p: PaletteId) => void }) {
+const KEPT = "rose:palette:1";
+/** The palette of one's own that was made last, on this device. */
+export const keptPalette = () => { try { return ownPalette(localStorage.getItem(KEPT)); } catch { return null; } };
+const keep = (id: string) => { try { localStorage.setItem(KEPT, id); } catch { /* no storage: it is in the address */ } };
+
+const SPOTS = ["1", "2", "3", "4", "trail"] as const;
+/** The five colours of a palette of one's own, to change one by one or paste all at once. */
+function OwnColours({ id, onChange }: { id: string; onChange: (id: string) => void }) {
+  // A finger on a colour wheel says many colours a second; only where it stays goes to the print.
+  const [now, setNow] = useState(id), [pasted, setPasted] = useState(""), soon = useRef(0), colours = now.split("-").map((c) => `#${c}`), found = coloursIn(pasted);
+  useEffect(() => setNow(id), [id]);
+  useEffect(() => () => clearTimeout(soon.current), []);
+  const put = (next: string) => { setNow(next); clearTimeout(soon.current); soon.current = window.setTimeout(() => onChange(next), 200); };
+  const paste = (text: string) => { setPasted(text); const next = arranged(coloursIn(text)); if (next) put(next); };
   return (
+    <div className="flex flex-col gap-2.5">
+      <div role="group" aria-label={t("palette.own")} className="grid grid-cols-5 gap-1.5">
+        {SPOTS.map((k, i) => (
+          <label key={k} className="flex min-w-0 flex-col items-center gap-1 text-[0.85rem] leading-tight">
+            <input type="color" value={colours[i]} onChange={(e) => put(colours.map((c, n) => (n === i ? e.target.value : c).slice(1)).join("-"))} className={cn("swatch h-11 w-full cursor-pointer rounded-[1rem_1.3rem_1.1rem_1.4rem]", ring)} />
+            <span className="truncate">{t(`palette.own.${k}`)}</span>
+          </label>
+        ))}
+      </div>
+      <label className="px-1 text-[0.95rem]"><span className="mb-1 block font-semibold">{t("palette.paste")}</span>
+        <input value={pasted} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="#e2d5c9, #9c8482, #4d3d40" onChange={(e) => paste(e.target.value)} className="h-11 w-full rounded-[1rem_1.2rem_1rem_1.3rem] border-[1.5px] border-edge bg-card px-3.5 text-base outline-none placeholder:text-muted-foreground focus:border-ring focus:shadow-[0_0_0_1px_var(--ring)]" />
+      </label>
+      <p role="status" className={note}>{!pasted.trim() ? t("palette.paste.note") : found.length < 2 ? t("palette.paste.few") : t("palette.paste.found", { count: found.length })}</p>
+    </div>
+  );
+}
+
+export function PalettePart({ value, onChange }: { value: string; onChange: (p: string) => void }) {
+  const own = !isOurs(value), mine = own ? paletteOf(value) : keptPalette(), change = (id: string) => { keep(id); onChange(id); };
+  // One of one's own begins with the colours that are there.
+  const start = () => { const { paints, trail } = paletteOf(value); return [...paints, trail].map((c) => c.slice(1)).join("-"); };
+  return <>
     <div role="group" aria-label={t("palette")} className="grid grid-cols-[1fr_1.1fr_1fr_0.9fr_1.5fr] gap-0.5">
       {PALETTES.map((p) => (
         <button key={p.id} type="button" aria-pressed={p.id === value} title={t(`palette.${p.id}.note`)} onClick={() => onChange(p.id)} className={cn("flex min-h-11 flex-col items-center gap-1.5 rounded-[1.2rem_1.5rem_1.3rem_1.6rem] px-0.5 pt-2.5 pb-2 text-[0.88rem] leading-none tracking-tight", ring, p.id === value ? "bg-muted font-semibold shadow-[inset_0_0_0_2px_var(--primary)]" : "hover:bg-muted")}>
@@ -56,17 +92,20 @@ export function PalettePart({ value, onChange }: { value: PaletteId; onChange: (
         </button>
       ))}
     </div>
-  );
+    <button type="button" aria-pressed={own} onClick={() => { if (!own) change(mine?.id ?? start()); }} className={cn("flex min-h-11 items-center gap-2.5 rounded-[1.2rem_1.5rem_1.3rem_1.6rem] px-3 py-1.5 text-left", ring, own ? "bg-muted font-semibold shadow-[inset_0_0_0_2px_var(--primary)]" : "hover:bg-muted")}>
+      {mine ? <Dabs palette={mine} className="h-7 w-10 shrink-0" /> : <PlusIcon className="mx-2 size-6 shrink-0" />}{t(mine ? "palette.own" : "palette.own.make")}
+    </button>
+    {own && <OwnColours id={value} onChange={change} />}
+  </>;
 }
 
-export function WayPart({ way, colour, palette, onWay, onColour }: { way: Way; colour: string | null; palette: Palette; onWay: (w: Way) => void; onColour: (id: string | null) => void }) {
+/** The colour of the route, or of what else stands out. */
+export function TrailPart({ label, colour, palette, onColour }: { label: string; colour: string | null; palette: Palette; onColour: (id: string | null) => void }) {
   const colours = [{ id: null, hex: palette.trail, label: t("trail.own") }, ...TRAILS.filter((c) => c.hex !== palette.trail).map((c) => ({ id: c.id as string, hex: c.hex as string, label: t(`trail.${c.id}`) }))];
   // A colour that is the palette's own already stands first.
   const chosen = colours.find((c) => c.id === colour) ?? colours[0];
-  return <>
-    <Tray label={t("way")} value={way} onChange={onWay} options={(["line", "dashed", "none"] as const).map((id) => ({ id, label: t(`way.${id}`) }))} />
-    {way !== "none" && (
-      <div role="group" aria-label={t("trail")} className="flex items-center">
+  return (
+      <div role="group" aria-label={label} className="flex items-center">
         {colours.map((c) => (
           <button key={c.id ?? "own"} type="button" aria-pressed={c === chosen} aria-label={c.label} title={c.label} onClick={() => onColour(c.id)} className={cn("inline-flex size-11 items-center justify-center rounded-full", ring)}>
             <span style={{ background: c.hex }} className={cn("block size-6 rounded-[46%_54%_52%_48%/55%_47%_53%_45%] transition-shadow", c === chosen ? "shadow-[0_0_0_3px_var(--card),0_0_0_5px_var(--foreground)]" : "shadow-[0_0_0_1px_var(--border)]")} />
@@ -74,12 +113,28 @@ export function WayPart({ way, colour, palette, onWay, onColour }: { way: Way; c
         ))}
         <span className="min-w-0 truncate pl-1 text-[0.95rem] text-muted-foreground">{chosen.label}</span>
       </div>
-    )}
-  </>;
+  );
 }
+export const WayPart = ({ way, onWay, ...rest }: { way: Way; colour: string | null; palette: Palette; onWay: (w: Way) => void; onColour: (id: string | null) => void }) => <>
+  <Tray label={t("way")} value={way} onChange={onWay} options={(["line", "dashed", "none"] as const).map((id) => ({ id, label: t(`way.${id}`) }))} />
+  {way !== "none" && <TrailPart label={t("trail")} {...rest} />}
+</>;
 
 export const SizePart = ({ value, onChange }: { value: SizeId; onChange: (s: SizeId) => void }) =>
   <Tray label={t("size.title")} value={value} onChange={onChange} options={SIZES.map((s) => ({ id: s.id, label: sizeName(s) }))} />;
+
+/** What to say when the words of a print would be too small to read, with the size to go up to. */
+export function SizeNote({ marks, size, onChange }: { marks: readonly Mark[]; size: { id: SizeId }; onChange: (s: SizeId) => void }) {
+  const small = tooSmall(marks, size);
+  if (!small) return null;
+  const better = sizeName(small.better), height = small.height.toLocaleString(locale, { maximumFractionDigits: 1 });
+  return (
+    <div role="status" className="flex flex-col gap-2 px-1 text-[0.95rem] leading-snug">
+      <p>{t("size.small", { height, better })}</p>
+      <button type="button" onClick={() => onChange(small.better.id)} className={cn("rim min-h-11 self-start px-4 font-semibold", ring)}>{t("size.change", { better })}</button>
+    </div>
+  );
+}
 
 export const FormatPart = ({ value, onChange }: { value: Format; onChange: (f: Format) => void }) => (
   <div className="flex flex-col gap-2">
@@ -113,12 +168,16 @@ export function RoutePart({ tracks, chosen, sides, onChoose }: { tracks: readonl
 }
 
 /** Yes or no to the names of the peaks. */
-export const NamesPart = ({ value, onChange, children }: { value: boolean; onChange: (on: boolean) => void; children?: ReactNode }) => (
+export const NamesPart = ({ label = t("names"), value, onChange, children }: { label?: string; value: boolean; onChange: (on: boolean) => void; children?: ReactNode }) => (
   <div className="flex flex-col gap-2">
-    <Tray label={t("names")} value={value ? "yes" : "no"} onChange={(v) => onChange(v === "yes")} options={[{ id: "no", label: t("names.no") }, { id: "yes", label: t("names.yes") }]} />
+    <Tray label={label} value={value ? "yes" : "no"} onChange={(v) => onChange(v === "yes")} options={[{ id: "no", label: t("names.no") }, { id: "yes", label: t("names.yes") }]} />
     {children && <p className={note}>{children}</p>}
   </div>
 );
+
+/** The name we know a mountain by, or the one it had first. */
+export const SamiPart = ({ name, sami, value, onChange }: { name: string; sami: string; value: boolean; onChange: (on: boolean) => void }) =>
+  <Tray label={t("sami")} value={value ? "sami" : "swedish"} onChange={(v) => onChange(v === "sami")} options={[{ id: "swedish", label: name }, { id: "sami", label: sami }]} />;
 
 export const Field = ({ id, label, value, most, hint, onChange }: { id: string; label: string; value: string; most: number; hint?: string; onChange: (v: string) => void }) => (
   <div className="min-w-0">

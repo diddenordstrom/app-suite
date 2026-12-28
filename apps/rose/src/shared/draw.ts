@@ -13,6 +13,8 @@ export interface Mark {
   fill?: string;
   /** How much of what is under it hides, from 0 to 1. */
   alpha?: number;
+  /** For words: how large the letters are, in centimetres on the page. */
+  letters?: number;
   /** Nothing is drawn outside this. */
   clip?: Box;
 }
