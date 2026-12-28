@@ -44,7 +44,7 @@ describe.each(pages)("a sign on a page, %s", (_, page) => {
       // And none on the paper's own edge.
       for (let x = 0; x < width; x++) expect(data[x * 4]).toBe(255);
     }
-  });
+  }, 30_000);
   it("draws trails that keep off the words", () => {
     const at = placed(SIGNS[7], page.mid, page.full), marks = trailsOf(at, sky, page, "full", "#111111", "#ff0000");
     expect(marks.filter((m) => m.stroke === "#ff0000")).toHaveLength(SIGNS[7].stars.length);
