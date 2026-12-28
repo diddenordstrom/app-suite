@@ -2,12 +2,16 @@ import type { Mark } from "@/shared/draw";
 import { DPI, dotsOf, svgFile, tiffHead, withDpi, type Format } from "@/shared/files";
 import type { Painting } from "@/shared/paint";
 import { alphas, pdfContent, pdfFile } from "@/shared/pdf";
-import { PAGE, type SIZES } from "@/shared/print";
+import { downOf, PAPER, PHONE, SCREEN } from "@/shared/phone";
+import { PAGE, type SizeId } from "@/shared/print";
+import { zipOf } from "@/shared/zip";
 import { ink } from "./ink";
+import type { Piece } from "./kit";
 
-export interface MadeFile { url: string; name: string }
-type Size = { id: (typeof SIZES)[number]["id"]; w: number; h: number };
-export interface Print { marks: readonly Mark[]; painting: Painting; /** Nothing is painted, so there is no picture to put under the lines. */ bare: boolean; size: Size; title: string; name: string; /** What it is laid out on, when that isn't an upright 50 × 70. */ page?: { w: number; h: number }; /** Colour all the way out: the PDF has a little more of it than the page, in centimetres. */ bleed?: number }
+export interface MadeFile { url: string; name: string; /** For a phone: the pictures themselves, to be put among its others. */ pictures?: File[] }
+type Size<Id> = { id: Id; w: number; h: number };
+type Print = Order & { size: Size<SizeId> };
+export interface Order { marks: readonly Mark[]; painting: Painting; /** Nothing is painted, so there is no picture to put under the lines. */ bare: boolean; size: Size<SizeId | typeof PHONE.id>; title: string; name: string; /** What it is laid out on, when that isn't an upright 50 × 70. */ page?: { w: number; h: number }; /** Colour all the way out: the PDF has a little more of it than the page, in centimetres. */ bleed?: number }
 
 const slug = (s: string) => s.toLowerCase().replace(/ø/g, "o").replace(/æ/g, "ae").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tavla";
 
@@ -84,13 +88,51 @@ async function svg({ marks, size, title, bare, page = PAGE }: Print, picture: HT
   return new Blob([svgFile(marks, page, size, `${title} – Röse`, bare ? null : picture.toDataURL("image/jpeg", 0.93))], { type: "image/svg+xml" });
 }
 
-export async function makeFile(format: Format, print: Print): Promise<MadeFile> {
+/** As large as the screens it is for, on paper that doesn't glare. */
+async function wallpaper({ marks, painting, bare, page = PAGE, name }: Order, picture: HTMLCanvasElement | null): Promise<File> {
+  const { canvas, c, free } = canvasOf(PHONE.dots, SCREEN.high), k = PHONE.dots / SCREEN.w;
+  try {
+    c.fillStyle = PAPER;
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    c.translate(0, downOf(page) * k);
+    c.imageSmoothingQuality = "high";
+    c.globalCompositeOperation = "multiply";
+    if (!bare && picture) c.drawImage(picture, 0, 0, painting.width, painting.height, 0, 0, page.w * k, page.h * k);
+    c.globalCompositeOperation = "source-over";
+    ink(c, marks, k);
+    return new File([(await jpegOf(canvas, 0.95)) as BlobPart], `rose-${slug(name)}-${PHONE.id}.jpg`, { type: "image/jpeg" });
+  } finally { free(); }
+}
+
+const onPaper = (order: Order): order is Print => order.size.id !== PHONE.id;
+export async function makeFile(format: Format, print: Order): Promise<MadeFile> {
   const { canvas, free } = pictureOf(print.painting);
   try {
+    if (!onPaper(print)) {
+      const picture = await wallpaper(print, canvas);
+      return { url: URL.createObjectURL(picture), name: picture.name, pictures: [picture] };
+    }
     const file = await { pdf, jpg, tiff, svg }[format](print, canvas);
     return { url: URL.createObjectURL(file), name: `rose-${slug(print.name)}-${print.size.id}.${format}` };
   } finally { free(); }
 }
+
+/** Every background of a kit, one after another so that a phone can hold them, and all of them in one file. */
+export async function makeKit(name: string, pieces: readonly Piece[], onDone: (count: number) => void): Promise<MadeFile> {
+  const pictures: File[] = [];
+  for (const piece of pieces) {
+    const { page, marks, painting } = await piece.make(PHONE.dots / PAGE.w), paint = painting && pictureOf(painting);
+    try {
+      pictures.push(await wallpaper({ marks, painting: painting ?? { width: 1, height: 1, data: new Uint8ClampedArray(4) }, bare: !paint, page, name: piece.name, title: piece.name, size: PHONE }, paint?.canvas ?? null));
+    } finally { paint?.free(); }
+    onDone(pictures.length);
+  }
+  const zip = zipOf(await Promise.all(pictures.map(async (p) => ({ name: p.name, data: new Uint8Array(await p.arrayBuffer()) }))));
+  return { url: URL.createObjectURL(new Blob([zip as BlobPart], { type: "application/zip" })), name: `rose-${slug(name)}.zip`, pictures };
+}
+
+/** Whether pictures can go straight to where a phone keeps its others; a download would end up among files there. */
+export const canHand = (file: MadeFile) => !!file.pictures && matchMedia("(pointer: coarse)").matches && !!navigator.canShare?.({ files: file.pictures });
 
 export function save(file: MadeFile) {
   const a = document.createElement("a");

@@ -19,9 +19,22 @@ export async function fetchPhoto(id: string): Promise<ImageBitmap> {
 }
 
 /** A photo of one's own. It is kept here and nowhere else, so it is gone when the page is loaded anew. */
-let own: ImageBitmap | null = null;
+let own: ImageBitmap | null = null, mark = "";
 export const ownPhoto = () => own;
-export const setOwnPhoto = (photo: ImageBitmap) => { own?.close(); own = photo; };
+/** Tells one photo from another, so that the words of one don't end up under the next. */
+export const ownMark = () => mark;
+const MARK = "rose:photo:1";
+/** The mark of the one that was picked last in this tab, also after it has been loaded anew. */
+export const lastMark = () => { try { return sessionStorage.getItem(MARK); } catch { return null; } };
+/** Says whether it is the same one as last time. */
+export function setOwnPhoto(photo: ImageBitmap, file: Blob): boolean {
+  const before = lastMark();
+  own?.close();
+  own = photo;
+  mark = `${file.size}-${photo.width}x${photo.height}`;
+  try { sessionStorage.setItem(MARK, mark); } catch { /* no storage: it is taken for a new one */ }
+  return mark === before;
+}
 
 let worker: Worker | null = null, last = 0;
 const waiting = new Map<number, { done: (p: Painting) => void; fail: (e: Error) => void }>();

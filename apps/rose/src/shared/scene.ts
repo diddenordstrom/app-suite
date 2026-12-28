@@ -3,7 +3,7 @@ import { blurred } from "./blur";
 import { circle, polyline, soft, type Mark, type Path, type Point } from "./draw";
 import { contour, heightAt, type Grid } from "./heights";
 import { isDark, type Dark } from "./paint";
-import type { Palette, Way } from "./palettes";
+import { COAL, type Palette, type Way } from "./palettes";
 import type { View } from "./places";
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -86,13 +86,13 @@ export function fading(x: number, y: number): number {
 export const MIDDLE: Point = [25, 28];
 export const onPage = (view: View, points: readonly Point[], [mx, my] = MIDDLE): Point[] => points.map(([x, y]) => [mx + (x - view.x) / view.scale, my - (y - view.y) / view.scale]);
 
-/** The route in its colour, or as dashes that are ink on light paint and light on dark; `big` is how much larger it is drawn. */
+/** The route in its colour, or as dashes in the same colour; `big` is how much larger it is drawn. */
 export function trailMarks(points: readonly Point[], way: Way, colour: string, palette: Palette, dark: Dark | null, dot = true, big = 1): Mark[] {
   if (way === "none" || points.length < 2) return [];
   const [ex, ey] = points[points.length - 1];
   if (way === "line") return [{ path: polyline(points), stroke: colour, width: 0.12 * big }, ...(dot ? [{ path: circle(ex, ey, 0.17 * big), fill: colour }] : [])];
-  // With a colour chosen the dashes keep it; without one they are ink that can be seen everywhere.
-  const tone = (x: number, y: number) => (colour === palette.trail ? (dark && isDark(dark, x, y) ? ON_DARK : palette.ink) : colour);
+  // Black dashes would be lost on the darkest paint, so there they turn light.
+  const black = colour === palette.ink || colour === COAL, tone = (x: number, y: number) => (black && dark && isDark(dark, x, y) ? ON_DARK : colour);
   const DASH = 0.19 * big, GAP = 0.33 * big, paths = new Map<string, Path>();
   let left = DASH, on = true, piece: Point[] = [points[0]];
   const end = () => {

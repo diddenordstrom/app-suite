@@ -55,14 +55,14 @@ export interface WorkshopProps {
   standardNote?: string;
   /** Where the heights are from, for the small print. */
   credit?: string;
-  onMove?: (x: number, y: number) => void;
+  onMove?: (x: number, y: number) => boolean;
 }
 
 export function Workshop({ ground, name: swedish, sami, keep, failed: lost, onAgain, land: loadLand, crop, notice, trailsNote, namesNote, more, standardNote, credit, onMove }: WorkshopProps) {
   const { query, choose, motif, palette, number, way, trailOn, named, sami: inSami, format, size, parts, sizesFor } = usePicks({ standardNote: standardNote ?? t("version.standard.note", { place: swedish }), namesNote });
   const name = inSami && sami ? sami : swedish;
   const tracks = ground?.tracks ?? NO_TRACKS, track: Track | null = tracks.find((r) => r.slug === query.get("led")) ?? tracks[0] ?? null, colour = trailOn(palette);
-  const [words, setWord, resetWord] = useWords(keep, name, way === "none" || !track ? (ground?.under ?? "") : track.under), [tab, setTab] = useState<Tab | "text">(crop ? "crop" : "colour");
+  const [words, setWord, resetWord, ownWords] = useWords(keep, name, way === "none" || !track ? (ground?.under ?? "") : track.under), [tab, setTab] = useState<Tab | "text">(crop ? "crop" : "colour");
 
   const glyphs = useLoaded("glyphs", loadGlyphs), grid = ground?.grid ?? null, view = ground?.view ?? null;
   const wish: Wish | null = ground && { ground: ground.id, view: ground.view, motif, palette: palette.id, seed: number ?? ground.standard, free: number !== null };
@@ -86,14 +86,14 @@ export function Workshop({ ground, name: swedish, sami, keep, failed: lost, onAg
   const bare = palette.bare && <p className="px-1 text-[0.95rem] leading-snug text-muted-foreground">{t("palette.bare")}</p>;
   const routes = <>
     {tracks.length > 0 && parts.ways}
-    {tracks.length > 0 && way !== "none" && <RoutePart tracks={tracks} chosen={track} sides={sides} onChoose={(r) => choose({ led: r === tracks[0] ? null : r.slug })} />}
+    {tracks.length > 0 && way !== "none" && <RoutePart tracks={tracks} chosen={track} sides={sides} colour={colour} onChoose={(r) => choose({ led: r === tracks[0] ? null : r.slug })} />}
     {(way !== "none" || !tracks.length) && trailsNote}
     {more}
   </>;
   // The name is the title, also when something else was written there before.
   const called = sami && <SamiPart name={swedish} sami={sami} value={inSami} onChange={(on) => { resetWord("title"); choose({ namn: on ? "samiska" : null }); }} />;
   const sizes = sizesFor([...names, ...(written ?? [])]);
-  const text = (id: string) => <TextPart id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />;
+  const text = (id: string) => <TextPart written={ownWords} id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />;
   const head = (said: string) => <h2 className="px-1 font-semibold">{said}</h2>;
 
   return (
@@ -112,7 +112,7 @@ export function Workshop({ ground, name: swedish, sami, keep, failed: lost, onAg
         <Part title={t("size.title")}>{sizes}</Part>
         <Part title={t("format.title")}>{parts.formats}</Part>
       </>}
-      tab={tab} onTab={setTab} tabs={[
+      tab={tab === "motif" && palette.bare ? "colour" : tab} onTab={setTab} tabs={[
         ...(crop ? [{ id: "crop" as const, label: t("tab.crop"), body: <>{crop}{notice && <p className="px-1 text-[0.95rem] leading-snug">{notice}</p>}</> }] : []),
         { id: "colour", label: t("tab.colour"), body: <>{parts.colours}<p className="text-center text-muted-foreground">{palette.bare ? t("palette.bare") : paletteNote(palette)}</p></> },
         ...(palette.bare ? [] : [{ id: "motif" as const, label: t("tab.motif"), body: <>{parts.motif}{parts.version}</> }]),

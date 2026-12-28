@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { ownPalette, paletteOf, PALETTES } from "@/shared/palettes";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { oursOf, ownPalette, paletteOf } from "@/shared/palettes";
 import type { Painting } from "@/shared/paint";
 import { boxOf, CLOSEST, cutOf, LYING, PHOTOS, sharpness, SOFT, UPRIGHT, type Edge, type Hung, type Work } from "@/shared/photo";
 import { wording } from "@/shared/print";
@@ -12,7 +12,8 @@ import { loadGlyphs, useLoaded } from "../data";
 import { makeFile } from "../files";
 import { paletteName, sizeName } from "../format";
 import { t } from "../i18n";
-import { developed, fetchPhoto, ownPhoto, readPhoto, setOwnPhoto } from "../photo";
+import { developed, fetchPhoto, lastMark, ownMark, ownPhoto, readPhoto, setOwnPhoto } from "../photo";
+import { useTitle } from "../title";
 import { cn, Spinner } from "../ui";
 import { useWords } from "../words";
 
@@ -21,7 +22,7 @@ const ring = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visib
 const TAKE = "?1";
 
 /** The button for a photo of one's own. The photo goes no further than to this page. */
-export function Pick({ className }: { className?: string }) {
+export function Pick({ className, before = "" }: { className?: string; /** What was chosen for the photo that was here before, for when the same one is picked again. */ before?: string }) {
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle"), navigate = useNavigate();
   const take = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -29,7 +30,7 @@ export function Pick({ className }: { className?: string }) {
     e.target.value = "";
     if (!file) return;
     setState("busy");
-    try { setOwnPhoto(await readPhoto(file)); setState("idle"); navigate("/foto/egen", { state: { at: Date.now() } }); } catch (err) { console.error(err); setState("failed"); }
+    try { const same = setOwnPhoto(await readPhoto(file), file); setState("idle"); navigate(`/foto/egen${same ? before : ""}`, { state: { at: Date.now() } }); } catch (err) { console.error(err); setState("failed"); }
   };
   return (
     <div className={className}>
@@ -56,12 +57,15 @@ export const Hanging = ({ className }: { className?: string }) => (
 
 /** Ours, and the way to one's own. */
 export function Photos() {
+  useTitle(t("photo.title"));
+  const gone = (useLocation().state as { gone?: string } | null)?.gone;
   return (
     <main className="mx-auto flex min-h-dvh max-w-[72rem] flex-col px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-16 sm:px-10 sm:pt-6">
       <Link to="/" className={`-ml-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-xl px-2 font-semibold ${ring}`}><BackIcon />{t("studio.back")}</Link>
       <h1 className="mt-8 max-w-[12em] font-display text-[2.75rem] leading-none font-medium tracking-[-0.035em] text-balance sm:mt-12 sm:text-[4.5rem]">{t("photo.title")}</h1>
       <p className="mt-5 max-w-[38rem] text-lg leading-snug sm:text-xl">{t("photo.lead")}</p>
-      <Pick className="mt-8" />
+      {gone !== undefined && <p role="status" className="mt-8 max-w-[38rem] rounded-[1.3rem_1.6rem_1.4rem_1.7rem] bg-muted px-5 py-4 leading-snug">{t(lastMark() ? "photo.gone" : "photo.elsewhere")}</p>}
+      <Pick className="mt-8" before={gone} />
       <h2 className="mt-14 mb-6 font-display text-[2rem] leading-tight font-medium tracking-tight">{t("photo.ours")}</h2>
       <Hanging className="grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3" />
     </main>
@@ -69,9 +73,10 @@ export function Photos() {
 }
 
 export function PhotoPage() {
-  const { id } = useParams(), hung = PHOTOS.find((p) => p.id === id);
+  const { id } = useParams(), { search } = useLocation(), hung = PHOTOS.find((p) => p.id === id);
   if (hung) return <PhotoStudio key={hung.id} hung={hung} />;
-  return id === "egen" && ownPhoto() ? <PhotoStudio key="egen" hung={null} /> : <Navigate to="/foto" replace />;
+  if (id !== "egen") return <Navigate to="/foto" replace />;
+  return ownPhoto() ? <PhotoStudio key={ownMark()} hung={null} /> : <Navigate to="/foto" replace state={{ gone: search }} />;
 }
 
 type Tab = "crop" | "colour" | "edge" | "size";
@@ -79,9 +84,9 @@ const EDGES: Record<string, Edge> = { tonad: "faded", splatter: "splatter" };
 
 function PhotoStudio({ hung }: { hung: Hung | null }) {
   const name = hung ? t(`photo.${hung.id}`) : t("photo.nameless");
-  const { query, choose, number, format, size, parts, sizesFor } = usePicks({ standardNote: t(hung ? "photo.standard" : "photo.standard.own"), first: hung?.size });
-  const lying = query.get("liggande") === "1", sheet = lying ? LYING : UPRIGHT, edge: Edge = EDGES[query.get("kant") ?? ""] ?? "straight", box = boxOf(sheet, edge);
-  const own = !PALETTES.some((p) => p.id === query.get("farg")) && !ownPalette(query.get("farg")), palette = paletteOf(query.get("farg"));
+  const { query, choose, number, format, size, phone, parts, sizesFor } = usePicks({ standardNote: t(hung ? "photo.standard" : "photo.standard.own"), first: hung?.size });
+  const lying = !phone && query.get("liggande") === "1", sheet = lying ? LYING : UPRIGHT, edge: Edge = EDGES[query.get("kant") ?? ""] ?? "straight", box = boxOf(sheet, edge);
+  const own = !oursOf(query.get("farg")) && !ownPalette(query.get("farg")), palette = paletteOf(query.get("farg"));
   const loaded = useLoaded(`photo-${hung?.id ?? "egen"}`, () => (hung ? fetchPhoto(hung.id) : Promise.resolve(ownPhoto()!))), again = loaded.again;
   // Another photo can be picked while this page is open.
   const photo = hung ? (loaded.state === "ready" ? loaded.value : null) : ownPhoto();
@@ -91,7 +96,7 @@ function PhotoStudio({ hung }: { hung: Hung | null }) {
   const seed = number ?? hung?.standard ?? 9;
   const work = (perCm: number): Work => ({ sheet, edge, palette: own ? null : palette, seed, perCm });
 
-  const glyphs = useLoaded("glyphs", loadGlyphs), [words, setWord] = useWords(`foto:${hung?.id ?? "egen"}`, hung ? name : "", hung ? t(`photo.${hung.id}.under`) : "");
+  const glyphs = useLoaded("glyphs", loadGlyphs), [words, setWord, , ownWords] = useWords(`foto:${hung?.id ?? `egen:${ownMark()}`}`, hung ? name : "", hung ? t(`photo.${hung.id}.under`) : "");
   const [now, setNow] = useState<{ key: string; photo: ImageBitmap; painting: Painting; page: typeof sheet.page } | null>(null), [spilled, setSpilled] = useState(false);
   const key = JSON.stringify([lying, edge, own ? null : palette.id, edge === "straight" ? 0 : seed, cut]);
   useEffect(() => {
@@ -105,22 +110,29 @@ function PhotoStudio({ hung }: { hung: Hung | null }) {
   const written = useMemo(() => (glyphs.state === "ready" ? wording(glyphs.value, words, palette, own ? "Röse" : t("note.standard", { palette: paletteName(palette) }), "", sheet.rows) : null), [glyphs, words, palette, own, sheet]);
   // A page that has been turned has nothing on it until the photo has been developed for it.
   const shown = now && now.page === sheet.page && now.photo === photo ? now.painting : null, busy = now !== null && (now.key !== key || now.photo !== photo), ready = !!(shown && written && !busy);
-  const paper = lying ? { ...size, w: size.h, h: size.w } : size, dots = size.dots / 50, soft = cut && sharpness(cut, box, sheet.page, paper.w) < SOFT;
+  const paper = lying ? { ...size, w: size.h, h: size.w } : size, dots = size.dots / 50, soft = !phone && cut && sharpness(cut, box, sheet.page, paper.w) < SOFT;
   const make = async () => {
     const painting = await developed(photo!, cut!, work(dots)), title = words.title.trim() || name;
     return makeFile(format, { marks: written!, painting, bare: false, size: paper, page: sheet.page, title, name: title });
   };
   const goTo = useCallback((c: { x: number; y: number; zoom: number }) => choose({ x: c.x.toFixed(4), y: c.y.toFixed(4), zoom: c.zoom > 1.001 ? c.zoom.toFixed(3) : null }), [choose]);
-  const move = (dx: number, dy: number) => { if (photo && cut) goTo(cutOf(photo, box, { ...cut.crop, x: cut.crop.x - (dx * cut.w) / box.w / photo.width, y: cut.crop.y - (dy * cut.h) / box.h / photo.height }).crop); };
+  const move = (dx: number, dy: number) => {
+    if (!photo || !cut) return false;
+    const next = cutOf(photo, box, { ...cut.crop, x: cut.crop.x - (dx * cut.w) / box.w / photo.width, y: cut.crop.y - (dy * cut.h) / box.h / photo.height });
+    // At the end of the photo there is nothing more to show, and it goes back to where it was.
+    if (Math.hypot(next.x - cut.x, next.y - cut.y) < 1) return false;
+    goTo(next.crop);
+    return true;
+  };
   const closer = (by: number) => { if (photo && cut) goTo(cutOf(photo, box, { ...cut.crop, zoom: cut.crop.zoom * by }).crop); };
 
   const [tab, setTab] = useState<Tab | "text">("crop");
   const small = cn("rim min-h-11 flex-1 px-3 font-semibold disabled:opacity-40", ring);
   const crop = (
     <div className="flex flex-col gap-2.5">
-      <Tray label={t("photo.way")} value={lying ? "lying" : "upright"} onChange={(v) => choose({ liggande: v === "lying" ? "1" : null })} options={[{ id: "upright", label: t("photo.upright") }, { id: "lying", label: t("photo.lying") }]} />
+      {!phone && <Tray label={t("photo.way")} value={lying ? "lying" : "upright"} onChange={(v) => choose({ liggande: v === "lying" ? "1" : null })} options={[{ id: "upright", label: t("photo.upright") }, { id: "lying", label: t("photo.lying") }]} />}
       <div className="flex gap-2"><button type="button" onClick={() => closer(1.25)} disabled={!cut || cut.crop.zoom >= CLOSEST} className={small}>{t("own.in")}</button><button type="button" onClick={() => closer(1 / 1.25)} disabled={!cut || cut.crop.zoom <= 1} className={small}>{t("own.out")}</button></div>
-      <p className="px-1 text-[0.95rem] leading-snug text-muted-foreground">{t("own.drag")}</p>
+      <p className="px-1 text-[0.95rem] leading-snug text-muted-foreground">{t("own.drag")}<span className="max-lg:hidden"> {t("own.keys")}</span></p>
     </div>
   );
   const edges = <>
@@ -131,7 +143,7 @@ function PhotoStudio({ hung }: { hung: Hung | null }) {
     <Tray label={t("palette")} value={own ? "own" : "mixed"} onChange={(v) => choose({ farg: v === "own" ? null : palette.id })} options={[{ id: "own", label: t("photo.colours.own") }, { id: "mixed", label: t("photo.colours.mixed") }]} />
     {!own && <PalettePart value={palette.id} onChange={(p) => choose({ farg: p })} />}
   </>;
-  const text = (id: string) => <TextPart id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />;
+  const text = (id: string) => <TextPart written={ownWords} id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />;
   const sizes = <>{sizesFor(written ?? [])}{soft && <p role="status" className="px-1 text-[0.95rem] leading-snug font-semibold">{t("photo.soft", { size: sizeName(paper) })}</p>}</>;
   const head = (said: string) => <h2 className="px-1 font-semibold">{said}</h2>;
 

@@ -4,6 +4,7 @@ import type { Mark } from "@/shared/draw";
 import type { Painting } from "@/shared/paint";
 import { mix, PALETTES, type Palette } from "@/shared/palettes";
 import { boardOf, EDGES_OF, groundFor, groundOf, GROUNDS, inkOn, keepOf, placed, roomOf, signMarks, signOf, SIGNS, SKY_LYING, SKY_STANDING, skyWords, strongOn, trailsOf, type Look, type Sign, type SignId, type SkyEdge, type Wash } from "@/shared/sky";
+import { SKY_PHONE } from "@/shared/phone";
 import { Bench, Panel, Part } from "../components/Bench";
 import { Drawing } from "../components/Drawing";
 import { BackIcon } from "../components/icons";
@@ -13,6 +14,7 @@ import { loadGlyphs, loadStars, useLoaded } from "../data";
 import { makeFile } from "../files";
 import { t } from "../i18n";
 import { washed } from "../photo";
+import { useTitle } from "../title";
 import { cn } from "../ui";
 import { useWords } from "../words";
 
@@ -24,7 +26,7 @@ const ring = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visib
 const LOOKS: Record<string, Look> = { stjarnor: "stars", solen: "sun", spar: "trails" }, EDGES: Record<string, SkyEdge> = { rak: "straight", tonad: "faded", splatter: "splatter" };
 const askedAs = <T extends string>(names: Record<string, T>, v: T) => Object.entries(names).find(([, is]) => is === v)?.[0] ?? null;
 /** Nothing is painted: the colour is a shape among the others. */
-const blank = (page: { w: number; h: number }): Painting => ({ width: page.w / 10, height: page.h / 10, data: new Uint8ClampedArray((page.w * page.h) / 25).fill(255) });
+const blank = (page: { w: number; h: number }): Painting => { const width = Math.round(page.w / 10), height = Math.round(page.h / 10); return { width, height, data: new Uint8ClampedArray(width * height * 4).fill(255) }; };
 const signName = (id: SignId) => t(`sign.${id}`);
 
 export function SkyPage() {
@@ -35,16 +37,16 @@ export function SkyPage() {
 type Tab = "sign" | "colour" | "size";
 /** A print of one sign, or of all twelve. */
 function Studio({ sign }: { sign: Sign | null }) {
-  const { query, choose, number, format, size, parts, sizesFor } = usePicks({ standardNote: t("sky.standard") }), navigate = useNavigate();
-  const lying = query.get("liggande") === "1", page = lying ? SKY_LYING : SKY_STANDING, paper = lying ? { ...size, w: size.h, h: size.w } : size;
+  const { query, choose, number, format, size, phone, parts, sizesFor } = usePicks({ standardNote: t("sky.standard") }), navigate = useNavigate();
+  const lying = !phone && query.get("liggande") === "1", page = phone ? SKY_PHONE : lying ? SKY_LYING : SKY_STANDING, paper = lying ? { ...size, w: size.h, h: size.w } : size;
   const asked = LOOKS[query.get("stil") ?? ""] ?? "drawn", look: Look = sign || asked === "stars" ? asked : "drawn", wanted = EDGES[query.get("kant") ?? ""] ?? "full", edge = sign && EDGES_OF[look].includes(wanted) ? wanted : "full";
   const picked = groundOf(query.get("bakgrund")), { hex } = picked, painted = edge === "faded" || edge === "splatter", named = query.get("namn") !== "0";
-  const name = sign ? signName(sign.id) : t("sky.all"), [words, setWord] = useWords(`sky:${sign?.id ?? ALL}`, sign ? name : "", sign && look === "sun" ? t(`sign.${sign.id}.when`) : "", sign?.brightest ?? ""), [tab, setTab] = useState<Tab | "text">("sign");
+  const name = sign ? signName(sign.id) : t("sky.all"), [words, setWord, , ownWords] = useWords(`sky:${sign?.id ?? ALL}`, sign ? name : "", sign && look === "sun" ? t(`sign.${sign.id}.when`) : "", sign?.brightest ?? ""), [tab, setTab] = useState<Tab | "text">("sign");
   const glyphs = useLoaded("glyphs", loadGlyphs), stars = useLoaded(look === "trails" ? "stars" : "no stars", () => (look === "trails" ? loadStars() : Promise.resolve([])));
 
   const ground = useMemo(() => groundFor(hex, look, edge, page), [hex, look, edge, page]), at = useMemo(() => (sign ? placed(sign, look === "sun" ? page.mid : [page.mid[0] - (look === "trails" ? 1 : 0), page.mid[1]], roomOf(page, look, edge)) : null), [sign, look, edge, page]);
   const wish = (perCm: number): Wash | null => (at && painted ? { hex, edge: edge as Wash["edge"], page, seed: number ?? STANDARD, perCm, keep: keepOf(at) } : null);
-  const key = JSON.stringify(painted ? [hex, edge, lying, number, sign?.id] : [lying]), [made, setMade] = useState<{ key: string; painting: Painting } | null>(null), [spilled, setSpilled] = useState(false);
+  const key = JSON.stringify(painted ? [hex, edge, lying, phone, number, sign?.id] : [lying, phone]), [made, setMade] = useState<{ key: string; painting: Painting } | null>(null), [spilled, setSpilled] = useState(false);
   useEffect(() => {
     if (!painted) return;
     let here = true;
@@ -80,20 +82,20 @@ function Studio({ sign }: { sign: Sign | null }) {
     </div>
   );
   const looks = <Tray tight label={t("sky.look")} value={look} onChange={(v) => choose({ stil: askedAs(LOOKS, v) })} options={(sign ? (["drawn", "stars", "sun", "trails"] as const) : (["drawn", "stars"] as const)).map((id) => ({ id, label: t(`sky.look.${id}`) }))} />;
-  const ways = <Tray label={t("photo.way")} value={lying ? "lying" : "upright"} onChange={(v) => choose({ liggande: v === "lying" ? "1" : null })} options={[{ id: "upright", label: t("photo.upright") }, { id: "lying", label: t("photo.lying") }]} />;
+  const ways = !phone && <Tray label={t("photo.way")} value={lying ? "lying" : "upright"} onChange={(v) => choose({ liggande: v === "lying" ? "1" : null })} options={[{ id: "upright", label: t("photo.upright") }, { id: "lying", label: t("photo.lying") }]} />;
   const shown = !sign && <NamesPart label={t("sky.names")} value={named} onChange={(on) => choose({ namn: on ? null : "0" })} />;
   const colours = <Colours value={picked} onChange={(v) => choose({ bakgrund: v === GROUNDS[1].id ? null : v })} />;
   const edges = sign && EDGES_OF[look].length > 1 && <>
     <Tray label={t("photo.edge")} value={edge} onChange={(v) => choose({ kant: askedAs(EDGES, v) })} options={EDGES_OF[look].map((id) => ({ id, label: t(id === "full" ? "sky.edge.full" : `photo.edge.${id}`) }))} />
     {painted && parts.version}
   </>;
-  const text = (id: string) => <TextPart id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />, sizes = sizesFor([...(written ?? []), ...(sign ? [] : (drawn ?? []))]);
+  const text = (id: string) => <TextPart written={ownWords} id={id} words={words} onWord={setWord} glyphs={glyphs.state === "ready" ? glyphs.value : null} />, sizes = sizesFor([...(written ?? []), ...(sign ? [] : (drawn ?? []))]);
   return (
     <Bench<Tab> place={name} palette={palette} page={page} painting={painting} layers={[ground.marks, drawn]} written={written} busy={busy} ready={!!(painting && drawn && written && !busy)}
       failed={glyphs.state === "failed" || stars.state === "failed" || spilled} sorry={t("sky.failed")} onAgain={again} fine={() => { const wet = wish(34); return wet ? washed(wet) : Promise.resolve(paint); }} make={make} size={paper}
       left={<>
         <Panel><Part large title={t("sky.which")}>{chooser("wide")}{looks}{note(t(`sky.look.${look}.note`))}{shown && <Part title={t("sky.names")}>{shown}</Part>}{ways}</Part></Panel>
-        <Panel><Part large title={t("tab.text")}>{note(t("sky.words"))}{text("wide")}</Part></Panel>
+        <Panel><Part large title={t("tab.text")}>{note(t(sign ? "sky.words" : "sky.words.all"))}{text("wide")}</Part></Panel>
       </>}
       right={<>
         <Part title={t("sky.ground")}>{colours}</Part>
@@ -104,14 +106,14 @@ function Studio({ sign }: { sign: Sign | null }) {
       tab={tab} onTab={setTab} tabs={[
         { id: "sign", label: t("tab.sign"), body: <>{chooser("small")}{looks}{ways}{shown && <>{head(t("sky.names"))}{shown}</>}</> },
         { id: "colour", label: t("tab.colour"), body: <>{colours}{edges}</> },
-        { id: "text", label: t("tab.text"), body: <>{text("small")}{note(t("sky.words"))}</> },
+        { id: "text", label: t("tab.text"), body: <>{text("small")}{note(t(sign ? "sky.words" : "sky.words.all"))}</> },
         { id: "size", label: t("tab.size"), body: <>{head(t("size.title"))}{sizes}{head(t("format.title"))}{parts.formats}</> },
       ]} />
   );
 }
 
 /** Ours, and any other. */
-function Colours({ value, onChange }: { value: { id: string | null; hex: string }; onChange: (v: string) => void }) {
+export function Colours({ value, onChange }: { value: { id: string | null; hex: string }; onChange: (v: string) => void }) {
   const [now, setNow] = useState(value.hex);
   useEffect(() => setNow(value.hex), [value.hex]);
   // Only where a finger stays on the colour wheel goes to the print.
@@ -130,9 +132,11 @@ function Colours({ value, onChange }: { value: { id: string | null; hex: string 
   );
 }
 
-const HUNG = ["terrakotta", "sand", "midnatt", "salvia", "vit", "ockra", "sand", "midnatt", "vit", "ockra", "salvia", "terrakotta"] as const;
+/** The colour that each sign hangs on. */
+export const HUNG = ["terrakotta", "sand", "midnatt", "salvia", "vit", "ockra", "sand", "midnatt", "vit", "ockra", "salvia", "terrakotta"] as const;
 /** All twelve, each on a colour of its own, drawn here and now. */
 export function Signs() {
+  useTitle(t("sky.title"));
   const glyphs = useLoaded("glyphs", loadGlyphs);
   const prints = useMemo(() => {
     if (glyphs.state !== "ready") return null;

@@ -34,7 +34,7 @@ export function inkOn(ground: string): string {
 }
 
 // ---------- the page ----------
-export interface SkyPage { w: number; h: number; /** Where a sign stands and the room it has, on full colour and on less. */ mid: Point; full: Point; less: Point; straight: Box; loose: Box; margin: number; title: number }
+export interface SkyPage { w: number; h: number; /** Where a sign stands and the room it has, on full colour and on less. */ mid: Point; full: Point; less: Point; straight: Box; loose: Box; margin: number; title: number; /** Where all twelve stand, when that isn't the whole page. */ board?: { y0: number; y1: number } }
 export const SKY_STANDING: SkyPage = { w: 50, h: 70, mid: [25, 28.5], full: [12.6, 16], less: [10, 13], straight: { x0: 5, y0: 5, x1: 45, y1: 55 }, loose: { x0: 2, y0: 1.5, x1: 48, y1: 57 }, margin: 5, title: 63.4 };
 export const SKY_LYING: SkyPage = { w: 70, h: 50, mid: [35, 21.4], full: [18, 13.6], less: [14.5, 10.6], straight: { x0: 5, y0: 4.4, x1: 65, y1: 41 }, loose: { x0: 2, y0: 1.2, x1: 68, y1: 41.8 }, margin: 5, title: 45.4 };
 
@@ -151,7 +151,7 @@ export function skyWords(glyphs: Glyphs, words: Words, page: SkyPage, ground: Pi
 
 /** All twelve on one page, each with its name; they stand closer when there are words below them. */
 export function boardOf(glyphs: Glyphs, page: SkyPage, ink: string, look: Look, named: ((id: SignId) => string) | null, worded: boolean): Mark[] {
-  const across = page.w > page.h ? 4 : 3, down = 12 / across, x = page.w > page.h ? 5 : 4.5, top = page.w > page.h ? 3 : 4.2, wide = (page.w - x * 2) / across, high = ((worded ? page.title - 4.2 : page.h - top) - top) / down, style: TextStyle = { size: 1.25, face: "serif" };
+  const across = page.w > page.h ? 4 : 3, down = 12 / across, x = page.w > page.h ? 5 : 4.5, top = page.board?.y0 ?? (page.w > page.h ? 3 : 4.2), wide = (page.w - x * 2) / across, high = ((worded ? page.title - 4.2 : (page.board?.y1 ?? page.h - top)) - top) / down, style: TextStyle = { size: 1.25, face: "serif" };
   return SIGNS.flatMap((sign, i) => {
     const cx = x + ((i % across) + 0.5) * wide, y = top + Math.floor(i / across) * high, tall = high - (named ? 4 : 2), at = placed(sign, [cx, y + 1 + tall / 2], [Math.min(4.3, wide / 2 - 1.4), Math.min(4.3, tall / 2)]);
     const name = named?.(sign.id), marks = signMarks(at, ink, look, 0.55);

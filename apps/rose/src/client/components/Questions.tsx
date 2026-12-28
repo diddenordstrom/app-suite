@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 
-const ASKED = ["ai", "paper", "map", "kept"] as const;
+const ASKED = ["ai", "paper", "phone", "map", "kept"] as const;
 
 /** What people wonder about, each answer under its question. */
 export function Questions() {

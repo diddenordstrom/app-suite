@@ -14,8 +14,8 @@ There are plenty of city maps for the wall. Röse does mountains and trails inst
 
 - **Paint, not a map in a frame.** The first version had black frames, wide capitals and coordinates, like most map posters. It was too hard, and too much like others. Paint with uneven edges, a serif in lower case and much empty paper took its place.
 - **Two motifs.** *Höjd* paints the mountain itself in three shapes, by height. *Splatter* lets the paint land where it wants, with the lines running through it. Passed over: ridges behind each other (one couldn't tell which mountain it was), dry brush strokes, a height profile as the motif.
-- **Five palettes named for animals:** Utter, Isbjörn, Padda, Räv, and Tvättbjörn, which is black and white: no paint, only the lines, and so no motif or version to pick. Each of the others has four paints, a colour for the route and one for the wall around the print (`shared/palettes.ts`).
-- **The route** is whole, dashed or left out, in the palette's colour or another. Dashes without a colour of their own are dark on light paint and light on dark, as the height lines are.
+- **Six palettes named for animals:** Utter, Isbjörn, Padda, Räv, Humla, and Grävling, which is black and white: no paint, only the lines, and so no motif or version to pick (called Tvättbjörn at first, until it gave way to an animal that lives here; old links still work). Each of the others has four paints, a colour for the route and one for the wall around the print (`shared/palettes.ts`).
+- **The route** is whole, dashed or left out, in the palette's colour or another. Dashes have the same colour as the whole line would; only black ones turn light on dark paint, as the height lines do.
 - **What can be pressed looks like dried paint:** corners that differ, a darker edge, plum instead of black. Colours come from tokens, and the wall behind a print follows its palette.
 
 ## Standard and one-offs
@@ -36,9 +36,42 @@ There are plenty of city maps for the wall. Röse does mountains and trails inst
 - **Borders where they are the point.** Treparksmötet is where three national parks meet, which a print of only ground and trail wouldn't show, so it has their borders as small dots. `BORDERS` in `tools/places.py` follows them out from the point; other places have none.
 - **The nearest known trail, not one's own track.** Routes come from OpenStreetMap. Uploading a track would be more exact, but is much more to build and to ask for.
 
+## The parks as a checklist
+
+One by one, the parks can have several palettes and say when one was there.
+
+- **Mixed palettes are dealt by chance** (`dealt` in `shared/parks.ts`): one picks which to use, and gets about as many of each with none beside or above its like. Dealing again gives another number, which stands in the address.
+- **Any park can have a palette of its own,** also when the others share one. It keeps it when the others change, until it is taken back.
+- **A text of one's own** can stand under a name instead of the year and size, which the others keep. It says nothing about having been there, so it isn't counted as a visit and is kept apart from the dates.
+- **All 31 are always in the list,** under *Park för park* or a tab of its own on a phone; it used to be folded away and was hard to find.
+- **When you went takes the place of the year and size** under the names. A park without a date gets a line to fill in with a pen, so the print works as a checklist on the wall as well as on the screen.
+- **Only those visited in colour** is a choice: the others are drawn with lines alone.
+
+## On a phone
+
+Every print can also be the background of a phone: *Mobil* among the sizes, a JPG of 1440 × 3120, as tall as the tallest phones (others cut a little from it).
+
+- **The same picture, further down** (`shared/phone.ts`), so that the clock has the empty space above it. The preview shows a faint clock there, which isn't in the file. Star signs have a page of their own, since their colour and trails fill the screen.
+- **On warm paper, not white,** since white glares on a screen.
+- **Handed over, not downloaded,** where the browser can: a download on an iPhone ends up among files, and a background is chosen among pictures.
+- Lying prints and other file types are not offered for it.
+- **A kit of them** (`/bakgrunder`): the six mountains and the map of the parks in one palette, or the twelve star signs, with or without names. Handed over together on a phone, else in a ZIP that the browser packs itself (`shared/zip.ts`), so the server still never sees them. Pressing one of them opens it on its own.
+
 ## How it is used
 
-First a wall with ready-made prints, which says what this is without explaining, then the print in its own terrain, where it is changed. What is chosen stands in the address, so a print can be linked to. The words don't: they stay in the tab.
+First a wall with ready-made prints, which says what this is without explaining, then the print in its own terrain, where it is changed. What is chosen stands in the address, so a print can be linked to. The words don't: they stay in the tab, except the list of parks one has been to, which grows over the years and is kept in the browser. None of it is ever sent. Once something is written, a line under it says that a link doesn't carry it.
+
+**A photo of one's own is never saved,** so it goes when the page is loaded anew; the page then says so. If the same photo is picked again, known by its size, its words and its crop come back. Another photo begins without words.
+
+**The reader is "ni",** for one seldom walks alone; "du" is not used.
+
+Where the crop is moved by dragging, the arrow keys move it too.
+
+The first page goes from the mountains and outwards: mountains and trails, several on one print, whole ranges, national parks, a place of one's own, photos, star signs, and last the backgrounds for a phone, which are made of all the others. How it works and the questions come after.
+
+On a wide screen the print stays in view while the panels scroll. A phone on its side has them beside each other. A search puts what is called what one has written first, and Enter goes there.
+
+A link in a chat shows three of the prints (`public/dela.jpg`), and each print names its tab.
 
 ## Places of one's own (an experiment)
 
@@ -47,7 +80,7 @@ Any place in the world, found by name or coordinates, or one of eight whole rang
 - **The browser fetches everything itself**, so our server does no work and keeps nothing: names from Nominatim (once for each search, never while typing), heights from Terrain Tiles, trails from Overpass with Waymarked Trails when it is too busy. The page says that they learn what is looked for.
 - **The settings are worked out from the heights** (`shared/auto.ts`): where each paint begins, how much is evened out and the metres between lines. It suits mountains and islands; on ground with less than 90 m between low and high the page suggests Splatter. The places on the wall keep their settings made by eye.
 - **Trails are looked for, not promised.** The page says so, and asks people to check that it is the way they went. First comes the one that goes most around the middle. From further out than 35 km across there are none.
-- **The crop** is moved by dragging the print, and made closer or wider with two buttons.
+- **The crop** is moved by dragging the print, and made closer or wider with two buttons. The trail that is drawn stays when the crop changes, though another one may then be closer to the middle.
 
 ## Several walks in one print
 

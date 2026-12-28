@@ -21,7 +21,7 @@ const PICTURES = {
   sonfjallet: ["/sonfjallet", "?farg=padda", whole, "all"],
   flera: ["/flera", "?berg=kungsleden-1,kungsleden-2,kungsleden-3,kungsleden-4&farg=isbjorn", whole, "all"],
   nationalparker: ["/nationalparker", "", whole, "all"],
-  "nationalparker-alla": ["/nationalparker", "?visa=alla&farg=rav&motiv=splatter", whole, "all"],
+  "nationalparker-alla": ["/nationalparker", "?visa=alla&farger=utter,isbjorn,padda,rav,humla", whole, "all"],
   skorpionen: ["/stjarntecken/skorpionen", "?bakgrund=terrakotta", whole, "all"],
   lejonet: ["/stjarntecken/lejonet", "", whole, "all"],
   tvillingarna: ["/stjarntecken/tvillingarna", "?bakgrund=midnatt", whole, "all"],
@@ -30,8 +30,9 @@ const PICTURES = {
   "farg-utter": [...splatter(), square, "lines"],
   "farg-isbjorn": [...splatter("isbjorn"), square, "lines"],
   "farg-padda": [...splatter("padda"), square, "lines"],
-  "farg-tvattbjorn": [...splatter("tvattbjorn"), square, "lines"],
+  "farg-gravling": [...splatter("gravling"), square, "lines"],
   "farg-rav": [...splatter("rav"), square, "lines"],
+  "farg-humla": [...splatter("humla"), square, "lines"],
 };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });

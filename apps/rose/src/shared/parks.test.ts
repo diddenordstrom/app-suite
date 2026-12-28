@@ -1,15 +1,15 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { edgeAt, edgeOf } from "./edge";
 import { readGrid } from "./heights";
 import { nameMarks } from "./names";
 import { paint, piecesShape, shapeOf } from "./paint";
 import { PALETTES } from "./palettes";
-import { BOARD_LYING, BOARD_STANDING, BOARD_VIEW, boardMarks, boardNames, coast, countryMarks, MAP_LYING, MAP_STANDING, PARKS_STANDARD, piecesOf, pinned, readAlone, type Alone, type Country } from "./parks";
+import { BOARD_LYING, BOARD_STANDING, BOARD_VIEW, boardDates, boardMarks, boardNames, coast, countryMarks, dealt, MAP_LYING, MAP_STANDING, PARKS_STANDARD, piecesOf, pinned, readAlone, unpainted, type Alone, type Country } from "./parks";
 import { onPage } from "./scene";
-import type { Glyphs } from "./text";
+import { textWidth, type Glyphs } from "./text";
 
 const dir = path.resolve(import.meta.dirname, "../../public"), read = (f: string) => readFileSync(path.join(dir, f));
 const { grid: info, outline, parks } = JSON.parse(read("places/nationalparker.json").toString()) as Country, glyphs = JSON.parse(read("glyphs.json").toString()) as Glyphs;
@@ -54,6 +54,44 @@ it.each([["standing", BOARD_STANDING], ["lying", BOARD_LYING]] as const)("shows 
     for (let y = -2; y <= 2; y += 0.25) for (let x = -2; x <= 2; x += 0.25) if (data[(Math.floor((at[1] + y) * 4) * width + Math.floor((at[0] + x) * 4)) * 4 + 2] < 250) ink++;
     expect(ink, name).toBeGreaterThan(20);
   });
-  expect(boardMarks(sheet, alone, PALETTES[0], null).length).toBeGreaterThan(62);
+  expect(boardMarks(sheet, alone, alone.map(() => PALETTES[0]), null).length).toBeGreaterThan(62);
   expect(boardNames(glyphs, alone, sheet, board, PALETTES[0], () => "1909")).toHaveLength(62);
+});
+
+describe.each([["standing", BOARD_STANDING], ["lying", BOARD_LYING]] as const)("parks in several palettes (%s)", (_, board) => {
+  const sheet = piecesOf(alone, grids, board), colours = PALETTES.filter((p) => !p.bare);
+  it("deals them evenly, and none beside or above its like", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const out = dealt(sheet, colours, seed), counts = colours.map((p) => out.filter((o) => o === p).length);
+      expect(Math.max(...counts) - Math.min(...counts), `${seed}`).toBeLessThan(5);
+      sheet.pieces.forEach((a, i) => sheet.pieces.slice(0, i).forEach((b, j) => {
+        const dx = Math.abs(a.at[0] - b.at[0]), dy = Math.abs(a.at[1] - b.at[1]);
+        if ((dx < 1 && dy < 9.5) || (dy < 1 && dx < 9.5)) expect(out[i], `${seed}: ${alone[i].name} and ${alone[j].name}`).not.toBe(out[j]);
+      }));
+    }
+    expect(dealt(sheet, colours, 7)).toEqual(dealt(sheet, colours, 7));
+    expect(dealt(sheet, [PALETTES[0]], 1)).toHaveLength(31);
+  });
+  it("paints each in its own, as it would alone, and leaves those that aren't painted as paper", () => {
+    const shape = piecesShape(sheet), order = { view: BOARD_VIEW, palette: PALETTES[0], seed: 5, free: true };
+    for (const motif of ["height", "splatter"] as const) {
+      const same = paint({ ...order, motif }, shape, 4);
+      // A park with a neighbour's paint on it, or cut off at the end of its square, would differ.
+      expect(paint({ ...order, motif, each: alone.map(() => PALETTES[0]) }, shape, 4).data).toEqual(same.data);
+      const bare = paint({ ...order, motif, each: alone.map((p, i) => (i % 2 ? PALETTES[0] : unpainted(PALETTES[0]))) }, shape, 4);
+      const inked = (i: number) => { const [x, y] = sheet.pieces[i].at; let n = 0; for (let b = -3; b <= 3; b += 0.25) for (let a = -3; a <= 3; a += 0.25) if (bare.data[(Math.floor((y + b) * 4) * bare.width + Math.floor((x + a) * 4)) * 4 + 2] < 250) n++; return n; };
+      alone.forEach((p, i) => (i % 2 ? expect(inked(i), p.name).toBeGreaterThan(20) : expect(inked(i), p.name).toBe(0)));
+    }
+  });
+  it("has a date or a line to write on under every name", () => {
+    const marks = boardDates(glyphs, sheet, board, PALETTES[0], ["juli 2023"]);
+    expect(marks).toHaveLength(31);
+    expect(marks.filter((m) => m.letters)).toHaveLength(1);
+  });
+  it("keeps the year and size where nothing else is written, and a long text inside its square", () => {
+    const text = "W".repeat(36), marks = boardDates(glyphs, sheet, board, PALETTES[0], [text], false), names = (own: boolean) => boardNames(glyphs, alone, sheet, board, PALETTES[0], (p, i) => (own && !i ? null : String(p.year)));
+    expect(marks).toHaveLength(1);
+    expect(names(false).length - names(true).length).toBe(1);
+    expect(textWidth(glyphs, text, { size: marks[0].letters!, face: "italic" })).toBeLessThan(board.wide);
+  });
 });

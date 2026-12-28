@@ -15,7 +15,8 @@ export function painted(wish: Wish, grid: Grid | Pieces, perCm: number): Promise
     worker.onmessage = ({ data }: MessageEvent<Answer>) => {
       const who = waiting.get(data.id);
       waiting.delete(data.id);
-      if ("error" in data) who?.fail(new Error(data.error));
+      // It may not have got as far as taking in the heights, so they are sent again.
+      if ("error" in data) { known = ""; who?.fail(new Error(data.error)); }
       else who?.done(data);
     };
     worker.onerror = (e) => { for (const w of waiting.values()) w.fail(new Error(e.message)); waiting.clear(); worker?.terminate(); worker = null; known = ""; };

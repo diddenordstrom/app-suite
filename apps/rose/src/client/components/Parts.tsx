@@ -5,6 +5,7 @@ import { FORMATS, type Format } from "@/shared/files";
 import type { Motif } from "@/shared/paint";
 import { arranged, coloursIn, isOurs, ownPalette, PALETTES, paletteOf, TRAILS, type Palette, type Way } from "@/shared/palettes";
 import type { Track } from "../studio";
+import { PHONE } from "@/shared/phone";
 import { LONGEST, SIZES, tooSmall, type SizeId, type Words } from "@/shared/print";
 import type { Walk } from "@/shared/scene";
 import { missing, type Glyphs } from "@/shared/text";
@@ -21,7 +22,7 @@ export function Tray<T extends string>({ label, value, options, onChange, tight 
   return (
     <div role="group" aria-label={label} className={cn("grid grid-flow-col rounded-[1.3rem_1.6rem_1.4rem_1.7rem] bg-muted p-1", tight ? "auto-cols-auto" : "auto-cols-fr")}>
       {options.map((o) => (
-        <button key={o.id} type="button" aria-pressed={o.id === value} onClick={() => onChange(o.id)} className={cn("min-h-11 rounded-[1.1rem_1.35rem_1.2rem_1.4rem] px-2 whitespace-nowrap", ring, o.id === value ? "bg-primary font-semibold text-primary-foreground" : "hover:bg-foreground/6")}>{o.label}</button>
+        <button key={o.id} type="button" aria-pressed={o.id === value} onClick={() => onChange(o.id)} className={cn("min-h-11 rounded-[1.1rem_1.35rem_1.2rem_1.4rem] px-2 whitespace-nowrap", tight && "max-[359px]:px-1 max-[359px]:text-[0.85rem]", ring, o.id === value ? "bg-primary font-semibold text-primary-foreground" : "hover:bg-foreground/6")}>{o.label}</button>
       ))}
     </div>
   );
@@ -85,10 +86,10 @@ export function PalettePart({ value, onChange }: { value: string; onChange: (p: 
   // One of one's own begins with the colours that are there.
   const start = () => { const { paints, trail } = paletteOf(value); return [...paints, trail].map((c) => c.slice(1)).join("-"); };
   return <>
-    <div role="group" aria-label={t("palette")} className="grid grid-cols-[1fr_1.1fr_1fr_0.9fr_1.5fr] gap-0.5">
+    <div role="group" aria-label={t("palette")} className="grid grid-cols-[0.95fr_1.1fr_1.05fr_0.8fr_1.1fr_1.4fr] gap-0.5">
       {PALETTES.map((p) => (
-        <button key={p.id} type="button" aria-pressed={p.id === value} title={t(`palette.${p.id}.note`)} onClick={() => onChange(p.id)} className={cn("flex min-h-11 flex-col items-center gap-1.5 rounded-[1.2rem_1.5rem_1.3rem_1.6rem] px-0.5 pt-2.5 pb-2 text-[0.88rem] leading-none tracking-tight", ring, p.id === value ? "bg-muted font-semibold shadow-[inset_0_0_0_2px_var(--primary)]" : "hover:bg-muted")}>
-          <Dabs palette={p} className="h-9 w-12" />{t(`palette.${p.id}`)}
+        <button key={p.id} type="button" aria-pressed={p.id === value} title={t(`palette.${p.id}.note`)} onClick={() => onChange(p.id)} className={cn("flex min-h-11 flex-col items-center gap-1.5 rounded-[1.2rem_1.5rem_1.3rem_1.6rem] px-0.5 pt-2.5 pb-2 text-[0.82rem] leading-none tracking-tight", ring, p.id === value ? "bg-muted font-semibold shadow-[inset_0_0_0_2px_var(--primary)]" : "hover:bg-muted")}>
+          <Dabs palette={p} className="h-8 w-11 max-w-full" />{t(`palette.${p.id}`)}
         </button>
       ))}
     </div>
@@ -107,7 +108,7 @@ export function TrailPart({ label, colour, palette, onColour }: { label: string;
   return (
       <div role="group" aria-label={label} className="flex items-center">
         {colours.map((c) => (
-          <button key={c.id ?? "own"} type="button" aria-pressed={c === chosen} aria-label={c.label} title={c.label} onClick={() => onColour(c.id)} className={cn("inline-flex size-11 items-center justify-center rounded-full", ring)}>
+          <button key={c.id ?? "own"} type="button" aria-pressed={c === chosen} aria-label={c.label} title={c.label} onClick={() => onColour(c.id)} className={cn("inline-flex h-11 w-9.5 shrink-0 items-center justify-center rounded-full", ring)}>
             <span style={{ background: c.hex }} className={cn("block size-6 rounded-[46%_54%_52%_48%/55%_47%_53%_45%] transition-shadow", c === chosen ? "shadow-[0_0_0_3px_var(--card),0_0_0_5px_var(--foreground)]" : "shadow-[0_0_0_1px_var(--border)]")} />
           </button>
         ))}
@@ -120,8 +121,9 @@ export const WayPart = ({ way, onWay, ...rest }: { way: Way; colour: string | nu
   {way !== "none" && <TrailPart label={t("trail")} {...rest} />}
 </>;
 
-export const SizePart = ({ value, onChange }: { value: SizeId; onChange: (s: SizeId) => void }) =>
-  <Tray label={t("size.title")} value={value} onChange={onChange} options={SIZES.map((s) => ({ id: s.id, label: sizeName(s) }))} />;
+export type SizeChoice = SizeId | typeof PHONE.id;
+export const SizePart = ({ value, onChange }: { value: SizeChoice; onChange: (s: SizeChoice) => void }) =>
+  <Tray<SizeChoice> tight label={t("size.title")} value={value} onChange={onChange} options={[...SIZES.map((s) => ({ id: s.id, label: sizeName(s) })), { id: PHONE.id, label: t("size.phone") }]} />;
 
 /** What to say when the words of a print would be too small to read, with the size to go up to. */
 export function SizeNote({ marks, size, onChange }: { marks: readonly Mark[]; size: { id: SizeId }; onChange: (s: SizeId) => void }) {
@@ -143,20 +145,20 @@ export const FormatPart = ({ value, onChange }: { value: Format; onChange: (f: F
   </div>
 );
 
-/** The climb as a small line, so that two ways up can be told apart at a glance. */
-function Side({ walk }: { walk?: Walk }) {
+/** The climb as a small line, so that two ways up can be told apart at a glance. It has the colour of the trail, lighter where the panel is dark. */
+function Side({ walk, colour }: { walk?: Walk; colour: string }) {
   if (!walk) return <span className="h-7 w-20 shrink-0" />;
   const low = Math.min(...walk.z), high = Math.max(...walk.z), total = walk.at[walk.at.length - 1];
-  return <svg viewBox="0 0 100 34" className="h-7 w-20 shrink-0 text-trail" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={walk.z.map((z, i) => `${i ? "L" : "M"}${(2 + (walk.at[i] / total) * 96).toFixed(1)} ${(31 - ((z - low) / (high - low)) * 28).toFixed(1)}`).join("")} /></svg>;
+  return <svg viewBox="0 0 100 34" style={{ color: `light-dark(${colour}, color-mix(in oklab, ${colour} 55%, white))` }} className="h-7 w-20 shrink-0" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={walk.z.map((z, i) => `${i ? "L" : "M"}${(2 + (walk.at[i] / total) * 96).toFixed(1)} ${(31 - ((z - low) / (high - low)) * 28).toFixed(1)}`).join("")} /></svg>;
 }
 
-export function RoutePart({ tracks, chosen, sides, onChoose }: { tracks: readonly Track[]; chosen: Track | null; sides: Record<string, Walk>; onChoose: (t: Track) => void }) {
+export function RoutePart({ tracks, chosen, sides, colour, onChoose }: { colour: string; tracks: readonly Track[]; chosen: Track | null; sides: Record<string, Walk>; onChoose: (t: Track) => void }) {
   const only = tracks.length === 1;
   return (
     <div className="no-bar -m-1 flex flex-col gap-2 p-1 lg:max-h-[17rem] lg:overflow-y-auto">
       {tracks.map((r) => {
         const inside = <>
-          <span className="flex items-center justify-between gap-3"><span className="min-w-0 text-[1.06rem] leading-tight font-semibold">{r.title}</span>{r.lines.length === 1 && r.note && <Side walk={sides[r.slug]} />}</span>
+          <span className="flex items-center justify-between gap-3"><span className="min-w-0 text-[1.06rem] leading-tight font-semibold">{r.title}</span>{r.lines.length === 1 && r.note && <Side walk={sides[r.slug]} colour={colour} />}</span>
           <span className="block text-[0.95rem]">{r.facts}</span>
           {r.note && <span className="block text-[0.95rem] leading-snug text-muted-foreground">{r.note}</span>}
         </>;
@@ -187,7 +189,10 @@ export const Field = ({ id, label, value, most, hint, onChange }: { id: string; 
 );
 
 const FIELDS = ["title", "under", "own"] as const;
-export function TextPart({ id, words, onWord, glyphs }: { id: string; words: Words; onWord: (k: keyof Words, v: string) => void; glyphs: Glyphs | null }) {
+/** Said once something is written: a link to the print doesn't carry it. */
+export const LinkNote = () => <p className={cn(note, "col-span-full")}>{t("text.link")}</p>;
+
+export function TextPart({ id, words, onWord, glyphs, written }: { /** Something of one's own is written. */ written: boolean; id: string; words: Words; onWord: (k: keyof Words, v: string) => void; glyphs: Glyphs | null }) {
   const lost = glyphs ? missing(glyphs, FIELDS.map((k) => words[k]).join("")) : [];
   return (
     <div data-words className="grid grid-cols-2 gap-2.5 lg:grid-cols-1">
@@ -197,6 +202,7 @@ export function TextPart({ id, words, onWord, glyphs }: { id: string; words: Wor
         </div>
       ))}
       {lost.length > 0 && <p role="status" className="col-span-full text-[0.95rem] leading-snug">{t("text.missing", { letters: lost.join(" ") })}</p>}
+      {written && <LinkNote />}
     </div>
   );
 }

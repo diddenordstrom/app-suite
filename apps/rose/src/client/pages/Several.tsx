@@ -11,7 +11,7 @@ import { missing } from "@/shared/text";
 import { Bench, Panel, Part } from "../components/Bench";
 import { Dabs } from "../components/Dabs";
 import { CloseIcon, UpIcon } from "../components/icons";
-import { Field, keptPalette, SamiPart, Tray } from "../components/Parts";
+import { Field, keptPalette, LinkNote, SamiPart, Tray } from "../components/Parts";
 import { usePicks } from "../components/picks";
 import { Terrain } from "../components/Workshop";
 import { loadGlyphs, loadGrid, useLoaded } from "../data";
@@ -53,7 +53,7 @@ export function Several() {
   const [from] = walks[0].place.name.split(" – "), to = walks[walks.length - 1].place.name.split(" – ").at(-1);
   const title = inRow ? "Kungsleden" : t(COUNTS[walks.length as 2 | 3 | 4]), km = Math.round(walks.reduce((sum, w) => sum + w.route.km, 0));
   const under = inRow ? t("words.under", { route: `${from} – ${to}`, km: km.toLocaleString(locale) }) : "";
-  const [words, setWord] = useWords(`flera:${inRow ? "kungsleden" : "egna"}`, title, under), [rows, setRow] = useRows();
+  const [words, setWord, , ownWords] = useWords(`flera:${inRow ? "kungsleden" : "egna"}`, title, under), [rows, setRow] = useRows();
   const [tab, setTab] = useState<Tab | "text">("walks");
 
   const glyphs = useLoaded("glyphs", loadGlyphs), ids = walks.map((w) => w.place.id), heights = useLoaded(ids.join(), () => Promise.all(ids.map((id) => loadGrid(id, "near"))));
@@ -103,12 +103,16 @@ export function Several() {
   const chooser = (id: string) => (
     <div className="flex flex-col gap-2">
       <ol className="flex flex-col gap-2">{walks.map((w, i) => (
-        <li key={i} className="flex items-center gap-1">
+        <li key={i} className="flex items-start gap-1">
           <label htmlFor={`${id}-${i}`} className="sr-only">{t("several.walk", { number: i + 1 })}</label>
-          <select id={`${id}-${i}`} value={keyOf(w)} onChange={(e) => setWalks(walks.map((o, k) => (k === i ? ALL.find((a) => keyOf(a) === e.target.value)! : o)))} className="h-11 min-w-0 flex-1 rounded-[1rem_1.2rem_1rem_1.3rem] border-[1.5px] border-edge bg-card px-3 text-base font-semibold text-ellipsis outline-none focus:border-ring focus:shadow-[0_0_0_1px_var(--ring)]">
+          <div className="min-w-0 flex-1">
+          <select id={`${id}-${i}`} value={keyOf(w)} onChange={(e) => setWalks(walks.map((o, k) => (k === i ? ALL.find((a) => keyOf(a) === e.target.value)! : o)))} className="h-11 w-full rounded-[1rem_1.2rem_1rem_1.3rem] border-[1.5px] border-edge bg-card px-3 text-base font-semibold text-ellipsis outline-none focus:border-ring focus:shadow-[0_0_0_1px_var(--ring)]">
             <optgroup label={t("several.walks")}>{WALL.flatMap((place) => place.routes.map((route) => <option key={route.id} value={keyOf({ place, route })}>{place.name}{place.routes.length > 1 ? `, ${t(`route.${route.id}`)}` : ""}</option>))}</optgroup>
             <optgroup label={t("several.parts")}>{PARTS.map((place) => <option key={place.id} value={place.id}>{place.name}</option>)}</optgroup>
           </select>
+          {/* The panel is too narrow for both names, and it is the trail that tells two of them apart. */}
+          {(w.place.part || w.place.routes.length > 1) && <p className="mt-0.5 px-1 text-[0.9rem] leading-snug text-muted-foreground max-lg:hidden">{w.place.part ? w.place.name : underOf(w.route)}</p>}
+          </div>
           <button type="button" disabled={!i} onClick={() => setWalks(swap(walks, i), swap(palettes, i))} aria-label={t("several.up", { place: w.place.name })} title={t("several.up", { place: w.place.name })} className={small}><UpIcon /></button>
           <button type="button" disabled={walks.length <= FEWEST} onClick={() => setWalks(walks.filter((_, k) => k !== i), palettes.filter((_, k) => k !== i))} aria-label={t("several.remove", { place: w.place.name })} title={t("several.remove", { place: w.place.name })} className={small}><CloseIcon /></button>
         </li>
@@ -120,7 +124,7 @@ export function Several() {
   // Ours, and those of one's own that are on the print or were made last.
   const mine = [...palettes, keptPalette()].filter((p): p is Palette => !!p && !isOurs(p.id)), choices = [...PALETTES, ...mine.filter((p, i) => mine.findIndex((o) => o.id === p.id) === i)];
   const colours = <>
-    <Tray label={t("several.colours")} value={mixed ? "each" : "same"} onChange={(v) => { if ((v === "each") !== mixed) choose(v === "each" ? { farger: walks.map((_, i) => (i ? PALETTES[(Math.max(0, PALETTES.findIndex((p) => p.id === palette.id)) + i) % 4] : palette).id).join(",") } : { farger: null, farg: palettes[0] === PALETTES[0] ? null : palettes[0].id }); }} options={[{ id: "same", label: t("several.same") }, { id: "each", label: t("several.each") }]} />
+    <Tray label={t("several.colours")} value={mixed ? "each" : "same"} onChange={(v) => { if ((v === "each") !== mixed) choose(v === "each" ? { farger: walks.map((_, i) => (i ? PALETTES[(Math.max(0, PALETTES.findIndex((p) => p.id === palette.id)) + i) % (PALETTES.length - 1)] : palette).id).join(",") } : { farger: null, farg: palettes[0] === PALETTES[0] ? null : palettes[0].id }); }} options={[{ id: "same", label: t("several.same") }, { id: "each", label: t("several.each") }]} />
     {!mixed ? parts.colours : walks.map((w, i) => (
       <div key={i} role="group" aria-label={t("several.paletteOf", { place: w.place.name })} className="flex flex-col">
         <span className="px-1 text-[0.95rem] font-semibold">{w.place.name}</span>
@@ -135,8 +139,9 @@ export function Several() {
       {walks.map((w) => w.place).filter((p, i, all) => p.sami && all.indexOf(p) === i).map((p) => <SamiPart key={p.id} name={p.name} sami={p.sami!} value={sami} onChange={(on) => choose({ namn: on ? "samiska" : null })} />)}
       <Field id={`${id}-title`} label={t("text.title")} value={words.title} most={LONGEST.title} onChange={(v) => setWord("title", v)} />
       <Field id={`${id}-under`} label={t("text.under")} value={words.under} most={LONGEST.under} onChange={(v) => setWord("under", v)} />
-      {walks.map((w, i) => <Field key={i} id={`${id}-row-${i}`} label={t("several.row", { place: w.place.name })} hint={t("text.ownHint")} value={rows[keyOf(w)] ?? ""} most={32} onChange={(v) => setRow(keyOf(w), v)} />)}
+      {walks.map((w, i) => <Field key={i} id={`${id}-row-${i}`} label={t("several.row", { place: w.place.routes.length > 1 ? `${w.place.name}, ${t(`route.${w.route.id}`)}` : w.place.name })} hint={t("text.ownHint")} value={rows[keyOf(w)] ?? ""} most={32} onChange={(v) => setRow(keyOf(w), v)} />)}
       {lost.length > 0 && <p role="status" className="text-[0.95rem] leading-snug">{t("text.missing", { letters: lost.join(" ") })}</p>}
+      {(ownWords || keys.some((k) => rows[k]?.trim())) && <LinkNote />}
     </div>
   );
   const head = (said: string) => <h2 className="px-1 font-semibold">{said}</h2>, loadLand = () => loadGrid(ids[0], "far");

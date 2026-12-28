@@ -5,7 +5,8 @@ import { WALL } from "@/shared/places";
 import { Beta } from "../components/Beta";
 import { factsFor, Finder } from "../components/Finder";
 import { LANGS, lang, setLang, t, type Lang } from "../i18n";
-import { Experiment } from "./Own";
+import { KitWall } from "./Backgrounds";
+import { Experiment, RangesWall } from "./Own";
 import { SkyWall } from "./Sky";
 import { Questions } from "../components/Questions";
 import { ParksWall } from "./Parks";
@@ -53,9 +54,6 @@ export function Wall() {
         </ul>
         <p className="mx-auto max-w-[44rem] px-5 pt-7 text-center text-lg leading-snug text-balance"><Beta className="mr-2 align-[0.1em]" />{t("beta.wall")}</p>
 
-        <ParksWall heading={heading} ring={ring} />
-        <SkyWall heading={heading} ring={ring} />
-
         <section className="grid items-center gap-x-16 gap-y-7 px-5 pt-16 sm:px-10 sm:pt-24 lg:grid-cols-[1fr_1.2fr]">
           <Link to={WHOLE} aria-label={t("several.whole")} className={`order-last mx-auto block w-full max-w-[21rem] rounded-sm lg:order-none ${ring}`}><span className="oak block transition-transform duration-300 motion-safe:hover:-translate-y-1.5"><img src={`/wall/flera.webp${TAKE}`} alt="" width={700} height={980} loading="lazy" className="block h-auto w-full bg-[#fbf9f5]" /></span></Link>
           <div>
@@ -68,14 +66,9 @@ export function Wall() {
           </div>
         </section>
 
-        <section className="grid items-center gap-x-16 gap-y-7 px-5 pt-16 sm:px-10 sm:pt-24 lg:grid-cols-[1.2fr_1fr]">
-          <div>
-            <h2 className={heading}>{t("photo.wall")}</h2>
-            <p className="mt-5 max-w-[62ch] text-lg leading-relaxed">{t("photo.wallBody")}</p>
-            <Pick className="mt-6" />
-          </div>
-          <Hanging className="flex flex-wrap justify-center gap-8" />
-        </section>
+        <RangesWall heading={heading} />
+
+        <ParksWall heading={heading} ring={ring} />
 
         <section className="mx-3 mt-16 grid items-center gap-x-16 gap-y-5 rounded-[2rem_2.6rem_1.8rem_2.4rem] bg-muted px-6 py-9 sm:mx-6 sm:mt-24 sm:px-12 sm:py-12 lg:grid-cols-[1fr_1.2fr]">
           <div><Experiment /><h2 className={`${heading} mt-3`}>{t("own.link")}</h2></div>
@@ -85,9 +78,22 @@ export function Wall() {
           </div>
         </section>
 
+        <section className="grid items-center gap-x-16 gap-y-7 px-5 pt-16 sm:px-10 sm:pt-24 lg:grid-cols-[1.2fr_1fr]">
+          <div>
+            <h2 className={heading}>{t("photo.wall")}</h2>
+            <p className="mt-5 max-w-[62ch] text-lg leading-relaxed">{t("photo.wallBody")}</p>
+            <Pick className="mt-6" />
+          </div>
+          <Hanging className="flex flex-wrap justify-center gap-8" />
+        </section>
+
+        <SkyWall heading={heading} ring={ring} />
+
+        <KitWall heading={heading} ring={ring} />
+
         <section className="px-5 pt-16 sm:px-10 sm:pt-24">
           <h2 className={heading}>{t("wall.palettes")}</h2>
-          <ul className="mt-7 grid grid-cols-2 gap-x-4 gap-y-8 sm:mt-10 sm:gap-x-8 lg:grid-cols-5">
+          <ul className="mt-7 grid grid-cols-2 gap-x-4 gap-y-8 sm:mt-10 sm:grid-cols-3 sm:gap-x-8 lg:grid-cols-6">
             {PALETTES.map((p, i) => (
               <li key={p.id}>
                 <Link to={`/kebnekaise?motiv=splatter${i ? `&farg=${p.id}` : ""}`} className={`group block rounded-3xl ${ring}`}>

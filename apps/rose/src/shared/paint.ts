@@ -208,9 +208,13 @@ export interface Order {
   seed: number;
   /** One of its own, not the standard one. */
   free: boolean;
+  /** A palette for each of several grounds beside each other; one without paint is left as paper. */
+  each?: readonly Palette[];
 }
 export interface Painting { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer> }
 
+/** How far outside its outline a ground can have paint, when its colours lie beside the lines. Two of them are further apart than twice this. */
+const BESIDE = 0.78;
 /** How many centimetres of a splatter are seen through a piece. */
 const CUT = 26;
 /** A value on the squares of a page, evened out between them. */
@@ -221,11 +225,29 @@ function valueAt(f: Float32Array, page: Frame, x: number, y: number): number {
 
 /** The painting on white, `perCm` dots to a centimetre on 50 × 70: red, green, blue and full cover for each dot. */
 export function paint(order: Order, shape: Shape, perCm: number): Painting {
-  const { page, edge, spots } = shape, splash = order.motif === "splatter", coats = order.palette.bare ? [] : splash ? splatter(order.palette, order.seed) : height(order.view, shape, order.palette, order.seed, order.free);
+  const { page, edge, spots } = shape, splash = order.motif === "splatter", each = spots && order.each, coats = order.palette.bare || each ? [] : splash ? splatter(order.palette, order.seed) : height(order.view, shape, order.palette, order.seed, order.free);
   const width = Math.round(page.w * perCm), high = Math.round(page.h * perCm), data = new Uint8ClampedArray(width * high * 4).fill(255), c = new Float64Array(3);
-  if (splash && spots && edge && !order.palette.bare) {
+  if (each && !splash) {
+    // The coats of a palette are the same for every ground that has it.
+    const made = new Map<Palette, Coat[]>();
     spots.forEach(({ at: [mx, my], w, h }, n) => {
-      const own = splatter(order.palette, ((order.seed + n * 2417 - 1) % 9999) + 1), k = CUT / Math.max(w, h);
+      const palette = each[n];
+      if (palette.bare) return;
+      const own = made.get(palette) ?? height(order.view, shape, palette, order.seed, order.free), a = w / 2 + BESIDE, b = h / 2 + BESIDE;
+      made.set(palette, own);
+      for (let j = Math.max(0, Math.floor((my - b) * perCm)); j < Math.min(high, (my + b) * perCm); j++) for (let i = Math.max(0, Math.floor((mx - a) * perCm)); i < Math.min(width, (mx + a) * perCm); i++) {
+        c[0] = c[1] = c[2] = 255;
+        for (const coat of own) coat((i + 0.5) / perCm, (j + 0.5) / perCm, c);
+        for (let q = 0; q < 3; q++) data[(j * width + i) * 4 + q] = c[q];
+      }
+    });
+    return { width, height: high, data };
+  }
+  if (splash && spots && edge && (each || !order.palette.bare)) {
+    spots.forEach(({ at: [mx, my], w, h }, n) => {
+      const palette = each?.[n] ?? order.palette;
+      if (palette.bare) return;
+      const own = splatter(palette, ((order.seed + n * 2417 - 1) % 9999) + 1), k = CUT / Math.max(w, h);
       for (let j = Math.max(0, Math.floor((my - h / 2) * perCm)); j < Math.min(high, (my + h / 2) * perCm); j++) for (let i = Math.max(0, Math.floor((mx - w / 2) * perCm)); i < Math.min(width, (mx + w / 2) * perCm); i++) {
         const x = (i + 0.5) / perCm, y = (j + 0.5) / perCm, inside = clamp01(valueAt(edge, page, x, y) / 0.08 + 0.5), o = (j * width + i) * 4;
         if (!inside) continue;

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { loadCoffee, useLoaded } from "../data";
 import { lang, t } from "../i18n";
-import type { MadeFile } from "../files";
+import { canHand, type MadeFile } from "../files";
 import { Dialog } from "../ui";
 import { CheckIcon } from "./icons";
 
@@ -37,13 +37,16 @@ function Newsletter() {
 
 /** After a download: the file is theirs already, so what is asked here can all be left. */
 export function Thanks({ file, size, onClose }: { file: MadeFile; size: string; onClose: () => void }) {
-  const coffee = useLoaded("config", loadCoffee), url = coffee.state === "ready" ? coffee.value : null;
+  const coffee = useLoaded("config", loadCoffee), url = coffee.state === "ready" ? coffee.value : null, hand = canHand(file), many = (file.pictures?.length ?? 0) > 1;
+  // Closing the sheet without picking anything is no error.
+  const give = () => { navigator.share({ files: file.pictures! }).catch(() => undefined); };
   return (
-    <Dialog open onClose={onClose} title={<span className="font-display text-[1.8rem] leading-tight font-medium tracking-tight">{t("thanks.title")}</span>} className="rounded-t-[2rem] p-6 sm:max-w-md sm:rounded-[2rem]">
+    <Dialog open onClose={onClose} title={<span className="font-display text-[1.8rem] leading-tight font-medium tracking-tight">{t(!hand ? "thanks.title" : many ? "thanks.kit.title" : "thanks.phone.title")}</span>} className="rounded-t-[2rem] p-6 sm:max-w-md sm:rounded-[2rem]">
       <div className="flex flex-col gap-6">
         <div>
-          <p>{t("thanks.body", { size })}</p>
-          <a href={file.url} download={file.name} className="inline-flex min-h-11 items-center font-semibold text-signature underline underline-offset-3">{t("thanks.again")}</a>
+          <p>{file.pictures ? t(!many ? "thanks.phone.body" : hand ? "thanks.kit.body" : "thanks.kit.zip") : t("thanks.body", { size })}</p>
+          {hand && <button type="button" onClick={give} className="dab my-3 inline-flex min-h-13 w-full items-center justify-center px-5 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring">{t(many ? "thanks.kit.save" : "thanks.phone.save")}</button>}
+          <a href={file.url} download={file.name} className="inline-flex min-h-11 items-center font-semibold text-signature underline underline-offset-3">{t(hand ? "thanks.phone.file" : "thanks.again")}</a>
         </div>
         {url && (
           <div className="flex flex-col gap-3.5 cut bg-muted p-5">
