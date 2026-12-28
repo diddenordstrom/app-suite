@@ -1,4 +1,5 @@
 /** The choices for a print; the same ones on a wide screen's panels and under a phone's tabs. */
+import { FORMATS, type Format } from "@/shared/files";
 import type { Motif } from "@/shared/paint";
 import { PALETTES, TRAILS, type Palette, type PaletteId, type Way } from "@/shared/palettes";
 import type { Track } from "../studio";
@@ -78,6 +79,13 @@ export function WayPart({ way, colour, palette, onWay, onColour }: { way: Way; c
 
 export const SizePart = ({ value, onChange }: { value: SizeId; onChange: (s: SizeId) => void }) =>
   <Tray label={t("size.title")} value={value} onChange={onChange} options={SIZES.map((s) => ({ id: s.id, label: sizeName(s) }))} />;
+
+export const FormatPart = ({ value, onChange }: { value: Format; onChange: (f: Format) => void }) => (
+  <div className="flex flex-col gap-2">
+    <Tray label={t("format.title")} value={value} onChange={onChange} options={FORMATS.map((f) => ({ id: f, label: f.toUpperCase() }))} />
+    <p className={note}>{t(`format.${value}`)}</p>
+  </div>
+);
 
 /** The climb as a small line, so that two ways up can be told apart at a glance. */
 function Side({ walk }: { walk?: Walk }) {
