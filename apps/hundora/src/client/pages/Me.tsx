@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { SuiteLink, ThemePicker, SegmentedControl } from "@homelab/ui";
-import type { ShelfBook } from "@/shared/api";
+import type { GoalPage, ShelfBook } from "@/shared/api";
 import { api, forgetAll, refresh, useAction, useQuery } from "../api";
 import { useMe } from "../me";
 import { lang, LANGS, setLang, t, tn } from "../i18n";
@@ -17,6 +17,7 @@ export function MePage() {
     <Screen className="gap-8 px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-8">
       <h1 className="display flex items-end gap-3 text-[3.125rem]"><Face person={me} size={52} />{me.name}</h1>
       <Shelves />
+      <Year />
       <section className="flex flex-col gap-3">
         <h2 className="heading">{t("lists.title")}</h2>
         <p>{t("lists.meText")}</p>
@@ -67,6 +68,18 @@ function Shelves() {
           <ul className="-mx-5 flex items-end gap-3 overflow-x-auto border-b-10 border-shelf px-5">{r.books.map((b) => (
             <li key={b.book.id} className="w-22 shrink-0"><Link to={`/bok/${b.book.id}`} aria-label={b.book.title} className="block focus-visible:-outline-offset-3">{b.rating !== null && <span className="flex pb-1"><Bookmarks rating={b.rating} /></span>}<Cover book={b.book} className="w-22 rounded-b-none" /></Link></li>))}</ul>
         </div>))}
+    </section>
+  );
+}
+
+function Year() {
+  const { data } = useQuery<GoalPage>("/goals");
+  if (!data) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="heading">{t("goal.title")}</h2>
+      {data.target === null && <p>{t("goal.meNone")}</p>}
+      <Link to="/mal" className="pill pill-line">{data.target === null ? t("goal.set") : `${t("goal.ofBooks", { count: data.books.length, target: data.target })} ${t("goal.booksYear", { year: data.year })}`}</Link>
     </section>
   );
 }

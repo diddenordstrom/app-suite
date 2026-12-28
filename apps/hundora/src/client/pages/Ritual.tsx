@@ -5,7 +5,7 @@ import { FEELS, GUESSES, LINE_MAX, type BookPage, type Ending, type Feel, type G
 import { api, refresh, useAction, useQuery } from "../api";
 import { dayMonth, decimal, inWords, t, tn, upper, type MsgKey } from "../i18n";
 import { BackIcon, CloseIcon, ErrorLine, Face, Moment, Waiting } from "../ui/kit";
-import { BigSpine, BooksBeside, LineField, openedText, PullBookmarks, ratingWord, Spoils } from "../ui/closing";
+import { BigSpine, BooksBeside, InTheYear, LineField, openedText, PullBookmarks, ratingWord, Spoils } from "../ui/closing";
 import { Cover } from "../ui/Cover";
 import { useDrag } from "../ui/drag";
 import { useMe } from "../me";
@@ -237,6 +237,7 @@ function Shelf({ page, rating, ending, onLeave, title }: { page: BookPage; ratin
             </div>
           </BooksBeside>
         </div>
+        {placed && ending?.year && <InTheYear year={ending.year} />}
         {placed && !!ending?.opened.count && <div className="flex items-center gap-3"><span className="flex">{people.slice(0, 3).map((p) => <span key={p.id} className="-mr-2 flex"><Face person={p} size={38} /></span>)}</span><p className="ml-2 text-lg leading-tight"><b>{t("log.opened")}</b> {openedText(ending.opened)}</p></div>}
       </div>
       <div className="flex flex-col gap-1">

@@ -9,6 +9,7 @@ import { Ask, Back, ErrorLine, Face, Faces, Fold, Moment, Screen, share, Waiting
 import { Cover } from "../ui/Cover";
 import { titleSize } from "../ui/cover";
 import { ListCard } from "./Lists";
+import { Together as Goal } from "./Goal";
 
 export function ClubPage() {
   const { id = "" } = useParams();
@@ -27,6 +28,7 @@ export function ClubPage() {
       <Meeting club={club} me={me.id} />
       <Turns club={club} me={me.id} />
       <ClubLists id={club.id} />
+      <Year club={club} />
       <section className="px-5 pt-7.5"><h2 className="heading">{t("talk.title")}</h2><Link to="/snacket" className="pill pill-line mt-3">{t("talk.see")}</Link></section>
       <Upkeep club={club} me={me.id} />
     </Screen>
@@ -134,6 +136,18 @@ function Turns({ club, me }: { club: Club; me: number }) {
           );
         })}
       </ul>
+    </section>
+  );
+}
+
+/** What the club is going for together, and the shelves its members show. */
+function Year({ club }: { club: Club }) {
+  return (
+    <section className="flex flex-col gap-3 px-5 pt-7.5">
+      <h2 className="heading">{t(club.shelves.length ? "goal.clubShelves" : "goal.title")}</h2>
+      {club.shelves.length > 0 && <ul>{club.shelves.map((s) => (
+        <li key={s.person.id} className="border-b-2 border-border"><Link to={`/hylla/${s.person.id}/${s.year}`} className="flex min-h-13 items-center gap-3"><Face person={s.person} /><b className="flex-1">{s.person.name}</b><span>{t("goal.ofBooks", { count: s.count, target: s.target })}</span></Link></li>))}</ul>}
+      <Goal club={club} goal={club.goal} year={Number(todayIso().slice(0, 4))} members={club.members.length} open />
     </section>
   );
 }

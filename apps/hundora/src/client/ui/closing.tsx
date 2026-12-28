@@ -1,9 +1,10 @@
 /** What the quick log and the ritual share: pulling out bookmarks, the line, the shelf. */
 import type { ReactNode } from "react";
 import { cn } from "@homelab/ui";
-import { LINE_MAX, type Opened } from "@/shared/api";
+import { LINE_MAX, type Ending, type Opened } from "@/shared/api";
 import { inWords, list, t, tn, type MsgKey } from "../i18n";
 import { spines } from "./cover";
+import { YearShelf } from "./YearShelf";
 
 export const ratingWord = (r: number) => t(`rating.word.${r}` as MsgKey);
 
@@ -74,3 +75,12 @@ export function BigSpine({ title, rating }: { title: string; rating: number }) {
     </>
   );
 }
+
+/** The book in its place on the year's shelf, for someone who has one. */
+export const InTheYear = ({ year: { year, target, titles } }: { year: NonNullable<Ending["year"]> }) => (
+  <div className="flex flex-col gap-3">
+    <p className="flex items-baseline gap-2.5"><b className="text-3xl tracking-[-0.04em]">{t("goal.ofBooks", { count: titles.length, target })}</b>{t("goal.booksYear", { year })}</p>
+    <YearShelf titles={titles} target={target} />
+    {titles.length >= target && <b>{t("goal.full")}</b>}
+  </div>
+);

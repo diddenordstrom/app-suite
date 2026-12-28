@@ -4,7 +4,7 @@ import { LINE_MAX, type BookPage, type Ending, type MyReading, type ShelfBook } 
 import { api, refresh, useAction, useQuery } from "../api";
 import { dayMonth, decimal, t, tn, todayIso } from "../i18n";
 import { CloseIcon, ErrorLine, Moment, Screen, Waiting } from "../ui/kit";
-import { BigSpine, BooksBeside, LineField, openedText, PullBookmarks, ratingWord, Spoils } from "../ui/closing";
+import { BigSpine, BooksBeside, InTheYear, LineField, openedText, PullBookmarks, ratingWord, Spoils } from "../ui/closing";
 import { Cover } from "../ui/Cover";
 import { titleSize } from "../ui/cover";
 import { useMe } from "../me";
@@ -109,6 +109,7 @@ function Saved({ page: { book, mine }, onChange }: { page: BookPage; onChange: (
         <h1 role="status" className="display text-[3.625rem]">{t("log.saved")}</h1>
         {mine?.line && <p className="-mt-2 text-[1.3125rem] leading-snug">{mine.line}</p>}
         {!!ending?.opened.count && <p className="text-lg leading-snug"><b>{t("log.opened")}</b> {openedText(ending.opened)}</p>}
+        {ending?.year && <InTheYear year={ending.year} />}
       </div>
       <div className="flex flex-col gap-1">
         <Link {...afterwards(me, `/bok/${book.id}`)} replace className="pill pill-pink">{t(ending?.opened.count ? "log.readThem" : "log.toBook")}</Link>

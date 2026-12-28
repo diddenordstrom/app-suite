@@ -4,7 +4,7 @@ import { createApp } from "./app";
 import { newInviteCode } from "./clubs";
 import type { Config } from "./config";
 import { createDb, type Db } from "./db";
-import { attendance, books, clubs, listBooks, lists, meetings, memberships, picks, progress, readings, sessions, slips, users } from "./db/schema";
+import { attendance, books, clubGoals, clubs, goalClubs, goals, listBooks, lists, meetings, memberships, picks, progress, readings, sessions, slips, users } from "./db/schema";
 import { addMonths } from "./turns";
 import { createReader, today } from "./viewer";
 
@@ -66,6 +66,12 @@ export function seedHundoraDemo(db: Db, userId: number) {
     for (const readerId of [ebba, samira, nils]) db.insert(attendance).values({ meetingId: meeting, readerId }).run();
     // The visitor is next, so that choosing a book can be tried.
     db.insert(picks).values({ clubId: club.id, month: addMonths(month, 2), readerId: nils, bookId: dune }).run();
+
+    const year = Number(today().slice(0, 4));
+    db.insert(goals).values([{ readerId: me, year, target: 12 }, { readerId: ebba, year, target: 20 }, { readerId: samira, year, target: 6 }]).run();
+    // Ebba shows hers. That Samira has one is for Samira to know.
+    db.insert(goalClubs).values({ readerId: ebba, year, clubId: club.id }).run();
+    db.insert(clubGoals).values({ clubId: club.id, year, target: 40 }).run();
 
     const [vind, tag] = [book("Vindsnyckeln", "Ida Berg", 2025, 41), book("Sista tåget hem", "Omar Lind", 2019, 22)];
     db.insert(readings).values({ readerId: me, bookId: vind, status: "want", updatedAt: now - DAY }).run();

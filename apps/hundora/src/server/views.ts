@@ -3,6 +3,7 @@ import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import { attendance, books, covers, meetings, picks, readings } from "./db/schema";
+import { clubGoal, shelvesShown, thisYear } from "./goals";
 import { picksFrom, queueOf, type ClubRow } from "./clubs";
 import { addMonths } from "./turns";
 import { peopleById, today, toPerson, type Reader } from "./viewer";
@@ -64,5 +65,6 @@ export function clubView(db: Db, config: Config, club: ClubRow, viewer: Reader, 
       const p = chosen.get(month);
       return { person: toPerson(m), month, book: p ? turnBooks.get(p.bookId) ?? null : null };
     }),
+    goal: clubGoal(db, club.id, thisYear()), shelves: shelvesShown(db, club.id, thisYear()),
   };
 }

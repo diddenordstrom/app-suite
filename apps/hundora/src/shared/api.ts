@@ -78,6 +78,9 @@ export interface Club {
   progress: { person: Person; pos: number; done: boolean }[];
   meeting: Meeting | null;
   turns: { person: Person; month: string; book: BookBrief | null }[];
+  goal: ClubGoal | null;
+  /** This year's shelves that members show the club. */
+  shelves: { person: Person; year: number; target: number; count: number }[];
 }
 
 /** A book found in a catalogue, not added yet. Sent back as it is to add it. */
@@ -136,6 +139,8 @@ export interface Ending {
   opened: Opened;
   /** Titles beside it on the shelf. */
   shelf: string[];
+  /** The year's shelf with this book on it, for someone who has a goal for the year. */
+  year: { year: number; target: number; titles: string[] } | null;
 }
 export interface ShelfBook { book: BookBrief; status: Status; pos: number; rating: number | null; line: string | null; endedOn: string | null }
 
@@ -230,3 +235,23 @@ export interface ListPage extends ListBrief {
 }
 export const LIST_TITLE_MAX = 40;
 export const LIST_WHY_MAX = 80;
+
+/** What a club has read together in a year. `target` is what somebody in it chose, and has nothing to do with anyone's own. */
+export interface ClubGoal { year: number; target: number; count: number }
+export interface GoalPage {
+  year: number;
+  person: Person;
+  mine: boolean;
+  /** Null: none set for this year. */
+  target: number | null;
+  /** Finished in the year, in that order. */
+  books: { book: BookBrief; endedOn: string; rating: number | null }[];
+  /** For oneself: which clubs see the shelf, and what they read together. */
+  clubs: { id: number; name: string; members: number; shown: boolean; goal: ClubGoal | null }[];
+  /** Years to look at. */
+  years: number[];
+  /** This year and the next one can be changed. */
+  open: boolean;
+}
+export const GOAL_MAX = 365;
+export const CLUB_GOAL_MAX = 5000;

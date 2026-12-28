@@ -163,3 +163,24 @@ export const listBooks = sqliteTable("list_books", {
   place: integer("place").notNull(),
   addedAt: integer("added_at").notNull(),
 }, (t) => [unique("list_books_once").on(t.listId, t.bookId)]);
+
+/** How many books somebody wants to finish in a year. Only they know, unless they show it to a club. */
+export const goals = sqliteTable("goals", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  year: integer("year").notNull(),
+  target: integer("target").notNull(),
+}, (t) => [primaryKey({ columns: [t.readerId, t.year] })]);
+
+/** The clubs a year's shelf is shown to. */
+export const goalClubs = sqliteTable("goal_clubs", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  year: integer("year").notNull(),
+  clubId: integer("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.readerId, t.year, t.clubId] })]);
+
+/** A club's goal together: a number somebody in it chose, never put together from the members' own. */
+export const clubGoals = sqliteTable("club_goals", {
+  clubId: integer("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
+  year: integer("year").notNull(),
+  target: integer("target").notNull(),
+}, (t) => [primaryKey({ columns: [t.clubId, t.year] })]);
