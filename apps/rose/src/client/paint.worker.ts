@@ -1,10 +1,10 @@
 /** Paints away from the page, so that nothing stops while it does. */
 import type { Grid } from "@/shared/heights";
 import { darkness, paint, shapeOf, type Dark, type Motif, type Order, type Painting, type Shape } from "@/shared/paint";
-import { paletteOf, type PaletteId } from "@/shared/palettes";
+import { paletteOf } from "@/shared/palettes";
 import type { View } from "@/shared/places";
 
-export interface Wish { /** What the heights are known by. */ ground: string; view: View; motif: Motif; palette: PaletteId; seed: number; free: boolean }
+export interface Wish { /** What the heights are known by. */ ground: string; view: View; motif: Motif; palette: string; seed: number; free: boolean }
 export interface Ask { id: number; wish: Wish; perCm: number; /** The heights, when they are others than last time. */ grid?: Grid }
 export type Answer = { id: number; painting: Painting; dark: Dark } | { id: number; error: string };
 

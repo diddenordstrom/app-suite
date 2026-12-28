@@ -3,6 +3,7 @@
  * centimetres on a page of 50 × 70, and what looks like chance comes from `dice(number)` alone. Runs in a worker.
  */
 import { blurred } from "./blur";
+import { edgeOf } from "./edge";
 import { heightAt, type Grid } from "./heights";
 import type { Palette } from "./palettes";
 import type { View } from "./places";
@@ -135,7 +136,7 @@ export function unevenAt(kind: "weave" | "drift" | "ragged", x: number, y: numbe
 
 // ---------- height: the mountain itself, in three shapes ----------
 /** Heights on the page, evened out, and sinking towards the edges so that the shapes close by themselves. */
-export interface Shape { z: Float32Array; steep: Float32Array }
+export interface Shape { z: Float32Array; steep: Float32Array; /** Centimetres to the end of the ground, less than nought outside it. */ edge?: Float32Array }
 const SW = PAGE_W * PER_CM + 1, SH = PAGE_H * PER_CM + 1;
 export function shapeOf(v: View, grid: Grid): Shape {
   const soft: Grid = { ...grid, z: blurred(grid.z, grid.nx, grid.ny, v.soft / grid.cell, v.soft / grid.cell, false) }, { cloud } = unevenness();
@@ -152,7 +153,7 @@ export function shapeOf(v: View, grid: Grid): Shape {
       steep[j * SW + i] = (Math.sqrt(a * a + b * b) * PER_CM) / 2;
     }
   }
-  return { z, steep };
+  return grid.outline ? { z, steep, edge: edgeOf(grid.outline, v) } : { z, steep };
 }
 
 function height(view: View, shape: Shape, palette: Palette, seed: number, free: boolean): Coat[] {
@@ -167,9 +168,9 @@ function height(view: View, shape: Shape, palette: Palette, seed: number, free: 
     // One of its own is like a print pulled by hand: each colour a little beside the lines, and more or less of it.
     const line = level + (free ? between(-0.3, 0.3) * gap : 0), sx = free ? between(-0.7, 0.7) : 0, sy = free ? between(-0.7, 0.7) : 0;
     return (x, y, c) => {
-      const px = x + sx, py = y + sy, above = read(shape.z, px, py) - line;
-      if (above < -40 - gap * 0.2) return;
-      const n = at(weave, x + wx, y + wy), inside = above / Math.max(read(shape.steep, px, py), 1) + n * 0.025;
+      const px = x + sx, py = y + sy, end = shape.edge ? read(shape.edge, px, py) : Infinity, above = shape.edge && !k ? Infinity : read(shape.z, px, py) - line;
+      if (above < -40 - gap * 0.2 || end < -0.2) return;
+      const n = at(weave, x + wx, y + wy), inside = Math.min(above / Math.max(read(shape.steep, px, py), 1), end) + n * 0.025;
       if (inside < -0.06) return;
       const cover = clamp01(inside / 0.11 + 0.5) * (1 - 0.05 * Math.max(0, n) ** 2);
       for (let i = 0; i < 3; i++) c[i] = c[i] * (1 - cover) + Math.min(255, paint[i] + n * 7) * cover;

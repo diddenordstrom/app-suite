@@ -7,6 +7,7 @@ import { factsFor, Finder } from "../components/Finder";
 import { LANGS, lang, setLang, t, type Lang } from "../i18n";
 import { Experiment } from "./Own";
 import { Questions } from "../components/Questions";
+import { ParksWall } from "./Parks";
 import { Hanging, Pick } from "./Photo";
 import { WHOLE } from "./Several";
 import { anyNumber } from "../number";
@@ -50,6 +51,8 @@ export function Wall() {
           ))}
         </ul>
         <p className="mx-auto max-w-[44rem] px-5 pt-7 text-center text-lg leading-snug text-balance"><Beta className="mr-2 align-[0.1em]" />{t("beta.wall")}</p>
+
+        <ParksWall heading={heading} ring={ring} />
 
         <section className="grid items-center gap-x-16 gap-y-7 px-5 pt-16 sm:px-10 sm:pt-24 lg:grid-cols-[1fr_1.2fr]">
           <Link to={WHOLE} aria-label={t("several.whole")} className={`order-last mx-auto block w-full max-w-[21rem] rounded-sm lg:order-none ${ring}`}><span className="oak block transition-transform duration-300 motion-safe:hover:-translate-y-1.5"><img src={`/wall/flera.webp${TAKE}`} alt="" width={700} height={980} loading="lazy" className="block h-auto w-full bg-[#fbf9f5]" /></span></Link>

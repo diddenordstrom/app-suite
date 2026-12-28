@@ -5,8 +5,9 @@ import { formatOf } from "@/shared/files";
 import type { Motif } from "@/shared/paint";
 import { paletteOf, PALETTES, TRAILS, type Palette, type Way } from "@/shared/palettes";
 import { SIZES, type SizeId } from "@/shared/print";
+import { t } from "../i18n";
 import { anyNumber } from "../number";
-import { FormatPart, MotifPart, NamesPart, PalettePart, SizePart, VersionPart, WayPart } from "./Parts";
+import { FormatPart, MotifPart, NamesPart, PalettePart, SizePart, TrailPart, VersionPart, WayPart } from "./Parts";
 
 const WAYS: Record<string, Way> = { streckad: "dashed", ingen: "none" };
 
@@ -19,6 +20,8 @@ export function usePicks({ standardNote, namesNote, first = SIZES[1].id }: { sta
   const choose = (what: Record<string, string | null>) => setQuery((q) => { for (const [k, v] of Object.entries(what)) if (v) q.set(k, v); else q.delete(k); return q; }, { replace: true, preventScrollReset: true });
   return {
     query, choose, motif, palette, number, way, named, format, size,
+    /** The Sámi names are asked for. */
+    sami: query.get("namn") === "samiska",
     /** The colour of the trail on a palette: its own, when no other is chosen. */
     trailOn: (p: Palette) => trail?.hex ?? p.trail,
     parts: {
@@ -30,6 +33,7 @@ export function usePicks({ standardNote, namesNote, first = SIZES[1].id }: { sta
         onLock={() => choose({ last: locked ? null : "1" })} />,
       colours: <PalettePart value={palette.id} onChange={(p) => choose({ farg: p === PALETTES[0].id ? null : p })} />,
       ways: <WayPart way={way} colour={trail?.id ?? null} palette={palette} onWay={(w) => choose({ vag: w === "dashed" ? "streckad" : w === "none" ? "ingen" : null })} onColour={(c) => choose({ vagfarg: c })} />,
+      trail: <TrailPart label={t("parks.colour")} colour={trail?.id ?? null} palette={palette} onColour={(c) => choose({ vagfarg: c })} />,
       names: <NamesPart value={named} onChange={(on) => choose({ toppar: on ? "1" : null })}>{named && namesNote}</NamesPart>,
       formats: <FormatPart value={format} onChange={(f) => choose({ format: f === "pdf" ? null : f })} />,
       sizes: <SizePart value={size.id} onChange={(s) => choose({ storlek: s === first ? null : s })} />,

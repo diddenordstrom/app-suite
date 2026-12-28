@@ -4,6 +4,8 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 
+// The names of pictures after the address take only those.
+const only = process.argv.slice(3);
 const { chromium } = createRequire(import.meta.url)("playwright");
 const base = process.argv[2] ?? "http://localhost:5250", out = path.resolve(import.meta.dirname, "../public/wall");
 const whole = { x: 0, y: 0, w: 1, h: 1, wide: 700, high: 980 };
@@ -18,6 +20,7 @@ const PICTURES = {
   treparksmotet: ["/treparksmotet", "", whole, "all"],
   sonfjallet: ["/sonfjallet", "?farg=padda", whole, "all"],
   flera: ["/flera", "?berg=kungsleden-1,kungsleden-2,kungsleden-3,kungsleden-4&farg=isbjorn", whole, "all"],
+  nationalparker: ["/nationalparker", "", whole, "all"],
   "foto-dass": ["/foto/dass", "", whole, "all"],
   farg: [...splatter(), { ...square, wide: 900, high: 900 }, "paint"],
   "farg-utter": [...splatter(), square, "lines"],
@@ -28,7 +31,7 @@ const PICTURES = {
 };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
-await Promise.all(Object.entries(PICTURES).map(async ([name, [place, query, cut, what]]) => {
+await Promise.all(Object.entries(PICTURES).filter(([name]) => !only.length || only.includes(name)).map(async ([name, [place, query, cut, what]]) => {
   const page = await browser.newPage({ viewport: { width: 1500, height: 1000 }, colorScheme: "light" });
   await page.goto(`${base}${place}${query}`);
   await page.locator('[data-painted="yes"]').waitFor({ timeout: 60_000 });

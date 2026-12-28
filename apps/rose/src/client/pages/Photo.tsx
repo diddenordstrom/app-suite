@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { paletteOf, PALETTES } from "@/shared/palettes";
+import { ownPalette, paletteOf, PALETTES } from "@/shared/palettes";
 import type { Painting } from "@/shared/paint";
 import { boxOf, CLOSEST, cutOf, LYING, PHOTOS, sharpness, SOFT, UPRIGHT, type Edge, type Hung, type Work } from "@/shared/photo";
 import { wording } from "@/shared/print";
@@ -10,7 +10,7 @@ import { PalettePart, TextPart, Tray } from "../components/Parts";
 import { usePicks } from "../components/picks";
 import { loadGlyphs, useLoaded } from "../data";
 import { makeFile } from "../files";
-import { sizeName } from "../format";
+import { paletteName, sizeName } from "../format";
 import { t } from "../i18n";
 import { developed, fetchPhoto, ownPhoto, readPhoto, setOwnPhoto } from "../photo";
 import { cn, Spinner } from "../ui";
@@ -81,7 +81,7 @@ function PhotoStudio({ hung }: { hung: Hung | null }) {
   const name = hung ? t(`photo.${hung.id}`) : t("photo.nameless");
   const { query, choose, number, format, size, parts } = usePicks({ standardNote: t(hung ? "photo.standard" : "photo.standard.own"), first: hung?.size });
   const lying = query.get("liggande") === "1", sheet = lying ? LYING : UPRIGHT, edge: Edge = EDGES[query.get("kant") ?? ""] ?? "straight", box = boxOf(sheet, edge);
-  const own = !PALETTES.some((p) => p.id === query.get("farg")), palette = paletteOf(query.get("farg"));
+  const own = !PALETTES.some((p) => p.id === query.get("farg")) && !ownPalette(query.get("farg")), palette = paletteOf(query.get("farg"));
   const loaded = useLoaded(`photo-${hung?.id ?? "egen"}`, () => (hung ? fetchPhoto(hung.id) : Promise.resolve(ownPhoto()!))), again = loaded.again;
   // Another photo can be picked while this page is open.
   const photo = hung ? (loaded.state === "ready" ? loaded.value : null) : ownPhoto();
@@ -102,7 +102,7 @@ function PhotoStudio({ hung }: { hung: Hung | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` says all that is developed
   }, [key, photo]);
 
-  const written = useMemo(() => (glyphs.state === "ready" ? wording(glyphs.value, words, palette, own ? "Röse" : t("note.standard", { palette: t(`palette.${palette.id}`) }), "", sheet.rows) : null), [glyphs, words, palette, own, sheet]);
+  const written = useMemo(() => (glyphs.state === "ready" ? wording(glyphs.value, words, palette, own ? "Röse" : t("note.standard", { palette: paletteName(palette) }), "", sheet.rows) : null), [glyphs, words, palette, own, sheet]);
   // A page that has been turned has nothing on it until the photo has been developed for it.
   const shown = now && now.page === sheet.page && now.photo === photo ? now.painting : null, busy = now !== null && (now.key !== key || now.photo !== photo), ready = !!(shown && written && !busy);
   const paper = lying ? { ...size, w: size.h, h: size.w } : size, dots = size.dots / 50, soft = cut && sharpness(cut, box, sheet.page, paper.w) < SOFT;

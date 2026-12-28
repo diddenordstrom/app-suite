@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { bordersOf, PLACES, routePoints, WALL, type Place, type Route } from "@/shared/places";
-import { paletteOf, PALETTES, type Palette, type PaletteId } from "@/shared/palettes";
+import { isOurs, paletteOf, PALETTES, type Palette } from "@/shared/palettes";
 import type { Grid } from "@/shared/heights";
 import { nameMarks } from "@/shared/names";
 import type { Painting } from "@/shared/paint";
@@ -11,12 +11,12 @@ import { missing } from "@/shared/text";
 import { Bench, Panel, Part } from "../components/Bench";
 import { Dabs } from "../components/Dabs";
 import { CloseIcon, UpIcon } from "../components/icons";
-import { Field, Tray } from "../components/Parts";
+import { Field, keptPalette, SamiPart, Tray } from "../components/Parts";
 import { usePicks } from "../components/picks";
 import { Terrain } from "../components/Workshop";
 import { loadGlyphs, loadGrid, useLoaded } from "../data";
 import { makeFile } from "../files";
-import { factsOf, underOf } from "../format";
+import { factsOf, paletteName, underOf } from "../format";
 import { locale, t } from "../i18n";
 import type { Wish } from "../paint.worker";
 import { painted, type Painted } from "../painting";
@@ -43,7 +43,7 @@ const COUNTS = { 2: "several.2", 3: "several.3", 4: "several.4" } as const;
 const ring = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function Several() {
-  const { query, choose, motif, palette, number, way, trailOn, named, format, size, parts } = usePicks({ standardNote: t("several.standard") });
+  const { query, choose, motif, palette, number, way, trailOn, named, sami, format, size, parts } = usePicks({ standardNote: t("several.standard") });
   const list = query.get("berg"), walks = useMemo(() => walkedOf(list), [list]), keys = walks.map(keyOf);
   const own = query.get("farger")?.split(",") ?? null, palettes = walks.map((_, i) => (own ? paletteOf(own[i] ?? null) : palette)), mixed = own !== null;
   const setWalks = (next: Walked[], colours: readonly Palette[] = palettes) => choose({ berg: next.map(keyOf).join(","), ...(mixed && { farger: colours.map((p) => p.id).join(",") }) });
@@ -84,16 +84,16 @@ export function Several() {
   const trails = now && drawn && drawn.flatMap((d, i) => moved(trailMarks(d.gone, way, trailOn(now.palettes[i]), now.palettes[i], now.done[i].dark, true, d.up), d.spot));
   const names = now && drawn && named && glyphs.state === "ready" ? drawn.flatMap((d, i) => {
     const { place } = now.walks[i], paint = now.palettes[i];
-    return moved(nameMarks(glyphs.value, place.peaks.map((p) => ({ name: p.name, at: onPage(place.view, [[p.x, p.y]])[0] })), paint.bare ? null : now.done[i].painting, paint, way === "none" ? [] : [d.gone], 4, namesUp(d.spot.s)), d.spot);
+    return moved(nameMarks(glyphs.value, place.peaks.map((p) => ({ name: (sami && p.sami) || p.name, at: onPage(place.view, [[p.x, p.y]])[0] })), paint.bare ? null : now.done[i].painting, paint, way === "none" ? [] : [d.gone], 4, namesUp(d.spot.s)), d.spot);
   }) : [];
-  const same = !mixed || palettes.every((p) => p === palettes[0]);
-  const note = [number === null || palettes.every((p) => p.bare) ? "Röse" : t("note.several", { motif: t(`motif.${motif}`), number }), same && t(`palette.${palettes[0].id}`)].filter(Boolean).join(" · ");
-  const written = now && glyphs.state === "ready" ? severalWords(glyphs.value, words.title, words.under, now.walks.map((w, i) => ({ name: w.place.name, under: way === "none" ? "" : w.place.part ? factsOf(w.route) : underOf(w.route), own: rows[keyOf(w)] ?? "", palette: now.palettes[i] })), note) : null;
+  const same = !mixed || palettes.every((p) => p.id === palettes[0].id);
+  const note = [number === null || palettes.every((p) => p.bare) ? "Röse" : t("note.several", { motif: t(`motif.${motif}`), number }), same && paletteName(palettes[0])].filter(Boolean).join(" · ");
+  const written = now && glyphs.state === "ready" ? severalWords(glyphs.value, words.title, words.under, now.walks.map((w, i) => ({ name: (sami && w.place.sami) || w.place.name, under: way === "none" ? "" : w.place.part ? factsOf(w.route) : underOf(w.route), own: rows[keyOf(w)] ?? "", palette: now.palettes[i] })), note) : null;
   const busy = now !== null && now.key !== key, ready = !!(now && drawn && written && !busy);
 
   const make = async () => {
     const { whole } = await paintAll(now!.grids, size.dots / PAGE.w), name = words.title.trim() || title;
-    return makeFile(format, { marks: [...ground!, ...trails!, ...names, ...written!], painting: whole, bare: palettes.every((p) => p.bare), size, title: name, name: `${name} ${same ? t(`palette.${palettes[0].id}`) : ""} ${number ?? ""}` });
+    return makeFile(format, { marks: [...ground!, ...trails!, ...names, ...written!], painting: whole, bare: palettes.every((p) => p.bare), size, title: name, name: `${name} ${same ? paletteName(palettes[0]) : ""} ${number ?? ""}` });
   };
   const again = () => { if (spilled) location.reload(); if (glyphs.state === "failed") glyphs.again(); if (heights.state === "failed") heights.again(); };
 
@@ -116,12 +116,14 @@ export function Several() {
       {!(inRow && walks.length === MOST) && <button type="button" onClick={() => choose({ berg: PARTS.map((p) => p.id).join(","), farger: null, ...(mixed && { farg: palettes[0].id }) })} className={cn("min-h-11 px-1 text-left font-semibold underline underline-offset-3", ring)}>{t("several.whole")}</button>}
     </div>
   );
+  // Ours, and those of one's own that are on the print or were made last.
+  const mine = [...palettes, keptPalette()].filter((p): p is Palette => !!p && !isOurs(p.id)), choices = [...PALETTES, ...mine.filter((p, i) => mine.findIndex((o) => o.id === p.id) === i)];
   const colours = <>
-    <Tray label={t("several.colours")} value={mixed ? "each" : "same"} onChange={(v) => { if ((v === "each") !== mixed) choose(v === "each" ? { farger: walks.map((_, i) => PALETTES[(PALETTES.indexOf(palette) + i) % 4].id).join(",") } : { farger: null, farg: palettes[0] === PALETTES[0] ? null : palettes[0].id }); }} options={[{ id: "same", label: t("several.same") }, { id: "each", label: t("several.each") }]} />
+    <Tray label={t("several.colours")} value={mixed ? "each" : "same"} onChange={(v) => { if ((v === "each") !== mixed) choose(v === "each" ? { farger: walks.map((_, i) => (i ? PALETTES[(Math.max(0, PALETTES.findIndex((p) => p.id === palette.id)) + i) % 4] : palette).id).join(",") } : { farger: null, farg: palettes[0] === PALETTES[0] ? null : palettes[0].id }); }} options={[{ id: "same", label: t("several.same") }, { id: "each", label: t("several.each") }]} />
     {!mixed ? parts.colours : walks.map((w, i) => (
       <div key={i} role="group" aria-label={t("several.paletteOf", { place: w.place.name })} className="flex flex-col">
         <span className="px-1 text-[0.95rem] font-semibold">{w.place.name}</span>
-        <div className="grid grid-cols-5 gap-0.5">{PALETTES.map((p) => <button key={p.id} type="button" aria-pressed={p === palettes[i]} aria-label={t(`palette.${p.id}`)} title={t(`palette.${p.id}`)} onClick={() => choose({ farger: palettes.map((o, k): PaletteId => (k === i ? p.id : o.id)).join(",") })} className={cn("inline-flex min-h-11 items-center justify-center rounded-[1rem_1.3rem_1.1rem_1.4rem]", ring, p === palettes[i] ? "bg-muted shadow-[inset_0_0_0_2px_var(--primary)]" : "hover:bg-muted")}><Dabs palette={p} className="h-8 w-11" /></button>)}</div>
+        <div className="grid auto-cols-fr grid-flow-col gap-0.5">{choices.map((p) => <button key={p.id} type="button" aria-pressed={p.id === palettes[i].id} aria-label={paletteName(p)} title={paletteName(p)} onClick={() => choose({ farger: palettes.map((o, k) => (k === i ? p.id : o.id)).join(",") })} className={cn("inline-flex min-h-11 items-center justify-center rounded-[1rem_1.3rem_1.1rem_1.4rem]", ring, p.id === palettes[i].id ? "bg-muted shadow-[inset_0_0_0_2px_var(--primary)]" : "hover:bg-muted")}><Dabs palette={p} className="h-8 w-11" /></button>)}</div>
       </div>
     ))}
   </>;
@@ -129,6 +131,7 @@ export function Several() {
   const lost = glyphs.state === "ready" ? missing(glyphs.value, [words.title, words.under, ...keys.map((k) => rows[k] ?? "")].join("")) : [];
   const text = (id: string) => (
     <div data-words className="flex flex-col gap-2.5">
+      {walks.map((w) => w.place).filter((p, i, all) => p.sami && all.indexOf(p) === i).map((p) => <SamiPart key={p.id} name={p.name} sami={p.sami!} value={sami} onChange={(on) => choose({ namn: on ? "samiska" : null })} />)}
       <Field id={`${id}-title`} label={t("text.title")} value={words.title} most={LONGEST.title} onChange={(v) => setWord("title", v)} />
       <Field id={`${id}-under`} label={t("text.under")} value={words.under} most={LONGEST.under} onChange={(v) => setWord("under", v)} />
       {walks.map((w, i) => <Field key={i} id={`${id}-row-${i}`} label={t("several.row", { place: w.place.name })} hint={t("text.ownHint")} value={rows[keyOf(w)] ?? ""} most={32} onChange={(v) => setRow(keyOf(w), v)} />)}

@@ -11,4 +11,5 @@ export const CheckIcon = icon(<path d="M5 12.5l4.5 4.5L19 7.5" />);
 export const UndoIcon = icon(<path d="M8 5L4 9l4 4M4.5 9H14a5 5 0 010 10h-4" />);
 export const LockIcon = icon(<><rect x="5.5" y="11" width="13" height="9" rx="2.5" /><path d="M8.5 11V8a3.5 3.5 0 017 0v3" /></>);
 export const UnlockIcon = icon(<><rect x="5.5" y="11" width="13" height="9" rx="2.5" /><path d="M8.5 11V7.5a3.5 3.5 0 016.7-1.4" /></>);
+export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
 export const CloseIcon = icon(<path d="M6 6l12 12M18 6L6 18" />);

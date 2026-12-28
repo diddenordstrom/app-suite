@@ -24,6 +24,8 @@ export interface Place {
   /** A part of a longer trail: found by searching and among several in one, but not on the wall. */
   part?: true;
   name: string;
+  /** What the Sámi call it, for the title. */
+  sami?: string;
   routes: Route[];
   view: View;
   /** The number of the standard splatter, picked by eye. */
@@ -36,11 +38,11 @@ export interface Place {
 
 export const PLACES: readonly Place[] = [
   {
-    id: "kebnekaise", name: "Kebnekaise", standard: 9,
+    id: "kebnekaise", name: "Kebnekaise", sami: "Giebmegáisi", standard: 9,
     routes: [{ id: "keb-vastra", slug: "vastra", km: 8.7, climb: 1600 }, { id: "keb-ostra", slug: "ostra", km: 6.9, climb: 1400 }],
     view: { x: -100, y: 100, scale: 225, soft: 110, calm: 54, levels: [1150, 1500, 1800], close: 2600, step: 70 },
-    peaks: [{ name: "Sydtoppen", x: -1891, y: 1099 }, { name: "Nordtoppen", x: -1397, y: 1555 }, { name: "Tolpagorni", x: -1980, y: -1995 }, { name: "Vierranvárri", x: -2649, y: -942 }, { name: "Tarfalatjårro", x: 3793, y: 2526 }, { name: "Singitjåkka", x: -3271, y: -3445 }, { name: "Kaskasatjåkka", x: 886, y: 5707 }],
-    words: "sverige sydtoppen nordtoppen vierranvárri kaffedalen lappland fjällen",
+    peaks: [{ name: "Sydtoppen", x: -1891, y: 1099 }, { name: "Nordtoppen", x: -1397, y: 1555 }, { name: "Tolpagorni", sami: "Duolbagorni", x: -1980, y: -1995 }, { name: "Vierranvárri", x: -2649, y: -942 }, { name: "Tarfalatjårro", sami: "Darfálčorru", x: 3793, y: 2526 }, { name: "Singitjåkka", sami: "Siŋŋičohkka", x: -3271, y: -3445 }, { name: "Kaskasatjåkka", sami: "Gaskasčohkka", x: 886, y: 5707 }],
+    words: "giebmegáisi giebnegáisi sverige sydtoppen nordtoppen vierranvárri kaffedalen lappland fjällen",
   },
   {
     id: "kungsleden", name: "Kungsleden", standard: 4,
@@ -116,7 +118,10 @@ export const grids = (id: PlaceId) => data.places[id] as unknown as { origin: [n
 export const bordersOf = (id: PlaceId) => ((data.borders as Record<string, unknown>)[id] ?? []) as Point[][];
 export const routePoints = (id: RouteId) => data.routes[id] as unknown as Point[];
 
+/** What the print of all national parks can be found by. */
+const PARKS_WORDS = "sveriges alla nationalparker national parks of sweden karta";
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ø/g, "o");
+export const findsParks = (query: string) => { const words = plain(query).split(/\s+/).filter(Boolean); return words.length > 0 && words.every((w) => PARKS_WORDS.includes(w)); };
 /** Every word has to be there, with or without its dots and rings. Parts of a trail come last, and only when something is looked for. */
 export function findPlaces(query: string): Place[] {
   const words = plain(query).split(/\s+/).filter(Boolean);
