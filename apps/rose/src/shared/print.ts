@@ -15,14 +15,14 @@ export const CREDIT = "© OpenStreetMap contributors · Copernicus DEM";
 
 const LEFT = 5, RIGHT = 45;
 /** Where the words stand: how far right they reach, and how far down each row is. */
-export interface Rows { right: number; title: number; size: number; under: number; foot: number }
+export interface Rows { right: number; title: number; size: number; under: number; foot: number; /** How far right the small note stands, when it is further than the words. */ note?: number }
 export const ROWS: Rows = { right: RIGHT, title: 62.6, size: 3.2, under: 64.9, foot: 67.6 };
 /** The words of a print, all in its lower margin; `note` is what stands across from the credit. */
 export function wording(glyphs: Glyphs, words: Words, palette: Palette, note: string, credit = CREDIT, rows = ROWS): Mark[] {
   const marks: Mark[] = [];
-  const put = (text: string, style: TextStyle, y: number, anchor: "start" | "end", fill: string, room: number) => {
+  const put = (text: string, style: TextStyle, y: number, anchor: "start" | "end", fill: string, room: number, right = rows.right) => {
     const wide = textWidth(glyphs, text, style);
-    if (text.trim()) marks.push(textMark(glyphs, text.trim(), { ...style, size: wide > room ? (style.size * room) / wide : style.size, x: anchor === "start" ? LEFT : rows.right, y, anchor, fill }));
+    if (text.trim()) marks.push(textMark(glyphs, text.trim(), { ...style, size: wide > room ? (style.size * room) / wide : style.size, x: anchor === "start" ? LEFT : right, y, anchor, fill }));
   };
   // The two rows share a line, and each gets more than half of it when the other is empty.
   const share = words.under.trim() && words.own.trim() ? (rows.right - LEFT) / 2 - 0.6 : rows.right - LEFT;
@@ -30,6 +30,6 @@ export function wording(glyphs: Glyphs, words: Words, palette: Palette, note: st
   put(words.under, { size: 1.05, face: "sans" }, rows.under, "start", palette.softInk, share);
   put(words.own, { size: 1.25, face: "italic" }, rows.under, "end", palette.softInk, share);
   put(credit, { size: 0.46, face: "sans" }, rows.foot, "start", palette.softInk, 24);
-  put(note, { size: 0.46, face: "sans" }, rows.foot, "end", palette.softInk, 14);
+  put(note, { size: 0.46, face: "sans" }, rows.foot, "end", palette.softInk, 14, rows.note);
   return marks;
 }

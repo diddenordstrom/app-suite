@@ -18,9 +18,9 @@ const SPACE = 0.46, HALO = 0.2;
 const hexOf = (c: Rgb) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
 interface Room { x0: number; y0: number; x1: number; y1: number }
 /** The paint in a box: its colour in the middle of the road, and how much it varies. */
-function under(p: Painting | null, b: Room): { colour: Rgb; mixed: number } {
+function under(p: Painting | null, b: Room, wide: number): { colour: Rgb; mixed: number } {
   if (!p) return { colour: PAPER, mixed: 0 };
-  const k = p.width / PAGE.w, sum = [0, 0, 0];
+  const k = p.width / wide, sum = [0, 0, 0];
   let n = 0, grey = 0, square = 0;
   for (let j = Math.max(0, Math.floor(b.y0 * k)); j < Math.min(p.height, b.y1 * k); j += 2) for (let i = Math.max(0, Math.floor(b.x0 * k)); i < Math.min(p.width, b.x1 * k); i += 2) {
     const at = (j * p.width + i) * 4, [r, g, bl] = [p.data[at], p.data[at + 1], p.data[at + 2]], v = r * 0.3 + g * 0.55 + bl * 0.15;
@@ -41,7 +41,7 @@ const triangle = (x: number, y: number, r: number) => [MOVE, x, y - r, LINE, x +
 const crosses = (a: Room, b: Room) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
 /** `peaks` are where they stand on the page, and `trails` what the names keep off. A name without room is left out. `big` is how much larger than on a whole page. */
-export function nameMarks(glyphs: Glyphs, peaks: readonly { name: string; at: Point; /** How far out from there the name begins, when it isn't a peak but something that is drawn already. */ away?: number }[], painting: Painting | null, palette: Palette, trails: readonly (readonly Point[])[], most = 8, big = 1): Mark[] {
+export function nameMarks(glyphs: Glyphs, peaks: readonly { name: string; at: Point; /** How far out from there the name begins, when it isn't a peak but something that is drawn already. */ away?: number }[], painting: Painting | null, palette: Palette, trails: readonly (readonly Point[])[], most = 8, big = 1, page = PAGE): Mark[] {
   const STYLE: TextStyle = { size: SIZE * big, face: "sans" }, GLOW = HALO * big, near = 0.3 * big;
   const marks: Mark[] = [], taken: Room[] = [], ends = trails.length === 1 && trails[0].length ? [trails[0][trails[0].length - 1]] : [];
   let count = 0;
@@ -56,12 +56,12 @@ export function nameMarks(glyphs: Glyphs, peaks: readonly { name: string; at: Po
     let best: { left: number; base: number; room: Room; cost: number; colour: Rgb } | null = null;
     for (const [left, base, dislike] of spots) {
       const room = { x0: left - GLOW, x1: left + wide + GLOW, y0: base - tall - GLOW, y1: base + 0.2 * big + GLOW };
-      if (room.x0 < 2 || room.x1 > PAGE.w - 2 || room.y0 < 1.5 || taken.some((r) => crosses(r, room))) continue;
+      if (room.x0 < 2 || room.x1 > page.w - 2 || room.y0 < 1.5 || taken.some((r) => crosses(r, room))) continue;
       // Other peaks may be named later, and their marks shouldn't be written over.
       const over = seen.filter((p) => p.name !== name && crosses(room, { x0: p.at[0] - reach(p), x1: p.at[0] + reach(p), y0: p.at[1] - reach(p), y1: p.at[1] + reach(p) })).length;
       const walked = trails.reduce((sum, l) => sum + l.filter(([a, b]) => a > room.x0 && a < room.x1 && b > room.y0 && b < room.y1).length, 0);
       // On a map that is always the same the names stay where they are, whatever is painted.
-      const { colour, mixed } = under(painting, room), cost = dislike + (away === undefined ? mixed * 0.5 : 0) + over * 40 + (walked ? 25 + Math.min(walked, 25) : 0);
+      const { colour, mixed } = under(painting, room, page.w), cost = dislike + (away === undefined ? mixed * 0.5 : 0) + over * 40 + (walked ? 25 + Math.min(walked, 25) : 0);
       if (!best || cost < best.cost) best = { left, base, room, cost, colour };
     }
     if (!best) continue;
@@ -71,7 +71,7 @@ export function nameMarks(glyphs: Glyphs, peaks: readonly { name: string; at: Po
     marks.push({ path: text.path, stroke: glow, width: GLOW * 2, alpha: 0.8 });
     // Where the way ends there is a dot already.
     if (away === undefined && !ends.some((e) => Math.hypot(e[0] - x, e[1] - y) < 0.5 * big)) {
-      const here = readable(under(painting, { x0: x - near, x1: x + near, y0: y - near, y1: y + near }).colour, palette.ink);
+      const here = readable(under(painting, { x0: x - near, x1: x + near, y0: y - near, y1: y + near }, page.w).colour, palette.ink);
       marks.push({ path: circle(x, y, near), fill: here.glow, alpha: 0.8 }, { path: triangle(x, y, 0.2 * big), fill: here.fill });
     }
     marks.push(text);

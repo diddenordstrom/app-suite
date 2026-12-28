@@ -5,35 +5,55 @@ import { expect, it } from "vitest";
 import { edgeAt, edgeOf } from "./edge";
 import { readGrid } from "./heights";
 import { nameMarks } from "./names";
-import { paint, shapeOf } from "./paint";
+import { paint, piecesShape, shapeOf } from "./paint";
 import { PALETTES } from "./palettes";
-import { coast, countryMarks, parkMarks, PARKS_STANDARD, PARKS_VIEW, pinned, type Country } from "./parks";
+import { BOARD_LYING, BOARD_STANDING, BOARD_VIEW, boardMarks, boardNames, coast, countryMarks, MAP_LYING, MAP_STANDING, PARKS_STANDARD, piecesOf, pinned, readAlone, type Alone, type Country } from "./parks";
+import { onPage } from "./scene";
 import type { Glyphs } from "./text";
 
 const dir = path.resolve(import.meta.dirname, "../../public"), read = (f: string) => readFileSync(path.join(dir, f));
 const { grid: info, outline, parks } = JSON.parse(read("places/nationalparker.json").toString()) as Country, glyphs = JSON.parse(read("glyphs.json").toString()) as Glyphs;
-const grid = { ...readGrid(info, new Uint8Array(gunzipSync(read("places/nationalparker.bin.gz"))).buffer), outline }, edge = edgeOf(outline, PARKS_VIEW);
+const unzip = (f: string) => new Uint8Array(gunzipSync(read(f))).buffer, grid = { ...readGrid(info, unzip("places/nationalparker.bin.gz")), outline };
+const alone = JSON.parse(read("places/nationalparker-alla.json").toString()) as Alone[], grids = readAlone(alone, unzip("places/nationalparker-alla.bin.gz"));
+const ways = [["standing", MAP_STANDING, 1], ["lying", MAP_LYING, 0.93]] as const;
 
 it("has all 31 parks, in the country or just off its coast", () => {
+  const { frame, view } = MAP_STANDING, edge = edgeOf(outline.map((r) => onPage(view, r)), frame);
   expect(new Set(parks.map((p) => p.name)).size).toBe(31);
-  for (const p of pinned(parks)) expect(edgeAt(edge, ...p.at), p.name).toBeGreaterThan(["Gotska Sandön", "Haparanda skärgård", "Kosterhavet", "Nämdöskärgården", "Blå Jungfrun", "Djurö"].includes(p.name) ? -0.61 : -0.15);
+  for (const p of pinned(parks, MAP_STANDING)) expect(edgeAt(edge, frame, ...p.at), p.name).toBeGreaterThan(["Gotska Sandön", "Haparanda skärgård", "Kosterhavet", "Nämdöskärgården", "Blå Jungfrun", "Djurö"].includes(p.name) ? -0.61 : -0.15);
 });
 
-it.each(["height", "splatter"] as const)("names every park, in every palette (%s)", (motif) => {
-  const shape = shapeOf(PARKS_VIEW, grid), keep = coast(outline), at = pinned(parks);
-  for (const palette of PALETTES) {
-    const painting = palette.bare ? null : paint({ view: PARKS_VIEW, motif, palette, seed: PARKS_STANDARD, free: false }, shape, 6);
-    // A glow and its letters for each.
-    expect(nameMarks(glyphs, at, painting, palette, keep, parks.length), palette.id).toHaveLength(31 * 2);
-  }
+it.each(ways)("names every park on the map (%s)", (_, layout, big) => {
+  const shape = shapeOf(layout.view, grid, layout.frame), painting = paint({ view: layout.view, motif: "splatter", palette: PALETTES[0], seed: PARKS_STANDARD, free: false }, shape, 6);
+  // A glow and its letters for each, and the names stand where they stand whatever is painted.
+  const of = (p: typeof painting | null) => nameMarks(glyphs, pinned(parks, layout), p, PALETTES[0], coast(outline, layout), parks.length, big, layout.frame);
+  expect(of(null)).toHaveLength(31 * 2);
+  expect(of(painting).map((m) => m.path)).toEqual(of(null).map((m) => m.path));
 });
 
-it("paints the country and nothing outside it", () => {
-  const shape = shapeOf(PARKS_VIEW, grid), { data, width } = paint({ view: PARKS_VIEW, motif: "height", palette: PALETTES[0], seed: 1, free: false }, shape, 4);
-  const white = (x: number, y: number) => { const i = (Math.floor(y * 4) * width + Math.floor(x * 4)) * 4; return data[i] + data[i + 1] + data[i + 2] === 765; };
-  // Norway, the Baltic and Vänern; then Småland and Lappland.
-  for (const [x, y] of [[15, 20], [33, 26], [19.2, 39]]) expect(white(x, y), `${x} ${y}`).toBe(true);
-  for (const [x, y] of [[21, 46.5], [27, 12]]) expect(white(x, y), `${x} ${y}`).toBe(false);
-  expect(countryMarks(grid, PALETTES[0], null).length).toBeGreaterThan(2);
-  expect(parkMarks(parks, "#123456").filter((m) => m.fill === "#123456").length).toBeGreaterThanOrEqual(31);
+it.each(ways)("paints the country and nothing outside it (%s)", (_, { view, frame }) => {
+  const { data, width } = paint({ view, motif: "height", palette: PALETTES[0], seed: 1, free: false }, shapeOf(view, grid, frame), 4);
+  // In kilometres from the middle: Norway, the Baltic and Vänern; then Småland and Lappland.
+  const white = (x: number, y: number) => { const [[a, b]] = onPage(view, [[x * 1000, y * 1000]], frame.mid), i = (Math.floor(b * 4) * width + Math.floor(a * 4)) * 4; return data[i] + data[i + 1] + data[i + 2] === 765; };
+  for (const [x, y] of [[-315, 252], [252, 63], [-183, -346]]) expect(white(x, y), `${x} ${y}`).toBe(true);
+  for (const [x, y] of [[-126, -583], [63, 504]]) expect(white(x, y), `${x} ${y}`).toBe(false);
+  expect(countryMarks(grid, { view, frame, rows: MAP_STANDING.rows }, PALETTES[0], null).length).toBeGreaterThan(2);
+});
+
+it.each([["standing", BOARD_STANDING], ["lying", BOARD_LYING]] as const)("shows every park by itself, inside its square and clear of the title (%s)", (_, board) => {
+  expect(alone.map((p) => p.name).sort()).toEqual(parks.map((p) => p.name).sort());
+  const sheet = piecesOf(alone, grids, board), shape = piecesShape(sheet), { data, width } = paint({ view: BOARD_VIEW, motif: "splatter", palette: PALETTES[3], seed: 5, free: true }, shape, 4);
+  expect(new Set(sheet.pieces.map((p) => p.at.join())).size).toBe(31);
+  sheet.pieces.forEach(({ at, scale, grid: { outline: rings } }, i) => {
+    const points = rings!.flat(), name = alone[i].name;
+    expect(Math.max(...points.map(([x]) => Math.abs(x))) / scale, name).toBeLessThan(board.wide / 2 - 0.4);
+    expect(Math.max(...points.map(([, y]) => Math.abs(y))) / scale, name).toBeLessThan(board.high / 2 - 1);
+    if (at[1] > board.rows.title - 9) expect(at[0] - board.wide / 2, name).toBeGreaterThan(board.rows.right - 1);
+    // Something is painted there.
+    let ink = 0;
+    for (let y = -2; y <= 2; y += 0.25) for (let x = -2; x <= 2; x += 0.25) if (data[(Math.floor((at[1] + y) * 4) * width + Math.floor((at[0] + x) * 4)) * 4 + 2] < 250) ink++;
+    expect(ink, name).toBeGreaterThan(20);
+  });
+  expect(boardMarks(sheet, alone, PALETTES[0], null).length).toBeGreaterThan(62);
+  expect(boardNames(glyphs, alone, sheet, board, PALETTES[0], () => "1909")).toHaveLength(62);
 });

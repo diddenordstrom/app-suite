@@ -1,17 +1,20 @@
-/** Where a country ends, on the page. */
+/** A page and what is on it: where the middle of the picture goes, and where the ground ends. */
 import type { Point } from "./draw";
-import type { View } from "./places";
 
-/** Squares to a centimetre, and how many there are: the same as the painted shapes have. */
-const PER_CM = 10, W = 501, H = 701;
+/** Centimetres; `foot` is where the picture stops and there are only words. */
+export interface Frame { w: number; h: number; mid: Point; foot: number }
+export const STANDING: Frame = { w: 50, h: 70, mid: [25, 28], foot: 57 };
+
+/** Squares to a centimetre: the same as the painted shapes have. */
+export const PER_CM = 10;
 /** Beyond this it is only known to be far, in centimetres. */
 const FAR = 0.6;
 
-/** How far each square is from the outline, in centimetres: more than nought inside, less outside. */
-export function edgeOf(outline: readonly (readonly Point[])[], view: View): Float32Array {
-  const f = new Float32Array(W * H).fill(FAR), cuts: number[][] = Array.from({ length: H }, () => []);
-  for (const ring of outline) {
-    const p = ring.map(([x, y]): Point => [(25 + (x - view.x) / view.scale) * PER_CM, (28 - (y - view.y) / view.scale) * PER_CM]);
+/** How far each square of the page is from the outline, in centimetres: more than nought inside, less outside. */
+export function edgeOf(rings: readonly (readonly Point[])[], page: { w: number; h: number }): Float32Array {
+  const W = page.w * PER_CM + 1, H = page.h * PER_CM + 1, f = new Float32Array(W * H).fill(FAR), cuts: number[][] = Array.from({ length: H }, () => []);
+  for (const ring of rings) {
+    const p = ring.map(([x, y]): Point => [x * PER_CM, y * PER_CM]);
     p.forEach(([ax, ay], n) => {
       const [bx, by] = p[(n + 1) % p.length], dx = bx - ax, dy = by - ay, long = dx * dx + dy * dy || 1, reach = FAR * PER_CM;
       for (let j = Math.max(0, Math.ceil(Math.min(ay, by) - reach)); j <= Math.min(H - 1, Math.max(ay, by) + reach); j++) for (let i = Math.max(0, Math.ceil(Math.min(ax, bx) - reach)); i <= Math.min(W - 1, Math.max(ax, bx) + reach); i++) {
@@ -31,4 +34,4 @@ export function edgeOf(outline: readonly (readonly Point[])[], view: View): Floa
   });
   return f;
 }
-export const edgeAt = (f: Float32Array, x: number, y: number) => f[Math.min(H - 1, Math.max(0, Math.round(y * PER_CM))) * W + Math.min(W - 1, Math.max(0, Math.round(x * PER_CM)))];
+export const edgeAt = (f: Float32Array, page: { w: number; h: number }, x: number, y: number) => f[Math.min(page.h * PER_CM, Math.max(0, Math.round(y * PER_CM))) * (page.w * PER_CM + 1) + Math.min(page.w * PER_CM, Math.max(0, Math.round(x * PER_CM)))];

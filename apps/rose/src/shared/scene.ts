@@ -84,7 +84,7 @@ export function fading(x: number, y: number): number {
 
 /** The middle of the picture on a page. */
 export const MIDDLE: Point = [25, 28];
-export const onPage = (view: View, points: readonly Point[]): Point[] => points.map(([x, y]) => [MIDDLE[0] + (x - view.x) / view.scale, MIDDLE[1] - (y - view.y) / view.scale]);
+export const onPage = (view: View, points: readonly Point[], [mx, my] = MIDDLE): Point[] => points.map(([x, y]) => [mx + (x - view.x) / view.scale, my - (y - view.y) / view.scale]);
 
 /** The route in its colour, or as dashes that are ink on light paint and light on dark; `big` is how much larger it is drawn. */
 export function trailMarks(points: readonly Point[], way: Way, colour: string, palette: Palette, dark: Dark | null, dot = true, big = 1): Mark[] {

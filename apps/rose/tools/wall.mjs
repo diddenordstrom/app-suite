@@ -21,6 +21,7 @@ const PICTURES = {
   sonfjallet: ["/sonfjallet", "?farg=padda", whole, "all"],
   flera: ["/flera", "?berg=kungsleden-1,kungsleden-2,kungsleden-3,kungsleden-4&farg=isbjorn", whole, "all"],
   nationalparker: ["/nationalparker", "", whole, "all"],
+  "nationalparker-alla": ["/nationalparker", "?visa=alla&farg=rav&motiv=splatter", whole, "all"],
   "foto-dass": ["/foto/dass", "", whole, "all"],
   farg: [...splatter(), { ...square, wide: 900, high: 900 }, "paint"],
   "farg-utter": [...splatter(), square, "lines"],

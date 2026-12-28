@@ -1,17 +1,18 @@
 /** Paints away from the page, so that nothing stops while it does. */
 import type { Grid } from "@/shared/heights";
-import { darkness, paint, shapeOf, type Dark, type Motif, type Order, type Painting, type Shape } from "@/shared/paint";
+import type { Frame } from "@/shared/edge";
+import { darkness, paint, piecesShape, shapeOf, type Dark, type Motif, type Order, type Painting, type Pieces, type Shape } from "@/shared/paint";
 import { paletteOf } from "@/shared/palettes";
 import type { View } from "@/shared/places";
 
-export interface Wish { /** What the heights are known by. */ ground: string; view: View; motif: Motif; palette: string; seed: number; free: boolean }
-export interface Ask { id: number; wish: Wish; perCm: number; /** The heights, when they are others than last time. */ grid?: Grid }
+export interface Wish { /** What the heights are known by. */ ground: string; view: View; motif: Motif; palette: string; seed: number; free: boolean; /** When it isn't the one that stands. */ page?: Frame }
+export interface Ask { id: number; wish: Wish; perCm: number; /** The heights, when they are others than last time. */ grid?: Grid | Pieces }
 export type Answer = { id: number; painting: Painting; dark: Dark } | { id: number; error: string };
 
 let shape: Shape | null = null;
 self.onmessage = ({ data: { id, wish, perCm, grid } }: MessageEvent<Ask>) => {
   try {
-    if (grid) shape = shapeOf(wish.view, grid);
+    if (grid) shape = "pieces" in grid ? piecesShape(grid) : shapeOf(wish.view, grid, wish.page);
     if (!shape) throw new Error("no heights");
     const order: Order = { view: wish.view, motif: wish.motif, palette: paletteOf(wish.palette), seed: wish.seed, free: wish.free };
     const painting = paint(order, shape, perCm), dark = darkness(order, shape);
