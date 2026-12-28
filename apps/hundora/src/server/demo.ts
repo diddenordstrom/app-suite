@@ -4,7 +4,7 @@ import { createApp } from "./app";
 import { newInviteCode } from "./clubs";
 import type { Config } from "./config";
 import { createDb, type Db } from "./db";
-import { attendance, books, clubs, meetings, memberships, picks, progress, readings, sessions, slips, users } from "./db/schema";
+import { attendance, books, clubs, listBooks, lists, meetings, memberships, picks, progress, readings, sessions, slips, users } from "./db/schema";
 import { addMonths } from "./turns";
 import { createReader, today } from "./viewer";
 
@@ -66,6 +66,17 @@ export function seedHundoraDemo(db: Db, userId: number) {
     for (const readerId of [ebba, samira, nils]) db.insert(attendance).values({ meetingId: meeting, readerId }).run();
     // The visitor is next, so that choosing a book can be tried.
     db.insert(picks).values({ clubId: club.id, month: addMonths(month, 2), readerId: nils, bookId: dune }).run();
+
+    const [vind, tag] = [book("Vindsnyckeln", "Ida Berg", 2025, 41), book("Sista tåget hem", "Omar Lind", 2019, 22)];
+    db.insert(readings).values({ readerId: me, bookId: vind, status: "want", updatedAt: now - DAY }).run();
+    const list = (values: Omit<typeof lists.$inferInsert, "createdAt" | "updatedAt">, items: [number, number, string | null, boolean?][]) => {
+      const id = db.insert(lists).values({ ...values, createdAt: now - 20 * DAY, updatedAt: now - DAY }).returning().get().id;
+      items.forEach(([bookId, readerId, why, whySpoils = false], i) => db.insert(listBooks).values({ listId: id, bookId, readerId, why, whySpoils, toAll: values.see === "all", place: i + 1, addedAt: now - (20 - i) * DAY }).run());
+    };
+    list({ nextFor: club.id, title: "", see: "club", othersAdd: true }, [[kallo, tove, "Kort, svensk och obehaglig."], [tag, samira, "Alla kommer gråta. Säger inte varför."], [aniara, nils, "Vi läser den högt för varandra."]]);
+    list({ ownerId: me, title: "Böcker som höll mig vaken", see: "all", ranked: true }, [[glas, me, "Tunn men elak"], [aniara, me, "Ingen kommer hem. Jag visste ju det."], [kallo, me, "Drömde om den"], [granne, me, "Kollar fortfarande låset"]]);
+    list({ ownerId: me, title: "Till pappas födelsedag", see: "me" }, [[ove, me, null], [rummet, me, null]]);
+    list({ ownerId: ebba, title: "Läs på en kväll", see: "all", othersAdd: true }, [[glas, ebba, "Och ångra dig hela natten."], [kallo, nils, "Två kvällar, om man är ärlig."], [tag, ebba, "Den vänder på sista sidan. Bokstavligt talat.", true]]);
   });
 }
 

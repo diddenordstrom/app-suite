@@ -7,6 +7,7 @@ import { dayMonth, decimal, t, tn, upper, inWords } from "../i18n";
 import { Ask, Back, Bookmarks, ErrorLine, Face, faceColor, Fold, Screen, Waiting } from "../ui/kit";
 import { Cover, DrawnCover } from "../ui/Cover";
 import { titleSize } from "../ui/cover";
+import { InList } from "./Lists";
 
 export function BookScreen() {
   const { id = "" } = useParams();
@@ -25,6 +26,7 @@ export function BookScreen() {
           <Cover book={book} className="w-[150px]" />
           <Shelve id={book.id} mine={mine} />
         </div>
+        <div className="-my-1.5 flex flex-wrap gap-x-5"><InList bookId={book.id} /></div>
         {mine?.status === "reading" && <Onwards page={data} mine={mine} />}
         {mine && (mine.status === "finished" || mine.status === "given_up") && <Closed page={data} mine={mine} />}
       </section>

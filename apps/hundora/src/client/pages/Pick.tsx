@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { PLACARD_MAX, WHY_MAX, type BookBrief, type BookPage, type Club, type ShelfBook } from "@/shared/api";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { PLACARD_MAX, WHY_MAX, type BookBrief, type BookPage, type Club, type ListPage, type Lists, type ShelfBook } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
 import { useMe } from "../me";
 import { month as monthName, t } from "../i18n";
@@ -14,14 +14,19 @@ export function PickPage() {
   const { id = "", month = "" } = useParams();
   const { data: club, error } = useQuery<Club>(`/clubs/${id}`);
   const { data: shelf } = useQuery<ShelfBook[]>("/shelf");
+  const { data: lists } = useQuery<Lists>("/lists");
+  const next = lists?.clubs.find((l) => l.kind === "next" && String(l.club?.id) === id);
+  const { data: tips } = useQuery<ListPage>(next ? `/lists/${next.id}` : null);
+  /** The suggestion that was tapped in "Nästa bok?". */
+  const tapped = (useLocation().state as { book?: BookBrief } | null)?.book;
   const me = useMe().data!.me!;
   if (!club || !shelf) return <Waiting error={error} />;
   const turn = club.turns.find((x) => x.month === month);
   const now = club.pick?.month === month ? club.pick : null;
-  return <Picking club={club} month={month} own={(now?.by?.id ?? turn?.person.id) === me.id} shelf={shelf} start={now?.book ?? turn?.book ?? null} placard={now?.own ?? ""} why={now?.why ?? ""} />;
+  return <Picking club={club} month={month} own={(now?.by?.id ?? turn?.person.id) === me.id} shelf={shelf} tips={tips?.items.map((i) => i.book) ?? []} start={tapped ?? now?.book ?? turn?.book ?? null} placard={now?.own ?? ""} why={now?.why ?? ""} />;
 }
 
-function Picking({ club, month, own, shelf, start, placard: placard0, why: why0 }: { club: Club; month: string; own: boolean; shelf: ShelfBook[]; start: BookBrief | null; placard: string; why: string }) {
+function Picking({ club, month, own, shelf, tips, start, placard: placard0, why: why0 }: { club: Club; month: string; own: boolean; shelf: ShelfBook[]; tips: BookBrief[]; start: BookBrief | null; placard: string; why: string }) {
   const [book, setBook] = useState(start);
   const [placard, setPlacard] = useState(placard0);
   const [why, setWhy] = useState(why0);
@@ -38,6 +43,7 @@ function Picking({ club, month, own, shelf, start, placard: placard0, why: why0 
       <div><Back /><h1 className="display mt-2 text-[2.875rem]">{t(own ? "pick.title" : "pick.titleFor", { month: monthName(month) })}</h1></div>
       {!book ? <>
         <BookSearch onPick={choose} />
+        {tips.length > 0 && <Hits title={t("list.fromClub")}>{tips.map((b) => <li key={b.id}><button type="button" className={ROW} onClick={() => setBook(b)}><Cover book={b} className="w-14" /><Words {...b} /></button></li>)}</Hits>}
         {wanted.length > 0 && <Hits title={t("pick.shelf")}>{wanted.map((s) => <li key={s.book.id}><button type="button" className={ROW} onClick={() => setBook(s.book)}><Cover book={s.book} className="w-14" /><Words {...s.book} /></button></li>)}</Hits>}
         <ErrorLine>{error}</ErrorLine>
       </> : (

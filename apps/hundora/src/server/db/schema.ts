@@ -130,3 +130,36 @@ export const attendance = sqliteTable("attendance", {
   meetingId: integer("meeting_id").notNull().references(() => meetings.id, { onDelete: "cascade" }),
   readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
 }, (t) => [primaryKey({ columns: [t.meetingId, t.readerId] })]);
+
+export const SEE = ["me", "club", "all"] as const;
+
+/** A list of books: somebody's own, or a club's "Nästa bok?", which has no owner and is there from the start. */
+export const lists = sqliteTable("lists", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  ownerId: integer("owner_id").references(() => readers.id, { onDelete: "cascade" }),
+  /** The club whose "Nästa bok?" this is. */
+  nextFor: integer("next_for").unique().references(() => clubs.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  see: text("see", { enum: SEE }).notNull().default("me"),
+  /** The club that sees it when `see` is "club". A club that is gone leaves the list to its owner alone. */
+  clubId: integer("club_id").references(() => clubs.id, { onDelete: "set null" }),
+  othersAdd: integer("others_add", { mode: "boolean" }).notNull().default(false),
+  ranked: integer("ranked", { mode: "boolean" }).notNull().default(false),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, (t) => [index("lists_owner").on(t.ownerId), index("lists_club").on(t.clubId)]);
+
+export const listBooks = sqliteTable("list_books", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  listId: integer("list_id").notNull().references(() => lists.id, { onDelete: "cascade" }),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  /** Whoever added it. */
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  why: text("why"),
+  /** Its writer says that it gives the end away: held back like a one-liner. */
+  whySpoils: integer("why_spoils", { mode: "boolean" }).notNull().default(false),
+  /** Written while everyone saw the list. Otherwise it was meant for friends, also when the list is opened later. */
+  toAll: integer("to_all", { mode: "boolean" }).notNull().default(false),
+  place: integer("place").notNull(),
+  addedAt: integer("added_at").notNull(),
+}, (t) => [unique("list_books_once").on(t.listId, t.bookId)]);

@@ -3,9 +3,8 @@ import { Hono } from "hono";
 import { and, desc, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
 import type { Db } from "../db";
 import { readers, readings, slips } from "../db/schema";
-import { clubsOf, picksFrom, queueOf } from "../clubs";
+import { clubsOf, nextToChoose } from "../clubs";
 import { maySeeLine, maySeeSlip, reached } from "../hold";
-import { addMonths } from "../turns";
 import { friendsOf, isInside, me, peopleById, today, type AppEnv, type Reader } from "../viewer";
 import { briefs, currentPick, nextMeeting } from "../views";
 import type { Average, Feed, FeedItem, Feel, Home } from "../../shared/api";
@@ -73,13 +72,10 @@ export function feedRoutes(db: Db) {
 
     const heads = clubsOf(db, reader.id).map((club) => {
       const pick = currentPick(db, club.id);
-      const { turnMonth, members } = queueOf(db, club);
-      const chosen = picksFrom(db, club.id, turnMonth);
-      // Who is next to choose: the first month without a book.
-      const i = members.findIndex((_, n) => !chosen.has(addMonths(turnMonth, n)));
+      const next = nextToChoose(db, club);
       return {
         club: { id: club.id, name: club.name }, pick, joined: !!pick && mine.has(pick.book.id) && mine.get(pick.book.id)!.status !== "want",
-        next: i < 0 ? null : { name: members[i].name, month: addMonths(turnMonth, i), me: members[i].id === reader.id }, meeting: nextMeeting(db, club.id),
+        next: next && { name: next.person.name, month: next.month, me: next.person.id === reader.id }, meeting: nextMeeting(db, club.id),
       };
     });
 

@@ -144,3 +144,25 @@ export async function share(url: string, text: string): Promise<boolean> {
   await navigator.clipboard.writeText(url);
   return true;
 }
+
+/** On or off, with what it means beside it. */
+export function Switch({ on, onFlip, label, text, disabled }: { on: boolean; onFlip: () => void; label: string; text: string; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={onFlip} className="grid min-h-12 w-full grid-cols-[minmax(0,1fr)_58px] items-center gap-3.5 text-left">
+      <span><b>{label}</b><span className="mt-0.5 block text-[0.9375rem]">{text}</span></span>
+      <svg width="58" height="34" viewBox="0 0 58 34" aria-hidden>
+        {on ? <><rect width="58" height="34" rx="17" fill="light-dark(#0b5a43, #8fd0b4)" /><circle cx="41" cy="17" r="13" fill="light-dark(#ffffff, #0c231b)" /></>
+          : <><rect x="1.5" y="1.5" width="55" height="31" rx="15.5" fill="none" stroke="currentColor" strokeWidth="3" /><circle cx="17" cy="17" r="9" fill="currentColor" /></>}
+      </svg>
+    </button>
+  );
+}
+
+/** Parts of a page to change between, in a rounded row. */
+export function Tabs<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="grid auto-cols-fr grid-flow-col rounded-full bg-muted p-1">
+      {options.map((o) => <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)} className={cn("min-h-11.5 rounded-full font-bold", value === o.value && "bg-foreground text-background")}>{o.label}</button>)}
+    </div>
+  );
+}

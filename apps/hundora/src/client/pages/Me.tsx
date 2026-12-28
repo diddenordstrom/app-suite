@@ -18,6 +18,11 @@ export function MePage() {
       <h1 className="display flex items-end gap-3 text-[3.125rem]"><Face person={me} size={52} />{me.name}</h1>
       <Shelves />
       <section className="flex flex-col gap-3">
+        <h2 className="heading">{t("lists.title")}</h2>
+        <p>{t("lists.meText")}</p>
+        <Link to="/listor" className="pill pill-line">{t("lists.toLists")}</Link>
+      </section>
+      <section className="flex flex-col gap-3">
         <h2 className="heading">{t("me.clubs")}</h2>
         {data.clubs.map((c) => <Link key={c.id} to={`/klubb/${c.id}`} className="pill pill-line">{c.name}</Link>)}
         {data.mayStartClub ? <Link to="/ny-klubb" className="quiet">{t("club.new")}</Link> : <p>{t("welcome.outside")}</p>}

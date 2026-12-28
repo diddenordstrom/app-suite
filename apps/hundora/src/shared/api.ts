@@ -179,3 +179,54 @@ export interface Home {
 
 export const PLACARD_MAX = 60;
 export const WHY_MAX = 120;
+
+export type See = "me" | "club" | "all";
+export interface ListBrief {
+  /** A number, or "want" and "together-3" for those that fill themselves. */
+  id: string;
+  kind: "own" | "next" | "want" | "together";
+  /** Null for the ones that aren't somebody's own: the app names them. */
+  title: string | null;
+  by: Person | null;
+  mine: boolean;
+  see: See;
+  club: { id: number; name: string } | null;
+  ranked: boolean;
+  othersAdd: boolean;
+  mayAdd: boolean;
+  count: number;
+  /** The first few, for the pile. */
+  books: BookBrief[];
+  /** Whether the book that was asked about is in it. */
+  has: boolean;
+}
+export interface Lists {
+  mine: ListBrief[];
+  clubs: ListBrief[];
+  all: ListBrief[];
+  /** Who a list can be shown to, and how many others that is. `all` is null for someone in no club. */
+  audience: { clubs: { id: number; name: string; others: number }[]; all: number | null };
+}
+export interface ListItem {
+  id: number;
+  book: BookBrief;
+  /** Null when they aren't a friend of the reader any longer. */
+  by: Person | null;
+  mine: boolean;
+  why: string | null;
+  /** There is a reason, but it gives the end away. */
+  whyHeld: boolean;
+  whySpoils: boolean;
+  mayRemove: boolean;
+  /** For what the club has read together. */
+  month: string | null;
+}
+export interface ListPage extends ListBrief {
+  items: ListItem[];
+  /** For "Nästa bok?": whose turn it is. */
+  next: { name: string; month: string; me: boolean; mayPick: boolean } | null;
+  /** Books the club has read together or already chosen, which aren't suggested again. */
+  taken: number[];
+}
+export const LIST_TITLE_MAX = 40;
+export const LIST_WHY_MAX = 80;

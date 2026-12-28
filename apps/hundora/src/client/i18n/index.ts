@@ -4,9 +4,10 @@ import * as core from "./core";
 import * as books from "./books";
 import * as reading from "./reading";
 import * as talk from "./talk";
+import * as lists from "./lists";
 
 export { lang, locale, setLang, LANGS } from "@homelab/i18n";
-export const { t, tn } = createI18n({ en: { ...core.en, ...books.en, ...reading.en, ...talk.en }, sv: { ...core.sv, ...books.sv, ...reading.sv, ...talk.sv } });
+export const { t, tn } = createI18n({ en: { ...core.en, ...books.en, ...reading.en, ...talk.en, ...lists.en }, sv: { ...core.sv, ...books.sv, ...reading.sv, ...talk.sv, ...lists.sv } });
 export type MsgKey = Parameters<typeof t>[0];
 
 const WORDS = {

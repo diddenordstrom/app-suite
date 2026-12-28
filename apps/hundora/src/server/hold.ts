@@ -2,7 +2,7 @@
  * What a reader may read. The rule of the app: text from further on in the book than the reader has come never leaves
  * the server, only the fact that it is there. Every route that sends a slip or a one-liner goes through here.
  */
-import type { readings, slips } from "./db/schema";
+import type { listBooks, readings, slips } from "./db/schema";
 
 type Slip = Pick<typeof slips.$inferSelect, "readerId" | "pos" | "folded">;
 type Reading = Pick<typeof readings.$inferSelect, "status" | "pos">;
@@ -23,3 +23,12 @@ export function maySeeSlip(slip: Slip, viewerId: number, at: { pos: number; fini
 /** A one-liner is for everybody, unless its writer says it gives the end away. */
 export const maySeeLine = (r: { readerId: number; lineSpoils: boolean }, viewerId: number, at: { finished: boolean }) =>
   !r.lineSpoils || r.readerId === viewerId || at.finished;
+
+/**
+ * Why a book is on a list: for its writer, for friends, and for everyone only when everyone saw the list as it was
+ * written. One that gives the end away waits for the end, like a one-liner, so that a list isn't a way around it.
+ */
+type Why = Pick<typeof listBooks.$inferSelect, "readerId" | "whySpoils" | "toAll">;
+export const maySeeAdder = (w: Why, viewerId: number, friends: Set<number>) => w.toAll || w.readerId === viewerId || friends.has(w.readerId);
+export const maySeeWhy = (w: Why, viewerId: number, friends: Set<number>, at: { finished: boolean }) =>
+  maySeeAdder(w, viewerId, friends) && (!w.whySpoils || w.readerId === viewerId || at.finished);

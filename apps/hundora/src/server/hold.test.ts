@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { maySeeLine, maySeeSlip, reached } from "./hold";
 import { club, type Browser } from "./testing";
-import type { BookPage, Ending, Opened, Slip } from "../shared/api";
+import type { BookPage, Ending, ListPage, Lists, Opened, Slip } from "../shared/api";
 
 afterEach(() => { vi.useRealTimers(); });
 
@@ -38,6 +38,8 @@ describe("the rule", () => {
 /** Everything a phone can ask for about a book and what is said of it. */
 async function everything(b: Browser, book: number, clubId: number) {
   const paths = [`/books/${book}`, `/books/${book}/ending`, `/clubs/${clubId}`, "/home", "/feed?scope=club", "/feed?scope=all", "/shelf", "/me", "/me/export", "/books/search?q=grannen"];
+  const { mine, clubs, all } = await b.get<Lists>("/lists");
+  paths.push(...[...mine, ...clubs, ...all].map((l) => `/lists/${l.id}`), `/lists?book=${book}`);
   return (await Promise.all(paths.map(async (p) => {
     const r = await b.req("GET", p);
     // The ending answers only for someone who has finished, and a club only for its members; the rest always.
@@ -127,6 +129,24 @@ describe("what the server sends", () => {
     expect(await sixten.post<Opened>(`/books/${book}/finish`)).toEqual({ people: ["Vera"], count: 2 });
     // The same when it is asked for later.
     expect((await sixten.get<Ending>(`/books/${book}/ending`)).opened).toEqual({ people: ["Vera"], count: 2 });
+  });
+
+  it("holds back a reason on a list that gives the end away, wherever the list is seen", async () => {
+    const { vera, sixten, book, all, id } = await setup();
+    const next = (await vera.get<Lists>("/lists")).clubs[0].id;
+    const { id: open } = await vera.post<{ id: number }>("/lists", { title: "Slut", see: "all" });
+    const { id: shown } = await vera.post<{ id: number }>("/lists", { title: "Slut", see: "club", clubId: id });
+    for (const list of [next, open, shown]) await vera.post(`/lists/${list}/books`, { bookId: book, why: "MÖRDAREN", whySpoils: true });
+    expect(await all(vera)).toContain("MÖRDAREN");
+    expect(await all(sixten)).not.toContain("MÖRDAREN");
+    expect((await sixten.get<ListPage>(`/lists/${open}`)).items[0]).toMatchObject({ by: { name: "Vera" }, why: null, whyHeld: true });
+    // Nearly there, or put down, isn't finished.
+    await sixten.post(`/books/${book}/progress`, { pos: 38 });
+    expect(await all(sixten)).not.toContain("MÖRDAREN");
+    await sixten.put(`/books/${book}/reading`, { status: "given_up" });
+    expect(await all(sixten)).not.toContain("MÖRDAREN");
+    await sixten.post(`/books/${book}/finish`);
+    expect((await sixten.get<ListPage>(`/lists/${next}`)).items[0]).toMatchObject({ why: "MÖRDAREN", whyHeld: false });
   });
 
   it("keeps slips among friends, while everybody hears the lines", async () => {

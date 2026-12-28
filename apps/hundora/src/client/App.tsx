@@ -14,6 +14,8 @@ import { BookScreen } from "./pages/Book";
 import { SlipScreen } from "./pages/Slip";
 import { LogPage, QuickLog } from "./pages/Log";
 import { Ritual } from "./pages/Ritual";
+import { EditList, ListsPage, NewList } from "./pages/Lists";
+import { ListScreen } from "./pages/List";
 
 export function App() {
   return (
@@ -43,6 +45,10 @@ function Inside() {
       <Route path="/bok/:id/logga" element={<QuickLog />} />
       <Route path="/bok/:id/klar" element={<Ritual />} />
       <Route path="/bok/:id/lapp" element={<SlipScreen />} />
+      <Route path="/listor" element={<ListsPage />} />
+      <Route path="/listor/ny" element={<NewList />} />
+      <Route path="/listor/:id" element={<ListScreen />} />
+      <Route path="/listor/:id/andra" element={<EditList />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
