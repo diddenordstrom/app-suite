@@ -49,6 +49,14 @@ Any place in the world, found by name or coordinates, or one of eight whole rang
 - **Trails are looked for, not promised.** The page says so, and asks people to check that it is the way they went. First comes the one that goes most around the middle. From further out than 35 km across there are none.
 - **The crop** is moved by dragging the print, and made closer or wider with two buttons.
 
+## File types
+
+PDF is the first choice; JPG, TIFF and SVG are there because print shops differ, and some take no PDF. All are made in the browser, from the same marks and the same painting.
+
+- **JPG and TIFF** say their size on paper: 300 dots to an inch at 21 × 30, 240 at 50 × 70 and 180 at 70 × 100. A larger print is seen from further away, and an uncompressed TIFF stays under the 150 MB that some shops take.
+- **A TIFF is made in strips**, since a phone can't hold the whole print in one canvas. A JPG has to be, so on a phone that can't it gets fewer dots.
+- **SVG** has the lines and letters as shapes and the paint as a picture under them.
+
 ## Seeing it large
 
 A tap on the print lifts it off the wall until it nearly fills the screen, with everything else in shade; a tap anywhere puts it back. It is painted anew, finer, while it rises. With reduced motion it only fades.
