@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-29 · decision · Hundöra: whether the library has it ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: the ritual first, new stamps, longer texts and loan cards ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: Audiobookshelf moves the bookmark ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: reading again, Goodreads, the four, hearts and removing a person ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-28 · decision · Hundöra: lists, the year's shelf and series ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Passkeys for people without an account ([log/2026-12.md](log/2026-12.md))
 - 2026-12-28 · decision · Hundöra: a book club for friends ([log/2026-12.md](log/2026-12.md))
-- 2026-12-28 · decision · Klapp: settled and being built ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -129,7 +129,7 @@
 - [Fartlek weather add-on](decisions/fartlek-weather.md): Weather during each outdoor run from Open-Meteo, sampled every 10 minutes from start to finish; an opt-in add-on in Connections; what leaves the server and what is stored _(decision · accepted · 2026-12-10)_
 - [Fartlek Wrapped: the year as one scrolling timeline](decisions/fartlek-wrapped.md): A yearly look back built from data Fartlek already has, shown as one full-screen timeline where a route is drawn as you scroll and every swipe lands on the next card. Offered to everyone from a card on Home, 1 December to 15 January _(decision · open · 2026-12-18)_
 - [Brygga, the FIRE calculator: a login-free app that keeps everything in the browser](decisions/fire-calculator.md): Plan for moving the FIRE/bridge calculator (draft 4) into the suite: no server data, single/duo mode, ISK and pension tax in the simulation, build order _(decision · accepted · 2026-11-09)_
-- [Hundöra, a book club for friends](decisions/hundora.md): How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, removing a person, what critics and readers elsewhere think, and what is left out _(decision · accepted · 2026-12-29)_
+- [Hundöra, a book club for friends](decisions/hundora.md): How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, whether a library has a book in, removing a person, what critics and readers elsewhere think, and what is left out _(decision · accepted · 2026-12-29)_
 - [Klapp, a Secret Santa by link](decisions/klapp.md): One person sets up a gift draw and everyone else opens a link of their own; no accounts, pairs that don't give to each other, wishes, who bought for whom, and how the draw is repaired when someone leaves or joins _(decision · accepted · 2026-12-28)_
 - [Kvitt: bjudningar, gäster och en grön zon](decisions/kvitt-bjudningar.md): How treats (bjudningar) stay out of the ledger, how an anonymous guest and a green zone work, the data and API changes, and build order _(decision · accepted · 2026-11-10)_
 - [Kvitt: an optional price on list items](decisions/kvitt-item-prices.md): Why a list item can carry a price per piece, how the total is counted from the quantity, and what was passed over _(decision · accepted · 2026-11-26)_

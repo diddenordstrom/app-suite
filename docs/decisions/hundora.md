@@ -1,6 +1,6 @@
 ---
 title: Hundöra, a book club for friends
-summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, removing a person, what critics and readers elsewhere think, and what is left out
+summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, whether a library has a book in, removing a person, what critics and readers elsewhere think, and what is left out
 type: decision
 status: accepted
 updated: 2026-12-29
@@ -73,6 +73,31 @@ What happens when somebody goes:
 | The account of whoever has it goes | Only the owner sees the card, and says where the book is |
 
 Somebody who has left is "Någon" on the card to those who are still there, and the other way around.
+
+## The library
+
+Whether a book is in at the reader's own library, on its page ("Var finns den?") and when the club's next book is chosen. Only told, and linked to: borrowing and reserving happen at the library, and the app asks for no card and no PIN. All of it is in [library.ts](../../apps/hundora/src/server/library.ts), and all answers were tried on 2026-12-29.
+
+| | |
+| --- | --- |
+| The library database (`bibdb.libris.kb.se/api/lib?level=full`) | Every library with its addresses. `sigel=` and `library_type=` filter, and `start=` pages by 200; `q`, `n` and names don't. So the public libraries and the universities' (about a thousand) are gone through when somebody searches, and kept for a week |
+| Libris (`xsearch`, `format=marcxml`, `bib:<sigel>`) | The editions one library has, in one question. Between half a second and five |
+| The library's own address for loan status | A small XML with one `Item` for each copy, by ISBN or Libris' number. Of 837 public libraries 72 have one, of 198 at universities 100. Of 16 that were asked, with some ten systems, about half answered with copies; others were down, or had an address that leads nowhere |
+
+- **The words differ**: "Tillgänglig", "Ej utlånad", "available"; "Utlånad", "Utlånad till 2027-01-07". What isn't known is neither in nor lent. A copy to be read there isn't counted as in. Some say that they send ISO-8859-1 and send UTF-8.
+- **The editions are sorted.** An easy version and a comic often share the title with the novel, and can be most of the copies. Libris marks them ("Lättläst", "Tecknade serier", or a 6 in field 008). Only the novel counts, in Swedish and English, and those are told apart; the others are shown by themselves.
+- **A copy counts once**, by its number, as a library may answer for one edition with another's copies.
+- **At most ten editions are asked about**, the novel's and the newest first. When there are more, or some weren't answered for, it says "at least".
+- **Without an answer there is still the link.** The page never waits for a library: it is asked for by itself, and given up after six seconds.
+- **Asked seldom:** only when somebody looks at a book or is about to choose one, six questions at a time for everybody together, and an answer is kept for a quarter of an hour.
+- **The addresses are written by others**, so they are asked through the same guard as an Audiobookshelf ([outside.ts](../../packages/server-kit/src/outside.ts)): only https, only the open internet, never sent on. Those written with http are tried with https. A link that a phone opens has to be a web address.
+- **Only the title, the author and the numbers of editions are sent**, never anything about the reader.
+- **Which library somebody has chosen is theirs alone**, as it says where they live. It is in their own export and nowhere else. None is chosen from the start, and nobody is asked to choose one but for a quiet link.
+- **The demo has a made-up library** and calls nobody.
+
+**Choosing the club's book:** one place for each member, filled by the club's own copies and by what is in at the *chooser's* library today, and it says so. It is a help on the day, not a promise. The first four suggestions are asked about; the rest when one wants to see them.
+
+**"Hur får du tag på den?"** once a book is chosen: each says for themselves that they have it, borrow, listen or buy, and the club sees it. That somebody borrows doesn't say where. It is forgotten when the month gets another book. It is never filled in for anybody, and nobody is reminded.
 
 ## Chapters, or percent
 
@@ -244,7 +269,7 @@ Not [Skymning](skymning-depth.md): flat colour, big type (Familjen Grotesk) and 
 
 ## Left out so far
 
-Notifications, envelopes to those who come after, dictation, whether a library has a book, new releases, and asking again after a month.
+Notifications, envelopes to those who come after, dictation, new releases, and asking again after a month.
 
 ## Open
 
@@ -258,4 +283,6 @@ Notifications, envelopes to those who come after, dictation, whether a library h
 - There is no history of who changed a series, and no way to undo it but to change it back.
 - Swedish books have hardly any readers' ratings from elsewhere. Hardcover has an API, but it needs a key, and how well it knows Swedish books hasn't been tried.
 - Paper books: there is no page with all that a club has; they are found by searching and on the book's page.
+- The library's own search by ISBN, that the link leads to, hasn't been tried in a browser: the libraries' sites weren't open to the session that built it.
+- About one public library in twelve says what is in. For the others there is only the link.
 - Not listed in the portfolio.
