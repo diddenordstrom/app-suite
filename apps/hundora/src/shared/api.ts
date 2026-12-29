@@ -430,6 +430,9 @@ export interface Liked { book: BookBrief; line: string; hearts: number }
 /** A book the world reads just now. `here`: when somebody has added it. */
 export interface Hot { found: Found; here: BookBrief | null }
 
+/** The day's book from Vi Läser. */
+export interface BookTip { day: string; url: string; title: string; author: string; by: string | null; quote: string | null; found: Found | null; here: BookBrief | null; status: Status | null }
+
 export interface InSeries { id: number; name: string; num: number; total: number }
 export interface SeriesPart {
   num: number;
