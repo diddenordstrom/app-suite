@@ -9,6 +9,7 @@ import { spines, titleSize } from "../ui/cover";
 import { placeText, VerdictCard } from "./Book";
 import { FourCovers } from "./People";
 import { HotBooks } from "../ui/hot";
+import { GoalLink, TodayBanner } from "../ui/today";
 
 export function HomePage() {
   const me = useMe().data!;
@@ -18,6 +19,7 @@ export function HomePage() {
   return (
     <Screen className="pb-9">
       <header className="flex items-center justify-between px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-4"><h1 className="text-[1.9375rem] leading-none font-bold tracking-[-0.045em]">hundöra</h1><Marks /></header>
+      <TodayBanner />
       {data.heard.filter((h) => h.over).slice(0, 1).map(({ book }) => (
         <section key={book.id} className="tone-pink block-tone grid grid-cols-[72px_minmax(0,1fr)] items-center gap-4 px-5 py-5">
           <Cover book={book} className="w-18" />
@@ -98,10 +100,11 @@ function NightTable({ data }: { data: Home }) {
           </Link>))}
         {data.night.length < 6 && <p className="ml-auto pb-2.5 text-right text-sm leading-[1.35]">{upper(tn("home.books", data.night.length, { count: inWords(data.night.length) }))},<br />{tn("home.friends", data.nightPeople, { count: inWords(data.nightPeople) })}</p>}
       </div>}
-      <ul className="px-5 pt-2">{data.mine.slice(0, 3).map(({ book, pos }) => (
-        <li key={book.id}><Link to={`/bok/${book.id}`} className="flex min-h-12 items-center gap-2.5 text-[0.9375rem]"><svg width="13" height="22" viewBox="0 0 9 17" aria-hidden className="shrink-0"><path d="M0 0h9v17l-4.5-3.6L0 17z" fill="var(--orange)" /></svg><span><b>{book.title}.</b> {placeText(pos, book.chapters)}</span></Link></li>))}
+      <ul className="px-5 pt-2">{data.mine.slice(0, 3).map(({ book, pos, onPage }) => (
+        <li key={book.id}><Link to={`/bok/${book.id}`} className="flex min-h-12 items-center gap-2.5 text-[0.9375rem]"><svg width="13" height="22" viewBox="0 0 9 17" aria-hidden className="shrink-0"><path d="M0 0h9v17l-4.5-3.6L0 17z" fill="var(--orange)" /></svg><span><b>{book.title}.</b> {placeText(pos, book.chapters, onPage)}</span></Link></li>))}
       </ul>
       {!data.mine.length && <div className="flex flex-col gap-1 px-5 pt-2"><Link to="/sok" className="pill pill-line">{t("home.find")}</Link><Link to="/dra" className="quiet self-center">{t("draw.from")} {t("draw.title")}</Link></div>}
+      {data.mine.length > 0 && <div className="px-5 empty:hidden"><GoalLink /></div>}
     </section>
   );
 }

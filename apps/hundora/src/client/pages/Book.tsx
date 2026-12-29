@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { cn, Dialog } from "@homelab/ui";
-import { LINE_MAX, PLACARD_MAX, type Average, type BookBrief, type BookPage, type MyReading, type Slip, type Verdict } from "@/shared/api";
+import { LINE_MAX, PLACARD_MAX, type Average, type BookBrief, type BookPage, type MyReading, type OnPage, type Slip, type Verdict } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
 import { decimal, fullDay, month, nameOf, t, tn, upper, inWords } from "../i18n";
-import { Ask, Back, Bookmarks, ErrorLine, Face, faceColor, Fold, Screen, Waiting } from "../ui/kit";
+import { Ask, Back, Bookmarks, ErrorLine, Face, faceColor, Fold, Screen, Tabs, Waiting } from "../ui/kit";
 import { Cover, DrawnCover } from "../ui/Cover";
 import { AboutBook, useAbout } from "../ui/about";
 import { titleSize } from "../ui/cover";
@@ -39,7 +39,7 @@ export function BookScreen() {
           <Shelve id={book.id} mine={mine} />
         </div>
         <div className="-my-1.5 flex flex-wrap gap-x-5">{place && <Link to={`/serie/${place.id}`} className="quiet text-left">{partText(place)}</Link>}<InList bookId={book.id} /></div>
-        {mine?.status === "reading" && <Onwards page={data} mine={mine} />}
+        {mine?.status === "reading" && <Onwards page={data} mine={mine} pages={mine.pages ?? about?.pages ?? null} />}
         {mine && (mine.status === "finished" || mine.status === "given_up") && <Closed page={data} mine={mine} />}
       </section>
       <AboutBook key={book.id} bookId={book.id} about={about} />
@@ -118,13 +118,13 @@ function Shelve({ id, mine }: { id: number; mine: MyReading | null }) {
   );
 }
 
-export const placeText = (pos: number, chapters: number | null) =>
-  chapters ? t("book.chapterOf", { pos, total: chapters }) : t("book.percentOf", { pos });
+export const placeText = (pos: number, chapters: number | null, on: OnPage | null = null) =>
+  on ? t("book.pageOf", { page: on.page, total: on.pages }) : chapters ? t("book.chapterOf", { pos, total: chapters }) : t("book.percentOf", { pos });
 
 /** How far, and the one big button: done with the next chapter. */
 const EarIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden className="shrink-0"><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><path d="M3 14h4v7H5a2 2 0 0 1-2-2zM21 14h-4v7h2a2 2 0 0 0 2-2z" /></svg>;
 
-function Onwards({ page: { book, heard }, mine }: { page: BookPage; mine: MyReading }) {
+function Onwards({ page: { book, heard }, mine, pages }: { page: BookPage; mine: MyReading; pages: number | null }) {
   const navigate = useNavigate();
   const { run, busy, error } = useAction();
   const [fixing, setFixing] = useState(false);
@@ -138,49 +138,57 @@ function Onwards({ page: { book, heard }, mine }: { page: BookPage; mine: MyRead
   return (
     <div className="mt-1 flex flex-col gap-3">
       <div>
-        <div className="flex items-baseline justify-between gap-3"><b aria-live="polite">{placeText(mine.pos, book.chapters)}</b><button type="button" className="quiet" onClick={() => setFixing(true)}>{t("book.fix")}</button></div>
+        <div className="flex items-baseline justify-between gap-3"><b aria-live="polite">{placeText(mine.pos, book.chapters, mine.byPage && mine.page !== null && pages ? { page: mine.page, pages } : null)}</b><button type="button" className="quiet" onClick={() => setFixing(true)}>{t("book.fix")}</button></div>
         <div aria-hidden className="h-2.5 rounded-full bg-[light-dark(#ffb08a,#7a3a1e)]"><div className="h-2.5 rounded-full bg-tone-ink" style={{ width: `${(mine.pos / full) * 100}%` }} /></div>
       </div>
       {atEnd ? <Link to={`/bok/${book.id}/klar`} className="pill">{t("book.close")}</Link>
-        : book.chapters ? <button type="button" className="pill" disabled={busy} onClick={done}>{next >= full ? t("book.lastDone") : t("book.doneWith", { n: next })}</button>
+        : book.chapters && !mine.byPage ? <button type="button" className="pill" disabled={busy} onClick={done}>{next >= full ? t("book.lastDone") : t("book.doneWith", { n: next })}</button>
           : <button type="button" className="pill" onClick={() => setFixing(true)}>{t("book.setPercent")}</button>}
       {heard && <Link to="/lyssna" className="flex min-h-11 items-center gap-2.5 text-[0.9375rem]"><EarIcon /><span>{t(heard.follow ? "abs.follows" : "abs.followsNot")} <b className="underline underline-offset-3">{t("abs.see")}</b></span></Link>}
       <Times mine={mine} />
       <ErrorLine>{error}</ErrorLine>
-      <Dialog open={fixing} onClose={() => setFixing(false)} title={t("book.where")}>{fixing && <Where bookId={book.id} chapters={book.chapters} pos={mine.pos} onDone={() => setFixing(false)} />}</Dialog>
+      <Dialog open={fixing} onClose={() => setFixing(false)} title={t("book.where")}>{fixing && <Where bookId={book.id} chapters={book.chapters} pos={mine.pos} page={mine.page} pages={pages} byPage={mine.byPage} onDone={() => setFixing(false)} />}</Dialog>
     </div>
   );
 }
 
-function Where({ bookId, chapters, pos: now, onDone }: { bookId: number; chapters: number | null; pos: number; onDone: () => void }) {
+function Where({ bookId, chapters, pos: start, page, pages, byPage, onDone }: { bookId: number; chapters: number | null; pos: number; page: number | null; pages: number | null; byPage: boolean; onDone: () => void }) {
+  const [paged, setPaged] = useState(byPage && pages !== null);
+  const [total, setTotal] = useState(pages ?? 0);
+  const now = paged ? page ?? 0 : start;
   const [pos, setPos] = useState(now);
+  const turn = (on: boolean) => { setPaged(on); setPos(on ? page ?? Math.floor((start / (chapters ?? 100)) * total) : start); };
   const navigate = useNavigate();
   const { run, busy, error } = useAction();
-  const full = chapters ?? 100;
+  const full = paged ? total : chapters ?? 100;
   const step = (by: number) => setPos((p) => Math.min(full, Math.max(0, p + by)));
   const round = "flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-current text-2xl leading-none font-bold";
   const save = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      await api("POST", `/books/${bookId}/progress`, { pos });
+      let at = pos;
+      if (paged) at = (await api<{ pos: number }>("POST", `/books/${bookId}/page`, { page: pos, pages: total })).pos;
+      else await api("POST", `/books/${bookId}/progress`, { pos });
       onDone();
       // In percent this is how one moves on, so the same question follows as after a chapter.
       if (pos >= full) navigate(`/bok/${bookId}/klar`);
-      else if (!chapters && pos > now) navigate(`/bok/${bookId}/lapp?klar=${pos}&fran=${now}`);
+      else if (!chapters && at > start) navigate(`/bok/${bookId}/lapp?klar=${at}&fran=${start}`);
       else await refresh();
     });
   };
   return (
     <form onSubmit={save} className="tone-page flex flex-col gap-4">
+      <Tabs label={t("book.where")} value={paged ? "page" : "other"} onChange={(v) => turn(v === "page")} options={[{ value: "page", label: t("ear.page") }, { value: "other", label: t(chapters ? "ear.chapter" : "ear.percent") }]} />
+      {paged && <label className="flex items-center justify-between gap-4">{t("ear.howMany")}<input className="box w-24! text-center" inputMode="numeric" value={total || ""} onChange={(e) => setTotal(Number(e.target.value.replace(/\D/g, "").slice(0, 4)))} /></label>}
       <div className="tone-mist block-tone flex items-center justify-between gap-2 rounded-full p-2">
         <button type="button" aria-label={t("book.less")} className={round} onClick={() => step(-1)}>−</button>
-        <label className="flex flex-col items-center text-[0.9375rem]">{t(chapters ? "book.whereChapter" : "book.wherePercent")}
+        <label className="flex flex-col items-center text-[0.9375rem]">{t(paged ? "ear.page" : chapters ? "book.whereChapter" : "book.wherePercent")}
           <input type="number" inputMode="numeric" min={0} max={full} value={pos} onChange={(e) => setPos(Math.min(full, Math.max(0, Math.round(Number(e.target.value)))))} onFocus={(e) => e.target.select()} className="field w-24 text-center [--field:1.75rem]" /></label>
         <button type="button" aria-label={t("book.more")} className={round} onClick={() => step(1)}>+</button>
       </div>
       <input type="range" min={0} max={full} value={pos} onChange={(e) => setPos(Number(e.target.value))} aria-label={t("book.where")} className="h-11 w-full accent-orange" />
       <ErrorLine>{error}</ErrorLine>
-      <button className="pill" disabled={busy}>{t("book.setPercent")}</button>
+      <button className="pill" disabled={busy || (paged && !total)}>{t("book.setPercent")}</button>
     </form>
   );
 }

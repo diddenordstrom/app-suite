@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "22ac6100-7acb-426a-b15f-5e3a56d66a17",
+  "id": "27bfa65e-348a-47ef-86b8-267e69d15fcb",
   "prevId": "540ba864-fca2-47a1-bf79-c7acd4660df1",
   "tables": {
     "attendance": {
@@ -713,6 +713,59 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "day_goal_steps": {
+      "name": "day_goal_steps",
+      "columns": {
+        "reader_id": {
+          "name": "reader_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "minutes": {
+          "name": "minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "day_goal_steps_reader_id_readers_id_fk": {
+          "name": "day_goal_steps_reader_id_readers_id_fk",
+          "tableFrom": "day_goal_steps",
+          "tableTo": "readers",
+          "columnsFrom": [
+            "reader_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "day_goal_steps_reader_id_day_pk": {
+          "columns": [
+            "reader_id",
+            "day"
+          ],
+          "name": "day_goal_steps_reader_id_day_pk"
+        }
+      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

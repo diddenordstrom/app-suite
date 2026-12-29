@@ -115,6 +115,15 @@ describe("days in a row", () => {
     pass(24 * 60);
     expect((await day()).streak).toBe(0);
   });
+  it("keeps the colour a day had when the goal is changed", async () => {
+    const { vera, book, goal, day } = await setup();
+    await goal(30);
+    await vera.post("/sitting", { bookId: book }); pass(35); await vera.post("/sitting/end");
+    pass(24 * 60);
+    await goal(60);
+    await vera.post("/sitting", { bookId: book }); pass(35); await vera.post("/sitting/end");
+    expect((await day()).week.slice(-2).map((d) => d.mark)).toEqual(["met", "read"]);
+  });
   it("takes a sensible goal", async () => {
     const { vera, goal, day } = await setup();
     await goal(45, [6, 0, 0]);

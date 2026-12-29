@@ -79,7 +79,7 @@ export function MePage() {
 function Mine() {
   const { data } = useQuery<Numbers>("/numbers");
   if (!data) return null;
-  const rows = [["/statistik", "stat.title", null], ["/dagbok", "diary.title", data.times], ["/listor/want", "me.want", data.want], ["/listor", "lists.title", data.lists], ["/hjartan", "liked.title", data.hearts]] as const;
+  const rows = [["/statistik", "stat.title", null], ["/lasmal", "today.goal", null], ["/dagbok", "diary.title", data.times], ["/listor/want", "me.want", data.want], ["/listor", "lists.title", data.lists], ["/hjartan", "liked.title", data.hearts]] as const;
   return (
     <section className="tone-green block-tone flex flex-col gap-4 px-5 pt-5.5 pb-2">
       <Count of={data} />

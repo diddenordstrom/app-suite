@@ -5,7 +5,7 @@ import type { Db } from "../db";
 import { dayGoals } from "../db/schema";
 import { arr, badRequest, idParam, int, readBody } from "../http";
 import type { ListeningService } from "../listening";
-import { dropSitting, endSitting, pauseSitting, startSitting, todayOf, undoSitting } from "../today";
+import { dropSitting, endSitting, pauseSitting, setGoal, startSitting, todayOf, undoSitting } from "../today";
 import { me, type AppEnv } from "../viewer";
 import { DAY_GOAL_MAX } from "../../shared/api";
 import { readPage } from "./reading";
@@ -21,8 +21,7 @@ export function todayRoutes(db: Db, listening: ListeningService) {
     if (minutes > DAY_GOAL_MAX) throw badRequest(`minutes is at most ${DAY_GOAL_MAX}`);
     const days = [...new Set(arr(b.days, "days", 7).map((d) => int(d, "days", 0)))].sort();
     if (!days.length || days.some((d) => d > 6)) throw badRequest("days are 0 to 6, and one at least");
-    const row = { minutes, days, listens: b.listens !== false };
-    db.insert(dayGoals).values({ readerId, ...row }).onConflictDoUpdate({ target: dayGoals.readerId, set: row }).run();
+    setGoal(db, readerId, { minutes, days, listens: b.listens !== false });
     return c.json({ ok: true });
   });
   /** What has been read stays, and so do the days in a row. */

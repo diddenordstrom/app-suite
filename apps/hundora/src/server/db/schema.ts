@@ -356,6 +356,13 @@ export const dayGoals = sqliteTable("day_goals", {
   listens: integer("listens", { mode: "boolean" }).notNull().default(true),
 });
 
+/** What the goal was from a day on, so that a day keeps the colour it had when the goal is changed. */
+export const dayGoalSteps = sqliteTable("day_goal_steps", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  day: text("day").notNull(),
+  minutes: integer("minutes").notNull(),
+}, (t) => [primaryKey({ columns: [t.readerId, t.day] })]);
+
 /** A time with a book, taken with the clock. One that isn't over has no end, and is running when it has a `runningSince`. */
 export const sittings = sqliteTable("sittings", {
   id: integer("id").primaryKey({ autoIncrement: true }),

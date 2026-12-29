@@ -1,3 +1,11 @@
+CREATE TABLE `day_goal_steps` (
+	`reader_id` integer NOT NULL,
+	`day` text NOT NULL,
+	`minutes` integer NOT NULL,
+	PRIMARY KEY(`reader_id`, `day`),
+	FOREIGN KEY (`reader_id`) REFERENCES `readers`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
 CREATE TABLE `day_goals` (
 	`reader_id` integer PRIMARY KEY NOT NULL,
 	`minutes` integer NOT NULL,

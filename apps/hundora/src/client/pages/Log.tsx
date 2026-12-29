@@ -23,12 +23,12 @@ export function LogPage() {
     <Screen className="gap-6 px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-8">
       <h1 className="display text-[3.125rem]">{t("log.title")}</h1>
       {now.length > 0 && <h2 className="subheading">{t("log.now")}</h2>}
-      {now.map(({ book, pos }) => (
+      {now.map(({ book, pos, onPage }) => (
         <article key={book.id} className="grid grid-cols-[92px_minmax(0,1fr)] items-end gap-4">
           <Link to={`/bok/${book.id}`}><Cover book={book} className="w-[92px]" /></Link>
           <div className="flex flex-col gap-2">
             <h3 className="text-xl leading-tight font-bold tracking-[-0.03em]">{book.title}</h3>
-            <p className="text-[0.9375rem] text-muted-foreground">{placeText(pos, book.chapters)}</p>
+            <p className="text-[0.9375rem] text-muted-foreground">{placeText(pos, book.chapters, onPage)}</p>
             <Link to={`/bok/${book.id}`} className="pill tone-page min-h-12 text-base">{t("log.onward")}</Link>
             <Link to={`/bok/${book.id}/klar`} className="pill pill-line min-h-12 text-base">{t("log.finished")}</Link>
           </div>

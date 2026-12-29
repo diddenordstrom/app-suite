@@ -193,6 +193,20 @@ A page of one's own, all year round and not a summary in December: this year and
 - **A reader can say how many their own copy has.** It is only for their own statistics, so it is on the reading and not on the book.
 - **They are fetched with the back of the book.** For those read before, one at a time when somebody opens their statistics, which says how many are counted.
 
+## The day's reading
+
+A goal of so many minutes a day, a clock to read by, and days in a row. It works alone, and nothing asks for it: without a goal there is one quiet link on the front page and a row on Me.
+
+- **The front page stays as it is.** A banner on top shows today's minutes and the book. A tap on it leads to the rest.
+- **Hardly any buttons.** The thing on the screen is what one takes hold of: open the cover and the clock runs, tap anywhere to pause, pull the bookmark down when done, fold the corner of the page. A tap does the same as the drag, the keyboard does too, and a short drag springs back. A small line of text is always there for those who don't guess it. Big buttons are kept for forms and for what can't be undone.
+- **The fold is what saves.** There is no Save beside it. It can be undone for a quarter of an hour instead.
+- **A page, not only a chapter**, as some books have no clear ones. The number can be dragged, or tapped and typed; it is underlined and stronger than its neighbours so that one sees it. A page is turned into chapters or percent for the club, rounded down, so that nobody is shown a slip too early.
+- **A row counts every day one read**, also without the clock. Days off don't break it. A day when the goal was reached has a big orange corner, a day with less a small dark one.
+- **A day keeps its colour** when the goal is changed: it is measured by the goal of that day.
+- **A forgotten clock** asks after three hours, and one pulls the bookmark back to where one stopped.
+- **Listening counts** if one wants, from Audiobookshelf. Minutes that overlap the clock are counted once.
+- **No reminders.** Left out on purpose for now.
+
 ## Reading a book again
 
 - **One row for a reader and a book, and the times before beside it.** `readings` still has where they are now and the one rating and one line they have; `past_readings` has each earlier time with its days and what the rating was. So nothing that asks "what do they think" had to change, and no old row had to be moved. `nth` says which time it is. There is no average of one's own ratings.

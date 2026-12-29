@@ -6,7 +6,7 @@
  */
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Db } from "./db";
-import { books, dayGoals, listened, progress, readings, sittings } from "./db/schema";
+import { books, dayGoals, dayGoalSteps, listened, progress, readings, sittings } from "./db/schema";
 import { badRequest, conflict, notFound } from "./http";
 import { foldAt, fullPos, moveTo, note, pageOf, pagesIn, readingOf, save } from "./reading";
 import { today } from "./viewer";
@@ -29,6 +29,13 @@ export const goalOf = (db: Db, readerId: number): DayGoal | null => {
   const g = db.select().from(dayGoals).where(eq(dayGoals.readerId, readerId)).get();
   return g ? { minutes: g.minutes, days: g.days, listens: g.listens } : null;
 };
+export function setGoal(db: Db, readerId: number, goal: DayGoal) {
+  const step = { readerId, day: today(), minutes: goal.minutes };
+  db.transaction((tx) => {
+    tx.insert(dayGoals).values({ readerId, ...goal }).onConflictDoUpdate({ target: dayGoals.readerId, set: goal }).run();
+    tx.insert(dayGoalSteps).values(step).onConflictDoUpdate({ target: [dayGoalSteps.readerId, dayGoalSteps.day], set: step }).run();
+  });
+}
 const openOf = (db: Db, readerId: number) => db.select().from(sittings).where(and(eq(sittings.readerId, readerId), isNull(sittings.endedAt))).get();
 /** Up to now, also when the clock is running. */
 const secondsOf = (s: Sitting, now = Date.now()) => s.seconds + (s.runningSince === null ? 0 : Math.max(0, Math.floor((now - s.runningSince) / 1000)));
@@ -55,7 +62,10 @@ function daysOf(db: Db, readerId: number, goal: DayGoal | null) {
   const read = new Set([...seconds].filter(([, n]) => n >= 60).map(([day]) => day));
   for (const p of db.selectDistinct({ day: progress.day }).from(progress).where(eq(progress.readerId, readerId)).all()) read.add(p.day);
   const off = (day: string) => goal !== null && !goal.days.includes(weekdayOf(day));
-  const mark = (day: string): DayMark => (goal && (seconds.get(day) ?? 0) >= goal.minutes * 60 ? "met" : read.has(day) ? "read" : off(day) ? "off" : "none");
+  const steps = db.select().from(dayGoalSteps).where(eq(dayGoalSteps.readerId, readerId)).orderBy(dayGoalSteps.day).all();
+  /** As it was that day. Before there was any, it is measured by the first. */
+  const minutes = (day: string) => (steps.findLast((s) => s.day <= day) ?? steps[0])?.minutes ?? goal?.minutes ?? 0;
+  const mark = (day: string): DayMark => (goal && (seconds.get(day) ?? 0) >= minutes(day) * 60 ? "met" : read.has(day) ? "read" : off(day) ? "off" : "none");
   return { spells, seconds, read, off, mark };
 }
 
