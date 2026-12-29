@@ -187,7 +187,8 @@ export function merge(hits: Hit[], q: string): Found[] {
     // A word in the title that nobody asked for makes it a worse match: "Sången om Aniara" for "Aniara".
     // Asked for by the author's name alone, it is their books that are wanted and not the books about them.
     const byAuthor = asked.every((w) => words(b.author).some((x) => x.startsWith(w)));
-    const extra = byAuthor ? -0.5 : title.filter((w) => !asked.some((a) => w.startsWith(a))).length / title.length;
+    // One word can be a title and a surname: the book called just that goes first, "Björnstad" before what the Björnstads wrote.
+    const extra = asked.length === 1 && title.join(" ") === asked[0] ? -1 : byAuthor ? -0.5 : title.filter((w) => !asked.some((a) => w.startsWith(a))).length / title.length;
     return met * 10 - extra * 3 + (b.language === "swe" ? 0.8 : 0) + Math.min(3, Math.log10(b.editions + 1) * 1.4) + (b.coverId ? 0.3 : 0);
   };
   const all = together(hits).filter((b) => b.language === null || b.language === "swe" || b.language === "eng");

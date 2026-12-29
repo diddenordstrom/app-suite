@@ -1,6 +1,6 @@
 /** Paper books: "Finns hos mig", the loan card, the queue and handing over. */
 import { Hono, type Context } from "hono";
-import { and, eq } from "drizzle-orm";
+import { and, eq, max } from "drizzle-orm";
 import type { Db } from "../db";
 import { copies, copyClubs, copyQueue } from "../db/schema";
 import { badRequest, conflict, forbidden, idParam, int, readBody, str } from "../http";
@@ -34,7 +34,9 @@ export function loanRoutes(db: Db) {
     const { reader, copy, card } = mine(c);
     if ((await readBody(c)).on === true) {
       if (copy.givenOn || card.here) throw conflict("nothing to wait for");
-      db.insert(copyQueue).values({ copyId: copy.id, readerId: reader.id, at: Date.now() }).onConflictDoNothing().run();
+      // After the last one, also when both came in the same millisecond.
+      const last = db.select({ at: max(copyQueue.at) }).from(copyQueue).where(eq(copyQueue.copyId, copy.id)).get()?.at ?? 0;
+      db.insert(copyQueue).values({ copyId: copy.id, readerId: reader.id, at: Math.max(Date.now(), last + 1) }).onConflictDoNothing().run();
     } else db.delete(copyQueue).where(and(eq(copyQueue.copyId, copy.id), eq(copyQueue.readerId, reader.id))).run();
     return c.json({ ok: true });
   });

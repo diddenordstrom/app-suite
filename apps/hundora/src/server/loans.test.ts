@@ -1,5 +1,5 @@
 /** Loan cards: who sees one, looked for in everything a phone can ask for, and what happens to it when somebody goes. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { anon, club, everything, type Browser } from "./testing";
 import type { BookPage, LoanCard, PaperBooks, SearchResult } from "../shared/api";
 
@@ -93,6 +93,9 @@ describe("handing over", () => {
   it("goes by a queue, and gives the place back when it was a mistake", async () => {
     const { vera, sixten, tove, id, card, hand } = await setup();
     await vera.put(`/loans/${id}/queue`, { on: true }, 409);
+    // In the same millisecond, which happens on a fast machine.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => { vi.useRealTimers(); });
     for (const b of [tove, sixten, tove]) await b.put(`/loans/${id}/queue`, { on: true });
     const line = async () => (await card(vera)).queue.map((p) => p.name);
     expect(await line()).toEqual(["Tove", "Sixten"]);
