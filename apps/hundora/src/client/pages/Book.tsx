@@ -9,6 +9,7 @@ import { Cover, DrawnCover } from "../ui/Cover";
 import { titleSize } from "../ui/cover";
 import { Heart } from "../ui/Heart";
 import { InList } from "./Lists";
+import { Reviews } from "../ui/reviews";
 import { partText } from "../ui/series";
 
 export function BookScreen() {
@@ -36,6 +37,8 @@ export function BookScreen() {
       <section className="grid grid-cols-2">
         <Score tone="tone-pink" title={t("book.friends")} average={data.friends} color="var(--tone-ink)" empty="light-dark(#e58fb0, #6e3c54)" />
         <Score tone="tone-green" title={t("book.all")} average={data.all} color="var(--pink)" empty="#2f7a62" />
+        {data.critics && <Score tone="tone-apricot" title={t("reviews.critics")} average={data.critics} color="var(--tone-ink)" empty="light-dark(#e0b066, #6b4e22)" wide={!data.world} />}
+        {data.world && <Score tone="tone-mist" title={t("reviews.world")} average={data.world} color="var(--tone-ink)" empty="var(--empty)" wide={!data.critics} />}
       </section>
       <Slips page={data} mayWrite={!!started} />
       {data.verdicts.length > 0 && <section className="px-5 pt-8">
@@ -48,6 +51,7 @@ export function BookScreen() {
           <Ask label={t("note.remove")} title={t("note.remove")} text={t("note.removeText")} yes={t("note.remove")} onYes={async () => { await api("DELETE", `/books/${book.id}/note`); await refresh(); }} />
         </details>
       </section>}
+      <Reviews page={data} />
       <Edges page={data} />
     </Screen>
   );
@@ -168,9 +172,9 @@ function Times({ mine }: { mine: MyReading }) {
   return <p className="text-[0.9375rem]">{upper(tn(now.length ? "book.times" : "book.timesBefore", all.length, { count: inWords(all.length) }))}{each.length > 0 && ` ${upper(each.join(", "))}.`}</p>;
 }
 
-function Score({ tone, title, average, color, empty }: { tone: string; title: string; average: Average | null; color: string; empty: string }) {
+function Score({ tone, title, average, color, empty, wide }: { tone: string; title: string; average: Average | null; color: string; empty: string; wide?: boolean }) {
   return (
-    <div className={cn("block-tone flex flex-col gap-2 p-5", tone)}>
+    <div className={cn("block-tone flex flex-col gap-2 p-5", tone, wide && "col-span-2")}>
       <b>{title}</b>
       <span className="text-[4.25rem] leading-[0.9] font-bold tracking-[-0.05em]">{average ? decimal(average.rating / 2, 1) : "–"}</span>
       <Bookmarks rating={average?.rating ?? 0} color={color} empty={empty} />

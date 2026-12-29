@@ -9,7 +9,7 @@ import * as schema from "./db/schema";
 import { browser, config, type Browser } from "./testing";
 import type { BookPage, Club, Ending, GoalPage, Lists } from "../shared/api";
 
-const TABLES = ["users", "readers", "clubs", "memberships", "books", "readings", "progress", "slips", "lists", "list_books", "goals", "goal_clubs", "club_goals", "series", "series_parts", "picks"]
+const TABLES = ["users", "readers", "clubs", "memberships", "books", "readings", "progress", "slips", "lists", "list_books", "goals", "goal_clubs", "club_goals", "series", "series_parts", "picks", "reviews"]
   .map((name) => `select * from ${name} order by 1, 2, 3`);
 
 /** A database as it was after the first `n` migrations, with `sql` in it, and then opened by the app of today. */
@@ -48,11 +48,12 @@ it("keeps everything from the first version, and gives its clubs what is new", (
   expect((await b.get<GoalPage>("/goals/2026")).books).toMatchObject([{ book: { title: "Glas" } }]);
 }));
 
-it("keeps every row from the version with lists, goals and series", () => upgraded(5, `insert into users values (1, 'dev-user', null, 'Dev', 1);
+it("keeps every row from the version with reviews", () => upgraded(6, `insert into users values (1, 'dev-user', null, 'Dev', 1);
   insert into readers values (1, 'Dev', 't', 1, 1), (2, 'Vera', 'u', null, 1), (3, 'Sixten', 'v', null, 1);
   insert into clubs values (1, 'Torsdagsklubben', 'kod', '2026-12', 1);
   insert into memberships values (1, 1, 1, 0, 1), (1, 2, 0, 1, 2), (1, 3, 0, 2, 3);
-  insert into books (id, key, title, author, source, chapters, created_at, added_by) values (1, 'glas|s', 'Glas', 'H S', 'manual', 9, 1, 2), (2, 'aniara|m', 'Aniara', 'H M', 'libris', null, 1, null);
+  insert into books (id, key, title, author, source, chapters, created_at, added_by, world_rating, world_count, world_at) values (1, 'glas|s', 'Glas', 'H S', 'manual', 9, 1, 2, 7.8, 214, 5), (2, 'aniara|m', 'Aniara', 'H M', 'libris', null, 1, null, null, 0, null);
+  insert into reviews values (1, 1, 2, 'Bladet', 'G H', 8, 'Obehaglig.', 0, 'https://example.com/a', 3), (2, 1, 3, 'Bloggen', null, null, 'Slutet!', 1, 'https://example.com/b', 4);
   insert into readings values
     (1, 1, 'finished', 9, 4, '2026-11-01', '2026-12-01', 8, 'chill', 'end', 'Kort och ond.', 0, 1000, 1000),
     (2, 1, 'reading', 4, null, '2026-12-01', null, null, null, null, null, 0, null, 5),
@@ -72,7 +73,7 @@ it("keeps every row from the version with lists, goals and series", () => upgrad
     expect(now, q).toMatchObject(before(q) as object[]);
   }
   expect((db.$client.prepare("select nth from progress").all())).toEqual([{ nth: 1 }, { nth: 1 }, { nth: 1 }]);
-  expect(await b.get<BookPage>("/books/1")).toMatchObject({ mine: { rating: 8, line: "Kort och ond.", again: false, earlier: [] }, slips: [{ text: "vikt" }, { text: "hej" }], series: { name: "Serien" } });
+  expect(await b.get<BookPage>("/books/1")).toMatchObject({ mine: { rating: 8, line: "Kort och ond.", again: false, earlier: [] }, slips: [{ text: "vikt" }, { text: "hej" }], series: { name: "Serien" }, world: { count: 214 }, reviews: [{ quote: "Obehaglig." }, { quote: "Slutet!" }] });
   expect(await b.get<Ending>("/books/1/ending")).toMatchObject({ from: "2026-11-01", hidden: [{ text: "vikt" }] });
   await b.post("/books/1/again");
   expect((await b.get<BookPage>("/books/1")).mine).toMatchObject({ status: "reading", pos: 0, rating: 8, earlier: [{ endedOn: "2026-12-01", rating: 8 }] });

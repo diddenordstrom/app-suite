@@ -40,6 +40,27 @@ describe("taking one's things along, or away", () => {
   });
 });
 
+describe("everything at once", () => {
+  it("is in the export, and goes when the reader does, but for a review that was linked to", async () => {
+    const { db, people: [vera, sixten] } = await club(["Vera", "Sixten"]);
+    const { id: book } = await vera.post<{ id: number }>("/books", { title: "Glas", author: "H S" });
+    await vera.post(`/books/${book}/finish`);
+    await vera.patch(`/books/${book}/reading`, { rating: 6, line: "Fin." });
+    await sixten.put(`/books/${book}/lines/2/heart`, { on: true });
+    await vera.post(`/books/${book}/again`);
+    await vera.post(`/books/${book}/reviews`, { url: "https://example.com/a", outlet: "Bladet", quote: "Obehaglig.", rating: 8 });
+    await vera.put("/me/four", { books: [book] });
+    expect(await vera.get("/me/export")).toMatchObject({
+      books: [{ status: "reading", rating: 3, line: "Fin.", review: null, earlier: [{ status: "finished", rating: 3 }] }],
+      four: [{ title: "Glas" }], reviews: [{ outlet: "Bladet", quote: "Obehaglig.", rating: 4 }],
+    });
+    await vera.del("/me");
+    for (const table of ["readings", "past_readings", "progress", "hearts", "favourites"]) expect(db.$client.prepare(`select * from ${table}`).all(), table).toEqual([]);
+    expect(await sixten.get<BookPage>(`/books/${book}`)).toMatchObject({ verdicts: [], reviews: [{ outlet: "Bladet", mayEdit: false }] });
+    expect(db.$client.pragma("foreign_key_check")).toEqual([]);
+  });
+});
+
 describe("passkeys", () => {
   it("are for a reader to make and anybody to try, and not for a demo", async () => {
     const { app, people: [vera] } = await club(["Vera"]);

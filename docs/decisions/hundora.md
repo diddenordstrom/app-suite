@@ -1,6 +1,6 @@
 ---
 title: Hundöra, a book club for friends
-summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads, hearts, removing a person, and what is left out
+summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads, hearts, removing a person, what critics and readers elsewhere think, and what is left out
 type: decision
 status: accepted
 updated: 2026-12-29
@@ -124,6 +124,7 @@ The admin can take somebody out of the whole installation. That is not the same 
 
 - **What they wrote stays, without a name.** It is moved to a new reader who is nobody ([remove.ts](../../apps/hundora/src/server/remove.ts)), and then the old one is deleted. So everything that isn't moved on purpose goes with them, in tables to come too, and the number that an old page may show beside their name belongs to nobody.
 - **Moved:** slips, ratings and lines of closed books, lists that others see, and what they wrote on others' lists. **Deleted:** the cookie's and link's secret, passkeys, their account from Pocket ID here, private lists, goals, the four, reviews, earlier times, days, hearts they gave.
+- **Reviews they linked to stay**, added by nobody, as when somebody deletes themselves; the admin can change them. They go only when what the person wrote is deleted too.
 - **Slips are still for those in the club**, and held back as before. `gone_from` remembers which clubs, as nobody isn't a member of any.
 - **Their clubs get new links.** The admin can choose to delete what they wrote as well.
 - **The name can still be in what others typed**, such as "at X's place" for a meeting, and in backups until those are gone.
@@ -146,6 +147,26 @@ Tried on 2026-12-28 with some 30 Swedish and English titles:
 - **Which part somebody is on is only sent to their friends.** That they have finished a book is seen by everyone who sees the talk, as before.
 - **The back of a later part is folded on the server** until the parts before are finished. A reader can unfold one at a time by asking for it. The texts come only from Open Library and can't be written in the app, or they would be a way around the slips. They are mostly in English.
 
+## What others think
+
+The book's page shows friends, everyone here, critics and Open Library's readers beside each other, for an overview. They are never made into one number: they are different people, and few or many.
+
+Sources tried on 2026-12-29 with 16 Swedish and English titles:
+
+| | What it has | Used |
+| --- | --- | --- |
+| Open Library's ratings | Open. Most of the English titles, from 9 to 215 ratings; the Swedish none, or one or two | Yes, from 10 ratings |
+| Goodreads | Ratings also for Swedish books, but its terms forbid automatic collection | No |
+| Kritiker.se | Film, series, records and games, no books | No |
+| Book Marks | Critics of English books. No API terms were found | No |
+| Swedish papers and blogs | No service that gathers them was found. One blog closed the connection to a server | By hand |
+
+- **Reviews are put there by hand, by anybody in a club**: paper or blog, rating, a quote of at most 160 characters and a link. The review itself belongs to its writer, so the text is never copied, and the server never fetches the address.
+- **Whoever added one, and the admin, can change it.** It stays when they leave.
+- **A quote that gives the end away is held back like a one-liner**, from the admin too.
+- **A rating is turned into bookmarks** by whoever adds it, since papers use different scales. Many give none, and then the review isn't in the mean.
+- **Only the work's number is sent to Open Library**, at most once a week for each book.
+
 ## Made by hand
 
 Turning the last page, putting the book on the shelf, laying a slip and ordering a ranked list or the four are done by dragging. Each can also be done with a button and with the keyboard, and without motion for those who have asked for that. The book is saved when it is shut; every step after that saves by itself and can be skipped. Putting a book down is as short as finishing one.
@@ -156,7 +177,7 @@ Not [Skymning](skymning-depth.md): flat colour, big type (Familjen Grotesk) and 
 
 ## Left out so far
 
-Audiobookshelf, notifications, envelopes to those who come after, dictation, new releases, critics, and asking again after a month.
+Audiobookshelf, notifications, envelopes to those who come after, dictation, new releases, and asking again after a month.
 
 ## Open
 
@@ -167,4 +188,5 @@ Audiobookshelf, notifications, envelopes to those who come after, dictation, new
 - An earlier time can't be added or corrected afterwards, only the latest.
 - A Swedish and an English edition are two books, so a series read in both languages is two series.
 - There is no history of who changed a series, and no way to undo it but to change it back.
+- Swedish books have hardly any readers' ratings from elsewhere. Hardcover has an API, but it needs a key, and how well it knows Swedish books hasn't been tried.
 - Not listed in the portfolio.

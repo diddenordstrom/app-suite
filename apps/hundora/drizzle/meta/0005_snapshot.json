@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a94a46fe-cf08-47eb-9552-2420b0c6b9cc",
+  "id": "f812ea3d-2c8c-4dc3-b3fa-6c6173218ede",
   "prevId": "8ab1b058-7fc6-4214-a797-917b4d57b935",
   "tables": {
     "attendance": {
@@ -139,6 +139,28 @@
         "blurb": {
           "name": "blurb",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "world_rating": {
+          "name": "world_rating",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "world_count": {
+          "name": "world_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "world_at": {
+          "name": "world_at",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -963,116 +985,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "past_readings": {
-      "name": "past_readings",
-      "columns": {
-        "reader_id": {
-          "name": "reader_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "book_id": {
-          "name": "book_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "nth": {
-          "name": "nth",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "started_on": {
-          "name": "started_on",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "ended_on": {
-          "name": "ended_on",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "rating": {
-          "name": "rating",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "ended_at": {
-          "name": "ended_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "past_readings_ended": {
-          "name": "past_readings_ended",
-          "columns": [
-            "ended_at"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "past_readings_reader_id_readers_id_fk": {
-          "name": "past_readings_reader_id_readers_id_fk",
-          "tableFrom": "past_readings",
-          "tableTo": "readers",
-          "columnsFrom": [
-            "reader_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "past_readings_book_id_books_id_fk": {
-          "name": "past_readings_book_id_books_id_fk",
-          "tableFrom": "past_readings",
-          "tableTo": "books",
-          "columnsFrom": [
-            "book_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "past_readings_reader_id_book_id_nth_pk": {
-          "columns": [
-            "reader_id",
-            "book_id",
-            "nth"
-          ],
-          "name": "past_readings_reader_id_book_id_nth_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "picks": {
       "name": "picks",
       "columns": {
@@ -1198,14 +1110,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "nth": {
-          "name": "nth",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 1
-        },
         "day": {
           "name": "day",
           "type": "text",
@@ -1251,14 +1155,13 @@
         }
       },
       "compositePrimaryKeys": {
-        "progress_reader_id_book_id_nth_day_pk": {
+        "progress_reader_id_book_id_day_pk": {
           "columns": [
             "reader_id",
             "book_id",
-            "nth",
             "day"
           ],
-          "name": "progress_reader_id_book_id_nth_day_pk"
+          "name": "progress_reader_id_book_id_day_pk"
         }
       },
       "uniqueConstraints": {},
@@ -1361,14 +1264,6 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "nth": {
-          "name": "nth",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 1
         },
         "pos": {
           "name": "pos",
@@ -1503,6 +1398,123 @@
           "name": "readings_reader_id_book_id_pk"
         }
       },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "reviews": {
+      "name": "reviews",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "book_id": {
+          "name": "book_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "added_by": {
+          "name": "added_by",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "outlet": {
+          "name": "outlet",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "critic": {
+          "name": "critic",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "rating": {
+          "name": "rating",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "quote": {
+          "name": "quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "spoils": {
+          "name": "spoils",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "reviews_once": {
+          "name": "reviews_once",
+          "columns": [
+            "book_id",
+            "url"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "reviews_book_id_books_id_fk": {
+          "name": "reviews_book_id_books_id_fk",
+          "tableFrom": "reviews",
+          "tableTo": "books",
+          "columnsFrom": [
+            "book_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "reviews_added_by_readers_id_fk": {
+          "name": "reviews_added_by_readers_id_fk",
+          "tableFrom": "reviews",
+          "tableTo": "readers",
+          "columnsFrom": [
+            "added_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

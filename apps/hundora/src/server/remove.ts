@@ -2,11 +2,12 @@
  * Taking a person out of the whole installation. What they wrote for others stays, without a name: it is moved to a
  * reader that is nobody, with a number of its own, so that not even an old page with their number says whose it was.
  * Then they are deleted, and everything that wasn't moved goes with them: that is the rule for tables to come, too.
+ * The reviews they linked to stay where they are, added by nobody, as when somebody deletes themselves.
  */
 import { and, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { clubsOf, newInviteCode, removeMember } from "./clubs";
 import type { Db } from "./db";
-import { clubs, goneFrom, listBooks, lists, picks, readers, readings, slips, users } from "./db/schema";
+import { clubs, goneFrom, listBooks, lists, picks, readers, readings, reviews, slips, users } from "./db/schema";
 import { saidStatus } from "./hold";
 import { randomToken } from "./http";
 import type { Reader } from "./viewer";
@@ -14,8 +15,10 @@ import type { Reader } from "./viewer";
 export function removePerson(db: Db, r: Reader, everything: boolean) {
   const theirs = clubsOf(db, r.id).map((k) => k.id);
   db.transaction(() => {
-    if (everything) db.update(picks).set({ placard: null, why: null }).where(eq(picks.readerId, r.id)).run();
-    else keepWords(db, r.id, theirs);
+    if (everything) {
+      db.update(picks).set({ placard: null, why: null }).where(eq(picks.readerId, r.id)).run();
+      db.delete(reviews).where(eq(reviews.addedBy, r.id)).run();
+    } else keepWords(db, r.id, theirs);
     for (const id of theirs) {
       removeMember(db, id, r.id);
       // Or they could walk straight back in.

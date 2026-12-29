@@ -119,6 +119,14 @@ export interface SearchResult {
 export interface Slip { id: number; by: Person; mine: boolean; pos: number; folded: boolean; text: string | null; at: number }
 /** What someone thought in the end. `line` is null when there is none, or when it is folded for this reader. */
 export interface Verdict { by: Person; friend: boolean; status: "finished" | "given_up"; rating: number | null; feel: Feel | null; line: string | null; lineHeld: boolean; hearts: number; hearted: boolean; at: number }
+/** A review in a paper or a blog. `quote` is null when there is none, or when it is held back. */
+export interface Review { id: number; outlet: string; critic: string | null; rating: number | null; quote: string | null; quoteHeld: boolean; spoils: boolean; url: string; mayEdit: boolean }
+export const OUTLET_MAX = 60;
+/** Short, since the review belongs to whoever wrote it. */
+export const QUOTE_MAX = 160;
+export const URL_MAX = 500;
+/** Fewer ratings than this at Open Library say little about a book. */
+export const WORLD_MIN = 10;
 export interface Average { rating: number; count: number }
 
 export interface BookPage {
@@ -129,6 +137,11 @@ export interface BookPage {
   slips: Slip[];
   verdicts: Verdict[];
   readers: { by: Person; pos: number; status: Status }[];
+  /** What those outside think: the mean of the reviews that have a rating, and Open Library's readers when they are enough. */
+  critics: Average | null;
+  world: Average | null;
+  reviews: Review[];
+  mayReview: boolean;
   /** The admin's placard for the book, for everyone. */
   placard: string | null;
   admin: boolean;

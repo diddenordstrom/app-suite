@@ -24,6 +24,8 @@ async function setup() {
   const next = (await xerxes.get<Lists>("/lists")).clubs[0].id;
   await xerxes.post(`/lists/${next}/books`, { bookId: book, why: "TIPSET" });
   await xerxes.put("/me/four", { books: [book] });
+  await xerxes.post(`/books/${book}/reviews`, { url: "https://example.com/a", outlet: "Bladet", quote: "CITATET", rating: 8 });
+  await xerxes.post(`/books/${book}/reviews`, { url: "https://example.com/b", outlet: "Bloggen", quote: "SLUTCITATET", spoils: true });
   return { ...c, xerxes, sixten, tove, book, open, shown, secret, next, all: (b: Browser) => everything(b, book, c.id), page: (b: Browser) => b.get<BookPage>(`/books/${book}`) };
 }
 
@@ -65,7 +67,8 @@ describe("removing a person", () => {
       expect(said).not.toContain(NAME);
       expect(said).toContain("KORT OCH OND");
       // Nobody has come that far.
-      for (const held of ["HISSEN", "VIKT", "HEMLIG"]) expect(said).not.toContain(held);
+      expect(said).toContain("CITATET");
+      for (const held of ["HISSEN", "VIKT", "HEMLIG", "SLUTCITATET"]) expect(said).not.toContain(held);
     }
     // Nor anywhere in the database.
     for (const { name } of db.all<{ name: string }>(sql`select name from sqlite_master where type = 'table'`)) expect(JSON.stringify(db.$client.prepare(`select * from "${name}"`).all()), name).not.toContain(NAME);
@@ -81,6 +84,10 @@ describe("removing a person", () => {
     expect((await sixten.get<Feed>("/feed?scope=club")).people).toBe(3);
     expect((await sixten.get<Lists>("/lists")).audience.all).toBe(2);
     expect((await sixten.get<Home>("/home")).four).toBeNull();
+
+    // The reviews they linked to are nobody's: the admin's to change, and still held back.
+    expect(before.reviews).toMatchObject([{ quote: "CITATET", mayEdit: false }, { quote: null, quoteHeld: true, mayEdit: false }]);
+    expect((await page(admin)).reviews).toMatchObject([{ mayEdit: true }, { quote: null, mayEdit: true }]);
 
     // Read that far, the slips open as they would have.
     await sixten.post(`/books/${book}/progress`, { pos: 9 });
@@ -116,8 +123,8 @@ describe("removing a person", () => {
     const { db, admin, sixten, all, page } = await setup();
     await admin.post("/people/2/remove", { everything: true });
     const said = await all(sixten);
-    for (const gone of [NAME, "KORT OCH OND", "ORSAK", "TIPSET", "HISSEN"]) expect(said).not.toContain(gone);
-    expect(await page(sixten)).toMatchObject({ book: { title: "Grannen", chapters: 10 }, all: null, slips: [], verdicts: [] });
+    for (const gone of [NAME, "KORT OCH OND", "ORSAK", "TIPSET", "HISSEN", "CITATET", "Bladet"]) expect(said).not.toContain(gone);
+    expect(await page(sixten)).toMatchObject({ book: { title: "Grannen", chapters: 10 }, all: null, slips: [], verdicts: [], reviews: [], critics: null });
     expect(db.$client.prepare("select count(*) n from readers").get()).toEqual({ n: 3 });
   });
 

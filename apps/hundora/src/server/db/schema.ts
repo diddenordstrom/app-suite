@@ -57,6 +57,10 @@ export const books = sqliteTable("books", {
    * No reader can write it, or it would be a place for what the slips hold back.
    */
   blurb: text("blurb"),
+  /** What Open Library's readers have given it, in half bookmarks, how many they are, and when they were last asked. */
+  worldRating: real("world_rating"),
+  worldCount: integer("world_count").notNull().default(0),
+  worldAt: integer("world_at"),
   addedBy: integer("added_by").references(() => readers.id, { onDelete: "set null" }),
   createdAt: integer("created_at").notNull(),
 });
@@ -69,6 +73,23 @@ export const covers = sqliteTable("covers", {
   /** When it was put there: in the picture's address, so that a changed cover isn't taken from a cache. */
   setAt: integer("set_at").notNull(),
 });
+
+/** A review somewhere else, in a paper or a blog, put here by a reader: a rating, a short quote and the link, never the text. */
+export const reviews = sqliteTable("reviews", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  addedBy: integer("added_by").references(() => readers.id, { onDelete: "set null" }),
+  /** The paper or the blog. */
+  outlet: text("outlet").notNull(),
+  critic: text("critic"),
+  /** Half bookmarks: 1 to 10. Many reviews give none. */
+  rating: integer("rating"),
+  quote: text("quote"),
+  /** The quote gives the end away: held back like a one-liner. */
+  spoils: integer("spoils", { mode: "boolean" }).notNull().default(false),
+  url: text("url").notNull(),
+  createdAt: integer("created_at").notNull(),
+}, (t) => [unique("reviews_once").on(t.bookId, t.url)]);
 
 export const READING_STATUS = ["want", "reading", "finished", "given_up"] as const;
 
