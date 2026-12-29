@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import type { BookBrief, Found, LoanCard, SearchResult } from "@/shared/api";
 import { isbnLike } from "@/shared/bookkey";
@@ -22,6 +22,16 @@ export function SearchPage() {
   );
 }
 
+/** What is on the screen stays where it is, or a tap lands on another book: what the catalogues add goes below. */
+function added(here: SearchResult | null, all: SearchResult): SearchResult {
+  if (!here) return all;
+  const books = [...here.books, ...all.books.filter((b) => !here.books.some((h) => h.id === b.id))];
+  const same = (a: Found, b: Found) => a.title === b.title && a.author === b.author;
+  return { ...all, books, found: [...here.found, ...all.found.filter((f) => !here.found.some((h) => same(h, f)))] };
+}
+/** Long enough to find it among what is here already, and then nobody else is asked. */
+const PAUSE = 1000;
+
 /** A book that somebody has on paper: the card is asked for by itself, so that it is right also when one comes back. */
 function OnPaper({ id }: { id: number }) {
   const { data } = useQuery<LoanCard>(`/loans/${id}`);
@@ -37,22 +47,33 @@ export function BookSearch({ onPick, loans = false, idle }: { onPick: (id: numbe
   const [failed, setFailed] = useState<string | null>(null);
   const { run, busy, error } = useAction();
   const asked = q.trim();
+  /** Calls off the question to the catalogues, once a book is chosen. */
+  const callOff = useRef(() => {});
 
   useEffect(() => {
     if (asked === memory.q && memory.result) return;
     if (asked.length < 2) { setResult(null); setWaiting(false); return; }
     let live = true;
     setWaiting(true);
-    const timer = setTimeout(() => {
-      api<SearchResult>("GET", `/books/search?q=${encodeURIComponent(asked)}`).then(
-        (r) => { if (live) { memory.q = asked; memory.result = r; setResult(r); setFailed(null); setWaiting(false); } },
-        (e: Error) => { if (live) { setFailed(e.message); setWaiting(false); } },
+    const url = `/books/search?q=${encodeURIComponent(asked)}`;
+    let here: SearchResult | null = null;
+    let done = false;
+    const first = setTimeout(() => {
+      // Without an answer from here there is still the other one.
+      api<SearchResult>("GET", `${url}&here=1`).then((r) => { if (live && !done) { here = r; setResult(r); setFailed(null); } }, () => {});
+    }, 120);
+    const then = setTimeout(() => {
+      api<SearchResult>("GET", url).then(
+        (r) => { done = true; if (live) { memory.q = asked; memory.result = added(here, r); setResult(memory.result); setFailed(null); setWaiting(false); } },
+        (e: Error) => { done = true; if (live) { setFailed(e.message); setWaiting(false); } },
       );
-    }, 450);
-    return () => { live = false; clearTimeout(timer); };
+    }, PAUSE);
+    callOff.current = () => { clearTimeout(then); setWaiting(false); };
+    return () => { live = false; clearTimeout(first); clearTimeout(then); };
   }, [asked]);
 
   const add = (book: Found | { title: string; author: string }) => void run(async () => {
+    callOff.current();
     const { id } = await api<{ id: number }>("POST", "/books", book);
     onPick(id);
   });
@@ -70,16 +91,16 @@ export function BookSearch({ onPick, loans = false, idle }: { onPick: (id: numbe
       </div>
       <div aria-live="polite" className="flex flex-col gap-6">
         {!asked && <p className="text-muted-foreground">{t("search.hint")}</p>}
-        {waiting && <p>{t("search.wait")}</p>}
         <ErrorLine>{failed ?? error}</ErrorLine>
-        {!waiting && result && <>
-          {empty && <p>{t(isbnLike(asked) ? "search.noIsbn" : "search.none")}</p>}
+        {result && <>
+          {!waiting && empty && <p>{t(isbnLike(asked) ? "search.noIsbn" : "search.none")}</p>}
           {paper.map((l) => <OnPaper key={l.copyId} id={l.copyId} />)}
           {rest.length > 0 && <Hits title={t("search.here")}>{rest.map((b) => <li key={b.id}><button type="button" onClick={() => onPick(b.id)} className={ROW}><Cover book={b} className="w-14" /><Words {...b} note={nowhere} /></button></li>)}</Hits>}
           {result.found.length > 0 && <Hits title={t("search.found")}>{result.found.map((f) => (
             <li key={`${f.title}|${f.author}`}><button type="button" disabled={busy} onClick={() => add(f)} className={ROW}><FoundCover found={f} className="w-14" /><Words {...f} note={f.translated ? t("search.swedish") : nowhere} /></button></li>))}</Hits>}
-          {result.partial && <p className="text-muted-foreground">{t("search.partial")}</p>}
+          {!waiting && result.partial && <p className="text-muted-foreground">{t("search.partial")}</p>}
         </>}
+        {waiting && <p>{t("search.wait")}</p>}
       </div>
       {!asked && idle}
       {byHand ? <ByHand title={isbnLike(asked) ? "" : asked} busy={busy} onAdd={add} /> : <button type="button" className="quiet self-center" onClick={() => setByHand(true)}>{t("search.byHand")}</button>}

@@ -125,6 +125,9 @@ Tried on 2026-12-28 with about 25 Swedish and English titles, old and new:
 | Speed | About half a second | One to four seconds |
 
 - **Both are asked at once** and put together by title and author without subtitle, case and accents. If one doesn't answer, the other's hits are shown and the page says so.
+- **Everything the catalogues answer is kept for good**: title, writer, year and numbers of each book in a search, and the small covers that were shown ([saved.ts](../../apps/hundora/src/server/saved.ts)). A search shows what is here at once, and the catalogues are asked only when nobody has typed or chosen anything for a second. What they add goes below, so that nothing moves under a thumb. Measured on 2026-12-29: well under a kilobyte of text for a book, about 17 kB for a small cover and 45 kB for the one a book gets when it is added.
+- **Open Library asks for answers to be kept**, and allows one question a second to those who don't say how to reach them. A queue, and an address for them to write to, were passed over as too much for a few friends.
+- **The backs aren't fetched for a whole list of hits**: that is a slow question to Libris for each. They come when a book is opened.
 - **A Swedish book doesn't get the work's cover.** It is nearly always the English edition's ("The Emigrants" on *Utvandrarna*), sometimes a scanned title page. It gets a Swedish edition's or a drawn one, and any reader can change it to another edition's.
 - Open Library leaves the editions out of its answer unless `key` is among the fields asked for.
 - **Covers are fetched by the server and kept in the database.** The readers' phones never call Open Library, and the backup has everything.
@@ -147,7 +150,7 @@ Right under the title, so that one sees whether it is the right book: the origin
 - **The text nearest to 500 characters is taken.** The longest ones begin with what the papers thought. Easy versions, comics, collections and editions in other languages are left out.
 - **It says where the text comes from.** No reader can write or change it, or it would be a way around the slips.
 - **The back of a later part is folded** here as on the [series'](#series) page, until those before are read or the reader asks for it.
-- **Asked for when a book is added or opened**, and again after a month. Libris takes between half a second and ten or more, so the page doesn't wait for it.
+- **Asked for when a book is added or opened, and kept for good.** When there was none it is asked for again after a month. Libris takes between half a second and ten or more, so the page doesn't wait for it.
 
 ## Lists
 

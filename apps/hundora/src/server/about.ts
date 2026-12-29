@@ -10,9 +10,9 @@ import type { About } from "../shared/api";
 const DAY = 86_400_000;
 const asking = new WeakMap<Db, Map<number, Promise<void>>>();
 
-/** Asked for when somebody adds the book or opens it, and again after a month. Two who open it at once ask once. */
+/** Asked for when somebody adds the book or opens it. What is found is kept for good; when nothing was, it is asked for again after a month. Two who open it at once ask once. */
 export function findAbout(db: Db, catalogue: Catalogue, book: BookRow): Promise<void> {
-  if (book.aboutAt !== null && book.aboutAt > Date.now() - 30 * DAY) return Promise.resolve();
+  if (book.aboutAt !== null && (book.blurbFrom !== null || book.aboutAt > Date.now() - 30 * DAY)) return Promise.resolve();
   const now = asking.get(db) ?? new Map<number, Promise<void>>();
   asking.set(db, now);
   const already = now.get(book.id);

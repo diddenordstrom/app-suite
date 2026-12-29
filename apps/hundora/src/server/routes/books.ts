@@ -13,6 +13,7 @@ import { ApiError, badRequest, forbidden, idParam, int, notFound, oneOf, optStr,
 import { earlier, readingOf, setChapters, slipsIn, slipView } from "../reading";
 import { reviewsOf, worldRating } from "../reviews";
 import { fillIn, findSeries, inSeries } from "../series";
+import { savedCover, savedFor, saveFound } from "../saved";
 import { countStamps } from "../stamps";
 import { longerOf, saysSomething, verdictOf } from "../verdicts";
 import { friendsOf, isInside, me, peopleById, voicesOf, type AppEnv } from "../viewer";
@@ -38,14 +39,21 @@ export function bookRoutes(db: Db, catalogue: Catalogue, listening: ListeningSer
   const asks = createRateLimiter({ max: 60, windowMs: 60_000 });
   const mayAsk = (c: Context<AppEnv>) => { if (!asks.hit(String(me(c).id), Date.now())) throw new ApiError(409, "slow down"); };
 
+  /** `here=1`: only what this server knows, at once. Otherwise the catalogues are asked, and what they say is kept. */
   app.get("/search", async (c) => {
-    mayAsk(c);
+    const near = c.req.query("here") === "1";
+    if (near) me(c); else mayAsk(c);
     const q = (c.req.query("q") ?? "").slice(0, 100);
     const asked = words(q);
     if (!asked.length) return c.json({ books: [], found: [], partial: false, loans: [], lends: false } satisfies SearchResult);
     const all = db.select({ id: books.id, key: books.key, title: books.title, author: books.author, original: books.original }).from(books).all();
     const here = all.filter((b) => { const w = words(`${b.title} ${b.author} ${b.original ?? ""}`); return asked.every((a) => w.some((x) => x.startsWith(a))); }).slice(0, 12);
-    const { found, partial } = await catalogue.search(q);
+    const { found, partial } = near ? { found: savedFor(db, q), partial: false } : await catalogue.search(q);
+    if (!near) {
+      saveFound(db, found, q);
+      // One of them didn't answer: what it said another time is still true.
+      if (partial) { const keys = new Set(found.map((f) => bookKey(f.title, f.author))); found.push(...savedFor(db, q).filter((f) => !keys.has(bookKey(f.title, f.author)))); }
+    }
     const known = new Set(all.map((b) => b.key));
     // What is already here but matched only in the catalogue is shown as the one that is here.
     const keys = new Map(all.map((b) => [b.key, b.id]));
@@ -61,7 +69,7 @@ export function bookRoutes(db: Db, catalogue: Catalogue, listening: ListeningSer
   /** Covers in a search, fetched for the reader so that Open Library sees this server and not their phone. */
   app.get("/found-cover/:id", async (c) => {
     me(c);
-    const p = await catalogue.cover(idParam(c, "id"), "M");
+    const p = await savedCover(db, catalogue, idParam(c, "id"));
     if (!p) throw notFound();
     return image(c, p);
   });

@@ -1,5 +1,5 @@
 import { authTables, passkeyTables } from "@homelab/server-kit";
-import { WAYS, type SetStamp } from "../../shared/api";
+import { WAYS, type Found, type SetStamp } from "../../shared/api";
 import { blob, foreignKey, index, integer, primaryKey, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 /** Pocket ID users: the admin. Everybody else is only a reader. */
@@ -77,6 +77,23 @@ export const covers = sqliteTable("covers", {
   data: blob("data", { mode: "buffer" }).notNull(),
   /** When it was put there: in the picture's address, so that a changed cover isn't taken from a cache. */
   setAt: integer("set_at").notNull(),
+});
+
+/**
+ * What the catalogues have answered, kept for good so that the same book is found here the next time (saved.ts). Not
+ * books of ours: nobody has added them. Nothing says who looked.
+ */
+export const foundBooks = sqliteTable("found_books", {
+  key: text("key").primaryKey(),
+  found: text("found", { mode: "json" }).$type<Found>().notNull(),
+  /** What a translation was asked for as: "the housemaid" for "Hembiträdet". */
+  also: text("also"),
+});
+/** The small covers that have been shown in a search, by Open Library's number. */
+export const foundCovers = sqliteTable("found_covers", {
+  id: integer("id").primaryKey(),
+  type: text("type").notNull(),
+  data: blob("data", { mode: "buffer" }).notNull(),
 });
 
 /** A review somewhere else, in a paper or a blog, put here by a reader: a rating, a short quote and the link, never the text. */

@@ -26,9 +26,10 @@ A book club for friends ("dog-ear" in Swedish). A club reads the same book, writ
 - **Series.** Found in Wikidata and Open Library or put together by hand, with how far one has come. The backs of later parts are folded (`src/server/series.ts`).
 - **What others think.** Reviews in papers and blogs, linked to by hand with a rating and a short quote, and the ratings of Open Library's readers (`src/server/reviews.ts`).
 - **What a book is about.** Its back and its original title, from Libris and Open Library (`src/server/about.ts`); that of a later part in a series is folded.
+- **What was found before.** Every answer from the catalogues is kept and shown first; they are asked after a second (`src/server/saved.ts`).
 - **Finding books.** Libris and Open Library, put together to one list (`src/server/catalogue.ts`), or by hand. Covers are fetched by the server and kept in the database; a book without one gets a cover drawn from its title.
 
 ## Layout
-`src/server` Hono API (`routes/`, `hold.ts`, `reading.ts`, `clubs.ts`, `turns.ts`, `lists.ts`, `goals.ts`, `series.ts`, `goodreads.ts`, `import.ts`, `library.ts`, `listening.ts`, `loans.ts`, `place.ts`, `remove.ts`, `reviews.ts`, `stamps.ts`, `verdicts.ts`, `catalogue.ts`, `about.ts`, `marc.ts`, `trending.ts`, `diary.ts`, `demo.ts`) · `src/client` React PWA (`pages/`, `ui/` = the look, covers and dragging) · `src/shared` types and telling books apart.
+`src/server` Hono API (`routes/`, `hold.ts`, `reading.ts`, `clubs.ts`, `turns.ts`, `lists.ts`, `goals.ts`, `series.ts`, `goodreads.ts`, `import.ts`, `library.ts`, `listening.ts`, `loans.ts`, `place.ts`, `remove.ts`, `reviews.ts`, `stamps.ts`, `verdicts.ts`, `catalogue.ts`, `about.ts`, `marc.ts`, `saved.ts`, `trending.ts`, `diary.ts`, `demo.ts`) · `src/client` React PWA (`pages/`, `ui/` = the look, covers and dragging) · `src/shared` types and telling books apart.
 
 Why things are as they are: [docs/decisions/hundora.md](../../docs/decisions/hundora.md) and [docs/decisions/passkeys.md](../../docs/decisions/passkeys.md).
