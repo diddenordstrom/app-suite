@@ -140,6 +140,12 @@ describe("finding a series", () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
+  it("asks for an English title in the ways it can be written", async () => {
+    const asked: string[] = [];
+    await createCatalogue(web((url) => { asked.push(decodeURIComponent(url)); return answer({}); })).seriesOf({ title: "Gone with the wind", author: "Margaret Mitchell", language: "eng", work: null });
+    expect(asked.find((u) => u.includes("wikidata"))).toContain('"Gone with the wind"@en "Gone with the wind"@mul "Gone With The Wind"@en "Gone With The Wind"@mul "Gone with the Wind"@en');
+  });
+
   it("can't be led to ask for something else by a title", async () => {
     const asked: string[] = [];
     await createCatalogue(web((url) => { asked.push(url); return answer({}); })).seriesOf({ ...swedish, title: 'A" } ?x ?y ?z . { "B\\' });

@@ -265,6 +265,9 @@ Tried on 2026-12-28 with some 30 Swedish and English titles:
 | Wikidata | 8 of 10 whole, with Swedish titles and numbers, also in-between books | Many of those Open Library lacks |
 
 - **Wikidata is asked first for a Swedish book, Open Library first for an English one**, and the other after it. Libris isn't used for this. Only title and language are sent. A series counts only when it has a book with the same title *and* writer.
+- **A translation that has none is looked for by its original title** (2026-12-29). *Hembiträdet* is in no catalogue's series, but *The Housemaid* is. A record of a volume ("Dune, 2, Messias") says nothing about the first book. The parts get their Swedish titles from Libris, which has the original title of each; one that isn't translated keeps its English one. The series is called what its first book is only when Libris says so, else it keeps the English name.
+- **For a Swedish book the English series is looked up as well**, and the one with the most books is used: of *Dune* Wikidata knows two in Swedish, Open Library six in English.
+- **The book's page shows the other books**, each a tap away, and asks for the series of a book that has none, at most once a week. One that a reader has taken out isn't put back.
 - **The series comes along when a book is added**, and all its parts become books here, so that the next one can be put on the pile. Wikidata has no covers; one is looked for when somebody opens the book.
 - **Anybody in a club can correct a series, or put one together**, and everyone sees the same one. A catalogue never overwrites that. A book is in one series at most.
 - **Whole numbers are the series**; 1.5 is shown but not needed for it to be complete.

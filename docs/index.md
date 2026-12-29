@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-29 · decision · Hundöra: a translation's series, and the other books on the book's page ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: what the catalogues answer is kept for good ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: what a book is about, and Swedish books by their English title ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: the numbers, a diary, and what is hot in the world ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-29 · decision · Hundöra: the ritual first, new stamps, longer texts and loan cards ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: Audiobookshelf moves the bookmark ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: reading again, Goodreads, the four, hearts and removing a person ([log/2026-12.md](log/2026-12.md))
-- 2026-12-29 · decision · Hundöra: critics, blogs and readers elsewhere ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

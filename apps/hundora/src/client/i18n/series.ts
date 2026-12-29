@@ -1,5 +1,9 @@
 /** Series: how far one has come, the backs of the books, and putting one right. */
 export const en = {
+  "series.books": "The books in the series",
+  "series.whole": "The series",
+  "series.part": "Part {n}",
+  "series.this": "this one",
   "series.partOf": "Part {n} of {total} in {name}",
   "series.between": "{n}, in between, in {name}",
   "series.is": "A series in {n} parts.",
@@ -38,6 +42,10 @@ export const en = {
   "series.onPile": "It's on the pile",
 };
 export const sv: Record<keyof typeof en, string> = {
+  "series.books": "Böckerna i serien",
+  "series.whole": "Till serien",
+  "series.part": "Del {n}",
+  "series.this": "den här",
   "series.partOf": "Del {n} av {total} i {name}",
   "series.between": "{n}, däremellan, i {name}",
   "series.is": "En serie i {n} delar.",

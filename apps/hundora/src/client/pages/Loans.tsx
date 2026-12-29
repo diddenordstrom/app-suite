@@ -96,7 +96,11 @@ function NewCard({ id }: { id: string }) {
       <div className="grid grid-cols-[104px_minmax(0,1fr)] items-end gap-4.5"><Cover book={data.book} className="w-26" /><div><h1 lang="sv" className="display" style={{ fontSize: titleSize(data.book.title, 38) }}>{data.book.title}</h1><p className="mt-2">{data.book.author}</p></div></div>
       <form onSubmit={save} className="flex flex-1 flex-col gap-5">
         <Switch label={t("loan.bought")} text={t(bought ? "loan.boughtText" : "loan.notBoughtText")} on={bought} onFlip={() => setBought(!bought)} />
-        <label className="flex flex-col gap-1.5">{t("loan.since")}<input type="date" className="box" max={todayIso()} value={since} onChange={(e) => setSince(e.target.value)} /></label>
+        <div className="flex flex-col items-start gap-1.5">
+          <label className="flex w-full flex-col gap-1.5">{t("loan.since")}<input type="date" className="box" max={todayIso()} value={since} onChange={(e) => setSince(e.target.value)} /></label>
+          {/* The iPhone's own "Reset" puts the last day back. */}
+          {since && <button type="button" className="quiet" onClick={() => setSince("")}>{t("loan.noDay")}</button>}
+        </div>
         <div className="mt-auto flex flex-col gap-2"><ErrorLine>{failed}</ErrorLine><button className="pill" disabled={busy}>{t("loan.make")}</button></div>
       </form>
     </Moment>

@@ -19,7 +19,7 @@ interface OpenDoc {
 /** One edition, before the editions of a book are put together. */
 interface Hit extends Found { editions: number }
 
-export interface FoundPart { num: number; title: string; author: string; year: number | null; work: string | null; coverId: number | null }
+export interface FoundPart { num: number; title: string; author: string; year: number | null; work: string | null; coverId: number | null; language?: string }
 export interface FoundSeries { name: string; source: "openlibrary" | "wikidata"; parts: FoundPart[] }
 interface Asked { title: string; author: string; language: string | null; work: string | null }
 
@@ -98,15 +98,46 @@ export function cleanBlurb(text: string): string {
   return t.length < 40 ? "" : t.length <= 1200 ? t : `${t.slice(0, 1200).replace(/\s+\S*$/, "")} …`;
 }
 
+/** What a writer's books are called in Swedish, by what they were called before, and the series Libris puts them in. */
+export function swedishTitles(marc: string): { titles: Map<string, string>; series: Set<string> } {
+  const counts = new Map<string, Map<string, number>>();
+  const series = new Set<string>();
+  for (const r of recordsOf(marc)) {
+    const title = mainTitle((r.all("245", "a")[0] ?? "").replace(/[\s/:=]+$/, ""));
+    const f = r.fields("240")[0];
+    if (!title || !f || isVolume(r) || !sub(f, "l").length || sub(f, "k").length) continue;
+    const key = bookKey((sub(f, "a")[0] ?? "").replace(/^\[|[\s.\]/]+$/g, ""), "");
+    const of = counts.get(key) ?? new Map<string, number>();
+    counts.set(key, of.set(title, (of.get(title) ?? 0) + 1));
+    for (const s of r.all("490", "a")) series.add(bookKey(s.replace(/[[\]]|[\s;,]+$/g, ""), ""));
+  }
+  return { titles: new Map([...counts].map(([key, of]) => [key, [...of].sort((a, b) => b[1] - a[1])[0][0]])), series };
+}
+/** An English series as it is in Swedish. A part that isn't translated keeps its name. */
+export function inSwedish(found: FoundSeries, own: { title: string; original: string }, { titles, series }: ReturnType<typeof swedishTitles>): FoundSeries {
+  const ownKey = bookKey(own.original, "");
+  const parts = found.parts.map((p): FoundPart => {
+    const key = bookKey(p.title, "");
+    const title = key === ownKey ? own.title : titles.get(key);
+    // The work and its cover are the English book's.
+    return title ? { ...p, title, year: null, work: null, coverId: null, language: "swe" } : { ...p, language: "eng" };
+  });
+  // Often called what its first book is; only when Libris says so.
+  const first = parts.find((p) => p.num === 1 && p.language === "swe")?.title;
+  return { ...found, name: first && series.has(bookKey(first, "")) ? first : found.name, parts };
+}
+
 export interface AboutBook { blurb: string; from: "libris" | "openlibrary" | null; original: string | null }
 /** Not the book itself, though it has the same title: easy versions and comics. */
 const OTHER = /lättläst|tecknad|seriealbum|serieroman|grafisk[a]? roman|graphic novel|manga|comics|trilogi|samlingsvolym|box/i;
 /** About so long says what it is about and not much more. The longest ones begin with what the papers thought. */
 const GOOD_LENGTH = 500;
+/** "Dune, 2, Messias": a volume of its own under the first one's title. */
+const isVolume = (r: ReturnType<typeof recordsOf>[number]) => r.all("245", "n").length > 0 || r.all("245", "p").length > 0;
 /** What Libris' editions of a book say on their backs, and what it was called before it was translated. */
 export function aboutFrom(marc: string, book: Asked): Omit<AboutBook, "from"> {
   const [title, wrote] = [bookKey(book.title, ""), words(book.author).at(-1) ?? ""];
-  const same = recordsOf(marc).filter(({ all }) => bookKey((all("245", "a")[0] ?? "").replace(/[\s/:=]+$/, ""), "") === title && all("100", "a").some((n) => words(n).includes(wrote))
+  const same = recordsOf(marc).filter((r) => !isVolume(r)).filter(({ all }) => bookKey((all("245", "a")[0] ?? "").replace(/[\s/:=]+$/, ""), "") === title && all("100", "a").some((n) => words(n).includes(wrote))
     && !OTHER.test([...all("655", "a"), ...all("245", "b")].join("|")));
   const spoken = (r: (typeof same)[number]) => r.all("041", "a")[0] ?? r.control("008").slice(35, 38);
   // An edition in a third language has its back in that.
@@ -117,11 +148,13 @@ export function aboutFrom(marc: string, book: Asked): Omit<AboutBook, "from"> {
   for (const f of mine.flatMap((r) => r.fields("240"))) {
     const name = (sub(f, "a")[0] ?? "").replace(/^\[|[\s.\]/]+$/g, "");
     // `l`: what it is translated to. `k`: a selection of several.
-    if (name && name.length <= 200 && sub(f, "l").length && !sub(f, "k").length && bookKey(name, "") !== title) called.set(name, (called.get(name) ?? 0) + 1);
+    if (name && name.length <= 200 && sub(f, "l").length && !sub(f, "k").length) called.set(name, (called.get(name) ?? 0) + 1);
   }
+  const original = [...called].sort((a, b) => b[1] - a[1])[0]?.[0];
   return {
     blurb: backs.sort((a, b) => Math.abs(a.length - GOOD_LENGTH) - Math.abs(b.length - GOOD_LENGTH))[0] ?? "",
-    original: [...called].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
+    // "Dune" is called Dune in Swedish too, and that is nothing to tell.
+    original: original && bookKey(original, "") !== title ? original : null,
   };
 }
 
@@ -281,10 +314,14 @@ export function createCatalogue(get: Fetch = fetch) {
   }
 
   const wikidata = async (book: Asked, lang: string) => {
-    const title = JSON.stringify(book.title);
+    // It wants the title to the letter. Libris writes "The housemaid", Wikidata "The Housemaid" and "Gone with the Wind".
+    const big = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+    const parts = book.title.split(" ");
+    const titles = lang === "en" ? [book.title, parts.map(big).join(" "), parts.map((w, i) => (i && /^(a|an|and|as|at|but|by|for|from|in|nor|of|on|or|the|to|with)$/i.test(w) ? w.toLowerCase() : big(w))).join(" ")] : [book.title];
+    const labels = [...new Set(titles)].flatMap((s) => [`${JSON.stringify(s)}@${lang}`, `${JSON.stringify(s)}@mul`]).join(" ");
     // The Swedish name of a series is often missing where its books have theirs.
     const d = (await json(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(`SELECT DISTINCT ?s ?name ?n ?book ?title ?by WHERE {
-      VALUES ?t { ${title}@${lang} ${title}@mul } ?x rdfs:label ?t; wdt:P50 []; wdt:P179 ?s.
+      VALUES ?t { ${labels} } ?x rdfs:label ?t; wdt:P50 []; wdt:P179 ?s.
       ?book p:P179 ?m; wdt:P50 ?a. ?m ps:P179 ?s; pq:P1545 ?n.
       ?book rdfs:label ?title. FILTER(LANG(?title) = "${lang}")
       ?a rdfs:label ?by. FILTER(LANG(?by) IN ("${lang}", "mul"))
@@ -310,6 +347,14 @@ export function createCatalogue(get: Fetch = fetch) {
       if (found) return found;
     }
     return null;
+  }
+  /** The series of a translation, by way of what the book was called before: no catalogue has it under the Swedish title. */
+  async function seriesOfTranslation(book: { title: string; author: string; original: string }): Promise<FoundSeries | null> {
+    const found = await seriesOf({ title: book.original, author: book.author, language: "eng", work: null });
+    if (!found) return null;
+    const r = await get(`https://libris.kb.se/xsearch?format=marcxml&n=60&query=${encodeURIComponent(`förf:(${words(book.author).join(" ")}) mat:bok språk:swe`)}`, { headers: HEADERS, signal: AbortSignal.timeout(20_000) });
+    if (!r.ok) throw new Error(`libris ${r.status}`);
+    return inSwedish(found, book, swedishTitles(await r.text()));
   }
   async function blurbOf(work: string): Promise<string> {
     if (!/^OL\d+W$/.test(work)) return "";
@@ -349,8 +394,8 @@ export function createCatalogue(get: Fetch = fetch) {
     return hotBooks(keys, ...(await Promise.all([inLanguage("sv"), inLanguage("en")])));
   }
 
-  return { search, cover, coverFor, coversOf, seriesOf, blurbOf, aboutOf, ratingOf, trending };
+  return { search, cover, coverFor, coversOf, seriesOf, seriesOfTranslation, blurbOf, aboutOf, ratingOf, trending };
 }
 export type Catalogue = ReturnType<typeof createCatalogue>;
 /** For the demo: it calls nobody. */
-export const noCatalogue: Catalogue = { search: async () => ({ found: [], partial: false }), cover: async () => null, coverFor: async () => null, coversOf: async () => [], seriesOf: async () => null, blurbOf: async () => "", aboutOf: async () => ({ blurb: "", from: null, original: null }), ratingOf: async () => null, trending: async () => [] };
+export const noCatalogue: Catalogue = { search: async () => ({ found: [], partial: false }), cover: async () => null, coverFor: async () => null, coversOf: async () => [], seriesOf: async () => null, seriesOfTranslation: async () => null, blurbOf: async () => "", aboutOf: async () => ({ blurb: "", from: null, original: null }), ratingOf: async () => null, trending: async () => [] };

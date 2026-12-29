@@ -12,7 +12,7 @@ import { loansOf } from "../loans";
 import { ApiError, badRequest, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
 import { earlier, readingOf, setChapters, slipsIn, slipView } from "../reading";
 import { reviewsOf, worldRating } from "../reviews";
-import { fillIn, findSeries, inSeries } from "../series";
+import { backOpen, fillIn, findSeries, inSeries, openSeries, seriesPage } from "../series";
 import { savedCover, savedFor, saveFound } from "../saved";
 import { countStamps } from "../stamps";
 import { longerOf, saysSomething, verdictOf } from "../verdicts";
@@ -170,8 +170,16 @@ export function bookRoutes(db: Db, catalogue: Catalogue, listening: ListeningSer
   app.get("/:id/about", async (c) => {
     const reader = me(c);
     const book = bookOf(db, c);
-    await findAbout(db, catalogue, book);
-    return c.json(aboutFor(db, reader.id, book.id, c.req.query("unfold") === "1"));
+    // The series too: until it is known, the back of a later part would lie open.
+    await Promise.all([findAbout(db, catalogue, book), openSeries(db, catalogue, book)]);
+    return c.json(aboutFor(db, book.id, c.req.query("unfold") === "1" || backOpen(db, reader.id, book.id)));
+  });
+
+  /** The other books in its series, asked for by itself for the same reason. Null when no catalogue knows of one. */
+  app.get("/:id/series", async (c) => {
+    const reader = me(c);
+    const s = await openSeries(db, catalogue, bookOf(db, c));
+    return c.json(s && seriesPage(db, s, reader.id, friendsOf(db, reader.id), isInside(db, reader, c.get("admin"))));
   });
 
   /** All of what somebody wrote. One that is held back is answered as if there were none, like a heart on such a line. */
