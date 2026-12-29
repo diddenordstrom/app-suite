@@ -2,9 +2,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@homelab/ui";
-import type { DayMark, Today } from "@/shared/api";
+import { daysAhead } from "@/shared/ahead";
+import type { DayMark, Place, Today } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
-import { t, tn } from "../i18n";
+import { dayMonth, t, tn } from "../i18n";
 import { Cover } from "./Cover";
 
 export const useToday = () => useQuery<Today>("/today");
@@ -40,6 +41,18 @@ export function DayPage({ mark, width, paper = "var(--paper-line)", behind }: { 
   const box = { width, height: Math.round(width * 1.36) };
   if (mark === "none" || mark === "off") return <span className={cn("block border-2 border-paper-line", mark === "none" ? "border-dashed" : "opacity-50")} style={box} />;
   return <span className="relative block overflow-hidden" style={{ ...box, background: paper }}><Corner size={width * (mark === "met" ? 0.58 : 0.38)} behind={behind} flap={mark === "met" ? undefined : "var(--paper-ink)"} /></span>;
+}
+
+export const dayIn = (today: Today, by: number) => new Date(Date.parse(`${today.week.at(-1)!.day}T00:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
+/** Days until the book is finished with so many minutes a day. Null without a goal, or before there is a pace. */
+export const daysWith = (today: Today, place: Place | undefined | null, minutes = today.goal?.minutes ?? 0) =>
+  (today.goal && place?.ahead ? daysAhead(place.ahead, { minutes, days: today.goal.days }, today.seconds / 60, weekday(today.week.at(-1)!.day)) : null);
+export const aheadText = (today: Today, days: number) => (days ? t("ahead.line", { day: dayMonth(dayIn(today, days)) }) : t("ahead.lineToday"));
+/** For a book's own page. */
+export function AheadLine({ bookId, className }: { bookId: number; className?: string }) {
+  const { data } = useToday();
+  const days = data ? daysWith(data, data.reading.find((p) => p.book.id === bookId)) : null;
+  return data && days !== null ? <p className={className}>{aheadText(data, days)}</p> : null;
 }
 
 /** On top of the front page. The whole of it is the book: a tap leads to it. */

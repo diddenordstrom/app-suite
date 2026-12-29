@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-29 · decision · Hundöra: when a book is finished, and slips that follow the finger ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: a reading goal, a clock, and things to take hold of instead of buttons ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: statistics all year round, and about how many pages ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: draw a book, by chance and not by taste ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-29 · decision · Hundöra: what the catalogues answer is kept for good ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: what a book is about, and Swedish books by their English title ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: the numbers, a diary, and what is hot in the world ([log/2026-12.md](log/2026-12.md))
-- 2026-12-29 · decision · Hundöra: whether the library has it ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

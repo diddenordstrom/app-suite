@@ -206,7 +206,13 @@ A goal of so many minutes a day, a clock to read by, and days in a row. It works
 - **The phone isn't needed.** "I've read my 30 minutes" in the banner is one tap, fills up the day to the goal and can be undone. Any other time, on any day there has been, is written down, changed or removed on a page of its own, also from the calendar and from Log. A day that is filled in afterwards mends the row: it is one's own diary, so nothing is held against it. The bookmark stays where it is.
 - **A forgotten clock** asks after three hours, and one pulls the bookmark back to where one stopped.
 - **Listening counts** if one wants, from Audiobookshelf. Minutes that overlap the clock are counted once.
+- **When the book is finished.** After the fold one sees about how many days are left, by one's own pace in that book and the goal, and can pull the bookmark to see what more minutes would do. Sums, not an algorithm. It is shown after twenty minutes with pages in the book, or an hour in all books. Jumps faster than 200 pages an hour are left out, as those are somebody saying where they already were. It is never something to be behind, and it isn't shown without a goal.
+- **A page can be said for time without the clock**, but only today, as the bookmark is where one is now.
 - **No reminders.** Left out on purpose for now.
+
+## A slip in the hand
+
+A slip is dragged to the page, moved there, and pulled off again to take it back. The point one holds stays under the finger while the slip shrinks and turns, it lies there from the moment one lets go and not when the server has answered, and it stays where it was dropped. All of that was wrong at first and felt so on a phone.
 
 ## Reading a book again
 

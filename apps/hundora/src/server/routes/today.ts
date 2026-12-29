@@ -55,7 +55,13 @@ export function todayRoutes(db: Db, listening: ListeningService) {
 
   /** What was read without the phone, and what the clock got wrong. */
   app.get("/times/:day", (c) => c.json(dayOf(db, me(c).id, readDay(c.req.param("day")))));
-  app.post("/times", async (c) => { const b = await readBody(c); return c.json({ id: addTime(db, me(c).id, readDay(b.day), readTime(b)) }); });
+  app.post("/times", async (c) => { 
+    const b = await readBody(c);
+    const time = readTime(b);
+    const { id, over, back } = addTime(db, me(c).id, readDay(b.day), time, b.page == null ? null : readPage(b));
+    if (back) listening.letGo(me(c).id, time.bookId!);
+    return c.json({ id, over });
+  });
   app.patch("/times/:id", async (c) => { changeTime(db, me(c).id, idParam(c, "id"), readTime(await readBody(c))); return c.json({ ok: true }); });
   app.delete("/times/:id", (c) => { removeTime(db, me(c).id, idParam(c, "id")); return c.json({ ok: true }); });
   return app;
