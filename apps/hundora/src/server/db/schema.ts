@@ -223,3 +223,10 @@ export const seriesParts = sqliteTable("series_parts", {
   seriesId: integer("series_id").notNull().references(() => series.id, { onDelete: "cascade" }),
   num: real("num").notNull(),
 }, (t) => [index("series_parts_series").on(t.seriesId, t.num)]);
+
+/** Up to four books that somebody has chosen to say who they are, in their order. Seen by everyone, like the ratings. */
+export const favourites = sqliteTable("favourites", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  place: integer("place").notNull(),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.readerId, t.place] }), unique("favourites_once").on(t.readerId, t.bookId)]);

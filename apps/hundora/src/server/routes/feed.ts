@@ -4,6 +4,7 @@ import { and, desc, eq, gt, inArray, isNotNull, ne, or } from "drizzle-orm";
 import type { Db } from "../db";
 import { pastReadings, readers, readings, slips } from "../db/schema";
 import { clubsOf, nextToChoose } from "../clubs";
+import { fourToday } from "../four";
 import { maySeeLine, maySeeSlip, reached, saidStatus } from "../hold";
 import { friendsOf, isInside, me, peopleById, today, type AppEnv, type Reader } from "../viewer";
 import { briefs, currentPick, nextMeeting } from "../views";
@@ -110,6 +111,7 @@ export function feedRoutes(db: Db) {
         const rated = recent.filter((r) => r.bookId === id && r.rating !== null);
         return { book: by.get(id)!, rating: rated.length ? average(rated).rating : null, readers: n };
       }),
+      four: fourToday(db, friendsOf(db, reader.id)),
       verdicts: lines.map((r) => ({ by: names.get(r.readerId)!, friend: true, status: saidStatus(r)!, rating: r.rating, feel: r.feel as Feel | null, line: r.line, lineHeld: false, at: r.endedAt!, book: by.get(r.bookId)! })),
     };
     return c.json(body);

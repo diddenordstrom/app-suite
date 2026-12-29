@@ -2,11 +2,12 @@ import { Link, useNavigate } from "react-router-dom";
 import type { Home } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
 import { useMe } from "../me";
-import { month, t, tn, upper, inWords } from "../i18n";
+import { month, owner, t, tn, upper, inWords } from "../i18n";
 import { Bookmarks, ErrorLine, Fold, Marks, Screen, Waiting } from "../ui/kit";
 import { Cover } from "../ui/Cover";
 import { spines, titleSize } from "../ui/cover";
 import { placeText, VerdictCard } from "./Book";
+import { FourCovers } from "./People";
 
 export function HomePage() {
   const me = useMe().data!;
@@ -33,6 +34,10 @@ export function HomePage() {
       {data.verdicts.length > 0 && <section className="px-5 pt-8">
         <h2 className="heading">{t("home.think")}</h2>
         <div className="mt-3.5 flex flex-col gap-3">{data.verdicts.map((v, i) => <Link key={`${v.by.id}-${v.book.id}`} to={`/bok/${v.book.id}`}><VerdictCard verdict={v} tone={i % 3 === 2 ? "tone-mist" : "tone-blush"} book={<span>{v.book.title}</span>} /></Link>)}</div>
+      </section>}
+      {data.four && <section className="flex flex-col gap-3.5 px-5 pt-8">
+        <div><h2 className="heading"><Link to={`/lasare/${data.four.person.id}`}>{t("four.of", { owner: owner(data.four.person.name) })}</Link></h2><p className="mt-1 text-[0.9375rem]">{t("four.textOf", { name: data.four.person.name })}</p></div>
+        <FourCovers books={data.four.books} />
       </section>}
       {me.clubs.length > 0 && <div className="px-5 pt-5"><Link to="/snacket" className="pill pill-line">{t("home.talk")}</Link></div>}
     </Screen>

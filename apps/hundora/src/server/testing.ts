@@ -63,13 +63,13 @@ export async function club(names: string[], { db = createDb(":memory:"), catalog
 export async function everything(b: Browser, book: number, clubId: number) {
   const paths = [`/books/${book}`, `/books/${book}/ending`, `/clubs/${clubId}`, "/home", "/feed?scope=club", "/feed?scope=all", "/shelf", "/me", "/me/export", "/books/search?q=grannen"];
   const { mine, clubs, all } = await b.get<Lists>("/lists");
-  paths.push(...[...mine, ...clubs, ...all].map((l) => `/lists/${l.id}`), `/lists?book=${book}`, "/goals", `/goals/${today().slice(0, 4)}`);
+  paths.push(...[...mine, ...clubs, ...all].map((l) => `/lists/${l.id}`), `/lists?book=${book}`, ...[1, 2, 3].map((id) => `/people/${id}`), "/goals", `/goals/${today().slice(0, 4)}`);
   const { series } = await b.get<BookPage>(`/books/${book}`);
   if (series) paths.push(`/series/${series.id}`);
   return (await Promise.all(paths.map(async (p) => {
     const r = await b.req("GET", p);
     // The ending answers only for someone who has finished, and a club only for its members; the rest always.
-    if (!/ending|clubs/.test(p)) expect(r.status, p).toBe(200);
+    if (!/ending|clubs|people/.test(p)) expect(r.status, p).toBe(200);
     return r.text();
   }))).join("\n");
 }

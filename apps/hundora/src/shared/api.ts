@@ -191,6 +191,8 @@ export interface Home {
   mine: { book: BookBrief; pos: number }[];
   popular: { book: BookBrief; rating: number | null; readers: number }[];
   verdicts: (Verdict & { book: BookBrief })[];
+  /** A friend's four, a new one each day. */
+  four: { person: Person; books: BookBrief[] } | null;
 }
 
 export const PLACARD_MAX = 60;
@@ -301,3 +303,6 @@ export interface Import {
   already: string[];
   not: NotTaken[];
 }
+
+export const FOUR = 4;
+export interface Profile { person: Person; mine: boolean; friend: boolean; four: BookBrief[] }

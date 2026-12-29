@@ -6,6 +6,7 @@ import type { Config } from "../config";
 import type { Db } from "../db";
 import { books, clubs, goals, listBooks, lists, readers, readings, slips, users } from "../db/schema";
 import { addMember, clubsOf, queueOf, removeMember } from "../clubs";
+import { fourOf } from "../four";
 import { maySeeSlip, reached } from "../hold";
 import { earlier } from "../reading";
 import { maySeeList, viewerOf } from "../lists";
@@ -67,6 +68,7 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
         earlier: earlier(db, r.id, b.id).map((p) => ({ status: p.status, started: p.startedOn, ended: p.endedOn, rating: p.rating === null ? null : p.rating / 2 })),
         slips: own.filter((s) => s.bookId === b.id).map((s) => ({ position: s.pos, written: new Date(s.createdAt).toISOString(), folded: s.folded, text: maySeeSlip(s, r.id, reached(x)) ? s.text : null })),
       })),
+      four: (fourOf(db, [r.id]).get(r.id) ?? []).map((b) => ({ title: b.title, author: b.author })),
       goals: db.select({ year: goals.year, books: goals.target }).from(goals).where(eq(goals.readerId, r.id)).all(),
       lists: owned.map((l) => ({ title: l.title, seenBy: l.see, ranked: l.ranked, books: listed(added.filter((a) => a.lists.id === l.id)) })),
       // In other people's lists and the clubs' "Nästa bok?". A list the reader no longer sees isn't named.

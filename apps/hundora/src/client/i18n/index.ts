@@ -21,6 +21,9 @@ const WORDS = {
 export const inWords = (n: number) => WORDS[n] ?? String(n);
 export const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** "Ebbas", "Nils", "Ebba's". */
+export const owner = (name: string) => (lang === "sv" ? (/[sxz]$/i.test(name) ? name : `${name}s`) : `${name}'s`);
+
 export const list = (names: string[]) => new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
 const day = (iso: string) => new Date(`${iso}T12:00:00`);
 /** "2027-01" → "januari", with the year when it isn't within the coming twelve months. */
