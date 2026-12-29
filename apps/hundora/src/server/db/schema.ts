@@ -1,5 +1,5 @@
 import { authTables, passkeyTables } from "@homelab/server-kit";
-import type { SetStamp } from "../../shared/api";
+import { WAYS, type SetStamp } from "../../shared/api";
 import { blob, foreignKey, index, integer, primaryKey, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 /** Pocket ID users: the admin. Everybody else is only a reader. */
@@ -350,3 +350,19 @@ export const copyClubs = sqliteTable("copy_clubs", {
   readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
   clubId: integer("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
 }, (t) => [primaryKey({ columns: [t.readerId, t.clubId] })]);
+
+/** The library somebody has chosen. Only they know which: it says where they live. */
+export const readerLibraries = sqliteTable("reader_libraries", {
+  readerId: integer("reader_id").primaryKey().references(() => readers.id, { onDelete: "cascade" }),
+  /** Its mark in Libris. The addresses are asked for when they are needed. */
+  library: text("library").notNull(),
+  name: text("name").notNull(),
+  town: text("town").notNull(),
+});
+
+/** How a member gets hold of a book the club has chosen. It goes when the club chooses another. */
+export const pickWays = sqliteTable("pick_ways", {
+  pickId: integer("pick_id").notNull().references(() => picks.id, { onDelete: "cascade" }),
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  way: text("way", { enum: WAYS }).notNull(),
+}, (t) => [primaryKey({ columns: [t.pickId, t.readerId] })]);

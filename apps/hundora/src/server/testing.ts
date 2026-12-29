@@ -4,6 +4,7 @@ import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { noCatalogue, type Catalogue } from "./catalogue";
 import { createDb, type Db } from "./db";
+import { demoLibraries, type Libraries } from "./library";
 import { createListening, type ListeningService } from "./listening";
 import { today } from "./viewer";
 import type { BookPage, Lists } from "../shared/api";
@@ -46,8 +47,8 @@ export type Browser = ReturnType<typeof browser>;
 export const anon = (app: App) => browser(app, { dev_anon: "1" });
 
 /** An admin with a club, and one phone for each name that joins it. */
-export async function club(names: string[], { db = createDb(":memory:"), catalogue = noCatalogue, listening = createListening(db, config) }: { db?: Db; catalogue?: Catalogue; listening?: ListeningService } = {}) {
-  const app = createApp(db, config, catalogue, listening);
+export async function club(names: string[], { db = createDb(":memory:"), catalogue = noCatalogue, listening = createListening(db, config), libraries = demoLibraries() }: { db?: Db; catalogue?: Catalogue; listening?: ListeningService; libraries?: Libraries } = {}) {
+  const app = createApp(db, config, catalogue, listening, libraries);
   const admin = browser(app);
   const { id } = await admin.post<{ id: number }>("/clubs", { name: "Torsdagsklubben" });
   const code = async () => (await admin.get<{ inviteUrl: string }>(`/clubs/${id}`)).inviteUrl.split("/").at(-1)!;
@@ -65,7 +66,7 @@ export async function everything(b: Browser, book: number, clubId: number) {
   const paths = [`/books/${book}`, `/books/${book}/ending`, `/clubs/${clubId}`, "/home", "/feed?scope=club", "/feed?scope=all", "/shelf", "/me", "/me/export", "/books/search?q=grannen"];
   const { mine, clubs, all } = await b.get<Lists>("/lists");
   paths.push(...[...mine, ...clubs, ...all].map((l) => `/lists/${l.id}`), `/lists?book=${book}`, ...[1, 2, 3].map((id) => `/people/${id}`), "/goals", `/goals/${today().slice(0, 4)}`,
-    "/stamps", "/loans", ...[1, 2, 3].flatMap((id) => [`/loans/${id}`, `/books/${book}/longer/${id}`]));
+    "/stamps", "/loans", "/library", `/clubs/${clubId}/reach/${book}`, `/clubs/${clubId}/picks/${today().slice(0, 7)}`, ...[1, 2, 3].flatMap((id) => [`/loans/${id}`, `/books/${book}/longer/${id}`]));
   const { series } = await b.get<BookPage>(`/books/${book}`);
   if (series) paths.push(`/series/${series.id}`);
   return (await Promise.all(paths.map(async (p) => {

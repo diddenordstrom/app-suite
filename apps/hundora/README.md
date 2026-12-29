@@ -12,6 +12,7 @@ A book club for friends ("dog-ear" in Swedish). A club reads the same book, writ
 - **Closing a book.** The ritual, in six steps, with the quick log on one page as a shortcut from it. The book is saved when it is shut; each step after that saves by itself and can be skipped. Whatever is dragged can also be tapped or done with the keyboard.
 - **Stamps and longer texts.** One or two stamps on a book, of twelve words or one's own (`src/server/stamps.ts`), and a longer text under the line, fetched when somebody asks to read it all. What gives the end away is held back like the line.
 - **Paper books.** A loan card for each: who bought it, who has it, who is next, handed over by dragging. Seen only by the clubs its owner has turned on (`src/server/loans.ts`).
+- **The library.** Whether a book is in at one's own library, from Libris and the library itself, and how far a book would reach in the club without anybody buying it (`src/server/library.ts`). Only a link leads on; nobody else sees which library one has chosen.
 - **Reading again.** Each time is kept with its days, beside one rating and one line per reader and book. Earlier ratings are sent only to their reader.
 - **From Goodreads.** The file it exports (`src/server/goodreads.ts`), shown before it is saved. Reviews stay private until their reader shares one.
 - **From Audiobookshelf.** A reader connects their own server with an address and an API key, and the bookmark follows what they listen to, in AudioBooth or any other app that plays from it (`src/server/listening.ts`, and `place.ts` for tracks and chapters).
@@ -25,6 +26,6 @@ A book club for friends ("dog-ear" in Swedish). A club reads the same book, writ
 - **Finding books.** Libris and Open Library, put together to one list (`src/server/catalogue.ts`), or by hand. Covers are fetched by the server and kept in the database; a book without one gets a cover drawn from its title.
 
 ## Layout
-`src/server` Hono API (`routes/`, `hold.ts`, `reading.ts`, `clubs.ts`, `turns.ts`, `lists.ts`, `goals.ts`, `series.ts`, `goodreads.ts`, `import.ts`, `listening.ts`, `loans.ts`, `place.ts`, `remove.ts`, `reviews.ts`, `stamps.ts`, `verdicts.ts`, `catalogue.ts`, `demo.ts`) · `src/client` React PWA (`pages/`, `ui/` = the look, covers and dragging) · `src/shared` types and telling books apart.
+`src/server` Hono API (`routes/`, `hold.ts`, `reading.ts`, `clubs.ts`, `turns.ts`, `lists.ts`, `goals.ts`, `series.ts`, `goodreads.ts`, `import.ts`, `library.ts`, `listening.ts`, `loans.ts`, `place.ts`, `remove.ts`, `reviews.ts`, `stamps.ts`, `verdicts.ts`, `catalogue.ts`, `demo.ts`) · `src/client` React PWA (`pages/`, `ui/` = the look, covers and dragging) · `src/shared` types and telling books apart.
 
 Why things are as they are: [docs/decisions/hundora.md](../../docs/decisions/hundora.md) and [docs/decisions/passkeys.md](../../docs/decisions/passkeys.md).

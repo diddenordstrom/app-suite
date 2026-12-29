@@ -22,6 +22,8 @@ import { EditSeries, FindSeries, SeriesScreen } from "./pages/Series";
 import { ListenPage } from "./pages/Listen";
 import { GoodreadsPage } from "./pages/Goodreads";
 import { AddPaper, CardPage, HandOver, PaperPage } from "./pages/Loans";
+import { LibraryPage } from "./pages/Library";
+import { PickedPage } from "./pages/Picked";
 import { ChooseFour, EverybodyPage, PersonPage } from "./pages/People";
 import { Earlier, GoalScreen, TheirShelf } from "./pages/Goal";
 
@@ -68,6 +70,8 @@ function Inside() {
       <Route path="/bok/:id/logga" element={<QuickLog />} />
       <Route path="/bok/:id/klar" element={<Ritual />} />
       <Route path="/bok/:id/lapp" element={<SlipScreen />} />
+      <Route path="/bibliotek" element={<LibraryPage />} />
+      <Route path="/klubb/:id/bok/:month" element={<PickedPage />} />
       <Route path="/hos-mig" element={<PaperPage />} />
       <Route path="/hos-mig/ny" element={<AddPaper />} />
       <Route path="/lanekort/:id" element={<CardPage />} />

@@ -99,6 +99,16 @@ export function loansOf(db: Db, viewerId: number, bookIds?: number[]): LoanCard[
   return cardsFor(db, db.select().from(copies).where(and(isNull(copies.givenOn), bookIds ? inArray(copies.bookId, bookIds) : undefined)).orderBy(asc(copies.id)).all(), viewerId);
 }
 
+/** Who has a book on paper, of those whose card this club sees. */
+export function copiesIn(db: Db, clubId: number, bookId: number): Person[] {
+  const rows = db.select().from(copies).where(and(isNull(copies.givenOn), eq(copies.bookId, bookId))).orderBy(asc(copies.id)).all();
+  if (!rows.length) return [];
+  const at = look(db, rows);
+  const holders = rows.filter((c) => at.clubs(c).includes(clubId)).flatMap((c) => at.holder(c) ?? []);
+  const people = peopleById(db, holders);
+  return holders.flatMap((id) => people.get(id) ?? []);
+}
+
 export function cardOf(db: Db, id: number, viewerId: number): { copy: Copy; card: LoanCard } {
   const copy = db.select().from(copies).where(eq(copies.id, id)).get();
   const card = copy && cardsFor(db, [copy], viewerId)[0];

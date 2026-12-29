@@ -1,7 +1,7 @@
 /** Clubs as the routes use them: members, the queue to choose, and what happens when somebody goes. */
 import { and, asc, eq, gt, gte, inArray } from "drizzle-orm";
 import type { Db } from "./db";
-import { attendance, clubs, goalClubs, lists, meetings, memberships, picks, readers } from "./db/schema";
+import { attendance, clubs, goalClubs, lists, meetings, memberships, picks, pickWays, readers } from "./db/schema";
 import { randomToken } from "./http";
 import { leaveLoans } from "./loans";
 import { addMonths, settle } from "./turns";
@@ -49,6 +49,7 @@ export function removeMember(db: Db, clubId: number, readerId: number) {
     tx.update(lists).set({ see: "me", clubId: null }).where(and(eq(lists.ownerId, readerId), eq(lists.clubId, clubId))).run();
     tx.delete(goalClubs).where(and(eq(goalClubs.readerId, readerId), eq(goalClubs.clubId, clubId))).run();
     leaveLoans(db, readerId, clubId);
+    tx.delete(pickWays).where(and(eq(pickWays.readerId, readerId), inArray(pickWays.pickId, tx.select({ id: picks.id }).from(picks).where(eq(picks.clubId, clubId))))).run();
     const left = members.filter((m) => m.id !== readerId);
     if (!left.length) { tx.delete(clubs).where(eq(clubs.id, clubId)).run(); return; }
     if (!left.some((m) => m.host)) {

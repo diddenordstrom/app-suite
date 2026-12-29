@@ -8,6 +8,7 @@ import { lang, LANGS, setLang, t, tn } from "../i18n";
 import { canUsePasskeys, hasFaceId, savePasskey } from "../passkey";
 import { Ask, Bookmarks, ErrorLine, Face, Screen } from "../ui/kit";
 import { Cover } from "../ui/Cover";
+import { useMyLibrary } from "../ui/library";
 import { FourCovers } from "./People";
 
 export function MePage() {
@@ -25,6 +26,7 @@ export function MePage() {
         <p>{t("loan.me")}</p>
         <Link to="/hos-mig" className="pill pill-line">{t("loan.title")}</Link>
       </section>
+      <Library />
       <section className="flex flex-col gap-3">
         <h2 className="heading">{t("lists.title")}</h2>
         <p>{t("lists.meText")}</p>
@@ -102,6 +104,17 @@ function Shelves() {
           <ul className="-mx-5 flex items-end gap-3 overflow-x-auto border-b-10 border-shelf px-5">{r.books.map((b) => (
             <li key={b.book.id} className="w-22 shrink-0"><Link to={`/bok/${b.book.id}`} aria-label={b.book.title} className="block focus-visible:-outline-offset-3">{b.rating !== null && <span className="flex pb-1"><Bookmarks rating={b.rating} /></span>}<Cover book={b.book} className="w-22 rounded-b-none" /></Link></li>))}</ul>
         </div>))}
+    </section>
+  );
+}
+
+function Library() {
+  const mine = useMyLibrary();
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="heading">{t("lib.title")}</h2>
+      <p>{mine ? mine.name : t("lib.me")}</p>
+      <Link to="/bibliotek" className="pill pill-line">{t(mine ? "lib.change" : "lib.choose")}</Link>
     </section>
   );
 }

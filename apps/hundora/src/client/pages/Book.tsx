@@ -13,7 +13,7 @@ import { Reviews } from "../ui/reviews";
 import { partText } from "../ui/series";
 import { StampCounts, StampPills } from "../ui/stamps";
 import { LongField, ReadAll, ReadOwn, tooLong } from "../ui/longer";
-import { LoanOffer } from "../ui/loans";
+import { useMyLibrary, WhereIsIt } from "../ui/library";
 import { useMe } from "../me";
 
 export function BookScreen() {
@@ -45,7 +45,7 @@ export function BookScreen() {
         {data.critics && <Score tone="tone-apricot" title={t("reviews.critics")} average={data.critics} color="var(--tone-ink)" empty="light-dark(#e0b066, #6b4e22)" wide={!data.world} />}
         {data.world && <Score tone="tone-mist" title={t("reviews.world")} average={data.world} color="var(--tone-ink)" empty="var(--empty)" wide={!data.critics} />}
       </section>
-      {data.loans.map((l) => <section key={l.id} className="tone-apricot block-tone px-5 py-5"><LoanOffer card={l} /></section>)}
+      <WhereIsIt bookId={book.id} loans={data.loans} />
       <Slips page={data} mayWrite={!!started} />
       {data.verdicts.some((v) => v.friend && v.by.id !== me.me!.id && v.stamps.length > 0) && <section className="tone-pink block-tone relative mt-8 flex flex-col gap-3 px-5 pt-6 pb-6.5">
         <Fold size={64} />
@@ -289,6 +289,7 @@ export function VerdictCard({ verdict: v, tone, bookId, book }: { verdict: Verdi
 
 /** What one seldom needs: chapters, giving up, taking away, the title. */
 function Edges({ page: { book, mine, series, loans, mayEdit, admin, placard: placardNow } }: { page: BookPage }) {
+  const library = useMyLibrary();
   const [open, setOpen] = useState<"chapters" | "down" | "title" | "cover" | "placard" | null>(null);
   const shut = () => setOpen(null);
   const { run, busy, error } = useAction();
@@ -312,7 +313,8 @@ function Edges({ page: { book, mine, series, loans, mayEdit, admin, placard: pla
         {mine?.status === "finished" && !mine.again && <Ask label={t("book.notDone")} title={t("book.notDone")} text={t("book.notDoneText")} yes={t("book.again")} onYes={async () => { await api("PUT", `/books/${book.id}/reading`, { status: "reading" }); await refresh(); }} />}
         {mine?.again && (mine.status === "reading" || mine.earlier[0]?.endedOn) && <Ask label={t("book.undoAgain")} title={t("book.undoAgain")} text={t("book.undoAgainText")} yes={t("book.undoAgain")} onYes={async () => { await api("DELETE", `/books/${book.id}/again`); await refresh(); }} />}
         {book.chapters && <button type="button" className="quiet" onClick={() => setOpen("chapters")}>{t("book.howManyFix", { n: book.chapters })}</button>}
-        {!loans.some((l) => l.own || l.here) && <Link to={`/hos-mig/ny?bok=${book.id}`} className="quiet">{t("loan.have")}</Link>}
+        {library === null && <Link to="/bibliotek" className="quiet">{t("lib.isIn")}</Link>}
+        {!loans.some((l) => l.own || l.here) && (loans.length > 0 || library === null) && <Link to={`/hos-mig/ny?bok=${book.id}`} className="quiet">{t("loan.have")}</Link>}
         <button type="button" className="quiet" onClick={() => setOpen("cover")}>{t("book.changeCover")}</button>
         {!series && <Link to={`/bok/${book.id}/serie`} className="quiet">{t("series.isIn")}</Link>}
         {admin && <button type="button" className="quiet" onClick={() => setOpen("placard")}>{t(placardNow ? "book.placardChange" : "book.placardWrite")}</button>}

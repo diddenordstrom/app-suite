@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { clientIp, createRateLimiter } from "@homelab/server-kit";
 import type { Config } from "../config";
 import type { Db } from "../db";
-import { books, clubs, goals, listBooks, lists, readers, readings, reviews, slips, users } from "../db/schema";
+import { books, clubs, goals, listBooks, lists, picks, pickWays, readerLibraries, readers, readings, reviews, slips, users } from "../db/schema";
 import { addMember, clubsOf, queueOf, removeMember } from "../clubs";
 import { fourOf } from "../four";
 import { maySeeSlip, reached } from "../hold";
@@ -79,6 +79,8 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
       audiobookshelf: listening.state(r.id),
       // One's own and those that are here. Who else has had them is the club's to know.
       paperBooks: [...paper.here, ...paper.away].map((l) => ({ title: l.book.title, author: l.book.author, own: l.own, here: l.here, bought: l.own && !!l.lines[0]?.bought })),
+      library: db.select({ name: readerLibraries.name, town: readerLibraries.town }).from(readerLibraries).where(eq(readerLibraries.readerId, r.id)).get() ?? null,
+      gotHoldOf: db.select({ title: books.title, month: picks.month, how: pickWays.way }).from(pickWays).innerJoin(picks, eq(picks.id, pickWays.pickId)).innerJoin(books, eq(books.id, picks.bookId)).where(eq(pickWays.readerId, r.id)).all(),
       paperBooksShownTo: paper.clubs.filter((k) => k.shown).map((k) => k.name),
       goals: db.select({ year: goals.year, books: goals.target }).from(goals).where(eq(goals.readerId, r.id)).all(),
       reviews: db.select().from(reviews).innerJoin(books, eq(books.id, reviews.bookId)).where(eq(reviews.addedBy, r.id)).all()

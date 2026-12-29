@@ -104,6 +104,8 @@ export interface Club {
   progress: { person: Person; pos: number; done: boolean }[];
   meeting: Meeting | null;
   turns: { person: Person; month: string; book: BookBrief | null }[];
+  /** How many members have said how they get hold of the pick. */
+  got: number;
   goal: ClubGoal | null;
   /** This year's shelves that members show the club. */
   shelves: { person: Person; year: number; target: number; count: number }[];
@@ -421,3 +423,41 @@ export interface PaperBooks {
   away: LoanCard[];
   clubs: { id: number; name: string; shown: boolean; people: Person[] }[];
 }
+
+/** A library to choose. `shows`: it tells what is in; otherwise there is only a link to it. */
+export interface LibraryChoice { id: string; name: string; town: string; shows: boolean }
+/** Other versions of a book with the same title, which aren't counted with it. */
+export interface OtherVersion { kind: "easy" | "comic" | "other" | "language"; editions: number; languages: string[]; pages: number | null; by: string | null; in: number; out: number }
+export interface LibraryFound {
+  /** Copies to borrow today, lent, neither (lost, ordered, on its way), and to be read there only. */
+  in: number;
+  out: number;
+  away: number;
+  stays: number;
+  /** How many of those that are in stand in the stacks and are asked for at the desk. */
+  stored: number;
+  places: { place: string; in: number }[];
+  languages: { language: "swe" | "eng"; in: number; out: number }[];
+  versions: OtherVersion[];
+  /** Some editions weren't asked about, or not answered for: there may be more. */
+  more: boolean;
+}
+export interface LibraryAnswer {
+  name: string;
+  town: string;
+  /** When it was asked. */
+  at: number;
+  /** The library's own page for the book, or its search. */
+  link: string | null;
+  /** Whether it has the book at all, says Libris; null when that isn't known. */
+  has: boolean | null;
+  /** Null when the library doesn't say. */
+  found: LibraryFound | null;
+}
+
+export const WAYS = ["have", "borrow", "listen", "buy"] as const;
+export type Way = (typeof WAYS)[number];
+/** A book a club has chosen, and how everybody gets hold of it. */
+export interface PickPage { month: string; book: BookBrief; club: { id: number; name: string }; people: { person: Person; way: Way | null }[] }
+/** How many a book would reach in a club without anybody buying it. What the library has is asked for by itself. */
+export interface Reach { members: number; copies: Person[] }

@@ -23,7 +23,7 @@ export function SearchPage() {
 /** A book that somebody has on paper: the card is asked for by itself, so that it is right also when one comes back. */
 function OnPaper({ id }: { id: number }) {
   const { data } = useQuery<LoanCard>(`/loans/${id}`);
-  return data ? <article className="tone-apricot block-tone p-4.5"><LoanOffer card={data} withBook /></article> : null;
+  return data ? <article className="tone-apricot block-tone p-4.5"><LoanOffer card={data} /></article> : null;
 }
 
 /** Finds a book, adds it if it is new, and hands over its number. `loans`: says first who has it on paper. */

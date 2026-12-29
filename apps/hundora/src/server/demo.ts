@@ -5,7 +5,7 @@ import { createApp } from "./app";
 import { newInviteCode } from "./clubs";
 import type { Config } from "./config";
 import { createDb, type Db } from "./db";
-import { attendance, books, clubGoals, clubs, copies, copyClubs, copyHolders, copyQueue, favourites, goalClubs, goals, hearts, listBooks, lists, meetings, memberships, ownStamps, pastReadings, picks, progress, readings, reviews, series, seriesParts, sessions, slips, users } from "./db/schema";
+import { attendance, books, clubGoals, clubs, copies, copyClubs, copyHolders, copyQueue, favourites, goalClubs, goals, hearts, listBooks, lists, meetings, memberships, ownStamps, pastReadings, picks, pickWays, progress, readerLibraries, readings, reviews, series, seriesParts, sessions, slips, users } from "./db/schema";
 import { addMonths } from "./turns";
 import { createReader, today } from "./viewer";
 
@@ -66,6 +66,8 @@ export function seedHundoraDemo(db: Db, userId: number) {
     ([[ebba, [dune, ove, glas, aniara]], [me, [glas, aniara, kallo]]] as const).forEach(([readerId, four]) => four.forEach((bookId, i) => db.insert(favourites).values({ readerId, place: i + 1, bookId }).run()));
     ([[nils, glas, [ebba, tove]], [samira, aniara, [me, nils, tove]], [me, glas, [nils]]] as const).forEach(([writerId, bookId, from]) => from.forEach((readerId) => db.insert(hearts).values({ writerId, bookId, readerId }).run()));
 
+    // The library is made up too (library.ts), and answers for a few of the books.
+    db.insert(readerLibraries).values({ readerId: me, library: "Demo1", name: "Lindby stadsbibliotek", town: "Lindby" }).run();
     // Paper books that go round: two at the visitor's, and one to stand in line for.
     for (const readerId of [me, nils]) db.insert(copyClubs).values({ readerId, clubId: club.id }).run();
     const copy = (bookId: number, ownerId: number, had: [number, number][], waits: number[]) => {
@@ -80,7 +82,8 @@ export function seedHundoraDemo(db: Db, userId: number) {
     db.insert(ownStamps).values([{ readerId: me, text: "Kollade låset", createdAt: now }, { readerId: samira, text: "Ringde min mamma", createdAt: now }]).run();
 
     const month = today().slice(0, 7);
-    db.insert(picks).values({ clubId: club.id, month, readerId: ebba, bookId: granne, placard: "Ingen bor däruppe. Någon går där.", why: "Den fick mig att tända i hallen." }).run();
+    const pick = db.insert(picks).values({ clubId: club.id, month, readerId: ebba, bookId: granne, placard: "Ingen bor däruppe. Någon går där.", why: "Den fick mig att tända i hallen." }).returning().get().id;
+    ([[ebba, "have"], [nils, "borrow"], [samira, "listen"]] as const).forEach(([readerId, way]) => db.insert(pickWays).values({ pickId: pick, readerId, way }).run());
     const meeting = db.insert(meetings).values({ clubId: club.id, date: day(-12), place: "Hemma hos Samira", readTo: 20 }).returning().get().id;
     for (const readerId of [ebba, samira, nils]) db.insert(attendance).values({ meetingId: meeting, readerId }).run();
     // The visitor is next, so that choosing a book can be tried.

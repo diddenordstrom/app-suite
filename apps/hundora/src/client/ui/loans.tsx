@@ -25,7 +25,7 @@ function sinceText({ since, bought }: CardLine, now: boolean): string {
 }
 
 /** Its place in the queue, for oneself: on, or off again. */
-function useQueue(card: LoanCard) {
+export function useQueue(card: LoanCard) {
   const { run, busy, error } = useAction();
   return { busy, error, put: (on: boolean) => void run(async () => { await api("PUT", `/loans/${card.id}/queue`, { on }); await refresh(); }) };
 }
@@ -59,8 +59,8 @@ export function Card({ card, title, queue = true, children }: { card: LoanCard; 
   );
 }
 
-/** "Finns hos Maja": that one needn't buy it, and a place in the queue. */
-export function LoanOffer({ card, withBook }: { card: LoanCard; withBook?: boolean }) {
+/** In a search, "Finns hos Maja": that one needn't buy it, and a place in the queue. */
+export function LoanOffer({ card }: { card: LoanCard }) {
   const me = useMe().data!.me!.id;
   const { put, busy, error } = useQueue(card);
   const at = holderOf(card);
@@ -70,16 +70,13 @@ export function LoanOffer({ card, withBook }: { card: LoanCard; withBook?: boole
   const where = <span className="flex items-center gap-2.25"><PersonFace person={at} size={34} /><b className="leading-tight">{card.here ? t("loan.atMe") : t(card.own ? "loan.yours" : "loan.at", { name: at ? at.name : t("loan.someone").toLowerCase() })}</b></span>;
   return (
     <div className="flex flex-col gap-3">
-      {withBook ? <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-4">
+      <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-4">
         <Link to={`/bok/${card.book.id}`}><Cover book={card.book} className="w-24" /></Link>
         <div className="flex flex-col gap-1"><Link to={`/bok/${card.book.id}`} className="text-[1.4375rem] leading-[1.05] font-bold tracking-[-0.03em]">{card.book.title}</Link><span>{card.book.author}</span><span className="mt-auto">{where}</span></div>
-      </div> : where}
+      </div>
       {!card.here && !card.own && <p>{t("loan.dontBuy")} {before.length > 0 && tn("loan.before", before.length, { names: list(before) })}</p>}
       <ErrorLine>{error}</ErrorLine>
-      {card.here || card.own ? see(t("loan.see")) : waits ? see(t("loan.queued")) : <>
-        <button type="button" className="pill" disabled={busy} onClick={() => put(true)}>{t("loan.want")}</button>
-        {!withBook && <Link to={`/lanekort/${card.id}`} className="quiet self-center">{t("loan.see")}</Link>}
-      </>}
+      {card.here || card.own ? see(t("loan.see")) : waits ? see(t("loan.queued")) : <button type="button" className="pill" disabled={busy} onClick={() => put(true)}>{t("loan.want")}</button>}
     </div>
   );
 }
