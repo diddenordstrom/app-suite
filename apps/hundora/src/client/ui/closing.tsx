@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@homelab/ui";
 import { LINE_MAX, type Ending, type Opened } from "@/shared/api";
-import { inWords, list, t, tn, type MsgKey } from "../i18n";
+import { inWords, list, nameIn, t, tn, type MsgKey } from "../i18n";
 import { spines } from "./cover";
 import { YearShelf } from "./YearShelf";
 
@@ -39,7 +39,7 @@ export function Spoils({ on, onFlip }: { on: boolean; onFlip: () => void }) {
   );
 }
 
-export const openedText = (o: Opened) => tn("log.openedBy", o.count, { names: list(o.people), n: inWords(o.count) });
+export const openedText = (o: Opened) => tn("log.openedBy", o.count, { names: list(o.people.map(nameIn)), n: inWords(o.count) });
 
 const SMALL = { fontSize: "0.9375rem" };
 type S = ReturnType<typeof spines>[number];

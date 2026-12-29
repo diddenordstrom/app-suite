@@ -1,9 +1,11 @@
 /** Reading a book: how far, what that opens, and the unit positions are counted in. */
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, max, sql } from "drizzle-orm";
 import type { Db } from "./db";
-import { books, meetings, picks, progress, readings, slips } from "./db/schema";
+import { books, meetings, pastReadings, picks, progress, readings, slips } from "./db/schema";
+import { forgetHearts } from "./hearts";
+import { conflict } from "./http";
 import { maySeeSlip, reached } from "./hold";
-import { friendsOf, peopleById, today } from "./viewer";
+import { peopleById, today, voicesOf } from "./viewer";
 import { currentPick, type BookRow } from "./views";
 import type { Opened, Slip } from "../shared/api";
 
@@ -22,32 +24,79 @@ export function slipView(s: SlipRow, viewerId: number, at: { pos: number; finish
 
 /** The reader's own slips and their friends', in the order of the book. */
 export function slipsIn(db: Db, bookId: number, viewerId: number): SlipRow[] {
-  return db.select().from(slips).where(and(eq(slips.bookId, bookId), inArray(slips.readerId, [viewerId, ...friendsOf(db, viewerId)]))).orderBy(asc(slips.pos), asc(slips.createdAt)).all();
+  return db.select().from(slips).where(and(eq(slips.bookId, bookId), inArray(slips.readerId, [viewerId, ...voicesOf(db, viewerId)]))).orderBy(asc(slips.pos), asc(slips.createdAt)).all();
 }
 
 export function save(db: Db, readerId: number, book: BookRow, change: Partial<Omit<ReadingRow, "readerId" | "bookId">>): ReadingRow {
-  const row = { ...change, updatedAt: Date.now() };
+  if (change.line !== undefined && change.line !== readingOf(db, readerId, book.id)?.line) forgetHearts(db, readerId, book.id);
+  const row = { updatedAt: Date.now(), ...change };
   return db.insert(readings).values({ status: "reading", ...row, readerId, bookId: book.id })
     .onConflictDoUpdate({ target: [readings.readerId, readings.bookId], set: row }).returning().get();
 }
 
 /** Note where the reader is tonight, for the bars afterwards. */
-export function note(db: Db, readerId: number, bookId: number, pos: number) {
-  db.insert(progress).values({ readerId, bookId, day: today(), pos }).onConflictDoUpdate({ target: [progress.readerId, progress.bookId, progress.day], set: { pos } }).run();
+export function note(db: Db, readerId: number, bookId: number, nth: number, pos: number) {
+  db.insert(progress).values({ readerId, bookId, nth, day: today(), pos }).onConflictDoUpdate({ target: [progress.readerId, progress.bookId, progress.nth, progress.day], set: { pos } }).run();
 }
 
 /** Move to a position. Starts the book if it wasn't; a book that is closed is opened again. */
 export function moveTo(db: Db, readerId: number, book: BookRow, pos: number): ReadingRow {
   const old = readingOf(db, readerId, book.id);
-  note(db, readerId, book.id, pos);
-  return save(db, readerId, book, { status: "reading", pos, startedOn: old?.startedOn ?? today(), endedOn: null, endedAt: null, posBefore: null });
+  note(db, readerId, book.id, old?.nth ?? 1, pos);
+  return save(db, readerId, book, { status: "reading", pos, startedOn: old?.startedOn ?? today(), ...stillOpen(db, readerId, book.id) });
+}
+
+const pastOf = (db: Db, readerId: number, bookId: number) => and(eq(pastReadings.readerId, readerId), eq(pastReadings.bookId, bookId));
+/** The times before, the latest first. */
+export const earlier = (db: Db, readerId: number, bookId: number) =>
+  db.select().from(pastReadings).where(pastOf(db, readerId, bookId)).orderBy(desc(pastReadings.nth)).all();
+const lastFinished = (db: Db, readerId: number, bookId: number) => earlier(db, readerId, bookId).find((p) => p.status === "finished");
+
+/** An open book has no end. One that is read again keeps when it was last finished: that is when its line was said. */
+export const stillOpen = (db: Db, readerId: number, bookId: number) =>
+  ({ endedOn: null, endedAt: lastFinished(db, readerId, bookId)?.endedAt ?? null, posBefore: null });
+
+type Closed = ReadingRow & { status: "finished" | "given_up" };
+const keep = (tx: Pick<Db, "insert">, r: Closed, rating: number | null) =>
+  tx.insert(pastReadings).values({ readerId: r.readerId, bookId: r.bookId, nth: r.nth, status: r.status, startedOn: r.startedOn, endedOn: r.endedOn, rating, endedAt: r.endedAt }).run();
+
+/** A finished book from the start again. The time that was is kept; the rating and the line stand until they are changed. */
+export function readAgain(db: Db, r: ReadingRow | undefined) {
+  if (r?.status !== "finished") throw conflict("not finished");
+  db.transaction((tx) => {
+    const last = tx.select({ n: max(pastReadings.nth) }).from(pastReadings).where(pastOf(db, r.readerId, r.bookId)).get()?.n ?? 0;
+    keep(tx, { ...r, status: "finished" }, r.rating);
+    tx.update(readings).set({ status: "reading", nth: Math.max(last, r.nth) + 1, pos: 0, posBefore: null, startedOn: today(), endedOn: null, updatedAt: Date.now() })
+      .where(and(eq(readings.readerId, r.readerId), eq(readings.bookId, r.bookId))).run();
+  });
+}
+
+/**
+ * Back to the last time it was finished. Put down, this time is kept as one that was; undone, it never was. The book is
+ * read either way, so it doesn't become one that was given up.
+ */
+export function backToLast(db: Db, r: ReadingRow | undefined, how: "put down" | "undo") {
+  const last = r && r.nth > 1 ? lastFinished(db, r.readerId, r.bookId) : undefined;
+  if (!r || !last) throw conflict("not read again");
+  const [here, before] = [and(eq(readings.readerId, r.readerId), eq(readings.bookId, r.bookId)), and(pastOf(db, r.readerId, r.bookId), eq(pastReadings.nth, last.nth))];
+  const book = db.select().from(books).where(eq(books.id, r.bookId)).get()!;
+  db.transaction((tx) => {
+    tx.delete(pastReadings).where(before).run();
+    if (how === "put down") keep(tx, { ...r, status: "given_up", endedOn: today(), endedAt: null }, null);
+    else tx.delete(progress).where(and(eq(progress.readerId, r.readerId), eq(progress.bookId, r.bookId), eq(progress.nth, r.nth))).run();
+    tx.update(readings).set({
+      status: "finished", nth: last.nth, pos: fullPos(book), posBefore: null, startedOn: last.startedOn, endedOn: last.endedOn, endedAt: last.endedAt, updatedAt: Date.now(),
+      // This time's rating goes with it. While it was only being read, the rating is still the last one.
+      ...(r.status === "finished" ? { rating: last.rating ?? r.rating } : {}),
+    }).where(here).run();
+  });
 }
 
 /** What finishing the book opened: friends' slips the reader couldn't read just before. */
 export function openedByFinishing(db: Db, viewerId: number, bookId: number, r: ReadingRow): Opened {
-  const before = { pos: r.posBefore ?? 0, finished: false };
+  const before = { pos: r.posBefore ?? 0, finished: r.nth > 1 };
   const opened = slipsIn(db, bookId, viewerId).filter((s) => s.readerId !== viewerId && !maySeeSlip(s, viewerId, before) && maySeeSlip(s, viewerId, reached(r)));
-  return { people: [...peopleById(db, opened.map((s) => s.readerId)).values()].map((p) => p.name), count: opened.length };
+  return { people: [...peopleById(db, opened.map((s) => s.readerId)).values()], count: opened.length };
 }
 
 /**
@@ -78,7 +127,7 @@ export function finish(db: Db, readerId: number, book: BookRow): ReadingRow {
   const old = readingOf(db, readerId, book.id);
   if (old?.status === "finished") return old;
   const end = fullPos(book);
-  if (old?.startedOn) note(db, readerId, book.id, end);
+  if (old?.startedOn) note(db, readerId, book.id, old.nth, end);
   return save(db, readerId, book, { status: "finished", pos: end, posBefore: reached(old).pos, endedOn: today(), endedAt: Date.now() });
 }
 

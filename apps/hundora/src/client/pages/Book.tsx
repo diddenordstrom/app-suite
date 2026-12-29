@@ -1,12 +1,13 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { cn, Dialog } from "@homelab/ui";
 import { LINE_MAX, PLACARD_MAX, type Average, type BookBrief, type BookPage, type MyReading, type Slip, type Verdict } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
-import { dayMonth, decimal, t, tn, upper, inWords } from "../i18n";
+import { decimal, fullDay, month, nameOf, t, tn, upper, inWords } from "../i18n";
 import { Ask, Back, Bookmarks, ErrorLine, Face, faceColor, Fold, Screen, Waiting } from "../ui/kit";
 import { Cover, DrawnCover } from "../ui/Cover";
 import { titleSize } from "../ui/cover";
+import { Heart } from "../ui/Heart";
 import { InList } from "./Lists";
 import { Reviews } from "../ui/reviews";
 import { partText } from "../ui/series";
@@ -42,7 +43,13 @@ export function BookScreen() {
       <Slips page={data} mayWrite={!!started} />
       {data.verdicts.length > 0 && <section className="px-5 pt-8">
         <h2 className="heading">{t("verdicts.title")}</h2>
-        <div className="mt-3.5 flex flex-col gap-3">{data.verdicts.map((v, i) => <VerdictCard key={v.by.id} verdict={v} tone={i % 3 === 0 ? "tone-mist" : "tone-blush"} />)}</div>
+        <div className="mt-3.5 flex flex-col gap-3">{data.verdicts.map((v, i) => <VerdictCard key={v.by.id} verdict={v} bookId={book.id} tone={i % 3 === 0 ? "tone-mist" : "tone-blush"} />)}</div>
+      </section>}
+      {mine?.note && <section className="px-5 pt-8">
+        <details className="tone-mist block-tone px-4.5"><summary className="cursor-pointer py-3.5"><b>{t("note.title")}</b><br />{t("note.only")}</summary>
+          <p className="pb-2 whitespace-pre-line">{mine.note}</p>
+          <Ask label={t("note.remove")} title={t("note.remove")} text={t("note.removeText")} yes={t("note.remove")} onYes={async () => { await api("DELETE", `/books/${book.id}/note`); await refresh(); }} />
+        </details>
       </section>}
       <Reviews page={data} />
       <Edges page={data} />
@@ -55,12 +62,13 @@ function Shelve({ id, mine }: { id: number; mine: MyReading | null }) {
   const navigate = useNavigate();
   const { run, busy, error } = useAction();
   const put = (status: "want" | "reading") => void run(async () => { await api("PUT", `/books/${id}/reading`, { status }); await refresh(); });
+  const again = () => void run(async () => { await api("POST", `/books/${id}/again`); await refresh(); });
   const button = (label: string, on: boolean, act: () => void) => (
     <button type="button" aria-pressed={on} disabled={busy} onClick={act} className={cn("pill min-h-12 text-base", !on && "pill-line")}>{label}</button>
   );
   return (
     <div className="flex flex-col gap-2">
-      {button(t("book.reading"), mine?.status === "reading", () => { if (mine?.status !== "reading") put("reading"); })}
+      {button(t("book.reading"), mine?.status === "reading", () => { if (mine?.status === "finished") again(); else if (mine?.status !== "reading") put("reading"); })}
       {button(t("book.read"), mine?.status === "finished", () => navigate(`/bok/${id}/logga`))}
       {(!mine || mine.status === "want") && button(t("book.want"), mine?.status === "want", () => { if (mine?.status !== "want") put("want"); })}
       <ErrorLine>{error}</ErrorLine>
@@ -92,6 +100,7 @@ function Onwards({ page: { book }, mine }: { page: BookPage; mine: MyReading }) 
       {atEnd ? <Link to={`/bok/${book.id}/klar`} className="pill">{t("book.close")}</Link>
         : book.chapters ? <button type="button" className="pill" disabled={busy} onClick={done}>{next >= full ? t("book.lastDone") : t("book.doneWith", { n: next })}</button>
           : <button type="button" className="pill" onClick={() => setFixing(true)}>{t("book.setPercent")}</button>}
+      <Times mine={mine} />
       <ErrorLine>{error}</ErrorLine>
       <Dialog open={fixing} onClose={() => setFixing(false)} title={t("book.where")}>{fixing && <Where bookId={book.id} chapters={book.chapters} pos={mine.pos} onDone={() => setFixing(false)} />}</Dialog>
     </div>
@@ -133,19 +142,34 @@ function Where({ bookId, chapters, pos: now, onDone }: { bookId: number; chapter
 
 function Closed({ page: { book }, mine }: { page: BookPage; mine: MyReading }) {
   const { run, busy, error } = useAction();
-  const again = () => void run(async () => { await api("PUT", `/books/${book.id}/reading`, { status: "reading" }); await refresh(); });
-  const date = mine.endedOn ? dayMonth(mine.endedOn) : "";
+  const finished = mine.status === "finished";
+  const open = () => void run(async () => { await (finished ? api("POST", `/books/${book.id}/again`) : api("PUT", `/books/${book.id}/reading`, { status: "reading" })); await refresh(); });
   return (
     <div className="mt-1 flex flex-col gap-1">
-      <p className="flex flex-wrap items-center gap-3 font-bold">{t(mine.status === "finished" ? "book.finished" : "book.gaveUp", { date })}{mine.rating !== null && <Bookmarks rating={mine.rating} color="var(--tone-ink)" empty="light-dark(#ffb08a, #7a3a1e)" />}</p>
+      <p className="flex flex-wrap items-center gap-3 font-bold">{mine.endedOn ? t(finished ? "book.finished" : "book.gaveUp", { date: fullDay(mine.endedOn) }) : t(finished ? "book.finishedOnce" : "me.givenUp")}{mine.rating !== null && <Bookmarks rating={mine.rating} color="var(--tone-ink)" empty="light-dark(#ffb08a, #7a3a1e)" />}</p>
       {mine.line && <p className="text-xl leading-snug font-medium">{mine.line}</p>}
+      <Times mine={mine} />
       <div className="flex flex-wrap gap-x-5">
-        {mine.status === "finished" && <Link to={`/bok/${book.id}/logga`} className="quiet">{t("book.change")}</Link>}
-        <button type="button" className="quiet" disabled={busy} onClick={again}>{t("book.again")}</button>
+        {finished && <Link to={`/bok/${book.id}/logga`} className="quiet">{t("book.change")}</Link>}
+        <button type="button" className="quiet" disabled={busy} onClick={open}>{t(finished ? "book.readAgain" : "book.again")}</button>
       </div>
       <ErrorLine>{error}</ErrorLine>
     </div>
   );
+}
+
+/** "Läst 2 gånger. 2026: 4 bokmärken, 2027: 5." Only the reader gets this, the ratings included. */
+function Times({ mine }: { mine: MyReading }) {
+  if (!mine.earlier.length) return null;
+  const now = mine.status === "finished" ? [{ endedOn: mine.endedOn, rating: mine.rating }] : [];
+  const all = [...now, ...mine.earlier].reverse();
+  const year = (d: string) => d.slice(0, 4);
+  // Two in the same year need their months to be told apart.
+  const when = (d: string) => (all.filter((x) => x.endedOn && year(x.endedOn) === year(d)).length > 1 ? `${month(d.slice(0, 7))} ${year(d)}` : year(d));
+  const dated = all.filter((x) => x.endedOn !== null);
+  const first = dated.findIndex((x) => x.rating !== null);
+  const each = dated.map((x, i) => (x.rating === null ? when(x.endedOn!) : `${when(x.endedOn!)}: ${i === first ? tn("book.marks", x.rating / 2, { count: decimal(x.rating / 2) }) : decimal(x.rating / 2)}`));
+  return <p className="text-[0.9375rem]">{upper(tn(now.length ? "book.times" : "book.timesBefore", all.length, { count: inWords(all.length) }))}{each.length > 0 && ` ${upper(each.join(", "))}.`}</p>;
 }
 
 function Score({ tone, title, average, color, empty, wide }: { tone: string; title: string; average: Average | null; color: string; empty: string; wide?: boolean }) {
@@ -178,7 +202,7 @@ function Slips({ page, mayWrite }: { page: BookPage; mayWrite: boolean }) {
               {folded.map((s) => (
                 <div key={s.id} className="flex items-center gap-3 border-2 border-dashed border-muted-foreground px-4 py-3">
                   <svg width="26" height="26" viewBox="0 0 10 10" aria-hidden className="shrink-0"><path d="M0 0h10v10H0z" fill={s.mine ? "var(--pink)" : faceColor(s.by)} /><path d="M0 0l5 5.4L10 0z" fill="var(--dark)" opacity=".25" /></svg>
-                  <span className="flex-1"><b>{s.mine ? t("slips.hidden") : t("slips.folded", { name: s.by.name })}</b><br />{t("slips.hiddenText")}</span>
+                  <span className="flex-1"><b>{s.mine ? t("slips.hidden") : t("slips.folded", { name: nameOf(s.by) })}</b><br />{t("slips.hiddenText")}</span>
                   {s.mine && <TakeAway id={s.id} />}
                 </div>))}
               {ahead.length > 0 && <div className="tone-mist block-tone px-4 py-3.5"><b>{upper(tn("slips.waiting", ahead.length, { count: inWords(ahead.length) }))}</b><br />{chapters ? t("slips.waitingChapter", { n: pos }) : t("slips.waitingPercent", { n: pos })}</div>}
@@ -194,7 +218,7 @@ function Slips({ page, mayWrite }: { page: BookPage; mayWrite: boolean }) {
 const OpenSlip = ({ slip }: { slip: Slip }) => (
   <div className="px-4 pt-3 pb-3 text-dark [--ring:var(--dark)]" style={{ background: slip.mine ? "var(--pink)" : faceColor(slip.by) }}>
     <p className="text-[1.1875rem] leading-tight font-medium tracking-[-0.01em]">{slip.text}</p>
-    <div className="mt-1.5 flex items-center justify-between gap-3 text-sm"><b>{slip.mine ? t("club.you") : slip.by.name}</b>{slip.mine && <TakeAway id={slip.id} />}</div>
+    <div className="mt-1.5 flex items-center justify-between gap-3 text-sm"><b>{slip.mine ? t("club.you") : nameOf(slip.by)}</b>{slip.mine && <TakeAway id={slip.id} />}</div>
   </div>
 );
 
@@ -202,12 +226,20 @@ const TakeAway = ({ id }: { id: number }) => (
   <Ask className="-my-2 min-h-11 text-sm underline underline-offset-3" label={t("slips.takeAway")} title={t("slips.takeAway")} text={t("slips.takeAwayText")} yes={t("slips.takeAway")} onYes={async () => { await api("DELETE", `/slips/${id}`); await refresh(); }} />
 );
 
-export function VerdictCard({ verdict: v, tone, book }: { verdict: Verdict; tone: string; book?: ReactNode }) {
+/** `book`: where it isn't about the book of the page. The whole card then leads there, with the heart and the name on top. */
+export function VerdictCard({ verdict: v, tone, bookId, book }: { verdict: Verdict; tone: string; bookId: number; book?: BookBrief }) {
   return (
-    <article className={cn("block-tone relative flex flex-col gap-2.5 py-4.5 pr-11 pl-4.5", tone)}>
+    <article className={cn("block-tone relative flex flex-col gap-1 pt-4.5 pr-11 pb-2 pl-4.5", tone)}>
       <Fold size={30} />
       {v.lineHeld ? <p className="text-muted-foreground">{t("verdicts.held")}</p> : v.line && <p className="text-[1.375rem] leading-[1.15] font-medium tracking-[-0.015em]">{v.line}</p>}
-      <div className="flex flex-wrap items-center gap-2 text-[0.9375rem]"><Face person={v.by} size={28} /><b>{v.by.name}</b>{v.status === "given_up" && <span>{t("verdicts.gaveUp")}</span>}{book}{v.rating !== null && <Bookmarks rating={v.rating} />}</div>
+      <div className="flex flex-wrap items-center gap-x-2 text-[0.9375rem]">
+        {v.by.gone ? <span className="flex min-h-11 items-center gap-2 font-bold"><Face person={v.by} size={28} />{nameOf(v.by)}</span>
+          : <Link to={`/lasare/${v.by.id}`} className="relative z-10 flex min-h-11 items-center gap-2 font-bold"><Face person={v.by} size={28} />{v.by.name}</Link>}
+        {v.status === "given_up" && <span>{t("verdicts.gaveUp")}</span>}
+        {book && <Link to={`/bok/${bookId}`} className="after:absolute after:inset-0">{book.title}</Link>}
+        {v.rating !== null && <Bookmarks rating={v.rating} />}
+        {v.line && <Heart by={v.by} bookId={bookId} hearts={v.hearts} hearted={v.hearted} className="relative z-10 -my-1 ml-auto -mr-7" />}
+      </div>
     </article>
   );
 }
@@ -234,6 +266,8 @@ function Edges({ page: { book, mine, series, mayEdit, admin, placard: placardNow
         </form>)}
       <div className="flex flex-wrap justify-center gap-x-5.5 gap-y-1">
         {mine?.status === "reading" && <button type="button" className="quiet" onClick={() => setOpen("down")}>{t("book.giveUp")}</button>}
+        {mine?.status === "finished" && !mine.again && <Ask label={t("book.notDone")} title={t("book.notDone")} text={t("book.notDoneText")} yes={t("book.again")} onYes={async () => { await api("PUT", `/books/${book.id}/reading`, { status: "reading" }); await refresh(); }} />}
+        {mine?.again && (mine.status === "reading" || mine.earlier[0]?.endedOn) && <Ask label={t("book.undoAgain")} title={t("book.undoAgain")} text={t("book.undoAgainText")} yes={t("book.undoAgain")} onYes={async () => { await api("DELETE", `/books/${book.id}/again`); await refresh(); }} />}
         {book.chapters && <button type="button" className="quiet" onClick={() => setOpen("chapters")}>{t("book.howManyFix", { n: book.chapters })}</button>}
         <button type="button" className="quiet" onClick={() => setOpen("cover")}>{t("book.changeCover")}</button>
         {!series && <Link to={`/bok/${book.id}/serie`} className="quiet">{t("series.isIn")}</Link>}
@@ -244,8 +278,8 @@ function Edges({ page: { book, mine, series, mayEdit, admin, placard: placardNow
       <Dialog open={open === "cover"} onClose={shut} title={t("book.changeCover")}>{open === "cover" && <Covers book={book} onDone={shut} />}</Dialog>
       <Dialog open={open === "down"} onClose={shut} title={t("book.giveUpTitle")}>
         <form className="tone-page flex flex-col gap-3" onSubmit={save(() => api("PUT", `/books/${book.id}/reading`, { status: "given_up", line }))}>
-          <p>{t("book.giveUpText")}</p>
-          <input className="box" aria-label={t("book.giveUpLine")} placeholder={t("book.giveUpLine")} value={line} maxLength={LINE_MAX} onChange={(e) => setLine(e.target.value)} />
+          <p>{t(mine?.again ? "book.giveUpAgain" : "book.giveUpText")}</p>
+          {!mine?.again && <input className="box" aria-label={t("book.giveUpLine")} placeholder={t("book.giveUpLine")} value={line} maxLength={LINE_MAX} onChange={(e) => setLine(e.target.value)} />}
           <ErrorLine>{error}</ErrorLine>
           <button className="pill" disabled={busy}>{t("book.giveUp")}</button>
         </form>

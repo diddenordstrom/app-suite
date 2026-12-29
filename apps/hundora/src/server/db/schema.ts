@@ -1,5 +1,5 @@
 import { authTables, passkeyTables } from "@homelab/server-kit";
-import { blob, index, integer, primaryKey, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { blob, foreignKey, index, integer, primaryKey, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 /** Pocket ID users: the admin. Everybody else is only a reader. */
 export const { users, sessions } = authTables();
@@ -11,6 +11,8 @@ export const readers = sqliteTable("readers", {
   token: text("token").notNull().unique(),
   userId: integer("user_id").unique().references(() => users.id, { onDelete: "set null" }),
   createdAt: integer("created_at").notNull(),
+  /** Not a person any longer: what somebody who was removed had written, without their name (remove.ts). */
+  removedAt: integer("removed_at"),
 });
 
 export const { passkeys } = passkeyTables(readers);
@@ -43,7 +45,7 @@ export const books = sqliteTable("books", {
   author: text("author").notNull(),
   year: integer("year"),
   language: text("language"),
-  source: text("source", { enum: ["libris", "openlibrary", "manual", "wikidata"] }).notNull(),
+  source: text("source", { enum: ["libris", "openlibrary", "manual", "wikidata", "goodreads"] }).notNull(),
   /** Open Library's work ("OL1265023W"), where more covers are found. */
   work: text("work"),
   /** Unknown until a reader fills it in; without it, positions are percent. */
@@ -91,10 +93,16 @@ export const reviews = sqliteTable("reviews", {
 
 export const READING_STATUS = ["want", "reading", "finished", "given_up"] as const;
 
+/**
+ * A reader and a book: where they are in it now, and the one rating and the one line they have about it. Reading it
+ * again goes on in the same row; what the time before was is kept in `past_readings`.
+ */
 export const readings = sqliteTable("readings", {
   readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
   bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
   status: text("status", { enum: READING_STATUS }).notNull(),
+  /** Which time this is. Above 1 it has been finished before, and all that the end opened stays open. */
+  nth: integer("nth").notNull().default(1),
   /** How far: finished chapters when the book has a number of chapters, else percent. */
   pos: integer("pos").notNull().default(0),
   /** `pos` just before the book was finished: what was held back until then. */
@@ -107,18 +115,33 @@ export const readings = sqliteTable("readings", {
   guess: text("guess"),
   line: text("line"),
   lineSpoils: integer("line_spoils", { mode: "boolean" }).notNull().default(false),
-  /** When it was finished or given up, for the feed. */
+  /** A review brought along from Goodreads. Its reader's alone, unlike the line. */
+  note: text("note"),
+  /** When it was finished or given up, for the feed; null for one that was brought along, which is no news. While it is read again: when it was last finished. */
   endedAt: integer("ended_at"),
   updatedAt: integer("updated_at").notNull(),
 }, (t) => [primaryKey({ columns: [t.readerId, t.bookId] }), index("readings_book").on(t.bookId), index("readings_ended").on(t.endedAt)]);
+
+/** The times before the one in `readings`. The rating is what it was that time, and only its reader ever gets it. */
+export const pastReadings = sqliteTable("past_readings", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  nth: integer("nth").notNull(),
+  status: text("status", { enum: ["finished", "given_up"] }).notNull(),
+  startedOn: text("started_on"),
+  endedOn: text("ended_on"),
+  rating: integer("rating"),
+  endedAt: integer("ended_at"),
+}, (t) => [primaryKey({ columns: [t.readerId, t.bookId, t.nth] }), index("past_readings_ended").on(t.endedAt)]);
 
 /** Where a reader was at the end of each day they read, for the bars in the ritual. */
 export const progress = sqliteTable("progress", {
   readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
   bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  nth: integer("nth").notNull().default(1),
   day: text("day").notNull(),
   pos: integer("pos").notNull(),
-}, (t) => [primaryKey({ columns: [t.readerId, t.bookId, t.day] })]);
+}, (t) => [primaryKey({ columns: [t.readerId, t.bookId, t.nth, t.day] })]);
 
 export const slips = sqliteTable("slips", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -223,3 +246,27 @@ export const seriesParts = sqliteTable("series_parts", {
   seriesId: integer("series_id").notNull().references(() => series.id, { onDelete: "cascade" }),
   num: real("num").notNull(),
 }, (t) => [index("series_parts_series").on(t.seriesId, t.num)]);
+
+/** Up to four books that somebody has chosen to say who they are, in their order. Seen by everyone, like the ratings. */
+export const favourites = sqliteTable("favourites", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  place: integer("place").notNull(),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.readerId, t.place] }), unique("favourites_once").on(t.readerId, t.bookId)]);
+
+/** Somebody likes somebody's line about a book. It goes when the line does, or becomes another (hearts.ts). */
+export const hearts = sqliteTable("hearts", {
+  writerId: integer("writer_id").notNull(),
+  bookId: integer("book_id").notNull(),
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+}, (t) => [
+  primaryKey({ columns: [t.writerId, t.bookId, t.readerId] }),
+  // The line follows its reading, also to somebody else (remove.ts).
+  foreignKey({ columns: [t.writerId, t.bookId], foreignColumns: [readings.readerId, readings.bookId] }).onDelete("cascade").onUpdate("cascade"),
+]);
+
+/** The clubs somebody was in when they were removed: those who still see their slips. */
+export const goneFrom = sqliteTable("gone_from", {
+  clubId: integer("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.clubId, t.readerId] })]);

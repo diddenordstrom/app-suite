@@ -1,15 +1,16 @@
 import { Hono, type Context } from "hono";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { createRateLimiter } from "@homelab/server-kit";
 import type { Catalogue } from "../catalogue";
 import type { Db } from "../db";
-import { books, covers, readings } from "../db/schema";
-import { maySeeLine, reached } from "../hold";
+import { books, covers, hearts, readings } from "../db/schema";
+import { heartsFor } from "../hearts";
+import { maySeeLine, reached, saidStatus } from "../hold";
 import { ApiError, badRequest, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
-import { setChapters, slipsIn, slipView } from "../reading";
+import { earlier, readingOf, setChapters, slipsIn, slipView } from "../reading";
 import { reviewsOf, worldRating } from "../reviews";
 import { fillIn, findSeries, inSeries } from "../series";
-import { friendsOf, isInside, me, peopleById, type AppEnv } from "../viewer";
+import { friendsOf, isInside, me, peopleById, voicesOf, type AppEnv } from "../viewer";
 import { briefs } from "../views";
 import { bookKey, words } from "../../shared/bookkey";
 import { PLACARD_MAX, WORLD_MIN } from "../../shared/api";
@@ -116,27 +117,30 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
     fillIn(db, catalogue, book);
     void worldRating(db, catalogue, book);
     const friends = friendsOf(db, reader.id);
+    const voices = voicesOf(db, reader.id);
     const inside = isInside(db, reader, c.get("admin"));
     const rows = db.select().from(readings).where(inside ? eq(readings.bookId, book.id) : inArray(readings.readerId, [reader.id])).all().filter((r) => r.bookId === book.id);
     const mine = rows.find((r) => r.readerId === reader.id);
     const at = reached(mine);
     const found = slipsIn(db, book.id, reader.id);
     const people = peopleById(db, [...rows.map((r) => r.readerId), ...found.map((s) => s.readerId)]);
-    const ours = (r: { readerId: number }) => r.readerId === reader.id || friends.has(r.readerId);
+    const ours = (r: { readerId: number }) => r.readerId === reader.id || voices.has(r.readerId);
+    const liked = heartsFor(db, rows, reader.id);
     const outside = inside ? reviewsOf(db, book.id, reader.id, c.get("admin"), at) : [];
     const body: BookPage = {
       book: briefs(db, [book.id]).get(book.id)!,
       mine: mine ? {
         status: mine.status, pos: mine.pos, startedOn: mine.startedOn, endedOn: mine.endedOn, rating: mine.rating, feel: mine.feel as Feel | null,
-        guess: mine.guess as Guess | null, line: mine.line, lineSpoils: mine.lineSpoils,
+        guess: mine.guess as Guess | null, line: mine.line, lineSpoils: mine.lineSpoils, note: mine.note, again: mine.nth > 1,
+        earlier: earlier(db, reader.id, book.id).filter((p) => p.status === "finished").map((p) => ({ endedOn: p.endedOn, rating: p.rating })),
       } : null,
       friends: average(rows.filter(ours).map((r) => r.rating)),
       all: average(rows.map((r) => r.rating)),
       slips: found.map((s) => slipView(s, reader.id, at, people)),
-      verdicts: rows.filter((r) => (r.status === "finished" || r.status === "given_up") && (r.rating !== null || r.line !== null))
+      verdicts: rows.filter((r) => saidStatus(r) !== null && (r.rating !== null || r.line !== null))
         .sort((a, b) => Number(ours(b)) - Number(ours(a)) || (b.endedAt ?? 0) - (a.endedAt ?? 0)).slice(0, 30).map((r) => {
           const open = maySeeLine(r, reader.id, at);
-          return { by: people.get(r.readerId)!, friend: ours(r), status: r.status as "finished" | "given_up", rating: r.rating, feel: r.feel as Feel | null, line: open ? r.line : null, lineHeld: !open && r.line !== null, at: r.endedAt ?? 0 };
+          return { by: people.get(r.readerId)!, friend: ours(r), status: saidStatus(r)!, rating: r.rating, feel: r.feel as Feel | null, line: open ? r.line : null, lineHeld: !open && r.line !== null, ...liked(r, open), at: r.endedAt ?? 0 };
         }),
       readers: rows.filter((r) => r.readerId !== reader.id && friends.has(r.readerId) && r.status !== "want").map((r) => ({ by: people.get(r.readerId)!, pos: r.pos, status: r.status })),
       critics: average(outside.map((r) => r.rating)), reviews: outside, mayReview: inside,
@@ -144,6 +148,20 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
       placard: book.placard, series: inSeries(db, book.id), admin: c.get("admin"), mayEdit: book.addedBy === reader.id || c.get("admin"),
     };
     return c.json(body);
+  });
+
+  /** A heart on somebody's line, or taken back. A line the reader may not see can't be liked, and isn't said to be there. */
+  app.put("/:id/lines/:rid/heart", async (c) => {
+    const reader = me(c);
+    const book = bookOf(db, c);
+    const rid = idParam(c, "rid");
+    if (rid === reader.id) throw badRequest("one's own");
+    const line = isInside(db, reader, c.get("admin")) ? readingOf(db, rid, book.id) : undefined;
+    if (!line || line.line === null || saidStatus(line) === null || !maySeeLine(line, reader.id, reached(readingOf(db, reader.id, book.id)))) throw notFound();
+    const row = { writerId: rid, bookId: book.id, readerId: reader.id };
+    if ((await readBody(c)).on === true) db.insert(hearts).values(row).onConflictDoNothing().run();
+    else db.delete(hearts).where(and(eq(hearts.writerId, rid), eq(hearts.bookId, book.id), eq(hearts.readerId, reader.id))).run();
+    return c.json({ ok: true });
   });
 
   app.patch("/:id", async (c) => {

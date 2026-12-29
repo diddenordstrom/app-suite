@@ -6,7 +6,9 @@ import type { Config } from "../config";
 import type { Db } from "../db";
 import { books, clubs, goals, listBooks, lists, readers, readings, reviews, slips, users } from "../db/schema";
 import { addMember, clubsOf, queueOf, removeMember } from "../clubs";
+import { fourOf } from "../four";
 import { maySeeSlip, reached } from "../hold";
+import { earlier } from "../reading";
 import { maySeeList, viewerOf } from "../lists";
 import { inSeries } from "../series";
 import { ApiError, notFound, randomToken, readBody, str } from "../http";
@@ -25,7 +27,7 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
     const r = c.get("reader");
     if (r) await rememberReader(c, config, r.token);
     const body: Me = {
-      authMode: config.authMode, signedIn: c.get("user") !== null, me: r && toPerson(r),
+      authMode: config.authMode, signedIn: c.get("user") !== null, admin: c.get("admin"), me: r && toPerson(r),
       clubs: r ? clubsOf(db, r.id).map((k) => ({ id: k.id, name: k.name })) : [],
       mayStartClub: !!r && isInside(db, r, c.get("admin")), passkeys: r ? countPasskeys(r.id) : 0,
     };
@@ -62,9 +64,11 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
       name: r.name, since: new Date(r.createdAt).toISOString(), clubs: clubsOf(db, r.id).map((k) => k.name),
       books: by.map(({ readings: x, books: b }) => ({
         title: b.title, author: b.author, year: b.year, series: inSeries(db, b.id), chapters: b.chapters, status: x.status, position: x.pos, unit: b.chapters ? "chapters" : "percent",
-        started: x.startedOn, ended: x.endedOn, rating: x.rating === null ? null : x.rating / 2, feeling: x.feel, guess: x.guess, line: x.line,
+        started: x.startedOn, ended: x.endedOn, rating: x.rating === null ? null : x.rating / 2, feeling: x.feel, guess: x.guess, line: x.line, review: x.note,
+        earlier: earlier(db, r.id, b.id).map((p) => ({ status: p.status, started: p.startedOn, ended: p.endedOn, rating: p.rating === null ? null : p.rating / 2 })),
         slips: own.filter((s) => s.bookId === b.id).map((s) => ({ position: s.pos, written: new Date(s.createdAt).toISOString(), folded: s.folded, text: maySeeSlip(s, r.id, reached(x)) ? s.text : null })),
       })),
+      four: (fourOf(db, [r.id]).get(r.id) ?? []).map((b) => ({ title: b.title, author: b.author })),
       goals: db.select({ year: goals.year, books: goals.target }).from(goals).where(eq(goals.readerId, r.id)).all(),
       reviews: db.select().from(reviews).innerJoin(books, eq(books.id, reviews.bookId)).where(eq(reviews.addedBy, r.id)).all()
         .map(({ reviews: x, books: b }) => ({ title: b.title, author: b.author, outlet: x.outlet, critic: x.critic, rating: x.rating === null ? null : x.rating / 2, quote: x.quote, link: x.url })),

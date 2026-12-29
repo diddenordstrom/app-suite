@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { cn } from "@homelab/ui";
 import type { ListItem, ListPage } from "@/shared/api";
 import { api, refresh, useAction } from "../api";
-import { t } from "../i18n";
+import { nameOf, t } from "../i18n";
 import { Cover } from "./Cover";
 import { ErrorLine } from "./kit";
 import { useDrag } from "./drag";
@@ -83,7 +83,7 @@ function Row({ item, place, total, owner, busy, open, y, held, onHold, onDrop, o
     return () => clearInterval(timer);
   });
   /** The reason, and who wrote it when it is somebody else. */
-  const said = [item.whyHeld ? t("verdicts.held") : item.why, !item.mine && item.by?.name].filter(Boolean).join(" · ");
+  const said = [item.whyHeld ? t("verdicts.held") : item.why, !item.mine && item.by && nameOf(item.by)].filter(Boolean).join(" · ");
   const small = "min-h-11 rounded-full border-2 border-current px-2.5 text-[0.9375rem] font-bold disabled:opacity-40";
   const quiet = "min-h-10 whitespace-nowrap text-[0.9375rem] font-bold underline underline-offset-3";
   return (

@@ -2,11 +2,11 @@
 import { Hono, type Context } from "hono";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
 import type { Db } from "../db";
-import { books, progress, READING_STATUS, readings, slips } from "../db/schema";
+import { books, pastReadings, progress, READING_STATUS, readings, slips } from "../db/schema";
 import { yearOf } from "../goals";
-import { maySeeSlip, reached } from "../hold";
+import { hasFinished, maySeeSlip, reached } from "../hold";
 import { badRequest, conflict, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
-import { days, finish, fullPos, moveTo, openedByFinishing, readingOf, save, slipView } from "../reading";
+import { backToLast, days, finish, fullPos, moveTo, openedByFinishing, readAgain, readingOf, save, slipView, stillOpen } from "../reading";
 import { nextPart } from "../series";
 import { me, today, toPerson, type AppEnv } from "../viewer";
 import { briefs } from "../views";
@@ -25,17 +25,28 @@ export function readingRoutes(db: Db) {
     const b = await readBody(c);
     const status = oneOf(b.status, "status", READING_STATUS);
     if (status === "finished") throw badRequest("finish it instead");
-    if (status === "want") save(db, reader.id, book, { status, endedOn: null, endedAt: null });
-    // Opened again: back to where they were before the end.
-    else if (status === "reading") save(db, reader.id, book, { status, pos: r?.posBefore ?? r?.pos ?? 0, posBefore: null, startedOn: r?.startedOn ?? today(), endedOn: null, endedAt: null });
+    if (status === "want") {
+      // It would lose when it was read. Reading it again is a time of its own.
+      if (r && hasFinished(r)) throw conflict("already read");
+      save(db, reader.id, book, { status, endedOn: null, endedAt: null });
+    }
+    // It wasn't the end after all: back to where they were before it.
+    else if (status === "reading") save(db, reader.id, book, { status, pos: r?.posBefore ?? r?.pos ?? 0, startedOn: r?.startedOn ?? today(), ...stillOpen(db, reader.id, book.id) });
+    else if (r && r.nth > 1) backToLast(db, r, "put down");
     else save(db, reader.id, book, { status, pos: r?.posBefore ?? r?.pos ?? 0, posBefore: null, endedOn: today(), endedAt: Date.now(), line: optStr(b, "line", LINE_MAX) ?? null });
     return c.json({ ok: true });
   });
 
+  app.post("/books/:id/again", (c) => { readAgain(db, mine(c).r); return c.json({ ok: true }); });
+  /** This time was a mistake: the one before is the latest again. */
+  app.delete("/books/:id/again", (c) => { backToLast(db, mine(c).r, "undo"); return c.json({ ok: true }); });
+
+  /** Off the shelf, with every time it was read. */
   app.delete("/books/:id/reading", (c) => {
     const { reader, book } = mine(c);
     db.transaction((tx) => {
       tx.delete(readings).where(and(eq(readings.readerId, reader.id), eq(readings.bookId, book.id))).run();
+      tx.delete(pastReadings).where(and(eq(pastReadings.readerId, reader.id), eq(pastReadings.bookId, book.id))).run();
       tx.delete(progress).where(and(eq(progress.readerId, reader.id), eq(progress.bookId, book.id))).run();
       tx.delete(slips).where(and(eq(slips.readerId, reader.id), eq(slips.bookId, book.id))).run();
     });
@@ -56,7 +67,7 @@ export function readingRoutes(db: Db) {
     const text = str(b, "text", SLIP_MAX);
     const pos = int(b.pos, "pos", book.chapters ? 1 : 0);
     // In the chapter they are in the middle of, at the furthest.
-    if (!r || r.status === "want" || pos > Math.min(fullPos(book), r.pos + 1)) throw badRequest("not read that far");
+    if (!r || r.status === "want" || pos > (hasFinished(r) ? fullPos(book) : Math.min(fullPos(book), r.pos + 1))) throw badRequest("not read that far");
     const s = db.insert(slips).values({ readerId: reader.id, bookId: book.id, pos, text, folded: b.folded === true, createdAt: Date.now() }).returning().get();
     return c.json(slipView(s, reader.id, reached(r), new Map([[reader.id, toPerson(reader)]])));
   });
@@ -109,10 +120,13 @@ export function readingRoutes(db: Db) {
     return c.json({ ok: true });
   });
 
+  /** The review from Goodreads, thrown away. It isn't written here, so it isn't changed here either. */
+  app.delete("/books/:id/note", (c) => { const { reader, book, r } = mine(c); if (r) save(db, reader.id, book, { note: null, updatedAt: r.updatedAt }); return c.json({ ok: true }); });
+
   app.get("/books/:id/ending", (c) => {
     const { reader, book, r } = mine(c);
     if (r?.status !== "finished") throw conflict("not finished");
-    const rows = db.select().from(progress).where(and(eq(progress.readerId, reader.id), eq(progress.bookId, book.id))).orderBy(asc(progress.day)).all();
+    const rows = db.select().from(progress).where(and(eq(progress.readerId, reader.id), eq(progress.bookId, book.id), eq(progress.nth, r.nth))).orderBy(asc(progress.day)).all();
     const to = r.endedOn ?? today();
     const from = r.startedOn ?? rows[0]?.day ?? null;
     const own = db.select().from(slips).where(and(eq(slips.readerId, reader.id), eq(slips.bookId, book.id), eq(slips.folded, true))).orderBy(asc(slips.pos)).all();
@@ -120,8 +134,9 @@ export function readingRoutes(db: Db) {
       .where(and(eq(readings.readerId, reader.id), eq(readings.status, "finished"), ne(readings.bookId, book.id))).orderBy(desc(readings.endedAt)).limit(5).all();
     const body: Ending = {
       from, to, ...(from ? days(rows, from, to) : { unit: "day" as const, counts: [] }),
-      hidden: own.filter((s) => maySeeSlip(s, reader.id, reached(r))).map((s) => ({ pos: s.pos, text: s.text })),
-      opened: openedByFinishing(db, reader.id, book.id, r), shelf: shelf.map((s) => s.title), year: yearOf(db, reader.id, to), next: nextPart(db, reader.id, book.id),
+      // What they hid from themselves was opened the first time.
+      hidden: r.nth > 1 ? [] : own.filter((s) => maySeeSlip(s, reader.id, reached(r))).map((s) => ({ pos: s.pos, text: s.text })),
+      opened: openedByFinishing(db, reader.id, book.id, r), shelf: shelf.map((s) => s.title), year: r.endedOn ? yearOf(db, reader.id, to) : null, next: nextPart(db, reader.id, book.id),
     };
     return c.json(body);
   });

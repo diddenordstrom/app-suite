@@ -1,5 +1,6 @@
 /** Hundöra's strings on top of the suite's shared ones (@homelab/i18n). `en` is the source of truth for the keys. */
 import { createI18n, lang, locale } from "@homelab/i18n";
+import type { Person } from "@/shared/api";
 import * as core from "./core";
 import * as books from "./books";
 import * as reading from "./reading";
@@ -7,10 +8,11 @@ import * as talk from "./talk";
 import * as lists from "./lists";
 import * as goal from "./goal";
 import * as series from "./series";
+import * as more from "./more";
 import * as reviews from "./reviews";
 
 export { lang, locale, setLang, LANGS } from "@homelab/i18n";
-export const { t, tn } = createI18n({ en: { ...core.en, ...books.en, ...reading.en, ...talk.en, ...lists.en, ...goal.en, ...series.en, ...reviews.en }, sv: { ...core.sv, ...books.sv, ...reading.sv, ...talk.sv, ...lists.sv, ...goal.sv, ...series.sv, ...reviews.sv } });
+export const { t, tn } = createI18n({ en: { ...core.en, ...books.en, ...reading.en, ...talk.en, ...lists.en, ...goal.en, ...series.en, ...more.en, ...reviews.en }, sv: { ...core.sv, ...books.sv, ...reading.sv, ...talk.sv, ...lists.sv, ...goal.sv, ...series.sv, ...more.sv, ...reviews.sv } });
 export type MsgKey = Parameters<typeof t>[0];
 
 const WORDS = {
@@ -21,11 +23,19 @@ const WORDS = {
 export const inWords = (n: number) => WORDS[n] ?? String(n);
 export const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** What somebody is called: first in a line, and in the middle of one. */
+export const nameOf = (p: Person) => (p.gone ? t("person.gone") : p.name);
+export const nameIn = (p: Person) => (p.gone ? t("person.goneIn") : p.name);
+/** "Ebbas", "Nils", "Ebba's". */
+export const owner = (name: string) => (lang === "sv" ? (/[sxz]$/i.test(name) ? name : `${name}s`) : `${name}'s`);
+
 export const list = (names: string[]) => new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
 const day = (iso: string) => new Date(`${iso}T12:00:00`);
 /** "2027-01" → "januari", with the year when it isn't within the coming twelve months. */
 export const month = (m: string) => new Intl.DateTimeFormat(locale, { month: "long" }).format(day(`${m}-15`));
 export const dayMonth = (iso: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(day(iso));
+/** A day with its year, unless that is this one. */
+export const fullDay = (iso: string) => dayMonth(iso) + (iso.slice(0, 4) === todayIso().slice(0, 4) ? "" : ` ${iso.slice(0, 4)}`);
 export const weekday = (iso: string) => upper(new Intl.DateTimeFormat(locale, { weekday: "long" }).format(day(iso)));
 /** The reader's own calendar day, as the server writes days. */
 export const todayIso = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date());

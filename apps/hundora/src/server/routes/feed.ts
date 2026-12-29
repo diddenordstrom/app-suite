@@ -1,24 +1,26 @@
 /** The front page and the talk. Both go through hold.ts for every text that somebody wrote. */
 import { Hono } from "hono";
-import { and, desc, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, ne, or } from "drizzle-orm";
 import type { Db } from "../db";
-import { readers, readings, slips } from "../db/schema";
+import { pastReadings, readers, readings, slips } from "../db/schema";
 import { clubsOf, nextToChoose } from "../clubs";
-import { maySeeLine, maySeeSlip, reached } from "../hold";
-import { friendsOf, isInside, me, peopleById, today, type AppEnv, type Reader } from "../viewer";
+import { fourToday } from "../four";
+import { heartsFor } from "../hearts";
+import { maySeeLine, maySeeSlip, reached, saidStatus } from "../hold";
+import { friendsOf, isInside, me, peopleById, today, voicesOf, type AppEnv, type Reader } from "../viewer";
 import { briefs, currentPick, nextMeeting } from "../views";
 import type { Average, Feed, FeedItem, Feel, Home } from "../../shared/api";
 
 const SHOWN = 40;
 type Row = typeof readings.$inferSelect;
-const said = (r: Row) => r.endedAt !== null && (r.status === "finished" || r.status === "given_up");
+const said = (r: Row) => r.endedAt !== null && saidStatus(r) !== null;
 
 export function feedRoutes(db: Db) {
   const app = new Hono<AppEnv>();
 
   /** The people a scope is about, the reader included. */
   const scopeOf = (reader: Reader, all: boolean, admin: boolean) => {
-    const near = [reader.id, ...friendsOf(db, reader.id)];
+    const near = [reader.id, ...voicesOf(db, reader.id)];
     return all && isInside(db, reader, admin) ? db.select({ id: readers.id }).from(readers).all().map((r) => r.id) : near;
   };
   const placesOf = (readerId: number) => new Map(db.select().from(readings).where(eq(readings.readerId, readerId)).all().map((r) => [r.bookId, r]));
@@ -31,22 +33,33 @@ export function feedRoutes(db: Db) {
     const near = new Set(scopeOf(reader, false, false));
     const mine = placesOf(reader.id);
 
-    const ends = db.select().from(readings).where(and(inArray(readings.readerId, people), isNotNull(readings.endedAt), or(eq(readings.status, "finished"), eq(readings.status, "given_up"))))
+    const ends = db.select().from(readings).where(and(inArray(readings.readerId, people), isNotNull(readings.endedAt), or(eq(readings.status, "finished"), eq(readings.status, "given_up"), gt(readings.nth, 1))))
       .orderBy(desc(readings.endedAt)).limit(SHOWN).all();
+    // The times before, with neither the rating nor the line: those are what the reader thinks now, and said once.
+    const before = db.select({ readerId: pastReadings.readerId, bookId: pastReadings.bookId, nth: pastReadings.nth, endedAt: pastReadings.endedAt, now: readings }).from(pastReadings)
+      .innerJoin(readings, and(eq(readings.readerId, pastReadings.readerId), eq(readings.bookId, pastReadings.bookId)))
+      .where(and(inArray(pastReadings.readerId, people), isNotNull(pastReadings.endedAt), eq(pastReadings.status, "finished"))).orderBy(desc(pastReadings.endedAt)).limit(SHOWN).all()
+      .filter((p) => p.now.status === "finished" || p.now.endedAt !== p.endedAt);
     // Slips stay among friends, so "everyone" only has what was said in the end.
     const written = all ? [] : db.select().from(slips).where(inArray(slips.readerId, people)).orderBy(desc(slips.createdAt)).limit(SHOWN).all();
-    const by = briefs(db, [...ends, ...written].map((x) => x.bookId));
-    const names = peopleById(db, [...ends, ...written].map((x) => x.readerId));
+    const by = briefs(db, [...ends, ...before, ...written].map((x) => x.bookId));
+    const names = peopleById(db, [...ends, ...before, ...written].map((x) => x.readerId));
+    const liked = heartsFor(db, ends, reader.id);
+    const NONE = { hearts: 0, hearted: false };
     const items: FeedItem[] = [
       ...ends.map((r): FeedItem => {
         const at = reached(mine.get(r.bookId));
         const open = maySeeLine(r, reader.id, at);
-        return { id: `end-${r.readerId}-${r.bookId}`, by: names.get(r.readerId)!, book: by.get(r.bookId)!, at: r.endedAt!, what: r.status as "finished" | "given_up", pos: null, folded: false, text: open ? r.line : null, held: !open && r.line !== null, mine: at.pos, rating: r.rating };
+        return { id: `end-${r.readerId}-${r.bookId}-${r.nth}`, by: names.get(r.readerId)!, book: by.get(r.bookId)!, at: r.endedAt!, what: saidStatus(r)!, again: r.status === "finished" && r.nth > 1, pos: null, folded: false, text: open ? r.line : null, held: !open && r.line !== null, mine: at.pos, rating: r.rating, ...liked(r, open) };
       }),
+      ...before.map((p): FeedItem => ({
+        id: `end-${p.readerId}-${p.bookId}-${p.nth}`, by: names.get(p.readerId)!, book: by.get(p.bookId)!, at: p.endedAt!, what: "finished", again: p.nth > 1, pos: null, folded: false,
+        text: null, held: false, mine: reached(mine.get(p.bookId)).pos, rating: null, ...NONE,
+      })),
       ...written.map((s): FeedItem => {
         const at = reached(mine.get(s.bookId));
         const open = maySeeSlip(s, reader.id, at);
-        return { id: `slip-${s.id}`, by: names.get(s.readerId)!, book: by.get(s.bookId)!, at: s.createdAt, what: "slip", pos: s.pos, folded: s.folded, text: open ? s.text : null, held: !open, mine: at.pos, rating: null };
+        return { id: `slip-${s.id}`, by: names.get(s.readerId)!, book: by.get(s.bookId)!, at: s.createdAt, what: "slip", again: false, pos: s.pos, folded: s.folded, text: open ? s.text : null, held: !open, mine: at.pos, rating: null, ...NONE };
       }),
     ].sort((a, b) => b.at - a.at).slice(0, SHOWN);
 
@@ -60,7 +73,7 @@ export function feedRoutes(db: Db) {
         truths = { book: briefs(db, [id]).get(id)!, friends: average(of.filter((r) => near.has(r.readerId))), all: average(of) };
       }
     }
-    return c.json({ people: people.length, items, truths } satisfies Feed);
+    return c.json({ people: [...peopleById(db, people).values()].filter((p) => !p.gone).length, items, truths } satisfies Feed);
   });
 
   app.get("/home", (c) => {
@@ -92,6 +105,7 @@ export function feedRoutes(db: Db) {
     const names = peopleById(db, lines.map((r) => r.readerId));
     const own = open.filter((r) => r.readerId === reader.id);
     const by = briefs(db, [...night.map(([id]) => id), ...popular.map(([id]) => id), ...lines.map((r) => r.bookId), ...own.map((r) => r.bookId)]);
+    const liked = heartsFor(db, lines, reader.id);
     const body: Home = {
       picks: heads.sort((a, b) => Number(b.pick?.month === month) - Number(a.pick?.month === month)),
       night: night.map(([id, n]) => ({ book: by.get(id)!, readers: n })),
@@ -101,7 +115,8 @@ export function feedRoutes(db: Db) {
         const rated = recent.filter((r) => r.bookId === id && r.rating !== null);
         return { book: by.get(id)!, rating: rated.length ? average(rated).rating : null, readers: n };
       }),
-      verdicts: lines.map((r) => ({ by: names.get(r.readerId)!, friend: true, status: r.status as "finished" | "given_up", rating: r.rating, feel: r.feel as Feel | null, line: r.line, lineHeld: false, at: r.endedAt!, book: by.get(r.bookId)! })),
+      four: fourToday(db, friendsOf(db, reader.id)),
+      verdicts: lines.map((r) => ({ by: names.get(r.readerId)!, friend: true, status: saidStatus(r)!, rating: r.rating, feel: r.feel as Feel | null, line: r.line, lineHeld: false, ...liked(r, true), at: r.endedAt!, book: by.get(r.bookId)! })),
     };
     return c.json(body);
   });

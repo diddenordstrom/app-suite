@@ -10,6 +10,10 @@ A book club for friends ("dog-ear" in Swedish). A club reads the same book, writ
 - **Friends and everyone.** Friends are those one shares a club with. Slips are for friends, ratings and one-liners for everyone who is in a club. Someone who is in no club sees only their own shelf.
 - **Held back.** A slip lies at a chapter (or at a percentage until somebody has filled in the number of chapters). Its text is sent only to a reader who has finished that chapter; a folded slip only to one who has finished the book, its writer included. The rule is in `src/server/hold.ts`, and `hold.test.ts` looks for the text in every answer the server gives.
 - **Closing a book.** The quick log on one page, or the ritual in six steps. The book is saved when it is shut; each step after that saves by itself and can be skipped. Whatever is dragged can also be tapped or done with the keyboard.
+- **Reading again.** Each time is kept with its days, beside one rating and one line per reader and book. Earlier ratings are sent only to their reader.
+- **From Goodreads.** The file it exports (`src/server/goodreads.ts`), shown before it is saved. Reviews stay private.
+- **The four and hearts.** Four books of one's own choice on a page for each reader, and hearts on one-liners; the one most like can become the placard (`src/server/hearts.ts`).
+- **Removing somebody.** The admin can take a person out of the whole installation, under Jag. What they wrote stays, without a name (`src/server/remove.ts`).
 - **The month's book.** Members take turns, one month each (`src/server/turns.ts`), and write a placard. One meeting at a time, with who is coming.
 - **Lists.** Seen by oneself, a club or everyone; others can be let in to add, and the owner can rank them by hand. Every club has "Nästa bok?" (`src/server/lists.ts`).
 - **The year's shelf.** A goal as empty places on a shelf, private until it is shown to a club, and a goal the club has together that says nothing about anyone's own (`src/server/goals.ts`).
@@ -18,6 +22,6 @@ A book club for friends ("dog-ear" in Swedish). A club reads the same book, writ
 - **Finding books.** Libris and Open Library, put together to one list (`src/server/catalogue.ts`), or by hand. Covers are fetched by the server and kept in the database; a book without one gets a cover drawn from its title.
 
 ## Layout
-`src/server` Hono API (`routes/`, `hold.ts`, `reading.ts`, `clubs.ts`, `turns.ts`, `lists.ts`, `goals.ts`, `series.ts`, `reviews.ts`, `catalogue.ts`, `demo.ts`) · `src/client` React PWA (`pages/`, `ui/` = the look, covers and dragging) · `src/shared` types and telling books apart.
+`src/server` Hono API (`routes/`, `hold.ts`, `reading.ts`, `clubs.ts`, `turns.ts`, `lists.ts`, `goals.ts`, `series.ts`, `goodreads.ts`, `import.ts`, `remove.ts`, `reviews.ts`, `catalogue.ts`, `demo.ts`) · `src/client` React PWA (`pages/`, `ui/` = the look, covers and dragging) · `src/shared` types and telling books apart.
 
 Why things are as they are: [docs/decisions/hundora.md](../../docs/decisions/hundora.md) and [docs/decisions/passkeys.md](../../docs/decisions/passkeys.md).

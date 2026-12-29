@@ -5,7 +5,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { localNow, type Auth, type AuthUser } from "@homelab/server-kit";
 import type { Config } from "./config";
 import type { Db } from "./db";
-import { memberships, readers } from "./db/schema";
+import { goneFrom, memberships, readers } from "./db/schema";
 import { ApiError, randomToken } from "./http";
 import type { Person } from "../shared/api";
 
@@ -68,6 +68,12 @@ export function friendsOf(db: Db, readerId: number): Set<number> {
   return new Set(ids.filter((id) => id !== readerId));
 }
 
+/** Friends, and those who were until they were removed: what they wrote for the club is still there. */
+export function voicesOf(db: Db, readerId: number): Set<number> {
+  const gone = db.select({ id: goneFrom.readerId }).from(goneFrom).innerJoin(memberships, eq(memberships.clubId, goneFrom.clubId)).where(eq(memberships.readerId, readerId)).all();
+  return new Set([...friendsOf(db, readerId), ...gone.map((g) => g.id)]);
+}
+
 /**
  * Whether the reader sees what everyone says: in a club, or signed in as admin. Someone who was removed from their only
  * club keeps their own shelf and nothing else, and can't start a club to get back in.
@@ -75,7 +81,7 @@ export function friendsOf(db: Db, readerId: number): Set<number> {
 export const isInside = (db: Db, r: Reader, admin: boolean) =>
   admin || !!db.select({ id: memberships.clubId }).from(memberships).where(eq(memberships.readerId, r.id)).get();
 
-export const toPerson = (r: { id: number; name: string }): Person => ({ id: r.id, name: r.name });
+export const toPerson = (r: Pick<Reader, "id" | "name" | "removedAt">): Person => (r.removedAt === null ? { id: r.id, name: r.name } : { id: r.id, name: "", gone: true });
 /** People by id, for the names beside what they wrote. */
 export function peopleById(db: Db, ids: Iterable<number>): Map<number, Person> {
   const list = [...new Set(ids)];

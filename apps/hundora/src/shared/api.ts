@@ -1,11 +1,13 @@
 /** What the server sends. Text a reader hasn't reached is never in here, only that it exists (server/hold.ts). */
 
-export interface Person { id: number; name: string }
+/** `gone`: somebody who was removed. The name is empty then, and the app says what it says. */
+export interface Person { id: number; name: string; gone?: true }
 
 export interface Me {
   authMode: "dev" | "oidc" | "demo";
   /** Signed in with Pocket ID. */
   signedIn: boolean;
+  admin: boolean;
   me: Person | null;
   clubs: { id: number; name: string }[];
   mayStartClub: boolean;
@@ -39,6 +41,12 @@ export interface MyReading {
   guess: Guess | null;
   line: string | null;
   lineSpoils: boolean;
+  /** A review from Goodreads. Only ever sent to the reader. */
+  note: string | null;
+  /** It has been finished before this time. */
+  again: boolean;
+  /** Those times, the latest first, with what the rating was. Only ever sent to the reader. */
+  earlier: { endedOn: string | null; rating: number | null }[];
 }
 
 export interface Invite {
@@ -61,8 +69,10 @@ export interface Pick {
   book: BookBrief;
   /** What the chooser wrote. */
   own: string | null;
-  /** What hangs outside: the chooser's, else the admin's for the book, else nothing and the title does. */
+  /** What hangs outside: the chooser's, else the admin's for the book, else the line people like best, else nothing and the title does. */
   placard: string | null;
+  /** Whose line it is, when it is one. */
+  lineBy: Person | null;
   why: string | null;
 }
 export interface Meeting { id: number; date: string; place: string | null; readTo: number | null; coming: Person[] }
@@ -108,7 +118,7 @@ export interface SearchResult {
 /** A slip in a book. `text` is null while it is held back, and then the reason is that it lies further on or is folded. */
 export interface Slip { id: number; by: Person; mine: boolean; pos: number; folded: boolean; text: string | null; at: number }
 /** What someone thought in the end. `line` is null when there is none, or when it is folded for this reader. */
-export interface Verdict { by: Person; friend: boolean; status: "finished" | "given_up"; rating: number | null; feel: Feel | null; line: string | null; lineHeld: boolean; at: number }
+export interface Verdict { by: Person; friend: boolean; status: "finished" | "given_up"; rating: number | null; feel: Feel | null; line: string | null; lineHeld: boolean; hearts: number; hearted: boolean; at: number }
 /** A review in a paper or a blog. `quote` is null when there is none, or when it is held back. */
 export interface Review { id: number; outlet: string; critic: string | null; rating: number | null; quote: string | null; quoteHeld: boolean; spoils: boolean; url: string; mayEdit: boolean }
 export const OUTLET_MAX = 60;
@@ -140,7 +150,7 @@ export interface BookPage {
   mayEdit: boolean;
 }
 /** Opened by reading on: how many slips that were held back until now, and whose. */
-export interface Opened { people: string[]; count: number }
+export interface Opened { people: Person[]; count: number }
 
 /** What the ritual tells when a book is closed. */
 export interface Ending {
@@ -171,6 +181,8 @@ export interface FeedItem {
   book: BookBrief;
   at: number;
   what: "slip" | "finished" | "given_up";
+  /** Finished, and not for the first time. */
+  again: boolean;
   /** For a slip: where, and the text once the reader has come there. */
   pos: number | null;
   folded: boolean;
@@ -179,6 +191,9 @@ export interface FeedItem {
   /** How far the reader is, for "you are at chapter 6". */
   mine: number;
   rating: number | null;
+  /** On a line that the reader may read. */
+  hearts: number;
+  hearted: boolean;
 }
 export interface Feed {
   people: number;
@@ -196,6 +211,8 @@ export interface Home {
   mine: { book: BookBrief; pos: number }[];
   popular: { book: BookBrief; rating: number | null; readers: number }[];
   verdicts: (Verdict & { book: BookBrief })[];
+  /** A friend's four, a new one each day. */
+  four: { person: Person; books: BookBrief[] } | null;
 }
 
 export const PLACARD_MAX = 60;
@@ -261,7 +278,7 @@ export interface GoalPage {
   /** Null: none set for this year. */
   target: number | null;
   /** Finished in the year, in that order. */
-  books: { book: BookBrief; endedOn: string; rating: number | null }[];
+  books: { book: BookBrief; nth: number; endedOn: string; rating: number | null }[];
   /** For oneself: which clubs see the shelf, and what they read together. */
   clubs: { id: number; name: string; members: number; shown: boolean; goal: ClubGoal | null }[];
   /** Years to look at. */
@@ -296,3 +313,19 @@ export interface SeriesPage {
   mayEdit: boolean;
 }
 export const SERIES_NAME_MAX = 80;
+
+/** Something in Goodreads' file that isn't taken: no title or author, a shelf that says nothing here, or another edition of a book in it. */
+export interface NotTaken { title: string; why: "unreadable" | "shelf" | "twice"; shelf?: string }
+export interface Import {
+  /** What is, or would be, put on the shelf. */
+  books: { title: string; author: string; year: number | null; status: Status; rating: number | null; endedOn: string | null; times: number; note: boolean; rounded: boolean }[];
+  /** On the shelf already, and left as it is. */
+  already: string[];
+  not: NotTaken[];
+}
+
+export const FOUR = 4;
+export interface Profile { person: Person; mine: boolean; friend: boolean; four: BookBrief[] }
+
+/** For the admin: everybody who is here. */
+export interface Someone { person: Person; clubs: string[]; me: boolean }

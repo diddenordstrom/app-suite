@@ -4,8 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { maySeeLine, maySeeSlip, reached } from "./hold";
-import { club, type Browser } from "./testing";
-import { today } from "./viewer";
+import { club, everything, type Browser } from "./testing";
 import type { BookPage, Ending, ListPage, Lists, Opened, Slip } from "../shared/api";
 
 afterEach(() => { vi.useRealTimers(); });
@@ -24,9 +23,10 @@ describe("the rule", () => {
     expect(maySeeSlip(slip(1, true), 2, { pos: 38, finished: true })).toBe(true);
   });
   it("counts wanting to read as not having started", () => {
-    expect(reached({ status: "want", pos: 12 })).toEqual({ pos: 0, finished: false });
+    expect(reached({ status: "want", pos: 12, nth: 1 })).toEqual({ pos: 0, finished: false });
     expect(reached(undefined)).toEqual({ pos: 0, finished: false });
-    expect(reached({ status: "given_up", pos: 12 })).toEqual({ pos: 12, finished: false });
+    expect(reached({ status: "given_up", pos: 12, nth: 1 })).toEqual({ pos: 12, finished: false });
+    expect(reached({ status: "reading", pos: 2, nth: 2 })).toEqual({ pos: 2, finished: true });
   });
   it("folds a line that gives the end away, except for its writer", () => {
     expect(maySeeLine({ readerId: 2, lineSpoils: true }, 1, { finished: false })).toBe(false);
@@ -35,21 +35,6 @@ describe("the rule", () => {
     expect(maySeeLine({ readerId: 2, lineSpoils: false }, 1, { finished: false })).toBe(true);
   });
 });
-
-/** Everything a phone can ask for about a book and what is said of it. */
-async function everything(b: Browser, book: number, clubId: number) {
-  const paths = [`/books/${book}`, `/books/${book}/ending`, `/clubs/${clubId}`, "/home", "/feed?scope=club", "/feed?scope=all", "/shelf", "/me", "/me/export", "/books/search?q=grannen"];
-  const { mine, clubs, all } = await b.get<Lists>("/lists");
-  paths.push(...[...mine, ...clubs, ...all].map((l) => `/lists/${l.id}`), `/lists?book=${book}`, "/goals", `/goals/${today().slice(0, 4)}`);
-  const { series } = await b.get<BookPage>(`/books/${book}`);
-  if (series) paths.push(`/series/${series.id}`);
-  return (await Promise.all(paths.map(async (p) => {
-    const r = await b.req("GET", p);
-    // The ending answers only for someone who has finished, and a club only for its members; the rest always.
-    if (!/ending|clubs/.test(p)) expect(r.status, p).toBe(200);
-    return r.text();
-  }))).join("\n");
-}
 
 async function setup(chapters: number | null = 38) {
   const c = await club(["Vera", "Sixten"]);
@@ -130,9 +115,9 @@ describe("what the server sends", () => {
     await vera.post(`/books/${book}/progress`, { pos: 38 });
     for (const pos of [2, 30, 38]) await vera.post(`/books/${book}/slips`, { text: `kap ${pos}`, pos });
     await sixten.post(`/books/${book}/progress`, { pos: 10 });
-    expect(await sixten.post<Opened>(`/books/${book}/finish`)).toEqual({ people: ["Vera"], count: 2 });
+    expect(await sixten.post<Opened>(`/books/${book}/finish`)).toMatchObject({ people: [{ name: "Vera" }], count: 2 });
     // The same when it is asked for later.
-    expect((await sixten.get<Ending>(`/books/${book}/ending`)).opened).toEqual({ people: ["Vera"], count: 2 });
+    expect((await sixten.get<Ending>(`/books/${book}/ending`)).opened).toMatchObject({ people: [{ name: "Vera" }], count: 2 });
   });
 
   it("holds back a reason on a list that gives the end away, wherever the list is seen", async () => {

@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { SuiteLink, ThemePicker, SegmentedControl } from "@homelab/ui";
-import type { GoalPage, ShelfBook } from "@/shared/api";
+import type { GoalPage, Profile, ShelfBook } from "@/shared/api";
 import { api, forgetAll, refresh, useAction, useQuery } from "../api";
 import { useMe } from "../me";
 import { lang, LANGS, setLang, t, tn } from "../i18n";
 import { canUsePasskeys, hasFaceId, savePasskey } from "../passkey";
 import { Ask, Bookmarks, ErrorLine, Face, Screen } from "../ui/kit";
 import { Cover } from "../ui/Cover";
+import { FourCovers } from "./People";
 
 export function MePage() {
   const data = useMe().data!;
@@ -16,6 +17,7 @@ export function MePage() {
   return (
     <Screen className="gap-8 px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-8">
       <h1 className="display flex items-end gap-3 text-[3.125rem]"><Face person={me} size={52} />{me.name}</h1>
+      <Four id={me.id} />
       <Shelves />
       <Year />
       <section className="flex flex-col gap-3">
@@ -27,6 +29,16 @@ export function MePage() {
         <h2 className="heading">{t("me.clubs")}</h2>
         {data.clubs.map((c) => <Link key={c.id} to={`/klubb/${c.id}`} className="pill pill-line">{c.name}</Link>)}
         {data.mayStartClub ? <Link to="/ny-klubb" className="quiet">{t("club.new")}</Link> : <p>{t("welcome.outside")}</p>}
+      </section>
+      {data.admin && <section className="flex flex-col gap-3">
+        <h2 className="heading">{t("people.title")}</h2>
+        <p>{t("people.me")}</p>
+        <Link to="/folk" className="pill pill-line">{t("people.title")}</Link>
+      </section>}
+      <section className="flex flex-col gap-3">
+        <h2 className="heading">Goodreads</h2>
+        <p>{t("gr.me")}</p>
+        <Link to="/goodreads" className="pill pill-line">{t("gr.title")}</Link>
       </section>
       {data.authMode !== "demo" && <>
       <section className="flex flex-col gap-3">
@@ -51,6 +63,18 @@ export function MePage() {
         <SuiteLink />
       </section>
     </Screen>
+  );
+}
+
+function Four({ id }: { id: number }) {
+  const { data } = useQuery<Profile>(`/people/${id}`);
+  if (!data) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <div><h2 className="heading">{t("four.title")}</h2><p className="mt-1">{t("four.text")}</p></div>
+      {data.four.length > 0 && <FourCovers books={data.four} />}
+      <Link to="/fyra" className={data.four.length ? "quiet self-start" : "pill pill-line"}>{t(data.four.length ? "four.change" : "four.choose")}</Link>
+    </section>
   );
 }
 

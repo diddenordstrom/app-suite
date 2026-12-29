@@ -43,8 +43,8 @@ function Steps({ page, finished, ending }: { page: BookPage; finished: boolean; 
   const top = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (step !== "close") { scrollTo(0, 0); top.current?.focus(); } }, [step]);
 
-  // Nothing to look back on in a book that was never followed here.
-  const lookBack = !ending || ending.hidden.length > 0 || ending.counts.some((n) => n > 0);
+  // Nothing to look back on in a book that was never followed here, or that took a day.
+  const lookBack = !ending || ending.hidden.length > 0 || (ending.counts.length > 1 && ending.counts.some((n) => n > 0));
   const steps: Step[] = ["close", ...(lookBack ? ["back" as const] : []), "rate", "stamp", "line", "shelf"];
   const at = steps.indexOf(step);
   const next = () => setStep(steps[at + 1]);
@@ -226,7 +226,7 @@ function Shelf({ page, rating, ending, onLeave, title }: { page: BookPage; ratin
   const x = placed ? 0 : drag.dx;
   const y = placed ? 0 : DOWN + drag.dy;
   const tilt = placed ? 0 : -9 * Math.min(1, Math.hypot(x, y) / DOWN);
-  const people = page.readers.filter((r) => ending?.opened.people.includes(r.by.name)).map((r) => r.by);
+  const people = ending?.opened.people ?? [];
   return (
     <>
       <div className="flex flex-1 flex-col gap-4.5">

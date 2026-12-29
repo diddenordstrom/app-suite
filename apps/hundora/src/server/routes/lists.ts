@@ -4,7 +4,7 @@ import type { Db } from "../db";
 import { books, listBooks, lists, SEE } from "../db/schema";
 import { arr, badRequest, conflict, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str, type Body } from "../http";
 import { listPage, listsFor, mayAdd, maySeeList, togetherPage, viewerOf, wantPage, type Viewer } from "../lists";
-import { me, type AppEnv } from "../viewer";
+import { me, peopleById, type AppEnv } from "../viewer";
 import { LIST_TITLE_MAX, LIST_WHY_MAX } from "../../shared/api";
 
 const LISTS_MAX = 100;
@@ -74,7 +74,10 @@ export function listRoutes(db: Db) {
     return c.json({ ok: true });
   });
   app.delete("/:id", (c) => {
-    db.delete(lists).where(eq(lists.id, ownList(c).l.id)).run();
+    const { l } = listOf(c);
+    // One whose owner was removed is nobody's to take down but the admin's.
+    const orphan = l.ownerId !== null && c.get("admin") && peopleById(db, [l.ownerId]).get(l.ownerId)?.gone;
+    db.delete(lists).where(eq(lists.id, orphan ? l.id : ownList(c).l.id)).run();
     return c.json({ ok: true });
   });
 
