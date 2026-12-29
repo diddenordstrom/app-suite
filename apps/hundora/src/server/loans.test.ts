@@ -1,5 +1,5 @@
 /** Loan cards: who sees one, looked for in everything a phone can ask for, and what happens to it when somebody goes. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { anon, club, everything, type Browser } from "./testing";
 import type { BookPage, LoanCard, PaperBooks, SearchResult } from "../shared/api";
 
@@ -102,6 +102,15 @@ describe("handing over", () => {
     expect(await line()).toEqual(["Tove", "Sixten"]);
     await tove.put(`/loans/${id}/queue`, { on: false });
     expect(await line()).toEqual(["Sixten"]);
+  });
+
+  it("keeps the order of those who came in the same millisecond", async () => {
+    const { vera, sixten, tove, id, card } = await setup();
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    try {
+      for (const b of [tove, sixten]) await b.put(`/loans/${id}/queue`, { on: true });
+      expect((await card(vera)).queue.map((p) => p.name)).toEqual(["Tove", "Sixten"]);
+    } finally { now.mockRestore(); }
   });
 
   it("ends when it is given away, which can be undone too", async () => {
