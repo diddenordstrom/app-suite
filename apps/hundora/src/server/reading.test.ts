@@ -32,10 +32,10 @@ describe("closing a book", () => {
     const mine = async () => (await vera.get<BookPage>(`/books/${id}`)).mine;
     expect(await mine()).toMatchObject({ status: "finished", pos: 6, startedOn: "2027-01-01", endedOn: "2027-01-03", rating: null, line: null });
     expect(await vera.get<Ending>(`/books/${id}/ending`)).toMatchObject({ from: "2027-01-01", to: "2027-01-03", counts: [2, 0, 4], hidden: [], shelf: [] });
-    await vera.patch(`/books/${id}/reading`, { rating: 9, feel: "sleepless", guess: "fooled", line: "Kort och ond." });
+    await vera.patch(`/books/${id}/reading`, { rating: 9, stamps: [{ key: "hooked" }], guess: "fooled", line: "Kort och ond." });
     await vera.patch(`/books/${id}/reading`, { rating: 11 }, 400);
     await vera.patch(`/books/${id}/reading`, { endedOn: "2027-02-01" }, 400);
-    expect(await mine()).toMatchObject({ rating: 9, feel: "sleepless", guess: "fooled", line: "Kort och ond." });
+    expect(await mine()).toMatchObject({ rating: 9, stamps: [{ key: "hooked" }], guess: "fooled", line: "Kort och ond." });
     // Finishing twice changes nothing.
     await vera.post(`/books/${id}/finish`);
     expect(await mine()).toMatchObject({ rating: 9, endedOn: "2027-01-03" });

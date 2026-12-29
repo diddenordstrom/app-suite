@@ -3,6 +3,7 @@ import { and, asc, eq, gt, gte, inArray } from "drizzle-orm";
 import type { Db } from "./db";
 import { attendance, clubs, goalClubs, lists, meetings, memberships, picks, readers } from "./db/schema";
 import { randomToken } from "./http";
+import { leaveLoans } from "./loans";
 import { addMonths, settle } from "./turns";
 import { today, type Reader } from "./viewer";
 
@@ -47,6 +48,7 @@ export function removeMember(db: Db, clubId: number, readerId: number) {
     // What they showed the club is theirs alone again.
     tx.update(lists).set({ see: "me", clubId: null }).where(and(eq(lists.ownerId, readerId), eq(lists.clubId, clubId))).run();
     tx.delete(goalClubs).where(and(eq(goalClubs.readerId, readerId), eq(goalClubs.clubId, clubId))).run();
+    leaveLoans(db, readerId, clubId);
     const left = members.filter((m) => m.id !== readerId);
     if (!left.length) { tx.delete(clubs).where(eq(clubs.id, clubId)).run(); return; }
     if (!left.some((m) => m.host)) {

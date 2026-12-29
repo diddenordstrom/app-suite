@@ -21,6 +21,11 @@ export function MePage() {
       <Shelves />
       <Year />
       <section className="flex flex-col gap-3">
+        <h2 className="heading">{t("loan.title")}</h2>
+        <p>{t("loan.me")}</p>
+        <Link to="/hos-mig" className="pill pill-line">{t("loan.title")}</Link>
+      </section>
+      <section className="flex flex-col gap-3">
         <h2 className="heading">{t("lists.title")}</h2>
         <p>{t("lists.meText")}</p>
         <Link to="/listor" className="pill pill-line">{t("lists.toLists")}</Link>

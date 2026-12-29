@@ -28,8 +28,20 @@ export interface BookBrief {
 }
 
 export type Status = "want" | "reading" | "finished" | "given_up";
-export const FEELS = ["chill", "fooled", "sleepless", "empty", "relieved", "talk"] as const;
-export type Feel = (typeof FEELS)[number];
+/** The app's own stamps, in the order they are offered. */
+export const STAMPS = ["hooked", "cried", "laughed", "fooled", "cosy", "creepy", "heavy", "slow", "lost", "learned", "stays", "okay"] as const;
+/** Those there were before. They stay on the books that have them, and aren't offered any longer. */
+export const OLD_STAMPS = ["chill", "sleepless", "empty", "relieved", "talk"] as const;
+export type StampKey = (typeof STAMPS)[number] | (typeof OLD_STAMPS)[number];
+/** One's own words, and whether they give the end away. */
+export interface OwnStamp { text: string; spoils: boolean }
+export type SetStamp = { key: StampKey } | OwnStamp;
+/** As others get it: without the words when they are held back. */
+export type Stamp = SetStamp | { held: true };
+export const STAMP_MAX = 20;
+export const STAMPS_EACH = 2;
+/** What can be set beside the app's own: the reader's, and those of their friends. */
+export interface StampDrawer { mine: OwnStamp[]; friends: string[] }
 export const GUESSES = ["always", "end", "fooled"] as const;
 export type Guess = (typeof GUESSES)[number];
 
@@ -39,10 +51,12 @@ export interface MyReading {
   startedOn: string | null;
   endedOn: string | null;
   rating: number | null;
-  feel: Feel | null;
+  stamps: SetStamp[];
   guess: Guess | null;
   line: string | null;
   lineSpoils: boolean;
+  longer: string | null;
+  longerSpoils: boolean;
   /** A review from Goodreads. Only ever sent to the reader. */
   note: string | null;
   /** It has been finished before this time. */
@@ -115,12 +129,18 @@ export interface SearchResult {
   found: Found[];
   /** A catalogue didn't answer, so something may be missing. */
   partial: boolean;
+  /** Which of the books that are here somebody has on paper, as far as the reader may see. */
+  loans: { bookId: number; copyId: number }[];
+  /** Somebody shows the reader their paper books, so that "nobody has it" says something. */
+  lends: boolean;
 }
 
 /** A slip in a book. `text` is null while it is held back, and then the reason is that it lies further on or is folded. */
 export interface Slip { id: number; by: Person; mine: boolean; pos: number; folded: boolean; text: string | null; at: number }
 /** What someone thought in the end. `line` is null when there is none, or when it is folded for this reader. */
-export interface Verdict { by: Person; friend: boolean; status: "finished" | "given_up"; rating: number | null; feel: Feel | null; line: string | null; lineHeld: boolean; hearts: number; hearted: boolean; at: number }
+export interface Verdict { by: Person; friend: boolean; status: "finished" | "given_up"; rating: number | null; stamps: Stamp[]; line: string | null; lineHeld: boolean; longer: Longer; hearts: number; hearted: boolean; at: number }
+/** Whether there is a longer text under the line. It is fetched by itself when somebody asks to read it all. */
+export type Longer = "open" | "held" | null;
 /** A review in a paper or a blog. `quote` is null when there is none, or when it is held back. */
 export interface Review { id: number; outlet: string; critic: string | null; rating: number | null; quote: string | null; quoteHeld: boolean; spoils: boolean; url: string; mayEdit: boolean }
 export const OUTLET_MAX = 60;
@@ -138,6 +158,8 @@ export interface BookPage {
   all: Average | null;
   slips: Slip[];
   verdicts: Verdict[];
+  /** What the friends and the reader stamped it with, the most used first, out of how many who have closed it. */
+  stamps: { counts: { stamp: SetStamp; count: number }[]; held: number; of: number };
   readers: { by: Person; pos: number; status: Status }[];
   /** What those outside think: the mean of the reviews that have a rating, and Open Library's readers when they are enough. */
   critics: Average | null;
@@ -150,6 +172,8 @@ export interface BookPage {
   placard: string | null;
   admin: boolean;
   series: InSeries | null;
+  /** On paper, in the clubs that the reader sees. */
+  loans: LoanCard[];
   /** Only the one who added a book, and the admin, may correct its title. */
   mayEdit: boolean;
 }
@@ -176,6 +200,8 @@ export interface ShelfBook { book: BookBrief; status: Status; pos: number; ratin
 
 export const SLIP_MAX = 90;
 export const LINE_MAX = 120;
+/** As long as the longest review that comes along from Goodreads, so that any of them can be shared as it is. */
+export const LONGER_MAX = 20_000;
 
 
 export interface FeedItem {
@@ -192,6 +218,7 @@ export interface FeedItem {
   folded: boolean;
   text: string | null;
   held: boolean;
+  longer: Longer;
   /** How far the reader is, for "you are at chapter 6". */
   mine: number;
   rating: number | null;
@@ -356,3 +383,41 @@ export interface HeardBook {
   over: boolean;
 }
 export interface Listening { url: string; moves: boolean; shelves: boolean; asks: boolean; checkedAt: number | null; error: "key" | "away" | null; books: HeardBook[] }
+
+/** A line on a loan card. `person` is null for somebody the reader doesn't get to know about, or who is gone. */
+export interface CardLine { person: Person | null; since: string | null; bought: boolean; rating: number | null }
+/** A paper book and its loan card, for somebody who may see it. */
+export interface LoanCard {
+  id: number;
+  book: BookBrief;
+  /** The clubs that see it now, of those the reader is in. None: only its owner and whoever has it. */
+  clubs: string[];
+  /** Everybody who has had it. The last one has it now, unless it was given away. */
+  lines: CardLine[];
+  queue: Person[];
+  /** Whether it is the reader's own, and whether they have it. */
+  own: boolean;
+  here: boolean;
+  /** Whose it is, when that is somebody else. */
+  owner: Person | null;
+  mayQueue: boolean;
+  /** To say that it has come to the reader. */
+  mayTake: boolean;
+  /** Those it can be handed to, for whoever has it. */
+  circle: Person[];
+  /** The line that can be taken back: the last time it changed hands, for the two it was between. */
+  undo: number | null;
+  givenOn: string | null;
+  /** How many of those who have had it have finished it. */
+  read: number;
+  /** A given book: what the club's paper books have done this year. */
+  year: { club: string; copies: number; reads: number } | null;
+  /** Where the reader is in it. */
+  mine: { status: Status; pos: number } | null;
+}
+export interface PaperBooks {
+  /** At the reader's, and the reader's own that are at somebody else's. */
+  here: LoanCard[];
+  away: LoanCard[];
+  clubs: { id: number; name: string; shown: boolean; people: Person[] }[];
+}

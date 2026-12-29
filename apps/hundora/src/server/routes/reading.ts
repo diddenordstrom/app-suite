@@ -2,16 +2,17 @@
 import { Hono, type Context } from "hono";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
 import type { Db } from "../db";
-import { books, pastReadings, progress, READING_STATUS, readings, slips } from "../db/schema";
+import { books, ownStamps, pastReadings, progress, READING_STATUS, readings, slips } from "../db/schema";
 import { yearOf } from "../goals";
 import { hasFinished, maySeeSlip, reached } from "../hold";
 import type { ListeningService } from "../listening";
 import { badRequest, conflict, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
 import { backToLast, days, finish, fullPos, moveTo, openedByFinishing, readAgain, readingOf, save, slipView, stillOpen } from "../reading";
 import { nextPart } from "../series";
+import { drawerFor, keepStamps, readStamps } from "../stamps";
 import { me, today, toPerson, type AppEnv } from "../viewer";
 import { briefs } from "../views";
-import { FEELS, GUESSES, LINE_MAX, SLIP_MAX, type Ending, type ShelfBook } from "../../shared/api";
+import { GUESSES, LINE_MAX, LONGER_MAX, SLIP_MAX, type Ending, type ShelfBook } from "../../shared/api";
 import { bookOf } from "./books";
 
 /** A slip can be unfolded while it is being laid. After that it is shut, for its writer too. */
@@ -106,10 +107,13 @@ export function readingRoutes(db: Db, listening: ListeningService) {
       change.rating = b.rating === null ? null : int(b.rating, "rating", 1);
       if (change.rating !== null && change.rating > 10) throw badRequest("rating is at most 10");
     }
-    if (b.feel !== undefined) change.feel = b.feel === null ? null : oneOf(b.feel, "feel", FEELS);
+    const set = b.stamps === undefined ? null : readStamps(b.stamps, r.stamps);
+    if (set) change.stamps = set.stamps;
     if (b.guess !== undefined) change.guess = b.guess === null ? null : oneOf(b.guess, "guess", GUESSES);
     if (b.line !== undefined) change.line = optStr(b, "line", LINE_MAX);
     if (b.lineSpoils !== undefined) change.lineSpoils = b.lineSpoils === true;
+    if (b.longer !== undefined) change.longer = optStr(b, "longer", LONGER_MAX);
+    if (b.longerSpoils !== undefined) change.longerSpoils = b.longerSpoils === true;
     if (b.endedOn !== undefined) {
       const day = str(b, "endedOn", 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || day > today()) throw badRequest("endedOn must be a day that has been");
@@ -118,11 +122,18 @@ export function readingRoutes(db: Db, listening: ListeningService) {
       change.endedAt = day === today() ? r.endedAt ?? Date.now() : Date.parse(`${day}T12:00:00Z`);
       if (r.startedOn && r.startedOn > day) change.startedOn = null;
     }
-    save(db, reader.id, book, change);
+    db.transaction(() => { if (set) keepStamps(db, reader.id, set.made); save(db, reader.id, book, change); });
     return c.json({ ok: true });
   });
 
-  /** The review from Goodreads, thrown away. It isn't written here, so it isn't changed here either. */
+  app.get("/stamps", (c) => c.json(drawerFor(db, me(c).id)));
+  /** Out of the drawer. The books that have it keep it. */
+  app.delete("/stamps/:text", (c) => {
+    db.delete(ownStamps).where(and(eq(ownStamps.readerId, me(c).id), eq(ownStamps.text, c.req.param("text")))).run();
+    return c.json({ ok: true });
+  });
+
+  /** The review from Goodreads, thrown away. It isn't written here, so it isn't changed here either: a shared one is `longer`. */
   app.delete("/books/:id/note", (c) => { const { reader, book, r } = mine(c); if (r) save(db, reader.id, book, { note: null, updatedAt: r.updatedAt }); return c.json({ ok: true }); });
 
   app.get("/books/:id/ending", (c) => {

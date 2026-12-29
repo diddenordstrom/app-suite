@@ -12,6 +12,9 @@ import type { BookPage, Club, Ending, GoalPage, Lists } from "../shared/api";
 const TABLES = ["users", "readers", "clubs", "memberships", "books", "readings", "progress", "slips", "lists", "list_books", "goals", "goal_clubs", "club_goals", "series", "series_parts", "picks", "reviews"]
   .map((name) => `select * from ${name} order by 1, 2, 3`);
 
+/** The one stamp a book had is the first of two now, in a column of its own. */
+const asNow = (rows: object[]) => rows.map((r) => { if (!("feel" in r)) return r; const { feel, ...rest } = r as { feel: string | null }; return { ...rest, stamps: JSON.stringify(feel ? [{ key: feel }] : []) }; });
+
 /** A database as it was after the first `n` migrations, with `sql` in it, and then opened by the app of today. */
 async function upgraded(n: number, sql: string, check: (now: { db: Db; b: Browser; before: (q: string) => unknown[] }) => Promise<void>) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hundora-"));
@@ -70,11 +73,31 @@ it("keeps every row from the version with reviews", () => upgraded(6, `insert in
     const now = db.$client.prepare(q).all() as object[];
     expect(now, q).toHaveLength(before(q).length);
     // Everything that was there is there, with what is new beside it.
-    expect(now, q).toMatchObject(before(q) as object[]);
+    expect(now, q).toMatchObject(asNow(before(q) as object[]));
   }
   expect((db.$client.prepare("select nth from progress").all())).toEqual([{ nth: 1 }, { nth: 1 }, { nth: 1 }]);
   expect(await b.get<BookPage>("/books/1")).toMatchObject({ mine: { rating: 8, line: "Kort och ond.", again: false, earlier: [] }, slips: [{ text: "vikt" }, { text: "hej" }], series: { name: "Serien" }, world: { count: 214 }, reviews: [{ quote: "Obehaglig." }, { quote: "Slutet!" }] });
   expect(await b.get<Ending>("/books/1/ending")).toMatchObject({ from: "2026-11-01", hidden: [{ text: "vikt" }] });
   await b.post("/books/1/again");
   expect((await b.get<BookPage>("/books/1")).mine).toMatchObject({ status: "reading", pos: 0, rating: 8, earlier: [{ endedOn: "2026-12-01", rating: 8 }] });
+}));
+
+it("keeps every stamp, text and heart from the version with Audiobookshelf", () => upgraded(12, `insert into users values (1, 'dev-user', null, 'Dev', 1);
+  insert into readers (id, name, token, user_id, created_at) values (1, 'Dev', 't', 1, 1), (2, 'Vera', 'u', null, 1);
+  insert into clubs values (1, 'Torsdagsklubben', 'kod', '2026-12', 1);
+  insert into memberships values (1, 1, 1, 0, 1), (1, 2, 0, 1, 2);
+  insert into books (id, key, title, author, source, created_at) values ${[1, 2, 3, 4, 5, 6, 7].map((i) => `(${i}, 'k${i}', 'Bok ${i}', 'A', 'manual', 1)`).join(", ")};
+  insert into readings (reader_id, book_id, status, nth, pos, ended_on, rating, feel, guess, line, line_spoils, note, ended_at, updated_at) values
+    ${["chill", "fooled", "sleepless", "empty", "relieved", "talk"].map((f, i) => `(2, ${i + 1}, 'finished', 1, 100, '2026-12-0${i + 1}', ${i + 1}, '${f}', 'end', 'Rad ${i}', ${i % 2}, 'Från Goodreads ${i}', ${i + 1}, 1)`).join(", ")},
+    (2, 7, 'reading', 2, 30, null, null, null, null, null, 0, null, null, 1), (1, 1, 'given_up', 1, 10, '2026-12-09', null, 'empty', null, null, 0, null, 9, 1);
+  insert into past_readings (reader_id, book_id, nth, status, rating) values (2, 7, 1, 'finished', 8);
+  insert into hearts values (2, 1, 1); insert into favourites values (2, 1, 3);`, async ({ db, b, before }) => {
+  for (const q of TABLES) expect(db.$client.prepare(q).all(), q).toMatchObject(asNow(before(q) as object[]));
+  for (const table of ["hearts", "past_readings", "favourites"]) expect(db.$client.prepare(`select * from ${table}`).all(), table).toHaveLength(1);
+  expect(db.$client.prepare("select stamps from readings where reader_id = 2 order by book_id").pluck().all()).toEqual(["chill", "fooled", "sleepless", "empty", "relieved", "talk"].map((key) => JSON.stringify([{ key }])).concat("[]"));
+  const page = await b.get<BookPage>("/books/1");
+  expect(page).toMatchObject({ mine: { stamps: [{ key: "empty" }], longer: null }, loans: [], stamps: { of: 2 } });
+  expect(page.verdicts).toMatchObject([{ stamps: [{ key: "empty" }] }, { by: { name: "Vera" }, line: "Rad 0", stamps: [{ key: "chill" }], longer: null, hearts: 1, hearted: true }]);
+  // What came from Goodreads is still only its reader's.
+  expect(JSON.stringify(page)).not.toContain("Goodreads");
 }));

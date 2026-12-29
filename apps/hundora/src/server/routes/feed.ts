@@ -9,8 +9,9 @@ import { heartsFor } from "../hearts";
 import type { ListeningService } from "../listening";
 import { maySeeLine, maySeeSlip, reached, saidStatus } from "../hold";
 import { friendsOf, isInside, me, peopleById, today, voicesOf, type AppEnv, type Reader } from "../viewer";
+import { longerOf, verdictOf } from "../verdicts";
 import { briefs, currentPick, nextMeeting } from "../views";
-import type { Average, Feed, FeedItem, Feel, Home } from "../../shared/api";
+import type { Average, Feed, FeedItem, Home } from "../../shared/api";
 
 const SHOWN = 40;
 type Row = typeof readings.$inferSelect;
@@ -51,16 +52,16 @@ export function feedRoutes(db: Db, listening: ListeningService) {
       ...ends.map((r): FeedItem => {
         const at = reached(mine.get(r.bookId));
         const open = maySeeLine(r, reader.id, at);
-        return { id: `end-${r.readerId}-${r.bookId}-${r.nth}`, by: names.get(r.readerId)!, book: by.get(r.bookId)!, at: r.endedAt!, what: saidStatus(r)!, again: r.status === "finished" && r.nth > 1, pos: null, folded: false, text: open ? r.line : null, held: !open && r.line !== null, mine: at.pos, rating: r.rating, ...liked(r, open) };
+        return { id: `end-${r.readerId}-${r.bookId}-${r.nth}`, by: names.get(r.readerId)!, book: by.get(r.bookId)!, at: r.endedAt!, what: saidStatus(r)!, again: r.status === "finished" && r.nth > 1, pos: null, folded: false, text: open ? r.line : null, held: !open && r.line !== null, longer: longerOf(r, reader.id, at), mine: at.pos, rating: r.rating, ...liked(r, open) };
       }),
       ...before.map((p): FeedItem => ({
         id: `end-${p.readerId}-${p.bookId}-${p.nth}`, by: names.get(p.readerId)!, book: by.get(p.bookId)!, at: p.endedAt!, what: "finished", again: p.nth > 1, pos: null, folded: false,
-        text: null, held: false, mine: reached(mine.get(p.bookId)).pos, rating: null, ...NONE,
+        text: null, held: false, longer: null, mine: reached(mine.get(p.bookId)).pos, rating: null, ...NONE,
       })),
       ...written.map((s): FeedItem => {
         const at = reached(mine.get(s.bookId));
         const open = maySeeSlip(s, reader.id, at);
-        return { id: `slip-${s.id}`, by: names.get(s.readerId)!, book: by.get(s.bookId)!, at: s.createdAt, what: "slip", again: false, pos: s.pos, folded: s.folded, text: open ? s.text : null, held: !open, mine: at.pos, rating: null, ...NONE };
+        return { id: `slip-${s.id}`, by: names.get(s.readerId)!, book: by.get(s.bookId)!, at: s.createdAt, what: "slip", again: false, pos: s.pos, folded: s.folded, text: open ? s.text : null, held: !open, longer: null, mine: at.pos, rating: null, ...NONE };
       }),
     ].sort((a, b) => b.at - a.at).slice(0, SHOWN);
 
@@ -118,7 +119,7 @@ export function feedRoutes(db: Db, listening: ListeningService) {
       }),
       heard: listening.heardBooks(reader.id).slice(0, 3),
       four: fourToday(db, friendsOf(db, reader.id)),
-      verdicts: lines.map((r) => ({ by: names.get(r.readerId)!, friend: true, status: saidStatus(r)!, rating: r.rating, feel: r.feel as Feel | null, line: r.line, lineHeld: false, ...liked(r, true), at: r.endedAt!, book: by.get(r.bookId)! })),
+      verdicts: lines.map((r) => ({ ...verdictOf(r, reader.id, reached(mine.get(r.bookId)), names.get(r.readerId)!, true, liked), book: by.get(r.bookId)! })),
     };
     return c.json(body);
   });

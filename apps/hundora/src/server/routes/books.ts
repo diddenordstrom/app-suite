@@ -7,15 +7,18 @@ import { books, covers, hearts, readings } from "../db/schema";
 import { heartsFor } from "../hearts";
 import { maySeeLine, reached, saidStatus } from "../hold";
 import type { ListeningService } from "../listening";
+import { loansOf } from "../loans";
 import { ApiError, badRequest, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
 import { earlier, readingOf, setChapters, slipsIn, slipView } from "../reading";
 import { reviewsOf, worldRating } from "../reviews";
 import { fillIn, findSeries, inSeries } from "../series";
+import { countStamps } from "../stamps";
+import { longerOf, saysSomething, verdictOf } from "../verdicts";
 import { friendsOf, isInside, me, peopleById, voicesOf, type AppEnv } from "../viewer";
 import { briefs } from "../views";
 import { bookKey, words } from "../../shared/bookkey";
 import { PLACARD_MAX, WORLD_MIN } from "../../shared/api";
-import type { Average, BookPage, Feel, Guess, SearchResult } from "../../shared/api";
+import type { Average, BookPage, Guess, SearchResult } from "../../shared/api";
 
 export const CHAPTERS_MAX = 400;
 
@@ -38,7 +41,7 @@ export function bookRoutes(db: Db, catalogue: Catalogue, listening: ListeningSer
     mayAsk(c);
     const q = (c.req.query("q") ?? "").slice(0, 100);
     const asked = words(q);
-    if (!asked.length) return c.json({ books: [], found: [], partial: false } satisfies SearchResult);
+    if (!asked.length) return c.json({ books: [], found: [], partial: false, loans: [], lends: false } satisfies SearchResult);
     const all = db.select({ id: books.id, key: books.key, title: books.title, author: books.author }).from(books).all();
     const here = all.filter((b) => { const w = words(`${b.title} ${b.author}`); return asked.every((a) => w.some((x) => x.startsWith(a))); }).slice(0, 12);
     const { found, partial } = await catalogue.search(q);
@@ -47,7 +50,8 @@ export function bookRoutes(db: Db, catalogue: Catalogue, listening: ListeningSer
     const keys = new Map(all.map((b) => [b.key, b.id]));
     const ids = [...new Set([...here.map((b) => b.id), ...found.flatMap((f) => keys.get(bookKey(f.title, f.author)) ?? [])])];
     const by = briefs(db, ids);
-    return c.json({ books: ids.map((id) => by.get(id)!), found: found.filter((f) => !known.has(bookKey(f.title, f.author))), partial } satisfies SearchResult);
+    const loans = loansOf(db, me(c).id);
+    return c.json({ loans: loans.flatMap((l) => (ids.includes(l.book.id) ? { bookId: l.book.id, copyId: l.id } : [])), lends: loans.some((l) => !l.own), books: ids.map((id) => by.get(id)!), found: found.filter((f) => !known.has(bookKey(f.title, f.author))), partial } satisfies SearchResult);
   });
 
   const image = (c: Context, p: { type: string; data: Buffer }) =>
@@ -131,25 +135,34 @@ export function bookRoutes(db: Db, catalogue: Catalogue, listening: ListeningSer
     const body: BookPage = {
       book: briefs(db, [book.id]).get(book.id)!,
       mine: mine ? {
-        status: mine.status, pos: mine.pos, startedOn: mine.startedOn, endedOn: mine.endedOn, rating: mine.rating, feel: mine.feel as Feel | null,
-        guess: mine.guess as Guess | null, line: mine.line, lineSpoils: mine.lineSpoils, note: mine.note, again: mine.nth > 1,
+        status: mine.status, pos: mine.pos, startedOn: mine.startedOn, endedOn: mine.endedOn, rating: mine.rating, stamps: mine.stamps,
+        guess: mine.guess as Guess | null, line: mine.line, lineSpoils: mine.lineSpoils, longer: mine.longer, longerSpoils: mine.longerSpoils, note: mine.note, again: mine.nth > 1,
         earlier: earlier(db, reader.id, book.id).filter((p) => p.status === "finished").map((p) => ({ endedOn: p.endedOn, rating: p.rating })),
       } : null,
       friends: average(rows.filter(ours).map((r) => r.rating)),
       all: average(rows.map((r) => r.rating)),
       slips: found.map((s) => slipView(s, reader.id, at, people)),
-      verdicts: rows.filter((r) => saidStatus(r) !== null && (r.rating !== null || r.line !== null))
-        .sort((a, b) => Number(ours(b)) - Number(ours(a)) || (b.endedAt ?? 0) - (a.endedAt ?? 0)).slice(0, 30).map((r) => {
-          const open = maySeeLine(r, reader.id, at);
-          return { by: people.get(r.readerId)!, friend: ours(r), status: saidStatus(r)!, rating: r.rating, feel: r.feel as Feel | null, line: open ? r.line : null, lineHeld: !open && r.line !== null, ...liked(r, open), at: r.endedAt ?? 0 };
-        }),
+      verdicts: rows.filter(saysSomething).sort((a, b) => Number(ours(b)) - Number(ours(a)) || (b.endedAt ?? 0) - (a.endedAt ?? 0)).slice(0, 30)
+        .map((r) => verdictOf(r, reader.id, at, people.get(r.readerId)!, ours(r), liked)),
+      stamps: countStamps(rows.filter(ours), reader.id, at),
       readers: rows.filter((r) => r.readerId !== reader.id && friends.has(r.readerId) && r.status !== "want").map((r) => ({ by: people.get(r.readerId)!, pos: r.pos, status: r.status })),
       critics: average(outside.map((r) => r.rating)), reviews: outside, mayReview: inside,
       world: book.worldRating !== null && book.worldCount >= WORLD_MIN ? { rating: book.worldRating, count: book.worldCount } : null,
       heard: listening.heardBook(reader.id, book.id),
+      loans: loansOf(db, reader.id, [book.id]),
       placard: book.placard, series: inSeries(db, book.id), admin: c.get("admin"), mayEdit: book.addedBy === reader.id || c.get("admin"),
     };
     return c.json(body);
+  });
+
+  /** All of what somebody wrote. One that is held back is answered as if there were none, like a heart on such a line. */
+  app.get("/:id/longer/:rid", (c) => {
+    const reader = me(c);
+    const book = bookOf(db, c);
+    const rid = idParam(c, "rid");
+    const r = rid === reader.id || isInside(db, reader, c.get("admin")) ? readingOf(db, rid, book.id) : undefined;
+    if (!r || saidStatus(r) === null || longerOf(r, reader.id, reached(readingOf(db, reader.id, book.id))) !== "open") throw notFound();
+    return c.json({ text: r.longer! });
   });
 
   /** A heart on somebody's line, or taken back. A line the reader may not see can't be liked, and isn't said to be there. */
