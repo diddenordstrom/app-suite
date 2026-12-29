@@ -5,7 +5,8 @@ import { isbnLike } from "@/shared/bookkey";
 import { api, useAction, useQuery } from "../api";
 import { t } from "../i18n";
 import { ErrorLine, Screen } from "../ui/kit";
-import { Cover, DrawnCover } from "../ui/Cover";
+import { Cover, FoundCover } from "../ui/Cover";
+import { HotBooks } from "../ui/hot";
 import { LoanOffer } from "../ui/loans";
 
 /** The question survives going to a book and back. */
@@ -16,7 +17,7 @@ export function SearchPage() {
   return (
     <Screen className="gap-5 px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-8">
       <h1 className="display text-[3.125rem]">{t("search.title")}</h1>
-      <BookSearch loans onPick={(id) => navigate(`/bok/${id}`)} />
+      <BookSearch loans idle={<HotBooks />} onPick={(id) => navigate(`/bok/${id}`)} />
     </Screen>
   );
 }
@@ -27,8 +28,8 @@ function OnPaper({ id }: { id: number }) {
   return data ? <article className="tone-apricot block-tone p-4.5"><LoanOffer card={data} /></article> : null;
 }
 
-/** Finds a book, adds it if it is new, and hands over its number. `loans`: says first who has it on paper. */
-export function BookSearch({ onPick, loans = false }: { onPick: (id: number) => void; loans?: boolean }) {
+/** Finds a book, adds it if it is new, and hands over its number. `loans`: says first who has it on paper. `idle`: shown until something is asked for. */
+export function BookSearch({ onPick, loans = false, idle }: { onPick: (id: number) => void; loans?: boolean; idle?: ReactNode }) {
   const [q, setQ] = useState(memory.q);
   const [result, setResult] = useState(memory.result);
   const [waiting, setWaiting] = useState(false);
@@ -76,10 +77,11 @@ export function BookSearch({ onPick, loans = false }: { onPick: (id: number) => 
           {paper.map((l) => <OnPaper key={l.copyId} id={l.copyId} />)}
           {rest.length > 0 && <Hits title={t("search.here")}>{rest.map((b) => <li key={b.id}><button type="button" onClick={() => onPick(b.id)} className={ROW}><Cover book={b} className="w-14" /><Words {...b} note={nowhere} /></button></li>)}</Hits>}
           {result.found.length > 0 && <Hits title={t("search.found")}>{result.found.map((f) => (
-            <li key={`${f.title}|${f.author}`}><button type="button" disabled={busy} onClick={() => add(f)} className={ROW}><FoundCover found={f} /><Words {...f} note={nowhere} /></button></li>))}</Hits>}
+            <li key={`${f.title}|${f.author}`}><button type="button" disabled={busy} onClick={() => add(f)} className={ROW}><FoundCover found={f} className="w-14" /><Words {...f} note={nowhere} /></button></li>))}</Hits>}
           {result.partial && <p className="text-muted-foreground">{t("search.partial")}</p>}
         </>}
       </div>
+      {!asked && idle}
       {byHand ? <ByHand title={isbnLike(asked) ? "" : asked} busy={busy} onAdd={add} /> : <button type="button" className="quiet self-center" onClick={() => setByHand(true)}>{t("search.byHand")}</button>}
     </>
   );
@@ -90,13 +92,6 @@ export const Hits = ({ title, children }: { title: string; children: ReactNode }
 export const Words = ({ title, author, year, note }: Pick<BookBrief, "title" | "author" | "year"> & { note?: string }) => (
   <span><b className="block text-lg leading-tight tracking-[-0.02em]">{title}</b><span className="text-muted-foreground">{author}{year ? `, ${year}` : ""}</span>{note && <span className="mt-0.5 block text-[0.9375rem]">{note}</span>}</span>
 );
-
-function FoundCover({ found }: { found: Found }) {
-  const [broken, setBroken] = useState(false);
-  const box = "block aspect-[2/3] w-14 rounded-[2px_5px_5px_2px]";
-  if (!found.coverId || broken) return <DrawnCover title={found.title} className={box} />;
-  return <img src={`/api/books/found-cover/${found.coverId}`} alt={t("book.cover", { title: found.title })} loading="lazy" onError={() => setBroken(true)} className={`${box} bg-empty object-cover`} />;
-}
 
 function ByHand({ title: asked, busy, onAdd }: { title: string; busy: boolean; onAdd: (b: { title: string; author: string }) => void }) {
   const [title, setTitle] = useState(asked);

@@ -1,6 +1,6 @@
 ---
 title: Hundöra, a book club for friends
-summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, whether a library has a book in, removing a person, what critics and readers elsewhere think, and what is left out
+summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, whether a library has a book in, removing a person, what critics and readers elsewhere think, the diary and its numbers, what is hot in the world, and what is left out
 type: decision
 status: accepted
 updated: 2026-12-29
@@ -146,6 +146,16 @@ Tried on 2026-12-28 with about 25 Swedish and English titles, old and new:
 - **It is private until shown to a club**, one club at a time. To anybody else the answer is the same as if there were none.
 - **The club's goal is a number of its own**, typed in by somebody in it. It is never added up from or compared with the members' own, and the app's suggestion comes from how many they are. The total counts every member's finished books, which they see from each other anyway, whether they have a goal or not. A test asks for everything a friend can ask for and checks that not one byte changes when somebody sets a private goal, in a club of two.
 
+## The numbers and the diary
+
+At the top of one's own page: books this year out of all there are ("12/42"), and the way to the diary, *Vill läsa*, the lists and the hearts.
+
+- **The numbers count books, the diary counts times.** A book read twice is one of the 42 and two lines in the diary. The year's shelf still counts every time, so it can hold more than the first number.
+- **A time without a day** (Goodreads often lacks it) is in the total and last in the diary, but in no year.
+- **A book that was put down isn't counted**, and nothing says so, as on the year's shelf.
+- **All of it is only for its reader**, as the diary has the earlier ratings. Friends still see finished books in the talk.
+- **Hearts are how many, never from whom**, as on the lines themselves.
+
 ## Reading a book again
 
 - **One row for a reader and a book, and the times before beside it.** `readings` still has where they are now and the one rating and one line they have; `past_readings` has each earlier time with its days and what the rating was. So nothing that asks "what do they think" had to change, and no old row had to be moved. `nth` says which time it is. There is no average of one's own ratings.
@@ -261,6 +271,26 @@ Sources tried on 2026-12-29 with 16 Swedish and English titles:
 - **A rating is turned into bookmarks** by whoever adds it, since papers use different scales. Many give none, and then the review isn't in the mean.
 - **Only the work's number is sent to Open Library**, at most once a week for each book.
 
+## Hot in the world
+
+What people outside are reading just now, on the front page and on the search page until something is typed. Sources looked at on 2026-12-29:
+
+| | What it has | Used |
+| --- | --- | --- |
+| Open Library's trending lists | Open, no key: a hundred works for the day, week, month and year | Yes |
+| New York Times' bestsellers | An API that needs a key. American sales. Its terms weren't read | Not yet |
+| Hardcover | An API that needs a key | Not yet |
+| Swedish sales lists | Found only as reports in PDF, by quarter and year | No |
+| Goodreads | Its terms forbid automatic collection | No |
+
+- **Only what stands higher this week than over the year.** The raw lists are topped by the same few self-help books all year round. All of it is in [catalogue.ts](../../apps/hundora/src/server/catalogue.ts).
+- **The Swedish edition, else the English, else not at all.** The work's own title can be in any language, or a remark somebody left there. That takes two searches, one for each language.
+- **One book for each author**, or one film fills the row with a whole series.
+- **It is the readers of Open Library**, not the world's sales, and the page says so. They are mostly English-speaking, and there is little that is Swedish.
+- **Asked for at start and then twice a day at most**, for everybody together (the answer took some ten seconds). What was there last stays if there is no answer; with none at all the row isn't shown. Nothing about any reader is sent.
+- **A book is added when somebody opens it**, as from a search.
+- **The demo doesn't have it**, as it calls nobody.
+
 ## Made by hand
 
 Turning the last page, putting the book on the shelf, handing a paper book over, laying a slip and ordering a ranked list or the four are done by dragging. Each can also be done with a button and with the keyboard, and without motion for those who have asked for that. The book is saved when it is shut; every step after that saves by itself and can be skipped. Putting a book down is as short as finishing one.
@@ -287,4 +317,5 @@ Notifications, envelopes to those who come after, dictation, new releases, and a
 - Paper books: there is no page with all that a club has; they are found by searching and on the book's page.
 - The link by ISBN has been opened at one library only. Other systems' are as the database has them.
 - About one public library in twelve says what is in. For the others there is only the link.
+- Hot in the world has hardly any Swedish books. No open source for those was found.
 - Not listed in the portfolio.

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { SuiteLink, ThemePicker, SegmentedControl } from "@homelab/ui";
-import type { GoalPage, Profile, ShelfBook } from "@/shared/api";
+import type { GoalPage, Numbers, Profile, ShelfBook } from "@/shared/api";
 import { api, forgetAll, refresh, useAction, useQuery } from "../api";
 import { useMe } from "../me";
 import { lang, LANGS, setLang, t, tn } from "../i18n";
@@ -10,6 +10,7 @@ import { Ask, Bookmarks, ErrorLine, Face, Screen } from "../ui/kit";
 import { Cover } from "../ui/Cover";
 import { useMyLibrary } from "../ui/library";
 import { FourCovers } from "./People";
+import { Count } from "./Diary";
 
 export function MePage() {
   const data = useMe().data!;
@@ -18,6 +19,12 @@ export function MePage() {
   return (
     <Screen className="gap-8 px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-8">
       <h1 className="display flex items-end gap-3 text-[3.125rem]"><Face person={me} size={52} />{me.name}</h1>
+      <Mine />
+      <section className="flex flex-col gap-3">
+        <h2 className="heading">{t("me.clubs")}</h2>
+        {data.clubs.map((c) => <Link key={c.id} to={`/klubb/${c.id}`} className="pill pill-line">{c.name}</Link>)}
+        {data.mayStartClub ? <Link to="/ny-klubb" className="quiet">{t("club.new")}</Link> : <p>{t("welcome.outside")}</p>}
+      </section>
       <Four id={me.id} />
       <Shelves />
       <Year />
@@ -27,16 +34,6 @@ export function MePage() {
         <Link to="/hos-mig" className="pill pill-line">{t("loan.title")}</Link>
       </section>
       <Library />
-      <section className="flex flex-col gap-3">
-        <h2 className="heading">{t("lists.title")}</h2>
-        <p>{t("lists.meText")}</p>
-        <Link to="/listor" className="pill pill-line">{t("lists.toLists")}</Link>
-      </section>
-      <section className="flex flex-col gap-3">
-        <h2 className="heading">{t("me.clubs")}</h2>
-        {data.clubs.map((c) => <Link key={c.id} to={`/klubb/${c.id}`} className="pill pill-line">{c.name}</Link>)}
-        {data.mayStartClub ? <Link to="/ny-klubb" className="quiet">{t("club.new")}</Link> : <p>{t("welcome.outside")}</p>}
-      </section>
       {data.admin && <section className="flex flex-col gap-3">
         <h2 className="heading">{t("people.title")}</h2>
         <p>{t("people.me")}</p>
@@ -75,6 +72,19 @@ export function MePage() {
         <SuiteLink />
       </section>
     </Screen>
+  );
+}
+
+/** The numbers, and the way to what they count. */
+function Mine() {
+  const { data } = useQuery<Numbers>("/numbers");
+  if (!data) return null;
+  const rows = [["/dagbok", "diary.title", data.times], ["/listor/want", "me.want", data.want], ["/listor", "lists.title", data.lists], ["/hjartan", "liked.title", data.hearts]] as const;
+  return (
+    <section className="tone-green block-tone flex flex-col gap-4 px-5 pt-5.5 pb-2">
+      <Count of={data} />
+      <ul>{rows.map(([to, title, n]) => <li key={to} className="border-t-2 border-mint/40"><Link to={to} className="flex min-h-13 items-center justify-between gap-3 text-lg font-bold"><span>{t(title)}</span><span>{n}</span></Link></li>)}</ul>
+    </section>
   );
 }
 

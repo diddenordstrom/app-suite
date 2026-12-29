@@ -8,6 +8,7 @@ import { Cover } from "../ui/Cover";
 import { spines, titleSize } from "../ui/cover";
 import { placeText, VerdictCard } from "./Book";
 import { FourCovers } from "./People";
+import { HotBooks } from "../ui/hot";
 
 export function HomePage() {
   const me = useMe().data!;
@@ -35,6 +36,8 @@ export function HomePage() {
           <li key={book.id}><Link to={`/bok/${book.id}`} className="block"><Cover book={book} className="w-full" /><p className="mt-2 mb-1.5 leading-tight font-bold">{book.title}</p>{rating !== null ? <Bookmarks rating={rating} /> : <span className="text-[0.9375rem] text-muted-foreground">{tn("home.friends", readers)}</span>}</Link></li>))}
         </ul>
       </section>}
+
+      <div className="px-5 pt-8 empty:hidden"><HotBooks /></div>
 
       {data.verdicts.length > 0 && <section className="px-5 pt-8">
         <h2 className="heading">{t("home.think")}</h2>

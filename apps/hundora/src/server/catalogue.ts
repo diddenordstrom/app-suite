@@ -30,6 +30,30 @@ const inOrder = (parts: FoundPart[]) => {
   return parts.sort((a, b) => a.num - b.num).filter((p) => !seen.has(p.num) && seen.add(p.num)).slice(0, PARTS_MAX);
 };
 
+/** So many are shown, of so many that are looked up. */
+const HOT = 18;
+const HOT_ASKED = 40;
+/**
+ * The week's works that stand higher now than over the year. The same few self-help books top every list Open Library
+ * has, all year round, and are no news.
+ */
+export function climbing(week: string[], year: string[]): string[] {
+  return week.filter((key, i) => { const then = year.indexOf(key); return then < 0 || then > i; });
+}
+/** In Swedish when there is such an edition, else in English, else not at all: the work's own title can be in any language, or a remark. One for each author, or a film brings a whole series. */
+export function hotBooks(keys: string[], swedish: OpenDoc[], english: OpenDoc[]): Found[] {
+  const authors = new Set<string>();
+  return keys.flatMap((key) => {
+    const [sv, en] = [swedish, english].map((docs, i) => fromOpenLibrary(docs.filter((d) => d.key === key)).find((h) => h.language === (i ? "eng" : "swe")));
+    const hit = sv ?? en;
+    // Several books in one: "Twisted Love / Twisted Games".
+    if (!hit || (swedish.find((d) => d.key === key)?.title ?? "").includes(" / ") || authors.has(hit.author)) return [];
+    authors.add(hit.author);
+    const title = hit.title.replace(/\s+(?:collector|deluxe|special|standard)\S*\s+edition$/i, "");
+    return [found({ ...hit, title: title.charAt(0).toUpperCase() + title.slice(1) })];
+  }).slice(0, HOT);
+}
+
 interface SeriesDoc extends OpenDoc { series_key?: string[]; series_name?: string[]; series_position?: string[] }
 export function openLibrarySeries(docs: SeriesDoc[], key: string, name: string, swedish: boolean): FoundSeries | null {
   const parts = inOrder(docs.flatMap((d) => {
@@ -144,8 +168,8 @@ export function merge(hits: Hit[], q: string): Found[] {
 }
 
 export function createCatalogue(get: Fetch = fetch) {
-  const json = async (url: string) => {
-    const r = await get(url, { headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT) });
+  const json = async (url: string, wait = TIMEOUT) => {
+    const r = await get(url, { headers: HEADERS, signal: AbortSignal.timeout(wait) });
     if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`);
     return (await r.json()) as unknown;
   };
@@ -260,8 +284,19 @@ export function createCatalogue(get: Fetch = fetch) {
     return s?.average && s.count ? { rating: s.average * 2, count: s.count } : null;
   }
 
-  return { search, cover, coverFor, coversOf, seriesOf, blurbOf, ratingOf };
+  /** What Open Library's readers all over the world look up, borrow and put on their lists this week, more than they usually do. */
+  async function trending(): Promise<Found[]> {
+    const list = async (span: "weekly" | "yearly") => ((await json(`https://openlibrary.org/trending/${span}.json?limit=100&fields=key`, 20_000)) as { works?: { key?: string }[] }).works?.flatMap((w) => (w.key && /^\/works\/OL\d+W$/.test(w.key) ? [w.key] : [])) ?? [];
+    const [week, year] = await Promise.all([list("weekly"), list("yearly")]);
+    const keys = climbing(week, year).slice(0, HOT_ASKED);
+    if (!keys.length) throw new Error("nothing");
+    const fields = "key,title,author_name,first_publish_year,cover_i,language,edition_count,editions,editions.key,editions.title,editions.language,editions.cover_i";
+    const inLanguage = async (lang: "sv" | "en") => ((await json(`https://openlibrary.org/search.json?limit=${keys.length}&lang=${lang}&fields=${fields}&q=${encodeURIComponent(`key:(${keys.map((k) => `"${k}"`).join(" OR ")})`)}`, 20_000)) as { docs?: OpenDoc[] }).docs ?? [];
+    return hotBooks(keys, ...(await Promise.all([inLanguage("sv"), inLanguage("en")])));
+  }
+
+  return { search, cover, coverFor, coversOf, seriesOf, blurbOf, ratingOf, trending };
 }
 export type Catalogue = ReturnType<typeof createCatalogue>;
 /** For the demo: it calls nobody. */
-export const noCatalogue: Catalogue = { search: async () => ({ found: [], partial: false }), cover: async () => null, coverFor: async () => null, coversOf: async () => [], seriesOf: async () => null, blurbOf: async () => "", ratingOf: async () => null };
+export const noCatalogue: Catalogue = { search: async () => ({ found: [], partial: false }), cover: async () => null, coverFor: async () => null, coversOf: async () => [], seriesOf: async () => null, blurbOf: async () => "", ratingOf: async () => null, trending: async () => [] };

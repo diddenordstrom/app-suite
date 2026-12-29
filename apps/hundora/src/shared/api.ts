@@ -324,6 +324,17 @@ export interface GoalPage {
 export const GOAL_MAX = 365;
 export const CLUB_GOAL_MAX = 5000;
 
+/** Finished books: this year, and in all. A book that was read twice is one book; `times` counts both. */
+export interface Counted { year: number; thisYear: number; total: number }
+/** What is on one's own page. Only ever sent to the reader. */
+export interface Numbers extends Counted { times: number; want: number; lists: number; hearts: number }
+/** Every time a book was finished, the latest first. `endedOn` is null when nobody knows the day. Only ever sent to the reader. */
+export interface Diary extends Counted { times: { book: BookBrief; nth: number; endedOn: string | null; rating: number | null }[] }
+/** A line of one's own that somebody likes. */
+export interface Liked { book: BookBrief; line: string; hearts: number }
+/** A book the world reads just now. `here`: when somebody has added it. */
+export interface Hot { found: Found; here: BookBrief | null }
+
 export interface InSeries { id: number; name: string; num: number; total: number }
 export interface SeriesPart {
   num: number;

@@ -8,11 +8,16 @@ import { loadConfig } from "./config";
 import { createDb } from "./db";
 import { openDemo } from "./demo";
 import { createListening } from "./listening";
+import { createTrending } from "./trending";
 
 const config = loadConfig();
 const db = createDb(config.databasePath);
 const listening = createListening(db, config);
-const api = createApp(db, config, createCatalogue(), listening);
+const catalogue = createCatalogue();
+const trending = createTrending(catalogue);
+const api = createApp(db, config, catalogue, listening, undefined, trending);
+// Asked for before anybody looks, so that the front page doesn't grow under their thumb.
+void trending();
 startTicker(listening.syncAll, 10 * 60_000);
 
 const app = new Hono();

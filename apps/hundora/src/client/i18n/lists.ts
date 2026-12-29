@@ -24,8 +24,6 @@ export const en = {
   "lists.noneMine": "No lists of your own yet. A list can be anything: books with bad lifts, or what to give your dad.",
   "lists.noneClub": "You aren't in a club right now.",
   "lists.noneAll": "Nobody has shown a list to everyone yet.",
-  "lists.toLists": "To your lists",
-  "lists.meText": "What you want to read, the club's suggestions and your own top lists.",
 
   "list.yours": "Your list.",
   "list.yoursRanked": "Your top list.",
@@ -111,8 +109,6 @@ export const sv: Record<keyof typeof en, string> = {
   "lists.noneMine": "Inga egna listor än. En lista kan vara vad som helst: böcker med dåliga hissar, eller vad pappa ska få.",
   "lists.noneClub": "Du är inte med i någon klubb just nu.",
   "lists.noneAll": "Ingen har visat en lista för alla än.",
-  "lists.toLists": "Till dina listor",
-  "lists.meText": "Det du vill läsa, klubbens förslag och dina egna topplistor.",
 
   "list.yours": "Din lista.",
   "list.yoursRanked": "Din topplista.",

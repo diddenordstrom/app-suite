@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { cn } from "@homelab/ui";
-import type { BookBrief } from "@/shared/api";
+import type { BookBrief, Found } from "@/shared/api";
 import { t } from "../i18n";
 import { drawing, wrapTitle } from "./cover";
 
@@ -22,4 +23,12 @@ export function DrawnCover({ title, className, onGreen }: { title: string; class
       </g>
     </svg>
   );
+}
+
+/** A book from a catalogue that isn't added yet. Its cover comes by way of the server. */
+export function FoundCover({ found, className }: { found: Pick<Found, "title" | "coverId">; className?: string }) {
+  const [broken, setBroken] = useState(false);
+  const box = cn("block aspect-[2/3] rounded-[2px_5px_5px_2px]", className);
+  if (!found.coverId || broken) return <DrawnCover title={found.title} className={box} />;
+  return <img src={`/api/books/found-cover/${found.coverId}`} alt={t("book.cover", { title: found.title })} loading="lazy" onError={() => setBroken(true)} className={cn(box, "bg-empty object-cover")} />;
 }
