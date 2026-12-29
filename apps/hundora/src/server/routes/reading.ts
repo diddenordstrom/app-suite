@@ -1,13 +1,13 @@
 /** What a reader does with a book: moves on in it, writes slips, closes it, puts it on the shelf. */
 import { Hono, type Context } from "hono";
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import type { Db } from "../db";
 import { books, ownStamps, pastReadings, progress, READING_STATUS, readings, slips } from "../db/schema";
 import { yearOf } from "../goals";
 import { hasFinished, maySeeSlip, reached } from "../hold";
 import type { ListeningService } from "../listening";
-import { badRequest, conflict, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
-import { backToLast, days, finish, fullPos, moveTo, openedByFinishing, readAgain, readingOf, save, slipView, stillOpen } from "../reading";
+import { badRequest, conflict, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str, type Body } from "../http";
+import { backToLast, days, finish, foldAt, fullPos, moveTo, onPage, openedByFinishing, readAgain, readingOf, save, slipView, stillOpen } from "../reading";
 import { nextPart } from "../series";
 import { drawerFor, keepStamps, readStamps } from "../stamps";
 import { me, today, toPerson, type AppEnv } from "../viewer";
@@ -17,6 +17,12 @@ import { bookOf } from "./books";
 
 /** A slip can be unfolded while it is being laid. After that it is shut, for its writer too. */
 const UNFOLD_MS = 15 * 60_000;
+
+export function readPage(b: Body): { page: number; pages?: number } {
+  const pages = b.pages == null ? undefined : int(b.pages, "pages", 1);
+  if (pages !== undefined && pages > PAGES_MAX) throw badRequest(`pages is at most ${PAGES_MAX}`);
+  return { page: int(b.page, "page", 0), pages };
+}
 
 export function readingRoutes(db: Db, listening: ListeningService) {
   const app = new Hono<AppEnv>();
@@ -60,8 +66,17 @@ export function readingRoutes(db: Db, listening: ListeningService) {
     const pos = int((await readBody(c)).pos, "pos");
     if (pos > fullPos(book)) throw badRequest("past the end");
     if (r?.status === "reading" && pos < r.pos) listening.letGo(reader.id, book.id);
-    moveTo(db, reader.id, book, pos);
+    moveTo(db, reader.id, book, pos, { page: null, byPage: false });
     return c.json({ ok: true });
+  });
+
+  /** A dog-ear on a page, for a book without chapters to go by or for whoever would rather. */
+  app.post("/books/:id/page", async (c) => {
+    const { reader, book, r } = mine(c);
+    const at = readPage(await readBody(c));
+    const { pos } = db.transaction(() => foldAt(db, reader.id, book, at.page, at.pages));
+    if (r?.status === "reading" && pos < r.pos) listening.letGo(reader.id, book.id);
+    return c.json({ pos, over: pos >= fullPos(book) });
   });
 
   app.post("/books/:id/slips", async (c) => {
@@ -168,7 +183,8 @@ export function readingRoutes(db: Db, listening: ListeningService) {
   app.get("/shelf", (c) => {
     const rows = db.select().from(readings).where(eq(readings.readerId, me(c).id)).orderBy(desc(readings.endedOn), desc(readings.updatedAt)).all();
     const by = briefs(db, rows.map((r) => r.bookId));
-    return c.json(rows.map((r): ShelfBook => ({ book: by.get(r.bookId)!, status: r.status, pos: r.pos, rating: r.rating, line: r.line, endedOn: r.endedOn })));
+    const whole = new Map(rows.length ? db.select().from(books).where(inArray(books.id, rows.map((r) => r.bookId))).all().map((b) => [b.id, b]) : []);
+    return c.json(rows.map((r): ShelfBook => ({ onPage: onPage(r, whole.get(r.bookId)!), book: by.get(r.bookId)!, status: r.status, pos: r.pos, rating: r.rating, line: r.line, endedOn: r.endedOn })));
   });
 
   return app;

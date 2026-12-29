@@ -10,7 +10,7 @@ import { maySeeLine, reached, saidStatus } from "../hold";
 import type { ListeningService } from "../listening";
 import { loansOf } from "../loans";
 import { ApiError, badRequest, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
-import { earlier, readingOf, setChapters, slipsIn, slipView } from "../reading";
+import { earlier, pageOf, readingOf, setChapters, slipsIn, slipView } from "../reading";
 import { reviewsOf, worldRating } from "../reviews";
 import { backOpen, fillIn, findSeries, inSeries, openSeries, seriesPage } from "../series";
 import { savedCover, savedFor, saveFound } from "../saved";
@@ -147,7 +147,7 @@ export function bookRoutes(db: Db, catalogue: Catalogue, listening: ListeningSer
       book: briefs(db, [book.id]).get(book.id)!,
       mine: mine ? {
         status: mine.status, pos: mine.pos, startedOn: mine.startedOn, endedOn: mine.endedOn, rating: mine.rating, stamps: mine.stamps,
-        guess: mine.guess as Guess | null, line: mine.line, lineSpoils: mine.lineSpoils, longer: mine.longer, longerSpoils: mine.longerSpoils, note: mine.note, pages: mine.pages, again: mine.nth > 1,
+        guess: mine.guess as Guess | null, line: mine.line, lineSpoils: mine.lineSpoils, longer: mine.longer, longerSpoils: mine.longerSpoils, note: mine.note, pages: mine.pages, page: pageOf(mine, book), byPage: mine.byPage, again: mine.nth > 1,
         earlier: earlier(db, reader.id, book.id).filter((p) => p.status === "finished").map((p) => ({ endedOn: p.endedOn, rating: p.rating })),
       } : null,
       friends: average(rows.filter(ours).map((r) => r.rating)),

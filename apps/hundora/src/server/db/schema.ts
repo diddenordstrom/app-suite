@@ -131,6 +131,9 @@ export const readings = sqliteTable("readings", {
   nth: integer("nth").notNull().default(1),
   /** How far: finished chapters when the book has a number of chapters, else percent. */
   pos: integer("pos").notNull().default(0),
+  /** The page with the dog-ear, for a book that is followed by its pages. `pos` goes with it, and is what opens slips. Null once it has been moved in another way. */
+  page: integer("page"),
+  byPage: integer("by_page", { mode: "boolean" }).notNull().default(false),
   /** `pos` just before the book was finished: what was held back until then. */
   posBefore: integer("pos_before"),
   startedOn: text("started_on"),
@@ -343,6 +346,45 @@ export const heard = sqliteTable("heard", {
   /** When that server last heard of it. */
   at: integer("at").notNull(),
 }, (t) => [primaryKey({ columns: [t.readerId, t.itemId] }), index("heard_book").on(t.readerId, t.bookId)]);
+
+/** How long somebody wants to read in a day, and on which days (0 is Monday). Only they know. */
+export const dayGoals = sqliteTable("day_goals", {
+  readerId: integer("reader_id").primaryKey().references(() => readers.id, { onDelete: "cascade" }),
+  minutes: integer("minutes").notNull(),
+  days: text("days", { mode: "json" }).$type<number[]>().notNull(),
+  /** Count what they listen to as well. */
+  listens: integer("listens", { mode: "boolean" }).notNull().default(true),
+});
+
+/** A time with a book, taken with the clock. One that isn't over has no end, and is running when it has a `runningSince`. */
+export const sittings = sqliteTable("sittings", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  bookId: integer("book_id").references(() => books.id, { onDelete: "set null" }),
+  /** The day it began, also when it goes on past midnight. */
+  day: text("day").notNull(),
+  startedAt: integer("started_at").notNull(),
+  runningSince: integer("running_since"),
+  /** Up to the last pause. */
+  seconds: integer("seconds").notNull().default(0),
+  endedAt: integer("ended_at"),
+  /** Where the reader was when it ended, to be taken back, and how many pages it was. */
+  posBefore: integer("pos_before"),
+  pageBefore: integer("page_before"),
+  pageAfter: integer("page_after"),
+}, (t) => [index("sittings_reader").on(t.readerId, t.day)]);
+
+/** What somebody has listened to on their Audiobookshelf, one row for each time there. Only for them. */
+export const listened = sqliteTable("listened", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  sessionId: text("session_id").notNull(),
+  /** Null when the book isn't here. */
+  bookId: integer("book_id").references(() => books.id, { onDelete: "set null" }),
+  day: text("day").notNull(),
+  startedAt: integer("started_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+  seconds: integer("seconds").notNull(),
+}, (t) => [primaryKey({ columns: [t.readerId, t.sessionId] })]);
 
 /** A paper book, with its loan card (loans.ts). Whoever put it in, or it was left to, decides which clubs see it. */
 export const copies = sqliteTable("copies", {

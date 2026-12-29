@@ -27,6 +27,7 @@ import { passkeyRoutes } from "./routes/passkeys";
 import { peopleRoutes } from "./routes/people";
 import { reviewRoutes } from "./routes/reviews";
 import { seriesRoutes } from "./routes/series";
+import { todayRoutes } from "./routes/today";
 import { readingRoutes } from "./routes/reading";
 
 /** A demo calls no catalogue and no library: it finds the books it came with, and has a library of its own. */
@@ -57,6 +58,7 @@ export function createApp(db: Db, config: Config, catalogue: Catalogue = config.
   api.route("/books", bookRoutes(db, catalogue, listening));
   api.route("/", reviewRoutes(db));
   api.route("/", readingRoutes(db, listening));
+  api.route("/", todayRoutes(db, listening));
   api.route("/", loanRoutes(db));
   api.route("/", libraryRoutes(db, libraries));
   api.route("/", peopleRoutes(db));

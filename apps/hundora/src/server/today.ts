@@ -1,0 +1,186 @@
+/**
+ * Reading by the clock: a goal for the day, times with a book, and days in a row. All of it is only for the reader.
+ *
+ * A day counts as read when there is a minute on the clock, a minute listened, or the bookmark was moved. The goal only
+ * gives the day another colour, and days off don't break the row.
+ */
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import type { Db } from "./db";
+import { books, dayGoals, listened, progress, readings, sittings } from "./db/schema";
+import { badRequest, conflict, notFound } from "./http";
+import { foldAt, fullPos, moveTo, note, pageOf, pagesIn, readingOf, save } from "./reading";
+import { today } from "./viewer";
+import { briefs } from "./views";
+import type { DayGoal, DayMark, Habit, Place, Today } from "../shared/api";
+
+type Sitting = typeof sittings.$inferSelect;
+const HOUR = 3600_000;
+/** Nobody has sat for so long with a book without a pause. Or they have, and say so. */
+const LONG = 3 * HOUR;
+const UNDO = 15 * 60_000;
+const DAY = 86_400_000;
+
+const utc = (day: string) => Date.parse(`${day}T00:00:00Z`);
+export const shift = (day: string, by: number) => new Date(utc(day) + by * DAY).toISOString().slice(0, 10);
+/** 0 is Monday. */
+export const weekdayOf = (day: string) => (new Date(utc(day)).getUTCDay() + 6) % 7;
+
+export const goalOf = (db: Db, readerId: number): DayGoal | null => {
+  const g = db.select().from(dayGoals).where(eq(dayGoals.readerId, readerId)).get();
+  return g ? { minutes: g.minutes, days: g.days, listens: g.listens } : null;
+};
+const openOf = (db: Db, readerId: number) => db.select().from(sittings).where(and(eq(sittings.readerId, readerId), isNull(sittings.endedAt))).get();
+/** Up to now, also when the clock is running. */
+const secondsOf = (s: Sitting, now = Date.now()) => s.seconds + (s.runningSince === null ? 0 : Math.max(0, Math.floor((now - s.runningSince) / 1000)));
+
+interface Spell { bookId: number | null; day: string; seconds: number }
+/** Everything with a length: the clock's, and what was listened to but for the part when the clock was running too. */
+function spellsOf(db: Db, readerId: number, listens: boolean): Spell[] {
+  const clock = db.select().from(sittings).where(eq(sittings.readerId, readerId)).all();
+  const heard = listens ? db.select().from(listened).where(eq(listened.readerId, readerId)).all() : [];
+  const now = Date.now();
+  return [
+    ...clock.map((s) => ({ bookId: s.bookId, day: s.day, seconds: secondsOf(s, now) })),
+    ...heard.map((l) => {
+      const both = clock.reduce((n, s) => n + Math.min(secondsOf(s, now), Math.max(0, (Math.min(l.updatedAt, s.endedAt ?? now) - Math.max(l.startedAt, s.startedAt)) / 1000)), 0);
+      return { bookId: l.bookId, day: l.day, seconds: Math.max(0, Math.floor(l.seconds - both)) };
+    }),
+  ];
+}
+const byDay = (spells: Spell[]) => { const m = new Map<string, number>(); for (const s of spells) m.set(s.day, (m.get(s.day) ?? 0) + s.seconds); return m; };
+
+function daysOf(db: Db, readerId: number, goal: DayGoal | null) {
+  const spells = spellsOf(db, readerId, goal?.listens ?? true);
+  const seconds = byDay(spells);
+  const read = new Set([...seconds].filter(([, n]) => n >= 60).map(([day]) => day));
+  for (const p of db.selectDistinct({ day: progress.day }).from(progress).where(eq(progress.readerId, readerId)).all()) read.add(p.day);
+  const off = (day: string) => goal !== null && !goal.days.includes(weekdayOf(day));
+  const mark = (day: string): DayMark => (goal && (seconds.get(day) ?? 0) >= goal.minutes * 60 ? "met" : read.has(day) ? "read" : off(day) ? "off" : "none");
+  return { spells, seconds, read, off, mark };
+}
+
+/** Days in a row up to today, and the longest there has been. Today breaks nothing before it is over. */
+export function rowsOf(read: Set<string>, off: (day: string) => boolean, now: string): { streak: number; longest: Habit["longest"] } {
+  let run = 0;
+  let longest = { days: 0, until: now };
+  const first = [...read].sort()[0];
+  if (first) for (let day = first; day <= now; day = shift(day, 1)) {
+    if (read.has(day)) { run++; if (run >= longest.days) longest = { days: run, until: day }; }
+    else if (day !== now && !off(day)) run = 0;
+  }
+  return { streak: run, longest };
+}
+
+function placeIn(db: Db, readerId: number, bookId: number | null): Place | null {
+  const book = bookId === null ? undefined : db.select().from(books).where(eq(books.id, bookId)).get();
+  if (!book) return null;
+  const r = readingOf(db, readerId, book.id);
+  return { book: briefs(db, [book.id]).get(book.id)!, pos: r?.pos ?? 0, page: r ? pageOf(r, book) : book.pages && 0, pages: pagesIn(r, book), byPage: r?.byPage ?? false };
+}
+
+export function todayOf(db: Db, readerId: number): Today {
+  const now = Date.now();
+  const goal = goalOf(db, readerId);
+  const day = today();
+  const { seconds, read, off, mark } = daysOf(db, readerId, goal);
+  const open = openOf(db, readerId);
+  const last = open ? undefined : db.select().from(sittings).where(and(eq(sittings.readerId, readerId), isNotNull(sittings.endedAt))).orderBy(desc(sittings.endedAt)).get();
+  return {
+    now, goal, streak: rowsOf(read, off, day).streak,
+    seconds: (seconds.get(day) ?? 0) - (open?.day === day ? secondsOf(open, now) : 0),
+    open: open ? { id: open.id, place: placeIn(db, readerId, open.bookId), seconds: open.seconds, since: open.runningSince, startedAt: open.startedAt, long: open.runningSince !== null && now - open.runningSince > LONG } : null,
+    week: Array.from({ length: 7 }, (_, i) => shift(day, i - 6)).map((d) => ({ day: d, mark: mark(d) })),
+    reading: db.select({ id: readings.bookId }).from(readings).where(and(eq(readings.readerId, readerId), eq(readings.status, "reading"))).orderBy(desc(readings.updatedAt)).all().map((r) => placeIn(db, readerId, r.id)!),
+    last: last && last.endedAt! > now - UNDO ? { id: last.id, place: placeIn(db, readerId, last.bookId) } : null,
+  };
+}
+
+/** Starts the clock, or lets it go on. One at a time: another book's is ended first. */
+export function startSitting(db: Db, readerId: number, bookId: number) {
+  const now = Date.now();
+  db.transaction((tx) => {
+    const open = openOf(db, readerId);
+    if (open?.bookId === bookId) { if (open.runningSince === null) tx.update(sittings).set({ runningSince: now }).where(eq(sittings.id, open.id)).run(); return; }
+    if (open) tx.update(sittings).set({ seconds: secondsOf(open, now), runningSince: null, endedAt: now }).where(eq(sittings.id, open.id)).run();
+    const book = db.select().from(books).where(eq(books.id, bookId)).get();
+    if (!book) throw notFound();
+    // Reading is what one does with a book that is timed.
+    const r = readingOf(db, readerId, bookId);
+    if (r?.status !== "reading") {
+      if (r && r.status !== "want") throw conflict("not being read");
+      moveTo(db, readerId, book, r?.pos ?? 0);
+    }
+    tx.insert(sittings).values({ readerId, bookId, day: today(), startedAt: now, runningSince: now }).run();
+  });
+}
+const mustOpen = (db: Db, readerId: number) => { const s = openOf(db, readerId); if (!s) throw conflict("no clock is running"); return s; };
+export function pauseSitting(db: Db, readerId: number) {
+  const s = mustOpen(db, readerId);
+  db.update(sittings).set({ seconds: secondsOf(s), runningSince: null }).where(eq(sittings.id, s.id)).run();
+}
+export const dropSitting = (db: Db, readerId: number) => { db.delete(sittings).where(eq(sittings.id, mustOpen(db, readerId).id)).run(); };
+
+/** Ends it, with how long it was when the clock was wrong, and the dog-ear or the chapter where the reader stopped. */
+export function endSitting(db: Db, readerId: number, minutes: number | null, at: { page: number; pages?: number } | { pos: number } | null): { over: boolean; bookId: number | null; back: boolean } {
+  return db.transaction((tx) => {
+    const s = mustOpen(db, readerId);
+    const book = s.bookId === null ? undefined : db.select().from(books).where(eq(books.id, s.bookId)).get();
+    const before = book && readingOf(db, readerId, book.id);
+    let after = before;
+    if (at && book && before?.status === "reading") {
+      if ("pos" in at && at.pos > fullPos(book)) throw badRequest("past the end");
+      after = "pos" in at ? moveTo(db, readerId, book, at.pos, { page: null, byPage: false }) : foldAt(db, readerId, book, at.page, at.pages);
+    }
+    const moved = after !== before && before && after && book;
+    tx.update(sittings).set({
+      seconds: minutes === null ? secondsOf(s) : minutes * 60, runningSince: null, endedAt: Date.now(),
+      posBefore: moved ? before.pos : null, pageBefore: moved ? pageOf(before, book) : null, pageAfter: moved && at && "page" in at ? at.page : null,
+    }).where(eq(sittings.id, s.id)).run();
+    return { over: !!moved && after!.pos >= fullPos(book), bookId: s.bookId, back: !!moved && after!.pos < before.pos };
+  });
+}
+
+/** Takes back what was just ended: the clock is paused again, and the bookmark is where it was. */
+export function undoSitting(db: Db, readerId: number, id: number) {
+  db.transaction((tx) => {
+    const s = db.select().from(sittings).where(and(eq(sittings.id, id), eq(sittings.readerId, readerId))).get();
+    if (!s) throw notFound();
+    if (s.endedAt === null || s.endedAt < Date.now() - UNDO || openOf(db, readerId)) throw conflict("too late");
+    const book = s.bookId === null ? undefined : db.select().from(books).where(eq(books.id, s.bookId)).get();
+    const r = book && readingOf(db, readerId, book.id);
+    if (book && s.posBefore !== null && r?.status === "reading") {
+      note(db, readerId, book.id, r.nth, s.posBefore);
+      save(db, readerId, book, { pos: s.posBefore, page: r.byPage ? s.pageBefore : null });
+    }
+    tx.update(sittings).set({ endedAt: null, posBefore: null, pageBefore: null, pageAfter: null }).where(eq(sittings.id, id)).run();
+  });
+}
+
+/** The week's number, as in a Swedish calendar. */
+export function weekOf(day: string): number {
+  const thursday = shift(day, 3 - weekdayOf(day));
+  return Math.floor((utc(thursday) - utc(`${thursday.slice(0, 4)}-01-01`)) / (7 * DAY)) + 1;
+}
+
+export function habitOf(db: Db, readerId: number): Habit | null {
+  const goal = goalOf(db, readerId);
+  const { spells, seconds, read, off, mark } = daysOf(db, readerId, goal);
+  if (!read.size) return null;
+  const now = today();
+  const minutes = (n: number) => Math.round(n / 60);
+  const monday = shift(now, -weekdayOf(now));
+  const perBook = new Map<number, number>();
+  for (const s of spells) if (s.bookId !== null) perBook.set(s.bookId, (perBook.get(s.bookId) ?? 0) + s.seconds);
+  const most = [...perBook].filter(([, n]) => n >= 60).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const by = briefs(db, most.map(([id]) => id));
+  const paged = db.select().from(sittings).where(and(eq(sittings.readerId, readerId), isNotNull(sittings.pageAfter), isNotNull(sittings.pageBefore))).all().filter((s) => s.pageAfter! > s.pageBefore! && s.seconds >= 300);
+  const time = paged.reduce((n, s) => n + s.seconds, 0);
+  return {
+    goal, ...rowsOf(read, off, now),
+    month: Array.from({ length: Number(now.slice(8)) }, (_, i) => `${now.slice(0, 8)}${String(i + 1).padStart(2, "0")}`).map((day) => ({ day, mark: mark(day), minutes: minutes(seconds.get(day) ?? 0) })),
+    weeks: Array.from({ length: 8 }, (_, i) => shift(monday, (i - 7) * 7)).map((from) => ({ week: weekOf(from), minutes: minutes(Array.from({ length: 7 }, (_, d) => seconds.get(shift(from, d)) ?? 0).reduce((a, b) => a + b, 0)) })),
+    books: most.map(([id, n]) => ({ book: by.get(id)!, minutes: minutes(n) })),
+    // From an hour and on: less says little.
+    pace: time >= 3600 ? Math.round(paged.reduce((n, s) => n + s.pageAfter! - s.pageBefore!, 0) / (time / 3600)) : null,
+  };
+}

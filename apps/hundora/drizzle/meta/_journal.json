@@ -148,6 +148,13 @@
       "when": 1798573972936,
       "tag": "0020_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798578117995,
+      "tag": "0021_day_goal",
+      "breakpoints": true
     }
   ]
 }

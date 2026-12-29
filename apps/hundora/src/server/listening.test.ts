@@ -6,7 +6,7 @@ import { noCatalogue } from "./catalogue";
 import { createDb } from "./db";
 import { createListening, serverAddress } from "./listening";
 import { browser, club, config, everything } from "./testing";
-import type { BookPage, Home, Listening, Me, ShelfBook } from "../shared/api";
+import type { BookPage, Home, Listening, Me, ShelfBook, Today } from "../shared/api";
 
 afterEach(() => { vi.useRealTimers(); });
 
@@ -16,7 +16,7 @@ type Progress = Record<string, unknown>;
 
 /** A server like the real one: what it answers was copied from Audiobookshelf 3.0.1, with made-up books. */
 function server() {
-  const state = { progress: new Map<string, Progress>(), key: KEY, down: false, asked: [] as string[] };
+  const state = { progress: new Map<string, Progress>(), key: KEY, down: false, asked: [] as string[], sessions: [] as Progress[] };
   const items: Record<string, [string, string, string[]]> = {
     grannen: ["Grannen ovanpå", "Ida Berg", ["Intro", ...Array.from({ length: 8 }, (_, i) => `Kapitel ${i + 1}`), "Eftertext"]],
     vind: ["Vind: en roman", "Omar Lind", ["Vind"]],
@@ -30,6 +30,10 @@ function server() {
     const answer = (status: number, body: unknown) => ({ url: address, status, type: "application/json", data: Buffer.from(typeof body === "string" ? body : JSON.stringify(body)) });
     if (ask.headers?.authorization !== `Bearer ${state.key}`) return answer(401, "Unauthorized");
     if (path === "/api/me") return answer(200, { id: "u", username: "lyssnaren", mediaProgress: [...state.progress.values()] });
+    if (path.startsWith("/api/me/listening-sessions")) {
+      const page = Number(path.match(/page=(\d+)$/)![1]);
+      return answer(200, { total: state.sessions.length, page, itemsPerPage: 10, sessions: [...state.sessions].sort((a, b) => Number(b.updatedAt) - Number(a.updatedAt)).slice(page * 10, page * 10 + 10) });
+    }
     if (path === "/api/items/batch/get") return answer(200, { libraryItems: (JSON.parse(ask.body!) as { libraryItemIds: string[] }).libraryItemIds.map(item) });
     const id = path.match(/^\/api\/items\/(\w+)/)?.[1];
     return id && items[id] ? answer(200, item(id)) : answer(404, "Not Found");
@@ -243,5 +247,32 @@ describe("listening", () => {
     await admin.post("/people/2/remove");
     for (const table of ["listening", "heard"]) expect(db.$client.prepare(`select * from ${table}`).all()).toEqual([]);
     await vera.get("/listening", 401);
+  });
+});
+
+describe("how long it was listened to", () => {
+  const session = (id: string, start: number, minutes: number, more: Progress = {}) => ({ id, libraryItemId: "grannen", mediaType: "book", timeListening: minutes * 60 + 0.4, startedAt: start, updatedAt: start + minutes * 60_000, ...more });
+  it("counts towards the day, older ones too, and asks only for what is new", async () => {
+    const { vera, state, listen, connect, sync, later, db } = await setup();
+    const now = Date.now();
+    state.sessions.push(...Array.from({ length: 23 }, (_, i) => session(`s${i}`, now - i * 86_400_000 - 1800_000, 10)), session("podd", now - 60_000, 99, { mediaType: "podcast" }));
+    listen("grannen", 250);
+    await connect();
+    const all = () => db.$client.prepare("select count(*) n, sum(seconds) s from listened").get();
+    expect(all()).toEqual({ n: 23, s: 23 * 600 });
+    expect((await vera.get<Today>("/today")).streak).toBeGreaterThanOrEqual(22);
+    const asks = () => state.asked.filter((p) => p.includes("listening-sessions")).length;
+    expect(asks()).toBe(3);
+    await sync();
+    expect(asks()).toBe(3);
+    // The last one went on.
+    later();
+    state.sessions[0] = session("s0", now - 1800_000, 25);
+    listen("grannen", 350);
+    await sync();
+    expect(asks()).toBe(4);
+    expect(all()).toEqual({ n: 23, s: 23 * 600 + 900 });
+    await vera.del("/listening");
+    expect(all()).toMatchObject({ n: 0 });
   });
 });

@@ -3,11 +3,11 @@ import { and, asc, desc, eq, inArray, max, sql } from "drizzle-orm";
 import type { Db } from "./db";
 import { books, meetings, pastReadings, picks, progress, readings, slips } from "./db/schema";
 import { forgetHearts } from "./hearts";
-import { conflict } from "./http";
+import { badRequest, conflict } from "./http";
 import { maySeeSlip, reached } from "./hold";
 import { peopleById, today, voicesOf } from "./viewer";
 import { currentPick, type BookRow } from "./views";
-import type { Opened, Slip } from "../shared/api";
+import type { OnPage, Opened, Slip } from "../shared/api";
 
 export type ReadingRow = typeof readings.$inferSelect;
 export type SlipRow = typeof slips.$inferSelect;
@@ -39,11 +39,46 @@ export function note(db: Db, readerId: number, bookId: number, nth: number, pos:
   db.insert(progress).values({ readerId, bookId, nth, day: today(), pos }).onConflictDoUpdate({ target: [progress.readerId, progress.bookId, progress.nth, progress.day], set: { pos } }).run();
 }
 
-/** Move to a position. Starts the book if it wasn't; a book that is closed is opened again. */
-export function moveTo(db: Db, readerId: number, book: BookRow, pos: number): ReadingRow {
+/** Said by hand in chapters or percent, a book is followed that way from then on (`byPage: false`); what is listened to leaves it as it was. Move to a position. Starts the book if it wasn't; a book that is closed is opened again. */
+export function moveTo(db: Db, readerId: number, book: BookRow, pos: number, on: { page: number; byPage: true } | { page: null; byPage?: false } = { page: null }): ReadingRow {
   const old = readingOf(db, readerId, book.id);
   note(db, readerId, book.id, old?.nth ?? 1, pos);
-  return save(db, readerId, book, { status: "reading", pos, startedOn: old?.startedOn ?? today(), ...stillOpen(db, readerId, book.id) });
+  return save(db, readerId, book, { status: "reading", pos, ...on, startedOn: old?.startedOn ?? today(), ...stillOpen(db, readerId, book.id) });
+}
+
+/** Chapters aren't equally long, so a page is taken to be a twentieth of the book earlier, as with what is listened to (place.ts). */
+const BEHIND = 0.05;
+/**
+ * Folds a page's corner. What it opens is counted downwards: too late rather than too early. `pages` is what the reader
+ * says that their own copy has.
+ */
+export function foldAt(db: Db, readerId: number, book: BookRow, page: number, pages?: number): ReadingRow {
+  const old = readingOf(db, readerId, book.id);
+  const total = pages ?? old?.pages ?? book.pages;
+  if (!total) throw badRequest("how many pages?");
+  if (page > total) throw badRequest("past the end");
+  const now = old && old.status === "reading" ? old.pos : 0;
+  const full = fullPos(book);
+  const at = page / total;
+  let pos = full;
+  if (page < total) {
+    const most = Math.min(full - 1, Math.floor(at * full));
+    const sure = book.chapters === null ? most : Math.max(0, Math.floor((at - BEHIND) * full));
+    // A chapter they have said that they finished stands, unless the page shows that they are further back.
+    pos = book.chapters !== null && now <= most ? Math.max(now, sure) : sure;
+  }
+  const r = moveTo(db, readerId, book, pos, { page, byPage: true });
+  return pages && pages !== book.pages ? save(db, readerId, book, { pages }) : r;
+}
+export const pagesIn = (r: Pick<ReadingRow, "pages"> | undefined, book: Pick<BookRow, "pages">) => r?.pages ?? book.pages;
+/** The page somebody is on: where the dog-ear is, or about where they are when it was moved in another way. */
+export function pageOf(r: ReadingRow, book: BookRow): number | null {
+  const total = pagesIn(r, book);
+  return total === null ? null : Math.min(total, r.page ?? Math.floor((r.pos / fullPos(book)) * total));
+}
+export function onPage(r: ReadingRow, book: BookRow): OnPage | null {
+  const [page, pages] = [pageOf(r, book), pagesIn(r, book)];
+  return r.byPage && page !== null && pages !== null ? { page, pages } : null;
 }
 
 const pastOf = (db: Db, readerId: number, bookId: number) => and(eq(pastReadings.readerId, readerId), eq(pastReadings.bookId, bookId));
@@ -66,7 +101,7 @@ export function readAgain(db: Db, r: ReadingRow | undefined) {
   db.transaction((tx) => {
     const last = tx.select({ n: max(pastReadings.nth) }).from(pastReadings).where(pastOf(db, r.readerId, r.bookId)).get()?.n ?? 0;
     keep(tx, { ...r, status: "finished" }, r.rating);
-    tx.update(readings).set({ status: "reading", nth: Math.max(last, r.nth) + 1, pos: 0, posBefore: null, startedOn: today(), endedOn: null, updatedAt: Date.now() })
+    tx.update(readings).set({ status: "reading", nth: Math.max(last, r.nth) + 1, pos: 0, page: null, posBefore: null, startedOn: today(), endedOn: null, updatedAt: Date.now() })
       .where(and(eq(readings.readerId, r.readerId), eq(readings.bookId, r.bookId))).run();
   });
 }
@@ -85,7 +120,7 @@ export function backToLast(db: Db, r: ReadingRow | undefined, how: "put down" | 
     if (how === "put down") keep(tx, { ...r, status: "given_up", endedOn: today(), endedAt: null }, null);
     else tx.delete(progress).where(and(eq(progress.readerId, r.readerId), eq(progress.bookId, r.bookId), eq(progress.nth, r.nth))).run();
     tx.update(readings).set({
-      status: "finished", nth: last.nth, pos: fullPos(book), posBefore: null, startedOn: last.startedOn, endedOn: last.endedOn, endedAt: last.endedAt, updatedAt: Date.now(),
+      status: "finished", nth: last.nth, pos: fullPos(book), page: null, posBefore: null, startedOn: last.startedOn, endedOn: last.endedOn, endedAt: last.endedAt, updatedAt: Date.now(),
       // This time's rating goes with it. While it was only being read, the rating is still the last one.
       ...(r.status === "finished" ? { rating: last.rating ?? r.rating } : {}),
     }).where(here).run();
@@ -128,7 +163,7 @@ export function finish(db: Db, readerId: number, book: BookRow): ReadingRow {
   if (old?.status === "finished") return old;
   const end = fullPos(book);
   if (old?.startedOn) note(db, readerId, book.id, old.nth, end);
-  return save(db, readerId, book, { status: "finished", pos: end, posBefore: reached(old).pos, endedOn: today(), endedAt: Date.now() });
+  return save(db, readerId, book, { status: "finished", pos: end, page: null, posBefore: reached(old).pos, endedOn: today(), endedAt: Date.now() });
 }
 
 /** How much was read each day from the first to the last, by week for a book that took more than six. */
