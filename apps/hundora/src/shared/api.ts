@@ -354,7 +354,9 @@ export interface DayGoal { minutes: number; days: number[]; listens: boolean }
 /** A day in the calendar: the goal was reached, something was read, a day off, or nothing. */
 export type DayMark = "met" | "read" | "off" | "none";
 /** Where somebody is in a book, in each way there is to say it. */
-export interface Place { book: BookBrief; pos: number; page: number | null; pages: number | null; byPage: boolean }
+export interface Place { book: BookBrief; pos: number; page: number | null; pages: number | null; byPage: boolean;
+  /** What is left and the reader's own pace, once there is enough to go by. */
+  ahead: { pages: number; perHour: number } | null }
 /** Today's reading. Only ever sent to the reader. */
 export interface Today {
   /** The server's clock, as a phone's may be wrong. */
@@ -380,7 +382,7 @@ export interface ReadDay {
   /** From Audiobookshelf, and changed there. */
   heard: { title: string | null; minutes: number }[];
   /** What it could have been: what is being read first. */
-  books: { id: number; title: string }[];
+  books: { id: number; title: string; page: number | null; pages: number | null; reading: boolean }[];
 }
 /** For the statistics: days, weeks and books by how long. */
 export interface Habit {

@@ -1,13 +1,13 @@
 /** Time that was read without the clock, and times to put right: any day there has been. */
 import { useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { cn } from "@homelab/ui";
 import type { ReadDay } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
 import { fullDay, t, todayIso, weekday } from "../i18n";
 import { useGrip } from "../ui/grip";
 import { Back, ErrorLine, Screen, Waiting } from "../ui/kit";
-import { timeText } from "../ui/today";
+import { AheadLine, timeText } from "../ui/today";
 
 const next = (day: string, by: number) => new Date(Date.parse(`${day}T00:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
 const MOST = 24 * 60;
@@ -42,17 +42,24 @@ function Day({ data }: { data: ReadDay }) {
   const [editing, setEditing] = useState<number | null>(null);
   const [minutes, setMinutes] = useState(30);
   const [bookId, setBookId] = useState<number | null>(first);
+  const [page, setPage] = useState("");
+  const navigate = useNavigate();
   const [saved, setSaved] = useState<number | null | undefined>();
   const { run, busy, error } = useAction();
-  const fresh = () => { setEditing(null); setMinutes(30); setBookId(first); };
+  const fresh = () => { setEditing(null); setMinutes(30); setBookId(first); setPage(""); };
   const known = editing === null ? undefined : data.times.find((x) => x.id === editing);
   const choices = known && known.bookId !== null && !data.books.some((b) => b.id === known.bookId) ? [...data.books, { id: known.bookId, title: known.title ?? "" }] : data.books;
+  const chosen = data.books.find((b) => b.id === bookId);
+  // Only for today: the bookmark is where one is now.
+  const paged = editing === null && data.day === todayIso() && chosen?.reading && chosen.pages ? chosen : undefined;
+  const [turned, setTurned] = useState(false);
   const save = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      await (editing === null ? api("POST", "/times", { day: data.day, minutes, bookId }) : api("PATCH", `/times/${editing}`, { minutes, bookId }));
+      if (editing !== null) await api("PATCH", `/times/${editing}`, { minutes, bookId });
+      else if ((await api<{ over: boolean }>("POST", "/times", { day: data.day, minutes, bookId, ...(paged && page && { page: Number(page) }) })).over) navigate(`/bok/${bookId}/klar`);
       await refresh();
-    }).then((ok) => { if (ok) { setSaved(bookId); fresh(); } });
+    }).then((ok) => { if (ok) { setSaved(bookId); setTurned(!!paged && !!page); fresh(); } });
   };
   const remove = () => void run(async () => { await api("DELETE", `/times/${editing}`); await refresh(); }).then((ok) => { if (ok) { setSaved(undefined); fresh(); } });
   const moved = data.books.find((b) => b.id === saved);
@@ -61,10 +68,11 @@ function Day({ data }: { data: ReadDay }) {
       {data.times.map((x) => { const name = x.title ?? t("times.noBook"); return <li key={x.id} className="border-t-2 border-tone-ink/25"><button type="button" aria-pressed={editing === x.id} aria-label={t("times.edit", { what: `${name}, ${timeText(x.minutes)}` })} onClick={() => { setSaved(undefined); setEditing(x.id); setMinutes(Math.max(1, x.minutes)); setBookId(x.bookId); }} className={cn("flex min-h-13 w-full items-center justify-between gap-3 text-left text-lg", editing === x.id && "font-bold")}><span className="min-w-0 truncate">{name}</span><b className="shrink-0 underline underline-offset-4">{timeText(x.minutes)}</b></button></li>; })}
       {data.heard.map((x, i) => <li key={`h${i}`} className="flex min-h-13 items-center justify-between gap-3 border-t-2 border-tone-ink/25 text-lg"><span className="min-w-0 truncate">{t("times.heard", { title: x.title ?? t("times.noBook") })}</span><b className="shrink-0">{timeText(x.minutes)}</b></li>)}
     </ul>}
-    <div aria-live="polite">{saved !== undefined && <p><b>{t("times.saved")}</b> {moved && <Link to={`/bok/${moved.id}`} className="font-bold underline underline-offset-4">{t("times.move", { title: moved.title })}</Link>}</p>}</div>
+    <div aria-live="polite">{saved !== undefined && <p><b>{t("times.saved")}</b> {moved && turned ? <AheadLine bookId={moved.id} className="inline" /> : moved?.reading && <Link to={`/bok/${moved.id}`} className="font-bold underline underline-offset-4">{t("times.move", { title: moved.title })}</Link>}</p>}</div>
     <form onSubmit={save} className="flex flex-col gap-4">
       <HowLong minutes={minutes} onChange={setMinutes} />
       {choices.length > 0 && <label className="flex flex-col gap-1 font-bold">{t("times.book")}<select className="box" value={bookId ?? ""} onChange={(e) => setBookId(e.target.value ? Number(e.target.value) : null)}>{choices.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}<option value="">{t("times.noBook")}</option></select></label>}
+      {paged && <label className="flex items-center justify-between gap-4 font-bold">{t("times.page")}<input className="box w-24! shrink-0 text-center" inputMode="numeric" placeholder={String(paged.page ?? "")} value={page} onChange={(e) => { const n = e.target.value.replace(/\D/g, "").slice(0, 4); setPage(n && String(Math.min(Number(n), paged.pages!))); }} /></label>}
       <ErrorLine>{error}</ErrorLine>
       <button className="pill" disabled={busy || !minutes}>{t(editing === null ? "times.add" : "times.change")}</button>
       {editing !== null && <div className="flex flex-wrap justify-between gap-x-5"><button type="button" className="quiet" disabled={busy} onClick={remove}>{t("times.remove")}</button><button type="button" className="quiet" onClick={fresh}>{t("times.new")}</button></div>}

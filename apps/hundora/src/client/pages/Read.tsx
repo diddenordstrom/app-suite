@@ -7,11 +7,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { cn, Dialog } from "@homelab/ui";
 import { DAY_GOAL_MAX, type Place, type Today } from "@/shared/api";
 import { api, refresh, useAction } from "../api";
-import { locale, t, tn } from "../i18n";
+import { dayMonth, locale, t, tn } from "../i18n";
 import { BackIcon, ErrorLine, Switch, Waiting } from "../ui/kit";
 import { Cover } from "../ui/Cover";
 import { calm, useGrip } from "../ui/grip";
-import { Corner, DayPage, RIBBON, useClock, useToday } from "../ui/today";
+import { aheadText, Corner, dayIn, DayPage, daysWith, RIBBON, useClock, useToday } from "../ui/today";
 
 const FULL = "relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col overflow-hidden";
 const TOP = "pt-[calc(0.75rem+env(safe-area-inset-top))]";
@@ -24,9 +24,12 @@ export function ReadPage() {
   const { data, error } = useToday();
   const [folding, setFolding] = useState(false);
   const [minutes, setMinutes] = useState<number | null>(null);
+  const [folded, setFolded] = useState<number | null>(null);
   if (!data) return <Waiting error={error} />;
+  const ahead = folded === null ? undefined : data.reading.find((p) => p.book.id === folded);
+  if (ahead?.ahead && !data.open) return <Ahead today={data} place={ahead} />;
   if (!data.open) return <Closed today={data} />;
-  if (folding) return <Fold today={data} minutes={minutes} onMinutes={setMinutes} />;
+  if (folding) return <Fold today={data} minutes={minutes} onMinutes={setMinutes} onFolded={setFolded} />;
   if (data.open.long) return <Asleep today={data} onDone={(m) => { setMinutes(m); setFolding(true); }} />;
   return <Clock today={data} onDone={() => setFolding(true)} />;
 }
@@ -44,6 +47,7 @@ function Closed({ today }: { today: Today }) {
   const minutes = draft ?? goal.minutes;
   const place = today.reading[at % Math.max(1, today.reading.length)] as Place | undefined;
   const done = Math.floor(today.seconds / 60);
+  const ahead = daysWith(today, place, minutes);
   const begin = () => {
     if (!place || open || busy) return;
     setOpen(true);
@@ -67,7 +71,7 @@ function Closed({ today }: { today: Today }) {
           <button type="button" aria-label={`${t("today.ribbon")}: ${minutes}`} {...ribbon.props} className="absolute left-[56%] w-18 cursor-ns-resize touch-none select-none" style={{ top: "calc(6rem + min(53vw, 14.25rem) * 1.5 - 1rem)", height: 24 + minutes * LONGER, transition: ribbon.held ? "none" : "height 320ms cubic-bezier(0.3, 1.4, 0.5, 1)" }}><span className="absolute inset-y-0 left-3 w-12 bg-orange" style={{ clipPath: RIBBON(17) }} /></button>
           <div aria-live="polite" className="absolute left-5 w-[46%] leading-tight" style={{ top: "calc(6rem + min(53vw, 14.25rem) * 1.5 + 1.25rem)" }}>
             <b className="text-[1.375rem] tracking-[-0.03em]">{draft !== null ? t("today.aDay", { n: minutes }) : t("today.today", { n: done ? done : minutes })}</b>
-            <p className="mt-1">{draft !== null ? t("today.letGo") : today.streak > 0 && tn("today.row", today.streak)}</p>
+            <p className="mt-1">{ahead !== null ? aheadText(today, ahead) : draft !== null ? t("today.letGo") : today.streak > 0 && tn("today.row", today.streak)}</p>
           </div>
         </div>
         <div className="mt-auto flex flex-col gap-1 px-5">
@@ -108,9 +112,43 @@ function Clock({ today, onDone }: { today: Today; onDone: () => void }) {
   );
 }
 
+/** How long until the book is finished, and the bookmark to play with. A look ahead, and never something to be behind. */
+function Ahead({ today, place }: { today: Today; place: Place }) {
+  const navigate = useNavigate();
+  const { run, busy, error } = useAction();
+  const goal = today.goal!;
+  const now = daysWith(today, place) ?? 0;
+  const more = goal.minutes + 15;
+  const [minutes, setMinutes] = useState(goal.minutes);
+  const days = daysWith(today, place, minutes) ?? now;
+  const faster = more <= 90 ? daysWith(today, place, more) : null;
+  const longer = (dy: number) => clamp(Math.round((from.current + dy / LONGER) / 5) * 5, 5, 90);
+  const from = useRef(minutes);
+  const ribbon = useGrip({ onHold: () => { from.current = minutes; }, onMove: ({ dy }) => setMinutes(longer(dy)), onDrop: () => {}, onTap: () => setMinutes(minutes >= 90 ? 15 : Math.min(90, minutes + 15)) });
+  const go = () => navigate("/", { replace: true });
+  const set = () => void run(async () => { await api("PUT", "/today/goal", { ...goal, minutes }); await refresh(); go(); });
+  return (
+    <main className={cn(FULL, "tone-pink block-tone", BOTTOM)}>
+      <button type="button" aria-label={`${t("today.ribbon")}: ${minutes}`} {...ribbon.props} className="absolute top-0 right-6 z-10 w-24 cursor-ns-resize touch-none select-none" style={{ height: `calc(env(safe-area-inset-top) + ${70 + minutes * LONGER}px)`, transition: ribbon.held ? "none" : "height 320ms cubic-bezier(0.3, 1.4, 0.5, 1)" }}>
+        <span className="absolute inset-0 bg-orange text-dark" style={{ clipPath: RIBBON(24) }}><b className="absolute inset-x-0 bottom-8 text-center text-3xl leading-none tracking-[-0.04em]">{minutes}<span className="block text-sm tracking-normal">min</span></b></span>
+      </button>
+      <div className={cn("flex flex-1 flex-col px-5", TOP)}>
+        <div aria-live="polite" className="mt-44">
+          <h1 className="font-bold">{days ? <><span className="block text-[9rem] leading-[0.8] tracking-[-0.08em]">{days}</span><span className="display mt-4 block pr-28 text-[2.5rem]">{tn("ahead.days", days).replace(/^\S+ /, "")} {t("ahead.left", { title: place.book.title })}</span></>
+            : <><span className="display block text-[4.5rem] first-letter:uppercase">{t("ahead.today")}</span><span className="display mt-3 block text-[2.5rem]">{t("ahead.leftToday", { title: place.book.title })}</span></>}</h1>
+          <p className="mt-4 text-lg leading-snug">{days ? t("ahead.how", { n: minutes, day: dayMonth(dayIn(today, days)) }) : t("ahead.howToday", { n: minutes })}</p>
+          {minutes === goal.minutes && faster !== null && faster > 0 && faster < now && <p className="mt-3 text-lg leading-snug font-bold">{tn("ahead.more", faster, { n: more })}</p>}
+        </div>
+        <div className="mt-auto flex flex-col gap-1 pt-6"><p className="text-[0.9375rem]">{t("ahead.pull")}</p><ErrorLine>{error}</ErrorLine>
+          <div className="flex flex-wrap justify-between gap-x-5"><button type="button" className="quiet" onClick={go}>{t("ahead.on")}</button>{minutes !== goal.minutes && <button type="button" className="quiet" disabled={busy} onClick={set}>{t("ahead.set", { n: minutes })}</button>}</div></div>
+      </div>
+    </main>
+  );
+}
+
 type Unit = "page" | "chapter" | "percent";
 /** The page one stopped on, as big as the screen. Folding its corner is what saves it. */
-function Fold({ today, minutes, onMinutes }: { today: Today; minutes: number | null; onMinutes: (m: number) => void }) {
+function Fold({ today, minutes, onMinutes, onFolded }: { today: Today; minutes: number | null; onMinutes: (m: number) => void; onFolded: (bookId: number) => void }) {
   const open = today.open!;
   const { place } = open;
   const navigate = useNavigate();
@@ -131,6 +169,11 @@ function Fold({ today, minutes, onMinutes }: { today: Today; minutes: number | n
   const end = (at: object) => run(async () => {
     const { over, bookId } = await api<{ over: boolean; bookId: number | null }>("POST", "/sitting/end", { ...at, minutes });
     await wait("skip" in at ? 0 : 560);
+    if (!over && !("skip" in at)) {
+      const next = await api<Today>("GET", "/today");
+      const now = next.reading.find((p) => p.book.id === bookId);
+      if (now && daysWith(next, now) !== null) { onFolded(now.book.id); await refresh(); return; }
+    }
     navigate(over ? `/bok/${bookId}/klar` : "/", { replace: true });
     await refresh();
   });

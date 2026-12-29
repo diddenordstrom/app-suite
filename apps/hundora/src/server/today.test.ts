@@ -229,7 +229,7 @@ describe("without the clock", () => {
     expect((await day()).streak).toBe(3);
     await vera.patch(`/times/${id}`, { minutes: 45, bookId: book });
     expect((await day()).week.slice(-3).map((d) => d.mark)).toEqual(["read", "met", "met"]);
-    expect(await vera.get<ReadDay>("/times/2027-01-12")).toEqual({ day: "2027-01-12", times: [{ id, bookId: book, title: "Dune", minutes: 45 }], heard: [], books: [{ id: book, title: "Dune" }] });
+    expect(await vera.get<ReadDay>("/times/2027-01-12")).toEqual({ day: "2027-01-12", times: [{ id, bookId: book, title: "Dune", minutes: 45 }], heard: [], books: [{ id: book, title: "Dune", page: 0, pages: 600, reading: true }] });
     await vera.del(`/times/${id}`);
     expect((await day()).streak).toBe(1);
   });
@@ -266,5 +266,32 @@ describe("without the clock", () => {
     await sixten.patch(`/times/${id}`, { minutes: 5 }, 404);
     await sixten.del(`/times/${id}`, 404);
     expect((await sixten.get<ReadDay>("/times/2027-01-13")).times).toEqual([]);
+  });
+});
+
+describe("the pace", () => {
+  it("is one's own in the book, from twenty minutes on, and says what is left", async () => {
+    const { vera, book, goal, day } = await setup();
+    await goal(30);
+    await vera.post("/sitting", { bookId: book }); pass(10); await vera.post("/sitting/end", { page: 20 });
+    expect((await day()).reading[0].ahead).toBeNull();
+    await vera.post("/sitting", { bookId: book }); pass(20); await vera.post("/sitting/end", { page: 60 });
+    expect((await day()).reading[0].ahead).toEqual({ pages: 540, perHour: 120 });
+  });
+  it("counts what was read without the clock, when the page is said, and takes the bookmark back with it", async () => {
+    const { vera, book, day, mine } = await setup();
+    await vera.post("/times", { day: "2027-01-12", minutes: 60, bookId: book, page: 60 }, 400);
+    await vera.post("/times", { day: "2027-01-13", minutes: 60, page: 60 }, 400);
+    expect(await vera.post("/times", { day: "2027-01-13", minutes: 60, bookId: book, page: 60 })).toMatchObject({ over: false });
+    expect((await day()).reading[0]).toMatchObject({ page: 60, ahead: { pages: 540, perHour: 60 } });
+    await vera.post(`/sitting/${(await day()).last!.id}/undo`);
+    expect((await mine()).page).not.toBe(60);
+    expect(await day()).toMatchObject({ seconds: 0, open: null });
+    expect(await vera.post("/times", { day: "2027-01-13", minutes: 60, bookId: book, page: 600 })).toMatchObject({ over: true });
+  });
+  it("isn't fooled by a jump to where one already was", async () => {
+    const { vera, book, day } = await setup();
+    await vera.post("/times", { day: "2027-01-13", minutes: 30, bookId: book, page: 300 });
+    expect((await day()).reading[0].ahead).toBeNull();
   });
 });

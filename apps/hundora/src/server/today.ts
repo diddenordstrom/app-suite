@@ -81,11 +81,29 @@ export function rowsOf(read: Set<string>, off: (day: string) => boolean, now: st
   return { streak: run, longest };
 }
 
+/** Times that say how fast somebody reads. A jump to where one already was isn't reading. */
+const FASTEST = 200;
+const pagedOf = (db: Db, readerId: number) => db.select().from(sittings).where(and(eq(sittings.readerId, readerId), isNotNull(sittings.pageAfter), isNotNull(sittings.pageBefore))).all()
+  .filter((s) => s.pageAfter! > s.pageBefore! && s.seconds >= 300 && ((s.pageAfter! - s.pageBefore!) / s.seconds) * 3600 <= FASTEST);
+function paceOf(times: Sitting[], least: number): number | null {
+  const time = times.reduce((n, s) => n + s.seconds, 0);
+  return time >= least ? times.reduce((n, s) => n + s.pageAfter! - s.pageBefore!, 0) / (time / 3600) : null;
+}
+/** By this book from twenty minutes on, else by all of them together from an hour. */
+function aheadIn(db: Db, readerId: number, bookId: number, left: number): Place["ahead"] {
+  if (left <= 0) return null;
+  const paged = pagedOf(db, readerId);
+  const perHour = paceOf(paged.filter((s) => s.bookId === bookId), 20 * 60) ?? paceOf(paged, 3600);
+  return perHour === null ? null : { pages: left, perHour: Math.round(perHour * 10) / 10 };
+}
+
 function placeIn(db: Db, readerId: number, bookId: number | null): Place | null {
   const book = bookId === null ? undefined : db.select().from(books).where(eq(books.id, bookId)).get();
   if (!book) return null;
   const r = readingOf(db, readerId, book.id);
-  return { book: briefs(db, [book.id]).get(book.id)!, pos: r?.pos ?? 0, page: r ? pageOf(r, book) : book.pages && 0, pages: pagesIn(r, book), byPage: r?.byPage ?? false };
+  const page = r ? pageOf(r, book) : book.pages && 0;
+  const pages = pagesIn(r, book);
+  return { book: briefs(db, [book.id]).get(book.id)!, pos: r?.pos ?? 0, page, pages, byPage: r?.byPage ?? false, ahead: r?.status === "reading" && page !== null && pages !== null ? aheadIn(db, readerId, book.id, pages - page) : null };
 }
 
 export function todayOf(db: Db, readerId: number): Today {
@@ -156,14 +174,14 @@ export function undoSitting(db: Db, readerId: number, id: number) {
     const s = db.select().from(sittings).where(and(eq(sittings.id, id), eq(sittings.readerId, readerId))).get();
     if (!s) throw notFound();
     if (s.endedAt === null || s.endedAt < Date.now() - UNDO || openOf(db, readerId)) throw conflict("too late");
-    // There is no clock to go back to.
-    if (s.byHand) { tx.delete(sittings).where(eq(sittings.id, id)).run(); return; }
     const book = s.bookId === null ? undefined : db.select().from(books).where(eq(books.id, s.bookId)).get();
     const r = book && readingOf(db, readerId, book.id);
     if (book && s.posBefore !== null && r?.status === "reading") {
       note(db, readerId, book.id, r.nth, s.posBefore);
       save(db, readerId, book, { pos: s.posBefore, page: r.byPage ? s.pageBefore : null });
     }
+    // There is no clock to go back to.
+    if (s.byHand) { tx.delete(sittings).where(eq(sittings.id, id)).run(); return; }
     tx.update(sittings).set({ endedAt: null, posBefore: null, pageBefore: null, pageAfter: null }).where(eq(sittings.id, id)).run();
   });
 }
@@ -173,7 +191,7 @@ const ended = (db: Db, readerId: number, day: string) => db.select().from(sittin
 export function dayOf(db: Db, readerId: number, day: string): ReadDay {
   const times = ended(db, readerId, day);
   const heard = spellsOf(db, readerId, goalOf(db, readerId)?.listens ?? true).filter((s) => s.heard && s.day === day && s.seconds >= 60);
-  const mine = db.select({ id: books.id, title: books.title, status: readings.status }).from(readings).innerJoin(books, eq(books.id, readings.bookId))
+  const mine = db.select({ book: books, r: readings }).from(readings).innerJoin(books, eq(books.id, readings.bookId))
     .where(and(eq(readings.readerId, readerId), inArray(readings.status, ["reading", "finished", "given_up"]))).orderBy(desc(readings.updatedAt)).all();
   const titles = new Map(db.select({ id: books.id, title: books.title }).from(books).where(inArray(books.id, [...times, ...heard].flatMap((s) => s.bookId ?? []))).all().map((b) => [b.id, b.title]));
   const title = (id: number | null) => (id === null ? null : titles.get(id) ?? null);
@@ -181,7 +199,7 @@ export function dayOf(db: Db, readerId: number, day: string): ReadDay {
     day,
     times: times.map((s) => ({ id: s.id, bookId: s.bookId, title: title(s.bookId), minutes: Math.round(s.seconds / 60) })),
     heard: heard.map((s) => ({ title: title(s.bookId), minutes: Math.round(s.seconds / 60) })),
-    books: [...mine.filter((b) => b.status === "reading"), ...mine.filter((b) => b.status !== "reading")].map(({ id, title }) => ({ id, title })),
+    books: [...mine.filter((b) => b.r.status === "reading"), ...mine.filter((b) => b.r.status !== "reading")].map(({ book, r }) => ({ id: book.id, title: book.title, page: pageOf(r, book), pages: pagesIn(r, book), reading: r.status === "reading" })),
   };
 }
 /** The book is one of the reader's own, and a day has 24 hours. */
@@ -190,11 +208,22 @@ function checkTime(db: Db, readerId: number, day: string, { minutes, bookId }: {
   const others = ended(db, readerId, day).filter((s) => s.id !== but).reduce((n, s) => n + s.seconds, 0) / 60;
   if (others + minutes > DAY_LONG) throw badRequest("a day has 24 hours");
 }
-/** For what was read without the clock. The bookmark stays where it is. */
-export function addTime(db: Db, readerId: number, day: string, time: { minutes: number; bookId: number | null }): number {
+/** For what was read without the clock. The bookmark stays where it is, unless they say which page they are on now. */
+export function addTime(db: Db, readerId: number, day: string, time: { minutes: number; bookId: number | null }, at: { page: number; pages?: number } | null = null): { id: number; over: boolean; back: boolean } {
   checkTime(db, readerId, day, time);
+  if (at && (day !== today() || time.bookId === null)) throw badRequest("the page is where one is now");
   const now = Date.now();
-  return db.insert(sittings).values({ readerId, bookId: time.bookId, day, startedAt: now, endedAt: now, seconds: time.minutes * 60, byHand: true }).returning().get().id;
+  return db.transaction((tx) => {
+    const book = at && db.select().from(books).where(eq(books.id, time.bookId!)).get();
+    const before = book && readingOf(db, readerId, book.id);
+    if (book && before?.status !== "reading") throw conflict("not being read");
+    const after = book && foldAt(db, readerId, book, at!.page, at!.pages);
+    const { id } = tx.insert(sittings).values({
+      readerId, bookId: time.bookId, day, startedAt: now, endedAt: now, seconds: time.minutes * 60, byHand: true,
+      ...(book && before ? { posBefore: before.pos, pageBefore: pageOf(before, book), pageAfter: at!.page } : {}),
+    }).returning().get();
+    return { id, over: !!after && after.pos >= fullPos(book!), back: !!after && after.pos < before!.pos };
+  });
 }
 const timeOf = (db: Db, readerId: number, id: number) => {
   const s = db.select().from(sittings).where(and(eq(sittings.id, id), eq(sittings.readerId, readerId), isNotNull(sittings.endedAt))).get();
@@ -227,14 +256,13 @@ export function habitOf(db: Db, readerId: number): Habit | null {
   for (const s of spells) if (s.bookId !== null) perBook.set(s.bookId, (perBook.get(s.bookId) ?? 0) + s.seconds);
   const most = [...perBook].filter(([, n]) => n >= 60).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const by = briefs(db, most.map(([id]) => id));
-  const paged = db.select().from(sittings).where(and(eq(sittings.readerId, readerId), isNotNull(sittings.pageAfter), isNotNull(sittings.pageBefore))).all().filter((s) => s.pageAfter! > s.pageBefore! && s.seconds >= 300);
-  const time = paged.reduce((n, s) => n + s.seconds, 0);
+  const pace = paceOf(pagedOf(db, readerId), 3600);
   return {
     goal, ...rowsOf(read, off, now),
     month: Array.from({ length: Number(now.slice(8)) }, (_, i) => `${now.slice(0, 8)}${String(i + 1).padStart(2, "0")}`).map((day) => ({ day, mark: mark(day), minutes: minutes(seconds.get(day) ?? 0) })),
     weeks: Array.from({ length: 8 }, (_, i) => shift(monday, (i - 7) * 7)).map((from) => ({ week: weekOf(from), minutes: minutes(Array.from({ length: 7 }, (_, d) => seconds.get(shift(from, d)) ?? 0).reduce((a, b) => a + b, 0)) })),
     books: most.map(([id, n]) => ({ book: by.get(id)!, minutes: minutes(n) })),
     // From an hour and on: less says little.
-    pace: time >= 3600 ? Math.round(paged.reduce((n, s) => n + s.pageAfter! - s.pageBefore!, 0) / (time / 3600)) : null,
+    pace: pace === null ? null : Math.round(pace),
   };
 }

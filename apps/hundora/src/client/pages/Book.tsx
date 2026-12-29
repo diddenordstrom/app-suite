@@ -4,6 +4,7 @@ import { cn, Dialog } from "@homelab/ui";
 import { LINE_MAX, PLACARD_MAX, type Average, type BookBrief, type BookPage, type MyReading, type OnPage, type Slip, type Verdict } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
 import { decimal, fullDay, month, nameOf, t, tn, upper, inWords } from "../i18n";
+import { AheadLine } from "../ui/today";
 import { Ask, Back, Bookmarks, ErrorLine, Face, faceColor, Fold, Screen, Tabs, Waiting } from "../ui/kit";
 import { Cover, DrawnCover } from "../ui/Cover";
 import { AboutBook, useAbout } from "../ui/about";
@@ -140,6 +141,7 @@ function Onwards({ page: { book, heard }, mine, pages }: { page: BookPage; mine:
       <div>
         <div className="flex items-baseline justify-between gap-3"><b aria-live="polite">{placeText(mine.pos, book.chapters, mine.byPage && mine.page !== null && pages ? { page: mine.page, pages } : null)}</b><button type="button" className="quiet" onClick={() => setFixing(true)}>{t("book.fix")}</button></div>
         <div aria-hidden className="h-2.5 rounded-full bg-[light-dark(#ffb08a,#7a3a1e)]"><div className="h-2.5 rounded-full bg-tone-ink" style={{ width: `${(mine.pos / full) * 100}%` }} /></div>
+        <AheadLine bookId={book.id} className="text-[0.9375rem]" />
       </div>
       {atEnd ? <Link to={`/bok/${book.id}/klar`} className="pill">{t("book.close")}</Link>
         : book.chapters && !mine.byPage ? <button type="button" className="pill" disabled={busy} onClick={done}>{next >= full ? t("book.lastDone") : t("book.doneWith", { n: next })}</button>
