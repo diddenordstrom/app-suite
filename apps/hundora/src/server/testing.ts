@@ -4,6 +4,7 @@ import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { noCatalogue, type Catalogue } from "./catalogue";
 import { createDb, type Db } from "./db";
+import { createListening, type ListeningService } from "./listening";
 import { today } from "./viewer";
 import type { BookPage, Lists } from "../shared/api";
 
@@ -45,8 +46,8 @@ export type Browser = ReturnType<typeof browser>;
 export const anon = (app: App) => browser(app, { dev_anon: "1" });
 
 /** An admin with a club, and one phone for each name that joins it. */
-export async function club(names: string[], { db = createDb(":memory:"), catalogue = noCatalogue }: { db?: Db; catalogue?: Catalogue } = {}) {
-  const app = createApp(db, config, catalogue);
+export async function club(names: string[], { db = createDb(":memory:"), catalogue = noCatalogue, listening = createListening(db, config) }: { db?: Db; catalogue?: Catalogue; listening?: ListeningService } = {}) {
+  const app = createApp(db, config, catalogue, listening);
   const admin = browser(app);
   const { id } = await admin.post<{ id: number }>("/clubs", { name: "Torsdagsklubben" });
   const code = async () => (await admin.get<{ inviteUrl: string }>(`/clubs/${id}`)).inviteUrl.split("/").at(-1)!;

@@ -9,6 +9,7 @@ import { addMember, clubsOf, queueOf, removeMember } from "../clubs";
 import { fourOf } from "../four";
 import { maySeeSlip, reached } from "../hold";
 import { earlier } from "../reading";
+import type { ListeningService } from "../listening";
 import { maySeeList, viewerOf } from "../lists";
 import { inSeries } from "../series";
 import { ApiError, notFound, randomToken, readBody, str } from "../http";
@@ -19,7 +20,7 @@ import type { Invite, Joined, Me } from "../../shared/api";
 
 export const NAME_MAX = 30;
 
-export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: number) => number) {
+export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: number) => number, listening: ListeningService) {
   const app = new Hono<AppEnv>();
   const joins = createRateLimiter({ max: 30, windowMs: 3600_000 });
 
@@ -30,6 +31,7 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
       authMode: config.authMode, signedIn: c.get("user") !== null, admin: c.get("admin"), me: r && toPerson(r),
       clubs: r ? clubsOf(db, r.id).map((k) => ({ id: k.id, name: k.name })) : [],
       mayStartClub: !!r && isInside(db, r, c.get("admin")), passkeys: r ? countPasskeys(r.id) : 0,
+      listens: !!r && listening.connected(r.id),
     };
     return c.json(body);
   });
@@ -69,6 +71,8 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
         slips: own.filter((s) => s.bookId === b.id).map((s) => ({ position: s.pos, written: new Date(s.createdAt).toISOString(), folded: s.folded, text: maySeeSlip(s, r.id, reached(x)) ? s.text : null })),
       })),
       four: (fourOf(db, [r.id]).get(r.id) ?? []).map((b) => ({ title: b.title, author: b.author })),
+      // The address and what was set, never the key.
+      audiobookshelf: listening.state(r.id),
       goals: db.select({ year: goals.year, books: goals.target }).from(goals).where(eq(goals.readerId, r.id)).all(),
       reviews: db.select().from(reviews).innerJoin(books, eq(books.id, reviews.bookId)).where(eq(reviews.addedBy, r.id)).all()
         .map(({ reviews: x, books: b }) => ({ title: b.title, author: b.author, outlet: x.outlet, critic: x.critic, rating: x.rating === null ? null : x.rating / 2, quote: x.quote, link: x.url })),

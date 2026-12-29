@@ -2,7 +2,8 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import zlib from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createGet, get, isInside, pictureType, recipeIn } from "./link";
+import { isInside } from "@homelab/server-kit";
+import { createGet, get, pictureType, recipeIn } from "./link";
 
 const page = (ld: unknown, type = "application/ld+json") => `<html><head><script type="${type}">${typeof ld === "string" ? ld : JSON.stringify(ld)}</script></head></html>`;
 const base = { "@type": "Recipe", name: "Linsgryta", recipeIngredient: ["3 dl röda linser", "salt"], recipeInstructions: "Koka." };

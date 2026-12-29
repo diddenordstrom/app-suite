@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { t } from "./i18n";
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  /** `reason`: what the server called it, for a page that can say more. */
+  constructor(message: string, readonly status: number, readonly reason?: string) { super(message); }
 }
 
 const failure = (status: number) =>
@@ -18,7 +19,7 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
     res = await fetch(`/api${path}`, { method, headers: write ? { "content-type": "application/json" } : undefined, body: write ? JSON.stringify(body ?? {}) : undefined });
   } catch { throw new ApiError(t("error.network"), 0); }
   const data: unknown = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(failure(res.status), res.status);
+  if (!res.ok) throw new ApiError(failure(res.status), res.status, (data as { error?: string } | null)?.error);
   return data as T;
 }
 

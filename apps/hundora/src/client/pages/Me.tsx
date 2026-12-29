@@ -35,6 +35,11 @@ export function MePage() {
         <p>{t("people.me")}</p>
         <Link to="/folk" className="pill pill-line">{t("people.title")}</Link>
       </section>}
+      {data.authMode !== "demo" && <section className="flex flex-col gap-3">
+        <h2 className="heading">Audiobookshelf</h2>
+        <p>{t("abs.me")}</p>
+        <Link to="/lyssna" className="pill pill-line">{t(data.listens ? "abs.done" : "abs.connect")}</Link>
+      </section>}
       <section className="flex flex-col gap-3">
         <h2 className="heading">Goodreads</h2>
         <p>{t("gr.me")}</p>

@@ -12,6 +12,8 @@ export interface Me {
   clubs: { id: number; name: string }[];
   mayStartClub: boolean;
   passkeys: number;
+  /** An Audiobookshelf is connected. */
+  listens: boolean;
 }
 
 export interface BookBrief {
@@ -142,6 +144,8 @@ export interface BookPage {
   world: Average | null;
   reviews: Review[];
   mayReview: boolean;
+  /** When the reader listens to it. Only ever sent to them. */
+  heard: HeardBook | null;
   /** The admin's placard for the book, for everyone. */
   placard: string | null;
   admin: boolean;
@@ -211,6 +215,8 @@ export interface Home {
   mine: { book: BookBrief; pos: number }[];
   popular: { book: BookBrief; rating: number | null; readers: number }[];
   verdicts: (Verdict & { book: BookBrief })[];
+  /** What the reader is listening to, the latest first. */
+  heard: HeardBook[];
   /** A friend's four, a new one each day. */
   four: { person: Person; books: BookBrief[] } | null;
 }
@@ -329,3 +335,24 @@ export interface Profile { person: Person; mine: boolean; friend: boolean; four:
 
 /** For the admin: everybody who is here. */
 export interface Someone { person: Person; clubs: string[]; me: boolean }
+
+/** A book that is being listened to, and how its tracks are counted as chapters. */
+export interface HeardBook {
+  book: BookBrief;
+  pos: number;
+  /** When it was last listened to. */
+  at: number;
+  follow: boolean;
+  /** The track that is playing, of how many. */
+  track: number;
+  tracks: number;
+  /** Tracks before chapter 1. */
+  skip: number;
+  /** Counted track by track. Otherwise it is from the time, and a little behind. */
+  exact: boolean;
+  /** The number of chapters it seems to have, when the book has none yet. */
+  suggested: number | null;
+  /** Listened to the end, and waiting to be closed. */
+  over: boolean;
+}
+export interface Listening { url: string; moves: boolean; shelves: boolean; asks: boolean; checkedAt: number | null; error: "key" | "away" | null; books: HeardBook[] }

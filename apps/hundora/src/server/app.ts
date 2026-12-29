@@ -5,6 +5,7 @@ import { createAuth, createPasskeys } from "@homelab/server-kit";
 import { createCatalogue, noCatalogue, type Catalogue } from "./catalogue";
 import type { Config } from "./config";
 import type { Db } from "./db";
+import { createListening, type ListeningService } from "./listening";
 import { passkeys, sessions, users } from "./db/schema";
 import { ApiError } from "./http";
 import { viewerMiddleware, type AppEnv } from "./viewer";
@@ -14,6 +15,7 @@ import { clubRoutes } from "./routes/clubs";
 import { feedRoutes } from "./routes/feed";
 import { goalRoutes } from "./routes/goals";
 import { importRoutes } from "./routes/import";
+import { listeningRoutes } from "./routes/listening";
 import { listRoutes } from "./routes/lists";
 import { monthRoutes } from "./routes/month";
 import { passkeyRoutes } from "./routes/passkeys";
@@ -23,7 +25,7 @@ import { seriesRoutes } from "./routes/series";
 import { readingRoutes } from "./routes/reading";
 
 /** A demo calls no catalogue: it only finds the books it came with. */
-export function createApp(db: Db, config: Config, catalogue: Catalogue = config.authMode === "demo" ? noCatalogue : createCatalogue()) {
+export function createApp(db: Db, config: Config, catalogue: Catalogue = config.authMode === "demo" ? noCatalogue : createCatalogue(), listening: ListeningService = createListening(db, config)) {
   const app = new Hono();
   const api = new Hono<AppEnv>();
 
@@ -41,16 +43,17 @@ export function createApp(db: Db, config: Config, catalogue: Catalogue = config.
 
   api.use("*", viewerMiddleware(db, config, auth));
   const keys = createPasskeys(db, config, { passkeys }, { name: "Hundöra" });
-  api.route("/", accountRoutes(db, config, keys.count));
+  api.route("/", accountRoutes(db, config, keys.count, listening));
   api.route("/passkeys", passkeyRoutes(db, config, keys));
   api.route("/clubs", clubRoutes(db, config));
 
   api.route("/clubs", monthRoutes(db));
-  api.route("/", feedRoutes(db));
-  api.route("/books", bookRoutes(db, catalogue));
+  api.route("/", feedRoutes(db, listening));
+  api.route("/books", bookRoutes(db, catalogue, listening));
   api.route("/", reviewRoutes(db));
-  api.route("/", readingRoutes(db));
+  api.route("/", readingRoutes(db, listening));
   api.route("/", peopleRoutes(db));
+  api.route("/listening", listeningRoutes(db, config, catalogue, listening));
   api.route("/import", importRoutes(db, catalogue));
   api.route("/lists", listRoutes(db));
   api.route("/", goalRoutes(db));
