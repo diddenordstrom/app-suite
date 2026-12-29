@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { books, listened, sittings } from "./db/schema";
 import { club } from "./testing";
 import { rowsOf, weekOf } from "./today";
-import type { BookPage, Statistics, Today } from "../shared/api";
+import type { BookPage, ReadDay, Statistics, Today } from "../shared/api";
 
 let clock = 0;
 const at = (iso: string) => { clock = Date.parse(iso); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(clock); };
@@ -215,5 +215,56 @@ describe("the statistics", () => {
   });
   it("numbers weeks as a Swedish calendar", () => {
     expect(["2026-12-28", "2027-01-03", "2027-01-04", "2025-12-29", "2024-12-30"].map(weekOf)).toEqual([53, 53, 1, 1, 1]);
+  });
+});
+
+describe("without the clock", () => {
+  it("writes down what was read, today and before, and mends the row", async () => {
+    const { vera, book, goal, day } = await setup();
+    await goal(30);
+    await vera.post("/times", { day: "2027-01-11", minutes: 20, bookId: book });
+    await vera.post("/times", { day: "2027-01-13", minutes: 150, bookId: book });
+    expect(await day()).toMatchObject({ streak: 1, seconds: 9000 });
+    const { id } = await vera.post<{ id: number }>("/times", { day: "2027-01-12", minutes: 10 });
+    expect((await day()).streak).toBe(3);
+    await vera.patch(`/times/${id}`, { minutes: 45, bookId: book });
+    expect((await day()).week.slice(-3).map((d) => d.mark)).toEqual(["read", "met", "met"]);
+    expect(await vera.get<ReadDay>("/times/2027-01-12")).toEqual({ day: "2027-01-12", times: [{ id, bookId: book, title: "Dune", minutes: 45 }], heard: [], books: [{ id: book, title: "Dune" }] });
+    await vera.del(`/times/${id}`);
+    expect((await day()).streak).toBe(1);
+  });
+  it("leaves the bookmark, and is taken back whole", async () => {
+    const { vera, book, day, mine } = await setup();
+    await vera.post("/books/" + book + "/page", { page: 100 });
+    await vera.post("/times", { day: "2027-01-13", minutes: 30, bookId: book });
+    expect((await mine()).page).toBe(100);
+    await vera.post(`/sitting/${(await day()).last!.id}/undo`);
+    expect(await day()).toMatchObject({ open: null, seconds: 0, last: null });
+    // Yesterday's isn't something for the front page.
+    await vera.post("/times", { day: "2027-01-12", minutes: 30, bookId: book });
+    expect((await day()).last).toBeNull();
+  });
+  it("puts a time right that the clock took, but not one that is open", async () => {
+    const { vera, book, day } = await setup();
+    await vera.post("/sitting", { bookId: book });
+    pass(5);
+    expect((await vera.get<ReadDay>("/times/2027-01-13")).times).toEqual([]);
+    await vera.patch("/times/1", { minutes: 20, bookId: book }, 404);
+    await vera.del("/times/1", 404);
+    await vera.post("/sitting/end");
+    await vera.patch("/times/1", { minutes: 125, bookId: null });
+    expect((await day()).seconds).toBe(7500);
+  });
+  it("takes only one's own books and times, and days that can be", async () => {
+    const { vera, sixten, book } = await setup();
+    for (const body of [{ day: "2027-01-14", minutes: 5 }, { day: "2027-02-30", minutes: 5 }, { day: "1999-12-31", minutes: 5 }, { day: "x", minutes: 5 }, { day: "2027-01-13", minutes: 0 }, { day: "2027-01-13", minutes: 1441 }]) await vera.post("/times", body, 400);
+    await vera.get("/times/2026-02-29", 400);
+    await sixten.post("/times", { day: "2027-01-13", minutes: 5, bookId: book }, 404);
+    const { id } = await vera.post<{ id: number }>("/times", { day: "2027-01-13", minutes: 1000, bookId: book });
+    await vera.post("/times", { day: "2027-01-13", minutes: 441, bookId: book }, 400);
+    await vera.patch(`/times/${id}`, { minutes: 1440, bookId: book });
+    await sixten.patch(`/times/${id}`, { minutes: 5 }, 404);
+    await sixten.del(`/times/${id}`, 404);
+    expect((await sixten.get<ReadDay>("/times/2027-01-13")).times).toEqual([]);
   });
 });

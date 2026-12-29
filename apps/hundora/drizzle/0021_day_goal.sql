@@ -36,6 +36,7 @@ CREATE TABLE `sittings` (
 	`running_since` integer,
 	`seconds` integer DEFAULT 0 NOT NULL,
 	`ended_at` integer,
+	`by_hand` integer DEFAULT false NOT NULL,
 	`pos_before` integer,
 	`page_before` integer,
 	`page_after` integer,

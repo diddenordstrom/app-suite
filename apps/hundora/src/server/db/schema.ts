@@ -375,6 +375,8 @@ export const sittings = sqliteTable("sittings", {
   /** Up to the last pause. */
   seconds: integer("seconds").notNull().default(0),
   endedAt: integer("ended_at"),
+  /** Written down afterwards, without the clock. */
+  byHand: integer("by_hand", { mode: "boolean" }).notNull().default(false),
   /** Where the reader was when it ended, to be taken back, and how many pages it was. */
   posBefore: integer("pos_before"),
   pageBefore: integer("page_before"),

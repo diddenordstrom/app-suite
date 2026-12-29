@@ -372,6 +372,16 @@ export interface Today {
   /** What has just been ended, to be taken back. */
   last: { id: number; place: Place | null } | null;
 }
+/** Every time in a day, to be put right afterwards. Only ever sent to the reader. */
+export interface ReadDay {
+  day: string;
+  /** The clock's and what was written by hand. What is open isn't here. */
+  times: { id: number; bookId: number | null; title: string | null; minutes: number }[];
+  /** From Audiobookshelf, and changed there. */
+  heard: { title: string | null; minutes: number }[];
+  /** What it could have been: what is being read first. */
+  books: { id: number; title: string }[];
+}
 /** For the statistics: days, weeks and books by how long. */
 export interface Habit {
   goal: DayGoal | null;

@@ -29,6 +29,7 @@ import { DiaryPage, LikedPage } from "./pages/Diary";
 import { DrawPage } from "./pages/Draw";
 import { DaysPage, StatisticsPage } from "./pages/Statistics";
 import { DayGoalPage, ReadPage } from "./pages/Read";
+import { TimesPage } from "./pages/Times";
 import { Earlier, GoalScreen, TheirShelf } from "./pages/Goal";
 
 export function App() {
@@ -65,6 +66,7 @@ function Inside() {
       <Route path="/lasare/:id" element={<PersonPage />} />
       <Route path="/folk" element={<EverybodyPage />} />
       <Route path="/las" element={<ReadPage />} />
+      <Route path="/tid" element={<TimesPage />} />
       <Route path="/lasmal" element={<DayGoalPage listens={data.listens} />} />
       <Route path="/statistik" element={<StatisticsPage />} />
       <Route path="/statistik/tid" element={<DaysPage />} />

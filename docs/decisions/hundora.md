@@ -203,6 +203,7 @@ A goal of so many minutes a day, a clock to read by, and days in a row. It works
 - **A page, not only a chapter**, as some books have no clear ones. The number can be dragged, or tapped and typed; it is underlined and stronger than its neighbours so that one sees it. A page is turned into chapters or percent for the club, rounded down, so that nobody is shown a slip too early.
 - **A row counts every day one read**, also without the clock. Days off don't break it. A day when the goal was reached has a big orange corner, a day with less a small dark one.
 - **A day keeps its colour** when the goal is changed: it is measured by the goal of that day.
+- **The phone isn't needed.** "I've read my 30 minutes" in the banner is one tap, fills up the day to the goal and can be undone. Any other time, on any day there has been, is written down, changed or removed on a page of its own, also from the calendar and from Log. A day that is filled in afterwards mends the row: it is one's own diary, so nothing is held against it. The bookmark stays where it is.
 - **A forgotten clock** asks after three hours, and one pulls the bookmark back to where one stopped.
 - **Listening counts** if one wants, from Audiobookshelf. Minutes that overlap the clock are counted once.
 - **No reminders.** Left out on purpose for now.

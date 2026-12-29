@@ -3,12 +3,24 @@ import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import { dayGoals } from "../db/schema";
-import { arr, badRequest, idParam, int, readBody } from "../http";
+import { arr, badRequest, idParam, int, readBody, type Body } from "../http";
 import type { ListeningService } from "../listening";
-import { dropSitting, endSitting, pauseSitting, setGoal, startSitting, todayOf, undoSitting } from "../today";
-import { me, type AppEnv } from "../viewer";
+import { addTime, changeTime, dayOf, dropSitting, endSitting, pauseSitting, removeTime, setGoal, shift, startSitting, todayOf, undoSitting } from "../today";
+import { me, today, type AppEnv } from "../viewer";
 import { DAY_GOAL_MAX } from "../../shared/api";
 import { readPage } from "./reading";
+
+function readDay(v: unknown): string {
+  if (typeof v !== "string" || !/^\d{4}-\d\d-\d\d$/.test(v) || Number.isNaN(Date.parse(v)) || shift(v, 0) !== v) throw badRequest("day is a date");
+  if (v > today()) throw badRequest("that day hasn't been yet");
+  if (v < "2000-01-01") throw badRequest("too long ago");
+  return v;
+}
+function readTime(b: Body) {
+  const minutes = int(b.minutes, "minutes", 1);
+  if (minutes > 24 * 60) throw badRequest("a day has 24 hours");
+  return { minutes, bookId: b.bookId == null ? null : int(b.bookId, "bookId", 1) };
+}
 
 export function todayRoutes(db: Db, listening: ListeningService) {
   const app = new Hono<AppEnv>();
@@ -40,5 +52,11 @@ export function todayRoutes(db: Db, listening: ListeningService) {
     return c.json({ over, bookId });
   });
   app.post("/sitting/:id/undo", (c) => { undoSitting(db, me(c).id, idParam(c, "id")); return c.json({ ok: true }); });
+
+  /** What was read without the phone, and what the clock got wrong. */
+  app.get("/times/:day", (c) => c.json(dayOf(db, me(c).id, readDay(c.req.param("day")))));
+  app.post("/times", async (c) => { const b = await readBody(c); return c.json({ id: addTime(db, me(c).id, readDay(b.day), readTime(b)) }); });
+  app.patch("/times/:id", async (c) => { changeTime(db, me(c).id, idParam(c, "id"), readTime(await readBody(c))); return c.json({ ok: true }); });
+  app.delete("/times/:id", (c) => { removeTime(db, me(c).id, idParam(c, "id")); return c.json({ ok: true }); });
   return app;
 }

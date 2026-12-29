@@ -7,7 +7,7 @@ import { useQuery } from "../api";
 import { dayMonth, decimal, fullDay, locale, month, monthOf, t, tn, upper } from "../i18n";
 import { Columns, Lanes, Rows, Spines } from "../ui/bars";
 import { Back, Fold, Screen, Waiting } from "../ui/kit";
-import { DayPage, weekday as weekdayOf } from "../ui/today";
+import { DayPage, timeText as time, weekday as weekdayOf } from "../ui/today";
 import { stampText } from "../ui/stamps";
 import { Count } from "./Diary";
 
@@ -116,11 +116,11 @@ function Parts({ s, p, always }: { s: Statistics; p: Period; always: boolean }) 
   </>;
 }
 
-const time = (m: number) => (m < 60 ? t("habit.timeShort", { m }) : t("habit.time", { h: Math.floor(m / 60), m: m % 60 }));
 /** Days in a row, and how the time went. Every day is a page, and its corner says how it was. */
 function HabitParts({ h }: { h: Habit }) {
-  const [day, setDay] = useState<Habit["month"][number] | null>(null);
+  const [day, setDay] = useState<string | null>(null);
   const what = (d: Habit["month"][number]) => (d.minutes ? tn("habit.min", d.minutes) : d.mark === "read" || d.mark === "met" ? t("habit.moved") : t(d.mark === "off" ? "habit.off" : "habit.nothing"));
+  const shown = h.month.find((d) => d.day === day);
   const weeks = h.weeks.map((w) => w.minutes);
   return <>
     <section className="tone-page block-tone relative flex flex-col gap-4 overflow-hidden px-5 pt-6 pb-6.5">
@@ -128,9 +128,10 @@ function HabitParts({ h }: { h: Habit }) {
       {h.longest.days > 1 && <p>{t("habit.longest", { n: h.longest.days, day: fullDay(h.longest.until) })}</p>}
       <div className="grid grid-cols-7 gap-x-1 gap-y-2.5">
         {Array.from({ length: 7 }, (_, i) => <span key={i} aria-hidden className="text-center text-[0.8125rem] text-muted-foreground">{weekday(i, "short").slice(0, 2)}</span>)}
-        {h.month.map((d, i) => <button key={d.day} type="button" aria-pressed={day?.day === d.day} aria-label={t("habit.day", { day: dayMonth(d.day), what: what(d) })} onClick={() => setDay(d)} className={cn("flex flex-col items-center gap-0.75 text-[0.8125rem] font-bold transition-transform", day?.day === d.day && "-translate-y-1.5 -rotate-3")} style={i ? undefined : { gridColumnStart: weekdayOf(d.day) + 1 }}><DayPage mark={d.mark} width={40} behind="var(--background)" />{i + 1}</button>)}
+        {h.month.map((d, i) => <button key={d.day} type="button" aria-pressed={day === d.day} aria-label={t("habit.day", { day: dayMonth(d.day), what: what(d) })} onClick={() => setDay(d.day)} className={cn("flex flex-col items-center gap-0.75 text-[0.8125rem] font-bold transition-transform", day === d.day && "-translate-y-1.5 -rotate-3")} style={i ? undefined : { gridColumnStart: weekdayOf(d.day) + 1 }}><DayPage mark={d.mark} width={40} behind="var(--background)" />{i + 1}</button>)}
       </div>
-      <p aria-live="polite" className="text-lg font-bold tracking-[-0.02em]">{day ? t("habit.day", { day: dayMonth(day.day), what: what(day) }) : t("habit.tap")}</p>
+      <p aria-live="polite" className="text-lg font-bold tracking-[-0.02em]">{shown ? t("habit.day", { day: dayMonth(shown.day), what: what(shown) }) : t("habit.tap")}</p>
+      <Link to={shown ? `/tid?dag=${shown.day}` : "/tid"} className="quiet -my-2 self-start">{t("times.fix")}</Link>
       <ul className="flex flex-wrap gap-x-5.5 text-[0.9375rem]">{(["met", "read"] as const).filter((m) => m === "read" || h.goal).map((m) => <li key={m} className="flex items-center gap-2"><DayPage mark={m} width={20} behind="var(--background)" />{t(`habit.${m}`)}</li>)}</ul>
     </section>
     {weeks.some((n) => n > 0) && <Part tone="tone-apricot" title={t("habit.weeks")} big={time(weeks.at(-1)!)} unit={t("habit.weeksUnit")}><Columns height={76} gap={9} numbers={false} values={weeks} labels={h.weeks.map((w, i) => (i ? String(w.week) : t("habit.week", { n: w.week })))} said={t("habit.weeksSaid", { list: h.weeks.map((w) => `${w.week}: ${w.minutes}`).join(", ") })} /></Part>}

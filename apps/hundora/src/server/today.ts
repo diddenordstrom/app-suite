@@ -4,14 +4,14 @@
  * A day counts as read when there is a minute on the clock, a minute listened, or the bookmark was moved. The goal only
  * gives the day another colour, and days off don't break the row.
  */
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { Db } from "./db";
 import { books, dayGoals, dayGoalSteps, listened, progress, readings, sittings } from "./db/schema";
 import { badRequest, conflict, notFound } from "./http";
 import { foldAt, fullPos, moveTo, note, pageOf, pagesIn, readingOf, save } from "./reading";
 import { today } from "./viewer";
 import { briefs } from "./views";
-import type { DayGoal, DayMark, Habit, Place, Today } from "../shared/api";
+import type { DayGoal, DayMark, Habit, Place, ReadDay, Today } from "../shared/api";
 
 type Sitting = typeof sittings.$inferSelect;
 const HOUR = 3600_000;
@@ -40,7 +40,7 @@ const openOf = (db: Db, readerId: number) => db.select().from(sittings).where(an
 /** Up to now, also when the clock is running. */
 const secondsOf = (s: Sitting, now = Date.now()) => s.seconds + (s.runningSince === null ? 0 : Math.max(0, Math.floor((now - s.runningSince) / 1000)));
 
-interface Spell { bookId: number | null; day: string; seconds: number }
+interface Spell { bookId: number | null; day: string; seconds: number; heard?: true }
 /** Everything with a length: the clock's, and what was listened to but for the part when the clock was running too. */
 function spellsOf(db: Db, readerId: number, listens: boolean): Spell[] {
   const clock = db.select().from(sittings).where(eq(sittings.readerId, readerId)).all();
@@ -50,7 +50,7 @@ function spellsOf(db: Db, readerId: number, listens: boolean): Spell[] {
     ...clock.map((s) => ({ bookId: s.bookId, day: s.day, seconds: secondsOf(s, now) })),
     ...heard.map((l) => {
       const both = clock.reduce((n, s) => n + Math.min(secondsOf(s, now), Math.max(0, (Math.min(l.updatedAt, s.endedAt ?? now) - Math.max(l.startedAt, s.startedAt)) / 1000)), 0);
-      return { bookId: l.bookId, day: l.day, seconds: Math.max(0, Math.floor(l.seconds - both)) };
+      return { bookId: l.bookId, day: l.day, seconds: Math.max(0, Math.floor(l.seconds - both)), heard: true as const };
     }),
   ];
 }
@@ -101,7 +101,7 @@ export function todayOf(db: Db, readerId: number): Today {
     open: open ? { id: open.id, place: placeIn(db, readerId, open.bookId), seconds: open.seconds, since: open.runningSince, startedAt: open.startedAt, long: open.runningSince !== null && now - open.runningSince > LONG } : null,
     week: Array.from({ length: 7 }, (_, i) => shift(day, i - 6)).map((d) => ({ day: d, mark: mark(d) })),
     reading: db.select({ id: readings.bookId }).from(readings).where(and(eq(readings.readerId, readerId), eq(readings.status, "reading"))).orderBy(desc(readings.updatedAt)).all().map((r) => placeIn(db, readerId, r.id)!),
-    last: last && last.endedAt! > now - UNDO ? { id: last.id, place: placeIn(db, readerId, last.bookId) } : null,
+    last: last && last.endedAt! > now - UNDO && (!last.byHand || last.day === day) ? { id: last.id, place: placeIn(db, readerId, last.bookId) } : null,
   };
 }
 
@@ -156,6 +156,8 @@ export function undoSitting(db: Db, readerId: number, id: number) {
     const s = db.select().from(sittings).where(and(eq(sittings.id, id), eq(sittings.readerId, readerId))).get();
     if (!s) throw notFound();
     if (s.endedAt === null || s.endedAt < Date.now() - UNDO || openOf(db, readerId)) throw conflict("too late");
+    // There is no clock to go back to.
+    if (s.byHand) { tx.delete(sittings).where(eq(sittings.id, id)).run(); return; }
     const book = s.bookId === null ? undefined : db.select().from(books).where(eq(books.id, s.bookId)).get();
     const r = book && readingOf(db, readerId, book.id);
     if (book && s.posBefore !== null && r?.status === "reading") {
@@ -165,6 +167,48 @@ export function undoSitting(db: Db, readerId: number, id: number) {
     tx.update(sittings).set({ endedAt: null, posBefore: null, pageBefore: null, pageAfter: null }).where(eq(sittings.id, id)).run();
   });
 }
+
+const DAY_LONG = 24 * 60;
+const ended = (db: Db, readerId: number, day: string) => db.select().from(sittings).where(and(eq(sittings.readerId, readerId), eq(sittings.day, day), isNotNull(sittings.endedAt))).orderBy(asc(sittings.startedAt), asc(sittings.id)).all();
+export function dayOf(db: Db, readerId: number, day: string): ReadDay {
+  const times = ended(db, readerId, day);
+  const heard = spellsOf(db, readerId, goalOf(db, readerId)?.listens ?? true).filter((s) => s.heard && s.day === day && s.seconds >= 60);
+  const mine = db.select({ id: books.id, title: books.title, status: readings.status }).from(readings).innerJoin(books, eq(books.id, readings.bookId))
+    .where(and(eq(readings.readerId, readerId), inArray(readings.status, ["reading", "finished", "given_up"]))).orderBy(desc(readings.updatedAt)).all();
+  const titles = new Map(db.select({ id: books.id, title: books.title }).from(books).where(inArray(books.id, [...times, ...heard].flatMap((s) => s.bookId ?? []))).all().map((b) => [b.id, b.title]));
+  const title = (id: number | null) => (id === null ? null : titles.get(id) ?? null);
+  return {
+    day,
+    times: times.map((s) => ({ id: s.id, bookId: s.bookId, title: title(s.bookId), minutes: Math.round(s.seconds / 60) })),
+    heard: heard.map((s) => ({ title: title(s.bookId), minutes: Math.round(s.seconds / 60) })),
+    books: [...mine.filter((b) => b.status === "reading"), ...mine.filter((b) => b.status !== "reading")].map(({ id, title }) => ({ id, title })),
+  };
+}
+/** The book is one of the reader's own, and a day has 24 hours. */
+function checkTime(db: Db, readerId: number, day: string, { minutes, bookId }: { minutes: number; bookId: number | null }, but?: number) {
+  if (bookId !== null && !readingOf(db, readerId, bookId)) throw notFound();
+  const others = ended(db, readerId, day).filter((s) => s.id !== but).reduce((n, s) => n + s.seconds, 0) / 60;
+  if (others + minutes > DAY_LONG) throw badRequest("a day has 24 hours");
+}
+/** For what was read without the clock. The bookmark stays where it is. */
+export function addTime(db: Db, readerId: number, day: string, time: { minutes: number; bookId: number | null }): number {
+  checkTime(db, readerId, day, time);
+  const now = Date.now();
+  return db.insert(sittings).values({ readerId, bookId: time.bookId, day, startedAt: now, endedAt: now, seconds: time.minutes * 60, byHand: true }).returning().get().id;
+}
+const timeOf = (db: Db, readerId: number, id: number) => {
+  const s = db.select().from(sittings).where(and(eq(sittings.id, id), eq(sittings.readerId, readerId), isNotNull(sittings.endedAt))).get();
+  if (!s) throw notFound();
+  return s;
+};
+export function changeTime(db: Db, readerId: number, id: number, time: { minutes: number; bookId: number | null }) {
+  const s = timeOf(db, readerId, id);
+  checkTime(db, readerId, s.day, time, id);
+  // The pages were in the other book.
+  const pages = time.bookId === s.bookId ? {} : { posBefore: null, pageBefore: null, pageAfter: null };
+  db.update(sittings).set({ bookId: time.bookId, seconds: time.minutes * 60, ...pages }).where(eq(sittings.id, id)).run();
+}
+export const removeTime = (db: Db, readerId: number, id: number) => { db.delete(sittings).where(eq(sittings.id, timeOf(db, readerId, id).id)).run(); };
 
 /** The week's number, as in a Swedish calendar. */
 export function weekOf(day: string): number {

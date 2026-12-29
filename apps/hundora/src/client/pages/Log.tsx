@@ -35,6 +35,7 @@ export function LogPage() {
         </article>
       ))}
       <Link to="/sok" className={now.length ? "pill pill-line" : "pill tone-page"}>{t("log.other")}</Link>
+      <Link to="/tid" className="quiet self-center">{t("today.write")}</Link>
     </Screen>
   );
 }

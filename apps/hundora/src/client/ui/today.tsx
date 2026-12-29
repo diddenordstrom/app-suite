@@ -29,6 +29,7 @@ export function useClock(today: Today | undefined): number {
   return open.seconds + (open.since === null ? 0 : Math.max(0, Math.floor((today.now - open.since + now - got.at) / 1000)));
 }
 
+export const timeText = (m: number) => (m < 60 ? t("habit.timeShort", { m }) : m % 60 ? t("habit.time", { h: Math.floor(m / 60), m: m % 60 }) : t("habit.hours", { h: m / 60 }));
 export const RIBBON = (depth: number) => `polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - ${depth}px), 0 100%)`;
 export const Corner = ({ size, behind, flap = "var(--orange)", className }: { size: number | string; behind: string; flap?: string; className?: string }) => (
   <svg viewBox="0 0 10 10" aria-hidden className={cn("absolute -top-px -right-px block", className)} style={{ width: size, height: size }}><path d="M0 0h10v10z" fill={behind} /><path d="M0 0v10h10z" fill={flap} /></svg>
@@ -61,12 +62,16 @@ export function TodayBanner() {
         <b className="mt-1.5 block text-[4.375rem] leading-[0.95] tracking-[-0.06em]">{minutes}{goal && <span className="text-[1.75rem] tracking-[-0.03em]">{t("today.of", { n: goal.minutes })}</span>}</b>
         <span className="mt-2 block leading-tight"><b>{first}</b>{(data.streak > 0 || ear) && <span className="block">{ear ?? tn("today.row", data.streak)}</span>}</span>
         {place && <span aria-hidden className="absolute top-4.5 right-6 block w-26 rotate-5">
-          <span className="absolute top-[88%] left-[60%] h-15 w-5.5 bg-tone-ink" style={{ clipPath: RIBBON(9) }} />
+          <span className="absolute top-[88%] left-[74%] h-11 w-5 bg-tone-ink" style={{ clipPath: RIBBON(9) }} />
           <span className="absolute inset-0 translate-x-1 translate-y-0.75 rounded-[2px_6px_6px_2px] bg-white" />
           <span className="relative block"><Cover book={place.book} className="w-full" />{met && <Corner size={30} behind="var(--tone)" flap="var(--sun)" />}</span>
         </span>}
       </Link>
-      {last && <div className="-mt-3 pb-1 pl-5"><button type="button" className="quiet" disabled={busy} onClick={() => void run(async () => { await api("POST", `/sitting/${last.id}/undo`); await refresh(); })}>{t("today.undo")}</button></div>}
+      <div className="-mt-3 flex flex-wrap gap-x-4 px-5 pb-1">
+        {!open && goal && !met && <button type="button" className="quiet" disabled={busy} onClick={() => void run(async () => { await api("POST", "/times", { day: data.week.at(-1)!.day, minutes: goal.minutes - minutes, bookId: place?.book.id ?? null }); await refresh(); })}>{t("today.already", { n: goal.minutes })}</button>}
+        {!open && <Link to="/tid" className="quiet">{t("today.write")}</Link>}
+        {last && <button type="button" className="quiet" disabled={busy} onClick={() => void run(async () => { await api("POST", `/sitting/${last.id}/undo`); await refresh(); })}>{t("today.undo")}</button>}
+      </div>
     </section>
   );
 }

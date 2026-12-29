@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "27bfa65e-348a-47ef-86b8-267e69d15fcb",
+  "id": "b01bddcc-f17b-4b60-9b71-7dfce5dd3752",
   "prevId": "540ba864-fca2-47a1-bf79-c7acd4660df1",
   "tables": {
     "attendance": {
@@ -3115,6 +3115,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "by_hand": {
+          "name": "by_hand",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "pos_before": {
           "name": "pos_before",
