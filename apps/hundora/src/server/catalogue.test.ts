@@ -42,6 +42,15 @@ describe("finding a book", () => {
     expect(await c.coversOf("../x")).toEqual([]);
   });
 
+  it("finds the Swedish book by its English title, and says so", async () => {
+    const swe = [{ title: "Hembiträdet", creator: "McFadden, Freida", language: "swe" }, { title: "Hembiträdet", creator: "McFadden, Freida, 1980-", language: "swe" }, { title: "Pigan i huset", creator: "Lind, Omar", language: "swe" }, { title: "The housemaid", creator: "McFadden, Freida", language: "swe" }];
+    const eng = [{ title: "The housemaid", creator: "McFadden, Freida", language: "eng" }, { title: "The housemaid", creator: "Ezike, Bo", language: "eng" }];
+    const c = createCatalogue(web((url) => (url.includes("openlibrary") ? answer({}) : answer({ xsearch: { list: decodeURIComponent(url).includes("språk:swe") ? swe : eng } }))));
+    expect((await c.search("the housemaid")).found.map((f) => [f.title, f.translated])).toEqual([["The housemaid", undefined], ["Hembiträdet", true], ["The housemaid", undefined]]);
+    // A Swedish title brings nothing along.
+    expect((await c.search("hembiträdet")).found.map((f) => [f.title, f.translated])).toEqual([["Hembiträdet", undefined]]);
+  });
+
   it("puts what someone wrote before what was written about them", async () => {
     const list = [{ title: "Vilhelm Moberg", creator: "Holmes, Philip", language: "swe" }, { title: "Raskens", creator: "Moberg, Vilhelm, 1898-1973", language: "swe" }];
     const c = createCatalogue(web((url) => (url.includes("openlibrary") ? answer({}) : url.includes("swe") ? answer({ xsearch: { list } }) : undefined)));

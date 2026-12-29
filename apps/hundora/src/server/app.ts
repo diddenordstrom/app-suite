@@ -9,10 +9,12 @@ import { createLibraries, demoLibraries, type Libraries } from "./library";
 import { createListening, type ListeningService } from "./listening";
 import { passkeys, sessions, users } from "./db/schema";
 import { ApiError } from "./http";
+import { createTrending, type Trending } from "./trending";
 import { viewerMiddleware, type AppEnv } from "./viewer";
 import { accountRoutes } from "./routes/account";
 import { bookRoutes } from "./routes/books";
 import { clubRoutes } from "./routes/clubs";
+import { diaryRoutes } from "./routes/diary";
 import { feedRoutes } from "./routes/feed";
 import { goalRoutes } from "./routes/goals";
 import { importRoutes } from "./routes/import";
@@ -28,7 +30,7 @@ import { seriesRoutes } from "./routes/series";
 import { readingRoutes } from "./routes/reading";
 
 /** A demo calls no catalogue and no library: it finds the books it came with, and has a library of its own. */
-export function createApp(db: Db, config: Config, catalogue: Catalogue = config.authMode === "demo" ? noCatalogue : createCatalogue(), listening: ListeningService = createListening(db, config), libraries: Libraries = config.authMode === "demo" ? demoLibraries() : createLibraries()) {
+export function createApp(db: Db, config: Config, catalogue: Catalogue = config.authMode === "demo" ? noCatalogue : createCatalogue(), listening: ListeningService = createListening(db, config), libraries: Libraries = config.authMode === "demo" ? demoLibraries() : createLibraries(), trending: Trending = createTrending(catalogue)) {
   const app = new Hono();
   const api = new Hono<AppEnv>();
 
@@ -62,6 +64,7 @@ export function createApp(db: Db, config: Config, catalogue: Catalogue = config.
   api.route("/import", importRoutes(db, catalogue));
   api.route("/lists", listRoutes(db));
   api.route("/", goalRoutes(db));
+  api.route("/", diaryRoutes(db, trending));
   api.route("/series", seriesRoutes(db, catalogue));
 
   app.route("/api", api);

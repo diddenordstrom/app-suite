@@ -21,11 +21,15 @@ A book club for friends ("dog-ear" in Swedish). A club reads the same book, writ
 - **The month's book.** Members take turns, one month each (`src/server/turns.ts`), and write a placard. One meeting at a time, with who is coming.
 - **Lists.** Seen by oneself, a club or everyone; others can be let in to add, and the owner can rank them by hand. Every club has "Nästa bok?" (`src/server/lists.ts`).
 - **The year's shelf.** A goal as empty places on a shelf, private until it is shown to a club, and a goal the club has together that says nothing about anyone's own (`src/server/goals.ts`).
+- **The numbers and the diary.** Books this year out of all, every time one was finished, and the hearts one's lines got; only for oneself (`src/server/diary.ts`).
+- **Hot in the world.** What climbs this week at Open Library, in Swedish or English (`src/server/trending.ts`).
 - **Series.** Found in Wikidata and Open Library or put together by hand, with how far one has come. The backs of later parts are folded (`src/server/series.ts`).
 - **What others think.** Reviews in papers and blogs, linked to by hand with a rating and a short quote, and the ratings of Open Library's readers (`src/server/reviews.ts`).
+- **What a book is about.** Its back and its original title, from Libris and Open Library (`src/server/about.ts`); that of a later part in a series is folded.
+- **What was found before.** Every answer from the catalogues is kept and shown first; they are asked after a second (`src/server/saved.ts`).
 - **Finding books.** Libris and Open Library, put together to one list (`src/server/catalogue.ts`), or by hand. Covers are fetched by the server and kept in the database; a book without one gets a cover drawn from its title.
 
 ## Layout
-`src/server` Hono API (`routes/`, `hold.ts`, `reading.ts`, `clubs.ts`, `turns.ts`, `lists.ts`, `goals.ts`, `series.ts`, `goodreads.ts`, `import.ts`, `library.ts`, `listening.ts`, `loans.ts`, `place.ts`, `remove.ts`, `reviews.ts`, `stamps.ts`, `verdicts.ts`, `catalogue.ts`, `demo.ts`) · `src/client` React PWA (`pages/`, `ui/` = the look, covers and dragging) · `src/shared` types and telling books apart.
+`src/server` Hono API (`routes/`, `hold.ts`, `reading.ts`, `clubs.ts`, `turns.ts`, `lists.ts`, `goals.ts`, `series.ts`, `goodreads.ts`, `import.ts`, `library.ts`, `listening.ts`, `loans.ts`, `place.ts`, `remove.ts`, `reviews.ts`, `stamps.ts`, `verdicts.ts`, `catalogue.ts`, `about.ts`, `marc.ts`, `saved.ts`, `trending.ts`, `diary.ts`, `demo.ts`) · `src/client` React PWA (`pages/`, `ui/` = the look, covers and dragging) · `src/shared` types and telling books apart.
 
 Why things are as they are: [docs/decisions/hundora.md](../../docs/decisions/hundora.md) and [docs/decisions/passkeys.md](../../docs/decisions/passkeys.md).

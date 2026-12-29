@@ -1,6 +1,14 @@
 /** Books: finding, adding, the book's page. */
 export const en = {
   "book.cover": "Cover: {title}",
+  "search.swedish": "In Swedish",
+  "about.title": "What it's about",
+  "about.original": "Original title: {title}",
+  "about.more": "Read more",
+  "about.less": "Show less",
+  "about.from": "From {source}",
+  "about.folded": "The back is folded, since this is a later part. It may give away what happens in the ones before.",
+  "about.unfold": "Show it anyway",
   "rating.of": "{n} of 5 bookmarks",
 
   "search.title": "What are you reading?",
@@ -97,6 +105,14 @@ export const en = {
 
 export const sv: Record<keyof typeof en, string> = {
   "book.cover": "Omslag: {title}",
+  "search.swedish": "På svenska",
+  "about.title": "Vad den handlar om",
+  "about.original": "Originaltitel: {title}",
+  "about.more": "Läs mer",
+  "about.less": "Visa mindre",
+  "about.from": "Från {source}",
+  "about.folded": "Baksidestexten är vikt, eftersom det här är en senare del. Den kan avslöja vad som händer i delarna före.",
+  "about.unfold": "Visa den ändå",
   "rating.of": "{n} av 5 bokmärken",
 
   "search.title": "Vad läser du?",

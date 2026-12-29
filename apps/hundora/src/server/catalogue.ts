@@ -3,6 +3,7 @@
  * for was tried with some twenty titles (docs/decisions/hundora.md). Series come from Wikidata and Open Library. Only
  * fixed hosts are called.
  */
+import { recordsOf, sub } from "./marc";
 import { bookKey, isbn13, mainTitle, personName, words } from "../shared/bookkey";
 import type { Found } from "../shared/api";
 
@@ -29,6 +30,30 @@ const inOrder = (parts: FoundPart[]) => {
   const seen = new Set<number>();
   return parts.sort((a, b) => a.num - b.num).filter((p) => !seen.has(p.num) && seen.add(p.num)).slice(0, PARTS_MAX);
 };
+
+/** So many are shown, of so many that are looked up. */
+const HOT = 18;
+const HOT_ASKED = 40;
+/**
+ * The week's works that stand higher now than over the year. The same few self-help books top every list Open Library
+ * has, all year round, and are no news.
+ */
+export function climbing(week: string[], year: string[]): string[] {
+  return week.filter((key, i) => { const then = year.indexOf(key); return then < 0 || then > i; });
+}
+/** In Swedish when there is such an edition, else in English, else not at all: the work's own title can be in any language, or a remark. One for each author, or a film brings a whole series. */
+export function hotBooks(keys: string[], swedish: OpenDoc[], english: OpenDoc[]): Found[] {
+  const authors = new Set<string>();
+  return keys.flatMap((key) => {
+    const [sv, en] = [swedish, english].map((docs, i) => fromOpenLibrary(docs.filter((d) => d.key === key)).find((h) => h.language === (i ? "eng" : "swe")));
+    const hit = sv ?? en;
+    // Several books in one: "Twisted Love / Twisted Games".
+    if (!hit || (swedish.find((d) => d.key === key)?.title ?? "").includes(" / ") || authors.has(hit.author)) return [];
+    authors.add(hit.author);
+    const title = hit.title.replace(/\s+(?:collector|deluxe|special|standard)\S*\s+edition$/i, "");
+    return [found({ ...hit, title: title.charAt(0).toUpperCase() + title.slice(1) })];
+  }).slice(0, HOT);
+}
 
 interface SeriesDoc extends OpenDoc { series_key?: string[]; series_name?: string[]; series_position?: string[] }
 export function openLibrarySeries(docs: SeriesDoc[], key: string, name: string, swedish: boolean): FoundSeries | null {
@@ -73,6 +98,33 @@ export function cleanBlurb(text: string): string {
   return t.length < 40 ? "" : t.length <= 1200 ? t : `${t.slice(0, 1200).replace(/\s+\S*$/, "")} …`;
 }
 
+export interface AboutBook { blurb: string; from: "libris" | "openlibrary" | null; original: string | null }
+/** Not the book itself, though it has the same title: easy versions and comics. */
+const OTHER = /lättläst|tecknad|seriealbum|serieroman|grafisk[a]? roman|graphic novel|manga|comics|trilogi|samlingsvolym|box/i;
+/** About so long says what it is about and not much more. The longest ones begin with what the papers thought. */
+const GOOD_LENGTH = 500;
+/** What Libris' editions of a book say on their backs, and what it was called before it was translated. */
+export function aboutFrom(marc: string, book: Asked): Omit<AboutBook, "from"> {
+  const [title, wrote] = [bookKey(book.title, ""), words(book.author).at(-1) ?? ""];
+  const same = recordsOf(marc).filter(({ all }) => bookKey((all("245", "a")[0] ?? "").replace(/[\s/:=]+$/, ""), "") === title && all("100", "a").some((n) => words(n).includes(wrote))
+    && !OTHER.test([...all("655", "a"), ...all("245", "b")].join("|")));
+  const spoken = (r: (typeof same)[number]) => r.all("041", "a")[0] ?? r.control("008").slice(35, 38);
+  // An edition in a third language has its back in that.
+  const language = book.language ?? ["swe", "eng"].find((l) => same.some((r) => spoken(r) === l));
+  const mine = same.filter((r) => spoken(r) === language);
+  const backs = mine.flatMap((r) => r.all("520", "a")).map((t) => cleanBlurb(t.replace(/(\p{Ll}[.!?])(?=\p{Lu})/gu, "$1 "))).filter(Boolean);
+  const called = new Map<string, number>();
+  for (const f of mine.flatMap((r) => r.fields("240"))) {
+    const name = (sub(f, "a")[0] ?? "").replace(/^\[|[\s.\]/]+$/g, "");
+    // `l`: what it is translated to. `k`: a selection of several.
+    if (name && name.length <= 200 && sub(f, "l").length && !sub(f, "k").length && bookKey(name, "") !== title) called.set(name, (called.get(name) ?? 0) + 1);
+  }
+  return {
+    blurb: backs.sort((a, b) => Math.abs(a.length - GOOD_LENGTH) - Math.abs(b.length - GOOD_LENGTH))[0] ?? "",
+    original: [...called].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
+  };
+}
+
 const arr = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 const yearOf = (v: string | string[] | undefined) => { const y = arr(v).join(" ").match(/\b(1[5-9]|20)\d\d\b/); return y ? Number(y[0]) : null; };
 
@@ -104,7 +156,7 @@ export function fromOpenLibrary(docs: OpenDoc[]): Hit[] {
   });
 }
 
-const found = (b: Hit): Found => ({ title: b.title, author: b.author, year: b.year, language: b.language, source: b.source, work: b.work, coverId: b.coverId, isbns: [...new Set(b.isbns)].slice(0, 5) });
+const found = (b: Hit): Found => ({ title: b.title, author: b.author, year: b.year, language: b.language, source: b.source, work: b.work, coverId: b.coverId, isbns: [...new Set(b.isbns)].slice(0, 5), ...(b.translated && { translated: true }) });
 
 /** Editions put together to books. */
 function together(hits: Hit[]): Hit[] {
@@ -138,14 +190,24 @@ export function merge(hits: Hit[], q: string): Found[] {
     const extra = byAuthor ? -0.5 : title.filter((w) => !asked.some((a) => w.startsWith(a))).length / title.length;
     return met * 10 - extra * 3 + (b.language === "swe" ? 0.8 : 0) + Math.min(3, Math.log10(b.editions + 1) * 1.4) + (b.coverId ? 0.3 : 0);
   };
-  return together(hits).filter((b) => b.language === null || b.language === "swe" || b.language === "eng")
-    .map((b) => ({ b, s: score(b) })).filter((x) => x.s > 4).sort((a, b) => b.s - a.s).slice(0, 12)
-    .map(({ b }) => found(b));
+  const all = together(hits).filter((b) => b.language === null || b.language === "swe" || b.language === "eng");
+  // Asked for by its English title, Libris answers with the Swedish book too, which it knows the original of but doesn't
+  // tell: one by the same writer, with another title than the one that was asked for. Its sequels come along.
+  // Looked for among the editions: put together, a book that one Swedish record calls by its English title counts as Swedish.
+  const last = (b: Hit) => words(b.author).at(-1);
+  const originals = new Set(hits.filter((b) => b.language === "eng" && words(b.title).every((w) => asked.includes(w)) && asked.every((w) => [...words(b.title), ...words(b.author)].includes(w))).map(last));
+  const isTranslation = (b: Hit) => b.source === "libris" && b.language === "swe" && originals.has(last(b)) && !asked.every((w) => words(b.title).includes(w));
+  const translations = all.filter(isTranslation).sort((a, b) => b.editions - a.editions).slice(0, 4).map((b) => ({ ...b, translated: true as const }));
+  const met = all.filter((b) => !isTranslation(b)).map((b) => ({ b, s: score(b) })).filter((x) => x.s > 4).sort((a, b) => b.s - a.s).map((x) => x.b);
+  // Right after the one that is called just that: many others can share a short English title.
+  const at = met.findIndex((b) => originals.has(last(b)) && translations.some((x) => last(x) === last(b))) + 1;
+  return [...met.slice(0, at), ...translations, ...met.slice(at)].slice(0, 12)
+    .map((b) => found(b));
 }
 
 export function createCatalogue(get: Fetch = fetch) {
-  const json = async (url: string) => {
-    const r = await get(url, { headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT) });
+  const json = async (url: string, wait = TIMEOUT) => {
+    const r = await get(url, { headers: HEADERS, signal: AbortSignal.timeout(wait) });
     if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`);
     return (await r.json()) as unknown;
   };
@@ -253,6 +315,21 @@ export function createCatalogue(get: Fetch = fetch) {
     const { description: d } = (await json(`https://openlibrary.org/works/${work}.json`)) as { description?: string | { value?: string } };
     return cleanBlurb((typeof d === "string" ? d : d?.value) ?? "");
   }
+  /** Libris has the backs of nearly all Swedish books, in Swedish. Open Library's are in English, and better for those. */
+  async function aboutOf(book: Asked): Promise<AboutBook> {
+    const libris = async () => {
+      const q = `tit:(${words(mainTitle(book.title)).join(" ")}) förf:(${words(book.author).at(-1) ?? ""}) mat:bok${book.language && /^[a-z]{3}$/.test(book.language) ? ` språk:${book.language}` : ""}`;
+      const r = await get(`https://libris.kb.se/xsearch?format=marcxml&n=15&query=${encodeURIComponent(q)}`, { headers: HEADERS, signal: AbortSignal.timeout(20_000) });
+      if (!r.ok) throw new Error(`libris ${r.status}`);
+      return aboutFrom(await r.text(), book);
+    };
+    const [here, there] = await Promise.allSettled([libris(), book.work ? blurbOf(book.work) : ""]);
+    if (here.status === "rejected" && (there.status === "rejected" || !there.value)) throw here.reason;
+    const l = here.status === "fulfilled" ? here.value : { blurb: "", original: null };
+    const o = there.status === "fulfilled" ? there.value : "";
+    const from = book.language === "eng" ? (o ? "openlibrary" : l.blurb ? "libris" : null) : l.blurb ? "libris" : o ? "openlibrary" : null;
+    return { blurb: from === "libris" ? l.blurb : o, from, original: l.original };
+  }
   /** What Open Library's readers have given a work, in half bookmarks. */
   async function ratingOf(work: string): Promise<{ rating: number; count: number } | null> {
     if (!/^OL\d+W$/.test(work)) return null;
@@ -260,8 +337,19 @@ export function createCatalogue(get: Fetch = fetch) {
     return s?.average && s.count ? { rating: s.average * 2, count: s.count } : null;
   }
 
-  return { search, cover, coverFor, coversOf, seriesOf, blurbOf, ratingOf };
+  /** What Open Library's readers all over the world look up, borrow and put on their lists this week, more than they usually do. */
+  async function trending(): Promise<Found[]> {
+    const list = async (span: "weekly" | "yearly") => ((await json(`https://openlibrary.org/trending/${span}.json?limit=100&fields=key`, 20_000)) as { works?: { key?: string }[] }).works?.flatMap((w) => (w.key && /^\/works\/OL\d+W$/.test(w.key) ? [w.key] : [])) ?? [];
+    const [week, year] = await Promise.all([list("weekly"), list("yearly")]);
+    const keys = climbing(week, year).slice(0, HOT_ASKED);
+    if (!keys.length) throw new Error("nothing");
+    const fields = "key,title,author_name,first_publish_year,cover_i,language,edition_count,editions,editions.key,editions.title,editions.language,editions.cover_i";
+    const inLanguage = async (lang: "sv" | "en") => ((await json(`https://openlibrary.org/search.json?limit=${keys.length}&lang=${lang}&fields=${fields}&q=${encodeURIComponent(`key:(${keys.map((k) => `"${k}"`).join(" OR ")})`)}`, 20_000)) as { docs?: OpenDoc[] }).docs ?? [];
+    return hotBooks(keys, ...(await Promise.all([inLanguage("sv"), inLanguage("en")])));
+  }
+
+  return { search, cover, coverFor, coversOf, seriesOf, blurbOf, aboutOf, ratingOf, trending };
 }
 export type Catalogue = ReturnType<typeof createCatalogue>;
 /** For the demo: it calls nobody. */
-export const noCatalogue: Catalogue = { search: async () => ({ found: [], partial: false }), cover: async () => null, coverFor: async () => null, coversOf: async () => [], seriesOf: async () => null, blurbOf: async () => "", ratingOf: async () => null };
+export const noCatalogue: Catalogue = { search: async () => ({ found: [], partial: false }), cover: async () => null, coverFor: async () => null, coversOf: async () => [], seriesOf: async () => null, blurbOf: async () => "", aboutOf: async () => ({ blurb: "", from: null, original: null }), ratingOf: async () => null, trending: async () => [] };

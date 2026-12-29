@@ -6,6 +6,7 @@ import { api, refresh, useAction, useQuery } from "../api";
 import { decimal, fullDay, month, nameOf, t, tn, upper, inWords } from "../i18n";
 import { Ask, Back, Bookmarks, ErrorLine, Face, faceColor, Fold, Screen, Waiting } from "../ui/kit";
 import { Cover, DrawnCover } from "../ui/Cover";
+import { AboutBook, useAbout } from "../ui/about";
 import { titleSize } from "../ui/cover";
 import { Heart } from "../ui/Heart";
 import { InList } from "./Lists";
@@ -19,6 +20,7 @@ import { useMe } from "../me";
 export function BookScreen() {
   const { id = "" } = useParams();
   const { data, error } = useQuery<BookPage>(`/books/${id}`);
+  const about = useAbout(Number(id));
   const me = useMe().data!;
   if (!data) return <Waiting error={error} />;
   const { book, mine } = data;
@@ -29,7 +31,7 @@ export function BookScreen() {
         <Fold size={92} />
         <Back />
         <h1 lang="sv" className="display beside-fold" style={{ fontSize: titleSize(book.title, 58) }}>{book.title}</h1>
-        <p className="text-[1.0625rem]">{book.author}{book.year ? `, ${book.year}` : ""}</p>
+        <p className="text-[1.0625rem]">{book.author}{book.year ? `, ${book.year}` : ""}{about?.original && <span className="block text-[0.9375rem]">{t("about.original", { title: about.original })}</span>}</p>
         <div className="grid grid-cols-[150px_minmax(0,1fr)] items-end gap-4.5">
           <Cover book={book} className="w-[150px]" />
           <Shelve id={book.id} mine={mine} />
@@ -38,6 +40,7 @@ export function BookScreen() {
         {mine?.status === "reading" && <Onwards page={data} mine={mine} />}
         {mine && (mine.status === "finished" || mine.status === "given_up") && <Closed page={data} mine={mine} />}
       </section>
+      <AboutBook key={book.id} bookId={book.id} about={about} />
       {data.placard && <section className="tone-blush block-tone relative px-5 pt-5 pb-5.5"><Fold size={46} /><h2 className="text-[0.9375rem] font-bold">{t("pick.placard")}</h2><p lang="sv" className="display mt-1.5 pr-10" style={{ fontSize: titleSize(data.placard, 40) }}>{data.placard}</p></section>}
       <section className="grid grid-cols-2">
         <Score tone="tone-pink" title={t("book.friends")} average={data.friends} color="var(--tone-ink)" empty="light-dark(#e58fb0, #6e3c54)" />

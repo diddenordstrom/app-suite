@@ -11,7 +11,7 @@ import { createDb } from "./db";
 import { readers } from "./db/schema";
 import { openDemo } from "./demo";
 import { today } from "./viewer";
-import type { BookPage, Club, Feed, GoalPage, Home, ListPage, Lists, Me, Profile, SearchResult, SeriesPage, ShelfBook } from "../shared/api";
+import type { BookPage, Club, Feed, GoalPage, Home, ListPage, Lists, Me, Numbers, Profile, SearchResult, SeriesPage, ShelfBook } from "../shared/api";
 
 const dirs: string[] = [];
 afterEach(() => { vi.restoreAllMocks(); for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
@@ -53,6 +53,9 @@ describe("the demo", () => {
     expect((await get<Feed>("/feed?scope=all")).items.length).toBeGreaterThan(5);
     expect((await get<ShelfBook[]>("/shelf")).length).toBeGreaterThan(4);
     expect(await get<SearchResult>("/books/search?q=glas")).toMatchObject({ books: [{ title: "Doktor Glas" }], found: [], partial: false });
+
+    expect(await get<Numbers>("/numbers")).toMatchObject({ total: 5, times: 6, want: 2, lists: 2, hearts: 1 });
+    expect(await get("/trending")).toEqual([]);
 
     const lists = await get<Lists>("/lists");
     expect(lists.mine.map((l) => l.count)).toEqual([2, 4, 2]);
