@@ -62,6 +62,8 @@ export const books = sqliteTable("books", {
   blurbFrom: text("blurb_from", { enum: ["libris", "openlibrary"] }),
   original: text("original"),
   aboutAt: integer("about_at"),
+  /** When its series was last looked for, so that a book without one isn't asked about at every visit. */
+  seriesAt: integer("series_at"),
   /** What Open Library's readers have given it, in half bookmarks, how many they are, and when they were last asked. */
   worldRating: real("world_rating"),
   worldCount: integer("world_count").notNull().default(0),

@@ -57,6 +57,12 @@ describe("finding a book", () => {
     expect((await c.search("moberg")).found.map((f) => f.title)).toEqual(["Raskens", "Vilhelm Moberg"]);
   });
 
+  it("puts the book called just that before those by somebody with that name", async () => {
+    const list = [{ title: "Lägg av!", creator: "Björnstad, Ida", language: "swe" }, { title: "Björnstad", creator: "Backman, Fredrik", language: "swe" }];
+    const c = createCatalogue(web((url) => (url.includes("openlibrary") ? answer({}) : url.includes("swe") ? answer({ xsearch: { list } }) : undefined)));
+    expect((await c.search("björnstad")).found.map((f) => f.title)).toEqual(["Björnstad", "Lägg av!"]);
+  });
+
   it("answers with what there is when a catalogue is down, and asks again next time", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const get = web((url) => (url.includes("openlibrary") ? new Response("", { status: 503 }) : undefined));
@@ -132,6 +138,12 @@ describe("finding a series", () => {
       { num: 2.5, title: "Emellan", author: "Någon Annan", year: null, work: null, coverId: null },
     ] });
     expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for an English title in the ways it can be written", async () => {
+    const asked: string[] = [];
+    await createCatalogue(web((url) => { asked.push(decodeURIComponent(url)); return answer({}); })).seriesOf({ title: "Gone with the wind", author: "Margaret Mitchell", language: "eng", work: null });
+    expect(asked.find((u) => u.includes("wikidata"))).toContain('"Gone with the wind"@en "Gone with the wind"@mul "Gone With The Wind"@en "Gone With The Wind"@mul "Gone with the Wind"@en');
   });
 
   it("can't be led to ask for something else by a title", async () => {

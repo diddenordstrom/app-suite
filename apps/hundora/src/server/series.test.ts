@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { noCatalogue, type Catalogue, type FoundSeries } from "./catalogue";
+import { inSwedish, noCatalogue, swedishTitles, type Catalogue, type FoundSeries } from "./catalogue";
 import { books, series } from "./db/schema";
 import { blurbOpen } from "./hold";
 import { anon, club, type Browser } from "./testing";
@@ -168,5 +168,54 @@ describe("a series from a catalogue", () => {
 
     const down = await club(["Vera"], { catalogue: withSeries(async () => { throw new Error("503"); }) });
     await down.people[0].get(`/books/${await add(down.people[0], "Ett", { source: "libris" })}`);
+  });
+});
+
+describe("the series of a translation", () => {
+  const field = (tag: string, subs: Record<string, string>) => `<datafield ind1=" " ind2=" " tag="${tag}">${Object.entries(subs).map(([c, v]) => `<subfield code="${c}">${v}</subfield>`).join("")}</datafield>`;
+  const record = (title: string, original: Record<string, string> | null, series?: string) => `<record>${original ? field("240", original) : ""}${field("245", { a: title })}${series ? field("490", { a: series }) : ""}</record>`;
+  const marc = [record("Städerskan /", { a: "The cleaner.", l: "Svenska" }), record("Städerskans hemlighet /", { a: "The Cleaner-s Secret", l: "Svenska" }, "[Städerskan] ;"), record("Romaner /", { a: "The cleaner", k: "Urval", l: "Svenska" }), record("Annat /", null)].join("");
+  const part = (num: number, title: string) => ({ num, title, author: "Ida Berg", year: 2020, work: `OL${num}W`, coverId: num });
+  const english: FoundSeries = { name: "Cleaner series", source: "wikidata", parts: [part(1, "The Cleaner"), part(2, "The Cleaner's Secret"), part(2.5, "The Cleaner's Wedding")] };
+  const swedish = inSwedish(english, { title: "Städerskan", original: "The cleaner" }, swedishTitles(marc));
+
+  it("has the Swedish titles, and the English one for what isn't translated", () => {
+    expect(swedish.name).toBe("Städerskan");
+    expect(swedish.parts.map((p) => [p.num, p.title, p.language, p.coverId])).toEqual([[1, "Städerskan", "swe", null], [2, "Städerskans hemlighet", "swe", null], [2.5, "The Cleaner's Wedding", "eng", 2.5]]);
+    // Nothing in Libris says that the series is called that.
+    expect(inSwedish(english, { title: "Städerskan", original: "The cleaner" }, swedishTitles("")).name).toBe("Cleaner series");
+  });
+
+  const setup = async (seriesOfTranslation: Catalogue["seriesOfTranslation"] = async () => swedish) => {
+    const asked = vi.fn(seriesOfTranslation);
+    const catalogue: Catalogue = { ...noCatalogue, aboutOf: async (b) => ({ blurb: `BAKSIDA ${b.title}`, from: "libris", original: b.title === "Städerskan" ? "The cleaner" : null }), seriesOfTranslation: asked };
+    return { asked, ...(await club(["Vera"], { catalogue })) };
+  };
+  it("is found when somebody opens the book, with links to the others and the later backs folded", async () => {
+    const { db, people: [vera], asked } = await setup();
+    const id = await add(vera, "Städerskan", { source: "libris", language: "swe" });
+    const s = await vera.get<SeriesPage>(`/books/${id}/series`);
+    expect(s).toMatchObject({ name: "Städerskan", total: 2, parts: [{ num: 1, book: { id } }, { num: 2, book: { title: "Städerskans hemlighet" } }, { num: 2.5 }] });
+    expect(asked).toHaveBeenCalledWith({ title: "Städerskan", author: "Ida Berg", original: "The cleaner" });
+    expect(await vera.get(`/books/${s.parts[1].book.id}/about`)).toMatchObject({ folded: true, blurb: null });
+    expect(db.select().from(books).where(eq(books.id, s.parts[2].book.id)).get()).toMatchObject({ language: "eng" });
+    // Taken out by a reader, it stays out.
+    await vera.put(`/series/${s.id}`, { name: "Min", parts: [{ bookId: s.parts[1].book.id, num: 2 }] });
+    expect(await vera.get(`/books/${id}/series`)).toBeNull();
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+  it("is the one that knows most of the books", async () => {
+    const short: FoundSeries = { name: "Kort", source: "wikidata", parts: [part(1, "Städerskan"), part(1.5, "Emellan"), part(1.7, "Mer")] };
+    const catalogue: Catalogue = { ...noCatalogue, seriesOf: async () => short, seriesOfTranslation: async () => swedish };
+    const { people: [vera] } = await club(["Vera"], { catalogue });
+    const id = await add(vera, "Städerskan", { source: "libris", language: "swe" });
+    expect(await vera.get<SeriesPage>(`/books/${id}/series`)).toMatchObject({ name: "Städerskan", total: 2 });
+  });
+  it("isn't asked for at every visit when there is none", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { people: [vera], asked } = await setup(async () => { throw new Error("503"); });
+    const id = await add(vera, "Städerskan", { source: "libris", language: "swe" });
+    for (let i = 0; i < 2; i++) expect(await vera.get(`/books/${id}/series`)).toBeNull();
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 });

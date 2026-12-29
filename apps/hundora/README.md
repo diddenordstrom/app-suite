@@ -23,7 +23,7 @@ A book club for friends ("dog-ear" in Swedish). A club reads the same book, writ
 - **The year's shelf.** A goal as empty places on a shelf, private until it is shown to a club, and a goal the club has together that says nothing about anyone's own (`src/server/goals.ts`).
 - **The numbers and the diary.** Books this year out of all, every time one was finished, and the hearts one's lines got; only for oneself (`src/server/diary.ts`).
 - **Hot in the world.** What climbs this week at Open Library, in Swedish or English (`src/server/trending.ts`).
-- **Series.** Found in Wikidata and Open Library or put together by hand, with how far one has come. The backs of later parts are folded (`src/server/series.ts`).
+- **Series.** Found in Wikidata and Open Library, for a translation by its original title, or put together by hand, with how far one has come. The backs of later parts are folded (`src/server/series.ts`).
 - **What others think.** Reviews in papers and blogs, linked to by hand with a rating and a short quote, and the ratings of Open Library's readers (`src/server/reviews.ts`).
 - **What a book is about.** Its back and its original title, from Libris and Open Library (`src/server/about.ts`); that of a later part in a series is folded.
 - **What was found before.** Every answer from the catalogues is kept and shown first; they are asked after a second (`src/server/saved.ts`).

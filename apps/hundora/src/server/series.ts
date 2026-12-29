@@ -1,6 +1,7 @@
 /** Series: found in a catalogue or put together by a reader, and how far somebody has come in one. */
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import type { Catalogue } from "./catalogue";
+import { findAbout } from "./about";
+import type { Catalogue, FoundSeries } from "./catalogue";
 import type { Db } from "./db";
 import { books, covers, readings, series, seriesParts } from "./db/schema";
 import { blurbOpen, hasFinished } from "./hold";
@@ -72,9 +73,15 @@ export function seriesPage(db: Db, s: typeof series.$inferSelect, readerId: numb
   };
 }
 
+/** So late that it isn't looked for again. */
+const NEVER = 8.64e15;
+
 /** The parts as a reader says they are. A book that was in another series moves; a series without parts goes away. */
 export function putParts(db: Db, seriesId: number, name: string, parts: { bookId: number; num: number }[]) {
   db.transaction((tx) => {
+    // One that a reader takes out isn't put back by a catalogue.
+    const out = partsOf(db, seriesId).map((p) => p.bookId).filter((id) => !parts.some((p) => p.bookId === id));
+    if (out.length) tx.update(books).set({ seriesAt: NEVER }).where(inArray(books.id, out)).run();
     tx.update(series).set({ name }).where(eq(series.id, seriesId)).run();
     tx.delete(seriesParts).where(eq(seriesParts.seriesId, seriesId)).run();
     for (const p of parts) tx.insert(seriesParts).values({ ...p, seriesId }).onConflictDoUpdate({ target: seriesParts.bookId, set: { seriesId, num: p.num } }).run();
@@ -93,12 +100,34 @@ export function findSeries(db: Db, catalogue: Catalogue, bookId: number): Promis
   return asked;
 }
 
+const wholeOf = (s: FoundSeries) => s.parts.filter((p) => whole(p.num)).length;
+/** The series as it is in English, with Swedish titles: by the original title, or the same one when there is no other. */
+async function ofTranslation(db: Db, catalogue: Catalogue, book: BookRow) {
+  if (book.language !== "swe") return null;
+  await findAbout(db, catalogue, book);
+  const original = db.select({ original: books.original }).from(books).where(eq(books.id, book.id)).get()?.original;
+  return catalogue.seriesOfTranslation({ title: book.title, author: book.author, original: original ?? book.title }).catch((e: unknown) => { console.warn(`series: ${(e as Error).message}`); return null; });
+}
+
+const WEEK = 7 * 86_400_000;
+/** The series of a book that somebody opens, looked for when that wasn't done lately. */
+export async function openSeries(db: Db, catalogue: Catalogue, book: BookRow): Promise<typeof series.$inferSelect | null> {
+  const known = inSeries(db, book.id)?.id;
+  const ask = known === undefined && (book.seriesAt === null || book.seriesAt < Date.now() - WEEK);
+  const id = known ?? (ask ? await findSeries(db, catalogue, book.id).catch((e: unknown) => { console.warn(`series: ${(e as Error).message}`); return null; }) : null);
+  return id === null ? null : db.select().from(series).where(eq(series.id, id)).get() ?? null;
+}
+
 async function look(db: Db, catalogue: Catalogue, bookId: number): Promise<number | null> {
   const old = inSeries(db, bookId);
   if (old) return old.id;
   const book = db.select().from(books).where(eq(books.id, bookId)).get();
-  const found = book && (await catalogue.seriesOf(book));
-  if (!found) return null;
+  const [here, abroad] = book ? await Promise.all([catalogue.seriesOf(book), ofTranslation(db, catalogue, book)]) : [null, null];
+  // Of "Dune" the Swedish names two books and the English six.
+  const found = abroad && (!here || wholeOf(abroad) > wholeOf(here)) ? abroad : here;
+  // Not before the answer: a server that stops in between asks again.
+  db.update(books).set({ seriesAt: Date.now() }).where(eq(books.id, bookId)).run();
+  if (!book || !found) return null;
   const key = bookKey(book.title, book.author);
   const own = found.parts.find((p) => bookKey(p.title, p.author) === key || (book.work !== null && p.work === book.work));
   if (!own) return null;
@@ -110,7 +139,7 @@ async function look(db: Db, catalogue: Catalogue, bookId: number): Promise<numbe
       const there = p === own ? bookId : tx.select({ id: books.id }).from(books).where(eq(books.key, bookKey(p.title, p.author))).get()?.id;
       if (there !== undefined) return { bookId: there, num: p.num };
       const { id: added } = tx.insert(books).values({
-        key: bookKey(p.title, p.author), title: p.title, author: p.author, year: p.year, language: book.language, source: found.source, work: p.work, createdAt: Date.now(),
+        key: bookKey(p.title, p.author), title: p.title, author: p.author, year: p.year, language: p.language ?? book.language, source: found.source, work: p.work, createdAt: Date.now(),
       }).returning().get();
       made.push({ id: added, coverId: p.coverId });
       return { bookId: added, num: p.num };

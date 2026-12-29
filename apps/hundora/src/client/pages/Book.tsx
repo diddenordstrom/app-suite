@@ -11,7 +11,7 @@ import { titleSize } from "../ui/cover";
 import { Heart } from "../ui/Heart";
 import { InList } from "./Lists";
 import { Reviews } from "../ui/reviews";
-import { partText } from "../ui/series";
+import { partText, placeIn, SeriesRow, useSeries } from "../ui/series";
 import { StampCounts, StampPills } from "../ui/stamps";
 import { LongField, ReadAll, ReadOwn, tooLong } from "../ui/longer";
 import { useMyLibrary, WhereIsIt } from "../ui/library";
@@ -21,9 +21,11 @@ export function BookScreen() {
   const { id = "" } = useParams();
   const { data, error } = useQuery<BookPage>(`/books/${id}`);
   const about = useAbout(Number(id));
+  const series = useSeries(Number(id));
   const me = useMe().data!;
   if (!data) return <Waiting error={error} />;
   const { book, mine } = data;
+  const place = data.series ?? placeIn(series, book.id);
   const started = mine && mine.status !== "want";
   return (
     <Screen>
@@ -36,7 +38,7 @@ export function BookScreen() {
           <Cover book={book} className="w-[150px]" />
           <Shelve id={book.id} mine={mine} />
         </div>
-        <div className="-my-1.5 flex flex-wrap gap-x-5">{data.series && <Link to={`/serie/${data.series.id}`} className="quiet text-left">{partText(data.series)}</Link>}<InList bookId={book.id} /></div>
+        <div className="-my-1.5 flex flex-wrap gap-x-5">{place && <Link to={`/serie/${place.id}`} className="quiet text-left">{partText(place)}</Link>}<InList bookId={book.id} /></div>
         {mine?.status === "reading" && <Onwards page={data} mine={mine} />}
         {mine && (mine.status === "finished" || mine.status === "given_up") && <Closed page={data} mine={mine} />}
       </section>
@@ -48,6 +50,7 @@ export function BookScreen() {
         {data.critics && <Score tone="tone-apricot" title={t("reviews.critics")} average={data.critics} color="var(--tone-ink)" empty="light-dark(#e0b066, #6b4e22)" wide={!data.world} />}
         {data.world && <Score tone="tone-mist" title={t("reviews.world")} average={data.world} color="var(--tone-ink)" empty="var(--empty)" wide={!data.critics} />}
       </section>
+      {series && <SeriesRow series={series} bookId={book.id} />}
       <WhereIsIt bookId={book.id} title={book.title} loans={data.loans} />
       <Slips page={data} mayWrite={!!started} />
       {data.verdicts.some((v) => v.friend && v.by.id !== me.me!.id && v.stamps.length > 0) && <section className="tone-pink block-tone relative mt-8 flex flex-col gap-3 px-5 pt-6 pb-6.5">
@@ -68,7 +71,7 @@ export function BookScreen() {
         </details>
       </section>}
       <Reviews page={data} />
-      <Edges page={data} />
+      <Edges page={{ ...data, series: place }} />
     </Screen>
   );
 }

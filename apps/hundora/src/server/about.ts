@@ -3,7 +3,6 @@ import { eq } from "drizzle-orm";
 import type { Catalogue } from "./catalogue";
 import type { Db } from "./db";
 import { books } from "./db/schema";
-import { backOpen } from "./series";
 import type { BookRow } from "./views";
 import type { About } from "../shared/api";
 
@@ -27,9 +26,9 @@ export function findAbout(db: Db, catalogue: Catalogue, book: BookRow): Promise<
   return ask;
 }
 
-/** `unfold`: the reader asks for the back of a later part all the same. */
-export function aboutFor(db: Db, readerId: number, bookId: number, unfold: boolean): About {
+/** `open`: the back gives nothing away to the reader (series.ts), or they ask for it all the same. */
+export function aboutFor(db: Db, bookId: number, open: boolean): About {
   const b = db.select().from(books).where(eq(books.id, bookId)).get()!;
-  const folded = !!b.blurb && !unfold && !backOpen(db, readerId, bookId);
+  const folded = !!b.blurb && !open;
   return { original: b.original, blurb: folded ? null : b.blurb || null, from: b.blurb && !folded ? b.blurbFrom ?? "openlibrary" : null, folded };
 }

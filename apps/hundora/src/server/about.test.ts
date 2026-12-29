@@ -4,9 +4,9 @@ import { club } from "./testing";
 import type { About, BookPage, SearchResult } from "../shared/api";
 
 const field = (tag: string, subs: Record<string, string>) => `<datafield ind1=" " ind2=" " tag="${tag}">${Object.entries(subs).map(([c, v]) => `<subfield code="${c}">${v}</subfield>`).join("")}</datafield>`;
-interface Made { title?: string; by?: string; lang?: string; back?: string; original?: Record<string, string>; genre?: string; more?: string }
-const record = ({ title = "Städerskan /", by = "Berg, Ida,", lang = "swe", back, original, genre = "Romaner", more = "" }: Made) =>
-  `<record><controlfield tag="008">200101s2020    sw ||||||||||000 f|${lang}|d</controlfield>${field("041", { a: lang })}${field("100", { a: by })}${original ? field("240", original) : ""}${field("245", { a: title, ...(more && { b: more }) })}${back ? field("520", { a: back }) : ""}${field("655", { a: genre })}</record>`;
+interface Made { title?: string; by?: string; volume?: string; lang?: string; back?: string; original?: Record<string, string>; genre?: string; more?: string }
+const record = ({ title = "Städerskan /", by = "Berg, Ida,", volume = "", lang = "swe", back, original, genre = "Romaner", more = "" }: Made) =>
+  `<record><controlfield tag="008">200101s2020    sw ||||||||||000 f|${lang}|d</controlfield>${field("041", { a: lang })}${field("100", { a: by })}${original ? field("240", original) : ""}${field("245", { a: title, ...(volume && { n: volume, p: "Hemligheten" }), ...(more && { b: more }) })}${back ? field("520", { a: back }) : ""}${field("655", { a: genre })}</record>`;
 const marc = (...r: Made[]) => `<xsearch><collection>${r.map(record).join("")}</collection></xsearch>`;
 const book = { title: "Städerskan", author: "Ida Berg", language: "swe", work: null };
 const text = (word: string, n = 500) => `${word} ${"hon städar huset. ".repeat(Math.ceil(n / 18))}`.slice(0, n).trim();
@@ -20,6 +20,11 @@ describe("the back of a book, from Libris", () => {
   it("leaves out other books, languages, easy versions and collections", () => {
     const back = text("FEL");
     expect(aboutFrom(marc({ title: "Städerskan ser dig /", back }, { by: "Lind, Omar,", back }, { lang: "nor", back }, { genre: "Lättläst", back }, { more: "trilogin", back }, { original: { a: "Romaner", k: "Urval", l: "Svenska" } }, { original: { a: "Städerskan" } }), book)).toEqual({ blurb: "", original: null });
+  });
+  it("doesn't take another volume, nor say that it is called the same abroad", () => {
+    const second = { volume: "2", back: text("FEL"), original: { a: "The cleaner's secret", l: "Svenska" } };
+    expect(aboutFrom(marc(second, { original: { a: "Städerskan", l: "Svenska" } }), book)).toEqual({ blurb: "", original: null });
+    expect(aboutFrom(marc(second), book)).toEqual({ blurb: "", original: null });
   });
   it("puts back the space a paper cover's lines had between them", () => {
     expect(aboutFrom(marc({ back: "Vad betyder ett lag för en stad?Allt. Det säger Ida McFadden som bor där." }), book).blurb).toBe("Vad betyder ett lag för en stad? Allt. Det säger Ida McFadden som bor där.");
