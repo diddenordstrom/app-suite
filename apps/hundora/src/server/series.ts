@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { Catalogue } from "./catalogue";
 import type { Db } from "./db";
 import { books, covers, readings, series, seriesParts } from "./db/schema";
-import { blurbOpen } from "./hold";
+import { blurbOpen, hasFinished } from "./hold";
 import { peopleById, toPerson } from "./viewer";
 import { briefs, type BookRow } from "./views";
 import { bookKey } from "../shared/bookkey";
@@ -49,7 +49,7 @@ export function seriesPage(db: Db, s: typeof series.$inferSelect, readerId: numb
     if (at) here.set(at.bookId, [...(here.get(at.bookId) ?? []), toPerson(people.get(id)!)]);
   }
 
-  const read = parts.map((p) => ({ num: p.num, finished: mine.get(p.bookId)?.status === "finished" }));
+  const read = parts.map((p) => ({ num: p.num, finished: !!mine.get(p.bookId) && hasFinished(mine.get(p.bookId)!) }));
   const total = totalOf(parts);
   const done = read.filter((p) => whole(p.num) && p.finished).length;
   return {

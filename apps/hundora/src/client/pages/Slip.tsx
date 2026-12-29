@@ -27,7 +27,7 @@ export function SlipScreen() {
 }
 
 function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; midway: boolean; here: Slip[] }) {
-  const { book } = page;
+  const { book, mine } = page;
   const navigate = useNavigate();
   const [text, setText] = useState("");
   const [laid, setLaid] = useState<Slip | null>(null);
@@ -92,7 +92,7 @@ function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; mid
         </div>
       </> : <>
         <div className="flex flex-1 flex-col gap-3 pt-2">
-          <p role="status" className="text-lg leading-snug">{laid.folded ? t("slip.foldedText") : names ? t("slip.before", { names }) : t(page.readers.length ? "slip.first" : "slip.alone")}</p>
+          <p role="status" className="text-lg leading-snug">{laid.folded ? t(mine?.again || mine?.status === "finished" ? "slip.foldedRead" : "slip.foldedText") : names ? t("slip.before", { names }) : t(page.readers.length ? "slip.first" : "slip.alone")}</p>
           <h2 className="subheading mt-2">{t("slip.who")}</h2>
           <div role="group" aria-label={t("slip.who")} className="flex flex-col gap-2">
             {([["slip.friends", false], ["slip.nobody", true]] as const).map(([label, folded]) => (

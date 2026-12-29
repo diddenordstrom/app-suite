@@ -48,7 +48,7 @@ function Item({ item: i, me }: { item: FeedItem; me: number }) {
   const { chapters } = i.book;
   const did = i.what === "slip"
     ? i.held ? t("talk.wrote") : t(chapters ? "talk.wroteAt" : "talk.wrotePercent", { n: i.pos! })
-    : t(i.what === "finished" ? "talk.finished" : "talk.gaveUp", { title: i.book.title });
+    : t(i.again ? "talk.again" : i.what === "finished" ? "talk.finished" : "talk.gaveUp", { title: i.book.title });
   return (
     <article className="border-b-2 border-border py-4">
       <Link to={`/bok/${i.book.id}`} className="grid grid-cols-[62px_minmax(0,1fr)] gap-4">

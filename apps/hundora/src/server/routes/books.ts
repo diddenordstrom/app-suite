@@ -4,9 +4,9 @@ import { createRateLimiter } from "@homelab/server-kit";
 import type { Catalogue } from "../catalogue";
 import type { Db } from "../db";
 import { books, covers, readings } from "../db/schema";
-import { maySeeLine, reached } from "../hold";
+import { maySeeLine, reached, saidStatus } from "../hold";
 import { ApiError, badRequest, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
-import { setChapters, slipsIn, slipView } from "../reading";
+import { earlier, setChapters, slipsIn, slipView } from "../reading";
 import { fillIn, findSeries, inSeries } from "../series";
 import { friendsOf, isInside, me, peopleById, type AppEnv } from "../viewer";
 import { briefs } from "../views";
@@ -124,15 +124,16 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
       book: briefs(db, [book.id]).get(book.id)!,
       mine: mine ? {
         status: mine.status, pos: mine.pos, startedOn: mine.startedOn, endedOn: mine.endedOn, rating: mine.rating, feel: mine.feel as Feel | null,
-        guess: mine.guess as Guess | null, line: mine.line, lineSpoils: mine.lineSpoils,
+        guess: mine.guess as Guess | null, line: mine.line, lineSpoils: mine.lineSpoils, again: mine.nth > 1,
+        earlier: earlier(db, reader.id, book.id).filter((p) => p.status === "finished").map((p) => ({ endedOn: p.endedOn, rating: p.rating })),
       } : null,
       friends: average(rows.filter(ours).map((r) => r.rating)),
       all: average(rows.map((r) => r.rating)),
       slips: found.map((s) => slipView(s, reader.id, at, people)),
-      verdicts: rows.filter((r) => (r.status === "finished" || r.status === "given_up") && (r.rating !== null || r.line !== null))
+      verdicts: rows.filter((r) => saidStatus(r) !== null && (r.rating !== null || r.line !== null))
         .sort((a, b) => Number(ours(b)) - Number(ours(a)) || (b.endedAt ?? 0) - (a.endedAt ?? 0)).slice(0, 30).map((r) => {
           const open = maySeeLine(r, reader.id, at);
-          return { by: people.get(r.readerId)!, friend: ours(r), status: r.status as "finished" | "given_up", rating: r.rating, feel: r.feel as Feel | null, line: open ? r.line : null, lineHeld: !open && r.line !== null, at: r.endedAt ?? 0 };
+          return { by: people.get(r.readerId)!, friend: ours(r), status: saidStatus(r)!, rating: r.rating, feel: r.feel as Feel | null, line: open ? r.line : null, lineHeld: !open && r.line !== null, at: r.endedAt ?? 0 };
         }),
       readers: rows.filter((r) => r.readerId !== reader.id && friends.has(r.readerId) && r.status !== "want").map((r) => ({ by: people.get(r.readerId)!, pos: r.pos, status: r.status })),
       placard: book.placard, series: inSeries(db, book.id), admin: c.get("admin"), mayEdit: book.addedBy === reader.id || c.get("admin"),

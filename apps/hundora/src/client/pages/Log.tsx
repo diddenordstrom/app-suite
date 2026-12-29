@@ -52,16 +52,19 @@ export function QuickLog() {
 
 function Form({ page: { book, mine }, onSaved }: { page: BookPage; onSaved: () => void }) {
   const closed: MyReading | null = mine?.status === "finished" ? mine : null;
-  const [rating, setRating] = useState(closed?.rating ?? 0);
-  const [line, setLine] = useState(closed?.line ?? "");
-  const [spoils, setSpoils] = useState(closed?.lineSpoils ?? false);
+  // Read again: what one thought last time is there to be changed.
+  const said = closed ?? (mine?.again ? mine : null);
+  const [rating, setRating] = useState(said?.rating ?? 0);
+  const [line, setLine] = useState(said?.line ?? "");
+  const [spoils, setSpoils] = useState(said?.lineSpoils ?? false);
   const today = todayIso();
-  const [day, setDay] = useState(closed?.endedOn ?? today);
+  // Null: finished, but nobody knows when. It stays so unless a day is chosen.
+  const [day, setDay] = useState(closed ? closed.endedOn : today);
   const { run, busy, error } = useAction();
   const navigate = useNavigate();
   const save = () => void run(async () => {
     if (!closed) await api("POST", `/books/${book.id}/finish`);
-    await api("PATCH", `/books/${book.id}/reading`, { rating: rating || null, line, lineSpoils: spoils && line.trim() !== "", endedOn: day });
+    await api("PATCH", `/books/${book.id}/reading`, { rating: rating || null, line, lineSpoils: spoils && line.trim() !== "", ...(day && { endedOn: day }) });
     await refresh();
     onSaved();
   });
@@ -71,13 +74,13 @@ function Form({ page: { book, mine }, onSaved }: { page: BookPage; onSaved: () =
         <button type="button" aria-label={t("common.close")} onClick={() => navigate(`/bok/${book.id}`, { replace: true })} className="flex size-11 items-center"><CloseIcon /></button>
         {/* The date reads as a sentence and is a date field: a tap anywhere on it opens the phone's own picker. */}
         <label className="relative flex min-h-11 items-center text-[0.9375rem] text-muted-foreground underline decoration-dotted underline-offset-4 focus-within:outline-3 focus-within:outline-ring">
-          {day === today ? t("log.today", { date: dayMonth(day) }) : `${t("log.date")} ${dayMonth(day)} ${day.slice(0, 4)}`}
-          <input type="date" aria-label={t("log.date")} value={day} max={today} required onChange={(e) => { if (e.target.value) setDay(e.target.value); }} onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* the field itself opens it */ } }} className="absolute inset-0 size-full cursor-pointer opacity-0" />
+          {!day ? t("log.noDate") : day === today ? t("log.today", { date: dayMonth(day) }) : `${t("log.date")} ${dayMonth(day)} ${day.slice(0, 4)}`}
+          <input type="date" aria-label={t("log.date")} value={day ?? ""} max={today} required={!!day} onChange={(e) => { if (e.target.value) setDay(e.target.value); }} onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* the field itself opens it */ } }} className="absolute inset-0 size-full cursor-pointer opacity-0" />
         </label>
       </div>
       <div className="grid grid-cols-[104px_minmax(0,1fr)] items-end gap-4.5">
         <Cover book={book} className="w-[104px]" />
-        <div><h1 lang="sv" className="display" style={{ fontSize: titleSize(book.title, 40) }}>{book.title}</h1><p className="mt-2.5 text-muted-foreground">{tookText(mine?.startedOn ?? null, day, book.chapters).join(", ") || book.author}</p></div>
+        <div><h1 lang="sv" className="display" style={{ fontSize: titleSize(book.title, 40) }}>{book.title}</h1><p className="mt-2.5 text-muted-foreground">{tookText(day && (mine?.startedOn ?? null), day ?? "", book.chapters).join(", ") || book.author}</p></div>
       </div>
       <div className="flex flex-col gap-3">
         <PullBookmarks rating={rating} onPick={setRating} height={92} idle="var(--empty)" />

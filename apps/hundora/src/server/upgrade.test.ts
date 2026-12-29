@@ -4,37 +4,76 @@ import path from "node:path";
 import { expect, it } from "vitest";
 import { openDb } from "@homelab/server-kit";
 import { createApp } from "./app";
-import { createDb } from "./db";
+import { createDb, type Db } from "./db";
 import * as schema from "./db/schema";
-import { browser, config } from "./testing";
-import type { BookPage, Club, GoalPage, Lists } from "../shared/api";
+import { browser, config, type Browser } from "./testing";
+import type { BookPage, Club, Ending, GoalPage, Lists } from "../shared/api";
 
-it("keeps everything from the first version, and gives its clubs what is new", async () => {
+const TABLES = ["users", "readers", "clubs", "memberships", "books", "readings", "progress", "slips", "lists", "list_books", "goals", "goal_clubs", "club_goals", "series", "series_parts", "picks"]
+  .map((name) => `select * from ${name} order by 1, 2, 3`);
+
+/** A database as it was after the first `n` migrations, with `sql` in it, and then opened by the app of today. */
+async function upgraded(n: number, sql: string, check: (now: { db: Db; b: Browser; before: (q: string) => unknown[] }) => Promise<void>) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hundora-"));
   try {
-    // The database as it was before there were lists: only the first two migrations.
     const old = path.join(dir, "drizzle");
     fs.cpSync("drizzle", old, { recursive: true });
     const journal = path.join(old, "meta", "_journal.json");
     const all = JSON.parse(fs.readFileSync(journal, "utf8")) as { entries: { tag: string }[] };
-    fs.writeFileSync(journal, JSON.stringify({ ...all, entries: all.entries.slice(0, 2) }));
+    fs.writeFileSync(journal, JSON.stringify({ ...all, entries: all.entries.slice(0, n) }));
     const file = path.join(dir, "app.db");
     const before = openDb(file, schema, old).$client;
-    before.exec(`insert into users values (1, 'dev-user', null, 'Dev', 1);
+    before.exec(sql);
+    const there = new Set(before.prepare("select name from sqlite_master").pluck().all());
+    const had = new Map(TABLES.filter((q) => there.has(q.split(" ")[3])).map((q) => [q, before.prepare(q).all()]));
+    before.close();
+
+    const db = createDb(file);
+    expect(db.$client.pragma("foreign_key_check")).toEqual([]);
+    await check({ db, b: browser(createApp(db, config)), before: (q) => had.get(q)! });
+    db.$client.close();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+it("keeps everything from the first version, and gives its clubs what is new", () => upgraded(2, `insert into users values (1, 'dev-user', null, 'Dev', 1);
       insert into readers values (1, 'Dev', 't', 1, 1), (2, 'Vera', 'u', null, 1);
       insert into clubs values (1, 'Torsdagsklubben', 'kod', '2026-12', 1);
       insert into memberships values (1, 1, 1, 0, 1), (1, 2, 0, 1, 2);
       insert into books (id, key, title, author, source, chapters, created_at, placard) values (1, 'glas|s', 'Glas', 'H S', 'manual', 9, 1, 'Ond.');
       insert into readings (reader_id, book_id, status, pos, ended_on, ended_at, updated_at, rating) values (1, 1, 'finished', 9, '2026-12-01', 1, 1, 8);
-      insert into slips (reader_id, book_id, pos, text, created_at) values (2, 1, 3, 'hej', 1);`);
-    before.close();
+      insert into slips (reader_id, book_id, pos, text, created_at) values (2, 1, 3, 'hej', 1);`, async ({ b }) => {
+  expect(await b.get<BookPage>("/books/1")).toMatchObject({ placard: "Ond.", mine: { rating: 8 }, slips: [{ text: "hej" }], series: null });
+  expect(await b.get<Club>("/clubs/1")).toMatchObject({ goal: null, shelves: [], members: [{ name: "Dev" }, { name: "Vera" }] });
+  expect((await b.get<Lists>("/lists")).clubs[0]).toMatchObject({ kind: "next", count: 0 });
+  expect((await b.get<GoalPage>("/goals/2026")).books).toMatchObject([{ book: { title: "Glas" } }]);
+}));
 
-    const db = createDb(file);
-    const b = browser(createApp(db, config));
-    expect(await b.get<BookPage>("/books/1")).toMatchObject({ placard: "Ond.", mine: { rating: 8 }, slips: [{ text: "hej" }], series: null });
-    expect(await b.get<Club>("/clubs/1")).toMatchObject({ goal: null, shelves: [], members: [{ name: "Dev" }, { name: "Vera" }] });
-    expect((await b.get<Lists>("/lists")).clubs[0]).toMatchObject({ kind: "next", count: 0 });
-    expect((await b.get<GoalPage>("/goals/2026")).books).toMatchObject([{ book: { title: "Glas" } }]);
-    db.$client.close();
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-});
+it("keeps every row from the version with lists, goals and series", () => upgraded(5, `insert into users values (1, 'dev-user', null, 'Dev', 1);
+  insert into readers values (1, 'Dev', 't', 1, 1), (2, 'Vera', 'u', null, 1), (3, 'Sixten', 'v', null, 1);
+  insert into clubs values (1, 'Torsdagsklubben', 'kod', '2026-12', 1);
+  insert into memberships values (1, 1, 1, 0, 1), (1, 2, 0, 1, 2), (1, 3, 0, 2, 3);
+  insert into books (id, key, title, author, source, chapters, created_at, added_by) values (1, 'glas|s', 'Glas', 'H S', 'manual', 9, 1, 2), (2, 'aniara|m', 'Aniara', 'H M', 'libris', null, 1, null);
+  insert into readings values
+    (1, 1, 'finished', 9, 4, '2026-11-01', '2026-12-01', 8, 'chill', 'end', 'Kort och ond.', 0, 1000, 1000),
+    (2, 1, 'reading', 4, null, '2026-12-01', null, null, null, null, null, 0, null, 5),
+    (3, 1, 'given_up', 2, null, null, '2026-12-05', 3, null, null, 'Inte nu.', 1, 900, 900),
+    (1, 2, 'want', 0, null, null, null, null, null, null, null, 0, null, 7);
+  insert into progress values (1, 1, '2026-11-01', 3), (1, 1, '2026-12-01', 9), (2, 1, '2026-12-01', 4);
+  insert into slips (reader_id, book_id, pos, text, folded, created_at) values (2, 1, 3, 'hej', 0, 1), (1, 1, 2, 'vikt', 1, 2);
+  insert into lists values (1, 1, null, 'Bra', 'all', null, 1, 1, 1, 1), (2, null, 1, '', 'club', null, 1, 0, 1, 1);
+  insert into list_books values (1, 1, 1, 2, 'Läs!', 0, 1, 1, 1);
+  insert into goals values (1, 2026, 12); insert into goal_clubs values (1, 2026, 1); insert into club_goals values (1, 2026, 40);
+  insert into series values (1, 'Serien', 1); insert into series_parts values (1, 1, 1);
+  insert into picks values (1, 1, '2026-12', 2, 1, 'Ond.', 'Därför.');`, async ({ db, b, before }) => {
+  for (const q of TABLES) {
+    const now = db.$client.prepare(q).all() as object[];
+    expect(now, q).toHaveLength(before(q).length);
+    // Everything that was there is there, with what is new beside it.
+    expect(now, q).toMatchObject(before(q) as object[]);
+  }
+  expect((db.$client.prepare("select nth from progress").all())).toEqual([{ nth: 1 }, { nth: 1 }, { nth: 1 }]);
+  expect(await b.get<BookPage>("/books/1")).toMatchObject({ mine: { rating: 8, line: "Kort och ond.", again: false, earlier: [] }, slips: [{ text: "vikt" }, { text: "hej" }], series: { name: "Serien" } });
+  expect(await b.get<Ending>("/books/1/ending")).toMatchObject({ from: "2026-11-01", hidden: [{ text: "vikt" }] });
+  await b.post("/books/1/again");
+  expect((await b.get<BookPage>("/books/1")).mine).toMatchObject({ status: "reading", pos: 0, rating: 8, earlier: [{ endedOn: "2026-12-01", rating: 8 }] });
+}));

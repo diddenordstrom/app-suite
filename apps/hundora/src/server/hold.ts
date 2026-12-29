@@ -5,13 +5,20 @@
 import type { listBooks, readings, slips } from "./db/schema";
 
 type Slip = Pick<typeof slips.$inferSelect, "readerId" | "pos" | "folded">;
-type Reading = Pick<typeof readings.$inferSelect, "status" | "pos">;
+type Reading = Pick<typeof readings.$inferSelect, "status" | "pos" | "nth">;
 
-/** Where the reader is. "Want to read" and nothing at all are both the start. */
+/** Finished, now or an earlier time. */
+export const hasFinished = (r: Pick<Reading, "status" | "nth">) => r.status === "finished" || r.nth > 1;
+
+/** Where the reader is. "Want to read" and nothing at all are both the start. Who reads it again has seen the end. */
 export function reached(r: Reading | undefined): { pos: number; finished: boolean } {
   if (!r || r.status === "want") return { pos: 0, finished: false };
-  return { pos: r.pos, finished: r.status === "finished" };
+  return { pos: r.pos, finished: hasFinished(r) };
 }
+
+/** How the rating and the line are to be read: from a closed book, or from the last time while it is read again. */
+export const saidStatus = (r: Pick<Reading, "status" | "nth">): "finished" | "given_up" | null =>
+  r.status === "finished" || r.status === "given_up" ? r.status : r.status === "reading" && r.nth > 1 ? "finished" : null;
 
 export function maySeeSlip(slip: Slip, viewerId: number, at: { pos: number; finished: boolean }): boolean {
   if (at.finished) return true;

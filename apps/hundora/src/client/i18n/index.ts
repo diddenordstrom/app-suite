@@ -25,6 +25,8 @@ const day = (iso: string) => new Date(`${iso}T12:00:00`);
 /** "2027-01" → "januari", with the year when it isn't within the coming twelve months. */
 export const month = (m: string) => new Intl.DateTimeFormat(locale, { month: "long" }).format(day(`${m}-15`));
 export const dayMonth = (iso: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(day(iso));
+/** A day with its year, unless that is this one. */
+export const fullDay = (iso: string) => dayMonth(iso) + (iso.slice(0, 4) === todayIso().slice(0, 4) ? "" : ` ${iso.slice(0, 4)}`);
 export const weekday = (iso: string) => upper(new Intl.DateTimeFormat(locale, { weekday: "long" }).format(day(iso)));
 /** The reader's own calendar day, as the server writes days. */
 export const todayIso = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date());

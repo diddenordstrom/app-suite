@@ -39,6 +39,10 @@ export interface MyReading {
   guess: Guess | null;
   line: string | null;
   lineSpoils: boolean;
+  /** It has been finished before this time. */
+  again: boolean;
+  /** Those times, the latest first, with what the rating was. Only ever sent to the reader. */
+  earlier: { endedOn: string | null; rating: number | null }[];
 }
 
 export interface Invite {
@@ -158,6 +162,8 @@ export interface FeedItem {
   book: BookBrief;
   at: number;
   what: "slip" | "finished" | "given_up";
+  /** Finished, and not for the first time. */
+  again: boolean;
   /** For a slip: where, and the text once the reader has come there. */
   pos: number | null;
   folded: boolean;
@@ -248,7 +254,7 @@ export interface GoalPage {
   /** Null: none set for this year. */
   target: number | null;
   /** Finished in the year, in that order. */
-  books: { book: BookBrief; endedOn: string; rating: number | null }[];
+  books: { book: BookBrief; nth: number; endedOn: string; rating: number | null }[];
   /** For oneself: which clubs see the shelf, and what they read together. */
   clubs: { id: number; name: string; members: number; shown: boolean; goal: ClubGoal | null }[];
   /** Years to look at. */

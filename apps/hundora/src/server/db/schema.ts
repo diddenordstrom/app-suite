@@ -70,10 +70,16 @@ export const covers = sqliteTable("covers", {
 
 export const READING_STATUS = ["want", "reading", "finished", "given_up"] as const;
 
+/**
+ * A reader and a book: where they are in it now, and the one rating and the one line they have about it. Reading it
+ * again goes on in the same row; what the time before was is kept in `past_readings`.
+ */
 export const readings = sqliteTable("readings", {
   readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
   bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
   status: text("status", { enum: READING_STATUS }).notNull(),
+  /** Which time this is. Above 1 it has been finished before, and all that the end opened stays open. */
+  nth: integer("nth").notNull().default(1),
   /** How far: finished chapters when the book has a number of chapters, else percent. */
   pos: integer("pos").notNull().default(0),
   /** `pos` just before the book was finished: what was held back until then. */
@@ -86,18 +92,31 @@ export const readings = sqliteTable("readings", {
   guess: text("guess"),
   line: text("line"),
   lineSpoils: integer("line_spoils", { mode: "boolean" }).notNull().default(false),
-  /** When it was finished or given up, for the feed. */
+  /** When it was finished or given up, for the feed. While it is read again: when it was last finished. */
   endedAt: integer("ended_at"),
   updatedAt: integer("updated_at").notNull(),
 }, (t) => [primaryKey({ columns: [t.readerId, t.bookId] }), index("readings_book").on(t.bookId), index("readings_ended").on(t.endedAt)]);
+
+/** The times before the one in `readings`. The rating is what it was that time, and only its reader ever gets it. */
+export const pastReadings = sqliteTable("past_readings", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  nth: integer("nth").notNull(),
+  status: text("status", { enum: ["finished", "given_up"] }).notNull(),
+  startedOn: text("started_on"),
+  endedOn: text("ended_on"),
+  rating: integer("rating"),
+  endedAt: integer("ended_at"),
+}, (t) => [primaryKey({ columns: [t.readerId, t.bookId, t.nth] }), index("past_readings_ended").on(t.endedAt)]);
 
 /** Where a reader was at the end of each day they read, for the bars in the ritual. */
 export const progress = sqliteTable("progress", {
   readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
   bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  nth: integer("nth").notNull().default(1),
   day: text("day").notNull(),
   pos: integer("pos").notNull(),
-}, (t) => [primaryKey({ columns: [t.readerId, t.bookId, t.day] })]);
+}, (t) => [primaryKey({ columns: [t.readerId, t.bookId, t.nth, t.day] })]);
 
 export const slips = sqliteTable("slips", {
   id: integer("id").primaryKey({ autoIncrement: true }),
