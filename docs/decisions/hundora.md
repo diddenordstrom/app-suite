@@ -294,6 +294,15 @@ Sources tried on 2026-12-29 with 16 Swedish and English titles:
 - **A rating is turned into bookmarks** by whoever adds it, since papers use different scales. Many give none, and then the review isn't in the mean.
 - **Only the work's number is sent to Open Library**, at most once a week for each book.
 
+## Drawing a book
+
+For somebody who can't choose: the books they want to read, face down in a hand, and one is pulled up ([Draw.tsx](../../apps/hundora/src/client/pages/Draw.tsx)).
+
+- **Chance alone decides.** No taste profile and no suggestions worked out from what somebody has read: with few readers it would be guessing, and a card that is drawn is more fun. The deck is shuffled before anybody touches it, so the card one takes matters.
+- **Two draws more, and never the same book.** After that it only says that this is the one; "Inte i dag" is always there, and nothing is saved until somebody starts reading.
+- **It works alone**, as things should while few use the app.
+- Shaking the phone was passed over: an iPhone asks for permission first.
+
 ## Hot in the world
 
 What people outside are reading just now, on the front page and on the search page until something is typed. Sources looked at on 2026-12-29:

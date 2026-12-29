@@ -45,6 +45,7 @@ export function ListScreen() {
         <h1 lang="sv" className="display beside-fold" style={{ fontSize: titleSize(title, l.kind === "next" ? 56 : 50) }}>{title}</h1>
         <p className="text-[1.0625rem] leading-snug">{about(l)}{l.next && <><br /><b>{t(l.next.me ? "list.youChoose" : "list.chooses", { name: l.next.name, month: month(l.next.month) })}</b></>}</p>
       </section>
+      {l.kind === "want" && l.items.length > 1 && <div className="px-5 pt-5"><Link to="/dra" className="pill pill-pink">{t("draw.title")}</Link></div>}
       {!l.items.length && <p className="px-5 pt-5">{t(l.kind === "next" ? "list.emptyNext" : "list.empty")}</p>}
       {l.ranked
         ? <section className="px-5 pt-4.5 pb-2"><Ranking list={l} busy={busy} onRemove={remove} onWhy={(i) => setWriting(i.id)} />{item && <div className="tone-mist block-tone mt-3 flex flex-col gap-1 p-4.5"><b>{item.book.title}</b><Why key={item.id} listId={l.id} item={item} onDone={() => setWriting(null)} /></div>}</section>

@@ -26,6 +26,7 @@ import { LibraryPage } from "./pages/Library";
 import { PickedPage } from "./pages/Picked";
 import { ChooseFour, EverybodyPage, PersonPage } from "./pages/People";
 import { DiaryPage, LikedPage } from "./pages/Diary";
+import { DrawPage } from "./pages/Draw";
 import { Earlier, GoalScreen, TheirShelf } from "./pages/Goal";
 
 export function App() {
@@ -61,6 +62,7 @@ function Inside() {
       <Route path="/jag" element={<MePage />} />
       <Route path="/lasare/:id" element={<PersonPage />} />
       <Route path="/folk" element={<EverybodyPage />} />
+      <Route path="/dra" element={<DrawPage />} />
       <Route path="/dagbok" element={<DiaryPage />} />
       <Route path="/hjartan" element={<LikedPage />} />
       <Route path="/fyra" element={<ChooseFour />} />
