@@ -62,6 +62,8 @@ export const books = sqliteTable("books", {
   blurbFrom: text("blurb_from", { enum: ["libris", "openlibrary"] }),
   original: text("original"),
   aboutAt: integer("about_at"),
+  /** About how many: the middle one of the editions, since they differ. A reader can say how many their own has. */
+  pages: integer("pages"),
   /** When its series was last looked for, so that a book without one isn't asked about at every visit. */
   seriesAt: integer("series_at"),
   /** What Open Library's readers have given it, in half bookmarks, how many they are, and when they were last asked. */
@@ -145,6 +147,8 @@ export const readings = sqliteTable("readings", {
   longerSpoils: integer("longer_spoils", { mode: "boolean" }).notNull().default(false),
   /** A review brought along from Goodreads. Its reader's alone, until they share it as `longer`. */
   note: text("note"),
+  /** In the edition they have, when they have said so. Only for their own statistics. */
+  pages: integer("pages"),
   /** When it was finished or given up, for the feed; null for one that was brought along, which is no news. While it is read again: when it was last finished. */
   endedAt: integer("ended_at"),
   updatedAt: integer("updated_at").notNull(),

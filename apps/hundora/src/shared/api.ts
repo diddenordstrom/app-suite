@@ -59,6 +59,8 @@ export interface MyReading {
   longerSpoils: boolean;
   /** A review from Goodreads. Only ever sent to the reader. */
   note: string | null;
+  /** Pages in the edition the reader has, when they have said so. */
+  pages: number | null;
   /** It has been finished before this time. */
   again: boolean;
   /** Those times, the latest first, with what the rating was. Only ever sent to the reader. */
@@ -131,6 +133,8 @@ export interface Found {
 export interface About {
   /** What it is called in the language it was written in, when this is a translation. */
   original: string | null;
+  /** About how many pages, of the editions there are. */
+  pages: number | null;
   /** The back of the book. Null when there is none, or when it is folded. */
   blurb: string | null;
   from: "libris" | "openlibrary" | null;
@@ -340,6 +344,31 @@ export const CLUB_GOAL_MAX = 5000;
 export interface Counted { year: number; thisYear: number; total: number }
 /** What is on one's own page. Only ever sent to the reader. */
 export interface Numbers extends Counted { times: number; want: number; lists: number; hearts: number }
+export const PAGES_MAX = 9999;
+/** What a reader's own logging adds up to, for a year or for always. A part is null when there is nothing to count. */
+export interface Period {
+  /** Different books that were finished, and that were put down and not read since. */
+  finished: number;
+  putDown: number;
+  /** How long each time took, the shortest first, and the middle one. Only those with a first and a last day. */
+  days: { middle: number; each: { book: BookBrief; nth: number; days: number }[] } | null;
+  /** Books open at once: on an ordinary reading day, at the most and when, and how many of the days had one, two and so on. */
+  atOnce: { mean: number; most: number; on: string; share: number[]; spans: { bookId: number; from: string; to: string }[] } | null;
+  /** `known` of the `times` a book was finished have a number of pages. */
+  pages: { total: number; known: number; times: number; each: number[]; thin: { book: BookBrief; pages: number }; thick: { book: BookBrief; pages: number } } | null;
+  /** How many books got each rating, half a bookmark first. */
+  ratings: { mean: number; counts: number[] } | null;
+  /** Days on which the bookmark was moved, Monday first. */
+  weekdays: number[] | null;
+  stamps: { stamp: SetStamp; count: number }[];
+  /** Books by the decade they came out, every decade from the first to the last. */
+  decades: { from: number; counts: number[]; oldest: BookBrief; newest: BookBrief } | null;
+  /** Those with more than one book. */
+  authors: { author: string; count: number }[];
+  again: { book: BookBrief; times: number }[];
+}
+/** Only ever sent to the reader. */
+export interface Statistics extends Counted { months: number[]; years: { year: number; count: number }[]; now: Period; always: Period }
 /** Every time a book was finished, the latest first. `endedOn` is null when nobody knows the day. Only ever sent to the reader. */
 export interface Diary extends Counted { times: { book: BookBrief; nth: number; endedOn: string | null; rating: number | null }[] }
 /** A line of one's own that somebody likes. */

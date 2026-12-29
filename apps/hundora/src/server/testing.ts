@@ -63,7 +63,7 @@ export async function club(names: string[], { db = createDb(":memory:"), catalog
 
 /** Everything a phone can ask for about a book and what is said of it. */
 export async function everything(b: Browser, book: number, clubId: number) {
-  const paths = [`/books/${book}`, `/books/${book}/ending`, `/clubs/${clubId}`, "/home", "/feed?scope=club", "/feed?scope=all", "/shelf", "/numbers", "/diary", "/hearts", "/me", "/me/export", "/books/search?q=grannen"];
+  const paths = [`/books/${book}`, `/books/${book}/ending`, `/clubs/${clubId}`, "/home", "/feed?scope=club", "/feed?scope=all", "/shelf", "/numbers", "/statistics", "/diary", "/hearts", "/me", "/me/export", "/books/search?q=grannen"];
   const { mine, clubs, all } = await b.get<Lists>("/lists");
   paths.push(...[...mine, ...clubs, ...all].map((l) => `/lists/${l.id}`), `/lists?book=${book}`, ...[1, 2, 3].map((id) => `/people/${id}`), "/goals", `/goals/${today().slice(0, 4)}`,
     "/stamps", "/loans", "/library", `/clubs/${clubId}/reach/${book}`, `/clubs/${clubId}/picks/${today().slice(0, 7)}`, ...[1, 2, 3].flatMap((id) => [`/loans/${id}`, `/books/${book}/longer/${id}`]));

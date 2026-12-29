@@ -52,14 +52,15 @@ export function seedHundoraDemo(db: Db, userId: number) {
       db.insert(readings).values({ readerId, bookId, status: "finished", pos: 100, posBefore: 0, endedOn: day(ago), endedAt: now - ago * DAY, updatedAt: now - ago * DAY, rating, line, ...more }).run();
     end(nils, glas, 9, 8, "Kort, ond och perfekt för en regnig söndag.", { stamps: [{ key: "hooked" }, { key: "creepy" }] });
     // Read twice, and better the second time.
-    end(me, glas, 30, 9, "Läs den en natt när du inte kan sova.", { stamps: [{ key: "stays" }, { text: "Kollade låset", spoils: false }], nth: 2 });
+    end(me, glas, 30, 9, "Läs den en natt när du inte kan sova.", { stamps: [{ key: "stays" }, { text: "Kollade låset", spoils: false }], nth: 2, startedOn: day(36) });
     db.insert(pastReadings).values({ readerId: me, bookId: glas, nth: 1, status: "finished", startedOn: day(560), endedOn: day(540), rating: 6, endedAt: now - 540 * DAY }).run();
-    end(me, kallo, 45, 7, "Skriven då, handlar om nu.");
+    end(me, kallo, 45, 7, "Skriven då, handlar om nu.", { startedOn: day(58) });
+    ([[glas, 155], [kallo, 207], [aniara, 210], [granne, 342]] as const).forEach(([id, pages]) => db.update(books).set({ pages }).where(eq(books.id, id)).run());
     // From the year before, so that there is more in all than this year.
-    end(me, book("Pesten i Lindby", "Omar Lind", 2017, null), 400, 7, null);
+    end(me, book("Pesten i Lindby", "Omar Lind", 2017, null), 400, 7, null, { startedOn: day(431) });
     end(me, book("Tre kilo salt", "Greta Holm", 2021, null), 430, 6, "Törstig hela vägen.");
     end(tove, kallo, 21, 8, "Drack te misstänksamt i en vecka.", { stamps: [{ key: "creepy" }, { key: "stays" }], longer: "Jag trodde att den skulle kännas gammal. Den kändes som i går.\n\nDet som sitter kvar är inte uppfinningen utan hur gärna alla vill bli ertappade. Läs den långsamt, och inte i samma vecka som du ska på utvecklingssamtal." });
-    end(me, aniara, 70, 8, null, { pos: 103, stamps: [{ key: "cried" }] });
+    end(me, aniara, 70, 8, null, { pos: 103, startedOn: day(95), stamps: [{ key: "cried" }] });
     end(samira, aniara, 16, 9, "Läs den högt för någon.", { pos: 103, stamps: [{ key: "cried" }, { text: "Ringde min mamma", spoils: false }] });
     end(ebba, dune, 25, 7, "Sand överallt, även i sängen.", { pos: 48 });
     end(ebba, ove, 40, 8, "Han skulle ha hatat vår tvättstuga.", { pos: 39 });

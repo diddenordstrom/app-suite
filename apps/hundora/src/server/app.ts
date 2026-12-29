@@ -64,7 +64,7 @@ export function createApp(db: Db, config: Config, catalogue: Catalogue = config.
   api.route("/import", importRoutes(db, catalogue));
   api.route("/lists", listRoutes(db));
   api.route("/", goalRoutes(db));
-  api.route("/", diaryRoutes(db, trending));
+  api.route("/", diaryRoutes(db, catalogue, trending));
   api.route("/series", seriesRoutes(db, catalogue));
 
   app.route("/api", api);

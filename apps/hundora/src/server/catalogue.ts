@@ -127,13 +127,20 @@ export function inSwedish(found: FoundSeries, own: { title: string; original: st
   return { ...found, name: first && series.has(bookKey(first, "")) ? first : found.name, parts };
 }
 
-export interface AboutBook { blurb: string; from: "libris" | "openlibrary" | null; original: string | null }
+export interface AboutBook { blurb: string; from: "libris" | "openlibrary" | null; original: string | null; pages?: number | null }
 /** Not the book itself, though it has the same title: easy versions and comics. */
 const OTHER = /lättläst|tecknad|seriealbum|serieroman|grafisk[a]? roman|graphic novel|manga|comics|trilogi|samlingsvolym|box/i;
 /** About so long says what it is about and not much more. The longest ones begin with what the papers thought. */
 const GOOD_LENGTH = 500;
 /** "Dune, 2, Messias": a volume of its own under the first one's title. */
 const isVolume = (r: ReturnType<typeof recordsOf>[number]) => r.all("245", "n").length > 0 || r.all("245", "p").length > 0;
+const LARGE = /storstil|stor stil|large print/i;
+/** The middle one of the editions: a pocket and a hardback differ, and one odd edition shouldn't decide. */
+export function pagesOf(records: ReturnType<typeof recordsOf>): number | null {
+  const found = records.filter((r) => !LARGE.test(["245", "250", "300", "500", "655"].flatMap((tag) => r.fields(tag)).join(" ")))
+    .flatMap((r) => { const n = Number(r.all("300", "a")[0]?.match(/(\d{2,4})(?=[\s\],[\d]*(?:s\b|sid|p\b|pages))/)?.[1]); return n >= 20 ? [n] : []; }).sort((a, b) => a - b);
+  return found.length ? Math.round((found[(found.length - 1) >> 1] + found[found.length >> 1]) / 2) : null;
+}
 /** What Libris' editions of a book say on their backs, and what it was called before it was translated. */
 export function aboutFrom(marc: string, book: Asked): Omit<AboutBook, "from"> {
   const [title, wrote] = [bookKey(book.title, ""), words(book.author).at(-1) ?? ""];
@@ -155,6 +162,7 @@ export function aboutFrom(marc: string, book: Asked): Omit<AboutBook, "from"> {
     blurb: backs.sort((a, b) => Math.abs(a.length - GOOD_LENGTH) - Math.abs(b.length - GOOD_LENGTH))[0] ?? "",
     // "Dune" is called Dune in Swedish too, and that is nothing to tell.
     original: original && bookKey(original, "") !== title ? original : null,
+    pages: pagesOf(mine),
   };
 }
 
@@ -361,6 +369,12 @@ export function createCatalogue(get: Fetch = fetch) {
     const { description: d } = (await json(`https://openlibrary.org/works/${work}.json`)) as { description?: string | { value?: string } };
     return cleanBlurb((typeof d === "string" ? d : d?.value) ?? "");
   }
+  async function pagesThere(work: string): Promise<number | null> {
+    if (!/^OL\d+W$/.test(work)) return null;
+    const d = (await json(`https://openlibrary.org/search.json?limit=1&fields=number_of_pages_median&q=${encodeURIComponent(`key:"/works/${work}"`)}`)) as { docs?: { number_of_pages_median?: number }[] };
+    const n = d.docs?.[0]?.number_of_pages_median;
+    return n && n >= 20 && n < 10_000 ? Math.round(n) : null;
+  }
   /** Libris has the backs of nearly all Swedish books, in Swedish. Open Library's are in English, and better for those. */
   async function aboutOf(book: Asked): Promise<AboutBook> {
     const libris = async () => {
@@ -371,10 +385,10 @@ export function createCatalogue(get: Fetch = fetch) {
     };
     const [here, there] = await Promise.allSettled([libris(), book.work ? blurbOf(book.work) : ""]);
     if (here.status === "rejected" && (there.status === "rejected" || !there.value)) throw here.reason;
-    const l = here.status === "fulfilled" ? here.value : { blurb: "", original: null };
+    const l = here.status === "fulfilled" ? here.value : { blurb: "", original: null, pages: null };
     const o = there.status === "fulfilled" ? there.value : "";
     const from = book.language === "eng" ? (o ? "openlibrary" : l.blurb ? "libris" : null) : l.blurb ? "libris" : o ? "openlibrary" : null;
-    return { blurb: from === "libris" ? l.blurb : o, from, original: l.original };
+    return { blurb: from === "libris" ? l.blurb : o, from, original: l.original, pages: l.pages ?? (book.work ? await pagesThere(book.work).catch(() => null) : null) };
   }
   /** What Open Library's readers have given a work, in half bookmarks. */
   async function ratingOf(work: string): Promise<{ rating: number; count: number } | null> {

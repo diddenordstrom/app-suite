@@ -62,6 +62,8 @@ export function wrapTitle(title: string): { lines: string[]; size: number } {
   }
 }
 
+/** For books without a title on them, on any ground. */
+export const HUES = ["orange", "pink", "mint", "apricot", "lavender", "sky", "sun"].map((c) => `var(--${c})`);
 const SPINES = [["var(--orange)", DARK], ["var(--pink)", DARK], ["var(--green)", WHITE], ["var(--spine-dark)", WHITE], ["var(--mint)", DARK], ["var(--apricot)", DARK], ["var(--lavender)", DARK]] as const;
 /** Colour and size of a spine, for the shelf and the night table. */
 export function spine(title: string) {
