@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { clientIp, createRateLimiter } from "@homelab/server-kit";
 import type { Config } from "../config";
 import type { Db } from "../db";
-import { books, clubs, goals, listBooks, lists, readers, readings, slips, users } from "../db/schema";
+import { books, clubs, goals, listBooks, lists, readers, readings, reviews, slips, users } from "../db/schema";
 import { addMember, clubsOf, queueOf, removeMember } from "../clubs";
 import { maySeeSlip, reached } from "../hold";
 import { maySeeList, viewerOf } from "../lists";
@@ -66,6 +66,8 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
         slips: own.filter((s) => s.bookId === b.id).map((s) => ({ position: s.pos, written: new Date(s.createdAt).toISOString(), folded: s.folded, text: maySeeSlip(s, r.id, reached(x)) ? s.text : null })),
       })),
       goals: db.select({ year: goals.year, books: goals.target }).from(goals).where(eq(goals.readerId, r.id)).all(),
+      reviews: db.select().from(reviews).innerJoin(books, eq(books.id, reviews.bookId)).where(eq(reviews.addedBy, r.id)).all()
+        .map(({ reviews: x, books: b }) => ({ title: b.title, author: b.author, outlet: x.outlet, critic: x.critic, rating: x.rating === null ? null : x.rating / 2, quote: x.quote, link: x.url })),
       lists: owned.map((l) => ({ title: l.title, seenBy: l.see, ranked: l.ranked, books: listed(added.filter((a) => a.lists.id === l.id)) })),
       // In other people's lists and the clubs' "Nästa bok?". A list the reader no longer sees isn't named.
       addedToLists: added.filter((a) => a.lists.ownerId !== r.id && a.list_books.readerId === r.id)

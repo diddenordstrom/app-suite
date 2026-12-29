@@ -16,6 +16,7 @@ import { goalRoutes } from "./routes/goals";
 import { listRoutes } from "./routes/lists";
 import { monthRoutes } from "./routes/month";
 import { passkeyRoutes } from "./routes/passkeys";
+import { reviewRoutes } from "./routes/reviews";
 import { seriesRoutes } from "./routes/series";
 import { readingRoutes } from "./routes/reading";
 
@@ -45,6 +46,7 @@ export function createApp(db: Db, config: Config, catalogue: Catalogue = config.
   api.route("/clubs", monthRoutes(db));
   api.route("/", feedRoutes(db));
   api.route("/books", bookRoutes(db, catalogue));
+  api.route("/", reviewRoutes(db));
   api.route("/", readingRoutes(db));
   api.route("/lists", listRoutes(db));
   api.route("/", goalRoutes(db));

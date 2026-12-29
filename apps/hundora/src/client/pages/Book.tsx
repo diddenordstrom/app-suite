@@ -8,6 +8,7 @@ import { Ask, Back, Bookmarks, ErrorLine, Face, faceColor, Fold, Screen, Waiting
 import { Cover, DrawnCover } from "../ui/Cover";
 import { titleSize } from "../ui/cover";
 import { InList } from "./Lists";
+import { Reviews } from "../ui/reviews";
 import { partText } from "../ui/series";
 
 export function BookScreen() {
@@ -35,12 +36,15 @@ export function BookScreen() {
       <section className="grid grid-cols-2">
         <Score tone="tone-pink" title={t("book.friends")} average={data.friends} color="var(--tone-ink)" empty="light-dark(#e58fb0, #6e3c54)" />
         <Score tone="tone-green" title={t("book.all")} average={data.all} color="var(--pink)" empty="#2f7a62" />
+        {data.critics && <Score tone="tone-apricot" title={t("reviews.critics")} average={data.critics} color="var(--tone-ink)" empty="light-dark(#e0b066, #6b4e22)" wide={!data.world} />}
+        {data.world && <Score tone="tone-mist" title={t("reviews.world")} average={data.world} color="var(--tone-ink)" empty="var(--empty)" wide={!data.critics} />}
       </section>
       <Slips page={data} mayWrite={!!started} />
       {data.verdicts.length > 0 && <section className="px-5 pt-8">
         <h2 className="heading">{t("verdicts.title")}</h2>
         <div className="mt-3.5 flex flex-col gap-3">{data.verdicts.map((v, i) => <VerdictCard key={v.by.id} verdict={v} tone={i % 3 === 0 ? "tone-mist" : "tone-blush"} />)}</div>
       </section>}
+      <Reviews page={data} />
       <Edges page={data} />
     </Screen>
   );
@@ -144,9 +148,9 @@ function Closed({ page: { book }, mine }: { page: BookPage; mine: MyReading }) {
   );
 }
 
-function Score({ tone, title, average, color, empty }: { tone: string; title: string; average: Average | null; color: string; empty: string }) {
+function Score({ tone, title, average, color, empty, wide }: { tone: string; title: string; average: Average | null; color: string; empty: string; wide?: boolean }) {
   return (
-    <div className={cn("block-tone flex flex-col gap-2 p-5", tone)}>
+    <div className={cn("block-tone flex flex-col gap-2 p-5", tone, wide && "col-span-2")}>
       <b>{title}</b>
       <span className="text-[4.25rem] leading-[0.9] font-bold tracking-[-0.05em]">{average ? decimal(average.rating / 2, 1) : "–"}</span>
       <Bookmarks rating={average?.rating ?? 0} color={color} empty={empty} />

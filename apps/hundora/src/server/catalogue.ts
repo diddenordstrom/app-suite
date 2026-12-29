@@ -237,9 +237,15 @@ export function createCatalogue(get: Fetch = fetch) {
     const { description: d } = (await json(`https://openlibrary.org/works/${work}.json`)) as { description?: string | { value?: string } };
     return cleanBlurb((typeof d === "string" ? d : d?.value) ?? "");
   }
+  /** What Open Library's readers have given a work, in half bookmarks. */
+  async function ratingOf(work: string): Promise<{ rating: number; count: number } | null> {
+    if (!/^OL\d+W$/.test(work)) return null;
+    const { summary: s } = (await json(`https://openlibrary.org/works/${work}/ratings.json`)) as { summary?: { average?: number | null; count?: number } };
+    return s?.average && s.count ? { rating: s.average * 2, count: s.count } : null;
+  }
 
-  return { search, cover, coverFor, coversOf, seriesOf, blurbOf };
+  return { search, cover, coverFor, coversOf, seriesOf, blurbOf, ratingOf };
 }
 export type Catalogue = ReturnType<typeof createCatalogue>;
 /** For the demo: it calls nobody. */
-export const noCatalogue: Catalogue = { search: async () => ({ found: [], partial: false }), cover: async () => null, coverFor: async () => null, coversOf: async () => [], seriesOf: async () => null, blurbOf: async () => "" };
+export const noCatalogue: Catalogue = { search: async () => ({ found: [], partial: false }), cover: async () => null, coverFor: async () => null, coversOf: async () => [], seriesOf: async () => null, blurbOf: async () => "", ratingOf: async () => null };
