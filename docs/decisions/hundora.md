@@ -88,6 +88,7 @@ Whether a book is in at the reader's own library, on its page ("Var finns den?")
 - **The editions are sorted.** An easy version and a comic often share the title with the novel, and can be most of the copies. Libris marks them ("Lättläst", "Tecknade serier", or a 6 in field 008). Only the novel counts, in Swedish and English, and those are told apart; the others are shown by themselves.
 - **A copy counts once**, by its number, as a library may answer for one edition with another's copies.
 - **At most ten editions are asked about**, the novel's and the newest first. When there are more, or some weren't answered for, it says "at least".
+- **The link opens the book when the library's search takes an ISBN**, that of an edition that is in, if there is one. The address is the one in the database, but for forms that are known not to lead there: in the system *quria*, `/search?isbn=` is replaced by the search of the library's own site, which was seen on a phone to open the right edition, at one library. Many have none by ISBN. Then the link goes to the library, with the number beside it to copy.
 - **Without an answer there is still the link.** The page never waits for a library: it is asked for by itself, and given up after six seconds.
 - **Asked seldom:** only when somebody looks at a book or is about to choose one, six questions at a time for everybody together, and an answer is kept for a quarter of an hour.
 - **The addresses are written by others**, so they are asked through the same guard as an Audiobookshelf ([outside.ts](../../packages/server-kit/src/outside.ts)): only https, only the open internet, never sent on. Those written with http are tried with https. A link that a phone opens has to be a web address.
@@ -127,6 +128,7 @@ Tried on 2026-12-28 with about 25 Swedish and English titles, old and new:
 - **A Swedish book doesn't get the work's cover.** It is nearly always the English edition's ("The Emigrants" on *Utvandrarna*), sometimes a scanned title page. It gets a Swedish edition's or a drawn one, and any reader can change it to another edition's.
 - Open Library leaves the editions out of its answer unless `key` is among the fields asked for.
 - **Covers are fetched by the server and kept in the database.** The readers' phones never call Open Library, and the backup has everything.
+- **An ISBN can be typed in too**, with ten or thirteen digits. Then both are asked for that very number, and what they have is shown as it is, in any language: nothing in it looks like what was typed. A number whose last digit doesn't add up finds nothing, and the page says to check it.
 - **A cover is drawn when there is none**, from the title: always the same for the same book.
 - Google Books was over its quota without a key. The Swedish bookshops have the covers, but nothing says that they may be used.
 
@@ -283,6 +285,6 @@ Notifications, envelopes to those who come after, dictation, new releases, and a
 - There is no history of who changed a series, and no way to undo it but to change it back.
 - Swedish books have hardly any readers' ratings from elsewhere. Hardcover has an API, but it needs a key, and how well it knows Swedish books hasn't been tried.
 - Paper books: there is no page with all that a club has; they are found by searching and on the book's page.
-- The library's own search by ISBN, that the link leads to, hasn't been tried in a browser: the libraries' sites weren't open to the session that built it.
+- The link by ISBN has been opened at one library only. Other systems' are as the database has them.
 - About one public library in twelve says what is in. For the others there is only the link.
 - Not listed in the portfolio.
