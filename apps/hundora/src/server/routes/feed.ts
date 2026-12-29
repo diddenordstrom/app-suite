@@ -5,6 +5,7 @@ import type { Db } from "../db";
 import { pastReadings, readers, readings, slips } from "../db/schema";
 import { clubsOf, nextToChoose } from "../clubs";
 import { fourToday } from "../four";
+import { heartsFor } from "../hearts";
 import { maySeeLine, maySeeSlip, reached, saidStatus } from "../hold";
 import { friendsOf, isInside, me, peopleById, today, type AppEnv, type Reader } from "../viewer";
 import { briefs, currentPick, nextMeeting } from "../views";
@@ -43,20 +44,22 @@ export function feedRoutes(db: Db) {
     const written = all ? [] : db.select().from(slips).where(inArray(slips.readerId, people)).orderBy(desc(slips.createdAt)).limit(SHOWN).all();
     const by = briefs(db, [...ends, ...before, ...written].map((x) => x.bookId));
     const names = peopleById(db, [...ends, ...before, ...written].map((x) => x.readerId));
+    const liked = heartsFor(db, ends, reader.id);
+    const NONE = { hearts: 0, hearted: false };
     const items: FeedItem[] = [
       ...ends.map((r): FeedItem => {
         const at = reached(mine.get(r.bookId));
         const open = maySeeLine(r, reader.id, at);
-        return { id: `end-${r.readerId}-${r.bookId}-${r.nth}`, by: names.get(r.readerId)!, book: by.get(r.bookId)!, at: r.endedAt!, what: saidStatus(r)!, again: r.status === "finished" && r.nth > 1, pos: null, folded: false, text: open ? r.line : null, held: !open && r.line !== null, mine: at.pos, rating: r.rating };
+        return { id: `end-${r.readerId}-${r.bookId}-${r.nth}`, by: names.get(r.readerId)!, book: by.get(r.bookId)!, at: r.endedAt!, what: saidStatus(r)!, again: r.status === "finished" && r.nth > 1, pos: null, folded: false, text: open ? r.line : null, held: !open && r.line !== null, mine: at.pos, rating: r.rating, ...liked(r, open) };
       }),
       ...before.map((p): FeedItem => ({
         id: `end-${p.readerId}-${p.bookId}-${p.nth}`, by: names.get(p.readerId)!, book: by.get(p.bookId)!, at: p.endedAt!, what: "finished", again: p.nth > 1, pos: null, folded: false,
-        text: null, held: false, mine: reached(mine.get(p.bookId)).pos, rating: null,
+        text: null, held: false, mine: reached(mine.get(p.bookId)).pos, rating: null, ...NONE,
       })),
       ...written.map((s): FeedItem => {
         const at = reached(mine.get(s.bookId));
         const open = maySeeSlip(s, reader.id, at);
-        return { id: `slip-${s.id}`, by: names.get(s.readerId)!, book: by.get(s.bookId)!, at: s.createdAt, what: "slip", again: false, pos: s.pos, folded: s.folded, text: open ? s.text : null, held: !open, mine: at.pos, rating: null };
+        return { id: `slip-${s.id}`, by: names.get(s.readerId)!, book: by.get(s.bookId)!, at: s.createdAt, what: "slip", again: false, pos: s.pos, folded: s.folded, text: open ? s.text : null, held: !open, mine: at.pos, rating: null, ...NONE };
       }),
     ].sort((a, b) => b.at - a.at).slice(0, SHOWN);
 
@@ -102,6 +105,7 @@ export function feedRoutes(db: Db) {
     const names = peopleById(db, lines.map((r) => r.readerId));
     const own = open.filter((r) => r.readerId === reader.id);
     const by = briefs(db, [...night.map(([id]) => id), ...popular.map(([id]) => id), ...lines.map((r) => r.bookId), ...own.map((r) => r.bookId)]);
+    const liked = heartsFor(db, lines, reader.id);
     const body: Home = {
       picks: heads.sort((a, b) => Number(b.pick?.month === month) - Number(a.pick?.month === month)),
       night: night.map(([id, n]) => ({ book: by.get(id)!, readers: n })),
@@ -112,7 +116,7 @@ export function feedRoutes(db: Db) {
         return { book: by.get(id)!, rating: rated.length ? average(rated).rating : null, readers: n };
       }),
       four: fourToday(db, friendsOf(db, reader.id)),
-      verdicts: lines.map((r) => ({ by: names.get(r.readerId)!, friend: true, status: saidStatus(r)!, rating: r.rating, feel: r.feel as Feel | null, line: r.line, lineHeld: false, at: r.endedAt!, book: by.get(r.bookId)! })),
+      verdicts: lines.map((r) => ({ by: names.get(r.readerId)!, friend: true, status: saidStatus(r)!, rating: r.rating, feel: r.feel as Feel | null, line: r.line, lineHeld: false, ...liked(r, true), at: r.endedAt!, book: by.get(r.bookId)! })),
     };
     return c.json(body);
   });

@@ -43,8 +43,8 @@ function Steps({ page, finished, ending }: { page: BookPage; finished: boolean; 
   const top = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (step !== "close") { scrollTo(0, 0); top.current?.focus(); } }, [step]);
 
-  // Nothing to look back on in a book that was never followed here.
-  const lookBack = !ending || ending.hidden.length > 0 || ending.counts.some((n) => n > 0);
+  // Nothing to look back on in a book that was never followed here, or that took a day.
+  const lookBack = !ending || ending.hidden.length > 0 || (ending.counts.length > 1 && ending.counts.some((n) => n > 0));
   const steps: Step[] = ["close", ...(lookBack ? ["back" as const] : []), "rate", "stamp", "line", "shelf"];
   const at = steps.indexOf(step);
   const next = () => setStep(steps[at + 1]);

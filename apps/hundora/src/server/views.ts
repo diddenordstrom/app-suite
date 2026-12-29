@@ -4,6 +4,7 @@ import type { Config } from "./config";
 import type { Db } from "./db";
 import { attendance, books, covers, meetings, picks, readings } from "./db/schema";
 import { clubGoal, shelvesShown, thisYear } from "./goals";
+import { bestLine } from "./hearts";
 import { picksFrom, queueOf, type ClubRow } from "./clubs";
 import { addMonths } from "./turns";
 import { peopleById, today, toPerson, type Reader } from "./viewer";
@@ -27,9 +28,11 @@ export function currentPick(db: Db, clubId: number): Pick | null {
     ?? [...picksFrom(db, clubId, month).values()].sort((a, b) => a.month.localeCompare(b.month))[0];
   if (!p) return null;
   const shared = db.select({ placard: books.placard }).from(books).where(eq(books.id, p.bookId)).get()?.placard ?? null;
+  const liked = p.placard ?? shared ? null : bestLine(db, p.bookId);
   return {
     month: p.month, by: p.readerId === null ? null : peopleById(db, [p.readerId]).get(p.readerId) ?? null,
-    book: briefs(db, [p.bookId]).get(p.bookId)!, own: p.placard, placard: p.placard ?? shared, why: p.why,
+    book: briefs(db, [p.bookId]).get(p.bookId)!, own: p.placard, placard: p.placard ?? shared ?? liked?.line ?? null,
+    lineBy: liked && (peopleById(db, [liked.writerId]).get(liked.writerId) ?? null), why: p.why,
   };
 }
 

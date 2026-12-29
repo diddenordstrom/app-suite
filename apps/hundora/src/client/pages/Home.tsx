@@ -33,7 +33,7 @@ export function HomePage() {
 
       {data.verdicts.length > 0 && <section className="px-5 pt-8">
         <h2 className="heading">{t("home.think")}</h2>
-        <div className="mt-3.5 flex flex-col gap-3">{data.verdicts.map((v, i) => <Link key={`${v.by.id}-${v.book.id}`} to={`/bok/${v.book.id}`}><VerdictCard verdict={v} tone={i % 3 === 2 ? "tone-mist" : "tone-blush"} book={<span>{v.book.title}</span>} /></Link>)}</div>
+        <div className="mt-3.5 flex flex-col gap-3">{data.verdicts.map((v, i) => <VerdictCard key={`${v.by.id}-${v.book.id}`} verdict={v} tone={i % 3 === 2 ? "tone-mist" : "tone-blush"} bookId={v.book.id} book={v.book} />)}</div>
       </section>}
       {data.four && <section className="flex flex-col gap-3.5 px-5 pt-8">
         <div><h2 className="heading"><Link to={`/lasare/${data.four.person.id}`}>{t("four.of", { owner: owner(data.four.person.name) })}</Link></h2><p className="mt-1 text-[0.9375rem]">{t("four.textOf", { name: data.four.person.name })}</p></div>
@@ -67,7 +67,7 @@ function Placard({ head: { club, pick, joined, next, meeting } }: { head: Home["
           <div className="flex flex-col gap-2">
             {pick.placard ? <p className="text-[1.5625rem] leading-[1.02] font-bold tracking-[-0.03em]">{pick.book.title}</p> : <p className="text-lg font-bold">{pick.book.author}</p>}
             {pick.why && <p className="text-[1.0625rem] leading-tight">”{pick.why}”</p>}
-            <p className="text-[0.9375rem]">{[pick.by && pick.own && t("home.by", { name: pick.by.name }) + ".", chooses].filter(Boolean).join(" ")}</p>
+            <p className="text-[0.9375rem]">{[pick.lineBy && t("home.lineBy", { name: pick.lineBy.name }) + ".", pick.by && pick.own && t("home.by", { name: pick.by.name }) + ".", chooses].filter(Boolean).join(" ")}</p>
           </div>
         </div>
         <ErrorLine>{error}</ErrorLine>

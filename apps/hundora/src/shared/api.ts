@@ -67,8 +67,10 @@ export interface Pick {
   book: BookBrief;
   /** What the chooser wrote. */
   own: string | null;
-  /** What hangs outside: the chooser's, else the admin's for the book, else nothing and the title does. */
+  /** What hangs outside: the chooser's, else the admin's for the book, else the line people like best, else nothing and the title does. */
   placard: string | null;
+  /** Whose line it is, when it is one. */
+  lineBy: Person | null;
   why: string | null;
 }
 export interface Meeting { id: number; date: string; place: string | null; readTo: number | null; coming: Person[] }
@@ -114,7 +116,7 @@ export interface SearchResult {
 /** A slip in a book. `text` is null while it is held back, and then the reason is that it lies further on or is folded. */
 export interface Slip { id: number; by: Person; mine: boolean; pos: number; folded: boolean; text: string | null; at: number }
 /** What someone thought in the end. `line` is null when there is none, or when it is folded for this reader. */
-export interface Verdict { by: Person; friend: boolean; status: "finished" | "given_up"; rating: number | null; feel: Feel | null; line: string | null; lineHeld: boolean; at: number }
+export interface Verdict { by: Person; friend: boolean; status: "finished" | "given_up"; rating: number | null; feel: Feel | null; line: string | null; lineHeld: boolean; hearts: number; hearted: boolean; at: number }
 export interface Average { rating: number; count: number }
 
 export interface BookPage {
@@ -174,6 +176,9 @@ export interface FeedItem {
   /** How far the reader is, for "you are at chapter 6". */
   mine: number;
   rating: number | null;
+  /** On a line that the reader may read. */
+  hearts: number;
+  hearted: boolean;
 }
 export interface Feed {
   people: number;

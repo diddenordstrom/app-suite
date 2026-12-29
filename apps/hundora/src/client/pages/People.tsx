@@ -26,7 +26,7 @@ export function PersonPage() {
       <section className="tone-pink block-tone relative flex flex-col gap-4 px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-6">
         <Fold size={84} />
         <Back />
-        <h1 className="display beside-fold flex items-end gap-3 text-[3.125rem]"><Face person={person} size={52} onPink />{person.name}</h1>
+        <h1 className="display flex items-end gap-3 pr-16 text-[3.125rem]"><Face person={person} size={52} onPink />{person.name}</h1>
       </section>
       <section className="flex flex-col gap-3.5 px-5 pt-7 pb-8">
         <div><h2 className="heading">{mine ? t("four.title") : t("four.of", { owner: owner(person.name) })}</h2><p className="mt-1">{four.length ? mine ? t("four.text") : t("four.textOf", { name: person.name }) : t("four.none")}</p></div>

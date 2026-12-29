@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { cn, Dialog } from "@homelab/ui";
 import { LINE_MAX, PLACARD_MAX, type Average, type BookBrief, type BookPage, type MyReading, type Slip, type Verdict } from "@/shared/api";
@@ -7,6 +7,7 @@ import { decimal, fullDay, month, t, tn, upper, inWords } from "../i18n";
 import { Ask, Back, Bookmarks, ErrorLine, Face, faceColor, Fold, Screen, Waiting } from "../ui/kit";
 import { Cover, DrawnCover } from "../ui/Cover";
 import { titleSize } from "../ui/cover";
+import { Heart } from "../ui/Heart";
 import { InList } from "./Lists";
 import { partText } from "../ui/series";
 
@@ -39,7 +40,7 @@ export function BookScreen() {
       <Slips page={data} mayWrite={!!started} />
       {data.verdicts.length > 0 && <section className="px-5 pt-8">
         <h2 className="heading">{t("verdicts.title")}</h2>
-        <div className="mt-3.5 flex flex-col gap-3">{data.verdicts.map((v, i) => <VerdictCard key={v.by.id} verdict={v} tone={i % 3 === 0 ? "tone-mist" : "tone-blush"} />)}</div>
+        <div className="mt-3.5 flex flex-col gap-3">{data.verdicts.map((v, i) => <VerdictCard key={v.by.id} verdict={v} bookId={book.id} tone={i % 3 === 0 ? "tone-mist" : "tone-blush"} />)}</div>
       </section>}
       {mine?.note && <section className="px-5 pt-8">
         <details className="tone-mist block-tone px-4.5"><summary className="cursor-pointer py-3.5"><b>{t("note.title")}</b><br />{t("note.only")}</summary>
@@ -221,12 +222,19 @@ const TakeAway = ({ id }: { id: number }) => (
   <Ask className="-my-2 min-h-11 text-sm underline underline-offset-3" label={t("slips.takeAway")} title={t("slips.takeAway")} text={t("slips.takeAwayText")} yes={t("slips.takeAway")} onYes={async () => { await api("DELETE", `/slips/${id}`); await refresh(); }} />
 );
 
-export function VerdictCard({ verdict: v, tone, book }: { verdict: Verdict; tone: string; book?: ReactNode }) {
+/** `book`: where it isn't about the book of the page. The whole card then leads there, with the heart and the name on top. */
+export function VerdictCard({ verdict: v, tone, bookId, book }: { verdict: Verdict; tone: string; bookId: number; book?: BookBrief }) {
   return (
-    <article className={cn("block-tone relative flex flex-col gap-2.5 py-4.5 pr-11 pl-4.5", tone)}>
+    <article className={cn("block-tone relative flex flex-col gap-1 pt-4.5 pr-11 pb-2 pl-4.5", tone)}>
       <Fold size={30} />
       {v.lineHeld ? <p className="text-muted-foreground">{t("verdicts.held")}</p> : v.line && <p className="text-[1.375rem] leading-[1.15] font-medium tracking-[-0.015em]">{v.line}</p>}
-      <div className="flex flex-wrap items-center gap-2 text-[0.9375rem]"><Face person={v.by} size={28} /><b>{v.by.name}</b>{v.status === "given_up" && <span>{t("verdicts.gaveUp")}</span>}{book}{v.rating !== null && <Bookmarks rating={v.rating} />}</div>
+      <div className="flex flex-wrap items-center gap-x-2 text-[0.9375rem]">
+        <Link to={`/lasare/${v.by.id}`} className="relative z-10 flex min-h-11 items-center gap-2 font-bold"><Face person={v.by} size={28} />{v.by.name}</Link>
+        {v.status === "given_up" && <span>{t("verdicts.gaveUp")}</span>}
+        {book && <Link to={`/bok/${bookId}`} className="after:absolute after:inset-0">{book.title}</Link>}
+        {v.rating !== null && <Bookmarks rating={v.rating} />}
+        {v.line && <Heart by={v.by} bookId={bookId} hearts={v.hearts} hearted={v.hearted} className="relative z-10 -my-1 ml-auto -mr-7" />}
+      </div>
     </article>
   );
 }

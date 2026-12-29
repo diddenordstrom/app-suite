@@ -57,6 +57,13 @@
       "when": 1798524220636,
       "tag": "0007_four",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798524253210,
+      "tag": "0008_hearts",
+      "breakpoints": true
     }
   ]
 }

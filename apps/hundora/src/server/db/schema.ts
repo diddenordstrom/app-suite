@@ -1,5 +1,5 @@
 import { authTables, passkeyTables } from "@homelab/server-kit";
-import { blob, index, integer, primaryKey, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { blob, foreignKey, index, integer, primaryKey, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 /** Pocket ID users: the admin. Everybody else is only a reader. */
 export const { users, sessions } = authTables();
@@ -230,3 +230,14 @@ export const favourites = sqliteTable("favourites", {
   place: integer("place").notNull(),
   bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
 }, (t) => [primaryKey({ columns: [t.readerId, t.place] }), unique("favourites_once").on(t.readerId, t.bookId)]);
+
+/** Somebody likes somebody's line about a book. It goes when the line does, or becomes another (hearts.ts). */
+export const hearts = sqliteTable("hearts", {
+  writerId: integer("writer_id").notNull(),
+  bookId: integer("book_id").notNull(),
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+}, (t) => [
+  primaryKey({ columns: [t.writerId, t.bookId, t.readerId] }),
+  // The line follows its reading, also to somebody else (remove.ts).
+  foreignKey({ columns: [t.writerId, t.bookId], foreignColumns: [readings.readerId, readings.bookId] }).onDelete("cascade").onUpdate("cascade"),
+]);

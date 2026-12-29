@@ -53,6 +53,10 @@ export const en = {
   "four.read": "From your shelf",
   "four.another": "Look for another",
   "four.moved": "{title} is at place {n}",
+  "heart.give": "Like the line",
+  "heart.n_one": "{count} heart",
+  "heart.n_other": "{count} hearts",
+  "home.lineBy": "A line by {name}",
 };
 export const sv: Record<keyof typeof en, string> = {
   "gr.title": "Ta med dina böcker från Goodreads",
@@ -108,4 +112,8 @@ export const sv: Record<keyof typeof en, string> = {
   "four.read": "Från din hylla",
   "four.another": "Leta efter en annan",
   "four.moved": "{title} står på plats {n}",
+  "heart.give": "Gilla raden",
+  "heart.n_one": "{count} hjärta",
+  "heart.n_other": "{count} hjärtan",
+  "home.lineBy": "En rad av {name}",
 };

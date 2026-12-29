@@ -2,6 +2,7 @@
 import { and, asc, desc, eq, inArray, max, sql } from "drizzle-orm";
 import type { Db } from "./db";
 import { books, meetings, pastReadings, picks, progress, readings, slips } from "./db/schema";
+import { forgetHearts } from "./hearts";
 import { conflict } from "./http";
 import { maySeeSlip, reached } from "./hold";
 import { friendsOf, peopleById, today } from "./viewer";
@@ -27,6 +28,7 @@ export function slipsIn(db: Db, bookId: number, viewerId: number): SlipRow[] {
 }
 
 export function save(db: Db, readerId: number, book: BookRow, change: Partial<Omit<ReadingRow, "readerId" | "bookId">>): ReadingRow {
+  if (change.line !== undefined && change.line !== readingOf(db, readerId, book.id)?.line) forgetHearts(db, readerId, book.id);
   const row = { updatedAt: Date.now(), ...change };
   return db.insert(readings).values({ status: "reading", ...row, readerId, bookId: book.id })
     .onConflictDoUpdate({ target: [readings.readerId, readings.bookId], set: row }).returning().get();
