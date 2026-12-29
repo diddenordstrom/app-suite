@@ -1,6 +1,6 @@
 ---
 title: Hundöra, a book club for friends
-summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, removing a person, what critics and readers elsewhere think, and what is left out
+summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, removing a person, what critics and readers elsewhere think, and what is left out
 type: decision
 status: accepted
 updated: 2026-12-29
@@ -29,6 +29,50 @@ The point of the app is that nobody is told what happens further on. So the serv
 - Going back in the book, or saying that one wasn't done with it after all, shuts things again. [Reading it again](#reading-a-book-again) doesn't.
 
 All of it is one small file, [hold.ts](../../apps/hundora/src/server/hold.ts). The tests write a word in a slip and look for it in everything the server answers, the export included.
+
+## Closing a book
+
+**The ritual is the standard way**, from wherever a book is finished. "Logga snabbt" is a shortcut on its first page. Only a book from before, added to the year's shelf, goes straight to the quick log, as it needs its day more than a ceremony. A closed book opens the quick log's page, where everything one thought can be changed.
+
+### Stamps
+
+- **Twelve words, one or two for a book**, saved as keys and translated in the app. They are in the order they were set, in the reading's own row.
+- **Of the six old ones, *Lurad* is among the twelve and keeps its key.** The other five stay on the books that have them, word for word, and can be kept or taken away there, but aren't offered for other books. A migration moved each to the first of the two places. Passed over: turning them into the nearest new word, as that would put words in people's mouths.
+- **One's own is free text, so it can give the end away** ("Brodern gjorde det" has room to spare). It has a mark of its own, like a line. A marked one is held back until the reader has finished, is only counted as folded, and is never offered to anybody else.
+- **One's own are kept in a drawer**, and friends can use them for as long as they are friends. Throwing one away leaves it on the books.
+- **The book's page counts what friends and the reader stamped**, out of those who have closed the book.
+
+### The longer text
+
+- **The line is still the face of it**: what is shown in lists, gets hearts and can become the placard. The longer text gets neither.
+- **It has its own mark for giving the end away**, as a careful line often has a careless text under it.
+- **At most 20 000 characters**, which is what a review from Goodreads is cut at, so that any of those can be shared as it is.
+- **It isn't sent with the page, only that it is there.** "Läs hela" asks for it. A held one is answered with 404, the same as none.
+- **A review from Goodreads is shared one at a time**, and is read through first: the app put the private notes from the file in the same text. What came with the file is kept as it was.
+
+## Paper books
+
+A loan card for a book on paper, so that it goes round in a club instead of being bought twice. No prices, no selling, no loan times and no reminders. All of it is in [loans.ts](../../apps/hundora/src/server/loans.ts).
+
+- **A card belongs to whoever put the book in.** It is seen by its owner, by whoever has the book, and by a club when the owner has turned that club on *and* both of them are in it. Nobody else, the admin included; to them the answer is as if there were no card. It is worked out each time and not stored, so that a change takes effect at once.
+- **It is nowhere else.** Nothing about it is in the talk, on somebody's page or in a friend's export. One's own export has the titles, and not who else has had them.
+- **Whoever gets a book needn't have turned anything on.** The switch is about the books one owns.
+- **Either of the two can say that it changed hands**, and either can take that back. Undoing names the line it is about, so a second tap doesn't undo the time before too, and gives back a place in the queue.
+- **"Skänkt vidare" ends the card**, by its owner or whoever has it. It can be undone.
+
+What happens when somebody goes:
+
+| | |
+| --- | --- |
+| The owner leaves the club, is removed from it or turns it off | The club doesn't see the card. The owner and whoever has the book still do, so that it can find its way home |
+| Whoever has the book leaves the club or is removed from it | The same, until the book is back with somebody in the club |
+| Whoever has it turns the club off for their own books | Nothing: it is somebody else's book |
+| Somebody in the queue leaves | They lose their place, also if they come back |
+| The owner's account goes, and somebody else has the book | It is that person's now, and seen only by clubs they have turned on themselves. The card says "Någon" bought it |
+| The owner's account goes, with the book at home | The card goes too |
+| The account of whoever has it goes | Only the owner sees the card, and says where the book is |
+
+Somebody who has left is "Någon" on the card to those who are still there, and the other way around.
 
 ## Chapters, or percent
 
@@ -101,7 +145,7 @@ Goodreads has no API any longer, and doesn't say what is in the file it exports.
 
 - **It is shown before it is saved**, with what can't come along and why. Nothing is kept in between: the file is sent twice.
 - **What is on the shelf already wins**, so the same file twice makes no doubles. Only a book one *wanted* to read moves on.
-- **Reviews are only for their reader**, in a column of their own. They were written for somewhere else, and may tell the end.
+- **Reviews are only for their reader**, in a column of their own, until they [share one](#the-longer-text). They were written for somewhere else, and may tell the end.
 - **It is no news**: a book that is brought along has no time in the talk. Ratings are seen by everyone, like all ratings.
 - **Quarters are rounded up** to the next half, and the page says so when there are any.
 - **The books are made from the file, not looked up**, or a big shelf would be hundreds of questions to Libris and Open Library. Covers come afterwards by ISBN, one every few seconds (Open Library allows a hundred in five minutes); a restart ends that. The rest, a cover that is missing too, is looked up when somebody opens the book.
@@ -146,7 +190,7 @@ Up to four books in an order of one's own, seen by everyone like the ratings, on
 The admin can take somebody out of the whole installation. That is not the same as when somebody deletes themselves, which takes everything they wrote.
 
 - **What they wrote stays, without a name.** It is moved to a new reader who is nobody ([remove.ts](../../apps/hundora/src/server/remove.ts)), and then the old one is deleted. So everything that isn't moved on purpose goes with them, in tables to come too, and the number that an old page may show beside their name belongs to nobody.
-- **Moved:** slips, ratings and lines of closed books, lists that others see, and what they wrote on others' lists. **Deleted:** the cookie's and link's secret, passkeys, their account from Pocket ID here, private lists, goals, the four, reviews, earlier times, days, hearts they gave.
+- **Moved:** slips, and ratings, stamps, lines and longer texts of closed books, lists that others see, and what they wrote on others' lists. **Deleted:** the cookie's and link's secret, passkeys, their account from Pocket ID here, private lists, goals, the four, the stamp drawer, reviews from Goodreads, earlier times, days, hearts they gave.
 - **Reviews they linked to stay**, added by nobody, as when somebody deletes themselves; the admin can change them. They go only when what the person wrote is deleted too.
 - **Slips are still for those in the club**, and held back as before. `gone_from` remembers which clubs, as nobody isn't a member of any.
 - **Their clubs get new links.** The admin can choose to delete what they wrote as well.
@@ -192,7 +236,7 @@ Sources tried on 2026-12-29 with 16 Swedish and English titles:
 
 ## Made by hand
 
-Turning the last page, putting the book on the shelf, laying a slip and ordering a ranked list or the four are done by dragging. Each can also be done with a button and with the keyboard, and without motion for those who have asked for that. The book is saved when it is shut; every step after that saves by itself and can be skipped. Putting a book down is as short as finishing one.
+Turning the last page, putting the book on the shelf, handing a paper book over, laying a slip and ordering a ranked list or the four are done by dragging. Each can also be done with a button and with the keyboard, and without motion for those who have asked for that. The book is saved when it is shut; every step after that saves by itself and can be skipped. Putting a book down is as short as finishing one.
 
 ## The look
 
@@ -200,7 +244,7 @@ Not [Skymning](skymning-depth.md): flat colour, big type (Familjen Grotesk) and 
 
 ## Left out so far
 
-Notifications, envelopes to those who come after, dictation, new releases, and asking again after a month.
+Notifications, envelopes to those who come after, dictation, whether a library has a book, new releases, and asking again after a month.
 
 ## Open
 
@@ -213,4 +257,5 @@ Notifications, envelopes to those who come after, dictation, new releases, and a
 - A Swedish and an English edition are two books, so a series read in both languages is two series.
 - There is no history of who changed a series, and no way to undo it but to change it back.
 - Swedish books have hardly any readers' ratings from elsewhere. Hardcover has an API, but it needs a key, and how well it knows Swedish books hasn't been tried.
+- Paper books: there is no page with all that a club has; they are found by searching and on the book's page.
 - Not listed in the portfolio.
