@@ -14,6 +14,10 @@ import { BookScreen } from "./pages/Book";
 import { SlipScreen } from "./pages/Slip";
 import { LogPage, QuickLog } from "./pages/Log";
 import { Ritual } from "./pages/Ritual";
+import { EditList, ListsPage, NewList } from "./pages/Lists";
+import { ListScreen } from "./pages/List";
+import { EditSeries, FindSeries, SeriesScreen } from "./pages/Series";
+import { Earlier, GoalScreen, TheirShelf } from "./pages/Goal";
 
 export function App() {
   return (
@@ -43,6 +47,17 @@ function Inside() {
       <Route path="/bok/:id/logga" element={<QuickLog />} />
       <Route path="/bok/:id/klar" element={<Ritual />} />
       <Route path="/bok/:id/lapp" element={<SlipScreen />} />
+      <Route path="/listor" element={<ListsPage />} />
+      <Route path="/listor/ny" element={<NewList />} />
+      <Route path="/listor/:id" element={<ListScreen />} />
+      <Route path="/listor/:id/andra" element={<EditList />} />
+      <Route path="/mal" element={<GoalScreen />} />
+      <Route path="/mal/tidigare" element={<Earlier />} />
+      <Route path="/mal/:year" element={<GoalScreen />} />
+      <Route path="/hylla/:reader/:year" element={<TheirShelf />} />
+      <Route path="/serie/:id" element={<SeriesScreen />} />
+      <Route path="/serie/:id/ratta" element={<EditSeries />} />
+      <Route path="/bok/:id/serie" element={<FindSeries />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

@@ -15,6 +15,27 @@
       "when": 1798498627910,
       "tag": "0001_placard",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798499409827,
+      "tag": "0002_lists",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798500157512,
+      "tag": "0003_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798500368502,
+      "tag": "0004_series",
+      "breakpoints": true
     }
   ]
 }

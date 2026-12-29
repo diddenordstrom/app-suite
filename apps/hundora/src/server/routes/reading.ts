@@ -3,9 +3,11 @@ import { Hono, type Context } from "hono";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
 import type { Db } from "../db";
 import { books, progress, READING_STATUS, readings, slips } from "../db/schema";
+import { yearOf } from "../goals";
 import { maySeeSlip, reached } from "../hold";
 import { badRequest, conflict, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
 import { days, finish, fullPos, moveTo, openedByFinishing, readingOf, save, slipView } from "../reading";
+import { nextPart } from "../series";
 import { me, today, toPerson, type AppEnv } from "../viewer";
 import { briefs } from "../views";
 import { FEELS, GUESSES, LINE_MAX, SLIP_MAX, type Ending, type ShelfBook } from "../../shared/api";
@@ -119,7 +121,7 @@ export function readingRoutes(db: Db) {
     const body: Ending = {
       from, to, ...(from ? days(rows, from, to) : { unit: "day" as const, counts: [] }),
       hidden: own.filter((s) => maySeeSlip(s, reader.id, reached(r))).map((s) => ({ pos: s.pos, text: s.text })),
-      opened: openedByFinishing(db, reader.id, book.id, r), shelf: shelf.map((s) => s.title),
+      opened: openedByFinishing(db, reader.id, book.id, r), shelf: shelf.map((s) => s.title), year: yearOf(db, reader.id, to), next: nextPart(db, reader.id, book.id),
     };
     return c.json(body);
   });

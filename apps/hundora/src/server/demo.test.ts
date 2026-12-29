@@ -10,7 +10,8 @@ import { loadConfig } from "./config";
 import { createDb } from "./db";
 import { readers } from "./db/schema";
 import { openDemo } from "./demo";
-import type { BookPage, Club, Feed, Home, Me, SearchResult, ShelfBook } from "../shared/api";
+import { today } from "./viewer";
+import type { BookPage, Club, Feed, GoalPage, Home, ListPage, Lists, Me, SearchResult, SeriesPage, ShelfBook } from "../shared/api";
 
 const dirs: string[] = [];
 afterEach(() => { vi.restoreAllMocks(); for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
@@ -47,6 +48,17 @@ describe("the demo", () => {
     expect((await get<Feed>("/feed?scope=all")).items.length).toBeGreaterThan(5);
     expect((await get<ShelfBook[]>("/shelf")).length).toBeGreaterThan(4);
     expect(await get<SearchResult>("/books/search?q=glas")).toMatchObject({ books: [{ title: "Doktor Glas" }], found: [], partial: false });
+
+    const lists = await get<Lists>("/lists");
+    expect(lists.mine.map((l) => l.count)).toEqual([2, 4, 2]);
+    expect(lists.clubs).toMatchObject([{ kind: "next", count: 3 }, { kind: "together", count: 1 }]);
+    expect(lists.all).toHaveLength(2);
+    expect((await get<ListPage>(`/lists/${lists.all.find((l) => !l.mine)!.id}`)).items.filter((i) => i.whyHeld)).toHaveLength(1);
+    expect((await get<GoalPage>(`/goals/${today().slice(0, 4)}`)).target).toBe(12);
+    expect((await get<Club>(`/clubs/${me.clubs[0].id}`)).shelves.map((s) => s.person.name)).toEqual(["Ebba"]);
+    const series = await get<SeriesPage>(`/series/${page.series!.id}`);
+    expect(series.parts.map((p) => p.num)).toEqual([1, 1.5, 2, 3]);
+    expect(series.parts.filter((p) => p.blurbFolded)).toHaveLength(3);
 
     expect(out).not.toHaveBeenCalled();
     expect(real.select({ n: sql<number>`count(*)` }).from(readers).get()!.n).toBe(0);

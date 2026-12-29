@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createCatalogue, type Fetch } from "./catalogue";
+import { cleanBlurb, createCatalogue, type Fetch } from "./catalogue";
 
 const LIBRIS_SWE = { xsearch: { list: [
   { title: "Björnstad · D. 2", creator: "Backman, Fredrik, 1981-", isbn: "9789175413624", date: "2017", language: "swe" },
@@ -74,5 +74,57 @@ describe("finding a book", () => {
     expect(await c.coverFor({ coverId: null, isbns: ["111"] })).toBeNull();
     const html = createCatalogue(web(() => new Response("x".repeat(5000), { headers: { "content-type": "text/html" } })));
     expect(await html.cover(1, "M")).toBeNull();
+  });
+});
+
+describe("finding a series", () => {
+  const cell = (value: string, lang?: string) => ({ value, ...(lang ? { "xml:lang": lang } : {}) });
+  const row = (s: string, name: [string, string], n: string, title: string, by: string) => ({ s: cell(s), name: cell(...name), n: cell(n), book: cell(`${s}/${title}`), title: cell(title, "sv"), by: cell(by, "sv") });
+  const beck: [string, string] = ["Martin Beck", "sv"];
+  const rows = [
+    row("Q1", beck, "2", "Mannen som gick upp i rök", "Sjöwall/Wahlöö"), row("Q1", ["Beck series", "en"], "1", "Roseanna", "Sjöwall/Wahlöö"), row("Q1", beck, "1", "Roseanna", "Sjöwall/Wahlöö"),
+    row("Q1", beck, "1-10", "Alla böckerna", "Sjöwall/Wahlöö"), row("Q1", beck, "2.5", "Emellan", "Någon Annan"), row("Q2", ["Annat", "sv"], "1", "Roseanna", "En Annan"), row("Q2", ["Annat", "sv"], "2", "Mer", "En Annan"),
+  ];
+  const swedish = { title: "Roseanna", author: "Maj Sjöwall", language: "swe", work: null };
+  const docs = [
+    { key: "/works/OL2W", title: "Dune Messiah", author_name: ["Frank Herbert"], cover_i: 22, series_key: ["OL9L", "OL1L"], series_name: ["Box", "Dune"], series_position: ["7", "2"], editions: { docs: [{ title: "Le Messie", language: ["fre"], cover_i: 99 }] } },
+    { key: "/works/OL1W", title: "Dune", author_name: ["Frank Herbert"], cover_i: 11, series_key: ["OL1L"], series_name: ["Dune"], series_position: ["1"] },
+    { key: "/works/OL3W", title: "Dune 1-6", author_name: ["Frank Herbert"], series_key: ["OL1L"], series_name: ["Dune"], series_position: ["1-6"] },
+  ];
+
+  it("asks Wikidata first for a Swedish book, and only takes the series by the same writer", async () => {
+    const get = web((url) => (url.includes("wikidata") ? answer({ results: { bindings: rows } }) : undefined));
+    expect(await createCatalogue(get).seriesOf(swedish)).toEqual({ name: "Martin Beck", source: "wikidata", parts: [
+      { num: 1, title: "Roseanna", author: "Maj Sjöwall", year: null, work: null, coverId: null }, { num: 2, title: "Mannen som gick upp i rök", author: "Maj Sjöwall", year: null, work: null, coverId: null },
+      { num: 2.5, title: "Emellan", author: "Någon Annan", year: null, work: null, coverId: null },
+    ] });
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("can't be led to ask for something else by a title", async () => {
+    const asked: string[] = [];
+    await createCatalogue(web((url) => { asked.push(url); return answer({}); })).seriesOf({ ...swedish, title: 'A" } ?x ?y ?z . { "B\\' });
+    expect(decodeURIComponent(asked[0])).toContain('"A\\" } ?x ?y ?z . { \\"B\\\\"@sv');
+  });
+
+  it("asks Open Library first for an English one, by its own number for the series, without boxes and other languages", async () => {
+    const get = web((url) => (url.includes("openlibrary") ? answer({ docs: url.includes("series_key%3A") ? docs : [docs[1]] }) : answer({})));
+    const s = await createCatalogue(get).seriesOf({ title: "Dune", author: "Frank Herbert", language: "eng", work: "OL1W" });
+    expect(s).toEqual({ name: "Dune", source: "openlibrary", parts: [
+      { num: 1, title: "Dune", author: "Frank Herbert", year: null, work: "OL1W", coverId: 11 }, { num: 2, title: "Dune Messiah", author: "Frank Herbert", year: null, work: "OL2W", coverId: 22 },
+    ] });
+  });
+
+  it("is none when nobody knows, or nobody answers", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await createCatalogue(web(() => answer({}))).seriesOf(swedish)).toBeNull();
+    expect(await createCatalogue(web(() => new Response("", { status: 503 }))).seriesOf(swedish)).toBeNull();
+  });
+
+  it("cuts links, sources and lists of editions out of a description", () => {
+    const text = "Paul reigns over **Arrakis**, and nobody is [safe](http://x.y) any more. ([source][1])\r\n\r\n----------\r\nAlso contained in:\r\n[Dune 1-6](https://z)\r\n\r\n[1]: https://w";
+    expect(cleanBlurb(text)).toBe("Paul reigns over Arrakis, and nobody is safe any more.");
+    expect(cleanBlurb("Short.")).toBe("");
+    expect(cleanBlurb("word ".repeat(400)).length).toBeLessThan(1210);
   });
 });

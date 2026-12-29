@@ -4,9 +4,11 @@ import { eq } from "drizzle-orm";
 import { clientIp, createRateLimiter } from "@homelab/server-kit";
 import type { Config } from "../config";
 import type { Db } from "../db";
-import { books, clubs, readers, readings, slips, users } from "../db/schema";
+import { books, clubs, goals, listBooks, lists, readers, readings, slips, users } from "../db/schema";
 import { addMember, clubsOf, queueOf, removeMember } from "../clubs";
 import { maySeeSlip, reached } from "../hold";
+import { maySeeList, viewerOf } from "../lists";
+import { inSeries } from "../series";
 import { ApiError, notFound, randomToken, readBody, str } from "../http";
 import { addMonths, monthOf } from "../turns";
 import { createReader, forgetReader, isInside, me, rememberReader, toPerson, type AppEnv } from "../viewer";
@@ -50,14 +52,24 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
     const r = me(c);
     const by = db.select().from(readings).innerJoin(books, eq(books.id, readings.bookId)).where(eq(readings.readerId, r.id)).all();
     const own = db.select().from(slips).where(eq(slips.readerId, r.id)).all();
+    const v = viewerOf(db, r, c.get("admin"));
+    const owned = db.select().from(lists).where(eq(lists.ownerId, r.id)).all();
+    const added = db.select().from(listBooks).innerJoin(books, eq(books.id, listBooks.bookId)).innerJoin(lists, eq(lists.id, listBooks.listId)).orderBy(listBooks.place).all();
+    // A reason somebody else wrote is theirs, and isn't in here.
+    const listed = (rows: typeof added) => rows.map(({ books: b, list_books: x }) => ({ title: b.title, author: b.author, why: x.readerId === r.id ? x.why : null }));
     c.header("content-disposition", 'attachment; filename="hundora.json"');
     return c.json({
       name: r.name, since: new Date(r.createdAt).toISOString(), clubs: clubsOf(db, r.id).map((k) => k.name),
       books: by.map(({ readings: x, books: b }) => ({
-        title: b.title, author: b.author, year: b.year, chapters: b.chapters, status: x.status, position: x.pos, unit: b.chapters ? "chapters" : "percent",
+        title: b.title, author: b.author, year: b.year, series: inSeries(db, b.id), chapters: b.chapters, status: x.status, position: x.pos, unit: b.chapters ? "chapters" : "percent",
         started: x.startedOn, ended: x.endedOn, rating: x.rating === null ? null : x.rating / 2, feeling: x.feel, guess: x.guess, line: x.line,
         slips: own.filter((s) => s.bookId === b.id).map((s) => ({ position: s.pos, written: new Date(s.createdAt).toISOString(), folded: s.folded, text: maySeeSlip(s, r.id, reached(x)) ? s.text : null })),
       })),
+      goals: db.select({ year: goals.year, books: goals.target }).from(goals).where(eq(goals.readerId, r.id)).all(),
+      lists: owned.map((l) => ({ title: l.title, seenBy: l.see, ranked: l.ranked, books: listed(added.filter((a) => a.lists.id === l.id)) })),
+      // In other people's lists and the clubs' "Nästa bok?". A list the reader no longer sees isn't named.
+      addedToLists: added.filter((a) => a.lists.ownerId !== r.id && a.list_books.readerId === r.id)
+        .map((a) => ({ list: a.lists.nextFor === null && maySeeList(a.lists, v) ? a.lists.title : null, ...listed([a])[0] })),
     });
   });
   /** Gone for good, with everything the reader wrote. Their clubs, and the books they chose or added, stay. */

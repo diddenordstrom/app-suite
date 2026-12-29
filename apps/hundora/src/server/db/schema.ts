@@ -1,5 +1,5 @@
 import { authTables, passkeyTables } from "@homelab/server-kit";
-import { blob, index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { blob, index, integer, primaryKey, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 /** Pocket ID users: the admin. Everybody else is only a reader. */
 export const { users, sessions } = authTables();
@@ -43,13 +43,18 @@ export const books = sqliteTable("books", {
   author: text("author").notNull(),
   year: integer("year"),
   language: text("language"),
-  source: text("source", { enum: ["libris", "openlibrary", "manual"] }).notNull(),
+  source: text("source", { enum: ["libris", "openlibrary", "manual", "wikidata"] }).notNull(),
   /** Open Library's work ("OL1265023W"), where more covers are found. */
   work: text("work"),
   /** Unknown until a reader fills it in; without it, positions are percent. */
   chapters: integer("chapters"),
   /** The admin's placard, for a club that hasn't written its own. */
   placard: text("placard"),
+  /**
+   * What the back of the book says, from Open Library: null until it has been asked for, empty when there is nothing.
+   * No reader can write it, or it would be a place for what the slips hold back.
+   */
+  blurb: text("blurb"),
   addedBy: integer("added_by").references(() => readers.id, { onDelete: "set null" }),
   createdAt: integer("created_at").notNull(),
 });
@@ -130,3 +135,70 @@ export const attendance = sqliteTable("attendance", {
   meetingId: integer("meeting_id").notNull().references(() => meetings.id, { onDelete: "cascade" }),
   readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
 }, (t) => [primaryKey({ columns: [t.meetingId, t.readerId] })]);
+
+export const SEE = ["me", "club", "all"] as const;
+
+/** A list of books: somebody's own, or a club's "Nästa bok?", which has no owner and is there from the start. */
+export const lists = sqliteTable("lists", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  ownerId: integer("owner_id").references(() => readers.id, { onDelete: "cascade" }),
+  /** The club whose "Nästa bok?" this is. */
+  nextFor: integer("next_for").unique().references(() => clubs.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  see: text("see", { enum: SEE }).notNull().default("me"),
+  /** The club that sees it when `see` is "club". A club that is gone leaves the list to its owner alone. */
+  clubId: integer("club_id").references(() => clubs.id, { onDelete: "set null" }),
+  othersAdd: integer("others_add", { mode: "boolean" }).notNull().default(false),
+  ranked: integer("ranked", { mode: "boolean" }).notNull().default(false),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, (t) => [index("lists_owner").on(t.ownerId), index("lists_club").on(t.clubId)]);
+
+export const listBooks = sqliteTable("list_books", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  listId: integer("list_id").notNull().references(() => lists.id, { onDelete: "cascade" }),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  /** Whoever added it. */
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  why: text("why"),
+  /** Its writer says that it gives the end away: held back like a one-liner. */
+  whySpoils: integer("why_spoils", { mode: "boolean" }).notNull().default(false),
+  /** Written while everyone saw the list. Otherwise it was meant for friends, also when the list is opened later. */
+  toAll: integer("to_all", { mode: "boolean" }).notNull().default(false),
+  place: integer("place").notNull(),
+  addedAt: integer("added_at").notNull(),
+}, (t) => [unique("list_books_once").on(t.listId, t.bookId)]);
+
+/** How many books somebody wants to finish in a year. Only they know, unless they show it to a club. */
+export const goals = sqliteTable("goals", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  year: integer("year").notNull(),
+  target: integer("target").notNull(),
+}, (t) => [primaryKey({ columns: [t.readerId, t.year] })]);
+
+/** The clubs a year's shelf is shown to. */
+export const goalClubs = sqliteTable("goal_clubs", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  year: integer("year").notNull(),
+  clubId: integer("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.readerId, t.year, t.clubId] })]);
+
+/** A club's goal together: a number somebody in it chose, never put together from the members' own. */
+export const clubGoals = sqliteTable("club_goals", {
+  clubId: integer("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
+  year: integer("year").notNull(),
+  target: integer("target").notNull(),
+}, (t) => [primaryKey({ columns: [t.clubId, t.year] })]);
+
+export const series = sqliteTable("series", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  createdAt: integer("created_at").notNull(),
+});
+
+/** A book is in one series at most. 1.5 is a book in between, which nobody has to read. */
+export const seriesParts = sqliteTable("series_parts", {
+  bookId: integer("book_id").primaryKey().references(() => books.id, { onDelete: "cascade" }),
+  seriesId: integer("series_id").notNull().references(() => series.id, { onDelete: "cascade" }),
+  num: real("num").notNull(),
+}, (t) => [index("series_parts_series").on(t.seriesId, t.num)]);

@@ -78,6 +78,9 @@ export interface Club {
   progress: { person: Person; pos: number; done: boolean }[];
   meeting: Meeting | null;
   turns: { person: Person; month: string; book: BookBrief | null }[];
+  goal: ClubGoal | null;
+  /** This year's shelves that members show the club. */
+  shelves: { person: Person; year: number; target: number; count: number }[];
 }
 
 /** A book found in a catalogue, not added yet. Sent back as it is to add it. */
@@ -119,6 +122,7 @@ export interface BookPage {
   /** The admin's placard for the book, for everyone. */
   placard: string | null;
   admin: boolean;
+  series: InSeries | null;
   /** Only the one who added a book, and the admin, may correct its title. */
   mayEdit: boolean;
 }
@@ -136,6 +140,10 @@ export interface Ending {
   opened: Opened;
   /** Titles beside it on the shelf. */
   shelf: string[];
+  /** The year's shelf with this book on it, for someone who has a goal for the year. */
+  year: { year: number; target: number; titles: string[] } | null;
+  /** The part that comes after, unless it is already being read or has been put down. */
+  next: (InSeries & { book: BookBrief; wanted: boolean }) | null;
 }
 export interface ShelfBook { book: BookBrief; status: Status; pos: number; rating: number | null; line: string | null; endedOn: string | null }
 
@@ -179,3 +187,99 @@ export interface Home {
 
 export const PLACARD_MAX = 60;
 export const WHY_MAX = 120;
+
+export type See = "me" | "club" | "all";
+export interface ListBrief {
+  /** A number, or "want" and "together-3" for those that fill themselves. */
+  id: string;
+  kind: "own" | "next" | "want" | "together";
+  /** Null for the ones that aren't somebody's own: the app names them. */
+  title: string | null;
+  by: Person | null;
+  mine: boolean;
+  see: See;
+  club: { id: number; name: string } | null;
+  ranked: boolean;
+  othersAdd: boolean;
+  mayAdd: boolean;
+  count: number;
+  /** The first few, for the pile. */
+  books: BookBrief[];
+  /** Whether the book that was asked about is in it. */
+  has: boolean;
+}
+export interface Lists {
+  mine: ListBrief[];
+  clubs: ListBrief[];
+  all: ListBrief[];
+  /** Who a list can be shown to, and how many others that is. `all` is null for someone in no club. */
+  audience: { clubs: { id: number; name: string; others: number }[]; all: number | null };
+}
+export interface ListItem {
+  id: number;
+  book: BookBrief;
+  /** Null when they aren't a friend of the reader any longer. */
+  by: Person | null;
+  mine: boolean;
+  why: string | null;
+  /** There is a reason, but it gives the end away. */
+  whyHeld: boolean;
+  whySpoils: boolean;
+  mayRemove: boolean;
+  /** For what the club has read together. */
+  month: string | null;
+}
+export interface ListPage extends ListBrief {
+  items: ListItem[];
+  /** For "Nästa bok?": whose turn it is. */
+  next: { name: string; month: string; me: boolean; mayPick: boolean } | null;
+  /** Books the club has read together or already chosen, which aren't suggested again. */
+  taken: number[];
+}
+export const LIST_TITLE_MAX = 40;
+export const LIST_WHY_MAX = 80;
+
+/** What a club has read together in a year. `target` is what somebody in it chose, and has nothing to do with anyone's own. */
+export interface ClubGoal { year: number; target: number; count: number }
+export interface GoalPage {
+  year: number;
+  person: Person;
+  mine: boolean;
+  /** Null: none set for this year. */
+  target: number | null;
+  /** Finished in the year, in that order. */
+  books: { book: BookBrief; endedOn: string; rating: number | null }[];
+  /** For oneself: which clubs see the shelf, and what they read together. */
+  clubs: { id: number; name: string; members: number; shown: boolean; goal: ClubGoal | null }[];
+  /** Years to look at. */
+  years: number[];
+  /** This year and the next one can be changed. */
+  open: boolean;
+}
+export const GOAL_MAX = 365;
+export const CLUB_GOAL_MAX = 5000;
+
+export interface InSeries { id: number; name: string; num: number; total: number }
+export interface SeriesPart {
+  num: number;
+  book: BookBrief;
+  status: Status | null;
+  pos: number;
+  /** The back of the book, when the reader has finished the parts before. */
+  blurb: string | null;
+  /** There is one, but it may give away the parts before: it is asked for by itself. */
+  blurbFolded: boolean;
+  /** Friends who are here in the series. Never anybody else. */
+  here: Person[];
+}
+export interface SeriesPage {
+  id: number;
+  name: string;
+  /** Whole parts, 1 to `total`. The ones in between aren't needed. */
+  total: number;
+  read: number;
+  complete: boolean;
+  parts: SeriesPart[];
+  mayEdit: boolean;
+}
+export const SERIES_NAME_MAX = 80;

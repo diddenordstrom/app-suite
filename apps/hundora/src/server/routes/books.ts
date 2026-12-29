@@ -7,6 +7,7 @@ import { books, covers, readings } from "../db/schema";
 import { maySeeLine, reached } from "../hold";
 import { ApiError, badRequest, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
 import { setChapters, slipsIn, slipView } from "../reading";
+import { fillIn, findSeries, inSeries } from "../series";
 import { friendsOf, isInside, me, peopleById, type AppEnv } from "../viewer";
 import { briefs } from "../views";
 import { bookKey, words } from "../../shared/bookkey";
@@ -77,7 +78,8 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
     const cover = catalogue.coverFor({ coverId, isbns }).then((p) => {
       if (p) db.insert(covers).values({ bookId: id, ...p, setAt: Date.now() }).onConflictDoNothing().run();
     }).catch((e: unknown) => console.warn(`cover: ${(e as Error).message}`));
-    await Promise.race([cover, new Promise((r) => setTimeout(r, 2500))]);
+    const series = source === "manual" ? null : findSeries(db, catalogue, id).catch((e: unknown) => { console.warn(`series: ${(e as Error).message}`); });
+    await Promise.race([Promise.all([cover, series]), new Promise((r) => setTimeout(r, 2500))]);
     return c.json({ id });
   });
 
@@ -109,6 +111,7 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
   app.get("/:id", (c) => {
     const reader = me(c);
     const book = bookOf(db, c);
+    fillIn(db, catalogue, book);
     const friends = friendsOf(db, reader.id);
     const inside = isInside(db, reader, c.get("admin"));
     const rows = db.select().from(readings).where(inside ? eq(readings.bookId, book.id) : inArray(readings.readerId, [reader.id])).all().filter((r) => r.bookId === book.id);
@@ -132,7 +135,7 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
           return { by: people.get(r.readerId)!, friend: ours(r), status: r.status as "finished" | "given_up", rating: r.rating, feel: r.feel as Feel | null, line: open ? r.line : null, lineHeld: !open && r.line !== null, at: r.endedAt ?? 0 };
         }),
       readers: rows.filter((r) => r.readerId !== reader.id && friends.has(r.readerId) && r.status !== "want").map((r) => ({ by: people.get(r.readerId)!, pos: r.pos, status: r.status })),
-      placard: book.placard, admin: c.get("admin"), mayEdit: book.addedBy === reader.id || c.get("admin"),
+      placard: book.placard, series: inSeries(db, book.id), admin: c.get("admin"), mayEdit: book.addedBy === reader.id || c.get("admin"),
     };
     return c.json(body);
   });

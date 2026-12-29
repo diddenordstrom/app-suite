@@ -7,6 +7,8 @@ import { dayMonth, decimal, t, tn, upper, inWords } from "../i18n";
 import { Ask, Back, Bookmarks, ErrorLine, Face, faceColor, Fold, Screen, Waiting } from "../ui/kit";
 import { Cover, DrawnCover } from "../ui/Cover";
 import { titleSize } from "../ui/cover";
+import { InList } from "./Lists";
+import { partText } from "../ui/series";
 
 export function BookScreen() {
   const { id = "" } = useParams();
@@ -25,6 +27,7 @@ export function BookScreen() {
           <Cover book={book} className="w-[150px]" />
           <Shelve id={book.id} mine={mine} />
         </div>
+        <div className="-my-1.5 flex flex-wrap gap-x-5">{data.series && <Link to={`/serie/${data.series.id}`} className="quiet text-left">{partText(data.series)}</Link>}<InList bookId={book.id} /></div>
         {mine?.status === "reading" && <Onwards page={data} mine={mine} />}
         {mine && (mine.status === "finished" || mine.status === "given_up") && <Closed page={data} mine={mine} />}
       </section>
@@ -206,7 +209,7 @@ export function VerdictCard({ verdict: v, tone, book }: { verdict: Verdict; tone
 }
 
 /** What one seldom needs: chapters, giving up, taking away, the title. */
-function Edges({ page: { book, mine, mayEdit, admin, placard: placardNow } }: { page: BookPage }) {
+function Edges({ page: { book, mine, series, mayEdit, admin, placard: placardNow } }: { page: BookPage }) {
   const [open, setOpen] = useState<"chapters" | "down" | "title" | "cover" | "placard" | null>(null);
   const shut = () => setOpen(null);
   const { run, busy, error } = useAction();
@@ -229,6 +232,7 @@ function Edges({ page: { book, mine, mayEdit, admin, placard: placardNow } }: { 
         {mine?.status === "reading" && <button type="button" className="quiet" onClick={() => setOpen("down")}>{t("book.giveUp")}</button>}
         {book.chapters && <button type="button" className="quiet" onClick={() => setOpen("chapters")}>{t("book.howManyFix", { n: book.chapters })}</button>}
         <button type="button" className="quiet" onClick={() => setOpen("cover")}>{t("book.changeCover")}</button>
+        {!series && <Link to={`/bok/${book.id}/serie`} className="quiet">{t("series.isIn")}</Link>}
         {admin && <button type="button" className="quiet" onClick={() => setOpen("placard")}>{t(placardNow ? "book.placardChange" : "book.placardWrite")}</button>}
         {mayEdit && <button type="button" className="quiet" onClick={() => setOpen("title")}>{t("book.edit")}</button>}
         {mine && <Ask label={t("book.remove")} title={t("book.remove")} text={t("book.removeText")} yes={t("book.remove")} onYes={async () => { await api("DELETE", `/books/${book.id}/reading`); await refresh(); }} />}

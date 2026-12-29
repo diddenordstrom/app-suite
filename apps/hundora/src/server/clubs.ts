@@ -1,7 +1,7 @@
 /** Clubs as the routes use them: members, the queue to choose, and what happens when somebody goes. */
 import { and, asc, eq, gt, gte, inArray } from "drizzle-orm";
 import type { Db } from "./db";
-import { attendance, clubs, meetings, memberships, picks, readers } from "./db/schema";
+import { attendance, clubs, goalClubs, lists, meetings, memberships, picks, readers } from "./db/schema";
 import { randomToken } from "./http";
 import { addMonths, settle } from "./turns";
 import { today, type Reader } from "./viewer";
@@ -44,6 +44,9 @@ export function removeMember(db: Db, clubId: number, readerId: number) {
   db.transaction((tx) => {
     tx.delete(memberships).where(and(eq(memberships.clubId, clubId), eq(memberships.readerId, readerId))).run();
     tx.delete(attendance).where(and(eq(attendance.readerId, readerId), inArray(attendance.meetingId, tx.select({ id: meetings.id }).from(meetings).where(eq(meetings.clubId, clubId))))).run();
+    // What they showed the club is theirs alone again.
+    tx.update(lists).set({ see: "me", clubId: null }).where(and(eq(lists.ownerId, readerId), eq(lists.clubId, clubId))).run();
+    tx.delete(goalClubs).where(and(eq(goalClubs.readerId, readerId), eq(goalClubs.clubId, clubId))).run();
     const left = members.filter((m) => m.id !== readerId);
     if (!left.length) { tx.delete(clubs).where(eq(clubs.id, clubId)).run(); return; }
     if (!left.some((m) => m.host)) {
@@ -74,3 +77,11 @@ export const clubsOf = (db: Db, readerId: number) => {
   const rows = db.select().from(clubs).where(inArray(clubs.id, ids)).all();
   return ids.flatMap((id) => rows.filter((c) => c.id === id));
 };
+
+/** Who is next to choose: the first month without a book. */
+export function nextToChoose(db: Db, club: ClubRow): { person: Member; month: string } | null {
+  const { turnMonth, members } = queueOf(db, club);
+  const chosen = picksFrom(db, club.id, turnMonth);
+  const i = members.findIndex((_, n) => !chosen.has(addMonths(turnMonth, n)));
+  return i < 0 ? null : { person: members[i], month: addMonths(turnMonth, i) };
+}
