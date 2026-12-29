@@ -124,6 +124,18 @@ export interface Found {
   coverId: number | null;
   /** To look for a cover by when there is no number. */
   isbns: string[];
+  /** A Swedish book that was found by the title it was written under: "Hembiträdet" for "the housemaid". */
+  translated?: true;
+}
+/** What a book is about, for whoever wonders if it is the right one. */
+export interface About {
+  /** What it is called in the language it was written in, when this is a translation. */
+  original: string | null;
+  /** The back of the book. Null when there is none, or when it is folded. */
+  blurb: string | null;
+  from: "libris" | "openlibrary" | null;
+  /** It is a later part, and its back may give away those before: it is asked for by itself. */
+  folded: boolean;
 }
 export interface SearchResult {
   /** Already here: somebody has added it. */

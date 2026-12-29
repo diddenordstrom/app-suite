@@ -1,6 +1,6 @@
 ---
 title: Hundöra, a book club for friends
-summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, whether a library has a book in, removing a person, what critics and readers elsewhere think, the diary and its numbers, what is hot in the world, and what is left out
+summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, whether a library has a book in, removing a person, what critics and readers elsewhere think, the diary and its numbers, what is hot in the world, what a book is about, and what is left out
 type: decision
 status: accepted
 updated: 2026-12-29
@@ -132,6 +132,23 @@ Tried on 2026-12-28 with about 25 Swedish and English titles, old and new:
 - **A cover is drawn when there is none**, from the title: always the same for the same book.
 - Google Books was over its quota without a key. The Swedish bookshops have the covers, but nothing says that they may be used.
 
+- **Asked for by its English title, the Swedish book is found too**, right after the English one and marked "På svenska". Libris answers with it but doesn't say why, so it is taken to be a translation when it is in Swedish, by the same writer as an English book with just that title. Sequels come along. Once a book is here it is found by its original title as well.
+
+## What a book is about
+
+Right under the title, so that one sees whether it is the right book: the original title when it is a translation, and the back. Tried on 2026-12-29 with 16 titles, 14 of them by a Swedish title:
+
+| | |
+| --- | --- |
+| Libris (field 520) | A text for each of the 16, often several, in Swedish for the Swedish editions that were looked at. The original title is in field 240 |
+| Open Library | Some of the Swedish books, mostly in English; the well-known English ones |
+
+- **Libris first for a Swedish book, Open Library first for an English one**, and the other when there is none.
+- **The text nearest to 500 characters is taken.** The longest ones begin with what the papers thought. Easy versions, comics, collections and editions in other languages are left out.
+- **It says where the text comes from.** No reader can write or change it, or it would be a way around the slips.
+- **The back of a later part is folded** here as on the [series'](#series) page, until those before are read or the reader asks for it.
+- **Asked for when a book is added or opened**, and again after a month. Libris takes between half a second and ten or more, so the page doesn't wait for it.
+
 ## Lists
 
 - **A list is seen by oneself, a club or everyone.** The admin gets nothing extra. "Let others add" is on or off, and adding is all it gives them: they take away only what they added themselves, and only the owner puts a ranked list in order. What others add goes last.
@@ -249,7 +266,7 @@ Tried on 2026-12-28 with some 30 Swedish and English titles:
 - **Anybody in a club can correct a series, or put one together**, and everyone sees the same one. A catalogue never overwrites that. A book is in one series at most.
 - **Whole numbers are the series**; 1.5 is shown but not needed for it to be complete.
 - **Which part somebody is on is only sent to their friends.** That they have finished a book is seen by everyone who sees the talk, as before.
-- **The back of a later part is folded on the server** until the parts before are finished. A reader can unfold one at a time by asking for it. The texts come only from Open Library and can't be written in the app, or they would be a way around the slips. They are mostly in English.
+- **The back of a later part is folded on the server** until the parts before are finished. A reader can unfold one at a time by asking for it. The texts come only from Libris and Open Library and can't be written in the app, or they would be a way around the slips ([what a book is about](#what-a-book-is-about)).
 
 ## What others think
 

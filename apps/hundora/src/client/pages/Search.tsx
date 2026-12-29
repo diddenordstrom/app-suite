@@ -77,7 +77,7 @@ export function BookSearch({ onPick, loans = false, idle }: { onPick: (id: numbe
           {paper.map((l) => <OnPaper key={l.copyId} id={l.copyId} />)}
           {rest.length > 0 && <Hits title={t("search.here")}>{rest.map((b) => <li key={b.id}><button type="button" onClick={() => onPick(b.id)} className={ROW}><Cover book={b} className="w-14" /><Words {...b} note={nowhere} /></button></li>)}</Hits>}
           {result.found.length > 0 && <Hits title={t("search.found")}>{result.found.map((f) => (
-            <li key={`${f.title}|${f.author}`}><button type="button" disabled={busy} onClick={() => add(f)} className={ROW}><FoundCover found={f} className="w-14" /><Words {...f} note={nowhere} /></button></li>))}</Hits>}
+            <li key={`${f.title}|${f.author}`}><button type="button" disabled={busy} onClick={() => add(f)} className={ROW}><FoundCover found={f} className="w-14" /><Words {...f} note={f.translated ? t("search.swedish") : nowhere} /></button></li>))}</Hits>}
           {result.partial && <p className="text-muted-foreground">{t("search.partial")}</p>}
         </>}
       </div>

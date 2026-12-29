@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { and, eq, inArray } from "drizzle-orm";
 import { createRateLimiter } from "@homelab/server-kit";
+import { aboutFor, findAbout } from "../about";
 import type { Catalogue } from "../catalogue";
 import type { Db } from "../db";
 import { books, covers, hearts, readings } from "../db/schema";
@@ -42,8 +43,8 @@ export function bookRoutes(db: Db, catalogue: Catalogue, listening: ListeningSer
     const q = (c.req.query("q") ?? "").slice(0, 100);
     const asked = words(q);
     if (!asked.length) return c.json({ books: [], found: [], partial: false, loans: [], lends: false } satisfies SearchResult);
-    const all = db.select({ id: books.id, key: books.key, title: books.title, author: books.author }).from(books).all();
-    const here = all.filter((b) => { const w = words(`${b.title} ${b.author}`); return asked.every((a) => w.some((x) => x.startsWith(a))); }).slice(0, 12);
+    const all = db.select({ id: books.id, key: books.key, title: books.title, author: books.author, original: books.original }).from(books).all();
+    const here = all.filter((b) => { const w = words(`${b.title} ${b.author} ${b.original ?? ""}`); return asked.every((a) => w.some((x) => x.startsWith(a))); }).slice(0, 12);
     const { found, partial } = await catalogue.search(q);
     const known = new Set(all.map((b) => b.key));
     // What is already here but matched only in the catalogue is shown as the one that is here.
@@ -86,8 +87,10 @@ export function bookRoutes(db: Db, catalogue: Catalogue, listening: ListeningSer
       if (p) db.insert(covers).values({ bookId: id, ...p, setAt: Date.now() }).onConflictDoNothing().run();
     }).catch((e: unknown) => console.warn(`cover: ${(e as Error).message}`));
     const series = source === "manual" ? null : findSeries(db, catalogue, id).catch((e: unknown) => { console.warn(`series: ${(e as Error).message}`); });
-    const world = worldRating(db, catalogue, db.select().from(books).where(eq(books.id, id)).get()!);
-    await Promise.race([Promise.all([cover, series, world]), new Promise((r) => setTimeout(r, 2500))]);
+    const added = db.select().from(books).where(eq(books.id, id)).get()!;
+    const world = worldRating(db, catalogue, added);
+    const about = findAbout(db, catalogue, added);
+    await Promise.race([Promise.all([cover, series, world, about]), new Promise((r) => setTimeout(r, 2500))]);
     return c.json({ id });
   });
 
@@ -153,6 +156,14 @@ export function bookRoutes(db: Db, catalogue: Catalogue, listening: ListeningSer
       placard: book.placard, series: inSeries(db, book.id), admin: c.get("admin"), mayEdit: book.addedBy === reader.id || c.get("admin"),
     };
     return c.json(body);
+  });
+
+  /** Asked for by itself, as the first who opens a book may have to wait for Libris. */
+  app.get("/:id/about", async (c) => {
+    const reader = me(c);
+    const book = bookOf(db, c);
+    await findAbout(db, catalogue, book);
+    return c.json(aboutFor(db, reader.id, book.id, c.req.query("unfold") === "1"));
   });
 
   /** All of what somebody wrote. One that is held back is answered as if there were none, like a heart on such a line. */

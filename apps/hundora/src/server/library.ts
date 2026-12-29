@@ -11,6 +11,7 @@
  */
 import { createOutside, type Outside } from "@homelab/server-kit";
 import type { Fetch } from "./catalogue";
+import { plainText, recordsOf, sub } from "./marc";
 import { bookKey, personName, words } from "../shared/bookkey";
 import type { LibraryAnswer, LibraryChoice, LibraryFound, OtherVersion } from "../shared/api";
 
@@ -55,11 +56,6 @@ export function fromLibraryDatabase(rows: Row[]): Library[] {
   });
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-const plain = (xml: string) => xml.replace(/<!\[CDATA\[(.*?)\]\]>/gs, "$1")
-  .replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]+));/gi, (all, d?: string, x?: string, name?: string) => { const n = d ? Number(d) : x ? parseInt(x, 16) : 0; return name ? ENTITIES[name] ?? all : n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ""; })
-  .replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
-
 export type Kind = "book" | OtherVersion["kind"];
 export interface Edition { id: string; isbn: string | null; kind: Kind; language: string; year: number; pages: number | null; by: string | null }
 
@@ -67,14 +63,11 @@ export interface Edition { id: string; isbn: string | null; kind: Kind; language
 export function editionsOf(marc: string, book: { title: string; author: string }): Edition[] {
   const title = bookKey(book.title, "");
   const wrote = words(book.author).at(-1) ?? "";
-  return (marc.match(/<record>.*?<\/record>/gs) ?? []).flatMap((r) => {
-    const fields = (tag: string) => [...r.matchAll(new RegExp(`<datafield[^>]*tag="${tag}"[^>]*>(.*?)</datafield>`, "gs"))].map((m) => m[1]);
-    const sub = (field: string, code: string) => [...field.matchAll(new RegExp(`<subfield code="${code}">(.*?)</subfield>`, "gs"))].map((m) => plain(m[1]));
-    const all = (tag: string, code: string) => fields(tag).flatMap((f) => sub(f, code));
+  return recordsOf(marc).flatMap(({ fields, all, control }) => {
     const names = [...all("100", "a"), ...all("700", "a")];
     if (bookKey((all("245", "a")[0] ?? "").replace(/[\s/:=]+$/, ""), "") !== title || !names.some((n) => words(n).includes(wrote))) return [];
-    const id = r.match(/<controlfield tag="001">([\w-]{1,40})</)?.[1];
-    const fixed = r.match(/<controlfield tag="008">(.*?)</s)?.[1] ?? "";
+    const id = control("001").match(/^[\w-]{1,40}$/)?.[0];
+    const fixed = control("008");
     const genres = all("655", "a").join("|");
     const rest = [...all("245", "b"), ...all("245", "a"), ...all("250", "a")].join(" ");
     const adapter = fields("700").find((f) => sub(f, "4").includes("adp"));
@@ -97,7 +90,7 @@ export function copiesFrom(data: Buffer): Copy[] | null {
   const xml = utf8() ?? new TextDecoder("iso-8859-1").decode(data);
   if (!/<Item_Information[\s/>]/i.test(xml)) return null;
   return [...xml.matchAll(/<Item>(.*?)<\/Item>/gis)].slice(0, 300).map((m) => {
-    const of = (tag: string) => plain(m[1].match(new RegExp(`<${tag}(?:\\s[^>]*)?>(.*?)</${tag}>`, "is"))?.[1] ?? "");
+    const of = (tag: string) => plainText(m[1].match(new RegExp(`<${tag}(?:\\s[^>]*)?>(.*?)</${tag}>`, "is"))?.[1] ?? "");
     const [status, policy, place] = [of("Status"), of("Loan_Policy"), of("Location")];
     const there = /^(tillgänglig|available|ej utlånad|inne\b|på plats|på hyllan|hyllan|in\b)/i.test(status) && !/unavailable/i.test(place);
     const state = there ? (/ej (heml|utlån)|inte heml|referens|läsesal|läses på|not for loan|in-library/i.test(policy) ? "stays" : "in") : /^(utlån|lånad|on loan|checked out|loaned)/i.test(status) ? "out" : "away";

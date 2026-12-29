@@ -54,10 +54,14 @@ export const books = sqliteTable("books", {
   /** The admin's placard, for a club that hasn't written its own. */
   placard: text("placard"),
   /**
-   * What the back of the book says, from Open Library: null until it has been asked for, empty when there is nothing.
+   * What the back of the book says, from Libris or Open Library: null until it has been asked for, empty when there is nothing.
    * No reader can write it, or it would be a place for what the slips hold back.
    */
   blurb: text("blurb"),
+  /** Where the back comes from, what the book is called in the language it was written in, and when that was last asked for (about.ts). */
+  blurbFrom: text("blurb_from", { enum: ["libris", "openlibrary"] }),
+  original: text("original"),
+  aboutAt: integer("about_at"),
   /** What Open Library's readers have given it, in half bookmarks, how many they are, and when they were last asked. */
   worldRating: real("world_rating"),
   worldCount: integer("world_count").notNull().default(0),

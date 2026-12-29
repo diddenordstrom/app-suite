@@ -19,6 +19,15 @@ export function inSeries(db: Db, bookId: number): InSeries | null {
   return r ? { id: r.series.id, name: r.series.name, num: r.series_parts.num, total: totalOf(partsOf(db, r.series.id)) } : null;
 }
 
+/** Whether the back of a book gives nothing away to this reader: it is in no series, or they have read it or all before it. */
+export function backOpen(db: Db, readerId: number, bookId: number): boolean {
+  const here = inSeries(db, bookId);
+  if (!here) return true;
+  const parts = partsOf(db, here.id);
+  const done = new Set(db.select().from(readings).where(and(eq(readings.readerId, readerId), inArray(readings.bookId, parts.map((p) => p.bookId)))).all().filter(hasFinished).map((r) => r.bookId));
+  return done.has(bookId) || blurbOpen(here.num, parts.map((p) => ({ num: p.num, finished: done.has(p.bookId) })));
+}
+
 /** The next whole part, to put on the pile. Not one that is being read, has been read, or was put down. */
 export function nextPart(db: Db, readerId: number, bookId: number): Ending["next"] {
   const now = inSeries(db, bookId);
