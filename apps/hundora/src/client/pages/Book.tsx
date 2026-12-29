@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { cn, Dialog } from "@homelab/ui";
 import { LINE_MAX, PLACARD_MAX, type Average, type BookBrief, type BookPage, type MyReading, type Slip, type Verdict } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
-import { decimal, fullDay, month, t, tn, upper, inWords } from "../i18n";
+import { decimal, fullDay, month, nameOf, t, tn, upper, inWords } from "../i18n";
 import { Ask, Back, Bookmarks, ErrorLine, Face, faceColor, Fold, Screen, Waiting } from "../ui/kit";
 import { Cover, DrawnCover } from "../ui/Cover";
 import { titleSize } from "../ui/cover";
@@ -198,7 +198,7 @@ function Slips({ page, mayWrite }: { page: BookPage; mayWrite: boolean }) {
               {folded.map((s) => (
                 <div key={s.id} className="flex items-center gap-3 border-2 border-dashed border-muted-foreground px-4 py-3">
                   <svg width="26" height="26" viewBox="0 0 10 10" aria-hidden className="shrink-0"><path d="M0 0h10v10H0z" fill={s.mine ? "var(--pink)" : faceColor(s.by)} /><path d="M0 0l5 5.4L10 0z" fill="var(--dark)" opacity=".25" /></svg>
-                  <span className="flex-1"><b>{s.mine ? t("slips.hidden") : t("slips.folded", { name: s.by.name })}</b><br />{t("slips.hiddenText")}</span>
+                  <span className="flex-1"><b>{s.mine ? t("slips.hidden") : t("slips.folded", { name: nameOf(s.by) })}</b><br />{t("slips.hiddenText")}</span>
                   {s.mine && <TakeAway id={s.id} />}
                 </div>))}
               {ahead.length > 0 && <div className="tone-mist block-tone px-4 py-3.5"><b>{upper(tn("slips.waiting", ahead.length, { count: inWords(ahead.length) }))}</b><br />{chapters ? t("slips.waitingChapter", { n: pos }) : t("slips.waitingPercent", { n: pos })}</div>}
@@ -214,7 +214,7 @@ function Slips({ page, mayWrite }: { page: BookPage; mayWrite: boolean }) {
 const OpenSlip = ({ slip }: { slip: Slip }) => (
   <div className="px-4 pt-3 pb-3 text-dark [--ring:var(--dark)]" style={{ background: slip.mine ? "var(--pink)" : faceColor(slip.by) }}>
     <p className="text-[1.1875rem] leading-tight font-medium tracking-[-0.01em]">{slip.text}</p>
-    <div className="mt-1.5 flex items-center justify-between gap-3 text-sm"><b>{slip.mine ? t("club.you") : slip.by.name}</b>{slip.mine && <TakeAway id={slip.id} />}</div>
+    <div className="mt-1.5 flex items-center justify-between gap-3 text-sm"><b>{slip.mine ? t("club.you") : nameOf(slip.by)}</b>{slip.mine && <TakeAway id={slip.id} />}</div>
   </div>
 );
 
@@ -229,7 +229,8 @@ export function VerdictCard({ verdict: v, tone, bookId, book }: { verdict: Verdi
       <Fold size={30} />
       {v.lineHeld ? <p className="text-muted-foreground">{t("verdicts.held")}</p> : v.line && <p className="text-[1.375rem] leading-[1.15] font-medium tracking-[-0.015em]">{v.line}</p>}
       <div className="flex flex-wrap items-center gap-x-2 text-[0.9375rem]">
-        <Link to={`/lasare/${v.by.id}`} className="relative z-10 flex min-h-11 items-center gap-2 font-bold"><Face person={v.by} size={28} />{v.by.name}</Link>
+        {v.by.gone ? <span className="flex min-h-11 items-center gap-2 font-bold"><Face person={v.by} size={28} />{nameOf(v.by)}</span>
+          : <Link to={`/lasare/${v.by.id}`} className="relative z-10 flex min-h-11 items-center gap-2 font-bold"><Face person={v.by} size={28} />{v.by.name}</Link>}
         {v.status === "given_up" && <span>{t("verdicts.gaveUp")}</span>}
         {book && <Link to={`/bok/${bookId}`} className="after:absolute after:inset-0">{book.title}</Link>}
         {v.rating !== null && <Bookmarks rating={v.rating} />}
@@ -262,7 +263,7 @@ function Edges({ page: { book, mine, series, mayEdit, admin, placard: placardNow
       <div className="flex flex-wrap justify-center gap-x-5.5 gap-y-1">
         {mine?.status === "reading" && <button type="button" className="quiet" onClick={() => setOpen("down")}>{t("book.giveUp")}</button>}
         {mine?.status === "finished" && !mine.again && <Ask label={t("book.notDone")} title={t("book.notDone")} text={t("book.notDoneText")} yes={t("book.again")} onYes={async () => { await api("PUT", `/books/${book.id}/reading`, { status: "reading" }); await refresh(); }} />}
-        {mine?.again && <Ask label={t("book.undoAgain")} title={t("book.undoAgain")} text={t("book.undoAgainText")} yes={t("book.undoAgain")} onYes={async () => { await api("DELETE", `/books/${book.id}/again`); await refresh(); }} />}
+        {mine?.again && (mine.status === "reading" || mine.earlier[0]?.endedOn) && <Ask label={t("book.undoAgain")} title={t("book.undoAgain")} text={t("book.undoAgainText")} yes={t("book.undoAgain")} onYes={async () => { await api("DELETE", `/books/${book.id}/again`); await refresh(); }} />}
         {book.chapters && <button type="button" className="quiet" onClick={() => setOpen("chapters")}>{t("book.howManyFix", { n: book.chapters })}</button>}
         <button type="button" className="quiet" onClick={() => setOpen("cover")}>{t("book.changeCover")}</button>
         {!series && <Link to={`/bok/${book.id}/serie`} className="quiet">{t("series.isIn")}</Link>}

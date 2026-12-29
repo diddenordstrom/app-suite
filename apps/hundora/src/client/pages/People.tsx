@@ -1,12 +1,12 @@
 /** Somebody's page, and choosing the four books that are on one's own. */
 import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { cn } from "@homelab/ui";
-import { FOUR, type BookBrief, type Profile, type ShelfBook } from "@/shared/api";
+import { cn, Dialog } from "@homelab/ui";
+import { FOUR, type BookBrief, type Person, type Profile, type ShelfBook, type Someone } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
 import { useMe } from "../me";
 import { owner, t } from "../i18n";
-import { Back, ErrorLine, Face, Fold, Screen, Waiting } from "../ui/kit";
+import { Back, ErrorLine, Face, Fold, Screen, Switch, Waiting } from "../ui/kit";
 import { Cover } from "../ui/Cover";
 import { useDrag } from "../ui/drag";
 import { moved, placeAt } from "../ui/rank";
@@ -126,5 +126,36 @@ function PickOne({ taken, onPick }: { taken: number[]; onPick: (b: BookBrief) =>
       <ErrorLine>{error}</ErrorLine>
       {search || (data && !mine.length) ? <BookSearch onPick={found} /> : <button type="button" className="pill pill-line" onClick={() => setSearch(true)}>{t("four.another")}</button>}
     </section>
+  );
+}
+
+/** For the admin: everybody, and the way out for somebody who shouldn't be here. */
+export function EverybodyPage() {
+  const { data, error } = useQuery<Someone[]>("/people");
+  const [who, setWho] = useState<Person | null>(null);
+  const [also, setAlso] = useState(false);
+  const [said, setSaid] = useState("");
+  const { run, busy, error: failed } = useAction();
+  if (!data) return <Waiting error={error} />;
+  const remove = () => void run(async () => { await api("POST", `/people/${who!.id}/remove`, { everything: also }); setSaid(t("people.gone", { name: who!.name })); setWho(null); await refresh(); });
+  return (
+    <Screen className="gap-4 px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-8">
+      <div><Back /><h1 className="display mt-2 text-[2.875rem]">{t("people.title")}</h1><p className="mt-3">{t("people.text")}</p></div>
+      <p role="status" className="font-bold empty:hidden">{said}</p>
+      <ul>{data.map(({ person, clubs, me }) => (
+        <li key={person.id} className="flex items-center gap-3 border-b-2 border-border py-2.5"><Face person={person} size={38} me={me} /><span className="min-w-0 flex-1"><b className="block">{person.name}</b><span className="text-[0.9375rem] text-muted-foreground">{clubs.length ? clubs.join(", ") : t("people.noClub")}</span></span>
+          {!me && <button type="button" className="quiet" aria-label={t("people.remove", { name: person.name })} onClick={() => { setAlso(false); setWho(person); }}>{t("common.remove")}</button>}</li>))}
+      </ul>
+      <Dialog open={who !== null} onClose={() => setWho(null)} title={who ? t("people.removeTitle", { name: who.name }) : ""}>
+        <div className="tone-page flex flex-col gap-3">
+          <p>{t("people.removeText")}</p>
+          {!also && <p>{t("people.keeps")}</p>}
+          <Switch label={t("people.also")} text={t("people.alsoText")} on={also} onFlip={() => setAlso(!also)} />
+          <ErrorLine>{failed}</ErrorLine>
+          <button type="button" className="pill" disabled={busy} onClick={remove}>{t("people.yes")}</button>
+          <button type="button" className="quiet" onClick={() => setWho(null)}>{t("common.cancel")}</button>
+        </div>
+      </Dialog>
+    </Screen>
   );
 }

@@ -11,6 +11,8 @@ export const readers = sqliteTable("readers", {
   token: text("token").notNull().unique(),
   userId: integer("user_id").unique().references(() => users.id, { onDelete: "set null" }),
   createdAt: integer("created_at").notNull(),
+  /** Not a person any longer: what somebody who was removed had written, without their name (remove.ts). */
+  removedAt: integer("removed_at"),
 });
 
 export const { passkeys } = passkeyTables(readers);
@@ -241,3 +243,9 @@ export const hearts = sqliteTable("hearts", {
   // The line follows its reading, also to somebody else (remove.ts).
   foreignKey({ columns: [t.writerId, t.bookId], foreignColumns: [readings.readerId, readings.bookId] }).onDelete("cascade").onUpdate("cascade"),
 ]);
+
+/** The clubs somebody was in when they were removed: those who still see their slips. */
+export const goneFrom = sqliteTable("gone_from", {
+  clubId: integer("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.clubId, t.readerId] })]);

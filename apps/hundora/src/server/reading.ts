@@ -5,7 +5,7 @@ import { books, meetings, pastReadings, picks, progress, readings, slips } from 
 import { forgetHearts } from "./hearts";
 import { conflict } from "./http";
 import { maySeeSlip, reached } from "./hold";
-import { friendsOf, peopleById, today } from "./viewer";
+import { peopleById, today, voicesOf } from "./viewer";
 import { currentPick, type BookRow } from "./views";
 import type { Opened, Slip } from "../shared/api";
 
@@ -24,7 +24,7 @@ export function slipView(s: SlipRow, viewerId: number, at: { pos: number; finish
 
 /** The reader's own slips and their friends', in the order of the book. */
 export function slipsIn(db: Db, bookId: number, viewerId: number): SlipRow[] {
-  return db.select().from(slips).where(and(eq(slips.bookId, bookId), inArray(slips.readerId, [viewerId, ...friendsOf(db, viewerId)]))).orderBy(asc(slips.pos), asc(slips.createdAt)).all();
+  return db.select().from(slips).where(and(eq(slips.bookId, bookId), inArray(slips.readerId, [viewerId, ...voicesOf(db, viewerId)]))).orderBy(asc(slips.pos), asc(slips.createdAt)).all();
 }
 
 export function save(db: Db, readerId: number, book: BookRow, change: Partial<Omit<ReadingRow, "readerId" | "bookId">>): ReadingRow {
@@ -96,7 +96,7 @@ export function backToLast(db: Db, r: ReadingRow | undefined, how: "put down" | 
 export function openedByFinishing(db: Db, viewerId: number, bookId: number, r: ReadingRow): Opened {
   const before = { pos: r.posBefore ?? 0, finished: r.nth > 1 };
   const opened = slipsIn(db, bookId, viewerId).filter((s) => s.readerId !== viewerId && !maySeeSlip(s, viewerId, before) && maySeeSlip(s, viewerId, reached(r)));
-  return { people: [...peopleById(db, opened.map((s) => s.readerId)).values()].map((p) => p.name), count: opened.length };
+  return { people: [...peopleById(db, opened.map((s) => s.readerId)).values()], count: opened.length };
 }
 
 /**

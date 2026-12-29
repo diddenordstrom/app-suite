@@ -4,7 +4,7 @@ import type { Catalogue } from "./catalogue";
 import type { Db } from "./db";
 import { books, covers, readings, series, seriesParts } from "./db/schema";
 import { blurbOpen, hasFinished } from "./hold";
-import { peopleById, toPerson } from "./viewer";
+import { peopleById } from "./viewer";
 import { briefs, type BookRow } from "./views";
 import { bookKey } from "../shared/bookkey";
 import type { Ending, InSeries, Person, SeriesPage } from "../shared/api";
@@ -46,7 +46,7 @@ export function seriesPage(db: Db, s: typeof series.$inferSelect, readerId: numb
     const theirs = rows.filter((r) => r.readerId === id);
     const at = theirs.filter((r) => r.status === "reading").sort((a, b) => b.updatedAt - a.updatedAt)[0]
       ?? theirs.filter((r) => r.status === "finished").sort((a, b) => numOf.get(b.bookId)! - numOf.get(a.bookId)!)[0];
-    if (at) here.set(at.bookId, [...(here.get(at.bookId) ?? []), toPerson(people.get(id)!)]);
+    if (at) here.set(at.bookId, [...(here.get(at.bookId) ?? []), people.get(id)!]);
   }
 
   const read = parts.map((p) => ({ num: p.num, finished: !!mine.get(p.bookId) && hasFinished(mine.get(p.bookId)!) }));

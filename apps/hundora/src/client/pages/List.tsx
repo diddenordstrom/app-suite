@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { cn } from "@homelab/ui";
 import { LIST_WHY_MAX, type ListItem, type ListPage, type ShelfBook } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
-import { list as inARow, month, t, upper } from "../i18n";
-import { Back, ErrorLine, Face, Fold, Screen, Waiting } from "../ui/kit";
+import { useMe } from "../me";
+import { list as inARow, month, nameIn, nameOf, t, upper } from "../i18n";
+import { Ask, Back, ErrorLine, Face, Fold, Screen, Waiting } from "../ui/kit";
 import { Spoils } from "../ui/closing";
 import { Cover } from "../ui/Cover";
 import { titleSize } from "../ui/cover";
@@ -18,7 +19,7 @@ function about(l: ListPage): string {
   if (l.kind === "together") return t("list.togetherText", { club });
   if (l.kind === "next") return t("list.clubAdds", { club });
   return [
-    l.mine ? t(l.ranked ? "list.yoursRanked" : "list.yours") : l.by && t("list.byWho", { name: l.by.name }),
+    l.mine ? t(l.ranked ? "list.yoursRanked" : "list.yours") : l.by && t("list.byWho", { name: nameIn(l.by) }),
     l.see === "all" ? t("list.allSee") : l.see === "club" && l.club ? t("list.clubSees", { club }) : t("list.onlyYou"),
     l.see !== "me" && l.othersAdd && t("list.othersAdd"),
   ].filter(Boolean).join(" ");
@@ -27,6 +28,8 @@ function about(l: ListPage): string {
 export function ListScreen() {
   const { id = "" } = useParams();
   const { data: l, error: failed } = useQuery<ListPage>(`/lists/${id}`);
+  const { admin } = useMe().data!;
+  const navigate = useNavigate();
   const [writing, setWriting] = useState<number | null>(null);
   const { run, busy, error } = useAction();
   if (!l) return <Waiting error={failed} />;
@@ -53,7 +56,7 @@ export function ListScreen() {
               {i.id === writing && i.mine ? <Why listId={l.id} item={i} onDone={() => setWriting(null)} />
                 : i.whyHeld ? <p className="text-muted-foreground">{t("verdicts.held")}</p> : i.why && <p className="text-[1.0625rem] leading-tight">{i.why}</p>}
               {l.kind === "want" && <p className="text-[0.9375rem] text-muted-foreground">{i.book.author}</p>}
-              {(i.by || i.month) && (l.kind !== "own" || l.othersAdd || !i.mine) && <p className="flex items-center gap-2 text-[0.9375rem] text-muted-foreground">{i.by && <><Face person={i.by} size={26} me={i.mine} />{i.mine ? t("club.you") : i.by.name}</>}{i.month && <span>{i.by ? month(i.month) : upper(month(i.month))} {i.month.slice(0, 4)}</span>}</p>}
+              {(i.by || i.month) && (l.kind !== "own" || l.othersAdd || !i.mine) && <p className="flex items-center gap-2 text-[0.9375rem] text-muted-foreground">{i.by && <><Face person={i.by} size={26} me={i.mine} />{i.mine ? t("club.you") : nameOf(i.by)}</>}{i.month && <span>{i.by ? month(i.month) : upper(month(i.month))} {i.month.slice(0, 4)}</span>}</p>}
               {i.id !== writing && <div className="-my-1 flex flex-wrap gap-x-4.5">
                 {l.next?.mayPick && l.club && <Link to={`/klubb/${l.club.id}/valj/${l.next.month}`} state={{ book: i.book }} className="quiet">{t("list.pick", { month: month(l.next.month) })}</Link>}
                 {i.mine && <button type="button" className="quiet" onClick={() => setWriting(i.id)}>{t(i.why ? "list.whyChange" : "list.whyWrite")}</button>}
@@ -66,6 +69,7 @@ export function ListScreen() {
         <ErrorLine>{error}</ErrorLine>
         {l.mayAdd && <Add list={l} onPick={add} />}
         {l.kind === "want" && <Link to="/sok" className="pill pill-orange">{t("home.find")}</Link>}
+        {l.by?.gone && admin && <Ask className="quiet self-center" label={t("list.orphan")} title={t("list.orphan")} text={t("newList.deleteText")} yes={t("list.orphan")} onYes={async () => { await api("DELETE", `/lists/${l.id}`); navigate("/listor", { replace: true }); await refresh(); }} />}
         {l.mine && l.kind === "own" && <Link to={`/listor/${l.id}/andra`} className="quiet self-center">{t("list.change")}</Link>}
       </section>
     </Screen>

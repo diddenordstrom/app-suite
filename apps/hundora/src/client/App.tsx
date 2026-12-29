@@ -18,7 +18,7 @@ import { EditList, ListsPage, NewList } from "./pages/Lists";
 import { ListScreen } from "./pages/List";
 import { EditSeries, FindSeries, SeriesScreen } from "./pages/Series";
 import { GoodreadsPage } from "./pages/Goodreads";
-import { ChooseFour, PersonPage } from "./pages/People";
+import { ChooseFour, EverybodyPage, PersonPage } from "./pages/People";
 import { Earlier, GoalScreen, TheirShelf } from "./pages/Goal";
 
 export function App() {
@@ -43,6 +43,7 @@ function Inside() {
       <Route path="/ny-klubb" element={<NewClub />} />
       <Route path="/jag" element={<MePage />} />
       <Route path="/lasare/:id" element={<PersonPage />} />
+      <Route path="/folk" element={<EverybodyPage />} />
       <Route path="/fyra" element={<ChooseFour />} />
       <Route path="/goodreads" element={<GoodreadsPage />} />
       <Route path="/spara" element={<KeepPage />} />

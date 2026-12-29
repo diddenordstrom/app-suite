@@ -1,10 +1,10 @@
 /** Lists as the routes use them: who sees one, who may add to it, and what is sent. */
-import { and, asc, count, desc, eq, inArray, lte } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, lte } from "drizzle-orm";
 import type { Db } from "./db";
 import { listBooks, lists, memberships, picks, readers, readings } from "./db/schema";
 import { clubsOf, nextToChoose, type ClubRow } from "./clubs";
 import { maySeeAdder, maySeeWhy, reached } from "./hold";
-import { friendsOf, isInside, peopleById, today, type Reader } from "./viewer";
+import { isInside, peopleById, today, voicesOf, type Reader } from "./viewer";
 import { briefs } from "./views";
 import type { ListBrief, ListItem, ListPage, Lists } from "../shared/api";
 
@@ -14,7 +14,7 @@ type Item = typeof listBooks.$inferSelect;
 /** Who is looking, with what decides what they see. */
 export interface Viewer { reader: Reader; admin: boolean; inside: boolean; clubs: ClubRow[]; friends: Set<number> }
 export const viewerOf = (db: Db, reader: Reader, admin: boolean): Viewer =>
-  ({ reader, admin, inside: isInside(db, reader, admin), clubs: clubsOf(db, reader.id), friends: friendsOf(db, reader.id) });
+  ({ reader, admin, inside: isInside(db, reader, admin), clubs: clubsOf(db, reader.id), friends: voicesOf(db, reader.id) });
 
 const inClub = (v: Viewer, clubId: number | null) => clubId !== null && v.clubs.some((c) => c.id === clubId);
 
@@ -88,7 +88,7 @@ export function listsFor(db: Db, v: Viewer, book: number | null): Lists {
     all: finish(db, open.map(brief), book),
     audience: {
       clubs: v.clubs.map((c) => ({ id: c.id, name: c.name, others: others.filter((m) => m.clubId === c.id).length })),
-      all: v.inside ? db.select({ n: count() }).from(readers).get()!.n - 1 : null,
+      all: v.inside ? db.select({ n: count() }).from(readers).where(isNull(readers.removedAt)).get()!.n - 1 : null,
     },
   };
 }
@@ -130,7 +130,7 @@ export function listPage(db: Db, l: ListRow, v: Viewer): ListPage {
       return {
         id: i.id, book: by.get(i.bookId)!, by: known ? people.get(i.readerId)! : null, mine: own, why: open ? i.why : null, whyHeld: known && !open && i.why !== null,
         whySpoils: i.whySpoils, // A suggestion from somebody who has left the club has nobody else to take it away.
-        mayRemove: own || l.ownerId === v.reader.id || (host && !known), month: null,
+        mayRemove: own || l.ownerId === v.reader.id || (host && (!known || !!people.get(i.readerId)?.gone)), month: null,
       };
     }),
     next: next && { name: next.person.name, month: next.month, me: next.person.id === v.reader.id, mayPick: host || next.person.id === v.reader.id },

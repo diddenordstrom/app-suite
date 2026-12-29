@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { cn, Dialog } from "@homelab/ui";
 import { LIST_TITLE_MAX, type ListBrief, type ListPage, type Lists, type See } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
-import { inWords, t, tn, upper } from "../i18n";
+import { inWords, nameIn, t, tn, upper } from "../i18n";
 import { Ask, Back, ErrorLine, Moment, Screen, Switch, Tabs, Waiting } from "../ui/kit";
 import { Cover } from "../ui/Cover";
 
@@ -43,7 +43,7 @@ const TILTS = [-5, 2, 6, -3];
 export function ListCard({ list: l, inClub }: { list: ListBrief; inClub: boolean }) {
   const facts = [
     !inClub && (l.kind === "next" || l.kind === "together") && l.club?.name,
-    !l.mine && l.by && t("lists.by", { name: l.by.name }),
+    !l.mine && l.by && t("lists.by", { name: nameIn(l.by) }),
     l.ranked && t("lists.ranked"),
     tn(l.kind === "next" ? "lists.tips" : "lists.books", l.count),
     l.kind === "next" ? t("lists.clubAdds") : l.kind === "together" ? t("lists.itself")

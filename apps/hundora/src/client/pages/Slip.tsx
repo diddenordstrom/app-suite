@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { cn } from "@homelab/ui";
 import { SLIP_MAX, type BookPage, type Slip } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
-import { list, t } from "../i18n";
+import { list, nameIn, nameOf, t } from "../i18n";
 import { CloseIcon, ErrorLine, faceColor, Moment, Waiting } from "../ui/kit";
 import { useDrag } from "../ui/drag";
 import { useMe } from "../me";
@@ -55,7 +55,7 @@ function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; mid
   const takeBack = () => void run(async () => { await api("DELETE", `/slips/${laid!.id}`); setLaid(null); void refresh(); });
 
   const place = t(book.chapters ? "slip.chapter" : "slip.percent", { n: pos });
-  const names = list([...new Set(here.map((s) => s.by.name))]);
+  const names = list([...new Set(here.map((s) => nameIn(s.by)))]);
   const shown = here.slice(0, 2);
   return (
     <Moment tone="tone-apricot" className="gap-3.5">
@@ -64,8 +64,8 @@ function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; mid
       <div ref={pageRef} className="relative aspect-[330/240] w-full text-dark">
         <OpenBook label={t("slip.book", { n: pos })} />
         {shown.map((s, i) => laid
-          ? <div key={s.id} className="absolute left-[5%] w-[41%] px-2.5 py-2" style={{ top: `${9 + i * 37}%`, background: faceColor(s.by), transform: `rotate(${i ? 2 : -3}deg)` }}><p className={cn("line-clamp-4 leading-[1.13] font-medium", s.text!.length > 40 ? "text-[0.75rem]" : "text-[0.9375rem]")}>{s.text}</p><b className="text-[0.8125rem]">{s.by.name}</b></div>
-          : <div key={s.id} role="img" aria-label={t("slip.from", { name: s.by.name })} className="absolute left-[7%] flex h-[29%] w-[36%] items-center justify-center text-[1.375rem] font-bold" style={{ top: `${15 + i * 35}%`, background: faceColor(s.by), transform: `rotate(${i ? 2 : -3}deg)` }}>{s.by.name[0].toUpperCase()}</div>)}
+          ? <div key={s.id} className="absolute left-[5%] w-[41%] px-2.5 py-2" style={{ top: `${9 + i * 37}%`, background: faceColor(s.by), transform: `rotate(${i ? 2 : -3}deg)` }}><p className={cn("line-clamp-4 leading-[1.13] font-medium", s.text!.length > 40 ? "text-[0.75rem]" : "text-[0.9375rem]")}>{s.text}</p><b className="text-[0.8125rem]">{nameOf(s.by)}</b></div>
+          : <div key={s.id} role="img" aria-label={t("slip.from", { name: nameIn(s.by) })} className="absolute left-[7%] flex h-[29%] w-[36%] items-center justify-center text-[1.375rem] font-bold" style={{ top: `${15 + i * 35}%`, background: faceColor(s.by), transform: `rotate(${i ? 2 : -3}deg)` }}>{s.by.gone ? "–" : s.by.name[0].toUpperCase()}</div>)}
         {!laid && <div aria-hidden className={cn("absolute top-[29%] left-[55%] flex h-[40%] w-[37%] items-center justify-center border-2 border-dashed border-[#8a6a58] p-2 text-center text-[0.9375rem] leading-[1.15] text-cream-ink", over && "bg-mint")}>{t("slip.here")}</div>}
         {laid && !laid.folded && <div className="absolute min-h-[38%] w-[38%] -rotate-3 bg-pink px-2.5 py-2" style={{ left: `${spot.x}%`, top: `${spot.y}%` }}><p className="text-[1.0625rem] leading-[1.1] font-bold tracking-[-0.02em] [overflow-wrap:anywhere]" style={{ fontSize: text.length > 45 ? "0.8125rem" : undefined }}>{text}</p></div>}
         {laid?.folded && <svg viewBox="0 0 132 60" role="img" aria-label={t("slip.folded")} className="absolute w-[38%] -rotate-3" style={{ left: `${spot.x}%`, top: `${spot.y}%` }}><path d="M0 0h132v60H0z" fill="var(--hot)" /><path d="M0 0h132v24L66 44 0 24z" fill="var(--pink)" /></svg>}

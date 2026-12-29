@@ -115,9 +115,9 @@ describe("what the server sends", () => {
     await vera.post(`/books/${book}/progress`, { pos: 38 });
     for (const pos of [2, 30, 38]) await vera.post(`/books/${book}/slips`, { text: `kap ${pos}`, pos });
     await sixten.post(`/books/${book}/progress`, { pos: 10 });
-    expect(await sixten.post<Opened>(`/books/${book}/finish`)).toEqual({ people: ["Vera"], count: 2 });
+    expect(await sixten.post<Opened>(`/books/${book}/finish`)).toMatchObject({ people: [{ name: "Vera" }], count: 2 });
     // The same when it is asked for later.
-    expect((await sixten.get<Ending>(`/books/${book}/ending`)).opened).toEqual({ people: ["Vera"], count: 2 });
+    expect((await sixten.get<Ending>(`/books/${book}/ending`)).opened).toMatchObject({ people: [{ name: "Vera" }], count: 2 });
   });
 
   it("holds back a reason on a list that gives the end away, wherever the list is seen", async () => {

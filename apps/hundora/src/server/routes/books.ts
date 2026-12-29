@@ -9,7 +9,7 @@ import { maySeeLine, reached, saidStatus } from "../hold";
 import { ApiError, badRequest, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
 import { earlier, readingOf, setChapters, slipsIn, slipView } from "../reading";
 import { fillIn, findSeries, inSeries } from "../series";
-import { friendsOf, isInside, me, peopleById, type AppEnv } from "../viewer";
+import { friendsOf, isInside, me, peopleById, voicesOf, type AppEnv } from "../viewer";
 import { briefs } from "../views";
 import { bookKey, words } from "../../shared/bookkey";
 import { PLACARD_MAX } from "../../shared/api";
@@ -114,13 +114,14 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
     const book = bookOf(db, c);
     fillIn(db, catalogue, book);
     const friends = friendsOf(db, reader.id);
+    const voices = voicesOf(db, reader.id);
     const inside = isInside(db, reader, c.get("admin"));
     const rows = db.select().from(readings).where(inside ? eq(readings.bookId, book.id) : inArray(readings.readerId, [reader.id])).all().filter((r) => r.bookId === book.id);
     const mine = rows.find((r) => r.readerId === reader.id);
     const at = reached(mine);
     const found = slipsIn(db, book.id, reader.id);
     const people = peopleById(db, [...rows.map((r) => r.readerId), ...found.map((s) => s.readerId)]);
-    const ours = (r: { readerId: number }) => r.readerId === reader.id || friends.has(r.readerId);
+    const ours = (r: { readerId: number }) => r.readerId === reader.id || voices.has(r.readerId);
     const liked = heartsFor(db, rows, reader.id);
     const body: BookPage = {
       book: briefs(db, [book.id]).get(book.id)!,

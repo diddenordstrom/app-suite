@@ -3,7 +3,7 @@ import { cn } from "@homelab/ui";
 import type { Average, Feed, FeedItem } from "@/shared/api";
 import { useQuery } from "../api";
 import { useMe } from "../me";
-import { decimal, inWords, t, tn, upper } from "../i18n";
+import { decimal, inWords, nameOf, t, tn, upper } from "../i18n";
 import { Bookmarks, ErrorLine, Face, Screen } from "../ui/kit";
 import { Cover } from "../ui/Cover";
 import { Heart } from "../ui/Heart";
@@ -55,7 +55,7 @@ function Item({ item: i, me }: { item: FeedItem; me: number }) {
       <Link to={`/bok/${i.book.id}`} className="grid grid-cols-[62px_minmax(0,1fr)] gap-4">
         <Cover book={i.book} className="w-[62px]" />
         <div className="flex flex-col items-start gap-2">
-          <p className="flex items-center gap-2 text-[0.9375rem]"><Face person={i.by} size={26} /><span><b>{i.by.id === me ? t("club.you") : i.by.name}</b> {did}</span></p>
+          <p className="flex items-center gap-2 text-[0.9375rem]"><Face person={i.by} size={26} /><span><b>{i.by.id === me ? t("club.you") : nameOf(i.by)}</b> {did}</span></p>
           {i.held && i.what === "slip" && <div className="w-full rounded-2xl border-2 border-dashed border-muted-foreground px-3.5 py-2.5">
             <b>{t(chapters ? "talk.foldedAt" : "talk.foldedPercent", { n: i.pos! })}</b><br />
             {i.folded ? t("talk.foldedUntil") : i.mine ? t(chapters ? "talk.youAre" : "talk.youArePercent", { n: i.mine }) : t("talk.notStarted")}

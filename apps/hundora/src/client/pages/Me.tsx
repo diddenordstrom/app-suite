@@ -30,6 +30,11 @@ export function MePage() {
         {data.clubs.map((c) => <Link key={c.id} to={`/klubb/${c.id}`} className="pill pill-line">{c.name}</Link>)}
         {data.mayStartClub ? <Link to="/ny-klubb" className="quiet">{t("club.new")}</Link> : <p>{t("welcome.outside")}</p>}
       </section>
+      {data.admin && <section className="flex flex-col gap-3">
+        <h2 className="heading">{t("people.title")}</h2>
+        <p>{t("people.me")}</p>
+        <Link to="/folk" className="pill pill-line">{t("people.title")}</Link>
+      </section>}
       <section className="flex flex-col gap-3">
         <h2 className="heading">Goodreads</h2>
         <p>{t("gr.me")}</p>

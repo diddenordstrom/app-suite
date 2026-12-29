@@ -1,5 +1,6 @@
 /** Hundöra's strings on top of the suite's shared ones (@homelab/i18n). `en` is the source of truth for the keys. */
 import { createI18n, lang, locale } from "@homelab/i18n";
+import type { Person } from "@/shared/api";
 import * as core from "./core";
 import * as books from "./books";
 import * as reading from "./reading";
@@ -21,6 +22,9 @@ const WORDS = {
 export const inWords = (n: number) => WORDS[n] ?? String(n);
 export const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** What somebody is called: first in a line, and in the middle of one. */
+export const nameOf = (p: Person) => (p.gone ? t("person.gone") : p.name);
+export const nameIn = (p: Person) => (p.gone ? t("person.goneIn") : p.name);
 /** "Ebbas", "Nils", "Ebba's". */
 export const owner = (name: string) => (lang === "sv" ? (/[sxz]$/i.test(name) ? name : `${name}s`) : `${name}'s`);
 

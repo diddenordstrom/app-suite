@@ -226,7 +226,7 @@ function Shelf({ page, rating, ending, onLeave, title }: { page: BookPage; ratin
   const x = placed ? 0 : drag.dx;
   const y = placed ? 0 : DOWN + drag.dy;
   const tilt = placed ? 0 : -9 * Math.min(1, Math.hypot(x, y) / DOWN);
-  const people = page.readers.filter((r) => ending?.opened.people.includes(r.by.name)).map((r) => r.by);
+  const people = ending?.opened.people ?? [];
   return (
     <>
       <div className="flex flex-1 flex-col gap-4.5">

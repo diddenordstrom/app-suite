@@ -1,9 +1,9 @@
 ---
 title: Hundöra, a book club for friends
-summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, and what is left out
+summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads, hearts, removing a person, and what is left out
 type: decision
 status: accepted
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Hundöra: a book club for friends
@@ -26,7 +26,7 @@ The point of the app is that nobody is told what happens further on. So the serv
 - A slip at chapter 7 is sent to a reader who has *finished* chapter 7, and always to its writer.
 - A folded slip is sent to nobody, its writer included, who hasn't finished the book. It can be unfolded for 15 minutes, while it is being laid.
 - A one-liner is for everyone unless its writer says it gives the end away; then it waits for the end too.
-- Going back in the book, or opening a finished one again, shuts things again.
+- Going back in the book, or saying that one wasn't done with it after all, shuts things again. [Reading it again](#reading-a-book-again) doesn't.
 
 All of it is one small file, [hold.ts](../../apps/hundora/src/server/hold.ts). The tests write a word in a slip and look for it in everything the server answers, the export included.
 
@@ -40,7 +40,7 @@ A book is one row per title and author, not per edition. A translation is a book
 
 A club has a queue of members and the month that belongs to the first of them. The next ones get the months after. When a month has passed, its member goes last. A newcomer goes last. When someone leaves, the months after theirs move up with the books already chosen, but the book being read stays. A club started on the 20th or later begins with the next month. Until a new book is chosen, the last one stays up.
 
-**The placard** sells a book before it is read; a one-liner is what somebody thought afterwards, so they are two fields. What hangs on the front page is the first that exists of the club's own, written by whoever chose the book; the admin's for the book, which everyone sees on the book's page too; and the title. The admin writes theirs in the app, from the book's page.
+**The placard** sells a book before it is read; a one-liner is what somebody thought afterwards, so they are two fields. What hangs on the front page is the first that exists of the club's own, written by whoever chose the book; the admin's for the book, which everyone sees on the book's page too; the line people like best ([hearts](#hearts)); and the title. The admin writes theirs in the app, from the book's page.
 
 ## Book data
 
@@ -75,6 +75,60 @@ Tried on 2026-12-28 with about 25 Swedish and English titles, old and new:
 - **It is private until shown to a club**, one club at a time. To anybody else the answer is the same as if there were none.
 - **The club's goal is a number of its own**, typed in by somebody in it. It is never added up from or compared with the members' own, and the app's suggestion comes from how many they are. The total counts every member's finished books, which they see from each other anyway, whether they have a goal or not. A test asks for everything a friend can ask for and checks that not one byte changes when somebody sets a private goal, in a club of two.
 
+## Reading a book again
+
+- **One row for a reader and a book, and the times before beside it.** `readings` still has where they are now and the one rating and one line they have; `past_readings` has each earlier time with its days and what the rating was. So nothing that asks "what do they think" had to change, and no old row had to be moved. `nth` says which time it is. There is no average of one's own ratings.
+- **What an earlier rating was is sent only to its reader**: on the book's page and in the export. To others an earlier time is a day on a shelf and a "finished" in the talk, without rating or line. A test does the same thing with two different first ratings and checks that nobody else gets one byte that differs.
+- **What the end opened stays open**, also slips written since.
+- **While it is read again, the line and the rating stand**, and count, as if it were still closed.
+- **Every time counts** towards the year's shelf, one's own and the club's, in the year it was.
+- **Put down the second time, a book is still read**: it goes back to the last time it was finished. The one that was put down is only in the export. Reading it again can also be undone, for a tap by mistake.
+- "I wasn't done" is something else than "read it again": it opens the same time where it was.
+
+## Goodreads
+
+Goodreads has no API any longer, and doesn't say what is in the file it exports. What is known, from a small real file on 2026-12-29 and other programs that read it:
+
+| | |
+| --- | --- |
+| Columns | Read by their names: some have come and gone (*Average Rating* wasn't in the real one) |
+| My Rating | `4.0`, in older files `4`; quarters occur; `0` is none |
+| ISBN | `="9789100000000"`, to be kept as text by a spreadsheet; `=""` when there is none |
+| Days | `2026/12/28`. *Date Read* is often empty, also for books that were read |
+| Read Count | How many times, but there is only one day |
+| Exclusive Shelf | `read`, `currently-reading`, `to-read`, or one of the reader's own, such as `dnf` |
+| Reviews | HTML, with line breaks as `<br/>`. The real file had none, so this is from others |
+
+- **It is shown before it is saved**, with what can't come along and why. Nothing is kept in between: the file is sent twice.
+- **What is on the shelf already wins**, so the same file twice makes no doubles. Only a book one *wanted* to read moves on.
+- **Reviews are only for their reader**, in a column of their own. They were written for somewhere else, and may tell the end.
+- **It is no news**: a book that is brought along has no time in the talk. Ratings are seen by everyone, like all ratings.
+- **Quarters are rounded up** to the next half, and the page says so when there are any.
+- **The books are made from the file, not looked up**, or a big shelf would be hundreds of questions to Libris and Open Library. Covers come afterwards by ISBN, one every few seconds (Open Library allows a hundred in five minutes); a restart ends that. The rest, a cover that is missing too, is looked up when somebody opens the book.
+- **The language is taken from the ISBN** (91 is Swedish, 0 and 1 English). Without it *Dune* got the Swedish series, as a Swedish edition has the same title.
+- Two editions of a book in the file are one book here; the one that was read last is taken.
+
+## The four
+
+Up to four books in an order of one's own, seen by everyone like the ratings, on a page for each reader. The front page shows one friend's, another each day, once they have chosen all four. They needn't have been read here.
+
+## Hearts
+
+- One for each person and line, never on one's own. How many there are is told only to those who may read the line, and one that is held back can't be liked: the answer is the same as if there were no line.
+- **A heart is for what the line said.** When it is changed, the hearts go.
+- **The line most like becomes the placard** when neither the club nor the admin has written one, from two hearts, with its writer's name. Never one that gives the end away, whoever has liked it, and not one from somebody who put the book down.
+
+## Removing a person
+
+The admin can take somebody out of the whole installation. That is not the same as when somebody deletes themselves, which takes everything they wrote.
+
+- **What they wrote stays, without a name.** It is moved to a new reader who is nobody ([remove.ts](../../apps/hundora/src/server/remove.ts)), and then the old one is deleted. So everything that isn't moved on purpose goes with them, in tables to come too, and the number that an old page may show beside their name belongs to nobody.
+- **Moved:** slips, ratings and lines of closed books, lists that others see, and what they wrote on others' lists. **Deleted:** the cookie's and link's secret, passkeys, their account from Pocket ID here, private lists, goals, the four, reviews, earlier times, days, hearts they gave.
+- **Slips are still for those in the club**, and held back as before. `gone_from` remembers which clubs, as nobody isn't a member of any.
+- **Their clubs get new links.** The admin can choose to delete what they wrote as well.
+- **The name can still be in what others typed**, such as "at X's place" for a meeting, and in backups until those are gone.
+- Somebody in the admin group gets a new, empty shelf if they sign in again: take them out of the group in Pocket ID first.
+
 ## Series
 
 Tried on 2026-12-28 with some 30 Swedish and English titles:
@@ -94,7 +148,7 @@ Tried on 2026-12-28 with some 30 Swedish and English titles:
 
 ## Made by hand
 
-Turning the last page, putting the book on the shelf, laying a slip and ordering a ranked list are done by dragging. Each can also be done with a button and with the keyboard, and without motion for those who have asked for that. The book is saved when it is shut; every step after that saves by itself and can be skipped. Putting a book down is as short as finishing one.
+Turning the last page, putting the book on the shelf, laying a slip and ordering a ranked list or the four are done by dragging. Each can also be done with a button and with the keyboard, and without motion for those who have asked for that. The book is saved when it is shut; every step after that saves by itself and can be skipped. Putting a book down is as short as finishing one.
 
 ## The look
 
@@ -102,15 +156,15 @@ Not [Skymning](skymning-depth.md): flat colour, big type (Familjen Grotesk) and 
 
 ## Left out so far
 
-Audiobookshelf, import from Goodreads, notifications, envelopes to those who come after, top four, dictation, new releases, critics, and asking again after a month.
+Audiobookshelf, notifications, envelopes to those who come after, dictation, new releases, critics, and asking again after a month.
 
 ## Open
 
 - Dragging has only been tried with a mouse and an emulated phone.
 - Passkeys haven't been tried on a real phone ([passkeys.md](passkeys.md)).
 - A club that reads one book in two languages: two books today, with separate slips.
-- Reading a book again replaces the first time.
-- There is no way to put a stranger out of the whole installation; removing them from their clubs leaves them only their own shelf.
+- Goodreads: tried with a real file of four books, without reviews, days or a shelf of one's own in it. A big one hasn't been tried.
+- An earlier time can't be added or corrected afterwards, only the latest.
 - A Swedish and an English edition are two books, so a series read in both languages is two series.
 - There is no history of who changed a series, and no way to undo it but to change it back.
 - Not listed in the portfolio.

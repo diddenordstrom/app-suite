@@ -1,11 +1,13 @@
 /** What the server sends. Text a reader hasn't reached is never in here, only that it exists (server/hold.ts). */
 
-export interface Person { id: number; name: string }
+/** `gone`: somebody who was removed. The name is empty then, and the app says what it says. */
+export interface Person { id: number; name: string; gone?: true }
 
 export interface Me {
   authMode: "dev" | "oidc" | "demo";
   /** Signed in with Pocket ID. */
   signedIn: boolean;
+  admin: boolean;
   me: Person | null;
   clubs: { id: number; name: string }[];
   mayStartClub: boolean;
@@ -135,7 +137,7 @@ export interface BookPage {
   mayEdit: boolean;
 }
 /** Opened by reading on: how many slips that were held back until now, and whose. */
-export interface Opened { people: string[]; count: number }
+export interface Opened { people: Person[]; count: number }
 
 /** What the ritual tells when a book is closed. */
 export interface Ending {
@@ -311,3 +313,6 @@ export interface Import {
 
 export const FOUR = 4;
 export interface Profile { person: Person; mine: boolean; friend: boolean; four: BookBrief[] }
+
+/** For the admin: everybody who is here. */
+export interface Someone { person: Person; clubs: string[]; me: boolean }

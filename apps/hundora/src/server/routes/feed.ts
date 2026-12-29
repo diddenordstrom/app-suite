@@ -7,7 +7,7 @@ import { clubsOf, nextToChoose } from "../clubs";
 import { fourToday } from "../four";
 import { heartsFor } from "../hearts";
 import { maySeeLine, maySeeSlip, reached, saidStatus } from "../hold";
-import { friendsOf, isInside, me, peopleById, today, type AppEnv, type Reader } from "../viewer";
+import { friendsOf, isInside, me, peopleById, today, voicesOf, type AppEnv, type Reader } from "../viewer";
 import { briefs, currentPick, nextMeeting } from "../views";
 import type { Average, Feed, FeedItem, Feel, Home } from "../../shared/api";
 
@@ -20,7 +20,7 @@ export function feedRoutes(db: Db) {
 
   /** The people a scope is about, the reader included. */
   const scopeOf = (reader: Reader, all: boolean, admin: boolean) => {
-    const near = [reader.id, ...friendsOf(db, reader.id)];
+    const near = [reader.id, ...voicesOf(db, reader.id)];
     return all && isInside(db, reader, admin) ? db.select({ id: readers.id }).from(readers).all().map((r) => r.id) : near;
   };
   const placesOf = (readerId: number) => new Map(db.select().from(readings).where(eq(readings.readerId, readerId)).all().map((r) => [r.bookId, r]));
@@ -73,7 +73,7 @@ export function feedRoutes(db: Db) {
         truths = { book: briefs(db, [id]).get(id)!, friends: average(of.filter((r) => near.has(r.readerId))), all: average(of) };
       }
     }
-    return c.json({ people: people.length, items, truths } satisfies Feed);
+    return c.json({ people: [...peopleById(db, people).values()].filter((p) => !p.gone).length, items, truths } satisfies Feed);
   });
 
   app.get("/home", (c) => {

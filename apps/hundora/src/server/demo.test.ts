@@ -11,7 +11,7 @@ import { createDb } from "./db";
 import { readers } from "./db/schema";
 import { openDemo } from "./demo";
 import { today } from "./viewer";
-import type { BookPage, Club, Feed, GoalPage, Home, ListPage, Lists, Me, SearchResult, SeriesPage, ShelfBook } from "../shared/api";
+import type { BookPage, Club, Feed, GoalPage, Home, ListPage, Lists, Me, Profile, SearchResult, SeriesPage, ShelfBook } from "../shared/api";
 
 const dirs: string[] = [];
 afterEach(() => { vi.restoreAllMocks(); for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
@@ -45,6 +45,11 @@ describe("the demo", () => {
     expect(page.slips.filter((s) => s.text !== null).length).toBeGreaterThan(2);
     expect(page.slips.filter((s) => s.text === null && !s.folded).length).toBeGreaterThan(1);
     expect(page.slips.filter((s) => s.mine && s.folded)).toMatchObject([{ text: null }]);
+    expect(home.four).toMatchObject({ person: { name: "Ebba" }, books: [{}, {}, {}, {}] });
+    expect((await get<Profile>(`/people/${me.me!.id}`)).four).toHaveLength(3);
+    const glas = await get<BookPage>(`/books/${(await get<ShelfBook[]>("/shelf")).find((b) => b.book.title === "Doktor Glas")!.book.id}`);
+    expect(glas.mine).toMatchObject({ again: true, rating: 9, earlier: [{ rating: 6 }] });
+    expect(glas.verdicts.map((v) => v.hearts).sort()).toEqual([1, 2]);
     expect((await get<Feed>("/feed?scope=all")).items.length).toBeGreaterThan(5);
     expect((await get<ShelfBook[]>("/shelf")).length).toBeGreaterThan(4);
     expect(await get<SearchResult>("/books/search?q=glas")).toMatchObject({ books: [{ title: "Doktor Glas" }], found: [], partial: false });
