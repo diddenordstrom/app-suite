@@ -7,6 +7,7 @@ import { decimal, inWords, nameOf, t, tn, upper } from "../i18n";
 import { Bookmarks, ErrorLine, Face, Screen } from "../ui/kit";
 import { Cover } from "../ui/Cover";
 import { Heart } from "../ui/Heart";
+import { ReadAll } from "../ui/longer";
 
 /** Snacket: what the club says, or everyone. */
 export function TalkPage() {
@@ -65,6 +66,7 @@ function Item({ item: i, me }: { item: FeedItem; me: number }) {
           {i.rating !== null && <Bookmarks rating={i.rating} />}
         </div>
       </Link>
+      <ReadAll longer={i.longer} by={i.by.id} bookId={i.book.id} className="ml-[calc(62px+1rem)]" />
       {i.what !== "slip" && i.text && <Heart by={i.by} bookId={i.book.id} hearts={i.hearts} hearted={i.hearted} className="-mb-3 ml-[calc(62px+1rem)] justify-start" />}
     </article>
   );

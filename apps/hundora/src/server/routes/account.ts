@@ -4,14 +4,16 @@ import { eq } from "drizzle-orm";
 import { clientIp, createRateLimiter } from "@homelab/server-kit";
 import type { Config } from "../config";
 import type { Db } from "../db";
-import { books, clubs, goals, listBooks, lists, readers, readings, reviews, slips, users } from "../db/schema";
+import { books, clubs, goals, listBooks, lists, picks, pickWays, readerLibraries, readers, readings, reviews, slips, users } from "../db/schema";
 import { addMember, clubsOf, queueOf, removeMember } from "../clubs";
 import { fourOf } from "../four";
 import { maySeeSlip, reached } from "../hold";
 import { earlier } from "../reading";
 import type { ListeningService } from "../listening";
+import { leaveBooks, paperBooks } from "../loans";
 import { maySeeList, viewerOf } from "../lists";
 import { inSeries } from "../series";
+import { drawerFor } from "../stamps";
 import { ApiError, notFound, randomToken, readBody, str } from "../http";
 import { addMonths, monthOf } from "../turns";
 import { createReader, forgetReader, isInside, me, rememberReader, toPerson, type AppEnv } from "../viewer";
@@ -59,6 +61,7 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
     const v = viewerOf(db, r, c.get("admin"));
     const owned = db.select().from(lists).where(eq(lists.ownerId, r.id)).all();
     const added = db.select().from(listBooks).innerJoin(books, eq(books.id, listBooks.bookId)).innerJoin(lists, eq(lists.id, listBooks.listId)).orderBy(listBooks.place).all();
+    const paper = paperBooks(db, r.id);
     // A reason somebody else wrote is theirs, and isn't in here.
     const listed = (rows: typeof added) => rows.map(({ books: b, list_books: x }) => ({ title: b.title, author: b.author, why: x.readerId === r.id ? x.why : null }));
     c.header("content-disposition", 'attachment; filename="hundora.json"');
@@ -66,13 +69,19 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
       name: r.name, since: new Date(r.createdAt).toISOString(), clubs: clubsOf(db, r.id).map((k) => k.name),
       books: by.map(({ readings: x, books: b }) => ({
         title: b.title, author: b.author, year: b.year, series: inSeries(db, b.id), chapters: b.chapters, status: x.status, position: x.pos, unit: b.chapters ? "chapters" : "percent",
-        started: x.startedOn, ended: x.endedOn, rating: x.rating === null ? null : x.rating / 2, feeling: x.feel, guess: x.guess, line: x.line, review: x.note,
+        started: x.startedOn, ended: x.endedOn, rating: x.rating === null ? null : x.rating / 2, stamps: x.stamps.map((s) => ("key" in s ? s.key : s.text)), guess: x.guess, line: x.line, longer: x.longer, review: x.note,
         earlier: earlier(db, r.id, b.id).map((p) => ({ status: p.status, started: p.startedOn, ended: p.endedOn, rating: p.rating === null ? null : p.rating / 2 })),
         slips: own.filter((s) => s.bookId === b.id).map((s) => ({ position: s.pos, written: new Date(s.createdAt).toISOString(), folded: s.folded, text: maySeeSlip(s, r.id, reached(x)) ? s.text : null })),
       })),
+      ownStamps: drawerFor(db, r.id).mine.map((s) => s.text),
       four: (fourOf(db, [r.id]).get(r.id) ?? []).map((b) => ({ title: b.title, author: b.author })),
       // The address and what was set, never the key.
       audiobookshelf: listening.state(r.id),
+      // One's own and those that are here. Who else has had them is the club's to know.
+      paperBooks: [...paper.here, ...paper.away].map((l) => ({ title: l.book.title, author: l.book.author, own: l.own, here: l.here, bought: l.own && !!l.lines[0]?.bought })),
+      library: db.select({ name: readerLibraries.name, town: readerLibraries.town }).from(readerLibraries).where(eq(readerLibraries.readerId, r.id)).get() ?? null,
+      gotHoldOf: db.select({ title: books.title, month: picks.month, how: pickWays.way }).from(pickWays).innerJoin(picks, eq(picks.id, pickWays.pickId)).innerJoin(books, eq(books.id, picks.bookId)).where(eq(pickWays.readerId, r.id)).all(),
+      paperBooksShownTo: paper.clubs.filter((k) => k.shown).map((k) => k.name),
       goals: db.select({ year: goals.year, books: goals.target }).from(goals).where(eq(goals.readerId, r.id)).all(),
       reviews: db.select().from(reviews).innerJoin(books, eq(books.id, reviews.bookId)).where(eq(reviews.addedBy, r.id)).all()
         .map(({ reviews: x, books: b }) => ({ title: b.title, author: b.author, outlet: x.outlet, critic: x.critic, rating: x.rating === null ? null : x.rating / 2, quote: x.quote, link: x.url })),
@@ -87,6 +96,7 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
     const r = me(c);
     for (const k of clubsOf(db, r.id)) removeMember(db, k.id, r.id);
     db.transaction((tx) => {
+      leaveBooks(db, r.id);
       tx.delete(readers).where(eq(readers.id, r.id)).run();
       if (r.userId !== null) tx.delete(users).where(eq(users.id, r.userId)).run();
     });

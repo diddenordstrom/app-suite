@@ -46,6 +46,14 @@
   --cream-ink: #6b4a39;
   --stamp: #a83a0a;
 
+  /* The loan card and the paper that is stamped, and the two inks of the stamps. */
+  --card-paper: light-dark(#fff8ec, #241b10);
+  --card-ink: light-dark(#0c231b, #ffebcf);
+  --card-line: light-dark(#d9c39b, #6b5636);
+  --stamp-red: light-dark(#b23c08, #ff9a6e);
+  --stamp-green: light-dark(#0b5a43, #8fd0b4);
+  --club-place: light-dark(#d4487f, #ffb5d0);
+
   --bar: light-dark(#0b5a43, #1b2c24);
   --empty: light-dark(#d5deda, #3b4a43);
   --bars: light-dark(#0b5a43, #8fd0b4);

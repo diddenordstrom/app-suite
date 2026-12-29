@@ -11,6 +11,8 @@ import { useMe } from "../me";
 import { placeText } from "./Book";
 import { afterwards } from "./Keep";
 import { NextPart } from "../ui/series";
+import { MakeStamp, sameStamps, StampChips, StampPills, useStamps } from "../ui/stamps";
+import { tooLong, WriteMore } from "../ui/longer";
 
 /** The orange button: which book is it about? */
 export function LogPage() {
@@ -41,7 +43,7 @@ const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - D
 export const tookText = (from: string | null, to: string, chapters: number | null) =>
   [from && from <= to ? tn("log.took", daysBetween(from, to)) : null, chapters ? t("log.chapters", { n: chapters }) : null].filter((x) => x !== null);
 
-/** Everything on one page: bookmarks, a line, done. */
+/** The shortcut from the ritual, and where one changes what one thought: everything on one page, bookmarks, a line, done. */
 export function QuickLog() {
   const { id = "" } = useParams();
   const { data, error } = useQuery<BookPage>(`/books/${id}`);
@@ -57,6 +59,11 @@ function Form({ page: { book, mine }, onSaved }: { page: BookPage; onSaved: () =
   const [rating, setRating] = useState(said?.rating ?? 0);
   const [line, setLine] = useState(said?.line ?? "");
   const [spoils, setSpoils] = useState(said?.lineSpoils ?? false);
+  // Whatever the book has already is here to be seen, so that saving never takes it away.
+  const stamps = useStamps(mine?.stamps ?? []);
+  const [stamping, setStamping] = useState(false);
+  const [longer, setLonger] = useState(mine?.longer ?? "");
+  const [longerSpoils, setLongerSpoils] = useState(mine?.longerSpoils ?? false);
   const today = todayIso();
   // Null: finished, but nobody knows when. It stays so unless a day is chosen.
   const [day, setDay] = useState(closed ? closed.endedOn : today);
@@ -64,7 +71,8 @@ function Form({ page: { book, mine }, onSaved }: { page: BookPage; onSaved: () =
   const navigate = useNavigate();
   const save = () => void run(async () => {
     if (!closed) await api("POST", `/books/${book.id}/finish`);
-    await api("PATCH", `/books/${book.id}/reading`, { rating: rating || null, line, lineSpoils: spoils && line.trim() !== "", ...(day && { endedOn: day }) });
+    await api("PATCH", `/books/${book.id}/reading`, { rating: rating || null, line, lineSpoils: spoils && line.trim() !== "", longer, longerSpoils: longerSpoils && longer.trim() !== "",
+      ...(!sameStamps(stamps.value, mine?.stamps ?? []) && { stamps: stamps.value }), ...(day && { endedOn: day }) });
     await refresh();
     onSaved();
   });
@@ -92,9 +100,14 @@ function Form({ page: { book, mine }, onSaved }: { page: BookPage; onSaved: () =
         <span className="text-right text-[0.9375rem] text-muted-foreground">{t("log.left", { n: LINE_MAX - line.length })}</span>
       </div>
       <Spoils on={spoils} onFlip={() => setSpoils(!spoils)} />
+      <div className="flex flex-col gap-3">
+        <WriteMore text={longer} onChange={setLonger} spoils={longerSpoils} onSpoils={setLongerSpoils} />
+        {stamping ? stamps.draft === null ? <StampChips s={stamps} /> : <MakeStamp s={stamps} />
+          : <><StampPills stamps={stamps.value} /><button type="button" className="quiet self-start" onClick={() => setStamping(true)}>{t("stamps.it")}</button></>}
+      </div>
       <div className="mt-auto flex flex-col gap-1">
         <ErrorLine>{error}</ErrorLine>
-        <button type="button" className="pill pill-orange" disabled={busy} onClick={save}>{t("common.save")}</button>
+        <button type="button" className="pill pill-orange" disabled={busy || tooLong(longer) || stamps.draft !== null} onClick={save}>{t("common.save")}</button>
         {!closed && <Link to={`/bok/${book.id}/klar`} replace className="quiet">{t("log.slowly")}</Link>}
       </div>
     </Moment>

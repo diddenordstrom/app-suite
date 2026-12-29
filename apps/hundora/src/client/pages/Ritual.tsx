@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { cn } from "@homelab/ui";
-import { FEELS, GUESSES, LINE_MAX, type BookPage, type Ending, type Feel, type Guess } from "@/shared/api";
+import { GUESSES, LINE_MAX, type BookPage, type Ending, type Guess } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
-import { dayMonth, decimal, inWords, t, tn, upper, type MsgKey } from "../i18n";
+import { dayMonth, decimal, inWords, t, tn, todayIso, upper, type MsgKey } from "../i18n";
 import { BackIcon, CloseIcon, ErrorLine, Face, Moment, Waiting } from "../ui/kit";
 import { BigSpine, BooksBeside, InTheYear, LineField, openedText, PullBookmarks, ratingWord, Spoils } from "../ui/closing";
 import { Cover } from "../ui/Cover";
 import { NextPart } from "../ui/series";
+import { MakeStamp, RoundStamp, sameStamps, StampChips, StampPills, stampText, useStamps } from "../ui/stamps";
+import { tooLong, WriteMore } from "../ui/longer";
 import { useDrag } from "../ui/drag";
 import { useMe } from "../me";
 import { afterwards } from "./Keep";
@@ -33,10 +35,12 @@ function Steps({ page, finished, ending }: { page: BookPage; finished: boolean; 
   const { book, mine } = page;
   const [step, setStep] = useState<Step>("close");
   const [rating, setRating] = useState(mine?.rating ?? 0);
-  const [feel, setFeel] = useState<Feel | null>(mine?.feel ?? null);
+  const stamps = useStamps(mine?.stamps ?? []);
   const [guess, setGuess] = useState<Guess | null>(mine?.guess ?? null);
   const [line, setLine] = useState(mine?.line ?? "");
   const [spoils, setSpoils] = useState(mine?.lineSpoils ?? false);
+  const [longer, setLonger] = useState(mine?.longer ?? "");
+  const [longerSpoils, setLongerSpoils] = useState(mine?.longerSpoils ?? false);
   const { run, busy, error } = useAction();
   const navigate = useNavigate();
   const me = useMe().data!;
@@ -115,18 +119,22 @@ function Steps({ page, finished, ending }: { page: BookPage; finished: boolean; 
     </Moment>
   );
 
-  if (step === "stamp") return (
-    <Moment tone="tone-mint">{head}{title(t("ritual.stays"))}
-      <p className="text-lg leading-snug">{t("ritual.staysText")}</p>
-      <div className="grid flex-1 grid-cols-[repeat(2,minmax(0,132px))] content-center justify-center gap-x-6.5 gap-y-4.5">
-        {FEELS.map((f) => { const on = feel === f; return (
-          <button key={f} type="button" aria-pressed={on} onClick={() => setFeel(on ? null : f)} className="relative aspect-square rounded-full">
-            <span className={cn("absolute inset-0 rounded-full border-3 p-[5px] transition-transform duration-200", on ? "scale-107 -rotate-10 border-orange bg-orange text-dark" : "border-current")}><span className="flex size-full items-center justify-center rounded-full border-[1.5px] border-current px-2 text-center text-[1.0625rem] leading-[1.05] font-bold tracking-[-0.02em]">{t(`feel.${f}` as MsgKey)}</span></span>
-          </button>); })}
-      </div>
-      {foot(t("ritual.stamp"), () => { if (feel !== (mine?.feel ?? null)) save({ feel }); else next(); })}
-    </Moment>
-  );
+  if (step === "stamp") {
+    const { value, draft } = stamps;
+    const shown = [...value.map(stampText), ...(draft?.trim() ? [draft.trim()] : [])];
+    return (
+      <Moment tone="tone-mint" className="gap-3.5">{head}{title(t("ritual.stays"))}
+        <div className="relative min-h-[206px] flex-1 overflow-hidden bg-card-paper text-card-ink">
+          <svg width="46" height="46" viewBox="0 0 10 10" aria-hidden className="absolute top-0 right-0"><path d="M0 0h10v10z" fill="var(--tone)" /><path d="M0 0v10h10z" fill="light-dark(#ddf3e9, #2f6a53)" /></svg>
+          <div aria-hidden className="absolute inset-0 top-11 bg-[repeating-linear-gradient(transparent_0_35px,var(--card-line)_35px_36.5px)] opacity-60" />
+          <p className="relative flex items-baseline gap-2.5 pt-3.5 pr-15 pl-4"><b>{book.title}</b><span className="shrink-0 text-[0.9375rem]">{dayMonth(mine?.endedOn ?? ending?.to ?? todayIso())}</span></p>
+          {!shown.length && <p className="absolute inset-x-4 top-1/2 text-center text-[1.0625rem]">{t("stamps.lands")}</p>}
+          <div role="status">{shown.slice(0, 2).map((text, i) => <span key={i ? "b" : "a"} className={cn("absolute top-[calc(50%-55px)]", i ? "right-4" : "left-3.5")}><RoundStamp key={draft === null ? text : "draft"} text={text} size={148} tilt={i ? 7 : -10} color={i ? "var(--stamp-green)" : "var(--stamp-red)"} landing /></span>)}</div>
+        </div>
+        {draft === null ? <><StampChips s={stamps} />{foot(t("ritual.on"), () => { if (sameStamps(value, mine?.stamps ?? [])) next(); else save({ stamps: value }); }, false)}</> : <MakeStamp s={stamps} />}
+      </Moment>
+    );
+  }
 
   if (step === "line") return (
     <Moment tone="tone-orange">{head}{title(t("ritual.line"))}
@@ -136,15 +144,16 @@ function Steps({ page, finished, ending }: { page: BookPage; finished: boolean; 
           <label htmlFor="line" className="pr-10 text-[0.9375rem] font-bold">{book.title}</label>
           <LineField id="line" line={line} onChange={setLine} className="[--field:2.0625rem]" />
           <div className="flex min-h-10 items-end justify-between gap-3">
-            {feel && <span className="-rotate-5 rounded-full border-[2.5px] border-orange px-3 py-1 font-bold text-[light-dark(#a83a0a,#ff9a6e)]">{t(`feel.${feel}` as MsgKey)}</span>}
-            <span className="ml-auto text-[0.9375rem]">{t("log.left", { n: LINE_MAX - line.length })}</span>
+            <StampPills stamps={stamps.value} />
+            <span className="ml-auto shrink-0 text-[0.9375rem]">{t("log.left", { n: LINE_MAX - line.length })}</span>
           </div>
         </div>
         <p>{t("ritual.stuck")}</p>
         <div className="flex flex-wrap gap-2">{([1, 2, 3] as const).map((n) => <button key={n} type="button" className="chip font-medium" onClick={() => { setLine(`${t(`ritual.start.${n}`)} `); document.getElementById("line")?.focus(); }}>{t(`ritual.start.${n}`)} …</button>)}</div>
         <Spoils on={spoils} onFlip={() => setSpoils(!spoils)} />
+        <WriteMore text={longer} onChange={setLonger} spoils={longerSpoils} onSpoils={setLongerSpoils} />
       </div>
-      {foot(t("ritual.sign"), () => save({ line, lineSpoils: spoils && line.trim() !== "" }))}
+      {foot(t("ritual.sign"), () => { if (!tooLong(longer)) save({ line, lineSpoils: spoils && line.trim() !== "", longer, longerSpoils: longerSpoils && longer.trim() !== "" }); })}
     </Moment>
   );
 

@@ -5,6 +5,7 @@ import { createAuth, createPasskeys } from "@homelab/server-kit";
 import { createCatalogue, noCatalogue, type Catalogue } from "./catalogue";
 import type { Config } from "./config";
 import type { Db } from "./db";
+import { createLibraries, demoLibraries, type Libraries } from "./library";
 import { createListening, type ListeningService } from "./listening";
 import { passkeys, sessions, users } from "./db/schema";
 import { ApiError } from "./http";
@@ -16,7 +17,9 @@ import { feedRoutes } from "./routes/feed";
 import { goalRoutes } from "./routes/goals";
 import { importRoutes } from "./routes/import";
 import { listeningRoutes } from "./routes/listening";
+import { libraryRoutes } from "./routes/library";
 import { listRoutes } from "./routes/lists";
+import { loanRoutes } from "./routes/loans";
 import { monthRoutes } from "./routes/month";
 import { passkeyRoutes } from "./routes/passkeys";
 import { peopleRoutes } from "./routes/people";
@@ -24,8 +27,8 @@ import { reviewRoutes } from "./routes/reviews";
 import { seriesRoutes } from "./routes/series";
 import { readingRoutes } from "./routes/reading";
 
-/** A demo calls no catalogue: it only finds the books it came with. */
-export function createApp(db: Db, config: Config, catalogue: Catalogue = config.authMode === "demo" ? noCatalogue : createCatalogue(), listening: ListeningService = createListening(db, config)) {
+/** A demo calls no catalogue and no library: it finds the books it came with, and has a library of its own. */
+export function createApp(db: Db, config: Config, catalogue: Catalogue = config.authMode === "demo" ? noCatalogue : createCatalogue(), listening: ListeningService = createListening(db, config), libraries: Libraries = config.authMode === "demo" ? demoLibraries() : createLibraries()) {
   const app = new Hono();
   const api = new Hono<AppEnv>();
 
@@ -52,6 +55,8 @@ export function createApp(db: Db, config: Config, catalogue: Catalogue = config.
   api.route("/books", bookRoutes(db, catalogue, listening));
   api.route("/", reviewRoutes(db));
   api.route("/", readingRoutes(db, listening));
+  api.route("/", loanRoutes(db));
+  api.route("/", libraryRoutes(db, libraries));
   api.route("/", peopleRoutes(db));
   api.route("/listening", listeningRoutes(db, config, catalogue, listening));
   api.route("/import", importRoutes(db, catalogue));

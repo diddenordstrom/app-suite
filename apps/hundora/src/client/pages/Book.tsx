@@ -11,10 +11,15 @@ import { Heart } from "../ui/Heart";
 import { InList } from "./Lists";
 import { Reviews } from "../ui/reviews";
 import { partText } from "../ui/series";
+import { StampCounts, StampPills } from "../ui/stamps";
+import { LongField, ReadAll, ReadOwn, tooLong } from "../ui/longer";
+import { useMyLibrary, WhereIsIt } from "../ui/library";
+import { useMe } from "../me";
 
 export function BookScreen() {
   const { id = "" } = useParams();
   const { data, error } = useQuery<BookPage>(`/books/${id}`);
+  const me = useMe().data!;
   if (!data) return <Waiting error={error} />;
   const { book, mine } = data;
   const started = mine && mine.status !== "want";
@@ -40,20 +45,50 @@ export function BookScreen() {
         {data.critics && <Score tone="tone-apricot" title={t("reviews.critics")} average={data.critics} color="var(--tone-ink)" empty="light-dark(#e0b066, #6b4e22)" wide={!data.world} />}
         {data.world && <Score tone="tone-mist" title={t("reviews.world")} average={data.world} color="var(--tone-ink)" empty="var(--empty)" wide={!data.critics} />}
       </section>
+      <WhereIsIt bookId={book.id} title={book.title} loans={data.loans} />
       <Slips page={data} mayWrite={!!started} />
+      {data.verdicts.some((v) => v.friend && v.by.id !== me.me!.id && v.stamps.length > 0) && <section className="tone-pink block-tone relative mt-8 flex flex-col gap-3 px-5 pt-6 pb-6.5">
+        <Fold size={64} />
+        <h2 className="display pr-14 text-[2.75rem]">{t("stamps.title")}</h2>
+        <p className="text-[1.0625rem]">{t("stamps.of", { club: me.clubs.length === 1 ? me.clubs[0].name : t("stamps.clubs"), title: book.title })}</p>
+        <StampCounts stamps={data.stamps} />
+      </section>}
       {data.verdicts.length > 0 && <section className="px-5 pt-8">
         <h2 className="heading">{t("verdicts.title")}</h2>
         <div className="mt-3.5 flex flex-col gap-3">{data.verdicts.map((v, i) => <VerdictCard key={v.by.id} verdict={v} bookId={book.id} tone={i % 3 === 0 ? "tone-mist" : "tone-blush"} />)}</div>
       </section>}
-      {mine?.note && <section className="px-5 pt-8">
+      {mine?.note && mine.note !== mine.longer && <section className="px-5 pt-8">
         <details className="tone-mist block-tone px-4.5"><summary className="cursor-pointer py-3.5"><b>{t("note.title")}</b><br />{t("note.only")}</summary>
           <p className="pb-2 whitespace-pre-line">{mine.note}</p>
-          <Ask label={t("note.remove")} title={t("note.remove")} text={t("note.removeText")} yes={t("note.remove")} onYes={async () => { await api("DELETE", `/books/${book.id}/note`); await refresh(); }} />
+          <div className="flex flex-wrap gap-x-5">{(mine.status === "finished" || mine.status === "given_up") && mine.longer === null && <ShareNote bookId={book.id} note={mine.note} />}
+          <Ask label={t("note.remove")} title={t("note.remove")} text={t("note.removeText")} yes={t("note.remove")} onYes={async () => { await api("DELETE", `/books/${book.id}/note`); await refresh(); }} /></div>
         </details>
       </section>}
       <Reviews page={data} />
       <Edges page={data} />
     </Screen>
+  );
+}
+
+/** What came from Goodreads, read through once more and shared as the longer text. */
+function ShareNote({ bookId, note }: { bookId: number; note: string }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(note);
+  const [spoils, setSpoils] = useState(false);
+  const { run, busy, error } = useAction();
+  const share = (e: FormEvent) => { e.preventDefault(); void run(async () => { await api("PATCH", `/books/${bookId}/reading`, { longer: text, longerSpoils: spoils }); await refresh(); }).then((ok) => { if (ok) setOpen(false); }); };
+  return (
+    <>
+      <button type="button" className="quiet" onClick={() => setOpen(true)}>{t("note.share")}</button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={t("note.share")}>
+        <form onSubmit={share} className="tone-page flex flex-col gap-3">
+          <p>{t("note.shareText")}</p>
+          <LongField text={text} onChange={setText} spoils={spoils} onSpoils={setSpoils} />
+          <ErrorLine>{error}</ErrorLine>
+          <button className="pill" disabled={busy || !text.trim() || tooLong(text)}>{t("note.shareYes")}</button>
+        </form>
+      </Dialog>
+    </>
   );
 }
 
@@ -69,7 +104,8 @@ function Shelve({ id, mine }: { id: number; mine: MyReading | null }) {
   return (
     <div className="flex flex-col gap-2">
       {button(t("book.reading"), mine?.status === "reading", () => { if (mine?.status === "finished") again(); else if (mine?.status !== "reading") put("reading"); })}
-      {button(t("book.read"), mine?.status === "finished", () => navigate(`/bok/${id}/logga`))}
+      {/* Finishing is the ritual, which has the quick log as a shortcut. A closed book opens what was thought of it. */}
+      {button(t("book.read"), mine?.status === "finished", () => navigate(`/bok/${id}/${mine?.status === "finished" ? "logga" : "klar"}`))}
       {(!mine || mine.status === "want") && button(t("book.want"), mine?.status === "want", () => { if (mine?.status !== "want") put("want"); })}
       <ErrorLine>{error}</ErrorLine>
     </div>
@@ -151,6 +187,8 @@ function Closed({ page: { book }, mine }: { page: BookPage; mine: MyReading }) {
     <div className="mt-1 flex flex-col gap-1">
       <p className="flex flex-wrap items-center gap-3 font-bold">{mine.endedOn ? t(finished ? "book.finished" : "book.gaveUp", { date: fullDay(mine.endedOn) }) : t(finished ? "book.finishedOnce" : "me.givenUp")}{mine.rating !== null && <Bookmarks rating={mine.rating} color="var(--tone-ink)" empty="light-dark(#ffb08a, #7a3a1e)" />}</p>
       {mine.line && <p className="text-xl leading-snug font-medium">{mine.line}</p>}
+      <StampPills stamps={mine.stamps} plain />
+      {mine.longer && <ReadOwn text={mine.longer} />}
       <Times mine={mine} />
       <div className="flex flex-wrap gap-x-5">
         {finished && <Link to={`/bok/${book.id}/logga`} className="quiet">{t("book.change")}</Link>}
@@ -235,6 +273,8 @@ export function VerdictCard({ verdict: v, tone, bookId, book }: { verdict: Verdi
     <article className={cn("block-tone relative flex flex-col gap-1 pt-4.5 pr-11 pb-2 pl-4.5", tone)}>
       <Fold size={30} />
       {v.lineHeld ? <p className="text-muted-foreground">{t("verdicts.held")}</p> : v.line && <p className="text-[1.375rem] leading-[1.15] font-medium tracking-[-0.015em]">{v.line}</p>}
+      <ReadAll longer={v.longer} by={v.by.id} bookId={bookId} className="relative z-10" />
+      <StampPills stamps={v.stamps} />
       <div className="flex flex-wrap items-center gap-x-2 text-[0.9375rem]">
         {v.by.gone ? <span className="flex min-h-11 items-center gap-2 font-bold"><Face person={v.by} size={28} />{nameOf(v.by)}</span>
           : <Link to={`/lasare/${v.by.id}`} className="relative z-10 flex min-h-11 items-center gap-2 font-bold"><Face person={v.by} size={28} />{v.by.name}</Link>}
@@ -248,7 +288,8 @@ export function VerdictCard({ verdict: v, tone, bookId, book }: { verdict: Verdi
 }
 
 /** What one seldom needs: chapters, giving up, taking away, the title. */
-function Edges({ page: { book, mine, series, mayEdit, admin, placard: placardNow } }: { page: BookPage }) {
+function Edges({ page: { book, mine, series, loans, mayEdit, admin, placard: placardNow } }: { page: BookPage }) {
+  const library = useMyLibrary();
   const [open, setOpen] = useState<"chapters" | "down" | "title" | "cover" | "placard" | null>(null);
   const shut = () => setOpen(null);
   const { run, busy, error } = useAction();
@@ -272,6 +313,8 @@ function Edges({ page: { book, mine, series, mayEdit, admin, placard: placardNow
         {mine?.status === "finished" && !mine.again && <Ask label={t("book.notDone")} title={t("book.notDone")} text={t("book.notDoneText")} yes={t("book.again")} onYes={async () => { await api("PUT", `/books/${book.id}/reading`, { status: "reading" }); await refresh(); }} />}
         {mine?.again && (mine.status === "reading" || mine.earlier[0]?.endedOn) && <Ask label={t("book.undoAgain")} title={t("book.undoAgain")} text={t("book.undoAgainText")} yes={t("book.undoAgain")} onYes={async () => { await api("DELETE", `/books/${book.id}/again`); await refresh(); }} />}
         {book.chapters && <button type="button" className="quiet" onClick={() => setOpen("chapters")}>{t("book.howManyFix", { n: book.chapters })}</button>}
+        {library === null && <Link to="/bibliotek" className="quiet">{t("lib.isIn")}</Link>}
+        {!loans.some((l) => l.own || l.here) && (loans.length > 0 || library === null) && <Link to={`/hos-mig/ny?bok=${book.id}`} className="quiet">{t("loan.have")}</Link>}
         <button type="button" className="quiet" onClick={() => setOpen("cover")}>{t("book.changeCover")}</button>
         {!series && <Link to={`/bok/${book.id}/serie`} className="quiet">{t("series.isIn")}</Link>}
         {admin && <button type="button" className="quiet" onClick={() => setOpen("placard")}>{t(placardNow ? "book.placardChange" : "book.placardWrite")}</button>}

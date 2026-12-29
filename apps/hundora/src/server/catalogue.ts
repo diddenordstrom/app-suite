@@ -3,7 +3,7 @@
  * for was tried with some twenty titles (docs/decisions/hundora.md). Series come from Wikidata and Open Library. Only
  * fixed hosts are called.
  */
-import { bookKey, mainTitle, personName, words } from "../shared/bookkey";
+import { bookKey, isbn13, mainTitle, personName, words } from "../shared/bookkey";
 import type { Found } from "../shared/api";
 
 const TIMEOUT = 7000;
@@ -104,8 +104,10 @@ export function fromOpenLibrary(docs: OpenDoc[]): Hit[] {
   });
 }
 
-/** Editions put together to books, the best match for the question first. */
-export function merge(hits: Hit[], q: string): Found[] {
+const found = (b: Hit): Found => ({ title: b.title, author: b.author, year: b.year, language: b.language, source: b.source, work: b.work, coverId: b.coverId, isbns: [...new Set(b.isbns)].slice(0, 5) });
+
+/** Editions put together to books. */
+function together(hits: Hit[]): Hit[] {
   const books = new Map<string, Hit>();
   for (const h of hits) {
     const key = bookKey(h.title, h.author);
@@ -120,6 +122,11 @@ export function merge(hits: Hit[], q: string): Found[] {
     if (h.source === "openlibrary" && b.source === "libris" && b.language === "eng" && h.title !== h.title.toLowerCase()) b.title = h.title;
     if (h.source === "libris" && h.language === "swe") b.language = "swe";
   }
+  return [...books.values()];
+}
+
+/** The best match for the question first. */
+export function merge(hits: Hit[], q: string): Found[] {
   const asked = words(q);
   const score = (b: Hit) => {
     const title = words(b.title);
@@ -131,9 +138,9 @@ export function merge(hits: Hit[], q: string): Found[] {
     const extra = byAuthor ? -0.5 : title.filter((w) => !asked.some((a) => w.startsWith(a))).length / title.length;
     return met * 10 - extra * 3 + (b.language === "swe" ? 0.8 : 0) + Math.min(3, Math.log10(b.editions + 1) * 1.4) + (b.coverId ? 0.3 : 0);
   };
-  return [...books.values()].filter((b) => b.language === null || b.language === "swe" || b.language === "eng")
+  return together(hits).filter((b) => b.language === null || b.language === "swe" || b.language === "eng")
     .map((b) => ({ b, s: score(b) })).filter((x) => x.s > 4).sort((a, b) => b.s - a.s).slice(0, 12)
-    .map(({ b }) => ({ title: b.title, author: b.author, year: b.year, language: b.language, source: b.source, work: b.work, coverId: b.coverId, isbns: [...new Set(b.isbns)].slice(0, 5) }));
+    .map(({ b }) => found(b));
 }
 
 export function createCatalogue(get: Fetch = fetch) {
@@ -152,24 +159,33 @@ export function createCatalogue(get: Fetch = fetch) {
     const d = (await json(`https://openlibrary.org/search.json?limit=12&lang=sv&fields=${fields}&q=${encodeURIComponent(q)}`)) as { docs?: OpenDoc[] };
     return fromOpenLibrary(d.docs ?? []);
   };
+  /** The book with this very number, in whatever language. Neither its title nor who wrote it has anything to do with what was typed. */
+  const byIsbn = async (isbn: string) => {
+    const d = (await json(`https://libris.kb.se/xsearch?format=json&n=10&query=${isbn}`)) as { xsearch?: { list?: LibrisRecord[] } };
+    // Libris looks for the number everywhere in a record.
+    return fromLibris((d.xsearch?.list ?? []).filter((r) => arr(r.isbn).some((i) => isbn13(i) === isbn)));
+  };
   const kept = new Map<string, { at: number; found: Found[] }>();
 
   async function search(question: string): Promise<{ found: Found[]; partial: boolean }> {
-    const q = words(question).join(" ");
+    const isbn = isbn13(question);
+    const q = isbn ?? words(question).join(" ");
     // Libris' own words (and, or, not) mean something to it, and accents help it: only the signs go.
     const asked = question.replace(/[^\p{L}\p{N}\s-]+/gu, " ").replace(/\b(and|or|not|och)\b/gi, " ").replace(/\s+/g, " ").trim();
     if (!q || !asked) return { found: [], partial: false };
     const old = kept.get(q);
     if (old && old.at > Date.now() - 3600_000) return { found: old.found, partial: false };
-    const answers = await Promise.allSettled([libris(asked, "swe"), libris(asked, "eng"), openLibrary(asked)]);
+    const answers = await Promise.allSettled(isbn ? [byIsbn(isbn), openLibrary(`isbn:${isbn}`)] : [libris(asked, "swe"), libris(asked, "eng"), openLibrary(asked)]);
     const partial = answers.some((a) => a.status === "rejected");
     for (const a of answers) if (a.status === "rejected") console.warn(`catalogue: ${(a.reason as Error).message}`);
-    const found = merge(answers.flatMap((a) => (a.status === "fulfilled" ? a.value : [])), question);
+    const hits = answers.flatMap((a) => (a.status === "fulfilled" ? a.value : []));
+    // The number that was asked for goes first: a cover is looked for by it.
+    const list = isbn ? together(hits).slice(0, 12).map((b) => found({ ...b, isbns: [isbn, ...b.isbns] })) : merge(hits, question);
     if (!partial) {
-      kept.set(q, { at: Date.now(), found });
+      kept.set(q, { at: Date.now(), found: list });
       if (kept.size > 300) kept.delete(kept.keys().next().value!);
     }
-    return { found, partial };
+    return { found: list, partial };
   }
 
   async function picture(url: string): Promise<{ type: string; data: Buffer } | null> {

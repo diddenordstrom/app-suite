@@ -2,7 +2,7 @@
 import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import type { Config } from "./config";
 import type { Db } from "./db";
-import { attendance, books, covers, meetings, picks, readings } from "./db/schema";
+import { attendance, books, covers, meetings, picks, pickWays, readings } from "./db/schema";
 import { clubGoal, shelvesShown, thisYear } from "./goals";
 import { bestLine } from "./hearts";
 import { picksFrom, queueOf, type ClubRow } from "./clubs";
@@ -68,6 +68,7 @@ export function clubView(db: Db, config: Config, club: ClubRow, viewer: Reader, 
       const p = chosen.get(month);
       return { person: toPerson(m), month, book: p ? turnBooks.get(p.bookId) ?? null : null };
     }),
+    got: pick ? db.select({ id: pickWays.readerId }).from(pickWays).innerJoin(picks, eq(picks.id, pickWays.pickId)).where(and(eq(picks.clubId, club.id), eq(picks.month, pick.month))).all().length : 0,
     goal: clubGoal(db, club.id, thisYear()), shelves: shelvesShown(db, club.id, thisYear()),
   };
 }

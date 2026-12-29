@@ -77,6 +77,30 @@ describe("finding a book", () => {
   });
 });
 
+describe("finding a book by its number", () => {
+  const swe = { title: "Kallocain", creator: "Boye, Karin, 1900-1941", isbn: "9789100117610", date: "2007", language: "swe" };
+  const eng = { title: "Dune", creator: "Herbert, Frank", isbn: "9780441013593", date: "2005", language: "eng" };
+  const doc = { key: "/works/OL893414W", title: "Dune", author_name: ["Frank Herbert"], first_publish_year: 1965, cover_i: 1, edition_count: 156, editions: { docs: [{ title: "Dune", language: ["eng"], cover_i: 2 }] } };
+  const shops = (list: object[], docs: object[] = []) => web((url) => answer(url.includes("openlibrary") ? { docs } : { xsearch: { list } }));
+
+  it("shows it, though the number says nothing about the title, with or without hyphens", async () => {
+    for (const q of ["9789100117610", "978-91-0-011761-0", "ISBN 978 91 0 011761 0"]) {
+      const get = shops([swe, { ...swe, title: "En annan", isbn: "9789177238317" }]);
+      expect(await createCatalogue(get).search(q), q).toEqual({ partial: false, found: [{ title: "Kallocain", author: "Karin Boye", year: 2007, language: "swe", source: "libris", work: null, coverId: null, isbns: ["9789100117610"] }] });
+      expect(vi.mocked(get).mock.calls.map(([u]) => decodeURIComponent(String(u)).match(/query=(.*)|q=(.*)/)?.slice(1).find(Boolean))).toEqual(["9789100117610", "isbn:9789100117610"]);
+    }
+  });
+  it("puts what both catalogues know of an English one together, from the shorter number too", async () => {
+    expect((await createCatalogue(shops([eng], [doc])).search("0-441-01359-7")).found).toEqual([{ title: "Dune", author: "Frank Herbert", year: 1965, language: "eng", source: "libris", work: "OL893414W", coverId: 2, isbns: ["9780441013593"] }]);
+    // Only one of them has it, and in a third language.
+    expect((await createCatalogue(shops([], [{ ...doc, editions: { docs: [{ title: "Der Wüstenplanet", language: ["ger"] }] } }])).search("9780441013593")).found).toMatchObject([{ title: "Der Wüstenplanet", isbns: ["9780441013593"] }]);
+  });
+  it("finds nothing by a number that is wrong, or that nobody has", async () => {
+    expect((await createCatalogue(shops([swe])).search("9789100117611")).found).toEqual([]);
+    expect(await createCatalogue(shops([])).search("9789100117610")).toEqual({ found: [], partial: false });
+  });
+});
+
 describe("finding a series", () => {
   const cell = (value: string, lang?: string) => ({ value, ...(lang ? { "xml:lang": lang } : {}) });
   const row = (s: string, name: [string, string], n: string, title: string, by: string) => ({ s: cell(s), name: cell(...name), n: cell(n), book: cell(`${s}/${title}`), title: cell(title, "sv"), by: cell(by, "sv") });

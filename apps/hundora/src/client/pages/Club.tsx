@@ -70,6 +70,7 @@ function Together({ club, me }: { club: Club; me: number }) {
           </div>); })}
         {readTo !== null && <div aria-hidden className="absolute top-6 bottom-0 border-l-2 border-dashed border-tone-ink" style={{ left: `calc(42px + (100% - 78px) * ${share(readTo)})` }} />}
       </div>
+      <Link to={`/klubb/${club.id}/bok/${pick!.month}`} className="flex min-h-11 items-center text-[0.9375rem]"><span>{t("ways.count", { n: club.got, total: club.members.length })}. <b className="underline underline-offset-3">{t("ways.how")}</b></span></Link>
     </section>
   );
 }
@@ -130,7 +131,7 @@ function Turns({ club, me }: { club: Club; me: number }) {
           return (
             <li key={turn.person.id} className="grid grid-cols-[38px_minmax(0,1fr)_auto] items-center gap-3 border-b-2 border-border py-2.5">
               <Face person={turn.person} size={38} me={mine} />
-              <div><Link to={`/lasare/${turn.person.id}`} className="font-bold">{mine ? t("club.you") : turn.person.name}</Link>{note && <><br /><span className="text-muted-foreground">{note}</span></>}{choose && (mine || i === 0) && <><br /><Link to={`/klubb/${club.id}/valj/${turn.month}`} className="inline-flex min-h-11 items-center font-bold underline underline-offset-3">{t(turn.book ? "pick.change" : "pick.choose")}</Link></>}</div>
+              <div><Link to={`/lasare/${turn.person.id}`} className="font-bold">{mine ? t("club.you") : turn.person.name}</Link>{note && <><br />{turn.book ? <Link to={`/klubb/${club.id}/bok/${turn.month}`} className="text-muted-foreground underline decoration-dotted underline-offset-3">{note}</Link> : <span className="text-muted-foreground">{note}</span>}</>}{choose && (mine || i === 0) && <><br /><Link to={`/klubb/${club.id}/valj/${turn.month}`} className="inline-flex min-h-11 items-center font-bold underline underline-offset-3">{t(turn.book ? "pick.change" : "pick.choose")}</Link></>}</div>
               <span>{month(turn.month)}</span>
             </li>
           );

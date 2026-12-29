@@ -1,4 +1,5 @@
 import { authTables, passkeyTables } from "@homelab/server-kit";
+import { WAYS, type SetStamp } from "../../shared/api";
 import { blob, foreignKey, index, integer, primaryKey, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 /** Pocket ID users: the admin. Everybody else is only a reader. */
@@ -111,16 +112,28 @@ export const readings = sqliteTable("readings", {
   endedOn: text("ended_on"),
   /** Half bookmarks: 1 to 10. */
   rating: integer("rating"),
-  feel: text("feel"),
+  /** One or two, in the order they were set. A word of the app's own is its key, one's own is its text. */
+  stamps: text("stamps", { mode: "json" }).$type<SetStamp[]>().notNull().default([]),
   guess: text("guess"),
   line: text("line"),
   lineSpoils: integer("line_spoils", { mode: "boolean" }).notNull().default(false),
-  /** A review brought along from Goodreads. Its reader's alone, unlike the line. */
+  /** All they had to say, under the line, and a mark of its own: a line can keep quiet about what the text gives away. */
+  longer: text("longer"),
+  longerSpoils: integer("longer_spoils", { mode: "boolean" }).notNull().default(false),
+  /** A review brought along from Goodreads. Its reader's alone, until they share it as `longer`. */
   note: text("note"),
   /** When it was finished or given up, for the feed; null for one that was brought along, which is no news. While it is read again: when it was last finished. */
   endedAt: integer("ended_at"),
   updatedAt: integer("updated_at").notNull(),
 }, (t) => [primaryKey({ columns: [t.readerId, t.bookId] }), index("readings_book").on(t.bookId), index("readings_ended").on(t.endedAt)]);
+
+/** The stamps a reader has made, kept for next time. Their friends can use them too, but for one that gives an end away. */
+export const ownStamps = sqliteTable("own_stamps", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  text: text("text").notNull(),
+  spoils: integer("spoils", { mode: "boolean" }).notNull().default(false),
+  createdAt: integer("created_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.readerId, t.text] })]);
 
 /** The times before the one in `readings`. The rating is what it was that time, and only its reader ever gets it. */
 export const pastReadings = sqliteTable("past_readings", {
@@ -303,3 +316,53 @@ export const heard = sqliteTable("heard", {
   /** When that server last heard of it. */
   at: integer("at").notNull(),
 }, (t) => [primaryKey({ columns: [t.readerId, t.itemId] }), index("heard_book").on(t.readerId, t.bookId)]);
+
+/** A paper book, with its loan card (loans.ts). Whoever put it in, or it was left to, decides which clubs see it. */
+export const copies = sqliteTable("copies", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  ownerId: integer("owner_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  /** The day it was given away for good. */
+  givenOn: text("given_on"),
+  createdAt: integer("created_at").notNull(),
+}, (t) => [index("copies_book").on(t.bookId), index("copies_owner").on(t.ownerId)]);
+
+/** The lines on the card: everybody who has had it, the last one now. A line stays when its person is deleted, without them. */
+export const copyHolders = sqliteTable("copy_holders", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  copyId: integer("copy_id").notNull().references(() => copies.id, { onDelete: "cascade" }),
+  readerId: integer("reader_id").references(() => readers.id, { onDelete: "set null" }),
+  /** Since when. Null: long ago. */
+  since: text("since"),
+  bought: integer("bought", { mode: "boolean" }).notNull().default(false),
+  /** Their place in the queue before it came to them, for undoing. */
+  queuedAt: integer("queued_at"),
+}, (t) => [index("copy_holders_copy").on(t.copyId), index("copy_holders_reader").on(t.readerId)]);
+
+export const copyQueue = sqliteTable("copy_queue", {
+  copyId: integer("copy_id").notNull().references(() => copies.id, { onDelete: "cascade" }),
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  at: integer("at").notNull(),
+}, (t) => [primaryKey({ columns: [t.copyId, t.readerId] }), index("copy_queue_reader").on(t.readerId)]);
+
+/** The clubs that see somebody's paper books. None until they turn one on. */
+export const copyClubs = sqliteTable("copy_clubs", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  clubId: integer("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.readerId, t.clubId] })]);
+
+/** The library somebody has chosen. Only they know which: it says where they live. */
+export const readerLibraries = sqliteTable("reader_libraries", {
+  readerId: integer("reader_id").primaryKey().references(() => readers.id, { onDelete: "cascade" }),
+  /** Its mark in Libris. The addresses are asked for when they are needed. */
+  library: text("library").notNull(),
+  name: text("name").notNull(),
+  town: text("town").notNull(),
+});
+
+/** How a member gets hold of a book the club has chosen. It goes when the club chooses another. */
+export const pickWays = sqliteTable("pick_ways", {
+  pickId: integer("pick_id").notNull().references(() => picks.id, { onDelete: "cascade" }),
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  way: text("way", { enum: WAYS }).notNull(),
+}, (t) => [primaryKey({ columns: [t.pickId, t.readerId] })]);

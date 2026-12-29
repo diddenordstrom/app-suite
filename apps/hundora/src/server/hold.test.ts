@@ -110,6 +110,47 @@ describe("what the server sends", () => {
     expect((await page(sixten)).verdicts.find((v) => v.by.name === "Vera")?.line).toBe("MÖRDAREN");
   });
 
+  it("holds back a longer text by its own mark, and never sends it along unasked", async () => {
+    const { admin, vera, sixten, book, page, all, id } = await setup();
+    await vera.post(`/books/${book}/finish`);
+    await vera.patch(`/books/${book}/reading`, { line: "Läs den.", longer: "Allt om MÖRDAREN.\n\nOch hissen.", longerSpoils: true });
+    expect(await all(sixten)).not.toContain("MÖRDAREN");
+    expect((await page(sixten)).verdicts).toMatchObject([{ line: "Läs den.", lineHeld: false, longer: "held" }]);
+    await sixten.get(`/books/${book}/longer/2`, 404);
+    await admin.get(`/books/${book}/longer/2`, 404);
+    // Nearly there isn't there.
+    await sixten.post(`/books/${book}/progress`, { pos: 38 });
+    expect(await all(sixten)).not.toContain("MÖRDAREN");
+    await sixten.post(`/books/${book}/finish`);
+    expect(await sixten.get(`/books/${book}/longer/2`)).toEqual({ text: "Allt om MÖRDAREN.\n\nOch hissen." });
+    // The page says that there is more, and the text comes when it is asked for.
+    expect((await page(sixten)).verdicts.find((v) => v.by.name === "Vera")).toMatchObject({ longer: "open" });
+    expect(JSON.stringify([await page(sixten), await sixten.get("/feed?scope=club"), await sixten.get("/home")])).not.toContain("MÖRDAREN");
+    await sixten.put(`/books/${book}/reading`, { status: "reading" });
+    expect(await all(sixten)).not.toContain("MÖRDAREN");
+    // Unmarked it is for everybody who is in, and for nobody else. While the book is open again it isn't said.
+    await vera.patch(`/books/${book}/reading`, { longerSpoils: false });
+    expect(await all(sixten)).toContain("MÖRDAREN");
+    await admin.del(`/clubs/${id}/members/3`);
+    expect(await all(sixten)).not.toContain("MÖRDAREN");
+    await vera.put(`/books/${book}/reading`, { status: "reading" });
+    await admin.get(`/books/${book}/longer/2`, 404);
+  });
+
+  it("holds back a stamp of one's own that gives the end away, in the drawer and the count too", async () => {
+    const { vera, sixten, book, page, all } = await setup();
+    await vera.post(`/books/${book}/finish`);
+    await vera.patch(`/books/${book}/reading`, { stamps: [{ key: "cried" }, { text: "BRODERN gjorde det", spoils: true, keep: true }] });
+    expect(await all(sixten)).not.toContain("BRODERN");
+    expect((await page(sixten)).verdicts).toMatchObject([{ stamps: [{ key: "cried" }, { held: true }] }]);
+    expect((await page(sixten)).stamps).toEqual({ counts: [{ stamp: { key: "cried" }, count: 1 }], held: 1, of: 1 });
+    expect(await vera.get("/stamps")).toEqual({ mine: [{ text: "BRODERN gjorde det", spoils: true }], friends: [] });
+    await sixten.post(`/books/${book}/finish`);
+    expect((await page(sixten)).stamps).toMatchObject({ counts: [{}, { stamp: { text: "BRODERN gjorde det" }, count: 1 }], held: 0, of: 2 });
+    // Seen on the book, but still not offered for another one.
+    expect(await sixten.get("/stamps")).toEqual({ mine: [], friends: [] });
+  });
+
   it("tells what finishing opened, and not what was open before", async () => {
     const { vera, sixten, book } = await setup();
     await vera.post(`/books/${book}/progress`, { pos: 38 });

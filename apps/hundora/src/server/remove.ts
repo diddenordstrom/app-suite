@@ -7,9 +7,11 @@
 import { and, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { clubsOf, newInviteCode, removeMember } from "./clubs";
 import type { Db } from "./db";
+import { leaveBooks } from "./loans";
 import { clubs, goneFrom, listBooks, lists, picks, readers, readings, reviews, slips, users } from "./db/schema";
 import { saidStatus } from "./hold";
 import { randomToken } from "./http";
+import { saysSomething } from "./verdicts";
 import type { Reader } from "./viewer";
 
 export function removePerson(db: Db, r: Reader, everything: boolean) {
@@ -26,6 +28,7 @@ export function removePerson(db: Db, r: Reader, everything: boolean) {
     }
     // A list for a club that went away with them has nobody left to see it.
     db.delete(lists).where(and(eq(lists.see, "club"), isNull(lists.clubId), isNull(lists.nextFor), inArray(lists.ownerId, db.select({ id: readers.id }).from(readers).where(isNotNull(readers.removedAt))))).run();
+    leaveBooks(db, r.id);
     db.delete(readers).where(eq(readers.id, r.id)).run();
     if (r.userId !== null) db.delete(users).where(eq(users.id, r.userId)).run();
   });
@@ -42,7 +45,7 @@ function keepWords(db: Db, id: number, theirs: number[]) {
   db.update(slips).set({ readerId: nobody }).where(eq(slips.readerId, id)).run();
   for (const r of db.select().from(readings).where(eq(readings.readerId, id)).all()) {
     const status = saidStatus(r);
-    if (!status || (r.rating === null && r.line === null)) continue;
+    if (!status || !saysSomething(r)) continue;
     // What only they saw doesn't come along: the days, the review, that they read it again.
     db.update(readings).set({ readerId: nobody, status, nth: 1, posBefore: null, startedOn: null, endedOn: null, guess: null, note: null }).where(and(eq(readings.readerId, id), eq(readings.bookId, r.bookId))).run();
   }

@@ -2,6 +2,7 @@
  * What a reader may read. The rule of the app: text from further on in the book than the reader has come never leaves
  * the server, only the fact that it is there. Every route that sends a slip or a one-liner goes through here.
  */
+import type { SetStamp } from "../shared/api";
 import type { listBooks, readings, reviews, slips } from "./db/schema";
 
 type Slip = Pick<typeof slips.$inferSelect, "readerId" | "pos" | "folded">;
@@ -30,6 +31,14 @@ export function maySeeSlip(slip: Slip, viewerId: number, at: { pos: number; fini
 /** A one-liner is for everybody, unless its writer says it gives the end away. */
 export const maySeeLine = (r: { readerId: number; lineSpoils: boolean }, viewerId: number, at: { finished: boolean }) =>
   !r.lineSpoils || r.readerId === viewerId || at.finished;
+
+/** The longer text under the line: the same rule, with a mark of its own. */
+export const maySeeLonger = (r: { readerId: number; longerSpoils: boolean }, viewerId: number, at: { finished: boolean }) =>
+  maySeeLine({ readerId: r.readerId, lineSpoils: r.longerSpoils }, viewerId, at);
+
+/** A stamp of the app's own words says nothing about the end. One's own is free text, so it has a mark of its own and the same rule. */
+export const maySeeStamp = (s: SetStamp, writerId: number, viewerId: number, at: { finished: boolean }) =>
+  "key" in s || !s.spoils || writerId === viewerId || at.finished;
 
 /** A quote from a review follows the same rule. It is its adder's to see, like a one-liner is its writer's. */
 export const maySeeQuote = (r: Pick<typeof reviews.$inferSelect, "addedBy" | "spoils">, viewerId: number, at: { finished: boolean }) =>

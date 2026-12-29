@@ -104,8 +104,6 @@ export const en = {
   "ritual.half": "Tap once more for a half",
   "ritual.putIn": "Put them in",
   "ritual.stays": "What stays with you?",
-  "ritual.staysText": "Pick a stamp. It ends up on your line.",
-  "ritual.stamp": "Stamp it",
   "ritual.line": "A line for posterity",
   "ritual.stuck": "Stuck? Start like this:",
   "ritual.start.1": "Don't read it if",
@@ -119,13 +117,6 @@ export const en = {
   "ritual.shelveIt": "Put it there for me",
   "ritual.readEnd": "Read what they thought of the ending",
   "ritual.stay": "Stay in the silence",
-
-  "feel.chill": "A chill down the spine",
-  "feel.fooled": "Fooled",
-  "feel.sleepless": "Sleepless",
-  "feel.empty": "Empty",
-  "feel.relieved": "Relieved",
-  "feel.talk": "Need to talk",
 };
 export const sv: Record<keyof typeof en, string> = {
   "slip.chapter": "Kapitel {n}",
@@ -232,8 +223,6 @@ export const sv: Record<keyof typeof en, string> = {
   "ritual.half": "Tryck en gång till för ett halvt",
   "ritual.putIn": "Sätt i dem",
   "ritual.stays": "Vad sitter kvar?",
-  "ritual.staysText": "Välj en stämpel. Den hamnar på din rad.",
-  "ritual.stamp": "Stämpla",
   "ritual.line": "En rad till eftervärlden",
   "ritual.stuck": "Fastnat? Börja så här:",
   "ritual.start.1": "Läs den inte om",
@@ -247,11 +236,4 @@ export const sv: Record<keyof typeof en, string> = {
   "ritual.shelveIt": "Ställ in den åt mig",
   "ritual.readEnd": "Läs vad de tyckte om slutet",
   "ritual.stay": "Stanna i tystnaden",
-
-  "feel.chill": "Kall längs ryggen",
-  "feel.fooled": "Lurad",
-  "feel.sleepless": "Sömnlös",
-  "feel.empty": "Tom",
-  "feel.relieved": "Lättad",
-  "feel.talk": "Vill prata",
 };

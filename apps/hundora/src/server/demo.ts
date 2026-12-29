@@ -5,7 +5,7 @@ import { createApp } from "./app";
 import { newInviteCode } from "./clubs";
 import type { Config } from "./config";
 import { createDb, type Db } from "./db";
-import { attendance, books, clubGoals, clubs, favourites, goalClubs, goals, hearts, listBooks, lists, meetings, memberships, pastReadings, picks, progress, readings, reviews, series, seriesParts, sessions, slips, users } from "./db/schema";
+import { attendance, books, clubGoals, clubs, copies, copyClubs, copyHolders, copyQueue, favourites, goalClubs, goals, hearts, listBooks, lists, meetings, memberships, ownStamps, pastReadings, picks, pickWays, progress, readerLibraries, readings, reviews, series, seriesParts, sessions, slips, users } from "./db/schema";
 import { addMonths } from "./turns";
 import { createReader, today } from "./viewer";
 
@@ -50,14 +50,14 @@ export function seedHundoraDemo(db: Db, userId: number) {
 
     const end = (readerId: number, bookId: number, ago: number, rating: number | null, line: string | null, more: Partial<typeof readings.$inferInsert> = {}) =>
       db.insert(readings).values({ readerId, bookId, status: "finished", pos: 100, posBefore: 0, endedOn: day(ago), endedAt: now - ago * DAY, updatedAt: now - ago * DAY, rating, line, ...more }).run();
-    end(nils, glas, 9, 8, "Kort, ond och perfekt för en regnig söndag.");
+    end(nils, glas, 9, 8, "Kort, ond och perfekt för en regnig söndag.", { stamps: [{ key: "hooked" }, { key: "creepy" }] });
     // Read twice, and better the second time.
-    end(me, glas, 30, 9, "Läs den en natt när du inte kan sova.", { feel: "chill", nth: 2 });
+    end(me, glas, 30, 9, "Läs den en natt när du inte kan sova.", { stamps: [{ key: "stays" }, { text: "Kollade låset", spoils: false }], nth: 2 });
     db.insert(pastReadings).values({ readerId: me, bookId: glas, nth: 1, status: "finished", startedOn: day(560), endedOn: day(540), rating: 6, endedAt: now - 540 * DAY }).run();
     end(me, kallo, 45, 7, "Skriven då, handlar om nu.");
-    end(tove, kallo, 21, 8, "Drack te misstänksamt i en vecka.");
-    end(me, aniara, 70, 8, null, { pos: 103 });
-    end(samira, aniara, 16, 9, "Läs den högt för någon.", { pos: 103 });
+    end(tove, kallo, 21, 8, "Drack te misstänksamt i en vecka.", { stamps: [{ key: "creepy" }, { key: "stays" }], longer: "Jag trodde att den skulle kännas gammal. Den kändes som i går.\n\nDet som sitter kvar är inte uppfinningen utan hur gärna alla vill bli ertappade. Läs den långsamt, och inte i samma vecka som du ska på utvecklingssamtal." });
+    end(me, aniara, 70, 8, null, { pos: 103, stamps: [{ key: "cried" }] });
+    end(samira, aniara, 16, 9, "Läs den högt för någon.", { pos: 103, stamps: [{ key: "cried" }, { text: "Ringde min mamma", spoils: false }] });
     end(ebba, dune, 25, 7, "Sand överallt, även i sängen.", { pos: 48 });
     end(ebba, ove, 40, 8, "Han skulle ha hatat vår tvättstuga.", { pos: 39 });
     end(nils, rummet, 12, null, "Inte nu. Kanske i sommar.", { status: "given_up", pos: 9 });
@@ -66,8 +66,24 @@ export function seedHundoraDemo(db: Db, userId: number) {
     ([[ebba, [dune, ove, glas, aniara]], [me, [glas, aniara, kallo]]] as const).forEach(([readerId, four]) => four.forEach((bookId, i) => db.insert(favourites).values({ readerId, place: i + 1, bookId }).run()));
     ([[nils, glas, [ebba, tove]], [samira, aniara, [me, nils, tove]], [me, glas, [nils]]] as const).forEach(([writerId, bookId, from]) => from.forEach((readerId) => db.insert(hearts).values({ writerId, bookId, readerId }).run()));
 
+    // The library is made up too (library.ts), and answers for a few of the books.
+    db.insert(readerLibraries).values({ readerId: me, library: "Demo1", name: "Lindby stadsbibliotek", town: "Lindby" }).run();
+    // Paper books that go round: two at the visitor's, and one to stand in line for.
+    for (const readerId of [me, nils]) db.insert(copyClubs).values({ readerId, clubId: club.id }).run();
+    const copy = (bookId: number, ownerId: number, had: [number, number][], waits: number[]) => {
+      const { id } = db.insert(copies).values({ bookId, ownerId, createdAt: now - had[0][1] * DAY }).returning().get();
+      had.forEach(([readerId, ago], i) => db.insert(copyHolders).values({ copyId: id, readerId, since: day(ago), bought: i === 0 }).run());
+      waits.forEach((readerId, i) => db.insert(copyQueue).values({ copyId: id, readerId, at: now - (9 - i) * DAY }).run());
+    };
+    copy(aniara, me, [[me, 80]], [tove]);
+    copy(glas, nils, [[nils, 120], [tove, 70], [me, 35]], []);
+    copy(kallo, nils, [[nils, 95], [samira, 40]], [ebba]);
+
+    db.insert(ownStamps).values([{ readerId: me, text: "Kollade låset", createdAt: now }, { readerId: samira, text: "Ringde min mamma", createdAt: now }]).run();
+
     const month = today().slice(0, 7);
-    db.insert(picks).values({ clubId: club.id, month, readerId: ebba, bookId: granne, placard: "Ingen bor däruppe. Någon går där.", why: "Den fick mig att tända i hallen." }).run();
+    const pick = db.insert(picks).values({ clubId: club.id, month, readerId: ebba, bookId: granne, placard: "Ingen bor däruppe. Någon går där.", why: "Den fick mig att tända i hallen." }).returning().get().id;
+    ([[ebba, "have"], [nils, "borrow"], [samira, "listen"]] as const).forEach(([readerId, way]) => db.insert(pickWays).values({ pickId: pick, readerId, way }).run());
     const meeting = db.insert(meetings).values({ clubId: club.id, date: day(-12), place: "Hemma hos Samira", readTo: 20 }).returning().get().id;
     for (const readerId of [ebba, samira, nils]) db.insert(attendance).values({ meetingId: meeting, readerId }).run();
     // The visitor is next, so that choosing a book can be tried.

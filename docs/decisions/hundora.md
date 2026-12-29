@@ -1,6 +1,6 @@
 ---
 title: Hundöra, a book club for friends
-summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, removing a person, what critics and readers elsewhere think, and what is left out
+summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, whether a library has a book in, removing a person, what critics and readers elsewhere think, and what is left out
 type: decision
 status: accepted
 updated: 2026-12-29
@@ -30,6 +30,76 @@ The point of the app is that nobody is told what happens further on. So the serv
 
 All of it is one small file, [hold.ts](../../apps/hundora/src/server/hold.ts). The tests write a word in a slip and look for it in everything the server answers, the export included.
 
+## Closing a book
+
+**The ritual is the standard way**, from wherever a book is finished. "Logga snabbt" is a shortcut on its first page. Only a book from before, added to the year's shelf, goes straight to the quick log, as it needs its day more than a ceremony. A closed book opens the quick log's page, where everything one thought can be changed.
+
+### Stamps
+
+- **Twelve words, one or two for a book**, saved as keys and translated in the app. They are in the order they were set, in the reading's own row.
+- **Of the six old ones, *Lurad* is among the twelve and keeps its key.** The other five stay on the books that have them, word for word, and can be kept or taken away there, but aren't offered for other books. A migration moved each to the first of the two places. Passed over: turning them into the nearest new word, as that would put words in people's mouths.
+- **One's own is free text, so it can give the end away** ("Brodern gjorde det" has room to spare). It has a mark of its own, like a line. A marked one is held back until the reader has finished, is only counted as folded, and is never offered to anybody else.
+- **One's own are kept in a drawer**, and friends can use them for as long as they are friends. Throwing one away leaves it on the books.
+- **The book's page counts what friends and the reader stamped**, out of those who have closed the book.
+
+### The longer text
+
+- **The line is still the face of it**: what is shown in lists, gets hearts and can become the placard. The longer text gets neither.
+- **It has its own mark for giving the end away**, as a careful line often has a careless text under it.
+- **At most 20 000 characters**, which is what a review from Goodreads is cut at, so that any of those can be shared as it is.
+- **It isn't sent with the page, only that it is there.** "Läs hela" asks for it. A held one is answered with 404, the same as none.
+- **A review from Goodreads is shared one at a time**, and is read through first: the app put the private notes from the file in the same text. What came with the file is kept as it was.
+
+## Paper books
+
+A loan card for a book on paper, so that it goes round in a club instead of being bought twice. No prices, no selling, no loan times and no reminders. All of it is in [loans.ts](../../apps/hundora/src/server/loans.ts).
+
+- **A card belongs to whoever put the book in.** It is seen by its owner, by whoever has the book, and by a club when the owner has turned that club on *and* both of them are in it. Nobody else, the admin included; to them the answer is as if there were no card. It is worked out each time and not stored, so that a change takes effect at once.
+- **It is nowhere else.** Nothing about it is in the talk, on somebody's page or in a friend's export. One's own export has the titles, and not who else has had them.
+- **Whoever gets a book needn't have turned anything on.** The switch is about the books one owns.
+- **Either of the two can say that it changed hands**, and either can take that back. Undoing names the line it is about, so a second tap doesn't undo the time before too, and gives back a place in the queue.
+- **"Skänkt vidare" ends the card**, by its owner or whoever has it. It can be undone.
+
+What happens when somebody goes:
+
+| | |
+| --- | --- |
+| The owner leaves the club, is removed from it or turns it off | The club doesn't see the card. The owner and whoever has the book still do, so that it can find its way home |
+| Whoever has the book leaves the club or is removed from it | The same, until the book is back with somebody in the club |
+| Whoever has it turns the club off for their own books | Nothing: it is somebody else's book |
+| Somebody in the queue leaves | They lose their place, also if they come back |
+| The owner's account goes, and somebody else has the book | It is that person's now, and seen only by clubs they have turned on themselves. The card says "Någon" bought it |
+| The owner's account goes, with the book at home | The card goes too |
+| The account of whoever has it goes | Only the owner sees the card, and says where the book is |
+
+Somebody who has left is "Någon" on the card to those who are still there, and the other way around.
+
+## The library
+
+Whether a book is in at the reader's own library, on its page ("Var finns den?") and when the club's next book is chosen. Only told, and linked to: borrowing and reserving happen at the library, and the app asks for no card and no PIN. All of it is in [library.ts](../../apps/hundora/src/server/library.ts), and all answers were tried on 2026-12-29.
+
+| | |
+| --- | --- |
+| The library database (`bibdb.libris.kb.se/api/lib?level=full`) | Every library with its addresses. `sigel=` and `library_type=` filter, and `start=` pages by 200; `q`, `n` and names don't. So the public libraries and the universities' (about a thousand) are gone through when somebody searches, and kept for a week |
+| Libris (`xsearch`, `format=marcxml`, `bib:<sigel>`) | The editions one library has, in one question. Between half a second and five |
+| The library's own address for loan status | A small XML with one `Item` for each copy, by ISBN or Libris' number. Of 837 public libraries 72 have one, of 198 at universities 100. Of 16 that were asked, with some ten systems, about half answered with copies; others were down, or had an address that leads nowhere |
+
+- **The words differ**: "Tillgänglig", "Ej utlånad", "available"; "Utlånad", "Utlånad till 2027-01-07". What isn't known is neither in nor lent. A copy to be read there isn't counted as in. Some say that they send ISO-8859-1 and send UTF-8.
+- **The editions are sorted.** An easy version and a comic often share the title with the novel, and can be most of the copies. Libris marks them ("Lättläst", "Tecknade serier", or a 6 in field 008). Only the novel counts, in Swedish and English, and those are told apart; the others are shown by themselves.
+- **A copy counts once**, by its number, as a library may answer for one edition with another's copies.
+- **At most ten editions are asked about**, the novel's and the newest first. When there are more, or some weren't answered for, it says "at least".
+- **The link opens the book when the library's search takes an ISBN**, that of an edition that is in, if there is one. The address is the one in the database, but for forms that are known not to lead there: in the system *quria*, `/search?isbn=` is replaced by the search of the library's own site, which was seen on a phone to open the right edition, at one library. Many have none by ISBN. Then the link goes to the library, with the number beside it to copy.
+- **Without an answer there is still the link.** The page never waits for a library: it is asked for by itself, and given up after six seconds.
+- **Asked seldom:** only when somebody looks at a book or is about to choose one, six questions at a time for everybody together, and an answer is kept for a quarter of an hour.
+- **The addresses are written by others**, so they are asked through the same guard as an Audiobookshelf ([outside.ts](../../packages/server-kit/src/outside.ts)): only https, only the open internet, never sent on. Those written with http are tried with https. A link that a phone opens has to be a web address.
+- **Only the title, the author and the numbers of editions are sent**, never anything about the reader.
+- **Which library somebody has chosen is theirs alone**, as it says where they live. It is in their own export and nowhere else. None is chosen from the start, and nobody is asked to choose one but for a quiet link.
+- **The demo has a made-up library** and calls nobody.
+
+**Choosing the club's book:** one place for each member, filled by the club's own copies and by what is in at the *chooser's* library today, and it says so. It is a help on the day, not a promise. The first four suggestions are asked about; the rest when one wants to see them.
+
+**"Hur får du tag på den?"** once a book is chosen: each says for themselves that they have it, borrow, listen or buy, and the club sees it. That somebody borrows doesn't say where. It is forgotten when the month gets another book. It is never filled in for anybody, and nobody is reminded.
+
 ## Chapters, or percent
 
 No source says how many chapters a book has. The first reader who looks fills it in, and anyone can correct it. Until then positions are percent. When the number comes, everything is moved over so that nothing opens early: a reader is rounded down to the chapter they have surely finished, a slip up to the one it lies in.
@@ -58,6 +128,7 @@ Tried on 2026-12-28 with about 25 Swedish and English titles, old and new:
 - **A Swedish book doesn't get the work's cover.** It is nearly always the English edition's ("The Emigrants" on *Utvandrarna*), sometimes a scanned title page. It gets a Swedish edition's or a drawn one, and any reader can change it to another edition's.
 - Open Library leaves the editions out of its answer unless `key` is among the fields asked for.
 - **Covers are fetched by the server and kept in the database.** The readers' phones never call Open Library, and the backup has everything.
+- **An ISBN can be typed in too**, with ten or thirteen digits. Then both are asked for that very number, and what they have is shown as it is, in any language: nothing in it looks like what was typed. A number whose last digit doesn't add up finds nothing, and the page says to check it.
 - **A cover is drawn when there is none**, from the title: always the same for the same book.
 - Google Books was over its quota without a key. The Swedish bookshops have the covers, but nothing says that they may be used.
 
@@ -101,7 +172,7 @@ Goodreads has no API any longer, and doesn't say what is in the file it exports.
 
 - **It is shown before it is saved**, with what can't come along and why. Nothing is kept in between: the file is sent twice.
 - **What is on the shelf already wins**, so the same file twice makes no doubles. Only a book one *wanted* to read moves on.
-- **Reviews are only for their reader**, in a column of their own. They were written for somewhere else, and may tell the end.
+- **Reviews are only for their reader**, in a column of their own, until they [share one](#the-longer-text). They were written for somewhere else, and may tell the end.
 - **It is no news**: a book that is brought along has no time in the talk. Ratings are seen by everyone, like all ratings.
 - **Quarters are rounded up** to the next half, and the page says so when there are any.
 - **The books are made from the file, not looked up**, or a big shelf would be hundreds of questions to Libris and Open Library. Covers come afterwards by ISBN, one every few seconds (Open Library allows a hundred in five minutes); a restart ends that. The rest, a cover that is missing too, is looked up when somebody opens the book.
@@ -146,7 +217,7 @@ Up to four books in an order of one's own, seen by everyone like the ratings, on
 The admin can take somebody out of the whole installation. That is not the same as when somebody deletes themselves, which takes everything they wrote.
 
 - **What they wrote stays, without a name.** It is moved to a new reader who is nobody ([remove.ts](../../apps/hundora/src/server/remove.ts)), and then the old one is deleted. So everything that isn't moved on purpose goes with them, in tables to come too, and the number that an old page may show beside their name belongs to nobody.
-- **Moved:** slips, ratings and lines of closed books, lists that others see, and what they wrote on others' lists. **Deleted:** the cookie's and link's secret, passkeys, their account from Pocket ID here, private lists, goals, the four, reviews, earlier times, days, hearts they gave.
+- **Moved:** slips, and ratings, stamps, lines and longer texts of closed books, lists that others see, and what they wrote on others' lists. **Deleted:** the cookie's and link's secret, passkeys, their account from Pocket ID here, private lists, goals, the four, the stamp drawer, reviews from Goodreads, earlier times, days, hearts they gave.
 - **Reviews they linked to stay**, added by nobody, as when somebody deletes themselves; the admin can change them. They go only when what the person wrote is deleted too.
 - **Slips are still for those in the club**, and held back as before. `gone_from` remembers which clubs, as nobody isn't a member of any.
 - **Their clubs get new links.** The admin can choose to delete what they wrote as well.
@@ -192,7 +263,7 @@ Sources tried on 2026-12-29 with 16 Swedish and English titles:
 
 ## Made by hand
 
-Turning the last page, putting the book on the shelf, laying a slip and ordering a ranked list or the four are done by dragging. Each can also be done with a button and with the keyboard, and without motion for those who have asked for that. The book is saved when it is shut; every step after that saves by itself and can be skipped. Putting a book down is as short as finishing one.
+Turning the last page, putting the book on the shelf, handing a paper book over, laying a slip and ordering a ranked list or the four are done by dragging. Each can also be done with a button and with the keyboard, and without motion for those who have asked for that. The book is saved when it is shut; every step after that saves by itself and can be skipped. Putting a book down is as short as finishing one.
 
 ## The look
 
@@ -213,4 +284,7 @@ Notifications, envelopes to those who come after, dictation, new releases, and a
 - A Swedish and an English edition are two books, so a series read in both languages is two series.
 - There is no history of who changed a series, and no way to undo it but to change it back.
 - Swedish books have hardly any readers' ratings from elsewhere. Hardcover has an API, but it needs a key, and how well it knows Swedish books hasn't been tried.
+- Paper books: there is no page with all that a club has; they are found by searching and on the book's page.
+- The link by ISBN has been opened at one library only. Other systems' are as the database has them.
+- About one public library in twelve says what is in. For the others there is only the link.
 - Not listed in the portfolio.

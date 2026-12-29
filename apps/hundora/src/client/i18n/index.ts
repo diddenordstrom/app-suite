@@ -11,9 +11,12 @@ import * as series from "./series";
 import * as more from "./more";
 import * as reviews from "./reviews";
 import * as listening from "./listening";
+import * as stamps from "./stamps";
+import * as loans from "./loans";
+import * as library from "./library";
 
 export { lang, locale, setLang, LANGS } from "@homelab/i18n";
-export const { t, tn } = createI18n({ en: { ...core.en, ...books.en, ...reading.en, ...talk.en, ...lists.en, ...goal.en, ...series.en, ...more.en, ...reviews.en, ...listening.en }, sv: { ...core.sv, ...books.sv, ...reading.sv, ...talk.sv, ...lists.sv, ...goal.sv, ...series.sv, ...more.sv, ...reviews.sv, ...listening.sv } });
+export const { t, tn } = createI18n({ en: { ...core.en, ...books.en, ...reading.en, ...talk.en, ...lists.en, ...goal.en, ...series.en, ...more.en, ...reviews.en, ...listening.en, ...stamps.en, ...loans.en, ...library.en }, sv: { ...core.sv, ...books.sv, ...reading.sv, ...talk.sv, ...lists.sv, ...goal.sv, ...series.sv, ...more.sv, ...reviews.sv, ...listening.sv, ...stamps.sv, ...loans.sv, ...library.sv } });
 export type MsgKey = Parameters<typeof t>[0];
 
 const WORDS = {
@@ -34,7 +37,11 @@ export const list = (names: string[]) => new Intl.ListFormat(locale, { type: "co
 const day = (iso: string) => new Date(`${iso}T12:00:00`);
 /** "2027-01" → "januari", with the year when it isn't within the coming twelve months. */
 export const month = (m: string) => new Intl.DateTimeFormat(locale, { month: "long" }).format(day(`${m}-15`));
+/** A day's month, with its year unless that is this one. */
+export const monthOf = (iso: string) => month(iso.slice(0, 7)) + (iso.slice(0, 4) === todayIso().slice(0, 4) ? "" : ` ${iso.slice(0, 4)}`);
 export const dayMonth = (iso: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(day(iso));
+/** "29 dec", where there is no room for more. */
+export const shortDay = (iso: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(day(iso)).replace(".", "");
 /** A day with its year, unless that is this one. */
 export const fullDay = (iso: string) => dayMonth(iso) + (iso.slice(0, 4) === todayIso().slice(0, 4) ? "" : ` ${iso.slice(0, 4)}`);
 export const weekday = (iso: string) => upper(new Intl.DateTimeFormat(locale, { weekday: "long" }).format(day(iso)));
