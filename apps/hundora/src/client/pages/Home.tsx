@@ -17,6 +17,11 @@ export function HomePage() {
   return (
     <Screen className="pb-9">
       <header className="flex items-center justify-between px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-4"><h1 className="text-[1.9375rem] leading-none font-bold tracking-[-0.045em]">hundöra</h1><Marks /></header>
+      {data.heard.filter((h) => h.over).slice(0, 1).map(({ book }) => (
+        <section key={book.id} className="tone-pink block-tone grid grid-cols-[72px_minmax(0,1fr)] items-center gap-4 px-5 py-5">
+          <Cover book={book} className="w-18" />
+          <div className="flex flex-col items-start gap-2"><h2 className="text-[1.375rem] leading-[1.05] font-bold tracking-[-0.03em]">{t("abs.over", { title: book.title })}</h2><p>{t("abs.overText")}</p><Link to={`/bok/${book.id}/klar`} className="pill pill-small">{t("abs.overGo")}</Link></div>
+        </section>))}
       {data.picks.map((p) => <Placard key={p.club.id} head={p} />)}
       {!me.clubs.length && <section className="px-5 pt-2"><div className="tone-pink block-tone relative flex flex-col gap-3 p-4.5"><Fold size={46} /><p className="pr-10 text-lg leading-snug font-bold">{t(me.mayStartClub ? "home.startClub" : "welcome.outside")}</p>{me.mayStartClub && <Link to="/ny-klubb" className="pill">{t("club.new")}</Link>}</div></section>}
 

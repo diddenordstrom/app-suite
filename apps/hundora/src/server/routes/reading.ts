@@ -5,6 +5,7 @@ import type { Db } from "../db";
 import { books, pastReadings, progress, READING_STATUS, readings, slips } from "../db/schema";
 import { yearOf } from "../goals";
 import { hasFinished, maySeeSlip, reached } from "../hold";
+import type { ListeningService } from "../listening";
 import { badRequest, conflict, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
 import { backToLast, days, finish, fullPos, moveTo, openedByFinishing, readAgain, readingOf, save, slipView, stillOpen } from "../reading";
 import { nextPart } from "../series";
@@ -16,7 +17,7 @@ import { bookOf } from "./books";
 /** A slip can be unfolded while it is being laid. After that it is shut, for its writer too. */
 const UNFOLD_MS = 15 * 60_000;
 
-export function readingRoutes(db: Db) {
+export function readingRoutes(db: Db, listening: ListeningService) {
   const app = new Hono<AppEnv>();
   const mine = (c: Context<AppEnv>) => { const reader = me(c); const book = bookOf(db, c); return { reader, book, r: readingOf(db, reader.id, book.id) }; };
 
@@ -54,9 +55,10 @@ export function readingRoutes(db: Db) {
   });
 
   app.post("/books/:id/progress", async (c) => {
-    const { reader, book } = mine(c);
+    const { reader, book, r } = mine(c);
     const pos = int((await readBody(c)).pos, "pos");
     if (pos > fullPos(book)) throw badRequest("past the end");
+    if (r?.status === "reading" && pos < r.pos) listening.letGo(reader.id, book.id);
     moveTo(db, reader.id, book, pos);
     return c.json({ ok: true });
   });

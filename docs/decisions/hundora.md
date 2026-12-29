@@ -1,6 +1,6 @@
 ---
 title: Hundöra, a book club for friends
-summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads, hearts, removing a person, what critics and readers elsewhere think, and what is left out
+summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, removing a person, what critics and readers elsewhere think, and what is left out
 type: decision
 status: accepted
 updated: 2026-12-29
@@ -108,6 +108,29 @@ Goodreads has no API any longer, and doesn't say what is in the file it exports.
 - **The language is taken from the ISBN** (91 is Swedish, 0 and 1 English). Without it *Dune* got the Swedish series, as a Swedish edition has the same title.
 - Two editions of a book in the file are one book here; the one that was read last is taken.
 
+## Audiobookshelf
+
+A reader connects their own server with its address and an API key (Audiobookshelf 2.26 or later), and the bookmark follows what they listen to. Apps such as AudioBooth report to the same server, so they need nothing of their own. Built against and tried with a real 3.0.1 and made-up books.
+
+- **Only read from.** `/api/me` has how far the user has come in everything; a book's title, writer and tracks are asked for once. Asked every ten minutes and when the app is opened.
+- **Tracks aren't chapters.** With as many tracks as chapters, or up to five more, they are counted one by one, without the intro. Those that can't be told apart are put first. Otherwise it goes by the time, and stays a twentieth of the book behind. The rule is the app's own: too late rather than too early, as a chapter too many opens what the others wrote there. All of it is in [place.ts](../../apps/hundora/src/server/place.ts).
+- **The number of chapters is asked about**, never filled in from the file without a yes.
+- **The bookmark only moves forward.** Hearing a passage again takes nothing back, and somebody who has read on in the paper book isn't pulled back. When a reader puts it back by hand it stops following until they say so.
+- **At the end it asks** what one thought, on the front page. That can be turned off, and then the book is shelved by itself.
+- **What was finished before isn't brought along by itself.** It can be, in the same way as from Goodreads. A book nobody has listened to for sixty days isn't put on the night table either.
+- **Friends see the book and the chapter**, as when it is moved by hand, and never that it was listened to, where or when.
+- **The key is encrypted** with the session secret, as in Recept, and never sent back or exported. A new session secret means connecting again. A key that is refused isn't tried again.
+- **The server can't be made to look around at home.** An address that a user gives is only asked if it is on the internet, checked when the connection is made, never sent on, and only over https. That guard was Recept's and is now in server-kit ([outside.ts](../../packages/server-kit/src/outside.ts)). An Audiobookshelf beside Hundöra on the same network has to be named in `AUDIOBOOKSHELF_TRUSTED`.
+
+Others, looked at on 2026-12-29:
+
+| | |
+| --- | --- |
+| Hardcover | An open API, in beta, with OAuth and with readings in it. Possible, for those who are there |
+| KOReader | E-readers can send how far one has come to a server of one's own choice, in percent, with the file's fingerprint in place of a title. Possible, but each book has to be paired by hand |
+| StoryGraph | No official API |
+| Kindle, Storytel, BookBeat, Nextory | No open API was found |
+
 ## The four
 
 Up to four books in an order of one's own, seen by everyone like the ratings, on a page for each reader. The front page shows one friend's, another each day, once they have chosen all four. They needn't have been read here.
@@ -177,7 +200,7 @@ Not [Skymning](skymning-depth.md): flat colour, big type (Familjen Grotesk) and 
 
 ## Left out so far
 
-Audiobookshelf, notifications, envelopes to those who come after, dictation, new releases, and asking again after a month.
+Notifications, envelopes to those who come after, dictation, new releases, and asking again after a month.
 
 ## Open
 
@@ -185,6 +208,7 @@ Audiobookshelf, notifications, envelopes to those who come after, dictation, new
 - Passkeys haven't been tried on a real phone ([passkeys.md](passkeys.md)).
 - A club that reads one book in two languages: two books today, with separate slips.
 - Goodreads: tried with a real file of four books, without reviews, days or a shelf of one's own in it. A big one hasn't been tried.
+- Audiobookshelf: AudioBooth itself hasn't been tried, nor a server with other people's books in it, where tracks are named in all kinds of ways.
 - An earlier time can't be added or corrected afterwards, only the latest.
 - A Swedish and an English edition are two books, so a series read in both languages is two series.
 - There is no history of who changed a series, and no way to undo it but to change it back.

@@ -6,6 +6,7 @@ import type { Db } from "../db";
 import { books, covers, hearts, readings } from "../db/schema";
 import { heartsFor } from "../hearts";
 import { maySeeLine, reached, saidStatus } from "../hold";
+import type { ListeningService } from "../listening";
 import { ApiError, badRequest, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
 import { earlier, readingOf, setChapters, slipsIn, slipView } from "../reading";
 import { reviewsOf, worldRating } from "../reviews";
@@ -28,7 +29,7 @@ const average = (list: (number | null)[]): Average | null => {
   return given.length ? { rating: given.reduce((a, b) => a + b, 0) / given.length, count: given.length } : null;
 };
 
-export function bookRoutes(db: Db, catalogue: Catalogue) {
+export function bookRoutes(db: Db, catalogue: Catalogue, listening: ListeningService) {
   const app = new Hono<AppEnv>();
   const asks = createRateLimiter({ max: 60, windowMs: 60_000 });
   const mayAsk = (c: Context<AppEnv>) => { if (!asks.hit(String(me(c).id), Date.now())) throw new ApiError(409, "slow down"); };
@@ -145,6 +146,7 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
       readers: rows.filter((r) => r.readerId !== reader.id && friends.has(r.readerId) && r.status !== "want").map((r) => ({ by: people.get(r.readerId)!, pos: r.pos, status: r.status })),
       critics: average(outside.map((r) => r.rating)), reviews: outside, mayReview: inside,
       world: book.worldRating !== null && book.worldCount >= WORLD_MIN ? { rating: book.worldRating, count: book.worldCount } : null,
+      heard: listening.heardBook(reader.id, book.id),
       placard: book.placard, series: inSeries(db, book.id), admin: c.get("admin"), mayEdit: book.addedBy === reader.id || c.get("admin"),
     };
     return c.json(body);

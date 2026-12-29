@@ -1,9 +1,4 @@
-import dns from "node:dns";
-import http from "node:http";
-import https from "node:https";
-import net from "node:net";
-import type { Readable } from "node:stream";
-import zlib from "node:zlib";
+import { createOutside } from "@homelab/server-kit";
 import { parseIngredient } from "../shared/amounts";
 import { type Difficulty, type Draft, MAX_INGREDIENTS, MAX_NAME, MAX_PICTURE_BYTES, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE } from "../shared/api";
 import { parseTag, storedTags, tagsInTitle } from "../shared/tags";
@@ -13,67 +8,21 @@ export interface Picture { mime: string; data: Buffer }
 interface Page { url: string; type: string; data: Buffer }
 export type Get = (url: string, maxBytes: number) => Promise<Page>;
 
-/** Everything that is not the open internet: this server, its containers and the home network. */
-// One list each: a BlockList looks an IPv4 address up among the IPv6 ranges too, as ::ffff:a.b.c.d.
-const inside = { ipv4: new net.BlockList(), ipv6: new net.BlockList() };
-for (const [a, n] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3]] as const) inside.ipv4.addSubnet(a, n, "ipv4");
-// The open IPv6 internet is 2000::/3; 6to4 and Teredo in it carry an IPv4 address.
-for (const [a, n] of [["::", 3], ["4000::", 2], ["8000::", 1], ["2002::", 16], ["2001::", 32]] as const) inside.ipv6.addSubnet(a, n, "ipv6");
-export const isInside = (ip: string): boolean => {
-  const v = net.isIP(ip);
-  if (v === 0) return true;
-  const kind = v === 6 ? "ipv6" : "ipv4";
-  return inside[kind].check(ip, kind);
-};
-
 const refuse = () => new ApiError(424, "unreachable");
-
-/** Asked when the connection is made, so a name can't point somewhere else after it was checked. */
-const lookup: net.LookupFunction = (host, options, done) => {
-  dns.lookup(host, { ...options, all: true }, (err, found) => {
-    if (err) return done(err, "", 0);
-    if (!found.length || found.some((f) => isInside(f.address))) return done(new Error("not on the internet"), "", 0);
-    if (options.all) done(null, found); else done(null, found[0]!.address, found[0]!.family);
-  });
-};
-
-function once(url: URL, maxBytes: number, signal: AbortSignal, anywhere: boolean): Promise<{ to: string } | Page> {
-  return new Promise((resolve, reject) => {
-    const host = url.hostname.replace(/^\[|\]$/g, "");
-    if (!/^https?:$/.test(url.protocol) || (!anywhere && (url.port || url.username || (net.isIP(host) && isInside(host))))) return reject(refuse());
-    const req = (url.protocol === "https:" ? https : http).get(url, {
-      signal, agent: false, ...(!anywhere && { lookup }),
-      headers: { "user-agent": "Mozilla/5.0 (compatible; recept/1.0)", accept: "text/html,application/xhtml+xml,image/*;q=0.8", "accept-language": "sv,en;q=0.8", "accept-encoding": "gzip, br" },
-    }, (res) => {
-      const status = res.statusCode ?? 0;
-      if (status >= 300 && status < 400 && res.headers.location) { res.destroy(); return resolve({ to: res.headers.location }); }
-      if (status !== 200) { res.destroy(); return reject(refuse()); }
-      const packed = res.headers["content-encoding"];
-      let body: Readable = res;
-      if (packed === "gzip" || packed === "br") { body = res.pipe(packed === "br" ? zlib.createBrotliDecompress() : zlib.createGunzip()); res.on("error", (e) => body.destroy(e)); }
-      const parts: Buffer[] = [];
-      let size = 0;
-      body.on("data", (b: Buffer) => { size += b.length; if (size > maxBytes) { reject(refuse()); req.destroy(); body.destroy(); } else parts.push(b); });
-      body.on("end", () => resolve({ url: url.href, type: res.headers["content-type"] ?? "", data: Buffer.concat(parts) }));
-      body.on("error", reject);
-      res.on("aborted", () => reject(refuse()));
-    });
-    req.on("error", reject);
-  });
-}
+const HEADERS = { "user-agent": "Mozilla/5.0 (compatible; recept/1.0)", accept: "text/html,application/xhtml+xml,image/*;q=0.8", "accept-language": "sv,en;q=0.8" };
 
 /** Fetches an address a user gave, and nothing on the inside of the network, wherever it is sent on to. `anywhere` is for tests against a server of their own. */
-export const createGet = (anywhere = false): Get => async (address, maxBytes) => {
-  const signal = AbortSignal.timeout(12_000);
-  try {
-    let url = new URL(address);
-    for (let hop = 0; hop < 6; hop++) {
-      const r = await once(url, maxBytes, signal, anywhere);
-      if (!("to" in r)) return r;
-      url = new URL(r.to, url);
-    }
-  } catch (err) { if (err instanceof ApiError) throw err; }
-  throw refuse();
+export const createGet = (anywhere = false): Get => {
+  const outside = createOutside({ anywhere });
+  return async (address, maxBytes) => {
+    try {
+      // A recipe is on an ordinary site, never at a port of its own.
+      if (!anywhere && new URL(address).port) throw refuse();
+      const r = await outside(address, { headers: HEADERS, maxBytes, hops: 5 });
+      if (r.status === 200) return { url: r.url, type: r.type, data: r.data };
+    } catch { /* the same answer whatever it was */ }
+    throw refuse();
+  };
 };
 export const get = createGet();
 

@@ -1,4 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { api, refresh } from "./api";
 import { useMe } from "./me";
 import { Waiting } from "./ui/kit";
 import { Invitation } from "./pages/Invitation";
@@ -17,6 +19,7 @@ import { Ritual } from "./pages/Ritual";
 import { EditList, ListsPage, NewList } from "./pages/Lists";
 import { ListScreen } from "./pages/List";
 import { EditSeries, FindSeries, SeriesScreen } from "./pages/Series";
+import { ListenPage } from "./pages/Listen";
 import { GoodreadsPage } from "./pages/Goodreads";
 import { ChooseFour, EverybodyPage, PersonPage } from "./pages/People";
 import { Earlier, GoalScreen, TheirShelf } from "./pages/Goal";
@@ -32,6 +35,16 @@ export function App() {
 
 function Inside() {
   const { data, error } = useMe();
+  // Opened, or looked at again: ask the reader's Audiobookshelf how far they have come since.
+  const listens = data?.listens ?? false;
+  useEffect(() => {
+    if (!listens) return;
+    let last = 0;
+    const ask = () => { if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return; last = Date.now(); void api("POST", "/listening/sync").then(refresh, () => { /* it is asked again in a while */ }); };
+    ask();
+    document.addEventListener("visibilitychange", ask);
+    return () => document.removeEventListener("visibilitychange", ask);
+  }, [listens]);
   if (!data) return <Waiting error={error} />;
   if (!data.me) return <Welcome me={data} />;
   return (
@@ -45,6 +58,7 @@ function Inside() {
       <Route path="/lasare/:id" element={<PersonPage />} />
       <Route path="/folk" element={<EverybodyPage />} />
       <Route path="/fyra" element={<ChooseFour />} />
+      <Route path="/lyssna" element={<ListenPage />} />
       <Route path="/goodreads" element={<GoodreadsPage />} />
       <Route path="/spara" element={<KeepPage />} />
       <Route path="/sok" element={<SearchPage />} />

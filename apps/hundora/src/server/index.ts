@@ -1,14 +1,19 @@
 import fs from "node:fs";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
-import { createDemo, serveClient } from "@homelab/server-kit";
+import { createDemo, serveClient, startTicker } from "@homelab/server-kit";
 import { createApp } from "./app";
+import { createCatalogue } from "./catalogue";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
 import { openDemo } from "./demo";
+import { createListening } from "./listening";
 
 const config = loadConfig();
-const api = createApp(createDb(config.databasePath), config);
+const db = createDb(config.databasePath);
+const listening = createListening(db, config);
+const api = createApp(db, config, createCatalogue(), listening);
+startTicker(listening.syncAll, 10 * 60_000);
 
 const app = new Hono();
 // Demo routing goes first, so demo visitors never reach the real app or database.

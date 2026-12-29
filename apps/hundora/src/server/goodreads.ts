@@ -69,7 +69,7 @@ function dayOf(v: string, today: string): string | null {
 const isbnOf = (v: string) => { const n = v.replace(/[="\s-]/g, "").toUpperCase(); return /^(\d{9}[\dX]|\d{13})$/.test(n) ? n : null; };
 
 /** 91 is Sweden's, 0 and 1 the English-speaking countries'. */
-const languageOf = (isbns: string[]) => { const n = isbns[0]?.replace(/^978(?=\d{10}$)/, ""); return !n || n.startsWith("979") ? null : n.startsWith("91") ? "swe" : /^[01]/.test(n) ? "eng" : null; };
+export const languageOf = (isbns: string[]): FileBook["language"] => { const n = isbns[0]?.replace(/^978(?=\d{10}$)/, ""); return !n || n.startsWith("979") ? null : n.startsWith("91") ? "swe" : /^[01]/.test(n) ? "eng" : null; };
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: " ", "#39": "'", apos: "'" };
 /** A review comes with its line breaks and italics as HTML. Only the text is kept. */

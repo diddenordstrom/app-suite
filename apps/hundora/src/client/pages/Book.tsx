@@ -80,7 +80,9 @@ export const placeText = (pos: number, chapters: number | null) =>
   chapters ? t("book.chapterOf", { pos, total: chapters }) : t("book.percentOf", { pos });
 
 /** How far, and the one big button: done with the next chapter. */
-function Onwards({ page: { book }, mine }: { page: BookPage; mine: MyReading }) {
+const EarIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden className="shrink-0"><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><path d="M3 14h4v7H5a2 2 0 0 1-2-2zM21 14h-4v7h2a2 2 0 0 0 2-2z" /></svg>;
+
+function Onwards({ page: { book, heard }, mine }: { page: BookPage; mine: MyReading }) {
   const navigate = useNavigate();
   const { run, busy, error } = useAction();
   const [fixing, setFixing] = useState(false);
@@ -100,6 +102,7 @@ function Onwards({ page: { book }, mine }: { page: BookPage; mine: MyReading }) 
       {atEnd ? <Link to={`/bok/${book.id}/klar`} className="pill">{t("book.close")}</Link>
         : book.chapters ? <button type="button" className="pill" disabled={busy} onClick={done}>{next >= full ? t("book.lastDone") : t("book.doneWith", { n: next })}</button>
           : <button type="button" className="pill" onClick={() => setFixing(true)}>{t("book.setPercent")}</button>}
+      {heard && <Link to="/lyssna" className="flex min-h-11 items-center gap-2.5 text-[0.9375rem]"><EarIcon /><span>{t(heard.follow ? "abs.follows" : "abs.followsNot")} <b className="underline underline-offset-3">{t("abs.see")}</b></span></Link>}
       <Times mine={mine} />
       <ErrorLine>{error}</ErrorLine>
       <Dialog open={fixing} onClose={() => setFixing(false)} title={t("book.where")}>{fixing && <Where bookId={book.id} chapters={book.chapters} pos={mine.pos} onDone={() => setFixing(false)} />}</Dialog>

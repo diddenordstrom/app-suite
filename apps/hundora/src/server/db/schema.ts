@@ -45,7 +45,7 @@ export const books = sqliteTable("books", {
   author: text("author").notNull(),
   year: integer("year"),
   language: text("language"),
-  source: text("source", { enum: ["libris", "openlibrary", "manual", "wikidata", "goodreads"] }).notNull(),
+  source: text("source", { enum: ["libris", "openlibrary", "manual", "wikidata", "goodreads", "audiobookshelf"] }).notNull(),
   /** Open Library's work ("OL1265023W"), where more covers are found. */
   work: text("work"),
   /** Unknown until a reader fills it in; without it, positions are percent. */
@@ -270,3 +270,36 @@ export const goneFrom = sqliteTable("gone_from", {
   clubId: integer("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
   readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
 }, (t) => [primaryKey({ columns: [t.clubId, t.readerId] })]);
+
+/** A reader's own Audiobookshelf. The key is encrypted, and never sent back. */
+export const listening = sqliteTable("listening", {
+  readerId: integer("reader_id").primaryKey().references(() => readers.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  keyEnc: text("key_enc").notNull(),
+  /** Move the bookmark, put a new book on the night table, and ask what they thought when it is over. */
+  moves: integer("moves", { mode: "boolean" }).notNull().default(true),
+  shelves: integer("shelves", { mode: "boolean" }).notNull().default(true),
+  asks: integer("asks", { mode: "boolean" }).notNull().default(true),
+  checkedAt: integer("checked_at"),
+  error: text("error", { enum: ["key", "away"] }),
+  createdAt: integer("created_at").notNull(),
+});
+
+/** A book somebody has listened to there, as it was when they were last asked about. Only for the reader. */
+export const heard = sqliteTable("heard", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  /** The book's number on that server. */
+  itemId: text("item_id").notNull(),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  tracks: text("tracks", { mode: "json" }).$type<{ title: string; end: number }[]>().notNull(),
+  time: real("time").notNull(),
+  progress: real("progress").notNull(),
+  finished: integer("finished", { mode: "boolean" }).notNull(),
+  /** Tracks before chapter 1, when the reader has said how many. Null: worked out (place.ts). */
+  skip: integer("skip"),
+  /** Off when the reader has put the bookmark back themselves. */
+  follow: integer("follow", { mode: "boolean" }).notNull().default(true),
+  startedAt: integer("started_at"),
+  /** When that server last heard of it. */
+  at: integer("at").notNull(),
+}, (t) => [primaryKey({ columns: [t.readerId, t.itemId] }), index("heard_book").on(t.readerId, t.bookId)]);
