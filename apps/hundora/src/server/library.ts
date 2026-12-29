@@ -22,7 +22,7 @@ const EDITIONS_MAX = 10;
 const AT_ONCE = 6;
 
 export interface Library extends LibraryChoice { status: string | null; link: string | null }
-interface Row { sigel?: string; name?: string; alive?: boolean; url?: string | null; address?: { address_type?: string; city?: string | null }[]; ils?: { item_status_url?: string | null; opacsyntax_isbn?: string | null; catalogue_url?: string | null }[] }
+interface Row { sigel?: string; name?: string; alive?: boolean; url?: string | null; address?: { address_type?: string; city?: string | null }[]; ils?: { name?: string | null; item_status_url?: string | null; opacsyntax_isbn?: string | null; catalogue_url?: string | null }[] }
 
 /** An address for a phone to open: nothing but the web. */
 const webLink = (s: string | null | undefined) => { try { const u = new URL((s ?? "").trim()); return /^https?:$/.test(u.protocol) && !u.username && !u.password ? s!.trim() : null; } catch { return null; } };
@@ -32,12 +32,22 @@ function askable(s: string | null | undefined): string | null {
   return url && /%(ISBN|BIB_?ID)&?%/i.test(url) && !new URL(url).port ? url : null;
 }
 
+/**
+ * Links that are written in the database in a way that is known not to lead to the book, by the library's system. In
+ * quria `/search?isbn=` gives everything with the same title at best; its own search takes the number as any other word,
+ * and that was seen to open the right edition.
+ */
+const BETTER: Record<string, (link: URL) => string | null> = {
+  quria: (u) => (u.pathname === "/search" && u.searchParams.has("isbn") ? `${u.origin}/web/arena/search?p_p_state=normal&p_p_lifecycle=1&p_p_action=1&p_p_id=searchResult_WAR_arenaportlets&p_p_mode=view&search_query=%ISBN%` : null),
+};
+const byIsbn = (link: string) => /%ISBN%/i.test(link);
+
 export function fromLibraryDatabase(rows: Row[]): Library[] {
   return rows.flatMap((r) => {
     if (r.alive === false || !r.name?.trim() || !r.sigel || !/^[\p{L}\p{N}]{1,12}$/u.test(r.sigel)) return [];
     const first = <T>(of: (i: NonNullable<Row["ils"]>[number]) => T | null) => (r.ils ?? []).map(of).find((x) => x !== null) ?? null;
     const status = first((i) => askable(i.item_status_url));
-    const link = first((i) => webLink(i.opacsyntax_isbn)) ?? first((i) => webLink(i.catalogue_url)) ?? webLink(r.url);
+    const link = first((i) => { const l = webLink(i.opacsyntax_isbn); return l && byIsbn(l) ? BETTER[i.name?.toLowerCase() ?? ""]?.(new URL(l)) ?? l : null; }) ?? first((i) => webLink(i.catalogue_url)) ?? webLink(r.url);
     const city = r.address?.map((a) => a.city?.trim()).find(Boolean) ?? "";
     // Some write their town in capitals.
     const town = city === city.toUpperCase() ? city.charAt(0) + city.slice(1).toLowerCase() : city;
@@ -188,18 +198,24 @@ export function createLibraries(get: Fetch = fetch, outside: Outside = createOut
 
   async function look(library: Library, book: { title: string; author: string }): Promise<LibraryAnswer> {
     const about = { name: library.name, town: library.town, at: Date.now() };
-    const linkTo = (isbn: string | null) => (library.link && (!/%[A-Z_]+%/i.test(library.link) ? library.link : isbn ? library.link.replace(/%ISBN%/gi, isbn).replace(/%[A-Z_]+%/gi, "") : null));
+    /** To the edition, when the library's search takes a number. Otherwise to its front page, with the number to take along. */
+    const linkTo = (isbn: string | null) => {
+      const direct = !!library.link && !!isbn && byIsbn(library.link);
+      return { isbn, direct, link: direct ? library.link!.replace(/%ISBN%/gi, isbn).replace(/%[A-Z_]+%/gi, "") : library.link && (byIsbn(library.link) ? new URL(library.link).origin : library.link) };
+    };
     const editions = await keep(`editions ${library.id} ${bookKey(book.title, book.author)}`, DAY, async () => {
       const q = `${words(`${book.title} ${book.author}`).filter((w) => !/^(and|or|not)$/.test(w)).join(" ")} mat:bok bib:${library.id}`;
       return editionsOf(await (await inTurn(() => fetched(`https://libris.kb.se/xsearch?format=marcxml&n=50&query=${encodeURIComponent(q)}`, 10_000))).text(), book);
     }).catch((e: unknown) => { console.warn(`library: ${(e as Error).message}`); return null; });
-    if (!editions) return { ...about, link: linkTo(null), has: null, found: null };
+    if (!editions) return { ...about, ...linkTo(null), has: null, found: null };
     const rank = (e: Edition) => (e.kind === "book" ? 0 : 1);
     const first = [...editions].sort((a, b) => rank(a) - rank(b) || b.year - a.year);
-    const link = linkTo(first.find((e) => e.isbn)?.isbn ?? null);
-    if (!library.status || !editions.length) return { ...about, link, has: editions.length > 0, found: null };
+    if (!library.status || !editions.length) return { ...about, ...linkTo(first.find((e) => e.isbn)?.isbn ?? null), has: editions.length > 0, found: null };
     const asked = await Promise.all(first.slice(0, EDITIONS_MAX).map(async (edition) => ({ edition, copies: await copies(library.status!, edition) })));
-    return { ...about, link, has: true, found: putTogether(asked, first.length > EDITIONS_MAX) };
+    // To the novel before anything else, and to an edition that is in before one that is lent.
+    const last = ({ edition, copies: c }: (typeof asked)[number]) => (edition.kind === "book" ? 0 : 3) + (c?.some((x) => x.state === "in") ? 0 : c?.length ? 1 : 2);
+    const best = asked.filter((a) => a.edition.isbn).sort((x, y) => last(x) - last(y))[0];
+    return { ...about, ...linkTo(best?.edition.isbn ?? null), has: true, found: putTogether(asked, first.length > EDITIONS_MAX) };
   }
 
   /** The answer about a book, kept for a quarter of an hour, or for a few minutes when the library said nothing. */
@@ -237,7 +253,7 @@ export function demoLibraries(): Libraries {
       const l = all.find((x) => x.id === id);
       if (!l) return null;
       const answer = l.shows ? shelves[bookKey(book.title, "").slice(0, -1)] : undefined;
-      return { name: l.name, town: l.town, at: Date.now(), link: "https://example.com/bibliotek", has: l.shows ? !!answer : null, found: answer ?? null };
+      return { name: l.name, town: l.town, at: Date.now(), link: "https://example.com/bibliotek", isbn: null, direct: l.shows, has: l.shows ? !!answer : null, found: answer ?? null };
     },
   };
 }

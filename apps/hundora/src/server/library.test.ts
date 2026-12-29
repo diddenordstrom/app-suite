@@ -28,6 +28,16 @@ describe("the library database", () => {
   });
 });
 
+describe("the link", () => {
+  const link = (name: string, opacsyntax_isbn: string) => fromLibraryDatabase([{ sigel: "Lby", name: "Lindby", ils: [{ name, opacsyntax_isbn, catalogue_url: "https://lindby.example/" }] }])[0].link;
+  it("is put right where it is known to be wrong for a system, on the library's own host", () => {
+    expect(link("quria", "https://lindby.example/search?isbn=%ISBN%")).toBe("https://lindby.example/web/arena/search?p_p_state=normal&p_p_lifecycle=1&p_p_action=1&p_p_id=searchResult_WAR_arenaportlets&p_p_mode=view&search_query=%ISBN%");
+    for (const [name, url] of [["quria", "https://lindby.example/search?search_query=number_index%3A%ISBN%"], ["koha", "https://lindby.example/search?isbn=%ISBN%"]]) expect(link(name, url)).toBe(url);
+    // One that has no place for a number leads to the library, like none at all.
+    expect(link("quria", "https://lindby.example/search?isbn=")).toBe("https://lindby.example/");
+  });
+});
+
 describe("the editions", () => {
   const kinds = (...r: Made[]) => editionsOf(marc(...r), BOOK).map((e) => [e.id, e.kind, e.language]);
   it("tells the novel from other things with its title", () => {
@@ -87,6 +97,17 @@ describe("asking", () => {
       name: "Lindby stadsbibliotek", has: true, link: `https://lindby.example/sok?q=${A}`,
       found: { in: 2, out: 1, stored: 1, languages: [{ language: "swe", in: 1, out: 1 }, { language: "eng", in: 1, out: 0 }], versions: [{ kind: "easy", in: 3, pages: 90 }], more: false },
     });
+  });
+
+  it("links to an edition that is in, before one that is lent, and never to the easy one first", async () => {
+    const books = [{ id: "a", isbn: A, year: "2024" }, { id: "b", isbn: B, year: "1980" }, { id: "c", isbn: C, genre: "Lättläst" }];
+    const link = async (status: Record<string, string>, list: Made[] = books) => { const r = await lindby(list, status).libraries.ask("Lby", BOOK); return [r?.isbn, r?.direct, r?.link?.split("=")[1]]; };
+    const [there, lent] = [items(["Tillgänglig"]), items(["Utlånad"])];
+    expect(await link({ [A]: lent, [B]: there, [C]: there })).toEqual([B, true, B]);
+    expect(await link({ [A]: lent, [B]: lent, [C]: there })).toEqual([A, true, A]);
+    expect(await link({ [B]: lent, [C]: there })).toEqual([B, true, B]);
+    // No number to look for: the library's front page.
+    expect(await lindby([{ id: "a" }], {}).libraries.ask("Lby", BOOK)).toMatchObject({ isbn: null, direct: false, link: "https://lindby.example" });
   });
 
   it("counts a copy once, also when two editions answer for it", async () => {

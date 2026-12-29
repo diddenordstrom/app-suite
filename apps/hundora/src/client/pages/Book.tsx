@@ -45,7 +45,7 @@ export function BookScreen() {
         {data.critics && <Score tone="tone-apricot" title={t("reviews.critics")} average={data.critics} color="var(--tone-ink)" empty="light-dark(#e0b066, #6b4e22)" wide={!data.world} />}
         {data.world && <Score tone="tone-mist" title={t("reviews.world")} average={data.world} color="var(--tone-ink)" empty="var(--empty)" wide={!data.critics} />}
       </section>
-      <WhereIsIt bookId={book.id} loans={data.loans} />
+      <WhereIsIt bookId={book.id} title={book.title} loans={data.loans} />
       <Slips page={data} mayWrite={!!started} />
       {data.verdicts.some((v) => v.friend && v.by.id !== me.me!.id && v.stamps.length > 0) && <section className="tone-pink block-tone relative mt-8 flex flex-col gap-3 px-5 pt-6 pb-6.5">
         <Fold size={64} />

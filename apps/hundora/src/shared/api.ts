@@ -447,8 +447,11 @@ export interface LibraryAnswer {
   town: string;
   /** When it was asked. */
   at: number;
-  /** The library's own page for the book, or its search. */
+  /** The library's own page for the book when it is `direct`, else only the library's. */
   link: string | null;
+  direct: boolean;
+  /** An edition the library has, to look for there. */
+  isbn: string | null;
   /** Whether it has the book at all, says Libris; null when that isn't known. */
   has: boolean | null;
   /** Null when the library doesn't say. */

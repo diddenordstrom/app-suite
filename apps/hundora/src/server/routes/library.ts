@@ -41,7 +41,7 @@ export function libraryRoutes(db: Db, libraries: Libraries) {
     if (!l) return c.json(null);
     mayAsk(c);
     const answer = await libraries.ask(l.library, book).catch((e: unknown) => { console.warn(`library: ${(e as Error).message}`); return null; });
-    return c.json((answer ?? { name: l.name, town: l.town, at: Date.now(), link: null, has: null, found: null }) satisfies LibraryAnswer);
+    return c.json((answer ?? { name: l.name, town: l.town, at: Date.now(), link: null, direct: false, isbn: null, has: null, found: null }) satisfies LibraryAnswer);
   });
 
   return app;

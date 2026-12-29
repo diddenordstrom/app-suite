@@ -29,7 +29,7 @@ export function PickedPage() {
         <Back />
         <Link to={`/bok/${book.id}`} className="grid grid-cols-[104px_minmax(0,1fr)] items-end gap-4.5"><Cover book={book} className="w-26" /><span className="flex flex-col gap-1.75"><span>{t("ways.month", { month: monthName(month) })}</span><h1 lang="sv" className="display" style={{ fontSize: titleSize(book.title, 38) }}>{book.title}</h1></span></Link>
       </section>
-      <WhereIsIt bookId={book.id} loans={page?.loans ?? []} bare />
+      <WhereIsIt bookId={book.id} title={book.title} loans={page?.loans ?? []} bare />
       <section className="flex flex-col gap-3.5 px-5 pt-6.5">
         <h2 className="heading">{t("ways.how")}</h2>
         <div role="group" aria-label={t("ways.how")} className="grid grid-cols-2 gap-2.25">{WAYS.map((w) => <button key={w} type="button" aria-pressed={mine === w} disabled={busy} onClick={() => say(w)} className={cn("min-h-13 rounded-full border-2 font-bold", mine === w ? "border-orange bg-orange text-dark" : "border-current")}>{t(`ways.${w}` as MsgKey)}</button>)}</div>

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import type { BookBrief, Found, LoanCard, SearchResult } from "@/shared/api";
+import { isbnLike } from "@/shared/bookkey";
 import { api, useAction, useQuery } from "../api";
 import { t } from "../i18n";
 import { ErrorLine, Screen } from "../ui/kit";
@@ -71,7 +72,7 @@ export function BookSearch({ onPick, loans = false }: { onPick: (id: number) => 
         {waiting && <p>{t("search.wait")}</p>}
         <ErrorLine>{failed ?? error}</ErrorLine>
         {!waiting && result && <>
-          {empty && <p>{t("search.none")}</p>}
+          {empty && <p>{t(isbnLike(asked) ? "search.noIsbn" : "search.none")}</p>}
           {paper.map((l) => <OnPaper key={l.copyId} id={l.copyId} />)}
           {rest.length > 0 && <Hits title={t("search.here")}>{rest.map((b) => <li key={b.id}><button type="button" onClick={() => onPick(b.id)} className={ROW}><Cover book={b} className="w-14" /><Words {...b} note={nowhere} /></button></li>)}</Hits>}
           {result.found.length > 0 && <Hits title={t("search.found")}>{result.found.map((f) => (
@@ -79,7 +80,7 @@ export function BookSearch({ onPick, loans = false }: { onPick: (id: number) => 
           {result.partial && <p className="text-muted-foreground">{t("search.partial")}</p>}
         </>}
       </div>
-      {byHand ? <ByHand title={asked} busy={busy} onAdd={add} /> : <button type="button" className="quiet self-center" onClick={() => setByHand(true)}>{t("search.byHand")}</button>}
+      {byHand ? <ByHand title={isbnLike(asked) ? "" : asked} busy={busy} onAdd={add} /> : <button type="button" className="quiet self-center" onClick={() => setByHand(true)}>{t("search.byHand")}</button>}
     </>
   );
 }

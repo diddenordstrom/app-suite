@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@homelab/ui";
 import type { LibraryAnswer, LibraryChoice, LibraryFound, LoanCard, OtherVersion } from "@/shared/api";
-import { useQuery } from "../api";
+import { useAction, useQuery } from "../api";
 import { useMe } from "../me";
 import { inWords, locale, list, t, tn, upper, type MsgKey } from "../i18n";
 import { ErrorLine } from "./kit";
@@ -15,7 +15,7 @@ export function useLibraryAnswer(bookId: number, chosen: boolean) {
   const { data, error } = useQuery<LibraryAnswer | null>(chosen ? `/books/${bookId}/library` : null);
   return data ?? (error ? SILENT : data);
 }
-const SILENT: LibraryAnswer = { name: "", town: "", at: 0, link: null, has: null, found: null };
+const SILENT: LibraryAnswer = { name: "", town: "", at: 0, link: null, direct: false, isbn: null, has: null, found: null };
 
 const Books = () => <svg width="36" height="36" viewBox="0 0 30 30" aria-hidden><path d="M3 4h7v22H3zM12 4h6v22h-6z" fill="currentColor" /><path d="m19.5 6 5.6-1.4L30 24.6l-5.6 1.4z" fill="currentColor" /></svg>;
 const Away = () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden className="ml-2 shrink-0"><path d="M8 5h11v11M19 5 5 19" /></svg>;
@@ -44,18 +44,29 @@ function Shelves({ found }: { found: LibraryFound }) {
 }
 
 /** What the library says, with the way there. Everything about loans happens at the library. */
-export function LibraryCard({ answer, className }: { answer: LibraryAnswer; className?: string }) {
-  const { found, link } = answer;
+export function LibraryCard({ answer, title }: { answer: LibraryAnswer; title: string }) {
+  const { found, link, direct, isbn } = answer;
   const [open, setOpen] = useState(false);
   const some = !!found?.in;
   const shelves = !!found && found.in + found.stays > 0;
   return (
-    <article className={cn("block-tone flex flex-col gap-3 px-4.5 pt-4", shelves ? "pb-2" : "pb-4.5", some ? "tone-mint" : "tone-mist", className)}>
+    <article className={cn("block-tone flex flex-col gap-3 px-4.5 pt-4", shelves ? "pb-2" : "pb-4.5", some ? "tone-mint" : "tone-mist")}>
       <div className="flex items-center gap-3.25"><span className="flex w-11 shrink-0 justify-center"><Books /></span><div className="leading-tight"><b className="text-[1.4375rem] leading-tight tracking-[-0.03em]">{headline(answer)}</b><p>{answer.name}</p></div></div>
       {found && !shelves && found.languages.length > 1 && <Shelves found={found} />}
-      {link && <a href={link} target="_blank" rel="noreferrer noopener" className="pill">{t(some ? "lib.reserve" : found?.out ? "lib.queue" : "lib.look")}<Away /><span className="sr-only">, {t("reviews.newTab")}</span></a>}
+      {link && <a href={link} target="_blank" rel="noreferrer noopener" className="pill">{t(!direct ? "lib.site" : some ? "lib.reserve" : found?.out ? "lib.queue" : "lib.look")}<Away /><span className="sr-only">, {t("reviews.newTab")}</span></a>}
+      {link && !direct && answer.has !== false && <TakeAlong text={isbn ?? title} isbn={!!isbn} />}
       {shelves && <div>{open && <Shelves found={found} />}<button type="button" aria-expanded={open} className="quiet" onClick={() => setOpen(!open)}>{t(open ? "lib.hideShelves" : "lib.shelves")}</button></div>}
     </article>
+  );
+}
+
+/** What to look for, when the library's page can't be opened at the book. */
+function TakeAlong({ text, isbn }: { text: string; isbn: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const { run } = useAction();
+  return (
+    <p className="flex flex-wrap items-center gap-x-3"><span>{t("lib.lookFor")} <b className="select-all">{isbn ? `ISBN ${text}` : text}</b></span>
+      <button type="button" className="quiet" onClick={() => void run(async () => { await navigator.clipboard.writeText(text); setCopied(true); })}>{t(copied ? "common.copied" : "common.copy")}</button></p>
   );
 }
 
@@ -96,7 +107,7 @@ function InClub({ card }: { card: LoanCard }) {
 }
 
 /** Everything about where a book is. Nothing at all for somebody with neither a library nor a club that lends. */
-export function WhereIsIt({ bookId, loans, bare }: { bookId: number; loans: LoanCard[]; /** Without the heading, and what one doesn't have. */ bare?: boolean }) {
+export function WhereIsIt({ bookId, title, loans, bare }: { bookId: number; title: string; loans: LoanCard[]; /** Without the heading, and what one doesn't have. */ bare?: boolean }) {
   const mine = useMyLibrary();
   const answer = useLibraryAnswer(bookId, !!mine);
   const clubs = useMe().data!.clubs.length > 0;
@@ -106,7 +117,7 @@ export function WhereIsIt({ bookId, loans, bare }: { bookId: number; loans: Loan
     <section className={cn("flex flex-col gap-3.5 px-5", bare ? "pt-5" : "pt-8")}>
       {!bare && <h2 className="heading">{t("lib.where")}</h2>}
       {loans.map((l) => <InClub key={l.id} card={l} />)}
-      {mine && (answer ? <LibraryCard answer={answer} /> : <p role="status" className="tone-mist block-tone flex items-center gap-3.25 px-4.5 py-4"><span className="flex w-11 shrink-0 justify-center"><Books /></span>{t("lib.asking")}</p>)}
+      {mine && (answer ? <LibraryCard answer={answer} title={title} /> : <p role="status" className="tone-mist block-tone flex items-center gap-3.25 px-4.5 py-4"><span className="flex w-11 shrink-0 justify-center"><Books /></span>{t("lib.asking")}</p>)}
       {!bare && !loans.length && clubs && <><p>{t("loan.nowhere")}.</p><Link to={`/hos-mig/ny?bok=${bookId}`} className="pill pill-line">{t("lib.haveHere")}</Link></>}
       {answer?.found?.versions.map((v) => <Version key={v.kind} v={v} too={main} />)}
       {answer?.found && <p className="text-[0.9375rem] text-muted-foreground">{checked(answer.at)}</p>}
