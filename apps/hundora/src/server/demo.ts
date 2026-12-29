@@ -5,7 +5,7 @@ import { createApp } from "./app";
 import { newInviteCode } from "./clubs";
 import type { Config } from "./config";
 import { createDb, type Db } from "./db";
-import { attendance, books, clubGoals, clubs, copies, copyClubs, copyHolders, copyQueue, favourites, goalClubs, goals, hearts, listBooks, lists, meetings, memberships, ownStamps, pastReadings, picks, pickWays, progress, readerLibraries, readings, reviews, series, seriesParts, sessions, slips, users } from "./db/schema";
+import { attendance, books, clubGoals, clubs, copies, dayGoals, dayGoalSteps, copyClubs, copyHolders, copyQueue, favourites, goalClubs, goals, hearts, listBooks, lists, meetings, memberships, ownStamps, pastReadings, picks, pickWays, progress, readerLibraries, readings, reviews, series, seriesParts, sessions, sittings, slips, users } from "./db/schema";
 import { addMonths } from "./turns";
 import { createReader, today } from "./viewer";
 
@@ -99,6 +99,14 @@ export function seedHundoraDemo(db: Db, userId: number) {
       [book("Källaren under oss", "Ida Berg", 2025, 40), 2, "När grannen är borta och huset är lugnt igen hittar vaktmästaren en trappa till."],
       [book("Alla har flyttat", "Ida Berg", 2026, 44), 3, "Bara ett namn är kvar på tavlan i porten, och det är ditt."]] as const)
       .forEach(([bookId, num, blurb]) => { db.insert(seriesParts).values({ seriesId: huset, bookId, num }).run(); db.update(books).set({ blurb }).where(eq(books.id, bookId)).run(); });
+
+    // Half an hour a day, with some days when it was less.
+    db.insert(dayGoals).values({ readerId: me, minutes: 30, days: [0, 1, 2, 3, 4, 5, 6] }).run();
+    db.insert(dayGoalSteps).values({ readerId: me, day: day(13), minutes: 30 }).run();
+    ([[1, 34], [2, 12], [3, 31], [4, 45], [5, 30], [6, 8], [7, 38], [8, 52], [10, 33], [11, 15], [12, 41], [13, 30]] as const).forEach(([ago, minutes]) => {
+      const startedAt = Date.parse(`${day(ago)}T19:00:00Z`);
+      db.insert(sittings).values({ readerId: me, bookId: granne, day: day(ago), startedAt, seconds: minutes * 60, endedAt: startedAt + minutes * 60_000 }).run();
+    });
 
     const year = Number(today().slice(0, 4));
     db.insert(goals).values([{ readerId: me, year, target: 12 }, { readerId: ebba, year, target: 20 }, { readerId: samira, year, target: 6 }]).run();

@@ -21,6 +21,13 @@
   --color-card-line: var(--card-line);
   --color-stamp-red: var(--stamp-red);
   --color-stamp-green: var(--stamp-green);
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-line: var(--paper-line);
+  --color-paper-strong: var(--paper-strong);
+  --color-reading-end: var(--reading-end);
+  --color-big-green: var(--big-green);
+  --color-big-pink: var(--big-pink);
   --color-bar: var(--bar);
   --color-empty: var(--empty);
   --color-shelf: var(--shelf);

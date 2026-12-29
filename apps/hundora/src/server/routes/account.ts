@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm";
 import { clientIp, createRateLimiter } from "@homelab/server-kit";
 import type { Config } from "../config";
 import type { Db } from "../db";
-import { books, clubs, goals, listBooks, lists, picks, pickWays, readerLibraries, readers, readings, reviews, slips, users } from "../db/schema";
+import { books, clubs, goals, listBooks, lists, picks, pickWays, readerLibraries, readers, readings, reviews, sittings, slips, users } from "../db/schema";
+import { goalOf } from "../today";
 import { addMember, clubsOf, queueOf, removeMember } from "../clubs";
 import { fourOf } from "../four";
 import { maySeeSlip, reached } from "../hold";
@@ -73,6 +74,8 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
         earlier: earlier(db, r.id, b.id).map((p) => ({ status: p.status, started: p.startedOn, ended: p.endedOn, rating: p.rating === null ? null : p.rating / 2 })),
         slips: own.filter((s) => s.bookId === b.id).map((s) => ({ position: s.pos, written: new Date(s.createdAt).toISOString(), folded: s.folded, text: maySeeSlip(s, r.id, reached(x)) ? s.text : null })),
       })),
+      dayGoal: goalOf(db, r.id),
+      timed: db.select({ day: sittings.day, title: books.title, seconds: sittings.seconds }).from(sittings).leftJoin(books, eq(books.id, sittings.bookId)).where(eq(sittings.readerId, r.id)).orderBy(sittings.startedAt).all().map((s) => ({ day: s.day, title: s.title, minutes: Math.round(s.seconds / 60) })),
       ownStamps: drawerFor(db, r.id).mine.map((s) => s.text),
       four: (fourOf(db, [r.id]).get(r.id) ?? []).map((b) => ({ title: b.title, author: b.author })),
       // The address and what was set, never the key.

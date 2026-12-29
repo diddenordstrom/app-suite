@@ -2,7 +2,8 @@
 import { Hono } from "hono";
 import { and, desc, eq, gt, inArray, isNotNull, ne, or } from "drizzle-orm";
 import type { Db } from "../db";
-import { pastReadings, readers, readings, slips } from "../db/schema";
+import { books, pastReadings, readers, readings, slips } from "../db/schema";
+import { onPage } from "../reading";
 import { clubsOf, nextToChoose } from "../clubs";
 import { fourToday } from "../four";
 import { heartsFor } from "../hearts";
@@ -112,7 +113,7 @@ export function feedRoutes(db: Db, listening: ListeningService) {
       picks: heads.sort((a, b) => Number(b.pick?.month === month) - Number(a.pick?.month === month)),
       night: night.map(([id, n]) => ({ book: by.get(id)!, readers: n })),
       nightPeople: new Set(open.map((r) => r.readerId)).size,
-      mine: own.map((r) => ({ book: by.get(r.bookId)!, pos: r.pos })),
+      mine: own.map((r) => ({ book: by.get(r.bookId)!, pos: r.pos, onPage: onPage(r, db.select().from(books).where(eq(books.id, r.bookId)).get()!) })),
       popular: popular.map(([id, n]) => {
         const rated = recent.filter((r) => r.bookId === id && r.rating !== null);
         return { book: by.get(id)!, rating: rated.length ? average(rated).rating : null, readers: n };

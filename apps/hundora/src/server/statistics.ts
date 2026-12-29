@@ -5,6 +5,7 @@ import { noCatalogue, type Catalogue } from "./catalogue";
 import type { Db } from "./db";
 import { books, pastReadings, progress, readings } from "./db/schema";
 import { countBooks, timesOf } from "./diary";
+import { habitOf } from "./today";
 import { today } from "./viewer";
 import { briefs } from "./views";
 import type { BookBrief, Period, SetStamp, Statistics } from "../shared/api";
@@ -83,7 +84,7 @@ export function statisticsOf(db: Db, readerId: number): Statistics {
   const booksIn = (from: string) => new Set(times.filter((x) => x.endedOn?.startsWith(from)).map((x) => x.bookId)).size;
   const firstYear = Math.max(counted.year - 7, Math.min(counted.year, ...times.flatMap((x) => (x.endedOn ? [Number(x.endedOn.slice(0, 4))] : []))));
   return {
-    ...counted, months: Array.from({ length: 12 }, (_, i) => booksIn(`${counted.year}-${String(i + 1).padStart(2, "0")}`)),
+    ...counted, habit: habitOf(db, readerId), months: Array.from({ length: 12 }, (_, i) => booksIn(`${counted.year}-${String(i + 1).padStart(2, "0")}`)),
     years: Array.from({ length: counted.year - firstYear + 1 }, (_, i) => ({ year: firstYear + i, count: booksIn(`${firstYear + i}-`) })),
     now: period(counted.year), always: period(null),
   };

@@ -7,7 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { createCipher, createOutside, localNow, OutsideError, type Outside } from "@homelab/server-kit";
 import type { Config } from "./config";
 import type { Db } from "./db";
-import { books, heard, listening } from "./db/schema";
+import { books, heard, listened, listening } from "./db/schema";
 import { languageOf, type FileBook } from "./goodreads";
 import { sortOut } from "./import";
 import { guessChapters, guessSkip, placeIn, tracksDone, type Track } from "./place";
@@ -21,6 +21,7 @@ type Row = typeof heard.$inferSelect;
 type Switches = Pick<Connection, "moves" | "shelves" | "asks">;
 
 interface AbsProgress { libraryItemId?: string | null; mediaItemType?: string; episodeId?: string | null; duration?: number; progress?: number; currentTime?: number; ebookProgress?: number | null; isFinished?: boolean; hideFromContinueListening?: boolean; lastUpdate?: number; startedAt?: number; finishedAt?: number | null }
+interface AbsSession { id?: string; libraryItemId?: string | null; mediaType?: string; timeListening?: number; startedAt?: number; updatedAt?: number }
 interface AbsItem { id?: string; mediaType?: string; media?: { duration?: number; chapters?: { title?: string; end?: number }[]; metadata?: { title?: string | null; authorName?: string | null; authors?: { name?: string }[]; publishedYear?: string | null; isbn?: string | null } } }
 
 /** What went wrong, as the reader is told: the address, the key, no answer, or a server on the inside of this one's network. */
@@ -88,8 +89,33 @@ export function createListening(db: Db, config: Pick<Config, "sessionSecret" | "
     if (row.finished && !on.asks) { finish(db, row.readerId, book); }
   }
 
+  /** Asked for once after a start, and then when something has been listened to. */
+  const timed = new Set<number>();
+  /** How long each time was, for the day's goal. The newest first, ten at a time, until one that is known as it is. */
+  async function clock(c: Connection, key: string) {
+    const rows: (typeof listened.$inferInsert)[] = [];
+    let known = false;
+    for (let page = 0; page < 100 && !known; page++) {
+      const { sessions } = await ask<{ sessions?: AbsSession[] }>(c.url, key, `/api/me/listening-sessions?itemsPerPage=10&page=${page}`);
+      if (!Array.isArray(sessions)) return;
+      const books = new Map(rowsOf(c.readerId).map((r) => [r.itemId, r.bookId]));
+      for (const s of sessions) {
+        const [start, end, seconds] = [s.startedAt, s.updatedAt, Math.floor(Number(s.timeListening))];
+        if (typeof s.id !== "string" || s.id.length > 80 || s.mediaType !== "book" || !start || !end || !(seconds > 0 && seconds < 86_400)) continue;
+        const old = db.select().from(listened).where(and(eq(listened.readerId, c.readerId), eq(listened.sessionId, s.id))).get();
+        if (old?.updatedAt === end) { known = true; break; }
+        rows.push({ readerId: c.readerId, sessionId: s.id, bookId: books.get(s.libraryItemId ?? "") ?? null, day: dayOf(start)!, startedAt: start, updatedAt: end, seconds });
+      }
+      if (sessions.length < 10) break;
+    }
+    // All of it or nothing, or what is older than a broken-off question would never be asked for.
+    if (connectionOf(c.readerId)?.keyEnc !== c.keyEnc) return;
+    db.transaction((tx) => { for (const row of rows) tx.insert(listened).values(row).onConflictDoUpdate({ target: [listened.readerId, listened.sessionId], set: row }).run(); });
+  }
+
   async function look(c: Connection) {
     const key = cipher.decrypt(c.keyEnc);
+    let news = !timed.has(c.readerId);
     const known = new Map(rowsOf(c.readerId).map((r) => [r.itemId, r]));
     for (const p of await progressOf(c.url, key)) {
       const at = p.lastUpdate ?? 0;
@@ -98,6 +124,7 @@ export function createListening(db: Db, config: Pick<Config, "sessionSecret" | "
       if (old?.at === at || (!part && !p.currentTime && !p.isFinished)) continue;
       // What was over before Hundöra was told is history: the reader may bring it along by itself.
       if (!old && (p.isFinished ? (p.finishedAt ?? at) <= c.createdAt : p.hideFromContinueListening || at < Date.now() - STALE)) continue;
+      news = true;
       let base: Pick<Row, "bookId" | "tracks">;
       if (old) base = old; else {
         const item = await ask<AbsItem>(c.url, key, `/api/items/${p.libraryItemId}?expanded=1`).catch((e: unknown) => { if (e instanceof ListeningError && (e.why === "address" || e.why === "key")) return null; throw e; });
@@ -114,6 +141,8 @@ export function createListening(db: Db, config: Pick<Config, "sessionSecret" | "
       const row = db.insert(heard).values({ readerId: c.readerId, itemId: p.libraryItemId, ...values }).onConflictDoUpdate({ target: [heard.readerId, heard.itemId], set: values }).returning().get();
       follow(row, connectionOf(c.readerId)!);
     }
+    // A server that is too old to tell how long is no worse for the bookmark.
+    if (news) await clock(c, key).then(() => { timed.add(c.readerId); }, (e: unknown) => { if (!(e instanceof ListeningError) || e.why === "key") throw e; });
   }
 
   /** Asks the reader's server. What went wrong is kept with the connection; a key that is refused isn't tried again. */
@@ -143,8 +172,10 @@ export function createListening(db: Db, config: Pick<Config, "sessionSecret" | "
     await sync(readerId);
   }
   function disconnect(readerId: number) {
+    timed.delete(readerId);
     db.transaction((tx) => {
       tx.delete(heard).where(eq(heard.readerId, readerId)).run();
+      tx.delete(listened).where(eq(listened.readerId, readerId)).run();
       tx.delete(listening).where(eq(listening.readerId, readerId)).run();
     });
   }

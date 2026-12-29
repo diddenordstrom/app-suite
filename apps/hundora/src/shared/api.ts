@@ -61,6 +61,9 @@ export interface MyReading {
   note: string | null;
   /** Pages in the edition the reader has, when they have said so. */
   pages: number | null;
+  /** The page with the dog-ear, when the book is followed by its pages. */
+  page: number | null;
+  byPage: boolean;
   /** It has been finished before this time. */
   again: boolean;
   /** Those times, the latest first, with what the rating was. Only ever sent to the reader. */
@@ -214,7 +217,9 @@ export interface Ending {
   /** The part that comes after, unless it is already being read or has been put down. */
   next: (InSeries & { book: BookBrief; wanted: boolean }) | null;
 }
-export interface ShelfBook { book: BookBrief; status: Status; pos: number; rating: number | null; line: string | null; endedOn: string | null }
+/** `page` of `pages`, when that is how the reader follows it. */
+export interface OnPage { page: number; pages: number }
+export interface ShelfBook { onPage: OnPage | null; book: BookBrief; status: Status; pos: number; rating: number | null; line: string | null; endedOn: string | null }
 
 export const SLIP_MAX = 90;
 export const LINE_MAX = 120;
@@ -257,7 +262,7 @@ export interface Home {
   night: { book: BookBrief; readers: number }[];
   nightPeople: number;
   /** The reader's own open books, last touched first. */
-  mine: { book: BookBrief; pos: number }[];
+  mine: { book: BookBrief; pos: number; onPage: OnPage | null }[];
   popular: { book: BookBrief; rating: number | null; readers: number }[];
   verdicts: (Verdict & { book: BookBrief })[];
   /** What the reader is listening to, the latest first. */
@@ -344,6 +349,53 @@ export const CLUB_GOAL_MAX = 5000;
 export interface Counted { year: number; thisYear: number; total: number }
 /** What is on one's own page. Only ever sent to the reader. */
 export interface Numbers extends Counted { times: number; want: number; lists: number; hearts: number }
+export const DAY_GOAL_MAX = 600;
+export interface DayGoal { minutes: number; days: number[]; listens: boolean }
+/** A day in the calendar: the goal was reached, something was read, a day off, or nothing. */
+export type DayMark = "met" | "read" | "off" | "none";
+/** Where somebody is in a book, in each way there is to say it. */
+export interface Place { book: BookBrief; pos: number; page: number | null; pages: number | null; byPage: boolean }
+/** Today's reading. Only ever sent to the reader. */
+export interface Today {
+  /** The server's clock, as a phone's may be wrong. */
+  now: number;
+  goal: DayGoal | null;
+  /** Read today, without what is open. */
+  seconds: number;
+  /** The clock that is running, or paused. `long`: it has run for so many hours that it was probably forgotten. */
+  open: { id: number; place: Place | null; seconds: number; since: number | null; startedAt: number; long: boolean } | null;
+  streak: number;
+  /** The last seven days, today last. */
+  week: { day: string; mark: DayMark }[];
+  /** The books that are being read, the last one first. */
+  reading: Place[];
+  /** What has just been ended, to be taken back. */
+  last: { id: number; place: Place | null } | null;
+}
+/** Every time in a day, to be put right afterwards. Only ever sent to the reader. */
+export interface ReadDay {
+  day: string;
+  /** The clock's and what was written by hand. What is open isn't here. */
+  times: { id: number; bookId: number | null; title: string | null; minutes: number }[];
+  /** From Audiobookshelf, and changed there. */
+  heard: { title: string | null; minutes: number }[];
+  /** What it could have been: what is being read first. */
+  books: { id: number; title: string }[];
+}
+/** For the statistics: days, weeks and books by how long. */
+export interface Habit {
+  goal: DayGoal | null;
+  streak: number;
+  longest: { days: number; until: string };
+  /** This month up to today. */
+  month: { day: string; mark: DayMark; minutes: number }[];
+  /** The last eight weeks, this one last. */
+  weeks: { week: number; minutes: number }[];
+  books: { book: BookBrief; minutes: number }[];
+  /** Pages an hour, from the times that ended with a dog-ear. */
+  pace: number | null;
+}
+
 export const PAGES_MAX = 9999;
 /** What a reader's own logging adds up to, for a year or for always. A part is null when there is nothing to count. */
 export interface Period {
@@ -368,7 +420,7 @@ export interface Period {
   again: { book: BookBrief; times: number }[];
 }
 /** Only ever sent to the reader. */
-export interface Statistics extends Counted { months: number[]; years: { year: number; count: number }[]; now: Period; always: Period }
+export interface Statistics extends Counted { habit: Habit | null; months: number[]; years: { year: number; count: number }[]; now: Period; always: Period }
 /** Every time a book was finished, the latest first. `endedOn` is null when nobody knows the day. Only ever sent to the reader. */
 export interface Diary extends Counted { times: { book: BookBrief; nth: number; endedOn: string | null; rating: number | null }[] }
 /** A line of one's own that somebody likes. */
