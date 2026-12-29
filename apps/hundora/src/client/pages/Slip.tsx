@@ -1,15 +1,19 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { cn } from "@homelab/ui";
 import { SLIP_MAX, type BookPage, type Slip } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
 import { list, nameIn, nameOf, t } from "../i18n";
 import { CloseIcon, ErrorLine, faceColor, Moment, Waiting } from "../ui/kit";
-import { useDrag } from "../ui/drag";
+import { heldAt, heldStyle, useDrag, type Held } from "../ui/drag";
 import { useMe } from "../me";
 import { shouldAskToKeep, type KeepState } from "./Keep";
 
 const CHIPS = ["slip.chip.lost", "slip.chip.hooked", "slip.chip.scared", "slip.chip.wrong", "slip.chip.suspect"] as const;
+/** The slip on the page: its share of the book's width, and how it is turned. */
+const WIDE = 0.38;
+const LEANS = -3;
+const CARD = -1.5;
 const SPRING = "transform 350ms cubic-bezier(0.3, 1.35, 0.5, 1)";
 
 /** "Vad tror du nu?": the open book, and a slip to lay on its page. */
@@ -30,7 +34,8 @@ function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; mid
   const { book, mine } = page;
   const navigate = useNavigate();
   const [text, setText] = useState("");
-  const [laid, setLaid] = useState<Slip | null>(null);
+  /** `id` is null while it is on its way to the server: it lies there from the moment one lets go. */
+  const [laid, setLaid] = useState<{ id: number | null; folded: boolean } | null>(null);
   const [spot, setSpot] = useState({ x: 56, y: 30 });
   const [over, setOver] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -40,19 +45,58 @@ function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; mid
   const has = text.trim().length > 0;
   const back = `/bok/${book.id}`;
 
-  const lay = (x?: number, y?: number) => {
+  /** Lets the slip lie where its corner is, but on the page, and not on somebody else's. */
+  const put = (left: number, top: number) => {
     const r = pageRef.current!.getBoundingClientRect();
     const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-    if (x !== undefined && y !== undefined) setSpot({ x: clamp(((x - r.left - 66) / r.width) * 100, 52, 59), y: clamp(((y - r.top - 20) / r.height) * 100, 9, 48) });
-    void run(async () => { setLaid(await api<Slip>("POST", `/books/${book.id}/slips`, { text: text.trim(), pos })); void refresh(); });
+    setSpot({ x: clamp(((left - r.left) / r.width) * 100, here.length ? 50 : 4, 61), y: clamp(((top - r.top) / r.height) * 100, 8, 54) });
+  };
+  const lay = () => {
+    if (busy) return;
+    setLaid({ id: null, folded: false });
+    void run(async () => { setLaid(await api<Slip>("POST", `/books/${book.id}/slips`, { text: text.trim(), pos })); void refresh(); }).then((ok) => { if (!ok) setLaid(null); });
   };
   const onPage = (x: number, y: number) => {
     const r = pageRef.current!.getBoundingClientRect();
     return x > r.left - 10 && x < r.right + 10 && y > r.top - 20 && y < r.bottom + 6;
   };
-  const drag = useDrag(({ x, y }) => { setOver(false); if (!has || busy || !onPage(x, y)) return false; lay(x, y); return true; }, ({ x, y }) => setOver(has && onPage(x, y)));
+  const card = useRef<HTMLDivElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
+  const [held, setHeld] = useState<Held | null>(null);
+  const drag = useDrag(({ x, y }) => {
+    setOver(false);
+    if (!has || busy || !onPage(x, y)) return false;
+    const wide = pageRef.current!.clientWidth * WIDE;
+    const share = wide / card.current!.offsetWidth;
+    put(x - (held?.originX ?? 0) * share, y - (held?.originY ?? 0) * share);
+    lay();
+    return true;
+  }, ({ x, y }) => setOver(has && onPage(x, y)));
+  const small = drag.dragging ? Math.max(0.4, 1 - Math.max(0, -drag.dy) / 260) : 1;
+  // Once laid it can be moved, or pulled off the page again.
+  const [lifted, setLifted] = useState<Held | null>(null);
+  const lift = useDrag(({ x, y, dx, dy }) => {
+    if (busy || Math.hypot(dx, dy) < 6) return false;
+    if (!onPage(x, y)) { takeBack(); return true; }
+    const r = pageRef.current!.getBoundingClientRect();
+    put(r.left + (spot.x / 100) * r.width + dx, r.top + (spot.y / 100) * r.height + dy);
+    return true;
+  });
+  const lying = {
+    ref: paper, ...lift.handlers,
+    onPointerDown: (e: PointerEvent<HTMLElement>) => { setLifted(heldAt(paper.current!, e.clientX, e.clientY, LEANS)); lift.handlers.onPointerDown(e); },
+    className: cn("absolute z-10 w-[38%] touch-none select-none", lift.dragging ? "cursor-grabbing" : "cursor-grab"),
+    style: { left: `${spot.x}%`, top: `${spot.y}%`, ...heldStyle(lifted, lift.dx, lift.dy, LEANS) },
+  };
   const fold = (folded: boolean) => void run(async () => { await api("PATCH", `/slips/${laid!.id}`, { folded }); setLaid({ ...laid!, folded }); void refresh(); });
-  const takeBack = () => void run(async () => { await api("DELETE", `/slips/${laid!.id}`); setLaid(null); void refresh(); });
+  function takeBack() {
+    const was = laid;
+    if (!was?.id || busy) return;
+    setLaid(null);
+    setHeld(null);
+    setLifted(null);
+    void run(async () => { await api("DELETE", `/slips/${was.id}`); void refresh(); }).then((ok) => { if (!ok) setLaid(was); });
+  }
 
   const place = t(book.chapters ? "slip.chapter" : "slip.percent", { n: pos });
   const names = list([...new Set(here.map((s) => nameIn(s.by)))]);
@@ -67,13 +111,13 @@ function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; mid
           ? <div key={s.id} className="absolute left-[5%] w-[41%] px-2.5 py-2" style={{ top: `${9 + i * 37}%`, background: faceColor(s.by), transform: `rotate(${i ? 2 : -3}deg)` }}><p className={cn("line-clamp-4 leading-[1.13] font-medium", s.text!.length > 40 ? "text-[0.75rem]" : "text-[0.9375rem]")}>{s.text}</p><b className="text-[0.8125rem]">{nameOf(s.by)}</b></div>
           : <div key={s.id} role="img" aria-label={t("slip.from", { name: nameIn(s.by) })} className="absolute left-[7%] flex h-[29%] w-[36%] items-center justify-center text-[1.375rem] font-bold" style={{ top: `${15 + i * 35}%`, background: faceColor(s.by), transform: `rotate(${i ? 2 : -3}deg)` }}>{s.by.gone ? "–" : s.by.name[0].toUpperCase()}</div>)}
         {!laid && <div aria-hidden className={cn("absolute top-[29%] left-[55%] flex h-[40%] w-[37%] items-center justify-center border-2 border-dashed border-[#8a6a58] p-2 text-center text-[0.9375rem] leading-[1.15] text-cream-ink", over && "bg-mint")}>{t("slip.here")}</div>}
-        {laid && !laid.folded && <div className="absolute min-h-[38%] w-[38%] -rotate-3 bg-pink px-2.5 py-2" style={{ left: `${spot.x}%`, top: `${spot.y}%` }}><p className="text-[1.0625rem] leading-[1.1] font-bold tracking-[-0.02em] [overflow-wrap:anywhere]" style={{ fontSize: text.length > 45 ? "0.8125rem" : undefined }}>{text}</p></div>}
-        {laid?.folded && <svg viewBox="0 0 132 60" role="img" aria-label={t("slip.folded")} className="absolute w-[38%] -rotate-3" style={{ left: `${spot.x}%`, top: `${spot.y}%` }}><path d="M0 0h132v60H0z" fill="var(--hot)" /><path d="M0 0h132v24L66 44 0 24z" fill="var(--pink)" /></svg>}
+        {laid && !laid.folded && <div {...lying}><div className="min-h-[5.7rem] bg-pink px-2.5 py-2"><p className="text-[1.0625rem] leading-[1.1] font-bold tracking-[-0.02em] [overflow-wrap:anywhere]" style={{ fontSize: text.length > 45 ? "0.8125rem" : undefined }}>{text}</p></div></div>}
+        {laid?.folded && <div {...lying}><svg viewBox="0 0 132 60" role="img" aria-label={t("slip.folded")} className="block w-full"><path d="M0 0h132v60H0z" fill="var(--hot)" /><path d="M0 0h132v24L66 44 0 24z" fill="var(--pink)" /></svg></div>}
       </div>
       {!laid ? <>
         <div className="flex flex-1 flex-col gap-4 pt-1">
-          <div className="relative z-10 bg-pink text-dark [--ring:var(--dark)]" style={{ transform: `translate(${drag.dx}px, ${drag.dy}px) rotate(${drag.dragging ? -5 : -1.5}deg) scale(${drag.dragging ? Math.max(0.4, 1 - Math.max(0, -drag.dy) / 260) : 1})`, transition: drag.dragging ? "none" : SPRING }}>
-            <button type="button" tabIndex={-1} aria-label={t("slip.dragLabel")} {...drag.handlers} className={cn("flex min-h-11.5 w-full touch-none items-center justify-between bg-hot px-4 text-[0.9375rem] font-bold select-none", drag.dragging ? "cursor-grabbing" : "cursor-grab")}>
+          <div ref={card} className="relative z-10 bg-pink text-dark [--ring:var(--dark)]" style={{ ...heldStyle(held, drag.dx, drag.dy, drag.dragging ? CARD + (LEANS - CARD) * ((1 - small) / 0.6) : CARD, small), transition: drag.dragging ? "none" : SPRING }}>
+            <button type="button" tabIndex={-1} aria-label={t("slip.dragLabel")} {...drag.handlers} onPointerDown={(e) => { setHeld(heldAt(card.current!, e.clientX, e.clientY, CARD)); drag.handlers.onPointerDown(e); }} className={cn("flex min-h-11.5 w-full touch-none items-center justify-between bg-hot px-4 text-[0.9375rem] font-bold select-none", drag.dragging ? "cursor-grabbing" : "cursor-grab")}>
               <span>{t(has ? "slip.drag" : "slip.yours")}</span>
               <svg width="26" height="12" viewBox="0 0 26 12" aria-hidden><path d="M0 2h26M0 10h26" stroke="currentColor" strokeWidth="2.4" /></svg>
             </button>
@@ -92,7 +136,7 @@ function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; mid
         </div>
       </> : <>
         <div className="flex flex-1 flex-col gap-3 pt-2">
-          <p role="status" className="text-lg leading-snug">{laid.folded ? t(mine?.again || mine?.status === "finished" ? "slip.foldedRead" : "slip.foldedText") : names ? t("slip.before", { names }) : t(page.readers.length ? "slip.first" : "slip.alone")}</p>
+          <p role="status" className="text-lg leading-snug">{laid.folded ? t(mine?.again || mine?.status === "finished" ? "slip.foldedRead" : "slip.foldedText") : names ? t("slip.before", { names }) : t(page.readers.length ? "slip.first" : "slip.alone")} {t("slip.pullOff")}</p>
           <h2 className="subheading mt-2">{t("slip.who")}</h2>
           <div role="group" aria-label={t("slip.who")} className="flex flex-col gap-2">
             {([["slip.friends", false], ["slip.nobody", true]] as const).map(([label, folded]) => (
