@@ -5,7 +5,7 @@ import { createApp } from "./app";
 import { newInviteCode } from "./clubs";
 import type { Config } from "./config";
 import { createDb, type Db } from "./db";
-import { attendance, books, clubGoals, clubs, goalClubs, goals, listBooks, lists, meetings, memberships, picks, progress, readings, series, seriesParts, sessions, slips, users } from "./db/schema";
+import { attendance, books, clubGoals, clubs, goalClubs, goals, listBooks, lists, meetings, memberships, picks, progress, readings, reviews, series, seriesParts, sessions, slips, users } from "./db/schema";
 import { addMonths } from "./turns";
 import { createReader, today } from "./viewer";
 
@@ -80,6 +80,14 @@ export function seedHundoraDemo(db: Db, userId: number) {
     // Ebba shows hers. That Samira has one is for Samira to know.
     db.insert(goalClubs).values({ readerId: ebba, year, clubId: club.id }).run();
     db.insert(clubGoals).values({ clubId: club.id, year, target: 40 }).run();
+
+    // Made-up papers, like the book.
+    db.insert(reviews).values([
+      { bookId: granne, addedBy: ebba, outlet: "Kvällsposten i Lindby", critic: "Greta Holm", rating: 8, quote: "Så obehaglig att jag tog trapporna i en vecka.", url: "https://example.com/grannen-ovanpa", createdAt: now - 9 * DAY },
+      { bookId: granne, addedBy: samira, outlet: "Bokhyllan", rating: 9, quote: "Läs den, men inte ensam.", url: "https://example.com/bokhyllan", createdAt: now - 7 * DAY },
+      { bookId: granne, addedBy: ebba, outlet: "Tidningen Trappan", quote: "Slutet är värt hela hissresan.", spoils: true, url: "https://example.com/trappan", createdAt: now - 3 * DAY },
+    ]).run();
+    db.update(books).set({ worldRating: 7.8, worldCount: 214 }).where(eq(books.id, granne)).run();
 
     const [vind, tag] = [book("Vindsnyckeln", "Ida Berg", 2025, 41), book("Sista tåget hem", "Omar Lind", 2019, 22)];
     db.insert(readings).values({ readerId: me, bookId: vind, status: "want", updatedAt: now - DAY }).run();

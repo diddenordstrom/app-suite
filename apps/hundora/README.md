@@ -14,9 +14,10 @@ A book club for friends ("dog-ear" in Swedish). A club reads the same book, writ
 - **Lists.** Seen by oneself, a club or everyone; others can be let in to add, and the owner can rank them by hand. Every club has "Nästa bok?" (`src/server/lists.ts`).
 - **The year's shelf.** A goal as empty places on a shelf, private until it is shown to a club, and a goal the club has together that says nothing about anyone's own (`src/server/goals.ts`).
 - **Series.** Found in Wikidata and Open Library or put together by hand, with how far one has come. The backs of later parts are folded (`src/server/series.ts`).
+- **What others think.** Reviews in papers and blogs, linked to by hand with a rating and a short quote, and the ratings of Open Library's readers (`src/server/reviews.ts`).
 - **Finding books.** Libris and Open Library, put together to one list (`src/server/catalogue.ts`), or by hand. Covers are fetched by the server and kept in the database; a book without one gets a cover drawn from its title.
 
 ## Layout
-`src/server` Hono API (`routes/`, `hold.ts`, `reading.ts`, `clubs.ts`, `turns.ts`, `lists.ts`, `goals.ts`, `series.ts`, `catalogue.ts`, `demo.ts`) · `src/client` React PWA (`pages/`, `ui/` = the look, covers and dragging) · `src/shared` types and telling books apart.
+`src/server` Hono API (`routes/`, `hold.ts`, `reading.ts`, `clubs.ts`, `turns.ts`, `lists.ts`, `goals.ts`, `series.ts`, `reviews.ts`, `catalogue.ts`, `demo.ts`) · `src/client` React PWA (`pages/`, `ui/` = the look, covers and dragging) · `src/shared` types and telling books apart.
 
 Why things are as they are: [docs/decisions/hundora.md](../../docs/decisions/hundora.md) and [docs/decisions/passkeys.md](../../docs/decisions/passkeys.md).

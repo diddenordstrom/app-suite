@@ -7,9 +7,10 @@ import * as talk from "./talk";
 import * as lists from "./lists";
 import * as goal from "./goal";
 import * as series from "./series";
+import * as reviews from "./reviews";
 
 export { lang, locale, setLang, LANGS } from "@homelab/i18n";
-export const { t, tn } = createI18n({ en: { ...core.en, ...books.en, ...reading.en, ...talk.en, ...lists.en, ...goal.en, ...series.en }, sv: { ...core.sv, ...books.sv, ...reading.sv, ...talk.sv, ...lists.sv, ...goal.sv, ...series.sv } });
+export const { t, tn } = createI18n({ en: { ...core.en, ...books.en, ...reading.en, ...talk.en, ...lists.en, ...goal.en, ...series.en, ...reviews.en }, sv: { ...core.sv, ...books.sv, ...reading.sv, ...talk.sv, ...lists.sv, ...goal.sv, ...series.sv, ...reviews.sv } });
 export type MsgKey = Parameters<typeof t>[0];
 
 const WORDS = {

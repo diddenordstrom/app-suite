@@ -7,11 +7,12 @@ import { books, covers, readings } from "../db/schema";
 import { maySeeLine, reached } from "../hold";
 import { ApiError, badRequest, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str } from "../http";
 import { setChapters, slipsIn, slipView } from "../reading";
+import { reviewsOf, worldRating } from "../reviews";
 import { fillIn, findSeries, inSeries } from "../series";
 import { friendsOf, isInside, me, peopleById, type AppEnv } from "../viewer";
 import { briefs } from "../views";
 import { bookKey, words } from "../../shared/bookkey";
-import { PLACARD_MAX } from "../../shared/api";
+import { PLACARD_MAX, WORLD_MIN } from "../../shared/api";
 import type { Average, BookPage, Feel, Guess, SearchResult } from "../../shared/api";
 
 export const CHAPTERS_MAX = 400;
@@ -79,7 +80,8 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
       if (p) db.insert(covers).values({ bookId: id, ...p, setAt: Date.now() }).onConflictDoNothing().run();
     }).catch((e: unknown) => console.warn(`cover: ${(e as Error).message}`));
     const series = source === "manual" ? null : findSeries(db, catalogue, id).catch((e: unknown) => { console.warn(`series: ${(e as Error).message}`); });
-    await Promise.race([Promise.all([cover, series]), new Promise((r) => setTimeout(r, 2500))]);
+    const world = worldRating(db, catalogue, db.select().from(books).where(eq(books.id, id)).get()!);
+    await Promise.race([Promise.all([cover, series, world]), new Promise((r) => setTimeout(r, 2500))]);
     return c.json({ id });
   });
 
@@ -112,6 +114,7 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
     const reader = me(c);
     const book = bookOf(db, c);
     fillIn(db, catalogue, book);
+    void worldRating(db, catalogue, book);
     const friends = friendsOf(db, reader.id);
     const inside = isInside(db, reader, c.get("admin"));
     const rows = db.select().from(readings).where(inside ? eq(readings.bookId, book.id) : inArray(readings.readerId, [reader.id])).all().filter((r) => r.bookId === book.id);
@@ -120,6 +123,7 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
     const found = slipsIn(db, book.id, reader.id);
     const people = peopleById(db, [...rows.map((r) => r.readerId), ...found.map((s) => s.readerId)]);
     const ours = (r: { readerId: number }) => r.readerId === reader.id || friends.has(r.readerId);
+    const outside = inside ? reviewsOf(db, book.id, reader.id, c.get("admin"), at) : [];
     const body: BookPage = {
       book: briefs(db, [book.id]).get(book.id)!,
       mine: mine ? {
@@ -135,6 +139,8 @@ export function bookRoutes(db: Db, catalogue: Catalogue) {
           return { by: people.get(r.readerId)!, friend: ours(r), status: r.status as "finished" | "given_up", rating: r.rating, feel: r.feel as Feel | null, line: open ? r.line : null, lineHeld: !open && r.line !== null, at: r.endedAt ?? 0 };
         }),
       readers: rows.filter((r) => r.readerId !== reader.id && friends.has(r.readerId) && r.status !== "want").map((r) => ({ by: people.get(r.readerId)!, pos: r.pos, status: r.status })),
+      critics: average(outside.map((r) => r.rating)), reviews: outside, mayReview: inside,
+      world: book.worldRating !== null && book.worldCount >= WORLD_MIN ? { rating: book.worldRating, count: book.worldCount } : null,
       placard: book.placard, series: inSeries(db, book.id), admin: c.get("admin"), mayEdit: book.addedBy === reader.id || c.get("admin"),
     };
     return c.json(body);
