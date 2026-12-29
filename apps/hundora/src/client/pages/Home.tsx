@@ -101,7 +101,7 @@ function NightTable({ data }: { data: Home }) {
       <ul className="px-5 pt-2">{data.mine.slice(0, 3).map(({ book, pos }) => (
         <li key={book.id}><Link to={`/bok/${book.id}`} className="flex min-h-12 items-center gap-2.5 text-[0.9375rem]"><svg width="13" height="22" viewBox="0 0 9 17" aria-hidden className="shrink-0"><path d="M0 0h9v17l-4.5-3.6L0 17z" fill="var(--orange)" /></svg><span><b>{book.title}.</b> {placeText(pos, book.chapters)}</span></Link></li>))}
       </ul>
-      {!data.mine.length && <div className="px-5 pt-2"><Link to="/sok" className="pill pill-line">{t("home.find")}</Link></div>}
+      {!data.mine.length && <div className="flex flex-col gap-1 px-5 pt-2"><Link to="/sok" className="pill pill-line">{t("home.find")}</Link><Link to="/dra" className="quiet self-center">{t("draw.from")} {t("draw.title")}</Link></div>}
     </section>
   );
 }
