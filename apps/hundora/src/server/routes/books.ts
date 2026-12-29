@@ -147,7 +147,7 @@ export function bookRoutes(db: Db, catalogue: Catalogue, listening: ListeningSer
       book: briefs(db, [book.id]).get(book.id)!,
       mine: mine ? {
         status: mine.status, pos: mine.pos, startedOn: mine.startedOn, endedOn: mine.endedOn, rating: mine.rating, stamps: mine.stamps,
-        guess: mine.guess as Guess | null, line: mine.line, lineSpoils: mine.lineSpoils, longer: mine.longer, longerSpoils: mine.longerSpoils, note: mine.note, again: mine.nth > 1,
+        guess: mine.guess as Guess | null, line: mine.line, lineSpoils: mine.lineSpoils, longer: mine.longer, longerSpoils: mine.longerSpoils, note: mine.note, pages: mine.pages, again: mine.nth > 1,
         earlier: earlier(db, reader.id, book.id).filter((p) => p.status === "finished").map((p) => ({ endedOn: p.endedOn, rating: p.rating })),
       } : null,
       friends: average(rows.filter(ours).map((r) => r.rating)),

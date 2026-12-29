@@ -19,12 +19,12 @@ describe("the back of a book, from Libris", () => {
   });
   it("leaves out other books, languages, easy versions and collections", () => {
     const back = text("FEL");
-    expect(aboutFrom(marc({ title: "Städerskan ser dig /", back }, { by: "Lind, Omar,", back }, { lang: "nor", back }, { genre: "Lättläst", back }, { more: "trilogin", back }, { original: { a: "Romaner", k: "Urval", l: "Svenska" } }, { original: { a: "Städerskan" } }), book)).toEqual({ blurb: "", original: null });
+    expect(aboutFrom(marc({ title: "Städerskan ser dig /", back }, { by: "Lind, Omar,", back }, { lang: "nor", back }, { genre: "Lättläst", back }, { more: "trilogin", back }, { original: { a: "Romaner", k: "Urval", l: "Svenska" } }, { original: { a: "Städerskan" } }), book)).toEqual({ blurb: "", original: null, pages: null });
   });
   it("doesn't take another volume, nor say that it is called the same abroad", () => {
     const second = { volume: "2", back: text("FEL"), original: { a: "The cleaner's secret", l: "Svenska" } };
-    expect(aboutFrom(marc(second, { original: { a: "Städerskan", l: "Svenska" } }), book)).toEqual({ blurb: "", original: null });
-    expect(aboutFrom(marc(second), book)).toEqual({ blurb: "", original: null });
+    expect(aboutFrom(marc(second, { original: { a: "Städerskan", l: "Svenska" } }), book)).toEqual({ blurb: "", original: null, pages: null });
+    expect(aboutFrom(marc(second), book)).toEqual({ blurb: "", original: null, pages: null });
   });
   it("puts back the space a paper cover's lines had between them", () => {
     expect(aboutFrom(marc({ back: "Vad betyder ett lag för en stad?Allt. Det säger Ida McFadden som bor där." }), book).blurb).toBe("Vad betyder ett lag för en stad? Allt. Det säger Ida McFadden som bor där.");
@@ -44,7 +44,7 @@ describe("a book's page", () => {
     const { people: [vera, sixten] } = await withAbout(aboutOf);
     const { id } = await vera.post<{ id: number }>("/books", { title: "Städerskan", author: "Ida Berg" });
     const all = await Promise.all([vera, sixten, vera].map((b) => b.get<About>(`/books/${id}/about`)));
-    expect(all[1]).toEqual({ original: "The cleaner", blurb: "BAKSIDA", from: "libris", folded: false });
+    expect(all[1]).toEqual({ original: "The cleaner", blurb: "BAKSIDA", from: "libris", folded: false, pages: null });
     expect(aboutOf).toHaveBeenCalledTimes(1);
     expect((await sixten.get<SearchResult>("/books/search?q=the%20cleaner")).books).toMatchObject([{ id }]);
   });
@@ -53,7 +53,7 @@ describe("a book's page", () => {
     const aboutOf = vi.fn(async (): Promise<AboutBook> => { throw new Error("away"); });
     const { people: [vera] } = await withAbout(aboutOf);
     const { id } = await vera.post<{ id: number }>("/books", { title: "Städerskan", author: "Ida Berg" });
-    expect(await vera.get(`/books/${id}/about`)).toEqual({ original: null, blurb: null, from: null, folded: false });
+    expect(await vera.get(`/books/${id}/about`)).toEqual({ original: null, blurb: null, from: null, folded: false, pages: null });
     expect(aboutOf).toHaveBeenCalledTimes(1);
   });
   it("folds the back of a later part until those before are read, or it is asked for", async () => {

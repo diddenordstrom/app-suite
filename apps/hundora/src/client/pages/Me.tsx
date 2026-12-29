@@ -79,11 +79,11 @@ export function MePage() {
 function Mine() {
   const { data } = useQuery<Numbers>("/numbers");
   if (!data) return null;
-  const rows = [["/dagbok", "diary.title", data.times], ["/listor/want", "me.want", data.want], ["/listor", "lists.title", data.lists], ["/hjartan", "liked.title", data.hearts]] as const;
+  const rows = [["/statistik", "stat.title", null], ["/dagbok", "diary.title", data.times], ["/listor/want", "me.want", data.want], ["/listor", "lists.title", data.lists], ["/hjartan", "liked.title", data.hearts]] as const;
   return (
     <section className="tone-green block-tone flex flex-col gap-4 px-5 pt-5.5 pb-2">
       <Count of={data} />
-      <ul>{rows.map(([to, title, n]) => <li key={to} className="border-t-2 border-mint/40"><Link to={to} className="flex min-h-13 items-center justify-between gap-3 text-lg font-bold"><span>{t(title)}</span><span>{n}</span></Link></li>)}</ul>
+      <ul>{rows.map(([to, title, n]) => <li key={to} className="border-t-2 border-mint/40"><Link to={to} className="flex min-h-13 items-center justify-between gap-3 text-lg font-bold"><span>{t(title)}</span>{n === null ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="m9 4 8 8-8 8" /></svg> : <span>{n}</span>}</Link></li>)}</ul>
     </section>
   );
 }

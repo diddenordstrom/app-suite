@@ -33,7 +33,7 @@ export function BookScreen() {
         <Fold size={92} />
         <Back />
         <h1 lang="sv" className="display beside-fold" style={{ fontSize: titleSize(book.title, 58) }}>{book.title}</h1>
-        <p className="text-[1.0625rem]">{book.author}{book.year ? `, ${book.year}` : ""}{about?.original && <span className="block text-[0.9375rem]">{t("about.original", { title: about.original })}</span>}</p>
+        <p className="text-[1.0625rem]">{book.author}{book.year ? `, ${book.year}` : ""}{(mine?.pages ?? about?.pages) && <span className="text-[0.9375rem]"> · {mine?.pages ? t("pages.own", { n: mine.pages }) : t("pages.about", { n: about!.pages! })}</span>}{about?.original && <span className="block text-[0.9375rem]">{t("about.original", { title: about.original })}</span>}</p>
         <div className="grid grid-cols-[150px_minmax(0,1fr)] items-end gap-4.5">
           <Cover book={book} className="w-[150px]" />
           <Shelve id={book.id} mine={mine} />
@@ -71,7 +71,7 @@ export function BookScreen() {
         </details>
       </section>}
       <Reviews page={data} />
-      <Edges page={{ ...data, series: place }} />
+      <Edges page={{ ...data, series: place }} about={about?.pages ?? null} />
     </Screen>
   );
 }
@@ -294,9 +294,10 @@ export function VerdictCard({ verdict: v, tone, bookId, book }: { verdict: Verdi
 }
 
 /** What one seldom needs: chapters, giving up, taking away, the title. */
-function Edges({ page: { book, mine, series, loans, mayEdit, admin, placard: placardNow } }: { page: BookPage }) {
+function Edges({ page: { book, mine, series, loans, mayEdit, admin, placard: placardNow }, about }: { page: BookPage; about: number | null }) {
   const library = useMyLibrary();
-  const [open, setOpen] = useState<"chapters" | "down" | "title" | "cover" | "placard" | null>(null);
+  const [open, setOpen] = useState<"chapters" | "down" | "title" | "cover" | "placard" | "pages" | null>(null);
+  const [pages, setPages] = useState(mine?.pages ? String(mine.pages) : "");
   const shut = () => setOpen(null);
   const { run, busy, error } = useAction();
   const save = (fn: () => Promise<unknown>) => (e: FormEvent) => { e.preventDefault(); void run(async () => { await fn(); await refresh(); }).then((ok) => { if (ok) shut(); }); };
@@ -319,6 +320,7 @@ function Edges({ page: { book, mine, series, loans, mayEdit, admin, placard: pla
         {mine?.status === "finished" && !mine.again && <Ask label={t("book.notDone")} title={t("book.notDone")} text={t("book.notDoneText")} yes={t("book.again")} onYes={async () => { await api("PUT", `/books/${book.id}/reading`, { status: "reading" }); await refresh(); }} />}
         {mine?.again && (mine.status === "reading" || mine.earlier[0]?.endedOn) && <Ask label={t("book.undoAgain")} title={t("book.undoAgain")} text={t("book.undoAgainText")} yes={t("book.undoAgain")} onYes={async () => { await api("DELETE", `/books/${book.id}/again`); await refresh(); }} />}
         {book.chapters && <button type="button" className="quiet" onClick={() => setOpen("chapters")}>{t("book.howManyFix", { n: book.chapters })}</button>}
+        {mine && <button type="button" className="quiet" onClick={() => setOpen("pages")}>{t("pages.title")}</button>}
         {library === null && <Link to="/bibliotek" className="quiet">{t("lib.isIn")}</Link>}
         {!loans.some((l) => l.own || l.here) && (loans.length > 0 || library === null) && <Link to={`/hos-mig/ny?bok=${book.id}`} className="quiet">{t("loan.have")}</Link>}
         <button type="button" className="quiet" onClick={() => setOpen("cover")}>{t("book.changeCover")}</button>
@@ -341,6 +343,15 @@ function Edges({ page: { book, mine, series, loans, mayEdit, admin, placard: pla
           <input className="box" inputMode="numeric" aria-label={t("book.chapters")} value={chapters} onChange={(e) => setChapters(e.target.value.replace(/\D/g, "").slice(0, 3))} />
           <ErrorLine>{error}</ErrorLine>
           <button className="pill" disabled={busy || !Number(chapters)}>{t("common.save")}</button>
+        </form>
+      </Dialog>
+      <Dialog open={open === "pages"} onClose={shut} title={t("pages.title")}>
+        <form className="tone-page flex flex-col gap-3" onSubmit={save(() => api("PUT", `/books/${book.id}/pages`, { pages: Number(pages) }))}>
+          <p>{t("pages.text")}</p>
+          <input className="box" inputMode="numeric" aria-label={t("pages.title")} placeholder={about ? String(about) : undefined} value={pages} onChange={(e) => setPages(e.target.value.replace(/\D/g, "").slice(0, 4))} />
+          <ErrorLine>{error}</ErrorLine>
+          <button className="pill" disabled={busy || !Number(pages)}>{t("common.save")}</button>
+          {mine?.pages && about && <button type="button" className="quiet" disabled={busy} onClick={() => void run(async () => { await api("PUT", `/books/${book.id}/pages`, { pages: null }); await refresh(); setPages(""); }).then((ok) => { if (ok) shut(); })}>{t("pages.middle", { n: about })}</button>}
         </form>
       </Dialog>
       <Dialog open={open === "placard"} onClose={shut} title={t("pick.placard")}>

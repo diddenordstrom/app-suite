@@ -12,7 +12,7 @@ import { nextPart } from "../series";
 import { drawerFor, keepStamps, readStamps } from "../stamps";
 import { me, today, toPerson, type AppEnv } from "../viewer";
 import { briefs } from "../views";
-import { GUESSES, LINE_MAX, LONGER_MAX, SLIP_MAX, type Ending, type ShelfBook } from "../../shared/api";
+import { GUESSES, LINE_MAX, LONGER_MAX, PAGES_MAX, SLIP_MAX, type Ending, type ShelfBook } from "../../shared/api";
 import { bookOf } from "./books";
 
 /** A slip can be unfolded while it is being laid. After that it is shut, for its writer too. */
@@ -89,6 +89,17 @@ export function readingRoutes(db: Db, listening: ListeningService) {
   });
   app.delete("/slips/:id", (c) => {
     db.delete(slips).where(eq(slips.id, ownSlip(c).id)).run();
+    return c.json({ ok: true });
+  });
+
+  /** How many pages the reader's own edition has, or null for what the editions have in the middle. */
+  app.put("/books/:id/pages", async (c) => {
+    const { reader, book, r } = mine(c);
+    if (!r) throw conflict("not on the shelf");
+    const { pages } = await readBody(c);
+    const n = pages === null ? null : int(pages, "pages", 1);
+    if (n !== null && n > PAGES_MAX) throw badRequest(`pages is at most ${PAGES_MAX}`);
+    save(db, reader.id, book, { pages: n, updatedAt: r.updatedAt });
     return c.json({ ok: true });
   });
 

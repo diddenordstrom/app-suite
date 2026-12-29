@@ -1,6 +1,6 @@
 ---
 title: Hundöra, a book club for friends
-summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, whether a library has a book in, removing a person, what critics and readers elsewhere think, the diary and its numbers, what is hot in the world, what a book is about, and what is left out
+summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, whether a library has a book in, removing a person, what critics and readers elsewhere think, the diary and its numbers, the statistics and how many pages a book has, what is hot in the world, what a book is about, and what is left out
 type: decision
 status: accepted
 updated: 2026-12-29
@@ -104,7 +104,7 @@ Whether a book is in at the reader's own library, on its page ("Var finns den?")
 
 No source says how many chapters a book has. The first reader who looks fills it in, and anyone can correct it. Until then positions are percent. When the number comes, everything is moved over so that nothing opens early: a reader is rounded down to the chapter they have surely finished, a slip up to the one it lies in.
 
-A book is one row per title and author, not per edition. A translation is a book of its own, so a club that reads in two languages gets two (open, below).
+A book is one row per title and author, not per edition. A translation with a title of its own is a book of its own (one with the same title, as *Dune*, is the same book), so a club that reads in two languages gets two (open, below).
 
 ## Whose turn it is
 
@@ -175,6 +175,23 @@ At the top of one's own page: books this year out of all there are ("12/42"), an
 - **A book that was put down isn't counted**, and nothing says so, as on the year's shelf.
 - **All of it is only for its reader**, as the diary has the earlier ratings. Friends still see finished books in the talk.
 - **Hearts are how many, never from whom**, as on the lines themselves.
+
+## Statistics
+
+A page of one's own, all year round and not a summary in December: this year and always. Mocked first. All of it is in [statistics.ts](../../apps/hundora/src/server/statistics.ts).
+
+- **Only counting.** Nothing is guessed about what somebody likes, and nobody is compared with anybody else. Only sent to its reader.
+- **A part that has nothing to show isn't there**, and with fewer than three books the page says that more comes with more books.
+- **How long a book took** is from its first day to its last, both included. The middle one is told and not the mean, as one book that lay for months would decide it. Books without a first day (Goodreads, those logged afterwards) aren't in it, and the page says so.
+- **Books at once** is per day that at least one was open. A book is open from its first day until it is finished or put down.
+- **Finished out of those begun** counts books, not times. This is the one place that tells how many were put down, in the same words as when one does it.
+- **Which weekday** is from the days the bookmark was moved, by hand or by Audiobookshelf.
+
+### Pages
+
+- **About how many, on the book:** the middle one of Libris' editions in the book's language, without large print, else Open Library's. Of eight books looked at on 2026-12-29 one had 301 in all its editions and another between 303 and 441. Passed over: a row for each edition, as a club reads the same book in different ones.
+- **A reader can say how many their own copy has.** It is only for their own statistics, so it is on the reading and not on the book.
+- **They are fetched with the back of the book.** For those read before, one at a time when somebody opens their statistics, which says how many are counted.
 
 ## Reading a book again
 
