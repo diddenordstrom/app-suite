@@ -43,7 +43,7 @@ export const books = sqliteTable("books", {
   author: text("author").notNull(),
   year: integer("year"),
   language: text("language"),
-  source: text("source", { enum: ["libris", "openlibrary", "manual", "wikidata"] }).notNull(),
+  source: text("source", { enum: ["libris", "openlibrary", "manual", "wikidata", "goodreads"] }).notNull(),
   /** Open Library's work ("OL1265023W"), where more covers are found. */
   work: text("work"),
   /** Unknown until a reader fills it in; without it, positions are percent. */
@@ -92,7 +92,9 @@ export const readings = sqliteTable("readings", {
   guess: text("guess"),
   line: text("line"),
   lineSpoils: integer("line_spoils", { mode: "boolean" }).notNull().default(false),
-  /** When it was finished or given up, for the feed. While it is read again: when it was last finished. */
+  /** A review brought along from Goodreads. Its reader's alone, unlike the line. */
+  note: text("note"),
+  /** When it was finished or given up, for the feed; null for one that was brought along, which is no news. While it is read again: when it was last finished. */
   endedAt: integer("ended_at"),
   updatedAt: integer("updated_at").notNull(),
 }, (t) => [primaryKey({ columns: [t.readerId, t.bookId] }), index("readings_book").on(t.bookId), index("readings_ended").on(t.endedAt)]);

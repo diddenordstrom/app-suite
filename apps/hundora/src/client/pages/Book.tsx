@@ -41,6 +41,12 @@ export function BookScreen() {
         <h2 className="heading">{t("verdicts.title")}</h2>
         <div className="mt-3.5 flex flex-col gap-3">{data.verdicts.map((v, i) => <VerdictCard key={v.by.id} verdict={v} tone={i % 3 === 0 ? "tone-mist" : "tone-blush"} />)}</div>
       </section>}
+      {mine?.note && <section className="px-5 pt-8">
+        <details className="tone-mist block-tone px-4.5"><summary className="cursor-pointer py-3.5"><b>{t("note.title")}</b><br />{t("note.only")}</summary>
+          <p className="pb-2 whitespace-pre-line">{mine.note}</p>
+          <Ask label={t("note.remove")} title={t("note.remove")} text={t("note.removeText")} yes={t("note.remove")} onYes={async () => { await api("DELETE", `/books/${book.id}/note`); await refresh(); }} />
+        </details>
+      </section>}
       <Edges page={data} />
     </Screen>
   );

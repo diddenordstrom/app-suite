@@ -132,18 +132,19 @@ async function blurbFor(db: Db, catalogue: Catalogue, bookId: number) {
 }
 
 const tried = new WeakMap<Db, Set<number>>();
-/** Wikidata has titles and numbers and nothing more. The rest is looked up when somebody opens the book. */
+/** Wikidata and Goodreads' file have little more than the title. The rest is looked up when somebody opens the book. */
 export function fillIn(db: Db, catalogue: Catalogue, book: BookRow) {
   const seen = tried.get(db) ?? new Set<number>();
   tried.set(db, seen);
-  if (book.source !== "wikidata" || seen.has(book.id)) return;
+  if ((book.source !== "wikidata" && book.source !== "goodreads") || seen.has(book.id)) return;
   seen.add(book.id);
   void (async () => {
     const hit = (await catalogue.search(`${book.title} ${book.author}`)).found.find((f) => bookKey(f.title, f.author) === book.key);
     if (!hit) return;
-    db.update(books).set({ source: hit.source, work: hit.work, year: hit.year }).where(eq(books.id, book.id)).run();
-    const p = await catalogue.coverFor(hit);
+    db.update(books).set({ source: hit.source, work: hit.work, year: hit.year ?? book.year, language: book.language ?? hit.language }).where(eq(books.id, book.id)).run();
+    const p = db.select({ id: covers.bookId }).from(covers).where(eq(covers.bookId, book.id)).get() ? null : await catalogue.coverFor(hit);
     if (p) db.insert(covers).values({ bookId: book.id, ...p, setAt: Date.now() }).onConflictDoNothing().run();
     await blurbFor(db, catalogue, book.id);
+    if (book.source === "goodreads") await findSeries(db, catalogue, book.id);
   })().catch((e: unknown) => console.warn(`series: ${(e as Error).message}`));
 }

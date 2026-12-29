@@ -120,6 +120,9 @@ export function readingRoutes(db: Db) {
     return c.json({ ok: true });
   });
 
+  /** The review from Goodreads, thrown away. It isn't written here, so it isn't changed here either. */
+  app.delete("/books/:id/note", (c) => { const { reader, book, r } = mine(c); if (r) save(db, reader.id, book, { note: null, updatedAt: r.updatedAt }); return c.json({ ok: true }); });
+
   app.get("/books/:id/ending", (c) => {
     const { reader, book, r } = mine(c);
     if (r?.status !== "finished") throw conflict("not finished");

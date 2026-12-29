@@ -27,7 +27,7 @@ export function slipsIn(db: Db, bookId: number, viewerId: number): SlipRow[] {
 }
 
 export function save(db: Db, readerId: number, book: BookRow, change: Partial<Omit<ReadingRow, "readerId" | "bookId">>): ReadingRow {
-  const row = { ...change, updatedAt: Date.now() };
+  const row = { updatedAt: Date.now(), ...change };
   return db.insert(readings).values({ status: "reading", ...row, readerId, bookId: book.id })
     .onConflictDoUpdate({ target: [readings.readerId, readings.bookId], set: row }).returning().get();
 }
@@ -85,7 +85,7 @@ export function backToLast(db: Db, r: ReadingRow | undefined, how: "put down" | 
     tx.update(readings).set({
       status: "finished", nth: last.nth, pos: fullPos(book), posBefore: null, startedOn: last.startedOn, endedOn: last.endedOn, endedAt: last.endedAt, updatedAt: Date.now(),
       // This time's rating goes with it. While it was only being read, the rating is still the last one.
-      ...(r.status === "finished" ? { rating: last.rating } : {}),
+      ...(r.status === "finished" ? { rating: last.rating ?? r.rating } : {}),
     }).where(here).run();
   });
 }

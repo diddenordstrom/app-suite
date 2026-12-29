@@ -39,6 +39,8 @@ export interface MyReading {
   guess: Guess | null;
   line: string | null;
   lineSpoils: boolean;
+  /** A review from Goodreads. Only ever sent to the reader. */
+  note: string | null;
   /** It has been finished before this time. */
   again: boolean;
   /** Those times, the latest first, with what the rating was. Only ever sent to the reader. */
@@ -289,3 +291,13 @@ export interface SeriesPage {
   mayEdit: boolean;
 }
 export const SERIES_NAME_MAX = 80;
+
+/** Something in Goodreads' file that isn't taken: no title or author, a shelf that says nothing here, or another edition of a book in it. */
+export interface NotTaken { title: string; why: "unreadable" | "shelf" | "twice"; shelf?: string }
+export interface Import {
+  /** What is, or would be, put on the shelf. */
+  books: { title: string; author: string; year: number | null; status: Status; rating: number | null; endedOn: string | null; times: number; note: boolean; rounded: boolean }[];
+  /** On the shelf already, and left as it is. */
+  already: string[];
+  not: NotTaken[];
+}
