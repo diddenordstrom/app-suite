@@ -23,6 +23,7 @@ A book club for friends ("dog-ear" in Swedish). A club reads the same book, writ
 - **The year's shelf.** A goal as empty places on a shelf, private until it is shown to a club, and a goal the club has together that says nothing about anyone's own (`src/server/goals.ts`).
 - **The numbers and the diary.** Books this year out of all, every time one was finished, and the hearts one's lines got; only for oneself (`src/server/diary.ts`).
 - **The day's reading.** A goal in minutes, a clock, and days in a row. Open the book, pull the bookmark, fold the corner on the page where you stopped (`src/server/today.ts`, `src/client/pages/Read.tsx`).
+- **Thinking a book through.** Devices one recognises, what one thinks and why, and a draft; the others' reviews after one's own. Facts for a book are added by hand in `src/server/facts.ts`.
 - **Statistics.** This year and always: how long a book takes, how many at once, how many get finished, pages, ratings, weekdays and more, counted from one's own logging (`src/server/statistics.ts`).
 - **Hot in the world.** What climbs this week at Open Library, in Swedish or English (`src/server/trending.ts`).
 - **Drawing a book.** One of those one wants to read, by chance, from a hand of cards (`src/client/pages/Draw.tsx`).

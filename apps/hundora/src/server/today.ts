@@ -84,6 +84,7 @@ export function rowsOf(read: Set<string>, off: (day: string) => boolean, now: st
 /** Times that say how fast somebody reads. A jump to where one already was isn't reading. */
 const FASTEST = 200;
 const pagedOf = (db: Db, readerId: number) => db.select().from(sittings).where(and(eq(sittings.readerId, readerId), isNotNull(sittings.pageAfter), isNotNull(sittings.pageBefore))).all()
+  .map((s) => ({ ...s, pageBefore: s.pageStart ?? s.pageBefore }))
   .filter((s) => s.pageAfter! > s.pageBefore! && s.seconds >= 300 && ((s.pageAfter! - s.pageBefore!) / s.seconds) * 3600 <= FASTEST);
 function paceOf(times: Sitting[], least: number): number | null {
   const time = times.reduce((n, s) => n + s.seconds, 0);
@@ -138,7 +139,8 @@ export function startSitting(db: Db, readerId: number, bookId: number) {
       if (r && r.status !== "want") throw conflict("not being read");
       moveTo(db, readerId, book, r?.pos ?? 0);
     }
-    tx.insert(sittings).values({ readerId, bookId, day: today(), startedAt: now, runningSince: now }).run();
+    const from = readingOf(db, readerId, bookId);
+    tx.insert(sittings).values({ readerId, bookId, day: today(), startedAt: now, runningSince: now, pageStart: from ? pageOf(from, book) : null }).run();
   });
 }
 const mustOpen = (db: Db, readerId: number) => { const s = openOf(db, readerId); if (!s) throw conflict("no clock is running"); return s; };
@@ -234,7 +236,7 @@ export function changeTime(db: Db, readerId: number, id: number, time: { minutes
   const s = timeOf(db, readerId, id);
   checkTime(db, readerId, s.day, time, id);
   // The pages were in the other book.
-  const pages = time.bookId === s.bookId ? {} : { posBefore: null, pageBefore: null, pageAfter: null };
+  const pages = time.bookId === s.bookId ? {} : { posBefore: null, pageBefore: null, pageAfter: null, pageStart: null };
   db.update(sittings).set({ bookId: time.bookId, seconds: time.minutes * 60, ...pages }).where(eq(sittings.id, id)).run();
 }
 export const removeTime = (db: Db, readerId: number, id: number) => { db.delete(sittings).where(eq(sittings.id, timeOf(db, readerId, id).id)).run(); };

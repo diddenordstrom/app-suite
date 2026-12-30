@@ -295,3 +295,16 @@ describe("the pace", () => {
     expect((await day()).reading[0].ahead).toBeNull();
   });
 });
+
+describe("a slip while the clock runs", () => {
+  it("moves the bookmark on the way without making the pace shorter", async () => {
+    const { vera, book, day } = await setup();
+    await vera.post("/sitting", { bookId: book }); pass(20);
+    await vera.post(`/books/${book}/page`, { page: 30 });
+    await vera.post(`/books/${book}/slips`, { text: "Hm.", pos: (await vera.get<BookPage>(`/books/${book}`)).mine!.pos });
+    expect((await day()).open).toMatchObject({ long: false });
+    pass(10);
+    await vera.post("/sitting/end", { page: 60 });
+    expect((await day()).reading[0].ahead).toEqual({ pages: 540, perHour: 120 });
+  });
+});

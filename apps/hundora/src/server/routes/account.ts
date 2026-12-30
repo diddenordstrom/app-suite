@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { clientIp, createRateLimiter } from "@homelab/server-kit";
 import type { Config } from "../config";
 import type { Db } from "../db";
-import { books, clubs, goals, listBooks, lists, picks, pickWays, readerLibraries, readers, readings, reviews, sittings, slips, users } from "../db/schema";
+import { books, clubs, goals, listBooks, lists, picks, pickWays, readerLibraries, readers, readings, reviews, sittings, slips, thoughts, users } from "../db/schema";
 import { goalOf } from "../today";
 import { addMember, clubsOf, queueOf, removeMember } from "../clubs";
 import { fourOf } from "../four";
@@ -58,6 +58,7 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
   app.get("/me/export", (c) => {
     const r = me(c);
     const by = db.select().from(readings).innerJoin(books, eq(books.id, readings.bookId)).where(eq(readings.readerId, r.id)).all();
+    const thought = db.select().from(thoughts).where(eq(thoughts.readerId, r.id)).all();
     const own = db.select().from(slips).where(eq(slips.readerId, r.id)).all();
     const v = viewerOf(db, r, c.get("admin"));
     const owned = db.select().from(lists).where(eq(lists.ownerId, r.id)).all();
@@ -70,7 +71,7 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
       name: r.name, since: new Date(r.createdAt).toISOString(), clubs: clubsOf(db, r.id).map((k) => k.name),
       books: by.map(({ readings: x, books: b }) => ({
         title: b.title, author: b.author, year: b.year, series: inSeries(db, b.id), chapters: b.chapters, status: x.status, position: x.pos, unit: b.chapters ? "chapters" : "percent",
-        pages: x.pages, started: x.startedOn, ended: x.endedOn, rating: x.rating === null ? null : x.rating / 2, stamps: x.stamps.map((s) => ("key" in s ? s.key : s.text)), guess: x.guess, line: x.line, longer: x.longer, review: x.note,
+        pages: x.pages, started: x.startedOn, ended: x.endedOn, rating: x.rating === null ? null : x.rating / 2, stamps: x.stamps.map((s) => ("key" in s ? s.key : s.text)), guess: x.guess, line: x.line, longer: x.longer, review: x.note, thoughts: thought.filter((y) => y.bookId === b.id).map(({ seen, felt, because, example, text }) => ({ seen, felt, because, example, text }))[0] ?? null,
         earlier: earlier(db, r.id, b.id).map((p) => ({ status: p.status, started: p.startedOn, ended: p.endedOn, rating: p.rating === null ? null : p.rating / 2 })),
         slips: own.filter((s) => s.bookId === b.id).map((s) => ({ position: s.pos, written: new Date(s.createdAt).toISOString(), folded: s.folded, text: maySeeSlip(s, r.id, reached(x)) ? s.text : null })),
       })),

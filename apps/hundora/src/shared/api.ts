@@ -64,6 +64,8 @@ export interface MyReading {
   /** The page with the dog-ear, when the book is followed by its pages. */
   page: number | null;
   byPage: boolean;
+  /** What they wrote for themselves and haven't shared. */
+  thought: string | null;
   /** It has been finished before this time. */
   again: boolean;
   /** Those times, the latest first, with what the rating was. Only ever sent to the reader. */
@@ -226,6 +228,16 @@ export const LINE_MAX = 120;
 /** As long as the longest review that comes along from Goodreads, so that any of them can be shared as it is. */
 export const LONGER_MAX = 20_000;
 
+
+/** Devices that many stories use. What they are called and what they mean is in the client's words (i18n/think.ts). */
+export const TROPES = ["chosen", "traitor", "stranger", "triangle", "narrator", "mentor", "prophecy", "family", "enemies", "quest", "past", "town", "locked", "twist", "times", "ruler", "amends", "revenge", "growing", "monster", "house", "sacrifice", "forbidden", "detective", "perfect"] as const;
+export type Trope = (typeof TROPES)[number];
+export interface SeenTrope { trope: Trope; turned: boolean }
+export interface Thoughts { seen: SeenTrope[]; felt: string; because: string; example: string; text: string; spoils: boolean }
+/** `known`: said by somebody who knows, with where. `reading`: one way to read it. `disputed`: they don't agree. */
+export interface Fact { trope: Trope | null; sure: "known" | "reading" | "disputed"; title: { sv: string; en: string } | null; text: { sv: string; en: string }; source: { name: { sv: string; en: string }; url: string } | null }
+export interface Thinking { mine: Thoughts | null; facts: Fact[] }
+export const THOUGHT_MAX = 300;
 
 export interface FeedItem {
   /** "slip-12", "end-3-7": one of a kind in the feed. */

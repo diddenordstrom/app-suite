@@ -205,9 +205,11 @@ function Closed({ page: { book }, mine }: { page: BookPage; mine: MyReading }) {
       {mine.line && <p className="text-xl leading-snug font-medium">{mine.line}</p>}
       <StampPills stamps={mine.stamps} plain />
       {mine.longer && <ReadOwn text={mine.longer} />}
+      {mine.thought && mine.thought !== mine.longer && <div><b className="text-[0.9375rem]">{t("think.private")}</b><ReadOwn text={mine.thought} /></div>}
       <Times mine={mine} />
       <div className="flex flex-wrap gap-x-5">
         {finished && <Link to={`/bok/${book.id}/logga`} className="quiet">{t("book.change")}</Link>}
+        <Link to={`/bok/${book.id}/tank`} className="quiet">{t(mine.thought ? "think.again" : "think.go")}</Link>
         <button type="button" className="quiet" disabled={busy} onClick={open}>{t(finished ? "book.readAgain" : "book.again")}</button>
       </div>
       <ErrorLine>{error}</ErrorLine>

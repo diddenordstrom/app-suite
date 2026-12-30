@@ -1,5 +1,5 @@
 import { authTables, passkeyTables } from "@homelab/server-kit";
-import { WAYS, type Found, type SetStamp } from "../../shared/api";
+import { WAYS, type Found, type SeenTrope, type SetStamp } from "../../shared/api";
 import { blob, foreignKey, index, integer, primaryKey, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 /** Pocket ID users: the admin. Everybody else is only a reader. */
@@ -381,6 +381,8 @@ export const sittings = sqliteTable("sittings", {
   posBefore: integer("pos_before"),
   pageBefore: integer("page_before"),
   pageAfter: integer("page_after"),
+  /** Where they began, as the bookmark can be moved on the way, for a slip. */
+  pageStart: integer("page_start"),
 }, (t) => [index("sittings_reader").on(t.readerId, t.day)]);
 
 /** What somebody has listened to on their Audiobookshelf, one row for each time there. Only for them. */
@@ -444,3 +446,17 @@ export const pickWays = sqliteTable("pick_ways", {
   readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
   way: text("way", { enum: WAYS }).notNull(),
 }, (t) => [primaryKey({ columns: [t.pickId, t.readerId] })]);
+
+/** What a reader thought through before they wrote about a book. Theirs alone: what they share is `readings.longer`. */
+export const thoughts = sqliteTable("thoughts", {
+  readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
+  bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  /** The devices they recognised, and whether the book follows them or turns them around. */
+  seen: text("seen", { mode: "json" }).$type<SeenTrope[]>().notNull().default([]),
+  felt: text("felt").notNull().default(""),
+  because: text("because").notNull().default(""),
+  example: text("example").notNull().default(""),
+  text: text("text").notNull().default(""),
+  spoils: integer("spoils", { mode: "boolean" }).notNull().default(false),
+  updatedAt: integer("updated_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.readerId, t.bookId] })]);
