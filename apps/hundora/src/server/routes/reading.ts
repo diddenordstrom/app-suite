@@ -2,17 +2,18 @@
 import { Hono, type Context } from "hono";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import type { Db } from "../db";
-import { books, ownStamps, pastReadings, progress, READING_STATUS, readings, slips } from "../db/schema";
+import { books, ownStamps, pastReadings, progress, READING_STATUS, readings, slips, thoughts } from "../db/schema";
 import { yearOf } from "../goals";
 import { hasFinished, maySeeSlip, reached } from "../hold";
 import type { ListeningService } from "../listening";
-import { badRequest, conflict, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str, type Body } from "../http";
+import { arr, badRequest, conflict, forbidden, idParam, int, notFound, oneOf, optStr, readBody, str, type Body } from "../http";
+import { factsFor } from "../facts";
 import { backToLast, days, finish, foldAt, fullPos, moveTo, onPage, openedByFinishing, readAgain, readingOf, save, slipView, stillOpen } from "../reading";
 import { nextPart } from "../series";
 import { drawerFor, keepStamps, readStamps } from "../stamps";
 import { me, today, toPerson, type AppEnv } from "../viewer";
 import { briefs } from "../views";
-import { GUESSES, LINE_MAX, LONGER_MAX, PAGES_MAX, SLIP_MAX, type Ending, type ShelfBook } from "../../shared/api";
+import { GUESSES, LINE_MAX, LONGER_MAX, PAGES_MAX, SLIP_MAX, THOUGHT_MAX, TROPES, type Ending, type Thinking, type Thoughts, type ShelfBook } from "../../shared/api";
 import { bookOf } from "./books";
 
 /** A slip can be unfolded while it is being laid. After that it is shut, for its writer too. */
@@ -57,6 +58,7 @@ export function readingRoutes(db: Db, listening: ListeningService) {
       tx.delete(pastReadings).where(and(eq(pastReadings.readerId, reader.id), eq(pastReadings.bookId, book.id))).run();
       tx.delete(progress).where(and(eq(progress.readerId, reader.id), eq(progress.bookId, book.id))).run();
       tx.delete(slips).where(and(eq(slips.readerId, reader.id), eq(slips.bookId, book.id))).run();
+      tx.delete(thoughts).where(and(eq(thoughts.readerId, reader.id), eq(thoughts.bookId, book.id))).run();
     });
     return c.json({ ok: true });
   });
@@ -151,6 +153,29 @@ export function readingRoutes(db: Db, listening: ListeningService) {
     db.transaction(() => { if (set) keepStamps(db, reader.id, set.made); save(db, reader.id, book, change); });
     return c.json({ ok: true });
   });
+
+  /** Thinking a book through, before writing about it. Only for one who has closed it, and the facts only for one who has read it all. */
+  const closed = (c: Context<AppEnv>) => { const m = mine(c); if (!m.r || (m.r.status !== "finished" && m.r.status !== "given_up")) throw conflict("not closed yet"); return { ...m, r: m.r }; };
+  app.get("/books/:id/thinking", (c) => {
+    const { reader, book, r } = closed(c);
+    const own = db.select().from(thoughts).where(and(eq(thoughts.readerId, reader.id), eq(thoughts.bookId, book.id))).get();
+    const answer: Thinking = {
+      mine: own ? { seen: own.seen, felt: own.felt, because: own.because, example: own.example, text: own.text, spoils: own.spoils } : null,
+      facts: hasFinished(r) ? factsFor(book.key) : [],
+    };
+    return c.json(answer);
+  });
+  app.put("/books/:id/thinking", async (c) => {
+    const { reader, book } = closed(c);
+    const b = await readBody(c);
+    const seen = arr(b.seen, "seen", TROPES.length).map((x) => { const { trope, turned } = (x ?? {}) as Body; return { trope: oneOf(trope, "trope", TROPES), turned: turned === true }; });
+    if (new Set(seen.map((x) => x.trope)).size !== seen.length) throw badRequest("each once");
+    const said = (key: string, most: number) => optStr(b, key, most) ?? "";
+    const row: Thoughts & { updatedAt: number } = { seen, felt: said("felt", THOUGHT_MAX), because: said("because", THOUGHT_MAX), example: said("example", THOUGHT_MAX), text: said("text", LONGER_MAX), spoils: b.spoils === true, updatedAt: Date.now() };
+    db.insert(thoughts).values({ readerId: reader.id, bookId: book.id, ...row }).onConflictDoUpdate({ target: [thoughts.readerId, thoughts.bookId], set: row }).run();
+    return c.json({ ok: true });
+  });
+  app.delete("/books/:id/thinking", (c) => { const { reader, book } = mine(c); db.delete(thoughts).where(and(eq(thoughts.readerId, reader.id), eq(thoughts.bookId, book.id))).run(); return c.json({ ok: true }); });
 
   app.get("/stamps", (c) => c.json(drawerFor(db, me(c).id)));
   /** Out of the drawer. The books that have it keep it. */

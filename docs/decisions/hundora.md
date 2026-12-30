@@ -204,6 +204,7 @@ A goal of so many minutes a day, a clock to read by, and days in a row. It works
 - **A row counts every day one read**, also without the clock. Days off don't break it. A day when the goal was reached has a big orange corner, a day with less a small dark one.
 - **A day keeps its colour** when the goal is changed: it is measured by the goal of that day.
 - **The phone isn't needed.** "I've read my 30 minutes" in the banner is one tap, fills up the day to the goal and can be undone. Any other time, on any day there has been, is written down, changed or removed on a page of its own, also from the calendar and from Log. A day that is filled in afterwards mends the row: it is one's own diary, so nothing is held against it. The bookmark stays where it is.
+- **A slip can be written while the clock runs**, and one comes back to the clock. The bookmark is where it was when one sat down, so the page or chapter can be put right there: a slip that is laid too early would be shown to friends too early.
 - **A forgotten clock** asks after three hours, and one pulls the bookmark back to where one stopped.
 - **Listening counts** if one wants, from Audiobookshelf. Minutes that overlap the clock are counted once.
 - **When the book is finished.** After the fold one sees about how many days are left, by one's own pace in that book and the goal, and can pull the bookmark to see what more minutes would do. Sums, not an algorithm. It is shown after twenty minutes with pages in the book, or an hour in all books. Jumps faster than 200 pages an hour are left out, as those are somebody saying where they already were. It is never something to be behind, and it isn't shown without a goal.
@@ -331,6 +332,22 @@ Sources tried on 2026-12-29 with 16 Swedish and English titles:
 - **A quote that gives the end away is held back like a one-liner**, from the admin too.
 - **A rating is turned into bookmarks** by whoever adds it, since papers use different scales. Many give none, and then the review isn't in the mean.
 - **Only the work's number is sent to Open Library**, at most once a week for each book.
+
+## Thinking a book through
+
+For somebody who wants to learn to review: a few steps when the book is closed, from its page or from the end of the ritual. All of it is optional and can be left at any time.
+
+1. **What did you recognise?** Cards with devices many stories use, eight at a time, dragged to one side or the other. There are 25, written by us, the same for every book.
+2. **Does the book follow the device, or turn it around?** That says more than whether it is there.
+3. **What do you think, why, and where does it show?** Three halves of a sentence.
+4. **What others have noticed**, only for books with checked facts (Dune, for now). Every other book skips the step.
+5. **A draft in one's own words.** Put on its place it becomes the longer text on the book's page, and the reviews that lay blurred can be read. Kept to oneself it is only on one's own page.
+
+- **No right answers.** A fact is marked as known, one reading, or disputed, and has where it was read. An opinion can't be wrong.
+- **One's own first.** What others thought and what is known come after, so that one thinks before one reads. On the book's page nothing is blurred: nobody has to write to be allowed to read.
+- **Facts are written by hand** ([facts.ts](../../apps/hundora/src/server/facts.ts)). Looked at on 2026-12-30: Wikidata has what inspired some 600 books and not Dune's tie to Star Wars; TV Tropes answered a program with a refusal. A language model would make some of it up.
+- **Nothing about how a book ends**, and none of it is sent before the reader has finished.
+- What a reader had already written there is kept: the draft goes under it, and taking the draft back puts the old text back.
 
 ## Drawing a book
 

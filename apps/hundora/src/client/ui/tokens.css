@@ -78,5 +78,6 @@
 @utility tone-orange { --tone: light-dark(#ff6a2b, #52230f); --tone-ink: light-dark(#0c231b, #ffd3bd); --tone-fold: light-dark(#ffd9a0, #a84a22); --tone-on: light-dark(#ffffff, var(--tone)); }
 @utility tone-apricot { --tone: light-dark(#ffd9a0, #3b2a12); --tone-ink: light-dark(#0c231b, #ffe3bc); --tone-fold: var(--orange); --tone-on: light-dark(#ffffff, var(--tone)); }
 @utility tone-mint { --tone: light-dark(#8fd0b4, #17392c); --tone-ink: light-dark(#0c231b, #d6f2e3); --tone-fold: var(--green); --tone-on: light-dark(#ffffff, var(--tone)); }
+@utility tone-paper { --tone: var(--paper); --tone-ink: var(--paper-ink); --tone-fold: var(--orange); --tone-on: var(--paper); }
 @utility tone-reading { --tone: light-dark(#0b5a43, #0a110e); --tone-ink: #ffffff; --tone-fold: var(--mint); --tone-on: var(--dark); }
 @utility tone-night { --tone: light-dark(#0c231b, #0a110e); --tone-ink: #ffffff; --tone-fold: var(--mint); --tone-on: var(--dark); }

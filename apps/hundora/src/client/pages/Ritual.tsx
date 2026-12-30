@@ -256,6 +256,7 @@ function Shelf({ page, rating, ending, onLeave, title }: { page: BookPage; ratin
       <div className="flex flex-col gap-1">
         {placed ? <>
           <button type="button" className="pill pill-pink" onClick={() => onLeave(`/bok/${book.id}`)}>{t(ending?.opened.count ? "ritual.readEnd" : "log.toBook")}</button>
+          <button type="button" className="quiet" onClick={() => onLeave(`/bok/${book.id}/tank`)}>{t("think.practise")}</button>
           <button type="button" className="quiet" onClick={() => onLeave("/")}>{t("ritual.stay")}</button>
         </> : <>
           <p className="mb-1.5 text-center text-lg">{t("ritual.dragBook")}</p>

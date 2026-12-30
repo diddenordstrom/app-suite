@@ -31,6 +31,7 @@ export function useClock(today: Today | undefined): number {
 }
 
 export const timeText = (m: number) => (m < 60 ? t("habit.timeShort", { m }) : m % 60 ? t("habit.time", { h: Math.floor(m / 60), m: m % 60 }) : t("habit.hours", { h: m / 60 }));
+export const clockText = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 export const RIBBON = (depth: number) => `polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - ${depth}px), 0 100%)`;
 export const Corner = ({ size, behind, flap = "var(--orange)", className }: { size: number | string; behind: string; flap?: string; className?: string }) => (
   <svg viewBox="0 0 10 10" aria-hidden className={cn("absolute -top-px -right-px block", className)} style={{ width: size, height: size }}><path d="M0 0h10v10z" fill={behind} /><path d="M0 0v10h10z" fill={flap} /></svg>

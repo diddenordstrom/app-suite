@@ -6,6 +6,8 @@ import { api, refresh, useAction, useQuery } from "../api";
 import { list, nameIn, nameOf, t } from "../i18n";
 import { CloseIcon, ErrorLine, faceColor, Moment, Waiting } from "../ui/kit";
 import { heldAt, heldStyle, useDrag, type Held } from "../ui/drag";
+import { AskNumber } from "../ui/number";
+import { clockText, useClock, useToday } from "../ui/today";
 import { useMe } from "../me";
 import { shouldAskToKeep, type KeepState } from "./Keep";
 
@@ -23,14 +25,15 @@ export function SlipScreen() {
   const { data, error } = useQuery<BookPage>(`/books/${id}`);
   if (!data) return <Waiting error={error} />;
   const { book, mine } = data;
+  const reading = params.get("las") === "1";
   const done = Number(params.get("klar"));
   // After a finished chapter the slip lies at its end; written in between, in the chapter one is reading.
   const pos = done || (book.chapters ? Math.min(book.chapters, (mine?.pos ?? 0) + 1) : mine?.pos ?? 0);
   const from = Number(params.get("fran") ?? pos - 1);
-  return <Writing page={data} pos={pos} midway={!done} here={data.slips.filter((s) => !s.mine && !s.folded && s.text !== null && s.pos > from && s.pos <= pos)} />;
+  return <Writing page={data} pos={pos} midway={!done} reading={reading} here={data.slips.filter((s) => !s.mine && !s.folded && s.text !== null && s.pos > from && s.pos <= pos)} />;
 }
 
-function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; midway: boolean; here: Slip[] }) {
+function Writing({ page, pos, midway, reading, here }: { page: BookPage; pos: number; midway: boolean; reading: boolean; here: Slip[] }) {
   const { book, mine } = page;
   const navigate = useNavigate();
   const [text, setText] = useState("");
@@ -43,7 +46,8 @@ function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; mid
   const { run, busy, error } = useAction();
   const me = useMe().data!;
   const has = text.trim().length > 0;
-  const back = `/bok/${book.id}`;
+  // From the clock, and back to it.
+  const back = reading ? "/las" : `/bok/${book.id}`;
 
   /** Lets the slip lie where its corner is, but on the page, and not on somebody else's. */
   const put = (left: number, top: number) => {
@@ -103,7 +107,7 @@ function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; mid
   const shown = here.slice(0, 2);
   return (
     <Moment tone="tone-apricot" className="gap-3.5">
-      <div className="flex min-h-12 items-center justify-between"><b>{place}</b><Link to={back} replace aria-label={t("common.close")} className="flex size-11 items-center justify-end"><CloseIcon /></Link></div>
+      <div className="flex min-h-12 items-center justify-between gap-3">{reading && !laid ? <NowAt page={page} pos={pos} place={place} /> : <b>{place}</b>}<Link to={back} replace aria-label={t("common.close")} className="flex size-11 items-center justify-end"><CloseIcon /></Link></div>
       <h1 className="display text-[2.875rem]">{t(!laid ? "slip.title" : laid.folded ? "slip.folded" : "slip.stays")}</h1>
       <div ref={pageRef} className="relative aspect-[330/240] w-full text-dark">
         <OpenBook label={t("slip.book", { n: pos })} />
@@ -146,13 +150,37 @@ function Writing({ page, pos, midway, here }: { page: BookPage; pos: number; mid
           <ErrorLine>{error}</ErrorLine>
         </div>
         <div className="flex flex-col gap-0.5">
-          {shouldAskToKeep(me) && !laid.folded
+          {shouldAskToKeep(me) && !laid.folded && !reading
             ? <Link to="/spara" replace state={{ to: back, slip: { title: `${t("slip.yours")}, ${place.toLowerCase()}`, text: text.trim() } } satisfies KeepState} className="pill pill-orange">{t("slip.readOn")}</Link>
             : <Link to={back} replace className="pill pill-orange">{t("slip.readOn")}</Link>}
           <button type="button" className="quiet" disabled={busy} onClick={takeBack}>{t("slip.takeBack")}</button>
         </div>
       </>}
     </Moment>
+  );
+}
+
+/** While the clock runs the bookmark is where it was before, and a slip laid there would be shown too early. So it can be moved here. */
+function NowAt({ page: { book, mine }, pos, place }: { page: BookPage; pos: number; place: string }) {
+  const { data } = useToday();
+  const seconds = useClock(data);
+  const [open, setOpen] = useState(false);
+  const { run, error } = useAction();
+  const at = data?.open?.place;
+  const paged = at?.byPage && at.pages !== null && at.page !== null ? { page: at.page, pages: at.pages } : null;
+  const full = book.chapters ?? 100;
+  const save = (n: number) => void run(async () => {
+    await (paged ? api("POST", `/books/${book.id}/page`, { page: n }) : api("POST", `/books/${book.id}/progress`, { pos: book.chapters ? n - 1 : n }));
+    await refresh();
+  });
+  if (mine?.status !== "reading") return <b>{place}</b>;
+  return (
+    <div className="flex flex-col">
+      <span className="flex items-baseline gap-3"><b>{paged ? t("slip.page", { n: paged.page }) : place}</b><button type="button" className="quiet -my-2.5" onClick={() => setOpen(true)}>{t("slip.where")}</button></span>
+      {data?.open && <span className="text-[0.9375rem] tabular-nums">{data.open.since === null ? t("slip.clockPaused") : t("slip.clock", { time: clockText(data.seconds + seconds) })}</span>}
+      <ErrorLine>{error}</ErrorLine>
+      <AskNumber open={open} title={t(paged ? "slip.wherePage" : book.chapters ? "slip.whereChapter" : "slip.wherePercent")} start={paged ? paged.page : pos} least={paged || book.chapters ? 1 : 0} most={paged ? paged.pages - 1 : book.chapters ? full : full - 1} onClose={() => setOpen(false)} onSave={save} />
+    </div>
   );
 }
 

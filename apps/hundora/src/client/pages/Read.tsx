@@ -2,21 +2,21 @@
  * Reading by the clock. Nothing here is a big button: one opens the book, pulls the bookmark and folds the corner. A tap
  * does the same as a drag, and a line of text says how.
  */
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { cn, Dialog } from "@homelab/ui";
+import { cn } from "@homelab/ui";
 import { DAY_GOAL_MAX, type Place, type Today } from "@/shared/api";
 import { api, refresh, useAction } from "../api";
 import { dayMonth, locale, t, tn } from "../i18n";
 import { BackIcon, ErrorLine, Switch, Waiting } from "../ui/kit";
 import { Cover } from "../ui/Cover";
 import { calm, useGrip } from "../ui/grip";
-import { aheadText, Corner, dayIn, DayPage, daysWith, RIBBON, useClock, useToday } from "../ui/today";
+import { AskNumber } from "../ui/number";
+import { aheadText, clockText, Corner, dayIn, DayPage, daysWith, RIBBON, useClock, useToday } from "../ui/today";
 
 const FULL = "relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col overflow-hidden";
 const TOP = "pt-[calc(0.75rem+env(safe-area-inset-top))]";
 const BOTTOM = "pb-[calc(0.75rem+env(safe-area-inset-bottom))]";
-const clockText = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const clamp = (n: number, least: number, most: number) => Math.max(least, Math.min(most, n));
 const wait = (ms: number) => new Promise((r) => { setTimeout(r, calm() ? 0 : ms); });
 
@@ -106,7 +106,10 @@ function Clock({ today, onDone }: { today: Today; onDone: () => void }) {
         <p className="text-lg font-bold">{t(running ? "today.pauseHow" : "today.pausedHow")}</p>
         <p>{running ? left > 0 ? tn("today.left", left) : t("today.reached") : t("today.pullDown")}</p>
         <ErrorLine>{error}</ErrorLine>
-        <button type="button" className="quiet pointer-events-auto" onClick={finish}>{t("today.done")}</button>
+        <div className="pointer-events-auto flex flex-wrap justify-center gap-x-8">
+          {open.place && <Link to={`/bok/${open.place.book.id}/lapp?las=1`} className="quiet">{t("today.slip")}</Link>}
+          <button type="button" className="quiet" onClick={finish}>{t("today.done")}</button>
+        </div>
       </div>
     </main>
   );
@@ -206,17 +209,10 @@ function Fold({ today, minutes, onMinutes, onFolded }: { today: Today; minutes: 
           <button type="button" className="quiet" disabled={busy} onClick={() => void end({ skip: true })}>{t("ear.skip")}</button></div></div>
       <Corner size={size} behind="var(--background)" className={cn("pointer-events-none z-10", !corner.held && "transition-[width,height] duration-600 ease-[cubic-bezier(0.4,0,0.3,1)]")} />
       <button type="button" aria-label={t("ear.fold")} {...corner.props} className="absolute top-0 right-0 z-20 size-32 cursor-grab touch-none" />
-      <Ask open={asking === "time"} title={t("ear.fixText")} start={read} most={1440} onClose={() => setAsking(null)} onSave={onMinutes} />
-      <Ask open={asking === "pages"} title={t("ear.howMany")} start={pages} most={9999} onClose={() => setAsking(null)} onSave={(n) => { setPages(n); setPage(Math.min(n, Math.floor((pos / (place?.book.chapters ?? 100)) * n))); setUnit("page"); }} />
+      <AskNumber open={asking === "time"} title={t("ear.fixText")} start={read} most={1440} onClose={() => setAsking(null)} onSave={onMinutes} />
+      <AskNumber open={asking === "pages"} title={t("ear.howMany")} start={pages} most={9999} onClose={() => setAsking(null)} onSave={(n) => { setPages(n); setPage(Math.min(n, Math.floor((pos / (place?.book.chapters ?? 100)) * n))); setUnit("page"); }} />
     </main>
   );
-}
-
-function Ask({ open, title, start, most, onClose, onSave }: { open: boolean; title: string; start: number; most: number; onClose: () => void; onSave: (n: number) => void }) {
-  const [n, setN] = useState("");
-  const now = n || (start ? String(start) : "");
-  const save = (e: FormEvent) => { e.preventDefault(); onSave(clamp(Number(now), 1, most)); setN(""); onClose(); };
-  return <Dialog open={open} onClose={onClose} title={title}><form onSubmit={save} className="tone-page flex flex-col gap-3"><input className="box" inputMode="numeric" aria-label={title} value={now} onFocus={(e) => e.target.select()} onChange={(e) => setN(e.target.value.replace(/\D/g, "").slice(0, 4))} /><button className="pill" disabled={!Number(now)}>{t("common.save")}</button></form></Dialog>;
 }
 
 const dayName = (day: string, weekday: "short" | "long") => new Intl.DateTimeFormat(locale, { weekday }).format(new Date(`${day}T12:00:00`)).replace(".", "");
