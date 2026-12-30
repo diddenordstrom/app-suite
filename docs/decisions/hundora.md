@@ -32,7 +32,7 @@ All of it is one small file, [hold.ts](../../apps/hundora/src/server/hold.ts). T
 
 ## Closing a book
 
-**The ritual is the standard way**, from wherever a book is finished. "Logga snabbt" is a shortcut on its first page. Only a book from before, added to the year's shelf, goes straight to the quick log, as it needs its day more than a ceremony. A closed book opens the quick log's page, where everything one thought can be changed.
+**The ritual is for a book one is reading**, from wherever it is finished. "Logga snabbt" is a shortcut on its first page. Every other book goes straight to the quick log (changed 2026-12-30, see below), as it needs its day more than a ceremony. A closed book opens the quick log's page, where everything one thought can be changed.
 
 ### Stamps
 
