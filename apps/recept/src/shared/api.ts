@@ -59,6 +59,10 @@ export interface Recipe extends RecipeInput {
   createdAt: number;
 }
 
+/** What a dish is on a day with several, in the order they are eaten. */
+export const COURSES = ["breakfast", "lunch", "starter", "main", "dessert"] as const;
+export type Course = (typeof COURSES)[number];
+
 /** A dish on a day. What was planned and what was cooked are the same thing: a day that has passed was cooked. */
 export interface Meal {
   id: number;
@@ -66,6 +70,8 @@ export interface Meal {
   /** YYYY-MM-DD. */
   date: string;
   servings: number;
+  /** null = by its category (courseOf in shared/planning.ts). */
+  course: Course | null;
   /** What keeps (frozen things, tins, pasta) is on a shopping list, or it needs no shopping. */
   sent: boolean;
   /** What doesn't keep is. Bought for a week at a time (shared/trips.ts). */

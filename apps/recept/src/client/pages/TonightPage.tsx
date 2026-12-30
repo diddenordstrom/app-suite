@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import type { Meal, Recipe, State } from "@/shared/api";
-import { easyDishes, lunchDays, nextFree, served } from "@/shared/planning";
+import { courseOf, easyDishes, isEvening, lunchDays, nextFree, served } from "@/shared/planning";
 import { cooked } from "@/shared/recipes";
 import { toThaw } from "@/shared/keeping";
 import { nextStart, plannedWeeks } from "@/shared/trips";
@@ -23,7 +23,7 @@ const LONG = 90;
 export function TonightPage({ state }: { state: State }) {
   const now = today(), tomorrow = addDays(now, 1);
   const on = (day: string) => served(day, state.meals, state.recipes);
-  const tonight = on(now), note = tonight.length ? undefined : state.notes.find((n) => n.date === now), next = on(tomorrow);
+  const tonight = on(now).filter(isEvening), note = tonight.length ? undefined : state.notes.find((n) => n.date === now), next = on(tomorrow);
   const { weeks } = state.prefs, start = nextStart(plannedWeeks(state), now), ahead = state.meals.filter((m) => m.date > now).map((m) => m.date).sort().at(-1);
   if (!state.recipes.length) return (
     <Page>
@@ -67,6 +67,7 @@ function Dinner({ meal, recipe: r, state, first, several }: { meal: Meal; recipe
     <article className={cn(several && !first && "mt-6 border-t border-border")}>
       {r.picture !== null && !several && <img src={pictureUrl(r.id, r.picture)} alt="" className="-mx-6 aspect-[4/3] w-[calc(100%+3rem)] max-w-none bg-muted object-cover" />}
       <div className="mt-5 space-y-2">
+        {several && <p className="text-muted-foreground">{t(`course.${courseOf(meal, r)}`)}</p>}
         <Title className={cn(several && "text-[1.9rem] leading-[1.1]")}>{r.title}</Title>
         <p className="text-muted-foreground text-pretty">{[upper(weekdayName(meal.date)), r.minutes && t("recipe.minutes", { n: r.minutes }), t("recipe.servings", { n: meal.servings })].filter(Boolean).join(", ")}.{lunches.length > 0 && ` ${t("tonight.lunches", { days: inWords(lunches.map(weekdayName)) })}`}{begin !== null && begin > 0 && ` ${t("tonight.begin", { from: time(begin), to: time(DINNER) })}`}</p>
       </div>
@@ -136,14 +137,15 @@ export function TiredPage({ state }: { state: State }) {
   const navigate = useNavigate(), now = today();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const tonight = served(now, state.meals, state.recipes);
+  const tonight = served(now, state.meals, state.recipes).filter(isEvening);
   if (!tonight.length && !busy) return <Navigate to="/" replace />;
   const to = nextFree(state.meals, state.notes, now);
   const waits = tonight.some((x) => toThaw(x.meal, x.recipe, state.prefs.frozen).length > 0) && daysBetween(now, to) > 2;
   const instead = async (what?: () => Promise<unknown>, path = "/") => {
     setBusy(true); setError(null);
     try {
-      await act((async () => { for (const { meal } of tonight) await changeMeal(meal.id, { date: to }); await what?.(); })());
+      // The whole dinner goes, each course as what it is.
+      await act((async () => { for (const { meal } of tonight) await changeMeal(meal.id, { date: to, ...(meal.course && { course: meal.course }) }); await what?.(); })());
       navigate(path, { replace: true });
     } catch (e) { setError(problem(e)); setBusy(false); }
   };

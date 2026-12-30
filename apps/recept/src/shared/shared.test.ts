@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ingredientLine, parseIngredient, toMetric } from "./amounts";
 import type { Meal, Prefs, Recipe, Span } from "./api";
 import { byLongestSince, cooked, countTags, filterRecipes, suggest } from "./recipes";
-import { dishDays, easyDishes, ideasFor, lunchDays, nextFree, planFor, served, servingsBeside, servingsFor } from "./planning";
+import { courseOf, dishDays, easyDishes, ideasFor, lunchDays, nextFree, planFor, served, servingsBeside, servingsFor } from "./planning";
 import { goodsFor, listName, shoppingList, usualUnits } from "./shopping";
 import { buyName } from "./packs";
 import { FIRST_PREFS, isStaple } from "./staples";
@@ -14,7 +14,7 @@ import { addDays, daysBetween, isDay, mondayOf, today, weekNumber } from "./week
 const recipe = (id: number, title: string, lines: string[] = [], over: Partial<Recipe> = {}): Recipe => ({
   id, mine: true, title, minutes: 40, difficulty: null, servings: 4, tags: [], ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, excluded: false, favourite: false, remarks: [], createdAt: id, ...over,
 });
-const meal = (id: number, recipeId: number, date: string, over: Partial<Meal> = {}): Meal => ({ id, recipeId, date, servings: 4, sent: false, freshSent: false, thawed: false, ...over });
+const meal = (id: number, recipeId: number, date: string, over: Partial<Meal> = {}): Meal => ({ id, recipeId, date, servings: 4, course: null, sent: false, freshSent: false, thawed: false, ...over });
 
 describe("the shopping list", () => {
   const tomato = recipe(1, "Tomatsoppa", ["2 burkar krossade tomater", "2 dl grädde", "500 g potatis", "salt", "5 dl vatten"]);
@@ -284,6 +284,13 @@ describe("weeks and shopping", () => {
     const n = (r: Recipe, there: Meal[]) => servingsBeside(r, day, { meals: there, recipes, prefs });
     expect([n(main, []), n(toast, []), n(main, [meal(1, 4, day)]), n(second, [meal(1, 1, day)])]).toEqual([4, 2, 4, 2]);
     expect(ideasFor([toast], [], before, { day, late: false }, [])).toEqual([]);
+  });
+  it("takes a dish as what it was said to be that day, or else by its category", () => {
+    const day = "2027-01-05", recipes = [recipe(1, "Stek"), recipe(2, "Langos"), recipe(3, "Paj", [], { tags: ["efterrätt"] }), recipe(4, "Gröt")];
+    const meals = [meal(1, 1, day), meal(2, 2, day, { course: "starter" }), meal(3, 3, day), meal(4, 4, day, { course: "breakfast" })];
+    expect(served(day, meals, recipes).map((x) => [x.recipe.title, courseOf(x.meal, x.recipe)])).toEqual([["Gröt", "breakfast"], ["Langos", "starter"], ["Stek", "main"], ["Paj", "dessert"]]);
+    // A breakfast doesn't take the lunch boxes from dinner.
+    expect(servingsBeside(recipes[0]!, day, { meals: [meals[3]!], recipes, prefs: { ...FIRST_PREFS, people: 2, lunches: true } })).toBe(4);
   });
   it("never has a dessert for dinner, and a nödrätt only when it is everyday food too", () => {
     const pie = recipe(1, "Paj", [], { tags: ["efterrätt", "helg"], difficulty: "easy" }), toast = recipe(2, "Toast", [], { tags: ["nödrätt"] }), scones = recipe(3, "Scones", [], { tags: ["nödrätt", "vardag"] });

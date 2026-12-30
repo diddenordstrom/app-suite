@@ -48,7 +48,7 @@ export function WeekPage({ state }: { state: State }) {
     const meals = served(day, state.meals, state.recipes).filter((x) => x.meal.id !== removed?.id), note = meals.length ? undefined : state.notes.find((n) => n.date === day), past = day < now;
     return (
       <DayRow key={day} day={day} now={day === now} more={!past && meals.length > 0 && `/veckan/${day}`}>
-        {meals.map(({ meal: m, recipe: r }) => <MealRow key={m.id} meal={m} recipe={r} state={state} fixed={past} onSwipe={saving ? undefined : () => void swipe(m)} note={!past && [toThaw(m, r, state.prefs.frozen).length > 0 && !m.thawed && t("week.frozen"), m.sent && t("week.sent")].filter(Boolean).join(", ")} />)}
+        {meals.map(({ meal: m, recipe: r }) => <MealRow key={m.id} meal={m} recipe={r} state={state} fixed={past} several={meals.length > 1} onSwipe={saving ? undefined : () => void swipe(m)} note={!past && [toThaw(m, r, state.prefs.frozen).length > 0 && !m.thawed && t("week.frozen"), m.sent && t("week.sent")].filter(Boolean).join(", ")} />)}
         {note && <DayText action={<button type="button" className={textButton} onClick={() => clear(day)}>{t("meal.change")}</button>}>{t(`note.${note.kind}`)}</DayText>}
         {!meals.length && !note && <DayText action={!past && <Link to={`/veckan/${day}`} className={textButton}>{t("week.choose")}</Link>}>{past ? t("week.nothing") : isTreatDay(day) ? t("week.empty") : t("week.easy")}</DayText>}
         {removed?.date === day && <div role="status"><DayText action={<button type="button" disabled={saving} className={textButton} onClick={() => void putBack(removed)}>{t("recipe.cookedUndo")}</button>}>{t("week.removed", { title: state.recipes.find((r) => r.id === removed.recipeId)?.title ?? "" })}</DayText></div>}

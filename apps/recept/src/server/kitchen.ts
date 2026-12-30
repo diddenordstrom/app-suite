@@ -5,7 +5,7 @@ import { canEdit, canRemove } from "../shared/recipes";
 import { sharedIn, steersIn, storedTags } from "../shared/tags";
 import { withDefaults } from "../shared/staples";
 import { addDays } from "../shared/week";
-import type { DayNote, Meal, Member, NoteKind, Prefs, Recipe, RecipeInput, Rights } from "../shared/api";
+import type { Course, DayNote, Meal, Member, NoteKind, Prefs, Recipe, RecipeInput, Rights } from "../shared/api";
 import type { Db } from "./db";
 import { dayNotes, excludedRecipes, favouriteRecipes, households, householdTags, meals, members, periods, pictures, recipes, reviews, users } from "./db/schema";
 import { ApiError } from "./http";
@@ -214,15 +214,15 @@ export function createKitchen(db: Db) {
   }
 
   const mealsOf = (hid: number): Meal[] => db.select().from(meals).where(eq(meals.householdId, hid)).orderBy(meals.date, meals.id).all()
-    .map((m) => ({ id: m.id, recipeId: m.recipeId, date: m.date, servings: m.servings, sent: m.sentAt !== null, freshSent: m.freshSentAt !== null, thawed: m.thawedAt !== null }));
-  function plan(hid: number, m: { recipeId: number; date: string; servings: number; sent: boolean; freshSent?: boolean; thawed?: boolean }, now = Date.now()): number {
+    .map((m) => ({ id: m.id, recipeId: m.recipeId, date: m.date, servings: m.servings, course: m.course, sent: m.sentAt !== null, freshSent: m.freshSentAt !== null, thawed: m.thawedAt !== null }));
+  function plan(hid: number, m: { recipeId: number; date: string; servings: number; sent: boolean; freshSent?: boolean; thawed?: boolean; course?: Course | null }, now = Date.now()): number {
     recipe(hid, m.recipeId);
     setNote(hid, m.date, null);
-    return db.insert(meals).values({ householdId: hid, recipeId: m.recipeId, date: m.date, servings: m.servings, sentAt: m.sent ? now : null, freshSentAt: m.freshSent ?? m.sent ? now : null, thawedAt: m.thawed ? now : null }).returning({ id: meals.id }).get().id;
+    return db.insert(meals).values({ householdId: hid, recipeId: m.recipeId, date: m.date, servings: m.servings, course: m.course ?? null, sentAt: m.sent ? now : null, freshSentAt: m.freshSent ?? m.sent ? now : null, thawedAt: m.thawed ? now : null }).returning({ id: meals.id }).get().id;
   }
-  /** Another day, or another number of servings. What was sent to a list is still sent. */
-  function change(hid: number, id: number, to: { date?: string; servings?: number }): void {
-    if (!db.update(meals).set(to).where(and(eq(meals.id, id), eq(meals.householdId, hid))).run().changes) throw gone("meal");
+  /** Another day, number of servings or course. What was sent to a list is still sent. What it was that day says nothing about another. */
+  function change(hid: number, id: number, to: { date?: string; servings?: number; course?: Course }): void {
+    if (!db.update(meals).set({ ...(to.date && { course: null }), ...to }).where(and(eq(meals.id, id), eq(meals.householdId, hid))).run().changes) throw gone("meal");
     if (to.date) setNote(hid, to.date, null);
   }
   function setThawed(hid: number, id: number, done: boolean, now = Date.now()): void {

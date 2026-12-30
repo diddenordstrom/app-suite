@@ -1,5 +1,5 @@
 import { foldUnit } from "../shared/amounts";
-import { DIFFICULTIES, type Difficulty, type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type RecipeInput, type Span } from "../shared/api";
+import { type Course, COURSES, DIFFICULTIES, type Difficulty, type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type RecipeInput, type Span } from "../shared/api";
 import { parseTag, sharedIn, STEERS, storedTags } from "../shared/tags";
 import { isDay } from "../shared/week";
 import { bad } from "./http";
@@ -35,6 +35,10 @@ export function readSpan(b: Record<string, unknown>): Span {
   const from = readDay(b.from), to = readDay(b.to);
   if (to < from) throw bad("to must not be before from");
   return { from, to, allFresh: b.allFresh === true };
+}
+export function readCourse(v: unknown): Course {
+  if (!COURSES.includes(v as Course)) throw bad(`course must be one of ${COURSES.join(", ")}`);
+  return v as Course;
 }
 export function readServings(v: unknown): number {
   if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > MAX_SERVINGS) throw bad(`servings must be 1 to ${MAX_SERVINGS}`);
