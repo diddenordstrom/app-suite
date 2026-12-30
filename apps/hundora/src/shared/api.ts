@@ -38,6 +38,8 @@ export interface OwnStamp { text: string; spoils: boolean }
 export type SetStamp = { key: StampKey } | OwnStamp;
 /** As others get it: without the words when they are held back. */
 export type Stamp = SetStamp | { held: true };
+/** Only the month or the year is known: the date is the first day of it. */
+export type Roughly = "month" | "year" | null;
 export const STAMP_MAX = 20;
 export const STAMPS_EACH = 2;
 /** What can be set beside the app's own: the reader's, and those of their friends. */
@@ -50,6 +52,7 @@ export interface MyReading {
   pos: number;
   startedOn: string | null;
   endedOn: string | null;
+  endedAbout: Roughly;
   rating: number | null;
   stamps: SetStamp[];
   guess: Guess | null;
@@ -69,7 +72,7 @@ export interface MyReading {
   /** It has been finished before this time. */
   again: boolean;
   /** Those times, the latest first, with what the rating was. Only ever sent to the reader. */
-  earlier: { endedOn: string | null; rating: number | null }[];
+  earlier: { endedOn: string | null; endedAbout: Roughly; rating: number | null }[];
 }
 
 export interface Invite {
@@ -346,7 +349,7 @@ export interface GoalPage {
   /** Null: none set for this year. */
   target: number | null;
   /** Finished in the year, in that order. */
-  books: { book: BookBrief; nth: number; endedOn: string; rating: number | null }[];
+  books: { book: BookBrief; nth: number; endedOn: string; endedAbout: Roughly; rating: number | null }[];
   /** For oneself: which clubs see the shelf, and what they read together. */
   clubs: { id: number; name: string; members: number; shown: boolean; goal: ClubGoal | null }[];
   /** Years to look at. */
@@ -436,7 +439,7 @@ export interface Period {
 /** Only ever sent to the reader. */
 export interface Statistics extends Counted { habit: Habit | null; months: number[]; years: { year: number; count: number }[]; now: Period; always: Period }
 /** Every time a book was finished, the latest first. `endedOn` is null when nobody knows the day. Only ever sent to the reader. */
-export interface Diary extends Counted { times: { book: BookBrief; nth: number; endedOn: string | null; rating: number | null }[] }
+export interface Diary extends Counted { times: { book: BookBrief; nth: number; endedOn: string | null; endedAbout: Roughly; rating: number | null }[] }
 /** A line of one's own that somebody likes. */
 export interface Liked { book: BookBrief; line: string; hearts: number }
 /** A book the world reads just now. `here`: when somebody has added it. */

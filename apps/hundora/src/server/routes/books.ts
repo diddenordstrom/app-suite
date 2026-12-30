@@ -146,10 +146,10 @@ export function bookRoutes(db: Db, catalogue: Catalogue, listening: ListeningSer
     const body: BookPage = {
       book: briefs(db, [book.id]).get(book.id)!,
       mine: mine ? {
-        status: mine.status, pos: mine.pos, startedOn: mine.startedOn, endedOn: mine.endedOn, rating: mine.rating, stamps: mine.stamps,
+        status: mine.status, pos: mine.pos, startedOn: mine.startedOn, endedOn: mine.endedOn, endedAbout: mine.endedAbout, rating: mine.rating, stamps: mine.stamps,
         guess: mine.guess as Guess | null, line: mine.line, lineSpoils: mine.lineSpoils, longer: mine.longer, longerSpoils: mine.longerSpoils, note: mine.note, pages: mine.pages, page: pageOf(mine, book), byPage: mine.byPage, again: mine.nth > 1,
         thought: db.select({ text: thoughts.text }).from(thoughts).where(and(eq(thoughts.readerId, reader.id), eq(thoughts.bookId, book.id))).get()?.text || null,
-        earlier: earlier(db, reader.id, book.id).filter((p) => p.status === "finished").map((p) => ({ endedOn: p.endedOn, rating: p.rating })),
+        earlier: earlier(db, reader.id, book.id).filter((p) => p.status === "finished").map((p) => ({ endedOn: p.endedOn, endedAbout: p.endedAbout, rating: p.rating })),
       } : null,
       friends: average(rows.filter(ours).map((r) => r.rating)),
       all: average(rows.map((r) => r.rating)),

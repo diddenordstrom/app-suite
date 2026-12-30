@@ -4,10 +4,10 @@ import { cn } from "@homelab/ui";
 import { GUESSES, LINE_MAX, type BookPage, type Ending, type Guess } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
 import { dayMonth, decimal, inWords, t, tn, todayIso, upper, type MsgKey } from "../i18n";
-import { BackIcon, CloseIcon, ErrorLine, Face, Moment, Waiting } from "../ui/kit";
-import { BigSpine, BooksBeside, InTheYear, LineField, openedText, PullBookmarks, ratingWord, Spoils } from "../ui/closing";
+import { BackIcon, CloseIcon, ErrorLine, Moment, Waiting } from "../ui/kit";
+import { LineField, PullBookmarks, ratingWord, Spoils } from "../ui/closing";
 import { Cover } from "../ui/Cover";
-import { NextPart } from "../ui/series";
+import { Shelf } from "../ui/shelf";
 import { MakeStamp, RoundStamp, sameStamps, StampChips, StampPills, stampText, useStamps } from "../ui/stamps";
 import { tooLong, WriteMore } from "../ui/longer";
 import { useDrag } from "../ui/drag";
@@ -16,7 +16,6 @@ import { afterwards } from "./Keep";
 import { tookText } from "./Log";
 
 type Step = "close" | "back" | "rate" | "stamp" | "line" | "shelf";
-const SPRING = "transform 450ms cubic-bezier(0.3, 1.35, 0.5, 1)";
 
 /**
  * Closing a book, by hand. The book is saved the moment it is shut; every step after that saves what it asks for by
@@ -157,7 +156,9 @@ function Steps({ page, finished, ending }: { page: BookPage; finished: boolean; 
     </Moment>
   );
 
-  return <Moment tone="tone-green">{head}<Shelf page={page} rating={rating || (mine?.rating ?? 0)} ending={ending} onLeave={(to) => { const next = afterwards(me, to); navigate(next.to, { replace: true, state: next.state }); }} title={title} /></Moment>;
+  const leave = (to: string) => { const next = afterwards(me, to); navigate(next.to, { replace: true, state: next.state }); };
+  return <Moment tone="tone-green">{head}<Shelf page={page} rating={rating || (mine?.rating ?? 0)} ending={ending} onLeave={leave} title={title}
+    more={<><button type="button" className="quiet" onClick={() => leave(`/bok/${book.id}/tank`)}>{t("think.practise")}</button><button type="button" className="quiet" onClick={() => leave("/")}>{t("ritual.stay")}</button></>} /></Moment>;
 }
 
 const Chips = ({ label, children }: { label: string; children: ReactNode }) => <div role="group" aria-label={label}><h2 className="subheading mt-1 mb-2.5">{label}</h2><div className="flex flex-wrap gap-2">{children}</div></div>;
@@ -217,52 +218,6 @@ function LookBack({ ending, chapters, title }: { ending: Ending; chapters: numbe
         {from && <h2 className="subheading mt-1">{t("ritual.hidden")}</h2>}
         {hidden.map((h, i) => <div key={i} className="grid grid-cols-[62px_minmax(0,1fr)] items-start gap-2.5 bg-pink px-3.5 py-3 text-dark"><b className="pt-0.5 text-[0.9375rem]">{chapters ? upper(`${t("slips.chapter")} ${h.pos}`) : `${h.pos} %`}</b><span className="text-lg leading-tight">{h.text}</span></div>)}
       </div>}
-    </>
-  );
-}
-
-/** The book lies below the shelf until it is dragged, or helped, to its place. */
-function Shelf({ page, rating, ending, onLeave, title }: { page: BookPage; rating: number; ending: Ending | undefined; onLeave: (to: string) => void; title: (s: string) => ReactNode }) {
-  const { book } = page;
-  const DOWN = 252;
-  const [placed, setPlaced] = useState(false);
-  const [near, setNear] = useState(false);
-  // The book is seen landing on the shelf before the whole year's takes its place.
-  const [landed, setLanded] = useState(false);
-  useEffect(() => { if (!placed) return; const timer = setTimeout(() => setLanded(true), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1100); return () => clearTimeout(timer); }, [placed]);
-  const away = (p: { dx: number; dy: number }) => Math.hypot(p.dx, DOWN + p.dy);
-  const drag = useDrag((p) => { setNear(false); if (placed || away(p) >= 70) return false; setPlaced(true); return true; }, (p) => setNear(away(p) < 70));
-  const x = placed ? 0 : drag.dx;
-  const y = placed ? 0 : DOWN + drag.dy;
-  const tilt = placed ? 0 : -9 * Math.min(1, Math.hypot(x, y) / DOWN);
-  const people = ending?.opened.people ?? [];
-  return (
-    <>
-      <div className="flex flex-1 flex-col gap-4.5">
-        <div role="status">{title(t(placed ? "ritual.there" : "ritual.shelve"))}</div>
-        {landed && ending?.year ? <InTheYear year={ending.year} /> : <div className="flex min-h-[266px] flex-col justify-end pt-6.5">
-          <BooksBeside titles={ending?.shelf ?? []}>
-            <div className="relative z-10 h-[206px] w-[54px] shrink-0">
-              {!placed && <span aria-hidden className={cn("absolute inset-0 rounded-t-[3px] border-2 border-b-0 border-dashed border-mint", near && "bg-pink")} />}
-              <button type="button" aria-label={t("ritual.bookLabel", { title: book.title })} disabled={placed} {...drag.handlers} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPlaced(true); } }}
-                className={cn("absolute inset-0 touch-none select-none", !placed && (drag.dragging ? "cursor-grabbing" : "cursor-grab"))}
-                style={{ transform: `translate(${x}px, ${y}px) rotate(${tilt}deg)`, transition: drag.dragging ? "none" : SPRING }}><BigSpine title={book.title} rating={rating} /></button>
-            </div>
-          </BooksBeside>
-        </div>}
-        {placed && ending?.next && <NextPart next={ending.next} />}
-        {placed && !!ending?.opened.count && <div className="flex items-center gap-3"><span className="flex">{people.slice(0, 3).map((p) => <span key={p.id} className="-mr-2 flex"><Face person={p} size={38} /></span>)}</span><p className="ml-2 text-lg leading-tight"><b>{t("log.opened")}</b> {openedText(ending.opened)}</p></div>}
-      </div>
-      <div className="flex flex-col gap-1">
-        {placed ? <>
-          <button type="button" className="pill pill-pink" onClick={() => onLeave(`/bok/${book.id}`)}>{t(ending?.opened.count ? "ritual.readEnd" : "log.toBook")}</button>
-          <button type="button" className="quiet" onClick={() => onLeave(`/bok/${book.id}/tank`)}>{t("think.practise")}</button>
-          <button type="button" className="quiet" onClick={() => onLeave("/")}>{t("ritual.stay")}</button>
-        </> : <>
-          <p className="mb-1.5 text-center text-lg">{t("ritual.dragBook")}</p>
-          <button type="button" className="quiet" onClick={() => setPlaced(true)}>{t("ritual.shelveIt")}</button>
-        </>}
-      </div>
     </>
   );
 }

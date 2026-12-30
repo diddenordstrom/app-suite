@@ -34,7 +34,7 @@ export function statisticsOf(db: Db, readerId: number): Statistics {
     const read = times.filter((x) => within(x.endedOn));
     const ids = [...new Set(read.map((x) => x.bookId))];
 
-    const each = read.flatMap((x) => (x.startedOn && x.endedOn && x.startedOn <= x.endedOn ? [{ book: by.get(x.bookId)!, nth: x.nth, days: dayNo(x.endedOn) - dayNo(x.startedOn) + 1 }] : [])).sort((a, b) => a.days - b.days);
+    const each = read.flatMap((x) => (x.startedOn && x.endedOn && !x.endedAbout && x.startedOn <= x.endedOn ? [{ book: by.get(x.bookId)!, nth: x.nth, days: dayNo(x.endedOn) - dayNo(x.startedOn) + 1 }] : [])).sort((a, b) => a.days - b.days);
 
     const spans = open.filter((s) => year === null || (s.from <= last && s.to >= first)).map((s) => (year === null ? s : { ...s, from: s.from < first ? first : s.from, to: s.to > last ? last : s.to }));
     const perDay = new Map<number, number>();
@@ -81,7 +81,8 @@ export function statisticsOf(db: Db, readerId: number): Statistics {
   };
 
   const counted = countBooks(times);
-  const booksIn = (from: string) => new Set(times.filter((x) => x.endedOn?.startsWith(from)).map((x) => x.bookId)).size;
+  // One that was read some time in the year is in the year, and in none of its months.
+  const booksIn = (from: string) => new Set(times.filter((x) => x.endedOn?.startsWith(from) && (from.length < 7 || x.endedAbout !== "year")).map((x) => x.bookId)).size;
   const firstYear = Math.max(counted.year - 7, Math.min(counted.year, ...times.flatMap((x) => (x.endedOn ? [Number(x.endedOn.slice(0, 4))] : []))));
   return {
     ...counted, habit: habitOf(db, readerId), months: Array.from({ length: 12 }, (_, i) => booksIn(`${counted.year}-${String(i + 1).padStart(2, "0")}`)),

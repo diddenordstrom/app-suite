@@ -50,6 +50,13 @@ All of it is one small file, [hold.ts](../../apps/hundora/src/server/hold.ts). T
 - **It isn't sent with the page, only that it is there.** "Läs hela" asks for it. A held one is answered with 404, the same as none.
 - **A review from Goodreads is shared one at a time**, and is read through first: the app put the private notes from the file in the same text. What came with the file is kept as it was.
 
+### Books read some other time
+
+"Read" on a book that one isn't in the middle of opens the quick log and not the ritual: when, how it was, a line, and one puts it on the shelf. It is put there by hand in both, since that is the fun of it; the quick log did it by itself at first. The ritual stays for a book one is finishing now.
+
+- **About when.** A day, a month, a year, or nobody knows. A month or a year is kept as its first day and marked as such (`ended_about`), so it counts in its year, in no month that nobody said, and never as a number of days.
+- **The next book starts from the same answer**, as whoever fills in last year's does many in a row.
+
 ## Paper books
 
 A loan card for a book on paper, so that it goes round in a club instead of being bought twice. No prices, no selling, no loan times and no reminders. All of it is in [loans.ts](../../apps/hundora/src/server/loans.ts).

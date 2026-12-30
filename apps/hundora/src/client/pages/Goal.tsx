@@ -81,8 +81,8 @@ function Shelf({ page, onChange }: { page: GoalPage; onChange?: () => void }) {
       <section className="px-5 pt-6.5">
         <h2 className="heading">{year === now ? t("goal.these") : t("goal.theseYear", { year })}</h2>
         {!books.length && mine && <p className="mt-2">{t("goal.none")}</p>}
-        <ul className="mt-1">{[...books].reverse().map(({ book, nth, endedOn, rating }) => (
-          <li key={`${book.id}-${nth}`} className="border-b-2 border-border"><Link to={`/bok/${book.id}`} className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3.5 py-2.5"><Cover book={book} className="w-11" /><span><b className="block leading-tight">{book.title}</b><span className="text-[0.9375rem] text-muted-foreground">{t("goal.read", { month: month(endedOn.slice(0, 7)) })}</span></span>{rating !== null && <Bookmarks rating={rating} />}</Link></li>))}
+        <ul className="mt-1">{[...books].reverse().map(({ book, nth, endedOn, endedAbout, rating }) => (
+          <li key={`${book.id}-${nth}`} className="border-b-2 border-border"><Link to={`/bok/${book.id}`} className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3.5 py-2.5"><Cover book={book} className="w-11" /><span><b className="block leading-tight">{book.title}</b><span className="text-[0.9375rem] text-muted-foreground">{endedAbout === "year" ? endedOn.slice(0, 4) : t("goal.read", { month: month(endedOn.slice(0, 7)) })}</span></span>{rating !== null && <Bookmarks rating={rating} />}</Link></li>))}
         </ul>
         {mine && <Link to="/mal/tidigare" className="pill pill-line mt-4.5">{t("goal.earlier")}</Link>}
       </section>

@@ -47,6 +47,6 @@ function keepWords(db: Db, id: number, theirs: number[]) {
     const status = saidStatus(r);
     if (!status || !saysSomething(r)) continue;
     // What only they saw doesn't come along: the days, the review, that they read it again.
-    db.update(readings).set({ readerId: nobody, status, nth: 1, posBefore: null, startedOn: null, endedOn: null, guess: null, note: null, pages: null }).where(and(eq(readings.readerId, id), eq(readings.bookId, r.bookId))).run();
+    db.update(readings).set({ readerId: nobody, status, nth: 1, posBefore: null, startedOn: null, endedOn: null, endedAbout: null, guess: null, note: null, pages: null }).where(and(eq(readings.readerId, id), eq(readings.bookId, r.bookId))).run();
   }
 }

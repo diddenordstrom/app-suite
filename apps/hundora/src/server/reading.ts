@@ -29,7 +29,8 @@ export function slipsIn(db: Db, bookId: number, viewerId: number): SlipRow[] {
 
 export function save(db: Db, readerId: number, book: BookRow, change: Partial<Omit<ReadingRow, "readerId" | "bookId">>): ReadingRow {
   if (change.line !== undefined && change.line !== readingOf(db, readerId, book.id)?.line) forgetHearts(db, readerId, book.id);
-  const row = { updatedAt: Date.now(), ...change };
+  // A day that is set is a day, unless it is said to be about then.
+  const row = { updatedAt: Date.now(), ...(change.endedOn !== undefined && { endedAbout: null }), ...change };
   return db.insert(readings).values({ status: "reading", ...row, readerId, bookId: book.id })
     .onConflictDoUpdate({ target: [readings.readerId, readings.bookId], set: row }).returning().get();
 }
@@ -93,7 +94,7 @@ export const stillOpen = (db: Db, readerId: number, bookId: number) =>
 
 type Closed = ReadingRow & { status: "finished" | "given_up" };
 const keep = (tx: Pick<Db, "insert">, r: Closed, rating: number | null) =>
-  tx.insert(pastReadings).values({ readerId: r.readerId, bookId: r.bookId, nth: r.nth, status: r.status, startedOn: r.startedOn, endedOn: r.endedOn, rating, endedAt: r.endedAt }).run();
+  tx.insert(pastReadings).values({ readerId: r.readerId, bookId: r.bookId, nth: r.nth, status: r.status, startedOn: r.startedOn, endedOn: r.endedOn, endedAbout: r.endedAbout, rating, endedAt: r.endedAt }).run();
 
 /** A finished book from the start again. The time that was is kept; the rating and the line stand until they are changed. */
 export function readAgain(db: Db, r: ReadingRow | undefined) {
@@ -101,7 +102,7 @@ export function readAgain(db: Db, r: ReadingRow | undefined) {
   db.transaction((tx) => {
     const last = tx.select({ n: max(pastReadings.nth) }).from(pastReadings).where(pastOf(db, r.readerId, r.bookId)).get()?.n ?? 0;
     keep(tx, { ...r, status: "finished" }, r.rating);
-    tx.update(readings).set({ status: "reading", nth: Math.max(last, r.nth) + 1, pos: 0, page: null, posBefore: null, startedOn: today(), endedOn: null, updatedAt: Date.now() })
+    tx.update(readings).set({ status: "reading", nth: Math.max(last, r.nth) + 1, pos: 0, page: null, posBefore: null, startedOn: today(), endedOn: null, endedAbout: null, updatedAt: Date.now() })
       .where(and(eq(readings.readerId, r.readerId), eq(readings.bookId, r.bookId))).run();
   });
 }
@@ -117,10 +118,10 @@ export function backToLast(db: Db, r: ReadingRow | undefined, how: "put down" | 
   const book = db.select().from(books).where(eq(books.id, r.bookId)).get()!;
   db.transaction((tx) => {
     tx.delete(pastReadings).where(before).run();
-    if (how === "put down") keep(tx, { ...r, status: "given_up", endedOn: today(), endedAt: null }, null);
+    if (how === "put down") keep(tx, { ...r, status: "given_up", endedOn: today(), endedAbout: null, endedAt: null }, null);
     else tx.delete(progress).where(and(eq(progress.readerId, r.readerId), eq(progress.bookId, r.bookId), eq(progress.nth, r.nth))).run();
     tx.update(readings).set({
-      status: "finished", nth: last.nth, pos: fullPos(book), page: null, posBefore: null, startedOn: last.startedOn, endedOn: last.endedOn, endedAt: last.endedAt, updatedAt: Date.now(),
+      status: "finished", nth: last.nth, pos: fullPos(book), page: null, posBefore: null, startedOn: last.startedOn, endedOn: last.endedOn, endedAbout: last.endedAbout, endedAt: last.endedAt, updatedAt: Date.now(),
       // This time's rating goes with it. While it was only being read, the rating is still the last one.
       ...(r.status === "finished" ? { rating: last.rating ?? r.rating } : {}),
     }).where(here).run();

@@ -142,13 +142,19 @@ export function readingRoutes(db: Db, listening: ListeningService) {
     if (b.lineSpoils !== undefined) change.lineSpoils = b.lineSpoils === true;
     if (b.longer !== undefined) change.longer = optStr(b, "longer", LONGER_MAX);
     if (b.longerSpoils !== undefined) change.longerSpoils = b.longerSpoils === true;
-    if (b.endedOn !== undefined) {
+    // Read, and nobody knows when: no day, and no news.
+    if (b.endedOn === null) Object.assign(change, { endedOn: null, endedAt: null });
+    else if (b.endedOn !== undefined) {
       const day = str(b, "endedOn", 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || day > today()) throw badRequest("endedOn must be a day that has been");
+      const about = b.endedAbout == null ? null : oneOf(b.endedAbout, "endedAbout", ["month", "year"] as const);
+      if (about && !day.endsWith(about === "year" ? "-01-01" : "-01")) throw badRequest("about is the first day of it");
       change.endedOn = day;
+      change.endedAbout = about;
       // A book from long ago is filled in on the shelf, not news to the others.
-      change.endedAt = day === today() ? r.endedAt ?? Date.now() : Date.parse(`${day}T12:00:00Z`);
-      if (r.startedOn && r.startedOn > day) change.startedOn = null;
+      change.endedAt = day === today() && !about ? r.endedAt ?? Date.now() : Date.parse(`${day}T12:00:00Z`);
+      const known = about === "year" ? 4 : about === "month" ? 7 : 10;
+      if (r.startedOn && r.startedOn.slice(0, known) > day.slice(0, known)) change.startedOn = null;
     }
     db.transaction(() => { if (set) keepStamps(db, reader.id, set.made); save(db, reader.id, book, change); });
     return c.json({ ok: true });

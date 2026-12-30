@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-30 · decision · Hundöra: books read long ago are logged quickly, about when, and put on the shelf by hand ([log/2026-12.md](log/2026-12.md))
 - 2026-12-30 · decision · Hundöra: thinking a book through, and a slip from the clock ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: when a book is finished, and slips that follow the finger ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: a reading goal, a clock, and things to take hold of instead of buttons ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-29 · decision · Hundöra: draw a book, by chance and not by taste ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: a translation's series, and the other books on the book's page ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: what the catalogues answer is kept for good ([log/2026-12.md](log/2026-12.md))
-- 2026-12-29 · decision · Hundöra: what a book is about, and Swedish books by their English title ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

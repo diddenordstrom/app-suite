@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { LINE_MAX, type BookPage, type Ending, type MyReading, type ShelfBook } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
-import { dayMonth, decimal, t, tn, todayIso } from "../i18n";
+import { decimal, month as monthName, t, tn, todayIso, upper } from "../i18n";
 import { CloseIcon, ErrorLine, Moment, Screen, Waiting } from "../ui/kit";
 import { BigSpine, BooksBeside, InTheYear, LineField, openedText, PullBookmarks, ratingWord, Spoils } from "../ui/closing";
 import { Cover } from "../ui/Cover";
@@ -11,6 +11,7 @@ import { useMe } from "../me";
 import { placeText } from "./Book";
 import { afterwards } from "./Keep";
 import { NextPart } from "../ui/series";
+import { Shelf } from "../ui/shelf";
 import { MakeStamp, sameStamps, StampChips, StampPills, useStamps } from "../ui/stamps";
 import { tooLong, WriteMore } from "../ui/longer";
 
@@ -48,12 +49,52 @@ export const tookText = (from: string | null, to: string, chapters: number | nul
 export function QuickLog() {
   const { id = "" } = useParams();
   const { data, error } = useQuery<BookPage>(`/books/${id}`);
-  const [saved, setSaved] = useState(false);
+  // A book that is new on the shelf is put there by hand. One whose line was changed stands there already.
+  const [saved, setSaved] = useState<"new" | "changed" | null>(null);
   if (!data) return <Waiting error={error} />;
-  return saved ? <Saved page={data} onChange={() => setSaved(false)} /> : <Form page={data} onSaved={() => setSaved(true)} />;
+  if (saved === "new") return <PutIn page={data} />;
+  return saved ? <Saved page={data} onChange={() => setSaved(null)} /> : <Form page={data} onSaved={setSaved} />;
 }
 
-function Form({ page: { book, mine }, onSaved }: { page: BookPage; onSaved: () => void }) {
+function PutIn({ page }: { page: BookPage }) {
+  const { data: ending, error } = useQuery<Ending>(`/books/${page.book.id}/ending`);
+  const navigate = useNavigate();
+  const me = useMe().data!;
+  const leave = (to: string) => { const next = afterwards(me, to); navigate(next.to, { replace: true, state: next.state }); };
+  if (!ending) return <Waiting error={error} />;
+  return <Moment tone="tone-green"><Shelf page={page} rating={page.mine?.rating ?? 0} ending={ending} onLeave={leave} title={(text) => <h1 className="display pt-8 text-[2.875rem]">{text}</h1>} more={<button type="button" className="quiet" onClick={() => leave("/sok")}>{t("log.next")}</button>} /></Moment>;
+}
+
+type When = { how: "today" | "day" | "about" | "unknown"; day: string; year: number; month: number };
+const KEPT = "hundora.when";
+/** Whoever fills in last year's books says so once, and not for each of them. */
+function whenFirst(closed: MyReading | null, reading: boolean): When {
+  const today = todayIso();
+  const start: When = { how: "today", day: today, year: Number(today.slice(0, 4)), month: 0 };
+  if (closed) return !closed.endedOn ? { ...start, how: "unknown" } : closed.endedAbout ? { ...start, how: "about", year: Number(closed.endedOn.slice(0, 4)), month: closed.endedAbout === "year" ? 0 : Number(closed.endedOn.slice(5, 7)) } : { ...start, how: closed.endedOn === today ? "today" : "day", day: closed.endedOn };
+  if (reading) return start;
+  try { return { ...start, ...(JSON.parse(sessionStorage.getItem(KEPT) ?? "{}") as Partial<When>) }; } catch { return start; }
+}
+const endedOf = (w: When) => w.how === "unknown" ? { endedOn: null } : w.how === "about" ? { endedOn: `${w.year}-${String(w.month || 1).padStart(2, "0")}-01`, endedAbout: w.month ? "month" : "year" } : { endedOn: w.how === "today" ? todayIso() : w.day };
+
+function WhenRead({ when: w, onChange }: { when: When; onChange: (w: When) => void }) {
+  const today = todayIso();
+  const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+  const months = Array.from({ length: w.year === year ? month : 12 }, (_, i) => i + 1);
+  return (
+    <div role="group" aria-label={t("log.when")} className="flex flex-col gap-2.5">
+      <b className="text-lg">{t("log.when")}</b>
+      <div className="flex flex-wrap gap-2">{([["today", "log.isToday"], ["day", "log.isDay"], ["about", "log.isAbout"], ["unknown", "log.isUnknown"]] as const).map(([how, label]) => <button key={how} type="button" className="chip" aria-pressed={w.how === how} onClick={() => onChange({ ...w, how })}>{t(label)}</button>)}</div>
+      {w.how === "day" && <input type="date" className="box" aria-label={t("log.date")} max={today} value={w.day} onChange={(e) => { if (e.target.value) onChange({ ...w, day: e.target.value }); }} />}
+      {w.how === "about" && <div className="grid grid-cols-2 gap-2">
+        <select className="box" aria-label={t("log.month")} value={w.month} onChange={(e) => onChange({ ...w, month: Number(e.target.value) })}><option value={0}>{t("log.anyMonth")}</option>{months.map((m) => <option key={m} value={m}>{upper(monthName(`${year}-${String(m).padStart(2, "0")}`))}</option>)}</select>
+        <select className="box" aria-label={t("log.year")} value={w.year} onChange={(e) => { const y = Number(e.target.value); onChange({ ...w, year: y, month: y === year && w.month > month ? 0 : w.month }); }}>{Array.from({ length: Math.max(80, year - w.year + 1) }, (_, i) => <option key={i} value={year - i}>{year - i}</option>)}</select>
+      </div>}
+    </div>
+  );
+}
+
+function Form({ page: { book, mine }, onSaved }: { page: BookPage; onSaved: (what: "new" | "changed") => void }) {
   const closed: MyReading | null = mine?.status === "finished" ? mine : null;
   // Read again: what one thought last time is there to be changed.
   const said = closed ?? (mine?.again ? mine : null);
@@ -66,31 +107,28 @@ function Form({ page: { book, mine }, onSaved }: { page: BookPage; onSaved: () =
   const [longer, setLonger] = useState(mine?.longer ?? "");
   const [longerSpoils, setLongerSpoils] = useState(mine?.longerSpoils ?? false);
   const today = todayIso();
-  // Null: finished, but nobody knows when. It stays so unless a day is chosen.
-  const [day, setDay] = useState(closed ? closed.endedOn : today);
+  const [when, setWhen] = useState(() => whenFirst(closed, mine?.status === "reading"));
+  const day = when.how === "today" ? today : when.how === "day" ? when.day : null;
   const { run, busy, error } = useAction();
   const navigate = useNavigate();
   const save = () => void run(async () => {
     if (!closed) await api("POST", `/books/${book.id}/finish`);
     await api("PATCH", `/books/${book.id}/reading`, { rating: rating || null, line, lineSpoils: spoils && line.trim() !== "", longer, longerSpoils: longerSpoils && longer.trim() !== "",
-      ...(!sameStamps(stamps.value, mine?.stamps ?? []) && { stamps: stamps.value }), ...(day && { endedOn: day }) });
+      ...(!sameStamps(stamps.value, mine?.stamps ?? []) && { stamps: stamps.value }), ...endedOf(when) });
+    if (!closed && mine?.status !== "reading") try { sessionStorage.setItem(KEPT, JSON.stringify(when)); } catch { /* then it is said each time */ }
     await refresh();
-    onSaved();
+    onSaved(closed ? "changed" : "new");
   });
   return (
     <Moment tone="tone-page" className="gap-5.5">
       <div className="flex min-h-12 items-center justify-between">
         <button type="button" aria-label={t("common.close")} onClick={() => navigate(`/bok/${book.id}`, { replace: true })} className="flex size-11 items-center"><CloseIcon /></button>
-        {/* The date reads as a sentence and is a date field: a tap anywhere on it opens the phone's own picker. */}
-        <label className="relative flex min-h-11 items-center text-[0.9375rem] text-muted-foreground underline decoration-dotted underline-offset-4 focus-within:outline-3 focus-within:outline-ring">
-          {!day ? t("log.noDate") : day === today ? t("log.today", { date: dayMonth(day) }) : `${t("log.date")} ${dayMonth(day)} ${day.slice(0, 4)}`}
-          <input type="date" aria-label={t("log.date")} value={day ?? ""} max={today} required={!!day} onChange={(e) => { if (e.target.value) setDay(e.target.value); }} onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* the field itself opens it */ } }} className="absolute inset-0 size-full cursor-pointer opacity-0" />
-        </label>
       </div>
       <div className="grid grid-cols-[104px_minmax(0,1fr)] items-end gap-4.5">
         <Cover book={book} className="w-[104px]" />
         <div><h1 lang="sv" className="display" style={{ fontSize: titleSize(book.title, 40) }}>{book.title}</h1><p className="mt-2.5 text-muted-foreground">{tookText(day && (mine?.startedOn ?? null), day ?? "", book.chapters).join(", ") || book.author}</p></div>
       </div>
+      <WhenRead when={when} onChange={setWhen} />
       <div className="flex flex-col gap-3">
         <PullBookmarks rating={rating} onPick={setRating} height={92} idle="var(--empty)" />
         <p aria-live="polite" className="text-xl font-bold tracking-[-0.02em]">{rating > 0 && <>{decimal(rating / 2)}&nbsp; </>}{ratingWord(rating)}</p>
@@ -108,8 +146,8 @@ function Form({ page: { book, mine }, onSaved }: { page: BookPage; onSaved: () =
       </div>
       <div className="mt-auto flex flex-col gap-1">
         <ErrorLine>{error}</ErrorLine>
-        <button type="button" className="pill pill-orange" disabled={busy || tooLong(longer) || stamps.draft !== null} onClick={save}>{t("common.save")}</button>
-        {!closed && <Link to={`/bok/${book.id}/klar`} replace className="quiet">{t("log.slowly")}</Link>}
+        <button type="button" className="pill pill-orange" disabled={busy || tooLong(longer) || stamps.draft !== null} onClick={save}>{t(closed ? "common.save" : "log.toShelf")}</button>
+        {!closed && mine?.status === "reading" && <Link to={`/bok/${book.id}/klar`} replace className="quiet">{t("log.slowly")}</Link>}
       </div>
     </Moment>
   );
