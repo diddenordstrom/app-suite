@@ -216,7 +216,8 @@ A goal of so many minutes a day, a clock to read by, and days in a row. It works
 - **Listening counts** if one wants, from Audiobookshelf. Minutes that overlap the clock are counted once.
 - **When the book is finished.** After the fold one sees about how many days are left, by one's own pace in that book and the goal, and can pull the bookmark to see what more minutes would do. Sums, not an algorithm. It is shown after twenty minutes with pages in the book, or an hour in all books. Jumps faster than 200 pages an hour are left out, as those are somebody saying where they already were. It is never something to be behind, and it isn't shown without a goal.
 - **A page can be said for time without the clock**, but only today, as the bookmark is where one is now.
-- **No reminders.** Left out on purpose for now.
+- **"Remind me" on the clock** is the only notification there is: when the day's goal is reached, or a timer of one's own. One of them at a time and for this reading only. Nothing chosen, nothing sent. A timer counts reading, so it stands still in a pause. The server sends it ([web-push.md](web-push.md)), as an app in a pocket gets no time to ring. The devices belong to a reader and not to an account, as most here have none.
+- **No reminders to read.** Left out on purpose.
 
 ## A slip in the hand
 
@@ -395,7 +396,7 @@ Not [Skymning](skymning-depth.md): flat colour, big type (Familjen Grotesk) and 
 
 ## Left out so far
 
-Notifications, envelopes to those who come after, dictation, new releases, and asking again after a month.
+Notifications other than those one asks the clock for, envelopes to those who come after, dictation, new releases, and asking again after a month.
 
 ## Open
 

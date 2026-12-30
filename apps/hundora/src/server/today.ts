@@ -11,7 +11,8 @@ import { badRequest, conflict, notFound } from "./http";
 import { foldAt, fullPos, moveTo, note, pageOf, pagesIn, readingOf, save } from "./reading";
 import { today } from "./viewer";
 import { briefs } from "./views";
-import type { DayGoal, DayMark, Habit, Place, ReadDay, Today } from "../shared/api";
+import type { Push } from "@homelab/server-kit";
+import type { DayGoal, DayMark, Habit, Place, ReadDay, Ring, Today } from "../shared/api";
 
 type Sitting = typeof sittings.$inferSelect;
 const HOUR = 3600_000;
@@ -107,6 +108,8 @@ function placeIn(db: Db, readerId: number, bookId: number | null): Place | null 
   return { book: briefs(db, [book.id]).get(book.id)!, pos: r?.pos ?? 0, page, pages, byPage: r?.byPage ?? false, ahead: r?.status === "reading" && page !== null && pages !== null ? aheadIn(db, readerId, book.id, pages - page) : null };
 }
 
+const ringOf = (s: Sitting): Ring | null => (s.ring === "timer" ? { what: "timer", at: s.ringAt!, minutes: s.ringMinutes! } : s.ring && { what: s.ring });
+
 export function todayOf(db: Db, readerId: number): Today {
   const now = Date.now();
   const goal = goalOf(db, readerId);
@@ -117,7 +120,7 @@ export function todayOf(db: Db, readerId: number): Today {
   return {
     now, goal, streak: rowsOf(read, off, day).streak,
     seconds: (seconds.get(day) ?? 0) - (open?.day === day ? secondsOf(open, now) : 0),
-    open: open ? { id: open.id, place: placeIn(db, readerId, open.bookId), seconds: open.seconds, since: open.runningSince, startedAt: open.startedAt, long: open.runningSince !== null && now - open.runningSince > LONG } : null,
+    open: open ? { id: open.id, place: placeIn(db, readerId, open.bookId), seconds: open.seconds, since: open.runningSince, startedAt: open.startedAt, long: open.runningSince !== null && now - open.runningSince > LONG, ring: ringOf(open) } : null,
     week: Array.from({ length: 7 }, (_, i) => shift(day, i - 6)).map((d) => ({ day: d, mark: mark(d) })),
     reading: db.select({ id: readings.bookId }).from(readings).where(and(eq(readings.readerId, readerId), eq(readings.status, "reading"))).orderBy(desc(readings.updatedAt)).all().map((r) => placeIn(db, readerId, r.id)!),
     last: last && last.endedAt! > now - UNDO && (!last.byHand || last.day === day) ? { id: last.id, place: placeIn(db, readerId, last.bookId) } : null,
@@ -149,6 +152,39 @@ export function pauseSitting(db: Db, readerId: number) {
   db.update(sittings).set({ seconds: secondsOf(s), runningSince: null }).where(eq(sittings.id, s.id)).run();
 }
 export const dropSitting = (db: Db, readerId: number) => { db.delete(sittings).where(eq(sittings.id, mustOpen(db, readerId).id)).run(); };
+
+const secondsOn = (db: Db, readerId: number, day: string, goal: DayGoal) => byDay(spellsOf(db, readerId, goal.listens)).get(day) ?? 0;
+/** One thing to be told of at a time, for this time only. Nothing chosen, nothing told. */
+export function ringWhen(db: Db, readerId: number, what: "goal" | { minutes: number } | null) {
+  const s = mustOpen(db, readerId);
+  if (what === "goal") {
+    const goal = goalOf(db, readerId);
+    if (!goal || secondsOn(db, readerId, s.day, goal) >= goal.minutes * 60) throw conflict("nothing to wait for");
+  }
+  const timer = what !== null && what !== "goal" ? { ringAt: secondsOf(s) + what.minutes * 60, ringMinutes: what.minutes } : { ringAt: null, ringMinutes: null };
+  db.update(sittings).set({ ring: what === null ? null : what === "goal" ? "goal" : "timer", ...timer, rung: false }).where(eq(sittings.id, s.id)).run();
+}
+/** Later than this it is of no use, as when the server was away. */
+const TOO_LATE = 10 * 60;
+/** An app in a pocket gets no time to ring, so the server tells the phone. Each is told once, also when no phone can be reached. */
+export async function ringBells(db: Db, push: Pick<Push, "sendTo">) {
+  const now = Date.now();
+  for (const s of db.select().from(sittings).where(and(isNull(sittings.endedAt), isNotNull(sittings.runningSince), isNotNull(sittings.ring), eq(sittings.rung, false))).all()) {
+    const goal = goalOf(db, s.readerId);
+    if (s.ring === "goal" && !goal) continue;
+    const over = s.ring === "goal" ? secondsOn(db, s.readerId, s.day, goal!) - goal!.minutes * 60 : secondsOf(s, now) - s.ringAt!;
+    if (over < 0) continue;
+    db.update(sittings).set({ rung: true }).where(eq(sittings.id, s.id)).run();
+    if (over >= TOO_LATE) continue;
+    const [n, met] = s.ring === "goal" ? [goal!.minutes, true] : [s.ringMinutes!, false];
+    await push.sendTo(s.readerId, (lang) => ({
+      ...(lang === "en"
+        ? { title: n === 1 ? "Your minute is up" : `Your ${n} minutes are up`, body: `${met ? "The reading goal is reached." : "That is how long you wanted to read."} Fold a dog-ear, or read on.` }
+        : { title: n === 1 ? "Din minut har gått" : `Dina ${n} minuter har gått`, body: `${met ? "Läsmålet är nått." : "Så länge ville du läsa."} Vik ett hundöra, eller läs vidare.` }),
+      url: "/las", tag: `las-${s.id}`, urgentFor: TOO_LATE,
+    })).catch((e: unknown) => console.warn(`bell: ${(e as Error).message}`));
+  }
+}
 
 /** Ends it, with how long it was when the clock was wrong, and the dog-ear or the chapter where the reader stopped. */
 export function endSitting(db: Db, readerId: number, minutes: number | null, at: { page: number; pages?: number } | { pos: number } | null): { over: boolean; bookId: number | null; back: boolean } {

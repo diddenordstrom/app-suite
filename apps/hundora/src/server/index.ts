@@ -2,12 +2,13 @@ import fs from "node:fs";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { createDemo, serveClient, startTicker } from "@homelab/server-kit";
-import { createApp } from "./app";
+import { createApp, pushFor } from "./app";
 import { createCatalogue } from "./catalogue";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
 import { openDemo } from "./demo";
 import { createListening } from "./listening";
+import { ringBells } from "./today";
 import { createTrending } from "./trending";
 
 const config = loadConfig();
@@ -15,10 +16,12 @@ const db = createDb(config.databasePath);
 const listening = createListening(db, config);
 const catalogue = createCatalogue();
 const trending = createTrending(catalogue);
-const api = createApp(db, config, catalogue, listening, undefined, trending);
+const push = pushFor(db, config);
+const api = createApp(db, config, catalogue, listening, undefined, trending, push);
 // Asked for before anybody looks, so that the front page doesn't grow under their thumb.
 void trending();
 startTicker(listening.syncAll, 10 * 60_000);
+startTicker(() => ringBells(db, push), 5000);
 
 const app = new Hono();
 // Demo routing goes first, so demo visitors never reach the real app or database.

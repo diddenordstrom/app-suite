@@ -169,6 +169,13 @@
       "when": 1798640273063,
       "tag": "0023_ended_about",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798641399307,
+      "tag": "0024_bells",
+      "breakpoints": true
     }
   ]
 }

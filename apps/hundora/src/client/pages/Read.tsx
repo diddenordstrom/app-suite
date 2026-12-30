@@ -10,6 +10,7 @@ import { api, refresh, useAction } from "../api";
 import { dayMonth, locale, t, tn } from "../i18n";
 import { BackIcon, ErrorLine, Switch, Waiting } from "../ui/kit";
 import { Cover } from "../ui/Cover";
+import { BellDialog, bellLine } from "../ui/bell";
 import { calm, useGrip } from "../ui/grip";
 import { AskNumber } from "../ui/number";
 import { aheadText, clockText, Corner, dayIn, DayPage, daysWith, RIBBON, useClock, useToday } from "../ui/today";
@@ -86,7 +87,10 @@ function Closed({ today }: { today: Today }) {
 /** The bookmark comes down as time goes. The whole screen is what one taps, as one's eyes are in the book. */
 function Clock({ today, onDone }: { today: Today; onDone: () => void }) {
   const open = today.open!;
-  const seconds = today.seconds + useClock(today);
+  const clock = useClock(today);
+  const seconds = today.seconds + clock;
+  const [asking, setAsking] = useState(false);
+  const bell = bellLine(today, clock, seconds);
   const goal = (today.goal?.minutes ?? 30) * 60;
   const running = open.since !== null;
   const [down, setDown] = useState(false);
@@ -101,16 +105,19 @@ function Clock({ today, onDone }: { today: Today; onDone: () => void }) {
         <span className={cn("absolute inset-x-0 bottom-0 h-40 bg-reading-end transition-opacity", grip.held ? "opacity-100" : "opacity-60")} />
         <span className="absolute top-0 left-1/2 w-50 -translate-x-1/2 bg-orange text-dark" style={{ clipPath: RIBBON(52), height: down ? "100%" : `calc(24% + ${Math.min(1, seconds / goal) * 46}% + ${grip.held ? Math.max(0, grip.dy) : 0}px)`, transition: grip.held ? "none" : "height 500ms cubic-bezier(0.3, 0.9, 0.4, 1)" }}>
           <b className="absolute inset-x-0 bottom-18 text-center text-[4rem] leading-none tracking-[-0.05em] tabular-nums">{clockText(seconds)}</b></span>
+        {open.ring?.what === "timer" && clock < open.ring.at && !down && <span aria-hidden className="absolute left-[calc(50%+6.25rem)] flex h-7 w-19 -translate-y-1/2 items-center justify-center bg-pink pl-2.5 text-[0.9375rem] font-bold text-dark" style={{ top: `${24 + Math.min(1, (today.seconds + open.ring.at) / goal) * 46}%`, clipPath: "polygon(0 50%, 14px 0, 100% 0, 100% 100%, 14px 100%)" }}>{t("bell.flag")}</span>}
       </button>
       <div className={cn("pointer-events-none relative z-10 mt-auto flex flex-col items-center px-5 text-center leading-snug", BOTTOM)}>
         <p className="text-lg font-bold">{t(running ? "today.pauseHow" : "today.pausedHow")}</p>
-        <p>{running ? left > 0 ? tn("today.left", left) : t("today.reached") : t("today.pullDown")}</p>
+        <p>{running ? bell ? <b>{bell}</b> : left > 0 ? tn("today.left", left) : t("today.reached") : t("today.pullDown")}</p>
         <ErrorLine>{error}</ErrorLine>
-        <div className="pointer-events-auto flex flex-wrap justify-center gap-x-8">
+        <div className="pointer-events-auto flex flex-wrap justify-center gap-x-5.5">
           {open.place && <Link to={`/bok/${open.place.book.id}/lapp?las=1`} className="quiet">{t("today.slip")}</Link>}
+          <button type="button" className="quiet" onClick={() => setAsking(true)}>{t(bell ? "bell.change" : "bell.go")}</button>
           <button type="button" className="quiet" onClick={finish}>{t("today.done")}</button>
         </div>
       </div>
+      <BellDialog today={today} seconds={clock} total={seconds} open={asking} onClose={() => setAsking(false)} />
     </main>
   );
 }
