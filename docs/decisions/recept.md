@@ -3,7 +3,7 @@ title: Recept, a shared cookbook without an algorithm
 summary: What households share and what is each one's own, how the menu goes by weeks and shopping by days, how categories and tags differ, how favourites and the turn of each dish work, how the dishes of a week go together (variety, what keeps shortest first, less waste), how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
 type: decision
 status: accepted
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # Recept, a shared cookbook without an algorithm
@@ -56,7 +56,9 @@ The aim is what a meal kit gives: somebody has already chosen, everything is at 
 - **One favourite a week**, the one had longest ago, on the day it fits best, and the other days as above. It rests for two weeks like any dish, so an only favourite comes about every third week, and a week without a rested one is planned as usual. A theme for the whole week goes before it. Passed over: a better chance for favourites every day, which can't be explained and crowds out what is new; and asking the day after whether a dish was good, since a heart and a no say enough for one household.
 - **A day can have any number of dishes**, for three courses or seven. There are no fixed places for lunch, starter, main and dessert: they never fit the dinner that has one more. A plus by the date puts one more there. Starters are shown first and desserts last, by their category, and the others in the order they were chosen. One dish of the day is made for lunch too, and what comes beside it only for those who eat. The plan itself still suggests one dish a day.
 - **An evening without a dish is not a gap.** It offers three dishes tagged `#nödrätt`, then easy and quick ones, longest ago first. A `#nödrätt` is suggested for a planned day only when it is `#vardag` too, as scones or toast can be.
-- **"Gör om veckan"** shows which dishes go, takes them all off and opens the plan for that week. Tonight's stays, and so does a shopping list that was sent. Passed over: a swipe to take a dish off, which nobody sees is there and which is in the way of going back on an iPhone.
+- **"Gör om veckan"** shows which dishes go, takes them all off and opens the plan for that week. Tonight's stays, and so does a shopping list that was sent.
+- **A swipe to the left takes one dish off the menu**, and "Ångra" stands in its place, which puts it back with what was bought and thawed for it. It was first passed over, since nobody sees that it is there and it could be in the way of going back on an iPhone. It was missed in use, so it is there as a shortcut: "Ändra" does the same, and nothing happens to the right, which is the way back.
+- **A planned week that has been emptied is to be planned again.** Weeks are remembered as planned, and a week whose dishes were all taken off was still skipped, so the button offered the week after. Now a week counts as planned only while it has a dish or a note. The week that is going on is never offered; its days are filled one by one.
 - **"Orkar inte"** puts something simple in tonight's place and moves the dish to the next empty day.
 
 Passed over: choosing on a list of all the dishes at once, and drawings for dishes without a picture (they looked childish; a name in serif is enough).
