@@ -71,6 +71,13 @@
       "when": 1798395285901,
       "tag": "0009_timers",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798655818573,
+      "tag": "0010_courses",
+      "breakpoints": true
     }
   ]
 }

@@ -1,11 +1,12 @@
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
-import { MAX_SERVINGS, type Meal, type Recipe, type State } from "@/shared/api";
+import { type Course, COURSES, MAX_SERVINGS, type Meal, type Recipe, type State } from "@/shared/api";
+import { courseOf } from "@/shared/planning";
 import { changeMeal, removeMeal } from "../api";
 import { dayName, shortWeekday } from "../format";
 import { t } from "../i18n";
 import { act, problem } from "../store";
-import { cn, Dialog, ErrorText } from "../ui";
+import { cn, Dialog, ErrorText, SwipeRow } from "../ui";
 import { DayList } from "./DayList";
 import { MinusIcon, PlusIcon } from "./icons";
 import { dishName, IconAction, IconLink, textButton } from "./Page";
@@ -28,22 +29,30 @@ export function DayRow({ day, now, children, lit, more }: { day: string; now: bo
 /** What there is of a day without a dish, and what can be done about it. */
 export const DayText = ({ children, action }: { children: ReactNode; action?: ReactNode }) => <div className="flex min-h-11 items-center justify-between gap-3"><span className="text-[1.05rem] text-muted-foreground">{children}</span>{action}</div>;
 
-/** A planned dish. Everything that can be done with it is behind one word. */
-export function MealRow({ meal, recipe, state, note, fixed }: { meal: Meal; recipe: Recipe; state: State; note?: string | false; /** A day that has been: only taken away. */ fixed?: boolean }) {
+/** A planned dish. Everything that can be done with it is behind one word; a swipe to the left is a shorter way to take it off. */
+export function MealRow({ meal, recipe, state, note, fixed, several, onSwipe }: { /** One of a few that day, so it says which course it is. */ several?: boolean; onSwipe?: () => void; meal: Meal; recipe: Recipe; state: State; note?: string | false; /** A day that has been: only taken away. */ fixed?: boolean }) {
   const [open, setOpen] = useState(false);
-  return (
+  const course = several || meal.course ? courseOf(meal, recipe) : null;
+  const row = (
     <div className="flex items-center justify-between gap-3">
-      <Link to={`/recept/${recipe.id}?port=${meal.servings}`} className="min-w-0 flex-1 py-1.5 focus-visible:outline-2 focus-visible:outline-ring">
+      <Link to={`/recept/${recipe.id}?port=${meal.servings}`} className="min-w-0 flex-1 py-1.5 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
+        {course && <span className="block text-[0.95rem] text-muted-foreground">{t(`course.${course}`)}</span>}
         <span className={dishName}>{recipe.title}</span>
         <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{[recipe.minutes && t("recipe.minutes", { n: recipe.minutes }), t("recipe.servings", { n: meal.servings }), note].filter(Boolean).join(", ")}</span>
       </Link>
-      <button type="button" className={textButton} aria-label={t("meal.changeFor", { title: recipe.title })} onClick={() => setOpen(true)}>{t("meal.change")}</button>
-      {open && <MealDialog meal={meal} title={recipe.title} state={state} fixed={fixed} onClose={() => setOpen(false)} />}
+      <button type="button" className={cn(textButton, "focus-visible:-outline-offset-2")} aria-label={t("meal.changeFor", { title: recipe.title })} onClick={() => setOpen(true)}>{t("meal.change")}</button>
     </div>
+  );
+  // To the left only: to the right is the way back on an iPhone.
+  return (
+    <>
+      <SwipeRow left={onSwipe && { label: t("common.remove"), icon: null, className: "bg-muted text-foreground", run: onSwipe }}>{row}</SwipeRow>
+      {open && <MealDialog meal={meal} title={recipe.title} state={state} fixed={fixed} course={course} onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
-function MealDialog({ meal, title, state, fixed, onClose }: { meal: Meal; title: string; state: State; fixed?: boolean; onClose: () => void }) {
+function MealDialog({ meal, title, state, fixed, course, onClose }: { course: Course | null; meal: Meal; title: string; state: State; fixed?: boolean; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (what: Promise<unknown>, close: boolean) => { setBusy(true); setError(null); try { await act(what); if (close) onClose(); } catch (e) { setError(problem(e)); } setBusy(false); };
@@ -53,6 +62,11 @@ function MealDialog({ meal, title, state, fixed, onClose }: { meal: Meal; title:
       <ErrorText>{error}</ErrorText>
       {!fixed && (
         <>
+          {course && (
+            <div role="group" aria-label={t("course.which")} className="mb-4 flex flex-wrap gap-2">
+              {COURSES.map((c) => <button key={c} type="button" disabled={busy} aria-pressed={c === course} onClick={() => { if (c !== course) void run(changeMeal(meal.id, { course: c }), false); }} className={cn("min-h-11 rounded-md border px-3.5 text-[0.95rem] font-semibold focus-visible:outline-2 focus-visible:outline-ring", c === course ? "border-foreground bg-foreground text-background" : "border-border")}>{t(`course.${c}`)}</button>)}
+            </div>
+          )}
           <div className="flex items-center">
             <span className="mr-auto font-semibold">{t("meal.servings")}</span>
             <IconAction label={t("recipe.fewer")} disabled={busy || meal.servings <= 1} onClick={() => serve(meal.servings - 1)}><MinusIcon /></IconAction>

@@ -1,4 +1,4 @@
-import type { Draft, KvittHousehold, LinkInfo, NoteKind, Prefs, RecipeInput, SendRequest, Span, State } from "@/shared/api";
+import type { Course, Draft, KvittHousehold, LinkInfo, Meal, NoteKind, Prefs, RecipeInput, SendRequest, Span, State } from "@/shared/api";
 
 export interface User { id: number; name: string | null; email: string | null; /** Came in by the household's link. */ guest: boolean }
 
@@ -38,7 +38,7 @@ export const savePicture = (id: number, data: Blob) => send(`/recipes/${id}/pict
 export const removePicture = (id: number) => send(`/recipes/${id}/picture`, { method: "DELETE" });
 
 export const addMeal = async (m: { recipeId: number; date: string; servings: number; cooked?: boolean }) => (await read<{ id: number }>("/meals", json("POST", m))).id;
-export const changeMeal = (id: number, to: { date?: string; servings?: number }) => send(`/meals/${id}`, json("PATCH", to));
+export const changeMeal = (id: number, to: { date?: string; servings?: number; course?: Course }) => send(`/meals/${id}`, json("PATCH", to));
 export const setThawed = (id: number, done: boolean) => send(`/meals/${id}/thawed`, json("PUT", { done }));
 export const planWeeks = (start: string, weeks: number, meals: { recipeId: number; date: string; servings: number }[]) => send("/periods", json("POST", { start, weeks, meals }));
 export const savePrefs = (p: Pick<Prefs, "people" | "lunches"> & { weeks?: number; lessWaste?: boolean; frozen?: Partial<Prefs["frozen"]> }) => send("/prefs", json("PUT", p));
@@ -56,6 +56,8 @@ export const pushRequest = (path: string, o: { method?: string; body?: unknown }
 export const setNote = (date: string, kind: NoteKind | null) => send(`/days/${date}`, json("PUT", { kind }));
 export const clearWeek = (monday: string) => send(`/periods/${monday}`, { method: "DELETE" });
 export const removeMeal = (id: number) => send(`/meals/${id}`, { method: "DELETE" });
+/** Puts back one that was just taken off, with what was bought and thawed for it. */
+export const restoreMeal = ({ recipeId, date, servings, course, sent, freshSent, thawed }: Meal) => send("/meals", json("POST", { recipeId, date, servings, course, was: { sent, freshSent, thawed } }));
 export const getKvitt = async () => (await read<{ households: KvittHousehold[] }>("/kvitt")).households;
 export const sendToIca = (r: SendRequest) => read<{ sent: number }>("/ica/list", json("POST", r));
 export const connectIca = (number: string, pin: string) => send("/ica/account", json("POST", { number, pin }));

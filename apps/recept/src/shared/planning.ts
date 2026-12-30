@@ -1,4 +1,4 @@
-import type { DayNote, Meal, Prefs, Recipe } from "./api";
+import { type Course, COURSES, type DayNote, type Meal, type Prefs, type Recipe } from "./api";
 import { alike, hurry, waste } from "./mix";
 import { cooked, REST_DAYS } from "./recipes";
 import { FIRST_PREFS } from "./staples";
@@ -93,7 +93,7 @@ export function ideasFor(recipes: Recipe[], meals: Meal[], today: string, { day,
 /** Dishes that are chosen but not planned yet, as the days they would be. */
 export function asMeals(dishes: Record<string, number>, prefs: Pick<Prefs, "people" | "lunches">, taken: string[] = []): Meal[] {
   const days = [...Object.keys(dishes), ...taken];
-  return Object.entries(dishes).map(([date, recipeId]) => ({ id: -recipeId, recipeId, date, servings: servingsFor(date, prefs, days), sent: false, freshSent: false, thawed: false }));
+  return Object.entries(dishes).map(([date, recipeId]) => ({ id: -recipeId, recipeId, date, servings: servingsFor(date, prefs, days), course: null, sent: false, freshSent: false, thawed: false }));
 }
 
 /** From Monday to Thursday the days are alike, so within a week those dishes can change places: what keeps shortest is cooked first. */
@@ -150,15 +150,19 @@ export function easyDishes(recipes: Recipe[], meals: Meal[], today: string): Rec
     .sort((a, b) => tier(a) - tier(b) || (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? "") || a.id - b.id);
 }
 
-/** The dishes of a day as they are served: starters, then in the order they were put there, then desserts. */
+/** What a dish is that day: what was said, or else by its category. */
+export const courseOf = (m: Pick<Meal, "course">, r: { tags: string[] }): Course => m.course ?? (r.tags.includes(STARTER) ? "starter" : r.tags.includes(DESSERT) ? "dessert" : "main");
+/** Eaten in the evening. */
+export const isEvening = (x: { meal: Meal; recipe: Recipe }): boolean => !["breakfast", "lunch"].includes(courseOf(x.meal, x.recipe));
+/** The dishes of a day in the order they are eaten, and those of the same course as they were put there. */
 export function served(day: string, meals: Meal[], recipes: Recipe[]): { meal: Meal; recipe: Recipe }[] {
-  const place = (r: Recipe) => (r.tags.includes(STARTER) ? 0 : r.tags.includes(DESSERT) ? 2 : 1);
+  const place = (x: { meal: Meal; recipe: Recipe }) => COURSES.indexOf(courseOf(x.meal, x.recipe));
   return meals.filter((m) => m.date === day).flatMap((meal) => { const recipe = recipes.find((r) => r.id === meal.recipeId); return recipe ? [{ meal, recipe }] : []; })
-    .sort((a, b) => place(a.recipe) - place(b.recipe));
+    .sort((a, b) => place(a) - place(b));
 }
 /** One dish of the day gives the lunches; what comes beside it is for those who eat then. */
 export const servingsBeside = (r: Recipe, day: string, state: { meals: Meal[]; recipes: Recipe[]; prefs: Prefs }): number =>
-  isSide(r) || served(day, state.meals, state.recipes).some((x) => !isSide(x.recipe)) ? state.prefs.people : servingsFor(day, state.prefs, state.meals.map((m) => m.date));
+  isSide(r) || served(day, state.meals, state.recipes).some((x) => courseOf(x.meal, x.recipe) === "main") ? state.prefs.people : servingsFor(day, state.prefs, state.meals.map((m) => m.date));
 
 /** Where a dish goes when tonight's isn't made: the next day with nothing on it. */
 export function nextFree(meals: Meal[], notes: DayNote[], today: string): string {

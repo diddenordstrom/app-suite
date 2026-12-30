@@ -14,7 +14,7 @@ import { oauthClients, oauthCodes, oauthTokens, pushKeys, pushSubscriptions, ses
 import { exportFiles } from "./export";
 import { createGuests } from "./guest";
 import { ApiError, bad } from "./http";
-import { readDay, readId, readNote, readObject, readRecipe, readRemark, readServings, readSpan, readText, readUrl } from "./input";
+import { readCourse, readDay, readId, readNote, readObject, readRecipe, readRemark, readServings, readSpan, readText, readUrl } from "./input";
 import { createIca, fullNumber, type Ica } from "./ica";
 import { createKitchen, type Who } from "./kitchen";
 import { createKvitt, type Kvitt } from "./kvitt";
@@ -152,10 +152,11 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   authed.post("/meals", async (c) => {
     const b = await body(c);
     const date = readDay(b.date);
-    const id = kitchen.plan(c.get("hid"), { recipeId: readId(b.recipeId, "recipeId"), date, servings: readServings(b.servings), sent: b.cooked === true || date < day() });
+    const was = b.was === undefined ? null : readObject(b.was, "was"), sent = b.cooked === true || date < day();
+    const id = kitchen.plan(c.get("hid"), { recipeId: readId(b.recipeId, "recipeId"), date, servings: readServings(b.servings), sent: was ? was.sent === true : sent, freshSent: was ? was.freshSent === true : sent, thawed: was?.thawed === true, course: b.course == null ? null : readCourse(b.course) });
     return c.json({ id });
   });
-  authed.patch("/meals/:id", async (c) => { const b = await body(c); if (b.date === undefined && b.servings === undefined) throw bad("date or servings is required"); kitchen.change(c.get("hid"), readId(c.req.param("id")), { ...(b.date !== undefined && { date: readDay(b.date) }), ...(b.servings !== undefined && { servings: readServings(b.servings) }) }); return c.json({ ok: true }); });
+  authed.patch("/meals/:id", async (c) => { const b = await body(c); if (b.date === undefined && b.servings === undefined && b.course === undefined) throw bad("date, servings or course is required"); kitchen.change(c.get("hid"), readId(c.req.param("id")), { ...(b.date !== undefined && { date: readDay(b.date) }), ...(b.servings !== undefined && { servings: readServings(b.servings) }), ...(b.course !== undefined && { course: readCourse(b.course) }) }); return c.json({ ok: true }); });
   authed.put("/meals/:id/thawed", async (c) => { kitchen.setThawed(c.get("hid"), readId(c.req.param("id")), (await body(c)).done === true); return c.json({ ok: true }); });
   authed.post("/periods", async (c) => {
     const b = await body(c), start = readDay(b.start);

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { KvittHousehold, Span, State } from "@/shared/api";
 import { type Good, goodsFor, listName, type Shelf } from "@/shared/shopping";
-import { FRESH_DAYS, MAX_WEEKS, nextStart, sentParts, spanFor, takes, waiting } from "@/shared/trips";
+import { FRESH_DAYS, MAX_WEEKS, nextStart, plannedWeeks, sentParts, spanFor, takes, waiting } from "@/shared/trips";
 import { addDays, daysBetween, isDay, today, weekNumber } from "@/shared/week";
 import { ApiError, buyAgain, getKvitt, sendToIca, sendToKvitt } from "../api";
 import { CheckIcon, NextIcon } from "../components/icons";
@@ -94,7 +94,7 @@ export function ShopPage({ state }: { state: State }) {
       </li>
     );
   };
-  const next = nextStart(state.periods, now);
+  const next = nextStart(plannedWeeks(state), now);
   const kept = goods.filter((g) => g.staple);
 
   return (

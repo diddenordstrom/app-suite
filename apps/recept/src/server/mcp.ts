@@ -1,12 +1,13 @@
 import type { AuthUser, McpTool } from "@homelab/server-kit";
 import { ingredientLine } from "../shared/amounts";
-import { MAX_TAGS, type Meal, type Recipe, type RecipeInput } from "../shared/api";
+import { COURSES, MAX_TAGS, type Meal, type Recipe, type RecipeInput } from "../shared/api";
 import { byLongestSince, cooked, countTags, filterRecipes } from "../shared/recipes";
 import { usualUnits } from "../shared/shopping";
 import { FIRST_TAGS, parseTag, tagsInTitle } from "../shared/tags";
 import { addDays } from "../shared/week";
 import { bad } from "./http";
-import { readDay, readId, readNote, readObject, readRecipe, readRemark, readServings, readUrl } from "./input";
+import { readCourse, readDay, readId, readNote, readObject, readRecipe, readRemark, readServings, readUrl } from "./input";
+import { courseOf } from "../shared/planning";
 import type { Kitchen, Who } from "./kitchen";
 import { getPicture, type Get, readLink } from "./link";
 
@@ -56,7 +57,7 @@ export function mcpTools(kitchen: Kitchen, now: () => string, fetchPage?: Get): 
   const whole = (r: Recipe, h: Home) => ({
     ...brief(r, h), servings: r.servings, ingredients: r.ingredients.map(({ step, ...i }) => ({ ...i, step: step === null ? null : step + 1 })), steps: r.steps, source: r.source, source_url: r.sourceUrl,
   });
-  const meal = (m: Omit<Meal, "sent" | "freshSent" | "thawed">, h: Home) => ({ id: m.id, date: m.date, recipe_id: m.recipeId, title: h.recipes.find((r) => r.id === m.recipeId)?.title, servings: m.servings });
+  const meal = (m: Omit<Meal, "sent" | "freshSent" | "thawed">, h: Home) => { const r = h.recipes.find((x) => x.id === m.recipeId); return { id: m.id, date: m.date, recipe_id: m.recipeId, title: r?.title, servings: m.servings, course: courseOf(m, r ?? { tags: [] }) }; };
   /** By way of Claude nobody is an admin; an account may change every recipe. */
   const who = (hid: number): Who => ({ hid, guest: false, admin: false });
   async function picture(hid: number, id: number, v: unknown) {
@@ -174,12 +175,12 @@ export function mcpTools(kitchen: Kitchen, now: () => string, fetchPage?: Get): 
       name: "plan_meal",
       description: "Puts a dish on a day. A day can have any number of dishes, as for a dinner of several courses. A day that has been means it was cooked then.",
       writes: true,
-      inputSchema: { type: "object", properties: { recipe_id: { type: "integer" }, date: { type: "string", description: "YYYY-MM-DD" }, servings: { type: "integer" } }, required: ["recipe_id", "date"] },
+      inputSchema: { type: "object", properties: { recipe_id: { type: "integer" }, date: { type: "string", description: "YYYY-MM-DD" }, servings: { type: "integer" }, course: { type: "string", enum: [...COURSES], description: "Leave out unless the user says it: it follows from the dish's category, or is main" } }, required: ["recipe_id", "date"] },
       run(user, a) {
         const h = home(user);
         const r = kitchen.recipe(h.hid, readId(a.recipe_id, "recipe_id"));
         const date = readDay(a.date);
-        const m = { recipeId: r.id, date, servings: a.servings === undefined ? r.servings : readServings(a.servings), sent: date < now() };
+        const m = { recipeId: r.id, date, servings: a.servings === undefined ? r.servings : readServings(a.servings), course: a.course === undefined ? null : readCourse(a.course), sent: date < now() };
         return meal({ ...m, id: kitchen.plan(h.hid, m) }, h);
       },
     },

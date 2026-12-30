@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { cn } from "../ui";
+import { cn } from "./cn";
 
 export interface SwipeAction {
   label: string;
@@ -20,11 +20,11 @@ export function haptic() {
 }
 
 /**
- * Row that can be swiped right (`right` action) or left (`left` action). The foreground translates
+ * Row that can be swiped right (`right` action) or left (`left` action); without an action it stays put that way. The foreground translates
  * with the finger, revealing a tinted action background. Vertical scrolling stays native (pan-y);
  * a horizontal drag only starts after INTENT_PX of mostly-horizontal movement. Taps pass through.
  */
-export function SwipeRow({ right, left, children, className }: { right: SwipeAction; left: SwipeAction; children: ReactNode; className?: string }) {
+export function SwipeRow({ right, left, children, className }: { right?: SwipeAction; left?: SwipeAction; children: ReactNode; className?: string }) {
   const [dx, setDx] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [width, setWidth] = useState(360);
@@ -45,6 +45,7 @@ export function SwipeRow({ right, left, children, className }: { right: SwipeAct
     if (!s.drag) {
       if (Math.abs(my) > INTENT_PX && Math.abs(my) >= Math.abs(mx)) { g.current = null; return; } // vertical: let it scroll
       if (Math.abs(mx) < INTENT_PX || Math.abs(mx) < Math.abs(my)) return;
+      if (!(mx > 0 ? right : left)) { g.current = null; return; }
       s.drag = true;
       s.x = e.clientX; // start from here so the row doesn't jump by INTENT_PX
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -55,7 +56,8 @@ export function SwipeRow({ right, left, children, className }: { right: SwipeAct
     if (dt > 0) s.v = (e.clientX - s.lx) / dt;
     s.lx = e.clientX;
     s.lt = e.timeStamp;
-    setDx(e.clientX - s.x);
+    const d = e.clientX - s.x;
+    setDx((d > 0 ? right : left) ? d : 0);
   };
 
   const end = (e: PointerEvent<HTMLDivElement>, cancelled = false) => {
@@ -66,8 +68,8 @@ export function SwipeRow({ right, left, children, className }: { right: SwipeAct
     const d = e.clientX - s.x;
     const flick = Math.abs(s.v) > FLICK_V && Math.abs(d) > FLICK_MIN_PX && Math.sign(s.v) === Math.sign(d);
     if (!cancelled && (Math.abs(d) > s.w * COMMIT_RATIO || flick)) {
-      haptic();
-      (d > 0 ? right : left).run();
+      const chosen = d > 0 ? right : left;
+      if (chosen) { haptic(); chosen.run(); }
     }
     setDragging(false);
     setDx(0);
@@ -90,6 +92,7 @@ export function SwipeRow({ right, left, children, className }: { right: SwipeAct
       <div
         className={cn("relative touch-pan-y bg-card select-none", !dragging && "transition-transform duration-200 ease-out")}
         style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
+        onDragStart={(e) => e.preventDefault()} // a link would be dragged away by a mouse
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={(e) => end(e)}

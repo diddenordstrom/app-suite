@@ -32,7 +32,7 @@ export function FillPage({ state }: { state: State }) {
     const meals = dinner(day), note = meals.length ? undefined : state.notes.find((n) => n.date === day), asks = !meals.length && !note && isTreatDay(day);
     return (
       <DayRow key={day} day={day} now={day === now} lit={asks} more={meals.length > 0 && own(day)}>
-        {meals.map(({ meal: m, recipe: r }) => <MealRow key={m.id} meal={m} recipe={r} state={state} />)}
+        {meals.map(({ meal: m, recipe: r }) => <MealRow key={m.id} meal={m} recipe={r} state={state} several={meals.length > 1} />)}
         {note && <DayText action={<button type="button" disabled={busy} className={textButton} onClick={() => void run(setNote(day, null))}>{t("meal.change")}</button>}>{t(`note.${note.kind}`)}</DayText>}
         {asks && (
           <div className="flex flex-wrap gap-2">

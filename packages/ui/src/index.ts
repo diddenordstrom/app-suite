@@ -9,6 +9,7 @@ export { LiftCard, type LiftSlots } from "./liftcard";
 export { CardInfoButton, useLift } from "./liftinfo";
 export { cn } from "./cn";
 export { Glider } from "./glider";
+export { SwipeRow, haptic, type SwipeAction } from "./swipe";
 export { ThemeField, ThemePicker, getTheme, setTheme, initTheme, type ThemeMode } from "./theme";
 export { DemoBanner, DemoSignIn } from "./demo";
 export { SuiteLink, SUITE_URL } from "./SuiteLink";

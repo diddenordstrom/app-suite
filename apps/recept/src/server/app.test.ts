@@ -302,6 +302,22 @@ describe("a guest", () => {
 
 describe("the week", () => {
   const plan = async (date: string, over: object = {}) => (await anna.call("POST", "/meals", { recipeId: (await anna.state()).recipes[0]!.id, date, servings: 2, ...over })).body!.id as number;
+  it("remembers what a dish is that day, and not when it is moved", async () => {
+    const id = await plan("2026-12-28"), course = async () => (await anna.state()).meals[0]!.course;
+    expect(await course()).toBeNull();
+    expect((await anna.call("PATCH", `/meals/${id}`, { course: "brunch" })).status).toBe(400);
+    await anna.call("PATCH", `/meals/${id}`, { course: "starter" });
+    await anna.call("PATCH", `/meals/${id}`, { servings: 3 });
+    expect(await course()).toBe("starter");
+    await anna.call("PATCH", `/meals/${id}`, { date: "2026-12-29", course: "starter" });
+    expect(await course()).toBe("starter");
+    await anna.call("PATCH", `/meals/${id}`, { date: "2026-12-30" });
+    expect(await course()).toBeNull();
+  });
+  it("puts a dish back as it was, with what was bought and thawed", async () => {
+    await plan("2026-12-28", { was: { sent: true, freshSent: false, thawed: true } });
+    expect((await anna.state()).meals).toMatchObject([{ sent: true, freshSent: false, thawed: true }]);
+  });
   const shop = (mealIds: number[], skip: string[] = []) => anna.call("POST", "/kvitt", { from: "2026-12-26", to: "2027-01-01", mealIds, skip, householdId: 7, title: "Vecka 53" });
   beforeEach(async () => { await add(anna); });
 
@@ -411,7 +427,7 @@ describe("mcp", () => {
     await tool("plan_meal", { recipe_id: id, date: "2026-10-12" });
     const planned = await tool("plan_meal", { recipe_id: id, date: "2026-12-29", servings: 2 });
     expect(await tool("search_recipes", { tags: ["helg"] })).toMatchObject({ found: 1, recipes: [{ cooked: 1, last_cooked: "2026-10-12" }] });
-    expect(await tool("get_meals")).toEqual({ today: "2026-12-26", meals: [{ id: planned.id, date: "2026-12-29", recipe_id: id, title: "Tomatsoppa", servings: 2 }], no_dish_needed: [] });
+    expect(await tool("get_meals")).toEqual({ today: "2026-12-26", meals: [{ id: planned.id, date: "2026-12-29", recipe_id: id, title: "Tomatsoppa", servings: 2, course: "main" }], no_dish_needed: [] });
     await tool("mark_day", { date: "2026-12-30", kind: "out" });
     await tool("move_meal", { id: planned.id, date: "2026-12-31" });
     expect(await tool("get_meals")).toMatchObject({ meals: [{ date: "2026-12-31" }], no_dish_needed: [{ date: "2026-12-30", kind: "out" }] });
