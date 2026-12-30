@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { books, listened, sittings } from "./db/schema";
 import { club } from "./testing";
-import { rowsOf, weekOf } from "./today";
+import { ringBells, rowsOf, weekOf } from "./today";
 import type { BookPage, ReadDay, Statistics, Today } from "../shared/api";
 
 let clock = 0;
@@ -306,5 +306,67 @@ describe("a slip while the clock runs", () => {
     pass(10);
     await vera.post("/sitting/end", { page: 60 });
     expect((await day()).reading[0].ahead).toEqual({ pages: 540, perHour: 120 });
+  });
+});
+
+describe("being told", () => {
+  interface Told { to: number; title: string; body: string; url?: string }
+  const phone = () => { const told: Told[] = []; return { told, push: { sendTo: async (to: number, m: unknown) => { const { title, body, url } = (m as (l: string) => Told)("sv"); told.push({ to, title, body, url }); return { sent: 1, removed: 0, failed: 0 }; } } as never }; };
+  it("says once when the day's goal is reached, and only if one asked", async () => {
+    const { vera, book, goal, db, readerId, day } = await setup();
+    const { told, push } = phone();
+    await goal(30);
+    await vera.post("/sitting/ring", { what: "goal" }, 409);
+    await vera.post("/times", { day: "2027-01-13", minutes: 10, bookId: book });
+    await vera.post("/sitting", { bookId: book }); pass(25);
+    await ringBells(db, push);
+    await vera.post("/sitting/end");
+    expect(told).toEqual([]);
+    await goal(60);
+    await vera.post("/sitting", { bookId: book });
+    await vera.post("/sitting/ring", { what: "goal" });
+    expect((await day()).open!.ring).toEqual({ what: "goal" });
+    pass(24); await ringBells(db, push);
+    expect(told).toEqual([]);
+    pass(1); await ringBells(db, push); await ringBells(db, push);
+    expect(told).toEqual([{ to: readerId, title: "Dina 60 minuter har gått", body: "Läsmålet är nått. Vik ett hundöra, eller läs vidare.", url: "/las" }]);
+    await vera.post("/sitting/ring", { what: "goal" }, 409);
+  });
+  it("has a timer that stands still in a pause and can be taken back", async () => {
+    const { vera, book, db, day } = await setup();
+    const { told, push } = phone();
+    await vera.post("/sitting", { bookId: book }); pass(5);
+    await vera.post("/sitting/ring", { what: "timer", minutes: 20 });
+    expect((await day()).open!.ring).toEqual({ what: "timer", at: 1500, minutes: 20 });
+    pass(15); await vera.post("/sitting/pause"); pass(60);
+    await ringBells(db, push);
+    expect(told).toEqual([]);
+    await vera.post("/sitting", { bookId: book }); pass(5); await ringBells(db, push);
+    expect(told).toMatchObject([{ title: "Dina 20 minuter har gått", body: "Så länge ville du läsa. Vik ett hundöra, eller läs vidare." }]);
+    await vera.post("/sitting/ring", { what: "timer", minutes: 5 });
+    await vera.post("/sitting/ring", { what: null });
+    pass(10); await ringBells(db, push);
+    expect(told).toHaveLength(1);
+    for (const bad of [{ what: "timer" }, { what: "timer", minutes: 0 }, { what: "timer", minutes: 601 }, { what: "x" }]) await vera.post("/sitting/ring", bad, 400);
+  });
+  it("keeps quiet about what was long ago, as after the server was away", async () => {
+    const { vera, book, db } = await setup();
+    const { told, push } = phone();
+    await vera.post("/sitting", { bookId: book });
+    await vera.post("/sitting/ring", { what: "timer", minutes: 10 });
+    pass(45); await ringBells(db, push);
+    expect(told).toEqual([]);
+  });
+  it("knows a reader's phones, and nobody else's", async () => {
+    const { vera, sixten, app } = await setup();
+    const { anon } = await import("./testing");
+    const at = { endpoint: "https://push.example.com/1", keys: { p256dh: "p".repeat(20), auth: "a".repeat(10) }, lang: "sv" };
+    expect(await vera.get("/push")).toMatchObject({ enabled: true, devices: 0 });
+    await vera.post("/push/subscriptions", at);
+    expect(await vera.get("/push")).toMatchObject({ devices: 1 });
+    expect(await sixten.get("/push")).toMatchObject({ devices: 0 });
+    await anon(app).get("/push", 401);
+    await vera.del("/me");
+    expect(await sixten.get("/push")).toMatchObject({ devices: 0 });
   });
 });

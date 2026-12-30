@@ -372,6 +372,8 @@ export type DayMark = "met" | "read" | "off" | "none";
 export interface Place { book: BookBrief; pos: number; page: number | null; pages: number | null; byPage: boolean;
   /** What is left and the reader's own pace, once there is enough to go by. */
   ahead: { pages: number; perHour: number } | null }
+/** What the reader asked to be told of. `at`: the seconds on the open clock when a timer is over. */
+export type Ring = { what: "goal" } | { what: "timer"; at: number; minutes: number };
 /** Today's reading. Only ever sent to the reader. */
 export interface Today {
   /** The server's clock, as a phone's may be wrong. */
@@ -380,7 +382,7 @@ export interface Today {
   /** Read today, without what is open. */
   seconds: number;
   /** The clock that is running, or paused. `long`: it has run for so many hours that it was probably forgotten. */
-  open: { id: number; place: Place | null; seconds: number; since: number | null; startedAt: number; long: boolean } | null;
+  open: { id: number; place: Place | null; seconds: number; since: number | null; startedAt: number; long: boolean; ring: Ring | null } | null;
   streak: number;
   /** The last seven days, today last. */
   week: { day: string; mark: DayMark }[];

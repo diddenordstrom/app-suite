@@ -1,4 +1,4 @@
-import { authTables, passkeyTables } from "@homelab/server-kit";
+import { authTables, passkeyTables, pushTables } from "@homelab/server-kit";
 import { WAYS, type Found, type SeenTrope, type SetStamp } from "../../shared/api";
 import { blob, foreignKey, index, integer, primaryKey, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
@@ -387,6 +387,12 @@ export const sittings = sqliteTable("sittings", {
   pageAfter: integer("page_after"),
   /** Where they began, as the bookmark can be moved on the way, for a slip. */
   pageStart: integer("page_start"),
+  /** What the reader asked to be told of this time: the day's goal, or so many minutes of their own. */
+  ring: text("ring", { enum: ["goal", "timer"] }),
+  /** For a timer: the seconds of this time when it is over, and how many minutes were set. It stands still in a pause. */
+  ringAt: integer("ring_at"),
+  ringMinutes: integer("ring_minutes"),
+  rung: integer("rung", { mode: "boolean" }).notNull().default(false),
 }, (t) => [index("sittings_reader").on(t.readerId, t.day)]);
 
 /** What somebody has listened to on their Audiobookshelf, one row for each time there. Only for them. */
@@ -464,3 +470,6 @@ export const thoughts = sqliteTable("thoughts", {
   spoils: integer("spoils", { mode: "boolean" }).notNull().default(false),
   updatedAt: integer("updated_at").notNull(),
 }, (t) => [primaryKey({ columns: [t.readerId, t.bookId] })]);
+
+/** The devices that get notifications. They belong to a reader here, as most have no account. */
+export const { pushSubscriptions, pushKeys } = pushTables(readers);

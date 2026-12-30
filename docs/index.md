@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-30 · decision · Hundöra: "Remind me" on the clock, the only notification ([log/2026-12.md](log/2026-12.md))
 - 2026-12-30 · decision · Hundöra: books read long ago are logged quickly, about when, and put on the shelf by hand ([log/2026-12.md](log/2026-12.md))
 - 2026-12-30 · decision · Hundöra: thinking a book through, and a slip from the clock ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: when a book is finished, and slips that follow the finger ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-29 · decision · Hundöra: statistics all year round, and about how many pages ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: draw a book, by chance and not by taste ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: a translation's series, and the other books on the book's page ([log/2026-12.md](log/2026-12.md))
-- 2026-12-29 · decision · Hundöra: what the catalogues answer is kept for good ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

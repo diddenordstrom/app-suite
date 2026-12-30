@@ -3,9 +3,9 @@ import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import { dayGoals } from "../db/schema";
-import { arr, badRequest, idParam, int, readBody, type Body } from "../http";
+import { arr, badRequest, idParam, int, oneOf, readBody, type Body } from "../http";
 import type { ListeningService } from "../listening";
-import { addTime, changeTime, dayOf, dropSitting, endSitting, pauseSitting, removeTime, setGoal, shift, startSitting, todayOf, undoSitting } from "../today";
+import { addTime, changeTime, dayOf, dropSitting, endSitting, pauseSitting, removeTime, ringWhen, setGoal, shift, startSitting, todayOf, undoSitting } from "../today";
 import { me, today, type AppEnv } from "../viewer";
 import { DAY_GOAL_MAX } from "../../shared/api";
 import { readPage } from "./reading";
@@ -41,6 +41,13 @@ export function todayRoutes(db: Db, listening: ListeningService) {
 
   app.post("/sitting", async (c) => { startSitting(db, me(c).id, int((await readBody(c)).bookId, "bookId", 1)); return c.json({ ok: true }); });
   app.post("/sitting/pause", (c) => { pauseSitting(db, me(c).id); return c.json({ ok: true }); });
+  app.post("/sitting/ring", async (c) => {
+    const b = await readBody(c);
+    const minutes = b.what === "timer" ? int(b.minutes, "minutes", 1) : 0;
+    if (minutes > DAY_GOAL_MAX) throw badRequest(`minutes is at most ${DAY_GOAL_MAX}`);
+    ringWhen(db, me(c).id, b.what == null ? null : oneOf(b.what, "what", ["goal", "timer"] as const) === "goal" ? "goal" : { minutes });
+    return c.json({ ok: true });
+  });
   app.delete("/sitting", (c) => { dropSitting(db, me(c).id); return c.json({ ok: true }); });
   app.post("/sitting/end", async (c) => {
     const readerId = me(c).id;

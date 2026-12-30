@@ -1,16 +1,16 @@
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { createAuth, createPasskeys } from "@homelab/server-kit";
+import { createAuth, createCipher, createPasskeys, createPush, type AuthUser, type Push } from "@homelab/server-kit";
 import { createCatalogue, noCatalogue, type Catalogue } from "./catalogue";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import { createLibraries, demoLibraries, type Libraries } from "./library";
 import { createListening, type ListeningService } from "./listening";
-import { passkeys, sessions, users } from "./db/schema";
+import { passkeys, pushKeys, pushSubscriptions, sessions, users } from "./db/schema";
 import { ApiError } from "./http";
 import { createTrending, type Trending } from "./trending";
-import { viewerMiddleware, type AppEnv } from "./viewer";
+import { me, viewerMiddleware, type AppEnv } from "./viewer";
 import { accountRoutes } from "./routes/account";
 import { bookRoutes } from "./routes/books";
 import { clubRoutes } from "./routes/clubs";
@@ -30,8 +30,10 @@ import { seriesRoutes } from "./routes/series";
 import { todayRoutes } from "./routes/today";
 import { readingRoutes } from "./routes/reading";
 
+export const pushFor = (db: Db, config: Config): Push => createPush(db, config, { pushSubscriptions, pushKeys }, { cipher: createCipher(config.sessionSecret) });
+
 /** A demo calls no catalogue and no library: it finds the books it came with, and has a library of its own. */
-export function createApp(db: Db, config: Config, catalogue: Catalogue = config.authMode === "demo" ? noCatalogue : createCatalogue(), listening: ListeningService = createListening(db, config), libraries: Libraries = config.authMode === "demo" ? demoLibraries() : createLibraries(), trending: Trending = createTrending(catalogue)) {
+export function createApp(db: Db, config: Config, catalogue: Catalogue = config.authMode === "demo" ? noCatalogue : createCatalogue(), listening: ListeningService = createListening(db, config), libraries: Libraries = config.authMode === "demo" ? demoLibraries() : createLibraries(), trending: Trending = createTrending(catalogue), push: Push = pushFor(db, config)) {
   const app = new Hono();
   const api = new Hono<AppEnv>();
 
@@ -59,6 +61,9 @@ export function createApp(db: Db, config: Config, catalogue: Catalogue = config.
   api.route("/", reviewRoutes(db));
   api.route("/", readingRoutes(db, listening));
   api.route("/", todayRoutes(db, listening));
+  // What is shared asks for an account. Here the one who is told is a reader. (Also matches /push itself.)
+  api.use("/push/*", async (c, next) => { c.set("user", { id: me(c).id } as AuthUser); await next(); });
+  api.route("/", push.routes() as unknown as Hono<AppEnv>);
   api.route("/", loanRoutes(db));
   api.route("/", libraryRoutes(db, libraries));
   api.route("/", peopleRoutes(db));
