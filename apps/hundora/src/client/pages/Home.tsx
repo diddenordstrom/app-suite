@@ -9,7 +9,6 @@ import { spines, titleSize } from "../ui/cover";
 import { placeText, VerdictCard } from "./Book";
 import { FourCovers } from "./People";
 import { HotBooks } from "../ui/hot";
-import { DayTip } from "../ui/tip";
 import { GoalLink, TodayBanner } from "../ui/today";
 
 export function HomePage() {
@@ -32,7 +31,6 @@ export function HomePage() {
       {nothing
         ? <section className="flex flex-col gap-3 px-5 pt-8"><h2 className="heading">{t("home.start")}</h2><p>{t("home.startText")}</p><Link to="/sok" className="pill pill-orange">{t("home.find")}</Link></section>
         : <NightTable data={data} />}
-      <DayTip />
 
       {data.popular.length > 1 && <section className="px-5 pt-8">
         <h2 className="heading">{t("home.popular")}</h2>

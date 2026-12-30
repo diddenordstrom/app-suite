@@ -444,16 +444,3 @@ export const pickWays = sqliteTable("pick_ways", {
   readerId: integer("reader_id").notNull().references(() => readers.id, { onDelete: "cascade" }),
   way: text("way", { enum: WAYS }).notNull(),
 }, (t) => [primaryKey({ columns: [t.pickId, t.readerId] })]);
-
-/** A book a day from the magazine Vi Läser (tips.ts). One row for each day, with no more of their text than a sentence. */
-export const tips = sqliteTable("tips", {
-  day: text("day").primaryKey(),
-  url: text("url").notNull(),
-  title: text("title").notNull(),
-  author: text("author").notNull(),
-  /** Who gives the tip. */
-  by: text("by"),
-  quote: text("quote"),
-  /** The book as the catalogues have it. */
-  found: text("found", { mode: "json" }).$type<Found>(),
-});

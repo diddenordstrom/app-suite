@@ -361,12 +361,6 @@ What people outside are reading just now, on the front page and on the search pa
 - **A book is added when somebody opens it**, as from a search.
 - **The demo doesn't have it**, as it calls nobody.
 
-## A book tip a day
-
-A leaf from a calendar on the front page with the day's book from the magazine Vi Läser: title, writer, who gives the tip, one short sentence, and a link to their page, where the rest is read. The same for everybody, and no more than a day's tip is kept ([tips.ts](../../apps/hundora/src/server/tips.ts)).
-
-**Waits for their yes.** Their address for programs is open, but their host asks this server to prove that it is a person (tried 2026-12-29). That is a no until they say otherwise: nothing here goes around it.
-
 ## Made by hand
 
 Turning the last page, putting the book on the shelf, handing a paper book over, laying a slip and ordering a ranked list or the four are done by dragging. Each can also be done with a button and with the keyboard, and without motion for those who have asked for that. The book is saved when it is shut; every step after that saves by itself and can be skipped. Putting a book down is as short as finishing one.
