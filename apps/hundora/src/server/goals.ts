@@ -18,7 +18,7 @@ export const thisYear = () => Number(today().slice(0, 4));
 export function booksOf(db: Db, readerIds: number[], year: number) {
   const within = (t: typeof readings | typeof pastReadings) =>
     and(inArray(t.readerId, readerIds), eq(t.status, "finished"), gte(t.endedOn, `${year}-01-01`), lte(t.endedOn, `${year}-12-31`));
-  const what = (t: typeof readings | typeof pastReadings) => ({ bookId: t.bookId, nth: t.nth, endedOn: t.endedOn, endedAt: t.endedAt, rating: readings.rating });
+  const what = (t: typeof readings | typeof pastReadings) => ({ bookId: t.bookId, nth: t.nth, endedOn: t.endedOn, endedAbout: t.endedAbout, endedAt: t.endedAt, rating: readings.rating });
   const now = db.select(what(readings)).from(readings).where(within(readings)).all();
   const before = db.select(what(pastReadings)).from(pastReadings)
     .innerJoin(readings, and(eq(readings.readerId, pastReadings.readerId), eq(readings.bookId, pastReadings.bookId))).where(within(pastReadings)).all();

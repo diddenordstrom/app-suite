@@ -8,7 +8,7 @@ import type { Diary, Liked, Numbers } from "../shared/api";
 
 /** Every time a book was finished, the latest first, and those without a day last. One that was put down isn't there. */
 export function timesOf(db: Db, readerId: number) {
-  const what = (t: typeof readings | typeof pastReadings) => ({ bookId: t.bookId, nth: t.nth, startedOn: t.startedOn, endedOn: t.endedOn, endedAt: t.endedAt, rating: t.rating });
+  const what = (t: typeof readings | typeof pastReadings) => ({ bookId: t.bookId, nth: t.nth, startedOn: t.startedOn, endedOn: t.endedOn, endedAbout: t.endedAbout, endedAt: t.endedAt, rating: t.rating });
   const of = (t: typeof readings | typeof pastReadings) => and(eq(t.readerId, readerId), eq(t.status, "finished"));
   return [...db.select(what(readings)).from(readings).where(of(readings)).all(), ...db.select(what(pastReadings)).from(pastReadings).where(of(pastReadings)).all()]
     .sort((a, b) => (b.endedOn ?? "").localeCompare(a.endedOn ?? "") || (b.endedAt ?? 0) - (a.endedAt ?? 0) || b.nth - a.nth);
@@ -25,7 +25,7 @@ export const countBooks = (times: Time[]) => {
 export function diaryOf(db: Db, readerId: number): Diary {
   const times = timesOf(db, readerId);
   const by = briefs(db, times.map((t) => t.bookId));
-  return { ...countBooks(times), times: times.map((t) => ({ book: by.get(t.bookId)!, nth: t.nth, endedOn: t.endedOn, rating: t.rating })) };
+  return { ...countBooks(times), times: times.map((t) => ({ book: by.get(t.bookId)!, nth: t.nth, endedOn: t.endedOn, endedAbout: t.endedAbout, rating: t.rating })) };
 }
 
 /** Their own lines that somebody likes, the most liked first. How many, and not who: that is told nowhere. */

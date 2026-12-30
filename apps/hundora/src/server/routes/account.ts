@@ -71,8 +71,8 @@ export function accountRoutes(db: Db, config: Config, countPasskeys: (readerId: 
       name: r.name, since: new Date(r.createdAt).toISOString(), clubs: clubsOf(db, r.id).map((k) => k.name),
       books: by.map(({ readings: x, books: b }) => ({
         title: b.title, author: b.author, year: b.year, series: inSeries(db, b.id), chapters: b.chapters, status: x.status, position: x.pos, unit: b.chapters ? "chapters" : "percent",
-        pages: x.pages, started: x.startedOn, ended: x.endedOn, rating: x.rating === null ? null : x.rating / 2, stamps: x.stamps.map((s) => ("key" in s ? s.key : s.text)), guess: x.guess, line: x.line, longer: x.longer, review: x.note, thoughts: thought.filter((y) => y.bookId === b.id).map(({ seen, felt, because, example, text }) => ({ seen, felt, because, example, text }))[0] ?? null,
-        earlier: earlier(db, r.id, b.id).map((p) => ({ status: p.status, started: p.startedOn, ended: p.endedOn, rating: p.rating === null ? null : p.rating / 2 })),
+        pages: x.pages, started: x.startedOn, ended: x.endedOn, endedAbout: x.endedAbout, rating: x.rating === null ? null : x.rating / 2, stamps: x.stamps.map((s) => ("key" in s ? s.key : s.text)), guess: x.guess, line: x.line, longer: x.longer, review: x.note, thoughts: thought.filter((y) => y.bookId === b.id).map(({ seen, felt, because, example, text }) => ({ seen, felt, because, example, text }))[0] ?? null,
+        earlier: earlier(db, r.id, b.id).map((p) => ({ status: p.status, started: p.startedOn, ended: p.endedOn, endedAbout: p.endedAbout, rating: p.rating === null ? null : p.rating / 2 })),
         slips: own.filter((s) => s.bookId === b.id).map((s) => ({ position: s.pos, written: new Date(s.createdAt).toISOString(), folded: s.folded, text: maySeeSlip(s, r.id, reached(x)) ? s.text : null })),
       })),
       dayGoal: goalOf(db, r.id),

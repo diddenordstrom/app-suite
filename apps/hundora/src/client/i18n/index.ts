@@ -49,6 +49,8 @@ export const dayMonth = (iso: string) => new Intl.DateTimeFormat(locale, { day: 
 export const shortDay = (iso: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(day(iso)).replace(".", "");
 /** A day with its year, unless that is this one. */
 export const fullDay = (iso: string) => dayMonth(iso) + (iso.slice(0, 4) === todayIso().slice(0, 4) ? "" : ` ${iso.slice(0, 4)}`);
+/** As exact as it is known: "3 juni 2025", "juni 2025" or "2025". */
+export const knownDay = (iso: string, about: "month" | "year" | null) => (about === "year" ? iso.slice(0, 4) : about === "month" ? `${month(iso.slice(0, 7))} ${iso.slice(0, 4)}` : fullDay(iso));
 export const weekday = (iso: string) => upper(new Intl.DateTimeFormat(locale, { weekday: "long" }).format(day(iso)));
 /** The reader's own calendar day, as the server writes days. */
 export const todayIso = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date());

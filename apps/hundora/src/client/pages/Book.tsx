@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { cn, Dialog } from "@homelab/ui";
-import { LINE_MAX, PLACARD_MAX, type Average, type BookBrief, type BookPage, type MyReading, type OnPage, type Slip, type Verdict } from "@/shared/api";
+import { LINE_MAX, PLACARD_MAX, type Average, type BookBrief, type BookPage, type MyReading, type OnPage, type Roughly, type Slip, type Verdict } from "@/shared/api";
 import { api, refresh, useAction, useQuery } from "../api";
-import { decimal, fullDay, month, nameOf, t, tn, upper, inWords } from "../i18n";
+import { decimal, knownDay, month, nameOf, t, tn, upper, inWords } from "../i18n";
 import { AheadLine } from "../ui/today";
 import { Ask, Back, Bookmarks, ErrorLine, Face, faceColor, Fold, Screen, Tabs, Waiting } from "../ui/kit";
 import { Cover, DrawnCover } from "../ui/Cover";
@@ -111,8 +111,8 @@ function Shelve({ id, mine }: { id: number; mine: MyReading | null }) {
   return (
     <div className="flex flex-col gap-2">
       {button(t("book.reading"), mine?.status === "reading", () => { if (mine?.status === "finished") again(); else if (mine?.status !== "reading") put("reading"); })}
-      {/* Finishing is the ritual, which has the quick log as a shortcut. A closed book opens what was thought of it. */}
-      {button(t("book.read"), mine?.status === "finished", () => navigate(`/bok/${id}/${mine?.status === "finished" ? "logga" : "klar"}`))}
+      {/* The ritual is for a book one is in the middle of. One that was read some other time, or is closed, has the quick log. */}
+      {button(t("book.read"), mine?.status === "finished", () => navigate(`/bok/${id}/${mine?.status === "reading" ? "klar" : "logga"}`))}
       {(!mine || mine.status === "want") && button(t("book.want"), mine?.status === "want", () => { if (mine?.status !== "want") put("want"); })}
       <ErrorLine>{error}</ErrorLine>
     </div>
@@ -201,7 +201,7 @@ function Closed({ page: { book }, mine }: { page: BookPage; mine: MyReading }) {
   const open = () => void run(async () => { await (finished ? api("POST", `/books/${book.id}/again`) : api("PUT", `/books/${book.id}/reading`, { status: "reading" })); await refresh(); });
   return (
     <div className="mt-1 flex flex-col gap-1">
-      <p className="flex flex-wrap items-center gap-3 font-bold">{mine.endedOn ? t(finished ? "book.finished" : "book.gaveUp", { date: fullDay(mine.endedOn) }) : t(finished ? "book.finishedOnce" : "me.givenUp")}{mine.rating !== null && <Bookmarks rating={mine.rating} color="var(--tone-ink)" empty="light-dark(#ffb08a, #7a3a1e)" />}</p>
+      <p className="flex flex-wrap items-center gap-3 font-bold">{mine.endedOn ? t(finished ? "book.finished" : "book.gaveUp", { date: knownDay(mine.endedOn, mine.endedAbout) }) : t(finished ? "book.finishedOnce" : "me.givenUp")}{mine.rating !== null && <Bookmarks rating={mine.rating} color="var(--tone-ink)" empty="light-dark(#ffb08a, #7a3a1e)" />}</p>
       {mine.line && <p className="text-xl leading-snug font-medium">{mine.line}</p>}
       <StampPills stamps={mine.stamps} plain />
       {mine.longer && <ReadOwn text={mine.longer} />}
@@ -220,14 +220,14 @@ function Closed({ page: { book }, mine }: { page: BookPage; mine: MyReading }) {
 /** "Läst 2 gånger. 2026: 4 bokmärken, 2027: 5." Only the reader gets this, the ratings included. */
 function Times({ mine }: { mine: MyReading }) {
   if (!mine.earlier.length) return null;
-  const now = mine.status === "finished" ? [{ endedOn: mine.endedOn, rating: mine.rating }] : [];
+  const now = mine.status === "finished" ? [{ endedOn: mine.endedOn, endedAbout: mine.endedAbout, rating: mine.rating }] : [];
   const all = [...now, ...mine.earlier].reverse();
   const year = (d: string) => d.slice(0, 4);
   // Two in the same year need their months to be told apart.
-  const when = (d: string) => (all.filter((x) => x.endedOn && year(x.endedOn) === year(d)).length > 1 ? `${month(d.slice(0, 7))} ${year(d)}` : year(d));
+  const when = (d: string, about: Roughly) => (about !== "year" && all.filter((x) => x.endedOn && year(x.endedOn) === year(d)).length > 1 ? `${month(d.slice(0, 7))} ${year(d)}` : year(d));
   const dated = all.filter((x) => x.endedOn !== null);
   const first = dated.findIndex((x) => x.rating !== null);
-  const each = dated.map((x, i) => (x.rating === null ? when(x.endedOn!) : `${when(x.endedOn!)}: ${i === first ? tn("book.marks", x.rating / 2, { count: decimal(x.rating / 2) }) : decimal(x.rating / 2)}`));
+  const each = dated.map((x, i) => (x.rating === null ? when(x.endedOn!, x.endedAbout) : `${when(x.endedOn!, x.endedAbout)}: ${i === first ? tn("book.marks", x.rating / 2, { count: decimal(x.rating / 2) }) : decimal(x.rating / 2)}`));
   return <p className="text-[0.9375rem]">{upper(tn(now.length ? "book.times" : "book.timesBefore", all.length, { count: inWords(all.length) }))}{each.length > 0 && ` ${upper(each.join(", "))}.`}</p>;
 }
 

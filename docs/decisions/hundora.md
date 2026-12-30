@@ -32,7 +32,7 @@ All of it is one small file, [hold.ts](../../apps/hundora/src/server/hold.ts). T
 
 ## Closing a book
 
-**The ritual is the standard way**, from wherever a book is finished. "Logga snabbt" is a shortcut on its first page. Only a book from before, added to the year's shelf, goes straight to the quick log, as it needs its day more than a ceremony. A closed book opens the quick log's page, where everything one thought can be changed.
+**The ritual is for a book one is reading**, from wherever it is finished. "Logga snabbt" is a shortcut on its first page. Every other book goes straight to the quick log (changed 2026-12-30, see below), as it needs its day more than a ceremony. A closed book opens the quick log's page, where everything one thought can be changed.
 
 ### Stamps
 
@@ -49,6 +49,13 @@ All of it is one small file, [hold.ts](../../apps/hundora/src/server/hold.ts). T
 - **At most 20 000 characters**, which is what a review from Goodreads is cut at, so that any of those can be shared as it is.
 - **It isn't sent with the page, only that it is there.** "Läs hela" asks for it. A held one is answered with 404, the same as none.
 - **A review from Goodreads is shared one at a time**, and is read through first: the app put the private notes from the file in the same text. What came with the file is kept as it was.
+
+### Books read some other time
+
+"Read" on a book that one isn't in the middle of opens the quick log and not the ritual: when, how it was, a line, and one puts it on the shelf. It is put there by hand in both, since that is the fun of it; the quick log did it by itself at first. The ritual stays for a book one is finishing now.
+
+- **About when.** A day, a month, a year, or nobody knows. A month or a year is kept as its first day and marked as such (`ended_about`), so it counts in its year, in no month that nobody said, and never as a number of days.
+- **The next book starts from the same answer**, as whoever fills in last year's does many in a row.
 
 ## Paper books
 

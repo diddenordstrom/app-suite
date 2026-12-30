@@ -20,7 +20,7 @@ export function goalRoutes(db: Db) {
   const shelf = (readerId: number, year: number): GoalPage["books"] => {
     const rows = booksOf(db, [readerId], year);
     const by = briefs(db, rows.map((r) => r.bookId));
-    return rows.map((r) => ({ book: by.get(r.bookId)!, nth: r.nth, endedOn: r.endedOn, rating: r.rating }));
+    return rows.map((r) => ({ book: by.get(r.bookId)!, nth: r.nth, endedOn: r.endedOn, endedAbout: r.endedAbout, rating: r.rating }));
   };
   const own = (c: Context<AppEnv>, year: number) => {
     const reader = me(c);

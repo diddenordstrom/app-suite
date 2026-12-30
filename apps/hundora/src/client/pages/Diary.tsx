@@ -16,7 +16,9 @@ export function DiaryPage() {
   const { data, error } = useQuery<Diary>("/diary");
   if (!data) return <Waiting error={error} />;
   const months = new Map<string, Diary["times"]>();
-  for (const x of data.times) if (x.endedOn) months.set(x.endedOn.slice(0, 7), [...(months.get(x.endedOn.slice(0, 7)) ?? []), x]);
+  // One that was read some time in a year comes after the months of that year.
+  for (const x of data.times) if (x.endedOn) { const key = x.endedOn.slice(0, x.endedAbout === "year" ? 4 : 7); months.set(key, [...(months.get(key) ?? []), x]); }
+  const groups = [...months].sort(([a], [b]) => b.slice(0, 4).localeCompare(a.slice(0, 4)) || b.localeCompare(a));
   const undated = data.times.filter((x) => !x.endedOn);
   return (
     <Screen className="pb-8">
@@ -27,17 +29,17 @@ export function DiaryPage() {
         <p>{t("diary.text")}</p>
       </section>
       {!data.times.length && <p className="px-5 pt-6.5">{t("diary.none")}</p>}
-      {[...months].map(([m, times]) => (
-        <section key={m} className="px-5 pt-6.5"><h2 className="subheading">{upper(monthOf(`${m}-01`))}</h2><Times times={times} /></section>))}
+      {groups.map(([m, times]) => (
+        <section key={m} className="px-5 pt-6.5"><h2 className="subheading">{m.length === 4 ? t("diary.someTime", { year: m }) : upper(monthOf(`${m}-01`))}</h2><Times times={times} /></section>))}
       {undated.length > 0 && <section className="px-5 pt-6.5"><h2 className="subheading">{t("diary.undated")}</h2><p className="mt-1 text-[0.9375rem]">{t("diary.undatedText")}</p><Times times={undated} /></section>}
     </Screen>
   );
 }
 
 const Times = ({ times }: { times: Diary["times"] }) => (
-  <ul className="mt-1">{times.map(({ book, nth, endedOn, rating }) => (
+  <ul className="mt-1">{times.map(({ book, nth, endedOn, endedAbout, rating }) => (
     <li key={`${book.id}-${nth}`} className="border-b-2 border-border"><Link to={`/bok/${book.id}`} className="grid grid-cols-[2rem_44px_minmax(0,1fr)_auto] items-center gap-3 py-2.5">
-      <span className="text-center text-2xl font-bold tracking-[-0.03em]">{endedOn && <><span className="sr-only">{fullDay(endedOn)}</span><span aria-hidden>{Number(endedOn.slice(8))}</span></>}</span>
+      <span className="text-center text-2xl font-bold tracking-[-0.03em]">{endedOn && !endedAbout && <><span className="sr-only">{fullDay(endedOn)}</span><span aria-hidden>{Number(endedOn.slice(8))}</span></>}</span>
       <Cover book={book} className="w-11" />
       <span><b lang="sv" className="block leading-tight">{book.title}</b><span className="text-[0.9375rem] text-muted-foreground">{nth > 1 ? t("diary.again") : book.author}</span></span>
       {rating !== null && <Bookmarks rating={rating} />}

@@ -138,6 +138,8 @@ export const readings = sqliteTable("readings", {
   posBefore: integer("pos_before"),
   startedOn: text("started_on"),
   endedOn: text("ended_on"),
+  /** `endedOn` is the first day of a month or a year, and that is all that is known. */
+  endedAbout: text("ended_about", { enum: ["month", "year"] }),
   /** Half bookmarks: 1 to 10. */
   rating: integer("rating"),
   /** One or two, in the order they were set. A word of the app's own is its key, one's own is its text. */
@@ -173,6 +175,8 @@ export const pastReadings = sqliteTable("past_readings", {
   status: text("status", { enum: ["finished", "given_up"] }).notNull(),
   startedOn: text("started_on"),
   endedOn: text("ended_on"),
+  /** `endedOn` is the first day of a month or a year, and that is all that is known. */
+  endedAbout: text("ended_about", { enum: ["month", "year"] }),
   rating: integer("rating"),
   endedAt: integer("ended_at"),
 }, (t) => [primaryKey({ columns: [t.readerId, t.bookId, t.nth] }), index("past_readings_ended").on(t.endedAt)]);
