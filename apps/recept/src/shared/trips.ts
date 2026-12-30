@@ -1,4 +1,4 @@
-import type { Meal, Span } from "./api";
+import type { DayNote, Meal, Span } from "./api";
 import { addDays, daysBetween, mondayOf } from "./week";
 
 /*
@@ -10,6 +10,10 @@ import { addDays, daysBetween, mondayOf } from "./week";
 export const MAX_WEEKS = 4;
 /** How long fresh things are bought for. */
 export const FRESH_DAYS = 7;
+
+/** The planned weeks that still have something on them. One that was emptied is to be planned again. */
+export const plannedWeeks = ({ periods, meals, notes }: { periods: string[]; meals: Meal[]; notes: DayNote[] }): string[] =>
+  periods.filter((p) => [...meals, ...notes].some((x) => mondayOf(x.date) === p));
 
 /** The first Monday, from today on, of a week that isn't planned. */
 export function nextStart(planned: string[], today: string): string {

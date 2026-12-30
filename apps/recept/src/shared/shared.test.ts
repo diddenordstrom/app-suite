@@ -8,7 +8,7 @@ import { buyName } from "./packs";
 import { FIRST_PREFS, isStaple } from "./staples";
 import { parseTag, shownTags, storedTags, tagColour, tagsInTitle, FIRST_TAGS } from "./tags";
 import { kindOf, toThaw } from "./keeping";
-import { nextStart, sentParts, spanFor, takes, waiting, weekNow } from "./trips";
+import { nextStart, plannedWeeks, sentParts, spanFor, takes, waiting, weekNow } from "./trips";
 import { addDays, daysBetween, isDay, mondayOf, today, weekNumber } from "./week";
 
 const recipe = (id: number, title: string, lines: string[] = [], over: Partial<Recipe> = {}): Recipe => ({
@@ -204,6 +204,12 @@ describe("weeks and shopping", () => {
     expect([weekNow([], [], before), weekNow([START], [], before), weekNow([START], [meal(1, 1, "2027-01-02")], before), weekNow([START], [], "2027-01-06")]).toEqual(["2026-12-28", START, "2026-12-28", START]);
   });
 
+  it("takes a planned week that was emptied as one to plan", () => {
+    const emptied = { periods: ["2026-12-28", START], meals: [meal(1, 1, "2026-12-31"), meal(2, 1, "2027-01-11")], notes: [] };
+    expect(plannedWeeks(emptied)).toEqual(["2026-12-28"]);
+    expect(nextStart(plannedWeeks(emptied), "2026-12-30")).toBe(START);
+    expect(plannedWeeks({ ...emptied, notes: [{ date: "2027-01-10", kind: "out" }] })).toEqual(["2026-12-28", START]);
+  });
   it("leaves Wednesday open with four dishes, and Monday too with three", () => {
     const days = (n: number, taken: string[] = []) => dishDays(START, n, taken).map((d) => Number(d.slice(8)));
     expect([days(5), days(4), days(3)]).toEqual([[4, 5, 6, 7, 10], [4, 5, 7, 10], [5, 7, 10]]);

@@ -4,12 +4,11 @@ import type { Item, ItemStatus, List, Trip } from "@/shared/api";
 import { useAction } from "../hooks";
 import { useHousehold } from "../household";
 import { queueOp, usePendingOps } from "../tripQueue";
-import { Button, Card, cn, ErrorText, IconButton } from "../ui";
+import { Button, Card, cn, ErrorText, IconButton, SwipeRow } from "../ui";
 import { t } from "../i18n";
 import { CheckoutDialog, type CheckoutSummary } from "./CheckoutDialog";
 import { fmtDateTime } from "./format";
 import { CheckIcon, SkipIcon, UndoIcon } from "./icons";
-import { SwipeRow } from "./SwipeRow";
 import { useFlip } from "./useFlip";
 
 type OpStatus = "open" | "checked" | "skipped";

@@ -302,6 +302,10 @@ describe("a guest", () => {
 
 describe("the week", () => {
   const plan = async (date: string, over: object = {}) => (await anna.call("POST", "/meals", { recipeId: (await anna.state()).recipes[0]!.id, date, servings: 2, ...over })).body!.id as number;
+  it("puts a dish back as it was, with what was bought and thawed", async () => {
+    await plan("2026-12-28", { was: { sent: true, freshSent: false, thawed: true } });
+    expect((await anna.state()).meals).toMatchObject([{ sent: true, freshSent: false, thawed: true }]);
+  });
   const shop = (mealIds: number[], skip: string[] = []) => anna.call("POST", "/kvitt", { from: "2026-12-26", to: "2027-01-01", mealIds, skip, householdId: 7, title: "Vecka 53" });
   beforeEach(async () => { await add(anna); });
 

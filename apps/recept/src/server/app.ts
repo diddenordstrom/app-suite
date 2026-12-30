@@ -152,7 +152,8 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   authed.post("/meals", async (c) => {
     const b = await body(c);
     const date = readDay(b.date);
-    const id = kitchen.plan(c.get("hid"), { recipeId: readId(b.recipeId, "recipeId"), date, servings: readServings(b.servings), sent: b.cooked === true || date < day() });
+    const was = b.was === undefined ? null : readObject(b.was, "was"), sent = b.cooked === true || date < day();
+    const id = kitchen.plan(c.get("hid"), { recipeId: readId(b.recipeId, "recipeId"), date, servings: readServings(b.servings), sent: was ? was.sent === true : sent, freshSent: was ? was.freshSent === true : sent, thawed: was?.thawed === true });
     return c.json({ id });
   });
   authed.patch("/meals/:id", async (c) => { const b = await body(c); if (b.date === undefined && b.servings === undefined) throw bad("date or servings is required"); kitchen.change(c.get("hid"), readId(c.req.param("id")), { ...(b.date !== undefined && { date: readDay(b.date) }), ...(b.servings !== undefined && { servings: readServings(b.servings) }) }); return c.json({ ok: true }); });

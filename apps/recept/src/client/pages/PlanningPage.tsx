@@ -4,7 +4,7 @@ import { COLD_GROUPS, type Prefs, type Recipe, type State } from "@/shared/api";
 import { fromOpened } from "@/shared/mix";
 import { asMeals, dishDays, ideasFor, isTheme, PER_WEEK, planFor, servingsFor } from "@/shared/planning";
 import { countTags } from "@/shared/recipes";
-import { MAX_WEEKS, nextStart } from "@/shared/trips";
+import { MAX_WEEKS, nextStart, plannedWeeks } from "@/shared/trips";
 import { addDays, daysBetween, isDay, mondayOf, today, weekday, weekNumber } from "@/shared/week";
 import { pictureUrl, planWeeks, savePrefs } from "../api";
 import { BackIcon, HeartIcon, NextIcon } from "../components/icons";
@@ -44,7 +44,7 @@ export function PlanningPage({ state }: { state: State }) {
 function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) => void; busy: boolean; error: string | null }) {
   const now = today();
   const [params] = useSearchParams(), asked = params.get("v");
-  const [start, setStart] = useState(() => (isDay(asked) && mondayOf(asked) >= mondayOf(now) ? mondayOf(asked) : nextStart(state.periods, now)));
+  const [start, setStart] = useState(() => (isDay(asked) && mondayOf(asked) >= mondayOf(now) ? mondayOf(asked) : nextStart(plannedWeeks(state), now)));
   const [perWeek, setPerWeek] = useState(4);
   const [weeks, setWeeks] = useState(state.prefs.weeks), each = Array.from({ length: weeks }, (_, w) => w);
   const [themes, setThemes] = useState<(string | undefined)[]>(() => Array.from({ length: MAX_WEEKS }, () => undefined));

@@ -1,4 +1,4 @@
-import type { Draft, KvittHousehold, LinkInfo, NoteKind, Prefs, RecipeInput, SendRequest, Span, State } from "@/shared/api";
+import type { Draft, KvittHousehold, LinkInfo, Meal, NoteKind, Prefs, RecipeInput, SendRequest, Span, State } from "@/shared/api";
 
 export interface User { id: number; name: string | null; email: string | null; /** Came in by the household's link. */ guest: boolean }
 
@@ -56,6 +56,8 @@ export const pushRequest = (path: string, o: { method?: string; body?: unknown }
 export const setNote = (date: string, kind: NoteKind | null) => send(`/days/${date}`, json("PUT", { kind }));
 export const clearWeek = (monday: string) => send(`/periods/${monday}`, { method: "DELETE" });
 export const removeMeal = (id: number) => send(`/meals/${id}`, { method: "DELETE" });
+/** Puts back one that was just taken off, with what was bought and thawed for it. */
+export const restoreMeal = ({ recipeId, date, servings, sent, freshSent, thawed }: Meal) => send("/meals", json("POST", { recipeId, date, servings, was: { sent, freshSent, thawed } }));
 export const getKvitt = async () => (await read<{ households: KvittHousehold[] }>("/kvitt")).households;
 export const sendToIca = (r: SendRequest) => read<{ sent: number }>("/ica/list", json("POST", r));
 export const connectIca = (number: string, pin: string) => send("/ica/account", json("POST", { number, pin }));

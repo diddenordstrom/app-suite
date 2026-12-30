@@ -4,7 +4,7 @@ import type { Meal, Recipe, State } from "@/shared/api";
 import { easyDishes, lunchDays, nextFree, served } from "@/shared/planning";
 import { cooked } from "@/shared/recipes";
 import { toThaw } from "@/shared/keeping";
-import { nextStart } from "@/shared/trips";
+import { nextStart, plannedWeeks } from "@/shared/trips";
 import { addDays, daysBetween, today, weekNumber } from "@/shared/week";
 import { addMeal, changeMeal, pictureUrl, setNote, setThawed } from "../api";
 import { NextIcon } from "../components/icons";
@@ -24,7 +24,7 @@ export function TonightPage({ state }: { state: State }) {
   const now = today(), tomorrow = addDays(now, 1);
   const on = (day: string) => served(day, state.meals, state.recipes);
   const tonight = on(now), note = tonight.length ? undefined : state.notes.find((n) => n.date === now), next = on(tomorrow);
-  const { weeks } = state.prefs, start = nextStart(state.periods, now), ahead = state.meals.filter((m) => m.date > now).map((m) => m.date).sort().at(-1);
+  const { weeks } = state.prefs, start = nextStart(plannedWeeks(state), now), ahead = state.meals.filter((m) => m.date > now).map((m) => m.date).sort().at(-1);
   if (!state.recipes.length) return (
     <Page>
       <Sections />

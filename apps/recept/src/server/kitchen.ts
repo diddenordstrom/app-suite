@@ -215,10 +215,10 @@ export function createKitchen(db: Db) {
 
   const mealsOf = (hid: number): Meal[] => db.select().from(meals).where(eq(meals.householdId, hid)).orderBy(meals.date, meals.id).all()
     .map((m) => ({ id: m.id, recipeId: m.recipeId, date: m.date, servings: m.servings, sent: m.sentAt !== null, freshSent: m.freshSentAt !== null, thawed: m.thawedAt !== null }));
-  function plan(hid: number, m: { recipeId: number; date: string; servings: number; sent: boolean }, now = Date.now()): number {
+  function plan(hid: number, m: { recipeId: number; date: string; servings: number; sent: boolean; freshSent?: boolean; thawed?: boolean }, now = Date.now()): number {
     recipe(hid, m.recipeId);
     setNote(hid, m.date, null);
-    return db.insert(meals).values({ householdId: hid, recipeId: m.recipeId, date: m.date, servings: m.servings, sentAt: m.sent ? now : null, freshSentAt: m.sent ? now : null }).returning({ id: meals.id }).get().id;
+    return db.insert(meals).values({ householdId: hid, recipeId: m.recipeId, date: m.date, servings: m.servings, sentAt: m.sent ? now : null, freshSentAt: m.freshSent ?? m.sent ? now : null, thawedAt: m.thawed ? now : null }).returning({ id: meals.id }).get().id;
   }
   /** Another day, or another number of servings. What was sent to a list is still sent. */
   function change(hid: number, id: number, to: { date?: string; servings?: number }): void {
