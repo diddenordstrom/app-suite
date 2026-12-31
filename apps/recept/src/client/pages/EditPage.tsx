@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ingredientLine, isForeign, parseIngredient, toMetric } from "@/shared/amounts";
+import { ingredientLine, ingredientLines, isForeign, orLine, parseIngredient, parseIngredients, parseOr, toMetric } from "@/shared/amounts";
 import { DIFFICULTIES, type Difficulty, type Draft, type Ingredient, MAX_SERVINGS, MAX_TAGS, MAX_TITLE, type Recipe, type RecipeInput, type State } from "@/shared/api";
 import { canEdit, canRemove, countTags } from "@/shared/recipes";
 import { FIRST_TAGS, parseTag, QUICK, QUICK_MINUTES, STEERS, tagsInTitle } from "@/shared/tags";
@@ -32,7 +32,7 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
   const [difficulty, setDifficulty] = useState<Difficulty | null>(recipe?.difficulty ?? null);
   const [servings, setServings] = useState(String(recipe?.servings ?? 4));
   const [tags, setTags] = useState(recipe?.tags ?? []);
-  const [ingredients, setIngredients] = useState(recipe?.ingredients.map(ingredientLine).join("\n") ?? "");
+  const [ingredients, setIngredients] = useState(recipe?.ingredients.flatMap(ingredientLines).join("\n") ?? "");
   const [steps, setSteps] = useState(recipe?.steps.join("\n") ?? "");
   const [source, setSource] = useState(recipe?.source ?? "");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -51,17 +51,18 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
 
   /** A line that was not touched is the same ingredient as before, with the step it belongs to. */
   function read(): Ingredient[] {
-    const before = new Map(from?.ingredients.map((i) => [ingredientLine(i), i]));
+    const before = new Map(from?.ingredients.map((i) => [ingredientLine(i), { ...i, or: undefined }]));
+    const others = new Map(from?.ingredients.flatMap((i) => (i.or ? [[orLine(i.or), i.or] as const] : [])));
     const byName = new Map(from?.ingredients.map((i) => [i.name, i.step]));
-    return lines(ingredients).flatMap((l) => { const i = before.get(l) ?? parseIngredient(l); return i ? [{ ...i, step: i.step ?? byName.get(i.name) ?? null }] : []; });
+    return parseIngredients(lines(ingredients), (l) => before.get(l) ?? parseIngredient(l), (l) => others.get(l) ?? parseOr(l)).map((i) => ({ ...i, step: i.step ?? byName.get(i.name) ?? null }));
   }
-  const foreign = read().some(isForeign);
+  const foreign = read().some((i) => isForeign(i) || (i.or && isForeign(i.or)));
   /** Only the lines it is about; the others stay as they were typed. */
-  const convert = () => setIngredients(ingredients.split("\n").map((l) => { const i = parseIngredient(l); return i && isForeign(i) ? ingredientLine(toMetric(i)) : l; }).join("\n"));
+  const convert = () => setIngredients(ingredients.split("\n").map((l) => { const or = parseOr(l); if (or) return isForeign(or) ? orLine(toMetric(or)) : l; const i = parseIngredient(l); return i && isForeign(i) ? ingredientLine(toMetric(i)) : l; }).join("\n"));
 
   function fill(d: Draft) {
     setFrom(d); setTitle(d.title); setMinutes(d.minutes ? String(d.minutes) : ""); setDifficulty(d.difficulty); setServings(String(d.servings)); setTags(d.tags);
-    setIngredients(d.ingredients.map(ingredientLine).join("\n")); setSteps(d.steps.join("\n")); setSource(d.source); setImageUrl(d.imageUrl);
+    setIngredients(d.ingredients.flatMap(ingredientLines).join("\n")); setSteps(d.steps.join("\n")); setSource(d.source); setImageUrl(d.imageUrl);
   }
   const fetchLink = async () => {
     setBusy("link"); setLinkSaid(null);
@@ -183,6 +184,7 @@ function Editor({ recipe, state }: { recipe?: Recipe; state: State }) {
         </fieldset>
         <div>
           <Label text={t("edit.ingredients")}><textarea value={ingredients} onChange={(e) => setIngredients(e.target.value)} rows={5} placeholder={t("edit.ingredientsHint")} className={cn(field, "field-sizing-content min-h-36 resize-none font-display text-xl leading-relaxed")} /></Label>
+          <p className="mt-2 text-sm text-muted-foreground text-pretty">{t("edit.orHint")}</p>
           {foreign && <button type="button" className={textButton} onClick={convert}>{t("edit.convert")}</button>}
         </div>
         <Label text={t("edit.steps")}><textarea value={steps} onChange={(e) => setSteps(e.target.value)} rows={5} className={cn(field, "field-sizing-content min-h-36 resize-none font-display text-xl leading-relaxed")} /></Label>

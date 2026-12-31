@@ -9,7 +9,7 @@ import { addDays } from "./week";
 const recipe = (id: number, lines: string[] = [], tags: string[] = []): Recipe => ({
   id, mine: true, title: `Rätt ${id}`, minutes: 20, difficulty: "easy", servings: 4, tags, ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, excluded: false, favourite: false, remarks: [], createdAt: id,
 });
-const meal = (recipeId: number, date: string, servings = 4): Meal => ({ id: recipeId, recipeId, date, servings, course: null, sent: false, freshSent: false, thawed: false });
+const meal = (recipeId: number, date: string, servings = 4): Meal => ({ id: recipeId, recipeId, date, servings, course: null, sent: false, freshSent: false, thawed: false, swapped: [] });
 const map = (...all: Recipe[]) => new Map(all.map((r) => [r.id, r]));
 const MONDAY = "2027-01-04", TUESDAY = "2027-01-05", THURSDAY = "2027-01-07", before = "2027-01-01";
 const thrifty = FIRST_PREFS, plain = { ...FIRST_PREFS, lessWaste: false };

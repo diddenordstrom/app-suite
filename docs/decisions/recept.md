@@ -1,9 +1,9 @@
 ---
 title: Recept, a shared cookbook without an algorithm
-summary: What households share and what is each one's own, how the menu goes by weeks and shopping by days, how categories and tags differ, how favourites and the turn of each dish work, how the dishes of a week go together (variety, what keeps shortest first, less waste), how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt
+summary: What households share and what is each one's own, how the menu goes by weeks and shopping by days, how categories and tags differ, how favourites and the turn of each dish work, how the dishes of a week go together (variety, what keeps shortest first, less waste), how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, how something else can be used for an ingredient, and how the week's shopping reaches Kvitt
 type: decision
 status: accepted
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Recept, a shared cookbook without an algorithm
@@ -90,6 +90,18 @@ Passed over: three questions before the first recipe, and a guided tour with a s
 - **Frozen or fresh:** the word in the ingredient decides ("fryst kyckling", "färsk lax"). When there is none, a setting for each of chicken, mince, other meat, bacon and sausage, fish, and shellfish says what the household usually buys. At first all meat for the second week was taken to be frozen and all for the first fresh, whatever one bought. On a list that goes to ICA or Kvitt, what is taken to be frozen says so.
 - **Staples** (salt, flour, butter) are not bought for recipes. One tap says that one is out, and it is on the list until a list is sent.
 - **A list that was thrown away can be sent again.** The apps on the other side don't say that a list is gone, so it is a button and not something Recept finds out.
+
+## Something else that goes as well
+
+A sheet of gelatine or three spoons of setting sugar: it depends on what is at home. A recipe can say so for an ingredient, and only then is anything shown.
+
+- **It is written in the recipe**, on the line under the ingredient: "eller 3 msk gelésocker: koka 30 sekunder". What comes after the colon is what is done in another way. So it is everyone's, needs no field of its own in the editor, and an "eller" line from a link is read the same way. Only one for each ingredient; a second "eller" stays a line of its own. Passed over: rules for the whole cookbook ("gelatine can always be changed for…"), since how much and how differ from dish to dish.
+- **The choice is for one time only.** It is kept with the meal (`meals.swapped`, by the ingredient's name since places move when a recipe is changed), so the household sees it on every phone, it follows the dish to another day, and the next time it is planned it is as in the recipe. For a dish that isn't planned the phone remembers it for the day, as with the ticked steps, and it goes with the dish when it is planned from there.
+- **The steps are not rewritten.** What is done in another way is shown in the step that uses the ingredient, once it is chosen.
+- **Chosen in the recipe, it is bought; "Har det" under Handla means it is at home**, and then neither is bought. What was struck keeps its place on the list, to be taken back.
+- **Of a thing that several dishes need, only that dish's part goes.** The offer says which dish it is for.
+- **A list that was sent doesn't change**, as with servings. The recipe says so for a dish that is still to come.
+- What is taken out of the freezer goes by what is really used. The plan's suggestions go by the recipe.
 
 ## The freezer
 

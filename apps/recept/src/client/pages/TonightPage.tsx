@@ -42,7 +42,7 @@ export function TonightPage({ state }: { state: State }) {
         <section className="mt-6">
           <Heading>{t("tonight.tomorrow")}</Heading>
           {next.map(({ meal, recipe }) => (
-            <Link key={meal.id} to={`/recept/${recipe.id}?port=${meal.servings}`} className="flex min-h-14 items-center gap-3 py-1.5 focus-visible:outline-2 focus-visible:outline-ring">
+            <Link key={meal.id} to={`/recept/${recipe.id}?port=${meal.servings}&maltid=${meal.id}`} className="flex min-h-14 items-center gap-3 py-1.5 focus-visible:outline-2 focus-visible:outline-ring">
               <span className={cn(dishName, "flex-1")}>{recipe.title}</span>
               {recipe.minutes && <span className="text-[0.95rem] text-muted-foreground">{t("recipe.minutes", { n: recipe.minutes })}</span>}
               <NextIcon className="size-4 text-muted-foreground" />
@@ -72,7 +72,7 @@ function Dinner({ meal, recipe: r, state, first, several }: { meal: Meal; recipe
         <p className="text-muted-foreground text-pretty">{[upper(weekdayName(meal.date)), r.minutes && t("recipe.minutes", { n: r.minutes }), t("recipe.servings", { n: meal.servings })].filter(Boolean).join(", ")}.{lunches.length > 0 && ` ${t("tonight.lunches", { days: inWords(lunches.map(weekdayName)) })}`}{begin !== null && begin > 0 && ` ${t("tonight.begin", { from: time(begin), to: time(DINNER) })}`}</p>
       </div>
       <div className="mt-5 grid grid-cols-[3fr_2fr] gap-2.5">
-        <Link to={`/recept/${r.id}?port=${meal.servings}&laga=1`} className={cn(inkButton, !first && "col-span-2")}>{t("recipe.cook")}</Link>
+        <Link to={`/recept/${r.id}?port=${meal.servings}&maltid=${meal.id}&laga=1`} className={cn(inkButton, !first && "col-span-2")}>{t("recipe.cook")}</Link>
         {first && <Link to="/orkar-inte" className={outlineButton}>{t("tired.button")}</Link>}
       </div>
     </article>

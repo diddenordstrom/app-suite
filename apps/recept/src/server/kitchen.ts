@@ -5,7 +5,7 @@ import { canEdit, canRemove } from "../shared/recipes";
 import { sharedIn, steersIn, storedTags } from "../shared/tags";
 import { withDefaults } from "../shared/staples";
 import { addDays } from "../shared/week";
-import type { Course, DayNote, Meal, Member, NoteKind, Prefs, Recipe, RecipeInput, Rights } from "../shared/api";
+import type { Course, DayNote, Meal, Member, NoteKind, Prefs, Recipe, RecipeInput, Rights, Swapped } from "../shared/api";
 import type { Db } from "./db";
 import { dayNotes, excludedRecipes, favouriteRecipes, households, householdTags, meals, members, periods, pictures, recipes, reviews, users } from "./db/schema";
 import { ApiError } from "./http";
@@ -214,16 +214,27 @@ export function createKitchen(db: Db) {
   }
 
   const mealsOf = (hid: number): Meal[] => db.select().from(meals).where(eq(meals.householdId, hid)).orderBy(meals.date, meals.id).all()
-    .map((m) => ({ id: m.id, recipeId: m.recipeId, date: m.date, servings: m.servings, course: m.course, sent: m.sentAt !== null, freshSent: m.freshSentAt !== null, thawed: m.thawedAt !== null }));
-  function plan(hid: number, m: { recipeId: number; date: string; servings: number; sent: boolean; freshSent?: boolean; thawed?: boolean; course?: Course | null }, now = Date.now()): number {
-    recipe(hid, m.recipeId);
+    .map((m) => ({ id: m.id, recipeId: m.recipeId, date: m.date, servings: m.servings, course: m.course, sent: m.sentAt !== null, freshSent: m.freshSentAt !== null, thawed: m.thawedAt !== null, swapped: m.swapped ?? [] }));
+  const canSwap = (r: Recipe, name: string) => r.ingredients.some((i) => i.or && i.name === name);
+  function plan(hid: number, m: { recipeId: number; date: string; servings: number; sent: boolean; freshSent?: boolean; thawed?: boolean; course?: Course | null; swapped?: Swapped[] }, now = Date.now()): number {
+    const r = recipe(hid, m.recipeId), swapped = (m.swapped ?? []).filter((s) => canSwap(r, s.name));
     setNote(hid, m.date, null);
-    return db.insert(meals).values({ householdId: hid, recipeId: m.recipeId, date: m.date, servings: m.servings, course: m.course ?? null, sentAt: m.sent ? now : null, freshSentAt: m.freshSent ?? m.sent ? now : null, thawedAt: m.thawed ? now : null }).returning({ id: meals.id }).get().id;
+    return db.insert(meals).values({ householdId: hid, recipeId: m.recipeId, date: m.date, servings: m.servings, course: m.course ?? null, swapped: swapped.length ? swapped : null, sentAt: m.sent ? now : null, freshSentAt: m.freshSent ?? m.sent ? now : null, thawedAt: m.thawed ? now : null }).returning({ id: meals.id }).get().id;
   }
   /** Another day, number of servings or course. What was sent to a list is still sent. What it was that day says nothing about another. */
   function change(hid: number, id: number, to: { date?: string; servings?: number; course?: Course }): void {
     if (!db.update(meals).set({ ...(to.date && { course: null }), ...to }).where(and(eq(meals.id, id), eq(meals.householdId, hid))).run().changes) throw gone("meal");
     if (to.date) setNote(hid, to.date, null);
+  }
+  /** Something else is used for one ingredient of a meal, or not after all. One at a time, so that two phones don't undo each other. */
+  function swap(hid: number, id: number, { on, ...s }: Swapped & { on: boolean }): void {
+    db.transaction(() => {
+      const m = mealsOf(hid).find((x) => x.id === id);
+      if (!m) throw gone("meal");
+      if (on && !canSwap(recipe(hid, m.recipeId), s.name)) throw new ApiError(400, `the recipe has nothing in place of ${s.name}`);
+      const swapped = [...m.swapped.filter((x) => x.name !== s.name), ...(on ? [s] : [])];
+      db.update(meals).set({ swapped: swapped.length ? swapped : null }).where(eq(meals.id, id)).run();
+    });
   }
   function setThawed(hid: number, id: number, done: boolean, now = Date.now()): void {
     if (!db.update(meals).set({ thawedAt: done ? now : null }).where(and(eq(meals.id, id), eq(meals.householdId, hid))).run().changes) throw gone("meal");
@@ -271,6 +282,6 @@ export function createKitchen(db: Db) {
   /** The list was thrown away: these are to be bought again. */
   const unsend = (parts: Claim[]): void => { db.transaction(() => mark(parts, null)); };
 
-  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, changeTag, setPicture, picture, remark, exclude, favour, mealsOf, plan, change, setThawed, periodsOf, planWeeks, clearWeek, prefsOf, setPrefs, setOut, unplan, notesOf, setNote, claim, release, unsend };
+  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, changeTag, setPicture, picture, remark, exclude, favour, mealsOf, plan, change, swap, setThawed, periodsOf, planWeeks, clearWeek, prefsOf, setPrefs, setOut, unplan, notesOf, setNote, claim, release, unsend };
 }
 export type Kitchen = ReturnType<typeof createKitchen>;

@@ -1,5 +1,6 @@
 import { formatAmount, fromBase, shopName, toBase } from "./amounts";
 import type { ColdGroup, Ingredient, Meal, Prefs, Recipe } from "./api";
+import { used } from "./swaps";
 
 /*
  * How a thing is bought and kept, told by its name. What the recipe says goes first ("fryst kyckling", "färsk lax"); when
@@ -55,6 +56,6 @@ function wantsThawing(i: Ingredient, r: Recipe): boolean {
   return r.steps.some((s) => { const low = s.toLocaleLowerCase("sv"); return THAWED.test(low) && low.includes(word); });
 }
 /** What to take out of the freezer the evening before. */
-export function toThaw(meal: Pick<Meal, "servings">, recipe: Recipe | undefined, usual: Usual): string[] {
-  return recipe ? recipe.ingredients.filter((i) => kindOf(i.name, usual) === "frozen" && wantsThawing(i, recipe)).map((i) => `${scaled(i, meal, recipe)} ${shopName(i.name)}`.trim()) : [];
+export function toThaw(meal: Pick<Meal, "servings" | "swapped">, recipe: Recipe | undefined, usual: Usual): string[] {
+  return recipe ? recipe.ingredients.map((i) => used(i, meal)).filter((i) => kindOf(i.name, usual) === "frozen" && wantsThawing(i, recipe)).map((i) => `${scaled(i, meal, recipe)} ${shopName(i.name)}`.trim()) : [];
 }

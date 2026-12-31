@@ -35,7 +35,7 @@ export function MealRow({ meal, recipe, state, note, fixed, several, onSwipe }: 
   const course = several || meal.course ? courseOf(meal, recipe) : null;
   const row = (
     <div className="flex items-center justify-between gap-3">
-      <Link to={`/recept/${recipe.id}?port=${meal.servings}`} className="min-w-0 flex-1 py-1.5 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
+      <Link to={`/recept/${recipe.id}?port=${meal.servings}&maltid=${meal.id}`} className="min-w-0 flex-1 py-1.5 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
         {course && <span className="block text-[0.95rem] text-muted-foreground">{t(`course.${course}`)}</span>}
         <span className={dishName}>{recipe.title}</span>
         <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{[recipe.minutes && t("recipe.minutes", { n: recipe.minutes }), t("recipe.servings", { n: meal.servings }), note].filter(Boolean).join(", ")}</span>
