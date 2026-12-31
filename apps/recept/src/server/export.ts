@@ -1,5 +1,5 @@
 import type { ZipFile } from "@homelab/server-kit";
-import { ingredientLine } from "../shared/amounts";
+import { ingredientLines } from "../shared/amounts";
 import type { Meal, Member, Recipe } from "../shared/api";
 import { shownTags } from "../shared/tags";
 import type { Picture } from "./link";
@@ -13,7 +13,7 @@ export function recipeFile(r: Recipe, members: Member[], cookedOn: string[]) {
     "@context": "https://schema.org", "@type": "Recipe",
     name: r.title, description: "", url: r.sourceUrl ?? "", recipeYield: r.servings, ...(r.minutes && { totalTime: duration(r.minutes) }),
     keywords: shownTags(r).join(","), dateCreated: new Date(r.createdAt).toISOString(),
-    recipeIngredient: r.ingredients.map(ingredientLine), recipeInstructions: r.steps, tool: [],
+    recipeIngredient: r.ingredients.flatMap(ingredientLines), recipeInstructions: r.steps, tool: [],
     recept: {
       source: r.source, difficulty: r.difficulty, ingredients: r.ingredients, cookedOn,
       excluded: r.excluded, favourite: r.favourite, comments: r.remarks.map((v) => ({ by: members.find((m) => m.id === v.userId)?.name, comment: v.comment })),

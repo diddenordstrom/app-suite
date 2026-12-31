@@ -1,5 +1,5 @@
 import { foldUnit } from "../shared/amounts";
-import { type Course, COURSES, DIFFICULTIES, type Difficulty, type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type RecipeInput, type Span } from "../shared/api";
+import { type Course, COURSES, DIFFICULTIES, type Difficulty, type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_NOTE, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type Or, type RecipeInput, type Span, type Swapped } from "../shared/api";
 import { parseTag, sharedIn, STEERS, storedTags } from "../shared/tags";
 import { isDay } from "../shared/week";
 import { bad } from "./http";
@@ -57,15 +57,37 @@ function readList(v: unknown, name: string, max: number): unknown[] {
   return v;
 }
 
+const readAmount = (v: unknown, name: string): number | null => {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v > 100_000) throw bad(`the amount of ${name} must be a number above 0, or left out`);
+  return v;
+};
+const readUnit = (v: unknown, amount: number | null, name: string): string => (amount === null ? "" : foldUnit(readText(v ?? "", `unit of ${name}`, 20)));
+/** It is one line in the editor, with the note after a colon, so it has to be possible to write it as one. */
+function readOr(v: unknown, of: string): Or {
+  const o = readObject(v, `or of ${of}`);
+  const flat = (x: unknown, what: string, max: number) => readText(x, what, max).replace(/\s+/g, " ");
+  const name = flat(o.name, `the name of what goes as well as ${of}`, MAX_NAME);
+  if (!name) throw bad(`what goes as well as ${of} needs a name`);
+  if (/:(?:\s|$)/.test(name)) throw bad(`the name of what goes as well as ${of} can't have a colon; put the rest in note`);
+  const amount = readAmount(o.amount, name);
+  return { amount, unit: readUnit(o.unit, amount, name), name, note: flat(o.note ?? "", `note of ${name}`, MAX_NOTE) };
+}
+export function readSwap(v: unknown): Swapped & { on: boolean } {
+  const o = readObject(v, "swap");
+  if (typeof o.on !== "boolean") throw bad("on must be true or false");
+  return { name: readText(o.name, "name", MAX_NAME), home: o.home === true, on: o.on };
+}
+export const readSwapped = (v: unknown): Swapped[] => (v == null ? [] : readList(v, "swapped", MAX_INGREDIENTS).map((s) => { const o = readObject(s, "each swap"); return { name: readText(o.name, "name", MAX_NAME), home: o.home === true }; }));
+
 function readIngredient(v: unknown, steps: number): Ingredient {
   const o = readObject(v, "each ingredient");
   const name = readText(o.name, "ingredient name", MAX_NAME);
   if (!name) throw bad("an ingredient needs a name");
-  const amount = o.amount ?? null;
-  if (amount !== null && (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0 || amount > 100_000)) throw bad(`the amount of ${name} must be a number above 0, or left out`);
+  const amount = readAmount(o.amount, name);
   const step = o.step ?? null;
   if (step !== null && (typeof step !== "number" || !Number.isInteger(step) || step < 0 || step >= steps)) throw bad(`${name} points at a step that is not there`);
-  return { amount, unit: amount === null ? "" : foldUnit(readText(o.unit ?? "", `unit of ${name}`, 20)), name, step };
+  return { amount, unit: readUnit(o.unit, amount, name), name, step, ...(o.or != null && { or: readOr(o.or, name) }) };
 }
 
 /** A whole recipe, or with `old` the parts of it that are to change. */

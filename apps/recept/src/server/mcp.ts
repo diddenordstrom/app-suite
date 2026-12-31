@@ -1,5 +1,5 @@
 import type { AuthUser, McpTool } from "@homelab/server-kit";
-import { ingredientLine } from "../shared/amounts";
+import { ingredientLines } from "../shared/amounts";
 import { COURSES, MAX_TAGS, type Meal, type Recipe, type RecipeInput } from "../shared/api";
 import { byLongestSince, cooked, countTags, filterRecipes } from "../shared/recipes";
 import { usualUnits } from "../shared/shopping";
@@ -27,6 +27,10 @@ const INGREDIENT = {
     name: { type: "string" }, amount: { type: "number", description: "Leave out for salt and the like" },
     unit: { type: "string", description: "g, dl, msk, tsk, krm …; leave out for things that are counted" },
     step: { type: "integer", minimum: 1, description: "The step that uses it, counted from 1" },
+    or: {
+      type: "object", required: ["name"], description: "Something else that goes as well, when the recipe or the user says so; never your own guess. Never as an ingredient of its own, nor as \"a eller b\" in the name",
+      properties: { name: { type: "string" }, amount: { type: "number", description: "For the same number of servings" }, unit: { type: "string" }, note: { type: "string", description: "What is done in another way with it, if anything. It is shown in the ingredient's step, whose own text stays as it is" } },
+    },
   },
 };
 const FIELDS = {
@@ -57,7 +61,7 @@ export function mcpTools(kitchen: Kitchen, now: () => string, fetchPage?: Get): 
   const whole = (r: Recipe, h: Home) => ({
     ...brief(r, h), servings: r.servings, ingredients: r.ingredients.map(({ step, ...i }) => ({ ...i, step: step === null ? null : step + 1 })), steps: r.steps, source: r.source, source_url: r.sourceUrl,
   });
-  const meal = (m: Omit<Meal, "sent" | "freshSent" | "thawed">, h: Home) => { const r = h.recipes.find((x) => x.id === m.recipeId); return { id: m.id, date: m.date, recipe_id: m.recipeId, title: r?.title, servings: m.servings, course: courseOf(m, r ?? { tags: [] }) }; };
+  const meal = (m: Omit<Meal, "sent" | "freshSent" | "thawed" | "swapped">, h: Home) => { const r = h.recipes.find((x) => x.id === m.recipeId); return { id: m.id, date: m.date, recipe_id: m.recipeId, title: r?.title, servings: m.servings, course: courseOf(m, r ?? { tags: [] }) }; };
   /** By way of Claude nobody is an admin; an account may change every recipe. */
   const who = (hid: number): Who => ({ hid, guest: false, admin: false });
   async function picture(hid: number, id: number, v: unknown) {
@@ -106,7 +110,7 @@ export function mcpTools(kitchen: Kitchen, now: () => string, fetchPage?: Get): 
         const url = readUrl(a.url, "url");
         if (!url) throw bad("url is required");
         const { sourceUrl, imageUrl, ingredients, ...d } = await readLink(url, countTags(home(user).recipes).map((t) => t.tag), fetchPage).catch((e: Error) => { throw new Error(e.message === "no recipe" ? "There is no recipe data on that page. Ask the user for the text or a picture of it." : "The page can't be fetched. Ask the user for the text or a picture of it."); });
-        return { ...d, ingredients: ingredients.map(({ amount, unit, name }) => ({ amount, unit, name })), source_url: sourceUrl, image_url: imageUrl };
+        return { ...d, ingredients: ingredients.map(({ amount, unit, name, or }) => ({ amount, unit, name, ...(or && { or }) })), source_url: sourceUrl, image_url: imageUrl };
       },
     },
     {
@@ -124,7 +128,7 @@ export function mcpTools(kitchen: Kitchen, now: () => string, fetchPage?: Get): 
         if (twice.length && a.again !== true) throw new Error(`Nothing was saved. Already there: ${twice.map((r) => `${r.title} (id ${taken.get(r.title.toLocaleLowerCase("sv"))})`).join(", ")}`);
         const ids = kitchen.add(h.hid, all);
         const pictures = await Promise.all(ids.map((id, i) => picture(h.hid, id, (a.recipes as unknown[])[i])));
-        return { saved: ids.map((id, i) => ({ id, title: all[i]!.title, ingredients: all[i]!.ingredients.map(ingredientLine), ...(pictures[i] && { picture: pictures[i] }) })) };
+        return { saved: ids.map((id, i) => ({ id, title: all[i]!.title, ingredients: all[i]!.ingredients.flatMap(ingredientLines), ...(pictures[i] && { picture: pictures[i] }) })) };
       },
     },
     {

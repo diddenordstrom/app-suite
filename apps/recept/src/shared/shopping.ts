@@ -3,6 +3,7 @@ import type { Ingredient, Meal, Prefs, Recipe } from "./api";
 import { groupOf, kindOf } from "./keeping";
 import { buyName, buyUnit, fromSpoons, inSpoons, isJar, isLittle, isPinch, isSpice, packOf, packs, wholePacks } from "./packs";
 import { FIRST_PREFS, isStaple } from "./staples";
+import { swapOf, used, wordsFor } from "./swaps";
 import type { Take } from "./trips";
 
 export type Shelf = "fresh" | "freezer" | "dry";
@@ -37,7 +38,9 @@ export function goodsFor(parts: Take[], recipes: Recipe[], { staples, frozen }: 
   for (const { meal: m, keeps, fresh } of [...parts].sort((a, b) => a.meal.date.localeCompare(b.meal.date) || a.meal.id - b.meal.id)) {
     const r = byId.get(m.recipeId);
     if (!r) continue;
-    for (const i of r.ingredients) {
+    for (const wanted of r.ingredients) {
+      if (swapOf(m, wanted)?.home) continue;
+      const i = used(wanted, m);
       const name = buyName(i.name), kind = kindOf(i.name, frozen), cold = kind === "frozen";
       if (FREE.has(name) || !(kind === "fresh" ? fresh : keeps)) continue;
       const written = buyUnit(i.name, i.unit), whole = i.amount === null ? null : toBase((i.amount * m.servings) / r.servings, written), base = whole && fromSpoons(whole.amount, whole.unit);
@@ -69,6 +72,41 @@ export function goodsFor(parts: Take[], recipes: Recipe[], { staples, frozen }: 
   });
   const out = staples.filter((s) => s.out && !goods.some((g) => isStaple(g.name, s.name)));
   return [...goods, ...out.map((s): Good => ({ key: `slut|${s.name}`, name: s.name, amount: "", need: "", dishes: [], staple: false, shelf: kindOf(s.name, frozen) === "dry" ? "dry" : "fresh", bags: [] }))];
+}
+
+/** Something that goes as well as one of the things to buy, for one of the dishes that need it. */
+export interface Offer { /** The ingredient's name in the recipe. */ name: string; dish: string; /** "3 msk gelésocker Multi" */ what: string; meals: number[] }
+export interface Row {
+  good: Good;
+  /** None of it is bought: what goes as well is at home. */
+  gone: boolean;
+  offers: Offer[];
+  /** Those that were taken. Of a thing that other dishes need too, the rest is still bought. */
+  taken: Offer[];
+}
+/** The goods as they are shown when something else may do. What is used from home instead keeps its place, so that it can be taken back. */
+export function shopRows(parts: Take[], recipes: Recipe[], prefs: Pick<Prefs, "staples" | "frozen">): Row[] {
+  const goods = goodsFor(parts, recipes, prefs);
+  const before = goodsFor(parts.map((p) => ({ ...p, meal: { ...p.meal, swapped: p.meal.swapped.filter((s) => !s.home) } })), recipes, prefs);
+  const rows = [...before.map((b) => { const good = goods.find((g) => g.key === b.key); return { good: good ?? b, gone: !good, dishes: b.dishes, offers: [] as Offer[], taken: [] as Offer[] }; }),
+    ...goods.filter((g) => !before.some((b) => b.key === g.key)).map((good) => ({ good, gone: false, dishes: good.dishes, offers: [] as Offer[], taken: [] as Offer[] }))];
+  const found = new Map<string, { i: Ingredient; r: Recipe; home: boolean; servings: number; meals: number[] }>();
+  for (const { meal: m, keeps, fresh } of parts) {
+    const r = recipes.find((x) => x.id === m.recipeId);
+    for (const i of r?.ingredients ?? []) {
+      const swap = swapOf(m, i);
+      if (!i.or || (swap && !swap.home) || !(kindOf(i.name, prefs.frozen) === "fresh" ? fresh : keeps)) continue;
+      const key = `${r!.id}|${!!swap}|${i.name}`, f = found.get(key);
+      if (!f) found.set(key, { i, r: r!, home: !!swap, servings: m.servings, meals: [m.id] });
+      else if (!f.meals.includes(m.id)) { f.servings += m.servings; f.meals.push(m.id); }
+    }
+  }
+  for (const { i, r, home, servings, meals } of found.values()) {
+    const shelf = { frozen: "freezer", fresh: "fresh", dry: "dry" }[kindOf(i.name, prefs.frozen)], name = buyName(i.name);
+    const row = rows.find((x) => x.good.name === name && x.good.shelf === shelf && x.dishes.includes(r.title));
+    if (row) (home ? row.taken : row.offers).push({ name: i.name, dish: r.title, what: wordsFor(i.or!, servings, r.servings), meals });
+  }
+  return rows.map(({ good, gone, offers, taken }) => ({ good, gone, offers, taken }));
 }
 
 /** What it is called on a list that leaves the app, where no heading says that it is to be frozen. */

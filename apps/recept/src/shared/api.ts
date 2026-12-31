@@ -5,11 +5,20 @@ export const MAX_INGREDIENTS = 80;
 export const MAX_STEPS = 60;
 export const MAX_STEP = 2000;
 export const MAX_NAME = 120;
+export const MAX_NOTE = 500;
 export const MAX_TAGS = 12;
 export const MAX_COMMENT = 1000;
 export const MAX_SERVINGS = 50;
 export const MAX_PICTURE_BYTES = 3 * 1024 * 1024;
 
+/** Something else that goes as well as an ingredient, for the same number of servings. */
+export interface Or {
+  amount: number | null;
+  unit: string;
+  name: string;
+  /** What is done in another way with it; "" when nothing is. */
+  note: string;
+}
 export interface Ingredient {
   /** null: "salt", "olja till stekning". */
   amount: number | null;
@@ -18,6 +27,7 @@ export interface Ingredient {
   name: string;
   /** Which step uses it, from 0; null = not said. */
   step: number | null;
+  or?: Or;
 }
 
 /** A scale and not tags, as recipe sites have it. */
@@ -63,6 +73,9 @@ export interface Recipe extends RecipeInput {
 export const COURSES = ["breakfast", "lunch", "starter", "main", "dessert"] as const;
 export type Course = (typeof COURSES)[number];
 
+/** An ingredient that something else is used for, by the name it has in the recipe. `home`: the other thing is at home, so it isn't bought either. */
+export interface Swapped { name: string; home: boolean }
+
 /** A dish on a day. What was planned and what was cooked are the same thing: a day that has passed was cooked. */
 export interface Meal {
   id: number;
@@ -78,6 +91,8 @@ export interface Meal {
   freshSent: boolean;
   /** What it needs has been taken out of the freezer. */
   thawed: boolean;
+  /** Only this time: the next time the dish is planned it is as in the recipe. */
+  swapped: Swapped[];
 }
 
 /** A day that needs no dish: it is planned all the same. */

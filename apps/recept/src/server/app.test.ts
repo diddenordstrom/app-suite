@@ -371,6 +371,54 @@ describe("the week", () => {
   });
 });
 
+describe("what goes as well", () => {
+  const or = { amount: 3, unit: "msk", name: "gelésocker", note: "koka 30 sekunder" };
+  const pudding = { ...soup, title: "Pannacotta", ingredients: [{ amount: 4, unit: "", name: "gelatinblad", step: 0, or }, { amount: 2, unit: "dl", name: "grädde", step: 1 }] };
+  const dish = async (over = {}) => { const id = await add(anna, pudding); return { id, meal: (await anna.call("POST", "/meals", { recipeId: id, date: "2026-12-28", servings: 4, ...over })).body!.id as number }; };
+  const swap = (id: number, s: object, p = anna) => p.call("PATCH", `/meals/${id}`, { swap: s });
+  const swapped = async (p = anna) => (await p.state()).meals.map((m) => m.swapped);
+
+  it("is kept with the ingredient, also when only the steps are changed", async () => {
+    const id = await add(anna, pudding);
+    await anna.call("PUT", `/recipes/${id}`, { steps: ["Koka.", "Hacka."] });
+    expect((await anna.state()).recipes[0]!.ingredients).toMatchObject([{ step: 1, or }, { name: "grädde" }]);
+    expect((await anna.state()).recipes[0]!.ingredients[1]).not.toHaveProperty("or");
+  });
+  it.each([{ ...or, name: "" }, { ...or, name: "a: b" }, { ...or, amount: 0 }, { ...or, note: "x".repeat(501) }, "smör"])("is refused as %j", async (wrong) => {
+    expect((await anna.call("POST", "/recipes", { ...soup, ingredients: [{ name: "gelatinblad", or: wrong }] })).status).toBe(400);
+  });
+  it("is folded to one line, since that is what it is in the editor", async () => {
+    await add(anna, { ...soup, ingredients: [{ name: "gelatinblad", or: { ...or, unit: "matskedar", note: "koka\n\nlänge" } }] });
+    expect((await anna.state()).recipes[0]!.ingredients[0]!.or).toEqual({ ...or, note: "koka länge" });
+  });
+  it("is chosen for one meal, seen by the household and gone the next time", async () => {
+    const { id, meal } = await dish();
+    expect((await swap(meal, { name: "gelatinblad", on: true })).status).toBe(200);
+    await swap(meal, { name: "gelatinblad", on: true, home: true });
+    await anna.call("PATCH", `/meals/${meal}`, { date: "2026-12-29", servings: 2 });
+    await anna.call("POST", "/meals", { recipeId: id, date: "2026-12-31", servings: 4 });
+    expect(await swapped()).toEqual([[{ name: "gelatinblad", home: true }], []]);
+    await swap(meal, { name: "gelatinblad", on: false });
+    expect(await swapped()).toEqual([[], []]);
+  });
+  it("has to be in the recipe, and the meal the household's own", async () => {
+    const { meal } = await dish();
+    expect([(await swap(meal, { name: "grädde", on: true })).status, (await swap(meal, { name: "gelatinblad" })).status, (await swap(meal, { name: "gelatinblad", on: true }, bo)).status]).toEqual([400, 400, 404]);
+  });
+  it("comes back with a dish that is put back", async () => {
+    await dish({ swapped: [{ name: "gelatinblad", home: true }, { name: "borta", home: false }] });
+    expect(await swapped()).toEqual([[{ name: "gelatinblad", home: true }]]);
+  });
+  it("is what is sent, or nothing of it when it is at home", async () => {
+    const { meal } = await dish(), list = async () => { await anna.call("POST", "/shopping/again", { from: "2026-12-27", to: "2027-01-02" }); send.mockClear(); await anna.call("POST", "/kvitt", { from: "2026-12-27", to: "2027-01-02", mealIds: [meal], skip: [], householdId: 7, title: "Mat" }); return send.mock.calls[0]![3].map((x) => x.text); };
+    expect(await list()).toEqual(["Gelatinblad", "Grädde"]);
+    await swap(meal, { name: "gelatinblad", on: true });
+    expect(await list()).toEqual(["Gelésocker", "Grädde"]);
+    await swap(meal, { name: "gelatinblad", on: true, home: true });
+    expect(await list()).toEqual(["Grädde"]);
+  });
+});
+
 describe("mcp", () => {
   const rpc = async (method: string, params: unknown, token = "t") => {
     const r = await app.request("/mcp", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
@@ -440,6 +488,9 @@ describe("mcp", () => {
     await bo.call("POST", "/meals", { recipeId: id, date: "2026-12-20", servings: 2 });
     expect(await tool("search_recipes")).toMatchObject({ found: 1, recipes: [{ id, cooked: 0, comments: [] }] });
     expect(await tool("update_recipe", { id, title: "Vår" })).toMatchObject({ title: "Vår" });
+    const or = { name: "havregrädde", amount: 2, unit: "dl", note: "" };
+    expect(await tool("update_recipe", { id, ingredients: [{ name: "grädde", amount: 2, unit: "dl", step: 1, or }] })).toMatchObject({ ingredients: [{ name: "grädde", step: 1, or }] });
+    expect(await tool("get_recipe", { id })).toMatchObject({ ingredients: [{ or }] });
     expect((await tool("get_meals", { from: "2026-12-01" })).meals).toEqual([]);
   });
   it("is gone when turned off", async () => {

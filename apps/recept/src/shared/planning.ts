@@ -93,7 +93,7 @@ export function ideasFor(recipes: Recipe[], meals: Meal[], today: string, { day,
 /** Dishes that are chosen but not planned yet, as the days they would be. */
 export function asMeals(dishes: Record<string, number>, prefs: Pick<Prefs, "people" | "lunches">, taken: string[] = []): Meal[] {
   const days = [...Object.keys(dishes), ...taken];
-  return Object.entries(dishes).map(([date, recipeId]) => ({ id: -recipeId, recipeId, date, servings: servingsFor(date, prefs, days), course: null, sent: false, freshSent: false, thawed: false }));
+  return Object.entries(dishes).map(([date, recipeId]) => ({ id: -recipeId, recipeId, date, servings: servingsFor(date, prefs, days), course: null, sent: false, freshSent: false, thawed: false, swapped: [] }));
 }
 
 /** From Monday to Thursday the days are alike, so within a week those dishes can change places: what keeps shortest is cooked first. */

@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2026-12-31 · decision · Recept: something else that goes as well as an ingredient ([log/2026-12.md](log/2026-12.md))
 - 2026-12-31 · decision · Spel: party games by code, with Premiär first ([log/2026-12.md](log/2026-12.md))
 - 2026-12-30 · decision · Recept: courses on a day with several dishes ([log/2026-12.md](log/2026-12.md))
 - 2026-12-30 · decision · Recept: swipe a dish off the menu, and an emptied week is offered again ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-30 · decision · Hundöra: books read long ago are logged quickly, about when, and put on the shelf by hand ([log/2026-12.md](log/2026-12.md))
 - 2026-12-30 · decision · Hundöra: thinking a book through, and a slip from the clock ([log/2026-12.md](log/2026-12.md))
 - 2026-12-29 · decision · Hundöra: when a book is finished, and slips that follow the finger ([log/2026-12.md](log/2026-12.md))
-- 2026-12-29 · decision · Hundöra: a reading goal, a clock, and things to take hold of instead of buttons ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -146,7 +146,7 @@
 - [Portfolio is a static app in the suite](decisions/portfolio-app.md): apps/portfolio presents the apps and links to <app>.didrik.dev and blog.didrik.dev; it shows the apps, not the source _(decision · accepted · 2026-12-01)_
 - [Strategy and business notes live in a private repo, not in docs/](decisions/private-notes.md): The public wiki keeps technical decisions that explain the code; strategy, money, hosting costs, beta plans, competitor comparisons and anything about people go to a separate private notes repo _(decision · accepted · 2026-12-14)_
 - [The status bar in the installed iOS app: trying black-translucent in Fartlek](decisions/pwa-status-bar.md): A solid strip under the status bar (PR #89) did not stop iOS blurring it; Fartlek tries the status bar style black-translucent, so the page draws the area itself; the other apps follow if it works on a phone _(decision · open · 2026-12-14)_
-- [Recept, a shared cookbook without an algorithm](decisions/recept.md): What households share and what is each one's own, how the menu goes by weeks and shopping by days, how categories and tags differ, how favourites and the turn of each dish work, how the dishes of a week go together (variety, what keeps shortest first, less waste), how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, and how the week's shopping reaches Kvitt _(decision · accepted · 2026-12-30)_
+- [Recept, a shared cookbook without an algorithm](decisions/recept.md): What households share and what is each one's own, how the menu goes by weeks and shopping by days, how categories and tags differ, how favourites and the turn of each dish work, how the dishes of a week go together (variety, what keeps shortest first, less waste), how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, how something else can be used for an ingredient, and how the week's shopping reaches Kvitt _(decision · accepted · 2026-12-31)_
 - [Test the release, not only the code, before it reaches main](decisions/release-testing.md): Proposed CI gates now that Dependabot merges weekly and the apps have real users - image smoke test on PRs, checked deploys, E2E smoke per app, migrations against old data _(decision · open · 2026-11-11)_
 - [Röse, mountains and trails as painted prints](decisions/rose.md): Decisions behind Röse: real terrain under paint that follows the heights or is splattered, one-offs that come from a number, painting in the browser with lines as vectors in the PDF, free downloads, and a newsletter with nothing but an address _(decision · accepted · 2026-12-28)_
 - [runplan plans in training blocks](decisions/runplan-training-blocks.md): Blocks replace phases; the plan is judged per block (the text editor it was written in was dropped on 2026-12-07); races are reminders with taper suggestions _(decision · accepted · 2026-12-07)_

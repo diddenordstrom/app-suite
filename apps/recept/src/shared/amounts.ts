@@ -1,4 +1,4 @@
-import type { Ingredient } from "./api";
+import type { Ingredient, Or } from "./api";
 
 /** Ways to write a unit → the one spelling that is kept, so the same thing adds up in the shopping list. */
 const SPELLINGS: Record<string, string[]> = {
@@ -88,6 +88,30 @@ export function toMetric<T extends Pick<Ingredient, "amount" | "unit">>(i: T): T
 
 /** The line that parseIngredient reads back as the same thing. */
 export const ingredientLine = (i: Ingredient): string => `${formatAmount(i.amount, i.unit)} ${i.name}`.trim();
+
+const OR = /^(?:[-•*]\s+)?(?:eller|or)\s+(\S.*)$/i;
+/** "eller 3 msk gelésocker: koka 30 sekunder": what goes as well as the ingredient on the line above, and after a colon what is done in another way. */
+export function parseOr(line: string): Or | null {
+  const text = OR.exec(line.trim())?.[1];
+  if (!text) return null;
+  const [, what, note] = /^(.*?)(?::(?:\s+(.*))?)?$/.exec(text)!;
+  const i = parseIngredient(what!);
+  return i && { amount: i.amount, unit: i.unit, name: i.name, note: note?.trim() ?? "" };
+}
+export const orLine = (o: Or): string => `eller ${formatAmount(o.amount, o.unit)} ${o.name}`.replace(/\s+/g, " ").trim() + (o.note && `: ${o.note}`);
+/** All the lines of an ingredient, which parseIngredients reads back. */
+export const ingredientLines = (i: Ingredient): string[] => [ingredientLine(i), ...(i.or ? [orLine(i.or)] : [])];
+/** A whole list. An "eller" with nothing above it, or a second one, is kept as a line of its own, so that nothing written is lost. */
+export function parseIngredients(lines: string[], one: (line: string) => Ingredient | null = parseIngredient, other: (line: string) => Or | null = parseOr): Ingredient[] {
+  const all: Ingredient[] = [];
+  for (const line of lines) {
+    const or = other(line), last = all.at(-1);
+    if (or && last && !last.or) { all[all.length - 1] = { ...last, or }; continue; }
+    const i = one(line);
+    if (i) all.push(i);
+  }
+  return all;
+}
 
 /** What it is called in a shop: "smör, till stekning" and "Smör (rumsvarmt)" are both smör. */
 export const shopName = (name: string): string => name.replace(/\([^)]*\)/g, " ").split(",")[0]!.replace(/\s+/g, " ").trim().toLocaleLowerCase("sv") || name.trim().toLocaleLowerCase("sv");
