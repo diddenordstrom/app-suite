@@ -12,6 +12,7 @@ import { BackIcon, ErrorLine, Switch, Waiting } from "../ui/kit";
 import { Cover } from "../ui/Cover";
 import { BellDialog, bellLine } from "../ui/bell";
 import { calm, useGrip } from "../ui/grip";
+import { closeKeyboard, keyboardGone } from "../ui/keyboard";
 import { AskNumber } from "../ui/number";
 import { aheadText, clockText, Corner, dayIn, DayPage, daysWith, RIBBON, useClock, useToday } from "../ui/today";
 
@@ -177,8 +178,9 @@ function Fold({ today, minutes, onMinutes, onFolded }: { today: Today; minutes: 
   const from = useRef(value);
   const step = unit === "page" ? 16 : 34;
   const end = (at: object) => run(async () => {
+    const keyboard = closeKeyboard();
     const { over, bookId } = await api<{ over: boolean; bookId: number | null }>("POST", "/sitting/end", { ...at, minutes });
-    await wait("skip" in at ? 0 : 560);
+    await Promise.all([keyboard, wait("skip" in at ? 0 : 560)]);
     if (!over && !("skip" in at)) {
       const next = await api<Today>("GET", "/today");
       const now = next.reading.find((p) => p.book.id === bookId);
@@ -187,7 +189,7 @@ function Fold({ today, minutes, onMinutes, onFolded }: { today: Today; minutes: 
     navigate(over ? `/bok/${bookId}/klar` : "/", { replace: true });
     await refresh();
   });
-  const fold = () => { if (folded || busy) return; setTyping(false); setFolded(true); void end(unit === "page" ? { page, pages } : { pos }).then((ok) => { if (!ok) setFolded(false); }); };
+  const fold = () => { if (folded || busy) return; setFolded(true); void end(unit === "page" ? { page, pages } : { pos }).then((ok) => { if (!ok) setFolded(false); }); };
   const roll = useGrip({ onHold: () => { from.current = value; }, onMove: ({ dy }) => setValue(clamp(from.current - Math.round(dy / step), 0, most)), onDrop: () => {}, onTap: () => setTyping(true) });
   const corner = useGrip({ onDrop: ({ dx, dy }) => { if (dy - dx > 120) fold(); }, onTap: fold });
   const size = folded ? "240vmax" : corner.held ? clamp(72 + (corner.dy - corner.dx) * 0.62, 50, 520) : 72;
@@ -200,7 +202,7 @@ function Fold({ today, minutes, onMinutes, onFolded }: { today: Today; minutes: 
       {place && <div className="flex flex-1 flex-col items-center justify-center py-3 tracking-[-0.07em] tabular-nums">
         <b className="text-lg tracking-normal">{name}</b>
         {typing
-          ? <input autoFocus inputMode="numeric" aria-label={name} value={value || ""} onFocus={(e) => e.target.select()} onChange={(e) => setValue(clamp(Number(e.target.value.replace(/\D/g, "").slice(0, 4)), 0, most))} onBlur={() => setTyping(false)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+          ? <input autoFocus inputMode="numeric" aria-label={name} value={value || ""} onFocus={(e) => e.target.select()} onChange={(e) => setValue(clamp(Number(e.target.value.replace(/\D/g, "").slice(0, 4)), 0, most))} onBlur={() => void keyboardGone().then(() => setTyping(false))} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
               className="my-16 w-full border-0 bg-transparent text-center text-[length:clamp(7rem,44vw,11rem)]! leading-none font-bold text-paper-strong underline decoration-orange decoration-6 underline-offset-12 outline-none selection:bg-orange/30 selection:text-inherit" />
           : <button type="button" aria-label={`${t("ear.now", { unit: name, n: value })}. ${t("ear.type")}`} {...roll.props} onKeyDown={(e) => { const by = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (by) { e.preventDefault(); setValue(clamp(value + by, 0, most)); } }} className="flex w-full cursor-ns-resize touch-none flex-col items-center select-none">
               <span className={near}>{value > 0 && value - 1}</span>
