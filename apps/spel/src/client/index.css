@@ -1,0 +1,46 @@
+@import "tailwindcss";
+@import "./ui/tokens.css";
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-pink: var(--pink);
+  --color-pink-pale: var(--pink-pale);
+  --color-sun: var(--sun);
+  --color-sky: var(--sky);
+  --color-lime: var(--lime);
+  --color-orange: var(--orange);
+}
+
+@layer base {
+  html { background: var(--ink); }
+  body { font-family: var(--font-sans); font-weight: 600; font-size: 1.0625rem; line-height: 1.45; color: var(--ink); overflow-wrap: break-word; }
+  h1, h2 { font-family: var(--font-display); font-weight: 400; line-height: 1.1; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, a, input { touch-action: manipulation; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  h1:focus { outline: none; }
+}
+
+@layer components {
+  .chunk { border: 4px solid var(--ink); box-shadow: 0 6px 0 var(--ink); }
+  .press { transition: transform 80ms, box-shadow 80ms; }
+  .press:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+  .outlined { color: var(--paper); -webkit-text-stroke: 0.2em var(--ink); paint-order: stroke fill; text-shadow: 0 0.12em 0 var(--ink); }
+  .rays { background: repeating-conic-gradient(from 0deg at 50% 36%, var(--a) 0deg 12deg, var(--b) 12deg 24deg); }
+  .on-pink { --a: var(--pink); --b: var(--pink-ray); }
+  .on-sun { --a: var(--sun); --b: var(--sun-ray); }
+  .on-sky { --a: var(--sky); --b: var(--sky-ray); }
+  .on-lime { --a: var(--lime); --b: var(--lime-ray); }
+  .on-orange { --a: var(--orange); --b: var(--orange-ray); }
+  .on-ink { --a: var(--ink); --b: var(--ink); color: var(--paper); }
+  .on-ink :focus-visible { outline-color: var(--sun); }
+  .wobble { animation: wobble 2.4s ease-in-out infinite; }
+  .drop { animation: drop 450ms cubic-bezier(0.3, 1.6, 0.6, 1); }
+}
+@keyframes wobble { 0%, 100% { rotate: -1.5deg; } 50% { rotate: 2deg; } }
+@keyframes drop { from { scale: 0.6; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wobble, .drop { animation: none; } .press { transition: none; } }

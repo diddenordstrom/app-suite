@@ -19,6 +19,7 @@
     "dev:rose": "npm run dev -w apps/rose",
     "dev:klapp": "npm run dev -w apps/klapp",
     "dev:hundora": "npm run dev -w apps/hundora",
+    "dev:spel": "npm run dev -w apps/spel",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "npm test --workspaces --if-present",

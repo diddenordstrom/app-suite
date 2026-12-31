@@ -1,0 +1,25 @@
+/*
+ * Spel: a popcorn party. Bright flat colours, thick ink outlines and hard shadows, the same in light and dark mode: it is
+ * a toy, not a theme. Everything written is ink on a bright colour (AA, 4.5:1), or a big outlined heading. Not Skymning.
+ */
+@import "@fontsource/titan-one";
+@import "@fontsource-variable/fredoka";
+
+:root {
+  color-scheme: light;
+  --font-sans: "Fredoka Variable", system-ui, sans-serif;
+  --font-display: "Titan One", "Arial Black", sans-serif;
+  --ink: #1f0a45;
+  --paper: #ffffff;
+  --pink: #ff5fae;
+  --pink-ray: #ff79bd;
+  --pink-pale: #ffd3e8;
+  --sun: #ffdd1f;
+  --sun-ray: #ffe75c;
+  --sky: #2fd0f5;
+  --sky-ray: #5cdcf8;
+  --lime: #9be815;
+  --lime-ray: #a9ee38;
+  --orange: #ff8f1a;
+  --orange-ray: #ffa02e;
+}
