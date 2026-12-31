@@ -1,6 +1,6 @@
 import { blob, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { authTables, oauthTables, pushTables } from "@homelab/server-kit";
-import type { Course, Difficulty, Ingredient, NoteKind, Prefs } from "../../shared/api";
+import type { Course, Difficulty, Ingredient, NoteKind, Prefs, Swapped } from "../../shared/api";
 
 export const { users, sessions } = authTables();
 export const { oauthClients, oauthCodes, oauthTokens } = oauthTables(users);
@@ -93,6 +93,8 @@ export const meals = sqliteTable("meals", {
   thawedAt: integer("thawed_at"),
   /** Said by the household; null = by the dish's category. */
   course: text("course").$type<Course>(),
+  /** What something else is used for this time; null = nothing. */
+  swapped: text("swapped", { mode: "json" }).$type<Swapped[]>(),
 }, (t) => [index("meals_household_date").on(t.householdId, t.date)]);
 
 /** Weeks that have been planned, by their Monday. */

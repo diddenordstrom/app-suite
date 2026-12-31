@@ -1,5 +1,5 @@
 import { createOutside } from "@homelab/server-kit";
-import { parseIngredient } from "../shared/amounts";
+import { parseIngredients } from "../shared/amounts";
 import { type Difficulty, type Draft, MAX_INGREDIENTS, MAX_NAME, MAX_PICTURE_BYTES, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE } from "../shared/api";
 import { parseTag, storedTags, tagsInTitle } from "../shared/tags";
 import { ApiError } from "./http";
@@ -105,7 +105,7 @@ export function recipeIn(html: string, url: string, knownTags: string[] = []): D
   const headings = new Set(lines.filter((l) => steps.includes(l)));
   lines = lines.filter((l) => !headings.has(l));
   steps = steps.filter((s) => !headings.has(s)).slice(0, MAX_STEPS).map((s) => s.slice(0, MAX_STEP));
-  const ingredients = lines.slice(0, MAX_INGREDIENTS).map((l) => parseIngredient(l.slice(0, MAX_NAME))).filter((i) => i !== null);
+  const ingredients = parseIngredients(lines.slice(0, MAX_INGREDIENTS).map((l) => l.slice(0, MAX_NAME)));
   const title = plain(r.name).slice(0, MAX_TITLE);
   if (!title || (!ingredients.length && !steps.length)) return null;
   const minutes = minutesOf(r.totalTime) ?? ((minutesOf(r.prepTime) ?? 0) + (minutesOf(r.cookTime) ?? 0) || null);

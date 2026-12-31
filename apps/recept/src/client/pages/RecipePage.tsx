@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { formatAmount } from "@/shared/amounts";
-import { type Ingredient, MAX_COMMENT, MAX_SERVINGS, type Recipe, type State } from "@/shared/api";
+import { type Ingredient, MAX_COMMENT, MAX_SERVINGS, type Recipe, type State, type Swapped } from "@/shared/api";
 import { canEdit, cooked } from "@/shared/recipes";
 import { withSteps } from "@/shared/steps";
+import { amountOf, swapOf, used, wordsFor } from "@/shared/swaps";
 import { timesIn } from "@/shared/times";
 import { addDays, today } from "@/shared/week";
-import { addMeal, pictureUrl, removeMeal, saveRemark, setExcluded, setFavourite } from "../api";
+import { addMeal, changeMeal, pictureUrl, removeMeal, saveRemark, setExcluded, setFavourite } from "../api";
 import { CheckIcon, HeartIcon, MinusIcon, PenIcon, PlusIcon } from "../components/icons";
 import { Back, field, Heading, IconAction, IconLink, inkButton, outlineButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
 import { TagLine } from "../components/Tags";
@@ -25,6 +25,9 @@ type View = (typeof VIEWS)[number];
 /** Steps ticked off in what is being cooked. Another dish, or another day, starts from the top. */
 const DONE = "recept:klart";
 interface Done { recipe: number; day: string; steps: number[] }
+/** What something else is used for, when the dish isn't planned: then no meal can remember it. */
+const SWAPS = "recept:bytt";
+interface Swaps { recipe: number; day: string; swapped: Swapped[] }
 
 export function RecipePage({ state }: { state: State }) {
   const { id } = useParams();
@@ -51,15 +54,46 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
   const tick = (steps: number[]) => { setDone(steps); save(DONE, { recipe: r.id, day: today(), steps } satisfies Done); };
 
   const c = cooked(state.meals, today()).get(r.id);
-  const amount = (i: Ingredient) => formatAmount(i.amount === null ? null : (i.amount * servings) / r.servings, i.unit);
+  const amount = (i: Ingredient) => amountOf(i, servings, r.servings);
+
+  // The meal one came from, or else today's: also when it was opened from the cookbook or from a timer.
+  const own = state.meals.filter((m) => m.recipeId === r.id), meal = own.find((m) => m.id === Number(params.get("maltid"))) ?? own.find((m) => m.date === today());
+  const [loosely, setLoosely] = useState<Swapped[]>(() => { const s = load<Swaps>(SWAPS); return s?.recipe === r.id && s.day === today() ? s.swapped : []; });
+  const now = { swapped: meal ? meal.swapped : loosely };
+  const [swapping, setSwapping] = useState(false);
+  const [swapError, setSwapError] = useState<string | null>(null);
+  const swap = async (i: Ingredient) => {
+    const to = { name: i.name, home: false, on: !swapOf(now, i) };
+    if (!meal) {
+      const swapped = [...loosely.filter((s) => s.name !== i.name), ...(to.on ? [{ name: i.name, home: false }] : [])];
+      setLoosely(swapped);
+      return save(SWAPS, { recipe: r.id, day: today(), swapped } satisfies Swaps);
+    }
+    setSwapping(true); setSwapError(null);
+    try { await act(changeMeal(meal.id, { swap: to })); } catch (e) { setSwapError(problem(e)); }
+    setSwapping(false);
+  };
+  /** Under an ingredient that something else goes as well as. */
+  const swapRow = (i: Ingredient) => i.or && (
+    <button type="button" disabled={swapping} onClick={() => void swap(i)} className="col-start-2 min-h-11 pb-1 text-left text-[0.95rem] text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
+      {swapOf(now, i) ? t("swap.instead", { what: wordsFor(i, servings, r.servings) }) : t("swap.offer")} <span className={cn("font-semibold text-signature", swapOf(now, i) && "whitespace-nowrap")}>{swapOf(now, i) ? t("swap.back") : wordsFor(i.or, servings, r.servings)}</span>
+    </button>
+  );
+  /** What is done in another way, with the step that uses it. */
+  const notes = (step: number | null) => placed.filter((i) => i.step === step && i.or?.note && swapOf(now, i)).map((i, n) => <span key={n} className="mt-1 mb-2 block rounded-md bg-signature-soft px-3 py-2.5 text-base leading-snug text-signature-foreground"><strong>{t("swap.with", { name: i.or!.name })}</strong> {i.or!.note}</span>);
+  const onList = !!meal && meal.date > today() && (meal.sent || meal.freshSent) && r.ingredients.some((i) => i.or);
   const step = servings % 2 === 0 && servings > 2 ? 2 : 1;
   const loose = placed.filter((i) => i.step === null);
-  const line = (i: Ingredient, n: number) => <span key={n} className="block font-semibold">{`${amount(i)} ${i.name}`.trim()}</span>;
+  const line = (i: Ingredient, n: number) => <span key={n} className="block font-semibold">{wordsFor(used(i, now), servings, r.servings)}</span>;
 
   const list = r.ingredients.length ? (
+    <>
+    <ErrorText>{swapError}</ErrorText>
     <ul className="mt-1 text-[1.1rem] leading-snug">
-      {r.ingredients.map((i, n) => <li key={n} className="grid grid-cols-[5.5rem_minmax(0,1fr)] border-t border-border py-2.5"><span className="font-semibold tabular-nums">{amount(i)}</span><span>{i.name}</span></li>)}
+      {r.ingredients.map((i, n) => <li key={n} className={cn("grid grid-cols-[5.5rem_minmax(0,1fr)] border-t border-border py-2.5", i.or && "pb-0")}><span className="font-semibold tabular-nums">{amount(used(i, now))}</span><span>{used(i, now).name}</span>{swapRow(i)}</li>)}
     </ul>
+    {onList && <p className="mt-1 text-[0.95rem] text-muted-foreground">{t("meal.onList")}</p>}
+    </>
   ) : <p className="py-4 font-display text-xl">{t("recipe.noIngredients")}</p>;
   /** `together`: each step with what it uses above it. */
   const method = (together: boolean) => r.steps.length ? (
@@ -71,6 +105,7 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
             <span className={cn("grid size-7 place-items-center rounded-[2px] border-[1.5px] border-foreground text-base font-semibold no-underline", done.includes(n) && "bg-foreground text-background")}>{done.includes(n) ? <CheckIcon className="size-5" /> : n + 1}</span>
             <span>
               {together && <span className="mb-1 block leading-relaxed empty:hidden">{placed.filter((i) => i.step === n).map(line)}</span>}
+              {notes(n)}
               <span className="block text-[1.1rem] leading-[1.5] text-pretty">{s}</span>
             </span>
           </button>
@@ -107,13 +142,13 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
       <div className="mt-5 grid max-w-xl grid-cols-[3fr_2fr] gap-2.5">
         {wide ? <button type="button" className={cn(inkButton, "col-span-2")} onClick={() => setPlanning(true)}>{t("recipe.plan")}</button> : <><button type="button" className={inkButton} onClick={cook}>{t("recipe.cook")}</button><button type="button" className={outlineButton} onClick={() => setPlanning(true)}>{t("recipe.planShort")}</button></>}
       </div>
-      <PlanPart recipe={r} state={state} servings={servings} open={planning} setOpen={setPlanning} />
+      <PlanPart recipe={r} state={state} servings={servings} swapped={meal ? undefined : loosely} open={planning} setOpen={setPlanning} />
 
       {wide ? (
         <div className="mt-6 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-x-10">
           {/* Stays while the steps scroll by; a list longer than the screen scrolls by itself. */}
           <section className="sticky top-0 max-h-dvh overflow-y-auto pt-1 pb-4"><Heading>{t("recipe.ingredients")}</Heading>{amountsFor}{list}</section>
-          <section className="pt-1"><Heading>{t("recipe.steps")}</Heading>{method(false)}</section>
+          <section className="pt-1"><Heading>{t("recipe.steps")}</Heading>{notes(null)}{method(false)}</section>
         </div>
       ) : (
         <section ref={stepsAt} className="mt-5 scroll-mt-4">
@@ -123,6 +158,7 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
           {view !== "steps" && amountsFor}
           {view === "ingredients" && list}
           {view === "both" && loose.length > 0 && <div className="mt-2 border-b border-border pb-4 leading-relaxed"><span className="block text-muted-foreground">{t("recipe.loose")}</span>{loose.map(line)}</div>}
+          {view !== "ingredients" && notes(null)}
           {view !== "ingredients" && method(view === "both")}
         </section>
       )}
@@ -157,7 +193,7 @@ function HomePart({ recipe: r, state }: { recipe: Recipe; state: State }) {
   );
 }
 
-function PlanPart({ recipe: r, state, servings, open, setOpen }: { recipe: Recipe; state: State; servings: number; open: boolean; setOpen: (v: boolean) => void }) {
+function PlanPart({ recipe: r, state, servings, swapped, open, setOpen }: { recipe: Recipe; state: State; servings: number; /** Chosen on the page for a dish that isn't planned, so it goes with it. */ swapped?: Swapped[]; open: boolean; setOpen: (v: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ text: string; week?: string; /** The meal, when it can be taken back. */ undo?: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -175,7 +211,7 @@ function PlanPart({ recipe: r, state, servings, open, setOpen }: { recipe: Recip
     setBusy(true);
     setError(null);
     try {
-      const id = await act(addMeal({ recipeId: r.id, date, servings, cooked: isCooked }));
+      const id = await act(addMeal({ recipeId: r.id, date, servings, cooked: isCooked, swapped }));
       setSaid(isCooked ? { undo: id, text: date === now ? t("recipe.cookedSaved") : t("recipe.cookedSavedFor", { day: dayName(date) }), ...(date !== now && { week: `/veckan?v=${date}` }) } : { text: t("plan.done", { day: dayName(date) }), week: `/veckan?v=${date}` });
       setOpen(false);
       setBefore(null);
