@@ -1,0 +1,107 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { cloudMap, type CloudsResponse, DEFAULT_PREFS, type Find, type Prefs } from "@/shared/api";
+import type { Clouds } from "@/shared/night";
+import { ApiError, dropFind, getClouds, getMe, getState, patchPrefs, putFind, signOut as leave, type User } from "./api";
+import { apply, type Kept, type Op, queue } from "./ops";
+
+/*
+ * What has been found, kept on the phone as well: where the sky is dark there is often no network, and nothing found
+ * out there may be lost. What is done goes into a queue that is sent when it can be.
+ */
+interface Saved extends Kept { user: User | null; ops: Op[] }
+interface State extends Kept { /** undefined: not known yet. */ user: User | null | undefined; offline: boolean }
+const KEY = "stjarnklart";
+const EMPTY: Saved = { user: null, finds: {}, prefs: DEFAULT_PREFS, ops: [] };
+
+function read(): Saved {
+  try { const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null; if (s?.user && s.finds && Array.isArray(s.ops)) return { ...EMPTY, ...s, prefs: { ...DEFAULT_PREFS, ...s.prefs } }; } catch { /* nothing kept, or blocked */ }
+  return EMPTY;
+}
+let saved = read();
+let state: State = { user: undefined, finds: saved.finds, prefs: saved.prefs, offline: false };
+const ears = new Set<() => void>();
+function set(next: Partial<Saved>, more: Partial<State> = {}) {
+  saved = { ...saved, ...next };
+  state = { ...state, finds: saved.finds, prefs: saved.prefs, ...more };
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* blocked: it lasts until the app is closed */ }
+  ears.forEach((f) => f());
+}
+export const useStore = () => useSyncExternalStore((f) => { ears.add(f); return () => ears.delete(f); }, () => state);
+
+const sendOp = (op: Op) => (op.kind === "save" ? putFind(op.find) : op.kind === "remove" ? dropFind(op.id) : patchPrefs(op.patch));
+let sending: Promise<void> | null = null;
+async function flush() {
+  while (saved.ops.length) {
+    const op = saved.ops[0]!;
+    try { await sendOp(op); } catch (e) {
+      const status = e instanceof ApiError ? e.status : 0;
+      // Not to be had from the server now: it stays in the queue. What the server refuses would be refused again.
+      if (status === 0 || status === 401 || status >= 500) throw e;
+    }
+    set({ ops: saved.ops.filter((o) => o !== op) });
+  }
+}
+/** Send what is waiting, then take what the server has. One at a time. */
+export function sync(): Promise<void> {
+  sending ??= (async () => {
+    try {
+      const user = await getMe();
+      if (!user) { set({}, { user: null, offline: false }); return; }
+      // Someone else on this phone starts from what is theirs.
+      if (saved.user && saved.user.id !== user.id) set({ ...EMPTY, user });
+      await flush();
+      const s = await getState();
+      const fresh: Kept = { finds: Object.fromEntries(s.finds.map((f) => [f.id, f])), prefs: s.prefs };
+      set({ user, ...saved.ops.reduce(apply, fresh) }, { user, offline: false });
+    } catch (e) {
+      // Without network it goes on with what the phone has.
+      if (e instanceof ApiError && e.status === 401) set({}, { user: null });
+      else set({}, { user: saved.user ?? state.user ?? null, offline: true });
+    }
+  })().finally(() => { sending = null; if (saved.ops.length && !state.offline && state.user) void sync(); });
+  return sending;
+}
+function act(op: Op) { set({ ...apply(saved, op), ops: queue(saved.ops, op) }); void sync(); }
+export const saveFind = (find: Find) => act({ kind: "save", find });
+export const removeFind = (id: string) => act({ kind: "remove", id });
+export const setPrefs = (patch: Partial<Prefs>) => act({ kind: "prefs", patch });
+export async function signOut() {
+  await sync();
+  // Signing out forgets the phone's copy, so nothing unsent may be in it.
+  if (state.offline || saved.ops.length) throw new ApiError(0);
+  await leave();
+  set(EMPTY, { user: null });
+}
+export function start() {
+  void sync();
+  const again = () => { if (!document.hidden) void sync(); };
+  addEventListener("online", again);
+  document.addEventListener("visibilitychange", again);
+  return () => { removeEventListener("online", again); document.removeEventListener("visibilitychange", again); };
+}
+
+const CLOUD_KEY = "stjarnklart-clouds";
+/** The clouds over a town, the last ones kept for when there is no network. They are fetched anew now and then. */
+export function useClouds(place: string, ready: boolean): { clouds: Clouds; loading: boolean } {
+  const [got, setGot] = useState<{ place: string; clouds: Clouds } | null>(() => {
+    try { const c = JSON.parse(localStorage.getItem(CLOUD_KEY) ?? "null") as CloudsResponse | null; if (c?.cover.length) return { place: c.place, clouds: cloudMap(c) }; } catch { /* none kept */ }
+    return null;
+  });
+  useEffect(() => {
+    if (!ready) return;
+    let on = true;
+    const ask = () => {
+      if (document.hidden) return;
+      getClouds(place).then((c) => {
+        if (!on) return;
+        setGot({ place, clouds: cloudMap(c) });
+        if (c.cover.length) try { localStorage.setItem(CLOUD_KEY, JSON.stringify(c)); } catch { /* blocked */ }
+      }, () => { if (on) setGot((g) => (g?.place === place ? g : { place, clouds: new Map() })); });
+    };
+    ask();
+    const h = setInterval(ask, 30 * 60_000);
+    document.addEventListener("visibilitychange", ask);
+    return () => { on = false; clearInterval(h); document.removeEventListener("visibilitychange", ask); };
+  }, [place, ready]);
+  return got?.place === place ? { clouds: got.clouds, loading: false } : { clouds: new Map(), loading: true };
+}

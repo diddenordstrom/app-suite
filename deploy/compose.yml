@@ -247,6 +247,23 @@ services:
       traefik.http.routers.spel.rule: Host(`spel.${DOMAIN}`)
       traefik.http.services.spel.loadbalancer.server.port: "3000"
 
+  stjarnklart:
+    <<: *app
+    image: ghcr.io/diddenordstrom/stjarnklart:latest
+    container_name: stjarnklart
+    volumes: ["${DATA_DIR}/stjarnklart:/data"] # app.db
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.stjarnklart.rule: Host(`stjarnklart.${DOMAIN}`)
+      traefik.http.services.stjarnklart.loadbalancer.server.port: "3000"
+    environment:
+      AUTH_MODE: oidc
+      PUBLIC_URL: https://stjarnklart.${DOMAIN}
+      OIDC_ISSUER: ${OIDC_ISSUER}
+      OIDC_CLIENT_ID: ${STJARNKLART_OIDC_CLIENT_ID}
+      OIDC_CLIENT_SECRET: ${STJARNKLART_OIDC_CLIENT_SECRET}
+      SESSION_SECRET: ${STJARNKLART_SESSION_SECRET}
+
   # Swedish speech to text for Notis (services/transcribe). About 0.8 GB while it writes down a memo and next to
   # nothing in between. The limit makes it, and not another app, the one that stops if the memory runs out.
   transcribe:

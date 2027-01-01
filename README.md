@@ -20,6 +20,7 @@ Every app is a PWA in Swedish and English and stores its data in a single SQLite
 | [Klapp](apps/klapp) | Secret Santa by link: one draws, everyone opens a slip of their own; pairs that don't give to each other, wishes, and people who leave or join; no account | |
 | [Hundöra](apps/hundora) | A book club for friends: join by link, slips chapter by chapter that wait until you have read that far, a book of the month and a ritual for closing a book; passkeys instead of accounts | |
 | [Spel](apps/spel) | Party games on everybody's own phone. First one out is Premiär: hear film music and place the film on your timeline by year; together by QR code, on the TV, or alone; no account | |
+| [Stjärnklart](apps/stjarnklart) | Learn the night sky with the bare eye: a drawn sky that starts dark and lights up with what you find by pointing the phone at it, a red mode for the dark, and one notification when it is clear enough to go out | |
 | [Portfolio](apps/portfolio) | Static showcase of the apps above | |
 
 The demos give each visitor a throwaway account, so no sign-up is needed.
@@ -71,6 +72,7 @@ Dev mode signs you in automatically, so no identity provider is needed. Several 
 | `npm run dev:klapp` | Klapp | 4000 | 5260 |
 | `npm run dev:hundora` | Hundöra | 4100 | 5270 |
 | `npm run dev:spel` | Spel | 4200 | 5280 |
+| `npm run dev:stjarnklart` | Stjärnklart | 4300 | 5290 |
 | `npm run dev:garden` | Autarki | 3500 | 4200 |
 
 Open the web port in a browser. Each app has its own `.env.example` with the settings it reads.

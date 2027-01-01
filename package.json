@@ -20,6 +20,7 @@
     "dev:klapp": "npm run dev -w apps/klapp",
     "dev:hundora": "npm run dev -w apps/hundora",
     "dev:spel": "npm run dev -w apps/spel",
+    "dev:stjarnklart": "npm run dev -w apps/stjarnklart",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "npm test --workspaces --if-present",

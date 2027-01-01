@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2027-01-01 · decision · Stjärnklart: learning the sky by finding it ([log/2027-01.md](log/2027-01.md))
 - 2026-12-31 · note · Hundöra: the menu hung mid-screen after a reading was saved ([log/2026-12.md](log/2026-12.md))
 - 2026-12-31 · decision · Recept: something else that goes as well as an ingredient ([log/2026-12.md](log/2026-12.md))
 - 2026-12-31 · decision · Spel: party games by code, with Premiär first ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-30 · decision · Recept: swipe a dish off the menu, and an emptied week is offered again ([log/2026-12.md](log/2026-12.md))
 - 2026-12-30 · decision · Hundöra: "Remind me" on the clock, the only notification ([log/2026-12.md](log/2026-12.md))
 - 2026-12-30 · decision · Hundöra: books read long ago are logged quickly, about when, and put on the shelf by hand ([log/2026-12.md](log/2026-12.md))
-- 2026-12-30 · decision · Hundöra: thinking a book through, and a slip from the clock ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -152,6 +152,7 @@
 - [runplan plans in training blocks](decisions/runplan-training-blocks.md): Blocks replace phases; the plan is judged per block (the text editor it was written in was dropped on 2026-12-07); races are reminders with taper suggestions _(decision · accepted · 2026-12-07)_
 - [Skymning depth: soft cards and controls, big shadow only for floating things](decisions/skymning-depth.md): The suite look: soft depth, Geist + Newsreader, the dusk horizon in a few places, chart areas and paper grain _(decision · accepted · 2026-11-22)_
 - [Spel, party games by code, with Premiär as the first](decisions/spel.md): One phone runs a game and the others join by QR code, like Kahoot; Premiär plays film music and asks for the year; why Spotify is only a link, what tickets do, and how it is played alone _(decision · accepted · 2026-12-31)_
+- [Stjärnklart, learning the sky by finding it](decisions/stjarnklart.md): A dark drawn sky that lights up with what one finds by pointing the phone at it, with the bare eye only; why there are no arrows unless asked for, how the compass is set, the red mode, when the one notification comes, and what runs on the phone and on the server _(decision · accepted · 2027-01-01)_
 - [Web Push is shared: server-kit sends, packages/ui subscribes](decisions/web-push.md): How every app can send notifications to the installed PWA (iOS home screen included): VAPID keys made on first use, one subscription per device, the app decides what and when _(decision · accepted · 2026-11-20)_
 - [What's new popup and "Show me" tours](decisions/whats-new.md): A short Swedish note shown once after a release that changes how an app is used, with an optional spotlight tour behind "Visa mig"; stored like tours, shared by all apps _(decision · accepted · 2026-12-07)_
 
