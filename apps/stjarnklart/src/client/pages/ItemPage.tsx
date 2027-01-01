@@ -55,9 +55,9 @@ function FindForm({ x, find, onDone }: { x: Item; find: Find | undefined; onDone
   );
 }
 
-export function ItemPage({ x, night, place, finds, found, hint, onHint, fresh, tle, limit, onFound, onAim }: {
+export function ItemPage({ x, night, place, finds, found, hint, onHint, fresh, tle, limit, better, onFound, onAim }: {
   x: Item; night: Night; place: Place; finds: Record<string, Find>; found: ReadonlySet<string>; hint: number; onHint: () => void;
-  tle: Tle | null; /** The faintest star to be seen from there. */ limit: number | null; /** Lit just now. */ fresh: boolean; onFound: () => void; onAim: () => void;
+  tle: Tle | null; /** The faintest star to be seen from there. */ limit: number | null; /** A place of one's own from where it is seen well, when it isn't from here. */ better: string | null; /** Lit just now. */ fresh: boolean; onFound: () => void; onAim: () => void;
 }) {
   const [writing, setWriting] = useState(false);
   const find = finds[x.id], words = text(x), moment = x.kind === "moment", best = useMemo(() => bestTonight(x, night), [x, night]);
@@ -74,6 +74,7 @@ export function ItemPage({ x, night, place, finds, found, hint, onHint, fresh, t
           {find ? <>{fact("item.look", windIn(best.az))}{fact("item.height", height(best.alt))}</> : fact("item.level", easeText(x, limit))}
         </dl>
       ) : !moment && <p className="my-3"><b className="font-semibold">{t("item.not")}</b> {back && t(back.evening ? "item.nextEvening" : "item.nextMorning", { month: monthName(back.year, back.month, night.date) })}</p>}
+      {!find && better && <p className="my-2 font-semibold">{t("spots.better", { name: better })} <TextButton onClick={() => go({ tab: "spots", item: null })}>{t("spots.title")}</TextButton></p>}
       {(find || moment || x.kind === "planet") && <p className="my-2">{words.how}</p>}
       {x.id === "sol" && <NextSun place={place} />}
       {x.id === "ISS" && <Passes tle={tle} place={place} />}

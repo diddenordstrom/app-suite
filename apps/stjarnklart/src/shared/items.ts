@@ -62,7 +62,7 @@ export const ITEMS: Item[] = [
   { id: "Altair", kind: "star", level: 1, mag: 0.8, from: ["Deneb","Vega","Altair"] },
   { id: "Algol", kind: "star", level: 1, mag: 2.1, from: ["Mirfak","Algol"] },
   { id: "M31", kind: "galaxy", level: 2, mag: 5, v: dir(10.68, 41.27), from: ["Alpheratz","Mirach",dir(10.68, 41.27)] },
-  { id: "MW", kind: "galaxy", level: 2, mag: 5.5, v: dir(306.0, 38) },
+  { id: "MW", kind: "galaxy", level: 2, mag: 4.8, v: dir(306.0, 38) },
   { id: "M45", kind: "fuzzy", level: 1, mag: 3.5, v: dir(56.85, 24.1), from: ["Mintaka","Aldebaran",dir(56.85, 24.1)] },
   { id: "Hya", kind: "fuzzy", level: 1, mag: 3.8, v: dir(66.75, 15.9), from: ["Mintaka","Aldebaran"] },
   { id: "M42", kind: "fuzzy", level: 2, mag: 4, v: dir(83.82, -5.39), from: ["Alnilam",dir(83.82, -5.39)] },

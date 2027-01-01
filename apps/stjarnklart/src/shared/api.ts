@@ -1,4 +1,5 @@
 import type { Kp } from "./rare";
+import type { Ring, Spot } from "./spots";
 import type { Tle } from "./station";
 
 /** Something found: on what date, and if one likes, where and a few words. */
@@ -13,11 +14,13 @@ export const DEFAULT_PREFS: Prefs = { place: "stockholm", latest: "23:00" };
 export const LATEST = ["20:00", "21:00", "22:00", "23:00"] as const;
 export const MAX_PLACE = 40;
 export const MAX_NOTE = 200;
-export interface StateResponse { finds: Find[]; prefs: Prefs }
+export interface StateResponse { finds: Find[]; prefs: Prefs; spots: Spot[] }
 /** Cloud cover in percent, hour by hour from `start` (ms). Empty when it could not be fetched. */
 export interface CloudsResponse { place: string; start: number; cover: (number | null)[] }
 /** How much brighter than nature the sky is there (light.ts); null when unknown. */
 export interface LightResponse { place: string; ratio: number | null }
+/** How much darker it gets farther off, a step at a time (spots.ts). Empty when unknown. */
+export interface NearbyResponse { place: string; rings: Ring[] }
 /** How disturbed the earth's magnetic field is expected to be (rare.ts). Empty when it could not be fetched. */
 export interface AuroraResponse { kp: Kp }
 /** The space station's orbit; null when it could not be fetched. */

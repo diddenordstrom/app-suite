@@ -1,4 +1,4 @@
-import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { authTables, pushTables } from "@homelab/server-kit";
 
 export const { users, sessions } = authTables();
@@ -16,6 +16,20 @@ export const finds = sqliteTable(
     createdAt: integer("created_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.itemId] })],
+);
+
+/** Places to go to for a darker sky. The id is made by the phone, so one saved without network can be sent twice. */
+export const spots = sqliteTable(
+  "spots",
+  {
+    id: text("id").primaryKey(),
+    userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    lat: real("lat").notNull(),
+    lon: real("lon").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("spots_user").on(t.userId)],
 );
 
 /** One row per user once they change something; the defaults are in shared/api.ts. */
