@@ -35,7 +35,7 @@ async function setup() {
   await app.request("/api/settings");
   const today = todayIn("UTC");
   await app.request("/api/thresholds", json({ effectiveDate: addDays(today, -200), paceSecPerKm: 240, hr: 170 }));
-  const stats = async () => (await (await app.request(`/api/stats?aFrom=${addDays(today, -30)}&aTo=${today}&bFrom=${addDays(today, -60)}&bTo=${addDays(today, -31)}`)).json()) as StatsResponse;
+  const stats = async () => (await (await app.request(`/api/stats?from=${addDays(today, -30)}&to=${today}&cmpFrom=${addDays(today, -60)}&cmpTo=${addDays(today, -31)}`)).json()) as StatsResponse;
   return { db, app, today, stats };
 }
 
@@ -87,7 +87,7 @@ describe("running power", () => {
     expect(p.zones.auto).toBe(true);
     expect(p.best.allTime.length).toBeGreaterThan(3);
 
-    const s = await (await app.request(`/api/stats?aFrom=${addDays(today, -30)}&aTo=${today}&bFrom=${addDays(today, -60)}&bTo=${addDays(today, -31)}`)).json() as StatsResponse;
+    const s = await (await app.request(`/api/stats?from=${addDays(today, -30)}&to=${today}&cmpFrom=${addDays(today, -60)}&cmpTo=${addDays(today, -31)}`)).json() as StatsResponse;
     expect(s.a.powerZoneSecs?.reduce((a, b) => a + b, 0)).toBeGreaterThan(1000);
     expect(s.runs.find((r) => r.id === "r:plain")?.powerZoneSecs).toBeNull();
   });
