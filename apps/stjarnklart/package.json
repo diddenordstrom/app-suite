@@ -18,16 +18,17 @@
     "check": "npm run typecheck && npm test"
   },
   "dependencies": {
+    "@fontsource/young-serif": "^6.0.2",
     "@homelab/i18n": "*",
     "@homelab/server-kit": "*",
     "@homelab/ui": "*",
-    "@fontsource/young-serif": "^6.0.2",
     "@hono/node-server": "^2.2.0",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "satellite.js": "^6.0.2",
     "web-push": "^4.0.0"
   }
 }

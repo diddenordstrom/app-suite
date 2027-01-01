@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { altAz, bodies, ground, moonFrom } from "./ephemeris";
 import { ITEMS, itemOf, LINES, offBy, reach, star, way, where } from "./items";
 import { addDays, at, best, bestTonight, comesBack, createNight, local, nextClear, nightOf, suggest } from "./night";
-import { placeOf } from "./places";
+import { hereId, placeOf, PLACES } from "./places";
 import { textOf } from "./texts";
 import { apart, dir } from "./vec";
 
@@ -28,6 +28,17 @@ describe("the sky", () => {
   });
   it("turns around Polaris, as high as the place lies north", () => {
     for (const h of [0, 7, 15]) expect(Math.abs(altAz(star("Polaris"), ground(Date.UTC(2027, 3, 2, h), kiruna))[0] - kiruna.lat)).toBeLessThan(1);
+  });
+});
+
+describe("a place", () => {
+  it("can be one's own, to about a kilometre, if it is in the neighbourhood", () => {
+    expect(hereId(58.00412, 13.49731)).toBe("58.00,13.50");
+    expect(placeOf("58.00,13.50")).toMatchObject({ lat: 58, lon: 13.5, name: "58.00, 13.50" });
+    expect(hereId(48.85, 2.35)).toBeNull();
+    for (const id of ["48.85,2.35", "58.0041,13.5", "58.00,13.50;", "99.00,13.00", "nowhere"]) expect(placeOf(id)).toBeUndefined();
+    // What is worked out for a position agrees with what the towns have.
+    for (const p of PLACES) expect(Math.abs(placeOf(hereId(p.lat, p.lon)!)!.east - p.east), p.id).toBeLessThanOrEqual(1);
   });
 });
 

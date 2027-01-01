@@ -1,11 +1,19 @@
 import { useMemo } from "react";
-import { ITEMS } from "@/shared/items";
+import { ITEMS, itemOf } from "@/shared/items";
+import { faintest } from "@/shared/light";
 import { type Clouds, type Night, nextClear, suggest } from "@/shared/night";
 import type { Place } from "@/shared/places";
+import type { Rare } from "@/shared/rare";
+import type { Pass } from "@/shared/station";
 import { Pick, Progress } from "../components/bits";
+import { Picture } from "../components/Picture";
+import { RareCard } from "../components/RareCard";
+import { PassLine } from "../components/Station";
+import { LightCard } from "../components/LightCard";
 import { PhoneRed } from "../components/PhoneRed";
 import { clock, roughly, weekday } from "../format";
 import { t } from "../i18n";
+import { go } from "../nav";
 import { Spinner } from "../ui";
 
 /** How clear it is, hour by hour. Grey where it is not dark. */
@@ -22,8 +30,9 @@ function Strip({ night, label }: { night: Night; label: string }) {
   );
 }
 
-export function Tonight({ night, place, clouds, loading, found }: { night: Night; place: Place; clouds: Clouds; loading: boolean; found: ReadonlySet<string> }) {
-  const picks = useMemo(() => suggest(night, found), [night, found]);
+export function Tonight({ night, place, clouds, loading, found, station, rare, ratio }: { night: Night; place: Place; clouds: Clouds; loading: boolean; found: ReadonlySet<string>; /** The space station's passes that are still to come tonight. */ station: Pass[]; /** What is up tonight and not most nights. */ rare: Rare[]; /** How bright the sky is there (light.ts). */ ratio: number | null }) {
+  const limit = ratio === null ? null : faintest(ratio);
+  const picks = useMemo(() => suggest(night, found, { limit }), [night, found, limit]);
   const later = useMemo(() => (night.known && !night.spells.length ? nextClear(night.date, place, clouds) : null), [night, place, clouds]);
   const lit = Math.round(night.steps[20]!.bodies.moonLit * 100), moon = t(lit > 60 ? "tonight.moonBright" : "tonight.moon", { n: lit });
   const { dark, known, spells } = night, stay = known && !spells.length;
@@ -38,10 +47,22 @@ export function Tonight({ night, place, clouds, loading, found }: { night: Night
     <>
       <h1 className="text-3xl md:text-4xl">{title}</h1>
       <p className="mt-2">{lead}</p>
+      {rare.map((r) => <RareCard key={r.item} r={r} night={night} ratio={ratio} lit={found.has(r.item)} />)}
       {known && <Strip night={night} label={title} />}
       {stay && picks.length > 0 && <h2 className="mt-6 text-xl">{t("tonight.later")}</h2>}
-      {picks.map(({ item, best }) => <Pick key={item.id} x={item} best={best} night={night} />)}
+      {picks.map(({ item, best }) => <Pick key={item.id} x={item} best={best} night={night} limit={limit} />)}
       {dark && !picks.length && <p className="mt-3 text-muted-foreground">{t("tonight.none")}</p>}
+      {station.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-xl">{t("station.tonight")}</h2>
+          {station.map((p) => (
+            <button key={p.from.t} type="button" onClick={() => go({ item: "ISS" })} className="mt-2.5 grid w-full grid-cols-[4rem_minmax(0,1fr)] items-center gap-3.5 rounded-card bg-card p-3 text-left focus-visible:outline-2 focus-visible:outline-ring">
+              <Picture x={itemOf("ISS")!} lit={found.has("ISS")} className="size-16" /><span><PassLine p={p} night={night} /></span>
+            </button>
+          ))}
+        </section>
+      )}
+      {ratio !== null && <LightCard ratio={ratio} />}
       <PhoneRed />
       <h2 className="mt-7 text-xl">{t("tonight.sky")}</h2>
       <p>{t("tonight.lit", { n: found.size, all: ITEMS.length })}</p>

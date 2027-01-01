@@ -1,5 +1,6 @@
 import { altAz, bodies, type Bodies, ground, type Ground } from "./ephemeris";
 import { darkFor, type Item, ITEMS, lowest, type StarName, where } from "./items";
+import { ease } from "./light";
 import type { Place } from "./places";
 
 /*
@@ -39,7 +40,7 @@ export interface Spell { from: number; to: number }
 export interface Best { step: number; alt: number; az: number }
 /** Percent covered, by the hour it is for (ms). */
 export type Clouds = ReadonlyMap<number, number>;
-export interface Night { date: string; steps: Step[]; /** Dark and clear; the whole dark when the clouds are unknown. */ spells: Spell[]; /** Dark at all, clouds aside. */ dark: Spell | null; known: boolean }
+export interface Night { date: string; place: Place; steps: Step[]; /** Dark and clear; the whole dark when the clouds are unknown. */ spells: Spell[]; /** Dark at all, clouds aside. */ dark: Spell | null; known: boolean }
 
 /** Between two hours the cover is somewhere between theirs. */
 function coverAt(clouds: Clouds, t: number): number | null {
@@ -61,7 +62,7 @@ export function createNight(date: string, place: Place, clouds: Clouds = new Map
   for (const s of steps) {
     if (s.sun < DARK && (!known || s.cloud! <= CLEAR)) { if (open) open.to = s.t; else spells.push((open = { from: s.t, to: s.t })); } else open = null;
   }
-  return { date, steps, known, dark: dark.length ? { from: dark[0]!.t, to: dark.at(-1)!.t } : null, spells: spells.filter((s) => s.to - s.from >= SPELL_MS) };
+  return { date, place, steps, known, dark: dark.length ? { from: dark[0]!.t, to: dark.at(-1)!.t } : null, spells: spells.filter((s) => s.to - s.from >= SPELL_MS) };
 }
 
 /**
@@ -95,17 +96,24 @@ const BY_ORION: ReadonlySet<StarName> = new Set<StarName>(["Rigel", "Betelgeuse"
 const BY_BEAR: ReadonlySet<StarName> = new Set<StarName>(["Dubhe", "Merak", "Alkaid", "Mizar", "Alioth"]);
 /** Is there something on the way that has been found before? Then it is easier to find from. */
 const nearKnown = (x: Item, found: ReadonlySet<string>) => (x.from ?? []).some((f) => typeof f === "string" && (found.has(f) || (found.has("Ori") && BY_ORION.has(f)) || (found.has("UMa") && BY_BEAR.has(f))));
+/** What is hard from here is suggested later. */
+const HARD = { easy: 0, fair: 5, hard: 16, dark: 16, luck: 28 } as const;
+/** What is gone in three weeks goes before what is up all winter: planets above all, since the stars are back next year and a planet may not be. */
+const SOON_DAYS = 21, LEAVING = { planet: 45, other: 12 };
 const LIKED: Record<Item["kind"], number> = { planet: 36, constellation: 10, star: 4, galaxy: 15, fuzzy: 4, moment: 0 };
 
 export interface Suggestion { item: Item; best: Best }
-/** Up to `n` not found yet, of different kinds if it can be helped: easy, high up and near something known first. */
-export function suggest(night: Night, found: ReadonlySet<string>, { n = 3, within }: { n?: number; within?: Spell } = {}): Suggestion[] {
-  const all = ITEMS.filter((x) => !found.has(x.id)).flatMap((item) => {
+/** Up to `n` not found yet, of different kinds if it can be helped: about to leave, easy from there (`limit`, light.ts), high up and near something known first. What is rare has a place of its own before these (rare.ts). */
+export function suggest(night: Night, found: ReadonlySet<string>, { n = 3, within, limit = null }: { n?: number; within?: Spell; limit?: number | null } = {}): Suggestion[] {
+  const later = createNight(addDays(night.date, SOON_DAYS), night.place);
+  const every = ITEMS.filter((x) => !found.has(x.id)).flatMap((item) => {
     const b = within ? best(item, night, within) : bestTonight(item, night);
     if (!b) return [];
-    const score = (b.step >= 4 && b.step <= 28 ? 40 : 0) - (item.level - 1) * 14 + LIKED[item.kind] + Math.min(b.alt, 50) * 0.3 + (nearKnown(item, found) ? 10 : 0);
+    const score = (b.step >= 4 && b.step <= 28 ? 40 : 0) - HARD[ease(item, limit)] + LIKED[item.kind] + Math.min(b.alt, 50) * 0.3 + (nearKnown(item, found) ? 10 : 0) + (best(item, later) ? 0 : item.kind === "planet" ? LEAVING.planet : LEAVING.other);
     return [{ item, best: b, score }];
   }).sort((a, b) => b.score - a.score);
+  // What drowns in the light there comes up only when nothing else is left, and never as a reason to go out.
+  const seen = every.filter((s) => ease(s.item, limit) !== "dark"), all = seen.length || within ? seen : every;
   const out: typeof all = [];
   for (const s of all) if (out.length < n && !out.some((o) => o.item.kind === s.item.kind)) out.push(s);
   for (const s of all) if (out.length < n && !out.includes(s)) out.push(s);

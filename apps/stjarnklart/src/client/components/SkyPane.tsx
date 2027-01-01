@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Item } from "@/shared/items";
 import type { Night } from "@/shared/night";
+import type { Pass } from "@/shared/station";
 import { clamp, D, turnTo } from "@/shared/vec";
 import { clock } from "../format";
 import { t } from "../i18n";
@@ -11,9 +12,10 @@ import { type Palette, readPalette } from "../sky/palette";
 export interface Goal { az: number; alt: number }
 const chip = "min-h-11 rounded-full px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring";
 
-export function SkyPane({ night, step, onStep, found, chosen, shown, lit, goal, onPick, only, onOnly }: {
+export function SkyPane({ night, step, onStep, found, chosen, shown, lit, goal, pass, onPick, only, onOnly }: {
   night: Night; step: number; onStep: (i: number) => void; found: ReadonlySet<string>; chosen: Item | null; shown: boolean; lit: Scene["lit"];
   /** Where to turn; a new object turns the sky, the same one leaves it be. */ goal: Goal | null;
+  /** The space station's way across the sky, when that is what is looked at. */ pass: Pass | null;
   onPick: (x: Item) => void; only: boolean; onOnly: (on: boolean) => void;
 }) {
   const red = useRed();
@@ -23,7 +25,7 @@ export function SkyPane({ night, step, onStep, found, chosen, shown, lit, goal, 
   const size = useRef({ W: 0, H: 0 });
   const palette = useRef<Palette | null>(null);
   const dirty = useRef(true);
-  const scene: Scene = { step: night.steps[step]!, found, chosen, shown, lit, clouds: night.known };
+  const scene: Scene = { step: night.steps[step]!, found, chosen, shown, lit, clouds: night.known, pass };
   const latest = useRef(scene);
   const [dragging, setDragging] = useState(false);
   const fingers = useRef(new Map<number, [number, number]>());
