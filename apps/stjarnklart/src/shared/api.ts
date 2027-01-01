@@ -1,3 +1,4 @@
+import type { Kp } from "./rare";
 import type { Tle } from "./station";
 
 /** Something found: on what date, and if one likes, where and a few words. */
@@ -17,6 +18,8 @@ export interface StateResponse { finds: Find[]; prefs: Prefs }
 export interface CloudsResponse { place: string; start: number; cover: (number | null)[] }
 /** How much brighter than nature the sky is there (light.ts); null when unknown. */
 export interface LightResponse { place: string; ratio: number | null }
+/** How disturbed the earth's magnetic field is expected to be (rare.ts). Empty when it could not be fetched. */
+export interface AuroraResponse { kp: Kp }
 /** The space station's orbit; null when it could not be fetched. */
 export interface StationResponse { tle: Tle | null }
 /** As the night wants them. */

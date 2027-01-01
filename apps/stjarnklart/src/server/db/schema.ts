@@ -23,6 +23,6 @@ export const prefs = sqliteTable("prefs", {
   userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   place: text("place").notNull(),
   latest: text("latest").notNull(),
-  /** The night (the date it began) that was last told about, so it is told once. */
+  /** The night (the date it began) that was last told about, so it is told once; with a "!" after it when that was of something rare. */
   toldOn: text("told_on"),
 });

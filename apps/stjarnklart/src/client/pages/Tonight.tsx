@@ -3,9 +3,11 @@ import { ITEMS, itemOf } from "@/shared/items";
 import { faintest } from "@/shared/light";
 import { type Clouds, type Night, nextClear, suggest } from "@/shared/night";
 import type { Place } from "@/shared/places";
+import type { Rare } from "@/shared/rare";
 import type { Pass } from "@/shared/station";
 import { Pick, Progress } from "../components/bits";
 import { Picture } from "../components/Picture";
+import { RareCard } from "../components/RareCard";
 import { PassLine } from "../components/Station";
 import { LightCard } from "../components/LightCard";
 import { PhoneRed } from "../components/PhoneRed";
@@ -28,7 +30,7 @@ function Strip({ night, label }: { night: Night; label: string }) {
   );
 }
 
-export function Tonight({ night, place, clouds, loading, found, station, ratio }: { night: Night; place: Place; clouds: Clouds; loading: boolean; found: ReadonlySet<string>; /** The space station's passes that are still to come tonight. */ station: Pass[]; /** How bright the sky is there (light.ts). */ ratio: number | null }) {
+export function Tonight({ night, place, clouds, loading, found, station, rare, ratio }: { night: Night; place: Place; clouds: Clouds; loading: boolean; found: ReadonlySet<string>; /** The space station's passes that are still to come tonight. */ station: Pass[]; /** What is up tonight and not most nights. */ rare: Rare[]; /** How bright the sky is there (light.ts). */ ratio: number | null }) {
   const limit = ratio === null ? null : faintest(ratio);
   const picks = useMemo(() => suggest(night, found, { limit }), [night, found, limit]);
   const later = useMemo(() => (night.known && !night.spells.length ? nextClear(night.date, place, clouds) : null), [night, place, clouds]);
@@ -45,6 +47,7 @@ export function Tonight({ night, place, clouds, loading, found, station, ratio }
     <>
       <h1 className="text-3xl md:text-4xl">{title}</h1>
       <p className="mt-2">{lead}</p>
+      {rare.map((r) => <RareCard key={r.item} r={r} night={night} ratio={ratio} lit={found.has(r.item)} />)}
       {known && <Strip night={night} label={title} />}
       {stay && picks.length > 0 && <h2 className="mt-6 text-xl">{t("tonight.later")}</h2>}
       {picks.map(({ item, best }) => <Pick key={item.id} x={item} best={best} night={night} limit={limit} />)}

@@ -4,6 +4,7 @@ import { type Item, itemOf, way, where } from "@/shared/items";
 import { faintest } from "@/shared/light";
 import { bestTonight, createNight, local, type Night, nightOf } from "@/shared/night";
 import { DEFAULT_PLACE, placeOf } from "@/shared/places";
+import { rareTonight } from "@/shared/rare";
 import { passes } from "@/shared/station";
 import { clamp, dot, norm, sum, turnTo, type Vec } from "@/shared/vec";
 import { loginHref } from "./api";
@@ -17,7 +18,7 @@ import { ItemPage } from "./pages/ItemPage";
 import { Settings } from "./pages/Settings";
 import { Tonight } from "./pages/Tonight";
 import { isRed, setRed } from "./red";
-import { saveFind, start, useClouds, useLight, useStation, useStore } from "./store";
+import { saveFind, start, useAurora, useClouds, useLight, useStation, useStore } from "./store";
 import { buttonClass, Logo, Spinner } from "./ui";
 
 /** Now if it is dark, else nine in the evening. */
@@ -66,6 +67,7 @@ function Inside() {
   const ratio = useLight(place.id), limit = ratio === null ? null : faintest(ratio);
   const tle = useStation(), tonight = useMemo(() => (tle ? passes(tle, place, night.steps[0]!.t, night.steps.at(-1)!.t) : []), [tle, place, night.steps]);
   const station = tonight.filter((p) => p.to.t > Date.now()), pass = station[0] ?? null;
+  const kp = useAurora(), rare = useMemo(() => rareTonight(night, place, kp).filter((r) => r.to > Date.now()), [night, place, kp]);
   const [step, setStep] = useState(() => stepNow(night));
   const [only, setOnly] = useState(false), [aiming, setAiming] = useState(false), [goal, setGoal] = useState<Goal | null>(null);
   const [hints, setHints] = useState<Record<string, number>>({}), [lit, setLit] = useState<{ id: string; at: number } | null>(null);
@@ -102,7 +104,7 @@ function Inside() {
         <nav className="mb-4 flex gap-5 border-b border-border">{Tabs}</nav>
         {offline && <p role="status" className="mb-3 rounded-card bg-card px-3.5 py-2.5 text-sm">{t("error.offline")}</p>}
         {x ? <ItemPage key={x.id} x={x} night={night} place={place} finds={finds} found={found} hint={hint} onHint={more} tle={tle} limit={limit} fresh={lit?.id === x.id} onFound={() => light(x)} onAim={aim} />
-          : tab === "all" ? <Collection found={found} /> : tab === "settings" ? <Settings /> : <Tonight night={night} place={place} clouds={clouds} loading={loading} found={found} station={station} ratio={ratio} />}
+          : tab === "all" ? <Collection found={found} /> : tab === "settings" ? <Settings /> : <Tonight night={night} place={place} clouds={clouds} loading={loading} found={found} station={station} rare={rare} ratio={ratio} />}
       </main>
       {aiming && x && <AimView x={x} night={night} place={place} found={found} hint={hint} onHint={more} onFound={() => saveFind({ id: x.id, date: local(Date.now()).date, place: "", note: "" })} onClose={(see) => { setAiming(false); if (see) light(x); }} />}
     </div>

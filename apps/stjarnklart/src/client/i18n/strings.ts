@@ -21,6 +21,8 @@ export const en = {
   "tonight.light": "It doesn’t get dark tonight", "tonight.lightText": "The sky is resting. In August the nights are back.",
   "tonight.unknown": "To find tonight", "tonight.unknownText": "The clouds couldn’t be fetched, so look out of the window first. Dark from {from} to {to}.",
   "tonight.moon": "The moon is {n}% lit.", "tonight.moonBright": "The moon is {n}% lit, so take what is bright first.",
+  "rare.title": "Rare, and only tonight", "rare.aurora": "Northern lights are possible", "rare.eclipse": "The moon turns red", "rare.bite": "The earth takes a bite of the moon", "rare.quadrantids": "The Quadrantids", "rare.perseids": "The Perseids", "rare.geminids": "The Geminids",
+  "rare.between": "From {from} to {to}, best around {at}.", "rare.allNight": "Shooting stars all night, most of them around {at}.", "rare.darker": "Worth a trip somewhere darker.", "rare.north": "Look low in the north.", "rare.moon": "The moon is bright and drowns the faint ones.", "rare.clear": "Clear from {from} to {to}.",
   "light.title": "How dark it is where you are", "light.index": "Light pollution {n} of 10", "light.natural": "The sky straight up is as dark as nature made it.", "light.ratio": "The sky straight up is {n} times as bright as a natural one.",
   "light.mw.easy": "The Milky Way shows well on a moonless night.", "light.mw.fair": "The Milky Way shows on a moonless night.", "light.mw.hard": "The Milky Way is only just there on a moonless night.", "light.mw.dark": "The Milky Way is drowned out here. Go somewhere darker for it.",
   "light.about": "Our own scale, reckoned from satellite pictures: 0 is a natural sky, 10 the middle of a large city. A lamp nearby makes it worse, a dark corner better.",
@@ -59,10 +61,10 @@ export const en = {
   "settings.title": "Settings", "settings.place": "Where you look from", "settings.placeText": "It decides what is up, how dark it gets and which clouds are fetched. Your own position is rounded to about a kilometre before it is kept, and is only used for that.",
   "settings.here": "Use my position", "settings.hereAgain": "Fetch my position again", "settings.hereIs": "Your own position, about {at}.", "settings.hereWait": "Looking for you…", "settings.orTown": "Or choose a town",
   "settings.hereDenied": "The app may not see your position. Allow it in the phone’s settings, or choose a town.", "settings.hereFailed": "Your position couldn’t be found. Try again, or choose a town.", "settings.hereFar": "The app only works in and around Sweden so far. Choose a town.",
-  "settings.push": "One notification a night at most, and only when it is clear for at least an hour and something you haven’t found is up. Never when it is overcast.",
+  "settings.push": "One notification a night at most, when it is clear for at least an hour and something you haven’t found is up. One more if something rare is going on, like northern lights. Never when it is overcast.",
   "settings.latest": "Not later than", "settings.sound": "A faint sound when something is lit",
   "settings.signedInAs": "Signed in as {name}.", "settings.account": "Account",
-  "settings.credits": "Stars from the HYG database (CC BY-SA 4.0), constellation lines from d3-celestial (© 2015 Olaf Frohn), clouds from Open-Meteo (CC BY 4.0), the space station’s orbit from CelesTrak, light pollution from David Lorenz’s atlas.",
+  "settings.credits": "Stars from the HYG database (CC BY-SA 4.0), constellation lines from d3-celestial (© 2015 Olaf Frohn), clouds from Open-Meteo (CC BY 4.0), the space station’s orbit from CelesTrak, light pollution from David Lorenz’s atlas, northern lights from NOAA.",
 } as const;
 
 export const sv: Record<keyof typeof en, string> = {
@@ -88,6 +90,8 @@ export const sv: Record<keyof typeof en, string> = {
   "tonight.light": "Det blir inte mörkt i natt", "tonight.lightText": "Himlen vilar. I augusti är nätterna tillbaka.",
   "tonight.unknown": "Att hitta i natt", "tonight.unknownText": "Molnen gick inte att hämta, så titta ut genom fönstret först. Mörkt från {from} till {to}.",
   "tonight.moon": "Månen är {n} % belyst.", "tonight.moonBright": "Månen är {n} % belyst, så ta det ljusa först.",
+  "rare.title": "Sällsynt, och bara i natt", "rare.aurora": "Norrsken är möjligt", "rare.eclipse": "Månen blir röd", "rare.bite": "Jorden tar en tugga av månen", "rare.quadrantids": "Kvadrantiderna", "rare.perseids": "Perseiderna", "rare.geminids": "Geminiderna",
+  "rare.between": "Från {from} till {to}, bäst kring {at}.", "rare.allNight": "Stjärnfall hela natten, flest kring {at}.", "rare.darker": "Värt en tur till en mörkare plats.", "rare.north": "Titta lågt i norr.", "rare.moon": "Månen är stark och dränker de svaga.", "rare.clear": "Klart från {from} till {to}.",
   "light.title": "Så mörkt är det hos dig", "light.index": "Ljusföroreningar {n} av 10", "light.natural": "Himlen rakt upp är så mörk som naturen gjorde den.", "light.ratio": "Himlen rakt upp är {n} gånger så ljus som en naturlig.",
   "light.mw.easy": "Vintergatan syns fint en månlös natt.", "light.mw.fair": "Vintergatan syns en månlös natt.", "light.mw.hard": "Vintergatan anas en månlös natt.", "light.mw.dark": "Vintergatan drunknar i ljuset här. Åk någonstans mörkare för den.",
   "light.about": "Vår egen skala, räknad på satellitbilder: 0 är en naturlig himmel och 10 mitt i en storstad. En lampa i närheten gör det sämre, ett mörkt hörn bättre.",
@@ -126,8 +130,8 @@ export const sv: Record<keyof typeof en, string> = {
   "settings.title": "Inställningar", "settings.place": "Härifrån tittar du", "settings.placeText": "Det avgör vad som är uppe, hur mörkt det blir och vilka moln som hämtas. Din egen plats avrundas till ungefär en kilometer innan den sparas, och används bara till det.",
   "settings.here": "Använd min plats", "settings.hereAgain": "Hämta min plats igen", "settings.hereIs": "Din egen plats, ungefär {at}.", "settings.hereWait": "Letar efter dig…", "settings.orTown": "Eller välj en ort",
   "settings.hereDenied": "Appen får inte se din plats. Tillåt det i mobilens inställningar, eller välj en ort.", "settings.hereFailed": "Din plats gick inte att hitta. Försök igen, eller välj en ort.", "settings.hereFar": "Appen fungerar bara i och omkring Sverige än så länge. Välj en ort.",
-  "settings.push": "Högst en notis per natt, och bara när det är klart i minst en timme och något du inte har hittat är uppe. Aldrig när det är mulet.",
+  "settings.push": "Högst en notis per natt, när det är klart i minst en timme och något du inte har hittat är uppe. En till om något sällsynt händer, som norrsken. Aldrig när det är mulet.",
   "settings.latest": "Inte senare än", "settings.sound": "Ett svagt ljud när något tänds",
   "settings.signedInAs": "Inloggad som {name}.", "settings.account": "Konto",
-  "settings.credits": "Stjärnor ur HYG-databasen (CC BY-SA 4.0), stjärnbildernas linjer ur d3-celestial (© 2015 Olaf Frohn), moln från Open-Meteo (CC BY 4.0), rymdstationens bana från CelesTrak, ljusföroreningar ur David Lorenz atlas.",
+  "settings.credits": "Stjärnor ur HYG-databasen (CC BY-SA 4.0), stjärnbildernas linjer ur d3-celestial (© 2015 Olaf Frohn), moln från Open-Meteo (CC BY 4.0), rymdstationens bana från CelesTrak, ljusföroreningar ur David Lorenz atlas, norrsken från NOAA.",
 };

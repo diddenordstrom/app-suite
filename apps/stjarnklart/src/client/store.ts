@@ -1,8 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { cloudMap, type CloudsResponse, DEFAULT_PREFS, type Find, type Prefs } from "@/shared/api";
 import type { Clouds } from "@/shared/night";
+import type { Kp } from "@/shared/rare";
 import { isTle, type Tle } from "@/shared/station";
-import { ApiError, dropFind, getClouds, getLight, getMe, getState, getStation, patchPrefs, putFind, signOut as leave, type User } from "./api";
+import { ApiError, dropFind, getAurora, getClouds, getLight, getMe, getState, getStation, patchPrefs, putFind, signOut as leave, type User } from "./api";
 import { apply, type Kept, type Op, queue } from "./ops";
 
 /*
@@ -131,4 +132,18 @@ export function useLight(place: string): number | null {
     return () => { on = false; };
   }, [place]);
   return got?.place === place && typeof got.ratio === "number" ? got.ratio : null;
+}
+
+/** The forecast for northern lights, a few hours old at most. Not kept: an old one is worth nothing. */
+export function useAurora(): Kp {
+  const [kp, setKp] = useState<Kp>([]);
+  useEffect(() => {
+    let on = true;
+    const ask = () => { if (!document.hidden) getAurora().then((a) => { if (on) setKp(a.kp); }, () => {}); };
+    ask();
+    const h = setInterval(ask, 30 * 60_000);
+    document.addEventListener("visibilitychange", ask);
+    return () => { on = false; clearInterval(h); document.removeEventListener("visibilitychange", ask); };
+  }, []);
+  return kp;
 }

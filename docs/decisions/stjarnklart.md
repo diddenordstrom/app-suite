@@ -1,6 +1,6 @@
 ---
 title: Stjärnklart, learning the sky by finding it
-summary: A dark drawn sky that lights up with what one finds by pointing the phone at it, with the bare eye only; why there are no arrows unless asked for, how the compass is set, the red mode, when the one notification comes, and what the lamps and the clouds do to the suggestions, and what runs on the phone and on the server
+summary: A dark drawn sky that lights up with what one finds by pointing the phone at it, with the bare eye only; why there are no arrows unless asked for, how the compass is set, the red mode, when the one notification comes, and what the lamps, the clouds and the rare things do to the suggestions, and what runs on the phone and on the server
 type: decision
 status: accepted
 updated: 2027-01-01
@@ -38,7 +38,7 @@ An app for going out and learning what is up there, without a telescope (`apps/s
 ## Clouds and the notification
 
 - **Suggestions follow the clouds.** Overcast: stay in, and which night looks clear next. A gap: between which hours to go out, and only what is up then.
-- **One notification a night at most,** 45 minutes ahead, and only when it is dark and clear (at most 35 % cloud) for an hour and something not found is up before the hour chosen in Settings. Nothing when it is overcast, or when the forecast couldn't be had. Looked at every five minutes, because forecasts change.
+- **One notification a night,** and one more for something rare, 45 minutes ahead, and only when it is dark and clear (at most 35 % cloud) for an hour and something not found is up before the hour chosen in Settings. Nothing when it is overcast, or when the forecast couldn't be had. Looked at every five minutes, because forecasts change.
 - **Cloud cover is from Open-Meteo,** like Fartlek's weather. Everybody in the same place shares an answer for half an hour.
 
 ## Where one is
@@ -50,8 +50,18 @@ A town from a list, or the phone's own position, asked for from a tap. It was on
 - **It depends on the lamps.** The first version had three levels set by hand, the same for everybody. Now each thing has a brightness (`mag` in `shared/items.ts`, set by hand: for a constellation its faintest star that is needed), and the place has a faintest star that can be seen; the difference says how hard it is *from there* (`shared/light.ts`). Three things are still a matter of luck.
 - **An index of our own, 0 to 10,** half a magnitude a step: 0 is a natural sky, 10 the middle of a large city. It is not the Bortle scale, which is judged by eye over the whole sky.
 - **From David Lorenz's light pollution atlas,** worked out from a year of satellite pictures. He expects others to use it and asks that it isn't called Bortle. The server fetches the square it needs and keeps only the number for the place; nothing of the atlas is in the repo. The Falchi atlas it follows is licensed for non-commercial use only.
-- **What drowns in the light isn't suggested** while there is something else, and is never a reason for a notification.
+- **What drowns in the light isn't suggested** while there is something else, unless it is rare (below).
 - The moon isn't counted in, only mentioned.
+
+## What is rare goes first
+
+Jupiter can wait until tomorrow; northern lights can't. So what is only tonight stands above the suggestions, in a card of its own, **also when it needs a darker place**, and then it says that it is worth the trip (`shared/rare.ts`).
+
+- **Eclipses of the moon,** worked out from where the sun and the moon are and checked against the known ones. A graze of the shadow isn't counted.
+- **Northern lights,** when NOAA's forecast of the magnetic field (Kp) is high enough for how far south one is: about 5 in Stockholm, 6.5 in Malmö, and never less than 4, or it would be every night in the north.
+- **Three nights of shooting stars:** the Quadrantids, the Perseids and the Geminids. The weaker showers are left out.
+- **They get a notification of their own,** besides the one a night, also to one who has found them before. It still has to be clear. It comes at the latest hour chosen in Settings if the thing itself is later: whether to stay up is not for us to say.
+- **What is about to leave** comes earlier among the ordinary suggestions, planets above all. That is how Mercury gets its turn.
 
 ## The phone and the server
 
