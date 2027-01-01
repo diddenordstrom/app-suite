@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { type Ingredient, MAX_COMMENT, MAX_SERVINGS, type Recipe, type State, type Swapped } from "@/shared/api";
 import { canEdit, cooked } from "@/shared/recipes";
 import { withSteps } from "@/shared/steps";
 import { amountOf, swapOf, used, wordsFor } from "@/shared/swaps";
 import { timesIn } from "@/shared/times";
-import { addDays, today } from "@/shared/week";
+import { addDays, isDay, today } from "@/shared/week";
 import { addMeal, changeMeal, pictureUrl, removeMeal, saveRemark, setExcluded, setFavourite } from "../api";
 import { CheckIcon, HeartIcon, MinusIcon, PenIcon, PlusIcon } from "../components/icons";
 import { Back, field, Heading, IconAction, IconLink, inkButton, outlineButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
@@ -28,6 +28,8 @@ interface Done { recipe: number; day: string; steps: number[] }
 /** What something else is used for, when the dish isn't planned: then no meal can remember it. */
 const SWAPS = "recept:bytt";
 interface Swaps { recipe: number; day: string; swapped: Swapped[] }
+/** From where a dish is chosen for a day (?dag=): the page that asked for one, which is two steps back. */
+export interface Picking { week: string }
 
 export function RecipePage({ state }: { state: State }) {
   const { id } = useParams();
@@ -38,7 +40,9 @@ export function RecipePage({ state }: { state: State }) {
 
 function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
   const [params] = useSearchParams();
-  const asked = Number(params.get("port"));
+  const asked = Number(params.get("port")), dag = params.get("dag");
+  /** The day it is being chosen for; then the page is for reading, and the one thing to do is to put it there. */
+  const pickFor = isDay(dag) ? dag : null;
   const [servings, setServings] = useState(Number.isInteger(asked) && asked > 0 && asked <= MAX_SERVINGS ? asked : r.servings);
   const views = VIEWS.filter((v) => v !== "both" || (r.ingredients.length > 0 && r.steps.length > 0));
   const placed = withSteps(r.ingredients, r.steps);
@@ -57,7 +61,7 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
   const amount = (i: Ingredient) => amountOf(i, servings, r.servings);
 
   // The meal one came from, or else today's: also when it was opened from the cookbook or from a timer.
-  const own = state.meals.filter((m) => m.recipeId === r.id), meal = own.find((m) => m.id === Number(params.get("maltid"))) ?? own.find((m) => m.date === today());
+  const own = state.meals.filter((m) => m.recipeId === r.id), meal = pickFor ? undefined : own.find((m) => m.id === Number(params.get("maltid"))) ?? own.find((m) => m.date === today());
   const [loosely, setLoosely] = useState<Swapped[]>(() => { const s = load<Swaps>(SWAPS); return s?.recipe === r.id && s.day === today() ? s.swapped : []; });
   const now = { swapped: meal ? meal.swapped : loosely };
   const [swapping, setSwapping] = useState(false);
@@ -139,10 +143,10 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
         {r.source && <> {r.sourceUrl ? <a href={r.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4">{t("recipe.source", { source: r.source })}</a> : t("recipe.source", { source: r.source })}</>}
       </p>
       <TagLine recipe={r} className="mt-1 text-base" />
-      <div className="mt-5 grid max-w-xl grid-cols-[3fr_2fr] gap-2.5">
+      {!pickFor && <><div className="mt-5 grid max-w-xl grid-cols-[3fr_2fr] gap-2.5">
         {wide ? <button type="button" className={cn(inkButton, "col-span-2")} onClick={() => setPlanning(true)}>{t("recipe.plan")}</button> : <><button type="button" className={inkButton} onClick={cook}>{t("recipe.cook")}</button><button type="button" className={outlineButton} onClick={() => setPlanning(true)}>{t("recipe.planShort")}</button></>}
       </div>
-      <PlanPart recipe={r} state={state} servings={servings} swapped={meal ? undefined : loosely} open={planning} setOpen={setPlanning} />
+      <PlanPart recipe={r} state={state} servings={servings} swapped={meal ? undefined : loosely} open={planning} setOpen={setPlanning} /></>}
 
       {wide ? (
         <div className="mt-6 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-x-10">
@@ -166,7 +170,31 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
       <div className="w-full max-w-xl">
         <HomePart recipe={r} state={state} />
       </div>
+      {pickFor && <AddPart recipe={r} day={pickFor} servings={servings} swapped={loosely} />}
     </Page>
+  );
+}
+
+/** Puts the dish on the day it was looked at for, always in view. */
+function AddPart({ recipe: r, day, servings, swapped }: { recipe: Recipe; day: string; servings: number; swapped: Swapped[] }) {
+  const navigate = useNavigate();
+  const from = useLocation().state as Picking | null;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const add = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await act(addMeal({ recipeId: r.id, date: day, servings, swapped }));
+      // Past the list of dishes, so that going back from the week doesn't ask for one again.
+      if (from && ((window.history.state as { idx?: number } | null)?.idx ?? 0) >= 2) navigate(-2); else navigate(from?.week ?? `/veckan?v=${day}`, { replace: true });
+    } catch (e) { setError(problem(e)); setBusy(false); }
+  };
+  return (
+    <div className="sticky bottom-[var(--timers,0px)] -mx-6 mt-auto bg-background px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <ErrorText>{error}</ErrorText>
+      <button type="button" disabled={busy} className={inkButton} onClick={() => void add()}>{t("recipe.addTo", { day: dayName(day) })}</button>
+    </div>
   );
 }
 
