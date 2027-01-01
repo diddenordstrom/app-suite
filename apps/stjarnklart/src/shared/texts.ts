@@ -235,6 +235,10 @@ const TEXTS: Record<string, Record<Lang, ItemText>> = {
     sv: { name: "Jordsken på månen", how: "Titta på en smal månskära. Ser du resten av månen svagt? Det är ljus från jorden.", what: "Solljus som studsat på oss, på månen och tillbaka." },
     en: { name: "Earthshine on the moon", how: "Look at a thin crescent moon. Can you see the rest of it faintly? That is light from the earth.", what: "Sunlight that bounced off us, off the moon and back." },
   },
+  sol: {
+    sv: { name: "En solförmörkelse", how: "Titta aldrig på solen utan riktiga solglasögon för förmörkelser (märkta ISO 12312-2). Vanliga solglasögon räcker inte, och mobilkameran behöver också ett filter. Utan glasögon: gör ett litet hål i en kartong och titta på solfläcken den kastar på marken. Den får samma tugga som solen.", what: "Månen är 400 gånger mindre än solen och 400 gånger närmare. Därför passar den precis framför." },
+    en: { name: "A solar eclipse", how: "Never look at the sun without real eclipse glasses (marked ISO 12312-2). Ordinary sunglasses won’t do, and a phone’s camera needs a filter too. Without glasses: make a small hole in a piece of card and look at the spot of sun it throws on the ground. It gets the same bite as the sun.", what: "The moon is 400 times smaller than the sun and 400 times nearer. That is why it fits right in front." },
+  },
   ecl: {
     sv: { name: "En månförmörkelse", how: "Händer några gånger på tio år där du bor. Månen blir kopparröd, och du behöver bara titta upp.", what: "Alla solnedgångar på jorden, projicerade på månen." },
     en: { name: "A lunar eclipse", how: "Happens a few times in ten years where you live. The moon turns copper red, and all you need to do is look up.", what: "Every sunset on earth, projected on the moon." },

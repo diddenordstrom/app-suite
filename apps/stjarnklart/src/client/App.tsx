@@ -4,7 +4,7 @@ import { type Item, itemOf, way, where } from "@/shared/items";
 import { faintest } from "@/shared/light";
 import { bestTonight, createNight, local, type Night, nightOf } from "@/shared/night";
 import { DEFAULT_PLACE, placeOf } from "@/shared/places";
-import { rareTonight } from "@/shared/rare";
+import { rareTonight, sunEclipse } from "@/shared/rare";
 import { passes } from "@/shared/station";
 import { clamp, dot, norm, sum, turnTo, type Vec } from "@/shared/vec";
 import { loginHref } from "./api";
@@ -24,6 +24,9 @@ import { Tonight } from "./pages/Tonight";
 import { isRed, setRed } from "./red";
 import { saveFind, start, useAurora, useClouds, useLight, useStation, useStore } from "./store";
 import { buttonClass, Logo, Spinner } from "./ui";
+
+/** Told this many days ahead, so there is time to buy glasses. */
+const SUN_DAYS = 14;
 
 /** Now if it is dark, else nine in the evening. */
 function stepNow(night: Night): number {
@@ -71,7 +74,11 @@ function Inside() {
   const ratio = useLight(place.id), limit = ratio === null ? null : faintest(ratio);
   const tle = useStation(), tonight = useMemo(() => (tle ? passes(tle, place, night.steps[0]!.t, night.steps.at(-1)!.t) : []), [tle, place, night.steps]);
   const station = tonight.filter((p) => p.to.t > Date.now()), pass = station[0] ?? null;
-  const kp = useAurora(), rare = useMemo(() => rareTonight(night, place, kp).filter((r) => r.to > Date.now()), [night, place, kp]);
+  const kp = useAurora(), rare = useMemo(() => {
+    // An eclipse of the sun is in the middle of the day, and takes some getting ready for.
+    const sun = sunEclipse(Date.now(), SUN_DAYS, place);
+    return [...(sun ? [sun] : []), ...rareTonight(night, place, kp).filter((r) => r.to > Date.now())];
+  }, [night, place, kp]);
   const [step, setStep] = useState(() => stepNow(night));
   const [only, setOnly] = useState(false), [aiming, setAiming] = useState(false), [goal, setGoal] = useState<Goal | null>(null);
   const [hints, setHints] = useState<Record<string, number>>({}), [lit, setLit] = useState<{ id: string; at: number } | null>(null);
@@ -115,7 +122,7 @@ function Inside() {
             </div>
           )}
         </SkyPane>
-        <main ref={panel} hidden={only} className={`page overflow-y-auto px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-10 md:px-6.5 md:pt-5 ${onSky ? "max-md:hidden" : ""}`}>
+        <main ref={panel} hidden={only} className={`page overflow-y-auto px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-18 md:px-6.5 md:pt-5 ${onSky ? "max-md:hidden" : ""}`}>
           <nav className="mb-4 hidden gap-5 border-b border-border md:flex">{Tabs}</nav>
           <div className="mx-auto max-w-xl">
             {!read && <RedChip className="float-right ml-3" />}

@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2027-01-01 · decision · Stjärnklart: a screen each, in the suite's Skymning, and eclipses of the sun ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: how hard things are depends on the lamps, one's own position, and the space station ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: learning the sky by finding it ([log/2027-01.md](log/2027-01.md))
 - 2026-12-31 · note · Hundöra: the menu hung mid-screen after a reading was saved ([log/2026-12.md](log/2026-12.md))
@@ -11,7 +12,6 @@
 - 2026-12-31 · decision · Spel: party games by code, with Premiär first ([log/2026-12.md](log/2026-12.md))
 - 2026-12-30 · decision · Recept: courses on a day with several dishes ([log/2026-12.md](log/2026-12.md))
 - 2026-12-30 · decision · Recept: swipe a dish off the menu, and an emptied week is offered again ([log/2026-12.md](log/2026-12.md))
-- 2026-12-30 · decision · Hundöra: "Remind me" on the clock, the only notification ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

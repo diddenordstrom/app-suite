@@ -1,4 +1,4 @@
-/** Three stars joined over a hill, one of them lit. Keep in step with public/icon.svg. */
+/** Three stars joined over a hill, one of them lit. Keep in step with public/stjarnklart-icon.svg. */
 export function Logo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" fill="none" className={className} aria-hidden="true">

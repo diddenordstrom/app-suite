@@ -1,12 +1,12 @@
 import type { Push, PushLang, PushMessage } from "@homelab/server-kit";
 import { cloudMap } from "../shared/api";
-import { at, createNight, local, type Night, nightOf, SPELL_MS, type Spell, suggest, type Suggestion } from "../shared/night";
+import { addDays, at, createNight, local, type Night, nightOf, SPELL_MS, type Spell, suggest, type Suggestion } from "../shared/night";
 import { placeOf } from "../shared/places";
 import { textOf } from "../shared/texts";
 import type { GetClouds } from "./clouds";
 import { passes, within, type Pass } from "../shared/station";
 import type { GetStation } from "./station";
-import { type Rare, rareTonight, seenThrough, wantsDark } from "../shared/rare";
+import { type Rare, rareTonight, seenThrough, sunEclipse, wantsDark } from "../shared/rare";
 import type { GetAurora } from "./aurora";
 import { faintest, lightIndex } from "../shared/light";
 import type { GetLight } from "./light";
@@ -17,9 +17,11 @@ const AHEAD_MS = 45 * 60_000;
 
 const TEXT = {
   sv: { all: "Stjärnklart i kväll", gap: "Nu spricker molnen upp", span: "Klart från {from} till {to}.", best: "{name} är bäst kl {at} och inte tänd än.", station: "Rymdstationen glider förbi kl {at}.",
+    sol: "Solförmörkelse i morgon", solBody: "Från {from} till {to}, mest kring {at}. Leta fram riktiga solglasögon för förmörkelser redan i kväll.",
     aur: "Norrsken i natt?", ecl: "Månen blir röd i natt", bite: "Månförmörkelse i natt", met: "{shower} i natt", quadrantids: "Kvadrantiderna", perseids: "Perseiderna", geminids: "Geminiderna",
     rare: "Sällsynt, och klart från {from} till {to}. Bäst kring {at}.", darker: "Åk gärna till en mörkare plats." },
   en: { all: "Clear skies tonight", gap: "The clouds are about to part", span: "Clear from {from} to {to}.", best: "{name} is best at {at} and not lit yet.", station: "The space station glides past at {at}.",
+    sol: "Solar eclipse tomorrow", solBody: "From {from} to {to}, most of it around {at}. Find your eclipse glasses tonight.",
     aur: "Northern lights tonight?", ecl: "The moon turns red tonight", bite: "Lunar eclipse tonight", met: "The {shower} tonight", quadrantids: "Quadrantids", perseids: "Perseids", geminids: "Geminids",
     rare: "Rare, and clear from {from} to {to}. Best around {at}.", darker: "Go somewhere darker if you can." },
 } as const;
@@ -38,7 +40,13 @@ export function rareText(r: Rare, clear: Spell, index: number | null, lang: Push
   return { title, body: `${t.rare.replace("{from}", clock(clear.from)).replace("{to}", clock(clear.to)).replace("{at}", clock(best))}${wantsDark(r, index) ? ` ${t.darker}` : ""}`, url: `/?sak=${r.item}`, tag: "stjarnklart-rare" };
 }
 /** An eclipse is short; the others need time for the eyes and for luck. */
-const ENOUGH_MS = { ecl: 20 * 60_000, aur: SPELL_MS, met: SPELL_MS };
+const ENOUGH_MS = { ecl: 20 * 60_000, aur: SPELL_MS, met: SPELL_MS, sol: 0 };
+/** The evening before, whatever the clouds look like: the glasses take time to find, and clouds can have holes by day. */
+const EVE = "18:00";
+export function sunText(r: Rare, lang: PushLang): PushMessage {
+  const t = TEXT[lang];
+  return { title: t.sol, body: t.solBody.replace("{from}", clock(r.from)).replace("{to}", clock(r.to)).replace("{at}", clock(r.best)), url: "/?sak=sol", tag: "stjarnklart-rare" };
+}
 /**
  * Something that is only tonight, told a while before it can be seen, or at the latest hour the person wants to be told
  * if it comes after that: whether to stay up for it is for them to say. It counts although it has been found before.
@@ -78,6 +86,10 @@ export function createNotice(store: Store, clouds: GetClouds, station: GetStatio
     for (const userId of push.subscribedUsers()) {
       const p = store.prefs(userId), place = placeOf(p.place), date = nightOf(t), told = store.toldOn(userId);
       if (!place || told === `${date}!`) continue;
+      if (time >= EVE) {
+        const sun = sunEclipse(at(addDays(date, 1), "00:00"), 1, place);
+        if (sun) { store.setTold(userId, `${date}!`); await push.sendTo(userId, (lang) => sunText(sun, lang)); continue; }
+      }
       const night = createNight(date, place, cloudMap(await clouds(place)));
       const ratio = await light(place), rare = rareNow(rareTonight(night, place, await aurora()), night, t, p.latest);
       if (rare) {

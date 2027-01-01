@@ -1,7 +1,7 @@
-import { altAz, moonFrom } from "./ephemeris";
+import { altAz, bodies, ground, moonFrom } from "./ephemeris";
 import { at, addDays, type Night, type Spell } from "./night";
 import type { Place } from "./places";
-import { apart, norm, sum } from "./vec";
+import { apart, D, norm, sum } from "./vec";
 
 /*
  * What is up tonight and not most nights. Jupiter can wait until tomorrow and these can't, so they go before
@@ -10,9 +10,10 @@ import { apart, norm, sum } from "./vec";
 export type Shower = "quadrantids" | "perseids" | "geminids";
 export interface Rare {
   /** The thing in items.ts that it lights. */
-  item: "met" | "ecl" | "aur";
+  item: "met" | "ecl" | "aur" | "sol";
   from: number; to: number; /** When it is at its best. */ best: number;
   shower?: Shower; /** An eclipse that turns the whole moon red, and not only takes a bite of it. */ total?: boolean; kp?: number;
+  /** How much of the sun's width the moon covers, 0 to 1. */ part?: number;
 }
 /** Hour by hour or so, how disturbed the earth's magnetic field is expected to be: 0 to 9. */
 export type Kp = readonly (readonly [number, number])[];
@@ -60,6 +61,30 @@ export function rareTonight(night: Night, place: Place, kp: Kp = []): Rare[] {
   return out;
 }
 
+/** Degrees from the sun's middle to its edge, and the moon's size in earth radii. */
+const SUN = 0.2666, MOON = 0.2725;
+const MINUTE = 60_000;
+/** A bite smaller than this nobody would notice. */
+const LEAST = 0.05;
+/** The next eclipse of the sun to be seen from a place, if there is one within so many days. Right to a few minutes, and a few hundredths of the sun. */
+export function sunEclipse(from: number, days: number, place: Pick<Place, "lat" | "lon">): Rare | null {
+  let out: Rare | null = null;
+  const step = 5 * MINUTE;
+  for (let t = Math.ceil(from / step) * step; t < from + days * 864e5; t += step) {
+    const b = bodies(t);
+    // Far from each other, and an hour brings them half a degree nearer at most.
+    if (apart(b.sun, norm(b.moon)) > 2.5) { if (out) return out; t += 30 * MINUTE; continue; }
+    const g = ground(t, place), far = Math.hypot(...sum([b.moon, 1], [g.Z, -1])), moon = Math.asin(MOON / far) / D;
+    const part = altAz(b.sun, g)[0] > 1 ? (SUN + moon - apart(b.sun, moonFrom(b, g))) / (2 * SUN) : 0;
+    if (part >= LEAST) {
+      out ??= { item: "sol", from: t, to: t, best: t, part: 0 };
+      out.to = t;
+      if (part > out.part!) { out.part = part; out.best = t; }
+    } else if (out) return out;
+  }
+  return out;
+}
+
 /** When it is both going on and clear. Null when the clouds are in the way all along; the whole of it when they are unknown. */
 export function seenThrough(r: Rare, night: Night): Spell | null {
   if (!night.known) return { from: r.from, to: r.to };
@@ -69,4 +94,4 @@ export function seenThrough(r: Rare, night: Night): Spell | null {
 /** The moon drowns the faint ones. */
 export const moonlit = (night: Night) => { const s = night.steps[20]!; return s.bodies.moonLit > 0.6; };
 /** From here on out it pays to leave the lamps behind for northern lights and shooting stars. An eclipse is seen from a city square. */
-export const wantsDark = (r: Rare, index: number | null) => r.item !== "ecl" && index !== null && index >= 4;
+export const wantsDark = (r: Rare, index: number | null) => r.item !== "ecl" && r.item !== "sol" && index !== null && index >= 4;

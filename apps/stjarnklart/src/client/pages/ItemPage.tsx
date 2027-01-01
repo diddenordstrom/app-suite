@@ -3,6 +3,7 @@ import { type Find, MAX_NOTE, MAX_PLACE } from "@/shared/api";
 import type { Item } from "@/shared/items";
 import { bestTonight, comesBack, local, type Night, suggest } from "@/shared/night";
 import type { Place } from "@/shared/places";
+import { sunEclipse } from "@/shared/rare";
 import { passes, returns, type Tle } from "@/shared/station";
 import { Pick, TextButton } from "../components/bits";
 import { Calendar } from "../components/Calendar";
@@ -31,6 +32,12 @@ function Passes({ tle, place }: { tle: Tle | null; place: Place }) {
       <ul>{next.map((p) => <li key={p.from.t} className="border-b border-border py-2.5"><span className="text-sm text-muted-foreground">{dayName(local(p.from.t).date)}</span><PassLine p={p} /></li>)}</ul>
     </section>
   );
+}
+
+/** The next eclipse of the sun, a year ahead: it is not every year that there is one. */
+function NextSun({ place }: { place: Place }) {
+  const next = useMemo(() => sunEclipse(Date.now(), 366, place), [place]);
+  return <p className="my-3 font-semibold">{next ? t("sun.next", { day: longDate(local(next.best).date), at: clock(next.best), n: Math.round(next.part! * 10) * 10 }) : t("sun.none")}</p>;
 }
 
 function FindForm({ x, find, onDone }: { x: Item; find: Find | undefined; onDone: () => void }) {
@@ -68,6 +75,7 @@ export function ItemPage({ x, night, place, finds, found, hint, onHint, fresh, t
         </dl>
       ) : !moment && <p className="my-3"><b className="font-semibold">{t("item.not")}</b> {back && t(back.evening ? "item.nextEvening" : "item.nextMorning", { month: monthName(back.year, back.month, night.date) })}</p>}
       {(find || moment || x.kind === "planet") && <p className="my-2">{words.how}</p>}
+      {x.id === "sol" && <NextSun place={place} />}
       {x.id === "ISS" && <Passes tle={tle} place={place} />}
       {find && (
         <>

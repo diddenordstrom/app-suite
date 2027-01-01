@@ -18,7 +18,6 @@
     "check": "npm run typecheck && npm test"
   },
   "dependencies": {
-    "@fontsource/young-serif": "^6.0.2",
     "@homelab/i18n": "*",
     "@homelab/server-kit": "*",
     "@homelab/ui": "*",

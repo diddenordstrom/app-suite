@@ -74,6 +74,7 @@ export const ITEMS: Item[] = [
   { id: "nlc", kind: "moment", level: 3 },
   { id: "ear", kind: "moment", level: 1 },
   { id: "ecl", kind: "moment", level: 3 },
+  { id: "sol", kind: "moment", level: 3 },
 ];
 const BY = new Map(ITEMS.map((x) => [x.id, x]));
 export const itemOf = (id: unknown): Item | undefined => (typeof id === "string" ? BY.get(id) : undefined);

@@ -4,7 +4,7 @@
 
 html, body, #root { height: 100%; }
 body { overflow: hidden; }
-h1, h2 { font-family: var(--font-display); font-weight: 400; line-height: 1.1; text-wrap: balance; }
+h1, h2 { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.015em; line-height: 1.1; text-wrap: balance; }
 ::placeholder { color: var(--muted-foreground); }
 
 @layer components {
@@ -17,16 +17,9 @@ h1, h2 { font-family: var(--font-display); font-weight: 400; line-height: 1.1; t
 }
 
 @layer components {
-  .tabbar { background: var(--background); border-top: 1px solid var(--border); padding-bottom: max(0.25rem, env(safe-area-inset-bottom)); }
-  /* Late dusk: the light lies low behind the forest, and the words stay up where it is dark. */
-  [data-dusk="late"] { --low: #2a2450; --lowest: #6b416f; }
-  [data-dusk="suite"] { --low: #241d38; --lowest: #544382; }
-  [data-dusk]:is([data-dusk="late"], [data-dusk="suite"]):not([data-look="red"]) {
-    & .page { background: linear-gradient(var(--sky-1), var(--background) 55%, var(--low) 80%, var(--lowest) 100%); }
-    & .tabbar { background: var(--hill-near); border: 0; }
-    & .tabbar:not(.on-sky)::before { content: ""; position: absolute; inset: auto 0 100%; height: 34px; pointer-events: none; background: var(--hill-near); mask: var(--forest) center bottom / 390px 34px repeat-x; }
-    & .page { padding-bottom: 4.5rem; }
-  }
+  /* On a phone the page is the sky: dark where the words are, the last light low down, and the forest at the thumb. */
+  .page { background: linear-gradient(var(--sky-1), var(--background) 55%, var(--low) 80%, var(--lowest) 100%); }
+  .tabbar { background: var(--hill-near); padding-bottom: max(0.25rem, env(safe-area-inset-bottom)); }
+  .tabbar:not(.on-sky)::before { content: ""; position: absolute; inset: auto 0 100%; height: 34px; pointer-events: none; background: var(--hill-near); mask: var(--forest) center bottom / 390px 34px repeat-x; }
   :root { --forest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 34'%3E%3Cpath d='M0 34V25Q60 16 130 24T270 22T390 25V34zM12 26l9-22 9 22zM34 24l6-15 6 15zM78 23l8-19 8 19zM98 24l5-12 5 12zM150 27l7-17 7 17zM214 26l9-23 9 23zM236 24l6-14 6 14zM292 24l8-20 8 20zM314 25l5-12 5 12zM352 27l9-21 9 21z'/%3E%3C/svg%3E"); }
 }
-[data-dusk="suite"] :is(h1, h2) { font-weight: 500; letter-spacing: -0.015em; }
