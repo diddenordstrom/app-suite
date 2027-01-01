@@ -22,6 +22,11 @@ function setup() {
     const { code, key: host } = (await call("POST", "", null, { mode })).body;
     const keys: string[] = [];
     for (const name of names) keys.push((await call("POST", `/${code}/players`, null, { name })).body.key);
+    // Two films from the same year may lie either way, so there would be no wrong place to put the second: one of each year.
+    change(code, (g) => {
+      const years = new Set(g.players.flatMap((p) => p.timeline).map((id) => film(id).year));
+      g.deck = g.deck.filter((id) => { const { year } = film(id), fresh = !years.has(year); years.add(year); return fresh; });
+    });
     const act = (key: string | null, what: string, body: object = {}) => call("POST", `/${code}/${what}`, key, body);
     const see = async (key: string | null) => (await call("GET", `/${code}`, key)).body;
     /** A place that is right, or one that is wrong, for whoever has the key. */
