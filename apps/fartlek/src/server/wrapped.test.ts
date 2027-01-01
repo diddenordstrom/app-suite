@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Hono } from "hono";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDemo } from "@homelab/server-kit";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
@@ -12,7 +12,9 @@ import { parseYear } from "./wrapped";
 import { ASSUMED_KG, type WrappedResponse } from "../shared/wrapped";
 
 const dirs: string[] = [];
-afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
+// Wrapped is the year so far, which is empty in the first days of January.
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-15T10:00:00Z")); });
+afterEach(() => { vi.useRealTimers(); for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
 
 async function demoApp() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fartlek-wrapped-"));

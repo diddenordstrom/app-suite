@@ -1,0 +1,11 @@
+services:
+  app:
+    image: ghcr.io/diddenordstrom/hundora:latest  # built from the app-suite monorepo
+    container_name: hundora
+    restart: unless-stopped
+    env_file: .env
+    volumes: ["./data:/data"]
+    networks: [proxy]
+networks:
+  proxy:
+    external: true

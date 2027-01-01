@@ -1,0 +1,10 @@
+services:
+  app:
+    image: ghcr.io/diddenordstrom/spel:latest  # built from the app-suite monorepo
+    container_name: spel
+    restart: unless-stopped
+    volumes: ["./data:/data"]
+    networks: [proxy]
+networks:
+  proxy:
+    external: true

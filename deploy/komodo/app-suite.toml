@@ -66,6 +66,25 @@ PIL_SESSION_SECRET=[[PIL_SESSION_SECRET]]
 NOTIS_OIDC_CLIENT_ID=[[NOTIS_OIDC_CLIENT_ID]]
 NOTIS_OIDC_CLIENT_SECRET=[[NOTIS_OIDC_CLIENT_SECRET]]
 NOTIS_SESSION_SECRET=[[NOTIS_SESSION_SECRET]]
+
+HUNDORA_OIDC_CLIENT_ID=[[HUNDORA_OIDC_CLIENT_ID]]
+HUNDORA_OIDC_CLIENT_SECRET=[[HUNDORA_OIDC_CLIENT_SECRET]]
+HUNDORA_SESSION_SECRET=[[HUNDORA_SESSION_SECRET]]
+
+STJARNKLART_OIDC_CLIENT_ID=[[STJARNKLART_OIDC_CLIENT_ID]]
+STJARNKLART_OIDC_CLIENT_SECRET=[[STJARNKLART_OIDC_CLIENT_SECRET]]
+STJARNKLART_SESSION_SECRET=[[STJARNKLART_SESSION_SECRET]]
+
+RECEPT_OIDC_CLIENT_ID=[[RECEPT_OIDC_CLIENT_ID]]
+RECEPT_OIDC_CLIENT_SECRET=[[RECEPT_OIDC_CLIENT_SECRET]]
+RECEPT_SESSION_SECRET=[[RECEPT_SESSION_SECRET]]
+# Shared by Recept and Kvitt, so the week's shopping can go from one to the other.
+RECEPT_KVITT_KEY=[[RECEPT_KVITT_KEY]]
+# What ICA's own app registers itself with; not ours to publish. See docs/decisions/recept.md.
+RECEPT_ICA_APP_SECRET=[[RECEPT_ICA_APP_SECRET]]
+
+# Where Röse's "Bjud på en kaffe" goes, an https address. Public, so it can stand here; empty hides the button.
+ROSE_COFFEE_URL=
 """
 
 # Images built by Komodo on marvin instead of GitHub Actions: run the procedure "release" (or point a
@@ -176,6 +195,78 @@ image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
 webhook_enabled = false # only the release procedure builds
 
 [[build]]
+name = "recept"
+description = "ghcr.io/diddenordstrom/recept, built from the root Dockerfile"
+[build.config]
+builder = "marvin"
+git_account = "diddenordstrom"
+repo = "diddenordstrom/app-suite"
+branch = "main"
+build_args = "APP=recept"
+image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
+webhook_enabled = false # only the release procedure builds
+
+[[build]]
+name = "rose"
+description = "ghcr.io/diddenordstrom/rose, built from the root Dockerfile"
+[build.config]
+builder = "marvin"
+git_account = "diddenordstrom"
+repo = "diddenordstrom/app-suite"
+branch = "main"
+build_args = "APP=rose"
+image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
+webhook_enabled = false # only the release procedure builds
+
+[[build]]
+name = "klapp"
+description = "ghcr.io/diddenordstrom/klapp, built from the root Dockerfile"
+[build.config]
+builder = "marvin"
+git_account = "diddenordstrom"
+repo = "diddenordstrom/app-suite"
+branch = "main"
+build_args = "APP=klapp"
+image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
+webhook_enabled = false # only the release procedure builds
+
+[[build]]
+name = "hundora"
+description = "ghcr.io/diddenordstrom/hundora, built from the root Dockerfile"
+[build.config]
+builder = "marvin"
+git_account = "diddenordstrom"
+repo = "diddenordstrom/app-suite"
+branch = "main"
+build_args = "APP=hundora"
+image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
+webhook_enabled = false # only the release procedure builds
+
+[[build]]
+name = "spel"
+description = "ghcr.io/diddenordstrom/spel, built from the root Dockerfile"
+[build.config]
+builder = "marvin"
+git_account = "diddenordstrom"
+repo = "diddenordstrom/app-suite"
+branch = "main"
+build_args = "APP=spel"
+image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
+webhook_enabled = false # only the release procedure builds
+
+[[build]]
+name = "stjarnklart"
+description = "ghcr.io/diddenordstrom/stjarnklart, built from the root Dockerfile"
+[build.config]
+builder = "marvin"
+git_account = "diddenordstrom"
+repo = "diddenordstrom/app-suite"
+branch = "main"
+build_args = "APP=stjarnklart"
+image_registry = [{ domain = "ghcr.io", account = "diddenordstrom" }]
+webhook_enabled = false # only the release procedure builds
+
+[[build]]
 name = "transcribe"
 description = "ghcr.io/diddenordstrom/transcribe, Notis' speech to text, built from services/transcribe"
 [build.config]
@@ -222,6 +313,30 @@ executions = [{ execution.type = "RunBuild", execution.params.build = "pil", ena
 [[procedure.config.stage]]
 name = "Build notis"
 executions = [{ execution.type = "RunBuild", execution.params.build = "notis", enabled = true }]
+
+[[procedure.config.stage]]
+name = "Build recept"
+executions = [{ execution.type = "RunBuild", execution.params.build = "recept", enabled = true }]
+
+[[procedure.config.stage]]
+name = "Build rose"
+executions = [{ execution.type = "RunBuild", execution.params.build = "rose", enabled = true }]
+
+[[procedure.config.stage]]
+name = "Build klapp"
+executions = [{ execution.type = "RunBuild", execution.params.build = "klapp", enabled = true }]
+
+[[procedure.config.stage]]
+name = "Build hundora"
+executions = [{ execution.type = "RunBuild", execution.params.build = "hundora", enabled = true }]
+
+[[procedure.config.stage]]
+name = "Build spel"
+executions = [{ execution.type = "RunBuild", execution.params.build = "spel", enabled = true }]
+
+[[procedure.config.stage]]
+name = "Build stjarnklart"
+executions = [{ execution.type = "RunBuild", execution.params.build = "stjarnklart", enabled = true }]
 
 [[procedure.config.stage]]
 name = "Build transcribe"

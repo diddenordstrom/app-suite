@@ -14,6 +14,7 @@ import { listRoutes } from "./routes/lists";
 import { tripRoutes } from "./routes/trips";
 import { moneyRoutes } from "./routes/money";
 import { eventRoutes } from "./routes/events";
+import { receptRoutes } from "./routes/recept";
 
 export function createApp(db: Db, config: Config, bus = new EventBus()) {
   const app = new Hono();
@@ -30,6 +31,9 @@ export function createApp(db: Db, config: Config, bus = new EventBus()) {
   api.get("/health", (c) => c.json({ ok: true }));
   const auth = createAuth(db, config, { users, sessions });
   api.route("/auth", auth.routes());
+
+  // Another server with a key, not a viewer with a cookie.
+  api.route("/recept", receptRoutes(db, bus, config.receptKey));
 
   api.use("*", viewerMiddleware(db, config, auth));
   api.route("/", accountRoutes(db, config, bus));

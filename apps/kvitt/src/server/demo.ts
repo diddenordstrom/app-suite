@@ -89,6 +89,6 @@ export function openDemo(file: string, fresh: boolean, config: Config): DemoInst
     // Seeding writes a few MB of WAL; fold it into the file so an open demo stays small on disk.
     db.$client.pragma("wal_checkpoint(TRUNCATE)");
   }
-  const app = createApp(db, { ...config, authMode: "demo" });
+  const app = createApp(db, { ...config, authMode: "demo", receptKey: "" });
   return { fetch: app.fetch, close: () => db.$client.close() };
 }

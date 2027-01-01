@@ -3,6 +3,9 @@ import type { Db } from "../db";
 import * as t from "../db/schema";
 import { awayAtFor } from "../raceplan";
 import { PAUSE, injuryWay, offerArea, pauseDay, pauseOn } from "../../shared/pause";
+import { FLOOR, floorDone, floorOf, usualMinutes } from "../../shared/floor";
+import { PAUSE_REASONS } from "../../shared/pause";
+import { backView } from "../back";
 import { injuryStop, RACE_PHASE } from "../../shared/racephase";
 
 /** The days the injury offer shows pain for, today included. */
@@ -197,7 +200,14 @@ export function overviewRoutes(db: Db) {
         return { date, level: on.length ? Math.max(...on.map((x) => x.level)) : null };
       }),
     } : null;
+    // The floor (shared/floor.ts): the least that keeps fitness, from what is usual before the pause, or before today for a new one.
+    const floorFrom = pauseNow?.from ?? ctx.today;
+    const floorActs = repo.listActivities(db, ctx.userId, { from: addDays(floorFrom, -7 * FLOOR.weeks) });
+    const usual = usualMinutes(floorActs, floorFrom);
+    const floorNow = pauseNow && floorOf(pauseNow.reason, usual);
+    const back = pauseNow ? null : backView(ctx);
     const pause = pauseNow && {
+      floor: { ...floorNow!, done: floorDone(floorNow!, floorActs, pauseNow.from, ctx.today) },
       id: pauseNow.id!, reason: pauseNow.reason, from: pauseNow.from, to: pauseNow.to, day: pauseDay(pauseNow.from, ctx.today),
       area: injuryArea, way: injuryArea ? injuryWay(painLog, injuryArea, pauseNow.from, ctx.today) : null,
       before: { sessions: before.length, km: r1(before.reduce((a, x) => a + (x.activity!.isRun ? x.activity!.distanceM / 1000 : 0), 0)) },
@@ -209,6 +219,9 @@ export function overviewRoutes(db: Db) {
     return c.json({
       today: ctx.today,
       pause,
+      // What each reason's floor would be, for the pause sheet's proposal.
+      floors: Object.fromEntries(PAUSE_REASONS.map((x) => [x, floorOf(x, usual)])),
+      back,
       injuryOffer,
       hasData: repo.countActivities(db, ctx.userId) > 0,
       week: withSportWeek(ctx, week), tri: triHome(ctx, week, monthWeeks, lastRunA), ringGoal, ringGoalSource: week.targetKm ? "plan" : ringGoal ? "average" : null,
@@ -228,8 +241,8 @@ export function overviewRoutes(db: Db) {
         easyPace: stepRefs(ctx, ctx.today).easyPace, thresholdPace: current?.paceSecPerKm ?? null, units: ctx.settings.units, repsByKm: ctx.settings.repsByKm,
         weekStart: ctx.settings.weekStart,
       }),
-      // Spice the week's easy long run (docs/decisions/fartlek-phased-road.md, step 6): an offer, never a change.
-      spice: pauseNow ? null : spiceOffer(ctx, week, lighterNow),
+      // Spice the week's easy long run (docs/decisions/fartlek-phased-road.md, step 6): an offer, never a change. Not in an eased week back.
+      spice: pauseNow || back?.state === "eased" ? null : spiceOffer(ctx, week, lighterNow),
       feel: checkins.find((x) => x.date === ctx.today)?.feel ?? null,
       // What today's check-in already holds, to prefill its sheet: the soreness word and the pain from the check-in.
       checkin: {

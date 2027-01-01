@@ -1,0 +1,1 @@
+ALTER TABLE `readings` ADD `note` text;

@@ -1,0 +1,12 @@
+services:
+  app:
+    image: ghcr.io/diddenordstrom/recept:latest  # built from the app-suite monorepo
+    container_name: recept
+    restart: unless-stopped
+    env_file: .env
+    volumes: ["./data:/data"]
+    networks: [proxy]
+networks:
+  proxy:
+    external: true
+# Recipes, pictures and weeks live in SQLite (/data/app.db).

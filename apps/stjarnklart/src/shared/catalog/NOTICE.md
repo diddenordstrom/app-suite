@@ -1,0 +1,12 @@
+# Where the data comes from
+
+- `sky.json` and `named.json` are taken from the [HYG database](https://github.com/astronexus/HYG-Database) by David Nash, v4.1, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `named.json` is the directions of some stars with names. `sky.json` is the stars brighter than magnitude 6.5 that are ever up in Sweden: direction, magnitude and colour index, with what in the app lights each, and the name, constellation and distance (light years) of the named ones. These two files are under the same licence, not the repo's.
+- `lines.json` (constellation lines, right ascension and declination in degrees) is taken from [d3-celestial](https://github.com/ofrohn/d3-celestial), with this notice:
+
+> Copyright (c) 2015, Olaf Frohn. All rights reserved.
+>
+> Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met: 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer. 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution. 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+>
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+`src/server/land.json` (where there is land, in squares of 0.05 degrees from 54 to 72 north and 4 to 32 east, as runs of water and land from the west, a row at a time from the south) is made from the 1:10m land, islands and lakes of [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain.

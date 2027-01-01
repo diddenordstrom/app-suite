@@ -509,8 +509,9 @@ export function blockPlanRoutes(db: Db) {
     const lighterLast = /backoff/i.test(targets.get(addDays(block.startWeek, (block.weeks - 1) * 7))?.note ?? "") || (block.weeks >= 3 && !targets.size);
     const allTargets = Array.from({ length: block.weeks }, (_, i) => targetOf(addDays(block.startWeek, i * 7)) ?? 0);
     const goal = block.goalKm ?? (allTargets.some((x) => x > 0) ? r1(allTargets.reduce((a, b2) => a + b2, 0)) : null);
-    // A week skipped for sickness or injury is never caught up: the rest keeps its own plan.
-    const sick = repo.listWorkouts(ctx.db, ctx.userId, block.startWeek, addDays(first, -1)).some((w) => w.skipReason === "sick" || w.skipReason === "injury");
+    // A week skipped for sickness, injury or a pause for no energy is never caught up: the rest keeps its own plan.
+    const sick = repo.listWorkouts(ctx.db, ctx.userId, block.startWeek, addDays(first, -1)).some((w) => w.skipReason === "sick" || w.skipReason === "injury")
+      || repo.listAway(ctx.db, ctx.userId).some((p) => p.reason === "tired" && p.from < first && p.to >= block.startWeek);
     const before = Array.from({ length: weeksLeft }, (_, i) => {
       const ws = addDays(first, i * 7);
       const planned = plannedIn(ctx, ws, addDays(ws, 6)).filter((w) => w.type !== "cross" && w.type !== "rest").reduce((s, w) => s + (w.distanceKm ?? 0), 0);

@@ -1,0 +1,33 @@
+/*
+ * Röse: paper, sand and plum, the colours of its first paint. What can be pressed looks like dried paint: a little uneven,
+ * never a perfect shape. Text pairs are AA (4.5:1) in both modes. A print is always on light paper.
+ */
+@import "@homelab/ui/skymning.css";
+
+:root {
+  --background: light-dark(#fbf9f5, #1a1718);
+  --foreground: light-dark(#2f272a, #f1ebe4);
+  --card: light-dark(#fdfcf9, #252021);
+  --muted: light-dark(#efe8e0, #342d2e);
+  --muted-foreground: light-dark(#665a5c, #bfb2ae);
+  --border: light-dark(#ddd2c8, #463d3e);
+  --control: light-dark(#fdfcf9, #252021);
+  --primary: light-dark(#5a484c, #cdb8ab);
+  --primary-foreground: light-dark(#fdfaf6, #241d1f);
+  --signature: light-dark(#8a3f2c, #e6a08c);
+  --signature-soft: light-dark(#f3e2da, #46302a);
+  --signature-foreground: light-dark(#7a3626, #f0b9a8);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --ring: light-dark(#8a3f2c, #e6a08c);
+  --paper-glow: none;
+  --paper-grain: 0;
+  --shadow-card: none;
+  --card-edge: var(--border);
+  --radius: 16px;
+
+  --wall: light-dark(#e6ddd4, #2b2526);
+  --edge: light-dark(#8b7c7a, #8b7f7c);
+  --trail: light-dark(#a1452f, #ec9a84);
+  --shade: light-dark(rgb(58 40 36 / 0.13), rgb(0 0 0 / 0.38));
+}

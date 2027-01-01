@@ -3,7 +3,7 @@ title: Fartlek over MCP, so Claude can read the training data
 summary: Why Fartlek has its own small OAuth server and a read-only MCP endpoint instead of handing Claude Pocket ID tokens or an API key, what it exposes, and how to connect and revoke
 type: decision
 status: accepted
-updated: 2026-12-07
+updated: 2026-12-26
 ---
 
 # Fartlek over MCP, so Claude can read the training data
@@ -26,6 +26,7 @@ What stays out of the repo: a runner's goals, injuries and preferences. Those go
 
 1. Claude registers itself (dynamic client registration, public client, PKCE with S256 only).
 2. `/oauth/authorize` sends a signed-out user through `/api/auth/login` (Pocket ID) and back, then shows an Allow page naming the client.
+   The page's `form-action` has to allow the client's address as well as its own: Chrome checks the redirect after the form against it, and with only `'self'` nothing happens on Allow (found 2026-12-26).
 3. Claude exchanges the code for an access token (1 h) and a refresh token (90 days, rotated on use). Tokens are stored as SHA-256 hashes.
 4. `GET /api/mcp/connections` lists the clients a user has connected and `DELETE /api/mcp/connections/:clientId` ends one. There is no screen for this yet.
 
