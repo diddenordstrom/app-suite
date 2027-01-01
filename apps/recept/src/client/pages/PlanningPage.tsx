@@ -18,6 +18,8 @@ import { cn, ErrorText } from "../ui";
 
 /** Kept on the phone, so that half a plan is still there after the door has rung. */
 const DRAFT = "recept:plan";
+/** How many dishes a week the last time. */
+const PER = "recept:ratter";
 interface Draft { made: string; start: string; weeks: number; perWeek: number; themes: (string | undefined)[]; dishes: Record<string, number>; said: number; no: number[] }
 /** A kitchen with fewer dishes than this is no theme for a week. */
 const ENOUGH = 2;
@@ -34,7 +36,9 @@ export function PlanningPage({ state }: { state: State }) {
       const days = [...Object.keys(d.dishes), ...state.meals.map((m) => m.date)];
       await act(planWeeks(d.start, d.weeks, Object.entries(d.dishes).map(([date, recipeId]) => ({ date, recipeId, servings: servingsFor(date, state.prefs, days) }))));
       drop(DRAFT);
-      navigate(`/planera/resten?v=${d.start}&antal=${d.weeks}`, { replace: true });
+      // With something on every day there is no rest to fill in.
+      const has = [...days, ...state.notes.map((n) => n.date)], open = Array.from({ length: d.weeks * 7 }, (_, n) => addDays(d.start, n)).some((x) => x >= today() && !has.includes(x));
+      navigate(open ? `/planera/resten?v=${d.start}&antal=${d.weeks}` : `/veckan?v=${d.start}`, { replace: true });
     } catch (e) { setError(problem(e)); setBusy(false); }
   };
   if (!draft) return <Setup state={state} onGo={(d) => (Object.keys(d.dishes).length ? set(d) : void finish(d))} error={error} busy={busy} />;
@@ -45,7 +49,7 @@ function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) =>
   const now = today();
   const [params] = useSearchParams(), asked = params.get("v");
   const [start, setStart] = useState(() => (isDay(asked) && mondayOf(asked) >= mondayOf(now) ? mondayOf(asked) : nextStart(plannedWeeks(state), now)));
-  const [perWeek, setPerWeek] = useState(4);
+  const [perWeek, setPerWeek] = useState<number>(() => PER_WEEK.find((n) => n === load<number>(PER)) ?? 4);
   const [weeks, setWeeks] = useState(state.prefs.weeks), each = Array.from({ length: weeks }, (_, w) => w);
   const [themes, setThemes] = useState<(string | undefined)[]>(() => Array.from({ length: MAX_WEEKS }, () => undefined));
   const tags = countTags(state.recipes.filter((r) => !r.excluded)).filter((x) => x.count >= ENOUGH && isTheme(x.tag)).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).map((x) => x.tag);
@@ -56,6 +60,7 @@ function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) =>
   const go = () => {
     const days = plan.flat().filter((d) => d >= now && !taken.includes(d));
     // As many the next time.
+    save(PER, perWeek);
     if (weeks !== state.prefs.weeks) act(savePrefs({ people: state.prefs.people, lunches: state.prefs.lunches, weeks })).catch(() => {});
     onGo({ made: now, start, weeks, perWeek, themes, said: 0, no: [], dishes: planFor(state.recipes, state.meals, now, days, start, themes, state.prefs) });
   };
@@ -74,7 +79,7 @@ function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) =>
       <div role="group" aria-label={t("plan.weeks")} className={cn(tray, "mt-3 mb-6")}>{Array.from({ length: MAX_WEEKS }, (_, i) => i + 1).map((n) => <button key={n} type="button" aria-pressed={weeks === n} className={cn(trayPiece(weeks === n), "text-lg")} onClick={() => setWeeks(n)}>{n}</button>)}</div>
       <Heading>{t("plan.howMany")}</Heading>
       <div role="group" aria-label={t("plan.howMany")} className={cn(tray, "mt-3")}>{PER_WEEK.map((n) => <button key={n} type="button" aria-pressed={perWeek === n} className={cn(trayPiece(perWeek === n), "text-lg")} onClick={() => setPerWeek(n)}>{n}</button>)}</div>
-      <p className="mt-2.5 mb-6 text-[0.95rem] text-muted-foreground text-pretty">{free(0).length ? t("plan.open", { days: inWords(free(0).map(weekdayName)) }) : t("plan.full")}{state.prefs.lunches && ` ${t("plan.sunday", { n: sunday })}`}</p>
+      <p className="mt-2.5 mb-6 text-[0.95rem] text-muted-foreground text-pretty">{free(0).length ? t("plan.open", { days: inWords(free(0).map(weekdayName)) }) : t(perWeek === 7 ? "plan.everyDay" : "plan.full")}{state.prefs.lunches && ` ${t("plan.sunday", { n: sunday })}`}</p>
       <Themes many={weeks > 2}>{each.map((w) => (
         <section key={w} className="mb-6">
           <Heading>{t("week.number", { n: weekNumber(addDays(start, w * 7)) })}</Heading>

@@ -5,15 +5,15 @@ import { FIRST_PREFS } from "./staples";
 import { BATCH, DESSERT, EASY, EVERYDAY, FRESH, isSide, QUICK, shownTags, STARTER, WEEKDAY, WEEKEND } from "./tags";
 import { addDays, daysBetween, mondayOf, weekday } from "./week";
 
-/** From Sunday to Thursday: the dinners that become lunch at work the day after. */
-export const PER_WEEK = [3, 4, 5] as const;
+/** Up to five are from Sunday to Thursday: the dinners that become lunch at work the day after. With seven nothing is left to decide. */
+export const PER_WEEK = [3, 4, 5, 7] as const;
 /** Days from Monday in the order they get a dish: with four Wednesday is open, with three Monday too. */
-const ORDER = [6, 3, 1, 0, 2];
+const ORDER = [6, 3, 1, 0, 2], TREATS = [4, 5];
 export const isTreatDay = (day: string): boolean => weekday(day) >= 5;
 
 /** The days of a week, from its Monday, that are to have a dish when it should have `n`. Those that have one already count. */
 export function dishDays(monday: string, n: number, taken: string[]): string[] {
-  const days = ORDER.map((d) => addDays(monday, d));
+  const days = (n > ORDER.length ? [...ORDER, ...TREATS] : ORDER).map((d) => addDays(monday, d));
   const own = days.filter((d) => taken.includes(d));
   return [...own, ...days.filter((d) => !taken.includes(d))].slice(0, Math.max(n, own.length)).sort();
 }

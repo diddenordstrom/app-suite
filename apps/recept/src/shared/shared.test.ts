@@ -263,6 +263,15 @@ describe("weeks and shopping", () => {
     // The last Sunday, with nothing planned after it, is as large as the others.
     expect(meals.at(-1)!.servings).toBe(4 + 2 * (5 - n));
   });
+  it("has every day with seven, and a weekend dish counts only then", () => {
+    const monday = "2027-01-11", friday = "2027-01-15";
+    expect(dishDays(monday, 7, [])).toEqual(Array.from({ length: 7 }, (_, n) => addDays(monday, n)));
+    expect(dishDays(monday, 5, [friday])).not.toContain(friday);
+    const recipes = Array.from({ length: 12 }, (_, n) => recipe(n + 1, `Rätt ${n}`, [], { tags: n < 3 ? ["helg"] : [] }));
+    const plan = planFor(recipes, [], "2027-01-04", dishDays(monday, 7, []), monday, []);
+    expect(new Set(Object.values(plan)).size).toBe(7);
+    expect([plan[friday]!, plan["2027-01-16"]!].every((id) => id <= 3)).toBe(true);
+  });
   it("cooks for two at the weekend, and without lunches always", () => {
     expect([servingsFor("2027-01-08", prefs, []), servingsFor("2027-01-10", { people: 3, lunches: false }, []), servingsFor("2027-01-10", prefs, [])]).toEqual([2, 3, 4]);
   });
