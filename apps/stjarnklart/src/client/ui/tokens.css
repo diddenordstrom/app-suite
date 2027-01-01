@@ -1,5 +1,5 @@
 /*
- * Stjärnklart: the suite's own Skymning, as it is at night, and a sky painted in its plum, lavender and apricot. The app
+ * Stjärnklart: the suite's own Skymning, as it is at night, and a sky that is black, with the stars in the colours they have. The app
  * is used in the dark, so it has no light mode. What it has instead is a red mode (`data-look="red"`, red.ts) for
  * standing outside: only red on black, since red light leaves the eyes used to the dark. Nothing in it may have more
  * than a trace of green or blue. Text pairs are AA (4.5:1) in both.
@@ -17,11 +17,13 @@
   --low: #241d38; --lowest: #544382;
 
   /* The drawn sky (sky/palette.ts reads these). */
-  --sky-1: #16121f; --sky-2: #322a52; --sky-3: #7d6bb0; --sky-4: #f5a77a;
-  --hill-far: #4a3d6b; --hill-mid: #2c2440; --hill-near: #120e1a;
-  --sky-star: #f2edf9; --sky-line: #e6dcff; --sky-way: #ffcaa8; --sky-text: #ffffff;
+  --sky-1: #16121f;
+  --hill-near: #120e1a;
+  --sky-line: #e6dcff; --sky-way: #ffcaa8; --sky-text: #ffffff;
   --glow-1: #f5a77a; --glow-2: #8fb6e6; --glow-3: #efbe6c; --glow-4: #b9a8ee; --glow-5: #ee8a9c;
-  --moon: #fbf7f2; --moon-dark: #544a6c; --cloud-1: #443a5e; --cloud-2: #57497a; --house: #c95f5a; --lamp: #ffd9a0;
+  --moon: #fbf7f2; --moon-dark: #544a6c;
+  /* One's own space: black, and the stars in the colours they have, from the hottest to the coolest. */
+  --space: #000000; --star-0: #a9c4ff; --star-1: #dfe8ff; --star-2: #fff6e6; --star-3: #ffd9a6; --star-4: #ffb27e;
   --venus: #ffeeb0; --jupiter: #ffd9a8; --mars: #ff8a5c; --saturn: #f3d38a; --mercury: #d9c8b8;
 }
 
@@ -45,10 +47,11 @@
   --low: #000000; --lowest: #120200;
   --overlay: rgb(0 0 0 / 0.8);
   --clear: #b83222;
-  --sky-1: #000000; --sky-2: #000000; --sky-3: #050000; --sky-4: #0b0000;
-  --hill-far: #140200; --hill-mid: #0e0100; --hill-near: #080000;
-  --sky-star: #c8331f; --sky-line: #ff4a35; --sky-way: #ff4a35; --sky-text: #e03f2c;
+  --sky-1: #000000;
+  --hill-near: #080000;
+  --sky-line: #ff4a35; --sky-way: #ff4a35; --sky-text: #e03f2c;
   --glow-1: #5a0f06; --glow-2: #5a0f06; --glow-3: #5a0f06; --glow-4: #5a0f06; --glow-5: #5a0f06;
-  --moon: #ff4a35; --moon-dark: #2a0500; --cloud-1: #170300; --cloud-2: #1f0400; --house: #140200; --lamp: #5a0f06;
+  --moon: #ff4a35; --moon-dark: #2a0500;
+  --space: #000000; --star-0: #ff4a35; --star-1: #ff4a35; --star-2: #ff4a35; --star-3: #ff4a35; --star-4: #ff4a35;
   --venus: #ff4a35; --jupiter: #ff4a35; --mars: #ff4a35; --saturn: #ff4a35; --mercury: #ff4a35;
 }

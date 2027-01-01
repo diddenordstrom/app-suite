@@ -1,12 +1,12 @@
-import stars from "@/shared/catalog/stars.json";
 import { moonFrom } from "@/shared/ephemeris";
-import { type Item, ITEMS, isPlanet, LINES, way, where } from "@/shared/items";
+import { type Item, ITEMS, isPlanet, itemOf, LINES, way, where } from "@/shared/items";
 import type { Step } from "@/shared/night";
 import type { Pass } from "@/shared/station";
-import { clamp, cross, D, dot, norm, sum, turnTo, type Vec } from "@/shared/vec";
+import { apart, clamp, cross, D, dir, dot, norm, sum, turnTo, type Vec } from "@/shared/vec";
 import { clock, text, wind } from "../format";
 import { t } from "../i18n";
-import { glowOf, type Palette, PLANET_COLOR } from "./palette";
+import { litBy, litStars, type Star } from "./stars";
+import { type Palette, PLANET_COLOR } from "./palette";
 
 /** Where one looks: bearing and height in degrees. */
 export interface Look { az: number; alt: number; zoom: number }
@@ -17,13 +17,13 @@ export interface Scene {
   chosen: Item | null; shown: boolean;
   /** When something was lit just now (performance.now()), for the moment it lights up. */
   lit: { id: string; at: number } | null;
-  clouds: boolean;
+  /** A star that has been pressed. */ star: Star | null;
+  lines: boolean;
   pass: Pass | null;
 }
 export type Point = [number, number];
 export interface View { W: number; H: number; s: number; F: Vec; R: Vec; U: Vec }
 export const LIGHT_MS = 2200;
-const STARS = stars as unknown as [number, number, number, number, number][];
 
 export function viewOf(look: Look, step: Step, W: number, H: number): View {
   const { ground: g } = step, c = Math.cos(look.alt * D), a = look.az * D;
@@ -45,101 +45,176 @@ export function hull(points: Point[]): Point[] {
 }
 const hidden = (v: Vec, step: Step) => dot(v, step.ground.Z) < -0.02;
 
-/** What was pressed, among what may be pressed: only what is lit answers. */
-export function pick(at: Point, view: View, scene: Scene): Item | null {
-  let best: { d: number; item: Item } | null = null;
-  for (const item of ITEMS) {
-    if (!scene.found.has(item.id)) continue;
-    const v = where(item, scene.step.bodies), p = v && !hidden(v, scene.step) ? project(v, view) : null;
-    if (!p) continue;
-    const d = Math.hypot(p[0] - at[0], p[1] - at[1]) * (item.kind === "constellation" ? 0.5 : 1);
-    if (d < 34 && (!best || d < best.d)) best = { d, item };
+/** What was pressed, among what may be pressed: only what is lit answers. A star with no name of its own answers for its constellation. */
+export function pick(at: Point, view: View, scene: Scene): Item | Star | null {
+  let best: { d: number; hit: Item | Star } | null = null;
+  const near = (v: Vec, hit: Item | Star, k = 1, most = 30) => {
+    const p = hidden(v, scene.step) ? null : project(v, view), d = p ? Math.hypot(p[0] - at[0], p[1] - at[1]) * k : 99;
+    if (d < most && (!best || d < best.d)) best = { d, hit };
+  };
+  for (const s of litStars(scene.found)) {
+    if (s.mag > 5) break;
+    const by = litBy(s, scene.found)!;
+    const own = s.item && scene.found.has(s.item) ? itemOf(s.item)! : s.name ? s : itemOf(by)!;
+    near(s.v, own, 1 + Math.max(0, s.mag) * 0.14);
   }
-  return best?.item ?? null;
+  for (const x of ITEMS) if (scene.found.has(x.id) && x.kind !== "star" && x.kind !== "moment") near(where(x, scene.step.bodies)!, x, x.kind === "constellation" ? 0.8 : 0.6, 34);
+  return (best as { hit: Item | Star } | null)?.hit ?? null;
 }
 
+/** A soft light, drawn once for each colour. */
+const glows = new Map<string, HTMLCanvasElement>();
+function glow(c: string): HTMLCanvasElement {
+  let el = glows.get(c);
+  if (el) return el;
+  el = document.createElement("canvas"); el.width = el.height = 128;
+  const x = el.getContext("2d")!, g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [at, a] of [[0, 1], [0.1, 0.55], [0.25, 0.2], [0.5, 0.055], [1, 0]] as const) g.addColorStop(at, c + Math.round(a * 255).toString(16).padStart(2, "0"));
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); glows.set(c, el);
+  return el;
+}
+/** An even mist: no bright middle. */
+const mists = new Map<string, HTMLCanvasElement>();
+function mist(c: string): HTMLCanvasElement {
+  let el = mists.get(c);
+  if (el) return el;
+  el = document.createElement("canvas"); el.width = el.height = 64;
+  const x = el.getContext("2d")!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, c + Math.round(Math.cos((i / 16) * Math.PI) ** 2 * 255).toString(16).padStart(2, "0"));
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); mists.set(c, el);
+  return el;
+}
+/** The Milky Way in puffs along its band: widest and brightest towards the middle (Sagittarius), split by dust from Swan to Eagle. */
+const PUFFS = (() => {
+  const P: Vec = [-0.8677, -0.1981, 0.456], C: Vec = [-0.0548, -0.8734, -0.4838], Q = cross(P, C), out: { v: Vec; size: number; a: number }[] = [];
+  let seed = 7;
+  const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, bell = () => (r() + r() + r() + r() - 2) / 1.1;
+  while (out.length < 3200) {
+    const l = r() * 360, core = Math.exp(-(((l > 180 ? l - 360 : l) / 70) ** 2)), swan = Math.exp(-(((l - 78) / 18) ** 2)), away = (1 - Math.cos(l * D)) / 2;
+    const b = bell() * (8 + core * 5), rift = l > 12 && l < 84 && Math.abs(b - 1.2 - Math.sin(l / 9) * 1.4) < 2.2;
+    if (rift || r() > 0.4 + core * 0.5 + swan * 0.5) continue;
+    const c = Math.cos(b * D), v = sum([C, c * Math.cos(l * D)], [Q, c * Math.sin(l * D)], [P, Math.sin(b * D)]), dust = out.length % 2 === 0;
+    out.push(dust ? { v, size: 0, a: 0.16 + r() * 0.3 - away * 0.08 } : { v, size: 3 + r() * 5, a: (0.022 + r() * 0.02 + core * 0.02 + swan * 0.016) * (1 - away * 0.5) });
+  }
+  return out;
+})();
+/** Patches of mist: how wide (degrees), how flat, how bright. */
+const PATCH: Record<string, [number, number, number]> = { M31: [2.6, 0.3, 0.5], M42: [0.9, 0.8, 0.55], Dbl: [1.2, 0.6, 0.3], M44: [1.5, 1, 0.16], M45: [1.7, 0.9, 0.22] };
+
 export function drawSky(x2: CanvasRenderingContext2D, view: View, look: Look, scene: Scene, K: Palette, now: number, still: boolean) {
-  const { W, H, s } = view, { step, found, chosen, shown } = scene, g = step.ground, big = W > 900;
+  const { W, H, s } = view, { step, found, chosen, shown } = scene, g = step.ground, big = W > 900, size = big ? 1.25 : 1;
   const see = (v: Vec) => (hidden(v, step) ? null : project(v, view));
+  const inside = (p: Point | null, m = 20): p is Point => !!p && p[0] > -m && p[0] < W + m && p[1] > -m && p[1] < H + m;
   const ahead = (az: number, within: number) => Math.abs(turnTo(look.az, az)) < within;
   const over = (az: number, alt: number): Vec => { const c = Math.cos(alt * D); return sum([g.N, c * Math.cos(az * D)], [g.E, c * Math.sin(az * D)], [g.Z, Math.sin(alt * D)]); };
   const dotAt = (p: Point, r: number, c: string) => { x2.fillStyle = c; x2.beginPath(); x2.arc(p[0], p[1], r, 0, Math.PI * 2); x2.fill(); };
-  const label = (str: string, x: number, y: number) => { x2.font = `600 ${big ? 17 : 14}px ${K.font}`; x2.textAlign = "center"; x2.fillStyle = K["sky-text"]; x2.fillText(str, x, y); };
+const words: { str: string; x: number; y: number; a: number; size: number; rank: number }[] = [];
+  const label = (str: string, x: number, y: number, a = 1, rank = 0) => { words.push({ str, x, y, a, size: (a < 1 ? 13 : 15) + (big ? 2 : 0), rank }); };
+  /** Last, so that nothing stands on them. Of two in the same place only the more important is written. */
+  const write = () => {
+    const taken: [number, number, number, number][] = [];
+    x2.textAlign = "center"; x2.fillStyle = K["sky-text"];
+    for (const o of words.sort((p, q) => p.rank - q.rank)) {
+      x2.font = `600 ${o.size}px ${K.font}`;
+      const w = x2.measureText(o.str).width / 2 + 5, box: [number, number, number, number] = [o.x - w, o.y - o.size, o.x + w, o.y + 5];
+      if (o.y > H - 52 || o.y < 20) continue;
+      if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+      taken.push(box); x2.globalAlpha = o.a; x2.fillText(o.str, o.x, o.y);
+    }
+    x2.globalAlpha = 1;
+  };
+  /** Low down the air takes the faint ones first. */
+  const air = (v: Vec) => clamp(dot(v, g.Z) * 5 + 0.25, 0, 1);
+  const k = scene.lit && !still ? clamp((now - scene.lit.at) / LIGHT_MS, 0, 1) : 1, fresh = (id: string) => (scene.lit?.id === id ? k : 1);
+  const litItem = k < 1 ? itemOf(scene.lit!.id)! : null, from = litItem && where(litItem, step.bodies);
+  const px = s * D;
 
-  const horizon = H / 2 + 2 * s * Math.tan((look.alt * D) / 2), air = x2.createLinearGradient(0, Math.min(0, horizon - H * 1.1), 0, Math.max(horizon, 40));
-  ([["sky-1", 0], ["sky-2", 0.5], ["sky-3", 0.8], ["sky-4", 1]] as const).forEach(([c, at]) => air.addColorStop(at, K[c]));
-  x2.fillStyle = air; x2.fillRect(0, 0, W, H);
+  x2.fillStyle = K.space; x2.fillRect(0, 0, W, H);
 
-  for (const [a, b, c, mag] of STARS) {
-    const p = see([a, b, c]);
-    if (!p || p[0] < -5 || p[0] > W + 5 || p[1] < -5 || p[1] > H) continue;
-    x2.globalAlpha = 0.75 * clamp(1.05 - mag * 0.13, 0.35, 1);
-    dotAt(p, Math.max(0.6, 2.7 - mag * 0.42) * (big ? 1.25 : 1), K["sky-star"]);
+  if (found.has("MW")) {
+    const puff = mist(K["star-1"]), b = fresh("MW");
+    for (const q of PUFFS) {
+      const p = see(q.v), r = q.size * px * 1.2;
+      if (!inside(p, r)) continue;
+      x2.globalAlpha = q.a * air(q.v) * b;
+      if (!q.size) { x2.fillStyle = K["star-1"]; x2.fillRect(p[0], p[1], 0.9, 0.9); } else x2.drawImage(puff, p[0] - r, p[1] - r, r * 2, r * 2);
+    }
+  }
+  for (const [id, [wide, flat, a]] of Object.entries(PATCH)) {
+    const x = itemOf(id)!, p = found.has(id) ? see(x.v!) : null;
+    if (!inside(p, 60)) continue;
+    const r = Math.max(wide * px, 9);
+    x2.save(); x2.translate(p[0], p[1]);
+    if (id === "M31") { const q = project(norm(sum([x.v!, 1], [dir(12.5, 42.6), 0.02])), view); if (q) x2.rotate(Math.atan2(q[1] - p[1], q[0] - p[0])); }
+    x2.scale(1, flat); x2.globalAlpha = a * fresh(id); x2.drawImage(id === "M31" || id === "M42" ? glow(K["star-1"]) : mist(K["star-1"]), -r, -r, r * 2, r * 2); x2.restore();
+  }
+
+  const faintest = 5.9 + Math.log2(look.zoom) * 1.2;
+  for (const q of litStars(found)) {
+    if (q.mag > faintest) break;
+    const p = see(q.v);
+    if (!inside(p, 8)) continue;
+    // Just found: they come on from the middle and out.
+    let on = 1;
+    if (from && q.by.includes(litItem!.id) && !q.by.some((id) => id !== litItem!.id && found.has(id))) on = clamp((k * 46 - apart(q.v, from)) / 7, 0, 1);
+    if (!on) continue;
+    const c = K[`star-${q.tint}` as "star-0"], a = air(q.v) * on, flash = on < 1 ? 1 + Math.sin(on * Math.PI) : 1;
+    if (q.mag < 3.2) { const r = (34 - q.mag * 7.4) * size * flash * Math.min(1.5, look.zoom ** 0.4); x2.globalAlpha = a * clamp(1 - q.mag * 0.12, 0.45, 1); x2.drawImage(glow(c), p[0] - r, p[1] - r, r * 2, r * 2); }
+    x2.globalAlpha = a * clamp(1.3 - q.mag * 0.135, 0.42, 1);
+    const r = Math.max(0.62, 2.75 - q.mag * 0.4) * Math.min(1.5, look.zoom ** 0.35) * size * flash;
+    if (r < 0.8) { x2.fillStyle = c; x2.fillRect(p[0] - r, p[1] - r, r * 2, r * 2); } else dotAt(p, r, q.mag < 1.6 ? K["sky-line"] : c);
   }
   x2.globalAlpha = 1;
-  const fresh = (x: Item) => (scene.lit?.id === x.id && !still ? clamp((now - scene.lit.at) / LIGHT_MS, 0, 1) : 1);
 
-  ITEMS.forEach((x, i) => {
-    if (x.kind !== "constellation") return;
-    const on = found.has(x.id), marked = chosen === x && shown;
-    if (!on && !marked) return;
+  for (const x of ITEMS) {
+    if (x.kind !== "constellation") continue;
+    const on = found.has(x.id), marked = chosen === x && shown, mine = chosen === x;
+    if ((!on || (!scene.lines && !mine && fresh(x.id) === 1)) && !marked) continue;
     const ls = LINES[x.id]!, all = ls.flat();
-    if (all.every((v) => hidden(v, step))) return;
+    if (all.every((v) => hidden(v, step))) continue;
     const P = all.map((v) => project(v, view));
-    if (!P.every((p): p is Point => p !== null)) return;
-    const k = fresh(x);
-    if (on && k > 0.5) {
-      x2.globalAlpha = 0.26 * (k - 0.5) * 2; x2.fillStyle = x2.strokeStyle = K[glowOf(i)]; x2.lineJoin = "round"; x2.lineWidth = big ? 34 : 22;
-      x2.beginPath(); hull(P).forEach((p) => x2.lineTo(p[0], p[1])); x2.closePath(); x2.fill(); x2.stroke(); x2.globalAlpha = 1;
-    }
-    x2.strokeStyle = on ? K["sky-line"] : K["sky-way"]; x2.lineWidth = on ? (big ? 3 : 2.2) : 1.6; x2.lineCap = "round"; x2.setLineDash(on ? [] : [3, 5]);
-    // Lit just now: the lines are drawn one after the other.
-    let left = ls.reduce((n, l) => n + l.length - 1, 0) * k * (on ? 1.6 : 1), at = 0;
+    if (!P.every((p): p is Point => p !== null)) continue;
+    const f0 = clamp(fresh(x.id) * 2 - 0.7, 0, 1);
+    x2.strokeStyle = on ? K["sky-line"] : K["sky-way"]; x2.globalAlpha = on ? (mine ? 0.55 : 0.17) : 0.9; x2.lineWidth = on ? size : 1.6; x2.lineCap = "round"; x2.setLineDash(on ? [] : [3, 5]);
+    let left = ls.reduce((n, l) => n + l.length - 1, 0) * f0, at = 0;
     x2.beginPath();
-    for (const l of ls) { for (let j = 1; j < l.length; j++) { const a = P[at + j - 1]!, b = P[at + j]!, f = clamp(left--, 0, 1); if (f) { x2.moveTo(a[0], a[1]); x2.lineTo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f); } } at += l.length; }
-    x2.stroke(); x2.setLineDash([]);
-    if (on) {
-      for (const p of P) dotAt(p, big ? 4 : 3, K["sky-line"]);
-      if (chosen !== x) label(text(x).name, P.reduce((n, p) => n + p[0], 0) / P.length, Math.max(...P.map((p) => p[1])) + (big ? 38 : 28));
+    for (const l of ls) {
+      for (let j = 1; j < l.length; j++) {
+        const a = P[at + j - 1]!, b = P[at + j]!, f = clamp(left--, 0, 1), d = Math.hypot(b[0] - a[0], b[1] - a[1]), gap = Math.min(0.4, 6 / (d || 1));
+        if (f) { x2.moveTo(a[0] + (b[0] - a[0]) * gap, a[1] + (b[1] - a[1]) * gap); const e = Math.max(gap, f * (1 - gap)); x2.lineTo(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e); }
+      }
+      at += l.length;
     }
-  });
+    x2.stroke(); x2.setLineDash([]); x2.globalAlpha = 1;
+    if (on && !mine && f0 === 1) { const mid = see(where(x, step.bodies)!); if (mid) label(text(x).name, mid[0], Math.max(...P.map((p) => p[1])) + 20, 0.5, 3); }
+  }
 
-  ITEMS.forEach((x, i) => {
-    if (x.kind === "constellation" || x.kind === "moment") return;
+  for (const x of ITEMS) {
+    if (x.kind === "constellation" || x.kind === "moment" || x.id === "MW") continue;
+    const on = found.has(x.id);
+    if (!on && !(chosen === x && shown)) continue;
     const p = see(where(x, step.bodies)!);
-    if (!p) return;
-    const on = found.has(x.id), marked = chosen === x && shown, k = fresh(x), z = (big ? 1.4 : 1) * (1 + Math.sin(k * Math.PI) * 1.6), name = chosen === x ? null : text(x).name;
+    if (!inside(p)) continue;
     if (isPlanet(x.id)) {
-      // Not found yet, it is a dot like the others.
-      if (!on && !marked) { x2.globalAlpha = 0.8; dotAt(p, 3, K["sky-star"]); x2.globalAlpha = 1; return; }
-      const c = K[PLANET_COLOR[x.id]];
-      if (x.id === "Saturnus") { x2.strokeStyle = c; x2.lineWidth = 2; x2.beginPath(); x2.ellipse(p[0], p[1], 11 * z, 3.4 * z, -0.35, 0, Math.PI * 2); x2.stroke(); }
-      dotAt(p, (on ? 6.5 : 4.5) * z, c);
-      if (on && name) label(name, p[0], p[1] + (big ? 30 : 25));
-    } else if (!on) return;
-    else if (x.kind === "star") {
-      x2.fillStyle = K[glowOf(i)]; x2.beginPath();
-      for (let j = 0; j < 8; j++) { const a = (j * Math.PI) / 4 - Math.PI / 2, r = (j % 2 ? 3.3 : 11) * z; x2.lineTo(p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r); }
-      x2.fill(); dotAt(p, 2.6 * z, K["sky-line"]);
-    } else {
-      x2.fillStyle = K[glowOf(i)]; x2.globalAlpha = 0.5; x2.beginPath(); x2.ellipse(p[0], p[1], 15 * z, (x.kind === "galaxy" ? 6 : 11) * z, -0.6, 0, Math.PI * 2); x2.fill(); x2.globalAlpha = 1;
-      dotAt(p, 3 * z, K["sky-line"]);
-      if (name) label(name, p[0], p[1] - 16 * z);
+      const c = K[PLANET_COLOR[x.id]], r = ({ Venus: 30, Jupiter: 26, Mars: 20, Saturnus: 18, Merkurius: 15 }[x.id]) * size * (1 + Math.sin(fresh(x.id) * Math.PI));
+      x2.drawImage(glow(c), p[0] - r, p[1] - r, r * 2, r * 2); dotAt(p, (x.id === "Venus" || x.id === "Jupiter" ? 2.9 : 2.1) * size, c);
     }
-  });
+    if (on && chosen !== x && scene.lines) label(text(x).name, p[0], p[1] + (x.kind === "star" || isPlanet(x.id) ? 20 : 26) * size, 0.62, x.kind === "star" || isPlanet(x.id) ? 1 : 2);
+  }
 
   // The moon is never something to find; it is there to steer by.
   const mv = moonFrom(step.bodies, g), mp = see(mv);
   if (mp) {
-    const r = big ? 19 : 14, sun = step.bodies.sun, away = dot(sun, mv), l = step.bodies.moonLit;
+    const r = 11 * size, sun = step.bodies.sun, away = dot(sun, mv), l = step.bodies.moonLit, halo = r * (3 + l * 3);
+    x2.globalAlpha = 0.5 * l; x2.drawImage(glow(K["star-2"]), mp[0] - halo, mp[1] - halo, halo * 2, halo * 2); x2.globalAlpha = 1;
     x2.save(); x2.translate(mp[0], mp[1]); x2.rotate(Math.atan2(-(dot(sun, view.U) - dot(mv, view.U) * away), dot(sun, view.R) - dot(mv, view.R) * away));
-    dotAt([0, 0], r, K["moon-dark"]);
+    x2.globalAlpha = 0.35; dotAt([0, 0], r, K["moon-dark"]); x2.globalAlpha = 1;
     x2.fillStyle = K.moon; x2.beginPath(); x2.arc(0, 0, r, -Math.PI / 2, Math.PI / 2); x2.ellipse(0, 0, r * Math.abs(1 - 2 * l), r, 0, Math.PI / 2, -Math.PI / 2, l < 0.5); x2.fill(); x2.restore();
-    label(t("moon"), mp[0], mp[1] + r + 17);
+    label(t("moon"), mp[0], mp[1] + r + 17, 0.62);
   }
 
   if (chosen && chosen.kind !== "moment" && (shown || found.has(chosen.id))) {
-    const P = way(chosen).map(see);
+    const P = found.has(chosen.id) ? [] : way(chosen).map(see);
     if (P.length > 1 && P.every((p): p is Point => p !== null)) {
       x2.strokeStyle = x2.fillStyle = K["sky-way"]; x2.lineWidth = big ? 3.5 : 2.6; x2.lineCap = "round"; x2.setLineDash([1, 8]);
       x2.beginPath(); P.forEach((p) => x2.lineTo(p[0], p[1])); x2.stroke(); x2.setLineDash([]);
@@ -153,6 +228,10 @@ export function drawSky(x2: CanvasRenderingContext2D, view: View, look: Look, sc
       const top = chosen.kind === "constellation" ? Math.min(...LINES[chosen.id]!.flat().map((v) => project(v, view)?.[1] ?? 1e4)) - 16 : p[1] - 32;
       label(text(chosen).name, p[0], Math.max(top, 74));
     }
+  }
+  if (scene.star) {
+    const p = see(scene.star.v);
+    if (p) { x2.strokeStyle = K["sky-way"]; x2.lineWidth = 2; x2.beginPath(); x2.arc(p[0], p[1], 17 * size + (still ? 0 : Math.sin(now / 500) * 1.5), 0, Math.PI * 2); x2.stroke(); }
   }
 
   // The space station goes its own way, so its path is fixed to the ground and not to the stars.
@@ -168,38 +247,20 @@ export function drawSky(x2: CanvasRenderingContext2D, view: View, look: Look, sc
     }
   }
 
-  const cover = step.cloud ?? 0;
-  if (scene.clouds) for (let i = 0, n = Math.round((cover - 12) / 2.4); i < n; i++) {
-    const az = (i * 137.5 + Math.sin(i * 3) * 20) % 360, p = ahead(az, 85) ? project(over(az, 12 + ((i * 29) % 52)), view) : null;
-    if (!p) continue;
-    const u = s * (0.075 + ((i * 7) % 5) * 0.014);
-    x2.globalAlpha = 0.93; x2.fillStyle = K[i % 2 ? "cloud-1" : "cloud-2"]; x2.beginPath();
-    for (const [dx, dy, r] of [[-1.5, 0.12, 0.44], [-0.75, -0.25, 0.64], [0.2, -0.45, 0.8], [1.1, -0.12, 0.6], [1.8, 0.15, 0.4]] as const) { x2.moveTo(p[0] + dx * u + r * u, p[1] + dy * u); x2.arc(p[0] + dx * u, p[1] + dy * u, r * u, 0, Math.PI * 2); }
-    x2.roundRect(p[0] - 1.95 * u, p[1] - 0.1 * u, 4.2 * u, 0.68 * u, 0.34 * u); x2.fill(); x2.globalAlpha = 1;
-  }
-
   const ridge = (h: (a: number) => number, c: string) => {
     x2.fillStyle = c; x2.beginPath();
     for (let a = -115; a <= 115; a += 2.5) { const p = project(over(look.az + a, h((look.az + a) * D)), view); if (p) x2.lineTo(p[0], p[1]); }
     x2.lineTo(W * 4, H * 4); x2.lineTo(-W * 3, H * 4); x2.fill();
   };
-  const far = (a: number) => 3.2 + Math.sin(a * 3 + 1) * 1.6 + Math.sin(a * 7) * 0.8, mid = (a: number) => 0.6 + Math.sin(a * 2 + 4) * 1.3 + Math.sin(a * 5 + 1) * 0.7, near = (a: number) => -2.6 + Math.sin(a * 3 + 2) * 0.9;
+  const mid = (a: number) => 0.6 + Math.sin(a * 2 + 4) * 1.3 + Math.sin(a * 5 + 1) * 0.7;
   const spruce = (az: number, size: number, h: (a: number) => number, c: string) => {
     const p = ahead(az, 75) ? project(over(az, h(az * D) - 0.4), view) : null, q = p && project(over(az, h(az * D) + size), view);
     if (!p || !q) return;
     const tall = p[1] - q[1]; x2.fillStyle = c;
     for (let i = 0; i < 3; i++) { const y = p[1] - tall * (0.05 + i * 0.27), w = tall * (0.3 - i * 0.07); x2.beginPath(); x2.moveTo(p[0] - w, y); x2.lineTo(p[0] + w, y); x2.lineTo(p[0], y - tall * 0.44); x2.fill(); }
   };
-  const HOUSE = 196;
-  ridge(far, K["hill-far"]); for (let i = 0; i < 70; i++) spruce(i * 5.14 + Math.sin(i * 9) * 2.4, 2.2 + ((i * 7) % 5) * 0.45, far, K["hill-mid"]);
-  ridge(mid, K["hill-mid"]); for (let i = 0; i < 46; i++) { const az = i * 7.8 + Math.sin(i * 5) * 3; if (Math.abs(az - HOUSE) > 5) spruce(az, 3.6 + ((i * 5) % 4) * 0.8, mid, K["hill-near"]); }
-  const c = ahead(HOUSE, 80) ? project(over(HOUSE, mid(HOUSE * D) - 1), view) : null;
-  if (c) {
-    const u = s * 0.028;
-    x2.fillStyle = K.house; x2.fillRect(c[0] - u, c[1] - u * 1.1, u * 2, u * 1.5);
-    x2.fillStyle = K["hill-near"]; x2.beginPath(); x2.moveTo(c[0] - u * 1.25, c[1] - u * 1.1); x2.lineTo(c[0], c[1] - u * 2); x2.lineTo(c[0] + u * 1.25, c[1] - u * 1.1); x2.fill();
-    x2.fillStyle = K.lamp; x2.fillRect(c[0] - u * 0.3, c[1] - u * 0.8, u * 0.6, u * 0.55);
-  }
-  ridge(near, K["hill-near"]);
-  for (let i = 0; i < 8; i++) { const p = ahead(i * 45, 80) ? project(over(i * 45, -1.2), view) : null; if (p) label(wind(i * 45), p[0], Math.min(p[1] + 12, H - 54)); }
+  for (let i = 0; i < 90; i++) { const az = i * 4 + Math.sin(i * 5) * 1.6; spruce(az, 2.2 + ((i * 5) % 4) * 0.8, mid, K["hill-near"]); }
+  ridge(mid, K["hill-near"]);
+  for (let i = 0; i < 8; i++) { const p = ahead(i * 45, 80) ? project(over(i * 45, -1.2), view) : null; if (p) label(wind(i * 45), p[0], Math.min(p[1] + 12, H - 54), 0.8); }
+  write();
 }

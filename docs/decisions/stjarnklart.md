@@ -1,6 +1,6 @@
 ---
 title: Stjärnklart, learning the sky by finding it
-summary: A dark drawn sky that lights up with what one finds by pointing the phone at it, with the bare eye only; why there are no arrows unless asked for, how the compass is set, the red mode, when the one notification comes, and what the lamps, the clouds and the rare things do to the suggestions, and what runs on the phone and on the server
+summary: A black sky of one's own that fills with the real stars as one finds things by pointing the phone at it, with the bare eye only; why there are no arrows unless asked for, how the compass is set, the red mode, when the one notification comes, and what the lamps, the clouds and the rare things do to the suggestions, and what runs on the phone and on the server
 type: decision
 status: accepted
 updated: 2027-01-01
@@ -8,7 +8,7 @@ updated: 2027-01-01
 
 # Stjärnklart: learning the sky by finding it
 
-An app for going out and learning what is up there, without a telescope (`apps/stjarnklart`, `stjarnklart.<domain>`). There are good star maps that name whatever the phone is held up to. This is the other way round: the sky starts empty, and each thing lights up once it has been found.
+An app for going out and learning what is up there, without a telescope (`apps/stjarnklart`, `stjarnklart.<domain>`). There are good star maps that name whatever the phone is held up to. This is the other way round: the sky starts black, and each thing lights its own part of it once it has been found.
 
 ## What there is to find
 
@@ -19,7 +19,7 @@ An app for going out and learning what is up there, without a telescope (`apps/s
 
 ## Pointing the phone
 
-- **The way is not shown.** What has not been found looks like any other star on the map, and the screen for aiming is black with a ring. One finds it with the eyes, points the back of the phone at it and holds for six seconds. Only what was lit before is there to steer by.
+- **The way is not shown.** What has not been found is dark on the map, and the screen for aiming is black with a ring. One finds it with the eyes, points the back of the phone at it and holds for six seconds. Only what was lit before is there to steer by.
 - **Three hints, each asked for:** the direction, the height in fists at arm's length, and the way there star by star.
 - **The ring is as large as the thing,** with a radius of 6.5 to 16 degrees, and never finer than a compass can tell.
 - **The compass is set against something known** (the moon, Polaris, or what has been found). A phone's compass is often ten degrees wrong, and this takes that away for the evening. Skipped, the smallest rings get wider instead. An iPhone's compass is only trusted while it lies flat, so it is asked to lie flat first (`client/sky/compass.ts`).
@@ -84,8 +84,12 @@ Planets and the moon follow Paul Schlyter's method, within a tenth of a degree o
 
 ## The look
 
-- **The suite's own Skymning,** plum, lavender and apricot with Newsreader for headings, dark only. The first release had blue-green colours and a typeface of its own, picked among three mocked styles, one of which was confusingly called Skymning too. Seen beside it the real one was chosen: it belongs with the other apps, is the darkest, and its colours are enough for a whole sky.
-- **A drawn sky** in flat colours over a spruce forest with a cabin. Photo-like 3D skies were mocked first and passed over: a drawn one is easier to learn from. So were a picture book and a printed star atlas.
+- **The suite's own Skymning,** plum, lavender and apricot with Newsreader for headings, dark only. The first release had blue-green colours and a typeface of its own, picked among three mocked styles, one of which was confusingly called Skymning too. Seen beside it the real one was chosen: it belongs with the other apps, and is the darkest.
+- **A black sky with the real stars** (`client/sky/stars.ts`): all 6,700 that the eye can see from Sweden, each where it stands, as bright as it is and in its own colour. All are hidden at first. What is found lights its part, from the middle and out, so that one's own space fills up, and with every constellation found the whole sky is there. A star in a constellation there is nothing to tick off in belongs to the nearest one that has.
+- **It was a painted dusk at first,** in flat plum and apricot with clouds and a cabin, where what was not found yet was already there as dots. Black says better what is left, and looks like what one sees outside. What is left of the drawing is the edge of the forest and the points of the compass. The clouds are gone from the sky, not from the suggestions and the notification.
+- **Press a star and it says what it is:** name, distance, colour and about what year its light left. A star to find that has not been ticked off only says that it is one, also inside a constellation that has been found, and the Pleiades are not given away by the Bull.
+- **Names and lines are faint and can be turned off.** Of two names in the same place only the more important is written.
+- **The other pages keep Skymning,** and the red look makes every star red.
 - **A screen each.** On a phone the sky, tonight, the collection and the settings are four tabs at the thumb. At first the sky took the upper half of every page, which left too little to read on. The page is the sky as well, dark where the words are and lightest low down, with the edge of the forest over the tabs. Where there is room the sky stands beside the page.
 - **The icon has a name of its own** (`stjarnklart-icon…`): phones keep an old icon for as long as its address is the same.
 

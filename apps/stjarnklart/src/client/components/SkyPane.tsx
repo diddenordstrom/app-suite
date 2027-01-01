@@ -7,25 +7,28 @@ import { clock } from "../format";
 import { t } from "../i18n";
 import { setRed, useRed } from "../red";
 import { drawSky, LIGHT_MS, type Look, pick, type Scene, viewOf } from "../sky/draw";
+import type { Star } from "../sky/stars";
 import { type Palette, readPalette } from "../sky/palette";
 
 export interface Goal { az: number; alt: number }
 const chip = "min-h-11 rounded-full px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring";
 
-export function SkyPane({ night, step, onStep, found, chosen, shown, lit, goal, pass, onPick, only, onOnly, children, hidden }: {
+export function SkyPane({ night, step, onStep, found, chosen, shown, lit, goal, pass, onPick, only, onOnly, children, hidden, star }: {
+  star: Star | null;
   night: Night; step: number; onStep: (i: number) => void; found: ReadonlySet<string>; chosen: Item | null; shown: boolean; lit: Scene["lit"];
   /** Where to turn; a new object turns the sky, the same one leaves it be. */ goal: Goal | null;
   /** The space station's way across the sky, when that is what is looked at. */ pass: Pass | null;
-  onPick: (x: Item) => void; only: boolean; onOnly: (on: boolean) => void; children?: ReactNode; /** On a phone the sky is a page of its own. */ hidden: boolean;
+  onPick: (x: Item | Star | null) => void; only: boolean; onOnly: (on: boolean) => void; children?: ReactNode; /** On a phone the sky is a page of its own. */ hidden: boolean;
 }) {
   const red = useRed();
+  const [lines, setLines] = useState(true);
   const canvas = useRef<HTMLCanvasElement>(null);
   const look = useRef<Look>({ az: 180, alt: 26, zoom: 1 });
   const to = useRef<Goal>({ az: 180, alt: 26 });
   const size = useRef({ W: 0, H: 0 });
   const palette = useRef<Palette | null>(null);
   const dirty = useRef(true);
-  const scene: Scene = { step: night.steps[step]!, found, chosen, shown, lit, clouds: night.known, pass };
+  const scene: Scene = { step: night.steps[step]!, found, chosen, shown, lit, star, lines, pass };
   const latest = useRef(scene);
   const [dragging, setDragging] = useState(false);
   const fingers = useRef(new Map<number, [number, number]>());
@@ -54,7 +57,7 @@ export function SkyPane({ night, step, onStep, found, chosen, shown, lit, goal, 
       const dt = Math.min(0.1, (now - was) / 1000), l = look.current, d = turnTo(l.az, to.current.az), e = still ? 1 : 1 - Math.exp(-dt * 3), s = latest.current;
       was = now;
       if (Math.abs(d) > 0.05 || Math.abs(to.current.alt - l.alt) > 0.05) { l.az += d * e; l.alt += (to.current.alt - l.alt) * e; dirty.current = true; }
-      const live = !still && ((s.lit && now - s.lit.at < LIGHT_MS + 100) || (s.chosen && (s.shown || s.found.has(s.chosen.id))));
+      const live = !still && ((s.lit && now - s.lit.at < LIGHT_MS + 100) || s.star || (s.chosen && (s.shown || s.found.has(s.chosen.id))));
       if (!dirty.current && !live) return;
       dirty.current = false; paint(now);
     };
@@ -85,7 +88,7 @@ export function SkyPane({ night, step, onStep, found, chosen, shown, lit, goal, 
     if (e.type === "pointerup" && fingers.current.has(e.pointerId) && moved.current < 8) {
       const r = e.currentTarget.getBoundingClientRect(), { W, H } = size.current;
       const hit = pick([e.clientX - r.left, e.clientY - r.top], viewOf(look.current, latest.current.step, W, H), latest.current);
-      if (hit) onPick(hit);
+      onPick(hit);
     }
     fingers.current.delete(e.pointerId); pinch.current = 0; setDragging(fingers.current.size > 0);
   };
@@ -95,6 +98,7 @@ export function SkyPane({ night, step, onStep, found, chosen, shown, lit, goal, 
       <canvas ref={canvas} role="img" aria-label={t("sky.label")} className={`absolute inset-0 size-full touch-none ${dragging ? "cursor-grabbing" : "cursor-grab"}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
       <div className="pointer-events-none absolute inset-x-3.5 top-[max(0.75rem,env(safe-area-inset-top))] flex justify-between gap-2 *:pointer-events-auto">
         <button type="button" className={`${chip} hidden bg-background md:block`} onClick={() => onOnly(!only)}>{t(only ? "sky.list" : "sky.only")}</button>
+        <button type="button" aria-pressed={lines} className={`${chip} bg-background`} onClick={() => setLines(!lines)}>{t(lines ? "sky.noLines" : "sky.lines")}</button>
         <button type="button" className={`${chip} ml-auto ${red ? "bg-primary text-primary-foreground" : "bg-background"}`} onClick={() => setRed(!red)}>{t(red ? "red.off" : "red.on")}</button>
       </div>
       {children && <div className="absolute inset-x-3.5 bottom-16">{children}</div>}

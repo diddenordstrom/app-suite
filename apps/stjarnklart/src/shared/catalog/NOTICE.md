@@ -1,6 +1,6 @@
 # Where the data comes from
 
-- `stars.json` (direction, magnitude, colour index) and `named.json` (directions) are taken from the [HYG database](https://github.com/astronexus/HYG-Database) by David Nash, v4.1, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Only stars brighter than magnitude 4.9 and these columns are kept. These two files are under the same licence, not the repo's.
+- `sky.json` and `named.json` are taken from the [HYG database](https://github.com/astronexus/HYG-Database) by David Nash, v4.1, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `named.json` is the directions of some stars with names. `sky.json` is the stars brighter than magnitude 6.5 that are ever up in Sweden: direction, magnitude and colour index, with what in the app lights each, and the name, constellation and distance (light years) of the named ones. These two files are under the same licence, not the repo's.
 - `lines.json` (constellation lines, right ascension and declination in degrees) is taken from [d3-celestial](https://github.com/ofrohn/d3-celestial), with this notice:
 
 > Copyright (c) 2015, Olaf Frohn. All rights reserved.

@@ -245,3 +245,43 @@ const TEXTS: Record<string, Record<Lang, ItemText>> = {
   },
 };
 export const textOf = (id: string, lang: Lang): ItemText => TEXTS[id]![lang];
+
+/** The constellations there is nothing to tick off in, but that have stars with names. `Hya` is the water snake here and the Hyades among the items. */
+const OTHERS: Record<string, { sv: string; en: string }> = {
+  Ant: { sv: "Luftpumpen", en: "Antlia" },
+  Aqr: { sv: "Vattumannen", en: "Aquarius" },
+  CVn: { sv: "Jakthundarna", en: "Canes Venatici" },
+  Cam: { sv: "Giraffen", en: "Camelopardalis" },
+  Cap: { sv: "Stenbocken", en: "Capricornus" },
+  Cen: { sv: "Kentauren", en: "Centaurus" },
+  Cet: { sv: "Valfisken", en: "Cetus" },
+  Cnc: { sv: "Kräftan", en: "Cancer" },
+  Col: { sv: "Duvan", en: "Columba" },
+  Com: { sv: "Berenikes hår", en: "Coma Berenices" },
+  Crt: { sv: "Bägaren", en: "Crater" },
+  Equ: { sv: "Lilla hästen", en: "Equuleus" },
+  Eri: { sv: "Eridanus", en: "Eridanus" },
+  For: { sv: "Ugnen", en: "Fornax" },
+  Hya: { sv: "Vattenormen", en: "Hydra" },
+  LMi: { sv: "Lilla lejonet", en: "Leo Minor" },
+  Lac: { sv: "Ödlan", en: "Lacerta" },
+  Lib: { sv: "Vågen", en: "Libra" },
+  Lyn: { sv: "Lodjuret", en: "Lynx" },
+  Mic: { sv: "Mikroskopet", en: "Microscopium" },
+  Mon: { sv: "Enhörningen", en: "Monoceros" },
+  Oph: { sv: "Ormbäraren", en: "Ophiuchus" },
+  PsA: { sv: "Södra fisken", en: "Piscis Austrinus" },
+  Psc: { sv: "Fiskarna", en: "Pisces" },
+  Pup: { sv: "Akterskeppet", en: "Puppis" },
+  Pyx: { sv: "Kompassen", en: "Pyxis" },
+  Scl: { sv: "Bildhuggaren", en: "Sculptor" },
+  Sco: { sv: "Skorpionen", en: "Scorpius" },
+  Sct: { sv: "Skölden", en: "Scutum" },
+  Ser: { sv: "Ormen", en: "Serpens" },
+  Sex: { sv: "Sextanten", en: "Sextans" },
+  Sge: { sv: "Pilen", en: "Sagitta" },
+  Sgr: { sv: "Skytten", en: "Sagittarius" },
+  Tri: { sv: "Triangeln", en: "Triangulum" },
+  Vul: { sv: "Räven", en: "Vulpecula" },
+};
+export const constellation = (con: string, lang: "sv" | "en") => OTHERS[con]?.[lang] ?? textOf(con, lang).name;
