@@ -3,9 +3,11 @@ import { type Find, MAX_NOTE, MAX_PLACE } from "@/shared/api";
 import type { Item } from "@/shared/items";
 import { bestTonight, comesBack, local, type Night, suggest } from "@/shared/night";
 import type { Place } from "@/shared/places";
+import { sunEclipse } from "@/shared/rare";
 import { passes, returns, type Tle } from "@/shared/station";
 import { Pick, TextButton } from "../components/bits";
 import { Calendar } from "../components/Calendar";
+import { RedChip } from "../components/RedChip";
 import { Picture } from "../components/Picture";
 import { PassLine } from "../components/Station";
 import { clock, dayName, dayOnly, easeText, height, longDate, monthName, text, windIn } from "../format";
@@ -30,6 +32,12 @@ function Passes({ tle, place }: { tle: Tle | null; place: Place }) {
       <ul>{next.map((p) => <li key={p.from.t} className="border-b border-border py-2.5"><span className="text-sm text-muted-foreground">{dayName(local(p.from.t).date)}</span><PassLine p={p} /></li>)}</ul>
     </section>
   );
+}
+
+/** The next eclipse of the sun, a year ahead: it is not every year that there is one. */
+function NextSun({ place }: { place: Place }) {
+  const next = useMemo(() => sunEclipse(Date.now(), 366, place), [place]);
+  return <p className="my-3 font-semibold">{next ? t("sun.next", { day: longDate(local(next.best).date), at: clock(next.best), n: Math.round(next.part! * 10) * 10 }) : t("sun.none")}</p>;
 }
 
 function FindForm({ x, find, onDone }: { x: Item; find: Find | undefined; onDone: () => void }) {
@@ -57,7 +65,7 @@ export function ItemPage({ x, night, place, finds, found, hint, onHint, fresh, t
   const fact = (k: MsgKey, v: string) => <div><dt className="text-sm text-muted-foreground">{t(k)}</dt><dd className="font-semibold">{v}</dd></div>;
   return (
     <>
-      <TextButton onClick={() => go({ item: null })}>{t("item.back")}</TextButton>
+      <div className="flex items-center justify-between gap-3"><TextButton onClick={() => go({ item: null })}>{t("item.back")}</TextButton><RedChip /></div>
       <div className="mt-1 flex items-center gap-4"><Picture x={x} lit={!!find} className="size-21 shrink-0" /><h1 className="min-w-0 text-3xl md:text-4xl">{fresh && find ? t("item.lit", { name: words.name }) : words.name}</h1></div>
       <p className="mt-2 text-muted-foreground">{words.what}</p>
       {best ? (
@@ -67,6 +75,7 @@ export function ItemPage({ x, night, place, finds, found, hint, onHint, fresh, t
         </dl>
       ) : !moment && <p className="my-3"><b className="font-semibold">{t("item.not")}</b> {back && t(back.evening ? "item.nextEvening" : "item.nextMorning", { month: monthName(back.year, back.month, night.date) })}</p>}
       {(find || moment || x.kind === "planet") && <p className="my-2">{words.how}</p>}
+      {x.id === "sol" && <NextSun place={place} />}
       {x.id === "ISS" && <Passes tle={tle} place={place} />}
       {find && (
         <>
@@ -87,6 +96,7 @@ export function ItemPage({ x, night, place, finds, found, hint, onHint, fresh, t
         </>
       ))}
       {writing && <FindForm x={x} find={find} onDone={() => { setWriting(false); if (!find) onFound(); }} />}
+      {((find && !moment) || hint > 2 || x.id === "ISS") && <Button variant="outline" size="lg" className="mt-4 w-full md:hidden" onClick={() => go({ tab: "sky", item: x.id })}>{t("item.map")}</Button>}
       {fresh && find && <><h2 className="mt-6 text-xl">{t("item.goOn")}</h2>{suggest(night, found, { n: 2, limit }).map((s) => <Pick key={s.item.id} x={s.item} best={s.best} night={night} limit={limit} />)}</>}
     </>
   );

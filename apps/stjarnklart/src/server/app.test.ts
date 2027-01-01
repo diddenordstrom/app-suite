@@ -157,6 +157,11 @@ describe("the notification", () => {
     expect(sent.map((s) => s.message.title)).toEqual(["Stjärnklart i kväll", "Norrsken i natt?"]);
     expect(sent[1]!.message.body).toBe("Sällsynt, och klart från 19:00 till 22:00. Bäst kring 20:30. Åk gärna till en mörkare plats.");
   });
+  it("says the evening before that there is an eclipse of the sun, clouds or not", async () => {
+    await run("17:30", "2027-08-01"); expect(sent).toHaveLength(0);
+    for (const t of ["18:05", "20:00"]) await run(t, "2027-08-01");
+    expect(sent.map((s) => [s.message.title, s.message.url])).toEqual([["Solförmörkelse i morgon", "/?sak=sol"]]);
+  });
   it("tells of shooting stars before bedtime, but not of any behind clouds", async () => {
     sky = () => 90; await run("18:00", "2027-01-03"); expect(sent).toHaveLength(0);
     sky = () => 5; await run("18:00", "2027-01-03");

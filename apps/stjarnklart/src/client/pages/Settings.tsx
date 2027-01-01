@@ -37,7 +37,7 @@ export function Settings() {
   const chip = (on: boolean) => `min-h-11 rounded-full border px-3.5 focus-visible:outline-2 focus-visible:outline-ring ${on ? "border-signature bg-card font-semibold" : "border-border"}`;
   return (
     <div className="space-y-7">
-      <h1 className="text-3xl md:text-4xl">{t("settings.title")}</h1>
+      <h1 className="min-h-11 text-3xl md:text-4xl">{t("settings.title")}</h1>
       <PushSettings request={pushRequest} intro={t("settings.push")}>
         <div><p className="mb-1.5 text-sm text-muted-foreground">{t("settings.latest")}</p><SegmentedControl className="flex w-full" aria-label={t("settings.latest")} value={prefs.latest} options={LATEST.map((v) => ({ value: v as string, label: v }))} onChange={(latest) => setPrefs({ latest })} /></div>
       </PushSettings>

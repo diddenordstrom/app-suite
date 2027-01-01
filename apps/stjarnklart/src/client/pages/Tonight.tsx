@@ -45,7 +45,7 @@ export function Tonight({ night, place, clouds, loading, found, station, rare, r
           : [t("tonight.out", { from: roughly(first!.from), to: roughly(first!.to) }), `${t("tonight.outText")} ${moon}`];
   return (
     <>
-      <h1 className="text-3xl md:text-4xl">{title}</h1>
+      <h1 className="min-h-11 text-3xl md:text-4xl">{title}</h1>
       <p className="mt-2">{lead}</p>
       {rare.map((r) => <RareCard key={r.item} r={r} night={night} ratio={ratio} lit={found.has(r.item)} />)}
       {known && <Strip night={night} label={title} />}

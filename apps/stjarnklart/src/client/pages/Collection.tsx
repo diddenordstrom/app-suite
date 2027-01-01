@@ -8,7 +8,7 @@ import { go } from "../nav";
 export function Collection({ found }: { found: ReadonlySet<string> }) {
   return (
     <>
-      <h1 className="text-3xl md:text-4xl">{t("all.title", { n: found.size, all: ITEMS.length })}</h1>
+      <h1 className="min-h-11 text-3xl md:text-4xl">{t("all.title", { n: found.size, all: ITEMS.length })}</h1>
       <Progress n={found.size} all={ITEMS.length} />
       {KINDS.map((k) => {
         const items = ITEMS.filter((x) => x.kind === k);

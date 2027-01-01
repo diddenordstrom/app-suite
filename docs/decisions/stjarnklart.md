@@ -12,7 +12,7 @@ An app for going out and learning what is up there, without a telescope (`apps/s
 
 ## What there is to find
 
-- **59 things for the bare eye** (`shared/items.ts`): the five planets one can see, 26 clear constellations and not all 88, 15 stars, Andromeda and the Milky Way, five blurry things, and six moments such as the space station and northern lights. Uranus and Neptune are left out, since nobody finds them by eye.
+- **60 things for the bare eye** (`shared/items.ts`): the five planets one can see, 26 clear constellations and not all 88, 15 stars, Andromeda and the Milky Way, five blurry things, and seven moments such as the space station and northern lights. Uranus and Neptune are left out, since nobody finds them by eye.
 - **No streaks and nothing that is lost.** The sky comes back next year.
 - **Moments are ticked off by hand.**
 - **The space station** has its times: when it comes, from where to where, how high, and whether it goes out in the shadow of the earth, with its path on the map. It is only shown when it can be seen, so there are weeks without; then the app says about when it is back. Its orbit is from CelesTrak twice a day, and its times are trusted for ten days after it was measured. Checked against PyEphem. The notification mentions it, but it is no reason of its own for one.
@@ -59,6 +59,7 @@ Jupiter can wait until tomorrow; northern lights can't. So what is only tonight 
 
 - **Eclipses of the moon,** worked out from where the sun and the moon are and checked against the known ones. A graze of the shadow isn't counted.
 - **Northern lights,** when NOAA's forecast of the magnetic field (Kp) is high enough for how far south one is: about 5 in Stockholm, 6.5 in Malmö, and never less than 4, or it would be every night in the north.
+- **Eclipses of the sun,** when there is one to be seen from there (`sunEclipse`, right to a few minutes). It is in the middle of the day, so it has its own rules: on top two weeks ahead and told the evening before, clouds or not, because proper glasses take time to find. The app says never to look without them, and how to do with a hole in a piece of card.
 - **Three nights of shooting stars:** the Quadrantids, the Perseids and the Geminids. The weaker showers are left out.
 - **They get a notification of their own,** besides the one a night, also to one who has found them before. It still has to be clear. It comes at the latest hour chosen in Settings if the thing itself is later: whether to stay up is not for us to say.
 - **What is about to leave** comes earlier among the ordinary suggestions, planets above all. That is how Mercury gets its turn.
@@ -71,7 +72,10 @@ Planets and the moon follow Paul Schlyter's method, within a tenth of a degree o
 
 ## The look
 
-Dusk in flat colours over a spruce forest with a cabin, chosen over a picture book and a printed star atlas. Photo-like 3D skies were mocked first and passed over: a drawn one is easier to learn from.
+- **The suite's own Skymning,** plum, lavender and apricot with Newsreader for headings, dark only. The first release had blue-green colours and a typeface of its own, picked among three mocked styles, one of which was confusingly called Skymning too. Seen beside it the real one was chosen: it belongs with the other apps, is the darkest, and its colours are enough for a whole sky.
+- **A drawn sky** in flat colours over a spruce forest with a cabin. Photo-like 3D skies were mocked first and passed over: a drawn one is easier to learn from. So were a picture book and a printed star atlas.
+- **A screen each.** On a phone the sky, tonight, the collection and the settings are four tabs at the thumb. At first the sky took the upper half of every page, which left too little to read on. The page is the sky as well, dark where the words are and lightest low down, with the edge of the forest over the tabs. Where there is room the sky stands beside the page.
+- **The icon has a name of its own** (`stjarnklart-icon…`): phones keep an old icon for as long as its address is the same.
 
 ## Open
 

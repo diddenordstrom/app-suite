@@ -25,8 +25,8 @@ export default defineConfig({
         background_color: "#000000",
         theme_color: "#000000",
         icons: [
-          { src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" },
-          { src: "apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+          { src: "stjarnklart-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" },
+          { src: "stjarnklart-icon-180.png", sizes: "180x180", type: "image/png" },
         ],
       },
       workbox: { navigateFallbackDenylist: [/^\/api\//], globPatterns: ["**/*.{js,css,html,svg,woff2}"], importScripts: [PUSH_SW] },

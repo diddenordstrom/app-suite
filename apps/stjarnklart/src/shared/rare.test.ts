@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { itemOf } from "./items";
 import { at, best, createNight, local, suggest } from "./night";
 import { placeOf } from "./places";
-import { type Kp, kpFor, rareTonight, seenThrough, wantsDark } from "./rare";
+import { type Kp, kpFor, rareTonight, seenThrough, sunEclipse, wantsDark } from "./rare";
 
 const sthlm = placeOf("stockholm")!, kiruna = placeOf("kiruna")!, malmo = placeOf("malmo")!;
 const rare = (date: string, place = sthlm, kp: Kp = []) => rareTonight(createNight(date, place), place, kp);
@@ -37,6 +37,22 @@ describe("what is rare", () => {
     expect(local(seenThrough(r!, night)!.from).time).toBe("20:45");
     expect(seenThrough(r!, createNight("2027-01-03", sthlm, new Map([...clouds.keys()].map((t) => [t, 95]))))).toBeNull();
     expect([wantsDark(r!, 8), wantsDark(r!, 1), wantsDark({ ...r!, item: "ecl" }, 8)]).toEqual([true, false, false]);
+  });
+});
+
+describe("an eclipse of the sun", () => {
+  // From PyEphem for Jönköping: 08:30 to 10:02 UTC, most at 09:15, 29 % of the width.
+  it("is found where and when the almanac has it", () => {
+    const e = sunEclipse(at("2027-07-25", "12:00"), 14, placeOf("jonkoping")!)!;
+    expect(local(e.best).date).toBe("2027-08-02");
+    for (const [got, want] of [[e.from, Date.UTC(2027, 7, 2, 8, 30)], [e.best, Date.UTC(2027, 7, 2, 9, 15)], [e.to, Date.UTC(2027, 7, 2, 10, 2)]] as const) expect(Math.abs(got - want)).toBeLessThan(15 * 60_000);
+    expect(e.part).toBeGreaterThan(0.25); expect(e.part).toBeLessThan(0.33);
+  });
+  it("is smaller farther north, and not there most of the time", () => {
+    const part = (id: string) => sunEclipse(at("2027-08-02", "00:00"), 1, placeOf(id)!)?.part ?? 0;
+    expect(part("malmo")).toBeGreaterThan(part("stockholm")); expect(part("stockholm")).toBeGreaterThan(part("umea"));
+    expect(sunEclipse(at("2027-01-01", "12:00"), 60, sthlm)).toBeNull();
+    expect(wantsDark({ item: "sol", from: 0, to: 0, best: 0 }, 9)).toBe(false);
   });
 });
 

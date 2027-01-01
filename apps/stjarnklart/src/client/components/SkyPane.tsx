@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Item } from "@/shared/items";
 import type { Night } from "@/shared/night";
 import type { Pass } from "@/shared/station";
@@ -12,11 +12,11 @@ import { type Palette, readPalette } from "../sky/palette";
 export interface Goal { az: number; alt: number }
 const chip = "min-h-11 rounded-full px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring";
 
-export function SkyPane({ night, step, onStep, found, chosen, shown, lit, goal, pass, onPick, only, onOnly }: {
+export function SkyPane({ night, step, onStep, found, chosen, shown, lit, goal, pass, onPick, only, onOnly, children, hidden }: {
   night: Night; step: number; onStep: (i: number) => void; found: ReadonlySet<string>; chosen: Item | null; shown: boolean; lit: Scene["lit"];
   /** Where to turn; a new object turns the sky, the same one leaves it be. */ goal: Goal | null;
   /** The space station's way across the sky, when that is what is looked at. */ pass: Pass | null;
-  onPick: (x: Item) => void; only: boolean; onOnly: (on: boolean) => void;
+  onPick: (x: Item) => void; only: boolean; onOnly: (on: boolean) => void; children?: ReactNode; /** On a phone the sky is a page of its own. */ hidden: boolean;
 }) {
   const red = useRed();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -91,13 +91,14 @@ export function SkyPane({ night, step, onStep, found, chosen, shown, lit, goal, 
   };
 
   return (
-    <div className="relative overflow-hidden">
+    <div className={`relative overflow-hidden ${hidden ? "max-md:hidden" : ""}`}>
       <canvas ref={canvas} role="img" aria-label={t("sky.label")} className={`absolute inset-0 size-full touch-none ${dragging ? "cursor-grabbing" : "cursor-grab"}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
       <div className="pointer-events-none absolute inset-x-3.5 top-[max(0.75rem,env(safe-area-inset-top))] flex justify-between gap-2 *:pointer-events-auto">
-        <button type="button" className={`${chip} bg-background`} onClick={() => onOnly(!only)}>{t(only ? "sky.list" : "sky.only")}</button>
-        <button type="button" className={`${chip} ${red ? "bg-primary text-primary-foreground" : "bg-background"}`} onClick={() => setRed(!red)}>{t(red ? "red.off" : "red.on")}</button>
+        <button type="button" className={`${chip} hidden bg-background md:block`} onClick={() => onOnly(!only)}>{t(only ? "sky.list" : "sky.only")}</button>
+        <button type="button" className={`${chip} ml-auto ${red ? "bg-primary text-primary-foreground" : "bg-background"}`} onClick={() => setRed(!red)}>{t(red ? "red.off" : "red.on")}</button>
       </div>
-      <label className="absolute inset-x-3.5 bottom-[max(0.25rem,calc(env(safe-area-inset-bottom)*var(--alone,0)))] flex items-center gap-3 text-sm font-semibold tabular-nums">
+      {children && <div className="absolute inset-x-3.5 bottom-16">{children}</div>}
+      <label className="absolute inset-x-3.5 bottom-2 rounded-full bg-background/75 px-4 flex items-center gap-3 text-sm font-semibold tabular-nums">
         <span className="sr-only">{t("sky.time")}</span>{clock(night.steps[step]!.t)}
         <input type="range" className="night-range" min={0} max={night.steps.length - 1} value={step} aria-valuetext={clock(night.steps[step]!.t)} onChange={(e) => onStep(Number(e.target.value))} />
       </label>
