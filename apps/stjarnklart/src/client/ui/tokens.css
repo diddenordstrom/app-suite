@@ -94,3 +94,29 @@
   --glow-1: #ff9d7a; --glow-2: #86c5e8; --glow-3: #ffd27f; --glow-4: #d9a0e6; --glow-5: #8fa4f5;
   --moon: #fff4e0; --moon-dark: #57527f; --cloud-1: #4b4577; --cloud-2: #61578c; --house: #e0574a; --lamp: #ffe59a;
 }
+
+/* The suite's own Skymning at night: its plum, lavender and apricot as they are (skymning.css), and a sky painted in them. */
+:root[data-dusk="suite"]:not([data-look="red"]) {
+  --font-display: "Newsreader Variable", Georgia, "Times New Roman", serif;
+  --background: #16121f;
+  --foreground: #f2edf9;
+  --card: #262033;
+  --muted: #312b41;
+  --muted-foreground: #b5adc7;
+  --border: #3d3551;
+  --control: #342d47;
+  --primary: #c4b5f6;
+  --primary-foreground: #1d1730;
+  --signature: #f5a77a;
+  --signature-soft: #563325;
+  --signature-foreground: #ffcaa8;
+  --accent: #3a3157;
+  --ring: #a996e0;
+  --clear: #f5a77a;
+  --card-edge: rgb(255 255 255 / 0.05);
+  --sky-1: #16121f; --sky-2: #322a52; --sky-3: #7d6bb0; --sky-4: #f5a77a;
+  --hill-far: #4a3d6b; --hill-mid: #2c2440; --hill-near: #120e1a;
+  --sky-star: #f2edf9; --sky-line: #e6dcff; --sky-way: #ffcaa8;
+  --glow-1: #f5a77a; --glow-2: #8fb6e6; --glow-3: #efbe6c; --glow-4: #b9a8ee; --glow-5: #ee8a9c;
+  --moon: #fbf7f2; --moon-dark: #544a6c; --cloud-1: #443a5e; --cloud-2: #57497a; --house: #c95f5a; --lamp: #ffd9a0;
+}
