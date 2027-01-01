@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ingredientLine, parseIngredient, parseIngredients, toMetric } from "./amounts";
 import type { Meal, Prefs, Recipe, Span } from "./api";
 import { byLongestSince, cooked, countTags, filterRecipes, suggest } from "./recipes";
-import { courseOf, dishDays, easyDishes, ideasFor, lunchDays, nextFree, planFor, served, servingsBeside, servingsFor } from "./planning";
+import { courseOf, dishDays, easyDishes, FIRST_DAYS, ideasFor, lunchDays, nextFree, planFor, served, servingsBeside, servingsFor } from "./planning";
 import { goodsFor, listName, shoppingList, shopRows, usualUnits } from "./shopping";
 import { buyName } from "./packs";
 import { FIRST_PREFS, isStaple } from "./staples";
@@ -250,25 +250,22 @@ describe("weeks and shopping", () => {
     expect(nextStart(plannedWeeks(emptied), "2026-12-30")).toBe(START);
     expect(plannedWeeks({ ...emptied, notes: [{ date: "2027-01-10", kind: "out" }] })).toEqual(["2026-12-28", START]);
   });
-  it("leaves Wednesday open with four dishes, and Monday too with three", () => {
-    const days = (n: number, taken: string[] = []) => dishDays(START, n, taken).map((d) => Number(d.slice(8)));
-    expect([days(5), days(4), days(3)]).toEqual([[4, 5, 6, 7, 10], [4, 5, 7, 10], [5, 7, 10]]);
-    expect(days(3, ["2027-01-06"])).toEqual([6, 7, 10]);
+  it("gives a dish to the days that are chosen", () => {
+    expect(dishDays(START, [6, 0, 4])).toEqual(["2027-01-04", "2027-01-08", "2027-01-10"]);
+    expect(dishDays(START, [])).toEqual([]);
   });
-  it.each([3, 4, 5])("has lunch for every working day from the first Sunday with %i dishes a week", (n) => {
-    const days = [0, 7, 14].flatMap((w) => dishDays(addDays(START, w), n, [])), meals = days.map((d, i) => meal(i, 1, d, { servings: servingsFor(d, prefs, days) }));
+  it.each([[3, [1, 3, 6]], [4, FIRST_DAYS], [5, [0, 1, 2, 3, 6]]])("has lunch for every working day from the first Sunday with %i dishes a week", (n, on) => {
+    const days = [0, 7, 14].flatMap((w) => dishDays(addDays(START, w), on)), meals = days.map((d, i) => meal(i, 1, d, { servings: servingsFor(d, prefs, days) }));
     expect(meals.filter((m) => m.date === "2027-01-10")[0]!.servings).toBe(4 + 2 * (5 - n));
     const lunches = meals.flatMap((m) => lunchDays(m, meals, prefs)).filter((d) => d >= "2027-01-11" && d < "2027-01-25").sort();
     expect(lunches).toEqual([11, 12, 13, 14, 15, 18, 19, 20, 21, 22].map((d) => `2027-01-${d}`));
     // The last Sunday, with nothing planned after it, is as large as the others.
     expect(meals.at(-1)!.servings).toBe(4 + 2 * (5 - n));
   });
-  it("has every day with seven, and a weekend dish counts only then", () => {
+  it("suggests for Friday and Saturday too, what is for the weekend first", () => {
     const monday = "2027-01-11", friday = "2027-01-15";
-    expect(dishDays(monday, 7, [])).toEqual(Array.from({ length: 7 }, (_, n) => addDays(monday, n)));
-    expect(dishDays(monday, 5, [friday])).not.toContain(friday);
     const recipes = Array.from({ length: 12 }, (_, n) => recipe(n + 1, `Rätt ${n}`, [], { tags: n < 3 ? ["helg"] : [] }));
-    const plan = planFor(recipes, [], "2027-01-04", dishDays(monday, 7, []), monday, []);
+    const plan = planFor(recipes, [], "2027-01-04", dishDays(monday, [0, 1, 2, 3, 4, 5, 6]), monday, []);
     expect(new Set(Object.values(plan)).size).toBe(7);
     expect([plan[friday]!, plan["2027-01-16"]!].every((id) => id <= 3)).toBe(true);
   });
@@ -293,7 +290,7 @@ describe("weeks and shopping", () => {
   });
   it("gives a theme's kitchen half of its week, and no dish twice", () => {
     const many = Array.from({ length: 14 }, (_, i) => recipe(10 + i, `Rätt ${i}`, [], { tags: i < 6 ? ["grekiskt"] : [] }));
-    const days = [...dishDays(START, 4, []), ...dishDays("2027-01-11", 4, [])];
+    const days = [...dishDays(START, FIRST_DAYS), ...dishDays("2027-01-11", FIRST_DAYS)];
     for (let i = 0; i < 20; i++) {
       const got = planFor(many, [], before, days, START, [undefined, "grekiskt"]);
       expect(new Set(Object.values(got)).size).toBe(8);
@@ -303,7 +300,7 @@ describe("weeks and shopping", () => {
   it("plans one favourite a week, the one had longest ago, and never one just had", () => {
     const many = Array.from({ length: 20 }, (_, i) => recipe(10 + i, `Rätt ${i}`, [], { difficulty: "easy" }));
     const love = (id: number, over: Partial<Recipe> = {}) => recipe(id, `Favorit ${id}`, [], { favourite: true, difficulty: "medium", ...over });
-    const days = [...dishDays(START, 4, []), ...dishDays("2027-01-11", 4, [])], had = [meal(1, 50, "2026-11-01"), meal(2, 51, "2026-10-01"), meal(3, 52, "2026-12-28")];
+    const days = [...dishDays(START, FIRST_DAYS), ...dishDays("2027-01-11", FIRST_DAYS)], had = [meal(1, 50, "2026-11-01"), meal(2, 51, "2026-10-01"), meal(3, 52, "2026-12-28")];
     const got = (favourites: Recipe[], meals: Meal[] = had, themes: (string | undefined)[] = []) => {
       const plan = planFor([...many, ...favourites], meals, before, days, START, themes);
       expect(Object.keys(plan)).toHaveLength(8);
@@ -319,7 +316,7 @@ describe("weeks and shopping", () => {
       expect(got([love(50)], had, ["vego", "vego"])).toEqual([[], []]);
     }
     const stew = love(53, { tags: ["storkok"] });
-    expect(planFor([...many, stew], [], before, dishDays(START, 4, []), START, [])["2027-01-10"]).toBe(53);
+    expect(planFor([...many, stew], [], before, dishDays(START, FIRST_DAYS), START, [])["2027-01-10"]).toBe(53);
   });
   it("goes through the cookbook: never cooked first, then what was longest ago", () => {
     const all = [recipe(1, "Ny"), recipe(2, "Nyss", [], { difficulty: "easy" }), recipe(3, "Länge sedan", [], { difficulty: "easy" })];

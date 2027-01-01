@@ -2,15 +2,15 @@ import { type ReactNode, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { COLD_GROUPS, type Prefs, type Recipe, type State } from "@/shared/api";
 import { fromOpened } from "@/shared/mix";
-import { asMeals, dishDays, ideasFor, isTheme, PER_WEEK, planFor, servingsFor } from "@/shared/planning";
+import { asMeals, dishDays, ideasFor, isTheme, FIRST_DAYS, planFor, servingsFor } from "@/shared/planning";
 import { countTags } from "@/shared/recipes";
 import { MAX_WEEKS, nextStart, plannedWeeks } from "@/shared/trips";
-import { addDays, daysBetween, isDay, mondayOf, today, weekday, weekNumber } from "@/shared/week";
+import { addDays, daysBetween, isDay, mondayOf, today, weekDays, weekday, weekNumber } from "@/shared/week";
 import { pictureUrl, planWeeks, savePrefs } from "../api";
 import { BackIcon, HeartIcon, NextIcon } from "../components/icons";
 import { Back, dishName, Heading, IconAction, inkButton, outlineButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
 import { TagLine } from "../components/Tags";
-import { dayName, inWords, level, upper, weekdayName } from "../format";
+import { dayName, inWords, level, shortWeekday, upper, weekdayName } from "../format";
 import { t, tn } from "../i18n";
 import { drop, load, save } from "../keep";
 import { act, problem } from "../store";
@@ -18,9 +18,9 @@ import { cn, ErrorText } from "../ui";
 
 /** Kept on the phone, so that half a plan is still there after the door has rung. */
 const DRAFT = "recept:plan";
-/** How many dishes a week the last time. */
-const PER = "recept:ratter";
-interface Draft { made: string; start: string; weeks: number; perWeek: number; themes: (string | undefined)[]; dishes: Record<string, number>; said: number; no: number[] }
+/** Which days got a dish the last time. */
+const DAYS = "recept:dagar";
+interface Draft { made: string; start: string; weeks: number; themes: (string | undefined)[]; dishes: Record<string, number>; said: number; no: number[] }
 /** A kitchen with fewer dishes than this is no theme for a week. */
 const ENOUGH = 2;
 
@@ -49,20 +49,21 @@ function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) =>
   const now = today();
   const [params] = useSearchParams(), asked = params.get("v");
   const [start, setStart] = useState(() => (isDay(asked) && mondayOf(asked) >= mondayOf(now) ? mondayOf(asked) : nextStart(plannedWeeks(state), now)));
-  const [perWeek, setPerWeek] = useState<number>(() => PER_WEEK.find((n) => n === load<number>(PER)) ?? 4);
+  const [on, setOn] = useState<number[]>(() => load<number[]>(DAYS) ?? FIRST_DAYS);
   const [weeks, setWeeks] = useState(state.prefs.weeks), each = Array.from({ length: weeks }, (_, w) => w);
   const [themes, setThemes] = useState<(string | undefined)[]>(() => Array.from({ length: MAX_WEEKS }, () => undefined));
   const tags = countTags(state.recipes.filter((r) => !r.excluded)).filter((x) => x.count >= ENOUGH && isTheme(x.tag)).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).map((x) => x.tag);
   const taken = [...state.meals.map((m) => m.date), ...state.notes.map((n) => n.date)];
-  const plan = each.map((w) => dishDays(addDays(start, w * 7), perWeek, taken));
-  const free = (n: number) => [0, 1, 2, 3].map((d) => addDays(start, n + d)).filter((d) => !plan.flat().includes(d));
-  const sunday = servingsFor(addDays(start, 6), state.prefs, plan.flat());
+  const plan = each.map((w) => dishDays(addDays(start, w * 7), on));
+  const days = plan.flat().filter((d) => d >= now && !taken.includes(d));
+  const sunday = servingsFor(addDays(start, 6), state.prefs, [...plan.flat(), ...state.meals.map((m) => m.date)]);
+  // Said only when it is so: a Sunday's dish can't be lunch for a week without any other.
+  const lasts = state.prefs.lunches && days.includes(addDays(start, 6)) && on.some((n) => n < 4);
   const go = () => {
-    const days = plan.flat().filter((d) => d >= now && !taken.includes(d));
     // As many the next time.
-    save(PER, perWeek);
+    save(DAYS, on);
     if (weeks !== state.prefs.weeks) act(savePrefs({ people: state.prefs.people, lunches: state.prefs.lunches, weeks })).catch(() => {});
-    onGo({ made: now, start, weeks, perWeek, themes, said: 0, no: [], dishes: planFor(state.recipes, state.meals, now, days, start, themes, state.prefs) });
+    onGo({ made: now, start, weeks, themes, said: 0, no: [], dishes: planFor(state.recipes, state.meals, now, days, start, themes, state.prefs) });
   };
   return (
     <Page>
@@ -77,9 +78,9 @@ function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) =>
       <p className="mb-6 text-muted-foreground text-pretty">{basis(state.prefs)} <Link to="/installningar#middagarna" className="font-semibold text-signature focus-visible:outline-2 focus-visible:outline-ring">{t("meal.change")}</Link></p>
       <Heading>{t("plan.weeks")}</Heading>
       <div role="group" aria-label={t("plan.weeks")} className={cn(tray, "mt-3 mb-6")}>{Array.from({ length: MAX_WEEKS }, (_, i) => i + 1).map((n) => <button key={n} type="button" aria-pressed={weeks === n} className={cn(trayPiece(weeks === n), "text-lg")} onClick={() => setWeeks(n)}>{n}</button>)}</div>
-      <Heading>{t("plan.howMany")}</Heading>
-      <div role="group" aria-label={t("plan.howMany")} className={cn(tray, "mt-3")}>{PER_WEEK.map((n) => <button key={n} type="button" aria-pressed={perWeek === n} className={cn(trayPiece(perWeek === n), "text-lg")} onClick={() => setPerWeek(n)}>{n}</button>)}</div>
-      <p className="mt-2.5 mb-6 text-[0.95rem] text-muted-foreground text-pretty">{free(0).length ? t("plan.open", { days: inWords(free(0).map(weekdayName)) }) : t(perWeek === 7 ? "plan.everyDay" : "plan.full")}{state.prefs.lunches && ` ${t("plan.sunday", { n: sunday })}`}</p>
+      <Heading>{t("plan.days")}</Heading>
+      <div role="group" aria-label={t("plan.days")} className="mt-3 grid grid-cols-7 gap-1.5">{weekDays(start).map((d, n) => <button key={n} type="button" aria-pressed={on.includes(n)} aria-label={weekdayName(d)} onClick={() => setOn(on.includes(n) ? on.filter((x) => x !== n) : [...on, n])} className={cn("min-h-12 rounded-md border text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring", on.includes(n) ? "border-foreground bg-foreground text-background" : "border-border")}>{shortWeekday(d).toLocaleLowerCase()}</button>)}</div>
+      <p className="mt-2.5 mb-6 text-[0.95rem] text-muted-foreground text-pretty empty:mt-0">{lasts && t("plan.sunday", { n: sunday })}</p>
       <Themes many={weeks > 2}>{each.map((w) => (
         <section key={w} className="mb-6">
           <Heading>{t("week.number", { n: weekNumber(addDays(start, w * 7)) })}</Heading>
@@ -89,7 +90,7 @@ function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) =>
         </section>
       ))}</Themes>
       <ErrorText>{error}</ErrorText>
-      <button type="button" disabled={busy} className={inkButton} onClick={go}>{t("plan.show")}</button>
+      <button type="button" disabled={busy || !days.length} className={inkButton} onClick={go}>{t("plan.show")}</button>
     </Page>
   );
 }

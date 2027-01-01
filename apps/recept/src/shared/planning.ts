@@ -3,20 +3,14 @@ import { alike, hurry, waste } from "./mix";
 import { cooked, REST_DAYS } from "./recipes";
 import { FIRST_PREFS } from "./staples";
 import { BATCH, DESSERT, EASY, EVERYDAY, FRESH, isSide, QUICK, shownTags, STARTER, WEEKDAY, WEEKEND } from "./tags";
-import { addDays, daysBetween, mondayOf, weekday } from "./week";
+import { addDays, daysBetween, mondayOf, weekDays, weekday } from "./week";
 
-/** Up to five are from Sunday to Thursday: the dinners that become lunch at work the day after. With seven nothing is left to decide. */
-export const PER_WEEK = [3, 4, 5, 7] as const;
-/** Days from Monday in the order they get a dish: with four Wednesday is open, with three Monday too. */
-const ORDER = [6, 3, 1, 0, 2], TREATS = [4, 5];
+/** The days that get a dish until the household says otherwise, counted from Monday: dinners that are lunch the day after, with Wednesday open. */
+export const FIRST_DAYS = [0, 1, 3, 6];
 export const isTreatDay = (day: string): boolean => weekday(day) >= 5;
 
-/** The days of a week, from its Monday, that are to have a dish when it should have `n`. Those that have one already count. */
-export function dishDays(monday: string, n: number, taken: string[]): string[] {
-  const days = (n > ORDER.length ? [...ORDER, ...TREATS] : ORDER).map((d) => addDays(monday, d));
-  const own = days.filter((d) => taken.includes(d));
-  return [...own, ...days.filter((d) => !taken.includes(d))].slice(0, Math.max(n, own.length)).sort();
-}
+/** The chosen days (0 = Monday) of the week that starts on `monday`. */
+export const dishDays = (monday: string, on: number[]): string[] => weekDays(monday).filter((_, n) => on.includes(n));
 
 /** Monday to Thursday after a Sunday that have no dish. A week that isn't planned yet is taken to be like the one before it. */
 function openAfter(sunday: string, dishes: string[]): string[] {
