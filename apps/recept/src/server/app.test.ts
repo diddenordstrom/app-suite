@@ -336,6 +336,15 @@ describe("the week", () => {
     const s = await anna.state();
     expect([s.meals.map((m) => [m.date, m.sent]), s.notes]).toEqual([[["2026-12-30", true]], []]);
     expect((await bo.call("PATCH", `/meals/${id}`, { date: "2026-12-29" })).status).toBe(404);
+    // Two dishes on each other's days, and never with a dish of another household.
+    const other = Number((await anna.call("POST", "/meals", { recipeId: (await anna.state()).recipes[0]!.id, date: "2027-01-01", servings: 2 })).body!.id), mine = (await anna.state()).meals.find((m) => m.id === id)!;
+    expect((await bo.call("POST", `/meals/${id}/trade`, { with: other })).status).toBe(404);
+    expect((await anna.call("POST", `/meals/${id}/trade`, { with: 9999 })).status).toBe(404);
+    expect((await anna.call("POST", `/meals/${id}/trade`, { with: other })).status).toBe(200);
+    const after = (await anna.state()).meals;
+    expect([after.find((m) => m.id === id)!.date, after.find((m) => m.id === other)!.date]).toEqual(["2027-01-01", mine.date]);
+    await anna.call("DELETE", `/meals/${other}`);
+    await anna.call("PATCH", `/meals/${id}`, { date: mine.date, servings: mine.servings });
     expect((await anna.call("PUT", "/days/2026-12-31", { kind: "fasta" })).status).toBe(400);
   });
   it("goes to Kvitt once, without what is at home", async () => {

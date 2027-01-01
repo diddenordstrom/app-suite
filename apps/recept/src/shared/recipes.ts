@@ -23,16 +23,22 @@ export function byLongestSince(recipes: Recipe[], meals: Meal[], today: string):
   return [...recipes].sort((a, b) => (c.get(a.id)?.last ?? "").localeCompare(c.get(b.id)?.last ?? "") || b.createdAt - a.createdAt || b.id - a.id);
 }
 
+/** Whether a word that is searched for is in the text. "färs" is mince and not "färsk basilika", and köttfärs goes by more than one name. */
+const finds = (word: string): ((text: string) => boolean) => {
+  const mince = word === "färs" ? /färs(?!k)/ : word === "köttfärs" ? /(?:kött|nöt|bland)färs/ : null;
+  return mince ? (text) => mince.test(text) : (text) => text.includes(word);
+};
+
 /** Every tag and every word have to fit; words are looked for in the title and the ingredients. */
 export function filterRecipes(recipes: Recipe[], query: string, tags: string[], difficulty: Difficulty | null = null, favourites = false): Recipe[] {
-  const words = query.toLocaleLowerCase("sv").split(/\s+/).filter(Boolean);
+  const words = query.toLocaleLowerCase("sv").split(/\s+/).filter(Boolean).map(finds);
   return recipes.filter((r) => {
     const own = shownTags(r);
     if (favourites && !r.favourite) return false;
     if (difficulty && r.difficulty !== difficulty) return false;
     if (!tags.every((t) => own.includes(t))) return false;
     const text = `${r.title} ${r.ingredients.map((i) => i.name).join(" ")}`.toLocaleLowerCase("sv");
-    return words.every((w) => text.includes(w));
+    return words.every((fits) => fits(text));
   });
 }
 
