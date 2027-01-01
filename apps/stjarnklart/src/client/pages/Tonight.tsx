@@ -14,8 +14,8 @@ import { LightCard } from "../components/LightCard";
 import { PhoneRed } from "../components/PhoneRed";
 import { clock, names, roughly, weekday } from "../format";
 import { t } from "../i18n";
-import { go } from "../nav";
-import { Button, Spinner } from "../ui";
+import { go, goSpots } from "../nav";
+import { Spinner } from "../ui";
 
 /** How clear it is, hour by hour. Grey where it is not dark. */
 function Strip({ night, label }: { night: Night; label: string }) {
@@ -56,12 +56,13 @@ export function Tonight({ night, place, clouds, loading, found, station, rare, r
       {picks.map(({ item, best }) => <Pick key={item.id} x={item} best={best} night={night} limit={limit} />)}
       {dark && !picks.length && <p className="mt-3 text-muted-foreground">{t("tonight.none")}</p>}
       {away && (
-        <button type="button" onClick={() => go({ tab: "spots", item: null })} className="mt-5 w-full rounded-card bg-card p-4 text-left focus-visible:outline-2 focus-visible:outline-ring">
+        <button type="button" onClick={goSpots} className="mt-5 w-full rounded-card bg-card p-4 text-left focus-visible:outline-2 focus-visible:outline-ring">
           <span className="text-sm font-semibold text-signature-foreground">{t("spots.trip")}</span>
           <b className="block font-display text-xl leading-tight font-normal">{t("spots.tripTo", { name: away.spot.name })}</b>
           <span>{t("spots.tripText", { from: roughly(away.spell.from), to: roughly(away.spell.to), names: names(away.items) })}</span>
         </button>
       )}
+      {!seat && <p className="mt-3 text-muted-foreground">{t("spots.addIn")} <button type="button" onClick={goSpots} className="min-h-11 text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">{t("settings.title")}</button></p>}
       {station.length > 0 && (
         <section className="mt-6">
           <h2 className="text-xl">{t("station.tonight")}</h2>
@@ -73,7 +74,6 @@ export function Tonight({ night, place, clouds, loading, found, station, rare, r
         </section>
       )}
       {ratio !== null && <LightCard ratio={ratio} at={seat?.name ?? null} />}
-      <Button variant="outline" size="lg" className="mt-3 h-auto min-h-12 w-full py-2" onClick={() => go({ tab: "spots", item: null })}>{t("spots.open")}</Button>
       <PhoneRed />
       <h2 className="mt-7 text-xl">{t("tonight.sky")}</h2>
       <p>{t("tonight.lit", { n: found.size, all: ITEMS.length })}</p>

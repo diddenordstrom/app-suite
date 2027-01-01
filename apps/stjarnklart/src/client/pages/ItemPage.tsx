@@ -12,7 +12,7 @@ import { Picture } from "../components/Picture";
 import { PassLine } from "../components/Station";
 import { clock, dayName, dayOnly, easeText, height, longDate, monthName, text, windIn } from "../format";
 import { type MsgKey, t } from "../i18n";
-import { go } from "../nav";
+import { go, goSpots } from "../nav";
 import { hintsFor } from "../hints";
 import { removeFind, saveFind } from "../store";
 import { Button, Input } from "../ui";
@@ -74,7 +74,7 @@ export function ItemPage({ x, night, place, finds, found, hint, onHint, fresh, t
           {find ? <>{fact("item.look", windIn(best.az))}{fact("item.height", height(best.alt))}</> : fact("item.level", easeText(x, limit))}
         </dl>
       ) : !moment && <p className="my-3"><b className="font-semibold">{t("item.not")}</b> {back && t(back.evening ? "item.nextEvening" : "item.nextMorning", { month: monthName(back.year, back.month, night.date) })}</p>}
-      {!find && better && <p className="my-2 font-semibold">{t("spots.better", { name: better })} <TextButton onClick={() => go({ tab: "spots", item: null })}>{t("spots.title")}</TextButton></p>}
+      {!find && better && <p className="my-2 font-semibold">{t("spots.better", { name: better })} <TextButton onClick={goSpots}>{t("spots.title")}</TextButton></p>}
       {(find || moment || x.kind === "planet") && <p className="my-2">{words.how}</p>}
       {x.id === "sol" && <NextSun place={place} />}
       {x.id === "ISS" && <Passes tle={tle} place={place} />}

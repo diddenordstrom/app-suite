@@ -6,7 +6,7 @@ import { TextButton } from "../components/bits";
 import { LightBar } from "../components/LightCard";
 import { names, roughly, windIn } from "../format";
 import { t } from "../i18n";
-import { go } from "../nav";
+import { go, SPOTS_ID } from "../nav";
 import { removeSpot, saveSpot, useNearby } from "../store";
 import { BusyButton, Button, buttonClass, ErrorText, Input, Spinner } from "../ui";
 
@@ -46,7 +46,7 @@ function SpotCard({ s: { spot, ratio, night }, home, found, seated, onSeat }: { 
   if (editing) return <SpotForm spot={spot} onDone={() => setEditing(false)} />;
   return (
     <article className="mt-3 rounded-card bg-card p-4">
-      <h2 className="text-xl">{spot.name}</h2>
+      <h3 className="font-display text-xl">{spot.name}</h3>
       <div className="mt-2">{ratio === null ? <p className="text-muted-foreground">{t("spots.unknown")}</p> : <LightBar ratio={ratio} />}</div>
       {won && <p>{won.length ? t("spots.opens", { names: names(won) }) : t("spots.opensNone")}</p>}
       {night.known && <p className="mt-1 text-muted-foreground">{clear ? t("spots.clear", { from: roughly(clear.from), to: roughly(clear.to) }) : t("spots.cloudy")}</p>}
@@ -83,13 +83,12 @@ function Darker({ place, home }: { place: string; home: number }) {
 export function Spots({ all, home, homeId, found, seat, onSeat }: { all: SpotNight[]; /** How bright it is at home. */ home: number | null; homeId: string; found: ReadonlySet<string>; seat: Spot | null; onSeat: (s: Spot | null) => void }) {
   const [adding, setAdding] = useState(false);
   return (
-    <>
-      <TextButton onClick={() => go({ tab: "tonight", item: null })}>{t("item.back")}</TextButton>
-      <h1 className="min-h-11 text-3xl md:text-4xl">{t("spots.title")}</h1>
-      {!all.length && !adding && <p className="mt-2 text-muted-foreground">{t("spots.empty")}</p>}
+    <section id={SPOTS_ID} className="scroll-mt-6">
+      <h2 className="text-xl">{t("spots.title")}</h2>
+      {!all.length && !adding && <p className="mt-1 text-muted-foreground">{t("spots.empty")}</p>}
       {all.map((s) => <SpotCard key={s.spot.id} s={s} home={home} found={found} seated={seat?.id === s.spot.id} onSeat={() => { onSeat(seat?.id === s.spot.id ? null : s.spot); go({ tab: "tonight", item: null }); }} />)}
       {adding ? <SpotForm onDone={() => setAdding(false)} /> : <Button size="lg" variant={all.length ? "outline" : "primary"} className="mt-4 w-full" onClick={() => setAdding(true)}>{t("spots.add")}</Button>}
-      {home !== null && <section className="mt-8"><h2 className="mb-1 text-xl">{t("near.title")}</h2><Darker place={homeId} home={home} /></section>}
-    </>
+      {home !== null && <><h3 className="mt-6 mb-1 font-display text-lg">{t("near.title")}</h3><Darker place={homeId} home={home} /></>}
+    </section>
   );
 }

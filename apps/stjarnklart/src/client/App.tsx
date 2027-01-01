@@ -108,12 +108,13 @@ function Inside() {
   useEffect(() => { if (!x) setLit(null); }, [x]);
 
   const better = x && !seat ? nights.filter((s) => s.ratio !== null && opens(limit, faintest(s.ratio)).includes(x)).sort((a, b) => a.ratio! - b.ratio!)[0]?.spot.name ?? null : null;
+  useEffect(() => { panel.current?.scrollTo(0, 0); }, [tab]);
   const light = (y: Item) => { setLit({ id: y.id, at: performance.now() }); wakeSound(); };
   const more = () => { if (x) setHints((h) => ({ ...h, [x.id]: Math.min(3, (h[x.id] ?? 0) + 1) })); };
   const aim = () => { wakeSound(); if (!isRed()) setRed(true); setAiming(true); };
   // On a phone the sky and the pages take a screen each; where there is room they stand side by side.
   const onSky = tab === "sky", read = !onSky && x;
-  const Tabs = (["tonight", "all", "settings"] as Exclude<Tab, "spots">[]).map((k) => (
+  const Tabs = (["tonight", "all", "settings"] as Tab[]).map((k) => (
     <button key={k} type="button" aria-current={tab === k && !x ? "page" : undefined} onClick={() => go({ tab: k, item: null })} className={`min-h-12 border-b-[3px] text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring ${tab === k && !x ? "border-signature" : "border-transparent text-muted-foreground"}`}>{t(`tab.${k}`)}</button>
   ));
   return (
@@ -134,7 +135,7 @@ function Inside() {
             {!read && <RedChip className="float-right ml-3" />}
             {offline && <p role="status" className="mb-3 rounded-card bg-card px-3.5 py-2.5 text-sm">{t("error.offline")}</p>}
             {x ? <ItemPage key={x.id} x={x} night={night} place={place} finds={finds} found={found} hint={hint} onHint={more} tle={tle} limit={limit} better={better} fresh={lit?.id === x.id} onFound={() => light(x)} onAim={aim} />
-              : tab === "all" ? <Collection found={found} /> : tab === "settings" ? <Settings /> : tab === "spots" ? <Spots all={nights} home={homeRatio} homeId={home.id} found={found} seat={seat} onSeat={sit} /> : <Tonight night={night} place={place} clouds={clouds} loading={loading} found={found} station={station} rare={rare} ratio={ratio} spots={nights} seat={seat} onHome={() => sit(null)} />}
+              : tab === "all" ? <Collection found={found} /> : tab === "settings" ? <Settings spots={<Spots all={nights} home={homeRatio} homeId={home.id} found={found} seat={seat} onSeat={sit} />} /> : <Tonight night={night} place={place} clouds={clouds} loading={loading} found={found} station={station} rare={rare} ratio={ratio} spots={nights} seat={seat} onHome={() => sit(null)} />}
           </div>
         </main>
       </div>
