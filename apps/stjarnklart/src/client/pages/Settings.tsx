@@ -4,9 +4,10 @@ import { hereId, isHere, PLACES, placeOf } from "@/shared/places";
 import { pushRequest } from "../api";
 import { TextButton } from "../components/bits";
 import { setSound, soundOn } from "../chime";
+import { goFeed } from "../nav";
 import { lang, LANGS, setLang, t } from "../i18n";
 import { setPrefs, signOut, useStore } from "../store";
-import { BusyButton, ErrorText, PushSettings, SegmentedControl, SuiteLink } from "../ui";
+import { Button, BusyButton, ErrorText, PushSettings, SegmentedControl, SuiteLink } from "../ui";
 
 /** The phone's own position, asked for from a tap and rounded before anything is kept or sent. */
 function Here() {
@@ -50,6 +51,11 @@ export function Settings({ spots }: { spots: ReactNode }) {
       <PushSettings request={pushRequest} intro={t("settings.push")}>
         <div><p className="mb-1.5 text-sm text-muted-foreground">{t("settings.latest")}</p><SegmentedControl className="flex w-full" aria-label={t("settings.latest")} value={prefs.latest} options={LATEST.map((v) => ({ value: v as string, label: v }))} onChange={(latest) => setPrefs({ latest })} /></div>
       </PushSettings>
+      <section>
+        <h2 className="text-xl">{t("settings.calendar")}</h2>
+        <p className="mt-1 mb-3 text-muted-foreground">{t("settings.calendarText")}</p>
+        <Button variant="outline" size="lg" className="w-full" onClick={goFeed}>{t("feed.make")}</Button>
+      </section>
       <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={sound} onChange={(e) => { setSound(e.target.checked); setSoundNow(e.target.checked); }} className="size-5 shrink-0 accent-primary" />{t("settings.sound")}</label>
       <section><h2 className="mb-2 text-xl">{t("settings.language")}</h2><SegmentedControl className="flex w-full" aria-label={t("settings.language")} value={lang} options={LANGS} onChange={setLang} /></section>
       <section>

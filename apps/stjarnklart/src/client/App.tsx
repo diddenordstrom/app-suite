@@ -18,6 +18,8 @@ import { TabBar } from "./components/TabBar";
 import { wakeSound } from "./chime";
 import { t } from "./i18n";
 import { go, type Tab, useWhere } from "./nav";
+import { Ahead, Events } from "./pages/Events";
+import { yearOf } from "@/shared/events";
 import { Collection } from "./pages/Collection";
 import { ItemPage } from "./pages/ItemPage";
 import { Spots } from "./pages/Spots";
@@ -84,6 +86,7 @@ function Inside() {
     const sun = sunEclipse(Date.now(), SUN_DAYS, place);
     return [...(sun ? [sun] : []), ...rareTonight(night, place, kp).filter((r) => r.to > Date.now())];
   }, [night, place, kp]);
+  const year = useMemo(() => yearOf(date, home), [date, home]), events = useMemo(() => year.filter((e) => prefs.events.includes(e.kind)), [year, prefs.events]);
   const [step, setStep] = useState(() => stepNow(night));
   const stepRef = useRef(step), /** What was pressed on the sky itself. */ pressed = useRef<string | null>(null);
   useEffect(() => { stepRef.current = step; }, [step]);
@@ -128,8 +131,8 @@ function Inside() {
   const aim = () => { wakeSound(); if (!isRed()) setRed(true); setAiming(true); };
   // On a phone the sky and the pages take a screen each; where there is room they stand side by side.
   const onSky = tab === "sky", read = !onSky && x;
-  const Tabs = (["tonight", "all", "settings"] as Tab[]).map((k) => (
-    <button key={k} type="button" aria-current={tab === k && !x ? "page" : undefined} onClick={() => go({ tab: k, item: null })} className={`min-h-12 border-b-[3px] text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring ${tab === k && !x ? "border-signature" : "border-transparent text-muted-foreground"}`}>{t(`tab.${k}`)}</button>
+  const Tabs = (["tonight", "all", "settings"] as Exclude<Tab, "events">[]).map((k) => (
+    <button key={k} type="button" aria-current={tab === k && !x ? "page" : undefined} onClick={() => go({ tab: k, item: null })} className={`min-h-12 border-b-[3px] text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring ${(tab === k || (tab === "events" && k === "tonight")) && !x ? "border-signature" : "border-transparent text-muted-foreground"}`}>{t(`tab.${k}`)}</button>
   ));
   return (
     <div className="grid h-full grid-rows-[minmax(0,1fr)_auto]">
@@ -152,7 +155,7 @@ function Inside() {
             {!read && <RedChip className="float-right ml-3" />}
             {offline && <p role="status" className="mb-3 rounded-card bg-card px-3.5 py-2.5 text-sm">{t("error.offline")}</p>}
             {x ? <ItemPage key={x.id} x={x} night={night} place={place} finds={finds} found={found} hint={hint} onHint={more} tle={tle} limit={limit} better={better} fresh={lit?.id === x.id} onFound={() => light(x)} onAim={aim} />
-              : tab === "all" ? <Collection found={found} /> : tab === "settings" ? <Settings spots={<Spots all={nights} home={homeRatio} homeId={home.id} found={found} seat={seat} onSeat={sit} />} /> : <Tonight night={night} place={place} clouds={clouds} loading={loading} found={found} station={station} rare={rare} ratio={ratio} spots={nights} seat={seat} onHome={() => sit(null)} />}
+              : tab === "events" ? <Events events={events} kinds={prefs.events} today={date} /> : tab === "all" ? <Collection found={found} /> : tab === "settings" ? <Settings spots={<Spots all={nights} home={homeRatio} homeId={home.id} found={found} seat={seat} onSeat={sit} />} /> : <Tonight ahead={<Ahead events={events} today={date} />} night={night} place={place} clouds={clouds} loading={loading} found={found} station={station} rare={rare} ratio={ratio} spots={nights} seat={seat} onHome={() => sit(null)} />}
           </div>
         </main>
       </div>

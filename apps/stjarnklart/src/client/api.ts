@@ -1,4 +1,4 @@
-import type { AuroraResponse, CloudsResponse, Find, LightResponse, NearbyResponse, Prefs, StateResponse, StationResponse } from "@/shared/api";
+import type { AuroraResponse, CalendarResponse, CloudsResponse, Find, LightResponse, NearbyResponse, Prefs, StateResponse, StationResponse } from "@/shared/api";
 
 import type { Spot } from "@/shared/spots";
 
@@ -28,6 +28,8 @@ export const getClouds = async (place: string) => (await (await send(`/clouds?pl
 export const getAurora = async () => (await (await send("/aurora")).json()) as AuroraResponse;
 export const getLight = async (place: string) => (await (await send(`/light?place=${encodeURIComponent(place)}`)).json()) as LightResponse;
 export const getStation = async () => (await (await send("/station")).json()) as StationResponse;
+/** The link the phone's own calendar subscribes to: looked up, made (anew) or turned off. */
+export const calendarLink = async (method: "GET" | "POST" | "DELETE" = "GET", lang?: string) => (await (await send("/calendar", method, method === "POST" ? { lang } : undefined)).json()) as CalendarResponse;
 export const signOut = () => send("/auth/logout", "POST");
 export const loginHref = () => `/api/auth/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`;
 /** For the shared notifications card (@homelab/ui). */

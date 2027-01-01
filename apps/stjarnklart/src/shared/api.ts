@@ -1,3 +1,4 @@
+import { EVENT_KINDS, type EventKind } from "./events";
 import type { Kp } from "./rare";
 import type { Ring, Spot } from "./spots";
 import type { Tle } from "./station";
@@ -9,8 +10,12 @@ export interface Prefs {
   place: string;
   /** Not told later than this, and not about what is best later. */
   latest: string;
+  /** What is wanted in the calendar, here and in the phone's own. */
+  events: EventKind[];
 }
-export const DEFAULT_PREFS: Prefs = { place: "stockholm", latest: "23:00" };
+export const DEFAULT_PREFS: Prefs = { place: "stockholm", latest: "23:00", events: [...EVENT_KINDS] };
+/** The link that the phone's own calendar subscribes to. */
+export type CalendarResponse = { enabled: false } | { enabled: true; url: string; /** When a calendar last asked for it. */ fetchedAt: number | null };
 export const LATEST = ["20:00", "21:00", "22:00", "23:00"] as const;
 export const MAX_PLACE = 40;
 export const MAX_NOTE = 200;

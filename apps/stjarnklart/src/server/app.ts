@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createAuth, type AuthEnv, type Push } from "@homelab/server-kit";
+import { createCalendar } from "./calendar";
+import { EVENT_KINDS } from "../shared/events";
 import { type AuroraResponse, type Find, LATEST, type LightResponse, type NearbyResponse, MAX_NOTE, MAX_PLACE, type Prefs, type StateResponse, type StationResponse } from "../shared/api";
 import { itemOf } from "../shared/items";
 import { hereId, placeOf } from "../shared/places";
@@ -41,6 +43,7 @@ function readPrefs(b: Record<string, unknown>): Partial<Prefs> {
   const p: Partial<Prefs> = {};
   if (b.place !== undefined) { const place = placeOf(b.place); if (!place) throw bad("bad place"); p.place = place.id; }
   if (b.latest !== undefined) { if (!(LATEST as readonly unknown[]).includes(b.latest)) throw bad("bad time"); p.latest = b.latest as string; }
+  if (b.events !== undefined) { const list = b.events; if (!Array.isArray(list)) throw bad("bad kinds"); p.events = EVENT_KINDS.filter((k) => list.includes(k)); if (p.events.length !== list.length) throw bad("bad kinds"); }
   return p;
 }
 
@@ -55,7 +58,7 @@ export function createApp(db: Db, config: Config, { store, clouds, station, ligh
   });
   api.get("/health", (c) => c.json({ ok: true }));
   api.route("/auth", auth.routes());
-  for (const path of ["/state", "/finds/*", "/spots/*", "/nearby", "/prefs", "/clouds", "/station", "/light", "/aurora", "/push/*"]) api.use(path, auth.requireUser);
+  for (const path of ["/state", "/finds/*", "/spots/*", "/nearby", "/prefs", "/clouds", "/station", "/light", "/aurora", "/push/*", "/calendar"]) api.use(path, auth.requireUser);
 
   const json = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: "too large" }, 413) });
   const body = async (c: { req: { json(): Promise<unknown> } }) => {
@@ -95,6 +98,15 @@ export function createApp(db: Db, config: Config, { store, clouds, station, ligh
     return c.json({ place: place.id, ratio: await light(place) } satisfies LightResponse);
   });
   api.get("/station", async (c) => c.json({ tle: await station() } satisfies StationResponse));
+  // A calendar can't sign in: the secret in its link is the key.
+  const calendar = createCalendar(db, config, store, now);
+  api.get("/calendar/:token/stjarnklart.ics", (c) => {
+    const file = calendar.file(c.req.param("token"));
+    return file === null ? c.text("Not found", 404) : c.body(file, 200, { "content-type": "text/calendar; charset=utf-8", "content-disposition": "inline; filename=stjarnklart.ics", "cache-control": "private, max-age=300", "x-robots-tag": "noindex", "x-content-type-options": "nosniff" });
+  });
+  api.get("/calendar", (c) => c.json(calendar.link(c.get("user").id)));
+  api.post("/calendar", json, async (c) => c.json(calendar.make(c.get("user").id, (await body(c)).lang === "en" ? "en" : "sv")));
+  api.delete("/calendar", (c) => { calendar.drop(c.get("user").id); return c.json({ enabled: false }); });
   if (push) api.route("/", push.routes());
   api.all("*", (c) => c.json({ error: "not found" }, 404));
   app.route("/api", api);
