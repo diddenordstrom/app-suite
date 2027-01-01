@@ -3,7 +3,7 @@ title: Hundöra, a book club for friends
 summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, whether a library has a book in, removing a person, what critics and readers elsewhere think, the diary and its numbers, the statistics and how many pages a book has, what is hot in the world, what a book is about, and what is left out
 type: decision
 status: accepted
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Hundöra: a book club for friends
@@ -400,8 +400,6 @@ Notifications other than those one asks the clock for, envelopes to those who co
 
 ## Open
 
-- Dragging has only been tried with a mouse and an emulated phone.
-- Passkeys haven't been tried on a real phone ([passkeys.md](passkeys.md)).
 - A club that reads one book in two languages: two books today, with separate slips.
 - Goodreads: tried with a real file of four books, without reviews, days or a shelf of one's own in it. A big one hasn't been tried.
 - Audiobookshelf: AudioBooth itself hasn't been tried, nor a server with other people's books in it, where tracks are named in all kinds of ways.

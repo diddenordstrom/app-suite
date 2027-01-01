@@ -3,7 +3,7 @@ title: Notis: one heap of notes, sorted by date, tags, search and links
 summary: Why Notis has no folders, one view for writing, speaking and editing, rules the user can see for tags and links, people to keep in touch with, speech to text in its own memory-limited container, Markdown and pictures, the MCP connection, and what is not built yet
 type: decision
 status: accepted
-updated: 2026-12-26
+updated: 2027-01-01
 ---
 
 # Notis
@@ -117,5 +117,6 @@ Everything done in the app is an op ([`ops.ts`](../../apps/notis/src/client/ops.
 ## Open
 
 - Demo mode and a place in the portfolio wait until the app has been used for a while.
-- Not tried yet: the calendar link and five minutes of recording on an iPhone, an iPhone's own recorder in the installed app, memos recorded in noise, and the speed on the server.
+- Not tried yet: the calendar link and five minutes of recording on an iPhone, an iPhone's own recorder in the installed app, and the speed on the server.
+- **Memos recorded in some noise** come out with about nine words in ten right, by one user's estimate and not measured (2027-01-01). Good enough for notes one reads oneself, not for acting on a word unasked. Not tried: everyday words as hints beside the names, a wider search (`beam_size` is 2), and a larger model, which needs more memory than the container has. Compare them on real noisy memos first.
 - Not built: a front page with the calendar and news, sending "köp mjölk" on to Kvitt, importing notes from other apps, sending things to Notis from an iPhone's share menu.

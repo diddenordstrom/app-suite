@@ -3,7 +3,7 @@ title: Passkeys for people without an account
 summary: server-kit saves and checks passkeys with SimpleWebAuthn for apps whose users only have a name and a link; what is required, how challenges are kept, and why the hostname can't change
 type: decision
 status: accepted
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 # Passkeys for people without an account
@@ -33,4 +33,4 @@ A passkey is tied to the hostname of `PUBLIC_URL`. If an app moves, every saved 
 
 ## Open
 
-- Tried with a software key in the tests and with Chrome's virtual authenticator, not yet on a real iPhone, in Safari and from the home screen.
+- Tried with a software key in the tests and with Chrome's virtual authenticator, and with Face ID on a real iPhone in Hundöra (2027-01-01). Whether that was in Safari or from the home screen isn't noted, so the other one may be untried.
