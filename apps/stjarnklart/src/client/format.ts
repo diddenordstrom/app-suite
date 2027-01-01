@@ -1,6 +1,7 @@
 import type { Item } from "@/shared/items";
 import { textOf } from "@/shared/texts";
 import { local } from "@/shared/night";
+import { ease } from "@/shared/light";
 import { lang, locale, type MsgKey, t, tn } from "./i18n";
 
 export const text = (x: Item) => textOf(x.id, lang);
@@ -19,3 +20,10 @@ export const weekday = (date: string) => `${lang === "sv" ? "på" : "on"} ${utc(
 export const monthName = (year: number, month: number, now: string) => utc(`${year}-${String(month).padStart(2, "0")}-01`).toLocaleDateString(locale, { month: "long", ...(year * 12 + month - (Number(now.slice(0, 4)) * 12 + Number(now.slice(5, 7))) > 10 && { year: "numeric" }), timeZone: "UTC" });
 /** Names that are ordinary words are written small inside a Swedish sentence. */
 export const inside = (name: string) => (name === t("moon") ? name.toLocaleLowerCase(locale) : name);
+/** "måndag 18 januari", "Monday 18 January". */
+export const dayName = (date: string) => utc(date).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+export const dayOnly = (date: string) => utc(date).toLocaleDateString(locale, { day: "numeric", month: "long", timeZone: "UTC" });
+/** How hard it is from here, or in general while the light here is unknown. */
+export const easeText = (x: Item, limit: number | null) => { const e = ease(x, limit); return limit === null && e !== "luck" ? t(x.level === 1 ? "ease.town" : "ease.night") : t(`ease.${e}`); };
+/** "1,4", "12". */
+export const times = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: n < 10 ? 1 : 0 });

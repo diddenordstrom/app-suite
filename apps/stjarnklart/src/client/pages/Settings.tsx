@@ -1,12 +1,35 @@
 import { useState } from "react";
 import { LATEST } from "@/shared/api";
-import { PLACES } from "@/shared/places";
+import { hereId, isHere, PLACES, placeOf } from "@/shared/places";
 import { pushRequest } from "../api";
 import { TextButton } from "../components/bits";
 import { setSound, soundOn } from "../chime";
 import { lang, LANGS, setLang, t } from "../i18n";
 import { setPrefs, signOut, useStore } from "../store";
-import { ErrorText, PushSettings, SegmentedControl, SuiteLink } from "../ui";
+import { BusyButton, ErrorText, PushSettings, SegmentedControl, SuiteLink } from "../ui";
+
+/** The phone's own position, asked for from a tap and rounded before anything is kept or sent. */
+function Here() {
+  const { place } = useStore().prefs;
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const find = () => {
+    setBusy(true); setError(null);
+    const done = (why?: "Denied" | "Failed" | "Far") => { setBusy(false); setError(why ? t(`settings.here${why}`) : null); };
+    if (!("geolocation" in navigator)) return done("Failed");
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      const id = hereId(coords.latitude, coords.longitude);
+      if (!id) return done("Far");
+      setPrefs({ place: id }); done();
+    }, (e) => done(e.code === e.PERMISSION_DENIED ? "Denied" : "Failed"), { maximumAge: 10 * 60_000, timeout: 15_000 });
+  };
+  return (
+    <div className="mb-4 space-y-2">
+      {isHere(place) && <p className="font-semibold">{t("settings.hereIs", { at: placeOf(place)?.name ?? "" })}</p>}
+      <BusyButton variant={isHere(place) ? "outline" : "primary"} size="lg" className="w-full" busy={busy} busyLabel={t("settings.hereWait")} onClick={find}>{t(isHere(place) ? "settings.hereAgain" : "settings.here")}</BusyButton>
+      <ErrorText>{error}</ErrorText>
+    </div>
+  );
+}
 
 export function Settings() {
   const { user, prefs } = useStore();
@@ -21,6 +44,8 @@ export function Settings() {
       <section>
         <h2 className="text-xl">{t("settings.place")}</h2>
         <p className="mt-1 mb-3 text-muted-foreground">{t("settings.placeText")}</p>
+        <Here />
+        <p className="mb-2 text-sm text-muted-foreground">{t("settings.orTown")}</p>
         <div role="group" aria-label={t("settings.place")} className="flex flex-wrap gap-1.5">{PLACES.map((p) => <button key={p.id} type="button" aria-pressed={p.id === prefs.place} className={chip(p.id === prefs.place)} onClick={() => setPrefs({ place: p.id })}>{p.name}</button>)}</div>
       </section>
       <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={sound} onChange={(e) => { setSound(e.target.checked); setSoundNow(e.target.checked); }} className="size-5 shrink-0 accent-primary" />{t("settings.sound")}</label>

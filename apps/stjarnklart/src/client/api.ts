@@ -1,4 +1,4 @@
-import type { CloudsResponse, Find, Prefs, StateResponse } from "@/shared/api";
+import type { CloudsResponse, Find, LightResponse, Prefs, StateResponse, StationResponse } from "@/shared/api";
 
 export interface User { id: number; name: string | null; email: string | null }
 
@@ -19,7 +19,9 @@ export const getState = async () => (await (await send("/state")).json()) as Sta
 export const putFind = ({ id, ...f }: Find) => send(`/finds/${id}`, "PUT", f);
 export const dropFind = (id: string) => send(`/finds/${id}`, "DELETE");
 export const patchPrefs = (p: Partial<Prefs>) => send("/prefs", "PATCH", p);
-export const getClouds = async (place: string) => (await (await send(`/clouds?place=${place}`)).json()) as CloudsResponse;
+export const getClouds = async (place: string) => (await (await send(`/clouds?place=${encodeURIComponent(place)}`)).json()) as CloudsResponse;
+export const getLight = async (place: string) => (await (await send(`/light?place=${encodeURIComponent(place)}`)).json()) as LightResponse;
+export const getStation = async () => (await (await send("/station")).json()) as StationResponse;
 export const signOut = () => send("/auth/logout", "POST");
 export const loginHref = () => `/api/auth/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`;
 /** For the shared notifications card (@homelab/ui). */

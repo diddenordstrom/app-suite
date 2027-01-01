@@ -1,4 +1,4 @@
-/** Where one stands, by town: near enough for the sky and the clouds, and nothing more exact is ever asked for or kept. `east`: how far east of true north a compass points there, in degrees (2027, rounded). */
+/** Where one stands: a town from the list, or the phone's own position to about a kilometre, which is as fine as the clouds are known. `east`: how far east of true north a compass points there, in degrees (2027, rounded). */
 export interface Place { id: string; name: string; lat: number; lon: number; east: number }
 export const PLACES: Place[] = [
   { id: "boras", name: "Borås", lat: 57.72, lon: 12.94, east: 5 },
@@ -26,4 +26,20 @@ export const PLACES: Place[] = [
 ];
 const BY = new Map(PLACES.map((p) => [p.id, p]));
 export const DEFAULT_PLACE = "stockholm";
-export const placeOf = (id: unknown): Place | undefined => (typeof id === "string" ? BY.get(id) : undefined);
+/** Times and towns here are Swedish, so a position of one's own has to be in the neighbourhood. */
+const NEAR = { lat: [54, 72], lon: [4, 32] } as const;
+/** A position as it is kept: "57.70,11.97". Null when it is too far away. */
+export function hereId(lat: number, lon: number): string | null {
+  if (!(lat >= NEAR.lat[0] && lat <= NEAR.lat[1] && lon >= NEAR.lon[0] && lon <= NEAR.lon[1])) return null;
+  return `${lat.toFixed(2)},${lon.toFixed(2)}`;
+}
+export const isHere = (id: string) => id.includes(",");
+/** The list's compass values drawn out to the places between; within a degree of them, and the compass is set against the sky anyway. */
+const eastAt = (lat: number, lon: number) => Math.round((-12.4 + 0.194 * lat + 0.473 * lon) * 2) / 2;
+export function placeOf(id: unknown): Place | undefined {
+  if (typeof id !== "string") return undefined;
+  const m = /^(\d{2}\.\d{2}),(\d{1,2}\.\d{2})$/.exec(id);
+  if (!m) return BY.get(id);
+  const lat = Number(m[1]), lon = Number(m[2]);
+  return hereId(lat, lon) === id ? { id, name: id.replace(",", ", "), lat, lon, east: eastAt(lat, lon) } : undefined;
+}

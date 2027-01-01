@@ -2,8 +2,9 @@ import stars from "@/shared/catalog/stars.json";
 import { moonFrom } from "@/shared/ephemeris";
 import { type Item, ITEMS, isPlanet, LINES, way, where } from "@/shared/items";
 import type { Step } from "@/shared/night";
+import type { Pass } from "@/shared/station";
 import { clamp, cross, D, dot, norm, sum, turnTo, type Vec } from "@/shared/vec";
-import { text, wind } from "../format";
+import { clock, text, wind } from "../format";
 import { t } from "../i18n";
 import { glowOf, type Palette, PLANET_COLOR } from "./palette";
 
@@ -17,6 +18,7 @@ export interface Scene {
   /** When something was lit just now (performance.now()), for the moment it lights up. */
   lit: { id: string; at: number } | null;
   clouds: boolean;
+  pass: Pass | null;
 }
 export type Point = [number, number];
 export interface View { W: number; H: number; s: number; F: Vec; R: Vec; U: Vec }
@@ -150,6 +152,19 @@ export function drawSky(x2: CanvasRenderingContext2D, view: View, look: Look, sc
       if (chosen.kind !== "constellation") { x2.strokeStyle = K["sky-way"]; x2.lineWidth = 2.5; x2.beginPath(); x2.arc(p[0], p[1], (big ? 24 : 19) + (still ? 0 : Math.sin(now / 500) * 1.5), 0, Math.PI * 2); x2.stroke(); }
       const top = chosen.kind === "constellation" ? Math.min(...LINES[chosen.id]!.flat().map((v) => project(v, view)?.[1] ?? 1e4)) - 16 : p[1] - 32;
       label(text(chosen).name, p[0], Math.max(top, 74));
+    }
+  }
+
+  // The space station goes its own way, so its path is fixed to the ground and not to the stars.
+  if (scene.pass) {
+    const P = scene.pass.path.filter((_, i, all) => i % 2 === 0 || i === all.length - 1).map((q) => project(over(q.az, q.alt), view)).filter((p): p is Point => p !== null);
+    if (P.length > 1) {
+      const a = P.at(-2)!, b = P.at(-1)!, d = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      x2.strokeStyle = x2.fillStyle = K["sky-way"]; x2.lineWidth = big ? 3.5 : 2.6; x2.lineCap = "round"; x2.setLineDash([1, 8]);
+      x2.beginPath(); P.forEach((p) => x2.lineTo(p[0], p[1])); x2.stroke(); x2.setLineDash([]); dotAt(P[0]!, 5, K["sky-way"]);
+      x2.beginPath(); for (const o of [0, 2.5, -2.5]) x2.lineTo(b[0] + Math.cos(d + o) * 12, b[1] + Math.sin(d + o) * 12); x2.fill();
+      const { top } = scene.pass, m = project(over(top.az, top.alt), view);
+      if (m) label(clock(top.t), m[0], m[1] - 14);
     }
   }
 

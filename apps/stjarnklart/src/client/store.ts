@@ -1,7 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { cloudMap, type CloudsResponse, DEFAULT_PREFS, type Find, type Prefs } from "@/shared/api";
 import type { Clouds } from "@/shared/night";
-import { ApiError, dropFind, getClouds, getMe, getState, patchPrefs, putFind, signOut as leave, type User } from "./api";
+import { isTle, type Tle } from "@/shared/station";
+import { ApiError, dropFind, getClouds, getLight, getMe, getState, getStation, patchPrefs, putFind, signOut as leave, type User } from "./api";
 import { apply, type Kept, type Op, queue } from "./ops";
 
 /*
@@ -104,4 +105,30 @@ export function useClouds(place: string, ready: boolean): { clouds: Clouds; load
     return () => { on = false; clearInterval(h); document.removeEventListener("visibilitychange", ask); };
   }, [place, ready]);
   return got?.place === place ? { clouds: got.clouds, loading: false } : { clouds: new Map(), loading: true };
+}
+
+const STATION_KEY = "stjarnklart-station";
+/** The space station's orbit, the last one kept for when there is no network: it is good for days. */
+export function useStation(): Tle | null {
+  const [tle, setTle] = useState<Tle | null>(() => { try { const v: unknown = JSON.parse(localStorage.getItem(STATION_KEY) ?? "null"); return isTle(v) ? v : null; } catch { return null; } });
+  useEffect(() => {
+    let on = true;
+    const ask = () => { getStation().then((s) => { if (!on || !s.tle) return; setTle((old) => (old?.[0] === s.tle![0] ? old : s.tle)); try { localStorage.setItem(STATION_KEY, JSON.stringify(s.tle)); } catch { /* blocked */ } }, () => {}); };
+    ask();
+    const h = setInterval(ask, 6 * 3600_000);
+    return () => { on = false; clearInterval(h); };
+  }, []);
+  return tle;
+}
+
+const LIGHT_KEY = "stjarnklart-light";
+/** How bright the sky is over a place. It changes once a year, so what was known last is good. */
+export function useLight(place: string): number | null {
+  const [got, setGot] = useState<{ place: string; ratio: number } | null>(() => { try { return JSON.parse(localStorage.getItem(LIGHT_KEY) ?? "null") as { place: string; ratio: number } | null; } catch { return null; } });
+  useEffect(() => {
+    let on = true;
+    getLight(place).then(({ ratio }) => { if (!on || ratio === null) return; const now = { place, ratio }; setGot(now); try { localStorage.setItem(LIGHT_KEY, JSON.stringify(now)); } catch { /* blocked */ } }, () => {});
+    return () => { on = false; };
+  }, [place]);
+  return got?.place === place && typeof got.ratio === "number" ? got.ratio : null;
 }

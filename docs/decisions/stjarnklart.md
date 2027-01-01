@@ -1,6 +1,6 @@
 ---
 title: Stjärnklart, learning the sky by finding it
-summary: A dark drawn sky that lights up with what one finds by pointing the phone at it, with the bare eye only; why there are no arrows unless asked for, how the compass is set, the red mode, when the one notification comes, and what runs on the phone and on the server
+summary: A dark drawn sky that lights up with what one finds by pointing the phone at it, with the bare eye only; why there are no arrows unless asked for, how the compass is set, the red mode, when the one notification comes, and what the lamps and the clouds do to the suggestions, and what runs on the phone and on the server
 type: decision
 status: accepted
 updated: 2027-01-01
@@ -14,7 +14,8 @@ An app for going out and learning what is up there, without a telescope (`apps/s
 
 - **59 things for the bare eye** (`shared/items.ts`): the five planets one can see, 26 clear constellations and not all 88, 15 stars, Andromeda and the Milky Way, five blurry things, and six moments such as the space station and northern lights. Uranus and Neptune are left out, since nobody finds them by eye.
 - **No streaks and nothing that is lost.** The sky comes back next year.
-- **Moments are ticked off by hand.** Times for the space station are not built.
+- **Moments are ticked off by hand.**
+- **The space station** has its times: when it comes, from where to where, how high, and whether it goes out in the shadow of the earth, with its path on the map. It is only shown when it can be seen, so there are weeks without; then the app says about when it is back. Its orbit is from CelesTrak twice a day, and its times are trusted for ten days after it was measured. Checked against PyEphem. The notification mentions it, but it is no reason of its own for one.
 
 ## Pointing the phone
 
@@ -38,7 +39,19 @@ An app for going out and learning what is up there, without a telescope (`apps/s
 
 - **Suggestions follow the clouds.** Overcast: stay in, and which night looks clear next. A gap: between which hours to go out, and only what is up then.
 - **One notification a night at most,** 45 minutes ahead, and only when it is dark and clear (at most 35 % cloud) for an hour and something not found is up before the hour chosen in Settings. Nothing when it is overcast, or when the forecast couldn't be had. Looked at every five minutes, because forecasts change.
-- **Cloud cover is from Open-Meteo,** like Fartlek's weather. It is asked about a town from a list, never about where somebody is, and everybody in a town shares an answer for half an hour.
+- **Cloud cover is from Open-Meteo,** like Fartlek's weather. Everybody in the same place shares an answer for half an hour.
+
+## Where one is
+
+A town from a list, or the phone's own position, asked for from a tap. It was only the list at first, so as not to ask, but clouds and lamps differ within a few kilometres of a town. The position is rounded to two decimals, about a kilometre, on the phone, and nothing finer is sent or kept. It has to be in or around Sweden, since the times are Swedish.
+
+## How hard things are
+
+- **It depends on the lamps.** The first version had three levels set by hand, the same for everybody. Now each thing has a brightness (`mag` in `shared/items.ts`, set by hand: for a constellation its faintest star that is needed), and the place has a faintest star that can be seen; the difference says how hard it is *from there* (`shared/light.ts`). Three things are still a matter of luck.
+- **An index of our own, 0 to 10,** half a magnitude a step: 0 is a natural sky, 10 the middle of a large city. It is not the Bortle scale, which is judged by eye over the whole sky.
+- **From David Lorenz's light pollution atlas,** worked out from a year of satellite pictures. He expects others to use it and asks that it isn't called Bortle. The server fetches the square it needs and keeps only the number for the place; nothing of the atlas is in the repo. The Falchi atlas it follows is licensed for non-commercial use only.
+- **What drowns in the light isn't suggested** while there is something else, and is never a reason for a notification.
+- The moon isn't counted in, only mentioned.
 
 ## The phone and the server
 
@@ -53,5 +66,4 @@ Dusk in flat colours over a spruce forest with a cabin, chosen over a picture bo
 ## Open
 
 - A large picture of one's own sky on the TV.
-- When the space station passes.
 - No demo mode, and not in the portfolio yet.

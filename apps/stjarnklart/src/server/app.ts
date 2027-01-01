@@ -1,10 +1,12 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createAuth, type AuthEnv, type Push } from "@homelab/server-kit";
-import { type Find, LATEST, MAX_NOTE, MAX_PLACE, type Prefs, type StateResponse } from "../shared/api";
+import { type Find, LATEST, type LightResponse, MAX_NOTE, MAX_PLACE, type Prefs, type StateResponse, type StationResponse } from "../shared/api";
 import { itemOf } from "../shared/items";
 import { placeOf } from "../shared/places";
 import type { GetClouds } from "./clouds";
+import type { GetLight } from "./light";
+import type { GetStation } from "./station";
 import type { Config } from "./config";
 import type { Db } from "./db";
 import { sessions, users } from "./db/schema";
@@ -32,7 +34,7 @@ function readPrefs(b: Record<string, unknown>): Partial<Prefs> {
   return p;
 }
 
-export function createApp(db: Db, config: Config, { store, clouds, push, now = Date.now }: { store: Store; clouds: GetClouds; push?: Pick<Push, "routes">; now?: () => number }) {
+export function createApp(db: Db, config: Config, { store, clouds, station, light, push, now = Date.now }: { store: Store; clouds: GetClouds; station: GetStation; light: GetLight; push?: Pick<Push, "routes">; now?: () => number }) {
   const app = new Hono();
   const api = new Hono<AuthEnv>();
   const auth = createAuth(db, config, { users, sessions });
@@ -43,7 +45,7 @@ export function createApp(db: Db, config: Config, { store, clouds, push, now = D
   });
   api.get("/health", (c) => c.json({ ok: true }));
   api.route("/auth", auth.routes());
-  for (const path of ["/state", "/finds/*", "/prefs", "/clouds", "/push/*"]) api.use(path, auth.requireUser);
+  for (const path of ["/state", "/finds/*", "/prefs", "/clouds", "/station", "/light", "/push/*"]) api.use(path, auth.requireUser);
 
   const json = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: "too large" }, 413) });
   const body = async (c: { req: { json(): Promise<unknown> } }) => {
@@ -64,6 +66,12 @@ export function createApp(db: Db, config: Config, { store, clouds, push, now = D
     if (!place) throw bad("bad place");
     return c.json(await clouds(place));
   });
+  api.get("/light", async (c) => {
+    const place = placeOf(c.req.query("place"));
+    if (!place) throw bad("bad place");
+    return c.json({ place: place.id, ratio: await light(place) } satisfies LightResponse);
+  });
+  api.get("/station", async (c) => c.json({ tle: await station() } satisfies StationResponse));
   if (push) api.route("/", push.routes());
   api.all("*", (c) => c.json({ error: "not found" }, 404));
   app.route("/api", api);

@@ -1,8 +1,9 @@
-import type { Kind } from "./items";
+import type { Tle } from "./station";
 
 /** Something found: on what date, and if one likes, where and a few words. */
 export interface Find { id: string; date: string; place: string; note: string }
 export interface Prefs {
+  /** A town's id, or a position of one's own (places.ts). */
   place: string;
   /** Not told later than this, and not about what is best later. */
   latest: string;
@@ -14,6 +15,9 @@ export const MAX_NOTE = 200;
 export interface StateResponse { finds: Find[]; prefs: Prefs }
 /** Cloud cover in percent, hour by hour from `start` (ms). Empty when it could not be fetched. */
 export interface CloudsResponse { place: string; start: number; cover: (number | null)[] }
-export type { Kind };
+/** How much brighter than nature the sky is there (light.ts); null when unknown. */
+export interface LightResponse { place: string; ratio: number | null }
+/** The space station's orbit; null when it could not be fetched. */
+export interface StationResponse { tle: Tle | null }
 /** As the night wants them. */
 export const cloudMap = (c: Pick<CloudsResponse, "start" | "cover">): Map<number, number> => new Map(c.cover.flatMap((v, i) => (v === null ? [] : [[c.start + i * 3600_000, v] as const])));

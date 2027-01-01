@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { PushLang, PushMessage } from "@homelab/server-kit";
 import type { CloudsResponse, StateResponse } from "../shared/api";
 import { ITEMS } from "../shared/items";
-import { at } from "../shared/night";
+import { at, createNight, suggest } from "../shared/night";
+import { placeOf } from "../shared/places";
+import type { Tle } from "../shared/station";
 import { createApp } from "./app";
 import { createClouds } from "./clouds";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
 import { users } from "./db/schema";
-import { createNotice } from "./notice";
+import { createNotice, noticeText } from "./notice";
+import { createStation } from "./station";
 import { createStore, type Store } from "./store";
 
 let clock: number, store: Store, app: ReturnType<typeof createApp>, asked: string[], sky: (t: number) => number | null, down: boolean;
@@ -23,10 +26,13 @@ const meteo = (async (url: string) => {
   return Response.json({ hourly: { time, cloud_cover: time.map((t) => sky(t * 1000)) } });
 }) as unknown as typeof fetch;
 
+/** As it was measured on the last day of 2026. */
+const ORBIT: Tle = ["1 25544U 98067A   26365.50506069  .00007745  00000+0  14311-3 0  9998", "2 25544  51.6328  43.4281 0006375 187.5296 172.5598 15.50080265602342"];
+let orbit: Tle | null;
 beforeEach(() => {
-  clock = at("2027-01-05", "15:30"); asked = []; sky = () => 5; down = false;
+  clock = at("2027-01-05", "15:30"); asked = []; orbit = null; sky = () => 5; down = false;
   db = createDb(":memory:"); store = createStore(db);
-  app = createApp(db, loadConfig({}), { store, clouds: createClouds("http://meteo", { fetch: meteo, now }), now });
+  app = createApp(db, loadConfig({}), { store, clouds: createClouds("http://meteo", { fetch: meteo, now }), station: async () => orbit, light: async () => null, now });
 });
 const call = (method: string, path: string, body?: unknown) => app.request(`/api${path}`, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
 const state = async () => (await (await call("GET", "/state")).json()) as StateResponse;
@@ -55,7 +61,9 @@ describe("settings", () => {
   it("take only what there is", async () => {
     expect((await state()).prefs).toEqual({ place: "stockholm", latest: "23:00" });
     expect(await (await call("PATCH", "/prefs", { place: "kiruna" })).json()).toEqual({ place: "kiruna", latest: "23:00" });
-    for (const p of [{ place: "59.3,18.1" }, { latest: "03:00" }]) expect((await call("PATCH", "/prefs", p)).status).toBe(400);
+    expect(await (await call("PATCH", "/prefs", { place: "58.00,13.50" })).json()).toMatchObject({ place: "58.00,13.50" });
+    // Finer than it is kept, and too far away.
+    for (const p of [{ place: "59.3293,18.0686" }, { place: "48.85,2.35" }, { latest: "03:00" }]) expect((await call("PATCH", "/prefs", p)).status).toBe(400);
   });
 });
 
@@ -78,11 +86,23 @@ describe("clouds", () => {
   });
 });
 
+describe("the space station", () => {
+  it("is asked about twice a day, and the old orbit is used while it can't be had", async () => {
+    let n = 0, broken = false;
+    const station = createStation("http://celestrak", { now, fetch: (async () => { n++; return new Response(broken ? "no" : `ISS (ZARYA)\r\n${ORBIT[0]}\r\n${ORBIT[1]}\r\n`, { status: broken ? 403 : 200 }); }) as unknown as typeof fetch });
+    expect(await Promise.all([station(), station()])).toEqual([ORBIT, ORBIT]);
+    clock += 11 * 3600_000; await station(); expect(n).toBe(1);
+    broken = true; clock += 2 * 3600_000;
+    expect(await station()).toEqual(ORBIT); await station();
+    expect(n).toBe(2);
+  });
+});
+
 describe("the notification", () => {
   let sent: { user: number; message: PushMessage }[], me: number, lang: PushLang;
   const run = async (time: string, date = "2027-01-05") => {
     clock = at(date, time);
-    await createNotice(store, createClouds("http://meteo", { fetch: meteo, now }), { subscribedUsers: () => [me], sendTo: async (user, m) => { sent.push({ user, message: typeof m === "function" ? m(lang) : m }); return { sent: 1, removed: 0, failed: 0 }; } }, now).tick();
+    await createNotice(store, createClouds("http://meteo", { fetch: meteo, now }), async () => orbit, async () => null, { subscribedUsers: () => [me], sendTo: async (user, m) => { sent.push({ user, message: typeof m === "function" ? m(lang) : m }); return { sent: 1, removed: 0, failed: 0 }; } }, now).tick();
   };
   beforeEach(() => { sent = []; lang = "sv"; me = db.insert(users).values({ sub: "me", createdAt: 1 }).returning().get().id; });
   const gap = (from: string, hours: number) => { const a = at("2027-01-05", from); sky = (t) => (t >= a && t < a + hours * 3600_000 ? 0 : 95); };
@@ -110,6 +130,13 @@ describe("the notification", () => {
     gap("23:00", 6); await run("22:30"); await run("23:30");
     sky = () => 5; store.setPrefs(me, { latest: "20:00" }); await run("19:30");
     expect(sent).toHaveLength(0);
+  });
+  it("mentions the space station when it comes by in the gap", () => {
+    const night = createNight("2027-01-05", placeOf("stockholm")!), spot = { t: at("2027-01-05", "18:12"), alt: 25, az: 180 };
+    const say = (lang: PushLang, pass = true) => noticeText(night, night.spells[0]!, suggest(night, new Set())[0]!, lang, pass ? { from: spot, top: spot, to: spot, fades: false, path: [spot] } : undefined).body;
+    expect(say("sv")).toMatch(/ Rymdstationen glider förbi kl 18:12\.$/);
+    expect(say("en")).toMatch(/ The space station glides past at 18:12\.$/);
+    expect(say("sv", false)).not.toContain("Rymdstationen");
   });
   it("never comes to one who has found it all", async () => {
     for (const x of ITEMS) store.save(me, { id: x.id, date: "2027-01-01", place: "", note: "" }, 1);

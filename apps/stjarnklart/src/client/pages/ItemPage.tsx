@@ -3,15 +3,34 @@ import { type Find, MAX_NOTE, MAX_PLACE } from "@/shared/api";
 import type { Item } from "@/shared/items";
 import { bestTonight, comesBack, local, type Night, suggest } from "@/shared/night";
 import type { Place } from "@/shared/places";
+import { passes, returns, type Tle } from "@/shared/station";
 import { Pick, TextButton } from "../components/bits";
 import { Calendar } from "../components/Calendar";
 import { Picture } from "../components/Picture";
-import { clock, height, longDate, monthName, text, windIn } from "../format";
+import { PassLine } from "../components/Station";
+import { clock, dayName, dayOnly, easeText, height, longDate, monthName, text, windIn } from "../format";
 import { type MsgKey, t } from "../i18n";
 import { go } from "../nav";
 import { hintsFor } from "../hints";
 import { removeFind, saveFind } from "../store";
 import { Button, Input } from "../ui";
+
+const NIGHTS = 7;
+/** The space station comes and goes: a few weeks with passes nearly every evening, then weeks with none. */
+function Passes({ tle, place }: { tle: Tle | null; place: Place }) {
+  const { next, back } = useMemo(() => {
+    const now = Date.now(), next = tle ? passes(tle, place, now - 5 * 60_000, now + NIGHTS * 864e5).filter((p) => p.to.t > now).slice(0, 6) : [];
+    return { next, back: tle && !next.length ? returns(tle, place, now) : null };
+  }, [tle, place]);
+  if (!tle) return <p className="my-3 text-muted-foreground">{t("station.unknown")}</p>;
+  if (!next.length) return <p className="my-3">{t("station.none")} {back && t("station.back", { day: dayOnly(local(back).date) })}</p>;
+  return (
+    <section>
+      <h2 className="mt-5 text-xl">{t("station.next")}</h2>
+      <ul>{next.map((p) => <li key={p.from.t} className="border-b border-border py-2.5"><span className="text-sm text-muted-foreground">{dayName(local(p.from.t).date)}</span><PassLine p={p} /></li>)}</ul>
+    </section>
+  );
+}
 
 function FindForm({ x, find, onDone }: { x: Item; find: Find | undefined; onDone: () => void }) {
   const today = local(Date.now()).date;
@@ -28,9 +47,9 @@ function FindForm({ x, find, onDone }: { x: Item; find: Find | undefined; onDone
   );
 }
 
-export function ItemPage({ x, night, place, finds, found, hint, onHint, fresh, onFound, onAim }: {
+export function ItemPage({ x, night, place, finds, found, hint, onHint, fresh, tle, limit, onFound, onAim }: {
   x: Item; night: Night; place: Place; finds: Record<string, Find>; found: ReadonlySet<string>; hint: number; onHint: () => void;
-  /** Lit just now. */ fresh: boolean; onFound: () => void; onAim: () => void;
+  tle: Tle | null; /** The faintest star to be seen from there. */ limit: number | null; /** Lit just now. */ fresh: boolean; onFound: () => void; onAim: () => void;
 }) {
   const [writing, setWriting] = useState(false);
   const find = finds[x.id], words = text(x), moment = x.kind === "moment", best = useMemo(() => bestTonight(x, night), [x, night]);
@@ -44,10 +63,11 @@ export function ItemPage({ x, night, place, finds, found, hint, onHint, fresh, o
       {best ? (
         <dl className="my-3 flex flex-wrap gap-x-7 gap-y-1">
           {fact("item.best", clock(night.steps[best.step]!.t))}
-          {find ? <>{fact("item.look", windIn(best.az))}{fact("item.height", height(best.alt))}</> : fact("item.level", t(`level.${x.level}` as MsgKey))}
+          {find ? <>{fact("item.look", windIn(best.az))}{fact("item.height", height(best.alt))}</> : fact("item.level", easeText(x, limit))}
         </dl>
       ) : !moment && <p className="my-3"><b className="font-semibold">{t("item.not")}</b> {back && t(back.evening ? "item.nextEvening" : "item.nextMorning", { month: monthName(back.year, back.month, night.date) })}</p>}
       {(find || moment || x.kind === "planet") && <p className="my-2">{words.how}</p>}
+      {x.id === "ISS" && <Passes tle={tle} place={place} />}
       {find && (
         <>
           <p className="my-2"><b className="font-semibold">{find.place ? t("item.foundAt", { date: longDate(find.date), place: find.place }) : t("item.found", { date: longDate(find.date) })}</b> {find.note}</p>
@@ -67,7 +87,7 @@ export function ItemPage({ x, night, place, finds, found, hint, onHint, fresh, o
         </>
       ))}
       {writing && <FindForm x={x} find={find} onDone={() => { setWriting(false); if (!find) onFound(); }} />}
-      {fresh && find && <><h2 className="mt-6 text-xl">{t("item.goOn")}</h2>{suggest(night, found, { n: 2 }).map((s) => <Pick key={s.item.id} x={s.item} best={s.best} night={night} />)}</>}
+      {fresh && find && <><h2 className="mt-6 text-xl">{t("item.goOn")}</h2>{suggest(night, found, { n: 2, limit }).map((s) => <Pick key={s.item.id} x={s.item} best={s.best} night={night} limit={limit} />)}</>}
     </>
   );
 }
