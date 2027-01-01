@@ -111,6 +111,12 @@ describe("finding something to eat", () => {
     expect(cooked(meals, "2026-12-26").get(1)).toEqual({ last: "2026-03-14", times: 2 });
     expect(cooked(meals, "2026-12-26").has(2)).toBe(false);
   });
+  it("finds mince by färs, without all that is färsk", () => {
+    const beef = recipe(1, "Biffar", ["500 g nötfärs"]), lamb = recipe(2, "Lammfärsbiffar"), basil = recipe(3, "Pesto", ["1 kruka färsk basilika"]), both = recipe(4, "Lasagne", ["1 kruka färsk basilika", "500 g blandfärs"]), all = [beef, lamb, basil, both];
+    expect(filterRecipes(all, "färs", [])).toEqual([beef, lamb, both]);
+    expect(filterRecipes(all, "Köttfärs", [])).toEqual([beef, both]);
+    expect(filterRecipes(all, "färsk", [])).toEqual([basil, both]);
+  });
   it("needs every tag and every word", () => {
     expect(filterRecipes([a, b, c], "", ["soppa", "snabb"])).toEqual([b]);
     expect(filterRecipes([a, b, c], "vitkål PUDDING", [])).toEqual([a]);
