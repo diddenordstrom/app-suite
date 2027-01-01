@@ -3,7 +3,8 @@ import { altAz } from "@/shared/ephemeris";
 import { type Item, itemOf, way, where } from "@/shared/items";
 import { faintest } from "@/shared/light";
 import { bestTonight, createNight, local, type Night, nightOf } from "@/shared/night";
-import { DEFAULT_PLACE, placeOf } from "@/shared/places";
+import { opens } from "@/shared/spots";
+import { DEFAULT_PLACE, hereId, placeOf } from "@/shared/places";
 import { rareTonight, sunEclipse } from "@/shared/rare";
 import { passes } from "@/shared/station";
 import { clamp, dot, norm, sum, turnTo, type Vec } from "@/shared/vec";
@@ -19,10 +20,11 @@ import { t } from "./i18n";
 import { go, type Tab, useWhere } from "./nav";
 import { Collection } from "./pages/Collection";
 import { ItemPage } from "./pages/ItemPage";
+import { Spots } from "./pages/Spots";
 import { Settings } from "./pages/Settings";
 import { Tonight } from "./pages/Tonight";
 import { isRed, setRed } from "./red";
-import { saveFind, start, useAurora, useClouds, useLight, useStation, useStore } from "./store";
+import { saveFind, start, useAurora, useClouds, useLight, useSeat, useSpotNights, useStation, useStore } from "./store";
 import { buttonClass, Logo, Spinner } from "./ui";
 
 /** Told this many days ahead, so there is time to buy glasses. */
@@ -66,12 +68,15 @@ export function App() {
 }
 
 function Inside() {
-  const { finds, prefs, offline } = useStore(), { tab, item } = useWhere(), date = useTonight();
-  const place = placeOf(prefs.place) ?? placeOf(DEFAULT_PLACE)!;
+  const { finds, prefs, spots, offline } = useStore(), { tab, item } = useWhere(), date = useTonight();
+  const [seat, sit] = useSeat(spots, date), home = placeOf(prefs.place) ?? placeOf(DEFAULT_PLACE)!;
+  // Out at a place of one's own: the sky, the clouds and the light are reckoned from there.
+  const place = (seat && placeOf(hereId(seat.lat, seat.lon))) ?? home;
   const { clouds, loading } = useClouds(place.id, true);
   const night = useMemo(() => createNight(date, place, clouds), [date, place, clouds]);
   const found = useMemo(() => new Set(Object.keys(finds)), [finds]);
   const ratio = useLight(place.id), limit = ratio === null ? null : faintest(ratio);
+  const homeRatio = useLight(home.id), nights = useSpotNights(spots, date);
   const tle = useStation(), tonight = useMemo(() => (tle ? passes(tle, place, night.steps[0]!.t, night.steps.at(-1)!.t) : []), [tle, place, night.steps]);
   const station = tonight.filter((p) => p.to.t > Date.now()), pass = station[0] ?? null;
   const kp = useAurora(), rare = useMemo(() => {
@@ -102,12 +107,13 @@ function Inside() {
   }, [item, open, night, passAt, tonight]);
   useEffect(() => { if (!x) setLit(null); }, [x]);
 
+  const better = x && !seat ? nights.filter((s) => s.ratio !== null && opens(limit, faintest(s.ratio)).includes(x)).sort((a, b) => a.ratio! - b.ratio!)[0]?.spot.name ?? null : null;
   const light = (y: Item) => { setLit({ id: y.id, at: performance.now() }); wakeSound(); };
   const more = () => { if (x) setHints((h) => ({ ...h, [x.id]: Math.min(3, (h[x.id] ?? 0) + 1) })); };
   const aim = () => { wakeSound(); if (!isRed()) setRed(true); setAiming(true); };
   // On a phone the sky and the pages take a screen each; where there is room they stand side by side.
   const onSky = tab === "sky", read = !onSky && x;
-  const Tabs = (["tonight", "all", "settings"] as Tab[]).map((k) => (
+  const Tabs = (["tonight", "all", "settings"] as Exclude<Tab, "spots">[]).map((k) => (
     <button key={k} type="button" aria-current={tab === k && !x ? "page" : undefined} onClick={() => go({ tab: k, item: null })} className={`min-h-12 border-b-[3px] text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring ${tab === k && !x ? "border-signature" : "border-transparent text-muted-foreground"}`}>{t(`tab.${k}`)}</button>
   ));
   return (
@@ -127,8 +133,8 @@ function Inside() {
           <div className="mx-auto max-w-xl">
             {!read && <RedChip className="float-right ml-3" />}
             {offline && <p role="status" className="mb-3 rounded-card bg-card px-3.5 py-2.5 text-sm">{t("error.offline")}</p>}
-            {x ? <ItemPage key={x.id} x={x} night={night} place={place} finds={finds} found={found} hint={hint} onHint={more} tle={tle} limit={limit} fresh={lit?.id === x.id} onFound={() => light(x)} onAim={aim} />
-              : tab === "all" ? <Collection found={found} /> : tab === "settings" ? <Settings /> : <Tonight night={night} place={place} clouds={clouds} loading={loading} found={found} station={station} rare={rare} ratio={ratio} />}
+            {x ? <ItemPage key={x.id} x={x} night={night} place={place} finds={finds} found={found} hint={hint} onHint={more} tle={tle} limit={limit} better={better} fresh={lit?.id === x.id} onFound={() => light(x)} onAim={aim} />
+              : tab === "all" ? <Collection found={found} /> : tab === "settings" ? <Settings /> : tab === "spots" ? <Spots all={nights} home={homeRatio} homeId={home.id} found={found} seat={seat} onSeat={sit} /> : <Tonight night={night} place={place} clouds={clouds} loading={loading} found={found} station={station} rare={rare} ratio={ratio} spots={nights} seat={seat} onHome={() => sit(null)} />}
           </div>
         </main>
       </div>

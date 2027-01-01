@@ -2,9 +2,9 @@ import { useSyncExternalStore } from "react";
 import { itemOf } from "@/shared/items";
 
 /** Where one is, in the address, so that the back gesture works and a notification can open a thing (`/?sak=Jupiter`). */
-export type Tab = "sky" | "tonight" | "all" | "settings";
+export type Tab = "sky" | "tonight" | "all" | "settings" | "spots";
 export interface Where { tab: Tab; item: string | null }
-const TABS: Record<string, Tab> = { himlen: "sky", samlingen: "all", installningar: "settings" };
+const TABS: Record<string, Tab> = { himlen: "sky", samlingen: "all", installningar: "settings", stallen: "spots" };
 const read = (): Where => { const q = new URLSearchParams(location.search), item = q.get("sak"); return { tab: TABS[q.get("flik") ?? ""] ?? "tonight", item: itemOf(item) ? item : null }; };
 let here = read();
 const ears = new Set<() => void>();

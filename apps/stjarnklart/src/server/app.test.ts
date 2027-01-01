@@ -3,7 +3,7 @@ import type { PushLang, PushMessage } from "@homelab/server-kit";
 import type { CloudsResponse, StateResponse } from "../shared/api";
 import { ITEMS } from "../shared/items";
 import { at, createNight, suggest } from "../shared/night";
-import { placeOf } from "../shared/places";
+import { isHere, placeOf } from "../shared/places";
 import type { Kp } from "../shared/rare";
 import type { Tle } from "../shared/station";
 import { createApp } from "./app";
@@ -34,7 +34,7 @@ let orbit: Tle | null, kp: Kp, light: number | null;
 beforeEach(() => {
   clock = at("2027-01-05", "15:30"); asked = []; orbit = null; kp = []; light = null; sky = () => 5; down = false;
   db = createDb(":memory:"); store = createStore(db);
-  app = createApp(db, loadConfig({}), { store, clouds: createClouds("http://meteo", { fetch: meteo, now }), station: async () => orbit, light: async () => null, aurora: async () => kp, now });
+  app = createApp(db, loadConfig({}), { store, clouds: createClouds("http://meteo", { fetch: meteo, now }), station: async () => orbit, light: async () => null, nearby: async () => [], aurora: async () => kp, now });
 });
 const call = (method: string, path: string, body?: unknown) => app.request(`/api${path}`, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
 const state = async () => (await (await call("GET", "/state")).json()) as StateResponse;
@@ -56,6 +56,25 @@ describe("finds", () => {
     await call("PUT", "/finds/Jupiter", { date: "2027-01-05" });
     const other = db.insert(users).values({ sub: "other", createdAt: 1 }).returning().get();
     expect(store.finds(other.id)).toEqual([]);
+  });
+});
+
+describe("places to go to", () => {
+  const ID = "0b9f2c1e-5a7d-4c3b-9e8f-1a2b3c4d5e6f", here = { name: "Mossen", lat: 58.004123, lon: 13.497321 };
+  it("are kept exactly, changed and taken away", async () => {
+    for (let i = 0; i < 2; i++) expect((await call("PUT", `/spots/${ID}`, here)).status).toBe(200);
+    await call("PUT", `/spots/${ID}`, { ...here, name: " Stora mossen " });
+    expect((await state()).spots).toEqual([{ id: ID, ...here, name: "Stora mossen" }]);
+    await call("DELETE", `/spots/${ID}`);
+    expect((await state()).spots).toEqual([]);
+  });
+  it("need a name and a position in the neighbourhood, and can't be somebody else's", async () => {
+    for (const b of [{ ...here, name: "  " }, { ...here, lat: 48.85, lon: 2.35 }, { ...here, lat: "58" }, {}]) expect((await call("PUT", `/spots/${ID}`, b)).status).toBe(400);
+    const other = db.insert(users).values({ sub: "other", createdAt: 1 }).returning().get();
+    store.saveSpot(other.id, { id: ID, ...here }, 1);
+    expect((await call("PUT", `/spots/${ID}`, { ...here, name: "Min" })).status).toBe(400);
+    await call("DELETE", `/spots/${ID}`);
+    expect(store.spots(other.id)).toHaveLength(1);
   });
 });
 
@@ -111,7 +130,7 @@ describe("the notification", () => {
   let sent: { user: number; message: PushMessage }[], me: number, lang: PushLang;
   const run = async (time: string, date = "2027-01-05") => {
     clock = at(date, time);
-    await createNotice(store, createClouds("http://meteo", { fetch: meteo, now }), async () => orbit, async () => light, async () => kp, { subscribedUsers: () => [me], sendTo: async (user, m) => { sent.push({ user, message: typeof m === "function" ? m(lang) : m }); return { sent: 1, removed: 0, failed: 0 }; } }, now).tick();
+    await createNotice(store, createClouds("http://meteo", { fetch: meteo, now }), async () => orbit, async (p) => (isHere(p.id) ? 0.5 : light), async () => kp, { subscribedUsers: () => [me], sendTo: async (user, m) => { sent.push({ user, message: typeof m === "function" ? m(lang) : m }); return { sent: 1, removed: 0, failed: 0 }; } }, now).tick();
   };
   beforeEach(() => { sent = []; lang = "sv"; me = db.insert(users).values({ sub: "me", createdAt: 1 }).returning().get().id; });
   const gap = (from: string, hours: number) => { const a = at("2027-01-05", from); sky = (t) => (t >= a && t < a + hours * 3600_000 ? 0 : 95); };
@@ -156,6 +175,14 @@ describe("the notification", () => {
     for (const t of ["18:20", "19:00", "21:00"]) await run(t);
     expect(sent.map((s) => s.message.title)).toEqual(["Stjärnklart i kväll", "Norrsken i natt?"]);
     expect(sent[1]!.message.body).toBe("Sällsynt, och klart från 19:00 till 22:00. Bäst kring 20:30. Åk gärna till en mörkare plats.");
+  });
+  it("says where to go for what can't be seen from home, and only for that", async () => {
+    store.saveSpot(me, { id: "a", name: "Mossen", lat: 58, lon: 13.5 }, 1);
+    await run("18:00", "2027-01-05"); expect(sent[0]!.message.body).not.toContain("Mossen");
+    light = 14;
+    await run("18:00", "2027-01-06"); expect(sent[1]!.message.body).toMatch(/ Åk till Mossen för [^.]+ och [^.]+\.$/);
+    kp = [[at("2027-01-07", "19:00"), 7]];
+    await run("18:30", "2027-01-07"); expect(sent[2]!.message.body).toMatch(/ Åk gärna till Mossen\.$/);
   });
   it("says the evening before that there is an eclipse of the sun, clouds or not", async () => {
     await run("17:30", "2027-08-01"); expect(sent).toHaveLength(0);

@@ -1,7 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { placeOf } from "../shared/places";
-import { createLight, ratioAt, squareOf } from "./light";
+import { createAtlas, createLight, createNearby, onLand, ratioAt, squareOf } from "./light";
 
 /** A square that is 100 in the corner, and then one more for each step up the side and two for each along. */
 function square() {
@@ -24,12 +24,23 @@ describe("the light atlas", () => {
   });
   it("is asked about a place once, and not again for an hour when it is down", async () => {
     let n = 0, up = false, clock = 0;
-    const light = createLight("http://atlas", { now: () => clock, fetch: (async () => { n++; return up ? new Response(gzipSync(square())) : new Response("no", { status: 404 }); }) as unknown as typeof fetch });
+    const light = createLight(createAtlas("http://atlas", (async () => { n++; return up ? new Response(gzipSync(square())) : new Response("no", { status: 404 }); }) as unknown as typeof fetch), { now: () => clock });
     const at = placeOf("58.00,13.50")!;
     expect([await light(at), await light(at)]).toEqual([null, null]);
     expect(n).toBe(1);
     up = true; clock += 3600_000;
     expect(await light(at)).toBeGreaterThan(0); await light(at);
     expect(n).toBe(2);
+  });
+  it("keeps to dry land, and to the middle of what lies in a direction", async () => {
+    expect([onLand(58.3, 14.55), onLand(58.9, 13.3), onLand(57.5, 18), onLand(58, 13.5), onLand(80, 13)]).toEqual([false, false, false, true, false]);
+    // Darker the farther west, with one black spot to the east and water in all of the north.
+    const at = placeOf("58.00,13.50")!, seen: number[] = [];
+    const nearby = createNearby(async ({ lat, lon }) => { seen.push(lat); return Math.abs(lon - 13.585) < 0.002 ? 0 : 5 + (lon - 13.5) * 4; }, { dry: (lat) => lat < 58.03 });
+    const rings = await nearby(at);
+    expect(rings.map((r) => r.km)).toEqual([5, 10, 15, 20, 30, 40]);
+    expect(rings.every((r) => r.az === 270 || r.az === 225)).toBe(true);
+    expect(rings.at(-1)!.ratio).toBeLessThan(rings[0]!.ratio);
+    expect(Math.max(...seen)).toBeLessThan(58.03);
   });
 });

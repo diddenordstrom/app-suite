@@ -27,3 +27,9 @@ export const dayOnly = (date: string) => utc(date).toLocaleDateString(locale, { 
 export const easeText = (x: Item, limit: number | null) => { const e = ease(x, limit); return limit === null && e !== "luck" ? t(x.level === 1 ? "ease.town" : "ease.night") : t(`ease.${e}`); };
 /** "1,4", "12". */
 export const times = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: n < 10 ? 1 : 0 });
+/** "Andromedagalaxen, Krubban och 4 till". */
+export function names(xs: Item[], most = 3): string {
+  const all = xs.slice(0, xs.length > most + 1 ? most : most + 1).map((x) => text(x).name), more = xs.length - all.length;
+  if (more) all.push(t("names.more", { n: more }));
+  return all.length > 1 ? `${all.slice(0, -1).join(", ")} ${t("names.and")} ${all.at(-1)}` : (all[0] ?? "");
+}

@@ -1,4 +1,6 @@
-import type { AuroraResponse, CloudsResponse, Find, LightResponse, Prefs, StateResponse, StationResponse } from "@/shared/api";
+import type { AuroraResponse, CloudsResponse, Find, LightResponse, NearbyResponse, Prefs, StateResponse, StationResponse } from "@/shared/api";
+
+import type { Spot } from "@/shared/spots";
 
 export interface User { id: number; name: string | null; email: string | null }
 
@@ -18,6 +20,9 @@ export const getMe = async () => ((await (await send("/auth/me")).json()) as { u
 export const getState = async () => (await (await send("/state")).json()) as StateResponse;
 export const putFind = ({ id, ...f }: Find) => send(`/finds/${id}`, "PUT", f);
 export const dropFind = (id: string) => send(`/finds/${id}`, "DELETE");
+export const putSpot = ({ id, ...s }: Spot) => send(`/spots/${id}`, "PUT", s);
+export const dropSpot = (id: string) => send(`/spots/${id}`, "DELETE");
+export const getNearby = async (place: string) => (await (await send(`/nearby?place=${encodeURIComponent(place)}`)).json()) as NearbyResponse;
 export const patchPrefs = (p: Partial<Prefs>) => send("/prefs", "PATCH", p);
 export const getClouds = async (place: string) => (await (await send(`/clouds?place=${encodeURIComponent(place)}`)).json()) as CloudsResponse;
 export const getAurora = async () => (await (await send("/aurora")).json()) as AuroraResponse;

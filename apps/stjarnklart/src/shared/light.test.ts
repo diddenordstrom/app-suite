@@ -15,7 +15,9 @@ describe("the light of a place", () => {
     expect(faintest(CITY)).toBeLessThan(4.2);
   });
   it("makes the same thing possible in one place and impossible in another", () => {
-    for (const id of ["M31", "MW"]) expect([NATURE, CITY].map((r) => from(id, r)), id).toEqual(["fair", "dark"]);
+    expect([NATURE, CITY].map((r) => from("M31", r))).toEqual(["fair", "dark"]);
+    // Fine in nature, there in the countryside, only just outside a town and gone in one.
+    expect([NATURE, 1, 4.3, 14, CITY].map((r) => from("MW", r))).toEqual(["easy", "fair", "hard", "dark", "dark"]);
     expect([NATURE, CITY].map((r) => from("Jupiter", r))).toEqual(["easy", "easy"]);
     expect([NATURE, CITY].map((r) => from("Merkurius", r))).toEqual(["luck", "luck"]);
   });

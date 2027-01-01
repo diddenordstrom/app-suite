@@ -1,9 +1,12 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { cloudMap, type CloudsResponse, DEFAULT_PREFS, type Find, type Prefs } from "@/shared/api";
 import type { Clouds } from "@/shared/night";
 import type { Kp } from "@/shared/rare";
 import { isTle, type Tle } from "@/shared/station";
-import { ApiError, dropFind, getAurora, getClouds, getLight, getMe, getState, getStation, patchPrefs, putFind, signOut as leave, type User } from "./api";
+import { createNight } from "@/shared/night";
+import { hereId, placeOf } from "@/shared/places";
+import type { Ring, Spot, SpotNight } from "@/shared/spots";
+import { ApiError, dropFind, dropSpot, getAurora, getClouds, getLight, getMe, getNearby, getState, getStation, patchPrefs, putFind, putSpot, signOut as leave, type User } from "./api";
 import { apply, type Kept, type Op, queue } from "./ops";
 
 /*
@@ -13,24 +16,24 @@ import { apply, type Kept, type Op, queue } from "./ops";
 interface Saved extends Kept { user: User | null; ops: Op[] }
 interface State extends Kept { /** undefined: not known yet. */ user: User | null | undefined; offline: boolean }
 const KEY = "stjarnklart";
-const EMPTY: Saved = { user: null, finds: {}, prefs: DEFAULT_PREFS, ops: [] };
+const EMPTY: Saved = { user: null, finds: {}, prefs: DEFAULT_PREFS, spots: [], ops: [] };
 
 function read(): Saved {
   try { const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null; if (s?.user && s.finds && Array.isArray(s.ops)) return { ...EMPTY, ...s, prefs: { ...DEFAULT_PREFS, ...s.prefs } }; } catch { /* nothing kept, or blocked */ }
   return EMPTY;
 }
 let saved = read();
-let state: State = { user: undefined, finds: saved.finds, prefs: saved.prefs, offline: false };
+let state: State = { user: undefined, finds: saved.finds, prefs: saved.prefs, spots: saved.spots, offline: false };
 const ears = new Set<() => void>();
 function set(next: Partial<Saved>, more: Partial<State> = {}) {
   saved = { ...saved, ...next };
-  state = { ...state, finds: saved.finds, prefs: saved.prefs, ...more };
+  state = { ...state, finds: saved.finds, prefs: saved.prefs, spots: saved.spots, ...more };
   try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* blocked: it lasts until the app is closed */ }
   ears.forEach((f) => f());
 }
 export const useStore = () => useSyncExternalStore((f) => { ears.add(f); return () => ears.delete(f); }, () => state);
 
-const sendOp = (op: Op) => (op.kind === "save" ? putFind(op.find) : op.kind === "remove" ? dropFind(op.id) : patchPrefs(op.patch));
+const sendOp = (op: Op) => (op.kind === "save" ? putFind(op.find) : op.kind === "remove" ? dropFind(op.id) : op.kind === "spot" ? putSpot(op.spot) : op.kind === "unspot" ? dropSpot(op.id) : patchPrefs(op.patch));
 let sending: Promise<void> | null = null;
 async function flush() {
   while (saved.ops.length) {
@@ -53,7 +56,7 @@ export function sync(): Promise<void> {
       if (saved.user && saved.user.id !== user.id) set({ ...EMPTY, user });
       await flush();
       const s = await getState();
-      const fresh: Kept = { finds: Object.fromEntries(s.finds.map((f) => [f.id, f])), prefs: s.prefs };
+      const fresh: Kept = { finds: Object.fromEntries(s.finds.map((f) => [f.id, f])), prefs: s.prefs, spots: s.spots };
       set({ user, ...saved.ops.reduce(apply, fresh) }, { user, offline: false });
     } catch (e) {
       // Without network it goes on with what the phone has.
@@ -66,6 +69,8 @@ export function sync(): Promise<void> {
 function act(op: Op) { set({ ...apply(saved, op), ops: queue(saved.ops, op) }); void sync(); }
 export const saveFind = (find: Find) => act({ kind: "save", find });
 export const removeFind = (id: string) => act({ kind: "remove", id });
+export const saveSpot = (spot: Spot) => act({ kind: "spot", spot });
+export const removeSpot = (id: string) => act({ kind: "unspot", id });
 export const setPrefs = (patch: Partial<Prefs>) => act({ kind: "prefs", patch });
 export async function signOut() {
   await sync();
@@ -122,16 +127,44 @@ export function useStation(): Tle | null {
   return tle;
 }
 
-const LIGHT_KEY = "stjarnklart-light";
-/** How bright the sky is over a place. It changes once a year, so what was known last is good. */
+const LIGHT_KEY = "stjarnklart-lights";
+/** What was known last of the light over each place, which is good: it changes once a year. */
+const lights = ((): Map<string, number> => { try { const v: unknown = JSON.parse(localStorage.getItem(LIGHT_KEY) ?? "[]"); return new Map(Array.isArray(v) ? (v as [string, number][]).filter((x) => typeof x?.[1] === "number") : []); } catch { return new Map(); } })();
+async function askLight(place: string): Promise<number | null> {
+  const { ratio } = await getLight(place);
+  if (ratio !== null) { lights.delete(place); lights.set(place, ratio); try { localStorage.setItem(LIGHT_KEY, JSON.stringify([...lights].slice(-40))); } catch { /* blocked */ } }
+  return ratio;
+}
+/** How bright the sky is over a place. */
 export function useLight(place: string): number | null {
-  const [got, setGot] = useState<{ place: string; ratio: number } | null>(() => { try { return JSON.parse(localStorage.getItem(LIGHT_KEY) ?? "null") as { place: string; ratio: number } | null; } catch { return null; } });
+  const [, again] = useState(0);
+  useEffect(() => { let on = true; askLight(place).then(() => { if (on) again((n) => n + 1); }, () => {}); return () => { on = false; }; }, [place]);
+  return lights.get(place) ?? null;
+}
+
+/** The night over each of the places one has saved, with the clouds there and not at home. */
+export function useSpotNights(spots: Spot[], date: string): SpotNight[] {
+  const [clouds, setClouds] = useState<Record<string, Clouds>>({}), key = spots.map((s) => hereId(s.lat, s.lon)).join(" ");
   useEffect(() => {
     let on = true;
-    getLight(place).then(({ ratio }) => { if (!on || ratio === null) return; const now = { place, ratio }; setGot(now); try { localStorage.setItem(LIGHT_KEY, JSON.stringify(now)); } catch { /* blocked */ } }, () => {});
+    for (const id of new Set(key.split(" ").filter(Boolean))) void Promise.allSettled([askLight(id), getClouds(id)]).then(([, c]) => { if (on) setClouds((old) => ({ ...old, [id]: c.status === "fulfilled" ? cloudMap(c.value) : (old[id] ?? new Map()) })); });
     return () => { on = false; };
-  }, [place]);
-  return got?.place === place && typeof got.ratio === "number" ? got.ratio : null;
+  }, [key, date]);
+  return useMemo(() => spots.map((spot) => { const place = placeOf(hereId(spot.lat, spot.lon))!; return { spot, ratio: lights.get(place.id) ?? null, night: createNight(date, place, clouds[place.id]) }; }), [spots, date, clouds]);
+}
+/** Which way it gets darker from a place. Null while it is being worked out. */
+export function useNearby(place: string): Ring[] | null {
+  const [got, setGot] = useState<{ place: string; rings: Ring[] } | null>(null);
+  useEffect(() => { let on = true; getNearby(place).then((n) => { if (on) setGot(n); }, () => { if (on) setGot({ place, rings: [] }); }); return () => { on = false; }; }, [place]);
+  return got?.place === place ? got.rings : null;
+}
+
+const SEAT_KEY = "stjarnklart-seat";
+/** Out at one of the places: for the rest of the night everything is reckoned from there, and home stays home. */
+export function useSeat(spots: Spot[], night: string): [Spot | null, (s: Spot | null) => void] {
+  const [seat, setSeat] = useState<{ id: string; night: string } | null>(() => { try { return JSON.parse(localStorage.getItem(SEAT_KEY) ?? "null") as { id: string; night: string } | null; } catch { return null; } });
+  const sit = (s: Spot | null) => { const v = s && { id: s.id, night }; setSeat(v); try { if (v) localStorage.setItem(SEAT_KEY, JSON.stringify(v)); else localStorage.removeItem(SEAT_KEY); } catch { /* blocked */ } };
+  return [seat?.night === night ? (spots.find((s) => s.id === seat.id) ?? null) : null, sit];
 }
 
 /** The forecast for northern lights, a few hours old at most. Not kept: an old one is worth nothing. */

@@ -53,6 +53,17 @@ A town from a list, or the phone's own position, asked for from a tap. It was on
 - **What drowns in the light isn't suggested** while there is something else, unless it is rare (below).
 - The moon isn't counted in, only mentioned.
 
+## Places to go to
+
+Most of what is hard from a town is easy a few kilometres outside it, so the app says where and what for (`shared/spots.ts`).
+
+- **Places of one's own:** a name and a position, pasted from a map or taken on the spot. Each says how dark it is there, what shows from there that is hard from home, and whether it is clear there tonight, and opens the way in the phone's map app. They are kept exactly, unlike where one lives, or there would be no finding back to them; the clouds and the light are still asked about to a kilometre.
+- **They are part of tonight:** "worth a trip", "shows better from", and the place by name in the notifications.
+- **"Look from here"** reckons everything from a place for the rest of the night. Home stays home, for the notifications and for tomorrow.
+- **Darker nearby** goes on as long as it pays: so far that way, what it opens, then farther and what that adds, and last a step that adds nothing, so one knows where to stop. It always gets as far as the Milky Way.
+- **A direction and never a spot.** Each way is judged by the middle one of many points, over land only (Natural Earth's lakes, or it would send people out on Vättern), since the app knows nothing of roads or of whose land it is.
+- **No map in the app.** It would need a tile service and would not work without network, and is only of use while one looks for a place. There is a link to the light map instead.
+
 ## What is rare goes first
 
 Jupiter can wait until tomorrow; northern lights can't. So what is only tonight stands above the suggestions, in a card of its own, **also when it needs a darker place**, and then it says that it is worth the trip (`shared/rare.ts`).
