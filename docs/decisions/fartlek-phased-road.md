@@ -70,7 +70,7 @@ The plan says why ("Långpasset går före, det är fasens viktigaste pass").
 
 ### 7. Back after a pause
 
-The first week back is at 70 %, already decided in [sick mode](fartlek-sick-mode.md) and not built.
+The first week back is at 70 %, offered on Idag since 2026-12-23, see [sick mode](fartlek-sick-mode.md).
 
 ### 8. In phase only from 8 weeks out
 

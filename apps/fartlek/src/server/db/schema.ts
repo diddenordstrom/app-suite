@@ -568,8 +568,10 @@ export const awayPeriods = sqliteTable("away_periods", {
   /** `easy` only: at most this many runs a week on the days; null = every run day. */
   runs: integer("runs"),
   label: text("label"),
-  /** A pause (docs/decisions/fartlek-sick-mode.md): sickHead | sickBody (shared/pause.ts); null = a period marked in the life calendar. */
+  /** A pause (docs/decisions/fartlek-sick-mode.md): sickHead | sickBody | injury | tired (shared/pause.ts); null = a period marked in the life calendar. */
   reason: text("reason"),
+  /** The answer to the first week back at 70 % (shared/backweek.ts `BackAnswer`, JSON), with what undo needs; null = not answered. */
+  back: text("back"),
 }, (t) => [index("away_periods_user").on(t.userId, t.fromDate)]);
 
 /** "Det är inget" on the injury offer (docs/decisions/fartlek-sick-mode.md): the offer stays away until pain is logged after this day. */

@@ -2,8 +2,8 @@
 title: Fartlek Wrapped: the year as one scrolling timeline
 summary: A yearly look back built from data Fartlek already has, shown as one full-screen timeline where a route is drawn as you scroll and every swipe lands on the next card. Offered to everyone from a card on Home, 1 December to 15 January
 type: decision
-status: open
-updated: 2026-12-18
+status: accepted
+updated: 2026-12-23
 ---
 
 # Fartlek Wrapped
@@ -63,7 +63,7 @@ Settled in a chat on 2026-12-11, after mocking the cards in two designs (separat
 
 ## Open
 
-- Whether to announce it in "what's new" (needs the owner's yes). The card on Home was settled on 2026-12-18 (above).
+- ~~Whether to announce it in "what's new".~~ No: settled on 2026-12-23, Wrapped stays as it is.
 - Beta runners with only weeks of history: the calendar year, or "since you started".
 - ~~Whether Garmin's gear service answers a personal API key.~~ Answered 2026-12-13: it does not. The first call, `userprofile-service/socialProfile`, is 404 with a personal key (the sync logs `shoes failed: … socialProfile failed (HTTP 404)`), so no gear comes from Garmin. Shoes are entered by hand instead, see [manual shoes](fartlek-manual-shoes.md); the card reads those together with pairs a connection syncs.
 - intervals.icu's gear fields (`type`, `distance`, `retired`, the reminder distance's unit) are taken from its API docs, not a live account; reminder distances below 10 000 are read as km.

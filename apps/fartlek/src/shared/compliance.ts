@@ -21,7 +21,7 @@ export const DONE_SHARE = 0.9;
 export type WeekStatus = "on_track" | "behind" | "overreaching" | "in_progress" | "upcoming" | "no_plan" | "paused";
 
 /** Skip reasons that pause the plan (sick mode, docs/decisions/fartlek-sick-mode.md): a week short for them is paused, never behind. */
-export const PAUSE_SKIPS: readonly string[] = ["sick", "injury"];
+export const PAUSE_SKIPS: readonly string[] = ["sick", "injury", "tired"];
 export type SessionOutcome = "done" | "short" | "to_do" | "missed" | "skipped" | "dropped" | "upcoming" | "rest";
 
 /** A planned run that is more than 10 % longer than the longest run in the 30 days before it (research §5). */
