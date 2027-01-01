@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@import "@homelab/ui/theme.css";
+@import "./ui/tokens.css";
+
+html, body, #root { height: 100%; }
+body { overflow: hidden; }
+h1, h2 { font-family: var(--font-display); font-weight: 400; line-height: 1.1; text-wrap: balance; }
+::placeholder { color: var(--muted-foreground); }
+
+@layer components {
+  /* The phone's own slider has a white track, which is a lamp in the red mode. */
+  .night-range { appearance: none; background: none; height: 2.75rem; flex: 1; margin: 0; min-width: 0; cursor: pointer; }
+  .night-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--border); }
+  .night-range::-moz-range-track { height: 6px; border-radius: 3px; background: var(--border); }
+  .night-range::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: var(--primary); }
+  .night-range::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--primary); }
+}

@@ -1,0 +1,72 @@
+/*
+ * Stjärnklart: dusk over a spruce forest, in flat colours. The app is used at night, so it has no light mode. What it
+ * has instead is a red mode (`data-look="red"`, red.ts) for standing outside: only red on black, since red light
+ * leaves the eyes used to the dark. Nothing in it may have more than a trace of green or blue.
+ * Text pairs are AA (4.5:1) in both.
+ */
+@import "@fontsource/young-serif/400.css";
+@import "@homelab/ui/skymning.css";
+
+:root {
+  color-scheme: dark;
+  --font-display: "Young Serif", Georgia, serif;
+  --background: #0e2c3a;
+  --foreground: #f0f6f2;
+  --card: #163c4b;
+  --muted: #163c4b;
+  --muted-foreground: #a9c4c4;
+  --border: #2d5160;
+  --control: #1d4a5b;
+  --primary: #ff8f6b;
+  --primary-foreground: #2a0f08;
+  --signature: #ff8f6b;
+  --signature-soft: #4a3532;
+  --signature-foreground: #ffc4b0;
+  --accent: #1d4a5b;
+  --accent-foreground: var(--foreground);
+  --danger: #ffab95;
+  --ring: #ff8f6b;
+  --overlay: rgb(4 14 20 / 0.7);
+  --paper-glow: none;
+  --paper-grain: 0;
+  --shadow-card: none;
+  --shadow-control: none;
+  --shadow-primary: none;
+  --card-edge: transparent;
+  --radius: 1.125rem;
+  --clear: #f6cf7c;
+
+  /* The drawn sky (sky/draw.ts reads these). */
+  --sky-1: #0b2a3f; --sky-2: #15485a; --sky-3: #4d8587; --sky-4: #f0b98a;
+  --hill-far: #2b6067; --hill-mid: #14404a; --hill-near: #0b2833;
+  --sky-star: #eaf5ef; --sky-line: #fff3d6; --sky-way: #ffb59c; --sky-text: #ffffff;
+  --glow-1: #ff8f6b; --glow-2: #7fd0c0; --glow-3: #f6cf7c; --glow-4: #c9a4e0; --glow-5: #8fbdf0;
+  --moon: #fff8e6; --moon-dark: #4c7379; --cloud-1: #3d7078; --cloud-2: #527f84; --house: #c8452f; --lamp: #ffe08a;
+  --venus: #ffeeb0; --jupiter: #ffd9a8; --mars: #ff8a5c; --saturn: #f3d38a; --mercury: #d9c8b8;
+}
+
+:root[data-look="red"] {
+  --background: #000000;
+  --foreground: #ff4a35;
+  --card: #1c0300;
+  --muted: #1c0300;
+  --muted-foreground: #e03f2c;
+  --border: #4d140b;
+  --control: #2b0602;
+  --primary: #8f1c10;
+  --primary-foreground: #ffb0a4;
+  --signature: #ff4a35;
+  --signature-soft: #3a0a04;
+  --signature-foreground: #ff6a55;
+  --accent: #2b0602;
+  --danger: #ff6a55;
+  --ring: #ff4a35;
+  --overlay: rgb(0 0 0 / 0.8);
+  --clear: #b83222;
+  --sky-1: #000000; --sky-2: #000000; --sky-3: #050000; --sky-4: #0b0000;
+  --hill-far: #140200; --hill-mid: #0e0100; --hill-near: #080000;
+  --sky-star: #c8331f; --sky-line: #ff4a35; --sky-way: #ff4a35; --sky-text: #e03f2c;
+  --glow-1: #5a0f06; --glow-2: #5a0f06; --glow-3: #5a0f06; --glow-4: #5a0f06; --glow-5: #5a0f06;
+  --moon: #ff4a35; --moon-dark: #2a0500; --cloud-1: #170300; --cloud-2: #1f0400; --house: #140200; --lamp: #5a0f06;
+  --venus: #ff4a35; --jupiter: #ff4a35; --mars: #ff4a35; --saturn: #ff4a35; --mercury: #ff4a35;
+}

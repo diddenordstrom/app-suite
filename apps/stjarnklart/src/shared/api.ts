@@ -1,0 +1,19 @@
+import type { Kind } from "./items";
+
+/** Something found: on what date, and if one likes, where and a few words. */
+export interface Find { id: string; date: string; place: string; note: string }
+export interface Prefs {
+  place: string;
+  /** Not told later than this, and not about what is best later. */
+  latest: string;
+}
+export const DEFAULT_PREFS: Prefs = { place: "stockholm", latest: "23:00" };
+export const LATEST = ["20:00", "21:00", "22:00", "23:00"] as const;
+export const MAX_PLACE = 40;
+export const MAX_NOTE = 200;
+export interface StateResponse { finds: Find[]; prefs: Prefs }
+/** Cloud cover in percent, hour by hour from `start` (ms). Empty when it could not be fetched. */
+export interface CloudsResponse { place: string; start: number; cover: (number | null)[] }
+export type { Kind };
+/** As the night wants them. */
+export const cloudMap = (c: Pick<CloudsResponse, "start" | "cover">): Map<number, number> => new Map(c.cover.flatMap((v, i) => (v === null ? [] : [[c.start + i * 3600_000, v] as const])));
