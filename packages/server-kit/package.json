@@ -4,6 +4,7 @@
   "private": true,
   "license": "FSL-1.1-MIT",
   "type": "module",
+  "sideEffects": false,
   "description": "Shared server pieces: sign-in (OIDC/dev/demo), demo mode, SQLite + migrations bootstrap, AES-256-GCM secrets, serving the built client with cache headers, passkeys. Bundled into each app's server build, Web Push (VAPID keys, device subscriptions, daily schedule).",
   "exports": {
     ".": "./src/index.ts"

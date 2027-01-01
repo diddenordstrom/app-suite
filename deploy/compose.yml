@@ -6,8 +6,14 @@
 # and Traefik picks the app from the hostname in its labels. A new app needs only a service block here.
 # Each app keeps its SQLite database (and etapp its photos) in ${DATA_DIR}/<app>.
 
+# Docker keeps a container's log for as long as the container lives, with no upper size of its own.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "5m", max-file: "2" }
+
 x-app: &app
   restart: unless-stopped
+  logging: *logging
   networks: [proxy] # Traefik reaches each app at http://<app>:3000, no published ports
 
 services:
@@ -270,6 +276,7 @@ services:
     image: ghcr.io/diddenordstrom/transcribe:latest
     container_name: transcribe
     restart: unless-stopped
+    logging: *logging
     networks: [notis]
     mem_limit: 1200m
     memswap_limit: 1200m
@@ -282,6 +289,7 @@ services:
     image: alpine:3.21
     container_name: backup
     restart: unless-stopped
+    logging: *logging
     volumes:
       - "${DATA_DIR}:/data"
       - { type: bind, source: "${BACKUP_DIR}", target: /backup, bind: { create_host_path: false } }

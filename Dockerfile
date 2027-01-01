@@ -3,7 +3,6 @@ FROM node:26-slim AS build
 ARG APP
 RUN test -n "$APP" || (echo "pass --build-arg APP=<app>" && exit 1)
 WORKDIR /repo
-RUN apt-get update && apt-get install -y python3 make g++ && rm -rf /var/lib/apt/lists/*
 # Manifests first so dependency install is cached across source changes.
 COPY package.json package-lock.json ./
 COPY packages/ui/package.json packages/ui/
@@ -23,16 +22,17 @@ COPY apps/klapp/package.json apps/klapp/
 COPY apps/hundora/package.json apps/hundora/
 COPY apps/spel/package.json apps/spel/
 COPY apps/stjarnklart/package.json apps/stjarnklart/
-RUN npm ci
+# No install scripts: every package with compiled code ships it ready-made, so no compiler is needed here.
+RUN npm ci --ignore-scripts
 COPY . .
 # Apps without a database (portfolio, brygga) have no drizzle/ folder.
-RUN npm run build -w apps/$APP && mkdir -p apps/$APP/drizzle && npm prune --omit=dev
+RUN npm run build -w apps/$APP && mkdir -p apps/$APP/drizzle
 
 FROM node:26-slim
 ARG APP
 WORKDIR /app
 ENV NODE_ENV=production DATABASE_PATH=/data/app.db PORT=3000
-COPY --from=build /repo/node_modules ./node_modules
+# dist/server holds its npm packages too (scripts/build-server.mjs), so there is no node_modules to copy.
 COPY --from=build /repo/apps/$APP/dist ./dist
 COPY --from=build /repo/apps/$APP/drizzle ./drizzle
 COPY --from=build /repo/apps/$APP/package.json ./
