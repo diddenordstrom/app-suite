@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2027-01-01 · decision · Stjärnklart: the places to go to live in the settings ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: places to go to, and which way it gets darker ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: a screen each, in the suite's Skymning, and eclipses of the sun ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: how hard things are depends on the lamps, one's own position, and the space station ([log/2027-01.md](log/2027-01.md))
@@ -11,7 +12,6 @@
 - 2026-12-31 · note · Hundöra: the menu hung mid-screen after a reading was saved ([log/2026-12.md](log/2026-12.md))
 - 2026-12-31 · decision · Recept: something else that goes as well as an ingredient ([log/2026-12.md](log/2026-12.md))
 - 2026-12-31 · decision · Spel: party games by code, with Premiär first ([log/2026-12.md](log/2026-12.md))
-- 2026-12-30 · decision · Recept: courses on a day with several dishes ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 

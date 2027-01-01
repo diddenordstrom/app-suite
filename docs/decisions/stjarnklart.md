@@ -58,6 +58,7 @@ A town from a list, or the phone's own position, asked for from a tap. It was on
 Most of what is hard from a town is easy a few kilometres outside it, so the app says where and what for (`shared/spots.ts`).
 
 - **Places of one's own:** a name and a position, pasted from a map or taken on the spot. Each says how dark it is there, what shows from there that is hard from home, and whether it is clear there tonight, and opens the way in the phone's map app. They are kept exactly, unlike where one lives, or there would be no finding back to them; the clouds and the light are still asked about to a kilometre.
+- **They are kept in the settings,** under where one lives. Tonight only suggests from them and links there; a page of its own behind a button at the bottom of tonight was not found.
 - **They are part of tonight:** "worth a trip", "shows better from", and the place by name in the notifications.
 - **"Look from here"** reckons everything from a place for the rest of the night. Home stays home, for the notifications and for tomorrow.
 - **Darker nearby** goes on as long as it pays: so far that way, what it opens, then farther and what that adds, and last a step that adds nothing, so one knows where to stop. It always gets as far as the Milky Way.
