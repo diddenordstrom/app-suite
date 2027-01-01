@@ -39,6 +39,8 @@ export const removePicture = (id: number) => send(`/recipes/${id}/picture`, { me
 
 export const addMeal = async (m: { recipeId: number; date: string; servings: number; cooked?: boolean; swapped?: Swapped[] }) => (await read<{ id: number }>("/meals", json("POST", m))).id;
 export const changeMeal = (id: number, to: { date?: string; servings?: number; course?: Course; /** `on`: something else is used for the ingredient. */ swap?: Swapped & { on: boolean } }) => send(`/meals/${id}`, json("PATCH", to));
+/** The two change days with each other. */
+export const tradeMeals = (id: number, other: number) => send(`/meals/${id}/trade`, json("POST", { with: other }));
 export const setThawed = (id: number, done: boolean) => send(`/meals/${id}/thawed`, json("PUT", { done }));
 export const planWeeks = (start: string, weeks: number, meals: { recipeId: number; date: string; servings: number }[]) => send("/periods", json("POST", { start, weeks, meals }));
 export const savePrefs = (p: Pick<Prefs, "people" | "lunches"> & { weeks?: number; lessWaste?: boolean; frozen?: Partial<Prefs["frozen"]> }) => send("/prefs", json("PUT", p));

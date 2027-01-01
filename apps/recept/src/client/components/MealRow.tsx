@@ -12,9 +12,9 @@ import { MinusIcon, PlusIcon } from "./icons";
 import { dishName, IconAction, IconLink, textButton } from "./Page";
 
 /** A day with its date to the left, and a way to put one more dish on it: there can be as many as one likes. */
-export function DayRow({ day, now, children, lit, more }: { day: string; now: boolean; children: ReactNode; /** Where one more dish is chosen. */ more?: string | false; /** Waits for an answer. */ lit?: boolean }) {
+export function DayRow({ day, now, children, lit, more, over }: { /** Something is held over it. */ over?: boolean; day: string; now: boolean; children: ReactNode; /** Where one more dish is chosen. */ more?: string | false; /** Waits for an answer. */ lit?: boolean }) {
   return (
-    <li aria-current={now ? "date" : undefined} className={cn("grid min-h-17 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-1 border-t border-border py-2 first:border-t-0", lit && "-mx-6 bg-muted px-6 py-3.5")}>
+    <li data-day={day} aria-current={now ? "date" : undefined} className={cn("grid min-h-17 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-1 border-t border-border py-2 first:border-t-0", lit && "-mx-6 bg-muted px-6 py-3.5", over && "rounded-md outline-2 outline-signature")}>
       <div className="flex items-center self-start">
         <div className="min-w-7 pt-1.5 leading-tight">
         <span className={cn("block text-[0.95rem] text-muted-foreground", now && "font-semibold text-signature")}>{shortWeekday(day).toLocaleLowerCase()}</span>
@@ -35,7 +35,7 @@ export function MealRow({ meal, recipe, state, note, fixed, several, onSwipe }: 
   const course = several || meal.course ? courseOf(meal, recipe) : null;
   const row = (
     <div className="flex items-center justify-between gap-3">
-      <Link to={`/recept/${recipe.id}?port=${meal.servings}&maltid=${meal.id}`} className="min-w-0 flex-1 py-1.5 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
+      <Link draggable={false} to={`/recept/${recipe.id}?port=${meal.servings}&maltid=${meal.id}`} className="min-w-0 flex-1 py-1.5 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
         {course && <span className="block text-[0.95rem] text-muted-foreground">{t(`course.${course}`)}</span>}
         <span className={dishName}>{recipe.title}</span>
         <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{[recipe.minutes && t("recipe.minutes", { n: recipe.minutes }), t("recipe.servings", { n: meal.servings }), note].filter(Boolean).join(", ")}</span>

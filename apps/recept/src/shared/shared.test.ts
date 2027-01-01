@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ingredientLine, parseIngredient, parseIngredients, toMetric } from "./amounts";
 import type { Meal, Prefs, Recipe, Span } from "./api";
 import { byLongestSince, cooked, countTags, filterRecipes, suggest } from "./recipes";
-import { courseOf, dishDays, easyDishes, FIRST_DAYS, ideasFor, lunchDays, nextFree, planFor, served, servingsBeside, servingsFor } from "./planning";
+import { courseOf, dishDays, easyDishes, FIRST_DAYS, ideasFor, lunchDays, nextFree, planFor, served, servingsBeside, servingsFor, traded, tradesWith } from "./planning";
 import { goodsFor, listName, shoppingList, shopRows, usualUnits } from "./shopping";
 import { buyName } from "./packs";
 import { FIRST_PREFS, isStaple } from "./staples";
@@ -330,6 +330,17 @@ describe("weeks and shopping", () => {
     const n = (r: Recipe, there: Meal[]) => servingsBeside(r, day, { meals: there, recipes, prefs });
     expect([n(main, []), n(toast, []), n(main, [meal(1, 4, day)]), n(second, [meal(1, 1, day)])]).toEqual([4, 2, 4, 2]);
     expect(ideasFor([toast], [], before, { day, late: false }, [])).toEqual([]);
+  });
+  it("trades two dinners that are alone on their days, and puts anything else beside", () => {
+    const recipes = [recipe(1, "Stek"), recipe(2, "Fisk"), recipe(3, "Paj", [], { tags: ["efterrätt"] })], [thu, fri, sat] = ["2027-01-07", "2027-01-08", "2027-01-09"] as const;
+    const steak = meal(1, 1, thu, { servings: 4 }), fish = meal(2, 2, fri, { servings: 2 }), pie = meal(3, 3, sat);
+    expect(tradesWith(steak, fri, [steak, fish], recipes)?.meal).toBe(fish);
+    expect(tradesWith(steak, sat, [steak, fish], recipes)).toBeNull();
+    expect(tradesWith(pie, fri, [fish, pie], recipes)).toBeNull();
+    expect(tradesWith(steak, fri, [steak, fish, { ...pie, date: thu }], recipes)).toBeNull();
+    // For as many as each day is for, unless it is bought already.
+    expect(traded(steak, fish).map((m) => [m.id, m.date, m.servings])).toEqual([[1, fri, 2], [2, thu, 4]]);
+    expect(traded({ ...steak, sent: true }, fish).map((m) => m.servings)).toEqual([4, 2]);
   });
   it("takes a dish as what it was said to be that day, or else by its category", () => {
     const day = "2027-01-05", recipes = [recipe(1, "Stek"), recipe(2, "Langos"), recipe(3, "Paj", [], { tags: ["efterrätt"] }), recipe(4, "Gröt")];

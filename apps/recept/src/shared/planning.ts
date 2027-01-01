@@ -154,6 +154,17 @@ export function served(day: string, meals: Meal[], recipes: Recipe[]): { meal: M
   return meals.filter((m) => m.date === day).flatMap((meal) => { const recipe = recipes.find((r) => r.id === meal.recipeId); return recipe ? [{ meal, recipe }] : []; })
     .sort((a, b) => place(a) - place(b));
 }
+/** What a dish changes places with when it is dragged to `day`: the only dish there, when it is the only one of its own day too and both are the same course. Else it is put beside what is there. */
+export function tradesWith(meal: Meal, day: string, meals: Meal[], recipes: Recipe[]): { meal: Meal; recipe: Recipe } | null {
+  const [here, there] = [served(meal.date, meals, recipes), served(day, meals, recipes)];
+  const [a, b] = [here[0], there[0]];
+  return here.length === 1 && there.length === 1 && a && b && courseOf(a.meal, a.recipe) === courseOf(b.meal, b.recipe) ? b : null;
+}
+/** Two dishes on each other's days. How many it is made for belongs to the day, for lunches or guests, but not once something is bought for it. */
+export function traded(a: Meal, b: Meal): [Meal, Meal] {
+  const bought = [a, b].some((m) => m.sent || m.freshSent);
+  return [{ ...a, date: b.date, course: null, servings: bought ? a.servings : b.servings }, { ...b, date: a.date, course: null, servings: bought ? b.servings : a.servings }];
+}
 /** One dish of the day gives the lunches; what comes beside it is for those who eat then. */
 export const servingsBeside = (r: Recipe, day: string, state: { meals: Meal[]; recipes: Recipe[]; prefs: Prefs }): number =>
   isSide(r) || served(day, state.meals, state.recipes).some((x) => courseOf(x.meal, x.recipe) === "main") ? state.prefs.people : servingsFor(day, state.prefs, state.meals.map((m) => m.date));

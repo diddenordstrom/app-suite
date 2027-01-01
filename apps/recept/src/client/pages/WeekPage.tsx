@@ -1,17 +1,18 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { Meal, State } from "@/shared/api";
 import { toThaw } from "@/shared/keeping";
-import { isTreatDay, served } from "@/shared/planning";
+import { isTreatDay, served, traded, tradesWith } from "@/shared/planning";
 import { goodsFor } from "@/shared/shopping";
 import { nextStart, plannedWeeks, spanFor, takes, weekNow } from "@/shared/trips";
 import { addDays, isDay, mondayOf, today, weekDays, weekNumber } from "@/shared/week";
-import { clearWeek, removeMeal, restoreMeal, setNote } from "../api";
+import { changeMeal, clearWeek, removeMeal, restoreMeal, setNote, tradeMeals } from "../api";
 import { BackIcon, NextIcon } from "../components/icons";
 import { DayRow, DayText, MealRow } from "../components/MealRow";
 import { dishName, IconLink, inkButton, outlineButton, Page, textButton, Title } from "../components/Page";
 import { Sections } from "../components/Sections";
-import { dayName, upper } from "../format";
+import { useLift } from "../components/useLift";
+import { dayName, upper, weekdayName } from "../format";
 import { t } from "../i18n";
 import { act, problem } from "../store";
 import { cn, Dialog, DialogActions, ErrorText } from "../ui";
@@ -38,6 +39,19 @@ export function WeekPage({ state }: { state: State }) {
     try { await act(restoreMeal(m)); setRemoved(null); } catch (e) { setError(problem(e)); }
     setSaving(false);
   };
+  // Dragged to another day: shown there at once, until the server has it.
+  const list = useRef<HTMLOListElement>(null), [moved, setMoved] = useState<Meal[] | null>(null), all = (moved ?? state.meals).filter((m) => m.id !== removed?.id);
+  const drop = async (id: number, day: string) => {
+    const m = all.find((x) => x.id === id);
+    if (!m) return;
+    const other = tradesWith(m, day, all, state.recipes)?.meal, after = other ? traded(m, other) : [{ ...m, date: day, course: null }];
+    setMoved(state.meals.map((x) => after.find((y) => y.id === x.id) ?? x)); setSaving(true); setError(null);
+    try { await act(other ? tradeMeals(id, other.id) : changeMeal(id, { date: day })); } catch (e) { setError(problem(e)); }
+    setMoved(null); setSaving(false);
+  };
+  const { lifted, down } = useLift(list, (day) => day >= now, (id, day) => void drop(id, day));
+  /** What letting go would do. */
+  const says = (m: Meal, day: string) => { const other = tradesWith(m, day, all, state.recipes); return other ? t("week.trades", { title: other.recipe.title }) : t("week.goesTo", { day: weekdayName(day) }); };
   // Tonight's stays: it may be on the stove. It can be changed by itself.
   const ahead = state.meals.filter((m) => m.date > now && m.date >= start && m.date <= end);
   const redo = async () => {
@@ -45,10 +59,15 @@ export function WeekPage({ state }: { state: State }) {
     try { await act(clearWeek(start)); navigate(`/planera?v=${start}`); } catch (e) { setError(problem(e)); setBusy(false); setRedoing(false); }
   };
   const row = (day: string) => {
-    const meals = served(day, state.meals, state.recipes).filter((x) => x.meal.id !== removed?.id), note = meals.length ? undefined : state.notes.find((n) => n.date === day), past = day < now;
+    const meals = served(day, all, state.recipes), note = meals.length ? undefined : state.notes.find((n) => n.date === day), past = day < now;
     return (
-      <DayRow key={day} day={day} now={day === now} more={!past && meals.length > 0 && `/veckan/${day}`}>
-        {meals.map(({ meal: m, recipe: r }) => <MealRow key={m.id} meal={m} recipe={r} state={state} fixed={past} several={meals.length > 1} onSwipe={saving ? undefined : () => void swipe(m)} note={!past && [toThaw(m, r, state.prefs.frozen).length > 0 && !m.thawed && t("week.frozen"), m.sent && t("week.sent")].filter(Boolean).join(", ")} />)}
+      <DayRow key={day} day={day} now={day === now} over={lifted?.over === day} more={!past && meals.length > 0 && `/veckan/${day}`}>
+        {meals.map(({ meal: m, recipe: r }) => { const held = lifted?.id === m.id ? lifted : null; return (
+          <div key={m.id} onPointerDown={past || saving ? undefined : (e) => down(e, m.id, day)} className={cn("[-webkit-touch-callout:none]", held && "relative z-20 -mx-2.5 rounded-md bg-card px-2.5 shadow-xl ring-1 ring-border")} style={held ? { transform: `translateY(${held.dy}px) scale(1.02)` } : undefined}>
+            {held?.over && <span className="absolute -top-8 left-0 z-10 max-w-full truncate rounded-md bg-signature px-2.5 py-1 text-[0.95rem] font-semibold text-background">{says(m, held.over)}</span>}
+            <MealRow meal={m} recipe={r} state={state} fixed={past} several={meals.length > 1} onSwipe={saving ? undefined : () => void swipe(m)} note={!past && [toThaw(m, r, state.prefs.frozen).length > 0 && !m.thawed && t("week.frozen"), m.sent && t("week.sent")].filter(Boolean).join(", ")} />
+          </div>
+        ); })}
         {note && <DayText action={<button type="button" className={textButton} onClick={() => clear(day)}>{t("meal.change")}</button>}>{t(`note.${note.kind}`)}</DayText>}
         {!meals.length && !note && <DayText action={!past && <Link to={`/veckan/${day}`} className={textButton}>{t("week.choose")}</Link>}>{past ? t("week.nothing") : isTreatDay(day) ? t("week.empty") : t("week.easy")}</DayText>}
         {removed?.date === day && <div role="status"><DayText action={<button type="button" disabled={saving} className={textButton} onClick={() => void putBack(removed)}>{t("recipe.cookedUndo")}</button>}>{t("week.removed", { title: state.recipes.find((r) => r.id === removed.recipeId)?.title ?? "" })}</DayText></div>}
@@ -66,7 +85,7 @@ export function WeekPage({ state }: { state: State }) {
         </div>
       </header>
       <ErrorText>{error}</ErrorText>
-      <ol className="mb-5 border-t-2 border-foreground">{days.map(row)}</ol>
+      <ol ref={list} className="mb-5 border-t-2 border-foreground">{days.map(row)}</ol>
       <div className="space-y-2.5">
         {left && <Link to="/handla" className={inkButton}>{t("week.shop")}</Link>}
         <Link to={`/planera?v=${next}`} className={left ? outlineButton : inkButton}>{t("plan.start", { n: weekNumber(next) })}</Link>

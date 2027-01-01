@@ -40,6 +40,7 @@ export function SwipeRow({ right, left, children, className }: { right?: SwipeAc
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const s = g.current;
     if (!s || s.id !== e.pointerId) return;
+    if (!e.buttons) { g.current = null; return; } // let go of somewhere else
     const mx = e.clientX - s.x;
     const my = e.clientY - s.y;
     if (!s.drag) {
